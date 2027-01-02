@@ -1,5 +1,6 @@
 // Each block read as JSON, and the things the blocks describe, as the Rust crate reads them.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Document,
     JsonError,
@@ -115,7 +116,7 @@ export class Data {
                 return parse(block.text, limits);
             } catch (error) {
                 // Reading a text throws nothing but why it is no JSON.
-                return error as JsonError;
+                return thrownAs(error, JsonError);
             }
         });
         this.#options = page.options;

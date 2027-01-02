@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-first-characters",
+  "input": {
+    "text": "./AB",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": "001083"
+  }
+}

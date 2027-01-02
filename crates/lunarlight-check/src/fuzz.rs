@@ -7,7 +7,7 @@ use lunarlight_doctor::Report;
 
 use crate::checks::{Tool, checked};
 use crate::kit::Kit;
-use crate::{Manifest, Tools};
+use crate::{Manifest, Tools, words};
 
 /// How long each target runs, and which targets.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,12 +31,11 @@ impl Default for Fuzz {
 const CARGO_FUZZ: Tool = Tool {
     name: "cargo-fuzz",
     version: &["cargo", "fuzz", "--version"],
-    title: "Fuzzing",
-    holds: "every fuzz target ran its time and held",
-    broken: "a fuzz target found an input it does not hold, or ran none",
-    means: "an input a stranger can send panics, trips a sanitizer or takes too long, or \
-            a target tested nothing",
-    todo: "fix what the input in fuzz/artifacts shows, and keep the input as a test",
+    title: words::fuzz_title,
+    holds: words::fuzz_holds,
+    broken: words::fuzz_broken,
+    means: words::fuzz_means,
+    todo: words::fuzz_todo,
 };
 
 /// The fuzz tier over the project `tools` run in, with the kit's scripts in
@@ -56,7 +55,7 @@ pub fn fuzz(tools: &Tools, manifest: &Manifest, kit: &Kit, fuzz: &Fuzz) -> Repor
     }
     report.push(
         CARGO_FUZZ.name,
-        CARGO_FUZZ.title,
+        (CARGO_FUZZ.title)(),
         checked(
             tools,
             manifest,

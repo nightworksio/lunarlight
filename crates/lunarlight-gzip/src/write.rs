@@ -15,6 +15,7 @@ mod code;
 mod matches;
 mod put;
 
+use matches::Places;
 use put::Put;
 
 /// How many bytes of the input a block packs: a [`Packer`] holds back no
@@ -22,8 +23,15 @@ use put::Put;
 pub(crate) const BLOCK: usize = 1 << 15;
 
 /// How far back a match reaches, which is as far as deflate reads (RFC
-/// 1951, section 2): what a [`Packer`] keeps of the blocks before.
+/// 1951, section 2): what a [`Packer`] keeps of the blocks before, at
+/// least.
 const WINDOW: usize = 1 << 15;
+
+/// The most a [`Packer`] keeps of the blocks before. What no match reaches
+/// is forgotten once more than this is kept, and not after each block: to
+/// forget costs a step for each place that is kept, which a block of a few
+/// bytes, as each flush makes, is not to cost.
+const MOST_KEPT: usize = 2 * WINDOW;
 
 /// A member's header (RFC 1952, section 2.3): gzip's two bytes, deflate,
 /// no flag, no time, nothing said of how hard it was packed, and a system
@@ -62,7 +70,7 @@ pub fn write(input: &[u8]) -> Vec<u8> {
 /// come, and each call answers the bytes of gzip that are ready.
 ///
 /// The pieces one after the other are what [`write()`] makes of the whole.
-/// It holds at most 64 KiB of what went in: the bytes no block is made of
+/// It holds at most 96 KiB of what went in: the bytes no block is made of
 /// yet, and those a match may reach back to. Its `Debug` shows none.
 ///
 /// ```
@@ -85,6 +93,8 @@ pub struct Packer {
     window: Vec<u8>,
     /// How many of the window's bytes are packed already.
     packed: usize,
+    /// Where the window's bytes are the same as others of it.
+    places: Places,
     put: Put,
 }
 
@@ -98,6 +108,7 @@ impl Packer {
             size: 0,
             window: Vec::new(),
             packed: 0,
+            places: Places::new(),
             put: Put::after(&HEADER),
         }
     }
@@ -168,11 +179,16 @@ impl Packer {
     }
 
     /// Packs the bytes that wait as a block, the last one or not, and
-    /// forgets those no later match reaches.
+    /// forgets those no later match reaches where more than [`MOST_KEPT`] are
+    /// kept.
     fn pack(&mut self, last: bool) {
-        block::write(&mut self.put, &self.window, self.packed, last);
-        let forgotten = self.window.len().saturating_sub(WINDOW);
-        self.window.drain(..forgotten);
+        let places = &mut self.places;
+        block::write(&mut self.put, places, &self.window, self.packed, last);
+        if self.window.len() > MOST_KEPT {
+            let forgotten = self.window.len().saturating_sub(WINDOW);
+            self.window.drain(..forgotten);
+            self.places.forget(forgotten);
+        }
         self.packed = self.window.len();
     }
 }

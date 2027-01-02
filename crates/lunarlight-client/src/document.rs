@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use lunarlight_json::strict::{self, Mark};
 use serde_json::{Map, Value};
 
 /// The most bytes a problem is read from. One that is longer is no document
@@ -27,12 +28,17 @@ pub struct Problem {
 }
 
 impl Problem {
-    /// The problem `body` holds, where it is a document of one.
+    /// The problem `body` holds, where it is a document of one: read by
+    /// `json`'s reader of a stranger's text, so a member written twice, at
+    /// any depth, makes it none. Of two `type` members another reader may
+    /// keep the first, and tell the person another problem.
     pub(crate) fn read(body: &[u8]) -> Option<Self> {
         if body.len() > MOST_BYTES {
             return None;
         }
-        let members = serde_json::from_slice(body).ok()?;
+        let within = lunarlight_json::Limits::new().bytes(MOST_BYTES);
+        let members =
+            strict::unique(std::str::from_utf8(body).ok()?, within, Mark::Refused).ok()?;
         Some(Self { members })
     }
 
@@ -228,6 +234,16 @@ mod tests {
         for body in ["", "[]", "7", "{", "\"a\""] {
             assert_eq!(Problem::read(body.as_bytes()), None, "{body}");
         }
+        // A member written twice, at any depth and however escaped, makes
+        // it none: another reader may keep the other of the two.
+        for body in [
+            r#"{"type":"https://a.example/x","type":"https://a.example/y"}"#,
+            r#"{"type":"https://a.example/x","\u0074ype":"https://a.example/y"}"#,
+            r#"{"errors":[{"pointer":"/a","pointer":"/b"}]}"#,
+        ] {
+            assert_eq!(Problem::read(body.as_bytes()), None, "{body}");
+        }
+        assert_eq!(Problem::read(b"{\"title\":\"\xff\"}"), None);
         let long = |bytes: usize| format!("{{}}{}", " ".repeat(bytes.saturating_sub(2)));
         assert!(Problem::read(long(64 * 1024).as_bytes()).is_some());
         assert_eq!(Problem::read(long(64 * 1024 + 1).as_bytes()), None);

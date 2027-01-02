@@ -119,8 +119,9 @@ of none.
 
 - It is asked of every refusal, the core's, a handler's and a feature
   crate's, with the `problems` part on or out. It is handed the refusal,
-  who [reads its answer](#the-language-of-an-answer) where the application
-  finds their language, and not the request.
+  the request's head as far as it came, with what each admission that ran put
+  beside it, and who [reads its answer](#the-language-of-an-answer) where the
+  application finds their language. The body is not handed over.
 - The pipeline puts in the answer what a client needs whoever writes
   it: the `Allow`, the `Retry-After` and a feature crate's headers, such
   as a challenge, each in place of any the answer names, and every value
@@ -205,7 +206,7 @@ an answer whose `PieceWriter` is written to while it is sent.
   connection off, and a line of the request's says why.
 - **A client that goes** drops what writes its answer, and the body with it.
 
-| The body of a request | `BodyFault` |
+| The body of a request | `BodyError` |
 |---|---|
 | says it is past the bound | `too_large` (413), before the handler |
 | goes past the bound | `too_large` (413) |
@@ -279,7 +280,7 @@ value, as RFC 9457 names an extension member. They are written after the
 document's own, in a document of no code and in the application's own
 problem alike. A name the document writes itself, one given before and one
 that is no letter and then letters, digits and `_` is refused as it is given,
-as `MemberRefused` says.
+as `MemberError` says.
 
 A member is for whoever sent the request. The refusal's line in the
 log, its `Debug` and its `Display` hold none.
@@ -418,14 +419,42 @@ connection cannot be added inside: `streamed`.
 | the first of its key | carried out |
 | sent again | the first answer |
 | its key was used for another | `idempotency_key_reused` (422) |
-| the first is under way | `idempotency_key_busy` (409), `Retry-After` |
+| the first is under way | `idempotency_key_busy` (409), `Retry-After`, or, where it is `waiting`, as one sent again once the first is done |
+| its work goes on without its client, `finishing`, and no place is left | `busy` (503), nothing done |
 | what became of the first is not known | `idempotency_key_unsettled` (409) |
 | the first's answer is not given twice | `idempotency_key_unkept` (409) |
+| the first it waited for broke off, `freeing_broken` | as the first's panic, or `idempotency_key_broken` (409) |
+| its caller has as many keys as it may | `idempotency_key_full` (429), nothing done |
 | the store fails | `idempotency_key_unavailable` (503) |
 
 - A key is its caller's, whom the application names of an extractor, so
   that a group whose routes nothing gives it is `unwired` at the start.
-- A request is its method, path, query and body, to the byte.
+- A request is its method, path, query and body, to the byte, or the parts
+  `fingerprint` names of its caller and it.
+- `waiting` asks the store again after 50 ms, twice as long each time up to a
+  second, by the request's timer, and up to its bound. A first that frees the
+  key has the one that waited carried out. A first that never ends, or whose
+  process stopped, is waited for as long as its work may take, `working`, and is
+  then `unsettled`. Two processes over one store wait for each other alike.
+- `finishing` leaves the work, where its client goes away, in a place of
+  `App::later` it held from before the key was asked for. It goes on from where
+  it was, and settles the key. One its deadline or a stop cuts leaves the key
+  held, and the log says so. A job its answer wakes is run. A host whose
+  platform cuts a request with its client puts a `Lasting` beside each, and is
+  handed a future that is over as such work is, before the key is looked up.
+- `giving_again` keeps a `4xx` or a `5xx` it says so of, a refusal and a problem
+  as the pipeline writes them. What refuses a request before the key is asked for
+  is never kept, nor is a panic.
+- Work that runs holds its key past its end: in its process for as long as it
+  runs, and over every other as the host's timer has the key held for longer, a
+  third of the way to its end each time. So it is never done beside itself.
+- `freeing_broken` frees the key of work that panicked, or that its process let
+  go of. Without it a panic settles the key as `unsettled`, at once.
+- `keeping_no_store` keeps an answer that says `no-store`, over a `Fleeting` store
+  alone. `Set-Cookie`, a header marked sensitive and what says of a connection are
+  kept by none.
+- `bounds` names, for a caller and its request, the `OnceBounds` the key is begun
+  with and how long one sent again waits. A key that is held keeps its own.
 - A method that is idempotent by RFC 9110 is let past without a key.
 - A `2xx` or a `3xx` is kept, without its cookies, its headers marked
   sensitive and what says of the connection. One that says `no-store`, took
@@ -451,11 +480,11 @@ A check that does not hold says what was expected and shows the answer,
 the value of a `Set-Cookie` and of a challenge withheld. No check stops
 the process: each answers a result.
 
-A request is made as someone by an `Actor`, which the core defines and a
-feature crate gives. `moth-auth`'s is a session begun in the
-application's store, behind its `testing` feature, which no build that
-ships takes. So a test passes the application's own admission and
-guards, and nothing stands in for them.
+A request is made as someone by an `Actor`, which the core defines and
+another crate of Moth gives. `moth-testkit`'s `TestSession` is a session
+begun in the application's store, and the crate is only ever a
+dev-dependency, so no build that ships takes it. So a test passes the
+application's own admission and guards, and nothing stands in for them.
 
 ## What every answer carries
 
@@ -542,8 +571,21 @@ would say more is what broke.
 
 The standard library writes each panic to the standard error as it is. A
 host sets a hook that writes it through the application's redactor in its
-place, unless the application is `App::keeping_panic_hook`. What a host
-whose instance ends with a panic does is in [its part of the
+place, unless the application is `App::keeping_panic_hook`. What it said is
+withheld before it is cut, as a secret cut short is one no rule knows.
+
+The hook is the process's, and nothing says for sure whose code panicked. So
+where one process serves several applications, each panic passes through the
+rules of all that started: its words are written where each would write the
+same of them, and withheld where they would not.
+
+Each that runs writes the line where its host writes, once where two write by
+one function. The rules of the last sixteen that stopped are read still, as a
+task one left may panic yet. The hook is set once, so an application that
+starts later, or fails to, takes nothing away, and one that keeps its own hook
+is left alone.
+
+What a host whose instance ends with a panic does is in [its part of the
 hosts](moth-hosts.md).
 
 ## On every host

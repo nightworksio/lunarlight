@@ -11,11 +11,16 @@ let engine = Component("messageformat")
 /// Something wrong with a message, by its kind and its place.
 public struct MessageProblem: Sendable, Hashable {
     public let kind: String
+    /// The line its first byte is on, from 1. A message's lines end at `\n`,
+    /// `\r\n` and a lone `\r`, and a `Plural-Forms` header's at `\n` and
+    /// `\r\n`, as gettext splits it.
+    public let line: Int
     /// Where it is, in bytes of the message's UTF-8.
     public let utf8Range: Range<Int>
 
     init(_ read: JSON) throws {
         self.kind = try read.needed("kind", \.asText)
+        self.line = try read.needed("line", \.asInt)
         self.utf8Range = try place(read)
     }
 }

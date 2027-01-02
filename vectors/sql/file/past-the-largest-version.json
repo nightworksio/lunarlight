@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "file/past-the-largest-version",
+  "input": {
+    "file": "9007199254740992_a.sql"
+  },
+  "expect": {
+    "error": "version"
+  }
+}

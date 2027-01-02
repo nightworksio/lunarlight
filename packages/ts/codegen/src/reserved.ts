@@ -1,7 +1,7 @@
 // The words each language keeps for itself, each list written out from the source it cites, as the
 // Rust crate writes them. `vectors/codegen/reserved/` holds each whole.
 
-import { byBytes, lower } from '@nightworksio/lunarlight-bytes';
+import { byBytes, lower } from '@nightworksio/lunarlight-shared';
 
 import { type Casing, cased } from '@nightworksio/lunarlight-named';
 import type { Language } from './escape.ts';
@@ -321,6 +321,264 @@ const PYTHON = [
     'yield',
 ];
 
+/**
+ * Go's keywords, from "Keywords" of its specification, which are no name in any place, and `_`, the
+ * blank identifier, which names nothing that can be asked for.
+ */
+const GO = [
+    '_',
+    'break',
+    'case',
+    'chan',
+    'const',
+    'continue',
+    'default',
+    'defer',
+    'else',
+    'fallthrough',
+    'for',
+    'func',
+    'go',
+    'goto',
+    'if',
+    'import',
+    'interface',
+    'map',
+    'package',
+    'range',
+    'return',
+    'select',
+    'struct',
+    'switch',
+    'type',
+    'var',
+];
+
+/**
+ * What a type, a function or a constant of a Go package cannot be: the names Go declares before any
+ * package does, from "Predeclared identifiers", as one of the package's own hides it in the whole
+ * package, and the two functions Go runs itself, `init` and `main`. A variable or a field of the
+ * name hides nothing beyond itself.
+ */
+const GO_DECLARED = [
+    'any',
+    'append',
+    'bool',
+    'byte',
+    'cap',
+    'clear',
+    'close',
+    'comparable',
+    'complex',
+    'complex128',
+    'complex64',
+    'copy',
+    'delete',
+    'error',
+    'false',
+    'float32',
+    'float64',
+    'imag',
+    'init',
+    'int',
+    'int16',
+    'int32',
+    'int64',
+    'int8',
+    'iota',
+    'len',
+    'main',
+    'make',
+    'max',
+    'min',
+    'new',
+    'nil',
+    'panic',
+    'print',
+    'println',
+    'real',
+    'recover',
+    'rune',
+    'string',
+    'true',
+    'uint',
+    'uint16',
+    'uint32',
+    'uint64',
+    'uint8',
+    'uintptr',
+];
+
+/**
+ * Java's reserved keywords, `_` among them, and its literals, from sections 3.9 and 3.10 of the
+ * language's specification, which are no name in any place.
+ */
+const JAVA = [
+    '_',
+    'abstract',
+    'assert',
+    'boolean',
+    'break',
+    'byte',
+    'case',
+    'catch',
+    'char',
+    'class',
+    'const',
+    'continue',
+    'default',
+    'do',
+    'double',
+    'else',
+    'enum',
+    'extends',
+    'false',
+    'final',
+    'finally',
+    'float',
+    'for',
+    'goto',
+    'if',
+    'implements',
+    'import',
+    'instanceof',
+    'int',
+    'interface',
+    'long',
+    'native',
+    'new',
+    'null',
+    'package',
+    'private',
+    'protected',
+    'public',
+    'return',
+    'short',
+    'static',
+    'strictfp',
+    'super',
+    'switch',
+    'synchronized',
+    'this',
+    'throw',
+    'throws',
+    'transient',
+    'true',
+    'try',
+    'void',
+    'volatile',
+    'while',
+];
+
+/**
+ * The contextual keywords section 3.9 keeps from the name of a type.
+ */
+const JAVA_TYPES = ['permits', 'record', 'sealed', 'var', 'yield'];
+
+/**
+ * The methods every class has from `java.lang.Object`. A method of the name cannot take the place
+ * of one where it is static or the one it has is final, and no component of a record may have it.
+ */
+const JAVA_INHERITED = [
+    'clone',
+    'equals',
+    'finalize',
+    'getClass',
+    'hashCode',
+    'notify',
+    'notifyAll',
+    'toString',
+    'wait',
+];
+
+/**
+ * The words that are no name in Swift, from "Keywords and Punctuation" of the language's reference:
+ * those of declarations, statements, expressions and patterns, and those that mean something before
+ * a name alone, such as `await`, which a value of that name would be read as.
+ */
+const SWIFT = [
+    'Any',
+    'Self',
+    '_',
+    'any',
+    'as',
+    'associatedtype',
+    'async',
+    'await',
+    'borrowing',
+    'break',
+    'case',
+    'catch',
+    'class',
+    'consume',
+    'consuming',
+    'continue',
+    'copy',
+    'default',
+    'defer',
+    'deinit',
+    'discard',
+    'do',
+    'each',
+    'else',
+    'enum',
+    'extension',
+    'fallthrough',
+    'false',
+    'fileprivate',
+    'for',
+    'func',
+    'guard',
+    'if',
+    'import',
+    'in',
+    'init',
+    'inout',
+    'internal',
+    'is',
+    'isolated',
+    'let',
+    'macro',
+    'nil',
+    'nonisolated',
+    'open',
+    'operator',
+    'package',
+    'precedencegroup',
+    'private',
+    'protocol',
+    'public',
+    'repeat',
+    'rethrows',
+    'return',
+    'self',
+    'sending',
+    'some',
+    'static',
+    'struct',
+    'subscript',
+    'super',
+    'switch',
+    'then',
+    'throw',
+    'throws',
+    'true',
+    'try',
+    'typealias',
+    'unowned',
+    'unsafe',
+    'var',
+    'where',
+    'while',
+    'yield',
+];
+
+/**
+ * The names a type in Swift cannot have beside them, since `Name.Type` and `Name.Protocol` are the
+ * type of a type.
+ */
+const SWIFT_TYPES = ['Protocol', 'Type'];
+
 /** The words a name in `place` cannot be, unordered. */
 function kept(language: Language, place: Place): readonly string[] {
     switch (language) {
@@ -328,6 +586,15 @@ function kept(language: Language, place: Place): readonly string[] {
             return RUST;
         case 'python':
             return PYTHON;
+        case 'go':
+            return place === 'type' || place === 'function' ? [...GO, ...GO_DECLARED] : GO;
+        case 'java':
+            if (place === 'type') {
+                return [...JAVA, ...JAVA_TYPES];
+            }
+            return place === 'variable' ? JAVA : [...JAVA, ...JAVA_INHERITED];
+        case 'swift':
+            return place === 'type' ? [...SWIFT, ...SWIFT_TYPES] : SWIFT;
         case 'typescript':
             if (place === 'member') {
                 return ECMASCRIPT_MEMBERS;

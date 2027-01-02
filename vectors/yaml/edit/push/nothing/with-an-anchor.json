@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/nothing/with-an-anchor",
+  "input": {
+    "text": "a: &n\n",
+    "path": [
+      "a"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

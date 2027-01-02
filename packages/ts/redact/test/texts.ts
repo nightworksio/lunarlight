@@ -1,4 +1,4 @@
-import { joined as glued, textOf } from '@nightworksio/lunarlight-bytes';
+import { joined as glued, textOf } from '@nightworksio/lunarlight-shared';
 
 import type { Redactor, Report, Stream } from '../src/index.ts';
 

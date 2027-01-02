@@ -11,7 +11,7 @@ use crate::{App, Body};
 /// A host of an application that answers a `POST` to `/echo` with its
 /// body, and never answers a `GET` of `/never`.
 fn host() -> TestHost<()> {
-    let echo = |Body(body): Body| async move { body };
+    let echo = |body: Body| async move { body.into_vec() };
     let app = App::new(()).post("/echo", echo).unwrap();
     let app = app.get("/never", pending::<&'static str>).unwrap();
     answered(TestHost::start(app)).unwrap().unwrap()
@@ -68,11 +68,11 @@ fn a_path_that_is_no_target_is_not_sent() {
         "/a\n",
     ] {
         let refused = host.get(none).written().err();
-        assert_eq!(refused, Some(Unasked::Target), "{none:?}");
+        assert_eq!(refused, Some(AskError::Target), "{none:?}");
     }
     assert_eq!(
         host.get("/a b").query("c", "d").written().err(),
-        Some(Unasked::Target)
+        Some(AskError::Target)
     );
 }
 
@@ -122,19 +122,19 @@ fn a_header_that_cannot_be_written_is_told_when_the_request_is_sent() {
         ("x-a", "a\0"),
     ] {
         let refused = host.get("/a").header(name, value).written().err();
-        assert_eq!(refused, Some(Unasked::Header), "{name:?}: {value:?}");
+        assert_eq!(refused, Some(AskError::Header), "{name:?}: {value:?}");
     }
     // The first part that cannot be written is the one told.
     let first = host
         .post("/a")
         .header("bad name", "a")
         .file("f", "a.txt", "text/\nplain", "x");
-    assert_eq!(first.answer().err(), Some(Unasked::Header));
+    assert_eq!(first.answer().err(), Some(AskError::Header));
     let first = host
         .post("/a")
         .file("f", "a.txt", "text/\nplain", "x")
         .header("bad name", "a");
-    assert_eq!(first.answer().err(), Some(Unasked::Part));
+    assert_eq!(first.answer().err(), Some(AskError::Part));
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_body_is_sent_as_the_media_type_it_is_said_to_be() {
         [("content-type", "text/plain"), ("host", "localhost")]
     );
     let refused = host.post("/a").body("text/\nplain", "x").written().err();
-    assert_eq!(refused, Some(Unasked::Header));
+    assert_eq!(refused, Some(AskError::Header));
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn a_value_is_sent_as_json() {
     let refused = host.post("/a").json(&keyed);
     assert_eq!(refused.body, b"");
     assert!(refused.headers.is_empty(), "{:?}", refused.headers);
-    assert_eq!(refused.written().err(), Some(Unasked::Json));
+    assert_eq!(refused.written().err(), Some(AskError::Json));
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn a_file_whose_media_type_would_start_a_line_is_not_sent() {
             .file("f", "a.txt", none, "x")
             .written()
             .err();
-        assert_eq!(refused, Some(Unasked::Part), "{none:?}");
+        assert_eq!(refused, Some(AskError::Part), "{none:?}");
     }
     assert!(
         host.post("/a")
@@ -366,36 +366,44 @@ fn a_request_is_answered_at_once_or_when_the_application_answers() {
     assert_eq!(missing.response().status(), 404);
 }
 
+#[cfg(feature = "sse")]
+#[test]
+fn a_stream_asked_of_an_application_that_does_not_answer_is_not_opened() {
+    let host = host();
+    assert_eq!(host.get("/never").opened().err(), Some(AskError::Waits));
+    assert_eq!(host.get("nowhere").opened().err(), Some(AskError::Target));
+}
+
 #[test]
 fn a_request_that_is_not_answered_says_why() {
     let host = host();
-    assert_eq!(host.get("/never").answer().err(), Some(Unasked::Waits));
-    assert_eq!(host.get("nowhere").answer().err(), Some(Unasked::Target));
+    assert_eq!(host.get("/never").answer().err(), Some(AskError::Waits));
+    assert_eq!(host.get("nowhere").answer().err(), Some(AskError::Target));
     let unasked = answered(host.get("nowhere").send()).unwrap().err();
-    assert_eq!(unasked, Some(Unasked::Target));
+    assert_eq!(unasked, Some(AskError::Target));
     for (unasked, kind, sentence) in [
         (
-            Unasked::Target,
+            AskError::Target,
             "target",
             "a test's request is for a path that is no target of a request",
         ),
         (
-            Unasked::Header,
+            AskError::Header,
             "header",
             "a test's request has a header that cannot be written",
         ),
         (
-            Unasked::Json,
+            AskError::Json,
             "json",
             "a test's request has a body that cannot be written as JSON",
         ),
         (
-            Unasked::Part,
+            AskError::Part,
             "part",
             "a test's request has a file whose media type cannot be written",
         ),
         (
-            Unasked::Waits,
+            AskError::Waits,
             "waits",
             "the application did not answer a test's request at once",
         ),

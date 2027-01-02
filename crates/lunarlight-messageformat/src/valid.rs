@@ -2,15 +2,23 @@
 
 use std::collections::BTreeSet;
 
+use crate::place::Starts;
 use crate::tree::{Declaration, Expression, Key, Operand, Part, Pattern, Select, Setting, Span};
 use crate::{ErrorKind, MessageError};
 
-/// Everything the message breaks of the rules of MF2 for a whole message.
+/// Everything the message breaks of the rules of MF2 for a whole message,
+/// each at its place in the message whose lines start at `starts`.
 pub(crate) fn check(
     declarations: &[Declaration],
     pattern: &Pattern,
+    starts: &Starts,
 ) -> Result<(), Vec<MessageError>> {
-    let mut checker = Checker::default();
+    let mut checker = Checker {
+        errors: Vec::new(),
+        seen: BTreeSet::new(),
+        annotated: BTreeSet::new(),
+        starts,
+    };
     for declaration in declarations {
         checker.declaration(declaration);
     }
@@ -22,13 +30,14 @@ pub(crate) fn check(
     }
 }
 
-#[derive(Default)]
 struct Checker<'m> {
     errors: Vec<MessageError>,
     /// The variables that were declared, or used before they could be.
     seen: BTreeSet<&'m str>,
     /// The variables something can be chosen by.
     annotated: BTreeSet<&'m str>,
+    /// Where the lines of the message start.
+    starts: &'m Starts,
 }
 
 impl<'m> Checker<'m> {
@@ -109,7 +118,7 @@ impl<'m> Checker<'m> {
     }
 
     fn error(&mut self, kind: ErrorKind, span: &Span) {
-        let span = span.clone();
-        self.errors.push(MessageError { reason: kind, span });
+        let error = MessageError::new(kind, span, self.starts);
+        self.errors.push(error);
     }
 }

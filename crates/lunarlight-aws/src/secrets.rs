@@ -14,17 +14,20 @@
 //! wherever its other secrets are read.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use lunarlight_encoding::{decode_base64_into, decoded_base64_room};
-use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong};
+use lunarlight_http::{Request, Response, ServiceAnswer, TooLong};
 use lunarlight_json::{Document, New, Node, Options, Value, parse_object};
-use lunarlight_secret::withheld::Quoted;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_said::Message;
+use lunarlight_secret::Secret;
+use lunarlight_withheld::Quoted;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::endpoint::Endpoint;
+use crate::error::answered_with;
 use crate::json::member;
+use crate::messages;
+use crate::protocol::{JsonVersion, error_name, json_request};
 
 /// The first label of Secrets Manager's host, and the name it signs with.
 pub const SERVICE: &str = "secretsmanager";
@@ -36,9 +39,6 @@ pub const SERVICE_ID: &str = "Secrets Manager";
 
 /// The action that reads a secret's value, as `X-Amz-Target` names it.
 pub const GET_SECRET_VALUE: &str = "secretsmanager.GetSecretValue";
-
-/// The media type a request to Secrets Manager's JSON API is sent as.
-pub const JSON_1_1: &str = "application/x-amz-json-1.1";
 
 /// The most bytes of an answer that are read. A secret holds at most 65,536
 /// bytes, which its answer writes escaped, six bytes for each at worst, or
@@ -54,9 +54,6 @@ pub const MOST_SAID: usize = 300;
 /// make its excerpt, which reads ahead of its cut as `Quoted::excerpt`
 /// does: a long page costs nothing.
 const MOST_READ: usize = 4096;
-
-/// The longest error type a refusal is named by.
-const MOST_CODE: usize = 64;
 
 /// How many characters a secret's id, a version's id and a stage are
 /// written in, as `GetSecretValue` takes them.
@@ -156,16 +153,13 @@ impl GetSecretValue {
     /// The request to Secrets Manager at `endpoint`, to be signed with a
     /// [`Signer`](crate::Signer) for [`SERVICE`] and sent.
     ///
-    /// It is a `POST` to the endpoint's root, sent as [`JSON_1_1`] with its
-    /// action in `X-Amz-Target`. It reads at most [`MOST_ANSWER_BYTES`] of
-    /// the answer, and it may be sent again where it went unanswered: it
-    /// reads, and changes nothing.
+    /// It is the [`json_request`] of `awsJson1_1` for
+    /// [`GET_SECRET_VALUE`]. It reads at most [`MOST_ANSWER_BYTES`] of the
+    /// answer, and it may be sent again where it went unanswered: it reads,
+    /// and changes nothing.
     #[must_use]
     pub fn request(&self, endpoint: &Endpoint) -> Request {
-        Request::new(Method::Post, SecretText::plain(endpoint.at("/")))
-            .header("Content-Type", SecretText::plain(JSON_1_1))
-            .header("X-Amz-Target", SecretText::plain(GET_SECRET_VALUE))
-            .body(self.body())
+        json_request(endpoint, JsonVersion::V1_1, GET_SECRET_VALUE, self.body())
             .at_most(MOST_ANSWER_BYTES)
             .repeatable()
     }
@@ -308,7 +302,7 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
         .as_deref()
         .filter(|body| body.len() <= MOST_ANSWER_BYTES);
     if !response.succeeded() {
-        return Err(refusal(response.status, body));
+        return Err(refusal(response, body));
     }
     let malformed = || SecretsError::new(SecretsKind::Malformed);
     let body =
@@ -353,16 +347,17 @@ fn decoded(written: &str) -> Option<Vec<u8>> {
     Some(std::mem::take(&mut *bytes))
 }
 
-/// The refusal `body` answered with `status` names: the type of its error,
-/// after the `#` of a namespace where it has one, and what it said, read
-/// from its `message`, or the body itself where it is no JSON, withheld
-/// before it is cut to [`MOST_SAID`] characters.
-fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
+/// The refusal `response` is, `body` its body where it was read: the name
+/// of its error, as [`error_name`] reads it, and what it said, read from
+/// its `message`, or the body itself where it is no JSON, withheld before
+/// it is cut to [`MOST_SAID`] characters.
+fn refusal(response: &Response, body: Option<&[u8]>) -> SecretsError {
     let refused = |answered| SecretsError {
         answered,
         ..SecretsError::new(SecretsKind::Refused)
     };
-    let answered = ServiceAnswer::of(status);
+    let code = error_name(response);
+    let answered = ServiceAnswer::of(response.status).coded(code.as_deref());
     let Some(body) = body.filter(|body| !body.is_empty()) else {
         return refused(answered);
     };
@@ -373,15 +368,10 @@ fn refusal(status: u16, body: Option<&[u8]>) -> SecretsError {
     };
     let root = document.root();
     let named = |name: &str| member(&root, name).and_then(|node| node.as_str());
-    // `com.amazonaws.secretsmanager#ResourceNotFoundException`
-    let code = named("__type")
-        .and_then(|kind| kind.rsplit('#').next())
-        .filter(|kind| (1..=MOST_CODE).contains(&kind.len()))
-        .filter(|kind| kind.bytes().all(|byte| byte.is_ascii_alphanumeric()));
     let said = named("message")
         .or_else(|| named("Message"))
         .map(|said| Quoted::excerpt(said, MOST_SAID));
-    refused(answered.coded(code).saying(said))
+    refused(answered.saying(said))
 }
 
 /// `body`, read as one JSON object in which no member, at any depth, is
@@ -506,50 +496,28 @@ impl From<TooLong> for SecretsError {
     }
 }
 
-impl fmt::Display for SecretsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SecretsError {
+    fn message(&self) -> Message<'_> {
         match self.kind {
-            SecretsKind::Asked => f.write_str(
-                "the secret is asked for with an id, a version or a stage of a length Secrets Manager does not take",
-            ),
-            SecretsKind::Refused => {
-                f.write_str("Secrets Manager answered")?;
-                if let Some(status) = self.answered.status() {
-                    write!(f, " {status}")?;
-                }
-                if let Some(code) = self.answered.code() {
-                    write!(f, ", {code}")?;
-                }
-                if let Some(said) = self.answered.said() {
-                    write!(f, ": {said}")?;
-                }
-                Ok(())
+            SecretsKind::Asked => messages::secrets_bad_request(),
+            SecretsKind::Refused => answered_with(messages::secrets_refused(), &self.answered),
+            SecretsKind::TooLong => self.answered.around(&messages::secrets_too_long()),
+            SecretsKind::Malformed => messages::secrets_malformed(),
+            SecretsKind::NotObject => messages::secrets_not_an_object(),
+            SecretsKind::NotText => {
+                messages::secrets_not_text(self.name.as_deref().unwrap_or_default())
             }
-            SecretsKind::TooLong => write!(
-                f,
-                "Secrets Manager's answer is longer than is read{}",
-                self.answered.clause()
-            ),
-            SecretsKind::Malformed => {
-                f.write_str("Secrets Manager's answer is not a secret's value as it writes one")
-            }
-            SecretsKind::NotObject => f.write_str(
-                "the secret holds no JSON object of names and their values, each named once",
-            ),
-            SecretsKind::NotText => write!(
-                f,
-                "the secret holds {} as something other than text, a number, true or false",
-                self.name.as_deref().unwrap_or_default()
-            ),
         }
     }
 }
+
+lunarlight_said::says!(SecretsError);
 
 lunarlight_http::answers!(SecretsError.answered:
     status,
     /// The type of error a refusal names, such as
     /// `ResourceNotFoundException` or `ThrottlingException`, where it names
-    /// one of ASCII letters and digits.
+    /// one that is kept, as [`error_name`] reads it.
     code,
     /// At most [`MOST_SAID`] characters of it.
     said,

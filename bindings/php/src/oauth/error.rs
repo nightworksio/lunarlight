@@ -22,6 +22,10 @@ use crate::problem::made::explained_if_made;
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
 use crate::thrown::{Made, thrown_by_factories};
 
+/// Why nothing is answered where a future of the ports waits, which none of
+/// the extension's does.
+pub(super) const WAITED: (&str, &str) = ("nothing is answered", "a port did not answer at once");
+
 /// Why a request cannot be written, or an answer gives nothing to use, by
 /// the name each has in every language.
 #[php_enum]
@@ -43,7 +47,12 @@ pub enum Reason {
     /// success, or a success that holds an error and no token.
     #[php(value = "refused")]
     Refused,
-    /// The service asked to be asked again later: `429` or `503`.
+    /// The service's rate limit was reached, and it takes no more requests
+    /// for a while: `429`.
+    #[php(value = "rate_limited")]
+    RateLimited,
+    /// The service cannot answer now, and asked to be asked again later:
+    /// `503`.
     #[php(value = "busy")]
     Busy,
     /// The answer is longer than is read, or was dropped for being so.
@@ -92,6 +101,10 @@ pub enum Reason {
 /// reason, and what the service named a refusal by. Where a sender or a
 /// randomizer threw, what it threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\OAuth\\OAuthError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -132,8 +145,9 @@ impl OAuthError {
         self.refusal.as_ref()?.number().map(whole)
     }
 
-    /// How many milliseconds a busy service asked to be left alone, by its
-    /// `Retry-After`, where it said.
+    /// How many milliseconds a service that is busy, or whose rate limit
+    /// was reached, asked to be left alone, by its `Retry-After`, where it
+    /// said.
     #[php(getter)]
     pub fn get_retry_after(&self) -> Option<i64> {
         self.refusal.as_ref()?.retry_after().map(ms)
@@ -188,13 +202,13 @@ impl OAuthError {
 
     /// The crate's refusal, to be thrown, with `previous` before it: what a
     /// sender or a source of random bytes threw. A future of the ports that
-    /// waits is `None`: the ports here answer at once, so it is an `Error`
-    /// no call makes, made before it is known to be needed, as a closure
-    /// for it would be code no refusal runs.
+    /// waits is `None`: the ports here answer at once, so it is an `Error` no
+    /// call makes.
     pub(crate) fn after(refusal: Option<Error>, previous: Option<Zval>) -> PhpException {
-        let waited = failure::failed("nothing is answered", "a port did not answer at once");
-        let made = refusal.map(|refusal| Self::made(refusal, previous));
-        made.map_or(waited, |made| made.map_or_else(identity, Made::thrown))
+        refusal
+            .map(|refusal| Self::made(refusal, previous).map_or_else(identity, Made::thrown))
+            .ok_or(WAITED)
+            .unwrap_or_else(failure::unmet)
     }
 
     /// The crate's refusal as an object, not thrown: why an access token
@@ -211,13 +225,10 @@ impl OAuthError {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a reason PHP has no case for yet, which no
-    /// build of the extension's own crate makes: it is made before it is
-    /// known to be needed, as a closure for it would be code no refusal
-    /// runs.
+    /// An `Error` that names a reason PHP has no case for yet, which no build
+    /// of the extension's own crate makes.
     fn made(refusal: Error, previous: Option<Zval>) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refusal.kind());
-        let reason = Reason::try_from(refusal.kind()).or(Err(unknown))?;
+        let reason = failure::cased(refusal.kind())?;
         Ok(Made {
             message: refusal.to_string(),
             said: Some(refusal.said().into_owned()),

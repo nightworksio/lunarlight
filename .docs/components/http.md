@@ -13,7 +13,6 @@ place a credential hides held as a secret.
 | [`url`](#url) | a URL read as the WHATWG URL Standard reads one | yes | | yes |
 | [`ip`](#ip) | IP addresses and ranges, read and written one way | yes | yes | yes |
 | [`idna`](#idna) | a domain name in any script, as IDNA reads it | yes | | yes |
-| [`places`](#places) | the places each client of a process may hold at a time | yes | | |
 | [`sse`](#sse) | server-sent events, written and read in any chunks | yes | yes | yes |
 | [`socket`](#socket) | the ports a connection and a WebSocket are made through, and a WebSocket's values | yes | yes | yes |
 
@@ -77,14 +76,18 @@ What is here:
 
 - `Request`, `Response`, `Headers` and the `Http` port every client
   adapter is; `HttpError`, which means nothing answered, with an
-  `UnansweredKind`.
+  `UnansweredKind`, and an `UnconnectedKind` where no connection was made.
+- `ShownHeaders`: whose values of a received message are shown where it is
+  printed. An application adds a name or takes one away; a credential is
+  shown under none.
 - `Flow` and `Session`: a conversation of several requests, such as a
   listing read page by page, written as values and run over any `Http`.
 - Fields: `Authorization` and `Credential`, cookies and a `Jar`, `Link`,
   ranges, media types, structured fields, dates, `Idempotency-Key`.
 - What a server writes beside a body: `SecurityHeaders` with a `Csp` of
-  typed parts, `quota`, the `RateLimit` fields, and `Retirement`,
-  `Deprecation` and `Sunset`.
+  typed parts, the opener and resource policies, `Permissions-Policy` and
+  `Reporting-Endpoints`, `quota`, the `RateLimit` fields, and
+  `Retirement`, `Deprecation` and `Sunset`.
 - How long an answer is kept, a `CacheControl` of `CacheDirective`s, and
   the version it is, a `Revision` by its `EntityTag`, which a request's
   `Conditions` are weighed against.
@@ -208,39 +211,10 @@ assert_eq!(a_label("xn--abc-"), None);
 ```
 
 `http`'s `HostName` and `url` read names through it. The TypeScript
-package holds the checks of a label and no mapping. See the
+package holds the checks of a label and UTS #46's mapping, which `url`
+reads a host past ASCII by. See the
 [crate README](../../crates/lunarlight-idna/README.md) and
 [the spec](../spec/l0-text.md).
-
-## `places`
-
-One client that keeps connecting can take every connection a process
-holds, so a server that clients reach with nothing in front of it bounds
-what each may hold. An IPv6 client is counted by its network, the clients
-remembered are bounded, and a refusal is due a line in the log once a
-minute.
-
-<!-- from: crates/lunarlight-places/src/lib.rs -->
-
-```rust
-use std::num::NonZeroU32;
-use std::sync::Arc;
-use std::time::Duration;
-
-use lunarlight_places::{Clients, PerClient};
-
-let clients = Arc::new(Clients::new(PerClient::new(NonZeroU32::MIN)));
-let now = Duration::ZERO;
-let seat = clients.seat("2001:db8::1".parse()?, now);
-assert!(seat.is_ok());
-
-// Another address of the same network is the same client.
-let crowded = clients.seat("2001:db8::2".parse()?, now).unwrap_err();
-assert_eq!(crowded.client.to_string(), "2001:db8::/64");
-```
-
-See the [crate README](../../crates/lunarlight-places/README.md) and
-[the spec](../spec/l0.md).
 
 ## `sse`
 
@@ -359,7 +333,11 @@ let stream = secured(&dialer, "mail.example").await?;
 ```
 
 `lunarlight-egress-tokio` and `-workers` are its adapters, held to the
-egress policy.
+egress policy. What fails is a `SocketError`, with how far the connection got.
+
+Where you hold the bytes of a WebSocket yourself, `Session` is one side of it
+after the handshake, a client's or a server's. It queues what is sent, answers
+pings and closes, and says at each `step()` whether to write or to read.
 
 PHP and TypeScript carry its values: a `Handshake`, a `Dial`, a `Place`
 and the frames. A handshake's URL and headers are secrets, and a dump

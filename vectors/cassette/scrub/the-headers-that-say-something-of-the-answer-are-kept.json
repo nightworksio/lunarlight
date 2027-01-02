@@ -1,0 +1,109 @@
+{
+  "component": "cassette",
+  "case": "scrub/the-headers-that-say-something-of-the-answer-are-kept",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [
+              "Accept: */*",
+              "Content-Length: 3",
+              "X-My-Token: abc",
+              "X-Named-Token: [REDACTED:KEY]",
+              "X-Password: a [REDACTED:KEY]",
+              "X-Link: https://a.example/[REDACTED:KEY]/b"
+            ],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "content-type: text/plain",
+              "Content-Encoding: identity",
+              "Content-Length: 3",
+              "Server: one",
+              "X-Page: 2",
+              "Set-Cookie: a=abc; Path=/"
+            ],
+            "body": {
+              "text": []
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "keeping": [
+        "x-page",
+        "content-length"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [
+              [
+                "Accept",
+                "*/*"
+              ],
+              [
+                "X-My-Token",
+                "[REDACTED]"
+              ],
+              [
+                "X-Named-Token",
+                "[REDACTED:KEY]"
+              ],
+              [
+                "X-Password",
+                "[REDACTED]"
+              ],
+              [
+                "X-Link",
+                "https://a.example/[REDACTED:KEY]/b"
+              ]
+            ],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "content-type",
+                "text/plain"
+              ],
+              [
+                "X-Page",
+                "2"
+              ],
+              [
+                "Set-Cookie",
+                "a=[REDACTED]; Path=/"
+              ]
+            ],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

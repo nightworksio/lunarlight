@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -21,11 +21,10 @@ import {
     VAPID_MOST_SUBJECT_BYTES,
     VapidError,
     VapidKey,
-    base64url,
-    fromBase64url,
     vapidAuthorization,
     vapidToken,
 } from '../src/index.ts';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /** The public point of RFC 7515 A.3's key, in base64url. */
 const POINT =

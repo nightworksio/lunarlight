@@ -89,7 +89,7 @@ fn a_place_shows_its_failure_and_never_the_keys_of_the_value() {
 /// or the kind it is refused by.
 fn spent(schema: &str, value: &str, work: u64) -> Result<usize, &'static str> {
     let limits = Limits::new().work(work);
-    let schema = Schema::read_all("", &[("", schema)], &limits).unwrap();
+    let schema = Schema::read_all("", &[("", schema)], limits).unwrap();
     schema
         .check_every(value, 16)
         .map(|every| every.places().len())
@@ -97,8 +97,9 @@ fn spent(schema: &str, value: &str, work: u64) -> Result<usize, &'static str> {
 }
 
 #[test]
-fn a_member_looked_up_is_one_work_spent() {
-    // The schema itself is one, and each name it looks up one more.
+fn a_member_looked_up_spends_its_key() {
+    // The schema itself is one, and each name it looks up its characters,
+    // at least one.
     let required = r#"{"required": ["a"]}"#;
     assert_eq!(spent(required, r#"{"a": 1}"#, 1), Err("too_much"));
     assert_eq!(spent(required, r#"{"a": 1}"#, 2), Ok(0));
@@ -108,6 +109,19 @@ fn a_member_looked_up_is_one_work_spent() {
     let needs = r#"{"dependentRequired": {"a": ["b"]}}"#;
     assert_eq!(spent(needs, r#"{"a": 1, "b": 2}"#, 2), Err("too_much"));
     assert_eq!(spent(needs, r#"{"a": 1, "b": 2}"#, 3), Ok(0));
+    let long = r#"{"required": ["abcdefghij"]}"#;
+    assert_eq!(spent(long, "{}", 10), Err("too_much"));
+    assert_eq!(spent(long, "{}", 11), Err("too_much"), "and `/abcdefghij`");
+    assert_eq!(spent(long, "{}", 22), Ok(1));
+    // A key of the value, among the schema's names, and the schema of
+    // what is left: five, one, and `/abcde` where it is off.
+    let rest = r#"{"additionalProperties": false}"#;
+    assert_eq!(spent(rest, r#"{"abcde": 1}"#, 12), Err("too_much"));
+    assert_eq!(spent(rest, r#"{"abcde": 1}"#, 13), Ok(1));
+    // A number, its digits for each keyword it is held to.
+    let number = r#"{"multipleOf": 1, "maximum": 1e10}"#;
+    assert_eq!(spent(number, "1234567891", 20), Err("too_much"));
+    assert_eq!(spent(number, "1234567891", 21), Ok(0));
     let schemas = r#"{"dependentSchemas": {"a": false}}"#;
     assert_eq!(spent(schemas, "{}", 1), Err("too_much"));
     assert_eq!(spent(schemas, "{}", 2), Ok(0));
@@ -127,9 +141,9 @@ fn a_pointer_written_is_work_spent_by_its_bytes() {
         Ok(1),
         "`/é` is three bytes"
     );
-    assert_eq!(spent(closed, r#"{"a/b": 1}"#, 7), Err("too_much"));
+    assert_eq!(spent(closed, r#"{"a/b": 1}"#, 9), Err("too_much"));
     assert_eq!(
-        spent(closed, r#"{"a/b": 1}"#, 8),
+        spent(closed, r#"{"a/b": 1}"#, 10),
         Ok(1),
         "`/a~1b` as written"
     );
@@ -387,7 +401,7 @@ fn a_walk_agrees_with_a_check_on_whether_a_value_holds() {
 
 /// A schema of each item's own, read within `limits`.
 fn read(limits: Limits) -> Schema {
-    Schema::read_all("", &[("", r#"{"items": {}}"#)], &limits).unwrap()
+    Schema::read_all("", &[("", r#"{"items": {}}"#)], limits).unwrap()
 }
 
 #[test]
@@ -410,6 +424,6 @@ fn a_walk_is_held_to_the_limits_a_check_is() {
         .unwrap()
         .check_every("[", 16)
         .unwrap_err();
-    assert_eq!(error.kind(), "json");
-    assert!(error.offset().is_some());
+    assert_eq!(error.kind(), "end");
+    assert_eq!((error.line(), error.offset()), (Some(1), Some(1)));
 }

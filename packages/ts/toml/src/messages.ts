@@ -6,31 +6,20 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** TOML is a way to write settings as text, a setting on each line. */
-export function kindTooLarge(limit: number | bigint): said.Message {
+export function kindTooManyLines(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
-        return new said.Message('toml.kind.too_large', `the file is longer than ${limit} byte`, given);
+    if (String(most) === '1') {
+        return new said.Message('toml.kind.too_many_lines', `the file has more than ${most} line`, given);
     }
-    return new said.Message('toml.kind.too_large', `the file is longer than ${limit} bytes`, given);
-}
-
-/** TOML is a way to write settings as text, a setting on each line. */
-export function kindTooManyLines(limit: number | bigint): said.Message {
-    const given = [
-        said.publicly('limit', said.whole(limit)),
-    ];
-    if (String(limit) === '1') {
-        return new said.Message('toml.kind.too_many_lines', `the file has more than ${limit} line`, given);
-    }
-    return new said.Message('toml.kind.too_many_lines', `the file has more than ${limit} lines`, given);
+    return new said.Message('toml.kind.too_many_lines', `the file has more than ${most} lines`, given);
 }
 
 /** A list holds values in order, and a table is a group of settings under one name. */
-export function kindTooDeep(limit: number | bigint): said.Message {
-    return new said.Message('toml.kind.too_deep', `lists and tables are nested deeper than ${limit}`, [
-        said.publicly('limit', said.whole(limit)),
+export function kindTooDeep(most: number | bigint): said.Message {
+    return new said.Message('toml.kind.too_deep', `lists and tables are nested deeper than ${most}`, [
+        said.publicly('most', said.whole(most)),
     ]);
 }
 
@@ -47,6 +36,16 @@ export function kindMismatch(): said.Message {
 /** A table is a group of settings under one name. A key is the name of a setting. */
 export function kindKeyExists(): said.Message {
     return new said.Message('toml.kind.key_exists', 'the table has that key already');
+}
+
+/** A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it. */
+export function kindNoSource(): said.Message {
+    return new said.Message('toml.kind.no_source', 'the path in the file to take from names no value');
+}
+
+/** A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it. */
+export function kindSourceMismatch(): said.Message {
+    return new said.Message('toml.kind.source_mismatch', 'the path in the file to take from steps into a value of another kind');
 }
 
 /** TOML is a way to write settings as text, a setting on each line. */
@@ -99,13 +98,54 @@ export function reasonUnknownVariant(): said.Message {
     return new said.Message('toml.reason.unknown_variant', 'a value is not one of the names its setting takes');
 }
 
-/** The column is the place of the character on its line, counted from 1. */
-export function placed(line: number | bigint, column: number | bigint, fault: said.Message): said.Message {
-    return new said.Message('toml.placed', `line ${line}, column ${column}: ${fault.english}`, [
-        said.publicly('line', said.whole(line)),
-        said.publicly('column', said.whole(column)),
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
+/** It is shown beside what is wrong with the file. */
+export function fixToml(): said.Sentence {
+    return new said.Sentence('toml.fix.toml', 'Correct the file at that place, as TOML writes it.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixRefusedSetting(): said.Sentence {
+    return new said.Sentence('toml.fix.refused_setting', 'Change the setting at that place to one this application takes.');
+}
+
+/** It is shown beside what is wrong with the file. A table is a group of settings under one name. */
+export function fixDuplicateKey(): said.Sentence {
+    return new said.Sentence('toml.fix.duplicate_key', 'Keep one of the two, or move one into the table it belongs in.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixUnknownField(): said.Sentence {
+    return new said.Sentence('toml.fix.unknown_field', 'Take the setting out, or correct its name.');
+}
+
+/** It is shown beside what is wrong with the file. A table is a group of settings under one name. */
+export function fixMissingField(): said.Sentence {
+    return new said.Sentence('toml.fix.missing_field', 'Add the setting to the table it belongs in.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixDuplicateField(): said.Sentence {
+    return new said.Sentence('toml.fix.duplicate_field', 'Keep one of the two.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidType(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_type', 'Write the value as the type the setting takes, such as text in quotes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidValue(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_value', 'Write a value the setting takes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixInvalidLength(): said.Sentence {
+    return new said.Sentence('toml.fix.invalid_length', 'Give the setting as many items as it takes.');
+}
+
+/** It is shown beside what is wrong with the file. */
+export function fixUnknownVariant(): said.Sentence {
+    return new said.Sentence('toml.fix.unknown_variant', 'Write one of the names the setting takes.');
 }
 
 /** The setting is named by the keys that lead to it, such as server.port. */

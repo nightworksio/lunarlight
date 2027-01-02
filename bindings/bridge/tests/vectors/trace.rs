@@ -3,6 +3,9 @@
 
 #![cfg(feature = "trace")]
 
+use std::time::Duration;
+
+use crate::surface::Instant;
 use crate::surface::redact::Redactor;
 use crate::surface::secret::Secret;
 use crate::surface::trace::{
@@ -25,13 +28,15 @@ fn answered(answer: Result<String, lunarlight_bridge::Failure>) -> Value {
     }
 }
 
-/// The milliseconds since the Unix epoch that `nanos`, its digits, are.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "every instant of the vectors is a whole millisecond, which a double holds"
-)]
-fn millis(nanos: &Value) -> f64 {
-    (nanos.as_str().unwrap().parse::<u128>().unwrap() / 1_000_000) as f64
+/// The nanoseconds since the Unix epoch `text` writes the digits of.
+fn nanos(text: &Value) -> u64 {
+    text.as_str().unwrap().parse().unwrap()
+}
+
+/// The instant `text` writes in nanoseconds: every one of the vectors is a
+/// whole millisecond.
+fn at(text: &Value) -> Instant {
+    Instant::of(i64::try_from(nanos(text) / 1_000_000).unwrap()).unwrap()
 }
 
 /// The endpoint of the encoding a case's directory names.
@@ -106,7 +111,7 @@ fn traces(case: &str, input: &Value) -> Value {
         random.extend(unhex(span["span_id"].as_str().unwrap()).unwrap());
         let request = json!({ "name": span["name"], "kind": span["kind"], "parent": parent });
         let made = tracer
-            .begin(&request.to_string(), &random, millis(&span["start"]))
+            .begin(&request.to_string(), &random, at(&span["start"]))
             .unwrap()
             .unwrap();
         made.set(&attributes(span)).unwrap();
@@ -114,7 +119,9 @@ fn traces(case: &str, input: &Value) -> Value {
             made.status(&status.to_string()).unwrap();
         }
         begun.push(serde_json::from_str(&made.context()).unwrap());
-        made.end(millis(&span["end"]));
+        made.end(Duration::from_nanos(
+            nanos(&span["end"]) - nanos(&span["start"]),
+        ));
     }
     json!({ "ok": written(case, tracer.take()) })
 }
@@ -125,7 +132,7 @@ fn metrics(case: &str, input: &Value) -> Value {
     if let Some(series) = input.get("series") {
         described["limits"] = json!({ "series": series });
     }
-    let meter = Meter::new(&described.to_string(), &redactor, millis(&input["start"])).unwrap();
+    let meter = Meter::new(&described.to_string(), &redactor, at(&input["start"])).unwrap();
     let instruments = input["instruments"].as_array().unwrap();
     for instrument in instruments {
         let text = |name: &str| instrument.get(name).and_then(Value::as_str).unwrap_or("");
@@ -164,7 +171,7 @@ fn metrics(case: &str, input: &Value) -> Value {
                     .unwrap();
             }
         }
-        let now = millis(&step["time"]);
+        let now = at(&step["time"]);
         if case.contains("/prometheus/") {
             read.push(json!(meter.prometheus(now)));
         } else {
@@ -186,7 +193,7 @@ fn logs(case: &str, input: &Value) -> Value {
             "context": record.get("context").map(handed),
         });
         logger
-            .emit(&emitted.to_string(), millis(&record["time"]))
+            .emit(&emitted.to_string(), at(&record["time"]))
             .unwrap();
     }
     json!({ "ok": written(case, logger.take()) })
@@ -203,31 +210,32 @@ fn answers(input: &Value) -> Value {
     let answer = answer.to_string();
     let body = input["body"].as_str().unwrap().as_bytes();
     let sent = |export: Option<Export>| export.unwrap().records();
+    let epoch = Instant::of(0).unwrap();
     let taken = match input["signal"].as_str().unwrap() {
         "traces" => {
             let tracer = Tracer::new(&described, &endpoint, &redactor).unwrap();
             let begun = json!({ "name": "sent", "kind": "internal", "parent": null }).to_string();
             for _ in 0..records {
-                let span = tracer.begin(&begun, &[1; 24], 0.0).unwrap().unwrap();
-                span.end(0.0);
+                let span = tracer.begin(&begun, &[1; 24], epoch).unwrap().unwrap();
+                span.end(Duration::ZERO);
             }
             tracer.settle(sent(tracer.take()), &answer, body)
         }
         "metrics" => {
             let described = json!({ "service": "answered", "temporality": "cumulative" });
-            let meter = Meter::new(&described.to_string(), &redactor, 0.0).unwrap();
+            let meter = Meter::new(&described.to_string(), &redactor, epoch).unwrap();
             let counter = meter.counter("sent", "", "");
             for record in 0..records {
                 let told = json!([{ "key": "record", "int": record }]);
                 counter.add(1, &told.to_string()).unwrap();
             }
-            meter.settle(sent(meter.take(&endpoint, 0.0)), &answer, body)
+            meter.settle(sent(meter.take(&endpoint, epoch)), &answer, body)
         }
         "logs" => {
             let logger = Logger::new(&described, &endpoint, &redactor).unwrap();
             let emitted = json!({ "severity": "info", "body": "sent" }).to_string();
             for _ in 0..records {
-                logger.emit(&emitted, 0.0).unwrap();
+                logger.emit(&emitted, epoch).unwrap();
             }
             logger.settle(sent(logger.take()), &answer, body)
         }

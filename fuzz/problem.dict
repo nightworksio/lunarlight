@@ -1,0 +1,11 @@
+# The members of an index.
+"{\"version\":1,\"codes\":["
+"{\"code\":\"LUN001\","
+"\"type\":\"https://a.example/errors#lun001\","
+"\"status\":404,"
+"\"severity\":\"error\","
+"\"exit\":2,"
+"\"title\":\"a\","
+"\"docs\":\"a\","
+"\"means\":"
+"\"retired\":"

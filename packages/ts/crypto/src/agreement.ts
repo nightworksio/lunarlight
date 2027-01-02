@@ -1,10 +1,10 @@
 // The keys of an elliptic curve Diffie-Hellman agreement on P-256, and what Web Push hands a sender
 // of a subscription: the browser's point, `p256dh`, and its `auth` secret.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
-import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, messageOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 import { type Algorithm, type KeyKind, keyOf, nameOf } from './algorithm.ts';
@@ -272,29 +272,23 @@ function saying(failed: Failed): Message {
  * sealing and opening. It names the secret the key was read from, where it has one, and never
  * quotes a key.
  */
-export class CryptoError extends Error implements Says {
+export class CryptoError extends KindedError<Failure> {
     override readonly name = 'CryptoError';
-    /** The failure's name, the word a vector expects. */
-    readonly kind: Failure;
     /** The name of the secret the key was read from, where it has one. */
     readonly secretName: string | undefined;
     /** The algorithm a key was handed for, of a key that was wrong or an algorithm not supported. */
     readonly algorithm: Algorithm | undefined;
     /** The kind of the key, of a kind no public half of is given here. */
     readonly keyKind: KeyKind | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     constructor(...failed: Failed) {
         const message = saying(failed);
         const [kind, about, algorithm, keyKind] = failed;
         const unread = about instanceof KeyError ? about : undefined;
-        super(message.english, unread === undefined ? undefined : { cause: unread });
-        this.kind = kind;
+        super(kind, message, unread === undefined ? undefined : { cause: unread });
         this.secretName = about instanceof KeyError ? about.secretName : about;
         this.algorithm = algorithm;
         this.keyKind = keyKind;
-        this.said = message.said;
     }
 
     /**

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/urn-base-uri-with-q-component",
+  "input": {
+    "description": "URN base URI with q-component",
+    "schema": "{\"$comment\": \"RFC 8141 \\u00a72.3.2\", \"$id\": \"urn:example:weather?=op=map&lat=39.56&lon=-104.85&datetime=1969-07-21T02:56:15Z\", \"properties\": {\"foo\": {\"$ref\": \"#/$defs/bar\"}}, \"$defs\": {\"bar\": {\"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "{\"foo\": \"bar\"}"
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

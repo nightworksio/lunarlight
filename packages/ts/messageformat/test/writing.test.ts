@@ -1,6 +1,6 @@
-// What a formatter does that the vectors do not ask: the functions it has no data for, the marks
-// that isolate a value, what the application's functions are given and may answer, and the
-// findings of a check and a comparison in their order.
+// What a formatter does that the vectors do not ask: the marks that isolate a value, what the
+// application's functions are given and may answer, and the findings of a check and a comparison
+// in their order.
 import { expect, test } from 'vitest';
 
 import {
@@ -23,15 +23,6 @@ function kinds(formatter: Formatter, message: string, values = {}): string[] {
         .errors()
         .map(({ kind }) => kind);
 }
-
-test('a date and a time are not written, for the data they need is not here', () => {
-    const formatter = new Formatter('en');
-    expect(
-        ['{$a :date}', '{$a :time}', '{$a :datetime}'].map((message) =>
-            kinds(formatter, message, { a: '2026-01-01' }),
-        ),
-    ).toEqual([['unsupported_operation'], ['unsupported_operation'], ['unsupported_operation']]);
-});
 
 test('a value read from left to right is isolated in a message that is not, or that says so', () => {
     const functions: Functions = { 'x:y': () => ({ value: 'v', text: 'v', direction: 'ltr' }) };
@@ -114,7 +105,7 @@ test('an argument declared as an input is the same argument after it', () => {
 
 test('a message of the longest length is read, and one longer is too long', () => {
     expect(Message.parse('a'.repeat(65_536)).syntax).toBe('mf2');
-    expect(() => Message.parse('a'.repeat(65_537))).toThrow('the message is too long (at byte 0)');
+    expect(() => Message.parse('a'.repeat(65_537))).toThrow('line 1: the message is too long');
 });
 
 test('a count may be zero', () => {

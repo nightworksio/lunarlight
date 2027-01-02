@@ -10,7 +10,8 @@
 // and serves no TLS, such as one on a private network beside it or one a test starts: what crosses
 // it can then be read by whoever is on the way. Nothing else of the rule is lifted.
 
-import { Base, type BaseError, type Plain } from '@nightworksio/lunarlight-http';
+import { thrownAs } from '@nightworksio/lunarlight-shared';
+import { Base, BaseError, type Plain } from '@nightworksio/lunarlight-http';
 
 import { Failure } from './failure.ts';
 
@@ -38,7 +39,7 @@ export function based(url: string, pathOnly: boolean, plain: Plain, endpoint?: s
         return pathOnly ? Base.new(url, plain) : Base.endpoint(url, plain);
     } catch (error) {
         // A URL is refused with a `BaseError`, and nothing else.
-        const fault = (error as BaseError).kind;
+        const fault = thrownAs(error, BaseError).kind;
         throw new Failure('bad_url', endpoint === undefined ? { fault } : { fault, endpoint });
     }
 }

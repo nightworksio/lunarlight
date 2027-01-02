@@ -15,14 +15,14 @@ import (
 url := secret.TextOf(secret.Plain("redis://cache:")).
 	AndSecret(secret.NewNamed("CACHE_PASSWORD", password)).
 	And("@cache.example:6379")
-report, err := doctor.NewReport("acme doctor", []doctor.Check{{
+report, err := doctor.NewReport(ctx, "acme doctor", []doctor.Check{{
 	ID: "cache.url", Title: "The cache's address", Status: doctor.Warn,
 	What: "The cache is reached without TLS.", Means: "Its password crosses the network in the clear.",
 	Todo:     "Use rediss:// in cache.url.",
 	Evidence: []doctor.Evidence{{Name: "cache.url", Value: &url}},
 }}, `{"zone":"eu-west"}`)
-text, err := report.Text()   // the password is written as [REDACTED:CACHE_PASSWORD]
-code, err := report.ExitCode(1, 2)
+text, err := report.Text(ctx) // the password is written as [REDACTED:CACHE_PASSWORD]
+code, err := report.ExitCode(ctx, 1, 2)
 ```
 
 A `Check` says how it came out, `OK`, `Warn`, `Fail` or `Skip`, what it
@@ -30,6 +30,10 @@ found, and for a warning or a failure what it means and what to do, or
 all three in the one sentence of `What` from a check written as
 sentences, with the `Location` it points at and the `Evidence` it saw,
 each value a `secret.Text`.
+
+Its `Said` is the JSON text of the messages its sentences are said by, each
+an `id` and its `arguments` under `title`, `what`, `means` or `todo`, which
+the JSON of the report writes for a reader that has their catalog.
 
 No rendering shows a secret's value: it is written as its redaction, and
 a value that is a credential and nothing else is `null` in the JSON. The

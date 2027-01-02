@@ -1,0 +1,49 @@
+[kind.empty]
+message = "er staat niets in de lijst"
+state = "reviewed"
+source = "5ee8d84cd7b7f70e"
+
+[kind.twice]
+message = "een sleutel staat twee keer in de lijst"
+state = "reviewed"
+source = "223f0285ae75b3cc"
+
+[kind.many]
+message = "de lijst heeft meer rijen dan worden bewaard"
+state = "reviewed"
+source = "0156a71e752363a3"
+
+[placed]
+message = "{$what}, op plaats {$place :integer useGrouping=never}"
+state = "reviewed"
+source = "dfea4617d33498b2"
+
+[explained.tabs]
+message = "De tabbladen kunnen niet worden getoond."
+state = "reviewed"
+source = "4bf1cc1e9ea62b06"
+
+[explained.list]
+message = "De lijst kan niet worden getoond."
+state = "reviewed"
+source = "954bf21a32bae9c1"
+
+[explained.means]
+message = "Wat eerder werd getoond, is zoals het was."
+state = "reviewed"
+source = "fb2aeb3f23788a31"
+
+[explained.todo.empty]
+message = "Geef de tabbladen minstens één tabblad, of toon de pagina zonder."
+state = "reviewed"
+source = "bf70e3ee5aa4ee0c"
+
+[explained.todo.twice]
+message = "Geef elke rij of elk tabblad een eigen sleutel."
+state = "reviewed"
+source = "bd8db43433d69330"
+
+[explained.todo.many]
+message = "Toon minder rijen tegelijk, zoals die van één pagina of één filter."
+state = "reviewed"
+source = "0b906441a1140081"

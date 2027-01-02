@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Lunarlight\Backoff {
     use JsonSerializable;
     use Lunarlight\Clock\Clock;
+    use Lunarlight\Problem\Refusal;
     use Psr\Clock\ClockInterface;
     use SensitiveParameter;
     use TypeError;
@@ -33,7 +34,9 @@ namespace Lunarlight\Backoff {
      *     half  = wait ÷ 2, rounded down
      *     moved = half + half × draw ÷ 65,536, rounded down
      *
-     * Where no draw can be made, the wait is not moved.
+     * Where no draw can be made, the wait is not moved. A wait of any time at all is at least a
+     * millisecond, moved or not, so rounding never has a client try again at once: only a first
+     * wait of no time does.
      */
     final class Backoff
     {
@@ -383,9 +386,12 @@ namespace Lunarlight\Backoff {
      * - A failure about the {@see Target} the last counted failure was about is not counted again,
      *   and a trial that fails that way proves nothing: the next request is the trial.
      * - A refusal for a rate limit opens it at once, for as long as the service asked, held to the
-     *   longest pause, or for the next pause where it named no wait.
+     *   longest pause, or for the next pause where it named no wait. A wait it names of no time says
+     *   to ask again at once, and leaves the breaker as it is, handing on the trial it was.
      * - A failure that comes in while it is open, from a request let through before it opened, is
-     *   passed over; a late refusal for a rate limit still extends the pause.
+     *   passed over. A late refusal for a rate limit extends the pause where the wait it names ends
+     *   later, and says nothing more: requests that went together and are refused together open it
+     *   once.
      * - A request that was never sent says nothing of the service, and gives back the trial it held.
      */
     final class Breaker implements JsonSerializable
@@ -482,7 +488,7 @@ namespace Lunarlight\Backoff {
      * range a breaker holds. Its kind is `unreadable` in every language. Only the extension makes
      * one.
      */
-    final class UnreadableBreaker extends UnexpectedValueException
+    final class UnreadableBreaker extends UnexpectedValueException implements Refusal
     {
         private function __construct()
         {
@@ -573,6 +579,23 @@ namespace Lunarlight\Backoff {
     }
 
     /**
+     * The turn a {@see Bucket} gave a request, with the bucket after it. Only the extension makes
+     * one.
+     */
+    final class Turn
+    {
+        /** How long the request waits for its turn, in milliseconds: none where the bucket held it. */
+        public readonly int $wait;
+
+        /** The bucket after it, to be kept. */
+        public readonly Bucket $bucket;
+
+        private function __construct()
+        {
+        }
+    }
+
+    /**
      * A token bucket kept as one instant: when it is full again.
      *
      * A bucket that let a request through is full again {@see Rate::$every} later, and one that let
@@ -649,6 +672,20 @@ namespace Lunarlight\Backoff {
         }
 
         /**
+         * Takes the next turn from it at the time `clock` tells, as `rate` says, whether it holds a
+         * request or not, with the bucket after it. It never refuses: the turn waits until the
+         * bucket holds it, none where it does, so a sender that sends every request it is handed,
+         * each at its turn, takes them this way. A rate that paces nothing waits none and changes
+         * nothing.
+         *
+         * @throws TypeError where `clock` answers no date, or a date outside the years the engine
+         *                   reads
+         */
+        public function turn(Rate $rate, Clock|ClockInterface|null $clock = null): Turn
+        {
+        }
+
+        /**
          * The bucket with `cost` requests given back, as `rate` counts them: requests it let through
          * that were never served, because a limit after it refused them. Never fuller than full.
          *
@@ -664,7 +701,7 @@ namespace Lunarlight\Backoff {
      * range a bucket holds. Its kind is `unreadable` in every language. Only the extension makes
      * one.
      */
-    final class UnreadableBucket extends UnexpectedValueException
+    final class UnreadableBucket extends UnexpectedValueException implements Refusal
     {
         private function __construct()
         {

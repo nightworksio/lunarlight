@@ -6,12 +6,11 @@ import {
     JwtClaims,
     PrivateKey,
     SharedKey,
-    base64url,
     jwtHeader,
     sign as signed,
 } from '@nightworksio/lunarlight-crypto';
 import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { FEWEST_KEY_BYTES, JTI_BYTES, MOST_LIFE, MOST_SECOND } from './bounds.ts';
 import { TokenError, unsignable } from './error.ts';
@@ -19,6 +18,7 @@ import { at, carried, name, purposed, typ } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
 import { handed, minted } from './wasm.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /** What a token is minted for. */
 export interface Mint {

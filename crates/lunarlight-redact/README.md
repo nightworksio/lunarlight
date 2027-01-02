@@ -19,9 +19,11 @@ kinds of rule that work together in a `Redactor`:
   `Shape::segment_after` names the segment after a prefix the caller
   knows;
 - **by value** (`Builder::known`): the exact secrets this process holds,
-  which need no shape at all. With `Builder::named_known` each is
-  written as `[REDACTED:NAME]`, by the name it was learned under, so a
-  log says which secret was withheld without showing it.
+  which need no shape at all, as they are written and as a URL, a form or
+  a JSON string escapes them, by whichever encoder. With
+  `Builder::named_known` each is written as `[REDACTED:NAME]`, by the
+  name it was learned under, so a log says which secret was withheld
+  without showing it.
 
 The three at work on a line, a JSON value and a stream:
 
@@ -64,7 +66,8 @@ Four promises hold for every one of them:
   No rule's replacement hides the rest of a credential from another rule.
 - **Redacting twice is redacting once.** A marker that is already in the
   text, or one that names a known value, is a wall no rule reads into or
-  across.
+  across. It ends no value that goes on past its line: what is beside it
+  there, and on the lines after it, goes.
 - **A `Stream` answers as `Redactor::text` does**, wherever its input
   was cut, and holds no more of it for a stranger's text than for any
   other. One answer differs: what eight readings leave goes with its whole
@@ -73,27 +76,106 @@ Four promises hold for every one of them:
 - **Twice the text is twice the work**, whatever is in it. A log line is
   written by whoever sends the request.
 
+## Values over several lines
+
+A value of a credential's key is followed past its line, each line of it
+removed on its own:
+
+- **a block**, `password: |` or `>`, with a tag, an anchor and a comment or
+  none: every line further from the margin than the key;
+- **a plain value that goes on**, as YAML, an INI file and a folded header
+  write one, or that starts on the line below its key: as far as a block. A
+  list below its key goes too, also where it is as far from the margin as
+  the key. An entry of a mapping there (`name: a`) is no value;
+- **a here-document**, `<<EOT`, `<<-EOT`, `<<~EOT` and PHP's `<<<EOT`, the
+  word in quotes or not: up to the line that is the word, and for PHP begins
+  with it. A word that is none by custom (`EOT`, `EOF`, `END_KEY`) may be a
+  secret, so it goes, and everything after it. After a flag, or a name with
+  no blank, `<<<word` hands the word over and begins no lines;
+- **a string left open** at the end of its line, in `"`, `'`, three of
+  either, or a backtick: up to the quote that closes it. An escaped quote
+  closes none;
+- **a line that ends in a backslash**, as a `.properties` file goes on: up to
+  the next that does not.
+
+Where two readers of a text would not agree, as a shell, PHP and YAML do not
+on `<<<word` or `&word`, the reading that withholds more is taken. Keys are
+still looked for where the other reading has the value end: in `'one\' --token
+'two'` a shell has it end at the second quote, so both values go.
+
+**What is glued to a value goes with it**, as in `"abc"def`, `"a""b"` and
+`[REDACTED]def`: up to the next blank, comma, semicolon or closing bracket, and
+to `&`, `|`, `<`, `>` and an escape such as `\n`. A string that is glued goes
+whole where it closes on the line. A string may have letters or a sign before
+its quote, as `b"…"` and `$'…'` have.
+
+**What a command line hands over is read where it can only be read one way**:
+after `<<<`, and after a flag such as `-p` or `--password`, that is a word with no
+quote, backslash, backtick or `$(` in it, or one string that closes on its line
+with none of those in it.
+
+Anything else is hidden to the end of its line, and on over each next one while
+a quote is open or the line ends in a backslash. So `-p"a b" shown` keeps
+`shown`, and `-pa\ b shown` does not.
+
+A setting whose value is such a command, `password=$(…)`, goes to the end of
+its line too, and so does one whose value ends in the name of a key, which has
+the next word for its own.
+
+A list or an object under such a key may go on over several lines too, as
+`"tokens": [` with a value on each. Its lines go where they are further from the
+margin than the key, and the bracket that closes it is left. An entry of a
+mapping below a key is judged by its own name: `min_length: 12` below
+`password:` is left, and `token: x` there is not.
+
+No count of lines or bytes ends one, and no marker does, since the rest of the
+secret would be shown. **The price:** a value that never ends hides everything
+after it. One stray `password: "` hides the text up to the next `"`, however
+far that is. So a quote counts as open only where it starts the value of a
+credential's key, and never elsewhere in prose.
+
+A stream carries the key, the margin and the quote or the word of such a value
+from line to line, and nothing of the value.
+
 ## What it does not do
 
 What it leaves:
 
 - a known value in a JSON number, or in another encoding. A secret that is
-  also written as Base64 or percent-encoded is handed over in that spelling
-  too: `spellings` are the ways a URL, a form, JSON and Base64 write it;
+  also written as Base64 is handed over in that spelling too:
+  `spellings` are the ways Base64 writes it;
 - in text, an unquoted value of several plain words: `password: correct
-  horse` reads as a sentence. So does an `Authorization` header with a
-  scheme nobody knows, one plain word, and more words after it;
-- in text, what is on the next line of a list, an object or an element, and
-  a key and its value that are fields of their own (`"name": "token",
-  "value": …`). Hand JSON to `Redactor::value`, which does the first;
-- what follows a marker that is already there, within the same value;
-- a plain word after a flag, where no other flag follows it;
+  horse` reads as a sentence, and `password=correct horse` loses its first
+  word alone. Under a key spelled as no word is, `DB_PASSWORD=correct
+  horse` goes to the end of the line or the next `name=`. An
+  `Authorization` header with a scheme nobody knows, one plain word, and
+  more words after it reads as a sentence too;
+- in text, what is on the next line of a list, an object or an element, but
+  where it is further from the margin than a key that is the first on its
+  line, and a key and its value that are fields of their own (`"name":
+  "token", "value": …`). Hand JSON to `Redactor::value`, which does the
+  first;
+- a value whose key has its `:` on the next line or a tag before it;
+- the tail of an unquoted `key=value` after a quote, where a quote of its
+  kind is before the key on its line, as a string the setting is in is;
+- what follows a marker that is already there, past the next blank, but in a
+  string and in a value over several lines, where it goes;
+- what a string in code is put together with on the next line, `"one" +` and
+  then `"two"`; the lines of a command in `$(` that closes on a later one,
+  but for a here-document in it; and past its first blank, a string that is
+  glued to a value and does not close on its line;
+- a plain word after a flag where no other flag follows it, in a line that
+  reads as prose: one with `the`, `use`, `flag` or `option` in it;
+- a plain `name:password` after `-u` in a line without curl, whose `-u`
+  alone takes one, and after `--user` in a line without a command that
+  takes one so;
 - a token of lower-case letters alone after `Bearer` or `Basic`, without its
   header;
-- a JWT glued to a letter, a digit, `_` or `-` other than an escape such as
-  `\n` or `%0A`, because those are a JWT's own characters, so it is the tail
-  of a longer word and a search that tried each `eyJ` in a run of them would
-  read the run once for every one;
+- a JWT glued to a letter or a digit other than an escape such as `\n`,
+  `\u0022` or `%0A`, because those are a JWT's own characters, so it is the
+  tail of a longer word, and one behind more than three words glued to it by
+  `_` or `-`: a search that tried each `eyJ` in a run of them would read the
+  run once for every one;
 - the lines of a private key's body with neither its first line nor its end;
 - an IBAN in small letters, spaced other than in groups of four, or glued
   to what follows it, as MT940 writes an account and its currency
@@ -111,6 +193,18 @@ What it takes and need not:
 
 - the one word after a key, also where it is a word (`secret: yes`), and
   some values in source code (`token = other`, `'password' => 'required'`);
+- the word after a flag named for a key, whatever it is (`--password
+  later`), and under a key spelled as no word is, every word after `key=`
+  up to the end of the line (`DB_PASSWORD=x connecting to db`);
+- every line further from the margin than a credential's key above it, where
+  that key is the first on its line and had a value or nothing there: also
+  the lines of a stack trace below a header that was logged;
+- everything after a quote or a here-document that opens a value and is never
+  closed, as after `password=<<hunter2`, and a line that a known value or a private key joins to one of a
+  value over several lines;
+- a word after a key that YAML reads as a tag or an anchor, where the key is
+  sure or the word reads as random (`api_key: !vault |`), but for the tags
+  every YAML has;
 - whatever is under a key that ends as a credential's does and is none:
   `next_page_token`, `cost_per_token`, `has_password`;
 - after a private key that never ends, the lines of one word right after it,
@@ -140,6 +234,18 @@ is left on a guess:
   for a person or a link signed for them, are left where each stands
   alone, and go where they are glued to more.
 
+## A text of its own, and values too short
+
+`Builder::known_as` gives some known values a fixed text of their own,
+`<host>`, where the others are written as the marker. It is a wall as the
+marker is, and is refused where it could not be one, or where it holds a
+known value. Where known values that are written otherwise overlap, the
+marker stands for both.
+
+`Builder::shortest_known` has no value looked for that is shorter: one
+letter stands for every such letter of a text. Such a value is shown, so
+`Redactor::left_out` tells which were left out, by name and never by value.
+
 ## Telling that two secrets are one
 
 With `Builder::marker_key` each marker is drawn from the value it
@@ -166,20 +272,23 @@ gives, or one drawn for the process, which tells nothing once it ends.
   a type that holds its texts as `Checked` holds nothing that was not
   checked. It shares no code with the redactor, so a fault in one is not
   hidden by the other, and it reads a text as it is and as JSON, URLs,
-  forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` deep.
+  forms, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one,
+  broken over lines or not, `MOST_LAYERS` deep. It reads no other encoding,
+  such as Base32.
 - **Values learned while the process runs** (`Learned`): a token minted
   at run time, a secret read when it is first needed. They are held until
   they can no longer be valid, by a `lunarlight_clock::Clock`, and none is
   let go before its time, however many there are. A secret that carries
   when it expires, or whose value was learned with an expiry, is held
-  `Learned::MARGIN` past it, however often it is sent. `Kept` holds
-  every secret read through a `Secrets` port.
+  `Learned::MARGIN` past it, however often it is sent. A
+  `LearnedBuilder` says how they are held, before there are any. `Kept`
+  holds every secret read through a `Secrets` port.
 - **Matching by shape** (`Alike`): whether a recorded body holds what
   is taken again, where a service makes some values afresh on every run,
   with the first `Difference` as a JSON Pointer, each key the rules
   that ship would change withheld in it.
 
-## This, or `lunarlight_secret::withheld`
+## This, or `lunarlight_withheld`
 
 Use a redactor for what a machine writes and a machine may read again: logs,
 recordings, request and response bodies. It removes the value and nothing

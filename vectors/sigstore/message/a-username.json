@@ -13,6 +13,7 @@
     "ok": {
       "issuer": "https://issuer.example",
       "subject": "build!acme.example",
+      "subject_kind": "username",
       "times": [
         1772366460
       ]

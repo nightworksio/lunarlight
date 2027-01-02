@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-right-after-a-flag-and-a-backslash",
+  "input": {
+    "text": "--password token=\\\nzq9"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

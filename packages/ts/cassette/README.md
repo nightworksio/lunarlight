@@ -35,9 +35,11 @@ replay.finish(); // throws Strayed where a request was not recorded, or a record
 - `Scrub` says what is kept and what is replaced: the redactor's rules
   (`redacting`, the options of `@nightworksio/lunarlight-redact`), secrets the
   process knows (`knowing`), names to write otherwise (`replacing`), ids to
-  renumber (`renumbering` with `Ids`), response headers to keep (`keeping`) and
+  renumber (`renumbering` with `Ids`), response headers to keep (`keeping`),
+  headers named for a credential whose values a test keeps (`showing`) and
   the longest body (`atMost`). `scrubbed` also scrubs a cassette that was
-  recorded elsewhere.
+  recorded elsewhere. A compressed body is left out whole, as the crate
+  leaves one out.
 - `Replay` is a `fetch` that answers from a cassette: each exchange once, in
   turn, or the last one again with `repeating()`, and only in the order they
   were recorded with `inOrder()`. With `straysAnswered()`, a request the
@@ -87,9 +89,9 @@ the answer may echo it, as a reset token in a hidden field, a header may carry
 it where no rule looks, and an answer before it may have handed the URL out,
 as a mail API's answer holds the reset link.
 
-It is taken out of every exchange's headers and bodies, in each of redact's
-spellings, and the gate refuses the recording while it still holds it in
-another. A value shorter than `SHORTEST_FROM_URL` (8) characters is taken out
+It is taken out of every exchange's headers and bodies, escaped or not and in
+each of redact's spellings, and the gate refuses the recording while it still
+holds it in another way. A value shorter than `SHORTEST_FROM_URL` (8) characters is taken out
 of the URL alone, as one that short is a word or a number of an answer as
 often as it is the secret.
 
@@ -101,9 +103,9 @@ was told of, one the scrub knows, or a credential in a header or beside the
 name of one.
 
 The gate shares no code with what removes credentials, and reads a text as
-JSON, URLs, XML, Base64 and hexadecimal write one. A secret that nobody named,
-in a place nothing tells of, is found by neither: read a new recording before
-it is committed.
+JSON, URLs, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one. A
+secret that nobody named, in a place nothing tells of, is found by neither:
+read a new recording before it is committed.
 
 ## Where it differs from the Rust crate
 
@@ -117,7 +119,7 @@ says which of it is a secret. So:
   as an unnamed one does: no request says the name of what it carries.
 - What a replay shows of a request it holds no answer to is its URL without
   what reads as a credential, as `withoutCredentials` of
-  `@nightworksio/lunarlight-problem` finds it.
+  `@nightworksio/lunarlight-secret` finds it.
 
 And `fetch` has rules of its own:
 

@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { NewValue } from '../src/index.ts';
+import { JsonError, JsonNumber, MOST_INDENT, NewValue, parse } from '../src/index.ts';
 
 test('a value is written compact, and shows its kind alone', () => {
     const value = NewValue.object([
@@ -94,4 +94,64 @@ test('a value nested deeper than the stack goes is indented', () => {
         value = depth % 2 === 0 ? NewValue.array([value]) : NewValue.object([['a', value]]);
     }
     expect(value.indented(0)).toBe(`${'{\n"a": [\n'.repeat(5_000)}null${'\n]\n}'.repeat(5_000)}`);
+});
+
+/** What `make` throws, as its reason, its byte, its line and what it says. */
+function refused(make: () => unknown): [string, number, number, string] {
+    try {
+        make();
+    } catch (wrong) {
+        if (wrong instanceof JsonError) {
+            return [wrong.kind, wrong.at, wrong.line, wrong.message];
+        }
+        throw wrong;
+    }
+    throw new Error('it was made');
+}
+
+test('a number is made only where JSON spells one, and one handed over adds no member', () => {
+    for (const written of ['0', '-0', '12', '1.50', '6.02e23', '1E-5', '-0e-00']) {
+        expect(NewValue.number(written).compact()).toBe(written);
+        expect(new JsonNumber(written).written).toBe(written);
+    }
+    const bad = 'line 1: the new value is not spelled as JSON spells one';
+    for (const written of [
+        '01',
+        '+1',
+        '1.',
+        '.5',
+        '',
+        ' 1',
+        '1 ',
+        '1\n',
+        'NaN',
+        '1,"admin":true',
+    ]) {
+        expect(
+            refused(() => NewValue.number(written)),
+            written,
+        ).toEqual(['spelling', 0, 1, bad]);
+        expect(
+            refused(() => new JsonNumber(written)),
+            written,
+        ).toEqual(['spelling', 0, 1, bad]);
+    }
+});
+
+test('an indent is a whole number of spaces up to sixteen, or a tab', () => {
+    expect(MOST_INDENT).toBe(16);
+    const list = NewValue.array([NewValue.null()]);
+    expect(list.indented(MOST_INDENT)).toBe(`[\n${' '.repeat(16)}null\n]`);
+    const wide = 'line 1: an indent is wider than 16 spaces';
+    expect(refused(() => list.indented(MOST_INDENT + 1))).toEqual(['too_wide', 0, 1, wide]);
+    expect(refused(() => list.indented(Number.MAX_SAFE_INTEGER))).toEqual(['too_wide', 0, 1, wide]);
+    for (const indent of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => list.indented(indent), String(indent)).toThrow(/whole number of spaces/);
+    }
+    // A layout is refused before its text is read, too long or not.
+    expect(refused(() => parse('[]', undefined, { indent: 17 }))).toEqual(['too_wide', 0, 1, wide]);
+    expect(() => parse('[]', undefined, { indent: -2 })).toThrow(/whole number of spaces/);
+    expect(parse('{}', undefined, { indent: 16 }).put(['a'], NewValue.null()).apply('{}')).toBe(
+        `{\n${' '.repeat(16)}"a": null\n}`,
+    );
 });

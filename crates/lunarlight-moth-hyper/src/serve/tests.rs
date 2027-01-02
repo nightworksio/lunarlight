@@ -16,7 +16,7 @@ use super::*;
 use crate::connections::{Connections, Protocols};
 use crate::doors::Through;
 use crate::socket::tests::HANDSHAKE;
-use lunarlight_moth::Line;
+use lunarlight_log::Line;
 
 mod ahead;
 mod crowding;
@@ -24,6 +24,7 @@ mod full;
 mod later;
 mod speaking;
 mod times;
+mod waking;
 
 /// A listener that hands over what a test gave it, in order, and then
 /// waits for ever.
@@ -74,6 +75,7 @@ fn idle() -> Background {
     Background {
         tasks: JoinSet::new(),
         stopping: watch::channel(false).0,
+        wakes: Wakes::none(),
     }
 }
 
@@ -563,6 +565,7 @@ async fn head(client: &mut DuplexStream) -> String {
 /// client closes it.
 fn socketed() -> App<(), Held> {
     hello()
+        .any_origin()
         .socket("/socket", |upgrade: Upgrade| async move {
             upgrade.on(|mut socket| async move {
                 while let Ok(Received::Text(_)) = socket.receive().await {}

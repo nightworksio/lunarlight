@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-comma-glued-to-a-marker-after-a-flag",
+  "input": {
+    "text": "--password [REDACTED],"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED][REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

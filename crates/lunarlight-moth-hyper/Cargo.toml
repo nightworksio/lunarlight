@@ -8,8 +8,20 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["hyper", "tokio", "web", "framework", "server"]
+categories = ["web-programming::http-server", "asynchronous"]
 
 [features]
+# `HostError` converts into a `lunarlight_problem::Problem`, and what it
+# holds as the crate it is of has it. Off by default, so that taking this
+# crate never brings in the error model.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-egress-tokio?/problem",
+  "lunarlight-moth/problem",
+  "lunarlight-queue/problem",
+  "lunarlight-store?/problem",
+]
 # The errors of a host that opens a database, its egress and its queues'
 # table, which `HostError` holds. A host that opens none of them builds
 # without the store and the egress.
@@ -17,7 +29,7 @@ host = ["dep:lunarlight-egress-tokio", "dep:lunarlight-store"]
 # TLS the process ends itself, for one clients reach with no proxy in front.
 # Off by default, so that a process behind a proxy, which ends it there,
 # builds nothing of it.
-tls = ["dep:lunarlight-encoding", "dep:lunarlight-native", "dep:tokio-rustls", "tokio/fs"]
+tls = ["dep:lunarlight-encoding", "dep:tokio-rustls", "lunarlight-native/tls", "tokio/fs"]
 # What the tests of a host built over this crate share with its own: the
 # lines a host says, kept, and the errands of the tests' queues.
 testing = ["dep:lunarlight-json"]
@@ -40,22 +52,24 @@ lunarlight-clock.workspace = true
 lunarlight-egress-tokio = { workspace = true, optional = true }
 # The fingerprint of a client's certificate, as text.
 lunarlight-encoding = { workspace = true, optional = true }
-# The error a WebSocket's work is told its socket broke off with.
-lunarlight-http.workspace = true
 # The errands the tests' queues carry, written as JSON.
 lunarlight-json = { workspace = true, optional = true }
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application served, its scheduled jobs, which a host fires, and the
 # streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The consumers an application keeps, which a server reads and says it runs.
 lunarlight-moth-queue.workspace = true
-# The TLS a server speaks, over the provider every native adapter has.
-lunarlight-native = { workspace = true, optional = true }
 # The places each client holds, how often a line is due, and whether an
-# accept failed as its own client gave up on it.
-lunarlight-places.workspace = true
+# accept failed as its own client gave up on it; and, with the `tls`
+# feature, the TLS a server speaks, over the provider every native adapter
+# has. Without its default features, so that a process behind a proxy
+# builds no TLS.
+lunarlight-native.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # The queues of the application, a backlog that is polled for their
 # messages.
 lunarlight-queue.workspace = true
@@ -68,8 +82,8 @@ lunarlight-redact.workspace = true
 lunarlight-schedule.workspace = true
 # A request's path and the key of a certificate, which may hold a secret.
 lunarlight-secret.workspace = true
-# A WebSocket's frames, read from a client and written to it, and the port
-# its work is handed it through.
+# A WebSocket's protocol, a server's side of it, and the port its work is
+# handed it through.
 lunarlight-socket.workspace = true
 # The signals a process stops on.
 lunarlight-stop-tokio.workspace = true
@@ -82,6 +96,8 @@ tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] 
 tokio-rustls = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The proxies a crowd of clients comes through.
+lunarlight-http.workspace = true
 # A client of HTTP/1.1 and one of HTTP/2, which no code of this crate's
 # wrote.
 hyper = { workspace = true, features = ["client", "http1", "http2"] }
@@ -91,7 +107,7 @@ jiff.workspace = true
 # The PEM of the certificates the tests make, and the client that checks
 # them.
 lunarlight-encoding.workspace = true
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true
 # The errands the tests' queues carry.
@@ -101,15 +117,21 @@ lunarlight-json.workspace = true
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
+# The keys of a request sent again, which a test's client hangs up on.
+lunarlight-store = { workspace = true, features = ["once"] }
 # A database in memory, whose table the tests' queues are kept in.
 lunarlight-store-sqlite.workspace = true
-# The fakes: a clock and its timer, a directory of a test's own, a backlog
-# and a schedule.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule"] }
+# The fakes: a clock and its timer, a directory of a test's own, a backlog,
+# random bytes, a schedule and a store; and the tests themselves run as a
+# program, whose standard error one reads.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "program", "queue", "rand", "schedule", "store"] }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: what it shares is what a native process does, which that section shows.

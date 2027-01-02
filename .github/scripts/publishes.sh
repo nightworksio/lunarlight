@@ -3,7 +3,8 @@
 #
 # usage: publishes.sh <crates|npm|packagist|pypi|go|swift|maven>
 #
-# It writes `publish=yes` and `version=<X.Y.Z>` to GITHUB_OUTPUT, from what
+# It writes `publish=yes` and `version=<X.Y.Z>`, or a release candidate's
+# `version=<X.Y.Z-rc.N>`, to GITHUB_OUTPUT, from what
 # the registry's packages say their version is. Every package moves at one
 # version (SPEC 1.5), which lunarlight-arch's versions rule holds, so one
 # file stands for a registry's packages. Nothing is published before
@@ -44,8 +45,8 @@ case "$registry" in
     ;;
 esac
 
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "publishes: ${said} says no version X.Y.Z, but '${version}'" >&2
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
+  echo "publishes: ${said} says no version X.Y.Z or X.Y.Z-rc.N, but '${version}'" >&2
   exit 1
 fi
 if [[ "$version" == 0.0.* ]]; then

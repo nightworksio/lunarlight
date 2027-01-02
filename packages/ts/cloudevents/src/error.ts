@@ -1,7 +1,7 @@
 // Why an event is not read, or not made, by the name each reason has in every language, and the
 // words the Rust crate says it in.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -58,22 +58,19 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     charset: messages.kindCharset,
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = (Object.keys(SAID) as Kind[]).map(
-    (kind) => [kind, SAID[kind]().english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = kindsOf(SAID);
+
+/** What `kind` says, without where. */
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Why an event was not read or not made, the attribute it is about where it is about one, and in a
  * batch which event. It names an attribute and never says its value: an event may carry anything
  * its producer wrote, a credential included, and an error is the thing most often printed.
  */
-export class CloudEventError extends Error implements Says {
+export class CloudEventError extends KindedError<Kind> {
     override readonly name = 'CloudEventError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The kind's name, the same in every language. */
-    readonly kind: Kind;
     /**
      * The name of the attribute it is about, or `data` or `data_base64` where it is about the data.
      * Nothing where it is about the document or the message, or about a name that is none: that is
@@ -88,9 +85,7 @@ export class CloudEventError extends Error implements Says {
         const what = SAID[kind]();
         const about = attribute === undefined ? what : messages.partAttribute(attribute, what);
         const message = event === undefined ? about : messages.partEvent(event, about);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.attribute = attribute;
         this.event = event;
     }

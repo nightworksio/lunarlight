@@ -20,8 +20,10 @@
 //!   one: the one check of a host's name every component holds a name to.
 //!   Its answers are in `vectors/idna/host/`, for every implementation of
 //!   the grammar that reads them.
-//! - [`punycode`], RFC 3492's encoding, and [`nfc`], Normalization Form C,
-//!   which both read.
+//! - [`punycode`], RFC 3492's encoding, which both read.
+//!
+//! The vectors of `vectors/idna/` ask all of it, the tests Unicode publishes
+//! for UTS #46 and for the normalization of a label among them.
 //!
 //! Every property is read at Unicode 17.0.0, from the tables of
 //! `lunarlight-unicode`, which are written from the Unicode Character
@@ -48,11 +50,7 @@ mod tables;
 mod uts46;
 
 pub use label::{ACE, a_label, bidi_domain, u_label};
-pub use normal::{is_nfc, nfc};
 pub use uts46::{Error, MOST_LABEL_CHARACTERS, Options, to_ascii, to_unicode};
-
-/// The version of Unicode every table is read at.
-pub use lunarlight_unicode::UNICODE;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

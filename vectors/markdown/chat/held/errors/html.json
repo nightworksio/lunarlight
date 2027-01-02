@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/html",
+  "input": {
+    "profile": {
+      "html": true
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "html"
+  }
+}

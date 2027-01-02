@@ -6,7 +6,7 @@ writes, close codes, a handshake and where its URL leads, and a dial. It
 opens no connection: a Worker's `WebSocket` is the host's, and a server
 that frames its own bytes takes these.
 
-It needs `@nightworksio/lunarlight-bytes`, `-http`, `-ip` and `-secret`, and
+It needs `@nightworksio/lunarlight-shared`, `-http`, `-ip` and `-secret`, and
 nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
@@ -43,7 +43,8 @@ handshake.unsendable(); // why it cannot be sent, or undefined
 - Text is checked for UTF-8 as it arrives. A message longer than the
   bound, 16 MiB by default (`MESSAGE`), is refused with `too_long`.
 - `frame` writes a client's masked frame and `unmasked` a server's. A
-  control frame's payload is at most `CONTROL`, 125 bytes.
+  control frame's payload is at most `MOST_CONTROL_BYTES`,
+  125 bytes.
 - `sendable` says which close codes may be sent, and `closing` writes a
   close's payload.
 - `Handshake` holds the URL and the headers' values as `SecretText`.
@@ -63,6 +64,13 @@ handshake.unsendable(); // why it cannot be sent, or undefined
 Neither an inspector nor `JSON.stringify` shows a handshake's URL or a
 header's value. A refusal holds no part of the text it refused. The
 answers are those of `vectors/socket/`.
+
+## What is the crate's alone
+
+- The ports `Dialer`, `Stream`, `WebSockets` and `WebSocket`, and `Guarded`,
+  which holds a connection to its dial: an adapter of a Rust host implements
+  them. A client here opens the runtime's own `WebSocket` or socket at what a
+  `Handshake` or a `Dial` says, once it says that it may.
 
 ## Lunarlight
 

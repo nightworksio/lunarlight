@@ -18,29 +18,24 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_backoff::Backoff;
 use lunarlight_clock::later;
-use lunarlight_http::{
-    Credential, Headers, HostName, HttpError, Method, Request, Response, status,
-};
+use lunarlight_http::{Credential, HttpError, Method, Request, Response};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse, parse_frame};
 use lunarlight_rand::{Random, draw};
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_slack::{Refusal, is_code};
+use lunarlight_withheld::Quoted;
 
 mod driven;
+mod settings;
 
 pub use driven::{Acknowledged, Driven, Event, Handler};
+pub use settings::Settings;
 
 use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{Limits, member, optional, quoted};
 use crate::lost::Lost;
-
-/// Where Slack's Web API is, with no `/` at its end, which the request for
-/// a connection goes to where the session is told nowhere else.
-pub use lunarlight_slack::API;
 
 /// The domain Socket Mode's addresses are under, the only one a session
 /// connects to unless it is told others.
@@ -83,115 +78,26 @@ pub const RENEW_BEFORE: Duration = Duration::from_mins(5);
 /// The shortest lifetime of a connection that a session renews before it
 /// ends. Slack limits how often a connection may be asked for, and a
 /// session that renewed one of a few seconds would ask that often; one
-/// that is to last less than this is left for Slack to end.
+/// that is to last less than this is left for Slack to end, and renewed
+/// where Slack has not by the [`MOST_LIFETIME`].
 pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
+
+/// How long a session holds a connection at most, unless it is told
+/// otherwise: where Slack did not say how long it lasts, or said longer.
+///
+/// A connection can die without a word, and where the host's sockets cannot
+/// ping, as a Worker's cannot, nothing else tells. An hour is the lifetime
+/// Slack's documentation shows in its greeting, and it says that connections
+/// are refreshed "once every few hours"
+/// (<https://docs.slack.dev/apis/events-api/using-socket-mode>), so a session
+/// that renews each hour asks for no more than Slack expects: a connection
+/// may be asked for fifty times a minute
+/// (<https://docs.slack.dev/reference/methods/apps.connections.open/>).
+pub const MOST_LIFETIME: Duration = Duration::from_hours(1);
 
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
 pub(crate) const LINK_DISABLED: &str = "link_disabled";
-
-/// Where a session asks for a connection, who it says asks, where it
-/// connects, how long it waits before it asks again, and how much of a
-/// frame it reads.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Settings {
-    api: String,
-    agent: Option<String>,
-    domains: Vec<HostName>,
-    backoff: Backoff,
-    hello: Duration,
-    renew: Duration,
-    limits: Limits,
-}
-
-impl Settings {
-    /// Slack's own [`API`], asked with no `User-Agent`, connecting only
-    /// under [`DOMAIN`], waiting as
-    /// [`Backoff::STANDARD`], greeted within [`HELLO_WITHIN`], renewing
-    /// [`RENEW_BEFORE`] a connection ends, and reading within the default
-    /// [`Limits`].
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            api: base(API),
-            agent: None,
-            domains: HostName::new(DOMAIN).into_iter().collect(),
-            backoff: Backoff::STANDARD,
-            hello: HELLO_WITHIN,
-            renew: RENEW_BEFORE,
-            limits: Limits::default(),
-        }
-    }
-
-    /// The same, asking for a connection of the Web API at `api`, as where a
-    /// proxy or a test server stands in for Slack's.
-    #[must_use]
-    pub fn api(self, api: &str) -> Self {
-        Self {
-            api: base(api),
-            ..self
-        }
-    }
-
-    /// The same, the request for a connection saying it is sent by `agent`
-    /// in its `User-Agent`, as an app names itself in each request it sends
-    /// Slack's Web API, so that Slack can tell its requests apart from
-    /// others' when it looks into them.
-    ///
-    /// # Errors
-    ///
-    /// [`Reason::BadAgent`] where `agent` is empty, or holds a byte that is
-    /// not printable ASCII, a space or a tab, or a space or a tab at an end:
-    /// the header would not carry it as it is written.
-    pub fn agent(self, agent: &str) -> Result<Self, Error> {
-        if agent.is_empty() || Headers::unwritable("User-Agent", agent).is_some() {
-            return Err(Error::new(Reason::BadAgent));
-        }
-        Ok(Self {
-            agent: Some(agent.to_owned()),
-            ..self
-        })
-    }
-
-    /// The same, connecting under `domains` alone.
-    #[must_use]
-    pub fn domains(self, domains: Vec<HostName>) -> Self {
-        Self { domains, ..self }
-    }
-
-    /// The same, waiting before it asks again as `backoff` says.
-    #[must_use]
-    pub fn backoff(self, backoff: Backoff) -> Self {
-        Self { backoff, ..self }
-    }
-
-    /// The same, closing a connection Slack has not greeted within `hello`
-    /// of the session connecting, and asking for another after a wait.
-    #[must_use]
-    pub fn hello_within(self, hello: Duration) -> Self {
-        Self { hello, ..self }
-    }
-
-    /// The same, asking for the connection that is to take over `renew`
-    /// before Slack said the one held ends, and never sooner than halfway
-    /// through its lifetime.
-    #[must_use]
-    pub fn renew_before(self, renew: Duration) -> Self {
-        Self { renew, ..self }
-    }
-
-    /// The same, reading each frame within `limits`.
-    #[must_use]
-    pub fn limits(self, limits: Limits) -> Self {
-        Self { limits, ..self }
-    }
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 /// One delivery Slack made over the connection, which the caller
 /// acknowledges by its id within three seconds, or Slack delivers it again.
@@ -342,6 +248,8 @@ pub enum Effect {
     /// another once `wait` is over: when [`deadline`](Session::deadline)
     /// names. A connection lost while another takes over from it, or while
     /// the session is after one already, is not waited for, and not told.
+    /// One Slack said it is about to end, [`Lost::Asked`], serves on until
+    /// another takes over from it or Slack ends it.
     Lost {
         /// The connection lost, or none for one that was asked for.
         link: Option<Link>,
@@ -440,7 +348,7 @@ struct Socket {
     /// Slack greeted it.
     greeting: Option<Timestamp>,
     /// When the session asks for the connection that is to take over from
-    /// it, where Slack said how long it lasts.
+    /// it, once Slack greeted it.
     renew: Option<Timestamp>,
 }
 
@@ -462,6 +370,17 @@ struct Socket {
 /// nothing waits on a connection Slack is about to end. Where the new one
 /// cannot be had, the old one serves on, and the session asks again after
 /// a wait.
+///
+/// Where Slack does not say, or says longer, a connection is taken to last
+/// [`MOST_LIFETIME`], or what the settings say
+/// ([`lasts_at_most`](Settings::lasts_at_most)): one that died without a
+/// word is then replaced as well, on a host that cannot ping.
+///
+/// A `disconnect` says that Slack is about to end the connection it comes
+/// over, some ten seconds later where its reason is `warning`. The session
+/// asks for the next one after its shortest wait, and hands over and
+/// acknowledges over the old one until Slack greets the new one or ends the
+/// old, so that no time passes with no connection where Slack leaves any.
 pub struct Session<R> {
     token: Credential,
     settings: Settings,
@@ -626,6 +545,10 @@ impl<R: Random> Session<R> {
                 if reason == Some(LINK_DISABLED) {
                     return Ok(self.stopped(Some(Error::new(Reason::Disabled))));
                 }
+                let serves = self.live.is_some_and(|live| live.greeting.is_none());
+                if serves && !fresh {
+                    return Ok(self.ending(now, link).into_iter().collect());
+                }
                 let lost = self.ended(now, link, Lost::Asked);
                 Ok([Effect::Close { link, code: CLOSE }]
                     .into_iter()
@@ -726,7 +649,7 @@ impl<R: Random> Session<R> {
     }
 
     /// When the session asks for the connection that is to take over from
-    /// the one it holds: where Slack said how long that one lasts, and the
+    /// the one it holds: where Slack greeted that one, and the
     /// session is after no other.
     fn renewal(&self) -> Option<Timestamp> {
         if self.state != State::Settled || self.fresh.is_some() {
@@ -753,7 +676,7 @@ impl<R: Random> Session<R> {
             });
             self.live = Some(new);
         }
-        let renew = lifetime.and_then(|lifetime| renewed(now, lifetime, self.settings.renew));
+        let renew = Some(renewed(now, lifetime, &self.settings));
         self.live = self.live.map(|live| Socket {
             greeting: None,
             renew,
@@ -764,18 +687,32 @@ impl<R: Random> Session<R> {
         effects
     }
 
+    /// Slack is about to end the connection `link`, which the session holds
+    /// and serves on over: another is asked for after a wait, where the
+    /// session is after none already, and takes over from it once greeted.
+    fn ending(&mut self, now: Timestamp, link: Link) -> Option<Effect> {
+        (self.state == State::Settled && self.fresh.is_none())
+            .then(|| self.wait(now, None, Some(link), Lost::Asked))
+    }
+
     /// The connection `link` ended at `now`, for `cause`: the one that was
     /// to take over from it does, where it was the one the session holds,
     /// and the session asks for another after a wait where none is left to
     /// take over and it is not after one already, which it says.
+    ///
+    /// The wait comes first, as it draws: a source of random bytes that
+    /// never answers, as one a host ends the work of does not, leaves the
+    /// session as it was, and the same end told again is taken.
     fn ended(&mut self, now: Timestamp, link: Link, cause: Lost) -> Option<Effect> {
         if self.live.is_some_and(|live| live.link == link) {
+            let lost = (self.fresh.is_none() && self.state == State::Settled)
+                .then(|| self.wait(now, None, Some(link), cause));
             self.live = self.fresh.take();
-            (self.live.is_none() && self.state == State::Settled)
-                .then(|| self.wait(now, None, Some(link), cause))
+            lost
         } else if self.fresh.is_some_and(|fresh| fresh.link == link) {
+            let lost = self.wait(now, None, Some(link), cause);
             self.fresh = None;
-            Some(self.wait(now, None, Some(link), cause))
+            Some(lost)
         } else {
             None
         }
@@ -832,15 +769,15 @@ impl<R: Random> Session<R> {
             status: response.status,
             said: said.map(Quoted::new),
         };
-        match response.status {
-            status::UNAUTHORIZED | status::FORBIDDEN => {
+        match response.refusal() {
+            Some(lunarlight_http::Refusal::Unauthorized) => {
                 return Opened::Stop(Error::refused(response.status, None));
             }
-            status::TOO_MANY_REQUESTS => {
+            Some(lunarlight_http::Refusal::RateLimited) => {
                 return Opened::Again(response.retry_after(), unaddressed(None));
             }
-            _ if !response.succeeded() => return Opened::Again(None, unaddressed(None)),
-            _ => {}
+            Some(_) => return Opened::Again(None, unaddressed(None)),
+            None => {}
         }
         let Some(document) = response
             .body
@@ -937,26 +874,18 @@ fn lifetime(root: &Node<'_>) -> Option<Duration> {
         .map(Duration::from_secs)
 }
 
-/// When a session greeted at `now` on a connection that lasts about
-/// `lifetime` asks for the one that is to take over: `renew` before it
-/// ends, or halfway through where that is sooner, and never for a
-/// connection shorter than [`SHORTEST_LIFETIME`].
-fn renewed(now: Timestamp, lifetime: Duration, renew: Duration) -> Option<Timestamp> {
-    if lifetime < SHORTEST_LIFETIME {
-        return None;
-    }
-    let half = lifetime.checked_div(2).unwrap_or_default();
-    Some(later(now, lifetime.saturating_sub(renew.min(half))))
-}
-
-/// `api` as the base a method's name is written after: with one `/` at its
-/// end, whether it was written with one or not.
-fn base(api: &str) -> String {
-    if api.ends_with('/') {
-        api.to_owned()
-    } else {
-        format!("{api}/")
-    }
+/// When a session greeted at `now` on a connection Slack said lasts about
+/// `lifetime`, or did not say, asks for the one that is to take over: the
+/// margin of `settings` before it ends, or halfway through where that is
+/// sooner. It ends when Slack said, and by the settings' longest lifetime
+/// where Slack said later, nothing, or less than [`SHORTEST_LIFETIME`].
+fn renewed(now: Timestamp, lifetime: Option<Duration>, settings: &Settings) -> Timestamp {
+    let longest = settings.lasts.max(SHORTEST_LIFETIME);
+    let lasts = lifetime
+        .filter(|lifetime| *lifetime >= SHORTEST_LIFETIME)
+        .map_or(longest, |lifetime| lifetime.min(longest));
+    let half = lasts.checked_div(2).unwrap_or_default();
+    later(now, lasts.saturating_sub(settings.renew.min(half)))
 }
 
 /// `address` with its query, which holds the connection's ticket, kept as

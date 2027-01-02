@@ -29,29 +29,11 @@ pub enum BusyType {
     BusyTentative,
 }
 
-impl BusyType {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::BusyType) -> Self {
-        match value {
-            lunarlight_ical::BusyType::Free => Self::Free,
-            lunarlight_ical::BusyType::Busy => Self::Busy,
-            lunarlight_ical::BusyType::BusyUnavailable => Self::BusyUnavailable,
-            lunarlight_ical::BusyType::BusyTentative => Self::BusyTentative,
-        }
-    }
-}
+crate::mirrored::mirrored!(BusyType, lunarlight_ical::BusyType, read and of, [
+    Free, Busy, BusyUnavailable, BusyTentative,
+]);
 
-impl BusyType {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::BusyType {
-        match self {
-            Self::Free => lunarlight_ical::BusyType::Free,
-            Self::Busy => lunarlight_ical::BusyType::Busy,
-            Self::BusyUnavailable => lunarlight_ical::BusyType::BusyUnavailable,
-            Self::BusyTentative => lunarlight_ical::BusyType::BusyTentative,
-        }
-    }
-}
+impl BusyType {}
 
 /// A stretch of time and how it is taken.
 #[php_class]
@@ -98,6 +80,21 @@ impl BusyPeriod {
     pub fn get_until(&self) -> Result<Zval, PhpException> {
         time::date(self.0.until())
     }
+
+    /// When it starts, in nanoseconds from 1970, which holds a part of a
+    /// microsecond `from` does not: a stretch cut to a window ends where the
+    /// window does. `null` where an int holds no such number, before 1677 or
+    /// after 2262.
+    #[php(getter)]
+    pub fn get_from_nanoseconds(&self) -> Option<i64> {
+        i64::try_from(self.0.from().as_nanosecond()).ok()
+    }
+
+    /// When it ends, in nanoseconds from 1970, as `fromNanoseconds` is.
+    #[php(getter)]
+    pub fn get_until_nanoseconds(&self) -> Option<i64> {
+        i64::try_from(self.0.until().as_nanosecond()).ok()
+    }
 }
 
 /// The stretches a calendar's events take within a window, those of one type
@@ -119,13 +116,39 @@ impl Busy {
         never_made()
     }
 
-    /// The stretches, in the order they start.
-    pub fn periods(&self) -> Vec<BusyPeriod> {
-        self.0.periods().iter().copied().map(BusyPeriod).collect()
+    /// The stretches, in the order they start: all of them, so that what is
+    /// in none of them is free.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError` where one may be missing: why the first event of the
+    /// file that cannot be read is not, or of `Reason::CutShort` where the
+    /// bound of the work was met.
+    pub fn periods(&self) -> Result<Vec<BusyPeriod>, PhpException> {
+        let periods = self.0.periods().map_err(IcalError::thrown)?;
+        Ok(periods.iter().copied().map(BusyPeriod).collect())
+    }
+
+    /// The stretches known to be taken, whatever is missing. Where `unread`
+    /// has any, or it is `cutShort`, a time in none of them may be taken too,
+    /// and is not to be called free without saying so.
+    pub fn at_least(&self) -> Vec<BusyPeriod> {
+        self.0.at_least().iter().copied().map(BusyPeriod).collect()
+    }
+
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
     }
 
     /// Whether the bound of the work was met, so that stretches may be
-    /// missing: what is missing is never told apart from what is free.
+    /// missing.
     #[php(getter)]
     pub fn get_cut_short(&self) -> bool {
         self.0.cut_short()

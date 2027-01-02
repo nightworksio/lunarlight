@@ -15,10 +15,11 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::Iterable;
+use ext_php_rs::types::Zval;
 
+use crate::identity::Classes;
 use crate::number::{count, whole};
-use crate::{failure, php};
+use crate::{calling, failure, php};
 
 // A language of `codegen` takes a casing to write an identifier in.
 #[cfg(feature = "codegen")]
@@ -26,7 +27,9 @@ pub(crate) use casing::Casing;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Budget>().class::<Nearest>()
+    module
+        .identity_class::<Budget>()
+        .identity_class::<Nearest>()
 }
 
 /// Registers `Casing`, an enum whose cases have a method, when PHP starts
@@ -131,21 +134,23 @@ impl Nearest {
     ///
     /// # Errors
     ///
-    /// A `TypeError` where a known name is not a string.
+    /// A `TypeError` where `known` is no iterable or a known name is not a
+    /// string, and what `known` throws as it is walked.
     #[php(sensitive(name, known))]
     pub fn to(
         name: BinarySlice<u8>,
-        known: Iterable,
+        known: &Zval,
         budget: Option<&Budget>,
     ) -> Result<Option<Binary<u8>>, PhpException> {
         let budget = budget.map_or(lunarlight_named::Budget::STANDARD, |budget| budget.0);
-        let mut written = Vec::new();
-        let mut known = known;
-        for (_, candidate) in &mut known {
-            let bytes = php::bytes(&candidate)
-                .ok_or_else(|| failure::type_error("a known name is a string"))?;
-            written.push(bytes.to_vec());
-        }
+        let known = php::walked(known, "the known names are an iterable")?;
+        let bytes = |name: &Zval| php::bytes(name).map(<[u8]>::to_vec);
+        let written = calling::array(&known, |known| {
+            known.values().map(bytes).collect::<Option<Vec<_>>>()
+        });
+        let written = written
+            .flatten()
+            .ok_or_else(|| failure::type_error("a known name is a string"))?;
         let read: Vec<Cow<'_, str>> = written.iter().map(|bytes| text(bytes)).collect();
         let found =
             lunarlight_named::nearest(&text(name.into()), read.iter().map(AsRef::as_ref), budget);

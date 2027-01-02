@@ -1,7 +1,7 @@
 // The content coding an answer is sent in, chosen by a request's `Accept-Encoding` (RFC 9110,
 // section 12.5.3), and what the answer says beside it, as the Rust crate's `coding` module chooses.
 
-import { lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed } from '@nightworksio/lunarlight-shared';
 
 /** The coding of gzip (section 8.4.1.3). */
 export const GZIP_CODING = 'gzip';

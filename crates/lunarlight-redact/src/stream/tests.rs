@@ -1,13 +1,16 @@
 use lunarlight_testkit::Seeded;
 
 use super::*;
-use crate::block::{LONGEST_EDGE, RUN};
+use crate::block::{MOST_EDGE_BYTES, MOST_RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
 use crate::testing::{joined, known, looks, named};
 
 mod body;
+mod held;
+mod past;
+mod stood;
 
 /// What `stream` answers for `pieces`, put together, and what it reported.
 fn streamed<'p>(
@@ -55,8 +58,10 @@ fn a_credential_is_removed_wherever_the_text_is_cut() {
     }
 }
 
+/// A known value may be escaped, which writes a byte in as many as six, and
+/// an escape is read whole: so much is held, and no more.
 #[test]
-fn with_known_values_alone_only_their_length_is_held_back() {
+fn with_known_values_alone_only_their_escaped_length_is_held_back() {
     let redactor = Redactor::builder()
         .marker("[X]")
         .shapes(Vec::new())
@@ -64,12 +69,20 @@ fn with_known_values_alone_only_their_length_is_held_back() {
         .known(known(&["abcd"]))
         .build()
         .unwrap();
+    let reach = 4 * 6 + 12 + 3;
     let mut stream = redactor.stream();
-    assert_eq!(stream.push(b"0123456ab"), b"01");
-    assert_eq!(stream.push(b"cd"), b"23");
+    let text = format!("{}ab", "x".repeat(reach + 2));
+    assert_eq!(stream.push(text.as_bytes()), b"xxxx");
+    assert_eq!(stream.push(b"cd"), b"xx");
     // The marker is written when the value's start is let go of, and once.
-    assert_eq!(stream.push(b"01234"), b"456[X]");
-    assert_eq!(stream.finish(), b"01234");
+    let after = "y".repeat(reach + 1);
+    let shown = format!("{}[X]y", "x".repeat(reach - 4));
+    assert_eq!(stream.push(after.as_bytes()), shown.as_bytes());
+    assert_eq!(stream.finish(), &after.as_bytes()[1..]);
+    // An escape that the reach ends within is held whole.
+    let mut stream = redactor.stream();
+    let text = format!("x%61{}", "x".repeat(reach - 2));
+    assert_eq!(stream.push(text.as_bytes()), b"x");
 }
 
 /// `text` redacted whole, and answered the same however a stream is cut.
@@ -95,7 +108,7 @@ fn a_named_marker_waits_for_what_may_start_within_it() {
     let values = [("A", "abcd"), ("B", "cdef"), ("A", "dgh"), ("B", "fij")];
     let by_bytes = named(&values).keys(Keys::none()).shapes(Vec::new());
     // Enough after them that a stream lets go of each byte in turn.
-    let after = " ".repeat(40);
+    let after = " ".repeat(60);
     for redactor in [by_bytes, named(&values)] {
         let redactor = redactor.build().unwrap();
         for (text, expected) in [
@@ -128,11 +141,11 @@ fn a_named_marker_that_waits_holds_nothing_it_stands_for() {
         .build()
         .unwrap()
         .stream();
-    // The value and the marker that names it.
-    let reach = 4 + "[REDACTED:A]".len();
+    // The value escaped, the longest escape and the marker that names it.
+    let reach = 4 * 6 + 12 + "[REDACTED:A]".len();
     assert_eq!(stream.push(&[b'x'; 16]), b"");
     // What is before the marker is let go of, and the marker waits.
-    assert_eq!(stream.push(&[b'a'; 17]), [b'x'; 16]);
+    assert_eq!(stream.push(&vec![b'a'; reach + 1]), [b'x'; 16]);
     for _ in 0..1_000 {
         assert_eq!(stream.push(b"a"), b"");
         assert_eq!(stream.held.len(), reach);
@@ -350,12 +363,12 @@ fn little_of_a_line_that_is_too_long_is_held() {
         .build()
         .unwrap();
     let mut stream = redactor.stream();
-    assert_eq!(stream.push(&vec![b'x'; LONGEST]), b"");
-    assert_eq!(stream.held.len(), LONGEST);
+    assert_eq!(stream.push(&vec![b'x'; LONGEST_LINE]), b"");
+    assert_eq!(stream.held.len(), LONGEST_LINE);
     assert_eq!(stream.push(b"x"), b"[REDACTED]");
-    assert_eq!(stream.held.len(), LONGEST_EDGE);
+    assert_eq!(stream.held.len(), MOST_EDGE_BYTES);
     assert_eq!(stream.push(&[b'x'; 99]), b"");
-    assert_eq!(stream.held.len(), LONGEST_EDGE);
+    assert_eq!(stream.held.len(), MOST_EDGE_BYTES);
     assert_eq!(stream.report().count("overlong"), 1);
 }
 
@@ -386,8 +399,11 @@ fn a_stream_that_finished_can_begin_again() {
 /// meets every other in every way there is.
 #[test]
 fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 11] = ["a", "b", "c", "#", "[X]", "[", "X", "]", "\n", "\r", "ab"];
-    let values = ["ab", "bca", "a\nb", "X", "]a", "b[", "c\n\nc", "aaa"];
+    const PARTS: [&str; 17] = [
+        "a", "b", "c", "#", "[X]", "[", "X", "]", "\n", "\r", "ab", "%62", "\\u0061", "\\", "%",
+        "+", " ",
+    ];
+    let values = ["ab", "bca", "a\nb", "X", "]a", "b[", "c\n\nc", "aaa", "a b"];
     let shapes = [
         Shape::new("run", "#([a-c]+)").unwrap(),
         Shape::new("end", "c$").unwrap(),
@@ -431,7 +447,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
 /// Pieces of real text, put together in ways nobody writes it.
 #[test]
 fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
-    const PARTS: [&str; 36] = [
+    const PARTS: [&str; 49] = [
         "-----BEGIN RSA PRIV<>ATE KEY-----",
         "-----END RSA PRIV<>ATE KEY-----",
         "QUJDRA==",
@@ -468,6 +484,19 @@ fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
         "curl -u a:b",
         "secret: |\n  ",
         "\n    ",
+        "password:\n  ",
+        "password: \"",
+        "password = ",
+        "'",
+        "\"\"\"",
+        "`",
+        "\\\n",
+        "!s3cr3t ",
+        "&a ",
+        "# ",
+        "<<EOT\n",
+        "$(cat <<'EOT'\n",
+        "\nEOT",
     ];
     let redactor = Redactor::builder()
         .known(known(&["one\ntwo", "QUJD"]))
@@ -682,6 +711,99 @@ fn a_long_line_is_read_whole() {
     assert_eq!(streamed(redactor.stream(), pieces), expected);
 }
 
+/// No count of lines ends a value below its key: each is removed for as long
+/// as it is further from the margin than the key, blank lines between them
+/// or not, and the first that is no further is shown, and what is under it.
+#[test]
+fn a_value_below_its_key_is_removed_to_its_last_line_however_it_arrives() {
+    let redactor = Redactor::builder().build().unwrap();
+    for lines in [1, 32, 33, 64, 65, 300] {
+        let (block, marked) = ("    word\n", "    [REDACTED]\n");
+        let (block, marked) = (block.repeat(lines), marked.repeat(lines));
+        let after = "  next: shown\n    shown\n";
+        let text = format!("a:\n  token: |\n{block}\n  \r\n{block}{after}");
+        let expected = whole(&redactor, &text);
+        assert_eq!(
+            expected.0,
+            format!("a:\n  token: |\n{marked}\n  \r\n{marked}{after}")
+        );
+        assert_eq!(expected.1.total(), 2 * u64::try_from(lines).unwrap());
+        let pieces = text.as_bytes().split_inclusive(|byte| *byte == b'\n');
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "{lines}");
+        for size in [1, 2, 7, 64, 1000] {
+            assert_eq!(
+                streamed(redactor.stream(), text.as_bytes().chunks(size)),
+                expected,
+                "{lines} in pieces of {size}"
+            );
+        }
+    }
+}
+
+/// A line too long to be read does not end the value it is in, wherever it
+/// is cut.
+#[test]
+fn a_value_below_its_key_goes_on_after_a_line_too_long() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = format!("token: |\n  a\n  {}\n  b\nnext: 1", "x".repeat(400));
+    let bytes = text.as_bytes();
+    for size in 1..=bytes.len() {
+        let stream = redactor.stream().longest_line(20);
+        let (out, report) = streamed(stream, bytes.chunks(size));
+        assert_eq!(
+            out, "token: |\n  [REDACTED]\n[REDACTED]\n  [REDACTED]\nnext: 1",
+            "in pieces of {size}"
+        );
+        assert_eq!(
+            (report.count("key:token"), report.count("overlong")),
+            (2, 1)
+        );
+    }
+}
+
+/// What takes the break before a line writes it on the line before, so it is
+/// of the value there, wherever it began, as it is when the text is read
+/// again. So it is in a stream that let go of the line before it already.
+#[test]
+fn a_line_written_on_one_of_a_value_below_its_key_is_of_it() {
+    let redactor = Redactor::builder()
+        .known(known(&["one\ntwo", "next", "x\n\n\ny"]))
+        .build()
+        .unwrap();
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----");
+    for (text, expected) in [
+        (
+            "token: |\n  a one\ntwo c\n  b\nlast: 1".to_owned(),
+            "token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        (
+            "token: |\n  a x\n\n\ny\n  b\nlast: 1".to_owned(),
+            "token: |\n  [REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        (
+            format!("token: |\n  {begin}\n  QUJD\nb c\n  d\nlast: 1"),
+            "token: |\n  [REDACTED][REDACTED]\n  [REDACTED]\nlast: 1",
+        ),
+        // One that a match begins on is where it began.
+        (
+            "token: |\n  a\nnext: 1\n  b".to_owned(),
+            "token: |\n  [REDACTED]\n[REDACTED]: 1\n  b",
+        ),
+        (
+            "a one\ntwo\ntoken: |\n  a\nlast: 1".to_owned(),
+            "a [REDACTED]\ntoken: |\n  [REDACTED]\nlast: 1",
+        ),
+    ] {
+        let once = whole(&redactor, &text);
+        assert_eq!(once.0, expected);
+        assert_eq!(redactor.text(expected), expected, "redacted again");
+        for size in 1..=text.len() {
+            let pieces = text.as_bytes().chunks(size);
+            assert_eq!(streamed(redactor.stream(), pieces), once, "by {size}");
+        }
+    }
+}
+
 /// Read again from within a line, a key is not at its margin, and the lines
 /// below it are no value of it.
 #[test]
@@ -712,159 +834,12 @@ fn what_follows_a_marker_waits() {
 }
 
 #[test]
-fn the_lines_of_a_body_are_held_until_one_that_is_not() {
-    let redactor = Redactor::builder().build().unwrap();
-    let full = format!("{}\n", "QUJD".repeat(16));
-    let mut stream = redactor.stream();
-    assert_eq!(stream.push(b"a b\n"), b"a b\n");
-    for _ in 0..RUN {
-        assert_eq!(stream.push(full.as_bytes()), b"");
-    }
-    assert_eq!(stream.push(full.as_bytes()), full.as_bytes());
-    assert_eq!(stream.held.len(), RUN * full.len());
-    // Any line that ends in a word may be the short last line of a body.
-    assert_eq!(stream.push(b"the log goes on\n").len(), full.len());
-    assert_eq!(
-        stream.push(b"and on.\n").len(),
-        (RUN - 1) * full.len() + 16 + 8
-    );
-    let mut stream = redactor.stream();
-    assert_eq!(stream.push(full.as_bytes()), b"");
-    let end = joined("-----END PRIV<>ATE KEY-----\n");
-    assert_eq!(stream.push(end.as_bytes()), b"[REDACTED]\n");
-}
-
-#[test]
-fn the_lines_of_a_body_are_read_back_once_for_each_line() {
-    let redactor = Redactor::builder().build().unwrap();
-    let work = |length: usize| {
-        let text = format!(
-            "{}{}",
-            format!("{}\n", "QUJD".repeat(16)).repeat(64),
-            "a ".repeat(length)
-        );
-        looks(|| drop(streamed(redactor.stream(), text.as_bytes().chunks(1))))
-    };
-    let (once, twice) = (work(2_000), work(4_000));
-    assert!(twice < once * 5 / 2, "{once} {twice}");
-}
-
-/// While the line after a held body arrives in pieces, the body is not read
-/// back again for each of them: once more would cost more than all of them.
-#[test]
-fn a_held_body_is_not_read_back_for_each_piece_after_it() {
-    let redactor = Redactor::builder().build().unwrap();
-    let body = format!("{}\n", "QUJD".repeat(16)).repeat(RUN);
-    let line = "a ".repeat(500);
-    let mut stream = redactor.stream();
-    assert_eq!(stream.push(body.as_bytes()), b"");
-    let work = looks(|| {
-        for piece in line.as_bytes().chunks(1) {
-            assert_eq!(stream.push(piece), b"");
-        }
-    });
-    assert!(work > 0);
-    assert!(work < body.len(), "{work}");
-}
-
-/// A stream holds back as many lines of a body as an end runs back over and
-/// no more, wherever the pieces end: at the last of them, or within the line
-/// after it or the end.
-#[test]
-fn a_body_is_held_back_to_the_line_wherever_its_pieces_end() {
-    let redactor = Redactor::builder().build().unwrap();
-    let full = format!("{}\n", "QUJD".repeat(16));
-    let end = joined("-----END PRIV<>ATE KEY-----\nafter\n");
-    let mut stream = redactor.stream();
-    assert_eq!(stream.push(b"before\n"), b"before\n");
-    assert_eq!(stream.push(full.repeat(RUN).as_bytes()), b"");
-    let (first, second) = full.split_at(30);
-    assert_eq!(stream.push(first.as_bytes()), b"");
-    assert_eq!(stream.push(second.as_bytes()), full.as_bytes());
-    let (first, second) = end.split_at(12);
-    assert_eq!(stream.push(first.as_bytes()), b"");
-    assert_eq!(stream.push(second.as_bytes()), b"[REDACTED]\nafter\n");
-    assert_eq!(stream.finish(), b"");
-
-    let text = format!("before\n{}{end}", full.repeat(RUN + 1));
-    let expected = whole(&redactor, &text);
-    assert_eq!(expected.0, format!("before\n{full}[REDACTED]\nafter\n"));
-    let bytes = text.as_bytes();
-    // Where the lines at either end of what is held begin.
-    let lines = [0, 1, 2, RUN - 1, RUN, RUN + 1].map(|line| 7 + line * full.len());
-    for at in lines.into_iter().flat_map(|at| [at - 1, at, at + 1]) {
-        let pieces = [&bytes[..at], &bytes[at..]];
-        assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");
-    }
-    for size in [1, 64, 65, 66] {
-        let pieces = bytes.chunks(size);
-        assert_eq!(
-            streamed(redactor.stream(), pieces),
-            expected,
-            "in pieces of {size}"
-        );
-    }
-}
-
-#[test]
-fn the_lines_of_a_key_that_began_are_not_held_as_a_body() {
-    let mut stream = Redactor::builder().build().unwrap().stream();
-    let full = format!("{}\n", "QUJD".repeat(16));
-    let begin = joined("-----BEGIN PRIV<>ATE KEY-----\n");
-    assert_eq!(stream.push(begin.as_bytes()), b"[REDACTED]");
-    for _ in 0..3 {
-        assert_eq!(stream.push(full.as_bytes()), b"");
-        assert_eq!(stream.held, b"");
-    }
-    let mut stream = Redactor::builder().build().unwrap().stream();
-    let text = format!("{begin}{full}{full}");
-    assert_eq!(stream.push(text.as_bytes()), b"[REDACTED]");
-    assert_eq!(stream.push(full.as_bytes()), b"");
-    assert_eq!(stream.held, b"");
-}
-
-/// A body that only a second reading finds, once a known value before it
-/// is removed, goes on into the lines after it as far as they read as its
-/// own, as it does in the whole text, however the text is cut. The lines
-/// that may be of it are held until it is known.
-#[test]
-fn a_body_found_only_when_read_again_goes_on_into_the_lines_after_it() {
-    let redactor = Redactor::builder().known(known(&["abab"])).build().unwrap();
-    let text = joined("x\nababMIIEvQIB<>ADANBgkqhki\nEvQ\nAAAA\na b c\nlast");
-    let expected = whole(&redactor, &text);
-    assert_eq!(expected.0, "x\n[REDACTED][REDACTED]a b c\nlast");
-    let bytes = text.as_bytes();
-    for size in 1..=bytes.len() {
-        assert_eq!(
-            streamed(redactor.stream(), bytes.chunks(size)),
-            expected,
-            "in pieces of {size}"
-        );
-    }
-    for first in 0..=bytes.len() {
-        for second in first..=bytes.len() {
-            let pieces = [&bytes[..first], &bytes[first..second], &bytes[second..]];
-            assert_eq!(
-                streamed(redactor.stream(), pieces),
-                expected,
-                "cut at {first} and {second}"
-            );
-        }
-    }
-    let mut stream = redactor.stream();
-    let mut shown = stream.push(joined("ababMIIEvQIB<>ADANBgkqhki\nEvQ\n").as_bytes());
-    assert!(!shown.windows(3).any(|three| three == b"EvQ"), "{shown:?}");
-    shown.extend(stream.finish());
-    assert_eq!(shown, b"[REDACTED][REDACTED]");
-}
-
-#[test]
 fn a_word_cut_where_a_line_too_long_is_forgotten_begins_no_body() {
     let redactor = Redactor::builder().build().unwrap();
     // What is kept of the line starts at the `M`, which the `A` before it
     // keeps from beginning a body in the line as a whole.
     let begun = joined("a AMIIEvQIB<>AD ");
-    let text = format!("{begun}{}\nb c", "y".repeat(LONGEST_EDGE));
+    let text = format!("{begun}{}\nb c", "y".repeat(MOST_EDGE_BYTES));
     let bytes = text.as_bytes();
     let stream = || redactor.stream().longest_line(24);
     assert_eq!(streamed(stream(), [bytes]).0, "[REDACTED]\nb c");

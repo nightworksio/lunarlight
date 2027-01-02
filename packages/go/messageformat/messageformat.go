@@ -1,6 +1,7 @@
 package messageformat
 
 import (
+	"context"
 	"errors"
 	"slices"
 
@@ -25,9 +26,13 @@ var functionErrorKinds = []string{
 // fails by.
 func FunctionErrorKinds() []string { return slices.Clone(functionErrorKinds) }
 
-// Problem is something wrong with a message, by its kind and its place.
+// Problem is something wrong with a message, by its kind and its place: the
+// line its first byte is on, from 1, and its bytes of UTF-8 from Start to
+// End. A message's lines end at \n, \r\n and a lone \r, and a Plural-Forms
+// header's at \n and \r\n, as gettext splits it.
 type Problem struct {
 	Kind  string `json:"kind"`
+	Line  int    `json:"line"`
 	Start int    `json:"start"`
 	End   int    `json:"end"`
 }
@@ -51,37 +56,22 @@ type Argument struct {
 	End   int      `json:"end"`
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // UnreadableError is a message or a Plural-Forms field that cannot be
 // read, with every problem found in it; its kind is the first's.
 type UnreadableError struct {
-	said *lunarlight.Error
+	refusal
 	// Problems is every problem found, in their order.
 	Problems []Problem
 }
 
-// Kind is the first problem's kind.
-func (e *UnreadableError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnreadableError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnreadableError) Unwrap() error { return e.said }
-
 // UnevaluableError is a Plural-Forms expression that has no value for a
 // count: `division_by_zero` or `too_deep`.
 type UnevaluableError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is `division_by_zero` or `too_deep`.
-func (e *UnevaluableError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnevaluableError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnevaluableError) Unwrap() error { return e.said }
 
 // FunctionError is what an application's function answers where it cannot
 // answer, by one of [FunctionErrorKinds], such as `bad_operand`: the message
@@ -112,7 +102,12 @@ func problems(detail map[string]any) []Problem {
 	for _, one := range listed {
 		held, _ := one.(map[string]any)
 		kind, _ := held["kind"].(string)
-		found = append(found, Problem{Kind: kind, Start: number(held["start"]), End: number(held["end"])})
+		found = append(found, Problem{
+			Kind:  kind,
+			Line:  number(held["line"]),
+			Start: number(held["start"]),
+			End:   number(held["end"]),
+		})
 	}
 	return found
 }
@@ -127,23 +122,13 @@ func number(value any) int {
 	return int(whole)
 }
 
-// isEngines answers whether said is of a kind every package answers.
-func isEngines(said *lunarlight.Error) bool {
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return true
-	default:
-		return false
-	}
-}
-
 // unreadable is a refusal to read as an [*UnreadableError].
 func unreadable(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) || isEngines(said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	return &UnreadableError{said: said, Problems: problems(said.Detail())}
+	return &UnreadableError{refusal: native.Refused(said), Problems: problems(said.Detail())}
 }
 
 // The kinds the engine refuses a number or a count that is none with:
@@ -164,7 +149,7 @@ func raised(err error) error {
 	}
 	switch said.Kind() {
 	case "division_by_zero", "too_deep":
-		return &UnevaluableError{said: said}
+		return &UnevaluableError{refusal: native.Refused(said)}
 	case notANumber, notACount:
 		return lunarlight.NewError(lunarlight.Request, said.Error(), said.Detail())
 	default:
@@ -174,12 +159,9 @@ func raised(err error) error {
 
 // IsFunctionError answers whether kind names an error an application's
 // function may answer with.
-func IsFunctionError(kind string) (bool, error) {
-	is, err := native.Run(component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_messageformat_is_function_error", f.Text(kind), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+func IsFunctionError(ctx context.Context, kind string) (bool, error) {
+	is, err := native.Run(ctx, component, func(f *native.Frame) (bool, error) {
+		return f.BoolOf("lunarlight_messageformat_is_function_error", f.Text(kind))
 	})
 	return is, raised(err)
 }
@@ -193,12 +175,9 @@ type Number struct {
 // ParseNumber is the number text writes. It refuses, with an error of kind
 // [lunarlight.Request], a text that writes no number, or one with more
 // digits than a message takes.
-func ParseNumber(text string) (Number, error) {
-	written, err := native.Run(component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_messageformat_number", f.Text(text), f.OutBuffer()); err != nil {
-			return "", err
-		}
-		return f.TakeText()
+func ParseNumber(ctx context.Context, text string) (Number, error) {
+	written, err := native.Run(ctx, component, func(f *native.Frame) (string, error) {
+		return f.TextOf("lunarlight_messageformat_number", f.Text(text))
 	})
 	if err != nil {
 		return Number{}, raised(err)
@@ -228,12 +207,9 @@ type Message struct {
 // Parse is the message text writes, in syntax. It refuses a message that
 // has something wrong with it with an [*UnreadableError] that lists every
 // problem, and another syntax with an error of kind [lunarlight.Request].
-func Parse(text string, syntax Syntax) (*Message, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_message_parse", f.Text(text), f.Text(string(syntax)), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_message_free")
+func Parse(ctx context.Context, text string, syntax Syntax) (*Message, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
+		return f.Made("lunarlight_message_parse", "lunarlight_message_free", f.Text(text), f.Text(string(syntax)))
 	})
 	if err != nil {
 		return nil, unreadable(err)
@@ -245,44 +221,28 @@ func Parse(text string, syntax Syntax) (*Message, error) {
 func (m *Message) Close() { m.handle.Close() }
 
 // Arguments is its arguments, by name.
-func (m *Message) Arguments() (map[string]Argument, error) {
-	arguments, err := native.Run(component, func(f *native.Frame) (map[string]Argument, error) {
-		if _, err := f.Call("lunarlight_message_arguments", f.Handle(m.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		arguments := map[string]Argument{}
-		return arguments, f.TakeJSON(&arguments)
+func (m *Message) Arguments(ctx context.Context) (map[string]Argument, error) {
+	arguments, err := native.Run(ctx, component, func(f *native.Frame) (map[string]Argument, error) {
+		return native.JSONOf[map[string]Argument](f, "lunarlight_message_arguments", f.Handle(m.handle))
 	})
 	return arguments, raised(err)
-}
-
-// findings is the findings the call that wrote OutBuffer answers.
-func findings(f *native.Frame) ([]Finding, error) {
-	found := []Finding{}
-	return found, f.TakeJSON(&found)
 }
 
 // Check is what someone should look at in it, written for locale. It
 // refuses a locale that is no language tag with an error of kind
 // [lunarlight.Request].
-func (m *Message) Check(locale string) ([]Finding, error) {
-	found, err := native.Run(component, func(f *native.Frame) ([]Finding, error) {
-		if _, err := f.Call("lunarlight_message_check", f.Handle(m.handle), f.Text(locale), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return findings(f)
+func (m *Message) Check(ctx context.Context, locale string) ([]Finding, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
+		return native.JSONOf[[]Finding](f, "lunarlight_message_check", f.Handle(m.handle), f.Text(locale))
 	})
 	return found, raised(err)
 }
 
 // Compare is what someone should look at in it, as a translation of
 // source.
-func (m *Message) Compare(source *Message) ([]Finding, error) {
-	found, err := native.Run(component, func(f *native.Frame) ([]Finding, error) {
-		if _, err := f.Call("lunarlight_message_compare", f.Handle(m.handle), f.Handle(source.handle), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return findings(f)
+func (m *Message) Compare(ctx context.Context, source *Message) ([]Finding, error) {
+	found, err := native.Run(ctx, component, func(f *native.Frame) ([]Finding, error) {
+		return native.JSONOf[[]Finding](f, "lunarlight_message_compare", f.Handle(m.handle), f.Handle(source.handle))
 	})
 	return found, raised(err)
 }

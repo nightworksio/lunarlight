@@ -1,5 +1,6 @@
+use lunarlight_log::field;
 use lunarlight_secret::{REDACTED, Secret};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::Value;
 
 use super::*;
@@ -19,8 +20,10 @@ const HELD: &str = "Abc123Def456";
 
 /// The span W3C Trace Context's example names.
 fn span() -> SpanContext {
-    lunarlight_trace::read_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-        .unwrap()
+    lunarlight_http::trace_context::read_traceparent(
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    )
+    .unwrap()
 }
 
 #[test]
@@ -142,7 +145,7 @@ fn only(kept: &std::sync::Mutex<Vec<Line>>) -> Line {
 #[test]
 fn a_line_carries_its_fields_its_span_and_its_time() {
     let (lines, sink) = kept();
-    let clock = FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let logs = Logs::new().to(sink).timed(Arc::new(clock));
     Logger::new(Arc::new(logs), Some(id("r-1")), Some(span()))
         .with([

@@ -75,7 +75,14 @@ const SECOND: Duration = Duration::from_secs(1);
 /// whether the process stops is never asked.
 fn carrying() -> Carrying {
     let held = Arc::new(Places::new(1));
-    Carrying::new(watch::channel(false).1, SECOND, held, Notes::new())
+    Carrying::new(
+        watch::channel(false).1,
+        SECOND,
+        SECOND,
+        held,
+        Wakes::none(),
+        Notes::new(),
+    )
 }
 
 /// What `future`, which waits for nothing, answers.
@@ -127,7 +134,9 @@ fn a_body_that_cannot_be_read_is_its_own_error() {
 fn echo(most: usize) -> App<()> {
     App::new(())
         .limits(Limits::new().body(most))
-        .post("/echo", |body: lunarlight_moth::Body| async move { body.0 })
+        .post("/echo", |body: lunarlight_moth::Body| async move {
+            body.into_vec()
+        })
         .unwrap()
 }
 
@@ -435,5 +444,5 @@ async fn an_answer_that_broke_off_is_an_error_of_its_body() {
     let first = poll_fn(|context| body.as_mut().poll_frame(context)).await;
     assert_eq!(first.unwrap().unwrap().into_data().unwrap(), "abcde");
     let broke = poll_fn(|context| body.as_mut().poll_frame(context)).await;
-    assert_eq!(broke.unwrap().unwrap_err(), BodyFault::Broken);
+    assert_eq!(broke.unwrap().unwrap_err(), BodyError::Broken);
 }

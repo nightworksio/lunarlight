@@ -3,7 +3,7 @@
 
 use lunarlight_http::is_segment_value;
 
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::schema::Schema;
 
 /// The longest model id taken, in bytes: far past any provider's, an
@@ -19,10 +19,10 @@ pub const MOST_TEMPERATURE: f64 = 2.0;
 ///
 /// [`Kind::BadModel`] where it is empty, `.` or `..`, longer than
 /// [`MOST_MODEL`] bytes, or holds a control character.
-pub(crate) fn named(model: &str) -> Result<(), Error> {
+pub(crate) fn named(model: &str) -> Result<(), InferError> {
     // Gemini and Bedrock put the model in a URL's path as one segment.
     if !is_segment_value(model) || model.len() > MOST_MODEL || model.chars().any(char::is_control) {
-        return Err(Error::new(Kind::BadModel));
+        return Err(InferError::new(Kind::BadModel));
     }
     Ok(())
 }
@@ -285,7 +285,7 @@ impl Ask {
     ///     .system("Write a title for the text the user sends.")
     ///     .message(Message::user("A long text."));
     /// assert_eq!(ask.messages().len(), 1);
-    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// # Ok::<(), lunarlight_llm::InferError>(())
     /// ```
     #[must_use]
     pub fn new(model: impl Into<String>, schema: Schema, longest: u32) -> Self {
@@ -369,14 +369,14 @@ impl Ask {
     ///
     /// [`Kind::BadModel`], [`Kind::BadMessages`] and [`Kind::BadSetting`],
     /// as they say.
-    pub(crate) fn checked(&self) -> Result<(), Error> {
+    pub(crate) fn checked(&self) -> Result<(), InferError> {
         named(&self.model)?;
         if self.longest == 0
             || self
                 .temperature
                 .is_some_and(|degree| !(0.0..=MOST_TEMPERATURE).contains(&degree))
         {
-            return Err(Error::new(Kind::BadSetting));
+            return Err(InferError::new(Kind::BadSetting));
         }
         let turns = self
             .messages
@@ -394,7 +394,7 @@ impl Ask {
                 })
         });
         if !(turns && ends && filled) {
-            return Err(Error::new(Kind::BadMessages));
+            return Err(InferError::new(Kind::BadMessages));
         }
         Ok(())
     }

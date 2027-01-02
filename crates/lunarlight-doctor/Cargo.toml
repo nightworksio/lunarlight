@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["diagnostics", "doctor", "sarif", "report", "ci"]
+categories = ["development-tools", "command-line-interface"]
 
 [features]
 default = ["ci"]
@@ -18,7 +20,7 @@ default = ["ci"]
 # writes them; a caller that only runs checks and writes the text or the
 # JSON, such as a service's readiness, leaves them out, and with them the
 # CI's escapes, the digest and the URL encoder they are written with.
-ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-http"]
+ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-encoding"]
 # Each annotation of a check run is handed over as a
 # `lunarlight_forge::Annotation`, as the forge crate writes one on a commit.
 # Off by default, so that taking this crate never brings in the client of a
@@ -29,24 +31,27 @@ forge = ["ci", "dep:lunarlight-forge"]
 # them out twice. Off by default, so that taking this crate never brings in
 # the error model.
 problem = ["dep:lunarlight-problem"]
-# A check that answers the finding it is made with and counts how often it
-# was asked, and one that never answers, for a crate whose tests run checks
-# through what it builds of them. Off by default, as no build that ships
-# takes them.
-testing = []
+# `Report::set_extension_checked`, which keeps an application's own object
+# only once a `lunarlight_redact::Gate` finds none of its secrets in it.
+# Off by default, so that taking this crate never brings in the redactor.
+redact = ["dep:lunarlight-redact"]
 
 [dependencies]
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
 lunarlight-ci = { workspace = true, optional = true }
+# What `Report::run_within` waits by, the port a host's timer is handed
+# through, so that no runtime is named here.
+lunarlight-clock.workspace = true
 # The fingerprint of a finding in SARIF and in a Code Quality report:
 # crypto's digest of its parts, framed as netstrings, as the TypeScript
 # twin takes it from its own crypto.
 lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
-# by http's one encoder, as every other part of a URL is.
-lunarlight-http = { workspace = true, optional = true }
-lunarlight-forge = { workspace = true, optional = true }
+# by the one encoder, as every other part of a URL is.
+lunarlight-encoding = { workspace = true, optional = true }
+# An annotation of a check run is the forge's CI family's.
+lunarlight-forge = { workspace = true, optional = true, features = ["ci"] }
 # An application's own object is read as a stranger's object is, one JSON
 # object with each key once, within bounds, before a report keeps it.
 lunarlight-json.workspace = true
@@ -56,12 +61,16 @@ lunarlight-lines.workspace = true
 # The twin and the forwards of `Check`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
+# What a report says around its findings: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true
-# The rule every value of the text report is shown by, which a tool that
-# prints names it did not write takes from here as well.
+# The rule every value of the text report is shown by.
 lunarlight-shown.workspace = true
+# The columns a name takes, which the text report lines its findings up by.
+lunarlight-unicode.workspace = true
 # The report is written as JSON by the types that hold it, so the field
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.
@@ -82,8 +91,9 @@ schemars.workspace = true
 # take (src/schema.rs).
 lunarlight-schema.workspace = true
 # A future polled once, for the tests of checks that answer at once or never,
-# and the tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# the fake check those tests run from `tests/`, and the tables the twins
+# read, written.
+lunarlight-testkit = { workspace = true, features = ["doctor", "tables", "vectors"] }
 
 # Every vector holds the output of all seven renderers, and the SARIF log is
 # held to its schema, so both need the renderers for a CI.
@@ -97,6 +107,9 @@ required-features = ["ci"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

@@ -12,6 +12,8 @@ A route is a method, a path template and a handler:
   `App::route` takes any method the `http` crate holds.
 - A template is `lunarlight-http`'s: `/notes/{id}`, or
   `/v1/{name}:cancel`.
+- `/files/{+path}` takes the rest of a path, one segment or more. It is the
+  last segment, and is tried after every other route.
 - Text is tried before a parameter. A path no route matches is `404`,
   unless the application has [a fallback](#a-path-no-route-matches), and
   one routed for other methods `405`, with an `Allow` header.
@@ -28,7 +30,7 @@ middleware as a route:
 <!-- from: crates/lunarlight-moth/src/fallback.rs -->
 
 ```rust
-async fn nowhere(request: Request<Vec<u8>>) -> (StatusCode, String) {
+async fn nowhere(request: Request<Body>) -> (StatusCode, String) {
     let said = format!("nothing answers a {} here", request.method());
     (StatusCode::NOT_FOUND, said)
 }
@@ -65,8 +67,8 @@ let app = App::new(()).group(admin, |admin| {
   one's.
 - The route table stays flat: `App::routes`, a log line, a watch and the
   contract each see `/admin/users/{id}`.
-- Any builder that adds a route adds it to the group: a webhook, a
-  stream of events, a health route.
+- Any builder that adds a route adds it to the group: a stream of events,
+  a health route, a feature crate's webhook.
 
 A guard is a function of the request that lets it past or refuses it:
 
@@ -132,13 +134,21 @@ answer.
 | `Param<P>` | the template's parameter that `P` names, decoded strictly and read as its type |
 | `Path` | every parameter of the template, each by its name, decoded strictly |
 | `Query` | the query, read as a form |
-| `Body`, `Text`, `Json<T>` | the body as bytes, as text, or as JSON of your type |
+| `Body`, `Text`, `Json<T>` | the body as bytes, shared and not copied, as text, or as JSON of your type |
 | `http::Method`, `http::Uri`, `http::Version`, `http::HeaderMap` | the request's head, as the `http` crate holds it |
-| `http::Request<Vec<u8>>` | the request whole, its body copied |
+| `http::Request<Body>` | the request whole |
 | `Logger` | a logger whose lines pass the redactor |
-| `lunarlight_http::Headers` | the headers as received ones, for a verifier |
+| `lunarlight_http::Headers` | the headers as received ones, for a verifier or a line in the log |
 | `Option<Peer>` | the address the request came from, where its host puts it beside the request |
 | `Option<RequestId>` | the request's id, where the pipeline gave it one |
+
+A path's value is refused where it holds a control character. It may still
+hold a `/`, a `\` or `..` once decoded, as `%2F` is a `/`. A value that names
+a file is read as a `Segment`, which refuses those:
+`type Value = Segment;` in your `Parameter`.
+
+The value of `{+path}` is several segments. Split what `Incoming::value` gives
+at its `/`s before you decode each, as decoded a `%2F` is a `/` like any other.
 
 `Json<T>` reads a body whose one `Content-Type` is JSON, within the
 application's limits, each member named once:
@@ -245,7 +255,8 @@ parameter but never a value the request wrote:
   `json` (400), `too_large` (413), `media` (415), `unfit` (422);
 - `late` (408) and `broken` (400), a body that did not arrive in time or
   broke off;
-- `unverified`, a webhook that failed its check;
+- `unverified` (403), a webhook that failed its check, which
+  `lunarlight-moth-webhook` refuses;
 - `unwritten` (500), an answer that cannot be written as JSON, and
   `unwired` (500), an extractor that took what it does not say it needs.
 
@@ -308,12 +319,13 @@ another than RFC 9457's.
 `App::refusals` writes a refusal's whole answer, such as a page for a
 person, and leaves to the problem document any it answers `None` for:
 
-<!-- from: crates/lunarlight-moth/src/app.rs -->
+<!-- from: crates/lunarlight-moth/src/app/building.rs -->
 
 ```rust
-/// The page of an address that leads nowhere.
-fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
-    if !matches!(refusal, Refusal::NotFound) {
+/// The page of an address that leads nowhere, for whoever reads pages.
+fn page(refusal: &Refusal, asked: &Parts, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> {
+    let api = asked.uri.path().starts_with("/api/");
+    if api || !matches!(refusal, Refusal::NotFound) {
         return None;
     }
     Response::builder()
@@ -325,6 +337,10 @@ fn page(refusal: &Refusal, _: Option<&dyn Reader>) -> Option<Response<Vec<u8>>> 
 
 let app = App::new(()).refusals(page);
 ```
+
+It is handed the request's head, so an answer may be worded by who asks. What an
+admission of `App::admitting_first` found is beside it for every path, and what
+a route's own found once they ran.
 
 The pipeline still adds what a client needs: the `Allow` of a `405`, a
 `Retry-After`, a challenge, the request's id and the CORS headers. The
@@ -414,7 +430,7 @@ again with the same key and is given the first answer:
 
 ```rust
 let keys = vec!["once".to_owned()];
-let once = Once::new(FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1), keys);
+let once = Once::new(FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1), keys);
 let payments = Group::new("/payments").idempotent(Idempotent::new(once, |Account(id): Account| Some(id)));
 let app = App::new(()).admitting(Accounts).group(payments, |app| app.post("", || async { "paid" }))?;
 ```
@@ -431,6 +447,35 @@ What your handler answers says what happens to the key:
 - A `4xx` frees it, so answer one only where nothing was done.
 - A `5xx` holds it, as nobody can tell what was done. Say `rolling_back`
   where your handlers leave nothing behind one.
+
+Say more where your client asks for it:
+
+- `waiting(most)`: one sent again while the first is under way waits for it
+  and gets its answer, in place of a `409`. Another process may have the first.
+- `finishing()`: the work goes on where the client hangs up. Each request holds
+  a place of `App::later` until it is answered.
+- `giving_again(|status| …)`: a `4xx` or a `5xx` you name is given again too, a
+  refusal as your application wrote it.
+- `fingerprint(|caller, request| …)`: what tells one request from another, in
+  place of its method, path, query and body.
+- `bounds(|caller, request| …)`: how long the caller's keys are kept, how long
+  work may take, how long an answer may be and how long one waits. It is read at
+  each request. `OnceBounds::attempts` bounds the keys a caller has: its own oldest
+  answer makes room, never another caller's, and never work that runs.
+- `freeing_broken()`: work that panicked or was let go of frees its key. Who waits
+  is told, and the next is carried out.
+
+Work that runs holds its key however long it takes. One sent again is `409` past
+`working`, and never done beside the first.
+
+An answer is in the store as it was sent, a refusal's among them. Never kept
+are `Set-Cookie`, each header marked with `HeaderValue::set_sensitive`, and
+what says of the connection.
+
+An answer that says `no-store` is not kept either. Where yours all say so,
+`Idempotent::keeping_no_store` keeps them, over a store in this process's
+memory alone, such as `MemoryKv`: any other does not compile, as the body would
+be at rest in it.
 
 `optional` lets a request without a key past. Run `Once::sweep` in a job,
 or keys nobody asks with again stay in the store. A page of another origin
@@ -510,7 +555,7 @@ fn signing_in(request: &Parts) -> Option<String> {
     (request.uri.path() == "/sign-in").then(|| Peer::subject_of(request)).flatten()
 }
 
-let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), vec!["limits".to_owned()]);
 let per_client = Limit::new("per-client", Rate::every(Duration::from_millis(100)).burst(50));
 let sign_in = Limit::new("sign-in", Rate::every(Duration::from_secs(60)).burst(5));
 let limits = RateLimits::new(limiter)
@@ -530,47 +575,6 @@ let app = App::new(()).trusting(balancers);
 
 None is trusted unless you name it, since a client may write the same
 header.
-
-## Inbound webhooks
-
-`App::webhook` verifies a delivery by `lunarlight-webhook`'s scheme
-before its handler runs. One that fails is refused, and its handler never
-sees it. The handler takes what was proven as a `Verified`:
-
-<!-- from: crates/lunarlight-moth/src/webhook/tests.rs -->
-
-```rust
-fn github(clock: &FakeClock) -> Webhook {
-    let keys = Keys::from(Secret::new(SECRET));
-    Webhook::new(
-        vendors::GITHUB,
-        keys,
-        RustCrypto::verifying(),
-        clock.clone(),
-    )
-}
-
-/// What the handler of a delivery answers: what was proven, and the body
-/// as it was received.
-async fn delivered(verified: Verified, Text(text): Text) -> String {
-    format!("{} {text}", verified.proof().name())
-}
-```
-
-<!-- from: crates/lunarlight-moth/src/webhook/tests.rs -->
-
-```rust
-let app = App::new(())
-    .webhook("/hooks/github", github(&clock()), delivered)
-    .unwrap();
-let signed = answered(&app, delivery("/hooks/github", Some(SIGNATURE), BODY));
-assert_eq!(signed.status(), StatusCode::OK);
-assert_eq!(signed.body(), format!("signed {BODY}").as_bytes());
-```
-
-Where the hook remembers what it verified, `Verified::once` refuses a
-replay. [Webhooks](../components/webhooks.md) says how each vendor is
-checked.
 
 ## Scheduled jobs
 
@@ -638,6 +642,43 @@ at the next look. A native process looks once a minute and sleeps until a
 moment sooner than that. A host woken by its platform's trigger looks each
 time the trigger fires.
 
+A request that names a moment sooner, such as a new post to hold back, leaves
+a `Wake` on its answer, so a native process that sleeps sees it in time:
+
+<!-- from: crates/lunarlight-moth/src/app/scheduled.rs -->
+
+```rust
+/// The answer to a request that held a post back until `at`.
+fn held(at: SystemTime) -> Response {
+    let mut answer = Response::new(b"held".to_vec());
+    Wake::at("post", at).on(&mut answer);
+    answer
+}
+```
+
+The job runs at that moment, and once. A `Wake` may name any job of the
+application, and a job leaves one by answering it, where it would answer
+nothing:
+
+<!-- from: crates/lunarlight-moth/src/wake.rs -->
+
+```rust
+/// Sends the posts that are due, and wakes itself for the next.
+async fn post(next: Arc<Option<SystemTime>>, _: Fired) -> Result<Option<Wake>, std::io::Error> {
+    Ok(next.map(|at| Wake::at("post", at)))
+}
+```
+
+The work left through a `Leave` answers one alike, where the instant is known
+only after the answer.
+
+A `Wake` is run at most once: a run that fails, or is cut as its process ends, is
+not run again for it. Name a job of `App::schedule_at` where the work must be done
+in the end: it is run again for as long as its moment stays where it was.
+
+[What each host does](../spec/moth-hosts.md#a-job-an-answer-wakes) with one is
+in the specification: Lambda, Fastly and a plain component run none.
+
 On Workers a deployment may choose a job's hour itself. `Worker::cron` names the
 job that a trigger under `triggers.crons` fires, by the text it is written with:
 
@@ -670,11 +711,24 @@ place before it acts, and leaves the work in it once it has:
 that finds no place is answered `503` as `busy`, with a `Retry-After`, so its
 sender tries again rather than being taken and dropped.
 
-Each piece starts once its answer is written, and is cut at its deadline,
-25 seconds unless `Later::deadline` says otherwise. The last argument is
-told why where the work is left undone: it ran for its deadline, or its host
-stopped first. A host that stops names each such piece in its log, by the
-name the handler gave it, through `App::undone`.
+Each piece starts once its answer is written, and is cut at its deadline, 25
+seconds unless `Later::deadline` says otherwise. As many run at once as there
+are places, or as `Later::at_once` says; one that waits for its turn has its
+deadline counted from it.
+
+The last argument is told why where the work is left undone: it ran for its
+deadline, it panicked, or its host stopped first. A host that stops names each
+such piece in its log, by the name the handler gave it, through `App::undone`.
+
+A job or a chat session leaves work in the same places. Make a `Leave` before
+the application, keep it where they reach it, and hand it over:
+
+<!-- from: crates/lunarlight-moth/src/later.rs -->
+
+```rust
+let leave = Leave::new(Later::new(NonZeroUsize::MIN), timer);
+let app = App::new(Shop { leave: leave.clone() }).leaving(&leave);
+```
 
 [What each host does](../spec/moth-hosts.md#work-a-handler-leaves) is in the
 specification.
@@ -691,7 +745,7 @@ past a guard you choose.
 ```rust
 use std::task::Poll;
 
-use lunarlight_moth::doctor::{Check, Finding};
+use lunarlight_doctor::{Check, Finding};
 use lunarlight_moth::{App, Health};
 
 /// Whether the store answers: here, always.
@@ -727,29 +781,17 @@ assert_eq!(response.body(), br#"{"status":"pass"}"#);
 
 ## The audit log
 
-`Audit` keeps who did what to what, and when, in the store every instance
-shares. The actor and the target are secrets, so a dump of an entry shows
-neither:
-
-<!-- from: crates/lunarlight-moth/src/audit.rs -->
-
-```rust
-let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
-let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
-answered(audit.record("user:7", "note.delete", "note:12"))??;
-
-let entries = answered(audit.entries())??;
-assert_eq!(entries[0].action(), "note.delete");
-assert_eq!(entries[0].actor().expose(), "user:7");
-assert!(!format!("{:?}", entries[0]).contains("user:7"));
-```
+The audit log is the kit's [`audit`](../components/storage.md#audit). An
+application holds its `Audit` in its context, and a handler writes an
+entry with `record`. The core's `audit` feature answers an `AuditError` as
+a problem document.
 
 ## Features
 
 Each part is a feature of `lunarlight-moth`, on by default, for an
-application that takes none of it to leave out: `webhook`, `health`,
-`schedule`, `limit`, `caching`, `compression`, `idempotency`, `audit`, `sse`
-and `socket`.
+application that takes none of it to leave out: `health`, `schedule`,
+`limit`, `caching`, `compression`, `idempotency`, `audit`, `sse` and
+`socket`.
 
 The specification is [moth.md](../spec/moth.md#an-application), and
 [moth-requests.md](../spec/moth-requests.md) for groups and middleware.

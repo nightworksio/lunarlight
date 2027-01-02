@@ -51,7 +51,7 @@
     "auth",
     "keystore"
   ],
-  "BELOW": "^[|>][+0-9-]{0,2}$",
+  "BELOW": "^(?:![^ \\t]*[ \\t]+(?:&[^ \\t]+[ \\t]+)?|&[^ \\t]+[ \\t]+(?:![^ \\t]*[ \\t]+)?)?[|>][+0-9-]{0,2}(?:$|[ \\t]+#)",
   "BETWEEN": [
     "or",
     "and",
@@ -106,7 +106,16 @@
     "x_amz_signature",
     "x_goog_signature",
     "x_gotify_key",
-    "openticket_identifier"
+    "openticket_identifier",
+    "session_id",
+    "sid",
+    "phpsessid",
+    "jsessionid",
+    "app_key",
+    "secret_key_base",
+    "code_verifier",
+    "passcode",
+    "credentials"
   ],
   "CREDENTIAL_ENDINGS": [
     "_password",
@@ -121,7 +130,12 @@
     "_auth_key",
     "_private_key",
     "_secret_key",
-    "_signing_key"
+    "_signing_key",
+    "_session_id",
+    "_encryption_key",
+    "_master_key",
+    "_hmac_key",
+    "_license_key"
   ],
   "CREDENTIAL_LAST_WORDS": [
     "_pass"
@@ -135,13 +149,56 @@
     "mariadb-dump",
     "mariadb-admin"
   ],
+  "DELIMITERS": [
+    "doc",
+    "eod",
+    "eof",
+    "eol",
+    "eom",
+    "eos",
+    "eot",
+    "end",
+    "here",
+    "heredoc",
+    "nowdoc",
+    "text",
+    "txt",
+    "sql",
+    "json",
+    "yaml",
+    "yml",
+    "xml",
+    "html",
+    "toml",
+    "ini",
+    "env",
+    "pem",
+    "cert",
+    "key",
+    "file",
+    "data",
+    "body",
+    "content",
+    "config",
+    "input",
+    "string",
+    "message",
+    "script"
+  ],
   "DRAWN": "[REDACTED:~",
   "DRAWN_BYTES": 4,
+  "ENTRY": "^(?:\\?[ \\t]|[\"']?[A-Za-z0-9_./$-]+[\"']?[ \\t]*:(?:[ \\t]|$))",
   "ESCAPED": "\\.+*?()|[]{}^$",
+  "ESCAPED_AMPERSAND": "%26",
+  "ESCAPED_EQUALS": [
+    "%3d",
+    "\\u003d"
+  ],
   "FULL": 40,
   "GLUED": "%+-./:@_~",
   "GLUED_AFTER": "%+-./:=@_~",
   "HEADER": "(?:^|[ \\t])(?:Proc-Type|DEK-Info|Version|Comment): ",
+  "KNOWN_TAG": "^!(?:!(?:str|binary|int|float|bool|null|seq|map|set|omap|pairs|timestamp|merge|value|yaml)|<(?:tag:|!)[^ \\t>]*>)?$",
   "LITERALS": [
     "true",
     "false",
@@ -153,20 +210,35 @@
     "--user",
     "--proxy-user"
   ],
-  "LONGEST": 65536,
-  "LONGEST_EDGE": 56,
-  "LONGEST_NAME": 64,
-  "LONGEST_SHOWN_NAME": 64,
-  "LOOK": 128,
+  "LOGIN_COMMANDS": [
+    "curl",
+    "wget",
+    "http",
+    "https",
+    "httpie",
+    "ftp",
+    "lftp",
+    "rsync",
+    "git",
+    "svn"
+  ],
+  "LONGEST_LINE": 65536,
   "MANY_VALUES": 4096,
   "MARGIN_SECONDS": 600,
   "MOST_BYTES": 64,
+  "MOST_EDGE_BYTES": 56,
+  "MOST_HELD_BYTES": 65536,
+  "MOST_KEY_BYTES": 64,
   "MOST_LAYERS": 3,
+  "MOST_LOOK": 128,
+  "MOST_READINGS": 8,
+  "MOST_RUN": 128,
+  "MOST_SHOWN_NAME": 64,
   "MOST_WORD_BYTES": 15,
   "NAME": "private_key",
   "NAMED_MARKER": "\\[REDACTED:([A-Z0-9_]{1,64})\\]",
   "NESTED": "^[\\[{][\\[{ \\t]*(?:\\\\*[\"']|:?[A-Za-z0-9_.-]+[:=])",
-  "NEXT": "^[A-Za-z0-9_.-]+=[^= \\t]",
+  "NEXT": "^[A-Za-z0-9_.-]+=(?:[^= \\t`<]|[`<]+[^`<({\\[])",
   "NUMBER": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$",
   "ONE_WORD": [
     "basic",
@@ -240,20 +312,52 @@
     "/",
     "\\/",
     "%2F",
+    "%3D",
+    "\\u003d",
     "hooks.sl<>ack.com/services/",
     "disc<>ord.com/api/webhooks/1/",
     "/bot1:",
-    "/key/"
+    "/key/",
+    "password: !a ",
+    "password=$(a <<b ",
+    "password=`a ",
+    "password: '''a"
   ],
   "PATTERN": "-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIVATE KEY",
   "PLACE": "^(?:\\$\\{?[A-Z_][A-Z0-9_]*\\}?|\\{+[A-Za-z_. ]*\\}*|<[A-Za-z_ -]+>|%s|\\*+|[|>][+-]?)$",
+  "PREFIXES": [
+    "b",
+    "r",
+    "u",
+    "f",
+    "br",
+    "rb",
+    "fr",
+    "rf",
+    "u8",
+    "L",
+    "N",
+    "E",
+    "X",
+    "$",
+    "@",
+    "$@",
+    "@$"
+  ],
   "PRIVATE_CONTENT": [
     "filename",
     "original_filename",
     "source_filename"
   ],
+  "PROSE": [
+    "the",
+    "use",
+    "flag",
+    "flags",
+    "option",
+    "options"
+  ],
   "RANDOM": "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
-  "READINGS": 8,
   "RESULTS": [
     "true",
     "false",
@@ -267,7 +371,6 @@
     "skipped"
   ],
   "RETAINED_SECONDS": 86400,
-  "RUN": 128,
   "SEGMENT": "(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+",
   "SHAPES": [
     [
@@ -314,7 +417,13 @@
     ],
     [
       "discord_webhook",
-      "discord(?:app)?\\.com(?:/|\\\\/|%2[Ff])api(?:/|\\\\/|%2[Ff])(?:v[0-9]+(?:/|\\\\/|%2[Ff]))?webhooks(?:/|\\\\/|%2[Ff])[0-9]+(?:/|\\\\/|%2[Ff])([A-Za-z0-9._-]{20,})",
+      "discord(?:app)?\\.com(?:/|\\\\/|%2[Ff])api(?:/|\\\\/|%2[Ff])(?:v[0-9]+(?:/|\\\\/|%2[Ff]))?(?:webhooks|interactions)(?:/|\\\\/|%2[Ff])[0-9]+(?:/|\\\\/|%2[Ff])([A-Za-z0-9._-]{20,})",
+      null,
+      null
+    ],
+    [
+      "teams_webhook",
+      "\\.webhook\\.office\\.com(?:/|\\\\/|%2[Ff])webhookb2(?:/|\\\\/|%2[Ff])[0-9A-Fa-f-]{36}(?:@|%40)[0-9A-Fa-f-]{36}(?:/|\\\\/|%2[Ff])IncomingWebhook(?:/|\\\\/|%2[Ff])([0-9A-Fa-f]{32}(?:/|\\\\/|%2[Ff])[0-9A-Fa-f-]{36}(?:(?:/|\\\\/|%2[Ff])[A-Za-z0-9_-]{20,})?)",
       null,
       null
     ],
@@ -338,44 +447,62 @@
     ],
     [
       "jwt",
-      "(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{11,}\\.(?:[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*))",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(?:[A-Za-z0-9]*[_-]){0,3}?(eyJ[A-Za-z0-9_-]{11,}\\.(?:[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*))",
       null,
       null
     ],
     [
       "github",
-      "gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
+      "gh(?:o_|p_|r_|s_|u_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
       null,
       null
     ],
     [
       "gitlab",
-      "glpat-[A-Za-z0-9._-]{20,}",
+      "gl(?:agent-|cbt-|dt-|ft-|imt-|oas-|p(?:at-|tt-)|rt-|soat-)[A-Za-z0-9._-]{20,}",
+      null,
+      null
+    ],
+    [
+      "atlassian",
+      "ATATT[0-9][A-Za-z0-9_=-]{40,}|ATBB[A-Za-z0-9]{24,}",
       null,
       null
     ],
     [
       "google",
-      "ya29\\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}",
+      "AIza[A-Za-z0-9_-]{30,}|GOCSPX-[A-Za-z0-9_-]{10,}|ya29\\.[A-Za-z0-9._-]{10,}",
       null,
       null
     ],
     [
       "slack",
-      "xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
+      "xapp-[0-9]-[A-Za-z0-9-]{8,}|xox(?:a-|b-|c-|d-|e-|o-|p-|r-|s-)[A-Za-z0-9-]{10,}",
       null,
       null
     ],
     [
+      "discord_bot",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])([MNO][A-Za-z0-9_-]{23,25}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,})",
+      "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
+      null
+    ],
+    [
+      "matrix",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])((?:m(?:at_|c(?:r_|t_))|syt_)[A-Za-z0-9_]{20,})",
+      "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
+      null
+    ],
+    [
       "stripe",
-      "(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}",
+      "(?:rk_(?:live_|test_)|sk_(?:live_|test_)|whsec_)[A-Za-z0-9+/=]{10,}",
       "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
       null
     ],
     [
       "aws",
       "A(?:KIA|SIA)[A-Z0-9]{16,}",
-      "^A(?:KIA|SIA)[A-Z]*[0-9]",
+      "[0-9]",
       null
     ],
     [
@@ -386,13 +513,13 @@
     ],
     [
       "openai",
-      "(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(sk-[A-Za-z0-9]{32,}|sk-(?:admin-|proj-|svcacct-)[A-Za-z0-9_-]{20,})",
       "[0-9][A-Za-z]|[A-Za-z][0-9]|[a-z][A-Z].*[a-z][A-Z]",
       null
     ],
     [
       "linear",
-      "lin_(?:api|oauth)_[A-Za-z0-9]{40,}",
+      "lin_(?:api_|oauth_)[A-Za-z0-9]{40,}",
       null,
       null
     ],
@@ -404,7 +531,7 @@
     ],
     [
       "shopify",
-      "shp(?:at|ca|pa|rt|ss)_[A-Za-z0-9]{32,}",
+      "shp(?:at_|ca_|pa_|rt_|ss_)[A-Za-z0-9]{32,}",
       null,
       null
     ],
@@ -416,13 +543,13 @@
     ],
     [
       "cloudflare",
-      "cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
+      "cf(?:at_|k_|ut_)[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
       null,
       null
     ],
     [
       "digitalocean",
-      "do[opr]_v1_[A-Za-z0-9]{64,}",
+      "do(?:o_v1_|p_v1_|r_v1_)[A-Za-z0-9]{64,}",
       null,
       null
     ],
@@ -440,18 +567,19 @@
     ],
     [
       "iban",
-      "(?:^|[^A-Za-z0-9]|\\\\[nrt]|%[0-9A-Fa-f]{2})([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
+      "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9])([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
       null,
       "iban"
     ],
     [
       "bsn",
-      "(?:^|%[0-9A-Fa-f]{2}|\\\\[nrt]|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
+      "(?:^|%[0-9A-Fa-f]{2}|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
       null,
       "bsn"
     ]
   ],
   "SHORTEST_KEY": 16,
+  "SHORTEST_MARKER": 3,
   "SHORTEST_MARKER_KEY": 32,
   "SHORTEST_PASSWORD": 8,
   "SHOWN_NAME_SIGNS": "-._",

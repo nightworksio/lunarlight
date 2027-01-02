@@ -11,6 +11,10 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   endpoint beside a REST API;
 - a reference resolved against a base, and the links a response points
   onward with;
+- whether a text is a URI, an IRI, a reference to either or a URI
+  Template;
+- W3C Trace Context's `traceparent` and `tracestate` read from a
+  request and written onto the next, with the ids of a trace and a span;
 - the `Authorization` a request carries, and a credential checked once so
   that a header carries it as it is written;
 - a header held to what can be written as one header, and its target held
@@ -41,7 +45,7 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   of it, a route's retirement and a `Cache-Control`, each written;
 - a request's conditions weighed against the version the server holds.
 
-It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
+It needs `@nightworksio/lunarlight-shared`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
 `@nightworksio/lunarlight-secret` and `@nightworksio/lunarlight-units`, and
 nothing of Node's: it runs in a Worker as it does in Node.
@@ -241,7 +245,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   or names no address, stops the walk at the hop before it. A `Forwarded`
   element is read as RFC 7239 writes one, and its `proto` and `host` come
   with its address. `endToEnd` leaves out the headers of one connection,
-  those `HOP_BY_HOP` names and those `Connection` lists.
+  those `HOP_BY_HOP` names and those `Connection` lists, but never those
+  `END_TO_END` names, which the server behind a proxy decides by.
 - A `Listening` says where an API on this machine listens: its port,
   whether it is served over TLS (`encrypted`), whether it is offered past
   this machine (`beyond`) and the names it answers to besides loopback's
@@ -249,7 +254,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   it has one, to those names at that port, and throws a `NotHere` of the
   kind `host` or `origin` otherwise, so a page that rebinds a name to the
   API is refused: loopback's names and addresses answer, any address
-  answers beyond this machine, and a port left out is the scheme's.
+  answers beyond this machine, and a port left out is the scheme's. A
+  request with no `Origin` is refused as `origin` where its
+  `Sec-Fetch-Site` says `cross-site`. Held `strictly`, `127.0.0.1` and `[::1]`
+  answer alone, as they are written, and the port is always wanted.
   `admitsHost` and `admitsOrigin` ask for one of the two alone, for a
   caller to whom the other is somebody else's to hold.
 - `SecurityHeaders.strict()` is the security headers of an answer: a
@@ -259,6 +267,16 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   client's connection is over TLS. A `Csp` is written from typed parts, so
   no text ends a directive, and `'nonce'` is the answer's `Nonce`, made of
   16 bytes drawn for that answer alone, which is never kept.
+- A `Csp` may also ask a page's `http://` addresses over TLS, require
+  Trusted Types and name the policies a page may make, and report to a
+  group; a source may be a SHA-256, SHA-384 or SHA-512 digest. Its own
+  `frame-ancestors` stands aside where the headers say who may frame a
+  page.
+- `SecurityHeaders` also write an opener and a resource policy,
+  `Permissions-Policy` (`allowingNobody`, `allowingOwnOrigin`,
+  `allowingAnyone`) and `Reporting-Endpoints` (`reportingTo`), each where
+  the caller says it. A name its grammar does not hold throws a
+  `NameError` of the kind `name`.
 - `quotaPolicies` and `quotaStandings` write `RateLimit-Policy` and
   `RateLimit` by the version of the IETF draft that `RATE_LIMIT_DRAFT`
   names, and are nothing where a limit cannot be written.
@@ -330,14 +348,19 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   again is carried, not opened once more. A sign-in refused, or an answer
   that opens no session, throws a `SessionError` of the kind `refused` or
   `unopened`, with its status. The cookies and the token are held
-  privately and as secrets, so a printed session shows neither.
+  privately and as secrets, so a printed session shows neither. The
+  token is bound to the host it was read from, or to those `forHosts`
+  names, so `misdirected` refuses a request elsewhere that carries it,
+  and a refusal from another host hands no token.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every
   reader agrees on, within 8,000 bytes or the bound given, and refuses any
   other with a `TargetError` naming the rule and the byte: `segments` decodes
   each segment once, a `%2F` kept inside it, and `pairs` gives the query's
-  parameters as they came.
+  parameters as they came. Read `as_written`, the third argument, the query
+  is left as its client wrote it, as `?x=a|b` and `?ids[]=1` are: every byte
+  of ASCII that is seen but `#`, and so no control byte and no blank.
 - `Authorization.read` reads the one `Authorization` a request carries, and
   `Authorization.parse` one value, as RFC 9110 writes credentials: `is`
   matches the scheme in any case, `bearer` is a `Bearer` token and `basic` a
@@ -350,7 +373,14 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   it is cut, and one too long names the response's `mostBytes`, worded by
   `tooLongClause` as every package's error for an answer too long words
   it: `, which is 1 byte`, `, which is N bytes`, or nothing where the
-  response names no limit.
+  response names no limit. `aroundAnswer` puts the limit and the status around
+  a client's own message, so its error keeps them as arguments, and
+  `quotedAfter` what the service said after it, private.
+- What the error of every client explains alike: `explainedUnasked` and
+  `explainedUnused` are what a refusal means before the request is sent and
+  after it, and `explainedUnanswered` and `explainedUnread` the three
+  sentences of a service that did not answer and of an answer that cannot be
+  read.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `refusedBeforeSending` that it was
   refused before it left, which asking again does not mend, `connected`
@@ -358,7 +388,15 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   and `unansweredSays`
   what happened as the end of a sentence; `UNANSWERED` lists every way.
   Its URL and the client's words are kept with every credential withheld,
-  and `after` counts the attempts.
+  and `after` counts the attempts. Where no connection was made,
+  `unconnected` says why: `timed_out`, `untrusted`, a certificate refused, or
+  `other`, and `HttpError.unconnecting` makes one that says so.
+- `receivedHeaders` holds the headers of a message that came from elsewhere, as
+  `shownHeaders` prints them: a value is shown only where its name is one of
+  a `ShownHeaders`, and reads as no credential. `ShownHeaders.STANDARD` has
+  what a message says of itself and `Accept`, `Accept-Encoding` and
+  `Accept-Language`; `with` and `without` add and take away a name, and
+  one that carries a credential, or is no token, is a `ShownHeadersError`.
 - `IdempotencyKey.new` takes the name of one attempt at a change, printable
   ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
   drawn bytes as a version 4 UUID; `idempotent` carries one on a request and
@@ -377,13 +415,18 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   `scope('host')` keeps them as RFC 6265 does. Either way a cookie is checked
   as RFC 6265bis checks one, and one it would not keep is refused with a
   `JarError` naming why: `secure` over plain `http`, a `domain` the host is
-  not within, a `public_suffix` of one label or of `publicSuffixes`,
+  not within, a `public_suffix` of one label or that the rules of
+  `publicSuffixes` make one,
   `same_site` `None` without `Secure`, a `prefix` it does not hold to, a
   control `character`, `too_long`, an `overwrite` beside a secure cookie, or
   no `url` it can be kept for. It lives as its `Max-Age` or `Expires` says,
   read on the `Clock` it was given and never past 400 days, and `limits` holds
   it to so many for one origin and in all (`JAR_PER_KEY`, 50, and `JAR_TOTAL`,
   3000), the one used longest ago going first.
+- `publicSuffixes` reads each rule as the Public Suffix List's file writes
+  it: a name, a `*.` wildcard, a `!` exception, comments and blank lines
+  skipped, and a name in Unicode matched by its A-label. The list itself is
+  an entry of its own, below.
 - `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
   nothing where it cannot, and `MediaType.read` with the `MediaReading`
   `lenient` also takes a parameter with no value or an unquoted value no
@@ -392,14 +435,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   and XML by name or by `+json` and `+xml`. `mediaTypeOf` reads a response's,
   strictly unless told otherwise, and `JSON_TYPE`, `PROBLEM_TYPE`, `FORM_TYPE`, `OCTET_STREAM_TYPE`,
   `XML_TYPE`, `TEXT_TYPE` and `HTML_TYPE` name the common ones.
-- `percentEncode` writes bytes or a text's UTF-8 percent-encoded, keeping the
-  unreserved characters, or a form's (`FORM_KEPT`, which keeps `*` and not
-  `~`), and any others it is told to: told to keep `%`, it keeps an escape
-  already in the text and writes a `%` that starts none as `%25`, so a text
-  escaped in part is not escaped twice; `percentForm` writes a value as a form
-  does, a space as `+`; `percentDecode` reads a text, or bytes, a service
-  wrote into its bytes, a `%` that starts no escape as itself, and
-  `percentDecodeText` reads a value that has to mean one thing,
+- Percent-encoding is the encoding package's `percentEncode`,
+  `percentForm` and `percentDecode`, which a caller imports from there.
+  Beside them `percentDecodeText` reads a value that has to mean one thing,
   refusing that `%` and bytes that are no UTF-8 with a `PercentError` that
   names the byte and never the text. `isSegmentValue` tells whether a value
   can be a whole segment of a path: not empty, `.` or `..`, which no
@@ -413,15 +451,32 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   A form past its limits is a `FormError` of the kind `too_long` or
   `too_many`.
 
-A URL to be read and written as a browser does is the platform's `URL`, which
-every runtime this runs in has; nothing here stands in for it.
+A URL to be read and written as a browser does is
+`@nightworksio/lunarlight-url`'s `Url`, which answers alike in every runtime.
 
-The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
-`structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
-`link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/`, `coding/`, `local/`, `security/`, `quota/`, `retirement/`,
-`cache-control/`, `entity-tag/` and `conditions/`.
+The entry `@nightworksio/lunarlight-http/psl` carries the Public Suffix
+List, as the crate's `psl` feature does: `publicSuffixList()` is its lines and
+`PUBLIC_SUFFIX_LIST` the whole file. It is as large as the rest of the
+package together, which loads none of it. A jar that keeps cookies by host takes it:
+without it, a `Domain` of `co.uk` goes to every site under `co.uk`.
+
+```ts
+import { systemClock } from '@nightworksio/lunarlight-clock';
+import { Jar } from '@nightworksio/lunarlight-http';
+import { publicSuffixList } from '@nightworksio/lunarlight-http/psl';
+
+const jar = new Jar(systemClock).scope('host').publicSuffixes(publicSuffixList());
+```
+
+The answers are those of `vectors/http/date/`, `date-write/`,
+`retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`,
+`rate-limit/`, `link/`, `percent/`, `media/read/`, `cookie/`,
+`idempotency/`, `unanswered/`, `call/`, `authorization/read/`,
+`target/read/` and `form/`.
+
+So are those of `proxy/`, `range/`, `received/`, `coding/`, `local/`,
+`security/`, `quota/`, `retirement/`, `cache-control/`, `entity-tag/` and
+`conditions/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.

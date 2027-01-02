@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/a-frame-that-breaks-the-protocol-closes-with-1002",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "810462617265"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "settled": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "880203ea"
+      },
+      {
+        "error": "the other side broke the WebSocket protocol: a frame from the client is not masked"
+      },
+      {
+        "closed": 1002
+      },
+      false
+    ]
+  }
+}

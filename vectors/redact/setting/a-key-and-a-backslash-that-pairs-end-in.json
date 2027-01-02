@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-and-a-backslash-that-pairs-end-in",
+  "input": {
+    "text": "Cookie: a=one; password=\\\"two zq9xw\\\" end"
+  },
+  "expect": {
+    "ok": {
+      "text": "Cookie: [REDACTED]",
+      "report": {
+        "key:cookie": 1
+      }
+    }
+  }
+}

@@ -6,7 +6,8 @@
 //! looks up the installation on an account or a repository; and with the
 //! same JWT it asks for an installation token, which is what it then
 //! reaches the repositories with, for an hour. The JWT and the token are
-//! each held as a secret.
+//! each held as a secret. An [`InstallationTokens`] takes the three as
+//! often as a client needs a token.
 
 use std::time::Duration;
 
@@ -25,6 +26,10 @@ use crate::api::{Api, Forge, github_alone};
 use crate::error::{Error, Kind};
 use crate::repository::{MOST_NAME, numbered, segment};
 use crate::single::Create;
+
+mod minted;
+
+pub use minted::{InstallationTokens, Minting};
 
 /// How long before the time it is signed at an app's JWT says it was
 /// issued: GitHub's own advice, so that a clock a little ahead of
@@ -295,6 +300,7 @@ fn installation(_: Forge, body: &[u8]) -> Result<Option<Installation>, Error> {
 
 /// The installations one page of an owner's or a user's lists, which
 /// GitHub writes as its `installations`, and how many.
+#[cfg(feature = "admin")]
 pub(crate) fn installations(_: Forge, body: &[u8]) -> Result<(Vec<Installation>, usize), Error> {
     let read = json::<HubInstallations>(body)?
         .installations
@@ -306,6 +312,7 @@ pub(crate) fn installations(_: Forge, body: &[u8]) -> Result<(Vec<Installation>,
 }
 
 /// A page of installations, as GitHub writes one.
+#[cfg(feature = "admin")]
 #[derive(Deserialize)]
 struct HubInstallations {
     installations: Vec<HubInstallation>,
@@ -495,14 +502,13 @@ impl Narrowing {
         if self.whole() {
             return Ok(None);
         }
-        let ids: Vec<String> = self.repository_ids.iter().map(u64::to_string).collect();
         let mut body = Vec::new();
         if !self.repositories.is_empty() {
             let repositories = self.repositories.iter().map(|name| New::String(name));
             body.push(("repositories", New::Array(repositories.collect())));
         }
-        if !ids.is_empty() {
-            let ids = ids.iter().map(|id| New::Number(id));
+        if !self.repository_ids.is_empty() {
+            let ids = self.repository_ids.iter().map(|id| New::from(*id));
             body.push(("repository_ids", New::Array(ids.collect())));
         }
         if !self.permissions.is_empty() {

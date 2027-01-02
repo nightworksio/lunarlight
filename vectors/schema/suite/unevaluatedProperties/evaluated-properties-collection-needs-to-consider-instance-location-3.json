@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/evaluated-properties-collection-needs-to-consider-instance-location-3",
+  "input": {
+    "description": "Evaluated properties collection needs to consider instance location with additionalProperties",
+    "schema": "{\"properties\": {\"foo\": {\"additionalProperties\": {\"type\": \"string\"}}}, \"unevaluatedProperties\": false}",
+    "tests": [
+      {
+        "description": "with only the nested evaluated property",
+        "data": "{\"foo\": {\"bar\": \"foo\"}}"
+      },
+      {
+        "description": "with an unevaluated property that exists at another location",
+        "data": "{\"foo\": {\"bar\": \"foo\"}, \"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

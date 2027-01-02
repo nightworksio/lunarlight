@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-gives-nothing-before-a-flag-of-two-words",
+  "input": {
+    "text": "[\"--password\", \"--user-name\", \"zq9\"]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[\"--password\", \"--user-name\", \"zq9\"]",
+      "report": {}
+    }
+  }
+}

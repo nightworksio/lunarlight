@@ -17,30 +17,27 @@ extend-exclude = [
     # The subtags of the language registry, which read as misspelled words.
     "crates/lunarlight-locale/data/",
     "crates/lunarlight-messageformat/data/",
+    # The Public Suffix List, whose names are words of every language, and the TS
+    # package's copy of it, which regenerate.py writes.
+    "crates/lunarlight-http/data/public-suffix-list.txt",
+    "packages/ts/http/src/suffix-list.ts",
     # A crate's messages in Dutch. Their English is read.
     "crates/*/messages/nl.toml",
     # The TS package's copy of the same registry and CLDR data.
     "packages/ts/locale/src/data.ts",
-    # Its copy of the characters of a word and the small letters, Unicode's tables in hex.
-    "packages/ts/locale/src/unicode.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
-    # The TS copy of the same references, which jsonld reads a page by.
-    "packages/ts/jsonld/src/html/entities.ts",
+    # The TS package's copy of the same references, the twin of the crate's HTML reader.
+    "packages/ts/xml/src/entities.ts",
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
-    # Unicode's tables, which regenerate.py writes, and the TS package's copy
-    # of IDNA's, whose code points in hex read as misspelled words.
+    # Unicode's tables, which regenerate.py writes, and the TS packages' copies
+    # of them, whose code points in hex read as misspelled words.
     "crates/lunarlight-unicode/data/",
-    "packages/ts/idna/src/data.ts",
-    # The TS package's copy of the letters, numbers and combining marks, in hex too.
-    "packages/ts/codegen/src/data.ts",
-    # The TS package's copy of the classes a word is read by, in hex too.
-    "packages/ts/secret/src/data.ts",
+    "packages/ts/unicode/src/data.ts",
+    "packages/ts/shared/src/escaped.ts",
     # The Java package's copy of the same classes.
     "packages/jvm/secret/src/main/java/io/nightworks/lunarlight/secret/UnicodeTables.java",
-    # The TS package's copy of how many columns a character takes, in hex too.
-    "packages/ts/shown/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
     "crates/lunarlight-crypto/fixtures/",
 ]
@@ -74,9 +71,13 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+# The code of the Vai language, which Mastodon lists.
+vai = "vai"
 # Dutch for a second, which catalog's tests expect a length of time said
 # in.
 seconde = "seconde"
+# Dutch for checks, which lunarlight-check says of a group of them.
+controles = "controles"
 # A word misspelled on purpose: a form a glob's slot may not name, which
 # glob reads strictly as refused, and a keyword JSON Schema does not have,
 # which schema refuses as one it does not take.
@@ -84,6 +85,9 @@ wrod = "wrod"
 # Unicode's general category of a decimal digit, as its data files name it.
 Nd = "Nd"
 minimun = "minimun"
+# Names the tests of named and log misspell on purpose, whose nearest they ask.
+brite = "brite"
+warnin = "warnin"
 # A name a test misspells on purpose, which forge reads as the nearest it
 # knows.
 onn = "onn"
@@ -97,6 +101,10 @@ localed = "localed"
 FO = "FO"
 # The kind a transparency log gives an entry of an in-toto attestation.
 intoto = "intoto"
+# POSIX's names of opening a file to write it, and of the mode that lets
+# anybody write it, as rustix has them.
+WRONLY = "WRONLY"
+WOTH = "WOTH"
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
 # WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).

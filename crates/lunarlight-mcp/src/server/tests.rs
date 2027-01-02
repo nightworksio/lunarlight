@@ -254,7 +254,7 @@ fn each_kind_is_counted_apart_up_to_the_entries() {
 #[test]
 fn a_schema_is_an_object_that_schema_reads() {
     for (schema, detail) in [
-        ("{", "json"),
+        ("{", "end"),
         ("true", "invalid"),
         ("[]", "invalid"),
         (r#"{"minimun": 0}"#, "untaken"),

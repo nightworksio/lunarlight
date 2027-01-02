@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/strike",
+  "input": {
+    "profile": {
+      "strike": "~~~"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "strike"
+  }
+}

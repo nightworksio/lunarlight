@@ -28,12 +28,13 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_clock::Timer as _;
 use lunarlight_gateway::Limits;
-use lunarlight_gateway::slack::{API, CLOSE, Driven, Effect, Event, Link, Session, Settings};
+use lunarlight_gateway::slack::{CLOSE, Driven, Effect, Event, Link, Session, Settings};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_port::first;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
+use lunarlight_slack::API;
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket, WebSockets};
+use lunarlight_testkit::{FakeRandom, StoppedClock, StoppedTimer};
 use serde::de::IgnoredAny;
 
 /// The texts the sockets of a driven session receive, in turn across them,
@@ -42,25 +43,25 @@ use serde::de::IgnoredAny;
 struct Frames(Arc<Mutex<VecDeque<Option<String>>>>);
 
 impl WebSockets for Frames {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         assert!(handshake.url.to_string().ends_with("?[REDACTED]"));
         Ok(Box::new(self.clone()))
     }
 }
 
 impl WebSocket for Frames {
-    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, frame: SecretText) -> Result<(), SocketError> {
         let value: serde_json::Value = serde_json::from_str(&frame.expose()).unwrap();
         assert!(value["envelope_id"].is_string());
         ready(()).await;
         Ok(())
     }
 
-    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), SocketError> {
         panic!("a session sends text alone")
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         let next = self.0.lock().unwrap().pop_front();
         let Some(frame) = next else {
             return pending().await;
@@ -68,7 +69,7 @@ impl WebSocket for Frames {
         Ok(frame.map_or(Received::Closed(None), Received::Text))
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         ready(Ok(false)).await
     }
 
@@ -110,8 +111,8 @@ fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
     let settings = Settings::new().limits(limits);
     let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws))
         .expect("the token is one a header carries");
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Frames(Arc::new(Mutex::new(frames)));
     let mut driven = Driven::new(session, sockets, Opens, &clock, &timer);
     let run = async {

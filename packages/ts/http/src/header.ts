@@ -13,7 +13,7 @@ import {
     receivedHeaderFault,
     RefusedAt,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { misdirected } from './bound.ts';

@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
-use std::iter::Peekable;
-use std::str::Chars;
 
-use lunarlight_secret::withheld::KEY_PREFIXES;
+use lunarlight_withheld::KEY_PREFIXES;
 use regex_automata::nfa::thompson::{NFA, State};
 use regex_automata::util::{look::Look, primitives::StateID, syntax};
 
@@ -55,6 +53,18 @@ fn a_proof_decides_by_what_would_be_removed() {
         .proven_by("[0-9]")
         .unwrap();
     assert_eq!(found(&shape, "id card id a1 id"), ["id a1"]);
+}
+
+#[test]
+fn every_proof_a_shape_is_given_has_to_hold() {
+    let shape = Shape::new("id", "id ([0-9A-Za-z]+)")
+        .unwrap()
+        .proven_by("[0-9]")
+        .unwrap()
+        .proven_by("[A-Z]")
+        .unwrap();
+    assert_eq!(found(&shape, "id a1 id Ab id A1 id 1A"), ["A1", "1A"]);
+    assert!(shape.proven_by("[").is_err());
 }
 
 #[test]
@@ -214,6 +224,20 @@ fn a_vendors_key_is_taken_by_its_prefix_and_its_length() {
         ("digitalocean", joined("do<>r_v1_") + &body(64)),
         ("huggingface", joined("h<>f_") + &body(34)),
         ("pypi", joined("py<>pi-AgEI") + &body(61)),
+        ("gitlab", joined("gl<>cbt-") + &body(20)),
+        ("gitlab", joined("gl<>rt-") + &body(20)),
+        ("gitlab", joined("gl<>soat-") + &body(20)),
+        ("gitlab", joined("gl<>agent-") + &body(50)),
+        ("atlassian", joined("ATA<>TT3x") + &body(180)),
+        ("atlassian", joined("AT<>BB") + &body(32)),
+        ("slack", joined("xo<>xc-") + &body(40)),
+        ("slack", joined("xo<>xd-") + &body(40)),
+        (
+            "discord_bot",
+            "M".to_owned() + &body(23) + "." + &body(6) + "." + &body(38),
+        ),
+        ("matrix", joined("sy<>t_") + &body(30)),
+        ("matrix", joined("ma<>t_") + &body(36)),
     ];
     for (name, key) in keys {
         let shape = standard(name);
@@ -282,6 +306,22 @@ fn what_only_starts_like_a_vendors_key_is_left() {
         ("huggingface", joined("h<>f_") + &body(33)),
         ("pypi", "a pypi-server and its pypi-AgEI".to_owned()),
         ("pypi", joined("py<>pi-AgEI") + &body(60)),
+        ("gitlab", joined("gl<>rt-") + &body(19)),
+        ("gitlab", joined("gl<>xyz-") + &body(20)),
+        ("atlassian", joined("AT<>BB") + &body(23)),
+        (
+            "discord_bot",
+            "x".to_owned() + "M" + &body(23) + "." + &body(6) + "." + &body(27),
+        ),
+        (
+            "discord_bot",
+            "M".to_owned() + &"a".repeat(23) + ".abcdef." + &"a".repeat(27),
+        ),
+        (
+            "matrix",
+            "a format_specification_for_numbers_and_dates".to_owned(),
+        ),
+        ("matrix", "mat_transform_matrix_values_here".to_owned()),
     ];
     for (name, line) in near {
         assert_eq!(found(&standard(name), &line), none(), "{name} in {line}");
@@ -420,6 +460,13 @@ fn a_webhooks_secret_is_taken_from_its_path() {
             secret.clone(),
         ),
         (
+            "discord_webhook",
+            joined("https://disc<>ord.com/api/v10/interactions/123456789012345678/")
+                + &secret
+                + "/callback",
+            secret.clone(),
+        ),
+        (
             "telegram_bot",
             joined("https://api.tele<>gram.org/bot123456789:") + &secret + &body(3) + "/getMe",
             joined("123456789:") + &secret + &body(3),
@@ -451,6 +498,31 @@ fn a_webhooks_secret_is_taken_from_its_path() {
             assert_eq!(found(&shape, &line), [taken], "{name} in {line}");
         }
     }
+}
+
+#[test]
+fn a_teams_webhook_loses_what_follows_incoming_webhook() {
+    let id = "8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b";
+    let hook = "0123456789abcdef0123456789abcdef";
+    let signed = joined("V2n0tAr3al<>Sig") + &body(30);
+    for tail in [String::new(), format!("/{signed}")] {
+        let taken = format!("{hook}/{id}{tail}");
+        let url = joined("https://contoso.webhook.off<>ice.com/webhookb2/")
+            + &format!("{id}@{id}/IncomingWebhook/{taken}");
+        for line in written_ways(&url) {
+            let slash = if line.contains("%2F") {
+                "%2F"
+            } else if line.contains(r"\/") {
+                r"\/"
+            } else {
+                "/"
+            };
+            let taken = taken.replace('/', slash);
+            assert_eq!(found(&standard("teams_webhook"), &line), [taken], "{line}");
+        }
+    }
+    let near = joined("https://contoso.webhook.off<>ice.com/webhookb2/") + "{group}@{tenant}";
+    assert_eq!(found(&standard("teams_webhook"), &near), none());
 }
 
 #[test]
@@ -620,7 +692,7 @@ fn no_shape_that_ships_looks_much_further_than_it_removes() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(pattern.as_str()), *proof])
         .flatten();
     for pattern in patterns {
         let nfa = NFA::compiler()
@@ -690,12 +762,19 @@ fn back(
 /// PCRE and JavaScript have neither the machine `regex` searches with nor a way
 /// to keep from going back, and the patterns are written for every engine to
 /// read: the TypeScript twin searches with JavaScript's.
+///
+/// A step is a state of the pattern tried at a place, and a line may take
+/// twenty for each of its bytes: a JWT's pattern reads the run of base64url
+/// after a place it may start at once for each of the up to four ways a name
+/// glued in front of it can be parted, and each of those reads takes a few
+/// steps a byte. A pattern that goes back further reads a line again for
+/// each place, and takes some hundreds.
 #[test]
 fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(pattern.as_str()), *proof])
         .chain([Some(RANDOM), Some(block::WITHIN)])
         .flatten();
     for pattern in patterns {
@@ -707,7 +786,7 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
         for part in pairs() {
             let text = part.repeat(240_usize.div_ceil(part.len()));
             let text = text.as_bytes();
-            let most = 12 * text.len();
+            let most = 20 * text.len();
             let (mut at, mut steps) = (0, 0);
             while at <= text.len() && steps <= most {
                 match back(&nfa, text, nfa.start_anchored(), at, &mut steps, most) {
@@ -720,123 +799,29 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     }
 }
 
-/// The shapes whose prefix the path rule of `lunarlight-secret` has no row for, and why.
-const WITHOUT_A_ROW: &[(&str, &str)] = &[
-    ("private_key", "a block of lines, which no path holds"),
-    (
-        "authorization",
-        "a header and its value, which `http` shows by a rule of its own",
-    ),
-    ("scheme", "a header's value, as the one above"),
-    (
-        "login",
-        "an address's login, which that rule finds by its `://` and its `@`",
-    ),
-    ("query", "a query, which goes whole"),
-    (
-        "slack_webhook",
-        "a URL of one host, whose token is told by its letters",
-    ),
-    (
-        "discord_webhook",
-        "a URL of one host, whose token is told by its letters",
-    ),
-    (
-        "telegram_bot",
-        "a number is what the token opens with, so it is told by its letters",
-    ),
-    (
-        "path_key",
-        "what follows a credential's name, which that rule withholds whatever it is",
-    ),
-    ("netrc", "a line of a file"),
-    ("jwt", "that rule looks for one by this same pattern"),
-    ("iban", "an account's number, which is no credential"),
-    ("bsn", "a person's number, which is no credential"),
-];
-
-/// What a shape has in front of its prefix, where the prefix may end a word.
-const LEAD: &str = r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})";
-
-/// What a match opens with, and whether that is the whole of what was read.
-type Opening = (String, bool);
-
-/// The texts a match of the alternatives at the front of `pattern` opens with.
-fn alternatives(pattern: &mut Peekable<Chars<'_>>) -> Vec<Opening> {
-    let mut found = sequence(pattern);
-    while pattern.next_if_eq(&'|').is_some() {
-        found.extend(sequence(pattern));
-    }
-    found
-}
-
-/// The same of one alternative: its characters, its groups and its classes of
-/// single characters, up to the first class with a range in it or a count.
-fn sequence(pattern: &mut Peekable<Chars<'_>>) -> Vec<Opening> {
-    let mut openings = vec![(String::new(), true)];
-    while let Some(character) = pattern.next_if(|character| !matches!(character, '|' | ')')) {
-        let read = match character {
-            '(' => {
-                if pattern.next_if_eq(&'?').is_some() {
-                    assert_eq!(pattern.next(), Some(':'), "a group that is not counted");
-                }
-                let inner = alternatives(pattern);
-                assert_eq!(pattern.next(), Some(')'), "a group ends");
-                Some(inner)
-            }
-            '[' => {
-                let class: String = pattern.by_ref().take_while(|next| *next != ']').collect();
-                let single = !class.contains(['-', '^']);
-                single.then(|| class.chars().map(|one| (one.to_string(), true)).collect())
-            }
-            '\\' => {
-                let escaped = pattern.next().unwrap();
-                (!escaped.is_alphanumeric()).then(|| vec![(escaped.to_string(), true)])
-            }
-            '^' => None,
-            _ => Some(vec![(character.to_string(), true)]),
-        };
-        let counted = match pattern.next_if(|next| matches!(next, '{' | '*' | '+' | '?')) {
-            Some('{') => pattern.by_ref().take_while(|next| *next != '}').count() > 0,
-            Some(_) => true,
-            None => false,
-        };
-        let read = read.filter(|_| !counted);
-        openings = openings
-            .into_iter()
-            .flat_map(|(front, open)| match &read {
-                Some(read) if open => read
-                    .iter()
-                    .map(|(next, open)| (format!("{front}{next}"), *open))
-                    .collect(),
-                _ => vec![(front, false)],
-            })
-            .collect();
-    }
-    openings
-}
-
-/// A path withholds each vendor's key that is redacted, and each that a path withholds is
-/// redacted: the two lists never part.
+/// Each vendor whose keys a path withholds has the shape its keys are redacted by,
+/// and each shape written as a vendor's keys has its rows, so the two never part.
 #[test]
-fn each_prefix_of_a_shape_has_its_row_in_the_path_rule_and_each_row_its_shape() {
-    for (name, why) in WITHOUT_A_ROW {
-        let named = SHAPES.iter().any(|(shape, ..)| shape == name);
-        assert!(named, "{name}, {why}, is a shape");
-    }
-    let mut prefixes = BTreeSet::new();
-    for (name, pattern, ..) in SHAPES {
-        if WITHOUT_A_ROW.iter().any(|(without, _)| without == name) {
-            continue;
-        }
-        let pattern = pattern.strip_prefix(LEAD).unwrap_or(pattern);
-        for (prefix, _) in alternatives(&mut pattern.chars().peekable()) {
-            let row = KEY_PREFIXES.iter().any(|(row, ..)| *row == prefix);
-            assert!(row, "`{prefix}` of {name} has a row in `KEY_PREFIXES`");
-            prefixes.insert(prefix);
-        }
-    }
-    for (row, ..) in KEY_PREFIXES {
-        assert!(prefixes.contains(*row), "`{row}` has a shape");
-    }
+fn each_vendor_of_the_key_prefixes_has_its_shape_and_each_shape_of_keys_its_rows() {
+    let keyed: BTreeSet<&str> = WRITTEN
+        .iter()
+        .filter(|(_, written, ..)| !matches!(written, Written::As(_)))
+        .map(|(name, ..)| *name)
+        .collect();
+    let vendors: BTreeSet<&str> = KEY_PREFIXES.iter().map(|key| key.vendor).collect();
+    assert_eq!(keyed, vendors);
+    assert_eq!(SHAPES.len(), WRITTEN.len());
+}
+
+/// A vendor whose prefix may end a word is asked for what is before it, and its key is
+/// what is taken.
+#[test]
+fn the_keys_after_a_word_are_the_group_after_what_is_before_them() {
+    let openai = SHAPES.iter().find(|(name, ..)| *name == "openai");
+    let pattern = openai.map(|(_, pattern, ..)| pattern.as_str());
+    let keys = key_pattern("openai").unwrap();
+    assert_eq!(pattern, Some(format!("{}({keys})", before!()).as_str()));
+    assert_eq!(Written::Keys.pattern("nobody"), None);
+    assert_eq!(Written::KeysAfterAWord.pattern("nobody"), None);
+    assert_eq!(Written::As("a").pattern("nobody").as_deref(), Some("a"));
 }

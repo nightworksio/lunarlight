@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-in-the-standard-alphabet",
+  "input": {
+    "text": "+/8",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,6 +1,8 @@
 """What affected.py says a change reaches, and that the workflows' jobs ask it:
 python3 -m unittest discover .github/scripts"""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -19,7 +21,7 @@ spec.loader.exec_module(affected)
 GATED = ("ci", "adapters", "php", "python")
 # The jobs of ci.yml that run whatever a change reaches: they read the whole
 # tree in a minute, or say what the others follow.
-ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "markdown", "lines", "signed-off",
+ALWAYS = {"bases", "reach", "commits", "compile", "rust", "bench", "unused", "markdown", "lines", "signed-off",
           "package-age", "scripts", "report", "adapters"}
 CORE = {"lunarlight-glob"}
 # A crate as a command of cargo names it.
@@ -83,11 +85,14 @@ class Workflows(unittest.TestCase):
         self.assertIn("      - run: .github/scripts/tuf-suite.sh\n", adapters["tuf"])
         built = set(re.findall(PACKAGE, (HERE / "tuf-suite.sh").read_text()))
         self.assertEqual(built | {"lunarlight-tuf"}, affected.CRATES["tuf"])
+        self.assertIn("    runs-on: macos-latest\n", adapters["disks"])
+        self.assertIn("      - run: .github/scripts/disks.sh\n", adapters["disks"])
+        self.assertEqual(set(re.findall(PACKAGE, (HERE / "disks.sh").read_text())), affected.CRATES["disks"])
         # The layout job builds no crate: it makes the fixture of the one its suite names.
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
-        self.assertIn("      - run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
-        self.assertIn("      - run: .github/scripts/built.sh\n", jobs("ci")["wasm"])
+        self.assertIn("        run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
+        self.assertIn("        run: .github/scripts/built.sh\n", jobs("ci")["wasm"])
         page = (HERE / "page.sh").read_text() + (HERE / "built.sh").read_text()
         self.assertEqual(set(re.findall(PACKAGE, page)) | affected.hosted("node"),
                          affected.CRATES["wasm"])
@@ -105,14 +110,27 @@ class Workflows(unittest.TestCase):
         self.assertTrue(commands[1].endswith(" --all-targets -- -D warnings"))
 
     def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
-        landed = {"ci": "needs.bases.outputs.landed", "php": "steps.landed.outputs.commit",
-                  "python": "steps.landed.outputs.commit", "codeql": None}
+        landed = {"ci": "needs.bases.outputs.preflight || needs.bases.outputs.landed",
+                  "php": "steps.preflight.outputs.base || steps.landed.outputs.commit || "
+                         "github.ref != 'refs/heads/main' && inputs.suites && github.sha || ''",
+                  "python": "steps.preflight.outputs.base || steps.landed.outputs.commit", "codeql": None}
         for workflow, commit in landed.items():
             base = "github.event.pull_request.base.sha" + (f" || {commit}" if commit else "")
             with self.subTest(workflow=workflow):
                 self.assertIn(f"          BASE: ${{{{ {base} }}}}\n"
                               '        run: .github/scripts/affected.py run ${BASE:+"$BASE"}\n',
                               jobs(workflow)["reach"])
+
+    def test_a_run_by_hand_asks_the_suites_it_names_and_on_main_every_one(self):
+        text = (ROOT / ".github/workflows/php.yml").read_text()
+        given = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n      suites:\n(.*?)^\S", text).group(1)
+        self.assertEqual(set(re.findall(r"php(?:-\w+)?", given)), affected.WORKFLOWS["php"])
+        self.assertIn('        type: string\n        default: ""\n', given)
+        # Main's runs are read as an answer for every suite, so none there
+        # may ask a part.
+        self.assertIn("          AGAIN: ${{ steps.landed.outputs.again || "
+                      "github.ref != 'refs/heads/main' && inputs.suites || '' }}\n", jobs("php")["reach"])
+        self.assertEqual(text.count("inputs.suites"), 2)
 
     def test_the_kit_s_tiers_of_the_workspace_are_named_by_a_suite_each(self):
         body = jobs("ci")["rust"]
@@ -171,7 +189,7 @@ class Suites(unittest.TestCase):
 
     def test_the_files_adapter_and_what_it_builds_from_reach_its_tests_on_windows(self):
         found = suites(["crates/lunarlight-files-std/src/looked.rs"], "crate lunarlight-files-std\n")
-        self.assertEqual(found, {"clippy", "rust", "coverage", "windows"})
+        self.assertEqual(found, {"clippy", "rust", "coverage", "windows", "disks"})
         below = "crate lunarlight-glob\ncrate lunarlight-files\ncrate lunarlight-files-std\n"
         self.assertIn("windows", suites(["crates/lunarlight-glob/src/lib.rs"], below))
         self.assertNotIn("windows", suites(["crates/lunarlight-url/src/lib.rs"], "crate lunarlight-url\n"))
@@ -194,6 +212,39 @@ class Suites(unittest.TestCase):
                 with self.subTest(package=package):
                     self.assertIn(suite[crate["tests"]], suites([], f"crate {package}\n"))
 
+    def test_a_crate_tested_by_others_is_one_they_build_from(self):
+        """So a change of it alone reaches them, and the job of their host,
+        as `lunarlight-arch affected` names every crate that builds from a
+        changed one."""
+        manifests = {path.parent.name: affected.needs(affected.read(path)) for path in ROOT.glob("crates/*/Cargo.toml")}
+
+        def builds(name: str) -> set[str]:
+            found, waiting = set(), [name]
+            while waiting:
+                more = manifests.get(waiting.pop(), set()) & manifests.keys() - found
+                found |= more
+                waiting += more
+            return found
+
+        held = [crate for crate in affected.GLUE.crates() if crate["package"] in manifests and "test-packages" in crate]
+        self.assertTrue(held)
+        for crate in held:
+            for package in crate["test-packages"]:
+                with self.subTest(crate=crate["package"], package=package):
+                    self.assertIn(crate["package"], builds(package))
+
+    def test_what_a_package_asks_of_the_module_reaches_the_module_s_own_tests(self):
+        asks = sorted(ROOT.glob("packages/ts/*/src/wasm.ts"))
+        self.assertTrue(asks)
+        for path in asks:
+            name = path.parts[-3]
+            with self.subTest(package=name):
+                changed = [str(path.relative_to(ROOT))]
+                self.assertIn("lunarlight-wasm", reach(changed, f"crate lunarlight-arch\nts {name}\n").crates)
+                self.assertLessEqual({"rust", "ts"}, suites(changed, f"crate lunarlight-arch\nts {name}\n"))
+        other = reach(["packages/ts/redact/src/index.ts"], "crate lunarlight-arch\nts redact\n")
+        self.assertNotIn("lunarlight-wasm", other.crates)
+
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
         self.assertIn("wasmtime", suites([], f"crate {script.parts[-3]}\n"))
@@ -213,7 +264,8 @@ class Suites(unittest.TestCase):
 
     def test_a_workspace_of_its_own_reaches_its_own_suites_and_the_rules(self):
         rules = {"clippy", "rust"}
-        self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms"})
+        self.assertEqual(suites(["bindings/php/src/lib.rs"]), rules | {"php", "php-platforms", "php-sanitized"})
+        self.assertEqual(suites(["bindings/php/tests/CsvClassesTest.php"]), rules | {"php", "php-platforms"})
         self.assertEqual(suites(["packages/python/uv.lock"]), rules | {"python", "wheels"})
         self.assertEqual(suites(["packages/go/doc.go"]), rules | {"go"})
         self.assertEqual(suites(["packages/swift/hls/Playlist.swift"]), rules | {"c"})
@@ -228,8 +280,7 @@ class Suites(unittest.TestCase):
         self.assertIn("php", found)
         self.assertFalse({"go", "python", "c", "jvm"} & found, "none has a package of it")
         found = suites(["vectors/hls/read/a.json"], "crate lunarlight-hls\nvectors hls\n")
-        self.assertLessEqual({"c", "jvm"}, found)
-        self.assertNotIn("go", found)
+        self.assertLessEqual({"c", "jvm", "go"}, found)
 
     def test_every_component_a_package_reads_vectors_of_reaches_it(self):
         for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),
@@ -258,7 +309,7 @@ class Suites(unittest.TestCase):
                 self.assertFalse(found.all())
 
     def test_a_workflow_reaches_its_own_suites_and_the_gate_every_one(self):
-        self.assertEqual(suites([".github/workflows/php.yml"]), {"clippy", "rust", "php", "php-platforms"})
+        self.assertEqual(suites([".github/workflows/php.yml"]), {"clippy", "rust", "php", "php-platforms", "php-sanitized"})
         for path in (".github/workflows/ci.yml", ".github/workflows/kit-rust.yml", ".github/scripts/wasm.sh"):
             asked: list[str] = []
             reach([path], asked=asked)
@@ -348,6 +399,73 @@ class Outputs(unittest.TestCase):
             subprocess.run([sys.executable, str(HERE / "affected.py"), "v"], capture_output=True, check=True,
                            env={"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": file.name})
             self.assertIn("v-everything=true\n", file.read())
+
+
+class Run(unittest.TestCase):
+    def test_a_command_that_fails_is_heard_before_it_ends_the_script(self):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), self.assertRaises(SystemExit) as ended:
+            affected.run(sys.executable, "-c", "import sys; print('asked'); sys.exit('error[E0428]: defined twice')")
+        self.assertEqual(said.getvalue(), "asked\nerror[E0428]: defined twice\n")
+        self.assertRegex(str(ended.exception.code), r"^affected: `.+` exited with 1$")
+
+    def test_one_that_passes_answers_and_says_nothing(self):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            answer = affected.run(sys.executable, "-c", "import sys; print(input()); print('warning', file=sys.stderr)",
+                                  given="a path")
+        self.assertEqual((answer, said.getvalue()), ("a path\n", ""))
+
+
+class Mutants(unittest.TestCase):
+    """What --mutants says is tested again of what an earlier run proved."""
+
+    def starts(self, tier: str, paths: list[str], answer: str = "") -> list[str]:
+        return affected.mutants(tier, reach(paths, answer), ROOT)
+
+    def test_a_change_no_test_reads_reaches_none(self):
+        for tier in ("rust", "php", "ts"):
+            self.assertEqual(self.starts(tier, [".docs/a.md", "README.md"]), [])
+
+    def test_a_crate_reaches_its_own_mutants_and_those_of_what_is_built_from_it(self):
+        found = self.starts("rust", ["crates/lunarlight-glob/src/lib.rs"],
+                            "crate lunarlight-c\ncrate lunarlight-glob\n")
+        self.assertIn("crates/lunarlight-glob/", found)
+        self.assertIn("bindings/c/", found)
+        self.assertNotIn("crates/lunarlight-json/", found)
+        # The glue is tested by what no crate it is built from names.
+        for crate in affected.GLUE.crates():
+            self.assertIn(f"{affected.directory(crate['package'])}/", found)
+
+    def test_a_file_every_check_reads_reaches_every_one(self):
+        for tier in ("rust", "php", "ts"):
+            self.assertEqual(self.starts(tier, ["Cargo.toml"], "everything\n"), ["."])
+
+    def test_the_extension_and_the_packages_are_taken_whole_or_not_at_all(self):
+        self.assertEqual(self.starts("php", ["bindings/php/tests/CsvClassesTest.php"]), ["."])
+        self.assertEqual(self.starts("php", ["crates/lunarlight-csv/src/lib.rs"], "crate lunarlight-csv\n"), ["."])
+        self.assertEqual(self.starts("php", ["packages/ts/glob/src/index.ts"], "ts glob\n"), [])
+        self.assertEqual(self.starts("ts", ["packages/ts/glob/src/index.ts"], "ts glob\n"), ["."])
+        self.assertEqual(self.starts("ts", ["bindings/php/src/lib.rs"]), [])
+
+    def test_a_tier_that_is_none_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "no tier of mutants is named swift"):
+            self.starts("swift", [])
+
+    def test_a_file_that_only_adds_tests_is_passed_over_and_an_edited_one_is_not(self):
+        adds = ["bindings/php/tests/NewTest.php", "crates/lunarlight-glob/tests/new.rs", "vectors/glob/a/new.json",
+                "packages/ts/glob/test/new.test.ts"]
+        self.assertEqual(affected.alters("".join(f"A\t{path}\n" for path in adds), ROOT), [])
+        for status in "MDT":
+            with self.subTest(status=status):
+                found = affected.alters("".join(f"{status}\t{path}\n" for path in adds), ROOT)
+                self.assertEqual(found, [*adds, "crates/lunarlight-glob/Cargo.toml"])
+        others = ["crates/lunarlight-glob/build.rs", "crates/lunarlight-glob/src/new.rs", ".cargo/config.toml",
+                  "bindings/php/tests/Support/New.php", "crates/lunarlight-glob/tests/new/mod.rs"]
+        self.assertEqual(affected.alters("".join(f"A\t{path}\n" for path in others), ROOT), others)
+
+    def test_a_vector_stands_for_its_crate_where_there_is_one(self):
+        self.assertEqual(affected.alters("M\tvectors/gone/a.json\n", ROOT), ["vectors/gone/a.json"])
 
 
 class Over(unittest.TestCase):

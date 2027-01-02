@@ -2,6 +2,8 @@ package io.nightworks.lunarlight.vectors;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nightworks.lunarlight.Unanswered;
 import io.nightworks.lunarlight.cloudevents.Message;
@@ -14,8 +16,11 @@ import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.messageformat.FunctionException;
+import io.nightworks.lunarlight.openid.IdToken;
 import io.nightworks.lunarlight.redact.Redactor;
+import io.nightworks.lunarlight.redact.Shape;
 import io.nightworks.lunarlight.schedule.Interval;
+import io.nightworks.lunarlight.secret.Secret;
 import io.nightworks.lunarlight.trace.Encoding;
 import io.nightworks.lunarlight.trace.Histogram;
 import io.nightworks.lunarlight.trace.Meter;
@@ -102,11 +107,36 @@ class TablesTest {
 
     @Test
     void theBoundsOfTheOthersAreTheirCrates() throws IOException {
-        assertEquals(tables("redact").get("LONGEST"), (long) Redactor.LONGEST_LINE);
+        assertEquals(tables("secret").get("REDACTED"), Secret.REDACTED);
+        assertEquals(tables("redact").get("LONGEST_LINE"), (long) Redactor.LONGEST_LINE);
         assertEquals(tables("schedule").get("MOST_MINUTES"), (long) Interval.MOST_MINUTES);
         assertEquals(tables("webhook").get("MOST_SIGNATURES"), (long) Delivery.MOST_SIGNATURES);
         assertEquals(tables("doctor").get("STEP_SUMMARY"), (long) Report.STEP_SUMMARY);
         assertEquals(tables("cloudevents").get("EVENT_JSON"), Message.EVENT_JSON);
         assertEquals(tables("cloudevents").get("BATCH_JSON"), Message.BATCH_JSON);
+    }
+
+    /** A list that adds to them would otherwise leave out what ships, and show what that takes. */
+    @Test
+    void theShapesThatShipAreTheCratesInItsOrder() throws IOException {
+        List<String> names = new ArrayList<>();
+        for (Object shape : Json.list(tables("redact").get("SHAPES"))) {
+            names.add(Json.text(Json.list(shape).get(0)));
+        }
+        assertFalse(names.isEmpty());
+        List<String> ships = new ArrayList<>();
+        Shape.standard().forEach(shape -> ships.add(shape.name()));
+        assertEquals(names, ships);
+    }
+
+    @Test
+    void aTokenIsCheckedWithTheAlgorithmsOfItsCrate() throws IOException {
+        List<String> algorithms = Json.texts(tables("openid").get("ALGORITHMS"));
+        assertFalse(algorithms.isEmpty());
+        for (String name : algorithms) {
+            assertTrue(IdToken.isAlgorithm(name), name);
+        }
+        assertFalse(IdToken.isAlgorithm("HS256"));
+        assertFalse(IdToken.isAlgorithm("none"));
     }
 }

@@ -16,6 +16,31 @@ func Start() error {
 	return err
 }
 
+// MemoryPages is the most memory the engine's instance grows to, in pages
+// of 64 KiB: 384 MiB, so that one large untrusted input cannot grow the
+// process toward the 4 GiB a module may address and keep it there. An input past it is a fault, and
+// the instance it was handed to answers the next call.
+//
+// It holds the largest value a redactor reads, one of 999,999 values: as objects
+// of one field each within another, that takes 338 MiB, and where it does not fit
+// the engine breaks off.
+const MemoryPages = 6144
+
+// memoryPages is the ceiling an engine compiled from now on takes:
+// MemoryPages, which a test of an input past it lowers.
+var memoryPages uint32 = MemoryPages
+
+// configured is the runtime's configuration: the memory's ceiling, a call
+// ended where its context is done, and the machine code's cache where one
+// is named.
+func configured(cache wazero.CompilationCache) wazero.RuntimeConfig {
+	config := wazero.NewRuntimeConfig().WithMemoryLimitPages(memoryPages).WithCloseOnContextDone(true)
+	if cache != nil {
+		config = config.WithCompilationCache(cache)
+	}
+	return config
+}
+
 // spread is the context the module is compiled in: each core Go may use
 // takes a part of its functions, where wazero would leave them all to one.
 // GOMAXPROCS is what Go may use, which a program sets, and which Go sets by
@@ -33,7 +58,7 @@ func compile() (wazero.Runtime, wazero.CompiledModule, error) {
 			return made, module, nil
 		}
 	}
-	made := wazero.NewRuntimeWithConfig(background, wazero.NewRuntimeConfig())
+	made := wazero.NewRuntimeWithConfig(background, configured(nil))
 	module, err := made.CompileModule(spread(), binary)
 	return made, module, err
 }
@@ -54,7 +79,7 @@ func compileThrough(place, judged string) (wazero.Runtime, wazero.CompiledModule
 	if err != nil {
 		return nil, nil, err
 	}
-	made := wazero.NewRuntimeWithConfig(background, wazero.NewRuntimeConfig().WithCompilationCache(cache))
+	made := wazero.NewRuntimeWithConfig(background, configured(cache))
 	module, err := made.CompileModule(spread(), binary)
 	if err != nil {
 		_ = made.Close(background)

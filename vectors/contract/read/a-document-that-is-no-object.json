@@ -1,0 +1,10 @@
+{
+  "component": "contract",
+  "case": "read/a-document-that-is-no-object",
+  "input": {
+    "document": "[]"
+  },
+  "expect": {
+    "error": "version"
+  }
+}

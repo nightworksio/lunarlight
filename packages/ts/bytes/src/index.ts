@@ -1,131 +1,13 @@
 /**
- * Text as bytes, bytes as text, two texts ordered by their bytes or compared in any ASCII case, an
- * ASCII digit, a control character, a count with the word for what it counts, SHA-256, whether a
- * text is hexadecimal in lower case alone, a number in hexadecimal with capitals, JSON as
- * serde_json reads it and a list told from any other value, a count, a whole number within
- * bounds, the less of two counts, the bounds a reader's limits hold and those of Rust's 64-bit integers, the moments a timestamp
- * holds, an instant to the nanosecond, a structure's bytes read big-endian, a
- * source of random bytes with the draw a wait is spread by, an XML document read an event at a
- * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
- * cipher written by hand turns, a host name as DNS writes it in ASCII, and a label written in
- * Punycode and read back, and a header held to what can be written as one.
+ * The bytes of a binary structure read from the front, big-endian, each read taking what it names
+ * or nothing, whether a text is hexadecimal in lower case alone, and decimal digits read within a
+ * bound: the twin of the Rust crate `lunarlight-bytes`, which answers the vectors of
+ * `vectors/bytes/`.
  *
- * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
- * so a length, half a character and a byte order mark mean the same in each of them: this is the
- * one copy of the helpers that say so, so that no two packages can come to read bytes differently.
+ * Internal to the Lunarlight packages. What else the packages share, text as bytes and bytes as
+ * text among it, is `@nightworksio/lunarlight-shared`'s.
  */
 
-export {
-    counted,
-    counts,
-    least,
-    LEAST_I64,
-    MOST_I64,
-    MOST_U64,
-    numbered,
-    wholeWithin,
-} from './bounds.ts';
-export {
-    type HostNameFault,
-    type HostRules,
-    hostNameFault,
-    hostNameSays,
-    isHostName,
-    isNumberLabel,
-    MOST_HOST_BYTES,
-    MOST_HOST_LABEL_BYTES,
-} from './host.ts';
-export { type HeaderFault, headerFault, receivedHeaderFault } from './header.ts';
-export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree, jsonUnique } from './json.ts';
-export { Limits } from './limits.ts';
-export {
-    byteRanges,
-    bytesBefore,
-    columnOf,
-    dotted,
-    indentAt,
-    lineEnd,
-    type Placed,
-    placed,
-} from './lined.ts';
-export {
-    asSecond,
-    dateAt,
-    epochNanos,
-    LATEST_INSTANT,
-    nanosAt,
-    nanosPast,
-    secondBefore,
-    secondIn,
-    secondInDate,
-} from './instant.ts';
-export { Numbers } from './numbers.ts';
-export { pairs } from './pairs.ts';
-export { fromPunycode, punycode } from './punycode.ts';
-export { HOST_RANDOM, type Random, draw } from './random.ts';
-export { ByteReader } from './reader.ts';
-export { firstLineEnd, lineAt, RefusedAt, RefusedOnLine } from './refused.ts';
+export { decimal, digits, leadingDigits } from './digits.ts';
 export { isLowerHex } from './hex.ts';
-export { Sha256, sha256 } from './sha256.ts';
-export {
-    EARLIEST_TIMESTAMP,
-    EARLIEST_TIMESTAMP_MILLIS,
-    LATEST_TIMESTAMP,
-    LATEST_TIMESTAMP_MILLIS,
-    millisLater,
-    millisOf,
-    secondsOf,
-} from './timestamp.ts';
-export {
-    type Bytes,
-    byBytes,
-    byUnits,
-    byteLength,
-    bytewise,
-    classOf,
-    cut,
-    debugQuoted,
-    decoderOf,
-    first,
-    holdsControl,
-    isControl,
-    isDigit,
-    isWhite,
-    joined,
-    longerThan,
-    lossy,
-    points,
-    lower,
-    same,
-    sameAscii,
-    spliced,
-    stepIndex,
-    textOf,
-    trimmed,
-    trimmedAscii,
-    trimmedEnd,
-    trimmedWhite,
-    trimmedWhiteEnd,
-    trimmedWhiteStart,
-    upper,
-    upperHex,
-    utf8,
-    validUpTo,
-    wellFormed,
-    widthOf,
-} from './text.ts';
-export { halves, turned32, turned64 } from './words.ts';
-export {
-    type Attribute as XmlAttribute,
-    type Element as XmlElement,
-    ENTITIES as XML_ENTITIES,
-    type Event as XmlEvent,
-    Reader as XmlReader,
-    Refusal as XmlRefusal,
-    type Text as XmlText,
-    child as xmlChild,
-    children as xmlChildren,
-    holds as xmlHolds,
-    ownText as xmlOwnText,
-    path as xmlPath,
-} from './xml.ts';
+export { ByteReader } from './reader.ts';

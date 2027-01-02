@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-space-is-kept",
+  "input": {
+    "name": "a b",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "a b"
+  }
+}

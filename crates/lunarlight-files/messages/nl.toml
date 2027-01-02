@@ -68,6 +68,21 @@ message = "het is niet meer het bestand dat werd geopend"
 state = "reviewed"
 source = "a0a72d05bdf13ecd"
 
+[refused.unavailable]
+message = "het platform kon niet worden bereikt, of kon nu niet antwoorden"
+state = "reviewed"
+source = "4c80bf4dba671fc4"
+
+[refused.unflushed]
+message = "het staat op zijn plaats, en overleeft een stroomstoring misschien niet"
+state = "reviewed"
+source = "e668644d1cad95dd"
+
+[refused.partial]
+message = "het is deels geschreven, en is misschien noch het oude bestand noch het nieuwe"
+state = "reviewed"
+source = "e6754be6af85c80c"
+
 [detail.names]
 message = """
 .input {$most :integer useGrouping=never}
@@ -179,12 +194,12 @@ state = "reviewed"
 source = "bb57ce7867da3608"
 
 [upload.other_media_type]
-message = "de upload is niet verstuurd als het mediatype dat is afgesproken"
+message = "de upload is niet verstuurd als het mediatype dat ervoor geldt"
 state = "reviewed"
 source = "f1df976dcb23e581"
 
 [upload.checksum]
-message = "de upload bestaat niet uit de bytes waarvan de controlesom is"
+message = "de upload bestaat niet uit de bytes waar de controlesom van is"
 state = "reviewed"
 source = "2cf64a4c8f433f74"
 
@@ -337,6 +352,51 @@ source = "18ff35be29152447"
 message = "Lees het opnieuw vanaf het begin."
 state = "reviewed"
 source = "4550f85532d4d4dd"
+
+[explained.unavailable.what]
+message = "De plek waar de bestanden worden bewaard kon niet worden bereikt, of kon nu niet antwoorden."
+state = "reviewed"
+source = "b29c5ac726301e2c"
+
+[explained.unavailable.means]
+message = "Een leesactie heeft niets veranderd, en een schrijfactie is misschien toch gedaan."
+state = "reviewed"
+source = "5ebf5168e752e953"
+
+[explained.unavailable.todo]
+message = "Vraag het over een tijdje opnieuw."
+state = "reviewed"
+source = "731ce5c590fa1ec6"
+
+[explained.unflushed.what]
+message = "Het bestand staat op zijn plaats, en het systeem kon niet zeggen dat het de schijf heeft bereikt."
+state = "reviewed"
+source = "b5310904853e1502"
+
+[explained.unflushed.means]
+message = "Het wordt gelezen zoals het is geschreven, en een stroomstoring kan dat nog ongedaan maken."
+state = "reviewed"
+source = "9cf071054fd1422e"
+
+[explained.unflushed.todo]
+message = "Kijk naar de schijf waarop de bestanden worden bewaard, en schrijf het opnieuw als de schijf in orde is."
+state = "reviewed"
+source = "3580507b1057e510"
+
+[explained.partial.what]
+message = "Het bestand werd overschreven op de plek waar het staat, en het systeem stopte halverwege."
+state = "reviewed"
+source = "d403dedcbff99c46"
+
+[explained.partial.means]
+message = "Het kan een deel bevatten van wat is geschreven en een deel van wat er stond."
+state = "reviewed"
+source = "61fd794eb08f315f"
+
+[explained.partial.todo]
+message = "Schrijf het opnieuw in zijn geheel, of zet een kopie ervan terug."
+state = "reviewed"
+source = "9130bf584ac86eb6"
 
 [explained.object.too_large.what]
 message = "Het object is groter dan het programma leest."

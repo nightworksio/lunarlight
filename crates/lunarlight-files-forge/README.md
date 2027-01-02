@@ -1,6 +1,6 @@
 # lunarlight-files-forge
 
-Layer 3, edges, adapter: the files port over one branch of a repository
+Layer 3, edges, backend: the files port over one branch of a repository
 on GitHub, GitLab or Forgejo.
 
 `BranchFiles` is a `Files` whose root is a
@@ -45,6 +45,20 @@ On GitHub and Forgejo a blob's sha is the revision a write names, so
 the handle keeps the blobs it read by their sha, at most
 `MOST_KEPT_BLOB_BYTES` of them, and reads none of them again.
 
+## The files of a commit
+
+`CommitFiles` reads the files of one commit, named by its whole id, in
+as few requests: many at once, one, a directory or a walk. It is no
+`Files`, as a commit never changes, so nothing that writes is there to
+call.
+
+`ReadOnlyCommitFiles` hands the same files to code that takes any
+`Files` and only reads. Each call that changes something is refused as
+`FilesErrorKind::Unsupported`, and the forge is asked nothing.
+
+A commit the forge does not hold is refused as `FilesErrorKind::Absent`,
+and never read as one that holds nothing.
+
 ## Directories
 
 Git keeps no directory that holds no file. A directory made through
@@ -59,6 +73,11 @@ where that holds none.
 A listing leaves the markers out, and no path may name one. Nothing is
 followed: git holds a symbolic link as a file of its own kind, and a
 call that meets one, or a submodule, is refused.
+
+A forge that did not answer, whose rate limit was reached, or that failed
+itself with a status of 500 or more is `FilesErrorKind::Unavailable`, and
+asking again later may pass; anything else it answered is refused in its own
+words.
 
 ## A walk
 
@@ -137,7 +156,10 @@ and its commit, is still taken over.
 The token is `lunarlight-forge`'s to hold, as a secret. What a file
 holds may be one, and is handed back as bytes that this crate never
 prints: a `Held` and a `Stage` show it by its length alone, and a
-refusal quotes the forge through `lunarlight_secret::withheld::Quoted`.
+refusal quotes the forge through `lunarlight_withheld::Quoted`.
+
+With the `problem` feature, which is off by default, `Error` explains
+itself as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
 

@@ -48,6 +48,10 @@ pub enum Reason {
 /// and the limit it passed. It holds nothing of the sitemap, as an address
 /// in one may carry what its site never meant to show.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crawl\\SitemapError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -57,13 +61,19 @@ pub struct SitemapError {
     refusal: Error,
 }
 
-/// A refusal of no sitemap, which PHP never makes of a final class of an
-/// extension with no constructor.
+/// A refusal of a sitemap too large, which PHP never makes of a final class
+/// of an extension with no constructor.
 impl Default for SitemapError {
     fn default() -> Self {
         Self {
             reason: Reason::default(),
-            refusal: Error::new(Kind::TooLarge { limit: 0 }, "", 0),
+            refusal: Error::new(
+                Kind::TooLarge {
+                    most: lunarlight_crawl::SITEMAP_BYTES,
+                },
+                "",
+                0,
+            ),
         }
     }
 }
@@ -96,11 +106,11 @@ impl SitemapError {
     /// The limit passed: for `Reason::TooLarge`, `Reason::TooDeep` and
     /// `Reason::TooMany` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal.reason() {
-            Kind::TooLarge { limit } | Kind::TooDeep { limit } | Kind::TooMany { limit } => {
-                Some(whole(limit))
-            }
+            Kind::TooLarge { most: limit }
+            | Kind::TooDeep { most: limit }
+            | Kind::TooMany { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }
@@ -118,12 +128,11 @@ impl SitemapError {
 }
 
 impl SitemapError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
@@ -131,7 +140,9 @@ impl SitemapError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -171,6 +182,10 @@ pub enum WriteReason {
 /// the limit passed. It names the entry by where it is in the list it was
 /// handed, and holds nothing of it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crawl\\WriteError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -212,10 +227,10 @@ impl WriteError {
     /// The most entries or bytes of a sitemap: for `WriteReason::TooMany`
     /// and `WriteReason::TooLarge` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal {
-            lunarlight_crawl::WriteError::TooMany { limit }
-            | lunarlight_crawl::WriteError::TooLarge { limit } => Some(whole(limit)),
+            lunarlight_crawl::WriteError::TooMany { most: limit }
+            | lunarlight_crawl::WriteError::TooLarge { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }
@@ -236,7 +251,7 @@ impl WriteError {
     /// The crate's refusal, to be thrown, as `SitemapError::thrown` throws
     /// one.
     pub(crate) fn thrown(error: lunarlight_crawl::WriteError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = WriteReason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
@@ -244,7 +259,9 @@ impl WriteError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

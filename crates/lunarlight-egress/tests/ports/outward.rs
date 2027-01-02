@@ -1,7 +1,7 @@
 //! The check on its own.
 
-use lunarlight_egress::Unresolved;
-use lunarlight_egress::outward::{Inward, addresses, checked};
+use lunarlight_egress::ResolverError;
+use lunarlight_egress::outward::{InwardError, addresses, checked};
 use lunarlight_http::Request;
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::{FakeResolver, answered};
@@ -25,7 +25,7 @@ fn a_name_standing_for_anywhere_here_is_refused() {
     for found in [[OUT_V4, "10.0.0.5"], ["10.0.0.5", OUT_V4]] {
         assert_eq!(
             answered(addresses(&at(&found), "api.out-there")).unwrap(),
-            Err(Inward::Internal(ip("10.0.0.5")))
+            Err(InwardError::Internal(ip("10.0.0.5")))
         );
     }
 }
@@ -41,7 +41,7 @@ fn an_address_written_as_the_host_is_judged_without_asking() {
         assert!(
             matches!(
                 answered(addresses(&resolver, here)).unwrap(),
-                Err(Inward::Internal(_))
+                Err(InwardError::Internal(_))
             ),
             "{here}"
         );
@@ -54,16 +54,16 @@ fn a_name_that_stands_for_nothing_is_not_reached() {
     let failing = FakeResolver::default().failing("api.out-there", "no such host");
     assert_eq!(
         answered(addresses(&failing, "api.out-there")).unwrap(),
-        Err(Inward::Unresolved(Unresolved::new("no such host")))
+        Err(InwardError::Unresolved(ResolverError::new("no such host")))
     );
     assert_eq!(
         answered(addresses(&at(&[]), "api.out-there")).unwrap(),
-        Err(Inward::Nowhere)
+        Err(InwardError::Nowhere)
     );
 }
 
 /// What a request to `url` is checked as, whatever its name stands for.
-fn judged(url: &str) -> Result<Request, Inward> {
+fn judged(url: &str) -> Result<Request, InwardError> {
     answered(checked(&at(&[OUT_V4]), get(url))).unwrap()
 }
 
@@ -78,7 +78,7 @@ fn a_name_rebound_after_its_check_never_reaches_where_it_was_rebound_to() {
         .unwrap();
     let second = answered(checked(&resolver, get("https://api.out-there/x"))).unwrap();
     assert_eq!(first.addresses, Some(vec![ip(OUT_V4)]));
-    assert_eq!(second, Err(Inward::Internal(ip("10.0.0.5"))));
+    assert_eq!(second, Err(InwardError::Internal(ip("10.0.0.5"))));
     assert_eq!(resolver.asked().len(), 2, "each request asked exactly once");
 }
 
@@ -128,7 +128,7 @@ fn an_internal_address_is_refused_however_the_url_spells_it() {
     ] {
         let refused = judged(url);
         assert!(
-            matches!(refused, Err(Inward::Internal(_))),
+            matches!(refused, Err(InwardError::Internal(_))),
             "{url:?}: {refused:?}"
         );
     }
@@ -155,7 +155,7 @@ fn a_request_naming_no_host_is_not_checked_and_not_sent() {
         "https://1.2.3.4.5/",
     ] {
         let refused = answered(checked(&resolver, get(url))).unwrap();
-        assert_eq!(refused, Err(Inward::Nameless), "{url}");
+        assert_eq!(refused, Err(InwardError::Nameless), "{url}");
     }
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }
@@ -180,7 +180,7 @@ fn a_url_naming_a_user_is_refused() {
         "https://127.0.0.1\\@api.out-there/",
         "https://evil.out-there\\@good.out-there/x",
     ] {
-        assert_eq!(judged(url), Err(Inward::Addressed), "{url}");
+        assert_eq!(judged(url), Err(InwardError::Addressed), "{url}");
     }
 }
 
@@ -234,16 +234,19 @@ fn a_request_held_to_addresses_is_held_to_no_others() {
     );
     assert_eq!(
         held("https://api.out-there/", &["10.0.0.5"]),
-        Err(Inward::Internal(ip("10.0.0.5")))
+        Err(InwardError::Internal(ip("10.0.0.5")))
     );
-    assert_eq!(held("https://api.out-there/", &[]), Err(Inward::Nowhere));
+    assert_eq!(
+        held("https://api.out-there/", &[]),
+        Err(InwardError::Nowhere)
+    );
     assert_eq!(
         held("https://192.88.99.10/", &[OUT_V6, OUT_V4]),
         Ok(Some(vec![ip(OUT_V6), ip(OUT_V4)]))
     );
     assert_eq!(
         held("https://192.88.99.10/", &[OUT_V6]),
-        Err(Inward::Nowhere)
+        Err(InwardError::Nowhere)
     );
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }
@@ -255,7 +258,7 @@ fn a_special_use_name_is_refused_unasked() {
     let resolver = at(&[OUT_V4]);
     assert_eq!(
         answered(addresses(&resolver, "API.Example.")).unwrap(),
-        Err(Inward::SpecialUse("example"))
+        Err(InwardError::SpecialUse("example"))
     );
     for hollow in [
         "localhost..",
@@ -265,13 +268,13 @@ fn a_special_use_name_is_refused_unasked() {
     ] {
         assert_eq!(
             answered(addresses(&resolver, hollow)).unwrap(),
-            Err(Inward::Nameless),
+            Err(InwardError::Nameless),
             "{hollow}"
         );
     }
     assert_eq!(
         answered(checked(&resolver, get("https://box.localdomain/"))).unwrap(),
-        Err(Inward::SpecialUse("localdomain"))
+        Err(InwardError::SpecialUse("localdomain"))
     );
     let held = Request {
         addresses: Some(vec![ip(OUT_V4)]),
@@ -279,7 +282,7 @@ fn a_special_use_name_is_refused_unasked() {
     };
     assert_eq!(
         answered(checked(&resolver, held)).unwrap(),
-        Err(Inward::SpecialUse("local"))
+        Err(InwardError::SpecialUse("local"))
     );
     assert_eq!(resolver.asked(), Vec::<String>::new());
 }

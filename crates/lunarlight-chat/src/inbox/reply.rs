@@ -7,10 +7,12 @@ use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Method, Request};
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part};
 use lunarlight_markdown::escaped;
 use lunarlight_secret::{Secret, SecretText};
 
+use super::at_once::most_sections;
 use super::discord::TOKEN;
 use super::slack::RESPONSE_URL;
 use super::{DISCORD_EPHEMERAL, Reply, Seen, To, under};
@@ -19,8 +21,8 @@ use crate::answer::MOST_ANSWER_BYTES;
 use crate::bot::MOST_TEAMS_BOT_BYTES;
 use crate::button::{self, Button, MOST_BUTTONS};
 use crate::error::{Error, Kind};
-use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
-use crate::target::{DISCORD_API, Target, Way};
+use crate::request::{JSON, MATRIX_MESSAGE, activity_url, room_url};
+use crate::target::{DISCORD_API, Sections, Target};
 use crate::vendor::{
     MOST_DISCORD_CONTENT_CHARS, MOST_MATRIX_CONTENT_BYTES, MOST_SLACK_SECTION_CHARS, Vendor,
 };
@@ -45,7 +47,9 @@ impl Target {
     /// is, and cut into the fewest messages that fit, at most as many as the
     /// target's [`Limits::answer_parts`](crate::Limits::answer_parts), and
     /// on Slack [`MOST_SLACK_ANSWERS`]. Slack's go to the response URL, which needs
-    /// no token, each a message of its own that replaces none. Discord's first takes the place of the word that the app
+    /// no token, each a message of its own that replaces none, or a section
+    /// of one where the target is
+    /// [`gathering_sections`](Self::gathering_sections). Discord's first takes the place of the word that the app
     /// is working, and each other follows it, through the interaction's
     /// webhook, which needs none either. A Matrix answer is a notice in
     /// reply to the command, in its thread where it was given in one, under
@@ -155,12 +159,16 @@ impl Target {
                 let most = self.limits.most_message().unwrap_or(MOST_TEAMS_BOT_BYTES);
                 self.chunked(&profile, markdown, |message: &Message, _: Part| {
                     Measure::Utf16
-                        .count(&teams(message, activity, &buttons))
+                        .count(&teams(message.body(), activity, &buttons))
                         .saturating_mul(2)
                         <= most
                 })
             }
         }?;
+        if let (To::Slack { url }, Sections::Blocks) = (&reply.to, self.sections) {
+            let sections: Vec<&str> = parts.iter().map(Message::body).collect();
+            return self.gathered(url, &sections, seen, &buttons);
+        }
         self.few(parts.len())?;
         let last = parts.len().saturating_sub(1);
         parts
@@ -210,42 +218,21 @@ impl Target {
         let vendor = self.vendor;
         // Where the target reaches its vendor's API: a Matrix or Teams
         // answer goes there alone, and Discord's goes to its own otherwise.
-        let api = match &self.way {
-            Way::Api { base, .. } => Some(base.as_str()),
-            _ => None,
-        };
+        let api = self.api_base();
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         match to {
-            To::Slack { url } => {
-                let shown = match seen {
-                    Seen::Asker => "ephemeral",
-                    Seen::Everyone => "in_channel",
-                };
-                // Each says it replaces nothing, as Slack's page warns an
-                // answer to a press must, or it takes the pressed message's
-                // place (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
-                let mut members = vec![
-                    ("response_type", New::String(shown)),
-                    ("replace_original", New::Bool(false)),
-                    ("text", New::String(part.body())),
-                ];
-                // Blocks are shown in place of the text, which stays as
-                // what a notification shows.
-                if let Some(actions) = button::slack(carried.buttons) {
-                    let blocks = vec![section(part.body()), actions];
-                    members.push(("blocks", New::Array(blocks)));
-                }
-                let body = New::Object(members).compact();
-                let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
-                Ok(self.tokenless(request, body))
-            }
+            To::Slack { url } => Ok(self.slack_sent(url, &[part.body()], carried.buttons, seen)),
             To::Discord {
                 application, token, ..
             } => {
                 let base = api.unwrap_or(DISCORD_API);
-                let hook = SecretText::plain(format!("{base}/webhooks/{}/", segment(application)))
-                    .and_secret(Secret::named(TOKEN, segment(token.expose())));
-                let content = ("content", New::String(part.body()));
+                let hook = SecretText::plain(format!(
+                    "{base}/webhooks/{}/",
+                    segment(vendor, application)?
+                ))
+                .and_secret(Secret::named(TOKEN, segment(vendor, token.expose())?));
+                let said = self.unclaimed(part.body());
+                let content = ("content", New::String(&said));
                 let components = button::discord(carried.buttons).map(|rows| ("components", rows));
                 let nobody = New::Object(vec![("parse", New::Array(Vec::new()))]);
                 let mentions = ("allowed_mentions", nobody);
@@ -262,7 +249,7 @@ impl Target {
                     let mut members = vec![content];
                     members.extend(components);
                     if seen == Seen::Asker {
-                        members.push(("flags", New::Number(DISCORD_EPHEMERAL)));
+                        members.push(("flags", New::from(DISCORD_EPHEMERAL)));
                     }
                     members.push(mentions);
                     (
@@ -280,7 +267,7 @@ impl Target {
                 let base = api.ok_or_else(unsupported)?;
                 let line = (part.body(), part.html());
                 let body = matrix(line, event, thread.as_deref(), seen, carried.pressed);
-                Ok(self.matrix_answer(&room_url(base, room), event, index, body))
+                Ok(self.matrix_answer(&room_url(base, room)?, event, index, body))
             }
             To::Teams {
                 service,
@@ -294,15 +281,89 @@ impl Target {
                 if origin_of(base).is_none_or(|own| under(service, &own).is_none()) {
                     return Err(Error::of(Kind::BadUrl, vendor));
                 }
-                let url = format!(
-                    "{}/{}",
-                    activities_url(service, conversation),
-                    segment(activity)
-                );
+                let url = activity_url(service, conversation, activity)?;
                 let request = Request::new(Method::Post, SecretText::plain(url));
-                Ok(self.sent(request, Some(teams(part, activity, carried.buttons))))
+                Ok(self.sent(request, Some(teams(part.body(), activity, carried.buttons))))
             }
         }
+    }
+
+    /// The requests that answer through the Slack response URL `url` with
+    /// `sections` gathered into messages, each of as many as one holds
+    /// beside `buttons`, which are under the last.
+    ///
+    /// # Errors
+    ///
+    /// As [`few`](Self::few), for the messages.
+    pub(super) fn gathered(
+        &self,
+        url: &Secret<String>,
+        sections: &[&str],
+        seen: Seen,
+        buttons: &[Button],
+    ) -> Result<Vec<Request>, Error> {
+        let messages: Vec<&[&str]> = sections.chunks(most_sections(buttons)).collect();
+        self.few(messages.len())?;
+        let last = messages.len().saturating_sub(1);
+        Ok(messages
+            .iter()
+            .enumerate()
+            .map(|(index, message)| {
+                let shown = if index == last { buttons } else { &[] };
+                self.slack_sent(url, message, shown, seen)
+            })
+            .collect())
+    }
+
+    /// The same target, its answers to Slack gathered: each section of an
+    /// answer, as much text as Slack shows in one, is a block of one message
+    /// in place of a message of its own, [`MOST_SLACK_BLOCKS`](crate::MOST_SLACK_BLOCKS) of them and the
+    /// buttons at most, and what one message does not hold is in the next. So a text of some 150,000 characters is one message, where it
+    /// would be fifty and a response URL takes [`MOST_SLACK_ANSWERS`]. Its
+    /// notification shows the first section.
+    ///
+    /// It gathers an [`answer`](Self::answer) in Markdown and the parts of
+    /// an [`answer_written`](Self::answer_written) alike, and the
+    /// [`Limits::answer_parts`](crate::Limits::answer_parts) count its
+    /// messages.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but Slack's.
+    pub fn gathering_sections(self) -> Result<Self, Error> {
+        if self.vendor != Vendor::Slack {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            sections: Sections::Blocks,
+            ..self
+        })
+    }
+
+    /// Whether its answers to Slack are gathered into as few messages as
+    /// hold their sections.
+    #[must_use]
+    pub const fn gathers_sections(&self) -> bool {
+        matches!(self.sections, Sections::Blocks)
+    }
+
+    /// The request that says `sections` through the Slack response URL
+    /// `url`, `buttons` under them, seen as `seen` says.
+    ///
+    /// It says it replaces nothing, as Slack's page warns an answer to a
+    /// press must, or it takes the pressed message's place
+    /// (<https://docs.slack.dev/interactivity/handling-user-interaction#message_responses>).
+    fn slack_sent(
+        &self,
+        url: &Secret<String>,
+        sections: &[&str],
+        buttons: &[Button],
+        seen: Seen,
+    ) -> Request {
+        let mut members = slack_said(sections, buttons, seen);
+        members.push(("replace_original", New::Bool(false)));
+        let request = Request::new(Method::Post, led(url.expose(), RESPONSE_URL));
+        self.tokenless(request, New::Object(members).compact())
     }
 
     /// The request that sends `body`, message `index` of the answer to
@@ -321,6 +382,13 @@ impl Target {
             .part(place_of.to_be_bytes())
             .digest()
             .half_hex();
+        self.matrix_sent(room, &txn, body)
+    }
+
+    /// The request that sends `body` to the Matrix room at the URL `room`
+    /// under the transaction id `txn`, a segment of a path as it is
+    /// written there.
+    pub(super) fn matrix_sent(&self, room: &str, txn: &str, body: String) -> Request {
         let url = format!("{room}/send/{MATRIX_MESSAGE}/{txn}");
         let request = Request::new(Method::Put, SecretText::plain(url)).repeatable();
         self.sent(request, Some(body))
@@ -335,6 +403,38 @@ impl Target {
             .body(body);
         self.identify(request).at_most(MOST_ANSWER_BYTES)
     }
+}
+
+/// What an answer to Slack says, seen as `seen` says: `sections`, the first
+/// of them as its `text`, and, where there is more than one or `buttons`
+/// under them, each as a section block, which Slack shows in place of the
+/// text, the text then being what a notification shows. A section of no
+/// text, which Slack refuses, is none.
+pub(super) fn slack_said<'a>(
+    sections: &[&'a str],
+    buttons: &'a [Button],
+    seen: Seen,
+) -> Vec<(&'static str, New<'a>)> {
+    let shown = match seen {
+        Seen::Asker => "ephemeral",
+        Seen::Everyone => "in_channel",
+    };
+    let text = sections.first().copied().unwrap_or_default();
+    let mut members = vec![
+        ("response_type", New::String(shown)),
+        ("text", New::String(text)),
+    ];
+    if sections.len() > 1 || !buttons.is_empty() {
+        let blocks = sections
+            .iter()
+            .copied()
+            .filter(|text| !text.is_empty())
+            .map(section)
+            .chain(button::slack(buttons))
+            .collect();
+        members.push(("blocks", New::Array(blocks)));
+    }
+    members
 }
 
 /// What a message of an answer carries beside its text: the buttons, on
@@ -404,12 +504,12 @@ pub(super) fn matrix(
     matrix_notice(body, html, matrix_reply(event, thread), pressed)
 }
 
-/// A Teams answer, `part`, as a message in reply to the activity
-/// `activity` that carries one Adaptive Card of its text, and `buttons` as
-/// its actions.
-fn teams(part: &Message, activity: &str, buttons: &[Button]) -> String {
+/// A Teams answer, `text`, as a message in reply to the activity
+/// `activity` that carries one Adaptive Card of it, and `buttons` as its
+/// actions.
+pub(super) fn teams(text: &str, activity: &str, buttons: &[Button]) -> String {
     let (actions, version) = button::teams(buttons, CARD_VERSION);
-    let card = card(vec![block(part.body())], actions, Vec::new(), version);
+    let card = card(vec![block(text)], actions, Vec::new(), version);
     New::Object(vec![
         ("type", New::String("message")),
         ("attachments", New::Array(vec![card])),

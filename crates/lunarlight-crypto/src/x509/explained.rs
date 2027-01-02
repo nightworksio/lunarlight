@@ -90,6 +90,18 @@ pub(crate) const fn explained_chain_no_root() -> Sentence<'static> {
     Sentence::plain("crypto.explained.chain.no_root", "Give the roots of whoever certifies these keys; a chain to no root given is never trusted.")
 }
 
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_chain_unsupported_algorithm() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.chain.unsupported_algorithm", "Check the chain with an implementation that carries the algorithm it is signed under; the chain itself was not found at fault.")
+}
+
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_chain_root_out_of_date() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.chain.root_out_of_date", "Give the root's newer issue in place of the one that expired; a root past its dates is trusted only where the caller sets them aside.")
+}
+
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_chain_revoked() -> Sentence<'static> {
@@ -142,6 +154,18 @@ pub(crate) const fn explained_made_name_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_made_name_todo() -> Sentence<'static> {
     Sentence::plain("crypto.explained.made.name_todo", "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address.")
+}
+
+/// A certificate says whose a key is, and is signed by its issuer.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_made_network_what() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.made.network_what", "A network an authority may vouch for cannot be written.")
+}
+
+/// A certificate says whose a key is, and is signed by its issuer.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_made_network_todo() -> Sentence<'static> {
+    Sentence::plain("crypto.explained.made.network_todo", "Give the first address of the network and at most 32 bits of IPv4 or 128 of IPv6, such as 192.168.1.0 and 24.")
 }
 
 /// A certificate says whose a key is, and is signed by its issuer. The common name is a name within it.

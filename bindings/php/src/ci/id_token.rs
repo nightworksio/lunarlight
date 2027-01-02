@@ -32,16 +32,16 @@ pub struct Ask {
 impl Ask {
     /// The token meant for `audience`; read from `variable`, where the job
     /// names one itself, as GitLab CI's `id_tokens` does; made for
-    /// `service_connection`, on Azure Pipelines.
+    /// `serviceConnection`, on Azure Pipelines.
     pub fn __construct(
         audience: Option<String>,
         variable: Option<String>,
-        service_connection: Option<String>,
+        serviceConnection: Option<String>,
     ) -> Self {
         Self {
             audience,
             variable,
-            service_connection,
+            service_connection: serviceConnection,
         }
     }
 
@@ -110,18 +110,19 @@ impl IdToken {
         let variables = held_by_the_job(variables)?;
         let found = lunarlight_ci::id_token(&variables, &Ask::read(ask));
         let found = found.map_err(IdTokenError::thrown)?;
-        let mut answer = Err(failure::uncased(
-            "a token that is neither held nor asked for",
-        ));
+        let mut answer = None;
         if let Found::Held(token) = &found {
-            answer = Ok(Secret::object(token));
+            answer = Some(Ok(Secret::object(token)));
         }
         if let Found::Asked(asking) = found {
-            answer = Asking(Some(asking))
-                .into_zval(false)
-                .map_err(PhpException::from);
+            answer = Some(
+                Asking(Some(asking))
+                    .into_zval(false)
+                    .map_err(PhpException::from),
+            );
         }
-        answer
+        let neither = "a token that is neither held nor asked for";
+        answer.ok_or(neither).map_err(failure::uncased)?
     }
 
     /// The CI that runs the job whose variables are `variables`, as
@@ -191,8 +192,8 @@ impl Asking {
     #[php(getter)]
     pub fn get_ci(&self) -> Result<Ci, PhpException> {
         let ci = held(self.0.as_ref())?.ci();
-        let unknown = failure::uncased(ci.name());
-        Ci::of(ci).ok_or(unknown)
+        let unknown = ci.name();
+        Ci::of(ci).ok_or(unknown).map_err(failure::uncased)
     }
 
     /// The request, for the application's client to send.

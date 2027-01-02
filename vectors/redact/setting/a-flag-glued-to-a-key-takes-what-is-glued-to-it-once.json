@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-glued-to-a-key-takes-what-is-glued-to-it-once",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two"
+        },
+        {
+          "value": "a b"
+        }
+      ]
+    },
+    "text": "- --password:&one\"a b\"two"
+  },
+  "expect": {
+    "ok": {
+      "text": "- --password:[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

@@ -30,6 +30,11 @@
 //! at the place in the stream where it is passed, so where a chunk ends
 //! changes nothing.
 //!
+//! A server asked to go on after the last event read may send the one that was
+//! too long again, and every connection then ends at it. Where what others
+//! write decides how long an event is, set the limits to what the server lets
+//! one be, or begin after it where a connection ends at the same place twice.
+//!
 //! # Credentials
 //!
 //! An event carries whatever the server put in it, a token included. The

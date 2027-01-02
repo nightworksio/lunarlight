@@ -14,6 +14,7 @@ namespace Lunarlight\CloudEvents {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -130,7 +131,7 @@ namespace Lunarlight\CloudEvents {
      * may be printed. Only the extension makes one. Where the extension carries `problem`, it explains
      * itself as the problem its reader sees.
      */
-    final class CloudEventError extends RuntimeException implements Explain
+    final class CloudEventError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -318,6 +319,17 @@ namespace Lunarlight\CloudEvents {
          *                         is none, whose place it names
          */
         public static function batchFromJson(#[SensitiveParameter] string $document, ?Limits $limits = null): array
+        {
+        }
+
+        /**
+         * What is answered for each event of the batch `document` writes in JSON, in their order: the
+         * event, or the refusal that says why it is none, which is answered and not thrown.
+         *
+         * @return list<self|CloudEventError>
+         * @throws CloudEventError where there is no batch to read events from
+         */
+        public static function eachOfBatch(#[SensitiveParameter] string $document, ?Limits $limits = null): array
         {
         }
 

@@ -1,0 +1,404 @@
+[reason.no_title]
+message = "de post heeft geen titel"
+state = "reviewed"
+source = "1b7756c4a23487ef"
+
+[reason.bad_link]
+message = "de link van de post is geen https:// of http:// gevolgd door afdrukbare ASCII zonder punthaak"
+state = "reviewed"
+source = "3967083d9ad663c8"
+
+[reason.bad_url]
+message = "de URL is geen https, of gewone http naar deze machine, of heeft een login of een fragment"
+state = "reviewed"
+source = "26396e63b5341b32"
+
+[reason.bad_place]
+message = "het kanaal, de ruimte of het onderwerp is er geen die de leverancier noemt"
+state = "reviewed"
+source = "251053f19b32cdf6"
+
+[reason.bad_language]
+message = "de taal staat niet in de lijst van Mastodon, of is geen taalcode"
+state = "reviewed"
+source = "fe052f7af44ec011"
+
+[reason.bad_priority]
+message = "de prioriteit is er geen die de leverancier aanneemt"
+state = "reviewed"
+source = "022ded48f30d6e6e"
+
+[reason.bad_tag]
+message = "een tag is er geen die de leverancier aanneemt, of er zijn er te veel"
+state = "reviewed"
+source = "d67302cae966e054"
+
+[reason.bad_marker]
+message = "de markering of de naam waaronder posts worden gemarkeerd is niet geschreven zoals die geschreven wordt"
+state = "reviewed"
+source = "5449bfda61b67932"
+
+[reason.bad_command]
+message = "het voorvoegsel van het commando is niet één woord"
+state = "reviewed"
+source = "e325a2e16cc13232"
+
+[reason.bad_id]
+message = "een id is er geen die de leverancier geeft of schrijft"
+state = "reviewed"
+source = "09784ad25ec0cafb"
+
+[reason.unsupported]
+message = "het doel kan niet doen wat ervan gevraagd wordt"
+state = "reviewed"
+source = "5409c29745948437"
+
+[reason.bad_mention]
+message = "een vermelding is er geen die de leverancier schrijft"
+state = "reviewed"
+source = "43ebb37b49198d3d"
+
+[reason.too_many_mentions]
+message = "de post noemt meer vermeldingen dan een bericht aanneemt"
+state = "reviewed"
+source = "130e227117b37a05"
+
+[reason.markdown]
+message = "de Markdown kan niet worden gelezen"
+state = "reviewed"
+source = "dc0de324d044749b"
+
+[reason.too_narrow]
+message = "een stuk van de post dat nooit wordt geknipt is langer dan een bericht mag zijn"
+state = "reviewed"
+source = "b0f6ee152b3d5ba5"
+
+[reason.too_many_parts]
+message = "de post is in meer berichten geknipt dan de limieten toestaan"
+state = "reviewed"
+source = "296b539f575f1945"
+
+[reason.no_part]
+message = "de thread heeft geen bericht met die index"
+state = "reviewed"
+source = "13ff2aeca95ae8a8"
+
+[reason.unthreaded]
+message = "de id van het bericht waarop het antwoordt, of van zijn thread, is niet gegeven"
+state = "reviewed"
+source = "7c8a7dd9977acea1"
+
+[reason.no_key]
+message = "een Matrix-bericht heeft een eigen sleutel nodig, en heeft er geen"
+state = "reviewed"
+source = "c3c2f1a4967567c2"
+
+[reason.no_token]
+message = "het verzoek heeft een token nodig, en het doel heeft er geen"
+state = "reviewed"
+source = "dc5c5355e3ca3a36"
+
+[reason.rate_limited]
+message = "de leverancier weigerde vanwege zijn limiet"
+state = "reviewed"
+source = "46978944defccd7c"
+
+[reason.auth_failed]
+message = "de leverancier nam de credential niet aan, of die mag daar niet posten"
+state = "reviewed"
+source = "ad49205d80179338"
+
+[reason.gone]
+message = "de webhook of het kanaal is weg"
+state = "reviewed"
+source = "4a647d3131a5bf3e"
+
+[reason.too_large]
+message = "de leverancier antwoordde dat het bericht te groot is"
+state = "reviewed"
+source = "829748d8c33146fb"
+
+[reason.down]
+message = "de leverancier faalde aan zijn kant"
+state = "reviewed"
+source = "b82db84828d90f73"
+
+[reason.refused]
+message = "de leverancier weigerde het verzoek"
+state = "reviewed"
+source = "b52ae8daf8b7a60f"
+
+[reason.unvouched]
+message = "voor de levering wordt niet ingestaan zoals haar dienst dat doet"
+state = "reviewed"
+source = "f6702be7e2e95827"
+
+[reason.unread]
+message = "de levering is er geen die haar dienst verstuurt"
+state = "reviewed"
+source = "e39e9fba1e735063"
+
+[reason.bad_button]
+message = "een knop is er geen die de leverancier toont"
+state = "reviewed"
+source = "7f9c31d8b3678b3a"
+
+[reason.too_many_buttons]
+message = "het bericht draagt meer knoppen dan de leverancier toont"
+state = "reviewed"
+source = "8ef21c5572e2a030"
+
+[reason.bad_name]
+message = "de naam is er geen die de leverancier aanneemt"
+state = "reviewed"
+source = "84534f078dd1ed72"
+
+[reason.too_many_choices]
+message = "er worden meer keuzes, opties of commando's gegeven dan de leverancier aanneemt"
+state = "reviewed"
+source = "ebde40b630888f9c"
+
+[reason.bad_profile]
+message = "het profiel houdt niet vast wat het eigen profiel van de leverancier vasthoudt"
+state = "reviewed"
+source = "9ce41b82be1693c4"
+
+[reason.bad_payload]
+message = "de body is geen JSON die binnen de grenzen één ding zegt"
+state = "reviewed"
+source = "05551967760903b0"
+
+[reason.bad_reason]
+message = "de reden is leeg, te lang of niet op één regel geschreven"
+state = "reviewed"
+source = "64fb9b623ef27ee0"
+
+[part.vendor]
+message = "{$vendor}: {$what}"
+state = "reviewed"
+source = "211d0df300a7d3b1"
+
+[part.webhook]
+message = "een webhook: {$what}"
+state = "reviewed"
+source = "69e7ec1419013b3a"
+
+[part.markdown]
+message = "{$what} ({$reason})"
+state = "reviewed"
+source = "bbb167971320ee03"
+
+[part.code]
+message = "{$what}: {$code}"
+state = "reviewed"
+source = "1aea4549bb176037"
+
+[part.needed]
+message = "{$what}, met {$needed} nodig"
+state = "reviewed"
+source = "062a8bc22feec2f7"
+
+[part.wait]
+message = "{$what}, en vroeg {$seconds} s te wachten"
+state = "reviewed"
+source = "927f134b4e73a6f2"
+
+[part.sizes]
+message = "{$what}: het is {$count :integer useGrouping=never}, en mag {$most :integer useGrouping=never} zijn"
+state = "reviewed"
+source = "c5b29355ec31e246"
+
+[part.mentions]
+message = "{$what}: het zijn {$count :integer useGrouping=never} vermeldingen, en mogen er {$most :integer useGrouping=never} zijn"
+state = "reviewed"
+source = "7a05805048a8f86e"
+
+[part.messages]
+message = "{$what}: het zijn {$count :integer useGrouping=never} berichten, en mogen er {$most :integer useGrouping=never} zijn"
+state = "reviewed"
+source = "6ec0e7bcdb789a53"
+
+[part.buttons]
+message = "{$what}: het zijn {$count :integer useGrouping=never} knoppen, en mogen er {$most :integer useGrouping=never} zijn"
+state = "reviewed"
+source = "9fe7438010d3702d"
+
+[explained.unposted]
+message = "De chat nam het bericht niet aan, en niemand leest het."
+state = "reviewed"
+source = "f138633bcd9aed15"
+
+[explained.unheard]
+message = "Niets wat het vraagt wordt gedaan, en er wordt geen antwoord verstuurd."
+state = "reviewed"
+source = "1df27827e8daedc2"
+
+[explained.post.what]
+message = "De titel, de link of de markering van de post is er geen die een chat toont."
+state = "reviewed"
+source = "2e5a4e51f6950715"
+
+[explained.post.todo]
+message = "Geef de post een titel, een link die https:// of http:// is met het adres percent-gecodeerd, en een markering, en een naam om onder te markeren, van kleine letters en cijfers."
+state = "reviewed"
+source = "f46af35d8fb3e3ea"
+
+[explained.mention.what]
+message = "De post vermeldt iemand die de chat niet kan vermelden."
+state = "reviewed"
+source = "e3ed4e1d31efe6a4"
+
+[explained.mention.todo]
+message = "Noem elke persoon of groep bij de eigen id van de chat, een groep alleen op Slack en Discord, niemand op Mastodon, en hoogstens 100 ervan."
+state = "reviewed"
+source = "a279d90db7090a1d"
+
+[explained.request.what]
+message = "De webhook, de API, het kanaal, de ruimte, de taal, de prioriteit, de tag of het commando is er geen waarvoor een verzoek wordt geschreven."
+state = "reviewed"
+source = "bb2501480d35e6bb"
+
+[explained.request.todo]
+message = "Geef de URL van de webhook zoals de chat hem toont, een API bij zijn HTTPS-URL, een kanaal, een ruimte of een onderwerp bij zijn id, een taal als twee of drie kleine letters, een prioriteit en tags die de chat aanneemt, en het voorvoegsel van een commando als één woord."
+state = "reviewed"
+source = "0cc76d14fb87a0f4"
+
+[explained.thread.what]
+message = "Het bericht wordt buiten zijn thread gevraagd."
+state = "reviewed"
+source = "9bda3cf15304d661"
+
+[explained.thread.todo]
+message = "Verstuur de berichten van een thread op volgorde, naar het doel dat hem knipte, elk met de antwoorden op die ervoor, geef een Matrix-post een sleutel, en schrijf elke Discord-id zoals Discord er een schrijft."
+state = "reviewed"
+source = "6d4700fb1612e363"
+
+[explained.profile.what]
+message = "Het profiel van de post schrijft de opmaak van de chat niet veilig."
+state = "reviewed"
+source = "1e083cef49108deb"
+
+[explained.profile.todo]
+message = "Begin het profiel bij dat van de leverancier en verander alleen hoe het eruitziet: de markeringen naar één of twee van *, _ of ~, het opsommingsteken, de taken en de lijn naar spaties, -, *, +, _, =, ., ,, ;, ?, ^, % en tekens zoals streepjes, opsommingstekens, pijlen, wiskundige operatoren, kaderlijnen, vormen, dingbats en emoji, en de omheiningen alleen waar die van de leverancier code omheinen."
+state = "reviewed"
+source = "9de2dd0285c4ffd7"
+
+[explained.no_token.what]
+message = "Het verzoek heeft een token nodig, en het doel heeft er geen."
+state = "reviewed"
+source = "45058807bcb1aa3e"
+
+[explained.no_token.todo]
+message = "Geef het doel het token van de bot, of vraag het alleen om antwoorden op commando's en op knoppen die zijn ingedrukt, die er geen nodig hebben."
+state = "reviewed"
+source = "4c09afe4cec6d374"
+
+[explained.payload.what]
+message = "De body is geen JSON die aan een ontvanger wordt gestuurd."
+state = "reviewed"
+source = "23849ab52748c8aa"
+
+[explained.payload.todo]
+message = "Schrijf de body met een programma dat JSON schrijft, elke sleutel van een object één keer, zonder byte order mark ervoor, hoogstens 64 diep genest en hoogstens 1 MiB lang."
+state = "reviewed"
+source = "65b1306c235f3be2"
+
+[explained.reason.what]
+message = "De reden voor de handeling is er geen die het auditlogboek van de server bewaart."
+state = "reviewed"
+source = "52c54c7ab9aaded3"
+
+[explained.reason.todo]
+message = "Zeg waarom, in één regel van hoogstens 512 tekens."
+state = "reviewed"
+source = "504157d5043c77fd"
+
+[explained.markdown.what]
+message = "De Markdown van de post kan niet worden gelezen."
+state = "reviewed"
+source = "2640698e78bbec23"
+
+[explained.markdown.todo]
+message = "Schrijf de tekst als Markdown die de lezer aanneemt, volgens de reden die de fout noemt."
+state = "reviewed"
+source = "cdf303e5f0d55df1"
+
+[explained.fit.what]
+message = "De post past niet in de berichten die de chat aanneemt."
+state = "reviewed"
+source = "332f1a6d5c66c51a"
+
+[explained.fit.todo]
+message = "Verkort de titel, de link of de tekst, of verhoog de limieten waar de chat meer aanneemt."
+state = "reviewed"
+source = "9828c6d82aaf8f5d"
+
+[explained.auth.what]
+message = "De chat nam de credential niet aan, of die mag daar niet posten."
+state = "reviewed"
+source = "6d88d3cf09c7e220"
+
+[explained.auth.todo]
+message = "Geef een token of een webhook die de chat uitgaf, met toestemming om te posten waar de post heen gaat."
+state = "reviewed"
+source = "78093ec548c7999a"
+
+[explained.gone.what]
+message = "De webhook of het kanaal is weg."
+state = "reviewed"
+source = "f2d320f5a75318f6"
+
+[explained.gone.todo]
+message = "Stop met posten ernaartoe, en geef de webhook of het kanaal dat zijn plaats inneemt."
+state = "reviewed"
+source = "99c11c8d8e8b367f"
+
+[explained.large.what]
+message = "De chat antwoordde dat het bericht groter is dan hij aanneemt."
+state = "reviewed"
+source = "b4da8b6ad46c7e4e"
+
+[explained.large.todo]
+message = "Verlaag de limieten waarop de post wordt geknipt, omdat de chat minder aanneemt dan ze zeggen."
+state = "reviewed"
+source = "2ff822a221dfd79b"
+
+[explained.refused.what]
+message = "De chat weigerde het verzoek."
+state = "reviewed"
+source = "60c8cd15ad40be27"
+
+[explained.refused.todo]
+message = "Lees de code van de chat voor de weigering, en verander het verzoek of het doel."
+state = "reviewed"
+source = "c5660a83936b9ca1"
+
+[explained.button.what]
+message = "Een knop is er geen die de chat toont."
+state = "reviewed"
+source = "0f55db248bb5008d"
+
+[explained.button.todo]
+message = "Geef elke knop een label en een link of een id die de chat aanneemt, en een bericht niet meer knoppen dan de chat toont."
+state = "reviewed"
+source = "de3fa15e62ddff72"
+
+[explained.name.what]
+message = "Een naam of een lijst met keuzes is er geen die de chat aanneemt."
+state = "reviewed"
+source = "d11a5a4731deab63"
+
+[explained.name.todo]
+message = "Noem elke thread, elk commando, elke optie en elke rol zoals de chat er een noemt, elk één keer, beschrijf elk commando en elke optie binnen de grenzen van de chat, en bied niet meer keuzes, opties of commando's dan hij aanneemt."
+state = "reviewed"
+source = "f1db6f688fce6f45"
+
+[explained.unvouched.what]
+message = "Wat binnenkwam is geen commando of druk op een knop waarvoor zijn chat instond."
+state = "reviewed"
+source = "ed5f30a630173d69"
+
+[explained.unvouched.todo]
+message = "Beantwoord het met een weigering, en controleer dat de sleutel, het ondertekeningsgeheim of het token waarmee het wordt gecontroleerd van de chat is."
+state = "reviewed"
+source = "12f04f8f42130dfe"

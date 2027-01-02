@@ -21,7 +21,7 @@ fn a_line_may_open_as_many_containers_as_the_depth_and_no_more() {
     ] {
         assert!(markers(line, &deep(2)).is_ok(), "{line:?}");
         let error = markers(line, &deep(1)).expect_err("it is refused");
-        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { most: 1 }, "{line:?}");
         assert_eq!(error.at(), 0);
     }
 }
@@ -51,7 +51,7 @@ fn only_what_could_open_a_container_is_counted() {
         .limits(Limits::default().bytes(1 << 20).depth(1));
     assert!(markers("[^a]: x", &gfm).is_ok());
     let error = markers("[^a]: [^b]: x", &gfm).expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 1 });
     assert_eq!(error.at(), 0);
     assert!(markers("[^a [^b]: x", &gfm).is_ok());
     assert!(markers("[^a [^b x", &gfm).is_ok());
@@ -191,7 +191,7 @@ fn the_parse_without_jsx_is_held_to_the_depth() {
     );
     assert_eq!(
         error.expect_err("it is refused").reason(),
-        Kind::TooDeep { limit: 5 }
+        Kind::TooDeep { most: 5 }
     );
     assert_eq!(refused(text, &mdx()), (Kind::Crossing, 0));
 }
@@ -228,7 +228,7 @@ fn each_element_knows_its_tags_and_its_block() {
 
 #[test]
 fn only_a_value_between_quotes_hides_a_bracket() {
-    let tag = |written: &str| hidden(written, &(0..written.len()));
+    let tag = |written: &str| hidden(written, &(0..written.len()), false);
     assert_eq!(tag("<X a=\"[\">"), Some(6));
     assert_eq!(tag("<X a='`'>"), Some(6));
     assert_eq!(tag("<X a={'['}>"), None);
@@ -240,7 +240,13 @@ fn only_a_value_between_quotes_hides_a_bracket() {
     assert_eq!(tag("<X a='b' c=\"]\">"), Some(12));
     // A brace that closes nothing does not open anything either.
     assert_eq!(tag("<X } a=\"[\">"), Some(8));
-    assert_eq!(hidden("<X>", &(9..12)), None);
+    // An address ends at a blank, and hides nothing after it.
+    let addressed = |written: &str| hidden(written, &(0..written.len()), true);
+    assert_eq!(addressed("<X a=\"www.b\">["), Some(11));
+    assert_eq!(addressed("<X a=\"www.b\"> ["), None);
+    assert_eq!(addressed("<X a=\"b\">["), None);
+    assert_eq!(tag("<X a=\"www.b\">["), None);
+    assert_eq!(hidden("<X>", &(9..12), false), None);
 }
 
 #[test]
@@ -357,7 +363,7 @@ fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
     ] {
         assert!(markers(line, &gfm(2)).is_ok(), "{line:?}");
         let error = markers(line, &gfm(1)).expect_err("it is refused");
-        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.reason(), Kind::TooDeep { most: 1 }, "{line:?}");
         assert_eq!(error.at(), 0, "{line:?}");
     }
     // A bracket with no colon after it ends the label, and no definition
@@ -399,4 +405,21 @@ fn the_parses_that_look_for_headings_and_elements_are_held_to_the_same_guards() 
     let text = "<X/>\n\n1. ~~~\n---\n- a";
     assert!(jsx(text, &mdx()).is_ok());
     assert!(crate::parse(text, &mdx()).is_ok());
+}
+
+#[test]
+fn a_panic_of_the_parser_is_refused_as_syntax_at_the_start() {
+    let refused = mdast("abc", || panic!("a shape no guard knows")).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.at(), refused.rule()),
+        (Kind::Syntax, 0, None)
+    );
+    let plain = ParseOptions::default();
+    let read = mdast("abc", || to_mdast("abc", &plain)).unwrap();
+    assert_eq!(read, to_mdast("abc", &plain).unwrap());
+    // The parser's own refusal keeps its rule and its place.
+    let mdx = ParseOptions::mdx();
+    let refused = mdast("<X>", || to_mdast("<X>", &mdx)).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Syntax);
+    assert!(refused.rule().is_some());
 }

@@ -43,8 +43,14 @@
 //! cuts the first row at all.
 //!
 //! Each limit is held as the file is read, so a file of one endless row is
-//! refused before anything is built from it. A refusal says which limit, and
-//! the line of the row it was met in.
+//! refused before anything is built from it. A refusal is
+//! `lunarlight_lines::Refusal`, as every reader's is: it says which limit, and
+//! where, the byte of the file the row it was met in starts at and the line
+//! that row starts on.
+//!
+//! A file of more rows than are read is refused at the first row past the
+//! limit; a byte that is not text where it is; and a file of more bytes than
+//! are read at the limit.
 //!
 //! # Writing, and the formula guard
 //!
@@ -55,10 +61,13 @@
 //! looks, so a sign after them counts too.
 //!
 //! Such a cell is written with a `'` before it, as OWASP advises, and the
-//! spreadsheet shows it as text. A plain decimal number, an optional sign,
-//! digits, and optionally a `.` and digits, is a number to a spreadsheet and
-//! runs nothing, so `-5` and `+5.5` are written as they are and a column of
-//! amounts still adds up; `-5e3`, `- 5` and `-5+1` are guarded.
+//! spreadsheet shows it as text.
+//!
+//! A plain decimal number, an optional sign, digits, and optionally one decimal
+//! sign, a `.` or a `,`, and digits, is a number to a spreadsheet and runs
+//! nothing, so `-5`, `+5.5` and `-12,50` are written as they are and a column
+//! of amounts still adds up, in a locale of either decimal sign; `-5e3`, `- 5`,
+//! `-5+1` and `-1,000.50` are guarded.
 //!
 //! The guard is one a reader can take off again: a cell that starts with
 //! `'`s before a formula is guarded too, so [`unguarded`] takes one `'` off
@@ -114,9 +123,12 @@ mod write;
 pub use error::{Error, Kind};
 pub use guard::{SIGNS, guarded, unguarded};
 pub use limits::Limits;
-pub use lunarlight_lines::Encoding;
 pub use read::{DELIMITERS, Reading, Row, Table};
 pub use write::{Delimiter, MARK, Writer};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_lines::Encoding;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

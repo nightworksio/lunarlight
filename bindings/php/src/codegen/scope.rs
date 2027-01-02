@@ -161,8 +161,15 @@ impl Scope {
 ///
 /// A `ValueError` where it is below zero.
 fn bound(bound: i64) -> Result<usize, PhpException> {
-    let refused = failure::value_error(format!("a bound is a whole number from 0, not {bound}"));
-    usize::try_from(bound).or(Err(refused))
+    let counted = usize::try_from(bound).ok();
+    counted.ok_or(bound).map_err(no_bound)
+}
+
+/// The `ValueError` of `bound`, which is below zero. It is cold and passed
+/// by its name, so a bound that holds makes nothing of it.
+#[cold]
+pub(crate) fn no_bound(bound: i64) -> PhpException {
+    failure::value_error(format!("a bound is a whole number from 0, not {bound}"))
 }
 
 /// A name a `Scope` took, and what it yielded to where it was numbered.
@@ -213,17 +220,21 @@ impl Named {
 /// A source a `Scope` gives no name, and why, by its kind: `empty`, `taken`,
 /// `reserved`, `malformed`, `long` or `full`.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Codegen\\Unnamed")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = thrown_by_factories)]
-pub struct Unnamed(lunarlight_codegen::Unnamed);
+pub struct Unnamed(lunarlight_codegen::ScopeError);
 
 /// A source of nothing that gives no name, which PHP never makes of a final
 /// class of an extension with no constructor.
 impl Default for Unnamed {
     fn default() -> Self {
-        Self(lunarlight_codegen::Unnamed::Empty {
+        Self(lunarlight_codegen::ScopeError::Empty {
             source: String::new(),
         })
     }
@@ -271,7 +282,7 @@ impl Unnamed {
 
 impl Unnamed {
     /// The crate's refusal, to be thrown.
-    fn thrown(refusal: lunarlight_codegen::Unnamed) -> PhpException {
+    fn thrown(refusal: lunarlight_codegen::ScopeError) -> PhpException {
         super::thrown(refusal, Self)
     }
 }

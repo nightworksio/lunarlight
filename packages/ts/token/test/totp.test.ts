@@ -5,12 +5,13 @@ import { inspect } from 'node:util';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-shared';
 import { expect, test, vi } from 'vitest';
 
 import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
-    TOTP_MOST_STEP,
+    MOST_TOTP_STEP,
     TOTP_SECRET_BYTES,
     TokenError,
     Totp,
@@ -59,7 +60,12 @@ test('a code holds a step either side, once, and nothing else holds', async () =
         expect(await totp.check(at(1_800_000_000), typed)).toBeUndefined();
     }
     expect(await totp.check(at(-60), code)).toBeUndefined();
-    expect(await totp.check(new StoppedClock(new Date(Number.NaN)), code)).toBeUndefined();
+    expect(await totp.check({ now: () => new Date(Number.NaN) }, code)).toBeUndefined();
+    // Nor at a moment no timestamp of the crate holds, whose own code it is.
+    const past = LATEST_TIMESTAMP_MILLIS + 1;
+    const own = (await totp.code(Math.floor(past / 30_000))).expose();
+    expect(await totp.check({ now: () => new Date(past) }, own)).toBeUndefined();
+    expect(await totp.check({ now: () => new Date(past - 1) }, own)).toBeDefined();
 });
 
 test('a step that is no whole number up to 2^53 - 1 is refused, and a code is taken once', async () => {
@@ -74,8 +80,8 @@ test('a step that is no whole number up to 2^53 - 1 is refused, and a code is ta
     expect(await totp.check(at(59), '94287082', undefined)).toBe(1);
     expect(await totp.check(at(59), '94287082', 0)).toBe(1);
     expect(await totp.check(at(59), '94287082', 1)).toBeUndefined();
-    expect(await totp.check(at(59), '94287082', TOTP_MOST_STEP)).toBeUndefined();
-    expect((await totp.code(TOTP_MOST_STEP)).expose()).toHaveLength(8);
+    expect(await totp.check(at(59), '94287082', MOST_TOTP_STEP)).toBeUndefined();
+    expect((await totp.code(MOST_TOTP_STEP)).expose()).toHaveLength(8);
 });
 
 test('a secret is read in either spelling and written in one', () => {
@@ -122,6 +128,10 @@ test('a drawn secret is twenty bytes, and digits are six to eight', () => {
     expect(() => Totp.stepOf(new Date(-1000))).toThrow(new TokenError('bad_time'));
     expect(() => Totp.stepOf(new Date(Number.NaN))).toThrow(new TokenError('bad_time'));
     expect(Totp.stepOf(new Date(-500))).toBe(0);
+    expect(Totp.stepOf(new Date(LATEST_TIMESTAMP_MILLIS))).toBe(8_446_740_240);
+    expect(() => Totp.stepOf(new Date(LATEST_TIMESTAMP_MILLIS + 1))).toThrow(
+        new TokenError('bad_time'),
+    );
 });
 
 test('an app reads the secret from an address that names whose it is', () => {

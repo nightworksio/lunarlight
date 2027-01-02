@@ -5,6 +5,7 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
+use crate::failure;
 use crate::number::whole;
 use crate::thrown::made_by_factories;
 
@@ -34,6 +35,21 @@ pub enum OwnerKind {
     /// A GitLab role, such as `@@maintainer`.
     #[php(value = "role")]
     Role,
+}
+
+impl OwnerKind {
+    /// The kind `owner` is of. Each of the crate's is named, so that one
+    /// added to it is one the build asks for here.
+    const fn of(owner: &lunarlight_codeowners::Owner) -> Self {
+        match owner {
+            lunarlight_codeowners::Owner::User(_) => Self::User,
+            lunarlight_codeowners::Owner::Team(_) => Self::Team,
+            lunarlight_codeowners::Owner::Group(_) => Self::Group,
+            lunarlight_codeowners::Owner::Name(_) => Self::Name,
+            lunarlight_codeowners::Owner::Email(_) => Self::Email,
+            lunarlight_codeowners::Owner::Role(_) => Self::Role,
+        }
+    }
 }
 
 /// An owner a line names, as its forge writes it. Whether it exists, and
@@ -75,7 +91,7 @@ impl Owner {
         owners: impl IntoIterator<Item = &'a lunarlight_codeowners::Owner>,
     ) -> Vec<Self> {
         let owners = owners.into_iter().map(|owner| Self {
-            kind: OwnerKind::try_from(owner.kind()).unwrap_or_default(),
+            kind: OwnerKind::of(owner),
             written: owner.as_str().to_owned(),
         });
         owners.collect()
@@ -302,16 +318,21 @@ impl Skipped {
 
 impl Skipped {
     /// The crate's skipped line, as PHP holds one.
-    pub(super) fn of(skipped: &lunarlight_codeowners::Skipped) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// An `Error` where the crate skips it for a reason PHP has no case for
+    /// yet, which no build of the extension's own crate does.
+    pub(super) fn of(skipped: &lunarlight_codeowners::Skipped) -> Result<Self, PhpException> {
         let reason = skipped.reason();
-        Self {
+        Ok(Self {
             line: skipped.line(),
-            reason: SkippedReason::try_from(reason.kind()).unwrap_or_default(),
+            reason: failure::cased(reason.kind())?,
             because: reason.to_string(),
             by: match reason {
                 lunarlight_codeowners::Reason::Replaced { by } => Some(*by),
                 _ => None,
             },
-        }
+        })
     }
 }

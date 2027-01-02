@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "command/a-flag-in-a-string-of-its-own-after-a-flag",
+  "input": {
+    "text": "tool \"--password\" \"--verbose\""
+  },
+  "expect": {
+    "ok": {
+      "text": "tool \"--password\" \"--verbose\"",
+      "report": {}
+    }
+  }
+}

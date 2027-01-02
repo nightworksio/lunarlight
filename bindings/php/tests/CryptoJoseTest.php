@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Closure;
 use Error;
 use Exception;
 use Lunarlight\Crypto\Algorithm;
@@ -17,13 +16,12 @@ use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Reason;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
 use stdClass;
-use Throwable;
 use TypeError;
 use ValueError;
 
@@ -43,13 +41,13 @@ final class CryptoJoseTest extends TestCase
         $limits = Tables::of('crypto')['JWK_LIMITS'];
         $own = new Limits();
 
-        self::assertSame($limits, ['bytes' => Limits::MOST_BYTES, 'keys' => Limits::MOST_KEYS]);
+        self::assertSame($limits, ['bytes' => Limits::BYTES, 'keys' => Limits::KEYS]);
         self::assertSame($limits, ['bytes' => $own->mostBytes(), 'keys' => $own->mostKeys()]);
         $set = $own->bytes(10)->keys(2);
         self::assertSame([10, 2], [$set->mostBytes(), $set->mostKeys()]);
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_KEYS], [$own->mostBytes(), $own->mostKeys()]);
+        self::assertSame([Limits::BYTES, Limits::KEYS], [$own->mostBytes(), $own->mostKeys()]);
         foreach ([static fn(): Limits => $own->bytes(-1), static fn(): Limits => $own->keys(-1)] as $below) {
-            $refused = self::thrown($below);
+            $refused = Printing::thrown($below);
             self::assertSame([ValueError::class, 'a limit is a count from 0, not -1'], [
                 $refused::class,
                 $refused->getMessage(),
@@ -98,7 +96,7 @@ final class CryptoJoseTest extends TestCase
         self::assertSame(['keys' => 3, 'skipped' => 0], $set->__debugInfo());
 
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $refused = self::thrown(static fn(): JwkSet => JwkSet::of([$one, new stdClass()]));
+        $refused = Printing::thrown(static fn(): JwkSet => JwkSet::of([$one, new stdClass()]));
         self::assertSame([TypeError::class, 'a key is a Lunarlight\Crypto\Jwk'], [
             $refused::class,
             $refused->getMessage(),
@@ -116,7 +114,7 @@ final class CryptoJoseTest extends TestCase
         self::assertSame(['keys' => 1, 'skipped' => 2], $set->__debugInfo());
         self::assertCount(1, JwkSet::read($written, new Limits()->keys(3))->keys());
         foreach ([new Limits()->keys(2), new Limits()->bytes(\strlen($written) - 1)] as $limits) {
-            $refused = self::thrown(static fn(): JwkSet => JwkSet::read($written, $limits));
+            $refused = Printing::thrown(static fn(): JwkSet => JwkSet::read($written, $limits));
             self::assertInstanceOf(KeyError::class, $refused);
             self::assertSame(Reason::TooLarge, $refused->reason);
         }
@@ -138,7 +136,9 @@ final class CryptoJoseTest extends TestCase
         self::assertSame("Call to private Lunarlight\\Crypto\\JwkSet::__construct() from scope {$scope}", self::made(
             JwkSet::class,
         ));
-        $refused = self::thrown(static fn(): mixed => new ReflectionMethod(JwkSet::class, '__construct')->invoke($set));
+        $refused = Printing::thrown(
+            static fn(): mixed => new ReflectionMethod(JwkSet::class, '__construct')->invoke($set),
+        );
         self::assertSame(
             [Error::class, 'the object is not made: only the extension makes one'],
             [$refused::class, $refused->getMessage()],
@@ -186,17 +186,5 @@ final class CryptoJoseTest extends TestCase
         }
 
         return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

@@ -27,7 +27,10 @@
         "pipeline_events",
         "push_events"
       ],
-      "active": null
+      "active": null,
+      "masked": [],
+      "kind": null,
+      "matrix": null
     }
   }
 }

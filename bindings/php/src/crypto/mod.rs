@@ -46,6 +46,7 @@ mod jws_error;
 mod key;
 mod made;
 mod names;
+mod own;
 mod password;
 mod pem;
 #[cfg(feature = "crypto-rustcrypto")]
@@ -56,6 +57,7 @@ mod push;
 mod revocation_list;
 mod sealed_box;
 mod sealing;
+mod sealing_key;
 mod signing;
 #[cfg(feature = "crypto-rustcrypto")]
 mod unbundled;
@@ -63,7 +65,14 @@ mod vapid;
 mod x509;
 mod x509_error;
 
+#[cfg(debug_assertions)]
+pub(crate) use algorithm::uncased_algorithm;
+#[cfg(debug_assertions)]
+pub(crate) use drawn::ungiven;
+
 use ext_php_rs::builders::ModuleBuilder;
+
+use crate::identity::Classes;
 
 pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
 pub(crate) use authority::Authority;
@@ -74,25 +83,12 @@ pub(crate) use digest::{Bucket, Digest, Framing, Hash, Parts};
 pub(crate) use draw::{DrawError, DrawReason};
 #[cfg(feature = "gateway")]
 pub(crate) use drawn::Drawn;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "gateway",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(crypto_drawing_or)]
 pub(crate) use drawn::drawing_or;
 pub(crate) use encoding::Encoding;
 pub(crate) use error::{CryptoError, Failure, KeyError, Reason};
 pub(crate) use jwk::Jwk;
 pub(crate) use jwk_set::{JwkSet, Limits};
-#[cfg(any(
-    feature = "activitypub",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
-pub(crate) use jws::at_once;
 pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
@@ -100,6 +96,7 @@ pub(crate) use key::SharedKey;
 pub(crate) use key::text;
 pub(crate) use made::{Named, Purpose, SelfSigned};
 pub(crate) use names::{AlternativeName, NameConstraints, NameKind};
+pub(crate) use own::{Network, SelfSignedAuthority};
 pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, PasswordReason};
 pub(crate) use pem::{Pem, PemError, PemReason};
 #[cfg(feature = "crypto-rustcrypto")]
@@ -112,6 +109,7 @@ pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subsc
 pub(crate) use revocation_list::RevocationList;
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
+pub(crate) use sealing_key::SealingKey;
 pub(crate) use signing::{Signer, Verifier};
 #[cfg(feature = "crypto-rustcrypto")]
 pub(crate) use unbundled::{OldAlgorithm, UnbundleError, UnbundleReason, Unbundled, Unbundling};
@@ -141,77 +139,80 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<NameKind>()
         .enumeration::<VapidReason>()
         .enumeration::<PasswordReason>()
-        .class::<KeyError>()
-        .class::<PemError>()
-        .class::<JwsError>()
-        .class::<X509Error>()
-        .class::<ChainError>()
-        .class::<MadeError>()
-        .class::<VapidError>()
-        .class::<PasswordError>()
-        .class::<CryptoError>()
-        .class::<DrawError>()
-        .class::<SharedKey>()
-        .class::<Sealing>()
-        .class::<Coding>()
-        .class::<Coded>()
-        .class::<BoxPublicKey>()
-        .class::<BoxPrivateKey>()
-        .class::<AgreementPublicKey>()
-        .class::<AgreementPrivateKey>()
-        .class::<AuthSecret>()
-        .class::<Subscription>()
-        .class::<PublicKey>()
-        .class::<CoseKey>()
-        .class::<PrivateKey>()
-        .class::<Key>()
-        .class::<Jwk>()
-        .class::<Limits>()
-        .class::<JwkSet>()
-        .class::<Jws>()
-        .class::<Compact>()
-        .class::<Claims>()
-        .class::<Signer>()
-        .class::<Verifier>()
-        .class::<Digest>()
-        .class::<Parts>()
-        .class::<Bucket>()
-        .class::<Encoding>()
-        .class::<Tag>()
-        .class::<DerElement>()
-        .class::<DerReader>()
-        .class::<Der>()
-        .class::<Pem>()
-        .class::<Certificate>()
-        .class::<Name>()
-        .class::<Attribute>()
-        .class::<Extension>()
-        .class::<BasicConstraints>()
-        .class::<AlternativeName>()
-        .class::<NameConstraints>()
-        .class::<RevocationList>()
-        .class::<Check>()
-        .class::<Named>()
-        .class::<SelfSigned>()
-        .class::<Authority>()
-        .class::<VapidKey>()
-        .class::<Subject>()
-        .class::<VapidClaims>()
-        .class::<Vapid>()
-        .class::<Hashing>()
-        .class::<PasswordLimits>()
-        .class::<PasswordHash>();
+        .identity_class::<KeyError>()
+        .identity_class::<PemError>()
+        .identity_class::<JwsError>()
+        .identity_class::<X509Error>()
+        .identity_class::<ChainError>()
+        .identity_class::<MadeError>()
+        .identity_class::<VapidError>()
+        .identity_class::<PasswordError>()
+        .identity_class::<CryptoError>()
+        .identity_class::<DrawError>()
+        .identity_class::<SharedKey>()
+        .identity_class::<SealingKey>()
+        .identity_class::<Sealing>()
+        .identity_class::<Coding>()
+        .identity_class::<Coded>()
+        .identity_class::<BoxPublicKey>()
+        .identity_class::<BoxPrivateKey>()
+        .identity_class::<AgreementPublicKey>()
+        .identity_class::<AgreementPrivateKey>()
+        .identity_class::<AuthSecret>()
+        .identity_class::<Subscription>()
+        .identity_class::<PublicKey>()
+        .identity_class::<CoseKey>()
+        .identity_class::<PrivateKey>()
+        .identity_class::<Key>()
+        .identity_class::<Jwk>()
+        .identity_class::<Limits>()
+        .identity_class::<JwkSet>()
+        .identity_class::<Jws>()
+        .identity_class::<Compact>()
+        .identity_class::<Claims>()
+        .identity_class::<Signer>()
+        .identity_class::<Verifier>()
+        .identity_class::<Digest>()
+        .identity_class::<Parts>()
+        .identity_class::<Bucket>()
+        .identity_class::<Encoding>()
+        .identity_class::<Tag>()
+        .identity_class::<DerElement>()
+        .identity_class::<DerReader>()
+        .identity_class::<Der>()
+        .identity_class::<Pem>()
+        .identity_class::<Certificate>()
+        .identity_class::<Name>()
+        .identity_class::<Attribute>()
+        .identity_class::<Extension>()
+        .identity_class::<BasicConstraints>()
+        .identity_class::<AlternativeName>()
+        .identity_class::<NameConstraints>()
+        .identity_class::<RevocationList>()
+        .identity_class::<Check>()
+        .identity_class::<Named>()
+        .identity_class::<SelfSigned>()
+        .identity_class::<Network>()
+        .identity_class::<SelfSignedAuthority>()
+        .identity_class::<Authority>()
+        .identity_class::<VapidKey>()
+        .identity_class::<Subject>()
+        .identity_class::<VapidClaims>()
+        .identity_class::<Vapid>()
+        .identity_class::<Hashing>()
+        .identity_class::<PasswordLimits>()
+        .identity_class::<PasswordHash>();
     #[cfg(feature = "crypto-rustcrypto")]
     let module = module
         .enumeration::<BundleReason>()
-        .class::<BundleError>()
-        .class::<Bundling>()
+        .identity_class::<BundleError>()
+        .identity_class::<Bundling>()
         .enumeration::<OldAlgorithm>()
         .enumeration::<UnbundleReason>()
-        .class::<UnbundleError>()
-        .class::<Unbundling>()
-        .class::<Unbundled>()
-        .class::<Pkcs12>();
+        .identity_class::<UnbundleError>()
+        .identity_class::<Unbundling>()
+        .identity_class::<Unbundled>()
+        .identity_class::<Pkcs12>();
     module
 }
 

@@ -8,10 +8,8 @@
     "value": "2"
   },
   "expect": {
-    "ok": {
-      "at": 4,
-      "error": "unclosed",
-      "line": 2
-    }
+    "error": "unclosed",
+    "at": 4,
+    "line": 2
   }
 }

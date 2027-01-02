@@ -1,0 +1,50 @@
+{
+  "component": "chat",
+  "case": "post/apprise/at-an-address-cut-in-two",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "webhook": "https://apprise.example/notify",
+      "limits": {
+        "first": 8,
+        "rest": 8
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "a_b *c*\nd"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://apprise.example/notify",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "t",
+            "body": "a_b *c*\n"
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://apprise.example/notify",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Accept: application/json"
+          ],
+          "body": {
+            "body": "d"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

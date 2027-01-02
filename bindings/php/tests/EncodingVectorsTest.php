@@ -8,7 +8,6 @@ use Lunarlight\Crypto\Encoding;
 use Lunarlight\Http\Percent;
 use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\Input;
-use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use RuntimeException;
 
@@ -19,32 +18,13 @@ use RuntimeException;
  * refuses a text answers `null`.
  *
  * The extension writes and reads base64 in two spellings, the standard alphabet with padding and the
- * URL-safe one without, and hexadecimal written in lower case and read in either. A case that asks
- * for another spelling, bcrypt's own base64 among them, is the crate's to answer, and is passed over
- * by what it asks.
+ * URL-safe one without, and hexadecimal written in lower case and read in either. A directory of
+ * cases that asks for another spelling, bcrypt's own base64 among them, is marked
+ * `PASSED-OVER-BY-PHP.md`.
  */
 final class EncodingVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'encoding';
-
-    /**
-     * The reading of base64 into a caller's buffer, which PHP has no form of: a string is a value,
-     * not a buffer a caller lends. And the lenient reader, which the extension's own readers of a
-     * text nobody here wrote call, and no class hands on.
-     */
-    protected const array PASSED_OVER = [
-        'base64/decode-into/',
-        'base64/lenient/',
-    ];
-
-    /** @return array<string, array{string}> */
-    public static function vectors(): array
-    {
-        return array_filter(
-            parent::vectors(),
-            static fn(array $case): bool => self::carried(Vector::read($case[0])->input),
-        );
-    }
 
     protected function answer(Input $input): array
     {
@@ -64,19 +44,6 @@ final class EncodingVectorsTest extends VectorsTestCase
             str_starts_with($case, 'percent/decode/') => self::octets(Percent::decode($input->text('text'))),
             default => throw new RuntimeException("{$case} is no kind of case this runner knows"),
         }];
-    }
-
-    /**
-     * Whether the extension has a function for the spelling `input` asks for: base64 in the standard
-     * alphabet with padding or in the URL-safe one without, and hexadecimal written in lower case
-     * and read in either.
-     */
-    private static function carried(Input $input): bool
-    {
-        return ($input->any('url') === true) === ($input->any('unpadded') === true)
-            && $input->any('bcrypt') !== true
-            && $input->any('upper') !== true
-            && $input->any('lower') !== true;
     }
 
     private static function base64(Input $input): string

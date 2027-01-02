@@ -18,7 +18,7 @@ it with an input of its own type, and the host runs it.
 What is here:
 
 - `WorkflowName` and `InstanceId`, each held to what every host
-  takes, with `Misnamed`.
+  takes, with `WorkflowNameError`.
 - `Flow`, a workflow by its name and the type of its input, which an
   instance is started through; `Instances`, the port each host
   starts one through and says where one stands, with `DynInstances`,
@@ -26,12 +26,12 @@ What is here:
 - `Workflow`, a flow and its `Body`, which any async closure of the
   `Steps` and the input is, and `Running`, the run it makes; and
   `Workflows`, each workflow of an application by its name, for a host
-  that runs an instance, with `Doubled`, and how long it waits for
+  that runs an instance, with `DoubledWorkflow`, and how long it waits for
   another version, a `Backoff`.
 - `Steps`, through which a body does its work: a step that is
   `run`, tried as `Tries` says, each try handed its
-  `Attempt` and failing as `Failure`, `pace`'s, says, and a
-  `sleep`. Where a run cannot go on it `Stop`s, as
+  `Attempt` and failing as `WorkError`, `pace`'s, says, and a
+  `sleep`. Where a run cannot go on it `StopError`s, as
   `StopKind` says.
 - `Journal`, the port a host records the steps of a run in, with
   `DynJournal` and the `Work` of a try.
@@ -41,23 +41,23 @@ What is here:
   whatever wakes the program, a timer or a scheduled job.
 
 ```rust
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
-    Attempt, Engine, Failure, Flow, InstanceId, LIFETIME, Started, Status, Steps, Stop, Tries,
-    Workflow, WorkflowName, Workflows,
+    Attempt, Engine, WorkError, Flow, InstanceId, LIFETIME, STANDARD_TRIES, Started, Status, Steps,
+    StopError, Workflow, WorkflowName, Workflows,
 };
 
 let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
 let body = |steps: Steps, order: String| async move {
     let charge = move |_: Attempt| {
         let order = order.clone();
-        async move { Ok::<String, Failure>(format!("charged {order}")) }
+        async move { Ok::<String, WorkError>(format!("charged {order}")) }
     };
-    steps.run("charge", Tries::STANDARD, charge).await?;
-    Ok::<(), Stop>(())
+    steps.run("charge", STANDARD_TRIES, charge).await?;
+    Ok::<(), StopError>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
-let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
 let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
 
 let id = InstanceId::new("o-1")?;
@@ -88,7 +88,7 @@ beside it is recorded, so a charge that was made has its record. The body may
 take a step for the failure, a refund say. No sleep is waited for: a body that
 returns lets go of the branches it was handed no stop of.
 
-A step that sleeps or cannot be read answers a `Stop`, and no step begins
+A step that sleeps or cannot be read answers a `StopError`, and no step begins
 after. An instance ends, by a value or a failure, only in a run in which the
 body was handed none. So a charge that waits is not refunded, and a refund
 that is to be tried again is made before the instance fails.
@@ -99,8 +99,8 @@ same order on every run.
 A step whose work fails in a way that may pass is tried again after
 `lunarlight-backoff`'s doubling wait, spread at random, or after the
 wait its failure names, by the rule `pace`'s
-`Failure::decide` holds for a
-queue's message as well.
+`Tries::decide` holds for a queue's
+message as well.
 
 Each try is a step of its own, and so is each wait, so a restart between
 two tries waits the rest of the wait and no more.
@@ -135,7 +135,7 @@ reads it may be live already.
 
 A sentence says at each pass which instance waits, for what, and on which
 pass. An instance no version is ever to go on with is ended by one that
-reads it, or has its workflow, and whose body answers `Stop::failed`.
+reads it, or has its workflow, and whose body answers `StopError::failed`.
 
 The passes are counted from the first again once a version read the
 instance: `Engine` keeps them in the instance's record, and another host
@@ -184,6 +184,10 @@ runs them over `Engine`: natively, on Spin and on AWS Lambda, each
 over the `Kv` its host gives, from a job that calls
 `Engine::run_due`.
 
+One pass runs every instance that is due, unless `Engine::most_runs` says
+how many of each workflow at most: for a host that ends a run after a
+while. Those left are due still, and the next pass runs them.
+
 Each instance is run by one runner at a time, under its lease, so the
 copies of an application that run the job together share the work
 between them.
@@ -192,6 +196,24 @@ A run reads what the steps before it recorded, so the store is one that is
 `Current`: over one that answers what was there before the last write, a
 step that was done would be done again. A Fastly KV store is none, and does
 not compile here.
+
+`Engine` keeps an instance's input and why it failed in one value of its
+store. It refuses an input that leaves less than 512 bytes of the store's
+largest value, as `InstanceErrorKind::Unfit`, and cuts the reason to what is
+left, of the 2048 characters a `StopError` keeps.
+
+An instance started before with less room keeps why it failed, and its input
+is let go of where the two do not fit: no run reads the input of one that
+failed.
+
+A step's value larger than the store holds, or that the store refuses, fails
+its instance, with a reason that says so: the step's work is done, and is
+not done again. So it is where the store names no largest value, as Spin's
+and Fastly's.
+
+Where the store refuses the short record of that failure too, the instance
+fails in the same run. The work is done again only where the body goes on
+from that failure and sleeps, or the store keeps no end of the instance.
 
 The engine keeps every key below `lunarlight-workflow`, and reads no
 other. Instances kept below another first part are brought there before

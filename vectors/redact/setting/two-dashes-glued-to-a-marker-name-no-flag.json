@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/two-dashes-glued-to-a-marker-name-no-flag",
+  "input": {
+    "text": "token=[REDACTED]--'a' more"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED]' more",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

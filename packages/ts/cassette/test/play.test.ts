@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 
 import { segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
@@ -154,12 +154,35 @@ test('a name and a time are written where that was asked for', async () => {
     expect(longer.cassette().exchanges[0]?.request.url).toBe(`${NOTES}?[REDACTED:LONG]`);
 });
 
-test('a time that goes back or past what 32 bits hold is no latency', async () => {
+test('why no connection was made is recorded and played back', async () => {
+    for (const [why, kept] of [
+        ['timed_out', 'timed_out'],
+        ['untrusted', 'untrusted'],
+        ['other', undefined],
+        ['unresolved', undefined],
+    ] as const) {
+        const down = Object.assign(new Error('down'), { kind: 'unconnected', unconnected: why });
+        const recorder = new Recorder(scripted(down), stopped());
+        await expect(recorder.fetch(NOTES)).rejects.toBe(down);
+        const made = recorder.cassette();
+        expect(made.exchanges[0]?.unconnected, why).toBe(kept);
+        expect(made.toJson().includes('"unconnected": '), why).toBe(kept !== undefined);
+        const replay = new Replay(made);
+        await expect(replay.fetch(NOTES)).rejects.toMatchObject({
+            kind: 'unconnected',
+            unconnected: kept ?? 'other',
+        });
+        replay.finish();
+    }
+    expect(new Unanswered('broken', 'cut off').unconnected).toBeUndefined();
+});
+
+test('a time that goes back is none, and one past what 32 bits hold the longest', async () => {
     for (const [step, latency] of [
         [-5, 0],
         [0, 0],
         [0xffff_ffff, 0xffff_ffff],
-        [0x1_0000_0000, 0],
+        [0x1_0000_0000, 0xffff_ffff],
     ] as const) {
         const clock = stopped();
         const moving: typeof fetch = async () => {
@@ -198,11 +221,30 @@ test('a secret that survives is not handed over', async () => {
         }
         throw new Error('handed over');
     })();
-    expect([refusal.kind, refusal.places]).toEqual([
+    expect([refusal.kind, refusal.places.map(String)]).toEqual([
         'leak',
         ['exchange 0, in the body of the response'],
     ]);
     expect(JSON.stringify(recorder)).not.toContain(KEY);
+});
+
+test('a time the format does not write leaves the recording undated', async () => {
+    const first = Date.parse('0000-01-01T00:00:00Z');
+    const last = Date.parse('9999-12-30T22:00:00Z');
+    for (const [at, dated] of [
+        [Number.NaN, undefined],
+        [first - 1, undefined],
+        [first, first],
+        [last, last],
+        [last + 1, undefined],
+    ] as const) {
+        const clock = { now: () => new Date(at) };
+        const recorder = new Recorder(scripted(answer('ok')), clock).timing();
+        await recorder.fetch(NOTES);
+        const made = recorder.cassette();
+        expect(made.exchanges.map(({ latencyMs }) => latencyMs)).toEqual([0]);
+        expect(made.recordedAt?.getTime()).toBe(dated);
+    }
 });
 
 test('a request nobody has an answer for yet is not recorded, in the order it was made', async () => {
@@ -366,6 +408,11 @@ test('what strayed is shown without its credentials', async () => {
             '- recorded, and not asked: GET https://api.example/notes (exchange 0)\n' +
             '- recorded, and not asked: GET https://api.example/notes (exchange 1)',
     );
+    expect(strayed.lines.map(({ said }) => JSON.stringify(said))).toEqual([
+        '{"id":"cassette.strayed.unmatched","arguments":{"request":null}}',
+        '{"id":"cassette.strayed.unused","arguments":{"request":null,"exchange":0}}',
+        '{"id":"cassette.strayed.unused","arguments":{"request":null,"exchange":1}}',
+    ]);
     expect([strayed.name, strayed.unmatched, strayed.unused]).toEqual([
         'Strayed',
         ['PUT https://api.example/notes/token/[REDACTED]'],
@@ -474,6 +521,33 @@ test('a replay that repeats answers again and asks for nothing', async () => {
     expect(() => {
         strict.finish();
     }).toThrow(Strayed);
+});
+
+test('an exchange that answered is compared again only where exchanges repeat', async () => {
+    const played = async (repeating: boolean, asks: number): Promise<[string[], number]> => {
+        let compared = 0;
+        const counting = new Matching().body(() => {
+            compared += 1;
+            return true;
+        });
+        const exchanges = ['1', '2', '3'].map((body) => ({
+            request: asked(NOTES),
+            answer: answered(200, body),
+        }));
+        // A request past the last exchange is refused, and its refusal is among what is answered.
+        const replay = new Replay(new Cassette(exchanges)).matching(counting).straysAnswered();
+        const { fetch } = repeating ? replay.repeating() : replay;
+        const bodies: string[] = [];
+        for (let ask = 0; ask < asks; ask += 1) {
+            bodies.push(await fetch(NOTES).then((response) => response.text(), String));
+        }
+        replay.finish();
+        return [bodies, compared];
+    };
+    expect(await played(true, 5)).toEqual([['1', '2', '3', '3', '3'], 5]);
+    const [bodies, compared] = await played(false, 4);
+    expect([bodies.slice(0, 3), compared]).toEqual([['1', '2', '3'], 3]);
+    expect(bodies[3]).toContain('the cassette holds no answer to it');
 });
 
 /** A request with what `fetch` would send. */

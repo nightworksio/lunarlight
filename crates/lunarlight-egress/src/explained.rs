@@ -371,6 +371,12 @@ pub(crate) const fn explained_tunnel_unlisted_port() -> Sentence<'static> {
     Sentence::plain("egress.explained.tunnel.unlisted_port", "Ask for a port the policy lists, or list the port if it is meant to be reached.")
 }
 
+/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_tunnel_refused() -> Sentence<'static> {
+    Sentence::plain("egress.explained.tunnel.refused", "Ask for a host on the internet that the policy lets a tunnel reach.")
+}
+
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The code is the program's own, which says where a secret may go.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_tunnel_misdirected() -> Sentence<'static> {

@@ -1,5 +1,7 @@
 //! What each part answers at its edges, asked of the engine directly.
 
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::heights::Heights;
 
@@ -101,6 +103,10 @@ fn a_list_is_refused_where_two_rows_have_one_key() {
     assert_eq!(many.to_string(), "the list has more rows than are held");
     let empty = Error::new(Kind::Empty, None);
     assert_eq!(empty.to_string(), "the list has nothing in it");
+    assert_eq!(
+        error.said().json(),
+        r#"{"id":"parts.placed","arguments":{"what":{"id":"parts.kind.twice","arguments":{}},"place":2}}"#
+    );
 }
 
 #[test]
@@ -826,6 +832,23 @@ fn a_person_is_asked_once_and_goes_the_way_they_were_going() {
     assert!(!leaving.is_unsaved());
     assert_eq!(leaving.leave(Way::Back), Leave::Go);
     assert_eq!(leaving.answered(true), None);
+}
+
+#[test]
+fn a_question_ends_as_it_is_answered_or_as_the_person_leaves() {
+    let mut leaving = Leaving::new();
+    let stay = |ask| Leave::Stay { back: false, ask };
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
+    leaving.saved("body");
+    // The dialog is still open, and the person goes the way they were going.
+    assert_eq!(leaving.answered(true), Some(Way::Link));
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
+    leaving.saved("body");
+    assert_eq!(leaving.leave(Way::Back), Leave::Go);
+    leaving.changed("body");
+    assert_eq!(leaving.leave(Way::Link), stay(true));
 }
 
 #[test]

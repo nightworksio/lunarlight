@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/discord-bot",
+  "input": {
+    "text": "refused bot M<>TAxMjM0NTY3ODkwMTIzNDU2Nw.GaBcDe.x9<>abcdefghijklmnopqrstuvwxyz01 at login"
+  },
+  "expect": {
+    "ok": {
+      "text": "refused bot [REDACTED] at login",
+      "report": {
+        "shape:discord_bot": 1
+      }
+    }
+  }
+}

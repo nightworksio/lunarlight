@@ -111,3 +111,18 @@ fn each_marker_is_as_long_as_it_is_written() {
     places.read(&[mark(0..16, true)], 16, |_| 3);
     assert_eq!(taken(&places), [(0, 9)]);
 }
+
+#[test]
+fn what_is_kept_is_placed_in_the_text_as_it_was_given() {
+    // `ab secret cd`, of which `secret cd` is written, as `[X] cd`, then
+    // that read as `[X] [X]`, and of that, what is after the first marker.
+    let mut places = Places::new(12);
+    places.after(3);
+    places.read(&[mark(0..6, true)], 9, |_| 3);
+    assert_eq!(places.kept().collect::<Vec<_>>(), [(&(3..6), &(9..12))]);
+    places.read(&[mark(0..3, false), mark(4..6, true)], 6, |_| 3);
+    assert_eq!(places.kept().collect::<Vec<_>>(), [(&(3..4), &(9..10))]);
+    places.after(3);
+    assert_eq!(places.kept().collect::<Vec<_>>(), [(&(0..1), &(9..10))]);
+    assert_eq!(places.taken(), [(10..12, 2)]);
+}

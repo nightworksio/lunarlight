@@ -18,11 +18,14 @@ struct Host {
 }
 
 impl Infer for Host {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send {
+    fn infer(
+        &self,
+        inference: &Inference,
+    ) -> impl Future<Output = Result<Answer, InferError>> + Send {
         ready(if inference.provider() == self.provider {
             inference.read(self.answered)
         } else {
-            Err(Error::new(Kind::Unsupported))
+            Err(InferError::new(Kind::Unsupported))
         })
     }
 }
@@ -39,7 +42,7 @@ fn inference(api: &Api) -> Inference {
 
 /// What the model of `host` answers to `inference`, as code generic over
 /// the port asks it.
-fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, Error> {
+fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, InferError> {
     answered(host.infer(inference)).unwrap()
 }
 

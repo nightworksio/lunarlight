@@ -42,12 +42,16 @@ function labDeployment(found: Members, creator: Account | undefined): Deployment
     const said = text(found, 'status');
     const page = maybeText(found, 'commit_url');
     const sha = page?.slice(page.lastIndexOf('/') + 1);
+    const tier = given(maybeText(found, 'environment_tier'));
     return Deployment.of({
         id: number(found, 'deployment_id'),
         environment: text(found, 'environment'),
-        production: maybeText(found, 'environment_tier') === PRODUCTION,
+        production: tier === PRODUCTION,
+        tier,
         reference: given(maybeText(found, 'ref')),
         sha: sha !== undefined && fullSha(sha) ? sha : undefined,
+        shortSha: given(maybeText(found, 'short_sha')),
+        commitTitle: given(maybeText(found, 'commit_title')),
         task: undefined,
         description: undefined,
         creator,

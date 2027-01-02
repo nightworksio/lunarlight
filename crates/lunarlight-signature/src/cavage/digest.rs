@@ -6,7 +6,7 @@
 
 use lunarlight_encoding::{decode_base64, encode_base64};
 
-pub use crate::digest::{Hash, Unnamed};
+pub use crate::digest::{DigestError, Hash};
 
 /// The header the digest travels in.
 pub const DIGEST: &str = "digest";
@@ -31,31 +31,31 @@ pub fn field(hash: Hash, body: &[u8]) -> String {
 ///
 /// # Errors
 ///
-/// Why it does not, as [`Unnamed`] says: the first digest that differs is
+/// Why it does not, as [`DigestError`] says: the first digest that differs is
 /// named.
-pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, Unnamed> {
+pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, DigestError> {
     if field.len() > most {
-        return Err(Unnamed::TooLong { most });
+        return Err(DigestError::TooLong { most });
     }
     let mut checked = None;
     for entry in field.split(',') {
         let (algorithm, written) = entry
             .trim_matches([' ', '\t'])
             .split_once('=')
-            .ok_or(Unnamed::Malformed)?;
+            .ok_or(DigestError::Malformed)?;
         let Some(hash) = [Hash::Sha256, Hash::Sha512]
             .into_iter()
             .find(|hash| algorithm.eq_ignore_ascii_case(hash.key()))
         else {
             continue;
         };
-        let written = decode_base64(written).ok_or(Unnamed::Malformed)?;
+        let written = decode_base64(written).ok_or(DigestError::Malformed)?;
         if written != hash.digest(body) {
-            return Err(Unnamed::Mismatch { hash });
+            return Err(DigestError::Mismatch { hash });
         }
         checked = checked.or(Some(hash));
     }
-    checked.ok_or(Unnamed::Unknown)
+    checked.ok_or(DigestError::Unknown)
 }
 
 #[cfg(test)]

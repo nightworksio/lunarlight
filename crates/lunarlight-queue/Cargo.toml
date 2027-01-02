@@ -8,10 +8,12 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["queue", "jobs", "retry", "outbox", "messages"]
+categories = ["asynchronous", "database"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`, a
-# handler's `Failure` among them. Off by default, so that taking this crate
+# handler's `WorkError` among them. Off by default, so that taking this crate
 # never brings in the error model.
 problem = [
     "dep:lunarlight-problem",
@@ -32,7 +34,8 @@ lunarlight-cloudevents.workspace = true
 # systems may be the same.
 lunarlight-crypto.workspace = true
 lunarlight-encoding.workspace = true
-# The idempotency key a drawn id is written as, a version 4 UUID.
+# The idempotency key a drawn id is written as, a version 4 UUID, and the
+# context of the span a message is sent from.
 lunarlight-http.workspace = true
 # A message written as JSON and read back.
 lunarlight-json.workspace = true
@@ -41,7 +44,8 @@ lunarlight-json.workspace = true
 lunarlight-pace.workspace = true
 # The boxed future a consumer of any type of message answers.
 lunarlight-port.workspace = true
-# The kind of an aside found by the word a dead letter keeps.
+# The kind of an aside found by the word a dead letter keeps, and the check
+# a queue's name and a message's id are held to.
 lunarlight-named.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
@@ -50,11 +54,9 @@ lunarlight-rand.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # A reason kept with every credential in it withheld.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 # The table a queue is kept in, and the marks of work done.
 lunarlight-store.workspace = true
-# The context of the span a message is sent from.
-lunarlight-trace.workspace = true
 
 [dev-dependencies]
 # What a real database keeps of the table's statements, which no fake of
@@ -74,3 +76,6 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

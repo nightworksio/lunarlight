@@ -1,7 +1,7 @@
 // The pieces RFC 9110 builds a field's grammar from (section 5.6): tokens and quoted strings, read
 // the same way for every field made of them, as the Rust crate's `field` module reads them.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 
 /** A token (section 5.6.2), from where it is asked for. */
 const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
@@ -11,6 +11,15 @@ export function tokenAt(text: string, at: number): readonly [string, number] | u
     TOKEN.lastIndex = at;
     const found = TOKEN.exec(text)?.[0];
     return found === undefined ? undefined : [found, at + found.length];
+}
+
+/** Where the spaces and tabs from `at` of `text` end. */
+export function blanksPast(text: string, at: number): number {
+    let end = at;
+    while (text[end] === ' ' || text[end] === '\t') {
+        end += 1;
+    }
+    return end;
 }
 
 /** Whether `text` is a token, whole. */

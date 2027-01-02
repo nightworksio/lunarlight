@@ -102,7 +102,11 @@ pub enum Kind {
     /// The ceremony ran in a frame of another origin, which the relying
     /// party does not allow.
     CrossOrigin,
-    /// The page the frame ran in is not one of the configured top origins.
+    /// The browser does not name the page the frame ran in, and the
+    /// relying party does not take that ([`UnnamedTop`]), or the page is
+    /// not one of the configured top origins.
+    ///
+    /// [`UnnamedTop`]: crate::UnnamedTop
     TopOrigin,
     /// The attestation object is not a CBOR map of `fmt`, `attStmt` and
     /// `authData`, each of its type, and nothing else.
@@ -519,7 +523,7 @@ impl Error {
             Some(Cause::Chain(error)) => error,
             None => return said,
         };
-        messages::because(&said, reason).into_owned()
+        lunarlight_said::joined::because_withheld(&said, reason).into_owned()
     }
 }
 

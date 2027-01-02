@@ -29,6 +29,29 @@ private func reading<Answer>(_ work: () throws -> Answer) throws -> Answer {
     }
 }
 
+/// A cassette a credential is still in, by the places it is at, each named
+/// without the credential.
+public struct Leak: Refusal, Equatable {
+    /// `leak`.
+    public let kind: String
+    public let message: String
+    /// Where each credential is, such as `exchange 0, in the URL`.
+    public let places: [String]
+    public let said: JSON?
+}
+
+/// What `work` answers, a cassette the engine refuses for a credential
+/// still in it as a ``Leak``.
+func scrubbing<Answer>(_ work: () throws -> Answer) throws -> Answer {
+    do {
+        return try work()
+    } catch let said as EngineError where said.kind == "leak" {
+        throw Leak(
+            kind: said.kind, message: said.message, places: try said.detail.needed("places", \.asTexts),
+            said: said.said)
+    }
+}
+
 /// What `work` answers, a request the engine says went unanswered as
 /// ``Unanswered``.
 func sending<Answer>(_ work: () throws -> Answer) throws -> Answer {
@@ -73,7 +96,8 @@ public struct Cassette: Sendable, CustomStringConvertible {
     /// "response", "latency_ms" }] }`.
     ///
     /// An exchange that went unanswered has `failure` in place of its
-    /// response. A body is `{ "text", "scrubbed" }`, `{ "base64", "scrubbed" }`
+    /// response, and beside an `unconnected` one `unconnected`, why no
+    /// connection was made, where the file says. A body is `{ "text", "scrubbed" }`, `{ "base64", "scrubbed" }`
     /// where it is not UTF-8, or `{ "omitted": "too_long" | "secret" }`, and
     /// what the file does not hold is null.
     public func exchanges() throws -> JSON { try engine.json(of: handle, lunarlight_cassette_exchanges) }
@@ -89,18 +113,20 @@ public struct Cassette: Sendable, CustomStringConvertible {
     /// The cassette, scrubbed by `scrub`: for one that was recorded
     /// elsewhere, or before these rules.
     ///
-    /// - Throws: ``EngineError``: of kind `leak`, whose detail names the
-    ///   places, where a credential is still in it, and of their own kind for
-    ///   rules that make no redactor.
+    /// - Throws: ``Leak`` where a credential is still in it, and
+    ///   ``EngineError`` of their own kind for rules that make no redactor.
     public func scrubbed(_ scrub: Scrub) throws -> Cassette {
         var secrets: [Secret] = []
         let given = scrub.written(into: &secrets).bytes
         let credentials = secrets.credentials
         return Cassette(
-            try engine.made(handle, freedBy: lunarlight_cassette_free) { frame in
-                lunarlight_cassette_scrubbed(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.handle,
-                    &frame.failure)
+            try scrubbing {
+                try engine.made(handle, freedBy: lunarlight_cassette_free) { frame in
+                    let listed = try frame.lend(credentials)
+                    return lunarlight_cassette_scrubbed(
+                        frame.lend(handle), given, given.count, listed.start, listed.count, &frame.handle,
+                        &frame.failure)
+                }
             })
     }
 

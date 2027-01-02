@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/additionalProperties/additionalproperties-with-null-valued-instance-properties",
+  "input": {
+    "description": "additionalProperties with null valued instance properties",
+    "schema": "{\"additionalProperties\": {\"type\": \"null\"}}",
+    "tests": [
+      {
+        "description": "allows null values",
+        "data": "{\"foo\": null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

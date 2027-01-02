@@ -11,13 +11,15 @@ mod service {
     use std::error::Error;
 
     use fastly::ConfigStore;
+    use lunarlight_clock::SystemClock;
     use lunarlight_egress::{Outward, Policy};
     use lunarlight_moth::{App, conformance};
     use lunarlight_moth_fastly::egress;
     use lunarlight_moth_fastly::files::{Bucket, Credentials, S3Files, S3Objects};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-    use lunarlight_moth_fastly::{SystemClock, SystemRandom, serve};
+    use lunarlight_moth_fastly::serve;
     use lunarlight_moth_files::conformance::serving;
+    use lunarlight_rand::SystemRandom;
     use lunarlight_secret::Secret;
     use lunarlight_store::{Limiter, Once};
 

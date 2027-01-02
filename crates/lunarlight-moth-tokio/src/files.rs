@@ -1,35 +1,39 @@
 //! Files below a directory of the machine, the disk's wait kept off the
 //! threads that answer requests.
 
-use std::future::Future;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
 use std::sync::Arc;
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::task::Poll;
 use std::time::SystemTime;
 
 use lunarlight_files::{
     Below, Cursor, DynOpened, DynStaged, Entry, Files, FilesError, FilesErrorKind, Kept, Opened,
-    OpenedFiles, Place, Staged, StagedFiles, Version, Walk, Walked,
+    OpenedFiles, PassingRule, Place, Staged, StagedFiles, Version, Walk, Walked,
 };
-use lunarlight_files_std::{Directory, OpenedFile, StagedFile};
+use lunarlight_files_std::{OpenedFile, StagedFile, StdFiles};
 use tokio::runtime::Handle;
+use tokio::sync::mpsc::unbounded_channel;
 
 /// Files below a directory of the machine, behind the kit's files port,
 /// each call done on one of tokio's threads for blocking work.
 ///
-/// `lunarlight-files-std`'s [`Directory`] does its work on the thread that
+/// `lunarlight-files-std`'s [`StdFiles`] does its work on the thread that
 /// asks, and a disk may keep it waiting: on a thread that answers requests,
 /// every request on it would wait as well. Each call here is handed to
 /// tokio's threads for blocking work instead, and its future answers once
 /// it is done. A call whose thread panicked is refused, naming the path.
 #[derive(Debug, Clone)]
 pub struct TokioFiles {
-    directory: Arc<Directory>,
+    directory: Arc<StdFiles>,
 }
 
 impl TokioFiles {
     /// The files of `directory`, each call done on tokio's threads for
     /// blocking work.
     #[must_use]
-    pub fn new(directory: Directory) -> Self {
+    pub fn new(directory: StdFiles) -> Self {
         Self {
             directory: Arc::new(directory),
         }
@@ -37,18 +41,18 @@ impl TokioFiles {
 
     /// The same, its hidden files saying that `writer` wrote them, and a sweep
     /// taking away what `writer` left and no other program: see
-    /// [`Directory::writing_as`].
+    /// [`StdFiles::writing_as`].
     ///
     /// # Errors
     ///
-    /// As [`Directory::writing_as`] says.
+    /// As [`StdFiles::writing_as`] says.
     pub fn writing_as(self, writer: &str) -> Result<Self, FilesError> {
         let directory = Arc::unwrap_or_clone(self.directory);
         Ok(Self::new(directory.writing_as(writer)?))
     }
 
     /// The same, a sweep taking away what any program left: see
-    /// [`Directory::sweeping_every_writer`].
+    /// [`StdFiles::sweeping_every_writer`].
     #[must_use]
     pub fn sweeping_every_writer(self) -> Self {
         Self::new(Arc::unwrap_or_clone(self.directory).sweeping_every_writer())
@@ -56,7 +60,7 @@ impl TokioFiles {
 
     /// The directory the files are below.
     #[must_use]
-    pub fn directory(&self) -> &Directory {
+    pub fn directory(&self) -> &StdFiles {
         &self.directory
     }
 }
@@ -196,18 +200,44 @@ impl Files for TokioFiles {
             Place::Below(below) => Some(below.clone()),
         };
         let after = after.clone();
-        // The walk borrows the names it passes over, and the thread that
-        // does it outlives the borrow: it is handed its own.
+        // The walk borrows the names it passes over and its caller's rule,
+        // and the thread that does it outlives the borrow. It is handed
+        // names of its own, and asks the future, which holds the rule, about
+        // each directory.
         let passed: Vec<String> = walk
             .passed_over()
             .iter()
             .map(|&name| name.to_owned())
             .collect();
-        let bounds = walk.passing_over(&[]);
-        blocking_at(place, move |place| {
+        let rule = walk.passed_over_by();
+        let named = rule.map(|rule| rule.name().to_owned());
+        let bounds = walk.passing_over_none();
+        let (ask, mut asked) = unbounded_channel::<(String, SyncSender<bool>)>();
+        let paged = blocking_at(place, move |place| {
             let passed: Vec<&str> = passed.iter().map(String::as_str).collect();
-            files.walk_blocking(place, bounds.passing_over(&passed), &after)
-        })
+            // Nobody waits for the walk once its future is gone: it is over
+            // soonest where it goes into nothing more.
+            let by_rule = |name: &str| {
+                let (answer, told) = sync_channel(1);
+                ask.send((name.to_owned(), answer)).is_err() || told.recv().unwrap_or(true)
+            };
+            let walk = bounds.passing_over(&passed);
+            let walk = named.as_deref().map_or(walk, |name| {
+                walk.passing_over_by(PassingRule::new(name, &by_rule))
+            });
+            files.walk_blocking(place, walk, &after)
+        });
+        async move {
+            let mut paged = pin!(paged);
+            poll_fn(|context| {
+                while let Poll::Ready(Some((name, answer))) = asked.poll_recv(context) {
+                    let passed = rule.is_some_and(|rule| rule.passes_over(&name));
+                    answer.send(passed).ok();
+                }
+                paged.as_mut().poll(context)
+            })
+            .await
+        }
     }
 
     fn modified(

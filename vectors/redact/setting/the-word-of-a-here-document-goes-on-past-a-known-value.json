@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/the-word-of-a-here-document-goes-on-past-a-known-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "token=<<\"EOtwo\nab<<EO"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<\"[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

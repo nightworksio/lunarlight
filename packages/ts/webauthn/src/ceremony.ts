@@ -13,8 +13,7 @@ import {
     type Random,
     secondsOf,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
-import { base64url } from '@nightworksio/lunarlight-crypto';
+} from '@nightworksio/lunarlight-shared';
 
 import {
     CHALLENGE_LENGTH,
@@ -32,6 +31,8 @@ import { refuse } from './error.ts';
 import { JsonObject } from './object.ts';
 import type { CredentialRecord } from './record.ts';
 import { type Settings, wantsChains } from './settings.ts';
+import { ceremonyOf, handed } from './wasm.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * What a passkey is registered for: the user's handle, at most {@link MOST_USER_BYTES} random
@@ -128,6 +129,12 @@ export class Ceremony {
      * an integer, written with no fraction and no exponent, of a second a timestamp holds.
      */
     static fromJson(json: string | Uint8Array): Ceremony {
+        const asked = handed();
+        return Ceremony.read(asked === undefined ? json : ceremonyOf(asked, json));
+    }
+
+    /** The same by the package's own code, which reads what the module answers. @internal */
+    static read(json: string | Uint8Array): Ceremony {
         return read(typeof json === 'string' ? utf8(json) : json);
     }
 

@@ -137,8 +137,8 @@ export class ProtectedResource {
      * with is the client's to say, and what such a server says of itself is read with
      * {@link Metadata.read}. `signed_metadata` is passed over, as section 2.2 allows.
      *
-     * It throws `busy`, `refused` and `too_large` as {@link Token.read} answers them; `malformed`
-     * where it is not one JSON object, each member once, of the types RFC 9728 gives them;
+     * It throws `rate_limited`, `busy`, `refused` and `too_large` as {@link Token.read} answers them;
+     * `malformed` where it is not one JSON object, each member once, of the types RFC 9728 gives them;
      * `wrong_resource` where it names no API or another; and `bad_url` where an authorization server
      * is not an issuer a credential may be sent to, naming the member.
      */

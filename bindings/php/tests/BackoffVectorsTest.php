@@ -161,14 +161,21 @@ final class BackoffVectorsTest extends VectorsTestCase
         $steps = [];
         foreach ($input->objects('steps') as $step) {
             $event = $step->text('event');
-            $cost = $step->number('cost');
             if ($event === 'give_back') {
-                $bucket = $bucket->giveBack($rate, $cost);
+                $bucket = $bucket->giveBack($rate, $step->number('cost'));
                 $steps[] = ['bucket' => $bucket];
 
                 continue;
             }
             $clock = self::at($step->number('at_ms'));
+            if ($event === 'turn') {
+                $turn = $bucket->turn($rate, $clock);
+                $bucket = $turn->bucket;
+                $steps[] = ['turn' => ['wait_ms' => $turn->wait], 'bucket' => $bucket];
+
+                continue;
+            }
+            $cost = $step->number('cost');
             $taken = match ($event) {
                 'take' => $bucket->take($rate, $clock, $cost),
                 'peek' => $bucket->peek($rate, $clock, $cost),

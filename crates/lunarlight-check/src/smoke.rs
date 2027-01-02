@@ -4,7 +4,7 @@
 use lunarlight_doctor::{Finding, Report};
 
 use crate::checks::{Tool, checked, commanded, failed, missing};
-use crate::{Manifest, Tools};
+use crate::{Manifest, Tools, words};
 
 /// The name a smoke report goes by, which titles its annotations.
 pub const NAME: &str = "lunarlight-check smoke";
@@ -25,41 +25,41 @@ pub struct Smoke {
 const TYPOS: Tool = Tool {
     name: "typos",
     version: &["typos", "--version"],
-    title: "Spelling",
-    holds: "typos finds no misspelling",
-    broken: "typos finds a misspelling",
-    means: "a word is misspelt, or typos was not taught a word it does not know",
-    todo: "correct the word, or teach it to typos in its configuration",
+    title: words::typos_title,
+    holds: words::typos_holds,
+    broken: words::typos_broken,
+    means: words::typos_means,
+    todo: words::typos_todo,
 };
 
 const ACTIONLINT: Tool = Tool {
     name: "actionlint",
     version: &["actionlint", "--version"],
-    title: "Workflows",
-    holds: "actionlint finds every workflow sound",
-    broken: "actionlint finds a fault in a workflow",
-    means: "a workflow fails or misbehaves where actionlint says",
-    todo: "fix what actionlint names",
+    title: words::actionlint_title,
+    holds: words::actionlint_holds,
+    broken: words::actionlint_broken,
+    means: words::actionlint_means,
+    todo: words::actionlint_todo,
 };
 
 const ZIZMOR: Tool = Tool {
     name: "zizmor",
     version: &["zizmor", "--version"],
-    title: "Workflow security",
-    holds: "zizmor finds no weakness in the workflows",
-    broken: "zizmor finds a weakness in a workflow",
-    means: "a workflow can be turned against the repository where zizmor says",
-    todo: "fix what zizmor names, or say beside it in the workflow why it is none",
+    title: words::zizmor_title,
+    holds: words::zizmor_holds,
+    broken: words::zizmor_broken,
+    means: words::zizmor_means,
+    todo: words::zizmor_todo,
 };
 
 const SHELLCHECK: Tool = Tool {
     name: "shellcheck",
     version: &["shellcheck", "--version"],
-    title: "Scripts",
-    holds: "shellcheck finds every script git tracks sound",
-    broken: "shellcheck finds a fault in a script",
-    means: "a script misbehaves where shellcheck says",
-    todo: "fix what shellcheck names",
+    title: words::shellcheck_title,
+    holds: words::shellcheck_holds,
+    broken: words::shellcheck_broken,
+    means: words::shellcheck_means,
+    todo: words::shellcheck_todo,
 };
 
 /// The smoke tier over the project `tools` run in: each check `smoke` asks
@@ -70,7 +70,11 @@ pub fn smoke(tools: &Tools, manifest: &Manifest, smoke: &Smoke) -> Report {
     let mut report = Report::new(NAME);
     let none: [&str; 0] = [];
     if smoke.typos {
-        report.push(TYPOS.name, TYPOS.title, own(tools, manifest, &TYPOS, &none));
+        report.push(
+            TYPOS.name,
+            (TYPOS.title)(),
+            own(tools, manifest, &TYPOS, &none),
+        );
     }
     if smoke.workflows {
         // actionlint and zizmor read GitHub's workflows, and a project of
@@ -80,12 +84,20 @@ pub fn smoke(tools: &Tools, manifest: &Manifest, smoke: &Smoke) -> Report {
             if workflows {
                 own(tools, manifest, tool, arguments)
             } else {
-                Finding::skip("the project has no .github/workflows for it to read")
+                Finding::skip(words::workflows_none())
             }
         };
-        report.push(ACTIONLINT.name, ACTIONLINT.title, read(&ACTIONLINT, &none));
-        report.push(ZIZMOR.name, ZIZMOR.title, read(&ZIZMOR, &["."]));
-        report.push(SHELLCHECK.name, SHELLCHECK.title, scripts(tools, manifest));
+        report.push(
+            ACTIONLINT.name,
+            (ACTIONLINT.title)(),
+            read(&ACTIONLINT, &none),
+        );
+        report.push(ZIZMOR.name, (ZIZMOR.title)(), read(&ZIZMOR, &["."]));
+        report.push(
+            SHELLCHECK.name,
+            (SHELLCHECK.title)(),
+            scripts(tools, manifest),
+        );
     }
     for command in &smoke.commands {
         report.push("command", command.as_str(), commanded(tools, command, &[]));
@@ -100,29 +112,25 @@ fn own(tools: &Tools, manifest: &Manifest, tool: &Tool, arguments: &[&str]) -> F
 
 /// What shellcheck finds over every script git tracks.
 fn scripts(tools: &Tools, manifest: &Manifest) -> Finding {
-    match tools.run("git", &["ls-files", "-z", "*.sh"]) {
-        None => missing("git", SHELLCHECK.title),
-        Some(ran) if !ran.passed() => failed(
+    let Some(ran) = tools.run("git", &["ls-files", "-z", "*.sh"]) else {
+        return missing("git", &(SHELLCHECK.title)());
+    };
+    // The names alone, without a warning git writes to its standard error
+    // beside them.
+    let Some(listed) = ran.answer() else {
+        return failed(
             Finding::fail(
-                "git cannot list the scripts it tracks",
-                "the scripts are not checked",
-                "run the check in a git repository",
+                words::scripts_unlisted_what(),
+                words::scripts_unlisted_means(),
+                words::repository_todo(),
             ),
             &ran,
-        ),
-        Some(ran) => {
-            // The names alone, without a warning git writes to its standard
-            // error beside them.
-            let files: Vec<&str> = ran
-                .stdout()
-                .split('\0')
-                .filter(|file| !file.is_empty())
-                .collect();
-            if files.is_empty() {
-                Finding::skip("git tracks no script")
-            } else {
-                own(tools, manifest, &SHELLCHECK, &files)
-            }
-        }
+        );
+    };
+    let files: Vec<&str> = listed.split('\0').filter(|file| !file.is_empty()).collect();
+    if files.is_empty() {
+        Finding::skip(words::scripts_none())
+    } else {
+        own(tools, manifest, &SHELLCHECK, &files)
     }
 }

@@ -1,0 +1,59 @@
+{
+  "component": "redact",
+  "case": "setting/the-login-of-a-flag-goes-on-to-the-quote-that-closes-it-in-pieces",
+  "input": {
+    "pieces": [
+      "cur",
+      "l -u ",
+      "\"n",
+      "ame:",
+      "one",
+      "\n two",
+      "\" ",
+      "http",
+      "s:/",
+      "/show",
+      "n\n",
+      "mysq",
+      "l -",
+      "p\"one",
+      "\nt",
+      "wo\" ",
+      "sho",
+      "wn\nss",
+      "hp",
+      "ass ",
+      "-p ",
+      "'\none",
+      "' ",
+      "ssh ",
+      "sho",
+      "wn\ncu",
+      "rl",
+      " --u",
+      "ser",
+      " \"nam",
+      "e\n",
+      ":one",
+      "\" h",
+      "ttps:",
+      "//",
+      "show",
+      "n\ns",
+      "ort -",
+      "u ",
+      "\"sho",
+      "wn\n",
+      "shown",
+      "\""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "curl -u [REDACTED]\n [REDACTED]\nmysql -p[REDACTED]\n[REDACTED]\nsshpass -p [REDACTED]\n[REDACTED]\ncurl --user [REDACTED]\n[REDACTED]\nsort -u \"shown\nshown\"",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { KINDS } from '../src/error.ts';
+import { KINDS, says } from '../src/error.ts';
 import { CHOOSING, NO_TEXT } from '../src/field.ts';
 import {
     type Answer,
@@ -97,7 +97,7 @@ test('each table is the crate’s', () => {
         HELD,
         INPUTS,
         KEEPERS,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         MODIFIERS,
         MOST_SHORTCUTS,
         MOST_STROKES,

@@ -1,109 +1,17 @@
 //! A post that was not cut, its request not written, or its message not
 //! posted, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind};
-
-/// What it means that the post or the target was refused before anything
-/// was sent: the vendor was asked nothing.
-const UNASKED: &str = "Nothing was sent to the chat.";
-
-/// What it means that the vendor was asked and did not take the message:
-/// no one reads it.
-const UNPOSTED: &str = "The chat did not take the message, and no one reads it.";
-
-/// What it means that a delivery was not read: nothing it asks is done.
-const UNHEARD: &str = "Nothing it asks is done, and no answer is sent.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.reason() {
-            Kind::NoTitle | Kind::BadLink | Kind::BadMarker => (
-                "The post's title, its link or its marker is not one a chat shows.",
-                UNASKED,
-                "Give the post a title, a link that is https:// or http:// with its address percent-encoded, and a marker, and a name to mark under, of lower-case letters and digits.",
-            ),
-            Kind::BadMention | Kind::TooManyMentions => (
-                "The post mentions someone the chat cannot mention.",
-                UNASKED,
-                "Name each person or group by the chat's own id for them, a group only on Slack and Discord, no one on Mastodon, and at most 100 of them.",
-            ),
-            // A token is refused as every component refuses a credential.
-            Kind::BadToken => Credential::EXPLAINED,
-            Kind::BadUrl
-            | Kind::BadPlace
-            | Kind::BadLanguage
-            | Kind::BadPriority
-            | Kind::BadTag
-            | Kind::BadCommand => (
-                "The webhook, the API, the channel, the room, the language, the priority, the tag or the command is not one a request is written for.",
-                UNASKED,
-                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, a priority and tags the chat takes, and a command's prefix as one word.",
-            ),
-            Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
-                "The message is asked for out of its thread.",
-                UNASKED,
-                "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, give a Matrix post a key, and write each Discord id as Discord writes one.",
-            ),
-            Kind::BadProfile => (
-                "The post's profile does not write the chat's markup safely.",
-                UNASKED,
-                "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code.",
-            ),
-            Kind::Markdown => (
-                "The post's Markdown cannot be read.",
-                UNASKED,
-                "Write the text as Markdown the reader takes, by the reason the error names.",
-            ),
-            Kind::TooNarrow | Kind::TooManyParts => (
-                "The post does not fit the messages the chat takes.",
-                UNASKED,
-                "Shorten the title, the link or the text, or raise the limits where the chat takes more.",
-            ),
-            Kind::RateLimited | Kind::Down => (
-                "The chat asks to be asked again later.",
-                UNPOSTED,
-                "Send the message again once the wait it asked for has passed.",
-            ),
-            Kind::AuthFailed => (
-                "The chat did not take the credential, or it may not post there.",
-                UNPOSTED,
-                "Give a token or a webhook the chat issued, allowed to post where the post goes.",
-            ),
-            Kind::Gone => (
-                "The webhook or the channel is gone.",
-                UNPOSTED,
-                "Stop posting to it, and give the webhook or the channel that takes its place.",
-            ),
-            Kind::TooLarge => (
-                "The chat answered that the message is larger than it takes.",
-                UNPOSTED,
-                "Lower the limits the post is cut to, since the chat takes less than they say.",
-            ),
-            Kind::Refused => (
-                "The chat refused the request.",
-                UNPOSTED,
-                "Read the chat's code for the refusal, and change the request or the target.",
-            ),
-            Kind::BadButton | Kind::TooManyButtons => (
-                "A button is not one the chat shows.",
-                UNASKED,
-                "Give each button a label and a link or an id the chat takes, and a message no more buttons than the chat shows.",
-            ),
-            Kind::BadName | Kind::TooManyChoices => (
-                "A name or a list of choices is not one the chat takes.",
-                UNASKED,
-                "Name each thread, command, option and role as the chat names one, each once, describe each command and option within the chat's bounds, and offer no more choices, options or commands than it takes.",
-            ),
-            Kind::Unvouched | Kind::Unread => (
-                "What came in is not a command or a press its chat vouched for.",
-                UNHEARD,
-                "Answer it with a refusal, and check the key, the signing secret or the token it is checked with is the chat's own.",
-            ),
-        };
-        let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
+        let kind = self.reason();
+        let (what, todo) = told(kind);
+        let problem = Problem::saying(code, &what, &means(kind), &todo).detailed(self);
         match self.retry_after() {
             Some(wait) => problem.with_retry_after(wait),
             None => problem,
@@ -111,10 +19,123 @@ impl Explain for Error {
     }
 }
 
+/// What a refusal of `kind` means for the post or the delivery.
+fn means(kind: Kind) -> Sentence<'static> {
+    match kind {
+        Kind::BadToken => Credential::explained().1,
+        // The vendor was asked and did not take the message: no one reads it.
+        Kind::RateLimited
+        | Kind::Down
+        | Kind::AuthFailed
+        | Kind::Gone
+        | Kind::TooLarge
+        | Kind::Refused => messages::explained_unposted(),
+        // A delivery was not read: nothing it asks is done.
+        Kind::Unvouched | Kind::Unread => messages::explained_unheard(),
+        // The post or the target was refused before the vendor was asked.
+        _ => ServiceAnswer::explained_unasked(),
+    }
+}
+
+/// What happened in a refusal of `kind`, and what to do about it.
+fn told(kind: Kind) -> (Sentence<'static>, Sentence<'static>) {
+    match kind {
+        Kind::NoTitle | Kind::BadLink | Kind::BadMarker => (
+            messages::explained_post_what(),
+            messages::explained_post_todo(),
+        ),
+        Kind::BadMention | Kind::TooManyMentions => (
+            messages::explained_mention_what(),
+            messages::explained_mention_todo(),
+        ),
+        // A token is refused as every component refuses a credential.
+        Kind::BadToken => {
+            let (what, _, todo) = Credential::explained();
+            (what, todo)
+        }
+        Kind::BadUrl
+        | Kind::BadPlace
+        | Kind::BadLanguage
+        | Kind::BadPriority
+        | Kind::BadTag
+        | Kind::BadCommand => (
+            messages::explained_request_what(),
+            messages::explained_request_todo(),
+        ),
+        Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
+            messages::explained_thread_what(),
+            messages::explained_thread_todo(),
+        ),
+        Kind::BadProfile => (
+            messages::explained_profile_what(),
+            messages::explained_profile_todo(),
+        ),
+        Kind::NoToken => (
+            messages::explained_no_token_what(),
+            messages::explained_no_token_todo(),
+        ),
+        Kind::BadPayload => (
+            messages::explained_payload_what(),
+            messages::explained_payload_todo(),
+        ),
+        Kind::BadReason => (
+            messages::explained_reason_what(),
+            messages::explained_reason_todo(),
+        ),
+        Kind::Markdown => (
+            messages::explained_markdown_what(),
+            messages::explained_markdown_todo(),
+        ),
+        Kind::TooNarrow | Kind::TooManyParts => (
+            messages::explained_fit_what(),
+            messages::explained_fit_todo(),
+        ),
+        // A wait is asked for as every service asks for one.
+        Kind::RateLimited | Kind::Down => {
+            let (what, _, todo) = ServiceAnswer::explained_waiting();
+            (what, todo)
+        }
+        Kind::AuthFailed => (
+            messages::explained_auth_what(),
+            messages::explained_auth_todo(),
+        ),
+        Kind::Gone => (
+            messages::explained_gone_what(),
+            messages::explained_gone_todo(),
+        ),
+        Kind::TooLarge => (
+            messages::explained_large_what(),
+            messages::explained_large_todo(),
+        ),
+        Kind::Refused => (
+            messages::explained_refused_what(),
+            messages::explained_refused_todo(),
+        ),
+        Kind::BadButton | Kind::TooManyButtons => (
+            messages::explained_button_what(),
+            messages::explained_button_todo(),
+        ),
+        Kind::BadName | Kind::TooManyChoices => (
+            messages::explained_name_what(),
+            messages::explained_name_todo(),
+        ),
+        Kind::Unvouched | Kind::Unread => (
+            messages::explained_unvouched_what(),
+            messages::explained_unvouched_todo(),
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use lunarlight_said::{Said, Says};
+
     use super::*;
     use crate::Vendor;
+
+    const UNASKED: &str = "Nothing was asked of the service.";
+    const UNPOSTED: &str = "The chat did not take the message, and no one reads it.";
+    const UNHEARD: &str = "Nothing it asks is done, and no answer is sent.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -127,6 +148,11 @@ mod tests {
         assert!(problem.what().starts_with(what), "{error:?}");
         assert_eq!(problem.means(), means, "{error:?}");
         assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        assert_eq!(
+            problem.detail_said().map(Said::json),
+            Some(Says::said(error).json())
+        );
+        assert!(problem.said().is_some(), "{error:?}");
         assert_eq!(problem.retry_after(), None);
     }
 
@@ -135,8 +161,8 @@ mod tests {
         let answered =
             |kind| Error::of(kind, Vendor::Slack).answered(400, Some("no_service"), None, None);
         for (error, what) in [
-            (answered(Kind::RateLimited), "The chat asks"),
-            (answered(Kind::Down), "The chat asks"),
+            (answered(Kind::RateLimited), "The service asks"),
+            (answered(Kind::Down), "The service asks"),
             (answered(Kind::AuthFailed), "The chat did not take"),
             (answered(Kind::Gone), "The webhook or the channel is gone"),
             (answered(Kind::TooLarge), "The chat answered"),
@@ -152,6 +178,17 @@ mod tests {
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
             (Error::new(Kind::BadMarker), "The post's title", UNASKED),
+            (Error::new(Kind::BadPayload), "The body is not", UNASKED),
+            (
+                Error::of(Kind::NoToken, Vendor::Discord),
+                "The request needs a token",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadReason, Vendor::Discord),
+                "The reason for the act",
+                UNASKED,
+            ),
             (
                 Error::of(Kind::BadMention, Vendor::Teams),
                 "The post mentions",

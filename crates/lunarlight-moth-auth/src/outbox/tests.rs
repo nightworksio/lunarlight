@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use http::{HeaderMap, StatusCode};
 use lunarlight_moth::{App, Runs, TestHost};
-use lunarlight_signin::{Notice, Notices, Unsent};
+use lunarlight_signin::{Notice, Notices, NoticesError};
 
 use super::*;
 use crate::AppAuth;
@@ -17,7 +17,7 @@ struct Sent {
 }
 
 impl Notices for Sent {
-    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+    async fn send(&self, notice: Notice) -> Result<(), NoticesError> {
         self.kinds.lock().unwrap().push(notice.kind());
         if !self.answers {
             pending::<()>().await;
@@ -74,11 +74,11 @@ fn a_host_that_may_stop_sends_what_waits_though_other_work_is_stuck() {
         get(&app, "/ask", HeaderMap::new());
     }
     let mut stuck = app.afterwards(Then::Runs).unwrap();
-    assert!(lunarlight_testkit::poll_once(stuck.as_mut()).is_pending());
+    assert!(lunarlight_port::poll_once(stuck.as_mut()).is_pending());
     assert_eq!(count(&sent), 8);
     assert!(app.afterwards(Then::Runs).is_none());
     let last = app.afterwards(Then::Stops).unwrap();
-    assert!(lunarlight_testkit::poll_once(last).is_pending());
+    assert!(lunarlight_port::poll_once(last).is_pending());
     assert_eq!(count(&sent), 9);
 }
 

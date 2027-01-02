@@ -1,5 +1,5 @@
-import { longerThan, textOf as decoded } from '@nightworksio/lunarlight-bytes';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { longerThan, textOf as decoded } from '@nightworksio/lunarlight-shared';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -23,11 +23,12 @@ export type Kind = keyof typeof SAID;
  * Why a text is not a language tag, or not one that can be used.
  *
  * It may hold a part of the text, which can be anything: the message quotes it as Rust's `{:?}`
- * does, so that it reads the same in every language.
+ * does, so that it reads the same in every language. The part is what makes the message useful,
+ * so it is kept, and it is bounded, since no tag longer than {@link MOST_BYTES} is read; what the
+ * error says in no language keeps it private.
  */
-export class TagError extends Error implements Says {
+export class TagError extends KindedError<Kind> {
     override readonly name = 'TagError';
-    readonly kind: Kind;
     /**
      * The subtag: the one that cannot be where it is, which is empty where two hyphens meet; the
      * variant or the letter of the extension that is there twice; or the one that is not in the
@@ -36,14 +37,10 @@ export class TagError extends Error implements Says {
      * CLDR knows nothing of, that language.
      */
     readonly subtag: string;
-    /** What it says in no language, the subtag private in it. */
-    readonly said: Said;
 
+    /** An error of `kind` about `subtag`, which is private in what it says. */
     constructor(kind: Kind, subtag = '') {
-        const message = SAID[kind](subtag);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind](subtag));
         this.subtag = subtag;
     }
 }

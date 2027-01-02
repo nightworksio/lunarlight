@@ -69,6 +69,12 @@ which a number cannot hold exactly, is read as no count. This package is
 TypeScript alone: a session is a few comparisons for each frame, and the
 wasm module does not carry it.
 
+## What is the crate's alone
+
+- `discord::Driven` and `slack::Driven`, which open the sockets and wait for a
+  session, and the `Handler` each serves with the `Flow` it answers. Here the
+  caller carries out each effect with its runtime's `WebSocket` and timer.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it

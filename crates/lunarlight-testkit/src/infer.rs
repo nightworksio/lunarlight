@@ -1,11 +1,10 @@
 //! A host that runs models beside its caller, answering what a test
 //! scripted.
 
-use std::future::{Future, ready};
+use lunarlight_llm::{Answer, Infer, InferError, Inference, Kind, Usage};
 
-use lunarlight_llm::{Answer, Error, Infer, Inference, Kind, Usage};
-
-use crate::script::{Script, Strayed};
+use crate::awaited::awaited;
+use crate::script::{Script, ScriptError};
 
 /// An [`Infer`] that answers the inferences a test scripted, each once, and
 /// keeps every inference it was asked.
@@ -16,18 +15,21 @@ use crate::script::{Script, Strayed};
 /// as a real host's is; throw words, which the inference tells the kind of;
 /// or fail with an error the test made whole.
 ///
+/// An inference nobody waits for is not asked, as with a real host, and is not
+/// kept.
+///
 /// An inference that was not scripted is refused with
 /// [`Kind::Unsupported`], as a host refuses a model it does not run, and the
 /// code under test may well carry on after that. So a test ends with
 /// [`finish`](Self::finish), which fails on it.
 ///
 /// ```
-/// use lunarlight_llm::{Error, Kind};
+/// use lunarlight_llm::{InferError, Kind};
 /// use lunarlight_testkit::ScriptedInfer;
 ///
 /// let host = ScriptedInfer::default()
 ///     .answering("@cf/meta/llama-3.1-8b-instruct", r#"{"response":{"priority":"high"}}"#)
-///     .failing("llama2-chat", Error::new(Kind::Overloaded));
+///     .failing("llama2-chat", InferError::new(Kind::Overloaded));
 /// // What is tested is handed `&host` here, and asks once.
 /// # assert!(host.finish().is_err());
 /// ```
@@ -49,7 +51,7 @@ enum Reply {
     /// Throws these words.
     Threw(String),
     /// Fails with this error, as it is.
-    Failed(Error),
+    Failed(InferError),
 }
 
 impl ScriptedInfer {
@@ -77,7 +79,7 @@ impl ScriptedInfer {
 
     /// The same host, failing an inference of `model` with `error` as it is.
     #[must_use]
-    pub fn failing(self, model: &str, error: Error) -> Self {
+    pub fn failing(self, model: &str, error: InferError) -> Self {
         self.with(model, Reply::Failed(error))
     }
 
@@ -101,17 +103,17 @@ impl ScriptedInfer {
     /// # Errors
     ///
     /// The model of each inference that was one and not the other.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 
     /// The answer to `inference`.
-    fn answer(&self, inference: &Inference) -> Result<Answer, Error> {
+    fn answer(&self, inference: &Inference) -> Result<Answer, InferError> {
         let model = inference.model();
         let is = |one: &Exchange| one.model == model;
         let Some(Exchange { reply, .. }) = self.0.take(model.to_owned(), inference.clone(), is)
         else {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         };
         match reply {
             Reply::Handed(answered, None) => inference.read(&answered),
@@ -123,8 +125,8 @@ impl ScriptedInfer {
 }
 
 impl Infer for ScriptedInfer {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send {
-        ready(self.answer(inference))
+    async fn infer(&self, inference: &Inference) -> Result<Answer, InferError> {
+        awaited(|| self.answer(inference)).await
     }
 }
 
@@ -148,7 +150,7 @@ mod tests {
         api.infer(&ask).unwrap()
     }
 
-    fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, Error> {
+    fn asked(host: &impl Infer, inference: &Inference) -> Result<Answer, InferError> {
         answered(host.infer(inference)).unwrap()
     }
 
@@ -158,6 +160,8 @@ mod tests {
         let host = ScriptedInfer::default()
             .answering("m", r#"{"response":{"priority":"high"}}"#)
             .answering("m", r#"{"response":{"priority":"soon"}}"#);
+        // One nobody waits for takes no answer.
+        drop(host.infer(&workers));
         let answer = asked(&host, &workers).unwrap();
         assert_eq!(answer.value(), &json!({ "priority": "high" }));
         assert_eq!(answer.usage(), None);
@@ -184,7 +188,7 @@ mod tests {
     #[test]
     fn what_a_binding_throws_is_told_by_its_kind_and_an_error_is_handed_on_whole() {
         let workers = inference(&Api::workers_ai(), "m");
-        let error = Error::new(Kind::RateLimited);
+        let error = InferError::new(Kind::RateLimited);
         let host = ScriptedInfer::default()
             .throwing("m", "AiError: 3040: Capacity temporarily exceeded")
             .failing("m", error.clone());

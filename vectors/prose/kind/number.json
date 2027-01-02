@@ -34,7 +34,15 @@
       "12:30",
       "2024-01-15",
       "$5",
-      "-"
+      "-",
+      "1.5e-3",
+      "6.02E+23",
+      "2e",
+      "0xFF",
+      "-0x1f",
+      "0b1010",
+      "0o755",
+      "0x"
     ]
   },
   "expect": {
@@ -65,12 +73,20 @@
       "4K": "number",
       "2nd": "number",
       "5 apples": "prose",
-      "1e10": "other",
+      "1e10": "number",
       "1/2": "other",
       "12:30": "other",
       "2024-01-15": "other",
       "$5": "other",
-      "-": "symbol"
+      "-": "symbol",
+      "1.5e-3": "number",
+      "6.02E+23": "number",
+      "2e": "number",
+      "0xFF": "number",
+      "-0x1f": "number",
+      "0b1010": "number",
+      "0o755": "number",
+      "0x": "number"
     }
   }
 }

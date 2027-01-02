@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/a-name-below-localhost",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "app.localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

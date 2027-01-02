@@ -11,6 +11,7 @@ use crate::error::{Error, Kind};
 use crate::event::fill;
 use crate::tree::{Component, Property};
 use crate::value::{Period, When, written_utc};
+use crate::write::listed;
 
 /// The name of a free/busy component.
 pub(crate) const FREE_BUSY: &str = "VFREEBUSY";
@@ -109,7 +110,7 @@ impl FreeBusy {
         };
         let mut periods = Vec::new();
         for property in component.properties() {
-            let refused = || Error::at(Kind::Value, property.line());
+            let refused = || Error::at(Kind::Value, property.place());
             match property.name() {
                 "DTSTART" | "DTEND" => {
                     let slot = if property.name() == "DTSTART" {
@@ -147,9 +148,11 @@ impl FreeBusy {
     }
 
     /// The component that writes it: `UID`, `DTSTAMP`, `DTSTART` and
-    /// `DTEND` first, then one `FREEBUSY` for each type of stretch it has, in
+    /// `DTEND` first, then the `FREEBUSY` of each type of stretch it has, in
     /// the order of [`BusyType::ALL`], then every other property and every
-    /// component it holds.
+    /// component it holds. A type's stretches are written at most
+    /// [`MOST_VALUES_OF_A_PROPERTY`](crate::MOST_VALUES_OF_A_PROPERTY) to a
+    /// `FREEBUSY`, so that no line passes the one a reader reads.
     ///
     /// # Errors
     ///
@@ -179,10 +182,9 @@ impl FreeBusy {
                     moment(period.until())?
                 ));
             }
-            if !written.is_empty() {
+            for list in listed(&written) {
                 component = component.with_property(
-                    Property::raw("FREEBUSY", &written.join(","))
-                        .with_param("FBTYPE", [kind.word()]),
+                    Property::raw("FREEBUSY", &list).with_param("FBTYPE", [kind.word()]),
                 );
             }
         }

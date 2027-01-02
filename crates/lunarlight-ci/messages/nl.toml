@@ -18,36 +18,6 @@ message = "{$name} is niet ingesteld"
 state = "reviewed"
 source = "0daf17e0245d95f9"
 
-[part.status]
-message = "{$what} met {$status :integer useGrouping=never}"
-state = "reviewed"
-source = "0a5d68359d65dea8"
-
-[part.said]
-message = "{$what}: {$answer}"
-state = "reviewed"
-source = "e8d8db50aac3ff51"
-
-[part.fault]
-message = "{$what}: {$fault}"
-state = "reviewed"
-source = "e6f9d3564fe3ea37"
-
-[part.unanswered]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, namelijk 1 byte}}
-* {{{$what}, namelijk {$most} bytes}}
-"""
-state = "reviewed"
-source = "2286c2f69dd5f2b4"
-
 [id_token.no_ci]
 message = "geen CI die hier bekend is, voert deze taak uit, dus heeft ze geen ID-token"
 state = "reviewed"

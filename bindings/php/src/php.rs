@@ -1,5 +1,13 @@
 //! What PHP's strings are to the engines, and back; its integers are
 //! `number`'s.
+//!
+//! A string is taken one of two ways, by what the engine does with it. A
+//! text an engine parses, an address, a size, a length of time or an
+//! identifier, is a `&str`, and one that is no UTF-8 is a `TypeError`
+//! before the engine reads it, as no such text is any of them. A text an
+//! engine carries, redacts, scans or writes into something else is its
+//! bytes, as PHP's strings are, read as UTF-8 with U+FFFD for each piece
+//! that is none where the engine reads text.
 
 #[cfg(any(feature = "secret", feature = "webpush"))]
 use std::borrow::Cow;
@@ -10,66 +18,22 @@ use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 #[cfg(any(feature = "http", feature = "redact"))]
 use ext_php_rs::convert::IntoZval;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(php_throws)]
 use ext_php_rs::exception::PhpException;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "http",
-    feature = "ical",
-    feature = "named",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(php_values)]
 use ext_php_rs::types::Zval;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(failure_call)]
 use crate::failure;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "named",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(php_bytes)]
 /// The bytes of `value`, which is a string: PHP's strings are bytes, and
 /// need not be UTF-8.
 pub(crate) fn bytes(value: &Zval) -> Option<&[u8]> {
     value.zend_str().map(ext_php_rs::types::ZendStr::as_bytes)
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(php_text)]
 /// `value` as PHP's `(string)` writes it, by PHP's own conversion, so that
 /// what it accepts and what it refuses are PHP's.
 ///
@@ -80,11 +44,27 @@ pub(crate) fn text(value: &Zval) -> Result<Vec<u8>, PhpException> {
     if let Some(bytes) = bytes(value) {
         return Ok(bytes.to_vec());
     }
-    let written = failure::call("strval", vec![value])?;
-    // Made before it is known to be needed, as `strval` answers a string
-    // or throws, and a closure for it would be code no call runs.
-    let none = failure::type_error("the value has no text");
-    bytes(&written).map(<[u8]>::to_vec).ok_or(none)
+    let written = failure::call("strval", &[value])?;
+    // `strval` answers a string or throws.
+    let text = bytes(&written).map(<[u8]>::to_vec);
+    text.ok_or("the value has no text")
+        .map_err(failure::type_error)
+}
+
+#[cfg(feature = "named")]
+/// The values of `value`, a list or an object PHP walks, in the order they
+/// come, as a list of its own. PHP walks it, as what it runs is code of the
+/// application's: a generator, or an iterator's methods.
+///
+/// # Errors
+///
+/// A `TypeError` that says `wanted` where it is neither, and what it throws
+/// as it is walked.
+pub(crate) fn walked(value: &Zval, wanted: &str) -> Result<Zval, PhpException> {
+    if !value.dereference().is_array() && !value.is_traversable() {
+        return Err(failure::type_error(wanted));
+    }
+    failure::call("iterator_to_array", &[value, &false])
 }
 
 #[cfg(any(feature = "http", feature = "redact"))]

@@ -22,6 +22,12 @@ test.each([
         {},
     ],
     [messages.reasonRefused(), 'the service refused', 'oauth.reason.refused', {}],
+    [
+        messages.reasonRateLimited(),
+        "the service's rate limit was reached",
+        'oauth.reason.rate_limited',
+        {},
+    ],
     [messages.reasonBusy(), 'the service asked to be asked again later', 'oauth.reason.busy', {}],
     [messages.reasonTooLarge(), 'the answer is longer than is read', 'oauth.reason.too_large', {}],
     [
@@ -55,7 +61,6 @@ test.each([
         {},
     ],
     [messages.reasonUnsigned(), 'the assertion could not be signed', 'oauth.reason.unsigned', {}],
-    [messages.reasonUnrandom(), 'no random bytes could be drawn', 'oauth.reason.unrandom', {}],
     [messages.reasonUnanswered(), 'nothing answered the request', 'oauth.reason.unanswered', {}],
     [
         messages.reasonUnknownKey(),
@@ -68,18 +73,6 @@ test.each([
         'the provider publishes no key that fits how the token is signed',
         'oauth.reason.unfit_key',
         {},
-    ],
-    [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'oauth.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'oauth.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
     ],
     [
         messages.partCode(within, 'c1'),
@@ -98,12 +91,6 @@ test.each([
         'within: 2',
         'oauth.part.number',
         { what: { id: 'acme.within', arguments: {} }, number: 2 },
-    ],
-    [
-        messages.partStatus(within, 2),
-        'within, status 2',
-        'oauth.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 2 },
     ],
     [
         messages.partWait(within, 2),

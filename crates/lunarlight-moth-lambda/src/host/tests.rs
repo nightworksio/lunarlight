@@ -4,7 +4,7 @@ use lunarlight_files::{Below, Files as _};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Kv as _;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{answer, clock};
@@ -30,7 +30,7 @@ fn vars(more: &[(&str, &str)]) -> BTreeMap<String, String> {
 fn hosted(
     vars: &BTreeMap<String, String>,
     http: &Arc<ScriptedHttp>,
-) -> Result<Host<Arc<ScriptedHttp>, FakeClock, Undrawn>, Unset> {
+) -> Result<Host<Arc<ScriptedHttp>, StoppedClock, Undrawn>, NotALambda> {
     let vars = |name: &str| vars.get(name).cloned();
     Host::from_vars(vars, Arc::clone(http), clock(), Undrawn)
 }
@@ -98,13 +98,20 @@ fn a_variable_lambda_sets_that_is_missing_is_named() {
     for name in ["AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
         let mut set = vars(&[]);
         set.remove(name);
-        assert_eq!(hosted(&set, &http).unwrap_err(), Unset(name), "{name}");
+        assert_eq!(hosted(&set, &http).unwrap_err(), NotALambda(name), "{name}");
         set.insert(name.to_owned(), String::new());
         let unset = hosted(&set, &http).unwrap_err();
         assert_eq!(unset.variable(), name);
         assert_eq!(unset.kind(), "unset");
         assert_eq!(unset.to_string(), format!("the variable {name} is not set"));
     }
+    // The region is read as the SDKs read it, from `AWS_DEFAULT_REGION`
+    // where `AWS_REGION` names none.
+    let mut set = vars(&[]);
+    set.insert("AWS_REGION".to_owned(), String::new());
+    set.insert("AWS_DEFAULT_REGION".to_owned(), "eu-central-1".to_owned());
+    let host = hosted(&set, &http).unwrap();
+    assert!(format!("{host:?}").contains(r#"region: "eu-central-1""#));
     http.finish().unwrap();
 }
 
@@ -144,7 +151,8 @@ fn the_files_are_in_an_s3_bucket_in_the_functions_region() {
     let token = sent[0].headers.get("X-Amz-Security-Token").unwrap();
     assert_eq!(token.expose().as_str(), "a-session-token");
     host.http().finish().unwrap();
-    assert!(host.files("Not a bucket").is_err());
+    let misnamed = host.files("Not a bucket").map(drop);
+    assert_eq!(misnamed.unwrap_err().kind(), "refused");
 }
 
 #[test]
@@ -164,9 +172,12 @@ fn each_service_is_reached_where_a_variable_names_it() {
     assert!(shown.contains("http://localhost:4566"), "{shown}");
     assert!(host.one_region_or_mrsc("notes").is_ok());
     let elsewhere = hosted(&vars(&[("AWS_REGION", "not a region")]), &http).unwrap();
-    assert!(elsewhere.one_region_or_mrsc("notes").is_err());
-    assert!(elsewhere.sqs().is_err());
-    assert!(elsewhere.files("notes").is_err());
+    let store = elsewhere.one_region_or_mrsc("notes").map(drop);
+    assert_eq!(store.unwrap_err().kind(), "refused");
+    let queues = elsewhere.sqs().map(drop);
+    assert_eq!(queues.unwrap_err().kind(), "bad_name");
+    let files = elsewhere.files("notes").map(drop);
+    assert_eq!(files.unwrap_err().kind(), "refused");
     http.finish().unwrap();
 }
 

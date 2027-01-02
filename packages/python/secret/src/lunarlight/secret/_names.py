@@ -43,8 +43,15 @@ CREDENTIAL_ENDINGS: Final = (
     "_private_key",
     "_secret_key",
     "_signing_key",
+    "_session_id",
+    "_encryption_key",
+    "_master_key",
+    "_hmac_key",
+    "_license_key",
 )
-"""What the name of a credential ends with, whatever it is for."""
+"""What the name of a credential ends with, whatever it is for:
+``DB_PASSWORD``, ``githubToken``, ``RAILS_MASTER_KEY``. An ending and not a
+word within, so that ``max_tokens`` and ``API_KEY_FILE`` are none."""
 
 SEGMENT_WORDS: Final = ("PASSCODE", "PASSKEY")
 """Words that name a credential where a path segment holds one whole, beside
@@ -139,6 +146,13 @@ _KEY_NAMES: Final = frozenset(plain_name(name) for name in KEY_NAMES)
 _ENDINGS: Final = tuple(upper(plain_name(ending)) for ending in CREDENTIAL_ENDINGS)
 
 
+def holds_a_credential_word(segment: str) -> bool:
+    """Whether ``segment`` holds one of the words that name a credential
+    anywhere, read without its ``_``, ``-`` and spaces."""
+    joined = upper(plain_name(segment))
+    return any(word in joined for word in CREDENTIAL_WORDS)
+
+
 def is_secret(name: str) -> bool:
     """Whether a setting's value must be withheld when configuration is
     shown: its name holds one of the credential or account words anywhere,
@@ -167,7 +181,7 @@ def hides_the_line(name: str) -> bool:
 def reads_as_name(text: str) -> bool:
     """Whether a run of text is written the way a setting is named: one word,
     of the characters names are built from."""
-    return text != "" and all(is_alphanumeric(character) or character in "_-." for character in text)
+    return bool(text) and all(is_alphanumeric(character) or character in "_-." for character in text)
 
 
 def names_a_field(word: str) -> bool:
@@ -175,15 +189,21 @@ def names_a_field(word: str) -> bool:
     sentence: it carries a separator, it shouts, or it changes case within
     itself. The marker words are ordinary English, and a clause that ends on
     one keeps its sentence."""
-    return not all(
-        is_alphabetic(character) and (at == 0 or is_lowercase(character)) for at, character in enumerate(word)
-    )
+    return not (all(map(is_alphabetic, word)) and all(map(is_lowercase, word[1:])))
 
 
 def reads_as_setting(name: str, value: str) -> bool:
     """Whether a name and what follows it read as a setting rather than as
-    the front of a sentence."""
-    return names_a_field(name) or len(words(value)) == 1
+    the front of a sentence. A credential's name, whole and in small letters,
+    is one whatever follows it: ``password: correct horse battery`` is a
+    passphrase, and nobody opens a sentence with a small letter."""
+    return names_a_field(name) or len(words(value)) == 1 or _is_a_small_key_name(name)
+
+
+def _is_a_small_key_name(name: str) -> bool:
+    """Whether ``name`` is, whole, a credential's name and opens with a
+    small letter."""
+    return is_a_key_name(name) and is_lowercase(name[0])
 
 
 def names_a_key(segment: str) -> bool:

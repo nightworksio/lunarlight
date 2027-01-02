@@ -1,0 +1,16 @@
+{
+  "component": "catalog",
+  "case": "check/refused/a-key-twice",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nnote = \"Again.\"\nmessage = \"one\"\n"
+    }
+  },
+  "expect": {
+    "error": "duplicate_key",
+    "file": "en.toml",
+    "line": 3,
+    "path": "a.note"
+  }
+}

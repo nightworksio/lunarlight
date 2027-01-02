@@ -1,0 +1,27 @@
+{
+  "component": "ledger",
+  "case": "moments/runs-once-it-came",
+  "input": {
+    "moment": "2026-01-01T09:00:00Z",
+    "again": 60,
+    "at": [
+      "2026-01-01T08:59:59Z",
+      "2026-01-01T09:00:00Z",
+      "2026-01-01T09:00:01Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00Z"
+      },
+      {
+        "taken": "not_due"
+      }
+    ]
+  }
+}

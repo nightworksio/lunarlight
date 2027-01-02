@@ -15,8 +15,10 @@ pub enum Kind {
     /// answers a feed's address with its home page or an error page sends
     /// this.
     NotAFeed,
-    /// The text is not UTF-8. A feed declared in another encoding is not
-    /// read, because no table of other encodings is carried.
+    /// The bytes are in no encoding a feed is read in: not UTF-8, not
+    /// UTF-16, and not Windows-1252 where the XML declaration names it,
+    /// ISO-8859-1 or US-ASCII. Or the text is JSON and not UTF-8, as RFC
+    /// 8259 has JSON sent. [`read`](crate::read) says how each is told.
     Encoding,
     /// The text starts as XML and is not well formed. The kind of XML
     /// error is the reader's: see `lunarlight_xml::Kind`.
@@ -27,17 +29,17 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The text nests deeper than the caller allows.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The feed holds more entries than the caller allows.
     TooMany {
         /// The most entries the caller allows.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -67,9 +69,9 @@ impl Kind {
             Self::Encoding => messages::kind_encoding(),
             Self::Xml(kind) => messages::kind_xml(&kind.message()).into_owned(),
             Self::Json(kind) => messages::kind_json(&kind.message()).into_owned(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
-            Self::TooMany { limit } => messages::kind_too_many(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => lunarlight_said::refused::too_deep(most).into(),
+            Self::TooMany { most } => messages::kind_too_many(most),
         }
     }
 }
@@ -89,14 +91,15 @@ impl Reason for Kind {
 /// `line 3: the feed holds more than 100 entries`.
 ///
 /// [`at`](Refusal::at) is the start of the part that is wrong, where the
-/// text passes a limit, or the first byte that is not UTF-8.
+/// text passes a limit, or the first byte that is in no encoding a feed is
+/// read in. It counts in the bytes given, whatever they decode into.
 pub type Error = Refusal<Kind>;
 
 /// The XML reader's `error`, of `text`, as one of this crate. A depth the
 /// reader stops at is this crate's limit.
 pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_xml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_xml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         other => Kind::Xml(other),
     };
     Error::new(kind, text, error.at())
@@ -107,7 +110,7 @@ pub(crate) fn from_xml(error: lunarlight_xml::Error, text: &str) -> Error {
 /// either reader starts.
 pub(crate) fn from_json(error: lunarlight_json::Error, text: &str) -> Error {
     let kind = match error.reason() {
-        lunarlight_json::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_json::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         other => Kind::Json(other),
     };
     Error::new(kind, text, error.at())

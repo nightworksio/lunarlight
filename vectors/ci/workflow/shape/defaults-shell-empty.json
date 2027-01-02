@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/defaults-shell-empty",
+  "input": {
+    "text": "defaults:\n  run:\n    shell: ''\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

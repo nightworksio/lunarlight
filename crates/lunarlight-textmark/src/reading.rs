@@ -54,7 +54,8 @@ pub enum FaultKind {
     /// A part of it is missing: it was cut.
     Cut,
     /// It begins and ends as a marker does, and what it holds is not what
-    /// its check says.
+    /// its check says, or names more than [`MOST_NAME`](crate::MOST_NAME)
+    /// bytes, which no marker written here does.
     Changed,
     /// It is the marker after a text, and the one before it is not there.
     Unstarted,
@@ -127,10 +128,11 @@ impl Reading {
 
 /// The names `text` holds, and where each is.
 ///
-/// An end closes the start nearest before it that has the same name and is
-/// not closed, whatever else begins or ends between them. The tags of a
-/// flag are no marker, and any other tag character that is in no marker is
-/// a part of one that was cut.
+/// An end closes the start nearest before it that has the same check and is
+/// not closed, whatever else begins or ends between them: an end carries
+/// its name's check alone, which two names share once in about sixteen
+/// million. The tags of a flag are no marker, and any other tag character
+/// that is in no marker is a part of one that was cut.
 #[must_use]
 pub fn read(text: &str) -> Reading {
     let mut reader = Reader {

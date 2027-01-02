@@ -12,7 +12,7 @@ others, each under its own licence.
 - **WHATWG HTML Living Standard**, Copyright © WHATWG (Apple, Google, Mozilla,
   Microsoft), <https://html.spec.whatwg.org/>: the named character references
   and the quirks-mode document type identifiers, in
-  `crates/lunarlight-xml/src/html/` and `packages/ts/jsonld/src/html/`. They are
+  `crates/lunarlight-xml/src/html/` and `packages/ts/xml/src/`. They are
   under the
   [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/),
   which gives no warranty. We changed their form alone: each name is written
@@ -53,6 +53,9 @@ for the first and the last two, which name theirs in their own text.
   <https://www.contributor-covenant.org/version/3/0/>
 - **The MessageFormat working group's test suite**, Copyright © Unicode, Inc.,
   under the Unicode License V3: `vectors/messageformat/conformance/`.
+- **Unicode's tests of UTS #46 and of its normalization forms**, Copyright ©
+  Unicode, Inc., under the Unicode License V3: the cases in
+  `vectors/idna/unicode/`, with the licence beside them.
 - **The CommonMark specification**, Copyright (C) 2014-16 John MacFarlane, and
   **GitHub Flavored Markdown's**, which is made from it: the examples in
   `vectors/markdown/html/render/spec/` and `gfm-spec/` beside it, under
@@ -98,6 +101,9 @@ for the first and the last two, which name theirs in their own text.
   The Prometheus Authors, under the Apache License 2.0: the cases of its
   version 3.17.0 in `vectors/promql/suite/`, with the licence and its notice
   beside them. <https://github.com/prometheus/prometheus>
+- **The tests of Go's `regexp` and `regexp/syntax`**, Copyright 2009 The Go
+  Authors, under the 3-Clause BSD licence: the cases of go1.25.0 in
+  `vectors/re2/`, with the licence beside them. <https://github.com/golang/go>
 - **Sigstore's TUF repository**, Copyright 2021 The Sigstore Authors, under
   the Apache License 2.0: the files in `crates/lunarlight-tuf/tests/fixtures/`,
   with the licence beside them. <https://github.com/sigstore/root-signing>
@@ -107,7 +113,8 @@ for the first and the last two, which name theirs in their own text.
 - **Examples of RFCs**, © the IETF Trust and the persons named as their authors,
   under the Revised BSD licence of the
   [Trust's Legal Provisions](https://trustee.ietf.org/license-info): the keys and
-  signatures in `crates/lunarlight-crypto/fixtures/`.
+  signatures in `crates/lunarlight-crypto/fixtures/`, four of which
+  `crates/lunarlight-testkit/fixtures/` holds too.
 - **NIST's ACVP test vectors**, a work of the United States government and in the
   public domain: the ML-DSA cases in
   `crates/lunarlight-crypto-rustcrypto/fixtures/`.

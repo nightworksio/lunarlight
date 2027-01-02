@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::future::ready;
 use std::sync::Mutex;
 
-use lunarlight_egress::{Admits, OneLabel, Unresolved};
+use lunarlight_egress::{Admits, OneLabel, ResolverError};
 
 use super::*;
 
@@ -155,7 +155,7 @@ fn a_note_says_where_a_tunnel_went_and_how_it_ended() {
         );
         assert_eq!(end.to_string(), line);
     }
-    let own = Refused::Inward(Inward::Own(IpAddr::from([192, 0, 2, 1])));
+    let own = TunnelError::Inward(InwardError::Own(IpAddr::from([192, 0, 2, 1])));
     let refused = TunnelEnd {
         to: None,
         how: TunnelHow::Refused(own),
@@ -207,7 +207,10 @@ async fn an_accept_that_fails_is_told_of_and_rested_after_but_for_a_client_that_
 struct Here;
 
 impl Resolver for Here {
-    fn addresses(&self, _: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    fn addresses(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         ready(Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]))
     }
 }

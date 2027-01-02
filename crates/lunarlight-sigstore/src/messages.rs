@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says};
+use lunarlight_said::Message;
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -40,6 +40,11 @@ pub(crate) const fn kind_certificate() -> Message<'static> {
 /// A bundle is the file a signature travels in. It signs a file itself, or a statement about one.
 pub(crate) const fn kind_content() -> Message<'static> {
     Message::plain("sigstore.kind.content", "the bundle signs another form of content than was asked for")
+}
+
+/// A bundle is the file a signature travels in. Whoever checks it chose the versions that count.
+pub(crate) const fn kind_version() -> Message<'static> {
+    Message::plain("sigstore.kind.version", "the bundle came as a version that does not count here")
 }
 
 /// A transparency log is a public list every signature is entered in.
@@ -122,6 +127,11 @@ pub(crate) const fn kind_entry() -> Message<'static> {
     Message::plain("sigstore.kind.entry", "the log's entry is not of this signature")
 }
 
+/// The log is a public list every signature is entered in. Whoever checks it chose the kinds of entry that count.
+pub(crate) const fn kind_entry_kind() -> Message<'static> {
+    Message::plain("sigstore.kind.entry_kind", "the log's entry is of a kind that does not count here")
+}
+
 /// It is said of a signature that is not that of the content and the key.
 pub(crate) const fn kind_signature() -> Message<'static> {
     Message::plain("sigstore.kind.signature", "the signature does not hold")
@@ -150,14 +160,6 @@ pub(crate) const fn kind_artifact() -> Message<'static> {
 /// The key may be of a kind that is not checked here.
 pub(crate) const fn kind_unverifiable() -> Message<'static> {
     Message::plain("sigstore.kind.unverifiable", "the signature could not be checked")
-}
-
-/// What is one of the messages under `kind`. The reason is a message of its own, which says why a certificate or a key was refused.
-pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("sigstore.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
 }
 
 /// It is said where the signature of a program or a file is not taken.
@@ -278,6 +280,18 @@ pub(crate) const fn explained_content_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_content_todo() -> Sentence<'static> {
     Sentence::plain("sigstore.explained.content.todo", "Ask for the signature of the file, or for the attestation, whichever it is.")
+}
+
+/// The signature is that of a program or a file.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncounted_what() -> Sentence<'static> {
+    Sentence::plain("sigstore.explained.uncounted.what", "The signature is of a form that does not count here.")
+}
+
+/// Whoever checks the signature chose the forms that count.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_uncounted_todo() -> Sentence<'static> {
+    Sentence::plain("sigstore.explained.uncounted.todo", "Have it signed again in a form that counts, or let this one count too.")
 }
 
 /// The signature is that of a program or a file.

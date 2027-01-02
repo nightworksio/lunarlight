@@ -44,6 +44,9 @@
 //!   what could be read, and the errors.
 //! - The language's own tree, for what the model leaves out. It ties a caller
 //!   to the parser's version, which the model does not.
+//! - Rust's parser keeps the text of every source it reads for as long as the
+//!   thread lives. A program that reads without end calls `rust::forget` now
+//!   and then, when it holds no tree.
 //! - No files. The caller reads them, so this runs in a Worker too.
 //! - No rules and no types. What a fact means is the caller's question, and
 //!   what a name resolves to follows from the imports.
@@ -52,6 +55,10 @@
 //!
 //! Source code holds passwords it should not. The `Debug` of a [`Text`]
 //! writes how long it is and never what it says, and nothing here serialises.
+//!
+//! A parser's words in an `Error` may quote the source, so they are held as
+//! another system's words are, in `lunarlight-secret`'s `Quoted`: what reads as
+//! a credential is withheld in `Debug` and `Display` alike.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`] explains
 //! itself as a `lunarlight_problem::Problem`.
@@ -67,6 +74,8 @@ mod bind;
 pub mod blade;
 mod comment;
 mod directive;
+#[cfg(any(feature = "php", feature = "rust", feature = "script"))]
+mod expression;
 mod facts;
 mod location;
 mod lookup;
@@ -94,19 +103,22 @@ mod value;
 pub use comment::{Comment, CommentKind};
 pub use directive::{Directed, Fact};
 pub use facts::{
-    Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, Exit,
-    ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position, Reason,
-    Step,
+    Argument, Attribute, Binding, Call, CallKind, Declaration, DeclarationKind, Error, ErrorKind,
+    Exit, ExitKind, Facts, Import, ImportKind, Literal, Parameter, Parent, ParentKind, Position,
+    Reason, Step,
 };
 pub use location::{Lines, Location};
 pub use lookup::Lookup;
-pub use lunarlight_directive::{Covers, Directive, Form, Nothing};
 
 /// How many joined values and choices a value is taken apart inside. Each
 /// one is a step down the stack, and the code people write stays well below
 /// this.
 pub const MOST_DEPTH: usize = 32;
 pub use value::{Element, Kind, Piece, Quote, Text, Value};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_directive::{Covers, Directive};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a

@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::Message;
 
 /// The configuration is what the application is set up with.
 pub(crate) const fn kind_configuration() -> Message<'static> {
@@ -142,7 +142,7 @@ pub(crate) const fn kind_cross_origin() -> Message<'static> {
 
 /// A frame is a page within another page.
 pub(crate) const fn kind_top_origin() -> Message<'static> {
-    Message::plain("webauthn.kind.top_origin", "the page the frame ran in is not one of the configured top origins")
+    Message::plain("webauthn.kind.top_origin", "the browser does not name the page the frame ran in, or it is not one of the configured top origins")
 }
 
 /// CBOR is the name of a binary format; the three names are those of its members and stay as they are.
@@ -340,22 +340,6 @@ pub(crate) const fn kind_unverifiable() -> Message<'static> {
     Message::plain("webauthn.kind.unverifiable", "the verifier would not check the signature")
 }
 
-/// What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused.
-pub(crate) fn because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("webauthn.because", english)
-        .public("what", what.said())
-        .private("reason", reason.said())
-}
-
-/// What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English.
-pub(crate) fn because_unanswered<'m>(what: &'m dyn Says, reason: &'m str) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("webauthn.because_unanswered", english)
-        .public("what", what.said())
-        .private("reason", reason)
-}
-
 /// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes.
 pub(crate) const fn metadata_unanswered() -> Message<'static> {
     Message::plain("webauthn.metadata.unanswered", "the metadata service did not answer")
@@ -409,26 +393,4 @@ pub(crate) const fn metadata_older() -> Message<'static> {
 /// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It names the day its next issue is due.
 pub(crate) const fn metadata_expired() -> Message<'static> {
     Message::plain("webauthn.metadata.expired", "the metadata's next issue is overdue")
-}
-
-/// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.get() == 1 {
-        format!("{what}, which is {most} byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("webauthn.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
-/// The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status})");
-    Message::new("webauthn.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
 }

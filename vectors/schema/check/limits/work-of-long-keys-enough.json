@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-long-keys-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"required\": [\"abcdefghij\"]}"
+      ]
+    ],
+    "limits": {
+      "work": 11
+    },
+    "value": "{\"abcdefghij\": 1}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

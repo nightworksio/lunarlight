@@ -24,8 +24,11 @@ fn a_list_is_read_in_its_order_past_comments_blank_lines_and_spaces() {
 #[test]
 fn a_list_as_long_as_is_read_is_read() {
     assert_eq!(Pin::list(&many(16)).unwrap().len(), Pin::MOST_LISTED);
-    let padded = format!("{OLD}\n{}", "#".repeat(Pin::LIST_BYTES - OLD.len() - 1));
-    assert_eq!(padded.len(), Pin::LIST_BYTES);
+    let padded = format!(
+        "{OLD}\n{}",
+        "#".repeat(Pin::MOST_LIST_BYTES - OLD.len() - 1)
+    );
+    assert_eq!(padded.len(), Pin::MOST_LIST_BYTES);
     assert_eq!(Pin::list(&padded).unwrap(), [pin(OLD)]);
 }
 
@@ -47,7 +50,7 @@ fn each_fault_is_refused_at_its_line() {
     let too_many = refused(&many(17));
     assert_eq!(
         (too_many.reason(), too_many.line(), too_many.at()),
-        (PinListFault::TooMany { limit: 16 }, 17, 16 * 65)
+        (PinListFault::TooMany { most: 16 }, 17, 16 * 65)
     );
     for empty in ["", "\n", "# none yet\n \t\n"] {
         let none = refused(empty);
@@ -59,15 +62,15 @@ fn each_fault_is_refused_at_its_line() {
     }
     let long = refused(&format!(
         "{OLD}\n{}",
-        "#".repeat(Pin::LIST_BYTES - OLD.len())
+        "#".repeat(Pin::MOST_LIST_BYTES - OLD.len())
     ));
     assert_eq!(
         (long.reason(), long.at()),
         (
             PinListFault::TooLarge {
-                limit: Pin::LIST_BYTES
+                most: Pin::MOST_LIST_BYTES
             },
-            Pin::LIST_BYTES
+            Pin::MOST_LIST_BYTES
         )
     );
 }
@@ -87,7 +90,7 @@ fn a_refusal_holds_nothing_of_the_list() {
 fn each_fault_has_its_name_and_sentence() {
     let faults = [
         (
-            PinListFault::TooLarge { limit: 9 },
+            PinListFault::TooLarge { most: 9 },
             "too_large",
             "the list of pins is longer than 9 bytes",
         ),
@@ -102,7 +105,7 @@ fn each_fault_has_its_name_and_sentence() {
             "the pin is listed on an earlier line already",
         ),
         (
-            PinListFault::TooMany { limit: 2 },
+            PinListFault::TooMany { most: 2 },
             "too_many",
             "the list holds more than 2 pins",
         ),

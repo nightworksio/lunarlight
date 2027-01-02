@@ -9,7 +9,7 @@ use lunarlight_http::{
     After, Base, Flow, Method, NextPageError, Plain, Request, Response, Stamped, Step, status,
 };
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -134,6 +134,7 @@ enum Reader<T> {
     /// By the reader of the connection at the path `at` of the data of a
     /// query a caller wrote, each page asked by `query` with `variables`,
     /// as [`Reader::Graph`] asks one, and each node taken by `node`.
+    #[cfg(feature = "graphql")]
     Connection {
         query: String,
         variables: Value,
@@ -321,6 +322,13 @@ impl<T> List<T> {
     }
 
     /// The listing whose first page is at `first`, below `api`, each page
+    /// read by `read`, which is handed `below`, what the listing is of.
+    #[cfg(feature = "pulls")]
+    pub(crate) fn of_below(api: &Api, first: String, read: ReadBelow<T>, below: &str) -> Self {
+        Self::at(api, first, Reader::Below(read, below.to_owned()))
+    }
+
+    /// The listing whose first page is at `first`, below `api`, each page
     /// read by `read`, which weighs every item it lists as a poll does.
     pub(crate) fn of_stamped(api: &Api, first: String, read: ReadStamped<T>) -> Self {
         Self::at(api, first, Reader::Stamped(read))
@@ -362,6 +370,7 @@ impl<T> List<T> {
     /// The listing of the connection at the path `at` of the data a caller's
     /// `query` answers, each page asked with `variables` and the cursor
     /// the page before ended at as their `after`.
+    #[cfg(feature = "graphql")]
     pub(crate) fn connection(
         api: &Api,
         query: &str,
@@ -508,6 +517,7 @@ impl<T> List<T> {
                 }
                 graphql::request(&self.api, query, variables)
             }
+            #[cfg(feature = "graphql")]
             Reader::Connection {
                 query, variables, ..
             } => {
@@ -568,6 +578,7 @@ impl<T> List<T> {
                 None if self.on_first() => None,
                 None => return Err(Error::new(Kind::Missing)),
             },
+            #[cfg(feature = "graphql")]
             Reader::Connection { at, node, .. } => {
                 match crate::query::connection(forge, response, at)? {
                     Some(page) => {
@@ -721,7 +732,11 @@ impl<T> List<T> {
     /// Whether the listing is of a GraphQL connection, which is asked by
     /// the cursor each page ends at and has no numbered pages.
     pub(crate) const fn of_graph(&self) -> bool {
-        matches!(self.read, Reader::Graph { .. } | Reader::Connection { .. })
+        #[cfg(feature = "graphql")]
+        if matches!(self.read, Reader::Connection { .. }) {
+            return true;
+        }
+        matches!(self.read, Reader::Graph { .. })
     }
 
     /// The request for the page numbered `number`, the first where it is

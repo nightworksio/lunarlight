@@ -1,6 +1,6 @@
 // The hours someone does not want to be woken in.
 
-import { byteLength, cut } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
 import { at, fromSeconds, seconds } from './calendar.ts';
@@ -66,7 +66,7 @@ export class Quiet {
      * @throws {ScheduleError} why it is no window.
      */
     static parse(text: string, zone: string): Quiet {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         formatter(zone);

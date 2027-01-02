@@ -11,10 +11,19 @@
 // A count and a value are 64-bit unsigned numbers, as C's `unsigned long` is where it has 64 bits:
 // `+`, `-` and `*` wrap around.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lossy, lower, MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import {
+    isBlank,
+    isDigit,
+    lineAt,
+    lossy,
+    lower,
+    MOST_U64,
+    thrownAs,
+} from '@nightworksio/lunarlight-shared';
+import { Place } from '@nightworksio/lunarlight-lines';
 
 import { EVALUATED_DEPTH, MOST_FORMS, MOST_FORMS_BYTES, MOST_NODES, MOST_OPEN } from './bounds.ts';
-import { isDigit, item, width } from './chars.ts';
+import { item, width } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import {
     type EvaluationKind,
@@ -54,9 +63,6 @@ const OPERATORS: readonly (readonly [string, number])[] = [
     ['/', 6],
     ['%', 6],
 ];
-
-const SPACE = 0x20;
-const TAB = 0x09;
 
 /** The value for a count, or why there is none. */
 type Evaluated = bigint | EvaluationKind;
@@ -219,8 +225,29 @@ function span(bytes: Uint8Array, at: number, wanted: (byte: number) => boolean):
     return end - at;
 }
 
-function isBlank(byte: number): boolean {
-    return byte === SPACE || byte === TAB;
+/**
+ * What is wrong with a header, and the bytes of what the caller gave that it is about, before the
+ * line they are on is counted: reading stops at the first, so its line is counted once, by
+ * {@link placed}.
+ */
+class Fault extends Error {
+    readonly kind: FormsErrorKind;
+    readonly start: number;
+    readonly end: number;
+    readonly expected: PluralFormsExpected | undefined;
+
+    constructor(
+        kind: FormsErrorKind,
+        start: number,
+        end: number,
+        expected: PluralFormsExpected | undefined,
+    ) {
+        super(kind);
+        this.kind = kind;
+        this.start = start;
+        this.end = end;
+        this.expected = expected;
+    }
 }
 
 function unreadable(
@@ -228,8 +255,23 @@ function unreadable(
     start: number,
     end: number,
     expected?: PluralFormsExpected,
-): Unreadable {
-    return new Unreadable({ kind, start, end, expected });
+): Fault {
+    return new Fault(kind, start, end, expected);
+}
+
+/**
+ * What `read` reads, with what refuses it placed in `text`, which it was read from: on the line
+ * `\n` ends, as gettext splits a header into its fields.
+ */
+function placed<T>(text: Uint8Array, read: () => T): T {
+    try {
+        return read();
+    } catch (error_) {
+        // What reads a header throws a `Fault` alone.
+        const { kind, start, end, expected } = thrownAs(error_, Fault);
+        const place = new Place(start, lineAt(text, start, false));
+        throw new Unreadable({ kind, place, start, end, expected });
+    }
 }
 
 /** Reads the expression of a `Plural-Forms` header, from its first byte to its last. */
@@ -284,12 +326,12 @@ class Parser {
         return true;
     }
 
-    #error(kind: FormsErrorKind, start: number, end: number): Unreadable {
+    #error(kind: FormsErrorKind, start: number, end: number): Fault {
         return unreadable(kind, this.#base + start, this.#base + end);
     }
 
     /** The error that something else should be next: at its next character, or at the end. */
-    #expected(expected: PluralFormsExpected): Unreadable {
+    #expected(expected: PluralFormsExpected): Fault {
         const wide = this.#at < this.#text.length ? width(item(this.#text, this.#at, 0)) : 0;
         const at = this.#base + this.#at;
         return unreadable('syntax_error', at, at + wide, expected);
@@ -407,7 +449,7 @@ export class Forms {
     }
 
     static parse(value: Uint8Array): Forms {
-        return Forms.#read(value, 0);
+        return placed(value, () => Forms.#read(value, 0));
     }
 
     /**
@@ -415,6 +457,11 @@ export class Forms {
      * regard to case, and nothing where it has none.
      */
     static fromHeader(header: Uint8Array): Forms | undefined {
+        return placed(header, () => Forms.#header(header));
+    }
+
+    /** The `Plural-Forms` of `header`, if it has one. */
+    static #header(header: Uint8Array): Forms | undefined {
         let found: Forms | undefined;
         for (const [line, at] of pieces(header, 0x0a)) {
             if (!line.includes(0x3a)) {
@@ -460,7 +507,7 @@ export class Forms {
 
     /** Reads the field between two `;`, which begins at `base`. */
     static #field(field: Uint8Array, base: number, fields: Fields): void {
-        const expected = (what: PluralFormsExpected, at: number): Unreadable =>
+        const expected = (what: PluralFormsExpected, at: number): Fault =>
             unreadable(
                 'syntax_error',
                 base + at,

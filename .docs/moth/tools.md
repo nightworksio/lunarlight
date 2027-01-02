@@ -12,7 +12,7 @@ function, and one route answers for all of them.
 | `Input<T>` | what a client called a tool with, as a type of yours |
 | `Structured<T>` | what a tool gives, as a type of yours |
 | `ToolError` | why a tool failed, `shown` to the client or `hidden` |
-| `Mounted` | the route, with JSON answers or with a stream |
+| `AppMcp` | the route, with JSON answers or with a stream |
 
 ## A tool
 

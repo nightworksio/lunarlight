@@ -27,7 +27,8 @@
 //!   listing, each by its name; `dated_variable`: a name, read as `dated`
 //!   writes a read, the variable by its name.
 //! - `hooks` `{ "organization", "user" }`, each hook written `{ "id",
-//!   "url", "events", "active" }`, `url` in full; `integrations` `{}`,
+//!   "url", "events", "active", "masked", "kind", "matrix" }`, `url` in
+//!   full and `matrix` `{ "homeserver", "room" }` or `null`; `integrations` `{}`,
 //!   each written `{ "id", "slug", "title", "active", "events" }`;
 //!   `hook_config`: a hook's id, written `{ "url", "content_type" }`;
 //!   `create_hook` `{ "url", "secret", "events" }`, `events` the names of
@@ -39,7 +40,11 @@
 //!   `YYYY-MM-DD`, or `null`.
 //! - `identity` `{}`, written `{ "id", "login", "name", "email" }`, `name`
 //!   and `email` each `null` where the account has none that is read;
-//!   `login` `{}`, written `{ "id", "login", "name" }`.
+//!   `login` `{}`, written `{ "id", "login", "name" }`; `account`: a
+//!   login, and `account_by_id`: a number, each written as `login` writes
+//!   one, or `null`.
+//! - `token_scopes` `{}`, written as the scopes told, or `null` where none
+//!   are.
 //! - `own_access` `{}` finds a level's name; `permission`: a login, and
 //!   `member_access`: an account's id, each written `{ "level", "said" }`;
 //!   `user_id`: a login, finding its id.
@@ -48,7 +53,9 @@
 //!   "inherited" }`, `team` written as `teams` writes one and `inherited`
 //!   `true` where it is asked, which may be left out; each member is an
 //!   account.
-//! - `namespace`: a GitLab path, finding `user` or `group`.
+//! - `namespace`: a GitLab path, finding `user` or `group`; `group`: a
+//!   GitLab group's path, written `{ "id", "path", "name", "url",
+//!   "visibility" }`.
 //! - `workflow_permissions` `{}`, written `{ "writes", "approves" }`;
 //!   `actions_permissions` `{ "organization", "user" }`, written `{
 //!   "enabled", "selected_repositories", "allowed", "said",
@@ -68,9 +75,9 @@
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
     AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, GranularScope,
-    Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind, NewHook,
-    OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
-    SelectedActions, Team, TokenInfo, Validators, Variable, WorkflowPermissions,
+    Group, Hook, HookConfig, HookEvent, Identity, Integration, Login, Membership, NamespaceKind,
+    NewHook, OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
+    SelectedActions, Team, TokenInfo, TokenScopes, Validators, Variable, WorkflowPermissions,
 };
 use lunarlight_secret::Secret;
 use serde::Deserialize;
@@ -262,6 +269,11 @@ fn hooks_and_access(
             "token_self" => got(api.token_self()?, token),
             "identity" => made(api.identity(), identity),
             "login" => made(api.login(), login),
+            "account" => got(api.account(&input::<String>(name, value))?, login),
+            "account_by_id" => got(api.account_by_id(input(name, value))?, login),
+            "token_scopes" => made(api.token_scopes()?, |found: &TokenScopes| {
+                json!(found.told())
+            }),
             "own_access" => got(repository.own_access(), |level: &AccessLevel| {
                 json!(level.name())
             }),
@@ -311,6 +323,15 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                 let kind = repository.api().namespace(&input::<String>(name, value))?;
                 got(kind, |kind| json!(NamespaceKind::name(*kind)))
             }
+            "group" => {
+                let found = repository.api().group(&input::<String>(name, value))?;
+                got(found, |group: &Group| {
+                    json!({
+                        "id": group.id(), "path": group.path(), "name": group.name(),
+                        "url": group.url(), "visibility": group.visibility().name(),
+                    })
+                })
+            }
             "ordered_repositories" | "repositories_by_rest" => {
                 let ordered: Ordered = input(name, value);
                 let owner = ordered.whose.named(repository)?;
@@ -320,7 +341,7 @@ fn owners(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
                     owner.repositories()
                 };
                 let held = if ordered.subgroups {
-                    held.with_subgroups()
+                    held.subgroups()
                 } else {
                     held
                 };
@@ -414,7 +435,11 @@ fn secret(found: &ActionsSecret) -> Json {
 fn hook(found: &Hook) -> Json {
     json!({
         "id": found.id(), "url": found.url().map(|url| url.expose().as_str()),
-        "events": found.events(), "active": found.active(),
+        "events": found.events(), "active": found.active(), "masked": found.masked(),
+        "kind": found.kind(),
+        "matrix": found.matrix().map(|matrix| {
+            json!({ "homeserver": matrix.homeserver(), "room": matrix.room() })
+        }),
     })
 }
 

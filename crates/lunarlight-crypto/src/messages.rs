@@ -142,11 +142,11 @@ pub(crate) fn failure_unsealed(key: &dyn Says) -> Message<'_> {
 }
 
 /// To seal a value is to encrypt it so that a change is seen.
-pub(crate) fn failure_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the value is longer than the {limit} bytes it may have to be sealed");
+pub(crate) fn failure_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the value is longer than the {most} bytes it may have to be sealed");
     Message::new("crypto.failure.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it.
@@ -368,6 +368,11 @@ pub(crate) const fn chain_unaccepted_algorithm() -> Message<'static> {
     Message::plain("crypto.chain.unaccepted_algorithm", "a certificate of the chain is signed under an algorithm that is not accepted")
 }
 
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign.
+pub(crate) const fn chain_unsupported_algorithm() -> Message<'static> {
+    Message::plain("crypto.chain.unsupported_algorithm", "a certificate of the chain is signed under an algorithm that is not checked here")
+}
+
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 pub(crate) const fn chain_unsigned() -> Message<'static> {
     Message::plain("crypto.chain.unsigned", "a certificate of the chain is not signed by its issuer")
@@ -376,6 +381,11 @@ pub(crate) const fn chain_unsigned() -> Message<'static> {
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
 pub(crate) const fn chain_no_root() -> Message<'static> {
     Message::plain("crypto.chain.no_root", "the chain does not end in a certificate one of the roots signed")
+}
+
+/// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates.
+pub(crate) const fn chain_root_out_of_date() -> Message<'static> {
+    Message::plain("crypto.chain.root_out_of_date", "the root that signed the chain does not hold at this moment")
 }
 
 /// A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for.
@@ -411,6 +421,11 @@ pub(crate) const fn made_no_name() -> Message<'static> {
 /// A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up.
 pub(crate) const fn made_name() -> Message<'static> {
     Message::plain("crypto.made.name", "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens")
+}
+
+/// A certificate says whose a key is, and is signed by its issuer. An address is the number a host is reached by.
+pub(crate) const fn made_network() -> Message<'static> {
+    Message::plain("crypto.made.network", "a network is an address and as many of its first bits as are the same, the rest of them zero")
 }
 
 /// A certificate says whose a key is, and is signed by its issuer. The common name is a name within it.

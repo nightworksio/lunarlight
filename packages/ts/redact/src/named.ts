@@ -1,6 +1,6 @@
 // The names a known value is shown by in its marker.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { redaction } from '@nightworksio/lunarlight-secret';
 
 import type { Shown } from './taken.ts';
@@ -10,7 +10,7 @@ import type { Shown } from './taken.ts';
  * word for a secret, and a longer one is more likely a value than a name, and makes a log line hard
  * to read.
  */
-export const LONGEST_SHOWN_NAME = 64;
+export const MOST_SHOWN_NAME = 64;
 
 /**
  * The signs a name shown in a marker may hold beside the ASCII letters and digits: none that ends a
@@ -23,13 +23,13 @@ const ALPHANUMERIC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 
 /**
  * Whether a known value of `name` is shown by it in its marker: a name of one to
- * {@link LONGEST_SHOWN_NAME} ASCII letters, digits and {@link SHOWN_NAME_SIGNS}. Any other is written
+ * {@link MOST_SHOWN_NAME} ASCII letters, digits and {@link SHOWN_NAME_SIGNS}. Any other is written
  * as no name, since a name that could hold anything could hold a secret, or a marker's end.
  */
 function isShown(name: string): boolean {
     return (
         name.length >= 1 &&
-        name.length <= LONGEST_SHOWN_NAME &&
+        name.length <= MOST_SHOWN_NAME &&
         Array.from(name).every(
             (sign) => ALPHANUMERIC.includes(sign) || SHOWN_NAME_SIGNS.includes(sign),
         )
@@ -37,20 +37,25 @@ function isShown(name: string): boolean {
 }
 
 /**
- * How each of `known` is shown, where the known values are named, and the named markers that show
- * them, each once: a value of a name that is shown by the marker that names it, and one of none, or
- * of a name that is not, as the marker.
+ * How each of `known` is shown, and the markers beside `marker` that show them, each once: a value
+ * with a text of its own by that, one of a name that is shown by the marker that names it, where they
+ * are shown `byName`, and every other by the marker.
  */
-export function shownBy(known: readonly { readonly name?: string | undefined }[]): {
-    walls: Uint8Array[];
-    shown: Shown[];
-} {
+export function shownBy(
+    marker: string,
+    byName: boolean,
+    known: readonly {
+        readonly name?: string | undefined;
+        readonly replacement?: string | undefined;
+    }[],
+): { walls: Uint8Array[]; shown: Shown[] } {
     const walls = new Map<string, Uint8Array>();
-    const shown = known.map(({ name }): Shown => {
-        if (name === undefined || !isShown(name)) {
+    const shown = known.map(({ name, replacement }): Shown => {
+        const named = byName && name !== undefined && isShown(name) ? redaction(name) : undefined;
+        const wall = replacement ?? named;
+        if (wall === undefined || wall === marker) {
             return 'plain';
         }
-        const wall = redaction(name);
         const held = walls.get(wall) ?? utf8(wall);
         walls.set(wall, held);
         return held;

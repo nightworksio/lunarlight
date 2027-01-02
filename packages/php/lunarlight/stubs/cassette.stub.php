@@ -15,9 +15,11 @@ namespace Lunarlight\Cassette {
     use Lunarlight\Http\Request;
     use Lunarlight\Http\Response;
     use Lunarlight\Http\UnansweredKind;
+    use Lunarlight\Http\UnconnectedKind;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Redact\Keys;
     use Lunarlight\Redact\Shape;
     use Lunarlight\Secret\Secret;
@@ -29,15 +31,20 @@ namespace Lunarlight\Cassette {
     use ValueError;
 
     /** A text that is no cassette. Only the extension makes one. */
-    final class ReadError extends UnexpectedValueException implements Explain
+    final class ReadError extends UnexpectedValueException implements Explain, Refusal
     {
         /** The name of the refusal in every language: `not_json`, `too_long`, `version`, `invalid`. */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /** The name of the format a misspelt one most likely meant, where that is what is wrong. */
         public readonly ?string $meant;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -61,13 +68,13 @@ namespace Lunarlight\Cassette {
      * A scrub that hands nothing over. Neither it nor its message says the credential. Only the
      * extension makes one.
      */
-    final class Refused extends RuntimeException implements Explain
+    final class Refused extends RuntimeException implements Explain, Refusal
     {
         /**
          * The name of the refusal in every language: `leak` where a credential is still in the
          * cassette, and any other where the rules make no redactor or it cannot be written.
          */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /**
          * Where a credential still is, and nothing where that is not why.
@@ -77,6 +84,11 @@ namespace Lunarlight\Cassette {
         public readonly array $places;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -114,7 +126,7 @@ namespace Lunarlight\Cassette {
      * A replay that strayed from its cassette. It names each request and exchange without its
      * credentials. Only the extension makes one.
      */
-    final class Strayed extends RuntimeException implements Explain
+    final class Strayed extends RuntimeException implements Explain, Refusal
     {
         /**
          * Each request the cassette holds no answer to, in a line, in the order they were sent.
@@ -131,6 +143,11 @@ namespace Lunarlight\Cassette {
         public readonly array $unused;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -236,6 +253,11 @@ namespace Lunarlight\Cassette {
         /** How it went unanswered, or null where it was answered. */
         public readonly ?UnansweredKind $failure;
 
+        /**
+         * Why no connection was made, where that is how it went unanswered and the cassette says.
+         */
+        public readonly ?UnconnectedKind $unconnected;
+
         /** How long that took, in milliseconds, where it was kept. */
         public readonly ?int $latency;
 
@@ -258,12 +280,12 @@ namespace Lunarlight\Cassette {
         public readonly ?string $recordedAt;
 
         /**
-         * The cassette the text of a file, `text`, holds, where that is no longer than `most_bytes`.
+         * The cassette the text of a file, `text`, holds, where that is no longer than `mostBytes`.
          *
          * @throws ReadError where the text is no cassette
-         * @throws ValueError where `most_bytes` is below 0
+         * @throws ValueError where `mostBytes` is below 0
          */
-        public function __construct(#[SensitiveParameter] string $text, int $most_bytes = 16777216)
+        public function __construct(#[SensitiveParameter] string $text, int $mostBytes = 16777216)
         {
         }
 
@@ -341,6 +363,14 @@ namespace Lunarlight\Cassette {
         }
 
         /**
+         * The same scrub, keeping the value of the header `name` as it is, though its name says it
+         * carries a credential: a webhook's signature a replay checks.
+         */
+        public function showing(string $name): self
+        {
+        }
+
+        /**
          * The same scrub, leaving out a body longer than `bytes`.
          *
          * @throws ValueError where `bytes` is below 0
@@ -409,16 +439,16 @@ namespace Lunarlight\Cassette {
     {
         /**
          * A replay of `cassette` by `matching`. With `repeating`, the last exchange that matches
-         * answers again and none has to be asked for; with `in_order`, requests come in the order they
-         * were recorded in; and with `strays_answered`, a request the cassette holds no answer to
+         * answers again and none has to be asked for; with `inOrder`, requests come in the order they
+         * were recorded in; and with `straysAnswered`, a request the cassette holds no answer to
          * passes at {@see Replay::finish()}.
          */
         public function __construct(
             Cassette $cassette,
             ?Matching $matching = null,
             bool $repeating = false,
-            bool $in_order = false,
-            bool $strays_answered = false,
+            bool $inOrder = false,
+            bool $straysAnswered = false,
         ) {
         }
 
@@ -462,7 +492,7 @@ namespace Lunarlight\Cassette {
          *
          * @param callable(Request): Response $client
          * @throws TypeError where `client` is no callable or `clock` no clock
-         * @throws Refused where the rules of `scrub` make no redactor
+         * @throws ValueError where a secret `scrub` is told of is not UTF-8
          */
         public function __construct(
             callable $client,

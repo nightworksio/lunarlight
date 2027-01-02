@@ -1,10 +1,10 @@
 use lunarlight_http::{Headers, Response};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 
-fn at(seconds: i64) -> FakeClock {
-    FakeClock::at(Timestamp::from_second(seconds).unwrap())
+fn at(seconds: i64) -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(seconds).unwrap())
 }
 
 fn token(expires_in: Option<u64>) -> Token {
@@ -64,7 +64,7 @@ fn a_token_is_held_at_most_its_longest() {
 #[test]
 fn a_token_whose_end_is_past_the_last_instant_is_not_held() {
     let held = Held::new().longest(Duration::from_secs(u64::MAX));
-    let late = FakeClock::at(Timestamp::MAX);
+    let late = StoppedClock::at(Timestamp::MAX);
     assert!(!held.keep(&token(Some(u64::MAX)), &late));
     assert!(!held.keep(&token(Some(10_000)), &late));
 }

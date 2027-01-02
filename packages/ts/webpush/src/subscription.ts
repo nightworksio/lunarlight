@@ -1,6 +1,6 @@
 // What a browser hands its application when it subscribes to pushes.
 
-import { jsonObject, longerThan } from '@nightworksio/lunarlight-bytes';
+import { jsonUnique, longerThan } from '@nightworksio/lunarlight-shared';
 import {
     AgreementPublicKey,
     AuthSecret,
@@ -52,20 +52,19 @@ export class Subscription {
     /**
      * The subscription of the JSON a browser's `PushSubscription.toJSON()` writes: an object with
      * the `endpoint` and the `keys` `p256dh` and `auth` as text. Other members, such as
-     * `expirationTime`, are passed over, and of a member written twice the last is read, as the
-     * Rust crate reads it. The auth secret is named `auth`. It throws a {@link WebPushError} of
-     * `subscription` where the JSON is longer than {@link MOST_SUBSCRIPTION_BYTES} bytes, nested
-     * deeper than is read, or not that shape, and as {@link Subscription.fromBase64url} refuses the
-     * values.
+     * `expirationTime`, are passed over. The auth secret is named `auth`. It throws a
+     * {@link WebPushError} of `subscription` where the JSON is longer than
+     * {@link MOST_SUBSCRIPTION_BYTES} bytes, nested deeper than is read, names a member twice at any
+     * depth, as one reader keeps the first of the two and another the last, or is not that shape,
+     * and as {@link Subscription.fromBase64url} refuses the values.
      */
     static fromJson(json: string): Subscription {
-        // Read as the Rust crate reads it, with serde_json: within its depth, with half a character
-        // escaped and a number past the largest there is refused, and the last of a member
-        // written twice kept.
+        // Read as the Rust crate reads it: within its depth, with half a character escaped and a
+        // number past the largest there is refused, and a member written twice refused.
         if (longerThan(json, MOST_SUBSCRIPTION_BYTES)) {
             throw new WebPushError('subscription');
         }
-        const object = jsonObject(json);
+        const object = jsonUnique(json);
         const keys = member(object, 'keys');
         const endpoint = member(object, 'endpoint');
         const p256dh = member(keys, 'p256dh');
@@ -78,6 +77,20 @@ export class Subscription {
             throw new WebPushError('subscription');
         }
         return Subscription.fromBase64url(endpoint, p256dh, Secret.named(AUTH, auth));
+    }
+
+    /**
+     * The same subscription, where its endpoint is at one of the push services browsers subscribe
+     * through, as {@link Endpoint.service} says. An endpoint comes from a stranger, and the
+     * application posts to it for as long as the subscription lives, so one at any other host is
+     * refused before it is stored. It throws a {@link WebPushError} of `service` where the endpoint
+     * is at no push service that is known.
+     */
+    known(): this {
+        if (this.endpoint.service() === undefined) {
+            throw new WebPushError('service');
+        }
+        return this;
     }
 }
 

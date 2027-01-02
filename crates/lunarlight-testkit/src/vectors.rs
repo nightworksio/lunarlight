@@ -54,6 +54,7 @@ mod refused;
 #[cfg(feature = "vectors")]
 mod runner;
 
+pub use crate::failures::Failures;
 #[cfg(all(feature = "http", feature = "vectors"))]
 pub use answered::Answered;
 #[cfg(all(feature = "http", feature = "vectors"))]
@@ -181,6 +182,13 @@ pub fn quoted(text: &str) -> String {
 /// says why: a binding or a twin passes over every vector below it.
 pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
 
+/// The start of the name of the file that marks a directory of vectors one
+/// carrier passes over, `PASSED-OVER-BY-<carrier>.md`, and says why: that
+/// carrier passes over every vector below it, and every other one answers
+/// them. `BRIDGE` is the bridge's, which the C ABI, Python, Go, Swift, the
+/// JVM and WIT carry a component over.
+pub const PASSED_OVER_BY: &str = "PASSED-OVER-BY-";
+
 /// Every vector under `directory` a binding answers: those [`read`] reads,
 /// but for each below a directory that holds a [`CRATE_ONLY`] file. The
 /// directories that mark themselves are passed over by every binding and
@@ -190,18 +198,44 @@ pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
 ///
 /// As [`read`].
 pub fn shared(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failures> {
-    let directory = directory.as_ref();
+    passed_over(directory.as_ref(), &[CRATE_ONLY.to_owned()])
+}
+
+/// Every vector under `directory` that `carrier` answers: those [`shared`]
+/// reads, but for each below a directory that holds a
+/// `PASSED-OVER-BY-<carrier>.md` too, as [`PASSED_OVER_BY`] names it. What
+/// one carrier passes over is marked where the vectors are, so its runner
+/// keeps no list of its own.
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn carried(
+    directory: impl AsRef<Path>,
+    carrier: &str,
+) -> Result<Vec<(String, String)>, Failures> {
+    let marker = format!("{PASSED_OVER_BY}{carrier}.md");
+    passed_over(directory.as_ref(), &[CRATE_ONLY.to_owned(), marker])
+}
+
+/// Every vector under `directory` [`read`] reads, but for each below a
+/// directory that holds a file named one of `markers`.
+fn passed_over(directory: &Path, markers: &[String]) -> Result<Vec<(String, String)>, Failures> {
     let mut found = BTreeMap::new();
     walk(directory, "", 0, &mut found).map_err(|why| failed(directory, &why))?;
-    let crate_only: Vec<&str> = found
+    let marked: Vec<&str> = found
         .keys()
-        .filter_map(|name| name.strip_suffix(CRATE_ONLY))
+        .filter_map(|name| {
+            markers
+                .iter()
+                .find_map(|marker| name.strip_suffix(marker.as_str()))
+        })
         .filter(|below| below.is_empty() || below.ends_with('/'))
         .collect();
     let vectors = read(directory)?;
     Ok(vectors
         .into_iter()
-        .filter(|(case, _)| !crate_only.iter().any(|below| case.starts_with(below)))
+        .filter(|(case, _)| !marked.iter().any(|below| case.starts_with(below)))
         .collect())
 }
 
@@ -240,7 +274,10 @@ fn under(
 
 /// Why `directory` could not be read.
 fn failed(directory: &Path, why: &str) -> Failures {
-    Failures(format!("`{}`: {why}", directory.display()))
+    Failures::new(
+        "vectors_failed",
+        format!("`{}`: {why}", directory.display()),
+    )
 }
 
 /// Answers every one of `cases`, each a name and what `answer` is handed. For
@@ -293,43 +330,22 @@ where
         }
     }
     if answered == 0 {
-        return Err(Failures("there was no case to answer".to_owned()));
+        return Err(Failures::new(
+            "vectors_failed",
+            "there was no case to answer".to_owned(),
+        ));
     }
     if wrong.is_empty() {
         return Ok(answered);
     }
-    Err(Failures(format!(
-        "{} of {answered} cases were answered otherwise\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    )))
-}
-
-/// The cases that were answered otherwise, each with what it expected and what
-/// it was answered.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Failures(String);
-
-impl Failures {
-    /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "vectors_failed"
-    }
-}
-
-impl fmt::Display for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The cases, so that a test that unwraps the failure shows them as they read.
-impl fmt::Debug for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
+    Err(Failures::new(
+        "vectors_failed",
+        format!(
+            "{} of {answered} cases were answered otherwise\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        ),
+    ))
 }
 
 #[cfg(test)]

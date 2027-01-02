@@ -28,10 +28,6 @@ note = "A label is a name with a value that tells the lines of one metric apart.
 message = "a name, a value of a label or a help is longer than the {$most :integer useGrouping=never} bytes that are read"
 arguments.most = { kind = "whole", shown = "public" }
 
-[kind.not_text]
-note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. UTF-8 is the name of an encoding."
-message = "the text is not UTF-8"
-
 [kind.syntax]
 note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
 message = "the line is not written as the format writes one"
@@ -90,6 +86,36 @@ message = "the metrics are in OpenMetrics 2.0, which is experimental and not rea
 note = "A media type is what an answer says its content is, such as `text/plain`."
 message = "the media type is no format of metrics"
 
+# Why families are not written: what is wrong with one, in one sentence.
+
+[write_kind.empty_name]
+note = "A family is a metric with all its lines."
+message = "the family has no name"
+
+[write_kind.name_label]
+note = "A label is a name with a value that tells the lines of one metric apart. `__name__` is the label that holds a metric's name."
+message = "a label is written __name__, which holds the metric's name"
+
+[write_kind.written_alike]
+note = "A family is a metric with all its lines. A name is written with a `_` for each character older readers do not take."
+message = "the family's name is written as an earlier family's"
+
+[write_kind.empty_label]
+note = "A label is a name with a value that tells the lines of one metric apart."
+message = "a label has no name"
+
+[write_kind.foreign_part]
+note = "A sample is one line of a metric, and its part which of the metric's numbers it is, such as a bucket of a histogram. The type says how its numbers are counted."
+message = "a sample is a part the family's type does not have"
+
+# Which family is not written, counted from 0, and why.
+
+[in_family]
+note = "A family is a metric with all its lines. The number is its place among those handed to be written, counted from 0. The fault is a message of its own."
+message = "family {$family :integer useGrouping=never}: {$fault}"
+arguments.family = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
 # In three sentences: what happened, what it means and what to do.
 
 [explained.what]
@@ -123,3 +149,17 @@ message = "Ask for OpenMetrics 1.0 or the text format in the Accept header."
 [explained.todo.elsewhere]
 note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
 message = "Check that the address is the one the metrics are served at."
+
+# Why families are not written, in three sentences.
+
+[explained.unwritten.what]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "The metrics cannot be written."
+
+[explained.unwritten.means]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "No metric was served."
+
+[explained.unwritten.todo]
+note = "A family is a metric with all its lines."
+message = "Mend the family in the program that makes it."

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-between-backticks-goes-to-the-blank",
+  "input": {
+    "text": "password=`one`)two shown\n\"password\": `one`&two, \"shown\": 1\npassword= ```one shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=`[REDACTED]`[REDACTED] shown\n\"password\": `[REDACTED]`[REDACTED], \"shown\": 1\npassword= [REDACTED]",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

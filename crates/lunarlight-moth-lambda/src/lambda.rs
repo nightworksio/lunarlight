@@ -6,11 +6,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use lunarlight_aws::lambda::RequestPayload;
-use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
+use lunarlight_aws_lambda::{Context, DynFunction, Failure, Function, Invocation, Serve, Served};
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_http::{Http, Response};
 use lunarlight_moth::handover::{Received, Target, TrustedHeaders};
-use lunarlight_moth::{App, JobError, Runs, StartError, Unserved};
+use lunarlight_moth::{App, JobError, Runs, StartError, Unserved, Wake};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 
@@ -37,7 +37,8 @@ pub const UNKNOWN_JOB: &str = "Moth.UnknownJob";
 /// [`Deliveries`], and the scheduled event of an `EventBridge` rule, or of a
 /// schedule of `EventBridge` Scheduler, fires the application's job of its
 /// name, through [`Events`]. Any other
-/// event fails as `Runtime.UnhandledEvent`.
+/// event goes to the function [`otherwise`](Self::otherwise) names, and fails
+/// as `Runtime.UnhandledEvent` where it names none.
 ///
 /// A job is started by the rule of its name, after a prefix where the
 /// function is given one: the rule is what fires it, and the schedule the
@@ -47,6 +48,7 @@ pub const UNKNOWN_JOB: &str = "Moth.UnknownJob";
 pub struct Lambda<C> {
     app: App<C>,
     deliveries: Option<Box<dyn Delivering>>,
+    otherwise: Option<Box<dyn DynFunction + Send>>,
     prefix: String,
 }
 
@@ -57,6 +59,7 @@ impl<C> fmt::Debug for Lambda<C> {
         f.debug_struct("Lambda")
             .field("app", &self.app)
             .field("deliveries", &self.deliveries.is_some())
+            .field("otherwise", &self.otherwise.is_some())
             .field("prefix", &self.prefix)
             .finish()
     }
@@ -121,6 +124,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
         Self {
             app: app.random(SystemRandom),
             deliveries: None,
+            otherwise: None,
             prefix: String::new(),
         }
         .ruled()
@@ -180,6 +184,51 @@ impl<C: Send + Sync + 'static> Lambda<C> {
         self
     }
 
+    /// The same, every event that is none of Lambda's own this function knows,
+    /// an event of the program's, handed to `otherwise`: what a function that
+    /// invokes itself, or is invoked by another, does with what it is sent. It is
+    /// handed the event as it came, to the byte.
+    ///
+    /// It answers the invocation with the text of a JSON document, or the
+    /// failure Lambda hands over in its place, as every
+    /// [`Function`] does. The work the application does
+    /// once it has answered is done after it as after a request, so what
+    /// `otherwise` leaves through a [`Leave`](lunarlight_moth::Leave) made for
+    /// the application, [`App::leaving`](lunarlight_moth::App::leaving), runs
+    /// once its answer is sent. A panic of it ends the process, as a job's
+    /// does.
+    ///
+    /// Whoever may invoke the function may send it any event, a request of
+    /// its routes and a rule's among them, so an invocation is let in by the
+    /// function's policy and not by what the event says. A client of a
+    /// function URL or an API sends none: what it sends is the body of a
+    /// request.
+    ///
+    /// ```
+    /// use lunarlight_aws_lambda::{Failure, Function, Invocation};
+    /// use lunarlight_moth::App;
+    /// use lunarlight_moth_lambda::Lambda;
+    /// use lunarlight_secret::SecretText;
+    ///
+    /// /// What the function does with the work it hands itself.
+    /// struct Own;
+    ///
+    /// impl Function for Own {
+    ///     async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
+    ///         let said = format!("{{\"bytes\":{}}}", invocation.event().len());
+    ///         Ok(SecretText::plain(said))
+    ///     }
+    /// }
+    ///
+    /// let lambda = Lambda::new(App::new(()))?.otherwise(Own);
+    /// # Ok::<(), lunarlight_moth_lambda::RuleError>(())
+    /// ```
+    #[must_use]
+    pub fn otherwise(mut self, otherwise: impl Function + Send + 'static) -> Self {
+        self.otherwise = Some(Box::new(otherwise));
+        self
+    }
+
     /// The same, the application's start steps run: what is awaited once,
     /// before the first invocation is taken, as
     /// [`App::start`](lunarlight_moth::App::start) says.
@@ -197,6 +246,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
         let Self {
             app,
             deliveries,
+            otherwise,
             prefix,
         } = self;
         Ok(Self {
@@ -205,6 +255,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
                 .start(Runs::nothing().jobs().afterwards())
                 .await?,
             deliveries,
+            otherwise,
             prefix,
         })
     }
@@ -228,6 +279,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
         let events = Events {
             app: Arc::clone(&app),
             deliveries: self.deliveries,
+            otherwise: self.otherwise,
             prefix: self.prefix,
         };
         let answering = Answering {
@@ -263,12 +315,19 @@ impl<C: Send + Sync + 'static> Serve for Answering<C> {
     /// it does not take or a header that is none, is answered `400` with
     /// no body before the application sees it, as every host answers a
     /// request it cannot hand over (`Unserved::Unread`).
+    ///
+    /// A job the answer wakes is not run, and the application logs so: Lambda
+    /// freezes the function once it has answered.
     async fn serve(&self, request: RequestPayload, _: Context) -> Response {
         match incoming(&request) {
             Some(incoming) => {
                 let (head, body) = incoming.into_parts();
                 let handed = self.app.answer_from(head, Whole(body), Waited, None);
-                Response::from(handed.await.response)
+                let mut response = handed.await.response;
+                if let Some(wake) = Wake::taken(&mut response) {
+                    self.app.unwoken(&wake);
+                }
+                Response::from(response)
             }
             None => Response::from(Unserved::Unread.response()),
         }
@@ -322,20 +381,23 @@ fn incoming(request: &RequestPayload) -> Option<http::Request<Vec<u8>>> {
 /// the job's own error is in the application's log. A rule that names no
 /// job fails as [`UNKNOWN_JOB`].
 ///
-/// A batch where there are no deliveries, and any other event, fails as
+/// Any other event goes to the function [`Lambda::otherwise`] names. One where
+/// it names none, and a batch where there are no deliveries, fails as
 /// [`Failure::UNHANDLED_EVENT`]; one of these that cannot be read as such,
 /// as [`Failure::UNREADABLE_EVENT`].
 pub struct Events<C> {
     app: Arc<App<C>>,
     deliveries: Option<Box<dyn Delivering>>,
+    otherwise: Option<Box<dyn DynFunction + Send>>,
     prefix: String,
 }
 
-/// Whether it takes SQS's messages, and its rules' prefix.
+/// Whether it takes SQS's messages and the program's own events, and its rules' prefix.
 impl<C> fmt::Debug for Events<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Events")
             .field("deliveries", &self.deliveries.is_some())
+            .field("otherwise", &self.otherwise.is_some())
             .field("prefix", &self.prefix)
             .finish_non_exhaustive()
     }
@@ -348,6 +410,8 @@ impl<C: Send + Sync + 'static> Events<C> {
     /// The rule of a job of a moment is a look: the job runs for the moment
     /// the application names where that has come by the instant the rule
     /// fired at, and not at all otherwise, which is `{}` too.
+    ///
+    /// A job it wakes is not run, and the application logs so.
     async fn fire(&self, scheduled: Scheduled) -> Result<SecretText, Failure> {
         let unknown = || {
             let said = format!(
@@ -363,13 +427,18 @@ impl<C: Send + Sync + 'static> Events<C> {
             let moment = self.app.moment(name).await;
             match moment.filter(|moment| *moment <= scheduled.due) {
                 Some(moment) => self.app.fire(name, moment).await,
-                None => Ok(()),
+                None => Ok(None),
             }
         } else {
             self.app.fire(name, scheduled.due).await
         };
         match fired {
-            Ok(()) => Ok(SecretText::plain("{}")),
+            Ok(wake) => {
+                if let Some(wake) = wake {
+                    self.app.unwoken(&wake);
+                }
+                Ok(SecretText::plain("{}"))
+            }
             Err(JobError::Unknown { .. }) => Err(unknown()),
             Err(failed) => Err(Failure::new(JOB_FAILED, failed.to_string())),
         }
@@ -378,7 +447,8 @@ impl<C: Send + Sync + 'static> Events<C> {
 
 impl<C: Send + Sync + 'static> Function for Events<C> {
     async fn invoked(&self, invocation: Invocation) -> Result<SecretText, Failure> {
-        match event::read(invocation.event()) {
+        let event = event::read(invocation.event());
+        match event {
             Event::Sqs(records) => match &self.deliveries {
                 Some(deliveries) => Ok(SecretText::plain(deliveries.delivered(records).await)),
                 None => Err(Failure::new(
@@ -387,10 +457,13 @@ impl<C: Send + Sync + 'static> Function for Events<C> {
                 )),
             },
             Event::Scheduled(scheduled) => self.fire(scheduled).await,
-            Event::Other => Err(Failure::new(
-                Failure::UNHANDLED_EVENT,
-                "the function takes HTTP requests, SQS's messages and scheduled events alone",
-            )),
+            Event::Other => match &self.otherwise {
+                Some(otherwise) => otherwise.invoked_boxed(invocation).await,
+                None => Err(Failure::new(
+                    Failure::UNHANDLED_EVENT,
+                    "the function takes HTTP requests, SQS's messages and scheduled events alone",
+                )),
+            },
             Event::Unreadable(why) => Err(Failure::new(Failure::UNREADABLE_EVENT, why)),
         }
     }

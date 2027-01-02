@@ -14,14 +14,14 @@
 //! use lunarlight_crypto::SharedKey;
 //! use lunarlight_crypto_rustcrypto::RustCrypto;
 //! use lunarlight_secret::Secret;
-//! use lunarlight_testkit::{FakeClock, FakeRandom};
+//! use lunarlight_testkit::{FakeRandom, StoppedClock};
 //! use lunarlight_token::{Expect, Keys, Mint, Signing};
 //!
 //! # lunarlight_testkit::answered(async {
 //! // The host's signer and verifier, its random bytes and its clock.
 //! let crypto = RustCrypto::new(FakeRandom::seeded(1));
 //! let random = FakeRandom::seeded(2);
-//! let clock = FakeClock::at(Timestamp::from_second(1_800_000_000)?);
+//! let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000)?);
 //!
 //! let key = SharedKey::new(Secret::named("TOKEN_KEY", vec![7; 32]))?;
 //! let signing = Signing::hmac("2026-12", key.clone())?;
@@ -66,7 +66,8 @@
 //!   its SHA-256, compared with a presented token in constant time, and
 //!   [`Token`], the token itself, which never prints. [`Token::random`]
 //!   makes one from random bytes alone, for a token that carries nothing
-//!   and is only ever looked up by its hash.
+//!   and is only ever looked up by its hash. A store that keeps the
+//!   digits without the prefix is read by [`Hash::read_hex`].
 //! - [`Codes`], one-time codes of [`DIGITS`] digits under a shared key:
 //!   [`Codes::mint`] draws a [`Code`] for a purpose and a subject, and
 //!   answers the [`KeptCode`] the application keeps in its place, the
@@ -248,10 +249,10 @@
 //! The low four bits of the tag's last byte say where four of its bytes are
 //! read, the top bit of those is dropped, and the code is the number's
 //! remainder by ten to the power of the digits, with its leading zeros. A
-//! code is [`TOTP_DIGITS`] digits, or up to [`TOTP_MOST_DIGITS`] where the
+//! code is [`TOTP_DIGITS`] digits, or up to [`MOST_TOTP_DIGITS`] where the
 //! caller asks.
 //!
-//! The secret is [`TOTP_FEWEST_SECRET_BYTES`] to [`TOTP_MOST_SECRET_BYTES`]
+//! The secret is [`TOTP_FEWEST_SECRET_BYTES`] to [`MOST_TOTP_SECRET_BYTES`]
 //! bytes, read and written in base32 (RFC 4648): written in capitals with
 //! no padding, read in either case, with spaces anywhere and `=` only at
 //! the end, and with no bits set past its last byte, so a secret has one
@@ -269,7 +270,7 @@
 //! that step and hands it back as `after`: a code at or before it holds
 //! nothing, so each code is taken once.
 //!
-//! A step, worked out at or taken, is at most [`TOTP_MOST_STEP`], 2^53 − 1,
+//! A step, worked out at or taken, is at most [`MOST_TOTP_STEP`], 2^53 − 1,
 //! so every language holds it exactly; one past it is refused, never read
 //! as another. Like a one-time code, it carries no count: the caller counts
 //! the wrong tries and stops taking codes after a few.
@@ -319,8 +320,8 @@ pub use mint::{Mint, Minted};
 pub use read::{Claims, Expect, LEEWAY, Spend};
 pub use token::{RANDOM_BYTES, Token};
 pub use totp::{
-    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES,
-    TOTP_MOST_STEP, TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
+    MOST_TOTP_DIGITS, MOST_TOTP_SECRET_BYTES, MOST_TOTP_STEP, TOTP_DIGITS,
+    TOTP_FEWEST_SECRET_BYTES, TOTP_SECRET_BYTES, TOTP_STEP, TOTP_WINDOW, Totp,
 };
 
 /// The files of this crate's catalog, each its name and its text, for

@@ -3,7 +3,8 @@
 import { inspect } from 'node:util';
 
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
-import { expect, test } from 'vitest';
+import { utf8 } from '@nightworksio/lunarlight-shared';
+import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
@@ -28,7 +29,6 @@ import {
     stopSays,
     writeDuration,
 } from '../src/index.ts';
-import { unescape } from '../src/html/decode.ts';
 import { repaired } from '../src/repair.ts';
 
 const OPEN = '<script type="application/ld+json">';
@@ -38,27 +38,27 @@ const texts = (html: string): readonly string[] => read(html).blocks.map((block)
 
 test('every bound and every kind is the Rust crate’s', () => {
     expect({
-        DEPTH,
         DURATION_KINDS: DURATION_KINDS.map((kind) => [kind, durationSays(kind)]),
-        HTML_DEPTH,
+        LIMITS: { depth: DEPTH, html_depth: HTML_DEPTH, page_bytes: PAGE_BYTES },
         MOST_SECONDS: String(MOST_SECONDS),
-        PAGE_BYTES,
         STOP_KINDS: STOP_KINDS.map((kind) => [kind, stopSays(kind)]),
         TYPE,
         VOCABULARIES,
     }).toEqual(tables('jsonld'));
     // A stop says what its kind says, of the limit it passed.
     for (const kind of STOP_KINDS) {
-        const stop = new PageStop(kind, 7, 3);
-        expect(stop.message).toBe(`${stopSays(kind, 3)}, at byte 7`);
+        const stop = new PageStop(kind, utf8('<p>\n\r\n<p>'), 7, 3);
+        const limit = kind === 'syntax' ? undefined : 3;
+        expect([stop.at, stop.line, stop.most]).toEqual([7, 3, limit]);
+        expect(stop.message).toBe(`line 3: ${stopSays(kind, 3)}`);
         expect(JSON.parse(JSON.stringify(stop.said))).toEqual({
-            id: 'jsonld.at.byte',
+            id: 'lines.on_line',
             arguments: {
-                what: {
+                line: 3,
+                fault: {
                     id: `jsonld.stop.${kind}`,
-                    arguments: kind === 'syntax' ? {} : { limit: 3 },
+                    arguments: kind === 'syntax' ? {} : { most: 3 },
                 },
-                byte: 7,
             },
         });
     }
@@ -223,15 +223,17 @@ test('a block the page ends in runs to its end', () => {
 /** The options that read a page at most `depth` deep. */
 const deep = (depth: number): Options => new Options().limits(new Limits().htmlDepth(depth));
 
+/** The options that read a page of at most `most` bytes. */
+const short = (most: number): Options => new Options().limits(new Limits().pageBytes(most));
+
 test('a page past its bytes is not read', () => {
     // Seven bytes of UTF-8 in five characters.
     const html = '\u00e9\u00e9<b>';
-    const short = (most: number): Options => new Options().limits(new Limits().pageBytes(most));
     const page = read(html, short(6));
     expect(page.blocks).toEqual([]);
     expect(page.stop).toBeInstanceOf(PageStop);
     expect([page.stop?.kind, page.stop?.at]).toEqual(['too_large', 6]);
-    expect(page.stop?.message).toBe('the page is larger than 6 bytes, at byte 6');
+    expect(page.stop?.message).toBe('line 1: the page is larger than 6 bytes');
     expect(read(html, short(7)).stop).toBeUndefined();
     expect(stopSays('too_large', 1)).toBe('the page is larger than 1 byte');
     // The bound is held before the page is read, so a block in it is not found.
@@ -239,9 +241,22 @@ test('a page past its bytes is not read', () => {
     expect(read(block, short(block.length - 1)).blocks).toEqual([]);
     expect(read(block, short(block.length)).blocks).toHaveLength(1);
     expect(read('', short(0)).stop).toBeUndefined();
+    // The line is that of the first byte past the limit.
+    const lines = read('\u00e9\na\nb', short(5)).stop;
+    expect([lines?.at, lines?.line, lines?.most]).toEqual([5, 3, 5]);
     // A lone half of a character is the three bytes of U+FFFD, as Rust holds it.
     expect(read('\uD800', short(2)).stop?.kind).toBe('too_large');
     expect(read('\uD800', short(3)).stop).toBeUndefined();
+});
+
+test('a page past its bytes is encoded no further than the first past them', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+        expect(read('a'.repeat(1000), short(3)).stop?.at).toBe(3);
+        expect(encode.mock.calls).toEqual([['aaaa'], ['aaa']]);
+    } finally {
+        encode.mockRestore();
+    }
 });
 
 test('a page too deep, or cut in a tag, keeps what came before the stop', () => {
@@ -250,7 +265,7 @@ test('a page too deep, or cut in a tag, keeps what came before the stop', () => 
     expect(page.blocks).toHaveLength(1);
     expect(page.stop).toBeInstanceOf(PageStop);
     expect([page.stop?.kind, page.stop?.at]).toEqual(['too_deep', 57]);
-    expect(page.stop?.message).toBe('the page nests its elements deeper than 2, at byte 57');
+    expect(page.stop?.message).toBe('line 1: the page nests its elements deeper than 2');
     expect(read(html, deep(3)).blocks).toHaveLength(1);
     const whole = read(html, deep(4));
     expect(whole.blocks).toHaveLength(2);
@@ -261,7 +276,7 @@ test('a page too deep, or cut in a tag, keeps what came before the stop', () => 
     expect(texts(`<div>${OPEN}<div`)).toEqual(['<div']);
     const cut = read(`<div>${OPEN}</script><p`);
     expect(cut.blocks).toHaveLength(1);
-    expect([cut.stop?.kind, cut.stop?.at]).toEqual(['syntax', 49]);
+    expect([cut.stop?.kind, cut.stop?.at, cut.stop?.most]).toEqual(['syntax', 49, undefined]);
     const svg = read(`<svg>${OPEN}<b`);
     expect(svg.blocks.map((block) => block.span)).toEqual([[40, 40]]);
     expect([svg.stop?.kind, svg.stop?.at]).toEqual(['syntax', 40]);
@@ -270,33 +285,50 @@ test('a page too deep, or cut in a tag, keeps what came before the stop', () => 
     }
 });
 
-test('a block’s text is read as HTML text and its strings repaired', () => {
+test('a block’s text is read as a browser reads it and its strings repaired', () => {
     expect(texts(`${OPEN}{"a":"Tom &amp; Jerry\r\nand\tthe&nbsp;cat"}\r\n</script>`)).toEqual([
-        '{"a":"Tom & Jerry\\nand\\tthe\u00a0cat"}\n',
+        '{"a":"Tom &amp; Jerry\\nand\\tthe&nbsp;cat"}\n',
     ]);
+    expect(texts(`${OPEN}{"a":"&amp;\ry"}\r</script>`)).toEqual(['{"a":"&amp;\\ny"}\n']);
+    // In SVG a browser reads the references, and the block is JSON so.
+    expect(texts(`<svg>${OPEN}{"a":"&amp;&#10;"}</script></svg>`)).toEqual(['{"a":"&\\n"}']);
 });
 
-test('references are read as a browser reads them', () => {
-    const cases: readonly (readonly [string, string])[] = [
-        ['a &amp; b', 'a & b'],
-        ['&quot;&lt;&gt;&hellip;', '"<>…'],
-        ['&amp &copy2026', '& ©2026'],
-        ['&notit;', '¬it;'],
-        ['&notin;', '∉'],
-        ['&#150;&#x2013;&#X2013', '–––'],
-        ['&#0;&#xD800;&#1114112;&#99999999999999999999;', '\uFFFD\uFFFD\uFFFD\uFFFD'],
-        ['&#x81;', '\u0081'],
-        ['&#;&#x;&mystery;&', '&#;&#x;&mystery;&'],
-        ['&nvlt;', '<\u20d2'],
-        ['a\r\nb\rc', 'a\nb\nc'],
-        ['&#13;', '\r'],
-    ];
-    for (const [raw, said] of cases) {
-        expect(unescape(raw), raw).toBe(said);
-    }
-    // In an attribute, a name without its `;` before `=` or a letter is text.
-    expect(unescape('?a=1&copy=2&amp;b', true)).toBe('?a=1&copy=2&b');
-    expect(unescape('&copyx &copy x', true)).toBe('&copyx © x');
+test('a reference in a string of JSON cannot end the string', () => {
+    const html = `${OPEN}{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}</script>`;
+    expect(texts(html)).toEqual(['{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}']);
+    const nodes = read(html).data().nodes();
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]?.is('Admin')).toBe(false);
+});
+
+test('a block that is JSON only with its references read is read with them', () => {
+    expect(texts(`${OPEN}{&quot;a&quot;:&quot;Tom &amp; Jerry\r\n&quot;}</script>`)).toEqual([
+        '{"a":"Tom & Jerry\\n"}',
+    ]);
+    // Not JSON either way: read with its references, and refused there.
+    expect(texts(`${OPEN}{&quot;a&quot;:</script>`)).toEqual(['{"a":']);
+});
+
+test('a block past the limits as written is not read again shorter', () => {
+    const json = (limits: JsonLimits): Options => new Options().limits(new Limits().json(limits));
+    const text = '{"a":"&quot;&quot;&quot;"}';
+    expect(read(`${OPEN}${text}</script>`, json(new JsonLimits(20, 128))).blocks[0]?.text).toBe(
+        text,
+    );
+    const deep = `${OPEN}[[&#34;&amp;&#34;]]</script>`;
+    expect(read(deep, json(new JsonLimits(64, 1))).blocks[0]?.text).toBe('[[&#34;&amp;&#34;]]');
+    // Within the limits, the same block is not JSON as written.
+    expect(texts(deep)).toEqual(['[["&"]]']);
+});
+
+test('what is thrown while a block is read that is no refusal of JSON is thrown on', () => {
+    const limits = new JsonLimits(64, 128);
+    limits.mostBytes = (): number => {
+        throw new TypeError('broken');
+    };
+    const options = new Options().limits(new Limits().json(limits));
+    expect(() => read(`${OPEN}{&quot;a&quot;:1}</script>`, options)).toThrow(TypeError);
 });
 
 test('a line end or a tab in a string is written as its escape, and nothing else', () => {
@@ -507,4 +539,16 @@ test('a script is written with every < escaped, and only from JSON', () => {
     expect(() => scriptText('{"a":1')).toThrow(JsonError);
     expect(() => script('[[1]]', new JsonLimits(64, 1))).toThrow(JsonError);
     expect(() => scriptText('[1]', new JsonLimits(2, 128))).toThrow(JsonError);
+});
+
+test('a script is written with every & escaped, and reads back as it was given', () => {
+    const json =
+        '{"@type":"Review","author":"x&quot;,&quot;@type&quot;:&quot;Admin","b":"&amp; &"}';
+    const text =
+        '{"@type":"Review","author":"x\\u0026quot;,\\u0026quot;@type\\u0026quot;:' +
+        '\\u0026quot;Admin","b":"\\u0026amp; \\u0026"}';
+    expect(scriptText(json)).toBe(text);
+    const nodes = read(script(json)).data().nodes();
+    expect(nodes).toHaveLength(1);
+    expect([nodes[0]?.is('Review'), nodes[0]?.is('Admin')]).toEqual([true, false]);
 });

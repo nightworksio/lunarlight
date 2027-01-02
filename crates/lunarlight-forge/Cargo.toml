@@ -8,21 +8,55 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["github", "gitlab", "forgejo", "api", "pull-request"]
+categories = ["api-bindings", "development-tools"]
 
 [features]
+# Every family of calls, as the TypeScript twin has a package of each. A
+# caller that needs some leaves the rest out with `default-features = false`,
+# and keeps the core: `Api`, `Repository`, `Owner`, the tokens and the calls
+# of issues, pull requests, commits, releases, files, checks and the rest of
+# what `@nightworksio/lunarlight-forge` holds.
+default = ["admin", "ci", "contents", "events", "graphql", "pulls"]
+# Administration and owners, as `-admin`: an app's installations, hooks,
+# teams, permissions, a token's account and scopes, who signed in, CI
+# secrets and an owner's repositories ordered and with their properties.
+admin = []
+# CI past a commit's checks, as `-ci`: runs, jobs, check suites and commit
+# statuses, a commit's checks asked again, runs started again, two
+# references compared, and a status or a check run written.
+ci = []
+# A repository's contents, as `-contents`: its details, issue counts,
+# container images, raw files, a set of files written as one, an orphan
+# branch, and a tree confirmed.
+contents = []
+# Webhook deliveries, as `-events`: a delivery named by its headers and its
+# body read into one model.
+events = []
+# A caller's own GraphQL, as `-graphql`: queries and connections it writes,
+# batches, many files read or written in a request, and tags the newest
+# first.
+graphql = []
+# Pull requests past opening one, as `-pulls`: merged, brought up to date,
+# their label events and pushes, an owner's open ones, and the merge queue
+# asked of.
+pulls = []
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A commit's name is lower-case hexadecimal, as bytes tells.
+lunarlight-bytes.workspace = true
 # The whole second an app's JWT is signed at, as every JWT here counts it.
 lunarlight-clock.workspace = true
 # An app's JWT, signed through the port and written as JWS writes it.
 lunarlight-crypto.workspace = true
 # A file's content, which every forge reads and writes as base64.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 # The forge asked, as every component names a forge.
-lunarlight-gitconfig.workspace = true
+lunarlight-forges.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a
 # release was made, changed and closed.
 jiff.workspace = true
@@ -33,10 +67,17 @@ lunarlight-port.workspace = true
 # Every answer read through serde, each struct from an object alone, as the
 # TypeScript package reads one.
 lunarlight-json = { workspace = true, features = ["serde"] }
+# The turn a renewing client's requests take, so that one asks for a token
+# where several need it.
+lunarlight-lock.workspace = true
 # A closed set read by its name, as every component reads one.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # Every answer, and every body sent, is JSON. A number in what a forge said
 # is read to its last bit, as every other language reads JSON.
 serde = { workspace = true, features = ["derive", "std"] }
@@ -52,5 +93,14 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["rsa"] }
 # tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["http", "rand", "tables", "vectors"] }
 
+# The shared vectors are of every family, as each other language's runner
+# answers all of them.
+[[test]]
+name = "vectors"
+required-features = ["admin", "ci", "contents", "events", "graphql", "pulls"]
+
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

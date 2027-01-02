@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/if-and-else-without-then",
+  "input": {
+    "description": "if and else without then",
+    "schema": "{\"if\": {\"exclusiveMaximum\": 0}, \"else\": {\"multipleOf\": 2}}",
+    "tests": [
+      {
+        "description": "valid when if test passes",
+        "data": "-1"
+      },
+      {
+        "description": "valid through else",
+        "data": "4"
+      },
+      {
+        "description": "invalid through else",
+        "data": "3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

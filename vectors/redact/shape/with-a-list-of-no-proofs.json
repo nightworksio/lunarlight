@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "shape/with-a-list-of-no-proofs",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "id",
+          "pattern": "id ([0-9A-Za-z]+)",
+          "proof": []
+        }
+      ]
+    },
+    "text": "id a"
+  },
+  "expect": {
+    "ok": {
+      "text": "id [REDACTED]",
+      "report": {
+        "shape:id": 1
+      }
+    }
+  }
+}

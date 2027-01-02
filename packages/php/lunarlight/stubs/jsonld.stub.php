@@ -11,6 +11,7 @@ namespace Lunarlight\JsonLd {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -33,7 +34,7 @@ namespace Lunarlight\JsonLd {
      * Why a text is not read as a duration. It holds nothing of the text. Only the extension makes one.
      * Where the extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class DurationError extends RuntimeException implements Explain
+    final class DurationError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly DurationReason $reason;
@@ -216,9 +217,10 @@ namespace Lunarlight\JsonLd {
         }
 
         /**
-         * Its raw text with HTML's references read, and each carriage return, line feed or tab written
-         * as it is inside one of its strings taken as its escape. It is a method, and no property, so
-         * that a block that is dumped shows where it is and not what it says.
+         * Its text as a browser reads it, with HTML's references read only where it is not JSON as
+         * written, and each carriage return, line feed or tab written as it is inside one of its
+         * strings taken as its escape. It is a method, and no property, so that a block that is
+         * dumped shows where it is and not what it says.
          */
         public function text(): string
         {
@@ -241,6 +243,12 @@ namespace Lunarlight\JsonLd {
 
         /** The line of the page {@see Stop::$at} is on, counted from 1. */
         public readonly int $pageLine;
+
+        /**
+         * The limit the page passed, in bytes for `too_large` and in elements within one another
+         * for `too_deep`.
+         */
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -280,7 +288,7 @@ namespace Lunarlight\JsonLd {
         public readonly int $textLine;
 
         /** The limit passed, for a block too large or too deep. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -480,9 +488,10 @@ namespace Lunarlight\JsonLd {
         }
 
         /**
-         * `json`, a JSON text, as the text of a script element: each `<` written as `\u003c`, so that
-         * no value can end the element or open a comment in it, and a byte order mark before it left
-         * out. It is read first, within `limits`, or the JSON reader's own.
+         * `json`, a JSON text, as the text of a script element: each `<` written as `\u003c` and each
+         * `&` as `\u0026`, so that no value can end the element, open a comment in it or read as a
+         * reference, and a byte order mark before it left out. It is read first, within `limits`,
+         * or the JSON reader's own.
          *
          * @throws \Lunarlight\Json\JsonError where the text is not one JSON value, or is past the limits
          */

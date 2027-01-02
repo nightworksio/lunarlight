@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { StoppedClock, StoppedTimer, systemClock, systemTimer } from '../src/index.ts';
+import { StoppedClock, StoppedTimer, systemClock, systemTimer, wholeSecond } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -32,6 +32,23 @@ test('it is moved forwards and back by milliseconds', () => {
     expect(clock.now().toISOString()).toBe('2027-01-15T08:00:01.001Z');
     clock.advance(-1002);
     expect(clock.now().toISOString()).toBe('2027-01-15T07:59:59.999Z');
+});
+
+test('a stopped clock tells no time a Date cannot hold', () => {
+    expect(() => new StoppedClock(new Date(Number.NaN))).toThrow(RangeError);
+    const clock = new StoppedClock(new Date(0));
+    expect(() => {
+        clock.set(new Date('not a date'));
+    }).toThrow(RangeError);
+    expect(() => {
+        clock.advance(Number.NaN);
+    }).toThrow(new RangeError('no clock tells NaN milliseconds since 1970'));
+    expect(() => {
+        clock.advance(8.64e15 + 1);
+    }).toThrow(RangeError);
+    expect(clock.now().getTime()).toBe(0);
+    clock.advance(8.64e15);
+    expect(clock.now().getTime()).toBe(8.64e15);
 });
 
 test('what runs inside workerd is answered here too', async () => {
@@ -76,4 +93,10 @@ test('a stopped timer moves its clock on by each wait, and keeps them', async ()
     expect(waits).toEqual([1500, -40, 0.5]);
     waits.push(9);
     expect(timer.waits()).toEqual([1500, -40, 0.5]);
+});
+
+test('an instant is in the whole second before it, on either side of 1970', () => {
+    expect([-1500, -500, -1, 0, 1, 999, 1000, 1_800_000_000_500].map(wholeSecond)).toEqual([
+        -2, -1, -1, 0, 0, 0, 1, 1_800_000_000,
+    ]);
 });

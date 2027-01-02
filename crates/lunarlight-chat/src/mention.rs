@@ -18,7 +18,7 @@ use crate::vendor::{MATRIX_TO, Vendor};
 /// [`Limits`](crate::Limits) set no other: as many as one Discord message
 /// pings of users, or of roles, so that a post that names them all is a
 /// burst of a message or two, not a flood.
-pub const MOST_MENTIONS: usize = 100;
+pub const MENTIONS: usize = 100;
 
 /// The most characters of the name a Teams mention shows.
 pub const MOST_MENTION_NAME_CHARS: usize = 64;

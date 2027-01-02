@@ -21,15 +21,17 @@ use std::future::Future;
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_said::Message;
 use lunarlight_store::{
-    Dialect, Held, Kv, Lease, Leases, MigrateError, Sql, Statement, StoreError, Taken, Value,
-    migrate, scan,
+    Dialect, Held, Kv, Lease, Leases, Sql, Statement, StoreError, Taken, Value, migrate, scan,
 };
 
 use crate::database::{Database, SqlError};
-use crate::messages;
 use crate::migration::{Migration, Migrations};
+
+mod error;
+
+pub use error::{Kept, MigrationError};
+use error::{foreign, unreached};
 
 /// Makes the table the migrations that ran are recorded in. Its name is
 /// fixed and the list a row belongs to is a value, so no name a caller
@@ -78,6 +80,7 @@ const LEAST_POLL: Duration = Duration::from_millis(1);
 
 /// What a failed migration leaves of what it changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Ddl {
     /// The transaction it ran in is rolled back whole, a table it made
     /// among it, so nothing of it is kept and it is tried again from its
@@ -90,12 +93,17 @@ pub enum Ddl {
     /// makes it. Its row is written before it runs, and finished after;
     /// one that fails is left begun, and no migration runs again until
     /// someone looks at what it left and [`repairs`](Migrator::repair) it.
+    /// A row begun does not say which of the two it is, so the lifetime of
+    /// the leases matters most here: one that lapses while its migration
+    /// runs lets a second runner find the migration begun, and tell it as
+    /// [`MigrationError::Unfinished`] while the first goes on.
     Kept,
 }
 
 /// What is done to a migration that was begun and did not finish, once
 /// someone has looked at what it left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Repair {
     /// What it changed was taken back by hand: it is forgotten, and runs
     /// again from its start.
@@ -105,14 +113,28 @@ pub enum Repair {
     Done,
 }
 
+impl Repair {
+    /// Its name, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Undone => "undone",
+            Self::Done => "done",
+        }
+    }
+}
+
 /// Where a migration stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum State {
     /// It ran, as the program has it.
     Done,
     /// It has not run, and runs next.
     Pending,
-    /// It was begun and did not finish, and waits to be repaired.
+    /// It was begun and is not recorded as done: the runner that began it
+    /// stopped halfway, and it waits to be repaired, or is running it
+    /// still.
     Unfinished,
     /// It ran, and its name or its text is not the program's.
     Changed,
@@ -141,6 +163,7 @@ impl State {
 
 /// A migration of a list, or of the record, and where it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Entry {
     /// Its version.
     pub version: i64,
@@ -156,6 +179,7 @@ pub struct Entry {
 
 /// A migration that a run ran.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Applied {
     /// Its version.
     pub version: i64,
@@ -163,8 +187,21 @@ pub struct Applied {
     pub name: String,
 }
 
+impl Applied {
+    /// The migration `version`, named `name`, as a run answers that it ran
+    /// it: for a caller that sets one beside what a run answered.
+    #[must_use]
+    pub fn new(version: i64, name: impl Into<String>) -> Self {
+        Self {
+            version,
+            name: name.into(),
+        }
+    }
+}
+
 /// What a run came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Migrated {
     /// The migrations this run ran, in order: none where every one had
     /// run.
@@ -176,224 +213,13 @@ pub struct Migrated {
     pub lapses: u32,
 }
 
-/// Why migrations did not run, or were not read.
-///
-/// A run stops at the first migration it cannot run, and those it ran
-/// before are kept: each kind that can stop a run midway carries them, as
-/// `ran`, so that what a run did is known where it failed as well as where
-/// it succeeded. [`ran`](Self::ran) reads them of any kind. They are a
-/// boxed slice, which keeps the error small, as every call of a runner
-/// answers it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum MigrationError {
-    /// The table `lunarlight_sql_migrations` could not be made.
-    Layout(MigrateError),
-    /// The record or the lease could not be read or written.
-    Unreached {
-        /// Why.
-        error: StoreError,
-        /// The migrations the run ran before, in order.
-        ran: Box<[Applied]>,
-    },
-    /// The table `lunarlight_sql_migrations` holds a row that records no migration.
-    Foreign {
-        /// The migrations the run ran before, in order.
-        ran: Box<[Applied]>,
-    },
-    /// Another runner held the lease past the patience given.
-    Busy {
-        /// The runner that held it last, where one was seen.
-        holder: Option<String>,
-    },
-    /// The lease's key holds something other than a lease.
-    LeaseForeign,
-    /// The lease was taken over while the migrations ran: this runner
-    /// held it past its lifetime. What ran before is recorded.
-    LeaseLost {
-        /// The migrations the run ran before, in order.
-        ran: Box<[Applied]>,
-    },
-    /// A migration that ran was changed since: its name or its text is not
-    /// what ran.
-    Changed {
-        /// Its version.
-        version: i64,
-        /// Its name, as the program has it.
-        name: String,
-        /// The migrations the run ran before, in order: a migration found
-        /// changed as a run writes it was run by another runner meanwhile.
-        ran: Box<[Applied]>,
-    },
-    /// A migration ran that the program does not list.
-    Unlisted {
-        /// Its version.
-        version: i64,
-        /// Its name, as it was recorded.
-        name: String,
-    },
-    /// A migration has not run, and one after it has.
-    OutOfOrder {
-        /// Its version.
-        version: i64,
-        /// Its name.
-        name: String,
-    },
-    /// A migration was begun and did not finish.
-    Unfinished {
-        /// Its version.
-        version: i64,
-        /// Its name.
-        name: String,
-        /// The migrations the run ran before, in order: a migration found
-        /// begun as a run writes it was begun by another runner meanwhile.
-        ran: Box<[Applied]>,
-    },
-    /// A migration begins or ends a transaction of its own.
-    Control {
-        /// Its version.
-        version: i64,
-        /// Its name.
-        name: String,
-    },
-    /// A migration failed.
-    Failed {
-        /// Its version.
-        version: i64,
-        /// Its name.
-        name: String,
-        /// Whether nothing of it was kept. Where something may have been,
-        /// it is recorded as begun.
-        rolled_back: bool,
-        /// Why it failed.
-        error: Box<StoreError>,
-        /// The migrations the run ran before it, in order, which are kept.
-        ran: Box<[Applied]>,
-    },
-    /// The list has no migration of the version a repair names.
-    Missing {
-        /// The version.
-        version: i64,
-    },
-}
-
-impl MigrationError {
-    /// The kind of the error, in `snake_case`: the name a caller matches,
-    /// whatever its message is worded as.
+impl Migrated {
+    /// A run that ran `ran`, in order, after `lapses` runners in a row let
+    /// the lease lapse: for a caller that sets one beside what a run
+    /// answered.
     #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Layout(_) => "layout",
-            Self::Unreached { .. } => "unreached",
-            Self::Foreign { .. } => "foreign",
-            Self::Busy { .. } => "busy",
-            Self::LeaseForeign => "lease_foreign",
-            Self::LeaseLost { .. } => "lease_lost",
-            Self::Changed { .. } => "changed",
-            Self::Unlisted { .. } => "unlisted",
-            Self::OutOfOrder { .. } => "out_of_order",
-            Self::Unfinished { .. } => "unfinished",
-            Self::Control { .. } => "control",
-            Self::Failed { .. } => "failed",
-            Self::Missing { .. } => "missing",
-        }
-    }
-
-    /// The migrations the run ran before it stopped, in order, which are
-    /// kept: none where it stopped before the first, and none of an error
-    /// of a status or a repair, which run none.
-    #[must_use]
-    pub fn ran(&self) -> &[Applied] {
-        match self {
-            Self::Unreached { ran, .. }
-            | Self::Foreign { ran }
-            | Self::LeaseLost { ran }
-            | Self::Changed { ran, .. }
-            | Self::Unfinished { ran, .. }
-            | Self::Failed { ran, .. } => ran,
-            _ => &[],
-        }
-    }
-
-    /// The error, of a run that ran `applied` before it stopped.
-    fn after(mut self, applied: Vec<Applied>) -> Self {
-        match &mut self {
-            Self::Unreached { ran, .. }
-            | Self::Foreign { ran }
-            | Self::LeaseLost { ran }
-            | Self::Changed { ran, .. }
-            | Self::Unfinished { ran, .. }
-            | Self::Failed { ran, .. } => *ran = applied.into_boxed_slice(),
-            _ => {}
-        }
-        self
-    }
-}
-
-/// The error of a record or a lease that could not be read or written,
-/// before a run ran any migration.
-fn unreached(error: StoreError) -> MigrationError {
-    MigrationError::Unreached {
-        error,
-        ran: Box::default(),
-    }
-}
-
-/// The error of a record that holds a row that records no migration,
-/// before a run ran any.
-fn foreign() -> MigrationError {
-    MigrationError::Foreign {
-        ran: Box::default(),
-    }
-}
-
-impl MigrationError {
-    fn message(&self) -> Message<'_> {
-        match self {
-            Self::Layout(error) => messages::migration_layout(error),
-            Self::Unreached { error, .. } => messages::migration_unreached(error),
-            Self::Foreign { .. } => messages::migration_foreign(),
-            Self::Busy { holder } => match holder {
-                Some(holder) => messages::migration_busy(holder),
-                None => messages::migration_busy_unnamed(),
-            },
-            Self::LeaseForeign => messages::migration_lease_foreign(),
-            Self::LeaseLost { .. } => messages::migration_lease_lost(),
-            Self::Changed { version, name, .. } => messages::migration_changed(*version, name),
-            Self::Unlisted { version, name } => messages::migration_unlisted(*version, name),
-            Self::OutOfOrder { version, name } => messages::migration_out_of_order(*version, name),
-            Self::Unfinished { version, name, .. } => {
-                messages::migration_unfinished(*version, name)
-            }
-            Self::Control { version, name } => messages::migration_control(*version, name),
-            Self::Failed {
-                version,
-                name,
-                rolled_back: true,
-                error,
-                ..
-            } => messages::migration_failed_undone(*version, name, &**error),
-            Self::Failed {
-                version,
-                name,
-                error,
-                ..
-            } => messages::migration_failed_begun(*version, name, &**error),
-            Self::Missing { version } => messages::migration_missing(*version),
-        }
-    }
-}
-
-lunarlight_said::says!(MigrationError);
-
-impl std::error::Error for MigrationError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Layout(layout) => Some(layout as &(dyn std::error::Error + 'static)),
-            Self::Unreached { error, .. } => Some(error),
-            Self::Failed { error, .. } => Some(&**error),
-            _ => None,
-        }
+    pub const fn new(ran: Vec<Applied>, lapses: u32) -> Self {
+        Self { ran, lapses }
     }
 }
 
@@ -564,6 +390,9 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     ///
     /// `holder` names this runner to the others, so it is one name for
     /// each copy of the program: a host's name, or the instance's.
+    ///
+    /// A lease of `leases` lives longer than the longest migration runs, as
+    /// it is renewed between two and not while one runs.
     #[must_use]
     pub fn new(sql: S, leases: Leases<K, C>, timer: T, holder: impl Into<String>) -> Self {
         Self {
@@ -668,6 +497,17 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
     /// did not finish, as `repair` says, under the lease of its list, and
     /// answers whether it was one: `false` where the record holds no such
     /// migration, and nothing changed.
+    ///
+    /// It is called once it is known that no runner runs the migration
+    /// still. The lease tells so only where it outlives the longest
+    /// migration: a runner whose lease lapsed goes on with the one it is
+    /// in, and answers [`MigrationError::Moved`] where its row was let go of
+    /// meanwhile.
+    ///
+    /// Where it was repaired as undone and another runner began it again since,
+    /// the row is the other's, and the first takes it for its own: it records
+    /// the migration as done as it ends, while the other still runs it, and
+    /// what the other left, should it fail, stands under a row that says done.
     ///
     /// # Errors
     ///
@@ -848,10 +688,10 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 ],
             )
         };
-        let failed = |error: StoreError, rolled_back| MigrationError::Failed {
+        let failed = |error: StoreError, kept| MigrationError::Failed {
             version: migration.version(),
             name: migration.name().to_owned(),
-            rolled_back,
+            kept,
             error: Box::new(error),
             ran: Box::default(),
         };
@@ -868,10 +708,17 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 // it, and another runner whose lease outlived this one's
                 // may have run it first; the two cannot be told apart, and
                 // in each it is done while this run holds the lease. What
-                // is recorded tells both from a migration that failed.
+                // is recorded tells both from a migration that failed, and
+                // a record that cannot be read tells neither. A record
+                // that holds a row of no migration is that error, which
+                // the next run meets as well.
                 match self.record_of(history, migration.version()).await {
-                    Some(row) => settled(&row, migration, true),
-                    None => Err(failed(error, true)),
+                    Ok(Some(row)) => settled(&row, migration, true),
+                    Ok(None) => Err(failed(error, Kept::Nothing)),
+                    Err(MigrationError::Unreached { error: read, .. }) => {
+                        Err(failed(error, Kept::Unknown(Box::new(read))))
+                    }
+                    Err(other) => Err(other),
                 }
             }
             Ddl::Kept => {
@@ -879,10 +726,12 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                     // Another runner may have run it first, which is done,
                     // or begun it, which is not known to be; and this
                     // runner's own row may have been kept with its answer
-                    // lost, which is begun as well.
+                    // lost, which is begun as well. A record that cannot
+                    // be read tells none of them, and the write's error is
+                    // the one told.
                     return match self.record_of(history, migration.version()).await {
-                        Some(row) => settled(&row, migration, false),
-                        None => Err(unreached(error)),
+                        Ok(Some(row)) => settled(&row, migration, false),
+                        Ok(None) | Err(_) => Err(unreached(error)),
                     };
                 }
                 let finish = own(
@@ -899,20 +748,39 @@ impl<S: Sql, K: Kv, C: Clock, T: Timer> Migrator<S, K, C, T> {
                 );
                 let mut all = statements;
                 all.push(finish);
-                match sql.transaction(all).await {
-                    Ok(_) => Ok(true),
-                    Err(error) => Err(failed(error, false)),
+                let answers = match sql.transaction(all).await {
+                    Ok(answers) => answers,
+                    Err(error) => return Err(failed(error, Kept::Begun)),
+                };
+                if answers.last().is_some_and(|answer| answer.changed > 0) {
+                    return Ok(true);
+                }
+                // The row was no longer begun: somebody repaired it while
+                // this runner, whose lease had lapsed, went on with its
+                // migration. Repaired as done, it is so. Let go of, nothing
+                // says that it ran.
+                match self.record_of(history, migration.version()).await? {
+                    Some(row) => settled(&row, migration, true),
+                    None => Err(MigrationError::Moved {
+                        version: migration.version(),
+                        name: migration.name().to_owned(),
+                        ran: Box::default(),
+                    }),
                 }
             }
         }
     }
 
     /// What the record holds of the migration `version` of `history`, or
-    /// `None` where it holds nothing of it. A record that cannot be read
-    /// holds nothing.
-    async fn record_of(&self, history: &str, version: i64) -> Option<Recorded> {
-        let recorded = self.recorded(history).await.ok()?;
-        recorded.into_iter().find(|row| row.version == version)
+    /// `None` where it holds nothing of it, and the error of a record that
+    /// cannot be read, which is not the same as one that holds nothing.
+    async fn record_of(
+        &self,
+        history: &str,
+        version: i64,
+    ) -> Result<Option<Recorded>, MigrationError> {
+        let recorded = self.recorded(history).await?;
+        Ok(recorded.into_iter().find(|row| row.version == version))
     }
 
     /// Makes the table `lunarlight_sql_migrations` where it is not made.

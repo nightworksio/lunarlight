@@ -17,17 +17,18 @@ few pieces again, and each gets a different one wrong:
 - a right-to-left override that shows a literal backwards.
 
 They are written once here, for `Language::Rust`,
-`Language::TypeScript`, `Language::Php` and `Language::Python`:
+`Language::TypeScript`, `Language::Php`, `Language::Python`,
+`Language::Go`, `Language::Java` and `Language::Swift`:
 
-- `words` and `Casing`, which are `lunarlight-named`'s: a name split
-  into words and joined in any case, by one rule for acronyms and
-  digits.
+- `lunarlight-named`'s `words` and
+  `Casing`: a name split into words and joined in any case, by one
+  rule for acronyms and digits.
 - `Language::reserved`, `Language::unreserved` and
   `Language::identifier`: the words a name cannot be in each
   `Place`, each list cited, and a name kept clear of them.
 - `Scope`: the names of one scope, each of its own. A name that is
   taken is numbered as the generator numbers one, or a text is cased
-  and reported as a typed `Unnamed`: a text that gives no name, two
+  and reported as a typed `ScopeError`: a text that gives no name, two
   sources that give one, a word the language keeps, a letter beyond
   ASCII that a name would leave out.
 - `Language::literal`: a string literal that reads back as exactly its
@@ -50,26 +51,48 @@ They are written once here, for `Language::Rust`,
   be null in each. `Generator::open` writes types that hold a value
   the schema does not name yet, for a client released apart from its
   service, and `Generator::shapes` writes PHP as phpstan's types of the
-  arrays `json_decode` gives. A description is written through `inert`,
+  arrays `json_decode` gives and Python as a `TypedDict` for each object.
+  A description is written through `inert`,
   unless `Generator::live_markdown` keeps its Markdown for a schema the
   caller vouches for: in Rust it still holds no block of code, so
   `cargo test` runs none. Two names a language writes alike are a
   `Collided`,
   and `Generator::kept` keeps no file the language's own grammar does
   not read back.
+- What the model marks as a secret is in no printed form of a type, nested
+  ones too: a `_Secret` in Rust and TypeScript, and a field no `repr`,
+  `var_dump` or `print_r` shows in Python and PHP. A shape would print it,
+  and is refused as `Shown`, unless `Generator::shapes_with_secrets`
+  asks for Python's, with a table of where the secrets are, a function that
+  answers a copy without them, and a dict that prints without them.
+- `Generator::defaults` writes a field as what its schema's `default` says
+  where it is left out. For Rust, `Generator::single_option` writes one
+  `Option` for a field that may be left out or null, and
+  `Generator::fields_in_place` the fields of a tagged union's variant in
+  the variant.
+- `names`, `Objects` and `named_objects`, for what writes a client
+  beside those types: the name each type of the model is written by in a
+  language, the objects a value of one may be, for a language that checks
+  a value's class when it runs, as PHP does, and which types are objects
+  at all.
+- `Opened`: which parts of a model `Generator::open` opens, asked of
+  the parts themselves, for what reads a value by the model rather than
+  by the types, as a client in TypeScript does.
+- `WIDTHS`: each `format` that names how wide a whole number is, with
+  the Rust type a number of it is held in, the one list of them.
 - The Rust is written as rustfmt writes it and the TypeScript as
   Prettier does, each with its defaults: `cargo fmt --check` and
   `prettier --check` pass over the files, however long a schema's names.
 
 The answers are in `vectors/codegen/`, for every implementation that
-reads them, and the TypeScript package gives the same.
+reads them, and the TypeScript package and the PHP extension give the same.
 
 The two layouts are held to `tests/fixtures/layout.json`, each case of it
 as rustfmt or Prettier itself writes it. `just codegen-layout` makes it
 again with both and compares.
 
-With the `problem` feature, which is off by default, a `Collided`, an
-`Unread`, an `Unkept` and an `Unnamed` each explain themselves as
+With the `problem` feature, which is off by default, a `Collided`, a
+`Shown`, an `Unread`, a `GenerateError` and a `ScopeError` each explain themselves as
 a `lunarlight_problem::Problem`.
 
 ```rust

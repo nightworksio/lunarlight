@@ -1,0 +1,59 @@
+{
+  "component": "schema",
+  "case": "suite/type/number-type-matches-numbers",
+  "input": {
+    "description": "number type matches numbers",
+    "schema": "{\"type\": \"number\"}",
+    "tests": [
+      {
+        "description": "an integer is a number",
+        "data": "1"
+      },
+      {
+        "description": "a float with zero fractional part is a number",
+        "data": "1.0"
+      },
+      {
+        "description": "a float is a number",
+        "data": "1.1"
+      },
+      {
+        "description": "a string is not a number",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a string is still not a number, even if it looks like one",
+        "data": "\"1\""
+      },
+      {
+        "description": "an object is not a number",
+        "data": "{}"
+      },
+      {
+        "description": "an array is not a number",
+        "data": "[]"
+      },
+      {
+        "description": "a boolean is not a number",
+        "data": "true"
+      },
+      {
+        "description": "null is not a number",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

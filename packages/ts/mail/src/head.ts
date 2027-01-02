@@ -2,7 +2,7 @@
 // folded before a token that would make it longer than RFC 5322 and RFC 2047 allow, and text that
 // is not plain ASCII written as RFC 2047 encoded-words.
 
-import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, upperHex, utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { Mailbox } from './address.ts';
 import { plain } from './characters.ts';
@@ -22,7 +22,7 @@ const CLOSE = '?=';
  * The most characters an encoded-word of one character takes after its space: its space, its
  * delimiters, and four bytes of UTF-8, each written `=XX`.
  */
-const WIDEST = 1 + OPEN.length + 12 + CLOSE.length;
+const MOST_WIDTH = 1 + OPEN.length + 12 + CLOSE.length;
 
 /** Whether `name` is a field's name: printable ASCII but the colon (RFC 5322 §2.2), of at most {@link MOST_FIELD_NAME} bytes. */
 export function named(name: string): boolean {
@@ -86,7 +86,7 @@ export class Head {
         let at = 0;
         while (at < characters.length) {
             const beside = ahead.length + after.length;
-            if (this.#width + WIDEST + beside > MOST_ENCODED_LINE) {
+            if (this.#width + MOST_WIDTH + beside > MOST_ENCODED_LINE) {
                 this.#fold();
             }
             const room = Math.min(MOST_ENCODED_WORD, MOST_ENCODED_LINE - this.#width - 1 - beside);

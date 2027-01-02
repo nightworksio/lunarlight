@@ -35,19 +35,24 @@
 //! - [`Deployment`], what one Worker is deployed with: its name, its
 //!   triggers, its [`Binding`]s, each of a [`BindingKind`] and by the name
 //!   the Worker reaches it by, and the queues it consumes.
+//!   [`Binding::class`] is the class a Durable Object or a Workflow runs,
+//!   and [`Deployment::var`] the text of the variable it is asked for by
+//!   its name, which nothing else here shows.
 //!   [`Deployment::untriggered`] and [`Deployment::unhandled`] hold the
 //!   crons a Worker has jobs for to the triggers, character for character,
 //!   as the runtime names the one that fired.
 //! - [`Wrangler::environment`], the deployment of an environment of `env`,
 //!   with what it inherits: the triggers, the assets, and a name after the
 //!   file's. Its other bindings are its own, as Wrangler inherits none.
+//! - [`blanked`], JSON with comments written as JSON, for another file of the
+//!   kind.
 //! - [`WranglerError`], why a file was not read, by a kind. It never
 //!   quotes the file. With the `problem` feature, which is off by
 //!   default, it explains itself as a `lunarlight_problem::Problem`.
 //!
 //! Only what is named here is read, a key at a time: a key it does not
-//! know is passed over, and a value of a variable is never read. Nothing
-//! here touches a disk: the caller reads the file and hands its text in.
+//! know is passed over. Nothing here touches a disk: the caller reads the
+//! file and hands its text in.
 //! The crate has no twin and no vectors: a deployment is checked where it
 //! is built, and the build of a Worker of this kit is Rust's.
 
@@ -64,3 +69,4 @@ mod read;
 
 pub use deployment::{Binding, BindingKind, Deployment, Wrangler};
 pub use error::WranglerError;
+pub use read::blanked;

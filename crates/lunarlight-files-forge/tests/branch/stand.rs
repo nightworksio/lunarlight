@@ -24,8 +24,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::Future;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use lunarlight_encoding::percent;
 use lunarlight_forge::{Api, Forge, Repository};
-use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind, percent};
+use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_testkit::a_turn;
 use lunarlight_testkit::exchange::response;
 use serde_json::{Value, json};
@@ -172,6 +173,25 @@ impl State {
 
     fn files_at(&self, reference: &str) -> Option<&BTreeMap<String, Blob>> {
         Some(&self.commits.get(self.resolved(reference)?)?.files)
+    }
+
+    /// What each forge answers of the one commit `sha`, by its id alone:
+    /// GitHub a `422` where it holds none.
+    fn single(&self, forge: Forge, sha: &str) -> Response {
+        let Some(commit) = self.commits.get(sha) else {
+            let odd = if forge == Forge::GitHub { 422 } else { 404 };
+            return said(odd, "No commit found for SHA");
+        };
+        let parents: Vec<&String> = commit.parent.iter().collect();
+        written(
+            200,
+            &match forge {
+                Forge::GitLab => json!({ "id": sha, "message": "m", "parent_ids": parents }),
+                _ => json!({
+                    "sha": sha, "commit": { "message": "m" }, "tree": { "sha": "t" },
+                }),
+            },
+        )
     }
 
     fn held(&self) -> BTreeMap<String, Blob> {

@@ -7,9 +7,9 @@ use std::sync::atomic::Ordering::SeqCst;
 
 use lunarlight_store::PageSize;
 
-use super::super::renewed::{FOLLOWED, RENEWALS};
+use super::super::renewed::{FOLLOWED, MOST_RENEWALS};
 use super::*;
-use crate::testing::{Failing, keys};
+use crate::testing::{failing_kv, keys};
 
 /// What another request does, whatever it answers.
 type Work<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
@@ -78,7 +78,7 @@ impl Renews {
         kv: &K,
         held: &Ports,
         session: &Session,
-    ) -> Result<Started, SignInRefusal> {
+    ) -> Result<Started, SignInError> {
         let (sessions, random, clock) = (Sessions::new(), &held.random, &held.clock);
         match self {
             Self::Rotate => sessions.rotate(kv, random, clock, session).await,
@@ -106,7 +106,7 @@ impl Leaves {
         kv: &K,
         held: &Ports,
         browser: &Started,
-    ) -> Result<(), SignInRefusal> {
+    ) -> Result<(), SignInError> {
         let sessions = Sessions::new();
         match self {
             Self::End => sessions.end(kv, browser.session()).await.map(|_| ()),
@@ -137,7 +137,7 @@ fn opens(ports: &Ports, begun: &Started) -> bool {
     match loaded(ports, &Sessions::new(), &carrying(begun.cookie())) {
         Ok(found) => found.is_some(),
         Err(refused) => {
-            assert_eq!(refused, SignInRefusal::NoSession);
+            assert_eq!(refused, SignInError::NoSession);
             false
         }
     }
@@ -185,7 +185,7 @@ fn whoever_signs_out_while_the_session_is_begun_again_is_signed_out() {
                 assert!(!opens(&ports, &here), "{told}");
                 match renewed {
                     Ok(renewed) => assert!(!opens(&ports, &renewed), "{told}"),
-                    Err(refused) => assert_eq!(refused, SignInRefusal::NoSession, "{told}"),
+                    Err(refused) => assert_eq!(refused, SignInError::NoSession, "{told}"),
                 }
                 assert_eq!(kept(&ports), 0, "{told}");
                 if last {
@@ -228,7 +228,7 @@ fn whoever_signs_out_is_signed_out_of_the_session_it_is_begun_again_as() {
                 assert!(!opens(&ports, &here), "{told}");
                 match handed.lock().unwrap().take().unwrap() {
                     Ok(renewed) => assert!(!opens(&ports, &renewed), "{told}"),
-                    Err(refused) => assert_eq!(refused, SignInRefusal::NoSession, "{told}"),
+                    Err(refused) => assert_eq!(refused, SignInError::NoSession, "{told}"),
                 }
                 assert_eq!(kept(&ports), 0, "{told}");
                 if last {
@@ -270,7 +270,7 @@ fn a_session_begun_again_twice_at_once_is_one_session() {
             (Ok(won), Err(refused)) | (Err(refused), Ok(won)) => (won, refused),
             (first, second) => panic!("before call {at}: {first:?} and {second:?}"),
         };
-        assert_eq!(refused, SignInRefusal::NoSession, "before call {at}");
+        assert_eq!(refused, SignInError::NoSession, "before call {at}");
         assert!(opens(&ports, &won), "before call {at}");
         assert!(!opens(&ports, &here), "before call {at}");
         assert_eq!(kept(&ports), 1, "before call {at}");
@@ -309,7 +309,7 @@ fn a_session_used_as_it_is_begun_again_is_begun_again() {
     let (ports, here) = signed_in();
     let refused = run(Renews::Rotate.run(&Racing(&ports.kv), &ports, here.session()));
     let failed = FailedKind::Unavailable;
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Store { failed });
+    assert_eq!(refused.unwrap_err(), SignInError::Store { failed });
     assert!(opens(&ports, &here));
 }
 
@@ -326,14 +326,14 @@ fn what_marks_a_session_begun_again_names_no_id_and_is_no_session() {
     let guessed = format!("__Host-session={named}");
     let guessed = headers(&[("cookie", guessed.as_str())]);
     let refused = loaded(&ports, &Sessions::new(), &guessed);
-    assert_eq!(refused, Err(SignInRefusal::NoSession));
+    assert_eq!(refused, Err(SignInError::NoSession));
     assert!(!opens(&ports, &here));
     let sessions = Sessions::new();
     let stands = run(sessions.stands(&ports.kv, here.session()));
-    assert_eq!(stands, Err(SignInRefusal::NoSession));
+    assert_eq!(stands, Err(SignInError::NoSession));
     for renews in RENEWS {
         let again = run(renews.run(&ports.kv, &ports, here.session()));
-        assert_eq!(again.unwrap_err(), SignInRefusal::NoSession, "{renews:?}");
+        assert_eq!(again.unwrap_err(), SignInError::NoSession, "{renews:?}");
     }
     assert_eq!(String::from_utf8(held().value).unwrap(), mark);
     assert!(opens(&ports, &next));
@@ -359,7 +359,7 @@ fn the_old_id_ends_the_new_session_for_five_minutes_alone() {
 
 #[test]
 fn a_sign_out_follows_as_many_renewals_as_there_were_up_to_a_bound() {
-    for (renewals, ends) in [(RENEWALS, true), (RENEWALS + 1, false)] {
+    for (renewals, ends) in [(MOST_RENEWALS, true), (MOST_RENEWALS + 1, false)] {
         let (ports, here) = signed_in();
         let mut last = here.clone();
         for _ in 0..renewals {
@@ -367,7 +367,7 @@ fn a_sign_out_follows_as_many_renewals_as_there_were_up_to_a_bound() {
         }
         let ended = run(Leaves::End.run(&ports.kv, &ports, &here));
         let failed = FailedKind::Unavailable;
-        let refused = (!ends).then_some(SignInRefusal::Store { failed });
+        let refused = (!ends).then_some(SignInError::Store { failed });
         assert_eq!(ended.err(), refused, "{renewals}");
         assert_eq!(opens(&ports, &last), !ends, "{renewals}");
     }
@@ -379,11 +379,11 @@ fn a_sign_out_follows_as_many_renewals_as_there_were_up_to_a_bound() {
 fn a_sign_out_the_store_did_not_answer_is_asked_again() {
     let (ports, here) = signed_in();
     let next = run(Renews::Rotate.run(&ports.kv, &ports, here.session())).unwrap();
-    let failing = Failing::after(&ports.kv, "session", 0);
+    let failing = failing_kv(&ports.kv, "session", 0);
     let failed = FailedKind::Unavailable;
     for leaves in LEAVES {
         let refused = run(leaves.run(&failing, &ports, &here));
-        assert_eq!(refused, Err(SignInRefusal::Store { failed }), "{leaves:?}");
+        assert_eq!(refused, Err(SignInError::Store { failed }), "{leaves:?}");
         assert!(opens(&ports, &next), "{leaves:?}");
     }
     run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();
@@ -498,7 +498,7 @@ fn a_session_read_as_it_was_is_neither_ended_nor_begun_again() {
         let next = run(Renews::Rotate.run(&ports.kv, &ports, here.session())).unwrap();
         let kv = &ports.kv;
         let refused = run(leaves.run(&Behind { kv, key, was }, &ports, &here));
-        assert_eq!(refused, Err(SignInRefusal::Store { failed }), "{leaves:?}");
+        assert_eq!(refused, Err(SignInError::Store { failed }), "{leaves:?}");
         assert!(opens(&ports, &next), "{leaves:?}");
     }
     for renews in RENEWS {
@@ -508,7 +508,7 @@ fn a_session_read_as_it_was_is_neither_ended_nor_begun_again() {
         let kv = &ports.kv;
         let refused = run(renews.run(&Behind { kv, key, was }, &ports, here.session()));
         let refused = refused.unwrap_err();
-        assert_eq!(refused, SignInRefusal::Store { failed }, "{renews:?}");
+        assert_eq!(refused, SignInError::Store { failed }, "{renews:?}");
         assert_eq!(kept(&ports), 0, "{renews:?}");
     }
 }
@@ -517,10 +517,10 @@ fn a_session_read_as_it_was_is_neither_ended_nor_begun_again() {
 #[test]
 fn a_renewal_cut_short_leaves_the_session_and_a_record_that_ends_by_itself() {
     let (ports, here) = signed_in();
-    let failing = Failing::after(&ports.kv, "session", 1);
+    let failing = failing_kv(&ports.kv, "session", 1);
     let cut = run(Renews::Rotate.run(&failing, &ports, here.session()));
     let failed = FailedKind::Unavailable;
-    assert_eq!(cut.unwrap_err(), SignInRefusal::Store { failed });
+    assert_eq!(cut.unwrap_err(), SignInError::Store { failed });
     assert!(opens(&ports, &here));
     assert_eq!(kept(&ports), 2);
     run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();
@@ -574,7 +574,7 @@ fn a_mark_is_not_taken_for_the_session_whose_time_was_up() {
         other: &other,
     };
     let found = run(Sessions::new().load(&amid, &ports.clock, &carrying(here.cookie())));
-    assert_eq!(found, Err(SignInRefusal::SessionIdle));
+    assert_eq!(found, Err(SignInError::SessionIdle));
     let next = handed.lock().unwrap().take().unwrap().unwrap();
     assert!(opens(&ports, &next));
     run(Leaves::End.run(&ports.kv, &ports, &here)).unwrap();

@@ -1,7 +1,13 @@
 // Bodies sealed in RFC 8188's `aes128gcm` content coding, and Web Push's messages in it as RFC 8291
 // has them, with WebCrypto, byte for byte as the Rust implementation of the ports writes them.
 
-import { type Bytes, HOST_RANDOM, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    HOST_RANDOM,
+    joined,
+    type Random,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 import {
     type AgreementPrivateKey,
     AGREEMENT_PUBLIC_LENGTH,
@@ -17,7 +23,7 @@ import {
     readCoded,
 } from '@nightworksio/lunarlight-crypto';
 
-import { agree, half, imported, privateKey, publicKey, takes, throwing } from './agreement.ts';
+import { agree, half, imported, privateOf, publicKey, takes, throwing } from './agreement.ts';
 import { drawnUntil } from './drawing.ts';
 
 /** The bytes of a salt and of a tag. */
@@ -223,8 +229,7 @@ export async function openPush(
     auth: AuthSecret,
     sealed: Bytes,
 ): Promise<Bytes> {
-    const ours =
-        (await privateKey(key.exposeBytes())) ?? throwing(new CryptoError('refused', key.name()));
+    const ours = (await privateOf(key)) ?? throwing(new CryptoError('refused', key.name()));
     const browser = await half(ours);
     const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
     // The header is read from a copy, so a caller that changes `sealed` while it is opened changes

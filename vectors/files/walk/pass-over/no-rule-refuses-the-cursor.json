@@ -1,0 +1,71 @@
+{
+  "component": "files",
+  "case": "walk/pass-over/no-rule-refuses-the-cursor",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "page": 1,
+    "pass_over": [
+      "node_modules"
+    ],
+    "after": "w1.std.d.1.524541444d452e6d64..5ab7e87da26a2f09",
+    "entries": [
+      {
+        "path": "README.md",
+        "kind": "file"
+      },
+      {
+        "path": "node_modules",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad",
+        "kind": "directory"
+      },
+      {
+        "path": "node_modules/left-pad/index.js",
+        "kind": "file"
+      },
+      {
+        "path": "src",
+        "kind": "directory"
+      },
+      {
+        "path": "src/app.ts",
+        "kind": "file"
+      },
+      {
+        "path": "src/vendor",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git",
+        "kind": "directory"
+      },
+      {
+        "path": "src/lib/.git/HEAD",
+        "kind": "file"
+      },
+      {
+        "path": "src/lib/util.ts",
+        "kind": "file"
+      },
+      {
+        "path": ".git",
+        "kind": "directory"
+      },
+      {
+        "path": ".git/config",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

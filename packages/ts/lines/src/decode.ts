@@ -1,6 +1,6 @@
 // Text from bytes: UTF-8, UTF-16 in either byte order, or Windows-1252.
 
-import { type Bytes, textOf, utf8, validUpTo, wholeWithin } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, textOf, utf8, validUpTo, wholeWithin } from '@nightworksio/lunarlight-shared';
 
 import { Place } from './place.ts';
 import { weight } from './position.ts';

@@ -1,0 +1,85 @@
+{
+  "component": "http",
+  "case": "session/signed/sign-in/a-token-goes-to-the-hosts-named",
+  "input": {
+    "session": {
+      "opening": "sign_in",
+      "sign_in": "https://login.example/",
+      "header": "X-Auth-Token",
+      "refused_with": null,
+      "hosts": [
+        "api.example",
+        "uploads.example"
+      ]
+    },
+    "runs": [
+      [
+        "https://api.example/a",
+        "https://uploads.example/b",
+        "https://login.example/c"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-Auth-Token",
+            "t1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "POST https://login.example/",
+          "cookie": null,
+          "header": null,
+          "misdirected": null
+        },
+        {
+          "request": "GET https://api.example/a",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": null
+        },
+        {
+          "request": "GET https://uploads.example/b",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": null
+        },
+        {
+          "request": "GET https://login.example/c",
+          "cookie": null,
+          "header": "t1",
+          "misdirected": "unlisted"
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200,
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

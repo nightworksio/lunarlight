@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/what-parts-the-words-stays",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "a? b=c/d;e (f) <g> @h #i"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "a? b=c/d;e (f) <g> @h #i"
+      ]
+    ]
+  }
+}

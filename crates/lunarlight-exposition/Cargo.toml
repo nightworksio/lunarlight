@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["prometheus", "openmetrics", "metrics", "parser", "monitoring"]
+categories = ["parser-implementations", "development-tools::profiling"]
 
 [features]
 # `Error` and `MediaError` convert into a `lunarlight_problem::Problem`. Off
@@ -21,6 +23,9 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # Why a text is refused, and where.
 lunarlight-lines.workspace = true
+# A double cut to a whole number of milliseconds, and a whole sample written
+# as a double, exactly.
+lunarlight-number.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
@@ -33,3 +38,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

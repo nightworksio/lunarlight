@@ -4,25 +4,25 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value};
 
 use super::value::scalar;
+use crate::failure;
 use crate::thrown::made_by_factories;
-use crate::{bridged, failure};
 
-/// How many lists and objects deep a value is read: as deep as the
-/// bridge's JSON reader reads a document. Each level is a call, so a
-/// deeper value is refused before it is read, with `DEEPER`.
-const DEEPEST: usize = 127;
-/// What a value deeper than `DEEPEST` is refused with, apart from the rest.
+/// How many lists and objects deep a value is read: as deep as a JSON
+/// reader reads a document, so a value is compared only where it could be
+/// written as one and read back. Each level is a call, so a deeper value is
+/// refused before it is read, with `DEEPER`.
+const MOST_DEPTH: usize = 127;
+/// What a value deeper than `MOST_DEPTH` is refused with, apart from the rest.
 const DEEPER: &str = "the value is nested deeper than the engine reads";
 
 /// Which values are held to their shape alone.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Alike")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Alike(bridge::Alike);
+pub struct Alike(lunarlight_redact::Alike);
 
 #[php_impl]
 impl Alike {
@@ -31,13 +31,22 @@ impl Alike {
     /// `moments`, each held to its shape. A number of digits below zero is
     /// the length of no text.
     pub fn __construct(uuids: bool, hex: Vec<i64>, moments: bool) -> Self {
-        // A number of digits past what the bridge counts is, as one below
-        // zero, the length of no text PHP holds.
-        let hex: Vec<u32> = hex
+        let mut alike = lunarlight_redact::Alike::exact();
+        if uuids {
+            alike = alike.uuids();
+        }
+        // A number of digits below zero, or past what a length counts, is
+        // the length of no text PHP holds, which a shape nothing takes.
+        for digits in hex
             .into_iter()
-            .filter_map(|digits| u32::try_from(digits).ok())
-            .collect();
-        Self(bridge::Alike::new(uuids, &hex, moments))
+            .filter_map(|digits| usize::try_from(digits).ok())
+        {
+            alike = alike.hex(digits);
+        }
+        if moments {
+            alike = alike.moments();
+        }
+        Self(alike)
     }
 
     /// Where `taken` first differs from `held`, or nothing where they are
@@ -54,14 +63,10 @@ impl Alike {
         held: &Zval,
         taken: &Zval,
     ) -> Result<Option<Difference>, PhpException> {
-        let held = self::json(held, 0)?.to_string();
-        let taken = self::json(taken, 0)?.to_string();
-        // JSON no deeper than the bridge reads is refused by none, so the
-        // refusal is made first: a closure for it would be code nothing runs.
-        let refused = unread();
-        let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
-        let pointers: Option<Vec<String>> = bridged::typed(pointers)?;
-        Ok(pointers.map(Difference))
+        let held = self::json(held, 0)?;
+        let taken = self::json(taken, 0)?;
+        let difference = self.0.difference(&held, &taken);
+        Ok(difference.map(|difference| Difference(difference.pointers().to_vec())))
     }
 }
 
@@ -117,7 +122,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
         return Ok(scalar);
     }
     let fields = match (value.array(), value.object()) {
-        _ if depth == DEEPEST => return Err(failure::type_error(DEEPER)),
+        _ if depth == MOST_DEPTH => return Err(failure::type_error(DEEPER)),
         (Some(array), _) if array.has_sequential_keys() => {
             return array
                 .values()
@@ -145,6 +150,7 @@ fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
 }
 
 /// That a value is no JSON the engine reads.
+#[cold]
 fn unread() -> PhpException {
     failure::type_error("the value is no JSON the engine reads")
 }

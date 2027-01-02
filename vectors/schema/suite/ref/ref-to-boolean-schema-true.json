@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/ref/ref-to-boolean-schema-true",
+  "input": {
+    "description": "$ref to boolean schema true",
+    "schema": "{\"$ref\": \"#/$defs/bool\", \"$defs\": {\"bool\": true}}",
+    "tests": [
+      {
+        "description": "any value is valid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

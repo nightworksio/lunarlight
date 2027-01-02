@@ -10,17 +10,19 @@ use std::time::Duration;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ClassRef, ZendHashTable, Zval};
+use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_egress::outward::internal_ranges;
 use lunarlight_egress::{Hosts, Identity, OneLabel, Pin, Proxy, Roots, Timeout};
 
+use super::dialing::dialing;
 use super::{NotAHost, NotAPinList, NotAProxy, Outward};
 use crate::failure;
-use crate::http::refusal::Kind;
 use crate::http::{changed, held, secret_text, text_of, url_of};
-use crate::ip::{Address, Range};
+use crate::ip::Range;
 use crate::number::whole;
+use crate::refusal::Kind;
 use crate::secret::{Secret, SecretText};
+use crate::socket::{Dial, listed};
 use crate::thrown::made_by_factories;
 
 /// What every connection an application makes is held to: where it may
@@ -144,15 +146,7 @@ impl Policy {
     ///
     /// A `TypeError` where an entry is no address.
     pub fn own(&self, addresses: &ZendHashTable) -> Result<Self, PhpException> {
-        let own = addresses
-            .values()
-            .map(|address| {
-                let address = address.extract::<ClassRef<Address>>();
-                address
-                    .map(|address| address.0)
-                    .ok_or_else(|| failure::type_error("each is a Lunarlight\\Ip\\Address"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let own = listed(addresses)?;
         self.changed(|policy| policy.own(own))
     }
 
@@ -275,6 +269,26 @@ impl Policy {
         })
     }
 
+    /// `dial`, as this policy lets it be made, for the application's own
+    /// client to make: held to the `addresses` its host was judged by,
+    /// which the client connects to and looks nothing up again. Where the
+    /// policy allows internal addresses or leaves names unchecked, it is
+    /// held to what it was held to, or to none.
+    ///
+    /// A name is looked up once, by `lookup`, a callable handed the name
+    /// that answers its addresses, each as a text, or `false`; PHP's
+    /// `gethostbynamel()`, which finds IPv4 addresses alone, where none is
+    /// given. It waits as long as `lookup` does, whatever `connect` says.
+    ///
+    /// # Errors
+    ///
+    /// An `Inward` where the policy does not let it be made, with what
+    /// `lookup` threw before it, and a `TypeError` where `lookup` is no
+    /// callable or answers anything else.
+    pub fn dialing(&self, dial: &Dial, lookup: Option<&Zval>) -> Result<Dial, PhpException> {
+        dialing(self.held()?.clone(), dial.at()?.clone(), lookup).map(Dial::of)
+    }
+
     /// The proxy at `url`, as this policy reaches it: where it is, whether
     /// over TLS, and who asks.
     ///
@@ -354,11 +368,11 @@ fn millis(timeout: Timeout) -> i64 {
 ///
 /// A `ValueError` where it is not above 0.
 fn timeout(milliseconds: i64) -> Result<Timeout, PhpException> {
-    let refused = failure::value_error("a timeout is a count of milliseconds from 1");
     let timeout = u64::try_from(milliseconds).ok().map(Duration::from_millis);
     timeout
         .and_then(|timeout| Timeout::new(timeout).ok())
-        .ok_or(refused)
+        .ok_or("a timeout is a count of milliseconds from 1")
+        .map_err(failure::value_error)
 }
 
 /// A proxy as a policy reaches it: where it is, whether over TLS, and who

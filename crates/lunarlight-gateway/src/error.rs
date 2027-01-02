@@ -1,11 +1,13 @@
 //! Why a frame was not read, a frame not sent, or a session stopped.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_json::{Refusal, Refused};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_said::Message;
+use lunarlight_withheld::Quoted;
+
+use crate::messages;
 
 /// Why a frame was not read, a frame not sent, or a session stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -88,29 +90,26 @@ impl Reason {
         }
     }
 
-    /// What the reason means, as a sentence without its full stop.
-    const fn says(self) -> &'static str {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Unreadable => "the frame is not JSON",
-            Self::TooLarge => "the frame is longer than the session reads",
-            Self::TooDeep => "the frame nests deeper than the session reads",
-            Self::Repeated => "the frame names a member twice",
-            Self::Malformed => "the frame is not written as the platform writes one",
-            Self::Closed => "the platform closed the connection, and reconnecting cannot help",
-            Self::Disabled => "Socket Mode is turned off for the app",
-            Self::Refused => "the platform refused the token or the request for a connection",
-            Self::Unreachable => "the request for a connection may not reach its host",
-            Self::Outside => {
-                "the platform named an address outside the domains the session may connect to"
-            }
-            Self::Url => "the URL is not a wss address with a host",
-            Self::BadToken => Credential::REFUSED,
-            Self::BadAgent => "the User-Agent is empty, or holds a byte its header cannot carry",
-            Self::NotReady => "there is no connection ready to send on",
-            Self::Payload => "what was to be sent is not JSON",
-            Self::Oversized => "what was to be sent is longer than the platform takes",
-            Self::Reserved => "the session sends that itself",
-            Self::Limited => "sending more now would pass the platform's rate limit",
+            Self::Unreadable => messages::reason_unreadable(),
+            Self::TooLarge => messages::reason_too_large(),
+            Self::TooDeep => messages::reason_too_deep(),
+            Self::Repeated => messages::reason_repeated(),
+            Self::Malformed => messages::reason_malformed(),
+            Self::Closed => messages::reason_closed(),
+            Self::Disabled => messages::reason_disabled(),
+            Self::Refused => messages::reason_refused(),
+            Self::Unreachable => messages::reason_unreachable(),
+            Self::Outside => messages::reason_outside(),
+            Self::Url => messages::reason_bad_url(),
+            Self::BadToken => Credential::refused(),
+            Self::BadAgent => messages::reason_bad_agent(),
+            Self::NotReady => messages::reason_not_ready(),
+            Self::Payload => messages::reason_bad_payload(),
+            Self::Oversized => messages::reason_oversized(),
+            Self::Reserved => messages::reason_reserved(),
+            Self::Limited => messages::reason_limited(),
         }
     }
 }
@@ -219,27 +218,29 @@ impl From<Refused<Reason>> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.reason.says())?;
+impl Error {
+    /// The reason, then the offset, the close code, the status, the
+    /// platform's word and the wait, where there are any.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.reason.message();
         if let Some(at) = self.at {
-            write!(f, ", at byte {at}")?;
+            said = messages::part_at(&said, at).into_owned();
         }
         if let Some(code) = self.code {
-            write!(f, ", with close code {code}")?;
+            said = messages::part_code(&said, code).into_owned();
         }
-        if let Some(status) = self.answered.status() {
-            write!(f, ", with status {status}")?;
+        said = self.answered.quoted_after(&self.answered.around(&said));
+        match self.answered.retry_after() {
+            Some(wait) => {
+                let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
+                messages::part_wait(&said, millis).into_owned()
+            }
+            None => said,
         }
-        if let Some(said) = self.answered.said() {
-            write!(f, ", saying {said}")?;
-        }
-        if let Some(wait) = self.answered.retry_after() {
-            write!(f, ", for {} ms more", wait.as_millis())?;
-        }
-        Ok(())
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     /// For [`Reason::Refused`].
@@ -283,14 +284,23 @@ mod tests {
         let names: std::collections::BTreeSet<&str> =
             reasons.iter().map(|reason| reason.name()).collect();
         assert_eq!(names.len(), reasons.len());
-        let sayings: std::collections::BTreeSet<&str> =
-            reasons.iter().map(|reason| reason.says()).collect();
+        let sayings: std::collections::BTreeSet<String> = reasons
+            .iter()
+            .map(|reason| reason.message().english().to_owned())
+            .collect();
         assert_eq!(sayings.len(), reasons.len());
         for reason in reasons {
             let error = Error::new(reason);
             assert_eq!(error.reason(), reason);
             assert_eq!(error.kind(), reason.name());
-            assert_eq!(error.to_string(), reason.says());
+            assert_eq!(error.to_string(), reason.message().english());
+            let id = lunarlight_said::Says::said(&error).id().to_owned();
+            match reason {
+                Reason::BadToken => {
+                    assert_eq!(id, lunarlight_said::Says::said(&Credential::refused()).id());
+                }
+                _ => assert_eq!(id, format!("gateway.reason.{}", reason.name())),
+            }
         }
     }
 
@@ -308,16 +318,35 @@ mod tests {
         let refused = Error::refused(200, Some("invalid_auth"));
         assert_eq!(refused.status(), Some(200));
         assert_eq!(refused.said().map(Quoted::as_str), Some("invalid_auth"));
-        assert!(
-            refused
-                .to_string()
-                .ends_with(", with status 200, saying invalid_auth")
-        );
+        assert!(refused.to_string().ends_with(" (200): invalid_auth"));
         assert_eq!(Error::refused(401, None).said(), None);
 
         let limited = Error::limited(Duration::from_millis(1_500));
         assert_eq!(limited.retry_after(), Some(Duration::from_millis(1_500)));
         assert!(limited.to_string().ends_with(", for 1500 ms more"));
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            concat!(
+                r#"{"id":"http.answer.said","arguments":{"fault":{"id":"http.answer.status","#,
+                r#""arguments":{"fault":{"id":"gateway.reason.refused","arguments":{}},"#,
+                r#""status":200}},"said":null}}"#
+            )
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&limited).json(),
+            concat!(
+                r#"{"id":"gateway.part.wait","arguments":{"what":"#,
+                r#"{"id":"gateway.reason.limited","arguments":{}},"millis":1500}}"#
+            )
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&unreadable).id(),
+            "gateway.part.at"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&closed).id(),
+            "gateway.part.code"
+        );
 
         let plain = Error::new(Reason::NotReady);
         assert_eq!(

@@ -5,11 +5,11 @@
 //! the packages and the activity of its owner; and their webhook
 //! deliveries, read into one model.
 //!
-//! Nothing here sends a request. A [`Flow`] asks for each request it needs
-//! sent and reads each answer, so the same code runs on any client, in any
-//! runtime and against a recording: [`run`] sends each request through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
-//! answers the flow itself.
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs sent
+//! and reads each answer, so the same code runs on any client, in any runtime
+//! and against a recording: `lunarlight-http`'s [`run`](lunarlight_http::run)
+//! sends each request through an [`Http`](lunarlight_http::Http), and a caller
+//! that sends in its own way answers the flow itself.
 //!
 //! ```
 //! use lunarlight_forge::{Api, Flow, Forge, Token, Which};
@@ -25,7 +25,7 @@
 //!     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
 //!      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 //! );
-//! // `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+//! // `lunarlight_http::run(issues, &client).await` reads them, page by page.
 //! # Ok::<(), lunarlight_forge::Error>(())
 //! ```
 //!
@@ -37,7 +37,7 @@
 //!   from a [`Tokens`] source and asks for again before it ends, a
 //!   [`Fixed`] one the simple case; and the [`Limits`] its answers are read within;
 //!   and [`Repository`], one repository on it, named by its path, or on
-//!   GitLab by its number. A [`Forge`] is `lunarlight_gitconfig`'s, the one
+//!   GitLab by its number. A [`Forge`] is `lunarlight_forges`'s, the one
 //!   value every component names a forge by; [`public_api`] and
 //!   [`page_of`] say where each forge's public API is and how many items a
 //!   page of it asks for, [`api_at`] where an instance's API is below the
@@ -160,7 +160,7 @@
 //!   GitHub documents, [`MOST_CHECK_SUMMARY`], [`MOST_CHECK_TEXT`],
 //!   [`MOST_ANNOTATION_MESSAGE`], [`MOST_ANNOTATION_TITLE`] and
 //!   [`MOST_ANNOTATION_DETAILS`], and a status's to [`most_status_text`],
-//!   on GitLab [`GITLAB_MOST_STATUS_TEXT`]; a longer one is
+//!   on GitLab [`MOST_GITLAB_STATUS_TEXT`]; a longer one is
 //!   [`Kind::TooLong`].
 //! - A repository's contents and how it is kept: its [`Details`], who may
 //!   see it, its topics, its default branch and the [`MergeMethods`] it
@@ -172,7 +172,8 @@
 //!   path, whose time is when the path last changed; and a file at any
 //!   reference with its `ETag`, or as its [`Raw`] bytes alone.
 //! - Administration: an app's installations and an app by its slug, an
-//!   [`AppInfo`]; a GitLab namespace's [`NamespaceKind`]; an account's
+//!   [`AppInfo`]; a GitLab namespace's [`NamespaceKind`] and a [`Group`] by
+//!   its path; an account's
 //!   access as one [`AccessLevel`] of a [`Permission`]; a GitLab token's
 //!   account and scopes in its [`TokenInfo`], each [`GranularScope`] with
 //!   what it reaches; GitHub's [`WorkflowPermissions`] and
@@ -197,7 +198,18 @@
 //!   list of more addresses than [`MOST_EMAILS`] is [`Kind::TooLong`].
 //!   [`Api::login`] reads the account alone in one request, a flow that is
 //!   [`ReadingLogin`] a [`Login`]: its number, its login and its name, and
-//!   on GitLab with a job token the account whose job it is.
+//!   on GitLab with a job token the account whose job it is; on GitHub an
+//!   app installation's token is asked of the GraphQL API in a second.
+//!   [`Api::account`] and [`Api::account_by_id`] read any other account so, a
+//!   flow that is [`ReadingAccount`], by its login or its number.
+//! - What a token may do: [`Api::token_scopes`], a flow that is
+//!   [`ReadingScopes`], reads its [`TokenScopes`], and
+//!   [`TokenScopes::of_github`] those any answer of GitHub's names in a
+//!   header. A token of no scopes is told from one whose forge tells none,
+//!   as a GitHub App's.
+//! - A pull request's commits: [`Repository::pull_commits`] lists them, and a
+//!   list as long as GitHub's longest, [`MOST_GITHUB_PULL_COMMITS`], is never
+//!   whole. Whom a commit names as its author is what its maker typed.
 //! - An answer that is not the JSON it should be is refused with the member
 //!   that did not read, [`Error::detail`], by the name this crate reads it by
 //!   and never with what the answer holds, which may be a secret.
@@ -248,6 +260,11 @@
 //!   [`Narrowing`] it to some repositories and permissions, which
 //!   [`InstallationToken::within`] holds GitHub's answer to; and
 //!   [`Revoking`] revokes the token with itself once it is done with.
+//! - The same kept for a program: [`Api::minting`] and [`Minting::through`]
+//!   make the [`InstallationTokens`] a [`Renewing`] client asks for a token
+//!   each time the one it holds nears its end, or GitHub refuses it. The
+//!   private key, the JWT and each token are shown by nothing, and go to the
+//!   API's own host alone.
 //! - The answers, read into one shape whichever forge wrote them: an
 //!   issue's or a pull request's [`State`], its [`Account`]s, a commit's
 //!   [`Person`]s. A forge that has no word for something says nothing of
@@ -281,7 +298,8 @@
 //!
 //! Whether a delivery came from its forge is `lunarlight-webhook`'s to
 //! verify, and a delivery is read once it is: its headers name the forge,
-//! the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB` or
+//! the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB`, or
+//! `vendors::GITLAB_TOKEN` for a hook made with the older secret token, or
 //! `vendors::FORGEJO_GITEA`) and the key that `webhook::verify` checks the
 //! headers and the body with, and the body is read after.
 //!
@@ -301,6 +319,18 @@
 //! # Ok::<(), lunarlight_forge::Error>(())
 //! ```
 //!
+//! Each family of calls is a feature, named as the TypeScript twin's
+//! packages are, and every one is on by default. A caller that needs some
+//! leaves the default out and names them. The core, [`Api`],
+//! [`Repository`], [`Owner`] and the tokens among it, is always there.
+//!
+//! - `pulls`: pull requests past opening one, and the merge queue asked of.
+//! - `ci`: CI past a commit's checks.
+//! - `contents`: a repository's contents and how it is kept.
+//! - `admin`: administration and owners.
+//! - `graphql`: a caller's own GraphQL.
+//! - `events`: webhook deliveries.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
@@ -315,66 +345,102 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod account;
+#[cfg(feature = "admin")]
 mod actions_secret;
 mod activity;
+#[cfg(feature = "admin")]
 mod admin;
 mod alert;
 mod answer;
 mod api;
 mod app;
+#[cfg(feature = "admin")]
 mod apps;
+#[cfg(feature = "graphql")]
 mod batch;
 mod branch;
 mod check;
 mod comment;
 mod commit;
+#[cfg(feature = "ci")]
 mod compare;
+#[cfg(feature = "contents")]
 mod counts;
 mod dated;
 mod deployment;
 mod detail;
+#[cfg(feature = "contents")]
 mod details;
 mod error;
+#[cfg(feature = "events")]
 mod event;
 mod file;
+#[cfg(feature = "pulls")]
 mod gesture;
 mod graphql;
+#[cfg(feature = "admin")]
 mod hook;
 mod hosts;
+#[cfg(feature = "admin")]
 mod identity;
+#[cfg(feature = "contents")]
 mod image;
 mod info;
 mod issue;
 mod keep;
 mod list;
+#[cfg(feature = "pulls")]
 mod located;
+#[cfg(feature = "admin")]
 mod login;
+#[cfg(feature = "pulls")]
 mod merging;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod milestone;
+#[cfg(feature = "admin")]
 mod namespace;
 mod owned;
 mod owner;
 mod package;
+#[cfg(feature = "admin")]
 mod permission;
 mod poll;
 #[cfg(feature = "problem")]
 mod problem;
 mod pull;
+#[cfg(feature = "graphql")]
 mod query;
 mod queue;
+#[cfg(feature = "contents")]
 mod raw;
 mod release;
 mod relisted;
+#[cfg(feature = "ci")]
 mod report;
 mod repository;
+#[cfg(feature = "ci")]
 mod rerun;
 mod review;
+#[cfg(any(feature = "ci", feature = "events"))]
 mod runs;
+#[cfg(feature = "admin")]
+mod scopes;
 mod single;
 mod state;
-#[cfg(test)]
+#[cfg(all(
+    test,
+    feature = "admin",
+    feature = "ci",
+    feature = "contents",
+    feature = "events",
+    feature = "graphql",
+    feature = "pulls"
+))]
 mod tables;
 mod tag;
+#[cfg(feature = "admin")]
 mod team;
 #[cfg(test)]
 mod testing;
@@ -384,99 +450,145 @@ mod until;
 mod variable;
 
 pub use account::{Account, Enterprise};
+#[cfg(feature = "admin")]
 pub use actions_secret::{ActionsSecret, Putting, SecretKey};
 pub use activity::Activity;
+#[cfg(feature = "admin")]
 pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPermissions};
 pub use alert::{Alert, AlertState, AlertTool, Severity};
 pub use answer::MOST_SAID;
 pub use api::{
-    AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
-    GITLAB_API, Limits, MOST_ANSWER_BYTES, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token, page_of,
-    public_api,
+    AGENT, ANSWER_BYTES, Api, CODEBERG_API, FORGEJO_PAGE, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
+    GITLAB_API, ITEMS, Limits, MOST_PAGE, PAGES, Token, page_of, public_api,
 };
 pub use app::{
-    APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken, Installed,
-    MOST_APP_JWT, MOST_TOKEN_REPOSITORIES, Narrowing, Reached, Revoking,
+    APP_JWT_BACKDATED, APP_JWT_LASTS, App, Finding, Installation, InstallationToken,
+    InstallationTokens, Installed, MOST_APP_JWT, MOST_TOKEN_REPOSITORIES, Minting, Narrowing,
+    Reached, Revoking,
 };
+#[cfg(feature = "admin")]
 pub use apps::AppInfo;
+#[cfg(feature = "graphql")]
 pub use batch::{Batch, Fields, Found, Member, Watched};
 pub use branch::Branch;
-pub use check::{
-    Check, CheckKind, CheckState, CheckValidators, Checking, Rechecked, Rechecking, Required,
-    Requiring,
-};
+pub use check::{Check, CheckKind, CheckState, Checking, MergeMethod, Required, Requiring};
+#[cfg(feature = "ci")]
+pub use check::{CheckValidators, Rechecked, Rechecking};
 pub use comment::Comment;
-pub use commit::{Commit, Person};
-pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, GITHUB_MOST_FILES};
+pub use commit::{Commit, MOST_GITHUB_PULL_COMMITS, Person};
+#[cfg(feature = "ci")]
+pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, MOST_GITHUB_FILES};
+#[cfg(feature = "contents")]
 pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};
 pub use detail::HeadPipeline;
+#[cfg(feature = "contents")]
 pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
+#[cfg(feature = "events")]
 pub use event::{
     AlertAction, AlertEvent, CheckEvent, CheckSuiteEvent, CommentAction, CommentEvent, CommentOn,
-    CreateEvent, Delivery, DeploymentEvent, Event, EventKind, EventLimits, GITHUB_PUSHED,
-    InstallationRepositoriesEvent, IssueAction, IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED,
-    MergeGroupEvent, MilestoneEvent, PackageEvent, PullAction, PullEvent, Push, PushedCommit,
-    ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction, ReviewEvent, WorkflowRun,
+    CreateEvent, Delivery, DeploymentEvent, EVENT_BYTES, Event, EventKind, EventLimits,
+    GITHUB_PUSHED, InstallationRepositoriesEvent, IssueAction, IssueEvent,
+    MOST_GITHUB_STATUS_BRANCHES, MergeGroupEvent, MilestoneEvent, PUSHED, PackageEvent, PullAction,
+    PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent, RepositoryEvent, ReviewAction,
+    ReviewEvent, WorkflowRun,
 };
 pub use file::{
-    Author, Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring,
-    File, FileAt, FileRead, Files, Founding, MOST_CHANGED, MOST_FILE_PATH, MOST_INLINE_TEXT,
-    MOST_TEXTS, MOST_TREE_ENTRIES, MOST_TREE_TEXT, MOST_WRITTEN, MovingFrom, Orphaning, ReadFile,
-    ReadingFiles, ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
+    Author, Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, MovingFrom,
+    ReadFile, Revision,
 };
+#[cfg(feature = "graphql")]
+pub use file::{
+    CommittingAt, CommittingGraphed, FileAt, FileRead, Files, Founding, MOST_INLINE_TEXT,
+    MOST_TEXTS, MOST_TREE_ENTRIES, MOST_TREE_TEXT, ReadingFiles, ReadingTexts, Replacing,
+};
+#[cfg(feature = "contents")]
+pub use file::{Ensured, Ensuring, MOST_WRITTEN, Orphaning, Wanted, WriteError, Writing};
+#[cfg(feature = "pulls")]
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
-pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
+#[cfg(feature = "admin")]
+pub use hook::{Hook, HookConfig, HookEvent, Integration, MatrixRoom, NewHook};
 pub use hosts::{
     CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_at, api_of, container_registry_of,
     forge_of, is_server,
 };
+#[cfg(feature = "admin")]
 pub use identity::{
     FORGEJO_IDENTITY_SCOPES, GITHUB_IDENTITY_SCOPES, GITLAB_IDENTITY_SCOPES, Identifying, Identity,
     MOST_DISPLAY_NAME, MOST_EMAIL, MOST_EMAILS, MOST_LOGIN, identity_scopes,
 };
+#[cfg(feature = "contents")]
 pub use image::{Image, ImageTag};
 pub use info::RepositoryInfo;
 pub use issue::{Issue, NewIssue};
 pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
+#[cfg(feature = "pulls")]
 pub use located::Located;
-pub use login::{Login, ReadingLogin};
-pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators, run};
-pub use merging::{Merge, MergeMethod, Merged, Merging, Update, Updating};
+#[cfg(feature = "admin")]
+pub use login::{Login, ReadingAccount, ReadingLogin};
+#[cfg(feature = "pulls")]
+pub use merging::{Merge, Merged, Merging, Update, Updating};
 pub use milestone::Milestone;
-pub use namespace::NamespaceKind;
+#[cfg(feature = "admin")]
+pub use namespace::{Group, NamespaceKind};
 pub use owned::{OwnedRepository, RepositoryOrder, RepositoryProperties, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;
+#[cfg(feature = "admin")]
 pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, GranularScope, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullEdit, PullRequest};
+#[cfg(feature = "graphql")]
 pub use query::{
-    Answered, GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, GRAPHQL_RATE_LIMIT_FIELD, PathPart, Querying,
+    Answered, GRAPHQL_RATE_LIMIT_FIELD, MOST_GRAPHQL_FIRST, MOST_GRAPHQL_NODES, PathPart, Querying,
     RateLimit, Unresolved, graphql_first,
 };
-pub use queue::{Asking, QueueEntry, QueueState, Queueing};
+#[cfg(feature = "pulls")]
+pub use queue::Asking;
+pub use queue::{QueueEntry, QueueState, Queueing};
+#[cfg(feature = "contents")]
 pub use raw::{Raw, RawRead, ReadRaw, RereadRaw};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
+#[cfg(feature = "ci")]
 pub use report::{
     AnnotateError, Annotating, Annotation, AnnotationLevel, CheckOutput, CheckRun, CheckRunEdit,
-    Conclusion, GITLAB_MOST_STATUS_TEXT, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE,
-    MOST_ANNOTATION_TITLE, MOST_ANNOTATIONS, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, NewCheckRun,
+    Conclusion, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE, MOST_ANNOTATION_TITLE,
+    MOST_ANNOTATIONS, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, MOST_GITLAB_STATUS_TEXT, NewCheckRun,
     NewStatus, Progress, Reporting, StatusState, most_status_text,
 };
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use review::{Approval, Review, ReviewState};
+#[cfg(any(feature = "ci", feature = "events"))]
 pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
+#[cfg(feature = "admin")]
+pub use scopes::{ReadingScopes, TokenScopes};
 pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{ObjectKind, Tag, TagTarget, Tagging};
+#[cfg(feature = "admin")]
 pub use team::{Membership, Team, Teaming};
 pub use tokens::{DynTokens, Fixed, Lent, RENEWED_BEFORE, Renewing, Tokens};
-pub use tree::{Confirming, Entry, EntryKind};
+#[cfg(feature = "contents")]
+pub use tree::Confirming;
+pub use tree::{Entry, EntryKind};
 pub use until::{Go, Sought, Until};
-pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
+pub use variable::{MOST_GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_forges::Forge;
+pub use lunarlight_http::{Cursor, Flow, Polled, Step, Validators};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// forge was not asked, or its answer refused, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

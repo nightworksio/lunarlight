@@ -134,7 +134,7 @@ test('a leeway is whole seconds from none to 400 days', async () => {
 
 test('a clock that reads no time reads a token as expired', async () => {
     const token = (await invite()).expose();
-    const stopped = new StoppedClock(new Date(Number.NaN));
+    const stopped = { now: () => new Date(Number.NaN) };
     const read = Keys.none().hmac('k1', key()).read(stopped, token, { purpose: 'invite' });
     expect(await kind(read)).toBe('expired');
 });
@@ -169,7 +169,7 @@ test('a token lasts whole seconds and names a whole subject, and a clock that re
     expect(
         await kind(
             signing.mint(
-                new StoppedClock(new Date(Number.NaN)),
+                { now: () => new Date(Number.NaN) },
                 { purpose: 'invite', lasts: 1 },
                 zeros,
             ),
@@ -187,6 +187,9 @@ test('a kept hash is found among others', async () => {
     expect(Hash.read(kept.toString()).equals(kept)).toBe(true);
     expect(await kind(() => Hash.read(`x${kept.toString()}`))).toBe('bad_hash');
     expect(kept.hex()).toBe(kept.toString().slice('sha256:'.length));
+    expect(Hash.readHex(kept.hex()).equals(kept)).toBe(true);
+    expect(await kind(() => Hash.readHex(kept.toString()))).toBe('bad_hash');
+    expect(await kind(() => Hash.readHex(`${kept.hex()}0`))).toBe('bad_hash');
     expect(JSON.stringify({ kept })).toBe(`{"kept":"${kept.toString()}"}`);
     expect(kept.holds('another')).toBe(false);
 });
@@ -304,21 +307,28 @@ test('each kind explains what happened, what it means and what to do, as the cra
     for (const each of KINDS) {
         const { what, means, todo, said, detailSaid } = new TokenError(each).explain(code);
         expect([what, means, todo], each).toEqual(explained[each]);
-        expect(said?.todo.id, each).toBe(said?.what.id.replace(/what$/, 'todo'));
+        // Missing random bytes are said as every package says them; what to do is the token's own.
+        const group = each === 'unrandom' ? 'token.explained.unrandom.what' : said?.what.id;
+        expect(said?.todo.id, each).toBe(group?.replace(/what$/, 'todo'));
         expect(said?.means.id).toBe(
             refused(each) ? 'token.explained.refused.means' : 'token.explained.unmade',
         );
-        expect(detailSaid?.id).toBe(`token.${refused(each) ? 'refused' : 'unmade'}.${each}`);
+        expect(detailSaid?.id).toBe(
+            each === 'unrandom'
+                ? 'said.refused.unrandom'
+                : `token.${refused(each) ? 'refused' : 'unmade'}.${each}`,
+        );
     }
 });
 
 test('what a port said is private in what an error says, and a bound is a number in it', () => {
-    for (const kind of ['crypto', 'unrandom'] as const) {
+    for (const [kind, id] of [
+        ['crypto', 'token.thrown.crypto'],
+        ['unrandom', 'said.unrandom.thrown'],
+    ] as const) {
         const failed = new TokenError(kind, 'Error: it is gone');
         expect(failed.message).toBe(`${new TokenError(kind).message}: Error: it is gone`);
-        expect(JSON.stringify(failed.said)).toBe(
-            `{"id":"token.thrown.${kind}","arguments":{"reason":null}}`,
-        );
+        expect(JSON.stringify(failed.said)).toBe(`{"id":"${id}","arguments":{"reason":null}}`);
     }
     expect(JSON.stringify(new TokenError('bad_digits').said)).toBe(
         '{"id":"token.unmade.bad_digits","arguments":{"fewest":6,"most":10,"totp_fewest":6,"totp_most":8}}',

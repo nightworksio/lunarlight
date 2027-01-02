@@ -1,14 +1,22 @@
+mod held;
+mod read;
+mod waiting;
+
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use http::header::RETRY_AFTER;
 use http::request::Parts;
-use http::{Method, Request};
+use http::{HeaderValue, Method, Request};
 use lunarlight_http::Nonce;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_log::Line;
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 
+use super::kept::{LEFT_OUT, read};
 use super::*;
+use crate::answer::Answer;
 use crate::testing::{answered, kind, unwired};
-use crate::{Admission, App, Body, Group, Line, Need, RouteError};
+use crate::{Admission, App, Body, Group, Need, RouteError};
 
 /// How long the tests' work is thought to be under way.
 const WORKING: Duration = Duration::from_mins(1);
@@ -18,7 +26,7 @@ const WORKING: Duration = Duration::from_mins(1);
 #[derive(Clone, Default)]
 struct Bench {
     kv: Arc<FakeKv>,
-    clock: Arc<FakeClock>,
+    clock: Arc<StoppedClock>,
     done: Arc<AtomicUsize>,
 }
 
@@ -26,9 +34,15 @@ impl Bench {
     /// Keys kept on the bench, each the key of whom `x-account` names, as
     /// an admission would.
     fn idempotent(&self) -> Idempotent {
+        self.process(1)
+    }
+
+    /// The same of a process of its own, whose random bytes `seed` tells from
+    /// another's.
+    fn process(&self, seed: u64) -> Idempotent {
         let keys = vec!["once".to_owned()];
         let (kv, clock) = (Arc::clone(&self.kv), Arc::clone(&self.clock));
-        let once = Once::new(kv, clock, FakeRandom::seeded(1), keys);
+        let once = Once::new(kv, clock, FakeRandom::seeded(seed), keys);
         Idempotent::new(once.working(WORKING), |Account(name): Account| name)
     }
 
@@ -316,7 +330,7 @@ impl<C> Extract<C> for Prefixed {
 fn a_caller_is_given_what_its_route_keeps_for_it() {
     let once = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         Vec::new(),
     );
@@ -545,7 +559,7 @@ fn an_answer_kept_that_cannot_be_read_is_not_made_up() {
     let Outcome::Refused(refusal) = again(Begun::Answered(b"none".to_vec())).0 else {
         panic!("what cannot be read is refused");
     };
-    assert_eq!(refusal, Refusal::from(IdempotencyRefused::Unkept));
+    assert_eq!(refusal, Refusal::from(IdempotencyError::Unkept));
 }
 
 #[test]
@@ -561,7 +575,7 @@ fn it_is_asked_once_every_group_let_the_request_past() {
         }
     };
     let done = Arc::clone(&bench.done);
-    let pay = move |Body(_): Body| {
+    let pay = move |_: Body| {
         done.fetch_add(1, Ordering::SeqCst);
         std::future::ready("paid")
     };
@@ -633,21 +647,23 @@ fn a_route_that_holds_a_connection_is_refused_inside() {
 fn each_refusal_says_what_happened_and_what_to_do() {
     let wait = Duration::ZERO;
     let every = [
-        IdempotencyRefused::Missing,
-        IdempotencyRefused::Unread,
-        IdempotencyRefused::Callerless,
-        IdempotencyRefused::Reused,
-        IdempotencyRefused::Busy { wait },
-        IdempotencyRefused::Unsettled,
-        IdempotencyRefused::Unkept,
-        IdempotencyRefused::Unavailable,
+        IdempotencyError::Missing,
+        IdempotencyError::Unread,
+        IdempotencyError::Callerless,
+        IdempotencyError::Reused,
+        IdempotencyError::Busy { wait },
+        IdempotencyError::Unsettled,
+        IdempotencyError::Unkept,
+        IdempotencyError::Broken,
+        IdempotencyError::Full,
+        IdempotencyError::Unavailable,
     ];
     let mut sentences = Vec::new();
     for refused in every {
         let Refusal::Feature { refused: feature } = Refusal::from(refused) else {
             panic!("it is a feature's refusal");
         };
-        assert_eq!(feature.refused::<IdempotencyRefused>(), Some(&refused));
+        assert_eq!(feature.refused::<IdempotencyError>(), Some(&refused));
         assert_eq!(feature.kind(), refused.kind());
         assert_eq!(feature.status(), refused.status());
         assert_eq!(feature.sentences(), Some(&refused.sentences()));
@@ -668,7 +684,8 @@ fn each_refusal_says_what_happened_and_what_to_do() {
 fn it_shows_what_it_lets_past_alone() {
     let bench = Bench::default();
     let idempotent = bench.idempotent().optional();
-    let shown = "Idempotent { optional: true, rolls_back: false, .. }";
+    let shown =
+        "Idempotent { optional: true, rolls_back: false, finishing: false, waiting: 0ns, .. }";
     assert_eq!(format!("{idempotent:?}"), shown);
     let group = Group::new("/work").idempotent(idempotent);
     let group = format!("{group:?}");
@@ -722,4 +739,30 @@ fn a_route_held_to_its_keys_neither_reads_nor_writes_piece_by_piece() {
              again, which needs it whole",
         ]
     );
+}
+
+#[test]
+fn a_route_held_to_its_keys_is_handed_no_means_to_stream() {
+    let bench = Bench::default();
+    let work = |answer: Option<crate::AnswerStream>| async move {
+        if answer.is_some() {
+            "streamed"
+        } else {
+            "whole"
+        }
+    };
+    let app = App::new(())
+        .random(FakeRandom::seeded(2))
+        .admitting(Accounts)
+        .group(Group::new("/work").idempotent(bench.idempotent()), |app| {
+            app.post("", work)
+        })
+        .unwrap()
+        .post("/free", work)
+        .unwrap();
+    let started = lunarlight_testkit::answered(app.start(crate::Runs::nothing().streams()));
+    let app = started.unwrap().unwrap();
+    assert_eq!(answered(&app, payment()).body(), b"whole");
+    let free = sending(Method::POST, "/free", &[], "");
+    assert_eq!(answered(&app, free).body(), b"streamed");
 }

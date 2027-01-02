@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/runs-on-group-a-list",
+  "input": {
+    "text": "jobs:\n  a:\n    runs-on: {group: [b]}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

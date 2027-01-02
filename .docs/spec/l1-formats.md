@@ -2,12 +2,15 @@
 
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the values that
-read and write a text in a written form, a data format, a stream of
-events, a schedule or a name in code. Versions, identifiers and URLs are
-in [L1 names](l1-names.md), the readers of archives in
+read and write a text in a written form, a data format or a stream of
+events.
+
+Schemas and the code written from them are in
+[L1 schemas](l1-schemas.md), versions, identifiers and URLs in
+[L1 names](l1-names.md), the readers of archives in
 [L1 archives](l1-archives.md), and the others in [L1 values](l1.md).
 
-## L1 `lunarlight-xml` (Rust only)
+## L1 `lunarlight-xml` (Rust + TS)
 
 - XML a stranger wrote, read over `quick-xml` with the bytes of every part:
   an element's name, start tag, end tag, inside and whole; an attribute's
@@ -25,7 +28,8 @@ in [L1 names](l1-names.md), the readers of archives in
   was written.
 - `parse` reads a whole `Document`. `Reader` reads an event at a time and
   reads one element into a tree on request, so a large file is never held
-  whole.
+  whole. `Reader::pass_over` goes on past an element of XML that nests too
+  deep, for a reader of many entries that one is not to stop.
 - `decoding` reads a document's bytes as XML 1.0's appendix F tells their
   encoding, through `lines`: UTF-8 or UTF-16, with or without a byte order
   mark, `<` telling UTF-16 without one. An encoding the declaration names
@@ -39,8 +43,12 @@ in [L1 names](l1-names.md), the readers of archives in
   kept (`Html`, with the `html` feature). Nothing a document declares is ever expanded. A character
   XML does not allow is refused however it is written.
 - The caller sets the depth: 128 holds every document written by hand or
-  by a tool. A cap on the text one element holds is optional. Time and
-  memory are linear in the text.
+  by a tool. A cap on the text one element holds is optional, and so is
+  one on the nodes a document holds (`Options::nodes`, `too_many`),
+  counted by the reader for XML and HTML alike. Time and memory are
+  linear in the text; a tree is up to 32 times its text on a 64-bit
+  target, `<a/>` being a node of up to 128 bytes, and twice that while a
+  vector of nodes grows.
 - HTML, with the `html` feature and `Options::html`, read by a tokenizer
   of the crate that
   follows WHATWG's, into the same events, elements and ranges, so a
@@ -59,7 +67,8 @@ in [L1 names](l1-names.md), the readers of archives in
   stream, not a tree builder: nothing is moved or made up, so the adoption
   agency, foster parenting and the elements a browser adds are left out.
   Only a tag the text ends in is refused, besides the limits; time is
-  linear in the text times the depth. With `Options::flat`, an element
+  linear in the text: the elements open keep what a tag asks of them.
+  With `Options::flat`, an element
   that would nest past the depth is read beside the deepest, as a browser
   puts it, rather than refused: its start and its end straight after,
   what it held after it, and a `script` or another element whose text is
@@ -74,9 +83,11 @@ in [L1 names](l1-names.md), the readers of archives in
   inline markup the caller accepts. A character XML cannot hold in any
   spelling, such as a control character, is refused rather than written;
   `is_char` is the test the reader applies too.
-- Rust only, as `facts` is. PHP and TypeScript have XML and HTML readers
-  of their own, and the engines that read XML hold their answers in their
-  own vectors. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
+- Reading XML is Rust's alone, as `facts` is; PHP and TypeScript have XML
+  readers of their own, and the engines that read XML hold their answers
+  in their own vectors. The HTML reader, `unescape`, `is_reference_name`
+  and `HtmlEscape` have a TypeScript twin, `packages/ts/xml`, which
+  `jsonld`'s package reads a page with. `vectors/xml/` holds what `HtmlEscape` writes, so a writer
   of HTML in any language can be held to the same answers, and the tree a
   few documents of HTML read as, where a reader is easily wrong.
 - What each refusal says is a message of the crate's catalog, and
@@ -131,9 +142,15 @@ in [L1 names](l1-names.md), the readers of archives in
   limits and refuses it as one of the reader's own reasons, which is how a
   message of a connection is read. `Node::as_u64` is a number written in
   digits alone, to 2⁶⁴ − 1, and `Node::as_str` (TS `asString`) a string.
+- `Itemised::of` (TS `itemised`, PHP `Json::itemised()`) reads a list of
+  many people's things item by item, so that one nested past the limits, or
+  that is no JSON inside, costs no other. The outer part is read as strictly
+  as any text, each item in it only named, and an item is read when it is
+  asked for. An item ends where its brackets do, so the time is linear in the
+  text, and nothing calls itself for a level of it.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
-- What each refusal says, a pointer's, an envelope's and `strict::Unread`'s
+- What each refusal says, a pointer's, an envelope's and `strict::ReadError`'s
   among them, is a message of the crate's catalog, and `said()` its id with
   its arguments.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
@@ -172,9 +189,10 @@ in [L1 names](l1-names.md), the readers of archives in
 - With the same feature, `strict::unique` reads a stranger's text in one
   call: within `Limits` and with each key of an object once, as
   `parse_unique` reads it, then through serde as `strict` does. It is
-  refused as `strict::Unread`: the bounded reader's error, or the line
+  refused as `strict::ReadError`: the bounded reader's error, or the line
   and column serde stopped at. A byte order mark is refused or passed
-  over as the caller's `strict::Mark` says.
+  over as the caller's `strict::Mark` says. `strict::unique_bounded`
+  reads bytes the caller has bounded, however many they are.
 - A TypeScript package reads as the crate reads, with each value's
   bytes, a key written twice noticed and the same refusals by the same
   kinds, writes `quoted`, `compact` and `indented` as `quoted`,
@@ -227,18 +245,46 @@ in [L1 names](l1-names.md), the readers of archives in
   GitHub reads a workflow: nothing is merged, since the readers that merge
   disagree on what a merge says, and a key twice is refused still.
   `MergeKeys` is a closed set, `refused` and `plain`, found by its name.
-- `edit::set` writes a scalar at a path with every other byte of the text
+- A `Yaml` is a file read once, `Yaml::read(text, options)`, and edited
+  an edit at a time. It keeps its document between edits, so an edit reads
+  only the text it writes, and that read is the document the next edit
+  starts from; `text()` is the file as it is, `original()` as it was read,
+  and `get(path)` finds a value of it. A refused edit leaves the file as it
+  was. A file that holds no document takes a key `put` into it, and every
+  other edit refuses it as `empty`.
+- `Yaml::set` writes a scalar at a path with every other byte of the text
   as it was, comments and blank lines among them, in the style the old
-  value was written in where that style holds the new one; `edit::put`
+  value was written in where that style holds the new one; `Yaml::put`
   also adds the keys on the way that a block mapping does not have, each
   on a line of its own after the mapping's last member, at the column of
   its keys and with the line end of the text's first line, as `lines`
   reads it, a lone `\r` among them. A path to a key or an index
   that is not there, through a scalar, to a sequence or a mapping, through
   an alias or an anchor, or that would add a key to a flow mapping is
-  refused, each by a kind of its own. `config` and `markdown`'s front
-  matter edit YAML with it.
-- `edit::push`, `edit::insert_at` and `edit::remove_at` add a scalar to a
+  refused, each by a kind of its own, and so is a key added that would be
+  written in more than 1024 characters, which a reader takes for no key
+  on its line: `long_key`, before anything is written. The text written
+  is read again and held to the old one, event for event, but for the
+  value set or the keys added: where it says anything else, the edit is
+  refused as `layout`.
+  `config` and `markdown`'s front matter edit YAML with it.
+- `Yaml::put_at` puts a key as `put` does, but before the member at an
+  index of its mapping, above the comments right above that member. A key
+  that is there is set where it stands.
+- **What is written is a `Tree`**: a `Scalar`, or a sequence or a mapping of
+  values. In a block it is lines of its own, a mapping and a sequence
+  indented past their key as far as the text's first of each is, and in
+  brackets it is in some of its own. Over a scalar it goes below the key,
+  and the comment beside the scalar stays beside the key; a sequence or a
+  mapping that is there is not written over, as its comments would go with
+  it. What is read back is held to the value asked for, item for item and
+  key for key.
+- A null, `a:` with nothing after it among them, is where a collection is
+  made: a sequence by an item pushed, and a mapping by a key put under it.
+- `Scalar::Tagged` writes a text with its tag, `!secret db_password`, where
+  the options take tags. A tag YAML does not write as one is refused as
+  `tag`.
+- `Yaml::push`, `Yaml::insert_at` and `Yaml::remove_at` add a value to a
   sequence and take any item out, in a block or in brackets, every comment
   that is not on the item's own lines kept above what it stands above.
   `[]` is left where the last item goes. The text is read again and held to
@@ -259,9 +305,11 @@ in [L1 names](l1-names.md), the readers of archives in
 - The extension's `Lunarlight\Yaml\…` answers every kind of
   `vectors/yaml/` over the crate: `Yaml::read()` and `readAll()` within
   `Options` and their `Limits`, a `Document` of `Node`s, `Sequence`s,
-  `Mapping`s and `Key`s whose texts are behind methods, `Edit::set()`,
-  `put()`, `push()`, `insertAt()` and `removeAt()`, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
-  whose `at`, `textLine` and `limit` say where and which bound, and which
+  `Mapping`s and `Key`s whose texts are behind methods, an `Edit` file
+  that `Edit::read()` makes and `get()`, `set()`, `put()`, `putAt()`,
+  `push()`, `insertAt()` and `removeAt()` edit, a `Tree` that
+  `Tree::sequence()`, `mapping()` and `tagged()` make for them to write, the enums `Style`, `MergeKeys`, `Quoting` and `Reason`, and `YamlError`,
+  whose `at`, `textLine` and `most` say where and which bound, and which
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no
   part of a character.
@@ -306,7 +354,8 @@ in [L1 names](l1-names.md), the readers of archives in
 - An `Error` is a `Kind`, the byte, the line and the column it is at, and the
   key path of its setting, never a part of the file. A `Refused` holds the
   `Reason` a TOML reader, or the program, refuses the file for, and carries a
-  fix. `Error::refused` reads another reader's refusal into that place, and
+  fix, a sentence of the catalog that a reader has in their own language.
+  `Error::refused` reads another reader's refusal into that place, and
   `Error::setting` places a setting a program refuses by a check of its own.
   Behind the `problem` feature it explains itself as a `Problem`.
 - The TypeScript package is pure, and reads, edits, writes and refuses as the
@@ -325,7 +374,7 @@ in [L1 names](l1-names.md), the readers of archives in
 - **A key at a time.** Only the keys named here are read, each by its
   path through `toml`'s `keys`, `len` and `get` or `json`'s document, so a
   float or a date elsewhere in the file leaves them whole. A key it does
-  not know is passed over, and a value of `vars` is never read.
+  not know is passed over.
 - **JSON with comments.** Each comment, and each comma before a closing
   bracket, is blanked byte for byte, a line's end kept, before `json`
   reads it, so a refusal is at its line and column in the file.
@@ -339,7 +388,12 @@ in [L1 names](l1-names.md), the readers of archives in
   `workflows`, `send_email`, `mtls_certificates`, `dispatch_namespaces`,
   `secrets_store_secrets` and `pipelines`; the tables `ai`, `browser`,
   `version_metadata` and `images`; `assets` where it names a binding; and
-  each key of `vars`.
+  each key of `vars`. One of a Durable Object or a Workflow names the
+  class it runs, `class()`, and is refused `shape` without a
+  `class_name`, as Wrangler refuses it.
+- **A variable.** `var(name)` is the text of one variable, and none where
+  it is unset or holds no text. A file may hold a credential there, so a
+  `Deployment` shows the names of its variables and no value.
 - **Environments.** Each key of `env` is one, in the order the file writes
   them. It inherits `triggers` and `assets` where it writes none, and its
   name is its own or the file's with `-` and its name after it, as
@@ -376,438 +430,10 @@ in [L1 names](l1-names.md), the readers of archives in
   completed and, where the chunk is refused, hands the ones before the
   refusal by `beforeRefusal()`; `Event`, whose data is behind `data()`;
   `Reconnect`, a wait in milliseconds; `Frame`; and `SseError`, whose
-  `Reason` is the crate's kind and whose `limit` is the one a stream
+  `Reason` is the crate's kind and whose `most` is the one a stream
   passed.
 - What each refusal says is a message of the crate's catalog, and `said()`
   its id with its arguments.
-
-## L1 `lunarlight-codegen` (Rust + TS, ext)
-
-- `codegen` is what a code generator writes for Rust, TypeScript (which
-  JavaScript reads alike), PHP and Python. A name is split by `words` and
-  joined by a `Casing`, which are `named`'s and exported here too, so a
-  generated name holds no letter that looks like another and is cased the
-  same in every language.
-- Each language's reserved words for a type, a function, a variable and a
-  member are written out from the source each cites: the Rust Reference
-  (edition 2024), ECMAScript 2025 and TypeScript's checker, the PHP Manual
-  (read in any case), and Python 3.13's `keyword.kwlist`. `unreserved`
-  writes a raw identifier in Rust where one can be and `_` after the word
-  elsewhere; `identifier` cases a text, puts `_` before a leading digit,
-  and gives none for a text without a word or in kebab case.
-- `Scope` holds the names of one scope, of one place in one language, and
-  no two of them are one name. `numbered` writes a name as `identifier`
-  does and gives one that is taken the first number from 2 that frees it,
-  a word after it as the casing joins one (`user_id_2`, `UserId2`, `V1_2`);
-  the generator names its own fields and variants through it.
-- `reported` cases a text itself and takes the name as it is, or refuses
-  it as an `Unnamed`, the first that holds of: `empty`, `malformed`,
-  `long`, `reserved`, `taken`, which names the first source beside the
-  second, and `full`. `a.b` and `a_b` are one name in snake case, so the
-  second is `taken`. A call that is refused takes nothing.
-- Before any of those, `reported` refuses as `malformed` a text that
-  holds a letter of any script, a number or a combining mark beyond
-  ASCII, and names the first of them as `held`: `café` is not `caf`, and
-  `e` with U+0301 is not `cafe`. Punctuation, a symbol or a space beyond
-  ASCII ends a word as `.` does. The letters, the numbers and the marks
-  are `unicode`'s tables in every language.
-- A scope's name is ASCII letters, digits and `_`: Rust reads names in NFC,
-  Python in NFKC, ECMAScript and PHP as written, and which characters each
-  takes changes with its version of Unicode, so no name beyond ASCII is
-  one. Two names differ by every byte, but in PHP's types and functions and
-  in a scope asked to fold case, for PHP's methods and for files. A scope
-  holds 1024 names of 255 bytes unless bounded otherwise, and does not
-  nest: the names around it are handed to `keeping`.
-- `literal` writes a string literal the language reads back as exactly its
-  text: the quote, the backslash and PHP's `$` escaped, and every control
-  character, every character `shown` calls invisible and every space other
-  than U+0020 written as the language's escape, all of non-ASCII on
-  request. It takes the preferred quote unless the other needs fewer
-  escapes, and never writes a form that interpolates.
-- `Writer` indents lines and writes doc comments and comments whose text
-  ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
-  coding declaration on Python's first two lines. It uses `shown`, in the
-  layer below. The TypeScript package answers `vectors/codegen/`.
-- `property` writes a property's name as TypeScript and JavaScript read
-  one in an object, an interface, a type or a class. A name of ASCII
-  letters, digits, `_` and `$` that no digit starts is bare, a word the
-  language keeps among them, since a property is named by any
-  `IdentifierName`. Any other is a string literal in the style asked for.
-- A name beyond ASCII is quoted, since the letters a compiler reads bare
-  change with its version of Unicode. A name of digits is quoted too: bare
-  it is a number, which names the property its value is spelled as, so
-  `1.0` would name `1`.
-- `__proto__`, `constructor` and `prototype` are computed names,
-  `["__proto__"]`. In an object literal `__proto__: v` sets the prototype
-  whether or not the name is quoted (ECMAScript, Annex B.3.1), and in a
-  class `constructor` is the constructor either way. The generator names
-  the members of an interface through `property`.
-- The generator writes Rust as rustfmt writes it in the 2024 edition and
-  TypeScript as Prettier writes it, each with its defaults, so that
-  `cargo fmt --check` and `prettier --check` find nothing to change in a
-  file. A line a name makes wider than 100 columns in Rust or 80 in
-  TypeScript is broken where the formatter breaks it.
-- In Rust that is a field, a type alias, a variant, a `derive`, a
-  `rename` or a `tag`, and the order of each `pub use`. The `impl` that
-  reads an open enum is marked `#[rustfmt::skip]`, since rustfmt breaks
-  an arm of a pattern and a name in more ways than its width says.
-- In TypeScript that is a union, an array of one, a tuple and an object
-  of any key, in an alias or a member. A line Prettier lays out by a rule
-  the generator does not hold is written under `// prettier-ignore`: a
-  type nested deeper than those, and a member named beyond ASCII, whose
-  quotes Prettier takes off where it reads an identifier.
-- A number of the schema is written in TypeScript as Prettier writes the
-  literal: `2.50` as `2.5`, `1E+05` as `1e5` and `3e00` as `3`, with `1.0`
-  and `100` as they are.
-- A width is counted in characters. A name in the JSON with a character a
-  terminal shows two columns wide, or none, is laid out by its count.
-- `inert` writes a text from anywhere for a doc comment, so that what reads
-  one besides the language takes it for plain text. A line loses the spaces
-  and tabs around it. `` \ ` * _ [ ] | ~ @ `` are each written after a
-  backslash, and `&`, `<` and `>` as `&amp;`, `&lt;` and `&gt;`, which a
-  reader of HTML takes for text too.
-- Where a line starts with `#`, `+`, `-`, `=`, `:` or `.`, that mark is
-  written after a backslash, and so are the `.` or `)` after the digits a
-  line starts with, the `:` before a `/` and the `.` after `www`. `{`, `}`
-  and quotes stay, and so do `--` and `...`, which rustdoc alone writes as
-  other characters.
-- What that stops, by its reader: in Rust a fenced or indented block, which
-  `cargo test` runs, a link to an item and HTML; in PHP a tag at the start
-  of a line and `{@inheritdoc}`; in TypeScript a tag, `{@link}` and the
-  Markdown of a hover; in Python a line `doctest` runs and a directive of
-  reStructuredText. `Writer::doc` then keeps the comment or the docstring
-  from being closed and shows each character that hides or ends a line.
-- `span` writes a text as Markdown's inline code, on one line, between runs
-  of backticks one longer than the longest it holds, a space inside each
-  where it starts or ends with a backtick or a space. Nothing in it is
-  escaped, so it is for a reader of Markdown.
-- `Generator` writes the types of a client from `schema`'s model, a rank
-  below it in its own layer (SPEC 2.2): a file for each type, in the order
-  of their paths, each opening with a comment that says it is generated.
-  The document's type takes the root's name (`Root` by default), and a
-  type written in place takes one made from where it is (`PetOwner`,
-  `PetTagsItem`, `ShapeCircle`). `mod.rs` and `index.ts` are no type's
-  file, and every other name the generator keeps for itself starts with
-  `_` and a letter, which no name made from words does.
-- A named type keeps its name where every language writes a type by it, a
-  capital and then letters, digits and `_` (`PanelArray_of_Downloader`),
-  and takes one made of its words otherwise (`body-setup-answer` makes
-  `BodySetupAnswer`); a word a language keeps is spelled as any is. Rust is
-  told that a `_` within such a name is meant, so it does not warn of it.
-- An untagged union whose options written in place are each an object of
-  one member that is always there, no two of one member, as serde writes an
-  enum tagged by its variants' names, names each of those after its member
-  (`Answer` and `indexer-protocol` make `AnswerIndexerProtocol`), by the
-  casing the vectors of `named`'s `casing/` hold. Any other union names an
-  option by its place (`AnswerOption2`).
-- `names` (Rust alone, for a writer of clients) answers the name a
-  language writes each named type by.
-- `objects` (Rust alone, for a writer of clients) answers the name a
-  language writes each object a value of a named type is one of by: itself
-  where it is a struct or a tagged union, and of a union each option, named
-  or known by its member; none where a value may be something else.
-- Two names of a schema that the language writes alike are a `Collided`,
-  which holds each `Collision`: two types' in any case, or a type's and a
-  file's the generator keeps; two fields' of one type; two values' of one
-  closed set, where the language names them. `numbered` gives the second
-  the first number from 2 that frees it instead, the model's names first,
-  for a schema a caller cannot change: which of two is numbered can change
-  as a third is added, and a client's code then names another type.
-- A type named from a text whose first word
-  starts with a digit (`2fa`) is named as a type (`Type2fa`), so that no
-  type, module or file name starts with the `_` a digit is given.
-- `open` writes types that hold what a later version of the schema may
-  say, for a client released apart from its service. A closed set of
-  strings and a tagged union each hold a value they do not name: a variant
-  `Unrecognised` in Rust, `_Unrecognised` in TypeScript, which narrows away
-  from every string that is named, and beside them a type of its own
-  (`ShapeUnrecognised`), or `string` and `str` in PHP and Python.
-- An untagged union is opened alike where each option has a key of its own,
-  a string of a closed set or the one member of an object. Any other is
-  read by the first option that takes a value, so it stays closed, and so
-  does what its options hold where two of them are one kind of JSON value.
-  A value of a tag that is named is read as it or refused with the reason:
-  the type beside a union carries the tags it names, in `#[_Known(…)]` in
-  PHP and in the field's metadata in Python, for a reader to go by.
-- `shapes` writes PHP as phpstan's types of the arrays `json_decode` gives,
-  for a client that builds no object: one file, `Shapes.php`, whose interface
-  carries a `@phpstan-type` for each type. A field is there by its name in the
-  JSON, so no two fields and no two words are written alike, and a number is
-  `float|int`.
-- phpstan tells the shapes of a union apart by their tag only where each says
-  every member it has, so a shape leaves out what the schema allows and does
-  not name. It has no type that holds itself, so a circle of types is `mixed`
-  where a later one names an earlier. What an open type holds beside what it
-  names is `_Unrecognised`, a string no value is.
-- Rust is serde's: a struct for each object, `deny_unknown_fields` where
-  it is closed and a flattened map where its other members are typed;
-  `#[serde(tag = ...)]` for a tagged union, each variant a struct of its
-  own, and `#[serde(untagged)]` for any other; a unit enum for a closed set
-  of strings, and `serde_json::Value` for any other set. A field that may be
-  left out is an `Option` skipped where it is `None`, one that may be null
-  an `Option` that must be there, and one that may be both an `Option` of an
-  `Option`, `Some(None)` where it is null. A type that holds itself by value
-  is boxed there, an alias that names itself is a transparent struct, and
-  every path is whole (`::std::…`, `::serde::…`). `mod.rs` re-exports each
-  type through `self::`, so a module named as a crate (`serde`, `uuid`) is
-  never ambiguous beside it.
-- A description is written through `inert` in every language, so a schema
-  from anywhere runs no test of the crate its types are in, adds no tag to
-  a class and shows no link.
-- `live_markdown` writes each description as its schema has it, for a
-  caller who vouches for the schema: a line from `@` is a tag and a link a
-  link. A fenced or indented block is a block of code, but in Rust, where
-  rustdoc runs one as a test: there each `` ` `` and `~` of three or more
-  in a row is written after a backslash, a tab as a space and four spaces
-  or more as three, so no block is left. In Python a line after `>>>` is
-  one `doctest` runs.
-  The writer's `doc` still escapes `*/`, `"""`, line ends, control
-  characters and those that turn text around, so the comment stays whole.
-- In Rust a whole number is as wide as its `format` says, `int8` to `int64`
-  and `uint8` to `uint64`, a machine's own `uint` in 64 bits, and `i64`
-  where it says nothing of a width. The other languages have one type of a
-  whole number, whatever its `format`.
-- TypeScript writes an interface for each object, a field that may be left
-  out with `?` and one that may be null as `T | null`, quoted where its name
-  is no identifier; a union of literals or of types for the rest, and an
-  index signature that holds every field's type where other members are
-  typed. Each file imports only types, and `index.ts` exports every one. An
-  alias that reaches itself through aliases and unions alone, which
-  TypeScript refuses (TS2456), is `unknown`.
-- PHP writes a final readonly class for each object in one namespace
-  (`Types` by default), its fields promoted in its constructor, those that
-  must be there first, with a phpstan `@param` where PHP's type says less;
-  a string-backed enum for a closed set of strings, an interface for a
-  tagged union, which each variant implements and whose tag is a field with
-  its value as its default, and an alias or an untagged union written where
-  it is named, `mixed` where it names itself again. A field that may be left
-  out is `_Unset::Unset` where it is, and one named apart from the JSON
-  carries the JSON's name in `#[_Json('…')]`, an attribute `_Json.php`
-  declares.
-- Python writes a `kw_only` dataclass for each object and a `type`
-  statement (Python 3.12) for the rest, with every annotation read late and
-  the types a module names imported for a checker alone. A field that may
-  be left out is `_UNSET` where it is; one named apart from the JSON holds
-  the JSON's name in its metadata, under `"json"`, and no field is named as
-  a built-in type an annotation names. A reader that resolves the
-  annotations at run time hands over the package's names as the local ones:
-  `typing.get_type_hints(Pet, localns=vars(package))`.
-- `kept` hands every file to a grammar of the language before it keeps
-  any, and keeps none where one is not read back. The tests read every file
-  back with syn, oxc and php-rs-parser in Rust, and with TypeScript's
-  compiler, `php -l` and Python's `ast` in the TypeScript package. The
-  vectors under `generate/` hold the files each language writes for a
-  schema.
-- The extension's `Lunarlight\Codegen\…` answers every kind of
-  `vectors/codegen/` over the crate: the enums `Language`, `Place` and
-  `Quote`, each language's operations a method of its case
-  (`Language::Rust->identifier()`, which takes `Lunarlight\Named\Casing`),
-  a `Style` and an `Indent`, a `Writer` whose calls
-  each answer the writer itself, so they chain, with `Writer::inert()` and
-  `Writer::span()` for what a doc comment is handed and
-  `Writer::property()` for a property's name, and a `Generator` of a
-  `Language` whose `files()` and `kept()` take the schema's documents and
-  read them through `schema` inside the extension. `kept()` hands each
-  `File` to a callable grammar, and a file it does not read back is an
-  `Unread`; names written alike are a `Collided`, whose `collisions()` are
-  each a `Collision`. A `Scope` of a `Language` and a `Place` answers a
-  `Named` from `numbered()` and throws an `Unnamed` from either call,
-  which says its `kind()`, the `$source` it refuses and the `$first` that
-  has the name. The three refusals implement `Problem\Explain` where
-  the build carries `problem`. Documents that are not a schema are a `ValueError` that says
-  why and where, as `schema` does.
-
-## L1 `lunarlight-schema` (Rust + TS)
-
-- `Schema` reads a JSON Schema of draft 2020-12 from the documents a caller
-  hands over, each under a name: a path, resolved as RFC 3986 resolves a
-  reference against a base of a scheme nothing else uses, or a URI. A
-  `$ref` is resolved against its document's URI or its nearest `$id`, to a
-  document, or to a schema with an `$id`, and then by its fragment, a JSON
-  Pointer or an `$anchor`, read through `http`'s reference and
-  percent-decoding. A reference to anything not handed over is refused as
-  `remote`, and nothing is fetched; one to a value that is not a schema is
-  refused as `unresolved`.
-- The keywords taken are stated in `KEYWORDS`, in the order a check
-  applies them: every keyword of the core, applicator, validation,
-  meta-data, format-annotation and content vocabularies but `$dynamicRef`,
-  `$dynamicAnchor`, `$vocabulary`, `unevaluatedItems` and
-  `unevaluatedProperties`. A schema that uses any other keyword, anywhere,
-  whether a reference reaches it or not, is refused as `untaken` with the
-  keyword and its place, never read in part: a misspelling checks nothing.
-  `$schema` names 2020-12 or is refused as `dialect`. `format` and the
-  `content` keywords assert nothing, as 2020-12 reads them by default.
-- A caller that asks for the format-assertion vocabulary gets it
-  (`Schema::asserting_formats`; in TypeScript `assertingFormats` of the
-  package's `./formats` entry, as its tables of IDNA2008 weigh more than
-  the rest of it): a string of one of the 19 formats of 2020-12's section
-  7.3 (`FORMATS`) that is not of it is off by `format`, which is applied
-  after every other keyword, and a format of any other name still asserts
-  nothing.
-- A reader of a value that has no schema asks a text for three of them by
-  name: `is_date_time`, `is_uri` and `is_uri_reference`, in TypeScript
-  `isDateTime`, `isUri` and `isUriReference` of the same entry.
-- Each format is read as its RFC writes it: dates and times as RFC 3339
-  (a leap second where UTC is 23:59), a duration as its appendix A, a
-  mailbox as RFC 5321 and 6531, a host name as RFC 1123 with each A-label
-  and U-label held to IDNA2008 (RFC 5891 to 5893, by `idna`'s
-  tables), addresses as `ip` reads them, a reference as RFC 3986
-  and 3987, a template as RFC 6570, a pointer as RFC 6901 and its relative
-  draft, and a `regex` as a `pattern` is read. Each character read is a
-  work.
-- A pattern is read as the part of ECMA-262's `u` mode that every
-  language reads alike, and searched for by a machine of its own, in time
-  linear in the text: lookaround, backreferences, Unicode properties and
-  modifiers are refused as `pattern`. `\d`, `\w` and `\b` are ASCII's.
-- `check` holds a value to the schema and answers the first place it is
-  off: the keyword, its document and place, and the bytes of the value,
-  never the value. The keywords are applied in one order, members and items
-  as they are written, so the place is the same in every language. A
-  number is a decimal as it is written, never a double, so `multipleOf`
-  divides exactly and `1e400` is past every double; a length counts
-  characters. A schema that reaches itself without reading into the value
-  is refused as a `cycle` when it is read.
-- `check_every` holds a value to the schema and answers every place it
-  is off, each by its JSON Pointer in the value, with the first keyword
-  the place does not meet. It walks a value before its parts, a
-  reference before the schema's own keywords, and `allOf` and the branch
-  of `if` after them, so the order is the same in every language.
-- A place has one reason. A member `required` or `dependentRequired`
-  asks for and the value lacks is a place of its own, at the pointer it
-  would have. `anyOf`, `oneOf`, `not` and `contains` are reasons of the
-  value they are asked of, and are not walked into.
-- The walk stops at the first place past the count asked for and says it
-  was cut, so a value that is off everywhere costs no more than that
-  count. It is held to the same work and nesting as `check`.
-- A pointer is written only for a place that is off, and its bytes are
-  work spent, so a deep or wide value that meets its schema costs none.
-- A pointer holds the value's own keys, which may be the sender's to
-  keep. It is read by its accessor alone: an `Unmet` shows and prints its
-  failure and the pointer's length, never its text.
-- What an `Error` says is a message of the crate's catalog, and `said()` its
-  id with its arguments: what is wrong a message of its own, a byte a number,
-  and the document's name, the keyword and the place private, since a stranger
-  may have written the schema.
-- Everything is bounded by `Limits`: each document's bytes (1 MiB) and
-  depth (128), the documents (256) and schemas (10,000), each pattern's
-  instructions (2,000), how deep a check applies schemas within each other
-  (256), and the work of one check (10,000,000: each schema applied, each
-  pair of values compared, each member looked up by its key, a string
-  looked up among an `enum`'s strings at once counted as one, and each
-  pattern's instructions, a class counted by its ranges, for every
-  character searched).
-- `model` reads the schema into types: every `$defs` member is a named
-  type, and so is every named document that says more than its `$defs`,
-  by its file's name without its extension; a type is a struct, a
-  tagged or untagged union, an alias, a list, a tuple, a map, a closed set
-  of values, or nullable, with a field that may be left out told apart
-  from one that may be null. Fields beside a `oneOf` join each of its
-  options, and a string constant each option holds under one required
-  name tags them where no two hold the same. An option that is only a
-  `$ref` is read through for its tag, so a `oneOf` of references to
-  variants that each hold the tag is tagged, and where nothing tags them
-  it is the type it names. A `$ref` with a type beside it, `not`, a
-  condition or a pattern of names, what has no type, is refused as
-  `unmodelled` by its keyword and place.
-- `compare` lists what changed from one model to another, each named
-  type and the entry in turn, and says for each change whether it breaks a
-  client that reads values of that type, one that writes them, or both: a
-  field gone, retyped or now optional breaks a reader; one now required,
-  a value no longer taken, a closed object, or a field gone where the
-  members beside the fields are closed or typed narrower than any value
-  breaks a writer; a type, field or value added, or a variant added to a
-  tagged union, breaks neither. An untagged union is compared option by
-  option, and one with an option more or fewer is retyped, since an
-  option added can change which one a value is read as.
-- The official JSON Schema Test Suite's cases for 2020-12 are vectors,
-  each case the suite's answers or the refusal of a keyword not taken.
-  The TypeScript package answers `vectors/schema/` with its own code,
-  the pattern machine among it, and neither binding carries it.
-
-## L1 `lunarlight-typed` (Rust only)
-
-- `Typed` is a type with two constants, its `NAME` and its `SCHEMA`, a JSON
-  Schema of the part `schema` reads into types. `uses` adds each type the
-  schema names as `#/$defs/Name`, so the compiler holds them to be there.
-- `Types` holds types by their names, each once. A name added again with
-  another schema is `doubled`. `insert` takes a schema made when the program
-  runs, whose `$defs` are types beside it and whose `#` is the type itself.
-- `Described` is one type as a value, with the types it names. `document`
-  writes them as one schema, the type's own keywords first and the others in
-  `$defs`, and refuses a name with two schemas (`conflict`), a format that
-  is not known (`format`), a type that is no object (`shape`) and what is no
-  schema (`schema`).
-- `Unknown::find` names the first `format` of a schema that is not known for
-  a value of its type: a text's are `schema`'s `FORMATS`, a whole number's
-  `codegen`'s `WIDTHS`, and a number's `float` and `double`. It says the one
-  most likely meant, unless the name is another type's.
-- `refs` finds each `$ref` and `$id` of a schema and writes the references
-  anew, passing over what a schema holds as data: an example or a default
-  is no reference.
-- No vectors: the trait is Rust's own, and what a schema means is
-  `schema`'s, which has them.
-- What a refusal says is a message of the crate's catalog.
-
-## L1 `lunarlight-schedule` (Rust + TS + Swift + JVM, ext + c)
-
-- `schedule` reads five-field cron expressions (numbers, `*`, ranges,
-  steps and lists, Sunday as 0 or 7) and the shortcuts `@hourly`,
-  `@daily`, `@weekly` and `@monthly`, within 1024 bytes. Names, `L`, `W`,
-  `#`, `?`, any other shortcut, a sixth field and days that never occur
-  are refused, each with a kind of its own. As Vixie cron reads them, a
-  day field that starts with `*`, as `*/2` does, narrows nothing: a day
-  then matches both fields, and only where both day fields narrow is
-  either one matching enough.
-- A `Schedule` is a `Cron` in a caller's `jiff` zone; its fire times come
-  one after another from `next_after` or a lazy `fires`, which the caller
-  bounds. `Quiet` is an `HH:MM-HH:MM` window in a zone, one stretch a day.
-  A time the clocks skip happens once, when they jump; a time they repeat
-  happens once, the first time; no job is lost and none runs twice. Now is
-  read through `Clock`. Vectors under `vectors/schedule/`, written for
-  zones whose clocks change, and a TypeScript package that answers them.
-- An `Interval` is an instant every so many minutes, 1 to 525,600: each that
-  is a whole number of them after the Unix epoch, so that two processes, and
-  one after a restart, name the same ones. It says what a cron expression
-  cannot, whose steps start over each hour, and reads no wall clock. One of
-  no minute or of more than a year is refused as `interval`.
-- `Weekly` is quiet hours on chosen days of the week: parts joined by `;`,
-  each `Days` (`Mon` to `Sun` in any case, alone or as ranges that may run
-  past Sunday, joined by `,`) and a window, or days alone for the whole of
-  each day, within 1024 bytes. A part that crosses midnight is the day's it
-  starts on. The parts are joined on the wall clock as minutes of the week
-  and placed in the zone as `Quiet`'s stretch is; two that the clocks bring
-  together over a skipped stretch are one stretch too, so `Mon-Fri
-  22:00-07:00; Sat-Sun` is one stretch from Friday at 22:00 to Monday's
-  midnight. A window that holds every minute of the week has no stretch
-  that ends and is refused as `always`, and days that are none as `days`.
-  The days are named, as a configuration names them; a cron expression
-  reads numbers alone. `vectors/schedule/weekly/` holds its answers.
-- `instant` places a wall-clock time in a zone for any caller, with a
-  `Gap`: the jump, which schedules and windows read by, or RFC 5545's
-  shift by the gap's length, which a calendar's events keep their length
-  by; a time the clocks repeat is the first either way. The TypeScript
-  package makes it public with its wall clock, to the second, and its
-  calendar's counts, so a component above uses them rather than its own.
-- Through the C ABI a zone is a handle, made from the bytes of its file in
-  the time zone database, or by its name in a build with the feature `zones`,
-  which carries that database, about 230 KB. A caller asks it for the next
-  instants an expression fires at, at most 1000 at once, for the stretch of a
-  window each of a list of instants is in or comes before, and for the
-  instant a time on its wall clock stands for. The next instants of an
-  interval are asked for without one.
-- The extension's `Lunarlight\Schedule\…` answers every kind of
-  `vectors/schedule/` over the crate: `Cron::parse()` and its `Field`s,
-  a `Schedule` of a `Cron` and a zone's name, and an `Interval`, with
-  `nextAfter()`, `next()`
-  by a clock and `fires()`, an `Iterator` that starts over from its first,
-  `Quiet`, `Weekly` of `Days` and `Part`s, each with its `Stretch`, and
-  `Schedule::instant()` of a `Wall` with a `Gap` and `wallOf()`. A zone is
-  read from the time zone database the extension carries, and one it does
-  not name is a `ValueError`. A refusal is a `ScheduleError` of a
-  `Reason`, with the `Field` it is about, which implements
-  `Problem\Explain` where the build carries `problem`.
-- What each refusal says is a message of the crate's catalog, and
-  the field it is about is a message within it.
 
 ## L1 `lunarlight-csv` (Rust + TS, ext)
 
@@ -826,9 +452,12 @@ in [L1 names](l1-names.md), the readers of archives in
 - `Limits` bound the file's bytes, counted before they are decoded, its
   rows, one row, the cells of a row and of the whole file, and one cell,
   each held as the file is read, where a character starts; a row's line end
-  counts toward none. A
-  refusal names the limit and the line of its row. A byte that is not text is
-  refused with its byte and line, never replaced.
+  counts toward none. A refusal is `lunarlight_lines::Refusal<Kind>`, as
+  every reader's is: it names the limit, and is at the byte of the file the
+  row starts at and on that row's line, a file of more rows than are read
+  at the first row past them. A byte that is not text is refused at its byte
+  and line, never replaced, and a file of more bytes than are read at the
+  limit.
 - `Writer` writes a row, its cells guarded and quoted, ended with `\r\n`;
   `MARK` is the byte order mark that makes Excel read UTF-8. A cell is
   quoted where it holds a quote, a line end or any of the four delimiters,
@@ -838,8 +467,8 @@ in [L1 names](l1-names.md), the readers of archives in
   one that starts with a tab or a carriage return, or whose first sign
   after spaces, tabs and line ends is `=`, `+`, `-`, `@` or a full-width
   form of one, as OWASP advises, but a plain decimal number (an optional
-  sign, digits, and optionally a `.` and digits, as `-5` and `+5.5`),
-  which a spreadsheet reads as a number. A cell of `'`s before such a cell
+  sign, digits, and optionally one `.` or `,` and digits, as `-5`, `+5.5`
+  and `-12,50`), which a spreadsheet reads as a number. A cell of `'`s before such a cell
   is guarded too, so `unguarded` takes the guard off exactly where it was
   put on and every cell reads back as it was written.
 - `statement` reads its CSV files through it. Vectors under `vectors/csv/`,
@@ -898,11 +527,6 @@ in [L1 names](l1-names.md), the readers of archives in
   `/` comes before the `:`. A path on the machine, a `file://` URL and a
   path of fewer than two names, or with an empty one, are none. It keeps
   no user or password.
-- `Forge` is the forge a repository is kept on, GitHub, GitLab or Forgejo
-  (a Gitea read as Forgejo), named `github`, `gitlab` and `forgejo` in
-  every language: the one value `codeowners` and `forge` both name a forge
-  by, kept here, below both, as neither engine may use the other. The set
-  is closed, so each caller answers for every forge it names.
 - `author` and `committer` are `author.*` or `committer.*` where the config
   gives them, else `user.name` and `user.email`, a name with no value
   passed over; the environment, which git reads first, is the caller's.
@@ -929,14 +553,20 @@ in [L1 names](l1-names.md), the readers of archives in
   `[`, `&&`, `--` and `~~` in one are characters, and `\Q…\E`, an octal
   escape and a `{` that opens no repetition as the characters they are.
   Flags set alone between an item and its repetition come after both.
+  Every group is written as a plain `(`, since Go takes names Rust
+  refuses (one that starts with a digit, one name given twice); `written`
+  answers the text with Go's name of each group, for `$name`.
 - What Go refuses is refused, in Go's words: `a**`, `x{1001}`, `(x{40}){40}`,
   `\<` and the flags `x`, `u` and `R`, all of which Rust reads. A Unicode
   class, `\pL`, is refused too, since its tables are not carried.
 - The one `Error` is of kind `not_re2`. Its sentence quotes the part of the
   expression it is about, as Go's does, and its `Debug` leaves it out.
   Behind the `problem` feature it explains itself as a `Problem`.
-- No vectors: what it answers is Rust's own syntax, which no other language
-  reads. Its tests match texts with what it wrote.
+- What it writes is Rust's own syntax, which no other language reads, so the
+  vectors under `vectors/re2/` ask what that matches: the cases of Go's own
+  tests, answered by Go. Left out of them are a Unicode class, which is not
+  read, a text that is not UTF-8, and nesting past a thousand, which Go
+  refuses and the `regex` crate does where it compiles.
 - What a refusal says is a message of the crate's catalog, in Go's words in
   English, and `said()` its id. The part of the expression it quotes is
   private in it.
@@ -964,7 +594,9 @@ in [L1 names](l1-names.md), the readers of archives in
   unit its name does not end with. One fault refuses the whole text, by a
   `Kind`, its byte and its line, with no part of the text.
 - A bucket's bound and a summary's quantile are respelled as OpenMetrics
-  spells them, `1.0` for `1`, which is what Prometheus stores.
+  spells them, `1.0` for `1`, which is what Prometheus stores since its
+  version 3, whichever format a scrape is in. `Reading::as_written` leaves
+  both as the exporter wrote them.
 - `Limits`: 16 MiB, 20 000 families, 200 000 samples, 64 labels of a sample
   and 16 KiB of one text by default, each checked before the memory it
   bounds.
@@ -973,12 +605,19 @@ in [L1 names](l1-names.md), the readers of archives in
   are between quotes with `utf8`. A part the text format has no type for is
   a gauge of its own; it has no units and no exemplars. An exemplar whose
   labels pass 128 characters is left out, as OpenMetrics asks.
-- `number` holds the spellings: a bound's, Go's `%g`, a moment in seconds,
-  and whole numbers to and from doubles.
+- A family Prometheus' readers would refuse is not written: `write` answers
+  a `WriteError`, whose `reason()` is a `WriteKind` (`empty_name`, `name_label`,
+  `written_alike`, `empty_label`, `foreign_part`) and the family's place in
+  the slice, with no name in it.
+- `number` holds the spellings: a number read, a bound's, Go's `%g`, a
+  moment in seconds and one read exactly from its digits. A double is cut
+  to a whole number, and a whole sample written as a double, through
+  `lunarlight-number`.
 - **Native histograms are not read.** Neither format has them in a stable
   version: Prometheus scrapes them as protocol buffers.
-- Labels may hold anything, so `Debug` shows their names alone. `MediaError`
-  and a refusal explain themselves behind the `problem` feature, and each
+- Labels may hold anything, so `Debug` shows their names alone.
+  `MediaError`, a refusal and a `WriteError` explain themselves behind the
+  `problem` feature, and each
   says a message of the crate's catalog. Vectors under
   `vectors/exposition/`.
 - Rust only (ADR-0007): an application in another language writes its own

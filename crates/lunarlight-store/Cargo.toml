@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["key-value", "sql", "store", "database", "migrations"]
+categories = ["database"]
 
 [features]
 # The errors convert into a `lunarlight_problem::Problem`. Off by default, so
@@ -25,18 +27,29 @@ lease = ["dep:lunarlight-clock"]
 # window per subject kept through `Kv`'s conditional write, its time read
 # through the `Clock` port. Off by default, so that a store that limits
 # nothing builds no bucket.
-limit = ["dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
+limit = [
+  "dep:lunarlight-backoff",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-json",
+  "lunarlight-json?/serde",
+  "dep:serde_json",
+]
 # `Once`, work asked for by a key and done once, its answer kept for whoever
 # asks again: its time read through the `Clock` port, each attempt told from
 # another by what the `Random` port draws, and the caller, the key and the
 # request kept as digests. Off by default, so that a store nothing is asked
 # of twice builds none of the three.
-once = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-rand"]
+once = [
+  "dep:lunarlight-clock",
+  "dep:lunarlight-crypto",
+  "dep:lunarlight-encoding",
+  "dep:lunarlight-rand",
+]
 # `Pieced`, a key-value store whose values are kept over numbered keys of
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws
 # nothing.
-pieces = ["dep:lunarlight-bytes", "dep:lunarlight-rand"]
+pieces = ["dep:lunarlight-rand"]
 # `remote`, a `Sql` over HTTP to a database another host of the same
 # application holds, and the server that answers it there: each request
 # and each answer signed as Standard Webhooks signs a delivery, every
@@ -59,16 +72,18 @@ remote = [
 jiff.workspace = true
 # The token bucket each limit keeps for a subject, with its rate.
 lunarlight-backoff = { workspace = true, optional = true }
-# The head of a value kept in pieces, read as a byte, a u64 and a u32.
-lunarlight-bytes = { workspace = true, optional = true }
+# The head of a value kept in pieces, read as a byte, a u64 and a u32; and
+# the number a statement's parameter is named by.
+lunarlight-bytes.workspace = true
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The bytes of a value sent to a remote database, written in base64.
 lunarlight-encoding = { workspace = true, optional = true }
 # The request a remote database is asked by, and the answer it gives.
 lunarlight-http = { workspace = true, optional = true }
-# A request to a remote database and its answer, read as JSON that names
-# no member twice and within the bounds its terms set.
+# A request to a remote database and its answer, a bucket and a window, as
+# another program may have kept them: read as JSON that names no member
+# twice, and within the bounds each has.
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -80,13 +95,17 @@ lunarlight-secret.workspace = true
 # as Standard Webhooks signs and checks a delivery, a replay refused by the
 # port that remembers what was taken.
 lunarlight-webhook = { workspace = true, optional = true, features = ["sign"] }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # A bucket and a window kept as the JSON every language keeps them as.
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The HMAC a remote database's requests and answers are checked with,
-# carried out for real.
-lunarlight-crypto-rustcrypto.workspace = true
+# The clock a record's own expiry is judged by in `tests/several.rs`.
+lunarlight-clock.workspace = true
+# The HMAC a remote database's requests and answers are checked with, and
+# the values of the earlier sealed form opened, carried out for real.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
 # The key-value store in memory that the records are held to, and the sealer
 # the sealed store is held to: one that opens a value only under the key,
 # for the purpose and bound to the data it was sealed with, which is all the
@@ -136,3 +155,6 @@ required-features = ["limit", "remote"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

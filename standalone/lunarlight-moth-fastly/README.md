@@ -21,11 +21,13 @@ It exists where a Compute service runs (`wasm32-wasip1`), through the
 application, and nothing a program can call.
 
 ```rust
+use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Outward, Policy};
 use lunarlight_moth::App;
 use lunarlight_moth_fastly::egress::FastlyHttp;
 use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-use lunarlight_moth_fastly::{SystemClock, SystemRandom, egress, serve};
+use lunarlight_moth_fastly::{egress, serve};
+use lunarlight_rand::SystemRandom;
 
 /// What the application's handlers use, as this host gives it.
 struct Context {
@@ -63,7 +65,7 @@ fn main() {
   keep neither in a Fastly KV store: keep there what may be a little late,
   such as pages and settings.
 - **What to keep them in.** `lunarlight-store-dynamodb`, made by
-  `DynamoDb::one_region_or_mrsc`, reads what was last written, and sends through any client, so it
+  `DynamoDbKv::one_region_or_mrsc`, reads what was last written, and sends through any client, so it
   takes the one `egress` gives. No test runs it on Compute yet. Fastly gives
   no scheduled job, so workflows need a host that has one all the same.
 - **Egress**: `egress`, which is `lunarlight-egress-fastly`, a client
@@ -73,7 +75,9 @@ fn main() {
   port in a bucket of S3's, or of a service that speaks its API, such as
   Fastly's Object Storage, sent through a client of `egress`: Compute
   has no store of files a service keeps.
-- **The time**, `SystemClock`, and **random bytes**, `SystemRandom`,
+- **The time**, `lunarlight-clock`'s
+  `SystemClock`, and **random bytes**,
+  `lunarlight-rand`'s `SystemRandom`,
   which `serve` also draws each request's id from.
 - **Its settings**: `Stores`, Fastly's Config Store and Secret Store read
   as one through `lunarlight_settings`' `Reader`, each setting a secret. One
@@ -118,9 +122,10 @@ holds none, so an application with a route of `App::events` or
 compiled, and not at its first request.
 
 For the same reason a job an answer wakes, a
-`Wake`, is left on it: there is no instant
-past the answer to wait for, nor a timer to wait with, so a job runs
-by a schedule's trigger alone.
+`Wake`, is not run: there is no instant past the
+answer to wait for, nor a timer to wait with. The application logs a
+warning that names the job.
+One that work left through a `Leave` wakes is logged alike.
 
 ## The body
 
@@ -173,6 +178,10 @@ no application was started:
 A request whose body broke off before it was read is the application's to
 refuse, as `lunarlight_moth::Refusal::Broken`, and a line on the standard
 error says so as well.
+
+With the `problem` feature, which is off by default, an `Unopened`, why a
+store of the service's was not opened, explains itself as a
+`lunarlight_problem::Problem`.
 
 ## Moth
 

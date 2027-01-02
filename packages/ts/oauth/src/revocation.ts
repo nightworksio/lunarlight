@@ -119,8 +119,8 @@ export class Revocation {
      * know, whose revocation is done all the same, and what the body says is not read (RFC 7009,
      * section 2.2). Once it is, the token is never sent again.
      *
-     * It throws `busy` for `429` and `503`, after which the token is still to be taken as valid and
-     * its revocation asked again (section 2.2.1); and `refused` for any other status that is no
+     * It throws `rate_limited` for `429` and `busy` for `503`, after which the token is still to be
+     * taken as valid and its revocation asked again (section 2.2.1); and `refused` for any other status that is no
      * success, named by its code, such as `unsupported_token_type` for a service that does not
      * revoke access tokens or `invalid_client`.
      */

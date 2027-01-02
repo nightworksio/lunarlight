@@ -6,14 +6,13 @@ publish = false
 
 [dependencies]
 http = "1"
-lunarlight-clock = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-secret = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-sql = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", features = ["lease"] }
+lunarlight-contract = "0.0.0"
+lunarlight-moth = "0.0.0"
+lunarlight-moth-contract = "0.0.0"
+lunarlight-moth-tokio = "0.0.0"
+lunarlight-secret = "0.0.0"
+lunarlight-store = "0.0.0"
+lunarlight-typed = "0.0.0"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 

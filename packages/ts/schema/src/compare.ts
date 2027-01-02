@@ -18,10 +18,16 @@
 // A value added to a closed set, or a variant added to a tagged union, breaks neither: a client
 // reads a value it does not know as one it was not written with, as a generated client does, rather
 // than failing on it. A value taken out breaks both, since a client may be matching on it or sending
-// it. An untagged union is compared option by option, and one with an option more or fewer is
-// retyped, breaking both: nothing names its options, so an option added can change which one a
-// value it held is read as.
+// it.
+//
+// An untagged union whose every option has a key of its own is compared by those keys: each string of
+// a closed set, and the one member of an object that is always there, as serde writes an enum that no
+// attribute tags. Its key says which option a value is, so an option added breaks neither and one
+// taken out breaks both, wherever each is written. Any other is compared option by option, and one
+// with an option more or fewer is retyped, breaking both: nothing names its options, so an option
+// added can change which one a value it held is read as.
 
+import { itemAt } from '@nightworksio/lunarlight-shared';
 import { quoted } from '@nightworksio/lunarlight-json';
 
 import {
@@ -29,6 +35,7 @@ import {
     type Field,
     isStrings,
     type Model,
+    plain,
     type Rest,
     same,
     type Shape,
@@ -36,7 +43,6 @@ import {
     type Type,
     type Variant,
 } from './model.ts';
-import { held } from './found.ts';
 import { Decimal } from './number.ts';
 
 /**
@@ -66,9 +72,10 @@ export type What =
 export interface Change {
     /**
      * Where it is, as a client addresses it: a type's name, `.` and a field's, `[]` for a list's
-     * items, `{}` for a map's values, `[n]` for a tuple's place, `|n` for an untagged union's
-     * option, `(value)` for a tagged union's variant, and ` = value` for a value of a closed set.
-     * `#` is the type of the document the schema checks.
+     * items, `{}` for a map's values, `[n]` for a tuple's place, `|key` for the option of an untagged
+     * union that is an object known by its one member, and `|n` for one known by its place,
+     * `(value)` for a tagged union's variant, and ` = value` for a value of a closed set, and for a
+     * string an untagged union's option is. `#` is the type of the document the schema checks.
      */
     readonly at: string;
     /** How it changed. */
@@ -126,6 +133,20 @@ function written(value: Constant): string {
     }
 }
 
+/** `shape`, or the shape a named type marked a secret has in place. */
+function bare(shape: Shape): Shape {
+    if (shape.kind !== 'alias') {
+        return shape;
+    }
+    const type = plain(shape.type);
+    return type.kind === 'inline' ? type.shape : shape;
+}
+
+/** Whether `rest` lets an object have members of any value, each a secret. */
+function isSecretAny(rest: Rest): boolean {
+    return rest.kind === 'typed' && rest.type.kind === 'secret' && plain(rest.type).kind === 'any';
+}
+
 /** What compares two models. */
 class Comparer {
     readonly changes: Change[] = [];
@@ -141,7 +162,13 @@ class Comparer {
         this.changes.push({ at, what, breaksReader, breaksWriter });
     }
 
-    shape(at: string, before: Shape, after: Shape): void {
+    shape(at: string, was: Shape, now: Shape): void {
+        const before = bare(was);
+        const after = bare(now);
+        const union = before.kind === 'untagged' || after.kind === 'untagged';
+        if (union && this.#keyed(at, choices(before), choices(after))) {
+            return;
+        }
         if (before.kind === 'struct' && after.kind === 'struct') {
             this.#fields(at, before, after);
         } else if (
@@ -157,7 +184,7 @@ class Comparer {
         ) {
             // Both have as many options, so each has its other.
             for (const [place, one] of before.options.entries()) {
-                this.type(`${at}|${place}`, one, held(after.options, place));
+                this.type(`${at}|${place}`, one, itemAt(after.options, place));
             }
         } else if (before.kind === 'alias' && after.kind === 'alias') {
             this.type(at, before.type, after.type);
@@ -184,6 +211,44 @@ class Comparer {
         }
     }
 
+    /**
+     * Compares two unions of `before` and `after` by the keys of their options, and says whether it
+     * did: where an option of either has none, nothing is compared.
+     */
+    #keyed(at: string, before: readonly Choice[], after: readonly Choice[]): boolean {
+        const was = keysOf(this.#before, before);
+        const now = keysOf(this.#after, after);
+        if (was === undefined || now === undefined) {
+            return false;
+        }
+        for (const [key, option] of was.members) {
+            this.#option(`${at}|${key}`, option, now.members.get(key));
+        }
+        for (const word of beside(was, now)) {
+            this.push(`${at} = ${quoted(word)}`, 'value_removed', true, true);
+        }
+        for (const key of now.members.keys()) {
+            if (!was.members.has(key)) {
+                this.push(`${at}|${key}`, 'added', false, false);
+            }
+        }
+        for (const word of beside(now, was)) {
+            this.push(`${at} = ${quoted(word)}`, 'value_added', false, false);
+        }
+        return true;
+    }
+
+    /** The option `was` at `place`, and the one of its key, `now`, where there is one. */
+    #option(place: string, was: Keyed, now: Keyed | undefined): void {
+        if (now === undefined) {
+            this.push(place, 'removed', true, true);
+        } else if (was.type !== undefined && now.type !== undefined) {
+            this.type(place, was.type, now.type);
+        } else {
+            this.#fields(place, was.fields, now.fields);
+        }
+    }
+
     #fields(at: string, before: Struct, after: Struct): void {
         for (const field of before.fields) {
             const now = after.fields.find((one) => one.name === field.name);
@@ -206,7 +271,8 @@ class Comparer {
             // A writer that still sends it has it held to what the other members may be: refused
             // where they are closed, and held to their type where they are typed.
             const held =
-                rest.kind === 'closed' || (rest.kind === 'typed' && rest.type.kind !== 'any');
+                rest.kind === 'closed' ||
+                (rest.kind === 'typed' && plain(rest.type).kind !== 'any');
             this.push(place, 'removed', true, held);
             return;
         }
@@ -221,6 +287,13 @@ class Comparer {
 
     /** What members beside its fields a struct may have, `was` and `now`. */
     #rest(at: string, was: Rest, now: Rest): void {
+        // Members a secret keeps are any, as those an open object has are.
+        if (
+            (was.kind === 'open' && isSecretAny(now)) ||
+            (now.kind === 'open' && isSecretAny(was))
+        ) {
+            return;
+        }
         if (was.kind === 'typed' && now.kind === 'typed') {
             this.type(`${at}{}`, was.type, now.type);
         } else if (was.kind !== 'closed' && now.kind === 'closed') {
@@ -236,7 +309,10 @@ class Comparer {
         }
     }
 
-    type(at: string, before: Type, after: Type): void {
+    /** Who may see a value is no part of what it is, so a secret is compared as what it marks. */
+    type(at: string, was: Type, now: Type): void {
+        const before = plain(was);
+        const after = plain(now);
         if (same(before, after)) {
             return;
         }
@@ -278,16 +354,34 @@ class Comparer {
         ) {
             // Both have as many items, so each has its other.
             for (const [place, one] of before.items.entries()) {
-                this.type(`${at}[${place}]`, one, held(after.items, place));
+                this.type(`${at}[${place}]`, one, itemAt(after.items, place));
             }
         } else if (before.kind === 'inline' && after.kind === 'inline') {
             this.shape(at, before.shape, after.shape);
         } else if (before.kind === 'enum' && after.kind === 'enum') {
             this.#values(at, before.values, after.values);
         } else {
-            return false;
+            return this.#amongChoices(at, before, after);
         }
         return true;
+    }
+
+    /**
+     * Whether one of `before` and `after` is a closed set and the other a choice in place, and so
+     * are compared as the choices of one set.
+     */
+    #amongChoices(at: string, before: Type, after: Type): boolean {
+        if (before.kind === 'inline' && after.kind === 'enum') {
+            return (
+                before.shape.kind === 'untagged' && this.#keyed(at, choices(before.shape), [after])
+            );
+        }
+        if (before.kind === 'enum' && after.kind === 'inline') {
+            return (
+                after.shape.kind === 'untagged' && this.#keyed(at, [before], choices(after.shape))
+            );
+        }
+        return false;
     }
 
     /** The values of two closed sets: each gone, then each new. */
@@ -333,6 +427,130 @@ class Comparer {
             return isStrings(type);
         }
         const shape = model.definition(type.name)?.shape;
-        return shape?.kind === 'alias' && isStrings(shape.type);
+        return shape?.kind === 'alias' && isStrings(plain(shape.type));
     }
+}
+
+/** One option of an untagged union, or what stands in the place of a union of one. */
+type Choice = Type | (Shape & { readonly kind: 'struct' });
+
+/**
+ * The options of `shape`, one where it is no union. A tagged union has none: its tag is no key of an
+ * option.
+ */
+function choices(shape: Shape): readonly Choice[] {
+    switch (shape.kind) {
+        case 'struct':
+            return [shape];
+        case 'tagged':
+            return [];
+        case 'untagged':
+            return shape.options;
+        case 'alias':
+            return [shape.type];
+    }
+}
+
+/** An option that is an object of one member: its type, where it has one, and its fields. */
+interface Keyed {
+    readonly type: Type | undefined;
+    readonly fields: Struct;
+}
+
+/**
+ * What tells the options of an untagged union apart, where each has a key of its own. It is what a
+ * client generated to hold an option it does not know tells them apart by, too.
+ */
+interface Keys {
+    /** The options that are objects, by their one member, in their order. */
+    readonly members: Map<string, Keyed>;
+    /** The strings the others hold, each with the name of the type that holds it, where it has one. */
+    readonly words: Map<string, string | undefined>;
+}
+
+/** Keeps `key` in `keys`, as the one of an option of `type` that `reached` says the shape of. */
+function keep(keys: Keys, key: string, type: Type | undefined, reached: Reached | undefined): void {
+    if (reached?.kind === 'struct') {
+        keys.members.set(key, { type, fields: reached });
+    } else {
+        keys.words.set(key, type?.kind === 'named' ? type.name : undefined);
+    }
+}
+
+/**
+ * The keys of `options`, whose named types are those of `model`; nothing where there is no option,
+ * one has no key, or two have one.
+ */
+function keysOf(model: Model, options: readonly Choice[]): Keys | undefined {
+    const keys: Keys = { members: new Map(), words: new Map() };
+    for (const option of options) {
+        const type = option.kind === 'struct' ? undefined : plain(option);
+        const reached = option.kind === 'struct' ? option : reach(model, option);
+        const own = reached === undefined ? [] : ownKeys(reached);
+        if (own.length === 0) {
+            return undefined;
+        }
+        for (const key of own) {
+            if (keys.members.has(key) || keys.words.has(key)) {
+                return undefined;
+            }
+            keep(keys, key, type, reached);
+        }
+    }
+    return options.length === 0 ? undefined : keys;
+}
+
+/**
+ * The strings of `keys` that `other` has not, in their order, but for those of a named type that is
+ * an option of both, which is compared by its name.
+ */
+function beside(keys: Keys, other: Keys): string[] {
+    const named = new Set(other.words.values());
+    return [...keys.words]
+        .filter(
+            ([word, name]) => !other.words.has(word) && (name === undefined || !named.has(name)),
+        )
+        .map(([word]) => word);
+}
+
+/** What an option that may have a key is: an object, or a closed set. */
+type Reached = (Shape & { readonly kind: 'struct' }) | (Type & { readonly kind: 'enum' });
+
+/**
+ * What `type` is, itself or by the name of a type of `model`, where that is an object or a closed
+ * set. A model holds no alias that names itself through aliases alone, so every chain of them ends.
+ */
+function reach(model: Model, marked: Type): Reached | undefined {
+    // A secret is what it marks, as it is compared.
+    const type = plain(marked);
+    if (type.kind === 'enum') {
+        return type;
+    }
+    let shape: Shape | undefined;
+    if (type.kind === 'named') {
+        shape = model.definition(type.name)?.shape;
+    } else if (type.kind === 'inline') {
+        shape = type.shape;
+    }
+    if (shape?.kind === 'alias') {
+        return reach(model, shape.type);
+    }
+    return shape?.kind === 'struct' ? shape : undefined;
+}
+
+/**
+ * The keys of an option: the strings of a closed set of them, or the one member an object always has,
+ * where it names no other and none it does not name has a type, as any of those could be a member of
+ * another option.
+ */
+function ownKeys(reached: Reached): string[] {
+    if (reached.kind === 'enum') {
+        const words = reached.values.flatMap((value) =>
+            value.kind === 'string' ? [value.text] : [],
+        );
+        return words.length === reached.values.length ? words : [];
+    }
+    const [field, ...others] = reached.fields;
+    const one = field?.required === true && others.length === 0 && reached.rest.kind !== 'typed';
+    return one ? [field.name] : [];
 }

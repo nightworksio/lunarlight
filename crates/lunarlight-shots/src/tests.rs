@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_browser::{ACT, CLOSE, FIND, Frame, HIGHLIGHT, Plan, Step};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::Received;
-use lunarlight_testkit::{Scratch, ScriptedWebSocket, ScriptedWebSockets};
+use lunarlight_socket::{Received, SocketError};
+use lunarlight_testkit::{Program, Scratch, ScriptedWebSocket, ScriptedWebSockets};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -91,12 +91,12 @@ fn found() -> String {
     json!({ "texts": texts, "frames": 1 }).to_string()
 }
 
-fn broken(kind: UnansweredKind) -> HttpError {
-    HttpError::new(kind, &SecretText::plain("ws://127.0.0.1:9222/"), "gone")
+fn broken(kind: UnansweredKind) -> SocketError {
+    SocketError::new(kind, &SecretText::plain("ws://127.0.0.1:9222/"), "gone")
 }
 
 impl Socket for Browser {
-    fn send(&mut self, frame: Frame) -> Result<(), HttpError> {
+    fn send(&mut self, frame: Frame) -> Result<(), SocketError> {
         let sent: Json = serde_json::from_str(frame.as_str()).unwrap();
         let method = sent["method"].as_str().unwrap();
         if self.unsendable == Some(method) {
@@ -111,7 +111,7 @@ impl Socket for Browser {
         Ok(())
     }
 
-    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError> {
         if let Some(received) = self.receives.pop_front() {
             return received.map(Some).map_err(broken);
         }
@@ -322,7 +322,8 @@ fn a_file_that_cannot_be_written_fails_the_run_and_the_manifest_is_still_written
 
 /// What a call of the command with `arguments` answers, and what it
 /// wrote and said went wrong, with nothing on its PATH, its profiles
-/// under `temp` and the sockets `sockets` makes.
+/// under `temp` and the sockets `sockets` makes, which are asked all they
+/// were scripted for and no more.
 fn ran_over(
     arguments: &[&str],
     temp: &Path,
@@ -339,7 +340,17 @@ fn ran_over(
         temp,
         variable: &|name| (name == "APP_WORD").then(|| "hunter2".to_owned()),
     };
-    let code = run_over(&owned, host, &mut out, &mut err, sockets);
+    let mut made = None;
+    let code = run_over(&owned, host, &mut out, &mut err, |policy| {
+        sockets(policy).map(|scripted| {
+            let scripted = Arc::new(scripted);
+            made = Some(Arc::clone(&scripted));
+            scripted
+        })
+    });
+    if let Some(scripted) = made {
+        assert_eq!(scripted.finish(), Ok(()));
+    }
     (
         code,
         String::from_utf8(out).unwrap(),
@@ -360,10 +371,10 @@ fn ran(arguments: &[&str], temp: &Path) -> (u8, String) {
 fn a_browser_the_path_does_not_hold_is_started_as_its_app() {
     let scratch = Scratch::new("shots-app").unwrap();
     let applications = [scratch.path().join("Applications")];
-    // A program that is no program, so that it is found and fails to start.
+    // A program whose shell is none, so that it is found and fails to start.
     let program = applications[0].join(Kind::Chrome.bundle());
     std::fs::create_dir_all(program.parent().unwrap()).unwrap();
-    std::fs::write(&program, "").unwrap();
+    Program::written(&program, "#!/no/such/shell\n").unwrap();
     let out = scratch.path().join("out");
     let arguments = ["--out".to_owned(), out.to_str().unwrap().to_owned()];
     let arguments = [&arguments[..], &["https://a.example/".to_owned()]].concat();
@@ -435,7 +446,9 @@ fn a_command_that_cannot_begin_says_why() {
     );
 
     // A socket that does not open is said too.
-    let (code, wrote, err) = ran_over(&arguments, temp, |_| Ok(ScriptedWebSockets::default()));
+    let (code, wrote, err) = ran_over(&arguments, temp, |_| {
+        Ok(ScriptedWebSockets::default().unreached(endpoint))
+    });
     assert_eq!((code, wrote.as_str()), (UNBEGUN, ""));
     assert!(err.starts_with("lunarlight-shots: "), "{err}");
     assert!(err.len() > "lunarlight-shots: \n".len(), "{err}");

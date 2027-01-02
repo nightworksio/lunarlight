@@ -55,6 +55,23 @@ impl Field {
             Self::Weekday => (0, 7),
         }
     }
+
+    /// The largest step the field takes: how many minutes an hour has and
+    /// hours a day, and the most value of any other field.
+    ///
+    /// A step that long names the first value of `*` or of a range alone, as
+    /// every cron reads it: `*/60` is once an hour and `*/24` once a day,
+    /// which is what their writer meant too. A longer one, such as `*/90` in
+    /// the minutes, fires once an hour as well and is meant to say something
+    /// else, so it is refused.
+    #[must_use]
+    pub const fn most_step(self) -> u8 {
+        match self {
+            Self::Minute => 60,
+            Self::Hour => 24,
+            Self::Day | Self::Month | Self::Weekday => self.bounds().1,
+        }
+    }
 }
 
 /// Why a text is not a schedule or a quiet window.
@@ -67,15 +84,17 @@ pub enum Error {
     /// The text is longer than `limit` bytes, which no schedule needs.
     TooLong {
         /// The most bytes a text may have.
-        limit: usize,
+        most: usize,
     },
     /// The expression has `found` fields where it needs five.
     Fields {
         /// How many fields it has.
         found: usize,
     },
-    /// The text starts with `@` and is not one of the four shortcuts:
-    /// `@hourly`, `@daily`, `@weekly` and `@monthly`.
+    /// The text starts with `@` and is not one of the shortcuts:
+    /// `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`, `@yearly`
+    /// and `@annually`. `@reboot` is among those refused, because it names
+    /// no time.
     Shortcut,
     /// A field names a month or a day by a word, such as `JAN` or `MON`.
     /// Only numbers are read, so that one schedule has one spelling and no
@@ -109,7 +128,10 @@ pub enum Error {
         /// The field it is in.
         field: Field,
     },
-    /// A step is zero, or larger than the field's most value.
+    /// A step is zero, or larger than the field takes, as
+    /// [`Field::most_step`] says, or follows a single number, as `5/15` does. Crons read that last one three ways,
+    /// as the one number, as up to the field's end, or not at all, so it
+    /// is refused rather than read as one of them.
     Step {
         /// The field it is in.
         field: Field,
@@ -192,7 +214,7 @@ impl Field {
 impl Error {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooLong { most } => lunarlight_said::refused::text_too_long(most).into(),
             Self::Fields { found } => messages::kind_fields(found),
             Self::Shortcut => messages::kind_shortcut(),
             Self::Name { field } => messages::kind_name(&field.said()).into_owned(),
@@ -204,8 +226,7 @@ impl Error {
             }
             Self::Backwards { field } => messages::kind_backwards(&field.said()).into_owned(),
             Self::Step { field } => {
-                let (_, high) = field.bounds();
-                messages::kind_step(&field.said(), high).into_owned()
+                messages::kind_step(&field.said(), field.most_step()).into_owned()
             }
             Self::Never => messages::kind_never(),
             Self::Window => messages::kind_window(),
@@ -226,11 +247,27 @@ impl std::error::Error for Error {}
 mod tests {
     use super::*;
 
+    /// Holds each of `errors` to its kind, its sentence and its message's id.
+    fn each_says(errors: &[(Error, &str, &str)]) {
+        for (error, kind, message) in errors {
+            assert_eq!(
+                (error.kind(), error.to_string().as_str()),
+                (*kind, *message)
+            );
+            // A text longer than is read is said as every reader says it.
+            let id = match *kind {
+                "too_long" => "said.refused.text_too_long".to_owned(),
+                _ => format!("schedule.kind.{kind}"),
+            };
+            assert_eq!(lunarlight_said::Says::said(error).id(), id);
+        }
+    }
+
     #[test]
     fn each_error_has_a_kind_and_a_message_without_the_text() {
         let errors = [
             (
-                Error::TooLong { limit: 9 },
+                Error::TooLong { most: 9 },
                 "too_long",
                 "the text is longer than 9 bytes",
             ),
@@ -247,7 +284,7 @@ mod tests {
             (
                 Error::Shortcut,
                 "shortcut",
-                "the shortcut is none of @hourly, @daily, @weekly and @monthly",
+                "the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually",
             ),
             (
                 Error::Name {
@@ -285,13 +322,20 @@ mod tests {
                     field: Field::Minute,
                 },
                 "step",
-                "the minute field holds a step that is not 1 to 59",
+                "the minute field holds a step that is not 1 to 60, or one after a single number",
             ),
             (
                 Error::Never,
                 "never",
                 "the expression names only days its months never have",
             ),
+        ];
+        each_says(&errors);
+    }
+
+    #[test]
+    fn each_error_of_a_window_or_an_interval_has_a_kind_and_a_message() {
+        let errors = [
             (
                 Error::Window,
                 "window",
@@ -323,18 +367,14 @@ mod tests {
                 "the interval is not 1 to 525600 minutes",
             ),
         ];
-        for (error, kind, message) in errors {
-            assert_eq!((error.kind(), error.to_string().as_str()), (kind, message));
-            let id = format!("schedule.kind.{kind}");
-            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
-        }
+        each_says(&errors);
     }
 
     #[test]
     fn a_refusal_holds_its_field_as_a_message_and_its_bounds() {
         assert_eq!(
-            lunarlight_said::Says::said(&Error::TooLong { limit: 9 }).json(),
-            r#"{"id":"schedule.kind.too_long","arguments":{"limit":9}}"#
+            lunarlight_said::Says::said(&Error::TooLong { most: 9 }).json(),
+            r#"{"id":"said.refused.text_too_long","arguments":{"most":9}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Fields { found: 4 }).json(),
@@ -349,7 +389,7 @@ mod tests {
                 field: Field::Minute
             })
             .json(),
-            r#"{"id":"schedule.kind.step","arguments":{"field":{"id":"schedule.field.minute","arguments":{}},"high":59}}"#
+            r#"{"id":"schedule.kind.step","arguments":{"field":{"id":"schedule.field.minute","arguments":{}},"high":60}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&Error::Interval).json(),
@@ -373,7 +413,7 @@ mod tests {
             }
         }
         let about_none = [
-            Error::TooLong { limit: 9 },
+            Error::TooLong { most: 9 },
             Error::Fields { found: 6 },
             Error::Shortcut,
             Error::Never,

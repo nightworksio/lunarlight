@@ -1,15 +1,14 @@
 //! `schedule`, over the component.
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::{Failure, failed, written};
+use super::{Failure, Instant, failed, named, written};
 use crate::caller::nightworksio::lunarlight::schedule as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let detail = json!({ "field": failure.field });
-        failed(&failure.kind, failure.message, |_| detail)
+        failed(&failure.kind, failure.message, named("field"))
     }
 }
 
@@ -19,7 +18,7 @@ fn text<'a>(asked: &'a Value, name: &str) -> &'a str {
 }
 
 /// The window `asked` holds, and the instants it is asked about.
-fn windowed(asked: &str) -> (String, Vec<String>) {
+fn windowed(asked: &str) -> (String, Vec<wit::Instant>) {
     let asked: Value = serde_json::from_str(asked).unwrap();
     let at = serde_json::from_value(asked["at"].clone()).unwrap();
     (text(&asked, "window").to_owned(), at)
@@ -31,7 +30,7 @@ pub struct Zone(wit::Zone);
 #[derive(Deserialize)]
 struct Every {
     minutes: u32,
-    after: String,
+    after: wit::Instant,
     count: u32,
 }
 
@@ -43,9 +42,8 @@ impl Zone {
     pub fn fires(&self, firing: &str) -> Result<String, Failure> {
         let asked: Value = serde_json::from_str(firing).unwrap();
         let count = u32::try_from(asked["count"].as_u64().unwrap()).unwrap();
-        let fires = self
-            .0
-            .fires(text(&asked, "cron"), text(&asked, "after"), count)?;
+        let after = serde_json::from_value(asked["after"].clone()).unwrap();
+        let fires = self.0.fires(text(&asked, "cron"), after, count)?;
         Ok(written(&fires))
     }
 
@@ -59,10 +57,11 @@ impl Zone {
         Ok(written(&self.0.weekly(&window, &at)?))
     }
 
-    pub fn instant(&self, placed: &str) -> Result<Option<String>, Failure> {
+    pub fn instant(&self, placed: &str) -> Result<Option<Instant>, Failure> {
         let asked: Value = serde_json::from_str(placed).unwrap();
         let gap = serde_json::from_value(asked["gap"].clone()).unwrap();
-        Ok(self.0.instant(text(&asked, "wall"), gap)?)
+        let at = self.0.instant(text(&asked, "wall"), gap)?;
+        Ok(at.map(|at| Instant::of(at.milliseconds).unwrap()))
     }
 }
 
@@ -72,6 +71,6 @@ pub fn cron(expression: &str) -> Result<String, Failure> {
 
 pub fn interval(asked: &str) -> Result<String, Failure> {
     let asked: Every = serde_json::from_str(asked).unwrap();
-    let fires = wit::interval(asked.minutes, &asked.after, asked.count)?;
+    let fires = wit::interval(asked.minutes, asked.after, asked.count)?;
     Ok(written(&fires))
 }

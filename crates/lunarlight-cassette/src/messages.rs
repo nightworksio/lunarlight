@@ -98,15 +98,15 @@ pub(crate) const fn wanted_body() -> Message<'static> {
 }
 
 /// A cassette is a file of requests and their answers, which a test is run against again.
-pub(crate) fn read_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn read_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the cassette is longer than 1 byte")
     } else {
-        format!("the cassette is longer than {limit} bytes")
+        format!("the cassette is longer than {most} bytes")
     };
     Message::new("cassette.read.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// JSON is the format a cassette is written in.
@@ -170,11 +170,69 @@ pub(crate) fn places(places: &str) -> Message<'_> {
         .private("places", places)
 }
 
+/// An exchange is a request with its answer, and its number counts from 0.
+pub(crate) fn place_url(exchange: impl Into<Whole>) -> Message<'static> {
+    let exchange: Whole = exchange.into();
+    let english = format!("exchange {exchange}, in the URL");
+    Message::new("cassette.place.url", english)
+        .public("exchange", exchange)
+}
+
+/// An exchange is a request with its answer, and its number counts from 0. The name is that of a header, a line of a request or an answer.
+pub(crate) fn place_header_request(exchange: impl Into<Whole>, name: &str) -> Message<'_> {
+    let exchange: Whole = exchange.into();
+    let english = format!("exchange {exchange}, in a header of the request: {name}");
+    Message::new("cassette.place.header.request", english)
+        .public("exchange", exchange)
+        .private("name", name)
+}
+
+/// An exchange is a request with its answer, and its number counts from 0. The name is that of a header, a line of a request or an answer.
+pub(crate) fn place_header_response(exchange: impl Into<Whole>, name: &str) -> Message<'_> {
+    let exchange: Whole = exchange.into();
+    let english = format!("exchange {exchange}, in a header of the response: {name}");
+    Message::new("cassette.place.header.response", english)
+        .public("exchange", exchange)
+        .private("name", name)
+}
+
+/// An exchange is a request with its answer, and its number counts from 0. A body is what follows the headers.
+pub(crate) fn place_body_request(exchange: impl Into<Whole>) -> Message<'static> {
+    let exchange: Whole = exchange.into();
+    let english = format!("exchange {exchange}, in the body of the request");
+    Message::new("cassette.place.body.request", english)
+        .public("exchange", exchange)
+}
+
+/// An exchange is a request with its answer, and its number counts from 0. A body is what follows the headers.
+pub(crate) fn place_body_response(exchange: impl Into<Whole>) -> Message<'static> {
+    let exchange: Whole = exchange.into();
+    let english = format!("exchange {exchange}, in the body of the response");
+    Message::new("cassette.place.body.response", english)
+        .public("exchange", exchange)
+}
+
 /// A cassette is a file of requests and their answers, which a test is run against again. The lines name each request that differs, in English.
 pub(crate) fn strayed_differs(lines: &str) -> Message<'_> {
     let english = format!("what was asked is not what the cassette holds{lines}");
     Message::new("cassette.strayed.differs", english)
         .private("lines", lines)
+}
+
+/// A cassette is a file of requests and their answers, which a test is run against again. The request is a method and a URL.
+pub(crate) fn strayed_unmatched(request: &str) -> Message<'_> {
+    let english = format!("asked, and not recorded: {request}");
+    Message::new("cassette.strayed.unmatched", english)
+        .private("request", request)
+}
+
+/// A cassette is a file of requests and their answers, which a test is run against again. The request is a method and a URL. An exchange is a request with its answer, and its number counts from 0.
+pub(crate) fn strayed_unused(request: &str, exchange: impl Into<Whole>) -> Message<'_> {
+    let exchange: Whole = exchange.into();
+    let english = format!("recorded, and not asked: {request} (exchange {exchange})");
+    Message::new("cassette.strayed.unused", english)
+        .private("request", request)
+        .public("exchange", exchange)
 }
 
 /// A cassette is a file of requests and their answers, which a test is run against again.

@@ -1,6 +1,6 @@
 //! A forge asked for everything a script asks of one.
 
-use lunarlight_forge::MOST_ANSWER_BYTES;
+use lunarlight_forge::ANSWER_BYTES;
 use lunarlight_testkit::exchange::header;
 use serde_json::json;
 
@@ -256,6 +256,34 @@ fn the_most_items_are_read_over_as_many_pages_as_hold_them() {
     }
 }
 
+/// A page of fewer, where a repository's releases are too long by the
+/// hundred, and as many more of them.
+#[test]
+fn a_page_asks_for_as_many_items_as_it_is_told_to() {
+    let asked = question(&["releases", "--page", "10"]);
+    let http = answering(&format!("{REPOSITORY}/releases?per_page=10"), "[]");
+    assert_eq!(ran(&http, &asked).answer()["whole"], true);
+    http.finish().unwrap();
+    for (options, pages) in [
+        (&["--page", "1"][..], 1_000),
+        (&["--page", "1", "--most", "2000"][..], 2_000),
+        (&["--page", "100"][..], 100),
+    ] {
+        let named = ["forge", "releases", "github", "acme/app"];
+        let arguments: Vec<String> = named
+            .iter()
+            .chain(options)
+            .map(ToString::to_string)
+            .collect();
+        let call = Call::read(&arguments).unwrap();
+        let repository = crate::command::forge::repository(&call, None).unwrap();
+        assert_eq!(repository.api().read_within().most_pages(), pages);
+    }
+    let none = ScriptedHttp::default();
+    let problem = ran(&none, &question(&["releases", "--page", "101"])).problem("ASK_USAGE");
+    assert_eq!(problem["detail"], "`--page` is a number from 1 to 100.");
+}
+
 #[test]
 fn a_credential_of_a_job_goes_as_the_forge_takes_one() {
     let releases = "https://gitlab.com/api/v4/projects/acme%2Fapp/releases?per_page=100";
@@ -304,7 +332,7 @@ fn a_forge_that_refuses_is_told_by_why() {
 
 #[test]
 fn an_answer_longer_than_is_read_is_told() {
-    let long = " ".repeat(MOST_ANSWER_BYTES + 1);
+    let long = " ".repeat(ANSWER_BYTES + 1);
     let http = answering(&format!("{REPOSITORY}/releases?per_page=100"), &long);
     let problem = ran(&http, &question(&["releases"])).problem("ASK_TOO_LONG");
     assert_eq!(problem["kind"], "too_long");

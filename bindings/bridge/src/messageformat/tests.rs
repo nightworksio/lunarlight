@@ -22,6 +22,11 @@ fn a_message_is_read_in_either_syntax_and_refused_with_every_error() {
     assert_ne!(errors.len(), 0);
     assert_eq!(errors[0]["kind"], "syntax_error");
     assert!(errors[0]["start"].is_u64() && errors[0]["end"].is_u64());
+    let later = Message::parse("a\n}", "mf2").unwrap_err();
+    assert_eq!(
+        later.detail["errors"][0],
+        json!({ "kind": "syntax_error", "line": 2, "start": 2, "end": 3 })
+    );
     let other = Message::parse("x", "mf3").unwrap_err();
     assert_eq!(
         (other.kind, other.message.as_str()),
@@ -366,7 +371,15 @@ fn a_plural_forms_header_is_read_evaluated_and_held_against_cldr() {
     assert_eq!(forms.categories("-").unwrap_err().kind, "malformed");
     let unreadable = PluralForms::parse("nplurals=9; plural=0;").unwrap_err();
     assert_eq!(unreadable.kind, "forms_out_of_range");
-    assert_eq!(unreadable.detail["errors"][0]["kind"], "forms_out_of_range");
+    assert_eq!(
+        unreadable.detail["errors"][0],
+        json!({ "kind": "forms_out_of_range", "line": 1, "start": 9, "end": 10 })
+    );
+    let later = PluralForms::from_header("A: b\nPlural-Forms: nplurals=9; plural=0;").unwrap_err();
+    assert_eq!(
+        later.detail["errors"][0],
+        json!({ "kind": "forms_out_of_range", "line": 2, "start": 28, "end": 29 })
+    );
     let header = "Language: en\nPlural-Forms: nplurals=1; plural=0;\n";
     assert_eq!(
         PluralForms::from_header(header)

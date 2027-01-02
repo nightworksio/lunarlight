@@ -1,6 +1,6 @@
 // The keys and the small makers the crypto tests share: RFC 8037's and RFC 8410's keys, bytes
 // written out, a DER sequence, and the kind of a refusal.
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
+import { type Bytes } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { SEQUENCE, write } from '../src/der.ts';
@@ -18,6 +18,14 @@ export const repeated = (value: number, length: number): Bytes =>
     new Uint8Array(length).fill(value);
 export const decoded = (text: string): Bytes => fromBase64(text) ?? new Uint8Array();
 export const sequence = (...parts: Bytes[]): Bytes => write(SEQUENCE, ...parts);
+
+/** What `half` is, which the fixture holds. */
+export function there<T>(half: T | undefined): T {
+    if (half === undefined) {
+        throw new TypeError('the fixture is a private key');
+    }
+    return half;
+}
 
 /** What `read` throws, by its kind, or nothing where it reads. */
 export function refused(read: () => unknown): string | undefined {

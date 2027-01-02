@@ -80,6 +80,32 @@ fn a_body_that_is_no_text_is_held_in_base64_and_one_left_out_says_why() {
 }
 
 #[test]
+fn why_no_connection_was_made_is_in_the_detail_where_the_cassette_says() {
+    let one = |why: Option<&str>| {
+        let mut failed = json!({
+            "request": { "method": "GET", "url": "https://api.example/", "headers": [],
+                         "body": { "text": [] } },
+            "failure": "unconnected",
+        });
+        if let Some(why) = why {
+            failed["unconnected"] = why.into();
+        }
+        failed
+    };
+    let file = json!({ "version": 1, "exchanges": [one(Some("untrusted")), one(None)] });
+    let cassette = Cassette::read(&file.to_string(), "{}").unwrap();
+    let replay = Replay::new(&cassette, "{}").unwrap();
+    let request = json!({ "method": "GET", "url": "https://api.example/" }).to_string();
+    for told in [Some("untrusted"), None] {
+        let refused = replay.send(&request, &[]).unwrap_err();
+        assert_eq!(refused.kind, "unconnected");
+        let detail = refused.detail.get("unconnected");
+        assert_eq!(detail.and_then(Value::as_str), told);
+    }
+    replay.finish().unwrap();
+}
+
+#[test]
 fn a_file_that_is_no_cassette_says_why_and_what_it_meant() {
     let refused = Cassette::read("[", "{}").unwrap_err();
     assert_eq!(refused.kind, "not_json");
@@ -155,6 +181,7 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         "rules": { "shapes": [{ "standard": 0 }] },
         "renumbering": { "digits": [3, 3], "first": 100 },
         "keeping": ["x-request-id"],
+        "showing": ["x-hub-signature"],
         "at_most": 4,
     });
     let scrubbed = cassette.scrubbed(&all.to_string(), &[]).unwrap();
@@ -300,7 +327,10 @@ fn a_request_takes_each_secret_by_its_place_and_a_method_http_sends() {
 
 /// A recorder that records by a clock standing at the start of 2027.
 fn recorder(recording: &Value, secrets: &[&Secret]) -> Recorder {
-    Recorder::new(&recording.to_string(), secrets, || 1_798_761_600_000.0).unwrap()
+    Recorder::new(&recording.to_string(), secrets, || {
+        Instant::of(1_798_761_600_000).ok()
+    })
+    .unwrap()
 }
 
 #[test]
@@ -346,6 +376,16 @@ fn a_recorder_asks_the_host_to_send_and_hands_over_no_secret_it_sent() {
     assert_eq!(held["exchanges"][0]["latency_ms"], 0);
     assert_eq!(held["exchanges"].as_array().map(Vec::len), Some(3));
     assert!(format!("{recorder:?}").starts_with("Recorder"));
+}
+
+#[test]
+fn a_clock_that_tells_no_time_leaves_the_recording_undated() {
+    let recorder = Recorder::new("{}", &[], || None).unwrap();
+    let task = asked(recorder.send(&sent("https://api.example/"), &[]));
+    done(task.answer(r#"{ "ok": { "status": 204, "body": null } }"#)).unwrap();
+    let held = parsed(&recorder.cassette().unwrap().exchanges());
+    assert_eq!(held["recorded_at"], Value::Null);
+    assert_eq!(held["exchanges"].as_array().map(Vec::len), Some(1));
 }
 
 #[test]
@@ -437,8 +477,8 @@ fn a_request_no_client_sends_is_refused_before_the_host_is_asked() {
 
 #[test]
 fn a_recorder_refuses_rules_it_cannot_read() {
-    let wrong = Recorder::new(r#"{ "scrubs": {} }"#, &[], || 0.0).unwrap_err();
+    let wrong = Recorder::new(r#"{ "scrubs": {} }"#, &[], || None).unwrap_err();
     assert_eq!(wrong.kind, "request");
-    let unhanded = Recorder::new(r#"{ "scrub": { "knowing": [0] } }"#, &[], || 0.0);
+    let unhanded = Recorder::new(r#"{ "scrub": { "knowing": [0] } }"#, &[], || None);
     assert_eq!(unhanded.unwrap_err().kind, "request");
 }

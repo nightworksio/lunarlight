@@ -1,6 +1,7 @@
 package cassette
 
 import (
+	"context"
 	"encoding/json"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -55,12 +56,9 @@ type Replay struct {
 // still the caller's after. It refuses a path template that cannot be
 // read with an error of the template's own kind, whose detail holds its
 // place.
-func NewReplay(cassette *Cassette, rules Rules) (*Replay, error) {
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_replay_new", f.Handle(cassette.handle), f.JSON(rules.written()), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_replay_free")
+func NewReplay(ctx context.Context, cassette *Cassette, rules Rules) (*Replay, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
+		return f.Made("lunarlight_replay_new", "lunarlight_replay_free", f.Handle(cassette.handle), f.JSON(rules.written()))
 	})
 	if err != nil {
 		return nil, err
@@ -74,15 +72,11 @@ func (r *Replay) Close() { r.handle.Close() }
 // Send is the answer to request. A request the cassette holds no answer to
 // is an [*UnansweredError] of kind `refused`, and one that was recorded as
 // unanswered one of the way it was.
-func (r *Replay) Send(request Request) (Response, error) {
+func (r *Replay) Send(ctx context.Context, request Request) (Response, error) {
 	var secrets []secret.Secret
 	written := request.written(&secrets)
-	answered, err := native.Run(component, func(f *native.Frame) (response, error) {
-		if _, err := f.Call("lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return response{}, err
-		}
-		var answered response
-		return answered, f.TakeJSON(&answered)
+	answered, err := native.Run(ctx, component, func(f *native.Frame) (response, error) {
+		return native.JSONOf[response](f, "lunarlight_replay_send", f.Handle(r.handle), f.JSON(written), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return Response{}, unanswered(err)
@@ -100,24 +94,18 @@ type Unused struct {
 // StrayedError is a replay that strayed from its cassette: each request
 // that was not one it holds, in a line without its credentials,
 // Unmatched, and each exchange that had to be asked for and was not,
-// Unused.
+// Unused. Its kind is `strayed`.
 type StrayedError struct {
-	said      *lunarlight.Error
+	refusal
 	Unmatched []string `json:"unmatched"`
 	Unused    []Unused `json:"unused"`
 }
 
-// Error is the message.
-func (e *StrayedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *StrayedError) Unwrap() error { return e.said }
-
 // Finish is whether each request was one the cassette holds, and each
 // exchange that had to be asked for was: nil where they were, and a
 // [*StrayedError] where not.
-func (r *Replay) Finish() error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func (r *Replay) Finish(ctx context.Context) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_replay_finish", f.Handle(r.handle))
 		return struct{}{}, err
 	})
@@ -125,13 +113,18 @@ func (r *Replay) Finish() error {
 	if !ok || held.Kind() != "strayed" {
 		return err
 	}
-	strayed := &StrayedError{said: held, Unmatched: []string{}, Unused: []Unused{}}
-	written, marshalled := native.Marshal(held.Detail())
-	if marshalled != nil {
-		return marshalled
+	return strayed(held)
+}
+
+// strayed is a replay that strayed, as the detail of said tells it.
+func strayed(said *lunarlight.Error) error {
+	told := &StrayedError{refusal: native.Refused(said)}
+	written, err := native.Marshal(said.Detail())
+	if err == nil {
+		err = native.Unmarshal(written, told)
 	}
-	if unmarshalled := native.Unmarshal(written, strayed); unmarshalled != nil {
-		return unmarshalled
+	if err != nil {
+		return err
 	}
-	return strayed
+	return told
 }

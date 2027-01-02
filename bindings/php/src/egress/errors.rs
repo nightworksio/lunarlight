@@ -10,10 +10,10 @@ use lunarlight_egress::NotAPinList as PinRefusal;
 
 use crate::entries::invalid_argument_exception;
 use crate::http::held;
-use crate::http::refusal::{Kind, kinds};
 use crate::number::whole;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
+use crate::refusal::{Kind, kinds};
 use crate::thrown::{Made, thrown_by_factories};
 
 kinds!(
@@ -53,6 +53,10 @@ kinds!(
 /// may be a whole URL with a credential in it. Only the extension makes
 /// one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Egress\\NotAHost")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -91,7 +95,7 @@ impl NotAHost {
     ///
     /// As `place`.
     #[php(getter)]
-    pub fn get_fault(&self) -> Result<&'static str, PhpException> {
+    pub fn get_reason(&self) -> Result<&'static str, PhpException> {
         Ok(held(self.0.as_ref())?.reason().name())
     }
 
@@ -127,6 +131,10 @@ impl Explain for NotAHost {
 /// on, and never what the list says, as a line that is no pin may be a key
 /// pasted there. Only the extension makes one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Egress\\NotAPinList")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -144,7 +152,7 @@ impl NotAPinList {
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
     #[php(getter)]
-    pub fn get_fault(&self) -> Result<&'static str, PhpException> {
+    pub fn get_reason(&self) -> Result<&'static str, PhpException> {
         Ok(held(self.0.as_ref())?.kind())
     }
 
@@ -154,7 +162,7 @@ impl NotAPinList {
     ///
     /// # Errors
     ///
-    /// As `fault`.
+    /// As `reason`.
     #[php(getter)]
     pub fn get_list_line(&self) -> Result<Option<i64>, PhpException> {
         let refused = held(self.0.as_ref())?;
@@ -165,13 +173,13 @@ impl NotAPinList {
         Ok((!whole_list).then(|| whole(refused.line())))
     }
 
-    /// The kind of the refusal: what is wrong, as `fault` says it.
+    /// The kind of the refusal: what is wrong, as `reason` says it.
     ///
     /// # Errors
     ///
-    /// As `fault`.
+    /// As `reason`.
     pub fn kind(&self) -> Result<&'static str, PhpException> {
-        self.get_fault()
+        self.get_reason()
     }
 }
 
@@ -195,6 +203,10 @@ impl Explain for NotAPinList {
 /// A proxy's URL no connection goes through: what is wrong, and never what
 /// the URL says, which may carry a password. Only the extension makes one.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Egress\\NotAProxy")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -214,8 +226,10 @@ impl NotAProxy {
     #[php(getter)]
     pub fn get_reason(&self) -> Result<ProxyFault, PhpException> {
         let fault = held(self.0.as_ref())?.reason().name();
-        let unknown = crate::failure::uncased(fault);
-        ProxyFault::of(fault).ok_or(unknown)
+        let unknown = fault;
+        ProxyFault::of(fault)
+            .ok_or(unknown)
+            .map_err(crate::failure::uncased)
     }
 
     /// What is wrong with the URL.

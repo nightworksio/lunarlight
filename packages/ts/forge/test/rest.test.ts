@@ -5,6 +5,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import {
     ALERT_STATES,
     ALERT_TOOLS,
@@ -87,13 +88,13 @@ describe('GraphQL', () => {
                 '{"data": null, "errors": [{"message": "Pull request is not mergeable"}, {"type": "X"}, {"message": {"a": 1}}, 7]}',
             ),
         );
-        expect([error.kind, error.status, error.said]).toEqual([
+        expect([error.kind, error.status, error.answered]).toEqual([
             'declined',
             200,
             'Pull request is not mergeable; {"a":1}',
         ]);
         const unsaid = refused(() => read('{"errors": [{"type": "X"}]}'));
-        expect([unsaid.kind, unsaid.said]).toEqual(['declined', undefined]);
+        expect([unsaid.kind, unsaid.answered]).toEqual(['declined', undefined]);
         expect(kindOf(() => read('[]'))).toBe('malformed');
         expect(kindOf(() => read('{"errors": null}'))).toBe('malformed');
         expect(kindOf(() => data('github', response(401, '{}'), login))).toBe('unauthorized');
@@ -181,13 +182,25 @@ describe('an owner', () => {
     test('is named below its API as its forge names it', () => {
         const cases: [Api, 'organization' | 'user', string, string][] = [
             [Api.github(), 'organization', 'acme', 'https://api.github.com/orgs/acme'],
-            [Api.github(), 'user', 'octo cat', 'https://api.github.com/users/octo%20cat'],
+            [Api.github(), 'user', 'octo-cat_acme', 'https://api.github.com/users/octo-cat_acme'],
+            [
+                Api.github(),
+                'user',
+                'dependabot[bot]',
+                'https://api.github.com/users/dependabot%5Bbot%5D',
+            ],
+            [
+                Api.codeberg(),
+                'user',
+                '@zoë.b-c_1@example.com:8443',
+                'https://codeberg.org/api/v1/users/%40zo%C3%AB.b-c_1%40example.com%3A8443',
+            ],
             [Api.codeberg(), 'organization', 'forgejo', 'https://codeberg.org/api/v1/orgs/forgejo'],
             [
                 Api.gitlab(),
                 'organization',
-                'group/sub',
-                'https://gitlab.com/api/v4/groups/group%2Fsub',
+                'group/sub-a_b.c',
+                'https://gitlab.com/api/v4/groups/group%2Fsub-a_b.c',
             ],
             [Api.gitlab(), 'user', 'root', 'https://gitlab.com/api/v4/users/root'],
         ];
@@ -222,6 +235,34 @@ describe('an owner', () => {
         ]) {
             expect(kindOf(named)).toBe('bad_name');
         }
+    });
+
+    test.each([
+        [Api.github(), 'acme user:victim'],
+        [Api.github(), 'acme:victim'],
+        [Api.github(), 'acme"victim'],
+        [Api.github(), 'acme.app'],
+        [Api.github(), 'acmé'],
+        [Api.github(), '[bot]'],
+        [Api.github(), 'a[bot]b'],
+        [Api.github(), 'acme\n'],
+        [Api.gitlab(), 'acme victim'],
+        [Api.gitlab(), '@acme'],
+        [Api.gitlab(), 'acme:victim'],
+        [Api.gitlab(), 'acmé'],
+        [Api.gitlab(), 'acme[bot]'],
+        [Api.codeberg(), 'acme victim'],
+        [Api.codeberg(), 'acme\tvictim'],
+        [Api.codeberg(), 'acme&victim'],
+        [Api.codeberg(), 'acme[bot]'],
+    ])('whose login would add to what is asked is refused (%#)', (api, login) => {
+        expect(kindOf(() => api.organization(login))).toBe('bad_name');
+        expect(kindOf(() => api.user(login))).toBe('bad_name');
+    });
+
+    test('whose login is of millions of characters is refused before it is read', () => {
+        const login = '\u4e00'.repeat(quick(10_000_000, 100_000));
+        expect(kindOf(() => Api.codeberg().user(login))).toBe('bad_name');
     });
 
     test('lists what each forge keeps of it, and refuses what it keeps not', () => {
@@ -263,7 +304,7 @@ describe('the alerts of GitLab', () => {
         const page =
             '{"data": {"project": {"vulnerabilities": {"nodes": [{"id": "gid://x", "state": "DETECTED", "detectedAt": "2026-01-01T00:00:00Z"}], "pageInfo": {"hasNextPage": false}}}}, "errors": [{"message": "No access"}]}';
         const error = refused(() => listing.answer(response(200, page)));
-        expect([error.kind, error.said]).toEqual(['declined', 'No access']);
+        expect([error.kind, error.answered]).toEqual(['declined', 'No access']);
         listing.start();
         const unread = page.replace(', "errors": [{"message": "No access"}]', '');
         expect(kindOf(() => listing.answer(response(200, unread)))).toBe('malformed');

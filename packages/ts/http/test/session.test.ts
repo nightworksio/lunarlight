@@ -2,7 +2,7 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Bound, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { driven, each, get } from '../../tools/flows.ts';
@@ -17,6 +17,7 @@ import {
     SessionError,
     headerIn,
     httpRequest,
+    misdirected,
     replacing,
 } from '../src/index.ts';
 
@@ -422,4 +423,147 @@ test('a request sent again with the session another flow opened is the flow’s 
     first.answer(answer(204, ['Set-Cookie', 'SESSION=s2']));
     second.answer(answer(401));
     expect(second.answer(answer(401))).toEqual({ act: 'done', found: [401] });
+});
+
+/** Each request `flow` sent, by its URL and the kind of refusal of the token it carries. */
+function refusals<T>(
+    flow: Flow<T>,
+    answers: readonly HttpResponse[],
+): (readonly [string, string | null])[] {
+    return driven(flow, answers[Symbol.iterator]()).sent.map(
+        (request) => [request.url.expose(), misdirected(request)?.kind ?? null] as const,
+    );
+}
+
+function post(url: string): HttpRequest {
+    return httpRequest({ method: 'POST', url: SecretText.of(url) });
+}
+
+test('a token goes to the host it was signed in at and no client sends it elsewhere', () => {
+    const session = Session.signingIn(jar(), signIn()).carriedIn('X-Auth-Token');
+    expect(
+        refusals(
+            session.signed(
+                each('https://API.example/a', 'https://uploads.example/b', 'http://api.example/c'),
+            ),
+            [answer(200, ['X-Auth-Token', 't1']), answer(200), answer(200), answer(200)],
+        ),
+    ).toEqual([
+        ['https://api.example/login', null],
+        ['https://API.example/a', null],
+        ['https://uploads.example/b', 'unlisted'],
+        ['http://api.example/c', 'plain'],
+    ]);
+});
+
+test('a token read over plain http goes over it', () => {
+    const session = Session.signingIn(jar(), post('http://127.0.0.1:8080/login')).carriedIn(
+        'X-Auth-Token',
+    );
+    expect(
+        refusals(session.signed(each('http://127.0.0.1:8080/a', 'http://127.0.0.2:8080/a')), [
+            answer(200, ['X-Auth-Token', 't1']),
+            answer(200),
+            answer(200),
+        ]),
+    ).toEqual([
+        ['http://127.0.0.1:8080/login', null],
+        ['http://127.0.0.1:8080/a', null],
+        ['http://127.0.0.2:8080/a', 'unlisted'],
+    ]);
+});
+
+test('a token goes to the hosts named in place of the sign-in’s', () => {
+    const session = Session.signingIn(jar(), post('https://login.example/'))
+        .carriedIn('X-Auth-Token')
+        .forHosts(Bound.of(['api.example', 'uploads.example']));
+    expect(
+        refusals(
+            session.signed(
+                each(
+                    'https://api.example/a',
+                    'https://uploads.example/b',
+                    'https://login.example/c',
+                ),
+            ),
+            [answer(200, ['X-Auth-Token', 't1']), answer(200), answer(200), answer(200)],
+        ),
+    ).toEqual([
+        ['https://login.example/', null],
+        ['https://api.example/a', null],
+        ['https://uploads.example/b', null],
+        ['https://login.example/c', 'unlisted'],
+    ]);
+});
+
+test('a handed token is taken from the host that first handed it alone', () => {
+    const session = Session.handed(jar(), 'X-Session-Id');
+    expect(
+        ran(
+            session.signed(each('https://rpc.example/rpc', 'https://other.example/rpc')),
+            'X-Session-Id',
+            [
+                answer(409, ['X-Session-Id', 'id1']),
+                answer(200),
+                // Another host's refusal hands nothing: it is the flow's.
+                answer(409, ['X-Session-Id', 'id2']),
+            ],
+        ),
+    ).toEqual({
+        sent: [
+            line('GET https://rpc.example/rpc'),
+            line('GET https://rpc.example/rpc', null, 'id1'),
+            line('GET https://other.example/rpc', null, 'id1'),
+        ],
+        found: [200, 409],
+    });
+    // Forgotten, it is opened again by the host it was first handed by.
+    session.forget();
+    expect(
+        ran(session.signed(each('https://other.example/rpc')), 'X-Session-Id', [
+            answer(409, ['X-Session-Id', 'id3']),
+        ]).found,
+    ).toEqual([409]);
+    expect(session.isOpen()).toBe(false);
+    expect(
+        refusals(session.signed(each('https://rpc.example/rpc', 'https://rpc.example/rpc')), [
+            answer(409, ['X-Session-Id', 'id4']),
+            answer(200),
+            answer(200),
+        ]),
+    ).toEqual([
+        ['https://rpc.example/rpc', null],
+        ['https://rpc.example/rpc', null],
+        ['https://rpc.example/rpc', null],
+    ]);
+    expect(session.isOpen()).toBe(true);
+});
+
+test('a session in cookies is signed in to again whatever host refuses it', () => {
+    const session = Session.signingIn(jar(), signIn());
+    const { sent, found } = ran(session.signed(each('https://other.example/a')), 'X-Token', [
+        answer(204, ['Set-Cookie', 'SESSION=s1']),
+        answer(401),
+        answer(204, ['Set-Cookie', 'SESSION=s2']),
+        answer(200),
+    ]);
+    expect([sent.length, found]).toEqual([4, [200]]);
+});
+
+test('a token from an answer with no host every reader finds opens nothing', () => {
+    const session = Session.signingIn(jar(), post('https://a b/login')).carriedIn('X-Auth-Token');
+    const { failed } = ran(session.signed(each('https://api.example/a')), 'X-Auth-Token', [
+        answer(200, ['X-Auth-Token', 't1']),
+    ]);
+    expect([failed?.kind, failed?.status]).toEqual(['unopened', 200]);
+});
+
+test('a token from an answer of a host no binding holds opens nothing', () => {
+    const session = Session.signingIn(jar(), post('https://a_b.example/login')).carriedIn(
+        'X-Auth-Token',
+    );
+    const { failed } = ran(session.signed(each('https://api.example/a')), 'X-Auth-Token', [
+        answer(200, ['X-Auth-Token', 't1']),
+    ]);
+    expect([failed?.kind, failed?.status]).toEqual(['unopened', 200]);
 });

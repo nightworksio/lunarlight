@@ -20,6 +20,13 @@ The others are in [L2 engines](l2.md),
   one, the address of its next page (`Feed::next`): Atom's link that is
   `next`, in an RSS feed too, and JSON Feed's `next_url`. `read` tells
   which format a text is in.
+- The bytes are read as XML tells its encoding, through `xml::decoding`:
+  UTF-8, or UTF-16. Bytes that are not UTF-8 and declare ISO-8859-1,
+  windows-1252 or US-ASCII are read as Windows-1252, as WHATWG reads all
+  three. JSON is read only as UTF-8. An error's place counts in the bytes.
+- White space before the XML declaration and a comment that holds `--` are
+  no XML, and real feeds have them, so both are passed over. Every other
+  text that is not well formed is refused.
 - A text is given as the feed declares it, plain, HTML or XHTML. Turning
   HTML into anything else is the caller's.
 - A relative link is read against its `xml:base` and the address the feed
@@ -53,7 +60,9 @@ The others are in [L2 engines](l2.md),
   is the caller's as it was. `vectors/feed/poll/`.
 - Nothing is fetched but by a poll. A feed is read within 4 MiB, 128 levels and 10,000
   entries by default, and a feed with more entries is refused, not cut
-  short. No entity a document declares is expanded; HTML's named
+  short. An entry that nests deeper is passed over and counted
+  (`Feed::unreadable`, `Found::unreadable`), and costs no other; what does
+  around the entries refuses the feed. No entity a document declares is expanded; HTML's named
   references, which feeds write as if XML had them, read as HTML reads
   them.
 - An error is a kind, a byte offset and a line, never a part of the feed.
@@ -97,13 +106,22 @@ The others are in [L2 engines](l2.md),
   its images' `loc`, an element known by its local name whatever its
   prefix, and an entry with no `loc` skipped and counted. A document type,
   an entity XML does not define and a root that is neither are refused.
-  `Sitemap::write` writes each address once, an image extension only
+  White space before the XML declaration and `--` in a comment are read
+  past, as in a feed.
+- `Sitemap::write` writes each address once, an image extension only
   where a page has an image (at most 1000 each), every text escaped so it
   closes nothing, and refuses a character XML cannot hold, more entries
   than 50,000 and more bytes than 50 MiB. An `Error` names the line and
   never the text, and behind the `problem` feature it and a `WriteError`
   explain themselves as a `Problem`. Vectors under `vectors/crawl/`, RFC
   9309's examples among them.
+- `Sitemap::within` says whether an entry's address is within the site
+  of the sitemap, read from a URL through `url`: the same scheme, host
+  and port, and for a page a path under the sitemap's directory, as the
+  sitemap protocol holds it; an index lists sitemaps anywhere on its
+  site. Reading keeps every entry and only tells, since a site's
+  robots.txt may name another's sitemap: the caller decides what it
+  fetches.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.
 - The TS package reads and writes the same files with its own code and
@@ -125,18 +143,19 @@ The others are in [L2 engines](l2.md),
   the like) is no block. A block ends where a browser ends it, at its
   first `</script` but for one that closes a `<script` written after a
   `<!--` in it, so a `</script` in one of its strings breaks it, and it is
-  skipped; a block the page ends in runs to its end. Its text has HTML's
-  references read, as between tags, and a raw carriage return, line feed
-  or tab inside one of its strings taken as its escape, as careless
-  writers leave them there. What a caller bounds is a `Limits`: the
+  skipped; a block the page ends in runs to its end. Its text is read as
+  a browser reads it, and has HTML's references read, as between tags,
+  only where it is not JSON as written, so a `&quot;` in a string stays
+  in it. A raw carriage return, line feed or tab inside one of its
+  strings is taken as its escape, as careless writers leave them there. What a caller bounds is a `Limits`: the
   page's bytes (10 MiB by default), the depth of its elements (512), the
   depth of the walk (6) and `json`'s limits for each block. A page past
-  its bytes is not read, since reading costs its bytes times the depth of
-  its elements: it has no blocks and stops at the byte past the bound
+  its bytes is not read, since reading costs time in its bytes: it has no
+  blocks and stops at the byte past the bound
   (`too_large`). Where a page is too deep or ends inside a tag, reading
   stops, the page says where (`too_deep`, `syntax`) and every block
   before is kept. A stop is a refusal of the kit's one shape, with its
-  kind, its byte and its line, and words of its own.
+  kind, its byte, its line and the limit it passed, and words of its own.
 - `Page::data` reads each block with `json`'s reader within the caller's
   limits and names each one that is not JSON with `json`'s refusal; the
   rest are read. Its nodes are every object reached from a block's own
@@ -160,8 +179,9 @@ The others are in [L2 engines](l2.md),
   and `PT0S` for none.
 - `script_text` and `script` write a JSON text, held to `json`'s limits
   and read first, into a script element with every `<` written as
-  `\u003c`, so nothing in the data closes the element or opens a comment
-  in it, and a byte order mark left out. With the `problem` feature a
+  `\u003c` and every `&` as `\u0026`, so nothing in the data closes the
+  element, opens a comment in it or reads as a reference, and a byte
+  order mark left out. With the `problem` feature a
   duration's refusal and a page's stop explain themselves. Vectors under
   `vectors/jsonld/`.
 - What each refusal says is a message of the crate's catalog, and
@@ -340,22 +360,40 @@ The others are in [L2 engines](l2.md),
   does not hold under a kept key is checked with the key fetched again
   before it is refused.
 - `Inbox` checks a `Delivery` in two steps, so that one that fails what can
-  be seen of it costs no fetch: the signature covers the target, `Host`,
-  `Date` and `Digest` or `Content-Digest` (RFC 9530); it was made within
-  the window of the clock; the `Host` is the inbox's own; every digest is
-  the body's; then the key is held by the actor whose document lists it,
-  the signature is the key's, and the activity names that actor as its
-  own. The signature is read and checked by `signature`'s `cavage`,
+  be seen of it costs no fetch: the signature covers the target, the host,
+  the time it was made and `Digest` or `Content-Digest` (RFC 9530); it was
+  made within the window of the clock; the `Host` is the inbox's own;
+  every digest is the body's; then the key is held by the actor whose
+  document lists it, the signature is the key's, and the activity names
+  that actor as its own. The signature is read and checked by `signature`,
   through `crypto`'s `Verifier`, which is why the crate stands a rank
   above the engines that use none.
-- A delivery that was verified has a `name`, a digest of its signing
-  string under a tag of its own, by which an inbox knows one it has seen.
-  Nothing goes into it that no signature covers: an ECDSA signature has a
-  second that holds as well, and the header's `keyId` and `algorithm` are
+- A delivery that carries a `Signature-Input` is read by RFC 9421, with
+  `signature`'s `message`, and one that does not by the draft RFC 9421
+  came of, with its `cavage`. Of RFC 9421's, the first signature the field
+  names is checked; it names its key in `keyid` (`keyless` where it does
+  not) and says when it was made in `created`, which is taken within the
+  window either way, however long its `expires` says it lasts. The
+  inbox's demands are the draft's names, each standing for what RFC 9421
+  calls it: `(request-target)` for `@method` and `@target-uri`, or
+  `@path` and `@query` where the target has one; `host` for
+  `@target-uri` or `@authority`; `date` and `(created)` for `created`;
+  `(expires)` for `expires`; and `Content-Digest`, or a `Digest` covered
+  in its place, for a body. An `alg` names an algorithm an actor's key
+  signs with, or the delivery is refused before any fetch.
+- A delivery that was verified has a `name`, a digest of what its key
+  signed, RFC 9421's signature base or the draft's signing string, under
+  a tag of its own, by which an inbox knows one it has seen. Nothing goes
+  into it that no signature covers: an ECDSA signature has a second that
+  holds as well, and the label, the header's `keyId` and `algorithm` are
   not signed. The actor is left out, as the body names one and its digest
   is signed. It is kept for twice the inbox's window.
-- `outbox` writes a delivery as a request signed through a `Signer`, and
-  reads the inbox's answer as an `Outcome`. `webfinger` (RFC 7033) and
+- `outbox` writes a delivery as a request signed through a `Signer`, by
+  RFC 9421 (`sign_message`, under the label `sig1`, over `@method`,
+  `@target-uri`, `Content-Digest` and `Content-Type`, with `created` and
+  `keyid`) or by the draft (`sign`); where an inbox refuses the one, its
+  sender delivers again signed by the other. It reads the inbox's answer
+  as an `Outcome`. `webfinger` (RFC 7033) and
   `nodeinfo` ask, read and write their documents, each written with its
   members in one fixed order. A `NodeInfo` document is written with the
   server's own metadata after its `nodeName`, in the order given, a name

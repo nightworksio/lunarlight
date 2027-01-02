@@ -51,7 +51,9 @@
           "allowed_to_fail": false
         },
         "sha": "bffeb74224043ba2feb48d137756c8a9331c449a",
-        "changed": "2026-07-01T10:05:00Z"
+        "changed": "2026-07-01T10:05:00Z",
+        "branches": null,
+        "branches_cut_short": false
       }
     }
   }

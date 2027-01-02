@@ -22,8 +22,10 @@ one set of Unicode's tables:
   one: the one check of a host's name every component holds a name to.
   Its answers are in `vectors/idna/host/`, for every implementation of
   the grammar that reads them.
-- `punycode`, RFC 3492's encoding, and `nfc`, Normalization Form C,
-  which both read.
+- `punycode`, RFC 3492's encoding, which both read.
+
+The vectors of `vectors/idna/` ask all of it, the tests Unicode publishes
+for UTS #46 and for the normalization of a label among them.
 
 Every property is read at Unicode 17.0.0, from the tables of
 `lunarlight-unicode`, which are written from the Unicode Character

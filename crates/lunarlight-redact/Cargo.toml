@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["redact", "secrets", "logging", "security", "pii"]
+categories = ["security", "text-processing"]
 
 [features]
 # `RuleError` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -23,6 +25,8 @@ trace = ["dep:lunarlight-trace"]
 fast-patterns = ["regex/perf-dfa"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # A spelling found by the name every language writes it as.
 lunarlight-named.workspace = true
 # The length of each country's IBAN, MOD 97-10 and the 11-test, which a
@@ -35,14 +39,15 @@ lunarlight-clock.workspace = true
 # The HMAC a marker is drawn from its value with, computed in place.
 lunarlight-crypto.workspace = true
 # The digits of a drawn marker, the spellings of a known value in base64, and the gate's reading of a
-# text in it and in hexadecimal.
+# text in it and in hexadecimal; and a value's spelling in a URL and in a form, and a percent-encoded
+# secret read again, by the one encoder and its lenient decoder.
 lunarlight-encoding.workspace = true
-# A value's spelling in a URL and in a form, and a percent-encoded secret
-# read again, by http's one encoder and its lenient decoder.
+# Whether a value is a UUID, as an idempotency key is.
 lunarlight-http.workspace = true
 # Where two values differ is written as a JSON Pointer, as the json crate
-# writes one.
-lunarlight-json.workspace = true
+# writes one, and a document a string holds is read as it reads a
+# stranger's: with each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # The line a secret that was found is on, as an editor counts lines.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -51,6 +56,8 @@ lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 # What a trace's attributes pass through, behind the `trace` feature.
 lunarlight-trace = { workspace = true, optional = true }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 regex.workspace = true
 serde = { workspace = true, features = ["alloc"] }
 # A list or an object written in a string is read with its numbers to their
@@ -69,6 +76,9 @@ regex-automata.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

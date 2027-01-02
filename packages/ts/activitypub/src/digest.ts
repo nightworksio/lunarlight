@@ -8,7 +8,7 @@ import {
     same,
     trimmed,
     upper,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
@@ -49,6 +49,11 @@ export function digest(hash: Hash, body: Bytes): Promise<Bytes> {
 /** The `Digest` header naming `body` by `hash`, such as `SHA-256=…`. */
 export async function digestField(hash: Hash, body: Bytes): Promise<string> {
     return `${upper(hash)}=${base64(await digest(hash, body))}`;
+}
+
+/** The `Content-Digest` field naming `body` by `hash`, such as `sha-256=:…:`. */
+export async function contentDigestField(hash: Hash, body: Bytes): Promise<string> {
+    return `${hash}=:${base64(await digest(hash, body))}:`;
 }
 
 /**

@@ -40,7 +40,7 @@ export function rows(text: string, delimiter: Delimiter, limits: Held): readonly
 
 /** `error` as the kind this package names it: a line, the lines and a field are a row, the rows and a cell. */
 export function refused(error: CsvError): StatementError {
-    const [line, most] = [error.line ?? 0, error.most ?? 0];
+    const [line, most] = [error.line, error.most ?? 0];
     switch (error.kind) {
         case 'unclosed':
             return malformed(line);

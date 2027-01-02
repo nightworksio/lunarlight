@@ -252,6 +252,139 @@ fn a_type_asked_for_keeps_those_of_it_and_asks_cosign_only_for_its_own() {
     );
 }
 
+/// A manifest whose config is of the media type `config`, of
+/// `artifact_type` where it says one.
+fn untold(artifact_type: Option<&str>, config: &str) -> Vec<u8> {
+    let mut written: serde_json::Value = serde_json::from_slice(&signed()).unwrap();
+    written["config"]["mediaType"] = config.into();
+    if let Some(artifact_type) = artifact_type {
+        written["artifactType"] = artifact_type.into();
+    }
+    written.to_string().into_bytes()
+}
+
+/// The entry of `manifest`, of `media_type`, listed without its type.
+fn untyped(manifest: &[u8], media_type: &str) -> serde_json::Value {
+    serde_json::json!({
+        "mediaType": media_type,
+        "digest": Digest::sha256(manifest).to_string(),
+        "size": manifest.len(),
+    })
+}
+
+#[test]
+fn a_referrer_listed_without_the_type_asked_for_is_read_for_its_own() {
+    let says = untold(Some(BUNDLE), media::OCI_EMPTY);
+    let of_config = untold(None, BUNDLE);
+    let other = untold(None, "application/spdx+json");
+    let gone = untold(Some(BUNDLE), "application/gone");
+    let listed = index(&[
+        untyped(&says, media::OCI_MANIFEST),
+        untyped(&of_config, media::OCI_MANIFEST),
+        untyped(&other, media::OCI_MANIFEST),
+        untyped(&gone, media::OCI_MANIFEST),
+        untyped(b"an index", media::OCI_INDEX),
+    ]);
+    // By the API, and by the index of the tag schema.
+    for before in [
+        vec![response(200, &[], listed.clone())],
+        vec![response(404, &[], b""), response(200, &[], listed.clone())],
+    ] {
+        let lists = before.len();
+        let mut answers = before;
+        answers.extend([
+            response(200, &[], says.clone()),
+            response(200, &[], of_config.clone()),
+            response(200, &[], other.clone()),
+            response(404, &[], b""),
+        ]);
+        let mut session = session(Limits::default());
+        let (found, asked) = driven(session.referrers(&subject(), Some(BUNDLE)), answers);
+        let found = found.unwrap();
+        assert_eq!(
+            digests(&found),
+            [&says, &of_config].map(|bytes| Digest::sha256(bytes).to_string())
+        );
+        for referrer in &found {
+            assert_eq!(referrer.artifact_type(), Some(BUNDLE));
+            assert_eq!(referrer.annotations()["made"], "by cosign");
+        }
+        assert_eq!(asked.len(), lists + 4);
+    }
+
+    // Where every type is asked for, it is handed over as it was listed.
+    let mut session = session(Limits::default());
+    let (found, asked) = driven(
+        session.referrers(&subject(), None),
+        vec![response(200, &[], listed), response(404, &[], b"")],
+    );
+    let found = found.unwrap();
+    assert_eq!((found.len(), asked.len()), (5, 2));
+    assert!(found.iter().all(|one| one.artifact_type().is_none()));
+}
+
+#[test]
+fn an_untyped_referrer_that_is_an_index_after_all_is_passed_over() {
+    let itself = index(&[]);
+    let listed = index(&[untyped(&itself, media::OCI_MANIFEST)]);
+    let mut session = session(Limits::default());
+    let (found, asked) = driven(
+        session.referrers(&subject(), Some(BUNDLE)),
+        vec![
+            response(200, &[], listed),
+            response(200, &[], itself),
+            response(404, &[], b""),
+        ],
+    );
+    assert_eq!(digests(&found.unwrap()), Vec::<String>::new());
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn an_untyped_referrer_is_challenged_as_any_request_and_listed_once() {
+    let says = untold(Some(BUNDLE), media::OCI_EMPTY);
+    let entry = untyped(&says, media::OCI_MANIFEST);
+    let mut session = session(Limits::default());
+    let mut flow = session.referrers(&subject(), Some(BUNDLE));
+    flow.start();
+    let listed = response(200, &[], index(std::slice::from_ref(&entry)));
+    let asked = sent(flow.answer(listed).unwrap());
+    assert_eq!(url(&flow.start()), url(&asked));
+    let challenged = response(401, &[("WWW-Authenticate", CHALLENGE)], b"");
+    sent(flow.answer(challenged).unwrap());
+    let token = response(200, &[], br#"{"token":"t"}"#);
+    assert_eq!(url(&sent(flow.answer(token).unwrap())), url(&asked));
+
+    let mut session = self::session(Limits::default());
+    let twice = index(&[entry.clone(), entry]);
+    let (found, _) = driven(
+        session.referrers(&subject(), Some(BUNDLE)),
+        vec![response(200, &[], twice)],
+    );
+    assert_eq!(found.map_err(Kind::name), Err("repeated"));
+}
+
+#[test]
+fn more_untyped_referrers_than_are_read_are_refused() {
+    let listed = |count: usize| {
+        let manifests: Vec<Vec<u8>> = (0..count)
+            .map(|at| untold(None, &format!("application/{at}")))
+            .collect();
+        let each = manifests.iter();
+        let entries: Vec<_> = each
+            .map(|bytes| untyped(bytes, media::OCI_MANIFEST))
+            .collect();
+        let mut answers = vec![response(200, &[], index(&entries))];
+        let each = manifests.iter();
+        answers.extend(each.map(|bytes| response(200, &[], bytes.clone())));
+        let mut session = session(Limits::default());
+        let (found, _) = driven(session.referrers(&subject(), Some(BUNDLE)), answers);
+        found.map(|found| found.len()).map_err(Kind::name)
+    };
+    assert_eq!(listed(MOST_UNTYPED), Ok(0));
+    assert_eq!(listed(MOST_UNTYPED + 1), Err("too_many"));
+}
+
 #[test]
 fn a_signature_the_listing_names_already_is_found_once() {
     let mut session = session(Limits::default());

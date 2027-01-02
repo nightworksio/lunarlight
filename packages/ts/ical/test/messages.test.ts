@@ -9,7 +9,6 @@ import * as messages from '../src/messages.ts';
 const within = new Message('acme.within', 'within');
 
 test.each([
-    [messages.kindTooLarge(), 'the file is larger than is read', 'ical.kind.too_large', {}],
     [messages.kindLineTooLong(), 'a line is longer than is read', 'ical.kind.line_too_long', {}],
     [
         messages.kindTooManyComponents(),
@@ -54,6 +53,18 @@ test.each([
     [messages.kindYear(), 'a time is outside the years 0 to 9999', 'ical.kind.year', {}],
     [messages.kindName(), 'a name is not letters, digits and -', 'ical.kind.name', {}],
     [messages.kindControl(), 'a value holds a control character', 'ical.kind.control', {}],
+    [
+        messages.kindRecurrence(),
+        'the times an event recurs at do not fit its start',
+        'ical.kind.recurrence',
+        {},
+    ],
+    [
+        messages.kindCutShort(),
+        'the calendar has more times than are worked out',
+        'ical.kind.cut_short',
+        {},
+    ],
     [
         messages.partBytes(within, 1),
         'within, which is 1 byte',

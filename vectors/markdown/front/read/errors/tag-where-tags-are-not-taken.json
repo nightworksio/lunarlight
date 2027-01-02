@@ -5,6 +5,8 @@
     "text": "---\na: &x !!str Kelp\nb: *x\nc: !t # note\n  'q'\n---\n"
   },
   "expect": {
-    "error": "tag"
+    "error": "tag",
+    "at": 7,
+    "line": 2
   }
 }

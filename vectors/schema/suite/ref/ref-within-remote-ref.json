@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/ref/ref-within-remote-ref",
+  "input": {
+    "description": "ref within remote ref",
+    "schema": "{\"$ref\": \"http://localhost:1234/subSchemas.json#/$defs/refToInteger\"}",
+    "external": [
+      [
+        "http://localhost:1234/subSchemas.json",
+        "{\"$defs\": {\"integer\": {\"type\": \"integer\"}, \"refToInteger\": {\"$ref\": \"#/$defs/integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "ref within ref valid",
+        "data": "1"
+      },
+      {
+        "description": "ref within ref invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-use lunarlight_http::PathTemplate;
+use lunarlight_http::{PathTemplate, ShownHeaders};
 
 use super::*;
 use crate::log::Logs;
@@ -44,11 +44,12 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
     let limits = Limits::new();
     Incoming::new(
         parts,
-        body.to_vec(),
+        body.to_vec().into(),
         Some(Arc::new(template)),
         values,
         logger,
         limits,
+        Arc::new(ShownHeaders::STANDARD),
     )
 }
 
@@ -88,11 +89,12 @@ fn the_method_target_version_and_headers_are_the_request_s() {
         .into_parts();
     let second = Incoming::new(
         parts,
-        Vec::new(),
+        Body::default(),
         None,
         Vec::new(),
         Logger::new(Arc::new(Logs::new()), None, None),
         Limits::new(),
+        Arc::new(ShownHeaders::STANDARD),
     );
     let Ok(version) = taken::<Version>(&second);
     assert_eq!(version, Version::HTTP_2);
@@ -116,11 +118,22 @@ fn a_path_s_values_are_decoded_by_their_names() {
     assert_eq!(path.get("other"), None);
     let values: Vec<(&str, &str)> = path.values().collect();
     assert_eq!(values, [("name", "café"), ("id", "7")]);
+    let climbed = get("/notes/..%2F..%2Fetc%5Cx", "/notes/{name}");
+    let path = taken::<Path>(&climbed).unwrap();
+    assert_eq!(path.get("name"), Some("../../etc\\x"));
 }
 
 #[test]
 fn a_path_value_that_does_not_decode_to_text_refuses_the_request() {
-    for uri in ["/notes/100%", "/notes/%FF", "/notes/%zz"] {
+    for uri in [
+        "/notes/100%",
+        "/notes/%FF",
+        "/notes/%zz",
+        "/notes/a%00",
+        "/notes/a%0D%0Ab",
+        "/notes/%7F",
+        "/notes/%C2%85",
+    ] {
         assert_eq!(
             taken::<Path>(&get(uri, "/notes/{id}")),
             Err(Refusal::Parameter {
@@ -224,26 +237,44 @@ fn a_query_of_more_fields_than_a_form_is_read_with_refuses_the_request() {
 #[test]
 fn a_body_is_taken_as_bytes_or_as_text() {
     let request = incoming(Method::POST, "/", "/", "café".as_bytes());
-    let Ok(Body(bytes)) = taken::<Body>(&request);
-    assert_eq!(bytes, "café".as_bytes());
+    let Ok(bytes) = taken::<Body>(&request);
+    assert_eq!(bytes.as_ref(), "café".as_bytes());
     assert_eq!(taken::<Text>(&request), Ok(Text("café".to_owned())));
     let binary = incoming(Method::POST, "/", "/", &[0xFF, 0x00]);
     assert_eq!(taken::<Text>(&binary), Err(Refusal::Text));
 }
 
 #[test]
+fn a_body_is_the_request_s_own_and_handed_over_without_a_copy() {
+    let request = incoming(Method::POST, "/", "/", b"sent");
+    let held = request.body().as_ptr();
+    let Ok(body) = taken::<Body>(&request);
+    let Ok(whole) = taken::<Request<Body>>(&request);
+    assert_eq!(body.as_ptr(), held);
+    assert_eq!(whole.body().as_ptr(), held);
+    // While another holds it, what is handed over is a copy.
+    let copied = body.clone().into_vec();
+    assert_ne!(copied.as_ptr(), held);
+    assert_eq!(copied, b"sent");
+    // A handler runs once the request is let go of, and the bytes are its.
+    drop((request, whole));
+    let bytes = body.into_vec();
+    assert_eq!(bytes.as_ptr(), held);
+}
+
+#[test]
 fn a_request_is_taken_whole() {
     let request = incoming(Method::PATCH, "/a?b=c", "/a", b"sent");
-    let Ok(whole) = taken::<Request<Vec<u8>>>(&request);
+    let Ok(whole) = taken::<Request<Body>>(&request);
     assert_eq!(whole.method(), Method::PATCH);
     assert_eq!(whole.uri(), "/a?b=c");
     assert_eq!(whole.version(), Version::HTTP_11);
     assert_eq!(whole.headers(), request.headers());
     assert_eq!(whole.headers()["x-seen"], "yes");
-    assert_eq!(whole.body(), b"sent");
+    assert_eq!(whole.body().as_ref(), b"sent");
     let mut beside = get("/", "/");
     beside.parts_mut().extensions.insert(7_u8);
-    let Ok(whole) = taken::<Request<Vec<u8>>>(&beside);
+    let Ok(whole) = taken::<Request<Body>>(&beside);
     assert_eq!(whole.extensions().get::<u8>(), Some(&7));
 }
 
@@ -253,7 +284,10 @@ fn what_may_carry_a_credential_shows_its_names_or_its_length_alone() {
     assert_eq!(format!("{path:?}"), r#"Path(["key"])"#);
     let query = taken::<Query>(&get("/?code=s3cret", "/")).unwrap();
     assert_eq!(format!("{query:?}"), r#"Query(["code"])"#);
-    assert_eq!(format!("{:?}", Body(b"s3cret".to_vec())), "Body(6 bytes)");
+    assert_eq!(
+        format!("{:?}", Body::from(b"s3cret".to_vec())),
+        "Body(6 bytes)"
+    );
     assert_eq!(format!("{:?}", Text("s3cret".to_owned())), "Text(6 bytes)");
     let request = incoming(
         Method::POST,

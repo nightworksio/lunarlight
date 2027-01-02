@@ -6,7 +6,7 @@
 //! writes, such as with the port 443 or a path, is one no ceremony ever
 //! matches, so it is refused when the relying party is built.
 
-use lunarlight_crypto::decode_base64url;
+use lunarlight_encoding::decode_base64url;
 use lunarlight_idna::host::is_host_name;
 
 /// What an Android app's origin starts with: the SHA-256 of its signing

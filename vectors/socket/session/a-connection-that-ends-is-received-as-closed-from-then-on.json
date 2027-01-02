@@ -1,0 +1,44 @@
+{
+  "component": "socket",
+  "case": "session/a-connection-that-ends-is-received-as-closed-from-then-on",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "step": null
+      },
+      {
+        "ends": null
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "late"
+      },
+      {
+        "settled": null
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "read",
+      {
+        "error": "it ended without a close"
+      },
+      {
+        "closed": null
+      },
+      {
+        "error": "it is closed"
+      },
+      true,
+      false
+    ]
+  }
+}

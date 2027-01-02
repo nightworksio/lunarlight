@@ -3,7 +3,7 @@ use std::cell::Cell;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::{Limits, MOST_PARTS, Statuses};
+use crate::{Limits, PARTS, Statuses};
 
 mod whole;
 
@@ -790,7 +790,7 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
     refused(&slack(), &Vendor::Slack.profile().html());
     refused(
         &matrix(),
-        &Profile::new(Escape::Neutral, Links::Spelled).mentions(&[crate::vendor::MATRIX_TO]),
+        &Profile::new(Escape::Neutral, Links::Spelled).mentions(&crate::vendor::MATRIX_MENTIONS),
     );
     // A sigil left whole, or a mention's link kept as a link.
     refused(
@@ -809,7 +809,9 @@ fn a_profile_that_does_not_keep_what_the_vendor_s_keeps_is_refused() {
             .cut_with(&text, &Vendor::Slack.profile().sigils(&more))
             .is_ok()
     );
-    let prefixes = [crate::vendor::MATRIX_TO, "https://chat.example/@"];
+    let [tls, plain] = crate::vendor::MATRIX_MENTIONS;
+    refused(&matrix(), &Vendor::Matrix.profile().mentions(&[tls]));
+    let prefixes = [tls, plain, "https://chat.example/@"];
     assert!(
         matrix()
             .cut_with(&text, &Vendor::Matrix.profile().mentions(&prefixes))
@@ -953,10 +955,10 @@ fn the_target_s_limits_hold_whatever_the_profile_says() {
         )
         .unwrap_err();
     assert_eq!(error.reason(), Kind::TooManyParts);
-    let many = ["a"; MOST_PARTS + 1].join("\n\n");
+    let many = ["a"; PARTS + 1].join("\n\n");
     let error = slack()
         .limits(Limits::new().rest(1).first(1))
         .cut_with(&post("t", &many), &Vendor::Slack.profile())
         .unwrap_err();
-    assert_eq!(error.sizes(), Some((MOST_PARTS + 1, MOST_PARTS)));
+    assert_eq!(error.sizes(), Some((PARTS + 1, PARTS)));
 }

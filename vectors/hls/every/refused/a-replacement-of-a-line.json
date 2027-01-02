@@ -1,0 +1,13 @@
+{
+  "component": "hls",
+  "case": "every/refused/a-replacement-of-a-line",
+  "input": {
+    "playlist": "a\n",
+    "replace": {
+      "a": "#b"
+    }
+  },
+  "expect": {
+    "error": "bad_replacement"
+  }
+}

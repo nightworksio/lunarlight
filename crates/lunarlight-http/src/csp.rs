@@ -6,7 +6,15 @@
 //! and begin another. No text is put into one here. A directive is one of a
 //! [`Directive`]'s names, and a source is a keyword, a scheme, a host that a
 //! [`HostName`] holds, a digest or a [`Nonce`], none of which holds either
-//! character.
+//! character. A name a policy writes, of a report group or of a Trusted
+//! Types policy, is held to its grammar, which has neither.
+//!
+//! Beside what may be loaded, a policy may say that a page asks for what it
+//! names over plain HTTP over TLS instead (`upgrade-insecure-requests`),
+//! that a script hands the DOM no text but through a Trusted Types policy
+//! (`require-trusted-types-for`), which policies a page may make
+//! (`trusted-types`), and where a browser reports what it refused
+//! (`report-to`).
 //!
 //! ```
 //! use lunarlight_http::HostName;
@@ -32,6 +40,8 @@ use lunarlight_encoding::encode_base64;
 use lunarlight_secret::REDACTED;
 
 use crate::host::HostName;
+use crate::messages;
+use crate::structured::is_key;
 
 /// What a directive with no source is written with: nothing is let in.
 pub(crate) const NONE: &str = "'none'";
@@ -40,10 +50,6 @@ pub(crate) const NONE: &str = "'none'";
 pub(crate) const BETWEEN: &str = "; ";
 
 /// What a directive of a policy says the sources of.
-///
-/// Who may frame a page is no directive here, as `X-Frame-Options` says it
-/// too: [`SecurityHeaders`](crate::SecurityHeaders) writes both from one
-/// choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Directive {
@@ -77,6 +83,13 @@ pub enum Directive {
     /// `form-action`: where a form may be sent, a redirect after it among
     /// it. No other directive stands in for it.
     FormAction,
+    /// `frame-ancestors`: the pages that may frame this one, by `'self'`,
+    /// a scheme or a host; no other source means anything in it, and no
+    /// other directive stands in for it.
+    /// [`SecurityHeaders`](crate::SecurityHeaders) writes it from its own
+    /// choice of who may frame a page, with `X-Frame-Options` beside it,
+    /// in place of the policy's own, where that choice is made.
+    FrameAncestors,
 }
 
 impl Directive {
@@ -97,6 +110,7 @@ impl Directive {
             Self::ManifestSrc => "manifest-src",
             Self::BaseUri => "base-uri",
             Self::FormAction => "form-action",
+            Self::FrameAncestors => "frame-ancestors",
         }
     }
 }
@@ -129,6 +143,11 @@ pub enum Source {
     /// An inline script or style whose text has this SHA-256 digest: one a
     /// page that is kept, and so has no nonce, may hold.
     Sha256([u8; 32]),
+    /// The same, by its SHA-384 digest, which a subresource's integrity is
+    /// often written in.
+    Sha384([u8; 48]),
+    /// The same, by its SHA-512 digest.
+    Sha512([u8; 64]),
     /// `'strict-dynamic'`: what a script that was let in loads itself, the
     /// hosts and `'self'` beside it passed over.
     StrictDynamic,
@@ -155,6 +174,8 @@ impl Source {
             Self::Under(host) => format!("*.{}", host.folded()),
             Self::Nonce => format!("'nonce-{}'", nonce?.as_str()),
             Self::Sha256(digest) => format!("'sha256-{}'", encode_base64(digest)),
+            Self::Sha384(digest) => format!("'sha384-{}'", encode_base64(digest)),
+            Self::Sha512(digest) => format!("'sha512-{}'", encode_base64(digest)),
             Self::StrictDynamic => "'strict-dynamic'".to_owned(),
             Self::WasmUnsafeEval => "'wasm-unsafe-eval'".to_owned(),
             Self::UnsafeInline => "'unsafe-inline'".to_owned(),
@@ -199,11 +220,102 @@ impl fmt::Debug for Nonce {
     }
 }
 
+/// A name a policy or a security header was given that its grammar does
+/// not hold: one that is empty, or holds a character that could end what
+/// it stands in. It holds no name: it is the caller's mistake, and says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NameError;
+
+impl NameError {
+    /// The kind's name, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "name"
+    }
+}
+
+lunarlight_said::says!(NameError => messages::name_refused());
+
+impl std::error::Error for NameError {}
+
+/// `name`, where it is a key of a structured field: what a report group and
+/// a browser's feature are each named by.
+///
+/// # Errors
+///
+/// [`NameError`] where it is no key.
+pub(crate) fn key(name: &str) -> Result<String, NameError> {
+    if is_key(name) {
+        Ok(name.to_owned())
+    } else {
+        Err(NameError)
+    }
+}
+
+/// The name of a group of endpoints a browser reports to (the Reporting
+/// API), as `Reporting-Endpoints` names it and `report-to` reads it: a key
+/// of a structured field, a lower-case letter or `*`, then lower-case
+/// letters, digits, `_`, `-`, `.` and `*`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ReportGroup(String);
+
+impl ReportGroup {
+    /// `name` as a report group's name.
+    ///
+    /// # Errors
+    ///
+    /// [`NameError`] where it is no key.
+    pub fn new(name: &str) -> Result<Self, NameError> {
+        key(name).map(Self)
+    }
+
+    /// The name, as it was given.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The name of a Trusted Types policy a page may make: letters, digits,
+/// `-`, `#`, `=`, `_`, `/`, `@`, `.` and `%`, at least one, as the
+/// `trusted-types` directive reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct PolicyName(String);
+
+impl PolicyName {
+    /// `name` as a Trusted Types policy's name.
+    ///
+    /// # Errors
+    ///
+    /// [`NameError`] where it is empty or holds any other character.
+    pub fn new(name: &str) -> Result<Self, NameError> {
+        let held = name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-#=_/@.%".contains(&byte));
+        if held && !name.is_empty() {
+            Ok(Self(name.to_owned()))
+        } else {
+            Err(NameError)
+        }
+    }
+
+    /// The name, as it was given.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// A Content-Security-Policy: each directive once, with its sources, in
-/// the order they were first set.
+/// the order they were first set, and after them what a page asks over
+/// TLS, its Trusted Types and where it reports, each where it is said.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Csp {
     directives: Vec<(Directive, Vec<Source>)>,
+    upgrading: bool,
+    requiring_trusted_types: bool,
+    trusted_types: Option<Vec<PolicyName>>,
+    reporting: Option<ReportGroup>,
 }
 
 impl Csp {
@@ -212,6 +324,10 @@ impl Csp {
     pub const fn new() -> Self {
         Self {
             directives: Vec::new(),
+            upgrading: false,
+            requiring_trusted_types: false,
+            trusted_types: None,
+            reporting: None,
         }
     }
 
@@ -247,29 +363,89 @@ impl Csp {
     }
 
     /// The same, without `directive`: what it held is then held by
-    /// `default-src`, but a `<base>` and a form, which nothing holds.
+    /// `default-src`, but a `<base>`, a form and who may frame a page,
+    /// which nothing holds.
     #[must_use]
     pub fn without(mut self, directive: Directive) -> Self {
         self.directives.retain(|(held, _)| *held != directive);
         self
     }
 
+    /// The same, a page asking for what it names over plain HTTP over TLS
+    /// instead, as `upgrade-insecure-requests` says: for a site moved to
+    /// TLS whose pages still name `http://` addresses of its own.
+    #[must_use]
+    pub const fn upgrading_insecure_requests(mut self) -> Self {
+        self.upgrading = true;
+        self
+    }
+
+    /// The same, a script handing the DOM no text where it would run as
+    /// HTML or as a script but through a Trusted Types policy, as
+    /// `require-trusted-types-for 'script'` says.
+    #[must_use]
+    pub const fn requiring_trusted_types(mut self) -> Self {
+        self.requiring_trusted_types = true;
+        self
+    }
+
+    /// The same, a page making the Trusted Types policies of `names`
+    /// alone, each once, as `trusted-types` says: none at all, `'none'`,
+    /// where there are none. A page that makes one of them twice is
+    /// refused the second.
+    #[must_use]
+    pub fn trusted_types(mut self, names: impl IntoIterator<Item = PolicyName>) -> Self {
+        self.trusted_types = Some(names.into_iter().collect());
+        self
+    }
+
+    /// The same, a browser reporting what the policy refused to the group
+    /// `group`, which `Reporting-Endpoints` names the address of, as
+    /// [`SecurityHeaders::reporting_to`](crate::SecurityHeaders::reporting_to)
+    /// writes it.
+    #[must_use]
+    pub fn report_to(mut self, group: ReportGroup) -> Self {
+        self.reporting = Some(group);
+        self
+    }
+
     /// The policy as its header's value, with `nonce` where the answer has
-    /// one: each directive and its sources, `; ` between two. It is empty
-    /// where the policy has no directive.
+    /// one: each directive and its sources, `; ` between two, and after
+    /// them what the page asks over TLS, its Trusted Types and where it
+    /// reports. It is empty where the policy says nothing.
     ///
     /// A directive whose one source was a nonce the answer does not have
     /// lets in nothing.
     #[must_use]
     pub fn write(&self, nonce: Option<&Nonce>) -> String {
-        let written: Vec<String> = self
+        self.written(nonce, None)
+    }
+
+    /// The policy as [`write`](Self::write) writes it, without the
+    /// directive `left`, which the caller writes itself.
+    pub(crate) fn written(&self, nonce: Option<&Nonce>, left: Option<Directive>) -> String {
+        let mut written: Vec<String> = self
             .directives
             .iter()
+            .filter(|(directive, _)| Some(*directive) != left)
             .map(|(directive, sources)| {
                 let sources = sources.iter().filter_map(|source| source.written(nonce));
                 listed(directive.name(), sources)
             })
             .collect();
+        if self.upgrading {
+            written.push("upgrade-insecure-requests".to_owned());
+        }
+        if self.requiring_trusted_types {
+            written.push("require-trusted-types-for 'script'".to_owned());
+        }
+        if let Some(names) = &self.trusted_types {
+            let names = names.iter().map(|name| name.as_str().to_owned());
+            written.push(listed("trusted-types", names));
+        }
+        if let Some(group) = &self.reporting {
+            written.push(format!("report-to {}", group.as_str()));
+        }
         written.join(BETWEEN)
     }
 }

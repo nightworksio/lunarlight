@@ -9,15 +9,15 @@ import {
     lower,
     trimmedWhite,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { fromBase64, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Authorization, formFields } from '@nightworksio/lunarlight-http';
+import { field, uniqueTree } from '@nightworksio/lunarlight-openid/token';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { Refused } from './refused.ts';
-import { uniqueTree } from './unique.ts';
 
 /** The headers of a delivery, such as a `Headers`. Names may be in any case. */
 export type Received = Iterable<readonly [string, string]>;
@@ -231,17 +231,6 @@ function carried(carried: Carried, headers: Received, body: Uint8Array): [string
         malformed(header);
     }
     return [header, field(read?.[0], header) ?? one([], header)];
-}
-
-/** What the JSON `value` has in its field `name`, if it is an object. */
-export function held(value: unknown, name: string): unknown {
-    return (value as Record<string, unknown> | null | undefined)?.[name];
-}
-
-/** The text that is there. */
-export function field(value: unknown, name: string): string | undefined {
-    const text = held(value, name);
-    return typeof text === 'string' ? text : undefined;
 }
 
 /** The signatures in `text`, and the time, where that is in it too. */

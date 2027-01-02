@@ -1,6 +1,6 @@
 // Where reading a page stopped, and why.
 
-import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
@@ -17,31 +17,35 @@ export type StopKind = 'too_large' | 'too_deep' | 'syntax';
 export const STOP_KINDS: readonly StopKind[] = ['too_large', 'too_deep', 'syntax'];
 
 /** What each kind says of the limit it passed, as the Rust crate says it. */
-const SAID: Readonly<Record<StopKind, (limit: number) => Message>> = {
+const SAID: Readonly<Record<StopKind, (most: number) => Message>> = {
     too_large: messages.stopTooLarge,
     too_deep: messages.stopTooDeep,
     syntax: () => messages.stopSyntax(),
 };
 
 /** What `kind` says of `limit`. */
-export function stopSays(kind: StopKind, limit = 0): string {
-    return SAID[kind](limit).english;
+export function stopSays(kind: StopKind, most = 0): string {
+    return SAID[kind](most).english;
 }
 
 /**
- * Where reading a page stopped: its kind, and the byte of the page's UTF-8 where the tag that
- * stopped it starts, or, for a page too large, the first byte past the limit. The blocks before it
- * are kept. It never quotes the page.
+ * Where reading a page stopped: its kind, the byte of the page's UTF-8 where the tag that stopped it
+ * starts, or, for a page too large, the first byte past the limit, and the line that byte is on,
+ * counted at `\n`, the shape of the Rust crate's `Refusal`. The blocks before it are kept. It never
+ * quotes the page.
  */
-export class PageStop extends RefusedAt<StopKind> implements Says {
+export class PageStop extends Refusal<StopKind> implements Says {
     override readonly name = 'PageStop';
+    /** The limit the page passed, for a kind that is one: in bytes, or in elements within one another. */
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
-    /** @internal */
-    constructor(kind: StopKind, at: number, limit = 0) {
-        const fault = SAID[kind](limit);
-        super(kind, fault.english, at);
-        this.said = messages.atByte(fault, at).said;
+    /** @internal at the byte `at` of the page `html`, `limit` the limit it passed */
+    constructor(kind: StopKind, html: Uint8Array, at: number, most = 0) {
+        const fault = SAID[kind](most);
+        super(kind, fault.english, html, at, 'newline');
+        this.most = kind === 'syntax' ? undefined : most;
+        this.said = onLine(this.line, fault).said;
     }
 }

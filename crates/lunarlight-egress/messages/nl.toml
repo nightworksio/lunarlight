@@ -23,11 +23,6 @@ message = "de vermelding is niet alleen een schema en een host, met eventueel ee
 state = "reviewed"
 source = "b2333ffea68bdd7b"
 
-[entry.at_byte]
-message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
-
 [listed.labels]
 message = "host nummer {$place :integer useGrouping=never} op de lijst: {$fault}"
 state = "reviewed"
@@ -179,7 +174,7 @@ state = "reviewed"
 source = "9ed316b10ecac9c2"
 
 [pins.too_large]
-message = "de lijst met pins is langer dan {$limit :integer useGrouping=never} bytes"
+message = "de lijst met pins is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "cad1617da034f3f3"
 
@@ -194,7 +189,7 @@ state = "reviewed"
 source = "e6bd8193614ca9af"
 
 [pins.too_many]
-message = "de lijst bevat meer dan {$limit :integer useGrouping=never} pins"
+message = "de lijst bevat meer dan {$most :integer useGrouping=never} pins"
 state = "reviewed"
 source = "f6e1564a1ec5ad58"
 
@@ -268,10 +263,10 @@ message = "naar die poort wordt geen tunnel geopend"
 state = "reviewed"
 source = "6e0bdcb7dde6dd84"
 
-[tunnel.unresolved]
-message = "de host van de tunnel kon niet worden opgezocht"
+[tunnel.refused]
+message = "de tunnel mag niet naar die host worden geopend"
 state = "reviewed"
-source = "6369bb9e8688dc2f"
+source = "20c7dd1bfde8af4b"
 
 [tunnel.inward]
 message = "de tunnel mag niet worden geopend: {$reason}"
@@ -572,6 +567,11 @@ source = "435c5efc00db2028"
 message = "Vraag om een poort die in het beleid staat, of zet de poort erin als die bereikt hoort te worden."
 state = "reviewed"
 source = "3a9e206846d252e4"
+
+[explained.tunnel.refused]
+message = "Vraag om een host op het internet waar het beleid een tunnel heen laat gaan."
+state = "reviewed"
+source = "9285e9a1a51fb9c4"
 
 [explained.tunnel.misdirected]
 message = "Controleer de URL van het verzoek: een geheim gaat alleen naar de hosts waaraan de code die het leest het bindt, en over HTTPS, tenzij die code onversleuteld HTTP toestaat."

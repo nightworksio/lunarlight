@@ -12,13 +12,13 @@ use crate::messages;
 /// Each but the last is the token's own fault. Which it was is for the
 /// API's log: whoever presented the token is told what
 /// [`fault`](Self::fault) says, which is the same for every one but a scope
-/// that is missing. [`Refused::Unchecked`] says nothing of the token, which
+/// that is missing. [`AccessTokenError::Unchecked`] says nothing of the token, which
 /// was not checked, as its issuer could not be asked.
 ///
 /// It names what is wrong and never a part of the token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum AccessTokenError {
     /// It is not in its form: no JWS in the compact form, one whose header
     /// marks a member as critical, claims that are no JSON object, one that
     /// names a member twice, lacks a claim RFC 9068 requires or has one of
@@ -61,7 +61,7 @@ pub enum Refused {
     Unchecked(Box<Error>),
 }
 
-impl Refused {
+impl AccessTokenError {
     /// The refusal's name, in `snake_case`: the word a vector expects, the
     /// same in every language whatever the message is worded as.
     #[must_use]
@@ -108,7 +108,7 @@ impl Refused {
 
 /// A key that was asked for and is not there is the token's fault, and
 /// every other reason is why it could not be checked.
-impl From<Error> for Refused {
+impl From<Error> for AccessTokenError {
     fn from(error: Error) -> Self {
         match error.reason() {
             Reason::UnknownKey => Self::UnknownKey,
@@ -120,7 +120,7 @@ impl From<Error> for Refused {
 
 /// A refusal `crypto` adds later is a token not in its form until it is
 /// named here.
-impl From<JwsError> for Refused {
+impl From<JwsError> for AccessTokenError {
     fn from(error: JwsError) -> Self {
         match error {
             JwsError::Algorithm => Self::Algorithm,
@@ -132,7 +132,7 @@ impl From<JwsError> for Refused {
     }
 }
 
-impl Refused {
+impl AccessTokenError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Malformed => messages::refused_malformed(),
@@ -153,9 +153,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(AccessTokenError);
 
-impl std::error::Error for Refused {
+impl std::error::Error for AccessTokenError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.unchecked()
             .map(|error| error as &(dyn std::error::Error + 'static))

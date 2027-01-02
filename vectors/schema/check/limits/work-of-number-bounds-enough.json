@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-number-bounds-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"minimum\": 0, \"maximum\": 99999}"
+      ]
+    ],
+    "limits": {
+      "work": 11
+    },
+    "value": "12345"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/java/beyond-ascii-escaped",
+  "input": {
+    "language": "java",
+    "text": "caf\u00e9 \ud83d\ude00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\\u00e9 \\ud83d\\ude00\""
+    }
+  }
+}

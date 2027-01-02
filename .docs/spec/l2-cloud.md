@@ -37,13 +37,31 @@ registries images and packages are published to; the others are in
   id.
 - `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
   them by.
+- `Provide`, a port that answers the credentials to sign with, each
+  `Dated` with the instant they expire at where they do, asked before each
+  signature. Long-lived `Credentials` are a provider of themselves.
+  `Kept` holds what a provider answered until `MARGIN`, five minutes,
+  before it expires, and answers it on past a failed ask until it does.
+- The providers read the keys the variables hold (`Environment`), ask the
+  endpoint of an ECS task or an EKS pod (`Container`), or ask STS's
+  `AssumeRoleWithWebIdentity` with the token of a web identity
+  (`WebIdentity`), each through any `Http`. `Configured` is the one the
+  variables name, chosen as the SDKs choose. A `CredentialsError` is its
+  `kind()`, a word such as `unset` or `refused`, a `CredentialsKind` from
+  `reason()`, and a sentence with no credential in it.
+- A container's endpoint is held to its address, and is asked over plain
+  HTTP of that address or this machine alone, as its token travels in the
+  clear. Each request is made and each answer read by a pure function,
+  and the body an answer came in is wiped once it is read.
 - A region is written as AWS writes one, a label of a host name in lower
   case from a letter (`is_region`), since it stands in a host and is
   compared as written in a signature's scope; a signer, a preview and a
   region's endpoint refuse another name (`bad_name`), and a caller checks
   a setting with it when it reads one.
 - `Endpoint`: a service's URL in its region's partition, or at a URL the
-  caller names. `configured` reads the variables the SDKs read for one.
+  caller names. `configured` reads the variables the SDKs read for one,
+  and `configured_region` the region, `AWS_REGION` and then
+  `AWS_DEFAULT_REGION`, an empty one naming none.
 - `secrets`: Secrets Manager's `GetSecretValue` as a request value, a
   `POST` of its JSON API that may be sent again, signed as any other; and
   its answer read within `MOST_ANSWER_BYTES` into a `SecretValue`, whose
@@ -111,12 +129,16 @@ registries images and packages are published to; the others are in
   event that is no HTTP request of payload 2.0, such as a scheduled one,
   is told apart by its kind, `not_http`.
 - Nothing reads a clock, the environment or the network: the caller hands
-  over the time, the variables and the client.
+  over the time, the variables, the secrets and the client.
+- What each error says is a message of the crate's catalog, and `said()`
+  its id with its arguments: a refusal is the service's opening with its
+  status, then its code and its words, both private, and a member's name
+  is private too.
 - Vectors: the test suite AWS publishes for the signature, the requests
-  and answers Secrets Manager's and Lambda's documentation give, and cases
-  written here for the rest. `store-dynamodb` signs with it, and
+  and answers Secrets Manager's, Lambda's, STS's and the container
+  endpoints' documentation give, and cases written here for the rest. `store-dynamodb` signs with it, and
   `files-s3` reaches a bucket through `s3`.
-- `aws-lambda`, an adapter of `aws`: a function run under Lambda's runtime
+- `aws-lambda`, a backend of `aws`: a function run under Lambda's runtime
   API (`2018-06-01`), the conversation a custom runtime has with Lambda
   over HTTP on its own machine. Every request of it, and how each answer is
   read, is a value that does no I/O, sent through any `Http` the program
@@ -145,7 +167,7 @@ registries images and packages are published to; the others are in
   to a function of its own, which by default fails it as
   `Runtime.UnhandledEvent`. Nothing streams a response, and the extensions
   API is not here.
-- What a `RuntimeError` and a `Stopped` say is a message of the crate's
+- What a `RuntimeError` and a `RunError` say is a message of the crate's
   catalog. A `Failure` is an answer to whoever invoked the function, in the
   words it was given.
 - Vectors (`vectors/aws-lambda/`): where the API is, each answer to the
@@ -178,6 +200,9 @@ registries images and packages are published to; the others are in
   repository of the registry, or uploaded where the registry begins an
   upload instead, as `Pushed` says; an artifact's manifest pushed under a
   tag.
+- A refusal says how long the registry asks to be left alone
+  (`Error::retry_after`): by its `Retry-After`, or by the reset of its rate
+  limit where that was reached.
 - A listing ends only where the registry says it does. The distribution
   specification lets a page hold fewer entries than were asked for only
   where there are no more or where it carries a `Link`. So under
@@ -206,13 +231,18 @@ registries images and packages are published to; the others are in
   referrer listed twice and more than `Limits::referrers` are refused. A
   caller that asks for one artifact type has the registry asked to
   filter, and filters what it answers again; cosign's tag is asked only
-  for its own type. Nothing is fetched but those.
+  for its own type. One listed without a type is then read for it, its
+  manifest's `artifactType` or its config's media type, `MOST_UNTYPED` (64)
+  at most; a list with more is refused. Nothing is fetched but those.
 - The signatures kept beside an image (`Session::signatures`), fetched as
   `Signed`: the layers of its referrers of a Sigstore bundle's type,
   cosign's and in-toto's, and of the manifests under `sha256-<hex>.sig`
-  and `sha256-<hex>.att`, each told by its `SignedForm`. At most
+  and `sha256-<hex>.att`, each told by its `SignedForm`. A referrer listed
+  without a type, or under the media type of an image's or the empty config,
+  is read and told by what its manifest says. At most
   `MOST_SIGNATURES` (64), of `MOST_SIGNATURES_BYTES` (64 MiB) together,
-  are fetched, and more are refused. `lunarlight-sigstore` judges them.
+  are fetched, and as many manifests read, and more are refused.
+  `lunarlight-sigstore` judges them.
   Whoever may push to the repository can cause that refusal, by adding
   signatures until there are too many. The image is then not verified, and
   the crate's README says what an operator does.
@@ -248,9 +278,16 @@ registries images and packages are published to; the others are in
   (Docker Hub's are Cloudflare's and CloudFront's), by `egress`'s
   `Egress::following` or by the flow where the client hands the redirect
   back, at most five times, and is refused as `Redirected` anywhere else.
+  `Registry::of` knows the storage of Docker Hub, GitHub, Quay, Microsoft
+  and Amazon's public registry, each from its vendor's documentation. A
+  host below a domain is let through only where the whole domain is the
+  registry's (`redirecting_below`, `*.data.mcr.microsoft.com`).
 - Credentials HTTP Basic cannot carry (a username with a `:`, a control
   character in either) are refused when they are given, so no request of
   a registry given credentials goes out without them.
+- What a refusal says is a message of the crate's catalog, the client's
+  account of the answer around it and the origin it led to private in it.
+  `said()` is its id with its arguments.
 - A token, a password and a URL a registry signs are secrets. Reads are
   bounded by `Limits`, a page by `Limits::page_bytes`, and a manifest's
   4 MiB bound is raised past the specification's only where the caller
@@ -299,6 +336,18 @@ registries images and packages are published to; the others are in
 - A private instance is checked `without_a_log` and
   `without_certificate_transparency`, each said by name. An entry that is
   there is checked all the same.
+- Everything read counts by default. A caller takes less by name:
+  `Check::timed_by` (`TimeSource`), `entered_as` (`EntryKind`) and
+  `written_as` (`BundleVersion`, cosign's annotations among them).
+- A source of time that does not count is not asked: an authority's
+  timestamp is passed over unread, and an entry is proved to be in its log
+  with its moment left out. Where the log alone counts, every entry carries
+  its signed entry timestamp, or the bundle is refused as `no_time`.
+- An `Identity` says which kind of name its subject is (`SubjectKind`): an
+  address, a URI or a username.
+- A refused issuer, subject or claim gives the identity found,
+  `Error::identity`, and only where the signature holds in all else: a
+  certificate is public, and proves nothing beside another's signature.
 - `Check::message` is over bytes, `Check::statement` over a DSSE envelope
   whose in-toto subjects hold the `Artifact`, and `Check::image` over
   cosign's simple signing. `Statement::provenance` reads SLSA 0.2 and 1.
@@ -383,6 +432,9 @@ registries images and packages are published to; the others are in
   Every JSON answer is read through `json`'s strict reader. A credential
   is a secret, and a refusal keeps what the registry said with anything
   that reads as a credential withheld. Vectors under `vectors/registry/`.
+- What a refusal says is a message of the crate's catalog, the client's
+  account of the answer around it, and the registry's words and the name its
+  listing gave private in it. `said()` is its id with its arguments.
 - `lunarlight-ask`, a tool, asks this engine, `oci`, `version` and `forge`
   what a script needs of them: 21 questions, each two names and its words.
   It reads and never writes. It is one command and no package of each
@@ -393,6 +445,9 @@ registries images and packages are published to; the others are in
   the engine's `kind`, the status `answered`, what was `said` and
   `retry_after`. Ten codes, `ASK_FAILED` to `ASK_UNREADABLE`, exit with 1
   to 10, each its own.
+- Every sentence of a problem the command writes itself is a message of
+  the crate's catalog, with its id and its arguments; an engine's problem
+  says its own.
 - A listing is read to its end or says `whole` false. One in no order of
   age, an image's tags among them, is refused past what is read and never
   cut, as nobody could tell what is missing.

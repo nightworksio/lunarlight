@@ -46,8 +46,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   polling, named by its code. It reads no clock: the caller waits.
 - A token revoked (RFC 7009): `Revocation` writes the `token`, its
   `token_type_hint` and the client's proof, and reads any success as
-  revoked without reading its body, `429` and `503` as busy, and any
-  other status as a refusal named by its code. Neither the revocation by
+  revoked without reading its body, `429` as `rate_limited` and `503` as
+  `busy`, and any other status as a refusal named by its code. Neither the revocation by
   `GET` nor its callback is written: it sends the token in a URL.
 - `DeviceAuthorization` and `Revocation` are written as a `Grant` is, and
   take the same settings: an order, an encoding, a bound, an agent, plain
@@ -118,7 +118,7 @@ one that speaks to GitHub, GitLab and Forgejo in
   token that could pass alone, and an ID token never passes for one.
 - `TokenForm` is how one named issuer writes its tokens where it does not write
   them as RFC 9068 does, which stays the default for every other
-  (`AccessTokens::with_form`, `of_form`). It says where the client, the id, the
+  (`AccessTokens::form`, `of_form`). It says where the client, the id, the
   scopes and the roles are. It changes nothing of the audience, the times, the
   algorithm or the signature.
 - A form whose `typ` is `JWT` or absent says what tells an access token from an
@@ -148,10 +148,11 @@ one that speaks to GitHub, GitLab and Forgejo in
   text or RFC 7643's object with a `value`. `granted` asks it for scopes. Its
   `Debug` shows no subject.
 - A token with a `cnf`, or that its issuer calls a DPoP token (RFC 9449), is
-  `bound`, and never taken as a bearer token. A `Refused` has a kind of its own
+  `bound`, and never taken as a bearer token. An `AccessTokenError` has a kind of its own
   for each check, and `unchecked` where the issuer could not be asked, which is
   no fault of the token's.
-- What an `Error` or a `Refused` says is a message of the crate's catalog, and
+- What an `Error` or an `AccessTokenError` says is a message of the
+  crate's catalog, and
   `said()` its id with its arguments. Each part after a reason, such as a status
   or a wait, is a message that begins with the one before; a service's error code
   and a signer's words are private.
@@ -270,7 +271,8 @@ one that speaks to GitHub, GitLab and Forgejo in
   success names the thread (`Sent::thread`), and its refusal the reason
   of its first error. An address beyond ASCII goes through Mailgun alone,
   the one provider that says it takes one. Amazon SES is signed
-  by its caller with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic
+  by its caller with `aws` (`SES_SERVICE`), and its refusal is named as
+  `aws::protocol::error_name` names one, a throttled one a rate limit. A Mailgun key HTTP Basic
   cannot carry (a control character in it) is refused when it is given
   (`bad_credentials`), never sent without, and so is a message that holds
   the boundary of Mailgun's form or Gmail's multipart upload
@@ -342,6 +344,14 @@ one that speaks to GitHub, GitLab and Forgejo in
   greets it, waits as Slack's rate limit says, and stops where Slack
   refuses the token or Socket Mode is off. Its request for a connection
   may name its sender in a `User-Agent`.
+- A connection to Slack is taken to last an hour at most, `MOST_LIFETIME`,
+  or what `Settings::lasts_at_most` says from ten minutes on: where Slack
+  says longer, nothing, or less than those ten. So one that died without a
+  word is replaced on a host that cannot ping. Slack's documentation shows an
+  hour in its greeting, and a refresh "once every few hours".
+- A `disconnect` of Slack's is a warning of the same: the session asks for
+  the next connection after its shortest wait, and hands over and
+  acknowledges over the one held until Slack greets the next or ends it.
 - `discord::Driven` and `slack::Driven` carry a session over the sockets
   a `socket::WebSockets` opens, and Slack's requests through an `Http`,
   waiting by the caller's `Clock` and `Timer`: they carry out each effect,
@@ -379,6 +389,9 @@ one that speaks to GitHub, GitLab and Forgejo in
   length alone. A frame is one JSON object read within `Limits`, with a
   member written twice refused, and an `Error` names the byte, never the
   frame; behind the `problem` feature it explains itself as a `Problem`.
+- What an `Error` and a `Lost` say is a message of the crate's catalog,
+  the platform's word for a refusal private, and `said()` its id with its
+  arguments.
 - The TypeScript package is pure, and drives the same sessions to the
   same effects, with JSON, URLs and the wait read and written by the
   `json`, `http` and `backoff` packages. Vectors under
@@ -439,9 +452,15 @@ one that speaks to GitHub, GitLab and Forgejo in
   an answer too long (with the limit that held, `Error::most`), too deep
   or malformed. A provider's own words tell the kind first, and its
   status and headers, read as `lunarlight-http`'s `Refusal` reads them,
-  where none is known. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
+  where none is known. Bedrock's word is its error, named as
+  `aws::protocol::error_name` names one, and any of `aws`'s throttled
+  names is a rate limit. What an error quotes is withheld and bounded, and the place of an answer off its schema is made
   only of the schema's property names and indexes, never a key the model
   wrote.
+- What a refusal says is a message of the crate's catalog: the client's
+  account of the answer around it, then the place and the keyword, the
+  provider's word for why the model stopped, the wait and its words, each
+  private but the wait, around those. `said()` is its id with its arguments.
 - A schema is refused where one value could be tried against more than
   `MOST_TRIALS` schemas through its unions, and a check takes at most
   `Limits::steps` steps, `schema`'s work, past which the answer is
@@ -470,8 +489,13 @@ one that speaks to GitHub, GitLab and Forgejo in
 - An endpoint is a URL from a stranger that the server posts to on its
   own, so it is read within `MOST_ENDPOINT_BYTES`, over `https` only,
   with a host and no login or fragment, and its `Debug` shows only its
-  origin. Which push services a caller trusts is the caller's: an
-  `Endpoint` answers its `host` to check.
+  origin. `PUSH_SERVICES` names the push services browsers subscribe
+  through (FCM, Mozilla's autopush, the Windows Push Notification
+  Services and Apple's) with their hosts, in `tables.json` for the twin;
+  `Endpoint::service` says which one an endpoint is at, by its host at
+  the port of `https`, and `Subscription::known` refuses one at none of
+  them (`service`), so a stranger cannot have the server post to a host
+  of their choosing.
 - `Answer::read` reads the push service's answer: created (any 2xx), gone
   (404 or 410: the subscription is to be dropped), too large (413), rate
   limited (429, with its `Retry-After`), unauthorized (401 or 403: the
@@ -505,19 +529,21 @@ one that speaks to GitHub, GitLab and Forgejo in
   of its free plan sent to `DEEPL_FREE_API`; an OAuth token for Google's
   Advanced API and a key in `x-goog-api-key` for its Basic one; Azure's
   key and region in its two headers, or an Entra token; and a
-  LibreTranslate server's key in a sealed body. A base is `https`, or
+  LibreTranslate server's key in a sealed body, held to the hosts it is
+  bound to as the others are. A base is `https`, or
   plain `http` to this machine for a LibreTranslate server, and plain
   `http` to any host only where the caller asks for it by name
   (`Api::libretranslate_allowing_http`, `Api::at_allowing_http`).
 - A language is written as each service names it (`Service::target_code`,
-  `Service::source_code`): English and Portuguese by region at DeepL,
-  Chinese by script, a region read by CLDR's parent locales. Which
+  `Service::source_code`), from the tag's canonical form: English and
+  Portuguese by region at DeepL, Chinese by the script it has or the
+  likely one of its region, a region read by CLDR's parent locales. Which
   languages a service translates is the service's to say.
 - A `Text` is `Piece`s to translate and to keep. A kept part is sent in
   an element the service does not translate, numbered, and read back as
   the caller wrote it, whatever the service put in its place. A
   translation that drops one, repeats one or holds other markup is
-  `Lost`, alone, and the others of its request are read. A translation
+  `MarkupError`, alone, and the others of its request are read. A translation
   is read in time linear in its length: a tag within `MOST_TAG` bytes,
   each end tag looked for once.
 - One request is held to the service's `Bounds`, its texts, their code
@@ -538,6 +564,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   language; then its status and headers, as `lunarlight-http`'s `Refusal`
   reads them. `Error::retry_after` is the wait it asked for and
   `Error::said` what it said, withheld and bounded.
+- What a refusal says, and why a translation lost the parts it keeps, is
+  a message of the crate's catalog: the client's account of the answer
+  around it, then the text it is about, the wait and the service's words,
+  private, around those. `said()` is its id with its arguments.
 - An answer is read within `Limits`: its bytes (`Error::most` names the
   limit that held), the depth of its JSON, and a key written twice is
   refused. Errors explain themselves through `problem` behind a feature.

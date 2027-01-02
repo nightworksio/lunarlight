@@ -2,18 +2,18 @@
 // reads it: bytes in base64url, an AAGUID as the text of a UUID in lower case, an integer, a COSE
 // algorithm and a passkey's key.
 
-import { LEAST_I64, MOST_I64, MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import { LEAST_I64, MOST_I64, MOST_U64 } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     type CoseKey,
     KeyError,
     PublicKey,
-    fromBase64url,
     fromCose,
 } from '@nightworksio/lunarlight-crypto';
 import { uuidBytes, uuidText } from '@nightworksio/lunarlight-http';
 
 import { type Kind, WebAuthnError, refuse } from './error.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * The AAGUID the text of a UUID in lower case writes: the one spelling `http`'s `uuidText` writes

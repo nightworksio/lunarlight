@@ -1,0 +1,45 @@
+{
+  "component": "hls",
+  "case": "every/lines/variants",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=none\n# between\n\nlow.m3u8\n#ext-x-stream-inf:\nhigh.m3u8\nseg.ts\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "low.m3u8": "https://proxy.example/fetch?u=low"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 5,
+          "role": "variant",
+          "tag": null,
+          "attribute": null,
+          "written": "low.m3u8",
+          "reference": "low.m3u8",
+          "resolved": "https://origin.example/a/low.m3u8"
+        },
+        {
+          "line": 7,
+          "role": "variant",
+          "tag": null,
+          "attribute": null,
+          "written": "high.m3u8",
+          "reference": "high.m3u8",
+          "resolved": "https://origin.example/a/high.m3u8"
+        },
+        {
+          "line": 8,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "seg.ts",
+          "reference": "seg.ts",
+          "resolved": "https://origin.example/a/seg.ts"
+        }
+      ],
+      "written": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=none\n# between\n\nhttps://proxy.example/fetch?u=low\n#ext-x-stream-inf:\nhigh.m3u8\nseg.ts\n"
+    }
+  }
+}

@@ -4,7 +4,8 @@
 //! Each interaction read names, past what the head of `vectors.rs` says,
 //! `workspace`, `enterprise`, `parent`, `roles`, `member` and
 //! `interaction`, and a command `replies_to`, `thread` and `at`, the time
-//! in RFC 3339, each `null` where the service names none.
+//! in RFC 3339, each `null` where the service names none. One that Teams
+//! sends names `activity`, its activity's own id, as well.
 //!
 //! A `reply/` case may name `buttons`, as a `post` names them, which the
 //! answer carries, and `parts` in place of `markdown`, each `{ "text",
@@ -23,7 +24,10 @@
 //!
 //! A member typing into a Discord option that completes is read as `{
 //! "kind": "completing", "name", "focused", "typed", "place", "user",
-//! "reply" }`.
+//! "reply", "workspace", "parent", "roles" }`.
+//!
+//! An event of a Matrix transaction or a sync that cannot be read is
+//! `{ "kind": "unreadable" }`, in its place among the others.
 //!
 //! The calls answered here:
 //!
@@ -32,6 +36,10 @@
 //!   "choices": [[name, value], …] }`, and `expect` is `{ "ok": <request>
 //!   }`, the request that answers its first interaction through its
 //!   callback, written as a `post/` case writes each.
+//! - `at_once`: `input` is a delivery, as `interaction/` has it, with
+//!   `markdown` and perhaps `buttons`, and `expect` is `{ "ok": <body> }`,
+//!   the text of the body it is answered with at once, or `null` where its
+//!   service shows no answer there.
 //! - `completed`: `input` is a delivery of a member typing, as
 //!   `interaction/` has it, with `choices`, and `expect` is `{
 //!   "ok": <body> }`, the body a member's typing is answered with at once.
@@ -40,7 +48,8 @@
 //!   `null` where its service takes none.
 //! - `sync`: `input` is `{ "target", "since", "wait_ms" }`, `since` the
 //!   cursor or `null` for the first sync, with `messages`, how many of a
-//!   room's it asks for, 20 where it is left out, and `expect` is `{ "ok":
+//!   room's it asks for, 20 where it is left out, and `as_asked`, whether
+//!   it waits as long as it is asked to, and `expect` is `{ "ok":
 //!   <request> }`, the sync of the target's room.
 //! - `read_sync`: `input` is `{ "inbox", "room", "since", "body" }`, and
 //!   `expect` is `{ "ok": { "interactions": [<interaction>, …], "next" }
@@ -49,7 +58,9 @@
 //! - `sync_joined` and `read_joined`: as `sync` and `read_sync`, of every
 //!   room the target's user is joined to, so that `read_joined` names no
 //!   `room`. An `inbox` of Matrix names `own`, its user's id, or `local`,
-//!   the localpart alone, with `account` where it learns the whole id.
+//!   the localpart alone, with `account` where it learns the whole id. It
+//!   may name `rules`, `{ "prefix_bytes", "transaction_bytes",
+//!   "after_blanks" }`, each of which may be left out.
 //! - `pressed_answer`: `input` is
 //!   `{ "target", "inbox", "since", "body" }`, a `read_joined` whose
 //!   first command is the one asked about, and `expect` is
@@ -62,27 +73,29 @@
 //!   where it was longer than is read. `expect` is `{ "ok": null }` where
 //!   the command presses nothing, or `{ "ok": { "press", "relates" } }`,
 //!   the press as an `interaction/` case shows one and the
-//!   `m.relates_to` of an answer to it.
+//!   `m.relates_to` of an answer to it. With `own`, the id of the user
+//!   whose answers are pressed, it is read for a caller with no inbox.
 //! - `answer_written`: `input` is `{ "target", "reply", "parts" }`, the
 //!   reply `{ "room", "event", "thread" }` as it was kept, `thread` where
 //!   the command was given in one, and each part `{ "text", "html" }`, a
 //!   message already written, `html` where it has any; with `seen` and
-//!   `buttons` as a `reply/` case has them. `expect` is `{ "ok":
+//!   `buttons` as a `reply/` case has them, and `keys`, the transaction id
+//!   of each part in order, where the caller keeps them. `expect` is `{ "ok":
 //!   [<request>, …] }`, the requests that answer.
 
 use jiff::Timestamp;
 use std::time::Duration;
 
 use lunarlight_chat::{
-    Account, Callback, Cloud, Completing, Cursor, Error, Inbox, Interaction, Pressing, Reply, Seen,
-    Syncing, Vendor, Vouched, Written,
+    Account, Callback, Cloud, CommandRules, Completing, Cursor, Error, Inbox, Interaction,
+    Pressing, Reply, Seen, Syncing, Vendor, Vouched, Written,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
 use lunarlight_gateway::slack::{self, Envelope, Link};
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, IdempotencyKey};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use lunarlight_webhook::{Key, Keys, openid, verify};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -101,7 +114,34 @@ struct Taking {
     account: Option<String>,
     app: Option<String>,
     cloud: Option<String>,
+    issuer: Option<String>,
     at: Option<String>,
+    rules: Option<Ruling>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ruling {
+    prefix_bytes: Option<usize>,
+    transaction_bytes: Option<usize>,
+    #[serde(default)]
+    after_blanks: bool,
+}
+
+impl Ruling {
+    fn rules(&self) -> CommandRules {
+        let mut rules = CommandRules::new();
+        if let Some(bytes) = self.prefix_bytes {
+            rules = rules.prefix_bytes(bytes);
+        }
+        if let Some(bytes) = self.transaction_bytes {
+            rules = rules.transaction_bytes(bytes);
+        }
+        if self.after_blanks {
+            rules = rules.after_blanks();
+        }
+        rules
+    }
 }
 
 #[derive(Deserialize)]
@@ -138,9 +178,12 @@ fn inbox(taking: &Taking) -> Result<Inbox, Error> {
         "discord" => Inbox::discord(named(taking.application.as_deref()))?,
         "matrix" => {
             let prefix = named(taking.prefix.as_deref());
-            let inbox = match (&taking.own, &taking.local) {
-                (Some(own), None) => Inbox::matrix(prefix, own)?,
-                (None, Some(local)) => Inbox::matrix_local(prefix, local)?,
+            let rules = taking.rules.as_ref().map(Ruling::rules);
+            let inbox = match (&taking.own, &taking.local, rules) {
+                (Some(own), None, None) => Inbox::matrix(prefix, own)?,
+                (Some(own), None, Some(rules)) => Inbox::matrix_with(prefix, own, rules)?,
+                (None, Some(local), None) => Inbox::matrix_local(prefix, local)?,
+                (None, Some(local), Some(rules)) => Inbox::matrix_local_with(prefix, local, rules)?,
                 _ => panic!("a Matrix inbox names its own user or its localpart"),
             };
             match &taking.account {
@@ -155,7 +198,11 @@ fn inbox(taking: &Taking) -> Result<Inbox, Error> {
                     .find(|cloud| cloud.name() == name)
                     .unwrap()
             });
-            Inbox::teams(named(taking.app.as_deref()), cloud)?
+            let inbox = Inbox::teams(named(taking.app.as_deref()), cloud)?;
+            match &taking.issuer {
+                Some(issuer) => inbox.issued_by(issuer)?,
+                None => inbox,
+            }
         }
         other => panic!("{other} takes nothing in"),
     };
@@ -227,7 +274,7 @@ fn enveloped(kind: &str, body: &str) -> Envelope {
 /// where it is refused.
 fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
     let inbox = inbox(&delivered.inbox).map_err(|error| refused(&error))?;
-    let clock = FakeClock::at(delivered.now.parse::<Timestamp>().unwrap());
+    let clock = StoppedClock::at(delivered.now.parse::<Timestamp>().unwrap());
     let headers = Headers::received(delivered.headers.clone());
     let body = delivered.body.as_bytes();
     let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
@@ -265,9 +312,24 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
 
 /// An interaction as a vector expects it.
 fn shown(read: &Interaction) -> Json {
+    let activity = match read {
+        Interaction::Command(command) => command.activity(),
+        Interaction::Press(press) => press.activity(),
+        _ => None,
+    };
+    let mut shown = said(read);
+    if let Some(activity) = activity {
+        shown["activity"] = json!(activity);
+    }
+    shown
+}
+
+/// What `read` says, but for its activity.
+fn said(read: &Interaction) -> Json {
     match read {
         Interaction::Ping => json!({ "kind": "ping" }),
         Interaction::Other => json!({ "kind": "other" }),
+        Interaction::Unreadable => json!({ "kind": "unreadable" }),
         Interaction::Command(command) => json!({
             "kind": "command",
             "name": command.name(),
@@ -311,6 +373,9 @@ fn shown(read: &Interaction) -> Json {
             "place": typed.place(),
             "user": typed.user(),
             "reply": typed.reply().vendor().name(),
+            "workspace": typed.workspace(),
+            "parent": typed.parent(),
+            "roles": typed.roles(),
         }),
         other => panic!("{other:?} is no interaction a vector shows"),
     }
@@ -444,6 +509,26 @@ fn completing(input: &Json) -> Json {
     )
 }
 
+/// A `call/` case of `at_once`.
+fn at_once(input: &Json) -> Json {
+    let (delivered, _) = delivered_with(input, &[]);
+    let (inbox, read) = match received(&delivered) {
+        Ok(received) => received,
+        Err(expected) => return expected,
+    };
+    let markdown = delivered.markdown.as_deref().unwrap();
+    let seen = seen(delivered.seen.as_deref());
+    let answer = || -> Result<Json, Error> {
+        let buttons = delivered
+            .buttons
+            .iter()
+            .map(button)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(json!(inbox.at_once(&read, markdown, seen, &buttons)?))
+    };
+    outcome(answer())
+}
+
 /// A `call/` case of `refusal`.
 fn refusing(input: &Json) -> Json {
     let (delivered, taken) = delivered_with(input, &["code", "message"]);
@@ -464,6 +549,8 @@ struct Sync {
     since: Option<String>,
     wait_ms: u64,
     messages: Option<usize>,
+    #[serde(default)]
+    as_asked: bool,
 }
 
 /// The sync that begins at `since`, the first where it names none.
@@ -476,7 +563,15 @@ fn begun(since: Option<&str>) -> Syncing {
 /// A `call/` case of `sync`, or of `sync_joined` where `joined` says so.
 fn syncing(input: &Json, joined: bool) -> Json {
     let asked = Sync::deserialize(input).unwrap();
-    let mut syncing = begun(asked.since.as_deref()).wait(Duration::from_millis(asked.wait_ms));
+    let (begun, wait) = (
+        begun(asked.since.as_deref()),
+        Duration::from_millis(asked.wait_ms),
+    );
+    let mut syncing = if asked.as_asked {
+        begun.wait_as_asked(wait)
+    } else {
+        begun.wait(wait)
+    };
     if let Some(messages) = asked.messages {
         syncing = syncing.messages(messages);
     }
@@ -549,6 +644,7 @@ struct AnswerWritten {
     seen: Option<String>,
     #[serde(default)]
     buttons: Vec<Pressed>,
+    keys: Option<Vec<String>>,
 }
 
 /// The messages already written that `parts` names.
@@ -581,7 +677,19 @@ fn answering_written(input: &Json) -> Json {
             .iter()
             .map(button)
             .collect::<Result<Vec<_>, _>>()?;
-        let requests = target(asked.target)?.answer_written_with(&reply, &parts, seen, &buttons)?;
+        let target = target(asked.target)?;
+        let requests = match &asked.keys {
+            None => target.answer_written_with(&reply, &parts, seen, &buttons)?,
+            Some(keys) => {
+                assert_eq!(keys.len(), parts.len(), "each part has a key");
+                let keys: Vec<IdempotencyKey> = keys
+                    .iter()
+                    .map(|key| IdempotencyKey::new(key).unwrap())
+                    .collect();
+                let keyed: Vec<_> = parts.iter().copied().zip(&keys).collect();
+                target.answer_written_keyed(&reply, &keyed, seen, &buttons)?
+            }
+        };
         Ok(json!(requests.iter().map(written).collect::<Vec<_>>()))
     };
     outcome(answer())
@@ -609,6 +717,7 @@ struct Asked {
     #[serde(default)]
     headers: Vec<(String, String)>,
     answer: Option<String>,
+    own: Option<String>,
 }
 
 /// What the command a case names may press: the first that its sync gives,
@@ -637,7 +746,11 @@ fn pressing(input: &Json) -> Json {
             return Ok(written(&target.pressed_answer(&pressing)?));
         };
         let found = response(status, asked.headers, asked.answer);
-        let Some(press) = inbox.read_press(&target, &pressing, &found)? else {
+        let press = match &asked.own {
+            Some(own) => target.read_pressed(own, &pressing, &found)?,
+            None => inbox.read_press(&target, &pressing, &found)?,
+        };
+        let Some(press) = press else {
             return Ok(Json::Null);
         };
         let done = [Written::new("Done")];
@@ -653,6 +766,7 @@ fn pressing(input: &Json) -> Json {
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
         "callback" => Some(calling_back(input)),
+        "at_once" => Some(at_once(input)),
         "completed" => Some(completing(input)),
         "refusal" => Some(refusing(input)),
         "sync" => Some(syncing(input, false)),

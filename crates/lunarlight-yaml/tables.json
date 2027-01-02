@@ -7,6 +7,7 @@
     "refused",
     "plain"
   ],
+  "MOST_KEY_CHARS": 1024,
   "QUOTING": [
     "core",
     "yaml_1_1"

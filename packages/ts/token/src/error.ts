@@ -3,11 +3,15 @@
 import { CryptoError } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
+    explained as saidExplained,
     type Message,
-    type Said,
-    type Says,
+    refused as saidRefused,
     type Sentence,
+    type Says,
+    kindsOf,
     messageOf,
+    saysOf,
 } from '@nightworksio/lunarlight-said';
 
 import {
@@ -19,9 +23,9 @@ import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
-    TOTP_MOST_DIGITS,
-    TOTP_MOST_SECRET_BYTES,
-    TOTP_MOST_STEP,
+    MOST_TOTP_DIGITS,
+    MOST_TOTP_SECRET_BYTES,
+    MOST_TOTP_STEP,
 } from './bounds.ts';
 import * as messages from './messages.ts';
 
@@ -93,21 +97,21 @@ const SAID: Readonly<Record<Kind, (because?: Thrown) => Message>> = {
     bad_time: () => messages.unmadeBadTime(),
     bad_hash: () => messages.unmadeBadHash(),
     bad_digits: () =>
-        messages.unmadeBadDigits(FEWEST_DIGITS, MOST_DIGITS, TOTP_DIGITS, TOTP_MOST_DIGITS),
+        messages.unmadeBadDigits(FEWEST_DIGITS, MOST_DIGITS, TOTP_DIGITS, MOST_TOTP_DIGITS),
     bad_code: () => messages.unmadeBadCode(),
     bad_kept: () => messages.unmadeBadKept(),
-    bad_secret: () => messages.unmadeBadSecret(TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_SECRET_BYTES),
-    bad_step: () => messages.unmadeBadStep(TOTP_MOST_STEP),
+    bad_secret: () => messages.unmadeBadSecret(TOTP_FEWEST_SECRET_BYTES, MOST_TOTP_SECRET_BYTES),
+    bad_step: () => messages.unmadeBadStep(MOST_TOTP_STEP),
     bad_label: () => messages.unmadeBadLabel(MOST_SUBJECT_BYTES),
     crypto: (because) => (because === undefined ? messages.unmadeCrypto() : unsigned(because)),
     unrandom: (because) =>
         because === undefined
-            ? messages.unmadeUnrandom()
-            : messages.thrownUnrandom(String(because)),
+            ? saidRefused.unrandom()
+            : saidRefused.unrandomThrown(String(because)),
 };
 
 /** Every kind, in the order Rust declares them. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
 /** The kinds that refuse a presented token, which its holder is told of. */
 const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 10));
@@ -149,14 +153,12 @@ function explained(kind: Kind): readonly [what: Sentence, todo: Sentence] {
         case 'crypto':
             return [messages.explainedCryptoWhat(), messages.explainedCryptoTodo()];
         default:
-            return [messages.explainedUnrandomWhat(), messages.explainedUnrandomTodo()];
+            return [saidExplained.unrandom(), messages.explainedUnrandomTodo()];
     }
 }
 
 /** What `kind` means, as a sentence without its full stop. */
-export function says(kind: Kind): string {
-    return SAID[kind]().english;
-}
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Whether `kind` refuses a presented token, which its holder is told of, rather than the caller's
@@ -170,22 +172,12 @@ export function refused(kind: Kind): boolean {
  * Why a token is refused, or could not be made. It never holds the token, nor says which part of
  * a forged one was wrong beyond its kind.
  */
-export class TokenError extends Error implements Explain, Says {
+export class TokenError extends KindedError<Kind> implements Explain {
     override readonly name = 'TokenError';
-    /** What went wrong, the same in every language. */
-    readonly kind: Kind;
 
-    /** What it says in no language, what the host's means said private in it. */
-    readonly said: Said;
-    readonly #message: Message;
-
-    /** @internal */
+    /** @internal What the host's means said, `cause`, is private in what it says. */
     constructor(kind: Kind, cause?: Thrown) {
-        const message = SAID[kind](cause);
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
-        this.#message = message;
+        super(kind, SAID[kind](cause));
     }
 
     explain(code: Code): Problem {
@@ -193,7 +185,7 @@ export class TokenError extends Error implements Explain, Says {
         const means = refused(this.kind)
             ? messages.explainedRefusedMeans()
             : messages.explainedUnmade();
-        return Problem.saying(code, what, means, todo).withDetail(this.#message);
+        return Problem.saying(code, what, means, todo).withDetail(this.told);
     }
 }
 

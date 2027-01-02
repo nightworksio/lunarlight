@@ -23,8 +23,8 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Current, Kv};
 
 use super::{Kept, Session, Sessions, Started};
-use crate::kept::{self, CONTENDED, Record, TRIES};
-use crate::refused::SignInRefusal;
+use crate::kept::{self, CONTENDED, MOST_TRIES, Record};
+use crate::refused::SignInError;
 
 /// How long after a session was renewed a request that carries its old id
 /// ends the new one, by signing out or in: longer than the answer that hands
@@ -34,7 +34,7 @@ pub(super) const FOLLOWED: Duration = Duration::from_mins(5);
 
 /// How many renewals a sign-out follows. Each comes with a proof of who
 /// somebody is, or a change of their rights, so no browser comes near it.
-pub(super) const RENEWALS: usize = 32;
+pub(super) const MOST_RENEWALS: usize = 32;
 
 /// What stands where a session was that was begun again: the name of the
 /// record it is kept as, which is the SHA-256 of its id and opens nothing,
@@ -65,10 +65,9 @@ impl Mark {
     /// It, as the store keeps it: with the second it ends at under the name
     /// every record that ends has it, which the sweep reads.
     fn written(&self) -> String {
-        let expires = self.expires.to_string();
         New::Object(vec![
             ("next", New::String(&self.next)),
-            ("expires", New::Number(&expires)),
+            ("expires", New::from(self.expires)),
         ])
         .compact()
     }
@@ -85,9 +84,9 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where the session is kept no more, or
-    /// another request began it again; [`SignInRefusal::Unrandom`] where no
-    /// id could be drawn; and [`SignInRefusal::Store`] where the store did
+    /// [`SignInError::NoSession`] where the session is kept no more, or
+    /// another request began it again; [`SignInError::Unrandom`] where no
+    /// id could be drawn; and [`SignInError::Store`] where the store did
     /// not answer, or other requests wrote the session each time it was
     /// read.
     pub(super) async fn renewed<K, R>(
@@ -97,7 +96,7 @@ impl Sessions {
         session: &Session,
         epoch: i64,
         now: i64,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -114,7 +113,7 @@ impl Sessions {
         // Nobody was handed its id, so one that could not be removed opens
         // nothing either, and is left to the sweep.
         kept::remove(kv, &started.session.key).await?;
-        marked.and(Err(SignInRefusal::NoSession))
+        marked.and(Err(SignInError::NoSession))
     }
 
     /// The session kept at `key` ended, and where it was begun again the one
@@ -127,19 +126,19 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, or the
+    /// [`SignInError::Store`] where the store did not answer, or the
     /// session stands still: other requests wrote it each time it was read,
-    /// or it was begun again more than [`RENEWALS`] times.
+    /// or it was begun again more than [`MOST_RENEWALS`] times.
     pub(super) async fn ended_from<K>(
         &self,
         kv: &K,
         mut key: Vec<String>,
         at: Option<i64>,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
-        for _ in 0..=RENEWALS {
+        for _ in 0..=MOST_RENEWALS {
             let Some(mark) = removed_or_marked(kv, &key).await? else {
                 return Ok(());
             };
@@ -158,8 +157,8 @@ impl Sessions {
 /// A store that did not answer the write may have kept it, so it is asked
 /// what is there: with the mark in place the old id is ended, and taking the
 /// new session away would sign its person out.
-async fn marked<K: Kv + ?Sized>(kv: &K, key: &[String], mark: &str) -> Result<bool, SignInRefusal> {
-    for _ in 0..TRIES {
+async fn marked<K: Kv + ?Sized>(kv: &K, key: &[String], mark: &str) -> Result<bool, SignInError> {
+    for _ in 0..MOST_TRIES {
         let Some(stamped) = kept::read(kv, key).await? else {
             return Ok(false);
         };
@@ -184,8 +183,8 @@ async fn marked<K: Kv + ?Sized>(kv: &K, key: &[String], mark: &str) -> Result<bo
 async fn removed_or_marked<K: Kv + ?Sized>(
     kv: &K,
     key: &[String],
-) -> Result<Option<Mark>, SignInRefusal> {
-    for _ in 0..TRIES {
+) -> Result<Option<Mark>, SignInError> {
+    for _ in 0..MOST_TRIES {
         let Some(stamped) = kept::read(kv, key).await? else {
             return Ok(None);
         };

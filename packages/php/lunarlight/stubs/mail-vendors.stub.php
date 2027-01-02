@@ -20,6 +20,7 @@ namespace Lunarlight\Mail\Vendors {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use RuntimeException;
     use SensitiveParameter;
@@ -132,7 +133,7 @@ namespace Lunarlight\Mail\Vendors {
      * provider, and what of the answer is part of it. What the provider said leaves through
      * `answered()` alone, every credential withheld.
      */
-    final class VendorError extends RuntimeException implements Explain
+    final class VendorError extends RuntimeException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;

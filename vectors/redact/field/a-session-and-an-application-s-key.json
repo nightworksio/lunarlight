@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "field/a-session-and-an-application-s-key",
+  "input": {
+    "text": "SESSION_ID=9f2c1e7a5b3d4c6e APP_KEY=base64:abc= RAILS_MASTER_KEY=abc sid=abc pin=1234"
+  },
+  "expect": {
+    "ok": {
+      "text": "SESSION_ID=[REDACTED] APP_KEY=[REDACTED] RAILS_MASTER_KEY=[REDACTED] sid=[REDACTED] pin=1234",
+      "report": {
+        "key:session_id": 1,
+        "key:app_key": 1,
+        "key:_master_key": 1,
+        "key:sid": 1
+      }
+    }
+  }
+}

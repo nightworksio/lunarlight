@@ -5,7 +5,7 @@ as one command: `lunarlight-check <tier>`, each tier the one of the
 kit's reusable workflows by the same name, run as the kit runs it.
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]
 ```
 
 ## smoke
@@ -156,7 +156,41 @@ failure, for a release that is to be whole.
 where an id the catalog had there is neither a message nor listed as
 retired. The checkout has to hold that commit.
 
-It names each catalog a check of its own, and needs git alone.
+Where it reads more than one catalog, it holds them together too: an
+English text two of them say is put into each language one way. A
+catalog keeps a pair apart under `[apart]` where a language must say the
+two otherwise, with the reason; a pair that is said alike, or is of two
+Englishes, fails.
+
+It names each catalog a check of its own, and the catalogs together one
+more, and needs git alone.
+
+## cassettes
+
+```text
+lunarlight-check cassettes [--secret-from <variable>...] -- <directory>...
+```
+
+No secret of the job, and no credential in a header, in a recording a
+test replays: every `.cassette` and `.json` file git knows below each
+directory named after `--` is read as a `lunarlight-cassette` file, of
+16 MiB at most.
+
+The job hands the tier its secrets as variables, and names each with
+`--secret-from`, never its value. Each cassette is read whole through
+`lunarlight-redact`'s leak gate for the value of each, as it is written and
+as JSON, a URL, a form, XML, HTML, Base64, hexadecimal, quoted-printable
+and UTF-16 write one.
+
+Every header that carries a credential, as `lunarlight-http` knows them,
+holds it masked. A place names the file, the variable, the exchange and the
+header, and never a value.
+
+A variable named that holds nothing, or a value too long to look for,
+is a warning, as a job of a fork that is not handed the secret cannot
+look for it. A file that is no
+cassette fails. Each directory is a check of its own, and it needs git
+alone.
 
 ## install
 
@@ -219,6 +253,10 @@ commit in place of the release.
 It runs each as a branch's first push, and the mutants job as a GitLab
 merge request and a Forgejo pull request too.
 
+It runs them over the project's twins as well, each of which breaks one
+tier: that tier's job must fail with the one check meant, read from the
+report it writes, and the jobs of the tiers the twin passes must pass.
+
 ## Presets
 
 The configurations of the tools it runs, for a project to extend, are in
@@ -227,8 +265,24 @@ ask for, and a Renovate preset that pins every action by its commit, in
 `.forgejo/workflows/` too, and raises the command's version in a wrapper
 with each `check-v` release.
 
-They are no package: a project takes a file from the commit of
+From 0.1.0 each `check-v` release carries them as an npm package and a
+Composer package, `lunarlight-check-presets`, each with its SHA-256
+and an attestation of the run that packed it. A project installs one
+from the release's address, or takes a file from the commit of
 Lunarlight it pins, as the presets' README shows.
+
+## What it speaks
+
+The command says what it found, how it is written and why it could not run
+in English or in Dutch. The language is asked for outright: by `--language`,
+`en` or `nl`, or else by the variable `LUNARLIGHT_CHECK_LANGUAGE`. Where
+neither names one it is English, whatever the machine is set to. One it does
+not speak is refused.
+
+What a program reads is the same in both: the id of a check, its status, a
+finding's fingerprint, the exit code, and every tier and option. So is what a
+check shows beside its finding, such as what a tool wrote and the places it
+names, which is in the words it was written in.
 
 ## What it found
 
@@ -244,14 +298,43 @@ What a tier found is one `lunarlight-doctor` report:
   issue at `.gitlab-ci.yml`, since a check of the whole project points at
   no file.
 
+What a tool wrote is shown as its last `MOST_OUTPUT` characters, 8,192,
+from the start of a line, with every credential in it withheld by
+`lunarlight-redact`'s rules. The value of each of the job's variables
+whose name says it holds a credential, such as `API_TOKEN`, is withheld
+too, where it is eight characters or longer, in each way a text writes
+it.
+
+A tool's streams are read as it writes them, and only their ends are
+kept, with the first `MOST_ANSWER` bytes, 16 MiB, of what it answers on
+its standard output, for the check that reads it: a test that writes
+without end holds no more than that in memory.
+
+What a check's tool writes is told to the standard error as well, each
+line as it ends, with the same credentials withheld and no command of a
+CI's log in it. So a job that is killed leaves what ran in its log, and one
+that is killed for its silence is not silent while a tool writes.
+
+A tool is waited for until it ends. `--timeout <seconds>` ends each that
+has not by then, with the processes it started, and its check fails as one
+that had not ended, whatever it would have found.
+
+The lines on the standard output start no command of a CI's log, by
+`lunarlight_ci::inert`: no line starts a workflow command of GitHub
+Actions, Forgejo or Gitea, and no `##[`, `##vso[` or `##teamcity[` in a
+line is read as one by Azure Pipelines, `TeamCity` or GitHub's older
+form.
+
 It exits 1 where a check failed and 0 where none did, and 2 where it
 could not look, or could not write what it found: an argument it cannot
 read, a manifest it cannot read, or a summary or log it cannot write.
 
 It is a program above every layer of components, and names `ci`,
-`doctor` and `catalog`. Reaching the host is its purpose: it reads its arguments, its
-environment and the manifest, starts the tools, each with the PATH it
-was found on, and writes the summary and the log.
+`doctor`, `catalog`, `cassette`, `http`, `locale`, `redact`, `said` and
+`secret`. Reaching
+the host is its purpose: it reads its arguments, its environment, the
+manifest and the cassettes, starts the tools, each with the PATH it was
+found on, and writes the summary and the log.
 
 ## Lunarlight
 

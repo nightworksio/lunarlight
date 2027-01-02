@@ -17,6 +17,8 @@ mod received;
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use dial::Dial;
+#[cfg(feature = "egress")]
+pub(crate) use dial::listed;
 pub(crate) use errors::{
     FrameError, FrameFault, NotADial, NotADialKind, NotASocket, NotASocketKind, Opcode,
 };
@@ -25,6 +27,7 @@ pub(crate) use handshake::{Handshake, Place};
 pub(crate) use received::{Received, ReceivedKind};
 
 use crate::cases;
+use crate::identity::Classes;
 
 /// The most bytes of one message read where nothing says otherwise, as
 /// the crate reads them.
@@ -34,17 +37,17 @@ const MESSAGE: usize = lunarlight_socket::Handshake::MESSAGE;
 /// the extension, as `startup` says.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<FrameError>()
-        .class::<NotASocket>()
-        .class::<NotADial>()
-        .class::<Arrived>()
-        .class::<Frames>()
-        .class::<Frame>()
-        .class::<Close>()
-        .class::<Place>()
-        .class::<Handshake>()
-        .class::<Dial>()
-        .class::<Received>()
+        .identity_class::<FrameError>()
+        .identity_class::<NotASocket>()
+        .identity_class::<NotADial>()
+        .identity_class::<Arrived>()
+        .identity_class::<Frames>()
+        .identity_class::<Frame>()
+        .identity_class::<Close>()
+        .identity_class::<Place>()
+        .identity_class::<Handshake>()
+        .identity_class::<Dial>()
+        .identity_class::<Received>()
 }
 
 /// Registers the component's enums, whose cases are named as every

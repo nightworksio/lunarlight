@@ -1,0 +1,13 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/bytes-past-the-limit",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}]",
+    "limits": {
+      "bytes": 56
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

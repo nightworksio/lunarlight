@@ -7,14 +7,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
-use crate::Failure;
+use crate::STANDARD_TRIES;
+use crate::WorkError;
 use crate::engine::{Engine, LIFETIME};
 use crate::journal::{Journal, Work};
 use crate::stop::StopKind;
-use crate::tries::Tries;
 
 /// A journal that does each step's work and records nothing but the sleeps
 /// asked of it, none of which is over.
@@ -28,13 +28,17 @@ impl Journal for Forgetful {
         "s1"
     }
 
-    async fn record(&self, _: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, _: &str, work: Work) -> Result<Vec<u8>, StopError> {
         Ok(work.done().await)
     }
 
-    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn sleep(
+        &self,
+        step: &str,
+        wait: Duration,
+    ) -> impl Future<Output = Result<(), StopError>> + Send {
         self.slept.lock().unwrap().push((step.to_owned(), wait));
-        std::future::ready(Err(Stop::asleep(SystemTime::UNIX_EPOCH)))
+        std::future::ready(Err(StopError::asleep(SystemTime::UNIX_EPOCH)))
     }
 }
 
@@ -53,9 +57,9 @@ fn seeing(seen: &Arc<Mutex<Vec<String>>>) -> Workflow<String, impl Body<String> 
         let seen = Arc::clone(&seen);
         async move {
             let kept: String = steps
-                .run("see", Tries::ONCE, move |_| {
+                .run("see", STANDARD_TRIES.once(), move |_| {
                     let input = input.clone();
-                    async move { Ok::<String, Failure>(input) }
+                    async move { Ok::<String, WorkError>(input) }
                 })
                 .await?;
             seen.lock().unwrap().push(kept);
@@ -158,7 +162,7 @@ fn a_second_workflow_of_one_name_is_refused() {
 fn an_instance_is_started_through_its_flow_once_under_its_id() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -191,7 +195,7 @@ impl Record for Unwritable {
 fn an_input_that_cannot_be_written_starts_nothing() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,

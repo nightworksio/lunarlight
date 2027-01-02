@@ -6,8 +6,8 @@ import {
     type Captures,
     Glob,
     Limits,
-    MOST_SLOT,
     Options,
+    SLOT,
     type Wildcard,
 } from '../src/index.ts';
 
@@ -223,7 +223,7 @@ test('a slot takes no more than its bound, in bytes of UTF-8', () => {
     expect(taken(after, 'ab/cd')).toEqual([['{s}', 'cd']]);
     expect(after.captures('ab/cde')).toBeUndefined();
     const longest = Glob.with('{s}.txt', slots());
-    const name = 'a'.repeat(MOST_SLOT);
+    const name = 'a'.repeat(SLOT);
     expect(longest.matches(`${name}.txt`)).toBe(true);
     expect(longest.matches(`${name}a.txt`)).toBe(false);
     const shorter = Glob.with('a{s}', slots().limits(new Limits().slot(0)));
@@ -299,7 +299,7 @@ test('a word takes the whole run up to white space, a slash or the end', () => {
         ['*', 'b'],
     ]);
     // It is a slot to what is captured, never asked, and of any length.
-    const long = 'x'.repeat(MOST_SLOT * 4);
+    const long = 'x'.repeat(SLOT * 4);
     const word = Glob.with('{w:word}', slots());
     const asked: string[] = [];
     const captured = word.capturesWith(long, ({ name: slot }) => {
@@ -319,7 +319,7 @@ test('a word takes the whole run up to white space, a slash or the end', () => {
 test('a word is walked in time in proportion to the path, where a slot is not', () => {
     const options = slots()
         .segments(false)
-        .limits(new Limits().slot(MOST_SLOT * 64));
+        .limits(new Limits().slot(SLOT * 64));
     const words = Glob.with('*{a:word}*{b:word}*{c:word}', options);
     const asked = Glob.with('*{a}*{b}*{c}', options);
     // The glob's places, the end among them: three stars and three words.
@@ -352,8 +352,8 @@ test('every short glob of words captures what trying every split finds first', (
     const paths = textsOf(['a', ' ', '/'], 4);
     let found = 0;
     for (const [options, read] of [
-        [new Options(), { deep: true, segments: true, slot: MOST_SLOT }],
-        [new Options().segments(false), { deep: true, segments: false, slot: MOST_SLOT }],
+        [new Options(), { deep: true, segments: true, slot: SLOT }],
+        [new Options().segments(false), { deep: true, segments: false, slot: SLOT }],
     ] as const) {
         for (const pieced of globs) {
             const glob = Glob.with(pieced.join(''), options.slots(true));
@@ -497,9 +497,9 @@ test('every short glob captures what trying every split finds first', () => {
     const paths = textsOf(['a', 'b', '/'], 4);
     let found = 0;
     for (const [options, read] of [
-        [new Options(), { deep: true, segments: true, slot: MOST_SLOT }],
-        [new Options().deep(false), { deep: false, segments: true, slot: MOST_SLOT }],
-        [new Options().segments(false), { deep: true, segments: false, slot: MOST_SLOT }],
+        [new Options(), { deep: true, segments: true, slot: SLOT }],
+        [new Options().deep(false), { deep: false, segments: true, slot: SLOT }],
+        [new Options().segments(false), { deep: true, segments: false, slot: SLOT }],
         [new Options().limits(new Limits().slot(1)), { deep: true, segments: true, slot: 1 }],
     ] as const) {
         for (const pieced of globs) {

@@ -127,7 +127,7 @@ class StatedTest {
         Request signed =
                 NOTE.header(
                         "Authorization",
-                        SecretText.of(Secret.of("tulip-window-9").named("API_TOKEN")));
+                        SecretText.of(Secret.named("API_TOKEN", "tulip-window-9")));
         try (Recorder recorder =
                 new Recorder(slow, Recording.STANDARD.timing().naming(), clock)) {
             recorder.send(signed);
@@ -180,6 +180,7 @@ class StatedTest {
             tracer.begin("second", SpanKind.INTERNAL).close();
             assertEquals(1, tracer.pending());
             assertEquals(1, tracer.counts().dropped());
+            assertFalse(tracer.due(), "none has waited yet");
             clock.now = clock.now.plusSeconds(3);
             assertTrue(tracer.due());
             String body = new String(tracer.take().body(), StandardCharsets.UTF_8);
@@ -188,6 +189,49 @@ class StatedTest {
             }
             assertFalse(body.contains("left"), body);
             assertNull(tracer.take());
+        }
+    }
+
+    private static String ended(Instant began, Instant ended) {
+        Standing clock = new Standing();
+        clock.now = began;
+        try (Redactor redactor = new Redactor(Rules.STANDARD);
+                Endpoint endpoint =
+                        Endpoint.json(SecretText.of("https://collector.example/v1/traces"));
+                Tracer tracer =
+                        new Tracer("shop", endpoint, redactor, Options.STANDARD.clock(clock))) {
+            Span span = tracer.begin("work", SpanKind.INTERNAL);
+            clock.now = ended;
+            span.end();
+            String body = new String(tracer.take().body(), StandardCharsets.UTF_8);
+            return body.replaceAll("(?s).*\"endTimeUnixNano\":\"(\\d+)\".*", "$1");
+        }
+    }
+
+    @Test
+    void aSpanLastsAsLongAsItsClockWentOn() {
+        Instant began = Instant.ofEpochSecond(1_797_238_800);
+        assertEquals("1797238800000000001", ended(began, began.plusNanos(1)));
+        assertEquals("1797238800000000000", ended(began, began.minusSeconds(5)));
+        // The last whole second of the longest it is told, and then that length for any longer.
+        assertEquals("11020610836000000000", ended(began, began.plusSeconds(9_223_372_036L)));
+        assertEquals("11020610836854775807", ended(began, Instant.MAX));
+    }
+
+    @Test
+    void aClockTheEngineDoesNotHoldIsRefused() {
+        Standing clock = new Standing();
+        try (Redactor redactor = new Redactor(Rules.STANDARD);
+                Endpoint endpoint =
+                        Endpoint.json(SecretText.of("https://collector.example/v1/traces"));
+                Tracer tracer =
+                        new Tracer("shop", endpoint, redactor, Options.STANDARD.clock(clock))) {
+            clock.now = Instant.MAX;
+            LunarlightException refused =
+                    assertThrows(
+                            LunarlightException.class,
+                            () -> tracer.begin("work", SpanKind.INTERNAL));
+            assertEquals(LunarlightException.REQUEST, refused.kind());
         }
     }
 

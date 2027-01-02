@@ -1,0 +1,44 @@
+{
+  "component": "socket",
+  "case": "session/what-was-received-is-kept-where-it-is-closed-before-it-is-answered",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "890170"
+      },
+      {
+        "step": null
+      },
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      null,
+      {
+        "written": "8a8137fa213d47888237fa213d3412"
+      },
+      {
+        "heard": null
+      },
+      {
+        "closed": 1000
+      }
+    ]
+  }
+}

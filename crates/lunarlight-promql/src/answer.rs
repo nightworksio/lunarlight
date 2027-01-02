@@ -6,7 +6,11 @@ use crate::labels::Labels;
 use crate::samples::{Sample, Series};
 
 /// The answer to a query.
+///
+/// Open to the fields an answer may gain, an exemplar or a flag that it is
+/// partial, so a caller reads one and never builds or matches it whole.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Answer {
     /// What was asked for.
     pub value: Value,

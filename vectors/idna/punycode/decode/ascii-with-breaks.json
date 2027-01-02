@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/ascii-with-breaks",
+  "input": {
+    "text": "-> $1.00 <--"
+  },
+  "expect": {
+    "ok": "-> $1.00 <-"
+  }
+}

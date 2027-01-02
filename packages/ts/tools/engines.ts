@@ -1,15 +1,16 @@
 // How the wasm build answers the vectors of each engine it carries. The build is described here as
 // what its glue exports, so that what crosses into it is checked by the compiler, and everything is
 // plain data, so the same answers run in Node and in workerd.
-import { joined, lossy, lower } from '../bytes/src/index.ts';
+import { joined, lossy, lower } from '../shared/src/index.ts';
 import { described, nest, nesting, repeat, repeated } from './nesting.ts';
 import { type Answer, type Fields, type Places, fields, list, optional, text } from './vectors.ts';
 
 /** A redactor of the module. Each answer is JSON. */
 interface Redactor {
     text(text: string): string;
-    taken(text: string): string;
+    taken(text: string): string[];
     scan(text: string): string;
+    leftOut(): string;
     value(value: string): string;
     stream(longestLine?: number): {
         push(piece: Uint8Array): Uint8Array;
@@ -49,11 +50,27 @@ interface Verified {
     proven(): string;
 }
 
+/** What the module asks of a store, as JSON, and how it goes on once it is answered. */
+interface Question {
+    asks(): string;
+    answer(answer: string): Question | undefined;
+}
+
+/**
+ * An ID token the module checked. A build with `webhook-id-token` makes it the delivery it is taken
+ * once as.
+ */
+interface IdToken {
+    id(): string;
+    verified?(): Verified;
+}
+
 /**
  * What the glue of the module exports, of the engines it was built with. Every credential a call
  * takes is handed beside its request, which names it by its place.
  */
 export interface Engines {
+    readonly versions?: () => string;
     readonly Redactor?: new (rules: string, values: string[], names: Names) => Redactor;
     readonly Learned?: new (
         rules: string,
@@ -63,26 +80,22 @@ export interface Engines {
     ) => Learned;
     readonly Gate?: new (values: string[]) => { finds(text: Uint8Array): boolean };
     readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
-    readonly spellings?: (value: string, eitherCase: boolean) => string;
+    readonly spellings?: (value: string, name: undefined, eitherCase: boolean) => string[];
     readonly holdsKey?: (keys: string, name: string) => boolean;
     readonly isReference?: (name: Uint8Array) => boolean;
     readonly detect?: (bytes: Uint8Array) => string | undefined;
     readonly readStatements?: (bytes: Uint8Array, options: string) => string;
     readonly verify?: (request: string, body: Uint8Array, secrets: string[]) => Verified;
     readonly verifyToken?: (request: string, secrets: string[]) => Verified;
-    readonly checkIdToken?: (request: string, secrets: string[]) => { verified(): Verified };
-    readonly screenIdToken?: (request: string, secrets: string[]) => string;
-    readonly checkBotFramework?: (request: string, secrets: string[]) => { verified(): Verified };
+    readonly openidCheck?: (request: string, secrets: string[]) => IdToken;
+    readonly openidScreen?: (request: string, secrets: string[]) => string;
+    readonly checkBotFramework?: (request: string, secrets: string[]) => IdToken;
     readonly botFrameworkEndorsement?: (jwks: string, channel: string) => string;
-    readonly once?: (
-        verified: Verified,
-        seen: { insert(id: string): Promise<boolean> },
-        until: string,
-    ) => Promise<Verified>;
+    readonly once?: (verified: Verified, until: number) => Question | undefined;
 }
 
 /** The engines whose vectors the module answers. */
-export const ENGINES = ['redact', 'statement', 'webhook'] as const;
+export const ENGINES = ['openid', 'redact', 'statement', 'webhook'] as const;
 
 /** An engine of the module. */
 export type Engine = (typeof ENGINES)[number];
@@ -90,6 +103,7 @@ export type Engine = (typeof ENGINES)[number];
 /** What `engines` answers for the vectors of `engine`. */
 export function answering(engine: Engine, engines: Engines): Answer {
     const answers: Record<Engine, (input: Fields) => unknown> = {
+        openid: (input) => accepted(engines, input),
         redact: (input) => redact(engines, input),
         statement: (input) => statement(engines, input),
         webhook: (input) => webhook(engines, input),
@@ -99,10 +113,10 @@ export function answering(engine: Engine, engines: Engines): Answer {
 
 /**
  * The places a refusal of the module names beside its kind, as the vectors of `engine` expect them:
- * for webhook, which time is refused, which the module says in its error's `detail`.
+ * for openid and webhook, which time is refused, which the module says in its error's `detail`.
  */
 export function placesOf(engine: Engine): Places {
-    if (engine !== 'webhook') {
+    if (engine !== 'openid' && engine !== 'webhook') {
         return () => ({});
     }
     return (error) => {
@@ -119,6 +133,19 @@ function present<T>(exported: T | undefined): T {
     return exported;
 }
 
+/**
+ * The milliseconds since 1970 of the time a vector writes in RFC 3339, cut down to whole ones, as a
+ * `Date` reads it.
+ */
+function millis(written: unknown): number {
+    return new Date(text(written)).getTime();
+}
+
+/** The time a vector writes in RFC 3339, as JSON hands an instant to the module. */
+function instant(written: unknown): { readonly milliseconds: number } {
+    return { milliseconds: millis(written) };
+}
+
 function json(answer: string): unknown {
     return JSON.parse(answer);
 }
@@ -127,7 +154,10 @@ function redact(engines: Engines, input: Fields): unknown {
     if ('spell' in input) {
         const value = text(fields(input, ['spell'])['spell']);
         const spelled = present(engines.spellings);
-        return { spellings: json(spelled(value, false)), either_case: json(spelled(value, true)) };
+        return {
+            spellings: spelled(value, undefined, false),
+            either_case: spelled(value, undefined, true),
+        };
     }
     if ('reference' in input) {
         const name = text(fields(input, ['reference'])['reference']);
@@ -158,9 +188,13 @@ function redact(engines: Engines, input: Fields): unknown {
         'pieces',
         'longest_line',
         'lines',
+        'left_out',
     ]);
     const Made = present(engines.Redactor);
     const redactor = new Made(...ruled(input['rules']));
+    if ('left_out' in input) {
+        return json(redactor.leftOut());
+    }
     if ('value' in input) {
         return json(redactor.value(JSON.stringify(input['value'])));
     }
@@ -181,7 +215,7 @@ function redact(engines: Engines, input: Fields): unknown {
     if ('taken' in input) {
         const given = text(input['taken']);
         const { text: redacted } = json(redactor.text(given)) as { text: string };
-        return { text: redacted, taken: json(redactor.taken(given)) };
+        return { text: redacted, taken: redactor.taken(given) };
     }
     if ('scan' in input) {
         return json(redactor.scan(text(input['scan'])));
@@ -209,7 +243,7 @@ function secretOf(given: unknown): {
     return {
         value: text(value),
         name: optional(name),
-        expires: expires === undefined ? undefined : new Date(text(expires)).getTime(),
+        expires: expires === undefined ? undefined : millis(expires),
     };
 }
 
@@ -223,11 +257,21 @@ function ruled(given: unknown): [string, string[], Names] {
     const values: string[] = [];
     const names: Names = [];
     if (rules['known'] !== undefined) {
-        rules['known'] = list(rules['known']).map((known) => {
-            const { value, name } = secretOf(known);
+        const plain: number[] = [];
+        const replaced: { text: string; known: number[] }[] = [];
+        for (const known of list(rules['known'])) {
+            const { replacement, ...secret } = fields(known, ['value', 'name', 'replacement']);
+            const { value, name } = secretOf(secret);
             names.push(name);
-            return values.push(value) - 1;
-        });
+            const place = values.push(value) - 1;
+            if (replacement === undefined) {
+                plain.push(place);
+            } else {
+                replaced.push({ text: text(replacement), known: [place] });
+            }
+        }
+        rules['known'] = plain;
+        rules['replaced'] = replaced;
     }
     if (rules['handed'] !== undefined) {
         rules['handed'] = list(rules['handed']).map((value) => {
@@ -258,9 +302,13 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
     ]);
     const [written, values, names] = ruled(rules);
     let learned = new Made(written, shortest as number, values, names);
-    const clock = timed === undefined ? undefined : { at: new Date(text(timed)) };
+    // A `timed` of `system` is the clock of the host, which the package hands over by itself.
+    const isSystem = timed === 'system';
+    const clock = timed === undefined || isSystem ? undefined : { at: new Date(text(timed)) };
     if (clock !== undefined) {
         learned = learned.timed({ now: () => clock.at });
+    } else if (isSystem) {
+        learned = learned.timed({ now: () => new Date() });
     }
     if (many !== undefined) {
         learned = learned.crowdedPast(many as number);
@@ -284,7 +332,7 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
             }
             case 'keep_until': {
                 const { value, name } = secretOf(held);
-                learned.keepUntil(value, name, new Date(text(fields(held)['expires'])).getTime());
+                learned.keepUntil(value, name, millis(fields(held)['expires']));
                 return null;
             }
             case 'sent': {
@@ -307,6 +355,11 @@ function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown
             case 'at':
                 if (clock === undefined) {
                     throw new TypeError('a clock is set where there is none');
+                }
+                if (held === null) {
+                    // Past the last instant there is, and read once.
+                    clock.at = new Date(8_640_000_000_000_000);
+                    return learned.crowded() ?? null;
                 }
                 clock.at = new Date(text(held));
                 return null;
@@ -420,7 +473,7 @@ function refusal(readStatements: (bytes: Uint8Array, options: string) => string,
     return null;
 }
 
-async function webhook(engines: Engines, input: Fields): Promise<unknown> {
+function webhook(engines: Engines, input: Fields): unknown {
     const { openid, id_token, bot_framework, endorsement, seen, body, body_base64, now, ...rest } =
         fields(input, [
             'vendor',
@@ -450,38 +503,48 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
     const secrets: string[] = [];
     const headers = carried(rest['headers'], secrets);
     if (id_token !== undefined) {
-        verified = idToken(engines, fields(id_token), now, secrets);
+        verified = presented(idToken(engines, fields(id_token), now, secrets));
     } else if (bot_framework !== undefined) {
-        const request = JSON.stringify({ ...fields(bot_framework), headers, now });
-        verified = present(engines.checkBotFramework)(request, secrets).verified();
+        const request = JSON.stringify({
+            ...fields(bot_framework),
+            headers,
+            now: instant(now),
+        });
+        verified = presented(present(engines.checkBotFramework)(request, secrets));
     } else if (openid === undefined) {
         const bytes =
             body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
         const keys = rest['keys'] === undefined ? undefined : keyed(rest['keys'], secrets);
-        const request = JSON.stringify({ ...rest, headers, keys, now });
+        const request = JSON.stringify({ ...rest, headers, keys, now: instant(now) });
         verified = present(engines.verify)(request, bytes, secrets);
     } else {
-        const request = JSON.stringify({ headers, now, ...fields(openid) });
+        const request = JSON.stringify({ headers, now: instant(now), ...fields(openid) });
         verified = present(engines.verifyToken)(request, secrets);
     }
     if (seen === undefined) {
         return proven(verified);
     }
     const held = list(seen);
-    const kept = await present(engines.once)(
-        verified,
-        { insert: (id) => Promise.resolve(!held.includes(id)) },
-        text(now),
-    );
-    return proven(kept);
+    let question = present(engines.once)(verified, millis(now));
+    while (question !== undefined) {
+        const { id } = json(question.asks()) as { readonly id: unknown };
+        question = question.answer(JSON.stringify({ ok: !held.includes(id) }));
+    }
+    return proven(verified);
+}
+
+/** The id of the ID token a vector of openid presents, which the engine accepts. */
+function accepted(engines: Engines, input: Fields): unknown {
+    const { now, ...given } = fields(input);
+    return { id: idToken(engines, given, now, []).id() };
 }
 
 /**
- * What the engine verifies of the ID token `given` asks of, as of `now`, its credentials lent to
+ * What the engine checks of the ID token `given` asks of, as of `now`, its credentials lent to
  * `secrets`: screened first, with no key, where the input asks, and refused by the screen where it
  * would be.
  */
-function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[]): Verified {
+function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[]): IdToken {
     const { screen, jwks, ...asked } = given;
     const rules: Record<string, unknown> = { ...asked };
     for (const field of ['token', 'nonce', 'access_token', 'code']) {
@@ -490,10 +553,21 @@ function idToken(engines: Engines, given: Fields, now: unknown, secrets: string[
         }
     }
     if (screen === true) {
-        present(engines.screenIdToken)(JSON.stringify({ ...rules, now }), secrets);
+        present(engines.openidScreen)(JSON.stringify({ ...rules, now: instant(now) }), secrets);
     }
-    const request = JSON.stringify({ ...rules, jwks, now });
-    return present(engines.checkIdToken)(request, secrets).verified();
+    const request = JSON.stringify({ ...rules, jwks, now: instant(now) });
+    return present(engines.openidCheck)(request, secrets);
+}
+
+/**
+ * `token` as the delivery it is taken once as, which a build has where it carries
+ * `webhook-id-token`. It is asked of the token, whose method reads it.
+ */
+function presented(token: IdToken): Verified {
+    if (token.verified === undefined) {
+        throw new TypeError('the module was built without webhook-id-token');
+    }
+    return token.verified();
 }
 
 /** The place of the text `value` in `secrets`, to which it is added. */
@@ -532,11 +606,8 @@ function keyed(keys: unknown, secrets: string[]): unknown {
     });
 }
 
-/** What a vector says was proven: the proof and the id, and not until when. */
+/** What a vector says was proven: how, of what and by which key, and not until when. */
 function proven(verified: Verified): unknown {
-    const { proof, id } = json(verified.proven()) as {
-        readonly proof: unknown;
-        readonly id: unknown;
-    };
-    return { proof, id };
+    const { proof, id, key, digest } = json(verified.proven()) as Readonly<Record<string, unknown>>;
+    return { proof, id, key, digest };
 }

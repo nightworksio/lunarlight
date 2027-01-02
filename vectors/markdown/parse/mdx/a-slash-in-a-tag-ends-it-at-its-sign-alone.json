@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-slash-in-a-tag-ends-it-at-its-sign-alone",
+  "input": {
+    "text": "export const T = <p /* a */ b>\n\ntext</p>\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..48",
+        "  mdxjsEsm 0..40",
+        "  paragraph 42..47",
+        "    text 42..47"
+      ]
+    }
+  }
+}

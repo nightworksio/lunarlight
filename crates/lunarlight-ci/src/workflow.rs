@@ -17,27 +17,30 @@
 //!
 //! What it is for is a check over a repository's workflows, such as
 //! whether each action is pinned to a full commit: every `uses:` is read
-//! by [`Uses::read`], and keeps the line it is on, for a finding to name.
+//! by [`Uses::read`], and keeps the line it is on, for a finding to name,
+//! and so does every [`Image`] a job runs in or beside it.
 //! A composite action's metadata file, `action.yml`, runs steps as a job
 //! does, and [`ActionFile`] reads it the same way.
 
+mod images;
+mod settings;
 mod uses;
 mod values;
 
 use lunarlight_lines::{Ends, Lines};
-use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Style, Value};
+use lunarlight_yaml::{Key, Mapping, MergeKeys, Node, Options, Style, Value};
 
 use crate::messages;
-
-/// The bounds a workflow is read within, which `yaml` holds it to.
-pub use lunarlight_yaml::Options;
+pub use images::{Image, Service, Services};
+pub use settings::{Defaults, Environment, Handed, RunsOn};
 pub use uses::{Action, Docker, Local, Uses, UsesError, UsesKind};
 pub use values::{Entry, Values};
 
 /// A workflow, as read.
 ///
 /// ```
-/// use lunarlight_ci::workflow::{Options, Workflow};
+/// use lunarlight_ci::workflow::Workflow;
+/// use lunarlight_yaml::Options;
 ///
 /// let text = "on: [push]\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n";
 /// let workflow = Workflow::read(text, &Options::new())?;
@@ -52,6 +55,7 @@ pub struct Workflow {
     triggers: Vec<Trigger>,
     permissions: Option<Permissions>,
     env: Option<Values>,
+    defaults: Option<Defaults>,
     jobs: Vec<Job>,
 }
 
@@ -89,6 +93,7 @@ impl Workflow {
                 .map_or(Ok(Vec::new()), |on| reading.triggers(on))?,
             permissions: reading.permissions(top.get("permissions"))?,
             env: reading.values(top.get("env"))?,
+            defaults: reading.defaults(top.get("defaults"))?,
             jobs,
         })
     }
@@ -115,6 +120,12 @@ impl Workflow {
     #[must_use]
     pub const fn env(&self) -> Option<&Values> {
         self.env.as_ref()
+    }
+
+    /// Its `defaults.run`, which each job's own goes before.
+    #[must_use]
+    pub const fn defaults(&self) -> Option<&Defaults> {
+        self.defaults.as_ref()
     }
 
     /// Its jobs, in the order they are written.
@@ -235,7 +246,14 @@ pub struct Job {
     needs: Vec<String>,
     permissions: Option<Permissions>,
     env: Option<Values>,
+    defaults: Option<Defaults>,
+    runs_on: Option<RunsOn>,
+    environment: Option<Environment>,
+    container: Option<Image>,
+    services: Option<Services>,
     uses: Option<Used>,
+    with: Option<Values>,
+    handed: Option<Handed>,
     steps: Vec<Step>,
 }
 
@@ -282,10 +300,52 @@ impl Job {
         self.env.as_ref()
     }
 
+    /// Its own `defaults.run`, which go before the workflow's.
+    #[must_use]
+    pub const fn defaults(&self) -> Option<&Defaults> {
+        self.defaults.as_ref()
+    }
+
+    /// The runner it asks for; none where it calls a reusable workflow.
+    #[must_use]
+    pub const fn runs_on(&self) -> Option<&RunsOn> {
+        self.runs_on.as_ref()
+    }
+
+    /// The environment it deploys to, where it names one.
+    #[must_use]
+    pub const fn environment(&self) -> Option<&Environment> {
+        self.environment.as_ref()
+    }
+
+    /// The image of the container its steps run in, where they run in one.
+    #[must_use]
+    pub const fn container(&self) -> Option<&Image> {
+        self.container.as_ref()
+    }
+
+    /// The containers that run beside it, where it names some.
+    #[must_use]
+    pub const fn services(&self) -> Option<&Services> {
+        self.services.as_ref()
+    }
+
     /// The reusable workflow it calls, where it calls one.
     #[must_use]
     pub const fn uses(&self) -> Option<&Used> {
         self.uses.as_ref()
+    }
+
+    /// Its `with`: the inputs of the reusable workflow it calls.
+    #[must_use]
+    pub const fn with(&self) -> Option<&Values> {
+        self.with.as_ref()
+    }
+
+    /// Its `secrets`: those it hands the reusable workflow it calls.
+    #[must_use]
+    pub const fn secrets(&self) -> Option<&Handed> {
+        self.handed.as_ref()
     }
 
     /// Its steps, in order.
@@ -384,8 +444,8 @@ impl Step {
     }
 
     /// The shell its `run` runs in, as written. A step without one runs in
-    /// its job's or its workflow's `defaults.run`, or else in the runner's
-    /// own default, which this reader does not read.
+    /// that of its job's [`defaults`](Job::defaults), its workflow's, or else
+    /// the runner's own.
     #[must_use]
     pub fn shell(&self) -> Option<&str> {
         self.shell.as_deref()
@@ -438,14 +498,15 @@ impl Used {
 }
 
 /// An action's metadata file, `action.yml`: its name, what it runs on, and
-/// for a composite action, its steps.
+/// for a composite action its steps, or for a container action its image.
 ///
 /// A composite action runs its steps as a job does, so every `uses:` of
 /// one is as much the repository's as a workflow's, and a pin check reads
 /// both.
 ///
 /// ```
-/// use lunarlight_ci::workflow::{ActionFile, Options};
+/// use lunarlight_ci::workflow::ActionFile;
+/// use lunarlight_yaml::Options;
 ///
 /// let text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n";
 /// let action = ActionFile::read(text, &Options::new())?;
@@ -458,6 +519,7 @@ impl Used {
 pub struct ActionFile {
     name: Option<String>,
     using: Option<String>,
+    image: Option<Image>,
     steps: Vec<Step>,
 }
 
@@ -480,6 +542,10 @@ impl ActionFile {
         Ok(Self {
             name: reading.text(top.get("name"))?,
             using: reading.text(runs.get("using"))?,
+            image: runs
+                .get("image")
+                .map(|image| reading.built(image))
+                .transpose()?,
             steps: reading.steps(runs.get("steps"))?,
         })
     }
@@ -495,6 +561,13 @@ impl ActionFile {
     #[must_use]
     pub fn using(&self) -> Option<&str> {
         self.using.as_deref()
+    }
+
+    /// The image it runs, or the file it builds one from: a container
+    /// action's.
+    #[must_use]
+    pub const fn image(&self) -> Option<&Image> {
+        self.image.as_ref()
     }
 
     /// Its steps, in order: a composite action's.
@@ -730,7 +803,22 @@ impl Reading<'_> {
                 .map_or(Ok(Vec::new()), |needs| self.texts(needs))?,
             permissions: self.permissions(job.get("permissions"))?,
             env: self.values(job.get("env"))?,
+            defaults: self.defaults(job.get("defaults"))?,
+            runs_on: job.get("runs-on").map(|on| self.runs_on(on)).transpose()?,
+            environment: job
+                .get("environment")
+                .map(|environment| self.environment(environment))
+                .transpose()?,
+            container: job
+                .get("container")
+                .map_or(Ok(None), |container| self.image(container))?,
+            services: job
+                .get("services")
+                .map(|services| self.services(services))
+                .transpose()?,
             uses: self.used(job.get("uses"))?,
+            with: self.values(job.get("with"))?,
+            handed: self.handed(job.get("secrets"))?,
             steps,
         })
     }
@@ -786,7 +874,8 @@ pub enum WorkflowKind {
     /// is not in the shape a runner takes: `steps` that are no list,
     /// a `uses` that is no text, a permission that is not `read`, `write`
     /// or `none`, an `env` or a `with` that is neither a mapping of
-    /// scalars nor an expression, a `shell` written as nothing.
+    /// scalars nor an expression, a `shell` written as nothing, a container
+    /// without an `image`.
     Shape,
 }
 

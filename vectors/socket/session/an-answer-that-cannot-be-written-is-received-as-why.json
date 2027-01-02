@@ -1,0 +1,50 @@
+{
+  "component": "socket",
+  "case": "session/an-answer-that-cannot-be-written-is-received-as-why",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "890170810a7374696c6c2072656164"
+      },
+      {
+        "step": null
+      },
+      {
+        "unwritable": "the connection was reset"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "more"
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "error": "the connection was reset"
+      },
+      {
+        "error": "the connection was reset"
+      },
+      {
+        "text": "still read"
+      },
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      true
+    ]
+  }
+}

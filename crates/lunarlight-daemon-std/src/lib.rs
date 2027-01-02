@@ -1,14 +1,15 @@
-//! Layer 3, edges: a program kept running by the manager of this machine:
-//! `lunarlight-daemon`'s port over `systemctl`, `launchctl` and `schtasks`,
-//! and which of them this machine has.
+//! Layer 3, edges, adapter: a program kept running by the manager of this
+//! machine: `lunarlight-daemon`'s port over `systemctl`, `launchctl` and
+//! `schtasks`, and which of them this machine has.
 //!
 //! - [`installer`] is what installs, asks after and removes a program here,
 //!   for one owner and one [`Scope`](lunarlight_daemon::Scope): it finds the
 //!   manager and the directory it reads.
-//! - [`Programs`] is the `Commands` port: it runs the manager's program with
-//!   each argument as it is and through no shell, with what it is to read, and
-//!   ends one that takes too long.
-//! - [`NoManager`] is why there is none.
+//! - [`StdCommands`] is the `Commands` port: it runs the manager's program with
+//!   each argument as it is and through no shell, with what it is to read, on
+//!   a thread of its own, and ends one that takes too long.
+//! - [`ManagerError`] is why there is none. With the `problem` feature, which is off
+//!   by default, it explains itself as a `lunarlight_problem::Problem`.
 //!
 //! ```no_run
 //! use lunarlight_clock::Timer;
@@ -51,9 +52,10 @@
 //! No run shows that a program starts with the machine or the sign-in, which
 //! takes one.
 //!
-//! The work is done on the thread that calls it, so a program on an async
-//! runtime calls it from a thread for blocking work: a manager may take a
-//! minute to stop a program.
+//! The manager's program is run, and waited for, on a thread of its own that
+//! starts when the future is first polled: a manager may take a minute to stop
+//! a program, and no thread of an async runtime sleeps through it. A future
+//! made and dropped runs nothing.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -64,10 +66,12 @@ mod host;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
+#[cfg(feature = "problem")]
+mod problem;
 mod programs;
 
-pub use host::{NoManager, installer};
-pub use programs::Programs;
+pub use host::{ManagerError, installer};
+pub use programs::StdCommands;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a

@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 
@@ -15,8 +15,8 @@ fn rfc() -> Totp {
         .unwrap()
 }
 
-fn at(second: i64) -> FakeClock {
-    FakeClock::at(Timestamp::from_second(second).unwrap())
+fn at(second: i64) -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(second).unwrap())
 }
 
 #[test]
@@ -133,13 +133,13 @@ fn a_secret_that_is_not_base32_of_its_bytes_is_refused() {
             "{text}"
         );
     }
-    for bytes in [TOTP_FEWEST_SECRET_BYTES - 1, TOTP_MOST_SECRET_BYTES + 1] {
+    for bytes in [TOTP_FEWEST_SECRET_BYTES - 1, MOST_TOTP_SECRET_BYTES + 1] {
         assert_eq!(
             Totp::new(Secret::new(vec![1; bytes])).unwrap_err().kind(),
             "bad_secret"
         );
     }
-    assert!(Totp::new(Secret::new(vec![1; TOTP_MOST_SECRET_BYTES])).is_ok());
+    assert!(Totp::new(Secret::new(vec![1; MOST_TOTP_SECRET_BYTES])).is_ok());
 }
 
 #[test]
@@ -208,7 +208,7 @@ fn nothing_prints_the_secret() {
 
 impl Totp {
     /// What [`Totp::check`] answers of a step taken that is a step.
-    fn check_ok(&self, clock: &FakeClock, presented: &str, after: Option<u64>) -> Option<u64> {
+    fn check_ok(&self, clock: &StoppedClock, presented: &str, after: Option<u64>) -> Option<u64> {
         self.check(clock, presented, after).unwrap()
     }
 }
@@ -217,7 +217,7 @@ impl Totp {
 fn a_step_past_the_most_is_refused() {
     let totp = rfc();
     let clock = at(59);
-    for step in [TOTP_MOST_STEP + 1, u64::MAX] {
+    for step in [MOST_TOTP_STEP + 1, u64::MAX] {
         assert_eq!(
             totp.check(&clock, "94287082", Some(step))
                 .unwrap_err()
@@ -227,8 +227,8 @@ fn a_step_past_the_most_is_refused() {
         assert_eq!(totp.code(step).unwrap_err().kind(), "bad_step");
     }
     assert_eq!(
-        totp.check(&clock, "94287082", Some(TOTP_MOST_STEP)),
+        totp.check(&clock, "94287082", Some(MOST_TOTP_STEP)),
         Ok(None)
     );
-    assert!(totp.code(TOTP_MOST_STEP).is_ok());
+    assert!(totp.code(MOST_TOTP_STEP).is_ok());
 }

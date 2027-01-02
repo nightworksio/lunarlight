@@ -1,0 +1,66 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/a-quote-nothing-closes",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=\"a\n#EXT-X-KEY:URI=\"b,IV=0x1\n#EXT-X-KEY:URI=\"c,NAME=\"x\"\n#EXT-X-KEY:NAME=\"x,URI=\"d\"\n#EXT-X-KEY:URI=\"é {$v}\n",
+    "replace": {
+      "a": "/a",
+      "b": "/b",
+      "c": "/c",
+      "d": "/d",
+      "é {$v}": "/e"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "\"a",
+          "reference": "a",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "\"b",
+          "reference": "b",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "\"c",
+          "reference": "c",
+          "resolved": null
+        },
+        {
+          "line": 4,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "d",
+          "reference": "d",
+          "resolved": null
+        },
+        {
+          "line": 5,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "\"é {$v}",
+          "reference": "é {$v}",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-KEY:URI=\"/a\"\n#EXT-X-KEY:URI=\"/b\",IV=0x1\n#EXT-X-KEY:URI=\"/c\",NAME=\"x\"\n#EXT-X-KEY:NAME=\"x,URI=\"/d\"\n#EXT-X-KEY:URI=\"/e\"\n"
+    }
+  }
+}

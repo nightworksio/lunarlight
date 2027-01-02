@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "taken/a-comma-after-the-signs-of-a-here-string-and-a-line",
+  "input": {
+    "taken": "token:<<<,\nT\""
+  },
+  "expect": {
+    "ok": {
+      "text": "token:<<<[REDACTED]\nT\"",
+      "taken": [
+        ","
+      ]
+    }
+  }
+}

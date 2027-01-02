@@ -3,6 +3,9 @@
 //! and that fails.
 
 #[cfg(test)]
+mod counts;
+
+#[cfg(test)]
 mod records {
     use std::collections::VecDeque;
     use std::future::Future;
@@ -14,6 +17,8 @@ mod records {
     };
     use lunarlight_testkit::{FakeKv, answered, sendable};
 
+    use crate::counts::{Calls, Count};
+
     /// What `future` answers: every store here answers at once.
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -23,33 +28,18 @@ mod records {
         vec!["counters".to_owned(), "visits".to_owned()]
     }
 
-    /// A number kept as its decimal digits, and only up to 99.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    struct Count(u64);
-
-    impl Record for Count {
-        fn to_bytes(&self) -> Result<Vec<u8>, Unfit> {
-            if self.0 > 99 {
-                return Err(Unfit::new("a count has two digits at most"));
-            }
-            Ok(self.0.to_string().into_bytes())
-        }
-
-        fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-            std::str::from_utf8(bytes)
-                .ok()
-                .and_then(|digits| digits.parse().ok())
-                .map(Self)
-                .ok_or_else(|| Unfit::new("a count is written in digits"))
-        }
-    }
-
     fn unreadable() -> RecordError {
-        RecordError::Unreadable(Unfit::new("a count is written in digits"))
+        RecordError::Unreadable {
+            place: 0,
+            unfit: Unfit::new("a count is written in digits"),
+        }
     }
 
     fn unwritable() -> RecordError {
-        RecordError::Unwritable(Unfit::new("a count has two digits at most"))
+        RecordError::Unwritable {
+            place: 0,
+            unfit: Unfit::new("a count has two digits at most"),
+        }
     }
 
     /// What a change fails as that the store may have kept or not.
@@ -81,7 +71,7 @@ mod records {
     struct Scripted {
         kv: FakeKv,
         script: Mutex<VecDeque<Next>>,
-        calls: Mutex<Vec<&'static str>>,
+        calls: Calls,
     }
 
     impl Scripted {
@@ -104,7 +94,7 @@ mod records {
         }
 
         fn calls(&self) -> Vec<&'static str> {
-            std::mem::take(&mut *self.calls.lock().unwrap())
+            self.calls.taken()
         }
 
         fn holds(&self, key: &[String]) -> Option<Vec<u8>> {
@@ -119,7 +109,7 @@ mod records {
             key: &[String],
             asked: impl Future<Output = Result<T, StoreError>>,
         ) -> Result<T, StoreError> {
-            self.calls.lock().unwrap().push(call);
+            self.calls.note(call);
             let next = self.script.lock().unwrap().pop_front();
             match next.unwrap_or(Next::Pass) {
                 Next::Pass => asked.await,
@@ -469,6 +459,43 @@ mod records {
         assert_eq!(records.kv().holds(&key()), None);
     }
 
+    /// Nothing is written again that would keep the first out, so it may
+    /// still land, whatever the record was left as.
+    #[test]
+    fn a_change_of_mind_after_a_write_went_unanswered_is_unsettled() {
+        for (second, calls) in [
+            (Change::Leave, &["get", "set", "get"][..]),
+            (Change::Keep(Count(100)), &["get", "set", "get"]),
+            (Change::Remove, &["get", "set", "get", "delete"]),
+        ] {
+            let removes = second == Change::Remove;
+            let records = holding(1, [Next::Pass, Next::Fail(away())]);
+            let mut asked = 0;
+            let updated = done(records.update(&key(), |held: Option<Count>| {
+                asked += 1;
+                if asked == 1 { one_more(held) } else { second }
+            }));
+            assert_eq!(asked, 2);
+            assert_eq!(records.kv().calls(), calls);
+            if removes {
+                // A removal at the same versionstamp does keep it out.
+                assert_eq!(updated, Ok(Change::Remove));
+            } else {
+                assert_eq!(updated, Err(unsettled()));
+            }
+        }
+        // So may it where the write made again is refused.
+        let refused = StoreError::refused("the value is more than the store holds");
+        let script = [
+            Next::Pass,
+            Next::Fail(away()),
+            Next::Pass,
+            Next::Fail(refused),
+        ];
+        let records = holding(1, script);
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
+    }
+
     #[test]
     fn a_write_made_again_that_loses_is_unsettled() {
         // Read back unchanged, made again, and beaten by a write that may be
@@ -630,7 +657,10 @@ mod records {
         let invalid = done(records.get::<String>(&key())).unwrap_err();
         assert_eq!(
             invalid,
-            RecordError::Unreadable(Unfit::new("invalid utf-8 sequence of 1 bytes from index 0"))
+            RecordError::Unreadable {
+                place: 0,
+                unfit: Unfit::new("invalid utf-8 sequence of 1 bytes from index 0")
+            }
         );
 
         let text = "één".to_owned();

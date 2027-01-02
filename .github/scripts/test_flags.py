@@ -41,13 +41,24 @@ class Reading(unittest.TestCase):
             with self.assertRaises(ValueError):
                 flags.mutant_sets(root)
 
+    def test_vectors_waived_s_flags_are_read(self):
+        self.assertEqual(flags.waived_mutants(flags.ROOT), ["--in-place", "--no-shuffle", "--cargo-test-arg=--test=vectors"])
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            (root / ".github/scripts").mkdir(parents=True)
+            (root / ".github/scripts/vectors-waived.sh").write_text("cargo mutants --in-place\n")
+            with self.assertRaises(ValueError):
+                flags.waived_mutants(root)
+
     def test_standalone_s_mutants_step_is_read(self):
         self.assertIn("--in-place", flags.standalone_mutants(flags.ROOT))
 
-    def test_php_ext_s_features_step_is_read_with_its_manifest(self):
-        argv = flags.hack_features(flags.ROOT)
-        self.assertEqual(argv[:3], ["clippy", "--manifest-path", "bindings/php/Cargo.toml"])
-        self.assertIn("--each-feature", argv)
+    def test_each_features_step_is_read_with_its_manifest(self):
+        for script, manifest in flags.FEATURES.items():
+            with self.subTest(script=script):
+                argv = flags.hack_features(flags.ROOT, script)
+                self.assertEqual(argv[:3], ["clippy", "--manifest-path", manifest])
+                self.assertIn("--each-feature", argv)
 
 
 if __name__ == "__main__":

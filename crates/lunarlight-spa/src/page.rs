@@ -16,7 +16,7 @@ pub(crate) const PAGE: &str = "the page";
 
 /// How deep the page's elements are read. Deeper ones are read beside each
 /// other, as a browser puts them.
-const DEEP: usize = 128;
+const MOST_DEPTH: usize = 128;
 
 /// What a `<link>` is to the page where its file is loaded with it.
 const LOADED: [&str; 7] = [
@@ -99,7 +99,7 @@ enum Opened {
 pub(crate) fn held(html: &[u8]) -> Result<Held, Error> {
     let unread = || Error::new(Kind::Html, "");
     let html = std::str::from_utf8(html).map_err(|_| unread())?;
-    let mut reader = Reader::new(html, Options::new(DEEP).html().flat());
+    let mut reader = Reader::new(html, Options::new(MOST_DEPTH).html().flat());
     let mut held = Held::default();
     let mut opened = None;
     // An element takes three bytes at least and gives two events, and

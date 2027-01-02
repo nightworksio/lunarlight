@@ -99,10 +99,17 @@ pub enum ChainError {
     /// A certificate is signed under an algorithm that is not accepted, or
     /// that does not fit its issuer's key.
     UnacceptedAlgorithm,
+    /// A certificate is signed under an algorithm the implementation that
+    /// was handed over does not check, so nothing is known of whether its
+    /// issuer signed it.
+    UnsupportedAlgorithm,
     /// A certificate's signature is not its issuer's.
     Unsigned,
     /// The last certificate is signed by none of the roots.
     NoRoot,
+    /// The root that signed the last certificate does not hold at the
+    /// moment of checking, and no other root that holds signed it.
+    RootOutOfDate,
     /// An authority's name constraints are not ones that are read here.
     UnreadableConstraints,
     /// A certificate bears a name of a kind its authority constrains that
@@ -133,8 +140,10 @@ impl ChainError {
             Self::NotAnAuthority => "not_an_authority",
             Self::PathTooLong => "path_too_long",
             Self::UnacceptedAlgorithm => "unaccepted_algorithm",
+            Self::UnsupportedAlgorithm => "unsupported_algorithm",
             Self::Unsigned => "unsigned",
             Self::NoRoot => "no_root",
+            Self::RootOutOfDate => "root_out_of_date",
             Self::UnreadableConstraints => "unreadable_constraints",
             Self::UncomparedName => "uncompared_name",
             Self::OutsideConstraints => "outside_constraints",
@@ -155,8 +164,10 @@ impl ChainError {
             Self::NotAnAuthority => messages::chain_not_an_authority(),
             Self::PathTooLong => messages::chain_path_too_long(),
             Self::UnacceptedAlgorithm => messages::chain_unaccepted_algorithm(),
+            Self::UnsupportedAlgorithm => messages::chain_unsupported_algorithm(),
             Self::Unsigned => messages::chain_unsigned(),
             Self::NoRoot => messages::chain_no_root(),
+            Self::RootOutOfDate => messages::chain_root_out_of_date(),
             Self::UnreadableConstraints => messages::chain_unreadable_constraints(),
             Self::UncomparedName => messages::chain_uncompared_name(),
             Self::OutsideConstraints => messages::chain_outside_constraints(),

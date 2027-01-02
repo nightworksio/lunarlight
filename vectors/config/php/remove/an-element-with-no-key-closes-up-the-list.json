@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "php/remove/an-element-with-no-key-closes-up-the-list",
+  "input": {
+    "text": "<?php\n\nreturn ['a', 'b', 'c'];\n",
+    "path": [
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": "<?php\n\nreturn ['b', 'c'];\n"
+  }
+}

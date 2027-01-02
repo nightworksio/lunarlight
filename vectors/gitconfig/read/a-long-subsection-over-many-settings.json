@@ -1,0 +1,46 @@
+{
+  "component": "gitconfig",
+  "case": "read/a-long-subsection-over-many-settings",
+  "input": {
+    "text": "[a \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]\nb\nb\nb\nb\nc = d\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "section": "a",
+        "subsection": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "key": "b",
+        "value": null,
+        "line": 2
+      },
+      {
+        "section": "a",
+        "subsection": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "key": "b",
+        "value": null,
+        "line": 3
+      },
+      {
+        "section": "a",
+        "subsection": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "key": "b",
+        "value": null,
+        "line": 4
+      },
+      {
+        "section": "a",
+        "subsection": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "key": "b",
+        "value": null,
+        "line": 5
+      },
+      {
+        "section": "a",
+        "subsection": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "key": "c",
+        "value": "d",
+        "line": 6
+      }
+    ]
+  }
+}

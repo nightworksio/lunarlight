@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/container-a-list",
+  "input": {
+    "text": "jobs:\n  a:\n    container: [b]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

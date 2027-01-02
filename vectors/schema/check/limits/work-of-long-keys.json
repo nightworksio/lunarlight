@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "check/limits/work-of-long-keys",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"required\": [\"abcdefghij\"]}"
+      ]
+    ],
+    "limits": {
+      "work": 10
+    },
+    "value": "{\"abcdefghij\": 1}"
+  },
+  "expect": {
+    "error": "too_much",
+    "most": 10
+  }
+}

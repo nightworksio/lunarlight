@@ -6,7 +6,11 @@ use std::fmt;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use lunarlight_crypto::{PrivateKey, PublicKey};
+// The bounds of an RSA key are the key's to say (`PublicKey::takes`), so
+// that every implementation of the ports takes the same keys: the floor
+// unless `RustCrypto::taking_rsa_from` says otherwise, and the most bits,
+// which is the library's own.
+use lunarlight_crypto::{FEWEST_RSA_BITS, MOST_RSA_BITS, PrivateKey, PublicKey};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use rsa::BoxedUint;
@@ -21,12 +25,6 @@ use crate::{DrawError, RSA_DRAWN_EXPONENT, RustCrypto};
 
 /// How many parsed RSA keys a [`RustCrypto`] keeps by default.
 pub const KEPT: usize = 16;
-
-/// The bounds of an RSA key are the key's to say ([`PublicKey::takes`]),
-/// so that every implementation of the ports takes the same keys: the
-/// floor unless [`RustCrypto::taking_rsa_from`] says otherwise, and the most
-/// bits, which is the library's own.
-pub use lunarlight_crypto::{FEWEST_RSA_BITS, MOST_RSA_BITS};
 
 /// The RSA keys that were read, and the sizes that are taken.
 #[derive(Clone)]

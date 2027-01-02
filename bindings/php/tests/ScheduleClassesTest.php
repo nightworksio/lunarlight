@@ -25,6 +25,7 @@ use Lunarlight\Schedule\ScheduleError;
 use Lunarlight\Schedule\Stretch;
 use Lunarlight\Schedule\Wall;
 use Lunarlight\Schedule\Weekly;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -242,7 +243,7 @@ final class ScheduleClassesTest extends TestCase
         );
         self::assertSame('Mon,Fri-Sun', (string) Days::parse('fri-mon'));
         foreach ([static fn(): Days => Days::of([7]), static fn(): bool => Days::every()->holds(-1)] as $call) {
-            self::assertSame(ValueError::class, self::thrown($call)::class);
+            self::assertSame(ValueError::class, Printing::thrown($call)::class);
         }
     }
 
@@ -279,6 +280,12 @@ final class ScheduleClassesTest extends TestCase
                 Field::Hour,
             ],
             'an expression of four fields' => [static fn(): Cron => Cron::parse('* * * *'), Reason::Fields, null],
+            'a step after a single number' => [
+                static fn(): Cron => Cron::parse('10/20 * * * *'),
+                Reason::Step,
+                Field::Minute,
+            ],
+            'a shortcut that names no time' => [static fn(): Cron => Cron::parse('@reboot'), Reason::Shortcut, null],
             'an interval of no minute' => [static fn(): Interval => new Interval(0), Reason::Interval, null],
             'an interval below none' => [static fn(): Interval => new Interval(-1), Reason::Interval, null],
             'an interval past a year' => [
@@ -314,7 +321,7 @@ final class ScheduleClassesTest extends TestCase
     #[DataProvider('refusals')]
     public function testARefusalHoldsItsReasonAndItsField(Closure $call, Reason $reason, ?Field $field): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
 
         self::assertInstanceOf(ScheduleError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
@@ -323,7 +330,9 @@ final class ScheduleClassesTest extends TestCase
             [$refused->reason, $refused->reason(), $refused->kind(), $refused->field],
         );
         $said = $refused->said();
-        self::assertSame('schedule.kind.' . $reason->value, $said['id'] ?? null);
+        // A text too long is refused in the words every reader shares.
+        $id = $reason === Reason::TooLong ? 'said.refused.text_too_long' : 'schedule.kind.' . $reason->value;
+        self::assertSame($id, $said['id'] ?? null);
         self::assertSame(
             $field === null ? null : ['id' => 'schedule.field.' . $field->value, 'arguments' => []],
             $said['arguments']['field'] ?? null,
@@ -336,7 +345,7 @@ final class ScheduleClassesTest extends TestCase
         $explained = [];
         $calls = [static fn(): Cron => Cron::parse('0 0 30 2 *'), static fn(): Quiet => Quiet::parse('7', 'UTC')];
         foreach ($calls as $call) {
-            $refused = self::thrown($call);
+            $refused = Printing::thrown($call);
             self::assertInstanceOf(Explain::class, $refused);
             $problem = $refused->explain($code);
             $explained[] = [$problem->code->code, $problem->what, $problem->means, $problem->detail()];
@@ -433,43 +442,17 @@ final class ScheduleClassesTest extends TestCase
             Weekly::class => Weekly::of([], 'UTC'),
             Fires::class => new Schedule(Cron::parse('@hourly'), 'UTC')->fires(new DateTimeImmutable()),
         ];
-        $scope = self::class;
-        foreach ([...array_keys($made), Days::class, ScheduleError::class] as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
         // What the crate makes only by reading one has no value to make: its constructor, which
         // only reflection reaches, refuses itself.
         foreach ($made as $class => $object) {
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

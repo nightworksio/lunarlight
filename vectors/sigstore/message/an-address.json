@@ -13,6 +13,7 @@
     "ok": {
       "issuer": "https://issuer.example",
       "subject": "person@acme.example",
+      "subject_kind": "address",
       "times": [
         1772366460
       ]

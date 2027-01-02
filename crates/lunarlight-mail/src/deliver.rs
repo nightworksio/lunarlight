@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer, DynStream, Guarded, Stream};
+use lunarlight_socket::{Dial, Dialer, DynStream, Guarded, SocketError, Stream};
 
 use crate::dialogue::{Dialogue, Opening, QUIT, Step};
 use crate::error::{Error, Stage};
@@ -23,7 +23,7 @@ pub const MOST_READ: usize = 8 * 1024;
 /// RFC 5321 §4.5.3.2.5 times each part of the message the client sends
 /// apart, so a large message on a slow link is not given up on for its
 /// size, and a stalled one is.
-pub const BLOCK: usize = 64 * 1024;
+pub const MOST_BLOCK_BYTES: usize = 64 * 1024;
 
 /// How long a client waits at each stage of a session, as RFC 5321
 /// §4.5.3.2 asks.
@@ -113,7 +113,7 @@ impl Waits {
     }
 
     /// The same, waiting `wait` for each part of the message, of at most
-    /// [`BLOCK`] bytes, to be written.
+    /// [`MOST_BLOCK_BYTES`] bytes, to be written.
     #[must_use]
     pub const fn block(self, wait: Duration) -> Self {
         Self {
@@ -231,7 +231,7 @@ where
     let secured = dialogue.opening() != Opening::Plain;
     let credential = dialogue.credential();
     if let Some(refused) = credential.and_then(|held| dial.misdirected(held, secured)) {
-        let refused = HttpError::misdirecting(&place, refused);
+        let refused = SocketError::misdirecting(&place, refused);
         return Err(Error::unanswered_at(None, refused, false));
     }
     let time = Time { clock, timer };
@@ -274,7 +274,7 @@ fn dial(host: &str, port: u16, dialogue: &Dialogue) -> Result<Dial, Error> {
         let given = SecretText::plain(format!("the host given, port {port},"));
         Error::unanswered_at(
             None,
-            HttpError::new(UnansweredKind::Refused, &given, why),
+            SocketError::new(UnansweredKind::Refused, &given, why),
             false,
         )
     })?;
@@ -300,18 +300,18 @@ struct Wait {
 
 impl Wait {
     /// The connection to `place` timed out on it.
-    fn over(self, place: &SecretText) -> HttpError {
+    fn over(self, place: &SecretText) -> SocketError {
         let why = format!("nothing came within {:?}", self.length);
-        HttpError::new(UnansweredKind::TimedOut, place, why)
+        SocketError::new(UnansweredKind::TimedOut, place, why)
     }
 
     /// What work on the connection to `place` answered within it, or that
     /// it timed out where it answered nothing.
     fn kept<T>(
         self,
-        answered: Option<Result<T, HttpError>>,
+        answered: Option<Result<T, SocketError>>,
         place: &SecretText,
-    ) -> Result<T, HttpError> {
+    ) -> Result<T, SocketError> {
         answered.unwrap_or_else(|| Err(self.over(place)))
     }
 }
@@ -408,7 +408,7 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
                 .map_err(|error| self.unanswered(stage, error))?;
             if read == 0 {
                 let why = "the server closed the connection before its reply";
-                let error = HttpError::new(UnansweredKind::Broken, &self.place, why);
+                let error = SocketError::new(UnansweredKind::Broken, &self.place, why);
                 return Err(self.unanswered(stage, error));
             }
             let bytes = buffer.get(..read).unwrap_or_default();
@@ -485,12 +485,12 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
     }
 
     /// The connection failed as `error` says, waiting for `stage`.
-    fn unanswered(&self, stage: Option<Stage>, error: HttpError) -> Error {
+    fn unanswered(&self, stage: Option<Stage>, error: SocketError) -> Error {
         Error::unanswered_at(stage, error, self.written)
     }
 }
 
-/// `data` in blocks of at most [`BLOCK`] bytes, each ending where a line
+/// `data` in blocks of at most [`MOST_BLOCK_BYTES`] bytes, each ending where a line
 /// does. A line is at most 1000 bytes with its CRLF, so a block holds at
 /// least one; a line longer than a block is a block of its own.
 fn blocks(data: &str) -> Vec<&str> {
@@ -499,7 +499,7 @@ fn blocks(data: &str) -> Vec<&str> {
     let mut end = 0_usize;
     for line in data.split_inclusive("\r\n") {
         let next = end.saturating_add(line.len());
-        if next.saturating_sub(start) > BLOCK && end > start {
+        if next.saturating_sub(start) > MOST_BLOCK_BYTES && end > start {
             blocks.extend(data.get(start..end));
             start = end;
         }

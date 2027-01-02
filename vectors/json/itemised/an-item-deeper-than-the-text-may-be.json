@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "itemised/an-item-deeper-than-the-text-may-be",
+  "input": {
+    "text": "{\"list\":[{\"a\":[[[[[[]]]]]]},{}]}",
+    "limits": {
+      "bytes": 1000000,
+      "depth": 8
+    },
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":[[0],[1]]}",
+      "items": [
+        {
+          "error": "too_deep",
+          "at": 10
+        },
+        "{}"
+      ]
+    }
+  }
+}

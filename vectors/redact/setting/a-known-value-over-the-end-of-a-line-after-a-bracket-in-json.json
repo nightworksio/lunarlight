@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-after-a-bracket-in-json",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "token\":!]two\no more"
+  },
+  "expect": {
+    "ok": {
+      "text": "token\":[REDACTED]][REDACTED]o more",
+      "report": {
+        "key:token": 1,
+        "known": 1
+      }
+    }
+  }
+}

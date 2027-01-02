@@ -40,6 +40,9 @@ public struct Scrub: Sendable, Redacting {
     public var renumbering: Renumbering?
     /// The response headers it keeps beside those that ship.
     public var keeping: [String] = []
+    /// The headers whose values it keeps as they are, though their names
+    /// say they carry a credential: a webhook's signature a replay checks.
+    public var showing: [String] = []
     /// The longest body it keeps, in bytes.
     public var atMost: UInt64?
 
@@ -63,6 +66,7 @@ public struct Scrub: Sendable, Redacting {
         var written: [JSON.Member] = [
             JSON.Member("rules", .object(rules)), JSON.Member("knowing", .list(known)),
             JSON.Member("replacing", .list(replaced)), JSON.Member("keeping", .texts(keeping)),
+            JSON.Member("showing", .texts(showing)),
         ]
         if let renumbering {
             let digits: JSON = [.whole(renumbering.digits.lowerBound), .whole(renumbering.digits.upperBound)]

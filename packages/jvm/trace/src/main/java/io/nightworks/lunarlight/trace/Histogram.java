@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.trace;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Kept;
 
@@ -39,7 +38,7 @@ public final class Histogram implements AutoCloseable {
      */
     public void measure(double value, Attributes attributes) {
         Given.here(attributes, "attributes");
-        FullEngine.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_trace_histogram_record")
                             .handle(kept.in(frame))

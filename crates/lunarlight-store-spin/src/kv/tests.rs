@@ -6,7 +6,7 @@ use lunarlight_rand::SystemRandom;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::conformance::{
-    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key, reads_a_page_alone,
 };
 
 use super::*;
@@ -15,8 +15,8 @@ use super::*;
 type Other = Box<dyn Fn(&Memory) + Send>;
 
 /// A store in memory that does what Spin's built-in store does: a row that was
-/// absent when it was held is written whatever is there by then, and a count stops
-/// the host where the row holds anything but eight bytes.
+/// absent when it was held is written whatever is there by then, and a count fails
+/// where the row holds anything but eight bytes, which the crate never asks for.
 struct Memory {
     rows: Mutex<BTreeMap<String, Vec<u8>>>,
     /// What a count of nothing leaves in a row that was not there, where it leaves
@@ -85,7 +85,7 @@ impl Memory {
         let other = match waiting.take() {
             Some((0, other)) => other,
             Some((calls, other)) => {
-                *waiting = Some((calls - 1, other));
+                *waiting = Some((calls.saturating_sub(1), other));
                 return;
             }
             None => return,
@@ -149,7 +149,7 @@ impl Bucket for &Memory {
         {
             let mut rows = self.rows.lock().unwrap();
             match (rows.get(name), &self.begins) {
-                (Some(there), _) => assert_eq!(there.len(), 8, "the host stops at {name}"),
+                (Some(there), _) => assert_eq!(there.len(), 8, "the host counts at {name}"),
                 (None, Some(begins)) => drop(rows.insert(name.to_owned(), begins.clone())),
                 (None, None) => {}
             }
@@ -189,13 +189,43 @@ fn tidy(memory: &Memory) -> bool {
     let cell = rows.get("a~").unwrap();
     let value = cell::read(cell).unwrap();
     let value = value.map(|stamp| cell::value("a~", stamp));
-    rows.len() == 1 + usize::from(value.is_some())
+    rows.len() == usize::from(value.is_some()).saturating_add(1)
         && value.is_none_or(|value| rows.contains_key(&value))
 }
 
 #[test]
 fn the_logic_passes_the_suite() {
     done(kv_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
+#[test]
+fn a_key_longer_than_every_store_keeps_is_not_written_and_is_read_and_deleted_as_any() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let longer = vec!["k".repeat(lunarlight_store::MOST_KEY_BYTES)];
+    let expected = lunarlight_store::key_held(&longer, lunarlight_store::MOST_KEY_BYTES).err();
+    let stamp = Versionstamp("0".repeat(16));
+    assert_eq!(done(kv.get(&longer)), Ok(None));
+    assert_eq!(
+        done(kv.set_if(&longer, b"v".to_vec(), None)).err(),
+        expected
+    );
+    assert_eq!(done(kv.delete_if(&longer, stamp)), Ok(false));
+    assert!(memory.rows().is_empty());
+}
+
+/// Its rows are laid as a store with no bound laid them.
+#[test]
+fn a_record_under_a_longer_key_is_read_and_deleted() {
+    let memory = Memory::default();
+    let longer = vec!["n".to_owned(), ".".repeat(lunarlight_store::MOST_KEY_BYTES)];
+    let name = names::name(&longer).unwrap();
+    {
+        let mut rows = memory.rows.lock().unwrap();
+        rows.insert(cell::value(&name, [1; 8]), b"left".to_vec());
+        rows.insert(name, vec![1; 8]);
+    }
+    done(reads_a_longer_key(&over(&memory), &longer, b"left")).unwrap();
 }
 
 #[test]
@@ -427,7 +457,7 @@ fn a_value_that_is_replaced_every_time_it_is_read_is_not_waited_for() {
     let reads = calls
         .iter()
         .filter(|call| **call == ("get", "a~".to_owned()));
-    assert_eq!(reads.count(), 2 * READS);
+    assert_eq!(reads.count(), 2 * MOST_READS);
 }
 
 #[test]
@@ -463,7 +493,7 @@ fn a_value_whose_row_is_gone_is_refused() {
     assert_eq!(memory.called("get") - before, 8);
 }
 
-/// The host would stop if it were asked to count at such a row.
+/// The host would fail a count at such a row, in words of its own.
 #[test]
 fn a_row_of_another_under_the_name_of_a_key_is_refused_before_the_host_counts() {
     let memory = Memory::default();
@@ -697,4 +727,105 @@ fn a_page_passes_over_the_keys_that_were_deleted() {
     assert_eq!(first.next, Cursor::after(&prefix, &at("c")).ok());
     let last = done(kv.page(&prefix, first.next, one)).unwrap();
     assert_eq!((last.keys, last.next), (vec![at("e")], None));
+}
+
+/// The cell of a key at the versionstamp `last`, its other bytes nought.
+fn cell_at(last: u8) -> Vec<u8> {
+    vec![0, 0, 0, 0, 0, 0, 0, last]
+}
+
+/// The rows a sweep looks at: one row of a value each cell names, rows no
+/// cell names, and rows that are no value's of this store.
+fn swept_store() -> Memory {
+    let memory = Memory::default();
+    for (name, row) in [
+        // Named by its cell, and kept.
+        ("a~", cell_at(1)),
+        ("a~=0000000000000001", b"value".to_vec()),
+        // Named by no cell: another of a, one with no cell, one deleted.
+        ("a~=00000000000000ab", b"replaced".to_vec()),
+        ("b~=0000000000000002", b"no cell".to_vec()),
+        ("e~", cell_at(0)),
+        ("e~=0000000000000003", b"deleted".to_vec()),
+        // No value's of this store, and left as they are.
+        ("d~", b"abc".to_vec()),
+        ("d~=0000000000000004", b"a cell another wrote".to_vec()),
+        ("a~=000000000000001", b"fifteen digits".to_vec()),
+        ("a~=000000000000000A", b"an upper-case digit".to_vec()),
+        ("a~=00000000000000g1", b"no digit".to_vec()),
+        ("x=0000000000000005", b"no key's name".to_vec()),
+        ("readme", b"by hand".to_vec()),
+    ] {
+        memory.put(name, &row);
+    }
+    memory
+}
+
+const UNNAMED_ROWS: [&str; 3] = [
+    "a~=00000000000000ab",
+    "b~=0000000000000002",
+    "e~=0000000000000003",
+];
+
+#[test]
+fn a_row_no_cell_names_is_deleted_by_the_second_sweep_that_finds_it() {
+    let memory = swept_store();
+    let kv = over(&memory);
+    let first = kv.sweep().unwrap();
+    assert_eq!((first.deleted(), first.waiting()), (0, 3));
+    let waiting = memory.row(swept::UNNAMED).unwrap();
+    assert_eq!(waiting, UNNAMED_ROWS.join("\n").as_bytes());
+    for name in UNNAMED_ROWS {
+        assert!(memory.row(name).is_some(), "{name}");
+    }
+    let second = kv.sweep().unwrap();
+    assert_eq!((second.deleted(), second.waiting()), (3, 0));
+    for name in UNNAMED_ROWS.into_iter().chain([swept::UNNAMED]) {
+        assert_eq!(memory.row(name), None, "{name}");
+    }
+    let left = memory.rows();
+    assert_eq!(left.len(), 10, "{left:?}");
+    let value = done(kv.get(&key())).unwrap().unwrap().value;
+    assert_eq!(value, b"value");
+}
+
+#[test]
+fn a_row_its_write_names_between_two_sweeps_is_kept() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    memory.put("a~=0000000000000007", b"being written");
+    assert_eq!(kv.sweep().unwrap().waiting(), 1);
+    // The write swaps the cell to name it.
+    memory.put("a~", &cell_at(7));
+    let swept = kv.sweep().unwrap();
+    assert_eq!((swept.deleted(), swept.waiting()), (0, 0));
+    assert_eq!(
+        done(kv.get(&key())).unwrap().unwrap().value,
+        b"being written"
+    );
+}
+
+#[test]
+fn a_row_first_found_by_a_later_sweep_waits_for_the_one_after() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    assert_eq!(kv.sweep().unwrap(), Swept::default());
+    memory.put("b~=0000000000000002", b"left");
+    // What the store kept between sweeps names nothing to delete where it
+    // is no text.
+    memory.put(swept::UNNAMED, &[0xff]);
+    assert_eq!(kv.sweep().unwrap().deleted(), 0);
+    assert_eq!(kv.sweep().unwrap().deleted(), 1);
+    assert_eq!(memory.rows().len(), 0);
+}
+
+#[test]
+fn a_sweep_of_a_store_out_of_reach_fails_and_the_next_finds_it_all_again() {
+    let memory = swept_store();
+    let kv = over(&memory);
+    *memory.away.lock().unwrap() = true;
+    let failed = kv.sweep().unwrap_err();
+    assert_eq!(failed.failed(), FailedKind::Unavailable);
+    *memory.away.lock().unwrap() = false;
+    assert_eq!(kv.sweep().unwrap().waiting(), 3);
 }

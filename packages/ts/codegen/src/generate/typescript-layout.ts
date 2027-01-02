@@ -10,9 +10,7 @@
 // line of one that is too wide is written under `IGNORE`, which tells
 // Prettier to leave it.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
-
-import { width } from './layout.ts';
+import { characters, cut, lower } from '@nightworksio/lunarlight-shared';
 
 /** The columns Prettier keeps a line within. */
 export const WIDTH = 80;
@@ -27,14 +25,16 @@ export const IGNORE = '// prettier-ignore';
  * A TypeScript type, as the parts Prettier breaks it between: a name, a
  * keyword or a literal, written whole; one of the types, of which it has
  * two at least; an object of any key, each value of the type; an array of
- * the type; or an array of an element for each of the types.
+ * the type; an array of an element for each of the types; or a secret of the
+ * type.
  */
 export type Type =
     | { readonly kind: 'atom'; readonly text: string }
     | { readonly kind: 'union'; readonly members: readonly Type[] }
     | { readonly kind: 'map'; readonly value: Type }
     | { readonly kind: 'list'; readonly item: Type }
-    | { readonly kind: 'tuple'; readonly elements: readonly Type[] };
+    | { readonly kind: 'tuple'; readonly elements: readonly Type[] }
+    | { readonly kind: 'secret'; readonly head: string; readonly inner: Type };
 
 /** The type written as `text`. */
 export function atom(text: string): Type {
@@ -67,12 +67,14 @@ export function flat(type: Type): string {
             return type.item.kind === 'union' ? `(${flat(type.item)})[]` : `${flat(type.item)}[]`;
         case 'tuple':
             return `[${type.elements.map(flat).join(', ')}]`;
+        case 'secret':
+            return `${type.head}<${flat(type.inner)}>`;
     }
 }
 
-/** Whether `type` is written whole. */
+/** Whether `type` is written whole, as a secret of a type is that is written whole itself. */
 function whole(type: Type): boolean {
-    return type.kind === 'atom';
+    return type.kind === 'secret' ? whole(type.inner) : type.kind === 'atom';
 }
 
 /**
@@ -168,7 +170,7 @@ export function ignored(line: string): string[] {
  */
 export function either(lead: string, held: string): string[] {
     const one = `${lead} ${held};`;
-    return width(one) <= WIDTH ? [one] : [lead, deeper(`${held};`)];
+    return characters(one) <= WIDTH ? [one] : [lead, deeper(`${held};`)];
 }
 
 /** `member` as one of a union written a member to a line, then `suffix`. */
@@ -192,7 +194,7 @@ function braced(lead: string, value: Type, indent: number, closed: string): stri
  */
 function lines(lead: string, type: Type, indent: number, stated: Stated): string[] | undefined {
     const one = `${lead} ${flat(type)};`;
-    if (indent + width(one) <= WIDTH) {
+    if (indent + characters(one) <= WIDTH) {
         return [one];
     }
     if (stated === 'computed') {
@@ -205,6 +207,8 @@ function lines(lead: string, type: Type, indent: number, stated: Stated): string
     switch (type.kind) {
         case 'atom':
             return unbroken;
+        case 'secret':
+            return whole(type) ? unbroken : undefined;
         case 'map':
             return braced(lead, type.value, indent, '};');
         case 'list':
@@ -227,7 +231,7 @@ function listed(
     indent: number,
     unbroken: string[] | undefined,
 ): string[] | undefined {
-    if (item.kind === 'atom') {
+    if (whole(item)) {
         return unbroken;
     }
     if (item.kind !== 'union' || !item.members.every(whole)) {
@@ -235,7 +239,9 @@ function listed(
     }
     const inner = deeper(flat(item));
     const within =
-        indent + width(inner) <= WIDTH ? [inner] : item.members.map((member) => barred(member, ''));
+        indent + characters(inner) <= WIDTH
+            ? [inner]
+            : item.members.map((member) => barred(member, ''));
     return [`${lead} (`, ...within, ')[];'];
 }
 
@@ -294,13 +300,13 @@ function united(
     if (!members.every(inline)) {
         return undefined;
     }
-    if (indent + width(below) <= WIDTH) {
+    if (indent + characters(below) <= WIDTH) {
         return [lead, below];
     }
     const last = members.length - 1;
     const each = members.map((member, at) => barred(member, at === last ? ';' : ''));
     // A member too wide for its line is broken within, which is nothing
     // where every member is simple.
-    const wide = each.some((line) => indent + width(line) > WIDTH);
+    const wide = each.some((line) => indent + characters(line) > WIDTH);
     return wide && !members.every(simple) ? undefined : [lead, ...each];
 }

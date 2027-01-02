@@ -8,9 +8,9 @@
   },
   "tools": {
     "cargo-nextest": {
-      "version": "0.9.152",
+      "version": "0.9.154",
       "url": "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a",
+      "sha256": "4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31",
       "member": "cargo-nextest"
     },
     "cargo-llvm-cov": {
@@ -118,6 +118,42 @@
       "sha256": "b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c",
       "member": "cargo-fuzz"
     },
+    "osv-scanner": {
+      "version": "2.8.1",
+      "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_amd64",
+      "sha256": "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f",
+      "member": "",
+      "why": "Reads the advisories against Go's go.mod and Gradle's verification-metadata.xml, which neither tool has a command of its own for (advisories.sh).",
+      "platforms": {
+        "linux-aarch64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_arm64",
+          "sha256": "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc",
+          "member": "",
+          "from": "the release's osv-scanner_SHA256SUMS"
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_arm64",
+          "sha256": "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5",
+          "member": "",
+          "from": "the release's osv-scanner_SHA256SUMS"
+        }
+      }
+    },
+    "cargo-zigbuild": {
+      "version": "0.25.1",
+      "url": "https://github.com/rust-cross/cargo-zigbuild/releases/download/v{version}/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz",
+      "sha256": "20a4b392889ff06823585df5df214db0ba10d083763efe2aa52f097f3fbb6715",
+      "member": "cargo-zigbuild-x86_64-unknown-linux-musl/cargo-zigbuild",
+      "why": "Links ext-lunarlight's archives for Linux against the oldest glibc they are promised on (bindings/php/build.sh), by the zig .github/wheel-tools.txt pins, as maturin does the Python wheels.",
+      "platforms": {
+        "linux-aarch64": {
+          "url": "https://github.com/rust-cross/cargo-zigbuild/releases/download/v{version}/cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "87ebabb438bd71cc31c1a8602dd9e1d7c227f84aa120f85d57b3477d3bab9c38",
+          "member": "cargo-zigbuild-aarch64-unknown-linux-gnu/cargo-zigbuild",
+          "from": "the release's cargo-zigbuild-aarch64-unknown-linux-gnu.tar.xz.sha256"
+        }
+      }
+    },
     "cargo-machete": {
       "version": "0.10.1",
       "url": "https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-unknown-linux-musl.tar.gz",
@@ -211,9 +247,9 @@
       }
     },
     "wasmtime": {
-      "version": "51.0.1",
+      "version": "52.0.0",
       "url": "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-x86_64-linux.tar.xz",
-      "sha256": "8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8",
+      "sha256": "40b9eea23f28010d0de957433dd90bb55e00f985a130b96eb4c4255c8328dab7",
       "member": "wasmtime-v{version}-x86_64-linux/wasmtime"
     },
     "wac": {
@@ -243,6 +279,12 @@
       "sha256": "96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909",
       "member": "deno"
     },
+    "bun": {
+      "version": "1.5.0",
+      "url": "https://github.com/oven-sh/bun/releases/download/bun-v{version}/bun-linux-x64.zip",
+      "sha256": "a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e",
+      "member": "bun-linux-x64/bun"
+    },
     "viceroy": {
       "version": "0.23.0",
       "url": "https://github.com/fastly/Viceroy/releases/download/v{version}/viceroy_v{version}_linux-amd64.tar.gz",
@@ -251,23 +293,23 @@
       "why": "Exactly this one: lunarlight-store-fastly-kv says what this version does with a race, and its tests, lunarlight-egress-fastly's and lunarlight-moth-fastly's run in it."
     },
     "spin": {
-      "version": "4.3.1",
+      "version": "4.4.0",
       "url": "https://github.com/spinframework/spin/releases/download/v{version}/spin-v{version}-linux-amd64.tar.gz",
-      "sha256": "85b092600424a874d5ec2e603e56c8264e84ae2f4d8848a350c0dfe7dd0b850b",
+      "sha256": "883ac911f411e3f41612edca8b280223e7605137943f29d1e2b6b144029b9c8d",
       "member": "spin",
       "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to; lunarlight-llm-spin's checks hold the requests its remote_http LLM compute sends at this version."
     },
     "spin-trigger-cron": {
-      "version": "0.6.8",
+      "version": "0.6.9",
       "url": "https://github.com/spinframework/spin-trigger-plugins/releases/download/cron-v{version}/trigger-cron.json",
-      "sha256": "53504f2bbd77ab291a8467fb4e4fd0a8922d2cc9e7ae12c3eea1084e015c23ff",
+      "sha256": "cb948a9359c928bdd4676321bef084e0d34eb7b25d591ffd2afb323f7ee4b2f6",
       "member": "",
       "why": "Exactly this one: its world, spin:cron@3.0.0, is the one lunarlight-moth-spin exports, and its tick is what the crate's example is served with. The release asset is the plugin's manifest, which pins the archive of each platform by its SHA-256, and `spin plugins install --file` installs from it."
     },
     "pnpm": {
-      "version": "12.29.0",
+      "version": "12.30.1",
       "url": "https://github.com/pnpm/pnpm/releases/download/v{version}/pnpm-linux-x64.tar.gz",
-      "sha256": "a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf",
+      "sha256": "49bb526fbc273538be733746d044ac016f20b12c74bf57dd35f5296c433ca2c2",
       "member": "pnpm",
       "whole": true,
       "why": "The version is the `packageManager` of packages/ts/package.json, and test_pins.py holds the two together. The command reads its dist/ directory from beside it."
@@ -329,9 +371,9 @@
       "why": "What builds lunarlight-native's wheels and its source distribution: release.yml runs this one for the source distribution, and .github/wheel-tools.txt pins the same version, by the SHA-256 of each system's file, for the wheels python-wheel.sh builds on every system. test_pins.py holds the two together."
     },
     "uv": {
-      "version": "0.13.15",
+      "version": "0.14.0",
       "url": "https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+      "sha256": "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
       "member": "uv-x86_64-unknown-linux-gnu/uv"
     },
     "cbindgen": {
@@ -347,6 +389,13 @@
       "sha256": "14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c",
       "member": "staticcheck/staticcheck",
       "why": "What reads the Go module past go vet: .github/scripts/go.sh refuses another, so a new check arrives in a commit and not on a date."
+    },
+    "gremlins": {
+      "version": "0.9.2",
+      "url": "https://github.com/go-gremlins/gremlins/releases/download/v{version}/gremlins_{version}_linux_amd64.tar.gz",
+      "sha256": "51a3e4e62d8b4ab62026464202a96a9c2e1ccc08737b3e79e2e9c78313e09686",
+      "member": "gremlins",
+      "why": "What mutates the Go module: .github/scripts/go.sh refuses another, so a new mutator or a new verdict arrives in a commit and not on a date."
     },
     "aws-lambda-rie": {
       "version": "1.38",

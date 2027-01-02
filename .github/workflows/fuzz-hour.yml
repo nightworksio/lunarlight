@@ -1,0 +1,83 @@
+# Every fuzz target for an hour each, started by hand: what 0.1.0 asks of them
+# once, where a night (fuzz.yml) gives each two minutes. It starts from the
+# inputs the nights kept. An input any target finds fails the run, which keeps
+# it as an artifact, so a green run is an hour a target without a finding.
+#
+# It is no sweep of the train's, which reads fuzz.yml's runs, and its corpus
+# is kept under a name of its own, as the nights deal the targets otherwise.
+name: fuzz-hour
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # Four targets to a shard, an hour each and what starting and stopping one
+  # may take, with ten minutes to build them, in 260 minutes. test_fuzz.py
+  # fails once a shard has more: add one to `matrix.shard` then. Each step has
+  # a time of its own below the job's, as fuzz.yml says why.
+  fuzz:
+    name: fuzz ${{ matrix.shard }} for an hour a target
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    permissions:
+      contents: read
+      # corpus.sh reads the artifacts of the nights.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - run: .github/scripts/nightly.sh --install
+        timeout-minutes: 5
+      - timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          # How many shards a night of fuzz.yml keeps a corpus of.
+          NIGHT: "6"
+        run: |
+          set -o pipefail
+          .github/scripts/fuzz.sh --shard "${SHARD}/${SHARDS}" --list | .github/scripts/corpus.sh "$NIGHT"
+      - run: .github/scripts/install-tool.sh cargo-fuzz
+        timeout-minutes: 5
+      - timeout-minutes: 270
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: |
+          FUZZ_TOOLCHAIN="$(.github/scripts/nightly.sh)"
+          export FUZZ_TOOLCHAIN
+          .github/scripts/fuzz.sh 3600 --shard "${SHARD}/${SHARDS}" --within 15600 --whole
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-hour-artifacts-${{ matrix.shard }}
+          path: fuzz/artifacts
+          if-no-files-found: ignore
+          retention-days: 90
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-hour-corpus-${{ matrix.shard }}
+          path: fuzz/corpus
+          if-no-files-found: ignore
+          retention-days: 30

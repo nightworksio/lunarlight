@@ -26,9 +26,9 @@ fn versions_of_two_schemes_cannot_be_told_apart() {
 }
 
 #[test]
-fn a_form_orders_the_builds_of_image_tags_and_of_no_other_scheme() {
-    let form = BuildForm::new("ls{build}").unwrap();
-    let built = |scheme, one, two| read(scheme, one).against_built(&read(scheme, two), &form);
+fn a_form_orders_image_tags_and_versions_of_no_other_scheme() {
+    let form = TagForm::new("{version}-ls{build}").unwrap();
+    let built = |scheme, one, two| read(scheme, one).against_by(&read(scheme, two), &form);
     assert_eq!(built(Scheme::Tag, "1.0-ls2", "1.0-ls10"), Standing::Earlier);
     // To SemVer they are pre-releases, words in ASCII order.
     assert_eq!(
@@ -36,8 +36,14 @@ fn a_form_orders_the_builds_of_image_tags_and_of_no_other_scheme() {
         Standing::Later
     );
     assert_eq!(
-        read(Scheme::Tag, "1.0.0-ls2").against_built(&read(Scheme::SemVer, "1.0.0-ls10"), &form),
+        read(Scheme::Tag, "1.0.0-ls2").against_by(&read(Scheme::SemVer, "1.0.0-ls10"), &form),
         Standing::Untellable
+    );
+    let step = |scheme, one, two| read(scheme, one).step_by(&read(scheme, two), &form);
+    assert_eq!(step(Scheme::Tag, "1.0-ls2", "1.0-ls02"), Step::Same);
+    assert_eq!(
+        step(Scheme::SemVer, "1.0.0-ls2", "1.0.0-ls02"),
+        Step::PreRelease
     );
 }
 
@@ -102,7 +108,7 @@ fn the_limit_is_on_the_bytes_read() {
     ] {
         assert_eq!(
             Version::read(scheme, "1.0.0", &Limits::default().length(4)),
-            Err(Error::TooLong { limit: 4 })
+            Err(Error::TooLong { most: 4 })
         );
         assert!(Version::read(scheme, "1.0.0", &Limits::default().length(5)).is_ok());
         assert_eq!(
@@ -110,4 +116,23 @@ fn the_limit_is_on_the_bytes_read() {
             Err(Error::Empty)
         );
     }
+}
+
+#[test]
+fn each_closed_set_is_read_back_by_its_names_and_no_other() {
+    for scheme in Scheme::ALL {
+        assert_eq!(Scheme::named(scheme.name()), Some(scheme));
+    }
+    for standing in Standing::ALL {
+        assert_eq!(Standing::named(standing.name()), Some(standing));
+    }
+    for step in Step::ALL {
+        assert_eq!(Step::named(step.name()), Some(step));
+    }
+    assert_eq!(Scheme::named("SemVer"), None);
+    assert_eq!(Scheme::nearest("composr"), Some(Scheme::Composer));
+    assert_eq!(Standing::named("untold"), None);
+    assert_eq!(Standing::nearest("untelable"), Some(Standing::Untellable));
+    assert_eq!(Step::named("PreRelease"), None);
+    assert_eq!(Step::nearest("pre_release_"), Some(Step::PreRelease));
 }

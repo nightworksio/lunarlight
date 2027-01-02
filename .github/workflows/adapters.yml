@@ -72,7 +72,8 @@ jobs:
   # .github/workerd, and builds the wasm-bindgen of the version in
   # Cargo.lock. The cache of `rust / vectors`, which it restores, keeps that
   # build, and Cargo.lock is in its key, so a new version of the library is a
-  # new build of the command.
+  # new build of the command. It installs Deno and Bun as well, which run
+  # lunarlight-moth-fetch's sockets as Node does.
   workerd:
     if: ${{ contains(fromJSON(inputs.suites), 'workerd') }}
     runs-on: ubuntu-latest
@@ -235,7 +236,7 @@ jobs:
       - run: cargo nextest run --locked -p lunarlight-bundle --run-ignored only
       - run: cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
 
-  # The clients lunarlight-moth-contract writes in Python, PHP and
+  # The clients lunarlight-contract writes in Python, PHP and
   # TypeScript, each compiled and run over its round trip by its language's
   # own program, which node drives (its tests/clients.mjs): the runner's
   # Python, the PHP of the php action, and node, which strips TypeScript's
@@ -261,7 +262,7 @@ jobs:
         with:
           kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-contract -p lunarlight-testkit --run-ignored only
 
   # The JVM packages (SPEC 2.3): the engine built for wasm32-unknown-unknown
   # as the c job of ci.yml builds it, whose cache it reads, and compiled to
@@ -311,3 +312,18 @@ jobs:
           sudo apt-get update || echo "::warning::apt-get update failed for an archive; faketime is installed from the lists that were read"
           sudo apt-get install --yes --no-install-recommends faketime
       - run: .github/scripts/tuf-suite.sh
+
+  # Files and claims on the formats an external drive has, exFAT and FAT32,
+  # each on an image of a few megabytes that disks.sh mounts and takes away.
+  # Nothing is cached: the crates build on a handful of others.
+  disks:
+    if: ${{ contains(fromJSON(inputs.suites), 'disks') }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: .github/scripts/disks.sh

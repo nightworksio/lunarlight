@@ -8,7 +8,7 @@ const EVERY_MARK: &str =
 
 #[test]
 fn each_fault_is_named_once_and_told() {
-    let names: Vec<&str> = Fault::ALL.iter().map(|fault| fault.kind()).collect();
+    let names: Vec<&str> = ProfileError::ALL.iter().map(|fault| fault.kind()).collect();
     assert_eq!(
         names,
         [
@@ -28,15 +28,15 @@ fn each_fault_is_named_once_and_told() {
             "rule",
         ]
     );
-    let told: Vec<String> = Fault::ALL.iter().map(ToString::to_string).collect();
-    for (fault, sentence) in Fault::ALL.iter().zip(&told) {
+    let told: Vec<String> = ProfileError::ALL.iter().map(ToString::to_string).collect();
+    for (fault, sentence) in ProfileError::ALL.iter().zip(&told) {
         assert!(sentence.starts_with("the profile"), "{fault:?}");
     }
     let mut unique = told.clone();
     unique.sort();
     unique.dedup();
     assert_eq!(unique.len(), told.len());
-    let error: &dyn std::error::Error = &Fault::Rule;
+    let error: &dyn std::error::Error = &ProfileError::Rule;
     assert_eq!(error.to_string(), "the profile's rule is not one held");
 }
 
@@ -60,26 +60,29 @@ fn every_profile_is_held_to_itself() {
 #[test]
 fn what_keeps_a_message_inert_is_the_other_s() {
     let held = |profile: Profile, own: Profile| profile.held_to(&own);
-    assert_eq!(held(piped(), backslash()), Err(Fault::Escape));
+    assert_eq!(held(piped(), backslash()), Err(ProfileError::Escape));
     assert_eq!(
         held(Profile::new(Escape::Backslash, Links::Shown), backslash()),
-        Err(Fault::Links)
+        Err(ProfileError::Links)
     );
     assert_eq!(
         held(shown().targets_as_written(), shown()),
-        Err(Fault::TargetsAsWritten)
+        Err(ProfileError::TargetsAsWritten)
     );
     assert_eq!(
         held(shown(), shown().targets_as_written()),
-        Err(Fault::TargetsAsWritten)
+        Err(ProfileError::TargetsAsWritten)
     );
-    assert_eq!(held(plain().html(), plain()), Err(Fault::Html));
-    assert_eq!(held(plain().mentions(&[]), html()), Err(Fault::Html));
+    assert_eq!(held(plain().html(), plain()), Err(ProfileError::Html));
+    assert_eq!(held(plain().mentions(&[]), html()), Err(ProfileError::Html));
     assert_eq!(
         held(backslash().sigils(&['@']), backslash()),
-        Err(Fault::Sigils)
+        Err(ProfileError::Sigils)
     );
-    assert_eq!(held(html().mentions(&[]), html()), Err(Fault::Mentions));
+    assert_eq!(
+        held(html().mentions(&[]), html()),
+        Err(ProfileError::Mentions)
+    );
     // More sigils broken, and more links kept as text, are held.
     let more = ['@', '\u{FF20}', '\u{FE6B}', '#', '!'];
     assert_eq!(held(backslash().sigils(&more), backslash()), Ok(()));
@@ -92,8 +95,14 @@ fn code_is_fenced_only_where_the_other_fences_it() {
     // Where the other fences none, its code is escaped as text, so a fence
     // would leave `[a](https://evil.example)` in code to be read as a link.
     for fences in [Fences::Bare, Fences::Labelled] {
-        assert_eq!(shown().fences(fences).held_to(&shown()), Err(Fault::Fences));
-        assert_eq!(plain().fences(fences).held_to(&plain()), Err(Fault::Fences));
+        assert_eq!(
+            shown().fences(fences).held_to(&shown()),
+            Err(ProfileError::Fences)
+        );
+        assert_eq!(
+            plain().fences(fences).held_to(&plain()),
+            Err(ProfileError::Fences)
+        );
     }
     let fenced = shown().fences(Fences::Bare);
     let message = fenced.convert("`[a](https://evil.example)`").unwrap();
@@ -125,7 +134,7 @@ fn a_mark_is_none_the_other_s_or_one_or_two_of_a_mark() {
     assert_eq!(bare.heading(Heading::Hashes(0)).held_to(&own), Ok(()));
     assert_eq!(
         bare.heading(Heading::Hashes(1)).held_to(&own),
-        Err(Fault::Heading)
+        Err(ProfileError::Heading)
     );
     for mark in [
         "", "***", "~~~", "*_", "_*", "``", "`", "<", "@", "a", "*a", "\\*",
@@ -133,17 +142,24 @@ fn a_mark_is_none_the_other_s_or_one_or_two_of_a_mark() {
         let held = |profile: Profile| profile.held_to(&own);
         assert_eq!(
             held(own.heading(Heading::Wrapped(mark))),
-            Err(Fault::Heading),
+            Err(ProfileError::Heading),
             "{mark}"
         );
-        assert_eq!(held(own.emphasis(mark)), Err(Fault::Emphasis), "{mark}");
-        assert_eq!(held(own.strong(mark)), Err(Fault::Strong), "{mark}");
-        assert_eq!(held(own.strike(mark)), Err(Fault::Strike), "{mark}");
+        assert_eq!(
+            held(own.emphasis(mark)),
+            Err(ProfileError::Emphasis),
+            "{mark}"
+        );
+        assert_eq!(held(own.strong(mark)), Err(ProfileError::Strong), "{mark}");
+        assert_eq!(held(own.strike(mark)), Err(ProfileError::Strike), "{mark}");
     }
     // A mark that is a sigil a profile breaks is not held.
     let starred = own.sigils(&['@', '\u{FF20}', '\u{FE6B}', '#', '*']);
     assert_eq!(starred.held_to(&own), Ok(()));
-    assert_eq!(starred.emphasis("*").held_to(&own), Err(Fault::Emphasis));
+    assert_eq!(
+        starred.emphasis("*").held_to(&own),
+        Err(ProfileError::Emphasis)
+    );
     assert_eq!(starred.emphasis("_").held_to(&own), Ok(()));
 }
 
@@ -289,26 +305,36 @@ fn a_bullet_a_task_s_marks_and_a_rule_are_plain() {
     for mark in REFUSED_MARKS {
         assert_eq!(
             own.bullet(mark).held_to(&own),
-            Err(Fault::Bullet),
+            Err(ProfileError::Bullet),
             "{mark:?}"
         );
         assert_eq!(
             own.tasks(mark, "\u{2B1C}").held_to(&own),
-            Err(Fault::Tasks),
+            Err(ProfileError::Tasks),
             "{mark:?}"
         );
         assert_eq!(
             own.tasks("\u{2705}", mark).held_to(&own),
-            Err(Fault::Tasks),
+            Err(ProfileError::Tasks),
             "{mark:?}"
         );
-        assert_eq!(own.rule(mark).held_to(&own), Err(Fault::Rule), "{mark:?}");
+        assert_eq!(
+            own.rule(mark).held_to(&own),
+            Err(ProfileError::Rule),
+            "{mark:?}"
+        );
     }
     // A character a profile breaks as a sigil is no plain one there.
     let dotted = own.sigils(&['@', '\u{FF20}', '\u{FE6B}', '#', '\u{2022}']);
     assert_eq!(dotted.held_to(&own), Ok(()));
-    assert_eq!(dotted.bullet("\u{2022} ").held_to(&own), Err(Fault::Bullet));
-    assert_eq!(own.bullet("\u{2022} ").held_to(&dotted), Err(Fault::Sigils));
+    assert_eq!(
+        dotted.bullet("\u{2022} ").held_to(&own),
+        Err(ProfileError::Bullet)
+    );
+    assert_eq!(
+        own.bullet("\u{2022} ").held_to(&dotted),
+        Err(ProfileError::Sigils)
+    );
     // The other's own bullet is held, whatever it is made of.
     assert_eq!(piped().bullet("\u{2022} ").held_to(&piped()), Ok(()));
 }
@@ -353,7 +379,7 @@ fn a_run_of_signs_is_held_from_its_first_to_its_last_and_no_further() {
         assert_eq!(held(first), Ok(()), "{first:?}");
         assert_eq!(held(last), Ok(()), "{last:?}");
         for character in outside {
-            assert_eq!(held(*character), Err(Fault::Rule), "{character:?}");
+            assert_eq!(held(*character), Err(ProfileError::Rule), "{character:?}");
         }
     }
     // The arrows before the operators are held as the operators are.
@@ -382,7 +408,7 @@ fn a_held_profile_writes_inert_messages() {
             assert_eq!(profile.held_to(&own), Ok(()));
             let message = profile.convert(EVERY_MARK).unwrap();
             assert_eq!(
-                super::super::inert::check(&message, &own),
+                super::super::judged::check(&message, &own),
                 Ok(()),
                 "{own:?} {mark} {bullet}"
             );
@@ -404,7 +430,7 @@ fn a_mark_that_is_not_held_could_mention_or_link() {
         assert!(profile.held_to(&own).is_err(), "{profile:?}");
         let message = profile.convert(EVERY_MARK).unwrap();
         assert!(
-            super::super::inert::check(&message, &own).is_err(),
+            super::super::judged::check(&message, &own).is_err(),
             "{profile:?}"
         );
     }
@@ -421,14 +447,14 @@ fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
             let profile = own.heading(Heading::Hashes(most));
             let held = profile.held_to(&own);
             if most > deepest {
-                assert_eq!(held, Err(Fault::Heading), "{own:?} {most}");
+                assert_eq!(held, Err(ProfileError::Heading), "{own:?} {most}");
                 continue;
             }
             assert_eq!(held, Ok(()), "{own:?} {most}");
             for markdown in ["###### tag", "# @everyone", "## #general", "#"] {
                 let message = profile.convert(markdown).unwrap();
                 assert_eq!(
-                    super::super::inert::check(&message, &own),
+                    super::super::judged::check(&message, &own),
                     Ok(()),
                     "{own:?} {most} {markdown}"
                 );
@@ -441,7 +467,7 @@ fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
         .heading(Heading::Hashes(1))
         .convert("# tag")
         .unwrap();
-    assert!(super::super::inert::check(&message, &plain()).is_err());
+    assert!(super::super::judged::check(&message, &plain()).is_err());
     // A bare heading, and one wrapped in a mark held, hold where the
     // other writes hashes.
     assert_eq!(
@@ -454,6 +480,6 @@ fn a_heading_of_hashes_holds_where_the_other_writes_them_as_deep() {
         backslash()
             .heading(Heading::Wrapped("<"))
             .held_to(&backslash()),
-        Err(Fault::Heading)
+        Err(ProfileError::Heading)
     );
 }

@@ -36,6 +36,7 @@ pub(crate) struct Document<'a> {
     /// report with no check that answered is `skip`.
     status: Status,
     /// Every check and what it found, in the order they ran.
+    #[cfg_attr(test, schemars(with = "Vec<crate::report::Line<'static>>"))]
     checks: &'a [Checked],
     /// The application's own object, a section it keeps beside the checks
     /// in a shape of its own, written as the application wrote it. A report
@@ -80,11 +81,14 @@ impl Serialize for Report {
 /// under version control.
 ///
 /// Every key is always there, and a value that is not known is `null`, so
-/// a reader never has to tell a missing key from an empty one. The one key
-/// that may be missing is `extension`, the application's own object
+/// a reader never has to tell a missing key from an empty one. Two keys may
+/// be missing. One is `extension`, the application's own object
 /// ([`Report::set_extension`]): a reader that looks for it knows the
 /// application, and one that does not never meets it. It is written on one
-/// line in the indented document too, as the application wrote it. Evidence
+/// line in the indented document too, as the application wrote it. The other
+/// is a check's `said`, which holds the id and the public arguments of each
+/// message its sentences are said by ([`Words`](crate::Words)), where any
+/// is. Evidence
 /// whose whole value is a credential has a `null` value, and a value with a
 /// credential inside it is written with the credential redacted.
 #[derive(Debug, Clone, Copy)]

@@ -1,0 +1,14 @@
+{
+  "component": "parts",
+  "case": "list/more-rows-than-are-held",
+  "input": {
+    "id": "l",
+    "role": "list",
+    "guess": 10,
+    "rows": 1048577,
+    "steps": []
+  },
+  "expect": {
+    "error": "many"
+  }
+}

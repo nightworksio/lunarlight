@@ -23,10 +23,10 @@ const HEADER: &str = "#EXTM3U";
 const TAG: &str = "#EXT";
 
 /// The tag a variant is, whose address is the line after it.
-const VARIANT: &str = "EXT-X-STREAM-INF";
+pub(crate) const VARIANT: &str = "EXT-X-STREAM-INF";
 
 /// The tag a variable is defined with.
-const DEFINE: &str = "EXT-X-DEFINE";
+pub(crate) const DEFINE: &str = "EXT-X-DEFINE";
 
 /// The attributes of `EXT-X-DEFINE` that name its variable. They are
 /// names, which no reference is replaced in.
@@ -58,13 +58,7 @@ const NAMING: [&str; 3] = ["NAME", "IMPORT", "QUERYPARAM"];
 /// ```
 pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Error> {
     let limits = options.limits;
-    if bytes.len() > limits.most_bytes() {
-        let read = bytes.get(..limits.most_bytes()).unwrap_or_default();
-        let limit = limits.most_bytes();
-        return Err(Error::in_bytes(Kind::TooLarge { limit }, read, limit));
-    }
-    let text = std::str::from_utf8(bytes)
-        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))?;
+    let text = opened(bytes, limits)?;
     if text.starts_with('\u{feff}') {
         return Err(Error::new(Kind::ByteOrderMark, text, 0));
     }
@@ -73,9 +67,7 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
     }
     let exposed = options.address.as_ref().map(SecretText::expose);
     let base = exposed.as_deref().map(String::as_str);
-    if base.is_some_and(|base| reference::split(base).scheme.is_none()) {
-        return Err(Error::new(Kind::RelativeBase, text, 0));
-    }
+    based(base, text)?;
     let mut reader = Reader {
         text,
         options,
@@ -101,7 +93,7 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         if line.number > limits.most_lines() {
             let limit = limits.most_lines();
             return Err(Error::new(
-                Kind::TooManyLines { limit },
+                Kind::TooManyLines { most: limit },
                 text,
                 line.whole.start,
             ));
@@ -112,6 +104,26 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         reader.line(line.number, line.content)?;
     }
     reader.finish(limits)
+}
+
+/// The text of `bytes`, within the bytes `limits` allow.
+pub(crate) fn opened(bytes: &[u8], limits: Limits) -> Result<&str, Error> {
+    let limit = limits.most_bytes();
+    if bytes.len() > limit {
+        let read = bytes.get(..limit).unwrap_or_default();
+        return Err(Error::in_bytes(Kind::TooLarge { most: limit }, read, limit));
+    }
+    std::str::from_utf8(bytes)
+        .map_err(|error| Error::in_bytes(Kind::Encoding, bytes, error.valid_up_to()))
+}
+
+/// Refuses a `base` that `text` was fetched from and nothing can be resolved
+/// against.
+pub(crate) fn based(base: Option<&str>, text: &str) -> Result<(), Error> {
+    if base.is_some_and(|base| reference::split(base).scheme.is_none()) {
+        return Err(Error::new(Kind::RelativeBase, text, 0));
+    }
+    Ok(())
 }
 
 /// Where the first control character of `text` is that is not a line end:
@@ -144,7 +156,7 @@ struct Reader<'t, 'o> {
     /// The bytes references may still add.
     budget: usize,
     variables: Variables,
-    tags: Vec<Tag>,
+    tags: Vec<Tag<'t>>,
     addresses: Vec<Address>,
     skipped: Vec<Skipped>,
     /// The tags read that may appear once.
@@ -171,11 +183,18 @@ impl<'t> Reader<'t, '_> {
     /// One line, as its content `span` holds it.
     fn line(&mut self, line: usize, span: Range<usize>) -> Result<(), Error> {
         let content = self.text.get(span.clone()).unwrap_or_default();
-        if content.bytes().all(|byte| byte == b' ') {
+        let trimmed = content.trim_start_matches(' ');
+        if trimmed.is_empty() {
             self.skip(line, span, Skip::Blank);
             Ok(())
         } else if content.starts_with('#') {
             self.hashed(line, span, content)
+        } else if trimmed.starts_with('#') {
+            // Neither a tag nor an address: a player that trims the line
+            // reads a tag or a comment where one that does not reads an
+            // address, so it is skipped with a reason a caller can refuse.
+            self.skip(line, span, Skip::Indented);
+            Ok(())
         } else {
             self.address_line(line, span, content)
         }
@@ -244,7 +263,7 @@ impl<'t> Reader<'t, '_> {
         line: usize,
         span: Range<usize>,
         role: Role,
-        named: Option<(&str, &str)>,
+        named: Option<(&'static str, &'static str)>,
         reference: String,
     ) -> Result<(), Error> {
         if reference.is_empty() {
@@ -254,7 +273,7 @@ impl<'t> Reader<'t, '_> {
         // against itself takes its dot segments out as any base would.
         let resolved = resolve(self.base.unwrap_or(&reference), &reference);
         let (tag, attribute) = named.map_or((None, None), |(tag, attribute)| {
-            (Some(tag.to_owned()), Some(attribute.to_owned()))
+            (Some(Cow::Borrowed(tag)), Some(Cow::Borrowed(attribute)))
         });
         self.addresses.push(Address {
             line,
@@ -262,6 +281,7 @@ impl<'t> Reader<'t, '_> {
             role,
             tag,
             attribute,
+            unquoted: false,
             reference,
             resolved,
         });
@@ -278,7 +298,7 @@ impl<'t> Reader<'t, '_> {
                 }
                 Unreplaced::Expanded => {
                     let limit = self.options.limits.most_expanded();
-                    self.error(Kind::TooExpanded { limit }, at)
+                    self.error(Kind::TooExpanded { most: limit }, at)
                 }
             })
     }
@@ -344,14 +364,14 @@ impl<'t> Reader<'t, '_> {
             .and_then(|attribute| attribute.value.as_quoted());
         let addressed = tags::addresses(known, class);
         for (pair, attribute) in pairs.iter().zip(&attributes) {
-            if !addressed.contains(&attribute.name.as_str()) {
+            let Some(owner) = addressed.iter().find(|owner| **owner == attribute.name) else {
                 continue;
-            }
+            };
             let Some(reference) = attribute.value.as_quoted() else {
                 return Err(self.error(Kind::UnquotedAddress, pair.value.start));
             };
             let inside = pair.value.start.saturating_add(1)..pair.value.end.saturating_sub(1);
-            let owner = Some((known.name, attribute.name.as_str()));
+            let owner = Some((known.name, *owner));
             self.found(line, inside, Role::Attribute, owner, reference.to_owned())?;
         }
         if known.name == DEFINE {
@@ -363,8 +383,8 @@ impl<'t> Reader<'t, '_> {
         self.tags.push(Tag {
             line,
             span,
-            name: known.name.to_owned(),
-            value: value.map(str::to_owned),
+            name: known.name,
+            value,
             attributes,
         });
         Ok(())
@@ -373,7 +393,7 @@ impl<'t> Reader<'t, '_> {
     /// The attributes of a tag, their quoted strings and hexadecimal
     /// sequences with their references replaced (§4.3 of the second
     /// edition).
-    fn attributes(&mut self, known: &Known, pairs: &[Pair]) -> Result<Vec<Attribute>, Error> {
+    fn attributes(&mut self, known: &Known, pairs: &[Pair]) -> Result<Vec<Attribute<'t>>, Error> {
         let mut attributes = Vec::with_capacity(pairs.len());
         for pair in pairs {
             let name = self.text.get(pair.name.clone()).unwrap_or_default();
@@ -394,17 +414,14 @@ impl<'t> Reader<'t, '_> {
             } else {
                 Value::unquoted(written.to_owned())
             };
-            attributes.push(Attribute {
-                name: name.to_owned(),
-                value,
-            });
+            attributes.push(Attribute { name, value });
         }
         Ok(attributes)
     }
 
     /// The variable an `EXT-X-DEFINE` at `at` defines (§4.4.2.3 of the
     /// second edition).
-    fn define(&mut self, attributes: &[Attribute], at: usize) -> Result<(), Error> {
+    fn define(&mut self, attributes: &[Attribute<'_>], at: usize) -> Result<(), Error> {
         let get = |name: &str| {
             attributes
                 .iter()
@@ -473,10 +490,10 @@ impl<'t> Reader<'t, '_> {
         if let (Some(at), Some(_)) = (self.import, self.multivariant) {
             return Err(self.error(Kind::BadDefine, at));
         }
-        let kind = if self.media.is_some() {
-            PlaylistKind::Media
-        } else {
-            PlaylistKind::Multivariant
+        let kind = match (self.media, self.multivariant) {
+            (Some(_), _) => PlaylistKind::Media,
+            (None, Some(_)) => PlaylistKind::Multivariant,
+            (None, None) => PlaylistKind::Either,
         };
         Ok(Playlist {
             text: self.text,

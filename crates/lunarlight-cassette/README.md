@@ -64,9 +64,9 @@ recording: the answer may echo it, as a reset token in a hidden field, a
 header may carry it where no rule looks, and an answer before it may have
 handed the URL out, as a mail API's answer holds the reset link.
 
-It is taken out of every exchange's headers and bodies, in each of
-redact's spellings, and the gate refuses the recording while it still
-holds it in another. A value shorter than `SHORTEST_FROM_URL`
+It is taken out of every exchange's headers and bodies, escaped or not
+and in each of redact's spellings, and the gate refuses the recording
+while it still holds it in another way. A value shorter than `SHORTEST_FROM_URL`
 characters is taken out of the URL alone, as one that short is a word or
 a number of an answer as often as it is the secret.
 
@@ -77,14 +77,24 @@ recording is not handed over while the gate finds in it a secret that was
 sent, one the caller named, or a credential in a header or beside the name
 of one.
 
+A header carries a credential where `lunarlight-http` withholds its value
+by its name: `Authorization`, and `X-Csrf-Token` or `X-Hub-Signature` by
+a word of it. `Scrub::showing` keeps one as it is, for a test that
+checks a webhook's signature.
+
+The gate reads nothing compressed, so a body is left out whole where a
+`Content-Encoding` says it is compressed, where its `Content-Type` names a
+compressed container, or where it is no text and opens as gzip, zlib,
+zip, zstd, xz, bzip2 or 7-Zip does.
+
 The gate is `lunarlight_redact::Gate`, which shares no code with what
-removes credentials, and reads a text as JSON, URLs, XML, Base64 and
-hexadecimal write one. A secret that nobody named, in a place nothing
-tells of, is found by neither: read a new recording before it is
-committed.
+removes credentials, and reads a text as JSON, URLs, XML, Base64,
+hexadecimal, quoted-printable and UTF-16 write one. A secret that nobody
+named, in a place nothing tells of, is found by neither: read a new
+recording before it is committed.
 
 With the `problem` feature, which is off by default, a `ReadError` and a
-`Refused` each explain themselves as a `lunarlight_problem::Problem`.
+`ScrubError` each explain themselves as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
 

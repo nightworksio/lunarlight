@@ -41,9 +41,11 @@ fn the_tables_are_the_constants() {
             "DIGEST": DIGEST,
             "DIGEST_CUT": DIGEST_CUT,
             "KINDS": kinds,
+            "LIMITS": {
+                "edits": limits.most_edits(),
+                "lines": limits.most_lines(),
+            },
             "MARKERS": [MARKER_OURS, MARKER_BASE, MARKER_THEIRS, MARKER_END],
-            "MOST_EDITS": limits.most_edits(),
-            "MOST_LINES": limits.most_lines(),
             "SIDES": Side::ALL.map(Side::name),
             "VERSIONS": Version::ALL.map(Version::name),
         }))

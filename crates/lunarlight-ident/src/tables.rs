@@ -5,6 +5,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
+use crate::email::{ATEXT, HIDDEN};
 use crate::{
     Country, Dialling, GTIN_LENGTHS, IBAN_LENGTHS, Kind, MOST_BYTES, MOST_PREFIX_DIGITS,
     PHONE_SEPARATORS, POSTCODE_UNISSUED, Phone, Restricted, SEPARATORS, SPACES, Scheme,
@@ -20,9 +21,11 @@ fn the_tables_are_the_constants() {
     let plan = Dialling::new(1).unwrap();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "ATEXT": ATEXT,
             "COUNTRIES": countries,
             "EXIT": plan.exit_prefix(),
             "GTIN_LENGTHS": GTIN_LENGTHS,
+            "HIDDEN": HIDDEN.map(|(first, last)| [u32::from(first), u32::from(last)]),
             "IBAN_LENGTHS": IBAN_LENGTHS.map(|(code, length)| json!([code, length])).to_vec(),
             "KINDS": kinds,
             "LEAST_PHONE_DIGITS": Phone::LEAST_DIGITS,

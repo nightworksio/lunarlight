@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/a-command-that-goes-on-over-the-end-of-a-line-ends-with-a-line-past-the-longest",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "pieces": [
+      "token=$(cat two\nLONGLONGLONGLONGLONG\n<<EOT\nfoo bar"
+    ],
+    "longest_line": 16
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED]\n[REDACTED]\nfoo bar",
+      "report": {
+        "key:token": 2,
+        "overlong": 1
+      }
+    }
+  }
+}

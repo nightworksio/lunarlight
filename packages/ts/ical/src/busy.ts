@@ -1,9 +1,10 @@
 // Busy times: the stretches a calendar's events take within a window, and the stretches of a
 // free/busy answer, as the Rust crate merges and reads them.
 
-import { epochNanos, upper } from '@nightworksio/lunarlight-bytes';
+import { epochNanos, upper } from '@nightworksio/lunarlight-shared';
 
-import type { Occurrence, Window } from './expand.ts';
+import { IcalError, whole } from './error.ts';
+import type { Expansion, Window } from './expand.ts';
 
 /** What a stretch of time is, as `FBTYPE` says, by the word RFC 5545 writes it as. */
 export type BusyType = 'FREE' | 'BUSY' | 'BUSY-UNAVAILABLE' | 'BUSY-TENTATIVE';
@@ -52,10 +53,53 @@ function later(one: bigint, other: bigint): bigint {
     return ordered(one, other)[1];
 }
 
-/** The stretches a calendar's events take within a window, and whether a bound cut it short. */
-export interface Busy {
-    readonly periods: readonly BusyPeriod[];
+/**
+ * The stretches a calendar's events take within a window, and whether a bound cut it short.
+ *
+ * A time that is taken is never called free in silence. An event that cannot be read, a stranger's
+ * invitation among them, takes a time nobody knows, so {@link Busy.periods} refuses where one is
+ * passed over, and a caller that offers the rest all the same asks for what is taken
+ * {@link Busy.atLeast}.
+ */
+export class Busy {
+    /**
+     * Every stretch known to be taken, as {@link Busy.periods} lists them, whatever is missing.
+     * Where {@link Busy.unread} has any, or it is {@link Busy.cutShort}, a time in none of them may
+     * be taken too, and is not to be called free without saying so.
+     */
+    readonly atLeast: readonly BusyPeriod[];
+    /**
+     * Why each event that is passed over cannot be read, and on which line, in the order of the
+     * file. Nobody knows what time it takes.
+     */
+    readonly unread: readonly IcalError[];
+    /** Whether the expansion of the events was cut short, so that there may be more. */
     readonly cutShort: boolean;
+
+    /** @internal */
+    constructor(
+        atLeast: readonly BusyPeriod[],
+        { unread, cutShort }: Pick<Expansion, 'unread' | 'cutShort'>,
+    ) {
+        this.atLeast = atLeast;
+        this.unread = unread;
+        this.cutShort = cutShort;
+    }
+
+    /**
+     * Every stretch, `BUSY` or `BUSY-TENTATIVE`, in the order they start, those of one type merged
+     * where they overlap or touch: all of them, so that what is in none of them is free.
+     *
+     * @throws {IcalError} where one may be missing: why the first event of the file that cannot be
+     *   read is not, or `cut_short` where a bound of work was met
+     */
+    periods(): readonly BusyPeriod[] {
+        whole(this.unread);
+        if (this.cutShort) {
+            throw new IcalError('cut_short');
+        }
+        return this.atLeast;
+    }
 }
 
 /**
@@ -86,13 +130,13 @@ export function merged(periods: readonly BusyPeriod[]): BusyPeriod[] {
 }
 
 /**
- * The stretches `occurrences` take within `window`: of each event that is not `TRANSPARENT` and not
+ * The stretches the occurrences of `expansion` take within `window`: of each event that is not `TRANSPARENT` and not
  * `CANCELLED`, as RFC 5545 has `OPAQUE` the default, `BUSY-TENTATIVE` where it is `TENTATIVE` and
  * `BUSY` otherwise, each cut to the window and merged.
  */
-export function busy(occurrences: readonly Occurrence[], window: Window): BusyPeriod[] {
+export function busy(expansion: Expansion, window: Window): Busy {
     const periods: BusyPeriod[] = [];
-    for (const occurrence of occurrences) {
+    for (const occurrence of expansion.occurrences) {
         const [status, transparency] = [occurrence.event.status(), occurrence.event.transparency()];
         if (transparency !== 'TRANSPARENT' && status !== 'CANCELLED') {
             const [starts, ends] = [epochNanos(occurrence.starts), epochNanos(occurrence.ends)];
@@ -103,5 +147,5 @@ export function busy(occurrences: readonly Occurrence[], window: Window): BusyPe
             });
         }
     }
-    return merged(periods);
+    return new Busy(merged(periods), expansion);
 }

@@ -1,18 +1,17 @@
 //! Sockets that answer what a test scripted.
 
-use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket, WebSockets};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::script::Strayed;
-use crate::talk::{Arrival, Shared, Shown, Steps, failed, strayed};
+use crate::script::ScriptError;
+use crate::talk::{Arrival, Attempt, Opener, Shared, Shown, Steps, failed, strayed};
 
 /// What a scripted WebSocket does next.
 #[derive(Debug)]
@@ -93,7 +92,7 @@ impl ScriptedWebSocket {
     /// The socket, whose next receive is answered with `received` once
     /// `timer`'s clock has run `at` since it began.
     #[must_use]
-    pub fn receives_at(self, received: Received, at: Duration, timer: &FakeTimer) -> Self {
+    pub fn receives_at(self, received: Received, at: Duration, timer: &StoppedTimer) -> Self {
         self.then(Step::Receive(received, Arrival::At(at, timer.clone())))
     }
 
@@ -128,23 +127,12 @@ impl ScriptedWebSocket {
         self.then(Step::Break(unanswered))
     }
 
-    /// The steps not taken. A silence received into, or a close the other
-    /// side sent, is the end of the conversation, and not a step left.
-    fn unused(&self) -> Vec<String> {
-        let steps = self.steps.lock();
-        let ended = |step: &&Step| {
-            steps.ended && matches!(step, Step::Silence | Step::Receive(Received::Closed(_), _))
-        };
-        let left = steps.left.iter().take_while(|step| !ended(step));
-        left.map(Shown::shown).collect()
-    }
-
     fn note(&self, line: String) {
         self.log.lock().transcript.push(line);
     }
 
     /// `step`, where it is the one the script has next, taken; or why not.
-    fn sent(&self, asked: &str, step: impl Fn(&Step) -> Option<bool>) -> Result<bool, HttpError> {
+    fn sent(&self, asked: &str, step: impl Fn(&Step) -> Option<bool>) -> Result<bool, SocketError> {
         self.note(asked.to_owned());
         let mut steps = self.steps.lock();
         if let Some(Step::Break(unanswered)) = steps.left.front() {
@@ -166,7 +154,7 @@ impl ScriptedWebSocket {
     /// other side waits for it and sends nothing, so a receive waits too: a
     /// client that always has a receive out, as one that judges silence by
     /// its own clock has, is given up on and asked again once it has sent.
-    async fn arrived(&mut self) -> Result<Received, HttpError> {
+    async fn arrived(&mut self) -> Result<Received, SocketError> {
         let arrival = {
             let mut steps = self.steps.lock();
             match steps.left.front() {
@@ -207,7 +195,7 @@ impl ScriptedWebSocket {
 }
 
 impl WebSocket for ScriptedWebSocket {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let asked = format!("T: {}", text.redacted());
         let expected = |step: &Step| match step {
             Step::Expect(expected) => (*expected == *text.expose()).then_some(true),
@@ -216,7 +204,7 @@ impl WebSocket for ScriptedWebSocket {
         awaited(|| self.sent(&asked, expected)).await.map(drop)
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let asked = match bytes.len() {
             1 => "B: 1 byte".to_owned(),
             length => format!("B: {length} bytes"),
@@ -228,11 +216,11 @@ impl WebSocket for ScriptedWebSocket {
         awaited(|| self.sent(&asked, expected)).await.map(drop)
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         self.arrived().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let pinged = |step: &Step| match step {
             Step::Ping(answered) => Some(*answered),
             _ => None,
@@ -255,13 +243,6 @@ impl std::fmt::Debug for ScriptedWebSocket {
     }
 }
 
-/// What a handshake is answered with.
-enum Opening {
-    Socket(ScriptedWebSocket),
-    Failing(UnansweredKind),
-    Silent,
-}
-
 /// A [`WebSockets`] that opens the sockets a test scripted, each once, in
 /// the order they were scripted for each URL, and keeps every handshake.
 ///
@@ -274,47 +255,42 @@ enum Opening {
 /// URL as an error shows it, among what was done over each socket: `T: …`
 /// for a text message, `B: n bytes`, `PING` and `CLOSE` with its code.
 #[derive(Default)]
-pub struct ScriptedWebSockets {
-    log: Shared,
-    opens: Held<Vec<(String, String, Opening)>>,
-    sockets: Held<Vec<Arc<Held<Steps<Step>>>>>,
-    opened: Held<Vec<Handshake>>,
-}
+pub struct ScriptedWebSockets(Opener<Step, ScriptedWebSocket, Handshake>);
 
 /// How a URL reads in a transcript: as an error shows it, without its
 /// credentials and its query.
 fn shown(url: &SecretText) -> String {
     format!(
         "open {}",
-        HttpError::new(UnansweredKind::Refused, url, "").url()
+        SocketError::new(UnansweredKind::Refused, url, "").place()
     )
 }
 
-impl ScriptedWebSockets {
-    fn with(self, url: &SecretText, opening: Opening) -> Self {
-        let exposed = url.expose().to_string();
-        self.opens.lock().push((shown(url), exposed, opening));
-        self
-    }
+/// How a handshake to `url` is scripted: as it is shown, and by the whole URL,
+/// which it is matched by.
+fn named(url: &SecretText) -> (String, String) {
+    (shown(url), url.expose().to_string())
+}
 
+impl ScriptedWebSockets {
     /// The opener, which also answers a handshake to `url` with `socket`.
     #[must_use]
     pub fn opening(self, url: impl Into<SecretText>, socket: ScriptedWebSocket) -> Self {
         let url = url.into();
-        self.sockets.lock().push(Arc::clone(&socket.steps));
+        let (name, steps) = (named(&url), Arc::clone(&socket.steps));
         let socket = ScriptedWebSocket {
-            log: Arc::clone(&self.log),
-            place: url.clone(),
+            log: self.0.log(),
+            place: url,
             ..socket
         };
-        self.with(&url, Opening::Socket(socket))
+        Self(self.0.handing(name, socket, steps))
     }
 
     /// The opener, which also fails a handshake to `url` as `unanswered`
     /// says.
     #[must_use]
     pub fn failing(self, url: impl Into<SecretText>, unanswered: UnansweredKind) -> Self {
-        self.with(&url.into(), Opening::Failing(unanswered))
+        Self(self.0.failing(named(&url.into()), unanswered))
     }
 
     /// The opener, which never connects to the host of `url`:
@@ -327,20 +303,20 @@ impl ScriptedWebSockets {
     /// The opener, which never finishes a handshake to `url`.
     #[must_use]
     pub fn silent(self, url: impl Into<SecretText>) -> Self {
-        self.with(&url.into(), Opening::Silent)
+        Self(self.0.silent(named(&url.into())))
     }
 
     /// Every handshake it was asked for, in order.
     #[must_use]
     pub fn opened(&self) -> Vec<Handshake> {
-        self.opened.lock().clone()
+        self.0.asked()
     }
 
     /// Every opening, and what was done over each socket, in order, each
     /// secret redacted.
     #[must_use]
     pub fn transcript(&self) -> Vec<String> {
-        self.log.lock().transcript.clone()
+        self.0.transcript()
     }
 
     /// Whether it was asked each handshake that was scripted and no other,
@@ -350,58 +326,27 @@ impl ScriptedWebSockets {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
-        let opens = self.opens.lock();
-        let mut unused: Vec<String> = opens.iter().map(|(shown, _, _)| shown.clone()).collect();
-        drop(opens);
-        for steps in self.sockets.lock().iter() {
-            let socket = ScriptedWebSocket {
-                steps: Arc::clone(steps),
-                ..ScriptedWebSocket::default()
-            };
-            unused.extend(socket.unused());
-        }
-        Strayed::of(self.log.lock().strayed.clone(), unused)
-    }
-
-    /// What `handshake` is answered with.
-    fn answered(&self, handshake: Handshake) -> Result<Opening, HttpError> {
-        let url = handshake.url.clone();
-        let held = handshake.addresses.as_ref().is_some_and(Vec::is_empty);
-        let misdirected = handshake.misdirected();
-        self.opened.lock().push(handshake);
-        if let Some(refused) = misdirected {
-            return Err(HttpError::misdirecting(&url, refused));
-        }
-        if held {
-            let why = "there is no address it may connect to";
-            return Err(failed(UnansweredKind::Refused, &url, why));
-        }
-        let shown = shown(&url);
-        self.log.lock().transcript.push(shown.clone());
-        let mut opens = self.opens.lock();
-        let exposed = url.expose();
-        let Some(at) = opens
-            .iter()
-            .position(|(_, planned, _)| *planned == *exposed)
-        else {
-            drop(opens);
-            self.log.lock().strayed.push(shown);
-            let why = "the test scripted no such socket";
-            return Err(failed(UnansweredKind::Refused, &url, why));
-        };
-        Ok(opens.remove(at).2)
+    pub fn finish(&self) -> Result<(), ScriptError> {
+        self.0.finish()
     }
 }
 
 impl WebSockets for ScriptedWebSockets {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let url = handshake.url.clone();
-        match awaited(|| self.answered(handshake)).await? {
-            Opening::Socket(socket) => Ok(Box::new(socket)),
-            Opening::Failing(unanswered) => Err(failed(unanswered, &url, "the test says so")),
-            Opening::Silent => pending().await,
-        }
+        let (shown, known) = named(&url);
+        let attempt = Attempt {
+            shown,
+            known,
+            unheld: handshake.addresses.as_ref().is_some_and(Vec::is_empty),
+            misdirected: handshake
+                .misdirected()
+                .map(|refused| SocketError::misdirecting(&url, refused)),
+            place: url,
+            asked: handshake,
+        };
+        let none = "the test scripted no such socket";
+        Ok(Box::new(self.0.open(attempt, none).await?))
     }
 }
 

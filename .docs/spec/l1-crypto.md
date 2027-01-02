@@ -19,25 +19,19 @@ and its implementations; the other values are in [L1 values](l1.md) and
   HMAC over any of them, `hmac(&SharedKey, Hash, &[u8])`, with
   `hmac_holds` comparing a tag in time that says nothing of where it
   differs, synchronous and with no port, for a caller that seals a record
-  where no runtime runs; `Signer` and `Verifier` carry HMAC as well, and
+  where no runtime runs, and `hmac_under` the same under a key an HMAC
+  derived, as AWS's signing key is; `Signer` and `Verifier` carry HMAC as well, and
   `crypto-rustcrypto` signs one with these; `hmac/` and `hmac-holds/`
   vectors, RFC 4231's and RFC 2202's. So is a
   password's hash, which has one answer too, bcrypt's Blowfish with it,
   behind the `password` feature, below.
-  `encode_base64url` writes base64url without padding, and
-  `decode_base64url` reads it in that one spelling alone; the TypeScript
-  package's `base64url` and `fromBase64url` are their twins.
-  `encode_base64` and `decode_base64` write and read standard base64 with
-  its padding, and `encode_hex` and `decode_hex` lower-case hex, read in
-  either case, each in its one spelling; the package's `base64`,
-  `fromBase64`, `hex` and `fromHex` are their twins. `decode_base64_into`
-  and `decode_base64url_into` read each base64 as strictly into the
-  caller's buffer, and answer how many bytes they wrote, or nothing where
-  the text is refused or they do not fit; the package's `fromBase64Into`
-  and `fromBase64urlInto` take a `Uint8Array`, and PHP, whose strings are
-  values and no buffer a caller lends, has `fromBase64` alone. Each is
-  `lunarlight-encoding`'s, handed on, and its vectors are
-  `vectors/encoding/`'s.
+  A key, a signature and a digest are written in base64url, standard
+  base64 and hexadecimal as `lunarlight-encoding` writes them, each in its
+  one spelling, and a caller names those functions from `encoding`, in
+  Rust and in TypeScript; its vectors are `vectors/encoding/`'s. PHP's
+  `Lunarlight\Crypto\Encoding` carries `base64`, `fromBase64`,
+  `base64url`, `fromBase64url`, `hex`, `fromHex` and `isLowerHex` from
+  those crates.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments, which an error of another crate says
   within its own.
@@ -93,18 +87,26 @@ and its implementations; the other values are in [L1 values](l1.md) and
   at a moment the caller gives, and names the first rule it breaks, in one
   order: `empty`, `too_long`, `critical_extension` (policy and any-policy
   constraints are not held to, so one marked critical is
-  refused), `out_of_date` (the key's own certificate may be set aside),
+  refused), `out_of_date` (the key's own certificate may be set aside, and
+  by `ignoring_expiry` every end, and no start),
   `unlinked`, `not_an_authority`, `path_too_long`, `unaccepted_algorithm`,
-  `unsigned`, `no_root`, and last those of the names, `unreadable_constraints`,
+  `unsupported_algorithm` (the verifier handed over does not check it, and
+  nothing else is said of the chain), `unsigned`, `no_root`, `root_out_of_date` (the root that signed it is
+  held to its dates unless `ignoring_the_roots_dates` sets them aside),
+  and last those of the names, `unreadable_constraints`,
   `uncompared_name` and `outside_constraints`. RSA over SHA-1 is accepted only where the caller
   says so; a certificate signed under RSASSA-PSS is read and signs nothing
   a chain is checked with, as no authenticator or root checked here signs
   under it, and it is checked once one does; and a root alone, or another
-  issue of it, vouches for no key. The roots are held to no dates: a trust
-  anchor is a name and a key the caller chose, not a certificate the chain
-  relies on for its validity, so one past its dates still anchors. A JWS
+  issue of it, vouches for no key. A root is held to the length of path it
+  allows too (`path_too_long`, after its dates), as RFC 5937 has a reader
+  apply an anchor's constraints, counting no certificate issued under its
+  own name. A JWS
   carrying `x5c` is checked by its
   first certificate once the chain holds (`Compact::verify_chained`).
+  One signed by a key of a set is checked by the key it names, an RSA key
+  from the bits the caller takes (`Compact::verify_among`), and a time it
+  claims is read by its value (`claimed_instant`).
 - `Certificate::alternative_names` reads the names a certificate is made
   out to beside its subject, each an `AlternativeName` of its kind:
   `email`, `dns`, `uri`, `address`, `directory`, `registered`, `other`,
@@ -155,6 +157,33 @@ and its implementations; the other values are in [L1 values](l1.md) and
   the SHA-256 of its bits (RFC 7093). It signs under RSASSA-PKCS1-v1_5,
   ECDSA or Ed25519, as the key fits, and refuses as `no_name`, `name`,
   `common_name`, `dates` or `algorithm`; `x509/make/` vectors.
+- `x509::SelfSignedAuthority` makes an authority of the caller's own, signed
+  by its own key, its subject its common name alone. `permitting` names the
+  hosts it may vouch for, each with what is below it, and the networks
+  (`x509::Network`, an address and its first bits, or one address), in
+  critical name constraints, and `of_any_name` is asked for where it may
+  vouch for anything. It allows no authority below it unless
+  `path_length` says so, in critical basic constraints, and its key
+  signs certificates and revocation lists alone.
+- Each kind it is given none of is excluded whole, as RFC 5280 constrains
+  each by itself and the CA/Browser Forum's Baseline Requirements have it
+  written (section 7.1.2.5.2): every host by the empty name, IPv4 by
+  `0.0.0.0/0` and IPv6 by `::/0`. Mailboxes and URIs stay open: no TLS client
+  takes either for the host it connects to, and RFC 5280 gives neither a
+  base that means every one.
+- `for_purposes` names an extended key usage, which it has none of by
+  itself. RFC 5280 gives the usage no meaning in an authority's certificate,
+  and the Baseline Requirements forbid it in a root's own (section
+  7.1.2.1.2) while they ask it of an authority below one.
+- What holds a chain to such an authority as its root: `x509::Check` and
+  OpenSSL to its hosts, its networks and its path length, and OpenSSL to its
+  purposes; `rustls-webpki` to its hosts and its networks alone; and Java's
+  PKIX validator to none of them.
+- It refuses as `common_name`, `network`, `name`, `unreadable_constraints`
+  (neither a host nor a network, or more than are read), `dates` or
+  `algorithm`. `x509/authority/` vectors, and `x509/chain/own-authority-*`,
+  each of which `openssl verify` answers the same, but that it asks the
+  first of two issues of a root alone; webpki is asked them too.
 - `x509::Authority` is an authority the caller holds, its certificate and
   its key, and `issue` the certificate a `SelfSigned` asks for, for the key
   of another. The bytes are those a certificate signed by its own key has,
@@ -299,17 +328,49 @@ and its implementations; the other values are in [L1 values](l1.md) and
   or Python's `hashlib`.
 - One sealed form, which every adapter writes and opens: AES-256-GCM or
   ChaCha20-Poly1305 (RFC 8439), the `Cipher` a `Sealing` names
-  (`with_cipher`, AES-256-GCM where it names none), under the key
-  HKDF-SHA256 derives from the shared key with no salt and
-  `Sealing::info` as its info: the purpose for AES-256-GCM, and the
-  purpose, a zero byte and `ChaCha20-Poly1305` for ChaCha20-Poly1305, so
-  that one key never seals under two algorithms; with the data the value
-  is bound to as the associated data. The sealed value is the 12-byte
-  nonce, the ciphertext and the 16-byte tag, in that order, with either
-  cipher. A value sealed for one purpose does not open as another's, and
-  one sealed with one cipher does not open with the other. Vectors under
-  `vectors/crypto/seal/` and `open/`, the ChaCha20-Poly1305 ones made by
-  libsodium, its derived keys the same by libsodium's HKDF and OpenSSL's.
+  (`cipher`, AES-256-GCM where it names none), under the key
+  HKDF-SHA256 derives from the shared key with a salt of 16 random bytes
+  drawn for the value and `Sealing::info` as its info: the purpose for
+  AES-256-GCM, and the purpose, a zero byte and `ChaCha20-Poly1305` for
+  ChaCha20-Poly1305, so that one key never seals under two algorithms;
+  with the data the value is bound to as the associated data. The sealed
+  value is the 16-byte salt, the 12-byte nonce, the ciphertext and the
+  16-byte tag, in that order, with either cipher; the salt and the nonce
+  are drawn in one.
+- So each value has a key of its own. NIST SP 800-38D's 2^32 values under
+  one key with random nonces is never neared: two of `n` values share a
+  key and a nonce with a chance below `n² / 2^225`. A value sealed for one
+  purpose does not open as another's, and one sealed with one cipher does
+  not open with the other. Vectors under `vectors/crypto/seal/` and
+  `open/`, made by Node's OpenSSL, its HKDF-SHA256, AES-256-GCM and
+  ChaCha20-Poly1305.
+- The earlier form has no salt: the nonce, the ciphertext and the tag, under
+  the key derived with none for the same info, bound to the same data.
+  `Sealer::open_earlier` reads it, with either cipher, for an application
+  whose store holds values in it. Nothing writes it, and `open` is never
+  asked for it in its place: what does not open is `unsealed` either way,
+  with no word of why. The caller seals what it read anew with `seal` at its
+  next write. A build that reads the earlier form alone does not open that,
+  so going back to one costs what was written since.
+- Taking it lets in nobody who was kept out: a value that opens in it was
+  sealed by a holder of the key, for that purpose and data. Every value of a
+  purpose is under one key in it, though, which SP 800-38D holds to 2^32
+  random nonces, so it is let go of once no value is left in it. HMAC fills
+  a short key with zeros, so `open` takes such a value behind a salt of 16
+  zero bytes. Vectors under `vectors/crypto/open-earlier/`, and
+  `open/with-no-salt` and `open/with-chacha20-poly1305-and-no-salt`, which
+  do not open.
+- `SealingKey` is a 32-byte key of the caller's that values are sealed under
+  through `Sealer`, with associated data, and `invalid` at any other length.
+  What it seals is a version, one byte, `1`, and then the sealed form above
+  with AES-256-GCM for the purpose `lunarlight/sealing-key/1`, which names
+  the version, so that a byte changed to another version's opens as neither.
+  The salt and the nonce are drawn by the sealer, and no caller hands one
+  over.
+- One sealing key may seal 2^64 values, as each has a key of its own; GCM's
+  2^32 under one key is not its bound. TypeScript's `sealUnder` and
+  `openUnder` and PHP's `SealingKey` answer the same vectors,
+  `vectors/crypto/seal-under/` and `open-under/`, made by Node's OpenSSL.
 - `BoxSealer`, with its `Dyn…` twin, seals a value for whoever holds a
   private key, in libsodium's sealed-box format (`crypto_box_seal`), so
   libsodium opens what any adapter seals and each adapter opens what
@@ -415,7 +476,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `AwsLc::drawn_rsa` an RSA key of one of `RSA_DRAWN_BITS` with AWS-LC,
   from the system's source, which it takes none in place of; ring draws
   no RSA key. It passes the suites and answers every case of `sign/`,
-  `verify/`, `seal/`, `open/` and `drawn/` with each library, an RSA key
+  `verify/`, `seal/`, `open/`, `open-earlier/` and `drawn/` with each library, an RSA key
   by its size with AWS-LC alone.
 - `crypto-webcrypto` carries out `Signer`, `Verifier`, `Sealer`,
   `KeyAgreement` and `PushSealer` with the host's WebCrypto, on
@@ -440,7 +501,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   without WebCrypto, answers `unsupported`, or `unsealable` for a seal.
   Each future is wrapped as `Send`, as the Workers adapters wrap theirs.
   It passes the suites and answers every case of `sign/`, `verify/`,
-  `seal/`, `open/`, `agree/`, `agreement-public/`, `push-seal/`,
+  `seal/`, `open/`, `open-earlier/`, `agree/`, `agreement-public/`, `push-seal/`,
   `push-open/`, `coded-seal/` and `coded-open/` inside workerd.
 - The TypeScript `crypto` package asks WebCrypto for PBKDF2 alone, for a
   Qt password's hash; the rest is its own code: keys read from a JWK, a
@@ -448,12 +509,12 @@ and its implementations; the other values are in [L1 values](l1.md) and
   crate's bounds; the algorithms under Rust's names, with their JWS and
   HTTP Message Signatures names; base64url; an ECDSA signature turned
   between DER and the fixed length; `takes`; and `Parts`, `Digest`,
-  `bucket` and `rollout`, whose SHA-256 is the `bytes` package's; and a
+  `bucket` and `rollout`, whose SHA-256 is the `shared` package's; and a
   password's hash read, written, made and checked (`password`). Every
   signature, Ed25519's as strictly as the Rust adapter checks it, is made
   and checked in the `crypto-rustcrypto` package, the one place that asks
   WebCrypto for a key's work, and keys are agreed, push messages sealed
-  and values sealed at rest there too (`seal` and `open`, with
+  and values sealed at rest there too (`seal`, `open` and `openEarlier`, with
   ChaCha20-Poly1305 written in the package, since WebCrypto has none). The
   sealed box is Rust's alone.
   The packages answer `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
@@ -461,9 +522,9 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `vapid/subject/`, `parts/`, `digest/`, `bucket/`, `rollout/` and
   `password/`, with `x509/read/` and `x509/names/`, and the
   TypeScript adapter package every case of `sign/`, `verify/`, `seal/`,
-  `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+  `open/`, `open-earlier/`, `seal-under/`, `open-under/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/`, `x509/chain/`, `x509/make/`,
-  `x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
+  `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/`,
   `hmac/` and `hmac-holds/`, the HMAC under a `SharedKey` (`hmac` and
   `hmacHolds`) asked of WebCrypto as every other signature is, so it
   answers with a promise where the crate's is computed at once, and an
@@ -489,7 +550,7 @@ and its implementations; the other values are in [L1 values](l1.md) and
   its bytes leave it only through `exposeBytes()`. A key that cannot be
   read is a `KeyError`, which implements `Problem\Explain` where the build
   carries `problem`.
-- It answers `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`,
+- It answers `seal/`, `open/`, `open-earlier/`, `seal-under/`, `open-under/`, `box-seal/`, `box-open/`, `box-public/`,
   `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
   `coded-seal/`, `coded-open/` and `coded-read/` too. A `SharedKey` seals
   and opens as a `Sealing` with its `Cipher` says, through

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "region/aws-default-region",
+  "input": {
+    "region": {
+      "variables": {
+        "AWS_DEFAULT_REGION": "us-east-1"
+      }
+    }
+  },
+  "expect": {
+    "ok": "us-east-1"
+  }
+}

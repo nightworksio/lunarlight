@@ -1,6 +1,7 @@
 // A module that does not match the package is refused, and the package's own code answers every
 // vector without calling into it. A module that verifies and does not check an ID token or sign is
-// used for the one, and the package's own code answers every vector of an ID token and of signing.
+// used for the one, and the package's own code, and openid's, answer every vector of an ID token and
+// of signing.
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -30,7 +31,7 @@ test('a module built without webhook-id-token verifies, and the package checks a
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
     expect(whyNotCheckingIdTokens()).toBe(
-        'the module exports no checkIdToken: it is not started, or was built without webhook-id-token',
+        'the module exports no checkBotFramework: it is not started, or was built without webhook-id-token',
     );
     const tokens = vectorsOf('webhook').filter(
         ({ path }) => path.startsWith('id-token/') || path.startsWith('bot-framework/'),

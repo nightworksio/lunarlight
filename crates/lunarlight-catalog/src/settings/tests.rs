@@ -10,7 +10,7 @@ fn read(text: &str) -> Result<Settings, Error> {
 }
 
 fn refused(text: &str) -> String {
-    read(text).unwrap_err().to_string()
+    read(text).unwrap_err().with_path().to_string()
 }
 
 #[test]
@@ -19,12 +19,14 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
         "prefix = \"acme\"\n\
          [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
          [[written]]\nlanguage = \"typescript\"\nfile = \"a.ts\"\ngroups = [\"tag\"]\n\
+         without = [\"tag.long\"]\n\
          [[written]]\nlanguage = \"python\"\nfile = \"a.py\"\n\
          [[written]]\nlanguage = \"go\"\nfile = \"a/a.go\"\n\
          [[written]]\nlanguage = \"swift\"\nfile = \"A.swift\"\n\
          [[written]]\nlanguage = \"java\"\nfile = \"src/main/java/a/A.java\"\n\
          [retired.\"tag.gone\"]\nsince = \"0.2.0\"\n\
-         [retired.\"tag.big\"]\nsince = \"0.1.0\"\nsuccessor = \"tag.long\"\n",
+         [retired.\"tag.big\"]\nsince = \"0.1.0\"\nsuccessor = \"tag.long\"\n\
+         [apart.\"tag.empty\"]\nfrom = \"name.empty\"\nbecause = \"A tag takes no article.\"\n",
     )
     .unwrap();
     let written: Vec<_> = settings
@@ -43,6 +45,12 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
             (Target::Java, "src/main/java/a/A.java", Vec::new()),
         ]
     );
+    let without: Vec<Vec<String>> = settings
+        .written()
+        .iter()
+        .map(|one| one.without().to_vec())
+        .collect();
+    assert_eq!(without[..2], [Vec::new(), vec!["tag.long".to_owned()]]);
     let retired: Vec<_> = settings
         .retired()
         .map(|(id, retired)| (id, retired.since(), retired.successor()))
@@ -56,6 +64,14 @@ fn the_settings_say_what_is_written_and_what_is_retired() {
     );
     assert!(settings.is_retired("tag.gone"));
     assert!(!settings.is_retired("tag.long"));
+    let apart: Vec<_> = settings
+        .apart()
+        .map(|(id, apart)| (id, apart.from(), apart.because()))
+        .collect();
+    assert_eq!(
+        apart,
+        [("tag.empty", "name.empty", "A tag takes no article.")]
+    );
 }
 
 #[test]
@@ -148,6 +164,10 @@ fn settings_that_are_not_written_so_are_refused_at_their_line() {
             "prefix = \"a\"\n[retired]\nb = 1",
             "catalog.toml:3: retired.b: the value is of another type than its key takes",
         ),
+        (
+            "prefix = \"a\"\n[apart.b]\nfrom = \"c.b\"\nwith = \"d\"",
+            "catalog.toml:4: apart.b.with: nothing reads this key here",
+        ),
     ];
     for (text, said) in refusals {
         assert_eq!(refused(text), said);
@@ -170,7 +190,7 @@ fn a_file_of_code_is_written_once() {
         ("../../web/a.ts", "../../web/b/../a.ts"),
     ] {
         assert_eq!(
-            both(one, other).unwrap_err().to_string(),
+            both(one, other).unwrap_err().with_path().to_string(),
             "catalog.toml:7: written.1.file: the code of another entry is written to this file"
         );
     }

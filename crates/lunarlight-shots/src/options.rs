@@ -53,6 +53,7 @@ usage: lunarlight-shots --out DIRECTORY [options] URL...
 
 /// What one call of the command is asked.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Options {
     /// The directory the files are written into.
     pub out: PathBuf,

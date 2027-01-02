@@ -1,16 +1,18 @@
 //! An app that was checked, answering requests.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::ops::Range;
 
-use lunarlight_http::coding::{ACCEPT_ENCODING, vary};
+use lunarlight_http::coding::ACCEPT_ENCODING;
 use lunarlight_http::range::{self, Part};
 use lunarlight_http::status::{METHOD_NOT_ALLOWED, NOT_MODIFIED, RANGE_NOT_SATISFIABLE};
-use lunarlight_http::{Conditions, Headers, Method, PathTemplate, Revision, Weighed};
+use lunarlight_http::{Conditions, Headers, Method, PathTemplate, Weighed};
 
-use crate::answer::{Answer, Whole};
+use crate::answer::{Answer, Header, Whole};
 use crate::asset::ending;
-use crate::content::Content;
+use crate::content::{Content, Form};
 
 /// The status of a request for a version that is not the one there (RFC
 /// 9110, section 15.5.13).
@@ -18,9 +20,6 @@ const PRECONDITION_FAILED: u16 = 412;
 
 /// The methods a file is read with.
 const READS: &str = "GET, HEAD";
-
-/// A header as an answer holds it.
-type Header = (&'static str, String);
 
 /// An app whose every file and path was checked, made by
 /// [`Spa::site`](crate::Spa::site): what answers its requests.
@@ -34,7 +33,7 @@ pub struct Site {
     pub(crate) endings: BTreeSet<String>,
     pub(crate) page: Served,
     pub(crate) paths: Vec<PathTemplate>,
-    pub(crate) security: Vec<Header>,
+    pub(crate) security: Vec<(&'static str, String)>,
 }
 
 impl Site {
@@ -70,8 +69,8 @@ impl Site {
             "GET" => served.answer(Method::Get, headers),
             "HEAD" => served.answer(Method::Head, headers),
             _ => {
-                let headers = vec![("allow", READS.to_owned()), length_of(&[])];
-                Answer::new(METHOD_NOT_ALLOWED, headers, &[])
+                let headers = vec![("allow", Cow::Borrowed(READS)), length_of(&[])];
+                Answer::new(METHOD_NOT_ALLOWED, headers)
             }
         };
         Some(answer.with(&self.security))
@@ -142,69 +141,70 @@ impl Served {
     fn answer(&self, method: Method, headers: &Headers) -> Answer<'_> {
         let accepted = listed(headers, ACCEPT_ENCODING);
         let (coding, form) = self.content.chosen(accepted.as_deref());
-        let revision = Revision::new().tagged(form.tag().clone());
+        let revision = form.revision();
         let packed = !self.content.packed.is_empty();
-        let varied = packed.then(|| ("vary", vary(None, ACCEPT_ENCODING)));
+        let varied = packed.then_some(("vary", Cow::Borrowed(ACCEPT_ENCODING)));
         let conditions = Conditions::read(method.as_str(), headers);
-        match conditions.weigh(Some(&revision)) {
+        match conditions.weigh(Some(revision)) {
             Weighed::Failed => {
                 let headers = [length_of(&[])].into_iter().chain(varied).collect();
-                return Answer::new(PRECONDITION_FAILED, headers, &[]);
+                return Answer::new(PRECONDITION_FAILED, headers);
             }
             Weighed::NotModified => {
-                let headers = self.version(&revision).chain(varied).collect();
+                let headers = self.version(form).chain(varied).collect();
                 let whole = Whole {
                     coding,
                     media: &self.media,
                     length: form.bytes().len(),
                 };
-                return Answer::new(NOT_MODIFIED, headers, &[]).standing_for(whole);
+                return Answer::new(NOT_MODIFIED, headers).standing_for(whole);
             }
             Weighed::Holds => {}
         }
-        let asked = if conditions.lets_a_part_of(&revision) {
+        let asked = if conditions.lets_a_part_of(revision) {
             range::answer(method, headers, form.length())
         } else {
             range::Answer::Whole
         };
         let named = asked.content_range();
-        let ranged = named.map(|range| ("content-range", range.to_string()));
-        let ranged = [("accept-ranges", "bytes".to_owned())]
+        let ranged = named.map(|range| ("content-range", Cow::Owned(range.to_string())));
+        let ranged = [("accept-ranges", Cow::Borrowed("bytes"))]
             .into_iter()
             .chain(ranged);
         if asked.status() == RANGE_NOT_SATISFIABLE {
             let headers = ranged.chain([length_of(&[])]).chain(varied).collect();
-            return Answer::new(RANGE_NOT_SATISFIABLE, headers, &[]);
+            return Answer::new(RANGE_NOT_SATISFIABLE, headers);
         }
         let part = named.and_then(|range| range.part());
-        let bytes = part.map_or(form.bytes(), |part| cut(form.bytes(), part));
-        let coded = coding.map(|coding| ("content-encoding", coding.name().to_owned()));
+        let span = part.map_or(0..form.bytes().len(), span_of);
+        let bytes = form.bytes().get(span.clone()).unwrap_or_default();
+        let coded = coding.map(|coding| ("content-encoding", Cow::Borrowed(coding.name())));
         let headers = self
-            .version(&revision)
+            .version(form)
             .chain(varied)
             .chain(ranged)
-            .chain([("content-type", self.media.clone())])
+            .chain([("content-type", Cow::Borrowed(self.media.as_str()))])
             .chain(coded)
             .chain([length_of(bytes)])
             .collect();
-        let body = if method.answered_with_body() {
-            bytes
+        let answer = Answer::new(asked.status(), headers);
+        if method.answered_with_body() {
+            answer.with_body(bytes, form.kept(span))
         } else {
-            &[]
-        };
-        Answer::new(asked.status(), headers, body)
+            answer
+        }
     }
 
-    /// How long it is kept, and that it is `revision`.
-    fn version(&self, revision: &Revision) -> impl Iterator<Item = Header> + use<> {
-        let kept = ("cache-control", self.kept.to_owned());
-        [kept].into_iter().chain(revision.write())
+    /// How long it is kept, and the version `form` is.
+    fn version<'s>(&self, form: &'s Form) -> impl Iterator<Item = Header<'s>> + use<'s> {
+        let kept = ("cache-control", Cow::Borrowed(self.kept));
+        [kept, ("etag", Cow::Borrowed(form.etag()))].into_iter()
     }
 }
 
 /// The `content-length` of `body`.
-fn length_of(body: &[u8]) -> Header {
-    ("content-length", body.len().to_string())
+fn length_of(body: &[u8]) -> Header<'static> {
+    ("content-length", Cow::Owned(body.len().to_string()))
 }
 
 /// The lines of the header `name` as one list, or nothing where it was not
@@ -217,11 +217,10 @@ fn listed(headers: &Headers, name: &str) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(", "))
 }
 
-/// The bytes of `bytes` that are `part` of them.
-fn cut(bytes: &[u8], part: Part) -> &[u8] {
+/// Where the bytes that are `part` of a body lie in it.
+fn span_of(part: Part) -> Range<usize> {
     let at = |position: u64| usize::try_from(position).unwrap_or(usize::MAX);
-    let end = at(part.last()).saturating_add(1);
-    bytes.get(at(part.first())..end).unwrap_or_default()
+    at(part.first())..at(part.last()).saturating_add(1)
 }
 
 #[cfg(test)]

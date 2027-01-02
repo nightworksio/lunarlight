@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 
 use super::{Algorithm, PublicKey};
 use crate::number::whole;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// A public key read from a `COSE_Key` by `PublicKey::fromCose()`, with the
 /// algorithm its `alg` names, which fits it, and how many bytes it took.
@@ -64,6 +64,6 @@ impl CoseKey {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does.
     fn read(&self) -> Result<&lunarlight_crypto::CoseKey, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }

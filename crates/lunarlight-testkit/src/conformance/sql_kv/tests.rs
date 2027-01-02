@@ -17,13 +17,14 @@ fn a_database_that_refuses_everything_fails_every_case() {
             "its table is laid out once",
             "the stores of its table keep apart",
             "it does what every key value store does",
+            "a row under a longer key is read moved and deleted",
             "it holds a lease",
             "it holds limits on requests coming in",
         ]
     );
     let told = failures.to_string();
     assert!(
-        told.starts_with("sql_kv_conformance: 5 of 5 cases failed\n- its table is laid out once: which migrations ran could not be read: "),
+        told.starts_with("sql_kv_conformance: 6 of 6 cases failed\n- its table is laid out once: which migrations ran could not be read: "),
         "{told}"
     );
     for suite in ["kv_conformance", "lease_conformance", "limit_conformance"] {

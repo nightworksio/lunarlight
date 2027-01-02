@@ -4,7 +4,7 @@
 /// How many messages a post is cut into at most, where the caller sets no
 /// other bound: a text longer than ten messages is not one a channel reads,
 /// and a Markdown text a stranger wrote is not to flood it.
-pub const MOST_PARTS: usize = 10;
+pub const PARTS: usize = 10;
 
 /// How many messages an answer to a command or a press is cut into at
 /// most, where the caller sets no other bound: the five a Slack response
@@ -72,9 +72,9 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The vendor's own bounds, [`MOST_PARTS`] messages at most, an answer
+    /// The vendor's own bounds, [`PARTS`] messages at most, an answer
     /// of [`ANSWER_PARTS`] at most,
-    /// [`MOST_MENTIONS`](crate::MOST_MENTIONS) mentions at most, and the
+    /// [`MENTIONS`](crate::MENTIONS) mentions at most, and the
     /// Markdown read within `lunarlight_markdown`'s own limits.
     #[must_use]
     pub fn new() -> Self {
@@ -83,9 +83,9 @@ impl Limits {
             first: None,
             rest: None,
             message: None,
-            parts: MOST_PARTS,
+            parts: PARTS,
             answer_parts: ANSWER_PARTS,
-            mentions: crate::mention::MOST_MENTIONS,
+            mentions: crate::mention::MENTIONS,
             first_mentions: None,
             rest_mentions: None,
             markdown: lunarlight_markdown::Limits::default(),
@@ -276,7 +276,7 @@ impl Limits {
     }
 
     /// The most mentions a post names:
-    /// [`MOST_MENTIONS`](crate::MOST_MENTIONS) unless it is set.
+    /// [`MENTIONS`](crate::MENTIONS) unless it is set.
     #[must_use]
     pub const fn most_mentions(self) -> usize {
         self.mentions

@@ -4,14 +4,22 @@
 use std::fmt;
 
 use http::header::{CONTENT_DISPOSITION, CONTENT_TYPE, LOCATION};
-use lunarlight_http::percent::encode;
-use lunarlight_http::{Kept, MediaType, media};
+use lunarlight_encoding::percent::{Kept, encode};
+use lunarlight_http::{MediaType, media};
 use serde_json::Value;
 
-use crate::{BodyFault, Response};
+#[cfg(feature = "socket")]
+use super::TestSocket;
+#[cfg(feature = "sse")]
+use super::Unending;
+#[cfg(any(feature = "socket", feature = "sse"))]
+use crate::Connection;
+#[cfg(feature = "sse")]
+use crate::Writing;
+use crate::{BodyError, Response};
 
 /// The most characters of an answer's body an [`Unmet`] shows.
-const SHOWN: usize = 2048;
+const MOST_SHOWN: usize = 2048;
 
 /// The headers of an answer whose values an [`Unmet`] withholds: each
 /// carries a credential, or the challenge one is made for.
@@ -77,7 +85,7 @@ impl TestAnswer {
     /// by piece that did: a client sees a connection cut short, and never a
     /// body that ended.
     #[must_use]
-    pub fn broke_off(&self) -> Option<BodyFault> {
+    pub fn broke_off(&self) -> Option<BodyError> {
         self.0.extensions().get().copied()
     }
 
@@ -257,6 +265,37 @@ impl TestAnswer {
         self.held(self.0.body() == content, expected)
     }
 
+    /// The socket the answer upgraded its request to, whose other end the
+    /// route's work holds.
+    ///
+    /// # Errors
+    ///
+    /// [`Unmet`] where it upgraded to none, or its socket was taken before.
+    #[cfg(feature = "socket")]
+    pub fn socket(mut self) -> Result<TestSocket, Unmet> {
+        match Connection::taken(&mut self.0) {
+            Some(Connection::Socket(accepted)) => Ok(TestSocket::of(accepted)),
+            _ => Err(self.unmet("expected a socket".to_owned())),
+        }
+    }
+
+    /// The stream of events the answer holds open, as its host writes it: for
+    /// a test that reads each event as it is published. It has no heartbeat.
+    ///
+    /// # Errors
+    ///
+    /// [`Unmet`] where it holds none, as one that [`TestHost::answer`] read to
+    /// its end does not.
+    ///
+    /// [`TestHost::answer`]: crate::TestHost::answer
+    #[cfg(feature = "sse")]
+    pub fn events(mut self) -> Result<Writing, Unmet> {
+        match Connection::taken(&mut self.0) {
+            Some(Connection::Events(events)) => Ok(events.writing(Unending)),
+            _ => Err(self.unmet("expected a stream of events".to_owned())),
+        }
+    }
+
     /// Each value of the header `name`.
     fn all<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a [u8]> + use<'a> {
         // A name that is no header's is the name of none.
@@ -293,7 +332,7 @@ impl TestAnswer {
             shown.push('\n');
         }
         let body = String::from_utf8_lossy(self.0.body());
-        let cut: String = body.chars().take(SHOWN).collect();
+        let cut: String = body.chars().take(MOST_SHOWN).collect();
         let more = if cut.len() < body.len() {
             "\n[cut]"
         } else {

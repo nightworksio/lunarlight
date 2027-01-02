@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BOUNDS,
     BYTES,
     compare,
     DEPTH,
@@ -19,10 +20,11 @@ import {
     PATTERN,
     SCHEMAS,
     Schema,
-    type SchemaError,
+    SchemaError,
     WORK,
+    says,
 } from '../src/index.ts';
-import { held, Index, resolved, uriOf } from '../src/found.ts';
+import { Index, resolved, uriOf } from '../src/found.ts';
 import { holds, taken } from '../src/keyword.ts';
 import { same } from '../src/model.ts';
 import { refusal } from './refusal.ts';
@@ -32,6 +34,9 @@ test("the constants are the crate's", () => {
     expect(table['DIALECT']).toBe(DIALECT);
     expect(table['KEYWORDS']).toEqual(KEYWORDS);
     expect(table['KINDS']).toEqual(KINDS);
+    expect(says('untaken')).toBe('the keyword is not one this reader takes');
+    expect(says('too_much', 5)).toBe('the check does more work than its limit of 5');
+    expect(table['BOUNDS']).toEqual(BOUNDS);
     expect(table['LIMITS']).toEqual({
         bytes: BYTES,
         depth: DEPTH,
@@ -153,38 +158,71 @@ test('a refusal names its place and keyword', () => {
     expect(untaken.message).toBe(
         'the keyword is not one this reader takes: `minimun`, in "a.json" at "/properties/x/minimun"',
     );
-    const schema = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
-    expect([schema.kind, typeof schema.offset]).toEqual(['json', 'number']);
-    expect(schema.message).toMatch(
-        /^the text is not JSON within the limits, in "a\.json" at byte \d+$/,
+    const schema = refusal(() => Schema.readAll('a.json', [['a.json', '{\n"a" 1}']]));
+    expect([schema.kind, schema.line, schema.offset, schema.isBound()]).toEqual([
+        'unexpected',
+        2,
+        6,
+        false,
+    ]);
+    expect(schema.message).toBe(
+        'a character stands where JSON allows none, in "a.json" on line 2 at byte 6',
     );
     const value = refusal(() => Schema.read('{}').check('['));
-    expect([value.kind, value.document]).toEqual(['json', undefined]);
-    expect(value.message).toMatch(
-        /^the text is not JSON within the limits, in the value checked at byte \d+$/,
+    expect([value.kind, value.document, value.line, value.offset]).toEqual([
+        'end',
+        undefined,
+        1,
+        1,
+    ]);
+    expect(value.message).toBe(
+        'the text ends before the value does, in the value checked on line 1 at byte 1',
+    );
+    // A bound of the json package is this package's own.
+    const long = refusal(() => Schema.readAll('a', [['a', '{}']], new Limits().bytes(1)));
+    expect([long.kind, long.what, long.most, long.offset, long.isBound()]).toEqual([
+        'too_large',
+        'bytes',
+        1,
+        1,
+        true,
+    ]);
+    const shallow = Schema.readAll('', [['', '{}']], new Limits().depth(1));
+    const nests = refusal(() => shallow.check('[[]]'));
+    expect([nests.kind, nests.what, nests.most, nests.offset]).toEqual(['too_deep', 'depth', 1, 1]);
+    expect(nests.message).toBe(
+        'the schema or the text nests past its limit of 1, in the value checked on line 1 at byte 1',
     );
     const tight = new Limits().nesting(1);
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], tight);
     const deep = refusal(() => nested.check('[[1]]'));
-    expect([deep.kind, deep.document, deep.at, deep.keyword]).toEqual([
+    expect([deep.kind, deep.document, deep.at, deep.keyword, deep.what, deep.most]).toEqual([
         'too_deep',
         undefined,
         '',
         undefined,
+        'nesting',
+        1,
     ]);
-    expect(deep.message).toBe('the check nests deeper than the limits take, in the value checked');
+    expect(deep.message).toBe(
+        'the schema or the text nests past its limit of 1, in the value checked',
+    );
     const remote = refusal(() => Schema.readAll('b.json', [['a.json', '{}']]));
     expect([remote.kind, remote.document, remote.at]).toEqual(['remote', 'b.json', '']);
     expect(remote.message).toBe(
         'the reference names a document that was not handed over, in "b.json" at ""',
     );
-    const said = KINDS.map(([, words]) => words);
+    expect(new Set(KINDS).size).toBe(KINDS.length);
+    const said = KINDS.map((kind) => says(kind));
     expect(new Set(said).size).toBe(KINDS.length);
 });
 
 test('what an error says names its kind, and keeps its place private', () => {
     const said = (error: SchemaError): unknown => JSON.parse(JSON.stringify(error.said));
-    const what = (kind: string): unknown => ({ id: `schema.kind.${kind}`, arguments: {} });
+    const what = (kind: string, given: object = {}): unknown => ({
+        id: `schema.kind.${kind}`,
+        arguments: given,
+    });
     expect(said(refusal(() => Schema.readAll('b.json', [['a.json', '{}']])))).toEqual({
         id: 'schema.place.schema',
         arguments: { what: what('remote'), document: null, at: null },
@@ -197,20 +235,21 @@ test('what an error says names its kind, and keeps its place private', () => {
         id: 'schema.place.keyword',
         arguments: { what: what('untaken'), keyword: null, document: null, at: null },
     });
+    const end = { id: 'json.kind.end', arguments: {} };
     const unread = refusal(() => Schema.readAll('a.json', [['a.json', '{']]));
     expect(said(unread)).toEqual({
         id: 'schema.place.schema_byte',
-        arguments: { what: what('json'), document: null, byte: unread.offset },
+        arguments: { what: end, document: null, line: 1, byte: 1 },
     });
     const value = refusal(() => Schema.read('{}').check('['));
     expect(said(value)).toEqual({
         id: 'schema.place.value_byte',
-        arguments: { what: what('json'), byte: value.offset },
+        arguments: { what: end, line: 1, byte: 1 },
     });
     const nested = Schema.readAll('', [['', '{"items": {"items": {}}}']], new Limits().nesting(1));
     expect(said(refusal(() => nested.check('[[1]]')))).toEqual({
         id: 'schema.place.value',
-        arguments: { what: what('too_deep') },
+        arguments: { what: what('too_deep', { most: 1 }) },
     });
 });
 
@@ -239,13 +278,11 @@ test('a keyword of the wrong shape is refused as invalid, at the keyword', () =>
 });
 
 test('an index this package handed out names an item, and any other is its fault', () => {
-    expect(held(['a'], 0)).toBe('a');
-    expect(() => held(['a'], 1)).toThrow(RangeError);
     expect(() => Schema.read('{}').place(1)).toThrow(RangeError);
     expect(resolved('https://a.example/b/c', '../d#e')).toBe('https://a.example/d#e');
     expect(() => resolved('no/scheme', 'a')).toThrow(RangeError);
     const document = parse('{"minimum": 1}');
-    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits(), undefined);
     const root = document.root();
     expect(index.placedAt(0, root)).toBe(0);
     expect(() => index.placedAt(0, root.children[0] ?? root)).toThrow(RangeError);
@@ -363,13 +400,100 @@ test('a value is checked within the work and the nesting the limits take, and to
     ).toBe('too_deep');
 });
 
+/**
+ * What `value` held to `schema` answers with `work` to spend: the keyword it is first off by, or
+ * the kind it is refused by.
+ */
+function within(schema: string, value: string, work: number): string | undefined {
+    try {
+        return Schema.readAll('', [['', schema]], new Limits().work(work)).check(value)?.keyword;
+    } catch (error) {
+        return error instanceof SchemaError ? `refused ${error.kind}` : 'another error';
+    }
+}
+
+test('a number held to a keyword spends its significant digits', () => {
+    // One for the schema, and ten for the digits `multipleOf` divides.
+    const multiple = '{"multipleOf": 1}';
+    expect(within(multiple, '1234567891', 10)).toBe('refused too_much');
+    expect(within(multiple, '1234567891', 11)).toBeUndefined();
+    expect(within('{"multipleOf": 2}', '1234567891', 11)).toBe('multipleOf');
+    // Zeros after the last digit are no digits, and zero costs one.
+    expect(within(multiple, '1000000000', 2)).toBeUndefined();
+    expect(within(multiple, '0', 2)).toBeUndefined();
+    expect(within(multiple, '0', 1)).toBe('refused too_much');
+    // Each bound asked spends them again, in the order a check asks.
+    const bounded = '{"minimum": 0, "maximum": 99999}';
+    expect(within(bounded, '12345', 10)).toBe('refused too_much');
+    expect(within(bounded, '12345', 11)).toBeUndefined();
+    expect(within(bounded, '123456', 7)).toBe('maximum');
+    expect(within(bounded, '123456', 6)).toBe('refused too_much');
+    const exclusive = '{"exclusiveMinimum": 0, "exclusiveMaximum": 100}';
+    expect(within(exclusive, '12', 4)).toBe('refused too_much');
+    expect(within(exclusive, '12', 5)).toBeUndefined();
+    expect(within(exclusive, '-12', 5)).toBe('exclusiveMinimum');
+    expect(within(exclusive, '120', 3)).toBe('exclusiveMaximum');
+    expect(within(exclusive, '120', 2)).toBe('refused too_much');
+    // A number held to no keyword of a number spends nothing for it.
+    expect(within('{"type": "number"}', '1234567891', 1)).toBeUndefined();
+});
+
+test('a string compared or looked up spends its characters', () => {
+    // `const`: the characters of the shorter of the two strings.
+    const constant = '{"const": "abcdefghij"}';
+    expect(within(constant, '"abcdefghij"', 10)).toBe('refused too_much');
+    expect(within(constant, '"abcdefghij"', 11)).toBeUndefined();
+    expect(within(constant, '"abc"', 4)).toBe('const');
+    expect(within(constant, '"abc"', 3)).toBe('refused too_much');
+    // Two kinds are one.
+    expect(within(constant, '12', 2)).toBe('const');
+    // `enum`: the characters of the string looked up among its strings, at least one.
+    const listed = '{"enum": ["abcdefghij", 1]}';
+    expect(within(listed, '"abcdefghij"', 10)).toBe('refused too_much');
+    expect(within(listed, '"abcdefghij"', 11)).toBeUndefined();
+    expect(within(listed, '""', 2)).toBe('enum');
+    // A name of the schema looked up in the value: its characters.
+    const required = '{"required": ["abcdefghij"]}';
+    expect(within(required, '{"abcdefghij": 1}', 10)).toBe('refused too_much');
+    expect(within(required, '{"abcdefghij": 1}', 11)).toBeUndefined();
+    expect(within(required, '{}', 11)).toBe('required');
+    const empty = '{"required": [""]}';
+    expect(within(empty, '{"": 1}', 1)).toBe('refused too_much');
+    expect(within(empty, '{"": 1}', 2)).toBeUndefined();
+    // A key of the value looked up among the schema's names: its characters.
+    const rest = '{"additionalProperties": {}}';
+    expect(within(rest, '{"abcde": 1}', 6)).toBe('refused too_much');
+    expect(within(rest, '{"abcde": 1}', 7)).toBeUndefined();
+    // Two objects: the pair, then each key and each pair of members.
+    const unique = '{"uniqueItems": true}';
+    const twice = '[{"abc": "xy"}, {"abc": "xy"}]';
+    expect(within(unique, twice, 6)).toBe('refused too_much');
+    expect(within(unique, twice, 7)).toBe('uniqueItems');
+    // Two numbers: the digits of the shorter; two arrays, one for the pair.
+    expect(within(unique, '[[12345, 1.5], [12345, 1.5]]', 8)).toBe('refused too_much');
+    expect(within(unique, '[[12345, 1.5], [12345, 1.5]]', 9)).toBe('uniqueItems');
+});
+
+test('a length is counted once as the value is read', () => {
+    // Neither a string's length nor a key held as a string is spent: each was counted as the value
+    // was read.
+    const long = JSON.stringify('\u{1f409}'.repeat(1000));
+    expect(within('{"maxLength": 999}', long, 1)).toBe('maxLength');
+    expect(within('{"minLength": 1000}', long, 1)).toBeUndefined();
+    const names = '{"propertyNames": {"maxLength": 999}}';
+    expect(within(names, `{${long}: 1}`, 2)).toBe('maxLength');
+    expect(within(names, `{${long}: 1}`, 1)).toBe('refused too_much');
+    // A character past the surrogates is one, as is each half of a pair counted together.
+    expect(within('{"maxLength": 1}', '"\ue000"', 1)).toBeUndefined();
+    expect(within('{"maxLength": 1}', '"\ud7ff"', 1)).toBeUndefined();
+});
+
 test('what this package hands itself is refused as its own fault, in words that say so', () => {
-    expect(() => held(['a'], 1)).toThrow(new RangeError('there is no item 1 of 1'));
     expect(() => resolved('no/scheme', 'a')).toThrow(
         new RangeError('"no/scheme" is no URI a reference resolves against'),
     );
     const document = parse('{"minimum": 1}');
-    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits());
+    const index = new Index([{ name: '', uri: uriOf(''), document }], new Limits(), undefined);
     const [member] = document.root().children;
     expect(() => index.placedAt(0, member ?? document.root())).toThrow(
         new RangeError('no schema was placed at byte 12'),
@@ -468,4 +592,39 @@ test('a change inside a variant, a typed rest, a tuple or a nullable type is fou
     expect(changes(alias('{"type": "number"}'), alias(string))).toEqual([['S', 'retyped']]);
     expect(changes(alias(string), alias('{"type": "number"}'))).toEqual([['S', 'retyped']]);
     expect(changes(alias('{"enum": ["a"]}'), alias(integer))).toEqual([['S', 'retyped']]);
+});
+
+test('the options of an untagged union are told apart by keys that are theirs alone', () => {
+    const added = (options: string, more: string): unknown[] =>
+        compare(
+            Schema.read(`{"anyOf": [${options}]}`).model(),
+            Schema.read(`{"anyOf": [${options}, ${more}]}`).model(),
+        ).map(({ what }) => what);
+    const keyed = (name: string): string =>
+        `{"type": "object", "properties": {"${name}": {"type": "string"}}, "required": ["${name}"], "additionalProperties": false}`;
+    const both = `${keyed('a')}, ${keyed('d')}`;
+    expect(added(both, keyed('b'))).toEqual(['added']);
+    // A closed set of numbers, and an object of two members, are told from nothing.
+    expect(added(both, '{"enum": [1, 2]}')).not.toEqual(['added']);
+    const two =
+        '{"type": "object", "properties": {"b": {"type": "string"}, "c": {"type": "string"}}, "required": ["b", "c"], "additionalProperties": false}';
+    expect(added(both, two)).not.toEqual(['added']);
+});
+
+test('a refusal of the json package that says no part of itself is said whole', () => {
+    const refused = SchemaError.json(
+        {
+            kind: 'syntax',
+            at: 3,
+            line: 2,
+            message: 'line 2: it is wrong',
+            said: { id: 'acme.wrong', given: [] },
+        } as unknown as Parameters<typeof SchemaError.json>[0],
+        undefined,
+        new Limits(),
+    );
+    expect([refused.line, refused.offset]).toEqual([2, 3]);
+    expect(refused.message).toContain('it is wrong');
+    // Made with no line, it is on the first.
+    expect(new SchemaError('invalid', { offset: 3 }).line).toBe(1);
 });

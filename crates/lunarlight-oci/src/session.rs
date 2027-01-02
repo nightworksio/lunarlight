@@ -265,9 +265,9 @@ impl Session {
                 self.authorization = Some(authorization);
                 Ok(Challenged::Again(self.authorize(request.clone())))
             }
-            None if basic => Err(Error::answered(Kind::NoCredentials, response.status)),
+            None if basic => Err(Error::refused(Kind::NoCredentials, response)),
             _ if hand_back => Ok(Challenged::Answer),
-            _ => Err(Error::answered(Kind::Unauthorized, response.status)),
+            _ => Err(Error::refused(Kind::Unauthorized, response)),
         }
     }
 
@@ -356,10 +356,10 @@ impl Session {
     /// reads it, its errors without the origin.
     fn token(&mut self, response: &Response) -> Result<(), Error> {
         if status::refuses_credential(response.status) {
-            return Err(Error::answered(Kind::Unauthorized, response.status));
+            return Err(Error::refused(Kind::Unauthorized, response));
         }
         if !response.succeeded() {
-            return Err(Error::answered(Kind::Answered, response.status));
+            return Err(Error::refused(Kind::Answered, response));
         }
         let body = response
             .body
@@ -532,7 +532,7 @@ impl Exchange {
                 Ok(Answer::Send(session.authorize(self.request.clone())))
             }
             Stage::Again if status::refuses_credential(response.status) => {
-                Err(Error::answered(Kind::Unauthorized, response.status))
+                Err(Error::refused(Kind::Unauthorized, &response))
             }
             Stage::Sent | Stage::Again => Ok(Answer::Final(response)),
         }

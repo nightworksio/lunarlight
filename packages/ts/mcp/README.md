@@ -6,7 +6,7 @@ application comes out, which the application answers by its ticket.
 
 It holds a session as the Rust crate `lunarlight-mcp` does, and the shared
 vectors in `vectors/mcp` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-encoding`, `-http`, `-json`, `-schema`,
+`@nightworksio/lunarlight-shared`, `-encoding`, `-http`, `-json`, `-schema`,
 `-secret` and `-sse`, and nothing of Node's: it runs in a Worker as it does
 in Node.
 
@@ -84,6 +84,12 @@ never quotes a message.
 Sampling, elicitation, roots, tasks, completion and authorization are not
 here. This package is TypeScript alone: a session is a few comparisons for
 each message, and the wasm module does not carry it.
+
+## What is the crate's alone
+
+- `typed`, which reads a tool's arguments into Rust's types, writes what it
+  gives from them and lists both by their schemas. A tool here is listed by
+  the schema it is given as text, and is called with its arguments as text.
 
 ## Lunarlight
 

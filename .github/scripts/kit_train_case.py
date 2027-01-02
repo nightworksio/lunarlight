@@ -28,7 +28,7 @@ arguments = sys.argv[1:]
 method, path = arguments[arguments.index("--method") + 1], arguments[-1] if "--input" not in arguments else arguments[-3]
 body = json.loads(sys.stdin.read()) if "--input" in arguments else None
 with open(os.environ["FAKE_LOG"], "a") as log:
-    log.write(json.dumps({"method": method, "path": path, "body": body}) + "\\n")
+    log.write(json.dumps({"method": method, "path": path, "body": body, "token": os.environ.get("GH_TOKEN", "")}) + "\\n")
 answers = json.loads(os.environ["FAKE_ANSWERS"])
 answer = answers.get(f"{method} {path}", answers.get(f"{method} *"))
 if isinstance(answer, dict) and answer.get("missing"):

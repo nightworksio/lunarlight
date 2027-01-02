@@ -5,12 +5,14 @@
 mod typed {
     use std::task::Poll;
 
+    use lunarlight_contract::{Contract, Operation};
     use lunarlight_moth::App;
-    use lunarlight_moth_contract::{Contract, Described, Operation, Typed, Types, Valid};
+    use lunarlight_moth_contract::Valid;
+    use lunarlight_typed::{Described, Typed, Types};
 
     /// The types as an application writes them by hand.
     mod by_hand {
-        use lunarlight_moth_contract::{Typed, Types};
+        use lunarlight_typed::{Typed, Types};
         use serde::Deserialize;
 
         #[derive(Deserialize)]
@@ -121,13 +123,11 @@ mod typed {
             #[schema(minimum = 1, maximum = 5)]
             pub stars: u8,
             #[serde(default)]
-            #[schema(optional)]
             pub tags: Vec<String>,
             #[serde(default, rename = "pinnedBy")]
-            #[schema(name = "pinnedBy")]
             pub pinned: Option<Owner>,
             #[serde(default)]
-            #[schema(optional, minimum = 0, maximum = 1)]
+            #[schema(minimum = 0, maximum = 1)]
             pub weight: f64,
             pub owner: Owner,
         }

@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { MONTH_NAMES, WEEKDAY_NAMES } from '../src/date.ts';
 import {
     ACCEPT_ENCODING,
     Authorization,
@@ -34,6 +35,7 @@ import {
     MediaType,
     OCTET_STREAM_TYPE,
     PROBLEM_TYPE,
+    QUERY_READINGS,
     RATE_LIMIT,
     RATE_LIMIT_DRAFT,
     RATE_LIMIT_POLICY,
@@ -41,6 +43,7 @@ import {
     TEXT_TYPE,
     Target,
     UNANSWERED,
+    UNCONNECTED,
     XML_TYPE,
 } from '../src/index.ts';
 
@@ -74,7 +77,7 @@ test('the bounds of each reader are the crate’s', () => {
             MOST_HEADER_BYTES: MOST_COOKIE_HEADER_BYTES,
             MOST_MAX_AGE,
         },
-        FORM: { MOST_BYTES: FORM_BYTES, MOST_FIELDS: FORM_FIELDS },
+        FORM: { LIMITS: { bytes: FORM_BYTES, fields: FORM_FIELDS } },
         HOST: { MOST_BYTES, MOST_LABEL_BYTES },
         IDEMPOTENCY: { HEADER: IDEMPOTENCY_HEADER, MOST_BYTES: MOST_KEY_BYTES },
         JAR: { PER_KEY: JAR_PER_KEY, TOTAL: JAR_TOTAL },
@@ -133,4 +136,10 @@ test('the bounds of each reader are the crate’s', () => {
 test('the URL a service led to and the ways a request goes unanswered are the crate’s', () => {
     expect(bounds('BASE')).toEqual({ LED });
     expect(crate['UNANSWERED_KINDS']).toEqual(UNANSWERED);
+    expect(crate['UNCONNECTED_KINDS']).toEqual(UNCONNECTED);
+    expect(crate['TARGET']).toMatchObject({ QUERY_READINGS });
+});
+
+test('an HTTP date is written with the crate’s names of the days and the months', () => {
+    expect(crate['DATE']).toEqual({ MONTHS: MONTH_NAMES, WEEKDAYS: WEEKDAY_NAMES });
 });

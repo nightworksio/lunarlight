@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { quick } from '../../tools/quick.ts';
 import { TomlError } from '../src/index.ts';
@@ -151,15 +151,19 @@ describe('a TOML reader refusal', () => {
             'line 1, column 5: the TOML reader refuses the file',
         ]);
         expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
-            id: 'toml.placed',
-            arguments: { line: 1, column: 5, fault: { id: 'toml.reason.toml', arguments: {} } },
+            id: 'said.joined.at_line',
+            arguments: { line: 1, column: 5, what: { id: 'toml.reason.toml', arguments: {} } },
         });
     });
 });
 
 describe('a fix', () => {
     test('says how to put each reason right', () => {
-        expect(TOML_FIXES).toEqual({
+        const english = Object.entries(TOML_FIXES).map(([reason, fix]) => {
+            expect(fix().said.id).toBe(`toml.fix.${reason}`);
+            return [reason, fix().english];
+        });
+        expect(Object.fromEntries(english)).toEqual({
             toml: 'Correct the file at that place, as TOML writes it.',
             refused_setting: 'Change the setting at that place to one this application takes.',
             duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
@@ -183,12 +187,12 @@ describe('a fix', () => {
         for (const [message, reason] of said) {
             const placed = TomlError.refused('a = 1\n', { start: 4, end: 5 }, message);
             const unplaced = TomlError.refused('a = 1\n', undefined, message);
-            expect([placed.fix, unplaced.fix], message).toEqual([
-                TOML_FIXES[reason],
-                TOML_FIXES[reason],
-            ]);
+            const fix = TOML_FIXES[reason]().english;
+            expect([placed.fix?.english, unplaced.fix?.english], message).toEqual([fix, fix]);
         }
-        expect(TomlError.setting('a = 1\n', ['a']).fix).toBe(TOML_FIXES.refused_setting);
+        expect(TomlError.setting('a = 1\n', ['a']).fix?.english).toBe(
+            TOML_FIXES.refused_setting().english,
+        );
         // The fix is said apart from the message, which keeps its own words.
         expect(TomlError.refused('a = 1\n', { start: 4, end: 5 }, 'duplicate key').message).toBe(
             'line 1, column 5: a key is written twice',
@@ -288,9 +292,10 @@ describe('the key path of a byte', () => {
     });
 
     test("reads each byte a reader's lexer turns on as it reads it", () => {
-        // Each text with the needle whose last place is asked about: spaces, tabs and line ends
-        // between keys and items, a float's dot, a date's space, the quotes that open and close a
-        // string, a comment or a line with no end at the end of the text, and a line with no value.
+        // Each text with the needle whose last place is asked about: spaces, tabs and line ends, a
+        // lone `\r` among them, between keys and items, a float's dot, a date's space, the quotes
+        // that open and close a string, a comment or a line with no end at the end of the text, and
+        // a line with no value.
         const cases: [string, string, string][] = [
             ["a = [1 'x']", 'x', 'a.1'],
             ['a = [1 "x"]', 'x', 'a.1'],
@@ -300,6 +305,7 @@ describe('the key path of a byte', () => {
             ['[a\t.\tb]\nc = 1', 'c', 'a.b.c'],
             ['  [t]\na = 1', 'a', 't.a'],
             ['a = [1,\r\n2]', '2', 'a.1'],
+            ['a = [\r1, 2]', '2', 'a.1'],
             ['a = [1\t, 2]', '2', 'a.1'],
             ['a = [1.5, 2]', '2', 'a.1'],
             ['a = [1\tx, 2]', 'x', 'a.0'],

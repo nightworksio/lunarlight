@@ -198,14 +198,14 @@ function files(forge: Forge, body: string): readonly [readonly ChangedFile[], nu
 }
 
 /** The most files of a pull request that GitHub lists, however many it changes. */
-export const GITHUB_MOST_FILES = 3_000;
+export const MOST_GITHUB_FILES = 3_000;
 
 /**
  * The listing of the files the pull request `number` changes, in the order the forge lists them,
  * or nothing where there is no such pull request: GitLab's diffs of a merge request, read for
  * their paths alone.
  *
- * GitHub lists at most {@link GITHUB_MOST_FILES}, so as many are never `whole`. GitLab lists no more
+ * GitHub lists at most {@link MOST_GITHUB_FILES}, so as many are never `whole`. GitLab lists no more
  * than its operator's limits of a diff, and says nothing where it leaves some out.
  *
  * @throws {ForgeError} `bad_name` where `number` is larger than `MOST_NUMBER`
@@ -220,5 +220,5 @@ export function changedFiles(asked: Repository, number: number): Listing<Changed
         tail = `/pulls/${pull}/files?limit=${size}`;
     }
     const listing = new Listing(asked.api(), asked.url() + tail, files);
-    return asked.forge() === 'github' ? listing.endingAt(GITHUB_MOST_FILES) : listing;
+    return asked.forge() === 'github' ? listing.endingAt(MOST_GITHUB_FILES) : listing;
 }

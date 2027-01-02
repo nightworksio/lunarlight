@@ -3,7 +3,7 @@
 #![cfg(feature = "hls")]
 
 use crate::surface::Failure;
-use crate::surface::hls::{read, rewrite, value};
+use crate::surface::hls::{every, read, rewrite, rewrite_every, value};
 use crate::surface::secret::Secret;
 use lunarlight_encoding::decode_base64;
 use lunarlight_testkit::vectors::{Vector, answer_vectors};
@@ -70,6 +70,21 @@ fn rewritten(case: &str, input: &Value) -> Result<Value, Failure> {
     Ok(json!(written))
 }
 
+/// Every address of `input`, and its text with each `replace` names
+/// replaced.
+fn replaced(input: &Value) -> Result<Value, Failure> {
+    let bytes = playlist(input);
+    let (options, secrets) = options(input);
+    let lent: Vec<&Secret> = secrets.iter().collect();
+    let addresses = json(&every(&bytes, &options, &lent)?);
+    let found = addresses.as_array().unwrap().iter();
+    let replace: Vec<Option<&Value>> = found
+        .map(|address| input["replace"].get(address["reference"].as_str().unwrap()))
+        .collect();
+    let written = rewrite_every(&bytes, &options, &json!(replace).to_string(), &lent)?;
+    Ok(json!({ "addresses": addresses, "written": written }))
+}
+
 fn answer(case: &str, input: &Value) -> Value {
     match case.split('/').next() {
         Some("read") => {
@@ -78,6 +93,7 @@ fn answer(case: &str, input: &Value) -> Value {
             told(read(&playlist(input), &options, &lent).map(|read| json(&read)))
         }
         Some("rewrite") => told(rewritten(case, input)),
+        Some("every") => told(replaced(input)),
         Some("value") => json!({ "ok": json(&value(input["value"].as_str().unwrap())) }),
         _ => panic!("{case}: no such kind of case"),
     }

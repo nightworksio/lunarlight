@@ -27,6 +27,7 @@ use std::borrow::Cow;
 mod entities;
 mod lex;
 mod names;
+mod open;
 mod quirks;
 mod reference;
 mod rules;

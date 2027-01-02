@@ -7,7 +7,8 @@
   "expect": {
     "ok": {
       "origin": "https://updates.push.services.mozilla.com",
-      "host": "updates.push.services.mozilla.com"
+      "host": "updates.push.services.mozilla.com",
+      "service": "mozilla"
     }
   }
 }

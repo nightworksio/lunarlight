@@ -69,7 +69,7 @@ impl SharedKey {
     /// else: whatever is done with what it answers, writing it to a log
     /// included, is done by a caller that wrote `expose`.
     pub fn expose_bytes(&self) -> Binary<u8> {
-        Binary::from(self.0.secret().expose().clone())
+        exposed(self.0.secret())
     }
 
     /// The HMAC of `message` under the key, over `hash`: as many bytes as
@@ -92,11 +92,12 @@ impl SharedKey {
         lunarlight_crypto::hmac_holds(&self.0, hash.read(), message.into(), tag.into())
     }
 
-    /// `plain` sealed under the key as `sealing` says: a nonce drawn for
-    /// it from `random`, a `Random\Randomizer`, PHP's own where it is left
-    /// out, then the ciphertext and the tag, under the key HKDF-SHA256
-    /// derives for the sealing's purpose and cipher, bound to its data. A
-    /// value kept so carries its own nonce, and opens with `open()` in
+    /// `plain` sealed under the key as `sealing` says: a salt and a nonce
+    /// drawn for it from `random`, a `Random\Randomizer`, PHP's own where it
+    /// is left out, then the ciphertext and the tag, under the key
+    /// HKDF-SHA256 derives with that salt for the sealing's purpose and
+    /// cipher, bound to its data. A value kept so carries its own salt and
+    /// nonce, is sealed under a key of its own, and opens with `open()` in
     /// every language.
     ///
     /// # Errors
@@ -130,6 +131,30 @@ impl SharedKey {
     pub fn open(&self, sealing: &Sealing, sealed: BinarySlice<u8>) -> Result<Secret, PhpException> {
         AwsLc::verifying()
             .opened(&self.0, sealing.read(), sealed.into())
+            .map(Secret)
+            .map_err(|error| CryptoError::thrown(error, None))
+    }
+
+    /// What `sealed` holds, sealed under the key as `sealing` says in the
+    /// earlier form, which has no salt and which `seal()` does not write, as
+    /// a secret with no name. `open()` opens none of it: it is asked for by
+    /// name where a store holds such values, each sealed anew with `seal()`
+    /// when next it is written. A build that reads the earlier form alone
+    /// opens nothing `seal()` wrote, so going back to one costs what was
+    /// written since.
+    ///
+    /// # Errors
+    ///
+    /// As `open()`, which tells no reason from another, and for a value
+    /// `seal()` wrote.
+    #[php(sensitive(sealed))]
+    pub fn open_earlier(
+        &self,
+        sealing: &Sealing,
+        sealed: BinarySlice<u8>,
+    ) -> Result<Secret, PhpException> {
+        AwsLc::verifying()
+            .opened_earlier(&self.0, sealing.read(), sealed.into())
             .map(Secret)
             .map_err(|error| CryptoError::thrown(error, None))
     }
@@ -213,8 +238,10 @@ pub(crate) fn text(secret: &Secret) -> lunarlight_secret::Secret<String> {
 
 /// The bytes of a key held in `secret`, for the method whose name starts
 /// with `expose` and nothing else.
-pub(super) fn exposed<const N: usize>(secret: &lunarlight_secret::Secret<[u8; N]>) -> Binary<u8> {
-    Binary::from(secret.expose().to_vec())
+pub(super) fn exposed<T: AsRef<[u8]> + Zeroize>(
+    secret: &lunarlight_secret::Secret<T>,
+) -> Binary<u8> {
+    Binary::from(secret.expose().as_ref().to_vec())
 }
 
 impl SharedKey {

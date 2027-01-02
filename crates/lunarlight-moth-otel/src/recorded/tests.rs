@@ -1,14 +1,15 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_moth::{Logger as Lines, Then, field};
+use lunarlight_log::field;
+use lunarlight_moth::{Logger as Lines, Then};
 use lunarlight_redact::Redactor;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use lunarlight_trace::{Endpoint, Logging};
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::Traced;
+use crate::AppOtel;
 use crate::testing::{COLLECTOR, at, tracer};
 
 /// A handler that logs a line with fields, a credential's among them.
@@ -24,7 +25,7 @@ async fn placed(logger: Lines) -> &'static str {
 fn each_line_is_a_record_in_its_request_s_span_with_its_fields_sent_once_answered() {
     let redactor = Redactor::builder().build().unwrap();
     let logger =
-        Logging::new("orders", Endpoint::json(COLLECTOR), redactor).start(FakeClock::at(at(0)));
+        Logging::new("orders", Endpoint::json(COLLECTOR), redactor).start(StoppedClock::at(at(0)));
     let took = Response::new(200, Headers::new(), "{}");
     let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
     let (tracer, _) = tracer();

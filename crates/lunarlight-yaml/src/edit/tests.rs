@@ -1,5 +1,29 @@
+use super::places::{closing, trimmed};
 use super::*;
-use crate::Limits;
+use crate::{Limits, Yaml};
+
+mod added;
+
+/// `text` with the scalar `path` names set to `value`, as a file read
+/// within `options` sets it.
+pub(super) fn set(
+    text: &str,
+    path: &[&str],
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.set(path, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` with the scalar `path` names put as `value`, as a file read
+/// within `options` puts it.
+fn put(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.put(path, value)?;
+    Ok(yaml.text().to_owned())
+}
 
 fn set_in(text: &str, path: &str, value: Scalar<'_>) -> Result<String, &'static str> {
     let path: Vec<&str> = if path.is_empty() {
@@ -538,7 +562,7 @@ fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
     }
     assert_eq!(put_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
     assert_eq!(put_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
-    assert_eq!(put_in("a:\n", "a.b", Scalar::Null), Err("mismatch"));
+    assert_eq!(put_in("a: 1\n", "a.b", Scalar::Null), Err("mismatch"));
 }
 
 #[test]
@@ -561,7 +585,7 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
     let put_at = |text: &str, path: &[&str]| {
         put(text, path, Scalar::Integer(2), &options).map_err(|error| error.reason())
     };
-    let deep = Err(Kind::TooDeep { limit: 3 });
+    let deep = Err(Kind::TooDeep { most: 3 });
     assert_eq!(
         put_at("a: 1\n", &["b", "c", "d"]).as_deref(),
         Ok("a: 1\nb:\n  c:\n    d: 2\n")
@@ -577,9 +601,66 @@ fn keys_added_past_the_depth_are_refused_before_they_are_written() {
     let far = vec!["k"; 100_000];
     let limit = Options::new().limits.most_depth();
     let refused = put("a: 1\n", &far, Scalar::Null, &Options::new()).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+    assert_eq!(refused.reason(), Kind::TooDeep { most: limit });
     let refused = put("", &far, Scalar::Null, &Options::new()).unwrap_err();
-    assert_eq!(refused.reason(), Kind::TooDeep { limit });
+    assert_eq!(refused.reason(), Kind::TooDeep { most: limit });
+}
+
+#[test]
+fn a_key_longer_than_a_reader_takes_on_its_line_is_refused_before_it_is_written() {
+    let put_at = |text: &str, path: &[&str], options: &Options| {
+        put(text, path, Scalar::Integer(1), options).map_err(|error| error.reason())
+    };
+    let core = Options::new();
+    let longest = "k".repeat(MOST_KEY_CHARS);
+    let longer = "k".repeat(MOST_KEY_CHARS + 1);
+    // As long as a reader takes on its line, the key is written and read
+    // back; one character more, and the edit is refused.
+    assert_eq!(
+        put_at("a: 1\n", &[longest.as_str()], &core),
+        Ok(format!("a: 1\n{longest}: 1\n"))
+    );
+    assert_eq!(
+        put_at("a: 1\n", &[longer.as_str()], &core),
+        Err(Kind::LongKey)
+    );
+    // A key on the way is held to it as the last is.
+    assert_eq!(
+        put_at("a: 1\n", &[longer.as_str(), "b"], &core),
+        Err(Kind::LongKey)
+    );
+    // Its quotes count: an indicator first makes the key quoted.
+    let quoted = format!("-{}", "k".repeat(MOST_KEY_CHARS - 3));
+    assert_eq!(
+        put_at("a: 1\n", &[quoted.as_str()], &core),
+        Ok(format!("a: 1\n'{quoted}': 1\n"))
+    );
+    let past = format!("-{}", "k".repeat(MOST_KEY_CHARS - 2));
+    assert_eq!(
+        put_at("a: 1\n", &[past.as_str()], &core),
+        Err(Kind::LongKey)
+    );
+    // So do the quotes a key is given for the readers the options name: a
+    // number to YAML 1.1 is text to the core schema.
+    let number = format!("1{}", "_1".repeat((MOST_KEY_CHARS - 2) / 2));
+    assert_eq!(number.len(), MOST_KEY_CHARS - 1);
+    assert!(put_at("a: 1\n", &[number.as_str()], &core).is_ok());
+    let yaml11 = Options::new().quoting(Quoting::Yaml11);
+    assert_eq!(
+        put_at("a: 1\n", &[number.as_str()], &yaml11),
+        Err(Kind::LongKey)
+    );
+    // Only the keys added are written: one the text has, however long, is
+    // stepped through.
+    let explicit = format!("? {longer}\n:\n  x: 1\n");
+    assert!(put_at(&explicit, &[longer.as_str(), "y"], &core).is_ok());
+    // Into a text that holds no document, at its end.
+    let refused = put("# c\n", &[longer.as_str()], Scalar::Null, &core).unwrap_err();
+    assert_eq!((refused.reason(), refused.at()), (Kind::LongKey, 4));
+    assert_eq!(
+        put_at("# c\n", &[longest.as_str()], &core),
+        Ok(format!("# c\n{longest}: 1\n"))
+    );
 }
 
 #[test]
@@ -597,7 +678,7 @@ fn keys_put_under_a_wide_indentation_stop_at_the_bytes() {
     // the second key's indentation holds it.
     assert_eq!(
         (refused.reason(), refused.at(), refused.line()),
-        (Kind::TooLarge { limit }, limit, 4)
+        (Kind::TooLarge { most: limit }, limit, 4)
     );
 }
 
@@ -606,17 +687,18 @@ fn keys_added_are_written_only_until_the_text_passes_its_bytes() {
     let text = "x: 1\n";
     let place = Place {
         column: 0,
-        step: 2,
         end: text.len(),
     };
+    let keys = pieces(&["a", "b", "c"], &Scalar::Null.into());
+    let layout = Layout::of(text, &events(text));
     let written = |bytes: usize| {
         let options = Options::new().limits(Limits::default().bytes(bytes));
-        added(text, &place, &["a", "b", "c"], Scalar::Null, &options)
+        added(text, &place, &keys, layout, &options)
     };
     // What the text has before them counts: a line is written while the
     // whole is no longer than the bytes, as long as them included.
-    assert_eq!(written(5), "x: 1\na:\n");
-    assert_eq!(written(8), "x: 1\na:\n  b:\n");
+    assert_eq!(written(6), "x: 1\na:\n");
+    assert_eq!(written(7), "x: 1\na:\n  b:\n");
 }
 
 #[test]
@@ -631,6 +713,11 @@ fn a_scalar_shows_its_kind_and_not_what_it_says() {
     assert_eq!(format!("{:?}", Scalar::Integer(1)), "integer");
     assert_eq!(format!("{:?}", Scalar::Bool(true)), "bool");
     assert_eq!(format!("{:?}", Scalar::Null), "null");
+    let tagged = Scalar::Tagged {
+        tag: "!secret",
+        text: "db",
+    };
+    assert_eq!(format!("{tagged:?}"), "tagged");
 }
 
 #[test]
@@ -712,136 +799,28 @@ fn a_quoted_value_keeps_the_comment_after_it() {
     assert_eq!(closing("x", 9), None);
 }
 
-/// A key put beside the first of a text that starts with a byte order mark
-/// stands at the column of the keys, which the mark is no part of.
 #[test]
-fn a_key_is_put_at_the_column_of_keys_after_a_byte_order_mark() {
-    let options = Options::new();
-    assert_eq!(
-        put("\u{feff}: :", &["new", "web"], Scalar::Text("x"), &options),
-        Ok("\u{feff}: :\nnew:\n  web: x\n".to_owned())
-    );
-    assert_eq!(
-        put("\u{feff}a: 1\n", &["b"], Scalar::Integer(2), &options),
-        Ok("\u{feff}a: 1\nb: 2\n".to_owned())
-    );
-}
-
-#[test]
-fn a_key_is_added_to_its_own_mapping_after_a_block_a_key_less_indented_follows() {
-    assert_eq!(
-        put_in(
-            "- a:\n    k: |\n  b:\n    k: x\n",
-            "0.a.new",
-            Scalar::Integer(1)
-        ),
-        Ok("- a:\n    k: |\n    new: 1\n  b:\n    k: x\n".to_owned())
-    );
-    assert_eq!(
-        put_in("-\r a: \r  k: >\r b: 1\r", "0.a.new", Scalar::Integer(1)),
-        Ok("-\r a: \r  k: >\r  new: 1\r b: 1\r".to_owned())
-    );
-    // White space that ends the text is no line a key follows on.
-    assert_eq!(
-        put_in("a:\n  k: |+\n    x\n   ", "a.new", Scalar::Integer(1)),
-        Ok("a:\n  k: |+\n    x\n  new: 1\n".to_owned())
-    );
-    // Nor is a line whose indentation a tab follows: the parser ends the
-    // block before it.
-    assert_eq!(
-        put_in(
-            "a:\n  k: |\n    x\n  \t# c\nb: 1\n",
-            "a.new",
-            Scalar::Integer(1)
-        ),
-        Ok("a:\n  k: |\n    x\n  \t# c\n  new: 1\nb: 1\n".to_owned())
-    );
-}
-
-#[test]
-fn a_key_is_added_after_a_key_written_as_nothing_in_an_indented_mapping() {
-    // The text a fuzzer found: the last member of the mapping under `.` is
-    // a key written as nothing, whose `:` has indentation alone before it.
-    let text = ".!: \n?#?.!: \n.:\n .:\n :";
-    let said = "\u{1}é😀";
-    let options = Options::new()
-        .limits(Limits::default().bytes(4096).depth(16))
-        .values(1000)
-        .quoting(Quoting::Yaml11);
-    let written = put(text, &["new", said], Scalar::Text(said), &options).unwrap();
-    assert_eq!(
-        written,
-        format!("{text}\nnew:\n \"\\x01é😀\": \"\\x01é😀\"\n"),
-        "the keys go after the last line of the mapping before them"
-    );
-    let document = read(&written, &options).unwrap();
-    let root = document.root();
-    assert!(root.get(".!").is_some_and(crate::Node::is_null));
-    assert!(root.get("?#?.!").is_some_and(crate::Node::is_null));
-    let inner = root.get(".").unwrap();
-    assert!(inner.get(".").is_some_and(crate::Node::is_null));
-    assert!(
-        inner.get("").is_some_and(crate::Node::is_null),
-        "the key written as nothing stays in its own mapping"
-    );
-    let beside = root.get("new").and_then(|node| node.get(said));
-    assert_eq!(beside.and_then(crate::Node::as_str), Some(said));
-}
-
-#[test]
-fn a_key_is_added_after_a_value_written_as_nothing_on_a_line_of_the_mapping() {
-    // A key written as nothing, in the mapping the key is added to.
-    assert_eq!(
-        put_in("a:\n  b: 1\n  :\nc: 2\n", "a.new", Scalar::Integer(1)),
-        Ok("a:\n  b: 1\n  :\n  new: 1\nc: 2\n".to_owned())
-    );
-    // The `:` of a key after `?`, on a line of its own.
-    assert_eq!(
-        put_in("x:\n  ? a\n  :\ny: 1\n", "x.new", Scalar::Integer(1)),
-        Ok("x:\n  ? a\n  :\n  new: 1\ny: 1\n".to_owned())
-    );
-}
-
-#[test]
-fn a_key_is_added_before_what_is_less_indented_than_a_value_written_as_nothing() {
-    // A key without a `:` has its value where the next thing is written,
-    // which is a line of the mapping around its own.
-    assert_eq!(
-        put_in("x:\n  a:\n    ? k\n  b: 1\n", "x.a.new", Scalar::Integer(1)),
-        Ok("x:\n  a:\n    ? k\n    new: 1\n  b: 1\n".to_owned())
-    );
-    assert_eq!(
-        put_in("x:\n  a:\n   ? k\n  b: 1\n", "x.a.new", Scalar::Integer(1)),
-        Ok("x:\n  a:\n   ? k\n   new: 1\n  b: 1\n".to_owned()),
-        "one column less deep than the mapping's keys is outside it"
-    );
-    // So is a `:` there, which is the next mapping's key written as nothing
-    // and no `:` of the key before it.
-    assert_eq!(
-        put_in("x:\n  a:\n   ? k\n  : 1\n", "x.a.new", Scalar::Integer(1)),
-        Ok("x:\n  a:\n   ? k\n   new: 1\n  : 1\n".to_owned())
-    );
-    // An item written as nothing is in no mapping.
-    assert_eq!(
-        put_in(
-            "x:\n  a:\n    k:\n      -\n  b: 1\n",
-            "x.a.new",
-            Scalar::Integer(1)
-        ),
-        Ok("x:\n  a:\n    k:\n      -\n    new: 1\n  b: 1\n".to_owned())
-    );
-}
-
-#[test]
-fn a_key_is_added_before_a_comment_a_block_ends_at() {
-    // A block's span ends at a comment less indented than its lines, which
-    // is deeper than the mapping's keys and no line of the block.
-    assert_eq!(
-        put_in(
-            "a:\n  k: |\n    x\n   # c\nb: 1\n",
-            "a.new",
-            Scalar::Integer(1)
-        ),
-        Ok("a:\n  k: |\n    x\n  new: 1\n   # c\nb: 1\n".to_owned())
-    );
+fn a_text_that_says_anything_but_what_the_edit_writes_is_refused_where_that_goes() {
+    let text = "a: b\nc: d\n";
+    let old = events(text);
+    // The value of `a`, past the starts of the stream, its document and its
+    // mapping, and past its key.
+    let value = 4..5;
+    assert_eq!(old[value.start].start, 3);
+    let edited = |written: &str| {
+        let made = Made {
+            written: written.to_owned(),
+            pieces: vec![Piece::Scalar(Scalar::Text("x"))],
+            events: value.clone(),
+            at: 3,
+        };
+        let edited = checked(text, &old, made, &Options::new());
+        let edited = edited.map(|(written, _)| written);
+        edited.map_err(|error| (error.reason(), error.at()))
+    };
+    assert_eq!(edited("a: x\nc: d\n").as_deref(), Ok("a: x\nc: d\n"));
+    // Another value changed with it, another was written, or none was.
+    for wrong in ["a: x\nc: y\n", "a: y\nc: d\n", text] {
+        assert_eq!(edited(wrong), Err((Kind::Layout, 3)), "{wrong}");
+    }
 }

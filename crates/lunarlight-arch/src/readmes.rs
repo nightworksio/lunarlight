@@ -32,8 +32,8 @@ const RUSTDOC: &[&str] = &[
 /// The fence that opens and closes a block of code.
 const FENCE: &str = "```";
 
-/// The README of the crate `name`, whose root source is `lib` and whose
-/// directory is `depth` directories below the repository's root.
+/// The README of the crate `name`, whose root source is `lib` and which is
+/// in `directory`, as it is written from the repository's root.
 ///
 /// It is `# name`, the crate doc as Markdown, and a closing section whose
 /// links climb to the root: a component's says it is taken alone, and a
@@ -49,13 +49,13 @@ const FENCE: &str = "```";
 /// 4. outside a fence, a link whose target is no `http` or `https` address
 ///    is a link into the documentation, and keeps its text alone.
 #[must_use]
-pub fn from_doc(name: &str, lib: &str, depth: usize, framework: bool) -> String {
+pub fn from_doc(name: &str, lib: &str, directory: &str, framework: bool) -> String {
     let doc: Vec<&str> = lib
         .lines()
         .map_while(|line| line.strip_prefix("//!"))
         .map(|line| line.strip_prefix(' ').unwrap_or(line))
         .collect();
-    let up = "../".repeat(depth);
+    let up = "../".repeat(Path::new(directory).components().count());
     let closing = if framework {
         format!(
             "## Moth\n\nA crate of [Moth]({up}.docs/spec/moth.md), the framework built over\n[Lunarlight]({up}README.md)'s components, none of which names it. It is\nopen source under the [MIT licence]({up}LICENSE-MIT) or the\n[Apache License 2.0]({up}LICENSE-APACHE), as you choose.\n"
@@ -253,9 +253,8 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<String>, Read
         if row.is_some_and(|row| row.readme == Readme::ByHand) {
             continue;
         }
-        let depth = Path::new(&directory).components().count();
         let framework = row.is_some_and(|row| row.framework);
-        if read(&readme)? != from_doc(&package.name, &read(library)?, depth, framework) {
+        if read(&readme)? != from_doc(&package.name, &read(library)?, &directory, framework) {
             found.push(format!(
                 "{directory}/README.md is not what the crate doc of {} says; write it again with `cargo run -p lunarlight-arch -- readme {directory}`",
                 workspace.label(library)

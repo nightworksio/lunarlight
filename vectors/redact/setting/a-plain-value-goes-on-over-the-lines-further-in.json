@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-value-goes-on-over-the-lines-further-in",
+  "input": {
+    "text": "password: hunter2\n  one\n\n  two: three\nnext: shown\n  token: abc\n   one\n  next: shown\nAuthorization: Bearer abc\r\n\tdef\r\nHost: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\n  [REDACTED]\n\n  [REDACTED]\nnext: shown\n  token: [REDACTED]\n   [REDACTED]\n  next: shown\nAuthorization: [REDACTED]\r\n\t[REDACTED]\r\nHost: shown",
+      "report": {
+        "key:authorization": 2,
+        "key:password": 3,
+        "key:token": 2
+      }
+    }
+  }
+}

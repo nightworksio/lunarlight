@@ -1,6 +1,7 @@
 // Why a document, a delivery or an answer was refused.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { aroundAnswer } from '@nightworksio/lunarlight-http';
+import { KindedError, type Message, joined } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -26,6 +27,7 @@ type Plain =
     | 'misdirected'
     | 'algorithm'
     | 'forged'
+    | 'keyless'
     | 'impersonated'
     | 'signature'
     | 'bad_resource'
@@ -54,6 +56,7 @@ const SAID: Readonly<Record<Plain, () => Message>> = {
     misdirected: messages.kindMisdirected,
     algorithm: messages.kindAlgorithm,
     forged: messages.kindForged,
+    keyless: messages.kindKeyless,
     impersonated: messages.kindImpersonated,
     signature: messages.kindSignature,
     bad_resource: messages.kindBadResource,
@@ -84,17 +87,15 @@ interface Refusal {
  * None of them holds what was refused. A document holds whatever its server wrote, and a
  * delivery's headers may carry a credential, so an error says what kind of thing was wrong.
  */
-export class ActivityPubError extends Error implements Says {
+export class ActivityPubError extends KindedError<string> {
     override readonly name = 'ActivityPubError';
-    /** What it says, in no language. */
-    readonly said: Said;
     /** What went wrong. */
     readonly reason: Reason;
     /**
      * What went wrong, the same in every language: the reason, and for a signature that is
      * refused, the kind its own refusal names, such as `stale`, `uncovered` or `unsigned`.
      */
-    readonly kind: string;
+    declare readonly kind: string;
     /** The status the server answered, where that is the reason. */
     readonly status: number | undefined;
     /**
@@ -106,18 +107,15 @@ export class ActivityPubError extends Error implements Says {
     constructor(why: Plain | Refusal, status?: number, mostBytes?: number) {
         const refused =
             typeof why === 'string' ? { reason: why, kind: why, message: SAID[why]() } : why;
-        const message = saying(refused.message, status, mostBytes);
-        super(message.english);
-        this.said = message.said;
+        super(refused.kind, aroundAnswer(refused.message, { status, mostBytes }));
         this.reason = refused.reason;
-        this.kind = refused.kind;
         this.status = status;
         this.mostBytes = mostBytes;
     }
 
     /** Why the signature was refused, or could not be made or checked: its kind, and what it says. */
     static signature(kind: string, reason: Message): ActivityPubError {
-        const message = messages.partSignature(messages.kindSignature(), reason);
+        const message = joined.because(messages.kindSignature(), reason);
         return new ActivityPubError({ reason: 'signature', kind, message });
     }
 
@@ -129,12 +127,6 @@ export class ActivityPubError extends Error implements Says {
             message: messages.kindDigest(message),
         });
     }
-}
-
-/** `said`, with the most bytes read of an answer too long and the status the server answered, where there are any. */
-function saying(said: Message, status?: number, mostBytes?: number): Message {
-    const read = mostBytes === undefined ? said : messages.partLimit(said, mostBytes);
-    return status === undefined ? read : messages.partStatus(read, status);
 }
 
 /** An error of `reason`, to be thrown. */

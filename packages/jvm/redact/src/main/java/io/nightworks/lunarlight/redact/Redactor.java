@@ -2,13 +2,16 @@ package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
+import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -30,19 +33,19 @@ public final class Redactor implements AutoCloseable {
     /**
      * The redactor of {@code rules}.
      *
-     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code marker}, {@code known}
-     *     or {@code marker_key} where the rules make none
+     * @throws io.nightworks.lunarlight.LunarlightException of kind {@code marker}, {@code known},
+     *     {@code replacement} or {@code marker_key} where the rules make none
      */
     public Redactor(Rules rules) {
         Given.here(rules, "rules");
         Lent lent = new Lent();
         String written = Json.write(rules.written(lent));
         kept =
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_redactor_new")
                                         .text(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE));
     }
 
@@ -59,8 +62,30 @@ public final class Redactor implements AutoCloseable {
         return frame.call(function).handle(kept.in(frame));
     }
 
+    /** Each of {@code values} as {@code made} holds it, each copy wiped once it is held. */
+    static List<Secret> held(List<byte[]> values, Function<byte[], Secret> made) {
+        List<Secret> secrets = new ArrayList<>(values.size());
+        for (byte[] value : values) {
+            secrets.add(made.apply(value));
+            Arrays.fill(value, (byte) 0);
+        }
+        return secrets;
+    }
+
     private @Nullable Object read(String function, String text) {
-        return FullEngine.run(frame -> call(frame, function).text(text).read());
+        return PackageEngine.ENGINE.run(frame -> call(frame, function).text(text).read());
+    }
+
+    /**
+     * The name of each known value this looks for nowhere, as it is shorter than {@link
+     * Rules#shortestKnown} says: none for one without a name, and never a value. Each is shown
+     * wherever it is written, so a caller that finds any here warns of it, or refuses to go on.
+     */
+    public List<@Nullable String> leftOut() {
+        return Json.each(
+                PackageEngine.ENGINE.run(
+                        frame -> call(frame, "lunarlight_redactor_left_out").read()),
+                name -> name == null ? null : Json.text(name));
     }
 
     /** {@code text} without what the rules match. */
@@ -72,20 +97,27 @@ public final class Redactor implements AutoCloseable {
     /** Each of {@code texts} as {@link #text} answers it, asked of the engine once. */
     public List<Redacted> texts(List<String> texts) {
         Given.here(texts, "texts");
-        List<Redacted> redacted =
-                Json.each(read("lunarlight_redactor_texts", Json.write(texts)), Redacted::read);
         // Paired by their places, one text less would show what another held.
-        if (redacted.size() != texts.size()) {
-            throw Json.unread();
-        }
-        return redacted;
+        return Json.sized(
+                Json.each(read("lunarlight_redactor_texts", Json.write(texts)), Redacted::read),
+                texts.size());
     }
 
     /** What {@link #text} takes out of {@code text}, in the order it stands. */
     public List<Secret> taken(String text) {
         Given.here(text, "text");
-        return Json.each(
-                read("lunarlight_redactor_taken", text), value -> Secret.of(Json.text(value)));
+        return PackageEngine.ENGINE.run(
+                frame -> {
+                    Handle list =
+                            call(frame, "lunarlight_redactor_taken")
+                                    .text(text)
+                                    .made("lunarlight_secret_list_free");
+                    try {
+                        return held(Lent.values(frame, list), Secret::of);
+                    } finally {
+                        list.close();
+                    }
+                });
     }
 
     /**
@@ -108,7 +140,7 @@ public final class Redactor implements AutoCloseable {
         Given.here(json, "json");
         Map<String, String> answer =
                 Json.members(
-                        FullEngine.run(
+                        PackageEngine.ENGINE.run(
                                 frame ->
                                         call(frame, "lunarlight_redactor_value")
                                                 .text(json)
@@ -128,7 +160,7 @@ public final class Redactor implements AutoCloseable {
     /** A stream that reads lines of up to {@code longestLine} bytes whole. */
     public RedactingStream stream(int longestLine) {
         return new RedactingStream(
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_redactor_stream")
                                         .limit(longestLine)
@@ -143,7 +175,7 @@ public final class Redactor implements AutoCloseable {
      */
     public static boolean isReference(String name) {
         Given.here(name, "name");
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> frame.call("lunarlight_redact_is_reference").text(name).holds());
     }
 

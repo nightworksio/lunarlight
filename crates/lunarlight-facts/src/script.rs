@@ -19,6 +19,7 @@ mod element;
 mod expression;
 mod nesting;
 mod parameters;
+mod parts;
 mod recovery;
 #[cfg(test)]
 mod tests;
@@ -35,7 +36,9 @@ use oxc_span::{SourceType, Span};
 
 use crate::place::Place;
 use crate::scope::Scopes;
-use crate::{CommentKind as Kept, DeclarationKind, Error, Facts, Lines, Location, Reason, Text};
+use crate::{
+    CommentKind as Kept, DeclarationKind, Error, ErrorKind, Facts, Lines, Location, Reason, Text,
+};
 
 pub use self::blocks::{Block, blocks};
 /// The syntax tree, for a caller of [`read_with`] to name its types. Another
@@ -66,7 +69,10 @@ impl Dialect {
         let (name, extension) = name.rsplit_once('.')?;
         Some(match extension {
             "js" | "jsx" | "mjs" | "cjs" => Self::JavaScript,
-            "ts" | "mts" | "cts" if name.rsplit('.').next() == Some("d") => Self::Declarations,
+            // `.d` before it, so that a module called `d.ts` is no declaration.
+            "ts" | "mts" | "cts" if matches!(name.rsplit_once('.'), Some((_, "d"))) => {
+                Self::Declarations
+            }
             "ts" | "mts" | "cts" => Self::TypeScript,
             "tsx" => Self::Tsx,
             "vue" => Self::Vue,
@@ -160,11 +166,6 @@ pub(crate) fn kept(kind: CommentKind, whole: &str) -> (Kept, (&'static str, &'st
     }
 }
 
-/// The code of a source that nests too deep.
-const DEPTH: &str = "nesting-too-deep";
-/// The code of any other error.
-const SYNTAX: &str = "syntax";
-
 /// What has been read so far, and where the reading is.
 struct Reader<'source, 'more> {
     source: &'source str,
@@ -214,13 +215,10 @@ impl Reader<'_, '_> {
                 let start = place.offset() as usize;
                 start..start.saturating_add(place.len() as usize)
             });
-            Error {
-                code: SYNTAX,
-                reason: Reason::Parser(error.to_string()),
-                at: self.lines.locate(
-                    bytes.start.saturating_add(place.start)..bytes.start.saturating_add(place.end),
-                ),
-            }
+            let at = self.lines.locate(
+                bytes.start.saturating_add(place.start)..bytes.start.saturating_add(place.end),
+            );
+            Error::new(ErrorKind::Syntax, Reason::parser(&error), at)
         });
         (wrong.collect(), read)
     }
@@ -234,15 +232,13 @@ impl Reader<'_, '_> {
         kind: SourceType,
     ) -> Result<&'part str, Error> {
         let (jsx, types) = (kind.is_jsx(), kind.is_typescript());
-        match nesting::safe(source, jsx, types, nesting::MOST) {
+        match nesting::safe(source, jsx, types, nesting::MOST_WEIGHT) {
             Ok(end) => Ok(source.get(..end).unwrap_or(source)),
-            Err(at) => Err(Error {
-                code: DEPTH,
-                reason: Reason::TooDeep,
-                at: self
-                    .lines
-                    .locate(base.saturating_add(at)..base.saturating_add(at)),
-            }),
+            Err(at) => {
+                let at = base.saturating_add(at);
+                let at = self.lines.locate(at..at);
+                Err(Error::new(ErrorKind::NestingTooDeep, Reason::TooDeep, at))
+            }
         }
     }
 

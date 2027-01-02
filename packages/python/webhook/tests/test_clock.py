@@ -6,19 +6,17 @@ from __future__ import annotations
 import base64
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     Clock,
-    IdTokenRules,
     Key,
     Refused,
     Timing,
     check_bot_framework,
-    check_id_token,
-    screen_id_token,
     sign,
     verify,
     verify_token,
@@ -31,17 +29,16 @@ KEY = Key(Secret("whsec_" + base64.b64encode(b"not a real key, made for these te
 AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 BODY = b'{"event":"order.paid"}'
 VENDOR = "standard_webhooks"
-RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"])
 
 
 class Counted:
     """A clock stopped at ``at``, which counts how often it is asked."""
 
-    def __init__(self, at: datetime | str) -> None:
+    def __init__(self, at: datetime) -> None:
         self.at = at
         self.asked = 0
 
-    def __call__(self) -> datetime | str:
+    def __call__(self) -> datetime:
         self.asked += 1
         return self.at
 
@@ -67,10 +64,11 @@ def test_a_delivery_is_judged_at_the_time_its_clock_tells() -> None:
     assert timing(headers, Counted(AT - timedelta(days=1))) is Timing.ISSUED_AHEAD
 
 
-def test_a_clock_tells_the_time_as_text_too() -> None:
+def test_a_clock_that_tells_the_time_as_text_is_refused() -> None:
+    told: Any = AT.isoformat()
     headers = signed(AT)
-    assert verify(body=BODY, headers=headers, keys=[KEY], clock=lambda: "2027-01-15T08:00:00Z", vendor=VENDOR)
-    assert timing(headers, lambda: "2027-01-16T08:00:00Z") is Timing.EXPIRED
+    with pytest.raises(TypeError, match="an instant is a datetime"):
+        verify(body=BODY, headers=headers, keys=[KEY], clock=lambda: told, vendor=VENDOR)
 
 
 def test_the_hosts_clock_is_read_where_none_is_handed() -> None:
@@ -108,8 +106,6 @@ def test_every_check_of_a_token_asks_its_clock_once() -> None:
         "verify_token": lambda clock: verify_token(
             headers=headers, jwks=keys, audience="app", email="it@example.com", clock=clock
         ),
-        "check_id_token": lambda clock: check_id_token(token, jwks=keys, rules=RULES, clock=clock),
-        "screen_id_token": lambda clock: screen_id_token(token, rules=RULES, clock=clock),
         "check_bot_framework": lambda clock: check_bot_framework(
             headers=headers, jwks=keys, app_id="app", channel="msteams", clock=clock
         ),

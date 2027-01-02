@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/another-tag",
+  "input": {
+    "text": "p: !x a\n",
+    "path": [
+      "p"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!secret",
+        "a"
+      ]
+    }
+  },
+  "expect": {
+    "ok": "p: !secret a\n"
+  }
+}

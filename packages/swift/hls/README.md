@@ -20,6 +20,10 @@ address are shown by their lines alone. A tag's attribute is an
 `AttributeValue`, whose `readings()` says what it may be: a number, a
 resolution, a list.
 
+`EveryAddress` finds every address a player might, in a text that need not
+be a playlist, and writes it again the same way. It is for a proxy whose
+player takes what `Playlist` refuses.
+
 `PlaylistLimits` bounds what is read; its empty form is the crate's
 defaults. A refusal is a `PlaylistError`, with the line and the byte.
 

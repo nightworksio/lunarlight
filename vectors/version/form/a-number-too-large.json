@@ -1,0 +1,22 @@
+{
+  "component": "version",
+  "case": "form/a-number-too-large",
+  "input": {
+    "form": "{version}-ls{build}",
+    "versions": ["1.0-ls18446744073709551615", "1.0-ls18446744073709551614", "1.0-ls18446744073709551616"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "later", "untellable"],
+        ["earlier", "same", "untellable"],
+        ["untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build"],
+        ["build", "same", "build"],
+        ["build", "build", "same"]
+      ]
+    }
+  }
+}

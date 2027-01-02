@@ -1,12 +1,12 @@
 // What the tests of this package make their cases of: bytes written in hex, the CBOR an
 // authenticator writes, the vectors' inputs, and the kind a promise is refused with.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import { type Fields, fields, hexBytes, text } from '../../tools/vectors.ts';
 import { RelyingParty, WebAuthnError } from '../src/index.ts';
 import { cases } from './cases.ts';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /** A passkey's key of ES256, in its COSE form. */
 export const KEY: Uint8Array<ArrayBuffer> =

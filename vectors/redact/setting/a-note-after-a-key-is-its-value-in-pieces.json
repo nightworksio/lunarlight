@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "setting/a-note-after-a-key-is-its-value-in-pieces",
+  "input": {
+    "pieces": [
+      "A",
+      "uthori",
+      "zatio",
+      "n:",
+      " &&Au",
+      "th",
+      "o",
+      "rizati",
+      "o",
+      "n: #o",
+      "ne",
+      "\nAuth",
+      "oriz",
+      "ati",
+      "on: &a",
+      " #sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "Authorization: &&Authorization: [REDACTED]\nAuthorization: [REDACTED] #shown",
+      "report": {
+        "key:authorization": 2
+      }
+    }
+  }
+}

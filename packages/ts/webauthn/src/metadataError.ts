@@ -1,12 +1,14 @@
 // Why the FIDO Metadata Service's metadata was not taken, by the same kinds as in Rust.
 
 import type { x509 } from '@nightworksio/lunarlight-crypto';
+import { aroundAnswer } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
+    joined,
     type Message,
-    type Said,
-    type Says,
     type Sentence,
+    kindsOf,
     messageOf,
 } from '@nightworksio/lunarlight-said';
 
@@ -32,7 +34,7 @@ const SAID = {
 export type MetadataKind = keyof typeof SAID;
 
 /** Every kind, in the order metadata is checked in, as Rust declares them. */
-export const METADATA_KINDS: readonly MetadataKind[] = Object.keys(SAID) as MetadataKind[];
+export const METADATA_KINDS: readonly MetadataKind[] = kindsOf(SAID);
 
 /** What happened and what to do. */
 type Explained = readonly [what: Sentence, todo: Sentence];
@@ -77,24 +79,20 @@ interface Told {
 /** What `kind` says, with what `told` adds, as the Rust crate's error says it. */
 function saying(kind: MetadataKind, { status, mostBytes, chain, cause }: Told): Message {
     const reason = SAID[kind]();
-    const answered = mostBytes === undefined ? reason : messages.partLimit(reason, mostBytes);
-    if (status !== undefined) {
-        return messages.partStatus(answered, status);
-    }
     if (chain !== undefined) {
-        return messages.because(answered, messageOf(chain));
+        return joined.becauseWithheld(reason, messageOf(chain));
     }
-    return cause instanceof Error ? messages.becauseUnanswered(answered, cause.message) : answered;
+    return cause instanceof Error
+        ? joined.becauseWords(reason, cause.message)
+        : aroundAnswer(reason, { status, mostBytes });
 }
 
 /**
  * Why metadata was not taken: its kind, with the rule its certificates broke, or what the service
  * answered. It holds nothing of the metadata.
  */
-export class MetadataError extends Error implements Explain, Says {
+export class MetadataError extends KindedError<MetadataKind> implements Explain {
     override readonly name = 'MetadataError';
-    /** What went wrong, the same in every language. */
-    readonly kind: MetadataKind;
     /** The status the service answered with, where that is why. */
     readonly status: number | undefined;
     /** How long the service asked to be left alone, in nanoseconds, where it asked. */
@@ -106,21 +104,14 @@ export class MetadataError extends Error implements Explain, Says {
      * revocation list could not be had.
      */
     readonly chain: x509.ChainError | undefined;
-    /** What it says in no language, the refusal it passes on private in it. */
-    readonly said: Said;
-    readonly #message: Message;
 
-    /** @internal */
+    /** @internal The refusal it passes on is private in what it says. */
     constructor(kind: MetadataKind, told: Told = {}) {
-        const message = saying(kind, told);
-        super(message.english, { cause: told.chain ?? told.cause });
-        this.kind = kind;
+        super(kind, saying(kind, told), { cause: told.chain ?? told.cause });
         this.status = told.status;
         this.retryAfter = told.retryAfter;
         this.mostBytes = told.mostBytes;
         this.chain = told.chain;
-        this.said = message.said;
-        this.#message = message;
     }
 
     explain(code: Code): Problem {
@@ -129,6 +120,6 @@ export class MetadataError extends Error implements Explain, Says {
             explained.explainedMetadataUnreadTodo(),
         ];
         const means = explained.explainedMetadataUntaken();
-        return Problem.saying(code, what, means, todo).withDetail(this.#message);
+        return Problem.saying(code, what, means, todo).withDetail(this.told);
     }
 }

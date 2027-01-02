@@ -9,18 +9,18 @@ use std::task::Poll;
 
 use lunarlight_port::Boxed;
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{FakeTimer, a_turn};
+use lunarlight_testkit::{StoppedTimer, a_turn};
 
 use super::leases::Yielding;
 use super::unread::{Older, one_unread, passed, waits};
 use super::*;
 
 /// A branch of a body.
-type Branch = Boxed<'static, Result<(), Stop>>;
+type Branch = Boxed<'static, Result<(), StopError>>;
 
 /// Whether all of `branches` came to their end, asked for at once: the first
 /// that stops has the others let go of.
-async fn all<const N: usize>(branches: [Branch; N]) -> Result<(), Stop> {
+async fn all<const N: usize>(branches: [Branch; N]) -> Result<(), StopError> {
     let mut branches = branches.map(Some);
     poll_fn(move |context| {
         for one in &mut branches {
@@ -71,7 +71,7 @@ where
 fn turned(shared: &Shared, workflows: &Workflows) -> Ran {
     let (store, random) = (Yielding(Arc::clone(&shared.kv)), FakeRandom::seeded(1));
     let engine = Engine::new(store, shared.clock.clone(), random, "y", LEASE).unwrap();
-    let ran = FakeTimer::default().ran(engine.run_due(workflows));
+    let ran = StoppedTimer::default().ran(engine.run_due(workflows));
     ran.expect("no run hangs").unwrap()
 }
 
@@ -139,7 +139,7 @@ fn branches_let_go_of_as_they_wait_for_the_lease_s_gate_hang_nothing() {
         let outer = [inner, sleeping(&steps, "nap", 5)];
         Box::pin(async move {
             let came = together(outer).await;
-            came.into_iter().collect::<Result<(), Stop>>()
+            came.into_iter().collect::<Result<(), StopError>>()
         })
     });
     // The nap was handed to the body, so the instance is open until it is over.
@@ -180,7 +180,8 @@ fn why(shared: &Shared) -> String {
 fn refused(steps: &Steps, name: &'static str) -> Branch {
     let steps = steps.clone();
     Box::pin(async move {
-        let refused = |_: Attempt| std::future::ready(Err::<String, _>(Failure::never("refused")));
+        let refused =
+            |_: Attempt| std::future::ready(Err::<String, _>(WorkError::never("refused")));
         steps.run(name, TRIES, refused).await.map(drop)
     })
 }
@@ -189,7 +190,7 @@ fn refused(steps: &Steps, name: &'static str) -> Branch {
 /// ninety seconds later.
 fn refunding(steps: &Steps, log: &Log) -> Branch {
     let steps = steps.clone();
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let refund = logged(log, "refund", Some(busy));
     Box::pin(async move { steps.run("refund", TRIES, refund).await.map(drop) })
 }
@@ -209,7 +210,7 @@ fn a_charge_under_way_beside_a_step_that_fails_is_recorded_before_the_instance_f
                     a_turn().await;
                 }
                 log.lock().unwrap().push("charged".to_owned());
-                Ok::<String, Failure>(String::new())
+                Ok::<String, WorkError>(String::new())
             }
         };
         let charge: Branch =
@@ -314,10 +315,10 @@ fn a_body_that_refunds_a_charge_that_waits_is_stopped_before_it_does() {
     let refunding = of(move |steps, _| {
         let refund = working(&steps, &kept, &["refund"]);
         Box::pin(async move {
-            let charge = |_: Attempt| std::future::ready(Ok::<Older, Failure>(Older));
+            let charge = |_: Attempt| std::future::ready(Ok::<Older, WorkError>(Older));
             if steps.run("charge", TRIES, charge).await.is_err() {
                 refund.await.ok();
-                return Err(Stop::failed("the charge was refunded"));
+                return Err(StopError::failed("the charge was refunded"));
             }
             Ok(())
         })
@@ -337,7 +338,7 @@ fn a_body_that_ends_past_a_stop_ends_nothing_and_one_that_hands_it_on_is_not_tol
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let kept = Arc::clone(&log);
     let past = of(move |steps, _| {
         let charge = logged(&kept, "charge", Some(busy));
@@ -373,7 +374,7 @@ fn a_run_due_for_another_step_is_no_pass_over_what_cannot_be_read() {
             Ok(())
         });
         let charge: Branch = Box::pin(async move {
-            let charge = |_: Attempt| std::future::ready(Ok::<Older, Failure>(Older));
+            let charge = |_: Attempt| std::future::ready(Ok::<Older, WorkError>(Older));
             steps.run("charge", TRIES, charge).await.map(drop)
         });
         Box::pin(all([naps, charge]))
@@ -402,7 +403,7 @@ fn a_step_asked_for_by_another_s_work_fails_and_names_both() {
                 async move {
                     let card = |_: Attempt| std::future::ready(Ok(String::new()));
                     let card = steps.run("card", TRIES, card).await;
-                    card.map_err(Failure::never)
+                    card.map_err(WorkError::never)
                 }
             };
             steps.run("charge", TRIES, charge).await.map(drop)

@@ -16,23 +16,26 @@ use http::request::Parts;
 use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
 use hyper::upgrade::OnUpgrade;
+use lunarlight_clock::SystemClock;
 use lunarlight_moth::handover::HostBody;
 use lunarlight_moth::{
-    App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
-    Writing,
+    App, BodyError, BodySource, Connection, Hold, PiecesWriting, Refusal, Taken, Unread, Unserved,
+    Wake, Writing,
 };
-use lunarlight_places::Seat;
+use lunarlight_native::clients::Seat;
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
 use crate::ahead::Ahead;
+use crate::jobs;
 use crate::notes::Notes;
 use crate::open::{Holding, Open};
 use crate::places::{Place, Places};
 use crate::socket::served;
 use crate::task::stopped;
 use crate::timer::TokioTimer;
+use crate::wakes::Wakes;
 
 /// What a connection carries on past an answer that holds it: the stop
 /// that ends a stream or closes a socket, and the socket's work, which
@@ -43,6 +46,8 @@ pub(crate) struct Carrying {
     pub(crate) told: watch::Receiver<bool>,
     /// How long a request's body may take to arrive.
     pub(crate) body: Duration,
+    /// How long a message of a WebSocket may take to be written.
+    pub(crate) message: Duration,
     /// The streams the connection holds open.
     pub(crate) holding: Holding,
     /// The places of what the process holds open.
@@ -53,26 +58,33 @@ pub(crate) struct Carrying {
     /// The place the client of the one request it is handed with holds, where
     /// a proxy named that client and its places are bounded.
     pub(crate) seat: Option<Arc<Seat>>,
+    /// Where the job its answer wakes is left.
+    pub(crate) wakes: Wakes,
     pub(crate) notes: Notes,
 }
 
 impl Carrying {
     /// What carries on the answers of a connection of a process that `told`
-    /// says stops, each request's body waited `body` for, and what holds a
-    /// connection open given one of the places `held`.
+    /// says stops, each request's body waited `body` for and each message of a
+    /// WebSocket written within `message`, and what holds a connection open given one of the places `held`, a job an answer wakes
+    /// left in `wakes`.
     pub(crate) fn new(
         told: watch::Receiver<bool>,
         body: Duration,
+        message: Duration,
         held: Arc<Places>,
+        wakes: Wakes,
         notes: Notes,
     ) -> Self {
         Self {
             told,
             body,
+            message,
             holding: Holding::none(),
             held,
             socket: Arc::default(),
             seat: None,
+            wakes,
             notes,
         }
     }
@@ -83,6 +95,17 @@ impl Carrying {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
+    }
+
+    /// Leaves `wake`, which an answer carries, for its job to be run.
+    ///
+    /// It is left by a task of its own, as `hyper` lets go of the answer where
+    /// its client goes: what the handler did is done by then, so the job it
+    /// wakes for it is woken all the same.
+    async fn left(&self, wake: Wake) {
+        let (wakes, notes) = (self.wakes.clone(), self.notes.clone());
+        let leaving = async move { wakes.leave(&wake, jobs::read(&SystemClock), &notes).await };
+        tokio::spawn(leaving).await.ok();
     }
 }
 
@@ -114,6 +137,9 @@ impl Carrying {
 /// by then, so its own line in the log says so, and the host's the rest.
 /// One written piece by piece keeps its connection no longer than its own
 /// time, whatever its client takes of it, and so takes none.
+///
+/// The job an answer wakes is taken off it, and the answer is sent once that is
+/// left where `carrying` says: a client that has its answer has its job kept.
 pub(crate) async fn respond<C, K, B>(
     app: &App<C, K>,
     mut request: Request<B>,
@@ -142,6 +168,9 @@ where
     };
     let handed = app.answer_from(parts, body, TokioTimer, None).await;
     let mut response = handed.response;
+    if let Some(wake) = Wake::taken(&mut response) {
+        carrying.left(wake).await;
+    }
     // What is left of a late body is never read, so nothing can be sent after
     // it: the client is told, in HTTP/1.1. HTTP/2 lets go of the one request,
     // and has no such header.
@@ -263,10 +292,10 @@ fn carried(
             let Some(held) = held() else {
                 return crowded();
             };
-            let told = carrying.told.clone();
+            let (told, message) = (carrying.told.clone(), carrying.message);
             let (notes, seat) = (carrying.notes.clone(), carrying.seat.clone());
             let work = async move {
-                served(upgrade, accepted, told, place, notes).await;
+                served(upgrade, accepted, told, message, place, notes).await;
                 drop((held, seat));
             };
             *carrying
@@ -407,12 +436,12 @@ impl Body for Sent {
     type Data = Bytes;
     /// Why an answer written piece by piece broke off, on which `hyper` breaks
     /// off its connection, or its stream in HTTP/2.
-    type Error = BodyFault;
+    type Error = BodyError;
 
     fn poll_frame(
         self: Pin<&mut Self>,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, BodyFault>>> {
+    ) -> Poll<Option<Result<Frame<Bytes>, BodyError>>> {
         let sent = self.get_mut();
         match sent {
             Self::Whole(bytes) => Poll::Ready(bytes.take().map(|bytes| Ok(Frame::data(bytes)))),
@@ -429,9 +458,11 @@ impl Body for Sent {
                     .poll_piece(context)
                     .map(|piece| piece.map(|bytes| Ok(Frame::data(Bytes::from(bytes)))))
             }
-            Self::Written { writing, .. } => writing
-                .poll_piece(context)
-                .map(|piece| piece.map(|piece| piece.map(|bytes| Frame::data(Bytes::from(bytes))))),
+            // A piece that shares its bytes is sent from where they are
+            // kept, and copied by nothing here.
+            Self::Written { writing, .. } => writing.poll_piece(context).map(|piece| {
+                piece.map(|piece| piece.map(|piece| Frame::data(Bytes::from_owner(piece))))
+            }),
         }
     }
 

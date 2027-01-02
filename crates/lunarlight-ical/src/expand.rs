@@ -7,15 +7,18 @@ use std::sync::Arc;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
+use lunarlight_lines::Place;
 
 use crate::days::{DAY, of_wall, to_wall};
 use crate::error::{Error, Kind};
-use crate::event::{Event, Range, Rdate};
+use crate::event::{EVENT, Event, Range, Rdate};
 use crate::rule::Rule;
 use crate::tree::Component;
 use crate::value::{Duration, When};
 use crate::walk::{Budget, Ends, walk};
 use crate::zone::{Zone, Zones};
+
+mod reach;
 
 /// The most occurrences one expansion answers; past them it is cut short.
 ///
@@ -26,7 +29,7 @@ pub const MOST_OCCURRENCES: usize = 10_000;
 
 /// The most two offsets from UTC differ by, in seconds: each is within 26
 /// hours of it, as `jiff` holds them.
-const OFFSETS_APART: i64 = 187_198;
+const MOST_OFFSETS_APART: i64 = 187_198;
 
 /// The stretch of time occurrences are asked for, from `from` up to but not
 /// including `until`, and the zone a time with none is read in.
@@ -162,9 +165,14 @@ impl Occurrence {
 
 /// The occurrences of a calendar's events within a window, in the order
 /// they start, and whether a bound of work cut the answer short.
+///
+/// An event that cannot be read is passed over, and [`unread`](Self::unread)
+/// says why: a calendar holds the invitations of strangers, and is read again
+/// and again, so one of them may not hide every other event.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Expansion {
     occurrences: Vec<Occurrence>,
+    unread: Vec<Error>,
     cut_short: bool,
     /// How many occurrences in the window were found, answered or not:
     /// the work of the expansion, which the tests bound.
@@ -178,6 +186,26 @@ impl Expansion {
     #[must_use]
     pub fn occurrences(&self) -> &[Occurrence] {
         &self.occurrences
+    }
+
+    /// Why each event that is passed over cannot be read, and on which line,
+    /// in the order of the file: a time of it cannot be, or a `TZID` names a
+    /// zone nobody knows. None of its times is answered. Where it is an
+    /// override, the time it replaces is answered as its event has it.
+    #[must_use]
+    pub fn unread(&self) -> &[Error] {
+        &self.unread
+    }
+
+    /// The same, read strictly: refused where an event is passed over, for a
+    /// caller that would rather have no answer than one with a gap.
+    ///
+    /// # Errors
+    ///
+    /// Why the first event of the file that cannot be read is not.
+    pub fn strict(self) -> Result<Self, Error> {
+        whole(&self.unread)?;
+        Ok(self)
     }
 
     /// Whether a bound of work stopped the expansion before the window's
@@ -197,9 +225,9 @@ impl Expansion {
 /// they are written in, and the override.
 type Future = (Timestamp, i64, Length, Frame, Arc<Event>);
 
-/// An override of a recurring event: its component, the event it is, and
-/// its `RECURRENCE-ID`, the time it replaces, and which times from there.
-type Override<'a> = (&'a Component, &'a Arc<Event>, &'a When, Range);
+/// An override of a recurring event: the event it is, and its
+/// `RECURRENCE-ID`, the time it replaces, and which times from there.
+type Override<'a> = (&'a Arc<Event>, &'a When, Range);
 
 /// How long each time of an event lasts.
 #[derive(Debug, Clone, Copy)]
@@ -221,7 +249,7 @@ impl Length {
             Self::Nominal { days, seconds } => days
                 .saturating_mul(DAY)
                 .saturating_add(seconds)
-                .saturating_add(OFFSETS_APART),
+                .saturating_add(MOST_OFFSETS_APART),
         }
     }
 }
@@ -272,39 +300,73 @@ struct Expanding<'a> {
     cut_short: bool,
 }
 
+/// Refuses where an event is among the `unread`, for why the first is.
+pub(crate) fn whole(unread: &[Error]) -> Result<(), Error> {
+    unread.first().map_or(Ok(()), |first| Err(*first))
+}
+
+/// The events a calendar holds, as they are read: each that can be, with its
+/// component, and why each other cannot, either by its place among them.
+pub(crate) struct Held<'a> {
+    read: Vec<(usize, &'a Component, Arc<Event>)>,
+    unread: Vec<(usize, Error)>,
+}
+
+impl<'a> Held<'a> {
+    /// The events `calendar` holds.
+    pub(crate) fn of(calendar: &'a Component) -> Self {
+        let mut held = Self {
+            read: Vec::new(),
+            unread: Vec::new(),
+        };
+        let events = calendar.components().iter();
+        for (place, component) in events.filter(|each| each.name() == EVENT).enumerate() {
+            match Event::read(component) {
+                Ok(event) => held.read.push((place, component, Arc::new(event))),
+                Err(error) => held.unread.push((place, error)),
+            }
+        }
+        held
+    }
+
+    /// Those that can be read, in order.
+    pub(crate) fn events(&self) -> impl Iterator<Item = &Arc<Event>> {
+        self.read.iter().map(|(_, _, event)| event)
+    }
+
+    /// Those that can be read, in order, and why each other cannot, in
+    /// order.
+    pub(crate) fn apart(mut self) -> (Vec<Arc<Event>>, Vec<Error>) {
+        self.unread.sort_by_key(|(place, _)| *place);
+        (
+            self.read.into_iter().map(|(_, _, event)| event).collect(),
+            self.unread.into_iter().map(|(_, error)| error).collect(),
+        )
+    }
+}
+
 /// The occurrences of the events `calendar` holds within `window`, each
 /// `TZID` read as the calendar defines it or as `lookup` answers.
 pub(crate) fn expand(
     calendar: &Component,
     window: &Window,
     lookup: &dyn Fn(&str) -> Option<TimeZone>,
-) -> Result<Expansion, Error> {
-    let mut events = Vec::new();
-    for component in calendar.components() {
-        if component.name() == crate::event::EVENT {
-            events.push((component, Arc::new(Event::read(component)?)));
-        }
-    }
-    // Each override, by the `UID` it shares with its event, in the order of
-    // the file, and each `UID` of an event that is none, so that each is
-    // found by a search and not by a pass over every event.
-    let mut overrides_of: BTreeMap<Option<&str>, Vec<Override<'_>>> = BTreeMap::new();
-    let mut masters = BTreeSet::new();
-    for (component, event) in &events {
-        match event.recurrence_id() {
-            Some((id, range)) => overrides_of
-                .entry(event.uid())
-                .or_default()
-                .push((*component, event, id, range)),
-            None => {
-                masters.insert(event.uid());
-            }
-        }
-    }
+) -> Expansion {
+    expand_held(Held::of(calendar), calendar, window, lookup).0
+}
+
+/// The same of `held`, the events of `calendar`, and the events whose times
+/// were answered: those of `held` every `TZID` of which is known.
+pub(crate) fn expand_held(
+    mut held: Held<'_>,
+    calendar: &Component,
+    window: &Window,
+    lookup: &dyn Fn(&str) -> Option<TimeZone>,
+) -> (Expansion, Vec<Arc<Event>>) {
     let utc_day = |at: Timestamp| at.as_second().div_euclid(DAY);
-    let earliest = events
-        .iter()
-        .filter_map(|(_, event)| {
+    let earliest = held
+        .events()
+        .filter_map(|event| {
             event
                 .start()
                 .map(|start| of_wall(start.wall()).div_euclid(DAY))
@@ -313,35 +375,74 @@ pub(crate) fn expand(
         .unwrap_or_else(|| utc_day(window.from))
         .min(utc_day(window.from))
         .saturating_sub(2);
+    // The days a zone the file defines is read to: three past the last
+    // instant a time in the window ends at or is moved from, which is more
+    // than a wall clock is from its instant.
+    let latest = window
+        .until
+        .as_second()
+        .saturating_add(reach::past_window(held.events()))
+        .div_euclid(DAY)
+        .saturating_add(3);
     let mut expanding = Expanding {
         window,
-        zones: Zones::new(
-            calendar,
-            lookup,
-            earliest,
-            utc_day(window.until).saturating_add(3),
-        ),
+        zones: Zones::new(calendar, lookup, earliest, latest),
         floating: Zone::Database(window.floating.clone()),
         kept: BTreeMap::new(),
         found: 0,
         budget: Budget::new(),
         cut_short: false,
     };
-    for (component, event) in &events {
+    // An event is answered whole or not at all, so each zone it names is read
+    // before any of its times is, and before another event is told that it is
+    // there to override.
+    let Held { read, unread } = &mut held;
+    read.retain(|(place, component, event)| {
+        let known = expanding.zones_of(component, event);
+        unread.extend(known.as_ref().err().map(|error| (*place, *error)));
+        known.is_ok()
+    });
+    let events = &held.read;
+    // Each override, by the `UID` it shares with its event, in the order of
+    // the file, and each `UID` of an event that is none, so that each is
+    // found by a search and not by a pass over every event. An event with
+    // no `UID` shares it with none: it overrides nothing and nothing
+    // overrides it.
+    let mut overrides_of: BTreeMap<&str, Vec<Override<'_>>> = BTreeMap::new();
+    let mut masters = BTreeSet::new();
+    for (_, _, event) in events {
+        let Some(uid) = event.uid() else {
+            continue;
+        };
+        match event.recurrence_id() {
+            Some((id, range)) => overrides_of
+                .entry(uid)
+                .or_default()
+                .push((event, id, range)),
+            None => {
+                masters.insert(uid);
+            }
+        }
+    }
+    for (_, _, event) in events {
         if let Some((id, _)) = event.recurrence_id() {
             // An override is answered with the event it overrides, or on
             // its own where the file has no such event.
-            if !masters.contains(&event.uid()) {
-                expanding.single(component, event, event.start().unwrap_or(id), None)?;
+            if !event.uid().is_some_and(|uid| masters.contains(uid)) {
+                let start = event.start().unwrap_or(id);
+                expanding.single(event, start, None).unwrap_or_default();
             }
             continue;
         }
         // The event itself, which has no `RECURRENCE-ID`, is none of its
-        // overrides.
-        let overrides = overrides_of
-            .get(&event.uid())
-            .map_or(&[][..], Vec::as_slice);
-        expanding.recurring(component, event, overrides)?;
+        // overrides. They are answered once, with the first event of their
+        // `UID`, so that a file of many events of one `UID` costs each
+        // override once and answers none twice.
+        let overrides = event
+            .uid()
+            .and_then(|uid| overrides_of.remove(uid))
+            .unwrap_or_default();
+        expanding.recurring(event, &overrides).unwrap_or_default();
     }
     #[cfg(test)]
     let found = expanding.found;
@@ -356,16 +457,20 @@ pub(crate) fn expand(
         occurrences.truncate(MOST_OCCURRENCES);
         cut_short = true;
     }
-    Ok(Expansion {
+    let cut_short = cut_short || zones.cut_short;
+    let (events, unread) = held.apart();
+    let expansion = Expansion {
         occurrences,
-        cut_short: cut_short || zones.cut_short,
+        unread,
+        cut_short,
         #[cfg(test)]
         found,
-    })
+    };
+    (expansion, events)
 }
 
-/// The line of the first property of `component` whose `TZID` is `name`.
-fn line_of(component: &Component, name: &str) -> Option<usize> {
+/// Where the first property of `component` whose `TZID` is `name` is.
+fn place_of(component: &Component, name: &str) -> Option<Place> {
     component
         .properties()
         .iter()
@@ -374,18 +479,53 @@ fn line_of(component: &Component, name: &str) -> Option<usize> {
                 .find_param("TZID")
                 .is_some_and(|zone| zone.value() == name)
         })
-        .and_then(crate::tree::Property::line)
+        .and_then(crate::tree::Property::place)
 }
 
 impl Expanding<'_> {
-    /// The frame `start` is read in.
-    fn frame(&mut self, component: &Component, start: &When) -> Result<Frame, Error> {
+    /// Reads each zone `event` names, in the order its times are worked out.
+    /// One with no start, and no time it overrides, happens at none, so what
+    /// it names is not read.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Zone`] where nobody knows a name, on the line of `component`
+    /// that names it, and [`Kind::Value`] where the calendar defines it and
+    /// the definition cannot be read, on the line of that.
+    fn zones_of(&mut self, component: &Component, event: &Event) -> Result<(), Error> {
+        let overridden = event.recurrence_id().map(|(id, _)| id);
+        if event.start().or(overridden).is_none() {
+            return Ok(());
+        }
+        // A stretch is one value of its property, so its end is in the zone its
+        // start is in.
+        let rdates = event.rdates().iter().map(Rdate::start);
+        let named = event
+            .start()
+            .into_iter()
+            .chain(event.end())
+            .chain(overridden)
+            .chain(rdates)
+            .chain(event.exdates());
+        for when in named {
+            if let When::Zoned { zone, .. } = when
+                && !self.zones.reads(zone, &mut self.budget)?
+            {
+                return Err(Error::at(Kind::Zone, place_of(component, zone)));
+            }
+        }
+        Ok(())
+    }
+
+    /// The frame `start` is read in, where its zone was read, as that of each
+    /// event that is expanded was.
+    fn frame(&self, start: &When) -> Option<Frame> {
         let (zone, name) = match start {
-            When::Zoned { zone, .. } => (self.zone(component, zone)?, Some(zone.clone())),
+            When::Zoned { zone, .. } => (self.zones.get(zone)?.clone(), Some(zone.clone())),
             When::Utc(_) => (Zone::Database(TimeZone::UTC), None),
             When::Date(_) | When::Floating(_) => (self.floating.clone(), None),
         };
-        Ok(Frame {
+        Some(Frame {
             zone,
             name,
             date: start.is_date(),
@@ -393,37 +533,19 @@ impl Expanding<'_> {
         })
     }
 
-    /// The zone `name` names.
-    fn zone(&mut self, component: &Component, name: &str) -> Result<Zone, Error> {
-        self.zones
-            .get(name, &mut self.budget)?
-            .cloned()
-            .ok_or_else(|| Error::at(Kind::Zone, line_of(component, name)))
-    }
-
     /// The instant `when` stands for, a time with no zone read by `frame`.
-    fn place(
-        &mut self,
-        component: &Component,
-        when: &When,
-        frame: &Frame,
-    ) -> Result<Option<Timestamp>, Error> {
-        Ok(match when {
+    fn place(&self, when: &When, frame: &Frame) -> Option<Timestamp> {
+        match when {
             When::Utc(moment) => Some(*moment),
-            When::Zoned { wall, zone } => self.zone(component, zone)?.instant(*wall),
+            When::Zoned { wall, zone } => self.zones.get(zone)?.instant(*wall),
             When::Date(_) | When::Floating(_) => frame.zone.instant(when.wall()),
-        })
+        }
     }
 
     /// How long each time of `event` lasts, never less than nothing.
-    fn length(
-        &mut self,
-        component: &Component,
-        event: &Event,
-        frame: &Frame,
-    ) -> Result<Length, Error> {
+    fn length(&self, event: &Event, frame: &Frame) -> Length {
         let Some(start) = event.start() else {
-            return Ok(Length::Exact(0));
+            return Length::Exact(0);
         };
         let length = match (event.end(), event.duration()) {
             (Some(end), _) if start.is_date() => Length::Nominal {
@@ -432,16 +554,12 @@ impl Expanding<'_> {
                     .div_euclid(DAY),
                 seconds: 0,
             },
-            (Some(end), _) => {
-                let starts = self.place(component, start, frame)?;
-                let ends = self.place(component, end, frame)?;
-                match (starts, ends) {
-                    (Some(starts), Some(ends)) => {
-                        Length::Exact(ends.as_second().saturating_sub(starts.as_second()))
-                    }
-                    _ => Length::Exact(0),
+            (Some(end), _) => match (self.place(start, frame), self.place(end, frame)) {
+                (Some(starts), Some(ends)) => {
+                    Length::Exact(ends.as_second().saturating_sub(starts.as_second()))
                 }
-            }
+                _ => Length::Exact(0),
+            },
             (None, Some(duration)) => nominal(duration),
             (None, None) if start.is_date() => Length::Nominal {
                 days: 1,
@@ -449,13 +567,13 @@ impl Expanding<'_> {
             },
             (None, None) => Length::Exact(0),
         };
-        Ok(match length {
+        match length {
             Length::Nominal { days, seconds } => Length::Nominal {
                 days: days.max(0),
                 seconds: seconds.max(0),
             },
             Length::Exact(seconds) => Length::Exact(seconds.max(0)),
-        })
+        }
     }
 
     /// The occurrence of `event` that starts at `starts`, lasting `length`
@@ -518,55 +636,37 @@ impl Expanding<'_> {
 
     /// The one time of an event that does not recur, or of an override,
     /// from `start`: its `DTSTART`, or an override's `RECURRENCE-ID` where
-    /// it has none.
-    fn single(
-        &mut self,
-        component: &Component,
-        event: &Arc<Event>,
-        start: &When,
-        master: Option<&Frame>,
-    ) -> Result<(), Error> {
-        let recurrence_id = event.recurrence_id().map(|(when, _)| when.clone());
-        let frame = self.frame(component, start)?;
-        let length = self.length(component, event, &frame)?;
+    /// it has none. Nothing where there is no such instant.
+    fn single(&mut self, event: &Arc<Event>, start: &When, master: Option<&Frame>) -> Option<()> {
+        let frame = self.frame(start)?;
+        let length = self.length(event, &frame);
         let read_by = master.unwrap_or(&frame);
-        let Some(starts) = self.place(component, start, read_by)? else {
-            return Ok(());
-        };
-        let id = match &recurrence_id {
-            Some(id) => self
-                .place(component, id, read_by)?
-                .and_then(|at| read_by.form(at)),
-            None => None,
-        };
+        let starts = self.place(start, read_by)?;
+        let id = event
+            .recurrence_id()
+            .and_then(|(id, _)| self.place(id, read_by))
+            .and_then(|at| read_by.form(at));
         // A time whose end is past the last instant is none.
-        if let Some(occurrence) = Self::occurrence(event, &frame, starts, length, id) {
-            self.keep(occurrence);
-        }
-        Ok(())
+        self.keep(Self::occurrence(event, &frame, starts, length, id)?);
+        Some(())
     }
 
     /// Every time of `event` in the window: its start, the times its rules
     /// and `RDATE`s name, less its `EXDATE`s, each replaced where one of
-    /// `overrides` names it.
-    fn recurring(
-        &mut self,
-        component: &Component,
-        event: &Arc<Event>,
-        overrides: &[Override<'_>],
-    ) -> Result<(), Error> {
-        let Some(start) = event.start() else {
-            return Ok(());
-        };
+    /// `overrides` names it. Nothing where it has no start, or what it
+    /// excludes is more than is worked out.
+    fn recurring(&mut self, event: &Arc<Event>, overrides: &[Override<'_>]) -> Option<()> {
+        let start = event.start()?;
         if event.rules().is_empty() && event.rdates().is_empty() {
-            for (component, each, id, _) in overrides {
-                self.single(component, each, each.start().unwrap_or(id), None)?;
+            for (each, id, _) in overrides {
+                self.single(each, each.start().unwrap_or(id), None)
+                    .unwrap_or_default();
             }
-            return self.single(component, event, start, None);
+            return self.single(event, start, None);
         }
-        let frame = self.frame(component, start)?;
-        let length = self.length(component, event, &frame)?;
-        let (replaced, mut futures) = self.overrides(overrides, &frame)?;
+        let frame = self.frame(start)?;
+        let length = self.length(event, &frame);
+        let (replaced, mut futures) = self.overrides(overrides, &frame);
         futures.sort_by_key(|(at, ..)| *at);
         let longest = futures
             .iter()
@@ -608,12 +708,12 @@ impl Expanding<'_> {
         let last = latest.saturating_add(frame.zone.offsets(latest).1);
         // The times, as the instants they start at, with their walls.
         let mut times: Vec<(Timestamp, Option<Length>)> = Vec::new();
-        if let Some(at) = self.place(component, start, &frame)? {
+        if let Some(at) = self.place(start, &frame) {
             times.push((at, None));
         }
         let start_wall = start.wall();
         for rule in event.rules() {
-            let walked = self.walk(component, rule, start_wall, &frame, from, last)?;
+            let walked = self.walk(rule, start_wall, &frame, from, last);
             self.cut_short |= walked.1;
             for wall in walked.0 {
                 if let Some(at) = frame.zone.instant(wall) {
@@ -621,10 +721,8 @@ impl Expanding<'_> {
                 }
             }
         }
-        self.rdates(component, event, &frame, &mut times)?;
-        let Some(mut excluded) = self.excluded(component, event, &frame)? else {
-            return Ok(());
-        };
+        self.rdates(event, &frame, &mut times);
+        let mut excluded = self.excluded(event, &frame)?;
         // A file may name a million `EXDATE`s and as many times, so each
         // time is looked up in them by a search.
         excluded.sort_unstable();
@@ -658,18 +756,17 @@ impl Expanding<'_> {
                 self.keep(occurrence);
             }
         }
-        Ok(())
+        Some(())
     }
 
     /// Adds to `times` each time an `RDATE` of `event` names, read by
     /// `frame`, with its own length where it is a period.
     fn rdates(
         &mut self,
-        component: &Component,
         event: &Event,
         frame: &Frame,
         times: &mut Vec<(Timestamp, Option<Length>)>,
-    ) -> Result<(), Error> {
+    ) {
         for rdate in event.rdates() {
             // Each is a time named, as a rule's are: past what the
             // expansion may name, the rest are not.
@@ -677,14 +774,14 @@ impl Expanding<'_> {
                 self.cut_short = true;
                 break;
             }
-            let Some(at) = self.place(component, rdate.start(), frame)? else {
+            let Some(at) = self.place(rdate.start(), frame) else {
                 continue;
             };
             let own = match rdate {
                 Rdate::At(_) => None,
                 // A period has its end or its length, and never both.
                 Rdate::During(period) => match period.end() {
-                    Some(end) => self.place(component, end, frame)?.map(|end| {
+                    Some(end) => self.place(end, frame).map(|end| {
                         Length::Exact(end.as_second().saturating_sub(at.as_second()).max(0))
                     }),
                     None => period.duration().map(nominal),
@@ -692,30 +789,24 @@ impl Expanding<'_> {
             };
             times.push((at, own));
         }
-        Ok(())
     }
 
     /// The instants the `EXDATE`s of `event` start at, read by `frame`, or
     /// none where the expansion has spent its steps before it has them all.
-    fn excluded(
-        &mut self,
-        component: &Component,
-        event: &Event,
-        frame: &Frame,
-    ) -> Result<Option<Vec<Timestamp>>, Error> {
+    fn excluded(&mut self, event: &Event, frame: &Frame) -> Option<Vec<Timestamp>> {
         let mut excluded = Vec::new();
         for exdate in event.exdates() {
             // Each is a step. Past what the expansion may take, a time it
             // excludes would be answered, so none of this recurrence is.
             if !self.budget.takes(1) {
                 self.cut_short = true;
-                return Ok(None);
+                return None;
             }
-            if let Some(at) = self.place(component, exdate, frame)? {
+            if let Some(at) = self.place(exdate, frame) {
                 excluded.push(at);
             }
         }
-        Ok(Some(excluded))
+        Some(excluded)
     }
 
     /// Answers each of `overrides`, and says which times of the recurrence
@@ -728,29 +819,30 @@ impl Expanding<'_> {
         &mut self,
         overrides: &[Override<'_>],
         frame: &Frame,
-    ) -> Result<(Vec<Timestamp>, Vec<Future>), Error> {
+    ) -> (Vec<Timestamp>, Vec<Future>) {
         let mut replaced = Vec::new();
         let mut futures = Vec::new();
-        for &(component, each, id, range) in overrides {
-            let Some(at) = self.place(component, id, frame)? else {
+        for &(each, id, range) in overrides {
+            let Some(at) = self.place(id, frame) else {
                 continue;
             };
             let start = each.start().unwrap_or(id);
-            if range == Range::ThisAndFuture {
-                let own = self.frame(component, start)?;
-                let starts = self.place(component, start, &own)?;
+            if range == Range::ThisAndFuture
+                && let Some(own) = self.frame(start)
+            {
+                let starts = self.place(start, &own);
                 let by = starts.map_or(0, |starts| {
                     starts.as_second().saturating_sub(at.as_second())
                 });
-                let length = self.length(component, each, &own)?;
+                let length = self.length(each, &own);
                 futures.push((at, by, length, own, Arc::clone(each)));
             } else {
                 replaced.push(at);
             }
-            self.single(component, each, start, Some(frame))?;
+            self.single(each, start, Some(frame)).unwrap_or_default();
         }
         replaced.sort_unstable();
-        Ok((replaced, futures))
+        (replaced, futures)
     }
 
     /// The wall clocks `rule` names from `start`, those from `from` to
@@ -758,15 +850,14 @@ impl Expanding<'_> {
     /// was cut short.
     fn walk(
         &mut self,
-        component: &Component,
         rule: &Rule,
         start: DateTime,
         frame: &Frame,
         from: i64,
         last: i64,
-    ) -> Result<(Vec<DateTime>, bool), Error> {
+    ) -> (Vec<DateTime>, bool) {
         let until = match rule.until() {
-            Some(until @ When::Utc(_)) => self.place(component, until, frame)?,
+            Some(until @ When::Utc(_)) => self.place(until, frame),
             _ => None,
         };
         let until_wall = rule.until().map(When::wall);
@@ -783,7 +874,7 @@ impl Expanding<'_> {
             past_until: &past_until,
         };
         let walked = walk(rule, start, &ends, &mut self.budget);
-        Ok((walked.times, walked.cut_short))
+        (walked.times, walked.cut_short)
     }
 }
 

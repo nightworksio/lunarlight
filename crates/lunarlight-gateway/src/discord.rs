@@ -928,13 +928,15 @@ impl<R: Random> Session<R> {
         floor: Duration,
         cause: Lost,
     ) -> Vec<Effect> {
+        // First, as it draws: a source of random bytes that never answers, as
+        // one a host ends the work of does not, leaves the session as it was.
+        let wait = self.waited(floor);
         self.resuming = resume && self.id.is_some();
         if !self.resuming {
             self.id = None;
             self.sequence = None;
             self.resume = None;
         }
-        let wait = self.waited(floor);
         self.state = State::Waiting(later(now, wait));
         close
             .map(Effect::Close)

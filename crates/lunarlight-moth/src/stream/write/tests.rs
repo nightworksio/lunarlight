@@ -3,11 +3,12 @@ use std::task::Waker;
 use std::time::Duration;
 
 use http::header::CONTENT_ENCODING;
-use lunarlight_testkit::{Counted, FakeClock, FakeTimer, answered, poll_with};
+use lunarlight_log::Line;
+use lunarlight_testkit::{Counted, StoppedClock, StoppedTimer, answered, poll_with};
 
 use super::*;
 use crate::testing::{incoming, response};
-use crate::{App, Limits, Line, TestHost};
+use crate::{App, Limits, TestHost};
 
 /// How long the tests' answers may take.
 const WITHIN: Duration = Duration::from_secs(10);
@@ -20,29 +21,29 @@ fn means(most: u64) -> AnswerStream {
 }
 
 /// The next bytes of `writing`, as text.
-fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyFault>>> {
+fn next(writing: &mut PiecesWriting) -> Poll<Option<Result<String, BodyError>>> {
     let mut context = Context::from_waker(Waker::noop());
-    writing
-        .poll_piece(&mut context)
-        .map(|piece| piece.map(|piece| piece.map(|piece| String::from_utf8(piece).unwrap())))
+    writing.poll_piece(&mut context).map(|piece| {
+        piece.map(|piece| piece.map(|piece| String::from_utf8(piece.into_vec()).unwrap()))
+    })
 }
 
 /// The piece `text`, as a host sends it.
-fn piece(text: &str) -> Poll<Option<Result<String, BodyFault>>> {
+fn piece(text: &str) -> Poll<Option<Result<String, BodyError>>> {
     Poll::Ready(Some(Ok(text.to_owned())))
 }
 
 /// The end of a whole answer.
-const ENDED: Poll<Option<Result<String, BodyFault>>> = Poll::Ready(None);
+const ENDED: Poll<Option<Result<String, BodyError>>> = Poll::Ready(None);
 
 /// What `writer` says of `text`, written at once.
-fn sent(writer: &mut PieceWriter, text: &str) -> Poll<Result<(), BodyFault>> {
+fn sent(writer: &mut PieceWriter, text: &str) -> Poll<Result<(), BodyError>> {
     poll_with(std::pin::pin!(writer.send(text)).as_mut(), Waker::noop())
 }
 
 /// `pieces`, timed by a clock no test advances.
 fn writing(pieces: Pieces) -> PiecesWriting {
-    pieces.writing(FakeTimer::default())
+    pieces.writing(StoppedTimer::default())
 }
 
 #[test]
@@ -66,7 +67,7 @@ fn an_answer_whose_writer_went_unended_breaks_off_after_what_it_wrote() {
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     drop(writer);
     assert_eq!(next(&mut writing), piece("ab"));
-    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
     assert_eq!(next(&mut writing), broken);
     assert_eq!(next(&mut writing), ENDED);
 }
@@ -87,7 +88,7 @@ fn a_writer_waits_for_a_client_that_reads_slowly_and_is_told_that_it_went() {
     assert!(!writer.is_gone());
     drop(writing);
     assert!(writer.is_gone());
-    assert_eq!(sent(&mut writer, "e"), Poll::Ready(Err(BodyFault::Gone)));
+    assert_eq!(sent(&mut writer, "e"), Poll::Ready(Err(BodyError::Gone)));
 }
 
 #[test]
@@ -108,7 +109,7 @@ fn a_piece_that_was_sent_is_not_sent_again_by_asking_once_more() {
 
 #[test]
 fn an_answer_is_held_to_its_size() {
-    let too_large = Poll::Ready(Err(BodyFault::TooLarge { most: 3 }));
+    let too_large = Poll::Ready(Err(BodyError::TooLarge { most: 3 }));
     let (mut writer, pieces) = means(3).channel(4);
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     assert_eq!(sent(&mut writer, "cd"), too_large);
@@ -120,14 +121,14 @@ fn an_answer_is_held_to_its_size() {
 
 #[test]
 fn an_answer_is_held_to_its_time() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (mut writer, pieces) = means(9).channel(4);
-    let mut writing = pieces.writing(FakeTimer::new(&clock));
+    let mut writing = pieces.writing(StoppedTimer::new(&clock));
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     assert_eq!(next(&mut writing), piece("ab"));
     clock.advance(WITHIN);
     assert_eq!(sent(&mut writer, "cd"), Poll::Ready(Ok(())));
-    let late = Poll::Ready(Some(Err(BodyFault::Late)));
+    let late = Poll::Ready(Some(Err(BodyError::Late)));
     assert_eq!(next(&mut writing), late);
     assert_eq!(next(&mut writing), ENDED);
 }
@@ -153,14 +154,14 @@ fn a_writer_tells_how_many_bytes_are_left_of_the_length_it_said() {
 
 #[test]
 fn an_answer_whose_client_takes_nothing_is_late_all_the_same() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (mut writer, pieces) = means(9).channel(4);
-    let mut writing = pieces.writing(FakeTimer::new(&clock));
+    let mut writing = pieces.writing(StoppedTimer::new(&clock));
     assert_eq!(sent(&mut writer, "ab"), Poll::Ready(Ok(())));
     let mut context = Context::from_waker(Waker::noop());
     assert_eq!(writing.poll_late(&mut context), Poll::Pending);
     clock.advance(WITHIN);
-    let late = Poll::Ready(BodyFault::Late);
+    let late = Poll::Ready(BodyError::Late);
     assert_eq!(writing.poll_late(&mut context), late);
     // It ended there, and nothing of it is sent after.
     assert_eq!(next(&mut writing), ENDED);
@@ -197,7 +198,7 @@ fn an_answer_that_says_its_length_is_held_to_it() {
     let faults = faults.lock().unwrap();
     assert_eq!(
         *faults,
-        [Ok(()), Err(BodyFault::Longer), Err(BodyFault::Shorter)]
+        [Ok(()), Err(BodyError::Longer), Err(BodyError::Shorter)]
     );
 }
 
@@ -228,7 +229,7 @@ fn an_answer_whose_writing_panicked_breaks_off() {
     });
     let mut writing = writing(answer);
     assert_eq!(next(&mut writing), piece("ab"));
-    let broken = Poll::Ready(Some(Err(BodyFault::Broken)));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
     assert_eq!(next(&mut writing), broken);
 }
 
@@ -247,6 +248,9 @@ fn an_answer_says_what_it_is() {
     assert_eq!(head.headers()[CONTENT_ENCODING], "gzip");
     assert!(Pieces::held_by(&head).is_some());
     assert!(Pieces::held_by(&head).is_none(), "it is taken once");
+    let (_writer, pieces) = means(9).channel(1);
+    let part = response(pieces.status(StatusCode::PARTIAL_CONTENT));
+    assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
 }
 
 #[test]
@@ -262,7 +266,7 @@ fn why_an_answer_broke_off_is_a_line_of_its_request_s() {
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let answer = host.get("/half").answer().unwrap();
     answer.status(200).unwrap().text("ab").unwrap();
-    assert_eq!(answer.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(answer.broke_off(), Some(BodyError::Broken));
     let lines = lines.lock().unwrap();
     let said = lines.last().unwrap();
     assert!(
@@ -291,4 +295,63 @@ fn an_answer_and_its_writer_show_how_much_and_none_of_it() {
         format!("{:?}", writing(pieces)),
         format!("PiecesWriting {{ pieces: {shown}, .. }}")
     );
+}
+
+#[test]
+fn a_whole_answer_is_its_one_piece_shared_and_said_long() {
+    let bytes: Arc<[u8]> = Arc::from(&b"abcdef"[..]);
+    let pieces = means(9).whole(Piece::shared(Arc::clone(&bytes), 1..4));
+    let head_of = |pieces: Pieces| {
+        let mut writing = writing(pieces);
+        let first = next(&mut writing);
+        (first, next(&mut writing))
+    };
+    assert_eq!(head_of(pieces), (piece("bcd"), ENDED));
+    let head = response(means(9).whole(Piece::from(&b"abc"[..])));
+    assert_eq!(head.headers()[CONTENT_LENGTH], "3");
+    let empty = means(9).whole(Piece::from(Vec::new()));
+    assert_eq!(head_of(empty), (ENDED, ENDED));
+    let longer = means(2).whole(Piece::shared(bytes, 0..3));
+    let broken = Poll::Ready(Some(Err(BodyError::Broken)));
+    assert_eq!(head_of(longer).0, broken);
+}
+
+#[test]
+fn a_shared_piece_is_written_as_a_piece_of_its_own_is() {
+    let (mut writer, pieces) = means(4).channel(2);
+    let mut writing = writing(pieces);
+    let shared = |text: &'static str| Piece::from(text.as_bytes());
+    let sending = |writer: &mut PieceWriter, piece: Piece| {
+        poll_with(
+            std::pin::pin!(writer.send_piece(piece)).as_mut(),
+            Waker::noop(),
+        )
+    };
+    assert_eq!(sending(&mut writer, shared("ab")), Poll::Ready(Ok(())));
+    assert_eq!(next(&mut writing), piece("ab"));
+    let over = Poll::Ready(Err(BodyError::TooLarge { most: 4 }));
+    assert_eq!(sending(&mut writer, shared("cde")), over);
+}
+
+#[test]
+fn a_handler_is_handed_the_means_to_stream_where_its_host_streams() {
+    let app = || {
+        let file = |answer: Option<AnswerStream>| async move {
+            match answer {
+                Some(answer) => answer.whole(Piece::from(&b"streamed"[..])).answer(),
+                None => "whole".answer(),
+            }
+        };
+        App::new(()).get("/file", file).unwrap()
+    };
+    let host = answered(TestHost::start(app())).unwrap().unwrap();
+    let streamed = host.get("/file").answer().unwrap();
+    streamed.status(200).unwrap().text("streamed").unwrap();
+    let whole = answered(app().start(crate::Runs::nothing()))
+        .unwrap()
+        .unwrap();
+    let request = http::Request::get("/file").body(Vec::new()).unwrap();
+    let answer = answered(whole.answer(request)).unwrap();
+    assert_eq!(answer.body(), b"whole");
+    assert!(Pieces::held_by(&answer).is_none());
 }

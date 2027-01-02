@@ -1,0 +1,155 @@
+{
+  "component": "url",
+  "case": "origin/of-a-tuple",
+  "input": {
+    "pairs": [
+      [
+        "https://example.com/a",
+        "https://example.com/b?c#d"
+      ],
+      [
+        "https://example.com:443/",
+        "https://example.com/"
+      ],
+      [
+        "https://user:pass@example.com/",
+        "https://example.com/"
+      ],
+      [
+        "https://EXAMPLE.com/",
+        "https://example.com/"
+      ],
+      [
+        "https://example.com/",
+        "http://example.com/"
+      ],
+      [
+        "https://example.com/",
+        "https://example.com:8443/"
+      ],
+      [
+        "https://example.com:8443/",
+        "https://example.com:8444/"
+      ],
+      [
+        "https://example.com/",
+        "https://www.example.com/"
+      ],
+      [
+        "http://127.0.0.1/",
+        "http://127.1/"
+      ],
+      [
+        "http://[::1]/",
+        "http://[0:0:0:0:0:0:0:1]/"
+      ],
+      [
+        "ws://example.com/",
+        "http://example.com/"
+      ],
+      [
+        "ftp://example.com/",
+        "ftp://example.com/"
+      ],
+      [
+        "wss://example.com/",
+        "wss://example.com/a"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": false
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      },
+      {
+        "tuples": [
+          true,
+          true
+        ],
+        "same": true
+      }
+    ]
+  }
+}

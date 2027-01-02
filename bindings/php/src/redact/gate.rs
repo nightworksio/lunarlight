@@ -11,10 +11,9 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::redact as bridge;
-use lunarlight_bridge::secret::Secret;
+use lunarlight_secret::Secret;
 
-use super::rules::not_text;
+use super::given::not_text;
 use super::{Checked, Leak, Redactor, invalid};
 use crate::secret::Handed;
 
@@ -24,7 +23,7 @@ use crate::secret::Handed;
 #[php(name = "Lunarlight\\Redact\\Gate")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Gate {
-    engine: bridge::Gate,
+    engine: lunarlight_redact::Gate,
     /// How many secrets it was handed, as PHP counts, or nothing for one a
     /// `Learned` handed out, which looks for what it learned.
     secrets: Option<i64>,
@@ -32,7 +31,7 @@ pub struct Gate {
 
 impl Gate {
     /// The gate `engine`, which a `Learned` handed out.
-    pub(super) const fn learned(engine: bridge::Gate) -> Self {
+    pub(super) const fn learned(engine: lunarlight_redact::Gate) -> Self {
         Self {
             engine,
             secrets: None,
@@ -40,17 +39,16 @@ impl Gate {
     }
 }
 
-/// `secret`, a `Lunarlight\Secret\Secret` or a text, as the bridge's
+/// `secret`, a `Lunarlight\Secret\Secret` or a text, as the crate's
 /// secret, copied only into it.
 ///
 /// # Errors
 ///
 /// A `TypeError` where it is neither, or not UTF-8.
-fn held(secret: &Zval) -> Result<Secret, PhpException> {
+fn held(secret: &Zval) -> Result<Secret<String>, PhpException> {
     let given = Handed::of(secret).ok_or_else(|| not_text("a secret"))?;
-    let bytes = given.bytes();
-    std::str::from_utf8(bytes)
-        .map(|_| Secret::new(bytes, None))
+    std::str::from_utf8(given.bytes())
+        .map(Secret::new)
         .map_err(|_| not_text("a secret"))
 }
 
@@ -67,11 +65,9 @@ impl Gate {
     /// for at once.
     #[php(sensitive(secrets))]
     pub fn __construct(secrets: &ZendHashTable) -> Result<Self, PhpException> {
-        // Each is lent to the bridge as a secret, copied only into the
-        // secret that holds it.
+        // Each is copied only into the secret that holds it.
         let given = secrets.values().map(held).collect::<Result<Vec<_>, _>>()?;
-        let lent: Vec<&Secret> = given.iter().collect();
-        let engine = bridge::Gate::new(&lent).map_err(invalid)?;
+        let engine = lunarlight_redact::Gate::new(&given).map_err(invalid)?;
         Ok(Self {
             engine,
             secrets: Some(i64::try_from(given.len()).unwrap_or(i64::MAX)),
@@ -122,7 +118,7 @@ impl Gate {
         redactor: &Redactor,
         text: BinarySlice<u8>,
     ) -> Result<Checked, PhpException> {
-        let written = redactor.written(text.into())?;
+        let written = redactor.written(text.into());
         if self.engine.finds(&written) {
             return Err(Leak::thrown());
         }

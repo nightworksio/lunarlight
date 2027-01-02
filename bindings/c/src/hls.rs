@@ -8,9 +8,9 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::hls;
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, secrets, text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, secrets, text,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 
 /// The playlist the bytes at `bytes` are, read with what the JSON at
 /// `options` writes: `{ "kind", "version", "tags", "addresses", "skipped",
@@ -25,18 +25,18 @@ pub unsafe extern "C" fn lunarlight_hls_read(
     bytes_len: usize,
     options: *const u8,
     options_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
         // SAFETY: the caller lends `options_len` bytes at `options`.
         let options = unsafe { text(options, options_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(out, hls::read(bytes, options, &secrets)?))
     })
 }
@@ -56,12 +56,12 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
     options_len: usize,
     replace: *const u8,
     replace_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
         // SAFETY: the caller lends `options_len` bytes at `options`.
@@ -69,10 +69,75 @@ pub unsafe extern "C" fn lunarlight_hls_rewrite(
         // SAFETY: the caller lends `replace_len` bytes at `replace`.
         let replace = unsafe { text(replace, replace_len) }?;
         // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
         Ok(answered(
             out,
             hls::rewrite(bytes, options, replace, &secrets)?,
+        ))
+    })
+}
+
+/// Every address a player might find in the bytes at `bytes`, whether or not
+/// they are a playlist, read with what the JSON at `options` writes: a JSON
+/// list of them, each as reading a playlist answers one.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_hls_every(
+    bytes: *const u8,
+    bytes_len: usize,
+    options: *const u8,
+    options_len: usize,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
+        let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
+        // SAFETY: the caller lends `options_len` bytes at `options`.
+        let options = unsafe { text(options, options_len) }?;
+        // SAFETY: the caller lends the handles of `secrets`.
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
+        Ok(answered(out, hls::every(bytes, options, &secrets)?))
+    })
+}
+
+/// The same text written again, with every byte but those addresses as it
+/// was: the JSON list at `replace` has an entry for each, in their order,
+/// null for one that is kept.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_hls_rewrite_every(
+    bytes: *const u8,
+    bytes_len: usize,
+    options: *const u8,
+    options_len: usize,
+    replace: *const u8,
+    replace_len: usize,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
+        let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
+        // SAFETY: the caller lends `options_len` bytes at `options`.
+        let options = unsafe { text(options, options_len) }?;
+        // SAFETY: the caller lends `replace_len` bytes at `replace`.
+        let replace = unsafe { text(replace, replace_len) }?;
+        // SAFETY: the caller lends the handles of `secrets`.
+        let secrets = unsafe { self::secrets(secrets, secrets_len) }?;
+        Ok(answered(
+            out,
+            hls::rewrite_every(bytes, options, replace, &secrets)?,
         ))
     })
 }
@@ -90,10 +155,7 @@ pub unsafe extern "C" fn lunarlight_hls_value(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { text(value, value_len) }?;
+    boundary!(failure, place[out], read[text(value, value_len)] => {
         Ok(answered(out, hls::value(value)))
     })
 }

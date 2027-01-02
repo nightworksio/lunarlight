@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-scheme-after-an-anchor-is-no-value",
+  "input": {
+    "text": "\"token\": &Basic PASSWORD="
+  },
+  "expect": {
+    "ok": {
+      "text": "\"token\": &Basic [REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

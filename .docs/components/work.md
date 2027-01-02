@@ -12,6 +12,7 @@ bytes, and starts no task of its own.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`queue`](#queue) | messages of a type of yours, tried again and set aside | yes | | |
+| [`ledger`](#ledger) | a scheduled job run once, however many processes find it due | yes | | |
 | [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
 | [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
 | [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
@@ -19,6 +20,7 @@ bytes, and starts no task of its own.
 | [`webhook-sender`](#webhook-sender) | the webhooks you send, each subscriber's by itself | yes | | |
 | [`daemon`](#daemon) | a program kept running by systemd, launchd or Task Scheduler | yes | | |
 | [`stop-tokio`](#stop-tokio) | done once the process is told to stop | yes | | |
+| [`apart`](#apart) | a future run by its own request in an isolate of Workers | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -36,7 +38,7 @@ let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.r
 let pages = Queue::new(QueueName::new("pages")?, refetch);
 let fetch = |received: Received<Refetch>| async move {
     match received.into_message().url.as_str() {
-        "" => Err(Failure::never("it names no page")),
+        "" => Err(WorkError::never("it names no page")),
         _ => Ok(()),
     }
 };
@@ -46,7 +48,7 @@ let queues = Queues::new().with(Consumer::new(pages.clone(), fetch, Undrawn))?;
 A queue carries each message as an event of CloudEvents 1.0, whose source
 and type its `Envelope` names, so another system reads it or writes one.
 
-A handler answers a `Failure` where its work was not done: `again`,
+A handler answers a `WorkError` where its work was not done: `again`,
 `after` a wait it names, or `never`. `Tries` says how many tries a message
 has and how long it waits between two.
 
@@ -64,6 +66,31 @@ Moth's [queues page](../moth/queues.md), the
 [crate README](../../crates/lunarlight-queue/README.md) and
 [the spec](../spec/l3-work.md).
 
+## `ledger`
+
+Several processes, or each instance of a platform's cron, find the same
+job due. The ledger keeps in a table of any `Sql` the instant each job was
+read up to, and the one that moves it on runs the job:
+
+<!-- from: crates/lunarlight-ledger/src/tests.rs -->
+
+```rust
+let (one, other) = (ledger.read().await.unwrap(), ledger.read().await.unwrap());
+let first = ledger.take(&one, "sweep", &when, at(70)).await.unwrap();
+let second = ledger.take(&other, "sweep", &when, at(71)).await.unwrap();
+assert_eq!((first, second), (Taken::Run(at(60)), Taken::Elsewhere));
+```
+
+- A job that fell behind runs once, for the last instant it missed.
+- A job the table does not know is met, and runs from its next instant on.
+- An instant from a clock that is ahead is not due until now reaches it.
+- A job of a moment its program names runs once that came, by `take_moment`.
+- A job woken at an instant, by `wake`, runs once that came, by `take_wake`.
+
+Moth's native and Spin hosts run their jobs by it. See the
+[crate README](../../crates/lunarlight-ledger/README.md) and
+[the spec](../spec/l3-work.md).
+
 ## `workflow`
 
 A body does its work through its `Steps`. What a step answered is recorded
@@ -77,10 +104,10 @@ let orders: Flow<String> = Flow::new(WorkflowName::new("orders")?);
 let body = |steps: Steps, order: String| async move {
     let charge = move |_: Attempt| {
         let order = order.clone();
-        async move { Ok::<String, Failure>(format!("charged {order}")) }
+        async move { Ok::<String, WorkError>(format!("charged {order}")) }
     };
-    steps.run("charge", Tries::STANDARD, charge).await?;
-    Ok::<(), Stop>(())
+    steps.run("charge", STANDARD_TRIES, charge).await?;
+    Ok::<(), StopError>(())
 };
 let workflows = Workflows::new().with(Workflow::new(orders.clone(), body))?;
 ```
@@ -122,7 +149,7 @@ let mailer = Mailer::new(
     Mailbox::parse("Notes <hello@notes.example>")?,
     "notes.example",
     Apis::new(vec![api], &http)?,
-    FakeClock::default(),
+    StoppedClock::default(),
     FakeRandom::seeded(7),
 )?;
 
@@ -202,7 +229,7 @@ use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 use lunarlight_store::Dialect;
 use lunarlight_testkit::{
-    FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
+    StoppedClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
 };
 use lunarlight_webhook_sender::{Subscriber, SubscriberId, Webhooks};
 
@@ -216,7 +243,7 @@ let subscribers = FakeSubscribers::default().with(billing.clone(), subscriber);
 let http = ScriptedHttp::default();
 let client = Egress::new(&http, FakeResolver::default(), Policy::STANDARD);
 let sql = ScriptedSql::new(Dialect::Postgres);
-let webhooks = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn)?;
+let webhooks = Webhooks::new(&subscribers, client, &sql, StoppedClock::default(), Undrawn)?;
 
 // An event, written in the transaction that saves the order it tells of.
 let placed = Envelope::new("https://shop.example/orders", "example.shop.order.placed")?;
@@ -258,6 +285,12 @@ Each definition carries your mark. A file, a unit of a package or a task
 that does not is left as it is, and so is one of yours that somebody changed
 by hand, unless you say otherwise.
 
+A definition you wrote before you used this crate has no mark.
+`Installer::adopting` names it as yours, by its name and a line it holds.
+
+`Daemon::every` runs a program that ends every so long, and
+`Daemon::stops_within` says how long it may take to stop.
+
 That a program comes back after a restart, with the machine or at the next
 sign-in, is not proven: the definition asks for it, and no test restarts a
 machine. Try it on yours before you rely on it. CI has Windows alone
@@ -276,4 +309,16 @@ may read it. See the [crate README](../../crates/lunarlight-daemon/README.md),
 answers a future that is done once either comes. Wait for it beside your work
 on tokio, and then let that work finish. See the
 [crate README](../../crates/lunarlight-stop-tokio/README.md) and
+[the spec](../spec/l3.md).
+
+## `apart`
+
+In Cloudflare Workers, a request that waits for another is cancelled as code
+that hangs, and one that is cut never lets go of what it held. Where your
+Worker shares a `Lock`, an `AtOnce`, a `Cache` or a `ProviderKeys` between its
+requests, hand `apart` the whole work of each event, and `apart_in_object` that
+of each call of a Durable Object.
+
+Moth's hosts do so themselves. See the
+[crate README](../../crates/lunarlight-apart/README.md) and
 [the spec](../spec/l3.md).

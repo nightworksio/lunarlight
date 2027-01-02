@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["aws", "sigv4", "signature", "lambda", "secrets-manager"]
+categories = ["api-bindings", "authentication"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -15,14 +17,17 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-hmac.workspace = true
 # The instant a request is signed at, which its scope and its date name.
 jiff.workspace = true
+# The time what a provider answered is held against, until it nears its
+# expiry.
+lunarlight-clock.workspace = true
 # The SHA-256 of a body and of a canonical request, in hexadecimal.
 lunarlight-crypto.workspace = true
 # How a signature is written, lower-case hexadecimal, and the base64 a
 # secret Secrets Manager holds as bytes is answered in and a Lambda
 # carries a body that is no text in.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # Secrets Manager's answers read within bounds, a member named twice
@@ -30,21 +35,31 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # How much of a Lambda event is read: its bytes and its depth.
 lunarlight-lines.workspace = true
+# The turn at what a provider last answered, so those who ask at once wait
+# for its one answer, with no runtime.
+lunarlight-lock.workspace = true
+# The twin and the forwards of `Provide`, written by its macro.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # The host a URL names, read as the client that sends the request reads it.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The tag of a part, as the text of an element of what joins an upload.
 lunarlight-xml.workspace = true
-# The hash an HMAC signs with.
-sha2.workspace = true
 # The keys derived from the secret access key are credentials for a day.
 zeroize.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit = { workspace = true, features = ["http", "secret", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "secret", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

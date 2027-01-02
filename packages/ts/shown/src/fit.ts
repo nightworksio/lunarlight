@@ -1,11 +1,18 @@
-// Text held to the width of a terminal: how many columns it takes, and it cut with an ellipsis or
-// wrapped into lines. A text is written as it is shown before it is counted, so that what is
-// counted is what the terminal is sent, and is taken apart into pieces none of which is broken
-// where it need not be: a grapheme cluster, or one escape.
+// Text held to the width of a terminal: cut with an ellipsis or wrapped into lines. A text is
+// written as it is shown before it is counted, so that what is counted is what the terminal is
+// sent, and is taken apart into pieces none of which is broken where it need not be: a grapheme
+// cluster, or one escape. How many columns a piece takes and where a cluster ends are `unicode`'s,
+// by the Rust crate's tables: `Intl.Segmenter` cuts by the Unicode of the runtime's ICU, which is
+// another in another runtime.
 
-import { classOf, textOf, trimmedEnd, trimmedWhiteEnd } from '@nightworksio/lunarlight-bytes';
+import {
+    textOf,
+    trimmedEnd,
+    trimmedWhiteEnd,
+    trimmedWhiteStart,
+} from '@nightworksio/lunarlight-shared';
+import { clusters, columns } from '@nightworksio/lunarlight-unicode';
 
-import { WIDTH } from './data.ts';
 import { escaped, shown } from './shown.ts';
 
 /** What {@link shownWithin} writes where it cuts a text short: `…`, one column wide. */
@@ -13,50 +20,6 @@ export const ELLIPSIS = '\u2026';
 
 /** The fewest columns {@link wrapped} wraps to, those of the widest character. */
 export const LEAST_COLUMNS = 2;
-
-/** Where a text's grapheme clusters end, in every locale alike. */
-const CLUSTERS = new Intl.Segmenter();
-
-/** The variation selector that has the character before it drawn as an emoji, two columns wide. */
-const EMOJI = '\ufe0f';
-
-/** The table from its second line on, so that the set `classOf` reads is that of two columns. */
-const WIDE_TABLE = WIDTH.slice(WIDTH.indexOf('\n') + 1);
-
-/** A character that takes no column, and one that takes two. */
-const NONE = new RegExp(`^[${classOf(WIDTH)}]$`, 'u');
-const WIDE = new RegExp(`^[${classOf(WIDE_TABLE)}]$`, 'u');
-
-/** How many columns `character` takes alone. */
-function columnsOf(character: string): number {
-    if (NONE.test(character)) {
-        return 0;
-    }
-    return WIDE.test(character) ? 2 : 1;
-}
-
-/**
- * How many columns of a terminal `text` takes, on one line.
- *
- * An ideograph, a syllable of Hangul and an emoji take two, a combining mark and a format character
- * none, and any other character one. A character of ambiguous width, such as `…`, takes one. The
- * characters of one grapheme cluster are counted each, so a family of emoji joined into one is as
- * wide as its members, as a terminal that does not join them draws it: where two terminals differ,
- * the larger is counted. A control character is counted as one, so a text from elsewhere is written
- * as {@link shown} writes it first.
- *
- * ```ts
- * columns('名前'); // 4
- * ```
- */
-export function columns(text: string): number {
-    let sum = 0;
-    for (const { segment } of CLUSTERS.segment(text)) {
-        const each = Array.from(segment, columnsOf).reduce((most, wide) => most + wide, 0);
-        sum += segment.includes(EMOJI) ? Math.max(each, 2) : each;
-    }
-    return sum;
-}
 
 /** The escape of a byte that is no text. */
 function noText(byte: number): string {
@@ -109,11 +72,6 @@ function* pieces(text: string | Uint8Array): Generator<string> {
     yield* clusters(run);
 }
 
-/** The grapheme clusters of `run`. */
-function clusters(run: string): string[] {
-    return Array.from(CLUSTERS.segment(run), ({ segment }) => segment);
-}
-
 /**
  * Bytes, such as a file's name, that should be text in UTF-8 and need not be, written as
  * {@link shown} writes a value, with each byte that is no text as `\x` and its two hexadecimal
@@ -132,35 +90,90 @@ export function shownBytes(bytes: Uint8Array): string {
     return written;
 }
 
+/** How a value too wide for its columns is cut by {@link shownWithin}. */
+export interface Cut {
+    /**
+     * Whether it is cut in the middle, off by default: its start and its end are kept, half of the
+     * columns each and the odd one the start's, as a path or an address is told by both.
+     */
+    readonly middle?: boolean;
+    /**
+     * What stands in the place of what is left out, {@link ELLIPSIS} by default, such as `...` for a
+     * terminal that has none. It is written as the value is, and counted in the columns; where they
+     * are fewer than its own, as much of it is written as they hold.
+     */
+    readonly mark?: string;
+}
+
 /**
  * One value, such as a name or a path, text or the bytes of one, written as {@link shown} and
  * {@link shownBytes} write it and held to `most` columns of a terminal: as it is where it fits, and
- * otherwise cut, with {@link ELLIPSIS} after what is kept, counted in `most`.
+ * otherwise cut as `cut` says, at its end with {@link ELLIPSIS} after what is kept by default, counted
+ * in `most`.
  *
- * The cut is never within a grapheme cluster or an escape, and white space before it is left out.
+ * The cut is never within a grapheme cluster or an escape, and white space beside it is left out.
  * Where nothing fits beside the ellipsis it stands alone, and in no columns at all nothing is
  * written. The bound is on columns: marks piled on one character take none, and are all kept.
+ * A `most` that is no whole number from 0 throws a `RangeError`.
  *
  * ```ts
  * shownWithin('feature/login', 9); // 'feature/…'
+ * shownWithin('/srv/media/film.mkv', 12, { middle: true }); // '/srv/m…m.mkv'
  * ```
  */
-export function shownWithin(value: string | Uint8Array, most: number): string {
+export function shownWithin(value: string | Uint8Array, most: number, cut: Cut = {}): string {
+    counted(most);
+    const whole = held(value, most);
+    if (whole.all) {
+        return whole.written;
+    }
+    const mark = held(cut.mark ?? ELLIPSIS, most);
+    const left = most - mark.taken;
+    const back = cut.middle === true ? Math.floor(left / 2) : 0;
+    const start = trimmedWhiteEnd(held(value, left - back).written);
+    return start + mark.written + (cut.middle === true ? ending([...pieces(value)], back) : '');
+}
+
+/** What {@link held} keeps of a text. */
+interface Kept {
+    /** It, as it is shown. */
+    readonly written: string;
+    /** How many columns it takes. */
+    readonly taken: number;
+    /** Whether it is all of the text. */
+    readonly all: boolean;
+}
+
+/**
+ * As much of the start of `text` as `most` columns hold. It is read no further than the first piece
+ * that does not fit, so a cut of a long text costs what is kept of it.
+ */
+function held(text: string | Uint8Array, most: number): Kept {
     let written = '';
     let taken = 0;
-    // What fits beside the ellipsis.
-    let kept = '';
-    for (const piece of pieces(value)) {
-        taken += columns(piece);
-        if (taken > most) {
-            return most > 0 ? trimmedWhiteEnd(kept) + ELLIPSIS : '';
+    for (const piece of pieces(text)) {
+        const wide = taken + columns(piece);
+        if (wide > most) {
+            return { written, taken, all: false };
         }
         written += piece;
-        if (taken < most) {
-            kept = written;
-        }
+        taken = wide;
     }
-    return written;
+    return { written, taken, all: true };
+}
+
+/** The last of `pieces` that fit `most` columns, without the white space they start with. */
+function ending(pieces: readonly string[], most: number): string {
+    let from = pieces.length;
+    let taken = 0;
+    for (const piece of pieces.toReversed()) {
+        taken += columns(piece);
+        if (taken > most) {
+            break;
+        }
+        from--;
+    }
+    return trimmedWhiteStart(pieces.slice(from).join(''));
 }
 
 /**
@@ -175,18 +188,28 @@ export function shownWithin(value: string | Uint8Array, most: number): string {
  *
  * The widest character is two columns, so a `width` below {@link LEAST_COLUMNS} is read as that.
  * No line is ever wider. A line that goes on is not told from a line of the text, so a caller
- * whose own lines are to be told from a stranger's indents each of these.
+ * whose own lines are to be told from a stranger's indents each of these. A `width` that is no
+ * whole number from 0 throws a `RangeError`.
  *
  * ```ts
  * wrapped('one two three', 8); // ['one two', 'three']
  * ```
+ *
+ * Where `whole` is true, a word wider than a line is left whole on a line of its own, the only kind
+ * of line that is wider than asked: an address or a path broken in two is no longer one that can be
+ * opened or copied.
  */
-export function wrapped(text: string | Uint8Array, width: number): string[] {
+export function wrapped(
+    text: string | Uint8Array,
+    width: number,
+    { whole = false }: { readonly whole?: boolean } = {},
+): string[] {
+    counted(width);
     const most = Math.max(width, LEAST_COLUMNS);
     return linesOf(text).flatMap((line) => {
-        const wrap = new Wrap(most);
+        const wrap = new Wrap(most, whole);
         for (const piece of pieces(line)) {
-            for (const part of columns(piece) > most ? piece : [piece]) {
+            for (const part of !whole && columns(piece) > most ? piece : [piece]) {
                 wrap.take(part);
             }
         }
@@ -215,6 +238,8 @@ function linesOf(text: string | Uint8Array): (string | Uint8Array)[] {
 /** A line of a text being wrapped to `width` columns. */
 class Wrap {
     readonly #width: number;
+    /** Whether a word wider than a line is left whole. */
+    readonly #whole: boolean;
     readonly #lines: string[] = [];
     /** The line as far as it is written, and its columns. */
     #line = '';
@@ -226,11 +251,12 @@ class Wrap {
     /** Whether the line goes on from the one before. */
     #goesOn = false;
 
-    constructor(width: number) {
+    constructor(width: number, whole: boolean) {
         this.#width = width;
+        this.#whole = whole;
     }
 
-    /** Writes `piece`, no wider than a line, on this line or the next. */
+    /** Writes `piece`, no wider than a line but where a word is left whole, on this line or the next. */
     take(piece: string): void {
         const wide = columns(piece);
         const space = piece === ' ';
@@ -244,12 +270,13 @@ class Wrap {
                 return;
             }
             // The word goes to the next line whole, but where it does not fit there with this
-            // piece, which then goes alone.
+            // piece, which then goes alone. A word left whole goes there all the same, and stays
+            // where it starts the line.
             const [at, before] = this.#word ?? [this.#line.length, this.#taken];
             const carried = this.#taken - before;
-            if (carried + wide <= this.#width) {
+            if (this.#whole ? this.#word !== undefined : carried + wide <= this.#width) {
                 this.#next(this.#line.slice(0, at), this.#line.slice(at), carried);
-            } else {
+            } else if (!this.#whole) {
                 this.#next(this.#line, '', 0);
             }
         }
@@ -280,5 +307,15 @@ class Wrap {
         return this.#line === '' && this.#lines.length > 0
             ? this.#lines
             : [...this.#lines, this.#line];
+    }
+}
+
+/**
+ * Holds a count of columns to what the crate's `usize` holds, so a fraction, a negative number or
+ * `NaN` is refused where it would otherwise lift the bound or answer by chance.
+ */
+function counted(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 0) {
+        throw new RangeError(`a count of columns is a whole number from 0, not ${count}`);
     }
 }

@@ -2,8 +2,9 @@ package native
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
-	"math"
 	"runtime"
 
 	"github.com/tetratelabs/wazero/api"
@@ -20,10 +21,10 @@ import (
 // call as one line.
 type Frame struct {
 	inst    *instance
+	ctx     context.Context
 	lent    []lent
 	owned   []owned
 	handles []*Handle
-	locked  bool
 	err     error
 }
 
@@ -43,18 +44,14 @@ type owned struct {
 // pointer and a length for what is lent, one value for anything else.
 type Arg []uint64
 
-// End frees what the frame lent and lets go of the engine.
+// End frees what the frame lent and lets go of the engine. What an
+// instance that broke off held went with it, and is freed by nothing.
 func (f *Frame) End() {
-	if !f.locked {
-		return
+	for _, handle := range f.owned {
+		f.release(handle.free, uint64(handle.ptr))
 	}
-	if f.inst == engine.current {
-		for _, handle := range f.owned {
-			f.release(handle.free, uint64(handle.ptr))
-		}
-		for _, buffer := range f.lent {
-			f.release("lunarlight_buffer_free", uint64(buffer.ptr), uint64(buffer.len))
-		}
+	for _, buffer := range f.lent {
+		f.release("lunarlight_buffer_free", uint64(buffer.ptr), uint64(buffer.len))
 	}
 	for _, handle := range f.handles {
 		handle.held.ended()
@@ -63,7 +60,6 @@ func (f *Frame) End() {
 	// frees none while the engine lent it is let go of for the host.
 	runtime.KeepAlive(f.handles)
 	f.lent, f.owned, f.handles = nil, nil, nil
-	f.locked = false
 	engine.mu.Unlock()
 }
 
@@ -74,9 +70,16 @@ func (f *Frame) fail(err error) {
 	}
 }
 
-// call calls the library's function name with params, and answers its
-// results. A trap closes the instance, and is a fault.
+// call calls the library's function name with params, in the frame's
+// context, and answers its results. A trap closes the instance, and is a
+// fault; a context done while the engine works closes it too, and is the
+// call given up.
 func (f *Frame) call(name string, params ...uint64) ([]uint64, error) {
+	return f.callIn(f.ctx, name, params...)
+}
+
+// callIn is call, in ctx.
+func (f *Frame) callIn(ctx context.Context, name string, params ...uint64) ([]uint64, error) {
 	if f.inst != engine.current {
 		return nil, gone()
 	}
@@ -87,17 +90,21 @@ func (f *Frame) call(name string, params ...uint64) ([]uint64, error) {
 	if want := len(function.Definition().ParamTypes()); want != len(params) {
 		return nil, fault(fmt.Sprintf("the engine's %s takes %d parameters, and is handed %d", name, want, len(params)))
 	}
-	results, err := function.Call(background, params...)
+	results, err := function.Call(ctx, params...)
 	if err != nil {
 		broke()
+		if ctx.Err() != nil {
+			return nil, givenUp(ctx)
+		}
 		return nil, fault(lunarlight.FaultSaid)
 	}
 	return results, nil
 }
 
-// release calls a function of the library that frees, and answers nothing.
+// release calls a function of the library that frees, and answers nothing:
+// what a call lent is freed whether or not its caller gave it up.
 func (f *Frame) release(name string, params ...uint64) {
-	_, _ = f.call(name, params...)
+	_, _ = f.callIn(background, name, params...)
 }
 
 // Call calls the library's function name with args, and with the failure
@@ -133,33 +140,28 @@ func (f *Frame) Call(name string, args ...Arg) (Status, error) {
 // lunarlight_failure_free, which frees its message, its detail and what
 // was said.
 func (f *Frame) failure() error {
-	at := f.inst.scratch + slotFailure
-	kind, err := f.str(at)
+	kind, err := f.str(slotFailure)
 	var message, detail, written []byte
 	if err == nil {
-		message, err = f.peek(at + failureMessage)
+		message, err = f.peek(slotFailure + failureMessage)
 	}
 	if err == nil {
-		detail, err = f.peek(at + failureDetail)
+		detail, err = f.peek(slotFailure + failureDetail)
 	}
 	if err == nil {
-		written, err = f.peek(at + failureSaid)
+		written, err = f.peek(slotFailure + failureSaid)
 	}
-	f.release("lunarlight_failure_free", uint64(at))
-	if err != nil {
-		return err
-	}
+	f.release("lunarlight_failure_free", uint64(f.inst.scratch+slotFailure))
 	told := map[string]any{}
-	if len(detail) > 0 {
-		if err := Unmarshal(detail, &told); err != nil {
-			return err
-		}
+	if err == nil && len(detail) > 0 {
+		err = Unmarshal(detail, &told)
 	}
 	var said map[string]any
-	if len(written) > 0 {
-		if err := Unmarshal(written, &said); err != nil {
-			return err
-		}
+	if err == nil && len(written) > 0 {
+		err = Unmarshal(written, &said)
+	}
+	if err != nil {
+		return err
 	}
 	return lunarlight.NewSaidError(kind, string(message), told, said)
 }
@@ -168,13 +170,19 @@ func (f *Frame) failure() error {
 // engine's memory, which a sound engine never gives.
 const pastTheEnd = "the engine answered past the end of its memory"
 
-// u32 is the number of four bytes at at.
-func (f *Frame) u32(at uint32) (uint32, error) {
-	value, ok := f.inst.memory.ReadUint32Le(at)
-	if !ok {
-		return 0, fault(pastTheEnd)
-	}
-	return value, nil
+// slot is the number of four bytes in the page out-parameters are written
+// to, at at. The page is there for as long as its instance is, so there is
+// always one to read.
+func (f *Frame) slot(at uint32) uint32 {
+	value, _ := f.inst.memory.ReadUint32Le(f.inst.scratch + at)
+	return value
+}
+
+// flag is the byte in that page a flag is written to, or a number of eight
+// bits.
+func (f *Frame) flag() uint8 {
+	value, _ := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
+	return value
 }
 
 // read is a copy of the size bytes at ptr: the memory may move once the
@@ -187,77 +195,49 @@ func (f *Frame) read(ptr, size uint32) ([]byte, error) {
 	return bytes.Clone(view), nil
 }
 
-// str is the text of the LunarlightStr at at, which the library keeps.
+// str is the text of the LunarlightStr in the slot at at, which the library
+// keeps.
 func (f *Frame) str(at uint32) (string, error) {
-	ptr, err := f.u32(at)
-	if err != nil {
-		return "", err
-	}
-	size, err := f.u32(at + 4)
-	if err != nil || size == 0 {
-		return "", err
-	}
-	read, err := f.read(ptr, size)
+	read, err := f.read(f.slot(at), f.slot(at+word))
 	return string(read), err
 }
 
-// peek is what the LunarlightBuffer at at holds, which is not freed: nil
-// where its pointer is null, and empty where it holds nothing.
+// peek is what the LunarlightBuffer in the slot at at holds, which is not
+// freed: nil where its pointer is null, and empty where it holds nothing.
 func (f *Frame) peek(at uint32) ([]byte, error) {
-	ptr, err := f.u32(at)
-	if err != nil || ptr == 0 {
-		return nil, err
+	ptr := f.slot(at)
+	if ptr == 0 {
+		return nil, nil
 	}
-	size, err := f.u32(at + 4)
-	if err != nil {
-		return nil, err
-	}
-	read, err := f.read(ptr, size)
-	if err == nil && read == nil {
-		read = []byte{}
-	}
-	return read, err
+	return f.read(ptr, f.slot(at+word))
 }
 
-// buffer is what the LunarlightBuffer at at holds, freed once it is read.
-func (f *Frame) buffer(at uint32) ([]byte, error) {
-	read, err := f.peek(at)
-	if ptr, size, ok := f.pair(at); ok && ptr != 0 {
-		f.release("lunarlight_buffer_free", uint64(ptr), uint64(size))
-	}
-	return read, err
-}
-
-// pair is the pointer and the length of the buffer at at.
-func (f *Frame) pair(at uint32) (uint32, uint32, bool) {
-	ptr, okPtr := f.inst.memory.ReadUint32Le(at)
-	size, okSize := f.inst.memory.ReadUint32Le(at + 4)
-	return ptr, size, okPtr && okSize
+// tooLarge is the fault of what is handed over past what the engine is let
+// hold, which is the engine's own bound and no fault of the request's shape.
+func tooLarge() error {
+	return fault(fmt.Sprintf("what is handed over does not fit the engine's memory, of at most %d MiB", uint64(memoryPages)*page>>20))
 }
 
 // lend writes b into a buffer the library hands out, which the frame frees
 // at its End, and answers where it is.
 func (f *Frame) lend(b []byte) (uint32, error) {
-	if uint64(len(b)) > math.MaxUint32 {
-		return 0, request("what is handed over is longer than the engine's memory")
+	// No buffer is as large as all the engine is let hold, so what is larger
+	// still is asked for as that much, which 32 bits hold, and is refused as
+	// that is.
+	size := uint32(min(uint64(len(b)), uint64(memoryPages)*page))
+	_, err := f.Call("lunarlight_buffer_new", Arg{uint64(size)}, f.OutBuffer())
+	if errors.Is(err, lunarlight.ErrRequest) {
+		// The engine's memory is at its ceiling.
+		return 0, tooLarge()
 	}
-	size := uint32(len(b))
-	status, err := f.Call("lunarlight_buffer_new", Arg{uint64(size)}, f.OutBuffer())
 	if err != nil {
 		return 0, err
 	}
-	if status != Done {
-		return 0, fault("the engine hands out no buffer")
-	}
-	at := f.inst.scratch + slotBuffer
-	ptr, err := f.u32(at)
-	if err != nil {
-		return 0, err
-	}
-	f.lent = append(f.lent, lent{ptr: ptr, len: size})
+	ptr := f.slot(slotBuffer)
 	if !f.inst.memory.Write(ptr, b) {
 		return 0, fault("the engine handed out a buffer past the end of its memory")
 	}
+	f.lent = append(f.lent, lent{ptr: ptr, len: size})
 	return ptr, nil
 }
 
@@ -281,17 +261,10 @@ func (f *Frame) Text(s string) Arg {
 }
 
 // Present lends s as a pointer and a length that is never null, so an
-// empty text is a text and not none.
+// empty text is a text and not none: a byte is lent after it, past its
+// length.
 func (f *Frame) Present(s string) Arg {
-	if s != "" || f.err != nil {
-		return f.Text(s)
-	}
-	ptr, err := f.lend([]byte{0})
-	if err != nil {
-		f.fail(err)
-		return Arg{0, 0}
-	}
-	return Arg{uint64(ptr), 0}
+	return Arg{f.Bytes(append([]byte(s), 0))[0], uint64(len(s))}
 }
 
 // JSON lends v written as JSON. A value JSON cannot write is a request
@@ -341,66 +314,44 @@ func (f *Frame) Null() Arg {
 	return Arg{0}
 }
 
-// Size lends a usize by its address.
+// Size lends a usize by its address, in the page out-parameters are written
+// to.
 func (f *Frame) Size(n uint32) Arg {
 	at := f.inst.scratch + slotNumber
-	if !f.inst.memory.WriteUint32Le(at, n) {
-		f.fail(fault("the engine's memory has no room for a number"))
-	}
+	_ = f.inst.memory.WriteUint32Le(at, n)
 	return Arg{uint64(at)}
 }
 
 // Numbers lends numbers of 32 bits, as a pointer where a number of four
 // bytes may start, and a count.
 func (f *Frame) Numbers(numbers []uint32) Arg {
-	if len(numbers) == 0 || f.err != nil {
+	if len(numbers) == 0 {
 		return Arg{0, 0}
 	}
-	if uint64(len(numbers))*4+3 > math.MaxUint32 {
-		f.fail(request("there are more numbers than the engine's memory holds"))
+	// The library hands a buffer out at any address, so it is asked for a
+	// word more than the numbers take.
+	room := f.Bytes(make([]byte, (len(numbers)+1)*word))
+	if f.err != nil {
 		return Arg{0, 0}
 	}
-	room, err := f.lend(make([]byte, len(numbers)*4+3))
-	if err != nil {
-		f.fail(err)
-		return Arg{0, 0}
-	}
-	start := (room + 3) &^ 3
+	start := (uint32(room[0]) + word - 1) &^ (word - 1)
 	for at, number := range numbers {
-		if !f.inst.memory.WriteUint32Le(start+uint32(at)*4, number) {
-			f.fail(fault("the engine handed out a buffer past the end of its memory"))
-			return Arg{0, 0}
-		}
+		// Within the buffer that was lent, which was written whole.
+		_ = f.inst.memory.WriteUint32Le(start+uint32(at)*word, number)
 	}
 	return Arg{uint64(start), uint64(len(numbers))}
 }
 
-// Failed answers whether an argument of the frame could not be made: what
-// makes a handle for an argument makes none after that, since the next
-// Call answers the failure and calls nothing.
-func (f *Frame) Failed() bool {
-	return f.err != nil
-}
-
-// Owned is the handle a call that makes one wrote where [Frame.OutHandle]
-// points, given the status and the error the call answered. The frame
-// owns it, and frees it with the library's function free at its End: how
-// a handle made for one call, such as a secret lent to it, is held. A
-// call that made none fails the frame, and 0 is answered.
-func (f *Frame) Owned(status Status, err error, free string) uint32 {
-	if err != nil {
+// Own is the handle the library's function name makes of args, which the
+// frame owns and frees with the library's function free at its End: how a
+// handle made for one call, such as a secret lent to it, is held. A call
+// that fails fails the frame, and 0 is answered.
+func (f *Frame) Own(name, free string, args ...Arg) uint32 {
+	if _, err := f.Call(name, append(args, f.OutHandle())...); err != nil {
 		f.fail(err)
 		return 0
 	}
-	if status != Done {
-		f.fail(fault("the engine made no handle"))
-		return 0
-	}
-	ptr, err := f.u32(f.inst.scratch + slotHandle)
-	if err != nil || ptr == 0 {
-		f.fail(fault("the engine made no handle"))
-		return 0
-	}
+	ptr := f.slot(slotHandle)
 	f.owned = append(f.owned, owned{ptr: ptr, free: free})
 	return ptr
 }
@@ -420,16 +371,17 @@ func (f *Frame) OutBool() Arg { return Arg{uint64(f.inst.scratch + slotBool)} }
 // OutSize is where a usize is written.
 func (f *Frame) OutSize() Arg { return Arg{uint64(f.inst.scratch + slotSize)} }
 
-// OutF64 is where a double is written.
-func (f *Frame) OutF64() Arg { return Arg{uint64(f.inst.scratch + slotF64)} }
-
 // OutStr is where a LunarlightStr is written.
 func (f *Frame) OutStr() Arg { return Arg{uint64(f.inst.scratch + slotStr)} }
 
 // TakeBuffer is the buffer the call wrote to OutBuffer, freed once it is
 // read: nil where the answer is absent, and empty where it is empty.
 func (f *Frame) TakeBuffer() ([]byte, error) {
-	return f.buffer(f.inst.scratch + slotBuffer)
+	read, err := f.peek(slotBuffer)
+	if ptr := f.slot(slotBuffer); ptr != 0 {
+		f.release("lunarlight_buffer_free", uint64(ptr), uint64(f.slot(slotBuffer+word)))
+	}
+	return read, err
 }
 
 // TakeWhole is the bytes the call wrote to OutBuffer, which are there: none
@@ -442,22 +394,6 @@ func (f *Frame) TakeWhole() ([]byte, error) {
 	return written, err
 }
 
-// TakeText is the text the call wrote to OutBuffer, which is there.
-func (f *Frame) TakeText() (string, error) {
-	written, err := f.TakeWhole()
-	return string(written), err
-}
-
-// TakeOptional is the text the call wrote to OutBuffer, and whether there
-// is one.
-func (f *Frame) TakeOptional() (string, bool, error) {
-	written, err := f.TakeBuffer()
-	if err != nil || written == nil {
-		return "", false, err
-	}
-	return string(written), true, nil
-}
-
 // TakeJSON reads the JSON the call wrote to OutBuffer into v.
 func (f *Frame) TakeJSON(v any) error {
 	written, err := f.TakeWhole()
@@ -467,117 +403,62 @@ func (f *Frame) TakeJSON(v any) error {
 	return Unmarshal(written, v)
 }
 
-// TakeHandle is the handle the call wrote to OutHandle, freed by the
-// library's function free: nil where it wrote a null one.
-func (f *Frame) TakeHandle(free string) (*Handle, error) {
-	ptr, err := f.u32(f.inst.scratch + slotHandle)
-	if err != nil || ptr == 0 {
-		return nil, err
+// Handed is the handle the call wrote to OutHandle, freed by the library's
+// function free: nil where it wrote a null one.
+func (f *Frame) Handed(free string) *Handle {
+	ptr := f.slot(slotHandle)
+	if ptr == 0 {
+		return nil
 	}
-	return newHandle(f.inst, ptr, free), nil
-}
-
-// ReadBool is the flag the call wrote to OutBool.
-func (f *Frame) ReadBool() (bool, error) {
-	value, ok := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
-	if !ok {
-		return false, fault(pastTheEnd)
-	}
-	return value != 0, nil
-}
-
-// ReadU8 is the number of eight bits the call wrote to OutBool, which a
-// call that answers one writes where a flag goes.
-func (f *Frame) ReadU8() (uint8, error) {
-	value, ok := f.inst.memory.ReadByte(f.inst.scratch + slotBool)
-	if !ok {
-		return 0, fault(pastTheEnd)
-	}
-	return value, nil
-}
-
-// ReadSize is the usize the call wrote to OutSize.
-func (f *Frame) ReadSize() (uint32, error) {
-	return f.u32(f.inst.scratch + slotSize)
-}
-
-// ReadF64 is the double the call wrote to OutF64.
-func (f *Frame) ReadF64() (float64, error) {
-	value, ok := f.inst.memory.ReadFloat64Le(f.inst.scratch + slotF64)
-	if !ok {
-		return 0, fault(pastTheEnd)
-	}
-	return value, nil
-}
-
-// ReadStr is the text the call wrote to OutStr, which the library keeps.
-func (f *Frame) ReadStr() (string, error) {
-	return f.str(f.inst.scratch + slotStr)
+	return newHandle(f.inst, ptr, free)
 }
 
 // Asked takes an operation that asks the host on from status, until it is
-// done: for each task it reads the question, lets go of the engine while
-// ask answers it, takes the engine again and hands the answer to the task,
-// with out as where the operation writes its answer. Once it is done, its
-// answer is read from out as the operation's own would be.
+// done: each question is answered by ask while the engine is let go of, and
+// the answer handed to the task, with out as where the operation writes its
+// answer. Once it is done, its answer is read from out as the operation's
+// own would be.
 //
 // ask may call the engine itself, which is why the engine is let go of. An
 // error of ask gives the operation up: the task is freed, and the error is
 // the operation's. A panic of ask frees the task, and goes on.
 func (f *Frame) Asked(status Status, out Arg, ask func(question []byte) ([]byte, error)) (Status, error) {
+	var err error
 	for status == Asks {
-		ptr, err := f.u32(f.inst.scratch + slotTask)
-		if err != nil {
-			return Failed, err
-		}
-		if _, err := f.Call("lunarlight_task_question", Arg{uint64(ptr)}, f.OutStr()); err != nil {
-			f.release("lunarlight_task_free", uint64(ptr))
-			return Failed, err
-		}
-		question, err := f.ReadStr()
-		if err != nil {
-			f.release("lunarlight_task_free", uint64(ptr))
-			return Failed, err
-		}
-		answer, panicked, refused := f.unlocked(func() ([]byte, error) { return ask([]byte(question)) })
-		current := f.inst == engine.current
-		if panicked != nil || refused != nil {
-			if current {
-				f.release("lunarlight_task_free", uint64(ptr))
-			}
-			if panicked != nil {
-				panic(panicked)
-			}
-			return Failed, refused
-		}
-		if !current {
-			return Failed, gone()
-		}
-		lent := f.Bytes(answer)
-		if f.err != nil {
-			f.release("lunarlight_task_free", uint64(ptr))
-			return Failed, f.err
-		}
-		status, err = f.Call("lunarlight_task_answer", Arg{uint64(ptr)}, lent, out, f.OutTask())
-		if err != nil {
-			return Failed, err
-		}
+		status, err = f.answered(uint64(f.slot(slotTask)), out, ask)
 	}
-	return status, nil
+	return status, err
 }
 
-// unlocked runs work with the engine let go of, and takes it again: what
-// work answers, or what it panicked with.
-func (f *Frame) unlocked(work func() ([]byte, error)) (answer []byte, panicked any, refused error) {
-	f.locked = false
-	engine.mu.Unlock()
+// answered is what the operation of task comes to once ask has answered its
+// question. The task is freed here unless it is handed the answer, whatever
+// way ask ends.
+func (f *Frame) answered(task uint64, out Arg, ask func(question []byte) ([]byte, error)) (Status, error) {
+	handed := false
 	defer func() {
-		engine.mu.Lock()
-		f.locked = true
-		if recovered := recover(); recovered != nil {
-			panicked = recovered
+		if !handed {
+			f.release("lunarlight_task_free", task)
 		}
 	}()
-	answer, refused = work()
-	return answer, nil, refused
+	question, err := f.StrOf("lunarlight_task_question", Arg{task})
+	var answer []byte
+	if err == nil {
+		answer, err = unlocked(func() ([]byte, error) { return ask([]byte(question)) })
+	}
+	if err != nil {
+		return Failed, err
+	}
+	lent := f.Bytes(answer)
+	// An answer that could not be lent is not handed over: the call answers
+	// the failure, and calls nothing.
+	handed = f.err == nil
+	return f.Call("lunarlight_task_answer", Arg{task}, lent, out, f.OutTask())
+}
+
+// unlocked is what work answers with the engine let go of, which is taken
+// again however work ends.
+func unlocked(work func() ([]byte, error)) ([]byte, error) {
+	engine.mu.Unlock()
+	defer engine.mu.Lock()
+	return work()
 }

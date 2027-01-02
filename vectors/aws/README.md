@@ -11,7 +11,13 @@ The cases of `sign/`, `presign/`, `preview/`, `endpoint/`, `configured/` and
 `secrets/request/` asks `secret_request`, `secrets/answer/` `secret_answer`,
 `secrets/values/` `secret_values`, `lambda/request/` `lambda_request`,
 `lambda/response/` `lambda_response`, `s3/request/` `s3_request`,
-`s3/answer/` `s3_answer` and `s3/form/` `s3_form`.
+`s3/answer/` `s3_answer`, `s3/form/` `s3_form` and `error-name/`
+`error_name`.
+
+`region/` asks `region`. Below `credentials/`, `container/endpoint/` asks
+`container_endpoint`, `container/request/` `container_request`,
+`container/answer/` `container_answer`, `web_identity/request/`
+`web_identity_request` and `web_identity/answer/` `web_identity_answer`.
 
 ## `sign`: a request, signed
 
@@ -93,17 +99,21 @@ presigned.
 
 ## `endpoint`: where a service is reached
 
-`prefix`, the first label of the service's host; `region`; and `given`, a
-base URL, where one is. `expect.ok` is the base URL: `given` without a `/`
-at its end, or `https://<prefix>.<region>.<suffix>` with the DNS suffix of
-the region's partition. The kinds are `bad_name` and `bad_url`.
+`prefix`, the first label of the service's host; `region`; `given`, a
+base URL, where one is; and `private`, `true` where the given URL is in a
+private network, and otherwise left out. `expect.ok` is the base URL:
+`given` without a `/` at its end, or `https://<prefix>.<region>.<suffix>`
+with the DNS suffix of the region's partition. The kinds are `bad_name`
+and `bad_url`.
 
-A given URL is read as the `http` vectors read a base with plain HTTP
-allowed, byte by byte and kept as written: it is `bad_url` where it is not
-`https://` or `http://` in lower case followed by a host, holds a byte that
-is not printable ASCII, or has a login, even an empty one, a port that is
-not digits or is past 65535, a query or a fragment. The host is not read
-further.
+A given URL is read as the `http` vectors read a base, byte by byte and kept as
+written: it is `bad_url` where it is not `https://` or `http://` in lower case
+followed by a host, holds a byte that is not printable ASCII, or has a login,
+even an empty one, a port that is not digits or is past 65535, a query or a
+fragment.
+
+Plain HTTP reaches `localhost`, `127.0.0.1` or `[::1]` alone, in any case, and
+any host where the URL is `private`. The host is not read further.
 
 ## `configured`: the endpoint the variables name
 
@@ -112,6 +122,86 @@ further.
 names, `<ID>` being the identifier in capitals with `_` for each space and
 `-`, or `null`: where neither is set or both are empty, or where
 `AWS_IGNORE_CONFIGURED_ENDPOINT_URLS` is `true` in any case.
+
+## `region`: the region the variables name
+
+`variables`, the environment. `expect.ok` is the value of `AWS_REGION`, or
+else of `AWS_DEFAULT_REGION`, a variable set and empty naming none. It is not
+read further. The kind is `no_region`, where neither names one.
+
+## `container_endpoint`: where a container's credentials are asked for
+
+`variables`, the environment. The URL is `http://169.254.170.2` followed by
+`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, or else
+`AWS_CONTAINER_CREDENTIALS_FULL_URI`, a variable set and empty naming none.
+`expect.ok` holds `url`, as it is written, and `address`, the address its host
+is where it is an IP address, as RFC 5952 writes one, or `null`.
+
+The URL is read as `endpoint` reads a given one, but that a query is kept,
+and its host as the URL Standard reads one. It is `https://` to any host, or
+`http://` to `169.254.170.2`, `169.254.170.23`, `[fd00:ec2::23]`, a loopback
+address or `localhost`.
+
+The kinds are `unset`, where neither variable is set, and `not_allowed`, for
+any other URL.
+
+## `container_request`: a container's credentials asked for
+
+`url`, read as `container_endpoint` reads one, and `token`, where the
+endpoint is asked with one. `expect.ok` holds `method`, `GET`; `url`;
+`headers`, `Authorization` with the token where there is one; `addresses`,
+the address the request is held to, as `container_endpoint` names it, in a
+list, or `null`; and `most`, 65536, the most bytes of the answer read.
+
+The kinds are `not_allowed`, as in `container_endpoint`, and `unreadable`, for
+a token that is empty, holds a byte that is not printable ASCII or a space,
+or a space at an end.
+
+## `container_answer` and `web_identity_answer`: credentials read
+
+`status`, and `body`, the body as text, or `null` where it was longer than
+was read. `expect.ok` holds `access_key_id`, `secret_access_key`,
+`session_token`, `null` where there is none, and `until`, the instant they
+expire at in RFC 3339, with the fraction of a second it has and no more, or
+`null` where they do not.
+
+A container's endpoint answers a JSON object of `AccessKeyId`,
+`SecretAccessKey`, `Token` and `Expiration`, the last two where it has them;
+a member that is `null` is one it does not have, and every other member is
+passed over.
+
+STS answers an `AssumeRoleWithWebIdentityResponse` whose
+`AssumeRoleWithWebIdentityResult` holds `Credentials`, of `AccessKeyId`,
+`SecretAccessKey`, `SessionToken` and `Expiration`, each the text between the
+first `<name>` and the `</name>` after it, with no attribute.
+
+The kinds are `unavailable`, for a status of 429 or of 500 and more, and, of
+STS, an error document whose `Code` is `IDPCommunicationError`; `refused`, for
+any other status that is no success; and `malformed`.
+
+`malformed` is, of a container's endpoint, for a body that is no JSON object,
+names a member twice at any depth, has no `AccessKeyId` or `SecretAccessKey`
+or an empty one, holds one of the four as anything but a string, or an
+`Expiration` that is no instant in RFC 3339; and, of STS, for a body that
+holds no such result, or one of the four missing, empty, holding a `&` or a
+`<`, or an `Expiration` that is no instant.
+
+## `web_identity_request`: a role's credentials asked for with a token
+
+`role_arn`, `session_name` and `token`; and `region` and `given`, where STS
+is reached at a given URL, read as `endpoint` reads them, its prefix `sts`.
+
+`expect.ok` holds:
+
+- `method`, `POST`, and `url`, the endpoint's root;
+- `headers`, `Content-Type: application/x-www-form-urlencoded; charset=utf-8`;
+- `body`, `Action=AssumeRoleWithWebIdentity`, `RoleArn`, `RoleSessionName`,
+  `Version=2011-06-15` and `WebIdentityToken`, joined by `&`, each value with
+  every byte that is not unreserved written as `%` and two capital hexadecimal
+  digits;
+- `sealed` and `repeatable`, `true`, and `most`, 65536.
+
+The request is not signed. The kinds are those of `endpoint`.
 
 ## `secret_request`: a secret asked for from Secrets Manager
 
@@ -404,6 +494,25 @@ The kinds are those of `endpoint`; `bad_bucket`; `bad_key`, as in
 `s3_request` and for a key that holds `${`; `bad_media_type`, for one that is
 none, holds a character that is not printable ASCII, or holds `${`;
 `bad_expires`; and `misdirected`, told in that order.
+
+## `error_name`: the error a refusal of AWS's names
+
+What every client of a service of AWS's JSON protocols keeps of a
+refusal: the name of its error, and nothing of its message, which may
+quote the request's session token.
+
+| Key | What it holds |
+|-----|---------------|
+| `header` | The `X-Amzn-ErrorType` the refusal answered with, where it did. |
+| `body` | Its body, as text; absent where it was longer than was read. |
+
+The name is the header where there is one, else the body's `__type`, else
+its `code`, each where it is text in a JSON object of at most 65536 bytes
+and 8 levels that names no member twice. It is cut before a `:` and after
+a `#`. A header that names nothing is not passed over for the body.
+
+`expect.ok` is the name, where it is ASCII letters and digits alone, from 1
+to 64 bytes, and `null` where there is none.
 
 ## Where the cases come from
 

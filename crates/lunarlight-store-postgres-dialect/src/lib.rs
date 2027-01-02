@@ -1,4 +1,4 @@
-//! Layer 3, edges, runtime adapter: what the backends over Postgres read
+//! Layer 3, edges, backend: what the backends over Postgres read
 //! alike.
 //!
 //! It is written once for all of them: a driver that speaks Postgres's

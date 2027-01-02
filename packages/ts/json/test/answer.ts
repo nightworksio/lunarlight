@@ -1,11 +1,11 @@
 // What this package answers for a vector of `vectors/json/parse/`, `edit/`, `session/`,
-// `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/`
-// and `rpc/`, here and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. A
+// `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`, `where/`, `duration/`,
+// `itemised/` and `rpc/`, here and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. A
 // `canonical/` case is read as a `parse/` one is and written canonically. A `where/` case reads as
 // a `parse/` one does, or its bytes as one object where it asks so, and an `rpc/requests/` or
 // `rpc/answers/` case holds a text alone, so `workerd.ts` hands each over with its kind.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { readTimeUnit } from '@nightworksio/lunarlight-units';
 
@@ -13,6 +13,7 @@ import { type Fields, fields, list, number, optional, text } from '../../tools/v
 import {
     type Edits,
     type Indent,
+    itemised,
     JsonError,
     JsonNumber,
     type Layout,
@@ -139,6 +140,10 @@ export function answer(input: Fields): unknown {
         const unit = readTimeUnit(text(input['unit']));
         return parse(text(input['text'])).root().nanoseconds(unit)?.toString() ?? null;
     }
+    if ('way' in input) {
+        fields(input, ['text', 'base64', 'limits', 'way', 'beside']);
+        return byItem(input);
+    }
     fields(input, ['text', 'limits', 'pointer', 'unique']);
     const limits = limitsOf(input);
     if ('pointer' in input && !('text' in input)) {
@@ -157,6 +162,24 @@ export function answer(input: Fields): unknown {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
     return { duplicates: document.duplicates, values: document.values.map(shown) };
+}
+
+/** The outer part of a text and each of its items, as `itemised` reads it. */
+function byItem(input: Fields): unknown {
+    const way = list(input['way']).map((step) => (step === null ? undefined : text(step)));
+    const beside = list(input['beside'] ?? []).map(text);
+    const read = itemised(bytesOf(input), limitsOf(input), way, beside);
+    const items = read.items().map((item) => {
+        try {
+            return textOf(item.read().source.bytes);
+        } catch (refused) {
+            if (refused instanceof JsonError) {
+                return { error: refused.kind, at: refused.at };
+            }
+            throw refused;
+        }
+    });
+    return { outer: textOf(read.outer().source.bytes), items };
 }
 
 /** What edits a text: a document, which plans each edit, or a session, which makes it. */

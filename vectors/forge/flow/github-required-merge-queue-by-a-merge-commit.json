@@ -27,7 +27,8 @@
         "head": null,
         "protected": false,
         "merge_queue": true,
-        "merge_queue_method": "merge"
+        "merge_queue_method": "merge",
+        "whole": true
       },
       "asked": [
         {

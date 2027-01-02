@@ -1,7 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 
 use lunarlight_egress::{Identity, Roots};
-use lunarlight_http::{Http as _, HttpError, Request, Response, UnansweredKind};
+use lunarlight_http::{Http as _, HttpError, Request, Response, UnansweredKind, UnconnectedKind};
 use lunarlight_secret::Secret;
 use rustls::version::{TLS12, TLS13};
 
@@ -28,7 +28,7 @@ async fn asked(policy: Policy, scheme: &str, port: u16) -> Result<Response, Http
 
 async fn refused(policy: Policy, port: u16) -> bool {
     let answered = asked(policy, "https", port).await;
-    answered.is_err_and(|error| error.unanswered() == UnansweredKind::Unconnected)
+    answered.is_err_and(|error| error.unconnected() == Some(UnconnectedKind::Untrusted))
 }
 
 #[test]

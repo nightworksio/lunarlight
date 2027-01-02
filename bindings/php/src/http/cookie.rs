@@ -12,10 +12,10 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::cookie;
 
-use super::refusal::Refusal as _;
-use super::refusal::kinds;
 use super::{CookieError, held, listed, pairs_of, secret, secret_text, text_of};
 use crate::failure;
+use crate::refusal::Refusal as _;
+use crate::refusal::kinds;
 use crate::secret::{Handed, Secret, SecretText};
 use crate::thrown::made_by_factories;
 use crate::time;
@@ -139,14 +139,14 @@ impl SetCookie {
         Ok(Self(Some(self.cookie()?.clone().http_only())))
     }
 
-    /// The same cookie, sent from another site as `same_site` says.
+    /// The same cookie, sent from another site as `sameSite` says.
     ///
     /// # Errors
     ///
     /// As `expires()`.
-    pub fn same_site(&self, same_site: SameSite) -> Result<Self, PhpException> {
+    pub fn same_site(&self, sameSite: SameSite) -> Result<Self, PhpException> {
         Ok(Self(Some(
-            self.cookie()?.clone().same_site(same_site.read()),
+            self.cookie()?.clone().same_site(sameSite.read()),
         )))
     }
 
@@ -304,10 +304,7 @@ impl Cookies {
     /// member is no such pair.
     #[php(sensitive(pairs))]
     pub fn header(pairs: &ZendHashTable) -> Result<SecretText, PhpException> {
-        let given = pairs_of(pairs)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, value_of(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let given = pairs_of(pairs, |name, value| Ok((text_of(name)?, value_of(value)?)))?;
         cookie::cookie_header(given.iter().map(|(name, value)| (name.as_str(), value)))
             .map(secret_text)
             .map_err(CookieError::thrown)

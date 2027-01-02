@@ -9,11 +9,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use lunarlight_backoff::Backoff;
+use lunarlight_port::poll_once;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Record, Unfit};
-use lunarlight_testkit::{FakeTimer, StillWaiting, a_turn, poll_once, sendable};
+use lunarlight_testkit::{StillWaiting, StoppedTimer, a_turn, sendable};
 
 use super::*;
+use crate::STANDARD_TRIES;
 use crate::journal::Journal;
 use crate::stop::StopKind;
 
@@ -47,9 +49,9 @@ impl Journal for Notebook {
         "s1"
     }
 
-    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, StopError> {
         if *self.away.lock().unwrap() == Some(step) {
-            return Err(Stop::unreached("the store went away"));
+            return Err(StopError::unreached("the store went away"));
         }
         let found = self.records.lock().unwrap().get(step).cloned();
         if let Some(found) = found {
@@ -60,22 +62,26 @@ impl Journal for Notebook {
         Ok(record)
     }
 
-    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn sleep(
+        &self,
+        step: &str,
+        wait: Duration,
+    ) -> impl Future<Output = Result<(), StopError>> + Send {
         self.slept.lock().unwrap().push((step.to_owned(), wait));
         let dawns = self.dawns.load(Ordering::SeqCst);
         self.dawns.store(dawns.saturating_sub(1), Ordering::SeqCst);
         std::future::ready(if self.awake.load(Ordering::SeqCst) || dawns > 0 {
             Ok(())
         } else {
-            Err(Stop::asleep(SystemTime::UNIX_EPOCH))
+            Err(StopError::asleep(SystemTime::UNIX_EPOCH))
         })
     }
 
-    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
+    fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), StopError>> + Send {
         let noted = (step.to_owned(), said.to_owned());
         self.noted.lock().unwrap().push(noted);
         std::future::ready(if self.lost.load(Ordering::SeqCst) {
-            Err(Stop::lost())
+            Err(StopError::lost())
         } else {
             Ok(())
         })
@@ -85,7 +91,7 @@ impl Journal for Notebook {
 /// What `asked` answers, given the turns it asks for: a step that sleeps gives
 /// the other branches of its body one.
 fn answered<F: Future>(asked: F) -> Result<F::Output, StillWaiting> {
-    FakeTimer::default().ran(asked)
+    StoppedTimer::default().ran(asked)
 }
 
 /// The steps of the instance `o-1` of `orders`, over `notebook`.
@@ -103,7 +109,7 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(1),
         jitter: false,
     },
-    ..Tries::STANDARD
+    ..STANDARD_TRIES
 };
 
 /// Passes over what cannot be read, a minute apart, then two, then four.
@@ -112,7 +118,7 @@ const UNREAD: Backoff = Backoff::new(Duration::from_mins(1), Duration::from_mins
 /// Work that counts its tries in `tries`, and answers each try's key.
 fn counted(
     tries: &Arc<AtomicU32>,
-) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + 'static {
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, WorkError>> + Send + Sync + 'static {
     let tries = Arc::clone(tries);
     move |attempt: Attempt| {
         tries.fetch_add(1, Ordering::SeqCst);
@@ -191,7 +197,7 @@ fn a_try_that_may_pass_sleeps_its_wait_and_the_next_run_tries_again() {
         move |attempt: Attempt| {
             tries.fetch_add(1, Ordering::SeqCst);
             std::future::ready(match attempt.number() {
-                1 => Err(Failure::after("busy", Duration::from_secs(30))),
+                1 => Err(WorkError::after("busy", Duration::from_secs(30))),
                 _ => Ok(String::from("paid")),
             })
         }
@@ -220,7 +226,7 @@ fn a_step_tried_as_often_as_it_may_fails_its_instance_with_its_last_reason() {
     let notebook = Arc::new(Notebook::default());
     notebook.awake.store(true, Ordering::SeqCst);
     let steps = steps(&notebook);
-    let down = |_: Attempt| std::future::ready(Err::<String, _>(Failure::again("down")));
+    let down = |_: Attempt| std::future::ready(Err::<String, _>(WorkError::again("down")));
     let stopped = answered(steps.run("pay", TRIES, down))
         .unwrap()
         .unwrap_err();
@@ -241,7 +247,7 @@ fn a_step_tried_as_often_as_it_may_fails_its_instance_with_its_last_reason() {
 fn a_step_that_never_passes_fails_its_instance_at_once() {
     let notebook = Arc::new(Notebook::default());
     let steps = steps(&notebook);
-    let refused = |_: Attempt| std::future::ready(Err::<String, _>(Failure::never("refused")));
+    let refused = |_: Attempt| std::future::ready(Err::<String, _>(WorkError::never("refused")));
     let stopped = answered(steps.run("pay", TRIES, refused))
         .unwrap()
         .unwrap_err();
@@ -337,9 +343,9 @@ fn a_store_that_does_not_answer_beside_a_charge_is_told_once_the_charge_is_recor
         for _ in 0..9 {
             a_turn().await;
         }
-        Ok::<String, Failure>(String::new())
+        Ok::<String, WorkError>(String::new())
     };
-    let check = |_: Attempt| std::future::ready(Ok::<String, Failure>(String::new()));
+    let check = |_: Attempt| std::future::ready(Ok::<String, WorkError>(String::new()));
     let mut charging = Box::pin(steps.run("charge", TRIES, charge));
     assert!(poll_once(charging.as_mut()).is_pending());
     // The body lets go of the charge as the check stops the run.
@@ -355,7 +361,7 @@ fn a_run_that_lost_the_instance_waits_for_no_work() {
     notebook.keep("check-1/1", b"?".to_vec());
     notebook.lost.store(true, Ordering::SeqCst);
     let steps = steps(&notebook);
-    let work = |_: Attempt| std::future::pending::<Result<String, Failure>>();
+    let work = |_: Attempt| std::future::pending::<Result<String, WorkError>>();
     let mut charging = Box::pin(steps.run("charge", TRIES, work));
     assert!(poll_once(charging.as_mut()).is_pending());
     let stopped = answered(steps.run("check", TRIES, work)).unwrap();

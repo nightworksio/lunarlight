@@ -1,7 +1,7 @@
 // A token bucket: how fast requests may come, as a plain value a store can hold, worked out as the
 // Rust crate does.
 
-import { counted } from '@nightworksio/lunarlight-bytes';
+import { counted } from '@nightworksio/lunarlight-shared';
 
 import { checked } from './backoff.ts';
 import { MOST_INSTANT, instant } from './breaker.ts';
@@ -135,6 +135,27 @@ export class Bucket {
     /** What {@link Bucket.take} would answer at `now`, with the bucket as it is. */
     peek(rate: Rate, now: number, cost = 1): Taken {
         return this.#taking(rate, now, cost, false);
+    }
+
+    /**
+     * Takes the next turn from it at `now`, as `rate` says, whether it holds a request or not: how
+     * long the request waits for that turn, in milliseconds, none where the bucket held one, and the
+     * bucket after it. It never refuses, so a sender that sends every request it is handed, each at
+     * its turn, as a pace does, takes them this way, in the order they came. A rate that paces
+     * nothing waits none and changes nothing.
+     */
+    turn(rate: Rate, now: number): readonly [wait: number, bucket: Bucket] {
+        const moment = instant(now);
+        if (rate.every === 0) {
+            return [0, this];
+        }
+        // Worked out in whole numbers past what a number holds exactly, as Rust's 64 bits are.
+        const every = BigInt(rate.every);
+        const whole = every * BigInt(Math.max(rate.burst, 1));
+        const reach = BigInt(Math.max(this.#fullAt, moment)) + every;
+        const next = BigInt(Math.min(Number(reach), MOST_INSTANT));
+        const wait = next - BigInt(moment) - whole;
+        return [Math.max(Number(wait), 0), new Bucket(Number(next))];
     }
 
     /**

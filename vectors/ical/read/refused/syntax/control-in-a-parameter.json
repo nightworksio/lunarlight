@@ -6,6 +6,7 @@
   },
   "expect": {
     "error": "syntax",
+    "at": 59,
     "line": 4
   }
 }

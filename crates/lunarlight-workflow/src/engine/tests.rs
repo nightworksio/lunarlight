@@ -3,7 +3,9 @@
 //! step it did not record, a try that waits and a sleep, and a step that
 //! fails its instance; the lease that has one runner run an instance is in
 //! `leases`, how an instance's end is written, taken back and forgotten in
-//! `ends`, what a record holds, and what is refused of one, in `records`,
+//! `ends`, the steps a runner left behind in `left`, the index a pass finds
+//! what is due by in `due`, what a record holds, and what is refused of one,
+//! in `records`, a store whose largest value is near an instance's in `room`,
 //! an instance another version of the application wrote in `unread`, and steps
 //! asked for at once, and what a body makes of a stop, in `stops`.
 
@@ -14,18 +16,21 @@ use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
 use lunarlight_store::{Current, Stamped, StoreError};
 use lunarlight_testkit::{
-    FakeClock, FakeKv, FakeRandom, FalselyCurrent, LaggingKv, answered, sendable,
+    FakeKv, FakeRandom, FalselyCurrent, LaggingKv, StoppedClock, answered, sendable,
 };
 
 use super::*;
-use crate::Failure;
+use crate::WorkError;
 use crate::steps::{Attempt, Steps};
-use crate::tries::Tries;
 use crate::workflow::{Flow, Workflow};
+use crate::{STANDARD_TRIES, Tries};
 
+mod due;
 mod ends;
 mod leases;
+mod left;
 mod records;
+mod room;
 mod stops;
 mod unread;
 
@@ -40,27 +45,27 @@ const TRIES: Tries = Tries {
         longest: Duration::from_mins(5),
         jitter: false,
     },
-    ..Tries::STANDARD
+    ..STANDARD_TRIES
 };
 
 /// The store and the clock the runners of a test share.
 #[derive(Clone)]
 struct Shared {
     kv: Arc<FakeKv>,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 impl Shared {
     fn new() -> Self {
         Self {
             kv: Arc::new(FakeKv::default()),
-            clock: FakeClock::default(),
+            clock: StoppedClock::default(),
         }
     }
 
     /// The runner `holder`, over the shared store and clock, its draws
     /// seeded by its name, so that two runners draw apart.
-    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, FakeClock, FakeRandom> {
+    fn engine(&self, holder: &str) -> Engine<Arc<FakeKv>, StoppedClock, FakeRandom> {
         let seed = holder.bytes().map(u64::from).sum();
         Engine::new(
             Arc::clone(&self.kv),
@@ -73,12 +78,14 @@ impl Shared {
     }
 
     /// Each key kept, its parts joined by `|`, but for the names of the
-    /// workflows, which stay.
+    /// workflows, which stay, and the entries of what is due, which `due`
+    /// tests.
     fn keys(&self) -> Vec<String> {
         let pairs = answered(self.kv.list(&[])).unwrap().unwrap();
         let keys = pairs.into_iter().map(|pair| pair.key.join("|"));
         let mut keys: Vec<String> = keys
             .filter(|key| !key.starts_with("lunarlight-workflow|_workflows|"))
+            .filter(|key| !key.contains("|due|"))
             .collect();
         keys.sort();
         keys
@@ -101,8 +108,8 @@ type Log = Arc<Mutex<Vec<String>>>;
 fn logged(
     log: &Log,
     what: &'static str,
-    first: Option<fn() -> Failure>,
-) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + use<> {
+    first: Option<fn() -> WorkError>,
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, WorkError>> + Send + Sync + use<> {
     let log = Arc::clone(log);
     move |attempt: Attempt| {
         log.lock()
@@ -117,7 +124,7 @@ fn logged(
 
 /// The tests' workflow: `charge`, then a sleep of `nap` where it is not
 /// zero, then `ship`, the charge failing its first try as `first` says.
-fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workflows {
+fn workflows(log: &Log, nap: Duration, first: Option<fn() -> WorkError>) -> Workflows {
     let log = Arc::clone(log);
     let body = move |steps: Steps, _: String| {
         let log = Arc::clone(&log);
@@ -138,13 +145,13 @@ fn workflows(log: &Log, nap: Duration, first: Option<fn() -> Failure>) -> Workfl
 }
 
 /// Starts the instance `of` with an input of no matter.
-fn started(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Started {
+fn started(engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>, of: &str) -> Started {
     answered(engine.create(&name(), &id(of), b"input".to_vec()))
         .unwrap()
         .unwrap()
 }
 
-fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Option<Status> {
+fn status(engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>, of: &str) -> Option<Status> {
     answered(engine.status(&name(), &id(of))).unwrap().unwrap()
 }
 
@@ -153,7 +160,7 @@ fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Opti
 #[test]
 fn over_a_store_that_lags_a_step_that_was_recorded_is_done_again() {
     for (late, charges) in [(0, 1), (1, 2)] {
-        let (log, clock) = (Log::default(), FakeClock::default());
+        let (log, clock) = (Log::default(), StoppedClock::default());
         let kv = FalselyCurrent(LaggingKv::new(late));
         let random = FakeRandom::seeded(1);
         let engine = Engine::new(kv, clock.clone(), random, "a", LEASE).unwrap();
@@ -398,7 +405,7 @@ fn a_try_that_may_pass_sleeps_and_the_instance_goes_on_once_its_wait_is_over() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let workflows = workflows(&log, Duration::ZERO, Some(busy));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(
@@ -449,7 +456,7 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let refused: fn() -> Failure = || Failure::never("the card was refused");
+    let refused: fn() -> WorkError = || WorkError::never("the card was refused");
     let workflows = workflows(&log, Duration::ZERO, Some(refused));
     let ran = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!(
@@ -466,7 +473,7 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
         reason.as_str().ends_with("the card was refused"),
         "{reason}"
     );
-    // It is kept apart from the instances a pass lists, and its id is
+    // It is kept apart from the instances a pass looks over, and its id is
     // taken until it is forgotten.
     let keys = shared.keys();
     assert_eq!(keys.len(), 2, "{keys:?}");
@@ -551,7 +558,7 @@ impl Meddling {
     }
 
     /// The engine `a` over this store.
-    fn engine(self, clock: &FakeClock) -> Engine<Self, FakeClock, FakeRandom> {
+    fn engine(self, clock: &StoppedClock) -> Engine<Self, StoppedClock, FakeRandom> {
         Engine::new(self, clock.clone(), FakeRandom::seeded(1), "a", LEASE).unwrap()
     }
 }
@@ -593,7 +600,7 @@ fn kept_at(kv: &FakeKv, key: &[String]) -> Option<Stamped> {
 }
 
 /// The tests' workflow, whose body comes to `came` at once, with no step.
-fn at_once(came: fn() -> Result<(), Stop>) -> Workflows {
+fn at_once(came: fn() -> Result<(), StopError>) -> Workflows {
     let body = move |_: Steps, _: String| std::future::ready(came());
     Workflows::new()
         .with(Workflow::new(Flow::new(name()), body))

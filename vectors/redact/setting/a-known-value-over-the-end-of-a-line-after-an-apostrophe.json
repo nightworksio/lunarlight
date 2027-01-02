@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-after-an-apostrophe",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "it's two\ntoken='[REDACTED]''\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "it's [REDACTED]token='[REDACTED]''\nnext",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

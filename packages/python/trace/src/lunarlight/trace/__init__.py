@@ -19,7 +19,7 @@ a :class:`Sent`, to ``settle``, or ``flush`` does both through a sender.
 An endpoint's whole address and its headers are secrets: an endpoint and an
 export show the host alone, and the address and each header that holds a
 secret leave an export as a :class:`~lunarlight.secret.Secret`. Each reads
-the time from its clock, the milliseconds since the Unix epoch, and draws
+the time from its clock, a ``datetime`` with its offset from UTC, and draws
 a span's ids from its source of random bytes, both the host's where none
 is given.
 """
@@ -34,10 +34,10 @@ from ._attributes import OVERFLOW, SERVICE, Attributes, Value
 from ._context import MOST_MEMBERS, TRACEPARENT, TRACESTATE, SpanContext, TraceState, read_traceparent
 from ._endpoint import ENCODINGS, SIGNALS, Encoding, Endpoint, Signal
 from ._export import MOST_ANSWER, Counts, Export, Send, Sent
-from ._limits import SCOPE, Limits, Scope
+from ._limits import SCOPE, Clock, Limits, Scope
 from ._logger import SEVERITIES, Logger, Severity
 from ._meter import DEFAULT_BOUNDS, SECONDS_BOUNDS, TEMPORALITIES, Counter, Histogram, Meter, Temporality
-from ._refused import ExportError, TraceparentError, TraceStateError, Unanswered
+from ._refused import ExportError, MisdirectedError, TraceparentError, TraceStateError, Unanswered
 from ._tracer import KINDS, Kind, Span, Status, Tracer
 
 __all__ = [
@@ -57,6 +57,7 @@ __all__ = [
     "TRACESTATE",
     "VERSION",
     "Attributes",
+    "Clock",
     "Counter",
     "Counts",
     "Encoding",
@@ -68,6 +69,7 @@ __all__ = [
     "Limits",
     "Logger",
     "Meter",
+    "MisdirectedError",
     "Scope",
     "Send",
     "Sent",

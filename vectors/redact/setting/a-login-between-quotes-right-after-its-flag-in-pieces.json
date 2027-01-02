@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "setting/a-login-between-quotes-right-after-its-flag-in-pieces",
+  "input": {
+    "pieces": [
+      "mys",
+      "ql -p\"o",
+      "ne",
+      " two\" shown",
+      "\ncurl",
+      " -u",
+      "\"name:o",
+      "ne",
+      " two\" https",
+      "://sh",
+      "own",
+      "\nmysql ",
+      "-p",
+      "'one two' s",
+      "hown\n",
+      "ech",
+      "o \"mysq",
+      "l ",
+      "-p\" && echo",
+      " show",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p\"[REDACTED]\" shown\ncurl -u\"[REDACTED]\" https://shown\nmysql -p'[REDACTED]' shown\necho \"mysql -p[REDACTED]",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

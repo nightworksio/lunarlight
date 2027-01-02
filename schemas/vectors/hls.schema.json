@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:read/|rewrite/|value/)"
+      "pattern": "^(?:read/|rewrite/|every/|value/)"
     },
     "component": {
       "const": "hls"

@@ -17,7 +17,7 @@ use crate::seen::SeenError;
 /// as with a 401, and keeps the reason for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum VerifyError {
     /// The delivery does not carry what the scheme signs with.
     Missing {
         /// The header, or the field of the body.
@@ -42,8 +42,8 @@ pub enum Refused {
     /// as a replay.
     ///
     /// Every time is judged once the signature holds, so the reason tells
-    /// a forger nothing; [`Rules::screen`](crate::openid::Rules::screen),
-    /// which a caller asks for, is the one place it is told before.
+    /// a forger nothing; the screen of `lunarlight-openid`'s rules, which a
+    /// caller asks for, is the one place it is told before.
     OutsideTolerance {
         /// Which of the times is not accepted.
         timing: Timing,
@@ -76,7 +76,7 @@ pub enum Refused {
     Critical,
     /// The key a token names is not one for the algorithm it is signed
     /// with, by its kind, its `alg` or its `use`, or is an RSA key shorter
-    /// than the rules take ([`Rules::fewest_rsa_bits`](crate::openid::Rules::fewest_rsa_bits)).
+    /// than the rules of `lunarlight-openid` take.
     UnfitKey,
     /// A token was issued by someone else.
     WrongIssuer,
@@ -97,7 +97,7 @@ pub enum Refused {
 }
 
 /// Which of a delivery's times is not accepted, beside
-/// [`Refused::OutsideTolerance`].
+/// [`VerifyError::OutsideTolerance`].
 ///
 /// A scheme that signs a time is [`Timing::Expired`] or
 /// [`Timing::IssuedAhead`]; a token's times may each be refused for one of
@@ -177,13 +177,61 @@ lunarlight_said::says!(Timing);
 /// A set of keys that cannot be read, such as one that is not a JSON object
 /// with a list of `keys`, is a key that cannot be used: a setting to
 /// correct.
-impl From<KeyError> for Refused {
+impl From<KeyError> for VerifyError {
     fn from(_: KeyError) -> Self {
         Self::UnusableKey
     }
 }
 
-impl Refused {
+/// A token the Bot Framework sends is checked under `lunarlight-openid`'s
+/// rules, and refused as a delivery is: each of its refusals is the one of
+/// the same kind here, and each timing the one of the same name.
+#[cfg(feature = "id-token")]
+impl From<lunarlight_openid::TokenError> for VerifyError {
+    fn from(refused: lunarlight_openid::TokenError) -> Self {
+        use lunarlight_openid::TokenError as Token;
+        match refused {
+            Token::Malformed { what } => Self::Malformed { what },
+            Token::WrongSignature => Self::WrongSignature,
+            Token::OutsideTolerance { timing } => Self::OutsideTolerance {
+                timing: timing.into(),
+            },
+            Token::UnknownKey => Self::UnknownKey,
+            Token::Algorithm => Self::Algorithm,
+            Token::Critical => Self::Critical,
+            Token::UnfitKey => Self::UnfitKey,
+            Token::WrongIssuer => Self::WrongIssuer,
+            Token::WrongAudience => Self::WrongAudience,
+            Token::WrongNonce => Self::WrongNonce,
+            Token::StaleSignIn => Self::StaleSignIn,
+            Token::WrongClaim { what } => Self::WrongClaim { what },
+            // `Token::UnusableKey`, and any refusal `openid` adds: a key
+            // that cannot be used is a setting to correct.
+            _ => Self::UnusableKey,
+        }
+    }
+}
+
+#[cfg(feature = "id-token")]
+impl From<lunarlight_openid::Timing> for Timing {
+    fn from(timing: lunarlight_openid::Timing) -> Self {
+        use lunarlight_openid::Timing as Token;
+        match timing {
+            Token::Expired => Self::Expired,
+            Token::NotYet => Self::NotYet,
+            Token::IssuedAhead => Self::IssuedAhead,
+            Token::Backward => Self::Backward,
+            Token::TooLong => Self::TooLong,
+            Token::NoExpiry => Self::NoExpiry,
+            Token::NoIssue => Self::NoIssue,
+            // `Token::NotWhole`, and any timing `openid` adds: a time that
+            // is not read as one.
+            _ => Self::NotWhole,
+        }
+    }
+}
+
+impl VerifyError {
     /// The kind of the refusal, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as.
     #[must_use]
@@ -214,7 +262,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl VerifyError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Missing { what } => messages::refused_missing(what),
@@ -242,9 +290,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(VerifyError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for VerifyError {}
 
 #[cfg(test)]
 mod tests;

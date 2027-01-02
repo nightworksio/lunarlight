@@ -10,13 +10,13 @@ use lunarlight_cassette::{Cassette, Limits, Replay};
 use lunarlight_clock::Clock as _;
 use lunarlight_http::{Http as _, Method, Request};
 use lunarlight_moth::{App, TestHost};
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 /// What the application's handlers reach: the weather service, as it was
 /// recorded, and the time.
 struct Context {
     weather: Replay,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 /// Today's weather, as the service says it, and when it was asked.
@@ -32,7 +32,7 @@ async fn today(context: Arc<Context>) -> Result<String, http::StatusCode> {
 fn an_application_answers_over_a_recording_and_a_clock_the_test_moves() {
     let recorded = include_str!("cassettes/forecast.json");
     let weather = Replay::new(Cassette::from_json(recorded, Limits::new()).unwrap());
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     clock.advance(Duration::from_secs(60));
     let app = App::new(Context { weather, clock })
         .get("/today", today)

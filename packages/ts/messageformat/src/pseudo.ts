@@ -13,11 +13,19 @@
 //
 // A text whose placeholders none of these reads is written around the ranges its caller says to
 // keep, and a message of any of them around those its caller found in its texts.
-import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
+import {
+    holdsControl,
+    lossy,
+    points,
+    utf8,
+    wellFormed,
+    wholeWithin,
+} from '@nightworksio/lunarlight-shared';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import type { Message as Told, Said, Says, Sentence } from '@nightworksio/lunarlight-said';
+import { isAlphabetic, isAlphanumeric } from '@nightworksio/lunarlight-unicode';
 
-import { isBlank, item, whole } from './chars.ts';
+import { isBlank, item } from './chars.ts';
 import { type Tag, tagged } from './marks.ts';
 import { type Syntax, Message, treeOf } from './message.ts';
 import * as messages from './messages.ts';
@@ -89,12 +97,50 @@ function conditioned(segment: string): number {
     return one(segment, close, '}]') ? close + 1 : 0;
 }
 
+/** The code points of `_` and of `:`, which a name of Laravel is read by. */
+const UNDERSCORE = 0x5f;
+const COLON = 0x3a;
+
 /**
- * A placeholder of Laravel, as the Rust crate reads one: a colon that follows no letter, digit, `_`
- * or colon, a letter or `_` after it, and the letters, digits and `_` after that. So the colons of
- * `10:30`, `Class::method` and `Note:done` begin none.
+ * Whether `code` goes on a name of Laravel: a letter or a digit of any script, or `_`. They are
+ * `unicode`'s letters and digits, the Rust crate's, at its version of Unicode, where the engine's
+ * own `\p{Alphabetic}` answers by the Unicode it was built with. The code point past the end of a
+ * text, read as `NaN`, is none.
  */
-const NAME = /(?<![\p{Alphabetic}\p{N}_:]):[\p{Alphabetic}_][\p{Alphabetic}\p{N}_]*/gu;
+function named(code: number): boolean {
+    return isAlphanumeric(code) || code === UNDERSCORE;
+}
+
+/**
+ * Where the placeholders of a Laravel message are, in their order, each from its colon to the end
+ * of its name, as the Rust crate reads one: a colon that follows no letter, digit, `_` or colon, a
+ * letter or `_` after it, and the letters, digits and `_` after that. So the colons of `10:30`,
+ * `Class::method` and `Note:done` begin none.
+ */
+function laravelNames(text: string): Tag[] {
+    const names: Tag[] = [];
+    let alone = true;
+    let at = 0;
+    while (at < text.length) {
+        const code = Number(text.codePointAt(at));
+        const next = at + String.fromCodePoint(code).length;
+        const first = Number(text.codePointAt(next));
+        if (code === COLON && alone && (isAlphabetic(first) || first === UNDERSCORE)) {
+            let end = next;
+            while (named(Number(text.codePointAt(end)))) {
+                end += String.fromCodePoint(Number(text.codePointAt(end))).length;
+            }
+            names.push([at, end]);
+            // The last character of a name goes on one, so a colon right after it begins none.
+            alone = false;
+            at = end;
+        } else {
+            alone = !(named(code) || code === COLON);
+            at = next;
+        }
+    }
+    return names;
+}
 
 /** What each kind says. */
 const SAID: Readonly<Record<PseudoRefusedKind, () => Told>> = {
@@ -204,7 +250,7 @@ export class Pseudo {
         if (!wholeWithin(share, 0, MOST_SHARE)) {
             throw new PseudoRefused('share_out_of_bounds');
         }
-        const brackets: readonly [string, string] = [whole(open), whole(close)];
+        const brackets: readonly [string, string] = [wellFormed(open), wellFormed(close)];
         for (const bracket of brackets) {
             if (utf8(bracket).length > MOST_BRACKET_BYTES) {
                 throw new PseudoRefused('bracket_too_long');
@@ -293,7 +339,7 @@ export class Pseudo {
         syntax: Syntax = 'mf2',
     ): string {
         const tree = treeOf(Message.parse(text, syntax));
-        placed(whole(text), keep);
+        placed(wellFormed(text), keep);
         const writer = new Writer(this, tree.mf2, utf8(text), keep);
         writer.message(tree.pattern);
         return bounded(writer.written);
@@ -350,7 +396,7 @@ export class Pseudo {
      * then for a message that would be written longer
      */
     laravelKeeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
-        const source = bounded(whole(text));
+        const source = bounded(wellFormed(text));
         placed(source, keep);
         // Where each segment starts in the bytes of the source, after the `|` before it.
         let start = 0;
@@ -389,7 +435,7 @@ export class Pseudo {
      * then for a text that would be written longer than that
      */
     keeping(text: string, keep: readonly (readonly [start: number, end: number])[]): string {
-        const source = bounded(whole(text));
+        const source = bounded(wellFormed(text));
         const kept = placed(source, keep);
         // What is between two ranges, as the texts of a pattern are between its values.
         const starts = [0, ...kept.map(([, end]) => end)];
@@ -424,16 +470,14 @@ export class Pseudo {
         const lead = text.slice(0, start);
         const tail = rest.slice(said.length);
         const tags = tagged([{ type: 'text', text: said, start: 0, end: 0 }]).get(0) ?? [];
-        const names = Array.from(said.matchAll(NAME), (name): Tag => [
-            name.index,
-            name.index + name[0].length,
-        ]);
+        const names = laravelNames(said);
         // A letter, a digit or `_` before a colon makes text of a placeholder, and one after a name
         // or a colon makes another of it.
         const first = names[0]?.[0] === 0;
         const last = names.at(-1)?.[1] === said.length || said.endsWith(':');
-        const open = first && /[\p{Alphabetic}\p{N}_]$/u.test(this.open) ? '' : this.open;
-        const close = last && /^[\p{Alphabetic}\p{N}_]/u.test(this.close) ? '' : this.close;
+        const open =
+            first && named(Number(Array.from(this.open).at(-1)?.codePointAt(0))) ? '' : this.open;
+        const close = last && named(Number(this.close.codePointAt(0))) ? '' : this.close;
         // What is kept of the segment that lies in what it says. White space is of ASCII alone, so
         // the bytes before what it says are its characters.
         const bytes = utf8(said).length;

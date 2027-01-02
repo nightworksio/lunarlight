@@ -99,8 +99,10 @@ Its steps, each named where it fails with why and what to do:
 1. `options`: the page, each file and the pins are read, before anything is
    compiled.
 2. `tools`: `wasm-bindgen` and `wasm-opt`, each at one version. One on the
-   PATH that says it is that version is taken; any other is downloaded, held
-   to the SHA-256 of its pin before it is unpacked, and kept.
+   PATH that says it is that version is taken, and is not held to the pin's
+   digest; any other is downloaded, held to the SHA-256 of its pin before
+   it is unpacked, and kept. With `--only-downloaded` each is taken only as
+   downloaded and kept.
 3. `compile`: cargo builds the crate for wasm32-unknown-unknown, small and as
    one, each path of the machine written from a neutral root. It is the
    library, a `cdylib`, or the binary that is named, and a crate without it is
@@ -168,7 +170,7 @@ Only it names a writer of brotli, and nothing names it.
   body as `null`. `or::<D>(409)` reads one status more, as an answer: the
   types say so, and it comes back as `Either::Other`. Each further status is
   one more `or`. This is `declines` of
-  [an operation](moth-contract.md), so a client written from a contract and a
+  [an operation](l2-contract.md), so a client written from a contract and a
   question written by hand agree.
 - **A problem is a failure on any status**, told by its media type,
   `application/problem+json`, and read back as a `Problem` within 64 KiB: its

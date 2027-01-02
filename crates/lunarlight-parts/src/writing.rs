@@ -1,6 +1,6 @@
 //! The language a text is in, and the way it runs.
 
-use lunarlight_locale::Direction;
+use lunarlight_unicode::Direction;
 
 use crate::Attribute;
 use crate::attribute::has;

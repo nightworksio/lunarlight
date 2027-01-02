@@ -3,15 +3,14 @@
 
 use std::future::ready;
 
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
-use lunarlight_crypto::{CryptoError, KeyKind, PrivateKey, PublicKey, Signer, SigningKey};
+use lunarlight_crypto::{
+    CryptoError, Digest, KeyKind, PrivateKey, PublicKey, SharedKey, Signer, SigningKey,
+};
 use lunarlight_encoding::{encode_base64, encode_hex};
 use lunarlight_http::Headers;
 use lunarlight_said::Message;
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Covered, Sent, key_bytes};
 use crate::key::Key;
@@ -93,7 +92,7 @@ impl SignedHeaders {
 /// Why a delivery cannot be signed under a scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unsigned {
+pub enum SignError {
     /// The scheme signs nothing: its vendor sends a token, which is the
     /// key as it is and needs no signer.
     Presented,
@@ -131,7 +130,7 @@ pub enum Unsigned {
     Unwritable,
 }
 
-impl Unsigned {
+impl SignError {
     /// Its kind in every language, in `snake_case`.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -150,7 +149,7 @@ impl Unsigned {
     }
 }
 
-impl Unsigned {
+impl SignError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Presented => messages::unsigned_presented(),
@@ -167,9 +166,9 @@ impl Unsigned {
     }
 }
 
-lunarlight_said::says!(Unsigned);
+lunarlight_said::says!(SignError);
 
-impl std::error::Error for Unsigned {}
+impl std::error::Error for SignError {}
 
 /// The headers that sign `outgoing` under `scheme` with `key`, as the vendor
 /// the scheme describes would send them.
@@ -194,7 +193,7 @@ impl std::error::Error for Unsigned {}
 ///
 /// # Errors
 ///
-/// [`Unsigned`], where the scheme signs nothing, the key does not fit it,
+/// [`SignError`], where the scheme signs nothing, the key does not fit it,
 /// the delivery lacks what it signs, or a header it would write cannot be
 /// written as one header.
 pub fn sign(
@@ -202,7 +201,7 @@ pub fn sign(
     scheme: &Scheme<'_>,
     key: SendingKey<'_>,
     outgoing: &Outgoing<'_>,
-) -> impl Future<Output = Result<SignedHeaders, Unsigned>> + Send {
+) -> impl Future<Output = Result<SignedHeaders, SignError>> + Send {
     signing(signer, scheme, key, outgoing)
 }
 
@@ -212,7 +211,7 @@ pub fn sign(
 /// signer, so a sender of its own webhooks has no implementation of the
 /// port to choose. This one refuses whatever it is asked: a private key
 /// handed to [`sign`] beside it signs nothing, and is
-/// [`Unsigned::UnusableKey`].
+/// [`SignError::UnusableKey`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SharedOnly;
 
@@ -242,15 +241,15 @@ async fn signing(
     scheme: &Scheme<'_>,
     key: SendingKey<'_>,
     outgoing: &Outgoing<'_>,
-) -> Result<SignedHeaders, Unsigned> {
+) -> Result<SignedHeaders, SignError> {
     if scheme.algorithm == Algorithm::Token {
-        return Err(Unsigned::Presented);
+        return Err(SignError::Presented);
     }
     let time = match scheme.time {
         None => String::new(),
         // Before 1970 the count is below zero, which no scheme writes, however
         // little of a second or of a millisecond it is short by.
-        Some(_) if outgoing.at < Timestamp::UNIX_EPOCH => return Err(Unsigned::Time),
+        Some(_) if outgoing.at < Timestamp::UNIX_EPOCH => return Err(SignError::Time),
         Some(time) => match time.unit {
             Unit::Seconds => whole_second(outgoing.at),
             Unit::Milliseconds => outgoing.at.as_millisecond(),
@@ -258,7 +257,7 @@ async fn signing(
         .to_string(),
     };
     if outgoing.sent.is_none() && Covered::addressed(scheme) {
-        return Err(Unsigned::Unaddressed);
+        return Err(SignError::Unaddressed);
     }
     let id = match scheme.id {
         None => None,
@@ -266,7 +265,7 @@ async fn signing(
             outgoing
                 .id
                 .filter(|id| !id.is_empty() && !id.contains('.'))
-                .ok_or(Unsigned::NoId)?,
+                .ok_or(SignError::NoId)?,
         ),
     };
     let covered = Covered {
@@ -280,7 +279,7 @@ async fn signing(
     let signature = match scheme.encoding {
         Encoding::Hex => encode_hex(&signature),
         Encoding::Base64 => encode_base64(&signature),
-        Encoding::Text => return Err(Unsigned::Encoding),
+        Encoding::Text => return Err(SignError::Encoding),
     };
     let mut headers = carrying(scheme.carried, &time, &signature)?;
     if let Some(header) = scheme.time.and_then(|time| time.header) {
@@ -297,7 +296,7 @@ async fn signing(
         .iter()
         .any(|(name, value)| Headers::unwritable(name, value).is_some())
     {
-        return Err(Unsigned::Unwritable);
+        return Err(SignError::Unwritable);
     }
     Ok(SignedHeaders(
         headers
@@ -314,17 +313,17 @@ async fn signature<'s>(
     scheme: &Scheme<'s>,
     key: SendingKey<'_>,
     covered: Covered<'_>,
-) -> Result<(Vec<u8>, Option<Setting<'s>>), Unsigned> {
+) -> Result<(Vec<u8>, Option<Setting<'s>>), SignError> {
     match (key, scheme.algorithm) {
         (SendingKey::Shared(key), Algorithm::Hmac(hash)) => {
             let secret =
-                key_bytes(&scheme.key, key.secret.expose()).ok_or(Unsigned::UnusableKey)?;
+                key_bytes(&scheme.key, key.secret.expose()).ok_or(SignError::UnusableKey)?;
             let (hash, settings) = match (scheme.settings, key.id.as_deref()) {
                 // The id is one setting of `key=<id>,algorithm=…`, so a `,`
                 // in it would start another and a `=` name one, and the
                 // header would read as settings the key does not have.
                 (Some(_), Some(named)) if named.contains([',', '=']) => {
-                    return Err(Unsigned::Unwritable);
+                    return Err(SignError::Unwritable);
                 }
                 (Some(header), Some(named)) => (
                     Hash::Sha256,
@@ -337,15 +336,15 @@ async fn signature<'s>(
                 ..covered
             }
             .content(scheme)
-            .ok_or(Unsigned::NoKeyId)?;
-            Ok((mac(hash, secret.secret().expose(), &content), settings))
+            .ok_or(SignError::NoKeyId)?;
+            Ok((mac(hash, &secret, &content), settings))
         }
         (SendingKey::Private(private, id), Algorithm::Ed25519 | Algorithm::Ed25519OfSha256) => {
             let content = Covered { key: id, ..covered }
                 .content(scheme)
-                .ok_or(Unsigned::NoKeyId)?;
+                .ok_or(SignError::NoKeyId)?;
             let message = if scheme.algorithm == Algorithm::Ed25519OfSha256 {
-                Sha256::digest(&content).to_vec()
+                Digest::of(&content).as_bytes().to_vec()
             } else {
                 content
             };
@@ -357,9 +356,9 @@ async fn signature<'s>(
                 )
                 .await
                 .map(|signature| (signature, None))
-                .map_err(|_| Unsigned::UnusableKey)
+                .map_err(|_| SignError::UnusableKey)
         }
-        _ => Err(Unsigned::WrongKey),
+        _ => Err(SignError::WrongKey),
     }
 }
 
@@ -368,7 +367,7 @@ fn carrying<'s>(
     carried: Carried<'s>,
     time: &str,
     signature: &str,
-) -> Result<Vec<(&'s str, String)>, Unsigned> {
+) -> Result<Vec<(&'s str, String)>, SignError> {
     Ok(match carried {
         Carried::Whole { header, prefix } | Carried::Several { header, prefix } => {
             vec![(header, format!("{prefix}{signature}"))]
@@ -380,12 +379,12 @@ fn carrying<'s>(
         Carried::Labelled { header, label } => vec![(header, format!("{label}{signature}"))],
         Carried::Stamped { header, label } => {
             if !names_a_signature(label) {
-                return Err(Unsigned::Label);
+                return Err(SignError::Label);
             }
             vec![(header, format!("t={time},{label}={signature}"))]
         }
         Carried::Paired { header } => vec![(header, format!("{time};{signature}"))],
-        Carried::Field(_) | Carried::AuthScheme { .. } => return Err(Unsigned::Presented),
+        Carried::Field(_) | Carried::AuthScheme { .. } => return Err(SignError::Presented),
     })
 }
 
@@ -393,20 +392,12 @@ fn carrying<'s>(
 type Setting<'s> = (&'s str, String);
 
 /// The HMAC of `content` under `key`.
-fn mac(hash: Hash, key: &[u8], content: &[u8]) -> Vec<u8> {
-    /// The HMAC over the hash `$hash`. A key of any length is one, so the
-    /// key is never refused.
-    macro_rules! over {
-        ($hash:ty) => {
-            Hmac::<$hash>::new_from_slice(key)
-                .map(|mac| mac.chain_update(content).finalize().into_bytes().to_vec())
-                .unwrap_or_default()
-        };
-    }
-    match hash {
-        Hash::Sha1 => over!(Sha1),
-        Hash::Sha256 => over!(Sha256),
-    }
+fn mac(hash: Hash, key: &SharedKey, content: &[u8]) -> Vec<u8> {
+    let hash = match hash {
+        Hash::Sha1 => lunarlight_crypto::Hash::Sha1,
+        Hash::Sha256 => lunarlight_crypto::Hash::Sha256,
+    };
+    lunarlight_crypto::hmac(key, hash, content)
 }
 
 #[cfg(test)]

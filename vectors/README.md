@@ -41,7 +41,7 @@ Every `.json` file below a component's directory is a vector, at any depth,
 except one whose name, or the name of a directory it is in, begins with
 `.`, which no vector's does. A file directly in `vectors/`, such as this
 one, is not. A file below a
-component's directory that is not `.json` is one of four things:
+component's directory that is not `.json` is one of five things:
 
 - input a vector names by its path, such as a bank's export beside the
   vector that expects its statement;
@@ -60,7 +60,22 @@ component's directory that is not `.json` is one of four things:
   `Vector::paths`, `vectorsOf`), so none lists them again, and the crate's
   runner answers them with the rest. Only a directory `lunarlight-arch`'s
   table names in its `crate_only` may hold one, so a twin cannot hide the
-  vectors it fails.
+  vectors it fails;
+- a `PASSED-OVER-BY-<carrier>.md`, which says why one carrier carries no
+  form of what the vectors below its directory ask, as
+  `egress/proxy/PASSED-OVER-BY-BRIDGE.md` does. The carrier is `BRIDGE`
+  (its own runner, and the C ABI, Python, Go, Swift, the JVM and WIT over
+  it), `PHP` (the extension) or `TS` (the TypeScript packages and the wasm
+  module under them). That carrier's reader passes over them, and every
+  other one answers them. Only a directory the table names in its
+  `passed_over`, beside that carrier, may hold one.
+
+No runner keeps a list of its own of what it passes over, by directory,
+by case or by what an input asks: a marker is the one way, so what each
+language leaves out is read in `vectors/` and held by the table.
+[`vector_lists.py`](../.github/scripts/vector_lists.py) fails on a list
+in a runner, and on a language SPEC 2.3 says carries a component with no
+runner of its vectors.
 
 ## The format
 
@@ -125,15 +140,17 @@ names which a key takes:
   answer is within ±(2⁵³ − 1), so a reader that holds every number as a
   double holds each as it is written. An input holds an integer past
   ±2⁵³, such as 2⁵³ or 2⁶³ themselves, only to ask that a number past what
-  a component takes is refused. A number with a fraction or an
+  a component takes is refused, or, in a vector the crate alone answers,
+  where a crate meets the bounds of its own integers, as `calendar`'s
+  `days/past-a-double/saturating` does. A number with a fraction or an
   exponent is the double its JSON text reads as, in an answer where a
   component's shape names one (`activitypub`'s `retry_after`, in seconds) or
   where an input's number is handed back as it was given (`redact`'s
   `value` cases). Where an answer holds an integer beyond that bound or a
   float whose text matters, its component writes it as a tagged string, as
-  `yaml` writes `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`,
-  and an input that hands a component such a number to work with writes it
-  as a string.
+  `yaml` writes `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`
+  (and `calendar` a count past 2⁵³ as the first), and an input that hands
+  a component such a number to work with writes it as a string.
 - `-0.0` in an input is negative zero, and a reader keeps its sign, as the
   JSON readers of Rust, PHP, JavaScript and Python do. No answer holds
   `-0`: a component whose answer tells it apart from `0` writes it as text,
@@ -148,6 +165,21 @@ names which a key takes:
   `[start, end]`, which holds `start` and not `end`. A line and a column count from 1.
   Where a component counts a column in characters or UTF-16 code units, its
   shape says so.
+
+### What a runtime answers by
+
+A twin answers by the crate's tables wherever a table is cheap: a
+character's class, its grapheme clusters and columns, and what `{:?}`
+escapes are `crates/lunarlight-unicode/data/`'s, at its one version.
+Normalisation, case mapping and the rules of a time zone are the
+runtime's own, which tables of their own would make large.
+
+So a runtime whose Unicode is older than that crate's, or whose time zone
+database is older than the release the vectors were written from
+([`schedule/README.md`](schedule/README.md)), can answer otherwise of what
+changed since. `packages/ts/tools/runtime.test.ts` fails on an older
+Unicode, and on older time zones where a vector names a zone whose rules
+changed since.
 
 ### An error
 
@@ -192,102 +224,107 @@ validator, and is written from the row.
 | Component | Its shapes are written in | A case's kind is told by |
 |-----------|---------------------------|--------------------------|
 | `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/links/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `nodeinfo/ordered/`, `outbox/deliver/`, `outbox/fetch/`, `outbox/sign/` or `outbox/outcome/` |
-| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `preview`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request`, `lambda_response`, `s3_request`, `s3_answer`, `policy` or `s3_form` |
+| `audit` | the head of `crates/lunarlight-audit/tests/vectors.rs` | the directory: `record/` |
+| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `preview`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request`, `lambda_response`, `s3_request`, `s3_answer`, `policy`, `s3_form`, `region`, `container_endpoint`, `container_request`, `container_answer`, `web_identity_request`, `web_identity_answer` or `error_name` |
 | `aws-lambda` | the head of `crates/lunarlight-aws-lambda/tests/vectors.rs` | the directory: `address/`, `invoked/`, `answer/`, `failure/`, `given/` or `served/` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/`, `target/`, `bucket/` or `kept-bucket/` |
 | `browser` | the head of `crates/lunarlight-browser/tests/vectors.rs` | the directories: `cdp/command/`, `cdp/message/`, `cdp/press/`, `cdp/compose/`, `cdp/tree/`, `bidi/command/`, `bidi/message/`, `shots/cdp/` or `shots/bidi/` |
-| `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads` or `lower_hex` |
+| `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads`, `lower_hex` or `decimal` |
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/`, `leap/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |
-| `catalog` | the head of `crates/lunarlight-catalog/tests/vectors.rs` | the directory: `check/`, `lasting/` or `source/` |
+| `catalog` | [`catalog/README.md`](catalog/README.md) | the directory: `check/`, `dropped/`, `render/`, `lasting/`, `agreed/`, `translation/` or `source/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `chat` | the head of `crates/lunarlight-chat/tests/vectors.rs` | the directories: `post/`, `answer/`, `act/`, `done/`, `pins/`, `whoami/`, `history/`, `interaction/`, `reply/` or `call/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `json/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |
 | `claim` | the head of `crates/lunarlight-claim/tests/vectors.rs` | the directory: `read/` or `silence/` |
 | `client` | the head of `crates/lunarlight-client/tests/vectors.rs` | the directory: `answer/` |
-| `cloudevents` | the head of `crates/lunarlight-cloudevents/tests/vectors.rs` | the directories: `json/read/`, `json/batch/`, `json/write/`, `http/read/` or `http/write/` |
-| `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `reserved/`, `unreserved/`, `identifier/`, `literal/`, `property/`, `doc/`, `scope/`, `writer/` or `generate/` |
+| `cloudevents` | the head of `crates/lunarlight-cloudevents/tests/vectors.rs` | the directories: `json/read/`, `json/batch/`, `json/each/`, `json/write/`, `http/read/` or `http/write/` |
+| `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `reserved/`, `unreserved/`, `identifier/`, `literal/`, `property/`, `doc/`, `scope/`, `writer/`, `generate/`, `objects/`, `names/` or `opened/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/`, `owners/` or `write/` |
-| `config` | the head of `crates/lunarlight-config/tests/vectors.rs` | the directories: `dotenv/read/`, `dotenv/set/`, `dotenv/put/`, `dotenv/insert/`, `dotenv/remove/`, `dotenv/rename/`, `ini/read/`, `ini/set/`, `ini/put/`, `ini/insert/`, `ini/remove/`, `ini/rename/`, `path/dotted/`, `path/get/`, `path/set/`, `region/put/`, `region/within/`, `region/without/`, `region/carried/`, `region/owners/`, `ours/mark/`, `ours/check/`, `php/get/`, `php/set/`, `php/put/`, `php/insert/`, `php/insert_at/`, `php/remove/` or `php/rename/`, or any of them below `where/`, which asks for the refusal in full |
+| `config` | the head of `crates/lunarlight-config/tests/vectors.rs` | the directories: `dotenv/read/`, `dotenv/set/`, `dotenv/put/`, `dotenv/insert/`, `dotenv/remove/`, `dotenv/remove_last/`, `dotenv/rename/`, `ini/read/`, `ini/set/`, `ini/put/`, `ini/insert/`, `ini/remove/`, `ini/rename/`, `path/dotted/`, `path/get/`, `path/set/`, `region/put/`, `region/within/`, `region/without/`, `region/carried/`, `region/owners/`, `ours/mark/`, `ours/check/`, `php/get/`, `php/set/`, `php/put/`, `php/insert/`, `php/insert_at/`, `php/remove/` or `php/rename/`, or any of them below `where/`, which asks for the refusal in full |
+| `contract` | the head of `crates/lunarlight-contract/tests/vectors.rs` | the directory: `read/` |
 | `crawl` | the head of `crates/lunarlight-crawl/tests/vectors.rs` | the directories: `robots/`, `sitemap/read/` or `sitemap/write/` |
-| `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/raw/`, `key/read/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `algorithm/cose/`, `der/`, `der-write/`, `der-tag/`, `pem/armour/`, `pem/unarmour/`, `pem/private/`, `cose-key/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `coded-read/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `x509/chain/`, `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/`, `x5c/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `hash/`, `hmac/`, `hmac-holds/`, `bucket/`, `rollout/`, `jwk-write/`, `password/make/` or `password/check/` |
+| `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/raw/`, `key/read/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `algorithm/cose/`, `der/`, `der-write/`, `der-tag/`, `pem/armour/`, `pem/unarmour/`, `pem/private/`, `cose-key/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `open-earlier/`, `seal-under/`, `open-under/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `coded-read/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `x509/chain/`, `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `drawn/`, `x5c/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `hash/`, `hmac/`, `hmac-holds/`, `bucket/`, `rollout/`, `jwk-write/`, `password/make/` or `password/check/` |
 | `csv` | the head of `crates/lunarlight-csv/tests/vectors.rs` | the directory: `read/`, `write/` or `guard/` |
-| `daemon` | the head of `crates/lunarlight-daemon/tests/vectors.rs` | the directory: `systemd/`, `launchd/`, `task/`, `shown/`, `printed/`, `queried/` or `owned/` |
+| `daemon` | the head of `crates/lunarlight-daemon/tests/vectors.rs` | the directory: `systemd/`, `timer/`, `launchd/`, `task/`, `shown/`, `printed/`, `queried/` or `owned/` |
 | `directive` | the head of `crates/lunarlight-directive/tests/vectors.rs` | the directory: `read/` or `resolve/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written seven ways |
 | `egress` | the head of `crates/lunarlight-egress/tests/vectors.rs` | the directory: `dial/`, `handshake/`, `tunnel/`, `request/`, `deadline/`, `cookies/`, `bound/`, `proxy/`, `pins/` or `ranges/` |
 | `encoding` | the head of `crates/lunarlight-encoding/tests/vectors.rs` | the directories: `base64/encode/`, `base64/decode/`, `base64/decode-into/`, `base64/lenient/`, `hex/encode/`, `hex/decode/`, `percent/encode/`, `percent/form/` or `percent/decode/` |
 | `exposition` | the head of `crates/lunarlight-exposition/tests/vectors.rs` | the directory: `format/`, `read/` or `write/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
-| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text` or `answers` |
+| `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text`, `text_base64` or `answers` |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directories: `below/`, `walk/`, `grant/make/`, `grant/check/` or `grant/takes/` |
-| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `poll/`, `until/`, `flow/`, `event/` or `host/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
+| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `poll/`, `until/`, `flow/`, `event/` or `host/`, or a GitHub App's `app/jwt/`, `app/request/`, `app/flow/` or `app/minted/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directories: `discord/`, `slack/`, `driven/discord/` or `driven/slack/` |
 | `gitconfig` | the head of `crates/lunarlight-gitconfig/tests/vectors.rs` | the directory: `read/`, `get/`, `subsections/`, `include/`, `remote/`, `url/`, `identity/` or `git-dir/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/`, `characters/`, `overlap/`, `begins/`, `below/`, `kept/`, `captures/`, `fill/` or `word/` |
 | `gzip` | the head of `crates/lunarlight-gzip/tests/vectors.rs` | the directory: `read/`, `hostile/`, `limits/` or `write/` |
-| `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
-| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `host/special/`, `resolve/`, `date/`, `date-write/`, `mail-date/`, `retry-after/`, `structured/dictionary/`, `next/`, `base/read/`, `base/below/`, `base/origin/`, `base/authority/`, `base/login/`, `base/graphql/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `local/admits/`, `local/host/`, `local/origin/`, `local/url/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `cookie/jar/`, `coding/choose/`, `coding/vary/`, `coding/weakened/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `call/unsendable/`, `authorization/read/`, `authorization/write/`, `credential/`, `target/read/`, `media/read/`, `percent/text/`, `form/read/`, `form/get/`, `multipart/read/`, `multipart/get/`, `multipart/boundary/`, `multipart/name/`, `poll/read/`, `proxy/client/`, `proxy/end-to-end/`, `range/read/`, `range/content/`, `range/answer/`, `range/received/`, `session/signed/`, `security/write/`, `quota/policy/`, `quota/standing/`, `retirement/write/`, `cache-control/write/`, `cache-control/read/`, `cache-control/unshared/`, `entity-tag/read/`, `entity-tag/sha256/`, `conditions/weigh/`, `conditions/part/`, `conditions/written/`, `conditions/kept/`, `token/check/`, `segment/check/`, `bound/request/` or `bound/redirect/` |
+| `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/`, `every/` or `value/` |
+| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `host/special/`, `resolve/`, `date/`, `date-write/`, `mail-date/`, `retry-after/`, `structured/dictionary/`, `next/`, `base/read/`, `base/below/`, `base/origin/`, `base/authority/`, `base/login/`, `base/graphql/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `local/admits/`, `local/host/`, `local/origin/`, `local/url/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `cookie/jar/`, `coding/choose/`, `coding/vary/`, `coding/weakened/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `call/unsendable/`, `authorization/read/`, `authorization/write/`, `credential/`, `target/read/`, `media/read/`, `percent/text/`, `form/read/`, `form/get/`, `multipart/read/`, `multipart/get/`, `multipart/boundary/`, `multipart/name/`, `poll/read/`, `proxy/client/`, `proxy/end-to-end/`, `range/read/`, `range/content/`, `range/answer/`, `range/received/`, `received/shown/`, `session/signed/`, `security/write/`, `quota/policy/`, `quota/standing/`, `retirement/write/`, `cache-control/write/`, `cache-control/read/`, `cache-control/unshared/`, `entity-tag/read/`, `entity-tag/sha256/`, `conditions/weigh/`, `conditions/part/`, `conditions/written/`, `conditions/kept/`, `token/check/`, `segment/check/`, `bound/request/` or `bound/redirect/` |
 | `ical` | the head of `crates/lunarlight-ical/tests/vectors.rs` | the directory: `fold/`, `escape/`, `unescape/`, `read/`, `events/`, `write/`, `rule/`, `expand/`, `vtimezone/`, `freebusy/`, `alarm/` or `busy/` |
 | `ident` | the head of `crates/lunarlight-ident/tests/vectors.rs`, and where each case's number comes from in [`ident/README.md`](ident/README.md) | the directory: `gtin/`, `iban/`, `vat/`, `kvk/`, `postcode/`, `phone/`, `dialling/`, `eleven/`, `mod97/` or `date/` |
-| `idna` | the head of `crates/lunarlight-idna/tests/vectors.rs` | the directory: `host/` |
+| `idna` | the head of `crates/lunarlight-idna/tests/vectors.rs` | the directories: `host/`, `label/`, `a-label/`, `bidi/`, `punycode/encode/`, `punycode/decode/`, `to-ascii/`, `to-unicode/`, `unicode/read/` or `unicode/normalized/` |
 | `ip` | the head of `crates/lunarlight-ip/tests/vectors.rs` | the directories: `address/`, `carried/`, `range/read/`, `range/around/`, `range/contains/`, `key/`, `special/`, `public/` or `not-public/` |
-| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `session/`, `canonical/`, `number/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/`, `duration/`, `rpc/call/`, `rpc/reply/`, `rpc/requests/` or `rpc/answers/` |
+| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `session/`, `canonical/`, `number/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/`, `itemised/`, `duration/`, `rpc/call/`, `rpc/reply/`, `rpc/requests/` or `rpc/answers/` |
 | `jsonld` | the head of `crates/lunarlight-jsonld/tests/vectors.rs` | the directories: `read/`, `is/`, `duration/read/`, `duration/write/` or `script/` |
+| `ledger` | the head of `crates/lunarlight-ledger/tests/vectors.rs` | the directories: `due/`, `moments/`, `takes/` or `wakes/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/`, `end/`, `measure/`, `shorten/`, `decode/`, `refusal/` or `without/` |
 | `llm` | [`llm/README.md`](llm/README.md) | the directory: `request/`, `answer/`, `schema/` or `check/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `spelled`, `likely`, `shortened`, `fallbacks`, `accept`, `filter`, `lookup`, `names`, `named`, `direction`, `iso_639_1`, `address_words` or `address_marks` |
 | `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directories: `address/`, `host/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/`, `dialogue/`, `conversation/`, `vendors/request/`, `vendors/answer/`, `vendors/message-id/request/`, `vendors/message-id/answer/` or `vendors/turn/` |
-| `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `chat/lenient/convert/`, `chat/lenient/chunk/`, `escape/`, `unescape/`, `html/markdown/`, `html/text/`, `html/flattened/`, `html/line/`, `html/render/` or `links/` |
+| `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `chat/lenient/convert/`, `chat/lenient/chunk/`, `chat/held/`, `escape/`, `unescape/`, `html/markdown/`, `html/text/`, `html/flattened/`, `html/line/`, `html/render/` or `links/` |
 | `mcp` | the head of `crates/lunarlight-mcp/tests/vectors.rs`, and where each case of `2026-07-28` comes from in [`mcp/README.md`](mcp/README.md) | the directories: `negotiate/`, `session/`, `exchange/`, `refused/`, `stdio/read/`, `stdio/write/`, `http/judge/`, `http/begins/`, `http/exchange/`, `http/session-id/` or `http/stream/` |
 | `merge` | the head of `crates/lunarlight-merge/tests/vectors.rs` | the directory: `keyed/` or `text/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input`: `format`, `parse`, `check`, `compare`, `arguments`, `cardinal`, `ordinal`, `plural_samples`, `plural_categories`, `plural_evaluate`, `plural_header`, `plural_forms`, `placeholders`, `placeholder_compare`, `placeholder_lenient`, `laravel_forms`, `laravel_index`, `laravel_read`, `laravel_segment`, `laravel_coverage`, `pseudo`, `pseudo_laravel`, `pseudo_keeping`, `pseudo_write_keeping` or `pseudo_laravel_keeping` |
-| `moth` | the head of `crates/lunarlight-moth/tests/vectors.rs` | the directory: `audit/`, `cors/`, `hosts/` or `upgrade/` |
+| `moth` | the head of `crates/lunarlight-moth/tests/vectors.rs` | the directory: `cors/`, `hosts/` or `upgrade/` |
 | `moth-workers` | the head of `crates/lunarlight-moth-workers/tests/vectors.rs` | the directory: `analytics/` |
 | `named` | the head of `crates/lunarlight-named/tests/vectors.rs` | the directory: `edits/`, `within/`, `budget/`, `nearest/`, `words/` or `casing/` |
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `preview/`, `token/`, `refusal/`, `held/`, `keys/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `device/request/`, `device/preview/`, `device/read/`, `device/poll/`, `revocation/request/`, `revocation/preview/`, `revocation/read/`, `discovery/url/`, `discovery/read/`, `discovery/kept/`, `access/`, `introspection/request/`, `introspection/check/`, `resource/write/`, `resource/read/`, `challenge/`, or `vendors/microsoft/endpoints/`, `vendors/microsoft/tenant/`, `vendors/microsoft/scope/`, `vendors/google/table/`, `vendors/google/audience/`, `vendors/forge/endpoints/`, `vendors/forge/info/request/`, `vendors/forge/info/read/` or `vendors/access/`, which [`oauth/vendors/README.md`](oauth/vendors/README.md) cites the vendors' pages for |
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `credentials/`, `tags/`, `catalog/`, `referrers/`, `signatures/`, `exists/`, `blob/`, `mount/` or `renewal/` |
-| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/`, `allowance/` or `paced/` |
+| `openid` | [`openid/README.md`](openid/README.md) | the directory: `check/` |
+| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/`, `failure/`, `allowance/` or `paced/` |
 | `parts` | the head of `crates/lunarlight-parts/tests/vectors.rs` | the directory: `id/`, `writing/`, `list/`, `focus/`, `dialog/`, `tabs/`, `notice/`, `field/`, `asking/`, `leaving/`, `copying/`, `by-hand/`, `shelf/` or `thrown/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `told/`, `folded/`, `declared/` or `retry/` |
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
 | `prose` | the head of `crates/lunarlight-prose/tests/vectors.rs` | the key of `input`: `texts` or `built` |
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |
-| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike` or `learned` |
+| `re2` | the head of `crates/lunarlight-re2/tests/vectors.rs` | the directory: `find/`, `groups/` or `read/` |
+| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike`, `learned` or `left_out` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `said` | the head of `crates/lunarlight-said/tests/vectors.rs` | the directory: `json/`, `english/`, `open/` or `fields/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/` |
 | `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `every/`, `format/`, `model/` or `compare/` |
-| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `bound/read/` or `bound/sent/` |
+| `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directories: `setting/`, `withheld/`, `excerpt/`, `without-secrets/`, `whole/`, `address/`, `path/`, `drawn/`, `repeated/`, `redaction/`, `expired/`, `strict/`, `same/`, `bound/read/` or `bound/sent/` |
 | `session` | [`session/README.md`](session/README.md) | the directories: `id/`, `key/`, `standing/` or `site/` |
 | `settings` | the head of `crates/lunarlight-settings/tests/vectors.rs` | one kind: an application's settings asked for in order |
 | `shortcuts` | the head of `crates/lunarlight-shortcuts/tests/vectors.rs` | the directory: `read/`, `keeper/`, `list/`, `press/`, `help/`, `field/` or `platform/` |
-| `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/`, `lines/`, `bytes/`, `columns/`, `within/` or `wrapped/` |
+| `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/`, `lines/`, `bytes/`, `columns/`, `within/`, `wrapped/` or `ignorable/` |
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories: `message/base/`, `message/presented/`, `message/sign/`, `message/verify/`, `cavage/header/`, `cavage/presented/`, `cavage/sign/`, `cavage/verify/`, `cavage/digest/`, `digest/check/`, `digest/write/`, `multibase/decode/`, `multibase/encode/`, `proof/shown/`, `proof/unproved/`, `proof/sign/` or `proof/verify/` |
 | `sigstore` | the head of `crates/lunarlight-sigstore/tests/vectors.rs` | the directory: `message/`, `statement/`, `image/` or `attestation/` |
 | `slack` | the head of `crates/lunarlight-slack/tests/vectors.rs` | the directory: `refusal/` or `code/` |
-| `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/` or `unchosen/` |
+| `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/`, `unchosen/` or `session/` |
 | `spa` | the head of `crates/lunarlight-spa/tests/vectors.rs` | the directory: `serve/` or `list/` |
-| `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/` or `cursor/read/` |
+| `sql` | the head of `crates/lunarlight-sql/tests/vectors.rs` | the directories: `cursor/made/`, `cursor/read/`, `checksum/`, `file/`, `statement/` or `plan/` |
 | `sse` | the head of `crates/lunarlight-sse/tests/vectors.rs` | the directory: `parse/` or `write/` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
-| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/`, `page/cut/`, `together/`, `remote/request/`, `remote/read/`, `remote/answers/`, `remote/answered/`, `remote/error/` or `remote/failed/` |
+| `store` | the head of `crates/lunarlight-store/tests/vectors.rs` | the directories: `limit/take/`, `limit/kept/`, `page/cursor/`, `page/cut/`, `together/`, `records/`, `remote/request/`, `remote/read/`, `remote/answers/`, `remote/answered/`, `remote/error/` or `remote/failed/` |
 | `tar` | the head of `crates/lunarlight-tar/tests/vectors.rs` | the directory: `read/`, `hostile/`, `limits/` or `write/` |
 | `textmark` | the head of `crates/lunarlight-textmark/tests/vectors.rs` | the directory: `mark/` or `read/` |
-| `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/`, `random/`, `code/mint/`, `code/holds/`, `totp/code/`, `totp/check/`, `totp/base32/` or `totp/uri/` |
+| `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/`, `hash/hex/`, `random/`, `code/mint/`, `code/holds/`, `totp/code/`, `totp/check/`, `totp/base32/` or `totp/uri/` |
 | `toml` | the head of `crates/lunarlight-toml/tests/vectors.rs` | the directory: `read/`, `get/`, `keys/`, `len/`, `span/`, `set/`, `put/`, `insert/`, `insert_at/`, `remove/`, `rename/`, `push/`, `clear/`, `splice/`, `comment/`, `sectioned/`, `quoted/`, `bare/`, `spelt/`, `spelling/`, `refused/` or `setting/`, or any of them below `where/`, which asks for the refusal in full |
 | `trace` | the head of `crates/lunarlight-trace/tests/vectors.rs` | the directories: `traceparent/`, `tracestate/`, `context/`, `traces/json/`, `traces/protobuf/`, `metrics/json/`, `metrics/protobuf/`, `metrics/prometheus/`, `logs/json/`, `logs/protobuf/`, `answers/json/` or `endpoint/` |
 | `translate` | the head of `crates/lunarlight-translate/tests/vectors.rs` | the directory: `request/`, `answer/`, `batches/`, `language/` or `glossary/` |
 | `tuf` | the head of `crates/lunarlight-tuf/tests/vectors.rs` | one kind: a client's renewals, one after the other |
 | `unicode` | the head of `crates/lunarlight-unicode/tests/vectors.rs` | the directory: `graphemes/` or `columns/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
-| `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/` or `shown/` |
-| `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `build/`, `mixed/`, `bump/`, `message/` or `pattern/` |
-| `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `models/`, `metadata/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/` or `android-attest/attestation/` |
+| `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/`, `parse/`, `shown/`, `long/`, `slice/` or `origin/` |
+| `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `form/`, `mixed/`, `bump/`, `message/` or `pattern/` |
+| `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directories: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/`, `ceremony/`, `models/`, `metadata/`, `app-attest/configuration/`, `app-attest/attestation/`, `app-attest/assertion/`, `app-attest/key/`, `android-attest/configuration/`, `android-attest/attestation/` or `android-attest/description/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid`, `id_token`, `bot_framework`, `endorsement` or `sign` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |
 | `xml` | the head of `crates/lunarlight-xml/tests/vectors.rs` | the directories: `html/escape/`, `html/text/` or `html/tree/` |
-| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/`, `edit/put/`, `edit/push/`, `edit/insert_at/` or `edit/remove_at/` |
+| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/`, `edit/put/`, `edit/put_at/`, `edit/push/`, `edit/insert_at/` or `edit/remove_at/` |
 
 The examples of the CommonMark spec in `markdown/html/render/spec/` and of
 the GFM spec in `markdown/html/render/gfm-spec/` are under CC-BY-SA 4.0, as
@@ -503,7 +540,8 @@ component that has vectors, changes that component's vectors in the same
 commit or in another of the same push.
 
 CI's `vectors-touched` step fails a push to `main` that changes a
-component's `src/` and not its vectors. It is held against the merge base
+component's `src/` and not its vectors: its crate's, or its TypeScript
+package's own `packages/ts/<component>/src/`. It is held against the merge base
 with the newest commit on `main` where its job passed, so what one push
 leaves red is asked again of the next, and `just vectors-touched` runs the
 same before a push.
@@ -516,3 +554,8 @@ or a rename inside the crate, says so with a line
 `Vectors: unchanged (<component>[, <component>...]), <why>` in one of the
 commit messages of the push. It waives the components it names and no
 other; a line of another form waives nothing, and the step reports it.
+
+A waiver is its author's word, so the vectors tier tests it. Each crate
+that passed by its waiver alone has its mutants of the change run against
+its vectors runner alone (`vectors-waived.sh`). Each that survives is a
+line no vector reads, and is named in the job's summary.

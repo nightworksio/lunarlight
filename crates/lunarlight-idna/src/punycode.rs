@@ -12,8 +12,8 @@
 
 /// The parameters RFC 3492 (section 5) sets for IDNA.
 const BASE: u32 = 36;
-const T_MIN: u32 = 1;
-const T_MAX: u32 = 26;
+const TMIN: u32 = 1;
+const TMAX: u32 = 26;
 const SKEW: u32 = 38;
 const DAMP: u32 = 700;
 const INITIAL_BIAS: u32 = 72;
@@ -128,12 +128,12 @@ pub fn encode(characters: &[char]) -> Option<String> {
     Some(output)
 }
 
-/// The threshold of the digit at `k`, held between `T_MIN` and `T_MAX`.
+/// The threshold of the digit at `k`, held between `TMIN` and `TMAX`.
 const fn threshold(k: u32, bias: u32) -> u32 {
     if k <= bias {
-        T_MIN
-    } else if k >= bias.saturating_add(T_MAX) {
-        T_MAX
+        TMIN
+    } else if k >= bias.saturating_add(TMAX) {
+        TMAX
     } else {
         k.saturating_sub(bias)
     }
@@ -144,8 +144,8 @@ fn adapt(delta: u32, points: u32, first: bool) -> Option<u32> {
     let mut delta = delta.checked_div(if first { DAMP } else { 2 })?;
     delta = delta.checked_add(delta.checked_div(points)?)?;
     let mut k: u32 = 0;
-    let span = BASE.checked_sub(T_MIN)?;
-    while delta > span.checked_mul(T_MAX)?.checked_div(2)? {
+    let span = BASE.checked_sub(TMIN)?;
+    while delta > span.checked_mul(TMAX)?.checked_div(2)? {
         delta = delta.checked_div(span)?;
         k = k.checked_add(BASE)?;
     }
@@ -214,8 +214,8 @@ mod tests {
         assert_eq!(digit_for(36), None);
         assert_eq!(digit_for(300), None);
         assert_eq!(digit_of(b'Z'), Some(25));
-        assert_eq!(threshold(36, 72), T_MIN);
+        assert_eq!(threshold(36, 72), TMIN);
         assert_eq!(threshold(80, 72), 8);
-        assert_eq!(threshold(144, 72), T_MAX);
+        assert_eq!(threshold(144, 72), TMAX);
     }
 }

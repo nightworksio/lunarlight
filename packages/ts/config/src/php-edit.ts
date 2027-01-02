@@ -2,6 +2,8 @@
 // characters it is about rewritten, and every other character as it was. A key and a value are
 // written as the file writes its own.
 
+import { append, largest } from '@nightworksio/lunarlight-shared';
+
 import { chars, type Layout, type Style } from './php-layout.ts';
 import { changed, type Quote, quoted, said } from './php-literal.ts';
 import {
@@ -11,6 +13,7 @@ import {
     type Item,
     type Node,
     nodeAt,
+    Numbers,
     type PhpArray,
 } from './php-read.ts';
 import { MOST_DEPTH } from './php-scan.ts';
@@ -18,7 +21,7 @@ import { PhpValue } from './php-value.ts';
 
 /** @internal An edit refused for a kind of the path module's, at an index of the text, or for no place. */
 export class EditRefusal extends Error {
-    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression' | 'php_too_deep';
+    readonly reason: 'no_path' | 'mismatch' | 'key_exists' | 'php_expression' | 'too_deep';
     readonly at: number | undefined;
     readonly path: readonly string[];
 
@@ -80,7 +83,7 @@ type Walk =
       }
     | { readonly kind: 'blocked'; readonly item: Item };
 
-/** What `node` holds. */
+/** What `node` holds. @internal */
 export function nodeValue(node: Node): PhpValue {
     if (node.kind === 'text') {
         return PhpValue.text(node.said);
@@ -88,7 +91,10 @@ export function nodeValue(node: Node): PhpValue {
     return node.kind === 'array' ? arrayValue(node.array) : PhpValue.expression();
 }
 
-/** What `array` holds, as PHP holds it: a key written twice at its first place, with its last value. */
+/**
+ * What `array` holds, as PHP holds it: a key written twice at its first place, with its last value.
+ * @internal
+ */
 export function arrayValue(array: PhpArray): PhpValue {
     const entries: [string | undefined, PhpValue][] = [];
     const places = new Map<string, number>();
@@ -154,7 +160,7 @@ function nestedPast(value: PhpValue, most: number): boolean {
  */
 function within(deep: number, value: PhpValue, steps: readonly string[]): void {
     if (deep > MOST_DEPTH || nestedPast(value, MOST_DEPTH - deep)) {
-        throw new EditRefusal('php_too_deep', undefined, steps);
+        throw new EditRefusal('too_deep', undefined, steps);
     }
 }
 
@@ -449,7 +455,7 @@ export class Edit {
             const shown = keyOf(key);
             return shown === undefined ? [] : [chars(this.#key(shown, this.#style.quote))];
         });
-        return width + Math.max(0, ...widths) + 1;
+        return width + largest(widths, 0) + 1;
     }
 
     /** The text with the key `key` and `value` added to `array` at `index` among its elements. */
@@ -497,7 +503,38 @@ export class Edit {
         } else {
             all.push([spot.start, spot.end, `${spot.before}${element}${spot.after}`]);
         }
+        append(all, this.#kept(items.slice(0, index), key, items.slice(index)));
         return spliced(this.#layout.text, all);
+    }
+
+    /**
+     * The key PHP gave each of the elements `after` that is written with none, written before it
+     * where PHP would number it otherwise once an edit leaves `before` ahead of them and, where it
+     * writes one, the key `edited` after those: an edit moves no key but its own. A key PHP gives
+     * is an integer, written as one; one after a key PHP works out when it runs is not known, so
+     * none is written for it.
+     */
+    #kept(before: readonly Item[], edited: string | undefined, after: readonly Item[]): Splice[] {
+        const numbers = new Numbers();
+        for (const item of before) {
+            numbers.take(item.name);
+        }
+        if (edited !== undefined) {
+            numbers.take(edited);
+        }
+        const splices: Splice[] = [];
+        for (const item of after) {
+            if (
+                item.key === undefined &&
+                item.name !== undefined &&
+                numbers.given() !== item.name
+            ) {
+                const key = this.#key(item.name, this.#style.quote);
+                splices.push([item.start, item.start, `${key} => `]);
+            }
+            numbers.take(item.name);
+        }
+        return splices;
     }
 
     /** Where an element added to `array` at `index` goes. */
@@ -640,6 +677,11 @@ export class Edit {
         // What is left holds the other elements, where there are any.
         const empty = blank(left);
         splices.push(empty ? [array.open, closeOf(array), ''] : [range[0], range[1], '']);
+        // An element written with no key is taken out of a list, which closes up behind it as PHP
+        // numbers a list; the elements after one written with a key keep theirs.
+        if (item.key !== undefined) {
+            append(splices, this.#kept(items.slice(0, index), undefined, items.slice(index + 1)));
+        }
         return spliced(text, splices);
     }
 
@@ -677,6 +719,7 @@ export class Edit {
         } else {
             splices.push([item.key.start, item.key.end, written]);
         }
+        append(splices, this.#kept(array.items.slice(0, index), key, array.items.slice(index + 1)));
         return spliced(text, splices);
     }
 }

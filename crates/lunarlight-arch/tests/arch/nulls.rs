@@ -59,6 +59,12 @@ const NULLABLE: &[(&str, &str, &str, &str)] = &[
     (
         "doctor.rs",
         "Checked",
+        "said",
+        "a check whose words no message says",
+    ),
+    (
+        "doctor.rs",
+        "Checked",
         "location",
         "a finding may point at no file",
     ),
@@ -109,6 +115,18 @@ const NULLABLE: &[(&str, &str, &str, &str)] = &[
         "Whole",
         "direction",
         "the vectors say so: it is then not there",
+    ),
+    (
+        "openid.rs",
+        "Presented",
+        "jwks",
+        "no keys, which every token is refused for",
+    ),
+    (
+        "openid.rs",
+        "About",
+        "timing",
+        "a refusal a host makes itself, about no time",
     ),
     (
         "problem.rs",
@@ -177,13 +195,7 @@ const NULLABLE: &[(&str, &str, &str, &str)] = &[
         "a refusal a host makes itself, about no time",
     ),
     (
-        "webhook/id_token.rs",
-        "Presented",
-        "jwks",
-        "no keys, which every token is refused for",
-    ),
-    (
-        "webhook/id_token.rs",
+        "webhook/bot_framework.rs",
         "Framed",
         "jwks",
         "no keys, which every token is refused for",

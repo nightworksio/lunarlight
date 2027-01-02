@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.redact;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -27,20 +26,20 @@ public final class Shape {
     /**
      * The shape {@code name} of {@code pattern}.
      *
-     * @param proof a text the pattern must find, so one that finds nothing is refused rather than
-     *     left to let everything through, or none
+     * @param proofs patterns, each of which has to be found in what it takes out, or that is left
      * @param checksum what is asked of what it finds, or none
      * @throws io.nightworks.lunarlight.LunarlightException of kind {@code pattern} where it cannot
      *     be made, with its {@code name} and the {@code reason}
      */
     public static Shape of(
-            String name, String pattern, @Nullable String proof, @Nullable Checksum checksum) {
+            String name, String pattern, List<String> proofs, @Nullable Checksum checksum) {
         Given.here(name, "name");
         Given.here(pattern, "pattern");
+        Given.here(proofs, "proofs");
         Map<String, Object> written = new LinkedHashMap<>();
         written.put("pattern", pattern);
-        if (proof != null) {
-            written.put("proof", proof);
+        if (!proofs.isEmpty()) {
+            written.put("proof", proofs.size() == 1 ? proofs.get(0) : new ArrayList<>(proofs));
         }
         if (checksum != null) {
             written.put("checksum", Word.of(checksum));
@@ -62,7 +61,7 @@ public final class Shape {
 
     private static Shape checked(String name, Map<String, Object> written) {
         written.put("name", name);
-        FullEngine.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_redact_check_shape").json(written).done();
                     return null;
@@ -74,7 +73,8 @@ public final class Shape {
     public static List<Shape> standard() {
         List<String> names =
                 Json.texts(
-                        FullEngine.run(frame -> frame.call("lunarlight_redact_standard").read()));
+                        PackageEngine.ENGINE.run(
+                                frame -> frame.call("lunarlight_redact_standard").read()));
         List<Shape> shapes = new ArrayList<>();
         for (String name : names) {
             shapes.add(new Shape(name, Collections.singletonMap("standard", shapes.size())));

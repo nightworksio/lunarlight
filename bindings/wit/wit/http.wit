@@ -42,16 +42,19 @@ interface http {
 
   variant refusal {
     request,
-    /// What a field is refused for.
-    unit, malformed, number, backwards, beyond, too-many,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    /// What a field is refused for, each with the byte of it it is at.
+    unit(u32), malformed(u32), number(u32), backwards(u32), beyond(u32),
+    too-many(u32),
     /// What an answer is refused for.
     partial, whole, unsatisfiable, status, content-range, other-part,
     /// A kind this version of the package has no case for.
     other(string),
   }
 
-  /// `at` is the byte of a field it is about.
-  record failure { kind: refusal, message: string, at: option<u32>, said: option<said> }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// The value of a `Range` that asks for `ranges`.
   write-range: func(ranges: list<byte-range>) -> result<string, failure>;

@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "systemd/every-minute",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "every": 60
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 d48c24d9ea4c5e7008ad570c6d36eb1b67e3fa33e1274e1ee952b7b452662d02\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=oneshot\nExecStart=\"/opt/acme/agent\"\n"
+  }
+}

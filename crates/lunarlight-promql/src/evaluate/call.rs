@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_exposition::number::{self, double, whole};
+use lunarlight_exposition::number;
+use lunarlight_number::{double, whole};
 
 use super::range::absent;
 use super::{Evaluator, alone, at, each};

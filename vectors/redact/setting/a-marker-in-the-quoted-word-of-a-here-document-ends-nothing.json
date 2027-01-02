@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-in-the-quoted-word-of-a-here-document-ends-nothing",
+  "input": {
+    "text": "password: <<<'[REDACTED] tail'\nbody"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<'[REDACTED] [REDACTED]'\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

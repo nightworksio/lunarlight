@@ -1,30 +1,30 @@
 // How much of a file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of file, counted before it is decoded. */
-export const MOST_BYTES: number = 16 * 1024 * 1024;
+export const BYTES: number = 16 * 1024 * 1024;
 
 /** 100 000 rows. */
-export const MOST_ROWS = 100_000;
+export const ROWS = 100_000;
 
 /** 64 KiB of one row, as it is held once read: the longest row decides how much is held at once. */
-export const MOST_ROW_BYTES: number = 64 * 1024;
+export const ROW_BYTES: number = 64 * 1024;
 
 /**
  * 16 384 cells of one row, the most columns a spreadsheet holds: an empty cell is a byte of the file
  * and a string in memory, so a row of delimiters alone is many times larger read than written.
  */
-export const MOST_CELLS = 16_384;
+export const CELLS = 16_384;
 
 /**
  * 1 048 576 cells of the whole file, a spreadsheet's rows: an empty cell is held as a string of a few
  * dozen bytes, so a file of delimiters alone is held in a few tens of megabytes at most.
  */
-export const MOST_FILE_CELLS = 1_048_576;
+export const FILE_CELLS = 1_048_576;
 
 /** 16 KiB of one cell. */
-export const MOST_CELL_BYTES: number = 16 * 1024;
+export const CELL_BYTES: number = 16 * 1024;
 
 /**
  * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and of the whole
@@ -47,12 +47,12 @@ export class Limits {
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
     constructor(
-        bytes: number = MOST_BYTES,
-        rows: number = MOST_ROWS,
-        rowBytes: number = MOST_ROW_BYTES,
-        cellBytes: number = MOST_CELL_BYTES,
-        cells: number = MOST_CELLS,
-        fileCells: number = MOST_FILE_CELLS,
+        bytes: number = BYTES,
+        rows: number = ROWS,
+        rowBytes: number = ROW_BYTES,
+        cellBytes: number = CELL_BYTES,
+        cells: number = CELLS,
+        fileCells: number = FILE_CELLS,
     ) {
         [this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells, this.#fileCells] =
             counts(bytes, rows, rowBytes, cellBytes, cells, fileCells);

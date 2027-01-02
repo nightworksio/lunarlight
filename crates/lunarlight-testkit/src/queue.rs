@@ -11,7 +11,7 @@ use lunarlight_store::StoreError;
 
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::{FakeClock, FakeKv};
+use crate::{FakeKv, StoppedClock};
 
 /// A [`Sender`] that delivers nothing: it keeps each message it is sent,
 /// with its queue, for the test to read, and can be told to fail.
@@ -64,7 +64,7 @@ impl Sender for FakeSender {
 #[derive(Debug)]
 pub struct FakeBacklog {
     kv: Arc<FakeKv>,
-    queue: KvQueue<Arc<FakeKv>, FakeClock>,
+    queue: KvQueue<Arc<FakeKv>, StoppedClock>,
 }
 
 impl FakeBacklog {
@@ -74,7 +74,7 @@ impl FakeBacklog {
     /// # Errors
     ///
     /// [`NoVisibility`] where `visibility` is less than a millisecond.
-    pub fn new(clock: &FakeClock, visibility: Duration) -> Result<Self, NoVisibility> {
+    pub fn new(clock: &StoppedClock, visibility: Duration) -> Result<Self, NoVisibility> {
         let kv = Arc::new(FakeKv::default());
         let queue = KvQueue::shared(Arc::clone(&kv), clock.clone(), visibility)?;
         Ok(Self {
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn a_backlog_fails_as_it_is_told_and_keeps_what_it_holds() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let backlog = FakeBacklog::new(&clock, Duration::from_secs(60)).unwrap();
         let mail = queue("mail");
         finished(mail.send(&backlog, id("a"), &Reset)).unwrap();

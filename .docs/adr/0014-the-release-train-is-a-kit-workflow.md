@@ -61,6 +61,7 @@ that calls it grants, whichever of them runs.
    | `hold-label` | none | the label of an issue that holds the train while one is open |
    | `version-rule` | `breaking-minor` | during 0.x a breaking change bumps the minor and anything else the patch; `semver`; or `cliff`, the project's own `[bump]` |
    | `first-version` | `0.1.0` | the first release's version, and the least one after tags made by hand |
+   | `first-notes` | none | the one line said of the first release, in place of the history before it |
    | `tag-prefix` | `v` | a tag is `<prefix>X.Y.Z` |
    | `changelogs` | `.` | each directory, by glob, that a CHANGELOG is written for; `!` leaves one out |
    | `cliff-config` | the project's `cliff.toml`, else the kit's | the git-cliff configuration |
@@ -72,7 +73,7 @@ that calls it grants, whichever of them runs.
    | `release-workflow` | `release.yml` | the workflow started for the tag, or none |
    | `registries` | none | handed to the release workflow: where it publishes |
    | `credentials` | `oidc` | handed to the release workflow: how it proves itself to a registry |
-   | `app-id`, `app-key` | none | a GitHub App the release pull request is made by |
+   | `app-id`, `app-key` | none | a GitHub App the release pull request, the tag and the release are made by |
 
    A run started by hand may name its `sha` and its `version`, and ask
    for a `dry-run`.
@@ -127,6 +128,11 @@ that calls it grants, whichever of them runs.
    history once into its `--context`, and each CHANGELOG is written whole
    from it by `--from-context`, with only the commits that touched its
    directory.
+
+   A release candidate, `X.Y.Z-rc.N`, is released only where `version` asks
+   for it, as a GitHub pre-release. It is no release git-cliff bumps from: the
+   train after it releases what it was a candidate of, and the CHANGELOG
+   lists every change since the release before both.
 
 8. **The release pull request is one commit on the gated commit.** The
    train points the branch at the gated commit and adds the release
@@ -193,8 +199,8 @@ that calls it grants, whichever of them runs.
 
 - Publishing to a registry. The release workflow publishes; the train hands
   it `registries` and `credentials`, and each of its publishing jobs runs
-  only for a registry `registries` names. Lunarlight's train names `swift`
-  and `maven`.
+  only for a registry `registries` names. So one that is held is left out of
+  Lunarlight's train by one word of `train.yml`.
 - PyPI takes a release by trusted publishing (OIDC). Go and SwiftPM have no
   registry: each reads a package from the repository that holds it. So the
   release pushes each to a repository of its own, with a deploy key of that

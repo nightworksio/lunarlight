@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/additionalProperties/additionalproperties-with-propertynames",
+  "input": {
+    "description": "additionalProperties with propertyNames",
+    "schema": "{\"propertyNames\": {\"maxLength\": 5}, \"additionalProperties\": {\"type\": \"number\"}}",
+    "tests": [
+      {
+        "description": "Valid against both keywords",
+        "data": "{\"apple\": 4}"
+      },
+      {
+        "description": "Valid against propertyNames, but not additionalProperties",
+        "data": "{\"fig\": 2, \"pear\": \"available\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

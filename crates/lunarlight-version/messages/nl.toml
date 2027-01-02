@@ -5,10 +5,10 @@ source = "6c73c25b84692aee"
 
 [version.too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{de versie is langer dan 1 byte}}
-* {{de versie is langer dan {$limit} bytes}}
+* {{de versie is langer dan {$most} bytes}}
 """
 state = "reviewed"
 source = "64582b2f0a0f0dc8"
@@ -29,7 +29,7 @@ state = "reviewed"
 source = "650218f568b459af"
 
 [pattern.too_long]
-message = "een bumppatroon is langer dan {$limit :integer useGrouping=never} bytes"
+message = "een bumppatroon is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
 source = "e1ca08d98a5a256f"
 
@@ -54,24 +54,24 @@ state = "reviewed"
 source = "25ade74ff4697001"
 
 [form.too_long]
-message = "de vorm van het achtervoegsel van een build is langer dan {$limit :integer useGrouping=never} bytes"
+message = "de vorm van een tag is langer dan {$most :integer useGrouping=never} bytes"
 state = "reviewed"
-source = "069e42d68e963dab"
+source = "f29776bf99eed565"
 
-[form.no_build]
-message = "de vorm van het achtervoegsel van een build noemt geen \\{build\\}"
+[form.no_version]
+message = "de vorm van een tag noemt geen \\{version\\}"
 state = "reviewed"
-source = "0b0ebe35192a50ed"
+source = "a0bd482190d3d7f8"
 
-[form.repeated]
-message = "de vorm van het achtervoegsel van een build noemt \\{build\\} meer dan één keer"
+[form.ambiguous]
+message = "de vorm van een tag zegt op byte {$at :integer useGrouping=never} niet waar een getal eindigt"
 state = "reviewed"
-source = "16ae366aa2089235"
+source = "c8aec74fd17c78e3"
 
 [form.syntax]
-message = "de vorm van het achtervoegsel van een build bevat op byte {$at :integer useGrouping=never} een teken dat in geen tag voorkomt"
+message = "de vorm van een tag bevat op byte {$at :integer useGrouping=never} een teken dat in geen tag voorkomt"
 state = "reviewed"
-source = "827d4e50aa3980ba"
+source = "33c89e7538630f01"
 
 [explained.version.what]
 message = "De versie kan niet worden gelezen."
@@ -144,31 +144,31 @@ state = "reviewed"
 source = "f2ae5f81d397c091"
 
 [explained.form.what]
-message = "De vorm van het achtervoegsel van een build kan niet worden gelezen."
+message = "De vorm van de tags kan niet worden gelezen."
 state = "reviewed"
-source = "8b2c7ddb7a3ce4f4"
+source = "1e35c6c6902f2e00"
 
 [explained.form.means]
-message = "Er zijn geen builds mee geordend."
+message = "Er zijn geen tags mee geordend."
 state = "reviewed"
-source = "658e8d32c8371f74"
+source = "a90a48e93825569f"
 
 [explained.form.too_long]
-message = "Schrijf alleen het achtervoegsel, dat korter is dan zijn tag."
+message = "Schrijf de vorm van één tag, die niet langer is dan de tag."
 state = "reviewed"
-source = "dd301d413d63517a"
+source = "701f5d4854529108"
 
-[explained.form.no_build]
-message = "Schrijf \\{build\\} waar het nummer van de build staat, zoals in ls\\{build\\}."
+[explained.form.no_version]
+message = "Schrijf de vorm van de hele tag, met \\{version\\} waar de versie staat, zoals in \\{version\\}-ls\\{build\\}."
 state = "reviewed"
-source = "d75baaa5a55c1348"
+source = "aa7ffe20c9e74b82"
 
-[explained.form.repeated]
-message = "Schrijf \\{build\\} één keer, waar het nummer staat dat de builds telt."
+[explained.form.ambiguous]
+message = "Scheid elke twee getallen met een letter, een koppelteken of een underscore."
 state = "reviewed"
-source = "a4c9988873fa7f96"
+source = "76bafae80771266b"
 
 [explained.form.syntax]
-message = "Schrijf het achtervoegsel zoals de tag het heeft, in letters, cijfers, punten, koppeltekens en underscores."
+message = "Schrijf de vorm zoals de tag is, in letters, cijfers, punten, koppeltekens en underscores, met \\{version\\} en \\{build\\} voor de getallen."
 state = "reviewed"
-source = "c215617f249e5d15"
+source = "b8e1b9faf9a7edab"

@@ -8,14 +8,13 @@
 
 use std::fmt;
 use std::future::{Future, poll_fn};
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
+use std::thread::{self, Thread};
 
-/// Polls `future` once, with a waker that does nothing, and drops it. For the
-/// test that asks whether a future waits, as well as what it answers.
-pub use lunarlight_port::poll_once;
+use lunarlight_port::poll_once;
 
 /// What `future` answers when it is polled once: for a future made of fakes,
 /// which answer at once.
@@ -48,7 +47,8 @@ pub fn poll_with<F: Future + ?Sized>(future: Pin<&mut F>, waker: &Waker) -> Poll
 /// use std::pin::pin;
 /// use std::task::Poll;
 ///
-/// use lunarlight_testkit::{a_turn, poll_once};
+/// use lunarlight_port::poll_once;
+/// use lunarlight_testkit::a_turn;
 ///
 /// let mut turn = pin!(a_turn());
 /// assert_eq!(poll_once(turn.as_mut()), Poll::Pending);
@@ -64,6 +64,32 @@ pub async fn a_turn() {
         Poll::Pending
     })
     .await;
+}
+
+/// What `future` answers, the calling thread parked between polls until the
+/// future wakes it: for a future whose work is done on a thread of its own,
+/// as a program run by the machine is, which no fake answers at once.
+pub fn waited<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(Unparks(thread::current())));
+    let mut context = Context::from_waker(&waker);
+    let mut future = pin!(future);
+    loop {
+        if let Poll::Ready(answer) = future.as_mut().poll(&mut context) {
+            return answer;
+        }
+        // A wake that came before the park leaves the thread a token, so
+        // the park returns at once and the future is polled again.
+        thread::park();
+    }
+}
+
+/// A waker that unparks the thread that waits on a future.
+struct Unparks(Thread);
+
+impl Wake for Unparks {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
 }
 
 /// A waker that counts how often it was woken: for the test of whom a wait
@@ -159,6 +185,38 @@ mod tests {
             3,
             "the future was polled with the waker given"
         );
+    }
+
+    #[test]
+    fn a_thread_that_is_woken_parks_no_longer() {
+        let (tell, told) = std::sync::mpsc::channel();
+        thread::scope(|scope| {
+            let parked = scope.spawn(move || {
+                thread::park_timeout(std::time::Duration::from_secs(20));
+                tell.send(()).unwrap();
+            });
+            Waker::from(Arc::new(Unparks(parked.thread().clone()))).wake();
+            let soon = std::time::Duration::from_secs(10);
+            assert_eq!(told.recv_timeout(soon), Ok(()));
+        });
+    }
+
+    #[test]
+    fn a_future_woken_from_another_thread_is_waited_for() {
+        let (tell, told) = std::sync::mpsc::channel::<Waker>();
+        let mut asked = false;
+        let woken = std::future::poll_fn(move |context| {
+            if std::mem::replace(&mut asked, true) {
+                return Poll::Ready(7);
+            }
+            tell.send(context.waker().clone()).unwrap();
+            Poll::Pending
+        });
+        thread::scope(|scope| {
+            scope.spawn(move || told.recv().unwrap().wake());
+            assert_eq!(waited(woken), 7);
+        });
+        assert_eq!(waited(ready("at once")), "at once");
     }
 
     #[test]

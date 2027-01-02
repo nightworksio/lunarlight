@@ -56,13 +56,13 @@ test.each([
         messages.readTooLong(1),
         'the cassette is longer than 1 byte',
         'cassette.read.too_long',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.readTooLong(2),
         'the cassette is longer than 2 bytes',
         'cassette.read.too_long',
-        { limit: 2 },
+        { most: 2 },
     ],
     [messages.readNotJson(), 'the cassette is not JSON', 'cassette.read.not_json', {}],
     [
@@ -96,11 +96,48 @@ test.each([
         { places: null },
     ],
     [messages.refusedRules('x-why'), 'x-why', 'cassette.refused.rules', { why: null }],
+    [messages.placeUrl(3), 'exchange 3, in the URL', 'cassette.place.url', { exchange: 3 }],
+    [
+        messages.placeHeaderRequest(3, 'x-name'),
+        'exchange 3, in a header of the request: x-name',
+        'cassette.place.header.request',
+        { exchange: 3, name: null },
+    ],
+    [
+        messages.placeHeaderResponse(3, 'x-name'),
+        'exchange 3, in a header of the response: x-name',
+        'cassette.place.header.response',
+        { exchange: 3, name: null },
+    ],
+    [
+        messages.placeBodyRequest(3),
+        'exchange 3, in the body of the request',
+        'cassette.place.body.request',
+        { exchange: 3 },
+    ],
+    [
+        messages.placeBodyResponse(3),
+        'exchange 3, in the body of the response',
+        'cassette.place.body.response',
+        { exchange: 3 },
+    ],
     [
         messages.strayedDiffers('x-lines'),
         'what was asked is not what the cassette holdsx-lines',
         'cassette.strayed.differs',
         { lines: null },
+    ],
+    [
+        messages.strayedUnmatched('x-request'),
+        'asked, and not recorded: x-request',
+        'cassette.strayed.unmatched',
+        { request: null },
+    ],
+    [
+        messages.strayedUnused('x-request', 3),
+        'recorded, and not asked: x-request (exchange 3)',
+        'cassette.strayed.unused',
+        { request: null, exchange: 3 },
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);

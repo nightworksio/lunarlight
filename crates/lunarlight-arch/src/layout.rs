@@ -23,15 +23,27 @@ pub enum Role {
     /// normal dependencies, and it builds for `wasm32-unknown-unknown` and
     /// `wasm32-wasip2`.
     Core,
-    /// A runtime adapter of the named crate. It exists so that the runtime
-    /// stays out of that crate, and so it may name it although the two
-    /// share a layer, and it is held to no rule about runtimes.
+    /// A backend of the named crate: it carries out a port of that crate
+    /// over other ports, and reaches no runtime and no host's library. It
+    /// is held to every rule a core crate is, since what it is built on is
+    /// what a core crate is built on. Like an adapter it is the caller's
+    /// choice, so a core crate names it only where its row lists it, and it
+    /// may name the crate it carries out although the two share a layer.
+    Backend {
+        /// The crate whose port it carries out.
+        of: &'static str,
+    },
+    /// A runtime adapter of the named crate: it reaches a runtime or a
+    /// host's library. It exists so that the runtime stays out of that
+    /// crate, and so it may name it although the two share a layer, and it
+    /// is held to no rule about runtimes. The crate it adapts may be of a
+    /// lower layer, where naming it is no exception.
     Adapter {
         /// The crate it adapts.
         of: &'static str,
     },
     /// A crate that runs on a host and may reach a runtime, without
-    /// adapting any one crate.
+    /// adapting any one crate. No core crate names one but for its tests.
     Host,
     /// Tooling that runs on a developer's machine and in CI only. It stands
     /// outside the layers: it names no crate of the table but what tests are
@@ -40,23 +52,56 @@ pub enum Role {
     Tooling,
 }
 
+impl Role {
+    /// Whether the crate is held to every rule of a core crate: it is one,
+    /// or a backend. These are the crates a wasm32 build compiles.
+    #[must_use]
+    pub const fn is_core(self) -> bool {
+        matches!(self, Self::Core | Self::Backend { .. })
+    }
+
+    /// The crate whose port it carries out, for a backend or a runtime
+    /// adapter: the caller's choice, which a core crate names only where
+    /// its row lists it.
+    #[must_use]
+    pub const fn of(self) -> Option<&'static str> {
+        match self {
+            Self::Backend { of } | Self::Adapter { of } => Some(of),
+            Self::Core | Self::Host | Self::Tooling => None,
+        }
+    }
+
+    /// Whether the crate is a component: a core crate, a backend or a
+    /// runtime adapter, which a carrier carries and another language may
+    /// have. A host crate and the tooling are none.
+    #[must_use]
+    pub const fn is_component(self) -> bool {
+        matches!(
+            self,
+            Self::Core | Self::Backend { .. } | Self::Adapter { .. }
+        )
+    }
+}
+
 /// Which of the bans in the workspace's `clippy.toml` a crate is under.
 ///
 /// Clippy reads the nearest `clippy.toml` and no other, so a crate with a
 /// file of its own is under the bans that file repeats and no others. A
-/// copy made by hand drifts from the root's file the first time a ban is
-/// added there, so what a copy may leave out is declared here and checked.
+/// copy kept by hand drifts from the root's file the first time a ban is
+/// added there, so what a copy leaves out is declared here, and
+/// [`crate::clippy`] writes the copy from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bans {
     /// Every ban: the crate carries no `clippy.toml` of its own.
     Workspace,
     /// Every ban but the ones listed: the crate carries a `clippy.toml` that
     /// is the workspace's without exactly these, each named by the path it
-    /// bans. It may ban more, and it keeps every other setting.
+    /// bans, and with every other setting.
     Lifts(&'static [&'static str]),
-    /// Whatever bans its own `clippy.toml` holds, if it carries one. Reaching
-    /// the outside is the purpose of a runtime adapter and of the tooling.
-    /// The file keeps every setting of the workspace's that is not a ban.
+    /// No ban, where the crate carries a `clippy.toml` of its own, which is
+    /// the workspace's settings without any of its bans; every ban where it
+    /// carries none. Reaching the outside is the purpose of a runtime
+    /// adapter and of the tooling.
     Own,
 }
 
@@ -82,22 +127,29 @@ pub struct Row<L> {
     /// other. A crate names the crates of its own layer that have a lower
     /// rank, and none at its own or above.
     pub rank: u8,
-    /// Whether it is a core crate, a runtime adapter, a host crate or
-    /// tooling.
+    /// Whether it is a core crate, a backend, a runtime adapter, a host
+    /// crate or tooling.
     pub role: Role,
     /// The crates of its own layer it may name whatever their rank, and
     /// which its own rank is not counted from. The prose that goes with
     /// the table gives each its reason.
     ///
     /// The tooling stands outside the layers, so its row lists here the
-    /// crates of any layer its tests hold the workspace with, each as a
-    /// dev-dependency alone.
+    /// crates of any layer it reads and holds the workspace with. Nothing is
+    /// built from it, so it names them by any kind of dependency.
     pub siblings: &'static [&'static str],
-    /// The adapters a core crate may name as a normal or a build dependency.
-    /// A core crate takes the port and its caller hands over the adapter, so
-    /// one it names it names only for its tests, unless it is listed here,
-    /// where the prose that goes with the table gives the reason.
+    /// The adapters and backends a core crate may name as a normal or a
+    /// build dependency. A core crate takes the port and its caller hands
+    /// over what carries it out, so one it names it names only for its
+    /// tests, unless it is listed here, where the prose that goes with the
+    /// table gives the reason.
     pub adapters: &'static [&'static str],
+    /// The adapters of its own layer its tests run over, which it names as
+    /// dev-dependencies alone, whatever the rank of each. Its rank is not
+    /// counted from them: what a test runs a crate over is no part of what
+    /// it ships, so it stands no higher for it. A normal or a build dependency on one is held as any
+    /// other is.
+    pub tested_over: &'static [&'static str],
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
     /// A crate that may is not asked to forbid `unsafe` at its roots, nor
     /// to take the workspace's lints, which would forbid it.
@@ -105,12 +157,19 @@ pub struct Row<L> {
     /// Which of the workspace's bans on ambient I/O it is under, and so
     /// whether it carries a `clippy.toml` of its own.
     pub bans: Bans,
-    /// Whether its code may stop the process with `unwrap`, `expect`,
-    /// `panic!` or `todo!`. A fuzz target reports a fault by reaching one.
-    /// A crate that may is not asked to take the workspace's lints, which
-    /// deny them, nor to forbid `unsafe` at its roots; every `unsafe` it
-    /// writes is still refused where it stands.
+    /// Whether its code may stop the process in any of the ways
+    /// [`crate::source::Rule::Stops`] names. A fuzz target reports a fault
+    /// by reaching one. A crate that may is not asked to take the
+    /// workspace's lints, which deny them, nor to forbid `unsafe` at its
+    /// roots; every `unsafe` it writes is still refused where it stands.
     pub stops_allowed: bool,
+    /// The files of the crate, each written from the crate's directory,
+    /// whose code may stop the process all the same: a fixture whose
+    /// purpose is to stop it, such as a handler that panics so that a
+    /// test sees a host catch it. Every other rule holds there, and a file
+    /// listed here that stops nothing is a finding, so the list cannot
+    /// outlive what it lets in.
+    pub stops_in: &'static [&'static str],
     /// Who writes its README.
     pub readme: Readme,
     /// The outside crates it may name as a normal or a build dependency,
@@ -125,7 +184,8 @@ pub struct Row<L> {
 
 impl<L> Row<L> {
     /// A row with nothing allowed beyond its place: the lowest rank of its
-    /// layer, no sibling, no adapter but for its tests, no `unsafe`, no way to stop the process, every ban
+    /// layer, no sibling, no adapter but for its tests, none its rank is
+    /// not counted from, no `unsafe`, no way to stop the process, every ban
     /// of the workspace, a README that is its crate doc, and no list of
     /// outside crates of its own. Anything more is written over it with
     /// `..`, so a row says only how it differs.
@@ -138,9 +198,11 @@ impl<L> Row<L> {
             role,
             siblings: &[],
             adapters: &[],
+            tested_over: &[],
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
+            stops_in: &[],
             readme: Readme::CrateDoc,
             outside: None,
         }
@@ -163,7 +225,8 @@ pub struct Reach {
 /// A crate that is taken alone brings everything it names, so what a layer
 /// may bring is a short list that is read before it grows. A runtime
 /// adapter, a host crate and the tooling exist to reach the outside, and are
-/// held to no list.
+/// held to no list. A backend reaches nothing a core crate does not, and is
+/// held to its layer's list as a core crate is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allows<L> {
     /// The layer.
@@ -207,9 +270,11 @@ pub struct Table<L: 'static> {
     pub refused: &'static [Reach],
     /// The crates that are only ever a dev-dependency.
     pub dev_only: &'static [&'static str],
-    /// The crates that may name one of [`Table::dev_only`] as a normal
-    /// dependency all the same: a fuzz target is a test run as a program,
-    /// and takes the fakes a test takes as a dependency of its own.
+    /// The crates that are programs of tests, as a fuzz harness is, and take
+    /// what a test takes as a normal dependency of their own: one of
+    /// [`Table::dev_only`], one of [`Table::optional_only`] without a feature
+    /// of its own, and a crate of any layer, a framework's too. Nobody takes
+    /// such a program, so it forces none of them on anyone.
     pub runs_fakes: &'static [&'static str],
     /// The crates any crate may name as a dev-dependency, whatever its
     /// layer or its role, the tooling's included: what tests are written
@@ -228,6 +293,13 @@ pub struct Table<L: 'static> {
     /// over the vectors below. Such a file anywhere else is a finding, so a
     /// twin cannot hide the vectors it fails by marking them.
     pub crate_only: &'static [&'static str],
+    /// The directories below `vectors/`, each as `<component>/<path>` beside
+    /// the carrier that passes over them (`BRIDGE`, `PHP` or `TS`), that may
+    /// hold that carrier's `PASSED-OVER-BY-<carrier>.md`. The carrier alone
+    /// passes over the vectors below, where it carries no form of what they
+    /// ask; every other one answers them. Such a file anywhere else is a
+    /// finding, as a `CRATE-ONLY.md` is.
+    pub passed_over: &'static [(&'static str, &'static str)],
 }
 
 impl<L> Table<L> {
@@ -237,34 +309,13 @@ impl<L> Table<L> {
         self.rows.iter().find(|row| row.name == name)
     }
 
-    /// The core crates, in the table's order: the crates a wasm32 build
-    /// compiles and the rule about runtimes reads.
+    /// The core crates and the backends, in the table's order: the crates
+    /// a wasm32 build compiles and the rule about runtimes reads.
     pub fn core_crates(&self) -> impl Iterator<Item = &'static str> {
         self.rows
             .iter()
-            .filter(|row| row.role == Role::Core)
+            .filter(|row| row.role.is_core())
             .map(|row| row.name)
-    }
-
-    /// Whether the table allows `unsafe` in `name`. A crate it does not
-    /// place is allowed none.
-    #[must_use]
-    pub fn unsafe_allowed(&self, name: &str) -> bool {
-        self.row(name).is_some_and(|row| row.unsafe_allowed)
-    }
-
-    /// Whether the table lets the code of `name` stop the process. A crate
-    /// it does not place may not.
-    #[must_use]
-    pub fn stops_allowed(&self, name: &str) -> bool {
-        self.row(name).is_some_and(|row| row.stops_allowed)
-    }
-
-    /// The bans `name` is under. A crate the table does not place is under
-    /// every one.
-    #[must_use]
-    pub fn bans(&self, name: &str) -> Bans {
-        self.row(name).map_or(Bans::Workspace, |row| row.bans)
     }
 }
 
@@ -301,8 +352,11 @@ pub(crate) struct Fact {
     pub role: Role,
     /// The crates of its own layer it may name.
     pub siblings: &'static [&'static str],
-    /// The adapters it may name as a normal or a build dependency.
+    /// The adapters and backends it may name as a normal or a build
+    /// dependency.
     pub adapters: &'static [&'static str],
+    /// The adapters its tests run over, [`Row::tested_over`].
+    pub tested_over: &'static [&'static str],
     /// The outside crates its layer may name, when [`Table::allows`] lists
     /// the layer. Only [`Table::ranked`] fills it.
     pub outside: Outside,
@@ -317,6 +371,9 @@ pub(crate) struct Fact {
     pub bans: Bans,
     /// Whether its code may stop the process.
     pub stops_allowed: bool,
+    /// The files whose code may stop the process all the same,
+    /// [`Row::stops_in`].
+    pub stops_in: &'static [&'static str],
     /// Who writes its README.
     pub readme: Readme,
 }
@@ -367,6 +424,12 @@ impl Facts {
         self.row(name).is_some_and(|row| row.stops_allowed)
     }
 
+    /// The files of `name` whose code may stop the process all the same. A
+    /// crate the table does not place has none.
+    pub(crate) fn stops_in(&self, name: &str) -> &'static [&'static str] {
+        self.row(name).map_or(&[], |row| row.stops_in)
+    }
+
     /// The bans `name` is under. A crate the table does not place is under
     /// every one.
     pub(crate) fn bans(&self, name: &str) -> Bans {
@@ -404,12 +467,14 @@ impl<L> Table<L> {
                     role: row.role,
                     siblings: row.siblings,
                     adapters: row.adapters,
+                    tested_over: row.tested_over,
                     outside: placed.outside,
                     listed: row.outside,
                     framework: placed.framework,
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
                     stops_allowed: row.stops_allowed,
+                    stops_in: row.stops_in,
                     readme: row.readme,
                 })
                 .collect(),
@@ -481,7 +546,9 @@ mod tests {
         },
         Row {
             stops_allowed: true,
+            stops_in: &["src/stops.rs"],
             adapters: &["b"],
+            tested_over: &["e"],
             ..Row::new("c", 1, Role::Core)
         },
         Row {
@@ -514,6 +581,7 @@ mod tests {
         optional_only: &["o"],
         unpublished: true,
         crate_only: &[],
+        passed_over: &[],
     };
 
     /// The rows are built when the crate is compiled, so the constructor is
@@ -527,9 +595,11 @@ mod tests {
         assert_eq!(row.role, Role::Adapter { of: "b" });
         assert_eq!(row.siblings.len(), 0);
         assert_eq!(row.adapters.len(), 0);
+        assert_eq!(row.tested_over.len(), 0);
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
+        assert_eq!(row.stops_in.len(), 0);
         assert_eq!(row.readme, Readme::CrateDoc);
         assert_eq!(row.outside, None);
     }
@@ -543,6 +613,47 @@ mod tests {
     #[test]
     fn the_core_crates_are_listed_in_the_table_s_order() {
         assert_eq!(TABLE.core_crates().collect::<Vec<_>>(), ["a", "c"]);
+    }
+
+    /// A backend, a core crate and an adapter of one crate, and a host.
+    const CARRIED: Table<u8> = Table {
+        rows: &[
+            Row::new("a", 0, Role::Core),
+            Row::new("p", 0, Role::Backend { of: "a" }),
+            Row::new("q", 0, Role::Adapter { of: "a" }),
+            Row::new("h", 0, Role::Host),
+        ],
+        ..TABLE
+    };
+
+    #[test]
+    fn a_backend_is_held_as_a_core_crate_and_carries_out_a_port_as_an_adapter() {
+        let roles = [
+            Role::Core,
+            Role::Backend { of: "p" },
+            Role::Adapter { of: "q" },
+            Role::Host,
+            Role::Tooling,
+        ];
+        let read: Vec<(bool, Option<&str>, bool)> = roles
+            .iter()
+            .map(|role| (role.is_core(), role.of(), role.is_component()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (true, None, true),
+                (true, Some("p"), true),
+                (false, Some("q"), true),
+                (false, None, false),
+                (false, None, false),
+            ]
+        );
+        assert_eq!(
+            CARRIED.core_crates().collect::<Vec<_>>(),
+            ["a", "p"],
+            "a wasm32 build compiles a backend as it does a core crate"
+        );
     }
 
     #[test]
@@ -662,16 +773,19 @@ mod tests {
                 role: Role::Host,
                 siblings: &[],
                 adapters: &[],
+                tested_over: &[],
                 outside: None,
                 listed: None,
                 framework: false,
                 unsafe_allowed: true,
                 bans: Bans::Own,
                 stops_allowed: false,
+                stops_in: &[],
                 readme: Readme::ByHand,
             })
         );
         assert_eq!(facts.row("c").map(|row| row.adapters), Some(&["b"][..]));
+        assert_eq!(facts.row("c").map(|row| row.tested_over), Some(&["e"][..]));
         assert_eq!(facts.file, "table.rs");
         assert_eq!(facts.prefix, "pre-");
         assert_eq!(facts.runtimes, TABLE.runtimes);
@@ -689,18 +803,8 @@ mod tests {
         assert!(facts.stops_allowed("c"));
         assert!(!facts.stops_allowed("b"));
         assert!(!facts.stops_allowed("z"));
-    }
-
-    #[test]
-    fn a_crate_the_table_does_not_place_is_allowed_nothing() {
-        assert!(TABLE.unsafe_allowed("b"));
-        assert!(!TABLE.unsafe_allowed("a"));
-        assert!(!TABLE.unsafe_allowed("d"));
-        assert_eq!(TABLE.bans("b"), Bans::Own);
-        assert_eq!(TABLE.bans("a"), Bans::Workspace);
-        assert_eq!(TABLE.bans("d"), Bans::Workspace);
-        assert!(TABLE.stops_allowed("c"));
-        assert!(!TABLE.stops_allowed("a"));
-        assert!(!TABLE.stops_allowed("d"));
+        assert_eq!(facts.stops_in("c"), ["src/stops.rs"]);
+        assert_eq!(facts.stops_in("b").len(), 0);
+        assert_eq!(facts.stops_in("z").len(), 0);
     }
 }

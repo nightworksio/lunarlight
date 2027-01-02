@@ -5,9 +5,8 @@
 //! installation token that has the `checks: write` permission, and answers
 //! any other token, a person's or a workflow's without it, with `403`.
 
-use std::fmt;
-
 use lunarlight_http::{Flow, HttpError, Method, Request, Response, Step};
+use lunarlight_said::Message;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -17,6 +16,7 @@ use crate::api::{Forge, github_alone};
 use crate::check::{CheckState, run_state};
 use crate::error::{Error, Kind};
 use crate::file::checked_path;
+use crate::messages;
 use crate::repository::{MOST_NAME, Repository, numbered, segment};
 
 /// The most annotations one request carries: GitHub's Checks API takes no
@@ -616,15 +616,13 @@ impl AnnotateError {
     }
 }
 
-impl fmt::Display for AnnotateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}, after {} annotations were sent",
-            self.error, self.sent
-        )
+impl AnnotateError {
+    fn message(&self) -> Message<'_> {
+        messages::annotated_refused(&*self.error, self.sent)
     }
 }
+
+lunarlight_said::says!(AnnotateError);
 
 impl std::error::Error for AnnotateError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -633,7 +631,7 @@ impl std::error::Error for AnnotateError {
 }
 
 /// Nothing answered, and nothing says how far the flow was: it counts no
-/// annotation. [`run`](crate::run) asks the flow instead, which does.
+/// annotation. [`run`](lunarlight_http::run) asks the flow instead, which does.
 impl From<HttpError> for AnnotateError {
     fn from(http: HttpError) -> Self {
         Self {

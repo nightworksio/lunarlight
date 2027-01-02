@@ -9,7 +9,7 @@
 //! by a key of the framework's key set, and held to its times give or take
 //! five minutes ("Step 4"). It names neither whom it is about nor when it
 //! was issued, so it is held as a bearer token of RFC 7519, as
-//! [`Rules::jwt`] holds one.
+//! `lunarlight-openid`'s [`Rules::jwt`] holds one.
 //!
 //! Each key of the set names the channels it is endorsed for, and a token
 //! from a channel is checked with the keys endorsed for that channel alone
@@ -32,10 +32,12 @@ use std::time::Duration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, JwkSet, Limits, Verifier};
 use lunarlight_http::Headers;
+use lunarlight_json::strict::{Mark, unique_bounded};
+use lunarlight_openid::{IdToken, Rules};
 use serde_json::Value;
 
-use super::{IdToken, Rules, bearer};
-use crate::refused::Refused;
+use super::bearer;
+use crate::refused::VerifyError;
 
 /// The claim of a Bot Framework token that names the service the activity
 /// it came with is answered through.
@@ -98,10 +100,10 @@ impl Endorsement {
 
     /// Whether `key_id` names a key the set publishes for other channels
     /// alone: a token that names one, as [`Screened::key_id`] reads it, is
-    /// [`Refused::UnknownKey`] for the channel, and is not the sign to fetch
+    /// [`VerifyError::UnknownKey`] for the channel, and is not the sign to fetch
     /// the set again.
     ///
-    /// [`Screened::key_id`]: super::Screened::key_id
+    /// [`Screened::key_id`]: lunarlight_openid::Screened::key_id
     #[must_use]
     pub fn passes_over(&self, key_id: &str) -> bool {
         self.passed_over.iter().any(|id| id == key_id)
@@ -176,18 +178,18 @@ impl BotFramework {
     /// that are endorsed for the channel `channel`, such as `msteams`, by
     /// its id: those whose `endorsements` list names it. A token signed
     /// with a key endorsed for other channels alone names a key that is not
-    /// among them, and is [`Refused::UnknownKey`].
+    /// among them, and is [`VerifyError::UnknownKey`].
     ///
     /// The set is read as `lunarlight-crypto` reads one, within its
     /// [`Limits`]: a key it cannot read is passed over, and a token that
-    /// names one endorsed for the channel is [`Refused::UnusableKey`].
+    /// names one endorsed for the channel is [`VerifyError::UnusableKey`].
     ///
     /// # Errors
     ///
-    /// [`Refused::UnusableKey`] where `keys` passes the limits, is not a
+    /// [`VerifyError::UnusableKey`] where `keys` passes the limits, is not a
     /// JSON object with a list of `keys`, or names a key of an object in it
     /// twice.
-    pub fn endorsed(keys: &[u8], channel: &str) -> Result<JwkSet, Refused> {
+    pub fn endorsed(keys: &[u8], channel: &str) -> Result<JwkSet, VerifyError> {
         Self::endorsement(keys, channel).map(Endorsement::into_keys)
     }
 
@@ -201,19 +203,19 @@ impl BotFramework {
     /// # Errors
     ///
     /// As [`endorsed`](Self::endorsed).
-    pub fn endorsement(keys: &[u8], channel: &str) -> Result<Endorsement, Refused> {
+    pub fn endorsement(keys: &[u8], channel: &str) -> Result<Endorsement, VerifyError> {
         let limits = Limits::new();
         if keys.len() > limits.most_bytes() {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         }
-        let Ok(Value::Object(mut set)) = crate::unique::read(keys) else {
-            return Err(Refused::UnusableKey);
+        let Ok(Value::Object(mut set)) = unique_bounded(keys, Mark::Refused) else {
+            return Err(VerifyError::UnusableKey);
         };
         let Some(Value::Array(listed)) = set.remove("keys") else {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         };
         if listed.len() > limits.most_keys() {
-            return Err(Refused::UnusableKey);
+            return Err(VerifyError::UnusableKey);
         }
         let (kept, others): (Vec<Value>, Vec<Value>) = listed.into_iter().partition(|key| {
             key.get(ENDORSEMENTS)
@@ -242,10 +244,11 @@ impl BotFramework {
     /// [`rules`](Self::rules) for the bot `app_id` ask, at the time `clock`
     /// tells once the signature holds.
     ///
-    /// The proof is `Presented`. Its id is written as every ID token's is,
-    /// but it is no delivery's id: the Bot Connector sends one token with
-    /// every activity while it lasts, about an hour, so
-    /// [`IdToken::once`] would refuse every activity after the first. One
+    /// Its [`id`](IdToken::id) is written as every ID token's is, but it is
+    /// no delivery's id: the Bot Connector sends one token with every
+    /// activity while it lasts, about an hour, so taking it once, as
+    /// [`Verified::once`](crate::Verified::once) takes a delivery, would
+    /// refuse every activity after the first. One
     /// the Connector sends again is told by the activity's own `id`. That
     /// refuses no replay: nothing signs the body, so whoever has seen the
     /// token writes any `id` they like for as long as it lasts.
@@ -254,9 +257,9 @@ impl BotFramework {
     ///
     /// # Errors
     ///
-    /// [`Refused::Missing`] or [`Refused::Repeated`] where the delivery
+    /// [`VerifyError::Missing`] or [`VerifyError::Repeated`] where the delivery
     /// carries no `Authorization` or more than one,
-    /// [`Refused::Malformed`] where it carries no bearer token, and then as
+    /// [`VerifyError::Malformed`] where it carries no bearer token, and then as
     /// [`Rules::check`] refuses the token.
     pub fn verify(
         self,
@@ -265,7 +268,7 @@ impl BotFramework {
         app_id: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+    ) -> impl Future<Output = Result<IdToken, VerifyError>> + Send {
         self.vouched(verifier, headers, app_id, keys, clock)
     }
 
@@ -278,10 +281,10 @@ impl BotFramework {
         app_id: &str,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> Result<IdToken, Refused> {
+    ) -> Result<IdToken, VerifyError> {
         let token = bearer(headers)?;
         let rules = self.rules(app_id);
-        rules.check(verifier, token.expose(), keys, clock).await
+        Ok(rules.check(verifier, token.expose(), keys, clock).await?)
     }
 }
 

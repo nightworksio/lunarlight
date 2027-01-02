@@ -1,7 +1,7 @@
 // A forge's API, what is asked of it beside its repositories, and what a repository is asked to
 // make.
 
-import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import {
     Base,
     Credential,
@@ -11,9 +11,11 @@ import {
     httpRequest,
     isSegmentValue,
 } from '@nightworksio/lunarlight-http';
+import type { PrivateKey } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
+    type App,
     type Finding,
     type InstallationToken,
     type Installed,
@@ -35,6 +37,7 @@ import {
 } from './forge.ts';
 import type { Create } from './flow.ts';
 import { apiAt } from './hosts.ts';
+import { Minting } from './minted.ts';
 import { type Now, Renewing, type Tokens } from './tokens.ts';
 import { MOST_GITLAB_NAMES, MOST_NUMBER, MOST_PATH, escaped } from './names.ts';
 import { type Owner, organization, user } from './owner.ts';
@@ -195,8 +198,6 @@ export class Api {
 
     /**
      * Whether the token its requests carry is a CI job's.
-     *
-     * @internal
      */
     jobToken(): boolean {
         return this.#token?.job === true;
@@ -298,8 +299,9 @@ export class Api {
      * `group/subgroup`, written as one segment, as GitLab names a group by its path.
      *
      * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
-     *   holds a `/`, or on GitLab where it holds a name that is empty, `.` or `..`, or more names
-     *   than a group's path, one fewer than {@link MOST_GITLAB_NAMES}
+     *   holds a character no login of the forge has, as {@link Api.user} says, or on GitLab where it
+     *   holds a name that is empty, `.` or `..`, or more names than a group's path, one fewer than
+     *   {@link MOST_GITLAB_NAMES}
      */
     organization(login: string): Owner {
         return organization(this, login);
@@ -308,11 +310,33 @@ export class Api {
     /**
      * The user `login` names.
      *
+     * A login is written into searches as well as paths, where a space or a `:` would begin another
+     * term and ask for more than the owner's. So one is taken only in the characters its forge names
+     * accounts by: ASCII letters and digits, `-` and `_`, and on GitHub an app's `[bot]` at the end;
+     * on GitLab `.` as well; and on Forgejo `.`, and the `@`, `:` and letters past ASCII of an
+     * account federated from another server, such as `@ana@example.com`.
+     *
      * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
-     *   holds a `/`
+     *   holds a character no login of the forge has
      */
     user(login: string): Owner {
         return user(this, login);
+    }
+
+    /**
+     * How the tokens of the installation `installed` names are made, of the app `app` whose private
+     * key is `key`: each reaches all the installation does until it is narrowed.
+     *
+     * {@link Minting.through} makes the source of tokens that {@link Api.renewing} takes. A token
+     * this API carries is not used.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have no apps; `empty` where
+     *   the app's issuer is empty; `unsigned` where the key is none RS256 takes; `bad_url` where the
+     *   host of the API is not one a secret is bound to; and as {@link Api.installation} refuses
+     *   `installed`
+     */
+    minting(app: App, key: PrivateKey, installed: Installed): Minting {
+        return Minting.of(this, app, key, installed);
     }
 
     /**
@@ -387,8 +411,6 @@ export class Api {
      * the forge led to is held as it was given, its signed query a secret; one written here is
      * plain. It is made through http's `httpRequest`, so an agent that cannot be written as one
      * header, which would end the header and add another, is a `HeaderError`.
-     *
-     * @internal
      */
     request(
         method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -493,7 +515,7 @@ export class NewIssue {
 
 /** A pull request to open. */
 export class NewPull {
-    /** @internal */
+    /** What is asked for, as the pull requests' family sends it. */
     readonly asked: {
         readonly title: string;
         readonly head: string;

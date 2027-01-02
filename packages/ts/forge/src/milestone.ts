@@ -42,6 +42,9 @@ interface MilestoneFields {
     readonly closed: Moment | undefined;
 }
 
+/** What reads a time a forge writes, where it writes one. */
+type When = (written: string | undefined) => Moment | undefined;
+
 /** A milestone, as any of the forges describes it. */
 export class Milestone {
     readonly #of: MilestoneFields;
@@ -51,19 +54,18 @@ export class Milestone {
     }
 
     /**
-     * The milestone `node` describes, as `forge` writes one.
-     *
-     * @internal
+     * The milestone `node` describes, as `forge` writes one, GitLab's times read by `when`, as its
+     * webhooks write a time another way than its API does.
      */
-    static read(forge: Forge, node: Node): Milestone {
-        return new Milestone(forge === 'gitlab' ? labMilestone(node) : hubMilestone(forge, node));
+    static read(forge: Forge, node: Node, when: When = atAny): Milestone {
+        return new Milestone(
+            forge === 'gitlab' ? labMilestone(node, when) : hubMilestone(forge, node),
+        );
     }
 
     /**
      * The milestones one page of `forge`'s lists, and how many: a listing's reader of its pages,
      * which it is handed alone.
-     *
-     * @internal
      */
     static readonly page: (forge: Forge, body: string) => Page<Milestone> = (forge, body) => {
         const listed = items(root(body));
@@ -188,8 +190,8 @@ function hubMilestone(forge: Forge, node: Node): MilestoneFields {
     };
 }
 
-/** A milestone, as GitLab describes it. */
-function labMilestone(node: Node): MilestoneFields {
+/** A milestone, as GitLab describes it, its times read by `when`. */
+function labMilestone(node: Node, when: When): MilestoneFields {
     const found = members(node);
     const read = {
         id: number(found, 'id'),
@@ -216,8 +218,8 @@ function labMilestone(node: Node): MilestoneFields {
         openIssues: undefined,
         closedIssues: undefined,
         url: read.url,
-        created: atAny(read.created),
-        updated: atAny(read.updated),
+        created: when(read.created),
+        updated: when(read.updated),
         closed: undefined,
     };
 }
@@ -241,8 +243,6 @@ function opened(said: string, open: string): State {
  * The day `written` writes, as `YYYY-MM-DD` alone, of a month that has it.
  *
  * @throws {ForgeError} `malformed` where it writes no day that way
- *
- * @internal
  */
 export function day(written: string): string {
     const parts = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(written);

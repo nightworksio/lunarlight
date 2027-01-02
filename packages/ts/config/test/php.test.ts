@@ -112,9 +112,9 @@ describe('a PHP file', () => {
     });
 
     test('is refused for each reason with a name, and says what is wrong', () => {
-        const reasons: [string, PhpReason][] = [
+        const reasons: [string, PhpReason | 'too_deep'][] = [
             ['<?php return [;', 'php'],
-            [`<?php return ${'['.repeat(PHP_MOST_DEPTH + 1)}`, 'php_too_deep'],
+            [`<?php return ${'['.repeat(PHP_MOST_DEPTH + 1)}`, 'too_deep'],
             ['<?php return 1;', 'php_no_array'],
         ];
         const said = reasons.map(([written]) => {
@@ -129,7 +129,11 @@ describe('a PHP file', () => {
         });
         expect(said).toEqual([
             ['php', 'php', 'line 1, column 15: the file is not PHP as it is read here'],
-            ['php_too_deep', 'php', 'line 1, column 94: arrays are nested too deep'],
+            [
+                'too_deep',
+                'too_deep',
+                'line 1, column 94: the file is nested more than 80 levels deep',
+            ],
             ['php_no_array', 'php', 'line 1, column 14: the file returns no array written in it'],
         ]);
         expect(tables('config')['PHP']).toEqual({ depth: PHP_MOST_DEPTH });
@@ -184,7 +188,7 @@ describe('a PHP file', () => {
         const [kind, at, about] = refusal("<?php return ['a' => 'b'];", (file) => {
             file.put(path, text('v'));
         });
-        expect([kind, at, about?.length]).toEqual(['php_too_deep', undefined, 100_000]);
+        expect([kind, at, about?.length]).toEqual(['too_deep', undefined, 100_000]);
     });
 
     test('refuses a value far past the depth before anything is written', () => {
@@ -205,10 +209,10 @@ describe('a PHP file', () => {
             }),
         ];
         expect(refusals).toEqual([
-            ['php_too_deep', undefined, ['a']],
-            ['php_too_deep', undefined, ['c']],
-            ['php_too_deep', undefined, ['c']],
-            ['php_too_deep', undefined, ['c']],
+            ['too_deep', undefined, ['a']],
+            ['too_deep', undefined, ['c']],
+            ['too_deep', undefined, ['c']],
+            ['too_deep', undefined, ['c']],
         ]);
     });
 
@@ -223,7 +227,7 @@ describe('a PHP file', () => {
         const past = refusal(start, (php) => {
             php.put([...deepest, 'k'], text('v'));
         });
-        expect(past[0]).toBe('php_too_deep');
+        expect(past[0]).toBe('too_deep');
         // A key inserted is a step of the path, and an empty array is as deep as any other.
         const value = nested(PHP_MOST_DEPTH - 2, array());
         Php.read(start).insert([], 'k', value);
@@ -235,8 +239,8 @@ describe('a PHP file', () => {
             php.set([], nested(PHP_MOST_DEPTH + 1, text('v')));
         });
         expect([deeper, own]).toEqual([
-            ['php_too_deep', undefined, ['k']],
-            ['php_too_deep', undefined, undefined],
+            ['too_deep', undefined, ['k']],
+            ['too_deep', undefined, undefined],
         ]);
     });
 
@@ -329,6 +333,29 @@ describe('a PHP file', () => {
         expect(set('php', written, ['', 'e', 'f'], 'g')).toBe(
             "<?php return ['' => ['a' => 'b', 'e' => ['f' => 'g']], 'c' => [], 'd' => f()];",
         );
+    });
+
+    test('is indented as its first element on a line of its own', () => {
+        const unit = (file: string): string => new Layout(file).style(readArray(file)).unit;
+        expect(unit('<?php return [\n  1,\n      2,\n];')).toBe('  ');
+        // A blank line before it, and a comment.
+        expect(unit('<?php return [\n\n  1,\n];')).toBe('  ');
+        expect(unit('<?php return [\n  /* a */ 1,\n];')).toBe('  ');
+        // The array's elements are not on lines of their own.
+        expect(unit('<?php return [1,\n  2];')).toBe('    ');
+        // A comma heads the line, not the element.
+        expect(unit('<?php return [\n1\n  , 2,\n];')).toBe('    ');
+        // Past the indent of the array's own line.
+        expect(unit("<?php return [1,\n    'a' => [\n        'b',\n    ]];")).toBe('    ');
+    });
+
+    test('is edited with many elements on one line by reading the line once', () => {
+        // Each element on a line shared by many, under a long indent: read back over for each
+        // element, this is some 10^11 characters of work.
+        const indent = ' '.repeat(400_000);
+        const file = Php.read(`<?php return [\n${indent}${'1,'.repeat(300_000)}];`);
+        file.set(['0'], text('x'));
+        expect(file.text).toBe(`<?php return [\n${indent}'x',${'1,'.repeat(299_999)}];`);
     });
 });
 

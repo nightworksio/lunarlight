@@ -8,9 +8,15 @@
 // long as the process runs where none does. However many there are, none is let go before its
 // time: a value forgotten to save memory is a value that is written. Past a count the caller
 // chose, that is said once instead.
+//
+// How they are held is set before there are any, and is settled from then on: a margin or a clock
+// changed later would change what whoever else holds them has let go.
 
-import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
-import type { Clock } from '@nightworksio/lunarlight-clock';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
+import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
@@ -37,6 +43,10 @@ type Crowded = 'not' | 'unsaid' | 'said';
 
 /**
  * Every value learned while the process runs.
+ *
+ * How they are held is set by {@link Learned.timed}, {@link Learned.margin}, {@link Learned.retained},
+ * {@link Learned.crowdedPast} and {@link Learned.spelled}, until the first value is learned or
+ * anything but {@link Learned.many} is asked of them. From then on each of those is a `TypeError`.
  *
  * Nothing about it shows a value: what it holds is in fields of its own, which no inspection and no
  * JSON reaches.
@@ -67,7 +77,9 @@ export class Learned {
     #margin: number = Learned.MARGIN * 1000;
     #retained: number = Learned.RETAINED * 1000;
     #spelled = false;
-    #clock: Clock | undefined;
+    #clock: Clock | undefined = systemClock;
+    /** Whether how the values are held may no longer be set. */
+    #settled = false;
     /**
      * Each value held, by the value, in the order it was first held. Many may be held, and one is
      * looked for each time one is learned.
@@ -83,8 +95,9 @@ export class Learned {
      * Values learned for a redactor of `rules`, none of them yet, each left alone where it is
      * shorter than `shortest` characters: a short value stands for every place its characters are.
      *
-     * It lets go of no value until it is given a clock, and takes {@link Learned.MANY_VALUES} values
-     * for many.
+     * It lets go of a value by the host's clock unless it is given another, or none by
+     * {@link Learned.forGood}, and takes {@link Learned.MANY_VALUES} values for many: a value that
+     * can no longer be valid is let go in every language unless the caller says otherwise.
      *
      * @throws RangeError where `shortest` is not a whole number above 0.
      */
@@ -97,21 +110,52 @@ export class Learned {
      * The same, letting go by `clock` of a value once it can no longer be valid: {@link MARGIN}
      * after its expiry where it has one, and {@link RETAINED} after it was last sent where it was
      * only sent.
+     *
+     * A clock that tells an Invalid Date, or a time past the last a timestamp of the Rust crate
+     * holds, tells none: no value is let go by it, and one sent then is held for as long as the
+     * process runs, as nothing says when that was.
+     *
+     * @throws TypeError where how the values are held is settled.
      */
     timed(clock: Clock): this {
+        this.#set();
         this.#clock = clock;
         return this;
     }
 
-    /** The same, holding a value `seconds` past its expiry. */
-    margin(seconds: number): this {
-        this.#margin = seconds * 1000;
+    /**
+     * The same without a clock, so no value is let go, whenever it expires.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
+    forGood(): this {
+        this.#set();
+        this.#clock = undefined;
         return this;
     }
 
-    /** The same, holding a value that was only sent for `seconds` after it was last sent. */
+    /**
+     * The same, holding a value `seconds` past its expiry.
+     *
+     * @throws RangeError where `seconds` is no length of time: below none, no number, or past what
+     * the Rust crate's duration holds.
+     * @throws TypeError where how the values are held is settled.
+     */
+    margin(seconds: number): this {
+        this.#set();
+        this.#margin = lasting(seconds);
+        return this;
+    }
+
+    /**
+     * The same, holding a value that was only sent for `seconds` after it was last sent.
+     *
+     * @throws RangeError where `seconds` is no length of time, as {@link Learned.margin} has it.
+     * @throws TypeError where how the values are held is settled.
+     */
     retained(seconds: number): this {
-        this.#retained = seconds * 1000;
+        this.#set();
+        this.#retained = lasting(seconds);
         return this;
     }
 
@@ -119,16 +163,22 @@ export class Learned {
      * The same, taking `many` values for many.
      *
      * @throws RangeError where `many` is not a whole number above 0.
+     * @throws TypeError where how the values are held is settled.
      */
     crowdedPast(many: number): this {
+        this.#set();
         this.#many = counted(many, 'how many are many');
         return this;
     }
 
-    /** The same, removing each value in every spelling as well as as it is. */
+    /**
+     * The same, removing each value in every spelling as well as as it is.
+     *
+     * @throws TypeError where how the values are held is settled.
+     */
     spelled(): this {
+        this.#set();
         this.#spelled = true;
-        this.#built = undefined;
         return this;
     }
 
@@ -137,6 +187,12 @@ export class Learned {
      * its own as well: a key's lines are written one at a time as often as whole. A secret that
      * carries when it expires is held as {@link Learned.keepUntil} holds it, until it can no longer
      * be valid.
+     *
+     * Every line of at least the shortest length is held, whatever it reads as. A secret that is a
+     * whole document, such as a service account's JSON, makes each of its lines a known value, among
+     * them lines such as `"type": "service_account",` that are no secret, and those are removed from
+     * every text from then on. A caller that keeps such a document keeps the values in it, the
+     * private key among them, rather than the document.
      */
     keep(secret: Secret): void {
         this.#prune();
@@ -188,7 +244,8 @@ export class Learned {
     /**
      * How many values are many: {@link Learned.MANY_VALUES}, or what {@link Learned.crowdedPast} set. A
      * caller that reads its own count of what it handed over warns as it nears this, before
-     * {@link Learned.crowded} says it is past.
+     * {@link Learned.crowded} says it is past. It settles nothing, as it asks of how the values are
+     * held alone.
      */
     many(): number {
         return this.#many;
@@ -229,8 +286,24 @@ export class Learned {
         return new Gate(this.#known());
     }
 
+    /** Refuses to set how the values are held where that is settled. */
+    #set(): void {
+        if (this.#settled) {
+            throw new TypeError('how the values are held is set before the first is learned');
+        }
+    }
+
+    /**
+     * The time in milliseconds, none where there is no clock, and `NaN` where the clock tells no time
+     * there is. The first there is stands for none too, as the crate's clock has no other way to say
+     * it.
+     */
     #now(): number | undefined {
-        return this.#clock?.now().getTime();
+        const now = this.#clock?.now().getTime();
+        return now === undefined ||
+            (now > EARLIEST_TIMESTAMP_MILLIS && now <= LATEST_TIMESTAMP_MILLIS)
+            ? now
+            : Number.NaN;
     }
 
     /**
@@ -283,10 +356,14 @@ export class Learned {
      * Every value held until a time already past let go, where there is a clock: a value is held
      * through its time. Until the earliest time a value is held to has passed, nothing is let go,
      * and the redactor made stays.
+     *
+     * Everything that learns a value or asks of those held begins with it, so how they are held is
+     * settled here.
      */
     #prune(): void {
+        this.#settled = true;
         const now = this.#now();
-        if (now === undefined || this.#next >= now) {
+        if (now === undefined || Number.isNaN(now) || this.#next >= now) {
             return;
         }
         this.#built = undefined;
@@ -321,6 +398,20 @@ function counted(count: number, what: string): number {
         throw new RangeError(`${what} is a whole number above 0, and ${String(count)} is none`);
     }
     return count;
+}
+
+/**
+ * `seconds` in milliseconds, where they are a length of time: a margin below none would let a value go
+ * before it expires.
+ */
+function lasting(seconds: number): number {
+    // What a duration of the Rust crate holds: 64 bits of whole seconds.
+    if (!(seconds >= 0 && seconds < 2 ** 64)) {
+        throw new RangeError(
+            'the seconds are no duration: not a number, below none, or past what one holds',
+        );
+    }
+    return seconds * 1000;
 }
 
 /** The later of two times in milliseconds, where either is one. */

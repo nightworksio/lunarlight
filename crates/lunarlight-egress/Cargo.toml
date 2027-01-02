@@ -8,9 +8,11 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["ssrf", "egress", "security", "http", "policy"]
+categories = ["security", "network-programming"]
 
 [features]
-# `Inward` and a tunnel's `Refused` convert into a
+# `InwardError` and a tunnel's `TunnelError` convert into a
 # `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model. `NoTimeout` is
 # `lunarlight-clock`'s, and converts with `lunarlight-problem`'s `clock`.
@@ -20,8 +22,12 @@ problem = ["dep:lunarlight-problem"]
 # The timeout a connection and a request are each held to.
 lunarlight-clock.workspace = true
 # A pin is written in lower-case hexadecimal, and read back only so.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
+# The faults a host's name is refused for, which every component holds a
+# name to.
+lunarlight-idna.workspace = true
 # An A-label on a list read through UTS #46, as the clients read it.
 # Addresses read, and judged by IANA's registries of special-purpose
 # addresses and by what an IPv6 address carries.
@@ -41,6 +47,8 @@ lunarlight-socket.workspace = true
 # A URL read as a browser and every client read it, so what is judged is
 # where the request goes.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Every vector answered, the fakes of both ports a policy stands between,
@@ -52,6 +60,9 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

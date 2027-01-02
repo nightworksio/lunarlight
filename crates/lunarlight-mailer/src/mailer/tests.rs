@@ -16,7 +16,7 @@ fn at(domain: &str) -> Result<Mailer<Kept, (), ()>, MailError> {
 }
 
 /// A mailer whose random bytes are those of `seed`, without end.
-fn seeded(seed: u64) -> Mailer<Kept, lunarlight_testkit::FakeClock, FakeRandom> {
+fn seeded(seed: u64) -> Mailer<Kept, lunarlight_testkit::StoppedClock, FakeRandom> {
     let from = Mailbox::parse(FROM).unwrap();
     Mailer::new(
         from,

@@ -21,9 +21,9 @@ uses any other is refused by its name and its place, never read in part:
   as the 2020-12 dialect reads them by default: as words about a value
   that assert nothing; and `format` as an assertion where a caller asks
   for the format-assertion vocabulary (`Schema::asserting_formats`),
-  each of the `FORMATS` read as its RFC writes it, three of them asked
-  of a text without a schema too, by `is_date_time`, `is_uri` and
-  `is_uri_reference`;
+  each of the `FORMATS` read as its RFC writes it, a moment by
+  `calendar`'s grammar and a reference by `http`'s, which a reader of a
+  text without a schema asks;
 - `pattern` and `patternProperties` in the part of ECMA-262's regular
   expressions that every language reads alike, searched for in linear
   time by one machine, written here and in the TypeScript package
@@ -51,9 +51,14 @@ forever, is refused as a cycle.
   tagged and untagged unions, aliases, lists, tuples, maps and closed
   sets of values, with a field that may be left out told apart from one
   that may be null.
+- `Schema::read_marking` takes a keyword of the caller's that marks a
+  secret, such as `x-secret`, and the model has what is so marked as a
+  `Type::Secret`, for a generator to keep out of what is printed.
 - `compare` tells what changed between two models, and for each
   `Change` whether it breaks a client that reads values of that type,
   one that writes them, or both.
+  The options of an untagged union are matched by the key each has of its
+  own, where every one has, so that an option added is an addition.
 
 Numbers are read as they are written, in decimal and not through a
 double, so `0.1` is a multiple of `0.01` and `1e400` is greater than
@@ -65,6 +70,11 @@ document, how many documents and schemas there are, how many
 instructions a pattern compiles to, how deep a check nests, and how much
 work one check does. An `Error` names its kind, the document and the
 place in it, and never quotes a value of the document checked.
+
+A limit passed is `too_large`, `too_deep` or `too_much`, with the `Bound` it
+is and what it is set to, and `Kind::is_bound` tells it from a fault. A text
+the JSON reader refuses keeps the reader's own kind, its line and its byte;
+the reader's bytes and depth are this crate's bounds.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

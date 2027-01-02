@@ -213,9 +213,11 @@ fn an_error_a_server_answers_with_is_passed_over_in_its_crate_alone() {
         &scratch.workspace(vec![scratch.package("core"), scratch.package("moth")]),
     )
     .expect("every file is read");
+    // `Refusal` is no name of an error in `core`, which another rule says.
     assert_eq!(
         found
             .iter()
+            .filter(|finding| finding.rule == Rule::Answered)
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
         [

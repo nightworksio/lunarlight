@@ -33,13 +33,13 @@ pub(crate) const fn explained_method_not_allowed_todo() -> Sentence<'static> {
 /// The request is one a browser or a program sent to a web application.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_parameter_what() -> Sentence<'static> {
-    Sentence::plain("moth.explained.parameter.what", "A value in the request's path does not decode to text.")
+    Sentence::plain("moth.explained.parameter.what", "A value in the request's path does not decode to text, or holds a control character.")
 }
 
 /// The request is one a browser or a program sent to a web application.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_parameter_todo() -> Sentence<'static> {
-    Sentence::plain("moth.explained.parameter.todo", "Write each value of the path in UTF-8, with each `%` the start of an escape.")
+    Sentence::plain("moth.explained.parameter.todo", "Write each value of the path in UTF-8, with each `%` the start of an escape, and no control character.")
 }
 
 /// The query is what follows the question mark in an address.
@@ -186,18 +186,6 @@ pub(crate) const fn explained_unwritten_todo() -> Sentence<'static> {
     Sentence::plain("moth.explained.unwritten.todo", "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON.")
 }
 
-/// A webhook is where another service, the vendor, delivers its events, each signed.
-#[cfg(all(feature = "problem", feature = "webhook"))]
-pub(crate) const fn explained_unverified_what() -> Sentence<'static> {
-    Sentence::plain("moth.explained.unverified.what", "A webhook delivery was refused.")
-}
-
-/// A webhook is where another service, the vendor, delivers its events, each signed.
-#[cfg(all(feature = "problem", feature = "webhook"))]
-pub(crate) const fn explained_unverified_todo() -> Sentence<'static> {
-    Sentence::plain("moth.explained.unverified.todo", "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries.")
-}
-
 /// A handler is a part of the application that answers a request, and an extractor what hands it a value.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unwired_what() -> Sentence<'static> {
@@ -292,4 +280,22 @@ pub(crate) const fn explained_limit_unkept_what() -> Sentence<'static> {
 #[cfg(all(feature = "problem", feature = "limit"))]
 pub(crate) const fn explained_limit_unkept_todo() -> Sentence<'static> {
     Sentence::plain("moth.explained.limit_unkept.todo", "Send it again later; if it goes on, have whoever runs the application check the store of its rate limits.")
+}
+
+/// The value is one a request names, such as a file's name. A path is the place of a file or the name of a key.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_what() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.what", "A value cannot stand in a path as one name.")
+}
+
+/// The value is one a request names, such as a file's name.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_means() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.means", "Nothing was looked up or written by it.")
+}
+
+/// It is how a name is written that can stand in a path.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_segment_todo() -> Sentence<'static> {
+    Sentence::plain("moth.explained.segment.todo", "Give a name that is not empty, holds no slash, no backslash and no control character, and is more than dots.")
 }

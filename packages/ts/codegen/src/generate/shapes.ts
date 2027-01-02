@@ -7,7 +7,7 @@
 // their tag only where each says every member it has, so a shape is written without the ones the
 // schema leaves open.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { append, lower } from '@nightworksio/lunarlight-shared';
 
 import { type File } from './file.ts';
 import { lines as linesOf } from '../writer.ts';
@@ -119,7 +119,10 @@ class Shape {
         const all = [...lines];
         for (const field of fields) {
             if (field.doc !== undefined) {
-                all.push(...linesOf(field.doc).map((line) => `// ${line}`));
+                append(
+                    all,
+                    linesOf(field.doc).map((line) => `// ${line}`),
+                );
             }
             const optional = field.required ? '' : '?';
             all.push(`${key(field.json)}${optional}: ${union(this.#parts(field.type))},`);

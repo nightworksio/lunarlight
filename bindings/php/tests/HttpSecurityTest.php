@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Http\Base;
 use Lunarlight\Http\Csp;
 use Lunarlight\Http\CspDirective;
 use Lunarlight\Http\CspSource;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\Nonce;
+use Lunarlight\Http\Plain;
 use Lunarlight\Http\Quota;
 use Lunarlight\Http\Retirement;
 use Lunarlight\Http\RetirementError;
@@ -29,6 +31,21 @@ use ValueError;
  */
 final class HttpSecurityTest extends TestCase
 {
+    /** What the crate says of a name its grammar does not hold. */
+    private const string NAME_REFUSED = 'the name is empty or holds a character its header has no place for';
+
+    public function testAFeatureOfItsOwnOriginNeedsNoHosts(): void
+    {
+        $headers = SecurityHeaders::strict()
+            ->allowingOwnOrigin('payment')
+            ->allowingOwnOrigin('geolocation', [HostName::of('Maps.Example')]);
+
+        self::assertContains(
+            ['permissions-policy', 'payment=(self), geolocation=(self "https://maps.example")'],
+            $headers->write(true),
+        );
+    }
+
     public function testAChangeAnswersANewOne(): void
     {
         $policy = Csp::none()->set(CspDirective::ImgSrc, [CspSource::data()]);
@@ -84,6 +101,61 @@ final class HttpSecurityTest extends TestCase
             static fn(): mixed => CspSource::sha256(hash('sha256', 'a')),
             ValueError::class,
             'a SHA-256 digest is 32 bytes',
+        ];
+        yield 'a SHA-384 digest in hexadecimal' => [
+            static fn(): mixed => CspSource::sha384(hash('sha384', 'a')),
+            ValueError::class,
+            'a SHA-384 digest is 48 bytes',
+        ];
+        yield 'a SHA-512 digest of SHA-384' => [
+            static fn(): mixed => CspSource::sha512(hash('sha384', 'a', true)),
+            ValueError::class,
+            'a SHA-512 digest is 64 bytes',
+        ];
+        yield 'a Trusted Types policy that is no string' => [
+            // @phpstan-ignore argument.type (a number in place of a name, on purpose, to be refused)
+            static fn(): mixed => Csp::none()->trustedTypes([1]),
+            TypeError::class,
+            'each name is a string',
+        ];
+        yield 'a Trusted Types policy in quotes' => [
+            static fn(): mixed => Csp::none()->trustedTypes(["'none'"]),
+            ValueError::class,
+            self::NAME_REFUSED,
+        ];
+        yield 'a report group in capitals' => [
+            static fn(): mixed => Csp::none()->reportTo('CSP'),
+            ValueError::class,
+            self::NAME_REFUSED,
+        ];
+        yield 'a feature no one may use, in capitals' => [
+            static fn(): mixed => SecurityHeaders::strict()->allowingNobody('Camera'),
+            ValueError::class,
+            self::NAME_REFUSED,
+        ];
+        yield 'a feature of its own origin, in capitals' => [
+            static fn(): mixed => SecurityHeaders::strict()->allowingOwnOrigin('Camera'),
+            ValueError::class,
+            self::NAME_REFUSED,
+        ];
+        yield 'a feature anyone may use, in capitals' => [
+            static fn(): mixed => SecurityHeaders::strict()->allowingAnyone('Camera'),
+            ValueError::class,
+            self::NAME_REFUSED,
+        ];
+        yield 'a host of a feature that is none' => [
+            // @phpstan-ignore argument.type (a text in place of a host, on purpose, to be refused)
+            static fn(): mixed => SecurityHeaders::strict()->allowingOwnOrigin('camera', ['a.example']),
+            TypeError::class,
+            'each host is a Lunarlight\Http\HostName',
+        ];
+        yield 'a reporting group with a space' => [
+            static fn(): mixed => SecurityHeaders::strict()->reportingTo(
+                'a b',
+                Base::endpoint('https://r.example/', Plain::Refused),
+            ),
+            ValueError::class,
+            self::NAME_REFUSED,
         ];
         yield 'a port that is none' => [
             static fn(): mixed => CspSource::host(HostName::of('a.example'), 65_536),

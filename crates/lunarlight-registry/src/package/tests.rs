@@ -1,6 +1,6 @@
 use lunarlight_secret::Secret;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{done, header, response, sent};
+use lunarlight_withheld::Quoted;
 use serde_json::json;
 
 use super::*;

@@ -16,11 +16,11 @@ use std::num::NonZeroU128;
 /// schema written for a real value ever asks of them, and every sum of an
 /// exponent and a count of digits stays within what a double holds
 /// exactly, so the TypeScript package counts the same.
-const FURTHEST: i64 = 1_000_000_000_000_000;
+const MOST_EXPONENT: i64 = 1_000_000_000_000_000;
 
 /// The most significant digits a `multipleOf` is divided by: what a
 /// remainder is worked out within, exactly, in 128 bits.
-pub(crate) const DIVISOR_DIGITS: usize = 18;
+pub(crate) const MOST_DIVISOR_DIGITS: usize = 18;
 
 /// A number: `digits` times ten to the `exponent`, negative or not.
 ///
@@ -64,7 +64,7 @@ impl Decimal {
                 exponent = exponent
                     .saturating_mul(10)
                     .saturating_add(i64::from(digit.wrapping_sub(b'0')))
-                    .min(FURTHEST);
+                    .min(MOST_EXPONENT);
             }
             if below {
                 exponent = exponent.saturating_neg();
@@ -95,7 +95,7 @@ impl Decimal {
         Self {
             negative,
             digits,
-            exponent: exponent.clamp(FURTHEST.saturating_neg(), FURTHEST),
+            exponent: exponent.clamp(MOST_EXPONENT.saturating_neg(), MOST_EXPONENT),
         }
     }
 
@@ -127,6 +127,12 @@ impl Decimal {
     /// How many significant digits it has.
     pub(crate) fn precision(&self) -> usize {
         self.digits.len()
+    }
+
+    /// The work of comparing it or dividing it: its significant digits,
+    /// each of which either reads, and one for zero, which has none.
+    pub(crate) fn cost(&self) -> u64 {
+        u64::try_from(self.precision()).unwrap_or(u64::MAX).max(1)
     }
 
     /// The whole number it is, where it is one and not below zero, held at
@@ -177,7 +183,7 @@ impl Decimal {
     }
 
     /// Whether it is `divisor` times a whole number. `divisor` is above
-    /// zero and has at most [`DIVISOR_DIGITS`] significant digits.
+    /// zero and has at most [`MOST_DIVISOR_DIGITS`] significant digits.
     ///
     /// With this as `a` times ten to the `p`, and `divisor` as `b` times ten
     /// to the `q`, each with no zero after its last digit: where `p` is

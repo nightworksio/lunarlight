@@ -142,15 +142,15 @@ namespace Lunarlight\Gateway\Discord {
         public readonly ?string $url;
 
         /**
-         * The session `session_id`, whose last sequence number is `sequence`, to be resumed at `url`,
+         * The session `sessionId`, whose last sequence number is `sequence`, to be resumed at `url`,
          * or at the gateway where it is null.
          *
-         * @throws ValueError where `sequence` is below 0 or `session_id` is not UTF-8
+         * @throws ValueError where `sequence` is below 0 or `sessionId` is not UTF-8
          * @throws GatewayError of `bad_url` where `url` is not a `wss` URL with a host and no login
          */
         public function __construct(
             #[SensitiveParameter]
-            Secret $session_id,
+            Secret $sessionId,
             int $sequence,
             ?string $url = null,
         ) {

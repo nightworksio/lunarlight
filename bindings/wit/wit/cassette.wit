@@ -34,7 +34,17 @@ interface cassette {
 
   variant outcome { response(held-response), failure(unanswered) }
 
-  record exchange { request: held-request, outcome: outcome, latency-ms: option<u64> }
+  /// Why no connection was made.
+  enum unconnected { timed-out, untrusted, other }
+
+  record exchange {
+    request: held-request,
+    outcome: outcome,
+    /// Why no connection was made, where that is how the request went
+    /// unanswered and the cassette says.
+    unconnected: option<unconnected>,
+    latency-ms: option<u64>,
+  }
 
   record exchanges { recorded-at: option<string>, exchanges: list<exchange> }
 
@@ -74,6 +84,9 @@ interface cassette {
     renumbering: option<renumbering>,
     /// The response headers kept beside those that ship.
     keeping: list<string>,
+    /// The headers whose values are kept as they are, though their names say
+    /// they carry a credential.
+    showing: list<string>,
     /// The longest body kept, in bytes.
     at-most: option<u32>,
   }
@@ -102,6 +115,9 @@ interface cassette {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     not-json, too-long, version,
     /// The name it most likely meant, where one of the format is misspelt.
     invalid(option<string>),
@@ -138,7 +154,7 @@ interface cassette {
   resource cassette {
     /// The text of a file, read within `bytes`, or the reader's own limit.
     read: static func(text: string, bytes: option<u32>) -> result<cassette, failure>;
-    exchanges: func() -> exchanges;
+    exchanges: func() -> result<exchanges, failure>;
 
     /// The text of its file.
     written: func() -> result<string, failure>;

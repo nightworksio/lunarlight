@@ -1,5 +1,6 @@
 //! The error index: every code a project declares, as a file and as a page,
-//! and the check that no published code is removed or reused.
+//! and the check that no published code is removed, reused, moved or
+//! answered otherwise.
 //!
 //! The file is JSON, committed beside the code. It is what the next version of
 //! the registry is checked against, so a code cannot quietly leave it or come
@@ -34,7 +35,7 @@ use crate::code::{Declaration, FAILURE, Severity, exits_with, explained, means_s
 
 mod refused;
 
-pub use refused::{Refusal, Refused};
+pub use refused::{IndexError, Refusal};
 
 /// The version of the file's format. A change that a reader of the file would
 /// have to know about raises it.
@@ -58,6 +59,7 @@ pub struct Index {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
+#[non_exhaustive]
 pub struct Entry {
     /// The code.
     pub code: String,
@@ -129,6 +131,14 @@ impl Entry {
         let number = self.code.strip_prefix(family).unwrap_or_default();
         (family, number.parse().unwrap_or_default())
     }
+
+    /// Whether its `type` ends in `#` and its code in lower case, the anchor
+    /// of its heading on the page, as a declared code's does.
+    fn anchored(&self) -> bool {
+        self.uri
+            .strip_suffix(&self.code.to_ascii_lowercase())
+            .is_some_and(|index| index.ends_with('#'))
+    }
 }
 
 impl From<&Declaration> for Entry {
@@ -178,9 +188,11 @@ impl Index {
     ///
     /// # Errors
     ///
-    /// Every way it may not: a published code that is removed, a code that
-    /// was given to another problem, and one that explains nothing.
-    pub fn after(self, published: &Self) -> Result<Self, Refused> {
+    /// Every way it may not: a published code that is removed, revived,
+    /// moved to another `type`, answered with another status or given to
+    /// another problem; a code declared twice; one that explains nothing;
+    /// and one whose `type` does not point at its heading on the page.
+    pub fn after(self, published: &Self) -> Result<Self, IndexError> {
         let mut refusals = Vec::new();
         for (at, entry) in self.codes.iter().enumerate() {
             if !explained(&entry.code, entry.status, &entry.title, &entry.docs)
@@ -195,12 +207,15 @@ impl Index {
             if before.any(|other| other.code.eq_ignore_ascii_case(&entry.code)) {
                 refusals.push(Refusal::Twice(entry.code.clone()));
             }
+            if !entry.anchored() {
+                refusals.push(Refusal::Misplaced(entry.code.clone()));
+            }
         }
         for was in &published.codes {
             let now = self.codes.iter().find(|now| now.code == was.code);
             refusals.extend(Refusal::of(was, now));
         }
-        Refused::of(refusals).map_or(Ok(self), Err)
+        IndexError::of(refusals).map_or(Ok(self), Err)
     }
 
     /// The page, as Markdown: each code under a heading of its own, which is
@@ -302,7 +317,7 @@ pub fn filter(input: &mut dyn Read, out: &mut dyn Write, errors: &mut dyn Write)
 const USAGE: &str = "usage: cat <declared.json> [<published.json>] | lunarlight-problem-index";
 
 /// The index `input` holds, checked against the published one after it.
-fn checked(input: &mut dyn Read) -> Result<Result<Index, Refused>, io::Error> {
+fn checked(input: &mut dyn Read) -> Result<Result<Index, IndexError>, io::Error> {
     let text = io::read_to_string(input)?;
     let mut read = serde_json::Deserializer::from_str(&text)
         .into_iter::<Index>()

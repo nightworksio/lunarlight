@@ -3,7 +3,8 @@
 use std::fmt;
 use std::ops::Range;
 
-use lunarlight_xml::{Element, Event, Reader, html};
+use lunarlight_json::{Kind, Limits as JsonLimits, Options as JsonOptions, parse};
+use lunarlight_xml::{Element, Event, Reader, Text, html};
 
 use crate::data::Data;
 use crate::options::Options;
@@ -83,11 +84,12 @@ impl Block {
         self.span.clone()
     }
 
-    /// What its JSON is read from: its text, with the references HTML
-    /// writes read as HTML reads them between tags and each line's end made
-    /// `\n`, as a browser reads every one, and a carriage return, a line feed
-    /// or a tab inside a string written as its escape. Every offset of a
-    /// node or a refusal of its JSON is into this.
+    /// What its JSON is read from: its text as a browser reads it, each
+    /// line's end made `\n`, and a carriage return, a line feed or a tab
+    /// inside a string written as its escape. Only where that is not JSON
+    /// and holds a `&` are the references HTML writes read in it, as they
+    /// are between tags, for the writers that escape JSON-LD as HTML. Every
+    /// offset of a node or a refusal of its JSON is into this.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
@@ -130,7 +132,7 @@ pub fn read(html: &str, options: &Options) -> Page {
     if html.len() > most {
         return Page {
             blocks: Vec::new(),
-            stop: Some(Stop::new(StopKind::TooLarge { limit: most }, html, most)),
+            stop: Some(Stop::new(StopKind::TooLarge { most }, html, most)),
             options: options.clone(),
         };
     }
@@ -151,7 +153,7 @@ pub fn read(html: &str, options: &Options) -> Page {
             if let Event::Text(text) = &event {
                 blocks.push(Block {
                     span: text.inner(),
-                    text: repaired(&html::unescape(text.raw())).into_owned(),
+                    text: block_text(text, limits.json_limits()),
                 });
                 continue;
             }
@@ -171,6 +173,28 @@ pub fn read(html: &str, options: &Options) -> Page {
         stop,
         options: options.clone(),
     }
+}
+
+/// What a block's JSON is read from: its text as a browser reads it, and,
+/// where that holds a `&` and is not JSON, its text with the references
+/// HTML writes read.
+///
+/// A browser reads no reference in a script, so a page whose JSON is
+/// right is read as it is written: a string that holds `&quot;` keeps it,
+/// and cannot end itself and start members of its own. Only a text that
+/// is not JSON as written is read again with its references read. A text
+/// past the limits as written is refused as written, as reading it again
+/// shorter could make it JSON that says something else.
+fn block_text(text: &Text<'_>, limits: JsonLimits) -> String {
+    let written = repaired(text.as_str());
+    if text.as_str().contains('&')
+        && parse(&written, &JsonOptions::new().limits(limits)).is_err_and(|error| {
+            !matches!(error.reason(), Kind::TooLarge { .. } | Kind::TooDeep { .. })
+        })
+    {
+        return repaired(&html::unescape(text.raw())).into_owned();
+    }
+    written.into_owned()
 }
 
 /// A block with no text, whose start tag ends at `at`.

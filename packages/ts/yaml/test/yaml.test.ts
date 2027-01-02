@@ -1,11 +1,13 @@
 import { inspect } from 'node:util';
 
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 
+import type { Held } from '../src/document.ts';
 import {
     BYTES,
     DEPTH,
     Key,
+    type Kind,
     Limits,
     Mapping,
     MERGE_KEYS,
@@ -20,6 +22,10 @@ import {
     VALUES,
     YamlError,
 } from '../src/index.ts';
+
+test('the kinds a value is of are those a value is held as', () => {
+    expectTypeOf<Held['kind']>().toEqualTypeOf<Kind>();
+});
 
 /** The error `text` is refused with. */
 function refusal(text: string, options: Options = new Options()): YamlError {
@@ -168,7 +174,7 @@ describe('a refusal', () => {
         expect(error.kind).toBe('duplicate_key');
         expect(error.at).toBe(17);
         expect(error.line).toBe(3);
-        expect(error.limit).toBeUndefined();
+        expect(error.most).toBeUndefined();
         expect(error.name).toBe('YamlError');
         expect(error.message).toBe('line 3: a mapping has a key twice');
         expect(String(error)).not.toContain('secret');
@@ -214,9 +220,9 @@ describe('a refusal', () => {
     });
 
     test('carries the limit a text passed', () => {
-        expect(refusal('abc', new Options({ limits: new Limits().bytes(2) })).limit).toBe(2);
-        expect(refusal('[[1]]', new Options({ limits: new Limits().depth(1) })).limit).toBe(1);
-        expect(refusal('[1]', new Options({ values: 1 })).limit).toBe(1);
+        expect(refusal('abc', new Options({ limits: new Limits().bytes(2) })).most).toBe(2);
+        expect(refusal('[[1]]', new Options({ limits: new Limits().depth(1) })).most).toBe(1);
+        expect(refusal('[1]', new Options({ values: 1 })).most).toBe(1);
     });
 });
 
@@ -251,9 +257,9 @@ describe('the options', () => {
     test('refuse a text longer than the bound before its characters are looked at', () => {
         const limits = new Limits().bytes(10);
         const wide = refusal('[éééééé]', new Options({ limits }));
-        expect([wide.kind, wide.at, wide.limit]).toEqual(['too_large', 10, 10]);
+        expect([wide.kind, wide.at, wide.most]).toEqual(['too_large', 10, 10]);
         const long = refusal('a: 1\nb: 2\nc: 3\n', new Options({ limits }));
-        expect([long.kind, long.at, long.line, long.limit]).toEqual(['too_large', 10, 3, 10]);
+        expect([long.kind, long.at, long.line, long.most]).toEqual(['too_large', 10, 3, 10]);
         const huge = refusal('x'.repeat(1 << 26));
         expect([huge.kind, huge.at, huge.line]).toEqual(['too_large', BYTES, 1]);
     });

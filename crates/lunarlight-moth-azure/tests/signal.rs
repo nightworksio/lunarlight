@@ -6,7 +6,8 @@
 
 #[cfg(test)]
 mod signal {
-    use lunarlight_moth::{App, Line};
+    use lunarlight_log::Line;
+    use lunarlight_moth::App;
     use lunarlight_moth_azure::Azure;
     use tokio::sync::mpsc;
 

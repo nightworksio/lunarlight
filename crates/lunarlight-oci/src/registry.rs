@@ -35,6 +35,49 @@ pub const GHCR: &str = "ghcr.io";
 /// Where GitHub's container registry redirects a blob to.
 pub const GHCR_BLOBS: &[&str] = &["https://pkg-containers.githubusercontent.com"];
 
+/// Red Hat's registry, as a reference names it.
+pub const QUAY: &str = "quay.io";
+
+/// Where Quay redirects a blob to: each host of its content network, as Red
+/// Hat's list of what a firewall lets through names them
+/// (<https://access.redhat.com/articles/7084334>). Red Hat adds to that list,
+/// so a host it names later is one the caller
+/// [adds](Registry::redirecting).
+pub const QUAY_BLOBS: &[&str] = &[
+    "https://cdn.quay.io",
+    "https://cdn01.quay.io",
+    "https://cdn02.quay.io",
+    "https://cdn03.quay.io",
+    "https://cdn04.quay.io",
+    "https://cdn05.quay.io",
+    "https://cdn06.quay.io",
+];
+
+/// Microsoft's registry, as a reference names it.
+pub const MCR: &str = "mcr.microsoft.com";
+
+/// What Microsoft's registry redirects a blob to a host below: a region's,
+/// such as `westeurope.data.mcr.microsoft.com`. Microsoft's list of what a
+/// firewall lets through names the whole family, `*.data.mcr.microsoft.com`,
+/// and adds regions to it
+/// (<https://github.com/microsoft/containerregistry/blob/main/docs/mcr-endpoints-guidance.md>).
+pub const MCR_BLOBS_BELOW: &[&str] = &["https://data.mcr.microsoft.com"];
+
+/// Amazon's public registry, as a reference names it.
+pub const ECR_PUBLIC: &str = "public.ecr.aws";
+
+/// Where Amazon's public registry redirects a blob to: the one host of
+/// Amazon's `CloudFront` that Amazon's own documentation names for images on
+/// it, those of EKS Anywhere and EKS Distro
+/// (<https://anywhere.eks.amazonaws.com/docs/getting-started/vsphere/vsphere-prereq/>).
+///
+/// Amazon documents none for every image, and may serve one from another
+/// host. The flow then ends as [`Kind::Redirected`] with that host, which the
+/// caller [adds](Registry::redirecting) where it knows it to be Amazon's. It
+/// is never added as a family: anybody can have a host below
+/// `cloudfront.net`.
+pub const ECR_PUBLIC_BLOBS: &[&str] = &["https://d2glxqk2uabbnd.cloudfront.net"];
+
 /// The most bytes of a token service's answer read: a token and little
 /// else.
 pub const MOST_TOKEN: usize = 64 << 10;
@@ -42,11 +85,11 @@ pub const MOST_TOKEN: usize = 64 << 10;
 /// The most bytes of one page of a listing read, where the caller sets no
 /// other. A busy repository's page of a thousand tags runs to tens of
 /// kilobytes.
-pub const MOST_PAGE_BYTES: usize = 4 << 20;
+pub const PAGE_BYTES: usize = 4 << 20;
 
 /// The most tags a repository's listing reads, where the caller sets no
 /// other.
-pub const MOST_TAGS: usize = 10_000;
+pub const TAGS: usize = 10_000;
 
 /// How many tags or repositories one page of a listing asks for, where the
 /// caller sets no other.
@@ -54,16 +97,16 @@ pub const PAGE_TAGS: usize = 1_000;
 
 /// The most repositories a registry's catalog reads, where the caller sets
 /// no other.
-pub const MOST_REPOSITORIES: usize = 10_000;
+pub const REPOSITORIES: usize = 10_000;
 
 /// The most bytes of a blob read, where the caller sets no other and its
 /// descriptor names no length.
-pub const MOST_BLOB: usize = 32 << 20;
+pub const BLOB: usize = 32 << 20;
 
 /// The most referrers of one manifest read, where the caller sets no
 /// other: an image's signatures, attestations and bills of materials, for
 /// every build it had.
-pub const MOST_REFERRERS: usize = 1_000;
+pub const REFERRERS: usize = 1_000;
 
 /// How much of what a registry answers is read.
 ///
@@ -82,8 +125,8 @@ pub struct Limits {
     lifted: bool,
 }
 
-/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`],
-/// [`MOST_PAGE_BYTES`], [`MOST_BLOB`] and [`MOST_REFERRERS`].
+/// [`MOST_MANIFEST`], [`TAGS`], [`REPOSITORIES`], [`PAGE_TAGS`],
+/// [`PAGE_BYTES`], [`BLOB`] and [`REFERRERS`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -92,20 +135,20 @@ impl Default for Limits {
 
 impl Limits {
     /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
-    /// [`MOST_TAGS`] of a repository's listing and [`MOST_REPOSITORIES`] of
+    /// [`TAGS`] of a repository's listing and [`REPOSITORIES`] of
     /// the catalog, each asked for [`PAGE_TAGS`] at a time and read
-    /// [`MOST_PAGE_BYTES`] a page, [`MOST_BLOB`] of a blob and
-    /// [`MOST_REFERRERS`] of a manifest's referrers.
+    /// [`PAGE_BYTES`] a page, [`BLOB`] of a blob and
+    /// [`REFERRERS`] of a manifest's referrers.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             manifest: MOST_MANIFEST,
-            tags: MOST_TAGS,
-            repositories: MOST_REPOSITORIES,
+            tags: TAGS,
+            repositories: REPOSITORIES,
             page: PAGE_TAGS,
-            page_bytes: MOST_PAGE_BYTES,
-            blob: MOST_BLOB,
-            referrers: MOST_REFERRERS,
+            page_bytes: PAGE_BYTES,
+            blob: BLOB,
+            referrers: REFERRERS,
             lifted: false,
         }
     }
@@ -447,18 +490,21 @@ impl Credentials {
 /// was not given: a token service is asked only at the registry's own
 /// origin or at one [`trusting`](Self::trusting) names, as a credential
 /// goes with the request, and a blob is redirected only to one
-/// [`redirecting`](Self::redirecting) names. A client may follow that
+/// [`redirecting`](Self::redirecting) names, or to a host below one
+/// [`redirecting_below`](Self::redirecting_below) names. A client may follow that
 /// redirect, such as `egress`'s `Egress::following` with
 /// [`redirects`](Self::redirects), which keeps the registry's credential
 /// from going along; and a redirect the client hands back is followed by
 /// the blob's flow, to the registry's own origin with its credential and
-/// to one of its redirects without it.
+/// to one of its redirects, or a host below one, without it.
 #[derive(Debug, Clone)]
 pub struct Registry {
     base: String,
     origin: String,
     issuers: Vec<String>,
     redirects: Vec<String>,
+    /// The origins it may redirect a blob to any host below.
+    families: Vec<String>,
     account: Option<Credentials>,
     agent: Option<String>,
     limits: Limits,
@@ -484,32 +530,31 @@ impl Registry {
     /// The registry `reference` names, reached over HTTPS, with what is
     /// known of the registries most images are on: Docker Hub is asked at
     /// [`DOCKER_HUB_API`], sends for a token to [`DOCKER_HUB_AUTH`] and for
-    /// a blob to [`DOCKER_HUB_BLOBS`], and GitHub's registry sends for a
-    /// blob to [`GHCR_BLOBS`].
+    /// a blob to [`DOCKER_HUB_BLOBS`]. For a blob, GitHub's registry sends to
+    /// [`GHCR_BLOBS`], Quay to [`QUAY_BLOBS`], Microsoft's to a host below
+    /// [`MCR_BLOBS_BELOW`] and Amazon's public one to [`ECR_PUBLIC_BLOBS`].
     #[must_use]
     pub fn of(reference: &Reference) -> Self {
         let registry = reference.registry().to_ascii_lowercase();
-        let (base, issuers, redirects) = match registry.as_str() {
-            DOCKER_HUB => (
-                DOCKER_HUB_API.to_owned(),
-                vec![DOCKER_HUB_AUTH.to_owned()],
-                DOCKER_HUB_BLOBS
-                    .iter()
-                    .copied()
-                    .map(str::to_owned)
-                    .collect(),
-            ),
-            GHCR => (
-                format!("https://{GHCR}"),
-                Vec::new(),
-                GHCR_BLOBS.iter().copied().map(str::to_owned).collect(),
-            ),
-            registry => (format!("https://{registry}"), Vec::new(), Vec::new()),
+        let none: &[&str] = &[];
+        let (redirects, families) = match registry.as_str() {
+            DOCKER_HUB => (DOCKER_HUB_BLOBS, none),
+            GHCR => (GHCR_BLOBS, none),
+            QUAY => (QUAY_BLOBS, none),
+            MCR => (none, MCR_BLOBS_BELOW),
+            ECR_PUBLIC => (ECR_PUBLIC_BLOBS, none),
+            _ => (none, none),
         };
+        let (base, issuers) = match registry.as_str() {
+            DOCKER_HUB => (DOCKER_HUB_API.to_owned(), vec![DOCKER_HUB_AUTH.to_owned()]),
+            registry => (format!("https://{registry}"), Vec::new()),
+        };
+        let owned = |listed: &[&str]| listed.iter().copied().map(str::to_owned).collect();
         let base = origin_of(&base).unwrap_or(base);
         Self {
             issuers,
-            redirects,
+            redirects: owned(redirects),
+            families: owned(families),
             ..Self::below(base.clone(), base)
         }
     }
@@ -557,6 +602,7 @@ impl Registry {
             origin,
             issuers: Vec::new(),
             redirects: Vec::new(),
+            families: Vec::new(),
             account: None,
             agent: None,
             limits: Limits::new(),
@@ -596,6 +642,35 @@ impl Registry {
     ) -> Result<Self, Error> {
         for origin in origins {
             self.redirects.push(bare_origin(origin.as_ref())?);
+        }
+        Ok(self)
+    }
+
+    /// The same registry, which may also redirect a blob to any host below
+    /// each of `origins`, by the same scheme and port: `https://data.example`
+    /// lets `https://eu.data.example` through, and neither
+    /// `https://data.example` itself nor `https://otherdata.example`.
+    ///
+    /// Only a domain whose every host is the registry's own is one to name
+    /// here. Below one that hands its hosts out, as a content network's or a
+    /// storage service's does, anybody can have one, so each of those is
+    /// named on its own by [`redirecting`](Self::redirecting).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where one of `origins` is not an origin on its own,
+    /// or its host has no host below it that is somebody's own: an address,
+    /// or a name of one label.
+    pub fn redirecting_below<S: AsRef<str>>(
+        mut self,
+        origins: impl IntoIterator<Item = S>,
+    ) -> Result<Self, Error> {
+        for origin in origins {
+            let origin = bare_origin(origin.as_ref())?;
+            if domain(&origin).is_none() {
+                return Err(Error::new(Kind::BadUrl));
+            }
+            self.families.push(origin);
         }
         Ok(self)
     }
@@ -702,6 +777,22 @@ impl Registry {
         &self.redirects
     }
 
+    /// The origins it may redirect a blob to any host below. A client that
+    /// follows a redirect to the origins it was given alone hands such a
+    /// redirect back, and the blob's flow follows it.
+    #[must_use]
+    pub fn redirects_below(&self) -> &[String] {
+        &self.families
+    }
+
+    /// Whether it may redirect a blob to `origin`, an origin as
+    /// [`origin_of`] writes one: one of its redirects, or a host below one of
+    /// its families.
+    pub(crate) fn stores_at(&self, origin: &str) -> bool {
+        self.redirects.iter().any(|listed| listed == origin)
+            || self.families.iter().any(|family| below(origin, family))
+    }
+
     /// The limits it is read within.
     #[must_use]
     pub const fn read_within(&self) -> &Limits {
@@ -761,6 +852,35 @@ fn bare_origin(entry: &str) -> Result<String, Error> {
         .filter(Base::is_origin)
         .map(|base| base.origin())
         .ok_or_else(|| Error::new(Kind::BadUrl))
+}
+
+/// `origin`'s scheme, and what follows it: its host, with a port where it
+/// names one.
+fn halves(origin: &str) -> Option<(&str, &str)> {
+    origin.split_once("://")
+}
+
+/// The domain of `origin` that other hosts are below, where it is one: a name
+/// of two labels or more, and no address.
+fn domain(origin: &str) -> Option<&str> {
+    let (_, place) = halves(origin)?;
+    let host = place.split(':').next()?;
+    // An origin writes an address of the fourth version as four numbers, and
+    // one of the sixth in brackets; no domain's last label is a number.
+    let (_, last) = host.trim_end_matches('.').rsplit_once('.')?;
+    (!host.starts_with('[') && !last.bytes().all(|byte| byte.is_ascii_digit())).then_some(host)
+}
+
+/// Whether `origin` is that of a host below `family`'s, by its scheme and
+/// its port.
+fn below(origin: &str, family: &str) -> bool {
+    let (Some((scheme, place)), Some((of, domain))) = (halves(origin), halves(family)) else {
+        return false;
+    };
+    let label = place
+        .strip_suffix(domain)
+        .and_then(|rest| rest.strip_suffix('.'));
+    scheme == of && label.is_some_and(|label| !label.is_empty())
 }
 
 #[cfg(test)]

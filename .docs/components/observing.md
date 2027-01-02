@@ -54,9 +54,10 @@ The same problem said many times is said once, with its count:
 ```rust
 let closed = Problem::new(ACME_E0001, "The warehouse is closed.", "Nothing ships.", "Wait.");
 let once = folded([closed.clone()]);
-assert_eq!(once[0].said(), None);
+assert_eq!(once[0].times_said(), None);
 let twice = folded([closed.clone(), closed]);
-assert_eq!(twice[0].said().as_deref(), Some("this happened 2 times"));
+let said = twice[0].times_said().expect("it came twice");
+assert_eq!(said.english(), "this happened 2 times");
 ```
 
 A problem that ended some work part-way says what each step came to, so a
@@ -153,7 +154,7 @@ through a `Scrub` before it leaves, sent over OTLP/HTTP through any `Http`:
 ```rust
 const COLLECTOR: &str = "https://collector.example/v1/traces";
 let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Knowing);
-let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 let tracer = tracing.start(clock, FakeRandom::seeded(7));
 
 let mut span = tracer.begin("read the note", Kind::Internal, None).ok_or("no bytes")?;
@@ -194,11 +195,14 @@ assert_eq!(
 );
 ```
 
-A field whose name is none, past the most or too long is left out or cut,
-and the line says so under the program's namespace. `LogLines` writes each
-line to any output. Moth writes every line of an application through it.
-See the [crate README](../../crates/lunarlight-log/README.md) and
-[the spec](../spec/l1.md#l1-lunarlight-log-rust-only).
+A field whose name is none, past the most or too long is left out or cut, and
+the line says so under the program's namespace. `LogLines` writes each line to
+any output, and `AtLeast` hands a sink the lines from a level up.
+
+`Level::named` and `LogForm::named` read each as a setting names it. Moth
+writes every line of an application through it. See the [crate
+README](../../crates/lunarlight-log/README.md) and [the
+spec](../spec/l1.md#l1-lunarlight-log-rust-only).
 
 ## `exposition`
 
@@ -211,7 +215,7 @@ and written in either:
 let served = Family::new("jobs", MetricType::Counter)
     .help("Jobs done.")
     .sample(Sample::new(Part::Total, 3).label("queue", "mail"));
-let text = Writing::text().write(&[served]);
+let text = Writing::text().write(&[served])?;
 assert_eq!(
     text,
     "# HELP jobs_total Jobs done.\n# TYPE jobs_total counter\njobs_total{queue=\"mail\"} 3\n"
@@ -222,10 +226,14 @@ let families = read(text.as_bytes(), format, Limits::new())?;
 assert_eq!(families[0].name(), "jobs_total");
 assert_eq!(families[0].samples()[0].value(), 3.0);
 
-let written = Writing::open_metrics().write(&families);
+let written = Writing::open_metrics().write(&families)?;
 assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"));
 assert!(written.ends_with("# EOF\n"));
 ```
+
+A bucket's `le` and a summary's `quantile` are read as Prometheus stores them,
+`10.0` for `10`. `Reading::new(format).as_written()` reads them as the exporter
+spelled them.
 
 Exemplars, units, the moment a counter began and names in UTF-8 are read and
 written where the format has them. Native histograms are in no stable text

@@ -5,21 +5,13 @@ server.
 
 ## Add the crates
 
-Nothing is published before 0.1, so take the crates from git:
+Moth, its host for a native process, and the environment its settings are
+read from:
 
-```toml
-[dependencies]
-lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
-lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
-tokio = { version = "1", features = ["macros", "rt"] }
-http = "1"
-
-[dev-dependencies]
-lunarlight-port = { git = "https://github.com/nightworksio/lunarlight" }
+```sh
+cargo add lunarlight-moth lunarlight-moth-tokio lunarlight-secret
+cargo add tokio --features macros,rt
 ```
-
-Once 0.1 is out, `cargo add lunarlight-moth lunarlight-moth-tokio` does
-the same.
 
 ## A minimal application
 
@@ -84,7 +76,14 @@ HTTP/1.1, and [HTTP/2 where you name it](hosts.md#a-native-process).
 ## Test it without a server
 
 `TestHost` runs an application in the test's own process, as every host
-runs it: its start steps, its guards and its pipeline.
+runs it: its start steps, its guards and its pipeline. A request is built
+with the `http` crate, and `lunarlight-port` polls a future once:
+
+```sh
+cargo add --dev http lunarlight-port
+```
+
+This is the body of a test that returns a `Result`:
 
 <!-- from: crates/lunarlight-moth/src/test_host.rs -->
 

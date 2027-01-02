@@ -12,7 +12,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 
 | Key | What it has | The answer |
 |-----|-------------|------------|
-| `parse` | Messages. | `true`, or the errors of each message, under it. An error is its kind and its place. |
+| `parse` | Messages. | `true`, or the errors of each message, under it. An error is `[kind, line, start, end]`: its kind, its line and its place. |
 | `arguments` | Messages. | The arguments of each message, under it: by name, the kinds it is taken for and its place. |
 | `check` | Messages, under each locale. | The findings of each message, under it. A finding is its kind, the name it is about, and its place, and, for a key of a number that is a slip of a plural category, the category it most likely meant: the nearest within `named`'s standard budget, compared without ASCII's case. |
 | `compare` | Translations, under each source. | The findings of each translation, under it. |
@@ -38,6 +38,9 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `pseudo_laravel_keeping` | The same groups, of plain messages of Laravel. | The same. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
+The line of an error is that of its first byte, counted from 1. A message's
+line ends at `\n`, `\r\n` or a lone `\r`, as `lunarlight-lines` counts
+them with `Ends::All`.
 
 The files in `plural/` are the samples CLDR gives of its own rules, under
 the [Unicode License
@@ -66,7 +69,9 @@ header, as GNU gettext reads and evaluates it.
   expression is written as. A node is written in 20 bytes at most, the
   digits of the largest number, and there are 256 at most, with 20 bytes
   around them.
-- An error is its kind and its place, as for a message: `too_long` (over
+- An error is `[kind, line, start, end]`, as for a message, but its line
+  ends at `\n` and `\r\n` alone, as gettext splits a header into its
+  fields: `too_long` (over
   5140 bytes), `too_many` (over 256 nodes: each `n`, number and operator),
   `too_deep` (over 32 parentheses, `!` and `?` open at once), `too_large`
   (a number past 64 bits), `syntax_error`, `forms_out_of_range` (`nplurals`
@@ -120,13 +125,18 @@ A message of `format` has:
 | `answer` | What `:test:answer` answers when it is asked to format: see below. |
 | `selection` | What `:test:answer` answers when it is asked to select. |
 
+The TypeScript package writes a date with the runtime's `Intl`, whose
+release of CLDR is its own. Its runner takes a space for the narrow
+no-break space that V8 writes as one, as before `PM`, and names each other
+case a release of CLDR writes otherwise.
+
 Its answer has one or more of these, and an implementation is asked no other:
 
 | Key | What it is |
 |-----|------------|
 | `text` | The message as text. |
 | `parts` | The message in parts. Text is itself. |
-| `errors` | The errors, each its kind and its place. |
+| `errors` | The errors, each `[kind, line, start, end]`, as `parse` writes one. |
 | `an_error` | Kinds, of which at least one is among the errors. |
 | `refused` | The kind of the error for which the message is not written at all: `request`, where an application's function answers in no shape a function's answer has. It stands alone. |
 
@@ -219,8 +229,8 @@ the syntax they are in, as `Pseudo::write` writes them.
   `pseudo_too_long` (what would be written is over 65536 bytes).
 - The options are looked at first, the share before the brackets, and
   `open` whole, its length first, before `close`.
-- A message that cannot be read is `[kind, start, end]`, the first error
-  `parse` gives.
+- A message that cannot be read is `[kind, line, start, end]`, the first
+  error `parse` gives.
 
 `pseudo/laravel.json` holds plain messages of Laravel, as `Pseudo::laravel`
 writes them, and has no `syntax`. Every text is one, so none is refused
@@ -287,7 +297,8 @@ the bridge do not carry it, and their runners pass over this directory.
   from 1, the rest from 0); its format, as the message writes it, or `""`;
   and its conversion, or `null`. Placeholders are in the order of their
   first byte, the one that holds another first.
-- A refused message is `{ "error": [kind, start, end] }`: `too_long` (over
+- A refused message is `{ "error": [kind, line, start, end] }`, its line
+  as a message's: `too_long` (over
   65536 bytes), `too_many` (over 1024 placeholders, at the first past
   them), `too_large` (an argument past 1024), `unterminated`,
   `unknown_conversion`, `mixed_arguments`, `not_positional`, `bad_position`,

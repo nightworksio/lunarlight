@@ -28,6 +28,9 @@ pub enum Reason {
     #[default]
     #[php(value = "endpoint")]
     Endpoint,
+    /// The endpoint is at no push service browsers subscribe through.
+    #[php(value = "service")]
+    Service,
     /// The subscription's JSON is longer than `Subscription::MOST_BYTES`, is
     /// not an object, or lacks its `endpoint` or one of its `keys` as text.
     #[php(value = "subscription")]
@@ -65,6 +68,10 @@ pub enum Reason {
 /// Why a request to a push service was not written. Where the source of
 /// random bytes threw, what it threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\WebPush\\WebPushError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -115,11 +122,12 @@ impl WebPushError {
     /// The crate's refusal, to be thrown, with `previous` before it: what the
     /// source of random bytes threw. A future of the ports that waits is
     /// `None`: the native ports answer at once, so it is an `Error` no call
-    /// makes, made before it is known to be needed, as a closure for it
-    /// would be code no refusal runs.
+    /// makes.
     pub(super) fn after(refusal: Option<Error>, previous: Option<Zval>) -> PhpException {
-        let waited = failure::failed("the push is not written", "a port did not answer at once");
-        refusal.map_or(waited, |refusal| Self::made(refusal, previous))
+        refusal
+            .map(|refusal| Self::made(refusal, previous))
+            .ok_or(("the push is not written", "a port did not answer at once"))
+            .unwrap_or_else(failure::unmet)
     }
 
     /// The same, with nothing before it.

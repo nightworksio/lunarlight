@@ -14,8 +14,8 @@ import {
     type Send,
     type Step,
     type Validators,
-    run,
 } from '@nightworksio/lunarlight-forge';
+import { run } from '@nightworksio/lunarlight-http';
 
 /**
  * The validators each page of a commit's checks was answered with: those of GitHub's check runs,
@@ -78,6 +78,8 @@ export class Rechecking implements Flow<Rechecked | undefined> {
     readonly #runs: Listing<Check> | undefined;
     readonly #statuses: Listing<Check>;
     readonly #validators: CheckValidators;
+    /** Whether each listing ended with the last page its validators name. */
+    #ended = false;
     // Where the run stands, which `start` sets as every run begins.
     #relisting!: Relisting<Check>;
     #asking!: Asking;
@@ -93,6 +95,16 @@ export class Rechecking implements Flow<Rechecked | undefined> {
         this.#runs = runs;
         this.#statuses = statuses;
         this.#validators = validators;
+    }
+
+    /**
+     * This rechecking, told that both listings ended with the last page their validators name, as
+     * they did where the checks listed with them were `whole`: no page past those is asked where
+     * none of them changed, as `Relisting.ended` says.
+     */
+    ended(): this {
+        this.#ended = true;
+        return this;
     }
 
     start(): HttpRequest {
@@ -138,6 +150,9 @@ export class Rechecking implements Flow<Rechecked | undefined> {
             const known = asking === 'statuses' ? this.#validators.statuses() : [];
             this.#relisting = this.#statuses.relisted(known);
         }
+        if (this.#ended) {
+            this.#relisting.ended();
+        }
         return this.#relisting.start();
     }
 
@@ -177,7 +192,10 @@ export class Rechecking implements Flow<Rechecked | undefined> {
                 pages.push([]);
                 continue;
             }
-            checks.push(...found.listed.items());
+            // One at a time: a listing holds as many as a caller's limit lets it.
+            for (const check of found.listed.items()) {
+                checks.push(check);
+            }
             whole &&= found.listed.whole();
             pages.push(found.validators);
         }

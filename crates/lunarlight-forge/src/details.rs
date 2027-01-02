@@ -9,6 +9,7 @@ use serde::de::IgnoredAny;
 use crate::answer::{filled, json, number};
 use crate::api::Forge;
 use crate::error::Error;
+use crate::info::{Property, set};
 use crate::owned::Visibility;
 use crate::owner::OwnerKind;
 use crate::repository::Repository;
@@ -263,15 +264,6 @@ impl Details {
     }
 }
 
-/// A custom property's value, as GitHub writes it: one text, or several
-/// for a property of several choices.
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Property {
-    One(String),
-    Many(Vec<String>),
-}
-
 /// The account a repository is GitHub's or Forgejo's.
 #[derive(Deserialize)]
 struct HubOwner {
@@ -366,21 +358,6 @@ impl HubDetails {
             pipeline_must_succeed: None,
         }
     }
-}
-
-/// Each custom property `properties` sets, with its values, by name: one
-/// GitHub leaves unset, `null`, is left out.
-pub(crate) fn set(properties: BTreeMap<String, Option<Property>>) -> Vec<(String, Vec<String>)> {
-    properties
-        .into_iter()
-        .filter_map(|(name, value)| {
-            let values = match value? {
-                Property::One(value) => vec![value],
-                Property::Many(values) => values,
-            };
-            Some((name, values))
-        })
-        .collect()
 }
 
 /// The namespace a GitLab project is in.

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/ecma-262-w-matches-everything-but-ascii-letters",
+  "input": {
+    "description": "ECMA 262 \\W matches everything but ascii letters",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\W$\"}",
+    "tests": [
+      {
+        "description": "ASCII 'a' does not match",
+        "data": "\"a\""
+      },
+      {
+        "description": "latin-1 e-acute matches (unlike e.g. Python)",
+        "data": "\"\\u00e9\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

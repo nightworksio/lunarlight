@@ -14,7 +14,8 @@ reads its answer, where a message already as asked is done;
 
 `whoami/<vendor>/…` asks who a target posts as, and `history/<vendor>/…`
 asks for a page of the channel's history and reads the account's own
-messages on it, each with the marker a post carried.
+messages on it, each with the marker a post carried. Gotify's is asked for
+with a client's token, its target's `client`, and its posts with `token`.
 
 `interaction/<vendor>/…` checks a command or a press a chat sends in as
 `lunarlight-webhook` checks a delivery, reads it and writes the body it is
@@ -23,7 +24,12 @@ is.
 
 `call/<vendor>/…` is each request past these, its `input` naming its `call`,
 as the head of the module of `crates/lunarlight-chat/tests/vectors/` that
-answers it says. `permalink` asks Slack for the link to a message posted.
+answers it says. `at_once` writes the body a delivery is answered with
+where its service shows an answer there.
+
+`permalink` asks Slack for the link to a message posted, and `json` sends a
+plain webhook a body the caller wrote, its `body` expected as the text it
+is, byte for byte.
 
 `app` asks Slack which app a bot belongs to.
 
@@ -41,12 +47,14 @@ server allows of a status.
 says one line about a message posted, in Markdown or as it is already
 written for Slack, a Discord bot or a Matrix room, and `commands` and `role`
 register a Discord application's commands and act on a server's roles.
+`status` posts or edits a Mastodon status whose text is written already.
 
 `callback`, `completed` and `refusal` answer an interaction at once, and
 `sync` and `read_sync` read a Matrix room through the bot's own sync.
 
 `sync_joined` and `read_joined` read every room a Matrix bot is joined
-to, `answer_written` answers in parts already written, and
+to, `answer_written` answers in parts already written, each under a key
+of the caller's where it names one, and
 `pressed_answer` and `read_press` read a reply to the bot's own answer
 as a press, from the command read or from what was kept of it.
 
@@ -87,6 +95,7 @@ implementation follow it together.
 | Microsoft Teams | an activity's token from the Bot Framework, its `serviceurl` claim, in lower case as the Bot Connector writes it (one spelt `serviceUrl` vouches for no service), and the endorsement of its key, a message to the bot, a press of a card's `Action.Execute`, and a reply to the activity | [Authenticate requests from the Bot Connector service](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication); [Universal actions](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/universal-action-model); [Reply to activity](https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-send-and-receive-messages) |
 | Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
 | Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
+| Mastodon | a status already written, posted, in reply and edited, with its language, its warning and who sees it, and no word of a warning in an edit that has none | [statuses](https://docs.joinmastodon.org/methods/statuses/#edit) |
 | Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |
 | ntfy | publishing as JSON, the topic in the body, `click`, `priority` and an access token | [Publish as JSON](https://docs.ntfy.sh/publish/#publish-as-json); [Message priority](https://docs.ntfy.sh/publish/#message-priority); [Access tokens](https://docs.ntfy.sh/publish/#access-tokens) |
 | ntfy | 4096 bytes of a message, and the codes of its errors | [Message limits](https://docs.ntfy.sh/config/#message-limits); [Limitations](https://docs.ntfy.sh/publish/#limitations) |

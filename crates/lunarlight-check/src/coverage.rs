@@ -7,7 +7,7 @@ use lunarlight_doctor::{Finding, Report, Status};
 
 use crate::checks::{Tool, checked, commanded, failed, missing};
 use crate::kit::Kit;
-use crate::{Manifest, Tools};
+use crate::{Manifest, Tools, words};
 
 /// What the coverage tier runs, and the floor it holds the report to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,11 +36,11 @@ impl Default for Coverage {
 const LLVM_COV: Tool = Tool {
     name: "cargo-llvm-cov",
     version: &["cargo", "llvm-cov", "--version"],
-    title: "Suite",
-    holds: "cargo llvm-cov runs the suite and writes its report",
-    broken: "cargo llvm-cov fails",
-    means: "a test fails, or the suite cannot be measured, so its coverage is unknown",
-    todo: "make the suite pass under cargo llvm-cov",
+    title: words::suite_title,
+    holds: words::suite_holds,
+    broken: words::suite_broken,
+    means: words::suite_means,
+    todo: words::suite_todo,
 };
 
 /// The coverage tier over the project `tools` run in, with the kit's
@@ -69,7 +69,7 @@ pub fn coverage(tools: &Tools, manifest: &Manifest, kit: &Kit, coverage: &Covera
         ];
         let finding = checked(tools, manifest, &LLVM_COV, ("cargo", &arguments), &[]);
         ran = finding.status() == Status::Ok;
-        report.push(LLVM_COV.name, LLVM_COV.title, finding);
+        report.push(LLVM_COV.name, (LLVM_COV.title)(), finding);
     }
     for command in &coverage.commands {
         let finding = commanded(tools, command, &[]);
@@ -77,17 +77,17 @@ pub fn coverage(tools: &Tools, manifest: &Manifest, kit: &Kit, coverage: &Covera
         report.push("command", command.as_str(), finding);
     }
     let floor = if !ran {
-        Finding::skip("the suite failed, so its coverage is not read")
+        Finding::skip(words::coverage_unread())
     } else if file.is_file() {
         held(tools, kit, coverage)
     } else {
         Finding::fail(
-            format!("the suite left no report at {}", coverage.report),
-            "its coverage cannot be read",
-            "write the lcov report where --report names it",
+            words::coverage_gone_what(&coverage.report),
+            words::coverage_gone_means(),
+            words::coverage_gone_todo(),
         )
     };
-    report.push("floor", "Coverage", floor);
+    report.push("floor", words::title_coverage(), floor);
     report
 }
 
@@ -100,17 +100,14 @@ fn held(tools: &Tools, kit: &Kit, coverage: &Coverage) -> Finding {
         OsStr::new(&coverage.floor),
     ];
     match tools.run("python3", &arguments) {
-        None => missing("python3", "Coverage"),
-        Some(said) if said.passed() => Finding::ok(format!(
-            "the suite runs at least {}% of the lines",
-            coverage.floor
-        ))
-        .shown("output", said.output().trim().to_owned()),
+        None => missing("python3", &words::title_coverage()),
+        Some(said) if said.passed() => Finding::ok(words::coverage_holds(&coverage.floor))
+            .shown("output", said.output().to_owned()),
         Some(said) => failed(
             Finding::fail(
-                format!("the suite runs less than {}% of the lines", coverage.floor),
-                "a line no test runs is a line no test holds to what it should do",
-                "test each line named, or remove it",
+                words::coverage_below_what(&coverage.floor),
+                words::coverage_below_means(),
+                words::coverage_below_todo(),
             ),
             &said,
         ),

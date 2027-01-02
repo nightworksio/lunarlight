@@ -1,11 +1,9 @@
 //! `Lunarlight\Ident\Vat` and the `Country` whose number it is.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use super::IdentError;
-use super::codes::text;
 use crate::failure;
 use crate::thrown::made_by_factories;
 
@@ -108,25 +106,25 @@ impl Country {
     ///
     /// # Errors
     ///
-    /// An `Error` where the crate has no country of the prefix, which no
-    /// case is declared without: it is made before it is known to be
-    /// needed, as a closure for it would be code no case runs.
+    /// An `Error` where the crate has no country of the prefix, which no case
+    /// is declared without.
     pub(super) fn read(self) -> Result<lunarlight_ident::Country, PhpException> {
         let prefix: &str = self.into();
-        let unknown = failure::failed("the crate has no country of the prefix", prefix);
-        lunarlight_ident::Country::of_prefix(prefix).ok_or(unknown)
+        let country = lunarlight_ident::Country::of_prefix(prefix);
+        country
+            .ok_or(("the crate has no country of the prefix", prefix))
+            .map_err(failure::unmet)
     }
 
     /// The case the crate's country is, by its prefix.
     ///
     /// # Errors
     ///
-    /// An `Error` where PHP has no case for it yet: the crate's countries
-    /// may grow. It is made before it is known to be needed, as a closure
-    /// for it would be code no read runs.
+    /// An `Error` where PHP has no case for it yet: the crate's countries may
+    /// grow.
     fn of(country: lunarlight_ident::Country) -> Result<Self, PhpException> {
-        let uncased = failure::uncased(country.prefix());
-        Self::try_from(country.prefix()).or(Err(uncased))
+        let cased = Self::try_from(country.prefix()).ok();
+        cased.ok_or(country.prefix()).map_err(failure::uncased)
     }
 }
 
@@ -183,8 +181,8 @@ impl Vat {
     /// is no number of that country by its length, its form, the parts it
     /// gives out or its check.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let vat = lunarlight_ident::Vat::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let vat = lunarlight_ident::Vat::read(text).map_err(IdentError::thrown)?;
         Self::of(&vat)
     }
 
@@ -196,9 +194,9 @@ impl Vat {
     ///
     /// An `IdentError` where it is no number of `country`.
     #[php(sensitive(text))]
-    pub fn read_in(country: Country, text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let vat = lunarlight_ident::Vat::read_in(country.read()?, &self::text(text))
-            .map_err(IdentError::thrown)?;
+    pub fn read_in(country: Country, text: &str) -> Result<Self, PhpException> {
+        let vat =
+            lunarlight_ident::Vat::read_in(country.read()?, text).map_err(IdentError::thrown)?;
         Self::of(&vat)
     }
 

@@ -3,12 +3,13 @@
 // code for the refusal, and the rest only as an excerpt with every credential withheld: a
 // provider's message may repeat an address, a header or a key it was sent.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import {
-    type CallError,
+    CallError,
     type HttpResponse,
     headerOf,
     jsonBodyOf,
+    rateLimited,
     retryAfterOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
@@ -21,6 +22,7 @@ import {
 } from '@nightworksio/lunarlight-json';
 
 import { type Provider, VendorError, type VendorKind } from './error.ts';
+import { GOOGLE, type Meaning } from './google.ts';
 
 /**
  * The most bytes of an answer that are read, which a request asks its client to read at most: an id
@@ -35,6 +37,33 @@ export const MOST_ID = 256;
 export const MOST_CODE = 64;
 /** The status Mailgun answers where a domain sends to more recipients than its rate allows. */
 const MAILGUN_LIMITED = 420;
+/**
+ * The longest name of an error of AWS's that is kept, as the Rust crate `aws`'s protocol keeps one:
+ * its message may quote the request's session token, so a name is letters and digits alone.
+ */
+export const AWS_MOST_ERROR_NAME = 64;
+/** The most bytes of a refusal of AWS's that are read for its error's name. */
+export const AWS_MOST_ERROR_BYTES: number = 64 * 1024;
+/** How deep a refusal of AWS's is read for its error's name, a member of its top object. */
+export const AWS_MOST_ERROR_DEPTH = 8;
+/** The names of AWS's errors that say it was too busy, so that the request may pass later. */
+export const AWS_THROTTLED: readonly string[] = [
+    'Throttling',
+    'ThrottlingException',
+    'ThrottledException',
+    'RequestThrottledException',
+    'TooManyRequestsException',
+    'ProvisionedThroughputExceededException',
+    'TransactionInProgressException',
+    'RequestLimitExceeded',
+    'BandwidthLimitExceeded',
+    'LimitExceededException',
+    'RequestThrottled',
+    'SlowDown',
+    'PriorRequestNotComplete',
+    'EC2ThrottledException',
+    'KmsThrottled',
+];
 
 /** A message a provider took: the provider, and its id for the message where it gave one that is kept. */
 export interface Sent {
@@ -83,13 +112,13 @@ export function refusal(
     readBack: boolean,
 ): VendorError {
     const code = coded(provider, document, response);
-    const kind = classified(provider, response.status, code);
+    const kind = classified(provider, response, code);
     let said: string | undefined;
     try {
         jsonBodyOf(response);
     } catch (error) {
         // A refusal is never JSON a call reads, so its body is quoted as the excerpt.
-        said = (error as CallError).said;
+        said = thrownAs(error, CallError).answered;
     }
     const wait =
         kind === 'rate_limited' || kind === 'provider_down' || kind === 'transient'
@@ -99,7 +128,7 @@ export function refusal(
         status: response.status,
         ...(code === undefined ? {} : { code }),
         ...(wait === undefined ? {} : { retryAfter: wait }),
-        ...(said === undefined ? {} : { said }),
+        ...(said === undefined ? {} : { answered: said }),
         ...(readBack ? { readBack } : {}),
     });
 }
@@ -170,8 +199,7 @@ export function keptId(id: string): boolean {
 /**
  * The provider's own code for the refusal, where it names one that is kept: Postmark's numeric
  * `ErrorCode`, Resend's `name`, Microsoft Graph's error's `code`, Gmail's the `reason` of the first
- * of its error's `errors`, and Amazon SES's `X-Amzn-ErrorType`, else its body's `__type` or `code`,
- * cut before a `:` and after a `#`.
+ * of its error's `errors`, and Amazon SES's as {@link awsErrorName} reads it.
  */
 function coded(
     provider: Provider,
@@ -197,19 +225,46 @@ function coded(
         case 'gmail':
             named = member(document, ['error', 'errors', 0, 'reason']);
             break;
-        case 'ses': {
-            const written =
-                headerOf(response, 'x-amzn-errortype') ??
-                member(document, ['__type']) ??
-                member(document, ['code']);
-            named = written?.split(':')[0]?.split('#').pop();
-            break;
-        }
+        case 'ses':
+            return awsErrorName(response);
         // Mailgun names no code of its own.
     }
     return named !== undefined && /^\w+$/u.test(named) && named.length <= MOST_CODE
         ? named
         : undefined;
+}
+
+/**
+ * The name of the error a refusal of AWS's names, where it is one that is kept, as the Rust crate
+ * `aws`'s protocol reads it: its `X-Amzn-ErrorType` where it has one, else its body's `__type`, else
+ * its `code`, the body read where it is one JSON object of at most {@link AWS_MOST_ERROR_BYTES}
+ * bytes and {@link AWS_MOST_ERROR_DEPTH} levels that names no member twice. It is cut before a `:`
+ * and after a `#`, and kept where it is ASCII letters and digits alone, from 1 to
+ * {@link AWS_MOST_ERROR_NAME} bytes. A header that names nothing is not passed over for the body.
+ */
+export function awsErrorName(response: HttpResponse): string | undefined {
+    const written = headerOf(response, 'x-amzn-errortype') ?? awsBodyName(response);
+    const name = written?.split(':')[0]?.split('#').pop();
+    return name !== undefined && name.length <= AWS_MOST_ERROR_NAME && /^[A-Za-z0-9]+$/u.test(name)
+        ? name
+        : undefined;
+}
+
+/** What the body of a refusal of AWS's names its error, before it is cut and held to the rule. */
+function awsBodyName(response: HttpResponse): string | undefined {
+    const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
+    if (body === null) {
+        return undefined;
+    }
+    let document: JsonObject;
+    try {
+        const limits = new Limits().bytes(AWS_MOST_ERROR_BYTES).depth(AWS_MOST_ERROR_DEPTH);
+        // An object, which `parseObject` reads alone, is read as a `JsonObject`.
+        document = parseObject(body, limits).value() as JsonObject;
+    } catch {
+        return undefined;
+    }
+    return member(document, ['__type']) ?? member(document, ['code']);
 }
 
 /**
@@ -229,16 +284,31 @@ const NAMED: ReadonlyMap<string, VendorKind> = new Map([
     ['ses MissingAuthenticationTokenException', 'auth_failed'],
     ['ses NotAuthorized', 'auth_failed'],
     ['ses UnrecognizedClientException', 'auth_failed'],
-    ['gmail dailyLimitExceeded', 'rate_limited'],
-    ['gmail rateLimitExceeded', 'rate_limited'],
-    ['gmail userRateLimitExceeded', 'rate_limited'],
-    ['ses ThrottlingException', 'rate_limited'],
-    ['ses TooManyRequestsException', 'rate_limited'],
     ['resend concurrent_idempotent_requests', 'transient'],
 ]);
 
-/** The kind of refusal `status` and the provider's `code` name. */
-function classified(provider: Provider, status: number, code: string | undefined): VendorKind {
+/**
+ * The kind a refusal of Gmail's is where Google's word for it means that: a quota spent is refused,
+ * as no wait of moments cures it.
+ */
+const GMAIL: Readonly<Record<Meaning, VendorKind>> = {
+    quota: 'refused',
+    unauthorized: 'auth_failed',
+    rate_limited: 'rate_limited',
+    overloaded: 'provider_down',
+    failed: 'provider_down',
+};
+
+/**
+ * The kind of refusal `response` is, by the provider's `code` where it says one, or else by its
+ * status and headers: a `403` that asks for a wait is a rate limit, and not a credential refused.
+ */
+function classified(
+    provider: Provider,
+    response: HttpResponse,
+    code: string | undefined,
+): VendorKind {
+    const { status } = response;
     if (provider === 'resend' && code === 'validation_error' && status === 403) {
         return 'refused';
     }
@@ -246,6 +316,16 @@ function classified(provider: Provider, status: number, code: string | undefined
     const named = NAMED.get(`${provider} ${String(code)}`);
     if (named !== undefined) {
         return named;
+    }
+    if (provider === 'ses' && code !== undefined && AWS_THROTTLED.includes(code)) {
+        return 'rate_limited';
+    }
+    const meaning = provider === 'gmail' ? GOOGLE.get(String(code)) : undefined;
+    if (meaning !== undefined) {
+        return GMAIL[meaning];
+    }
+    if (rateLimited(response) || (provider === 'mailgun' && status === MAILGUN_LIMITED)) {
+        return 'rate_limited';
     }
     if (status === 401 || status === 403) {
         return 'auth_failed';
@@ -255,9 +335,6 @@ function classified(provider: Provider, status: number, code: string | undefined
     }
     if (status === 413) {
         return 'too_large';
-    }
-    if (status === 429 || (provider === 'mailgun' && status === MAILGUN_LIMITED)) {
-        return 'rate_limited';
     }
     return status >= 500 ? 'provider_down' : 'refused';
 }

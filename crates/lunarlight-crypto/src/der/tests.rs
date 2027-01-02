@@ -303,3 +303,20 @@ fn an_integer_s_content_is_read_alone() {
     assert_eq!(unsigned(&[0x00, 0x80]), Some(&[0x80][..]));
     assert_eq!(unsigned(&[0x80]), None);
 }
+
+#[test]
+fn an_element_and_a_reader_print_their_lengths_and_never_their_bytes() {
+    let der = [0x04, 0x03, 0xAB, 0xCD, 0xEF, 0x02, 0x01, 0x07];
+    let mut reader = Reader::new(&der);
+    assert_eq!(format!("{reader:?}"), "Reader { rest: 8 bytes }");
+    let octets = reader.any().unwrap();
+    let shown = format!("{octets:?}");
+    assert!(
+        shown.ends_with("content: 3 bytes, encoded: 5 bytes }"),
+        "{shown}"
+    );
+    assert!(!shown.contains("171") && !shown.contains("AB"), "{shown}");
+    assert_eq!(format!("{reader:?}"), "Reader { rest: 3 bytes }");
+    let one = Reader::new(&der[..1]);
+    assert_eq!(format!("{one:?}"), "Reader { rest: 1 byte }");
+}

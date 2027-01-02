@@ -10,21 +10,25 @@
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import {
+    append,
     counted,
     cut,
     debugQuoted,
     draw,
     numbered,
     type Random,
+    thrownAs,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import {
     Credential,
     type HttpRequest,
     type HttpResponse,
     type Unanswered,
     httpRequest,
+    rateLimited,
     refusedBeforeSending,
+    succeeded,
     unwritable,
 } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
@@ -92,6 +96,17 @@ export const HELLO_WITHIN = 10_000;
  */
 export const RENEW_BEFORE = 300_000;
 
+/**
+ * How long a session holds a connection at most, in milliseconds, unless it is told otherwise: where
+ * Slack did not say how long it lasts, or said longer.
+ *
+ * A connection can die without a word, and where the host's sockets cannot ping, as a Worker's
+ * cannot, nothing else tells. An hour is the lifetime Slack's documentation shows in its greeting,
+ * and it says that connections are refreshed "once every few hours"
+ * (https://docs.slack.dev/apis/events-api/using-socket-mode).
+ */
+export const MOST_LIFETIME = 3_600_000;
+
 /** The most a count of 32 bits is, as Rust's `u32`. */
 const MOST_U32 = 0xff_ff_ff_ff;
 
@@ -103,6 +118,7 @@ interface Held {
     readonly backoff: Backoff;
     readonly hello: number;
     readonly renew: number;
+    readonly lasts: number;
     readonly limits: Limits;
 }
 
@@ -125,6 +141,7 @@ export class Settings {
     #backoff: Backoff = Backoff.STANDARD;
     #hello = HELLO_WITHIN;
     #renew = RENEW_BEFORE;
+    #lasts = MOST_LIFETIME;
     #limits: Limits = new Limits();
 
     static {
@@ -135,6 +152,7 @@ export class Settings {
             backoff: settings.#backoff,
             hello: settings.#hello,
             renew: settings.#renew,
+            lasts: settings.#lasts,
             limits: settings.#limits,
         });
     }
@@ -189,13 +207,26 @@ export class Settings {
     }
 
     /**
-     * The same, asking for the connection that is to take over `milliseconds` before Slack said the
-     * one held ends, and never sooner than halfway through its lifetime.
+     * The same, asking for the connection that is to take over `milliseconds` before the one held
+     * ends, and never sooner than halfway through its lifetime.
      */
     renewBefore(milliseconds: number): Settings {
         const renew = counted(milliseconds, 'the margin before a connection ends');
         return this.#with((settings) => {
             settings.#renew = renew;
+        });
+    }
+
+    /**
+     * The same, holding a connection for `milliseconds` at most, however much longer Slack said it
+     * lasts, and for that long where Slack did not say: the next is asked for as before an end Slack
+     * named. Less than ten minutes is those ten. A host whose sockets cannot ping finds a connection
+     * that died without a word by this alone.
+     */
+    lastsAtMost(milliseconds: number): Settings {
+        const lasts = counted(milliseconds, 'the longest a connection is held');
+        return this.#with((settings) => {
+            settings.#lasts = lasts;
         });
     }
 
@@ -214,6 +245,7 @@ export class Settings {
         settings.#backoff = this.#backoff;
         settings.#hello = this.#hello;
         settings.#renew = this.#renew;
+        settings.#lasts = this.#lasts;
         settings.#limits = this.#limits;
         change(settings);
         return settings;
@@ -367,7 +399,7 @@ interface Socket {
     readonly link: number;
     /** Until when the session waits for Slack's greeting, or nothing once Slack greeted it. */
     greeting: number | undefined;
-    /** When the session asks for the connection that is to take over from it, where Slack said how long it lasts. */
+    /** When the session asks for the connection that is to take over from it, once Slack greeted it. */
     renew: number | undefined;
 }
 
@@ -390,6 +422,15 @@ type Opened =
  * Slack greets the new connection, the session closes the old one and acknowledges over the new
  * one, so nothing waits on a connection Slack is about to end. Where the new one cannot be had, the
  * old one serves on, and the session asks again after a wait.
+ *
+ * Where Slack does not say, or says longer, a connection is taken to last {@link MOST_LIFETIME},
+ * or what the settings say: one that died without a word is then replaced as well, on a host that
+ * cannot ping.
+ *
+ * A `disconnect` says that Slack is about to end the connection it comes over, some ten seconds
+ * later where its reason is `warning`. The session asks for the next one after its shortest wait,
+ * and hands over and acknowledges over the old one until Slack greets the new one or ends the old,
+ * so that no time passes with no connection where Slack leaves any.
  */
 export class Session {
     readonly #token: Credential;
@@ -524,6 +565,10 @@ export class Session {
             if (reason === LINK_DISABLED) {
                 return this.#stopped(new GatewayError('disabled'));
             }
+            // One Slack greeted is the live one: the fresh one takes over once it is greeted.
+            if (socket.greeting === undefined) {
+                return this.#ending(at, link);
+            }
             return [
                 { act: 'close', link, code: CLOSE },
                 ...this.#ended(at, link, { kind: 'asked' }),
@@ -556,7 +601,7 @@ export class Session {
                 parse(payload, MOST_ANSWER_BYTES, this.#settings.limits.mostDepth());
             } catch (error) {
                 // What is not read is refused at the byte it is wrong at.
-                const { offset = 0 } = error as GatewayError;
+                const { offset = 0 } = thrownAs(error, GatewayError);
                 throw new GatewayError('bad_payload', { offset });
             }
             carried = `,"payload":${unspaced(payload)}`;
@@ -599,16 +644,17 @@ export class Session {
         for (const socket of [this.#fresh, this.#live]) {
             if (socket?.greeting !== undefined && socket.greeting <= at) {
                 const lost = this.#ended(at, socket.link, { kind: 'ungreeted' });
-                effects.push({ act: 'close', link: socket.link, code: CLOSE }, ...lost);
+                effects.push({ act: 'close', link: socket.link, code: CLOSE });
+                append(effects, lost);
             }
         }
         const renewing = this.#renewing();
         if (renewing?.renew !== undefined && renewing.renew <= at) {
             renewing.renew = undefined;
-            effects.push(...this.#ask());
+            append(effects, this.#ask());
         }
         if (this.#state.at === 'waiting' && this.#state.until <= at) {
-            effects.push(...this.#ask());
+            append(effects, this.#ask());
         }
         return effects;
     }
@@ -620,7 +666,7 @@ export class Session {
 
     /**
      * The connection the session holds, where the session is after no other: its `renew` is when
-     * the session asks for the one that is to take over from it, where Slack said how long it lasts.
+     * the session asks for the one that is to take over from it, once Slack greeted it.
      * A greeting Slack sends again on it while another is asked for or opens renews nothing.
      */
     #renewing(): Socket | undefined {
@@ -651,10 +697,21 @@ export class Session {
             this.#fresh = undefined;
         }
         socket.greeting = undefined;
-        socket.renew = lasts === undefined ? undefined : renewed(at, lasts, this.#settings.renew);
+        socket.renew = renewed(at, lasts, this.#settings);
         this.#failures = 0;
         effects.push({ act: 'hello', connections });
         return effects;
+    }
+
+    /**
+     * Slack is about to end the connection `link`, which the session holds and serves on over:
+     * another is asked for after a wait, where the session is after none already, and takes over from
+     * it once greeted.
+     */
+    #ending(at: number, link: number): Effect[] {
+        return this.#state.at === 'settled' && this.#fresh === undefined
+            ? [this.#wait(at, undefined, link, { kind: 'asked' })]
+            : [];
     }
 
     /**
@@ -713,13 +770,13 @@ export class Session {
         }
         const { status } = answer;
         const unaddressed = { again: undefined, cause: { kind: 'unaddressed', status } } as const;
+        if (rateLimited(answer)) {
+            return { ...unaddressed, again: retryAfter(answer) };
+        }
         if (status === 401 || status === 403) {
             return { stop: new GatewayError('refused', { status }) };
         }
-        if (status === 429) {
-            return { ...unaddressed, again: retryAfter(answer) };
-        }
-        if (status < 200 || status > 299) {
+        if (!succeeded(answer)) {
             return unaddressed;
         }
         const body = bodyText(answer);
@@ -781,14 +838,14 @@ function notOpened(answer: HttpResponse, root: Node): Opened {
     const code = named !== undefined && isCode(named) ? named : undefined;
     const { status } = answer;
     if (code !== undefined && REFUSED.has(code)) {
-        return { stop: new GatewayError('refused', { status, said: code }) };
+        return { stop: new GatewayError('refused', { status, answered: code }) };
     }
     return {
         again: code === 'ratelimited' ? retryAfter(answer) : undefined,
         cause:
             code === undefined
                 ? { kind: 'unaddressed', status }
-                : { kind: 'unaddressed', status, said: code },
+                : { kind: 'unaddressed', status, answered: code },
     };
 }
 
@@ -819,12 +876,16 @@ function lifetime(root: Node): number | undefined {
 }
 
 /**
- * When a session greeted at `at` on a connection that lasts about `lasts` asks for the one that is
- * to take over: `renew` before it ends, or halfway through where that is sooner, and never for a
- * connection shorter than {@link SHORTEST_LIFETIME}.
+ * When a session greeted at `at` on a connection Slack said lasts about `lasts`, or did not say, asks
+ * for the one that is to take over: the margin of `settings` before it ends, or halfway through where
+ * that is sooner. It ends when Slack said, and by the settings' longest lifetime where Slack said
+ * later, nothing, or less than {@link SHORTEST_LIFETIME}.
  */
-function renewed(at: number, lasts: number, renew: number): number | undefined {
-    return lasts < SHORTEST_LIFETIME ? undefined : later(at, lasts - Math.min(renew, lasts / 2));
+function renewed(at: number, lasts: number | undefined, settings: Held): number {
+    const longest = Math.max(settings.lasts, SHORTEST_LIFETIME);
+    const ends =
+        lasts === undefined || lasts < SHORTEST_LIFETIME ? longest : Math.min(lasts, longest);
+    return later(at, ends - Math.min(settings.renew, ends / 2));
 }
 
 /** `address` with its query, which holds the connection's ticket, kept as a secret. */

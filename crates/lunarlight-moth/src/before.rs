@@ -210,6 +210,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
         let wiring = before.wiring();
+        self.changes.ask(&wiring);
         self.admissions.always(wiring.asks());
         let Wiring { needs, .. } = wiring.settled();
         let route = "the application's middleware";

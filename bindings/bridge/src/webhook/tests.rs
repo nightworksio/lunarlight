@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{asked, done};
+use crate::testing::{asked, done, instant};
 
 const NOW: &str = "2026-01-01T00:00:00Z";
 
@@ -14,7 +14,7 @@ fn verified(request: &str, body: &[u8]) -> Result<Verified, Failure> {
 }
 
 fn request(fields: &Value) -> String {
-    let mut request = json!({ "headers": [], "keys": [{ "secret": 0 }], "now": NOW });
+    let mut request = json!({ "headers": [], "keys": [{ "secret": 0 }], "now": instant(NOW) });
     for (name, value) in fields.as_object().unwrap() {
         request[name] = value.clone();
     }
@@ -81,7 +81,7 @@ fn a_scheme_of_ones_own_is_read_as_given() {
     request["headers"] = json!([["x-token", "key"]]);
     assert_eq!(
         verified(&request.to_string(), b"").unwrap().proven(),
-        r#"{"id":null,"proof":"presented","scheme":"x-token","until":null}"#
+        r#"{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","id":null,"key":null,"proof":"presented","scheme":"x-token","until":null}"#
     );
     // The token presented in a header is lent as a handle as well.
     request["headers"] = json!([["x-token", [{ "secret": 0 }]]]);
@@ -108,7 +108,7 @@ fn a_signed_time_says_until_when_it_is_accepted() {
     ];
     assert_eq!(
         until(&json!({ "vendor": "stripe" }), stamped),
-        "2026-01-01T00:05:00Z"
+        instant("2026-01-01T00:05:00Z")
     );
     let unsigned = json!({ "scheme": { "kind": "body", "header": "x-sig", "prefix": "", "hash": "sha1", "encoding": "hex" } });
     let signed = ["x-sig", "0db21f05052f323e714ef9bf1f7b000ffe97e8a0"];
@@ -156,7 +156,7 @@ fn a_key_with_an_id_and_an_address_are_handed_on() {
 #[test]
 fn a_token_is_read_with_the_issuers_keys() {
     let pushed = |jwks: Value| {
-        json!({ "headers": [["authorization", "Bearer a.b.c"]], "jwks": jwks, "audience": "a", "email": "e", "now": NOW })
+        json!({ "headers": [["authorization", "Bearer a.b.c"]], "jwks": jwks, "audience": "a", "email": "e", "now": instant(NOW) })
             .to_string()
     };
     assert_eq!(
@@ -185,21 +185,28 @@ fn a_refusal_says_what_it_is_about_and_the_issuers_keys_are_checked_alone() {
     let missing = verified(&request(&json!({ "vendor": "github" })), b"").unwrap_err();
     assert_eq!(missing.kind, "missing");
     assert!(missing.detail["what"].is_string());
-    let late = refusal(&Refused::Unidentified);
+    let late = refusal(&VerifyError::Unidentified);
     assert!(late.detail.is_empty());
     assert_eq!(check_jwks(br#"{ "keys": [] }"#), Ok(()));
     assert_eq!(check_jwks(b"[]").unwrap_err().kind, "unusable_key");
 }
 
 #[test]
-fn an_instant_is_written_in_rfc_3339() {
-    assert_eq!(instant(NOW).unwrap().as_second(), 1_767_225_600);
-    assert_eq!(instant("yesterday").unwrap_err().kind, "request");
-    let unread = verified(
-        &request(&json!({ "vendor": "stripe", "now": "yesterday" })),
-        b"",
-    );
-    assert_eq!(unread.unwrap_err().kind, "request");
+fn a_delivery_is_held_to_an_instant_and_to_no_bare_count() {
+    crate::testing::instants_alone(|now| {
+        verified(&request(&json!({ "vendor": "stripe", "now": now })), b"")
+    });
+    crate::testing::instants_alone(|now| {
+        let jwks = json!({ "keys": [] });
+        let pushed =
+            json!({ "headers": [], "jwks": jwks, "audience": "a", "email": "e", "now": now });
+        verify_token(&pushed.to_string(), &[])
+    });
+}
+
+/// The instant `text` writes in RFC 3339.
+fn at(text: &str) -> Instant {
+    serde_json::from_value(instant(text)).unwrap()
 }
 
 /// A delivery Stripe signed, which is identified and accepted until
@@ -217,17 +224,18 @@ fn stripe() -> Verified {
 #[test]
 fn a_delivery_is_accepted_once_as_the_hosts_store_answers() {
     let verified = stripe();
-    let task = asked(verified.once("2026-01-01T00:00:00Z"));
+    let task = asked(verified.once(at(NOW)));
     let question: Value = serde_json::from_str(task.question()).unwrap();
     let id = verified.0.id().unwrap();
     assert_eq!(
         question,
-        json!({ "port": "seen", "call": "insert", "id": id, "until": "2026-01-01T00:05:00Z" })
+        json!({ "port": "seen", "call": "insert", "id": id, "until": instant("2026-01-01T00:05:00Z") })
     );
     assert_eq!(done(task.answer(r#"{ "ok": true }"#)), Ok(verified.clone()));
     // Asked to be remembered longer, it is remembered for as long.
-    let later = asked(verified.once("2026-01-02T00:00:00Z"));
-    assert!(later.question().contains("2026-01-02T00:00:00Z"));
+    let later = asked(verified.once(at("2026-01-02T00:00:00Z")));
+    let question: Value = serde_json::from_str(later.question()).unwrap();
+    assert_eq!(question["until"], instant("2026-01-02T00:00:00Z"));
     let replayed = done(later.answer(r#"{ "ok": false }"#)).unwrap_err();
     assert_eq!(replayed.kind, "replayed");
 }
@@ -261,9 +269,11 @@ fn a_delivery_released_is_forgotten_as_the_hosts_store_answers() {
 #[test]
 fn a_tolerance_and_a_bound_on_the_signatures_are_handed_on() {
     // Stripe's delivery, signed at 2026-01-01T00:00:00Z.
-    let at = |now: &str, fields: &Value| {
-        let mut request: Value =
-            serde_json::from_str(&request(&json!({ "vendor": "stripe", "now": now }))).unwrap();
+    let judged = |now: &str, fields: &Value| {
+        let mut request: Value = serde_json::from_str(&request(
+            &json!({ "vendor": "stripe", "now": instant(now) }),
+        ))
+        .unwrap();
         for (name, value) in fields.as_object().unwrap() {
             request[name] = value.clone();
         }
@@ -274,40 +284,45 @@ fn a_tolerance_and_a_bound_on_the_signatures_are_handed_on() {
         verified(&request.to_string(), b"a").map(|verified| verified.proven())
     };
     let later = "2026-01-01T00:10:00Z";
-    assert_eq!(at(later, &json!({})).unwrap_err().kind, "outside_tolerance");
-    let proven: Value =
-        serde_json::from_str(&at(later, &json!({ "tolerance": 600 })).unwrap()).unwrap();
-    assert_eq!(proven["until"], "2026-01-01T00:10:00Z");
-    let most = at(later, &json!({ "tolerance": 86_400 })).unwrap();
-    assert!(most.contains("2026-01-01T00:20:00Z"), "{most}");
-    assert!(at(NOW, &json!({ "most_signatures": 1 })).is_ok());
     assert_eq!(
-        at(NOW, &json!({ "tolerance": "long" })).unwrap_err().kind,
+        judged(later, &json!({})).unwrap_err().kind,
+        "outside_tolerance"
+    );
+    let proven: Value =
+        serde_json::from_str(&judged(later, &json!({ "tolerance": 600 })).unwrap()).unwrap();
+    assert_eq!(proven["until"], instant("2026-01-01T00:10:00Z"));
+    let most = judged(later, &json!({ "tolerance": 86_400 })).unwrap();
+    assert!(most.contains("1767226800000"), "{most}");
+    assert!(judged(NOW, &json!({ "most_signatures": 1 })).is_ok());
+    assert_eq!(
+        judged(NOW, &json!({ "tolerance": "long" }))
+            .unwrap_err()
+            .kind,
         "request"
     );
     // A number is taken whole, and one outside the bounds as the nearer
     // end, however far.
     for (tolerance, until) in [
-        (json!(600.9), "2026-01-01T00:10:00Z"),
-        (json!(1e30), "2026-01-01T00:20:00Z"),
+        (json!(600.9), "1767226200000"),
+        (json!(1e30), "1767226800000"),
     ] {
-        let proven = at(later, &json!({ "tolerance": tolerance })).unwrap();
+        let proven = judged(later, &json!({ "tolerance": tolerance })).unwrap();
         assert!(proven.contains(until), "{tolerance}: {proven}");
     }
     for tolerance in [json!(-1), json!(-0.5), json!(-1e30)] {
-        assert!(at(NOW, &json!({ "tolerance": tolerance })).is_ok());
+        assert!(judged(NOW, &json!({ "tolerance": tolerance })).is_ok());
         let second = "2026-01-01T00:00:01Z";
-        let refused = at(second, &json!({ "tolerance": tolerance })).unwrap_err();
+        let refused = judged(second, &json!({ "tolerance": tolerance })).unwrap_err();
         assert_eq!(refused.kind, "outside_tolerance", "{tolerance}");
     }
     for most in [json!(-1), json!(-1e30), json!(0.5), json!(1.9), json!(2.5)] {
         assert!(
-            at(NOW, &json!({ "most_signatures": most })).is_ok(),
+            judged(NOW, &json!({ "most_signatures": most })).is_ok(),
             "{most}"
         );
     }
     assert_eq!(
-        at(NOW, &json!({ "most_signatures": "two" }))
+        judged(NOW, &json!({ "most_signatures": "two" }))
             .unwrap_err()
             .kind,
         "request"
@@ -351,21 +366,8 @@ fn the_bounds_are_the_engine_s() {
 }
 
 #[test]
-fn a_bound_is_taken_whole_and_outside_its_range_as_the_nearer_end() {
-    assert_eq!(counted(f64::MAX), 16);
-    assert_eq!(counted(16.5), 16);
-    assert_eq!(counted(15.99), 15);
-    assert_eq!(counted(0.99), 0);
-    assert_eq!(counted(-0.5), 0);
-    assert_eq!(lasting(-1e300), SignedDuration::MIN);
-    assert_eq!(lasting(1e300), SignedDuration::MAX);
-    assert_eq!(lasting(1.5), SignedDuration::from_millis(1500));
-    assert_eq!(lasting(f64::NAN), SignedDuration::MAX);
-}
-
-#[test]
 fn a_store_that_fails_is_never_quoted_and_one_that_cannot_be_read_is_the_hosts_mistake() {
-    let task = asked(stripe().once(NOW));
+    let task = asked(stripe().once(at(NOW)));
     let unkept = done(task.answer(r#"{ "error": "unreachable" }"#)).unwrap_err();
     assert_eq!(
         (unkept.kind, unkept.message.as_str()),
@@ -375,13 +377,9 @@ fn a_store_that_fails_is_never_quoted_and_one_that_cannot_be_read_is_the_hosts_m
         )
     );
     assert_eq!(unkept.detail["what"], "the store did not answer");
-    let task = asked(stripe().once(NOW));
+    let task = asked(stripe().once(at(NOW)));
     let unread = done(task.answer(r#"{ "ok": "yes" }"#)).unwrap_err();
     assert_eq!(unread.kind, "request");
-    assert_eq!(
-        done(stripe().once("yesterday")).unwrap_err().kind,
-        "request"
-    );
 }
 
 #[test]
@@ -390,44 +388,47 @@ fn a_delivery_nothing_identifies_is_refused_before_the_store_is_asked() {
     let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
     request["headers"] = json!([["x-token", "key"]]);
     let presented = verified(&request.to_string(), b"").unwrap();
-    assert_eq!(done(presented.once(NOW)).unwrap_err().kind, "unidentified");
+    assert_eq!(
+        done(presented.once(at(NOW))).unwrap_err().kind,
+        "unidentified"
+    );
 }
 
 #[test]
 fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
     let what = || "x-signature".to_owned();
     let every = [
-        ("missing", Refused::Missing { what: what() }),
-        ("repeated", Refused::Repeated { what: what() }),
-        ("malformed", Refused::Malformed { what: what() }),
-        ("wrong_signature", Refused::WrongSignature),
+        ("missing", VerifyError::Missing { what: what() }),
+        ("repeated", VerifyError::Repeated { what: what() }),
+        ("malformed", VerifyError::Malformed { what: what() }),
+        ("wrong_signature", VerifyError::WrongSignature),
         (
             "outside_tolerance",
-            Refused::OutsideTolerance {
+            VerifyError::OutsideTolerance {
                 timing: Timing::NotYet,
             },
         ),
-        ("replayed", Refused::Replayed),
-        ("unidentified", Refused::Unidentified),
+        ("replayed", VerifyError::Replayed),
+        ("unidentified", VerifyError::Unidentified),
         (
             "unkept",
-            Refused::Unkept {
+            VerifyError::Unkept {
                 reason: SeenError::new(what()),
             },
         ),
-        ("no_key", Refused::NoKey),
-        ("unusable_key", Refused::UnusableKey),
-        ("unknown_key", Refused::UnknownKey),
-        ("unaddressed", Refused::Unaddressed),
-        ("algorithm", Refused::Algorithm),
-        ("critical", Refused::Critical),
-        ("unfit_key", Refused::UnfitKey),
-        ("wrong_issuer", Refused::WrongIssuer),
-        ("wrong_audience", Refused::WrongAudience),
-        ("wrong_account", Refused::WrongAccount),
-        ("wrong_nonce", Refused::WrongNonce),
-        ("stale_sign_in", Refused::StaleSignIn),
-        ("wrong_claim", Refused::WrongClaim { what: what() }),
+        ("no_key", VerifyError::NoKey),
+        ("unusable_key", VerifyError::UnusableKey),
+        ("unknown_key", VerifyError::UnknownKey),
+        ("unaddressed", VerifyError::Unaddressed),
+        ("algorithm", VerifyError::Algorithm),
+        ("critical", VerifyError::Critical),
+        ("unfit_key", VerifyError::UnfitKey),
+        ("wrong_issuer", VerifyError::WrongIssuer),
+        ("wrong_audience", VerifyError::WrongAudience),
+        ("wrong_account", VerifyError::WrongAccount),
+        ("wrong_nonce", VerifyError::WrongNonce),
+        ("stale_sign_in", VerifyError::StaleSignIn),
+        ("wrong_claim", VerifyError::WrongClaim { what: what() }),
     ];
     let about = json!({ "what": what(), "timing": "not_yet" }).to_string();
     for (kind, engine) in every {
@@ -445,7 +446,7 @@ fn a_refusal_a_host_makes_names_what_it_is_given_and_no_more() {
     let expired = refused("outside_tolerance", "{}").unwrap();
     assert_eq!(
         expired,
-        refusal(&Refused::OutsideTolerance {
+        refusal(&VerifyError::OutsideTolerance {
             timing: Timing::Expired
         })
     );

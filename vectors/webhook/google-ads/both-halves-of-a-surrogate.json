@@ -15,7 +15,9 @@
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": null
+      "id": null,
+      "key": null,
+      "digest": "7b61d1e51070337a8085c93abb4d01115cfde8fcba5fcaf67bac9775a825bc99"
     }
   }
 }

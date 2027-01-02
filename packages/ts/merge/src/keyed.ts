@@ -1,6 +1,6 @@
 // Two maps merged by their keys, over the map both started from.
 
-import { byBytes, isList } from '@nightworksio/lunarlight-bytes';
+import { byBytes, isList } from '@nightworksio/lunarlight-shared';
 
 /** One of the two sides of a merge: the side it is made for, or the side that is merged in. */
 export type Side = 'ours' | 'theirs';

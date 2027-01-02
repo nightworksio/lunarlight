@@ -48,7 +48,24 @@ macro_rules! over_hash {
 /// ```
 #[must_use]
 pub fn hmac(key: &SharedKey, hash: Hash, message: &[u8]) -> Vec<u8> {
-    let key = key.secret().expose();
+    hmac_under(key.secret().expose(), hash, message)
+}
+
+/// The HMAC of `message` under the key whose bytes are `key`, over `hash`,
+/// as [`hmac`](fn@hmac) computes one: for a key that is itself an HMAC, as each of
+/// the keys AWS derives for a day is, and not a secret somebody handed
+/// over. A secret is a [`SharedKey`], which is never empty and never shown.
+///
+/// What it answers is a key where it derives one, and the caller's to wipe.
+///
+/// ```
+/// use lunarlight_crypto::{Hash, hmac_under};
+///
+/// let day = hmac_under(b"a secret", Hash::Sha256, b"20150830");
+/// assert_eq!(hmac_under(&day, Hash::Sha256, b"us-east-1").len(), 32);
+/// ```
+#[must_use]
+pub fn hmac_under(key: &[u8], hash: Hash, message: &[u8]) -> Vec<u8> {
     // A key of any length is one: a longer one than the hash's block is
     // hashed first and a shorter one padded with zeros, so the library
     // refuses none, and the empty answer is never given.

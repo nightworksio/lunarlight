@@ -214,11 +214,7 @@ mod tests {
         for (error, kind) in [
             (SecretError::Clashing { name: name() }, FaultKind::Clashing),
             (
-                SecretError::Unreadable {
-                    name: name(),
-                    path: "/run/key".to_owned(),
-                    reason: "not found".to_owned(),
-                },
+                SecretError::unreadable("KEY", "/run/key", "not found"),
                 FaultKind::Unreadable,
             ),
             (

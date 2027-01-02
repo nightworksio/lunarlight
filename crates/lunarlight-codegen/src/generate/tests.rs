@@ -6,8 +6,10 @@ use oxc_span::SourceType;
 use super::*;
 
 mod described;
+mod edges;
 mod fenced;
 mod fieldless;
+mod named;
 
 /// The model of the schema `text`.
 fn model(text: &str) -> Model {
@@ -23,7 +25,10 @@ fn files(language: Language, text: &str) -> Vec<File> {
 
 /// Each collision of the names of `text` in `language`, as it says itself.
 fn collisions(language: Language, text: &str) -> Vec<String> {
-    let collided = Generator::new(language).files(&model(text)).unwrap_err();
+    let unkept = Generator::new(language).files(&model(text)).unwrap_err();
+    let GenerateError::Collided(collided) = unkept else {
+        panic!("two names collide: {unkept}");
+    };
     collided
         .collisions()
         .iter()
@@ -183,7 +188,7 @@ fn a_file_its_grammar_does_not_read_is_never_kept() {
         .unwrap_err();
     assert_eq!(unkept.kind(), "unread");
     assert_eq!(unkept.to_string(), "pet.py is not read back: no");
-    let Unkept::Unread(refused) = unkept else {
+    let GenerateError::Unread(refused) = unkept else {
         panic!("a grammar refused it: {unkept}");
     };
     assert_eq!(refused.path(), "pet.py");
@@ -247,9 +252,12 @@ fn what_collides_is_answered_in_parts_and_said_in_one_line() {
     let schema = r#"{"$defs": {
         "A": {"type": "object", "properties": {"b-c": {}, "b_c": {}}}, "Mod": {}, "a": {}
     }}"#;
-    let collided = Generator::new(Language::Rust)
+    let refused = Generator::new(Language::Rust)
         .files(&model(schema))
         .unwrap_err();
+    let GenerateError::Collided(collided) = refused else {
+        panic!("two names collide: {refused}");
+    };
     assert_eq!(collided.kind(), "collided");
     assert_eq!(
         collided.to_string(),
@@ -274,7 +282,7 @@ fn what_collides_is_answered_in_parts_and_said_in_one_line() {
         .unwrap_err();
     assert_eq!(unkept.kind(), "collided");
     assert_eq!(unkept.to_string(), collided.to_string());
-    assert_eq!(unkept, Unkept::from(collided));
+    assert_eq!(unkept, GenerateError::from(collided));
 }
 
 #[test]
@@ -293,7 +301,7 @@ fn a_name_of_the_generator_s_own_yields_and_is_no_collision() {
 
 #[test]
 fn the_files_are_in_the_order_of_their_paths() {
-    for language in Language::ALL {
+    for language in Generator::LANGUAGES {
         let written = files(language, EVERY);
         let mut sorted = paths(&written);
         sorted.sort_unstable();
@@ -583,6 +591,7 @@ fn planned(name: &str, body: plan::Body) -> plan::Item {
         doc: None,
         body,
         open: false,
+        secret: false,
     }
 }
 
@@ -596,6 +605,7 @@ fn a_value_a_union_was_not_generated_with_is_any_in_rust() {
     };
     let plan = Plan {
         collisions: Vec::new(),
+        secret: false,
         named: std::collections::BTreeMap::new(),
         items: vec![planned(
             "Other",
@@ -606,7 +616,7 @@ fn a_value_a_union_was_not_generated_with_is_any_in_rust() {
             },
         )],
     };
-    let files = rust::files(&plan);
+    let files = rust::files(&plan, Styled::default());
     assert!(text(&files, "other.rs").contains("pub type Other = ::serde_json::Value;\n"));
 }
 
@@ -636,6 +646,7 @@ fn typescript_writes_an_alias_that_names_itself_bare_as_unknown() {
     let nullable = plan::Planned::Nullable(Box::new(named(0, "A")));
     let plan = Plan {
         collisions: Vec::new(),
+        secret: false,
         named: std::collections::BTreeMap::new(),
         items: vec![
             planned("A", plan::Body::Alias(nullable)),
@@ -677,6 +688,7 @@ fn rust_walks_a_cycle_of_aliases_an_alias_reaches_once() {
     let list = plan::Planned::List(Box::new(named(1, "Tree")));
     let plan = Plan {
         collisions: Vec::new(),
+        secret: false,
         named: std::collections::BTreeMap::new(),
         items: vec![
             planned("Forest", plan::Body::Alias(named(1, "Tree"))),
@@ -687,7 +699,7 @@ fn rust_walks_a_cycle_of_aliases_an_alias_reaches_once() {
             planned("Leaf", plan::Body::Alias(list)),
         ],
     };
-    let written = rust::files(&plan);
+    let written = rust::files(&plan, Styled::default());
     assert!(text(&written, "forest.rs").ends_with("pub type Forest = super::Tree;\n"));
     let newtype = "#[serde(transparent)]\npub struct Leaf(pub ::std::vec::Vec<super::Tree>);\n";
     assert!(text(&written, "leaf.rs").ends_with(newtype));
@@ -711,194 +723,6 @@ fn php_keeps_a_field_s_json_name_where_it_is_named_apart() {
         r#"{"type": "object", "properties": {"name": {}}}"#,
     );
     assert!(!paths(&plain).contains(&"_Json.php"));
-}
-
-/// A schema of what [`EVERY`] leaves out: null and `false` among values,
-/// names that are one name cased, a name of no word, a doc on a type of no
-/// members, a tag named apart from the member it is, unions that hold
-/// null and every kind of type, and aliases that reach one another.
-const EDGES: &str = r##"{
-    "$defs": {
-        "Colour": {"enum": ["red", "red", "green"]},
-        "a-b": {"type": "string"},
-        "a_b": {"type": "integer"},
-        "a b": {"type": "boolean"},
-        "Note": {"type": "string", "description": "A note."},
-        "Notes": {"type": "array", "items": {"$ref": "#/$defs/Note"}},
-        "Shapes": {"type": "array", "items": {"$ref": "#/$defs/Shape"}},
-        "Pair": {"type": "array", "prefixItems": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Note"}], "items": false},
-        "Again": {"$ref": "#/$defs/Note"},
-        "Either": {"anyOf": [{"$ref": "#/$defs/Note"}, {"$ref": "#/$defs/Again"}]},
-        "Empty": {"type": "object", "properties": {}, "additionalProperties": false, "description": "Nothing at all."},
-        "Mixed": {"anyOf": [
-            {"anyOf": [{"type": "null"}]},
-            {},
-            {"type": "string"},
-            {"type": "boolean"},
-            {"type": ["integer", "null"]},
-            {"type": "number"},
-            {"type": "array"},
-            {"type": "array", "prefixItems": [{}], "items": false},
-            {"type": "object", "additionalProperties": {"type": "string"}}
-        ]},
-        "Shape": {"oneOf": [
-            {"properties": {"kind-of": {"const": "a"}}, "required": ["kind-of"]},
-            {"properties": {"kind-of": {"const": "b"}}, "required": ["kind-of"]}
-        ]},
-        "Loose": {"type": "object", "properties": {"any": {}}, "additionalProperties": {"type": "string"}}
-    },
-    "type": "object",
-    "properties": {
-        "_": {"type": "null"},
-        "flags": {"enum": [true, false, 1]},
-        "none": {"enum": [null]},
-        "maybes": {"type": "array", "items": {"type": ["string", "null"]}},
-        "colour": {"$ref": "#/$defs/Colour"},
-        "ab": {"$ref": "#/$defs/a-b"},
-        "ab2": {"$ref": "#/$defs/a_b"},
-        "ab3": {"$ref": "#/$defs/a b"},
-        "notes": {"$ref": "#/$defs/Notes"},
-        "shapes": {"$ref": "#/$defs/Shapes"},
-        "pair": {"$ref": "#/$defs/Pair"},
-        "either": {"$ref": "#/$defs/Either"},
-        "empty": {"$ref": "#/$defs/Empty"},
-        "mixed": {"$ref": "#/$defs/Mixed"},
-        "shape": {"$ref": "#/$defs/Shape"},
-        "loose": {"$ref": "#/$defs/Loose"}
-    }
-}"##;
-
-#[test]
-fn every_file_of_the_edges_is_read_back_by_its_grammar() {
-    let model = model(EDGES);
-    let kept = Generator::new(Language::Rust).numbered().kept(&model, rust);
-    assert!(kept.is_ok(), "{:?}", kept.err());
-    let kept = Generator::new(Language::TypeScript)
-        .numbered()
-        .kept(&model, typescript);
-    assert!(kept.is_ok(), "{:?}", kept.err());
-    let kept = Generator::new(Language::Php).numbered().kept(&model, php);
-    assert!(kept.is_ok(), "{:?}", kept.err());
-}
-
-#[test]
-fn null_and_false_are_written_as_each_language_writes_them() {
-    let rust = files(Language::Rust, EDGES);
-    let root = text(&rust, "root.rs");
-    assert!(root.contains("    pub field: ::std::option::Option<()>,\n"));
-    assert!(root.contains("::std::vec::Vec<::std::option::Option<::std::string::String>>"));
-    let mixed = text(&rust, "mixed.rs");
-    for variant in [
-        "    Null,\n",
-        "    Value(::serde_json::Value),\n",
-        "    String(::std::string::String),\n",
-        "    Boolean(bool),\n",
-        "    Integer(::std::option::Option<i64>),\n",
-        "    Number(f64),\n",
-        "    List(::std::vec::Vec<::serde_json::Value>),\n",
-        "    Tuple((::serde_json::Value,)),\n",
-        "    Map(::std::collections::BTreeMap<::std::string::String, ::std::string::String>),\n",
-    ] {
-        assert!(mixed.contains(variant), "{variant}");
-    }
-    let typescript = files(Language::TypeScript, EDGES);
-    let root = text(&typescript, "root.ts");
-    assert!(root.contains("  _?: null;\n"));
-    assert!(root.contains("  flags?: true | false | 1;\n"));
-    assert!(root.contains("  maybes?: (string | null)[];\n"));
-    assert!(text(&typescript, "loose.ts").contains("  [key: string]: unknown;\n"));
-    let python = files(Language::Python, EDGES);
-    let root = text(&python, "root.py");
-    assert!(root.contains("field: None | _Unset"));
-    assert!(root.contains("_typing.Literal[True, False, 1]"));
-    let php = files(Language::Php, EDGES);
-    let root = text(&php, "Root.php");
-    assert!(root.contains("true|false|1|_Unset $flags"));
-    assert!(root.contains("public ?_Unset $field = _Unset::Unset,\n"));
-}
-
-#[test]
-fn names_that_case_alike_are_numbered_and_a_name_of_no_word_falls_back() {
-    let python = files(Language::Python, EDGES);
-    for path in ["ab.py", "ab2.py", "ab3.py"] {
-        assert!(paths(&python).contains(&path), "{path}");
-    }
-    let colour = text(&python, "colour.py");
-    assert!(colour.contains("type Colour = _typing.Literal[\"red\", \"green\"]\n"));
-    let php = files(Language::Php, EDGES);
-    assert!(
-        text(&php, "Colour.php").contains("    case Red = 'red';\n    case Green = 'green';\n")
-    );
-}
-
-/// Two fields, and two words of a set, that differ in case alone.
-const CASED: &str = r#"{"$defs": {
-    "Owner": {"type": "object", "properties": {
-        "userId": {"type": "string"}, "userid": {"type": "string"}
-    }},
-    "Mode": {"enum": ["userId", "userid"]}
-}}"#;
-
-#[test]
-fn names_that_differ_in_case_alone_are_two_names_where_the_language_reads_two() {
-    // A variant of Rust and a variable or a case of PHP are read by every
-    // byte: neither is numbered, and nothing collided where none may be.
-    let rust = files(Language::Rust, CASED);
-    assert!(text(&rust, "mode.rs").contains(
-        "    #[serde(rename = \"userId\")]\n    UserId,\n    #[serde(rename = \"userid\")]\n    Userid,\n}\n"
-    ));
-    let php = files(Language::Php, CASED);
-    assert!(text(&php, "Owner.php").contains(
-        "        public string|_Unset $userId = _Unset::Unset,\n        public string|_Unset $userid = _Unset::Unset,\n"
-    ));
-    assert!(
-        text(&php, "Mode.php")
-            .contains("    case UserId = 'userId';\n    case Userid = 'userid';\n")
-    );
-    for language in Language::ALL {
-        let strict = Generator::new(language).files(&model(CASED));
-        assert!(strict.is_ok(), "{language:?}");
-    }
-}
-
-#[test]
-fn names_that_differ_in_case_alone_are_one_name_of_a_type_in_php() {
-    let mut types = plan::Members::new(Language::Php, Place::Type, &[]);
-    assert_eq!(
-        types.take_cased("userId", "x", Casing::Pascal).name,
-        "UserId"
-    );
-    assert_eq!(
-        types.take_cased("userid", "x", Casing::Pascal).name,
-        "Userid2"
-    );
-    let mut exact = plan::Members::new(Language::Rust, Place::Type, &[]);
-    assert_eq!(
-        exact.take_cased("userId", "x", Casing::Pascal).name,
-        "UserId"
-    );
-    assert_eq!(
-        exact.take_cased("userid", "x", Casing::Pascal).name,
-        "Userid"
-    );
-    let mut cases = plan::Members::new(Language::Php, Place::Member, &[]);
-    assert_eq!(
-        cases.take_cased("userId", "x", Casing::Pascal).name,
-        "UserId"
-    );
-    assert_eq!(
-        cases.take_cased("userid", "x", Casing::Pascal).name,
-        "Userid"
-    );
-}
-
-#[test]
-fn a_doc_follows_a_python_type_and_opens_a_class_of_no_members() {
-    let python = files(Language::Python, EDGES);
-    assert!(text(&python, "note.py").contains("type Note = str\n\"\"\"A note.\"\"\"\n"));
-    assert!(text(&python, "empty.py").contains("class Empty:\n    \"\"\"Nothing at all.\"\"\"\n"));
-    let shape = text(&python, "shape_a.py");
-    assert!(shape.contains("_dataclasses.field(default=\"a\", metadata={\"json\": \"kind-of\"})"));
 }
 
 #[test]
@@ -949,11 +773,85 @@ fn what_is_opened_is_asked_of_the_parts_of_the_model() {
 fn a_language_with_no_shapes_of_its_own_writes_what_it_does_without_them() {
     let text =
         r#"{"type":"object","properties":{"id":{"type":"string"}},"additionalProperties":false}"#;
-    for language in [Language::Rust, Language::TypeScript, Language::Python] {
+    for language in [Language::Rust, Language::TypeScript] {
         let plain = files(language, text);
         let shapes = Generator::new(language).numbered().shapes();
         assert_eq!(shapes.files(&model(text)), Ok(plain));
     }
+}
+
+/// The model of the schema `text`, whose secrets `x-secret` marks.
+fn marked(text: &str) -> Model {
+    let limits = lunarlight_schema::Limits::new();
+    Schema::read_marking("", &[("", text)], limits, "x-secret")
+        .unwrap()
+        .model()
+        .unwrap()
+}
+
+#[test]
+fn a_shape_that_would_print_a_secret_is_refused_and_each_that_would_is_named() {
+    let model = marked(
+        r##"{"$defs": {
+            "A": {"type": "string", "x-secret": true},
+            "B": {"properties": {
+                "a": {"$ref": "#/$defs/A"},
+                "c": {"properties": {"d": {}}, "x-secret": true}
+            }}
+        }}"##,
+    );
+    for language in [Language::Php, Language::Python] {
+        let refused = Generator::new(language).shapes().files(&model).unwrap_err();
+        assert_eq!(refused.kind(), "shown");
+        assert_eq!(
+            refused.to_string(),
+            "`A`, `B`, `BC` would print a secret as a shape"
+        );
+        let GenerateError::Shown(shown) = refused else {
+            panic!("a shape would show it: {refused}");
+        };
+        assert_eq!(shown.types(), ["A", "B", "BC"]);
+    }
+    let told = Generator::new(Language::Php).shapes_with_secrets();
+    assert_eq!(told.files(&model).unwrap_err().kind(), "shown");
+    // Whichever is asked last, what was asked by name is written.
+    let told = Generator::new(Language::Python).shapes_with_secrets();
+    let files = told.files(&model).unwrap();
+    assert_eq!(told.shapes().files(&model), Ok(files));
+    for language in Generator::LANGUAGES {
+        assert!(Generator::new(language).files(&model).is_ok());
+    }
+    for language in [Language::Rust, Language::TypeScript] {
+        let plain = Generator::new(language).files(&model);
+        assert!(plain.is_ok());
+        assert_eq!(Generator::new(language).shapes().files(&model), plain);
+        let told = Generator::new(language).shapes_with_secrets();
+        assert_eq!(told.files(&model), plain);
+    }
+}
+
+#[test]
+fn what_a_field_of_every_kind_hides_is_found_through_each_name_it_goes_by() {
+    // An alias that names itself ends where it is reached again.
+    let model = marked(
+        r##"{"$defs": {
+            "Key": {"type": "string", "x-secret": true},
+            "Keys": {"type": "array", "items": {"$ref": "#/$defs/Key"}},
+            "Tree": {"type": "array", "items": {"$ref": "#/$defs/Tree"}},
+            "Either": {"anyOf": [{"$ref": "#/$defs/Tree"}, {"$ref": "#/$defs/Keys"}]},
+            "Plain": {"properties": {"tree": {"$ref": "#/$defs/Tree"}}},
+            "Held": {"properties": {
+                "either": {"$ref": "#/$defs/Either"}, "plain": {"$ref": "#/$defs/Plain"}
+            }}
+        }}"##,
+    );
+    let python = Generator::new(Language::Python).files(&model).unwrap();
+    let held = text(&python, "held.py");
+    assert!(held.contains(
+        "    either: Either | _Unset = _dataclasses.field(default=_UNSET, repr=False)\n"
+    ));
+    assert!(held.contains("    plain: Plain | _Unset = _UNSET\n"));
+    assert!(text(&python, "plain.py").contains("    tree: Tree | _Unset = _UNSET\n"));
 }
 
 #[test]

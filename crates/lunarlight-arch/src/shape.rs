@@ -1,7 +1,7 @@
 //! The rules over the shape of a component's code, which keep the
 //! components alike where their users meet them.
 //!
-//! - Every core crate's root carries
+//! - The root of every library but the tooling's own carries
 //!   `#![deny(clippy::arithmetic_side_effects)]`. An overflow panics in a
 //!   debug build and wraps in a release one, so a sum a component cannot
 //!   bound is checked or saturating, and says so.
@@ -12,23 +12,32 @@
 //!   An error struct that holds an enum of its reasons answers it from
 //!   `reason()`, and has no public field: what went wrong and where is read
 //!   through methods, so a field can change without breaking its users.
-//! - A crate's fixed bound is a public constant named `MOST_<WHAT>`, never
-//!   `MAX_…`, `…_MAX`, `LIMIT_…`, `…_LIMIT`, `…_MOST`, `…_CEILING`,
-//!   `LONGEST_…` or `DEEPEST_…`, so a user learns one word for it in every
-//!   component. A default named after the one setting it is the default of,
-//!   such as `LONGEST` or `MOST` alone, names no bound of its own.
+//! - An error of several kinds is named `Error` or `<What>Error`, one that
+//!   is a single refusal has a name no other component gives, and a port
+//!   answers an error named so, as the `called` module says.
+//! - A type of an adapter or a backend that carries out one port is named
+//!   `<Host><Port>`, as the `adapters` module says.
+//! - A bound that is fixed is a constant named `MOST_<WHAT>`, a default of
+//!   a `Limits` has its bound's name alone, and a refusal says its bound as
+//!   `most`, as the `bounds` module says, so a user learns one word for it
+//!   in every component.
 //! - What a caller may set is a `Limits` of one shape, as the `limits`
 //!   module says: private bounds, `new()` and `Default`, a setter named
 //!   after each bound and a `most_` that answers it.
+//! - A setter is named after what it sets, and `with_…` only on a type that
+//!   answers the thing by that name, as the `setters` module says.
+//! - A public struct with a named public field is `#[non_exhaustive]`, but
+//!   for those listed that others write out, as the `records` module says.
 //! - A port is declared with `lunarlight_port::port!`, which writes its
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
 //!   cannot use, and a second `Boxed` is a second type for one thing.
 //! - An error that quotes another system holds its words in a
-//!   `lunarlight_secret::withheld::Quoted`, and no code of an error outside
-//!   the secret crate calls `withheld_text` itself: a type that withholds
-//!   as it is made cannot be handed a text that skipped it.
-//! - Every public error of a core crate converts into a `Problem` behind a
+//!   `lunarlight_withheld::Quoted`, and no code of an error outside
+//!   `lunarlight-withheld`, which holds the rules, calls `withheld_text`
+//!   itself: a type that withholds as it is made cannot be handed a text
+//!   that skipped it.
+//! - Every public error of a crate converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
 //! - A header that carries a credential is written from `http`'s
 //!   `Credential`, and never given a value built from a raw secret outside
@@ -37,21 +46,27 @@
 //!   `retry_after` and answers what it said as a `Quoted`, as the
 //!   `answered` module says, but for the few in `SERVED` that a server
 //!   answers a request with.
+//! - A crate hands on of the components only what it must, as the
+//!   [`handed`] module says: a crate of the framework none, but a host an
+//!   adapter it is built on, and any other what its own public API names,
+//!   listed once in its `lib.rs`, and never `Boxed`.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
 //! holds it.
 
+use std::collections::BTreeSet;
+
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::layout::{Facts, Role, Table};
+use crate::layout::{Fact, Facts, Role, Table};
 use crate::source::{
-    Attribute, Finding, Rule, after_prelude, group, is_cfg_test, is_ident, is_punct, item_end,
+    Angles, Attribute, Finding, Parsed, Rule, after_prelude, group, is_ident, is_punct, item_end,
     line, read, shipped, trees,
 };
-use crate::workspace::{ReadError, Workspace};
+use crate::workspace::{Package, ReadError, Workspace};
 
-/// The lint a core crate's root denies, as its tokens are written.
+/// The lint a library's root denies, as its tokens are written.
 const ARITHMETIC: [&str; 4] = ["clippy", ":", ":", "arithmetic_side_effects"];
 
 /// Whether a crate root denies `clippy::arithmetic_side_effects`, or
@@ -107,7 +122,8 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
         let Some(row) = table.row(&package.name) else {
             continue;
         };
-        if row.role == Role::Core
+        // The tooling counts within the checkout it reads, in a test.
+        if row.role != Role::Tooling
             && let Some(root) = &package.library
             && !denies_arithmetic(&read(root)?)
         {
@@ -115,49 +131,104 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
                 file: workspace.label(root),
                 line: 1,
                 rule: Rule::Arithmetic,
-                what: "is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
+                what: "is a library's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum".to_owned(),
             });
         }
-        if matches!(row.role, Role::Core | Role::Adapter { .. }) {
-            let items = crate_items(workspace, &shipped(package)?);
-            let closed: Vec<&str> = CLOSED
-                .iter()
-                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
-                .map(|(_, name)| *name)
-                .collect();
-            found.extend(errors(&items, &closed));
-            let port_crate = package.name == format!("{}port", table.prefix);
-            found.extend(ports(&items, port_crate));
-            found.extend(bounds(&items));
-            found.extend(limits::findings(&items));
-            if package.name != format!("{}secret", table.prefix) {
-                found.extend(quotes(&items));
-            }
-            if package.name != format!("{}http", table.prefix) {
-                found.extend(carried::findings(&items));
-            }
-            let served: Vec<&str> = SERVED
-                .iter()
-                .filter(|(owner, _)| package.name == format!("{}{owner}", table.prefix))
-                .map(|(_, name)| *name)
-                .collect();
-            found.extend(answered::findings(&items, &served));
+    }
+    let crates = crates(table, workspace)?;
+    let components: Vec<&Surveyed<'_>> = crates
+        .iter()
+        .filter(|read| read.row.role.is_component())
+        .collect();
+    for component in &components {
+        found.extend(held(component, table.prefix));
+    }
+    found.extend(called::findings(&components, table.prefix));
+    let ports: BTreeSet<String> = components
+        .iter()
+        .flat_map(|component| &component.ports)
+        .map(|port| port.name.clone())
+        .collect();
+    for component in &components {
+        let short = component
+            .package
+            .name
+            .strip_prefix(table.prefix)
+            .unwrap_or_default();
+        found.extend(adapters::findings(component, short, &ports));
+    }
+    found.extend(explained::findings(workspace, &crates, table.prefix)?);
+    Ok(found)
+}
+
+/// A crate of the workspace, its shipped files read into items once for
+/// every rule of this module.
+struct Surveyed<'a> {
+    package: &'a Package,
+    row: &'a Fact,
+    items: Vec<Item>,
+    /// The traits its files declare in `port!`.
+    ports: Vec<Item>,
+}
+
+/// Every crate of the workspace that the table places and that is no
+/// tooling, in its packages' order.
+fn crates<'a>(table: &'a Facts, workspace: &'a Workspace) -> Result<Vec<Surveyed<'a>>, ReadError> {
+    let mut found = Vec::new();
+    for package in &workspace.packages {
+        if let Some(row) = table.row(&package.name)
+            && row.role != Role::Tooling
+        {
+            let files = shipped(package)?;
+            found.push(Surveyed {
+                package,
+                row,
+                items: crate_items(workspace, &files),
+                ports: files
+                    .iter()
+                    .flat_map(|file| called::declared(&workspace.label(&file.path), &file.tokens))
+                    .collect(),
+            });
         }
     }
-    found.extend(explained::findings(table, workspace)?);
     Ok(found)
+}
+
+/// Every place one component breaks a rule that is read from its items
+/// alone. A crate the lists of this module name is one of the table's
+/// `prefix`.
+fn held(component: &Surveyed<'_>, prefix: &str) -> Vec<Finding> {
+    let Surveyed { package, items, .. } = component;
+    let short = package.name.strip_prefix(prefix).unwrap_or_default();
+    let listed = |list: &[(&str, &'static str)]| -> Vec<&'static str> {
+        list.iter()
+            .filter(|(owner, _)| *owner == short)
+            .map(|(_, name)| *name)
+            .collect()
+    };
+    let mut found = errors(items, &listed(CLOSED));
+    found.extend(ports(items, short == "port"));
+    found.extend(called::ports(&component.ports, short));
+    found.extend(bounds::findings(items, &listed(bounds::CEILINGS)));
+    found.extend(limits::findings(items));
+    found.extend(records::findings(items, &listed(records::WRITTEN)));
+    found.extend(setters::findings(items, &listed(setters::BESIDE)));
+    if short != "withheld" {
+        found.extend(quotes(items));
+    }
+    if short != "http" {
+        found.extend(carried::findings(items));
+    }
+    found.extend(answered::findings(items, &listed(SERVED)));
+    found
 }
 
 /// Every item of a crate's shipped files. A file that is not Rust holds
 /// none: [`crate::source`] names it.
-fn crate_items(workspace: &Workspace, files: &[(std::path::PathBuf, String)]) -> Vec<Item> {
+fn crate_items(workspace: &Workspace, files: &[Parsed]) -> Vec<Item> {
     files
         .iter()
-        .filter_map(|(path, text)| {
-            let stream = text.parse::<TokenStream>().ok()?;
-            Some(items(&workspace.label(path), &trees(stream)))
-        })
-        .flatten()
+        .flat_map(|file| items(&workspace.label(&file.path), &file.tokens))
         .collect()
 }
 
@@ -203,25 +274,28 @@ const QUALIFIERS: &[&str] = &["async", "const", "unsafe"];
 
 /// Every item of `tokens` that is not test code, an inline module's own
 /// among them. An item under `#[cfg(test)]` is passed over with all it
-/// holds, and so is an item inside a function's body or a macro's input.
+/// holds, as is what follows a `#![cfg(test)]` in a module, and so is an item inside a function's body or a macro's input.
 fn items(file: &str, tokens: &[TokenTree]) -> Vec<Item> {
     let mut found = Vec::new();
     let mut at = 0;
     while tokens.get(at).is_some() {
         let mut attributes = Vec::new();
         let mut next = at;
+        let mut tested = None;
         while let Some(attribute) = Attribute::at(tokens, next) {
-            attributes.push(attribute.body);
+            tested = tested.or_else(|| attribute.tested(tokens));
             next = attribute.next;
+            attributes.push(attribute.body);
+        }
+        if let Some((_, end)) = tested {
+            at = end;
+            continue;
         }
         let Some(end) = item_end(tokens, next) else {
             at = next.max(at + 1);
             continue;
         };
         at = end;
-        if attributes.iter().any(|body| is_cfg_test(body)) {
-            continue;
-        }
         let mut start = after_prelude(tokens, next);
         while QUALIFIERS
             .iter()
@@ -280,23 +354,19 @@ struct Implemented {
 fn implemented(item: &Item) -> Implemented {
     let mut trait_name = None;
     let mut last = String::new();
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut bounds = false;
-    for (at, tree) in item.tokens.iter().enumerate().skip(1) {
-        let arrow = at
-            .checked_sub(1)
-            .is_some_and(|before| is_punct(item.tokens.get(before), '-'));
-        match tree {
-            TokenTree::Punct(punct) if punct.as_char() == '<' => depth += 1,
-            TokenTree::Punct(punct) if punct.as_char() == '>' && !arrow => {
-                depth = depth.saturating_sub(1);
-            }
-            TokenTree::Ident(ident) if depth == 0 && !bounds => match ident.to_string().as_str() {
+    for tree in item.tokens.iter().skip(1) {
+        let outside = angles.outside(tree);
+        if let TokenTree::Ident(ident) = tree
+            && outside
+            && !bounds
+        {
+            match ident.to_string().as_str() {
                 "for" => trait_name = Some(std::mem::take(&mut last)),
                 "where" => bounds = true,
                 name => name.clone_into(&mut last),
-            },
-            _ => {}
+            }
         }
     }
     Implemented {
@@ -348,13 +418,13 @@ const CLOSED: &[(&str, &str)] = &[("secret", "SecretError"), ("oauth", "TenantKi
 /// The framework's `Refusal` holds the wait of its own rate limit, which
 /// it writes into the `Retry-After` of the answer it is: its
 /// `retry_after()` is the whole seconds that header names, and the wait it
-/// is counted from is no service's word. So does the `SignInRefusal` of
+/// is counted from is no service's word. So does the `SignInError` of
 /// `signin`, for the limits of an address and of an account, and the
 /// framework's `AuthRefusal`, which answers it.
 const SERVED: &[(&str, &str)] = &[
     ("moth", "Refusal"),
     ("moth-auth", "AuthRefusal"),
-    ("signin", "SignInRefusal"),
+    ("signin", "SignInError"),
 ];
 
 /// What is wrong with the errors and the kinds among one crate's shipped
@@ -646,8 +716,8 @@ fn ports(items: &[Item], port_crate: bool) -> Vec<Finding> {
     found
 }
 
-/// The function that withholds a text, which only the secret crate calls
-/// from an error's code.
+/// The function that withholds a text, which only the crate that declares
+/// it calls from an error's code.
 const WITHHOLDS: &str = "withheld_text";
 
 /// Whether `tokens`, however deep, name an error: a type whose name ends in
@@ -729,7 +799,7 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
     for item in code {
         for line in withholdings(&item.tokens) {
             found.push(item.finding_at(line, Rule::Quotes, format!(
-                "`{WITHHOLDS}` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+                "`{WITHHOLDS}` in an error's code; hold the other system's words as a `lunarlight_withheld::Quoted`, which withholds them as it is made"
             )));
         }
     }
@@ -738,65 +808,16 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
     found
 }
 
-/// The name of a crate's fixed bound written as a maximum or a limit:
-/// `MOST_BYTES` for `MAX_BYTES`, `LIMIT_BYTES`, `LONGEST_BYTES`,
-/// `DEEPEST_BYTES`, `BYTES_MAX`, `BYTES_LIMIT`, `BYTES_MOST` or
-/// `BYTES_CEILING`. `None` for any other name, and for one of those words
-/// alone.
-fn most(name: &str) -> Option<String> {
-    ["MAX_", "LIMIT_", "LONGEST_", "DEEPEST_"]
-        .iter()
-        .find_map(|prefix| name.strip_prefix(prefix))
-        .or_else(|| {
-            ["_MAX", "_LIMIT", "_MOST", "_CEILING"]
-                .iter()
-                .find_map(|suffix| name.strip_suffix(suffix))
-        })
-        .filter(|what| !what.is_empty())
-        .map(|what| format!("MOST_{what}"))
-}
-
-/// The public constants among one crate's shipped items that are named as
-/// a maximum or a limit: a crate's own, an inherent `impl`'s and a
-/// trait's, which are public as the trait is.
-///
-/// Not seen: a constant a macro writes, a `static`, and a bound a function
-/// answers. Whether a bound a caller sets is a field of `Limits` is a
-/// matter of review.
-fn bounds(all: &[Item]) -> Vec<Finding> {
-    let mut inner: Vec<Item> = Vec::new();
-    for item in all {
-        if item.keyword == "impl" {
-            inner.extend(
-                implemented(item)
-                    .body
-                    .into_iter()
-                    .filter(|inner| inner.public),
-            );
-        } else if item.keyword == "trait" && item.public {
-            let body = group(item.tokens.last(), Delimiter::Brace).unwrap_or_default();
-            inner.extend(items(&item.file, &body));
-        }
-    }
-    all.iter()
-        .filter(|item| item.public)
-        .chain(&inner)
-        .filter(|item| item.keyword == "const")
-        .filter_map(|item| {
-            let name = &item.name;
-            most(name).map(|most| {
-                item.finding(Rule::Bounds, format!(
-                    "`{name}` is a fixed bound named as a maximum or a limit; name it `{most}`, as every component names one"
-                ))
-            })
-        })
-        .collect()
-}
-
+mod adapters;
 mod answered;
+mod bounds;
+mod called;
 mod carried;
 mod explained;
+pub mod handed;
 mod limits;
+mod records;
+mod setters;
 
 #[cfg(test)]
 mod tests;

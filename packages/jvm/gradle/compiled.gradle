@@ -1,5 +1,6 @@
 // An engine: a WebAssembly module compiled to JVM bytecode, for the project
-// that applies this and names its class as `ext.module`.
+// that applies this and names its class, whole, as `ext.module`. Each engine's
+// is in a package of its own, so no package is in two jars.
 
 configurations {
     generator {
@@ -32,7 +33,7 @@ def compileWasm = tasks.register('compileWasm', JavaExec) {
     def out = compiled.get().asFile
     args = [
         wasm.asFile.path,
-        "io.nightworks.lunarlight.internal.${project.ext.module}",
+        project.ext.module,
         "${out}/classes",
         "${out}/java",
         "${out}/resources",

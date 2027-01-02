@@ -1,6 +1,7 @@
 package doctor_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -61,7 +62,7 @@ func checks(given any) ([]doctor.Check, error) {
 		held := vectors.Object(one)
 		check := doctor.Check{
 			ID: text(held, "id"), Title: text(held, "title"), Status: doctor.Status(text(held, "status")),
-			What: text(held, "what"), Means: text(held, "means"), Todo: text(held, "todo"),
+			What: text(held, "what"), Means: text(held, "means"), Todo: text(held, "todo"), Said: text(held, "said"),
 		}
 		if place, ok := held["location"].(map[string]any); ok {
 			line, _ := vectors.Int(place["line"])
@@ -89,7 +90,7 @@ func answer(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	report, err := doctor.NewReport(text(given, "name"), made, text(given, "extension"))
+	report, err := doctor.NewReport(context.Background(), text(given, "name"), made, text(given, "extension"))
 	if err != nil {
 		return nil, err
 	}
@@ -100,16 +101,16 @@ func answer(given map[string]any) (any, error) {
 	}
 	unplaced, root := text(given, "unplaced"), text(given, "root")
 	answers := map[string]any{}
-	for name, rendering := range map[string]func() (string, error){
-		"annotations":  func() (string, error) { return report.Annotations(unplaced) },
-		"code_quality": func() (string, error) { return report.CodeQuality(unplaced) },
+	for name, rendering := range map[string]func(context.Context) (string, error){
+		"annotations":  func(ctx context.Context) (string, error) { return report.Annotations(ctx, unplaced) },
+		"code_quality": func(ctx context.Context) (string, error) { return report.CodeQuality(ctx, unplaced) },
 		"github":       report.GitHub,
 		"json":         report.JSON,
-		"markdown":     func() (string, error) { return report.Markdown(within) },
-		"sarif":        func() (string, error) { return report.SARIF(unplaced, root) },
+		"markdown":     func(ctx context.Context) (string, error) { return report.Markdown(ctx, within) },
+		"sarif":        func(ctx context.Context) (string, error) { return report.SARIF(ctx, unplaced, root) },
 		"text":         report.Text,
 	} {
-		if answers[name], err = rendering(); err != nil {
+		if answers[name], err = rendering(context.Background()); err != nil {
 			return nil, err
 		}
 	}
@@ -128,30 +129,30 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 }
 
 func TestTheStatusAndTheExitCodeAreTheWorstFindings(t *testing.T) {
-	report, err := doctor.NewReport("doctor", []doctor.Check{{
+	report, err := doctor.NewReport(t.Context(), "doctor", []doctor.Check{{
 		ID: "a", Title: "A", Status: doctor.Warn, What: "w", Means: "m", Todo: "t",
 	}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, errStatus := report.Status()
-	code, errCode := report.ExitCode(3, 4)
+	status, errStatus := report.Status(t.Context())
+	code, errCode := report.ExitCode(t.Context(), 3, 4)
 	if errStatus != nil || errCode != nil || status != doctor.Warn || code != 3 {
 		t.Fatalf("a warning is %s and exits with %d: %v %v", status, code, errStatus, errCode)
 	}
 }
 
 func TestAnApplicationsObjectIsKeptAndOneThatIsNoObjectRefused(t *testing.T) {
-	report, err := doctor.NewReport("doctor", nil, `{ "zone": "eu west" }`)
+	report, err := doctor.NewReport(t.Context(), "doctor", nil, `{ "zone": "eu west" }`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer report.Close()
-	written, err := report.JSON()
+	written, err := report.JSON(t.Context())
 	if err != nil || !strings.HasSuffix(written, `,"extension":{"zone":"eu west"}}`) {
 		t.Fatalf("the object is its last key: %s %v", written, err)
 	}
-	if _, err := doctor.NewReport("doctor", nil, `{"a":1,"a":2}`); err == nil {
+	if _, err := doctor.NewReport(t.Context(), "doctor", nil, `{"a":1,"a":2}`); err == nil {
 		t.Fatal("an object that says a key twice is refused")
 	}
 }

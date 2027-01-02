@@ -27,9 +27,7 @@ pub(super) fn write(sitemap: &Sitemap) -> Result<String, WriteError> {
         }
         written = written.saturating_add(1);
         if written > MOST_ENTRIES {
-            return Err(WriteError::TooMany {
-                limit: MOST_ENTRIES,
-            });
+            return Err(WriteError::TooMany { most: MOST_ENTRIES });
         }
         let mut line = Line {
             written: String::new(),
@@ -67,7 +65,7 @@ pub(super) fn write(sitemap: &Sitemap) -> Result<String, WriteError> {
     let text = format!("{DECLARATION}<{root} xmlns=\"{NAMESPACE}\"{images}>\n{lines}</{root}>\n");
     if text.len() > MOST_SITEMAP_BYTES {
         return Err(WriteError::TooLarge {
-            limit: MOST_SITEMAP_BYTES,
+            most: MOST_SITEMAP_BYTES,
         });
     }
     Ok(text)

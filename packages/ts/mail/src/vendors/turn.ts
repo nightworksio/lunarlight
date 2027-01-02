@@ -3,6 +3,7 @@
 // it. Nothing here sends:
 // each step hands out the request to send and is handed what came of it.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import type { HttpError, HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 
 import type { Message } from '../message.ts';
@@ -117,7 +118,7 @@ export class Waiting {
             sent = this.api.read(response);
         } catch (error) {
             // Reading an answer throws its refusal, and nothing else.
-            return this.#refused(error as VendorError);
+            return this.#refused(thrownAs(error, VendorError));
         }
         return new Outcome(sent, this.refusals);
     }
@@ -126,7 +127,7 @@ export class Waiting {
      * The next step, the request having gone unanswered as the client's `error` says, which is what
      * a sender throws where nothing answered: the request for the next provider that can carry the
      * message, unless the request may have been taken and the turn sends it at most once. The
-     * refusal keeps the error, as `answered.unansweredBy`.
+     * refusal keeps the error, as `answer.unansweredBy`.
      */
     unanswered(error: HttpError): Next {
         const refused = new VendorError('unanswered', this.api.provider, { unansweredBy: error });

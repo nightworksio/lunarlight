@@ -23,6 +23,8 @@ publish = false
 lunarlight-activitypub = { path = "../../crates/lunarlight-activitypub" }
 lunarlight-backoff = { path = "../../crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "../bridge", default-features = false }
+lunarlight-cassette = { path = "../../crates/lunarlight-cassette" }
+lunarlight-bytes = { path = "../../crates/lunarlight-bytes" }
 lunarlight-cbor = { path = "../../crates/lunarlight-cbor" }
 lunarlight-ci = { path = "../../crates/lunarlight-ci" }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
@@ -35,37 +37,49 @@ lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-native = { path = "../../crates/lunarlight-crypto-native", default-features = false }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-csv = { path = "../../crates/lunarlight-csv" }
+lunarlight-doctor = { path = "../../crates/lunarlight-doctor" }
 lunarlight-egress = { path = "../../crates/lunarlight-egress" }
 lunarlight-egress-tokio = { path = "../../crates/lunarlight-egress-tokio" }
 lunarlight-encoding = { path = "../../crates/lunarlight-encoding" }
+lunarlight-forges = { path = "../../crates/lunarlight-forges" }
 lunarlight-gateway = { path = "../../crates/lunarlight-gateway" }
-lunarlight-gitconfig = { path = "../../crates/lunarlight-gitconfig" }
 lunarlight-glob = { path = "../../crates/lunarlight-glob" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-ical = { path = "../../crates/lunarlight-ical" }
 lunarlight-ident = { path = "../../crates/lunarlight-ident" }
+lunarlight-idna = { path = "../../crates/lunarlight-idna" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
+lunarlight-locale = { path = "../../crates/lunarlight-locale" }
 lunarlight-mail = { path = "../../crates/lunarlight-mail" }
 lunarlight-merge = { path = "../../crates/lunarlight-merge" }
+lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-oauth = { path = "../../crates/lunarlight-oauth" }
+lunarlight-openid = { path = "../../crates/lunarlight-openid" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
 lunarlight-prose = { path = "../../crates/lunarlight-prose" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
+lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 lunarlight-schema = { path = "../../crates/lunarlight-schema" }
 lunarlight-said = { path = "../../crates/lunarlight-said" }
 lunarlight-schedule = { path = "../../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-shown = { path = "../../crates/lunarlight-shown" }
+lunarlight-slack = { path = "../../crates/lunarlight-slack" }
 lunarlight-socket = { path = "../../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../../crates/lunarlight-sse" }
+lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
 lunarlight-toml = { path = "../../crates/lunarlight-toml" }
+lunarlight-trace = { path = "../../crates/lunarlight-trace" }
+lunarlight-unicode = { path = "../../crates/lunarlight-unicode" }
 lunarlight-units = { path = "../../crates/lunarlight-units" }
+lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../../crates/lunarlight-webpush" }
+lunarlight-withheld = { path = "../../crates/lunarlight-withheld" }
 lunarlight-yaml = { path = "../../crates/lunarlight-yaml" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -116,7 +130,7 @@ doctest = false
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "proof", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
 values = ["cloudevents", "codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "toml", "trace", "yaml"]
-engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "oauth", "prose", "redact", "statement", "token", "webhook", "webpush"]
+engines = ["activitypub", "ci", "codeowners", "config", "crawl", "gateway", "ical", "jsonld", "mail", "messageformat", "oauth", "openid", "prose", "redact", "statement", "token", "webhook", "webpush"]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # ActivityPub's documents read within bounds, an inbox's checks of a
@@ -128,10 +142,10 @@ activitypub = ["dep:lunarlight-activitypub", "dep:lunarlight-clock", "dep:lunarl
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
 # the crate writes.
 backoff = ["dep:lunarlight-backoff", "dep:jiff", "dep:serde", "dep:serde_json"]
-# Recorded exchanges over the bridge, their requests and answers `http`'s,
-# their shapes and keys `redact`'s, and each secret lent beside them. A body
-# that is no text crosses in base64.
-cassette = ["lunarlight-bridge/cassette", "dep:lunarlight-encoding", "http", "redact"]
+# Recorded exchanges as the crate reads, scrubs, plays and records them,
+# their requests and answers `http`'s and their shapes and keys `redact`'s;
+# a recorder's client is the application's, which answers at once.
+cassette = ["dep:lunarlight-cassette", "dep:lunarlight-port", "http", "redact"]
 # CBOR read within bounds, in the one canonical form CTAP2 writes.
 cbor = ["dep:lunarlight-cbor"]
 # The run's own ID token, held or asked for with a request of `http`, and
@@ -164,12 +178,15 @@ crawl = ["dep:lunarlight-crawl"]
 # coded body, with RustCrypto, each drawing from PHP's randomizer. The
 # claims a token makes of itself reach PHP as `json_decode` reads them. A
 # password's hash is made and checked with the crate's `password`, in
-# Argon2id, bcrypt and Qt's PBKDF2.
+# Argon2id, bcrypt and Qt's PBKDF2. Base64 and hexadecimal are spelled as
+# `encoding` spells them, and lower-case hexadecimal told as `bytes` tells it.
 crypto = [
+  "dep:lunarlight-bytes",
   "dep:lunarlight-crypto",
   "lunarlight-crypto/password",
   "dep:lunarlight-crypto-native",
   "dep:lunarlight-crypto-rustcrypto",
+  "dep:lunarlight-encoding",
   "dep:lunarlight-port",
   "dep:lunarlight-rand",
   "dep:serde_json",
@@ -190,28 +207,38 @@ crypto-rustcrypto = [
 # A file a person uploads or downloads, read and written as the crate
 # reads and writes it, within its bounds.
 csv = ["dep:lunarlight-csv"]
-# A doctor's report over the bridge, what a check saw held as `secret`'s
-# texts and lent beside it.
-doctor = ["lunarlight-bridge/doctor", "dep:serde_json", "secret"]
+# A doctor's report as the crate makes and renders it, what a check saw
+# held as `secret`'s texts.
+doctor = ["dep:lunarlight-doctor", "secret"]
 # The policy every connection is held to, over `http`'s addresses and
-# `ip`'s ranges.
-egress = ["dep:lunarlight-egress", "http", "ip"]
+# `ip`'s ranges, which judges `socket`'s dials for the application's own
+# client, each of its questions answered at once.
+egress = ["dep:lunarlight-egress", "dep:lunarlight-port", "http", "ip", "socket"]
 # A WebSocket opened through the egress policy, which blocks each call on a
 # runtime of the thread PHP runs on (ADR-0013).
-egress-tokio = ["dep:lunarlight-egress-tokio", "egress", "socket"]
+egress-tokio = ["dep:lunarlight-egress-tokio", "egress"]
 # Discord's Gateway and Slack's Socket Mode as sessions that do no I/O, told
 # the time as PHP's dates, waiting as `backoff`'s backoffs say, their waits
 # spread by draws from the caller's randomizer as `crypto` draws, and
 # Slack's request for a connection and its answer `http`'s.
-gateway = ["dep:lunarlight-gateway", "backoff", "crypto", "http"]
+gateway = ["dep:lunarlight-gateway", "dep:lunarlight-slack", "backoff", "crypto", "http"]
 # Globs, what their wildcards took of a path, and paths kept below their
 # root, matched and written as the crate matches and writes them.
 glob = ["dep:lunarlight-glob"]
 # HTTP's values as the crate reads and writes them: a header, a cookie and
 # a form held as `secret`'s secrets, a jar told the time by a PHP clock
-# through the clock crate's port, and the client a proxy names as `ip`'s
-# address.
-http = ["dep:lunarlight-http", "dep:lunarlight-clock", "dep:jiff", "ip", "secret"]
+# through the clock crate's port, with the Public Suffix List the crate
+# carries, the client a proxy names as `ip`'s address, and percent-encoding
+# as `encoding` writes it.
+http = [
+  "dep:lunarlight-http",
+  "lunarlight-http/psl",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-encoding",
+  "dep:jiff",
+  "ip",
+  "secret",
+]
 # An iCalendar file read within its bounds, asked when its events happen,
 # and written; a zone is read from the database that is bundled.
 ical = ["dep:lunarlight-ical", "dep:jiff", "jiff/tzdb-bundle-always"]
@@ -231,12 +258,13 @@ json = ["dep:lunarlight-json", "units"]
 # path is told by `json`'s steps, and JSON is refused with `json`'s
 # `JsonError`, so a build with jsonld carries json.
 jsonld = ["dep:lunarlight-jsonld", "json"]
-# Language tags, ranges, `Accept-Language` and spellings, over the bridge.
-locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
+# Language tags, ranges, `Accept-Language` and spellings, read and written
+# as the crate reads and writes them, with the registry's and CLDR's data.
+locale = ["dep:lunarlight-locale"]
 # Messages written as RFC 5322 writes them, dated by PHP's dates, an SMTP
 # dialogue that does no I/O, its credentials `secret`'s, and a message
 # handed to a mail provider's HTTP API as `http`'s requests and answers.
-mail = ["dep:lunarlight-mail", "lunarlight-mail/vendors", "http"]
+mail = ["dep:lunarlight-idna", "dep:lunarlight-mail", "lunarlight-mail/vendors", "http"]
 # Two maps merged by their keys and two texts by their lines, over what both
 # started from, as the crate merges them.
 merge = ["dep:lunarlight-merge"]
@@ -244,12 +272,13 @@ merge = ["dep:lunarlight-merge"]
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
 messageformat = [
-  "lunarlight-bridge/messageformat",
-  "lunarlight-bridge/messageformat-dates",
-  "lunarlight-bridge/messageformat-lists",
-  "lunarlight-bridge/messageformat-numbers",
-  "dep:serde",
-  "dep:serde_json",
+  "dep:lunarlight-messageformat",
+  "lunarlight-messageformat/dates",
+  "lunarlight-messageformat/lists",
+  "lunarlight-messageformat/numbers",
+  # The language tag a message is written for, and the words a tag that is
+  # none is refused in.
+  "dep:lunarlight-locale",
 ]
 # The known name a misspelt one most likely meant, and a name split into
 # its words and written in a case.
@@ -259,16 +288,36 @@ named = ["dep:lunarlight-named"]
 # metadata, its challenge and its checks of the access tokens it is handed,
 # signed as `crypto` signs and fetched through the caller's own client; and
 # the services that write OAuth their own way, a forge named as
-# `lunarlight-gitconfig` names one.
+# `lunarlight-forges` names one.
 oauth = [
   "dep:lunarlight-oauth",
   "lunarlight-oauth/vendors",
-  "dep:lunarlight-gitconfig",
+  "dep:lunarlight-forges",
   "dep:lunarlight-clock",
   "dep:jiff",
   "crypto",
   "http",
   "secret",
+]
+# An ID token, or a bearer token, held to the rules a caller states.
+openid = [
+  "dep:lunarlight-openid",
+  # A date of PHP's, read as the instant the crate's clock tells.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  # An issuer's keys, read as a JWK set, and the algorithms the rules name.
+  "dep:lunarlight-crypto",
+  # What every signature is checked with, `webhook`'s too: the crate takes
+  # the port, and the extension hands it the pure implementation, which
+  # answers at once, so each future is polled once.
+  "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdsa",
+  "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/rsa",
+  "dep:lunarlight-port",
+  # What a token, and what was issued with it, are held as, which nothing
+  # shows, handed to the crate as its own.
+  "dep:lunarlight-secret",
 ]
 # A problem under a code an application declares, written as the crate
 # writes its document, and how often to try again over `backoff`'s
@@ -277,8 +326,8 @@ oauth = [
 problem = [
   "dep:lunarlight-problem",
   "backoff",
-  "lunarlight-bridge/explain",
   "lunarlight-activitypub?/problem",
+  "lunarlight-cassette?/problem",
   "lunarlight-ci?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
@@ -295,14 +344,21 @@ problem = [
   "lunarlight-ident?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
+  "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-merge?/problem",
+  "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
+  "lunarlight-openid?/problem",
+  "lunarlight-redact?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
+  "lunarlight-statement?/problem",
   "lunarlight-token?/problem",
   "lunarlight-toml?/problem",
+  "lunarlight-trace?/problem",
+  "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-yaml?/problem",
 ]
@@ -314,12 +370,15 @@ prose = ["dep:lunarlight-prose"]
 # zone database jiff bundles, about 230 KB, so every machine reads the same
 # rules whatever its system holds, as the crate's vectors are answered.
 schedule = ["dep:lunarlight-schedule", "dep:jiff", "jiff/tzdb-bundle-always"]
-# What a redactor took out of a text is a `Secret`.
-redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json", "secret"]
+# What a redactor took out of a text is a `Secret`, and values learned are
+# told the time by PHP's clock.
+redact = ["dep:lunarlight-redact", "dep:lunarlight-clock", "dep:serde_json", "secret"]
 # A secret's expiry, read and written as PHP's dates.
-secret = ["dep:lunarlight-secret", "dep:jiff"]
+secret = ["dep:lunarlight-secret", "dep:lunarlight-withheld", "dep:jiff"]
 # Text from elsewhere, written so that a terminal or a log shows what it is.
-shown = ["dep:lunarlight-shown"]
+# A value shown as a terminal shows it, and the columns a text takes there,
+# which are `unicode`'s.
+shown = ["dep:lunarlight-shown", "dep:lunarlight-unicode"]
 # A WebSocket's values as the crate reads and writes them: its frames,
 # wiped when they are done with, a handshake held as HTTP's values are, and
 # a dial whose address is `ip`'s.
@@ -327,39 +386,56 @@ socket = ["dep:lunarlight-socket", "dep:zeroize", "http"]
 # Server-Sent Events read, written and resumed as the crate does, within
 # its bounds.
 sse = ["dep:lunarlight-sse"]
-# A bank's export detected and read, and its self-check, over the bridge.
-statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
+# A bank's export read as the crate reads it, within its bounds; a
+# statement and its check are written as the model is in every language.
+statement = ["dep:lunarlight-statement", "dep:serde", "dep:serde_json"]
 # Tokens signed and checked with aws-lc, under keys of `crypto`, drawn from
 # PHP's random bytes and timed by its clock.
 token = ["dep:lunarlight-token", "dep:lunarlight-clock", "dep:jiff", "crypto"]
 # A TOML file read within its bounds and edited a value at a time, with
 # every other byte as it was.
 toml = ["dep:lunarlight-toml"]
-# Traces, metrics and logs over the bridge, each text through a redactor
-# of `redact`.
-trace = ["lunarlight-bridge/trace", "redact", "dep:jiff", "dep:serde", "dep:serde_json"]
+# Traces, metrics and logs, each text through a redactor of `redact`, and
+# what a collector answered read as HTTP's values. A span's ids are drawn
+# from PHP's random bytes.
+trace = [
+  "dep:lunarlight-trace",
+  "dep:lunarlight-http",
+  "dep:lunarlight-rand",
+  "lunarlight-redact/trace",
+  "redact",
+]
 # Sizes in bytes, lengths of time and rates, read and written as the crate
 # reads and writes them.
 units = ["dep:lunarlight-units"]
-# A delivery or a pushed token verified, an ID token checked against the
-# rules a caller states, and either accepted once, over the bridge.
+# A delivery or a pushed token verified, and accepted once, as an ID token
+# `openid` checked is.
 webhook = [
-  # A date of PHP's, read as an instant the bridge reads.
+  "dep:lunarlight-webhook",
+  # The token the Bot Framework sends, and an ID token taken once as a
+  # delivery is, carried wherever the extension carries webhook: an
+  # extension is installed once, and its size costs no request. Both are
+  # `openid`'s `IdToken`.
+  "lunarlight-webhook/id-token",
+  "openid",
+  # A date of PHP's, read as the instant the crate's clock tells.
   "dep:jiff",
-  "lunarlight-bridge/webhook",
-  # The check of an ID token, carried wherever the extension carries
-  # webhook: an extension is installed once, and its size costs no request.
-  "lunarlight-bridge/webhook-id-token",
-  # What holds a URL and an email address, which nothing shows. A key, a
-  # token and what was issued with it are held as the bridge's secret
-  # handles, which are lent to it.
+  # An issuer's keys, read as a JWK set.
+  "dep:lunarlight-crypto",
+  # A delivery's headers, as a message arrived with them.
+  "dep:lunarlight-http",
+  # What holds a key, a URL, an email address and an issuer's keys, which
+  # nothing shows, handed to the crate as its own.
   "dep:lunarlight-secret",
-  "dep:serde",
+  # A refusal's words, every credential in them withheld.
+  "dep:lunarlight-withheld",
+  # The ids of an issuer's keys, which a dump shows.
   "dep:serde_json",
 ]
 # The sending side of webhook, its `Signer`. A build without it carries no
-# signer.
-webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# signer. It is handed no source of random bytes: an Ed25519 signature
+# draws none.
+webhook-sign = ["webhook", "lunarlight-webhook/sign", "dep:lunarlight-rand"]
 # A push written as the request a push service takes, which is `http`'s:
 # its token signed with aws-lc under a key of `crypto`, its payload sealed
 # with RustCrypto under a key pair drawn from PHP's random bytes, and timed
@@ -372,11 +448,12 @@ yaml = ["dep:lunarlight-yaml"]
 [dependencies]
 ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
-# The surface every engine is reached through, with the components each
-# feature turns on.
+# The words a fault is said in, as every binding says them.
 lunarlight-bridge.workspace = true
 lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
+lunarlight-cassette = { workspace = true, optional = true }
+lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
@@ -394,22 +471,27 @@ lunarlight-crypto-native = { workspace = true, optional = true, features = ["aws
 # P-256 a push message is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["push", "sealed-box"] }
 lunarlight-csv = { workspace = true, optional = true }
+lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
+lunarlight-forges = { workspace = true, optional = true }
 lunarlight-gateway = { workspace = true, optional = true }
-lunarlight-gitconfig = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ident = { workspace = true, optional = true }
+lunarlight-idna = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
+lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-merge = { workspace = true, optional = true }
+lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
+lunarlight-openid = { workspace = true, optional = true }
 # What polls a port's future once: the native backend answers a token's
 # check at once, and PHP waits for nothing.
 lunarlight-port = { workspace = true, optional = true }
@@ -418,6 +500,7 @@ lunarlight-prose = { workspace = true, optional = true }
 # The source of random bytes the crates draw through, which PHP's
 # randomizer answers.
 lunarlight-rand = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 # What each exception said, by id and arguments, which `said()` answers:
 # every component that throws one has it.
@@ -425,12 +508,18 @@ lunarlight-said.workspace = true
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
+lunarlight-slack = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
+lunarlight-statement = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
+lunarlight-trace = { workspace = true, optional = true }
+lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
+lunarlight-withheld = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -441,6 +530,10 @@ zeroize = { workspace = true, optional = true }
 [lints.rust]
 missing_docs = "deny"
 unsafe_op_in_unsafe_fn = "deny"
+# A parameter's name is its name in PHP, which ext-php-rs takes from the Rust
+# one as it is written, so a parameter of more than one word is written in
+# camelCase, as PHP names it.
+non_snake_case = "allow"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
@@ -455,6 +548,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 
 # The engines and every other dependency build optimised under the dev
 # profile too, and cargo caches them so: the suite redacts and verifies
@@ -463,3 +558,13 @@ unimplemented = "deny"
 # debug build, so coverage and mutants read its lines as they are written.
 [profile.dev.package."*"]
 opt-level = 2
+
+# What a mutant is built with (.cargo/mutants.toml): dev, its overrides
+# among it, without debug information. Every mutant links the library with
+# every crate it carries, and the linker reads and writes all they hold of
+# it, which nothing reads back: a panic tells its line without it, and a
+# test answers the same. The linker is the toolchain's own rust-lld, its
+# default for Linux on x86-64, so no other is named here.
+[profile.mutants]
+inherits = "dev"
+debug = false

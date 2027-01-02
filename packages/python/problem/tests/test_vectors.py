@@ -2,7 +2,7 @@
 package: ``document/`` as the exact text and the exit code, ``folded/`` the
 list of problems, ``declared/`` the declaration and ``retry/`` the retry.
 ``told/`` is of messages in a reader's language, and the package takes
-texts."""
+texts, so it is marked as the bridge's to pass over."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def answer(kind: str, given: dict[str, Any]) -> Any:
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
-    texts = {case: text for case, text in shared("problem") if not case.startswith("told/")}
+    texts = dict(shared("problem"))
 
     def one(case: str) -> tuple[Any, Any]:
         given, expected = vector(texts[case], "problem", case)

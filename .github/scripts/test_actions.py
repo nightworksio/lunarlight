@@ -256,7 +256,7 @@ ELSEWHERE = {
     "main": "red.yml reads its one script from main, for a run of any branch",
     "${{ github.event.pull_request.head.sha || github.sha }}":
         "a pull request's own head, in a run of that pull request, which writes no cache of main's",
-    "${{ inputs.tag || github.event.release.tag_name || github.sha }}":
+    "${{ inputs.tag || github.sha }}":
         "the tag a release's run is of, which release.yml's `ref` job holds a run started by hand to",
     "${{ inputs.tag }}": "the same tag, in a job that runs only with one",
 }

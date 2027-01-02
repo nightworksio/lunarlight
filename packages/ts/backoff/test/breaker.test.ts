@@ -98,6 +98,16 @@ test('a trial untold, or failed about the target the breaker opened on, gives it
     expect(asked(counted, 0, { kind: 'untold' })).toBe(counted);
 });
 
+test('a rate limit that names no time leaves it as it is and hands the trial on', () => {
+    const counted = asked(Breaker.CLOSED, 0, failedAbout('a'));
+    expect(asked(counted, 1, { kind: 'throttled', after: 0 })).toBe(counted);
+    expect(asked(counted, 1, { kind: 'throttled', after: 1 }).openUntil).toBe(2);
+    const trial = opened().admit(trip, 10_000);
+    const back = trial.breaker.settle(trip, trial, { kind: 'throttled', after: 0 }, 10_000);
+    expect([back.trips, back.openUntil, back.trialUntil]).toEqual([1, 10_000, undefined]);
+    expect(back.admit(trip, 10_001).kind).toBe('trial');
+});
+
 test('a closed breaker counts failures about another target, and nothing else', () => {
     let breaker = Breaker.CLOSED;
     for (let i = 0; i < 5; i++) {
@@ -125,11 +135,11 @@ test('a rate limit opens it at once, and a late one extends the pause', () => {
     const early = Breaker.CLOSED.admit(trip, 0);
     const trial = opened().admit(trip, 10_000);
     let breaker = trial.breaker.settle(trip, early, { kind: 'throttled', after: 30_000 }, 10_500);
-    expect([breaker.openUntil, breaker.trialUntil, breaker.trips]).toEqual([40_500, 15_000, 2]);
+    expect([breaker.openUntil, breaker.trialUntil, breaker.trips]).toEqual([40_500, 15_000, 1]);
     breaker = breaker.settle(trip, early, { kind: 'throttled', after: 1 }, 10_600);
     expect(breaker.openUntil).toBe(40_500);
     const failed = breaker.settle(trip, trial, { kind: 'failed' }, 11_000);
-    expect([failed.failures, failed.openUntil, failed.trialUntil]).toEqual([3, 51_000, undefined]);
+    expect([failed.failures, failed.openUntil, failed.trialUntil]).toEqual([3, 40_500, undefined]);
     const handed = trial.breaker.settle(trip, trial, failedAbout('b'), 11_000);
     expect([handed.trialUntil, handed.trips]).toEqual([undefined, 1]);
     expect(
@@ -137,6 +147,19 @@ test('a rate limit opens it at once, and a late one extends the pause', () => {
     ).toBeUndefined();
     const refused = breaker.admit(trip, 11_000);
     expect(breaker.settle(trip, refused, { kind: 'answered' }, 11_000)).toBe(breaker);
+});
+
+test('requests refused together for a rate limit open it once', () => {
+    const together = Array.from({ length: 50 }, () => Breaker.CLOSED.admit(trip, 0));
+    let breaker = Breaker.CLOSED;
+    for (const [now, admitted] of together.entries()) {
+        breaker = breaker.settle(trip, admitted, { kind: 'throttled' }, now);
+    }
+    // The first opened it, and the rest name no wait to extend it by.
+    expect([breaker.trips, breaker.openUntil]).toEqual([1, 10_000]);
+    // The next pause is the second, and not the longest.
+    const second = asked(breaker, 10_000, { kind: 'throttled' });
+    expect([second.trips, second.openUntil, second.trialUntil]).toEqual([2, 30_000, undefined]);
 });
 
 test('every instant is held to the latest a breaker holds', () => {

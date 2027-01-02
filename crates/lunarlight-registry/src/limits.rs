@@ -31,15 +31,15 @@ pub const MOST_TOKEN_BYTES: usize = 64 << 10;
 pub const MOST_PAGE: usize = 100;
 
 /// The most pages of versions read back, where the caller sets no other.
-pub const MOST_PAGES: usize = 4;
+pub const PAGES: usize = 4;
 
 /// The most versions of a package read, where the caller sets no other.
 /// Few packages list more; one that publishes a build for every commit
 /// may, and its reader raises it.
-pub const MOST_VERSIONS: usize = 20_000;
+pub const VERSIONS: usize = 20_000;
 
 /// The most packages of a namespace read, where the caller sets no other.
-pub const MOST_LISTED: usize = 10_000;
+pub const LISTED: usize = 10_000;
 
 /// How much of what a registry answers is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,8 +51,8 @@ pub struct Limits {
     listed: usize,
 }
 
-/// Each registry's own bytes, [`MOST_PAGE`], [`MOST_PAGES`],
-/// [`MOST_VERSIONS`] and [`MOST_LISTED`].
+/// Each registry's own bytes, [`MOST_PAGE`], [`PAGES`],
+/// [`VERSIONS`] and [`LISTED`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -62,16 +62,16 @@ impl Default for Limits {
 impl Limits {
     /// The reader's own limits: each registry's own bytes of an answer, as
     /// [`Registry::most_answer`] says; pages of [`MOST_PAGE`]; at most
-    /// [`MOST_PAGES`] of them read back; and [`MOST_VERSIONS`] of a
-    /// package and [`MOST_LISTED`] of a namespace.
+    /// [`PAGES`] of them read back; and [`VERSIONS`] of a
+    /// package and [`LISTED`] of a namespace.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             answer: None,
             page: MOST_PAGE,
-            pages: MOST_PAGES,
-            versions: MOST_VERSIONS,
-            listed: MOST_LISTED,
+            pages: PAGES,
+            versions: VERSIONS,
+            listed: LISTED,
         }
     }
 
@@ -175,9 +175,9 @@ mod tests {
         assert_eq!(limits.answer_on(Registry::CratesIo), MOST_PAGE_BYTES);
         assert_eq!(limits.answer_on(Registry::DockerHub), MOST_PAGE_BYTES);
         assert_eq!(limits.most_page(), MOST_PAGE);
-        assert_eq!(limits.most_pages(), MOST_PAGES);
-        assert_eq!(limits.most_versions(), MOST_VERSIONS);
-        assert_eq!(limits.most_listed(), MOST_LISTED);
+        assert_eq!(limits.most_pages(), PAGES);
+        assert_eq!(limits.most_versions(), VERSIONS);
+        assert_eq!(limits.most_listed(), LISTED);
         let set = limits.answer(9).page(500).pages(0).versions(3).listed(2);
         assert_eq!(set.most_answer(), Some(9));
         assert_eq!(set.answer_on(Registry::Npm), 9);

@@ -33,11 +33,13 @@ use Lunarlight\Crypto\Name;
 use Lunarlight\Crypto\NameConstraints;
 use Lunarlight\Crypto\Named;
 use Lunarlight\Crypto\NameKind;
+use Lunarlight\Crypto\Network;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
 use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
+use Lunarlight\Crypto\SelfSignedAuthority;
 use Lunarlight\Crypto\TagClass;
 use Lunarlight\Crypto\X509Error;
 use Lunarlight\Crypto\X509Reason;
@@ -45,12 +47,12 @@ use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
 use Throwable;
 use TypeError;
 use ValueError;
@@ -111,7 +113,7 @@ final class CryptoX509Test extends TestCase
     public function testACheckIsHeldToRevocationListsAlone(): void
     {
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $refused = self::thrown(static fn(): mixed => new Check([])->against(['list']));
+        $refused = Printing::thrown(static fn(): mixed => new Check([])->against(['list']));
         self::assertInstanceOf(TypeError::class, $refused);
         self::assertSame('a revocation list is a Lunarlight\Crypto\RevocationList', $refused->getMessage());
     }
@@ -163,25 +165,26 @@ final class CryptoX509Test extends TestCase
 
         self::assertTrue($issued->key()->equals($certified));
         self::assertSame($holder->subject()->der(), $issued->issuer()->der());
-        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+        // At a moment the root holds too, as it is held to its own dates.
+        new Check([$holder], new DateTimeImmutable('@' . $holder->notBefore()))->verify([$issued]);
 
         $constraints = $holder->nameConstraints() ?? self::fail('the authority is constrained');
         $constraints->permits($issued);
         $stray = SelfSigned::of([Named::dns('db.example.net')]);
-        $outside = self::thrown(static fn() => $constraints->permits($stray->sign(self::key())));
+        $outside = Printing::thrown(static fn() => $constraints->permits($stray->sign(self::key())));
         self::assertInstanceOf(ChainError::class, $outside);
         self::assertSame(ChainReason::OutsideConstraints, $outside->reason);
 
-        $refused = self::thrown(static fn(): mixed => $authority->issue($stray, $certified));
+        $refused = Printing::thrown(static fn(): mixed => $authority->issue($stray, $certified));
         self::assertInstanceOf(MadeError::class, $refused);
         self::assertSame([MadeReason::OutsideConstraints, 'outside_constraints'], [$refused->reason, $refused->kind()]);
         self::assertSame('crypto.made.outside_constraints', $refused->said()['id'] ?? null);
         $unpaired = Authority::of($holder, self::key());
-        $wrong = self::thrown(static fn(): mixed => $unpaired->issue($stray, $certified));
+        $wrong = Printing::thrown(static fn(): mixed => $unpaired->issue($stray, $certified));
         self::assertInstanceOf(MadeError::class, $wrong);
         self::assertSame(MadeReason::Unpaired, $wrong->reason);
         $own = $stray->sign(self::key());
-        $none = self::thrown(static fn(): mixed => Authority::of($own, self::key()));
+        $none = Printing::thrown(static fn(): mixed => Authority::of($own, self::key()));
         self::assertInstanceOf(MadeError::class, $none);
         self::assertSame(MadeReason::NotAnAuthority, $none->reason);
 
@@ -202,7 +205,7 @@ final class CryptoX509Test extends TestCase
             }
         }
         $certificate = $unread ?? self::fail('a vector holds names that are not read');
-        $refused = self::thrown(static fn() => $constraints->permits($certificate));
+        $refused = Printing::thrown(static fn() => $constraints->permits($certificate));
         self::assertInstanceOf(ChainError::class, $refused);
         self::assertSame(ChainReason::UncomparedName, $refused->reason);
     }
@@ -280,6 +283,69 @@ final class CryptoX509Test extends TestCase
         self::assertSame(['attributes' => []], $read->subject()->__debugInfo());
     }
 
+    public function testAnAuthorityOfOnesOwnVouchesWithinItsNamesAndItsPathAlone(): void
+    {
+        $key = PrivateKey::drawn(KeyKind::EcP256);
+        $own = SelfSignedAuthority::permitting('Home CA', ['home.example']);
+        $holder = $own->sign($key);
+        $certified = PrivateKey::drawn(KeyKind::EcP256)->public();
+        $authority = Authority::of($holder, $key);
+        $within = $authority->issue(SelfSigned::of([Named::dns('nas.home.example')]), $certified);
+        new Check([$holder], new DateTimeImmutable('@1800000000'))->verify([$within]);
+
+        // The same name and key with no constraint, which issues what the first refuses to.
+        $wide = SelfSignedAuthority::ofAnyName('Home CA')->sign($key);
+        self::assertNull($wide->nameConstraints());
+        $outside = Authority::of($wide, $key)->issue(SelfSigned::of([Named::dns('bank.example')]), $certified);
+        $refused = Printing::thrown(
+            static fn() => new Check([$holder], new DateTimeImmutable('@1800000000'))->verify([$outside]),
+        );
+        self::assertInstanceOf(ChainError::class, $refused);
+        self::assertSame(ChainReason::OutsideConstraints, $refused->reason);
+
+        foreach ([
+            'common_name' => static fn(): mixed => SelfSignedAuthority::ofAnyName(''),
+            'name' => static fn(): mixed => SelfSignedAuthority::permitting('CA', ['*.home.example']),
+            'unreadable_constraints' => static fn(): mixed => SelfSignedAuthority::permitting('CA', []),
+            'dates' => static fn(): mixed => $own->holding(1, 0),
+        ] as $kind => $refusal) {
+            $unmade = Printing::thrown($refusal);
+            self::assertInstanceOf(MadeError::class, $unmade, $kind);
+            self::assertSame($kind, $unmade->kind());
+        }
+        self::assertSame(3, $own->withPathLength(3)->sign($key)->basicConstraints()?->longestPath());
+        foreach ([-1, 4294967296] as $none) {
+            $past = Printing::thrown(static fn(): mixed => $own->withPathLength($none));
+            self::assertInstanceOf(ValueError::class, $past);
+        }
+        // An address is refused below names alone, and taken within a network given.
+        $address = Named::address("\xC0\xA8\x01\x09");
+        $addressed = Authority::of($wide, $key)->issue(SelfSigned::of([$address]), $certified);
+        $check = static fn(Certificate $root): Check => new Check([$root], new DateTimeImmutable('@1800000000'));
+        $beyond = Printing::thrown(static fn() => $check($holder)->verify([$addressed]));
+        self::assertInstanceOf(ChainError::class, $beyond);
+        self::assertSame(ChainReason::OutsideConstraints, $beyond->reason);
+        $network = Network::of("\xC0\xA8\x01\x00", 24);
+        $check(SelfSignedAuthority::permitting('Home CA', [], [$network])->sign($key))->verify([$addressed]);
+        $alone = Network::of("\xC0\xA8\x01\x09");
+        $check(SelfSignedAuthority::permitting('Home CA', [], [$alone])->sign($key))->verify([$addressed]);
+        $networks = [25 => "\xC0\xA8\x01\x09", 33 => "\x00\x00\x00\x00", 300 => str_repeat("\0", 16)];
+        foreach ($networks as $bits => $octets) {
+            $past = Printing::thrown(static fn(): mixed => Network::of($octets, $bits));
+            self::assertInstanceOf(MadeError::class, $past);
+            self::assertSame(MadeReason::Network, $past->reason);
+        }
+        self::assertInstanceOf(ValueError::class, Printing::thrown(static fn(): mixed => Network::of('one')));
+        self::assertNull($holder->purposes());
+        self::assertSame(['1.3.6.1.5.5.7.3.1'], $own->forPurposes([Purpose::Server])->sign($key)->purposes());
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $stray = Printing::thrown(static fn(): mixed => SelfSignedAuthority::permitting('CA', [], [1]));
+        self::assertInstanceOf(TypeError::class, $stray);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $wrong = Printing::thrown(static fn(): mixed => SelfSignedAuthority::permitting('CA', [1]));
+        self::assertInstanceOf(TypeError::class, $wrong);
+    }
+
     public function testWhatIsNotMadeSaysWhyAndExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0035', 400, 'Not made', 'Ask again.', 'https://acme.example/errors');
@@ -292,7 +358,7 @@ final class CryptoX509Test extends TestCase
             'algorithm' => static fn(): mixed => $asked->signedUnder(Algorithm::EcdsaP256Sha256)->sign(self::key()),
         ];
         foreach ($refusals as $kind => $refusal) {
-            $refused = self::thrown($refusal);
+            $refused = Printing::thrown($refusal);
             self::assertInstanceOf(MadeError::class, $refused, $kind);
             self::assertSame([MadeReason::from($kind), MadeReason::from($kind), $kind], [
                 $refused->reason,
@@ -310,7 +376,7 @@ final class CryptoX509Test extends TestCase
             static fn(int $at): Named => Named::dns(str_repeat('a', 60) . ".{$at}." . str_repeat('b', 60)),
             range(1, 140),
         );
-        $large = self::thrown(static fn(): mixed => SelfSigned::of($many)->sign(self::key()));
+        $large = Printing::thrown(static fn(): mixed => SelfSigned::of($many)->sign(self::key()));
         self::assertInstanceOf(X509Error::class, $large);
         self::assertSame(X509Reason::TooLarge, $large->reason);
 
@@ -322,21 +388,27 @@ final class CryptoX509Test extends TestCase
             new Secret(substr($drawn->exposePkcs8(), 36, 32), 'EC_KEY'),
             substr($other, -65),
         );
-        $signing = self::thrown(static fn(): mixed => $asked->sign($unpaired));
+        $signing = Printing::thrown(static fn(): mixed => $asked->sign($unpaired));
         self::assertInstanceOf(CryptoError::class, $signing);
-        self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->failure, $signing->name]);
+        self::assertSame([Failure::Refused, 'EC_KEY'], [$signing->reason, $signing->name]);
 
-        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => Named::address('one')));
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => SelfSigned::of(['db.internal'])));
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => $asked->forPurposes(['server'])));
+        self::assertInstanceOf(ValueError::class, Printing::thrown(static fn(): mixed => Named::address('one')));
+        self::assertInstanceOf(
+            TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            Printing::thrown(static fn(): mixed => SelfSigned::of(['db.internal'])),
+        );
+        self::assertInstanceOf(
+            TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            Printing::thrown(static fn(): mixed => $asked->forPurposes(['server'])),
+        );
     }
 
     public function testACertificateThatIsNotReadSaysWhy(): void
     {
         $code = Code::declare('ACME_E0036', 400, 'Unread', 'Send it again.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): mixed => Certificate::read('no certificate'));
+        $refused = Printing::thrown(static fn(): mixed => Certificate::read('no certificate'));
         self::assertInstanceOf(X509Error::class, $refused);
 
         self::assertSame([X509Reason::Malformed, X509Reason::Malformed, 'malformed'], [
@@ -356,7 +428,7 @@ final class CryptoX509Test extends TestCase
 
         // A certificate is never its own anchor, under any of the algorithms a check takes.
         foreach ([$check, $check->accepting([Algorithm::Ed25519]), $check->ignoringTheKeysDates()] as $each) {
-            $refused = self::thrown(static fn() => $each->verify([$own]));
+            $refused = Printing::thrown(static fn() => $each->verify([$own]));
             self::assertInstanceOf(ChainError::class, $refused);
             self::assertSame([ChainReason::NoRoot, ChainReason::NoRoot, 'no_root'], [
                 $refused->reason,
@@ -365,7 +437,7 @@ final class CryptoX509Test extends TestCase
             ]);
             self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
         }
-        $empty = self::thrown(static fn() => $check->verify([]));
+        $empty = Printing::thrown(static fn() => $check->verify([]));
         self::assertInstanceOf(ChainError::class, $empty);
         self::assertSame([ChainReason::NoCertificate, 'empty'], [$empty->reason, $empty->kind()]);
 
@@ -375,11 +447,14 @@ final class CryptoX509Test extends TestCase
         self::assertCount(11, $accepted);
 
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => new Check(['root'])));
+        self::assertInstanceOf(TypeError::class, Printing::thrown(static fn(): mixed => new Check(['root'])));
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => new Check([], 'now')));
-        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        self::assertInstanceOf(TypeError::class, self::thrown(static fn(): mixed => $check->accepting(['Ed25519'])));
+        self::assertInstanceOf(TypeError::class, Printing::thrown(static fn(): mixed => new Check([], 'now')));
+        self::assertInstanceOf(
+            TypeError::class,
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            Printing::thrown(static fn(): mixed => $check->accepting(['Ed25519'])),
+        );
     }
 
     public function testATokenCarriesItsCertificatesAndIsCheckedByTheirChain(): void
@@ -393,7 +468,7 @@ final class CryptoX509Test extends TestCase
         self::assertSame($own->der(), $carried[0]->der());
 
         $check = new Check([$own], new DateTimeImmutable('@3600'));
-        $refused = self::thrown(static fn(): mixed => $token->verifyChained(Algorithm::Ed25519, $check));
+        $refused = Printing::thrown(static fn(): mixed => $token->verifyChained(Algorithm::Ed25519, $check));
         self::assertInstanceOf(JwsError::class, $refused);
         self::assertSame([JwsReason::Chain, 'no_root', ChainReason::NoRoot], [
             $refused->reason,
@@ -402,7 +477,7 @@ final class CryptoX509Test extends TestCase
         ]);
 
         $plain = Compact::read(Jws::sign(Algorithm::Ed25519, self::key(), '{"alg":"EdDSA"}', '{}')->expose());
-        $unknown = self::thrown(static fn(): mixed => $plain->certificates());
+        $unknown = Printing::thrown(static fn(): mixed => $plain->certificates());
         self::assertInstanceOf(JwsError::class, $unknown);
         self::assertSame([JwsReason::UnknownKey, 'unknown_key', null], [
             $unknown->reason,
@@ -423,15 +498,16 @@ final class CryptoX509Test extends TestCase
             BasicConstraints::class => $read->basicConstraints(),
             Named::class => Named::dns('db.internal'),
             SelfSigned::class => $made,
+            SelfSignedAuthority::class => SelfSignedAuthority::ofAnyName('CA'),
+            Network::class => Network::of("\x7F\x00\x00\x01"),
             Authority::class => Authority::of(...self::authority()),
             AlternativeName::class => $read->alternativeNames()[0] ?? null,
             NameConstraints::class => self::authority()[0]->nameConstraints(),
             RevocationList::class => self::revocationList(),
-            X509Error::class => self::thrown(static fn(): mixed => Certificate::read('')),
-            ChainError::class => self::thrown(static fn() => new Check([])->verify([])),
-            MadeError::class => self::thrown(static fn(): mixed => SelfSigned::of([])),
+            X509Error::class => Printing::thrown(static fn(): mixed => Certificate::read('')),
+            ChainError::class => Printing::thrown(static fn() => new Check([])->verify([])),
+            MadeError::class => Printing::thrown(static fn(): mixed => SelfSigned::of([])),
         ];
-        $scope = self::class;
         foreach ($objects as $class => $object) {
             self::assertNotNull($object, $class);
             self::assertTrue(new ReflectionClass($class)->isFinal(), $class);
@@ -444,9 +520,8 @@ final class CryptoX509Test extends TestCase
             } catch (Exception $refused) {
                 self::assertSame("Serialization of '{$class}' is not allowed", $refused->getMessage());
             }
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
             $constructor = new ReflectionMethod($class, '__construct');
-            $refused = self::thrown(static fn(): mixed => $constructor->invoke($object));
+            $refused = Printing::thrown(static fn(): mixed => $constructor->invoke($object));
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
@@ -530,29 +605,5 @@ final class CryptoX509Test extends TestCase
     private static function key(): PrivateKey
     {
         return PrivateKey::ed25519(new Secret(self::SEED));
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

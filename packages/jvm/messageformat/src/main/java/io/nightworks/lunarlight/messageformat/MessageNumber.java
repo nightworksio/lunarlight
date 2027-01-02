@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.messageformat;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +20,7 @@ public final class MessageNumber {
     public static MessageNumber parse(String text) {
         Given.here(text, "text");
         return new MessageNumber(
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_messageformat_number")
                                         .text(text)

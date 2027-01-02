@@ -8,8 +8,8 @@ use crate::caller::nightworksio::lunarlight::cloudevents as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let detail = json!({ "attribute": failure.attribute, "event": failure.event });
-        failed(&failure.kind, failure.message, |_| detail)
+        // A case holds what it is about, as the bridge's detail says it.
+        failed(&failure.kind, failure.message, |about| about)
     }
 }
 
@@ -28,6 +28,21 @@ pub fn received(headers: &str, body: &[u8], limits: &str) -> Result<String, Fail
     let arrived = wit::received(&headers, body, limits)?;
     let events: Vec<Value> = arrived.events.iter().map(parts).collect();
     Ok(json!({ "mode": arrived.mode, "events": events }).to_string())
+}
+
+pub fn each(document: &[u8], limits: &str) -> Result<String, Failure> {
+    let limits: wit::Limits = typed(limits, &[]).unwrap();
+    let judged: Vec<Value> = wit::each(document, limits)?
+        .into_iter()
+        .map(|event| match event {
+            wit::Judged::Event(event) => json!({ "event": parts(&event) }),
+            wit::Judged::Refused(refused) => {
+                let refused: Value = serde_json::from_str(&Failure::from(refused).json()).unwrap();
+                json!({ "refused": refused })
+            }
+        })
+        .collect();
+    Ok(json!({ "events": judged }).to_string())
 }
 
 pub fn message(mode: &str, events: &str) -> Result<String, Failure> {
@@ -50,6 +65,7 @@ fn an_event_is_checked() {
         id: String::new(),
         ..event
     };
-    let refused = wit::checked(&nameless).unwrap_err();
-    assert_eq!(refused.attribute.as_deref(), Some("id"));
+    // The case it is refused for holds the attribute it is about.
+    let refused = Failure::from(wit::checked(&nameless).unwrap_err());
+    assert_eq!(refused.detail["attribute"], "id");
 }

@@ -1,6 +1,6 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
-import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
+import { append, byteLength, lower } from '@nightworksio/lunarlight-shared';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Address, Mailbox, MessageId } from './address.ts';
@@ -457,7 +457,7 @@ type Piece = string | Attachment;
 function multipart(media: string, boundary: string, parts: readonly Piece[][]): Piece[] {
     const pieces: Piece[] = [`Content-Type: ${media}; boundary="${boundary}"\r\n\r\n`];
     for (const part of parts) {
-        pieces.push(`--${boundary}\r\n`, ...part, '\r\n');
+        append(pieces, [`--${boundary}\r\n`, ...part, '\r\n']);
     }
     pieces.push(`--${boundary}--\r\n`);
     return pieces;

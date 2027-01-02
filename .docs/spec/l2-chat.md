@@ -217,6 +217,34 @@ others are in [L2 engines](l2.md).
   Matrix, a Teams bot, Mastodon), in its thread and its channel (Slack),
   or quoting it (a Discord bot, Matrix). A Slack or Matrix reply is noted
   under its thread's root; a Teams reply chain opens none of its own.
+- A Matrix inbox reads commands as its `CommandRules` say: how long its
+  prefix may be and a transaction it reads, and, by name alone
+  (`after_blanks`), a command with any of Unicode's white space before its
+  prefix. A prefix is any text with neither white space nor a control
+  character in it, counted in bytes. A sync waits past its bound only
+  `wait_as_asked`.
+- A Matrix answer already written is sent under keys of the caller's own,
+  one for each part, by `answer_written_keyed`: each is the transaction id
+  as it is, percent-encoded and with nothing added. Two parts under one key
+  are refused. `Target::read_pressed` reads a press with no inbox, given
+  whose answers are pressed. `Button::unlabelled` is an action for a room
+  that shows no label, which every vendor that shows buttons refuses.
+- A Mastodon status already written is a `WrittenStatus`, posted or a
+  reply by `status_written`, under the caller's own `Idempotency-Key`, and
+  edited by `status_rewritten`, one status and never cut. Its language,
+  warning and visibility are its own `Statuses`: a language is one Mastodon
+  lists (`MASTODON_LANGUAGES`, `zh-TW` among them), or any language tag by
+  name (`language_unlisted`) for a server with a list of its own; a warning
+  is kept as it is by `warning_written`, and an edit without one says
+  nothing of it. A link that reads as a post's marker is rewritten, but for the one the text
+  ends with where the caller vouches for that one by name
+  (`vouching_for_its_last_link`); a text that ends with none is then
+  refused.
+- A status id of another shape than Mastodon's is no `id`:
+  `Posted::unusual_id` gives it as the server wrote it, within
+  `MOST_ID_BYTES`, and no path is written from it. A written status may
+  reply to it, as JSON escapes it, and `Posted::kept_unusual` makes it again
+  of what the caller kept.
 - A line already written is said as it is written, by the one call: by
   a Discord bot in Discord's markup, in the thread or as a reply, to a
   Matrix room as the notice a note is, a plain body with its HTML beside
@@ -232,25 +260,45 @@ others are in [L2 engines](l2.md).
   taken, listed and made. A role says what it grants, its position, and
   whether anyone may mention it and an integration manages it; a list with
   one that does not say all of it is refused, never read without it.
+- A Slack, Discord, Matrix or Teams bot may be in no place: it registers
+  commands, gives roles, asks who it is and answers what it was sent, and
+  every post or act in a place is refused (`unsupported`).
+- A Discord or a Slack app that holds no token is `discord_unsigned` or
+  `slack_unsigned`. It answers commands and presses with no `Authorization`,
+  and whatever needs a token is refused before it is sent (`no_token`).
+- A Discord bot's act may be `reasoned`: the reason, at most 512 characters
+  of any script, is sent percent-encoded for the server's audit log, and a
+  blank or a longer one is refused (`bad_reason`).
 - `standing` asks where a Discord bot stands in a server: whether it owns
   it, what it holds across it, and its highest role's position. `gives`
   says whether it may give a role: with Manage Roles, one strictly below
   its highest, or as the owner; never `@everyone` or a managed role.
 - A post carries a marker where its target reads its history back: in a
-  Slack message's metadata, a Matrix event's content, or as the fragment
+  Slack message's metadata, a Matrix event's content, a Gotify notice's
+  extras, or as the fragment
   of a Discord bot's or a Mastodon post's link, under a name the
   application chooses. `whoami` asks who the target posts as, and
   `history` asks for the channel's messages page by page, newest first,
   which `read_history` reads into the account's own, each with its marker,
-  whether it is pinned and the thread it replies in. A page that cannot be
-  read is refused rather than read as one that holds nothing. A post may
-  carry a route beside its marker, written only where the marker is, and
-  a target may let the marker replace a link's own fragment.
+  whether it is pinned and the thread it replies in. A page that
+  cannot be read is refused rather than read as one that holds nothing. A
+  post may carry a route beside its marker, written only where the marker
+  is, and a target may let the marker replace a link's own fragment.
+- No text a caller hands over names a post, as its words may be a
+  stranger's. A Mastodon post's link stands last in it, after its footer,
+  and its status is known by that last link alone; a Discord message is
+  known by an embed an application wrote, and by none Discord made of a
+  link in its text. Where a text, or a link given with no marker, leads to
+  a page another post is marked on, the fragment is written so that it
+  names none: `#lunarlight~release-1`.
 - A page of a Matrix room's history asks for 15 events: as many as the
   4 MiB read hold where each is as long as an event may be, with its
   newest edit and its thread's latest event beside it. It names the next
   page for as long as the homeserver names an end, a page of no events
   among them, and none where it ends at the token it starts at.
+- Each event of a Matrix page and each notice of a Gotify one is read by
+  itself as well, as a page asked for again is the same page. One that
+  cannot be read is passed over, and `Page::unreadable` counts them.
 - A Discord webhook reads no history and marks nothing, unless it is
   asked to mark its links: a bot that reads the channel then finds the
   webhook's posts under the webhook's own id, by the marker on each link.
@@ -321,15 +369,29 @@ others are in [L2 engines](l2.md).
   says: the workspace (a Slack team, a Discord server, a Teams tenant),
   the Enterprise Grid organization, the channel a thread lies under, the
   member's roles in a Discord server, the member's directory id in Teams,
-  and the interaction's own id; a command also names the message it
-  replies to, the thread it is in and when it was given.
+  and the interaction's own id or the Teams activity's, by which one sent
+  again is told from a new one; a command also names the message it
+  replies to, the thread it is in and when it was given. A `Reply` equals
+  another that goes to the same place.
 - A Discord member typing into an option that completes is answered at
-  once with at most 25 choices, each value of its option's type, and an
+  once with at most 25 choices, each value of its option's type, and names
+  the server, the thread's channel and the member's roles as a command
+  does. An
   interaction the bot's own Gateway session received is read from
   `gateway`'s own `Dispatch` alone, which nothing but a session reading a
   frame makes, and answered through its callback. A press of a Teams
   card's button may be refused with Teams' own error, which the presser
   is shown.
+- A Teams inbox that is `issued_by` another issuer takes the tokens that
+  name it, compared as written, in place of the cloud's. Whoever holds a key
+  of the set handed to it is then believed for any member, so the issuer and
+  its key set are the operator's to name. Every other rule holds: RS256, a
+  key endorsed for Teams, the bot, the times and the service.
+- Where a service shows an answer in the response to the delivery itself,
+  `at_once` writes it: a message to a Slack slash command, seen as asked, of
+  50 blocks at most, and a card with its buttons to a press of a Teams
+  card, in place of that card. Nothing follows it. Every other delivery has
+  none there.
 - A Slack press is read as each of its actions, in their order. What a
   Slack app's own Socket Mode session received is read from `gateway`'s
   own `Envelope` alone, as a Discord one from its `Dispatch`: a command, a
@@ -343,15 +405,43 @@ others are in [L2 engines](l2.md).
   read through the bot's own sync; the first sync gives no command, as
   each message it carries was given before anything listened. A `Syncing`
   says since when, how long it waits, 30 seconds at most, and how many of
-  a room's messages it asks for: 20, or 1 to 100 as the caller sets. The
-  bytes read of an answer grow with what is asked past 20.
+  a room's messages it asks for: 20, or 1 to 100 as the caller sets.
+- A homeserver's transaction is read to 16 MiB, `MOST_TRANSACTION_BYTES`:
+  Synapse sends 100 events at once, each at most 64 KiB, and a state event
+  with the content it replaced beside it. One refused for its length comes
+  again as it was, so a lower bound lets a few long messages stop every
+  command. What stands in front of the application lets as many through.
+- A body that long is read from a homeserver alone: its token is in a
+  header, and is checked over no body before the body is read, where the
+  host hands over the head first. `Inbox::most_bytes` says how much is read.
+- The answer to a sync is read to 16 MiB for one room and 31 MiB for every
+  room, and further where more than 20 messages are asked for: 256 KiB for
+  each message, an event with its edit and its thread's latest beside it,
+  and 11 MiB for what the filter cannot leave out. That is what any user may
+  send the bot's device, 100 messages of 64 KiB at a time, and it is passed
+  over unread.
+- Matrix bounds the bytes of an event and not its depth, and a transaction
+  or a sync that is refused comes again as it was. So each event is read by
+  itself, and one that cannot be read, nested too deep or with a member
+  named twice, is `Interaction::Unreadable` in its place: the transaction is
+  taken and the sync goes on.
+- A caller counts and logs such an event with nothing of what it held. What
+  lies beside the events, such as what is sent to the bot's device, is not
+  read at all. The body itself is held to its bytes, and to naming each
+  member once, as any delivery is.
 - A Matrix bot may sync every room it is joined to, and each command
   says the room it was given in. Its first sync asks for no message. Its
   inbox knows its user by id, or by the localpart an application service
   is registered under, and passes over every user of that localpart
   until it learns the whole id.
 - A Slack answer may be parts already written, each a message through the
-  response URL held to a section's 3000 characters.
+  response URL held to a section's 3000 characters. A Discord one may be,
+  each held to 2000, and pings no one, and a Teams one, each the block of a
+  card.
+- A Slack target that is `gathering_sections` answers with the sections of
+  an answer, in Markdown or written, as blocks of one message, 50 at most
+  with its buttons, and the rest in the next: a text of 150,000 characters
+  is one message.
 - A Matrix answer may be parts already written, each a body with its
   HTML beside it, sent where an answer in Markdown goes and under its
   transaction ids, to a reply read or made of the room, event and thread
@@ -371,19 +461,49 @@ others are in [L2 engines](l2.md).
 - An ntfy topic is reached with a token or, `logged_in`, a user's name and
   password; an Apprise API with a login alone. Each ntfy notice may carry
   `tags`, 512 bytes of them at most, none that ntfy would read as two.
+- ntfy, Gotify, an Apprise API and a plain webhook are reached over `https`,
+  or plain `http` to this machine. An `_allowing_http` constructor of each
+  takes plain `http` to any host, which shows the credential and every
+  message to that network. It changes the scheme alone: the egress policy
+  still refuses a private address unless the caller's own lets it through.
+  No hosted vendor has one.
+- A Gotify notice is Markdown, or `plain_text`, said to be `text/plain`.
 - An ntfy topic is read back whole, or after the notice a cursor names,
   16 MiB at most. No notice says who posted it, so `Account::of_topic`
   finds every one, and an application knows its own by the marker on the
   link. One deleted since is left out, a line that is not read refuses the
   page, and a page the server cut says so (`truncated`).
+- A Gotify server is read back with a client's token (`reading_with`),
+  another than the application's a notice is posted with, which Gotify
+  lets read nothing. A page is 50 notices, newest first, of every
+  application (`Account::of_server`) or of the one whose id the account is
+  kept under. The next page is asked for by the id this one ends at, never
+  by the path the server writes.
+- One notice is read back by its id as the newest that is not past it,
+  since Gotify gives none by its id alone.
 - An Apprise API passes a notice on to the services of the configuration
   its key names, a secret in the URL: those with any of the target's
   `tags`, told what the notice's `Tone` is. The text goes as Markdown.
 - Its `404`, and the `204` of a server up to version 1.2, is `gone`, as
   nobody was notified. Its `424` is `refused` and never one to send again
   of itself: some services were notified.
+- An Apprise API may be posted to at an address as it is given
+  (`apprise_at`), its stateless `/notify` or a proxy's path: `title`,
+  `body` and `type`, with no `format`, so the post's text goes out as it
+  stands, nothing escaped. `to_services` names the services by their URLs,
+  each a secret, in a sealed body.
 - A plain webhook (`json_webhook`) is sent the crate's own object: `title`,
   `text` in plain text, `link`, `time`, `marker` and `route`, and a later
   message its `text` alone. It is bounded by the caller's limits alone, and
-  signed by nothing.
+  signed by nothing. It may carry a bearer's token or a login beside its
+  URL.
+- A `Payload` is a JSON body the caller writes, sent to such a webhook byte
+  for byte by `request_json`. It is made of a value, whose texts are
+  escaped, or of JSON already written, held to 1 MiB, 64 deep, no key twice
+  and no byte order mark (`bad_payload`). A refusal that is `transient` may
+  be sent again, and a receiver that took it before it failed is told twice.
+- What a refusal says is a message of the crate's catalog, and
+  `Says::said(&error)` is its id with its arguments. The vendor's own code and
+  the scopes it names are private arguments, and its words are in none:
+  `Error::said` holds those.
 - Vectors under `vectors/chat/`, from each vendor's pages and answers.

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/java/one-quote-whatever-is-preferred",
+  "input": {
+    "language": "java",
+    "text": "say \"hi\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"say \\\"hi\\\"\""
+    }
+  }
+}

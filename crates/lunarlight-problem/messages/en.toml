@@ -77,6 +77,21 @@ note = "What was declared about the code breaks one of the rules named."
 message = "{$code :lunarlight:quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
 arguments.code = { kind = "text", shown = "public", holds = "name" }
 
+[index.moved]
+note = "The type is the URI that names the code, which a program that reads the problem keeps and matches."
+message = "{$code} has another type than was published; keep the index where it was published, or give the problem a code of its own"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
+[index.recast]
+note = "The status is the HTTP status the code is answered with, which a program that reads the problem acts on."
+message = "{$code} is answered with another HTTP status than was published; give the problem a code of its own"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
+[index.misplaced]
+note = "The type is the URI that names the code. It ends in # and the code in lower case, the heading of the code on the page of the index."
+message = "the type of {$code :lunarlight:quoted} does not end in # and the code in lower case, where its heading is on the page"
+arguments.code = { kind = "text", shown = "public", holds = "name" }
+
 # A file that was not read, or not changed, said by every reader of one.
 
 [file.unread]
@@ -136,17 +151,16 @@ note = "UTF-8 is the name of an encoding and stays as it is."
 message = "Save the file as UTF-8, and send it again."
 
 # A secret, such as a password or a key, that could not be read or would have
-# been sent to the wrong place. A secret is named and its value never shown.
+# been sent to the wrong place. Its value is never shown, and its name is kept
+# to the detail, which only whoever runs the program reads.
 
 [secret.missing.what]
-note = "The name is that of a secret, such as `SMTP_LOGIN`."
-message = "No secret is named {$name}."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The program needs a secret, such as a password or a key, that was given nowhere."
+message = "A secret this needs is not set."
 
 [secret.missing.todo]
-note = "The platform is where the program runs."
-message = "Set {$name} where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text; the platform is where the program runs."
+message = "Set the secret the detail names where this platform keeps its secrets."
 
 [secret.needed]
 note = "What was asked for needs the secret."
@@ -154,22 +168,19 @@ message = "What needs it cannot be done without it."
 
 [secret.clashing.what]
 note = "The secret was found in more than one of the places it may be kept."
-message = "The secret {$name} is given more than one way."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "A secret this needs is given more than one way."
 
 [secret.clashing.means]
 note = "The secret has several values, which may differ."
 message = "Which value is meant is unclear, so none of them is used."
 
 [secret.clashing.todo]
-note = "The four are the places a secret may be kept: two environment variables, a file and a store."
-message = "Keep one of {$name}, {$name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text, and names the places: two environment variables, a file and a store."
+message = "Keep the secret in one of the places the detail names, and remove it from the others."
 
 [secret.unreadable.what]
 note = "A secret may be kept in a file."
-message = "The file that holds the secret {$name} could not be read."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "The file that holds a secret this needs could not be read."
 
 [secret.unreadable.todo]
 note = "The file holds the secret, and the detail is the technical detail beside this text; the process is the program that reads the file."
@@ -177,17 +188,15 @@ message = "Check that the file the detail names exists and that this process may
 
 [secret.unavailable.what]
 note = "The secret store of the platform gave an error."
-message = "The secret {$name} could not be read where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+message = "A secret this needs could not be read where this platform keeps its secrets."
 
 [secret.unavailable.means]
 note = "No second store was tried."
 message = "What needs it cannot be done without it, and no other place was looked in for it."
 
 [secret.unavailable.todo]
-note = "The process is the program that reads the secret."
-message = "Check that the secret store answers, and that this process may read {$name} from it."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
+note = "The detail is the technical detail beside this text; the process is the program that reads the secret."
+message = "Check that the secret store answers, and that this process may read the secret the detail names from it."
 
 [secret.unbound.what]
 note = "A secret can be bound to hosts, the only ones it may be sent to. One of the hosts is written wrong."
@@ -203,20 +212,10 @@ message = "Write each host as a name or an address alone, such as api.example, w
 
 [secret.misdirected.plain]
 note = "A request with the secret was to go out unencrypted, and was held back."
-message = "The secret {$name} would have been sent over plain HTTP."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
-
-[secret.misdirected.plain_unnamed]
-note = "As the one with a name, for a secret that has none."
 message = "A secret would have been sent over plain HTTP."
 
 [secret.misdirected.elsewhere]
 note = "A secret can be bound to hosts, the only ones it may be sent to."
-message = "The secret {$name} would have been sent to a host it is not bound to."
-arguments.name = { kind = "text", shown = "public", holds = "name" }
-
-[secret.misdirected.elsewhere_unnamed]
-note = "As the one with a name, for a secret that has none."
 message = "A secret would have been sent to a host it is not bound to."
 
 [secret.misdirected.means]
@@ -244,6 +243,14 @@ message = "Send the structure alone, as its writer wrote it; a writer that adds 
 [bytes.todo.other]
 note = "The bytes end before the structure does."
 message = "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again."
+
+[bytes.detail.short]
+note = "The bytes end before the structure does; a read names how many it takes."
+message = "fewer bytes are left than a read names"
+
+[bytes.detail.trailing]
+note = "There are bytes after the end of the structure."
+message = "bytes are left after the end of the structure"
 
 # CBOR, a binary format. CTAP2 is the standard that says how it is written here.
 
@@ -280,6 +287,20 @@ message = "Nothing was begun that would wait on it, so nothing was changed."
 [clock.todo]
 note = "The ceiling is the longest timeout that is taken."
 message = "Give the timeout more than no time, and no more than the detail says where it names a ceiling."
+
+[clock.detail.untimed]
+note = "A timeout of no time was given."
+message = "a timeout is more than no time"
+
+[clock.detail.millis]
+note = "A timeout of more than the longest that is taken was given; ms stands for milliseconds."
+message = "a timeout is more than no time and at most {$most :integer useGrouping=never} ms"
+arguments.most = { kind = "whole", shown = "public" }
+
+[clock.detail.lasting]
+note = "A timeout of more than the longest that is taken was given. The longest is a length of time, such as 0.0015 seconds."
+message = "a timeout is more than no time and at most {$most}"
+arguments.most = { kind = "lasting", shown = "public" }
 
 # A glob, a pattern that paths are matched by, such as `src/*.ts`.
 
@@ -389,6 +410,11 @@ message = "The key was not kept, so the work it guards was not begun and nothing
 [lock.todo]
 note = "The detail names the most keys there is room for."
 message = "Try again once other work is done, or give the lock room for more keys than the detail says it keeps."
+
+[lock.detail]
+note = "More work asked for a lock at one moment than there is room for; the number is the most keys there is room for."
+message = "no more keys are held or waited for at once than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 # Random bytes, which secrets are made from.
 

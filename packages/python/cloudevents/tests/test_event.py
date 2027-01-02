@@ -33,12 +33,7 @@ def test_the_constants_and_the_limits_are_the_crate_s() -> None:
     assert CRATE["EVENT_JSON"] == EVENT_JSON
     assert CRATE["HEADER_PREFIX"] == HEADER_PREFIX
     assert CRATE["SPEC_VERSION"] == SPEC_VERSION
-    assert dataclasses.asdict(Limits()) == {
-        "bytes": CRATE["MOST_BYTES"],
-        "depth": CRATE["MOST_DEPTH"],
-        "extensions": CRATE["MOST_EXTENSIONS"],
-        "events": CRATE["MOST_EVENTS"],
-    }
+    assert dataclasses.asdict(Limits()) == CRATE["LIMITS"]
 
 
 def test_an_event_answers_what_it_is_made_of() -> None:

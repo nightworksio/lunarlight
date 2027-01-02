@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Package\Tests\Redact;
 
+use Error;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
@@ -89,6 +90,49 @@ final class LoggingTest extends TestCase
         );
     }
 
+    public function testAnErrorIsRedactedAsAnExceptionIs(): void
+    {
+        $error = new Error('password=hunter2');
+        $handler = new TestHandler();
+        new Logger('app', [$handler], [new RedactingProcessor()])->error('it failed', ['exception' => $error]);
+
+        self::assertSame(['exception' => $error], $handler->getRecords()[0]->context);
+        self::assertSame('password=[REDACTED]', $error->getMessage());
+    }
+
+    public function testTheArgumentsOfAFrameTheRedactorRefusesAreLeftOut(): void
+    {
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $thrown = self::thrownWith(range(0, 1_000_000));
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
+        }
+        self::assertArrayHasKey('args', $thrown->getTrace()[0]);
+        $handler = new TestHandler();
+        new Logger('app', [$handler], [new RedactingProcessor()])->error('it failed', ['exception' => $thrown]);
+
+        self::assertSame(['exception' => $thrown], $handler->getRecords()[0]->context);
+        self::assertArrayNotHasKey('args', $thrown->getTrace()[0]);
+    }
+
+    /** A key is redacted as a text is, and two keys that come out the same leave the marker. */
+    public function testKeysThatComeOutTheSameLeaveTheMarker(): void
+    {
+        $handler = new TestHandler();
+        $redactor = new Redactor(new Rules(marker: '<gone>', known: ['token' => 'opensesame']));
+        new Logger('app', [$handler], [new RedactingProcessor($redactor)])->info('two', [
+            'x opensesame' => new RuntimeException('one'),
+            'x <gone>' => new RuntimeException('two'),
+            7 => new RuntimeException('three'),
+        ]);
+
+        $context = $handler->getRecords()[0]->context;
+        self::assertSame(['x <gone>', 7], array_keys($context));
+        self::assertSame('<gone>', $context['x <gone>']);
+        self::assertInstanceOf(RuntimeException::class, $context[7]);
+    }
+
     public function testTheProviderRedactsEveryChannelAndWithTheBoundRedactor(): void
     {
         $container = new Container();
@@ -149,6 +193,27 @@ final class LoggingTest extends TestCase
         self::assertSame('password=[REDACTED]', $handler->getRecords()[0]->message);
     }
 
+    /**
+     * Each channel is read, those after one that was tapped already among them, and a tap is
+     * found by its very name: `true` would equal any name.
+     */
+    public function testEveryChannelIsReadAndATapIsFoundByItsName(): void
+    {
+        $config = new Repository(['logging' => ['channels' => [
+            'tapped' => ['driver' => 'single', 'tap' => [RedactsLogs::class]],
+            'loose' => ['driver' => 'single', 'tap' => [true]],
+        ]]]);
+        self::provider(new Container())->boot($config);
+
+        self::assertSame(
+            [
+                'tapped' => ['driver' => 'single', 'tap' => [RedactsLogs::class]],
+                'loose' => ['driver' => 'single', 'tap' => [RedactsLogs::class, true]],
+            ],
+            $config->get('logging.channels'),
+        );
+    }
+
     public function testWhatHasNoChannelsAndWhatIsNoMonologIsLeft(): void
     {
         $config = new Repository(['logging' => []]);
@@ -164,6 +229,16 @@ final class LoggingTest extends TestCase
     private static function thrown(string $said, Throwable $before): RuntimeException
     {
         return new RuntimeException('it said ' . $said, 0, $before);
+    }
+
+    /**
+     * An exception made in a frame whose argument is `values`.
+     *
+     * @param list<int> $values
+     */
+    private static function thrownWith(array $values): RuntimeException
+    {
+        return new RuntimeException('of ' . \count($values) . ' values');
     }
 
     /** The provider of an application that binds as `container` does. */

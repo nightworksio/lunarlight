@@ -143,29 +143,29 @@ namespace Lunarlight\Mail {
         public readonly ?string $contentId;
 
         /**
-         * `content`, named `filename`, of the media type `media_type`, such as `application/pdf`, which
+         * `content`, named `filename`, of the media type `mediaType`, such as `application/pdf`, which
          * is written in lower case.
          *
          * @throws MailError of `bad_filename` where `filename` is not the name of a file a reader saves,
-         *                   and of `bad_media_type` where `media_type` is not a type and a subtype, or is
+         *                   and of `bad_media_type` where `mediaType` is not a type and a subtype, or is
          *                   a `multipart` or `message` type
          */
         public function __construct(
             string $filename,
-            string $media_type,
+            string $mediaType,
             #[SensitiveParameter]
             string $content,
         ) {
         }
 
         /**
-         * The same file as an inline part the HTML shows by `content_id`, such as `logo@example.org`,
+         * The same file as an inline part the HTML shows by `contentId`, such as `logo@example.org`,
          * with its angle brackets or without them.
          *
-         * @throws MailError of `bad_content_id` where `content_id` is not a dot-atom of ASCII, `@` and a
+         * @throws MailError of `bad_content_id` where `contentId` is not a dot-atom of ASCII, `@` and a
          *                   host name, of at most `MessageId::MOST_MESSAGE_ID` bytes
          */
-        public function inline(string $content_id): self
+        public function inline(string $contentId): self
         {
         }
 

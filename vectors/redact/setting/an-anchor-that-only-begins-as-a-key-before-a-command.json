@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-anchor-that-only-begins-as-a-key-before-a-command",
+  "input": {
+    "text": "&token: &tokenx $(x"
+  },
+  "expect": {
+    "ok": {
+      "text": "&token: &tokenx [REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

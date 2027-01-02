@@ -13,7 +13,7 @@ gets them without knowing which client sends.
 | [`egress`](#egress) | the policy every outbound request and connection must pass | yes | yes | |
 | [`egress-*` adapters](#the-adapters) | the policy carried out by a real client | yes | `egress-tokio`'s WebSocket | |
 | [`pace`](#pace) | rate, budget, retries and a breaker | yes | | yes |
-| [`native`](#native) | what the native adapters share: TLS roots, name lookup | yes | | |
+| [`native`](#native) | what the native adapters share: TLS roots, name lookup, what each client of a server holds | yes | | |
 
 ## `egress`
 
@@ -103,10 +103,20 @@ it `Admits`: anyone, for a proxy only its clients reach, or whoever sends
 one of its logins. `TunnelBounds::per_client` bounds what one of them holds
 at a time.
 
+A client refused is told why, and nothing of its request is
+repeated; `TunnelProxy::answering` writes the answer yourself. A client that
+sends no `Host` is refused, unless you take it with `Tunnels::without_host`.
+
+Where the client you wrap is a `StreamedHttp`, as `ReqwestHttp` is, so is
+`Egress`: `stream` answers once the head is there, and `Streamed::piece`
+hands the body over as it arrives. The policy holds to the end of the body,
+its deadline, idle and total among it, and `Policy::streaming` says how many
+bytes may come.
+
 <!-- from: crates/lunarlight-egress/src/login.rs -->
 
 ```rust
-use lunarlight_egress::{Admits, Login, Refused, Tunnels};
+use lunarlight_egress::{Admits, Login, TunnelError, Tunnels};
 use lunarlight_secret::Secret;
 
 let user = Secret::new("Aladdin".to_owned());
@@ -116,7 +126,7 @@ let tunnels = Tunnels::https(admits);
 
 let asked = "CONNECT api.example:443 HTTP/1.1\r\nHost: api.example\r\n";
 let unknown = tunnels.read(format!("{asked}\r\n").as_bytes());
-assert_eq!(unknown, Err(Refused::Login));
+assert_eq!(unknown, Err(TunnelError::Login));
 
 let login = "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==\r\n";
 let known = tunnels.read(format!("{asked}{login}\r\n").as_bytes());
@@ -220,8 +230,25 @@ $policy = new Policy()->outward(Outward::InternalAllowed)->idle(30_000);
 $socket = WebSocket::open($handshake, $policy);
 ```
 
-An internal address is refused before anything is dialled, as an
-`HttpError` whose `unanswered` is `Refused`.
+An application's own client is held to the policy by `dialing()`: the name
+is looked up once, and the client connects to the addresses that were
+judged, here as cURL's `CURLOPT_RESOLVE` takes them:
+
+<!-- from: bindings/php/tests/EgressDialingTest.php -->
+
+```php
+$dial = Dial::tls('hooks.out-there', 443);
+$judged = new Policy()->dialing($dial, $lookup);
+$addresses = implode(',', $judged->addresses ?? []);
+$pinned = "{$judged->host}:{$judged->port}:{$addresses}";
+```
+
+Where no lookup is given, PHP's `gethostbynamel()` is asked. A dial that may
+not be made is an `InwardError`. The client follows no redirect of its own, as
+each leads to a host that is to be judged too.
+
+An internal address is refused before a WebSocket is dialled, as an
+`HttpError` whose `unanswered` is `TunnelError`.
 [WebSockets in PHP](../guides/websockets-in-php.md) shows sending,
 receiving, timeouts and what is refused, and
 [ADR-0013](../adr/0013-a-blocking-websocket-in-the-extension.md) says
@@ -242,8 +269,8 @@ let answer = || Response::new(200, Headers::new(), "[]");
 let http = ScriptedHttp::default()
     .answering(Method::Get, notes, answer())
     .answering(Method::Get, notes, answer());
-let clock = FakeClock::default();
-let timer = FakeTimer::new(&clock);
+let clock = StoppedClock::default();
+let timer = StoppedTimer::new(&clock);
 // One request a second, and two in all.
 let rate = Rate::every(Duration::from_secs(1));
 let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));
@@ -258,7 +285,7 @@ timer.run(async {
 .await;
 // The second waited its turn; the third was never sent.
 assert_eq!(timer.waits(), [Duration::from_secs(1)]);
-assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
 ```
 
 An `Allowance` is a budget in a unit you name, such as a model's tokens,
@@ -267,7 +294,7 @@ reserved at an estimate and settled at what was spent:
 <!-- from: packages/ts/pace/test/allowance.test.ts -->
 
 ```ts
-const allowance = new Allowance(Unit.TOKENS, 1000);
+const allowance = new Allowance(Currency.TOKENS, 1000);
 const reserved = allowance.reserve(600);
 expect(reserved.held).toBe(600);
 expect(tally(allowance)).toEqual([0, 600, 400]);
@@ -283,6 +310,33 @@ See the [crate README](../../crates/lunarlight-pace/README.md),
 
 What the native adapters share, written once: which certificates a TLS
 client accepts and shows, built from a policy's `Roots`, `Pin`s and
-`Identity`, and names looked up as this machine does. See the
-[crate README](../../crates/lunarlight-native/README.md) and
+`Identity`, and names looked up as this machine does.
+
+`native::clients` bounds what each client of a native server may hold:
+one client that keeps connecting can take every connection a process
+holds. An IPv6 client is counted by its network, the clients remembered
+are bounded, and a refusal is due a line in the log once a minute. It
+needs no TLS, so a server behind a proxy takes `native` without its
+default features.
+
+<!-- from: crates/lunarlight-native/src/clients.rs -->
+
+```rust
+use std::num::NonZeroU32;
+use std::sync::Arc;
+use std::time::Duration;
+
+use lunarlight_native::clients::{Clients, PerClient};
+
+let clients = Arc::new(Clients::new(PerClient::new(NonZeroU32::MIN)));
+let now = Duration::ZERO;
+let seat = clients.seat("2001:db8::1".parse()?, now);
+assert!(seat.is_ok());
+
+// Another address of the same network is the same client.
+let crowded = clients.seat("2001:db8::2".parse()?, now).unwrap_err();
+assert_eq!(crowded.client.to_string(), "2001:db8::/64");
+```
+
+See the [crate README](../../crates/lunarlight-native/README.md) and
 [the spec](../spec/l3.md).

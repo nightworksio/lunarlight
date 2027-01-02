@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
-use lunarlight_store_postgres::{Columns, Options, Postgres, Quoting, Timeout};
+use lunarlight_store_postgres::{Columns, Options, PostgresSql, Quoting, Timeout};
 use lunarlight_testkit::conformance::{Spread, sql_conformance, sql_kv_conformance};
 
 /// The address of the server.
@@ -22,18 +22,18 @@ const ADDRESS: &str = "LUNARLIGHT_TEST_POSTGRES";
 
 /// A connection that sees nothing but `schema`, so that tests that run at once
 /// keep out of each other's way.
-async fn connected(schema: &str, options: &Options) -> Postgres {
+async fn connected(schema: &str, options: &Options) -> PostgresSql {
     let address =
         std::env::var(ADDRESS).expect("LUNARLIGHT_TEST_POSTGRES is the address of a server");
     let address = Secret::named(
         ADDRESS,
         format!("{address}&options=-c%20search_path%3D{schema}"),
     );
-    Postgres::connect(&address, options).await.unwrap()
+    PostgresSql::connect(&address, options).await.unwrap()
 }
 
 /// A connection to `schema`, made anew.
-async fn fresh(schema: &str) -> Postgres {
+async fn fresh(schema: &str) -> PostgresSql {
     let sql = connected(schema, &Options::default()).await;
     let made = [
         change(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE")),
@@ -270,7 +270,7 @@ async fn a_store_that_quotes_messages_quotes_those_alone() {
     let (before, after) = address.split_once('?').unwrap_or((&address, ""));
     let (server, _) = before.rsplit_once('/').unwrap();
     let missing = Secret::named(ADDRESS, format!("{server}/lunarlight_missing?{after}"));
-    let error = Postgres::connect(&missing, &quoting).await.unwrap_err();
+    let error = PostgresSql::connect(&missing, &quoting).await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(
         error.reason(),
@@ -375,7 +375,7 @@ async fn a_connection_the_server_ended_keeps_why_when_none_can_be_made_again() {
     let (scheme, rest) = address.split_once("://").unwrap();
     let (_, place) = rest.split_once('@').unwrap();
     let as_role = Secret::named(ADDRESS, format!("{scheme}://{role}:ended@{place}"));
-    let ended = Postgres::connect(&as_role, &Options::default())
+    let ended = PostgresSql::connect(&as_role, &Options::default())
         .await
         .unwrap();
     let pid = ended.transaction(vec![query("SELECT pg_backend_pid()::text")]);

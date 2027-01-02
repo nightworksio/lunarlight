@@ -1,0 +1,44 @@
+{
+  "component": "schema",
+  "case": "suite/contains/mincontains-2-with-contains",
+  "input": {
+    "description": "minContains=2 with contains",
+    "schema": "{\"contains\": {\"const\": 1}, \"minContains\": 2}",
+    "tests": [
+      {
+        "description": "empty data",
+        "data": "[]"
+      },
+      {
+        "description": "all elements match, invalid minContains",
+        "data": "[1]"
+      },
+      {
+        "description": "some elements match, invalid minContains",
+        "data": "[1, 2]"
+      },
+      {
+        "description": "all elements match, valid minContains (exactly as needed)",
+        "data": "[1, 1]"
+      },
+      {
+        "description": "all elements match, valid minContains (more than needed)",
+        "data": "[1, 1, 1]"
+      },
+      {
+        "description": "some elements match, valid minContains",
+        "data": "[1, 2, 1]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  }
+}

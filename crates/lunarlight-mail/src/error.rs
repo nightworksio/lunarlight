@@ -1,7 +1,8 @@
 //! Why an address, a message or an SMTP dialogue was refused.
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_said::Message;
+use lunarlight_socket::SocketError;
 
 use crate::address::{MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME};
 use crate::attachment::{MOST_ATTACHMENTS, MOST_FILENAME, MOST_MEDIA_TYPE};
@@ -282,7 +283,7 @@ pub struct Error {
     recipient: Option<usize>,
     sizes: Option<(usize, usize)>,
     /// Boxed, so that every other error, which has none, stays small.
-    connection: Option<Box<HttpError>>,
+    connection: Option<Box<SocketError>>,
     written: bool,
 }
 
@@ -339,7 +340,7 @@ impl Error {
     /// `written` is true.
     pub(crate) fn unanswered_at(
         stage: Option<Stage>,
-        connection: HttpError,
+        connection: SocketError,
         written: bool,
     ) -> Self {
         Self {
@@ -406,13 +407,13 @@ impl Error {
     /// How far the connection got, where it failed: [`Kind::Unanswered`].
     #[must_use]
     pub fn unanswered(&self) -> Option<UnansweredKind> {
-        self.connection.as_deref().map(HttpError::unanswered)
+        self.connection.as_deref().map(SocketError::unanswered)
     }
 
     /// The connection's own account of how it failed, where it did, its
     /// place the server's host and port, and without any credential.
     #[must_use]
-    pub fn connection(&self) -> Option<&HttpError> {
+    pub fn connection(&self) -> Option<&SocketError> {
         self.connection.as_deref()
     }
 

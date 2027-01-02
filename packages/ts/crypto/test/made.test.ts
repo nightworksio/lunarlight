@@ -1,4 +1,4 @@
-import { type Bytes, joined, sha256 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, sha256 } from '@nightworksio/lunarlight-shared';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 

@@ -32,7 +32,8 @@ taken. A refusal names the byte and the line, and never the text.
 The bound of a bucket and the quantile of a summary are written in one
 way in every sample read, `OpenMetrics`' own, `10.0` for `10`, as
 Prometheus stores them, so that a series keeps its name when its process
-changes format.
+changes format. `Reading::as_written` leaves them as the exporter wrote
+them, for what keeps a series under the name its scrape gave it.
 
 Neither format has native histograms in its stable version, and a text
 that holds one is refused. `OpenMetrics` 2.0, which is experimental, and
@@ -46,8 +47,15 @@ gauge of its own, and units and exemplars are left out. A name is written
 with a `_` for each character the older readers do not take, or as it is
 where `Writing::utf8` asks for that.
 
-With the `problem` feature, which is off by default, an `Error` and a
-`MediaError` explain themselves as a `lunarlight_problem::Problem`.
+A family Prometheus' readers would refuse is not written, since one such
+family makes them take nothing of the whole text: one with no name, two
+written alike, a label written `__name__` or with no name, a sample of a
+part its type has not. The `WriteError` says which `WriteKind` it is
+and the family's place among those handed over, and never a name.
+
+With the `problem` feature, which is off by default, an `Error`, a
+`MediaError` and a `WriteError` explain themselves as a
+`lunarlight_problem::Problem`.
 
 ```rust
 use lunarlight_exposition::{Family, Format, Limits, MetricType, Part, Sample, Writing, read};
@@ -55,7 +63,7 @@ use lunarlight_exposition::{Family, Format, Limits, MetricType, Part, Sample, Wr
 let served = Family::new("jobs", MetricType::Counter)
     .help("Jobs done.")
     .sample(Sample::new(Part::Total, 3).label("queue", "mail"));
-let text = Writing::text().write(&[served]);
+let text = Writing::text().write(&[served])?;
 assert_eq!(
     text,
     "# HELP jobs_total Jobs done.\n# TYPE jobs_total counter\njobs_total{queue=\"mail\"} 3\n"
@@ -66,7 +74,7 @@ let families = read(text.as_bytes(), format, Limits::new())?;
 assert_eq!(families[0].name(), "jobs_total");
 assert_eq!(families[0].samples()[0].value(), 3.0);
 
-let written = Writing::open_metrics().write(&families);
+let written = Writing::open_metrics().write(&families)?;
 assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"));
 assert!(written.ends_with("# EOF\n"));
 ```

@@ -1,0 +1,34 @@
+{
+  "component": "http",
+  "case": "received/shown/from-none",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Server",
+        "nginx"
+      ]
+    ],
+    "shown": {
+      "none": true,
+      "with": [
+        "server"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "[REDACTED]"
+      ],
+      [
+        "Server",
+        "nginx"
+      ]
+    ]
+  }
+}

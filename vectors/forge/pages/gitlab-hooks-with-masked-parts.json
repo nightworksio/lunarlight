@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-hooks-with-masked-parts",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"url\": \"https://chat.example/{path}?key={value}\", \"url_variables\": [{\"key\": \"path\"}, {\"key\": \"value\"}], \"push_events\": true}, {\"id\": 2, \"url\": \"https://ci.example/hook\", \"url_variables\": []}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://chat.example/{path}?key={value}",
+          "events": [
+            "push_events"
+          ],
+          "active": null,
+          "masked": [
+            "path",
+            "value"
+          ],
+          "kind": null,
+          "matrix": null
+        },
+        {
+          "id": 2,
+          "url": "https://ci.example/hook",
+          "events": [],
+          "active": null,
+          "masked": [],
+          "kind": null,
+          "matrix": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/hooks?per_page=100"
+      ]
+    }
+  }
+}

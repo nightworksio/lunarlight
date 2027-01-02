@@ -1,7 +1,7 @@
 // What this package knows of P-256 and P-384 beside WebCrypto: each curve's order, which a private
 // scalar is below, and the PKCS#8 WebCrypto imports a scalar alone from, to work out its point.
 
-import { type Bytes, joined } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined } from '@nightworksio/lunarlight-shared';
 import { fromBase64url, hex } from '@nightworksio/lunarlight-encoding';
 import {
     type Curve,

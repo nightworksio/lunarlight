@@ -17,7 +17,7 @@
 //!   `{ "ok": { "wait_ms": <n> } }`: `first_ms × 2^failures`, held to the
 //!   longer of `longest_ms` and `first_ms`, and where `jitter` is `true`
 //!   and there is a draw, `half + half × draw ÷ 65536` with
-//!   `half = wait ÷ 2`.
+//!   `half = wait ÷ 2`, at least 1 where the wait is not 0.
 //! - `jitter/…`: `input` is `{ "wait_ms", "percent", "draw" }`, a wait,
 //!   the share it is moved by and a draw. `expect` is
 //!   `{ "ok": { "wait_ms": <n> } }`, the wait moved, or
@@ -65,12 +65,14 @@
 //!   where there is one, the bucket it starts as, and a full one where it
 //!   is left out. Each step is `{ "at_ms", "event": "take", "cost" }`, a
 //!   cost taken from it, `{ "at_ms", "event": "peek", "cost" }`, the same
-//!   asked and not taken, or `{ "event": "give_back", "cost" }`, a cost
-//!   given back. `expect` is `{ "ok": { "steps": [...] } }`, one for each
-//!   step: `{ "taken": { "admitted", "remaining", "wait_ms",
-//!   "full_in_ms" }, "bucket" }` for a take or a peek, `wait_ms` `null`
-//!   where the cost never goes, and `{ "bucket" }` for a giving back, each
-//!   with the bucket after it. With `every = every_ms`, `held = burst`, or
+//!   asked and not taken, `{ "at_ms", "event": "turn" }`, the next turn
+//!   taken whether the bucket holds it or not, or
+//!   `{ "event": "give_back", "cost" }`, a cost given back. `expect` is
+//!   `{ "ok": { "steps": [...] } }`, one for each step: `{ "taken": {
+//!   "admitted", "remaining", "wait_ms", "full_in_ms" }, "bucket" }` for a
+//!   take or a peek, `wait_ms` `null` where the cost never goes,
+//!   `{ "turn": { "wait_ms" }, "bucket" }` for a turn, and `{ "bucket" }`
+//!   for a giving back, each with the bucket after it. With `every = every_ms`, `held = burst`, or
 //!   1 where it is 0, `whole = every × held`, `start` the later of the
 //!   bucket's instant and `at_ms`, and `next = start + every × cost`, held
 //!   to 2^53 − 1: where `every` is 0 the cost goes, `remaining` is `held`
@@ -79,8 +81,11 @@
 //!   `(whole − (next − at_ms)) ÷ every` and `full_in_ms` `next − at_ms`;
 //!   and where it does not, `remaining` is `(whole − (start − at_ms)) ÷
 //!   every`, at least 0, `wait_ms` `next − at_ms − whole`, and
-//!   `full_in_ms` `start − at_ms`. A giving back moves the instant back by
-//!   `every × cost`, to 0 at the earliest.
+//!   `full_in_ms` `start − at_ms`. A turn is a cost of 1 that always
+//!   goes: where `every` is 0 it waits 0 and nothing changes, and
+//!   otherwise the bucket is full at `next` and the turn waits
+//!   `next − at_ms − whole`, at least 0. A giving back moves the instant
+//!   back by `every × cost`, to 0 at the earliest.
 //! - `kept-bucket/…`: `input` is `{ "kept" }`, any JSON. `expect` is
 //!   `{ "ok": { "bucket" } }`, the bucket it is as it is written back, or
 //!   `{ "error": "unreadable" }` where it is none.
@@ -264,7 +269,7 @@ mod runner {
     struct Taking {
         at_ms: Option<i64>,
         event: String,
-        cost: u32,
+        cost: Option<u32>,
     }
 
     #[derive(Deserialize)]
@@ -283,14 +288,21 @@ mod runner {
         for step in input.steps {
             if step.event == "give_back" {
                 assert_eq!(step.at_ms, None, "a giving back is at no time");
-                bucket.give_back(rate, step.cost);
+                bucket.give_back(rate, step.cost.unwrap());
                 answers.push(json!({ "bucket": bucket }));
                 continue;
             }
             let now = Timestamp::from_millisecond(step.at_ms.unwrap()).unwrap();
+            if step.event == "turn" {
+                assert_eq!(step.cost, None, "a turn is of one request");
+                let wait = bucket.turn(rate, now);
+                answers.push(json!({ "turn": { "wait_ms": millis(wait) }, "bucket": bucket }));
+                continue;
+            }
+            let cost = step.cost.unwrap();
             let taken = match step.event.as_str() {
-                "take" => bucket.take(rate, now, step.cost),
-                "peek" => bucket.peek(rate, now, step.cost),
+                "take" => bucket.take(rate, now, cost),
+                "peek" => bucket.peek(rate, now, cost),
                 event => panic!("no such event: {event}"),
             };
             answers.push(json!({

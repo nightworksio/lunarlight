@@ -8,6 +8,8 @@
     }
   },
   "expect": {
-    "error": "too_many_rows"
+    "error": "too_many_rows",
+    "at": 4,
+    "line": 3
   }
 }

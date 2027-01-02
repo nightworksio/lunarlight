@@ -18,8 +18,8 @@ the page names with `id` or `name`. Code, fenced or inline, holds no links.
 
 An example is a fenced block of code, at any indentation, whose info
 string's first word names a language a test can run (Rust, PHP, TypeScript,
-JavaScript), `rust,ignore` and `rs` among them. A block follows a marker
-naming the file it is taken from:
+JavaScript, Python, Go, Swift, Java), `rust,ignore` and `rs` among them. A
+block follows a marker naming the file it is taken from:
 
     <!-- from: crates/lunarlight-moth/src/lib.rs -->
 
@@ -67,7 +67,7 @@ README = "README.md"
 # The pages whose examples must each name the file they are taken from.
 TEACHING = (README, ".docs/components/", ".docs/moth/", ".docs/start/")
 # The languages an example is checked in: those a test of the repository runs.
-CHECKED = {"rust", "php", "ts", "js"}
+CHECKED = {"rust", "php", "ts", "js", "python", "go", "swift", "java"}
 # The READMEs read beside the docs, as globs from the root.
 READMES = ("crates/*/README.md", "standalone/*/README.md", "bindings/*/README.md",
            "packages/**/README.md", "vectors/**/README.md", "examples/**/README.md")
@@ -82,7 +82,8 @@ MARKER = re.compile(r"^\s*<!--\s*from:\s*(\S+)\s*-->\s*$")
 NOT_RUN = "not run:"
 # The names a language is written by in an info string.
 LANGUAGES = {"rust": "rust", "rs": "rust", "php": "php", "ts": "ts", "typescript": "ts",
-             "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js"}
+             "tsx": "ts", "js": "js", "javascript": "js", "jsx": "js", "mjs": "js",
+             "python": "python", "py": "python", "go": "go", "golang": "go", "swift": "swift", "java": "java"}
 # An ATX heading: up to three spaces, one to six `#`, and its text, which
 # heading_text takes the closing `#`s off.
 HEADING = re.compile(r"\s{0,3}(#{1,6})\s(.*)")
@@ -389,15 +390,26 @@ def package_of(shown: str) -> str | None:
 
 
 def names(listed: str) -> list[str]:
-    """The names a `{ … }` of an import or an export gives: each `as` name,
-    without `type`."""
+    """The names a `{ … }` of an export gives: each `as` name, without
+    `type`."""
+    return [words[-1] for words in listings(listed)]
+
+
+def taken(listed: str) -> list[str]:
+    """The names a `{ … }` of an import takes of its module: each as the
+    module names it, before its `as`."""
+    return [words[0] for words in listings(listed)]
+
+
+def listings(listed: str) -> list[list[str]]:
+    """The words of each name a `{ … }` lists, without `type`."""
     found = []
     for item in listed.split(","):
         words = re.sub(r"//.*|/\*.*?\*/", "", item, flags=re.S).split()
         if words and words[0] == "type":
             words = words[1:]
         if words:
-            found.append(words[-1])
+            found.append(words)
     return found
 
 
@@ -453,7 +465,7 @@ def import_findings(shown: str, number: int, body: list[str], root: pathlib.Path
         if not source.is_file():
             findings.append(f"{shown}:{number}: {module} has no source at {source.relative_to(root)}")
             continue
-        missing = [one for one in names(listed) if one not in exported(source)]
+        missing = [one for one in taken(listed) if one not in exported(source)]
         findings.extend(f"{shown}:{number}: {module} exports no {one}" for one in missing)
     return findings
 

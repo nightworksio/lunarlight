@@ -1,7 +1,7 @@
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
-import type { SecretValue } from './known.ts';
+import { type SecretValue, knownValues, longEnough } from './known.ts';
 import { held, restored } from './json.ts';
 import { type Report, inOrder } from './report.ts';
 import { engine } from './wasm.ts';
@@ -16,11 +16,25 @@ import { engine } from './wasm.ts';
 export class Redactor {
     readonly #engine: Engine;
     readonly #options: Options;
+    /**
+     * The names of the known values this redactor does not look for, as each is shorter than
+     * {@link Options.shortestKnown} says: `undefined` for one without a name, and never a value. Each
+     * of them is shown wherever it is written, so a caller that finds any here warns of it, or refuses
+     * to go on. Those with a replacement of their own come last.
+     *
+     * A blank value is none of them: a credential that was never set. Nor is one that a
+     * {@link Learned} left out by its own length.
+     */
+    readonly leftOut: readonly (string | undefined)[];
 
-    /** @throws {@link RuleError} where the marker, its key or a pattern cannot be used. */
+    /**
+     * @throws {@link RuleError} where the marker, its key, a replacement or a pattern cannot be used.
+     * @throws RangeError where the shortest known value is not a whole number above 0.
+     */
     constructor(options: Options = {}) {
         this.#engine = engine(options);
         this.#options = options;
+        this.leftOut = longEnough(knownValues(options.known), options.shortestKnown).leftOut;
     }
 
     /**

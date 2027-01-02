@@ -12,19 +12,23 @@
 //!   dependency.
 //! - [`manifests`] reads every crate's `Cargo.toml`, and what lies beside
 //!   it: a dependency declared outside `[workspace.dependencies]`, and a
-//!   `clippy.toml` of a crate's own that the table does not allow.
+//!   `clippy.toml` of a crate's own that the table does not allow, or that
+//!   is not what [`clippy`] writes from the workspace's and the crate's row.
 //! - [`lints`] reads the lints a manifest sets, for the crates that cannot
 //!   inherit the root's: each sets every one of them as strictly.
 //! - [`source`] reads every `src/` as tokens: lint suppressions, the ways
-//!   library code may not stop the process, `unsafe`, and a derive that
-//!   would print a credential.
+//!   library code may not stop the process, `unsafe`, a derive that would
+//!   print a credential, and JSON a crate of the kit reads with
+//!   `serde_json`'s own readers, past `json`'s reader of a stranger's text.
 //! - [`shape`] reads the sources of the components for what keeps them
-//!   alike where their users meet them: a core crate's root that denies an
+//!   alike where their users meet them: a library's root that denies an
 //!   overflow, errors and kinds that are each shaped the same way, ports
 //!   that are each written by the one macro, an error's quote that is
 //!   withheld by the one type, a fixed bound that is named `MOST_…`, a
-//!   `Limits` of the one shape every `Limits` has, and a header that
-//!   carries a credential written from `http`'s `Credential` alone.
+//!   `Limits` of the one shape every `Limits` has, a header that carries
+//!   a credential written from `http`'s `Credential` alone, and a crate
+//!   that hands on of the components only what its own public API names,
+//!   listed once in its `lib.rs`, and in the framework none.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
 //! - [`kinds`] reads the table of components in `vectors/README.md`
@@ -45,7 +49,9 @@
 //! - [`umbrella`] reads the crates that carry components behind features,
 //!   the umbrella crate and the bindings: each component they carry is on
 //!   by default and in its layer's feature, and the umbrella carries and
-//!   re-exports every component and names nothing else.
+//!   re-exports every component, has a part for each feature a
+//!   component's crate makes optional, and names nothing else. Its lists
+//!   are what [`umbrella::written`] writes from the table.
 //! - [`spec`] reads the specification beside the table: its diagram of
 //!   the layers, its table of twins and bindings, and the heading of each
 //!   component's section name exactly the crates the table places, and say
@@ -61,7 +67,8 @@
 //! - [`versions`] reads every version written by hand, in a manifest, a
 //!   `package.json`, a `composer.json`, its requirement of the extension
 //!   built here, a `pyproject.toml` and the pins of our packages it
-//!   requires, or a constant of a TypeScript, Python, Go or Swift package,
+//!   requires, a constant of a TypeScript, Python, Go or Swift package, or
+//!   what a page or a project to start from asks for a package of ours at,
 //!   and holds each to the root manifest's.
 //!
 //! [`affected`] is no rule: it names what a change reaches, the crates, the
@@ -72,12 +79,13 @@
 //! the list in the table, and [`workspace::unlisted`] names one that the
 //! list leaves out.
 //!
-//! What a crate reaches is read from the graph cargo resolves for the
-//! whole workspace, where a feature one crate turns on is on for all of
-//! them. A workspace whose binary turns on a runtime feature of a
-//! dependency its core crates share opts in to [`Workspace::alone`], which
-//! reads what each crate reaches when it is built alone, as an application
-//! that takes the crate gets it; [`Workspace::alone_through`] with
+//! What a crate reaches is read from the graph cargo resolves for the whole
+//! workspace, where a feature one crate turns on is on for all of them.
+//!
+//! A workspace whose binary turns on a runtime feature of a dependency its
+//! core crates share opts in to [`Workspace::alone`], which reads what each
+//! crate reaches when it is built alone, as an application that takes the
+//! crate gets it; [`Workspace::alone_through`] with
 //! [`Edges::NormalAndBuild`] follows its build-dependencies too.
 //!
 //! Every rule takes a [`Table`] and a [`Workspace`] and answers what it
@@ -89,10 +97,12 @@
 #![forbid(unsafe_code)]
 
 pub mod affected;
+pub mod clippy;
 pub mod graph;
 pub mod kinds;
 pub mod layout;
 pub mod lints;
+mod manifest;
 pub mod manifests;
 pub mod readers;
 pub mod readmes;
@@ -110,6 +120,7 @@ pub mod twins;
 pub mod umbrella;
 pub mod vectors;
 pub mod versions;
+mod walk;
 pub mod workspace;
 
 pub use layout::{Allows, Bans, Reach, Readme, Role, Row, Table};

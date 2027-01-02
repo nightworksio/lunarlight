@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-as-schema",
+  "input": {
+    "description": "unevaluatedItems as schema",
+    "schema": "{\"unevaluatedItems\": {\"type\": \"string\"}}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[]"
+      },
+      {
+        "description": "with valid unevaluated items",
+        "data": "[\"foo\"]"
+      },
+      {
+        "description": "with invalid unevaluated items",
+        "data": "[42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

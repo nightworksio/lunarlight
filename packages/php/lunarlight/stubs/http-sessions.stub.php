@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http {
     use Lunarlight\Problem;
+    use Lunarlight\Secret\Bound;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -84,30 +85,37 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * A session opened by sending `sign_in`, whose answer sets it, over `jar`, which keeps its
-         * cookies from then on; carried in cookies, or in the header `carried_in`, which the answer
-         * that signs in names it in, and ended by an answer of `refused_with`, 401 where it is left
-         * out.
+         * A session opened by sending `signIn`, whose answer sets it, over `jar`, which keeps its
+         * cookies from then on; carried in cookies, or in the header `carriedIn`, which the answer
+         * that signs in names it in, and ended by an answer of `refusedWith`, 401 where it is left
+         * out. A token in `carriedIn` goes to the host of `signIn` alone, or to those of `hosts` where
+         * it is given, for a service that answers at several.
          *
-         * @throws ValueError where `jar` keeps another session's cookies or `refused_with` is no status
+         * @throws ValueError where `jar` keeps another session's cookies or `refusedWith` is no status
          */
         public static function signingIn(
             Jar $jar,
-            Request $sign_in,
-            ?string $carried_in = null,
-            ?int $refused_with = null,
+            Request $signIn,
+            ?string $carriedIn = null,
+            ?int $refusedWith = null,
+            ?Bound $hosts = null,
         ): Session {
         }
 
         /**
          * A session handed over in the header `header` of the answer that refuses a request, by the
-         * status `refused_with`, 409 where it is left out, and carried back in that header, over
-         * `jar`.
+         * status `refusedWith`, 409 where it is left out, and carried back in that header, over
+         * `jar`. It is taken from, and carried to, the host that first handed it alone, or those of
+         * `hosts` where it is given.
          *
          * @throws ValueError as `signingIn()`
          */
-        public static function handed(Jar $jar, string $header, ?int $refused_with = null): Session
-        {
+        public static function handed(
+            Jar $jar,
+            string $header,
+            ?int $refusedWith = null,
+            ?Bound $hosts = null,
+        ): Session {
         }
 
         /** Whether it is open: signed in to or handed over, and not ended since. */
@@ -158,7 +166,7 @@ namespace Lunarlight\Http {
     }
 
     /** A session that is not opened: why, and the status of the answer that opened none. */
-    final class SessionError extends RuntimeException implements Problem\Explain
+    final class SessionError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly SessionKind $reason;

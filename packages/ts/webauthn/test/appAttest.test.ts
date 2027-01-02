@@ -1,10 +1,10 @@
 // App Attest as the Rust crate checks it: Apple's sample attestation taken and refused by the
 // first check it fails, the shapes read before anything is checked, assertions counted, and a
 // check and a key refused where they could not hold.
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
-import { fromBase64 } from '@nightworksio/lunarlight-encoding';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
+import { fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { x509 } from '@nightworksio/lunarlight-crypto';
 import { expect, test } from 'vitest';
 
 import { readAssertion, statement } from '../src/appAttest.ts';

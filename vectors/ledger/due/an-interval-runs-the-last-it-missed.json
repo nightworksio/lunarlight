@@ -1,0 +1,12 @@
+{
+  "component": "ledger",
+  "case": "due/an-interval-runs-the-last-it-missed",
+  "input": {
+    "minutes": 90,
+    "ran_to": 1767225600000,
+    "now": "2026-01-01T05:00:00Z"
+  },
+  "expect": {
+    "ok": "2026-01-01T04:30:00Z"
+  }
+}

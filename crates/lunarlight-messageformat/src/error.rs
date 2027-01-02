@@ -1,12 +1,21 @@
 //! What is wrong with a message, and where.
 
+use lunarlight_lines::Place;
+
+use crate::place::Starts;
 use crate::{Message, Span, messages};
 
-/// Something that is wrong with a message, and where it is in its text.
+/// Something that is wrong with a message, and where it is in its text: the
+/// [`Place`] of its first byte, and the byte after the last.
+///
+/// A place is the byte and its line, as every reader's error says where it
+/// is. The end is beside it because an error here is about a part of a
+/// message, which a mark under the message shows whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageError {
     pub(crate) reason: ErrorKind,
-    pub(crate) span: Span,
+    pub(crate) place: Place,
+    pub(crate) end: usize,
 }
 
 /// What is wrong with a message.
@@ -267,6 +276,9 @@ impl FunctionErrorKind {
     }
 }
 
+// `named` reads the kind a host's function answers.
+lunarlight_named::named!(FunctionErrorKind);
+
 impl From<FunctionErrorKind> for ErrorKind {
     fn from(kind: FunctionErrorKind) -> Self {
         kind.kind()
@@ -347,16 +359,34 @@ impl MessageError {
         self.reason
     }
 
-    /// The bytes it is about.
+    /// Where it is: its first byte, and the line that byte is on, counted
+    /// from 1 at `\n`, `\r\n` and a lone `\r`.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.span.clone()
+    pub const fn place(&self) -> Place {
+        self.place
+    }
+
+    /// The bytes it is about: from its [`place`](Self::place) to the byte
+    /// after the last.
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        self.place.offset()..self.end
     }
 }
 
 impl MessageError {
+    /// The error `reason` about the bytes `span` of the message whose lines
+    /// start at `starts`.
+    pub(crate) fn new(reason: ErrorKind, span: &Span, starts: &Starts) -> Self {
+        Self {
+            reason,
+            place: starts.place(span.start),
+            end: span.end,
+        }
+    }
+
     pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
-        messages::at(&self.reason, self.span.start)
+        lunarlight_lines::on_line(self.place.line(), &self.reason)
     }
 }
 

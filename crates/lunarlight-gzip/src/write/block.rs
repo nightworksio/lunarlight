@@ -2,7 +2,7 @@
 //! by a code of its own, whichever is the fewest bits.
 
 use super::code::{Written, lengths};
-use super::matches::{Token, tokens};
+use super::matches::{Places, Token};
 use super::put::Put;
 use crate::huffman::MOST_BITS;
 use crate::inflate::{
@@ -20,7 +20,7 @@ const MOST_ORDER_BITS: usize = 7;
 
 /// The most bits a stored block is beside its bytes: its header, what fills
 /// the byte it ends in, and its length twice.
-const STORED_BITS: usize = 3 + 7 + 32;
+const MOST_STORED_BITS: usize = 3 + 7 + 32;
 
 /// A symbol, and the bits that follow it: their value and how many.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,12 +202,14 @@ pub(super) fn stored(put: &mut Put, bytes: &[u8], last: bool) {
 }
 
 /// Writes the bytes of `window` from `from` on as one block, the `last` one
-/// or not, whose matches reach back into those before.
+/// or not, whose matches reach back into those before, found by `places`,
+/// which are the window's.
 ///
 /// Where two ways to write it are as many bits, the plainer is taken: a
 /// stored block, then the code every reader knows.
-pub(super) fn write(put: &mut Put, window: &[u8], from: usize, last: bool) {
-    let steps: Vec<(Step, Option<Step>)> = tokens(window, from)
+pub(super) fn write(put: &mut Put, places: &mut Places, window: &[u8], from: usize, last: bool) {
+    let steps: Vec<(Step, Option<Step>)> = places
+        .tokens(window, from)
         .into_iter()
         .map(|token| match token {
             Token::Literal(byte) => (Step::alone(usize::from(byte)), None),
@@ -249,7 +251,10 @@ pub(super) fn write(put: &mut Put, window: &[u8], from: usize, last: bool) {
     let by_own = cost(&own.0, &own.1).saturating_add(own_header.bits);
 
     let bytes = window.get(from..).unwrap_or_default();
-    let as_is = bytes.len().saturating_mul(8).saturating_add(STORED_BITS);
+    let as_is = bytes
+        .len()
+        .saturating_mul(8)
+        .saturating_add(MOST_STORED_BITS);
     if as_is <= by_known.min(by_own) {
         stored(put, bytes, last);
         return;

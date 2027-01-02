@@ -38,6 +38,7 @@ import {
     RunQuery,
     type StatusState,
     changedFiles,
+    checkRuns,
     checksRelisted,
     checkSuites,
     compare,
@@ -147,6 +148,7 @@ function required(found: Required | undefined): unknown {
               protected: found.protected(),
               merge_queue: found.mergeQueue(),
               merge_queue_method: found.mergeQueueMethod() ?? null,
+              whole: found.whole(),
           };
 }
 
@@ -157,7 +159,14 @@ function verified(found: Commit | undefined): unknown {
 
 /** The runs `value` asks for. */
 function runQuery(value: unknown): RunQuery {
-    const asked = fields(value, ['status', 'scope', 'event', 'branch', 'head_sha']);
+    const asked = fields(value, [
+        'status',
+        'scope',
+        'event',
+        'branch',
+        'head_sha',
+        'last_changed_first',
+    ]);
     const named = (name: string) => (asked[name] === undefined ? undefined : text(asked[name]));
     let query = new RunQuery();
     const status = named('status');
@@ -169,6 +178,7 @@ function runQuery(value: unknown): RunQuery {
     query = scope === undefined ? query : query.scope(scope);
     query = event === undefined ? query : query.event(event);
     query = branch === undefined ? query : query.branch(branch);
+    query = asked['last_changed_first'] === true ? query.lastChangedFirst() : query;
     return sha === undefined ? query : query.headSha(sha);
 }
 
@@ -274,7 +284,7 @@ function changing(flow: Annotating): Flow<unknown> {
                 const failed = {
                     error: error.kind,
                     status: cause.status ?? null,
-                    said: cause.said ?? null,
+                    said: cause.answered ?? null,
                     sent: error.sent,
                 };
                 return { act: 'done', found: new Written({ failed }) };
@@ -301,20 +311,20 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return checkSuites(asked, text(value));
         case 'statuses':
             return statuses(asked, text(value));
+        case 'check_runs':
+            return writtenAs(checkRuns(asked, text(value)), checked);
         case 'pipeline_checks': {
             const { sha, pipeline } = fields(value, ['sha', 'pipeline']);
             return writtenAs(pipelineChecks(asked, text(sha), number(pipeline)), checked);
         }
         case 'checks_relisted': {
-            const held = fields(value, ['sha', 'runs', 'statuses']);
+            const held = fields(value, ['sha', 'runs', 'statuses', 'ended']);
             const validators = new CheckValidators(
                 validatorsOf(held['runs']),
                 validatorsOf(held['statuses']),
             );
-            return writtenAs(
-                checksRelisted(asked.checks(text(held['sha'])), validators),
-                rechecked,
-            );
+            const rechecking = checksRelisted(asked.checks(text(held['sha'])), validators);
+            return writtenAs(held['ended'] === true ? rechecking.ended() : rechecking, rechecked);
         }
         case 'verified':
             return writtenAs(asked.commit(text(value)), verified);

@@ -1,0 +1,22 @@
+{
+  "component": "version",
+  "case": "form/text-after-the-number",
+  "input": {
+    "form": "{version}-{build}-alpine",
+    "versions": ["8.2-9-alpine", "8.2-10-alpine", "8.2-10-alpine3"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "untellable"],
+        ["later", "same", "untellable"],
+        ["untellable", "untellable", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build"],
+        ["build", "same", "build"],
+        ["build", "build", "same"]
+      ]
+    }
+  }
+}

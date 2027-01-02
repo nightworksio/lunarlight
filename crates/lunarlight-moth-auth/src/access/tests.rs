@@ -7,7 +7,7 @@ use lunarlight_oauth::{Client, Metadata, ProviderKeys, Reason};
 use lunarlight_said::Says as _;
 use lunarlight_secret::Secret;
 use lunarlight_signin::{Policy, Ruling};
-use lunarlight_testkit::{FakeClock, ScriptedHttp};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock};
 
 use super::*;
 use crate::testing::{bearing, body, crypto, get, getting, run};
@@ -51,7 +51,7 @@ fn asking(http: &Arc<ScriptedHttp>) -> ApiAccess {
     let client = Client::basic("notes-api", Secret::new("s3cr3t".to_owned()));
     let issuer = Introspector::new(ENDPOINT, client).unwrap();
     let resource = api().authorization_server(ISSUER);
-    ApiAccess::introspected(resource, issuer, Arc::clone(http), FakeClock::default()).unwrap()
+    ApiAccess::introspected(resource, issuer, Arc::clone(http), StoppedClock::default()).unwrap()
 }
 
 /// The API, whose tokens are JWTs of the issuer, for `resource`.
@@ -63,7 +63,7 @@ fn signed(resource: ProtectedResource) -> ApiAccess {
     let tokens = AccessTokens::new(keys, API, &algorithms);
     // Its issuer is asked for no key, as no token here could pass.
     let http = ScriptedHttp::default().strays_answered();
-    ApiAccess::signed(resource, tokens, http, FakeClock::default(), crypto()).unwrap()
+    ApiAccess::signed(resource, tokens, http, StoppedClock::default(), crypto()).unwrap()
 }
 
 /// An application with a route that needs no scope and one that needs two.
@@ -265,7 +265,7 @@ fn what_an_api_cannot_say_of_itself_is_refused_as_it_is_set() {
     let resource = api().scope("two scopes");
     let http = Arc::new(ScriptedHttp::default());
     let refused =
-        ApiAccess::introspected(resource, issuer, Arc::clone(&http), FakeClock::default());
+        ApiAccess::introspected(resource, issuer, Arc::clone(&http), StoppedClock::default());
     assert_eq!(refused.unwrap_err().reason(), Reason::Setting);
     http.finish().unwrap();
 }
@@ -312,11 +312,11 @@ fn each_refusal_says_its_kind_and_its_status_and_keeps_its_cause_for_the_log() {
     let http = Arc::new(ScriptedHttp::default().unreached(Method::Post, ENDPOINT));
     let ApiAccess { admission, .. } = asking(&http);
     let unchecked = run(admission.found(&bearing("Bearer reading"))).unwrap_err();
-    let expired = AccessRefused::Refused(Refused::Expired);
-    let scope = AccessRefused::Refused(Refused::Scope);
+    let expired = AccessError::Refused(AccessTokenError::Expired);
+    let scope = AccessError::Refused(AccessTokenError::Scope);
     for (refused, kind, status, cause) in [
-        (AccessRefused::Absent, "no_access_token", 401, None),
-        (AccessRefused::Unread, "unread_authorization", 400, None),
+        (AccessError::Absent, "no_access_token", 401, None),
+        (AccessError::Unread, "unread_authorization", 400, None),
         (scope, "insufficient_scope", 403, Some("insufficient_scope")),
         (expired, "refused_access_token", 401, Some("expired")),
         (unchecked, "unchecked_access_token", 503, Some("unanswered")),
@@ -330,8 +330,8 @@ fn each_refusal_says_its_kind_and_its_status_and_keeps_its_cause_for_the_log() {
         }
         assert!(!refused.to_string().contains("expired"));
     }
-    let said = |refused: AccessRefused| (refused.explanation(), refused.to_string());
-    let [absent, unread] = [said(AccessRefused::Absent), said(AccessRefused::Unread)];
+    let said = |refused: AccessError| (refused.explanation(), refused.to_string());
+    let [absent, unread] = [said(AccessError::Absent), said(AccessError::Unread)];
     assert_ne!(absent, unread);
     http.finish().unwrap();
 }
@@ -351,7 +351,7 @@ fn a_refusal_that_may_pass_says_the_token_may_be_good() {
         ]
     );
     assert_eq!(unchecked.said().id(), "moth_auth.access.unchecked");
-    let refused = AccessRefused::Refused(Refused::Expired);
+    let refused = AccessError::Refused(AccessTokenError::Expired);
     assert_eq!(refused.explanation()[1], "Nothing was done.");
     assert_eq!(refused.said().id(), "moth_auth.access.refused");
 }

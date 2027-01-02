@@ -7,14 +7,14 @@ use crate::bits::{Bits, Source};
 use crate::table::Table;
 
 /// The most bits held that leave room for one more byte.
-const ROOM_FOR_A_BYTE: u8 = 56;
+const MOST_BITS_BEFORE_A_BYTE: u8 = 56;
 
 /// The most bits held that leave room for four more bytes.
-const ROOM_FOR_FOUR: u8 = 32;
+const MOST_BITS_BEFORE_FOUR: u8 = 32;
 
 /// How many bits are read before bits that are no code are refused: the
 /// longest code there is.
-const LONGEST_CODE: u8 = 15;
+const MOST_CODE_BITS: u8 = 15;
 
 /// The bits ahead of where a [`Bits`] is read to.
 ///
@@ -46,7 +46,7 @@ impl<'b, 'i> Window<'b, 'i> {
     /// there is room and there are four, so that most of what is read
     /// costs one step, and one at a time up to the input's last.
     fn fill(&mut self) {
-        let chunk = if self.held <= ROOM_FOR_FOUR {
+        let chunk = if self.held <= MOST_BITS_BEFORE_FOUR {
             self.bits.chunk()
         } else {
             None
@@ -58,7 +58,7 @@ impl<'b, 'i> Window<'b, 'i> {
             self.hold = self.hold.saturating_add(taken);
             self.held = self.held.saturating_add(32);
         }
-        while self.held <= ROOM_FOR_A_BYTE {
+        while self.held <= MOST_BITS_BEFORE_A_BYTE {
             let Ok(byte) = self.bits.byte() else {
                 break;
             };
@@ -71,7 +71,7 @@ impl<'b, 'i> Window<'b, 'i> {
     /// them. Fifteen of them are the input's wherever it has as many, and
     /// those past its end are 0.
     pub(crate) fn ahead(&mut self) -> u16 {
-        if self.held < LONGEST_CODE {
+        if self.held < MOST_CODE_BITS {
             self.fill();
         }
         let [low, high, ..] = self.hold.to_le_bytes();
@@ -111,7 +111,7 @@ impl<'b, 'i> Window<'b, 'i> {
     pub(crate) fn told(&mut self, found: Option<(u16, u8)>) -> Result<u16, Kind> {
         let (symbol, length) = match found {
             Some((symbol, length)) => (Ok(symbol), length),
-            None => (Err(Kind::Symbol), LONGEST_CODE),
+            None => (Err(Kind::Symbol), MOST_CODE_BITS),
         };
         self.take(length)?;
         symbol
@@ -143,6 +143,18 @@ impl<'i> Source<'i> for Window<'_, 'i> {
         self.leave();
         self.bits
     }
+
+    /// Where the bits stand less those taken and not read: where
+    /// [`leave`](Self::leave) would leave them, without handing them back.
+    fn mark(&self) -> (usize, u32) {
+        let (at, bit) = self.bits.mark();
+        let read = at
+            .saturating_mul(8)
+            .saturating_add(usize::try_from(bit).unwrap_or_default())
+            .saturating_sub(usize::from(self.held));
+        // A remainder of eight is a number a `u32` holds.
+        (read / 8, u32::try_from(read % 8).unwrap_or_default())
+    }
 }
 
 #[cfg(test)]
@@ -157,7 +169,9 @@ mod tests {
         let mut bits = Bits::new(input);
         let mut window = Window::new(&mut bits);
         let at_once: Vec<_> = counts.iter().map(|count| window.number(*count)).collect();
+        let mark = window.mark();
         window.leave();
+        assert_eq!(mark, slow.mark(), "{counts:?} of {input:?}");
         assert_eq!(at_once, by_bit, "{counts:?} of {input:?}");
         assert_eq!(bits.place(), slow.place(), "{counts:?} of {input:?}");
         // What is read on is the same too, to the last bit.

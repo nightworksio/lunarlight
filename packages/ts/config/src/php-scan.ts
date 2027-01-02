@@ -7,15 +7,18 @@
 /** How deep arrays, and code within strings within code, may be nested before a file is refused. */
 export const MOST_DEPTH = 80;
 
-/** Why a PHP file, or a value to write into one, is refused, by its name in every language. */
-export type PhpReason = 'php' | 'php_too_deep' | 'php_no_array' | 'php_expression';
+/**
+ * Why a PHP file, or a value to write into one, is refused, by its name in every language. Arrays
+ * nested past {@link MOST_DEPTH} are `too_deep`, a bound as in every format.
+ */
+export type PhpReason = 'php' | 'php_no_array' | 'php_expression';
 
-/** @internal A refusal of a PHP file, at the UTF-16 index `at` of its text. */
+/** @internal A refusal of a PHP file, at the UTF-16 index `at` of its text: a reason, or its depth. */
 export class Refusal extends Error {
-    readonly reason: PhpReason;
+    readonly reason: PhpReason | 'too_deep';
     readonly at: number;
 
-    constructor(reason: PhpReason, at: number) {
+    constructor(reason: PhpReason | 'too_deep', at: number) {
         super(reason);
         this.reason = reason;
         this.at = at;
@@ -40,7 +43,7 @@ export function named(character: string | undefined): boolean {
 /** @internal Refuses `open` brackets and strings at `at`, where they are more than PHP's are. */
 export function deepest(open: number, at: number): void {
     if (open > MOST_DEPTH) {
-        throw new Refusal('php_too_deep', at);
+        throw new Refusal('too_deep', at);
     }
 }
 
@@ -151,7 +154,7 @@ export class Scan {
      */
     double(at: number, quote: string): number {
         if (this.depth >= MOST_DEPTH) {
-            throw new Refusal('php_too_deep', at);
+            throw new Refusal('too_deep', at);
         }
         const within = new Scan(this.text, this.depth + 1);
         let next = at + 1;

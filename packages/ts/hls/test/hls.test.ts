@@ -2,18 +2,19 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BYTES,
+    EXPANDED,
     KINDS,
     Limits,
-    MOST_BYTES,
+    LINES,
     MOST_DIGITS,
-    MOST_EXPANDED,
-    MOST_LINES,
     Options,
-    PLAYLIST_KINDS,
     PlaylistError,
-    ROLES,
-    SKIPS,
+    PLAYLIST_KINDS,
     read,
+    ROLES,
+    says,
+    SKIPS,
 } from '../src/index.ts';
 import { CLASSES, REQUIRED, TAGS, addressesOf, known, knowsRequired } from '../src/tags.ts';
 
@@ -22,8 +23,8 @@ test('the tables are the Rust crate’s', () => {
         CLASSES: Object.fromEntries(
             [...CLASSES].map(([classed, names]) => [String(classed), names]),
         ),
-        KINDS,
-        LIMITS: { bytes: MOST_BYTES, lines: MOST_LINES, expanded: MOST_EXPANDED },
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
+        LIMITS: { bytes: BYTES, lines: LINES, expanded: EXPANDED },
         MOST_DIGITS,
         PLAYLIST_KINDS,
         REQUIRED: Object.fromEntries(REQUIRED),
@@ -85,26 +86,27 @@ test('each kind says what it means and its limit, and never what the playlist sa
         ['too_expanded', 1, "the playlist's variables add more than 1 byte to it"],
     ];
     const bytes = new TextEncoder().encode('#EXTM3U\nhush');
-    for (const [kind, limit, says] of limited) {
+    for (const [kind, limit, words] of limited) {
+        expect(says(kind as 'too_large', limit)).toBe(words);
         const error = new PlaylistError(kind as 'too_large', bytes, 8, limit);
-        expect([error.name, error.kind, error.limit, error.at, error.line, error.message]).toEqual([
+        expect([error.name, error.kind, error.most, error.at, error.line, error.message]).toEqual([
             'PlaylistError',
             kind,
             limit,
             8,
             2,
-            `line 2: ${says}`,
+            `line 2: ${words}`,
         ]);
     }
-    for (const [kind, says] of KINDS.slice(3)) {
+    for (const kind of KINDS.slice(3)) {
         const error = new PlaylistError(kind, bytes, 8);
         expect(JSON.parse(JSON.stringify(error.said))).toEqual({
             id: 'lines.on_line',
             arguments: { line: error.line, fault: { id: `hls.kind.${kind}`, arguments: {} } },
         });
-        expect([error.limit, error.message]).toEqual([undefined, `line 2: ${says}`]);
+        expect([error.most, error.message]).toEqual([undefined, `line 2: ${says(kind)}`]);
     }
-    expect(KINDS.map(([kind]) => kind)).toHaveLength(23);
+    expect(KINDS).toHaveLength(23);
 });
 
 test('the defaults take a long playlist, and each setting changes only itself', () => {
@@ -117,20 +119,20 @@ test('the defaults take a long playlist, and each setting changes only itself', 
     const set = limits.bytes(1).lines(2).expanded(3);
     expect([set.mostBytes(), set.mostLines(), set.mostExpanded()]).toEqual([1, 2, 3]);
     expect([limits.mostBytes(), limits.mostLines(), limits.mostExpanded()]).toEqual([
-        MOST_BYTES,
-        MOST_LINES,
-        MOST_EXPANDED,
+        BYTES,
+        LINES,
+        EXPANDED,
     ]);
     const lines = limits.lines(2);
     expect([lines.mostBytes(), lines.mostLines(), lines.mostExpanded()]).toEqual([
-        MOST_BYTES,
+        BYTES,
         2,
-        MOST_EXPANDED,
+        EXPANDED,
     ]);
     const expanded = limits.expanded(3);
     expect([expanded.mostBytes(), expanded.mostLines(), expanded.mostExpanded()]).toEqual([
-        MOST_BYTES,
-        MOST_LINES,
+        BYTES,
+        LINES,
         3,
     ]);
     for (const bad of [-1, 1.5, Number.NaN]) {
@@ -140,12 +142,12 @@ test('the defaults take a long playlist, and each setting changes only itself', 
     }
     const options = new Options();
     expect([options.limits().mostBytes(), options.address(), options.imported()]).toEqual([
-        MOST_BYTES,
+        BYTES,
         undefined,
         undefined,
     ]);
     expect(new Options({ address: 'https://a.example/' }).address()?.expose()).toBe(
         'https://a.example/',
     );
-    expect(read('#EXTM3U').kind).toBe('multivariant');
+    expect(read('#EXTM3U').kind).toBe('either');
 });

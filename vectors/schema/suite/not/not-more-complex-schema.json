@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/not/not-more-complex-schema",
+  "input": {
+    "description": "not more complex schema",
+    "schema": "{\"not\": {\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "1"
+      },
+      {
+        "description": "other match",
+        "data": "{\"foo\": 1}"
+      },
+      {
+        "description": "mismatch",
+        "data": "{\"foo\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-within-a-block-hides-nothing-past-it",
+  "input": {
+    "text": "token: |\n  password: \"hunter2\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -7,10 +7,11 @@
 // where a schema that uses a keyword not taken is refused, wherever it is, whether a reference
 // reaches it or not: a schema is taken whole or not at all.
 
+import { itemAt } from '@nightworksio/lunarlight-shared';
 import { percentDecodeText, resolve } from '@nightworksio/lunarlight-http';
 import { type Document, type Node, Pointer, pointed } from '@nightworksio/lunarlight-json';
 
-import { type Kind, SchemaError } from './error.ts';
+import { type Kind, type Past, SchemaError } from './error.ts';
 import { DIALECT, holds, taken } from './keyword.ts';
 import type { Limits } from './limits.ts';
 
@@ -40,20 +41,6 @@ export interface Place {
     readonly node: Node;
     readonly pointer: Pointer;
     readonly base: string;
-}
-
-/**
- * The item of `list` at `index`, an index this package handed out for it: a schema's id, or a
- * document's place among those handed over.
- *
- * @throws {RangeError} where `list` holds none there, which is a fault of this package
- */
-export function held<T>(list: readonly T[], index: number): T {
-    const item = list[index];
-    if (item === undefined) {
-        throw new RangeError(`there is no item ${String(index)} of ${String(list.length)}`);
-    }
-    return item;
 }
 
 /**
@@ -93,6 +80,8 @@ export class Index {
     /** The schema that is each document's own value, by its document. */
     readonly roots: number[] = [];
     readonly limits: Limits;
+    /** The keyword the caller marks a secret by, where it names one. */
+    readonly marker: string | undefined;
     /**
      * Each schema's place among them, by its document and its first byte, which no other value of
      * the document starts at.
@@ -104,9 +93,10 @@ export class Index {
     readonly #anchors = new Map<string, number>();
 
     /** Every schema of `texts`, found; a {@link SchemaError} where one is not taken. */
-    constructor(texts: readonly Text[], limits: Limits) {
+    constructor(texts: readonly Text[], limits: Limits, marker: string | undefined) {
         this.texts = texts;
         this.limits = limits;
+        this.marker = marker;
         for (const [document, text] of texts.entries()) {
             if (this.#resources.has(text.uri)) {
                 throw new SchemaError('duplicate', { document: text.name });
@@ -120,21 +110,19 @@ export class Index {
 
     /** The name of the document `document`. */
     name(document: number): string {
-        return held(this.texts, document).name;
+        return itemAt(this.texts, document).name;
     }
 
-    /** An error of `kind` at `pointer` in the document `document`. */
+    /** An error of `kind` at `pointer` in the document `document`, `past` the limit it passed. */
     error(
         kind: Kind,
         document: number,
         pointer: Pointer,
         keyword: string | undefined,
+        past?: Past,
     ): SchemaError {
-        return new SchemaError(kind, {
-            document: this.name(document),
-            at: pointer.toString(),
-            keyword,
-        });
+        const place = { document: this.name(document), at: pointer.toString(), keyword };
+        return new SchemaError(kind, place, past);
     }
 
     /** The schema at `node` and every schema within it, found. */
@@ -158,7 +146,7 @@ export class Index {
         for (const member of node.children) {
             const key = member.name();
             const at = pointer.child(key);
-            if (!taken(key)) {
+            if (!taken(key) && key !== this.marker) {
                 throw this.error('untaken', document, at, key);
             }
             if (key === '$schema') {
@@ -276,7 +264,11 @@ export class Index {
     /** The schema at `node`, given its place among them. */
     #place(document: number, node: Node, pointer: Pointer, base: string): number {
         if (this.places.length >= this.limits.mostSchemas()) {
-            throw this.error('too_large', document, pointer, undefined);
+            const limit = this.limits.mostSchemas();
+            throw this.error('too_large', document, pointer, undefined, {
+                what: 'schemas',
+                most: limit,
+            });
         }
         const id = this.places.length;
         this.#found.set(`${document}:${node.span[0]}`, id);
@@ -326,8 +318,8 @@ export class Index {
         } catch {
             return 'unresolved';
         }
-        const place = held(this.places, resource);
-        const text = held(this.texts, place.document);
+        const place = itemAt(this.places, resource);
+        const text = itemAt(this.texts, place.document);
         const whole = pointer
             .tokens()
             .reduce((joined, token) => joined.child(token), place.pointer);

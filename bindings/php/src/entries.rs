@@ -8,35 +8,9 @@
 
 use ext_php_rs::zend::ClassEntry;
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(entry_runtime_exception)]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
-    unsafe extern "C" {
-        static spl_ce_RuntimeException: *mut ClassEntry;
-    }
     // SAFETY: SPL is part of every PHP, and starts before any extension
     // php.ini loads, so the static has been written before the extension
     // reads it. SPL points it at the class it registered, which lives until
@@ -44,14 +18,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_RuntimeException) }
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "crypto",
-    feature = "http",
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact"
-))]
+#[cfg(entry_invalid_argument)]
 /// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
 /// over.
 pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
@@ -61,7 +28,7 @@ pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_InvalidArgumentException) }
 }
 
-#[cfg(any(feature = "backoff", feature = "cassette", feature = "statement"))]
+#[cfg(entry_unexpected_value)]
 /// SPL's `UnexpectedValueException`, for a value read from elsewhere that
 /// is not what it was taken for.
 pub(crate) fn unexpected_value_exception() -> &'static ClassEntry {
@@ -80,7 +47,7 @@ pub(crate) fn overflow_exception() -> &'static ClassEntry {
     unsafe { registered(spl_ce_OverflowException) }
 }
 
-#[cfg(any(feature = "backoff", feature = "redact", feature = "secret"))]
+#[cfg(entry_json_serializable)]
 /// `JsonSerializable`, which ext/json registers before any extension that is
 /// loaded with `extension=` starts, and which `json_encode` asks a value for
 /// what to write through.
@@ -112,21 +79,16 @@ pub(crate) unsafe fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
 // them. A loaded extension's undefined symbols are PHP's, found when it is
 // loaded.
 unsafe extern "C" {
-    #[cfg(any(
-        feature = "cbor",
-        feature = "crypto",
-        feature = "http",
-        feature = "locale",
-        feature = "messageformat",
-        feature = "redact"
-    ))]
+    #[cfg(entry_runtime_exception)]
+    static spl_ce_RuntimeException: *mut ClassEntry;
+    #[cfg(entry_invalid_argument)]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
     #[cfg(feature = "redact")]
     static spl_ce_OverflowException: *mut ClassEntry;
-    #[cfg(any(feature = "backoff", feature = "cassette", feature = "statement"))]
+    #[cfg(entry_unexpected_value)]
     static spl_ce_UnexpectedValueException: *mut ClassEntry;
     // ext/json's, which is part of every PHP this extension builds against:
     // json cannot be left out of PHP 8.
-    #[cfg(any(feature = "backoff", feature = "redact", feature = "secret"))]
+    #[cfg(entry_json_serializable)]
     static php_json_serializable_ce: *mut ClassEntry;
 }

@@ -17,7 +17,7 @@ namespace Lunarlight\Http {
 
     /**
      * A path template: segments after a `/`, each of text and parameters in braces, no two side by
-     * side and none named twice.
+     * side and none named twice. The last may be `{+name}`, which takes the rest of a path.
      */
     final class PathTemplate
     {
@@ -33,6 +33,12 @@ namespace Lunarlight\Http {
          * @var list<string>
          */
         public readonly array $parameters;
+
+        /**
+         * The name of the parameter that takes the rest of a path, where the template ends in one,
+         * `/files/{+path}`, or `null`.
+         */
+        public readonly ?string $rest;
 
         /**
          * `text` as a template.
@@ -68,7 +74,7 @@ namespace Lunarlight\Http {
 
         /**
          * The path the template is with `values`, a value by each parameter's name, each written as
-         * `encodeSegment()` writes it.
+         * `encodeSegment()` writes it, and the rest of a path so between its `/`s.
          *
          * @param array<string, string> $values
          * @throws FillError of `missing`, `unknown`, `empty` or `dot`, naming the parameter and
@@ -128,10 +134,13 @@ namespace Lunarlight\Http {
 
         /** Two parameters are side by side, which no path tells apart. */
         case Adjacent = 'adjacent';
+
+        /** A parameter that takes the rest of a path is not the whole last segment. */
+        case Rest = 'rest';
     }
 
     /** A text that is no path template: why. */
-    final class TemplateError extends InvalidArgumentException implements Problem\Explain
+    final class TemplateError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly TemplateFault $reason;
@@ -191,7 +200,7 @@ namespace Lunarlight\Http {
      * A path template that is not filled: why, and the parameter, whose name is the template's;
      * never a value, as a path may carry a token.
      */
-    final class FillError extends InvalidArgumentException implements Problem\Explain
+    final class FillError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly FillFault $reason;

@@ -112,7 +112,7 @@ const wasm = JSON.parse(built.match(/"[^"]*deno_kv_suite\.wasm"/)[0]);
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "suite", wasm]);
-  const { conformance, initSync, paged_on, pages, refusals, respelled } = await import(pathToFileURL(join(out, "suite.js")));
+  const { conformance, initSync, longer_keys, paged_on, pages, refusals, respelled } = await import(pathToFileURL(join(out, "suite.js")));
   initSync({ module: readFileSync(join(out, "suite_bg.wasm")) });
 
   using kv = await Deno.openKv(":memory:");
@@ -124,14 +124,22 @@ try {
     if (alone !== "alone") console.log(alone);
   }
 
+  // A store writes no key of more than 512 bytes, and Deno none of more than
+  // 2048, of which five are the `a` and what it writes beside each part.
+  for (const longer of [600, 2043]) {
+    await kv.set(["a", "k".repeat(longer)], new TextEncoder().encode("left"));
+    const held = await longer_keys(kv, longer);
+    if (held !== "held") console.log(longer, held);
+  }
+
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
   const expected = [
-    /Refused.*too large/,
+    /Refused.*larger than the 65536 bytes/,
     /Refused.*a value is no bytes/,
     /Refused.*a value is no bytes/,
     /^None$/,
-    /Refused.*too large/,
+    /Refused.*larger than the 65536 bytes/,
     /^Ok\(Moved \{ place: 0, /,
   ];
   const told = await refusals(other);

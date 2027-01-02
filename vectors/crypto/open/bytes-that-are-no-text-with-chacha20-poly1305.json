@@ -5,7 +5,7 @@
     "under": "YSBrZXkgZXZlcnkgaW1wbGVtZW50YXRpb24gc2VhbHMgdGhlc2UgdW5kZXI=",
     "purpose": "blob",
     "bound": "AP+A",
-    "sealed": "/+7dzLuqmYh3ZlVEB9sJ/eftLvUmGMKxKkRbPo5hfyr5ag==",
+    "sealed": "7+7t7Ovq6ejn5uXk4+Lh4P/u3cy7qpmId2ZVRGZRpzemjcfBveT1mlFs2odvbeX0Lv0=",
     "cipher": "ChaCha20-Poly1305"
   },
   "expect": {

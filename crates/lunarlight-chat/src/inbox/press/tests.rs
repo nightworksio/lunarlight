@@ -119,7 +119,7 @@ fn a_reply_to_the_bot_s_own_answer_presses_the_action_it_carries() {
         thread,
     } = &press.reply().to
     else {
-        unreachable!("{press:?}")
+        panic!("{press:?}")
     };
     assert_eq!(
         (place.as_str(), event.as_str(), thread.as_deref()),
@@ -364,5 +364,27 @@ fn a_press_is_read_from_a_reply_kept_as_from_the_command_itself() {
     assert_eq!(
         refused(&hook(), ANSWER, ann),
         (Kind::Unsupported, Some(Vendor::Slack))
+    );
+}
+
+#[test]
+fn a_press_is_read_for_a_caller_that_has_no_inbox() {
+    let found = answered(200, &[], deploy().to_string());
+    let read = |own: &str| room().read_pressed(own, &replying(), &found);
+    let press = read(BOT).unwrap().unwrap();
+    assert_eq!(
+        (press.action(), press.user()),
+        ("deploy", "@ann:other.example")
+    );
+    // What another user sent presses nothing.
+    assert!(read("@ann:other.example").unwrap().is_none());
+    let matrix = Some(Vendor::Matrix);
+    for own in ["", "bot", "@bot"] {
+        assert_eq!(refused(read(own)), (Kind::BadId, matrix, None), "{own}");
+    }
+    let elsewhere = slack().read_pressed(BOT, &replying(), &found);
+    assert_eq!(
+        refused(elsewhere),
+        (Kind::Unsupported, Some(Vendor::Slack), None)
     );
 }

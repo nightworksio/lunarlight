@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Call, Made, acted, got, listed, polled};
-use crate::item::{account, info, time};
+use crate::item::{account, info, properties, time};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -220,7 +220,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
             };
             let held = named_owner(repository, &named)?.repositories();
             let held = if holding.subgroups {
-                held.with_subgroups()
+                held.subgroups()
             } else {
                 held
             };
@@ -299,7 +299,9 @@ pub(crate) fn milestone(milestone: &Milestone) -> Json {
 pub(crate) fn deployment(deployment: &Deployment) -> Json {
     json!({
         "id": deployment.id(), "environment": deployment.environment(),
-        "production": deployment.production(), "ref": deployment.reference(),
+        "production": deployment.production(), "tier": deployment.tier(),
+        "ref": deployment.reference(), "short_sha": deployment.short_sha(),
+        "commit_title": deployment.commit_title(),
         "sha": deployment.sha(), "task": deployment.task(),
         "description": deployment.description(), "creator": account(deployment.creator()),
         "state": deployment.state().map(DeploymentState::name), "said": deployment.said(),
@@ -362,7 +364,8 @@ pub(crate) fn owned_repository(repository: &OwnedRepository) -> Json {
         "description": repository.description(), "url": repository.url(),
         "visibility": repository.visibility().name(), "archived": repository.archived(),
         "fork": repository.fork(), "default_branch": repository.default_branch(),
-        "topics": repository.topics(), "template": repository.template(),
+        "topics": repository.topics(), "properties": properties(repository.properties()),
+        "template": repository.template(),
         "language": repository.language(), "created": time(repository.created()),
         "updated": time(repository.updated()), "pushed": time(repository.pushed()),
     })

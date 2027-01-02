@@ -1,7 +1,7 @@
 package cloudevents
 
 import (
-	"encoding/base64"
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
@@ -67,56 +68,54 @@ func (m Message) LogValue() slog.Value { return slog.StringValue(m.String()) }
 // [KindMode] data whose media type is an event format's, which would be read
 // as the event, and of [KindCharset] data that is a text whose media type
 // names a character encoding other than UTF-8.
-func Binary(event Event) (Message, error) { return messageOf(BinaryMode, event) }
+func Binary(ctx context.Context, event Event) (Message, error) {
+	return messageOf(ctx, BinaryMode, event)
+}
 
 // Structured is event in the structured mode: the document it writes in the
 // body.
-func Structured(event Event) (Message, error) { return messageOf(StructuredMode, event) }
+func Structured(ctx context.Context, event Event) (Message, error) {
+	return messageOf(ctx, StructuredMode, event)
+}
 
 // Batched is events in the batched mode, which is sent only to a receiver
 // that asked for batches.
-func Batched(events []Event) (Message, error) { return messageOf(BatchedMode, events...) }
+func Batched(ctx context.Context, events []Event) (Message, error) {
+	return messageOf(ctx, BatchedMode, events...)
+}
 
 // messageOf is the message of mode that carries events.
-func messageOf(mode Mode, events ...Event) (Message, error) {
+func messageOf(ctx context.Context, mode Mode, events ...Event) (Message, error) {
 	written := make([]parts, 0, len(events))
 	for _, event := range events {
 		written = append(written, event.parts())
 	}
-	message, err := native.Run(component, func(f *native.Frame) (Message, error) {
-		_, err := f.Call("lunarlight_cloudevents_message", f.Text(string(mode)), f.JSON(written), f.OutBuffer())
-		if err != nil {
-			return Message{}, err
-		}
-		var sent struct {
-			Headers [][2]string `json:"headers"`
-			Body    string      `json:"body"`
-		}
-		if err := f.TakeJSON(&sent); err != nil {
-			return Message{}, err
-		}
-		body, err := base64.StdEncoding.DecodeString(sent.Body)
-		if err != nil {
-			return Message{}, native.Fault("the engine answered a body that is not base64")
-		}
-		message := Message{Header: http.Header{}, Body: body}
-		for _, header := range sent.Headers {
-			message.Header.Add(header[0], header[1])
-		}
-		return message, nil
+	type message struct {
+		Headers [][2]string `json:"headers"`
+		Body    []byte      `json:"body"`
+	}
+	sent, err := native.Run(ctx, component, func(f *native.Frame) (message, error) {
+		return native.JSONOf[message](f, "lunarlight_cloudevents_message", f.Text(string(mode)), f.JSON(written))
 	})
-	return message, raised(err)
+	if err != nil {
+		return Message{}, raised(err)
+	}
+	made := Message{Header: http.Header{}, Body: sent.Body}
+	for _, header := range sent.Headers {
+		made.Header.Add(header[0], header[1])
+	}
+	return made, nil
 }
 
 // WriteJSON is event as a JSON document, compact.
-func WriteJSON(event Event) ([]byte, error) {
-	message, err := Structured(event)
+func WriteJSON(ctx context.Context, event Event) ([]byte, error) {
+	message, err := Structured(ctx, event)
 	return message.Body, err
 }
 
 // WriteBatch is events as the JSON document of a batch.
-func WriteBatch(events []Event) ([]byte, error) {
-	message, err := Batched(events)
+func WriteBatch(ctx context.Context, events []Event) ([]byte, error) {
+	message, err := Batched(ctx, events)
 	return message.Body, err
 }
 
@@ -134,7 +133,7 @@ type Received struct {
 //
 // A header that is none of an event's is passed over and never handed to the
 // engine, since it may hold a credential.
-func Read(header http.Header, body []byte, limits Limits) (Received, error) {
+func Read(ctx context.Context, header http.Header, body []byte, limits Limits) (Received, error) {
 	own := [][2]string{}
 	for _, name := range slices.Sorted(maps.Keys(header)) {
 		lower := strings.ToLower(name)
@@ -145,31 +144,27 @@ func Read(header http.Header, body []byte, limits Limits) (Received, error) {
 			own = append(own, [2]string{name, value})
 		}
 	}
-	received, err := native.Run(component, func(f *native.Frame) (Received, error) {
-		_, err := f.Call("lunarlight_cloudevents_received", f.JSON(own), f.Bytes(body), f.JSON(limits.bounded()), f.OutBuffer())
-		if err != nil {
-			return Received{}, err
-		}
-		var read struct {
-			Mode   Mode    `json:"mode"`
-			Events []parts `json:"events"`
-		}
-		if err := f.TakeJSON(&read); err != nil {
-			return Received{}, err
-		}
-		received := Received{Mode: read.Mode, Events: make([]Event, 0, len(read.Events))}
-		for _, event := range read.Events {
-			received.Events = append(received.Events, eventOf(event))
-		}
-		return received, nil
+	type message struct {
+		Mode   Mode    `json:"mode"`
+		Events []parts `json:"events"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (message, error) {
+		return native.JSONOf[message](f, "lunarlight_cloudevents_received", f.JSON(own), f.Bytes(body), f.JSON(limits.bounded()))
 	})
-	return received, raised(err)
+	if err != nil {
+		return Received{}, raised(err)
+	}
+	received := Received{Mode: read.Mode, Events: make([]Event, 0, len(read.Events))}
+	for _, event := range read.Events {
+		received.Events = append(received.Events, eventOf(event))
+	}
+	return received, nil
 }
 
 // ReadJSON is the event document writes in JSON, read within limits. It
 // refuses as [Read].
-func ReadJSON(document []byte, limits Limits) (Event, error) {
-	received, err := Read(http.Header{"Content-Type": {EventJSON}}, document, limits)
+func ReadJSON(ctx context.Context, document []byte, limits Limits) (Event, error) {
+	received, err := Read(ctx, http.Header{"Content-Type": {EventJSON}}, document, limits)
 	if err != nil {
 		return Event{}, err
 	}
@@ -178,7 +173,61 @@ func ReadJSON(document []byte, limits Limits) (Event, error) {
 
 // ReadBatch is the events of the batch document writes in JSON, in their
 // order, read within limits, whole or not at all. It refuses as [Read].
-func ReadBatch(document []byte, limits Limits) ([]Event, error) {
-	received, err := Read(http.Header{"Content-Type": {BatchJSON}}, document, limits)
+func ReadBatch(ctx context.Context, document []byte, limits Limits) ([]Event, error) {
+	received, err := Read(ctx, http.Header{"Content-Type": {BatchJSON}}, document, limits)
 	return received.Events, err
+}
+
+// Judged is what is answered for one event of a batch: the Event, or why it
+// is none as Refused, which is nil where it is one.
+type Judged struct {
+	Event   Event
+	Refused *Error
+}
+
+// judgement is what the engine writes of one event of a batch: its parts, or
+// why it is none.
+type judgement struct {
+	Event   *parts `json:"event,omitempty"`
+	Refused *struct {
+		Kind    string         `json:"kind"`
+		Message string         `json:"message"`
+		Detail  map[string]any `json:"detail"`
+	} `json:"refused,omitempty"`
+}
+
+// judged is each of read, in its order. One that is neither an event nor
+// refused is a fault, and never an event that says nothing.
+func judged(read []judgement) ([]Judged, error) {
+	events := make([]Judged, 0, len(read))
+	for _, one := range read {
+		switch {
+		case one.Refused != nil:
+			said := one.Refused
+			events = append(events, Judged{Refused: of(lunarlight.NewError(said.Kind, said.Message, said.Detail))})
+		case one.Event != nil:
+			events = append(events, Judged{Event: eventOf(*one.Event)})
+		default:
+			return nil, native.Fault("the engine answered an event of a batch with neither its parts nor why it is none")
+		}
+	}
+	return events, nil
+}
+
+// ReadEachOfBatch is what is answered for each event of the batch document
+// writes in JSON, in their order, read within limits: one that is none costs
+// no other. It refuses as [Read] where there is no batch to read events from,
+// as the document is too large, no JSON around its events or no array, or has
+// more events than the limits allow.
+func ReadEachOfBatch(ctx context.Context, document []byte, limits Limits) ([]Judged, error) {
+	type batch struct {
+		Events []judgement `json:"events"`
+	}
+	read, err := native.Run(ctx, component, func(f *native.Frame) (batch, error) {
+		return native.JSONOf[batch](f, "lunarlight_cloudevents_each", f.Bytes(document), f.JSON(limits.bounded()))
+	})
+	if err != nil {
+		return nil, raised(err)
+	}
+	return judged(read.Events)
 }

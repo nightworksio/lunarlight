@@ -16,10 +16,12 @@ namespace Lunarlight\Shown {
      *
      * Every control character is written as its escape: `\n`, `\r` and `\t` for those three, and
      * `\u{1b}` and the like for the rest. A character that shows as nothing, a format character of
-     * Unicode ({@see Shown::FORMAT}) or a line or paragraph separator, is written as its escape
-     * too, such as `\u{202e}`. Every other character is written as itself. The escapes are those of
-     * Rust's `char::escape_default`. A piece of the text that is not UTF-8 is written as U+FFFD by
-     * `value` and `lines`, and as the escape of each of its bytes by the others.
+     * Unicode ({@see Shown::FORMAT}), a line or paragraph separator or a blank that is no format
+     * character ({@see Shown::BLANK}), is written as its escape too, such as `\u{202e}`. A
+     * backslash is written as two, so that no text reads as an escape. Every other character is
+     * written as itself. The escapes are those of Rust's `char::escape_default`. A piece of the
+     * text that is not UTF-8 is written as U+FFFD by `value` and `lines`, and as the escape of each
+     * of its bytes by the others.
      */
     final class Shown
     {
@@ -39,8 +41,18 @@ namespace Lunarlight\Shown {
         public const string LINE_SEPARATORS = '\x{2028}\x{2029}';
 
         /**
+         * The characters that show as nothing and are no format characters of Unicode, such as the
+         * variation selectors but U+FE0F and the Hangul fillers, as the body of a PCRE character
+         * class. With `FORMAT` and `LINE_SEPARATORS` they are every character `value` escapes
+         * besides the control characters and the backslash.
+         */
+        public const string BLANK = '\x{34f}\x{115f}-\x{1160}\x{180b}-\x{180d}\x{180f}\x{3164}'
+            . '\x{fe00}-\x{fe0e}\x{ffa0}\x{e0100}-\x{e01ef}';
+
+        /**
          * One value, such as a name or a path, with every control character and every character
-         * that shows as nothing written as its escape, line feed and carriage return among them.
+         * that shows as nothing written as its escape, line feed and carriage return among them, and
+         * a backslash as two, so that no text reads as an escape.
          */
         public static function value(#[SensitiveParameter] string $value): string
         {
@@ -76,13 +88,19 @@ namespace Lunarlight\Shown {
 
         /**
          * One value, written as `bytes` writes it and held to `columns` of a terminal: as it is
-         * where it fits, and otherwise cut, with `…` after what is kept, counted in `columns`. The
-         * cut is never within a character a reader sees as one or within an escape.
+         * where it fits, and otherwise cut, with `mark` after what is kept, `…` where it is null,
+         * counted in `columns`. Where `middle` is true, its start and its end are kept, with the mark
+         * between them. The cut is never within a character a reader sees as one or within an escape.
          *
          * @throws ValueError where `columns` is below zero
          */
-        public static function within(#[SensitiveParameter] string $value, int $columns): string
-        {
+        public static function within(
+            #[SensitiveParameter]
+            string $value,
+            int $columns,
+            bool $middle = false,
+            ?string $mark = null,
+        ): string {
         }
 
         /**
@@ -90,13 +108,18 @@ namespace Lunarlight\Shown {
          * a terminal, two at the least, each written as `bytes` writes a value. A line is broken at
          * the last space that leaves it within them, and a word wider than a line within it. A line
          * that goes on is not told from a line of the text: a caller that has to, indents each.
+         * Where `whole` is true, a word wider than a line is left whole on a line of its own.
          *
          * @return list<string>
          *
          * @throws ValueError where `columns` is below zero
          */
-        public static function wrapped(#[SensitiveParameter] string $text, int $columns): array
-        {
+        public static function wrapped(
+            #[SensitiveParameter]
+            string $text,
+            int $columns,
+            bool $whole = false,
+        ): array {
         }
 
         /**
@@ -109,9 +132,20 @@ namespace Lunarlight\Shown {
 
         /**
          * Whether `character`, one character in UTF-8, changes what a reader sees without a mark of
-         * its own: a format character, or a line or paragraph separator.
+         * its own: a format character, a line or paragraph separator, or a blank that is no format
+         * character ({@see Shown::BLANK}).
          */
         public static function isInvisible(#[SensitiveParameter] string $character): bool
+        {
+        }
+
+        /**
+         * Whether Unicode lets a reader pass over `character`, one character in UTF-8, as if it were
+         * not there, by its property `Default_Ignorable_Code_Point`: for a caller that refuses a
+         * name in which two readers could see two different texts. Nothing here escapes by it: it
+         * holds every variation selector, U+FE0F in an ordinary emoji among them.
+         */
+        public static function isDefaultIgnorable(#[SensitiveParameter] string $character): bool
         {
         }
     }

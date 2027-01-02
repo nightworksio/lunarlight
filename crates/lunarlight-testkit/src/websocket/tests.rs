@@ -4,8 +4,9 @@ use std::task::Poll;
 use lunarlight_secret::Secret;
 
 use super::*;
+use crate::StoppedClock;
 use crate::testing::finished;
-use crate::{FakeClock, poll_once};
+use lunarlight_port::poll_once;
 
 const GATEWAY: &str = "wss://gateway.example/?v=10";
 
@@ -120,7 +121,7 @@ fn each_step_strayed_from_is_named_with_the_place_opened() {
     let nothing = finished(other.receive()).unwrap_err();
     assert_eq!(
         nothing.to_string(),
-        "wss://other.example/ broke off before it answered: the test scripted something else"
+        "wss://other.example/ broke off: the test scripted something else"
     );
     assert_eq!(
         sockets.finish().unwrap_err().to_string(),
@@ -178,8 +179,8 @@ fn a_binary_message_of_one_byte_is_named_in_the_singular() {
 
 #[test]
 fn a_late_message_lost_to_a_deadline_is_received_next() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let late = Received::Binary(vec![9]);
     let sockets = ScriptedWebSockets::default().opening(
         GATEWAY,

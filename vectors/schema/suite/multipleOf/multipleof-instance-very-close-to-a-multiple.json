@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/multipleOf/multipleof-instance-very-close-to-a-multiple",
+  "input": {
+    "description": "multipleOf instance very close to a multiple",
+    "schema": "{\"multipleOf\": 0.25}",
+    "tests": [
+      {
+        "description": "8.75 is multiple of 0.25",
+        "data": "8.75"
+      },
+      {
+        "description": "8.75000000000001 is not multiple of 0.25",
+        "data": "8.75000000000001"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

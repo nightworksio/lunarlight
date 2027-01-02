@@ -22,20 +22,28 @@ public final class Rules {
      * Keys#PRIVATE_CONTENT}, and the shapes of {@link Shape#standard()}.
      */
     public static final Rules STANDARD =
-            new Rules(Collections.emptyMap(), new ArrayList<>(), new ArrayList<>(), null);
+            new Rules(
+                    Collections.emptyMap(),
+                    new ArrayList<>(),
+                    new ArrayList<>(),
+                    new ArrayList<>(),
+                    null);
 
     private final Map<String, Object> written;
     private final List<Secret> known;
+    private final List<Replaced> replaced;
     private final List<Secret> handed;
     private final @Nullable Secret markerKey;
 
     private Rules(
             Map<String, Object> written,
             List<Secret> known,
+            List<Replaced> replaced,
             List<Secret> handed,
             @Nullable Secret markerKey) {
         this.written = written;
         this.known = known;
+        this.replaced = replaced;
         this.handed = handed;
         this.markerKey = markerKey;
     }
@@ -43,7 +51,7 @@ public final class Rules {
     private Rules with(String name, Object value) {
         Map<String, Object> changed = new LinkedHashMap<>(written);
         changed.put(name, value);
-        return new Rules(changed, known, handed, markerKey);
+        return new Rules(changed, known, replaced, handed, markerKey);
     }
 
     private static List<Secret> longer(List<Secret> secrets, Secret... more) {
@@ -86,7 +94,29 @@ public final class Rules {
     /** With values to take out wherever they stand, beside those before them. */
     public Rules known(Secret... secrets) {
         Given.here(secrets, "secrets");
-        return new Rules(written, longer(known, secrets), handed, markerKey);
+        return new Rules(written, longer(known, secrets), replaced, handed, markerKey);
+    }
+
+    /**
+     * With values to take out as {@link #known} does, replaced by {@code replacement} in place of the
+     * marker, as written, beside those before them. One that is known without a text too goes as
+     * this says. A text that cannot be written is refused as {@code replacement}.
+     */
+    public Rules knownAs(String replacement, Secret... secrets) {
+        Given.here(replacement, "replacement");
+        Given.here(secrets, "secrets");
+        List<Replaced> all = new ArrayList<>(replaced);
+        all.add(new Replaced(replacement, longer(Collections.emptyList(), secrets)));
+        return new Rules(written, known, all, handed, markerKey);
+    }
+
+    /**
+     * Looking for no known value of fewer characters than {@code shortest}: one letter stands for
+     * every such letter of a text. Such a value is shown wherever it is written, and {@link
+     * Redactor#leftOut} names each. One below 1 is refused.
+     */
+    public Rules shortestKnown(int shortest) {
+        return with("shortest_known", shortest);
     }
 
     /**
@@ -107,7 +137,7 @@ public final class Rules {
      */
     public Rules handed(Secret... secrets) {
         Given.here(secrets, "secrets");
-        return new Rules(written, known, longer(handed, secrets), markerKey);
+        return new Rules(written, known, replaced, longer(handed, secrets), markerKey);
     }
 
     /**
@@ -118,13 +148,21 @@ public final class Rules {
      */
     public Rules markerKey(Secret key) {
         Given.here(key, "key");
-        return new Rules(written, known, handed, key);
+        return new Rules(written, known, replaced, handed, key);
     }
 
     /** The rules as the engine reads them, their secrets lent through {@code lent}. */
     Map<String, Object> written(Lent lent) {
         Map<String, Object> whole = new LinkedHashMap<>(written);
         whole.put("known", places(known, lent));
+        List<Object> texts = new ArrayList<>();
+        for (Replaced one : replaced) {
+            Map<String, Object> text = new LinkedHashMap<>();
+            text.put("text", one.text);
+            text.put("known", places(one.known, lent));
+            texts.add(text);
+        }
+        whole.put("replaced", texts);
         if (!handed.isEmpty()) {
             whole.put("handed", places(handed, lent));
         }
@@ -140,5 +178,16 @@ public final class Rules {
             places.add(lent.place(secret));
         }
         return places;
+    }
+
+    /** A text, and the known values it is written in place of. */
+    private static final class Replaced {
+        private final String text;
+        private final List<Secret> known;
+
+        private Replaced(String text, List<Secret> known) {
+            this.text = text;
+            this.known = known;
+        }
     }
 }

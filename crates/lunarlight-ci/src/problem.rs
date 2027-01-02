@@ -162,7 +162,9 @@ mod tests {
     #[test]
     fn each_new_error_says_what_it_means_and_what_to_do() {
         use crate::job::Variables;
-        use crate::workflow::{Options, Uses, Workflow};
+        use lunarlight_yaml::Options;
+
+        use crate::workflow::{Uses, Workflow};
         use crate::{Ask, id_token};
 
         let none = Variables::default();

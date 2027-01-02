@@ -1,7 +1,15 @@
 // Why a TOML file is not read or not changed, and where.
 
-import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    type Message,
+    type Said,
+    type Sentence,
+    joined,
+    messageOf,
+    refused,
+} from '@nightworksio/lunarlight-said';
+import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { MOST_DEPTH } from './document.ts';
 import * as messages from './messages.ts';
@@ -21,23 +29,35 @@ import {
  * write at no place; `no_path` for a path that names no value,
  * `mismatch` for one that steps into a value of another kind or sets an item of an array of
  * tables, and `key_exists` for a key added to a table that has it, each at the first byte that
- * names what is in the way; and `refused` for what a TOML reader or the program refuses the file
- * for, whose own name is its `TomlReason`.
+ * names what is in the way; `no_source` and `source_mismatch` for a path of the file a section is
+ * spliced from, as `no_path` and `mismatch` are for one of this file, at a byte of that file's
+ * text, so that a caller knows which of the two to open; and `refused` for what a TOML reader or
+ * the program refuses the file for, whose own name is its `TomlReason`.
  */
 export type Kind =
-    'too_large' | 'too_many_lines' | 'too_deep' | 'no_path' | 'mismatch' | 'key_exists' | 'refused';
+    | 'too_large'
+    | 'too_many_lines'
+    | 'too_deep'
+    | 'no_path'
+    | 'mismatch'
+    | 'key_exists'
+    | 'no_source'
+    | 'source_mismatch'
+    | 'refused';
 
 /** The name of a refusal, the same in every language: its kind's, or its reason's for `refused`. */
 export type Name = Exclude<Kind, 'refused'> | TomlReason;
 
 /** What each kind says, with the limit it went past where it has one. */
-const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
-    too_large: messages.kindTooLarge,
+const SAID: Readonly<Record<Name, (most: number) => Message>> = {
+    too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
     too_deep: () => messages.kindTooDeep(MOST_DEPTH),
     no_path: () => messages.kindNoPath(),
     mismatch: () => messages.kindMismatch(),
     key_exists: () => messages.kindKeyExists(),
+    no_source: () => messages.kindNoSource(),
+    source_mismatch: () => messages.kindSourceMismatch(),
     toml: () => messages.reasonToml(),
     refused_setting: () => messages.reasonRefusedSetting(),
     duplicate_key: () => messages.reasonDuplicateKey(),
@@ -65,7 +85,7 @@ function reasoned(name: Name): name is TomlReason {
  * file, so the message does not write it: the caller that shows it to the file's author asks for
  * it, as its steps or, with `withPath`, in the message.
  */
-export class TomlError extends Error implements Says {
+export class TomlError extends KindedError<Name> {
     override readonly name = 'TomlError';
     /** Why, as the Rust crate's `Error::reason` says it. */
     readonly reason: Kind;
@@ -73,7 +93,7 @@ export class TomlError extends Error implements Says {
      * Its name, the word a vector expects, the same in every language: its reason's, or, for
      * `refused`, the name of what a TOML reader or the program refuses it for.
      */
-    readonly kind: Name;
+    declare readonly kind: Name;
     /** The byte it is at, where the file is the reason. */
     readonly at: number | undefined;
     /** The line that byte is on, from 1. */
@@ -97,14 +117,15 @@ export class TomlError extends Error implements Says {
     readonly #path: readonly string[] | undefined;
     readonly #place: Placed | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`, and `MOST_DEPTH` for `too_deep`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language: its key path is in none of it. */
-    readonly said: Said;
+    declare readonly said: Said;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
-     * refusal and a program's of a setting carry their reason's. Nothing for any other error.
+     * refusal and a program's of a setting carry their reason's. Nothing for any other error. It is
+     * a sentence, whose `english` is its text and whose `said` is what another language says it by.
      */
-    readonly fix: string | undefined;
+    readonly fix: Sentence | undefined;
 
     /**
      * @internal The refusal named `name`, at `place` where the file is the reason, about the setting
@@ -112,20 +133,18 @@ export class TomlError extends Error implements Says {
      */
     constructor(name: Name, place?: Placed, path: readonly string[] = []) {
         const reader = reasoned(name);
-        const fault = SAID[name](place?.limit ?? 0);
+        const fault = SAID[name](place?.most ?? 0);
         const message =
-            place === undefined ? fault : messages.placed(place.line, place.column, fault);
-        super(message.english);
+            place === undefined ? fault : joined.atLine(place.line, place.column, fault);
+        super(name, message);
         this.reason = reader ? 'refused' : name;
-        this.kind = name;
         this.at = place?.at;
         this.line = place?.line;
         this.column = place?.column;
         this.#path = path.length === 0 ? undefined : [...path];
         this.#place = place;
-        this.limit = name === 'too_deep' ? MOST_DEPTH : place?.limit;
-        this.said = message.said;
-        this.fix = reader ? TOML_FIXES[name] : undefined;
+        this.most = name === 'too_deep' ? MOST_DEPTH : place?.most;
+        this.fix = reader ? TOML_FIXES[name]() : undefined;
     }
 
     /**
@@ -199,7 +218,7 @@ export class TomlError extends Error implements Says {
             return messageOf(this);
         }
         const place = this.#place;
-        const fault = SAID[this.kind](place?.limit ?? 0);
+        const fault = SAID[this.kind](place?.most ?? 0);
         const path = dotted(this.#path);
         return place === undefined
             ? messages.setting(path, fault)

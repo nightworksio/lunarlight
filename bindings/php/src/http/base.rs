@@ -9,9 +9,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::base;
 
-use super::refusal::Refusal as _;
-use super::refusal::kinds;
 use super::{AuthorityError, BaseError, held, maybe_text_from, secret_text, text_from};
+use crate::refusal::Refusal as _;
+use crate::refusal::kinds;
 use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
 
@@ -39,7 +39,7 @@ kinds!(
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
 #[derive(Default)]
-pub struct Base(Option<lunarlight_http::Base>);
+pub struct Base(pub(super) Option<lunarlight_http::Base>);
 
 #[php_impl]
 impl Base {

@@ -23,7 +23,7 @@ pub const SMTP: &str = "smtp";
 /// ```
 /// use lunarlight_mailer::{Auth, Mailbox, Mailer, Opening, Smtp};
 /// use lunarlight_secret::Secret;
-/// use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer};
+/// use lunarlight_testkit::{FakeRandom, ScriptedDialer, StoppedClock, StoppedTimer};
 ///
 /// let password = Secret::named("SMTP_PASSWORD", "app-password".to_owned());
 /// let server = Smtp::new("smtp.notes.example", Opening::StartTls, "app.notes.example")?
@@ -31,8 +31,8 @@ pub const SMTP: &str = "smtp";
 /// assert!(!format!("{server:?}").contains("app-password"));
 ///
 /// // The host hands over its dialer, clock, timer and random bytes.
-/// let (dialer, clock) = (ScriptedDialer::default(), FakeClock::default());
-/// let transport = server.over(&dialer, clock.clone(), FakeTimer::new(&clock));
+/// let (dialer, clock) = (ScriptedDialer::default(), StoppedClock::default());
+/// let transport = server.over(&dialer, clock.clone(), StoppedTimer::new(&clock));
 /// let mailer = Mailer::new(
 ///     Mailbox::parse("Notes <hello@notes.example>")?,
 ///     "notes.example",

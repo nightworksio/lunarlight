@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-link-with-a-single-quoted-title-that-ends-in-a-line-end",
+  "input": {
+    "text": "[](f 'g\t\n')"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..11",
+        "  paragraph 0..11",
+        "    link 0..11"
+      ]
+    }
+  }
+}

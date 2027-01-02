@@ -86,12 +86,19 @@ pub enum Reason {
     /// The value of bytes read as one object is no object.
     #[php(value = "not_an_object")]
     NotAnObject,
+    /// An indent is wider than `Layout::MOST_INDENT` spaces.
+    #[php(value = "too_wide")]
+    TooWide,
 }
 
 /// Why a text is not JSON, or an edit or a canonical form not made: the
 /// reason, the byte and its line, and the limit passed. It never quotes the
 /// text, as a document may hold a credential.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Json\\JsonError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -138,12 +145,14 @@ impl JsonError {
         whole(self.refusal.line())
     }
 
-    /// The limit passed: for `Reason::TooLarge` and `Reason::TooDeep`
-    /// alone.
+    /// The limit passed: for `Reason::TooLarge`, `Reason::TooDeep` and
+    /// `Reason::TooWide` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         match self.refusal.reason() {
-            Kind::TooLarge { limit } | Kind::TooDeep { limit } => Some(whole(limit)),
+            Kind::TooLarge { most: limit }
+            | Kind::TooDeep { most: limit }
+            | Kind::TooWide { most: limit } => Some(whole(limit)),
             _ => None,
         }
     }
@@ -166,13 +175,13 @@ impl JsonError {
     ///
     /// # Errors
     ///
-    /// One of a kind PHP has no case for yet is an `Error` that names it,
-    /// which no build of the extension's own crate makes: it is made before
-    /// it is known to be needed, as a closure for it would be code no
-    /// refusal runs.
+    /// One of a kind PHP has no case for yet is an `Error` that names it, which
+    /// no build of the extension's own crate makes.
     pub(crate) fn read(error: &Error) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(error.kind());
-        let reason = Reason::try_from(error.kind()).or(Err(unknown))?;
+        let unknown = error.kind();
+        let reason = Reason::try_from(error.kind())
+            .or(Err(unknown))
+            .map_err(failure::uncased)?;
         Ok(Self {
             reason,
             refusal: *error,
@@ -220,6 +229,10 @@ pub enum PointerKind {
 /// Why a text is no JSON Pointer, and where. It never quotes the text: a
 /// key may be a credential's name and value both.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Json\\PointerError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -272,7 +285,7 @@ impl PointerError {
     /// The crate's refusal, to be thrown, as `JsonError::thrown` throws
     /// one.
     pub(crate) fn thrown(error: lunarlight_json::PointerError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = PointerKind::try_from(error.kind()).ok().map(|reason| {
             let fields = Self {
                 reason,
@@ -280,7 +293,9 @@ impl PointerError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

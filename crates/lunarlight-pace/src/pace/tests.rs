@@ -1,7 +1,8 @@
 use lunarlight_http::{DynHttp, Headers, Method};
+use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{ScriptedHttp, poll_once, sendable};
+use lunarlight_testkit::{ScriptedHttp, sendable};
 
 use super::*;
 use crate::testing::time;
@@ -150,6 +151,19 @@ fn a_clock_set_back_counts_as_no_time_and_holds_no_request_up_for_the_step() {
 }
 
 #[test]
+fn an_interval_is_whole_milliseconds_as_backoff_s_bucket_keeps_it_rounded_up() {
+    let http = answering(2, "[]");
+    let (clock, timer) = time();
+    let every = Duration::from_micros(1500);
+    let pace = Pace::new(&http, &clock, &timer, Rate::every(every), Budget::UNLIMITED);
+    let sends = (0..2).map(|_| pace.send(get(NOTES)));
+    let answers = timer.ran(together(sends)).unwrap();
+    assert!(answers.iter().all(Result::is_ok));
+    assert_eq!(timer.waits(), [Duration::from_millis(2)]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
 fn an_unpaced_pace_never_asks_the_timer_to_wait() {
     let http = answering(3, "[]");
     let (clock, timer) = time();
@@ -177,7 +191,7 @@ fn past_its_budget_of_requests_a_request_is_refused_and_not_sent() {
     for _ in 0..2 {
         assert!(timer.ran(pace.send(get(NOTES))).unwrap().is_ok());
     }
-    assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+    assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
     let refused = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 2 requests is spent");
@@ -210,7 +224,10 @@ fn past_its_budget_of_bytes_a_request_is_refused_and_the_answer_that_crossed_is_
         timer.ran(pace.send(get(NOTES))).unwrap(),
         Ok(answer("defgh"))
     );
-    assert_eq!((pace.read(), pace.spent()), (8, Some(Spent::Bytes(5))));
+    assert_eq!(
+        (pace.read(), pace.spent()),
+        (8, Some(BudgetError::Bytes(5)))
+    );
     let refused = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
     assert_eq!(refused.reason(), "the budget of 5 bytes is spent");
@@ -236,7 +253,7 @@ fn an_answer_without_a_body_reads_nothing_and_a_request_nothing_answered_still_c
     let unanswered = timer.ran(pace.send(get(NOTES))).unwrap().unwrap_err();
     assert_eq!(unanswered.unanswered(), UnansweredKind::TimedOut);
     assert_eq!((pace.sent(), pace.read()), (2, 0));
-    assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+    assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
     assert_eq!(http.finish(), Ok(()));
 }
 

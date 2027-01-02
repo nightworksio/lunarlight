@@ -21,12 +21,12 @@ mod component {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_egress::{NoResolver, Outward, Policy};
     use lunarlight_egress_wasi::WasiHttp;
     use lunarlight_json::{New, Node};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        After, AnswerStream, App, Body, Fired, Health, Limits, Param, Parameter, Pieces,
+        After, AnswerStream, App, Body, Fired, Health, Holds, Limits, Param, Parameter, Pieces,
         StreamBounds, Then,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
@@ -35,7 +35,8 @@ mod component {
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_port::Boxed;
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
+        Consumer, Envelope, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
+        WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
@@ -56,8 +57,16 @@ mod component {
         sql: HostSql,
         queue: HostQueue,
         kv_queue: Arc<HostKvQueue>,
+        hooks: Arc<Hooks>,
         shown: String,
         left: Arc<OnceLock<String>>,
+    }
+
+    /// The webhooks it sends, which a handler takes as `Sending`.
+    impl Holds<Arc<Hooks>> for Context {
+        fn part(&self) -> Arc<Hooks> {
+            Arc::clone(&self.hooks)
+        }
     }
 
     /// The work a request leaves for after its answer: a mark of the name it
@@ -146,7 +155,7 @@ mod component {
     }
 
     async fn echo(body: Body) -> Vec<u8> {
-        body.0
+        body.into_vec()
     }
 
     /// An answer of 16 MiB, which is more than whatever lies between it and a
@@ -238,7 +247,7 @@ mod component {
         fn find(
             &self,
             id: &SubscriberId,
-        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+        ) -> impl Future<Output = Result<Option<Subscriber>, WorkError>> + Send {
             let address = if id.as_str().starts_with("in-") {
                 "https://10.0.0.5/marks"
             } else {
@@ -248,7 +257,7 @@ mod component {
             std::future::ready(Ok(Some(Subscriber::new(address, key))))
         }
 
-        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), WorkError>> + Send {
             std::future::ready(Ok(()))
         }
     }
@@ -340,7 +349,7 @@ mod component {
         let marking = sql.clone();
         let consumer = move |received: Received<Mark>| {
             let (sql, name) = (marking.clone(), received.message().0.clone());
-            async move { add(&sql, &name).await.map_err(Failure::again) }
+            async move { add(&sql, &name).await.map_err(WorkError::again) }
         };
         let hooks = hooks(host)?;
         let every = Cron::parse("* * * * *").map_err(|_| Unbuilt("the job's schedule"))?;
@@ -356,6 +365,7 @@ mod component {
             sql,
             queue,
             kv_queue,
+            hooks,
             shown: format!("{host:?}"),
             left,
         };
@@ -371,6 +381,7 @@ mod component {
                 RustCrypto::new(Undrawn),
                 SystemClock,
             )
+            .map_err(|_| Unbuilt("the operator's tokens"))?
             .log(host.log())
             .after(after)
             // A few seconds, so that a client that sends or reads nothing is late
@@ -388,7 +399,7 @@ mod component {
             .queue(Consumer::new(marks()?, consumer, SystemRandom))
             .map_err(|_| Unbuilt("the queue's consumer"))?
             .schedule("minutely", every.clone(), minutely)
-            .and_then(|app| app.run_webhooks(hooks, every))
+            .and_then(|app| app.run_webhooks::<Hooks>(every))
             .map_err(|_| Unbuilt("a job"))?
             .get("/hello", hello)
             .and_then(|app| app.get("/long", long))

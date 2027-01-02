@@ -8,23 +8,25 @@ use std::task::{Context, Poll};
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
 use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Opened, Upload, Version};
+use lunarlight_log::Line;
 use lunarlight_moth::{
-    BodySource, Connection, Limits, Line, Response, Runs, StreamBounds, TestHost, Unread,
+    BodySource, Connection, Limits, Piece, Response, Runs, StreamBounds, TestHost, Unread,
 };
+use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeFiles, FakeObjects, FakeTimer, answered, poll_once};
+use lunarlight_testkit::{FakeFiles, FakeObjects, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 
 /// What signs and checks the tests' grants, by `clock`.
-fn grants(clock: &FakeClock) -> Grants<FakeClock> {
+fn grants(clock: &StoppedClock) -> Grants<StoppedClock> {
     let key = SharedKey::new(Secret::new(vec![7; 32])).unwrap();
     Grants::new(key, "files", clock.clone()).unwrap()
 }
 
 /// The grant of `granted` for the file at `path`, for a minute from now by
 /// `clock`.
-fn grant(clock: &FakeClock, granted: &Granted, path: &str) -> String {
+fn grant(clock: &StoppedClock, granted: &Granted, path: &str) -> String {
     let path = Below::new(path).unwrap();
     let minute = Lifetime::new(std::time::Duration::from_secs(60)).unwrap();
     let (grant, _) = grants(clock).grant(granted, &path, minute).unwrap();
@@ -35,7 +37,7 @@ fn grant(clock: &FakeClock, granted: &Granted, path: &str) -> String {
 /// logged.
 struct Bench {
     files: FakeFiles,
-    clock: FakeClock,
+    clock: StoppedClock,
     host: TestHost<()>,
     lines: Arc<Mutex<Vec<String>>>,
 }
@@ -46,8 +48,10 @@ impl Bench {
     }
 
     /// The same, serving its files as `set` has it.
-    fn of(set: impl FnOnce(Served<FakeFiles, FakeClock>) -> Served<FakeFiles, FakeClock>) -> Self {
-        let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    fn of(
+        set: impl FnOnce(Served<FakeFiles, StoppedClock>) -> Served<FakeFiles, StoppedClock>,
+    ) -> Self {
+        let (files, clock) = (FakeFiles::new(), StoppedClock::default());
         let lines = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&lines);
         let app = App::new(())
@@ -237,12 +241,15 @@ fn a_path_that_names_no_file_is_not_found_whatever_it_carries() {
         let answer = bench.asked(Method::GET, path, "", b"");
         assert_eq!(refused(&answer), not_found, "{path}");
     }
-    let deep = vec!["a"; 16].join("/");
+    for path in ["", "in//a", "in/", "in/../a", "in/%2e%2e/a"] {
+        let answer = bench.asked(Method::GET, path, "", b"");
+        assert_eq!(refused(&answer), not_found, "{path}");
+    }
+    // However deep a path is, it is a file's.
+    let deep = vec!["a"; 40].join("/");
     assert_eq!(refused(&bench.get(&deep)), not_found);
     let ungranted = bench.asked(Method::GET, &deep, "", b"");
     assert_eq!(refused(&ungranted), kind(403, "file_ungranted"));
-    let deeper = bench.asked(Method::GET, &format!("{deep}/a"), "", b"");
-    assert_eq!(refused(&deeper), not_found);
 }
 
 #[test]
@@ -326,7 +333,7 @@ fn a_download_that_broke_off_is_gone_on_with_where_the_file_is_still_the_same() 
 fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
     let (objects, clock) = (
         Arc::new(FakeObjects::new().parting(2)),
-        FakeClock::default(),
+        StoppedClock::default(),
     );
     objects.hold("a.txt", *b"abcdef");
     let lines = Arc::new(Mutex::new(Vec::new()));
@@ -345,13 +352,13 @@ fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
     let Some(Connection::Body(pieces)) = Connection::taken(&mut head) else {
         panic!("a file is sent as it is read");
     };
-    let mut writing = pieces.writing(FakeTimer::default());
+    let mut writing = pieces.writing(StoppedTimer::default());
     let mut next = || answered(writing.piece()).unwrap();
-    assert_eq!(next(), Some(Ok(b"ab".to_vec())));
+    assert_eq!(next(), Some(Ok(Piece::from(b"ab".to_vec()))));
     objects.hold("a.txt", *b"ABCDEF");
     // One piece was read before the file was changed, and is the old one's.
-    assert_eq!(next(), Some(Ok(b"cd".to_vec())));
-    assert_eq!(next(), Some(Err(BodyFault::Broken)));
+    assert_eq!(next(), Some(Ok(Piece::from(b"cd".to_vec()))));
+    assert_eq!(next(), Some(Err(BodyError::Broken)));
     assert_eq!(next(), None);
     let said = lines.lock().unwrap().concat();
     assert!(said.contains("could not be read on"), "{said}");
@@ -359,7 +366,7 @@ fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
 
 #[test]
 fn an_upload_past_what_the_application_reads_is_refused_whatever_its_grant_takes() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let files = FakeFiles::new();
     let bounds = StreamBounds::new(2, std::time::Duration::from_secs(1));
     let app = App::new(())
@@ -378,7 +385,7 @@ fn an_upload_past_what_the_application_reads_is_refused_whatever_its_grant_takes
 
 #[test]
 fn a_file_longer_than_an_answer_may_be_is_read_a_part_at_a_time() {
-    let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    let (files, clock) = (FakeFiles::new(), StoppedClock::default());
     let bounds = StreamBounds::new(3, std::time::Duration::from_secs(1));
     let app = App::new(())
         .limits(Limits::new().writing(bounds))
@@ -442,7 +449,7 @@ impl BodySource for Steps {
 /// grants.
 struct Busy {
     files: FakeFiles,
-    clock: FakeClock,
+    clock: StoppedClock,
     app: App<()>,
 }
 
@@ -450,8 +457,10 @@ struct Busy {
 type Waited<'a> = Pin<Box<dyn Future<Output = Response> + Send + 'a>>;
 
 impl Busy {
-    fn of(set: impl FnOnce(Served<FakeFiles, FakeClock>) -> Served<FakeFiles, FakeClock>) -> Self {
-        let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    fn of(
+        set: impl FnOnce(Served<FakeFiles, StoppedClock>) -> Served<FakeFiles, StoppedClock>,
+    ) -> Self {
+        let (files, clock) = (FakeFiles::new(), StoppedClock::default());
         let served = set(Served::new(files.clone(), grants(&clock)));
         let app = App::new(()).serve_files("/files", served).unwrap();
         let app = answered(app.start(Runs::nothing().streams()));
@@ -467,7 +476,10 @@ impl Busy {
             .header("content-type", "text/plain")
             .body(body.clone())
             .unwrap();
-        Box::pin(self.app.answer_pieces(request, FakeTimer::default(), None))
+        Box::pin(
+            self.app
+                .answer_pieces(request, StoppedTimer::default(), None),
+        )
     }
 
     /// The answer to an upload to `path` that is there whole.
@@ -583,7 +595,7 @@ fn a_request_that_is_let_do_nothing_takes_no_place_and_a_download_needs_none() {
         let request = request.header("host", "localhost").body(Steps::default());
         let answer = busy
             .app
-            .answer_pieces(request.unwrap(), FakeTimer::default(), None);
+            .answer_pieces(request.unwrap(), StoppedTimer::default(), None);
         answered(answer).unwrap()
     };
     let ungranted = asked(Request::put("/files/b.txt").header("content-type", "text/plain"));
@@ -655,7 +667,7 @@ impl StagedFiles for Shortened {
 
 #[test]
 fn a_file_that_ends_before_it_was_said_to_is_read_no_further() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let reads = Arc::new(AtomicUsize::new(0));
     let files = Shortened {
         files: FakeFiles::new(),
@@ -666,14 +678,14 @@ fn a_file_that_ends_before_it_was_said_to_is_read_no_further() {
     let grant = grant(&clock, &Granted::Read, "a.txt");
     let asking = host.request(Method::GET, &format!("/files/a.txt?grant={grant}"));
     let answer = asking.answer().unwrap();
-    assert_eq!(answer.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(answer.broke_off(), Some(BodyError::Broken));
     assert_eq!(answer.into_response().body(), b"ab");
     assert_eq!(reads.load(Ordering::Relaxed), 2);
 }
 
 #[test]
 fn an_upload_to_a_bucket_that_is_refused_leaves_none_of_its_parts() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let objects = Arc::new(FakeObjects::new().parting(2));
     let files = ObjectFiles::new(Arc::clone(&objects));
     let app = App::new(()).serve_files("/files", Served::new(files, grants(&clock)));
@@ -688,7 +700,7 @@ fn an_upload_to_a_bucket_that_is_refused_leaves_none_of_its_parts() {
         .header("content-type", "text/plain")
         .body(body.clone())
         .unwrap();
-    let mut sent: Waited<'_> = Box::pin(app.answer_pieces(request, FakeTimer::default(), None));
+    let mut sent: Waited<'_> = Box::pin(app.answer_pieces(request, StoppedTimer::default(), None));
     assert!(polled(&mut sent).is_none());
     assert_eq!(objects.uploads(), ["a.txt"]);
     body.then(Step::Ends);
@@ -701,13 +713,13 @@ fn an_upload_to_a_bucket_that_is_refused_leaves_none_of_its_parts() {
 /// The route of a write is a `PUT`, and holds its grant to be of one itself.
 #[test]
 fn a_grant_to_read_lets_nothing_be_written_whatever_the_route() {
-    let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    let (files, clock) = (FakeFiles::new(), StoppedClock::default());
     let served = Arc::new(Served::new(files.clone(), grants(&clock)));
     let write = move |asked: Asked, body: BodyStream, logger: Logger| {
         let served = Arc::clone(&served);
         async move { served.write(&asked, body, &logger).await }
     };
-    let app = App::new(()).get(&template("/files", 1), write).unwrap();
+    let app = App::new(()).get(&template("/files"), write).unwrap();
     let host = answered(TestHost::start(app)).unwrap().unwrap();
     let grant = grant(&clock, &Granted::Read, "a.txt");
     let request = Request::get(format!("/files/a.txt?grant={grant}"))

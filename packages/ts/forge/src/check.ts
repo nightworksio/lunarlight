@@ -10,6 +10,7 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import type { Repository } from './repository.ts';
 import { checked } from './answer.ts';
@@ -91,8 +92,6 @@ export class Check {
 
     /**
      * The check runs one page of GitHub's lists, and how many it lists in all.
-     *
-     * @internal
      */
     static runs(body: string): readonly [readonly Check[], number] {
         const runs = items(needed(members(root(body)), 'check_runs'));
@@ -103,8 +102,6 @@ export class Check {
     /**
      * The statuses one page of `forge`'s lists of a commit's statuses lists, and how many it lists
      * in all: GitLab's commit statuses, GitHub's and Forgejo's combined status.
-     *
-     * @internal
      */
     static statuses(forge: Forge, body: string): readonly [readonly Check[], number] {
         const gitlab = forge === 'gitlab';
@@ -119,11 +116,7 @@ export class Check {
         return [checks, nodes.length];
     }
 
-    /**
-     * The check run `node` describes, as GitHub writes one.
-     *
-     * @internal
-     */
+    /** The check run `node` describes, as GitHub writes one. */
     static run(node: Node): Check {
         const found = members(node);
         const id = maybeNumber(found, 'id');
@@ -146,11 +139,7 @@ export class Check {
         });
     }
 
-    /**
-     * The commit status `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The commit status `node` describes, as `forge` writes one. */
     static status(forge: Forge, node: Node): Check {
         const gitlab = forge === 'gitlab';
         const found = members(node);
@@ -185,8 +174,6 @@ export class Check {
     /**
      * The state of a GitHub check run, or of a workflow run, a job or a check suite, that is
      * `status`, and `conclusion` where it is done, as a check's is read: for the forge's families.
-     *
-     * @internal
      */
     static stateOfRun(status: string, conclusion: string | undefined): CheckState {
         return runState(status, conclusion);
@@ -195,8 +182,6 @@ export class Check {
     /**
      * The state of a status, a pipeline or a job that `forge` says is `said`, which may fail where
      * `allowed`, as a check's is read: for the forge's families. Only GitLab says one may fail.
-     *
-     * @internal
      */
     static stateOfStatus(forge: Forge, said: string, allowed = false): CheckState {
         return statusState(forge, said, allowed);
@@ -206,8 +191,6 @@ export class Check {
      * The state of a run, a pipeline, a job or a task that `forge` says is `said`, which may fail
      * where `allowed`: a GitLab pipeline's or job's as a status's is read, and Forgejo's by the
      * words it names a run's states by. For the forge's families. Only GitLab says one may fail.
-     *
-     * @internal
      */
     static stateOfRan(forge: Forge, said: string, allowed = false): CheckState {
         return ranState(forge, said, allowed);
@@ -339,7 +322,7 @@ export class Checking implements Flow<Listed<Check> | undefined> {
     #found!: Check[];
     #whole!: boolean;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of the listings of runs and of statuses. */
     constructor(runs: Listing<Check> | undefined, statuses: Listing<Check>) {
         this.#runs = runs;
         this.#statuses = statuses;
@@ -371,7 +354,7 @@ export class Checking implements Flow<Listed<Check> | undefined> {
             }
         } else {
             this.#whole &&= step.found.whole();
-            this.#found.push(...step.found.items());
+            append(this.#found, step.found.items());
         }
         if (this.#onRuns) {
             this.#onRuns = false;
@@ -387,8 +370,6 @@ export class Checking implements Flow<Listed<Check> | undefined> {
     /**
      * Its listings: GitHub's check runs, where it reads them, and the statuses, for the forge's
      * families, which ask them again by their validators.
-     *
-     * @internal
      */
     listings(): readonly [Listing<Check> | undefined, Listing<Check>] {
         return [this.#runs, this.#statuses];
@@ -448,6 +429,16 @@ export class Required {
         return this.#branch.mergeQueue;
     }
 
+    /**
+     * Whether it is everything the branch requires: not where GitHub lists more rules of the branch
+     * than the limits read. A check that must pass may then be one that is not named, and a merge
+     * queue one that is not said, so a caller that merges by what is required merges nothing by
+     * this.
+     */
+    whole(): boolean {
+        return !this.#branch.cut;
+    }
+
     /** How GitHub's merge queue merges what it holds, where its rule says so in a way read here. */
     mergeQueueMethod(): MergeMethod | undefined {
         return this.#branch.mergeQueueMethod;
@@ -464,6 +455,8 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase' | 'fast_forward';
 
 /** What a branch is when read, beside the checks it requires. */
 interface Branched {
+    /** Whether the rules were cut before their end. */
+    readonly cut: boolean;
     readonly head: string | undefined;
     readonly protected: boolean;
     readonly mergeQueue: boolean;
@@ -472,6 +465,7 @@ interface Branched {
 
 /** A branch of no head, unprotected, merged through no queue. */
 const UNBRANCHED: Branched = {
+    cut: false,
     head: undefined,
     protected: false,
     mergeQueue: false,
@@ -588,6 +582,7 @@ export class Requiring implements Flow<Required | undefined> {
                 this.#stage = 'rules';
                 return step;
             }
+            this.#branched = { ...this.#branched, cut: step.found?.whole() === false };
             // A GitHub that keeps no rulesets has no such listing.
             for (const rule of step.found?.items() ?? []) {
                 if ('check' in rule) {

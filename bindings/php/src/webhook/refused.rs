@@ -4,39 +4,45 @@
 //! attacker can use: never which byte of a signature differed, and never a
 //! value that was presented. What a store threw may quote what it connects
 //! with, so a refusal of a store keeps it withheld, by `secret`'s rule.
+//! Each holds the crate's refusal, which explains it.
 
-use ext_php_rs::args::Arg;
 use ext_php_rs::boxed::ZBox;
-use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
-use ext_php_rs::class::RegisteredClass;
-use ext_php_rs::flags::{ClassFlags, DataType, MethodFlags};
+use ext_php_rs::builders::ClassBuilder;
+use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
-use ext_php_rs::zend::{ExecuteData, ce};
-use lunarlight_bridge::Failure;
-use lunarlight_secret::withheld::withheld_text;
+use ext_php_rs::types::{ZendClassObject, ZendObject};
+use ext_php_rs::zend::ce;
+use lunarlight_withheld::withheld_text;
 
 use super::enums::{Reason, Timing, told};
-use crate::entries;
-use crate::explanation::Explanation;
+use crate::openid::refusing::{self, Refusing};
+#[cfg(feature = "problem")]
+use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{self, Made};
-use crate::{cases, failure};
+use crate::thrown::Made;
+use crate::{calling, entries, failure};
 
 /// Why a delivery is refused. Answer every one the same way, such as with
 /// a 401, and keep the reason for your own log.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Webhook\\Refused")]
 #[php(extends(ce = entries::runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = refused_constructor)]
+#[php(no_constructor, modifier = CONSTRUCTED)]
 #[derive(Default)]
 pub struct Refused {
     reason: Reason,
     what: Option<String>,
     timing: Option<Timing>,
-    explanation: Explanation,
+    /// The crate's refusal, which explains it. None where PHP made the
+    /// object with no constructor, which it never does of a final class of
+    /// an extension.
+    refusal: Option<lunarlight_webhook::VerifyError>,
 }
 
 #[php_impl]
@@ -60,6 +66,12 @@ impl Refused {
         self.timing
     }
 
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
+        self.reason.into()
+    }
+
     /// The refusal of a delivery whose store threw `failed`: what it said is
     /// kept withheld, here and in the exception before the refusal, which
     /// stands in for `failed`.
@@ -74,26 +86,25 @@ impl Refused {
     }
 }
 
-impl Refused {
-    /// The refusal of `reason`, about `what` and of the time `timing`, in
-    /// the words the bridge gave it, to be thrown.
-    pub(crate) fn thrown(
+/// How PHP constructs it, which the extension adds to its class with
+/// `said()`.
+const CONSTRUCTED: fn(ClassBuilder) -> ClassBuilder = refusing::constructor::<Refused>;
+
+impl Refusing for Refused {
+    type Reason = Reason;
+
+    fn holding(
         reason: Reason,
         what: Option<String>,
         timing: Option<Timing>,
-        failure: &Failure,
-    ) -> PhpException {
-        let fields = Self {
+        refusal: lunarlight_webhook::VerifyError,
+    ) -> Self {
+        Self {
             reason,
             what,
             timing,
-            explanation: Explanation::of(failure),
-        };
-        Made {
-            said: failure.said.as_deref().cloned(),
-            ..Made::new(fields, failure.message.as_str())
+            refusal: Some(refusal),
         }
-        .thrown()
     }
 }
 
@@ -103,7 +114,7 @@ impl Refused {
 #[php_impl_interface]
 impl Explain for Refused {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException> {
-        self.explanation.under(code)
+        explained_if_made(self.refusal.as_ref(), code)
     }
 }
 
@@ -112,107 +123,23 @@ impl Explain for Refused {
 /// # Errors
 ///
 /// A `TypeError` where `failed` is no `Throwable`. Its `getMessage()` is
-/// final and throws nothing, so the `Error` for a call of it that fails is
-/// made before it is known to be needed, as a closure for it would be code
-/// no refusal runs.
+/// final and throws nothing.
 pub(crate) fn unkept(failed: &ZendObject) -> Result<Made<Refused>, PhpException> {
     if !failed.instance_of(ce::throwable()) {
         return Err(failure::type_error("what failed is a Throwable"));
     }
     let class = failed.get_class_name().map_err(PhpException::from)?;
-    let unread = failure::thrown();
-    let message = failed
-        .try_call_method("getMessage", vec![])
-        .or(Err(unread))?;
+    let message = calling::method(failed, "getMessage", &[]).ok();
+    let message = message.ok_or_else(failure::thrown)?;
     let message = message.str().unwrap_or_default();
     let said = withheld_text(&format!("{class}: {message}"));
-    let previous = failure::new("RuntimeException", vec![&said])?;
-    let refusal = told(Reason::Unkept, &said, None)?;
-    Ok(Made {
-        fields: Refused {
-            reason: Reason::Unkept,
-            what: Some(said),
-            timing: None,
-            explanation: Explanation::of(&refusal),
-        },
-        message: refusal.message,
-        said: refusal.said.map(|said| *said),
-        previous: Some(previous),
-    })
-}
-
-/// Adds `Refused`'s constructor to its class, and `said()`.
-fn refused_constructor(class: ClassBuilder) -> ClassBuilder {
-    let [reason, what, timing, previous] = refused_parameters();
-    thrown::saying(
-        class.method(
-            FunctionBuilder::new("__construct", construct_refused)
-                .arg(reason)
-                .not_required()
-                .arg(what)
-                .arg(timing)
-                .arg(previous),
-            MethodFlags::Public,
-        ),
-    )
-}
-
-/// The parameters of `Refused`'s constructor.
-fn refused_parameters() -> [Arg<'static>; 4] {
-    [
-        Arg::new("reason", DataType::object(Reason::CLASS_NAME)),
-        Arg::new("what", DataType::String)
-            .allow_null()
-            .default("null"),
-        Arg::new("timing", DataType::object(Timing::CLASS_NAME))
-            .allow_null()
-            .default("null"),
-        Arg::new("previous", DataType::object("Throwable"))
-            .allow_null()
-            .default("null")
-            .sensitive(),
-    ]
-}
-
-/// `new Refused(Reason $reason, ?string $what = null, ?Timing $timing =
-/// null, ?Throwable $previous = null)`, which says what the engine says of
-/// the reason.
-extern "C" fn construct_refused(call: &mut ExecuteData, _: &mut Zval) {
-    crate::fault::caught(|| {
-        let [mut reason, mut what, mut timing, mut previous] = refused_parameters();
-        if call
-            .parser()
-            .arg(&mut reason)
-            .not_required()
-            .arg(&mut what)
-            .arg(&mut timing)
-            .arg(&mut previous)
-            .parse()
-            .is_err()
-        {
-            return;
-        }
-        let made = (|| {
-            let reason = cases::given::<Reason>(&mut reason, "reason")?;
-            let what = cases::maybe::<String>(&mut what, "what")?;
-            let timing = cases::maybe::<Timing>(&mut timing, "timing")?;
-            let previous = match previous.zval() {
-                Some(given) if !given.is_null() => Some(thrown::throwable(given, "previous")?),
-                _ => None,
-            };
-            let refusal = told(reason, what.as_deref().unwrap_or_default(), timing)?;
-            Ok(Made {
-                fields: Refused {
-                    reason,
-                    what,
-                    timing,
-                    explanation: Explanation::of(&refusal),
-                },
-                message: refusal.message,
-                said: refusal.said.map(|said| *said),
-                previous,
-            })
-        })();
-        thrown::construct(call, made);
-    });
+    let previous = failure::new("RuntimeException", &[&said.as_str()])?;
+    let refusal = told(Reason::Unkept, &said, None);
+    Ok(refusing::made(
+        Reason::Unkept,
+        Some(said),
+        None,
+        refusal,
+        Some(previous),
+    ))
 }

@@ -1,0 +1,56 @@
+{
+  "component": "socket",
+  "case": "session/closed-here-it-receives-nothing-more",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "8106756e72656164"
+      },
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "close": 1001
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "binary": "01"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "written": "888237fa213d3412"
+      },
+      {
+        "closed": 1000
+      },
+      null,
+      {
+        "written": ""
+      },
+      {
+        "closed": 1000
+      },
+      {
+        "error": "it is closed"
+      }
+    ]
+  }
+}

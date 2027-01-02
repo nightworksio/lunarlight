@@ -270,7 +270,7 @@ fn a_text_that_is_refused_has_no_links() {
     let options = Options::new().limits(Limits::default().bytes(5));
     assert_eq!(found("[a](b", &options), Vec::<String>::new());
     let error = links("[a](b)", &options).expect_err("it is too long");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 5 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 5 });
     assert_eq!(
         links("", &Options::new()).expect("it is read"),
         Linked::default()

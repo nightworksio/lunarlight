@@ -1,5 +1,5 @@
 // What stands where scrubbing took something out.
-import { isWhite } from '@nightworksio/lunarlight-bytes';
+import { isWhite } from '@nightworksio/lunarlight-shared';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 /**

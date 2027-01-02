@@ -1,10 +1,18 @@
-//! A problem a project raised, reported as a finding.
+//! A problem a project raised, reported as a finding, and an object a report
+//! did not keep, explained.
 
 use lunarlight_problem::Problem;
+#[cfg(feature = "redact")]
+use lunarlight_problem::{Code, Explain};
 
 use crate::evidence::Evidence;
 use crate::finding::Finding;
+#[cfg(feature = "redact")]
+use crate::messages;
+#[cfg(feature = "redact")]
+use crate::report::ExtensionError;
 use crate::status::Status;
+use crate::words::Words;
 
 impl Finding {
     /// The finding that reports `problem`, as `status`.
@@ -13,7 +21,8 @@ impl Finding {
     /// three sentences a finding needs, so they are taken as they are: the
     /// problem's `what`, `means` and `todo` are the finding's. This is the
     /// one place that maps one onto the other, so a doctor that reports
-    /// problems says them as every other surface of the project does.
+    /// problems says them as every other surface of the project does. A
+    /// problem made of messages makes a finding of the same messages.
     ///
     /// What a finding has no field for becomes its first evidence, before
     /// anything the caller adds:
@@ -70,14 +79,50 @@ impl Finding {
     /// ```
     #[must_use]
     pub fn from_problem(status: Status, problem: &Problem) -> Self {
-        let mut finding = Self::said(status, problem.what())
-            .with_means(problem.means())
-            .with_todo(problem.todo())
+        let [what, means, todo] = sentences(problem);
+        let mut finding = Self::said(status, what)
+            .with_means(means)
+            .with_todo(todo)
             .with(Evidence::shown("code", problem.code().as_str()));
         if let Some(detail) = problem.detail() {
             finding = finding.with(Evidence::shown("detail", detail));
         }
         finding
+    }
+}
+
+/// The three sentences of `problem`, each with the message that says it
+/// where the problem was made of messages.
+fn sentences(problem: &Problem) -> [Words; 3] {
+    let english = [problem.what(), problem.means(), problem.todo()];
+    let Some(said) = problem.said() else {
+        return english.map(Words::from);
+    };
+    let [what, means, todo] = english;
+    [
+        Words::saying(what, said.what()),
+        Words::saying(means, said.means()),
+        Words::saying(todo, said.todo()),
+    ]
+}
+
+/// The object is the application's own to write otherwise. The detail is
+/// the error's own sentence, which says of a secret neither which nor where.
+#[cfg(feature = "redact")]
+impl Explain for ExtensionError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Leak(_) => (
+                messages::explained_leak_what(),
+                messages::explained_leak_todo(),
+            ),
+            Self::Json(_) => (
+                messages::explained_json_what(),
+                messages::explained_json_todo(),
+            ),
+        };
+        let means = messages::explained_unkept();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -116,6 +161,33 @@ mod tests {
             assert_eq!(finding.todo(), Some("Write it as `30s`."));
             assert_eq!(finding.location(), None);
         }
+    }
+
+    #[test]
+    fn the_messages_of_a_problem_are_the_findings() {
+        use lunarlight_said::{Said, Sentence};
+
+        let problem = Problem::saying(
+            NOT_A_DURATION,
+            &Sentence::plain("acme.what", "It is no duration."),
+            &Sentence::plain("acme.means", "The cache stays shut."),
+            &Sentence::plain("acme.todo", "Write it as `30s`."),
+        );
+        let finding = Finding::from_problem(Status::Fail, &problem);
+        assert_eq!(
+            [
+                (finding.what(), finding.what_said().map(Said::id)),
+                (finding.means().unwrap(), finding.means_said().map(Said::id)),
+                (finding.todo().unwrap(), finding.todo_said().map(Said::id)),
+            ],
+            [
+                ("It is no duration.", Some("acme.what")),
+                ("The cache stays shut.", Some("acme.means")),
+                ("Write it as `30s`.", Some("acme.todo")),
+            ]
+        );
+        let plain = Finding::from_problem(Status::Fail, &self::problem());
+        assert_eq!(plain.what_said(), None);
     }
 
     #[test]
@@ -168,5 +240,38 @@ mod tests {
             finding.evidence().get(1),
             Some(&Evidence::shown("detail", leaky.detail().unwrap()))
         );
+    }
+
+    #[cfg(feature = "redact")]
+    #[test]
+    fn an_object_not_kept_says_what_to_change_in_it() {
+        let unread = crate::Report::new("doctor")
+            .set_extension("[]")
+            .unwrap_err();
+        for (error, what, todo) in [
+            (
+                ExtensionError::Leak(lunarlight_redact::Leak),
+                "The application's object holds a known secret.",
+                "Take the secret out of the object, and say that one is set in place of what it is.",
+            ),
+            (
+                ExtensionError::Json(unread),
+                "The application's object is not JSON a report keeps.",
+                "Hand over one JSON object with each key once, as the detail says where it is not.",
+            ),
+        ] {
+            let problem = error.explain(NOT_A_DURATION);
+            assert_eq!(problem.code(), NOT_A_DURATION);
+            assert_eq!(
+                [problem.what(), problem.means(), problem.todo()],
+                [
+                    what,
+                    "The object was not kept, and the report stays as it was.",
+                    todo,
+                ]
+            );
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert!(problem.said().is_some(), "{error:?}");
+        }
     }
 }

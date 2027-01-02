@@ -11,69 +11,34 @@ use oxc_span::{GetSpan, Span};
 
 use super::Reader;
 use super::text::{Literal, literal, string};
+use crate::expression::{self, First, Made, Reads, Rest};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Position,
-    Value,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, Position, Value,
 };
 
-/// What is left to read of an expression once its first part is read.
-enum Rest<'tree, 'arena> {
-    Nothing,
-    /// One more part.
-    Part(&'tree Expression<'arena>, Place),
-    /// Two more parts, in the same place.
-    Parts([&'tree Expression<'arena>; 2], Place),
-    /// The arguments of the call at a place in the facts.
-    Called(&'tree [Passed<'arena>], usize),
-    /// The template that the call at a place in the facts is given.
-    Tagged(&'tree TemplateLiteral<'arena>, usize),
+/// What is left to read of a call at a place in the facts.
+pub(super) enum Called<'tree, 'arena> {
+    /// Its arguments.
+    Arguments(&'tree [Passed<'arena>], usize),
+    /// The template it is given.
+    Template(&'tree TemplateLiteral<'arena>, usize),
 }
 
-type First<'tree, 'arena> = (&'tree Expression<'arena>, Place, Rest<'tree, 'arena>);
+/// What an expression of the tree starts with.
+type Starts<'tree, 'arena> = First<'tree, Expression<'arena>, Called<'tree, 'arena>>;
 
-impl<'arena> Reader<'_, '_> {
-    /// Reads `expression`, which is there for `place`.
-    ///
-    /// An expression starts with another one, and that with another: `a`
-    /// starts `a.b()`, which starts `a.b().c()`. There is no end to how far
-    /// that goes, so it is followed in a loop, where a function that calls
-    /// itself would run out of stack.
-    pub(super) fn expression(&mut self, expression: &Expression<'arena>, place: Place) {
-        let mut rests = Vec::new();
-        let mut next = Some((expression, place));
-        while let Some((expression, place)) = next {
-            next = self.first(expression, place).map(|(first, place, rest)| {
-                rests.push(rest);
-                (first, place)
-            });
-        }
-        for rest in rests.into_iter().rev() {
-            match rest {
-                Rest::Nothing => {}
-                Rest::Part(part, place) => self.expression(part, place),
-                Rest::Parts(parts, place) => {
-                    for part in parts {
-                        self.expression(part, place);
-                    }
-                }
-                Rest::Called(arguments, call) => {
-                    self.arguments(arguments, |index| Position::Argument { call, index });
-                }
-                Rest::Tagged(text, call) => {
-                    self.inserted(text, Place::of(Position::Argument { call, index: 0 }));
-                }
-            }
-        }
-    }
+impl<'tree, 'arena> Reads<'tree, Expression<'arena>> for Reader<'_, '_>
+where
+    'arena: 'tree,
+{
+    type Call = Called<'tree, 'arena>;
 
-    /// The expression that `expression` starts with, and what comes after it.
-    /// One that starts with no other is read here and answers `None`.
-    fn first<'tree>(
+    fn first(
         &mut self,
         expression: &'tree Expression<'arena>,
         place: Place,
-    ) -> Option<First<'tree, 'arena>> {
+    ) -> Option<Starts<'tree, 'arena>> {
         if let Some(inner) = inner(expression) {
             return Some((inner, place, Rest::Nothing));
         }
@@ -132,7 +97,11 @@ impl<'arena> Reader<'_, '_> {
                 };
                 let kind = CallKind::Function;
                 let call = self.call(kind, &tagged.tag, vec![given], tagged.span);
-                (&tagged.tag, ANYWHERE, Rest::Tagged(&tagged.quasi, call))
+                (
+                    &tagged.tag,
+                    ANYWHERE,
+                    Rest::Called(Called::Template(&tagged.quasi, call)),
+                )
             }
             _ => {
                 self.whole(expression, place);
@@ -141,11 +110,30 @@ impl<'arena> Reader<'_, '_> {
         })
     }
 
+    fn rest(&mut self, call: Self::Call) {
+        match call {
+            Called::Arguments(arguments, call) => {
+                self.arguments(arguments, |index| Position::Argument { call, index });
+            }
+            Called::Template(text, call) => {
+                self.inserted(text, Place::of(Position::Argument { call, index: 0 }));
+            }
+        }
+    }
+}
+
+impl<'arena> Reader<'_, '_> {
+    /// Reads `expression`, which is there for `place`.
+    pub(super) fn expression(&mut self, expression: &Expression<'arena>, place: Place) {
+        expression::read(self, expression, place);
+    }
+
     /// Keeps a call, and answers what it starts with.
-    fn called<'tree>(&mut self, call: &'tree CallExpression<'arena>) -> First<'tree, 'arena> {
+    fn called<'tree>(&mut self, call: &'tree CallExpression<'arena>) -> Starts<'tree, 'arena> {
         let arguments = self.values(&call.arguments);
         let place = self.call(CallKind::Function, &call.callee, arguments, call.span);
-        (&call.callee, ANYWHERE, Rest::Called(&call.arguments, place))
+        let given = Called::Arguments(&call.arguments, place);
+        (&call.callee, ANYWHERE, Rest::Called(given))
     }
 
     /// Reads an expression that starts with no other.
@@ -365,11 +353,9 @@ impl<'arena> Reader<'_, '_> {
 
     /// What `expression` is, inside `depth` joined values and choices. An
     /// array or an object inside another makes this call itself, and
-    /// [`nesting`](super::nesting) bounds those. A joined value or a choice
-    /// does too, and [`MOST_DEPTH`] bounds those.
+    /// [`nesting`](super::nesting) bounds those.
     fn value_in(&self, expression: &Expression<'arena>, depth: usize) -> Value {
-        let value = bare(expression);
-        let deeper = depth < MOST_DEPTH;
+        let value = expression.bare();
         let kind = match value {
             Expression::ArrayExpression(list) => {
                 let elements = list.elements.iter();
@@ -380,47 +366,18 @@ impl<'arena> Reader<'_, '_> {
                 let property = |property| self.property(property, depth);
                 Kind::Array(properties.map(property).collect())
             }
-            // Deeper than that, `kind` says that they are something else.
-            value if deeper && !joins(value).is_empty() => {
-                Kind::Joined(self.operands(value, depth.saturating_add(1), joins))
-            }
-            value if deeper && !chooses(value).is_empty() => {
-                Kind::Choice(self.operands(value, depth.saturating_add(1), chooses))
-            }
             Expression::Identifier(name) => self.scopes.parameter(&name.name).unwrap_or(Kind::Name),
-            value => match literal(value) {
-                Some(Literal::String(text)) => Kind::Text(self.text(text)),
-                Some(Literal::Template(text)) => Kind::Text(self.template(text)),
-                None => kind(value),
-            },
+            value => expression::made(value, depth, |part, depth| self.value_in(part, depth))
+                .unwrap_or_else(|| match literal(value) {
+                    Some(Literal::String(text)) => Kind::Text(self.text(text)),
+                    Some(Literal::Template(text)) => Kind::Text(self.template(text)),
+                    None => kind(value),
+                }),
         };
         Value {
             at: self.at(value.span()),
             kind,
         }
-    }
-
-    /// The values that `expression` is made of, where `parts` answers any,
-    /// in their order, each one at `depth`. They are taken apart in a loop,
-    /// so a long row of them takes no stack.
-    fn operands<'tree>(
-        &self,
-        expression: &'tree Expression<'arena>,
-        depth: usize,
-        parts: fn(&'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>>,
-    ) -> Vec<Value> {
-        let mut found = Vec::new();
-        let mut waiting = vec![expression];
-        while let Some(next) = waiting.pop() {
-            let next = bare(next);
-            let inner = parts(next);
-            if inner.is_empty() {
-                found.push(self.value_in(next, depth));
-            } else {
-                waiting.extend(inner.into_iter().rev());
-            }
-        }
-        found
     }
 
     /// What one element of an array is. One that is left out stays in its
@@ -472,35 +429,36 @@ impl<'arena> Reader<'_, '_> {
     }
 }
 
-/// `expression` without the parentheses around it, and without what only
-/// says its type.
-fn bare<'tree, 'arena>(expression: &'tree Expression<'arena>) -> &'tree Expression<'arena> {
-    let mut value = expression;
-    while let Some(next) = inner(value) {
-        value = next;
-    }
-    value
-}
-
-/// What `expression` joins with `+`, or nothing.
-fn joins<'tree, 'arena>(expression: &'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>> {
-    match expression {
-        Expression::BinaryExpression(binary) if binary.operator == BinaryOperator::Addition => {
-            vec![&binary.left, &binary.right]
+impl Made for Expression<'_> {
+    /// What only says the type of a value is around it too.
+    fn bare(&self) -> &Self {
+        let mut value = self;
+        while let Some(next) = inner(value) {
+            value = next;
         }
-        _ => Vec::new(),
+        value
     }
-}
 
-/// The values `expression` chooses among, or nothing. The left of `a && b`
-/// is only there to choose, and is not among them.
-fn chooses<'tree, 'arena>(expression: &'tree Expression<'arena>) -> Vec<&'tree Expression<'arena>> {
-    match expression {
-        Expression::ConditionalExpression(choice) => vec![&choice.consequent, &choice.alternate],
-        Expression::LogicalExpression(either) if either.operator != LogicalOperator::And => {
-            vec![&either.left, &either.right]
+    fn joins(&self) -> Option<Vec<&Self>> {
+        match self {
+            Self::BinaryExpression(binary) if binary.operator == BinaryOperator::Addition => {
+                Some(vec![&binary.left, &binary.right])
+            }
+            _ => None,
         }
-        _ => Vec::new(),
+    }
+
+    /// The left of `a && b` is only there to choose, and is not among them.
+    fn chooses(&self) -> Option<Vec<&Self>> {
+        match self {
+            Self::ConditionalExpression(choice) => {
+                Some(vec![&choice.consequent, &choice.alternate])
+            }
+            Self::LogicalExpression(either) if either.operator != LogicalOperator::And => {
+                Some(vec![&either.left, &either.right])
+            }
+            _ => None,
+        }
     }
 }
 

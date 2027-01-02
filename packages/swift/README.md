@@ -2,10 +2,15 @@
 
 The engines of Lunarlight for iOS 16, macOS 13 and Linux: one package for
 SwiftPM, with a module for each component, over the Rust crates built as a C
-library. It takes SwiftPM 6.2 or later. From 0.1.0 on:
+library. It takes SwiftPM 6.2 or later. Name the package, and the product of
+each module a target uses:
 
 ```swift
-.package(url: "https://github.com/nightworksio/lunarlight-swift", from: "0.1.0")
+.package(url: "https://github.com/nightworksio/lunarlight-swift", .upToNextMinor(from: "0.0.0"))
+```
+
+```swift
+.product(name: "LunarlightRedact", package: "lunarlight-swift")
 ```
 
 | Module | What it is |
@@ -19,6 +24,7 @@ library. It takes SwiftPM 6.2 or later. From 0.1.0 on:
 | [`LunarlightLocale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
 | [`LunarlightMessageFormat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
 | [`LunarlightWebhook`](webhook/README.md) | A webhook's delivery verified and signed, and the tokens of a push checked. |
+| [`LunarlightOpenID`](openid/README.md) | An OpenID Connect ID token checked against the rules you state. |
 | [`LunarlightCloudEvents`](cloudevents/README.md) | An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP. |
 | [`LunarlightProblem`](problem/README.md) | A problem as its RFC 9457 document, and the waits of a retry. |
 | [`LunarlightDoctor`](doctor/README.md) | A doctor's report, rendered for a person, a pull request and a scanner. |
@@ -37,10 +43,13 @@ Nothing prints a secret: a `Secret` is shown as `[REDACTED]` by `print`,
 does, may show one.
 
 The bytes a secret crosses into the engine as are written over with zeros
-once the engine has them, and so are the bytes of what it answers. A `String`
-of Swift's cannot be written over, so the value a `Secret` holds, and any
-text `expose()` gives, stay in memory until the system takes it for something
-else.
+once the engine has them. The engine's own buffer of an answer is written
+over as it is freed, and so is the copy a JSON answer is read from; other
+bytes it answers are not.
+
+A `String` of Swift's cannot be written over, so the value a `Secret`
+holds, and any text `expose()` gives, stay in memory until the system
+takes it for something else.
 
 ## What an application carries
 
@@ -71,6 +80,12 @@ that cannot be read is always thrown, and never taken for none.
 Every `Refusal` has `said`, what its error said in no language: its
 message's `id` and its `arguments`, each private one `null`, or `nil` where
 it is said in words alone. A module's error keeps the engine's.
+
+An instant is a `Date`, of which the engine holds whole milliseconds from the
+year -9999 to the year 9999. What is finer is cut: an instant something is
+asked at toward the past, and one something is kept until, such as when a
+secret expires, to the next millisecond. Asking at an instant past either end
+is refused as `request`; what is kept until one is kept until that end.
 
 What the engine names, such as the rules of a report, is a `ByName`: a
 dictionary that tells two names apart by their bytes, where Swift's holds two

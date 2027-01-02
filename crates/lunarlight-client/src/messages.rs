@@ -37,16 +37,7 @@ pub(crate) const fn kind_unsendable() -> Message<'static> {
     Message::plain("client.kind.unsendable", "the request cannot be sent")
 }
 
-/// What is one of the messages under `kind`. The status is the number the service answered with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what}, with {status}");
-    Message::new("client.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
-}
-
-/// What is one of the messages under `kind`, or that within `part.status`. The code is a word of the service's for why it refused.
+/// What is one of the messages under `kind`, or one around it. The code is a word of the service's for why it refused.
 pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
     let english = format!("{what}: {code:?}");
     Message::new("client.part.code", english)
@@ -54,15 +45,7 @@ pub(crate) fn part_code<'m>(what: &'m dyn Says, code: &'m str) -> Message<'m> {
         .private("code", code)
 }
 
-/// What is one of the messages under `kind`, or that within `part.status`. The reason is a message of its own.
-pub(crate) fn part_because<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("client.part.because", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
-}
-
-/// What is one of the messages under `kind`, or that within `part.status`. The line and the column are where in the answer it is off.
+/// What is one of the messages under `kind`, or one around it. The line and the column are where in the answer it is off.
 pub(crate) fn part_place(what: &dyn Says, line: impl Into<Whole>, column: impl Into<Whole>) -> Message<'_> {
     let line: Whole = line.into();
     let column: Whole = column.into();

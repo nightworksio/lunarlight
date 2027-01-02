@@ -12,7 +12,7 @@ use quick_xml::events::Event as Tokens;
 
 use crate::decode::{Mode, decode, is_char, literal};
 use crate::error::{Error, Kind};
-use crate::name::is_space;
+use crate::name::{is_name, is_space};
 use crate::node::{Markup, Text};
 use crate::options::{Doctype, Options};
 use crate::reader::Event;
@@ -41,6 +41,12 @@ pub(crate) struct Xml<'t> {
     /// The tokens pass such a character over, so the text is searched for
     /// one once, before any is read.
     unallowed: Option<usize>,
+    /// Whether elements nest however deep, while one is passed over.
+    unbounded: bool,
+    /// The start tag last refused for its depth, and whether it is written
+    /// `<a/>`. The tokens are past it, so it is opened from here where the
+    /// reader goes on.
+    deep: Option<(Range<usize>, bool)>,
 }
 
 impl<'t> Xml<'t> {
@@ -60,7 +66,14 @@ impl<'t> Xml<'t> {
                 .char_indices()
                 .find(|&(_, char)| !is_char(char))
                 .map(|(at, _)| at),
+            unbounded: false,
+            deep: None,
         }
+    }
+
+    /// Has elements nest however deep, or no deeper than the options allow.
+    pub(crate) const fn unbounded(&mut self, unbounded: bool) {
+        self.unbounded = unbounded;
     }
 
     /// How many elements are open.
@@ -115,6 +128,9 @@ impl<'t> Xml<'t> {
             self.held.pop();
             return Ok(Event::End(at..at));
         }
+        if let Some((outer, self_closing)) = self.deep.take() {
+            return self.open(outer, self_closing);
+        }
         let before = self.position();
         let token = self
             .lexer
@@ -130,8 +146,8 @@ impl<'t> Xml<'t> {
             }
             Tokens::Text(_) | Tokens::GeneralRef(_) => self.characters(before),
             Tokens::CData(_) => self.cdata(outer),
-            Tokens::Comment(_) => Ok(Event::Comment(self.markup(outer, 4, 3))),
-            Tokens::PI(_) | Tokens::Decl(_) => Ok(Event::Instruction(self.markup(outer, 2, 2))),
+            Tokens::Comment(_) => self.comment(outer),
+            Tokens::PI(_) | Tokens::Decl(_) => self.instruction(outer),
             Tokens::DocType(content) => self.doctype(outer, content.len()),
             Tokens::Eof => self.end(),
         }
@@ -141,9 +157,11 @@ impl<'t> Xml<'t> {
         if self.held.is_empty() && self.rooted {
             return Err(self.wrong(Kind::SecondRoot, outer.start));
         }
-        if self.held.len() >= self.options.depth {
+        if !self.unbounded && self.held.len() >= self.options.depth {
             let limit = self.options.depth;
-            return Err(self.wrong(Kind::TooDeep { limit }, outer.start));
+            let refused = self.wrong(Kind::TooDeep { most: limit }, outer.start);
+            self.deep = Some((outer, self_closing));
+            return Err(refused);
         }
         let end = outer.end;
         let element = tag::start(self.text, outer, self_closing, self.options.entities)?;
@@ -162,7 +180,7 @@ impl<'t> Xml<'t> {
         if let Some(held) = self.held.last_mut() {
             *held = held.saturating_add(bytes);
             if *held > limit {
-                return Err(self.wrong(Kind::TooLong { limit }, at));
+                return Err(self.wrong(Kind::TooLong { most: limit }, at));
             }
         }
         Ok(())
@@ -230,6 +248,35 @@ impl<'t> Xml<'t> {
         }))
     }
 
+    /// A comment at `outer`. XML keeps `--` out of one, so that it ends
+    /// where every reader says it does, and so one that ends in `--->`,
+    /// unless the reader is lenient.
+    fn comment(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
+        let comment = self.markup(outer, 4, 3);
+        let dashed = self.markup(comment.outer(), 4, 2).as_str().find("--");
+        match dashed {
+            Some(at) if !self.options.lenient => {
+                Err(self.wrong(Kind::Syntax, comment.inner().start.saturating_add(at)))
+            }
+            _ => Ok(Event::Comment(comment)),
+        }
+    }
+
+    /// An instruction at `outer`, whose target is a name, or the document's
+    /// declaration, which is at its very start or is none, but for white
+    /// space before it where the reader is lenient. XML keeps the name
+    /// `xml`, in any case, for the declaration.
+    fn instruction(&self, outer: Range<usize>) -> Result<Event<'t>, Error> {
+        let before = self.text.get(self.skip..outer.start).unwrap_or_default();
+        let declares = before.is_empty() || self.options.lenient && before.chars().all(is_space);
+        let instruction = self.markup(outer, 2, 2);
+        let target = first_word(instruction.as_str());
+        if is_name(target) && (!target.eq_ignore_ascii_case("xml") || declares && target == "xml") {
+            return Ok(Event::Instruction(instruction));
+        }
+        Err(self.wrong(Kind::Syntax, instruction.outer().start))
+    }
+
     /// A comment, an instruction or a declaration at `outer`, whose opening
     /// and closing are `open` and `close` bytes long.
     fn markup(&self, outer: Range<usize>, open: usize, close: usize) -> Markup<'t> {
@@ -253,6 +300,15 @@ impl<'t> Xml<'t> {
         if !named {
             return Err(self.wrong(Kind::Doctype, outer.start));
         }
+        // The tokens take the keyword in any case, as HTML does, and with no
+        // space or no name after it, as XML does not.
+        let keyword = self.text.get(outer.start..at).unwrap_or_default();
+        if !keyword.starts_with("<!DOCTYPE")
+            || !keyword.ends_with(is_space)
+            || !is_name(first_word(raw))
+        {
+            return Err(self.wrong(Kind::Syntax, outer.start));
+        }
         self.begun = true;
         Ok(Event::Doctype(Markup { outer, at, raw }))
     }
@@ -266,6 +322,11 @@ impl<'t> Xml<'t> {
         }
         Ok(Event::Eof)
     }
+}
+
+/// What `raw` holds before its first space.
+fn first_word(raw: &str) -> &str {
+    raw.split(is_space).next().unwrap_or_default()
 }
 
 /// Whether the content of a document type declares anything: an internal

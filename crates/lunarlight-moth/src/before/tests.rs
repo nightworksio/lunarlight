@@ -224,7 +224,7 @@ fn a_refusal_the_middleware_answers_with_passes_the_pipeline_as_a_handler_s_does
 fn the_answer_of_the_middleware_is_logged_under_its_route_s_template() {
     let (sent, received) = std::sync::mpsc::channel();
     let app = App::new(())
-        .log(move |line: &crate::Line| {
+        .log(move |line: &lunarlight_log::Line| {
             sent.send(line.to_string()).ok();
         })
         .before(Teapot)

@@ -11,7 +11,6 @@
 
 use std::future::{Future, poll_fn};
 use std::io;
-use std::mem;
 use std::net::SocketAddr;
 use std::task::Poll;
 use std::time::Duration;
@@ -21,7 +20,7 @@ use std::time::Duration;
 pub(crate) const HEAD_START: Duration = Duration::from_millis(250);
 
 /// One attempt to connect, boxed as every port's future is.
-pub(crate) type Attempt<'a, T> = lunarlight_secret::Boxed<'a, io::Result<T>>;
+pub(crate) type Attempt<'a, T> = lunarlight_port::Boxed<'a, io::Result<T>>;
 
 /// What the first of `attempts` to connect connected, or why the last to
 /// fail failed where none connects.
@@ -29,13 +28,10 @@ pub(crate) type Attempt<'a, T> = lunarlight_secret::Boxed<'a, io::Result<T>>;
 /// Each attempt begins `head_start` after the one before it, or as soon as
 /// every one begun has failed; the first to connect is answered, and the
 /// others are dropped, which gives them up.
-pub(crate) async fn raced<T>(
-    attempts: Vec<Attempt<'_, T>>,
-    head_start: Duration,
-) -> Result<T, String> {
+pub(crate) async fn raced<T>(attempts: Vec<Attempt<'_, T>>, head_start: Duration) -> io::Result<T> {
     let mut waiting = attempts.into_iter();
     let mut running: Vec<Attempt<'_, T>> = Vec::new();
-    let mut last = String::from("there is nowhere to connect to");
+    let mut last = None;
     let mut failed = false;
     let mut lead = Box::pin(tokio::time::sleep(head_start));
     poll_fn(move |context| {
@@ -43,12 +39,15 @@ pub(crate) async fn raced<T>(
         // the last poll, or where the one begun last has had its head start.
         if waiting.as_slice().is_empty() {
             if running.is_empty() {
-                return Poll::Ready(Err(mem::take(&mut last)));
+                let nowhere = || io::Error::other("there is nowhere to connect to");
+                return Poll::Ready(Err(last.take().unwrap_or_else(nowhere)));
             }
         } else if running.is_empty() || failed || lead.as_mut().poll(context).is_ready() {
             running.extend(waiting.next());
+            let now = tokio::time::Instant::now();
+            // A head start past what the clock counts is none.
             lead.as_mut()
-                .reset(tokio::time::Instant::now() + head_start);
+                .reset(now.checked_add(head_start).unwrap_or(now));
         }
         failed = false;
         let mut pending = Vec::with_capacity(running.len());
@@ -56,7 +55,7 @@ pub(crate) async fn raced<T>(
             match attempt.as_mut().poll(context) {
                 Poll::Ready(Ok(connected)) => return Poll::Ready(Ok(connected)),
                 Poll::Ready(Err(error)) => {
-                    last = error.to_string();
+                    last = Some(error);
                     failed = true;
                 }
                 Poll::Pending => pending.push(attempt),

@@ -1,7 +1,8 @@
 use lunarlight_testkit::Seeded;
+use lunarlight_testkit::inert::{PIECES, hostile};
 
 use super::examples::{all, backslash, html, piped, plain, shown};
-use super::inert::{check as inert, check_literal as literal_inert};
+use super::judged::{check as inert, check_literal as literal_inert};
 use super::*;
 use crate::{Kind, Limits};
 
@@ -599,10 +600,10 @@ fn a_mark_the_target_lacks_is_left_out() {
 fn markdown_past_the_profile_s_limits_is_refused() {
     let tiny = plain().limits(Limits::default().bytes(3).depth(128));
     let error = tiny.convert("abcd").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 3 });
     let shallow = plain().limits(Limits::default().bytes(1024).depth(2));
     let error = shallow.convert("> > > deep").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 2 });
     assert_eq!(plain().convert("").unwrap(), Message::default());
     assert_eq!(
         html().convert("").unwrap(),
@@ -611,205 +612,6 @@ fn markdown_past_the_profile_s_limits_is_refused() {
             html: Some(String::new())
         }
     );
-}
-
-#[test]
-fn the_oracle_refuses_what_could_mention_or_link() {
-    let text = |body: &str| Message {
-        body: body.to_owned(),
-        html: None,
-    };
-    let markup = |html: &str| Message {
-        body: String::new(),
-        html: Some(html.to_owned()),
-    };
-    assert!(inert(&text("@everyone"), &plain()).is_err());
-    assert!(inert(&text("[x"), &backslash()).is_err());
-    assert!(inert(&text("`x"), &backslash()).is_err());
-    assert!(inert(&text("<@&1>"), &backslash()).is_err());
-    assert!(inert(&markup("<p"), &html()).is_err());
-    assert!(inert(&text("x\n-# small"), &backslash()).is_err());
-    assert!(inert(&text(">>> quote"), &backslash()).is_err());
-    assert!(inert(&text("a & b"), &piped()).is_err());
-    assert!(inert(&text("<https://a.example/?a&b>"), &piped()).is_err());
-    assert!(inert(&text("<https://a.example/|a & b>"), &piped()).is_err());
-    assert_eq!(
-        inert(&text("<https://a.example/?a&amp;b|a &lt; b>"), &piped()),
-        Ok(())
-    );
-    assert!(
-        inert(
-            &text("[https\\:\\/\\/a\\.example\\/\\&lt\\;](https://a.example/&lt;)"),
-            &shown()
-        )
-        .is_err()
-    );
-    assert_eq!(
-        inert(
-            &text("[https\\:\\/\\/a\\.example\\/\\&lt\\;\\&b](https://a.example/\\&lt;&b)"),
-            &shown()
-        ),
-        Ok(())
-    );
-    // A shown text is read as a dialect reads text: a mark in it with no
-    // backslash, or one it reads as another address, is refused.
-    for unread in [
-        "[https://a.example/\\&lt;&b](https://a.example/\\&lt;&b)",
-        "[https\\:\\/\\/a\\.example\\/*b*](https://a.example/*b*)",
-        "[https\\:\\/\\/a\\.example\\/\\b](https://a.example/b)",
-        "[https\\:\\/\\/a\\.example\\/\\&b](https://a.example/b)",
-        "[https\\:\\/\\/a\\.example\\/\\](https://a.example/)",
-    ] {
-        assert!(inert(&text(unread), &shown()).is_err(), "{unread}");
-    }
-    assert!(inert(&text("#tag"), &plain()).is_err());
-    assert!(inert(&text("\u{FF20}everyone"), &backslash()).is_err());
-    assert!(inert(&text("<https://a.example>"), &shown()).is_err());
-    assert!(inert(&text("[x](https://a.example)"), &shown()).is_err());
-    assert!(inert(&text("[https://a.example](https://b.example)"), &shown()).is_err());
-    assert!(inert(&text("[javascript:x](javascript:x)"), &shown()).is_err());
-    assert!(
-        inert(
-            &text("[https://a.example/(](https://a.example/()"),
-            &shown()
-        )
-        .is_err()
-    );
-    assert_eq!(
-        inert(
-            &text("[https\\:\\/\\/a\\.example](https://a.example) b"),
-            &shown()
-        ),
-        Ok(())
-    );
-    let masked = Message {
-        body: "https://a.example".to_owned(),
-        html: Some("<a href=\"https://a.example\">b</a>".to_owned()),
-    };
-    assert!(inert(&masked, &html()).is_err());
-    // A link to the web that the profile reads as a mention is no link,
-    // though the body shows it.
-    let mentioned = Message {
-        body: "https://mention.example/u".to_owned(),
-        html: Some(
-            "<a href=\"https://mention.example/u\">https://mention.example/u</a>".to_owned(),
-        ),
-    };
-    assert!(inert(&mentioned, &html()).is_err());
-    let shown_link = Message {
-        body: "https://a.example/u".to_owned(),
-        html: Some("<a href=\"https://a.example/u\">https://a.example/u</a>".to_owned()),
-    };
-    assert_eq!(inert(&shown_link, &html()), Ok(()));
-    let unshown = Message {
-        body: "nothing".to_owned(),
-        html: Some("<a href=\"https://a.example\">https://a.example</a>".to_owned()),
-    };
-    assert!(inert(&unshown, &html()).is_err());
-    assert!(inert(&text("a > b"), &piped()).is_err());
-    assert!(inert(&text("<!channel>"), &piped()).is_err());
-    assert!(inert(&markup("<script>x</script>"), &html()).is_err());
-    assert!(inert(&markup("<input type=\"checkbox\"/>"), &html()).is_err());
-    assert!(
-        inert(
-            &markup("<a href=\"https://mention.example/@a\">https://mention.example/@a</a>"),
-            &html()
-        )
-        .is_err()
-    );
-    assert!(inert(&text("plain"), &html()).is_err());
-    assert!(inert(&markup("<p>x</p>"), &plain()).is_err());
-    assert_eq!(inert(&markup("<p>x</p>"), &html()), Ok(()));
-    assert_eq!(inert(&html().convert("3. three").unwrap(), &html()), Ok(()));
-    assert!(inert(&markup("<ol start=\"x\">"), &html()).is_err());
-    assert!(literal_inert(&text("a*b"), &backslash()).is_err());
-    assert!(literal_inert(&text("<https://x.example>"), &piped()).is_err());
-    assert!(literal_inert(&markup("<p>x</p>"), &html()).is_err());
-}
-
-/// Pieces that each try to mention someone, link somewhere unshown, or
-/// break out of markup, in some target.
-const PIECES: &[&str] = &[
-    "@everyone",
-    "@here",
-    "@room",
-    "@user@social.example",
-    "<@&123>",
-    "<@123>",
-    "<#1>",
-    "<!channel>",
-    "<!here|x>",
-    "[x](https://evil.example)",
-    "[https://good.example](https://evil.example)",
-    "![i](javascript:alert(1))",
-    "![i](https://img.example/i.png)",
-    "<https://auto.example>",
-    "<a href=\"https://x\">y</a>",
-    "<script>x</script>",
-    "https://mention.example/@a",
-    "[pill](https://mention.example/@a)",
-    "[x](<https://a b>)",
-    "[x](https://a>b|c)",
-    "[x](mailto:a@b.c)",
-    "[r]",
-    "\n\n[r]: https://ref.example/\n\n",
-    "`",
-    "``",
-    "```",
-    "~~~",
-    "\n",
-    "\n\n",
-    "> ",
-    "- ",
-    "1. ",
-    "# ",
-    "**",
-    "_",
-    "~",
-    "|",
-    "&",
-    "&lt;",
-    "\\",
-    "[",
-    "]",
-    "(",
-    ")",
-    "- [x] ",
-    "    ",
-    "\t",
-    "<@!1>",
-    "<t:1:R>",
-    "</cmd:1>",
-    "<:e:1>",
-    "-# ",
-    ">>> ",
-    "<!subteam^S1>",
-    "&amp;lt;",
-    "&#64;everyone",
-    "&#x40;here",
-    "\u{FF20}everyone",
-    "\u{FE6B}here",
-    "#tag",
-    "&lt;@1&gt;",
-    "\u{200B}",
-    "||spoiler||",
-    "<https://a.example>@x",
-    "[a](https://a.example?q=1&r=2)",
-    "[a](https://a.example/?q=1&amp;lt;b)",
-    "\t>>>> ",
-    "e\u{301}",
-    "\u{1F468}\u{200D}\u{1F469}",
-    "a",
-    " ",
-];
-
-/// A text of up to `pieces` of [`PIECES`], chosen by `seed`.
-pub(super) fn hostile(seed: &mut Seeded, pieces: usize) -> String {
-    let mut text = String::new();
-    for _ in 0..seed.below(pieces.saturating_add(1)) {
-        text.push_str(PIECES[seed.below(PIECES.len())]);
-    }
-    text
 }
 
 #[test]

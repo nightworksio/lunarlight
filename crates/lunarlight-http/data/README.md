@@ -1,4 +1,6 @@
-# The special-use names
+# The data
+
+## The special-use names
 
 `special-use.txt` holds IANA's
 [registry of special-use domain names](https://www.iana.org/assignments/special-use-domain-names),
@@ -22,3 +24,24 @@ the root.
 
 A name is special-use where it is, or is under, a name of `registry` or
 `private`; it is customary where it is, or is under, one of `customary`.
+
+## The Public Suffix List
+
+`public-suffix-list.txt` holds the
+[Public Suffix List](https://publicsuffix.org/), which Mozilla publishes
+under the [MPL 2.0](https://mozilla.org/MPL/2.0/). The `psl` feature
+carries it, and a cookie jar reads it to refuse a `Domain` that is a
+public suffix.
+
+Its first line names the list and the day of the list's `VERSION`, which
+`.github/scripts/pins.py` holds to the day the list's repository last
+changed it. Then come the lines of the list's head that are its licence's
+notice and the commit it was made at, as comments. Every other line is a
+rule as the list writes it: a name, a `*.` rule or a `!` exception,
+Unicode and all, with the list's comments and blank lines left out.
+
+Never edit it. Take a newer list with the same command at the top of
+[`regenerate.py`](regenerate.py), which takes the list from
+publicsuffix.org, and run the vectors. The script writes the TypeScript
+package's copy too, `packages/ts/http/src/suffix-list.ts`, which a test holds
+to this file; with `copy` it writes that alone, from the list that is here.

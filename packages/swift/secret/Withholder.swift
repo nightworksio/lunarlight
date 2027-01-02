@@ -26,22 +26,29 @@ public struct Withholder: Sendable, Hashable {
     public static let keyLength = 20
 
     /// A JWT, as a pattern every language's reader reads alike: what may
-    /// stand before it, then the token itself as the first group.
+    /// stand before it, a name of up to three words glued to it by `_` or
+    /// `-`, then the token itself as the first group.
     public static let jwt =
-        #"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})"#
+        #"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])"#
+        + #"(?:[A-Za-z0-9]*[_-]){0,3}?"#
         + #"(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"#
         + #"|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))"#
 
     /// The rules, showing `[REDACTED]`.
-    public static let standard = Withholder(unchecked: Secret.redacted)
+    public static let standard = Withholder(unchecked: Secret.redacted, isStrict: false)
 
     /// What is shown in place of a value.
     public let marker: String
 
+    /// Whether what only may be a credential is withheld too, as ``strict()``
+    /// says.
+    public let isStrict: Bool
+
     private let mark: [UInt8]
 
-    private init(unchecked marker: String) {
+    private init(unchecked marker: String, isStrict: Bool) {
         self.marker = marker
+        self.isStrict = isStrict
         self.mark = Array(marker.utf8)
     }
 
@@ -50,8 +57,35 @@ public struct Withholder: Sendable, Hashable {
     /// never there.
     public init?(marker: String) {
         guard !trimmed(Array(marker.utf8)).isEmpty else { return nil }
-        self.init(unchecked: marker)
+        self.init(unchecked: marker, isStrict: false)
     }
+
+    /// The same rules, withholding what only may be a credential as well, for
+    /// a surface where one shown costs more than a name lost:
+    ///
+    /// - a path segment that holds a credential's word anywhere names the next
+    ///   one: `/rsskey/<key>`, and so `/keyboard/layout` too;
+    /// - every run of 20 ASCII letters and digits or more that holds both is
+    ///   withheld wherever it stands, in a path with its whole segment.
+    ///
+    /// Whatever the rules withhold without this, they withhold with it.
+    public func strict() -> Withholder { Withholder(unchecked: marker, isStrict: true) }
+
+    /// What the rules left of a text, without the runs that only may be a key,
+    /// where the reading is strict.
+    private func withoutRuns(_ shown: [UInt8]) -> [UInt8] {
+        guard isStrict else { return shown }
+        var safe: [UInt8] = []
+        var start = 0
+        while let at = find(mark, in: shown, from: start) {
+            safe += withoutRunsIn(Array(shown[start..<at]), mark) + mark
+            start = at + mark.count
+        }
+        return safe + withoutRunsIn(Array(shown[start...]), mark)
+    }
+
+    /// Whether `standing` holds a run that a strict reading takes for a key.
+    private func holdsARun(_ standing: [UInt8]) -> Bool { isStrict && withoutRunsIn(standing, []) != standing }
 
     /// One line of prose as it is safe to show.
     public func withheld(_ line: String) -> String { text(withheld(Array(line.utf8))) }
@@ -71,12 +105,27 @@ public struct Withholder: Sendable, Hashable {
     ///
     /// Four times as many characters, and 1024 at the least, are withheld
     /// before the cut, and the cut is withheld again, which may make the
-    /// excerpt longer.
+    /// excerpt longer: what reads as a sentence whole, such as `Session: a b`,
+    /// can read as a credential cut short.
+    ///
+    /// A credential can still run past what is read: a JWT of a few
+    /// kilobytes is known by the `.` after its claims, which is not read. So
+    /// where `said` goes on past what is read, its last word, which that end
+    /// cuts, is withheld whole wherever the excerpt reaches into it.
     public func excerpt(_ said: String, most: Int) -> String {
         let most = max(most, 0)
         let given = Array(said.utf8)
-        let read = most <= Int.max / 4 ? prefix(given, max(4 * most, 1024)) : given
+        var read = most <= Int.max / 4 ? prefix(given, max(4 * most, 1024)) : given
+        if read.count < given.count { read = withoutLastWord(read) }
         return text(everyLine(prefix(everyLine(read), most)))
+    }
+
+    /// `read` with its last word, what follows its last white space, as the
+    /// marker: a word cut short is read as nothing else could be.
+    private func withoutLastWord(_ read: [UInt8]) -> [UInt8] {
+        let space = scalars(read).last { isWhite($0.value) }
+        let start = space.map { $0.at + scalar(read, $0.at).width } ?? 0
+        return start < read.count ? Array(read[..<start]) + mark : read
     }
 
     /// `value` with anything after its question mark withheld: which
@@ -114,28 +163,65 @@ public struct Withholder: Sendable, Hashable {
     /// only where it is one and what follows is a value rather than a clause;
     /// a sentence is read for the credentials inside it instead.
     private func withheld(_ given: [UInt8], _ vouched: ([UInt8]) -> Bool) -> [UInt8] {
+        withoutRuns(withheldLine(given, vouched))
+    }
+
+    private func withheldLine(_ given: [UInt8], _ vouched: ([UInt8]) -> Bool) -> [UInt8] {
         // A JWT is known by its shape wherever it stands, before the line is
         // read for a name: no list vouches for one.
         let line = withoutTokens(given)
         guard let at = line.firstIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: "=") }) else {
-            return line
+            // Only a path's query can hold a key here, and a line that loses
+            // none is kept with its white space.
+            return words(of: line).contains { withoutAsked($0) != $0 } ? withheldWithin(line) : line
         }
         let value = Array(line[(at + 1)...])
         // A name with nothing after it opens a block, and a value an earlier
         // pass withheld has nothing left to take.
-        if trimmed(value).isEmpty || alreadyWithheld(value) { return line }
+        if alreadyWithheld(value) { return line }
         let named = trimmed(Array(line[..<at]))
         var shown = Array(line[...at])
         shown.append(0x20)
         shown += mark
         if hidesTheLine(named) { return shown }
-        let reads = readsAsName(named) && (namesAField(named) || words(value).count == 1)
+        let reads = readsAsName(named) && readsAsSetting(named, value)
         return reads && !vouched(named) ? shown : withheldWithin(line)
     }
 
-    /// Whether what stands after a separator is the front of the marker, left
-    /// by an earlier pass.
-    private func alreadyWithheld(_ value: [UInt8]) -> Bool { mark.starts(with: trimmed(value)) }
+    /// Whether `value` holds nothing left to withhold: it is the marker, left
+    /// by an earlier pass, or nothing at all.
+    ///
+    /// It is the whole marker and never a front of it: a project words its
+    /// own, and under a marker of `hidden`, `password: hid` holds a password.
+    /// A marker an excerpt cut short is written whole again.
+    private func alreadyWithheld(_ value: [UInt8]) -> Bool {
+        let shown = trimmed(value)
+        return shown.isEmpty || shown == trimmed(mark)
+    }
+
+    /// The words of `line`, where the marker is part of one word, white space
+    /// and all: read word by word, a marker of several words is withheld in
+    /// half, and grows on every pass.
+    private func words(of line: [UInt8]) -> [[UInt8]] {
+        let marker = trimmed(mark)
+        var found: [[UInt8]] = []
+        var start = 0
+        var at = 0
+        while at < line.count {
+            if line[at...].starts(with: marker) {
+                at += marker.count
+                continue
+            }
+            let (value, width) = scalar(line, at)
+            if isWhite(value) {
+                found.append(Array(line[start..<at]))
+                start = at + width
+            }
+            at += width
+        }
+        found.append(Array(line[start...]))
+        return found.filter { !$0.isEmpty }
+    }
 
     /// A line of prose, with any credential in it withheld. A line that
     /// needed nothing is answered as it came, and one that did is rebuilt
@@ -143,7 +229,7 @@ public struct Withholder: Sendable, Hashable {
     private func withheldWithin(_ line: [UInt8]) -> [UInt8] {
         var safe: [[UInt8]] = []
         var takesNext = false
-        for word in words(line) {
+        for word in words(of: line) {
             if takesNext {
                 takesNext = false
                 safe.append(alreadyWithheld(word) ? word : mark)
@@ -170,7 +256,34 @@ public struct Withholder: Sendable, Hashable {
         let held = addressed(word)
         let shown = paired(joined(held) ?? held)
         let queried = cut(shown, "?").map { $0.after.contains(UInt8(ascii: "=")) } ?? false
-        return withoutFragment(queried ? withoutQuery(shown) : shown)
+        return withoutAsked(withoutFragment(queried ? withoutQuery(shown) : shown))
+    }
+
+    /// One word with its query shown as far as no parameter says that it is
+    /// one: of an address as a fragment of it is, and of a path, as a log
+    /// writes a request, whole but for a key.
+    private func withoutAsked(_ word: [UInt8]) -> [UInt8] {
+        guard let (front, rest) = cut(word, "?") else { return word }
+        let asked = front + Array("?".utf8)
+        if find(scheme, in: front) != nil {
+            let ends = rest.firstIndex(of: UInt8(ascii: "#")) ?? rest.count
+            return asked + shownBehind(Array(rest[..<ends])) + Array(rest[ends...])
+        }
+        // A quote around a path ends its query, and a `\` past its last `/`
+        // makes source of it, and no path.
+        let ends = rest.firstIndex { Array("#\"\\".utf8).contains($0) } ?? rest.count
+        let leaning = front.last { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") }
+        guard leaning == UInt8(ascii: "/"), asksAKey(standing(Array(rest[..<ends]))) else { return word }
+        return asked + mark + Array(rest[ends...])
+    }
+
+    /// Whether `query`, of a path in prose and read by what it stands for,
+    /// holds a parameter whose name is secret, or is a key. A route in it is
+    /// none, as prose keeps a path.
+    private func asksAKey(_ query: [UInt8]) -> Bool {
+        let isRoute = query.starts(with: "/".utf8) || query.starts(with: "!/".utf8)
+        let pairs = query.split { $0 == UInt8(ascii: "&") || $0 == UInt8(ascii: ";") }
+        return pairs.contains { joined(Array($0)) != nil } || (!isRoute && readsAsKey(query))
     }
 
     /// One word that is a whole setting, `api_key=abc123` or
@@ -180,7 +293,7 @@ public struct Withholder: Sendable, Hashable {
         let separators = [UInt8(ascii: ":"), UInt8(ascii: "=")].compactMap { word.firstIndex(of: $0) }.sorted()
         guard let at = separators.first(where: { isSecret(Array(word[..<$0])) }) else { return nil }
         let value = Array(word[(at + 1)...])
-        return value.isEmpty || alreadyWithheld(value) ? nil : Array(word[...at]) + mark
+        return alreadyWithheld(value) ? nil : Array(word[...at]) + mark
     }
 
     /// A word of pairs, `a=1&token=<token>`, with the value of every pair
@@ -214,14 +327,14 @@ public struct Withholder: Sendable, Hashable {
     }
 
     private func withoutCredentials(_ value: [UInt8]) -> [UInt8] {
-        withoutFragment(withoutQuery(withinPath(addressed(value), withoutGiven)))
+        withoutRuns(withoutFragment(withoutQuery(withinPath(addressed(value), withoutGiven))))
     }
 
     func pathWithoutCredentials(_ path: [UInt8]) -> [UInt8] {
         let login = loginWithoutScheme(path)
         let rest = login.map { Array(path[$0...]) } ?? path
         let shown = withoutGiven(withoutKeys(withoutLogins(rest)))
-        return (login == nil ? [] : mark) + withoutParameters(withoutQuery(shown))
+        return withoutRuns((login == nil ? [] : mark) + withoutParameters(withoutQuery(shown)))
     }
 
     private func withoutQuery(_ value: [UInt8]) -> [UInt8] {
@@ -235,13 +348,24 @@ public struct Withholder: Sendable, Hashable {
         return withoutParameters(value)
     }
 
-    /// Only where the fragment holds a parameter or is a key, since `#top` is
-    /// a place on a page.
+    /// What follows its `#` as `shownBehind` shows it.
     private func withoutParameters(_ value: [UInt8]) -> [UInt8] {
         guard let (address, fragment) = cut(value, "#") else { return value }
-        let read = standing(fragment)
-        guard read.contains(UInt8(ascii: "=")) || readsAsKey(read) else { return value }
-        return address + Array("#".utf8) + mark
+        return address + Array("#".utf8) + shownBehind(fragment)
+    }
+
+    /// What is shown of what follows the `?` or the `#` of an address: nothing
+    /// of it where it holds a parameter or is a key, since `#top` is a place on
+    /// a page. Where it opens as a path it is read as one: a page that is a
+    /// whole application writes its routes there, as `#/reset-token/<token>` or
+    /// `#!/reset-token/<token>`.
+    private func shownBehind(_ behind: [UInt8]) -> [UInt8] {
+        let read = standing(behind)
+        if read.contains(UInt8(ascii: "=")) || readsAsKey(read) || holdsARun(read) { return mark }
+        guard read.starts(with: "/".utf8) || read.starts(with: "!/".utf8) else { return behind }
+        // The `!` is no segment of the path.
+        let path = behind.starts(with: "!".utf8) ? 1 : 0
+        return Array(behind[..<path]) + withoutKeys(Array(behind[path...]))
     }
 
     /// The value with its logins and the keys of its paths withheld.
@@ -301,6 +425,13 @@ public struct Withholder: Sendable, Hashable {
                 announced = Announced()
                 return withheldPiece(name) + opener + given
             }
+            if announced.isSuspect, !isAKeyName(name) {
+                // It goes whole, and what it says of the next is what it says
+                // to every reading.
+                _ = withoutPieces(name, &announced)
+                announced.isSuspect = false
+                return withheldPiece(name) + opener + given
+            }
             return withoutPieces(name, &announced) + opener + given
         }
         return shown + path[ends...]
@@ -320,14 +451,19 @@ public struct Withholder: Sendable, Hashable {
             if isPassedOver(read) {
                 shown += piece
             } else {
-                let isKey =
-                    announced.isCredential && !isAKeyName(read)
+                let isNamed = !isAKeyName(read)
+                let isSure =
+                    announced.isCredential && isNamed
                     || readsAsKey(
                         announced.isOwned ? beforeACommit(read) : read, afterACommitWord: announced.isCommit)
                     || withoutTokens(read) != read
+                // Where only a strict reading withholds it, it says what it
+                // does without that reading.
+                let isKey = isSure || announced.isSuspect && isNamed || holdsARun(read)
                 announced = Announced(
-                    isCredential: !isKey && namesAKey(read), isCommit: !isKey && namesACommit(read),
-                    isOwned: !isKey)
+                    isCredential: !isSure && namesAKey(read),
+                    isSuspect: isStrict && !isKey && holdsACredentialWord(read),
+                    isCommit: !isSure && namesACommit(read), isOwned: !isSure)
                 shown += isKey ? withheldPiece(piece) : piece
             }
             guard let slash else { return shown }
@@ -377,10 +513,31 @@ public struct Withholder: Sendable, Hashable {
     }
 }
 
+/// How many letters and digits a strict reading takes for a key.
+private let shortestRun = 20
+
+/// `text` with each run of letters and digits that holds both as `marker`.
+private func withoutRunsIn(_ text: [UInt8], _ marker: [UInt8]) -> [UInt8] {
+    var shown: [UInt8] = []
+    var start = 0
+    for at in 0...text.count {
+        if at < text.count, isASCIIAlphanumeric(text[at]) { continue }
+        let run = text[start..<at]
+        let isKey = run.count >= shortestRun && run.contains(where: isDigit) && !run.allSatisfy(isDigit)
+        shown += isKey ? marker : Array(run)
+        if at < text.count { shown.append(text[at]) }
+        start = at + 1
+    }
+    return shown
+}
+
 /// What a segment of a path says of the next one.
 private struct Announced {
     /// That it is a credential.
     var isCredential = false
+    /// That a strict reading takes it for one, which is kept apart: what the
+    /// rules withhold without that reading, they withhold with it.
+    var isSuspect = false
     /// That forty hexadecimal digits in it are a commit's hash.
     var isCommit = false
     /// That it stands behind another that is shown, as a name behind its
@@ -402,6 +559,10 @@ private let opening = Array("eyJ".utf8)
 /// The fewest characters a token's header is written in.
 private let shortestHeader = 14
 
+/// The most words, each closed by `_` or `-`, a token may be glued behind:
+/// the `{0,3}` of `Withholder.jwt`.
+private let mostGlued = 3
+
 /// Whether base64url writes a byte.
 private func isWritten(_ byte: UInt8) -> Bool {
     isASCIIAlphanumeric(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_")
@@ -413,31 +574,55 @@ private func run(_ text: [UInt8], _ at: Int) -> Int { text[at...].firstIndex { !
 private func isDot(_ text: [UInt8], _ at: Int) -> Bool { at < text.count && text[at] == UInt8(ascii: ".") }
 
 /// Whether a token may begin at `at`: at the start, after a character
-/// base64url does not write, or after an escape whose last characters are its
-/// own.
+/// base64url does not write, after an escape whose last characters are its
+/// own, or behind a name glued to it.
 private func begins(_ text: [UInt8], _ at: Int) -> Bool {
     guard at > 0, isWritten(text[at - 1]) else { return true }
     let last = text[at - 1]
+    if last == UInt8(ascii: "_") || last == UInt8(ascii: "-") { return glued(text, at) }
     let escaped = at >= 2 && text[at - 2] == UInt8(ascii: "\\") && Array("nrt".utf8).contains(last)
     let encoded = at >= 3 && text[at - 3] == UInt8(ascii: "%") && isHex(text[at - 2]) && isHex(last)
-    return escaped || encoded
+    let jsonEscaped =
+        at >= 6 && text[at - 6] == UInt8(ascii: "\\") && text[at - 5] == UInt8(ascii: "u")
+        && text[(at - 4)..<at].allSatisfy(isHex)
+    return escaped || encoded || jsonEscaped
+}
+
+/// Whether what is glued in front of a token at `at`, back to where its run
+/// of base64url begins, is no more than `mostGlued` words, each closed by `_`
+/// or `-`. It looks no further back than the word past them.
+private func glued(_ text: [UInt8], _ at: Int) -> Bool {
+    var joints = 0
+    var back = at - 1
+    while back >= 0, isWritten(text[back]) {
+        if text[back] == UInt8(ascii: "_") || text[back] == UInt8(ascii: "-") {
+            joints += 1
+            if joints > mostGlued { return false }
+        }
+        back -= 1
+    }
+    return true
 }
 
 /// Where the first JWT in `text` from `from` on is: a header, and then the
 /// four parts of an encrypted token or the payload and signature of a signed
-/// one.
+/// one. Where a start that may begin one is no token, no later start in its
+/// run is either, as each reads to where the run ends: the run is passed
+/// over, and read once.
 private func tokenIn(_ text: [UInt8], from: Int) -> Range<Int>? {
     var from = from
     while let at = find(opening, in: text, from: from) {
-        if begins(text, at) {
-            let header = run(text, at)
-            if header - at >= shortestHeader, isDot(text, header),
-                let end = encrypted(text, header + 1) ?? signed(text, header + 1)
-            {
-                return at..<end
-            }
+        guard begins(text, at) else {
+            from = at + opening.count
+            continue
         }
-        from = at + 1
+        let header = run(text, at)
+        if header - at >= shortestHeader, isDot(text, header),
+            let end = encrypted(text, header + 1) ?? signed(text, header + 1)
+        {
+            return at..<end
+        }
+        from = header
     }
     return nil
 }

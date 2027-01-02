@@ -4,9 +4,9 @@ state = "reviewed"
 source = "f4dd71ad4d58d19c"
 
 [kind.encoding]
-message = "de tekst is geen UTF-8"
+message = "de tekst staat in geen codering waarin een feed wordt gelezen"
 state = "reviewed"
-source = "ca9d567d1a1af2ea"
+source = "b05bac3967cfd546"
 
 [kind.xml]
 message = "de XML is niet heel: {$fault}"
@@ -18,23 +18,8 @@ message = "de JSON is niet heel: {$fault}"
 state = "reviewed"
 source = "0dd43ccc26887bea"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "6a94150915c2220a"
-
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "reviewed"
-source = "01d405580c80a477"
-
 [kind.too_many]
-message = "de feed bevat meer dan {$limit :integer useGrouping=never} berichten"
+message = "de feed bevat meer dan {$most :integer useGrouping=never} berichten"
 state = "reviewed"
 source = "030e0214b8bc7d17"
 

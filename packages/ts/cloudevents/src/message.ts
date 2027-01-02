@@ -2,7 +2,7 @@
 // the structured and the batched mode, whose body is a document (CloudEvents' HTTP protocol
 // binding, section 3).
 
-import { lower, textOf, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, textOf, trimmed, utf8 } from '@nightworksio/lunarlight-shared';
 import { percentDecode, percentEncode } from '@nightworksio/lunarlight-encoding';
 import { type Headers, MediaType, headerValues } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';

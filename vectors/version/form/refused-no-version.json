@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-no-version",
+  "input": {
+    "form": "ls123",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "no_version" }
+}

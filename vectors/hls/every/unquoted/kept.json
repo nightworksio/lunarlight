@@ -1,0 +1,42 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/kept",
+  "input": {
+    "playlist": "#EXT-X-KEY:URI=key,IV=0x1\n#EXT-X-KEY:URI=\"open\n#EXT-X-KEY:URI=a\"b\n",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "key",
+          "reference": "key",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "\"open",
+          "reference": "open",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "a\"b",
+          "reference": "a\"b",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-KEY:URI=key,IV=0x1\n#EXT-X-KEY:URI=\"open\n#EXT-X-KEY:URI=a\"b\n"
+    }
+  }
+}

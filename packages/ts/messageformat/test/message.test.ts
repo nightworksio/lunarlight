@@ -1,10 +1,12 @@
 // What the vectors do not ask of a message: its API, its refusals, and the corners of reading it.
+import { Place } from '@nightworksio/lunarlight-lines';
 import { TagError } from '@nightworksio/lunarlight-locale';
 import { codes } from '@nightworksio/lunarlight-problem';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { source } from '../../tools/files.ts';
-import { item, whole } from '../src/chars.ts';
+import { item } from '../src/chars.ts';
 import { LOCALES } from '../src/data.ts';
 import { mistaken } from '../src/mf2.ts';
 import {
@@ -68,7 +70,7 @@ test('a message too long is unreadable', () => {
     expect(error.errors.map(({ kind, start, end }) => [kind, start, end])).toEqual([
         ['too_long', 0, Message.MOST_BYTES + 1],
     ]);
-    expect(error.message).toBe('the message is too long (at byte 0)');
+    expect(error.message).toBe('line 1: the message is too long');
 });
 
 test('the arguments are by name in order', () => {
@@ -137,11 +139,18 @@ test('MF1 styles are what they ask', () => {
             i: ['number'],
         },
     );
+    const formatter = new Formatter('nl', { isolate: false });
+    const styles = ['{d, date, short}', '{d, date, full}', '{d, time}', '{d, time, short}'];
+    expect(
+        styles.map((style) =>
+            formatter.format(Message.parse(style, 'mf1'), { d: '2026-01-02T15:04:06' }).toString(),
+        ),
+    ).toEqual(['02-01-2026', 'vrijdag 2 januari 2026', '15:04:06', '15:04']);
     const formatted = new Formatter('en').format(Message.parse('{d, date}', 'mf1'), { d: 0 });
     expect(formatted.errors().map(({ kind, start, end }) => [kind, start, end])).toEqual([
-        ['unsupported_operation', 0, 9],
+        ['bad_operand', 0, 9],
     ]);
-    expect(Formatter.localizes()).toBe(false);
+    expect(Formatter.localizes()).toBe(true);
 });
 
 test('MF1 text is quoted by apostrophes', () => {
@@ -165,7 +174,7 @@ test('MF1 refuses choice, and an offset of 100 or more', () => {
         kind: 'syntax_error',
         start: 4,
         end: 10,
-        message: 'plural or select, which replaced choice, should be here (at byte 4)',
+        message: 'line 1: plural or select, which replaced choice, should be here',
     });
     expect(unreadable('{n, plural, offset:100 other {x}}', 'mf1').kind).toBe('syntax_error');
     expect(unreadable('{n, plural, offset: other {x}}', 'mf1').kind).toBe('syntax_error');
@@ -212,17 +221,20 @@ test('each error explains itself as a problem', () => {
         too_many_calls: more,
     };
     for (const [kind, means] of Object.entries(kinds)) {
-        expect(said(new MessageError(kind as ErrorKind, 0, 1, 'name'))).toEqual([kind, ...means]);
+        expect(said(new MessageError(kind as ErrorKind, new Place(0, 1), 1, 'name'))).toEqual([
+            kind,
+            ...means,
+        ]);
     }
-    expect(new MessageError('syntax_error', 3, 4, 'name').toString()).toBe(
-        'a name should be here (at byte 3)',
+    expect(new MessageError('syntax_error', new Place(3, 1), 4, 'name').toString()).toBe(
+        'line 1: a name should be here',
     );
     const error = unreadable('{');
     expect(error.explain(CODES.BAD_MESSAGE).what).toBe('Something is wrong with the message.');
 });
 
 test('text is measured as Rust does', () => {
-    expect(whole('a\udc00')).toBe('a�');
+    expect(wellFormed('a\udc00')).toBe('a�');
     expect([item('ab', 1, 'z'), item('ab', 2, 'z'), item('ab', -1, 'z')]).toEqual(['b', 'z', 'z']);
 });
 

@@ -8,18 +8,12 @@ use lunarlight_files::{Below, Names, PARAMETER};
 use lunarlight_http::percent::decode_text;
 use lunarlight_moth::{Extract, Incoming, Refusal, Wiring};
 
-/// The most segments a path below a route has.
-pub(crate) const DEPTH: usize = 16;
+/// The name of the parameter that is the path below the route.
+const PATH: &str = "path";
 
-/// The name of the parameter that is the segment `at` of a path.
-fn segment(at: usize) -> String {
-    format!("s{at}")
-}
-
-/// The template of the paths `depth` segments below `prefix`.
-pub(crate) fn template(prefix: &str, depth: usize) -> String {
-    let segments = (1..=depth).map(|at| format!("/{{{}}}", segment(at)));
-    segments.fold(prefix.to_owned(), |template, segment| template + &segment)
+/// The template of every path below `prefix`.
+pub(crate) fn template(prefix: &str) -> String {
+    format!("{prefix}/{{+{PATH}}}")
 }
 
 /// What a request asks of the directory.
@@ -39,8 +33,8 @@ pub(crate) struct Asked {
 /// name every platform takes. One that decodes to more than one segment, or to
 /// none, names nothing.
 fn path(incoming: &Incoming) -> Option<Below> {
-    let values = (1..=DEPTH).map_while(|at| incoming.value(&segment(at)));
-    let names: Option<Vec<String>> = values.map(|value| decode_text(value).ok()).collect();
+    let segments = incoming.value(PATH)?.split('/');
+    let names: Option<Vec<String>> = segments.map(|segment| decode_text(segment).ok()).collect();
     let names = names?;
     let path = Below::with(&names.join("/"), Names::Everywhere).ok()?;
     (path.segments() == names).then_some(path)

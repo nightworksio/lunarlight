@@ -9,7 +9,8 @@ mod published {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_sigstore::{
-        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, TrustedRoot, Verified,
+        Artifact, Bundle, Check, Claim, Error, Expected, Kind, Rule, SubjectKind, TimeSource,
+        TrustedRoot, Verified,
     };
     use lunarlight_testkit::answered;
     use serde_json::{Value, json};
@@ -64,6 +65,7 @@ mod published {
             let verified = message(bundle.as_bytes()).unwrap();
             assert_eq!(verified.identity().issuer(), GOOGLE);
             assert_eq!(verified.identity().subject(), SERVICE);
+            assert_eq!(verified.identity().subject_kind(), SubjectKind::Address);
             assert_eq!(verified.times(), [at(signed)]);
         }
     }
@@ -219,6 +221,105 @@ mod published {
             let bundle = Bundle::from_json(&flipped(REKOR_V2, pointer)).unwrap();
             let refused = answered(check.statement(&RustCrypto::verifying(), &bundle, &artifact));
             assert_eq!(refused.unwrap().unwrap_err().reason(), kind, "{pointer}");
+        }
+    }
+
+    #[test]
+    fn who_signed_in_place_of_another_is_told_where_they_did_sign() {
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let refused = |expected: &Expected, bundle: &[u8]| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let check = Check::new(&root, expected, now());
+            let held = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+            held.unwrap().unwrap_err()
+        };
+        let right = expected(GOOGLE, SERVICE);
+        for (expected, kind) in [
+            (expected(ACTIONS, SERVICE), Kind::Issuer),
+            (expected(GOOGLE, "somebody@example.com"), Kind::Subject),
+            (
+                right.claiming(Claim::BuildTrigger, Rule::exactly("push")),
+                Kind::Claim,
+            ),
+        ] {
+            let error = refused(&expected, P256.as_bytes());
+            assert_eq!(error.reason(), kind);
+            let found = error.identity().unwrap();
+            assert_eq!((found.issuer(), found.subject()), (GOOGLE, SERVICE));
+            // Nothing is said of the claim asked after, rather than another.
+            assert_eq!(found.claim(Claim::BuildTrigger), None);
+            assert!(!error.to_string().contains(SERVICE));
+
+            // Their certificate beside a signature they never made names
+            // nobody, and the reason is the same.
+            let forged = flipped(P256, "/messageSignature/signature");
+            let error = refused(&expected, &forged);
+            assert_eq!(error.reason(), kind);
+            assert_eq!(error.identity(), None);
+        }
+    }
+
+    #[test]
+    fn who_attested_to_another_file_is_not_told() {
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let somebody = expected(GOOGLE, "somebody@example.com");
+        let check = Check::new(&root, &somebody, now());
+        let refused = |bundle: &[u8], artifact: &Artifact| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let held = answered(check.statement(&RustCrypto::verifying(), &bundle, artifact));
+            held.unwrap().unwrap_err()
+        };
+        let error = refused(REKOR_V2.as_bytes(), &Artifact::digested(FILE).unwrap());
+        assert_eq!(error.reason(), Kind::Subject);
+        assert_eq!(error.identity().unwrap().subject(), SERVICE);
+
+        let another = Artifact::of(b"another file");
+        let error = refused(REKOR_V2.as_bytes(), &another);
+        assert_eq!(error.reason(), Kind::Artifact);
+        assert_eq!(error.identity(), None);
+        assert_eq!(error.to_string(), "what was signed is of another artifact");
+    }
+
+    #[test]
+    fn a_check_holds_in_a_constant_what_counts() {
+        const SOURCES: &[TimeSource] = &[TimeSource::Authority];
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let expected = expected(GOOGLE, SERVICE);
+        let check = Check::new(&root, &expected, now()).timed_by(SOURCES);
+        let bundle = Bundle::from_json(P256.as_bytes()).unwrap();
+        let refused = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+        assert_eq!(refused.unwrap().unwrap_err().reason(), Kind::NoTime);
+    }
+
+    #[test]
+    fn where_the_log_alone_says_when_each_entry_says_it() {
+        const ENTRIES: &str = "/verificationMaterial/tlogEntries";
+        let root = TrustedRoot::from_json(PUBLIC.as_bytes()).unwrap();
+        let expected = expected(GOOGLE, SERVICE);
+        let check = Check::new(&root, &expected, now());
+        let times = |check: Check<'_>, bundle: &[u8]| {
+            let bundle = Bundle::from_json(bundle).unwrap();
+            let held = answered(check.message(&RustCrypto::verifying(), &bundle, ARTIFACT));
+            held.unwrap()
+                .map(|verified| verified.times().to_vec())
+                .map_err(|error| error.reason())
+        };
+        let log = check.timed_by(&[TimeSource::Log]);
+        let said = vec![at("2026-05-26T14:22:01Z")];
+        assert_eq!(times(log, P256.as_bytes()), Ok(said.clone()));
+        for silent_first in [true, false] {
+            let bundle = changed(P256, ENTRIES, |held| {
+                let entry = held[0].clone();
+                let mut silent = entry.clone();
+                silent.as_object_mut().unwrap().remove("inclusionPromise");
+                if silent_first {
+                    json!([silent, entry])
+                } else {
+                    json!([entry, silent])
+                }
+            });
+            assert_eq!(times(check, &bundle), Ok(said.clone()));
+            assert_eq!(times(log, &bundle), Err(Kind::NoTime));
         }
     }
 

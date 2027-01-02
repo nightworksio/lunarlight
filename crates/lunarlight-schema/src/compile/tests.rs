@@ -87,7 +87,7 @@ fn a_pattern_is_refused_where_it_is_not_taken_or_too_large() {
         )
     );
     let limits = Limits::new().pattern(1);
-    let error = Schema::read_all("", &[("", r#"{"pattern": "abcd"}"#)], &limits).unwrap_err();
+    let error = Schema::read_all("", &[("", r#"{"pattern": "abcd"}"#)], limits).unwrap_err();
     assert_eq!(
         said(&error),
         ("too_large", Some(""), "/pattern", Some("pattern"))
@@ -134,26 +134,44 @@ fn a_schema_that_reaches_itself_through_the_value_is_no_cycle() {
 
 #[test]
 fn the_entry_is_one_of_the_documents() {
-    let error = Schema::read_all("missing.json", &[("a.json", "{}")], &Limits::new()).unwrap_err();
+    let error = Schema::read_all("missing.json", &[("a.json", "{}")], Limits::new()).unwrap_err();
     assert_eq!(said(&error), ("remote", Some("missing.json"), "", None));
 }
 
 #[test]
 fn more_documents_than_the_limits_take_are_refused_at_the_first_past_them() {
     let limits = Limits::new().documents(1);
-    let error = Schema::read_all("a", &[("a", "{}"), ("b", "{}")], &limits).unwrap_err();
+    let error = Schema::read_all("a", &[("a", "{}"), ("b", "{}")], limits).unwrap_err();
     assert_eq!(said(&error), ("too_large", Some("b"), "", None));
 }
 
 #[test]
-fn a_document_that_is_not_json_is_named_with_the_byte() {
-    let error = Schema::read_all("a", &[("a", "{}"), ("b", "{,")], &Limits::new()).unwrap_err();
-    assert_eq!(error.kind(), "json");
+fn a_document_that_is_not_json_is_named_with_its_line_and_byte() {
+    let error = Schema::read_all("a", &[("a", "{}"), ("b", "{\n,")], Limits::new()).unwrap_err();
+    assert_eq!(error.kind(), "unexpected");
     assert_eq!(error.document(), Some("b"));
-    assert!(error.offset().is_some());
+    assert_eq!((error.line(), error.offset()), (Some(2), Some(2)));
     let deep = Limits::new().depth(1);
-    let error = Schema::read_all("a", &[("a", r#"{"items": {}}"#)], &deep).unwrap_err();
-    assert_eq!(error.kind(), "json");
+    let error = Schema::read_all("a", &[("a", r#"{"items": {}}"#)], deep).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.offset()),
+        (
+            Kind::TooDeep {
+                what: Bound::Depth,
+                most: 1
+            },
+            Some(10)
+        )
+    );
+    let long = Limits::new().bytes(1);
+    let error = Schema::read_all("a", &[("a", "{}")], long).unwrap_err();
+    assert_eq!(
+        error.reason(),
+        Kind::TooLarge {
+            what: Bound::Bytes,
+            most: 1
+        }
+    );
 }
 
 #[test]

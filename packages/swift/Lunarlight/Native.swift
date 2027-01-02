@@ -84,8 +84,8 @@ package func wipe(_ bytes: inout [UInt8]) {
 }
 
 /// A secret as it crosses: its value and its name in UTF-8, and when it
-/// expires in milliseconds since the Unix epoch, as the library's own handle
-/// made for the call and never as text in a request.
+/// expires in whole milliseconds since the Unix epoch, as the library's own
+/// handle made for the call and never as text in a request.
 ///
 /// Its value lies in memory of its own, which 0 is written over as it is let
 /// go of.
@@ -111,10 +111,10 @@ package final class Credential: Redacting {
 
     fileprivate let value: UnsafeMutableBufferPointer<UInt8>
     fileprivate let name: [UInt8]?
-    fileprivate let expires: Double?
+    fileprivate let expires: Int64?
     fileprivate let binding: Binding?
 
-    package init(value: String.UTF8View, name: [UInt8]?, expires: Double?, binding: Binding?) {
+    package init(value: String.UTF8View, name: [UInt8]?, expires: Int64?, binding: Binding?) {
         // One byte more than there are, so an empty value has an address too.
         let held = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: value.count + 1)
         held.initialize(repeating: 0)
@@ -133,9 +133,10 @@ package final class Credential: Redacting {
     package var description: String { "Credential" }
 }
 
-/// A text that may be left out, lent as a pointer that is null where it is.
-package struct Lent {
-    package let start: UnsafePointer<UInt8>?
+/// A text or a list, lent as a pointer and a count: the pointer is null
+/// where a text is left out, and where a list is empty.
+package struct Lent<Element> {
+    package let start: UnsafePointer<Element>?
     package let count: Int
 }
 
@@ -162,6 +163,8 @@ package final class Frame {
     package var byte: UInt8 = 0
     /// Where a call writes a count.
     package var count = 0
+    /// Where a call writes an instant, in milliseconds since the Unix epoch.
+    package var milliseconds: Int64 = 0
 
     private var lent: [Handle] = []
     private var secrets: [OpaquePointer?] = []
@@ -210,7 +213,7 @@ package final class Frame {
 
     /// `bytes`, where there are any to lend: one that is empty is a text all
     /// the same, and its pointer is not null.
-    package func lend(optional bytes: [UInt8]?) -> Lent {
+    package func lend(optional bytes: [UInt8]?) -> Lent<UInt8> {
         guard let bytes else { return Lent(start: nil, count: 0) }
         let start = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count + 1)
         start.initialize(repeating: 0, count: bytes.count + 1)
@@ -220,7 +223,7 @@ package final class Frame {
     }
 
     /// The same, of a text.
-    package func lend(optional text: String?) -> Lent { lend(optional: text.map { Array($0.utf8) }) }
+    package func lend(optional text: String?) -> Lent<UInt8> { lend(optional: text.map { Array($0.utf8) }) }
 
     /// `credential` as a handle of the library's, freed when the operation
     /// ends.
@@ -247,21 +250,21 @@ package final class Frame {
         }
         guard let expires = credential.expires else { return made }
         var timed: OpaquePointer?
-        try done(lunarlight_secret_with_expires(made, expires, &timed, &failure))
+        try done(lunarlight_secret_with_expires_ms(made, expires, &timed, &failure))
         secrets.append(timed)
         return timed
     }
 
     /// `credentials` as the list a request names each by its place in.
-    package func lend(_ credentials: [Credential]) throws -> LunarlightSecrets {
-        guard !credentials.isEmpty else { return LunarlightSecrets() }
+    package func lend(_ credentials: [Credential]) throws -> Lent<OpaquePointer?> {
+        guard !credentials.isEmpty else { return Lent(start: nil, count: 0) }
         let list = UnsafeMutablePointer<OpaquePointer?>.allocate(capacity: credentials.count)
         list.initialize(repeating: nil, count: credentials.count)
         lists.append(list)
         for (place, credential) in credentials.enumerated() {
             list[place] = try lend(credential)
         }
-        return LunarlightSecrets(ptr: list, len: credentials.count)
+        return Lent(start: list, count: credentials.count)
     }
 
     // MARK: What a call came to

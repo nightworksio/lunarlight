@@ -7,7 +7,8 @@
 // `Tokens` for a token where the one it holds is near its end, and writes it on each request to
 // the API, each forge's own way.
 //
-// A `Fixed` token is the simple case: lent once, ending never.
+// A `Fixed` token is the simple case: lent once, ending never. A GitHub App's is an
+// `InstallationTokens`, which makes each by the app's private key.
 
 import {
     Base,
@@ -22,6 +23,7 @@ import {
     replacing,
     unsendable,
 } from '@nightworksio/lunarlight-http';
+import { Asking } from '@nightworksio/lunarlight-shared';
 
 import type { Api } from './api.ts';
 import type { InstallationToken } from './app.ts';
@@ -110,7 +112,14 @@ interface Held {
     readonly job: boolean;
     readonly credential: Credential;
     readonly ends: Moment | undefined;
+    /** Whether it was asked for because the forge refused the one before. */
+    readonly instead: boolean;
+    /** Whether the forge took it once. */
+    taken: boolean;
 }
+
+/** The status a forge refuses a token with. */
+const UNAUTHORIZED = 401;
 
 /** The whole seconds since 1970 that `moment` is. */
 function secondsOf(moment: Moment): number {
@@ -125,8 +134,26 @@ function secondsOf(moment: Moment): number {
  * credential of its own; any other is sent as it is. So a request made with a token of its own, as
  * the revocation of an installation token is made with the token it revokes, keeps it, and no
  * request carries two. A request with the token written on it is checked as `run` checks one before
- * it is handed on, so a token bound to other hosts is sent nowhere. Two requests sent together as a token nears its end may each ask for a new one; the one
- * asked last is kept. Its JSON shows no token.
+ * it is handed on, so a token bound to other hosts is sent nowhere.
+ *
+ * The source is asked once however many requests need a token at once: each waits for what it is
+ * answered, a refusal too.
+ *
+ * A forge may refuse a token before it was to end, as it does one revoked, with `401`. So a request
+ * answered so asks the source for a new token and is sent once more with it, a write too, and never
+ * a third time: what it is answered then is its answer.
+ *
+ * That a write refused so did nothing is taken from what `401` means: the request was not applied, as
+ * it lacks credentials that are good (RFC 9110, section 15.5.2). It is not something a forge says of
+ * each answer, and a proxy in between could answer `401` of its own once the forge did what was
+ * asked. Behind one that does, a write may be made twice.
+ *
+ * Where the
+ * source lends the same token again, or none, the first answer is. A token asked for so and refused
+ * itself, before the forge took it once, is not asked for again: the refusal is not of the token,
+ * and a source that makes one each time would make them without end.
+ *
+ * Its JSON shows no token.
  */
 export class Renewing {
     readonly #send: Send;
@@ -136,6 +163,8 @@ export class Renewing {
     readonly #origin: string;
     readonly #before: number;
     #held: Held | undefined;
+    /** What the source is being asked, where it is. */
+    readonly #asking = new Asking<Held>();
 
     private constructor(
         forge: Forge,
@@ -172,8 +201,8 @@ export class Renewing {
     }
 
     /**
-     * Forgets the token it holds, so the next request asks for a new one: for a caller whose token
-     * the forge refused before it was to end, as it does one revoked.
+     * Forgets the token it holds, so the next request asks for a new one: for a caller that revoked
+     * it itself.
      */
     forget(): void {
         this.#held = undefined;
@@ -191,12 +220,16 @@ export class Renewing {
         if (!this.#reaches(request)) {
             return this.#send(request, sending);
         }
-        const sent = await this.#authorized(request);
-        const fault = unsendable(sent);
-        if (fault !== undefined) {
-            throw fault;
+        const held = await this.#lent().catch((error: unknown): never => {
+            const said = `no token was lent for it: ${String(error)}`;
+            throw new HttpError('unconnected', request.url, said);
+        });
+        const response = await this.#sent(request, held, sending);
+        if (response.status !== UNAUTHORIZED) {
+            return response;
         }
-        return this.#send(sent, sending);
+        const another = await this.#instead(held);
+        return another === undefined ? response : this.#sent(request, another, sending);
     };
 
     /** Its forge, its origin and how long before a token ends it asks for a new one. */
@@ -223,27 +256,66 @@ export class Renewing {
         return !own && originOf(request.url.expose()) === this.#origin;
     }
 
-    /** `request` with the token written on it: the one held, or a new one where that is near its end. */
-    async #authorized(request: HttpRequest): Promise<HttpRequest> {
-        let held = this.#fresh();
-        if (held === undefined) {
-            const refused = (error: unknown): HttpError =>
-                new HttpError(
-                    'unconnected',
-                    request.url,
-                    `no token was lent for it: ${String(error)}`,
-                );
-            let lent: Lent;
-            let credential: Credential;
-            try {
-                lent = await this.#tokens.token();
-                credential = Credential.of(lent.token().secret);
-            } catch (error) {
-                throw refused(error);
-            }
-            held = { job: lent.token().job, credential, ends: lent.ends() };
-            this.#held = held;
+    /** What `request` is answered with `held` written on it, and whether the forge took that. */
+    async #sent(request: HttpRequest, held: Held, sending?: Sending): Promise<HttpResponse> {
+        const sent = this.#written(request, held);
+        const fault = unsendable(sent);
+        if (fault !== undefined) {
+            throw fault;
         }
+        const response = await this.#send(sent, sending);
+        held.taken ||= response.status !== UNAUTHORIZED;
+        return response;
+    }
+
+    /**
+     * The token a request is sent with: the one held, or a new one where that is near its end, there
+     * is none, or it is `refused`, the one the forge refused.
+     */
+    async #lent(refused?: Held): Promise<Held> {
+        for (;;) {
+            const held = this.#fresh();
+            if (held !== undefined && held !== refused) {
+                return held;
+            }
+            if (!this.#asking.under) {
+                return this.#asking.begin(() => this.#asked(refused !== undefined));
+            }
+            const lent = await this.#asking.ended();
+            if (lent !== undefined) {
+                return lent.value;
+            }
+        }
+    }
+
+    /** What the source lends, held from then on; where it lends none, none is. */
+    async #asked(instead: boolean): Promise<Held> {
+        this.#held = undefined;
+        const lent = await this.#tokens.token();
+        const { job, secret } = lent.token();
+        const credential = Credential.of(secret);
+        const held = { job, credential, ends: lent.ends(), instead, taken: false };
+        this.#held = held;
+        return held;
+    }
+
+    /**
+     * The token to send a request once more with, where the forge refused it with `held`: another
+     * than that, or nothing where there is none.
+     */
+    async #instead(held: Held): Promise<Held | undefined> {
+        if (held.instead && !held.taken) {
+            return undefined;
+        }
+        const another = await this.#lent(held).catch(() => undefined);
+        const same =
+            another?.job === held.job &&
+            another.credential.secret().sameAs(held.credential.secret());
+        return same ? undefined : another;
+    }
+
+    /** `request` with the token `held` written on it, as its forge takes one. */
+    #written(request: HttpRequest, held: Held): HttpRequest {
         const { job, credential } = held;
         if (job && this.#forge === 'gitlab') {
             return replacing(request, 'JOB-TOKEN', credential.value());

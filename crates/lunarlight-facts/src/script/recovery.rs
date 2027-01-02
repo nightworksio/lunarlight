@@ -11,9 +11,7 @@ use oxc_span::SourceType;
 
 use super::Reader;
 use crate::Error;
-
-/// How many steps an error is followed in. Each one reads what is in it again.
-const FOLLOWED: usize = 8;
+use crate::place::MOST_FOLLOWED;
 
 /// What closes something.
 const CLOSING: [char; 3] = ['}', ')', ']'];
@@ -23,7 +21,7 @@ impl Reader<'_, '_> {
     pub(super) fn script(&mut self, bytes: Range<usize>, kind: SourceType) {
         let (mut errors, read) = self.part(bytes.clone(), kind);
         if !read {
-            let found = self.parts(&bytes, kind, FOLLOWED);
+            let found = self.parts(&bytes, kind, MOST_FOLLOWED);
             // The parts say better what is wrong, unless each is right.
             if !found.is_empty() {
                 errors = found;

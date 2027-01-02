@@ -1,7 +1,7 @@
 // The keys of a PKCS#12 bundle derived from its password: RFC 7292's own derivation, which its MAC
 // and its first ciphers are keyed by, and RFC 8018's PBKDF2, which is WebCrypto's.
 
-import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-shared';
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 
 import { withBytes } from '../wiping.ts';

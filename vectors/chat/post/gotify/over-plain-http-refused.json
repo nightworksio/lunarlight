@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/gotify/over-plain-http-refused",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "http://gotify.lan:8080",
+      "token": "AbCdEf.123",
+      "priority": 8
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** of [main](https://ci.example/main) passed.",
+      "link": "https://ci.example/run/1"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

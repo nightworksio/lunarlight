@@ -10,6 +10,7 @@ import {
     type Failure,
     Limits,
     type Model,
+    type Preset,
     Schema,
     SchemaError,
     type Shape,
@@ -22,9 +23,9 @@ export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
         case 'suite':
-            return list(fields(rest, ['cases'])['cases']).map((one) => suite(fields(one)));
+            return suite(rest);
         case 'read':
-            read(fields(rest, ['documents', 'entry', 'limits']));
+            read(fields(rest, ['documents', 'entry', 'limits', 'secret']));
             return null;
         case 'check': {
             const { value, formats, ...reading } = fields(rest, [
@@ -67,11 +68,11 @@ export function answer(input: Fields): unknown {
             );
         }
         case 'model':
-            return written(read(fields(rest, ['documents', 'entry', 'limits'])).model());
+            return written(read(fields(rest, ['documents', 'entry', 'limits', 'secret'])).model());
         case 'compare': {
-            const { before, after } = fields(rest, ['before', 'after']);
-            const was = read({ documents: before }).model();
-            const now = read({ documents: after }).model();
+            const { before, after, secret } = fields(rest, ['before', 'after', 'secret']);
+            const was = read({ documents: before, secret }).model();
+            const now = read({ documents: after, secret }).model();
             return compare(was, now).map((change) => ({
                 at: change.at,
                 what: change.what,
@@ -97,36 +98,39 @@ function failed(failure: Failure): Readonly<Record<string, unknown>> {
 /**
  * The places a refusal names beside its kind, each that is not empty: no `document` where it is
  * about the value checked or the document named `""`, no `at` where it is about a document's own
- * value, and no `keyword` where it is about a whole schema.
+ * value, and no `keyword` where it is about a whole schema; the `line` and `offset` of a text the
+ * json package refuses; and `what` limit was passed, but for the work, and its `limit`.
  */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (!(error instanceof SchemaError)) {
         return {};
     }
-    const named: [string, string | undefined][] = [
+    const named: [string, string | number | undefined][] = [
         ['document', error.document],
         ['at', error.at],
         ['keyword', error.keyword],
+        ['line', error.line],
+        ['offset', error.offset],
+        ['what', error.what],
+        ['most', error.most],
     ];
     return Object.fromEntries(named.filter(([, place]) => place !== undefined && place !== ''));
 }
 
-/** A refusal as a vector writes one within its answer. */
-function refused(error: unknown): unknown {
-    if (error instanceof SchemaError) {
-        return { error: error.kind, ...places(error) };
-    }
-    throw error;
-}
-
 /** The schema `input` names, read. */
 function read(input: Fields): Schema {
-    const { documents, entry, limits } = fields(input, ['documents', 'entry', 'limits']);
+    const { documents, entry, limits, secret } = fields(input, [
+        'documents',
+        'entry',
+        'limits',
+        'secret',
+    ]);
     const given = list(documents).map((pair): readonly [string, string] => {
         const [name, said] = list(pair);
         return [text(name), text(said)];
     });
-    return Schema.readAll(optional(entry) ?? given[0]?.[0] ?? '', given, limitsOf(limits));
+    const first = optional(entry) ?? given[0]?.[0] ?? '';
+    return Schema.readAll(first, given, limitsOf(limits), optional(secret));
 }
 
 /** The defaults, with what `given` sets set. */
@@ -173,8 +177,8 @@ function limitsOf(given: unknown): Limits {
 }
 
 /**
- * One case of a file of the suite, answered: its schema's refusal, or whether each test is valid,
- * checked with formats asserted where the case says so.
+ * A case of the suite, answered: whether each test is valid, checked with formats asserted where
+ * the case says so. Its schema's refusal, or a test's, is thrown.
  */
 function suite(one: Fields): unknown {
     const { schema, external, formats, tests } = fields(one, [
@@ -189,25 +193,12 @@ function suite(one: Fields): unknown {
         const [uri, said] = list(pair);
         documents.push([text(uri), text(said)]);
     }
-    let checking: Schema;
-    try {
-        checking = Schema.readAll('', documents);
-    } catch (error) {
-        return refused(error);
-    }
-    if (formats === true) {
-        checking = assertingFormats(checking);
-    }
-    return {
-        valid: list(tests).map((test) => {
-            const { data } = fields(test, ['description', 'data']);
-            try {
-                return checking.check(text(data)) === undefined;
-            } catch (error) {
-                return refused(error);
-            }
-        }),
-    };
+    const read = Schema.readAll('', documents);
+    const checking = formats === true ? assertingFormats(read) : read;
+    return list(tests).map((test) => {
+        const { data } = fields(test, ['description', 'data']);
+        return checking.check(text(data)) === undefined;
+    });
 }
 
 /** A model as a vector writes it. */
@@ -242,6 +233,8 @@ function typeOf(type: Type): unknown {
             return { map: typeOf(type.value) };
         case 'nullable':
             return { nullable: typeOf(type.inner) };
+        case 'secret':
+            return { secret: typeOf(type.inner) };
         case 'named':
             return { named: type.name };
         case 'inline':
@@ -284,6 +277,11 @@ function shapeOf(shape: Shape): unknown {
     }
 }
 
+/** A default as a vector writes it: a constant under `constant`, and any other by its kind. */
+function presetOf(preset: Preset): unknown {
+    return preset.kind === 'constant' ? { constant: constantOf(preset.value) } : preset.kind;
+}
+
 function structure(fields: Struct): unknown {
     const { rest } = fields;
     return {
@@ -292,6 +290,7 @@ function structure(fields: Struct): unknown {
             type: typeOf(field.type),
             required: field.required,
             doc: field.doc ?? null,
+            ...(field.preset === undefined ? {} : { default: presetOf(field.preset) }),
         })),
         rest: rest.kind === 'typed' ? { typed: typeOf(rest.type) } : rest.kind,
     };

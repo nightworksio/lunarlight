@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_http::base::has_login;
-use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_http::{Headers, UnansweredKind, UnconnectedKind};
 use lunarlight_named::{Budget, nearest};
 use serde_json::{Map, Value};
 
@@ -22,7 +22,7 @@ pub enum ReadError {
     /// It is longer than its [`Limits`] let a file be.
     TooLong {
         /// The most bytes the limits let a file have.
-        limit: usize,
+        most: usize,
     },
     /// It is not JSON.
     NotJson,
@@ -71,7 +71,7 @@ impl ReadError {
 impl ReadError {
     pub(crate) fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
-            Self::TooLong { limit } => messages::read_too_long(*limit),
+            Self::TooLong { most } => messages::read_too_long(*most),
             Self::NotJson => messages::read_not_json(),
             Self::Version { found: Some(found) } => messages::read_version(*found, VERSION),
             Self::Version { found: None } => messages::read_no_version(VERSION),
@@ -310,7 +310,7 @@ impl Cassette {
     pub fn from_json(json: &str, limits: Limits) -> Result<Self, ReadError> {
         if json.len() > limits.most_bytes() {
             return Err(ReadError::TooLong {
-                limit: limits.most_bytes(),
+                most: limits.most_bytes(),
             });
         }
         let value: Value = serde_json::from_str(json).or(Err(ReadError::NotJson))?;
@@ -336,7 +336,7 @@ impl Cassette {
 /// whole seconds in UTC, from a year of four digits. A year before the
 /// first is written back with a sign and six digits, as it was read, so
 /// the year's first character is asked for apart.
-fn time(text: &str) -> Option<Timestamp> {
+pub(crate) fn time(text: &str) -> Option<Timestamp> {
     let time: Timestamp = text.parse().ok()?;
     let digit = text
         .bytes()
@@ -359,8 +359,11 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
         })?),
         _ => return at.wrong(Wanted::Answer),
     };
+    let unconnected = at
+        .optional("unconnected")?
+        .and_then(|why| unmade(why.value));
     let (headers, body) = message(&request)?;
-    Ok(Exchange {
+    let mut exchange = Exchange {
         request: Asked {
             method: request.field("method")?.text(Wanted::Method, method)?,
             url: request
@@ -370,11 +373,23 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
             body,
         },
         answer,
+        unconnected,
         latency_ms: at
             .optional("latency_ms")?
             .map(|latency| latency.number(Wanted::Milliseconds))
             .transpose()?,
-    })
+    };
+    // Beside any other answer it says nothing.
+    exchange.unconnected = exchange.why();
+    Ok(exchange)
+}
+
+/// Why no connection was made, where `said` names a reason this knows. The
+/// format gains reasons as `lunarlight-http` does, and a reader that refused
+/// one it does not know would refuse a file of its own version, so such a
+/// one is passed over as a field it does not know is.
+fn unmade(said: &Value) -> Option<UnconnectedKind> {
+    UnconnectedKind::named(said.as_str()?)
 }
 
 fn answered(response: &At<'_>) -> Result<Answered, ReadError> {

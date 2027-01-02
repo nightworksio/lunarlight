@@ -180,8 +180,8 @@ impl Revocation {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`](crate::Reason::Busy) for `429` and `503`, after
-    /// which the token is still to be taken as valid and its revocation
+    /// [`Reason::RateLimited`](crate::Reason::RateLimited) for `429` and
+    /// [`Reason::Busy`](crate::Reason::Busy) for `503`, after which the token is still to be taken as valid and its revocation
     /// asked again (section 2.2.1); and
     /// [`Reason::Refused`](crate::Reason::Refused) for any other status
     /// that is no success, named by its code, such as

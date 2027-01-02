@@ -179,7 +179,7 @@ fn a_refusal_and_a_wait_are_read_as_the_service_said_them() {
     let error = Token::read(limited).unwrap_err();
     assert_eq!(
         (error.reason(), error.retry_after()),
-        (Reason::Busy, Some(Duration::from_secs(7)))
+        (Reason::RateLimited, Some(Duration::from_secs(7)))
     );
     let dropped = Response {
         body: None,

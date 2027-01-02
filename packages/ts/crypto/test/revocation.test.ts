@@ -1,4 +1,4 @@
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import {
@@ -175,7 +175,9 @@ test('a list is read up to its most bytes, and is a copy of them', () => {
     const most = filled(x509.MOST_LIST_BYTES);
     expect(most).toHaveLength(x509.MOST_LIST_BYTES);
     expect(RevocationList.read(most).size).toBe(0);
-    expect(() => RevocationList.read(filled(x509.MOST_LIST_BYTES + 1))).toThrow();
+    expect(() => RevocationList.read(filled(x509.MOST_LIST_BYTES + 1))).toThrow(
+        expect.objectContaining({ kind: 'unreadable_list' }),
+    );
 });
 
 test('a chain holds where a list of each issuer takes none of it back', async () => {
@@ -252,7 +254,9 @@ test('a check keeps its lists when it is made into another', async () => {
             kind: 'revocation_unknown',
         });
     }
-    const late = new Check([ROOT], new Date('2036-01-01T00:00:00Z')).ignoringTheKeysDates();
+    const late = new Check([ROOT], new Date('2036-01-01T00:00:00Z'))
+        .ignoringTheKeysDates()
+        .ignoringTheRootsDates();
     const leaf = Certificate.read(certificate('own', key(3), 'Root', key(1)));
     await expect(late.against([]).verify(verify, [leaf])).rejects.toMatchObject({
         kind: 'revocation_unknown',

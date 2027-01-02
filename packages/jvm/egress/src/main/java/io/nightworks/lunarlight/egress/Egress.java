@@ -3,7 +3,6 @@ package io.nightworks.lunarlight.egress;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -29,7 +28,7 @@ public final class Egress implements AutoCloseable {
     public Egress(Policy policy) {
         Given.here(policy, "policy");
         kept =
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_egress_new")
                                         .json(policy.written())
@@ -42,7 +41,8 @@ public final class Egress implements AutoCloseable {
      * carries an IPv4 one is judged by the IPv4 one.
      */
     public static List<String> internalRanges() {
-        return Json.texts(FullEngine.run(frame -> frame.call("lunarlight_egress_ranges").read()));
+        return Json.texts(PackageEngine.ENGINE.run(
+                frame -> frame.call("lunarlight_egress_ranges").read()));
     }
 
     /**
@@ -50,8 +50,8 @@ public final class Egress implements AutoCloseable {
      *
      * @throws LunarlightException of a kind such as {@code internal} where it does not, with what
      *     the resolver threw as its cause where a name could not be looked up; and of kind {@code
-     *     misdirected} where it would take a secret to a host the secret is not bound to, with the
-     *     {@code reason}, the {@code secret}'s name and the {@code host}
+     *     misdirected} where it would take a secret to a host the secret is not bound to, which
+     *     {@link io.nightworks.lunarlight.secret.Misdirected#of} reads
      */
     public Passed dialing(Dial dial, Resolver resolver) {
         Given.here(dial, "dial");
@@ -63,7 +63,7 @@ public final class Egress implements AutoCloseable {
                                 frame.call("lunarlight_egress_dialing")
                                         .handle(kept.in(frame))
                                         .json(dial.written())
-                                        .pointers(lent.handles(frame)),
+                                        .numbers(lent.handles(frame)),
                         resolver));
     }
 
@@ -79,7 +79,7 @@ public final class Egress implements AutoCloseable {
                                 frame.call("lunarlight_egress_opening")
                                         .handle(kept.in(frame))
                                         .text(written)
-                                        .pointers(lent.handles(frame)),
+                                        .numbers(lent.handles(frame)),
                         resolver),
                 lent);
     }
@@ -89,7 +89,7 @@ public final class Egress implements AutoCloseable {
         List<IOException> failed = new ArrayList<>();
         try {
             String passed =
-                    FullEngine.run(
+                    PackageEngine.ENGINE.run(
                             frame ->
                                     call.apply(frame)
                                             .asking(asked -> answered(asked, resolver, failed)));

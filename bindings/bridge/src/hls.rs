@@ -18,8 +18,8 @@
 //! A playlist is read as `{ "kind", "version", "tags", "addresses",
 //! "skipped", "variables" }`, whose members are:
 //!
-//! - `kind`, `media` or `multivariant`, and `version`, the digits of its
-//!   `EXT-X-VERSION` or `null`;
+//! - `kind`, `media`, `multivariant` or `either` where no line decides, and
+//!   `version`, the digits of its `EXT-X-VERSION` or `null`;
 //! - each tag, `{ "line", "name", "value", "attributes" }`, its value as it
 //!   is written or `null`, and its attributes as `[name, value]`, each value
 //!   with its variables replaced, and its quotes where it is quoted;
@@ -31,6 +31,11 @@
 //! - each line that was skipped, `{ "line", "reason" }`;
 //! - each variable it defines, as `[name, value]`.
 //!
+//! Every address a player might find, in a text that need not be a playlist,
+//! is read as the list of them, each of the shape above. One that is the
+//! whole value of a tag is of the role `attribute`, with its `tag` and no
+//! `attribute`; and one with no quotes around it is replaced by one in them.
+//!
 //! The addresses are the playlist's own words, resolved, so a signed one is
 //! answered with its signature: a host logs none of them.
 //!
@@ -39,7 +44,7 @@
 //! in its detail, and nothing of the playlist.
 
 use lunarlight_encoding::encode_hex;
-use lunarlight_hls::{Error, Limits, Options, Playlist, Value as Typed, Variables};
+use lunarlight_hls::{Address, Error, Limits, Options, Playlist, Value as Typed, Variables};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -105,28 +110,80 @@ pub fn rewrite(
     secrets: &[&Secret],
 ) -> Result<String, Failure> {
     let options = self::options(options, secrets)?;
+    let new = replacing(replace, secrets)?;
+    let playlist = lunarlight_hls::read(bytes, &options).map_err(|refused| unread(&refused))?;
+    let mut new = one_each(new, playlist.addresses())?;
+    playlist
+        .rewrite(|_| new.next().flatten())
+        .map_err(|refused| unread(&refused))
+}
+
+/// Every address a player might find in `bytes`, whether or not they are a
+/// playlist, found with what `options` writes, as a JSON list of addresses
+/// of the shape above.
+///
+/// # Errors
+///
+/// As [`read`], of the reader's kinds only for what bounds the work, and for
+/// bytes that are not UTF-8.
+pub fn every(bytes: &[u8], options: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+    let options = self::options(options, secrets)?;
+    let every = lunarlight_hls::read_every(bytes, &options).map_err(|refused| unread(&refused))?;
+    let addresses = every.addresses().iter();
+    let shown = addresses.map(|address| found(address, every.text()));
+    Ok(written(&Value::Array(shown.collect())))
+}
+
+/// The same text written again with the addresses [`every`] answers
+/// replaced, `replace` a list as [`rewrite`] takes one.
+///
+/// # Errors
+///
+/// As [`every`] and [`rewrite`].
+pub fn rewrite_every(
+    bytes: &[u8],
+    options: &str,
+    replace: &str,
+    secrets: &[&Secret],
+) -> Result<String, Failure> {
+    let options = self::options(options, secrets)?;
+    let new = replacing(replace, secrets)?;
+    let every = lunarlight_hls::read_every(bytes, &options).map_err(|refused| unread(&refused))?;
+    let mut new = one_each(new, every.addresses())?;
+    every
+        .rewrite(|_| new.next().flatten())
+        .map_err(|refused| unread(&refused))
+}
+
+/// The new addresses `replace` writes, none for each that is kept.
+fn replacing(replace: &str, secrets: &[&Secret]) -> Result<Vec<Option<String>>, Failure> {
     let given: Vec<Option<Written>> = request(replace)?;
     let mut replacing = Vec::with_capacity(given.len());
     for new in given {
         let new = new.map(|new| text(new, secrets)).transpose()?;
         replacing.push(new.map(|new| new.expose().as_str().to_owned()));
     }
-    let playlist = lunarlight_hls::read(bytes, &options).map_err(|refused| unread(&refused))?;
-    if replacing.len() != playlist.addresses().len() {
-        return Err(Failure::new(
-            Failure::REQUEST,
-            format_args!(
-                "the playlist has {} addresses, and {} are replaced or kept",
-                playlist.addresses().len(),
-                replacing.len()
-            ),
-        ));
+    Ok(replacing)
+}
+
+/// `new` handed out one for each of `addresses`, which a rewrite asks about
+/// once, in the order they are written; or a refusal where they are not as
+/// many.
+fn one_each(
+    new: Vec<Option<String>>,
+    addresses: &[Address],
+) -> Result<impl Iterator<Item = Option<String>> + use<>, Failure> {
+    if new.len() == addresses.len() {
+        return Ok(new.into_iter());
     }
-    // Every address is asked about once, in the order they are written.
-    let mut replacing = replacing.into_iter();
-    playlist
-        .rewrite(|_| replacing.next().flatten())
-        .map_err(|refused| unread(&refused))
+    Err(Failure::new(
+        Failure::REQUEST,
+        format_args!(
+            "the playlist has {} addresses, and {} are replaced or kept",
+            addresses.len(),
+            new.len()
+        ),
+    ))
 }
 
 /// The attribute's value `written` writes, by each type it reads as:
@@ -198,6 +255,19 @@ fn unread(refused: &Error) -> Failure {
         .with("at", refused.at())
 }
 
+/// An address of `text` as a host is shown it.
+fn found(address: &Address, text: &str) -> Value {
+    json!({
+        "line": address.line(),
+        "role": address.role().name(),
+        "tag": address.tag(),
+        "attribute": address.attribute(),
+        "written": text.get(address.span()),
+        "reference": address.reference(),
+        "resolved": address.resolved(),
+    })
+}
+
 /// The playlist as a host is shown it.
 fn shown(playlist: &Playlist<'_>) -> Value {
     let tags = playlist.tags().iter().map(|tag| {
@@ -212,17 +282,10 @@ fn shown(playlist: &Playlist<'_>) -> Value {
             "attributes": Value::Array(attributes.collect()),
         })
     });
-    let addresses = playlist.addresses().iter().map(|address| {
-        json!({
-            "line": address.line(),
-            "role": address.role().name(),
-            "tag": address.tag(),
-            "attribute": address.attribute(),
-            "written": playlist.text().get(address.span()),
-            "reference": address.reference(),
-            "resolved": address.resolved(),
-        })
-    });
+    let addresses = playlist
+        .addresses()
+        .iter()
+        .map(|address| found(address, playlist.text()));
     let skipped = playlist
         .skipped()
         .iter()
@@ -316,6 +379,47 @@ mod tests {
             rewrite(MEDIA, "{}", unhanded, &[]).unwrap_err().kind,
             "request"
         );
+    }
+
+    #[test]
+    fn every_address_of_what_is_no_playlist_is_replaced_by_the_entry_at_its_place() {
+        const TEXT: &[u8] = b"#EXT-X-NEW:uri=\"new\"\nseg.ts\n";
+        let token = Secret::new(b"hush", None);
+        let options = r#"{ "address": [{ "plain": "https://a.example/?t=" }, { "secret": 0 }] }"#;
+        let found: Value = serde_json::from_str(&every(TEXT, options, &[&token]).unwrap()).unwrap();
+        assert_eq!(
+            found,
+            json!([
+                {
+                    "line": 1, "role": "attribute", "tag": "EXT-X-NEW", "attribute": "URI",
+                    "written": "new", "reference": "new", "resolved": "https://a.example/new",
+                },
+                {
+                    "line": 2, "role": "segment", "tag": null, "attribute": null,
+                    "written": "seg.ts", "reference": "seg.ts",
+                    "resolved": "https://a.example/seg.ts",
+                },
+            ])
+        );
+        let replace = r#"[[{ "plain": "app://new?t=" }, { "secret": 0 }], null]"#;
+        assert_eq!(
+            rewrite_every(TEXT, "{}", replace, &[&token]).as_deref(),
+            Ok("#EXT-X-NEW:uri=\"app://new?t=hush\"\nseg.ts\n")
+        );
+        let few = rewrite_every(TEXT, "{}", "[null]", &[]).unwrap_err();
+        assert_eq!(few.kind, "request");
+        let bad = rewrite_every(TEXT, "{}", r##"[null, "#"]"##, &[]).unwrap_err();
+        assert_eq!(
+            (bad.kind, &bad.detail["line"]),
+            ("bad_replacement", &json!(2))
+        );
+        for refused in [
+            every(b"\xff", "{}", &[]),
+            rewrite_every(b"\xff", "{}", "[]", &[]),
+        ] {
+            assert_eq!(refused.unwrap_err().kind, "encoding");
+        }
+        assert_eq!(every(TEXT, "[]", &[]).unwrap_err().kind, "request");
     }
 
     #[test]

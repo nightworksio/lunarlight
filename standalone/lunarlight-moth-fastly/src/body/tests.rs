@@ -127,7 +127,8 @@ fn a_body_that_breaks_off_is_an_error() {
     for most in [None, Some(4), Some(100)] {
         let error = read(&mut broken(b"ab"), &none, most).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
-        assert!(read(&mut Broken, &none, most).is_err());
+        let error = read(&mut Broken, &none, most).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
     }
     // What is past the byte after the limit is never asked for.
     assert_eq!(
@@ -190,7 +191,7 @@ fn next(asked: &mut Asked) -> Option<Result<Vec<u8>, Unread>> {
 #[test]
 fn a_body_is_read_a_part_at_a_time_as_it_is_asked_for() {
     let mut asked = Asked(Box::new(std::io::repeat(7).take(8195)));
-    assert_eq!(next(&mut asked), Some(Ok(vec![7; PART])));
+    assert_eq!(next(&mut asked), Some(Ok(vec![7; MOST_PART])));
     assert_eq!(next(&mut asked), Some(Ok(vec![7; 3])));
     assert_eq!(next(&mut asked), None);
     let mut broken = Asked(Box::new(Broken));

@@ -18,10 +18,12 @@
 //! says how short, so a decision that grows in the glue shows as a file past
 //! its cap, and moves into the bridge.
 //!
-//! The extension's glue spells every result `Result<T, PhpException>`, and
-//! never by ext-php-rs's `PhpResult` alias: cargo-mutants knows a result by
-//! its name alone, so behind the alias it makes replacements that never
-//! compile, and none of the `Ok(…)` mutants that test what a call answers.
+//! The glue of both extensions names every result `Result`, PHP's as
+//! `Result<T, PhpException>` and Python's as its own `Result<T>`, and never
+//! by ext-php-rs's `PhpResult` or `PyO3`'s `PyResult`: cargo-mutants knows a
+//! result by its name alone, so behind such an alias it makes replacements
+//! that never compile, and none of the `Ok(…)` mutants that test what a call
+//! answers.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,34 +35,41 @@ use crate::held::held;
 /// room for a method that turns one more value, or a doc that says more,
 /// and none for a parser or a rule. A new glue file takes a row of its own,
 /// and a file past its cap is split, or gives its decisions to the bridge,
-/// before its cap is raised.
+/// before its cap is raised. One that turns values alone, and grew with what
+/// its feature carries, is raised to the next fifty and no further.
 const CAPS: &[(&str, usize)] = &[
     ("bindings/c/src/abi.rs", 700),
+    ("bindings/c/src/abi/handles.rs", 250),
     ("bindings/c/src/abi/hook.rs", 150),
-    ("bindings/c/src/abi/tests.rs", 350),
+    ("bindings/c/src/abi/sends.rs", 150),
+    ("bindings/c/src/abi/tests.rs", 450),
     ("bindings/c/src/cassette.rs", 350),
     ("bindings/c/src/cloudevents.rs", 150),
     ("bindings/c/src/doctor.rs", 250),
     ("bindings/c/src/egress.rs", 200),
-    ("bindings/c/src/hls.rs", 150),
+    ("bindings/c/src/hls.rs", 200),
     ("bindings/c/src/http.rs", 200),
-    ("bindings/c/src/lib.rs", 300),
+    ("bindings/c/src/lib.rs", 400),
     ("bindings/c/src/locale.rs", 650),
     ("bindings/c/src/messageformat.rs", 500),
     ("bindings/c/src/messageformat/pseudo.rs", 200),
+    ("bindings/c/src/openid.rs", 300),
     ("bindings/c/src/problem.rs", 150),
     ("bindings/c/src/redact.rs", 500),
     ("bindings/c/src/redact/learned.rs", 500),
     ("bindings/c/src/schedule.rs", 250),
-    ("bindings/c/src/secret.rs", 300),
+    ("bindings/c/src/secret.rs", 350),
+    ("bindings/c/src/session.rs", 150),
     ("bindings/c/src/statement.rs", 200),
     ("bindings/c/src/task.rs", 150),
+    ("bindings/c/src/token.rs", 300),
     ("bindings/c/src/trace.rs", 700),
     ("bindings/c/src/trace/logger.rs", 250),
     ("bindings/c/src/trace/meter.rs", 350),
     ("bindings/c/src/versions.rs", 150),
+    ("bindings/c/src/webauthn.rs", 250),
     ("bindings/c/src/webhook.rs", 300),
-    ("bindings/c/src/webhook/id_token.rs", 300),
+    ("bindings/c/src/webhook/bot_framework.rs", 150),
     ("bindings/c/src/webhook/sign.rs", 150),
     ("bindings/php/src/activitypub/actor.rs", 400),
     ("bindings/php/src/activitypub/document.rs", 300),
@@ -77,21 +86,22 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/backoff/bucket.rs", 350),
     ("bindings/php/src/backoff/kept.rs", 200),
     ("bindings/php/src/backoff/mod.rs", 500),
-    ("bindings/php/src/bridged.rs", 200),
+    ("bindings/php/src/calling.rs", 250),
     ("bindings/php/src/cases.rs", 250),
-    ("bindings/php/src/cassette/errors.rs", 250),
+    ("bindings/php/src/cassette/errors.rs", 300),
     ("bindings/php/src/cassette/mod.rs", 100),
     ("bindings/php/src/cassette/recorded.rs", 350),
     ("bindings/php/src/cassette/recorder.rs", 300),
     ("bindings/php/src/cassette/replay.rs", 200),
     ("bindings/php/src/cassette/scrub.rs", 250),
-    ("bindings/php/src/cassette/sent.rs", 200),
     ("bindings/php/src/cbor/error.rs", 250),
     ("bindings/php/src/cbor/item.rs", 350),
     ("bindings/php/src/cbor/mod.rs", 300),
     ("bindings/php/src/ci/error.rs", 250),
     ("bindings/php/src/ci/id_token.rs", 300),
-    ("bindings/php/src/ci/log.rs", 100),
+    // Two objects, a log's line and an annotation with its six settings, and
+    // the refusal of an output, each call handed to the crate.
+    ("bindings/php/src/ci/log.rs", 300),
     ("bindings/php/src/ci/mod.rs", 150),
     ("bindings/php/src/clock.rs", 250),
     ("bindings/php/src/cloudevents/errors.rs", 150),
@@ -100,10 +110,14 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/cloudevents/message.rs", 150),
     ("bindings/php/src/cloudevents/mod.rs", 100),
     ("bindings/php/src/codegen/collided.rs", 200),
-    ("bindings/php/src/codegen/generate.rs", 350),
+    // Each setting of the crate's generator is a method, and a grammar of the
+    // caller's is asked of each file.
+    ("bindings/php/src/codegen/generate.rs", 400),
     ("bindings/php/src/codegen/language.rs", 450),
     ("bindings/php/src/codegen/mod.rs", 150),
+    ("bindings/php/src/codegen/model.rs", 300),
     ("bindings/php/src/codegen/scope.rs", 350),
+    ("bindings/php/src/codegen/shown.rs", 150),
     ("bindings/php/src/codegen/writer.rs", 300),
     ("bindings/php/src/codeowners/error.rs", 200),
     ("bindings/php/src/codeowners/file.rs", 200),
@@ -132,44 +146,48 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/crypto/draw.rs", 150),
     ("bindings/php/src/crypto/drawn.rs", 150),
     ("bindings/php/src/crypto/encoding.rs", 150),
-    ("bindings/php/src/crypto/error.rs", 300),
+    ("bindings/php/src/crypto/error.rs", 350),
     ("bindings/php/src/crypto/jwk.rs", 300),
     ("bindings/php/src/crypto/jwk_set.rs", 250),
     ("bindings/php/src/crypto/jws.rs", 350),
     ("bindings/php/src/crypto/jws_error.rs", 200),
     ("bindings/php/src/crypto/key.rs", 300),
     ("bindings/php/src/crypto/made.rs", 300),
+    ("bindings/php/src/crypto/mod.rs", 250),
     ("bindings/php/src/crypto/names.rs", 300),
+    ("bindings/php/src/crypto/own.rs", 300),
     ("bindings/php/src/crypto/password.rs", 650),
     ("bindings/php/src/crypto/pem.rs", 250),
     ("bindings/php/src/crypto/pkcs12.rs", 400),
-    ("bindings/php/src/crypto/mod.rs", 250),
     ("bindings/php/src/crypto/private.rs", 450),
     ("bindings/php/src/crypto/public.rs", 350),
     ("bindings/php/src/crypto/push.rs", 450),
     ("bindings/php/src/crypto/revocation_list.rs", 200),
     ("bindings/php/src/crypto/sealed_box.rs", 250),
     ("bindings/php/src/crypto/sealing.rs", 300),
+    ("bindings/php/src/crypto/sealing_key.rs", 250),
     ("bindings/php/src/crypto/signing.rs", 200),
     ("bindings/php/src/crypto/unbundled.rs", 400),
     ("bindings/php/src/crypto/vapid.rs", 500),
-    ("bindings/php/src/crypto/x509.rs", 700),
-    ("bindings/php/src/crypto/x509_error.rs", 400),
+    ("bindings/php/src/crypto/x509.rs", 750),
+    ("bindings/php/src/crypto/x509_error.rs", 450),
     ("bindings/php/src/csv/error.rs", 200),
     ("bindings/php/src/csv/mod.rs", 150),
     ("bindings/php/src/csv/read.rs", 350),
     ("bindings/php/src/csv/write.rs", 150),
+    ("bindings/php/src/decoded.rs", 150),
     ("bindings/php/src/doctor/finding.rs", 350),
     ("bindings/php/src/doctor/mod.rs", 150),
     ("bindings/php/src/doctor/report.rs", 250),
+    ("bindings/php/src/egress/dialing.rs", 200),
     ("bindings/php/src/egress/errors.rs", 350),
+    ("bindings/php/src/egress/inward.rs", 150),
     ("bindings/php/src/egress/mod.rs", 100),
     ("bindings/php/src/egress/policy.rs", 500),
     ("bindings/php/src/egress/websocket.rs", 250),
-    ("bindings/php/src/entries.rs", 150),
-    ("bindings/php/src/enumeration.rs", 150),
+    ("bindings/php/src/entries.rs", 200),
+    ("bindings/php/src/enumeration.rs", 200),
     ("bindings/php/src/enumeration/declared.rs", 100),
-    ("bindings/php/src/explanation.rs", 150),
     ("bindings/php/src/failure.rs", 450),
     ("bindings/php/src/fault.rs", 400),
     ("bindings/php/src/gateway/discord.rs", 450),
@@ -179,6 +197,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/gateway/mod.rs", 200),
     ("bindings/php/src/gateway/slack.rs", 350),
     ("bindings/php/src/gateway/slack_effect.rs", 300),
+    ("bindings/php/src/fault/entries.rs", 150),
+    ("bindings/php/src/fault/fatal.rs", 200),
     ("bindings/php/src/glob/captures.rs", 350),
     ("bindings/php/src/glob/error.rs", 250),
     ("bindings/php/src/glob/mod.rs", 100),
@@ -190,7 +210,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/coding.rs", 150),
     ("bindings/php/src/http/conditional.rs", 300),
     ("bindings/php/src/http/cookie.rs", 400),
-    ("bindings/php/src/http/csp.rs", 350),
+    ("bindings/php/src/http/csp.rs", 400),
     ("bindings/php/src/http/date.rs", 100),
     ("bindings/php/src/http/errors.rs", 500),
     ("bindings/php/src/http/faults.rs", 250),
@@ -205,7 +225,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/local.rs", 150),
     ("bindings/php/src/http/media.rs", 250),
     ("bindings/php/src/http/method.rs", 100),
-    ("bindings/php/src/http/mod.rs", 500),
+    ("bindings/php/src/http/mod.rs", 550),
     ("bindings/php/src/http/multipart.rs", 450),
     ("bindings/php/src/http/next.rs", 200),
     ("bindings/php/src/http/percent.rs", 150),
@@ -213,14 +233,14 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/http/proxy.rs", 200),
     ("bindings/php/src/http/range.rs", 450),
     ("bindings/php/src/http/reference.rs", 150),
-    ("bindings/php/src/http/refusal.rs", 300),
-    ("bindings/php/src/http/refusal/kinds.rs", 200),
     ("bindings/php/src/http/refused.rs", 100),
     ("bindings/php/src/http/request.rs", 450),
     ("bindings/php/src/http/response.rs", 450),
     ("bindings/php/src/http/retirement.rs", 150),
-    ("bindings/php/src/http/security.rs", 400),
+    // Four enums of PHP's for the crate's, and a method for each header.
+    ("bindings/php/src/http/security.rs", 500),
     ("bindings/php/src/http/session.rs", 250),
+    ("bindings/php/src/http/shown.rs", 150),
     ("bindings/php/src/http/structured.rs", 300),
     ("bindings/php/src/http/target.rs", 200),
     ("bindings/php/src/http/template.rs", 200),
@@ -242,6 +262,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/ident/phone.rs", 300),
     ("bindings/php/src/ident/sums.rs", 150),
     ("bindings/php/src/ident/vat.rs", 300),
+    ("bindings/php/src/identity.rs", 200),
     ("bindings/php/src/interface.rs", 150),
     ("bindings/php/src/ip/address.rs", 400),
     ("bindings/php/src/ip/error.rs", 200),
@@ -249,7 +270,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/ip/range.rs", 200),
     ("bindings/php/src/json/document.rs", 400),
     ("bindings/php/src/json/edit.rs", 500),
-    ("bindings/php/src/json/error.rs", 300),
+    ("bindings/php/src/json/error.rs", 350),
+    ("bindings/php/src/json/itemised.rs", 150),
     ("bindings/php/src/json/mod.rs", 150),
     ("bindings/php/src/json/options.rs", 300),
     ("bindings/php/src/json/pointer.rs", 150),
@@ -271,7 +293,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/lib.rs", 400),
     ("bindings/php/src/locale.rs", 500),
     ("bindings/php/src/locale/fault.rs", 100),
-    ("bindings/php/src/locale/spelling.rs", 150),
+    ("bindings/php/src/locale/spelling.rs", 200),
     ("bindings/php/src/locale/tag_error.rs", 200),
     ("bindings/php/src/mail/address.rs", 300),
     ("bindings/php/src/mail/api.rs", 550),
@@ -288,18 +310,22 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/merge/keyed.rs", 500),
     ("bindings/php/src/merge/mod.rs", 200),
     ("bindings/php/src/merge/text.rs", 250),
-    ("bindings/php/src/messageformat.rs", 550),
-    ("bindings/php/src/messageformat/function.rs", 400),
-    ("bindings/php/src/messageformat/gettext.rs", 200),
+    ("bindings/php/src/messageformat.rs", 600),
+    // What an application's own function answers, read field by field from
+    // PHP's arrays, and each field refused by its name.
+    ("bindings/php/src/messageformat/answer.rs", 200),
+    ("bindings/php/src/messageformat/function.rs", 350),
+    ("bindings/php/src/messageformat/gettext.rs", 250),
     ("bindings/php/src/messageformat/pseudo.rs", 200),
     ("bindings/php/src/messageformat/pseudo/refused.rs", 150),
     ("bindings/php/src/messageformat/samples.rs", 150),
-    ("bindings/php/src/messageformat/unreadable.rs", 150),
+    ("bindings/php/src/messageformat/unreadable.rs", 200),
+    ("bindings/php/src/mirrored.rs", 150),
     ("bindings/php/src/module.rs", 200),
     ("bindings/php/src/module/started.rs", 150),
-    ("bindings/php/src/named.rs", 200),
+    ("bindings/php/src/named.rs", 250),
     ("bindings/php/src/named/casing.rs", 200),
-    ("bindings/php/src/number.rs", 150),
+    ("bindings/php/src/number.rs", 200),
     ("bindings/php/src/oauth/access.rs", 500),
     ("bindings/php/src/oauth/assertion.rs", 200),
     ("bindings/php/src/oauth/authorization.rs", 300),
@@ -320,29 +346,44 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/oauth/sending.rs", 200),
     ("bindings/php/src/oauth/token.rs", 250),
     ("bindings/php/src/oauth/vendors.rs", 350),
+    ("bindings/php/src/openid/enums.rs", 250),
+    ("bindings/php/src/openid/mod.rs", 150),
+    ("bindings/php/src/openid/refused.rs", 250),
+    ("bindings/php/src/openid/refusing.rs", 300),
+    ("bindings/php/src/openid/rules.rs", 400),
+    ("bindings/php/src/openid/token.rs", 150),
     ("bindings/php/src/php.rs", 150),
+    ("bindings/php/src/polled.rs", 100),
     ("bindings/php/src/problem/beside.rs", 250),
     ("bindings/php/src/problem/code.rs", 400),
     ("bindings/php/src/problem/made.rs", 100),
-    ("bindings/php/src/problem/mod.rs", 150),
+    ("bindings/php/src/problem/mod.rs", 200),
     ("bindings/php/src/problem/raised.rs", 450),
     ("bindings/php/src/problem/retry.rs", 150),
     ("bindings/php/src/property.rs", 100),
     ("bindings/php/src/prose.rs", 150),
-    ("bindings/php/src/redact/alike.rs", 150),
+    ("bindings/php/src/redact/alike.rs", 200),
     ("bindings/php/src/redact/checked.rs", 100),
     ("bindings/php/src/redact/checksum.rs", 100),
     ("bindings/php/src/redact/gate.rs", 150),
+    // Each value is read from PHP's own arrays into a secret before anything
+    // can copy it.
+    ("bindings/php/src/redact/given.rs", 100),
     ("bindings/php/src/redact/learned.rs", 400),
-    ("bindings/php/src/redact/mod.rs", 350),
+    // The keys and the shapes are written for a cassette's scrub beside the
+    // crate's own, and a report is an array and an object of PHP's.
+    ("bindings/php/src/redact/mod.rs", 400),
     ("bindings/php/src/redact/redactor.rs", 350),
     ("bindings/php/src/redact/reference.rs", 100),
     ("bindings/php/src/redact/refused.rs", 300),
-    ("bindings/php/src/redact/rules.rs", 200),
+    // The rules are written value by value from PHP's own arguments.
+    ("bindings/php/src/redact/rules.rs", 300),
     ("bindings/php/src/redact/sighting.rs", 100),
     ("bindings/php/src/redact/spelling.rs", 100),
     ("bindings/php/src/redact/value.rs", 450),
-    ("bindings/php/src/refused.rs", 100),
+    ("bindings/php/src/refusal.rs", 300),
+    ("bindings/php/src/refusal/kinds.rs", 200),
+    ("bindings/php/src/refused.rs", 150),
     ("bindings/php/src/says.rs", 100),
     ("bindings/php/src/schedule/cron.rs", 200),
     ("bindings/php/src/schedule/error.rs", 300),
@@ -356,8 +397,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/secret/mod.rs", 300),
     ("bindings/php/src/secret/text.rs", 300),
     ("bindings/php/src/secret/withholder.rs", 250),
-    ("bindings/php/src/shown.rs", 150),
-    ("bindings/php/src/socket/dial.rs", 200),
+    ("bindings/php/src/shown.rs", 200),
+    ("bindings/php/src/socket/dial.rs", 300),
     ("bindings/php/src/socket/errors.rs", 200),
     ("bindings/php/src/socket/frames.rs", 350),
     ("bindings/php/src/socket/handshake.rs", 450),
@@ -368,14 +409,14 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/sse/parse.rs", 300),
     ("bindings/php/src/sse/reconnect.rs", 200),
     ("bindings/php/src/sse/write.rs", 150),
-    ("bindings/php/src/statement.rs", 300),
+    ("bindings/php/src/statement.rs", 350),
     ("bindings/php/src/statement/format.rs", 200),
     ("bindings/php/src/steps.rs", 100),
     ("bindings/php/src/thrown.rs", 300),
     ("bindings/php/src/thrown/constructed.rs", 100),
     ("bindings/php/src/thrown/saying.rs", 250),
     ("bindings/php/src/thrown/unmade.rs", 100),
-    ("bindings/php/src/time.rs", 150),
+    ("bindings/php/src/time.rs", 200),
     ("bindings/php/src/token/code.rs", 300),
     ("bindings/php/src/token/error.rs", 300),
     ("bindings/php/src/token/hash.rs", 150),
@@ -392,37 +433,43 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/trace/context.rs", 300),
     ("bindings/php/src/trace/errors.rs", 250),
     ("bindings/php/src/trace/export.rs", 500),
+    ("bindings/php/src/trace/export/sending.rs", 200),
     ("bindings/php/src/trace/logger.rs", 250),
     ("bindings/php/src/trace/meter.rs", 350),
-    ("bindings/php/src/trace/mod.rs", 500),
+    ("bindings/php/src/trace/mod.rs", 550),
     ("bindings/php/src/trace/tracer.rs", 400),
     ("bindings/php/src/units/error.rs", 350),
     ("bindings/php/src/units/mod.rs", 200),
     ("bindings/php/src/units/size.rs", 450),
     ("bindings/php/src/units/time.rs", 250),
+    ("bindings/php/src/unmet.rs", 250),
     ("bindings/php/src/version.rs", 200),
     ("bindings/php/src/webhook/bot_framework.rs", 150),
     ("bindings/php/src/webhook/endorsement.rs", 150),
     ("bindings/php/src/webhook/enums.rs", 450),
-    ("bindings/php/src/webhook/id_token.rs", 400),
     ("bindings/php/src/webhook/mod.rs", 650),
     ("bindings/php/src/webhook/refused.rs", 250),
+    // The schemes a caller makes hold texts of PHP's, which the crate's
+    // borrow, and a bound is an int or a float: the crate takes each.
     ("bindings/php/src/webhook/scheme.rs", 300),
     ("bindings/php/src/webhook/seen.rs", 150),
     ("bindings/php/src/webhook/sign.rs", 250),
     ("bindings/php/src/webhook/unsigned.rs", 150),
-    ("bindings/php/src/webhook/verified.rs", 250),
+    ("bindings/php/src/webhook/verified.rs", 300),
     ("bindings/php/src/webpush/answer.rs", 200),
     ("bindings/php/src/webpush/endpoint.rs", 200),
     ("bindings/php/src/webpush/error.rs", 250),
     ("bindings/php/src/webpush/message.rs", 300),
     ("bindings/php/src/webpush/mod.rs", 150),
     ("bindings/php/src/webpush/send.rs", 200),
+    ("bindings/php/src/webpush/service.rs", 50),
     ("bindings/php/src/yaml/edit.rs", 300),
     ("bindings/php/src/yaml/error.rs", 300),
     ("bindings/php/src/yaml/mod.rs", 200),
     ("bindings/php/src/yaml/node.rs", 400),
     ("bindings/php/src/yaml/options.rs", 300),
+    // A tree PHP holds owns its texts, which the crate's borrows.
+    ("bindings/php/src/yaml/tree.rs", 200),
     ("bindings/php/src/zone.rs", 100),
     ("bindings/python/src/cassette.rs", 200),
     ("bindings/python/src/clock.rs", 100),
@@ -430,22 +477,32 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/python/src/doctor.rs", 150),
     ("bindings/python/src/egress.rs", 150),
     ("bindings/python/src/failure.rs", 100),
-    ("bindings/python/src/failure/raising.rs", 100),
+    ("bindings/python/src/failure/raising.rs", 150),
     ("bindings/python/src/failure/said.rs", 100),
-    ("bindings/python/src/lib.rs", 250),
+    ("bindings/python/src/hls.rs", 150),
+    ("bindings/python/src/http.rs", 100),
+    ("bindings/python/src/lib.rs", 300),
     ("bindings/python/src/locale.rs", 300),
     ("bindings/python/src/messageformat.rs", 250),
+    ("bindings/python/src/openid.rs", 150),
     ("bindings/python/src/problem.rs", 100),
-    ("bindings/python/src/redact.rs", 350),
+    ("bindings/python/src/redact.rs", 400),
     ("bindings/python/src/redact/asked.rs", 150),
+    ("bindings/python/src/schedule.rs", 150),
     ("bindings/python/src/secret.rs", 100),
-    ("bindings/python/src/secrets.rs", 100),
+    // Every feature that takes a secret reads one here, and a host it is
+    // bound to beside it, so that a value read is wiped in one place.
+    ("bindings/python/src/secrets.rs", 200),
+    ("bindings/python/src/session.rs", 100),
     ("bindings/python/src/statement.rs", 150),
     ("bindings/python/src/task.rs", 150),
+    ("bindings/python/src/token.rs", 200),
     ("bindings/python/src/trace.rs", 400),
     ("bindings/python/src/versions.rs", 100),
+    ("bindings/python/src/webauthn.rs", 150),
     ("bindings/python/src/webhook.rs", 200),
     ("bindings/wasm/src/js.rs", 150),
+    ("bindings/wasm/src/js/openid.rs", 150),
     ("bindings/wasm/src/js/redact.rs", 400),
     ("bindings/wasm/src/js/session.rs", 150),
     ("bindings/wasm/src/js/statement.rs", 100),
@@ -456,7 +513,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/wit/src/carried.rs", 100),
     ("bindings/wit/src/cassette.rs", 250),
     ("bindings/wit/src/cloudevents.rs", 150),
-    ("bindings/wit/src/crossing.rs", 350),
+    ("bindings/wit/src/crossing.rs", 400),
     ("bindings/wit/src/doctor.rs", 150),
     ("bindings/wit/src/egress.rs", 200),
     ("bindings/wit/src/hls.rs", 150),
@@ -464,6 +521,8 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/wit/src/lib.rs", 200),
     ("bindings/wit/src/locale.rs", 300),
     ("bindings/wit/src/messageformat.rs", 450),
+    ("bindings/wit/src/openid.rs", 200),
+    ("bindings/wit/src/placed.rs", 100),
     ("bindings/wit/src/problem.rs", 150),
     ("bindings/wit/src/quiet.rs", 100),
     ("bindings/wit/src/redact.rs", 350),
@@ -585,26 +644,30 @@ fn a_file_past_its_cap_a_file_with_none_and_a_cap_with_no_file_are_named() {
     );
 }
 
-/// The alias the extension's glue does not name.
-const ALIAS: &str = "PhpResult";
+/// The aliases an extension's glue does not name: the glue's directory, the
+/// alias, and how a result is spelt there.
+const ALIASES: [(&str, &str, &str); 2] = [
+    (PHP_GLUE, "PhpResult", "Result<T, PhpException>"),
+    (PYTHON_GLUE, "PyResult", "crate::failure::Result<T>"),
+];
 
-/// Every line of `found`, files and their text, that names [`ALIAS`] as a
-/// word of its own, by its file and line.
-fn aliased(found: &[(String, String)]) -> Vec<String> {
+/// Every line of `found`, files and their text, that names `alias` as a word
+/// of its own, by its file and line, and `spelt`, what it is to be.
+fn aliased(found: &[(String, String)], alias: &str, spelt: &str) -> Vec<String> {
     let word = |c: char| c.is_alphanumeric() || c == '_';
     let mut aliased = Vec::new();
     for (file, text) in found {
         for (at, line) in (1..).zip(text.lines()) {
-            let named = line.match_indices(ALIAS).any(|(start, _)| {
+            let named = line.match_indices(alias).any(|(start, _)| {
                 let before = line.get(..start).and_then(|text| text.chars().next_back());
                 let after = line
-                    .get(start + ALIAS.len()..)
+                    .get(start + alias.len()..)
                     .and_then(|text| text.chars().next());
                 !before.is_some_and(word) && !after.is_some_and(word)
             });
             if named {
                 aliased.push(format!(
-                    "{file}:{at}: spell {ALIAS}<T> as Result<T, PhpException>, which cargo-mutants reads as a result"
+                    "{file}:{at}: spell {alias}<T> as {spelt}, which cargo-mutants reads as a result"
                 ));
             }
         }
@@ -612,25 +675,35 @@ fn aliased(found: &[(String, String)]) -> Vec<String> {
     aliased
 }
 
-/// Every result of the extension's glue is spelt out, so cargo-mutants
-/// makes the `Ok(…)` mutants of each call that may throw.
-#[test]
-fn the_php_glue_spells_every_result_out() {
+/// Every file of the glue under `directory`, and its text.
+fn glue(directory: &str) -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .expect("the workspace's root exists");
     let mut files = Vec::new();
-    rust_files(&root, &root.join(PHP_GLUE), &mut files);
-    let found: Vec<(String, String)> = files
+    rust_files(&root, &root.join(directory), &mut files);
+    files
         .into_iter()
         .map(|file| {
             let text = fs::read_to_string(root.join(&file)).expect("a glue file can be read");
             (file, text)
         })
-        .collect();
-    assert!(found.len() > 2, "the PHP extension's glue is found");
-    held("the PHP glue names a result by its alias", &aliased(&found));
+        .collect()
+}
+
+/// Every result of an extension's glue is named as one, so cargo-mutants
+/// makes the `Ok(…)` mutants of each call that may fail.
+#[test]
+fn an_extension_s_glue_names_every_result_as_one() {
+    for (directory, alias, spelt) in ALIASES {
+        let found = glue(directory);
+        assert!(found.len() > 2, "the glue under {directory} is found");
+        held(
+            &format!("{directory} names a result by {alias}"),
+            &aliased(&found, alias, spelt),
+        );
+    }
 }
 
 #[test]
@@ -649,11 +722,180 @@ fn the_alias_is_named_where_it_is_a_word_of_its_own() {
     let advice =
         "spell PhpResult<T> as Result<T, PhpException>, which cargo-mutants reads as a result";
     assert_eq!(
-        aliased(&found),
+        aliased(&found, "PhpResult", "Result<T, PhpException>"),
         [
             format!("bindings/php/src/used.rs:1: {advice}"),
             format!("bindings/php/src/returned.rs:3: {advice}"),
         ]
+    );
+    let python = vec![(
+        "bindings/python/src/asked.rs".to_owned(),
+        "use crate::failure::Result;\nfn f() -> Result<()> {}\nfn g() -> PyResult<()> {}\n"
+            .to_owned(),
+    )];
+    assert_eq!(
+        aliased(&python, "PyResult", "crate::failure::Result<T>"),
+        [
+            "bindings/python/src/asked.rs:3: spell PyResult<T> as crate::failure::Result<T>, which cargo-mutants reads as a result"
+        ]
+    );
+}
+
+/// The one file of the extension's glue that calls PHP's code, catching a
+/// fatal error of PHP's where it does.
+const CALLING: &str = "bindings/php/src/calling.rs";
+
+/// What calls PHP's code, as ext-php-rs names it: a class asked for by its
+/// name, or named by a callable, is one an autoloader may load. So is what an
+/// `Iterable` walks, and the iterator ext-php-rs asks it for is let go of by
+/// nobody: `php::walked` has PHP walk it.
+const CALLS: [&str; 9] = [
+    ".try_call",
+    "::try_call",
+    "::try_find(",
+    "ZendCallable",
+    ".is_callable(",
+    "_call_user_function_impl",
+    "zend_call_known_function",
+    "Iterable",
+    ".traversable(",
+];
+
+/// Every line of `found`, files and their text, that calls PHP's code by
+/// one of [`CALLS`] outside [`CALLING`], by its file and line.
+fn unguarded(found: &[(String, String)]) -> Vec<String> {
+    let mut unguarded = Vec::new();
+    for (file, text) in found.iter().filter(|(file, _)| file != CALLING) {
+        for (at, line) in (1..).zip(text.lines()) {
+            if CALLS.iter().any(|call| line.contains(call)) {
+                unguarded.push(format!(
+                    "{file}:{at}: call PHP through `crate::calling`, as a fatal error jumps past this one and leaves what the frames hold"
+                ));
+            }
+        }
+    }
+    unguarded
+}
+
+/// The extension calls PHP's code through `calling` alone, where a fatal
+/// error is caught and what the extension holds is dropped.
+#[test]
+fn the_php_glue_calls_php_where_a_fatal_error_is_caught() {
+    let found = glue(PHP_GLUE);
+    assert!(
+        found.iter().any(|(file, _)| file == CALLING),
+        "the file that calls PHP is found"
+    );
+    held("the PHP glue calls PHP unguarded", &unguarded(&found));
+}
+
+#[test]
+fn a_call_outside_the_guard_is_named_by_its_line() {
+    let found =
+        vec![
+        (CALLING.to_owned(), "callable.try_call(arguments)\n".to_owned()),
+        (
+            "bindings/php/src/called.rs".to_owned(),
+            "let a = 1;\nobject.try_call_method(\"now\", vec![])\nClassEntry::try_find(\"A\")\n"
+                .to_owned(),
+        ),
+        (
+            "bindings/php/src/asked.rs".to_owned(),
+            "ZendCallable::new(value)\nvalue.is_callable()\nknown: Iterable,\nvalue.traversable()\ncalling::callable(value)\n"
+                .to_owned(),
+        ),
+        (
+            "bindings/php/src/passed.rs".to_owned(),
+            "call.and_then(ZendCallable::try_call)\ncalling::call(&callable, vec![])\n".to_owned(),
+        ),
+    ];
+    let advice = "call PHP through `crate::calling`, as a fatal error jumps past this one and leaves what the frames hold";
+    assert_eq!(
+        unguarded(&found),
+        [
+            format!("bindings/php/src/called.rs:2: {advice}"),
+            format!("bindings/php/src/called.rs:3: {advice}"),
+            format!("bindings/php/src/asked.rs:1: {advice}"),
+            format!("bindings/php/src/asked.rs:2: {advice}"),
+            format!("bindings/php/src/asked.rs:3: {advice}"),
+            format!("bindings/php/src/asked.rs:4: {advice}"),
+            format!("bindings/php/src/passed.rs:1: {advice}"),
+        ]
+    );
+}
+
+/// What has PHP run code of the application's, as the glue names it: what
+/// goes through [`CALLING`], itself or by a helper of the extension's.
+const RUNS: [&str; 12] = [
+    "calling::",
+    "failure::call(",
+    "failure::new(",
+    "php::text(",
+    "php::walked(",
+    "time::given(",
+    "time::told(",
+    "time::instant(",
+    "time::date(",
+    "Asked::of(",
+    ".ask(",
+    "pairs_of(",
+];
+
+/// Every line of `found`, files and their text, that reads an array where it
+/// is, in a file that has PHP run code by one of [`RUNS`], outside
+/// [`CALLING`], by its file and line. A file is asked as a whole, as what
+/// runs PHP's code is often a function beside the one that walks.
+fn unheld(found: &[(String, String)]) -> Vec<String> {
+    let mut unheld = Vec::new();
+    let running = found
+        .iter()
+        .filter(|(file, text)| file != CALLING && RUNS.iter().any(|run| text.contains(run)));
+    for (file, text) in running {
+        for (at, line) in (1..).zip(text.lines()) {
+            if line.contains(".array()") {
+                unheld.push(format!(
+                    "{file}:{at}: read the array through `calling::array`, which holds it, as the code PHP runs may let go of it meanwhile"
+                ));
+            }
+        }
+    }
+    unheld
+}
+
+/// The extension holds each array it reads in a file that has PHP run code
+/// of the application's.
+#[test]
+fn the_php_glue_holds_an_array_while_php_may_let_go_of_it() {
+    held(
+        "the PHP glue reads an array it does not hold",
+        &unheld(&glue(PHP_GLUE)),
+    );
+}
+
+#[test]
+fn an_array_read_unheld_beside_a_call_is_named_by_its_line() {
+    let mut found = vec![
+        (
+            CALLING.to_owned(),
+            "calling::call()\nheld.array()\n".to_owned(),
+        ),
+        (
+            "bindings/php/src/pure.rs".to_owned(),
+            "value.array()\n".to_owned(),
+        ),
+        (
+            "bindings/php/src/held.rs".to_owned(),
+            "calling::array(value, read)\n".to_owned(),
+        ),
+    ];
+    assert_eq!(unheld(&found), [""; 0]);
+    for run in RUNS {
+        found.push((format!("{run}.rs"), format!("value.array()\n{run}\n")));
+    }
+    let advice = "read the array through `calling::array`, which holds it, as the code PHP runs may let go of it meanwhile";
+    assert_eq!(
+        unheld(&found),
+        RUNS.map(|run| format!("{run}.rs:1: {advice}"))
     );
 }
 

@@ -361,6 +361,43 @@ final class TraceTests: XCTestCase {
         XCTAssertEqual(try tracer.counts().undrawn, 1)
     }
 
+    func testASpanLastsAsLongAsItsClockWentOn() throws {
+        for (ended, end) in [
+            (1, "1797238801000000000"), (0.0005, "1797238800000500000"), (-5, "1797238800000000000"),
+        ] as [(Double, String)] {
+            let began = Date(timeIntervalSince1970: 1_797_238_800)
+            let told = Told(began)
+            var options = TraceOptions()
+            options.clock = { told.now }
+            let tracer = try Tracer(
+                "notes", to: try .json(TraceTests.collector), redactedBy: try Redactor(), options)
+            let span = try XCTUnwrap(try tracer.begin("work"))
+            told.now = began.addingTimeInterval(ended)
+            try span.end()
+            told.now = began
+            let sent = String(decoding: try XCTUnwrap(try tracer.take()).body, as: UTF8.self)
+            XCTAssertTrue(sent.contains("\"startTimeUnixNano\":\"1797238800000000000\""), sent)
+            XCTAssertTrue(sent.contains("\"endTimeUnixNano\":\"\(end)\""), sent)
+        }
+    }
+
+    func testAClockPastTheLastInstantIsRefused() throws {
+        let told = Told(Date(timeIntervalSince1970: 0))
+        var options = TraceOptions()
+        options.clock = { told.now }
+        let endpoint = try Endpoint.json(TraceTests.collector)
+        let meter = try Meter("notes", redactedBy: try Redactor(), .cumulative, options)
+        let logger = try TraceLogger("notes", to: endpoint, redactedBy: try Redactor(), options)
+        let tracer = try Tracer("notes", to: endpoint, redactedBy: try Redactor(), options)
+        told.now = .distantFuture.addingTimeInterval(1e12)
+        for ask in [
+            { _ = try tracer.begin("work") }, { _ = try tracer.isDue() }, { _ = try meter.take(for: endpoint) },
+            { _ = try meter.prometheus() }, { try logger.emit(.info, "sent") }, { _ = try logger.isDue() },
+        ] as [() throws -> Void] {
+            XCTAssertThrowsError(try ask()) { XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request) }
+        }
+    }
+
     func testAnExportHandsItsSecretsOverAsTheyWereBound() throws {
         let hosts = try Bound(["collector.example", "cdn.example"]).overPlain()
         let url = Secret("https://collector.example/v1/hush", named: "COLLECTOR_URL").bound(to: hosts)

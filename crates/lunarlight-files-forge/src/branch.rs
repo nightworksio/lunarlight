@@ -5,9 +5,9 @@ use std::fmt;
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Names, Place};
 use lunarlight_forge::{
     Author, Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
-    Listed as Found, Repository, Revision, run,
+    Listed as Found, Repository, Revision,
 };
-use lunarlight_http::Http;
+use lunarlight_http::{Http, run};
 
 use crate::blobs::Blobs;
 use crate::remembered::Remembered;
@@ -78,7 +78,11 @@ pub(crate) struct Seen {
 /// expected of it, is a [`Stage`], which [`stage`](Self::stage) starts.
 pub struct BranchFiles<H> {
     pub(crate) repository: Repository,
-    branch: String,
+    /// The branch, or where the files are `pinned`, a commit by its id.
+    reference: String,
+    /// Whether the files are those of one commit, which no branch's head is
+    /// read for and nothing is written to.
+    pinned: bool,
     root: Vec<String>,
     pub(crate) message: String,
     pub(crate) author: Option<Author>,
@@ -106,20 +110,42 @@ impl<H> BranchFiles<H> {
         repository
             .branch(branch)
             .map_err(|error| failed(Place::Root, &error))?;
-        Ok(Self {
+        let mut files = Self::pinned(repository, branch, http);
+        files.pinned = false;
+        MARKER.clone_into(&mut files.marker);
+        GUARD.clone_into(&mut files.guard);
+        Ok(files)
+    }
+
+    /// The files of the commit `sha`, with no name kept for a marker or a
+    /// guard: a commit's files are read as they are. Nothing that writes is
+    /// asked of them, which [`CommitFiles`](crate::CommitFiles) alone holds.
+    pub(crate) fn pinned(repository: Repository, sha: &str, http: H) -> Self {
+        Self {
             repository,
-            branch: branch.to_owned(),
+            reference: sha.to_owned(),
+            pinned: true,
             root: Vec::new(),
             message: MESSAGE.to_owned(),
             author: None,
             committer: None,
-            marker: MARKER.to_owned(),
-            guard: GUARD.to_owned(),
+            marker: String::new(),
+            guard: String::new(),
             http,
             remembered: Remembered::default(),
             trees: Trees::default(),
             blobs: Blobs::default(),
-        })
+        }
+    }
+
+    /// The branch, or the commit where the files are of one.
+    pub(crate) fn reference(&self) -> &str {
+        &self.reference
+    }
+
+    /// The path of the directory of the repository the files are below.
+    pub(crate) fn rooted(&self) -> String {
+        self.root.join("/")
     }
 
     /// The same files, rooted at `directory` of the branch: every path is
@@ -223,8 +249,8 @@ impl<H> BranchFiles<H> {
     /// directory of it the files are rooted at. None of it is a secret,
     /// and the cursor of a walk is bound to it.
     pub(crate) fn told(&self) -> String {
-        let root = self.root.join("/");
-        format!("{}\n{}\n{root}", self.repository.url(), self.branch)
+        let (url, root) = (self.repository.url(), self.rooted());
+        format!("{url}\n{}\n{root}", self.reference)
     }
 
     /// The path of the repository that `segments`, below the root, name.
@@ -322,11 +348,15 @@ const fn kind(kind: Git) -> EntryKind {
 impl<H: Http> BranchFiles<H> {
     /// The commit the branch is read at: its head as the forge answers it,
     /// or the handle's own last write where the answer is from before it.
-    /// Nothing where the branch is not there.
+    /// Nothing where the branch is not there. The files of one commit are
+    /// read at it, and the forge is asked nothing.
     pub(crate) async fn at(&self, place: Place<'_>) -> Result<Option<String>, FilesError> {
+        if self.pinned {
+            return Ok(Some(self.reference.clone()));
+        }
         let flow = self
             .repository
-            .branch(&self.branch)
+            .branch(&self.reference)
             .map_err(|error| failed(place, &error))?;
         let head = run(flow, &self.http)
             .await
@@ -536,7 +566,7 @@ impl<H: Http> BranchFiles<H> {
         };
         let flow = self
             .repository
-            .commit_files_from(&self.branch, &change, at)
+            .commit_files_from(&self.reference, &change, at)
             .map_err(|error| failed(place, &error))?;
         match run(flow, &self.http).await {
             Ok(made) => {
@@ -554,8 +584,8 @@ impl<H> fmt::Debug for BranchFiles<H> {
         f.debug_struct("BranchFiles")
             .field("forge", &self.repository.forge())
             .field("repository", &self.repository.path())
-            .field("branch", &self.branch)
-            .field("root", &self.root.join("/"))
+            .field("branch", &self.reference)
+            .field("root", &self.rooted())
             .finish_non_exhaustive()
     }
 }
@@ -594,11 +624,14 @@ fn one_name(name: &str) -> Result<String, FilesError> {
 }
 
 /// What the port says of what the forge answered of `place`: escaped where
-/// what stands at a path is no file, and refused, in the forge's own words,
+/// what stands at a path is no file; unavailable where asking again later
+/// may be answered otherwise, as where nothing answered, its rate limit was
+/// reached or it failed itself; and refused, in the forge's own words,
 /// otherwise.
 pub(crate) fn failed(place: Place<'_>, error: &ForgeError) -> FilesError {
     let reason = match error.reason() {
         Kind::NotAFile => FilesErrorKind::Escaped,
+        _ if error.transient() => FilesErrorKind::Unavailable,
         _ => FilesErrorKind::Refused,
     };
     FilesError::at(reason, place, error)

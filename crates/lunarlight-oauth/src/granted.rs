@@ -11,7 +11,7 @@ use lunarlight_secret::REDACTED;
 
 use crate::answer::{member, strings, text};
 use crate::error::{Error, Reason};
-use crate::refused::Refused;
+use crate::refused::AccessTokenError;
 use crate::token_form::TokenForm;
 
 /// An access token that was checked, and what it says.
@@ -103,16 +103,16 @@ impl AccessToken {
     ///
     /// # Errors
     ///
-    /// [`Refused::Expired`] from its expiry on, and [`Refused::NotYet`]
+    /// [`AccessTokenError::Expired`] from its expiry on, and [`AccessTokenError::NotYet`]
     /// before it begins or was issued.
-    pub(crate) fn timely(&self, now: Timestamp, leeway: Duration) -> Result<(), Refused> {
+    pub(crate) fn timely(&self, now: Timestamp, leeway: Duration) -> Result<(), AccessTokenError> {
         let now = whole_second(now);
         let leeway = whole_seconds(leeway);
         if self
             .expires
             .is_some_and(|ends| now >= whole_second(ends).saturating_add(leeway))
         {
-            return Err(Refused::Expired);
+            return Err(AccessTokenError::Expired);
         }
         let latest = now.saturating_add(leeway);
         if [self.begins, self.issued]
@@ -120,7 +120,7 @@ impl AccessToken {
             .flatten()
             .any(|from| whole_second(from) > latest)
         {
-            return Err(Refused::NotYet);
+            return Err(AccessTokenError::NotYet);
         }
         Ok(())
     }
@@ -216,13 +216,13 @@ impl AccessToken {
     ///
     /// # Errors
     ///
-    /// [`Refused::Scope`] where it lacks one.
-    pub fn granted(&self, scopes: &[&str]) -> Result<(), Refused> {
+    /// [`AccessTokenError::Scope`] where it lacks one.
+    pub fn granted(&self, scopes: &[&str]) -> Result<(), AccessTokenError> {
         let has = |scope: &&str| self.scopes.iter().any(|granted| granted == scope);
         if scopes.iter().all(has) {
             Ok(())
         } else {
-            Err(Refused::Scope)
+            Err(AccessTokenError::Scope)
         }
     }
 }
@@ -247,11 +247,11 @@ impl fmt::Debug for AccessToken {
 ///
 /// # Errors
 ///
-/// [`Refused::Bound`] where it has one, whatever it holds.
-pub(crate) fn unbound(root: &Node<'_>) -> Result<(), Refused> {
+/// [`AccessTokenError::Bound`] where it has one, whatever it holds.
+pub(crate) fn unbound(root: &Node<'_>) -> Result<(), AccessTokenError> {
     match member(root, "cnf") {
         None => Ok(()),
-        Some(_) => Err(Refused::Bound),
+        Some(_) => Err(AccessTokenError::Bound),
     }
 }
 

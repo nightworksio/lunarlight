@@ -1,16 +1,13 @@
 //! The one verifier, which reads every row of the catalogue.
 
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{PublicKey, SharedKey, Verifier, VerifyingKey};
+use lunarlight_crypto::{Digest, PublicKey, SharedKey, Verifier, VerifyingKey, hmac_holds};
 use lunarlight_http::Headers;
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Delivery, Sent, key_bytes, one};
 use crate::key::{Key, Keys};
-use crate::refused::{Refused, Timing};
+use crate::refused::{Timing, VerifyError};
 use crate::scheme::{Algorithm, Hash, Scheme};
 use crate::verified::{ProofKind, Verified};
 
@@ -34,7 +31,7 @@ use crate::verified::{ProofKind, Verified};
 /// # Errors
 ///
 /// Why the delivery is refused. A key the verifier refuses is
-/// [`Refused::UnusableKey`], as one the scheme cannot read is.
+/// [`VerifyError::UnusableKey`], as one the scheme cannot read is.
 pub fn verify(
     verifier: &impl Verifier,
     scheme: &Scheme<'_>,
@@ -42,7 +39,7 @@ pub fn verify(
     body: &[u8],
     keys: &Keys,
     clock: &impl Clock,
-) -> impl Future<Output = Result<Verified, Refused>> + Send {
+) -> impl Future<Output = Result<Verified, VerifyError>> + Send {
     check(verifier, scheme, None, headers, body, keys, clock)
 }
 
@@ -62,7 +59,7 @@ pub fn verify_sent(
     body: &[u8],
     keys: &Keys,
     clock: &impl Clock,
-) -> impl Future<Output = Result<Verified, Refused>> + Send {
+) -> impl Future<Output = Result<Verified, VerifyError>> + Send {
     check(verifier, scheme, Some(sent), headers, body, keys, clock)
 }
 
@@ -77,29 +74,29 @@ async fn check(
     body: &[u8],
     keys: &Keys,
     clock: &impl Clock,
-) -> Result<Verified, Refused> {
+) -> Result<Verified, VerifyError> {
     let delivery = Delivery {
         sent,
         headers,
         body,
     };
     if keys.0.is_empty() {
-        return Err(Refused::NoKey);
+        return Err(VerifyError::NoKey);
     }
     if delivery.unaddressed(scheme) {
-        return Err(Refused::Unaddressed);
+        return Err(VerifyError::Unaddressed);
     }
     let claim = delivery.claim(scheme)?;
     if delivery.another_body(scheme) {
-        return Err(Refused::WrongSignature);
+        return Err(VerifyError::WrongSignature);
     }
     let (algorithm, keys) = chosen(scheme, delivery.headers, keys)?;
-    let mut refused = Refused::WrongSignature;
+    let mut refused = VerifyError::WrongSignature;
     for key in keys {
         let content = delivery.content(scheme, &claim, key);
         let Some((secret, content)) = key_bytes(&scheme.key, key.secret.expose()).zip(content)
         else {
-            refused = Refused::UnusableKey;
+            refused = VerifyError::UnusableKey;
             continue;
         };
         match held(verifier, algorithm, &secret, &content, &claim.signatures).await {
@@ -121,7 +118,7 @@ async fn check(
                 } else {
                     Timing::Expired
                 };
-                return Err(Refused::OutsideTolerance { timing });
+                return Err(VerifyError::OutsideTolerance { timing });
             }
         }
         let proof = match algorithm {
@@ -131,14 +128,16 @@ async fn check(
         // Without an id, a delivery is known by what was signed and not by
         // its signature: one signed with two keys has two signatures, and
         // sending the other would make it a new delivery.
-        let id = claim.id.or_else(|| {
-            (proof == ProofKind::Signed).then(|| lunarlight_crypto::Digest::of(&content).hex())
-        });
+        let id = claim
+            .id
+            .or_else(|| (proof == ProofKind::Signed).then(|| Digest::of(&content).hex()));
         return Ok(Verified {
             scheme: scheme.name.to_owned(),
             proof,
             id: id.map(|id| format!("{}:{id}", scheme.name)),
             until: claim.at.and_then(|at| at.checked_add(tolerance).ok()),
+            digest: Some(Digest::of(body).hex()),
+            key: key.id.clone(),
         });
     }
     Err(refused)
@@ -153,12 +152,12 @@ fn chosen<'k>(
     scheme: &Scheme<'_>,
     headers: &Headers,
     keys: &'k Keys,
-) -> Result<(Algorithm, Vec<&'k Key>), Refused> {
+) -> Result<(Algorithm, Vec<&'k Key>), VerifyError> {
     let Some(header) = scheme.settings else {
         return Ok((scheme.algorithm, keys.0.iter().collect()));
     };
     let (algorithm, id) = match one(headers, header) {
-        Err(Refused::Missing { .. }) => (scheme.algorithm, None),
+        Err(VerifyError::Missing { .. }) => (scheme.algorithm, None),
         Err(refused) => return Err(refused),
         Ok(settings) => {
             let named = |wanted: &str| {
@@ -171,14 +170,14 @@ fn chosen<'k>(
             let hash = match named("algorithm").as_deref() {
                 Some("HMAC_SHA256") => Hash::Sha256,
                 Some("HMAC_SHA1") => Hash::Sha1,
-                _ => return Err(Refused::Algorithm),
+                _ => return Err(VerifyError::Algorithm),
             };
             (Algorithm::Hmac(hash), named("key"))
         }
     };
     let keys: Vec<&Key> = keys.0.iter().filter(|key| key.id == id).collect();
     if keys.is_empty() {
-        return Err(Refused::UnknownKey);
+        return Err(VerifyError::UnknownKey);
     }
     Ok((algorithm, keys))
 }
@@ -188,14 +187,14 @@ fn chosen<'k>(
 ///
 /// # Errors
 ///
-/// [`Refused::UnusableKey`], where the verifier refuses the key.
+/// [`VerifyError::UnusableKey`], where the verifier refuses the key.
 async fn held(
     verifier: &impl Verifier,
     algorithm: Algorithm,
     key: &SharedKey,
     content: &[u8],
     signatures: &[Vec<u8>],
-) -> Result<bool, Refused> {
+) -> Result<bool, VerifyError> {
     for signature in signatures {
         if holds(verifier, algorithm, key, content, signature).await? {
             return Ok(true);
@@ -209,21 +208,25 @@ async fn held(
 ///
 /// # Errors
 ///
-/// [`Refused::UnusableKey`], where the verifier refuses the key.
+/// [`VerifyError::UnusableKey`], where the verifier refuses the key.
 async fn holds(
     verifier: &impl Verifier,
     algorithm: Algorithm,
     key: &SharedKey,
     content: &[u8],
     signature: &[u8],
-) -> Result<bool, Refused> {
+) -> Result<bool, VerifyError> {
     let bytes = key.secret().expose();
     match algorithm {
         // The one hash here that nothing new is signed over, so it is not
         // among the algorithms the ports name, and is checked where the
         // vendors that still sign with it are.
-        Algorithm::Hmac(Hash::Sha1) => Ok(Hmac::<Sha1>::new_from_slice(bytes)
-            .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok())),
+        Algorithm::Hmac(Hash::Sha1) => Ok(hmac_holds(
+            key,
+            lunarlight_crypto::Hash::Sha1,
+            content,
+            signature,
+        )),
         Algorithm::Hmac(Hash::Sha256) => {
             let key = VerifyingKey::Shared(key);
             checked(verifier.verify(
@@ -236,7 +239,7 @@ async fn holds(
         }
         Algorithm::Ed25519 => signed(verifier, bytes, content, signature).await,
         Algorithm::Ed25519OfSha256 => {
-            signed(verifier, bytes, &Sha256::digest(content), signature).await
+            signed(verifier, bytes, Digest::of(content).as_bytes(), signature).await
         }
         // Compared as `secret` compares a credential, in time that follows
         // the length presented, so not even the length of the key shows.
@@ -253,13 +256,13 @@ async fn holds(
 ///
 /// # Errors
 ///
-/// [`Refused::UnusableKey`], where the verifier refuses the key.
+/// [`VerifyError::UnusableKey`], where the verifier refuses the key.
 async fn signed(
     verifier: &impl Verifier,
     key: &[u8],
     content: &[u8],
     signature: &[u8],
-) -> Result<bool, Refused> {
+) -> Result<bool, VerifyError> {
     match PublicKey::ed25519(key) {
         Ok(key) => {
             signed_by(
@@ -280,7 +283,7 @@ async fn signed(
 ///
 /// # Errors
 ///
-/// [`Refused::UnusableKey`], where the verifier refuses the key: it is not
+/// [`VerifyError::UnusableKey`], where the verifier refuses the key: it is not
 /// one the verifier checks with, such as an RSA key of a size it does not
 /// take, or the verifier does not check the algorithm at all.
 pub(crate) async fn signed_by(
@@ -289,7 +292,7 @@ pub(crate) async fn signed_by(
     key: &PublicKey,
     content: &[u8],
     signature: &[u8],
-) -> Result<bool, Refused> {
+) -> Result<bool, VerifyError> {
     checked(verifier.verify(algorithm, VerifyingKey::Public(key), content, signature)).await
 }
 
@@ -298,8 +301,8 @@ pub(crate) async fn signed_by(
 /// to know: to the caller each is a setting to correct.
 async fn checked(
     answer: impl Future<Output = Result<bool, lunarlight_crypto::CryptoError>>,
-) -> Result<bool, Refused> {
-    answer.await.map_err(|_| Refused::UnusableKey)
+) -> Result<bool, VerifyError> {
+    answer.await.map_err(|_| VerifyError::UnusableKey)
 }
 
 #[cfg(test)]

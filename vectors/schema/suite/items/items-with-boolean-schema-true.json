@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/items/items-with-boolean-schema-true",
+  "input": {
+    "description": "items with boolean schema (true)",
+    "schema": "{\"items\": true}",
+    "tests": [
+      {
+        "description": "any array is valid",
+        "data": "[1, \"foo\", true]"
+      },
+      {
+        "description": "empty array is valid",
+        "data": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

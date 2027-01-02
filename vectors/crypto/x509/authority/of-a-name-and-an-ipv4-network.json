@@ -1,0 +1,28 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/of-a-name-and-an-ipv4-network",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Home CA",
+    "permitted": [
+      "home.example"
+    ],
+    "networks": [
+      {
+        "address": "192.168.1.0",
+        "bits": 24
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBM6ADAgECAhRyZB9xzcXF6adVGyxQRFaMzobeYDAFBgMrZXAwEjEQMA4GA1UEAwwHSG9tZSBDQTAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowEjEQMA4GA1UEAwwHSG9tZSBDQTAqMAUGAytlcAMhANdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Eao4GYMIGVMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMFAGA1UdHgEB/wRGMESgHDAOggxob21lLmV4YW1wbGUwCocIwKgBAP///wChJDAihyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAdBgNVHQ4EFgQUIf4x36FUomFia/hUBG/SJxt77Us=",
+      "signature": "X2UvqiP/qH5vPomdo4v5LiLbNldNssnTmCSR1Mu3iqud3GijNHeOsm3XxHY5OoXSGalL3ZcRncFHYzczVCqqAw=="
+    }
+  }
+}

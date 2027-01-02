@@ -15,7 +15,7 @@
 // three change it whether they are marked or not, and a list of a part that is not marked as one is
 // no whole list: it would answer that a certificate of another part is good.
 
-import { type Bytes, same, secondsOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, append, same, secondsOf } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 
 import { BIT_STRING, INTEGER, Reader, SEQUENCE, bits, explicit, whole } from '../der.ts';
@@ -180,13 +180,13 @@ function read(der: Bytes): Parts {
             return unread();
         }
         if (!entry.empty()) {
-            extensions.push(...extensionsOf(entry.any()?.encoded ?? unread()));
+            append(extensions, extensionsOf(entry.any()?.encoded ?? unread()));
         }
         ended(entry);
     }
     const listed = list.optional(explicit(0));
     if (listed !== undefined) {
-        extensions.push(...extensionsOf(version === undefined ? unread() : listed));
+        append(extensions, extensionsOf(version === undefined ? unread() : listed));
     }
     ended(list);
     return {

@@ -11,8 +11,9 @@ use std::time::{Duration, SystemTime};
 use http::header::CONTENT_LENGTH;
 use http::request::Parts;
 use js_sys::{Array, Reflect, Uint8Array};
+use lunarlight_apart::apart;
 use lunarlight_clock::{Clock as _, SystemClock, Timer};
-use lunarlight_moth::handover::{Sent, TrustedHeaders, Unreceived};
+use lunarlight_moth::handover::{HandoverError, Sent, TrustedHeaders};
 use lunarlight_moth::{
     Accepted, BodySource, Connection, Events, Pieces, Response as Answer, Taken, Unread, Wake,
 };
@@ -107,12 +108,12 @@ pub enum Carried {
 ///
 /// # Errors
 ///
-/// [`Unreceived`], for the request to be answered `400`.
+/// [`HandoverError`], for the request to be answered `400`.
 pub fn head_of(
     request: &Request,
     trusted: &TrustedHeaders,
     client: Option<std::net::IpAddr>,
-) -> Result<Parts, Unreceived> {
+) -> Result<Parts, HandoverError> {
     let headers = request
         .headers()
         .entries()
@@ -246,7 +247,7 @@ where
 {
     let (writer, answer) = piped(over, response)?;
     let mut writing = events.writing(over.timer.clone());
-    spawn_local(async move {
+    spawn_local(apart(async move {
         while let Some(piece) = writing.piece().await {
             if sent_on(&writer, &piece).await.is_err() {
                 // The client went: the stream is dropped, which tells its
@@ -255,7 +256,7 @@ where
             }
         }
         let _closed = JsFuture::from(writer.close()).await;
-    });
+    }));
     Ok(answer)
 }
 
@@ -272,7 +273,7 @@ where
 {
     let (writer, answer) = piped(over, response)?;
     let mut writing = pieces.writing(over.timer.clone());
-    spawn_local(async move {
+    spawn_local(apart(async move {
         while let Some(piece) = writing.piece().await {
             let sent = match piece {
                 Ok(piece) => {
@@ -296,7 +297,7 @@ where
             }
         }
         let _closed = JsFuture::from(writer.close()).await;
-    });
+    }));
     Ok(answer)
 }
 
@@ -422,18 +423,29 @@ pub fn respond(sent: &Sent) -> Answered {
 /// to leave it to, within the time the runtime keeps it going for the
 /// request, as its `waitUntil` does. A job that failed is a line of the
 /// host's, as the application logged what failed.
-pub async fn woke<T, P>(over: &Over<T, P>, app: &dyn Answering, wake: &Wake)
+///
+/// It answers the job that one wakes in its turn, where it wakes one, which the
+/// host wakes alike. A job whose instant has passed is fired at once, for now.
+pub async fn woke<T, P>(over: &Over<T, P>, app: &dyn Answering, wake: &Wake) -> Option<Wake>
 where
     T: Timer + Clone + Send + Sync + 'static,
     P: Piping,
 {
-    if let Ok(now) = SystemTime::try_from(SystemClock.now())
-        && let Ok(wait) = wake.instant().duration_since(now)
+    let now = || SystemTime::try_from(SystemClock.now()).unwrap_or(SystemTime::UNIX_EPOCH);
+    let due = wake.fires_at(now());
+    // A runtime's timer goes for 24 days at most, and one may go off a moment
+    // early, so the clock is read again after each wait.
+    while let Ok(left) = due.duration_since(now())
+        && !left.is_zero()
     {
-        over.timer.sleep(wait).await;
+        over.timer.sleep(left).await;
     }
-    if let Err(failed) = app.fire(wake.job(), wake.instant()).await {
-        over.voice
-            .said(Some(app), format_args!("a job an answer woke: {failed}"));
+    match app.fire(wake.job(), due).await {
+        Ok(next) => next,
+        Err(failed) => {
+            over.voice
+                .said(Some(app), format_args!("a job that was woken: {failed}"));
+            None
+        }
     }
 }

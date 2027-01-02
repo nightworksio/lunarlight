@@ -6,9 +6,10 @@ use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
 use crate::base::BaseError;
 use crate::challenge::ChallengeError;
-use crate::error::{HttpError, UnansweredKind};
+use crate::error::{HttpError, UnansweredKind, UnconnectedKind};
 use crate::host::HostNameError;
 use crate::link::{LinkError, NextPageError};
+use crate::streamed::PieceError;
 
 #[cfg(feature = "http")]
 mod converted;
@@ -16,6 +17,7 @@ mod local;
 mod multipart;
 mod range;
 mod session;
+mod trace_context;
 mod values;
 
 /// What it means that nothing of the request left.
@@ -37,10 +39,9 @@ impl Explain for HttpError {
                 "may not be reached from here",
                 "Check the address, and what this application is allowed to reach.",
             ),
-            UnansweredKind::Unconnected => (
-                "could not be reached",
-                "Check that the service is running and that its address is right, then try again.",
-            ),
+            UnansweredKind::Unconnected => {
+                ("could not be reached", unconnected(self.unconnected()))
+            }
             UnansweredKind::Broken => (
                 "broke off before it answered",
                 "Check whether it was acted on, then try again if it was not.",
@@ -61,6 +62,36 @@ impl Explain for HttpError {
             |persisted| format!("{reason}; {persisted}"),
         );
         Problem::new(code, format!("{} {happened}.", self.url()), means, todo).with_detail(&detail)
+    }
+}
+
+/// What to do where no connection was made: a certificate that was refused
+/// is refused again however often it is tried.
+const fn unconnected(why: Option<UnconnectedKind>) -> &'static str {
+    match why {
+        Some(UnconnectedKind::Untrusted) => {
+            "Check the certificate the service shows, and the authorities or the certificates \
+             this application trusts."
+        }
+        _ => "Check that the service is running and that its address is right, then try again.",
+    }
+}
+
+/// A body too long is the caller's to read more of, or the service's to
+/// send less of; one that broke off is explained as its request is.
+impl Explain for PieceError {
+    fn explain(&self, code: Code) -> Problem {
+        match self {
+            Self::TooLong(long) => Problem::new(
+                code,
+                "The answer is longer than is read.",
+                "What was read of it is its start, and is not the whole.",
+                "Raise the most bytes that are read where the answer may be this long, or ask \
+                 the service for less at once.",
+            )
+            .with_detail(&long.to_string()),
+            Self::Unanswered(error) => error.explain(code),
+        }
     }
 }
 
@@ -221,6 +252,50 @@ mod tests {
             assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn a_certificate_refused_is_not_to_be_tried_again_as_it_is() {
+        let url = SecretText::plain("https://api.example/items");
+        for (why, todo) in [
+            (
+                UnconnectedKind::Untrusted,
+                "Check the certificate the service shows, and the authorities or the \
+                 certificates this application trusts.",
+            ),
+            (
+                UnconnectedKind::TimedOut,
+                "Check that the service is running and that its address is right, then try again.",
+            ),
+        ] {
+            let problem = HttpError::unconnecting(&url, why, "why").explain(NO_ANSWER);
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some("why"));
+        }
+    }
+
+    #[test]
+    fn a_body_with_no_next_piece_says_what_to_do_about_its_length_or_its_request() {
+        let long = PieceError::TooLong(crate::TooLong::new(4)).explain(NO_ANSWER);
+        assert_eq!(long.what(), "The answer is longer than is read.");
+        assert_eq!(
+            long.means(),
+            "What was read of it is its start, and is not the whole."
+        );
+        assert_eq!(
+            long.todo(),
+            "Raise the most bytes that are read where the answer may be this long, or ask the \
+             service for less at once."
+        );
+        assert_eq!(
+            long.detail(),
+            Some("the body is longer than is read, which is 4 bytes")
+        );
+        let broken = unanswered(UnansweredKind::Broken);
+        assert_eq!(
+            PieceError::Unanswered(broken.clone()).explain(NO_ANSWER),
+            broken.explain(NO_ANSWER)
+        );
     }
 
     #[test]

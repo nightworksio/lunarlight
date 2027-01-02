@@ -27,6 +27,7 @@ use crate::error::HostError;
 use crate::redirecting::ToTls;
 #[cfg(feature = "tls")]
 use crate::tls::Tls;
+use crate::wakes::Wakes;
 
 /// What hands over the connections a process accepts.
 pub(crate) trait Listener: Send + 'static {
@@ -69,8 +70,11 @@ impl<C: Send + Sync + 'static> Aside for App<C> {
     fn asked(
         self: Arc<Self>,
         request: Request<Incoming>,
-        carrying: Carrying,
+        mut carrying: Carrying,
     ) -> Boxed<'static, Response<Sent>> {
+        // It starts with no job, and a job of the process's own application is
+        // none of its to wake.
+        carrying.wakes = Wakes::none();
         Box::pin(async move { respond(&self, request, &carrying).await })
     }
 }

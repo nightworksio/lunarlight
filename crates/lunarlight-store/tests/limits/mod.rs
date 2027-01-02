@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_store::{Kv, Limit, Limiter, Rate, Verdict, Window};
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 pub const SECOND: Duration = Duration::from_secs(1);
 
@@ -53,6 +53,6 @@ pub fn kept<K: Kv>(kv: &K, key: &[String]) -> Option<String> {
 }
 
 /// What `limiter` makes of a request of one to `chain`.
-pub fn admit<K: Kv>(limiter: &Limiter<K, &FakeClock>, chain: &[(&Limit, &str)]) -> Verdict {
+pub fn admit<K: Kv>(limiter: &Limiter<K, &StoppedClock>, chain: &[(&Limit, &str)]) -> Verdict {
     done(limiter.admit(chain, 1)).unwrap()
 }

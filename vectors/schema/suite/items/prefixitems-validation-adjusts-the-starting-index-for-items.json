@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/items/prefixitems-validation-adjusts-the-starting-index-for-items",
+  "input": {
+    "description": "prefixItems validation adjusts the starting index for items",
+    "schema": "{\"prefixItems\": [{\"type\": \"string\"}], \"items\": {\"type\": \"integer\"}}",
+    "tests": [
+      {
+        "description": "valid items",
+        "data": "[\"x\", 2, 3]"
+      },
+      {
+        "description": "wrong type of second item",
+        "data": "[\"x\", \"y\"]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

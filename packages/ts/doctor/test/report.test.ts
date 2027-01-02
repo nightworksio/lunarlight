@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 
+import { Gate, Leak } from '@nightworksio/lunarlight-redact';
+
 import {
     type Check,
     FAILURES,
@@ -7,6 +9,7 @@ import {
     GRADED,
     Location,
     Report,
+    Secret,
     VERSION,
     type Status,
 } from '../src/index.ts';
@@ -167,4 +170,84 @@ test("a check's text that reads as the stand-in of the object is written as it i
     };
     expect(log.runs[0]?.tool.driver.name).toBe('null');
     expect(log.runs[0]?.properties).toEqual({ extension: { a: null } });
+});
+
+test("an application's object the gate finds a secret in is refused, and the report kept", () => {
+    const gate = new Gate([new Secret('hunter2-hunter2')]);
+    const report = new Report('doctor');
+    report.setExtensionChecked(gate, '{ "zone": "eu" }');
+    expect(report.extension).toBe('{"zone":"eu"}');
+    for (const text of [
+        '{"password":"hunter2-hunter2"}',
+        '{"url":"https://a:hunter2%2Dhunter2@b"}',
+        '{"key":"aHVudGVyMi1odW50ZXIy"}',
+    ]) {
+        expect(() => {
+            report.setExtensionChecked(gate, text);
+        }).toThrow(Leak);
+        expect(report.extension).toBe('{"zone":"eu"}');
+    }
+    // What is no object is refused before the gate reads it.
+    for (const text of ['[]', '["hunter2-hunter2"]']) {
+        expect(() => {
+            report.setExtensionChecked(gate, text);
+        }).toThrow(expect.objectContaining({ kind: 'not_an_object' }));
+    }
+    expect(report.extension).toBe('{"zone":"eu"}');
+    report.setExtensionChecked(new Gate([]), '{}');
+    expect(report.extension).toBe('{}');
+});
+
+/** A timer whose wait ends at once, and one whose wait never ends. */
+const now = { sleep: (): Promise<void> => Promise.resolve() };
+const ever = { sleep: (): Promise<void> => new Promise<void>(() => undefined) };
+
+/** A check that never answers. */
+const never: Check = {
+    id: 'never',
+    title: 'Never',
+    run: () => new Promise<Finding>(() => undefined),
+};
+
+test('a check that gives no answer in time fails, and the next one runs', async () => {
+    const ran: string[] = [];
+    const next: Check = {
+        id: 'a',
+        title: 'A',
+        run: () => {
+            ran.push('a');
+            return Promise.resolve(Finding.ok('fine'));
+        },
+    };
+    const report = await Report.runWithin('doctor', [never, next], now, 2500.9);
+    expect(report.checks[0]).toEqual({
+        id: 'never',
+        title: 'Never',
+        finding: Finding.fail(
+            'The check gave no answer within 2500 ms.',
+            'What it looks at may wait on a service that does not answer, ' +
+                'so what it would have found is not known.',
+            'Find out what it waits on, or give it more time.',
+        ),
+    });
+    expect(report.checks[1]?.finding.status).toBe('ok');
+    expect(ran).toEqual(['a']);
+    const none = await Report.runWithin('doctor', [never], now, -1);
+    expect(none.checks[0]?.finding.what).toBe('The check gave no answer within 0 ms.');
+});
+
+test('a check that answers in time is reported as it answered', async () => {
+    const answers: Check = {
+        id: 'b',
+        title: 'B',
+        run: () => Promise.resolve(Finding.skip('why')),
+    };
+    for (const timer of [now, ever]) {
+        const checks = [answers, check('a', Finding.ok('fine'))];
+        const report = await Report.runWithin('doctor', checks, timer, 0);
+        expect(report.checks.map(({ id, finding }) => [id, finding.status])).toEqual([
+            ['b', 'skip'],
+            ['a', timer === now ? 'fail' : 'ok'],
+        ]);
+    }
 });

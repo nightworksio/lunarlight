@@ -20,7 +20,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "webinargeek:86933b0b147ac4c010266b99004158fa17937db89a03dd7bb2ca5ef7f43c325a"
+      "id": "webinargeek:86933b0b147ac4c010266b99004158fa17937db89a03dd7bb2ca5ef7f43c325a",
+      "key": null,
+      "digest": "86933b0b147ac4c010266b99004158fa17937db89a03dd7bb2ca5ef7f43c325a"
     }
   }
 }

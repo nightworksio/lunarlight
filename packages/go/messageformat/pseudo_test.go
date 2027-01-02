@@ -1,6 +1,7 @@
 package messageformat_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -29,13 +30,13 @@ const laravel messageformat.Syntax = "laravel"
 // pseudoOptions is the Pseudo the options of a group make, or its refusal.
 func pseudoOptions(options map[string]any) (*messageformat.Pseudo, error) {
 	if name, ok := vectors.Text(options["preset"]); ok {
-		return messageformat.PseudoPreset(name)
+		return messageformat.PseudoPreset(context.Background(), name)
 	}
 	accents, _ := options["accents"].(bool)
 	share, _ := vectors.Int(options["share"])
 	opening, _ := vectors.Text(options["open"])
 	closing, _ := vectors.Text(options["close"])
-	return messageformat.NewPseudo(accents, int(share), opening, closing)
+	return messageformat.NewPseudo(context.Background(), accents, int(share), opening, closing)
 }
 
 // pseudoAnswer is what was written, or why nothing was, as a vector lists
@@ -64,9 +65,9 @@ func pseudo(asked any, syntax messageformat.Syntax) (any, error) {
 				return pseudoAnswer("", refused)
 			}
 			if syntax == laravel {
-				return pseudoAnswer(made.Laravel(text))
+				return pseudoAnswer(made.Laravel(context.Background(), text))
 			}
-			return pseudoAnswer(made.Write(text, syntax))
+			return pseudoAnswer(made.Write(context.Background(), text, syntax))
 		})
 		if err != nil {
 			return nil, err
@@ -99,11 +100,11 @@ func pseudoKeeping(asked any, syntax messageformat.Syntax) (any, error) {
 			}
 			switch syntax {
 			case "":
-				return pseudoAnswer(made.Keeping(text, keep))
+				return pseudoAnswer(made.Keeping(context.Background(), text, keep))
 			case laravel:
-				return pseudoAnswer(made.LaravelKeeping(text, keep))
+				return pseudoAnswer(made.LaravelKeeping(context.Background(), text, keep))
 			default:
-				return pseudoAnswer(made.WriteKeeping(text, syntax, keep))
+				return pseudoAnswer(made.WriteKeeping(context.Background(), text, syntax, keep))
 			}
 		})
 		if err != nil {
@@ -117,7 +118,7 @@ func pseudoKeeping(asked any, syntax messageformat.Syntax) (any, error) {
 // preset is the Pseudo of a preset there is.
 func preset(t *testing.T, name string) *messageformat.Pseudo {
 	t.Helper()
-	made, err := messageformat.PseudoPreset(name)
+	made, err := messageformat.PseudoPreset(t.Context(), name)
 	if err != nil {
 		t.Fatalf("the preset %s was refused: %v", name, err)
 	}
@@ -127,7 +128,7 @@ func preset(t *testing.T, name string) *messageformat.Pseudo {
 // own is the Pseudo of options within their bounds.
 func own(t *testing.T, accents bool, share int, opening, closing string) *messageformat.Pseudo {
 	t.Helper()
-	made, err := messageformat.NewPseudo(accents, share, opening, closing)
+	made, err := messageformat.NewPseudo(t.Context(), accents, share, opening, closing)
 	if err != nil {
 		t.Fatalf("the options were refused: %v", err)
 	}
@@ -137,7 +138,7 @@ func own(t *testing.T, accents bool, share int, opening, closing string) *messag
 // wrote holds what a Pseudo writes of text to wanted.
 func wrote(t *testing.T, with *messageformat.Pseudo, text string, syntax messageformat.Syntax, wanted string) {
 	t.Helper()
-	written, err := with.Write(text, syntax)
+	written, err := with.Write(t.Context(), text, syntax)
 	if err != nil || written != wanted {
 		t.Errorf("%q was written as %q, and not as %q: %v", text, written, wanted, err)
 	}
@@ -184,7 +185,7 @@ func TestAPresetIsTheOptionsTheCrateGivesIt(t *testing.T) {
 		closing, _ := vectors.Text(options["close"])
 		with := own(t, accents, int(share), opening, closing)
 		for _, text := range []string{"Hello {$name}!", "{{}}", ""} {
-			wanted, err := with.Write(text, messageformat.MF2)
+			wanted, err := with.Write(t.Context(), text, messageformat.MF2)
 			if err != nil {
 				t.Fatalf("%q was not written with the options of %s: %v", text, name, err)
 			}
@@ -218,7 +219,7 @@ func TestAPlainMessageOfLaravelIsWrittenByItsSegments(t *testing.T) {
 		{bracketed, "5", "5"},
 		{bracketed, "5 a", "[5 a]"},
 	} {
-		written, err := one.with.Laravel(one.text)
+		written, err := one.with.Laravel(t.Context(), one.text)
 		if err != nil || written != one.wanted {
 			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
 		}
@@ -235,13 +236,13 @@ func TestATextIsWrittenAroundWhatItKeeps(t *testing.T) {
 		{"Hello {{name}}!", [][2]int{{6, 14}}, "[Ĥéļļö {{name}}!~~~]"},
 		{"a", nil, "[á~]"},
 	} {
-		written, err := expanded.Keeping(one.text, one.keep)
+		written, err := expanded.Keeping(t.Context(), one.text, one.keep)
 		if err != nil || written != one.wanted {
 			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
 		}
 	}
 	for _, keep := range [][][2]int{{{2, 1}}, {{0, 3}}, {{-1, 1}}, {{0, 1}, {0, 1}}} {
-		_, err := expanded.Keeping("ab", keep)
+		_, err := expanded.Keeping(t.Context(), "ab", keep)
 		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
 	}
 }
@@ -263,22 +264,22 @@ func TestAMessageIsWrittenAroundWhatItKeepsInItsTexts(t *testing.T) {
 		var written string
 		var err error
 		if one.syntax == laravel {
-			written, err = expanded.LaravelKeeping(one.text, one.keep)
+			written, err = expanded.LaravelKeeping(t.Context(), one.text, one.keep)
 		} else {
-			written, err = expanded.WriteKeeping(one.text, one.syntax, one.keep)
+			written, err = expanded.WriteKeeping(t.Context(), one.text, one.syntax, one.keep)
 		}
 		if err != nil || written != one.wanted {
 			t.Errorf("%q was written as %q, and not as %q: %v", one.text, written, one.wanted, err)
 		}
 	}
 	for _, keep := range [][][2]int{{{2, 1}}, {{-1, 1}}, {{0, 1}, {0, 1}}} {
-		_, err := expanded.WriteKeeping("ab", messageformat.MF2, keep)
+		_, err := expanded.WriteKeeping(t.Context(), "ab", messageformat.MF2, keep)
 		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
-		_, err = expanded.LaravelKeeping("ab", keep)
+		_, err = expanded.LaravelKeeping(t.Context(), "ab", keep)
 		refusedAs(t, err, "keep_out_of_place", "the ranges to keep are in order, within the text and between its characters")
 	}
 	// A message is read before its ranges are looked at.
-	_, err := expanded.WriteKeeping("{", messageformat.MF1, [][2]int{{-1, 1}})
+	_, err := expanded.WriteKeeping(t.Context(), "{", messageformat.MF1, [][2]int{{-1, 1}})
 	var unread *messageformat.UnreadableError
 	if !errors.As(err, &unread) {
 		t.Errorf("a message that cannot be read was refused with %v", err)
@@ -300,17 +301,17 @@ func TestOptionsPastTheirBoundsAreRefusedByTheirKind(t *testing.T) {
 		{0, "<{", "", character, characterSaid},
 		{0, "", "\x00", character, characterSaid},
 	} {
-		_, err := messageformat.NewPseudo(true, one.share, one.opening, one.closing)
+		_, err := messageformat.NewPseudo(t.Context(), true, one.share, one.opening, one.closing)
 		refusedAs(t, err, one.kind, one.said)
 	}
 }
 
 func TestAPresetOrASyntaxThereIsNotIsARequest(t *testing.T) {
-	_, err := messageformat.PseudoPreset("loud")
+	_, err := messageformat.PseudoPreset(t.Context(), "loud")
 	if !errors.Is(err, lunarlight.ErrRequest) || err.Error() != "loud is no preset" {
 		t.Errorf("a preset there is not was refused as %v", err)
 	}
-	_, err = preset(t, "accented").Write("{", messageformat.Syntax("mf3"))
+	_, err = preset(t, "accented").Write(t.Context(), "{", messageformat.Syntax("mf3"))
 	if !errors.Is(err, lunarlight.ErrRequest) || err.Error() != "mf3 is no syntax; it is mf1 or mf2" {
 		t.Errorf("a syntax there is not was refused as %v", err)
 	}
@@ -323,11 +324,11 @@ func TestAMessageThatCannotBeReadIsTheUnreadableItIsWhereItIsParsed(t *testing.T
 		".match $a * {{}}": messageformat.MF2,
 	} {
 		var parsed, refused *messageformat.UnreadableError
-		_, err := messageformat.Parse(text, syntax)
+		_, err := messageformat.Parse(t.Context(), text, syntax)
 		if !errors.As(err, &parsed) {
 			t.Fatalf("%q was read: %v", text, err)
 		}
-		_, err = expanded.Write(text, syntax)
+		_, err = expanded.Write(t.Context(), text, syntax)
 		if !errors.As(err, &refused) {
 			t.Fatalf("%q was written: %v", text, err)
 		}
@@ -346,16 +347,16 @@ func TestWhatWouldBeWrittenTooLongIsRefused(t *testing.T) {
 	accented := preset(t, "accented")
 	// An accented letter is two bytes.
 	half := int(most) / 2
-	written, err := accented.Write(strings.Repeat("a", half), messageformat.MF1)
+	written, err := accented.Write(t.Context(), strings.Repeat("a", half), messageformat.MF1)
 	if err != nil || len(written) != int(most) {
 		t.Fatalf("the longest message was written in %d bytes: %v", len(written), err)
 	}
-	_, err = accented.Write(strings.Repeat("a", half+1), messageformat.MF1)
+	_, err = accented.Write(t.Context(), strings.Repeat("a", half+1), messageformat.MF1)
 	refusedAs(t, err, "pseudo_too_long", "the pseudo-localised message is longer than 65536 bytes")
-	written, err = accented.Laravel(strings.Repeat("a", half))
+	written, err = accented.Laravel(t.Context(), strings.Repeat("a", half))
 	if err != nil || len(written) != int(most) {
 		t.Fatalf("the longest message of Laravel was written in %d bytes: %v", len(written), err)
 	}
-	_, err = accented.Laravel(strings.Repeat("a", half+1))
+	_, err = accented.Laravel(t.Context(), strings.Repeat("a", half+1))
 	refusedAs(t, err, "pseudo_too_long", "the pseudo-localised message is longer than 65536 bytes")
 }

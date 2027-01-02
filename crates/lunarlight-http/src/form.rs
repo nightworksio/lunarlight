@@ -24,13 +24,12 @@
 
 use std::fmt;
 
+use lunarlight_encoding::percent;
 use lunarlight_said::Sentence;
-
-use crate::messages;
-
 use lunarlight_secret::Secret;
 
-use crate::percent;
+use crate::messages;
+use crate::repeated;
 
 /// How much of a form is read: its bytes as written, and its fields.
 ///
@@ -183,13 +182,7 @@ impl Form {
     /// refuses a form any field of which is given twice.
     #[must_use]
     pub fn repeated(&self) -> Option<&str> {
-        self.held.iter().enumerate().find_map(|(at, (name, _))| {
-            let later = self.held.get(at.saturating_add(1)..).unwrap_or_default();
-            later
-                .iter()
-                .any(|(other, _)| other == name)
-                .then_some(name.as_str())
-        })
+        repeated::first(self.held.iter().map(|(name, _)| name.as_str()))
     }
 }
 

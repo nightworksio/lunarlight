@@ -1,5 +1,5 @@
 //! `Lunarlight\Yaml\…`: YAML a stranger wrote, read within bounds into
-//! the values the core schema of YAML 1.2 says it holds, and a scalar of a
+//! the values the core schema of YAML 1.2 says it holds, and a value of a
 //! file of settings set with every other byte of it as it was, over the
 //! crate.
 //!
@@ -12,6 +12,7 @@ mod edit;
 mod error;
 mod node;
 mod options;
+mod tree;
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
@@ -23,7 +24,9 @@ pub(crate) use edit::Edit;
 pub(crate) use error::{Reason, YamlError};
 pub(crate) use node::{Document, Key, Mapping, Node, Sequence};
 pub(crate) use options::{Limits, MergeKeys, Options, Quoting};
+pub(crate) use tree::Tree;
 
+use crate::identity::Classes;
 use crate::thrown::made_by_factories;
 
 /// How a text value is written, by the word every language spells it
@@ -135,14 +138,15 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Style>()
         .enumeration::<MergeKeys>()
         .enumeration::<Quoting>()
-        .class::<YamlError>()
-        .class::<Limits>()
-        .class::<Options>()
-        .class::<Document>()
-        .class::<Node>()
-        .class::<Sequence>()
-        .class::<Mapping>()
-        .class::<Key>()
-        .class::<Yaml>()
-        .class::<Edit>()
+        .identity_class::<YamlError>()
+        .identity_class::<Limits>()
+        .identity_class::<Options>()
+        .identity_class::<Document>()
+        .identity_class::<Node>()
+        .identity_class::<Sequence>()
+        .identity_class::<Mapping>()
+        .identity_class::<Key>()
+        .identity_class::<Tree>()
+        .identity_class::<Yaml>()
+        .identity_class::<Edit>()
 }

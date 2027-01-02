@@ -38,7 +38,9 @@ its facts by a tool, and the tools are Rust.
 2. **A component is Rust only where its callers are Rust tools, or where
    the other language has its own.** `facts` and `markdown` serve tools
    that read and change files. `lines` and `xml` are what those tools read
-   with, and PHP and TypeScript have readers of XML of their own. `json`
+   with, and PHP and TypeScript have readers of XML of their own. `xml`'s
+   reader of HTML reaches TypeScript, as the reader `jsonld`'s package
+   finds a page's blocks with. `json`
    reaches them because a reply from another service is read alike in
    every language, and TypeScript edits a file in place as Rust does, so
    that an editor's buffer and a tool agree on every byte; the canonical
@@ -47,6 +49,9 @@ its facts by a tool, and the tools are Rust.
    callers in Rust alone, and so have `exposition` and `promql`: what scrapes metrics
    and answers questions about them is a server, and an application in
    another language writes its own through `trace` and asks over HTTP.
+   `contract` is Rust only too: what compares an API's documents and
+   writes its clients is a tool of the build, and the clients it writes
+   are each language's own.
    `version` and `ci` have a part with callers in TypeScript too,
    and their packages carry that part alone: `version` a dependency bot's
    titles, the patterns a configuration writes for them and its messages,
@@ -61,16 +66,18 @@ its facts by a tool, and the tools are Rust.
    module carries the component. The extension carries `redact`,
    `webhook`, `statement`, `messageformat` and `locale`, and a component of
    decision 1 it does not carry has no PHP. The module carries `redact`,
-   `webhook` and `statement`: in TypeScript `messageformat` and `locale`
-   are small and fast on their own, and crossing into the module would
-   cost more than the work. Every other twin is small in TypeScript, reads
+   `webhook` and `statement`, and `token`, `session` and `webauthn` for
+   sign-in on Workers (ADR-0015): in TypeScript `messageformat` and
+   `locale` are small and fast on their own, and crossing into the module
+   would cost more than the work. Every other twin is small in TypeScript, reads
    text where the application is, or spends its time waiting on a
    network, so it is TypeScript alone. SPEC 2.3 has the table.
 
 4. **A Rust-only component still has vectors,** in `vectors/<component>/`,
    wherever its answers are data. They hold the answers the extension or a
-   twin would give, so either starts from them. `xml` has none: the engines that read XML
-   hold its answers in their own.
+   twin would give, so either starts from them. `xml`'s are of HTML: what
+   `HtmlEscape` writes, and what a page says read as HTML. `re2`'s are what
+   Go matches by an expression, and not the Rust expression it is written as.
 
 5. **What takes a Rust-only component to another language is a caller.**
    When an application in PHP or TypeScript needs the answer at run time,

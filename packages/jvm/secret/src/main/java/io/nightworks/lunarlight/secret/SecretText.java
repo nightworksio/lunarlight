@@ -119,7 +119,7 @@ public final class SecretText {
         }
         Secret made = Secret.of(value);
         String name = naming.size() == 1 ? naming.get(0).name() : null;
-        made = name == null ? made : made.named(name);
+        made = name == null ? made : made.withName(name);
         return bound == null ? made : made.boundTo(bound);
     }
 
@@ -147,7 +147,7 @@ public final class SecretText {
     /** The same for every text, as a hash of one would tell something of its secrets. */
     @Override
     public int hashCode() {
-        return SecretText.class.hashCode();
+        return 0;
     }
 
     /** The text with each secret redacted, and the rest as it is. */

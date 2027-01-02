@@ -11,10 +11,17 @@
   },
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./psl": {
+      "types": "./dist/psl.d.ts",
+      "default": "./dist/psl.js"
     }
   },
   "files": [
@@ -32,9 +39,11 @@
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-idna": "workspace:^",
     "@nightworksio/lunarlight-ip": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^",
     "@nightworksio/lunarlight-units": "workspace:^"
   }
 }

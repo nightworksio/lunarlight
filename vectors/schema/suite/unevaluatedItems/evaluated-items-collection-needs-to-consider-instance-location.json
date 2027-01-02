@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/evaluated-items-collection-needs-to-consider-instance-location",
+  "input": {
+    "description": "Evaluated items collection needs to consider instance location (prefixItems)",
+    "schema": "{\"prefixItems\": [{\"prefixItems\": [true, {\"type\": \"string\"}]}], \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with an unevaluated item that exists at another location",
+        "data": "[[\"foo\", \"bar\"], \"bar\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

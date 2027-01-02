@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/into-braces",
+  "input": {
+    "text": "{a: 1}\n",
+    "path": [
+      "x"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "error": "flow"
+  }
+}

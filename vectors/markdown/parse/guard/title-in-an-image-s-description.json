@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-in-an-image-s-description",
+  "input": {
+    "text": "![[a](b \"c \nd\")](e)"
+  },
+  "expect": {
+    "error": "unclear_title"
+  }
+}

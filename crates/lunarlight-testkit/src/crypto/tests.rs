@@ -4,13 +4,13 @@ use super::*;
 use crate::testing::finished;
 
 /// The Ed25519 key of RFC 8037 as PKCS#8.
-const ED: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-pkcs8.b64");
+const ED: &str = include_str!("../../fixtures/rfc8037-a-pkcs8.b64");
 /// The EC key of RFC 7515 A.3, on P-256, as PKCS#8.
-const EC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a3-pkcs8.b64");
+const EC: &str = include_str!("../../fixtures/rfc7515-a3-pkcs8.b64");
 /// The RSA key of RFC 7515 A.2 as PKCS#8.
-const RSA: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc7515-a2-pkcs8.b64");
+const RSA: &str = include_str!("../../fixtures/rfc7515-a2-pkcs8.b64");
 /// The public half the Ed25519 key has outside a test.
-const ED_PUBLIC: &str = include_str!("../../../lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
+const ED_PUBLIC: &str = include_str!("../../fixtures/rfc8037-a-spki.pem");
 
 const MESSAGE: &[u8] = b"what is signed";
 
@@ -214,6 +214,14 @@ fn a_key_of_another_kind_than_the_algorithm_takes_is_the_wrong_key() {
 const SEALING: Sealing<'static> = Sealing::new("sessions", b"record 7");
 const PLAIN: &[u8] = b"what the application keeps, longer than one word";
 
+/// The salt and the nonce of the `count`th value a fake seals.
+fn counted(count: u8) -> Vec<u8> {
+    let mut drawn = vec![0; DRAWN];
+    drawn[SEALED_SALT_LENGTH - 1] = count;
+    drawn[DRAWN - 1] = count;
+    drawn
+}
+
 fn seal(crypto: &FakeCrypto, key: &SharedKey) -> Vec<u8> {
     finished(crypto.seal(key, SEALING, PLAIN)).unwrap()
 }
@@ -237,11 +245,9 @@ fn what_is_sealed_opens_again_and_does_not_show_what_it_holds() {
     let crypto = FakeCrypto::new();
     let key = shared(1);
     let sealed = seal(&crypto, &key);
-    assert_eq!(sealed.len(), NONCE_LENGTH + PLAIN.len() + TAG_LENGTH);
-    assert_eq!(
-        sealed.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
-    );
+    assert_eq!(DRAWN, SEALED_SALT_LENGTH + NONCE_LENGTH);
+    assert_eq!(sealed.len(), DRAWN + PLAIN.len() + TAG_LENGTH);
+    assert_eq!(sealed.get(..DRAWN).unwrap(), counted(1));
     assert!(
         !sealed
             .windows(8)
@@ -250,15 +256,12 @@ fn what_is_sealed_opens_again_and_does_not_show_what_it_holds() {
     assert_eq!(open(&key, SEALING, &sealed), Ok(PLAIN.to_vec()));
 
     let again = seal(&crypto, &key);
-    assert_eq!(
-        again.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
-    );
-    assert_ne!(again.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
+    assert_eq!(again.get(..DRAWN).unwrap(), counted(2));
+    assert_ne!(again.get(DRAWN..), sealed.get(DRAWN..));
     assert_eq!(open(&key, SEALING, &again), Ok(PLAIN.to_vec()));
 
     let empty = finished(crypto.seal(&key, SEALING, b"")).unwrap();
-    assert_eq!(empty.len(), NONCE_LENGTH + TAG_LENGTH);
+    assert_eq!(empty.len(), DRAWN + TAG_LENGTH);
     assert_eq!(open(&key, SEALING, &empty), Ok(Vec::new()));
 }
 
@@ -283,19 +286,20 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
     // A purpose and bound data that run together to the same bytes.
     let run_together = Sealing::new("sessionsrecord", b" 7");
     assert_eq!(open(&key, run_together, &sealed), Err(unsealed()));
-    let cipher = SEALING.with_cipher(Cipher::ChaCha20Poly1305);
+    let cipher = SEALING.cipher(Cipher::ChaCha20Poly1305);
     assert_eq!(open(&key, cipher, &sealed), Err(unsealed()));
     let other = seal_with(&key, cipher);
     assert_eq!(open(&key, cipher, &other), Ok(PLAIN.to_vec()));
     assert_eq!(open(&key, SEALING, &other), Err(unsealed()));
-    // The mask is the cipher's own too, so the same nonce under another
-    // cipher hides the value another way.
-    assert_ne!(other.get(NONCE_LENGTH..), sealed.get(NONCE_LENGTH..));
+    // The mask is the cipher's own too, so the same salt and nonce under
+    // another cipher hide the value another way.
+    assert_ne!(other.get(DRAWN..), sealed.get(DRAWN..));
 
     for at in [
         0,
-        NONCE_LENGTH - 1,
-        NONCE_LENGTH,
+        SEALED_SALT_LENGTH,
+        DRAWN - 1,
+        DRAWN,
         sealed.len() - TAG_LENGTH,
         sealed.len() - 1,
     ] {
@@ -310,10 +314,36 @@ fn a_sealed_value_opens_only_as_it_was_sealed() {
 }
 
 #[test]
+fn a_value_of_the_earlier_form_opens_by_name_alone_and_as_it_was_sealed() {
+    let key = shared(1);
+    let earlier = |key: &SharedKey, sealing, sealed: &[u8]| {
+        finished(FakeCrypto::new().open_earlier(key, sealing, sealed))
+            .map(|opened| opened.expose().clone())
+    };
+    let made = FakeCrypto::sealed_earlier(&key, SEALING, PLAIN);
+    assert_eq!(made.len(), NONCE_LENGTH + PLAIN.len() + TAG_LENGTH);
+    assert_eq!(earlier(&key, SEALING, &made), Ok(PLAIN.to_vec()));
+    assert_eq!(open(&key, SEALING, &made), Err(unsealed()));
+    let sealed = seal(&FakeCrypto::new(), &key);
+    assert_eq!(earlier(&key, SEALING, &sealed), Err(unsealed()));
+    assert_eq!(earlier(&shared(2), SEALING, &made), Err(unsealed()));
+    for other in [
+        Sealing::new("tokens", SEALING.bound),
+        Sealing::new(SEALING.purpose, b"record 8"),
+        SEALING.cipher(Cipher::ChaCha20Poly1305),
+    ] {
+        assert_eq!(earlier(&key, other, &made), Err(unsealed()));
+    }
+    for cut in [&made[..0], &made[..NONCE_LENGTH + TAG_LENGTH - 1]] {
+        assert_eq!(earlier(&key, SEALING, cut), Err(unsealed()));
+    }
+}
+
+#[test]
 fn what_is_too_short_to_be_sealed_does_not_open() {
     let key = shared(1);
     let empty = finished(FakeCrypto::new().seal(&key, SEALING, b"")).unwrap();
-    for length in [0, NONCE_LENGTH - 1, NONCE_LENGTH, empty.len() - 1] {
+    for length in [0, DRAWN - 1, DRAWN, empty.len() - 1] {
         let cut = empty.get(..length).unwrap();
         assert_eq!(open(&key, SEALING, cut), Err(unsealed()), "{length} bytes");
     }
@@ -362,9 +392,9 @@ fn a_call_that_is_told_to_fail_fails_once_and_does_nothing() {
     );
     let sealed = seal(&crypto, &key);
     assert_eq!(
-        sealed.get(..NONCE_LENGTH).unwrap(),
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-        "a seal that failed drew no nonce"
+        sealed.get(..DRAWN).unwrap(),
+        counted(1),
+        "a seal that failed drew no salt and no nonce"
     );
 
     crypto.fail_next(told.clone());
@@ -384,7 +414,7 @@ fn a_call_nobody_waits_for_does_nothing() {
     drop(crypto.sign(Algorithm::HmacSha256, SigningKey::from(&key), MESSAGE));
     assert_eq!(finished(crypto.seal(&key, SEALING, PLAIN)), Err(unsealed()));
     drop(crypto.seal(&key, SEALING, PLAIN));
-    assert_eq!(seal(&crypto, &key).get(NONCE_LENGTH - 1), Some(&1));
+    assert_eq!(seal(&crypto, &key).get(DRAWN - 1), Some(&1));
 }
 
 #[test]
@@ -532,4 +562,59 @@ fn an_algorithm_that_is_checked_and_never_made_is_checked_and_not_signed_with() 
         MESSAGE,
         &signature
     ));
+}
+
+#[test]
+fn one_that_refuses_signs_checks_and_seals_nothing() {
+    let (crypto, key, ed) = (FakeCrypto::refusing(), shared(1), private("ED", ED));
+    let algorithm = Algorithm::HmacSha256;
+    let unsupported = CryptoError::Unsupported { algorithm };
+    let refused = CryptoError::Refused { name: None };
+    // A key of the wrong kind is not looked at either.
+    for key in [SigningKey::from(&key), SigningKey::from(&ed)] {
+        let signed = finished(crypto.sign(algorithm, key, MESSAGE));
+        assert_eq!(signed, Err(unsupported.clone()));
+    }
+    let checked = crypto.verify(algorithm, VerifyingKey::from(&key), MESSAGE, &[0; 32]);
+    assert_eq!(finished(checked), Err(unsupported));
+    assert_eq!(finished(crypto.public(&ed)), Err(refused.clone()));
+    for _ in 0..2 {
+        let sealed = finished(crypto.seal(&key, SEALING, PLAIN));
+        assert_eq!(sealed, Err(refused.clone()));
+    }
+}
+
+#[test]
+fn one_told_its_signature_makes_it_of_every_message_and_holds_it_alone() {
+    let (crypto, key, ed) = (
+        FakeCrypto::answering(*b"said"),
+        shared(1),
+        private("ED", ED),
+    );
+    let public = finished(crypto.public(&ed)).unwrap();
+    for (algorithm, key, checking) in [
+        (
+            Algorithm::HmacSha256,
+            SigningKey::from(&key),
+            VerifyingKey::from(&key),
+        ),
+        (
+            Algorithm::Ed25519,
+            SigningKey::from(&ed),
+            VerifyingKey::from(&public),
+        ),
+    ] {
+        assert_eq!(sign(&crypto, algorithm, key), b"said");
+        for (given, held) in [(&b"said"[..], true), (b"unsaid", false)] {
+            let checked = crypto.verify(algorithm, checking, b"another", given);
+            assert_eq!(finished(checked), Ok(held));
+        }
+    }
+    let wrong = finished(crypto.sign(Algorithm::Ed25519, SigningKey::from(&key), MESSAGE));
+    assert!(matches!(wrong, Err(CryptoError::WrongKey { .. })));
+    let told = CryptoError::Refused { name: None };
+    crypto.fail_next(told.clone());
+    let algorithm = Algorithm::HmacSha256;
+    let failed = finished(crypto.sign(algorithm, SigningKey::from(&key), MESSAGE));
+    assert_eq!(failed, Err(told));
 }

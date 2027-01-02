@@ -112,6 +112,9 @@ interface statement {
   variant refusal {
     /// The options name a year or a limit no reader takes.
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     too-large, line-too-long, too-many-lines, field-too-long, too-many-cells,
     too-many-file-cells, too-many-entries, too-deep, unreadable, not-text,
     dtd, entity, not-this-format, malformed, bad-total, bad-amount,
@@ -126,10 +129,10 @@ interface statement {
   record failure { kind: refusal, message: string, said: option<said> }
 
   /// The format `bytes` are in, without reading the whole file.
-  detect: func(bytes: list<u8>) -> option<format>;
+  detect: func(bytes: list<u8>) -> result<option<format>, failure>;
 
   /// Every format, in the order `detect` tries them.
-  formats: func() -> list<format>;
+  formats: func() -> result<list<format>, failure>;
 
   /// The options checked as `read-statements` checks them, with no file.
   check-options: func(options: options) -> result<_, failure>;

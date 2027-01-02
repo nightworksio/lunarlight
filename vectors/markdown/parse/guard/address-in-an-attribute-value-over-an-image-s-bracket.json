@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/address-in-an-attribute-value-over-an-image-s-bracket",
+  "input": {
+    "text": "# e <Y c='(www.a.b'>![b</Y>](c) #\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

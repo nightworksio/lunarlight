@@ -37,7 +37,7 @@
 //! { "rules": { "shapes": [{ "standard": 0 }, { "name": "acme", "pattern": "acme_[a-z]{8}" }] },
 //!   "knowing": [0], "replacing": [[1, "acct-1"]],
 //!   "renumbering": { "digits": [6, 8], "first": 100000 },
-//!   "keeping": ["x-request-id"], "at_most": 65536 }
+//!   "keeping": ["x-request-id"], "showing": ["x-hub-signature"], "at_most": 65536 }
 //! ```
 //!
 //! `rules` are the redactor's, as `redact` writes them, without values it
@@ -46,7 +46,8 @@
 //! by its place wherever it is: an account or a name that is not to be
 //! written, held as a secret for that reason. `renumbering` renumbers ids
 //! of as many digits from `first`, `keeping` keeps response headers beside
-//! those that ship, and `at_most` is the longest body kept, in bytes.
+//! those that ship, `showing` keeps the value of a header whose name says it
+//! carries a credential, and `at_most` is the longest body kept, in bytes.
 //!
 //! A cassette's credentials never cross as text: every secret a request
 //! carries is a handle, and what a recorder hands over is scrubbed and
@@ -57,16 +58,18 @@ use std::fmt;
 use std::str::from_utf8;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use lunarlight_cassette::{Body, Ids, Limits, Matching, Refused, Scrub};
+use lunarlight_cassette::{Body, Ids, Limits, Matching, Scrub, ScrubError};
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{
     Headers, Http, HttpError, Method, PathTemplate, Request, Response, UnansweredKind,
+    UnconnectedKind,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::{Object, read_object};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
@@ -127,7 +130,9 @@ impl Cassette {
     /// ```
     ///
     /// An exchange that went unanswered has `"failure": "<kind>"` in place
-    /// of its `response`. A body is `{ "text": "…", "scrubbed": false }`,
+    /// of its `response`, and beside an `unconnected` one
+    /// `"unconnected": "timed_out" | "untrusted"`, why no connection was
+    /// made, where the file says. A body is `{ "text": "…", "scrubbed": false }`,
     /// `{ "base64": "…", "scrubbed": false }` where it is not UTF-8, or
     /// `{ "omitted": "too_long" | "secret" }`, and what the file does not
     /// hold is `null`. It is the file's to say: one written elsewhere may
@@ -147,7 +152,7 @@ impl Cassette {
                 ),
                 Err(failure) => ("failure", failure.name().into()),
             };
-            json!({
+            let written = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -156,7 +161,14 @@ impl Cassette {
                 },
                 kind: answer,
                 "latency_ms": exchange.latency_ms,
-            })
+            });
+            match (written, exchange.unconnected) {
+                (Value::Object(mut written), Some(why)) => {
+                    written.insert("unconnected".to_owned(), why.name().into());
+                    Value::Object(written)
+                }
+                (written, _) => written,
+            }
         });
         written(&json!({
             "recorded_at": self.0.recorded_at.map(|at| at.to_string()),
@@ -224,6 +236,8 @@ struct Scrubbing {
     renumbering: Option<Renumbering>,
     #[serde(default)]
     keeping: Vec<String>,
+    #[serde(default)]
+    showing: Vec<String>,
     #[serde(default, deserialize_with = "never_null")]
     at_most: Option<usize>,
 }
@@ -268,6 +282,9 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
     for name in given.keeping {
         scrub = scrub.keeping(&name);
     }
+    for name in given.showing {
+        scrub = scrub.showing(&name);
+    }
     if let Some(bytes) = given.at_most {
         scrub = scrub.at_most(bytes);
     }
@@ -276,9 +293,7 @@ fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
 
 /// Why a cassette could not be read or written, as the host is told it.
 fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
-    let failure = Failure::new(error.kind(), error)
-        .explained_by(error)
-        .said_by(error);
+    let failure = Failure::new(error.kind(), error).said_by(error);
     match error.meant() {
         Some(meant) => failure.with("meant", meant),
         None => failure,
@@ -287,10 +302,13 @@ fn unread(error: &lunarlight_cassette::ReadError) -> Failure {
 
 /// Why a recording is not handed over, as the host is told it: the places
 /// a credential is still at, and never the credential.
-fn refused(why: &Refused) -> Failure {
-    let failure = Failure::new(why.kind(), why).explained_by(why).said_by(why);
+fn refused(why: &ScrubError) -> Failure {
+    let failure = Failure::new(why.kind(), why).said_by(why);
     match why {
-        Refused::Leak(leaks) => failure.with("places", leaks.places()),
+        ScrubError::Leak(leaks) => {
+            let places = leaks.places().iter().map(ToString::to_string);
+            failure.with("places", places.collect::<Vec<_>>())
+        }
         _ => failure,
     }
 }
@@ -358,9 +376,14 @@ fn answered(response: &Response) -> String {
 }
 
 /// How a request went unanswered, as the host is told it: its URL without
-/// a credential, and why.
+/// a credential, and why, with why no connection was made in its detail,
+/// `unconnected`, where the cassette says.
 fn unanswered(error: &HttpError) -> Failure {
-    Failure::new(error.unanswered().name(), error).said_by(error)
+    let failure = Failure::new(error.unanswered().name(), error).said_by(error);
+    match error.unconnected() {
+        Some(why) if why != UnconnectedKind::Other => failure.with("unconnected", why.name()),
+        _ => failure,
+    }
 }
 
 /// A replay's rules, as a host writes them.
@@ -483,7 +506,6 @@ impl Replay {
                 .map(|(place, request)| json!({ "place": place, "request": request }))
                 .collect();
             Failure::new(strayed.kind(), &strayed)
-                .explained_by(&strayed)
                 .said_by(&strayed)
                 .with("unmatched", strayed.unmatched())
                 .with("unused", unused)
@@ -504,7 +526,7 @@ struct Recording {
 }
 
 /// The host's clock, as a recorder reads it.
-type Now = Box<dyn Fn() -> f64 + Send + Sync>;
+type Now = Box<dyn Fn() -> Option<Instant> + Send + Sync>;
 
 /// The engine's recorder, sending through the host's client.
 type Engine = lunarlight_cassette::Recorder<Sender, Read<Now>>;
@@ -666,8 +688,8 @@ impl Recorder {
     /// place in `secrets`; `timing` keeps how long each answer took, which
     /// is another time in every recording; and `naming` writes the name of
     /// each secret in a URL or a header, `[REDACTED:API_TOKEN]`, so a
-    /// replay tells one token from another. `now` reads the host's clock:
-    /// the milliseconds since the Unix epoch, as a host's date gives them.
+    /// replay tells one token from another. `now` reads the host's clock,
+    /// or none where it cannot be read.
     ///
     /// # Errors
     ///
@@ -676,7 +698,7 @@ impl Recorder {
     pub fn new(
         recording: &str,
         secrets: &[&Secret],
-        now: impl Fn() -> f64 + Send + Sync + 'static,
+        now: impl Fn() -> Option<Instant> + Send + Sync + 'static,
     ) -> Result<Self, Failure> {
         let given: Recording = read_object(recording)?;
         let host = Arc::new(Host::default());

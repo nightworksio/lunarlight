@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-of-yaml-writes-its-quote-twice",
+  "input": {
+    "text": "password: 'it''s\n  one''two' shown\npassword: 'it''s' shown\necho 'password='one'' shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: '[REDACTED]\n  [REDACTED]' shown\npassword: '[REDACTED]' shown\necho 'password='[REDACTED]'' shown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-path-that-ends-in-a-backslash-hides-no-key-below-it",
+  "input": {
+    "text": "password=C:\\one\\\ntoken=\"two\nthree four\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\n[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2,
+        "key:token": 1
+      }
+    }
+  }
+}

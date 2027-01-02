@@ -12,8 +12,8 @@ use crate::{FakeBacklog, FakeKv};
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// The queue over `kv`, held to the suite.
-fn over<K: Kv + Current>(kv: K) -> Timed<KvQueue<K, FakeClock>> {
-    let clock = FakeClock::default();
+fn over<K: Kv + Current>(kv: K) -> Timed<KvQueue<K, StoppedClock>> {
+    let clock = StoppedClock::default();
     let queue = KvQueue::new(kv, clock.clone(), MINUTE).unwrap();
     Timed::new(queue.batch(2), &clock)
 }
@@ -28,7 +28,7 @@ fn a_queue_over_a_store_passes_whatever_turns_its_consumers_take() {
 
 #[test]
 fn the_fake_passes() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let fake = FakeBacklog::new(&clock, MINUTE).unwrap();
     assert_eq!(
         finished(queue_conformance().run(&Timed::new(fake, &clock))),
@@ -100,6 +100,9 @@ enum Slip {
     LeavesThemAside,
     /// It hands a batch over from the last.
     HandsOverBackwards,
+    /// It writes the last of a batch of more than one done, and hands it not
+    /// over.
+    LosesTheLast,
     /// It lets go of nothing that is done.
     PilesUp,
 }
@@ -124,6 +127,13 @@ impl Backlog for Slipping {
         let mut claimed = self.fake.claim(queue).await?;
         if self.slip == Slip::HandsOverBackwards {
             claimed.reverse();
+        }
+        if self.slip == Slip::LosesTheLast
+            && claimed.len() > 1
+            && let Some(last) = claimed.pop()
+        {
+            let done = Verdict::Done;
+            self.fake.settle(queue, &last.claim(), &done).await?;
         }
         Ok(claimed)
     }
@@ -210,7 +220,7 @@ impl Sender for Slipping {
 }
 
 /// Each slip, a case it breaks, and what that case says of it.
-const SLIPS: [(Slip, &str, &str); 19] = [
+const SLIPS: [(Slip, &str, &str); 20] = [
     (
         Slip::KeepsAnother,
         "a message is handed over once until its claim is over",
@@ -297,6 +307,11 @@ const SLIPS: [(Slip, &str, &str); 19] = [
         "other than the first two due were handed over",
     ),
     (
+        Slip::LosesTheLast,
+        "a long queue behind messages set aside is handed over whole the first due first",
+        "a long queue was not handed over whole, the first due first",
+    ),
+    (
         Slip::PilesUp,
         "a message forgotten is a new one",
         "other than the one done before was forgotten",
@@ -311,7 +326,7 @@ const SLIPS: [(Slip, &str, &str); 19] = [
 #[test]
 fn a_queue_that_slips_up_is_told_what_it_did() {
     for (slip, case, told) in SLIPS {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let fake = FakeBacklog::new(&clock, MINUTE).unwrap();
         let said = AtomicBool::new(false);
         let queue = Timed::new(Slipping { fake, slip, said }, &clock);

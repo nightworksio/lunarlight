@@ -67,6 +67,10 @@ impl Collision {
 /// Every name of a schema that a `Generator`'s language writes as it writes
 /// another, for which it writes no file unless it is told to number them.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Codegen\\Collided")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

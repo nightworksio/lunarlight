@@ -1,6 +1,6 @@
 // A name split into its words, and the words joined again in a case.
 
-import { lower, upper } from '@nightworksio/lunarlight-bytes';
+import { lower, upper } from '@nightworksio/lunarlight-shared';
 
 /**
  * How the words of a name are joined: `snake` (`user_id`), `screaming_snake` (`USER_ID`), `kebab`

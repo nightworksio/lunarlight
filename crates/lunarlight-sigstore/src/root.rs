@@ -311,9 +311,10 @@ impl Authority {
         let anchor = anchor.ok_or(ChainError::NoRoot)?;
         let anchors = std::slice::from_ref(&anchor);
         for at in times {
-            // An anchor is held to no dates by a chain's check, and is here,
-            // since the authority was one only while all of it held.
-            if !self.period.holds(*at) || !anchor.holds_at(*at) {
+            // The authority was one only while all of it held: its period
+            // here, and its anchor, which the chain's check holds to its
+            // dates as it holds every other certificate of the chain.
+            if !self.period.holds(*at) {
                 return Err(ChainError::OutOfDate);
             }
             Check::new(anchors, *at).verify(&verifier, &chain).await?;

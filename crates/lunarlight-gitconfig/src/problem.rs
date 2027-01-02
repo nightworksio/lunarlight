@@ -3,11 +3,14 @@
 use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, messages};
+use crate::{Kind, messages};
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: an
+/// [`Error`](crate::Error) is explained so, with the line it names as the
+/// detail.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (means, todo) = match self.reason() {
+        let (means, todo) = match self {
             Kind::TooLarge { .. } => (said::larger(Held::Read), said::split()),
             Kind::Header | Kind::Key | Kind::Escape | Kind::Unclosed => {
                 (said::unread(), said::repair())

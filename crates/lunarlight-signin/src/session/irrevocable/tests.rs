@@ -35,7 +35,7 @@ fn loaded(
     ports: &Ports,
     sessions: &IrrevocableSessions,
     browser: &HeaderMap,
-) -> Result<Option<Session>, SignInRefusal> {
+) -> Result<Option<Session>, SignInError> {
     run(sessions.load(&sealer(), &ports.clock, browser))
 }
 
@@ -96,7 +96,7 @@ fn a_request_carries_no_session_one_or_a_cookie_that_is_none() {
     for refused in [twice, forged, kept] {
         assert_eq!(
             loaded(&ports, &sessions, &refused),
-            Err(SignInRefusal::NoSession)
+            Err(SignInError::NoSession)
         );
     }
 }
@@ -111,7 +111,7 @@ fn a_session_ends_when_its_time_is_up_however_it_was_used() {
     ports.later(1);
     assert_eq!(
         loaded(&ports, &sessions, &browser),
-        Err(SignInRefusal::SessionExpired)
+        Err(SignInError::SessionExpired)
     );
 }
 
@@ -124,18 +124,18 @@ fn a_shorter_time_ends_the_sessions_begun_before_it_and_a_longer_one_lengthens_n
     assert!(loaded(&ports, &minutes(10), &browser).unwrap().is_some());
     assert_eq!(
         loaded(&ports, &minutes(5), &browser),
-        Err(SignInRefusal::SessionExpired)
+        Err(SignInError::SessionExpired)
     );
     ports.later(300);
     assert_eq!(
         loaded(&ports, &minutes(60), &browser),
-        Err(SignInRefusal::SessionExpired)
+        Err(SignInError::SessionExpired)
     );
 }
 
 #[test]
 fn a_session_lasts_a_second_at_least_and_a_day_at_most() {
-    let setting = SignInRefusal::Setting { what: LASTS };
+    let setting = SignInError::Setting { what: LASTS };
     let day = MOST_IRREVOCABLE_LASTS;
     for refused in [
         Duration::ZERO,
@@ -158,10 +158,7 @@ fn a_session_begun_by_a_clock_that_is_ahead_is_taken_within_a_minute_alone() {
     assert!(loaded(&ports, &sessions, &near).unwrap().is_some());
     ahead.later(1);
     let far = carrying(started(&ahead, &sessions, None).cookie());
-    assert_eq!(
-        loaded(&ports, &sessions, &far),
-        Err(SignInRefusal::NoSession)
-    );
+    assert_eq!(loaded(&ports, &sessions, &far), Err(SignInError::NoSession));
 }
 
 #[test]
@@ -172,10 +169,22 @@ fn a_replaced_key_signs_out_nobody_while_it_is_named_and_everybody_once_it_is_no
     let after = IrrevocableSessions::new(keys.clone());
     assert_eq!(
         loaded(&ports, &after, &browser),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     let meanwhile = IrrevocableSessions::new(keys.sealed_before(shared(1)).unwrap());
     assert!(loaded(&ports, &meanwhile, &browser).unwrap().is_some());
+}
+
+#[test]
+fn a_session_sealed_in_the_earlier_form_is_signed_in_to_again() {
+    // A whole session, sealed under the key of ones by Node's OpenSSL.
+    let earlier = "AAECAwQFBgcICQoLd3gASZjOBXDPUo3SuXPEuxRq0aib530hiIekt608JXJflXq_N5iphe6CR_1Sp4VkmiroXZxihUDnKA4cjHPdZZCZx78M5GX1n4y2KdBoehgc2Zfo";
+    let browser = headers(&[("cookie", &format!("__Host-session={earlier}"))]);
+    // As one that names no session kept: nobody is signed in by it.
+    assert_eq!(
+        loaded(&Ports::seeded(1), &sessions(), &browser),
+        Err(SignInError::NoSession)
+    );
 }
 
 #[test]
@@ -187,10 +196,10 @@ fn a_session_of_one_cookie_is_none_of_another() {
     let moved = format!("__Host-staff={}", started.cookie().value().expose());
     assert_eq!(
         loaded(&ports, &staff, &headers(&[("cookie", &moved)])),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     let refused = sessions().cookie("two words").unwrap_err();
-    assert_eq!(refused, SignInRefusal::Setting { what: WHAT });
+    assert_eq!(refused, SignInError::Setting { what: WHAT });
 }
 
 #[test]
@@ -227,7 +236,7 @@ fn a_record_that_is_no_session_opens_nothing() {
     ] {
         assert_eq!(
             loaded(&ports, &sessions(), &carrying(&sealed(record))),
-            Err(SignInRefusal::NoSession),
+            Err(SignInError::NoSession),
             "{record}"
         );
     }
@@ -243,16 +252,16 @@ fn a_session_is_begun_for_somebody_with_random_bytes_and_within_a_cookie() {
     };
     assert_eq!(
         start(&ports.random, "", 1),
-        Err(SignInRefusal::Setting { what: SUBJECT })
+        Err(SignInError::Setting { what: SUBJECT })
     );
     assert_eq!(
         start(&FakeRandom::of(vec![1; 31]), "ada", 1),
-        Err(SignInRefusal::Unrandom)
+        Err(SignInError::Unrandom)
     );
     assert_eq!(start(&ports.random, "ada", 2_700), Ok(()));
     assert_eq!(
         start(&ports.random, "ada", 3_000),
-        Err(SignInRefusal::Overfull { what: WHAT })
+        Err(SignInError::Overfull { what: WHAT })
     );
 }
 
@@ -264,13 +273,13 @@ fn its_forms_carry_its_token_and_its_sign_in_grows_old() {
     let session = found.unwrap().unwrap();
     let csrf = Csrf::new(["https://notes.example"]).unwrap();
     let check = |headers: &HeaderMap| csrf.check(&Method::POST, headers, &[], Some(&session));
-    assert_eq!(check(&HeaderMap::new()), Err(SignInRefusal::CsrfToken));
+    assert_eq!(check(&HeaderMap::new()), Err(SignInError::CsrfToken));
     let token = headers(&[("x-csrf-token", session.csrf().expose())]);
     assert_eq!(check(&token), Ok(()));
     assert_eq!(session.signed_in_within(&ports.clock, FRESH), Ok(()));
     ports.later(600);
     let old = session.signed_in_within(&ports.clock, FRESH);
-    assert_eq!(old, Err(SignInRefusal::NotFresh));
+    assert_eq!(old, Err(SignInError::NotFresh));
 }
 
 #[test]
@@ -278,7 +287,7 @@ fn a_store_asked_of_it_says_that_it_keeps_none_and_not_that_it_ended_it() {
     let ports = Ports::seeded(1);
     let started = started(&ports, &sessions(), None);
     let (session, kept, kv) = (started.session(), Sessions::new(), &*ports.kv);
-    let setting = SignInRefusal::Setting {
+    let setting = SignInError::Setting {
         what: "session, which its cookie alone holds",
     };
     assert_eq!(run(kept.stands(kv, session)).unwrap_err(), setting);

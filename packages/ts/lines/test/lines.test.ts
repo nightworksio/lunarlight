@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
@@ -160,6 +160,17 @@ test('an offset past the end has no position and is on the last line', () => {
     }
     expect(lines.lineOf(6)).toBe(2);
     expect(lines.lineOf(Number.MAX_SAFE_INTEGER)).toBe(2);
+});
+
+test('what is no offset has no line', () => {
+    const lines = new Lines('a\nb');
+    for (const offset of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const said = `an offset is a count, not ${offset}`;
+        expect(() => lines.lineOf(offset)).toThrow(new RangeError(said));
+        expect(() => lineOf('a\nb', 'all', offset)).toThrow(new RangeError(said));
+    }
+    expect([lines.lineOf(0), lineOf('a\nb', 'all', 0)]).toEqual([1, 1]);
+    expect(() => lines.position(-1, 'byte')).toThrow(RangeError);
 });
 
 test('an offset inside a character has a column in bytes alone', () => {

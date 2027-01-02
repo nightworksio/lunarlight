@@ -37,9 +37,9 @@
 //! type of a value a union was not generated with, which yields to every
 //! type.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use lunarlight_schema::{Constant, Definition, Model, Rest, Shape, Struct, Type};
+use lunarlight_schema::{Constant, Definition, Model, Preset, Rest, Shape, Struct, Type};
 
 use super::collision::Collision;
 use super::open::{opened, told_apart};
@@ -49,21 +49,40 @@ use crate::Casing;
 use crate::doc::{blockless, inert};
 use crate::language::Language;
 use crate::reserved::Place;
-use crate::scope::Scope;
+
+mod members;
+
+pub(super) use members::{Members, Name};
 
 /// The built-in names a Python dataclass the generator writes refers to,
 /// which a field of the same name would hide from the fields after it.
-const PYTHON_BUILT_INS: [&str; 7] = ["bool", "dict", "float", "int", "list", "str", "tuple"];
+pub(super) const PYTHON_BUILT_INS: [&str; 7] =
+    ["bool", "dict", "float", "int", "list", "str", "tuple"];
 
 /// How the types are asked to be written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Asked {
     /// Each open where a value the schema does not say can be told apart.
     pub(super) open: bool,
-    /// As phpstan's types of the arrays `json_decode` gives.
-    pub(super) shapes: bool,
+    /// As what a JSON reader gives: phpstan's types of arrays, or Python's
+    /// of dicts.
+    pub(super) shapes: Shapes,
+    /// A field that may be left out as what its schema's `default` says.
+    pub(super) defaults: bool,
     /// What a description of the schema is written as.
     pub(super) descriptions: Descriptions,
+}
+
+/// Whether the types are asked for as shapes, the later the more is asked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Shapes {
+    /// As classes.
+    #[default]
+    Unasked,
+    /// As shapes, of a model that holds no secret.
+    Safe,
+    /// As shapes, also where one holds a secret, which it prints.
+    WithSecrets,
 }
 
 /// What a description of the schema is written into a doc comment as.
@@ -97,6 +116,8 @@ pub(super) struct Plan {
     pub(super) named: BTreeMap<String, Reference>,
     /// Each name that was taken when another wanted it, which has a number.
     pub(super) collisions: Vec<Collision>,
+    /// Whether any of the items holds a secret.
+    pub(super) secret: bool,
 }
 
 /// A type to write: its name, the stem of the file it is written to, its
@@ -109,6 +130,10 @@ pub(super) struct Item {
     /// Whether it holds a value the schema does not say, as [`opened`] finds
     /// where the generator is asked for open types.
     pub(super) open: bool,
+    /// Whether all it holds is a secret: where it is written in place in one,
+    /// and where it is a value a union was not generated with and any type
+    /// holds one, as nothing marks what that value holds.
+    pub(super) secret: bool,
 }
 
 /// An item another refers to: its place among the plan's items, and the
@@ -179,13 +204,15 @@ pub(super) struct Fields {
 }
 
 /// A field: its name as the JSON writes it and as the language names it,
-/// its type, whether it is always there, and its doc.
+/// its type, whether it is always there, its doc, and what its schema's
+/// `default` says, where the types are asked for with their defaults.
 pub(super) struct Member {
     pub(super) json: String,
     pub(super) name: String,
     pub(super) ty: Planned,
     pub(super) required: bool,
     pub(super) doc: Option<String>,
+    pub(super) preset: Option<Preset>,
 }
 
 /// What members a struct may have beside its fields.
@@ -212,22 +239,36 @@ pub(super) enum Planned {
     Tuple(Vec<Planned>),
     Map(Box<Planned>),
     Nullable(Box<Planned>),
+    /// A value nothing prints.
+    Secret(Box<Planned>),
     /// The type written by this item.
     Item(Reference),
 }
 
 impl Body {
+    /// Its fields, where it is a struct or a variant.
+    pub(super) const fn fields(&self) -> Option<&Fields> {
+        match self {
+            Self::Struct(fields) | Self::Variant { fields, .. } => Some(fields),
+            Self::Tagged { .. }
+            | Self::Untagged(_)
+            | Self::Alias(_)
+            | Self::Words(_)
+            | Self::Unrecognised { .. } => None,
+        }
+    }
+
     /// Adds every item it refers to by name to `into`.
     pub(super) fn refers<'a>(&'a self, into: &mut Vec<&'a Reference>) {
-        match self {
-            Self::Struct(fields) | Self::Variant { fields, .. } => {
-                for field in &fields.fields {
-                    field.ty.names(into);
-                }
-                if let Remaining::Typed { ty, .. } = &fields.rest {
-                    ty.names(into);
-                }
+        if let Some(fields) = self.fields() {
+            for field in &fields.fields {
+                field.ty.names(into);
             }
+            if let Remaining::Typed { ty, .. } = &fields.rest {
+                ty.names(into);
+            }
+        }
+        match self {
             Self::Tagged {
                 variants, other, ..
             } => {
@@ -240,7 +281,8 @@ impl Body {
                 }
             }
             Self::Alias(ty) => ty.names(into),
-            Self::Words(_) | Self::Unrecognised { .. } => {}
+            Self::Struct(_) | Self::Variant { .. } | Self::Words(_) | Self::Unrecognised { .. } => {
+            }
         }
     }
 }
@@ -250,7 +292,9 @@ impl Planned {
     pub(super) fn names<'a>(&'a self, into: &mut Vec<&'a Reference>) {
         match self {
             Self::Item(item) => into.push(item),
-            Self::Nullable(inner) | Self::List(inner) | Self::Map(inner) => inner.names(into),
+            Self::Nullable(inner) | Self::Secret(inner) | Self::List(inner) | Self::Map(inner) => {
+                inner.names(into);
+            }
             Self::Tuple(items) => {
                 for item in items {
                     item.names(into);
@@ -292,7 +336,12 @@ impl Plan {
     ) -> (Self, Sources<'m>) {
         let mut planner = Planner {
             language,
-            shapes: asked.shapes,
+            shapes: asked.shapes > Shapes::Unasked && language == Language::Php,
+            // A shape is the JSON as it came, whose field that is left out is
+            // not there.
+            defaults: asked.defaults && asked.shapes == Shapes::Unasked,
+            secret: false,
+            within: 0,
             descriptions: asked.descriptions,
             items: Vec::new(),
             names: Vec::new(),
@@ -331,13 +380,14 @@ impl Plan {
             planner.open();
         }
         // A shape writes a field and a word as the JSON does, by no name.
-        if asked.shapes {
+        if asked.shapes > Shapes::Unasked {
             planner.collisions.retain(|found| found.within().is_none());
         }
         let plan = Self {
             items: planner.items,
             named: planner.named,
             collisions: planner.collisions,
+            secret: planner.secret,
         };
         (plan, planner.sources)
     }
@@ -345,6 +395,39 @@ impl Plan {
     /// The item at `id`.
     pub(super) fn item(&self, id: usize) -> Option<&Item> {
         self.items.get(id)
+    }
+
+    /// Whether the alias at `id` names itself through aliases alone, which
+    /// Rust cannot write as an alias.
+    pub(super) fn names_itself(&self, id: usize) -> bool {
+        let mut seen = vec![false; self.items.len()];
+        let mut next = Vec::new();
+        self.aliased(id, &mut next);
+        while let Some(at) = next.pop() {
+            if at == id {
+                return true;
+            }
+            match seen.get_mut(at) {
+                Some(visited) if !*visited => *visited = true,
+                _ => continue,
+            }
+            self.aliased(at, &mut next);
+        }
+        false
+    }
+
+    /// Adds to `into` the items the item at `id` names, where it is an
+    /// alias: none where it is anything else.
+    fn aliased(&self, id: usize, into: &mut Vec<usize>) {
+        if let Some(Item {
+            body: Body::Alias(ty),
+            ..
+        }) = self.item(id)
+        {
+            let mut named = Vec::new();
+            ty.names(&mut named);
+            into.extend(named.into_iter().map(|item| item.id));
+        }
     }
 }
 
@@ -364,7 +447,7 @@ const fn reserved_stem(language: Language) -> Option<&'static str> {
     match language {
         Language::Rust => Some("mod"),
         Language::TypeScript => Some("index"),
-        Language::Php | Language::Python => None,
+        Language::Php | Language::Python | Language::Go | Language::Java | Language::Swift => None,
     }
 }
 
@@ -374,6 +457,12 @@ struct Planner<'m> {
     language: Language,
     /// Whether a name is one of phpstan's types and not a class.
     shapes: bool,
+    /// Whether a field holds what its schema's `default` says.
+    defaults: bool,
+    /// Whether a secret was planned.
+    secret: bool,
+    /// How many secrets what is being planned is written in place in.
+    within: usize,
     /// What a description is written as.
     descriptions: Descriptions,
     /// Each item, any value until it is read.
@@ -444,6 +533,9 @@ impl<'m> Planner<'m> {
             let found = self.collisions.len();
             let item = self.take(&format!("{} unrecognised", of.name), Some(doc));
             self.collisions.truncate(found);
+            if let Some(taken) = self.items.get_mut(item.id) {
+                taken.secret = self.secret;
+            }
             let union = self.items.get_mut(of.id).map(|union| &mut union.body);
             if let Some(Body::Tagged { other, .. }) = union {
                 *other = Some(item.clone());
@@ -475,6 +567,7 @@ impl<'m> Planner<'m> {
             doc,
             body: Body::Alias(Planned::Any),
             open: false,
+            secret: self.within > 0,
         });
         Reference { id, name, stem }
     }
@@ -613,7 +706,9 @@ impl<'m> Planner<'m> {
                 }
                 Body::Untagged(planned)
             }
-            Shape::Alias(ty) => self.aliased(ty, item),
+            // A shape the model reads and this generator does not know is
+            // another name of any value, which holds whatever it is.
+            _ => self.aliased(shape.alias().unwrap_or(&Type::Any), item),
         }
     }
 
@@ -658,15 +753,18 @@ impl<'m> Planner<'m> {
                 ty,
                 required: field.required,
                 doc: self.descriptions.said(self.language, field.doc.as_deref()),
+                preset: field.preset.clone().filter(|_| self.defaults),
             });
         }
         let rest = match &fields.rest {
             Rest::Closed => Remaining::Closed,
-            Rest::Open => Remaining::Open,
             Rest::Typed(ty) => Remaining::Typed {
                 name: members.take("rest", "rest").name,
                 ty: self.planned(ty, &format!("{base} value")),
             },
+            // An open object keeps its other members, and so does one whose
+            // others are of a kind this generator does not know.
+            _ => Remaining::Open,
         };
         Fields {
             fields: written,
@@ -701,7 +799,6 @@ impl<'m> Planner<'m> {
     /// and where it is.
     fn planned(&mut self, ty: &'m Type, base: &str) -> Planned {
         match ty {
-            Type::Any => Planned::Any,
             Type::Null => Planned::Null,
             Type::Boolean => Planned::Boolean,
             Type::Integer(format) => Planned::Integer(Width::of(format.as_deref())),
@@ -728,6 +825,13 @@ impl<'m> Planner<'m> {
                 Planned::Map(Box::new(value))
             }
             Type::Nullable(inner) => Planned::Nullable(Box::new(self.planned(inner, base))),
+            Type::Secret(inner) => {
+                self.secret = true;
+                self.within = self.within.saturating_add(1);
+                let inner = self.planned(inner, base);
+                self.within = self.within.saturating_sub(1);
+                Planned::Secret(Box::new(inner))
+            }
             Type::Named(name) => Planned::Item(self.named(name, None)),
             Type::Inline(shape) => {
                 let item = self.take(base, None);
@@ -735,6 +839,9 @@ impl<'m> Planner<'m> {
                 self.set(&item, body);
                 Planned::Item(item)
             }
+            // Any value, as a type the model reads and this generator does
+            // not know is written too, which holds whatever it is.
+            _ => Planned::Any,
         }
     }
 
@@ -776,22 +883,24 @@ impl<'m> Planner<'m> {
 /// are known by one member.
 pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
     let mut keys: Vec<Option<&str>> = Vec::with_capacity(options.len());
+    let mut taken = BTreeSet::new();
     for option in options {
-        let key = match option {
+        let key = match option.plain() {
             Type::Inline(shape) => match shape.as_ref() {
                 Shape::Struct(Struct {
                     fields,
                     rest: Rest::Closed | Rest::Open,
+                    ..
                 }) => match fields.as_slice() {
                     [field] if field.required => Some(field.name.as_str()),
                     _ => return None,
                 },
                 _ => return None,
             },
-            Type::Nullable(inner) if matches!(inner.as_ref(), Type::Inline(_)) => return None,
+            Type::Nullable(inner) if matches!(inner.plain(), Type::Inline(_)) => return None,
             _ => None,
         };
-        if key.is_some() && keys.contains(&key) {
+        if key.is_some_and(|key| !taken.insert(key)) {
             return None;
         }
         keys.push(key);
@@ -804,8 +913,8 @@ pub(super) fn keyed(options: &[Type]) -> Option<Vec<Option<&str>>> {
 /// are two types and cannot both have it.
 fn within(ty: &Type, name: &str) -> String {
     let inner = match ty {
-        Type::Nullable(inner) => inner,
-        other => other,
+        Type::Nullable(inner) => inner.plain(),
+        other => other.plain(),
     };
     if matches!(inner, Type::Enum(_) | Type::Inline(_)) {
         format!("{name} value")
@@ -837,7 +946,8 @@ pub(super) fn whole(written: &str) -> bool {
 }
 
 /// The stem of the file the type `name` is written to in `language`: the
-/// module in Rust and Python, the file in TypeScript, the class in PHP.
+/// module in Rust and Python, the file in TypeScript and Go, and the class in
+/// PHP, Java and Swift.
 fn stem(language: Language, name: &str) -> String {
     match language {
         Language::Rust => {
@@ -847,71 +957,8 @@ fn stem(language: Language, name: &str) -> String {
                 .map_or_else(|| module.clone(), str::to_owned)
         }
         Language::TypeScript => Casing::Kebab.of(name),
+        Language::Go => Casing::Snake.of(name),
         Language::Python => language.spelled(&Casing::Snake.of(name), Place::Variable),
-        Language::Php => name.to_owned(),
-    }
-}
-
-/// A name as it is taken among a struct's members or an enum's variants.
-pub(super) struct Name {
-    /// The name, free.
-    pub(super) name: String,
-    /// The name that was wanted, and the text that has it, where it was
-    /// taken.
-    wanted: Option<(String, String)>,
-}
-
-/// The names of the members of one struct, or the variants of one enum, as
-/// they are taken: a [`Scope`] of them, which numbers one that is taken.
-pub(super) struct Members {
-    scope: Scope,
-}
-
-impl Members {
-    /// Members of `place` in `language`, none of which may be one of
-    /// `reserved`.
-    pub(super) fn new(language: Language, place: Place, reserved: &[&str]) -> Self {
-        Self {
-            scope: Scope::new(language, place).keeping(reserved),
-        }
-    }
-
-    /// The fields of a struct in `language`, none of which may be one of
-    /// `reserved`: members, and in PHP the parameters of a constructor
-    /// that promotes them.
-    pub(super) fn fields(language: Language, reserved: &[&str]) -> Self {
-        let place = match language {
-            Language::Php => Place::Variable,
-            Language::Rust | Language::TypeScript | Language::Python => Place::Member,
-        };
-        Self::new(language, place, reserved)
-    }
-
-    /// The name of a field `text` names, in the casing the language names
-    /// a field in: the JSON's own in TypeScript, which any text can be.
-    pub(super) fn take(&mut self, text: &str, fallback: &str) -> Name {
-        match self.scope.language() {
-            Language::TypeScript => Name {
-                name: text.to_owned(),
-                wanted: None,
-            },
-            Language::Rust | Language::Python => self.take_cased(text, fallback, Casing::Snake),
-            Language::Php => self.take_cased(text, fallback, Casing::Camel),
-        }
-    }
-
-    /// The name `text` gives in `casing`, or `fallback`, a word, gives
-    /// where it holds no word, free among those taken: as it is, or with
-    /// the first number from 2 that frees it.
-    pub(super) fn take_cased(&mut self, text: &str, fallback: &str, casing: Casing) -> Name {
-        let mut cased = casing.of(text);
-        if cased.is_empty() {
-            cased = casing.of(fallback);
-        }
-        let named = self.scope.take(&cased, casing, text);
-        Name {
-            name: named.name,
-            wanted: named.wanted,
-        }
+        Language::Php | Language::Java | Language::Swift => name.to_owned(),
     }
 }

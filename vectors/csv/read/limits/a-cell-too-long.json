@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "cell_too_long",
+    "at": 3,
     "line": 2
   }
 }

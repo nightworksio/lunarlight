@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-behind-what-looks-like-an-anchor-is-read",
+  "input": {
+    "text": "\"password\": &curl -u n:one shown\n\"password\": !tool --token one\n\"password\": !!str --token one\npassword: &base -one"
+  },
+  "expect": {
+    "ok": {
+      "text": "\"password\": &[REDACTED] -u [REDACTED] shown\n\"password\": ![REDACTED] --token [REDACTED]\n\"password\": !!str [REDACTED] [REDACTED]\npassword: &base [REDACTED]",
+      "report": {
+        "key:password": 5,
+        "key:token": 2
+      }
+    }
+  }
+}

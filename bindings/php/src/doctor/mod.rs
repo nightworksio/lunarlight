@@ -1,5 +1,5 @@
 //! `Lunarlight\Doctor\…`: a doctor's report, from what its checks found,
-//! over the bridge's `doctor`.
+//! over the crate's `Report`.
 //!
 //! A `Check` is one check and what it found: how it came out, a `Status`,
 //! what it means and what to do about it, the `Location` it points at and
@@ -7,8 +7,8 @@
 //! renders them seven ways, for a person, for a program and for a CI.
 //!
 //! What a check saw may be a credential, so it is held as a `SecretText` and
-//! handed over by a method alone. Each secret of it is lent to the bridge
-//! beside the report, and no rendering shows one.
+//! handed over by a method alone. The report holds it as that text, and no
+//! rendering shows a secret of it.
 //!
 //! A report names files and quotes what a check read, which on some hosts is
 //! no UTF-8: each text is read with U+FFFD for what is not, so that a check
@@ -20,6 +20,8 @@ mod report;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
+
+use crate::identity::Classes;
 
 pub(crate) use finding::{Check, Evidence, Location};
 pub(crate) use report::{ExitCodes, Report};
@@ -48,11 +50,11 @@ pub enum Status {
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Status>()
-        .class::<Location>()
-        .class::<Evidence>()
-        .class::<Check>()
-        .class::<ExitCodes>()
-        .class::<Report>()
+        .identity_class::<Location>()
+        .identity_class::<Evidence>()
+        .identity_class::<Check>()
+        .identity_class::<ExitCodes>()
+        .identity_class::<Report>()
 }
 
 /// `bytes` as a text of a report, with U+FFFD for what is not UTF-8.

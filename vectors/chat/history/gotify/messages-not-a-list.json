@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "history/gotify/messages-not-a-list",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"paging\":{\"size\":0,\"since\":0,\"limit\":50},\"messages\":null}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

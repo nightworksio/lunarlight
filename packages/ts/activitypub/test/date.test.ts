@@ -84,6 +84,10 @@ test('what is no date is none', () => {
         '15 Jan 2027 08:00 GMT (a',
         '15 Jan 2027 08:00 GMT (a) x',
         '15 Jan 2027 08:00 GMT ((a)) x',
+        // A number short of its digits, cut by the end, or written with a digit beyond ASCII.
+        '15 Jan 2027 08:0 GMT',
+        '15 Jan 2027 08:00 +01',
+        '15 Jan 2027 08:0\u0663 GMT',
         '15 Jan 2027',
         '15 Jan 2',
         '15 Ja',

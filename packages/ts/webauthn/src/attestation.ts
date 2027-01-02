@@ -11,7 +11,7 @@
 // whole, each statement's format read and allowed in turn, before any is checked, and the record
 // says what the most of them vouched for.
 
-import { joined, same } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-shared';
 import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import {
     type Algorithm,
@@ -26,7 +26,7 @@ import {
     x509,
 } from '@nightworksio/lunarlight-crypto';
 
-import { checkedAndroid } from './android.ts';
+import { checkedAndroid, pastItsEnd } from './android.ts';
 import { checkedApple } from './apple.ts';
 import { MOST_STATEMENTS } from './bounds.ts';
 import { coseAlgorithm } from './encoding.ts';
@@ -292,7 +292,8 @@ async function single(
     trust: Trust,
 ): Promise<Attestation> {
     const attested = await stated(verify, format, root, signed, trust);
-    return trust.models === undefined || attested === 'certified' ? attested : refuse('model');
+    const ofAModel = attested === 'certified' || attested === 'certified_expired';
+    return trust.models === undefined || ofAModel ? attested : refuse('model');
 }
 
 /** What the statement `root` of `format` vouches for, by the check of its format. */
@@ -397,8 +398,9 @@ export async function signedBy(
 
 /**
  * What `certificates` vouches for, checked to `trust`'s roots, with the dates of the attestation's
- * own certificate set aside where `dated` is false, as only an Android key's are: `certified` where
- * it reaches one of them, and `uncertified` where it reaches none and the relying party allows that.
+ * own certificate set aside where `dated` is false, as only an Android key's are, whose factory's
+ * certificates hold past their end as `pastItsEnd` says: `certified` where it reaches one of them,
+ * and `uncertified` where it reaches none and the relying party allows that.
  * A relying party that takes models has it checked to the roots of the attestation's own.
  */
 export async function rooted(
@@ -440,10 +442,23 @@ async function reached(
     } catch (error) {
         // A check throws only the rule the chain broke.
         const broken = error as x509.ChainError;
-        if (broken.kind !== 'no_root') {
-            throw new WebAuthnError('chain', broken);
+        const taken =
+            broken.kind === 'out_of_date' && !dated
+                ? await pastItsEnd(verify, trust, certificates)
+                : undefined;
+        if (taken !== undefined) {
+            return taken;
         }
-        return trust.unrooted === 'allowed' ? 'uncertified' : refuse('no_root');
+        // Whether a root signed it is not known where nobody checks the algorithm it is signed
+        // under, which a relying party that takes a chain to none takes too.
+        const unrooted = broken.kind === 'no_root' || broken.kind === 'unsupported_algorithm';
+        if (unrooted && trust.unrooted === 'allowed') {
+            return 'uncertified';
+        }
+        if (broken.kind === 'no_root') {
+            return refuse('no_root');
+        }
+        throw new WebAuthnError('chain', broken);
     }
 }
 

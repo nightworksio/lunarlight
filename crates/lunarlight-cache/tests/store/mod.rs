@@ -1,10 +1,11 @@
 //! A key-value store in memory one of whose next calls goes wrong, each told
-//! by its place: for the call in the middle of what a cache does.
+//! by its place: for the call in the middle of what a cache does. And one that
+//! keeps shorter keys than most do.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp, key_held};
 use lunarlight_testkit::FakeKv;
 
 /// What goes wrong with a call.
@@ -87,5 +88,42 @@ impl Kv for Troubled {
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         self.next()?;
         self.kv.list(prefix).await
+    }
+}
+
+/// A store that writes a key of [`Brief::MOST`] bytes and none longer.
+#[derive(Default)]
+pub struct Brief(pub FakeKv);
+
+impl Brief {
+    /// The most bytes of a key it writes.
+    pub const MOST: usize = 120;
+}
+
+impl Kv for Brief {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.0.get(key).await
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, Self::MOST)?;
+        self.0.set_if(key, value, expected).await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        self.0.delete_if(key, expected).await
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        self.0.list(prefix).await
+    }
+
+    fn most_key(&self) -> usize {
+        Self::MOST
     }
 }

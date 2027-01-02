@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/of-no-digit",
+  "input": {
+    "label": "xn--bcher-k_a"
+  },
+  "expect": {
+    "ok": null
+  }
+}

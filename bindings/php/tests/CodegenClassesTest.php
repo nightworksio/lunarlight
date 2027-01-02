@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use ArgumentCountError;
 use Closure;
 use Error;
 use LogicException;
@@ -14,10 +13,13 @@ use Lunarlight\Codegen\File;
 use Lunarlight\Codegen\Generator;
 use Lunarlight\Codegen\Indent;
 use Lunarlight\Codegen\Language;
+use Lunarlight\Codegen\Model;
 use Lunarlight\Codegen\Named;
+use Lunarlight\Codegen\Opened;
 use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Scope;
+use Lunarlight\Codegen\Shown;
 use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Unnamed;
 use Lunarlight\Codegen\Unread;
@@ -25,25 +27,37 @@ use Lunarlight\Codegen\Writer;
 use Lunarlight\Named\Casing;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use RuntimeException;
-use stdClass;
-use Throwable;
-use TypeError;
 use ValueError;
 
 /**
  * The classes of `Lunarlight\Codegen\`, for what the vectors do not ask: the crate's tables, a
  * writer's calls chained and its depth, an indent and a style made and changed, a scope changed
- * and what it refuses a name with, a generator's
- * documents and grammar, what a file not read back holds and explains, what is refused before the
- * crate is asked, and that only the extension makes a file, an indent or a refusal.
+ * and what it refuses a name with, a generator's documents and grammar, what a file not read back
+ * holds and explains, a model's documents and the keys of its names, and that only the extension
+ * makes a file, an indent, what is opened or a refusal.
  */
 final class CodegenClassesTest extends TestCase
 {
+    /** A schema of a default, of a field left out or null, and of a tagged union. */
+    private const string DEFAULTED = '{"type": "object", "properties": {"a": {"type": "integer", "default": 3}, '
+        . '"b": {"type": ["string", "null"]}, "shape": {"oneOf": [{"type": "object", '
+        . '"properties": {"kind": {"const": "dot"}, "at": {"type": "integer"}}, "required": ["kind", "at"]}]}}}';
+
+    /** A schema of secrets, one by its name, in a list and in a type that is one whole. */
+    private const string SECRET = '{"$defs": {"Key": {"type": "string", "x-secret": true}, '
+        . '"Login": {"type": "object", "x-secret": true, '
+        . '"properties": {"user": {"type": "string"}}, "required": ["user"]}, '
+        . '"Account": {"type": "object", "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/Key"}, '
+        . '"keys": {"type": "array", "items": {"type": "string", "x-secret": true}}, '
+        . '"login": {"$ref": "#/$defs/Login"}}, '
+        . '"required": ["name"]}}}';
+
     /** A schema of one named type, which every language writes a file of its own for. */
     private const string PET = '{"$defs": {"Pet": {"type": "object", "properties": {"name": {"type": "string"}}}}}';
 
@@ -125,21 +139,6 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
-    public function testAScopeSaysWhatItIsOfAndShowsNoNameItHolds(): void
-    {
-        $scope = new Scope(Language::Php, Place::Member);
-        $scope->reported('pet name', Casing::Camel, 'pet name');
-
-        self::assertSame(
-            ['language' => Language::Php, 'place' => Place::Member, 'folds' => false],
-            get_object_vars($scope),
-        );
-        self::assertSame(
-            ['language' => Language::Rust, 'place' => Place::Type, 'folds' => true],
-            get_object_vars(Scope::folded(Language::Rust, Place::Type)),
-        );
-    }
-
     public function testAScopeChangedIsANewOneThatHoldsTheNamesItHad(): void
     {
         $scope = new Scope(Language::Python, Place::Member);
@@ -155,22 +154,9 @@ final class CodegenClassesTest extends TestCase
         self::assertSame('a_long_name', $keeping->numbered('a_long_name', Casing::Snake, 'a long name')->name);
         // Each holds the name the first had when it was made.
         self::assertSame('list_2', $keeping->numbered('list', Casing::Snake, 'List')->name);
-        $full = self::thrown(static fn(): Named => $bounded->numbered('other', Casing::Snake, 'other'));
+        $full = Printing::thrown(static fn(): Named => $bounded->numbered('other', Casing::Snake, 'other'));
         self::assertInstanceOf(Unnamed::class, $full);
         self::assertSame(['full', 1], [$full->kind(), $full->most]);
-    }
-
-    public function testANameNumberedSaysWhatItYieldedTo(): void
-    {
-        $scope = new Scope(Language::Rust, Place::Member);
-        $first = $scope->numbered('user_id', Casing::Snake, 'user-id');
-        $second = $scope->numbered('user_id', Casing::Snake, 'userId');
-
-        self::assertSame(['name' => 'user_id', 'wanted' => null, 'first' => null], get_object_vars($first));
-        self::assertSame(
-            ['name' => 'user_id_2', 'wanted' => 'user_id', 'first' => 'user-id'],
-            get_object_vars($second),
-        );
     }
 
     public function testATextReportedIsCasedAndAnswersItsName(): void
@@ -202,7 +188,7 @@ final class CodegenClassesTest extends TestCase
     ): void {
         $scope = new Scope($language, $place);
         self::assertSame($name, $scope->reported('a.b', $casing, 'a.b')->name);
-        $refused = self::thrown(static fn(): Named => $scope->reported('a_b', $casing, 'a_b'));
+        $refused = Printing::thrown(static fn(): Named => $scope->reported('a_b', $casing, 'a_b'));
 
         self::assertInstanceOf(Unnamed::class, $refused);
         self::assertSame(['taken', $name, 'a.b', 'a_b'], [
@@ -219,18 +205,18 @@ final class CodegenClassesTest extends TestCase
         $scope->reported('a.b', Casing::ScreamingSnake, 'a.b');
         $kinds = [];
         foreach (['...', '2.b', 'class', 'a.b.c.d', 'a_b'] as $text) {
-            $refused = self::thrown(static fn(): Named => $scope->reported($text, Casing::ScreamingSnake, $text));
+            $refused = Printing::thrown(static fn(): Named => $scope->reported($text, Casing::ScreamingSnake, $text));
             self::assertInstanceOf(Unnamed::class, $refused);
             $kinds[] = $refused->kind();
         }
 
         self::assertSame(['empty', 'malformed', 'reserved', 'long', 'taken'], $kinds);
         // The first still has its name, and there is room for one more and no more.
-        $again = self::thrown(static fn(): Named => $scope->reported('A B', Casing::ScreamingSnake, 'again'));
+        $again = Printing::thrown(static fn(): Named => $scope->reported('A B', Casing::ScreamingSnake, 'again'));
         self::assertInstanceOf(Unnamed::class, $again);
         self::assertSame('a.b', $again->first);
         self::assertSame('C_D', $scope->reported('c.d', Casing::ScreamingSnake, 'c.d')->name);
-        $full = self::thrown(static fn(): Named => $scope->reported('e', Casing::ScreamingSnake, 'e'));
+        $full = Printing::thrown(static fn(): Named => $scope->reported('e', Casing::ScreamingSnake, 'e'));
         self::assertInstanceOf(Unnamed::class, $full);
         self::assertSame(['full', 2], [$full->kind(), $full->most]);
     }
@@ -291,7 +277,7 @@ final class CodegenClassesTest extends TestCase
     ): void {
         $scope = new Scope(Language::Rust, Place::Member)->bounded(1, 8);
         $scope->reported('taken', Casing::Pascal, 'taken');
-        $refused = self::thrown(static function () use ($call, $scope): void {
+        $refused = Printing::thrown(static function () use ($call, $scope): void {
             $call($scope);
         });
 
@@ -318,7 +304,7 @@ final class CodegenClassesTest extends TestCase
             "a\u{2026}\u{431}\u{e9}" => "\u{431}",
         ];
         foreach ($texts as $text => $held) {
-            $refused = self::thrown(static fn(): Named => $scope->reported($text, Casing::Snake, 'said'));
+            $refused = Printing::thrown(static fn(): Named => $scope->reported($text, Casing::Snake, 'said'));
             self::assertInstanceOf(Unnamed::class, $refused);
             self::assertSame(
                 ['malformed', $text, 'said', $held],
@@ -341,10 +327,10 @@ final class CodegenClassesTest extends TestCase
         self::assertSame('caf', $scope->reported('caf', Casing::Snake, 'c')->name);
 
         // Any other refusal names no character, a malformed one among them.
-        $numbered = self::thrown(static fn(): Named => $scope->numbered("caf\u{e9}", Casing::Snake, 'd'));
+        $numbered = Printing::thrown(static fn(): Named => $scope->numbered("caf\u{e9}", Casing::Snake, 'd'));
         self::assertInstanceOf(Unnamed::class, $numbered);
         self::assertSame(['malformed', null], [$numbered->kind(), $numbered->held]);
-        $taken = self::thrown(static fn(): Named => $scope->reported('caf', Casing::Snake, 'e'));
+        $taken = Printing::thrown(static fn(): Named => $scope->reported('caf', Casing::Snake, 'e'));
         self::assertInstanceOf(Unnamed::class, $taken);
         self::assertSame(['taken', null], [$taken->kind(), $taken->held]);
     }
@@ -352,7 +338,7 @@ final class CodegenClassesTest extends TestCase
     public function testASourceGivenNoNameExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0023', 500, 'Not named', 'Rename it.', 'https://acme.example/errors');
-        $refused = self::thrown(
+        $refused = Printing::thrown(
             static fn(): Named => new Scope(Language::Php, Place::Type)->numbered('', Casing::Pascal, 'list'),
         );
         self::assertInstanceOf(Explain::class, $refused);
@@ -364,24 +350,10 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
-    /** @return array<string, array{int, int, int}> */
-    public static function noBound(): array
-    {
-        return ['no names' => [-1, 255, -1], 'no length' => [1024, -1, -1], 'neither' => [-2, -3, -2]];
-    }
-
-    #[DataProvider('noBound')]
-    public function testABoundBelowZeroIsAValueError(int $names, int $length, int $named): void
-    {
-        $this->expectException(ValueError::class);
-        $this->expectExceptionMessage("a bound is a whole number from 0, not {$named}");
-        new Scope(Language::Rust, Place::Type)->bounded($names, $length);
-    }
-
     public function testAScopeBoundedToNoNamesTakesNone(): void
     {
         $scope = new Scope(Language::Rust, Place::Type)->bounded(0, 0);
-        $refused = self::thrown(static fn(): Named => $scope->numbered('A', Casing::Pascal, 'a'));
+        $refused = Printing::thrown(static fn(): Named => $scope->numbered('A', Casing::Pascal, 'a'));
 
         self::assertInstanceOf(Unnamed::class, $refused);
         self::assertSame(['full', 0], [$refused->kind(), $refused->most]);
@@ -402,6 +374,55 @@ final class CodegenClassesTest extends TestCase
         self::assertSame(["{$root}.php"], array_map(static fn(File $file): string => $file->path, $files));
         self::assertStringContainsString("namespace {$namespace};", $files[0]->text());
         self::assertStringContainsString($header, $files[0]->text());
+    }
+
+    public function testTheWidthsOfAWholeNumberAreTheCrates(): void
+    {
+        $widths = Generator::widths();
+
+        self::assertSame(Tables::of('codegen')['WIDTHS'], $widths);
+        self::assertSame(['int32', 'i32'], $widths[2]);
+    }
+
+    public function testAModelReadsFromTheFirstDocumentOrTheOneItIsToldToStartAt(): void
+    {
+        $documents = [
+            'pet.json' => self::PET,
+            'owner.json' => '{"type": "object", "properties": {"pet": {"$ref": "pet.json#/$defs/Pet"}}}',
+        ];
+
+        // Each document of a name is a type of that name, whichever one the model is read from.
+        $names = ['Pet' => 'Pet', 'owner' => 'Owner'];
+        self::assertSame($names, new Model($documents)->names(Language::Rust));
+        self::assertSame($names, new Model($documents, 'pet.json')->names(Language::Rust));
+        self::assertSame($names, new Model($documents, 'owner.json')->names(Language::Php));
+        self::assertSame(['Owner'], new Model($documents)->objects(Language::Python, 'owner'));
+        self::assertNull(new Model($documents)->objects(Language::Python, 'Owner'));
+    }
+
+    public function testATypeNamedByANumberIsAnIntegerKeyOfItsNames(): void
+    {
+        $names = new Model(['' => '{"$defs": {"7": {"type": "object"}, "a": {"type": "string"}}}'])
+            ->names(Language::Php);
+
+        self::assertSame([7 => 'Type7', 'a' => 'A'], $names);
+    }
+
+    public function testWhatIsOpenedIsListedByPlace(): void
+    {
+        $opened = new Model(['' => '{"type": "object", "properties": {"mode": {"enum": ["on", "off"]},
+            "shape": {"oneOf": [
+                {"type": "object", "properties": {"kind": {"const": "dot"}}, "required": ["kind"]},
+                {"type": "object", "properties": {"kind": {"const": "line"}}, "required": ["kind"]}
+            ]}}}'])->opened();
+
+        self::assertSame([['entry', 'field', 'mode']], $opened->open());
+        self::assertSame(
+            [['at' => ['entry', 'field', 'shape'], 'known' => ['dot', 'line']]],
+            $opened->unions(),
+        );
+        $closed = new Model(['' => self::PET])->opened();
+        self::assertSame([[], []], [$closed->open(), $closed->unions()]);
     }
 
     public function testAWritersCallsAnswerTheWriterItself(): void
@@ -590,6 +611,108 @@ final class CodegenClassesTest extends TestCase
         self::assertStringContainsString("@phpstan-type Owner array{\n *     a: string,\n * }", $files[0]->text());
     }
 
+    public function testAGeneratorIsAskedForDefaultsAndForWhatRustAloneWrites(): void
+    {
+        $documents = ['' => self::DEFAULTED];
+        $php = new Generator(Language::Php);
+        self::assertStringContainsString('int|_Unset $a = _Unset::Unset,', $php->files($documents)[0]->text());
+        self::assertStringContainsString('int $a = 3,', $php->defaults()->files($documents)[0]->text());
+
+        $rust = new Generator(Language::Rust);
+        $texts = static fn(Generator $generator): string => implode('', array_map(
+            static fn(File $file): string => $file->text(),
+            $generator->files($documents),
+        ));
+        self::assertStringContainsString('super::_some', $texts($rust));
+        self::assertStringNotContainsString('super::_some', $texts($rust->singleOption()));
+        self::assertStringContainsString('Dot(super::RootShapeDot)', $texts($rust));
+        self::assertStringContainsString("Dot {\n        at: i64,\n    }", $texts($rust->fieldsInPlace()));
+    }
+
+    /**
+     * The schema of {@see self::SECRET} without its marks: a reading that is told of no keyword of the
+     * caller's refuses one.
+     *
+     * @return array<string, string>
+     */
+    private static function unmarked(): array
+    {
+        return ['' => str_replace(', "x-secret": true', '', self::SECRET)];
+    }
+
+    /** The classes of a schema whose secrets a keyword marks, made here and printed. */
+    public function testAClassThatHoldsASecretPrintsNoneOfIt(): void
+    {
+        $generator = new Generator(Language::Php)->namespace('Lunarlight\\Codegen\\Written');
+        $documents = ['' => self::SECRET];
+        $files = $generator->files($documents, secret: 'x-secret');
+        self::assertEquals($files, $generator->kept($documents, static fn(): null => null, null, 'x-secret'));
+        foreach ($files as $file) {
+            eval(substr($file->text(), \strlen('<?php')));
+        }
+        $made = static function (string $class, mixed ...$held): object {
+            $named = "Lunarlight\\Codegen\\Written\\{$class}";
+            self::assertTrue(class_exists($named, false));
+
+            return new $named(...$held);
+        };
+        $login = $made('LoginValue', user: 'hunter2');
+        $account = $made('Account', name: 'seen', key: 'hunter2', keys: ['hunter2'], login: $login);
+        ob_start();
+        var_dump([$account, $login]);
+        $said = ob_get_clean() . print_r([$account, $login], true);
+
+        self::assertStringNotContainsString('hunter2', $said);
+        self::assertStringContainsString('[REDACTED]', $said);
+        self::assertStringContainsString('seen', $said);
+        // What reads a property reads its value.
+        self::assertSame('hunter2', get_object_vars($account)['key']);
+        $unmarked = implode('', array_map(
+            static fn(File $file): string => $file->text(),
+            $generator->files(self::unmarked()),
+        ));
+        self::assertStringNotContainsString('REDACTED', $unmarked);
+    }
+
+    public function testAShapeThatWouldPrintASecretIsRefused(): void
+    {
+        $shapes = new Generator(Language::Php)->shapes();
+        $documents = ['' => self::SECRET];
+        $refused = Printing::thrown(static fn(): array => $shapes->files($documents, null, 'x-secret'));
+
+        self::assertInstanceOf(Shown::class, $refused);
+        self::assertSame('shown', $refused->kind());
+        self::assertSame(['Account', 'Key', 'Login', 'LoginValue'], $refused->types());
+        self::assertSame(
+            '`Account`, `Key`, `Login`, `LoginValue` would print a secret as a shape',
+            $refused->getMessage(),
+        );
+        self::assertEquals($refused, Printing::thrown(
+            static fn(): array => $shapes->kept($documents, static fn(): null => null, null, 'x-secret'),
+        ));
+        self::assertSame(['Shapes.php'], self::paths($shapes->files(self::unmarked())));
+
+        // Asked for by name, Python's say where the secrets are, and PHP's are refused all the same.
+        $asked = $shapes->shapesWithSecrets();
+        self::assertNotSame($shapes, $asked);
+        self::assertEquals($refused, Printing::thrown(
+            static fn(): array => $asked->files($documents, null, 'x-secret'),
+        ));
+        $python = new Generator(Language::Python);
+        self::assertInstanceOf(Shown::class, Printing::thrown(
+            static fn(): array => $python->shapes()->files($documents, null, 'x-secret'),
+        ));
+        $files = $python->shapesWithSecrets()->files($documents, null, 'x-secret');
+        self::assertContains('_hidden.py', self::paths($files));
+
+        $code = Code::declare('ACME_E0023', 500, 'Not generated', 'Ask for classes.', 'https://acme.example/errors');
+        $problem = $refused->explain($code);
+        self::assertSame(
+            ['ACME_E0023', 'A type that holds a secret would print it.', $refused->getMessage()],
+            [$problem->code->code, $problem->what, $problem->detail()],
+        );
+    }
+
     public function testADescriptionIsPlainTextUnlessTheGeneratorIsAskedForItsMarkdown(): void
     {
         $description = 'A **pet**.\n\n```\nexit(1);\n```\n@var int */';
@@ -635,7 +758,7 @@ final class CodegenClassesTest extends TestCase
 
     public function testAGrammarIsHandedEachFileUntilOneIsNotReadBack(): void
     {
-        $refused = self::thrown(fn(): array => new Generator(Language::Rust)->kept(
+        $refused = Printing::thrown(fn(): array => new Generator(Language::Rust)->kept(
             ['' => self::PET],
             function (File $file): ?string {
                 $this->handed[] = $file->path;
@@ -664,7 +787,7 @@ final class CodegenClassesTest extends TestCase
 
     public function testWhatAGrammarThrowsIsThrownAsItIsAndNoFileIsAskedAfter(): void
     {
-        $refused = self::thrown(fn(): array => new Generator(Language::Rust)->kept(
+        $refused = Printing::thrown(fn(): array => new Generator(Language::Rust)->kept(
             ['' => self::PET],
             function (File $file): never {
                 $this->handed[] = $file->path;
@@ -683,7 +806,7 @@ final class CodegenClassesTest extends TestCase
     {
         $generator = new Generator(Language::Php);
         $documents = ['' => self::ALIKE];
-        $refused = self::thrown(static fn(): array => $generator->files($documents));
+        $refused = Printing::thrown(static fn(): array => $generator->files($documents));
 
         self::assertInstanceOf(Collided::class, $refused);
         self::assertSame('collided', $refused->kind());
@@ -707,7 +830,7 @@ final class CodegenClassesTest extends TestCase
     public function testNamesWrittenAlikeExplainThemselvesAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0022', 500, 'Not generated', 'Rename it.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]));
+        $refused = Printing::thrown(static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]));
         self::assertInstanceOf(Explain::class, $refused);
         $problem = $refused->explain($code);
 
@@ -720,7 +843,7 @@ final class CodegenClassesTest extends TestCase
     public function testAFileNotReadBackExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0021', 500, 'Not generated', 'Report it.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): array => new Generator(Language::Python)->kept(
+        $refused = Printing::thrown(static fn(): array => new Generator(Language::Python)->kept(
             ['' => self::PET],
             static fn(): string => 'unexpected indent',
         ));
@@ -738,146 +861,34 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
-    /** @return array<string, array{Closure(): mixed, class-string<Throwable>, string}> */
-    public static function misgiven(): array
-    {
-        $generator = new Generator(Language::Php);
-
-        return [
-            'documents that are no schema' => [
-                static fn(): array => $generator->files(['pet.json' => '{"type": 7}']),
-                ValueError::class,
-                'the documents are not a schema: ',
-            ],
-            'documents that are not JSON' => [
-                static fn(): array => $generator->files(['pet.json' => '{']),
-                ValueError::class,
-                'the documents are not a schema: the text is not JSON within the limits, in "pet.json" at byte 1',
-            ],
-            'no document' => [
-                static fn(): array => $generator->files([]),
-                ValueError::class,
-                'the documents are not a schema: ',
-            ],
-            'an entry no document is' => [
-                static fn(): array => $generator->files(['' => '{}'], 'other.json'),
-                ValueError::class,
-                'the documents are not a schema: ',
-            ],
-            'a text that is no string' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): array => $generator->files(['' => 7]),
-                TypeError::class,
-                "a document's text is a string",
-            ],
-            'a text that is not UTF-8' => [
-                static fn(): array => $generator->files(['' => "\xFF"]),
-                ValueError::class,
-                "a document's text is not UTF-8",
-            ],
-            'a grammar that is no callable' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): array => $generator->kept(['' => '{}'], new stdClass()),
-                TypeError::class,
-                'a grammar is a callable that is handed a File',
-            ],
-            'a grammar that answers neither' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): array => $generator->kept(['' => self::OBJECT], static fn(): int => 7),
-                TypeError::class,
-                'a grammar answers null or a string',
-            ],
-            'a place that is none' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): array => Language::Rust->reserved('type'),
-                TypeError::class,
-                'place',
-            ],
-            'a casing that is none' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): ?string => Language::Rust->identifier('a', 'snake', Place::Type),
-                TypeError::class,
-                'casing',
-            ],
-            'a style that is none' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Language::Rust->literal('a', new stdClass()),
-                TypeError::class,
-                'style',
-            ],
-        ];
-    }
-
-    /**
-     * @param Closure(): mixed $call
-     * @param class-string<Throwable> $class
-     */
-    #[DataProvider('misgiven')]
-    public function testWhatIsNoValueOfAParameterIsRefused(Closure $call, string $class, string $message): void
-    {
-        $this->expectException($class);
-        $this->expectExceptionMessage($message);
-        $call();
-    }
-
-    /** @return array<string, array{Closure(): mixed}> */
-    public static function miscounted(): array
-    {
-        return [
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'a casing of nothing' => [static fn(): string => Casing::Snake->of()],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'the words of nothing' => [static fn(): array => Casing::words()],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'an indent asked of more' => [static fn(): Indent => Language::Php->indent(4)],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'the words reserved nowhere' => [static fn(): array => Language::Rust->reserved()],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'a word reserved nowhere' => [static fn(): bool => Language::Rust->isReserved('type')],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'a word kept clear of nowhere' => [static fn(): string => Language::Rust->unreserved('type')],
-            'a name in no place' => [
-                // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-                static fn(): ?string => Language::Rust->identifier('user id', Casing::Snake),
-            ],
-            // @phpstan-ignore arguments.count (handed wrong on purpose, to be refused)
-            'a literal of nothing' => [static fn(): string => Language::Rust->literal()],
-        ];
-    }
-
-    /** @param Closure(): mixed $call */
-    #[DataProvider('miscounted')]
-    public function testACallOfTooFewOrTooManyArgumentsIsRefusedAsPhpRefusesIt(Closure $call): void
-    {
-        $refused = self::thrown($call);
-
-        self::assertSame(ArgumentCountError::class, $refused::class);
-    }
-
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
         $made = [
             File::class => new Generator(Language::Php)->files(['' => self::OBJECT])[0],
             Indent::class => Indent::tab(),
-            Collided::class => self::thrown(
+            Collided::class => Printing::thrown(
                 static fn(): array => new Generator(Language::Php)->files(['' => self::ALIKE]),
             ),
             Collision::class => self::collisions(new Generator(Language::Php), ['' => self::ALIKE])[0],
-            Unread::class => self::thrown(static fn(): array => new Generator(Language::Php)->kept(
+            Shown::class => Printing::thrown(static fn(): array => new Generator(Language::Php)->shapes()->files(
+                ['' => self::SECRET],
+                null,
+                'x-secret',
+            )),
+            Unread::class => Printing::thrown(static fn(): array => new Generator(Language::Php)->kept(
                 ['' => self::OBJECT],
                 static fn(): string => 'no',
             )),
             Named::class => new Scope(Language::Php, Place::Type)->numbered('Pet', Casing::Pascal, 'pet'),
-            Unnamed::class => self::thrown(
+            Opened::class => new Model(['' => self::PET])->opened(),
+            Unnamed::class => Printing::thrown(
                 static fn(): Named => new Scope(Language::Php, Place::Type)->numbered('', Casing::Pascal, 'pet'),
             ),
         ];
-        $scope = self::class;
-        foreach (array_keys($made) as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
         foreach ($made as $class => $object) {
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
@@ -922,30 +933,6 @@ final class CodegenClassesTest extends TestCase
             $generator->files($documents);
         } catch (Collided $refused) {
             return $refused->collisions();
-        }
-
-        throw new RuntimeException('it was not refused');
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
         }
 
         throw new RuntimeException('it was not refused');

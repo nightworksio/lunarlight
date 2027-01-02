@@ -10,12 +10,9 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{Attribute, Block, Stmt};
 
-use super::{DEPTH, Reader, SYNTAX, TOKEN, depth};
-use crate::{Error, Reason};
-
-/// How many blocks an error is followed into. Each one reads what is in it
-/// again, and an error deeper than this says no more than where it is.
-const FOLLOWED: usize = 8;
+use super::{Reader, depth};
+use crate::place::MOST_FOLLOWED;
+use crate::{Error, ErrorKind, Reason};
 
 impl Reader<'_> {
     /// Reads the source, with whatever errors it has.
@@ -37,12 +34,9 @@ impl Reader<'_> {
                     Ok(tokens) => self.tokens(tokens),
                     Err(error) => {
                         let at = self.at(error.span());
-                        let reason = Reason::Parser(error.to_string());
-                        self.facts.errors.push(Error {
-                            code: TOKEN,
-                            reason,
-                            at,
-                        });
+                        let reason = Reason::parser(&error);
+                        let error = Error::new(ErrorKind::UnreadableToken, reason, at);
+                        self.facts.errors.push(error);
                     }
                 }
                 self.base = end;
@@ -54,14 +48,14 @@ impl Reader<'_> {
     fn tokens(&mut self, tokens: TokenStream) {
         let mut waiting = vec![(tokens, 0)];
         while let Some((tokens, followed)) = waiting.pop() {
-            let (code, reason, span) = match depth::too_deep(tokens.clone(), depth::MOST) {
-                Some(span) => (DEPTH, Reason::TooDeep, span),
+            let (kind, reason, span) = match depth::too_deep(tokens.clone(), depth::MOST_WEIGHT) {
+                Some(span) => (ErrorKind::NestingTooDeep, Reason::TooDeep, span),
                 None => match statements.parse2(tokens.clone()) {
                     Ok(read) => {
                         self.statements(&read);
                         continue;
                     }
-                    Err(error) => (SYNTAX, Reason::Parser(error.to_string()), error.span()),
+                    Err(error) => (ErrorKind::Syntax, Reason::parser(&error), error.span()),
                 },
             };
             let mut inside: Vec<_> = split(tokens.clone())
@@ -69,7 +63,7 @@ impl Reader<'_> {
                 .map(|statement| (statement, followed))
                 .collect();
             if let [_] = inside.as_slice() {
-                self.error(code, reason, span, &tokens);
+                self.error(kind, reason, span, &tokens);
                 inside = blocks(tokens, followed);
             }
             // The last one waiting is read first.
@@ -80,7 +74,7 @@ impl Reader<'_> {
     /// Keeps the error in a statement, unless the last one is not before the
     /// statement. An error in a block is the first error in everything around
     /// the block, and those are read before it.
-    fn error(&mut self, code: &'static str, reason: Reason, span: Span, tokens: &TokenStream) {
+    fn error(&mut self, kind: ErrorKind, reason: Reason, span: Span, tokens: &TokenStream) {
         let whole = self.at(tokens.span());
         // What is missing at the end is nowhere, to the parser.
         let at = if span.byte_range().is_empty() {
@@ -90,7 +84,7 @@ impl Reader<'_> {
         };
         let known = |last: &Error| whole.start <= last.at.start;
         if !self.facts.errors.last().is_some_and(known) {
-            self.facts.errors.push(Error { code, reason, at });
+            self.facts.errors.push(Error::new(kind, reason, at));
         }
     }
 
@@ -140,7 +134,7 @@ fn split(tokens: TokenStream) -> Vec<TokenStream> {
 /// The blocks inside a statement, unless too many have been followed.
 fn blocks(tokens: TokenStream, followed: usize) -> Vec<(TokenStream, usize)> {
     let block = |token| match token {
-        TokenTree::Group(group) if followed < FOLLOWED => {
+        TokenTree::Group(group) if followed < MOST_FOLLOWED => {
             Some((group.stream(), followed.saturating_add(1)))
         }
         _ => None,

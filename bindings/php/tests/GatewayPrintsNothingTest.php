@@ -67,7 +67,7 @@ final class GatewayPrintsNothingTest extends TestCase
                 ),
                 ...$held,
             ],
-            Gateway\Limits::class => [static fn(): object => new Gateway\Limits()->bytes(64), ...$held],
+            Gateway\Limits::class => [static fn(): object => new Gateway\Limits()->bytes(64)],
             Gateway\Lost::class => [
                 static fn(): object => self::unanswered()->lost ?? throw new Error('a loss says why'),
                 ...$held,

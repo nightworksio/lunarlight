@@ -3,16 +3,18 @@
 use std::fmt;
 
 use lunarlight_store::{
-    Current, Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Together,
-    Versionstamp, Write,
+    Current, Cursor, Fleeting, Kv, MOST_KEY_BYTES, MemoryKv, Page, PageSize, Pair, Stamped,
+    StoreError, Together, Versionstamp, Write, value_held,
 };
 
 use crate::awaited::awaited;
 use crate::held::Held;
 
 mod lagging;
+mod meddled;
 
 pub use lagging::{FalselyCurrent, LaggingKv};
+pub use meddled::{KvCall, MeddledKv};
 
 /// A [`Kv`] in memory, for the tests of what keeps its state in one: the store's
 /// own [`MemoryKv`], which can be told to fail. It passes
@@ -22,6 +24,8 @@ pub struct FakeKv {
     fails: Held<Option<StoreError>>,
     /// Whether it says that its host promises no single winner.
     unproven: bool,
+    /// The largest value it keeps, where that is less than all it holds.
+    most: Option<usize>,
     kv: MemoryKv,
 }
 
@@ -43,6 +47,16 @@ impl FakeKv {
         }
     }
 
+    /// One that keeps no value of more than `bytes`, as a store whose host
+    /// bounds a value does, for a test of what is written near that bound.
+    #[must_use]
+    pub fn keeping(bytes: usize) -> Self {
+        Self {
+            most: Some(bytes),
+            ..Self::default()
+        }
+    }
+
     /// Fails the next call with `error`, with nothing read or written.
     pub fn fail_next(&self, error: StoreError) {
         *self.fails.lock() = Some(error);
@@ -57,6 +71,8 @@ impl FakeKv {
 
 impl Current for FakeKv {}
 
+impl Fleeting for FakeKv {}
+
 impl Kv for FakeKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.answering().await?.get(key).await
@@ -68,6 +84,7 @@ impl Kv for FakeKv {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        value_held(&value, self.most_value())?;
         self.answering().await?.set_if(key, value, expected).await
     }
 
@@ -77,6 +94,10 @@ impl Kv for FakeKv {
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
         self.answering().await?.list(prefix).await
+    }
+
+    async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
+        self.answering().await?.keys(prefix).await
     }
 
     async fn page(
@@ -97,12 +118,21 @@ impl Kv for FakeKv {
     }
 
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+        Write::held(&writes, MOST_KEY_BYTES, self.most_value())?;
         self.answering().await?.write_together(writes).await
+    }
+
+    /// The store in memory's, which is all it holds, unless it was made to
+    /// [keep](Self::keeping) less.
+    fn most_value(&self) -> usize {
+        self.most.unwrap_or_else(|| self.kv.most_value())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_store::FailedKind;
+
     use super::*;
     use crate::testing::finished;
 
@@ -115,6 +145,34 @@ mod tests {
         assert_eq!(set(), Err(away));
         assert!(finished(kv.get(&key)).unwrap().is_none());
         assert!(set().unwrap().is_some());
+    }
+
+    #[test]
+    fn one_that_keeps_small_values_refuses_a_larger_one_alone_or_in_a_batch() {
+        let kv = FakeKv::keeping(3);
+        assert_eq!(kv.most_value(), 3);
+        let key = |name: &str| vec![name.to_owned()];
+        let batch = |name: &str, value: &[u8]| {
+            finished(kv.write_together(vec![Write::Set {
+                key: key(name),
+                value: value.to_vec(),
+                expected: None,
+            }]))
+        };
+        let whole = finished(kv.set_if(&key("a"), vec![0; 3], None));
+        assert!(whole.unwrap().is_some());
+        assert!(matches!(batch("b", &[0; 3]), Ok(Together::Written(_))));
+        let refused = finished(kv.set_if(&key("c"), vec![0; 4], None)).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert_eq!(batch("c", &[0; 4]).unwrap_err(), refused);
+        assert!(finished(kv.get(&key("c"))).unwrap().is_none());
+    }
+
+    #[test]
+    fn it_keeps_the_portable_key_and_a_value_as_large_as_all_it_holds() {
+        let kv = FakeKv::default();
+        assert_eq!(kv.most_key(), lunarlight_store::MOST_KEY_BYTES);
+        assert_eq!(kv.most_value(), MemoryKv::MOST);
     }
 
     #[test]

@@ -2,8 +2,8 @@
 // a client dials the host and port and writes the path, a host that upgrades a request itself asks
 // for the web URL, and a policy judges that web URL, so each takes the URL from here.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
-import { hostAndPort } from '@nightworksio/lunarlight-http';
+import { lower, thrownAs } from '@nightworksio/lunarlight-shared';
+import { AuthorityError, hostAndPort } from '@nightworksio/lunarlight-http';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -98,7 +98,7 @@ export class Place {
         try {
             [host, port] = hostAndPort(authority);
         } catch (error) {
-            throw new NotASocket((error as { kind: string }).kind === 'port' ? 'port' : 'host');
+            throw new NotASocket(thrownAs(error, AuthorityError).kind);
         }
         const fragment = after.indexOf('#');
         const asked = fragment < 0 ? after : after.slice(0, fragment);

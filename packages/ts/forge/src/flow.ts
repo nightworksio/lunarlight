@@ -31,8 +31,6 @@ export class Get<T> implements Flow<T | undefined> {
      * The flow that sends `request` and reads its answer by `read`, which says nothing where the
      * answer is not one of the items asked for, as GitHub answers a pull request asked for as an
      * issue.
-     *
-     * @internal
      */
     constructor(forge: Forge, request: HttpRequest, read: Reader<T>) {
         this.#forge = forge;
@@ -51,8 +49,6 @@ export class Get<T> implements Flow<T | undefined> {
     /**
      * The item `response` holds, or nothing where the forge has none, or shows none to the token:
      * one answer is all a read takes, which a flow that reads an item among its steps takes alone.
-     *
-     * @internal
      */
     found(response: HttpResponse): T | undefined {
         if (response.status === 404) {
@@ -83,8 +79,6 @@ export class Create<T> implements Flow<T> {
      * The flow that sends `request` and reads what was made by `read`; where it is `compared`, a
      * write the forge compares with what the branch holds, whose conflicts it tells by its own
      * statuses.
-     *
-     * @internal
      */
     constructor(forge: Forge, request: HttpRequest, read: Reader<T>, compared = false) {
         this.#forge = forge;
@@ -130,11 +124,7 @@ export class Acting implements Flow<undefined> {
     readonly #forge: Forge;
     readonly #request: HttpRequest;
 
-    /**
-     * The flow that sends `request` and reads whether the forge did what it asks.
-     *
-     * @internal
-     */
+    /** The flow that sends `request` and reads whether the forge did what it asks. */
     constructor(forge: Forge, request: HttpRequest) {
         this.#forge = forge;
         this.#request = request;
@@ -153,7 +143,10 @@ export class Acting implements Flow<undefined> {
      */
     answer(response: HttpResponse): Step<undefined> {
         if (response.status === 404) {
-            throw new ForgeError('missing', { status: response.status, said: saidIn(response) });
+            throw new ForgeError('missing', {
+                status: response.status,
+                answered: saidIn(response),
+            });
         }
         checkedBody(this.#forge, response);
         return { act: 'done', found: undefined };

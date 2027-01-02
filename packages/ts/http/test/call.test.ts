@@ -1,7 +1,20 @@
+import { Message } from '@nightworksio/lunarlight-said';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { CallError, httpRequest, jsonBodyOf, tooLongClause, withJson } from '../src/index.ts';
+import {
+    CallError,
+    aroundAnswer,
+    explainedUnanswered,
+    explainedUnasked,
+    explainedUnread,
+    explainedUnused,
+    httpRequest,
+    jsonBodyOf,
+    quotedAfter,
+    tooLongClause,
+    withJson,
+} from '../src/index.ts';
 
 test('a JSON request keeps what else it was', () => {
     const request = withJson(
@@ -31,7 +44,10 @@ test('a refusal quotes its body withheld, with what is not UTF-8 replaced', () =
         throw new Error('the refusal was read');
     })();
     expect(refused).toBeInstanceOf(CallError);
-    expect(refused).toMatchObject({ kind: 'status', said: 'bad � input password=[REDACTED]' });
+    expect(refused).toMatchObject({
+        kind: 'status',
+        answered: 'bad � input password=[REDACTED]',
+    });
     expect(() => jsonBodyOf({ status: 503, headers: [], body: null })).toThrow(
         new CallError('status', 503),
     );
@@ -78,6 +94,63 @@ test('a limit is worded with its unit agreeing, and no limit is worded at all', 
     expect(tooLongClause(0)).toBe(', which is 0 bytes');
     expect(tooLongClause(4096)).toBe(', which is 4096 bytes');
     expect(tooLongClause(undefined)).toBe('');
+});
+
+test('a client puts the limit and the status around its own message', () => {
+    const reason = new Message('acme.reason', 'the answer is too long');
+    const around = (answer: { mostBytes?: number; status?: number }): [string, string] => {
+        const said = aroundAnswer(reason, answer);
+        return [said.english, JSON.stringify(said.said)];
+    };
+    const own = '{"id":"acme.reason","arguments":{}}';
+    const within = (most: number): string =>
+        `{"id":"http.answer.limit","arguments":{"fault":${own},"most":${most}}}`;
+    expect(aroundAnswer(reason, {})).toBe(reason);
+    expect(around({ mostBytes: 1 })).toEqual([
+        'the answer is too long, which is 1 byte',
+        within(1),
+    ]);
+    expect(around({ mostBytes: 0 })).toEqual([
+        'the answer is too long, which is 0 bytes',
+        within(0),
+    ]);
+    expect(around({ mostBytes: 4096, status: 200 })).toEqual([
+        'the answer is too long, which is 4096 bytes (200)',
+        `{"id":"http.answer.status","arguments":{"fault":${within(4096)},"status":200}}`,
+    ]);
+    expect(around({ status: 503 })).toEqual([
+        'the answer is too long (503)',
+        `{"id":"http.answer.status","arguments":{"fault":${own},"status":503}}`,
+    ]);
+    // A client that reads an answer however long it is names no limit.
+    expect(aroundAnswer(reason, { mostBytes: Number.POSITIVE_INFINITY })).toBe(reason);
+});
+
+test('what a service said is quoted last, and is private', () => {
+    const reason = new Message('acme.reason', 'refused');
+    expect(quotedAfter(reason, undefined)).toBe(reason);
+    expect(quotedAfter(reason, '')).toBe(reason);
+    const said = quotedAfter(reason, 'no scope');
+    expect(said.english).toBe('refused: no scope');
+    expect(JSON.stringify(said.said)).toBe(
+        '{"id":"http.answer.said","arguments":{"fault":{"id":"acme.reason","arguments":{}},"said":null}}',
+    );
+});
+
+test('what every client explains alike is said of the service', () => {
+    const unused = 'Nothing the service answered was used.';
+    expect(explainedUnasked().english).toBe('Nothing was asked of the service.');
+    expect(explainedUnused().english).toBe(unused);
+    expect(explainedUnanswered().map(({ english }) => english)).toEqual([
+        'The service did not answer.',
+        'The request may or may not have reached it.',
+        'Check that the service can be reached from here, then try again.',
+    ]);
+    expect(explainedUnread().map(({ english }) => english)).toEqual([
+        "The service's answer cannot be read.",
+        unused,
+        'Try again later, and report the service if it answers the same.',
+    ]);
 });
 
 test('an answer too long names the limit its client read it within, not the one asked for', () => {

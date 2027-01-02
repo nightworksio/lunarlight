@@ -181,6 +181,6 @@ fn a_sink_over_the_standard_error_loses_no_line_it_has_room_for() {
     let sink = Queued::stderr(LogForm::Text).unwrap();
     sink.write(&line("a line of the sink's own tests"));
     assert_eq!(format!("{sink:?}"), "Queued { form: Text, lost: 0, .. }");
-    assert_eq!((MOST, MOST_BYTES), (4096, 8_388_608));
+    assert_eq!((MOST_LINES, MOST_BYTES), (4096, 8_388_608));
     assert_eq!(ENDING, Duration::from_secs(1));
 }

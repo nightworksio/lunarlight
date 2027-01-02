@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/no-key-of-its-own-a-union",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"oneOf\": [{\"properties\": {\"kind\": {\"const\": \"a\"}}, \"required\": [\"kind\"]}, {\"properties\": {\"kind\": {\"const\": \"b\"}}, \"required\": [\"kind\"]}]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

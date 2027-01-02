@@ -8,13 +8,25 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["git", "key-value", "store", "github", "gitlab"]
+categories = ["database"]
+
+[features]
+# `NoBranch` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 # The write stamp, written in hexadecimal, and the base64 a forge carries a
 # file's content in, which the tests' forge writes and reads.
 lunarlight-encoding.workspace = true
-lunarlight-forge.workspace = true
+# Each forge's requests and answers: of its contents, an orphan branch and a
+# tree read where nothing is only where it is empty; of its GraphQL, many
+# files read and a change written in a request; and of its CI, two commits
+# compared, which tells whether the branch holds one of the store's writes.
+lunarlight-forge = { workspace = true, features = ["ci", "contents", "graphql"] }
 lunarlight-http.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 lunarlight-store.workspace = true
 
@@ -27,3 +39,6 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

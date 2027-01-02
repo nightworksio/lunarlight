@@ -1,0 +1,18 @@
+{
+  "component": "catalog",
+  "case": "check/refused/a-file-past-its-bytes",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    },
+    "limits": {
+      "bytes": 16
+    }
+  },
+  "expect": {
+    "error": "too_large",
+    "file": "en.toml",
+    "line": 2
+  }
+}

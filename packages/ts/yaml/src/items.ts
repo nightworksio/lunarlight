@@ -6,83 +6,54 @@
 // straight below them, which are that item's. So a comment above an item stays above it, and an
 // item added first goes above the comment that stands right above the first. In brackets an item
 // goes right before the one whose index it takes, or after the last, on the same line, or on one of
-// its own where the items beside it are.
+// its own where the items beside it are. An item that is a sequence or a mapping starts right after
+// its `-`, and its further lines are indented past it. A value written as nothing where the sequence
+// would be is made one of the one item. Keys added before a member of a block mapping, by
+// `Yaml.putAt`, go where an item would.
 //
 // The text that would be written is read again, and it is handed back only where it says what the
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { stepIndex, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { itemAt, longerThan, stepIndex } from '@nightworksio/lunarlight-shared';
 
 import {
     afterDash,
-    afterLine,
-    column,
-    lineEnd,
+    type Change,
+    checked,
+    edited,
+    isNull,
     opening,
-    opensFlow,
-    parsed,
+    type Read,
+    readsOf,
     refusal,
-    scalarEnd,
-    unindented,
+    writes,
 } from './edit.ts';
+import type { Document } from './document.ts';
 import type { YamlError } from './error.ts';
+import { blockOf, flowOf, holdsSome, ITEM, type Layout, layoutOf } from './layout.ts';
 import type { Event } from './parser.ts';
+import { afterLine, column, lineEnd, opensFlow, scalarEnd, unindented } from './places.ts';
 import { BLANKS, blanks, own } from './properties.ts';
-import { Options, read } from './read.ts';
-import { type Scalar, scalar } from './spell.ts';
-import type { ScalarStyle, Span } from './tokens.ts';
+import { type Options, read } from './read.ts';
+import { scalar } from './spell.ts';
+import { type Piece, pieces, type Tree, unsound } from './tree.ts';
 
 /**
- * `text` with `value` added as an item after the last of the sequence at `path`: a line of its own at
- * the column of the others, or in the brackets they stand in.
- *
- * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
- * on the path is not there, `mismatch` where the path steps into a scalar, names an item by what is
- * no index or names what is no sequence, `shared` where it reaches the sequence through an alias or
- * an anchor, and `layout` where the item cannot be written there with every other value as it is;
- * and the bounds over the text that would be written
- */
-export function push(
-    text: string,
-    path: readonly string[],
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return added(text, path, undefined, value, options);
-}
-
-/**
- * `text` with `value` added to the sequence at `path` as its item at `index`, from 0, before the one
- * that has it. The number of its items is the index after its last.
- *
- * @throws {YamlError} as {@link push}, and `no_path` where `index` is none of those
- */
-export function insertAt(
-    text: string,
-    path: readonly string[],
-    index: number,
-    value: Scalar,
-    options: Options = new Options(),
-): string {
-    return added(text, path, index, value, options);
-}
-
-/**
- * `text` without the item at `index`, from 0, of the sequence at `path`, whatever the item is.
+ * @internal `text`, which holds a document, without the item at `index`, from 0, of the sequence at
+ * `path`, whatever the item is; and the document the text it writes reads as.
  *
  * It takes its own lines, and a comment at the end of the last of them. Every other comment and
  * every blank line stays, and `[]` is left of a block sequence whose last item goes.
  *
- * @throws {YamlError} as {@link push}, `no_path` where the sequence has no such item, and `shared`
- * where the item holds an anchor, which an alias elsewhere may name
+ * @throws {YamlError} as `Yaml.removeAt` says
  */
-export function removeAt(
+export function removedItem(
     text: string,
     path: readonly string[],
     index: number,
-    options: Options = new Options(),
-): string {
+    options: Options,
+): [string, Document] {
     const list = new List(text, path, options);
     const item = list.items[index];
     if (item === undefined) {
@@ -92,45 +63,127 @@ export function removeAt(
     if (shared !== undefined) {
         throw refusal('shared', list.chars, shared.start);
     }
-    const kept = said(list.events).toSpliced(item.first, item.past - item.first);
-    return list.written(list.without(index), kept);
+    return list.written(list.without(index), item.first, item.past, (fresh) => fresh.length === 0);
 }
 
-/** `text` with `value` added at `index` of the sequence at `path`, or after its last item. */
-function added(
+/**
+ * @internal `text`, which holds a document, with `value` added at `index` of the sequence at
+ * `path`, or after its last item where there is no index; and the document the text it writes
+ * reads as. A null there is made a sequence of the one item.
+ *
+ * @throws {YamlError} as `Yaml.push` and `Yaml.insertAt` say
+ */
+export function addedItem(
     text: string,
     path: readonly string[],
     index: number | undefined,
-    value: Scalar,
+    value: Tree,
     options: Options,
-): string {
+): [string, Document] {
+    const chars = Array.from(text);
+    const [events, whole] = tree(chars);
+    const held = valueAt(chars, whole, path);
+    if (isNull(itemAt(events, held.first).event)) {
+        return intoNothing(text, held, path, index, value, options);
+    }
     const list = new List(text, path, options);
     const count = list.items.length;
     const at = index ?? count;
     if (!Number.isInteger(at) || at < 0 || at > count) {
         throw list.refused('no_path');
     }
-    // An unpaired surrogate is written as the U+FFFD that UTF-8 holds in its place.
-    const held = typeof value === 'string' ? wellFormed(value) : value;
-    const spelled = scalar(held, undefined, list.open !== undefined, options.quoting());
-    const fresh: Event = {
-        kind: 'Scalar',
-        text: typeof held === 'string' ? held : spelled,
-        style: QUOTED.get(spelled.charAt(0)) ?? 'plain',
-        anchor: 0,
-        tagged: false,
-    };
+    const added = pieces([], value);
+    const reason = unsound(added, list.open !== undefined, options);
+    if (reason !== undefined) {
+        throw list.refused(reason);
+    }
     // It comes before the next item's first event, or the sequence's end.
     const place = list.items[at]?.first ?? list.end;
-    const wanted = said(list.events).toSpliced(place, 0, JSON.stringify(fresh));
-    return list.written(list.with(at, spelled), wanted);
+    return list.written(list.with(at, added), place, place, (fresh, now) =>
+        writes(fresh, now, added, options.quoting()),
+    );
 }
 
-/** The style of a scalar by what it starts with, where it is in quotes. */
-const QUOTED: ReadonlyMap<string, ScalarStyle> = new Map<string, ScalarStyle>([
-    ["'", 'single'],
-    ['"', 'double'],
-]);
+/** `text` with the null `held` at `path` made a sequence of `value`, the only index of which is 0. */
+function intoNothing(
+    text: string,
+    held: Value,
+    path: readonly string[],
+    index: number | undefined,
+    value: Tree,
+    options: Options,
+): [string, Document] {
+    if (index !== undefined && index !== 0) {
+        throw refusal('no_path', Array.from(text), held.start);
+    }
+    return edited(text, true, path, [value], options, 'nothing');
+}
+
+/**
+ * @internal The values the mapping whose event is the `event`th of `chars` holds: its keys and their
+ * values in turn.
+ */
+export function membersOf(chars: readonly string[], event: number): readonly Value[] {
+    let [, value] = tree(chars);
+    while (value.first !== event) {
+        // The event is that of a value, which every value around it holds.
+        value = itemAt(
+            value.held,
+            value.held.findLastIndex(({ first }) => first <= event),
+        );
+    }
+    return value.held;
+}
+
+/**
+ * @internal The text with the members of the mapping `written` is added before the member at `index`
+ * of the block mapping of `members`, its keys and their values in turn, whose first key is marked at
+ * `first`.
+ */
+export function withKeys(
+    chars: readonly string[],
+    first: number,
+    members: readonly Value[],
+    index: number,
+    written: readonly Piece[],
+    layout: Layout,
+    options: Options,
+): string {
+    // The value of the member before it, where there is one.
+    const before = members[index * 2 - 1];
+    const past = before === undefined ? undefined : ends(chars, before, 0)[1];
+    const deep = column(chars, first);
+    const room = options.limits().mostBytes();
+    const lines = blockOf(written, layout, deep, room, lineEnd(chars), options.quoting());
+    return applied(chars, [lined(chars, first, past, lines)]);
+}
+
+/**
+ * The cut that writes `lines`, without the margin of the first and the line end of the last, among
+ * the entries of a block whose first is at `first`: after the one that ends at `before`, or before
+ * them all.
+ */
+function lined(
+    chars: readonly string[],
+    first: number,
+    before: number | undefined,
+    lines: string,
+): Cut {
+    const deep = column(chars, first);
+    const margin = ' '.repeat(deep);
+    const end = lineEnd(chars);
+    if (before !== undefined) {
+        const past = pastComments(chars, afterLine(chars, before), deep);
+        const [from, to, lead] = opening(chars, past);
+        return [from, to, `${lead}${margin}${lines}${end}`];
+    }
+    const line = first - deep;
+    if (isSpaces(chars.slice(line, first))) {
+        const at = above(chars, line);
+        return [at, at, `${margin}${lines}${end}`];
+    }
+    return [first, first, `${lines}${end}${margin}`];
+}
 
 /** Characters of a text, from the first to past the last, and what is written in their place. */
 type Cut = readonly [from: number, to: number, text: string];
@@ -146,23 +199,14 @@ function applied(chars: readonly string[], cuts: readonly Cut[]): string {
     return written + chars.slice(from).join('');
 }
 
-/** An event of the parser, and where it starts. */
-interface Read {
-    readonly event: Event;
-    readonly start: number;
-}
-
-/** What each of `events` says, wherever it is. */
-function said(events: readonly Read[]): string[] {
-    // Every event of a kind is made with its fields in one order.
-    return events.map(({ event }) => JSON.stringify(event));
-}
-
 /** Where what a text says ends, and the same past the blank lines a block may read as its own. */
 type Reach = readonly [last: number, tail: number];
 
-/** A value of a text, or the text itself, which holds the document's own value as its only item. */
-class Value {
+/**
+ * A value of a text, or the text itself, which holds the document's own value as its only item.
+ * @internal
+ */
+export class Value {
     readonly kind: Event['kind'];
     readonly anchor: number;
     /** What it says, for a scalar. */
@@ -213,27 +257,25 @@ class Value {
     }
 }
 
-/** Where the bracket of the collection at `span` is, where it opens with one. */
-function bracketOf(chars: readonly string[], { start, end }: Span): number | undefined {
-    return opensFlow(chars, start.index, end.index) ? own(chars, start.index) : undefined;
+/** Where the bracket of the collection `read` opens is, where it opens with one. */
+function bracketOf(chars: readonly string[], { start, end }: Read): number | undefined {
+    return opensFlow(chars, start, end) ? own(chars, start) : undefined;
 }
 
 /** What `chars` reads as, up to what the parser refuses: its events, and its values as a tree. */
 function tree(chars: readonly string[]): readonly [Read[], Value] {
     const text = new Value({ kind: 'SequenceStart', anchor: 0 }, 0, 0, 0);
-    const events: Read[] = [];
+    const events = readsOf(chars);
     let open = text;
     let reach = text.reach;
-    for (const [event, span] of parsed(chars)) {
-        const start = span.start.index;
-        const first = events.length;
-        events.push({ event, start });
+    for (const [first, read] of events.entries()) {
+        const { event, start } = read;
         if (event.kind === 'SequenceEnd' || event.kind === 'MappingEnd') {
             reach = open.ended(first, start, reach);
             open = open.holder;
         } else if ('anchor' in event) {
-            const value = new Value(event, start, reach[0], first, open, bracketOf(chars, span));
-            reach = reached(chars, event, span, value) ?? reach;
+            const value = new Value(event, start, reach[0], first, open, bracketOf(chars, read));
+            reach = reached(chars, read, value) ?? reach;
             value.reach = reach;
             open.held.push(value);
             if (event.kind === 'SequenceStart' || event.kind === 'MappingStart') {
@@ -245,16 +287,14 @@ function tree(chars: readonly string[]): readonly [Read[], Value] {
 }
 
 /**
- * Where `event`, that of `value`, which is at `span`, ends by what it says. Nothing for a collection,
+ * Where the event of `value` ends by what it says. Nothing for a collection,
  * which ends as its last event does, and for a scalar that is no character of its own.
  */
 function reached(
     chars: readonly string[],
-    event: Event,
-    span: Span,
+    { event, start, end }: Read,
     value: Value,
 ): Reach | undefined {
-    const [start, end] = [span.start.index, span.end.index];
     if (event.kind === 'Alias') {
         return [end, end];
     }
@@ -308,21 +348,12 @@ class List {
     readonly #member: boolean;
     readonly #options: Options;
 
-    /** The sequence at `path` of `text`. */
+    /** The sequence at `path` of `text`, which holds a document. */
     constructor(text: string, path: readonly string[], options: Options) {
-        read(text, options);
         this.chars = Array.from(text);
         this.#options = options;
         const [events, whole] = tree(this.chars);
-        let value = whole;
-        // The document's own value is the first the text holds.
-        for (const step of ['0', ...path]) {
-            const next = stepIn(value, step);
-            if (typeof next === 'string') {
-                throw refusal(next, this.chars, value.start);
-            }
-            value = next;
-        }
+        const value = valueAt(this.chars, whole, path);
         const sequence = value.kind === 'SequenceStart';
         if (value.kind === 'Alias' || (sequence && value.anchor !== 0)) {
             throw refusal('shared', this.chars, value.start);
@@ -339,28 +370,53 @@ class List {
     }
 
     /** The refusal of an edit of this sequence. */
-    refused(reason: 'no_path' | 'layout'): YamlError {
+    refused(reason: 'no_path' | 'layout' | 'long_key' | 'tag'): YamlError {
         return refusal(reason, this.chars, this.#value.start);
     }
 
-    /** The text with `cuts` made, where it says what `wanted` does, as {@link said} has it. */
-    written(cuts: readonly Cut[], wanted: readonly string[]): string {
+    /**
+     * The text with `cuts` made, where it says what the old one does but for the events from `from` up
+     * to `to`, which it has as `fresh` takes them, and the document it reads as.
+     */
+    written(
+        cuts: readonly Cut[],
+        from: number,
+        to: number,
+        fresh: Change['fresh'],
+    ): [string, Document] {
         const text = applied(this.chars, cuts);
-        const [events] = tree(Array.from(text));
-        if (JSON.stringify(said(events)) !== JSON.stringify(wanted)) {
-            throw this.refused('layout');
+        // What is written stops past the bytes, and is refused for them.
+        if (!longerThan(text, this.#options.limits().mostBytes())) {
+            checked(this.chars, this.events, text, { from, to, at: this.#value.start, fresh });
         }
-        read(text, this.#options);
-        return text;
+        return [text, read(text, this.#options)];
     }
 
-    /** The cuts that write `spelled` as the item at `index`. */
-    with(index: number, spelled: string): readonly Cut[] {
-        if (this.open === undefined) {
-            return this.#withALine(index, spelled);
+    /** The cuts that write `written` as the item at `index`. */
+    with(index: number, written: readonly Piece[]): readonly Cut[] {
+        const { chars, open } = this;
+        const quoting = this.#options.quoting();
+        const [only] = written;
+        const spelled =
+            only?.kind === 'scalar'
+                ? scalar(only.value, undefined, open !== undefined, quoting)
+                : flowOf(written, quoting);
+        if (open !== undefined) {
+            const [items, close] = this.#inBrackets(open);
+            return this.#withInBrackets(open, close, items, index, spelled);
         }
-        const [items, close] = this.#inBrackets(this.open);
-        return this.#withInBrackets(this.open, close, items, index, spelled);
+        const placed = this.#inLines();
+        const [first] = placed;
+        if (first === undefined) {
+            return [];
+        }
+        const layout = layoutOf(chars, this.events);
+        const room = this.#options.limits().mostBytes();
+        const inside = column(chars, first.start) + ITEM;
+        const lines = holdsSome(written)
+            ? blockOf(written, layout, inside, room, lineEnd(chars), quoting)
+            : spelled;
+        return [lined(chars, first.start, placed[index - 1]?.tail, `- ${lines}`)];
     }
 
     /** The cuts that take the item at `index` out. */
@@ -377,24 +433,12 @@ class List {
         return blanks(this.chars, this.#value.before) + 1;
     }
 
-    /**
-     * Where `item` ends, which starts no earlier than `least`, and where the blank lines after it do:
-     * a value written as nothing ends past the `:` before it.
-     */
-    #ends(item: Value, least: number): Reach {
-        const [last, tail] = item.reach;
-        const said = Math.max(last, least);
-        const next = blanks(this.chars, said);
-        const end = this.chars[next] === ':' ? next + 1 : said;
-        return [end, Math.max(tail, end)];
-    }
-
     /** Each item of a block sequence, by its `-`: none where one is not found. */
     #inLines(): Line[] {
         let before = this.#member ? this.#pastColon() : this.#value.start;
         const placed = this.items.map((item) => {
             const start = blanks(this.chars, before);
-            const [end, tail] = this.#ends(item, start + 1);
+            const [end, tail] = ends(this.chars, item, start + 1);
             before = end;
             return { start, end, tail };
         });
@@ -406,38 +450,13 @@ class List {
         let before = open + 1;
         const placed = this.items.map((item) => {
             const { start } = item;
-            const [end] = this.#ends(item, start);
+            const [end] = ends(this.chars, item, start);
             const next = blanks(this.chars, end);
             const comma = this.chars[next] === ',' ? next : undefined;
             before = comma === undefined ? end : comma + 1;
             return { start, comma, past: before };
         });
         return [placed, blanks(this.chars, before)];
-    }
-
-    /** The cut that writes `spelled` as a line of a block sequence. */
-    #withALine(index: number, spelled: string): readonly Cut[] {
-        const { chars } = this;
-        const placed = this.#inLines();
-        const [first] = placed;
-        if (first === undefined) {
-            return [];
-        }
-        const deep = column(chars, first.start);
-        const margin = ' '.repeat(deep);
-        const end = lineEnd(chars);
-        const before = placed[index - 1];
-        if (before !== undefined) {
-            const past = pastComments(chars, afterLine(chars, before.tail), deep);
-            const [from, to, lead] = opening(chars, past);
-            return [[from, to, `${lead}${margin}- ${spelled}${end}`]];
-        }
-        const line = first.start - deep;
-        if (isSpaces(chars.slice(line, first.start))) {
-            const at = above(chars, line);
-            return [[at, at, `${margin}- ${spelled}${end}`]];
-        }
-        return [[first.start, first.start, `- ${spelled}${end}${margin}`]];
     }
 
     /**
@@ -549,6 +568,32 @@ class List {
     }
 }
 
+/**
+ * Where `item` ends, which starts no earlier than `least`, and where the blank lines after it do: a
+ * value written as nothing ends past the `:` before it.
+ */
+function ends(chars: readonly string[], item: Value, least: number): Reach {
+    const [last, tail] = item.reach;
+    const stop = Math.max(last, least);
+    const next = blanks(chars, stop);
+    const end = chars[next] === ':' ? next + 1 : stop;
+    return [end, Math.max(tail, end)];
+}
+
+/** The value at `path` of `chars`, which hold `whole`. @throws {YamlError} where it names none */
+function valueAt(chars: readonly string[], whole: Value, path: readonly string[]): Value {
+    let value = whole;
+    // The document's own value is the first the text holds.
+    for (const step of ['0', ...path]) {
+        const next = stepIn(value, step);
+        if (typeof next === 'string') {
+            throw refusal(next, chars, value.start);
+        }
+        value = next;
+    }
+    return value;
+}
+
 /** The value `step` names in `value`, or why it names none. */
 function stepIn(value: Value, step: string): Value | 'no_path' | 'mismatch' | 'shared' {
     const { kind, anchor, held } = value;
@@ -602,10 +647,21 @@ function endsLine(chars: readonly string[], at: number): boolean {
 
 /** `at`, where a line starts, moved past the lines from there on that hold a comment, deeper than `deep`. */
 function pastComments(chars: readonly string[], at: number, deep: number): number {
-    const deeper = ' '.repeat(deep + 1);
-    const comments = new RegExp(String.raw`^(?:${deeper}[ \t]*#[^\r\n]*(?:\r\n?|\n|$))+`);
-    const [found = ''] = comments.exec(chars.slice(at).join('')) ?? [];
-    return at + Array.from(found).length;
+    let past = at;
+    for (;;) {
+        let first = past;
+        while (chars[first] === ' ') {
+            first++;
+        }
+        const margin = first - past;
+        while (chars[first] === ' ' || chars[first] === '\t') {
+            first++;
+        }
+        if (margin <= deep || chars[first] !== '#') {
+            return past;
+        }
+        past = afterLine(chars, first);
+    }
 }
 
 /** `at`, where a line starts, moved up over the lines right above it that hold a comment alone. */

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pickle
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from lunarlight_testing import raising
 
 TOKEN = "hunter2-token"
 URL = f"https://user:pass@collector.example:4318/v1/traces?token={TOKEN}"
+AT = datetime(2027, 1, 15, 8, tzinfo=UTC)
 HIDDEN = (TOKEN, "user", "pass", "4318", "/v1/traces")
 
 
@@ -30,7 +32,7 @@ def test_an_endpoint_and_its_export_show_the_host_alone() -> None:
     endpoint = Endpoint.json(URL).header("authorization", Secret(f"Bearer {TOKEN}"))
     assert endpoint.host == "collector.example"
     assert repr(endpoint) == "Endpoint(json, collector.example)"
-    tracer = Tracer("notes", endpoint, Redactor(), clock=lambda: 1000.0)
+    tracer = Tracer("notes", endpoint, Redactor(), clock=lambda: AT)
     span = tracer.begin("work")
     assert span is not None
     span.end()
@@ -61,7 +63,7 @@ def test_an_export_hands_its_secrets_over_as_they_were_bound() -> None:
     hosts = Bound(["collector.example", "cdn.example"]).over_plain()
     key = Secret(f"Bearer {TOKEN}", "COLLECTOR_KEY").bound_to(hosts)
     endpoint = Endpoint.json(url).header("authorization", key)
-    tracer = Tracer("notes", endpoint, Redactor(), clock=lambda: 1000.0)
+    tracer = Tracer("notes", endpoint, Redactor(), clock=lambda: AT)
     span = tracer.begin("work")
     assert span is not None
     span.end()
@@ -74,6 +76,15 @@ def test_an_export_hands_its_secrets_over_as_they_were_bound() -> None:
         assert handed.name == given.name
         assert handed.bound == given.bound
         assert handed.misdirected("evil.example", True) is not None
+
+
+def test_what_a_collector_answers_is_shown_by_its_status_and_length() -> None:
+    sent = Sent(401, [("set-cookie", TOKEN)], f"no {TOKEN}".encode())
+    assert (repr(sent), str(sent), f"{[sent]}") == (
+        "Sent(401, 16 bytes)",
+        "Sent(401, 16 bytes)",
+        "[Sent(401, 16 bytes)]",
+    )
 
 
 def test_a_collector_s_header_is_a_secret() -> None:
@@ -95,7 +106,7 @@ def test_no_traceback_of_a_refused_endpoint_shows_its_address_or_a_header() -> N
 def test_a_span_is_named_by_a_text_that_holds_half_of_a_character() -> None:
     # A path that is no UTF-8 holds one, and Python's own error of it would
     # carry the name before any redactor read it.
-    tracer = Tracer("notes", Endpoint.json(URL), Redactor(), clock=lambda: 1000.0)
+    tracer = Tracer("notes", Endpoint.json(URL), Redactor(), clock=lambda: AT)
     span = tracer.begin("work")
     assert span is not None
     span.name("GET /\udcff")

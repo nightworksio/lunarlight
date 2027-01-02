@@ -5,6 +5,8 @@
     "text": "+++\nlist = [1, 2.]\n+++\nBody\n"
   },
   "expect": {
-    "error": "front_matter"
+    "error": "front_matter",
+    "at": 15,
+    "line": 2
   }
 }

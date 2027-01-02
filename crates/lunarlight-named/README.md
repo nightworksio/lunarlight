@@ -1,8 +1,9 @@
 # lunarlight-named
 
 Layer 0, base: a closed set of values, each written as one name and
-found again by it, the known name a misspelt one most likely meant, and
-a name split into its words and written in a case.
+found again by it, the known name a misspelt one most likely meant, a
+name split into its words and written in a case, and a name held to an
+alphabet and a bound.
 
 A format, a language, a casing, a forge: a component lists the values
 it knows as an enum, writes each as one name, the same in every language
@@ -45,6 +46,28 @@ assert_eq!(Shape::named("Square"), None);
 keeps what it had and gains only `named` and `nearest`: nothing has to
 bring a trait into scope to call them.
 
+A set whose values hold nothing is written whole by `set!`: each
+value with its name beside it, and `ALL`, `name`, `named` and `nearest`
+from them, so that a value added is in `ALL` and has a name, and no
+test has to find one left out.
+
+```rust
+lunarlight_named::set! {
+    /// A shape.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Shape {
+        /// A circle.
+        Round = "round",
+        /// Four sides alike.
+        Square = "square",
+    }
+}
+
+assert_eq!(Shape::ALL, [Shape::Round, Shape::Square]);
+assert_eq!(Shape::Square.name(), "square");
+assert_eq!(Shape::named("round"), Some(Shape::Round));
+```
+
 A name nobody knows is refused best with the name that was meant:
 `nearest` finds it among any known names, within a `Budget` of
 edits, and `Set::nearest` among a set's.
@@ -79,6 +102,21 @@ use lunarlight_named::{Casing, words};
 assert_eq!(words("XMLHttpRequest"), ["XML", "Http", "Request"]);
 assert_eq!(Casing::Snake.of("HTTPServer"), "http_server");
 assert_eq!(Casing::Pascal.of("user_id"), "UserId");
+```
+
+A name a component keeps, a queue's or a workflow's, is held to the
+bytes every host takes: `held` asks whether a text is one, not empty,
+no longer than a bound, and each byte one an alphabet takes at its
+place, and says why not as a `HeldKind`, and where. So every
+component refuses such a name for the same reasons, by the same words.
+
+```rust
+use lunarlight_named::{HeldKind, held};
+
+let lower = |_: usize, byte: u8| byte.is_ascii_lowercase();
+assert_eq!(held("mail", 63, lower), Ok(()));
+assert_eq!(held("Mail", 63, lower), Err((HeldKind::Character, 0)));
+assert_eq!(HeldKind::TooLong.name(), "too_long");
 ```
 
 The answers are in `vectors/named/`, for every implementation that

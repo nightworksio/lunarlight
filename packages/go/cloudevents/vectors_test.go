@@ -1,6 +1,7 @@
 package cloudevents_test
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -82,7 +83,7 @@ func event(given map[string]any) (cloudevents.Event, error) {
 	id, _ := vectors.Text(given["id"])
 	source, _ := vectors.Text(given["source"])
 	eventType, _ := vectors.Text(given["type"])
-	return cloudevents.New(id, source, eventType, said...)
+	return cloudevents.New(context.Background(), id, source, eventType, said...)
 }
 
 // written is event as a vector writes it.
@@ -119,6 +120,32 @@ func all(events []cloudevents.Event) []any {
 	return each
 }
 
+// told is refused as a vector writes it.
+func told(refused *cloudevents.Error) map[string]any {
+	said := map[string]any{"error": refused.Kind()}
+	if refused.Attribute != "" {
+		said["attribute"] = refused.Attribute
+	}
+	if refused.Event >= 0 {
+		said["event"] = refused.Event
+	}
+	return said
+}
+
+// each is what is answered for each event of a batch, as a vector writes it.
+func each(document []byte, given map[string]any) (any, error) {
+	judged, err := cloudevents.ReadEachOfBatch(context.Background(), document, limits(given))
+	answered := make([]any, 0, len(judged))
+	for _, one := range judged {
+		if one.Refused != nil {
+			answered = append(answered, told(one.Refused))
+			continue
+		}
+		answered = append(answered, map[string]any{"ok": written(one.Event)})
+	}
+	return answered, err
+}
+
 // read is what the message given carries.
 func read(given map[string]any, body []byte) (any, error) {
 	header := http.Header{}
@@ -130,7 +157,7 @@ func read(given map[string]any, body []byte) (any, error) {
 		}
 		header[pair[0]] = append(header[pair[0]], pair[1])
 	}
-	received, err := cloudevents.Read(header, body, limits(given))
+	received, err := cloudevents.Read(context.Background(), header, body, limits(given))
 	if err != nil {
 		return nil, err
 	}
@@ -153,11 +180,11 @@ func sent(given map[string]any) (any, error) {
 	var err error
 	switch mode := given["mode"]; {
 	case mode == "batched":
-		message, err = cloudevents.Batched(events)
+		message, err = cloudevents.Batched(context.Background(), events)
 	case mode == "binary" && len(events) == 1:
-		message, err = cloudevents.Binary(events[0])
+		message, err = cloudevents.Binary(context.Background(), events[0])
 	case mode == "structured" && len(events) == 1:
-		message, err = cloudevents.Structured(events[0])
+		message, err = cloudevents.Structured(context.Background(), events[0])
 	default:
 		err = fmt.Errorf("no message %v of %d events", mode, len(events))
 	}
@@ -221,17 +248,19 @@ func answer(name string, given map[string]any) (any, error) {
 	document, _ := vectors.Body(given, "document")
 	switch {
 	case strings.HasPrefix(name, "json/read/"):
-		event, err := cloudevents.ReadJSON(document, limits(given))
+		event, err := cloudevents.ReadJSON(context.Background(), document, limits(given))
 		return written(event), err
 	case strings.HasPrefix(name, "json/batch/"):
-		events, err := cloudevents.ReadBatch(document, limits(given))
+		events, err := cloudevents.ReadBatch(context.Background(), document, limits(given))
 		return all(events), err
+	case strings.HasPrefix(name, "json/each/"):
+		return each(document, given)
 	case strings.HasPrefix(name, "json/write/"):
 		made, err := event(vectors.Object(given["event"]))
 		if err != nil {
 			return nil, err
 		}
-		text, err := cloudevents.WriteJSON(made)
+		text, err := cloudevents.WriteJSON(context.Background(), made)
 		return string(text), err
 	case strings.HasPrefix(name, "http/read/"):
 		body, ok := vectors.Body(given, "body")
@@ -255,18 +284,11 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		var refused *cloudevents.Error
 		if errors.As(err, &refused) {
-			said := map[string]any{"error": refused.Kind()}
-			if refused.Attribute != "" {
-				said["attribute"] = refused.Attribute
-			}
-			if refused.Event >= 0 {
-				said["event"] = refused.Event
-			}
-			return expected, said, nil
+			return expected, told(refused), nil
 		}
 		return expecting(expected), map[string]any{"ok": answered}, err
 	})
-	if ran != 176 {
-		t.Errorf("%d vectors were answered, and there are 176", ran)
+	if ran != 190 {
+		t.Errorf("%d vectors were answered, and there are 190", ran)
 	}
 }

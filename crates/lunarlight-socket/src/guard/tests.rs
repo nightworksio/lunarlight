@@ -14,17 +14,20 @@ struct Kept {
 }
 
 impl Stream for Kept {
-    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
+    fn read(
+        &mut self,
+        buffer: &mut [u8],
+    ) -> impl Future<Output = Result<usize, SocketError>> + Send {
         self.asked.push(format!("read {}", buffer.len()));
         ready(Ok(0))
     }
 
-    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("C: {}", text.expose().as_str()));
         ready(Ok(()))
     }
 
-    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.secured = true;
         self.asked.push("TLS".to_owned());
         ready(Ok(()))
@@ -41,7 +44,7 @@ impl Stream for Kept {
 }
 
 impl WebSocket for Kept {
-    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("T: {}", text.expose().as_str()));
         ready(Ok(()))
     }
@@ -49,17 +52,17 @@ impl WebSocket for Kept {
     fn send_binary(
         &mut self,
         bytes: Vec<u8>,
-    ) -> impl Future<Output = Result<(), HttpError>> + Send {
+    ) -> impl Future<Output = Result<(), SocketError>> + Send {
         self.asked.push(format!("B: {}", bytes.len()));
         ready(Ok(()))
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         self.asked.push("receive".to_owned());
         ready(Ok(Received::Heard))
     }
 
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
         self.asked.push("ping".to_owned());
         ready(Ok(true))
     }
@@ -88,7 +91,7 @@ fn a_stream_writes_a_secret_only_once_it_is_secured() {
     now(guarded.write(SecretText::plain("EHLO me"))).unwrap();
     let refused = now(guarded.write(login())).unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "mail.example:587");
+    assert_eq!(refused.place(), "mail.example:587");
     assert_eq!(
         refused.reason(),
         "the connection is not secured yet, so no secret is written over it"
@@ -131,7 +134,7 @@ fn a_socket_sends_a_secret_over_wss_alone_unless_cleartext_is_allowed() {
     now(guarded.send(SecretText::plain("{}"))).unwrap();
     let refused = now(guarded.send(identify())).unwrap_err();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "ws://gateway.example/");
+    assert_eq!(refused.place(), "ws://gateway.example/");
     now(guarded.send_binary(vec![1, 2])).unwrap();
     assert_eq!(now(guarded.receive()), Ok(Received::Heard));
     assert_eq!(now(guarded.ping()), Ok(true));

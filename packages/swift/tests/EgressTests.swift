@@ -6,12 +6,13 @@ import XCTest
 
 /// `vectors/egress`, answered by the module: where a connection may be made.
 final class EgressTests: XCTestCase {
-    /// The kinds a host that dials for itself asks: a tunnel's proxy is the
-    /// crate's alone.
+    /// The kinds a host that dials for itself asks, and every one read: a
+    /// proxy's URL and a list of pins are marked as the bridge's to pass
+    /// over, and a tunnel and a request as the crate's alone.
     private static let kinds: Set<String> = ["dial", "handshake", "ranges"]
 
     func testEveryDialHandshakeAndRangeIsAnsweredAsItExpects() async throws {
-        let vectors = try Vectors.read("egress").filter { EgressTests.kinds.contains($0.kind) }
+        let vectors = try Vectors.read("egress")
         XCTAssertEqual(Set(vectors.map(\.kind)), EgressTests.kinds)
         await answerEvery(
             vectors,

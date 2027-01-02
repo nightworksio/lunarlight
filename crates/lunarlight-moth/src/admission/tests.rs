@@ -320,3 +320,14 @@ fn a_held_connection_s_route_answers_once_its_check_lets_the_admitted_request_in
     );
     assert_eq!(asked("ada", "/elsewhere").status(), StatusCode::NOT_FOUND);
 }
+
+#[test]
+fn an_application_says_which_admissions_it_holds() {
+    let app = App::new(());
+    assert!(!app.admits::<After>());
+    let app = app.admitting(After);
+    assert!(app.admits::<After>());
+    assert!(!app.admits::<Named>());
+}
+
+mod grouped;

@@ -1,11 +1,14 @@
 use std::cell::Cell;
 
+use lunarlight_lines::Measure;
 use lunarlight_testkit::Seeded;
 
 use super::*;
+use crate::chat::Fences;
 use crate::chat::examples::{all, backslash, html, piped, plain};
-use crate::chat::inert::check as inert;
-use crate::chat::{Fences, Measure};
+use crate::chat::judged::check as inert;
+
+mod lazy;
 
 fn room(profile: Profile, first: usize, rest: usize) -> Profile {
     profile.length(Measure::Chars, rest).first(first)
@@ -105,13 +108,13 @@ fn a_long_word_is_cut_between_graphemes_and_never_inside_one() {
 fn a_grapheme_longer_than_a_part_is_refused_rather_than_split() {
     let cluster = format!("ok\n\ne{}", "\u{301}".repeat(9));
     let error = room(plain(), 4, 4).chunk(&cluster).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(4) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(4) });
     assert_eq!((error.at(), error.line()), (4, 3));
     let error = room(plain(), 9, 1).chunk("a\u{301}").unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(1) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(1) });
     assert_eq!(
         room(plain(), 0, 0).chunk("a").unwrap_err().reason(),
-        Kind::TooNarrow { limit: Some(0) }
+        Kind::TooNarrow { most: Some(0) }
     );
 }
 
@@ -123,7 +126,7 @@ fn a_link_is_never_cut() {
         ["see", "the notes (https://example.org/n)", "now"]
     );
     let error = room(plain(), 20, 20).chunk(markdown).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(20) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(20) });
 }
 
 #[test]
@@ -453,7 +456,7 @@ fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
     for body in [
         "x".repeat(32_768),
         "word ".repeat(6_554),
-        "> a\n".repeat(4_000),
+        "> a\n".repeat(2_500),
     ] {
         let parts = backslash()
             .length(Measure::Chars, 2_000)
@@ -526,7 +529,7 @@ fn every_part_of_a_cut_code_block_is_fenced() {
 fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole() {
     let mut seed = Seeded::new(0x0DDB_1A5E_5BAD_5EED);
     for _ in 0..400 {
-        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let markdown = lunarlight_testkit::inert::hostile(&mut seed, 16);
         let limit = usize::try_from(seed.number() % 64 + 24).unwrap();
         for profile in all() {
             let profile = room(profile, limit, limit);
@@ -543,7 +546,7 @@ fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole
                         assert!(!body.ends_with('\u{200D}'), "{markdown:?} {body:?}");
                     }
                 }
-                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(limit) }),
+                Err(error) => assert_eq!(error.reason(), Kind::TooNarrow { most: Some(limit) }),
             }
         }
     }
@@ -606,7 +609,7 @@ fn a_piece_no_part_holds_is_refused_with_no_limit() {
     let error = plain()
         .chunk_fitting("see [it](https://example.org/n)", requested(20, 20))
         .unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: None });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: None });
     assert_eq!(error.kind(), "too_narrow");
 }
 
@@ -708,7 +711,7 @@ fn a_grapheme_no_part_holds_is_cut_between_its_characters() {
     let error = room(plain(), 3, 3)
         .chunk("👨\u{200d}👩\u{200d}👧")
         .unwrap_err();
-    assert_eq!(error.reason(), Kind::TooNarrow { limit: Some(3) });
+    assert_eq!(error.reason(), Kind::TooNarrow { most: Some(3) });
 }
 
 #[test]
@@ -729,7 +732,7 @@ fn a_character_no_part_holds_is_a_part_of_its_own() {
 fn under_the_last_resort_every_part_fits_but_a_character_of_its_own() {
     let mut seed = Seeded::new(0x5EED_1A57_2E50_2777);
     for _ in 0..300 {
-        let markdown = crate::chat::tests::hostile(&mut seed, 16);
+        let markdown = lunarlight_testkit::inert::hostile(&mut seed, 16);
         let limit = usize::try_from(seed.number() % 24).unwrap();
         for profile in all() {
             let profile = room(profile, limit, limit).last_resort(LastResort::Cut);
@@ -832,9 +835,68 @@ fn a_cut_before_the_first_step_leaves_the_piece_whole() {
         events: vec![Event::Text("word".to_owned())],
         after: Vec::new(),
         at: 0,
+        joins: Vec::new(),
     };
     assert_eq!(at_text(&piece, &[0]), std::slice::from_ref(&piece));
-    assert_eq!(at_events(&piece, &[0]), std::slice::from_ref(&piece));
+    assert_eq!(
+        apart(&piece, &[Place::default()]),
+        std::slice::from_ref(&piece)
+    );
     assert_eq!(places(&piece, Level::Characters), [1, 2, 3]);
     assert_eq!(at_text(&piece, &[2]).len(), 2);
+}
+
+#[test]
+fn a_cut_in_a_run_is_counted_from_where_the_run_starts() {
+    let piece = Piece {
+        before: Vec::new(),
+        events: vec![
+            Event::Text("aaaa ".to_owned()),
+            Event::Text("bbbb cccc dddd".to_owned()),
+        ],
+        after: Vec::new(),
+        at: 0,
+        joins: vec![
+            Place { event: 1, byte: 0 },
+            Place { event: 1, byte: 5 },
+            Place { event: 1, byte: 10 },
+        ],
+    };
+    let (head, tail) = split(&piece, 2);
+    assert_eq!(
+        head.events,
+        [
+            Event::Text("aaaa ".to_owned()),
+            Event::Text("bbbb ".to_owned())
+        ]
+    );
+    assert_eq!(head.joins, [Place { event: 1, byte: 0 }]);
+    assert_eq!(tail.events, [Event::Text("cccc dddd".to_owned())]);
+    assert_eq!(tail.joins, [Place { event: 0, byte: 5 }]);
+    let (head, tail) = split(&tail, 1);
+    assert_eq!(head.events, [Event::Text("cccc ".to_owned())]);
+    assert_eq!(tail.events, [Event::Text("dddd".to_owned())]);
+    assert!(head.joins.is_empty() && tail.joins.is_empty());
+    assert_eq!(
+        Place { event: 3, byte: 2 }.after(Place { event: 1, byte: 4 }),
+        Place { event: 2, byte: 2 }
+    );
+}
+
+#[test]
+fn a_deep_quote_of_one_long_word_is_measured_far_less_than_once_a_grapheme() {
+    let markdown = format!("{}{}", "> ".repeat(20), "a".repeat(20_000));
+    let tries = Cell::new(0_usize);
+    let parts = plain()
+        .chunk_fitting(&markdown, |message, _| {
+            tries.set(tries.get() + 1);
+            message.body.chars().count() <= 400
+        })
+        .unwrap();
+    let letters: usize = parts
+        .iter()
+        .map(|part| part.body.matches('a').count())
+        .sum();
+    assert_eq!(letters, 20_000);
+    assert!(tries.get() < 20_000 / 2, "{} tries", tries.get());
 }

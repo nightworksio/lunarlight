@@ -1,0 +1,17 @@
+{
+  "component": "contract",
+  "case": "read/a-document-as-long-as-is-read",
+  "input": {
+    "document": "{\"openapi\": \"3.1.0\", \"paths\": {}}",
+    "bytes": 33
+  },
+  "expect": {
+    "ok": {
+      "operations": [],
+      "types": [],
+      "carrier": null,
+      "skipped": [],
+      "refused": null
+    }
+  }
+}

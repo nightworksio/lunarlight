@@ -34,7 +34,7 @@ declare -A systems=(
   [35]="x86_64-35_r09.zip c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e"
 )
 # The components whose vectors the packages answer, as the runner reads them.
-components=(cassette cloudevents doctor egress hls http locale messageformat problem redact schedule secret statement trace webhook)
+components=(cassette cloudevents doctor egress hls http locale messageformat openid problem redact schedule secret statement trace webhook)
 # A runtime compiles what has run for a while, and one that compiles it wrong
 # answers the first round right, so there are many.
 rounds=8
@@ -66,7 +66,8 @@ trap ended EXIT
 # <url> <SHA-256> <directory it is unpacked into>
 fetched() {
   local url="$1" hash="$2" unpacked="$3" archive="${work}/archive.zip"
-  curl --fail --silent --show-error --location --retry 3 --output "$archive" "$url"
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 \
+    --retry-all-errors --output "$archive" "$url"
   echo "$hash  $archive" | sha256sum --check --quiet
   mkdir -p "$unpacked"
   unzip -q "$archive" -d "$unpacked"

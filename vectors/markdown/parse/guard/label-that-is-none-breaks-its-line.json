@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/label-that-is-none-breaks-its-line",
+  "input": {
+    "text": "[x][a  \nb]\n\n[c]: u\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..19",
+        "  paragraph 0..10",
+        "    text 0..5",
+        "    break 5..8",
+        "    text 8..10",
+        "  definition 12..18"
+      ]
+    }
+  }
+}

@@ -40,8 +40,8 @@ fn the_same_problem_is_said_once_with_its_count_in_the_order_first_seen() {
             ("ACME_E0001", "b", 1),
         ]
     );
-    let said: Vec<_> = folded.iter().map(Repeated::said).collect();
-    assert_eq!(said, [Some("this happened 3 times".to_owned()), None, None]);
+    let said: Vec<_> = folded.iter().map(Repeated::times_said).collect();
+    assert_eq!(said, [Some(messages::folded_times(3_usize)), None, None]);
 }
 
 #[test]

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-within-a-string-is-read-by-its-quotes",
+  "input": {
+    "text": "\"run\": \"x --password-stdin <<<\\\"ab zqx\\\" end\""
+  },
+  "expect": {
+    "ok": {
+      "text": "\"run\": \"x --password-stdin <<<[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

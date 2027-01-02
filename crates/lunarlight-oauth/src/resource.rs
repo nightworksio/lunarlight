@@ -1,12 +1,12 @@
 //! What an API says of itself, so that a client learns which servers issue
 //! its tokens: OAuth 2.0 Protected Resource Metadata (RFC 9728).
 
+use lunarlight_http::authorization::is_scope;
 use lunarlight_http::{Plain, Request, Response};
 use lunarlight_json::New;
 
 use crate::address::{Tail, parted, secure};
 use crate::answer::{self, member, strings, text};
-use crate::bearer::is_scope;
 use crate::discovery::WellKnown;
 use crate::error::{Error, Reason};
 
@@ -219,8 +219,8 @@ impl ProtectedResource {
     ///
     /// # Errors
     ///
-    /// [`Reason::Busy`], [`Reason::Refused`] and [`Reason::TooLarge`] as
-    /// [`Token::read`](crate::Token::read) answers them;
+    /// [`Reason::RateLimited`], [`Reason::Busy`], [`Reason::Refused`] and
+    /// [`Reason::TooLarge`] as [`Token::read`](crate::Token::read) answers them;
     /// [`Reason::Malformed`] where it is not one JSON object, each member
     /// once, of the types RFC 9728 gives them; [`Reason::Resource`] where
     /// it names no API or another; and [`Reason::Url`] where an

@@ -5,7 +5,7 @@ use std::time::Duration;
 use lunarlight_encoding::encode_base64;
 use lunarlight_http::UnansweredKind;
 use lunarlight_socket::WebSocket;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 use serde_json::{Value as Json, json};
 
 use super::*;
@@ -14,8 +14,8 @@ use crate::wire::Protocol;
 
 const ENDPOINT: &str = "ws://127.0.0.1:9222/session?id=guid-1";
 
-fn broken(kind: UnansweredKind) -> HttpError {
-    HttpError::new(kind, &SecretText::plain(ENDPOINT), "gone")
+fn broken(kind: UnansweredKind) -> SocketError {
+    SocketError::new(kind, &SecretText::plain(ENDPOINT), "gone")
 }
 
 /// What the other side of a socket did and was told, shared with the test.
@@ -45,7 +45,7 @@ struct Browser {
     instead: Option<(&'static str, Result<Received, UnansweredKind>)>,
     /// The clock of a browser that is never silent: with nothing to answer,
     /// it gives a sign of life each ten seconds.
-    talks: Option<FakeClock>,
+    talks: Option<StoppedClock>,
 }
 
 impl Browser {
@@ -78,10 +78,10 @@ impl WebSockets for Browser {
     fn open(
         &self,
         handshake: Handshake,
-    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, HttpError>> + Send {
+    ) -> impl Future<Output = Result<Box<dyn DynWebSocket>, SocketError>> + Send {
         assert_eq!(handshake.url.expose().as_str(), ENDPOINT);
         self.told(|told| told.opened.push((handshake.most, handshake.cleartext)));
-        let opened: Result<Box<dyn DynWebSocket>, HttpError> = if self.shut {
+        let opened: Result<Box<dyn DynWebSocket>, SocketError> = if self.shut {
             Err(broken(UnansweredKind::Unconnected))
         } else {
             Ok(Box::new(self.clone()))
@@ -91,7 +91,7 @@ impl WebSockets for Browser {
 }
 
 impl WebSocket for Browser {
-    fn send(&mut self, frame: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send(&mut self, frame: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         let sent: Json = serde_json::from_str(frame.expose().as_str()).unwrap();
         let method = sent["method"].as_str().unwrap().to_owned();
         let answer = match &self.instead {
@@ -114,11 +114,11 @@ impl WebSocket for Browser {
         })
     }
 
-    fn send_binary(&mut self, _: Vec<u8>) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn send_binary(&mut self, _: Vec<u8>) -> impl Future<Output = Result<(), SocketError>> + Send {
         ready(Err(broken(UnansweredKind::Unsendable)))
     }
 
-    fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send {
+    fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send {
         let next = self.told(|told| told.receives.pop_front()).or_else(|| {
             self.talks.as_ref()?.advance(Duration::from_secs(10));
             Some(Ok(Received::Heard))
@@ -131,7 +131,7 @@ impl WebSocket for Browser {
         }
     }
 
-    fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send {
+    fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send {
         ready(Ok(false))
     }
 
@@ -150,7 +150,7 @@ fn run(browser: &Browser, urls: &[&str]) -> (Vec<String>, i64, Option<Unanswered
 /// The same, of `plan`.
 fn run_by(browser: &Browser, plan: Plan) -> (Vec<String>, i64, Option<UnansweredKind>) {
     let clock = browser.talks.clone().unwrap_or_default();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let many = plan.urls().len() > 1;
     let shots = Shots::new(plan, Protocol::Bidi);
     let mut driven = Driven::new(shots, ENDPOINT, browser, &clock, &timer);
@@ -174,7 +174,7 @@ fn run_by(browser: &Browser, plan: Plan) -> (Vec<String>, i64, Option<Unanswered
         });
     }
     assert_eq!(timer.ran(driven.next()).unwrap(), None, "it stays over");
-    let lost = driven.lost().map(HttpError::unanswered);
+    let lost = driven.lost().map(SocketError::unanswered);
     (events, clock.now().as_millisecond(), lost)
 }
 
@@ -235,7 +235,7 @@ fn a_page_that_never_loads_fails_when_its_time_comes_and_the_run_goes_on() {
 #[test]
 fn a_browser_that_never_stops_talking_does_not_hold_a_page_s_time_off() {
     let browser = Browser {
-        talks: Some(FakeClock::default()),
+        talks: Some(StoppedClock::default()),
         ..Browser::default()
     };
     let (events, ended, lost) = run(&browser, &["https://slow.example/"]);

@@ -3,20 +3,24 @@
 use std::fmt;
 use std::future::ready;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use lunarlight_egress::outward::literal;
-use lunarlight_egress::{Outward, Policy, Proxy, as_judged};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_egress::{Failed, Outward, Policy, Proxy, Timeout, as_judged};
+use lunarlight_http::{
+    BodyPieces, Headers, Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp,
+    UnansweredKind,
+};
 use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::HeaderValue;
 use rustls::ClientConfig;
+use tokio::time::Instant;
 
-use crate::error::{Failure, failure, unmade};
+use crate::error::{failure, unmade};
 use crate::tls;
 use crate::tunnel::Tunnels;
 
@@ -34,12 +38,17 @@ use crate::tunnel::Tunnels;
 /// judged. A proxy it reaches in the clear is the one `native` read, at
 /// the host and the port it read, told who asks in the words it wrote.
 ///
-/// A request held to addresses gets a client of its own. What a name stands
-/// for is a setting of a client, and so is the pool of open connections, in
-/// which one to an address this request may not reach could be waiting. So
-/// is how long a connection may take to open, which is the request's own
-/// `connect` where it carries one, what the lookup of its name left of the
-/// policy's, and never more than the policy's. The answer is held to the
+/// A request held to addresses is sent with a client of those addresses.
+/// What a name stands for is a setting of a client, and so is the pool of
+/// open connections, so a client whose resolver answers with the addresses
+/// a request is held to, and no others, holds no connection to an address
+/// that request may not reach. So is how long a connection may take to
+/// open, which is the request's own `connect` where it carries one, what
+/// the lookup of its name left of the policy's, and never more than the
+/// policy's; a shorter one is rounded down to its step, as below. The last
+/// 16 such clients are kept, each by its set of addresses and its
+/// step, so the requests a crawl or a sender makes to one host keep their
+/// connections, and none opens one it may not. The answer is held to the
 /// policy's idle and total alone.
 ///
 /// A request held to no address is sent with the one client whose
@@ -67,16 +76,84 @@ pub struct ReqwestHttp {
     cleartext: Vec<reqwest::Proxy>,
     unheld: reqwest::Client,
     /// The clients of the requests held to no address whose `connect` is
-    /// shorter than the policy's, each by that `connect`, the one used last
-    /// at the end. Shared by every clone, as the kept client's connections
-    /// are.
-    shorter: Arc<Mutex<Vec<(Duration, reqwest::Client)>>>,
+    /// shorter than the policy's, each by the step of that `connect`.
+    shorter: Arc<Kept<Duration>>,
+    /// The clients of the requests held to addresses, each by its set of
+    /// addresses, in order, and its step of `connect`.
+    held: Arc<Kept<(Vec<IpAddr>, Duration)>>,
 }
 
 /// How many clients of a shorter `connect` are kept: enough for the few
 /// times a caller asks for, and few enough that a caller asking a new time
 /// each time holds no more than these.
 const SHORTER: usize = 4;
+
+/// How many clients of requests held to addresses are kept: enough for the
+/// hosts a crawl or a sender sends to at once, and few enough that one
+/// that sends to a new host each time holds no more pools than these.
+pub(crate) const HELD: usize = 16;
+
+/// Clients kept by what they were built for, at most `most` of them, the
+/// one used last at the end. Shared by every clone of the adapter, as the
+/// kept client's connections are.
+pub(crate) struct Kept<K> {
+    most: usize,
+    clients: Mutex<Vec<(K, reqwest::Client)>>,
+}
+
+impl<K: PartialEq> Kept<K> {
+    /// None yet, and at most `most`.
+    const fn new(most: usize) -> Self {
+        Self {
+            most,
+            clients: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The clients kept, held while the guard is.
+    fn clients(&self) -> MutexGuard<'_, Vec<(K, reqwest::Client)>> {
+        self.clients.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The client kept for `key`, now the one used last, or the one `make`
+    /// builds, kept as [`keep`](Self::keep) keeps it. The client is built
+    /// with the lock let go of.
+    fn or_made(
+        &self,
+        key: K,
+        make: impl FnOnce() -> reqwest::Result<reqwest::Client>,
+    ) -> reqwest::Result<reqwest::Client> {
+        let found = used(&mut self.clients(), &key);
+        if let Some(client) = found {
+            return Ok(client);
+        }
+        Ok(self.keep(key, make()?))
+    }
+
+    /// `made`, kept for `key` in place of the client used longest ago; or
+    /// the one another call kept for `key` while `made` was built, which
+    /// is taken instead.
+    pub(crate) fn keep(&self, key: K, made: reqwest::Client) -> reqwest::Client {
+        let mut kept = self.clients();
+        if let Some(client) = used(&mut kept, &key) {
+            return client;
+        }
+        if kept.len() >= self.most {
+            kept.remove(0);
+        }
+        kept.push((key, made.clone()));
+        made
+    }
+
+    /// What each client kept was built for, the one used last at the end.
+    #[cfg(test)]
+    pub(crate) fn keys(&self) -> Vec<K>
+    where
+        K: Clone,
+    {
+        self.clients().iter().map(|(key, _)| key.clone()).collect()
+    }
+}
 
 impl ReqwestHttp {
     /// A client that connects as `policy` says, its proxy taken from the
@@ -126,7 +203,8 @@ impl ReqwestHttp {
             proxies,
             tunnels,
             cleartext,
-            shorter: Arc::default(),
+            shorter: Arc::new(Kept::new(SHORTER)),
+            held: Arc::new(Kept::new(HELD)),
         })
     }
 
@@ -145,40 +223,47 @@ impl ReqwestHttp {
             return Ok(self.unheld.clone());
         }
         let connect = step(connect);
-        let found = used(&mut self.shorter_clients(), connect);
-        if let Some(client) = found {
-            return Ok(client);
-        }
-        let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
-        let made = cleartext_proxied(builder, &self.cleartext).build()?;
-        Ok(self.keep(connect, made))
+        self.shorter.or_made(connect, || {
+            let builder = builder(&self.policy, &self.tls).connect_timeout(connect);
+            cleartext_proxied(builder, &self.cleartext).build()
+        })
     }
 
-    /// `made`, kept for `connect` in place of the client used longest ago;
-    /// or the one another call kept for that time while `made` was built.
-    fn keep(&self, connect: Duration, made: reqwest::Client) -> reqwest::Client {
-        let mut kept = self.shorter_clients();
-        if let Some(client) = used(&mut kept, connect) {
-            return client;
-        }
-        if kept.len() >= SHORTER {
-            kept.remove(0);
-        }
-        kept.push((connect, made.clone()));
-        made
-    }
-
-    /// The clients of a shorter `connect` kept, held while the guard is.
-    fn shorter_clients(&self) -> std::sync::MutexGuard<'_, Vec<(Duration, reqwest::Client)>> {
-        self.shorter.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The client of a request held to `addresses` that may take `connect`
+    /// to open its connection: the one kept for that set of addresses and
+    /// that step of `connect`, or one made and kept in place of the one used
+    /// longest ago. The set is in order, so the same addresses in another
+    /// order find the same client; a client made answers them in the order
+    /// its request was held to them.
+    fn held(&self, addresses: &[IpAddr], connect: Duration) -> reqwest::Result<reqwest::Client> {
+        // Never longer than the policy's, and a shorter one rounded down to
+        // its step, as a request held to no address is.
+        let most = self.policy.connect.get();
+        let connect = if connect >= most { most } else { step(connect) };
+        let mut set = addresses.to_vec();
+        set.sort_unstable();
+        set.dedup();
+        self.held.or_made((set, connect), || {
+            builder(&self.policy, &self.tls)
+                .no_proxy()
+                .connect_timeout(connect)
+                .dns_resolver(Arc::new(Held(addresses.to_vec())))
+                .build()
+        })
     }
 
     /// The times of the clients of a shorter `connect` kept, the one used
     /// last at the end.
     #[cfg(test)]
     pub(crate) fn shorter_kept(&self) -> Vec<Duration> {
-        let kept = self.shorter_clients();
-        kept.iter().map(|(connect, _)| *connect).collect()
+        self.shorter.keys()
+    }
+
+    /// The sets of addresses and the times of the clients of requests held
+    /// to addresses kept, the one used last at the end.
+    #[cfg(test)]
+    pub(crate) fn held_kept(&self) -> Vec<(Vec<IpAddr>, Duration)> {
+        self.held.keys()
     }
 
     /// The client `request`, whose URL reads as `url`, is sent with, or why
@@ -214,11 +299,7 @@ impl ReqwestHttp {
         }
         // Never longer than the policy's, whoever wrote the request's.
         let connect = request.connect_within(self.policy.connect.get());
-        Ok(builder(&self.policy, &self.tls)
-            .no_proxy()
-            .connect_timeout(connect)
-            .dns_resolver(Arc::new(Held(addresses.clone())))
-            .build())
+        Ok(self.held(addresses, connect))
     }
 }
 
@@ -283,9 +364,9 @@ fn cleartext(proxies: &Proxies, via: &Proxied) -> Result<reqwest::Proxy, BuildEr
     Ok(proxy.custom_http_auth(told))
 }
 
-/// The client of `kept` for `connect`, now the one used last, where one is.
-fn used(kept: &mut Vec<(Duration, reqwest::Client)>, connect: Duration) -> Option<reqwest::Client> {
-    let at = kept.iter().position(|(held, _)| *held == connect)?;
+/// The client of `kept` for `key`, now the one used last, where one is.
+fn used<K: PartialEq>(kept: &mut Vec<(K, reqwest::Client)>, key: &K) -> Option<reqwest::Client> {
+    let at = kept.iter().position(|(held, _)| held == key)?;
     let used = kept.remove(at);
     let client = used.1.clone();
     kept.push(used);
@@ -309,11 +390,15 @@ fn step(connect: Duration) -> Duration {
     let Some(power) = millis.checked_ilog2() else {
         return Duration::ZERO;
     };
-    let doubling = 1_u64 << power;
+    // The power is below 64, so no bit is shifted out.
+    let doubling = 1_u64.wrapping_shl(power);
     // Below 4 ms a quarter of the doubling is less than one, and each
     // millisecond is a step.
     let quarter = (doubling / 4).max(1);
-    let steps = millis.saturating_sub(doubling) / quarter;
+    let steps = millis
+        .saturating_sub(doubling)
+        .checked_div(quarter)
+        .unwrap_or_default();
     Duration::from_millis(doubling.saturating_add(steps.saturating_mul(quarter)))
 }
 
@@ -360,8 +445,15 @@ impl Resolve for Held {
     }
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for ReqwestHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
+    }
+}
+
+impl StreamedHttp for ReqwestHttp {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
         if let Some(refused) = request.unsendable() {
             return Err(refused);
         }
@@ -372,28 +464,86 @@ impl Http for ReqwestHttp {
         let client = self
             .client(&request, &judged, tunnelled.is_some())
             .map_err(refused)?;
+        let bodied = request.method.answered_with_body();
+        // reqwest's own clock is not on a tunnel's request, so this one is,
+        // over the whole of it, its body read included, where the policy has
+        // a total.
+        let mut until = None;
         let answered = match tunnelled {
-            None => exchange(client, request, sent, None, self.policy.idle.get()).await,
-            // reqwest's own clock is not on a tunnel's request, so this one
-            // is, over the whole of it, its body read included, where the
-            // policy has a total.
+            None => exchange(client, request, sent, None, &self.policy.shown).await,
             Some(via) => {
                 let given = request.connect_within(self.policy.connect.get());
                 let tunnel = Some((&self.tunnels, via, given));
-                let sent = exchange(client, request, sent, tunnel, self.policy.idle.get());
-                match self.policy.total {
+                let sent = exchange(client, request, sent, tunnel, &self.policy.shown);
+                // A total past the longest time there is never passes.
+                let total = self.policy.total.map(Timeout::get);
+                until = total.and_then(|total| Instant::now().checked_add(total));
+                match until {
                     None => sent.await,
-                    Some(total) => {
-                        let timed = tokio::time::timeout(total.get(), sent).await;
-                        timed.unwrap_or_else(|_| {
-                            let why = Policy::TOTAL_PASSED.to_owned();
-                            Err((UnansweredKind::TimedOut, why))
-                        })
+                    Some(until) => {
+                        let timed = tokio::time::timeout_at(until, sent).await;
+                        timed.unwrap_or_else(|_| Err(spent()))
                     }
                 }
             }
         };
-        answered.map_err(|(unanswered, why)| HttpError::new(unanswered, &url, why))
+        let (head, response) = answered.map_err(|failure| failure.of(&url))?;
+        if !bodied {
+            return Ok(Streamed::bare(head));
+        }
+        let idle = self.policy.idle.get();
+        Ok(Streamed::new(
+            head,
+            Arriving {
+                response,
+                idle,
+                until,
+                url,
+            },
+        ))
+    }
+}
+
+/// A body as reqwest reads it. Given up on as it is dropped, its connection
+/// is closed, and kept for the next request where it was read to its end.
+struct Arriving {
+    response: reqwest::Response,
+    /// How long each part is waited for: reqwest's own clock between reads is
+    /// not on a body that came through a tunnel, so this one is, on every
+    /// body alike.
+    idle: Duration,
+    /// When a tunnel's request has had all its time. reqwest keeps it for
+    /// every other.
+    until: Option<Instant>,
+    url: SecretText,
+}
+
+impl Arriving {
+    /// The next part of the body. reqwest's read is given up on where it
+    /// stands and loses nothing.
+    async fn part(&mut self) -> Result<Option<Vec<u8>>, Failed> {
+        // Asked before the part is, as a body that always has more ready
+        // would never come to its time.
+        if self.until.is_some_and(|until| Instant::now() >= until) {
+            return Err(spent());
+        }
+        let part = tokio::time::timeout(self.idle, self.response.chunk());
+        let part = match self.until {
+            None => part.await,
+            Some(until) => match tokio::time::timeout_at(until, part).await {
+                Ok(part) => part,
+                Err(_) => return Err(spent()),
+            },
+        };
+        let part = part.map_err(|_| quiet())?.map_err(failure)?;
+        Ok(part.map(|part| part.to_vec()))
+    }
+}
+
+impl BodyPieces for Arriving {
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        let part = self.part().await;
+        part.map_err(|failure| failure.of(&self.url))
     }
 }
 
@@ -408,16 +558,17 @@ fn read(url: &SecretText) -> Result<(Url, reqwest::Url), &'static str> {
     Ok((judged, sent))
 }
 
-/// What `request`, to `url`, is answered with: by the client, or through a tunnel
-/// where `tunnelled` says so, the client building it alone. No part of the
-/// answer's body is waited for longer than `idle`.
+/// What `request`, to `url`, is answered with, its head as the port has it
+/// and reqwest's own answer to read the body from: by the client, or through
+/// a tunnel where `tunnelled` says so, the client building it alone. The
+/// headers of the answer that are shown are those of `shown`.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
     url: reqwest::Url,
     tunnelled: Option<(&Tunnels, &Proxied, Duration)>,
-    idle: Duration,
-) -> Result<Response, Failure> {
+    shown: &ShownHeaders,
+) -> Result<(Response, reqwest::Response), Failed> {
     let client = client.map_err(failure)?;
     let method = match request.method {
         lunarlight_http::Method::Get => reqwest::Method::GET,
@@ -433,64 +584,36 @@ async fn exchange(
         builder = builder.header(name, value.expose().as_str());
     }
     let built = builder.body(request.body).build().map_err(failure)?;
-    let mut response = match tunnelled {
+    let response = match tunnelled {
         None => client.execute(built).await.map_err(failure)?,
         Some((tunnels, via, given)) => tunnels.send(via, built, given).await?,
     };
-    let mut answer = Response::new(
+    let head = Response::new(
         response.status().as_u16(),
         // A value's bytes are read a character for each, as Fetch reads
         // them, so a byte past ASCII is read as every client reads it.
-        Headers::received_bytes(
+        Headers::received_bytes_showing(
             response
                 .headers()
                 .iter()
                 .map(|(name, value)| (name.as_str(), value.as_bytes())),
+            shown,
         ),
         Vec::new(),
     )
     .within(most);
-    if request.method.answered_with_body() {
-        let announced = answer.announced_length();
-        answer.body = body(&mut response, most, announced, idle).await?;
-    }
-    Ok(answer)
+    Ok((head, response))
 }
 
-/// The body of `response`, or nothing where it is longer than `most`: not
-/// read where its headers announce that, as every adapter reads them, and no
-/// further than `most` where they do not. Each part is waited for no longer
-/// than `idle`: reqwest's own clock between reads is not on a body that
-/// came through a tunnel, so this one is, on every body alike.
-async fn body(
-    response: &mut reqwest::Response,
-    most: usize,
-    announced: Option<u64>,
-    idle: Duration,
-) -> Result<Option<Vec<u8>>, Failure> {
-    let mut body = Capped::new(most);
-    if body.announced(announced).is_err() {
-        return Ok(None);
-    }
-    loop {
-        let part = tokio::time::timeout(idle, response.chunk()).await;
-        let Ok(part) = part else {
-            return Err(quiet());
-        };
-        let Some(chunk) = part.map_err(failure)? else {
-            break;
-        };
-        if body.push(&chunk).is_err() {
-            return Ok(None);
-        }
-    }
-    Ok(body.finish())
+/// The failure of a request through a tunnel that had all its time.
+fn spent() -> Failed {
+    Failed::timed_out(Policy::TOTAL_PASSED)
 }
 
 /// The failure of a request whose service went quiet for longer than the
 /// policy's idle.
-pub(crate) fn quiet() -> Failure {
-    (UnansweredKind::TimedOut, Policy::IDLE_PASSED.to_owned())
+pub(crate) fn quiet() -> Failed {
+    Failed::timed_out(Policy::IDLE_PASSED)
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

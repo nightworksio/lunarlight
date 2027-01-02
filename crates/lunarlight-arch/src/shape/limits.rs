@@ -17,7 +17,7 @@
 
 use proc_macro2::{Delimiter, TokenTree};
 
-use crate::source::{Finding, Rule, group, is_ident, is_punct, line};
+use crate::source::{Finding, Rule, group, is_ident, is_punct, line, parts};
 
 use super::{Implemented, Item, fields, implemented, written};
 
@@ -121,7 +121,7 @@ fn kind(method: &Item) -> Method {
     else {
         return Method::Other;
     };
-    let inputs = split(&inputs);
+    let inputs = parts(&inputs);
     let answer = answered(method);
     let receiver = inputs
         .first()
@@ -134,31 +134,6 @@ fn kind(method: &Item) -> Method {
         [_] if receiver && answers_a_count(&answer) => Method::Answers,
         _ => Method::Other,
     }
-}
-
-/// The inputs of a function, each its tokens, split at the commas of their
-/// own level. A comma at the end opens no input.
-pub(super) fn split(inputs: &[TokenTree]) -> Vec<Vec<TokenTree>> {
-    let mut split = vec![Vec::new()];
-    let mut depth = 0_usize;
-    for tree in inputs {
-        match tree {
-            TokenTree::Punct(punct) if punct.as_char() == '<' => depth += 1,
-            TokenTree::Punct(punct) if punct.as_char() == '>' => {
-                depth = depth.saturating_sub(1);
-            }
-            TokenTree::Punct(punct) if punct.as_char() == ',' && depth == 0 => {
-                split.push(Vec::new());
-                continue;
-            }
-            _ => {}
-        }
-        if let Some(last) = split.last_mut() {
-            last.push(tree.clone());
-        }
-    }
-    split.retain(|input| !input.is_empty());
-    split
 }
 
 /// The type of an input, written after its first `:`.

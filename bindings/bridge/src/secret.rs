@@ -14,6 +14,10 @@
 //! host that holds the handle in place of the bytes holds nothing a
 //! printer of its own can show.
 //!
+//! A credential an operation makes leaves the same way: an [`Answer`]
+//! names each by its place among the secrets beside its JSON, and an
+//! operation whose answer is the credential alone answers its handle.
+//!
 //! A binding with no handle of its own, as the wasm module is, holds each
 //! secret its host hands over beside the request as one of these for the
 //! call, so a request's JSON holds no credential in any binding. It reads
@@ -24,7 +28,7 @@
 //! A secret is bytes, as a key that is no text is; its name, which is shown
 //! wherever its value would be, is text. A text that holds a secret takes
 //! one whose value is UTF-8. When it expires, where it carries that, is no
-//! secret, and crosses as a host's date gives it.
+//! secret, and crosses as an [`Instant`].
 //!
 //! The hosts a secret is bound to are no secret either, and [`hosts`] and
 //! [`host`] read them as text: a binding whose secrets are values of its
@@ -41,7 +45,8 @@
 
 use std::fmt;
 
-use jiff::{SignedDuration, Timestamp};
+#[cfg(all(test, feature = "redact"))]
+use jiff::Timestamp;
 
 #[cfg(any(
     feature = "doctor",
@@ -53,6 +58,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::failure::{self, Failure};
+use crate::instant::Instant;
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one. Its `Debug` writes what its redaction does, and nothing of its
@@ -70,28 +76,35 @@ impl Secret {
     }
 
     /// The secret whose value is the text `value`, named `name` where it
-    /// has a name. The text's own bytes become the value, with no copy
-    /// made, so the handle wipes them when it is dropped: the way a binding
-    /// holds a text it read from its host.
+    /// has a name, held as [`Secret::owned`] holds its bytes.
     #[must_use]
     pub fn of_text(value: String, name: Option<&str>) -> Self {
+        Self::owned(value.into_bytes(), name)
+    }
+
+    /// The secret whose value is `value`, named `name` where it has a name.
+    /// The bytes themselves become the value, with no copy made, so the
+    /// handle wipes them when it is dropped: the way a binding holds a
+    /// value it read from its host, a text or a key that is no text.
+    #[must_use]
+    pub fn owned(value: Vec<u8>, name: Option<&str>) -> Self {
         Self(lunarlight_secret::Secret::named_if(name, value))
     }
 
-    /// The same secret, which expires `expires` milliseconds after the
-    /// Unix epoch, as a host's date gives them. An invalid date's time,
-    /// `NaN`, is the last instant there is: a secret is not taken for one
-    /// that stopped being good by a date that cannot be read.
+    /// The same secret, which expires at `expires`. A host cuts a date of its
+    /// own up to the millisecond, and one past the last instant there is to
+    /// that, [`Instant::LAST`], which never comes: a secret is not taken for
+    /// one that stopped being good before it does.
     #[must_use]
-    pub fn with_expires(self, expires: f64) -> Self {
-        Self(self.0.with_expires(instant(expires, Timestamp::MAX)))
+    pub fn with_expires(self, expires: Instant) -> Self {
+        Self(self.0.with_expires(expires.timestamp()))
     }
 
     /// The same secret, which expires as [`Secret::with_expires`] reads
     /// `expires` where it is given one, and as it is where it is not: how
     /// a host that may leave the expiry out hands one over.
     #[must_use]
-    pub fn with_expires_if(self, expires: Option<f64>) -> Self {
+    pub fn with_expires_if(self, expires: Option<Instant>) -> Self {
         match expires {
             Some(expires) => self.with_expires(expires),
             None => self,
@@ -197,19 +210,104 @@ impl Secret {
         feature = "doctor",
         feature = "egress",
         feature = "hls",
+        feature = "openid",
         feature = "redact",
         feature = "session",
         feature = "token",
         feature = "webhook"
     ))]
     pub(crate) fn text(&self) -> Result<lunarlight_secret::Secret<String>, Failure> {
-        let value = std::str::from_utf8(self.expose())
-            .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))?;
-        let text: lunarlight_secret::Secret<String> = self.0.derived(value);
+        let text: lunarlight_secret::Secret<String> = self.0.derived(self.as_text()?);
         Ok(match self.0.expires() {
             Some(expires) => text.with_expires(expires),
             None => text,
         })
+    }
+
+    /// A secret of `value`, made from this one: under its name, bound to
+    /// its hosts and expiring when it does, so what is made of a secret,
+    /// such as a spelling of it, goes where the secret may, for as long as
+    /// it may, and nowhere else.
+    #[cfg(feature = "redact")]
+    pub(crate) fn derived(&self, value: impl Into<Vec<u8>>) -> Self {
+        let derived: lunarlight_secret::Secret<Vec<u8>> = self.0.derived(value.into());
+        Self(match self.0.expires() {
+            Some(expires) => derived.with_expires(expires),
+            None => derived,
+        })
+    }
+
+    /// When it expires, where it does: for a test of what is made from it.
+    #[cfg(all(test, feature = "redact"))]
+    pub(crate) fn expires(&self) -> Option<Timestamp> {
+        self.0.expires()
+    }
+
+    /// Its value, read as the text it holds.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where its value is not UTF-8. It
+    /// quotes nothing of it.
+    #[cfg(any(
+        feature = "doctor",
+        feature = "egress",
+        feature = "hls",
+        feature = "openid",
+        feature = "redact",
+        feature = "session",
+        feature = "token",
+        feature = "webhook"
+    ))]
+    pub(crate) fn as_text(&self) -> Result<&str, Failure> {
+        std::str::from_utf8(self.expose())
+            .map_err(|_| Failure::new(Failure::REQUEST, "a secret held in a text is not UTF-8"))
+    }
+}
+
+/// What an operation answers that holds a credential it made: its JSON,
+/// which names each secret by its place among [`secrets`](Self::secrets),
+/// the first being 0, as `{ "secret": n }`, the way a request names those
+/// it is handed. A token or a code minted, a session's id drawn, or a value
+/// a redactor took out leaves as a handle, so no credential is written into
+/// an answer's JSON, and the one copy of it is wiped when the handle that
+/// holds it is dropped.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    json: String,
+    secrets: Vec<Secret>,
+}
+
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+impl Answer {
+    /// The answer `json` writes, the secrets it names by their place in
+    /// `secrets`.
+    #[cfg(any(feature = "session", feature = "token"))]
+    pub(crate) fn of(json: &serde_json::Value, secrets: Vec<Secret>) -> Self {
+        Self {
+            json: failure::written(json),
+            secrets,
+        }
+    }
+
+    /// Its JSON, which holds no credential.
+    #[must_use]
+    pub fn json(&self) -> &str {
+        &self.json
+    }
+
+    /// The secrets its JSON names, each at its place.
+    #[must_use]
+    pub fn secrets(&self) -> &[Secret] {
+        &self.secrets
+    }
+
+    /// Its JSON and its secrets, for a binding that hands each over on its
+    /// own.
+    #[must_use]
+    pub fn into_parts(self) -> (String, Vec<Secret>) {
+        (self.json, self.secrets)
     }
 }
 
@@ -228,25 +326,6 @@ impl From<Secret> for lunarlight_secret::Secret<Vec<u8>> {
     }
 }
 
-/// The instant `millis` milliseconds after the Unix epoch, as a host's
-/// date gives it, or the first or the last there is where it is before or
-/// after every one. An invalid date's time, `NaN`, is `unread`: what is safe
-/// depends on what the instant is for.
-#[must_use]
-pub(crate) fn instant(millis: f64, unread: Timestamp) -> Timestamp {
-    if millis.is_nan() {
-        return unread;
-    }
-    SignedDuration::try_from_secs_f64(millis / 1000.0)
-        .ok()
-        .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
-        .unwrap_or(if millis.is_sign_negative() {
-            Timestamp::MIN
-        } else {
-            Timestamp::MAX
-        })
-}
-
 /// The redaction, as the secret's own `Debug` writes it.
 impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -254,18 +333,18 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// The secrets a host hands beside a request, each the text at its place in
-/// `values`, named the name at the same place in `names` where it is given
-/// one, held as [`Secret::of_text`] holds a text: each value the binding
-/// read is wiped when its handle is dropped.
+/// The secrets a host hands beside a request, each the value at its place
+/// in `values`, a text or bytes, named the name at the same place in
+/// `names` where it is given one, held as [`Secret::owned`] holds its
+/// bytes: each value the binding read is wiped when its handle is dropped.
 #[must_use]
-pub fn held(values: Vec<String>, names: &[Option<String>]) -> Vec<Secret> {
+pub fn held<V: Into<Vec<u8>>>(values: Vec<V>, names: &[Option<String>]) -> Vec<Secret> {
     values
         .into_iter()
         .enumerate()
         .map(|(place, value)| {
             let name = names.get(place).and_then(Option::as_deref);
-            Secret::of_text(value, name)
+            Secret::owned(value.into(), name)
         })
         .collect()
 }
@@ -411,6 +490,7 @@ pub(crate) fn text(
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -436,6 +516,7 @@ pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Sec
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -476,10 +557,28 @@ mod tests {
         assert_eq!(handed.len(), 2);
         assert!(handed[0].same(&Secret::new(b"hunter2", Some("TOKEN"))));
         assert!(handed[1].same(&Secret::new(b"second", None)));
-        assert_eq!(held(Vec::new(), &[]), Vec::<Secret>::new());
+        assert_eq!(held(Vec::<Vec<u8>>::new(), &[]), Vec::<Secret>::new());
+        let keys = held(vec![vec![0, 0xff]], &[]);
+        assert!(keys[0].same(&Secret::new(&[0, 0xff], None)));
         let one = Secret::of_text("hunter2".to_owned(), Some("TOKEN"));
         assert_eq!(format!("{one:?}"), "[REDACTED:TOKEN]");
         assert_eq!(one.expose(), b"hunter2");
+    }
+
+    #[cfg(any(feature = "session", feature = "token"))]
+    #[test]
+    fn an_answer_hands_over_its_json_and_each_secret_at_its_place() {
+        let made = [b"one".as_slice(), b"two"].map(|value| Secret::new(value, None));
+        let answer = Answer::of(&serde_json::json!({ "secret": 1 }), made.to_vec());
+        let (json, secrets) = answer.into_parts();
+        assert_eq!(json, r#"{"secret":1}"#);
+        assert_eq!(secrets.len(), 2);
+        assert!(
+            secrets
+                .iter()
+                .zip(&made)
+                .all(|(one, other)| one.same(other))
+        );
     }
 
     #[test]

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-member-named-twice-once-escaped",
+  "input": {
+    "text": "{\"keys\":[{\"kty\":\"oct\",\"k\":\"AAAA\",\"\\u006b\":\"AAAB\"}]}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

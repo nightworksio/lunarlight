@@ -15,6 +15,11 @@
 //! and for a test that hands in its own. What the policy refuses never
 //! reaches it.
 //!
+//! It is a `StreamedHttp` too, as a page's client is: a body is read as it
+//! arrives under the same policy, the idle counted only while a piece is
+//! waited for, and one dropped before its end is aborted. A whole body is a
+//! streamed one read to its end.
+//!
 //! # What cannot be kept here
 //!
 //! A Worker has no socket, only `fetch`, and `fetch` looks names up, trusts
@@ -52,6 +57,9 @@
 //!   request is broken off.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod fetch;

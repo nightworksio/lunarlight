@@ -10,7 +10,7 @@ use lunarlight_json::{Limits, Node, Options, Value, parse_object};
 
 use crate::canonical::canonical;
 use crate::error::{Error, Kind};
-use crate::key::{Keys, Signers};
+use crate::key::{Ids, Keys, Signers};
 use crate::once::each_once;
 
 /// The major version of the specification that is read. Sigstore writes
@@ -32,6 +32,11 @@ pub(crate) trait Role: Sized {
 
     /// What the object `signed` says.
     fn read(signed: &Node<'_>) -> Result<Self, Kind>;
+
+    /// Whether it lists a key under an id that is not the key's hash.
+    fn unhashed(&self) -> bool {
+        false
+    }
 
     /// Whether this may follow `older`, which was trusted before it: not
     /// where it lists an older file than `older` does.
@@ -55,8 +60,9 @@ pub(crate) struct Signed<T> {
 }
 
 impl<T: Role> Signed<T> {
-    /// The file `bytes`, which were read within the caller's bound.
-    pub(crate) fn read(bytes: &[u8]) -> Result<Self, Kind> {
+    /// The file `bytes`, which were read within the caller's bound, its
+    /// keys listed under the `ids` the repository takes.
+    pub(crate) fn read(bytes: &[u8], ids: Ids) -> Result<Self, Kind> {
         let options = Options::new().limits(Limits::default().bytes(bytes.len()));
         let document = parse_object(bytes, &options).map_err(|_| Kind::Malformed)?;
         let root = document.root();
@@ -69,9 +75,14 @@ impl<T: Role> Signed<T> {
         if spec.split('.').next() != Some(SPEC_MAJOR) {
             return Err(Kind::SpecVersion);
         }
+        let version = version(&signed)?;
+        let role = T::read(&signed)?;
+        if ids == Ids::Hashed && role.unhashed() {
+            return Err(Kind::KeyId);
+        }
         Ok(Self {
-            version: version(&signed)?,
-            role: T::read(&signed)?,
+            version,
+            role,
             expires: text("expires").and_then(date_time).ok_or(Kind::Malformed)?,
             signatures: signatures(&root)?,
             over: canonical(&signed).ok_or(Kind::Malformed)?,

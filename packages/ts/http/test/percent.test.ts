@@ -1,17 +1,14 @@
 import { expect, test } from 'vitest';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import {
     FORM_KEPT,
-    PercentError,
     UNRESERVED,
-    formFields,
-    isSegmentValue,
     percentDecode,
-    percentDecodeText,
     percentEncode,
     percentForm,
-} from '../src/index.ts';
+} from '@nightworksio/lunarlight-encoding';
+
+import { PercentError, formFields, isSegmentValue, percentDecodeText } from '../src/index.ts';
 
 test('the unreserved characters are kept and every other byte escaped in capitals', () => {
     expect(percentEncode(UNRESERVED)).toBe(UNRESERVED);

@@ -5,6 +5,8 @@ use std::fmt;
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::Offset;
+use lunarlight_bytes::decimal;
+use lunarlight_units::time::iso8601;
 
 use crate::tree::{Param, Property};
 
@@ -243,15 +245,10 @@ fn written_date(day: Date) -> Option<String> {
         .then(|| format!("{:04}{:02}{:02}", day.year(), day.month(), day.day()))
 }
 
-/// The number `digits` writes, ASCII digits alone, at least one.
+/// The number `digits` writes, ASCII digits alone, at least one, and no
+/// more than a `u32` counts, as `bytes` reads every count.
 pub(crate) fn number(digits: &str) -> Option<u32> {
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    digits.bytes().try_fold(0_u32, |sum, digit| {
-        sum.checked_mul(10)?
-            .checked_add(u32::from(digit.saturating_sub(b'0')))
-    })
+    decimal(digits, u32::MAX.into()).and_then(|value| u32::try_from(value).ok())
 }
 
 /// The day eight digits write: `20261224`.
@@ -329,7 +326,8 @@ impl Duration {
     /// weeks alone, or days, a `T` and hours, minutes and seconds, each of
     /// those after the `T` optional but one, in that order. Letters are read
     /// in either case. Nothing where it is not one, or past what a `u32`
-    /// counts of days or seconds.
+    /// counts of days or seconds. `units` walks the parts after the sign;
+    /// which letters are taken, and no fraction, is RFC 5545's rule here.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         let (negative, text) = match text.as_bytes().first() {
@@ -337,23 +335,27 @@ impl Duration {
             Some(b'+') => (false, text.get(1..)?),
             _ => (false, text),
         };
-        let text = text.strip_prefix(['P', 'p'])?.to_ascii_uppercase();
-        if let Some(weeks) = text.strip_suffix('W') {
-            return Some(Self::new(negative, number(weeks)?.checked_mul(7)?, 0));
+        let parts = iso8601::parts(text)?;
+        if parts.iter().any(|part| part.fraction().is_some()) {
+            return None;
         }
-        let (days, time) = match text.split_once('T') {
-            Some((days, time)) => (days, Some(time)),
-            None => (text.as_str(), None),
-        };
+        if let [weeks] = parts.as_slice()
+            && weeks.letter() == 'W'
+            && !weeks.timed()
+        {
+            return Some(Self::new(
+                negative,
+                number(weeks.whole())?.checked_mul(7)?,
+                0,
+            ));
+        }
+        let (days, time) = parts.split_at(parts.iter().take_while(|part| !part.timed()).count());
         let days = match days {
-            "" if time.is_some() => 0,
-            days => number(days.strip_suffix('D')?)?,
+            [] => 0,
+            [days] if days.letter() == 'D' => number(days.whole())?,
+            _ => return None,
         };
-        let seconds = match time {
-            Some(time) => clock(time)?,
-            None => 0,
-        };
-        Some(Self::new(negative, days, seconds))
+        Some(Self::new(negative, days, clock(time)?))
     }
 
     /// Whether it runs back from where it is measured from.
@@ -375,23 +377,21 @@ impl Duration {
     }
 }
 
-/// The seconds of the part of a length after its `T`: hours, minutes and
-/// seconds, each optional but one, in that order.
-fn clock(time: &str) -> Option<u32> {
-    let mut rest = time;
+/// The seconds of the parts of a length after its `T`: hours, minutes and
+/// seconds, each optional, in that order. Nothing where a letter is another
+/// or out of its order, or where they are past what a `u32` counts.
+fn clock(time: &[iso8601::Part<'_>]) -> Option<u32> {
+    let mut units: &[(char, u32)] = &[('H', 3600), ('M', 60), ('S', 1)];
     let mut seconds = 0_u32;
-    let mut any = false;
-    for (unit, size) in [('H', 3600_u32), ('M', 60), ('S', 1)] {
-        if let Some((count, after)) = rest.split_once(unit)
-            && !count.is_empty()
-            && count.bytes().all(|byte| byte.is_ascii_digit())
-        {
-            seconds = seconds.checked_add(number(count)?.checked_mul(size)?)?;
-            rest = after;
-            any = true;
-        }
+    for part in time {
+        let found = units
+            .iter()
+            .position(|&(letter, _)| letter == part.letter())?;
+        let &(_, size) = units.get(found)?;
+        units = units.get(found.checked_add(1)?..)?;
+        seconds = seconds.checked_add(number(part.whole())?.checked_mul(size)?)?;
     }
-    (any && rest.is_empty()).then_some(seconds)
+    Some(seconds)
 }
 
 /// `-P1DT2H30M`, `P2W`, `PT0S`: the one spelling of the length.

@@ -23,11 +23,6 @@ message = "het veld van de weekdag"
 state = "reviewed"
 source = "16fd7f050e192afd"
 
-[kind.too_long]
-message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
-state = "reviewed"
-source = "6603eaa91f651aed"
-
 [kind.fields]
 message = """
 .input {$found :integer useGrouping=never}
@@ -39,9 +34,9 @@ state = "reviewed"
 source = "51b9492d3fe1200f"
 
 [kind.shortcut]
-message = "de afkorting is niet @hourly, @daily, @weekly of @monthly"
+message = "de afkorting is niet @hourly, @daily, @midnight, @weekly, @monthly, @yearly of @annually"
 state = "reviewed"
-source = "66d6c82337f36756"
+source = "892240815b7de986"
 
 [kind.name]
 message = "{$field} noemt een woord waar een getal moet staan"
@@ -69,9 +64,9 @@ state = "reviewed"
 source = "30c3b3cada3a1c27"
 
 [kind.step]
-message = "{$field} bevat een stap die niet 1 tot en met {$high :integer useGrouping=never} is"
+message = "{$field} bevat een stap die niet 1 tot en met {$high :integer useGrouping=never} is, of een stap na één getal"
 state = "reviewed"
-source = "757426205cd4eb5c"
+source = "5c6f6a8c13b0a88a"
 
 [kind.never]
 message = "de expressie noemt alleen dagen die de maanden ervan nooit hebben"
@@ -164,9 +159,9 @@ state = "reviewed"
 source = "8fa8908c96979c17"
 
 [explained.too_long.todo]
-message = "Schrijf vijf velden, of een van @hourly, @daily, @weekly en @monthly."
+message = "Schrijf vijf velden, of een van @hourly, @daily, @midnight, @weekly, @monthly, @yearly en @annually."
 state = "reviewed"
-source = "71b98e2d5c411f25"
+source = "947aaadc53c61532"
 
 [explained.never.what]
 message = "Het schema gaat nooit af."
@@ -184,6 +179,6 @@ state = "reviewed"
 source = "1937b7235de2a7cd"
 
 [explained.unread.todo]
-message = "Schrijf vijf velden met getallen, *, bereiken, stappen en lijsten, of een van @hourly, @daily, @weekly en @monthly."
+message = "Schrijf vijf velden met getallen, *, bereiken, stappen en lijsten, of een van @hourly, @daily, @midnight, @weekly, @monthly, @yearly en @annually."
 state = "reviewed"
-source = "229bd2c23f27e332"
+source = "672f67a26b944798"

@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
@@ -22,17 +24,30 @@ import (
 // component is the name the engine carries this package's engine by.
 const component = "webhook"
 
-// vendors is the vendors whose schemes the engine knows, by name.
-var vendors = []string{
-	"booking_experts", "calendly", "discord", "forgejo_gitea", "github", "gitlab", "gitlab_token",
-	"google_ads", "hubspot", "leat", "linkedin", "mailchimp", "matrix_appservice", "meta", "mollie",
-	"pipedrive", "plug_and_pay", "resos", "shopify", "slack", "standard_webhooks",
-	"standard_webhooks_asymmetric", "stripe", "tally", "trengo", "twilio", "typeform", "webinargeek",
-	"weeztix", "woocommerce", "zapier",
+// vendors is the vendors whose schemes the engine knows, by name, as the
+// engine names them: none until it is first asked, so a vendor the engine
+// gains is named here with no edit.
+var vendors struct {
+	sync.Mutex
+	names []string
 }
 
-// Vendors is the vendors whose schemes the engine knows, by name.
-func Vendors() []string { return slices.Clone(vendors) }
+// Vendors is the vendors whose schemes the engine knows, by name. The
+// engine is asked once, and again where it could not answer.
+func Vendors(ctx context.Context) ([]string, error) {
+	vendors.Lock()
+	defer vendors.Unlock()
+	if vendors.names == nil {
+		names, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
+			return native.JSONOf[[]string](f, "lunarlight_webhook_vendors")
+		})
+		if err != nil {
+			return nil, err
+		}
+		vendors.names = names
+	}
+	return slices.Clone(vendors.names), nil
+}
 
 // MostSignatures is the most signatures of one delivery that are tried,
 // and the most a caller may let one carry.
@@ -139,12 +154,15 @@ func Timings() []Timing {
 	return []Timing{Expired, NotYet, IssuedAhead, Backward, TooLong, NoExpiry, NoIssue, NotWhole}
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // RefusedError is a delivery or a token that is not accepted, by its
 // Reason; What names the header or the claim it is about, and Timing which
 // time is not accepted, each empty where it says none. The message is the
 // engine's, and quotes no key and no signature.
 type RefusedError struct {
-	said *lunarlight.Error
+	refusal
 	// Reason is why.
 	Reason Reason
 	// What is the header or the claim it is about.
@@ -158,16 +176,13 @@ type RefusedError struct {
 // Kind is the reason's name, which every language shares.
 func (e *RefusedError) Kind() string { return string(e.Reason) }
 
-// Error is the message.
-func (e *RefusedError) Error() string { return e.said.Error() }
-
 // Unwrap is the engine's failure the error is read from, and what a
 // store said where a delivery could not be kept.
 func (e *RefusedError) Unwrap() []error {
 	if e.cause == nil {
-		return []error{e.said}
+		return []error{e.refusal.Unwrap()}
 	}
-	return []error{e.said, e.cause}
+	return []error{e.refusal.Unwrap(), e.cause}
 }
 
 // UnsignedError is a delivery that is not signed: by its kind, `presented`
@@ -175,17 +190,8 @@ func (e *RefusedError) Unwrap() []error {
 // `wrong_key` or `unusable_key` for a key the scheme does not sign with,
 // and `unaddressed` where the scheme signs an address that was not given.
 type UnsignedError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why it is not signed.
-func (e *UnsignedError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *UnsignedError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *UnsignedError) Unwrap() error { return e.said }
 
 // refused is a refusal of the engine's as a [*RefusedError], and any
 // other failure as it is.
@@ -197,69 +203,26 @@ func refused(err, cause error) error {
 	detail := said.Detail()
 	what, _ := detail["what"].(string)
 	timing, _ := detail["timing"].(string)
-	return &RefusedError{said: said, Reason: Reason(said.Kind()), What: what, Timing: Timing(timing), cause: cause}
+	return &RefusedError{refusal: native.Refused(said), Reason: Reason(said.Kind()), What: what, Timing: Timing(timing), cause: cause}
 }
 
 // unsigned is a refusal to sign as an [*UnsignedError].
 func unsigned(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
-	switch said.Kind() {
-	case lunarlight.Request, lunarlight.Unanswered, lunarlight.Fault:
-		return err
-	default:
-		return &UnsignedError{said: said}
-	}
+	return &UnsignedError{refusal: native.Refused(said)}
 }
-
-// instant is moment as the engine reads one, RFC 3339 to the nanosecond.
-func instant(moment time.Time) string {
-	return moment.Format(time.RFC3339Nano)
-}
-
-// told is the instant clock tells, as the engine reads one, and the
-// instant the host's clock tells where clock is nil. Every check calls it
-// once, so that one check judges every time it holds by one instant.
-func told(clock func() time.Time) string {
-	if clock == nil {
-		return instant(time.Now())
-	}
-	return instant(clock())
-}
-
-// Header is one header of a delivery, as it arrived: a delivery may carry
-// a header more than once, and its order is kept.
-type Header struct {
-	Name  string
-	Value string
-}
-
-// String names the header by its name and the length of its value, which
-// may be a signature or a token. Its JSON is the two as they are, for
-// whoever keeps a delivery to verify it later.
-func (h Header) String() string {
-	return "Header(" + h.Name + ", " + strconv.Itoa(len(h.Value)) + " bytes)"
-}
-
-// GoString is as String.
-func (h Header) GoString() string { return h.String() }
-
-// Format writes String, whatever the verb.
-func (h Header) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, h.String()) }
-
-// LogValue is String.
-func (h Header) LogValue() slog.Value { return slog.StringValue(h.String()) }
 
 // HeadersOf is the headers of an http.Header, each value of a name in its
 // order and the names in the order of their text: an http.Header keeps no
 // order between names, which no scheme reads.
-func HeadersOf(header http.Header) []Header {
-	var headers []Header
+func HeadersOf(header http.Header) []lunarlight.Header {
+	var headers []lunarlight.Header
 	for _, name := range slices.Sorted(maps.Keys(header)) {
 		for _, value := range header[name] {
-			headers = append(headers, Header{Name: name, Value: value})
+			headers = append(headers, lunarlight.Header{Name: name, Value: value})
 		}
 	}
 	return headers
@@ -268,7 +231,7 @@ func HeadersOf(header http.Header) []Header {
 // written is headers as the engine reads them: a list of pairs, but the
 // value of an Authorization header, a credential, which is added to
 // secrets and written as the piece that names its place.
-func written(headers []Header, secrets *[]secret.Secret) [][2]any {
+func written(headers []lunarlight.Header, secrets *[]secret.Secret) [][2]any {
 	pairs := make([][2]any, 0, len(headers))
 	for _, header := range headers {
 		if strings.EqualFold(header.Name, "authorization") {
@@ -378,76 +341,61 @@ func TokenScheme(header string) Scheme {
 	return Scheme{written: map[string]any{"kind": "token", "header": header}}
 }
 
-// Seen is the caller's store of the deliveries it accepted.
+// Seen is the caller's store of the deliveries it accepted. Each method
+// is handed the context of the call that asks it, for its deadline.
 type Seen interface {
 	// Insert remembers id until until, and answers whether it is new: false
 	// where it was held already. Looking and remembering are one step,
 	// such as an insert that a unique key refuses: with two, two copies
 	// that arrive together are both new. A store that fails answers an
 	// error, and the delivery is refused as [Unkept].
-	Insert(id string, until time.Time) (bool, error)
+	Insert(ctx context.Context, id string, until time.Time) (bool, error)
 	// Release forgets id, so that the next delivery that carries it is
 	// new: one whose handling failed, which its sender sends again. An id
 	// it does not hold is forgotten already. A store that fails answers an
 	// error.
-	Release(id string) error
+	Release(ctx context.Context, id string) error
 }
 
 // Verified is a delivery that is its vendor's: the scheme it was checked
 // under, what proved it, `signed` or `presented`, the delivery's id where
-// something signed says which it is, and the instant until which its
-// signed time is accepted.
+// something signed says which it is, the instant until which its signed
+// time is accepted, the id of the key that held, and the SHA-256 of the
+// body it was checked with, which a reader holds what it reads to.
 type Verified struct {
 	handle *native.Handle
 	scheme string
 	proof  string
 	id     *string
 	until  *time.Time
+	key    *string
+	digest *string
 }
 
-// verified is the delivery the call that wrote OutHandle answers, with
+// proof is what proved a delivery, as the engine writes it.
+type proof struct {
+	Scheme string          `json:"scheme"`
+	Proof  string          `json:"proof"`
+	ID     *string         `json:"id"`
+	Until  *native.Instant `json:"until"`
+	Key    *string         `json:"key"`
+	Digest *string         `json:"digest"`
+}
+
+// of is the delivery handle holds, with what proved it.
+func (p proof) of(handle *native.Handle) *Verified {
+	return &Verified{handle: handle, scheme: p.Scheme, proof: p.Proof, id: p.ID, until: native.TimeOf(p.Until), key: p.Key, digest: p.Digest}
+}
+
+// verified is the delivery the engine's function name makes of args, with
 // what proved it.
-func verified(f *native.Frame) (*Verified, error) {
-	handle, err := f.TakeHandle("lunarlight_verified_free")
+func verified(f *native.Frame, name string, args ...native.Arg) (*Verified, error) {
+	handle, err := f.Made(name, "lunarlight_verified_free", args...)
 	if err != nil {
 		return nil, err
 	}
-	if handle == nil {
-		return nil, native.Fault("the engine answered no delivery")
-	}
-	if _, err := f.Call("lunarlight_verified_proven", f.Handle(handle), f.OutBuffer()); err != nil {
-		f.Free(handle)
-		return nil, err
-	}
-	made, err := proven(f, handle)
-	if err != nil {
-		f.Free(handle)
-		return nil, err
-	}
-	return made, nil
-}
-
-// proven is the delivery handle holds, with what proved it as the call
-// that wrote OutBuffer answers it.
-func proven(f *native.Frame, handle *native.Handle) (*Verified, error) {
-	var said struct {
-		Scheme string  `json:"scheme"`
-		Proof  string  `json:"proof"`
-		ID     *string `json:"id"`
-		Until  *string `json:"until"`
-	}
-	if err := f.TakeJSON(&said); err != nil {
-		return nil, err
-	}
-	made := &Verified{handle: handle, scheme: said.Scheme, proof: said.Proof, id: said.ID}
-	if said.Until != nil {
-		until, err := time.Parse(time.RFC3339Nano, *said.Until)
-		if err != nil {
-			return nil, native.Fault("the engine wrote an instant that is not RFC 3339")
-		}
-		made.until = &until
-	}
-	return made, nil
+	proven, err := native.JSONOf[proof](f, "lunarlight_verified_proven", f.Handle(handle))
+	return proven.of(handle), err
 }
 
 // Scheme is the name of the scheme it was checked under: a vendor's of the
@@ -477,90 +425,85 @@ func (v *Verified) Until() (time.Time, bool) {
 	return *v.until, true
 }
 
+// Key is the id of the key that held, where the caller gave it one. An
+// application that takes one vendor's deliveries for several of its
+// accounts tells them apart by it.
+func (v *Verified) Key() (string, bool) {
+	if v.key == nil {
+		return "", false
+	}
+	return *v.key, true
+}
+
+// Digest is the SHA-256 of the body it was checked with, in lower-case hex,
+// where a body was checked: a token covers none. A reader holds the bytes it
+// reads to it, so that what it reads is what was checked.
+func (v *Verified) Digest() (string, bool) {
+	if v.digest == nil {
+		return "", false
+	}
+	return *v.digest, true
+}
+
 // Close frees the delivery now, rather than when it is no longer reached.
 func (v *Verified) Close() { v.handle.Close() }
 
-// Once is the delivery, unless seen was told of it before. It is
-// remembered until until, and never for less long than its signed time is
-// accepted. What it answers holds the same delivery as v: closing either
-// closes both.
+// Once is the delivery, unless seen, asked in ctx, was told of it before.
+// It is remembered until until, to the end of its millisecond, and never for
+// less long than its signed time is accepted. What it answers holds the same
+// delivery as v: closing either closes both.
 //
 // It refuses, with a [*RefusedError], a delivery the store held as
 // [Replayed], one nothing says which delivery it is of as [Unidentified],
 // and one the store failed to keep as [Unkept], which unwraps to what the
 // store said.
-func (v *Verified) Once(seen Seen, until time.Time) (*Verified, error) {
+func (v *Verified) Once(ctx context.Context, seen Seen, until time.Time) (*Verified, error) {
 	var failed error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			ID    string `json:"id"`
-			Until string `json:"until"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
-		at, err := time.Parse(time.RFC3339Nano, asked.Until)
-		if err != nil {
-			return nil, native.Fault("the engine asked of an instant that is not RFC 3339")
-		}
-		fresh, err := seen.Insert(asked.ID, at)
+	type delivery struct {
+		ID    string         `json:"id"`
+		Until native.Instant `json:"until"`
+	}
+	ask := native.Answering(func(asked delivery) (any, error) {
+		fresh, err := seen.Insert(ctx, asked.ID, asked.Until.Time())
 		if err != nil {
 			// What a store says of its failure is never quoted.
 			failed = err
-			return native.Marshal(map[string]string{"error": string(Unkept)})
+			return map[string]string{"error": string(Unkept)}, nil
 		}
-		return native.Marshal(map[string]bool{"ok": fresh})
-	}
-	once, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		status, err := f.Call("lunarlight_verified_once", f.Handle(v.handle), f.Text(instant(until)), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return nil, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return nil, err
-		}
-		return proven(f, v.handle)
+		return map[string]bool{"ok": fresh}, nil
+	})
+	once, err := native.Run(ctx, component, func(f *native.Frame) (proof, error) {
+		return native.JSONAsking[proof](f, ask, "lunarlight_verified_once", f.Handle(v.handle), f.Instant(native.InstantUntil(until)))
 	})
 	if err != nil {
 		return nil, refused(err, failed)
 	}
-	return once, nil
+	return once.of(v.handle), nil
 }
 
-// Release forgets the delivery in seen, which [Verified.Once] remembered,
-// so that its sender's next attempt is accepted: for a delivery whose
-// handling failed before anything it did was kept. One that names no id
+// Release forgets the delivery in seen, asked in ctx, which [Verified.Once]
+// remembered, so that its sender's next attempt is accepted: for a delivery
+// whose handling failed before anything it did was kept. One that names no id
 // was never remembered, and seen is asked nothing.
 //
 // It refuses, with a [*RefusedError], a release the store failed as
 // [Unkept], which unwraps to what the store said; the delivery may still
 // be remembered.
-func (v *Verified) Release(seen Seen) error {
+func (v *Verified) Release(ctx context.Context, seen Seen) error {
 	var failed error
-	ask := func(question []byte) ([]byte, error) {
-		var asked struct {
-			ID string `json:"id"`
-		}
-		if err := native.Unmarshal(question, &asked); err != nil {
-			return nil, err
-		}
-		if err := seen.Release(asked.ID); err != nil {
+	type delivery struct {
+		ID string `json:"id"`
+	}
+	ask := native.Answering(func(asked delivery) (any, error) {
+		if err := seen.Release(ctx, asked.ID); err != nil {
 			// What a store says of its failure is never quoted.
 			failed = err
-			return native.Marshal(map[string]string{"error": string(Unkept)})
+			return map[string]string{"error": string(Unkept)}, nil
 		}
-		return native.Marshal(map[string]any{"ok": nil})
-	}
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
-		status, err := f.Call("lunarlight_verified_release", f.Handle(v.handle), f.OutBuffer(), f.OutTask())
-		if err != nil {
-			return struct{}{}, err
-		}
-		if _, err := f.Asked(status, f.OutBuffer(), ask); err != nil {
-			return struct{}{}, err
-		}
-		var released any
-		return struct{}{}, f.TakeJSON(&released)
+		return map[string]any{"ok": nil}, nil
+	})
+	_, err := native.Run(ctx, component, func(f *native.Frame) (any, error) {
+		return native.JSONAsking[any](f, ask, "lunarlight_verified_release", f.Handle(v.handle))
 	})
 	return refused(err, failed)
 }
@@ -580,7 +523,7 @@ func (v *Verified) Release(seen Seen) error {
 // rest passed over.
 type Delivery struct {
 	Body           []byte
-	Headers        []Header
+	Headers        []lunarlight.Header
 	Keys           []Key
 	Clock          func() time.Time
 	Vendor         string
@@ -629,13 +572,13 @@ func shown(vendor, method, url string, body []byte) string {
 
 // Verify is the delivery, verified. It refuses one that is not its
 // vendor's with a [*RefusedError].
-func Verify(delivery Delivery) (*Verified, error) {
+func Verify(ctx context.Context, delivery Delivery) (*Verified, error) {
 	var secrets []secret.Secret
 	keys := make([]map[string]any, 0, len(delivery.Keys))
 	for _, key := range delivery.Keys {
 		keys = append(keys, key.signing(&secrets))
 	}
-	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": told(delivery.Clock)}
+	request := map[string]any{"headers": written(delivery.Headers, &secrets), "keys": keys, "now": native.InstantTold(delivery.Clock)}
 	if delivery.Vendor != "" {
 		request["vendor"] = delivery.Vendor
 	}
@@ -654,11 +597,8 @@ func Verify(delivery Delivery) (*Verified, error) {
 	if delivery.MostSignatures != nil {
 		request["most_signatures"] = *delivery.MostSignatures
 	}
-	made, err := native.Run(component, func(f *native.Frame) (*Verified, error) {
-		if _, err := f.Call("lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), lend.Secrets(f, secrets), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return verified(f)
+	made, err := native.Run(ctx, component, func(f *native.Frame) (*Verified, error) {
+		return verified(f, "lunarlight_webhook_verify", f.JSON(request), f.Bytes(delivery.Body), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, refused(err, nil)
@@ -669,7 +609,8 @@ func Verify(delivery Delivery) (*Verified, error) {
 // Signing is what [Sign] signs: a delivery of Body at At, as the scheme of
 // Vendor or Scheme signs one, with Key. ID is the delivery's own, for a
 // scheme that signs one, and Method and URL what it is sent to, for a
-// scheme that signs them; each is left out where it is empty.
+// scheme that signs them; each is left out where it is empty. At is read to
+// the millisecond, cut down.
 type Signing struct {
 	Body   []byte
 	Key    Signer
@@ -702,12 +643,12 @@ func (s Signing) LogValue() slog.Value { return slog.StringValue(s.String()) }
 // Sign is the headers that sign the delivery. It refuses, with an
 // [*UnsignedError], where the scheme does not sign with the key, or signs
 // nothing.
-func Sign(signing Signing) ([]Header, error) {
+func Sign(ctx context.Context, signing Signing) ([]lunarlight.Header, error) {
 	if signing.Key == nil {
 		return nil, lunarlight.NewError(lunarlight.Request, "a delivery is signed with a key", nil)
 	}
 	var secrets []secret.Secret
-	request := map[string]any{"key": signing.Key.signing(&secrets), "at": instant(signing.At)}
+	request := map[string]any{"key": signing.Key.signing(&secrets), "at": native.InstantAt(signing.At)}
 	for name, value := range map[string]string{"vendor": signing.Vendor, "id": signing.ID, "method": signing.Method, "url": signing.URL} {
 		if value != "" {
 			request[name] = value
@@ -716,19 +657,11 @@ func Sign(signing Signing) ([]Header, error) {
 	if signing.Scheme != nil {
 		request["scheme"] = signing.Scheme.written
 	}
-	pairs, err := native.Run(component, func(f *native.Frame) ([][2]string, error) {
-		if _, err := f.Call("lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), lend.Secrets(f, secrets), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		var pairs [][2]string
-		return pairs, f.TakeJSON(&pairs)
+	pairs, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
+		return native.JSONOf[[][2]string](f, "lunarlight_webhook_sign", f.JSON(request), f.Bytes(signing.Body), lend.Secrets(f, secrets))
 	})
 	if err != nil {
 		return nil, unsigned(err)
 	}
-	headers := make([]Header, 0, len(pairs))
-	for _, pair := range pairs {
-		headers = append(headers, Header{Name: pair[0], Value: pair[1]})
-	}
-	return headers, nil
+	return native.Headers(pairs), nil
 }

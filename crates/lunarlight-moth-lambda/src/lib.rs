@@ -29,7 +29,10 @@
 //!   consumer, and settled in SQS as its verdict says.
 //! - [`serve`], the program's whole work: the application built, started,
 //!   and run until Lambda's runtime API is gone, on one thread of a
-//!   runtime of tokio's; and [`Ended`], why it ended.
+//!   runtime of tokio's; and [`ServeError`], why it ended.
+//! - With the `problem` feature, which is off by default, `ServeError`, `RuleError`,
+//!   `Unnamable` and `NotALambda` explain themselves as a
+//!   `lunarlight_problem::Problem`.
 //!
 //! ```no_run
 //! use std::process::ExitCode;
@@ -115,6 +118,15 @@
 //! and runs the job for it where it has come by the instant the rule fired
 //! at, and does nothing otherwise.
 //!
+//! # An event of its own
+//!
+//! An event that is none of these goes to the function [`Lambda::otherwise`] names,
+//! which answers it as `aws-lambda`'s [`Function`](lunarlight_aws_lambda::Function) does:
+//! work the function hands itself by an invocation nobody waits for, say. The
+//! work the application does after its answers is done after that one too, and
+//! `otherwise` leaves some through a `Leave` that `App::leaving` handed the
+//! application. Without one, such an event fails as `Runtime.UnhandledEvent`.
+//!
 //! # The runtime
 //!
 //! A host crate is where a runtime lives.
@@ -142,9 +154,11 @@
 //!
 //! # What is not here
 //!
-//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake): Lambda
-//! freezes an invocation once it is answered, so the job is left on the
-//! answer, and runs by its `EventBridge` rule alone.
+//! A job an answer or a job wakes, a [`Wake`](lunarlight_moth::Wake): Lambda
+//! freezes the function once an invocation is answered, so it waits for no
+//! instant, and the job is not run for it. The application logs a warning that
+//! names the job, which runs by its `EventBridge` rule alone.
+//! One that work left through a `Leave` wakes is logged alike.
 //!
 //! A body read, or an answer written, piece by piece: Lambda hands an
 //! invocation over whole and answers it whole, so an application with a
@@ -184,6 +198,8 @@ mod event;
 mod handed;
 mod host;
 mod lambda;
+#[cfg(feature = "problem")]
+mod problem;
 mod serve;
 mod sqs;
 
@@ -191,7 +207,7 @@ mod sqs;
 mod testing;
 
 pub use deliveries::Deliveries;
-pub use host::{Host, Unset};
+pub use host::{Host, NotALambda};
 pub use lambda::{Answering, Events, JOB_FAILED, Lambda, MOST_RULE_BYTES, RuleError, UNKNOWN_JOB};
-pub use serve::{Client, Ended, LambdaHost, UNSTARTED, serve};
+pub use serve::{Client, LambdaHost, ServeError, UNSTARTED, serve};
 pub use sqs::{DEAD_LETTERS, MOST_DELAY, MOST_HIDDEN, Sqs, Unnamable};

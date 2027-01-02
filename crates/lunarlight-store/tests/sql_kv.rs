@@ -525,6 +525,9 @@ mod sql_kv {
     const BATCH_HELD: &str = "UPDATE lunarlight_kv SET epoch = CASE WHEN epoch = $3 AND version = $4 THEN epoch END WHERE store = $1 AND name = $2";
     const BATCH_DELETED: &str =
         "DELETE FROM lunarlight_kv WHERE store = $1 AND name = $2 AND epoch = $3 AND version = $4";
+    const READ_POSTGRES: &str =
+        "SELECT value, epoch, version FROM lunarlight_kv WHERE store = $1 AND name = $2";
+    const BATCH_GONE: &str = "DELETE FROM lunarlight_kv WHERE store = $1 AND name = $2";
     const BATCH_MADE: &str = "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ($1, $2, $3, replace(gen_random_uuid()::text, '-', ''), 1) RETURNING epoch";
     const BATCH_MADE_SQLITE: &str = "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES (?1, ?2, ?3, lower(hex(randomblob(16))), 1) RETURNING epoch";
 
@@ -605,6 +608,63 @@ mod sql_kv {
                 ],
                 vec![store.clone(), two, epoch, int(5)],
                 vec![store, three, b"c".to_vec().into()],
+            ]
+        );
+        sql.finish().unwrap();
+    }
+
+    /// A key that is to be there is held by the update a delete is held
+    /// by, and one that is to be absent by a row made and deleted again, so
+    /// that another transaction that writes either waits for this one.
+    #[test]
+    fn a_key_that_is_checked_is_held_by_statements_that_leave_it_as_it_was() {
+        let sql = ScriptedSql::new(Dialect::Postgres)
+            .answering([
+                (BATCH_HELD, Answer::changed(1)),
+                (BATCH_THERE, Answer::changed(0)),
+                (BATCH_MADE, rows(vec![vec![text("f00d")]])),
+                (BATCH_GONE, Answer::changed(1)),
+                (BATCH_MADE, rows(vec![vec![text("beef")]])),
+            ])
+            .failing(
+                [BATCH_HELD, BATCH_THERE],
+                StoreError::refused("null value in column epoch"),
+            )
+            .answering([(READ_POSTGRES, rows(vec![]))]);
+        let kv = SqlKv::new(&sql, "s");
+        let check = |name: &str, expected: Option<Versionstamp>| Write::Check {
+            key: note(name),
+            expected,
+        };
+        let checked = vec![made("c"), check("b", None), check("a", Some(stamp("e.3")))];
+        assert_eq!(
+            done(kv.write_together(checked)),
+            Ok(Together::Written(vec![Some(stamp("beef.1")), None, None]))
+        );
+        let alone = vec![check("a", Some(stamp("e.3")))];
+        assert_eq!(
+            done(kv.write_together(alone.clone())),
+            Ok(Together::moved(&alone, 0).unwrap())
+        );
+        let sent: Vec<Vec<Value>> = sql.sent()[0].iter().map(|one| one.params.clone()).collect();
+        let int = Value::Integer;
+        let [store, epoch] = [text("s"), text("e")];
+        let [one, two, three] = ["n~a~", "n~b~", "n~c~"].map(text);
+        assert_eq!(
+            sent,
+            [
+                vec![store.clone(), one.clone(), epoch.clone(), int(3)],
+                vec![
+                    store.clone(),
+                    one.clone(),
+                    store.clone(),
+                    one,
+                    epoch,
+                    int(3)
+                ],
+                vec![store.clone(), two.clone(), Vec::<u8>::new().into()],
+                vec![store.clone(), two],
+                vec![store, three, Vec::<u8>::new().into()],
             ]
         );
         sql.finish().unwrap();

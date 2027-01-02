@@ -9,7 +9,7 @@
  *   GitHub's {@link RateLimit} where the query asks {@link GRAPHQL_RATE_LIMIT_FIELD}. An answer of
  *   no data is refused by its errors, and the rate limit's refuses a query whatever came with it.
  * - {@link connection} lists a connection of such a query page by page, by the cursor each page
- *   ends at, `$first` held by {@link graphqlFirst} to {@link GRAPHQL_MOST_FIRST}.
+ *   ends at, `$first` held by {@link graphqlFirst} to {@link MOST_GRAPHQL_FIRST}.
  * - {@link texts} reads many files, each a {@link FileAt} a reference, in one query of
  *   {@link MOST_TEXTS} at most, as a {@link ReadingTexts} flow, which finds the bytes of each the
  *   answer holds whole as text, and none of any other, for the caller to read through REST.
@@ -27,7 +27,7 @@
  *   branch with no history of them, as a {@link Founding} flow.
  * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
  *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched},
- *   none, or {@link Unresolved} where GitHub refuses the token that one alone, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
+ *   none, or {@link Unresolved} where GitHub refuses the token that one alone, a query held to the {@link MOST_GRAPHQL_NODES} GitHub answers.
  * - {@link tagsNewestFirst} lists a repository's tags the newest first, GitHub's by when each one's
  *   commit was committed, so that a poll of them stops at a name it knows.
  *
@@ -38,8 +38,8 @@
 
 export { type Fields, type Found, type Member, Batch, Watched, batch } from './batch.ts';
 export {
-    GRAPHQL_MOST_FIRST,
-    GRAPHQL_MOST_NODES,
+    MOST_GRAPHQL_FIRST,
+    MOST_GRAPHQL_NODES,
     GRAPHQL_RATE_LIMIT_FIELD,
     type PathPart,
     type Variables,

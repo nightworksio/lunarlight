@@ -1,9 +1,9 @@
-"""The ledger of a push's mutants: which the kit's mutants tier tests, and
-which it leaves unproven for the next push.
+"""The ledger of the mutants of a push or of a pull request: which the kit's
+mutants tier tests, and which it leaves unproven for the next run.
 
     python3 .github/scripts/kit-ledger.py plan <ledger> <own> <every> <out>
     python3 .github/scripts/kit-ledger.py settle <selection> <results> <out>
-    python3 .github/scripts/kit-ledger.py proven <results> <out>
+    python3 .github/scripts/kit-ledger.py proven <results> <out> [<selection>]
     python3 .github/scripts/kit-ledger.py regexes <list>
     python3 .github/scripts/kit-ledger.py lines <list>
 
@@ -32,12 +32,21 @@ dropped too where a proof names it and nothing changed it since the proof's
 commit: <ledger>/proven-*/since.txt lists the mutants of what changed since
 (kit-since.sh), as a line changed elsewhere in a function changes the mutant
 that replaces it whole, and a proof without that list proves none of the
-change's own. Then it writes
+change's own.
+
+A proof with a file `pull` was made by an earlier run of a pull request. Each
+line of its reached.txt (kit-reached.sh) is the start of the path of the files
+whose mutants the change since can make a test answer otherwise, `.` for every
+file, and the proof proves none of those: a test, a vector or a crate that
+changed leaves the mutant's own line as it was. Without that file it proves
+nothing.
+
+`plan` then writes
 <out>/selected.txt, the change's mutants first and then the backlog's
-oldest, up to what the shards test in their time (MUTANTS_PER_SHARD, as
-shards.py reads it), which shards.py deals over the shards, and
-<out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP `none` takes every one, for a run that keeps no
-ledger, such as a pull request's.
+oldest, up to what the shards test in their time (MUTANTS_PER_SHARD and
+MUTANTS_MOST, as shards.py reads them), which shards.py deals over the shards, and
+<out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP `none`
+takes every one, for a run that keeps no backlog, such as a pull request's.
 
 `settle` reads the shards' mutants.out directories under <results> and
 writes <out>, the new backlog: every mutant of <selection>/selected.txt no
@@ -47,16 +56,27 @@ timed out, that was not tested because the unmutated tree of its run
 failed its tests (a baseline-failed.txt beside the outcomes names it), or
 that no shard reported, as in a shard that was cancelled, stays. It writes
 `left=` to GITHUB_OUTPUT, what kinds are left of missed, baseline,
-timeout, unreported and carried, joined by `+`. It exits 1 naming the
-backlog where it is not empty, so a carried mutant keeps the tier red
-until a run proves it. Its standard input is the lines of every
+timeout, unreported and carried, joined by `+`, `carried=` how many the
+cap carried and `backlog=` how many the new backlog holds. It exits 1
+naming the backlog where it is not empty, so a carried mutant keeps the
+tier red until a run proves it. Its first line, in the log, the summary
+and the errors the `ci-red` issue lists, is how many are carried and how many the
+backlog holds of what one push's shards test (MUTANTS_PER_SHARD and
+MUTANTS_MOST, as for `plan`); a backlog larger than that is an error of its own, as no single
+push can prove it, and it grows where pushes bring more than they prove. Its standard input is the lines of every
 baseline-said.txt (mutants.sh), each why a run was not tested, a tab and a
-mutant of it, so the mutants of one run are told once together. `proven` writes
-what the mutants.out directories under <results> proved. `regexes` writes the
-`--re` patterns that take exactly the names of <list>, a hundred to a line, so
-no argument is longer than a system takes (kit-mutants.sh). `lines` writes a
-diff that adds each line a name of <list> is on, as the file in this directory
-has it, for cargo-mutants' `--in-diff` (kit-mutants.sh).
+mutant of it, so the mutants of one run are told once together.
+
+`proven` writes what the mutants.out directories under <results> proved, and
+nothing an earlier run did, which keeps its own. With <selection> it is what
+of <selection>/selected.txt they proved, so an outcome that names a mutant the
+run never handed out proves nothing.
+
+`regexes` writes the `--re` patterns that take exactly the names of <list>, a
+hundred to a line, so no argument is longer than a system takes
+(kit-mutants.sh). `lines` writes a diff that adds each line a name of <list>
+is on, as the file in this directory has it, for cargo-mutants' `--in-diff`
+(kit-mutants.sh).
 
 It exits 2 when it is given what it cannot read."""
 import os
@@ -68,11 +88,13 @@ import sys
 import shards
 
 # What the shards test in their time, the most a push takes, where a shard
-# tests PER_SHARD.
+# tests PER_SHARD and there are at most MOST.
 CAP = shards.PER_SHARD * shards.MOST
 # What `settle` names in the log and the summary, the rest in the backlog
 # artifact.
 SHOWN = 50
+# The file of a selection that names the mutants taken.
+SELECTED = "selected.txt"
 NAME = re.compile(r"^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<what>.+)$")
 # What cargo-mutants' regular expressions read as other than itself.
 META = set("\\.+*?()|[]{}^$#&-~")
@@ -188,12 +210,21 @@ def at_head(directory: pathlib.Path, listed: str) -> list[str]:
     return remap(names(directory / listed), diff(commit))
 
 
+def within(name: str, starts: list[str]) -> bool:
+    """Whether the mutant `name` is in a file whose path starts with one of
+    `starts`, `.` for any."""
+    return any(start == "." or name.startswith(start) for start in starts)
+
+
 def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Path, cap: int = CAP) -> str:
     backlog = at_head(ledger / "backlog", "backlog.txt") if (ledger / "backlog").is_dir() else []
     proven: set[str] = set()
     checked: set[str] = set()
     for directory in sorted(ledger.glob("proven-*")):
-        found = set(at_head(directory, "proven.txt"))
+        if (directory / "pull").is_file() and not (directory / "reached.txt").is_file():
+            continue
+        reached = names(directory / "reached.txt")
+        found = {name for name in at_head(directory, "proven.txt") if not within(name, reached)}
         proven |= found
         if (directory / "since.txt").is_file():
             checked |= found - set(names(directory / "since.txt"))
@@ -202,11 +233,11 @@ def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Pa
     left = [name for name in own if name not in checked]
     wanted = unique([*left, *carried])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "selected.txt").write_text("".join(f"{name}\n" for name in wanted[:cap]))
+    (out / SELECTED).write_text("".join(f"{name}\n" for name in wanted[:cap]))
     (out / "carried.txt").write_text("".join(f"{name}\n" for name in wanted[cap:]))
     before = len(names(ledger / "backlog" / "backlog.txt"))
-    return (f"kit-ledger: {len(own)} mutants of the change, {len(own) - len(left)} of them proven at the "
-            f"commit that brought them, and {len(carried)} of the {before} left "
+    return (f"kit-ledger: {len(own)} mutants of the change, {len(own) - len(left)} of them proven by "
+            f"an earlier run, and {len(carried)} of the {before} left "
             f"unproven before, the rest proven since, made anew by the change or made no more; "
             f"{min(len(wanted), cap)} taken, {max(0, len(wanted) - cap)} carried to the next push")
 
@@ -252,8 +283,9 @@ def why(name: str, found: dict[str, set[str]], carried: list[str]) -> str:
     return CARRIED if name in carried else NOT_REPORTED
 
 
-def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str]) -> int:
-    selected, carried = names(selection / "selected.txt"), names(selection / "carried.txt")
+def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, said: list[str],
+           cap: int = CAP) -> int:
+    selected, carried = names(selection / SELECTED), names(selection / "carried.txt")
     found = outcomes(results)
     proven = found["caught"] | found["unviable"]
     left = unique([name for name in selected if name not in proven] + carried)
@@ -265,11 +297,20 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, sa
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"left={'+'.join(LEFT[said] for said, count in counts.items() if count)}\n")
+            file.write(f"left={'+'.join(LEFT[said] for said, count in counts.items() if count)}\n"
+                       f"carried={counts[CARRIED]}\nbacklog={len(left)}\n")
     tested = sum(1 for name in selected if name in proven)
     line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
             + ", ".join(f"{count} {said}" for said, count in counts.items()))
+    held = (f"{counts[CARRIED]} {'mutant is' if counts[CARRIED] == 1 else 'mutants are'} carried to the next "
+            f"push, and the backlog holds {len(left)} of the {cap} one push's shards test")
+    over = len(left) > cap
     print(f"kit-ledger: {line}")
+    if left:
+        print(f"::error::{escaped(f'kit-ledger: {held}')}")
+    if over:
+        print(f"::error::kit-ledger: the backlog holds more than one push's shards test, so no push proves it "
+              f"all; it shrinks only where pushes bring fewer than {cap} mutants, or more shards run")
     # A test that failed is one fault however many mutants it was to test, so
     # those are told in a line for each run.
     runs = [(reason, sum(1 for name in left if name in listed and reasons[name] == BASELINE))
@@ -280,7 +321,9 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path, sa
     rows = "".join(f"| {told} | {BASELINE} |\n" for told in together)
     rows += "".join(f"| `{name}` | {reasons[name]} |\n" for name in alone[:SHOWN])
     more = f"\nAnd {len(alone) - SHOWN} more, in the ledger artifact.\n" if len(alone) > SHOWN else ""
-    summary(f"### Mutants\n\n{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
+    past = ", more than a push proves" if over else ""
+    bound = f"**{held}{past}.**\n\n" if left else ""
+    summary(f"### Mutants\n\n{bound}{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
     for told in together:
         print(f"::error::{escaped(told)}")
     for name in alone[:SHOWN]:
@@ -345,17 +388,20 @@ def main(argv: list[str]) -> int:
     try:
         match argv:
             case ["plan", ledger, own, every, out]:
-                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else shards.per_shard() * shards.MOST
+                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else shards.per_shard() * shards.most()
                 print(plan(pathlib.Path(ledger), names(pathlib.Path(own)), names(pathlib.Path(every)),
                            pathlib.Path(out), cap))
                 return 0
             case ["settle", selection, results, out]:
                 return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out),
-                              sys.stdin.read().splitlines())
-            case ["proven", results, out]:
+                              sys.stdin.read().splitlines(), shards.per_shard() * shards.most())
+            case ["proven", results, out, *selection] if len(selection) <= 1:
                 found = outcomes(pathlib.Path(results))
                 pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
-                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(found["caught"] | found["unviable"])))
+                proven = found["caught"] | found["unviable"]
+                for each in selection:
+                    proven &= set(names(pathlib.Path(each) / SELECTED))
+                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(proven)))
                 return 0
             case ["regexes", listed]:
                 print("".join(f"{pattern}\n" for pattern in regexes(names(pathlib.Path(listed)))), end="")

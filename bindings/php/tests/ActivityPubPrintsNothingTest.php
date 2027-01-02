@@ -67,11 +67,8 @@ final class ActivityPubPrintsNothingTest extends TestCase
                 Federated::PRIVATE,
             ],
             ActivityPub\Ids::class => [static fn(): object => new ActivityPub\Ids()->withHttp(), Federated::PRIVATE],
-            ActivityPub\Limits::class => [
-                static fn(): object => new ActivityPub\Limits()->bytes(10),
-                Federated::PRIVATE,
-            ],
-            ActivityPub\Rules::class => [static fn(): object => new ActivityPub\Rules(), Federated::PRIVATE],
+            ActivityPub\Limits::class => [static fn(): object => new ActivityPub\Limits()->bytes(10)],
+            ActivityPub\Rules::class => [self::rules(...), Federated::PRIVATE],
             ActivityPub\Media::class => [null, Federated::PRIVATE],
             ActivityPub\Document::class => [null, Federated::PRIVATE],
             ActivityPub\Key::class => [null, Federated::PRIVATE],
@@ -132,15 +129,21 @@ final class ActivityPubPrintsNothingTest extends TestCase
                 Federated::PRIVATE,
             ],
             ActivityPub\NodeInfo\Software::class => [$software, Federated::PRIVATE],
-            ActivityPub\NodeInfo\Usage::class => [
-                static fn(): object => new ActivityPub\NodeInfo\Usage(10),
-                Federated::PRIVATE,
-            ],
+            ActivityPub\NodeInfo\Usage::class => [static fn(): object => new ActivityPub\NodeInfo\Usage(10)],
             ActivityPub\NodeInfo\NodeInfo::class => [
                 static fn(): object => new ActivityPub\NodeInfo\NodeInfo('2.1', $software(), ['activitypub']),
                 Federated::PRIVATE,
             ],
         ];
+    }
+
+    /** Rules made of ids that were asked of a credential, which they keep nothing of. */
+    private static function rules(): ActivityPub\Rules
+    {
+        $ids = new ActivityPub\Ids();
+        self::assertNull($ids->origin(Federated::PRIVATE));
+
+        return new ActivityPub\Rules($ids);
     }
 
     /** @param (Closure(): object)|null $made */

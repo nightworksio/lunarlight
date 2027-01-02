@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "command/a-flag-within-the-word-of-another",
+  "input": {
+    "text": "curl -]-u me:hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "curl -]-u me:hunter2",
+      "report": {}
+    }
+  }
+}

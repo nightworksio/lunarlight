@@ -5,14 +5,14 @@
 // no browser writes, such as with the port 443 or a path, is one no ceremony ever matches, so it is
 // refused when the relying party is built.
 
-import { isHostName } from '@nightworksio/lunarlight-bytes';
-import { fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { isHostName } from '@nightworksio/lunarlight-shared';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * An origin of the web: its scheme, its host, and its port where one is written, which takes all
  * that follows the host's colon, so that a match reaches the end.
  */
-const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/u;
+const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/;
 
 /** What an Android app's origin starts with: the SHA-256 of its signing certificate follows. */
 const ANDROID = 'android:apk-key-hash:';

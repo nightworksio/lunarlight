@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::api::{Bounds, Limits};
-use crate::run;
 use crate::text::Formality;
+use lunarlight_http::run;
 
 fn tag(text: &str) -> Tag {
     text.parse::<Tag>().unwrap()
@@ -91,7 +91,7 @@ fn a_text_whose_kept_part_is_lost_is_lost_alone() {
         .iter()
         .map(Translation::text)
         .collect();
-    assert_eq!(texts, [Err(Lost::Dropped), Ok("Tschüss")]);
+    assert_eq!(texts, [Err(MarkupError::Dropped), Ok("Tschüss")]);
     assert_eq!(translated.billed(), None);
 }
 

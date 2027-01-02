@@ -36,9 +36,18 @@ private func holdsAny(_ text: [UInt8], _ wanted: [[UInt8]]) -> Bool {
     wanted.contains { find($0, in: text) != nil }
 }
 
+/// `raised`, a name in capitals, without what joins its words.
+private func unjoined(_ raised: [UInt8]) -> [UInt8] {
+    raised.filter { $0 != UInt8(ascii: "_") && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: " ") }
+}
+
+/// Whether a path segment holds one of the words that name a credential
+/// anywhere.
+func holdsACredentialWord(_ segment: [UInt8]) -> Bool { holdsAny(unjoined(raised(segment)), credentials) }
+
 func isSecret(_ name: [UInt8]) -> Bool {
     let upper = raised(name)
-    let joined = upper.filter { $0 != UInt8(ascii: "_") && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: " ") }
+    let joined = unjoined(upper)
     if holdsAny(joined, credentials) || holdsAny(joined, accounts) { return true }
     return upper.split(whereSeparator: { !isASCIIAlphanumeric($0) }).contains { word in
         wholes.contains { $0.elementsEqual(word) }
@@ -52,11 +61,13 @@ func hidesTheLine(_ name: [UInt8]) -> Bool { hidden.contains(raised(name)) }
 /// the credential words and what the name of a credential ends with.
 let segmentNames = ["PASSCODE", "PASSKEY"]
 
-/// What the name of a credential ends with, whatever it is for. An ending and
-/// not a word within, so that `max_tokens` is none.
+/// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
+/// `githubToken`, `RAILS_MASTER_KEY`. An ending and not a word within, so that
+/// `max_tokens` is none.
 let credentialEndings = [
     "_password", "_passwd", "_pwd", "_wachtwoord", "_passphrase", "_secret", "_token", "_api_key", "_access_key",
-    "_auth_key", "_private_key", "_secret_key", "_signing_key",
+    "_auth_key", "_private_key", "_secret_key", "_signing_key", "_session_id", "_encryption_key", "_master_key",
+    "_hmac_key", "_license_key",
 ]
 
 /// The names of a credential, whole: after a path's segment that names a
@@ -159,4 +170,18 @@ func readsAsName(_ text: [UInt8]) -> Bool {
 /// one keeps its sentence.
 func namesAField(_ word: [UInt8]) -> Bool {
     scalars(word).contains { at, value in !isAlphabetic(value) || at > 0 && !isLowercase(value) }
+}
+
+/// Whether a name and what follows it read as a setting rather than as the
+/// front of a sentence. A credential's name, whole and in small letters, is
+/// one whatever follows it: `password: correct horse battery` is a
+/// passphrase, and nobody opens a sentence with a small letter.
+func readsAsSetting(_ name: [UInt8], _ value: [UInt8]) -> Bool {
+    namesAField(name) || words(value).count == 1 || isASmallKeyName(name)
+}
+
+/// Whether `name` is, whole, a credential's name and opens with a small
+/// letter.
+private func isASmallKeyName(_ name: [UInt8]) -> Bool {
+    !name.isEmpty && isLowercase(scalar(name, 0).value) && isAKeyName(name)
 }

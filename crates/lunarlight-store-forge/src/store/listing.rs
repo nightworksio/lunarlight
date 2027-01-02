@@ -4,10 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use lunarlight_forge::{
-    Confirming, Entry, EntryKind, Error, FileAt, Forge, MOST_TEXTS, Revision, run,
-};
-use lunarlight_http::Http;
+use lunarlight_forge::{Confirming, Entry, EntryKind, Error, FileAt, Forge, MOST_TEXTS, Revision};
+use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 
@@ -15,6 +13,7 @@ use super::{BranchKv, Heads};
 use crate::error::store_error;
 use crate::key::{VALUE, directory, goes_on, key_of, part, within};
 use crate::stored::read;
+use lunarlight_forge::MOST_FILE_PATH;
 
 /// What the store holds below a prefix, and what stands there that it did
 /// not write.
@@ -22,6 +21,7 @@ use crate::stored::read;
 /// Its `Debug` counts the keys and shows none: a session is kept under its
 /// own token as often as not, so a key is no safer to print than a value.
 #[derive(Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Listing {
     /// Each key longer than the prefix that holds a value, and its value.
     pub pairs: Vec<Pair>,
@@ -208,7 +208,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// refuses or does not answer.
     pub async fn parts(&self, prefix: &[String]) -> Result<Vec<String>, StoreError> {
         let below = directory(&self.root, prefix);
-        let Some(at) = self.listed_at().await? else {
+        let Some(at) = self.listed_below(&below).await? else {
             return Ok(Vec::new());
         };
         let mut found = BTreeSet::new();
@@ -284,6 +284,17 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             .await
     }
 
+    /// Where the directory `below` is read from, and none where nothing is in
+    /// it: a forge is asked for no path longer than it takes, and so keeps
+    /// nothing there.
+    async fn listed_below(&self, below: &str) -> Result<Option<String>, StoreError> {
+        if below.len() <= MOST_FILE_PATH {
+            self.listed_at().await
+        } else {
+            Ok(None)
+        }
+    }
+
     /// What stands at the path of each key of `least` parts and more that
     /// starts with `prefix`, as [`standing`](Self::standing) says.
     ///
@@ -296,7 +307,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         least: usize,
     ) -> Result<Standing, StoreError> {
         let below = directory(&self.root, prefix);
-        let entries = match self.listed_at().await? {
+        let entries = match self.listed_below(&below).await? {
             Some(at) => {
                 let tree = self.repository.confirmed_tree(&at, rooted(&below));
                 self.entries(tree).await?

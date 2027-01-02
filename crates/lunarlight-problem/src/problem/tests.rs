@@ -280,6 +280,47 @@ fn a_member_a_problem_does_not_take_is_refused_by_its_reason() {
 }
 
 #[test]
+fn a_member_refused_in_place_leaves_the_problem_as_it_was() {
+    let mut problem = a_problem();
+    assert_eq!(
+        problem.try_member("errors", "{"),
+        Err(crate::MemberError::Json)
+    );
+    assert_eq!(problem, a_problem());
+    assert_eq!(problem.try_member("errors", "[1]"), Ok(()));
+    let taken = problem.clone();
+    assert_eq!(
+        problem.try_member("errors", "[2]"),
+        Err(crate::MemberError::Repeated)
+    );
+    assert_eq!(problem, taken);
+    assert_eq!(problem.try_member("cut", "false"), Ok(()));
+    let members: Vec<(&str, &str)> = problem.members().collect();
+    assert_eq!(members, [("errors", "[1]"), ("cut", "false")]);
+    assert_eq!(
+        problem,
+        a_problem()
+            .with_member("errors", "[1]")
+            .and_then(|problem| problem.with_member("cut", "false"))
+            .unwrap()
+    );
+}
+
+#[test]
+fn each_of_the_three_texts_has_its_credential_withheld() {
+    let said = "the relay answered: Authorization: Bearer hunter2-hunter2";
+    let problem = Problem::new(ACME_E0001, said, said, said);
+    for text in [problem.what(), problem.means(), problem.todo()] {
+        assert!(!text.contains("hunter2"), "{text}");
+        assert!(text.starts_with("the relay answered: "), "{text}");
+    }
+    assert!(!problem.to_string().contains("hunter2"));
+    assert!(!problem.document().contains("hunter2"));
+    let plain = Problem::new(ACME_E0001, "The order was sent.", "m", "t");
+    assert_eq!(plain.what(), "The order was sent.");
+}
+
+#[test]
 fn a_problem_shows_a_member_s_name_and_prints_none_of_it() {
     let problem = a_problem().with_member("token", "\"hunter2\"").unwrap();
     let shown = format!("{problem:?}");
@@ -364,10 +405,7 @@ fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
     assert!(!problem.to_string().contains("carrier"));
     assert_eq!(
         problem.detail(),
-        Some(
-            lunarlight_secret::withheld::withheld_text("the carrier said password=hunter2")
-                .as_str()
-        )
+        Some(lunarlight_withheld::withheld_text("the carrier said password=hunter2").as_str())
     );
     assert_eq!(problem.detail_said().map(Said::id), Some("acme.carrier"));
     assert_eq!(problem.document(), a_problem().document());

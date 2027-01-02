@@ -22,7 +22,7 @@ use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use alarm::{Alarm, Related, Trigger};
 pub(crate) use busy::{Busy, BusyPeriod, BusyType, FreeBusy};
-pub(crate) use calendar::{Calendar, Text};
+pub(crate) use calendar::{Calendar, Events, Text};
 pub(crate) use error::{IcalError, Reason};
 pub(crate) use event::{Event, Range, Rdate, Status, Transparency};
 pub(crate) use limits::Limits;
@@ -31,6 +31,7 @@ pub(crate) use tree::{Component, Param, Property};
 pub(crate) use value::{Duration, Form, Period, When};
 pub(crate) use window::{Alarms, Expansion, Firing, Occurrence, Window};
 
+use crate::identity::Classes;
 use crate::thrown::never_made;
 
 /// The classes of the component.
@@ -44,28 +45,29 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Transparency>()
         .enumeration::<Range>()
         .enumeration::<BusyType>()
-        .class::<IcalError>()
-        .class::<Limits>()
-        .class::<When>()
-        .class::<Duration>()
-        .class::<Period>()
-        .class::<Param>()
-        .class::<Property>()
-        .class::<Component>()
-        .class::<ByDay>()
-        .class::<Rule>()
-        .class::<Trigger>()
-        .class::<Alarm>()
-        .class::<Rdate>()
-        .class::<Event>()
-        .class::<BusyPeriod>()
-        .class::<Busy>()
-        .class::<FreeBusy>()
-        .class::<Window>()
-        .class::<Occurrence>()
-        .class::<Expansion>()
-        .class::<Firing>()
-        .class::<Alarms>()
-        .class::<Calendar>()
-        .class::<Text>()
+        .identity_class::<IcalError>()
+        .identity_class::<Limits>()
+        .identity_class::<When>()
+        .identity_class::<Duration>()
+        .identity_class::<Period>()
+        .identity_class::<Param>()
+        .identity_class::<Property>()
+        .identity_class::<Component>()
+        .identity_class::<ByDay>()
+        .identity_class::<Rule>()
+        .identity_class::<Trigger>()
+        .identity_class::<Alarm>()
+        .identity_class::<Rdate>()
+        .identity_class::<Event>()
+        .identity_class::<Events>()
+        .identity_class::<BusyPeriod>()
+        .identity_class::<Busy>()
+        .identity_class::<FreeBusy>()
+        .identity_class::<Window>()
+        .identity_class::<Occurrence>()
+        .identity_class::<Expansion>()
+        .identity_class::<Firing>()
+        .identity_class::<Alarms>()
+        .identity_class::<Calendar>()
+        .identity_class::<Text>()
 }

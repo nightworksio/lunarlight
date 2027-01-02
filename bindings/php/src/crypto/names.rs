@@ -15,7 +15,7 @@ use lunarlight_crypto::x509;
 
 use super::{Certificate, ChainError, Name, X509Error};
 use crate::failure;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// The kinds of name a certificate is made out to, by the name each has in
 /// every language: the nine of RFC 5280's `GeneralName`.
@@ -70,7 +70,8 @@ impl AlternativeName {
     /// An `Error` where the name was not made by the extension.
     pub fn kind(&self) -> Result<NameKind, PhpException> {
         let kind = self.held()?.kind();
-        NameKind::try_from(kind).or(Err(failure::uncased(kind)))
+        let named = NameKind::try_from(kind).ok();
+        named.ok_or(kind).map_err(failure::uncased)
     }
 
     /// The text of a mailbox, a host's name, a URI or an object identifier
@@ -161,7 +162,7 @@ impl AlternativeName {
 
     /// The name it holds.
     fn held(&self) -> Result<&x509::AlternativeName, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -187,7 +188,7 @@ impl NameConstraints {
     /// cannot be compared or its names are not read; and an `Error` where
     /// either was not made by the extension.
     pub fn permits(&self, certificate: &Certificate) -> Result<(), PhpException> {
-        let constraints = self.0.as_ref().ok_or(unmade_object())?;
+        let constraints = held(self.0.as_ref())?;
         let certificate = certificate.held()?;
         certificate
             .alternative_names()

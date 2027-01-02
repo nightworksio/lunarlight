@@ -76,25 +76,25 @@ final class RedactRefusalsTest extends TestCase
             } catch (InvalidRule $error) {
                 // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
                 self::assertInstanceOf(InvalidArgumentException::class, $error);
-                self::assertSame($kind, $error->kind);
+                self::assertSame($kind, $error->reason);
                 if ($made !== null) {
                     self::assertSame($made->getMessage(), $error->getMessage());
-                    self::assertSame($kind, $made->kind);
+                    self::assertSame($kind, $made->reason);
                 }
             }
         }
         self::assertSame(
-            '"\n" cannot stand in place of a credential; use one line of text that does not end the way it or'
-                . ' another marker begins, such as [REDACTED]',
+            '"\n" cannot stand in place of a credential; use one line of text, 3 bytes or more, that does not end'
+                . ' the way it or another marker begins, such as [REDACTED]',
             InvalidRule::marker("\n")->getMessage(),
         );
         self::assertSame('the pattern of the shape x cannot be read: y', InvalidRule::pattern('x', 'y')->getMessage());
-        self::assertSame('marker_key', InvalidRule::markerKey()->kind);
+        self::assertSame('marker_key', InvalidRule::markerKey()->reason);
         self::assertSame(
             'the key markers are drawn with is shorter than 32 bytes',
             InvalidRule::markerKey()->getMessage(),
         );
-        self::assertSame('known', InvalidRule::known()->kind);
+        self::assertSame('known', InvalidRule::known()->reason);
         self::assertSame(
             'the known values are too many or too long to be looked for at once',
             InvalidRule::known()->getMessage(),

@@ -23,7 +23,7 @@ fn a_handle_is_made_of_a_branch_a_forge_is_asked_for() {
         assert_eq!(refused.path(), ".");
     }
     let files = BranchFiles::new(repository(), "feature/x", ()).unwrap();
-    assert_eq!(files.branch, "feature/x");
+    assert_eq!(files.reference, "feature/x");
     assert_eq!(files.message, MESSAGE);
     assert_eq!(files.marker, MARKER);
     assert_eq!(files.guard, GUARD);
@@ -151,6 +151,25 @@ fn what_a_forge_answered_is_refused_in_its_words_and_escaped_where_it_is_no_file
     let escaped = failed(Place::Root, &directory);
     assert_eq!(escaped.reason(), FilesErrorKind::Escaped);
     assert_eq!(escaped.path(), ".");
+}
+
+#[test]
+fn a_forge_that_failed_itself_or_slowed_the_caller_is_unavailable() {
+    for (status, reason) in [
+        (500, FilesErrorKind::Unavailable),
+        (503, FilesErrorKind::Unavailable),
+        (403, FilesErrorKind::Refused),
+        (401, FilesErrorKind::Refused),
+    ] {
+        let mut read = repository().file("state", "kept").unwrap();
+        read.start();
+        let Err(error) = read.answer(response(status, &[], "{}")) else {
+            panic!("{status} was read as a file");
+        };
+        assert_eq!(error.transient(), reason == FilesErrorKind::Unavailable);
+        let told = failed(Place::Root, &error);
+        assert_eq!(told.reason(), reason, "{status}");
+    }
 }
 
 #[test]

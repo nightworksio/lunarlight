@@ -1,7 +1,7 @@
 // One CBOR item read whole, in one walk over its bytes with a stack of its own, as the Rust crate
 // reads it.
 
-import { bytewise, textOf } from '@nightworksio/lunarlight-bytes';
+import { bytewise, textOf } from '@nightworksio/lunarlight-shared';
 
 import { CborError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -184,8 +184,14 @@ export class Entries {
         return this.#pairs.length;
     }
 
-    /** The value of the key that is the integer `key`, where the map has one. */
+    /**
+     * The value of the key that is the integer `key`, where the map has one. A number that is no
+     * integer, `NaN` among them, is the key of nothing.
+     */
     integer(key: number | bigint): Item | undefined {
+        if (typeof key === 'number' && !Number.isInteger(key)) {
+            return undefined;
+        }
         const wanted = BigInt(key);
         return this.#pairs.find(([found]) => found.integer()?.toBigInt() === wanted)?.[1];
     }
@@ -204,7 +210,7 @@ interface Head {
     readonly end: number;
 }
 
-/** One CBOR item, read in CTAP2's canonical form within `Limits`. */
+/** One CBOR item, read in deterministic form within `Limits`. */
 export class Document {
     readonly #bytes: Uint8Array<ArrayBuffer>;
     readonly #nodes: readonly Node[];
@@ -219,7 +225,7 @@ export class Document {
     /**
      * The one item `bytes` hold, with nothing after it.
      *
-     * @throws {CborError} why the bytes are not one item in canonical form within `limits`
+     * @throws {CborError} why the bytes are not one item in deterministic form within `limits`
      */
     static read(bytes: Uint8Array, limits: Limits = new Limits()): Document {
         const document = Document.readPrefix(bytes, limits);
@@ -233,11 +239,11 @@ export class Document {
      * The item `bytes` begin with, whatever follows it, which `length()` says where it begins.
      * `limits` bounds all of `bytes`, what follows the item among them.
      *
-     * @throws {CborError} why the bytes do not begin with an item in canonical form within `limits`
+     * @throws {CborError} why the bytes do not begin with an item in deterministic form within `limits`
      */
     static readPrefix(given: Uint8Array, limits: Limits = new Limits()): Document {
         if (given.length > limits.mostBytes()) {
-            throw new CborError('too_long');
+            throw new CborError('too_long', undefined, limits.mostBytes());
         }
         // A copy, so that what was read cannot change under the items that borrow from it.
         const bytes = Uint8Array.from(given);
@@ -248,7 +254,7 @@ export class Document {
             const head = readHead(bytes, at);
             check(head, at);
             if (nodes.length >= limits.mostItems()) {
-                throw new CborError('items', at);
+                throw new CborError('items', at, limits.mostItems());
             }
             const node = shape(bytes, head, at, open.length, limits);
             const index = nodes.length;
@@ -407,7 +413,7 @@ function shape(
         case 4:
         case 5: {
             if (depth >= limits.mostDepth()) {
-                throw new CborError('depth', at);
+                throw new CborError('depth', at, limits.mostDepth());
             }
             const count = major === 5 ? 2n * argument : argument;
             if (count > left) {

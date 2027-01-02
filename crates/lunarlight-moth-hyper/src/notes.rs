@@ -3,14 +3,24 @@
 //! as each line an application logs does, by the core's `host_line`.
 
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
-use lunarlight_moth::{App, Hold, Level, Line, host_line};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, Hold, host_line};
 use lunarlight_redact::Redactor;
 use tokio::time::Instant;
 
 /// Where the host's lines are written.
 pub type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
+
+/// The standard error, which every host of a process that names no other place
+/// writes to.
+static STANDARD: LazyLock<Sink> = LazyLock::new(|| Arc::new(standard));
+
+/// Writes `line` to the standard error.
+fn standard(line: &Line) {
+    line.write_to(io::stderr());
+}
 
 /// Where the host's lines go, and what they pass through first.
 #[derive(Clone)]
@@ -27,7 +37,7 @@ impl Notes {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            sink: Arc::new(|line: &Line| line.write_to(io::stderr())),
+            sink: Arc::clone(&STANDARD),
             redactor: Redactor::builder().build().ok(),
         }
     }
@@ -39,11 +49,17 @@ impl Notes {
     }
 
     /// Writes each panic of the process where these lines go, through the
-    /// redactor of `app`, unless it keeps a hook of its own: what the
-    /// standard library writes of one withholds nothing.
+    /// redactor of `app` and of every other application that started, unless it
+    /// keeps a hook of its own: what the standard library writes of one
+    /// withholds nothing. It is written once where several go to the standard
+    /// error.
     pub fn panics<C: Send + Sync + 'static, K: Hold>(&self, app: &App<C, K>) {
-        let sink = Arc::clone(&self.sink);
-        app.note_panics(move |line| sink(line));
+        if Arc::ptr_eq(&self.sink, &STANDARD) {
+            app.note_panics(standard);
+        } else {
+            let sink = Arc::clone(&self.sink);
+            app.note_panics(move |line| sink(line));
+        }
     }
 }
 
@@ -57,7 +73,7 @@ impl Default for Notes {
 /// up at will, written once a minute at most, by tokio's clock: a log it fills
 /// would hide every other line.
 pub(crate) struct Seldom {
-    line: lunarlight_places::Seldom,
+    line: lunarlight_native::clients::Seldom,
     /// The moment its time is counted from.
     began: Instant,
 }
@@ -65,7 +81,7 @@ pub(crate) struct Seldom {
 impl Default for Seldom {
     fn default() -> Self {
         Self {
-            line: lunarlight_places::Seldom::default(),
+            line: lunarlight_native::clients::Seldom::default(),
             began: Instant::now(),
         }
     }
@@ -82,6 +98,8 @@ impl Seldom {
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
+    use lunarlight_testkit::Program;
 
     use super::*;
     use crate::testing::kept;
@@ -123,11 +141,49 @@ mod tests {
     }
 
     #[test]
+    fn an_application_that_keeps_its_own_hook_keeps_it_wherever_the_host_writes() {
+        let heard = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&heard);
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panicked| {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            before(panicked);
+        }));
+        let app = App::new(()).keeping_panic_hook();
+        Notes::new().panics(&app);
+        let (elsewhere, written) = kept(None);
+        elsewhere.panics(&app);
+        assert!(std::panic::catch_unwind(|| panic!("a panic of this test's own")).is_err());
+        assert!(heard.load(std::sync::atomic::Ordering::SeqCst) >= 1);
+        assert!(written.lock().unwrap().is_empty());
+    }
+
+    /// What the next test writes to the standard error.
+    const WRITTEN: &str = "a line of the host's own tests";
+
+    /// The standard error is the process's own, so the next test is run again by
+    /// itself, as a program whose standard error is read.
+    #[test]
+    fn a_line_of_the_host_s_is_on_the_standard_error_of_its_process() {
+        let ran = Program::new(std::env::current_exe().unwrap())
+            .arguments([
+                "--exact",
+                "notes::tests::the_host_writes_a_line_each_through_every_rule_that_ships",
+                "--nocapture",
+            ])
+            .ran("")
+            .unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(said.contains(WRITTEN), "{said}");
+    }
+
+    #[test]
     fn the_host_writes_a_line_each_through_every_rule_that_ships() {
         let notes = Notes::new();
         assert!(notes.redactor.is_some());
         assert!(Notes::default().redactor.is_some(), "as a default does");
-        notes.write(Level::Debug, "a line of the host's own tests");
+        notes.write(Level::Debug, WRITTEN);
         let mut out = Vec::new();
         host_line(None, Level::Info, "written as it is").write_to(&mut out);
         host_line(None, Level::Info, "and again").write_to(&mut out);

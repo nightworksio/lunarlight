@@ -1,6 +1,6 @@
 // How long a piece of an edited text is and what its line ends are, and the pieces themselves.
 
-import { lossy } from '@nightworksio/lunarlight-bytes';
+import { lossy } from '@nightworksio/lunarlight-shared';
 
 /**
  * How long a piece of text is, how many lines end in it, and with what.

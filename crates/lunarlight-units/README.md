@@ -18,12 +18,14 @@ and one symbol, so a figure means one count whoever reads it:
   `4096`, to the nearest byte. A spelling that could mean another size
   is refused: `KB`, `kb`, `Mb`, `kib`, and a bare `G` unless the caller
   says, through `Bare`, what the program it reads from means by one.
-- `time`: lengths of time and rates, `30m`, `14d` and `120/m`, read
-  and written by the same rules: one symbol a unit, a symbol in another
-  case refused, since `M` is a month to some programs, and a slip of one
-  refused with the symbol it meant; and a number of a unit read as a
-  length of time exactly as it is written in decimal, `2500.5`
-  milliseconds, as a service names a wait (`time::decimal`).
+- `time`: lengths of time and rates, `30m`, `14d` and `120/m`, read and
+  written by the same rules: one symbol a unit, a symbol in another case
+  refused, since `M` is a month to some programs, and a slip of one refused
+  with the symbol it meant; and a number of a unit read as a length of time
+  exactly as it is written in decimal, `2500.5` milliseconds, as a service
+  names a wait (`time::decimal`); and a duration as ISO 8601 writes one,
+  `P1DT2H30M`, walked into its parts for a reader that holds them to its own
+  rules, and written as `PT1H30M` (`time::iso8601`).
 
 ```rust
 use lunarlight_units::{Bare, Error, Places, System, read, write};
@@ -44,7 +46,8 @@ A size is at most `MOST_BYTES`, the most a signed count of 64 bits
 holds, which is what a file's size is on every system and what PHP's
 integer holds, so no language reads a size another cannot.
 
-Every text is held to `MOST_TEXT_BYTES` before it is read, and an
+Every text is held to `MOST_TEXT_BYTES` before it is read, a number
+read by `time::decimal` to `time::MOST_DECIMAL_BYTES`, and an
 error is the kind of fault alone, holding nothing of the text.
 
 The answers are in `vectors/units/`, for every implementation that

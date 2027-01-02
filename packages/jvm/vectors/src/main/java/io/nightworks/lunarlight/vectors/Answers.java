@@ -3,6 +3,7 @@ package io.nightworks.lunarlight.vectors;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.hls.Address;
 import io.nightworks.lunarlight.hls.AttributeValue;
+import io.nightworks.lunarlight.hls.EveryAddress;
 import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.hls.ReadOptions;
 import io.nightworks.lunarlight.hls.Skipped;
@@ -33,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /** What each component answers its vectors, as each component's README says of them. */
@@ -58,6 +60,8 @@ final class Answers {
                 return Vectors.told(() -> shown(playlist(one)));
             case "rewrite":
                 return Vectors.told(() -> rewritten(one));
+            case "every":
+                return Vectors.told(() -> every(one));
             case "value":
                 return Vectors.field("ok", shown(AttributeValue.read(one.text("value"))));
             default:
@@ -66,12 +70,22 @@ final class Answers {
     }
 
     private static Playlist playlist(Case one) {
+        return Playlist.read(bytes(one), options(one));
+    }
+
+    private static byte[] bytes(Case one) {
         Object text = one.input.get("playlist");
-        byte[] bytes =
-                text == null
-                        ? Base64.getDecoder().decode(one.text("playlist_base64"))
-                        : Json.text(text).getBytes(StandardCharsets.UTF_8);
-        return Playlist.read(bytes, options(one));
+        return text == null
+                ? Base64.getDecoder().decode(one.text("playlist_base64"))
+                : Json.text(text).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, @Nullable Object> every(Case one) {
+        EveryAddress every = EveryAddress.read(bytes(one), options(one));
+        Map<String, @Nullable Object> shown =
+                Vectors.field("addresses", addresses(every.addresses()));
+        shown.put("written", every.rewrite(replacing(one)));
+        return shown;
     }
 
     private static ReadOptions options(Case one) {
@@ -111,13 +125,30 @@ final class Answers {
     }
 
     private static String rewritten(Case one) {
+        return playlist(one).rewrite(replacing(one));
+    }
+
+    private static Function<Address, @Nullable SecretText> replacing(Case one) {
         Map<String, @Nullable Object> replace = Json.object(one.input.get("replace"));
-        return playlist(one)
-                .rewrite(
-                        address -> {
-                            Object with = replace.get(address.reference());
-                            return with == null ? null : SecretText.of(Json.text(with));
-                        });
+        return address -> {
+            Object with = replace.get(address.reference());
+            return with == null ? null : SecretText.of(Json.text(with));
+        };
+    }
+
+    private static List<Object> addresses(List<Address> all) {
+        List<Object> addresses = new ArrayList<>();
+        for (Address address : all) {
+            Map<String, @Nullable Object> shown = Vectors.field("line", address.line());
+            shown.put("role", word(address.role()));
+            shown.put("tag", address.tag());
+            shown.put("attribute", address.attribute());
+            shown.put("written", address.written());
+            shown.put("reference", address.reference());
+            shown.put("resolved", address.resolved());
+            addresses.add(shown);
+        }
+        return addresses;
     }
 
     private static Map<String, @Nullable Object> shown(Playlist playlist) {
@@ -129,17 +160,6 @@ final class Answers {
             shown.put("attributes", pairs(tag.attributes()));
             tags.add(shown);
         }
-        List<Object> addresses = new ArrayList<>();
-        for (Address address : playlist.addresses()) {
-            Map<String, @Nullable Object> shown = Vectors.field("line", address.line());
-            shown.put("role", word(address.role()));
-            shown.put("tag", address.tag());
-            shown.put("attribute", address.attribute());
-            shown.put("written", address.written());
-            shown.put("reference", address.reference());
-            shown.put("resolved", address.resolved());
-            addresses.add(shown);
-        }
         List<Object> skipped = new ArrayList<>();
         for (Skipped line : playlist.skipped()) {
             Map<String, @Nullable Object> shown = Vectors.field("line", line.line());
@@ -149,7 +169,7 @@ final class Answers {
         Map<String, @Nullable Object> shown = Vectors.field("kind", word(playlist.kind()));
         shown.put("version", playlist.version());
         shown.put("tags", tags);
-        shown.put("addresses", addresses);
+        shown.put("addresses", addresses(playlist.addresses()));
         shown.put("skipped", skipped);
         shown.put("variables", pairs(playlist.variables()));
         return shown;

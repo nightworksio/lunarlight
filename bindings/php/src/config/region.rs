@@ -86,15 +86,15 @@ impl Regions {
         put.map_err(ConfigError::thrown)
     }
 
-    /// `desired` with every region `on_disk` holds intact carried into it.
+    /// `desired` with every region `onDisk` holds intact carried into it.
     ///
     /// # Errors
     ///
     /// A `ConfigError` for a file past the limits, and a body with a line that
     /// starts as a mark.
-    #[php(sensitive(on_disk, desired))]
-    pub fn carried(&self, on_disk: &str, desired: &str) -> Result<String, PhpException> {
-        let carried = self.0.carried(on_disk, desired);
+    #[php(sensitive(onDisk, desired))]
+    pub fn carried(&self, onDisk: &str, desired: &str) -> Result<String, PhpException> {
+        let carried = self.0.carried(onDisk, desired);
         carried.map_err(ConfigError::thrown)
     }
 }

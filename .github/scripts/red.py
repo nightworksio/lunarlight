@@ -37,7 +37,7 @@ TITLE = "CI is red"
 DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 # The workflows watched, by file, and red.yml's `workflow_run` names them.
 WATCHED = ["ci", "php", "python", "security", "kit", "sonar", "fuzz", "whole", "pins", "codeql", "release",
-           "swift"]
+           "swift", "mutants"]
 # How long each scheduled workflow may go without a scheduled run: its
 # period and two hours more, since GitHub starts a scheduled run late when
 # it is busy.
@@ -64,6 +64,8 @@ ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
 SCHEDULED = re.compile(r"^ {2}schedule:$", re.M)
 GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
 ERRORS_PER_JOB = 5
+# How the mutants' ledger begins what it says of itself.
+LEDGER = "kit-ledger: "
 JOBS_READ = 10
 # The jobs of a run on a page. GitHub gives up on 100 of a run that was asked
 # again in part, every time, with a 502 after ten seconds.
@@ -93,10 +95,13 @@ def part(workflow: str, run: dict) -> str:
 
 def errors(log: str) -> list[str]:
     """The first errors a job's log holds, the step's own exit code only
-    where nothing else was said."""
+    where nothing else was said. What the mutants' ledger says of itself,
+    how many mutants are carried and how many it holds (kit-ledger.py),
+    comes first, ahead of the mutants it names."""
     found = [line.strip() for line in ERROR.findall(log)]
     said = [line for line in found if not GENERIC.match(line)]
-    return [line[:300] for line in (said or found)[:ERRORS_PER_JOB]]
+    told = sorted(said or found, key=lambda line: not line.startswith(LEDGER))
+    return [line[:300] for line in told[:ERRORS_PER_JOB]]
 
 
 class Api:

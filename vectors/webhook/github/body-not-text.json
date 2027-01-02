@@ -20,7 +20,9 @@
   "expect": {
     "ok": {
       "proof": "signed",
-      "id": "github:af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7"
+      "id": "github:af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7",
+      "key": null,
+      "digest": "af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7"
     }
   }
 }

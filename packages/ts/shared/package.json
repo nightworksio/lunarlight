@@ -1,0 +1,32 @@
+{
+  "name": "@nightworksio/lunarlight-shared",
+  "description": "Internal to Lunarlight's packages: text as bytes and bytes as text, read as the Rust crates read them",
+  "version": "0.0.0",
+  "license": "MIT OR Apache-2.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/shared"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p ."
+  }
+}

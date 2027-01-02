@@ -44,7 +44,7 @@ use crate::signed::{Role, Signed};
 /// How often a file is judged anew because another client wrote first. Each
 /// time is another client's write, so a renewal that comes to the end of
 /// them shares its store with something that is no client.
-pub(crate) const TURNS: usize = 16;
+pub(crate) const MOST_TURNS: usize = 16;
 
 /// A file that was fetched, and its bytes.
 pub(crate) type Written<T> = (Signed<T>, Vec<u8>);
@@ -220,7 +220,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         let Some((root, bytes)) = era.of(&stamped.value) else {
             return Ok(held);
         };
-        let Ok(file) = Signed::<T>::read(bytes) else {
+        let Ok(file) = Signed::<T>::read(bytes, self.repository.ids) else {
             return Ok(held);
         };
         let checked = match file.verify(&self.verifier, keys, signers).await {
@@ -271,7 +271,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         mut held: HeldRoot,
     ) -> Result<Signed<Root>, Error> {
         let key = self.root_after(before);
-        for _ in 0..TURNS {
+        for _ in 0..MOST_TURNS {
             if let Some(theirs) = held.file {
                 return Ok(theirs);
             }
@@ -302,7 +302,7 @@ impl<H: Http, K: Kv + Current, V: Verifier> Client<H, K, V> {
         now: Timestamp,
         judge: impl Fn(&KeptFile<T>, &Signed<T>, bool) -> Result<Verdict, Kind>,
     ) -> Result<Signed<T>, Error> {
-        for turn in 0..TURNS {
+        for turn in 0..MOST_TURNS {
             if let Some(kept) = held.kept {
                 match judge(&kept, &newer, turn > 0)? {
                     Verdict::Yields => {

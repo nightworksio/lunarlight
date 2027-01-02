@@ -47,6 +47,9 @@ meter.prometheus()  # '# TYPE http_server_requests_total counter\n...'
 
 An endpoint's whole address and its headers are secrets: an endpoint and
 an export show the host alone, and the address and each header that holds
-a secret leave an export as a `Secret`. Each reads the time from its clock,
-the milliseconds since the Unix epoch, and draws a span's ids from its
-source of random bytes, both the host's where none is given.
+a secret leave an export as a `Secret`.
+
+Each reads the time from its clock, a function that answers a `datetime` with
+its offset from UTC, of which a part of a millisecond is cut toward the past,
+and draws a span's ids from its source of random bytes, both the host's where
+none is given. A span lasts as long as its clock went on, to the microsecond.

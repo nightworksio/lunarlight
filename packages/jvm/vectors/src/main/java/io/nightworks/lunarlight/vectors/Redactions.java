@@ -1,5 +1,6 @@
 package io.nightworks.lunarlight.vectors;
 
+import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.redact.Alike;
 import io.nightworks.lunarlight.redact.Checksum;
@@ -124,10 +125,17 @@ final class Redactions {
             return Shape.segmentAfter(name, Json.text(given.get("after")));
         }
         String checksum = Vectors.textOrNone(given.get("checksum"));
+        Object proof = given.get("proof");
+        List<String> proofs =
+                proof instanceof List
+                        ? Json.texts(proof)
+                        : proof == null
+                                ? Collections.emptyList()
+                                : Collections.singletonList(Json.text(proof));
         return Shape.of(
                 name,
                 Json.text(given.get("pattern")),
-                Vectors.textOrNone(given.get("proof")),
+                proofs,
                 checksum == null ? null : Checksum.valueOf(checksum.toUpperCase(Locale.ROOT)));
     }
 
@@ -136,11 +144,11 @@ final class Redactions {
         Map<String, @Nullable Object> given = Json.object(written);
         Secret secret = Secret.of(Json.text(given.get("value")));
         if (given.get("name") != null) {
-            secret = secret.named(Json.text(given.get("name")));
+            secret = secret.withName(Json.text(given.get("name")));
         }
         return given.get("expires") == null
                 ? secret
-                : secret.expires(moment(given.get("expires")));
+                : secret.withExpires(moment(given.get("expires")));
     }
 
     private static Instant moment(@Nullable Object written) {
@@ -168,8 +176,15 @@ final class Redactions {
         }
         if (given.get("known") != null) {
             for (Object known : Json.list(given.get("known"))) {
-                rules = rules.known(secret(known));
+                Object text = Json.object(known).get("replacement");
+                rules =
+                        text == null
+                                ? rules.known(secret(known))
+                                : rules.knownAs(Json.text(text), secret(known));
             }
+        }
+        if (given.get("shortest_known") != null) {
+            rules = rules.shortestKnown(Json.count(given.get("shortest_known")));
         }
         if (given.get("references") != null) {
             rules = rules.references(keys(given.get("references")));
@@ -246,11 +261,12 @@ final class Redactions {
         Learned.Builder builder =
                 Learned.of(Json.count(given.get("shortest")), rules(one.input));
         Set clock = new Set();
-        if (given.get("timed") != null) {
+        // A timed of system leaves the clock the values are made with.
+        if (given.get("timed") == null) {
+            builder.forGood();
+        } else if (!"system".equals(given.get("timed"))) {
             clock.now = moment(given.get("timed"));
             builder.clock(clock);
-        } else {
-            builder.forGood();
         }
         if (given.get("many") != null) {
             builder.crowdedPast(Json.count(given.get("many")));
@@ -298,8 +314,21 @@ final class Redactions {
                 learned.sent(text);
                 return null;
             case "at":
-                clock.now = moment(given);
-                return null;
+                if (given != null) {
+                    clock.now = moment(given);
+                    return null;
+                }
+                // Past the last instant the engine reads: what reads it is refused.
+                clock.now = Instant.MAX;
+                try {
+                    learned.crowded();
+                } catch (LunarlightException refusal) {
+                    if (refusal.kind().equals(LunarlightException.REQUEST)) {
+                        return null;
+                    }
+                    throw refusal;
+                }
+                throw new IllegalStateException("a time past the last there is was told");
             case "crowded":
                 return learned.crowded();
             case "many":
@@ -323,6 +352,9 @@ final class Redactions {
 
     private static Object redacted(Case one, Redactor redactor) {
         Map<String, @Nullable Object> given = one.input;
+        if (given.containsKey("left_out")) {
+            return redactor.leftOut();
+        }
         if (given.containsKey("value")) {
             return value(redactor, Json.write(given.get("value")));
         }
@@ -397,13 +429,15 @@ final class Redactions {
         same(Collections.emptyMap(), again.report());
         same(shown, shown("text", redactor.texts(Collections.singletonList(text)).get(0)));
         byte[] whole = text.getBytes(StandardCharsets.UTF_8);
+        // A stream removes a line past its bound, and a text has none.
+        int longest = Math.max(whole.length, Redactor.LONGEST_LINE);
         int step = whole.length / CUTS + 1;
         for (int at = 0; at <= whole.length; at += step) {
             same(
                     Vectors.sorted(shown),
                     Vectors.sorted(
                             streamed(
-                                    redactor.stream(),
+                                    redactor.stream(longest),
                                     Arrays.asList(
                                             Arrays.copyOf(whole, at),
                                             Arrays.copyOfRange(whole, at, whole.length)))));

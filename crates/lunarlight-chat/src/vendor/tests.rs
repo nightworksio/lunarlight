@@ -1,4 +1,4 @@
-use lunarlight_markdown::chat::Measure;
+use lunarlight_lines::Measure;
 
 use super::*;
 
@@ -131,9 +131,12 @@ fn each_vendor_writes_markdown_in_its_own_markup() {
 
 #[test]
 fn a_link_to_matrix_to_is_no_link_on_matrix_alone() {
-    let markdown = "[Ann](https://matrix.to/#/@ann:example.org)";
-    let matrix = Vendor::Matrix.profile().convert(markdown).unwrap();
-    assert_eq!(matrix.body(), "Ann");
-    let mastodon = Vendor::Mastodon.profile().convert(markdown).unwrap();
-    assert!(mastodon.body().contains("https://matrix.to/"));
+    for address in ["https://matrix.to/", "http://matrix.to/"] {
+        let markdown = format!("[Ann]({address}#/@ann:example.org)");
+        let matrix = Vendor::Matrix.profile().convert(&markdown).unwrap();
+        assert_eq!(matrix.body(), "Ann", "{address}");
+        assert_eq!(matrix.html(), Some("<p>Ann</p>"), "{address}");
+        let mastodon = Vendor::Mastodon.profile().convert(&markdown).unwrap();
+        assert!(mastodon.body().contains(address), "{address}");
+    }
 }

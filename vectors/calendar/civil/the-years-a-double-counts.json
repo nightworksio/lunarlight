@@ -1,0 +1,16 @@
+{
+  "component": "calendar",
+  "case": "civil/the-years-a-double-counts",
+  "input": {
+    "days": [
+      8765819999280837,
+      -8765820000719528
+    ]
+  },
+  "expect": {
+    "ok": [
+      [24000000000000, 12, 31],
+      [-24000000000000, 1, 1]
+    ]
+  }
+}

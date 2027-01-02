@@ -8,6 +8,7 @@ use lunarlight_clock::Clock;
 use lunarlight_rand::Random;
 use lunarlight_store::{Sql, Statement};
 
+use crate::Tries;
 use crate::consumer::{Consumer, Handler};
 use crate::event::Envelope;
 use crate::message::Message;
@@ -15,7 +16,6 @@ use crate::name::{MessageId, QueueName};
 use crate::queues::{Doubled, Queues};
 use crate::sender::{Outgoing, Queue, Sender, SenderError};
 use crate::table::{Outbox, SqlQueue};
-use crate::tries::Tries;
 
 /// The receivers of one event, listed in one place: each a queue of its own,
 /// the tries it is held to and the handler of what reaches it.

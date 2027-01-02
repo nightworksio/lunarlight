@@ -1,5 +1,7 @@
 // The values an event is placed by: a day or a time, and a length.
 
+import { civil, daysIn } from '@nightworksio/lunarlight-calendar';
+import { seconds } from '@nightworksio/lunarlight-schedule';
 import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
@@ -7,7 +9,8 @@ import {
     upper,
     utf8,
     wholeWithin,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
+import { iso8601Parts } from '@nightworksio/lunarlight-units';
 
 import { Property } from './tree.ts';
 
@@ -31,32 +34,8 @@ export function held(at: number): number | undefined {
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
 
-/**
- * Whether `day` is a day of `month` in `year`: one the calendar keeps, and does not roll on from. A
- * day the month has not rolls into another, whose day of the month is another number, and a part of
- * a day is cut off, so the day the moment falls on is `day` only where it is one.
- */
-function named(year: number, month: number, day: number): boolean {
-    return momentOf(year, month, day, 0, 0, 0).getUTCDate() === day;
-}
-
-/**
- * The moment a wall-clock time in UTC is. A year below 100 is a year of its own, which `Date.UTC`
- * would read as one of the 1900s.
- */
-function momentOf(
-    year: number,
-    month: number,
-    day: number,
-    hour: number,
-    minute: number,
-    second: number,
-): Date {
-    const moment = new Date(0);
-    moment.setUTCFullYear(year, month - 1, day);
-    moment.setUTCHours(hour, minute, second, 0);
-    return moment;
-}
+/** The seconds of a day. */
+export const DAY = 86_400;
 
 /** A time's year, month and day, and its hour, minute and second where it has a clock. */
 type Parts = readonly [number, number, number, number?, number?, number?];
@@ -90,7 +69,7 @@ export class When {
         if (
             !wholeWithin(year, -9999, 9999) ||
             !wholeWithin(month, 1, 12) ||
-            !named(year, month, day) ||
+            !wholeWithin(day, 1, daysIn(year, month)) ||
             !wholeWithin(hour, 0, 23) ||
             !wholeWithin(minute, 0, 59) ||
             !wholeWithin(second, 0, 59) ||
@@ -136,16 +115,11 @@ export class When {
      *     9999-12-30T22:00:00Z
      */
     static utc(moment: Date): When {
-        // One past the instants held is no date, whose parts name no time.
-        const second = new Date(Number(held(secondInDate(moment))) * 1000);
-        return new When('utc', [
-            second.getUTCFullYear(),
-            second.getUTCMonth() + 1,
-            second.getUTCDate(),
-            second.getUTCHours(),
-            second.getUTCMinutes(),
-            second.getUTCSeconds(),
-        ]);
+        const second = held(secondInDate(moment));
+        if (second === undefined) {
+            throw new RangeError('the moment is past the instants there are');
+        }
+        return new When('utc', wallParts(second));
     }
 
     /**
@@ -175,7 +149,7 @@ export class When {
         if (this.form !== 'utc') {
             return undefined;
         }
-        return momentOf(this.year, this.month, this.day, this.hour, this.minute, this.second);
+        return new Date(wallSeconds(this) * 1000);
     }
 }
 
@@ -254,7 +228,7 @@ export function bareWhen(value: string): When | undefined {
         }
         const [year = 0, month = 0, day2 = 0, hour = 0, minute = 0, second = 0] = numbers(found);
         const wall = When.floating(year, month, day2, hour, minute, second);
-        return found[7] === '' ? wall : When.utc(momentOf(year, month, day2, hour, minute, second));
+        return found[7] === '' ? wall : When.utc(new Date(wallSeconds(wall) * 1000));
     } catch {
         return undefined;
     }
@@ -281,23 +255,14 @@ export function writtenBare(when: When): string | undefined {
  * clock, or the moment on UTC's clock.
  */
 export function wallSeconds(when: When): number {
-    return Math.floor(
-        momentOf(when.year, when.month, when.day, when.hour, when.minute, when.second).getTime() /
-            1000,
-    );
+    return seconds(when);
 }
 
-/** The parts of the wall clock `seconds` from 1970 as if UTC's: year, month, day, hour, minute, second. */
-export function wallParts(seconds: number): [number, number, number, number, number, number] {
-    const moment = new Date(seconds * 1000);
-    return [
-        moment.getUTCFullYear(),
-        moment.getUTCMonth() + 1,
-        moment.getUTCDate(),
-        moment.getUTCHours(),
-        moment.getUTCMinutes(),
-        moment.getUTCSeconds(),
-    ];
+/** The parts of the wall clock `at` seconds from 1970 as if UTC's: year, month, day, hour, minute, second. */
+export function wallParts(at: number): [number, number, number, number, number, number] {
+    const day = Math.floor(at / DAY);
+    const rest = at - day * DAY;
+    return [...civil(day), Math.floor(rest / 3600), Math.floor((rest % 3600) / 60), rest % 60];
 }
 
 /**
@@ -386,34 +351,26 @@ export function writtenUtc(moment: Date): string | undefined {
 }
 
 /** The most days, and the most seconds, a length counts: what a Rust `u32` holds. */
-const MOST = 4_294_967_295;
+const MOST_REACH = 4_294_967_295;
 
 /** The number `digits` writes, ASCII digits alone, at least one; nothing past `most`. */
-export function number(digits: string, most: number = MOST): number | undefined {
+export function number(digits: string, most: number = MOST_REACH): number | undefined {
     const value = Number(digits);
     return /^\d+$/u.test(digits) && value <= most ? value : undefined;
 }
 
-/**
- * RFC 5545's `dur-value` of weeks, its letters in capitals: the sign and the weeks. The text is
- * folded first, as an expression that takes either case takes Unicode's, and `ſ` for an `S`.
- */
-const WEEKS = /^([+-]?)P(\d+)W$/u;
-
-/**
- * RFC 5545's `dur-value` of days and time, its letters in capitals: the sign, the days, and the
- * part after `T`, which {@link CLOCK} reads.
- */
-const DAYS = /^([+-]?)P(?:(\d+)D)?(?:T([\dHMS]*))?$/u;
-
-/** The part of a `dur-value` after its `T`: the hours, the minutes and the seconds, in that order. */
-const CLOCK = /^(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/u;
+/** The letters after a `dur-value`'s `T`, in their order, each with its seconds. */
+const CLOCK: readonly (readonly [string, number])[] = [
+    ['H', 3600],
+    ['M', 60],
+    ['S', 1],
+];
 
 /** `digits` times `size`, 0 where there are none, or nothing past what is counted. */
 function counted(digits: string | undefined, size: number): number | undefined {
     // Digits past a double's are past the most either way.
     const value = Number(digits ?? '') * size;
-    return value > MOST ? undefined : value;
+    return value > MOST_REACH ? undefined : value;
 }
 
 /**
@@ -435,7 +392,7 @@ export class Duration {
 
     /** @throws {RangeError} where a count is not a whole number from 0 to what a `u32` holds */
     constructor(negative: boolean, days: number, seconds: number) {
-        if (!wholeWithin(days, 0, MOST) || !wholeWithin(seconds, 0, MOST)) {
+        if (!wholeWithin(days, 0, MOST_REACH) || !wholeWithin(seconds, 0, MOST_REACH)) {
             throw new RangeError('a length counts from 0 to 4294967295 days and seconds');
         }
         this.negative = negative && (days !== 0 || seconds !== 0);
@@ -447,40 +404,40 @@ export class Duration {
      * The length `text` writes, RFC 5545's `dur-value`: `[+|-]P`, then weeks alone, or days, a `T`
      * and hours, minutes and seconds, each of those after the `T` optional but one, in that order.
      * ASCII's letters are read in either case. Nothing where it is not one, or is past what is
-     * counted.
+     * counted. The units package walks the parts after the sign; which letters are taken, and no
+     * fraction, is RFC 5545's rule here.
      */
     static parse(text: string): Duration | undefined {
-        const written = upper(text);
-        const weeks = WEEKS.exec(written);
-        if (weeks !== null) {
-            const days = counted(weeks[2], 7);
-            return days === undefined ? undefined : new Duration(weeks[1] === '-', days, 0);
-        }
-        const found = DAYS.exec(written);
-        const clock = CLOCK.exec(found?.[3] ?? '');
-        // A length says days or a `T`, and a `T` at least one count after it.
-        if (
-            found === null ||
-            clock === null ||
-            (found[3] ?? found[2]) === undefined ||
-            found[3] === ''
-        ) {
+        const negative = text.startsWith('-');
+        const parts = iso8601Parts(negative || text.startsWith('+') ? text.slice(1) : text);
+        if (parts === undefined || parts.some((part) => part.fraction !== undefined)) {
             return undefined;
         }
-        const days = counted(found[2], 1);
+        const [first] = parts;
+        if (parts.length === 1 && first?.letter === 'W' && !first.timed) {
+            const days = counted(first.whole, 7);
+            return days === undefined ? undefined : new Duration(negative, days, 0);
+        }
+        const dated = parts.filter((part) => !part.timed);
+        const [day] = dated;
+        if (dated.length > 1 || (day !== undefined && day.letter !== 'D')) {
+            return undefined;
+        }
+        const days = counted(day?.whole, 1);
+        let units: readonly (readonly [string, number])[] = CLOCK;
         let total = 0;
-        for (const [digits, size] of [
-            [clock[1], 3600],
-            [clock[2], 60],
-            [clock[3], 1],
-        ] as const) {
-            const part = counted(digits, size);
-            if (part === undefined || total + part > MOST) {
+        for (const part of parts.filter((each) => each.timed)) {
+            // A letter that is not left is at -1, where there is nothing.
+            const found = units.findIndex(([letter]) => letter === part.letter);
+            const unit = units[found];
+            const value = unit === undefined ? undefined : counted(part.whole, unit[1]);
+            if (value === undefined || total + value > MOST_REACH) {
                 return undefined;
             }
-            total += part;
+            units = units.slice(found + 1);
+            total += value;
         }
-        return days === undefined ? undefined : new Duration(found[1] === '-', days, total);
+        return days === undefined ? undefined : new Duration(negative, days, total);
     }
 
     /** `-P1DT2H30M`, `P2W`, `PT0S`: the one spelling of the length. */

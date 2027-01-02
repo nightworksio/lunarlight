@@ -4,21 +4,16 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_bridge::trace as bridge;
-use serde_json::{Value, json};
 
-use super::called;
-use crate::bridged;
+use super::{TraceStateError, TraceparentError};
 
 /// What the services of a trace keep of their own, each under a key of its
 /// own, as a `tracestate` carries it. A value is another service's, so it
 /// is behind a method.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\TraceState")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct TraceState {
-    members: Vec<(String, String)>,
-}
+#[php(name = "Lunarlight\\Trace\\TraceState")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct TraceState(lunarlight_http::TraceState);
 
 #[php_impl]
 impl TraceState {
@@ -32,71 +27,46 @@ impl TraceState {
     /// A `TraceStateError` where a member cannot be read, a key is given
     /// twice, or there are more than `MOST_MEMBERS`.
     pub fn read(values: Vec<String>) -> Result<Self, PhpException> {
-        let read = called(bridge::tracestate(&Value::from(values).to_string()))?;
-        let read: Value = bridged::typed(read)?;
-        Ok(Self {
-            members: members(&read),
-        })
+        let values = values.into_boxed_slice();
+        let read = lunarlight_http::TraceState::read(values.iter().map(String::as_str));
+        read.map(Self).map_err(TraceStateError::thrown)
     }
 
     /// Each member, `[$key, $value]`, in order.
     pub fn members(&self) -> Vec<Vec<String>> {
-        self.members
-            .iter()
-            .map(|(key, value)| vec![key.clone(), value.clone()])
-            .collect()
+        members(&self.0)
     }
 
     /// The state as a `tracestate` carries it.
     pub fn __to_string(&self) -> String {
-        written(&self.members)
+        self.0.to_string()
     }
 }
 
-/// The members `read`, a context or a state the bridge answered, holds.
-fn members(read: &Value) -> Vec<(String, String)> {
-    let pairs = read.get("members").and_then(Value::as_array);
-    pairs
-        .into_iter()
-        .flatten()
-        .filter_map(|pair| {
-            let [key, value] = [pair.get(0)?, pair.get(1)?].map(Value::as_str);
-            Some((key?.to_owned(), value?.to_owned()))
-        })
+/// Each member of `state`, `[$key, $value]`, in order.
+fn members(state: &lunarlight_http::TraceState) -> Vec<Vec<String>> {
+    state
+        .members()
+        .map(|(key, value)| vec![key.to_owned(), value.to_owned()])
         .collect()
-}
-
-/// `members` as a `tracestate` carries them.
-fn written(members: &[(String, String)]) -> String {
-    let members: Vec<String> = members
-        .iter()
-        .map(|(key, value)| format!("{key}={value}"))
-        .collect();
-    members.join(",")
 }
 
 /// Where a span stands: the trace it is a part of, its own id, whether the
 /// trace is sampled, whether it is another service's, read from a request,
 /// and what the services of the trace keep of their own.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\SpanContext")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct SpanContext {
-    trace_id: String,
-    span_id: String,
-    sampled: bool,
-    remote: bool,
-    members: Vec<(String, String)>,
-}
+#[php(name = "Lunarlight\\Trace\\SpanContext")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct SpanContext(lunarlight_trace::SpanContext);
 
 #[php_impl]
 impl SpanContext {
     /// The header a trace is carried on in.
-    const TRACEPARENT: &str = "traceparent";
+    const TRACEPARENT: &str = lunarlight_http::TRACEPARENT;
 
     /// The header that carries what the services of a trace keep of their
     /// own.
-    const TRACESTATE: &str = "tracestate";
+    const TRACESTATE: &str = lunarlight_http::TRACESTATE;
 
     /// The context a `traceparent` says, another service's: the space and
     /// the tab around it are passed over.
@@ -108,18 +78,8 @@ impl SpanContext {
     /// `00` with more after its flags, or names a trace or a parent that
     /// is all zero.
     pub fn read(traceparent: &str) -> Result<Self, PhpException> {
-        let read: Value = bridged::typed(called(bridge::traceparent(traceparent))?)?;
-        let text = |name: &str| read.get(name).and_then(Value::as_str).map(str::to_owned);
-        Ok(Self {
-            trace_id: text("trace_id").unwrap_or_default(),
-            span_id: text("parent_id").unwrap_or_default(),
-            sampled: read
-                .get("sampled")
-                .and_then(Value::as_bool)
-                .unwrap_or_default(),
-            remote: true,
-            members: Vec::new(),
-        })
+        let read = lunarlight_http::read_traceparent(traceparent);
+        read.map(Self).map_err(TraceparentError::thrown)
     }
 
     /// The context a request was sent with, its headers `[$name => $value]`,
@@ -130,104 +90,75 @@ impl SpanContext {
     ///
     /// A `TypeError` for a header that is no name and string.
     pub fn received(headers: &ZendHashTable) -> Result<Option<Self>, PhpException> {
-        let read = called(bridge::received(&super::headers(headers)?))?;
-        context(&read)
+        let headers = super::headers(headers)?;
+        Ok(lunarlight_trace::SpanContext::received(headers).map(Self))
     }
 
     /// The same context, holding `state`.
     pub fn with_state(&self, state: &TraceState) -> Self {
-        Self {
-            members: state.members.clone(),
-            ..self.copy()
-        }
+        Self(self.0.clone().with_state(state.0.clone()))
     }
 
     /// The trace it is a part of, as 32 hexadecimal digits.
     #[php(getter)]
     pub fn get_trace_id(&self) -> String {
-        self.trace_id.clone()
+        self.0.trace_id().to_string()
     }
 
     /// Its own id, as 16 hexadecimal digits.
     #[php(getter)]
     pub fn get_span_id(&self) -> String {
-        self.span_id.clone()
+        self.0.span_id().to_string()
     }
 
     /// Whether its trace is sampled.
     #[php(getter)]
     pub fn get_sampled(&self) -> bool {
-        self.sampled
+        self.0.is_sampled()
     }
 
     /// Whether it is another service's, read from a request.
     #[php(getter)]
     pub fn get_remote(&self) -> bool {
-        self.remote
+        self.0.is_remote()
     }
 
     /// What the services of its trace keep of their own.
     pub fn state(&self) -> TraceState {
-        TraceState {
-            members: self.members.clone(),
-        }
+        TraceState(self.0.state().clone())
     }
 
     /// Its `traceparent`, of version `00`.
     pub fn traceparent(&self) -> String {
-        let flags = if self.sampled { "01" } else { "00" };
-        format!("00-{}-{}-{flags}", self.trace_id, self.span_id)
+        self.0.traceparent()
     }
 
     /// The headers a request carries it on to the service it is sent to in,
     /// `[[$name, $value], …]`: its `traceparent`, and its `tracestate` where
     /// it holds a member.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge reads the context it wrote.
-    pub fn carried(&self) -> Result<Vec<Vec<String>>, PhpException> {
-        let carried = called(bridge::carried(&self.handed().to_string()))?;
-        bridged::typed(carried)
+    pub fn carried(&self) -> Vec<Vec<String>> {
+        let mut headers = vec![vec![
+            lunarlight_http::TRACEPARENT.to_owned(),
+            self.0.traceparent(),
+        ]];
+        if !self.0.state().is_empty() {
+            headers.push(vec![
+                lunarlight_http::TRACESTATE.to_owned(),
+                self.0.state().to_string(),
+            ]);
+        }
+        headers
     }
 }
 
 impl SpanContext {
-    /// The context as the bridge reads one back.
-    pub(crate) fn handed(&self) -> Value {
-        json!({
-            "traceparent": self.traceparent(),
-            "tracestate": written(&self.members),
-            "remote": self.remote,
-        })
+    /// The context `context` of the crate's.
+    pub(super) const fn of(context: lunarlight_trace::SpanContext) -> Self {
+        Self(context)
     }
 
-    fn copy(&self) -> Self {
-        Self {
-            trace_id: self.trace_id.clone(),
-            span_id: self.span_id.clone(),
-            sampled: self.sampled,
-            remote: self.remote,
-            members: self.members.clone(),
-        }
+    /// The crate's context.
+    pub(super) const fn engine(&self) -> &lunarlight_trace::SpanContext {
+        &self.0
     }
-
-    /// The context the bridge wrote as `read`.
-    fn of(read: &Value) -> Self {
-        let text = |name: &str| read.get(name).and_then(Value::as_str).map(str::to_owned);
-        let flag = |name: &str| read.get(name).and_then(Value::as_bool).unwrap_or_default();
-        Self {
-            trace_id: text("trace_id").unwrap_or_default(),
-            span_id: text("span_id").unwrap_or_default(),
-            sampled: flag("sampled"),
-            remote: flag("remote"),
-            members: members(read),
-        }
-    }
-}
-
-/// The context the bridge answered as `read`, which is `null` for none.
-pub(super) fn context(read: &str) -> Result<Option<SpanContext>, PhpException> {
-    let read: Value = bridged::typed(read)?;
-    Ok((!read.is_null()).then(|| SpanContext::of(&read)))
 }

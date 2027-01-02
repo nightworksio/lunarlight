@@ -13,14 +13,21 @@ use crate::crossing::{Answer, Request, answered, answered_with, ported, quiet};
 refused!(Failure, Refusal);
 
 /// The name `task` asks the addresses of.
-fn asked(task: &Task<String>) -> String {
-    Answer::of(task.question())
-        .and_then(|mut question| question.field("host"))
-        .unwrap_or_default()
+///
+/// # Errors
+///
+/// As [`answered`], where the question names no host: one that cannot be
+/// read ends the call as a fault of the component's.
+fn asked(task: &Task<String>) -> Result<String, Failed> {
+    Answer::of(task.question())?.field("host")
 }
 
-/// A dial being judged.
-pub struct Dialed(Task<String>);
+/// A dial being judged, and the name it asks the addresses of, read when it
+/// is asked.
+pub struct Dialed {
+    task: Task<String>,
+    host: String,
+}
 
 /// What `step` of judging a dial comes to.
 fn dialing(step: Step<String>) -> Dialing {
@@ -28,24 +35,29 @@ fn dialing(step: Step<String>) -> Dialing {
         Step::Done(done) => {
             Dialing::Done(done.and_then(|done| answered(&done)).map_err(Failure::from))
         }
-        Step::Asks(task) => Dialing::Asks(DialingLookup::new(Dialed(task))),
+        Step::Asks(task) => match asked(&task) {
+            Ok(host) => Dialing::Asks(DialingLookup::new(Dialed { task, host })),
+            Err(failure) => Dialing::Done(Err(failure.into())),
+        },
     }
 }
 
 impl GuestDialingLookup for Dialed {
     fn host(&self) -> String {
-        asked(&self.0)
+        self.host.clone()
     }
 
     fn answer(lookup: DialingLookup, addresses: Result<Vec<String>, String>) -> Dialing {
-        dialing(lookup.into_inner::<Self>().0.answer(&ported(addresses)))
+        dialing(lookup.into_inner::<Self>().task.answer(&ported(addresses)))
     }
 }
 
-/// A handshake being judged, and the secrets it was handed with, which its
-/// URL is answered with.
+/// A handshake being judged, the name it asks the addresses of, read when
+/// it is asked, and the secrets it was handed with, which its URL is
+/// answered with.
 pub struct Greeted {
     task: Task<String>,
+    host: String,
     handed: Vec<secret::Secret>,
 }
 
@@ -57,17 +69,20 @@ fn opening(step: Step<String>, handed: Vec<secret::Secret>) -> Opening {
                 done.and_then(|done| answered_with(&done, &handed));
             Opening::Done(opened.map_err(Failure::from))
         }
-        Step::Asks(task) => Opening::Asks(OpeningLookup::new(Greeted { task, handed })),
+        Step::Asks(task) => match asked(&task) {
+            Ok(host) => Opening::Asks(OpeningLookup::new(Greeted { task, host, handed })),
+            Err(failure) => Opening::Done(Err(failure.into())),
+        },
     }
 }
 
 impl GuestOpeningLookup for Greeted {
     fn host(&self) -> String {
-        asked(&self.task)
+        self.host.clone()
     }
 
     fn answer(lookup: OpeningLookup, addresses: Result<Vec<String>, String>) -> Opening {
-        let Self { task, handed } = lookup.into_inner();
+        let Self { task, handed, .. } = lookup.into_inner();
         opening(task.answer(&ported(addresses)), handed)
     }
 }
@@ -106,8 +121,8 @@ impl Guest for Component {
     type OpeningLookup = Greeted;
     type Policy = Judge;
 
-    fn internal_ranges() -> Vec<String> {
+    fn internal_ranges() -> Result<Vec<String>, Failure> {
         quiet();
-        answered(&egress::internal_ranges()).unwrap_or_default()
+        Ok(answered(&egress::internal_ranges())?)
     }
 }

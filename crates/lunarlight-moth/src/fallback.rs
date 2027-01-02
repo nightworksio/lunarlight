@@ -13,7 +13,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// matches answered by `handler`, whatever its method.
     ///
     /// The handler is one as any route's is, and takes the request whole as an
-    /// `http::Request<Vec<u8>>`. It is behind everything a route is: the guards
+    /// `http::Request<Body>`. It is behind everything a route is: the guards
     /// of [`App::listening`], the body limit, a browser's preflight and the
     /// rate limits hold the request first, and then each admission the handler
     /// reads and each [`App::before`] sees it. A path routed for other methods
@@ -27,13 +27,16 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// request no route answers is, and a watch is told of no route, so it
     /// becomes the label of no metric.
     ///
+    /// It answers every method, so what its extractors need of a route that
+    /// changes something, as [`Wiring::changing`] says, it needs too.
+    ///
     /// ```
     /// use std::task::Poll;
     ///
     /// use http::{Request, StatusCode};
-    /// use lunarlight_moth::App;
+    /// use lunarlight_moth::{App, Body};
     ///
-    /// async fn nowhere(request: Request<Vec<u8>>) -> (StatusCode, String) {
+    /// async fn nowhere(request: Request<Body>) -> (StatusCode, String) {
     ///     let said = format!("nothing answers a {} here", request.method());
     ///     (StatusCode::NOT_FOUND, said)
     /// }
@@ -65,6 +68,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             return Err(RouteError::FallbackRepeated);
         }
         let wiring = H::wiring();
+        self.changes.route("the fallback", true, &wiring);
+        let wiring = wiring.changes(true);
         self.pipeline.pieces.fallback = wiring.reads_pieces();
         let asks = wiring.asks();
         let Wiring { needs, kept, .. } = wiring.settled();

@@ -6,11 +6,27 @@
 
 use crate::surface::secret::Secret;
 use crate::surface::session::{check, draw, key, standing};
+use crate::time;
 use lunarlight_testkit::vectors::{self, Vector};
 use serde_json::{Value, json};
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/session");
+
+/// The answer of a draw, its id, which it names by its place, written as
+/// its text: what the vectors expect, where a binding hands it over as a
+/// handle.
+fn drawn(json: &str, secrets: &[Secret]) -> String {
+    let mut answer: Value = serde_json::from_str(json).unwrap();
+    let place = answer["id"]["secret"].as_u64().unwrap();
+    answer["id"] = json!(text(secrets[usize::try_from(place).unwrap()].expose()));
+    answer.to_string()
+}
+
+/// The text of `value`, a secret's bytes.
+fn text(value: impl AsRef<[u8]>) -> String {
+    String::from_utf8(value.as_ref().to_vec()).unwrap()
+}
 
 /// A secret `value`, and its place among those a call is handed.
 fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
@@ -18,10 +34,20 @@ fn lend(value: &str, secrets: &mut Vec<Secret>) -> Value {
     json!({ "secret": secrets.len() - 1 })
 }
 
+/// The session `input` describes, each of its times an instant.
+fn judged(input: &Value) -> String {
+    let mut judged = input.clone();
+    for member in ["created", "seen", "now"] {
+        time::placed(&mut judged, member);
+    }
+    judged.to_string()
+}
+
 fn answer(case: &str, input: &Value) -> Value {
     let mut secrets = Vec::new();
     let answer = match case.split('/').next().unwrap() {
-        "id" => draw(&vectors::unhex(input["drawn"].as_str().unwrap()).unwrap()),
+        "id" => draw(&vectors::unhex(input["drawn"].as_str().unwrap()).unwrap())
+            .map(|answer| drawn(answer.json(), answer.secrets())),
         "key" => {
             let request = match input.get("presented") {
                 Some(presented) => {
@@ -31,7 +57,7 @@ fn answer(case: &str, input: &Value) -> Value {
             };
             key(&request.to_string(), &secrets.iter().collect::<Vec<_>>())
         }
-        "standing" => standing(&input.to_string()).map(|written| {
+        "standing" => standing(&judged(input)).map(|written| {
             let mut answer: Value = serde_json::from_str(&written).unwrap();
             // Past what a double holds apart, the README writes it tagged.
             if let Some(left) = answer["left"].as_u64().filter(|left| *left >= 1 << 53) {

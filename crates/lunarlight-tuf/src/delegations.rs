@@ -19,6 +19,8 @@ const TOP_LEVEL: [File; 4] = [File::Root, File::Timestamp, File::Snapshot, File:
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Delegations {
     keys: Keys,
+    /// Whether a key is listed under an id that is not its hash.
+    pub(crate) unhashed: bool,
     roles: Vec<Delegated>,
 }
 
@@ -83,8 +85,10 @@ impl Delegations {
             .map(|role| Delegated::of(&role))
             .collect::<Result<Vec<_>, Kind>>()?;
         each_once(roles.iter().map(|role| Ok((role.name.as_str(), ()))))?;
+        let (keys, unhashed) = keys(&node.get("keys".into()).ok_or(Kind::Malformed)?)?;
         Ok(Self {
-            keys: keys(&node.get("keys".into()).ok_or(Kind::Malformed)?)?,
+            keys,
+            unhashed,
             roles,
         })
     }
@@ -189,6 +193,7 @@ mod tests {
         };
         let by = Arc::new(Delegations {
             keys: Keys::new(),
+            unhashed: false,
             roles: (0..1000).map(role).collect(),
         });
         let mut asking = Asking::all(Arc::clone(&by));

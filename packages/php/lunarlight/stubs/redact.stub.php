@@ -15,19 +15,26 @@ namespace Lunarlight\Redact {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use OverflowException;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
     use TypeError;
+    use ValueError;
 
     /** Why a value was not redacted: it holds more values than a redactor reads. */
-    final class TooMany extends OverflowException implements Explain
+    final class TooMany extends OverflowException implements Explain, Refusal
     {
         public const string KIND = 'too_many';
 
         public function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -48,10 +55,10 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a redactor could not be made from the rules it was given. */
-    final class InvalidRule extends InvalidArgumentException implements Explain
+    final class InvalidRule extends InvalidArgumentException implements Explain, Refusal
     {
-        /** `marker`, `pattern`, `known` or `marker_key`. */
-        public readonly string $kind;
+        /** `marker`, `pattern`, `known`, `marker_key` or `replacement`. */
+        public readonly string $reason;
 
         private function __construct()
         {
@@ -73,6 +80,15 @@ namespace Lunarlight\Redact {
         {
         }
 
+        public static function replacement(): self
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
+        {
+        }
+
         /** This error, explained as the engine explains it, as the problem `code`. */
         public function explain(Code $code): Problem
         {
@@ -90,11 +106,16 @@ namespace Lunarlight\Redact {
     }
 
     /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
-    final class Leak extends RuntimeException implements Explain
+    final class Leak extends RuntimeException implements Explain, Refusal
     {
         public const string KIND = 'leak';
 
         public function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -182,10 +203,17 @@ namespace Lunarlight\Redact {
     {
         public readonly string $name;
 
+        /**
+         * @param string|list<string>|null $proof a pattern, or several, each of which has to be found
+         *                                        in what would be removed
+         *
+         * @throws InvalidRule where a pattern cannot be read
+         * @throws TypeError where a proof is no text
+         */
         public function __construct(
             string $name,
             string $pattern,
-            ?string $proof = null,
+            string|array|null $proof = null,
             ?string $checksum = null,
         ) {
         }
@@ -238,7 +266,7 @@ namespace Lunarlight\Redact {
             ?array $shapes = null,
             #[SensitiveParameter]
             ?array $known = null,
-            bool $named_known = false,
+            bool $namedKnown = false,
             ?Keys $references = null,
             #[SensitiveParameter]
             ?array $handed = null,
@@ -254,6 +282,30 @@ namespace Lunarlight\Redact {
          * bytes, as an {@see InvalidRule}.
          */
         public function withMarkerKey(#[SensitiveParameter] string $key): self
+        {
+        }
+
+        /**
+         * The same rules, and each value of `known`, listed as the constructor takes them, replaced by
+         * `replacement` in place of the marker, as written. A value listed without one too goes as
+         * this says. A {@see Redactor} refuses a text it cannot write, as an {@see InvalidRule}.
+         *
+         * @param array<string|list<string>> $known
+         *
+         * @throws TypeError where a known value is none, or one or its name is not UTF-8
+         */
+        public function withKnownAs(string $replacement, #[SensitiveParameter] array $known): self
+        {
+        }
+
+        /**
+         * The same rules, looking for no known value of fewer characters than `shortest`: one letter
+         * stands for every such letter of a text. Such a value is **shown** wherever it is written,
+         * and {@see Redactor::leftOut()} names each.
+         *
+         * @throws ValueError where `shortest` is below 1
+         */
+        public function withShortestKnown(int $shortest): self
         {
         }
 
@@ -302,13 +354,25 @@ namespace Lunarlight\Redact {
         }
 
         /**
+         * The name of each known value this looks for nowhere, as it is shorter than
+         * {@see Rules::withShortestKnown()} says: null for one without a name, and never a value.
+         * Each is shown wherever it is written, so a caller that finds any here warns of it, or
+         * refuses to go on.
+         *
+         * @return list<?string>
+         */
+        public function leftOut(): array
+        {
+        }
+
+        /**
          * A stream, which answers as {@see text()} does wherever its input is cut, reading lines of up to
-         * `longest_line` bytes whole.
+         * `longestLine` bytes whole.
          *
          * One answer differs. What still has something in it after eight readings goes with its whole
          * line, and beside a known value that spans lines a stream takes out the side it is on alone.
          */
-        public function stream(int $longest_line = 65536): Stream
+        public function stream(int $longestLine = 65536): Stream
         {
         }
 
@@ -467,7 +531,7 @@ namespace Lunarlight\Redact {
         }
 
         /** @return list<string> */
-        public static function spellings(#[SensitiveParameter] string $value, bool $either_case): array
+        public static function spellings(#[SensitiveParameter] string $value, bool $eitherCase): array
         {
         }
     }

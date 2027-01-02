@@ -45,6 +45,7 @@
     "LINK_DISABLED": "link_disabled",
     "MOST_ANSWER_BYTES": 65536,
     "MOST_CODE": 64,
+    "MOST_LIFETIME": 3600000,
     "OPEN": "apps.connections.open",
     "REFUSED": [
       "access_denied",

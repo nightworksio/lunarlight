@@ -19,11 +19,16 @@
 //!
 //! - [`read`] reads a playlist of either kind into a [`Playlist`]: its
 //!   [`Tag`]s with their [`Attribute`]s, its [`Address`]es, each line it
-//!   skipped with the [`Skip`] that says why, and its [`Variables`].
+//!   skipped with the [`Skip`] that says why, and its [`Variables`]. A
+//!   playlist no line makes one kind or the other, such as `#EXTM3U` alone,
+//!   is [`PlaylistKind::Either`], and the caller decides.
 //! - Tags are matched in the exact case RFC 8216 §4.1 gives them. A line
 //!   that would be a known tag in another case is a comment, and is
 //!   reported as [`Skip::TagCase`], so a caller can refuse a playlist a
-//!   lenient player might read otherwise.
+//!   lenient player might read otherwise. A line with spaces before its
+//!   `#` is neither a tag nor an address, and is reported as
+//!   [`Skip::Indented`], since a player that trims its lines reads a tag
+//!   there.
 //! - An attribute list is split at the commas outside its quoted strings
 //!   and held to the grammar of §4.2. A [`Value`] is kept as written and
 //!   read as the type the caller asks for: a quoted or enumerated string,
@@ -43,6 +48,10 @@
 //! - [`Playlist::rewrite`] writes the text again with the addresses a
 //!   caller replaces, such as a proxy's, and every other byte as it was
 //!   read.
+//! - [`read_every`] finds every address a player might, in a text that need
+//!   not be a playlist: each line, and each `URI` of a tag, known or not, in
+//!   quotes or not. [`Every::rewrite`] writes the text again, for a proxy
+//!   whose player takes what the RFC refuses.
 //!
 //! # What is held, and what is not
 //!
@@ -114,6 +123,7 @@
 
 mod attributes;
 mod error;
+mod every;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
@@ -130,6 +140,7 @@ mod variables;
 mod write;
 
 pub use error::{Error, Kind};
+pub use every::{Every, read_every};
 pub use options::{Limits, Options};
 pub use playlist::{Address, Attribute, Playlist, PlaylistKind, Role, Skip, Skipped, Tag};
 pub use read::read;

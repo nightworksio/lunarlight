@@ -12,7 +12,7 @@ The others are in [L2 engines](l2.md),
 [L2 engines that read the web](l2-web.md) and
 [L2 engines that read what people write](l2-text.md).
 
-## L2 `lunarlight-token` (Rust + TS, ext + wasm)
+## L2 `lunarlight-token` (Rust + TS + Go, ext + wasm + c + python)
 
 - Short signed tokens for a purpose, with an expiry, for a magic link, an
   invite or a consent value: a JWT (RFC 7519) held to RFC 8725, which
@@ -53,7 +53,8 @@ The others are in [L2 engines](l2.md),
   was the first. Nothing here reads or writes a store.
 - A token is a `Secret` and never prints; it leaves through `expose`. Its
   owner keeps it as `Hash`, `sha256:` and the 64 lowercase hex digits of
-  its SHA-256, compared in constant time. `Token::random` makes a token
+  its SHA-256, compared in constant time. `Hash::read_hex` reads the digits
+  alone, by that name, and `read` never does. `Token::random` makes a token
   of 32 random bytes alone. Errors explain themselves through `problem` behind a
   feature. What each says is a message of the crate's catalog, and `said()` its
   id with its arguments, the words of a signer, a verifier or a source of random
@@ -77,7 +78,7 @@ The others are in [L2 engines](l2.md),
   PHP's own. A token or a code it is handed is a `Secret`, as a
   `SensitiveParameter`, and one that is not UTF-8 is a `ValueError`.
 
-## L2 `lunarlight-session` (Rust + TS, wasm)
+## L2 `lunarlight-session` (Rust + TS + Go, wasm + c + python)
 
 - A cookie session's core, with no store and no cookie, so every
   language and framework that keeps a session answers alike; `signin`
@@ -117,7 +118,7 @@ The others are in [L2 engines](l2.md),
   SHA-256 through the bytes package, the random bytes from the
   platform's.
 
-## L2 `lunarlight-webauthn` (Rust + TS, wasm)
+## L2 `lunarlight-webauthn` (Rust + TS + Go, wasm + c + python)
 
 - Passkeys on the server, sans I/O: Web Authentication Level 3's
   registration and authentication checked by a relying party, in the order
@@ -137,8 +138,10 @@ The others are in [L2 engines](l2.md),
   attestation keys (`StatusList`, the JSON it serves at
   `https://android.googleapis.com/attestation/status`, its entries named by
   serial numbers in hexadecimal, read case-blind and with any leading
-  zeros, what else it holds passed over, and given only where
-  `android-key` is allowed), and a
+  zeros, one of digits alone naming the certificate of that number in
+  decimal too, since the list does not say which it is and a revoked key
+  taken is the worse fault, what else it holds passed over, and given only
+  where `android-key` is allowed), and a
   challenge's lifetime of 30 seconds to 10 minutes. A format that vouches
   by a chain alone (`tpm`, `android-key`, `fido-u2f`, `apple`) is refused
   as `roots` with no roots unless `unrooted` is `allowed`. Its defaults:
@@ -147,7 +150,10 @@ The others are in [L2 engines](l2.md),
   self-attestation, no roots and no status list, a chain that reaches
   none refused, an
   Android key only where the phone's secure hardware keeps it (`keystore`
-  `software` takes one in software too), no frame of another origin, a
+  `software` takes one in software too), no frame of another origin (one
+  in a frame is taken on the pages `top_origins` names, where the browser
+  names the page in `topOrigin`; `unnamed_top` `allowed` takes one whose
+  browser names none), a
   counter that must go up where one counts (`unchecked` takes it and says
   so), synced passkeys taken (`refused` takes only one bound to a device),
   and five minutes.
@@ -172,8 +178,9 @@ The others are in [L2 engines](l2.md),
   `pubArea` the passkey's key and its `certInfo` naming that key and the
   ceremony's hash, signed by a key certified as a TPM's (8.3.1), RSA over
   SHA-1 taken there alone; `android-key`, its certificate the passkey's
-  key, describing a key generated to sign for this challenge and no app
-  but this relying party's, in the secure hardware unless `keystore` says
+  key, alone in its chain describing a key, one generated to sign for this
+  challenge and no app but this relying party's, in the secure hardware
+  unless `keystore` says
   otherwise, its own dates set aside, and refused as `revoked` where the
   status list names a certificate of its chain, revoked or suspended,
   before the chain is checked to its roots; `fido-u2f`, a P-256 key's signature
@@ -188,7 +195,8 @@ The others are in [L2 engines](l2.md),
   certificate is looked up: the status list is the caller's to fetch and
   hand over. It answers a `CredentialRecord`, written as JSON in the order of its names,
   the same in every language, whose `attestation` is `none`, `self`,
-  `certified` or `uncertified`. `authenticate` checks the ceremony, the passkey
+  `certified`, `certified_expired` (an Android key of a factory, below) or
+  `uncertified`. `authenticate` checks the ceremony, the passkey
   allowed and the record's, the user handle, the client data, the
   authenticator data, the signature over the data and the hash of the
   client data, and the counter, and answers the record brought up to date.
@@ -200,14 +208,19 @@ The others are in [L2 engines](l2.md),
   the SHA-1 of its certificate's key (RFC 5280, section 4.2.1.2, method 1).
   A model not listed is refused as `model`, and so is what only the passkey
   vouches for, an AAGUID beside a `fido-u2f` statement among it, whose
-  signature covers none; one reported as a status refused as `model_status`;
+  signature covers none; one with a status refused in force as `model_status`;
   and any as `models_expired` once the day the next metadata was due is over.
 - The statuses refused are `REVOKED`, whatever the relying party says, and
   by default `USER_VERIFICATION_BYPASS`, `ATTESTATION_KEY_COMPROMISE`,
-  `USER_KEY_REMOTE_COMPROMISE` and `USER_KEY_PHYSICAL_COMPROMISE`. A report
-  stands whatever was reported after it, and for the whole model where it
-  names one batch: an attestation does not say whether an update was
-  installed.
+  `USER_KEY_REMOTE_COMPROMISE` and `USER_KEY_PHYSICAL_COMPROMISE`. A model
+  is judged by the reports in force at the moment it is asked of, each
+  from the day it took effect (`effectiveDate`, kept as `effective`; one
+  of no day is in force while it is listed). A compromise is cleared by a
+  FIDO certification of a later day in force then; `REVOKED` and a
+  compromise of no day are cleared by nothing, and `UPDATE_AVAILABLE`
+  alone clears nothing, since an attestation does not say whether an
+  update was installed. A report
+  stands for the whole model where it names one batch.
 - A certificate a model lists is an anchor wherever it stands in a chain,
   the attestation's own among them, compared byte for byte, as the FIDO
   Metadata Statement has it; one that says it is no authority vouches for
@@ -228,6 +241,18 @@ The others are in [L2 engines](l2.md),
   `x5u` is not read, a model of UAF's alone is passed over, and so are a
   status and a root not read here. `Models::to_json` keeps the list, and
   `Models::only` cuts it to the models taken.
+- Each of those checks is made unless the caller names it, for a server that
+  is handed its metadata by hand: `check` takes `Revocation::Unchecked` in
+  place of the lists, `overdue(Overdue::Allowed)` takes an issue past its
+  day, whose models keep the choice and vouch by it, and
+  `anchored_at(Anchor::NameAndKey)` trusts a root's name and key and not its
+  dates (RFC 5280, section 6.1.1), and ends the chain at the certificate
+  above the service's own that has them. `Models::judging(Judging::Latest)`
+  judges a model by the reports of its latest day in force and those of no
+  day, as section 3.1.3 has the latest report reflect the current status. A
+  list's JSON keeps `overdue` and `judging`, and a model's its
+  `attachments`, the `attachmentHint` of its metadata statement, which
+  nothing is refused for.
 - `AppAttest` checks Apple's App Attest, which writes Web Authentication's
   shapes for an app's key in an Apple device's Secure Enclave: built by
   `builder` or read from JSON by `from_json`, it takes App IDs (a Team ID
@@ -265,13 +290,15 @@ The others are in [L2 engines](l2.md),
   least `SecurityLevel` taken (`software`, `trusted_environment`, the
   default, or `strong_box`), whether a phone that is unlocked or did not
   boot verified is trusted (`trust_unlocked_or_unverified_devices`, not by
-  default), roots (Google's, `ANDROID_ATTESTATION_ROOTS`, by default) and
+  default), roots (Google's three, `ANDROID_ATTESTATION_ROOTS`, by default, the third on
+  ML-DSA-87) and
   Google's status list. `attest` takes the chain the
   keystore answers, 1 to `MOST_CHAIN` certificates' DER, the key's own
   first, the challenge and the moment, and checks, in that order: each
   certificate read; the key's description, read as `android-key` reads
-  it, names the app at most once, names the challenge, lets no other app
-  use the key and says the keystore made it (`key_description`); the
+  it and the only one in the chain, since one nearer to the root would be
+  of a key that may have written this one, names the app at most once, names
+  the challenge, lets no other app use the key and says the keystore made it (`key_description`); the
   lower of the levels it was attested and is kept at is the level taken or
   above, and above software the secure hardware says it made the key
   (`security_level`); where the level taken is above software and the
@@ -287,6 +314,29 @@ The others are in [L2 engines](l2.md),
   code, and the level. What the description says of the patch levels is
   not read. Google's sample chains are among the vectors. The
   TS package's `AndroidAttest` is built by `of` in place of `builder`.
+- A phone launched before 2021 holds a key put into it in the factory,
+  whose certificates end and cannot be replaced, and Google has verifiers
+  trust one still ("Expired factory keys", on
+  <https://developer.android.com/privacy-and-security/security-key-attestation>).
+  Both `AndroidAttest` and `android-key` do so by default, and no wider: the
+  chain reaches a root of the subject `SERIALNUMBER=f92009e853b6b045`, the
+  certificate under it names a serial number in its subject, none carries
+  the extension of Remote Key Provisioning, and a status list was handed
+  over, which named none of it. Only an end is set aside.
+- The answer says so, `factory_expired` of `AndroidAttest` and
+  `certified_expired` of a record, for a caller that holds to the dates. The
+  root's own certificate such phones send ended on 24 May 2026; a chain that
+  ends in it is checked without it, as it is the root by its name and key.
+- `KeyDescription::unverified` reads what an Android phone says of a key
+  out of its chain by itself, for a server that never learns the challenge
+  its app drew: the challenge, the levels it was attested and is kept at,
+  its origin as the secure hardware and as the operating system say, whether
+  any app may use it, whether the phone booted verified, and the packages
+  and signers it was made for. It checks that no certificate above the
+  key's own carries a description, and nothing else: no signature, root,
+  date or status list, so it is a claim until the caller has checked those,
+  as its documentation lists. Any fault is `key_description`. The TS
+  package's is `unverifiedKeyDescription`.
 - The kinds, in that order: `configuration`, `rp_id`, `app_id`,
   `android_apps`, `origins`,
   `top_origins`, `algorithms`, `formats`, `roots`, `status_list`,

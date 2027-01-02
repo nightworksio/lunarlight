@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.locale;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +39,7 @@ public final class AcceptLanguage {
     }
 
     private List<Range> ranges(String function) {
-        Object read = FullEngine.run(frame -> call(frame, function).read());
+        Object read = PackageEngine.ENGINE.run(frame -> call(frame, function).read());
         return Json.each(read, range -> Range.parse(Json.text(range)));
     }
 
@@ -58,7 +57,7 @@ public final class AcceptLanguage {
     public @Nullable Tag lookup(List<Tag> available) {
         Given.here(available, "available");
         Object at =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_accept_language_lookup")
                                         .json(Tag.texts(available))

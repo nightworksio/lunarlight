@@ -1,6 +1,6 @@
 //! What a function works out from the samples of a range.
 
-use lunarlight_exposition::number::double;
+use lunarlight_number::double;
 
 use crate::ast::Extended;
 use crate::function::Over;

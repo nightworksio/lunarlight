@@ -6,9 +6,7 @@ use std::mem::MaybeUninit;
 
 use lunarlight_bridge::http;
 
-use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, place, text,
-};
+use crate::abi::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary};
 
 /// The value of a `Range` that asks for the ranges the JSON list at `ranges`
 /// writes, each `{ "first", "last" }`, `{ "first" }` or `{ "suffix" }`.
@@ -23,10 +21,7 @@ pub unsafe extern "C" fn lunarlight_http_write_range(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `ranges_len` bytes at `ranges`.
-        let ranges = unsafe { text(ranges, ranges_len) }?;
+    boundary!(failure, place[out], read[text(ranges, ranges_len)] => {
         Ok(answered(out, http::write_range(ranges)?))
     })
 }
@@ -43,10 +38,7 @@ pub unsafe extern "C" fn lunarlight_http_read_range(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `field_len` bytes at `field`.
-        let field = unsafe { text(field, field_len) }?;
+    boundary!(failure, place[out], read[text(field, field_len)] => {
         Ok(answered(out, http::read_range(field)?))
     })
 }
@@ -64,10 +56,7 @@ pub unsafe extern "C" fn lunarlight_http_read_content_range(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `field_len` bytes at `field`.
-        let field = unsafe { text(field, field_len) }?;
+    boundary!(failure, place[out], read[text(field, field_len)] => {
         Ok(answered(out, http::read_content_range(field)?))
     })
 }
@@ -85,10 +74,7 @@ pub unsafe extern "C" fn lunarlight_http_answer_range(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `request_len` bytes at `request`.
-        let request = unsafe { text(request, request_len) }?;
+    boundary!(failure, place[out], read[text(request, request_len)] => {
         Ok(answered(out, http::answer_range(request)?))
     })
 }
@@ -107,10 +93,7 @@ pub unsafe extern "C" fn lunarlight_http_received_range(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `came_len` bytes at `came`.
-        let came = unsafe { text(came, came_len) }?;
+    boundary!(failure, place[out], read[text(came, came_len)] => {
         Ok(answered(out, http::received_range(came)?))
     })
 }

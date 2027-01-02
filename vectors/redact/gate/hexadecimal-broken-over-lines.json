@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/hexadecimal-broken-over-lines",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "68756e746\n5723268756e74657232"
+  },
+  "expect": {
+    "ok": true
+  }
+}

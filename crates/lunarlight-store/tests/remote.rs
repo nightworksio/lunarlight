@@ -24,7 +24,7 @@ mod remote {
         StoreError, Value, Versionstamp,
     };
     use lunarlight_testkit::{
-        FakeClock, FakeRandom, FakeSeen, ScriptedHttp, ScriptedSql, answered,
+        FakeRandom, FakeSeen, ScriptedHttp, ScriptedSql, StoppedClock, answered,
     };
     use lunarlight_webhook::vendors::STANDARD_WEBHOOKS;
     use lunarlight_webhook::{Key, Outgoing, Seen, SeenError, SendingKey, sign};
@@ -34,8 +34,8 @@ mod remote {
     const ALL: &str = "SELECT id, body FROM notes";
     const DROP: &str = "DROP TABLE notes";
 
-    type Remote<'d> = Server<&'d ScriptedSql, RustCrypto<()>, FakeClock, &'d FakeSeen>;
-    type Asking<H> = Client<H, RustCrypto<()>, FakeRandom, FakeClock>;
+    type Remote<'d> = Server<&'d ScriptedSql, RustCrypto<()>, StoppedClock, &'d FakeSeen>;
+    type Asking<H> = Client<H, RustCrypto<()>, FakeRandom, StoppedClock>;
 
     fn done<F: Future>(future: F) -> F::Output {
         answered(future).unwrap()
@@ -59,21 +59,21 @@ mod remote {
         Terms::new(catalog(), Shared::new(key(seed)).unwrap())
     }
 
-    fn clock() -> FakeClock {
-        FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap())
+    fn clock() -> StoppedClock {
+        StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
     }
 
     fn server<'d>(
         sql: &'d ScriptedSql,
         seen: &'d FakeSeen,
         terms: Terms,
-        clock: &FakeClock,
+        clock: &StoppedClock,
     ) -> Remote<'d> {
         let verifier = RustCrypto::verifying();
         Server::new(sql, terms, verifier, clock.clone(), seen).unwrap()
     }
 
-    fn client<H: Http>(http: H, terms: Terms, clock: &FakeClock) -> Asking<H> {
+    fn client<H: Http>(http: H, terms: Terms, clock: &StoppedClock) -> Asking<H> {
         let (verifier, random) = (RustCrypto::verifying(), FakeRandom::seeded(7));
         Client::new(URL, terms, http, verifier, random, clock.clone()).unwrap()
     }
@@ -223,7 +223,7 @@ mod remote {
 
     #[test]
     fn a_request_is_not_sent_where_the_clock_cannot_sign_it() {
-        let clock = FakeClock::at(Timestamp::from_second(-1).unwrap());
+        let clock = StoppedClock::at(Timestamp::from_second(-1).unwrap());
         let http = ScriptedHttp::default();
         let client = client(&http, terms(1), &clock);
         let unsigned = done(client.transaction(vec![all()])).unwrap_err();
@@ -234,7 +234,7 @@ mod remote {
 
     /// A database that runs each transaction as the clock of its host is set
     /// back before 1970, and answers it changed nothing.
-    struct Rewound(FakeClock);
+    struct Rewound(StoppedClock);
 
     impl Sql for Rewound {
         fn dialect(&self) -> Dialect {
@@ -421,7 +421,7 @@ mod remote {
         fresh.finish().unwrap();
     }
 
-    fn server_of<'d>(sql: &'d ScriptedSql, seen: &'d FakeSeen, clock: &FakeClock) -> Remote<'d> {
+    fn server_of<'d>(sql: &'d ScriptedSql, seen: &'d FakeSeen, clock: &StoppedClock) -> Remote<'d> {
         server(sql, seen, terms(1), clock)
     }
 
@@ -688,7 +688,7 @@ mod remote {
         Timestamp::from_second(1_800_000_000_i64.saturating_add(seconds)).unwrap()
     }
 
-    fn seen_over<K: Kv>(kv: K, clock: &FakeClock) -> KvSeen<K, FakeClock> {
+    fn seen_over<K: Kv>(kv: K, clock: &StoppedClock) -> KvSeen<K, StoppedClock> {
         KvSeen::new(kv, clock.clone(), vec!["seen".to_owned()]).unwrap()
     }
 

@@ -1,6 +1,6 @@
-// The cases `tools/workerd.ts` runs inside workerd, since `vectors/idna/` holds the grammar of a
-// host's name alone, which `bytes` answers: names UTS #46 keeps and does not, by each of its
-// checks, and labels IDNA2008 takes and does not, so that the tables are read there as here.
+// The cases `tools/workerd.ts` runs inside workerd, which the vectors of `vectors/idna/` do not ask:
+// names UTS #46 keeps and does not, by each of its checks, with labels IDNA2008 takes and does not,
+// so that the tables are read there as here.
 import type { Vector } from '../../tools/vectors.ts';
 
 /** Each case, and what it answers. */
@@ -26,7 +26,7 @@ export function cases(): Vector[] {
                     'xn--bcher-2pa.example',
                 ],
                 labels: ['b\u00fccher', 'B\u00fccher', '\u0915\u094d\u200d', 'a\u200c'],
-                written: ['xn--bcher-kva', 'xn--abc-', 'xn--bcher-2pa'],
+                written: ['xn--bcher-kva', 'xn--abc-', 'xn--bcher-2pa', 'ab-bcher-kva'],
             },
             expect: {
                 ok: {
@@ -47,7 +47,7 @@ export function cases(): Vector[] {
                         false,
                     ],
                     labels: [true, false, true, false],
-                    written: ['b\u00fccher', null, null],
+                    written: ['b\u00fccher', null, null, null],
                 },
             },
         },

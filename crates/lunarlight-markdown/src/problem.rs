@@ -34,6 +34,21 @@ impl Explain for Error {
                 said::unread(),
                 messages::explained_todo_unended_table(),
             ),
+            Kind::UnclearTitle => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unclear_title(),
+            ),
+            Kind::UnclearLink => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unclear_link(),
+            ),
+            Kind::Unfinished => (
+                messages::explained_what_document(),
+                said::unread(),
+                messages::explained_todo_unfinished(),
+            ),
             Kind::FrontMatter => (
                 messages::explained_what_front_matter(),
                 said::unread(),
@@ -43,7 +58,10 @@ impl Explain for Error {
             // detail says where in the document it is.
             #[cfg(feature = "parse")]
             Kind::Yaml(kind) => return kind.explain(code).detailed(self),
-            Kind::TooLarge { .. } | Kind::TooDeep { .. } => (
+            Kind::TooLarge { .. }
+            | Kind::TooDeep { .. }
+            | Kind::TooManyLines { .. }
+            | Kind::TooManyMarks => (
                 messages::explained_what_document(),
                 said::larger(Held::Read),
                 said::split(),
@@ -71,7 +89,7 @@ impl Explain for Error {
 /// A profile held to a target's own and refused: the fault says where it
 /// writes the target's markup otherwise.
 #[cfg(feature = "parse")]
-impl Explain for crate::chat::Fault {
+impl Explain for crate::chat::ProfileError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -191,7 +209,7 @@ mod tests {
         ];
         let narrow =
             crate::chat::Profile::new(crate::chat::Escape::Neutral, crate::chat::Links::Spelled)
-                .length(crate::chat::Measure::Chars, 8)
+                .length(lunarlight_lines::Measure::Chars, 8)
                 .chunk("[x](https://example.org/a-long-way)")
                 .expect_err("it is refused");
         let cases = cases.into_iter().chain([(
@@ -210,8 +228,42 @@ mod tests {
     }
 
     #[test]
+    fn a_title_no_one_can_tell_is_to_be_written_on_one_line() {
+        let problem = error("![[a](b \"c \nd\")](e)", &Options::new()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        let todo = "Write the title or the label after that place on one line";
+        assert!(problem.todo().starts_with(todo));
+    }
+
+    #[test]
+    fn what_is_begun_is_to_be_finished() {
+        let problem = error("a <![CDA", &Options::new()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        let todo = "End the character reference at that place with a `;`";
+        assert!(problem.todo().starts_with(todo));
+    }
+
+    #[test]
+    fn a_link_no_one_can_tell_is_to_be_taken_out_of_the_description() {
+        let problem = error("![[^![a](b)](c)](d)", &Options::new().gfm()).explain(NO_PAGE);
+        assert_eq!(problem.what(), "The document cannot be read.");
+        assert_eq!(problem.means(), UNREAD);
+        assert!(problem.todo().starts_with("Take the `^` or the link out"));
+    }
+
+    #[test]
+    fn a_document_of_too_many_marks_is_larger_than_is_read() {
+        for text in ["\n".repeat(10_240), "[".repeat(8_193)] {
+            let problem = error(&text, &Options::new()).explain(NO_PAGE);
+            assert_eq!(problem.means(), LARGER);
+        }
+    }
+
+    #[test]
     fn a_profile_that_is_not_held_says_where_it_writes_otherwise() {
-        for fault in crate::chat::Fault::ALL {
+        for fault in crate::chat::ProfileError::ALL {
             let problem = fault.explain(NO_PAGE);
             assert_eq!(problem.code(), NO_PAGE);
             assert_eq!(problem.what(), "The profile cannot write for that target.");

@@ -1,0 +1,32 @@
+{
+  "component": "shown",
+  "case": "within/middle",
+  "input": {
+    "within": {
+      "columns": 9,
+      "middle": true,
+      "texts": [
+        "",
+        "feature/x",
+        "feature/login",
+        "ab  cdefgh  xy",
+        "\u540d\u524d\u540d\u524d\u540d",
+        "x\u540d\u524d\u540d\u524d\u540d",
+        "abcdefge\u0301xyz",
+        "\u001b[2Jabcdef"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "feature/x": "feature/x",
+      "feature/login": "feat\u2026ogin",
+      "ab  cdefgh  xy": "ab\u2026xy",
+      "\u540d\u524d\u540d\u524d\u540d": "\u540d\u524d\u2026\u524d\u540d",
+      "x\u540d\u524d\u540d\u524d\u540d": "x\u540d\u2026\u524d\u540d",
+      "abcdefge\u0301xyz": "abcd\u2026e\u0301xyz",
+      "\u001b[2Jabcdef": "\u2026cdef"
+    }
+  }
+}

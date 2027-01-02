@@ -1,17 +1,23 @@
 //! Why the placeholders of a message cannot be told.
 
+use lunarlight_lines::Place;
+
 use super::{MOST_BYTES, MOST_PLACEHOLDERS};
+use crate::place::ENDS;
 use crate::{ErrorKind, Span, messages};
 
-/// A message whose placeholders cannot be told, and where it goes wrong.
+/// A message whose placeholders cannot be told, and where it goes wrong:
+/// the [`Place`] of the first byte it is about, and the byte after the
+/// last.
 ///
-/// The place is in bytes of the message. Only the first thing that is
-/// wrong is said: a placeholder that is not closed leaves the rest of the
-/// message unread.
+/// The place is in bytes of the message, on the line `\n`, `\r\n` and a
+/// lone `\r` put it on. Only the first thing that is wrong is said: a
+/// placeholder that is not closed leaves the rest of the message unread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaceholderError {
     pub(crate) reason: PlaceholderErrorKind,
-    pub(crate) span: Span,
+    pub(crate) place: Place,
+    pub(crate) end: usize,
 }
 
 /// Why the placeholders of a message cannot be told.
@@ -119,16 +125,32 @@ impl PlaceholderError {
         self.reason
     }
 
-    /// The bytes it is about.
+    /// Where it is: its first byte, and the line that byte is on.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.span.clone()
+    pub const fn place(&self) -> Place {
+        self.place
+    }
+
+    /// The bytes it is about: from its [`place`](Self::place) to the byte
+    /// after the last.
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        self.place.offset()..self.end
     }
 }
 
 impl PlaceholderError {
+    /// The error `reason` about the bytes `span` of `text`.
+    pub(super) fn new(reason: PlaceholderErrorKind, span: &Span, text: &str) -> Self {
+        Self {
+            reason,
+            place: Place::new(text, ENDS, span.start),
+            end: span.end,
+        }
+    }
+
     fn message(&self) -> lunarlight_said::Message<'_> {
-        messages::at(&self.reason, self.span.start)
+        lunarlight_lines::on_line(self.place.line(), &self.reason)
     }
 }
 

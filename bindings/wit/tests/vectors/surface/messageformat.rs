@@ -11,14 +11,13 @@ use crate::caller::nightworksio::lunarlight::messageformat as wit;
 
 impl From<wit::Failure> for Failure {
     fn from(failure: wit::Failure) -> Self {
-        let faults = json!({ "errors": failure.faults });
-        let kind = match &failure.kind {
+        let (kind, faults) = match failure.kind {
             // The bridge names a message that cannot be read by its first
-            // error.
-            wit::Refusal::Unreadable(kind) => json!(kind),
-            kind => json!(kind),
+            // error, and says every error beside it.
+            wit::Refusal::Unreadable(unreadable) => (json!(unreadable.kind), unreadable.faults),
+            kind => (json!(kind), Vec::new()),
         };
-        failed(&kind, failure.message, |_| faults)
+        failed(&kind, failure.message, |_| json!({ "errors": faults }))
     }
 }
 
@@ -209,7 +208,7 @@ impl Message {
     }
 
     pub fn arguments(&self) -> String {
-        let arguments: BTreeMap<_, _> = self.0.arguments().into_iter().collect();
+        let arguments: BTreeMap<_, _> = self.0.arguments().unwrap().into_iter().collect();
         written(&arguments)
     }
 
@@ -218,7 +217,7 @@ impl Message {
     }
 
     pub fn compare(&self, source: &Self) -> String {
-        written(&self.0.compare(&source.0))
+        written(&self.0.compare(&source.0).unwrap())
     }
 
     pub fn format(&self, request: &str) -> Step<String> {
@@ -265,8 +264,9 @@ impl PluralRules {
     }
 
     pub fn samples(&self) -> String {
-        assert_eq!(self.0.categories().len(), self.0.samples().len());
-        by_category(self.0.samples())
+        let samples = self.0.samples().unwrap();
+        assert_eq!(self.0.categories().unwrap().len(), samples.len());
+        by_category(samples)
     }
 }
 
@@ -384,6 +384,15 @@ pub fn pseudo_laravel_keeping(text: &str, keep: &str, asked: &str) -> Result<Str
         (Some(ranges), Some(asked)) => Ok(wit::pseudo_laravel_keeping(text, &ranges, &asked)?),
         _ => bridge::pseudo_laravel_keeping(text, keep, asked),
     }
+}
+
+/// A refusal of a message that can be read is of its own kind, not of an
+/// unreadable message with no error.
+#[test]
+fn a_refusal_with_no_error_of_the_message_is_of_its_own_kind() {
+    let accented = wit::PseudoOptions::Preset(wit::Preset::Accented);
+    let refused = wit::pseudo_keeping("Hi", &[(5, 9)], &accented).unwrap_err();
+    assert!(matches!(refused.kind, wit::Refusal::KeepOutOfPlace));
 }
 
 #[test]

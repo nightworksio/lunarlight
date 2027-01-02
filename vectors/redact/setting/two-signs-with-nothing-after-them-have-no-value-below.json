@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/two-signs-with-nothing-after-them-have-no-value-below",
+  "input": {
+    "text": "token==\n  <<<"
+  },
+  "expect": {
+    "ok": {
+      "text": "token==\n  <<<",
+      "report": {}
+    }
+  }
+}

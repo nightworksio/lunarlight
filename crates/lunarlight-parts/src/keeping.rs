@@ -6,7 +6,7 @@
 //! and a name that names one is refused: an application that keeps a token
 //! for its requests keeps it in a cookie the page cannot read.
 
-use lunarlight_secret::withheld::names_a_key;
+use lunarlight_withheld::names_a_key;
 
 /// The longest prefix of a [`Shelf`], in characters.
 pub const MOST_PREFIX: usize = 64;

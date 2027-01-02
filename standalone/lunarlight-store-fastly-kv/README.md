@@ -24,6 +24,8 @@ Where a lost write would cost money or access, choose another store.
   try again. Nothing here tries again for you.
 
 `tests/service.rs` checks the promise on a real service, and says how to run it.
+CI runs it in Viceroy, its writers one at a time: that proves what the adapter does
+against a store, and not the race.
 
 ## What is here
 
@@ -39,6 +41,10 @@ let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
 A deleted key stays in the store for a day as an empty item, because Fastly has no
 delete that names a generation: `FastlyKv::remembering` sets another time. Values
 stay until they are deleted.
+
+A key of 341 bytes is kept whatever its parts hold, and not one of the 512 most stores
+keep: Fastly names an item in 1024 bytes, and a byte of a key may be written as three. A
+longer key is kept where its name fits.
 
 A page of the keys under a prefix is cut from the names of the items there, in the
 order of the keys' parts, each compared byte by byte, as Fastly promises no order

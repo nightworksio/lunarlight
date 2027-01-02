@@ -1,7 +1,7 @@
 //! How much of a file is read.
 
-/// How much of a `.env`, an INI, a TOML, a PHP, a JSON or an XML file is
-/// read.
+/// How much of a `.env`, an INI, a TOML, a PHP, a JSON, an XML or a YAML
+/// file is read.
 ///
 /// A file another program owns is a stranger's text, and a reader keeps a
 /// record for each of its lines, so both its bytes and its lines are
@@ -19,8 +19,9 @@ impl Limits {
     /// The bounds a caller gets unless it sets its own: a mebibyte, and a
     /// hundred thousand lines. A file of settings kept by hand is some
     /// kilobytes, and a megabyte of nothing but line ends is a million
-    /// lines, each of which a reader keeps a record of. A YAML file is read
-    /// within `lunarlight-yaml`'s defaults.
+    /// lines, each of which a reader keeps a record of. A YAML file is held
+    /// to the same bytes and lines first, and then read within
+    /// `lunarlight-yaml`'s defaults.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -48,7 +49,8 @@ impl Limits {
 
     /// The same limits, reading a YAML file within `yaml` in place of
     /// `lunarlight-yaml`'s defaults: its own bounds, which count what its
-    /// aliases expand to.
+    /// aliases expand to, asked once the file is within its bytes and its
+    /// lines.
     #[must_use]
     pub const fn yaml(mut self, yaml: lunarlight_yaml::Options) -> Self {
         self.yaml = yaml;

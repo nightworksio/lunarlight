@@ -28,7 +28,7 @@ use lunarlight_store::{Current, Kv};
 use crate::flow::Flow;
 use crate::kept::Record;
 use crate::provider::{Provider, SignedIn};
-use crate::refused::{SignInRefusal, exchanged};
+use crate::refused::{SignInError, exchanged};
 
 /// The cookie that names a device's sign-in in its page unless the
 /// application names another.
@@ -39,8 +39,8 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn device_cookie(mut self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn device_cookie(mut self, name: &str) -> Result<Self, SignInError> {
         self.device_flow = self.device_flow.cookie(name)?;
         Ok(self)
     }
@@ -57,12 +57,12 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Throttled`] past the client's limit;
-    /// [`SignInRefusal::Setting`] where no device authorization endpoint is
+    /// [`SignInError::Throttled`] past the client's limit;
+    /// [`SignInError::Setting`] where no device authorization endpoint is
     /// named or it is not one a credential is sent to;
-    /// [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`] where it
-    /// answered with no codes; [`SignInRefusal::Unrandom`] where no token
-    /// could be drawn; and [`SignInRefusal::Store`] where the store did not
+    /// [`SignInError::Unreachable`] and [`SignInError::Exchange`] where it
+    /// answered with no codes; [`SignInError::Unrandom`] where no token
+    /// could be drawn; and [`SignInError::Store`] where the store did not
     /// answer.
     pub async fn begin_device<K, H, R, C>(
         &self,
@@ -71,7 +71,7 @@ impl Provider {
         random: &R,
         clock: &C,
         client: Option<&str>,
-    ) -> Result<DeviceBegun, SignInRefusal>
+    ) -> Result<DeviceBegun, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -104,14 +104,14 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] and [`SignInRefusal::FlowExpired`] where the
+    /// [`SignInError::NoFlow`] and [`SignInError::FlowExpired`] where the
     /// page names no device's sign-in that stands, answered already among
-    /// them; [`SignInRefusal::Denied`] where the person refused or the codes
-    /// ran out; [`SignInRefusal::Unreachable`] and [`SignInRefusal::Exchange`]
+    /// them; [`SignInError::Denied`] where the person refused or the codes
+    /// ran out; [`SignInError::Unreachable`] and [`SignInError::Exchange`]
     /// where the token endpoint answered with neither a token nor a wait;
-    /// [`SignInRefusal::NoIdToken`], [`SignInRefusal::IdToken`] and the
+    /// [`SignInError::NoIdToken`], [`SignInError::IdToken`] and the
     /// refusals of its `UserInfo` endpoint as [`Provider::finish`] says; and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn poll_device<K, H, V, C>(
         &self,
         kv: &K,
@@ -120,7 +120,7 @@ impl Provider {
         clock: &C,
         headers: &HeaderMap,
         keys: &JwkSet,
-    ) -> Result<Polled, SignInRefusal>
+    ) -> Result<Polled, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -152,7 +152,7 @@ impl Provider {
         clock: &C,
         headers: &HeaderMap,
         keys: &oauth::ProviderKeys,
-    ) -> Result<Polled, SignInRefusal>
+    ) -> Result<Polled, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -180,7 +180,7 @@ impl Provider {
         clock: &C,
         keys: &JwkSet,
         token: oauth::Token,
-    ) -> Result<SignedIn, SignInRefusal> {
+    ) -> Result<SignedIn, SignInError> {
         let id_token = self
             .identified(verifier, clock, keys, &token, (None, None))
             .await?;
@@ -202,7 +202,7 @@ impl Provider {
         http: &H,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<ControlFlow<oauth::Token, Duration>, SignInRefusal>
+    ) -> Result<ControlFlow<oauth::Token, Duration>, SignInError>
     where
         K: Kv + Current + ?Sized,
         H: Http + ?Sized,
@@ -241,9 +241,7 @@ impl Provider {
                 Ok(ControlFlow::Break(token))
             }
             // Nobody was reached, so the device's codes stand.
-            Err(refused @ (SignInRefusal::Unreachable | SignInRefusal::Setting { .. })) => {
-                Err(refused)
-            }
+            Err(refused @ (SignInError::Unreachable | SignInError::Setting { .. })) => Err(refused),
             Err(refused) => {
                 Flow::end(kv, &held).await?;
                 Err(refused)
@@ -261,12 +259,12 @@ impl Provider {
         &self,
         http: &H,
         clock: &C,
-    ) -> Result<(oauth::Device, Asking), SignInRefusal>
+    ) -> Result<(oauth::Device, Asking), SignInError>
     where
         H: Http + ?Sized,
         C: Clock + ?Sized,
     {
-        let setting = || SignInRefusal::Setting {
+        let setting = || SignInError::Setting {
             what: "provider's device authorization endpoint",
         };
         let endpoint = self.device_endpoint.as_deref().ok_or_else(setting)?;
@@ -280,7 +278,7 @@ impl Provider {
         let response = http
             .send(request)
             .await
-            .map_err(|_| SignInRefusal::Unreachable)?;
+            .map_err(|_| SignInError::Unreachable)?;
         let device = oauth::Device::read(response).map_err(|error| exchanged(&error))?;
         let interval = whole_seconds(device.interval());
         let asking = Asking {
@@ -297,22 +295,22 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unreachable`] where nothing answered, and
-    /// [`SignInRefusal::Denied`] and [`SignInRefusal::Exchange`] where the
+    /// [`SignInError::Unreachable`] where nothing answered, and
+    /// [`SignInError::Denied`] and [`SignInError::Exchange`] where the
     /// provider's answer ends the sign-in.
     pub(crate) async fn asked_whether<H: Http + ?Sized>(
         &self,
         http: &H,
         asking: &Asking,
         now: i64,
-    ) -> Result<ControlFlow<oauth::Token, (Duration, Asking)>, SignInRefusal> {
+    ) -> Result<ControlFlow<oauth::Token, (Duration, Asking)>, SignInError> {
         let mut polling = oauth::Polling::every(seconds(asking.interval));
         let response = self
             .sent(http, &oauth::Grant::device_code(asking.code.clone()))
             .await?;
         let wait = match polling.read(response) {
             Ok(None) => polling.interval(),
-            Err(error) if error.reason() == oauth::Reason::Busy => {
+            Err(error) if error.reason().is_wait() => {
                 let waited = polling.timed_out();
                 error
                     .retry_after()
@@ -321,7 +319,7 @@ impl Provider {
             Ok(Some(token)) => return Ok(ControlFlow::Break(token)),
             Err(error) => {
                 return Err(match error.reason() {
-                    oauth::Reason::Refused => SignInRefusal::Denied {
+                    oauth::Reason::Refused => SignInError::Denied {
                         code: error.code().map(str::to_owned),
                     },
                     _ => exchanged(&error),
@@ -347,14 +345,14 @@ impl Asking {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where it keeps no device's sign-in.
-    pub(crate) fn read(record: &str) -> Result<Self, SignInRefusal> {
-        let record = Record::read(record).ok_or(SignInRefusal::NoFlow)?;
-        let code = record.text("device_code").ok_or(SignInRefusal::NoFlow)?;
+    /// [`SignInError::NoFlow`] where it keeps no device's sign-in.
+    pub(crate) fn read(record: &str) -> Result<Self, SignInError> {
+        let record = Record::read(record).ok_or(SignInError::NoFlow)?;
+        let code = record.text("device_code").ok_or(SignInError::NoFlow)?;
         Ok(Self {
             code: Secret::new(code.to_owned()),
-            interval: record.number("interval").ok_or(SignInRefusal::NoFlow)?,
-            next: record.number("next").ok_or(SignInRefusal::NoFlow)?,
+            interval: record.number("interval").ok_or(SignInError::NoFlow)?,
+            next: record.number("next").ok_or(SignInError::NoFlow)?,
         })
     }
 
@@ -377,17 +375,17 @@ impl Asking {
     pub(crate) fn kept(&self) -> KeptAsking<'_> {
         KeptAsking {
             code: &self.code,
-            interval: self.interval.to_string(),
-            next: self.next.to_string(),
+            interval: self.interval,
+            next: self.next,
         }
     }
 }
 
-/// An [`Asking`] with its numbers written.
+/// An [`Asking`] as its record holds it.
 pub(crate) struct KeptAsking<'a> {
     code: &'a Secret<String>,
-    interval: String,
-    next: String,
+    interval: i64,
+    next: i64,
 }
 
 impl KeptAsking<'_> {
@@ -395,8 +393,8 @@ impl KeptAsking<'_> {
     pub(crate) fn members(&self) -> Vec<(&'static str, New<'_>)> {
         vec![
             ("device_code", New::String(self.code.expose())),
-            ("interval", New::Number(&self.interval)),
-            ("next", New::Number(&self.next)),
+            ("interval", New::from(self.interval)),
+            ("next", New::from(self.next)),
         ]
     }
 }

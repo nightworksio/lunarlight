@@ -28,6 +28,7 @@ from lunarlight.cassette import (
 )
 from lunarlight.redact import Keys
 from lunarlight.secret import Secret, SecretText
+from lunarlight_native import Fault, _native
 from lunarlight_testing import at_once, shared, tables, vector
 
 VALUE = "not-a-real-token-made-for-this-test"
@@ -72,6 +73,21 @@ def test_a_recorder_sends_a_credential_and_hands_none_over() -> None:
     replay = Replay(Cassette(written), matching=Matching(headers=["authorization"]))
     assert replay.send(SIGNED).body == b"ok"
     replay.finish()
+
+
+def test_a_secret_is_named_and_an_order_held_to_where_that_is_asked_for() -> None:
+    recorder = Recorder(fine, clock=at_nine)
+    other = Request("GET", "https://api.example/v1/tags")
+    recorder.send(SIGNED)
+    recorder.send(other)
+    cassette = recorder.cassette()
+    assert "API_TOKEN" not in cassette.written()
+    replay = Replay(cassette)
+    assert (replay.send(other).status, replay.send(SIGNED).status) == (200, 200)
+    replay.finish()
+    ordered = Replay(cassette, in_order=True)
+    with pytest.raises(Unanswered):
+        ordered.send(other)
 
 
 def test_a_scrub_writes_what_it_is_told_in_place_of_a_secret() -> None:
@@ -215,3 +231,108 @@ def test_threads_share_a_recorder_whose_clock_lets_another_run() -> None:
 
     at_once([send, send, send])
     assert len(recorder.cassette().exchanges()) == 60
+
+
+def test_how_long_an_answer_took_is_read_once_the_client_has_answered() -> None:
+    read: list[datetime] = []
+
+    def clock() -> datetime:
+        read.append(datetime.fromtimestamp(1_797_000_000 + 0.25 * len(read), UTC))
+        return read[-1]
+
+    recorder = Recorder(fine, timing=True, clock=clock)
+    recorder.send(SIGNED)
+    [exchange] = recorder.cassette().exchanges()
+    assert exchange.latency_ms == 250
+
+
+def test_a_clock_that_raises_leaves_the_recording_undated() -> None:
+    def clock() -> datetime:
+        raise RuntimeError("no time")
+
+    recorder = Recorder(fine, timing=True, clock=clock)
+    recorder.send(SIGNED)
+    cassette = recorder.cassette()
+    [exchange] = cassette.exchanges()
+    assert exchange.latency_ms == 0
+    assert cassette.recorded_at is None
+    assert "recorded_at" not in cassette.written()
+
+
+def test_a_clock_that_calls_back_into_its_own_recorder_waits_for_nothing() -> None:
+    inside: list[Recorder] = []
+
+    def clock() -> datetime:
+        if inside:
+            inside.pop().cassette()
+        return at_nine()
+
+    recorder = Recorder(fine, clock=clock)
+    inside.append(recorder)
+
+    def send() -> None:
+        recorder.send(SIGNED)
+        inside.append(recorder)
+        recorder.cassette()
+
+    at_once([send], seconds=10)
+    assert len(recorder.cassette().exchanges()) == 1
+
+
+def test_a_recording_is_dated_by_the_host_s_clock_where_it_is_handed_none() -> None:
+    before = datetime.now(UTC).replace(microsecond=0)
+    recorder = Recorder(lambda request: Response(200))
+    recorder.send(SIGNED)
+    recorded = recorder.cassette().recorded_at
+    assert recorded is not None
+    assert before <= datetime.fromisoformat(recorded) <= datetime.now(UTC)
+
+
+def test_a_recorder_of_what_is_no_recording_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"."):
+        Recorder(lambda request: Response(200), timing="yes")  # type: ignore[arg-type]
+
+
+def test_a_recording_that_still_holds_a_credential_is_handed_to_nobody() -> None:
+    recorder = Recorder(lambda request: Response(200), scrub=Scrub(knowing=[Secret(VALUE)]))
+    recorder.send(Request("GET", f"https://api.example/{VALUE.encode().hex()}"))
+    with pytest.raises(Refused) as refused:
+        recorder.cassette()
+    assert refused.value.kind == "leak"
+    assert VALUE not in str(refused.value)
+
+
+def test_a_cassette_longer_than_is_read_is_not_written() -> None:
+    most = tables("cassette")["LIMITS"]["bytes"]
+    body = "x" * most
+    text = (
+        '{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/","headers":[],'
+        f'"body":{{"text":["{body}"]}}}},"failure":"broken"}}]}}'
+    )
+    cassette = Cassette(text, most_bytes=2 * most)
+    with pytest.raises(ReadError) as refused:
+        cassette.written()
+    assert refused.value.kind == "too_long"
+
+
+class _Asking:
+    """An engine whose send asks the host ``question``, which no client
+    answers."""
+
+    def __init__(self, question: str) -> None:
+        self.question = question
+
+    def send(self, *_: object) -> object:
+        return self
+
+    def answer(self, _: str) -> object:
+        raise AssertionError("it was answered")
+
+
+@pytest.mark.parametrize("question", ['{"port": "clock", "call": "now"}', '{"port": "http", "call": "trace"}'])
+def test_a_question_that_is_none_of_a_client_is_a_fault(question: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    recorder = Recorder(lambda request: Response(200))
+    monkeypatch.setattr(_native, "Task", _Asking)
+    object.__setattr__(recorder, "_native", _Asking(question))
+    with pytest.raises(Fault, match="does not answer"):
+        recorder.send(SIGNED)

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/java/to-string",
+  "input": {
+    "language": "java",
+    "place": "member",
+    "casing": "camel",
+    "text": "to string"
+  },
+  "expect": {
+    "ok": {
+      "name": "toString_"
+    }
+  }
+}

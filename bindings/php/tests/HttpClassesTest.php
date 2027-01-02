@@ -29,6 +29,9 @@ final class HttpClassesTest extends TestCase
     private const array ASKED = [
         'CACHING' => ['CONTRADICTIONS', 'DIRECTIVES'],
         'CONDITIONAL' => ['FIELDS', 'OF_A_BODY'],
+        'DATE' => ['MONTHS', 'WEEKDAYS'],
+        'PROXY' => ['END_TO_END', 'HOP_BY_HOP'],
+        'SHOWN' => ['STANDARD'],
         'WITHHELD' => [
             'ADDRESSES',
             'ADDRESS_LAST_WORDS',
@@ -67,8 +70,10 @@ final class HttpClassesTest extends TestCase
                     'MOST_MAX_AGE' => Http\SetCookie::MOST_MAX_AGE,
                 ],
                 'FORM' => [
-                    'MOST_BYTES' => new Http\FormLimits()->mostBytes,
-                    'MOST_FIELDS' => new Http\FormLimits()->mostFields,
+                    'LIMITS' => [
+                        'bytes' => new Http\FormLimits()->mostBytes,
+                        'fields' => new Http\FormLimits()->mostFields,
+                    ],
                 ],
                 'HOST' => [
                     'MOST_BYTES' => Http\HostName::MOST_BYTES,
@@ -97,13 +102,15 @@ final class HttpClassesTest extends TestCase
                     'XML' => Http\MediaType::XML,
                 ],
                 'MULTIPART' => [
+                    'LIMITS' => [
+                        'bytes' => Http\MultipartLimits::BYTES,
+                        'header_bytes' => Http\MultipartLimits::HEADER_BYTES,
+                        'name_bytes' => Http\MultipartLimits::NAME_BYTES,
+                        'part_bytes' => Http\MultipartLimits::PART_BYTES,
+                        'parts' => Http\MultipartLimits::PARTS,
+                    ],
                     'MEDIA' => Http\Multipart::MEDIA,
                     'MOST_BOUNDARY_BYTES' => Http\Boundary::MOST_BYTES,
-                    'MOST_BYTES' => Http\MultipartLimits::MOST_BYTES,
-                    'MOST_HEADER_BYTES' => Http\MultipartLimits::MOST_HEADER_BYTES,
-                    'MOST_NAME_BYTES' => Http\MultipartLimits::MOST_NAME_BYTES,
-                    'MOST_PARTS' => Http\MultipartLimits::MOST_PARTS,
-                    'MOST_PART_BYTES' => Http\MultipartLimits::MOST_PART_BYTES,
                 ],
                 'QUOTA' => [
                     'DRAFT' => Http\Quota::DRAFT,
@@ -162,17 +169,24 @@ final class HttpClassesTest extends TestCase
                 'RETIREMENT_KINDS' => self::names(Http\RetirementFault::class),
                 'SECURITY' => [
                     'DIRECTIVES' => self::names(Http\CspDirective::class),
+                    'OPENERS' => self::names(Http\OpenerPolicy::class),
                     'PARTS' => self::names(Http\SecurityPart::class),
                     'REFERRERS' => self::names(Http\Referrer::class),
+                    'RESOURCES' => self::names(Http\ResourcePolicy::class),
                 ],
                 'SESSION' => ['KINDS' => self::names(Http\SessionKind::class)],
+                'SHOWN' => ['KINDS' => self::names(Http\ShownHeadersFault::class)],
                 'STRUCTURED' => ['KINDS' => self::names(Http\StructuredFault::class)],
-                'TARGET' => ['KINDS' => self::names(Http\TargetKind::class)],
+                'TARGET' => [
+                    'KINDS' => self::names(Http\TargetKind::class),
+                    'QUERY_READINGS' => self::names(Http\QueryReading::class),
+                ],
                 'TEMPLATE' => [
                     'FILL_KINDS' => self::names(Http\FillFault::class),
                     'KINDS' => self::names(Http\TemplateFault::class),
                 ],
                 'UNANSWERED_KINDS' => self::names(Http\UnansweredKind::class),
+                'UNCONNECTED_KINDS' => self::names(Http\UnconnectedKind::class),
             ],
             self::kinds($tables),
         );
@@ -216,6 +230,49 @@ final class HttpClassesTest extends TestCase
         self::assertStringNotContainsString('token', $authorization->redacted());
     }
 
+    public function testTheHeadersThatAreShownAreTheCratesUnlessOneIsAddedOrTakenAway(): void
+    {
+        $shown = new Http\ShownHeaders();
+        $tables = Tables::of('http')['SHOWN'] ?? null;
+        self::assertIsArray($tables);
+        self::assertSame($tables['STANDARD'] ?? null, $shown->names);
+
+        $named = Http\ShownHeaders::none()->with('X-Served-By')->with('server');
+        self::assertSame(['x-served-by', 'server'], $named->names);
+        self::assertSame(['server'], $named->without('X-SERVED-BY')->names);
+        self::assertTrue($named->shows('Server'));
+        self::assertFalse($named->shows('Date'));
+        self::assertSame([], Http\ShownHeaders::none()->names);
+    }
+
+    public function testAValueIsShownByTheSetItsHeadersAreReceivedBy(): void
+    {
+        $shown = new Http\ShownHeaders()->with('X-Served-By')->without('Date');
+        $pairs = [['X-Served-By', 'edge-3'], ['Date', 'today']];
+        $redacted = static fn(Http\Headers $headers): array => array_map(
+            static fn(array $pair): string => $pair[1]->redacted(),
+            $headers->pairs(),
+        );
+
+        self::assertSame(['edge-3', '[REDACTED]'], $redacted(Http\Headers::received($pairs, $shown)));
+        self::assertSame(['edge-3', '[REDACTED]'], $redacted(Http\Headers::receivedBytes($pairs, $shown)));
+        self::assertSame(['[REDACTED]', 'today'], $redacted(Http\Headers::received($pairs)));
+        self::assertSame(['[REDACTED]', 'today'], $redacted(Http\Headers::receivedBytes($pairs)));
+    }
+
+    public function testAHeaderThatCarriesACredentialIsNotAddedToThoseThatAreShown(): void
+    {
+        try {
+            new Http\ShownHeaders()->with('Set-Cookie');
+            self::fail('a cookie is shown');
+        } catch (Http\ShownHeadersError $refused) {
+            self::assertSame(Http\ShownHeadersFault::Credential, $refused->reason);
+            self::assertSame('a header that carries a credential by its name is never shown', $refused->getMessage());
+        }
+        $this->expectException(Http\ShownHeadersError::class);
+        new Http\ShownHeaders()->without('Date:');
+    }
+
     public function testAHeaderThatCannotBeWrittenIsNotHeldAndIsNamed(): void
     {
         $headers = new Http\Headers()->with('X-Token', SecretText::of('a ')->andSecret(new Secret("b\n", 'TOKEN')));
@@ -240,8 +297,8 @@ final class HttpClassesTest extends TestCase
         } catch (Http\HostNameError $refused) {
             self::assertSame(
                 [
-                    'id' => 'http.host.at_byte',
-                    'arguments' => ['fault' => ['id' => 'idna.host.empty', 'arguments' => []], 'at' => 0],
+                    'id' => 'said.joined.at_byte',
+                    'arguments' => ['what' => ['id' => 'idna.host.empty', 'arguments' => []], 'at' => 0],
                 ],
                 $refused->said(),
             );
@@ -310,7 +367,8 @@ final class HttpClassesTest extends TestCase
     }
 
     /**
-     * The tables' bounds and names, without the lists of kinds and cases.
+     * The tables' bounds and names, the defaults under `LIMITS` among them, without the lists of
+     * kinds and cases.
      *
      * @param array<string, mixed> $tables
      *
@@ -321,7 +379,11 @@ final class HttpClassesTest extends TestCase
         $kept = [];
         foreach ($tables as $key => $value) {
             if (\is_array($value) && !array_is_list($value)) {
-                $within = array_filter($value, static fn(mixed $inner): bool => !\is_array($inner));
+                $within = array_filter(
+                    $value,
+                    static fn(mixed $inner, int|string $name): bool => $name === 'LIMITS' || !\is_array($inner),
+                    \ARRAY_FILTER_USE_BOTH,
+                );
                 if ($within !== []) {
                     $kept[$key] = $within;
                 }
@@ -332,8 +394,8 @@ final class HttpClassesTest extends TestCase
     }
 
     /**
-     * The tables' lists of kinds and cases, without the bounds and the lists the extension asks
-     * the crate about and has no name for.
+     * The tables' lists of kinds and cases, without the bounds, the defaults under `LIMITS` among
+     * them, and the lists the extension asks the crate about and has no name for.
      *
      * @param array<string, mixed> $tables
      *
@@ -346,7 +408,7 @@ final class HttpClassesTest extends TestCase
             if (\is_array($value) && array_is_list($value)) {
                 $kept[$key] = $value;
             } elseif (\is_array($value)) {
-                $asked = array_flip(self::ASKED[$key] ?? []);
+                $asked = array_flip(['LIMITS', ...self::ASKED[$key] ?? []]);
                 $within = array_diff_key(array_filter($value, \is_array(...)), $asked);
                 if ($within !== []) {
                     $kept[$key] = $within;

@@ -96,6 +96,68 @@ fn a_name_given_is_here_on_this_machine_or_beyond_it() {
 }
 
 #[test]
+fn held_strictly_two_addresses_and_the_names_are_here_with_their_port() {
+    let strict = Listening::here(8080).strictly();
+    for value in [
+        "127.0.0.1:8080",
+        "[::1]:8080",
+        "localhost:8080",
+        "LocalHost.:8080",
+        "app.localhost:8080",
+    ] {
+        assert_eq!(host(&strict, value), None, "{value}");
+        let origin = format!("http://{value}");
+        let both = [("Host", value), ("Origin", origin.as_str())];
+        assert_eq!(refused(&strict, &both), None, "{value}");
+    }
+    for value in [
+        "localhost",
+        "localhost:8081",
+        "notlocalhost:8080",
+        "localhost.example:8080",
+        "127.0.0.2:8080",
+        "127.1:8080",
+        "[::ffff:127.0.0.1]:8080",
+        "[0:0:0:0:0:0:0:1]:8080",
+        "192.168.1.20:8080",
+        "127.0.0.1:8081",
+        "127.0.0.1",
+    ] {
+        assert_eq!(host(&strict, value), Some("host"), "{value}");
+    }
+    let from = [("Host", "[::1]:8080"), ("Origin", "http://localhost")];
+    assert_eq!(refused(&strict, &from), Some("origin"));
+}
+
+#[test]
+fn held_strictly_the_port_of_the_scheme_is_wanted_too() {
+    let plain = Listening::here(80).strictly();
+    assert_eq!(host(&plain, "127.0.0.1:80"), None);
+    assert_eq!(host(&plain, "127.0.0.1"), Some("host"));
+    assert_eq!(host(&plain, "localhost:80"), None);
+    assert_eq!(host(&plain, "localhost"), Some("host"));
+    let from = [("Host", "127.0.0.1:80"), ("Origin", "http://127.0.0.1")];
+    assert_eq!(refused(&plain, &from), Some("origin"));
+    let secure = Listening::here(443).encrypted().strictly();
+    assert_eq!(host(&secure, "[::1]"), Some("host"));
+    assert_eq!(host(&secure, "app.localhost"), Some("host"));
+}
+
+#[test]
+fn held_strictly_what_the_caller_adds_answers_with_its_port() {
+    let name = HostName::new("box.home.example").unwrap();
+    let named = Listening::here(80).strictly().named(name);
+    assert_eq!(host(&named, "box.home.example:80"), None);
+    assert_eq!(host(&named, "box.home.example"), Some("host"));
+    assert_eq!(host(&named, "localhost:80"), None);
+    assert_eq!(host(&named, "other.home.example:80"), Some("host"));
+    let beyond = Listening::here(80).strictly().beyond();
+    assert_eq!(host(&beyond, "192.168.1.20:80"), None);
+    assert_eq!(host(&beyond, "192.168.1.20"), Some("host"));
+    assert_eq!(host(&beyond, "localhost:80"), None);
+}
+
+#[test]
 fn a_request_names_one_host() {
     let here = Listening::here(8080);
     assert_eq!(refused(&here, &[]), Some("host"));
@@ -180,6 +242,47 @@ fn a_host_and_an_origin_are_each_asked_on_their_own() {
     assert_eq!(asked(&[]), [Some("host"), None]);
     assert_eq!(asked(&[host, host]), [Some("host"), None]);
     assert_eq!(asked(&[origin, origin]), [Some("host"), Some("origin")]);
+}
+
+#[test]
+fn a_request_with_no_origin_is_held_to_its_fetch_site() {
+    let here = Listening::here(8080);
+    let site = |sites: &[&str]| {
+        let mut headers = vec![("Host", "localhost:8080")];
+        headers.extend(sites.iter().map(|site| ("Sec-Fetch-Site", *site)));
+        refused(&here, &headers)
+    };
+    let crossed: [&[&str]; 5] = [
+        &["cross-site"],
+        &["Cross-Site"],
+        &[" cross-site\t"],
+        &["same-origin, cross-site"],
+        &["none", "cross-site"],
+    ];
+    for crossed in crossed {
+        assert_eq!(site(crossed), Some("origin"), "{crossed:?}");
+    }
+    let kept: [&[&str]; 7] = [
+        &[],
+        &["same-origin"],
+        &["same-site"],
+        &["none"],
+        &["cross-sites"],
+        &["cross-site-ish, x"],
+        &[""],
+    ];
+    for kept in kept {
+        assert_eq!(site(kept), None, "{kept:?}");
+    }
+    // Where there is an `Origin`, it is what is held, and its own names
+    // may be of two sites.
+    let named = here.named(HostName::new("box.home.example").unwrap());
+    let headers = [
+        ("Host", "box.home.example:8080"),
+        ("Origin", "http://localhost:8080"),
+        ("Sec-Fetch-Site", "cross-site"),
+    ];
+    assert_eq!(refused(&named, &headers), None);
 }
 
 #[test]

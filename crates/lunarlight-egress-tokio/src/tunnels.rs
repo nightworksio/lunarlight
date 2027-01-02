@@ -15,10 +15,10 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use lunarlight_egress::outward::{Inward, ends_at};
-use lunarlight_egress::{Egress, OPENED, Policy, Refused, Resolver, Timeout, Tunnel, Tunnels};
-use lunarlight_native::{BuildError, Carrying, SystemResolver};
-use lunarlight_places::{Clients, PerClient, given_up};
+use lunarlight_egress::outward::{InwardError, ends_at};
+use lunarlight_egress::{Egress, OPENED, Policy, Resolver, Timeout, Tunnel, TunnelError, Tunnels};
+use lunarlight_native::clients::{Clients, PerClient, given_up};
+use lunarlight_native::{BuildError, Carrying, System};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::Dial;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
@@ -28,7 +28,7 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout};
 use zeroize::Zeroizing;
 
-use crate::native::Native;
+use crate::native::TokioDialer;
 use crate::wire::Wire;
 
 mod copied;
@@ -175,13 +175,17 @@ impl Default for TunnelBounds {
 /// # Ok(())
 /// # }
 /// ```
-pub struct TunnelProxy<R = SystemResolver> {
+pub struct TunnelProxy<R = System> {
     egress: Egress<(), Arc<R>>,
     resolver: Arc<R>,
-    native: Native,
+    native: TokioDialer,
     tunnels: Tunnels,
     bounds: TunnelBounds,
+    answer: Answer,
 }
+
+/// What a client whose tunnel is refused is answered with.
+type Answer = Box<dyn Fn(&TunnelError) -> Vec<u8> + Send + Sync>;
 
 impl TunnelProxy {
     /// A proxy that opens `tunnels` where `policy` lets them go, looking
@@ -192,7 +196,7 @@ impl TunnelProxy {
     /// When the policy leaves names unchecked, or its roots, its identity
     /// or its proxy cannot be read, as [`BuildError`] says.
     pub fn new(policy: Policy, tunnels: Tunnels) -> Result<Self, BuildError> {
-        let resolver = SystemResolver::within(policy.connect.get());
+        let resolver = System::within(policy.connect.get());
         Self::resolving(resolver, policy, tunnels)
     }
 }
@@ -205,7 +209,7 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
     ///
     /// As [`new`](TunnelProxy::new).
     pub fn resolving(resolver: R, policy: Policy, tunnels: Tunnels) -> Result<Self, BuildError> {
-        let native = Native::new(&policy)?;
+        let native = TokioDialer::new(&policy)?;
         let resolver = Arc::new(resolver);
         Ok(Self {
             egress: Egress::new((), Arc::clone(&resolver), policy),
@@ -213,7 +217,46 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
             native,
             tunnels,
             bounds: TunnelBounds::STANDARD,
+            answer: Box::new(TunnelError::answer),
         })
+    }
+
+    /// The same proxy, a client whose tunnel is refused answered with what
+    /// `answer` writes: a whole HTTP/1.1 response, after which the connection
+    /// is closed.
+    ///
+    /// By default it is [`TunnelError::answer`], which repeats nothing of the
+    /// request. What `answer` writes is sent as it is, so what it repeats is
+    /// its own to choose: a refusal holds the host of a port that was
+    /// refused, and in an [`InwardError`] the internal address a name stands for
+    /// or the resolver's words, which are for the proxy's log and tell a
+    /// client of the network inside. [`TunnelError::answer_saying`] changes the
+    /// words alone and keeps the status and the fields a client reads; an
+    /// answer written whole keeps the `Proxy-Authenticate` of a `407`, or no
+    /// client knows to send its login, and is never a `2xx`, which tells a
+    /// client its tunnel is open.
+    ///
+    /// ```
+    /// use lunarlight_egress::{Admits, Policy, TunnelError, Tunnels};
+    /// use lunarlight_egress_tokio::TunnelProxy;
+    ///
+    /// let proxy = TunnelProxy::new(Policy::STANDARD, Tunnels::https(Admits::Anyone))?
+    ///     .answering(|refused| match refused {
+    ///         TunnelError::Login => refused.answer_saying("sign in to the proxy first"),
+    ///         _ => refused.answer(),
+    ///     });
+    /// # drop(proxy);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn answering(
+        self,
+        answer: impl Fn(&TunnelError) -> Vec<u8> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            answer: Box::new(answer),
+            ..self
+        }
     }
 
     /// The same proxy, its clients held to `bounds`.
@@ -337,10 +380,11 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
         let (host, ahead) = match opened {
             Ok(opened) => opened,
             Err(refused) => {
-                if let Refused::UnlistedPort { host, port } = &refused {
+                if let TunnelError::UnlistedPort { host, port } = &refused {
                     end.to = Some((host.clone(), *port));
                 }
-                let told = timeout(self.bounds.head.get(), told(&mut client, &refused));
+                let answer = (self.answer)(&refused);
+                let told = timeout(self.bounds.head.get(), told(&mut client, &answer));
                 // A client that is gone, or takes no answer, is told nothing.
                 told.await.unwrap_or(Ok(())).unwrap_or_default();
                 end.how = TunnelHow::Refused(refused);
@@ -375,30 +419,30 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
         &self,
         client: &mut S,
         to: &mut Option<(String, u16)>,
-    ) -> Result<(Wire, Zeroizing<Vec<u8>>), Refused>
+    ) -> Result<(Wire, Zeroizing<Vec<u8>>), TunnelError>
     where
         S: AsyncRead + Unpin + Send,
     {
         let head = timeout(self.bounds.head.get(), self.head(client)).await;
-        let (tunnel, ahead) = head.unwrap_or(Err(Refused::Late))?;
+        let (tunnel, ahead) = head.unwrap_or(Err(TunnelError::Late))?;
         *to = Some((tunnel.dial().host().to_owned(), tunnel.dial().port()));
         // The lookup and the connection are within `connect` together. They
         // are on the heap, as a client's future holds them.
         let dialled = Box::pin(async {
             let dial = self.judged(tunnel).await?;
             let wire = self.native.wire(&dial, Carrying::Https).await;
-            wire.map_err(|error| Refused::unreached(&error))
+            wire.map_err(|error| TunnelError::unreached(&error))
         });
         let connect = self.egress.policy().connect.get();
         let host = timeout(connect, dialled).await;
-        Ok((host.unwrap_or(Err(Refused::TimedOut))?, ahead))
+        Ok((host.unwrap_or(Err(TunnelError::TimedOut))?, ahead))
     }
 
     /// The tunnel `client` asks for, and what it sent after its request.
     ///
     /// The bytes are read into a buffer as long as a head may be, made once
     /// and wiped, since a head may carry a credential for the proxy.
-    async fn head<S>(&self, client: &mut S) -> Result<(Tunnel, Zeroizing<Vec<u8>>), Refused>
+    async fn head<S>(&self, client: &mut S) -> Result<(Tunnel, Zeroizing<Vec<u8>>), TunnelError>
     where
         S: AsyncRead + Unpin + Send,
     {
@@ -415,14 +459,14 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
             let room = received.get_mut(held..).unwrap_or_default();
             match client.read(room).await {
                 Ok(read) if read > 0 => held = held.saturating_add(read),
-                _ => return Err(Refused::Cut),
+                _ => return Err(TunnelError::Cut),
             }
         }
     }
 
     /// The dial `tunnel` comes to, held to the addresses that were judged,
     /// none of them this machine's own unless the policy names the host.
-    async fn judged(&self, tunnel: Tunnel) -> Result<Dial, Refused> {
+    async fn judged(&self, tunnel: Tunnel) -> Result<Dial, TunnelError> {
         let mut dial = self.egress.tunnelling(tunnel).await?.dial().clone();
         if dial.addresses.is_none() {
             // A policy that allows internal addresses looks nothing up. The
@@ -432,18 +476,22 @@ impl<R: Resolver + Send + 'static> TunnelProxy<R> {
                 vec![written]
             } else {
                 let found = self.resolver.addresses(dial.host()).await;
-                found.map_err(|why| Refused::Inward(Inward::Unresolved(why)))?
+                found.map_err(|why| TunnelError::Inward(InwardError::Unresolved(why)))?
             };
             if found.is_empty() {
-                return Err(Refused::Inward(Inward::Nowhere));
+                return Err(TunnelError::Inward(InwardError::Nowhere));
             }
             dial.addresses = Some(found);
-            dial = self.egress.dialing(dial).await.map_err(Refused::Inward)?;
+            dial = self
+                .egress
+                .dialing(dial)
+                .await
+                .map_err(TunnelError::Inward)?;
         }
         let named = self.egress.policy().one_label.names(dial.host());
         let mut addresses = dial.addresses.iter().flatten().copied();
         match addresses.find(|address| !named && here(*address)) {
-            Some(own) => Err(Refused::Inward(Inward::Own(own))),
+            Some(own) => Err(TunnelError::Inward(InwardError::Own(own))),
             None => Ok(dial),
         }
     }
@@ -524,13 +572,13 @@ async fn written<S: AsyncWrite + Unpin>(client: &mut S, bytes: &[u8]) -> io::Res
     client.flush().await
 }
 
-/// Why its tunnel was refused, told to `client`, and what it still sends
-/// read for a moment, so that it hears the answer out.
-async fn told<S>(client: &mut S, refused: &Refused) -> io::Result<()>
+/// Why its tunnel was refused, told to `client` in `answer`, and what it
+/// still sends read for a moment, so that it hears the answer out.
+async fn told<S>(client: &mut S, answer: &[u8]) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    written(client, &refused.answer()).await?;
+    written(client, answer).await?;
     client.shutdown().await?;
     let lingered = timeout(LINGER, passed_over(client.take(LINGERING))).await;
     lingered.unwrap_or(Ok(()))
@@ -577,6 +625,7 @@ impl fmt::Display for TunnelNote {
 /// nothing else the client sent: no login in a target, which is refused, no
 /// field of the head and no byte of the tunnel.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TunnelEnd {
     /// The address the client connected from.
     pub client: IpAddr,
@@ -618,7 +667,7 @@ impl fmt::Display for TunnelEnd {
 #[non_exhaustive]
 pub enum TunnelHow {
     /// No tunnel was opened, and the client was told why.
-    Refused(Refused),
+    Refused(TunnelError),
     /// Both sides ended what they had to say.
     Closed,
     /// No byte moved either way for [`TunnelBounds::quiet`].

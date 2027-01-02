@@ -26,13 +26,8 @@ final class Body {
     static byte[] read(Object written) {
         Answer read = Answer.of(written);
         String text = read.omissible("text", Json::text);
-        if (text != null) {
-            return text.getBytes(StandardCharsets.UTF_8);
-        }
-        try {
-            return Base64.getDecoder().decode(read.text("base64"));
-        } catch (IllegalArgumentException none) {
-            throw Json.unread();
-        }
+        return text == null
+                ? read.read("base64", Json::decoded)
+                : text.getBytes(StandardCharsets.UTF_8);
     }
 }

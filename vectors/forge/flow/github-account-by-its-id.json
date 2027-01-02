@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/github-account-by-its-id",
+  "input": {
+    "forge": "github",
+    "call": {
+      "account_by_id": 583231
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 583231, \"login\": \"octocat\", \"name\": \"The Octocat\", \"type\": \"User\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 583231,
+        "login": "octocat",
+        "name": "The Octocat"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user/583231",
+          "body": null
+        }
+      ]
+    }
+  }
+}

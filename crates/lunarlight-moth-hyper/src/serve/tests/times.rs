@@ -56,7 +56,7 @@ async fn a_time_no_instant_holds_is_one_that_never_comes() {
 /// An application that echoes what it is sent.
 fn echo() -> App<()> {
     App::new(())
-        .post("/echo", |body: Body| async move { body.0 })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
 }
 
@@ -217,6 +217,7 @@ async fn an_answer_in_pieces_its_client_reads_nothing_of_is_cut_once_its_time_is
 fn streaming(pause: Duration, kept: &Arc<Mutex<Option<Publisher>>>) -> App<(), Held> {
     let kept = Arc::clone(kept);
     App::new(())
+        .any_origin()
         .events("/events", move |stream: EventStream| {
             let (publisher, events) = stream.channel(4);
             *kept.lock().unwrap() = Some(publisher);

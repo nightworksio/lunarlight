@@ -9,39 +9,60 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use http::request::Parts;
 use lunarlight_http::Http;
+use lunarlight_ip::Range;
 use lunarlight_moth::{
-    App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching, Wiring, method_name,
+    App, Ended, Extract, Hold, Incoming, Peer, RequestId, Watch, Watching, Wiring, method_name,
 };
 use lunarlight_trace::{Kind, Span, SpanContext, Status, Tracer};
 
 use crate::sending::Sending;
 
-/// An application traced by a [`Tracer`].
-pub trait Traced {
-    /// The application, with a span for each request it answers and each
-    /// job it runs, begun as it begins and ended once it is answered or
-    /// has run, and what the tracer holds sent through `http` once it has
-    /// answered, where its host can do work that answers no one: what is
-    /// due where the host goes on, and all of it where the host may stop.
-    ///
-    /// `http` is the client the application's own requests go through, its
-    /// host's, so a collector is reached as the egress policy allows.
-    #[must_use]
-    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self;
+/// The application, with a span for each request it answers and each job it
+/// runs, a request's trace carried on where its client is in one of
+/// `trusted`, and what `tracer` holds sent through `http` once it has
+/// answered: what [`AppOtel::traced`](crate::AppOtel::traced) and
+/// [`AppOtel::traced_trusting`](crate::AppOtel::traced_trusting) do.
+pub(crate) fn traced<C, K, H>(
+    app: App<C, K>,
+    tracer: &Tracer,
+    http: H,
+    trusted: Vec<Range>,
+) -> App<C, K>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    H: Http + Send + 'static,
+{
+    let watched = Watched {
+        tracer: tracer.clone(),
+        trusted,
+    };
+    app.watch(watched).after(Sending::new(tracer.clone(), http))
 }
 
-impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
-    fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
-        self.watch(Watched(tracer.clone()))
-            .after(Sending::new(tracer.clone(), http))
+/// What a tracer watches an application through, and the clients whose
+/// requests' traces it carries on.
+pub(crate) struct Watched {
+    pub(crate) tracer: Tracer,
+    pub(crate) trusted: Vec<Range>,
+}
+
+impl Watched {
+    /// Whether the client of `request` is one whose trace is carried on:
+    /// one its host named, in a range the application trusts.
+    fn trusts(&self, request: &Parts) -> bool {
+        let peer = Peer::of(request);
+        peer.is_some_and(|peer| {
+            self.trusted
+                .iter()
+                .any(|range| range.contains(peer.address()))
+        })
     }
 }
 
-/// What a tracer watches an application through.
-pub(crate) struct Watched(pub(crate) Tracer);
-
 /// A span of the kind `server` for each request, a child of the span its
-/// `traceparent` names where the tracer carries a request's trace on, and
+/// `traceparent` names where its client is trusted and the tracer carries a
+/// request's trace on, and
 /// one of the kind `internal` for each job, the first of a trace of its
 /// own.
 ///
@@ -53,12 +74,18 @@ pub(crate) struct Watched(pub(crate) Tracer);
 /// error, in the job's error's words, where it failed.
 impl Watch for Watched {
     fn request(&self, request: &mut Parts, id: Option<&RequestId>) -> Option<Box<dyn Watching>> {
-        let Self(tracer) = self;
+        let tracer = &self.tracer;
         let headers = request
             .headers
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_bytes()));
-        let parent = tracer.carried_on(headers);
+        // A client says which trace its request is a part of, and whether
+        // it is sampled, so one the application does not trust would choose
+        // its own trace id, or hide its requests from tracing.
+        let parent = self
+            .trusts(request)
+            .then(|| tracer.carried_on(headers))
+            .flatten();
         let told = method_name(&request.method);
         let known = told == request.method.as_str();
         let method = if known { told } else { "HTTP" };
@@ -77,7 +104,7 @@ impl Watch for Watched {
     }
 
     fn job(&self, name: &str, due: SystemTime) -> Option<Box<dyn Watching>> {
-        let mut span = self.0.begin(name, Kind::Internal, None)?;
+        let mut span = self.tracer.begin(name, Kind::Internal, None)?;
         let due = due.duration_since(UNIX_EPOCH).unwrap_or_default();
         span.set("moth.job.name", name);
         span.set(

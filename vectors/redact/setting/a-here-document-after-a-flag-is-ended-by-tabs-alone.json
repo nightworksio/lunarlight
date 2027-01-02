@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-after-a-flag-is-ended-by-tabs-alone",
+  "input": {
+    "text": "--password <<-EOT\n  EOT\nzq9\n\tEOT\nx"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password <<-EOT\n  [REDACTED]\n[REDACTED]\n\tEOT\nx",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

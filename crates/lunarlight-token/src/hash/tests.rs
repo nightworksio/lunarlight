@@ -31,6 +31,24 @@ fn a_hash_is_sha256_and_64_lowercase_hex_digits_and_holds_its_token_alone() {
 }
 
 #[test]
+fn a_hash_kept_as_its_digits_alone_is_read_by_a_reader_of_its_own() {
+    let hash = Hash::of("store-reader");
+    assert_eq!(Hash::read_hex(STORE_READER), Ok(hash));
+    assert_eq!(Hash::read_hex(&hash.hex()), Ok(hash));
+    for unwritten in [
+        hash.to_string(),
+        STORE_READER.to_uppercase(),
+        STORE_READER[1..].to_owned(),
+        format!("{STORE_READER}0"),
+        format!("{}g", &STORE_READER[1..]),
+        String::new(),
+    ] {
+        let refused = Hash::read_hex(&unwritten).map_err(|error| error.kind());
+        assert_eq!(refused, Err("bad_hash"), "{unwritten}");
+    }
+}
+
+#[test]
 fn a_hash_is_the_sha256_of_the_token_s_utf8() {
     // `printf 'abc' | sha256sum`, FIPS 180-2's first example.
     assert_eq!(

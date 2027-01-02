@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     bootedVerified,
+    described as describedBy,
     readDescription,
     inHardware,
     integers,
@@ -174,7 +175,7 @@ describe('a statement', () => {
     });
 
     test('of a compound attestation vouches for what the most of them did', () => {
-        expect(STRENGTH).toEqual(['none', 'self', 'uncertified', 'certified']);
+        expect(STRENGTH).toEqual(['none', 'self', 'uncertified', 'certified_expired', 'certified']);
     });
 
     const every = ['ver', 'alg', 'x5c', 'sig', 'certInfo', 'pubArea'];
@@ -479,6 +480,10 @@ describe('an Android key', () => {
                 ...list(hardware),
             ),
         );
+
+    test('is described by no certificate in a chain of none', () => {
+        expect(describedBy([])).toBeUndefined();
+    });
 
     test('is described as kept where it is and made to sign', () => {
         const value = described([1, 2], '', SIGNS);

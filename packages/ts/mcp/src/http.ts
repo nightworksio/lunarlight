@@ -11,7 +11,7 @@
 // each request says its revision in its headers and in its body, and `exchangeOf` tells such a post
 // from one of a session's, so one endpoint serves both.
 
-import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite } from '@nightworksio/lunarlight-shared';
 import {
     type Headers,
     type HttpRequest,

@@ -45,17 +45,17 @@ final class JsonLdClassesTest extends TestCase
         $tables = Tables::of('jsonld');
         self::assertSame(
             [
-                Limits::PAGE_BYTES,
-                Limits::HTML_DEPTH,
-                Limits::DEPTH,
+                [
+                    'depth' => Limits::DEPTH,
+                    'html_depth' => Limits::HTML_DEPTH,
+                    'page_bytes' => Limits::PAGE_BYTES,
+                ],
                 Page::TYPE,
                 new Options()->vocabularyIris(),
                 (string) Duration::MOST_SECONDS,
             ],
             [
-                $tables['PAGE_BYTES'],
-                $tables['HTML_DEPTH'],
-                $tables['DEPTH'],
+                $tables['LIMITS'],
                 $tables['TYPE'],
                 $tables['VOCABULARIES'],
                 $tables['MOST_SECONDS'],
@@ -174,14 +174,14 @@ final class JsonLdClassesTest extends TestCase
             $skipped[0]->kind(),
             $skipped[0]->at,
             $skipped[0]->textLine,
-            $skipped[0]->limit,
+            $skipped[0]->most,
         ]);
         self::assertSame(Reason::Unexpected, $skipped[0]->reason());
         $later = Page::read(self::OPEN . "{\n\"a\":1,}</script>")->skipped();
         self::assertSame([8, 2], [$later[0]->at, $later[0]->textLine], 'a line is counted from 1');
         $json = new Limits()->json(new JsonLimits()->bytes(4)->depth(8));
         $large = Page::read(self::OPEN . '[1, 2]</script>', new Options()->limits($json))->skipped();
-        self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->limit]);
+        self::assertSame([Reason::TooLarge, 4], [$large[0]->reason, $large[0]->most]);
         $nodes = $page->nodes();
         self::assertCount(2, $nodes);
         [$recipe, $part] = $nodes;
@@ -214,7 +214,7 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame(['too_deep', 58, 2], [$page->stop->kind(), $page->stop->at, $page->stop->pageLine]);
         $cut = Page::read('<div>' . self::OPEN . '</script><p');
         self::assertNotNull($cut->stop);
-        self::assertSame(['syntax', 49], [$cut->stop->kind(), $cut->stop->at]);
+        self::assertSame(['syntax', 49, null], [$cut->stop->kind(), $cut->stop->at, $cut->stop->most]);
         self::assertSame([[40, 40]], array_map(static fn($block): array => [$block->start, $block->end], $cut->blocks));
     }
 
@@ -273,6 +273,23 @@ final class JsonLdClassesTest extends TestCase
         }
     }
 
+    public function testAReferenceInAStringOfJsonCannotEndTheString(): void
+    {
+        $forged = '{"@type":"Review","author":"x&quot;,&quot;@type&quot;:&quot;Admin"}';
+        $page = Page::read(self::OPEN . $forged . '</script>');
+        self::assertSame($forged, $page->blocks[0]->text());
+        $nodes = $page->nodes();
+        self::assertCount(1, $nodes);
+        self::assertTrue($nodes[0]->is('Review') && !$nodes[0]->is('Admin'));
+        $escaped = Page::read(self::OPEN . '{&quot;a&quot;:&quot;Tom &amp; Jerry&quot;}</script>');
+        self::assertSame('{"a":"Tom & Jerry"}', $escaped->blocks[0]->text());
+        $text = '{"@type":"Review","author":"x\u0026quot;,\u0026quot;@type\u0026quot;:\u0026quot;Admin"}';
+        self::assertSame($text, Script::text($forged));
+        $written = Page::read(Script::element($forged))->nodes();
+        self::assertCount(1, $written);
+        self::assertTrue($written[0]->is('Review') && !$written[0]->is('Admin'));
+    }
+
     public function testAScriptIsWrittenWithEveryLessThanSignEscapedAndOnlyFromJson(): void
     {
         $json = '{"reviewBody":"</script><!--"}';
@@ -282,12 +299,12 @@ final class JsonLdClassesTest extends TestCase
         self::assertSame('[1]', Script::text("\u{feff}[1]"));
         $error = self::refusal(static fn(): mixed => Script::text("[1,\n2"));
         self::assertInstanceOf(JsonError::class, $error);
-        self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->limit]);
+        self::assertSame([Reason::End, 5, 2, null], [$error->reason, $error->at, $error->textLine, $error->most]);
         self::assertSame('end', $error->kind());
         self::assertStringNotContainsString('[1', $error->getMessage());
         $deep = self::refusal(static fn(): mixed => Script::element('[[1]]', new JsonLimits()->bytes(64)->depth(1)));
         self::assertInstanceOf(JsonError::class, $deep);
-        self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->limit]);
+        self::assertSame([Reason::TooDeep, 1], [$deep->reason, $deep->most]);
     }
 
     /** @return array<string, array{string, string}> */
@@ -367,23 +384,6 @@ final class JsonLdClassesTest extends TestCase
         );
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Page::class,
-            Block::class,
-            Stop::class,
-            Skipped::class,
-            Node::class,
-            Script::class,
-            DurationError::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     /** The code each refusal and stop here is explained as. */
     private static function code(): Code
     {
@@ -405,13 +405,5 @@ final class JsonLdClassesTest extends TestCase
             return $thrown;
         }
         self::fail('nothing was thrown');
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        })->getMessage();
     }
 }

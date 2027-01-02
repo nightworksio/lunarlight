@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "checksum/lines-of-carriage-returns-and-line-feeds",
+  "input": {
+    "text": "CREATE TABLE notes (id INTEGER);\r\nCREATE INDEX notes_id ON notes (id);\r\n"
+  },
+  "expect": {
+    "ok": "ad19d13e6114828f2c833b34555b646fa81ce370982d240d6591b9eaa807a398"
+  }
+}

@@ -28,20 +28,10 @@ message = "a string holds a control character unescaped"
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
 message = "something follows the value"
 
-[kind.too_large]
-note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the text is longer than 1 byte}}
-* {{the text is longer than {$limit} bytes}}
-"""
-arguments.limit = { kind = "whole", shown = "public" }
-
-[kind.too_deep]
-note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
-message = "the text nests deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+[kind.too_wide]
+note = "An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is."
+message = "an indent is wider than {$most :integer useGrouping=never} spaces"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.no_path]
 note = "The text is one that was sent as JSON. JSON is the name of a format and stays as it is."
@@ -141,12 +131,6 @@ message = "it is a batch of nothing"
 
 # Where it is. What is wrong is one of the messages above.
 
-[placed.pointer]
-note = "What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0."
-message = "{$fault}, at byte {$at :integer useGrouping=never}"
-arguments.fault = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 [placed.envelope]
 note = "The flaw is one of the messages under `envelope`. JSON-RPC is the name of a way to call a program and stays as it is. The bytes are those of the text, counted from 0."
 message = "the envelope is no JSON-RPC one: {$flaw}, at byte {$at :integer useGrouping=never}"
@@ -192,6 +176,10 @@ message = "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give 
 [explained.unchanged.todo.range]
 note = "The edits are changes of a text, each at a place in it."
 message = "Apply the edits to the text they were planned on."
+
+[explained.unchanged.todo.too_wide]
+note = "An indent is the space before a line of JSON, once for each level the line is nested in. A tab is one character."
+message = "Indent each level by 16 spaces or fewer, or by a tab."
 
 [explained.repeated.what]
 note = "An object of JSON is values, each under a key. JSON is the name of a format and stays as it is."

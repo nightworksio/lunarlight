@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/cousin-unevaluatedproperties-true-and-false-true-with-properties",
+  "input": {
+    "description": "cousin unevaluatedProperties, true and false, true with properties",
+    "schema": "{\"type\": \"object\", \"allOf\": [{\"properties\": {\"foo\": {\"type\": \"string\"}}, \"unevaluatedProperties\": true}, {\"unevaluatedProperties\": false}]}",
+    "tests": [
+      {
+        "description": "with no nested unevaluated properties",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "with nested unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/0/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

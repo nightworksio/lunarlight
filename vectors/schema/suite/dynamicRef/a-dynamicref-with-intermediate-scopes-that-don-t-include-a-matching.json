@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/a-dynamicref-with-intermediate-scopes-that-don-t-include-a-matching",
+  "input": {
+    "description": "A $dynamicRef with intermediate scopes that don't include a matching $dynamicAnchor does not affect dynamic scope resolution (2020)",
+    "schema": "{\"$id\": \"https://test.json-schema.org/dynamic-resolution-with-intermediate-scopes/root\", \"$ref\": \"intermediate-scope\", \"$defs\": {\"foo\": {\"$dynamicAnchor\": \"items\", \"type\": \"string\"}, \"intermediate-scope\": {\"$id\": \"intermediate-scope\", \"$ref\": \"list\"}, \"list\": {\"$id\": \"list\", \"type\": \"array\", \"items\": {\"$dynamicRef\": \"#items\"}, \"$defs\": {\"items\": {\"$comment\": \"This is only needed to satisfy the bookending requirement\", \"$dynamicAnchor\": \"items\"}}}}}",
+    "tests": [
+      {
+        "description": "An array of strings is valid",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "An array containing non-strings is invalid",
+        "data": "[\"foo\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$defs/foo/$dynamicAnchor",
+    "keyword": "$dynamicAnchor"
+  }
+}

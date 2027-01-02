@@ -11,6 +11,7 @@ import pickle
 import pprint
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
+from functools import partial
 from typing import Any
 
 import pytest
@@ -32,8 +33,9 @@ from lunarlight.secret import (
     redaction,
     without_secrets,
 )
+from lunarlight.secret._secret import _Redacted
 from lunarlight_native import Fault
-from lunarlight_testing import Offsetless
+from lunarlight_testing import Offsetless, raising
 
 VALUE = "hunter2-sk-live-0123456789"
 
@@ -113,6 +115,21 @@ def test_a_secret_is_not_pickled() -> None:
                 pickle.dumps(value, protocol)
 
 
+def test_no_way_pickle_asks_for_a_secret_answers() -> None:
+    for asked in (object.__reduce__, object.__reduce_ex__, object.__getstate__):
+        name = asked.__name__
+        with pytest.raises(TypeError, match="a Secret is not pickled"):
+            getattr(Secret(VALUE), name)(*([4] if name == "__reduce_ex__" else []))
+
+
+def test_what_says_no_redaction_of_its_own_is_shown_as_nothing() -> None:
+    class Silent(_Redacted):
+        __slots__ = ()
+
+    with pytest.raises(NotImplementedError):
+        str(Silent())
+
+
 def test_a_copy_is_the_secret_itself() -> None:
     for value in every():
         assert copy.copy(value) is value
@@ -138,8 +155,24 @@ def test_a_secret_is_not_changed_nor_extended() -> None:
     address = Login("postgres", f"app:{VALUE}", "@db/app")
     with pytest.raises(AttributeError):
         address._rest = "x"
+    with pytest.raises(AttributeError):
+        del address._rest
     with pytest.raises(TypeError):
         extend(Login)
+
+    text = SecretText(["Bearer ", secret])
+    with pytest.raises(AttributeError):
+        text._segments = ()
+    with pytest.raises(AttributeError):
+        del text._segments
+    with pytest.raises(TypeError):
+        extend(SecretText)
+
+    key = Key(secret)
+    with pytest.raises(AttributeError, match="a Key is not changed"):
+        key.other = "x"
+    with pytest.raises(AttributeError, match="a Key is not changed"):
+        del key.other  # type: ignore[attr-defined]
 
 
 def test_the_value_leaves_through_expose() -> None:
@@ -161,6 +194,17 @@ def test_the_value_leaves_through_expose() -> None:
     address = Login("postgres", f"app:{VALUE}", "@db/app")
     assert (address.scheme, address.expose_login(), address.rest) == ("postgres", f"app:{VALUE}", "@db/app")
     assert address.redacted() == "postgres://[REDACTED]@db/app"
+
+
+def test_a_secret_under_another_name_keeps_all_else() -> None:
+    held = Secret.named("OLD", VALUE).with_expires(UNTIL).only_to(["api.example"])
+    renamed = held.with_name("NEW")
+    assert (renamed.name, renamed.expose(), renamed.expires, renamed.bound) == ("NEW", VALUE, UNTIL, held.bound)
+    assert str(renamed) == "[REDACTED:NEW]"
+    assert held.name == "OLD"
+    assert renamed.same_as(Secret.named("NEW", VALUE).with_expires(UNTIL).only_to(["api.example"]))
+    with pytest.raises(TypeError, match=r"^a secret's name is a str$"):
+        held.with_name(None)  # type: ignore[arg-type]
 
 
 def test_two_secrets_are_the_same_by_name_and_value() -> None:
@@ -245,8 +289,10 @@ def test_a_moment_without_a_time_zone_is_no_instant() -> None:
 
 
 def test_what_is_made_of_wrong_parts_is_refused() -> None:
+    with pytest.raises(TypeError, match=r"^a secret's value is a str or bytes$"):
+        Secret(bytearray(b"bytes"))  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        Secret(b"bytes")  # type: ignore[arg-type]
+        Secret(1)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         Secret("a", 1)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
@@ -277,6 +323,17 @@ def test_a_value_that_is_no_text_in_utf_8_is_refused_and_not_shown(value: str) -
         assert VALUE not in repr(refused.value)
         assert refused.value.__context__ is None
     assert Secret("\U0001f600" + VALUE).expose() == "\U0001f600" + VALUE
+    # A reporter shows the locals of each frame the refusal went through.
+    assert VALUE not in raising(partial(Secret, value))
+
+
+def test_a_value_that_is_neither_str_nor_bytes_is_refused_and_not_shown() -> None:
+    no_value: Any = bytearray(VALUE.encode())
+    no_name: Any = 1
+    for refused in (partial(Secret, no_value), partial(Secret, VALUE, name=no_name)):
+        shown = raising(refused)
+        assert "TypeError" in shown
+        assert VALUE not in shown
 
 
 def test_half_of_a_character_beside_a_secret_raises_nothing() -> None:
@@ -296,6 +353,46 @@ def test_half_of_a_character_beside_a_secret_raises_nothing() -> None:
     assert VALUE not in repr(refused.value)
 
 
+RAW = bytes(range(256))
+"""A key that is no text: every byte there is, and most of them no UTF-8."""
+
+
+def test_a_secret_holds_bytes_that_are_no_text() -> None:
+    raw = Secret.named("SIGNING_KEY", RAW)
+    assert raw.expose_bytes() == RAW
+    with pytest.raises(ValueError, match=r"^a secret's value is no text in UTF-8: expose_bytes\(\) answers it$") as no:
+        raw.expose()
+    assert no.value.__context__ is None
+    assert set(shown(raw)[:3]) == {"[REDACTED:SIGNING_KEY]"}
+    assert raw.matches(RAW)
+    assert not raw.matches(RAW[:-1])
+    assert raw.same_as(Secret.named("SIGNING_KEY", RAW))
+    assert not raw.same_as(Secret.named("SIGNING_KEY", RAW[:-1]))
+    derived = raw.derived(RAW[:3])
+    assert (derived.name, derived.expose_bytes()) == ("SIGNING_KEY", RAW[:3])
+    assert raw.with_expires(UNTIL).expose_bytes() == RAW
+    assert raw.only_to(["api.example"]).expose_bytes() == RAW
+    bearer = SecretText(["Bearer ", raw])
+    with pytest.raises(ValueError, match="expose_bytes"):
+        bearer.expose()
+    # No text holds it, so a text is left as it is.
+    assert without_secrets("a line", [raw], Secret.redacted) == "a line"
+
+
+def test_bytes_that_are_text_are_the_text_and_a_text_is_its_utf_8() -> None:
+    held = Secret("Zoë".encode())
+    assert held.expose() == "Zoë"
+    assert held.same_as(Secret("Zoë"))
+    assert Secret("Zoë").expose_bytes() == "Zoë".encode()
+    assert Secret.of(b"").expose() == ""
+    assert without_secrets("for Zoë", [held], lambda _: "*") == "for *"
+
+    class Raw(bytes):
+        """Bytes of a class of their own, which a secret does not keep."""
+
+    assert type(Secret(Raw(b"key")).expose_bytes()) is bytes
+
+
 def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:
     short = Secret("abc", "SHORT")
     long = Secret("abcdef", "LONG")
@@ -303,6 +400,28 @@ def test_secrets_are_taken_out_of_a_text_the_longest_first() -> None:
     assert without_secrets(said, [short, long], Secret.redacted) == "x [REDACTED:LONG] y [REDACTED:SHORT] z"
     assert without_secrets(said, [Secret("")], Secret.redacted) == said
     assert redaction(None) == REDACTED
+
+
+def test_overlapping_secrets_are_taken_out_as_one_run() -> None:
+    asked: list[Secret] = []
+
+    def stand_in(secret: Secret) -> str:
+        asked.append(secret)
+        return "#"
+
+    assert without_secrets("<abc>", [Secret("ab"), Secret("bc")], stand_in) == "<#>"
+    assert len(asked) == 1
+    assert without_secrets("aaa", [Secret("aa")], lambda _: "#") == "#"
+    first, middle, short = Secret("abc", "FIRST"), Secret("cde", "MIDDLE"), Secret("ef", "SHORT")
+    assert without_secrets("abcdefg", [short, middle, first], Secret.redacted) == "[REDACTED:MIDDLE]g"
+    held, long = Secret("cd", "HELD"), Secret("abcdef", "LONG")
+    assert without_secrets("abcdef!", [held, long], Secret.redacted) == "[REDACTED:LONG]!"
+    accented, plain = Secret("é1", "ACCENTED"), Secret("1x", "PLAIN")
+    assert without_secrets("é1x!", [plain, accented], Secret.redacted) == "[REDACTED:ACCENTED]!"
+    one, other = Secret("ab", "ONE"), Secret("cd", "OTHER")
+    assert without_secrets("abcd", [one, other], Secret.redacted) == "[REDACTED:ONE][REDACTED:OTHER]"
+    assert without_secrets("abcdef E", [long, Secret("E")], Secret.redacted) == "[REDACTED:LONG] [REDACTED]"
+    assert without_secrets("abx", [Secret("ab"), Secret("#x")], lambda _: "#") == "#x"
 
 
 def test_a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() -> None:
@@ -324,11 +443,12 @@ def test_what_is_lent_is_named_by_its_place_and_its_value_leaves_only_through_ex
         {"plain": "!"},
     ]
     assert lent.names() == ["API_KEY", None]
-    assert lent.expose() == [VALUE, "other"]
+    assert lent.expose() == [VALUE.encode(), b"other"]
     assert lent.bounds() == [None, None]
     assert set(shown(lent)[:3]) == {"Lent(2)"}
     for showing in shown(lent):
         assert VALUE not in showing
+    assert lent.place(Secret("a third")) == 2
     with pytest.raises(TypeError):
         pickle.dumps(lent)
     with pytest.raises(TypeError):
@@ -353,6 +473,7 @@ def test_a_text_an_engine_answers_holds_the_secrets_that_were_lent() -> None:
         (["a.example", "b.example"], True),
     ]
     assert lent.text("wss://api.example/").segments == ("wss://api.example/",)
-    for place in (-1, 4):
+    assert lent.text([{"secret": 0}]).expose() == "first"
+    for place in (-1, 4, 5):
         with pytest.raises(Fault):
             lent.text([{"secret": place}])

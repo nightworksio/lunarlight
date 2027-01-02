@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::layout::Row;
-use crate::workspace::Package;
+use crate::layout::{Role, Row};
 
 #[test]
 fn a_root_denies_arithmetic_only_with_the_inner_attribute() {
@@ -72,6 +71,8 @@ const ROWS: &[Row<u8>] = &[
     Row::new("kept", 0, Role::Core),
     Row::new("adapter", 1, Role::Adapter { of: "core" }),
     Row::new("host", 1, Role::Host),
+    Row::new("backend", 1, Role::Backend { of: "core" }),
+    Row::new("tool", 2, Role::Tooling),
 ];
 
 pub(super) const TABLE: Table<u8> = Table {
@@ -89,6 +90,7 @@ pub(super) const TABLE: Table<u8> = Table {
     optional_only: &[],
     unpublished: false,
     crate_only: &[],
+    passed_over: &[],
 };
 
 pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
@@ -100,10 +102,10 @@ pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
 }
 
 #[test]
-fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
+fn a_library_s_root_that_does_not_deny_arithmetic_is_named() {
     let scratch = Scratch::new("arithmetic");
     let plain = "//! A crate.\n\n#![forbid(unsafe_code)]\n";
-    for name in ["core", "adapter", "host", "unplaced"] {
+    for name in ["core", "adapter", "host", "backend", "tool", "unplaced"] {
         scratch.write(&format!("crates/{name}/src/lib.rs"), plain);
     }
     scratch.write(
@@ -112,18 +114,23 @@ fn a_core_crate_s_root_that_does_not_deny_arithmetic_is_named() {
     );
     let mut binary = scratch.package("core");
     binary.library = None;
-    let packages = ["core", "kept", "adapter", "host", "unplaced"]
-        .into_iter()
-        .map(|name| scratch.package(name))
-        .chain([binary])
-        .collect();
+    let packages = [
+        "core", "kept", "adapter", "host", "backend", "tool", "unplaced",
+    ]
+    .into_iter()
+    .map(|name| scratch.package(name))
+    .chain([binary])
+    .collect();
     let found = findings(&TABLE, &scratch.workspace(packages));
+    let named = ["core", "adapter", "host", "backend"].map(|name| {
+        format!(
+            "crates/{name}/src/lib.rs:1: is a library's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum"
+        )
+    });
     assert_eq!(
         said(found),
-        [
-            "crates/core/src/lib.rs:1: is a core crate's root without `#![deny(clippy::arithmetic_side_effects)]`; an overflow panics in a debug build and wraps in a release one, so deny it and check or saturate each sum"
-        ],
-        "only a core crate's library is asked"
+        named,
+        "only a library is asked, and not the tooling's"
     );
     let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
         .expect("the root is read");
@@ -148,7 +155,7 @@ fn a_root_that_cannot_be_read_is_an_error() {
     assert!(findings(&TABLE, &workspace).is_err());
 }
 
-fn read(file: &str, text: &str) -> Vec<Item> {
+pub(super) fn read(file: &str, text: &str) -> Vec<Item> {
     items(file, &trees(text.parse().expect("the fixture is Rust")))
 }
 
@@ -341,12 +348,41 @@ fn a_method_in_another_file_counts_unless_two_types_share_the_name() {
 }
 
 #[test]
+fn what_follows_cfg_test_in_a_module_is_no_item_of_what_is_shipped() {
+    let names = |text: &str| -> Vec<String> {
+        read("src/lib.rs", text)
+            .into_iter()
+            .map(|item| item.name)
+            .collect()
+    };
+    assert_eq!(
+        names(
+            "pub mod testing {\n    #![cfg(test)]\n    pub struct Fake;\n    pub struct Other;\n}\npub struct Own;\n"
+        ),
+        ["testing", "Own"]
+    );
+    assert_eq!(
+        names(
+            "#[doc = \"a\"]\n#[cfg(test)]\n#[derive(Debug)]\npub struct Fake;\npub struct Own;\n"
+        ),
+        ["Own"],
+        "the attribute marks the item wherever it stands before it"
+    );
+}
+
+#[test]
 fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
     let scratch = Scratch::new("errors");
-    scratch.write("crates/adapter/src/lib.rs", "#[cfg(test)]\nmod tests;\n");
+    scratch.write(
+        "crates/adapter/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\n#[cfg(test)]\nmod tests;\n",
+    );
     scratch.write("crates/adapter/src/broken.rs", "fn a( {\n");
     scratch.write("crates/adapter/src/tests.rs", "pub struct TestError;\n");
-    scratch.write("crates/host/src/lib.rs", "pub struct HostError;\n");
+    scratch.write(
+        "crates/host/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\npub struct HostError;\n",
+    );
     let mut adapter = scratch.package("adapter");
     adapter.roots = vec![];
     let found = findings(
@@ -360,7 +396,7 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
     );
     scratch.write(
         "crates/adapter/src/lib.rs",
-        "#[cfg(test)]\nmod tests;\npub struct AError;\n",
+        "#![deny(clippy::arithmetic_side_effects)]\n#[cfg(test)]\nmod tests;\npub struct AError;\n",
     );
     let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("adapter")]))
         .expect("every file is read");
@@ -369,7 +405,21 @@ fn the_rules_of_a_component_s_errors_are_held_over_its_shipped_files() {
             .iter()
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
-        [("crates/adapter/src/lib.rs", 3, Rule::Errors)]
+        [("crates/adapter/src/lib.rs", 4, Rule::Errors)]
+    );
+    scratch.write(
+        "crates/backend/src/lib.rs",
+        "#![deny(clippy::arithmetic_side_effects)]\npub struct BError;\n",
+    );
+    let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("backend")]))
+        .expect("every file is read");
+    assert_eq!(
+        found
+            .iter()
+            .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
+            .collect::<Vec<_>>(),
+        [("crates/backend/src/lib.rs", 2, Rule::Errors)],
+        "a backend's errors are held as a core crate's are"
     );
 }
 
@@ -501,7 +551,7 @@ fn a_quote_withheld_by_hand_in_an_error_s_impl_is_named() {
     assert_eq!(
         found.first().map(ToString::to_string).as_deref(),
         Some(
-            "src/error.rs:4: `withheld_text` in an error's code; hold the other system's words as a `lunarlight_secret::withheld::Quoted`, which withholds them as it is made"
+            "src/error.rs:4: `withheld_text` in an error's code; hold the other system's words as a `lunarlight_withheld::Quoted`, which withholds them as it is made"
         )
     );
     assert_eq!(
@@ -523,7 +573,7 @@ fn a_function_that_makes_an_error_is_an_error_s_code() {
 
 #[test]
 fn a_quote_withheld_where_no_error_is_made_is_not_named() {
-    let text = "use lunarlight_secret::withheld::withheld_text;\n\
+    let text = "use lunarlight_withheld::withheld_text;\n\
         fn shown(texts: &[String]) -> String {\n    withheld_text(&texts.join(\"; \"))\n}\n\
         pub struct Problem { detail: String }\n\
         impl Problem {\n    pub fn with_detail(mut self, detail: &str) -> Self {\n        self.detail = withheld_text(detail);\n        self\n    }\n}\n\
@@ -567,22 +617,28 @@ fn only_the_secret_crate_closes_its_error() {
 }
 
 #[test]
-fn the_secret_crate_withholds_as_it_likes() {
+fn the_crate_of_the_rules_alone_withholds_as_it_likes() {
     const SECRET: &[Row<u8>] = &[
         Row::new("core", 0, Role::Core),
         Row::new("secret", 0, Role::Core),
+        Row::new("withheld", 0, Role::Core),
     ];
     let scratch = Scratch::new("quotes");
     let withholds = "#![deny(clippy::arithmetic_side_effects)]\npub struct SecretError(String);\nimpl SecretError {\n    pub fn kind(&self) -> &'static str { \"a\" }\n    pub fn new(a: &str) -> Self { Self(withheld_text(a)) }\n}\n";
     scratch.write("crates/core/src/lib.rs", withholds);
     scratch.write("crates/secret/src/lib.rs", withholds);
+    scratch.write("crates/withheld/src/lib.rs", withholds);
     let table = Table {
         rows: SECRET,
         ..TABLE
     };
     let found = findings(
         &table,
-        &scratch.workspace(vec![scratch.package("core"), scratch.package("secret")]),
+        &scratch.workspace(vec![
+            scratch.package("core"),
+            scratch.package("secret"),
+            scratch.package("withheld"),
+        ]),
     )
     .expect("every file is read");
     assert_eq!(
@@ -590,7 +646,10 @@ fn the_secret_crate_withholds_as_it_likes() {
             .iter()
             .map(|finding| (finding.file.as_str(), finding.line, finding.rule))
             .collect::<Vec<_>>(),
-        [("crates/core/src/lib.rs", 5, Rule::Quotes)]
+        [
+            ("crates/core/src/lib.rs", 5, Rule::Quotes),
+            ("crates/secret/src/lib.rs", 5, Rule::Quotes),
+        ]
     );
 }
 
@@ -642,69 +701,5 @@ fn an_error_s_fields_are_read_through_methods() {
             "src/lib.rs:7: `NotAHost` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
         ],
         "a narrower field, and a type that is no error, are passed over"
-    );
-}
-
-#[test]
-fn a_fixed_bound_is_named_most() {
-    for (name, named) in [
-        ("MAX_BYTES", Some("MOST_BYTES")),
-        ("LIMIT_DEPTH", Some("MOST_DEPTH")),
-        ("BYTES_MAX", Some("MOST_BYTES")),
-        ("NESTING_LIMIT", Some("MOST_NESTING")),
-        ("LONGEST_LINE", Some("MOST_LINE")),
-        ("DEEPEST_NESTING", Some("MOST_NESTING")),
-        ("LINE_MOST", Some("MOST_LINE")),
-        ("BODY_CEILING", Some("MOST_BODY")),
-        ("LONGEST", None),
-        ("DEEPEST", None),
-        ("MOST", None),
-        ("CEILING", None),
-        ("ALMOST", None),
-        ("MAX_", None),
-        ("_LIMIT", None),
-        ("MAX", None),
-        ("MOST_BYTES", None),
-        ("MAXIMUM", None),
-        ("LIMITS", None),
-    ] {
-        assert_eq!(most(name).as_deref(), named, "{name}");
-    }
-}
-
-#[test]
-fn a_public_bound_named_as_a_maximum_is_named_wherever_it_is_declared() {
-    let text = "pub const MAX_BYTES: usize = 1;\n\
-        pub const MOST_DEPTH: usize = 1;\n\
-        const LIMIT_INNER: usize = 1;\n\
-        pub(crate) const DEPTH_MAX: usize = 1;\n\
-        pub static NESTING_LIMIT: usize = 1;\n\
-        pub struct Money;\n\
-        impl Money {\n    pub const MAX_MINOR: i64 = 1;\n    const HIDDEN_MAX: i64 = 1;\n    pub const fn max_minor() -> i64 { 1 }\n}\n\
-        impl Bounded for Money {\n    const LIMIT_SIZE: usize = 1;\n}\n\
-        pub trait Bounded {\n    const SIZE_LIMIT: usize;\n}\n\
-        trait Inner {\n    const INNER_MAX: usize;\n}\n";
-    let found: Vec<String> = bounds(&read("src/lib.rs", text))
-        .iter()
-        .map(ToString::to_string)
-        .collect();
-    assert_eq!(
-        found,
-        [
-            "src/lib.rs:1: `MAX_BYTES` is a fixed bound named as a maximum or a limit; name it `MOST_BYTES`, as every component names one",
-            "src/lib.rs:8: `MAX_MINOR` is a fixed bound named as a maximum or a limit; name it `MOST_MINOR`, as every component names one",
-            "src/lib.rs:16: `SIZE_LIMIT` is a fixed bound named as a maximum or a limit; name it `MOST_SIZE`, as every component names one",
-        ]
-    );
-    let scratch = Scratch::new("bounds");
-    scratch.write(
-        "crates/core/src/lib.rs",
-        "#![deny(clippy::arithmetic_side_effects)]\npub const MAX_BYTES: usize = 1;\n",
-    );
-    let found = findings(&TABLE, &scratch.workspace(vec![scratch.package("core")]))
-        .expect("every file is read");
-    assert_eq!(
-        found.first().map(|finding| finding.rule),
-        Some(Rule::Bounds)
     );
 }

@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "flow/github-pull-commits-of-an-account-with-no-login-are-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull_commits": 5
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"sha\": \"aaa\", \"html_url\": \"https://x.example/aaa\", \"commit\": {\"message\": \"m\", \"author\": {\"name\": \"Ada\", \"email\": \"ada@example.com\", \"date\": \"2026-01-01T00:00:00Z\"}, \"committer\": {\"name\": \"GitHub\", \"email\": \"noreply@github.com\", \"date\": \"2026-01-01T00:00:00Z\"}}, \"author\": {\"id\": 3}, \"committer\": null, \"parents\": []}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

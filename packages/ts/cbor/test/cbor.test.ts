@@ -4,20 +4,21 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BYTES,
     CborError,
+    DEPTH,
     Document,
+    ITEMS,
     Item,
     KINDS,
     Limits,
-    MOST_BYTES,
-    MOST_DEPTH,
-    MOST_ITEMS,
+    says,
 } from '../src/index.ts';
 
 test("the bounds and the kinds are the crate's own", () => {
     const { KINDS: kinds, LIMITS: limits } = tables('cbor');
-    expect(limits).toEqual({ bytes: MOST_BYTES, depth: MOST_DEPTH, items: MOST_ITEMS });
-    expect(kinds).toEqual(KINDS);
+    expect(limits).toEqual({ bytes: BYTES, depth: DEPTH, items: ITEMS });
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
 });
 
 test('each item answers as what it is and as nothing else', () => {
@@ -55,6 +56,9 @@ test('a map is looked up by an integer or a text key', () => {
     expect(map?.integer(3)?.integer()?.toNumber()).toBe(-7);
     expect(map?.integer(-1n)?.integer()?.toNumber()).toBe(1);
     expect(map?.integer(2)).toBeUndefined();
+    for (const none of [1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(map?.integer(none)).toBeUndefined();
+    }
     expect(map?.text('fmt')?.text()).toBe('none');
     expect(map?.text('attStmt')).toBeUndefined();
 });
@@ -98,8 +102,13 @@ test('a refusal says why and where, and nothing of the bytes', () => {
     const refused = new CborError('unsorted', 3);
     expect(refused.message).toBe("a map's key is written before the key it follows, at byte 3");
     expect(refused.name).toBe('CborError');
-    expect(new CborError('too_long').message).toBe('the CBOR is longer than is read');
-    expect(new CborError('too_long').at).toBeUndefined();
+    expect(refused.most).toBeUndefined();
+    const long = new CborError('too_long', undefined, 65_536);
+    expect([long.message, long.at, long.most]).toEqual([
+        'the CBOR is longer than is read, which is 65536 bytes',
+        undefined,
+        65_536,
+    ]);
 });
 
 test('an item no node is holds nothing', () => {

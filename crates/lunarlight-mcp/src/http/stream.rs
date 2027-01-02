@@ -156,26 +156,15 @@ impl Stream {
     /// holds the messages kept, whole, so it is kept as they are.
     #[must_use]
     pub fn expose(&self) -> String {
-        let places: Vec<String> = self
-            .kept
-            .iter()
-            .map(|(place, _)| place.to_string())
-            .collect();
         let kept = self
             .kept
             .iter()
-            .zip(&places)
-            .map(|((_, message), place)| New::Array(vec![New::Number(place), New::String(message)]))
+            .map(|(place, message)| New::Array(vec![New::from(*place), New::String(message)]))
             .collect();
-        let (number, next, floor) = (
-            self.number.to_string(),
-            self.next.to_string(),
-            self.floor.to_string(),
-        );
         New::Object(vec![
-            ("stream", New::Number(&number)),
-            ("next", New::Number(&next)),
-            ("floor", New::Number(&floor)),
+            ("stream", New::from(self.number)),
+            ("next", New::from(self.next)),
+            ("floor", New::from(self.floor)),
             ("kept", New::Array(kept)),
         ])
         .compact()

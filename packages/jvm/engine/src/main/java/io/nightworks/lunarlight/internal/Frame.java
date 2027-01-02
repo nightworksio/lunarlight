@@ -4,7 +4,6 @@ import io.nightworks.lunarlight.LunarlightException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,15 +30,16 @@ public final class Frame {
     static final int FAILURE_BYTES = FAILURE_SAID + BUFFER_BYTES;
 
     // Where in the page of its own a call writes each answer, each after the one before it, so
-    // that none grows into the next.
-    private static final int BUFFER = 0;
-    static final int FAILURE = BUFFER + BUFFER_BYTES;
+    // that none grows into the next. A buffer is the first of them.
+    static final int FAILURE = BUFFER_BYTES;
     static final int HANDLE = FAILURE + FAILURE_BYTES;
     private static final int TASK = HANDLE + POINTER_BYTES;
     private static final int FLAG = TASK + POINTER_BYTES;
     private static final int COUNT = FLAG + POINTER_BYTES;
     private static final int WORD = COUNT + POINTER_BYTES;
     private static final int LIMIT = WORD + STR_BYTES;
+    // It is of eight bytes, and is at a place eight goes into, as the engine writes one.
+    private static final int INSTANT = LIMIT + 2 * POINTER_BYTES;
 
     private static final int FAILED = 1;
     private static final int ASKS = 2;
@@ -48,6 +48,7 @@ public final class Frame {
     private final Instance instance;
     private final Memory memory;
     private final int scratch;
+    private final int buffer;
     private final List<Runnable> ends = new ArrayList<>();
     private @Nullable Error hosts;
 
@@ -56,6 +57,7 @@ public final class Frame {
         this.instance = instance;
         this.memory = instance.memory();
         this.scratch = scratch;
+        this.buffer = scratch;
     }
 
     /** Whether {@code thrown} is what a host threw that was asked a question. */
@@ -164,16 +166,7 @@ public final class Frame {
             return pointer(handle.pointer());
         }
 
-        /**
-         * Lends handles as one list. The C ABI of WebAssembly passes a struct of two fields as the
-         * address of a copy of it, which is what is lent.
-         */
-        public Call pointers(int[] pointers) {
-            int list = pointers.length == 0 ? 0 : words(pointers);
-            return pointer(words(list, pointers.length));
-        }
-
-        /** Lends numbers of 32 bits, as a pointer and a count. */
+        /** Lends numbers of 32 bits, a handle's pointer among them, as a pointer and a count. */
         public Call numbers(int[] numbers) {
             return pointer(numbers.length == 0 ? 0 : words(numbers)).pointer(numbers.length);
         }
@@ -197,22 +190,24 @@ public final class Frame {
             return this;
         }
 
-        /** Hands a number with a fraction over, such as the milliseconds of a moment. */
+        /** Hands a number with a fraction over, such as what a histogram is told. */
         public Call fraction(double number) {
             arguments.add(Double.doubleToRawLongBits(number));
             return this;
         }
 
-        /** Hands an instant over, as the milliseconds since the Unix epoch. */
+        /** Hands over the instant something is asked at, which {@link Moments#asked} cuts. */
         public Call moment(Instant at) {
-            return fraction(at.getEpochSecond() * 1000.0 + at.getNano() / 1000 / 1000.0);
+            return whole(Moments.asked(at));
         }
 
-        /** Lends a size by its place, or none. */
-        public Call limit(@Nullable Integer limit) {
-            if (limit == null) {
-                return pointer(0);
-            }
+        /** Hands over the instant something is kept until, which {@link Moments#kept} cuts. */
+        public Call until(Instant until) {
+            return whole(Moments.kept(until));
+        }
+
+        /** Lends a size by its place, where the engine takes none as well. */
+        public Call limit(int limit) {
             memory.writeI32(scratch + LIMIT, natural(limit));
             return pointer(scratch + LIMIT);
         }
@@ -228,11 +223,7 @@ public final class Frame {
 
         /** Runs it, for the text it answers. */
         public String answered() {
-            String text = answeredOrNone();
-            if (text == null) {
-                throw Json.unread();
-            }
-            return text;
+            return Json.there(answeredOrNone());
         }
 
         /** Runs it, for the text it answers or none. */
@@ -243,8 +234,8 @@ public final class Frame {
 
         /** Runs it, for the bytes it answers or none. */
         public byte @Nullable [] answeredBytes() {
-            pointer(scratch + BUFFER).run();
-            return taken(scratch + BUFFER);
+            pointer(buffer).run();
+            return taken(buffer);
         }
 
         /** Runs it, where it answers nothing. */
@@ -275,6 +266,12 @@ public final class Frame {
             return memory.read(scratch + FLAG) == 0 ? null : memory.readInt(scratch + COUNT);
         }
 
+        /** Runs it, for the instant it answers. */
+        public Instant instant() {
+            pointer(scratch + INSTANT).run();
+            return Instant.ofEpochMilli(memory.readLong(scratch + INSTANT));
+        }
+
         /** Runs it, for the word it answers, which the engine keeps. */
         public String word() {
             pointer(scratch + WORD).run();
@@ -292,42 +289,43 @@ public final class Frame {
          * may the host. What the host throws gives the operation up.
          */
         public String asking(UnaryOperator<String> host) {
-            int status = pointer(scratch + BUFFER).pointer(scratch + TASK).run();
+            int status = pointer(buffer).pointer(scratch + TASK).run();
             while (status == ASKS) {
                 status = asked(memory.readInt(scratch + TASK), host);
             }
-            byte[] answer = taken(scratch + BUFFER);
-            if (answer == null) {
-                throw Json.unread();
-            }
-            return new String(answer, StandardCharsets.UTF_8);
+            return new String(Json.there(taken(buffer)), StandardCharsets.UTF_8);
         }
 
         private int asked(int task, UnaryOperator<String> host) {
-            // A task is freed by its answer, and otherwise here.
-            boolean answered = false;
+            Call next;
             try {
-                String question = call("lunarlight_task_question").pointer(task).word();
-                String answer;
-                try {
-                    answer = engine.unlocked(() -> host.apply(question));
-                } catch (Error theirs) {
-                    hosts = theirs;
-                    throw theirs;
-                }
-                if (!engine.isCurrent(instance)) {
-                    throw new LunarlightException(
-                            LunarlightException.FAULT,
-                            "the engine broke off while its host answered");
-                }
-                Call next = call("lunarlight_task_answer").pointer(task).text(answer);
-                answered = true;
-                return next.pointer(scratch + BUFFER).pointer(scratch + TASK).run();
-            } finally {
-                if (!answered && engine.isCurrent(instance)) {
+                next = call("lunarlight_task_answer").pointer(task).text(answer(task, host));
+            } catch (Throwable unanswered) {
+                // A task is freed by its answer, and otherwise here, whatever the host threw.
+                if (engine.isCurrent(instance)) {
                     engine.release("lunarlight_task_free", unsigned(task));
                 }
+                throw unanswered;
             }
+            return next.pointer(buffer).pointer(scratch + TASK).run();
+        }
+
+        /** What {@code host} answers the question of {@code task}. */
+        private String answer(int task, UnaryOperator<String> host) {
+            String question = call("lunarlight_task_question").pointer(task).word();
+            String answer;
+            try {
+                answer = engine.unlocked(() -> host.apply(question));
+            } catch (Error theirs) {
+                hosts = theirs;
+                throw theirs;
+            }
+            if (!engine.isCurrent(instance)) {
+                throw new LunarlightException(
+                        LunarlightException.FAULT,
+                        "the engine broke off while its host answered");
+            }
+            return answer;
         }
 
         /** Runs it, for the JSON it answers. */
@@ -337,31 +335,12 @@ public final class Frame {
 
         /** Runs it, for the handle it answers, which {@code free} frees. */
         public Handle made(String free) {
-            Handle made = madeOrNone(free);
-            if (made == null) {
-                throw Json.unread();
-            }
-            return made;
+            return Json.there(madeOrNone(free));
         }
 
         /** Runs it, for the handle it answers or none. */
         public @Nullable Handle madeOrNone(String free) {
             handle().run();
-            return wrote(free);
-        }
-
-        /** Runs it, for the handle it answers and a word beside it, which {@code word} is told. */
-        public Handle madeBeside(String free, Consumer<String> word) {
-            handle().pointer(scratch + WORD).run();
-            word.accept(kept());
-            Handle made = wrote(free);
-            if (made == null) {
-                throw Json.unread();
-            }
-            return made;
-        }
-
-        private @Nullable Handle wrote(String free) {
             int pointer = memory.readInt(scratch + HANDLE);
             return pointer == 0 ? null : new Handle(engine, pointer, free);
         }
@@ -372,11 +351,15 @@ public final class Frame {
             for (int place = 0; place < given.length; place++) {
                 given[place] = arguments.get(place);
             }
-            int status = (int) engine.invoke(name, given);
-            if (status == FAILED) {
+            return held(engine.invoke(name, given));
+        }
+
+        /** The status a function answered, which is thrown where it says that it failed. */
+        private int held(long status) {
+            if ((int) status == FAILED) {
                 throw failure();
             }
-            return status;
+            return (int) status;
         }
 
         /** A copy of the buffer the engine wrote at {@code at}, which is freed. */
@@ -392,10 +375,9 @@ public final class Frame {
         }
 
         /** The words of {@code numbers}, lent where a number of four bytes may start. */
-        private int words(int... numbers) {
+        private int words(int[] numbers) {
             // The engine hands a buffer out at any byte, so the first that four divides is taken.
-            int room = lent(new byte[numbers.length * POINTER_BYTES + POINTER_BYTES - 1]);
-            int start = (room + POINTER_BYTES - 1) & -POINTER_BYTES;
+            int start = aligned(lent(new byte[room(numbers.length)]));
             for (int place = 0; place < numbers.length; place++) {
                 memory.writeI32(start + place * POINTER_BYTES, numbers[place]);
             }
@@ -405,16 +387,15 @@ public final class Frame {
         /** Where {@code bytes} are, in a buffer the engine hands out and wipes as the frame ends. */
         private int lent(byte[] bytes) {
             int length = bytes.length;
-            long status =
-                    engine.invoke(
-                            "lunarlight_buffer_new",
-                            length,
-                            unsigned(scratch + BUFFER),
-                            unsigned(scratch + FAILURE));
-            if ((int) status == FAILED) {
-                throw failure();
+            if (length > engine.room()) {
+                throw new LunarlightException(
+                        LunarlightException.FAULT,
+                        "what is handed over does not fit the engine's memory, of at most "
+                                + engine.ceilingMiB()
+                                + " MiB");
             }
-            int pointer = memory.readInt(scratch + BUFFER);
+            call("lunarlight_buffer_new").pointer(length).pointer(buffer).run();
+            int pointer = memory.readInt(buffer);
             ends.add(() -> engine.release("lunarlight_buffer_free", unsigned(pointer), length));
             memory.write(pointer, bytes, 0, length);
             return pointer;
@@ -427,14 +408,11 @@ public final class Frame {
             byte[] detail = copied(at + FAILURE_DETAIL);
             byte[] written = copied(at + FAILURE_SAID);
             engine.release("lunarlight_failure_free", unsigned(at));
-            Map<String, Object> told =
-                    detail == null || detail.length == 0
-                            ? Collections.emptyMap()
-                            : present(Json.object(Json.read(utf8(detail))));
+            // The detail is an object in every failure, and what was said is none in one that is
+            // said in words alone.
+            Map<String, Object> told = present(Json.object(Json.read(utf8(detail))));
             @Nullable Map<String, @Nullable Object> said =
-                    written == null || written.length == 0
-                            ? null
-                            : Json.object(Json.read(utf8(written)));
+                    written == null ? null : Json.object(Json.read(utf8(written)));
             return new LunarlightException(utf8(kind), utf8(message), told, said);
         }
 
@@ -468,6 +446,16 @@ public final class Frame {
                     LunarlightException.REQUEST, "a number is below nothing: " + number);
         }
         return number;
+    }
+
+    /** The bytes {@code words} words take where the first may have to start a little further on. */
+    static int room(int words) {
+        return (words + 1) * POINTER_BYTES;
+    }
+
+    /** The first place from {@code place} on that a word may start at. */
+    static int aligned(int place) {
+        return (place + POINTER_BYTES - 1) & -POINTER_BYTES;
     }
 
     private static long unsigned(int pointer) {

@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "generate/php/defaults-not-asked-for",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"default\":1}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "Root.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\nfinal readonly class Root\n{\n    public function __construct(\n        public int|_Unset $a = _Unset::Unset,\n    ) {\n    }\n}\n"
+        },
+        {
+          "path": "_Unset.php",
+          "text": "<?php\n\n// Generated from a JSON Schema. Edit the schema, not this file.\n\ndeclare(strict_types=1);\n\nnamespace Types;\n\n/** The value of a field that is left out, which no JSON value is. */\nenum _Unset\n{\n    case Unset;\n}\n"
+        }
+      ]
+    }
+  }
+}

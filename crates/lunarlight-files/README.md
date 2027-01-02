@@ -33,11 +33,14 @@ What is here:
 - `Kept`, what a write makes: the mode of the file and of the
   directories it makes on the way, whether it makes them, and whether
   every directory on the way must be the writer's own. `Kept::OWNER` is
-  a file only its owner can read.
+  a file only its owner can read. It also says whether the umask narrows
+  those modes, whether what root makes goes to the owner of the
+  directory it is in, and whether a file made new may stand empty at its
+  name first.
 - `Files`, the port: a read with a bound on its size, a write that
   lands whole, and a removal, each of a `Below` in the directory the
   implementation is rooted at. A file is also made only where none is,
-  and a file or a directory moved, each in one step; a directory is
+  and a file or a directory moved, neither ever replacing; a directory is
   made, taken away where it holds nothing, and listed, and a path asked
   whether something stands at it and when it was last changed.
   `DynFiles` is its twin as a trait object.
@@ -46,15 +49,18 @@ What is here:
 - `Walk`, how the files below a directory are listed, of that
   directory alone or however deep, within bounds on its depth, on the
   files it names in all and on those of one page, passing over the
-  directories of the names it is given, as `node_modules`. A page is a
-  `Walked`: each file a `Found`, in the order of the bytes of its
-  path, and the `Cursor` the next page is asked for with.
+  directories of the names it is given, as `node_modules`, and those
+  a `PassingRule` passes over, as every one that starts with a
+  dot. A page is a `Walked`: each file a `Found`, in the order of
+  the bytes of its path, and the `Cursor` the next page is asked for with.
 - `Listing` and `Descent`, what an implementation fills a page
   through, so that each reads a cursor, orders the files and holds the
   bounds as every other does.
 - `FilesError`, why an implementation did not do what it was asked,
   `FilesErrorKind::Unsupported` among its reasons, for what an
-  implementation cannot do in one step and so does not do; and
+  implementation cannot do without replacing or losing a file, and
+  `FilesErrorKind::Unflushed`, for what is in its place and may not
+  survive a power cut; and
   `Error`, why a path was refused.
 - `Objects`, the port of a store of whole objects by key, a bucket,
   which has no directories, with `DynObjects` and `ObjectsError`,
@@ -91,9 +97,10 @@ the directory listed and no deeper than the listing goes.
 
 It ends in a sum of that text, of the directory listed, of what the
 implementation names its root by: a bucket, a directory of the host, a
-repository and a branch, and of the names the walk passes over. None of
-them is written in it, so a cursor is taken only at the root and the
-directory it was made for, by a walk that passes over the same names.
+repository and a branch, and of the names the walk passes over, its
+rule's among them. None of them is written in it, so a cursor is taken
+only at the root and the directory it was made for, by a walk that
+passes over the same names.
 
 The sum tells a cursor that was cut, retyped or carried elsewhere; it is
 no seal. A cursor somebody wrote by its form names a place in a listing
@@ -172,7 +179,7 @@ time by `Upload::receiving`.
 A path names a file and holds no secret, so `Below` prints as it is
 written. What a file holds may be one, and is handed back as bytes that
 this crate never prints. A `FilesError` quotes the platform's words
-through `lunarlight_secret::withheld::Quoted`. A link is a credential
+through `lunarlight_withheld::Quoted`. A link is a credential
 until it expires, and is a secret.
 
 With the `problem` feature, which is off by default, the errors explain

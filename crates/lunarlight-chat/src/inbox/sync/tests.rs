@@ -181,12 +181,9 @@ fn an_answer_is_read_to_the_bytes_the_messages_asked_for_may_take() {
     // Fewer messages make what the filter cannot leave out no shorter.
     assert_eq!(read(1), MOST_SYNC_BYTES);
     assert_eq!(read(SYNC_MESSAGES), MOST_SYNC_BYTES);
-    assert_eq!(
-        read(2 * SYNC_MESSAGES),
-        MOST_SYNC_BYTES / SYNC_MESSAGES * 40
-    );
-    // Each message may be as long as an event may be.
-    assert!(read(MOST_SYNC_MESSAGES) > MOST_SYNC_MESSAGES * 65_536);
+    // Each message more may be as long as an event may be, four times over.
+    assert_eq!(read(SYNC_MESSAGES + 1), MOST_SYNC_BYTES + 4 * 65_536);
+    assert_eq!(read(MOST_SYNC_MESSAGES), MOST_SYNC_BYTES + 80 * 4 * 65_536);
     // The reader holds to the same.
     let padded = |bytes: usize| {
         let mut body = br#"{"next_batch":"s2"}"#.to_vec();
@@ -212,8 +209,16 @@ fn a_sync_says_where_it_begins_and_how_long_it_waits() {
     assert_eq!(later.begins(), Some(&Cursor::new("s1")));
     assert_eq!(later.waits(), Duration::from_millis(MOST_SYNC_WAIT_MS));
     assert_eq!(
-        later.wait(Duration::from_secs(5)).waits(),
+        later.clone().wait(Duration::from_secs(5)).waits(),
         Duration::from_secs(5)
+    );
+    // A caller who knows its connection is not cut has its own word taken.
+    let long = Duration::from_secs(600);
+    assert_eq!(later.wait_as_asked(long).waits(), long);
+    assert_eq!(
+        Syncing::new().wait_as_asked(long).waits(),
+        Duration::ZERO,
+        "the first sync waits for nothing"
     );
 }
 

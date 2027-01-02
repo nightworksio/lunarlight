@@ -48,7 +48,7 @@ fn a_nonce_that_was_not_drawn_says_so() {
     let sentence = "the page needs a nonce, and the source of random bytes could not give one";
     assert_eq!(NonceUndrawn.to_string(), sentence);
     let Refusal::Feature { refused } = Refusal::from(NonceUndrawn) else {
-        unreachable!("a feature's refusal");
+        panic!("a feature's refusal");
     };
     assert_eq!(refused.refused(), Some(&NonceUndrawn));
 }

@@ -13,6 +13,9 @@
     "rootDir": "${configDir}/src",
     "outDir": "${configDir}/dist",
     "noEmit": false,
+    // What a comment marks `@internal` is no API: it is left out of what is published, and
+    // tools/internal.test.ts holds every package to calling none of another's.
+    "stripInternal": true,
     "paths": {}
   },
   "include": ["${configDir}/src"]

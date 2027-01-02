@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
+use TypeError;
 
 /**
  * `Address`, `Carried`, `Special`, `Range` and `IpError` of `Lunarlight\Ip\`, for what the vectors
@@ -57,7 +58,6 @@ final class IpClassesTest extends TestCase
             'a zone' => [static fn(): Address => Address::read('fe80::1%eth0'), Reason::Zone],
             'a zero before a digit' => [static fn(): Address => Address::read('010.0.0.1'), Reason::Address],
             'brackets' => [static fn(): Address => Address::read('[::1]'), Reason::Address],
-            'bytes that are no UTF-8' => [static fn(): Address => Address::read("\xff"), Reason::Address],
             'five bytes' => [static fn(): Address => Address::ofBytes('12345'), Reason::Address],
             'no bytes' => [static fn(): Address => Address::ofBytes(''), Reason::Address],
             'a range a byte too long' => [static fn(): Range => Range::read(str_repeat('1', 50)), Reason::TooLong],
@@ -222,14 +222,6 @@ final class IpClassesTest extends TestCase
         self::assertSame('2001:db8:1:2::/64', (string) Range::key(Address::read('2001:db8:1:2:3:4:5:6')));
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Address::class, Carried::class, Special::class, Range::class, IpError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     public function testAValueIsReadOnlyAndHoldsNothingElse(): void
     {
         $carried = Address::read('::ffff:192.0.2.1')->carried();
@@ -254,14 +246,6 @@ final class IpClassesTest extends TestCase
         }
     }
 
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        });
-    }
-
     /** What writing `property` of `value` throws, by its message. */
     private static function written(object $value, string $property): string
     {
@@ -280,5 +264,21 @@ final class IpClassesTest extends TestCase
             return $refused->getMessage();
         }
         self::fail('nothing was refused');
+    }
+
+    /** A text a parser reads that is no UTF-8 is refused before it is read, as no address is one. */
+    public function testATextThatIsNoUtf8IsNoAddress(): void
+    {
+        foreach ([
+            static fn(): mixed => Address::read("\xff"),
+            static fn(): mixed => Range::read("10.0.0.0/\xff"),
+        ] as $read) {
+            try {
+                $read();
+                self::fail('bytes that are no UTF-8 were read');
+            } catch (TypeError) {
+                self::addToAssertionCount(1);
+            }
+        }
     }
 }

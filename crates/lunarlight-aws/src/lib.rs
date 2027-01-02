@@ -20,12 +20,29 @@
 //!   it is no request, so no client sends it.
 //! - [`Credentials`], every part a secret, read by the names the AWS SDKs
 //!   read them by.
+//! - [`provide`]: where credentials come from, asked again before each
+//!   signature, as [`Provide`] answers them, each [`Dated`] with the time it
+//!   expires at. [`Kept`] holds what a provider answered until a margin
+//!   before then. The providers read the keys the variables hold, ask a
+//!   container's endpoint as ECS and EKS serve one, or ask STS for the
+//!   credentials of a role with a token of a web identity, each through
+//!   any [`Http`](lunarlight_http::Http), and [`Configured`] is the one the
+//!   variables name, chosen as the SDKs choose.
 //! - [`Endpoint`], a service's URL in its region's partition or at a URL
 //!   the caller names, and [`configured`], which reads the variables the
-//!   SDKs read for one.
+//!   SDKs read for one, and [`configured_region`], which reads the region
+//!   as they do. A given URL is `https://`, or plain HTTP to this machine
+//!   alone; [`Endpoint::private`] reaches a host of a private network over
+//!   plain HTTP, as the caller's own choice.
 //! - [`is_region`], whether a setting names a region as AWS writes one,
 //!   which a signer and a region's endpoint take alone.
 //! - [`Error`], why a request cannot be signed or a service reached.
+//! - [`protocol`]: AWS's JSON protocols, as every client of a JSON service
+//!   shares them: the request an action is, with
+//!   [`json_request`](protocol::json_request), and the name of the error a
+//!   refusal answers with, read by [`error_name`](protocol::error_name)
+//!   under one alphabet and one bound, with the names that say to ask
+//!   again later, [`THROTTLED`](protocol::THROTTLED).
 //! - [`secrets`]: a secret asked for from Secrets Manager with
 //!   [`GetSecretValue`](secrets::GetSecretValue), and the answer read into
 //!   its value, or the named values it holds, each a `Secret`, the body it
@@ -50,7 +67,7 @@
 //!   the payload a function answers with, each `Set-Cookie` in `cookies`.
 //!
 //! Nothing here reads a clock, the environment or the network: the caller
-//! hands over the time, the variables and the client. A secret is read as
+//! hands over the time, the variables, the secrets and the client. A secret is read as
 //! this, signed with the role's credentials and sent through any client:
 //!
 //! ```
@@ -89,19 +106,38 @@ mod endpoint;
 mod error;
 mod json;
 pub mod lambda;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod protocol;
+pub mod provide;
 pub mod s3;
 pub mod secrets;
 mod sign;
+mod xml;
 
 pub use credentials::{ACCESS_KEY_ID, Credentials, SECRET_ACCESS_KEY, SESSION_TOKEN};
 pub use endpoint::{
-    ENDPOINT_URL, Endpoint, IGNORE_CONFIGURED_ENDPOINT_URLS, REGION, configured, dns_suffix,
-    shown_endpoint,
+    DEFAULT_REGION, ENDPOINT_URL, Endpoint, IGNORE_CONFIGURED_ENDPOINT_URLS, NoRegion, REGION,
+    configured, configured_region, dns_suffix, shown_endpoint,
 };
 pub use error::{Error, MOST_REGION, is_region};
+pub use provide::{
+    Configured, CredentialsError, CredentialsKind, Dated, DynProvide, Kept, Provide,
+};
 pub use sign::{
     Escaping, MOST_EXPIRES, PathForm, Payload, Presign, Preview, Rules, SIGNATURE, Signature,
     Signer, TokenPlace, UNSIGNED_PAYLOAD, Unkeyed,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a request
+/// to AWS cannot be signed, or a service of AWS's cannot be reached or read
+/// into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

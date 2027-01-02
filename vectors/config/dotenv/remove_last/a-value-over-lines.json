@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove_last/a-value-over-lines",
+  "input": {
+    "text": "# é\nA=1\nA=\"2\n3\" # é\nB=4\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "# é\nA=1\nB=4\n"
+  }
+}

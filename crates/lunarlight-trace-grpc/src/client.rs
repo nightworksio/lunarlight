@@ -36,7 +36,7 @@ const H2: &[u8] = b"h2";
 ///
 /// Cloning one is cheap, and shares its connections.
 #[derive(Clone)]
-pub struct Grpc(Arc<Inner>);
+pub struct GrpcHttp(Arc<Inner>);
 
 struct Inner {
     tls: TlsConnector,
@@ -45,7 +45,17 @@ struct Inner {
     connections: Mutex<Vec<(String, SendRequest<Whole>)>>,
 }
 
-impl Grpc {
+/// The open connection to `origin` among `kept`, those that closed let go of.
+fn open_to(
+    kept: &mut Vec<(String, SendRequest<Whole>)>,
+    origin: &str,
+) -> Option<SendRequest<Whole>> {
+    kept.retain(|(_, send)| !send.is_closed());
+    let held = kept.iter().find(|(held, _)| held == origin);
+    held.map(|(_, send)| send.clone())
+}
+
+impl GrpcHttp {
     /// The client whose TLS accepts what `accepting` does, as
     /// `lunarlight-native` makes it for every native adapter, each request
     /// waiting ten seconds at most for its connection and its answer.
@@ -152,18 +162,19 @@ impl Grpc {
         opening: Duration,
     ) -> Result<SendRequest<Whole>, String> {
         let key = origin.key();
-        {
-            let mut kept = self.connections();
-            kept.retain(|(_, send)| !send.is_closed());
-            if let Some((_, send)) = kept.iter().find(|(held, _)| *held == key) {
-                return Ok(send.clone());
-            }
+        if let Some(send) = open_to(&mut self.connections(), &key) {
+            return Ok(send);
         }
         let made = tokio::time::timeout(opening, self.made(origin, addresses))
             .await
             .map_err(|_| "no connection was made in time".to_owned())??;
-        self.connections().push((key, made.clone()));
-        Ok(made)
+        // Another request may have made one meanwhile: it is kept, and this
+        // one let go of, so an origin keeps one connection.
+        let mut kept = self.connections();
+        Ok(open_to(&mut kept, &key).unwrap_or_else(|| {
+            kept.push((key, made.clone()));
+            made
+        }))
     }
 
     /// A connection made to `origin`, its work handed to tokio.
@@ -319,16 +330,16 @@ impl Origin {
     }
 }
 
-impl Http for Grpc {
+impl Http for GrpcHttp {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         self.sent(request)
     }
 }
 
 /// How long it waits, and how many connections it keeps.
-impl fmt::Debug for Grpc {
+impl fmt::Debug for GrpcHttp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Grpc")
+        f.debug_struct("GrpcHttp")
             .field("wait", &self.0.wait)
             .field("connections", &self.connections().len())
             .finish_non_exhaustive()

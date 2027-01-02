@@ -1,16 +1,12 @@
 //! A file of a Java package, whose class has a function for each message that
 //! answers its English as a `String`, or a constant that is it where the
 //! message has no arguments.
-//!
-//! Java reads `\u0022` as the quote it names before it reads anything else, in
-//! a comment as in a literal. So a backslash of a text is written as two, of
-//! which the second opens no such escape, and none is written into a comment.
 
-use lunarlight_codegen::{Casing, Language, Writer};
+use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
 
 use super::sentence::{Piece, When};
-use super::text::{self, ABOUT, HEAD, parameters, unkept};
-use super::{Told, note, snake};
+use super::text::{self, ABOUT, HEAD, parameters};
+use super::{Told, camel, note, snake};
 use crate::ArgumentKind;
 use crate::read::named;
 
@@ -19,79 +15,6 @@ const CONSTANT: &str = "A message of no arguments is a constant.";
 
 /// The types a function names, neither of which is the class it is in.
 const TYPES: [&str; 2] = ["Long", "String"];
-
-/// The words that are no name, from sections 3.9 and 3.10 of the language's
-/// specification: its reserved keywords, without the `_` that no name of a
-/// catalog is, and its literals.
-const KEYWORDS: [&str; 53] = [
-    "abstract",
-    "assert",
-    "boolean",
-    "break",
-    "byte",
-    "case",
-    "catch",
-    "char",
-    "class",
-    "const",
-    "continue",
-    "default",
-    "do",
-    "double",
-    "else",
-    "enum",
-    "extends",
-    "false",
-    "final",
-    "finally",
-    "float",
-    "for",
-    "goto",
-    "if",
-    "implements",
-    "import",
-    "instanceof",
-    "int",
-    "interface",
-    "long",
-    "native",
-    "new",
-    "null",
-    "package",
-    "private",
-    "protected",
-    "public",
-    "return",
-    "short",
-    "static",
-    "strictfp",
-    "super",
-    "switch",
-    "synchronized",
-    "this",
-    "throw",
-    "throws",
-    "transient",
-    "true",
-    "try",
-    "void",
-    "volatile",
-    "while",
-];
-
-/// The methods every class has from `java.lang.Object`, which a static one of
-/// its own cannot take the place of.
-const INHERITED: [&str; 9] = [
-    "clone",
-    "equals",
-    "finalize",
-    "getClass",
-    "hashCode",
-    "notify",
-    "notifyAll",
-    "toString",
-    "wait",
-];
 
 /// The package `file` is one of and the class in it: the directories below
 /// the `src/<set>/java` its build keeps the sources of a set in, and the
@@ -107,14 +30,12 @@ pub(super) fn class(file: &str) -> Option<(String, &str)> {
     let is_one = !package.is_empty()
         && package
             .iter()
-            .all(|part| named(part) && !KEYWORDS.contains(part));
+            .all(|part| named(part) && !Language::Java.is_reserved(part, Place::Variable));
     is_one.then(|| (package.join("."), class))
 }
 
 pub(super) fn module(package: &str, class: &str, told: &[&Told<'_>]) -> String {
-    // The writer has no Java, whose line comments are Rust's and whose doc
-    // comments are TypeScript's.
-    let mut writer = Writer::indented(Language::TypeScript, Language::Rust.indent());
+    let mut writer = Writer::new(Language::Java);
     writer
         .comment(HEAD)
         .line(&format!("package {package};"))
@@ -156,33 +77,13 @@ fn function(writer: &mut Writer, one: &Told<'_>) {
     writer.close("}");
 }
 
-/// `text` as a doc comment holds it, which is HTML: what opens a tag of it, an
-/// entity or a tag of Javadoc's is written as the entity it is, and so is what
-/// would end the comment.
-///
-/// A backslash is one too, as `\u` begins an escape in a comment, and so is a
-/// character that shows as nothing, which the writer would name after one.
+/// `text` as the words of a doc comment, which is HTML: what opens a tag of it,
+/// an entity or a tag of Javadoc's is written as the entity it is.
 fn documented(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '\n' => "\n".to_owned(),
-            '&' | '<' | '>' | '@' => entity(character),
-            _ if is_escaped(character) => entity(character),
-            _ => character.to_string(),
-        })
-        .collect::<String>()
-        .replace("*/", "*&#x2f;")
-}
-
-/// `character` by its code point, as HTML writes one.
-fn entity(character: char) -> String {
-    format!("&#x{:x};", u32::from(character))
-}
-
-/// Whether a literal writes `character` by an escape, for another reason than
-/// that it is the literal's quote.
-fn is_escaped(character: char) -> bool {
-    character != '"' && literal(character.encode_utf8(&mut [0; 4])).starts_with("\"\\")
+    text.replace('&', "&#x26;")
+        .replace('<', "&#x3c;")
+        .replace('>', "&#x3e;")
+        .replace('@', "&#x40;")
 }
 
 fn opened(when: &[When]) -> String {
@@ -199,33 +100,23 @@ fn is(name: &str, text: &str) -> String {
 /// The name of the function of the message `id`, with a `_` after it where
 /// Java keeps it or every class has a method of the name.
 fn function_name(id: &str) -> String {
-    let name = variable(id);
-    if INHERITED.contains(&name.as_str()) {
-        format!("{name}_")
-    } else {
-        name
-    }
+    let name = camel(id);
+    Language::Java
+        .unreserved(&name, Place::Function)
+        .into_owned()
 }
 
-/// The name of the message or the argument `name`, with a `_` after it where
-/// Java keeps it.
+/// The name of the argument `name`, with a `_` after it where Java keeps it.
 fn variable(name: &str) -> String {
-    unkept(name, &KEYWORDS)
+    let name = camel(name);
+    Language::Java
+        .unreserved(&name, Place::Variable)
+        .into_owned()
 }
 
-/// `text` as a string literal of Java's, which writes a character by the units
-/// of its UTF-16, `\u202e`, two of them for one beyond the basic plane. None
-/// of those is a quote, a backslash or the end of a line, which Java would
-/// read as itself.
+/// `text` as a string literal of Java's.
 fn literal(text: &str) -> String {
-    text::literal(text, |character| {
-        character
-            .encode_utf16(&mut [0; 2])
-            .iter()
-            .map(|unit| format!("\\u{unit:04x}"))
-            .collect::<Vec<_>>()
-            .concat()
-    })
+    Language::Java.literal(text, Style::default())
 }
 
 /// The expression that writes a sentence as a `String`: its words and its

@@ -5,48 +5,19 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/** What says that a request was refused. The status is the number a service answers with. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('ci.part.status', `${what.english} with ${status}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
+/** The output is a value a step of a CI job hands on, by its name. */
+export function outputName(): said.Message {
+    return new said.Message('ci.output.name', 'the name is empty, or holds a line break, `=` or `<`');
 }
 
-/** What says that a request was refused. The answer is what the service said of it, in its own words. */
-export function partSaid(what: said.Message, answer: string): said.Message {
-    return new said.Message('ci.part.said', `${what.english}: ${answer}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('answer', said.text(answer)),
-    ]);
+/** The delimiter is a line that ends the value. */
+export function outputDelimiter(): said.Message {
+    return new said.Message('ci.output.delimiter', 'the delimiter is empty, holds a line break, or is in the name');
 }
 
-/** What says that an address is refused, and the fault why. */
-export function partFault(what: said.Message, fault: said.Message): said.Message {
-    return new said.Message('ci.part.fault', `${what.english}: ${fault.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
-}
-
-/** What says that nothing answered a request, and the reason how far it got. */
-export function partUnanswered(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('ci.part.unanswered', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('reason', said.nested(reason.said)),
-    ]);
-}
-
-/** What says that an answer is longer than is read. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('ci.part.limit', `${what.english}, which is 1 byte`, given);
-    }
-    return new said.Message('ci.part.limit', `${what.english}, which is ${most} bytes`, given);
+/** The delimiter is a line that ends the value. */
+export function outputDelimiterInValue(): said.Message {
+    return new said.Message('ci.output.delimiter_in_value', 'the delimiter is in the value');
 }
 
 /** A CI is a service that runs the jobs of a project. */
@@ -155,6 +126,26 @@ export function idTokenAudience(ci: string): said.Message {
 /** An ID token is a text a job proves itself by. */
 export function idTokenUnreachable(): said.Message {
     return new said.Message('ci.id_token.unreachable', 'the request for an ID token went unanswered');
+}
+
+/** A step is one command of a job, and its output a value it hands on. */
+export function explainedOutputWhat(): said.Sentence {
+    return new said.Sentence('ci.explained.output.what', "A step's output could not be written.");
+}
+
+/** A step is one command of a job. */
+export function explainedOutputMeans(): said.Sentence {
+    return new said.Sentence('ci.explained.output.means', 'Nothing was written, so no later step reads it.');
+}
+
+/** The output is a value a step hands on, by its name. */
+export function explainedOutputName(): said.Sentence {
+    return new said.Sentence('ci.explained.output.name', 'Name the output with no line break, `=` or `<` in it.');
+}
+
+/** The delimiter is a line that ends the value. The runner is the program that runs a job. */
+export function explainedOutputDelimiter(): said.Sentence {
+    return new said.Sentence('ci.explained.output.delimiter', "Draw a new delimiter at random, one line long, as the runner's toolkit does.");
 }
 
 /** An ID token is a text a job proves itself by. A run is one time a CI runs a project's jobs. */

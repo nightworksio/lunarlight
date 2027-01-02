@@ -29,7 +29,7 @@ fn older(log: &Log) -> Workflows {
         async move {
             let charge = move |_: Attempt| {
                 log.lock().unwrap().push("older".to_owned());
-                std::future::ready(Ok::<Older, Failure>(Older))
+                std::future::ready(Ok::<Older, WorkError>(Older))
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())
@@ -42,7 +42,7 @@ fn older(log: &Log) -> Workflows {
 
 /// What a pass of `workflows` came to, and what it said.
 pub(super) fn passed(
-    engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>,
+    engine: &Engine<Arc<FakeKv>, StoppedClock, FakeRandom>,
     workflows: &Workflows,
 ) -> (Ran, Vec<String>) {
     let told = Mutex::new(Vec::new());
@@ -173,7 +173,7 @@ fn an_instance_whose_every_record_was_asked_for_says_nothing_at_its_end() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let busy: fn() -> WorkError = || WorkError::after("busy", Duration::from_secs(90));
     let workflows = workflows(&log, Duration::from_mins(1), Some(busy));
     assert_eq!(passed(&engine, &workflows).0.asleep, 1);
     shared.clock.advance(Duration::from_secs(90));
@@ -195,6 +195,41 @@ fn an_input_this_version_cannot_read_waits_too() {
         "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1";
     assert_eq!(told, [said]);
     assert_eq!(*log.lock().unwrap(), Vec::<String>::new());
+}
+
+/// Keeps `value` at `key` in place of what is there, which it answers.
+fn replaced(kv: &FakeKv, key: &[String], value: &[u8]) -> Vec<u8> {
+    let found = kept_at(kv, key).unwrap();
+    let written = answered(kv.set_if(key, value.to_vec(), Some(found.versionstamp)));
+    assert!(written.unwrap().unwrap().is_some());
+    found.value
+}
+
+#[test]
+fn a_sleep_whose_record_this_version_cannot_read_waits_too_and_is_not_over() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let workflows = workflows(&log, Duration::from_mins(30), None);
+    assert_eq!(passed(&engine, &workflows).0.asleep, 1);
+    let kept = answered(shared.kv.list(&[])).unwrap().unwrap();
+    let naps = |key: &Vec<String>| key.last().is_some_and(|step| step == "nap-1");
+    let nap = kept.into_iter().map(|pair| pair.key).find(naps).unwrap();
+    let until = replaced(&shared.kv, &nap, b"soon");
+    shared.clock.advance(Duration::from_mins(30));
+    // Neither a word nor bytes that are no text are an instant.
+    for (pass, next) in [(1, b"\xff".as_slice()), (2, until.as_slice())] {
+        let said = format!(
+            "the instance `o-1` of `orders` waits for a version that reads its step `nap`, after pass {pass}"
+        );
+        assert_eq!(passed(&engine, &workflows), (one_unread(), vec![said]));
+        assert_eq!(*log.lock().unwrap(), ["charge 1"]);
+        replaced(&shared.kv, &nap, next);
+        shared.clock.advance(Duration::from_mins(pass));
+    }
+    // Once it is read, the sleep is over, and nobody is charged again.
+    assert_eq!(passed(&engine, &workflows).0.done, 1);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
 }
 
 /// What a pass that was given `has` says of one instance of `workflow` that is
@@ -250,7 +285,7 @@ fn a_runner_whose_clock_is_ahead_silences_no_other_for_longer_than_an_hour() {
     started(&engine, "o-1");
     let ahead = Shared {
         kv: Arc::clone(&shared.kv),
-        clock: FakeClock::default(),
+        clock: StoppedClock::default(),
     };
     ahead.clock.advance(Duration::from_hours(24));
     let none = Workflows::new();

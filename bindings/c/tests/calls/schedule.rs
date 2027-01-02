@@ -9,6 +9,8 @@ use lunarlight_c::schedule::{
     lunarlight_zone_free, lunarlight_zone_tzif,
 };
 
+#[cfg(feature = "zones")]
+use super::surface::Instant;
 use super::surface::called;
 use super::surface::schedule::{Zone, cron, interval};
 use super::{NOT_UTF8, UNREAD, declined, said, unheld, unplaced};
@@ -20,9 +22,10 @@ const UTC: &[u8] = b"TZif2\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0
 #[test]
 fn each_call_answers_as_the_bridge_s() {
     let (zone, held) = (Zone::tzif(UTC).unwrap(), bridge::Zone::tzif(UTC).unwrap());
-    let firing = r#"{ "cron": "0 3 * * *", "after": "2026-01-01T00:00:00Z", "count": 2 }"#;
-    let asked = r#"{ "window": "22:00-07:00", "at": ["2026-01-01T00:00:00Z"] }"#;
-    let days = r#"{ "window": "Sat-Sun", "at": ["2026-01-01T00:00:00Z"] }"#;
+    let firing =
+        r#"{ "cron": "0 3 * * *", "after": { "milliseconds": 1767225600000 }, "count": 2 }"#;
+    let asked = r#"{ "window": "22:00-07:00", "at": [{ "milliseconds": 1767225600000 }] }"#;
+    let days = r#"{ "window": "Sat-Sun", "at": [{ "milliseconds": 1767225600000 }] }"#;
     let placed = r#"{ "wall": "2026-01-01T00:00:00", "gap": "jump" }"#;
     for request in [firing, "{}"] {
         assert_eq!(zone.fires(request), held.fires(request));
@@ -41,8 +44,8 @@ fn each_call_answers_as_the_bridge_s() {
     for expression in ["@daily", "0 24 * * *"] {
         assert_eq!(cron(expression), bridge::cron(expression));
     }
-    let every = r#"{ "minutes": 90, "after": "2026-01-01T00:00:00Z", "count": 2 }"#;
-    let none = r#"{ "minutes": 0, "after": "2026-01-01T00:00:00Z", "count": 2 }"#;
+    let every = r#"{ "minutes": 90, "after": { "milliseconds": 1767225600000 }, "count": 2 }"#;
+    let none = r#"{ "minutes": 0, "after": { "milliseconds": 1767225600000 }, "count": 2 }"#;
     for request in [every, none, "{}"] {
         assert_eq!(interval(request), bridge::interval(request));
     }
@@ -61,7 +64,8 @@ fn a_zone_is_named_as_the_bridge_names_it() {
     let zone = Zone::named("Europe/Amsterdam").unwrap();
     assert_eq!(
         zone.instant(placed),
-        Ok(Some("2026-07-01T10:00:00Z".to_owned()))
+        // 2026-07-01T10:00:00Z.
+        Ok(Instant::of(1_782_900_000_000).ok())
     );
     assert_eq!(
         declined(Zone::named("Europe/Hush")),

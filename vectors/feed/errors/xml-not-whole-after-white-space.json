@@ -1,0 +1,12 @@
+{
+  "component": "feed",
+  "case": "errors/xml-not-whole-after-white-space",
+  "input": {
+    "text": "\ufeff\n\n<?xml version=\"1.0\"?>\n<rss></x>"
+  },
+  "expect": {
+    "error": "xml",
+    "at": 32,
+    "line": 4
+  }
+}

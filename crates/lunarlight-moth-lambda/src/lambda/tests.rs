@@ -4,24 +4,24 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use http::{HeaderMap, Method, Uri};
 use jiff::tz::TimeZone;
-use lunarlight_aws_lambda::{RequestId, Stopped, step};
+use lunarlight_aws_lambda::{RequestId, RunError, step};
 use lunarlight_clock::SystemClock;
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_egress::{Egress, Policy};
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
-use lunarlight_moth::{Fired, Peer, Text};
+use lunarlight_moth::{Fired, Holds, Peer, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_moth_webhook::{AppWebhooks as _, JOB, Sending};
-use lunarlight_queue::{Consumer, Failure as Failed, MessageId, Queues, Received};
+use lunarlight_queue::{Consumer, MessageId, Queues, Received, WorkError as Failed};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
 use lunarlight_signin::Bearers;
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, answered};
 use lunarlight_token::{Keys, Mint, Signing};
 use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId, Webhooks};
@@ -147,11 +147,11 @@ fn incoming_uri(payload: &RequestPayload) -> Option<String> {
 fn a_client_past_its_limit_is_refused_by_the_address_lambda_names() {
     use lunarlight_moth::{Fails, RateLimits};
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let per_client = Limit::new("per-client", Rate::every(Duration::from_secs(60)).burst(1));
@@ -217,7 +217,7 @@ fn a_handler_that_panics_is_answered_and_the_function_goes_on() {
 /// Whether the table answers: here, never.
 struct Table;
 
-impl lunarlight_moth::doctor::Check for Table {
+impl lunarlight_doctor::Check for Table {
     fn id(&self) -> &'static str {
         "table.reachable"
     }
@@ -226,8 +226,8 @@ impl lunarlight_moth::doctor::Check for Table {
         "The table"
     }
 
-    fn run(&self) -> impl Future<Output = lunarlight_moth::doctor::Finding> + Send {
-        std::future::ready(lunarlight_moth::doctor::Finding::fail(
+    fn run(&self) -> impl Future<Output = lunarlight_doctor::Finding> + Send {
+        std::future::ready(lunarlight_doctor::Finding::fail(
             "The table does not answer.",
             "Nothing the function keeps can be read or written.",
             "Grant the function's role the table.",
@@ -261,6 +261,7 @@ fn health_is_answered_as_payload_2_0() {
             RustCrypto::new(Undrawn),
             SystemClock,
         )
+        .unwrap()
         .doctor::<Bearer>("/doctor", &health)
         .unwrap();
     let function = Lambda::new(app).unwrap().function();
@@ -337,7 +338,7 @@ fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
         assert_eq!(answered(step(&runtime(), &api, &function)).unwrap(), Ok(()));
     }
     let stopped = answered(step(&runtime(), &api, &function)).unwrap();
-    assert_eq!(stopped, Err(Stopped::Refused(500)));
+    assert_eq!(stopped, Err(RunError::Refused(500)));
     let posted = posted(&api);
     let paths: Vec<&str> = posted.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(
@@ -491,7 +492,7 @@ fn an_application_starts_its_steps_before_it_serves() {
     let started = Lambda::new(started).unwrap();
     let started = answered(started.start()).unwrap().unwrap();
     // Its log is timed, as Lambda reads the time of each line.
-    let line = started.app.host_line(lunarlight_moth::Level::Info, "ready");
+    let line = started.app.host_line(lunarlight_log::Level::Info, "ready");
     assert!(line.time().is_some());
     let failing = App::new(()).starting("migrate", async {
         Err::<(), io::Error>(io::Error::other("the database is gone"))
@@ -521,12 +522,55 @@ fn an_application_that_keeps_its_consumers_from_its_deliveries_is_not_started() 
     );
 }
 
+/// What does the work the program hands itself.
+struct Own;
+
+impl Function for Own {
+    fn invoked(
+        &self,
+        invocation: Invocation,
+    ) -> impl Future<Output = Result<SecretText, Failure>> + Send {
+        std::future::ready(match std::str::from_utf8(invocation.event()) {
+            Ok(event) if event.contains("release") => Ok(SecretText::plain(event)),
+            _ => Err(Failure::new("Own.Unknown", "the work is none it does")),
+        })
+    }
+}
+
+#[test]
+fn an_event_of_the_program_s_own_is_its_own_function_s_and_no_other_is() {
+    let fires = Fires::default();
+    let lambda = Lambda::new(app(&fires)).unwrap().otherwise(Own);
+    assert!(format!("{lambda:?}").contains("otherwise: true"));
+    let function = lambda.function();
+    let released = invoked(&function, r#"{"release":7}"#).unwrap();
+    assert_eq!(released, r#"{"release":7}"#);
+    // It is handed over as it came, to the byte.
+    let spaced = " {\n\t\"release\" : 7.0,\r\n \"of\":\"\\u00e9 é\" } ";
+    assert_eq!(invoked(&function, spaced).unwrap(), spaced);
+    let unknown = invoked(&function, r#"{"hello":"world"}"#).unwrap_err();
+    assert_eq!(unknown.kind(), "Own.Unknown");
+    // What Lambda sends goes where it went.
+    let hello = invoked(&function, &request("GET", "/hello", "release")).unwrap();
+    assert!(hello.contains(r#""body":"hello""#), "{hello}");
+    assert_eq!(invoked(&function, &fired("tidy")).unwrap(), "{}");
+    assert_eq!(fires.lock().unwrap().len(), 1);
+    let unread = r#"{"Records":[{"eventSource":"aws:sqs","release":1}]}"#;
+    let unread = invoked(&function, unread).unwrap_err();
+    assert_eq!(unread.kind(), Failure::UNREADABLE_EVENT);
+}
+
 #[test]
 fn a_function_shows_its_routes_and_what_it_takes_and_never_its_context() {
     let fires = Fires::default();
     let lambda = Lambda::new(app(&fires)).unwrap().rules("notes-").unwrap();
     let shown = format!("{lambda:?}");
-    for said in ["routes: 2", "deliveries: false", r#"prefix: "notes-""#] {
+    for said in [
+        "routes: 2",
+        "deliveries: false",
+        r#"prefix: "notes-""#,
+        "otherwise: false",
+    ] {
         assert!(shown.contains(said), "{shown}");
     }
     let function = format!("{:?}", lambda.function());
@@ -582,11 +626,27 @@ fn hooks<S: Sql + Clone>(sql: S, http: &Arc<ScriptedHttp>) -> Arc<Hooks<S>> {
 
 /// What an application that brings a database holds.
 struct Shop {
-    sql: Arc<Sqlite>,
+    sql: Arc<SqliteSql>,
+    hooks: Arc<Hooks<Arc<SqliteSql>>>,
+}
+
+impl Holds<Arc<Hooks<Arc<SqliteSql>>>> for Shop {
+    fn part(&self) -> Arc<Hooks<Arc<SqliteSql>>> {
+        Arc::clone(&self.hooks)
+    }
+}
+
+/// What an application whose database is away holds: its webhooks alone.
+struct Unbrought(Arc<Hooks<Away>>);
+
+impl Holds<Arc<Hooks<Away>>> for Unbrought {
+    fn part(&self) -> Arc<Hooks<Away>> {
+        Arc::clone(&self.0)
+    }
 }
 
 /// Writes a webhook in the application's database.
-async fn tell(Sending(hooks): Sending<Hooks<Arc<Sqlite>>>, shop: Arc<Shop>) -> &'static str {
+async fn tell(Sending(hooks): Sending<Hooks<Arc<SqliteSql>>>, shop: Arc<Shop>) -> &'static str {
     let id = MessageId::new("order-7").unwrap();
     let event = crate::testing::chores().outgoing(id, &Chore("tell".to_owned()));
     let statements = hooks.statements([&billing()], &event.unwrap()).unwrap();
@@ -596,12 +656,18 @@ async fn tell(Sending(hooks): Sending<Hooks<Arc<Sqlite>>>, shop: Arc<Shop>) -> &
 
 #[tokio::test]
 async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let taken = Response::new(200, Headers::new(), "");
     let http = Arc::new(ScriptedHttp::default().answering(Post, HOOK, taken));
     let hooks = hooks(Arc::clone(&sql), &http);
-    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
-    let app = app.run_webhooks(Arc::clone(&hooks), nightly()).unwrap();
+    let shop = Shop {
+        sql,
+        hooks: Arc::clone(&hooks),
+    };
+    let app = App::new(shop).post("/orders", tell).unwrap();
+    let app = app
+        .run_webhooks::<Hooks<Arc<SqliteSql>>>(nightly())
+        .unwrap();
     let function = Lambda::new(app).unwrap().rules("notes-").unwrap();
     assert_eq!(
         function.rule_names().collect::<Vec<_>>(),
@@ -621,8 +687,10 @@ async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() 
 
 #[test]
 fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_started() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
-    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
+    let http = Arc::new(ScriptedHttp::default());
+    let hooks = hooks(Arc::clone(&sql), &http);
+    let app = App::new(Shop { sql, hooks }).post("/orders", tell).unwrap();
     let refused = answered(Lambda::new(app).unwrap().start()).unwrap();
     let refused = refused.unwrap_err();
     assert_eq!(refused.kind(), "unwired");
@@ -630,6 +698,7 @@ fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_start
         refused.to_string().contains("the webhooks it sends"),
         "{refused}"
     );
+    http.finish().unwrap();
 }
 
 /// A database that is not there.
@@ -652,8 +721,39 @@ impl Sql for Away {
 #[test]
 fn an_application_whose_webhooks_database_is_away_is_not_started() {
     let http = Arc::new(ScriptedHttp::default());
-    let app = App::new(()).run_webhooks(hooks(Away, &http), nightly());
+    let app = App::new(Unbrought(hooks(Away, &http))).run_webhooks::<Hooks<Away>>(nightly());
     let refused = answered(Lambda::new(app.unwrap()).unwrap().start()).unwrap();
     assert_eq!(refused.unwrap_err().step(), Some(JOB));
     http.finish().unwrap();
+}
+
+#[test]
+fn a_job_an_answer_or_a_job_wakes_is_not_run_and_the_application_says_so() {
+    let wake = || Wake::at("tidy", UNIX_EPOCH);
+    let fires = Fires::default();
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let written = Arc::clone(&lines);
+    let app = app(&fires)
+        .get("/wake", move || async move {
+            let mut answer = lunarlight_moth::Response::new(b"woken".to_vec());
+            wake().on(&mut answer);
+            answer
+        })
+        .unwrap()
+        .schedule("waking", nightly(), move |_, _| async move {
+            Ok::<_, io::Error>(wake())
+        })
+        .unwrap()
+        .log(move |line: &lunarlight_log::Line| {
+            written.lock().unwrap().push(line.text().to_owned());
+        });
+    let function = Lambda::new(app).unwrap().function();
+    let answer = invoked(&function, &request("GET", "/wake", "")).unwrap();
+    assert!(answer.contains(r#""statusCode":200"#), "{answer}");
+    assert_eq!(invoked(&function, &fired("waking")).unwrap(), "{}");
+    let unwoken = "the job `tidy` was to be woken, and is not: its host waits for no instant";
+    let lines = lines.lock().unwrap();
+    let said = lines.iter().filter(|line| *line == unwoken).count();
+    assert_eq!(said, 2, "{lines:?}");
+    assert!(fires.lock().unwrap().is_empty());
 }

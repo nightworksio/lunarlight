@@ -14,7 +14,7 @@
 use std::fmt;
 
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::capped::TooLong;
 use crate::media::{JSON, MediaReading, MediaType};

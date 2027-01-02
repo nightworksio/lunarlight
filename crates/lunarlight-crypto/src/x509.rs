@@ -36,15 +36,24 @@
 //!    though it were met.
 //! 3. Each certificate holds at the moment of checking, but the key's own
 //!    where the caller sets its dates aside: a phone writes the dates of
-//!    its key's certificate, and no authority vouched for them.
+//!    its key's certificate, and no authority vouched for them. Their ends
+//!    alone are set aside by [`Check::ignoring_expiry`], for an issuer that
+//!    says its certificates hold past theirs.
 //! 4. Each certificate is issued by the next, under its name; that one is
 //!    an authority by its basic constraints, may sign certificates where it
 //!    says what it may do, and holds to the length of path it allows; and
-//!    it signed the one below under an algorithm the caller accepts.
+//!    it signed the one below under an algorithm the caller accepts. One
+//!    the caller's verifier does not check is refused as that, and not as
+//!    one that signed nothing.
 //! 5. The last is signed, under its issuer's name, by one of the roots,
 //!    whether it is a certificate the root issued or an issue of the root
 //!    itself. The key's own certificate is never its own anchor: one that
-//!    has a root's name and key is that root, and vouches for no key.
+//!    has a root's name and key is that root, and vouches for no key. That
+//!    root holds at the moment of checking, unless the caller sets the
+//!    roots' dates aside ([`Check::ignoring_the_roots_dates`]); and it
+//!    allows a path as long as the chain's, where it limits one, counting
+//!    no certificate issued under its own name. Where several roots signed
+//!    it, one that holds to both is enough.
 //! 6. Each certificate bears only names the authorities above it, that root
 //!    among them, may vouch for, as [`NameConstraints`] says, marked
 //!    critical or not. A certificate issued under its own name, an
@@ -57,10 +66,15 @@
 //!    back, as [`RevocationList`] says. A certificate nobody answers for is
 //!    refused.
 //!
-//! The roots are held to no dates. A root is a trust anchor the caller
-//! chose, a name and a key, and not a certificate the chain relies on for
-//! its validity (RFC 5280, section 6.1.1, takes the anchor's name and key
-//! alone), so one past its own dates still anchors a chain.
+//! A root is held to its dates though RFC 5280 (section 6.1.1) takes a
+//! trust anchor's name and key alone and leaves the rest to whoever trusts
+//! it: roots often come from a file that is rarely refreshed, a vendor's
+//! list or a pinned authority, and expiry is the one way a root is retired
+//! that needs nobody to change that file. It is held to the length of path
+//! it allows and to its name constraints for the like reason: they are what
+//! whoever made the root promised of it, and RFC 5937 has a reader of an
+//! anchor apply both. Whether
+//! it says it is an authority is not read: the caller chose it.
 //!
 //! Nothing here asks anybody anything: the caller fetches each revocation
 //! list from where [`Certificate::revocation_points`] says it is, and the
@@ -83,6 +97,10 @@
 //! of its key, which is as long and a different value, and which would
 //! survive a replacement nobody was told about.
 //!
+//! An authority of the caller's own is made the same way,
+//! [`SelfSignedAuthority`], and says in its own certificate which hosts and
+//! addresses it may vouch for and how many authorities may stand below it.
+//!
 //! An [`Authority`] the caller holds issues what a [`SelfSigned`] asks for
 //! too, signed by its own key in place of the certificate's, and refuses a
 //! name its constraints do not let it vouch for before anything is signed.
@@ -104,6 +122,7 @@ mod error;
 pub(crate) mod explained;
 mod made;
 mod names;
+mod own;
 mod revocation;
 
 pub use authority::Authority;
@@ -115,6 +134,7 @@ pub use made::{
     FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
 };
 pub use names::{AlternativeName, MOST_NAMES};
+pub use own::{Network, SelfSignedAuthority};
 pub use revocation::{MOST_LIST_BYTES, RevocationList};
 
 /// The most bytes a certificate is read from: room for one that carries
@@ -876,11 +896,9 @@ fn basic_constraints(value: &[u8]) -> Option<BasicConstraints> {
             if digits.len() > 4 || !authority {
                 return None;
             }
-            Some(
-                digits
-                    .iter()
-                    .fold(0_u32, |sum, byte| (sum << 8) | u32::from(*byte)),
-            )
+            Some(digits.iter().fold(0_u32, |sum, byte| {
+                (sum << 8).saturating_add(u32::from(*byte))
+            }))
         }
     };
     reader.end()?;
@@ -922,7 +940,8 @@ pub(crate) fn dotted(content: &[u8]) -> Option<String> {
         if arc >> 57 != 0 {
             return None;
         }
-        arc = (arc << 7) | u64::from(byte & 0x7f);
+        // A group shifted past the next, so the sum is the bits of both.
+        arc = (arc << 7).saturating_add(u64::from(byte & 0x7f));
         fresh = byte & 0x80 == 0;
         if fresh {
             arcs.push(arc);

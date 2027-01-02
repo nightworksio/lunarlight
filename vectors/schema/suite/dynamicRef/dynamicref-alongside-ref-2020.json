@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/dynamicref-alongside-ref-2020",
+  "input": {
+    "description": "$dynamicRef alongside $ref (2020)",
+    "schema": "{\"$ref\": \"#/$defs/integer\", \"$dynamicRef\": \"#atLeastFive\", \"$defs\": {\"integer\": {\"type\": \"integer\"}, \"atLeastFive\": {\"$dynamicAnchor\": \"atLeastFive\", \"minimum\": 5}}}",
+    "tests": [
+      {
+        "description": "a value valid against both is valid",
+        "data": "6"
+      },
+      {
+        "description": "a value valid only against $ref is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/$dynamicRef",
+    "keyword": "$dynamicRef"
+  }
+}

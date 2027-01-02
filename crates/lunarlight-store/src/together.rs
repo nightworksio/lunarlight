@@ -5,14 +5,18 @@
 //! finish where a run stopped between two. A store that can make them in
 //! one step spares it that: each write is held to the versionstamp it
 //! read, and either every one is made or none is.
+//!
+//! What was read and is not written is held as well, by a
+//! [`Write::Check`]: a batch decided on a value is wrong once that value
+//! has moved, whether or not the batch writes it.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use lunarlight_secret::REDACTED;
 
-use crate::error::StoreError;
-use crate::kv::{Kv, Versionstamp};
+use crate::error::{FailedKind, StoreError};
+use crate::kv::{Kv, Versionstamp, key_held, value_held};
 
 /// One write of a batch that [`Kv::write_together`] makes with the others
 /// or not at all, held to the versionstamp it expects as
@@ -36,6 +40,18 @@ pub enum Write {
         /// The versionstamp it is at.
         expected: Versionstamp,
     },
+    /// Writes nothing at `key`, and holds the batch to it: none of the
+    /// others is made where its versionstamp is not `expected`, or where it
+    /// is there when `expected` is `None`.
+    ///
+    /// The key keeps its value and its versionstamp. Of two batches that
+    /// each write what the other checks, one is written at most.
+    Check {
+        /// The key.
+        key: Vec<String>,
+        /// The versionstamp it is at, or `None` where it is absent.
+        expected: Option<Versionstamp>,
+    },
 }
 
 /// Neither a key nor a value is shown, as a [`Pair`](crate::Pair)'s are
@@ -54,16 +70,21 @@ impl fmt::Debug for Write {
                 .field("key", &format_args!("{REDACTED}"))
                 .field("expected", expected)
                 .finish(),
+            Self::Check { expected, .. } => f
+                .debug_struct("Check")
+                .field("key", &format_args!("{REDACTED}"))
+                .field("expected", expected)
+                .finish(),
         }
     }
 }
 
 impl Write {
-    /// The key it writes.
+    /// The key it writes, or checks.
     #[must_use]
     pub fn key(&self) -> &[String] {
         match self {
-            Self::Set { key, .. } | Self::Delete { key, .. } => key,
+            Self::Set { key, .. } | Self::Delete { key, .. } | Self::Check { key, .. } => key,
         }
     }
 
@@ -72,19 +93,19 @@ impl Write {
     #[must_use]
     pub const fn expected(&self) -> Option<&Versionstamp> {
         match self {
-            Self::Set { expected, .. } => expected.as_ref(),
+            Self::Set { expected, .. } | Self::Check { expected, .. } => expected.as_ref(),
             Self::Delete { expected, .. } => Some(expected),
         }
     }
 
     /// Whether a store that makes at most `most` writes together takes
     /// `writes`, before anything is asked of it: no more of them than that,
-    /// and no key twice.
+    /// no key of no parts, which no store has an item at, and no key twice.
     ///
     /// Two writes of one key in one batch would each be held to what was
     /// read before either, and a store would answer them as it orders them,
     /// which another store orders otherwise. So a batch names each key once,
-    /// on every store alike.
+    /// on every store alike. A check counts as a write does.
     ///
     /// # Errors
     ///
@@ -99,11 +120,33 @@ impl Write {
                 )),
             });
         }
+        if writes.iter().any(|write| write.key().is_empty()) {
+            return Err(StoreError::partless());
+        }
         let mut seen = BTreeSet::new();
         if writes.iter().all(|write| seen.insert(write.key())) {
             return Ok(());
         }
         Err(StoreError::refused("a batch writes each key once"))
+    }
+
+    /// Whether every key `writes` sets is at most `most_key` bytes and every
+    /// value at most `most_value`, as [`key_held`] and [`value_held`] hold one
+    /// write, before anything is asked of the store. A key that is deleted or
+    /// only checked is of any length, so a batch moves a record from a key that
+    /// is too long to one that is not.
+    ///
+    /// # Errors
+    ///
+    /// Refused as they refuse one, where one is longer.
+    pub fn held(writes: &[Self], most_key: usize, most_value: usize) -> Result<(), StoreError> {
+        writes.iter().try_for_each(|write| match write {
+            Self::Set { key, value, .. } => {
+                key_held(key, most_key)?;
+                value_held(value, most_value)
+            }
+            Self::Delete { .. } | Self::Check { .. } => Ok(()),
+        })
     }
 }
 
@@ -111,7 +154,8 @@ impl Write {
 #[derive(Clone, PartialEq, Eq)]
 pub enum Together {
     /// Every write was made: the versionstamp each set gave its key, in the
-    /// order of the writes, and `None` in the place of each delete.
+    /// order of the writes, and `None` in the place of each delete and each
+    /// check.
     Written(Vec<Option<Versionstamp>>),
     /// None was made, as the key of the write at `place`, counted from 0,
     /// was not at the versionstamp it expected.
@@ -151,6 +195,30 @@ impl Together {
         })
     }
 
+    /// Makes `writes` together where `kv` makes as many: `Some` of whether
+    /// they were made, `false` where a key was not at what was expected of
+    /// it, and `None` where the store refuses the batch, as one does that
+    /// makes no writes together, or fewer.
+    ///
+    /// It is for a caller that has an order to write them in, one after
+    /// another, where they cannot be made together: `None` sends it there,
+    /// and a batch refused for what it holds is refused there again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Kv::write_together`], but for what is refused. A store that became
+    /// unreachable may have kept every write all the same.
+    pub async fn made<K: Kv + ?Sized>(
+        kv: &K,
+        writes: Vec<Write>,
+    ) -> Result<Option<bool>, StoreError> {
+        match kv.write_together(writes).await {
+            Ok(written) => Ok(Some(matches!(written, Self::Written(_)))),
+            Err(error) if error.failed() == FailedKind::Refused => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// That the first of `writes` whose key `kv` reads at another
     /// versionstamp than it expects was not at it, or `None` where each is
     /// at what it expects by now.
@@ -182,7 +250,6 @@ impl Together {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::FailedKind;
     use crate::memory::MemoryKv;
     use crate::testing::{a_credential, now};
 
@@ -201,6 +268,13 @@ mod tests {
         }
     }
 
+    fn check(name: &str, expected: Option<&str>) -> Write {
+        Write::Check {
+            key: vec!["n".to_owned(), name.to_owned()],
+            expected: expected.map(|stamp| Versionstamp(stamp.to_owned())),
+        }
+    }
+
     #[test]
     fn a_write_names_its_key_and_what_it_expects() {
         let made = set("a", None);
@@ -211,6 +285,10 @@ mod tests {
         let deleted = delete("b", "7");
         assert_eq!(deleted.key(), ["n", "b"]);
         assert_eq!(deleted.expected(), Some(&Versionstamp("7".to_owned())));
+        let checked = check("c", Some("8"));
+        assert_eq!(checked.key(), ["n", "c"]);
+        assert_eq!(checked.expected(), Some(&Versionstamp("8".to_owned())));
+        assert_eq!(check("c", None).expected(), None);
     }
 
     #[test]
@@ -230,6 +308,41 @@ mod tests {
         let twice = Write::checked(&twice, 3).unwrap_err();
         assert_eq!(twice.failed(), FailedKind::Refused);
         assert_eq!(twice.reason(), "a batch writes each key once");
+        // A check is one of the batch, and of its keys.
+        let checked = [set("a", None), check("b", None)];
+        assert_eq!(Write::checked(&checked, 2), Ok(()));
+        assert!(Write::checked(&checked, 1).is_err());
+        let checked = [set("a", None), check("a", None)];
+        assert!(Write::checked(&checked, 2).is_err());
+        let partless = Write::Set {
+            key: Vec::new(),
+            value: Vec::new(),
+            expected: None,
+        };
+        let refused = Write::checked(&[set("a", None), partless], 3).unwrap_err();
+        assert_eq!(refused, StoreError::partless());
+    }
+
+    #[test]
+    fn what_a_batch_sets_is_held_to_the_longest_key_and_the_largest_value_of_its_store() {
+        // Each key is two parts of a byte, and so four bytes, and each value
+        // is one.
+        let both = [set("a", None), delete("b", "1")];
+        assert_eq!(Write::held(&both, 4, 1), Ok(()));
+        assert_eq!(Write::held(&both[1..], 4, 0), Ok(()));
+        // A key that is deleted or only checked is of any length.
+        assert_eq!(Write::held(&both[1..], 0, 0), Ok(()));
+        let checked = [check("c", None)];
+        assert_eq!(Write::held(&checked, 0, 0), Ok(()));
+        for (writes, most_key, most_value, why) in [
+            (&both[..1], 3, 1, "the key is longer than the 3 bytes"),
+            (&both[..], 3, 1, "the key is longer than the 3 bytes"),
+            (&both[..], 4, 0, "the value is larger than the 0 bytes"),
+        ] {
+            let refused = Write::held(writes, most_key, most_value).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert!(refused.reason().starts_with(why), "{refused}");
+        }
     }
 
     #[test]
@@ -263,6 +376,11 @@ mod tests {
             })
         );
         assert_eq!(Together::moved(&moved, 3), None);
+        let checked = [check("a", Some(a.0.as_str())), check("c", None)];
+        assert_eq!(now(Together::found(&kv, &checked)), Ok(None));
+        let absent = [check("a", None)];
+        let found = now(Together::found(&kv, &absent)).unwrap();
+        assert_eq!(found, Together::moved(&absent, 0));
     }
 
     #[test]
@@ -285,6 +403,14 @@ mod tests {
         assert_eq!(
             format!("{deleted:?}"),
             r#"Delete { key: [REDACTED], expected: Versionstamp("3") }"#
+        );
+        let checked = Write::Check {
+            key: key.clone(),
+            expected: None,
+        };
+        assert_eq!(
+            format!("{checked:?}"),
+            "Check { key: [REDACTED], expected: None }"
         );
         let moved = Together::Moved { place: 2, key };
         assert_eq!(format!("{moved:?}"), "Moved { place: 2, key: [REDACTED] }");

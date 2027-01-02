@@ -91,10 +91,15 @@ impl EntryKind {
 /// A name is one segment: it holds no `/`. It is not checked as a
 /// [`Below`] is, so a caller that reads the entry makes a path of it, which
 /// refuses a name no path holds.
+///
+/// A name that is no text is told only by an implementation that was asked
+/// to, and as [`is_text`](Self::is_text) says: what is told of it then is
+/// for a person to read, and no call reaches the file by it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Entry {
     name: String,
     kind: EntryKind,
+    text: bool,
 }
 
 impl Entry {
@@ -104,10 +109,29 @@ impl Entry {
         Self {
             name: name.into(),
             kind,
+            text: true,
         }
     }
 
-    /// Its name in the directory.
+    /// An entry whose name is no text, at which `kind` stands: `shown` is
+    /// its name with a U+FFFD for what is none, and two such names may be
+    /// shown alike.
+    #[must_use]
+    pub fn no_text(shown: impl Into<String>, kind: EntryKind) -> Self {
+        Self {
+            text: false,
+            ..Self::new(shown, kind)
+        }
+    }
+
+    /// Whether its name is a text, and so the one it is reached by.
+    #[must_use]
+    pub const fn is_text(&self) -> bool {
+        self.text
+    }
+
+    /// Its name in the directory, or as it is shown where that
+    /// [is no text](Self::is_text).
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
@@ -159,6 +183,15 @@ mod tests {
         assert_eq!(names, ["a", "b", "c"]);
         assert_ne!(file, Entry::new("b", EntryKind::Directory));
         assert_ne!(file, Entry::new("a", EntryKind::File));
+    }
+
+    #[test]
+    fn a_name_that_is_no_text_is_told_apart_from_one_that_reads_the_same() {
+        let shown = Entry::no_text("caf\u{fffd}", EntryKind::File);
+        let named = Entry::new("caf\u{fffd}", EntryKind::File);
+        assert_eq!((shown.name(), shown.kind()), (named.name(), named.kind()));
+        assert!(named.is_text() && !shown.is_text());
+        assert_ne!(shown, named);
     }
 
     #[test]

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/a-member-named-twice",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"origins\":[\"https://evil.example\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

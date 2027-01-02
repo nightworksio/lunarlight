@@ -12,13 +12,17 @@
 //! `http`'s [`Refusal`] reads them for every client of a service.
 //!
 //! A language a service does not translate has no word of its own at
-//! DeepL and at a LibreTranslate server, only a sentence, so it is told by
-//! the sentences each writes. That is the one part read from a message, and
-//! a service that words it otherwise reads as [`Kind::Rejected`], which
+//! DeepL, at Google and at a LibreTranslate server, only a sentence, so it
+//! is told by the sentences each writes. Google writes that a target or a
+//! source language "is invalid", and its Basic API `Invalid Value` of its
+//! `target` or `source`, the only values of its request a caller's choice
+//! can make invalid. That is the one part read from a message, and a
+//! service that words it otherwise reads as [`Kind::Rejected`], which
 //! still says what the service said.
 
 use lunarlight_http::{Refusal, Response};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_vendors::{Meaning, google};
+use lunarlight_withheld::Quoted;
 use serde_json::Value;
 
 use crate::api::{Limits, Service};
@@ -26,31 +30,37 @@ use crate::error::{Error, Kind};
 use crate::read::json;
 
 /// The kind a word names that Google writes of a refusal, the gRPC
-/// `status` or a `reason`, where it names one.
+/// `status` or a `reason`, where it names one, as `vendors` reads Google's
+/// words for every client of Google's.
 ///
 /// The account has spent what it may, or pays for nothing, which a wait
 /// does not cure; the key or the token was refused; or a rate limit was
-/// reached.
+/// reached. A service overloaded or failed is told by its status, as
+/// `http`'s [`Refusal`] reads it.
 fn word(written: &str) -> Option<Kind> {
-    Some(match written {
-        "BILLING_DISABLED" | "dailyLimitExceeded" | "quotaExceeded" => Kind::Quota,
-        "API_KEY_INVALID"
-        | "keyInvalid"
-        | "UNAUTHENTICATED"
-        | "PERMISSION_DENIED"
-        | "SERVICE_DISABLED"
-        | "ACCESS_TOKEN_EXPIRED" => Kind::Unauthorized,
-        "RATE_LIMIT_EXCEEDED"
-        | "rateLimitExceeded"
-        | "userRateLimitExceeded"
-        | "RESOURCE_EXHAUSTED" => Kind::RateLimited,
-        _ => return None,
-    })
+    match google::meaning(written)? {
+        Meaning::Quota => Some(Kind::Quota),
+        Meaning::Unauthorized => Some(Kind::Unauthorized),
+        Meaning::RateLimited => Some(Kind::RateLimited),
+        _ => None,
+    }
 }
 
 /// What DeepL writes, in lower case, of a language it does not translate:
 /// `value for 'target_lang' not supported`, or for `source_lang`.
 const DEEPL_UNSUPPORTED: &str = "_lang' not supported";
+
+/// What Google writes, in lower case, of a language it does not translate,
+/// to or from.
+const GOOGLE_UNSUPPORTED: [&str; 2] = ["target language is invalid", "source language is invalid"];
+
+/// What Google's Basic API writes, in lower case, of a value of its request
+/// it does not take, the language among them.
+const GOOGLE_BASIC_INVALID: &str = "invalid value";
+
+/// The values of a Basic request that name a language, as Google writes
+/// the `location` of what it refused.
+const GOOGLE_BASIC_LANGUAGES: [&str; 2] = ["target", "source"];
 
 /// What a LibreTranslate server writes, in lower case, at the end of its
 /// refusal of a language it does not translate: "xx is not supported".
@@ -67,13 +77,15 @@ const DEEPL_QUOTA: u16 = 456;
 const TOO_MANY_REQUESTS: u16 = 529;
 
 /// What a refusal's body says of itself: its message, the kinds its words
-/// name, each as [`word`] reads it and in the order they are written, and
-/// Azure's code.
+/// name, each as [`word`] reads it and in the order they are written,
+/// Azure's code, and the `location` of each of the Basic API's `errors`
+/// that names one.
 #[derive(Debug, Default)]
 struct Told {
     message: Option<String>,
     named: Vec<Kind>,
     code: Option<u64>,
+    located: Vec<String>,
 }
 
 /// What `body` says, in any of the services' shapes.
@@ -99,6 +111,9 @@ fn told(body: &Value) -> Told {
         {
             if let Some(reason) = detail.get("reason").and_then(Value::as_str) {
                 told.named.extend(word(reason));
+            }
+            if let Some(location) = detail.get("location").and_then(Value::as_str) {
+                told.located.push(location.to_owned());
             }
         }
     }
@@ -154,22 +169,35 @@ pub(crate) fn refused(response: &Response, service: Service, limits: &Limits) ->
     let language = (400..500).contains(&code)
         && match service {
             Service::DeepL => message.contains(DEEPL_UNSUPPORTED),
+            Service::Google => GOOGLE_UNSUPPORTED
+                .iter()
+                .any(|sentence| message.contains(sentence)),
+            Service::GoogleBasic => {
+                message == GOOGLE_BASIC_INVALID
+                    && told
+                        .located
+                        .iter()
+                        .all(|location| GOOGLE_BASIC_LANGUAGES.contains(&location.as_str()))
+            }
             Service::LibreTranslate => {
                 message.ends_with(LIBRE_UNSUPPORTED) || message.contains(LIBRE_UNAVAILABLE)
             }
             _ => false,
         };
+    // `456` and `529` are DeepL's own: any other service's is read by its
+    // class alone.
+    let deepl = service == Service::DeepL;
     let kind = if let Some(kind) = told
         .code
         .filter(|_| service == Service::Azure)
         .and_then(azure)
     {
         kind
-    } else if code == DEEPL_QUOTA || told.named.contains(&Kind::Quota) {
+    } else if (deepl && code == DEEPL_QUOTA) || told.named.contains(&Kind::Quota) {
         Kind::Quota
     } else if told.named.contains(&Kind::Unauthorized) {
         Kind::Unauthorized
-    } else if code == TOO_MANY_REQUESTS || told.named.contains(&Kind::RateLimited) {
+    } else if (deepl && code == TOO_MANY_REQUESTS) || told.named.contains(&Kind::RateLimited) {
         Kind::RateLimited
     } else if language {
         Kind::UnsupportedLanguage

@@ -5,9 +5,10 @@ use std::time::{Duration, SystemTime};
 
 use http::request::Parts;
 use lunarlight_clock::DynTimer;
+use lunarlight_log::{Level, Line};
 use lunarlight_moth::handover::{Handed, HostBody};
 use lunarlight_moth::{
-    App, BodySource, Hold, JobError, Level, Line, Refusal, Runs, StreamBounds, Taken, Then, Unread,
+    App, BodySource, Hold, JobError, Refusal, Runs, StreamBounds, Taken, Then, Unread, Wake,
 };
 use lunarlight_port::Boxed;
 use lunarlight_schedule::When;
@@ -60,6 +61,7 @@ impl HostBody for Forgotten {
 
 /// A job of the application, as a host that keeps its own timer reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Job {
     /// Its name, which the host fires it by.
     pub name: String,
@@ -128,8 +130,9 @@ pub trait Answering {
     /// The job due first after `after`, and its instant.
     fn next_due(&self, after: SystemTime) -> Option<(String, SystemTime)>;
 
-    /// The run of the job `name` for the instant `due`.
-    fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<(), JobError>>;
+    /// The run of the job `name` for the instant `due`, and the job it wakes,
+    /// where it wakes one.
+    fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<Option<Wake>, JobError>>;
 
     /// The work it does once it has answered, `then` saying whether the
     /// host goes on once it is done.
@@ -194,7 +197,7 @@ impl<C: Send + Sync + 'static, K: Hold> Answering for App<C, K> {
         App::next_due(self, after).map(|(name, at)| (name.to_owned(), at))
     }
 
-    fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<(), JobError>> {
+    fn fire(&self, name: &str, due: SystemTime) -> Boxed<'static, Result<Option<Wake>, JobError>> {
         Box::pin(App::fire(self, name, due))
     }
 

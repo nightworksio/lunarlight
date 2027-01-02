@@ -19,6 +19,7 @@ import {
     httpRequest,
 } from '@nightworksio/lunarlight-http';
 import { Bound, type Carried, Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Asking, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { based } from './address.ts';
 import { bodyWithin } from './answer.ts';
@@ -165,7 +166,7 @@ export class ProviderKeys {
     #kept: Kept | undefined;
     #tried: Tried | undefined;
     /** The request under way, which settles once what it answered is kept. */
-    #asking: Promise<JwkSet | Failure> | undefined;
+    readonly #asking = new Asking<JwkSet | Failure>();
 
     /**
      * The keys of the provider `metadata` is of, none fetched yet, kept as `keeping` says.
@@ -219,8 +220,8 @@ export class ProviderKeys {
      * `unfit_key` where the key it publishes is for another algorithm or use, or cannot be read, or
      * the token names none and there is not one alone; an algorithm of a shared secret fits no key a
      * provider publishes. Where the set could not be fetched and none that is kept has the key, it is
-     * rejected with `unanswered` where `send` threw; `busy` and `refused` for a status that is no
-     * success, a redirect not followed among them; `too_large` for an answer past the limits; and
+     * rejected with `unanswered` where `send` threw; `rate_limited`, `busy` and `refused` for a
+     * status that is no success, a redirect not followed among them; `too_large` for an answer past the limits; and
      * `malformed` for one that is no key set. The last failure is answered again until the provider
      * may be asked again.
      */
@@ -234,13 +235,13 @@ export class ProviderKeys {
             throw new Failure('unfit_key');
         }
         const wanted = { id, algorithm };
-        while (this.#asking !== undefined) {
+        while (this.#asking.under) {
             const held = this.#held(wanted, clock.now().getTime());
             if (held !== undefined) {
                 return held;
             }
             // Whoever asked may have fetched what is wanted here.
-            await this.#asking;
+            await this.#asking.ended();
         }
         const now = clock.now().getTime();
         const answered = this.#answered(wanted, now);
@@ -248,8 +249,7 @@ export class ProviderKeys {
             return unfailed(answered);
         }
         this.#tried = { at: now, failed: undefined };
-        this.#asking = this.#asked(send, clock);
-        const read = await this.#asking;
+        const read = await this.#asking.begin(() => this.#asked(send, clock));
         if (read instanceof JwkSet) {
             return unfailed(among(read, wanted));
         }
@@ -320,20 +320,16 @@ export class ProviderKeys {
 
     /** What the provider answers with `send`, kept, or why it gave no set, as the last that was tried. */
     async #asked(send: Send, clock: Clock): Promise<JwkSet | Failure> {
-        try {
-            const read = await this.#fetched(send);
-            const at = clock.now().getTime();
-            if (read instanceof Failure) {
-                this.#tried = { at, failed: read };
-                return read;
-            }
-            const [keys, lasts] = read;
-            this.#kept = { keys, at, lasts };
-            this.#tried = { at, failed: undefined };
-            return keys;
-        } finally {
-            this.#asking = undefined;
+        const read = await this.#fetched(send);
+        const at = clock.now().getTime();
+        if (read instanceof Failure) {
+            this.#tried = { at, failed: read };
+            return read;
         }
+        const [keys, lasts] = read;
+        this.#kept = { keys, at, lasts };
+        this.#tried = { at, failed: undefined };
+        return keys;
     }
 
     /** The set the provider answers with `send`, and how many seconds it is kept, or why it gave none. */
@@ -353,7 +349,7 @@ export class ProviderKeys {
             if (error instanceof KeyError) {
                 return new Failure(error.kind === 'too_large' ? 'too_large' : 'malformed');
             }
-            return error as Failure;
+            return thrownAs(error, Failure);
         }
     }
 }

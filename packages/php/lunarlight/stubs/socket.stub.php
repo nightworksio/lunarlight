@@ -15,6 +15,7 @@ namespace Lunarlight\Socket {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Misdirected;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
@@ -41,7 +42,7 @@ namespace Lunarlight\Socket {
      * holds nothing of what was sent, so it may be printed. Only the extension makes one. Where the
      * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class FrameError extends RuntimeException implements Explain
+    final class FrameError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly FrameFault $reason;
@@ -108,7 +109,7 @@ namespace Lunarlight\Socket {
      * A URL no WebSocket can be opened to: what is wrong, and never what the URL says, as it may
      * carry a ticket, or a user and a password. Only the extension makes one.
      */
-    final class NotASocket extends InvalidArgumentException implements Explain
+    final class NotASocket extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly NotASocketKind $reason;
@@ -157,7 +158,7 @@ namespace Lunarlight\Socket {
      * What a dial was given that no connection can be made to. It says why a host is none, as a
      * host name's refusal says it, and holds nothing of the host. Only the extension makes one.
      */
-    final class NotADial extends InvalidArgumentException implements Explain
+    final class NotADial extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly NotADialKind $reason;
@@ -307,12 +308,12 @@ namespace Lunarlight\Socket {
     /**
      * One whole frame, as a client or a server writes it. A client masks every frame it sends with
      * a key drawn afresh for it, and a server masks none (RFC 6455 §5.1). A control frame carries at
-     * most {@see Frame::CONTROL} bytes, so one longer is written as nothing.
+     * most {@see Frame::MOST_CONTROL_BYTES} bytes, so one longer is written as nothing.
      */
     final class Frame
     {
         /** The most bytes of a control frame's payload: a close, a ping and a pong carry no more. */
-        public const int CONTROL = 125;
+        public const int MOST_CONTROL_BYTES = 125;
 
         private function __construct()
         {
@@ -321,7 +322,7 @@ namespace Lunarlight\Socket {
         /**
          * `payload` as one whole frame a client sends, masked with `key`, four bytes drawn for it
          * alone, as `random_bytes(4)` draws them; or `null` for a control frame over
-         * {@see Frame::CONTROL} bytes.
+         * {@see Frame::MOST_CONTROL_BYTES} bytes.
          *
          * @throws ValueError where `key` is not four bytes
          */
@@ -335,7 +336,7 @@ namespace Lunarlight\Socket {
 
         /**
          * `payload` as one whole frame a server sends, which it masks with no key; or `null` for a
-         * control frame over {@see Frame::CONTROL} bytes.
+         * control frame over {@see Frame::MOST_CONTROL_BYTES} bytes.
          */
         public static function unmasked(Opcode $opcode, #[SensitiveParameter] string $payload): ?string
         {
@@ -583,6 +584,14 @@ namespace Lunarlight\Socket {
         /** The address the host is written as, or `null` where it is a name. */
         public readonly ?Address $address;
 
+        /**
+         * The addresses the connection is held to, as a policy judged them, or `null` where it is
+         * held to none.
+         *
+         * @var list<Address>|null
+         */
+        public readonly ?array $addresses;
+
         /** The port, never 0. */
         public readonly int $port;
 
@@ -650,6 +659,18 @@ namespace Lunarlight\Socket {
          * writes a secret, and says whether TLS is on by then.
          */
         public function misdirected(Secret $secret, bool $secured): ?Misdirected
+        {
+        }
+
+        /**
+         * The same dial, held to `addresses`: the only ones the connection may be made to, which a
+         * policy judges in place of looking the host up.
+         *
+         * @param list<Address> $addresses
+         *
+         * @throws TypeError where an entry is no address
+         */
+        public function heldTo(array $addresses): self
         {
         }
 

@@ -10,7 +10,7 @@ fn a_text_exposes_its_secrets_only_when_asked() {
     assert_eq!(*text.expose(), "Bot hunter2!");
     assert_eq!(text.redacted(), "Bot [REDACTED:DISCORD_TOKEN]!");
     assert_eq!(text.to_string(), "Bot [REDACTED:DISCORD_TOKEN]!");
-    assert!(!format!("{text:?}").contains("hunter2"));
+    assert_eq!(format!("{text:?}"), "Bot [REDACTED:DISCORD_TOKEN]!");
     assert_eq!(
         text.segments(),
         [
@@ -138,14 +138,86 @@ fn secrets_are_taken_out_of_a_text_the_longest_first() {
         without_secrets(said, [&short, &long], Secret::redacted),
         "[REDACTED:LONG] and [REDACTED]"
     );
-    // Lengths are counted in bytes: `é` is two, so `é1` goes before `1x`
-    // whichever is handed over first.
-    let (accented, plain) = (Secret::new("é1"), Secret::new("1x"));
-    assert_eq!(without_secrets("é1x", [&plain, &accented], |_| "#"), "#x");
-    // Of two as long, the first handed over goes first.
+    // Lengths are counted in bytes: `é` is two, so `é1` names the run it
+    // shares with `1x` whichever is handed over first.
+    let (accented, plain) = (
+        Secret::named("ACCENTED", "é1"),
+        Secret::named("PLAIN", "1x"),
+    );
+    assert_eq!(
+        without_secrets("é1x!", [&plain, &accented], Secret::redacted),
+        "[REDACTED:ACCENTED]!"
+    );
+    // Of two as long, the first handed over names it.
+    let (one, other) = (Secret::named("ONE", "ab"), Secret::named("OTHER", "bc"));
+    assert_eq!(
+        without_secrets("abc", [&one, &other], Secret::redacted),
+        "[REDACTED:ONE]"
+    );
+    assert_eq!(
+        without_secrets("abc", [&other, &one], Secret::redacted),
+        "[REDACTED:OTHER]"
+    );
+}
+
+#[test]
+fn overlapping_secrets_are_taken_out_as_one_run() {
+    // No end of either is left in clear, and the run is written once.
     let (one, other) = (Secret::new("ab"), Secret::new("bc"));
-    assert_eq!(without_secrets("abc", [&one, &other], |_| "#"), "#c");
-    assert_eq!(without_secrets("abc", [&other, &one], |_| "#"), "a#");
+    let mut asked = 0;
+    let said = without_secrets("<abc>", [&one, &other], |_| {
+        asked += 1;
+        "#"
+    });
+    assert_eq!((said.as_str(), asked), ("<#>", 1));
+    // A secret that overlaps itself is one run too.
+    assert_eq!(without_secrets("aaa", [&Secret::new("aa")], |_| "#"), "#");
+    // A run goes on as far as any value in it reaches, and is named by the
+    // first of the secrets as they are sorted, wherever it stands in it.
+    let first = Secret::named("FIRST", "abc");
+    let middle = Secret::named("MIDDLE", "cde");
+    let short = Secret::named("SHORT", "ef");
+    assert_eq!(
+        without_secrets("abcdefg", [&short, &middle, &first], Secret::redacted),
+        "[REDACTED:MIDDLE]g"
+    );
+    // One held whole inside another, starting later, does not end the run.
+    let held = Secret::named("HELD", "cd");
+    assert_eq!(
+        without_secrets(
+            "abcdef!",
+            [&held, &Secret::named("LONG", "abcdef")],
+            Secret::redacted
+        ),
+        "[REDACTED:LONG]!"
+    );
+}
+
+#[test]
+fn secrets_that_only_touch_are_each_taken_out() {
+    let (one, other) = (Secret::named("ONE", "ab"), Secret::named("OTHER", "cd"));
+    assert_eq!(
+        without_secrets("abcd", [&one, &other], Secret::redacted),
+        "[REDACTED:ONE][REDACTED:OTHER]"
+    );
+    assert_eq!(without_secrets("abab", [&one], |_| "#"), "##");
+}
+
+#[test]
+fn a_stand_in_is_never_read_again() {
+    // `E` stands in `[REDACTED:LONG]`, and in the text after it.
+    let long = Secret::named("LONG", "abcdef");
+    let short = Secret::new("E");
+    assert_eq!(
+        without_secrets("abcdef E", [&long, &short], Secret::redacted),
+        "[REDACTED:LONG] [REDACTED]"
+    );
+    // Nor does a stand-in join the text beside it into a value.
+    let joined = Secret::new("#x");
+    assert_eq!(
+        without_secrets("abx", [&Secret::new("ab"), &joined], |_| "#"),
+        "#x"
+    );
 }
 
 #[test]

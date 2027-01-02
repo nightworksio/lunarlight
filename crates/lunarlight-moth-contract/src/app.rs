@@ -1,14 +1,9 @@
 //! The contract of a Moth application: an operation described for each
 //! route a client calls, kept in the application.
 
+use lunarlight_contract::{Carrier, Contract, Delivery, Error, Kind, Operation};
 use lunarlight_http::PathTemplate;
 use lunarlight_moth::{App, Feature, Hold};
-
-use crate::carrier::Carrier;
-use crate::contract::Contract;
-use crate::delivery::Delivery;
-use crate::error::{Error, Kind};
-use crate::operation::{Operation, Refusal};
 
 /// What an application gains with this crate: an operation described for
 /// each route a client calls, and its [`Contract`].
@@ -24,8 +19,10 @@ use crate::operation::{Operation, Refusal};
 /// its own.
 ///
 /// ```
+/// use lunarlight_contract::Operation;
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_contract::{AppContract, Operation, Typed};
+/// use lunarlight_moth_contract::AppContract;
+/// use lunarlight_typed::Typed;
 ///
 /// struct Note;
 ///
@@ -93,8 +90,9 @@ pub trait AppContract: Sized {
     /// use std::sync::Arc;
     ///
     /// use http::StatusCode;
+    /// use lunarlight_contract::Operation;
     /// use lunarlight_moth::{App, Extract, Incoming, Wiring};
-    /// use lunarlight_moth_contract::{AppContract, Operation};
+    /// use lunarlight_moth_contract::AppContract;
     ///
     /// /// Whoever shows the pass of the office.
     /// struct Office;
@@ -140,8 +138,10 @@ pub trait AppContract: Sized {
     /// of its own, which the contract does not see.
     ///
     /// ```
+    /// use lunarlight_contract::Delivery;
     /// use lunarlight_moth::App;
-    /// use lunarlight_moth_contract::{AppContract, Delivery, Typed};
+    /// use lunarlight_moth_contract::AppContract;
+    /// use lunarlight_typed::Typed;
     ///
     /// struct Shipped;
     ///
@@ -166,20 +166,9 @@ pub trait AppContract: Sized {
     fn contract(&self) -> Option<&Contract>;
 }
 
-/// The refusal of what the application takes before it looks for a route.
-struct First(Refusal);
-
-impl First {
-    /// `operation`, naming the refusal beside its own.
-    fn named(&self, operation: Operation) -> Result<Operation, Error> {
-        let Refusal { code, status } = &self.0;
-        let mut own = operation.refusals.iter();
-        if own.any(|named| named.code == *code && named.status != *status) {
-            return Err(Error::new(Kind::Conflict, code));
-        }
-        Ok(operation.refuses(code, *status))
-    }
-}
+/// The refusal of what the application takes before it looks for a route:
+/// its code and its status.
+struct First(String, u16);
 
 /// It is read as a route is described, and leaves its application's host
 /// nothing to run.
@@ -206,8 +195,13 @@ impl Feature for Unnamed {
     }
 }
 
+/// The application's contract, as the core keeps what a feature crate adds:
+/// a type of this crate's, since the contract is another's.
+#[derive(Default)]
+struct Kept(Contract);
+
 /// It is read, and leaves its application's host nothing to run.
-impl Feature for Contract {
+impl Feature for Kept {
     fn work(&self) -> Option<&'static str> {
         None
     }
@@ -215,22 +209,25 @@ impl Feature for Contract {
 
 impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
     fn describe(mut self, operation: Operation) -> Result<Self, Error> {
-        let at = format!("{} {}", operation.method.as_str(), operation.template);
-        let route = self.routes().find(|(method, template)| {
-            method.as_str() == operation.method.as_str() && template.as_str() == operation.template
+        let (method, template) = (operation.method().as_str(), operation.template());
+        let at = format!("{method} {template}");
+        let route = self.routes().find(|(routed, routed_template)| {
+            routed.as_str() == method && routed_template.as_str() == template
         });
-        let Some((_, template)) = route else {
+        let Some((_, path)) = route else {
             return Err(Error::new(Kind::Unrouted, &at));
         };
-        let (template, admitted) = (template.clone(), self.admits_first(template));
-        let method = operation.method.as_str().parse::<http::Method>().ok();
-        let (going, keyed) = method.map_or((None, None), |method| {
-            let going = self.retirement(&method, &operation.template);
-            (going.cloned(), self.keyed(&method, &operation.template))
-        });
-        let other = if operation.retirement.is_some() && operation.retirement != going {
+        let (path, admitted) = (path.clone(), self.admits_first(path));
+        let (going, keyed) = method
+            .parse::<http::Method>()
+            .map_or((None, None), |method| {
+                let going = self.retirement(&method, template);
+                (going.cloned(), self.keyed(&method, template))
+            });
+        let said = operation.retirement();
+        let other = if said.is_some() && said != going.as_ref() {
             Some(Kind::Retirement)
-        } else if operation.keyed.is_some() && operation.keyed != keyed {
+        } else if operation.asks_a_key().is_some() && operation.asks_a_key() != keyed {
             Some(Kind::IdempotencyKey)
         } else {
             None
@@ -238,47 +235,38 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
         if let Some(kind) = other {
             return Err(Error::new(kind, &at));
         }
-        let mut operation = Operation {
-            retirement: going,
-            keyed,
-            ..operation
+        let mut operation = match going {
+            Some(going) => operation.retired(going),
+            None => operation,
         };
+        if let Some(keyed) = keyed {
+            operation = operation.keyed(keyed);
+        }
         if admitted {
             let first = self.feature::<First>();
-            let first = first.ok_or_else(|| Error::new(Kind::AdmittedFirst, &at))?;
-            operation = first.named(operation)?;
+            let First(code, status) = first.ok_or_else(|| Error::new(Kind::AdmittedFirst, &at))?;
+            operation = operation.refusing(code, *status)?;
         } else {
             let mut unnamed = self.take_feature::<Unnamed>().unwrap_or_default();
-            unnamed.0.push((at, template));
+            unnamed.0.push((at, path));
             self = self.keep(unnamed);
         }
-        let contract = self.take_feature::<Contract>().unwrap_or_default();
-        Ok(self.keep(contract.with(operation)?))
+        let Kept(contract) = self.take_feature::<Kept>().unwrap_or_default();
+        Ok(self.keep(Kept(contract.with(operation)?)))
     }
 
     fn guarded_by(mut self, carrier: Carrier) -> Result<Self, Error> {
-        let contract = self.take_feature::<Contract>().unwrap_or_default();
-        Ok(self.keep(contract.guarded_by(carrier)?))
+        let Kept(contract) = self.take_feature::<Kept>().unwrap_or_default();
+        Ok(self.keep(Kept(contract.guarded_by(carrier)?)))
     }
 
     fn refusing_first(mut self, code: &str, status: u16) -> Result<Self, Error> {
         if !self.is_admitting_first() {
             return Err(Error::new(Kind::AdmittedFirst, code));
         }
-        let first = First(Refusal {
-            code: code.to_owned(),
-            status,
-        });
-        if let Some(mut contract) = self.take_feature::<Contract>() {
-            for mut operation in std::mem::take(&mut contract.operations) {
-                let path = operation.path.as_ref();
-                if path.is_some_and(|path| self.admits_first(path)) {
-                    operation = first.named(operation)?;
-                }
-                contract.refused(&operation)?;
-                contract.operations.push(operation);
-            }
-            self = self.keep(contract);
+        if let Some(Kept(contract)) = self.take_feature::<Kept>() {
+            let named = contract.refusing_on(code, status, |path| self.admits_first(path))?;
+            self = self.keep(Kept(named));
         }
         if let Some(mut unnamed) = self.take_feature::<Unnamed>() {
             unnamed
@@ -286,16 +274,16 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
                 .retain(|(_, template)| !self.admits_first(template));
             self = self.keep(unnamed);
         }
-        Ok(self.keep(first))
+        Ok(self.keep(First(code.to_owned(), status)))
     }
 
     fn sends(mut self, delivery: Delivery) -> Result<Self, Error> {
-        let contract = self.take_feature::<Contract>().unwrap_or_default();
-        Ok(self.keep(contract.sending(delivery)?))
+        let Kept(contract) = self.take_feature::<Kept>().unwrap_or_default();
+        Ok(self.keep(Kept(contract.sending(delivery)?)))
     }
 
     fn contract(&self) -> Option<&Contract> {
-        self.feature::<Contract>()
+        self.feature::<Kept>().map(|Kept(contract)| contract)
     }
 }
 

@@ -4,7 +4,7 @@ The keys a signature is made and checked with, read as the Rust crate
 `lunarlight-crypto` reads them, and the algorithms by the names JWS and
 HTTP Message Signatures give them.
 
-It depends on `@nightworksio/lunarlight-bytes`,
+It depends on `@nightworksio/lunarlight-shared`,
 `@nightworksio/lunarlight-calendar`, `@nightworksio/lunarlight-cbor` and
 `@nightworksio/lunarlight-secret`, and on nothing of Node's, so it runs in a
 Worker as it does in Node. `@nightworksio/lunarlight-crypto-rustcrypto`
@@ -94,9 +94,11 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   clock gives, through the `verify` of
   `@nightworksio/lunarlight-crypto-rustcrypto`, and is refused by the first
   rule it breaks, a `ChainError` of the kind the Rust crate names: RSA over
-  SHA-1 only where `accepting` names it, and the key's own dates set aside
-  only where `ignoringTheKeysDates` says so. A certificate signed under
-  RSASSA-PSS is read, and signs nothing a chain is checked with.
+  SHA-1 only where `accepting` names it, the key's own dates set aside
+  only where `ignoringTheKeysDates` says so, and the root's, which it is
+  held to as `root_out_of_date`, only where `ignoringTheRootsDates` does.
+  A certificate signed under RSASSA-PSS is read, and signs nothing a chain
+  is checked with.
 - `alternativeNames` of a certificate reads the names it is made out to
   beside its subject, each by its `kind`: `email`, `dns`, `uri`, `address`,
   `directory`, `registered`, `other`, `x400` or `edi_party`. One that is not
@@ -116,6 +118,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   its key, and `issue` the certificate an `x509.SelfSigned` asks for, signed
   by that key for another's public key. A name outside the authority's
   constraints is refused before anything is signed.
+- `x509.SelfSignedAuthority` makes the certificate of an authority of your
+  own. `permitting` names the hosts and the networks (`x509.Network`) it may
+  vouch for, and excludes whole each kind it is given none of; `ofAnyName`
+  is asked for where it may vouch for any; no authority stands below it
+  unless `withPathLength` says so; and `forPurposes` names an extended key
+  usage, which it has none of by itself.
 - `x509.SelfSigned` makes a certificate signed by its own key, for the
   names (`x509.Named.dns`) and the addresses (`x509.Named.address`) a
   server is reached by, for a party that pins it rather than trusting a
@@ -194,15 +202,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 - `digestBy` is the digest of bytes by a `DigestHash`, `'SHA-1'`,
   `'SHA-256'`, `'SHA-384'` or `'SHA-512'` (`DIGEST_HASHES`), the hash a
   format names a digest of its own by, mapped onto these.
-- `base64` and `fromBase64` write and read standard base64 with its
-  padding, and `hex` and `fromHex` hexadecimal, written in lower case and
-  read in either, beside `base64url` and `fromBase64url`. Each reader
-  refuses what an encoder would not have written, a missing pad, a space,
-  another alphabet, a bit set past the last byte or an odd digit, and
-  answers `undefined`, so a value has one spelling. `fromBase64Into` and
-  `fromBase64urlInto` read as strictly into a `Uint8Array` the caller
-  holds, and answer how many bytes they wrote, or `undefined` where the
-  text is refused or its bytes do not fit.
+- A key, a signature and a digest are written in base64url, standard
+  base64 and hexadecimal as the encoding package writes them, each in one
+  spelling and read back as strictly; a caller imports `base64`,
+  `base64url`, `hex` and their readers from that package.
 - `ed25519Weak` names the Ed25519 points a strict verifier refuses, those
   of small order and those whose coordinate is not reduced, which every
   implementation of the ports refuses before it is asked.
@@ -213,6 +216,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   and for ChaCha20-Poly1305 a zero byte and the cipher's name, so one key
   never seals under two algorithms. The adapter package seals and opens
   the value.
+- `SealingKey` is a 32-byte key of yours that values are sealed under with
+  associated data, in a form whose first byte is its version. The adapter
+  package seals and opens the value. One key seals as many values as there
+  are, as each is sealed under a key of its own.
 - `password.PasswordHash` is a password's hash as other programs write and
   read it: Argon2id in the PHC string format, bcrypt in its modular crypt
   form (`$2b$`, and `$2a$` and `$2y$` read and written back as they were),
@@ -260,8 +267,8 @@ The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
 `jwk-write/` and `password/`.
 
-Those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
-`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
+Those of `sign/`, `verify/`, `seal/`, `open/`, `open-earlier/`, `x509/chain/`, `x509/make/`,
+`x509/issue/`, `x509/authority/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
 adapter's. The sealed box is a
 port of the crate whose implementations are Rust's.
 

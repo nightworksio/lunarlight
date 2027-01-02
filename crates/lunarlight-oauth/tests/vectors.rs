@@ -198,7 +198,7 @@ mod runner {
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
-    use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+    use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered};
     use serde_json::{Value, json};
 
     pub(super) fn text(value: &Value) -> &str {
@@ -619,7 +619,7 @@ mod runner {
             .unwrap()
             .iter()
             .map(|step| {
-                let clock = FakeClock::at(time(&step["at"]));
+                let clock = StoppedClock::at(time(&step["at"]));
                 if let Some(until) = step.get("keep_until") {
                     held.keep_until(Secret::new("t".to_owned()), time(until));
                     return held.current(&clock).is_some();
@@ -678,7 +678,7 @@ mod runner {
     fn keys(input: &Value) -> Result<Value, Value> {
         let keys = provider(input).map_err(|error| refused(&error))?;
         let steps = input["steps"].as_array().unwrap().iter().map(|step| {
-            let clock = FakeClock::at(time(&step["at"]));
+            let clock = StoppedClock::at(time(&step["at"]));
             let algorithm = Algorithm::from_jws(text(&step["alg"])).unwrap();
             let http = ScriptedHttp::default().strays_answered();
             let http = match step.get("answer") {
@@ -728,7 +728,7 @@ mod runner {
             }
         }
         let steps = input["steps"].as_array().unwrap().iter().map(|step| {
-            let clock = FakeClock::at(time(&step["at"]));
+            let clock = StoppedClock::at(time(&step["at"]));
             let http = ScriptedHttp::default().strays_answered();
             let http = match step.get("answer") {
                 None => http,

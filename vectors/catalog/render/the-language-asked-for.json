@@ -1,0 +1,23 @@
+{
+  "component": "catalog",
+  "case": "render/the-language-asked-for",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"reviewed\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "gesloten",
+      "language": "nl"
+    }
+  }
+}

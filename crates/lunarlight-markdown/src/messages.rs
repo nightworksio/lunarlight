@@ -32,6 +32,21 @@ pub(crate) const fn kind_unended_table() -> Message<'static> {
     Message::plain("markdown.kind.unended_table", "a line that opens a container straight after a table may be read as its row")
 }
 
+/// A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not.
+pub(crate) const fn kind_unclear_title() -> Message<'static> {
+    Message::plain("markdown.kind.unclear_title", "whether a text after a link is its title or its label cannot be told here")
+}
+
+/// An image's description is the text shown where the image is not.
+pub(crate) const fn kind_unclear_link() -> Message<'static> {
+    Message::plain("markdown.kind.unclear_link", "whether an image's description holds a link that starts with an image cannot be told")
+}
+
+/// A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text.
+pub(crate) const fn kind_unfinished() -> Message<'static> {
+    Message::plain("markdown.kind.unfinished", "the document begins a character reference or a CDATA section and does not finish it")
+}
+
 /// The front matter is a part above the text that holds settings, such as its title.
 pub(crate) const fn kind_front_matter() -> Message<'static> {
     Message::plain("markdown.kind.front_matter", "the front matter is not written in its language")
@@ -48,27 +63,24 @@ pub(crate) const fn kind_unwritable() -> Message<'static> {
 }
 
 /// Markdown is a way to write a formatted text in plain characters.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text is longer than {limit} bytes");
-    Message::new("markdown.kind.too_large", english)
-        .public("limit", limit)
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the text has more lines than {most}");
+    Message::new("markdown.kind.too_many_lines", english)
+        .public("most", most)
 }
 
-/// Markdown is a way to write a formatted text in plain characters.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
-    Message::new("markdown.kind.too_deep", english)
-        .public("limit", limit)
+/// A mark is a character that formats the text around it, such as a bracket, an asterisk or a backtick.
+pub(crate) const fn kind_too_many_marks() -> Message<'static> {
+    Message::plain("markdown.kind.too_many_marks", "a paragraph or a table has too many marks for its length")
 }
 
 /// A long message is cut into parts, and a link is a piece that is never cut.
-pub(crate) fn kind_too_narrow(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a piece that cannot be cut is longer than {limit}");
+pub(crate) fn kind_too_narrow(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a piece that cannot be cut is longer than {most}");
     Message::new("markdown.kind.too_narrow", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A long message is cut into parts, and a link is a piece that is never cut.
@@ -213,7 +225,7 @@ pub(crate) const fn explained_todo_syntax() -> Sentence<'static> {
 /// MDX is Markdown that may hold JSX, tags such as those of a web page.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_crossing() -> Sentence<'static> {
-    Sentence::plain("markdown.explained.todo.crossing", "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values.")
+    Sentence::plain("markdown.explained.todo.crossing", "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values and out of the link's address, title and label.")
 }
 
 /// A block is a part of the text, such as a piece of code.
@@ -232,6 +244,24 @@ pub(crate) const fn explained_todo_loose_underline() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_unended_table() -> Sentence<'static> {
     Sentence::plain("markdown.explained.todo.unended_table", "Put a blank line between the table and the block quote, list item or footnote at that line.")
+}
+
+/// A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_unclear_title() -> Sentence<'static> {
+    Sentence::plain("markdown.explained.todo.unclear_title", "Write the title or the label after that place on one line, or take the link out of the image's description.")
+}
+
+/// An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_unclear_link() -> Sentence<'static> {
+    Sentence::plain("markdown.explained.todo.unclear_link", "Take the `^` or the link out of the image's description at that place.")
+}
+
+/// A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text. What is in backquotes is written so and stays as it is.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_unfinished() -> Sentence<'static> {
+    Sentence::plain("markdown.explained.todo.unfinished", "End the character reference at that place with a `;`, write its `&` as `&amp;`, or write a backslash before the `<` that begins the section.")
 }
 
 /// The front matter is a part above the text that holds settings, such as its title.

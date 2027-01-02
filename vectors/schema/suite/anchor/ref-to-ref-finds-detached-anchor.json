@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/ref-to-ref-finds-detached-anchor",
+  "input": {
+    "description": "$ref to $ref finds detached $anchor",
+    "schema": "{\"$ref\": \"http://localhost:1234/detached-ref.json#/$defs/foo\"}",
+    "external": [
+      [
+        "http://localhost:1234/detached-ref.json",
+        "{\"$defs\": {\"foo\": {\"$ref\": \"#detached\"}, \"detached\": {\"$anchor\": \"detached\", \"type\": \"integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is valid",
+        "data": "1"
+      },
+      {
+        "description": "non-number is invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

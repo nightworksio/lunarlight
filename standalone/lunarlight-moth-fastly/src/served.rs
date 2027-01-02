@@ -5,8 +5,9 @@ use std::fmt;
 
 use http::{HeaderName, HeaderValue};
 use lunarlight_clock::SystemClock;
+use lunarlight_log::{Level, Line};
 use lunarlight_moth::{
-    App, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line, run,
+    App, Pieces, PolledTimer, Response, Runs, Then, Unread, Wake, host_line, run,
 };
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::Queues;
@@ -150,7 +151,8 @@ fn runs(queue: Option<&Kept>) -> Runs {
 /// read as far as the application reads one, or handed over unread where its
 /// handler takes it piece by piece, and answered; one whose body broke off, or
 /// did not arrive in the time Compute gives it, is the application's to
-/// refuse, with a line of the host's beside the answer.
+/// refuse, with a line of the host's beside the answer. A job the answer wakes
+/// is not run, and the application logs so.
 ///
 /// The start and the answer are each run as `lunarlight_moth::run` runs a
 /// future: a Compute service has no executor, and whatever its host is asked
@@ -204,7 +206,10 @@ where
                     &said(format_args!("the request's body {why}")),
                 )
             });
-            let response = handed.response;
+            let mut response = handed.response;
+            if let Some(wake) = Wake::taken(&mut response) {
+                app.unwoken(&wake);
+            }
             let pieces = Pieces::held_by(&response);
             let queue = queue.zip(app.take_queues());
             Ok(Answered {

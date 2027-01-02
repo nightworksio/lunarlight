@@ -1,0 +1,21 @@
+{
+  "component": "schema",
+  "case": "model/limits/nesting-of-a-type-written-again",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"c\": {\"properties\": {\"x\": {}}}, \"d\": {\"properties\": {\"e\": {\"$ref\": \"#/properties/c\"}, \"g\": {}}}, \"f\": {\"$ref\": \"#/properties/d\"}}}"
+      ]
+    ],
+    "limits": {
+      "nesting": 5
+    }
+  },
+  "expect": {
+    "error": "too_deep",
+    "at": "/properties/c/properties/x",
+    "what": "nesting",
+    "most": 5
+  }
+}

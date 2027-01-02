@@ -33,8 +33,9 @@ connection goes to the address that was judged.
 may be a `Secret` or a `SecretText`, which is sent as its value.
 
 `receive()` answers a `Lunarlight\Socket\Received`, or `null` where
-nothing arrived in the time it waited. Its `kind` is `Text`, `Binary`,
-`Heard` or `Closed`.
+nothing arrived in the time it waited. A time limit or a signal's
+handler cuts a wait short within 100 ms, and the receive answers `null`.
+Its `kind` is `Text`, `Binary`, `Heard` or `Closed`.
 
 <!-- from: bindings/php/tests/EgressWebSocketTest.php -->
 
@@ -62,7 +63,8 @@ A receive waits as long as its caller says, or the policy's `idle`. A
 receive that gives up loses nothing, and the socket stays open.
 
 A send that passes the `idle` throws a `Lunarlight\Http\HttpError` whose
-`unanswered` is `TimedOut`.
+`unanswered` is `TimedOut`. The message may still arrive, as what was written
+of it is finished first, so the same one sent again may come twice.
 
 ## What is refused
 

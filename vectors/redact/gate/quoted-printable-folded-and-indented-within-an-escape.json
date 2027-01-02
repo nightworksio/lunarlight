@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-folded-and-indented-within-an-escape",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  hunter2=6\n  8unter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

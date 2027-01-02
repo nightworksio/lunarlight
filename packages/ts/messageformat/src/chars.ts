@@ -1,6 +1,8 @@
 // The characters of a message, and what each is to it. A message is read as its bytes of UTF-8,
 // as the Rust crate reads it, so that every place is the same byte in every language.
 
+import { isDigit } from '@nightworksio/lunarlight-shared';
+
 /** How many bytes the character that starts with `lead` has. */
 export function width(lead: number): number {
     if (lead < 0xc0) {
@@ -80,16 +82,7 @@ export function inName(code: number): boolean {
     return startsName(code) || isDigit(code) || code === 0x2d || code === 0x2e;
 }
 
-export function isDigit(code: number): boolean {
-    return code >= 0x30 && code <= 0x39;
-}
-
 /** `text` in NFC, the one form of the texts that only differ in how their characters are put together. */
 export function nfc(text: string): string {
     return text.normalize('NFC');
-}
-
-/** `text` with half a character as U+FFFD, which is what a string of Rust holds. */
-export function whole(text: string): string {
-    return text.replace(/\p{Cs}/gu, '�');
 }

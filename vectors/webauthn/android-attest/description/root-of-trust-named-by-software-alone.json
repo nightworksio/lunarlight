@@ -1,0 +1,30 @@
+{
+  "component": "webauthn",
+  "case": "android-attest/description/root-of-trust-named-by-software-alone",
+  "input": {
+    "chain": [
+      "MIICPzCCAeWgAwIBAgICEEUwCgYIKoZIzj0EAwIwPjEfMB0GA1UEAwwWQW5kcm9pZCBrZXkgdmVjdG9ycyBDQTEbMBkGA1UECgwSTHVuYXJsaWdodCB2ZWN0b3JzMB4XDTI3MDEwMTAwMDAwMFoXDTI3MDIwMTAwMDAwMFowHzEdMBsGA1UEAwwUQW5kcm9pZCBLZXlzdG9yZSBLZXkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARJni60_jHRNB-uPBH-SWztixxQ83grPjyg_OPMH3THazUZHkpSVkvhIrLpfD3Yni1-MPch9Cv6ynC6X9luwOAso4HxMIHuMA4GA1UdDwEB_wQEAwIHgDCB2wYKKwYBBAHWeQIBEQSBzDCByQICAMgKAQECAgDICgEBBBB2ZWN0b3IgY2hhbGxlbmdlBAAwgZS_hUBMMEoEIPlE_mv3QDcD2WxYAkFrQlJSTLSg3SOAICO2dK5MuuI-AQH_CgEABCC0EIOuvoFQJG_xQmUtUhdT5LkUDFjnFu0bOh8k_lBDub-FRUAEPjA8MRYwFAQPY29tLmV4YW1wbGUuYXBwAgEqMSIEIIE6XCtxDDETXkDS5F0WSl-OLBaysKAkMlV-GxtxCzCtMA6hBTEDAgECv4U-AwIBADAKBggqhkjOPQQDAgNIADBFAiEAvO0miAcAqhBwAebtAxDzBJDzkC3gkjXJtdvSvcQoip8CIF7XQ1yP-2_Zu05J9TWcwl7-erY4PobSygBEtGU-Gqo7",
+      "MIIBsTCCAVagAwIBAgICAqUwCgYIKoZIzj0EAwIwQDEhMB8GA1UEAwwYQW5kcm9pZCBrZXkgdmVjdG9ycyByb290MRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwHhcNMjYwMTAxMDAwMDAwWhcNMzYwMTAxMDAwMDAwWjA-MR8wHQYDVQQDDBZBbmRyb2lkIGtleSB2ZWN0b3JzIENBMRswGQYDVQQKDBJMdW5hcmxpZ2h0IHZlY3RvcnMwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ7kjrrKBcTMf0aXscnCaXFvDAWGM9Q2P6FohgQlR6I3BX69vDfY_P4NaFXKlhqYzQ6RVcfjogi_XRan86S2WoCo0IwQDAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAdBgNVHQ4EFgQUCd7nTXVCHKsOOt6oRQ5MhID61SgwCgYIKoZIzj0EAwIDSQAwRgIhAKBIrlX9Eqnviu8XO1wv_OJhNBKocJLqCVdGrvKux-OJAiEApKwjWWBh4918VTB1cEU4c4mrVOw9AQ_h5svtEV3W1AM"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "challenge": "dmVjdG9yIGNoYWxsZW5nZQ",
+      "attestation_level": "trusted_environment",
+      "key_level": "trusted_environment",
+      "hardware_origin": "generated",
+      "software_origin": null,
+      "for_all_applications": false,
+      "booted_verified": false,
+      "packages": [
+        {
+          "name": "com.example.app",
+          "version": "42"
+        }
+      ],
+      "signers": [
+        "gTpcK3EMMRNeQNLkXRZKX44sFrKwoCQyVX4bG3ELMK0"
+      ]
+    }
+  }
+}

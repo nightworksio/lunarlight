@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-tag-before-a-key-in-brackets-and-a-tag-after-it",
+  "input": {
+    "text": "token: !x [a=] !x "
+  },
+  "expect": {
+    "ok": {
+      "text": "token: !x [REDACTED] ",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

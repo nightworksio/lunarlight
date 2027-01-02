@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "template/check/a-sign-within-a-name",
+  "input": {
+    "template": "/files/{pa+th}"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

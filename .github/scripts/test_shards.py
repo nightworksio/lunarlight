@@ -41,6 +41,21 @@ class Shards(unittest.TestCase):
                     self.assertRaises(ValueError):
                 shards.shards(1)
 
+    def test_a_project_whose_runners_take_more_jobs_sets_more_shards(self):
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_MOST": "128"}):
+            self.assertEqual(shards.shards(150), [0])
+            self.assertEqual(len(shards.shards(15360)), 103)
+            self.assertEqual(len(shards.shards(150 * 128 + 1)), 128)
+        for given in ["", " "]:
+            with unittest.mock.patch.dict(os.environ, {"MUTANTS_MOST": given}):
+                self.assertEqual(shards.most(), 16)
+        with unittest.mock.patch.dict(os.environ, {"MUTANTS_MOST": "256"}):
+            self.assertEqual(shards.most(), shards.MATRIX)
+        for given in ["0", "257", "many", "-1"]:
+            with self.subTest(given=given), unittest.mock.patch.dict(os.environ, {"MUTANTS_MOST": given}), \
+                    self.assertRaises(ValueError):
+                shards.shards(1)
+
     def test_the_names_are_dealt_round_robin_as_cargo_mutants_deals(self):
         listed = [f"a:{line}:1: x" for line in range(1, shards.PER_SHARD * 3 + 1)]
         dealt = shards.deal(listed)
@@ -161,6 +176,31 @@ class Workflows(unittest.TestCase):
         # The gate lists its mutants as mutants.sh takes them.
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("      mutants-list: .github/scripts/mutants.sh --list\n", ci)
+
+    def test_a_project_that_says_nothing_has_sixteen_shards_at_most(self):
+        kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
+        default = re.search(r"(?m)^      mutants-most:\n(?:        .*\n)*?        default: (\d+)$", kit).group(1)
+        self.assertEqual((int(default), shards.MOST), (16, 16))
+
+    def test_the_steps_that_deal_and_that_settle_read_the_same_shards(self):
+        # A cap one of them did not read would carry what the shards test, or
+        # call a backlog they can prove one they cannot.
+        kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
+        both = ("          MUTANTS_MOST: ${{ inputs.mutants-most }}\n"
+                "          MUTANTS_PER_SHARD: ${{ inputs.mutants-per-shard }}\n")
+        steps = re.split(r"(?m)^      - ", kit)
+        for command in ["kit-ledger.py\" plan ", "kit-ledger.py\" settle "]:
+            [step] = [step for step in steps if command in step]
+            self.assertIn(both, step, command)
+
+    def test_no_matrix_of_lunarlight_is_more_than_github_makes(self):
+        most = {name: [int(found) for found in re.findall(r"(?m)^      mutants-(?:most|shards): (\d+)$",
+                                                          (ROOT / ".github/workflows" / name).read_text())]
+                for name in ["ci.yml", "php.yml", "python.yml"]}
+        self.assertEqual(most, {"ci.yml": [128, 70], "php.yml": [128], "python.yml": [128]})
+        for name, counts in most.items():
+            for count in counts:
+                self.assertLessEqual(count, shards.MATRIX, name)
 
     def test_a_shard_takes_its_own_names_and_deals_them_no_further(self):
         kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()

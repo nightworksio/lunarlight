@@ -1,8 +1,8 @@
+use lunarlight_mcp::typed::{Input, Structured};
 use lunarlight_typed::Described;
 
 use super::*;
 use crate::testing::{City, Forecast};
-use crate::{Input, Structured};
 
 fn mcp(limits: Limits) -> Mcp<()> {
     Mcp::new(Info::new("weather", "1"), limits, Listening::here(8080))

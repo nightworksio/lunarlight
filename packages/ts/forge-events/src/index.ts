@@ -10,7 +10,7 @@
  * {@link ReleaseEvent}, a {@link PullEvent}, a {@link WorkflowRun} or an {@link IssueEvent}, each
  * action read into one of {@link RELEASE_ACTIONS}, {@link PULL_ACTIONS} or {@link ISSUE_ACTIONS}
  * with the forge's own word kept beside it; all within {@link EventLimits}, at most
- * {@link MOST_EVENT_BYTES} and {@link MOST_PUSHED} commits unless it says otherwise. Each item it
+ * {@link EVENT_BYTES} and {@link PUSHED} commits unless it says otherwise. Each item it
  * holds is the core's `Commit`, `Release`, `PullRequest` or `Issue`, its `source` the core's
  * `RepositoryInfo`, what the forge says of its repository, and a refusal its `ForgeError`. What an
  * owner's repositories came to on GitHub and Forgejo is a {@link CreateEvent}, a
@@ -28,8 +28,8 @@
 export {
     EVENT_KINDS,
     GITHUB_PUSHED,
-    MOST_EVENT_BYTES,
-    MOST_PUSHED,
+    EVENT_BYTES,
+    PUSHED,
     RELEASE_ACTIONS,
     Delivery,
     type Event,
@@ -41,7 +41,7 @@ export {
     ReleaseEvent,
 } from './event.ts';
 export { ALERT_ACTIONS, type AlertAction, AlertEvent } from './alert-event.ts';
-export { CheckEvent, CheckSuiteEvent } from './check-event.ts';
+export { CheckEvent, CheckSuiteEvent, MOST_GITHUB_STATUS_BRANCHES } from './check-event.ts';
 export {
     COMMENT_ACTIONS,
     COMMENT_ONS,

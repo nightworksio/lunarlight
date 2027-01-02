@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-apostrophe-and-two-more",
+  "input": {
+    "text": "password=\\'''"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\\'''",
+      "report": {}
+    }
+  }
+}

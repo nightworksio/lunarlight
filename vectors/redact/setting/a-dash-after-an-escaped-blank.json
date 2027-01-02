@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-dash-after-an-escaped-blank",
+  "input": {
+    "text": "secret=\\ -;"
+  },
+  "expect": {
+    "ok": {
+      "text": "secret=[REDACTED]",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}

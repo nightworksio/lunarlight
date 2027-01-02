@@ -7,20 +7,23 @@ mod tests {
     use std::time::Duration;
 
     use lunarlight_cassette::{
-        Body, Cassette, Limits, OmittedKind, Recorder, Refused, Replay, Scrub,
+        Body, Cassette, Limits, OmittedKind, Part, Recorder, Replay, Scrub, ScrubError, Side,
     };
     use lunarlight_http::{
         Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+        UnconnectedKind,
     };
+    use lunarlight_port::poll_once;
     use lunarlight_redact::{Redactor, Shape};
+    use lunarlight_said::Says;
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once};
+    use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
     const NOTES: &str = "https://api.example/notes";
     const KEY: &str = "hunter2-hunter2";
 
-    fn clock() -> FakeClock {
-        FakeClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
+    fn clock() -> StoppedClock {
+        StoppedClock::at("2027-01-15T08:00:00.75Z".parse().unwrap())
     }
 
     fn asking() -> Request {
@@ -33,7 +36,7 @@ mod tests {
     }
 
     /// A clock that moves while the answer is waited for.
-    struct Slow<'c>(&'c ScriptedHttp, &'c FakeClock);
+    struct Slow<'c>(&'c ScriptedHttp, &'c StoppedClock);
 
     impl Http for Slow<'_> {
         async fn send(&self, request: Request) -> Result<Response, HttpError> {
@@ -73,6 +76,39 @@ mod tests {
         assert_eq!(replay.finish(), Ok(()));
     }
 
+    /// A client that makes no connection, for the reason it tells.
+    struct Down(UnconnectedKind);
+
+    impl Http for Down {
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            std::future::ready(Err(HttpError::unconnecting(&request.url, self.0, "down")))
+        }
+    }
+
+    #[test]
+    fn why_no_connection_was_made_is_recorded_and_played_back() {
+        for (why, kept) in [
+            (UnconnectedKind::TimedOut, Some(UnconnectedKind::TimedOut)),
+            (UnconnectedKind::Untrusted, Some(UnconnectedKind::Untrusted)),
+            (UnconnectedKind::Other, None),
+        ] {
+            let recorder = Recorder::new(Down(why), clock());
+            answered(recorder.send(asking())).unwrap().unwrap_err();
+            let made = recorder.cassette().unwrap();
+            assert_eq!(made.exchanges.first().unwrap().unconnected, kept);
+            let file = made.to_json().unwrap();
+            assert_eq!(file.contains("\"unconnected\": "), kept.is_some(), "{file}");
+            let replay = Replay::new(made);
+            let failed = answered(replay.send(asking())).unwrap().unwrap_err();
+            assert_eq!(failed.unconnected(), Some(why));
+            assert_eq!(failed.reason(), "it was recorded as unanswered");
+            assert_eq!(replay.finish(), Ok(()));
+        }
+    }
+
     #[test]
     fn a_recorder_shows_what_it_wraps_and_nothing_it_recorded() {
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(KEY));
@@ -82,6 +118,36 @@ mod tests {
         assert_eq!(shown, format!("Recorder {{ inner: {http:?}, .. }}"));
         assert!(!shown.contains(KEY), "{shown}");
         assert_eq!(http.finish(), Ok(()));
+    }
+
+    /// A clock set to `then` while the answer is waited for.
+    struct Moved<'c>(&'c ScriptedHttp, &'c StoppedClock, jiff::Timestamp);
+
+    impl Http for Moved<'_> {
+        async fn send(&self, request: Request) -> Result<Response, HttpError> {
+            self.1.set(self.2);
+            self.0.send(request).await
+        }
+    }
+
+    #[test]
+    fn a_time_that_goes_back_is_none_and_one_past_32_bits_the_longest() {
+        let began: jiff::Timestamp = "2027-01-15T08:00:00.75Z".parse().unwrap();
+        let at = |millis: i64| began + jiff::SignedDuration::from_millis(millis);
+        for (then, latency) in [
+            (at(-5), 0),
+            (at(0), 0),
+            (at(0xffff_ffff), u32::MAX),
+            (at(0x1_0000_0000), u32::MAX),
+        ] {
+            let clock = clock();
+            let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(""));
+            let recorder = Recorder::new(Moved(&http, &clock, then), clock.clone()).timing();
+            answered(recorder.send(asking())).unwrap().unwrap();
+            let exchange = recorder.cassette().unwrap().exchanges.remove(0);
+            assert_eq!(exchange.latency_ms, Some(latency), "{then}");
+            http.finish().unwrap();
+        }
     }
 
     #[test]
@@ -110,10 +176,19 @@ mod tests {
         let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer(&echoed));
         let recorder = Recorder::new(&http, clock());
         answered(recorder.send(asking())).unwrap().unwrap();
-        let Err(Refused::Leak(leaks)) = recorder.cassette() else {
+        let Err(ScrubError::Leak(leaks)) = recorder.cassette() else {
             panic!("the secret is in the recording");
         };
-        assert_eq!(leaks.places(), ["exchange 0, in the body of the response"]);
+        let places: Vec<(usize, Part)> = leaks
+            .places()
+            .iter()
+            .map(|place| (place.exchange, place.part.clone()))
+            .collect();
+        assert_eq!(places, [(0, Part::Body { of: Side::Response })]);
+        assert_eq!(
+            leaks.places()[0].said().json(),
+            r#"{"id":"cassette.place.body.response","arguments":{"exchange":0}}"#
+        );
         assert!(!format!("{recorder:?}").contains(KEY));
         assert_eq!(http.finish(), Ok(()));
     }
@@ -185,6 +260,23 @@ mod tests {
         assert_eq!(http.finish(), Ok(()));
     }
 
+    #[test]
+    fn a_time_the_format_does_not_write_leaves_the_recording_undated() {
+        let dated = |at: &str| {
+            let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer("ok"));
+            let recorder = Recorder::new(&http, StoppedClock::at(at.parse().unwrap()));
+            assert!(answered(recorder.send(asking())).unwrap().is_ok());
+            let made = recorder.cassette().unwrap();
+            assert_eq!(made.exchanges.len(), 1);
+            assert_eq!(http.finish(), Ok(()));
+            made.recorded_at.map(|at| at.to_string())
+        };
+        assert_eq!(dated("-009999-01-02T01:59:59Z"), None);
+        assert_eq!(dated("-000001-12-31T23:59:59Z"), None);
+        let first = "0000-01-01T00:00:00Z";
+        assert_eq!(dated(first).as_deref(), Some(first));
+    }
+
     /// A request is recorded where it was made, not where it was answered.
     #[test]
     fn the_exchanges_are_in_the_order_they_were_asked_in() {
@@ -228,7 +320,7 @@ mod tests {
         answered(recorder.send(Request::new(Method::Get, url.into())))
             .unwrap()
             .unwrap();
-        assert!(matches!(recorder.cassette(), Err(Refused::Format(_))));
+        assert!(matches!(recorder.cassette(), Err(ScrubError::Format(_))));
         assert_eq!(http.finish(), Ok(()));
     }
 
@@ -247,7 +339,7 @@ mod tests {
                 .unwrap()
                 .unwrap();
             let refused = recorder.cassette().unwrap_err();
-            assert!(matches!(refused, Refused::Format(_)), "{url}");
+            assert!(matches!(refused, ScrubError::Format(_)), "{url}");
             assert!(
                 !format!("{refused} {refused:?}").contains("reader"),
                 "{url}"
@@ -336,6 +428,20 @@ mod tests {
              - recorded, and not asked: GET https://api.example/notes (exchange 1)"
         );
         assert_eq!(format!("{strayed:?}"), strayed.to_string());
+        let lines: Vec<String> = strayed.lines().map(|line| line.said().json()).collect();
+        let unused = |exchange: usize| {
+            format!(
+                r#"{{"id":"cassette.strayed.unused","arguments":{{"request":null,"exchange":{exchange}}}}}"#
+            )
+        };
+        assert_eq!(
+            lines,
+            [
+                r#"{"id":"cassette.strayed.unmatched","arguments":{"request":null}}"#.to_owned(),
+                unused(0),
+                unused(1),
+            ]
+        );
     }
 
     /// A request with a header no client writes is refused as every client

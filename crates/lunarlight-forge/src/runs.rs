@@ -27,8 +27,10 @@ mod suites;
 
 pub use jobs::{Job, JobQuery};
 pub use statuses::CommitStatus;
+#[cfg(feature = "ci")]
 pub(crate) use statuses::set as status_set;
 pub use suites::CheckSuite;
+#[cfg(feature = "events")]
 pub(crate) use suites::HubSuite;
 
 /// Which runs a listing asks for: each it names, as the forge names it,
@@ -40,6 +42,7 @@ pub struct RunQuery {
     event: Option<String>,
     branch: Option<String>,
     head_sha: Option<String>,
+    changed_first: bool,
 }
 
 impl RunQuery {
@@ -90,6 +93,17 @@ impl RunQuery {
     #[must_use]
     pub fn head_sha(mut self, sha: &str) -> Self {
         self.head_sha = Some(sha.to_owned());
+        self
+    }
+
+    /// The runs by when each last changed, the latest first, on GitLab, in
+    /// place of the newest made first: for a poll, which so finds a pipeline
+    /// that ended or was retried since however many were made after it. The
+    /// first of them is no branch's latest run, as an old pipeline retried
+    /// comes before a newer one. GitHub and Forgejo have no such order.
+    #[must_use]
+    pub const fn last_changed_first(mut self) -> Self {
+        self.changed_first = true;
         self
     }
 }
@@ -448,43 +462,53 @@ fn one(forge: Forge, body: &[u8]) -> Result<Option<Run>, Error> {
 
 impl sealed::Sealed for Run {}
 
-/// A run is weighed by its id and when it last changed. GitLab is asked
-/// for its pipelines by when each last changed, newest first, so a poll
-/// stops at one the poll before had read. GitHub and Forgejo list runs by
-/// when each was made, newest first, and a run made before a poll and
-/// changed since, as one that ends after it is read, is found where it is
-/// listed on a page the read reaches: one that runs while more runs were
-/// made than the pages read list is not, and nothing says so.
+/// A run is weighed by its id and when it last changed. Every forge lists
+/// runs by when each was made, newest first, and a run made before a poll
+/// and changed since, as one that ends after it is read, is found where it
+/// is listed on a page the read reaches: one that runs while more runs were
+/// made than the pages read list is not, and nothing says so. GitLab asked
+/// for those [last changed first](RunQuery::last_changed_first) leaves out
+/// none: a poll stops at one the poll before had read.
 impl Pollable for Run {}
 
 impl Repository {
-    /// The flow that lists the runs `query` asks for, the newest first:
-    /// GitHub's workflow runs, GitLab's pipelines by when each last
-    /// changed, and Forgejo's runs. A Forgejo older than its runs' API has
-    /// no such listing, and it finds nothing there, as it does where the
-    /// forge has no such repository.
+    /// The flow that lists the runs `query` asks for, the newest made
+    /// first: GitHub's workflow runs, GitLab's pipelines by their ids, which
+    /// count up as they are made, and Forgejo's runs. A Forgejo older than
+    /// its runs' API has no such listing, and it finds nothing there, as it
+    /// does where the forge has no such repository.
     ///
     /// The latest run of a branch is the first this lists of a query of
-    /// that branch, read within [`Limits::page`](crate::Limits::page) of 1.
+    /// that branch, read within [`Limits::items`](crate::Limits::items) and
+    /// [`Limits::page`](crate::Limits::page) of 1: the one made last,
+    /// whatever older one was retried since. It is not where the query asks
+    /// for the runs [last changed first](RunQuery::last_changed_first).
     ///
     /// # Errors
     ///
     /// [`Kind::BadName`] where a value `query` names is empty or longer
     /// than [`MOST_NAME`](crate::MOST_NAME); and [`Kind::Unsupported`]
-    /// where it names a scope, and the forge is not GitLab.
+    /// where it names a scope or asks for the runs last changed first, and
+    /// the forge is not GitLab.
     pub fn runs(&self, query: &RunQuery) -> Result<List<Run>, Error> {
         let forge = self.forge();
-        if query.scope.is_some() && forge != Forge::GitLab {
+        let gitlab_alone = query.scope.is_some() || query.changed_first;
+        if gitlab_alone && forge != Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));
         }
         let size = self.api().read_within().page_on(forge);
+        let order = if query.changed_first {
+            "updated_at"
+        } else {
+            "id"
+        };
         let (tail, names) = match forge {
             Forge::GitHub => (
                 format!("/actions/runs?per_page={size}"),
                 ["status", "event", "branch", "head_sha"],
             ),
             Forge::GitLab => (
-                format!("/pipelines?per_page={size}&order_by=updated_at&sort=desc"),
+                format!("/pipelines?per_page={size}&order_by={order}&sort=desc"),
                 ["status", "source", "ref", "sha"],
             ),
             Forge::Forgejo => (

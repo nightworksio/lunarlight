@@ -23,7 +23,7 @@ fn refused<S: AsRef<str>>(entries: impl IntoIterator<Item = S>) -> (usize, &'sta
     (refused.place(), refused.reason().name(), refused.at())
 }
 
-fn admitted(hosts: &Hosts, url: &str) -> Result<(), Inward> {
+fn admitted(hosts: &Hosts, url: &str) -> Result<(), InwardError> {
     hosts.admit(&Destination::of(&SecretText::plain(url)).unwrap())
 }
 
@@ -65,7 +65,7 @@ fn a_host_beneath_above_or_beside_a_listed_one_is_refused_and_named() {
     ] {
         assert_eq!(
             admitted(&hosts, url),
-            Err(Inward::Unlisted(host.to_owned())),
+            Err(InwardError::Unlisted(host.to_owned())),
             "{url}"
         );
     }
@@ -74,7 +74,7 @@ fn a_host_beneath_above_or_beside_a_listed_one_is_refused_and_named() {
     let past_the_root = SecretText::plain("https://api.example../");
     assert!(matches!(
         Destination::of(&past_the_root),
-        Err(Inward::Nameless)
+        Err(InwardError::Nameless)
     ));
 }
 
@@ -99,7 +99,7 @@ fn an_address_is_matched_however_a_request_writes_it() {
     }
     assert_eq!(
         admitted(&hosts, "https://[2000::9]/"),
-        Err(Inward::Unlisted("[2000::9]".to_owned()))
+        Err(InwardError::Unlisted("[2000::9]".to_owned()))
     );
 }
 
@@ -109,7 +109,7 @@ fn an_empty_list_lets_nothing_through() {
     assert_eq!(hosts, Hosts::default());
     assert_eq!(
         admitted(&hosts, "https://api.example/"),
-        Err(Inward::Unlisted("api.example".to_owned()))
+        Err(InwardError::Unlisted("api.example".to_owned()))
     );
 }
 
@@ -171,7 +171,7 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
     assert_eq!(refused.kind(), "not_a_host");
     assert_eq!(
         refused.reason(),
-        EntryFault::Name(lunarlight_http::host::Fault::Character)
+        EntryFault::Name(lunarlight_idna::host::Fault::Character)
     );
     assert_eq!(
         refused.to_string(),
@@ -221,7 +221,7 @@ fn an_address_is_listed_only_as_an_address_is_written() {
     );
     assert_eq!(
         lunarlight_said::Says::said(&refused).json(),
-        r#"{"id":"egress.listed.host","arguments":{"place":1,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.address","arguments":{}},"at":0}}}}"#
+        r#"{"id":"egress.listed.host","arguments":{"place":1,"fault":{"id":"said.joined.at_byte","arguments":{"what":{"id":"egress.entry.address","arguments":{}},"at":0}}}}"#
     );
 }
 
@@ -277,6 +277,6 @@ fn a_host_with_more_labels_than_its_list_takes_says_so() {
     );
     assert_eq!(
         lunarlight_said::Says::said(&refused).json(),
-        r#"{"id":"egress.listed.labels","arguments":{"place":2,"fault":{"id":"egress.entry.at_byte","arguments":{"fault":{"id":"egress.entry.labels","arguments":{}},"at":3}}}}"#
+        r#"{"id":"egress.listed.labels","arguments":{"place":2,"fault":{"id":"said.joined.at_byte","arguments":{"what":{"id":"egress.entry.labels","arguments":{}},"at":3}}}}"#
     );
 }

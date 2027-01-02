@@ -56,16 +56,8 @@ public struct Zone: Sendable, CustomStringConvertible {
             lunarlight_schedule_instant(
                 frame.lend(handle), given, given.count, &frame.buffer, &frame.failure)
         }
-        return try read.map(moment)
+        return try read.map { try JSON(reading: Array($0.utf8)).needed(\.asInstant) }
     }
 
     public var description: String { "Zone" }
-}
-
-/// The instant the engine wrote.
-func moment(_ written: String) throws -> Date {
-    guard let read = Instant.read(written) else {
-        throw EngineError.broken("the engine wrote an instant that is not RFC 3339")
-    }
-    return read
 }

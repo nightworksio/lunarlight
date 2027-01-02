@@ -15,9 +15,9 @@ pub(crate) fn construct<T: RegisteredClass>(
     made: Result<Made<T>, PhpException>,
 ) {
     let constructed = made.and_then(|made| {
-        let this = call.get_object::<T>().ok_or(no_object())?;
+        let this = call.get_object::<T>().ok_or_else(no_object)?;
         this.initialize(made.fields).map_err(PhpException::from)?;
-        let this = call.get_self().ok_or(no_object())?;
+        let this = call.get_self().ok_or_else(no_object)?;
         written(this, &made.message, made.said.as_ref(), made.previous)
     });
     if let Err(thrown) = constructed {
@@ -26,10 +26,9 @@ pub(crate) fn construct<T: RegisteredClass>(
 }
 
 /// That a constructor was called with no object of its class, which PHP
-/// never does: it calls a constructor on an object of its class. It is made
-/// before it is known to be needed, as a closure for it would be code no
-/// constructor runs.
-fn no_object() -> PhpException {
+/// never does: it calls a constructor on an object of its class.
+#[cold]
+pub(crate) fn no_object() -> PhpException {
     let message = "the constructor was called on no object of its class";
     PhpException::new(message.to_owned(), 0, ce::error())
 }

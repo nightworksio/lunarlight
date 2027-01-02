@@ -6,14 +6,14 @@ use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
 
 use http::header::ORIGIN;
-use lunarlight_http::local::Listening;
-use lunarlight_http::{Headers, Method, Response};
+use lunarlight_http::{Headers, Method, Response, local::Listening};
+use lunarlight_log::{exception, field};
 use lunarlight_mcp::http::Gate;
 use lunarlight_mcp::typed::ToolError;
 use lunarlight_mcp::{Outcome, Server, Ticket, ToolResult};
 use lunarlight_moth::{
-    Answer, Answered, Answering, EventStream, Events, Extract, Handler, Incoming, Logger,
-    MOST_WAITING, Publisher, Refusal, Unsent, Wiring, exception, field,
+    Answer, Answered, Answering, EventError, EventStream, Events, Extract, Handler, Incoming,
+    Logger, MOST_WAITING, Publisher, Refusal, Wiring,
 };
 use lunarlight_port::Boxed;
 use lunarlight_sse::Frame;
@@ -137,7 +137,7 @@ impl Run {
     async fn told(mut self, publisher: Arc<Publisher>) {
         for reply in self.done().await {
             let sent = publisher.send(&Frame::message(&reply)).await;
-            if let Err(unsent @ Unsent::TooLong { .. }) = sent {
+            if let Err(unsent @ EventError::TooLong { .. }) = sent {
                 self.logger.with([exception(&unsent)]).error(UNANSWERED);
                 for failed in self.failed() {
                     publisher.send(&Frame::message(&failed)).await.ok();
@@ -183,7 +183,7 @@ where
     /// The answer to `incoming`, or what it is refused with before a tool
     /// runs.
     fn answering(&self, incoming: Incoming, context: &Arc<C>) -> Result<Answering, Answered> {
-        let headers = Headers::from(incoming.headers());
+        let headers = incoming.received();
         self.here(&headers).map_err(Answer::answer)?;
         G::extract(&incoming, context).map_err(Answer::answer)?;
         // The origin was held to where the server listens, so the gate, which

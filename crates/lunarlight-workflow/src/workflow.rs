@@ -21,7 +21,7 @@ use crate::journal::DynJournal;
 use crate::messages;
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::Steps;
-use crate::stop::Stop;
+use crate::stop::StopError;
 
 /// A workflow by its name and the type of its input: what an application
 /// starts an instance of, and what its [`Workflow`] is declared for.
@@ -101,18 +101,18 @@ impl<I: Record> Flow<I> {
 ///
 /// A body is the application's own code, as often a closure as not, so
 /// its future is a type of its own, which any closure makes.
-pub struct Running(Boxed<'static, Result<(), Stop>>);
+pub struct Running(Boxed<'static, Result<(), StopError>>);
 
 impl Running {
     /// The run `future` makes.
     #[must_use]
-    pub fn new(future: impl Future<Output = Result<(), Stop>> + Send + 'static) -> Self {
+    pub fn new(future: impl Future<Output = Result<(), StopError>> + Send + 'static) -> Self {
         Self(Box::pin(future))
     }
 }
 
 impl Future for Running {
-    type Output = Result<(), Stop>;
+    type Output = Result<(), StopError>;
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.as_mut().poll(context)
@@ -144,7 +144,7 @@ pub trait Body<I>: Send + Sync {
 impl<I, F, Fut> Body<I> for F
 where
     F: Fn(Steps, I) -> Fut + Send + Sync,
-    Fut: Future<Output = Result<(), Stop>> + Send + 'static,
+    Fut: Future<Output = Result<(), StopError>> + Send + 'static,
 {
     fn run(&self, steps: Steps, input: I) -> Running {
         Running::new(self(steps, input))
@@ -264,16 +264,16 @@ impl Workflows {
     ///
     /// # Errors
     ///
-    /// [`Doubled`] where there is a workflow of its name already: which of
+    /// [`DoubledWorkflow`] where there is a workflow of its name already: which of
     /// the two an instance is of could not be told.
-    pub fn with<I, B>(self, workflow: Workflow<I, B>) -> Result<Self, Doubled>
+    pub fn with<I, B>(self, workflow: Workflow<I, B>) -> Result<Self, DoubledWorkflow>
     where
         I: Record + Send + 'static,
         B: Body<I> + 'static,
     {
         let name = workflow.flow.name.clone();
         if self.by_name.contains_key(&name) {
-            return Err(Doubled(name));
+            return Err(DoubledWorkflow(name));
         }
         let mut by_name = (*self.by_name).clone();
         by_name.insert(name, Arc::new(workflow));
@@ -317,9 +317,9 @@ impl Workflows {
 
 /// A workflow added to an application that has one of its name already.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Doubled(pub(crate) WorkflowName);
+pub struct DoubledWorkflow(pub(crate) WorkflowName);
 
-impl Doubled {
+impl DoubledWorkflow {
     /// The name the application has two workflows of.
     #[must_use]
     pub const fn name(&self) -> &WorkflowName {
@@ -333,15 +333,15 @@ impl Doubled {
     }
 }
 
-impl Doubled {
+impl DoubledWorkflow {
     fn message(&self) -> Message<'_> {
         messages::doubled(self.0.as_str())
     }
 }
 
-lunarlight_said::says!(Doubled);
+lunarlight_said::says!(DoubledWorkflow);
 
-impl std::error::Error for Doubled {}
+impl std::error::Error for DoubledWorkflow {}
 
 #[cfg(test)]
 mod tests;

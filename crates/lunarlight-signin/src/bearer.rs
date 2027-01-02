@@ -23,11 +23,11 @@ use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
 use lunarlight_token::{Claims, Expect, Keys, LEEWAY, MOST_SUBJECT_BYTES};
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// The refusal of a request with no bearer credential, whose route is not
 /// known here.
-const NO_BEARER: SignInRefusal = SignInRefusal::NoBearer { needs: &[] };
+const NO_BEARER: SignInError = SignInError::NoBearer { needs: &[] };
 
 /// What setting the refusal of an issuer no token names, names.
 const ISSUER: &str = "bearer token's issuer";
@@ -75,9 +75,9 @@ impl Bearers {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `issuer` is empty or longer than
+    /// [`SignInError::Setting`] where `issuer` is empty or longer than
     /// the 128 bytes a token carries, so that none could name it.
-    pub fn issuer(self, issuer: &str) -> Result<Self, SignInRefusal> {
+    pub fn issuer(self, issuer: &str) -> Result<Self, SignInError> {
         Ok(Self {
             issuer: Some(carried(issuer, ISSUER)?),
             ..self
@@ -95,9 +95,9 @@ impl Bearers {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `audience` is empty or longer than
+    /// [`SignInError::Setting`] where `audience` is empty or longer than
     /// the 128 bytes a token carries, so that none could name it.
-    pub fn audience(self, audience: &str) -> Result<Self, SignInRefusal> {
+    pub fn audience(self, audience: &str) -> Result<Self, SignInError> {
         Ok(Self {
             audience: Some(carried(audience, AUDIENCE)?),
             ..self
@@ -117,14 +117,14 @@ impl Bearers {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoBearer`] where they carry no `Authorization`, or
-    /// credentials of another scheme, and [`SignInRefusal::Unread`] where
+    /// [`SignInError::NoBearer`] where they carry no `Authorization`, or
+    /// credentials of another scheme, and [`SignInError::Unread`] where
     /// the `Authorization` cannot be read, is there twice, or is of the
     /// `Bearer` scheme with no token.
-    pub fn presented(headers: &HeaderMap) -> Result<Secret<String>, SignInRefusal> {
+    pub fn presented(headers: &HeaderMap) -> Result<Secret<String>, SignInError> {
         let Some(authorization) = Authorization::read(&Headers::from(headers)) else {
             return Err(if headers.contains_key(AUTHORIZATION) {
-                SignInRefusal::Unread
+                SignInError::Unread
             } else {
                 NO_BEARER
             });
@@ -133,7 +133,7 @@ impl Bearers {
         // for; the `Bearer` scheme with no token in it is one unread.
         match authorization.bearer() {
             Some(token) => Ok(token.clone()),
-            None if authorization.is("Bearer") => Err(SignInRefusal::Unread),
+            None if authorization.is("Bearer") => Err(SignInError::Unread),
             None => Err(NO_BEARER),
         }
     }
@@ -143,16 +143,16 @@ impl Bearers {
     ///
     /// # Errors
     ///
-    /// As [`presented`](Self::presented) says; [`SignInRefusal::Bearer`]
+    /// As [`presented`](Self::presented) says; [`SignInError::Bearer`]
     /// where `lunarlight-token` refuses the token; and
-    /// [`SignInRefusal::Setting`] where the purpose is none a token carries
+    /// [`SignInError::Setting`] where the purpose is none a token carries
     /// or the verifier could not check with a key.
     pub async fn check<V, C>(
         &self,
         verifier: &V,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Bearer, SignInRefusal>
+    ) -> Result<Bearer, SignInError>
     where
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
@@ -171,10 +171,10 @@ impl Bearers {
             .await
         {
             Ok(claims) => Ok(Bearer { claims }),
-            Err(error) if error.reason().refused() => Err(SignInRefusal::Bearer {
+            Err(error) if error.reason().refused() => Err(SignInError::Bearer {
                 reason: error.reason(),
             }),
-            Err(_) => Err(SignInRefusal::Setting {
+            Err(_) => Err(SignInError::Setting {
                 what: "bearer token's keys",
             }),
         }
@@ -183,11 +183,11 @@ impl Bearers {
 
 /// `name`, where it is one a token carries; the refusal of the setting
 /// `what` where it is not.
-fn carried(name: &str, what: &'static str) -> Result<String, SignInRefusal> {
+fn carried(name: &str, what: &'static str) -> Result<String, SignInError> {
     if (1..=MOST_SUBJECT_BYTES).contains(&name.len()) {
         Ok(name.to_owned())
     } else {
-        Err(SignInRefusal::Setting { what })
+        Err(SignInError::Setting { what })
     }
 }
 

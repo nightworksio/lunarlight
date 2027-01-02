@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/a-client-finishes-a-message-it-gave-up-sending",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "binary": "07070707"
+      },
+      {
+        "writes": 5
+      },
+      {
+        "text": "after"
+      },
+      {
+        "writes": 4
+      },
+      {
+        "writes": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "828437fa21"
+      },
+      null,
+      {
+        "written": "3d30fd26"
+      },
+      {
+        "written": "3a818537fa213d569c555845"
+      }
+    ]
+  }
+}

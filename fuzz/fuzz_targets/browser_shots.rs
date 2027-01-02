@@ -35,11 +35,10 @@ use lunarlight_browser::{
     Protocol, Rect, Shots, Step as Prepared, is_name,
 };
 use lunarlight_clock::Timer as _;
-use lunarlight_http::HttpError;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket, WebSockets};
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 use lunarlight_textmark::mark;
 use serde_json::{Value as Json, json};
 
@@ -62,7 +61,7 @@ fn command(frame: &str) -> (u64, Json) {
 struct Heard(Arc<Mutex<VecDeque<Received>>>);
 
 impl WebSockets for Heard {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         assert_eq!(handshake.url.expose().as_str(), ENDPOINT);
         ready(()).await;
         Ok(Box::new(self.clone()))
@@ -70,21 +69,21 @@ impl WebSockets for Heard {
 }
 
 impl WebSocket for Heard {
-    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, frame: SecretText) -> Result<(), SocketError> {
         command(&frame.expose());
         ready(()).await;
         Ok(())
     }
 
-    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), SocketError> {
         panic!("a run sends text alone")
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         heard::next(&self.0).await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         ready(Ok(false)).await
     }
 
@@ -99,8 +98,8 @@ impl WebSocket for Heard {
 /// once.
 fn driven(plan: Plan, protocol: Protocol, heard: VecDeque<Received>) {
     let pages = plan.urls().len();
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Heard(Arc::new(Mutex::new(heard)));
     let shots = Shots::new(plan, protocol);
     let mut driven = Driven::new(shots, ENDPOINT, sockets, &clock, &timer);

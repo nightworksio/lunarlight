@@ -1,8 +1,9 @@
+import { run } from '../../http/src/index.ts';
 import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { Api, type Flow, ForgeError, run } from '../../forge/src/index.ts';
+import { Api, type Flow, ForgeError } from '../../forge/src/index.ts';
 import { Secret } from '../../secret/src/index.ts';
 import {
     NewHook,
@@ -162,6 +163,10 @@ describe('what a forge leaves out', () => {
         expect(lab?.items().map((hook) => [hook.url(), hook.active()])).toEqual([
             [undefined, undefined],
         ]);
+        const room = '{"id": 1, "type": "matrix"}';
+        const matrix = await answered(hooks(repository(Api.codeberg())), `[${room}]`);
+        const [inRoom] = matrix?.items() ?? [];
+        expect([inRoom?.kind(), inRoom?.matrix()]).toEqual(['matrix', undefined]);
         const config = await answered(hookConfig(repository(Api.github()), 1), '{}');
         expect([config?.url(), config?.contentType()]).toEqual([undefined, undefined]);
         expect(await answered(ownAccess(repository(Api.gitlab())), '{}')).toBe('none');

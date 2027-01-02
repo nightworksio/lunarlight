@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Collided, Unkept, Unnamed, Unread};
+use crate::{Collided, GenerateError, ScopeError, Shown, Unread};
 
 /// A file the grammar did not read is the generator's fault, never the
 /// schema's: nothing was written, and the schema is what reproduces it.
@@ -33,11 +33,33 @@ impl Explain for Collided {
     }
 }
 
+/// A shape prints whole, so a secret is kept out of one only by the types
+/// that are no shape: nothing was written, and the detail names each type.
+impl Explain for Shown {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A type that holds a secret would print it.",
+            "No file was written.",
+            "Generate classes, or ask for Python's shapes with secrets, which say what not to print.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 /// Each reason as it explains itself.
-impl Explain for Unkept {
+impl Explain for GenerateError {
     fn explain(&self, code: Code) -> Problem {
         match self {
+            Self::Unwritten(_) => Problem::new(
+                code,
+                "No types are written in this language.",
+                "No file was written.",
+                "Ask for a language the generator writes: PHP, Python, Rust or TypeScript.",
+            )
+            .with_detail(&self.to_string()),
             Self::Collided(collided) => collided.explain(code),
+            Self::Shown(shown) => shown.explain(code),
             Self::Unread(unread) => unread.explain(code),
         }
     }
@@ -45,7 +67,7 @@ impl Explain for Unkept {
 
 /// A name a scope does not take is the texts' to mend: nothing was named
 /// for the source, and the detail says which and why.
-impl Explain for Unnamed {
+impl Explain for ScopeError {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
@@ -94,6 +116,31 @@ mod tests {
     }
 
     #[test]
+    fn a_language_with_no_types_says_which_have_some() {
+        let schema = r#"{"$defs": {"a-b": {"type": "object"}, "a_b": {"type": "object"}}}"#;
+        let model = Schema::read(schema).unwrap().model().unwrap();
+        for language in Language::ALL {
+            let unkept = Generator::new(language).files(&model).unwrap_err();
+            let written = Generator::LANGUAGES.contains(&language);
+            assert_eq!(unkept.kind() == "collided", written, "{language:?}");
+            if written {
+                continue;
+            }
+            assert_eq!(unkept.kind(), "unwritten");
+            let problem = unkept.explain(UNWRITTEN);
+            assert_eq!(problem.code(), UNWRITTEN);
+            assert_eq!(problem.what(), "No types are written in this language.");
+            assert_eq!(problem.means(), "No file was written.");
+            assert_eq!(
+                problem.todo(),
+                "Ask for a language the generator writes: PHP, Python, Rust or TypeScript."
+            );
+            let said = format!("no types are written in {}", language.name());
+            assert_eq!(problem.detail(), Some(said.as_str()));
+        }
+    }
+
+    #[test]
     fn two_names_written_alike_say_which_and_how_to_part_them() {
         let schema = r#"{"$defs": {"a-b": {"type": "object"}, "a_b": {"type": "object"}}}"#;
         let model = Schema::read(schema).unwrap().model().unwrap();
@@ -109,6 +156,32 @@ mod tests {
             "Rename one of each two in the schema, or ask the generator to number them."
         );
         assert_eq!(problem.detail(), Some("`AB` names both `a-b` and `a_b`"));
+    }
+
+    #[test]
+    fn a_shape_that_would_print_a_secret_says_which_and_what_to_do() {
+        let schema = r#"{"$defs": {"Key": {"type": "string", "x-secret": true}}}"#;
+        let limits = lunarlight_schema::Limits::new();
+        let model = Schema::read_marking("", &[("", schema)], limits, "x-secret")
+            .unwrap()
+            .model()
+            .unwrap();
+        let unkept = Generator::new(Language::Php)
+            .shapes()
+            .files(&model)
+            .unwrap_err();
+        let problem = unkept.explain(UNWRITTEN);
+        assert_eq!(problem.code(), UNWRITTEN);
+        assert_eq!(problem.what(), "A type that holds a secret would print it.");
+        assert_eq!(problem.means(), "No file was written.");
+        assert_eq!(
+            problem.todo(),
+            "Generate classes, or ask for Python's shapes with secrets, which say what not to print."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("`Key` would print a secret as a shape")
+        );
     }
 
     #[test]

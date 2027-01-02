@@ -12,6 +12,7 @@ namespace Lunarlight\Secret {
     use DateTimeImmutable;
     use DateTimeInterface;
     use JsonSerializable;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -69,7 +70,7 @@ namespace Lunarlight\Secret {
      * fault is at. It holds nothing of the text, which may be a URL with a credential in it. Only
      * the extension makes one.
      */
-    final class BoundError extends RuntimeException
+    final class BoundError extends RuntimeException implements Refusal
     {
         /** Where the host stands in the list, the first being 1. */
         public readonly int $place;
@@ -246,6 +247,10 @@ namespace Lunarlight\Secret {
      * show its redaction, `[REDACTED]` or `[REDACTED:NAME]`; it cannot be serialised, and its value
      * leaves only through {@see Secret::expose()}. Bound to hosts, it holds a request it is
      * written into to them.
+     *
+     * Two secrets are never `==`, whatever they hold: a secret is equal to itself alone. Whether two
+     * hold the same is asked of {@see Secret::sameAs()}, and a presented value of
+     * {@see Secret::matches()}.
      */
     final class Secret implements JsonSerializable, Stringable
     {
@@ -484,8 +489,8 @@ namespace Lunarlight\Secret {
         }
 
         /**
-         * `text` with each of `secrets` in it replaced by what `marker` answers for it, the
-         * longest value first.
+         * `text` with each of `secrets` in it replaced by what `marker` answers for it. Values
+         * that overlap are one run with one stand-in, that of the longest.
          *
          * @param list<Secret> $secrets
          * @param callable(Secret): string $marker
@@ -520,12 +525,16 @@ namespace Lunarlight\Secret {
         public const string REDACTED = '[REDACTED]';
 
         /** The one rule a JWT is told by, which PCRE, JavaScript and Rust read alike. */
-        public const string JWT = '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})'
+        public const string JWT = '(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])'
+            . '(?:[A-Za-z0-9]*[_-]){0,3}?'
             . '(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
             . '|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))';
 
         /** What is shown in place of a value. */
         public readonly string $marker;
+
+        /** Whether what only may be a credential is withheld too, as {@see self::strict()} says. */
+        public readonly bool $isStrict;
 
         /** The rules, showing `[REDACTED]` in place of a value. */
         public static function standard(): self
@@ -534,6 +543,15 @@ namespace Lunarlight\Secret {
 
         /** The rules, showing `marker` in place of a value; null where it is blank. */
         public static function marking(string $marker): ?self
+        {
+        }
+
+        /**
+         * The same, withholding what only may be a credential too: a run of 20 letters and digits or
+         * more that holds both, and what follows a path segment with a word for a credential
+         * anywhere in it. What the rules withhold without it, they withhold with it.
+         */
+        public function strict(): self
         {
         }
 

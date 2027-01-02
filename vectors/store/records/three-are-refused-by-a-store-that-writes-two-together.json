@@ -1,0 +1,46 @@
+{
+  "component": "store",
+  "case": "records/three-are-refused-by-a-store-that-writes-two-together",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "value": "a"
+      }
+    ],
+    "together": 2,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "keep": "one"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "leave"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": "leave"
+      }
+    ],
+    "raced": []
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

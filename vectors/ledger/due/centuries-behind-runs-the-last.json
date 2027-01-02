@@ -1,0 +1,13 @@
+{
+  "component": "ledger",
+  "case": "due/centuries-behind-runs-the-last",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "UTC",
+    "ran_to": -62135596800000,
+    "now": "2026-01-01T00:10:05Z"
+  },
+  "expect": {
+    "ok": "2026-01-01T00:10:00Z"
+  }
+}

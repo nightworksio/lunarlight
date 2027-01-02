@@ -301,24 +301,24 @@ impl Toml {
         self.changed(|file| file.comment(&path.all(), comment))
     }
 
-    /// Splices the table at `from_path` of `from` in at `path`, as `from`
+    /// Splices the table at `fromPath` of `from` in at `path`, as `from`
     /// writes it, its comments among it. `from` may be this file.
     ///
     /// # Errors
     ///
-    /// As `put()`, and a `TomlError` of `no_path` or `mismatch` where
-    /// `from_path` names no table of `from`.
-    #[php(sensitive(path, from_path))]
+    /// As `put()`, and a `TomlError` of `no_source` or
+    /// `source_mismatch` where `fromPath` names no table of `from`.
+    #[php(sensitive(path, fromPath))]
     pub fn splice(
         &self,
         path: Steps<'_>,
         from: &Toml,
-        from_path: Steps<'_>,
+        fromPath: Steps<'_>,
     ) -> Result<(), PhpException> {
         // It is read whole before this file is changed, as it may be this
         // file.
         let from = from.looked(lunarlight_toml::Toml::clone)?;
-        self.changed(|file| file.splice(&path.all(), &from, &from_path.all()))
+        self.changed(|file| file.splice(&path.all(), &from, &fromPath.all()))
     }
 }
 
@@ -327,12 +327,13 @@ impl Toml {
     ///
     /// # Errors
     ///
-    /// An `Error` where the file is being changed, which it never is when
-    /// PHP asks: a change runs no PHP. It is made before it is known to be
-    /// needed, as a closure for it would be code no call runs.
+    /// An `Error` where the file is being changed, which it never is when PHP
+    /// asks: a change runs no PHP.
     fn looked<T>(&self, look: impl FnOnce(&lunarlight_toml::Toml) -> T) -> Result<T, PhpException> {
-        let busy = failure::failed("the file is not read", "it is being changed");
-        let file = self.0.try_borrow().or(Err(busy))?;
+        let file = self.0.try_borrow().ok();
+        let file = file
+            .ok_or(("the file is not read", "it is being changed"))
+            .map_err(failure::unmet)?;
         Ok(look(&file))
     }
 
@@ -346,8 +347,10 @@ impl Toml {
         &self,
         change: impl FnOnce(&mut lunarlight_toml::Toml) -> Result<(), Error>,
     ) -> Result<(), PhpException> {
-        let busy = failure::failed("the file is not changed", "it is being read");
-        let mut file = self.0.try_borrow_mut().or(Err(busy))?;
+        let file = self.0.try_borrow_mut().ok();
+        let mut file = file
+            .ok_or(("the file is not changed", "it is being read"))
+            .map_err(failure::unmet)?;
         change(&mut file).map_err(TomlError::thrown)
     }
 }

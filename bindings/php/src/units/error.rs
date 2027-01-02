@@ -11,46 +11,34 @@ use crate::enumeration;
 use crate::failure;
 use crate::thrown::{Made, thrown_by_factories};
 
-/// Why a text is not a size, by the name it has in every language. An
-/// object PHP makes with no constructor holds the first, which PHP never
-/// makes of a final class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The text holds nothing but white space.
-    #[default]
-    Empty,
-    /// The text is longer than any size is written in, and was not read.
-    TooLong,
-    /// The number is not digits with at most one point between two of
-    /// them.
-    Number,
-    /// The number has more digits after its point than any unit tells
-    /// apart by a byte.
-    Places,
-    /// A count of bytes has a fraction: a byte is not split.
-    PartialByte,
-    /// The unit is none this reads.
-    Unit,
-    /// The unit is not written as its symbol, and could mean thousands,
-    /// 1024s or bits.
-    Ambiguous,
-    /// The size is more bytes than a signed count of 64 bits holds.
-    TooLarge,
-}
+enumeration::enumeration!(
+    /// Why a text is not a size, by the name it has in every language. An
+    /// object PHP makes with no constructor holds the first, which PHP never
+    /// makes of a final class of an extension.
+    Reason = "Lunarlight\\Units\\Reason", default Empty, [
+        /// The text holds nothing but white space.
+        Empty = "Empty": "empty",
+        /// The text is longer than any size is written in, and was not read.
+        TooLong = "TooLong": "too_long",
+        /// The number is not digits with at most one point between two of
+        /// them.
+        Number = "Number": "number",
+        /// The number has more digits after its point than any unit tells
+        /// apart by a byte.
+        Places = "Places": "places",
+        /// A count of bytes has a fraction: a byte is not split.
+        PartialByte = "PartialByte": "partial_byte",
+        /// The unit is none this reads.
+        Unit = "Unit": "unit",
+        /// The unit is not written as its symbol, and could mean thousands,
+        /// 1024s or bits.
+        Ambiguous = "Ambiguous": "ambiguous",
+        /// The size is more bytes than a signed count of 64 bits holds.
+        TooLarge = "TooLarge": "too_large",
+    ]
+);
 
 impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 8] = [
-        Self::Empty,
-        Self::TooLong,
-        Self::Number,
-        Self::Places,
-        Self::PartialByte,
-        Self::Unit,
-        Self::Ambiguous,
-        Self::TooLarge,
-    ];
-
     /// The crate's error this case is, naming no unit it meant.
     pub(crate) const fn read(self) -> units::Error {
         match self {
@@ -64,31 +52,16 @@ impl Reason {
             Self::TooLarge => units::Error::TooLarge,
         }
     }
-
-    /// The case of the crate's error, by its kind, or none where the crate
-    /// refuses for a reason PHP has no case for yet.
-    fn of(error: units::Error) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.read().kind() == error.kind())
-    }
 }
-
-enumeration::enumeration!(Reason, "Lunarlight\\Units\\Reason", [
-    Empty = "Empty": "empty",
-    TooLong = "TooLong": "too_long",
-    Number = "Number": "number",
-    Places = "Places": "places",
-    PartialByte = "PartialByte": "partial_byte",
-    Unit = "Unit": "unit",
-    Ambiguous = "Ambiguous": "ambiguous",
-    TooLarge = "TooLarge": "too_large",
-]);
 
 /// Why a text is not a size: the kind of fault, and the unit a slip of one
 /// most likely meant. It holds nothing of the text, so it may be printed
 /// wherever the text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Units\\UnitsError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -123,7 +96,7 @@ impl UnitsError {
     /// What is wrong, in `snake_case`: the name of the reason, the same in
     /// every language.
     pub fn kind(&self) -> &'static str {
-        self.reason.read().kind()
+        self.reason.into()
     }
 
     /// What follows the words of `Reason::Unit` where it names the symbol
@@ -134,67 +107,55 @@ impl UnitsError {
 }
 
 impl UnitsError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: units::Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let meant = match error {
             units::Error::Unit { meant: Some(meant) } => Unit::named(meant),
             _ => None,
         };
-        let made = Reason::of(error).map(|reason| {
+        let made = Reason::try_from(unknown).ok().map(|reason| {
             let fields = Self { reason, meant };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
-/// Why a text is not a length of time or a rate, by the name it has in
-/// every language. An object PHP makes with no constructor holds the
-/// first, which PHP never makes of a final class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TimeReason {
-    /// The text holds nothing but white space.
-    #[default]
-    Empty,
-    /// The text is longer than any length of time or rate is written in,
-    /// and was not read.
-    TooLong,
-    /// The number is not decimal digits alone.
-    Number,
-    /// The unit is none this reads, or there is none.
-    Unit,
-    /// The unit is a symbol written in another case, which could mean
-    /// another length: `M` is a month to some programs.
-    Ambiguous,
-    /// The length of time is more milliseconds than every language holds
-    /// as a whole number.
-    TooLarge,
-    /// The text is no rate: a count, a slash and a unit.
-    Rate,
-    /// The rate counts none in its time.
-    Zero,
-    /// The rate counts more than a count of 32 bits holds.
-    TooMany,
-}
+enumeration::enumeration!(
+    /// Why a text is not a length of time or a rate, by the name it has in
+    /// every language. An object PHP makes with no constructor holds the
+    /// first, which PHP never makes of a final class of an extension.
+    TimeReason = "Lunarlight\\Units\\TimeReason", default Empty, [
+        /// The text holds nothing but white space.
+        Empty = "Empty": "empty",
+        /// The text is longer than any length of time or rate is written in,
+        /// and was not read.
+        TooLong = "TooLong": "too_long",
+        /// The number is not decimal digits alone.
+        Number = "Number": "number",
+        /// The unit is none this reads, or there is none.
+        Unit = "Unit": "unit",
+        /// The unit is a symbol written in another case, which could mean
+        /// another length: `M` is a month to some programs.
+        Ambiguous = "Ambiguous": "ambiguous",
+        /// The length of time is more milliseconds than every language holds
+        /// as a whole number.
+        TooLarge = "TooLarge": "too_large",
+        /// The text is no rate: a count, a slash and a unit.
+        Rate = "Rate": "rate",
+        /// The rate counts none in its time.
+        Zero = "Zero": "zero",
+        /// The rate counts more than a count of 32 bits holds.
+        TooMany = "TooMany": "too_many",
+    ]
+);
 
 impl TimeReason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 9] = [
-        Self::Empty,
-        Self::TooLong,
-        Self::Number,
-        Self::Unit,
-        Self::Ambiguous,
-        Self::TooLarge,
-        Self::Rate,
-        Self::Zero,
-        Self::TooMany,
-    ];
-
     /// The crate's error this case is, naming no unit it meant.
     pub(crate) const fn read(self) -> time::Error {
         match self {
@@ -209,32 +170,16 @@ impl TimeReason {
             Self::TooMany => time::Error::TooMany,
         }
     }
-
-    /// The case of the crate's error, by its kind, or none where the crate
-    /// refuses for a reason PHP has no case for yet.
-    fn of(error: time::Error) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.read().kind() == error.kind())
-    }
 }
-
-enumeration::enumeration!(TimeReason, "Lunarlight\\Units\\TimeReason", [
-    Empty = "Empty": "empty",
-    TooLong = "TooLong": "too_long",
-    Number = "Number": "number",
-    Unit = "Unit": "unit",
-    Ambiguous = "Ambiguous": "ambiguous",
-    TooLarge = "TooLarge": "too_large",
-    Rate = "Rate": "rate",
-    Zero = "Zero": "zero",
-    TooMany = "TooMany": "too_many",
-]);
 
 /// Why a text is not a length of time or a rate: the kind of fault, and
 /// the unit a slip of one most likely meant. It holds nothing of the text,
 /// so it may be printed wherever the text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Units\\TimeError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -269,25 +214,26 @@ impl TimeError {
     /// What is wrong, in `snake_case`: the name of the reason, the same in
     /// every language.
     pub fn kind(&self) -> &'static str {
-        self.reason.read().kind()
+        self.reason.into()
     }
 }
 
 impl TimeError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: time::Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let meant = match error {
             time::Error::Unit { meant: Some(meant) } => TimeUnit::named(meant),
             _ => None,
         };
-        let made = TimeReason::of(error).map(|reason| {
+        let made = TimeReason::try_from(unknown).ok().map(|reason| {
             let fields = Self { reason, meant };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

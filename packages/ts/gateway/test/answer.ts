@@ -38,6 +38,7 @@ const SETTINGS = [
     'backoff',
     'hello_ms',
     'renew_before_ms',
+    'lasts_at_most_ms',
     'limits',
     'intents',
     'os',
@@ -130,7 +131,7 @@ function lost(cause: Lost, wait: number): Record<string, unknown> {
         case 'closed':
             return { ...shown, code: cause.code ?? null };
         case 'unaddressed':
-            return { ...shown, status: cause.status, said: cause.said ?? null };
+            return { ...shown, status: cause.status, said: cause.answered ?? null };
         case 'unanswered':
             return { ...shown, unanswered: cause.unanswered };
         default:
@@ -145,7 +146,7 @@ function stopped(error: GatewayError): unknown {
             kind: error.kind,
             ...(error.closeCode === undefined ? {} : { code: error.closeCode }),
             ...(error.status === undefined ? {} : { status: error.status }),
-            ...(error.said === undefined ? {} : { said: error.said }),
+            ...(error.answered === undefined ? {} : { said: error.answered }),
         },
     };
 }
@@ -305,6 +306,9 @@ function slackSession(
     }
     if (settings['renew_before_ms'] !== undefined) {
         chosen = chosen.renewBefore(number(settings['renew_before_ms']));
+    }
+    if (settings['lasts_at_most_ms'] !== undefined) {
+        chosen = chosen.lastsAtMost(number(settings['lasts_at_most_ms']));
     }
     if (settings['api'] !== undefined) {
         chosen = chosen.api(text(settings['api']));

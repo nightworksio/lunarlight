@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-its-key-redacted-again-is-the-same",
+  "input": {
+    "text": "token: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {}
+    }
+  }
+}

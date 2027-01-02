@@ -6,25 +6,22 @@ use std::future::{Future, ready};
 use std::time::SystemTime;
 
 use lunarlight_files::{
-    Below, Cursor, DynStaged, FilesError, FilesErrorKind, Kept, Place, Staged, StagedFiles, Walk,
+    Below, DynStaged, EntryKind, FilesError, FilesErrorKind, Kept, Place, Staged, StagedFiles,
 };
 
 use crate::hidden::{unhidden, writer_of};
-use crate::{Directory, failed, platform};
+use crate::{StdFiles, failed, platform};
 
 /// How many levels below the root a sweep looks: past any tree a program
 /// keeps, and a bound all the same.
-const DEPTH: usize = 256;
+const MOST_DEPTH: usize = 256;
 
-/// How many files one look of a sweep names.
-const PAGE: usize = 10_000;
-
-/// A file being written below a [`Directory`], which
-/// [`Directory::stage_blocking`] made: under a hidden name beside its place,
+/// A file being written below a [`StdFiles`], which
+/// [`StdFiles::stage_blocking`] made: under a hidden name beside its place,
 /// held open, until it lands.
 ///
 /// Let go of before it landed, it is taken away at once. A process that dies
-/// leaves it, and [`Directory::sweep_blocking`] takes it away.
+/// leaves it, and [`StdFiles::sweep_blocking`] takes it away.
 pub struct StagedFile {
     path: Below,
     /// The file, until it landed or was given up on.
@@ -120,10 +117,61 @@ impl Staged for StagedFile {
     }
 }
 
-impl Directory {
+/// Whether a file was `removed`. One that a power cut brings back is there for
+/// the next sweep, so whether the removal reached the disk is nobody's concern.
+fn flushed_or_not(removed: Result<bool, FilesError>) -> Result<bool, FilesError> {
+    match removed {
+        Err(error) if error.reason() == FilesErrorKind::Unflushed => Ok(true),
+        removed => removed,
+    }
+}
+
+impl StdFiles {
     /// Whether a sweep takes away a file called `name`, once it is old.
     fn sweeps(&self, name: &str) -> bool {
         writer_of(name).is_some_and(|by| self.every || self.writer.as_deref() == Some(by))
+    }
+
+    /// What stands below the root under a hidden name this directory's sweep
+    /// takes away: each file, and each directory an archive is unpacked aside
+    /// in. No hidden directory is gone into, as all it holds is its own.
+    fn left(&self) -> Result<Vec<(Below, EntryKind)>, FilesError> {
+        let mut left = Vec::new();
+        let mut places: Vec<Option<Below>> = vec![None];
+        while let Some(place) = places.pop() {
+            let listed = self.list_blocking(Place::from(place.as_ref()), usize::MAX)?;
+            for entry in listed.unwrap_or_default() {
+                let at = place.as_ref().map_or_else(
+                    || entry.name().to_owned(),
+                    |place| format!("{place}/{}", entry.name()),
+                );
+                // No path reaches a name that is no text, or that is none of a
+                // path's.
+                let Some(path) = Below::new(&at).ok().filter(|_| entry.is_text()) else {
+                    continue;
+                };
+                match entry.kind() {
+                    kind @ (EntryKind::File | EntryKind::Directory)
+                        if writer_of(entry.name()).is_some() =>
+                    {
+                        if self.sweeps(entry.name()) {
+                            left.push((path, kind));
+                        }
+                    }
+                    EntryKind::Directory if path.segments().len() > MOST_DEPTH => {
+                        return Err(FilesError::too_deep(&path, MOST_DEPTH));
+                    }
+                    EntryKind::Directory => places.push(Some(path)),
+                    _ => {}
+                }
+            }
+        }
+        Ok(left)
+    }
+
+    /// Takes away the file at `path`, and answers whether one was there.
+    fn swept(&self, path: &Below) -> Result<bool, FilesError> {
+        flushed_or_not(self.remove_blocking(path))
     }
 
     /// What [`StagedFiles::stage`] does, on this thread.
@@ -142,15 +190,16 @@ impl Directory {
     /// What [`StagedFiles::sweep`] does, on this thread: every file below the
     /// root is looked at by its name, and one of a hidden name this
     /// directory's writer gives is taken away where it was last written before
-    /// `before`: the writer [`writing_as`](Self::writing_as) names, or any,
+    /// `before`, as is the directory an archive was unpacked aside in where the
+    /// newest in it was: the writer [`writing_as`](Self::writing_as) names, or any,
     /// with [`sweeping_every_writer`](Self::sweeping_every_writer).
     ///
     /// # Errors
     ///
     /// [`FilesErrorKind::Unsupported`] where neither was said, with nothing
-    /// looked at; and as [`Files::walk`](lunarlight_files::Files::walk) is
-    /// refused, one of a directory that lies more than 256 levels down among
-    /// them.
+    /// looked at; [`FilesErrorKind::TooDeep`] for a directory that lies more
+    /// than 256 levels down; and as
+    /// [`Files::list`](lunarlight_files::Files::list) is refused.
     pub fn sweep_blocking(&self, before: SystemTime, most: usize) -> Result<usize, FilesError> {
         if self.writer.is_none() && !self.every {
             return Err(FilesError::at(
@@ -159,28 +208,18 @@ impl Directory {
                 "nothing says which of the hidden files are this program's",
             ));
         }
-        let walk = Walk::deep()
-            .within_depth(DEPTH)
-            .at_most(usize::MAX)
-            .by(PAGE);
-        let mut left = Vec::new();
-        let mut after = Some(Cursor::start());
-        while let Some(cursor) = after.take() {
-            let page = self.walk_blocking(Place::Root, walk, &cursor)?;
-            let Some((found, next)) = page.map(lunarlight_files::Walked::into_parts) else {
-                break;
-            };
-            let found = found.into_iter().map(lunarlight_files::Found::into_path);
-            left.extend(found.filter(|path| self.sweeps(path.name())));
-            after = next;
-        }
         let mut swept = 0_usize;
-        for path in left {
+        for (path, kind) in self.left()? {
             if swept >= most {
                 break;
             }
-            let written = self.modified_blocking(&path)?;
-            if written.is_some_and(|at| at < before) && self.remove_blocking(&path)? {
+            let gone = if kind == EntryKind::Directory {
+                platform::aside::take_old(self, &path, before)?
+            } else {
+                let written = self.modified_blocking(&path)?;
+                written.is_some_and(|at| at < before) && self.swept(&path)?
+            };
+            if gone {
                 swept = swept.saturating_add(1);
             }
         }
@@ -188,7 +227,7 @@ impl Directory {
     }
 }
 
-impl StagedFiles for Directory {
+impl StagedFiles for StdFiles {
     fn stage(
         &self,
         path: &Below,

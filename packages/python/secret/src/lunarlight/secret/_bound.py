@@ -15,13 +15,12 @@ every language takes and refuses the same entries.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import NoReturn, final
+from typing import Any, NoReturn, final
 
-import lunarlight_native
-from lunarlight_native import Failed, Failure, Refusal, shown, whole
+from lunarlight_native import Failed, Refusal, Refusing, shown, whole
 from lunarlight_native import _native as native
 
 from . import _messages as messages
@@ -62,10 +61,8 @@ class BoundError(Refusal, ValueError):
     message says the entry, which may be a URL that carries a
     credential."""
 
-    kind = "not_a_host"
-
     def __init__(self, place: int, reason: HostFault, at: int, message: str) -> None:
-        super().__init__(message)
+        super().__init__("not_a_host", message)
         self.place = place
         self.reason = reason
         self.at = at
@@ -106,6 +103,13 @@ class Misdirected:
     is matched in, or ``None`` where the URL has none that can be read:
     what stands in a host's place there is not shown."""
 
+    @classmethod
+    def read(cls, detail: Mapping[str, Any]) -> Misdirected:
+        """The refusal ``detail`` says, as the engine writes one where it is
+        lent a secret for a connection: for the kit's packages, which hand it
+        on beside their own refusal."""
+        return cls(MisdirectedKind(detail["reason"]), detail["secret"], detail["host"])
+
     @property
     def kind(self) -> str:
         """The reason's name, the same in every language."""
@@ -114,12 +118,13 @@ class Misdirected:
     def __str__(self) -> str:
         """The refusal in the words of the crate's catalog, with the name of
         the secret where it has one."""
-        if self.reason is MisdirectedKind.HOSTLESS:
-            said = messages.misdirected_hostless()
-        elif self.reason is MisdirectedKind.UNLISTED:
-            said = messages.misdirected_unlisted(str(self.host))
-        else:
-            said = messages.misdirected_plain(str(self.host))
+        match self.reason:
+            case MisdirectedKind.HOSTLESS:
+                said = messages.misdirected_hostless()
+            case MisdirectedKind.UNLISTED:
+                said = messages.misdirected_unlisted(str(self.host))
+            case MisdirectedKind.PLAIN:
+                said = messages.misdirected_plain(str(self.host))
         return said if self.secret is None else messages.misdirected_named(said, self.secret)
 
 
@@ -160,10 +165,8 @@ class Bound:
         for entry in written:
             if not isinstance(entry, str):
                 raise TypeError("a host a secret is bound to is a str")
-        try:
+        with Refusing({"not_a_host": _refused}):
             read = native.secret_hosts([whole(entry) for entry in written])
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {"not_a_host": _refused}) from None
         object.__setattr__(self, "_hosts", tuple(read))
         object.__setattr__(self, "_plain", False)
 
@@ -220,7 +223,7 @@ class Bound:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Bound):
             return NotImplemented
-        return self._hosts == other._hosts and self._plain == other._plain
+        return (self._hosts, self._plain) == (other._hosts, other._plain)
 
     def __hash__(self) -> int:
         return hash((self._hosts, self._plain))
@@ -235,7 +238,8 @@ def misdirected(bound: Bound, name: str | None, host: str | None, secure: bool) 
     to ``host``, or ``None`` where it may: the one judgement every check of
     a bound secret makes. The host is read first, so a request over plain
     ``http`` to a host that is not listed is refused for the host."""
-    read = None if host is None else native.secret_host(whole(host))
+    with Refusing({}):
+        read = None if host is None else native.secret_host(whole(host))
     if read is None:
         return Misdirected(MisdirectedKind.HOSTLESS, name, None)
     if read not in bound.hosts:

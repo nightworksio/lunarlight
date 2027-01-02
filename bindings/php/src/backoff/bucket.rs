@@ -7,7 +7,7 @@ use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
 use super::kept::{self, Members};
-use super::{MOST, UNREADABLE, count, millis, ms};
+use super::{MOST_MILLISECONDS, UNREADABLE, count, millis, ms};
 use crate::entries::{json_serializable, unexpected_value_exception};
 use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::time;
@@ -120,8 +120,46 @@ impl Taken {
     }
 }
 
+/// The turn a `Bucket` gave a request, with the bucket after it.
+#[php_class]
+#[php(name = "Lunarlight\\Backoff\\Turn")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+#[php(no_constructor, modifier = made_by_factories)]
+pub struct Turn {
+    wait: i64,
+    bucket: lunarlight_backoff::Bucket,
+}
+
+/// A turn of no wait from a full bucket: what an object PHP makes with no
+/// constructor holds, which PHP never makes of a final class of an
+/// extension.
+impl Default for Turn {
+    fn default() -> Self {
+        Self {
+            wait: 0,
+            bucket: lunarlight_backoff::Bucket::FULL,
+        }
+    }
+}
+
+#[php_impl]
+impl Turn {
+    /// How long the request waits for its turn, in milliseconds: none
+    /// where the bucket held it.
+    #[php(getter)]
+    pub fn get_wait(&self) -> i64 {
+        self.wait
+    }
+
+    /// The bucket after it, to be kept.
+    #[php(getter)]
+    pub fn get_bucket(&self) -> Bucket {
+        Bucket(self.bucket)
+    }
+}
+
 /// The member of a kept bucket: the instant it is full again.
-const KEPT: Members = Members(&[("full_at_ms", MOST, false)]);
+const KEPT: Members = Members(&[("full_at_ms", MOST_MILLISECONDS, false)]);
 
 /// A token bucket kept as one instant: when it is full again.
 ///
@@ -241,6 +279,25 @@ impl Bucket {
         })
     }
 
+    /// Takes the next turn from it at the time `clock` tells, as `rate`
+    /// says, whether it holds a request or not, with the bucket after it.
+    /// It never refuses: the turn waits until the bucket holds it, none
+    /// where it does, so a sender that sends every request it is handed,
+    /// each at its turn, takes them this way, in the order they came. A
+    /// rate that paces nothing waits none and changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where `clock` is neither a `Lunarlight\Clock\Clock`
+    /// nor a PSR-20 `ClockInterface` or its `now()` answers no date; and
+    /// what its `now()` throws, as it is.
+    pub fn turn(&self, rate: &Rate, clock: Option<&Zval>) -> Result<Turn, PhpException> {
+        let now = time::told(clock)?;
+        let mut bucket = self.0;
+        let wait = ms(bucket.turn(rate.0, now));
+        Ok(Turn { wait, bucket })
+    }
+
     /// The bucket with `cost` requests given back, as `rate` counts them:
     /// requests it let through that were never served, because a limit
     /// after it refused them. Never fuller than full.
@@ -259,6 +316,10 @@ impl Bucket {
 /// instant out of the range a bucket holds. Its kind is `unreadable` in
 /// every language.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Backoff\\UnreadableBucket")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

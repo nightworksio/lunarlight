@@ -49,6 +49,10 @@ OWN = {"generator", "vectors"}
 # What Gradle writes beside each file, and what Central asks of them.
 SUMS = {"md5": True, "sha1": True, "sha256": False, "sha512": False}
 KINDS = (".pom", ".module", ".jar", "-sources.jar", "-javadoc.jar")
+# What has no classes, and so a POM and Gradle's module alone: the platform,
+# which holds every package to one version.
+PLATFORMS = {"lunarlight-platform"}
+DESCRIBED = (".pom", ".module")
 POM = {"m": "http://maven.apache.org/POM/4.0.0"}
 ASKED = ("name", "description", "url", "licenses/license/name", "licenses/license/url", "developers/developer/name",
          "developers/developer/url", "scm/connection", "scm/developerConnection", "scm/url")
@@ -77,7 +81,8 @@ def place(artifact: str, at: str) -> pathlib.PurePosixPath:
 
 def files(artifact: str, at: str) -> list[str]:
     """Each file of an artifact that is signed, from the top of a repository."""
-    return [str(place(artifact, at) / f"{artifact}-{at}{kind}") for kind in KINDS]
+    kinds = DESCRIBED if artifact in PLATFORMS else KINDS
+    return [str(place(artifact, at) / f"{artifact}-{at}{kind}") for kind in kinds]
 
 
 def described(pom: bytes, artifact: str, at: str, published: list[str]) -> list[str]:
@@ -187,6 +192,25 @@ def asked(method: str, address: str, headers: dict[str, str], body: bytes | None
         return refusal.code, refusal.read()
 
 
+# What the Portal's refusal of a month's limit would name; Sonatype documents
+# the limits and not the words.
+LIMITED = re.compile(r"limit|quota|threshold|grace period", re.I)
+
+
+def refused(at: str, why: str, status: int = 0) -> ValueError:
+    """A bundle the Portal did not take, and how to go on: the bundle is
+    published whole or not at all, and last, so nothing else waits for it."""
+    limited = status in (402, 429) or LIMITED.search(why) is not None
+    said = ("Maven Central's monthly publishing limit is met, by what it says: "
+            "https://central.sonatype.com shows the usage, under Publishing, Usage Center" if limited
+            else "Maven Central did not take the packages")
+    return ValueError(
+        f"{said}\n{why}\nNothing of {at} is on Maven Central, and every other registry keeps what it took. To go on "
+        f"for Maven alone, press \"Re-run failed jobs\" on this run, or, once it is thirty days old, start "
+        f"release.yml at v{at} with `tag` v{at} and `registries` maven"
+        + (", when the month is over or Sonatype raised the limit" if limited else ""))
+
+
 def deployed(deployment: str, authorized: dict[str, str], ask: Callable) -> dict | None:
     """What the Portal says of `deployment`, or None where it is to be asked
     again; what it will not answer later either raises."""
@@ -215,7 +239,8 @@ def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Cal
     status, answer = ask("POST", f"{PORTAL}/upload?{query}",
                          {**authorized, "Content-Type": f"multipart/form-data; boundary={mark}"}, form)
     if status != 201:
-        raise ValueError(f"the Portal answered {status} to the bundle: {answer.decode(errors='replace')[:2000]}")
+        raise refused(at, f"the Portal answered {status} to the bundle: {answer.decode(errors='replace')[:2000]}",
+                      status)
     deployment = answer.decode().strip()
     print(f"maven: the Portal holds the bundle as deployment {deployment}", flush=True)
     until, state = clock() + PATIENCE, "PENDING"
@@ -227,7 +252,8 @@ def upload(bundle: bytes, at: str, token: str, ask: Callable = asked, clock: Cal
             state = said["deploymentState"]
             print(f"maven: {state}", flush=True)
         if state == "FAILED":
-            raise ValueError(f"the Portal refused deployment {deployment}: {json.dumps(said.get('errors'), indent=2)}")
+            raise refused(at, f"the Portal refused deployment {deployment}: "
+                              f"{json.dumps(said.get('errors'), indent=2)}")
         if state == "PUBLISHED":
             return f"{at} is published"
     if state == "PUBLISHING":
@@ -244,6 +270,18 @@ def there(at: str, published: list[str], ask: Callable = asked) -> bool:
     if status not in (200, 404):
         raise ValueError(f"Maven Central answered {status} when asked for {published[0]} {at}")
     return status == 200
+
+
+def others(at: str, published: list[str], ask: Callable = asked) -> list[str]:
+    """Each file of the version Maven Central serves of other bytes than the
+    build's, or without the sum it serves beside every file."""
+    wrong = []
+    for path in (path for artifact in published for path in files(artifact, at)):
+        status, answer = ask("GET", f"{CENTRAL}/{path}.sha1", {})
+        own = hashlib.sha1((REPOSITORY / path).read_bytes(), usedforsecurity=False).hexdigest()
+        if status != 200 or answer.decode(errors="replace").split()[:1] != [own]:
+            wrong.append(path)
+    return wrong
 
 
 def secret(name: str) -> str:
@@ -277,6 +315,10 @@ def main(arguments: list[str]) -> int:
             case ["upload"]:
                 pair = f"{secret('MAVEN_CENTRAL_USERNAME')}:{secret('MAVEN_CENTRAL_PASSWORD')}"
                 if there(at, published):
+                    if wrong := others(at, published):
+                        raise ValueError("\n".join([
+                            f"Maven Central holds another {at} than this build's; where no run of this release "
+                            "published it, find out who did:", *wrong]))
                     print(f"maven: Maven Central holds {at} already")
                 else:
                     print(f"maven: {upload(BUNDLE.read_bytes(), at, base64.b64encode(pair.encode()).decode())}")
@@ -284,6 +326,8 @@ def main(arguments: list[str]) -> int:
                 print(__doc__, file=sys.stderr)
                 return 2
     except (OSError, ValueError) as wrong:
+        # The run's own page names the first line, and the log every one.
+        print(f"::error::maven: {str(wrong).partition(chr(10))[0]}")
         print(f"maven: {wrong}", file=sys.stderr)
         return 1
     return 0

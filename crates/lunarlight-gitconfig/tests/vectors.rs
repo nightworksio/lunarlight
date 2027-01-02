@@ -38,7 +38,9 @@
 //!   `{ "ok": <path> }`, the directory it names, or `{ "ok": null }`.
 //!
 //! An error is its kind: `too_large`, `header`, `key`, `escape` or
-//! `unclosed`, and each but `too_large` names `line` beside it.
+//! `unclosed`, with `at` and `line` beside it: the byte the reader
+//! stopped at, the `\r` of a `\r\n`, and its line, counted from 1 as git
+//! counts them; `too_large` is at the first byte past the bound.
 //!
 //! # Where the cases come from
 //!
@@ -51,7 +53,7 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_gitconfig::{Entry, GitConfig, Identity, Limits, Remote, git_dir};
-    use lunarlight_testkit::vectors::{Vector, error_on_line};
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -68,9 +70,8 @@ mod runner {
         url: Option<String>,
     }
 
-    fn entries(entries: &[Entry]) -> Json {
+    fn entries<'a>(entries: impl Iterator<Item = Entry<'a>>) -> Json {
         entries
-            .iter()
             .map(|entry| {
                 json!({
                     "section": entry.section(),
@@ -116,7 +117,9 @@ mod runner {
             .map_or_else(Limits::new, |bytes| Limits::new().bytes(bytes));
         let config = match GitConfig::read(text, limits) {
             Ok(config) => config,
-            Err(error) => return error_on_line(error.kind(), error.line()),
+            Err(error) => {
+                return json!({ "error": error.kind(), "at": error.at(), "line": error.line() });
+            }
         };
         let ok = match kind {
             "read" => entries(config.entries()),

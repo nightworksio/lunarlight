@@ -3,7 +3,7 @@
 
 use fastly::backend::BackendCreationError;
 use fastly::http::request::SendErrorCause;
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 
 /// How far a request got that failed with `cause`.
 ///
@@ -30,6 +30,16 @@ pub(crate) fn unanswered(cause: &SendErrorCause) -> UnansweredKind {
         | SendErrorCause::TlsConfigurationError => UnansweredKind::Unconnected,
         SendErrorCause::HttpResponseTimeout => UnansweredKind::TimedOut,
         _ => UnansweredKind::Broken,
+    }
+}
+
+/// Why no connection was made, where `cause` says none was. A name not
+/// looked up in time is a connection not opened in time.
+pub(crate) fn unconnected(cause: &SendErrorCause) -> UnconnectedKind {
+    match cause {
+        SendErrorCause::DnsTimeout | SendErrorCause::ConnectionTimeout => UnconnectedKind::TimedOut,
+        SendErrorCause::TlsCertificateError => UnconnectedKind::Untrusted,
+        _ => UnconnectedKind::Other,
     }
 }
 
@@ -112,6 +122,25 @@ mod tests {
             for cause in causes {
                 assert_eq!(unanswered(&cause), got, "{cause}");
             }
+        }
+    }
+
+    #[test]
+    fn a_cause_says_why_no_connection_was_made() {
+        for (cause, why) in [
+            (SendErrorCause::DnsTimeout, UnconnectedKind::TimedOut),
+            (SendErrorCause::ConnectionTimeout, UnconnectedKind::TimedOut),
+            (
+                SendErrorCause::TlsCertificateError,
+                UnconnectedKind::Untrusted,
+            ),
+            (SendErrorCause::ConnectionRefused, UnconnectedKind::Other),
+            (
+                SendErrorCause::TlsConfigurationError,
+                UnconnectedKind::Other,
+            ),
+        ] {
+            assert_eq!(unconnected(&cause), why, "{cause}");
         }
     }
 

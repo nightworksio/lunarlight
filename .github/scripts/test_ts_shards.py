@@ -1,6 +1,7 @@
 """The shards ts-shards.py cuts the TypeScript packages' source into, which
 the shards of `ts / mutants` take, over trees made for the test and over the
 packages: python3 -m unittest discover .github/scripts"""
+import io
 import itertools
 import json
 import pathlib
@@ -113,8 +114,8 @@ class Tree(unittest.TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text)
 
-    def answer(self, *argv: str) -> str:
-        return shards.answer(list(argv), self.root)
+    def answer(self, *argv: str, given: str = "") -> str:
+        return shards.answer(list(argv), self.root, io.StringIO(given))
 
     def test_the_files_are_those_the_configuration_mutates_in_the_order_of_their_paths(self):
         self.assertEqual(shards.files(self.root),
@@ -129,17 +130,17 @@ class Tree(unittest.TestCase):
 
     def test_a_shard_takes_the_ranges_on_its_own_files(self):
         ranges = "a/src/a.ts:1-2,b/src/c.ts:3-3,tools/vectors.ts:5-8,a/src/a.ts:4-4,gone/src/x.ts:1-1"
-        self.assertEqual(self.answer("ranges", "0", "3", ranges), "a/src/a.ts:1-2,a/src/a.ts:4-4")
-        self.assertEqual(self.answer("ranges", "1", "3", ranges), "b/src/c.ts:3-3")
-        self.assertEqual(self.answer("ranges", "2", "3", ranges), "tools/vectors.ts:5-8")
-        self.assertEqual(self.answer("ranges", "1", "3", ""), "")
+        self.assertEqual(self.answer("ranges", "0", "3", given=ranges), "a/src/a.ts:1-2,a/src/a.ts:4-4")
+        self.assertEqual(self.answer("ranges", "1", "3", given=ranges), "b/src/c.ts:3-3")
+        self.assertEqual(self.answer("ranges", "2", "3", given=ranges), "tools/vectors.ts:5-8")
+        self.assertEqual(self.answer("ranges", "1", "3"), "")
 
     def test_the_plan_runs_the_shards_that_hold_a_line_and_one_where_none_does(self):
         self.assertEqual(self.answer("plan", "3"), "[0,1,2]")
         self.assertEqual(self.answer("plan", "9"), "[0,1,2,3,4]")
-        self.assertEqual(self.answer("plan", "3", "tools/vectors.ts:1-1,b/src/c.ts:1-1"), "[1,2]")
-        self.assertEqual(self.answer("plan", "3", "gone/src/x.ts:1-1"), "[0]")
-        self.assertEqual(self.answer("plan", "3", ""), "[0]")
+        self.assertEqual(self.answer("plan", "3", "-", given="tools/vectors.ts:1-1,b/src/c.ts:1-1"), "[1,2]")
+        self.assertEqual(self.answer("plan", "3", "-", given="gone/src/x.ts:1-1"), "[0]")
+        self.assertEqual(self.answer("plan", "3", "-"), "[0]")
 
     def test_a_costly_package_s_files_are_dealt_over_more_shards(self):
         self.assertEqual([self.answer("files", str(shard), "3") for shard in range(3)],
@@ -169,13 +170,18 @@ class Tree(unittest.TestCase):
 
     def test_what_cannot_be_read_is_refused(self):
         for argv in [["files", "3", "3"], ["files", "0", "0"], ["files", "-1", "2"], ["files", "0", "two"],
-                     ["ranges", "0", "2", "a/src/a.ts"], ["ranges", "0", "2", "a/src/a.ts:1"],
-                     ["ranges", "0", "2", ":1-2"], ["plan"], ["plan", "2", "x", "y"], ["shards", "2"], [],
+                     ["ranges", "0", "2", "a/src/a.ts:1-2"], ["plan"], ["plan", "2", "a/src/a.ts:1-2"],
+                     ["plan", "2", "-", "-"], ["shards", "2"], [],
                      ["rates", "3", "1,2"], ["rates", "2", "1,2,3"], ["rates", "2", "1,-2"], ["rates", "2", "1,x"],
                      ["rates", "2", "1,nan"], ["rates", "2", "1,inf"], ["rates", "2", "1,"], ["rates", "0", ""]]:
             with self.subTest(argv=argv):
                 with self.assertRaises(ValueError):
                     self.answer(*argv)
+
+        for given in ["a/src/a.ts", "a/src/a.ts:1", ":1-2"]:
+            for argv in [["ranges", "0", "2"], ["plan", "2", "-"]]:
+                with self.subTest(argv=argv, given=given), self.assertRaises(ValueError):
+                    self.answer(*argv, given=given)
 
     def test_the_script_prints_the_answer_and_exits_2_on_what_it_cannot_read(self):
         run = subprocess.run([sys.executable, str(HERE / "ts-shards.py"), "plan", "0"], capture_output=True,

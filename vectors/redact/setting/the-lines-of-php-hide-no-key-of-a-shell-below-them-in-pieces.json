@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "setting/the-lines-of-php-hide-no-key-of-a-shell-below-them-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword: ",
+      "<<",
+      "<EOT\ntoken:",
+      " \"one",
+      "\nEO",
+      "T\ntwo t",
+      "hr",
+      "ee\" shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<EOT\n[REDACTED]\n[REDACTED]\n[REDACTED][REDACTED]",
+      "report": {
+        "key:password": 2,
+        "key:token": 2
+      }
+    }
+  }
+}

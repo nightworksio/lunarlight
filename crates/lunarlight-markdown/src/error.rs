@@ -18,13 +18,21 @@ pub enum Kind {
     /// that goes on to the end. [`Error::rule`] names the parser's rule.
     /// An element still open where a heading ends is refused here before
     /// the parser sees it, because the parser stops the process on that one.
+    /// Where the parser panics on a text no guard knows, on a target where
+    /// a panic unwinds, the text is refused as this at its start, with no
+    /// rule.
     Syntax,
     /// A JSX element starts on one side of a link's bracket and ends on the
     /// other, as in `[<X>a](b)</X>`. The parser stops the process on this
     /// rather than refuse it, so it is looked for before the parser runs.
     /// Beside such an element, a JSX tag whose attribute value holds a
-    /// bracket, a backtick or a brace is refused too: whether the two cross
-    /// cannot be told then without the parse that would stop the process.
+    /// bracket, a backtick or a brace is refused too, and with GitHub's
+    /// additions one whose value ends in an address with a bracket straight
+    /// after the tag: whether the two cross cannot be told then without the
+    /// parse that would stop the process. So is a document in which a link
+    /// may lead by a backtick, a brace or a `<`, in its destination, its
+    /// title or its label, where its block holds a `<`, as what those start
+    /// may hide a tag.
     /// So is an element across any `](` of an image that holds more than
     /// one, since which of them ends its description is not told either.
     Crossing,
@@ -36,6 +44,18 @@ pub enum Kind {
     /// that starts a list item where a block may be open, which is the
     /// item itself where the document has one such line.
     OpenBlock,
+    /// What may be a link whose text starts with a `^` and an image, as in
+    /// `[^![a](b)](c)`, is in an image's description, which is read as text
+    /// alone. With GitHub's additions the parser stops the process on such
+    /// a link, and whether it is one cannot be told there. Every other such
+    /// link is read.
+    UnclearLink,
+    /// Something is begun and not written whole, and the parser stops the
+    /// process on it. In MDX it is a character reference with no `;` at the
+    /// end of an attribute's value between quotes, as in `<a b="?c&d">`.
+    /// Without MDX it is the opening mark of a `CDATA` section that breaks
+    /// off, as in `<![CDA`, with no backslash before it.
+    Unfinished,
     /// A line of `=` or `-` that may underline nothing, because a
     /// definition or another such line is straight before it, is followed
     /// by lines of text that end at an underline of their own, as in
@@ -55,6 +75,18 @@ pub enum Kind {
     /// process on what it built. A blank line after the table makes it
     /// Markdown the parser reads.
     UnendedTable,
+    /// What may be the title or the label of a link or an image has a space
+    /// or a tab before one of its line ends, which the parser stops the
+    /// process on, and whether it is one cannot be told without that parse: it is
+    /// in an image's description, which is read as text alone, or after
+    /// one of two brackets that may each end it, or in square brackets
+    /// around more than 999 bytes, which are a label only without the
+    /// blank. Every other such title and label is read. With GitHub's
+    /// additions, what may be an image's title or label over more than one
+    /// line with an email address in it is refused too, as the parser stops
+    /// on that as well. [`Error::at`] is the bracket before the title or the
+    /// label, or the one that opens the label of more than 999 bytes.
+    UnclearTitle,
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
     FrontMatter,
@@ -78,14 +110,31 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The document, or the front matter, nests deeper than the caller
     /// allows.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
+    /// The document has more lines than the parser reads in time: by
+    /// default 10,240, and more where the caller allows more bytes than by
+    /// default. A line that opens more than one list item or block quote
+    /// counts once for each.
+    TooManyLines {
+        /// The most lines that are read.
+        most: usize,
+    },
+    /// A paragraph or a table of the document, or all of them together, has
+    /// more marks for its length than the parser reads in time: brackets
+    /// that open, asterisks, underscores, tildes, backticks, `<`s, line
+    /// ends, runs of what may follow an address, and the `|`s and rows of a
+    /// table. By default a paragraph of 64 KiB may have 512, and all tables
+    /// together 6,144 `|`s and rows, and more where the caller allows more
+    /// bytes than by default. An MDX document with more than 2,048
+    /// tags open at once is refused as this too.
+    TooManyMarks,
     /// A piece of a text that is never cut is longer than one part of it
     /// may be: a grapheme, a link, or a code block's fences with one
     /// grapheme between them. Cutting it would split a character or a
@@ -94,7 +143,7 @@ pub enum Kind {
     TooNarrow {
         /// The most one part may be, as the profile measures it, or nothing
         /// where the caller's own test said what fits.
-        limit: Option<usize>,
+        most: Option<usize>,
     },
 }
 
@@ -110,6 +159,9 @@ impl Kind {
             Self::OpenBlock => "open_block",
             Self::LooseUnderline => "loose_underline",
             Self::UnendedTable => "unended_table",
+            Self::UnclearTitle => "unclear_title",
+            Self::UnclearLink => "unclear_link",
+            Self::Unfinished => "unfinished",
             Self::FrontMatter => "front_matter",
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
@@ -117,6 +169,8 @@ impl Kind {
             Self::Unwritable => "unwritable",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
+            Self::TooManyLines { .. } => "too_many_lines",
+            Self::TooManyMarks => "too_many_marks",
             Self::TooNarrow { .. } => "too_narrow",
         }
     }
@@ -133,15 +187,20 @@ impl Kind {
             Self::OpenBlock => messages::kind_open_block(),
             Self::LooseUnderline => messages::kind_loose_underline(),
             Self::UnendedTable => messages::kind_unended_table(),
+            Self::UnclearTitle => messages::kind_unclear_title(),
+            Self::UnclearLink => messages::kind_unclear_link(),
+            Self::Unfinished => messages::kind_unfinished(),
             Self::FrontMatter => messages::kind_front_matter(),
             #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.message(),
             Self::NoField => messages::kind_no_field(),
             Self::Unwritable => messages::kind_unwritable(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
-            Self::TooNarrow { limit: Some(limit) } => messages::kind_too_narrow(limit),
-            Self::TooNarrow { limit: None } => messages::kind_too_narrow_unfit(),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => lunarlight_said::refused::too_deep(most).into(),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
+            Self::TooManyMarks => messages::kind_too_many_marks(),
+            Self::TooNarrow { most: Some(limit) } => messages::kind_too_narrow(limit),
+            Self::TooNarrow { most: None } => messages::kind_too_narrow_unfit(),
         }
     }
 }

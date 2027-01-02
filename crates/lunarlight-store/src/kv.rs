@@ -34,6 +34,63 @@ impl fmt::Debug for Stamped {
     }
 }
 
+/// The longest key a store writes, in bytes: the bytes of its parts and
+/// one for each part, as a store that closes each part with a byte writes it.
+///
+/// It is the one bound a program holds its keys to, whatever store it runs
+/// over: 512 fits each store of the kit, Postgres's index of a name that
+/// writes a byte three ways and `DynamoDB`'s sort key among them. A store
+/// refuses a longer key with the same words and kind on every backend, so a
+/// key that is too long is found where the program is tried, not where it
+/// first meets the strictest store. Two kinds take less, as their
+/// [`Kv::most_key`] says: a store that keeps a key over several of the store
+/// beneath, and one whose host gives a key a shorter name, as Fastly does.
+///
+/// The bound is of writing alone. A record under a longer key, written before
+/// a store was held to the bound or by another program, is read, listed and
+/// deleted as any other is: it has to be read, moved to a shorter key and
+/// deleted once, and a store that refused to would hold it for ever.
+pub const MOST_KEY_BYTES: usize = 512;
+
+/// How long `key` is, as [`MOST_KEY_BYTES`] counts it: the bytes of its parts
+/// and one for each part.
+#[must_use]
+pub fn key_bytes(key: &[String]) -> usize {
+    key.iter()
+        .map(|part| part.len().saturating_add(1))
+        .fold(0, usize::saturating_add)
+}
+
+/// `key`, held to `most` bytes as [`key_bytes`] counts them: the one check of
+/// the length of a key it writes that every store makes, with the one refusal.
+///
+/// # Errors
+///
+/// [`StoreError::refused`] where it is longer.
+pub fn key_held(key: &[String], most: usize) -> Result<(), StoreError> {
+    if key_bytes(key) > most {
+        return Err(StoreError::refused(format_args!(
+            "the key is longer than the {most} bytes the store keeps, its parts' and one for each part"
+        )));
+    }
+    Ok(())
+}
+
+/// `value`, held to `most` bytes: the one check of a value's length that
+/// every store makes, with the one refusal.
+///
+/// # Errors
+///
+/// [`StoreError::refused`] where it is longer.
+pub fn value_held(value: &[u8], most: usize) -> Result<(), StoreError> {
+    if value.len() > most {
+        return Err(StoreError::refused(format_args!(
+            "the value is larger than the {most} bytes the store keeps"
+        )));
+    }
+    Ok(())
+}
+
 /// A key and its value.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Pair {
@@ -58,7 +115,23 @@ lunarlight_port::port! {
     /// A key-value store with versioned reads and an atomic check.
     ///
     /// A key is a list of parts, and two keys are the same where their parts are:
-    /// `["a/b"]` is not `["a", "b"]`, whatever the store joins them with.
+    /// `["a/b"]` is not `["a", "b"]`, whatever the store joins them with. A key
+    /// has at least one part: one of none is refused by every store, as
+    /// [`StoreError::partless`] is, and lists nothing as a prefix.
+    ///
+    /// A key that is written is at most [`most_key`](Kv::most_key) bytes, as
+    /// [`key_bytes`] counts them, and a value at most
+    /// [`most_value`](Kv::most_value): every store refuses to write a longer one
+    /// before it asks anything of what it is kept in, through [`key_held`] and
+    /// [`value_held`]. Every store keeps a key of [`MOST_KEY_BYTES`] but one that
+    /// keeps a key over several of another's, and one whose host's names are
+    /// shorter.
+    ///
+    /// Nothing but a write is held to the bound of a key: a record under a longer
+    /// one is read, listed and deleted, and a batch that deletes it and writes it
+    /// again under a shorter key is made. Where the host itself can name no such
+    /// key, nothing is at it: a read answers none and a delete does nothing, with
+    /// the host not asked.
     ///
     /// Nothing here writes without a condition. A write that takes no account of
     /// what is there loses whatever another writer put there in between, and the
@@ -219,9 +292,10 @@ lunarlight_port::port! {
 
         /// Makes every one of `writes` or none of them, each held to the
         /// versionstamp it expects as [`set_if`](Kv::set_if) and
-        /// [`delete_if`](Kv::delete_if) hold one write. Answers the
-        /// versionstamp each set gave its key, or the write whose key was not
-        /// at what it expected, as [`Together`] says.
+        /// [`delete_if`](Kv::delete_if) hold one write, and a
+        /// [`Write::Check`] to a key it only read. Answers the versionstamp
+        /// each set gave its key, or the write whose key was not at what it
+        /// expected, as [`Together`] says.
         ///
         /// Of any number of batches that expect the same of one key, one is
         /// written. A batch of no writes is written with nothing asked of the
@@ -234,7 +308,8 @@ lunarlight_port::port! {
         ///
         /// Refused, with nothing written, where the batch holds more writes
         /// than [`together`](Kv::together) says, or a key twice, as
-        /// [`Write::checked`] tells. Otherwise as [`set_if`](Kv::set_if) is:
+        /// [`Write::checked`] tells, or a key or a value longer than the
+        /// store keeps, as [`Write::held`] does. Otherwise as [`set_if`](Kv::set_if) is:
         /// a store that became unreachable may have kept every write all the
         /// same, and reading them again tells.
         fn write_together(
@@ -243,6 +318,38 @@ lunarlight_port::port! {
         ) -> impl Future<Output = Result<Together, StoreError>> + Send => write_together_boxed {
             let none = Write::checked(&writes, 0);
             std::future::ready(none.map(|()| Together::Written(Vec::new())))
+        }
+
+        /// The longest key it keeps, as [`key_bytes`] counts it:
+        /// [`MOST_KEY_BYTES`], or less for a store that keeps a key over
+        /// several of the store beneath, which adds parts to it, and for one
+        /// whose host names an item in fewer bytes.
+        ///
+        /// A key of as many bytes is kept whatever its parts hold. A longer one
+        /// is refused, but by a store whose host counts the bytes of a key's
+        /// name, which [`keeps`](Kv::keeps) asks.
+        fn most_key(&self) -> usize => most_key_erased {
+            MOST_KEY_BYTES
+        }
+
+        /// Whether it writes `key`, by its length alone, with nothing asked of
+        /// what it is kept in: what a program that makes keys of what a
+        /// stranger wrote asks before it writes one.
+        ///
+        /// # Errors
+        ///
+        /// [`StoreError::refused`], as [`key_held`] refuses a key longer than
+        /// [`most_key`](Kv::most_key), where it does not.
+        fn keeps(&self, key: &[String]) -> Result<(), StoreError> => keeps_erased {
+            key_held(key, self.most_key())
+        }
+
+        /// The largest value it keeps, in bytes: the store's own number, as
+        /// its documentation says, which [`Pieced`](crate::Pieced) makes
+        /// larger. A store that names none answers `usize::MAX`, and is held
+        /// to what it is kept in.
+        fn most_value(&self) -> usize => most_value_erased {
+            usize::MAX
         }
     }
 

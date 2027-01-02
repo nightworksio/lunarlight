@@ -17,9 +17,9 @@ import {
 } from '../src/index.ts';
 import { held } from '../src/json.ts';
 import { Own } from '../src/own.ts';
-import { READINGS, Rules } from '../src/rules.ts';
+import { MOST_READINGS, Rules } from '../src/rules.ts';
 import { Spared } from '../src/spared.ts';
-import { joined, known, utf8 } from './texts.ts';
+import { joined, known, utf8, whole } from './texts.ts';
 
 /** Rules that spare nothing. */
 const unspared = new Spared(undefined, []);
@@ -75,7 +75,8 @@ test('a known value is a Secret, as in every language, or its value and name wri
 });
 
 test('a known value of any other shape is refused, and nothing of it is said', () => {
-    const expected = 'a known value is a Secret or a { value, name? } whose value is a text';
+    const expected =
+        'a known value is a Secret or a { value, name?, replacement? } whose value is a text or a Secret';
     const cases: [unknown, string][] = [
         [Secret.of('hunter2'), `the known values are a list, and this is an object; ${expected}`],
         ['hunter2', `the known values are a list, and this is a string; ${expected}`],
@@ -502,10 +503,13 @@ test('half a character is not left behind', () => {
 test('rules that cannot be kept are refused by name', () => {
     // Each is quoted as the Rust crate's `{:?}` quotes it, half a character as U+FFFD.
     const advice =
-        'use one line of text that does not end the way it or another marker begins, such as [REDACTED]';
+        'use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED]';
     for (const [marker, quoted] of [
         ['', '""'],
         [' \u0085', String.raw`" \u{85}"`],
+        ['*', '"*"'],
+        ['ab', '"ab"'],
+        ['\u00e9', '"\u00e9"'],
         ['***', '"***"'],
         ['a\nb', String.raw`"a\nb"`],
         ['a\rb', String.raw`"a\rb"`],
@@ -529,7 +533,7 @@ test('rules that cannot be kept are refused by name', () => {
     // within; one that is a part of another is no other.
     const known = [{ value: 'hunter2', name: 'DB' }];
     const markerKey = 'k'.repeat(32);
-    for (const marker of ['x[', 'x[RED', 'x[REDACTED:DB]', 'x[REDACTED:DB]y']) {
+    for (const marker of ['xy[', 'x[RED', 'x[REDACTED:DB]', 'x[REDACTED:DB]y']) {
         expect(() => new Redactor({ marker, known, namedKnown: true }), marker).toThrow(RuleError);
         expect(new Redactor({ marker, known }).text('hunter2')).toBe(marker);
     }
@@ -537,11 +541,11 @@ test('rules that cannot be kept are refused by name', () => {
         expect(() => new Redactor({ marker, known, markerKey }), marker).toThrow(RuleError);
         expect(new Redactor({ marker, known }).text('hunter2')).toBe(marker);
     }
-    for (const marker of ['[REDACTED]', '[REDACTED:DB]', 'DB]', '[', 'x[REDACTED:A]']) {
+    for (const marker of ['[REDACTED]', '[REDACTED:DB]', 'DB]', '[RE', 'x[REDACTED:A]']) {
         const redactor = new Redactor({ marker, known, namedKnown: true });
         expect(redactor.text('hunter2')).toBe('[REDACTED:DB]');
     }
-    for (const marker of ['(set, not shown)', '*', 'aab', '﻿', '\u{1F512}']) {
+    for (const marker of ['(set, not shown)', '<*>', 'aab', '﻿', '\u{1F512}', '\u00e9!']) {
         expect(new Redactor({ marker, shapes: [] }).text('password=x')).toBe(`password=${marker}`);
     }
     for (const shape of [{ pattern: '(' }, { pattern: 'a', proof: '(' }]) {
@@ -575,6 +579,32 @@ test('a value below its key ends at the first line that is not further in', () =
         'password: |\n  [X]\nb\n  c\n',
         { 'key:password': 1 },
     ]);
+});
+
+test('neither a marker nor a blank line ends a value below its key', () => {
+    const redactor = new Redactor({ keys: { named: ['password'] } });
+    for (const [text, expected, count] of [
+        [
+            'password: |\n  a [REDACTED] c\n  b',
+            'password: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]',
+            3,
+        ],
+        [
+            'password: |\n  [REDACTED]\n  a[REDACTED]\n  b\nnext: 1',
+            'password: |\n  [REDACTED]\n  [REDACTED][REDACTED]\n  [REDACTED]\nnext: 1',
+            2,
+        ],
+        // A line no further in than the key ends it, one that begins with a marker too.
+        [
+            'x: [REDACTED]\n password: |\n  a\n [REDACTED] b\n  c',
+            'x: [REDACTED]\n password: |\n  [REDACTED]\n [REDACTED] b\n  c',
+            1,
+        ],
+        ['password: |\n  a\n   \n  b', 'password: |\n  [REDACTED]\n   \n  [REDACTED]', 2],
+    ] as const) {
+        expect(whole(redactor, text), text).toEqual([expected, { 'key:password': count }]);
+        expect(redactor.text(expected), text).toBe(expected);
+    }
 });
 
 test('a marker is not the end of a line', () => {
@@ -619,6 +649,20 @@ test('a marker is a wall', () => {
     }
     expect(redacted(options, 'r12[X]34 r5')[0]).toBe('[X][X]34 [X]');
     expect(redacted(options, '[X] X a[ [X]')[0]).toBe('[X] [X] [X] [X]');
+});
+
+test('a known value that holds a marker whole goes with it', () => {
+    const options = { known: known('pa[X]ss', '[X]', '[X]x', 'a[X', 'y[X][X]'), shapes: [] };
+    const [text, report] = redacted(options, 'pa[X]ss [X]x [X] a[X] y[X][X]');
+    expect([text, report]).toEqual(['[X] [X] [X] a[X] [X]', { known: 3 }]);
+    // What it writes is a marker alone, which no reading finds a value in.
+    expect(redacted(options, text)).toEqual([text, {}]);
+    // Where it holds one from its first byte, its marker is drawn from all of it.
+    const markerKey = 'k'.repeat(32);
+    const drawn = new Redactor({ marker: '[X]', known: known('[X]ss'), markerKey, shapes: [] });
+    const plain = new Redactor({ marker: '<R>', known: known('[X]ss'), markerKey, shapes: [] });
+    expect(drawn.text('[X]ss')).toMatch(/^\[REDACTED:~[0-9a-f]{8}\]$/);
+    expect(drawn.text('[X]ss')).toBe(plain.text('[X]ss'));
 });
 
 test('a shape is read within a line, and removes its first group', () => {
@@ -856,7 +900,7 @@ test('a named marker already there is a wall, and one of a marker of its own is 
 
 test('a line left after the last reading is written as the marker', () => {
     const rules = new Rules('[X]', [{ value: 'hunter2', name: 'DB' }], [], [], true, unspared);
-    const written = rules.redacted(utf8('hunter2 and more'), READINGS, new Map());
+    const written = rules.redacted(utf8('hunter2 and more'), MOST_READINGS, new Map());
     expect(written).toEqual(utf8('[X]'));
 });
 
@@ -902,4 +946,27 @@ test('a scalar after a quoted key keeps the JSON JSON', () => {
     expect(again.text('{"pin":12} axx')).toBe('{"pin":"[REDACTED]"} a[REDACTED][REDACTED]');
     const taken = (text: string) => again.taken(text).map((secret) => secret.expose());
     expect(taken('{"pin":12} axx')).toEqual(['12', 'x', 'x']);
+});
+
+test('a known value too short is shown and told of', () => {
+    const redactor = (shortestKnown?: number) =>
+        new Redactor({
+            shortestKnown,
+            known: [
+                { name: 'OWN', value: '\u{1F600}\u{1F600}', replacement: '<gone>' },
+                { name: 'ONE', value: 'a' },
+                new Secret('bc'),
+                { name: 'BLANK', value: ' ' },
+                { name: 'LONG', value: 'def' },
+            ],
+        });
+    expect(redactor().leftOut).toEqual([]);
+    expect(redactor(2).leftOut).toEqual(['ONE']);
+    expect(redactor(2).text('a \u{1F600}\u{1F600}')).toBe('a <gone>');
+    expect(redactor(3).leftOut).toEqual(['ONE', undefined, 'OWN']);
+    expect(redactor(3).handing([]).leftOut).toHaveLength(3);
+    expect(redactor(3).text('a bc def')).toBe('a bc [REDACTED]');
+    for (const wrong of [0, -1, 1.5, Number.NaN]) {
+        expect(() => redactor(wrong), String(wrong)).toThrow(RangeError);
+    }
 });

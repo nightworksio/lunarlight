@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/anchor/location-independent-identifier",
+  "input": {
+    "description": "Location-independent identifier",
+    "schema": "{\"$ref\": \"#foo\", \"$defs\": {\"A\": {\"$anchor\": \"foo\", \"type\": \"integer\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "1"
+      },
+      {
+        "description": "mismatch",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

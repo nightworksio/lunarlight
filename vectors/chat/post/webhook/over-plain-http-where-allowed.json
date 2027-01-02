@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "post/webhook/over-plain-http-where-allowed",
+  "input": {
+    "target": {
+      "vendor": "webhook",
+      "webhook": "http://hooks.lan:8080/in/abc",
+      "token": "test-token",
+      "allowing_http": true
+    },
+    "post": {
+      "title": "Deploy done",
+      "markdown": "The **build** passed."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Deploy done",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://hooks.lan:8080/in/abc",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Authorization: Bearer test-token"
+          ],
+          "body": {
+            "title": "Deploy done",
+            "text": "The build passed."
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

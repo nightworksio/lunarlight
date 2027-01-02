@@ -1,0 +1,31 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/patterns-always-use-unicode-semantics-with-patternproperties",
+  "input": {
+    "description": "patterns always use unicode semantics with patternProperties",
+    "schema": "{\"type\": \"object\", \"patternProperties\": {\"\\\\p{Letter}cole\": {}}, \"additionalProperties\": false}",
+    "tests": [
+      {
+        "description": "ascii character in json string",
+        "data": "{\"l'ecole\": \"pas de vraie vie\"}"
+      },
+      {
+        "description": "literal unicode character in json string",
+        "data": "{\"l'\\u00e9cole\": \"pas de vraie vie\"}"
+      },
+      {
+        "description": "unicode character in hex format in string",
+        "data": "{\"l'\\u00e9cole\": \"pas de vraie vie\"}"
+      },
+      {
+        "description": "unicode matching is case-sensitive",
+        "data": "{\"L'\\u00c9COLE\": \"PAS DE VRAIE VIE\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/patternProperties/\\p{Letter}cole",
+    "keyword": "patternProperties"
+  }
+}

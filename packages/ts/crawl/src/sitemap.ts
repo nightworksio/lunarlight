@@ -4,19 +4,29 @@
 import {
     byteLength,
     textOf,
+    thrownAs,
     trimmed,
     validUpTo,
     type XmlElement,
     type XmlEvent,
     XmlReader,
-    type XmlRefusal,
+    XmlRefusal,
     xmlChild,
     xmlChildren,
     xmlOwnText,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
+import { Url } from '@nightworksio/lunarlight-url';
 
 import { type Kind, SitemapError, WriteError } from './error.ts';
-import { Limits, MOST_ENTRIES, MOST_SITEMAP_BYTES } from './limits.ts';
+import { Limits } from './limits.ts';
+
+/**
+ * The most bytes of a sitemap that is written, as the sitemap protocol has it: 50 MiB, uncompressed.
+ */
+export const MOST_SITEMAP_BYTES = 52_428_800;
+
+/** The most entries of a sitemap that is written, as the sitemap protocol has it. */
+export const MOST_ENTRIES = 50_000;
 
 /** The most images written for one page: the most a search engine reads of one. */
 export const MOST_IMAGES = 1000;
@@ -126,7 +136,9 @@ export class Sitemap {
      * The bytes are UTF-8, as the protocol asks, with a byte order mark or without. Elements are
      * told by their local names, whatever prefix or namespace they are written with, as the readers
      * a site writes for read them. An entry with no `loc`, or an empty one, is no entry, and
-     * `skipped` counts it. No document type is read, and no entity XML does not define.
+     * `skipped` counts it. No document type is read, and no entity XML does not define. White space
+     * before the XML declaration and `--` in a comment, which XML does not allow and real sitemaps
+     * have, are read past.
      *
      * @throws {SitemapError} `too_large` for bytes past `Limits.mostSitemapBytes`, before any is
      * read; `encoding` for bytes that are not UTF-8; `xml` for a text that is not XML; `too_deep`
@@ -167,6 +179,36 @@ export class Sitemap {
             }
         }
         return new Sitemap(index, entries, skipped);
+    }
+
+    /**
+     * Whether `entry`'s address is within the site of this sitemap, read from `url`, as the sitemap
+     * protocol holds an address to it: the same scheme, host and port, and for a page, a path under
+     * the directory the sitemap is in, so that one at `https://shop.example/catalog/sitemap.xml`
+     * lists `https://shop.example/catalog/` and what is under it. An index lists sitemaps anywhere
+     * on its site. An address or a `url` that is no URL is within nothing.
+     *
+     * Reading keeps every entry, since a site may list another's pages where that site's
+     * robots.txt names the sitemap. Whoever fetches what a sitemap lists asks this first, and
+     * decides what to do with an address that is not within: otherwise a sitemap points the
+     * crawler at any host it names.
+     */
+    within(url: string, entry: Entry): boolean {
+        const [sitemap, loc] = [urlOf(url), urlOf(entry.loc)];
+        if (sitemap === undefined || loc === undefined) {
+            return false;
+        }
+        // A `blob` URL has the origin of the URL it holds, which is no address of the site's own,
+        // and an opaque origin is the same as none.
+        if (loc.scheme() !== sitemap.scheme() || !loc.origin().sameOrigin(sitemap.origin())) {
+            return false;
+        }
+        if (this.isIndex) {
+            return true;
+        }
+        // A URL with a scheme, host and port has a path that starts with its `/`.
+        const path = sitemap.path();
+        return loc.path().startsWith(path.slice(0, path.lastIndexOf('/') + 1));
     }
 
     /** A sitemap of the pages `entries`, to be written. */
@@ -284,15 +326,12 @@ function said(element: XmlElement, name: string): string | undefined {
 class Source {
     readonly #bytes: Uint8Array;
     readonly #text: string;
-    /** The units of a byte order mark the reader does not see. */
-    readonly #mark: number;
     readonly #reader: XmlReader;
 
     constructor(bytes: Uint8Array, text: string) {
         this.#bytes = bytes;
         this.#text = text;
-        this.#mark = text.startsWith('\ufeff') ? 1 : 0;
-        this.#reader = new XmlReader(text.slice(this.#mark), MOST_DEPTH);
+        this.#reader = new XmlReader(text, MOST_DEPTH, true);
     }
 
     /** The next event of the document. */
@@ -300,7 +339,7 @@ class Source {
         try {
             return this.#reader.read();
         } catch (error) {
-            throw this.#xml(error as XmlRefusal);
+            throw this.#xml(thrownAs(error, XmlRefusal));
         }
     }
 
@@ -325,13 +364,13 @@ class Source {
         try {
             return this.#reader.complete(element);
         } catch (error) {
-            throw this.#xml(error as XmlRefusal);
+            throw this.#xml(thrownAs(error, XmlRefusal));
         }
     }
 
-    /** The refusal of `kind` at the unit `at` of what the reader reads. */
+    /** The refusal of `kind` at the unit `at` of the text. */
     refused(kind: Kind, at: number, limit?: number): SitemapError {
-        const byte = byteLength(this.#text.slice(0, this.#mark + at));
+        const byte = byteLength(this.#text.slice(0, at));
         return new SitemapError(kind, this.#bytes, byte, limit);
     }
 
@@ -345,5 +384,14 @@ class Source {
             default:
                 return this.refused('xml', refusal.at);
         }
+    }
+}
+
+/** The URL `text` writes, or none where it is no URL: the URL package throws for nothing else. */
+function urlOf(text: string): Url | undefined {
+    try {
+        return Url.parse(text);
+    } catch {
+        return undefined;
     }
 }

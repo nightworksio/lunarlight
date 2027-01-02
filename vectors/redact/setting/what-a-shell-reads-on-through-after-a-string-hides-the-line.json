@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-a-shell-reads-on-through-after-a-string-hides-the-line",
+  "input": {
+    "text": "--password-stdin <<<\"one\",two three\nshown\nmysql -p'one'}two three\nshown\nrun --password \"one\"]two\nshown\n[\"--password\", \"one\"], shown\nmysql -p\"one\"; shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nrun --password [REDACTED]\nshown\n[\"--password\", \"[REDACTED]\"], shown\nmysql -p\"[REDACTED]\"; shown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

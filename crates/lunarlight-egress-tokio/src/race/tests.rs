@@ -48,6 +48,7 @@ async fn race(attempts: Vec<Attempt<'static, u8>>, head_start: Duration) -> Resu
     tokio::time::timeout(Duration::from_secs(1), raced(attempts, head_start))
         .await
         .expect("the race was decided within a second")
+        .map_err(|error| error.to_string())
 }
 
 #[tokio::test]

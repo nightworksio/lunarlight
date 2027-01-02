@@ -3,12 +3,13 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use serde::Serialize;
 use serde_json::value::RawValue;
 
 use super::fingerprint::fingerprints;
 use super::message;
+use crate::messages;
 use crate::report::{Checked, Report};
 use crate::status::Status;
 
@@ -50,7 +51,9 @@ const ROOT: &str = "%SRCROOT%";
 /// each credential redacted. A finding that points at a file has its
 /// location there, written from the root as `%SRCROOT%`, with the line and
 /// the column where it knows them; a column is counted in characters, as
-/// the run's `columnKind` says. A finding that points at no file has no
+/// the run's `columnKind` says. A finding that points at no file, or at one
+/// not written from the root
+/// ([`Location::is_within_root`](crate::Location::is_within_root)), has no
 /// location, which SARIF allows and GitHub's code scanning refuses: a
 /// doctor that uploads there names a file for them with
 /// [`unplaced_at`](Self::unplaced_at).
@@ -129,6 +132,18 @@ impl<'a> Sarif<'a> {
     pub const fn rooted_at(self, directory: &'a str) -> Self {
         Self {
             root: Some(directory),
+            ..self
+        }
+    }
+
+    /// The log placed as both say, each where a caller has one: `unplaced`
+    /// as [`unplaced_at`](Self::unplaced_at) and `root` as
+    /// [`rooted_at`](Self::rooted_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>, root: Option<&'a str>) -> Self {
+        Self {
+            unplaced,
+            root,
             ..self
         }
     }
@@ -305,9 +320,7 @@ impl<'a> Log<'a> {
                     root: Base {
                         uri: root.map(rooted),
                         description: Text {
-                            text: String::from(
-                                "The root of what the doctor looks at, which every file is written from.",
-                            ),
+                            text: messages::root().to_string(),
                         },
                     },
                 },
@@ -335,7 +348,7 @@ const fn graded(status: Status) -> Option<(&'static str, &'static str)> {
 /// Where the result of `checked` is: where its finding points, or the
 /// whole of `unplaced`, or nowhere.
 fn place(checked: &Checked, unplaced: Option<&str>) -> Option<Place> {
-    let location = checked.finding().location();
+    let location = super::placed(checked);
     let file = location.map(crate::location::Location::file).or(unplaced)?;
     let region = location.and_then(|location| {
         location.line().map(|line| Region {
@@ -535,6 +548,8 @@ mod tests {
             Finding::skip("why").at(Location::at_line("b.toml", 2)),
         );
         let log = read(report.sarif().unplaced_at("doctor.toml"));
+        let located = report.sarif().located(Some("doctor.toml"), None);
+        assert_eq!(read(located), log);
         let results = &log["runs"][0]["results"];
         assert_eq!(
             results[0]["locations"],
@@ -610,6 +625,8 @@ mod tests {
             Finding::fail("what", "means", "todo").at(Location::in_file("a.toml")),
         );
         let log = read(report.sarif().rooted_at("/home/someone/acme"));
+        let located = report.sarif().located(None, Some("/home/someone/acme"));
+        assert_eq!(read(located), log);
         assert_eq!(
             log["runs"][0]["originalUriBaseIds"]["%SRCROOT%"],
             json!({

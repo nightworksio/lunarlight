@@ -7,8 +7,8 @@ answers each :class:`Request` with what was recorded for the request it
 matches, and :meth:`Replay.finish` says where a test strayed. A
 :class:`Recorder` sends each request through the caller's :data:`Client`,
 records it with its :class:`Response`, and hands over what it recorded
-scrubbed: a recording that still holds a secret it sent or was told of, in
-any of redact's spellings, is :class:`Refused` as a ``leak``.
+scrubbed: a recording that still holds a secret it sent or was told of,
+escaped or in any of redact's spellings, is :class:`Refused` as a ``leak``.
 
 A request's URL and headers may be a :class:`~lunarlight.secret.Secret` or a
 :class:`~lunarlight.secret.SecretText`, so a credential crosses to the
@@ -27,8 +27,8 @@ from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 
 import lunarlight_native
 from lunarlight.redact import Keys, Shape
-from lunarlight.secret import Lent, Secret, SecretText, instant, without_credentials
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown, whole
+from lunarlight.secret import Lent, Secret, SecretText, without_credentials
+from lunarlight_native import Failed, Fault, Refusal, Refusing, asked_at, shown, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -72,8 +72,7 @@ class ReadError(Refusal, ValueError):
     most likely ``meant`` where one is misspelt."""
 
     def __init__(self, kind: str, message: str, meant: str | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.meant = meant
 
 
@@ -84,8 +83,7 @@ class Refused(Refusal, ValueError):
     written. Neither it nor its message says the credential."""
 
     def __init__(self, kind: str, message: str, places: Sequence[str] = ()) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.places = tuple(places)
 
 
@@ -94,8 +92,7 @@ class TemplateError(Refusal, ValueError):
     ``kind`` and its ``place`` among them, the first being 0."""
 
     def __init__(self, kind: str, message: str, place: int) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.place = place
 
 
@@ -107,8 +104,7 @@ class Unanswered(Refusal):
     def __init__(self, kind: str, message: str | None = None) -> None:
         if kind not in UNANSWERED:
             raise ValueError(f"a request goes unanswered in one of these ways: {', '.join(UNANSWERED)}")
-        super().__init__(f"the request went unanswered: {kind}" if message is None else message)
-        self.kind = kind
+        super().__init__(kind, f"the request went unanswered: {kind}" if message is None else message)
 
 
 class Unused(NamedTuple):
@@ -122,38 +118,32 @@ class Unused(NamedTuple):
 class Strayed(Refusal):
     """A replay that strayed from its cassette: each request that was none it
     holds, in a line without its credentials, ``unmatched``, and each
-    exchange that had to be asked for and was not, ``unused``."""
+    exchange that had to be asked for and was not, ``unused``. Its kind is
+    ``strayed``."""
 
     def __init__(self, message: str, unmatched: Sequence[str], unused: Sequence[Unused]) -> None:
-        super().__init__(message)
+        super().__init__("strayed", message)
         self.unmatched = tuple(unmatched)
         self.unused = tuple(unused)
 
 
-def _unread(failure: Failure) -> ReadError | Fault | ValueError:
-    return lunarlight_native.error(
-        failure, {}, default=lambda said: ReadError(said.kind, said.message, said.detail.get("meant"))
-    )
+_reading: Final = Refusing({}, default=lambda said: ReadError(said.kind, said.message, said.detail.get("meant")))
 
 
-def _refused(failure: Failure) -> Refused | Fault | ValueError:
-    return lunarlight_native.error(
-        failure,
-        # A leak always says where it is.
-        {"leak": lambda said: Refused(said.kind, said.message, said.detail["places"])},
-        default=lambda said: Refused(said.kind, said.message),
-    )
+_refusing: Final = Refusing(
+    # A leak always says where it is.
+    {"leak": lambda said: Refused(said.kind, said.message, said.detail["places"])},
+    default=lambda said: Refused(said.kind, said.message),
+)
 
-
-def _unanswered(failure: Failure) -> Unanswered | Fault | ValueError:
-    return lunarlight_native.error(failure, _WAYS)
+_replaying: Final = Refusing({}, default=lambda said: TemplateError(said.kind, said.message, int(said.detail["place"])))
 
 
 def _way(said: Failed) -> Unanswered:
     return Unanswered(said.kind, said.message)
 
 
-_WAYS: Final[Mapping[str, Callable[[Failed], Unanswered]]] = dict.fromkeys(UNANSWERED, _way)
+_sending: Final = Refusing(dict.fromkeys(UNANSWERED, _way))
 
 
 def _length(body: bytes | None) -> str:
@@ -162,7 +152,7 @@ def _length(body: bytes | None) -> str:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Body:
     """A body as a cassette holds it: its bytes, ``held``, and whether
     scrubbing changed them, or ``None`` and why it was ``omitted``,
@@ -178,7 +168,7 @@ class Body:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Asked:
     """A request as a cassette holds it."""
 
@@ -193,7 +183,7 @@ class Asked:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Answered:
     """A response as a cassette holds it."""
 
@@ -211,12 +201,15 @@ class Answered:
 class Exchange:
     """A ``request``, and the ``response`` it was answered, or ``None`` and
     the ``failure`` it went unanswered by, one of :data:`UNANSWERED`; with
-    how long that took, where it was kept."""
+    how long that took, where it was kept, and why no connection was made,
+    ``unconnected``, ``timed_out`` or ``untrusted``, where that is how it
+    failed and the cassette says."""
 
     request: Asked
     response: Answered | None
     failure: str | None
     latency_ms: int | None
+    unconnected: str | None = None
 
 
 def _named(headers: Sequence[tuple[str, object]]) -> str:
@@ -258,6 +251,7 @@ def _exchange(written: Mapping[str, Any]) -> Exchange:
         # One that was not answered says how it went.
         written["failure"] if response is None else None,
         written["latency_ms"],
+        written.get("unconnected"),
     )
 
 
@@ -283,8 +277,10 @@ class Scrub:
     it is told of beside those a request carried; ``replacing`` what is
     written for each secret that is an account or a name not to be written;
     ``renumbering`` the ids it renumbers; ``keeping`` the response headers it
-    keeps beside those that ship; and ``at_most`` the longest body it keeps,
-    in bytes.
+    keeps beside those that ship; ``showing`` the headers whose values it
+    keeps as they are, though their names say they carry a credential, as a
+    webhook's signature a replay checks; and ``at_most`` the longest body it
+    keeps, in bytes.
     """
 
     keys: Keys | None = None
@@ -293,6 +289,7 @@ class Scrub:
     replacing: Sequence[tuple[Secret, str]] = ()
     renumbering: Renumbering | None = None
     keeping: Sequence[str] = ()
+    showing: Sequence[str] = ()
     at_most: int | None = None
 
     def _written(self, lent: Lent) -> dict[str, Any]:
@@ -308,6 +305,7 @@ class Scrub:
             "knowing": [lent.place(secret) for secret in self.knowing],
             "replacing": [[lent.place(secret), text] for secret, text in self.replacing],
             "keeping": list(self.keeping),
+            "showing": list(self.showing),
         }
         if self.renumbering is not None:
             ids = self.renumbering
@@ -336,10 +334,8 @@ class Cassette:
 
     def __init__(self, text: str, *, most_bytes: int | None = None) -> None:
         limits = {} if most_bytes is None else {"bytes": most_bytes}
-        try:
+        with _reading:
             self._native = native.Cassette.read(whole(text), json.dumps(limits))
-        except Failure as failure:
-            raise _unread(failure) from None
 
     @classmethod
     def _of(cls, held: native.Cassette) -> Cassette:
@@ -348,7 +344,8 @@ class Cassette:
         return cassette
 
     def _read(self) -> dict[str, Any]:
-        held: dict[str, Any] = json.loads(self._native.exchanges())
+        with _refusing:
+            held: dict[str, Any] = json.loads(self._native.exchanges())
         return held
 
     @property
@@ -368,10 +365,8 @@ class Cassette:
         :raises ReadError: where it holds what no file can, a request no
             client sends.
         """
-        try:
+        with _reading:
             return self._native.written()
-        except Failure as failure:
-            raise _unread(failure) from None
 
     def scrubbed(self, scrub: Scrub | None = None) -> Cassette:
         """The cassette, scrubbed by ``scrub``, or by what ships: for one
@@ -382,14 +377,12 @@ class Cassette:
         """
         lent = Lent()
         written = json.dumps((scrub or Scrub())._written(lent))
-        try:
+        with _refusing:
             return Cassette._of(self._native.scrubbed(written, lent.expose(), lent.names()))
-        except Failure as failure:
-            raise _refused(failure) from None
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Request:
     """A request as it is sent: its ``method``, its ``url`` and ``headers``,
     each of which may carry a secret, its ``body``, and whether that is
@@ -421,7 +414,7 @@ class Request:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Response:
     """What a request was answered: its ``status``, its ``headers`` as they
     were answered, and its ``body``, ``None`` where it was not kept."""
@@ -501,12 +494,8 @@ class Replay:
             "in_order": in_order,
             "strays_answered": strays_answered,
         }
-        try:
+        with _replaying:
             self._native = native.Replay(cassette._native, json.dumps(rules))
-        except Failure as failure:
-            raise lunarlight_native.error(
-                failure, {}, default=lambda said: TemplateError(said.kind, said.message, int(said.detail["place"]))
-            ) from None
 
     def send(self, request: Request) -> Response:
         """The answer to ``request``.
@@ -517,10 +506,8 @@ class Replay:
         """
         lent = Lent()
         written = request._written(lent)
-        try:
+        with _sending:
             return Response._of(self._native.send(written, lent.expose(), lent.names()))
-        except Failure as failure:
-            raise _unanswered(failure) from None
 
     def finish(self) -> None:
         """Ends the replay, where every request was one the cassette holds
@@ -528,10 +515,8 @@ class Replay:
 
         :raises Strayed: where not, naming each.
         """
-        try:
+        with Refusing({"strayed": _strayed}):
             self._native.finish()
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {"strayed": _strayed}) from None
 
 
 def _strayed(said: Failed) -> Strayed:
@@ -548,8 +533,8 @@ which is recorded; whatever else it raises gives the send up, is raised by
 
 Clock: TypeAlias = Callable[[], datetime]
 """What a recorder reads the time from: called with nothing, it answers the
-instant it is, a ``datetime`` with its offset from UTC. One that raises is
-read as the first instant there is."""
+instant it is, a ``datetime`` with its offset from UTC. One that raises
+leaves what it would date undated."""
 
 
 def _now() -> datetime:
@@ -562,6 +547,11 @@ class Recorder:
     """What sends each request through ``client`` and records it with its
     answer, dated by ``clock``. :meth:`cassette` hands over what it recorded,
     scrubbed by ``scrub``. It may be shared by threads.
+
+    The clock is read before each call that may need the time, and once the
+    client has answered, while nothing of the recorder is locked, so a clock
+    may call back into it. What a clock raises is not raised again: one that
+    raises, or tells no instant, leaves the recording undated.
 
     With ``timing`` it keeps how long each answer took, which is another time
     in every recording. With ``naming`` it writes the name of each secret in
@@ -588,12 +578,10 @@ class Recorder:
         lent = Lent()
         recording = {"scrub": (scrub or Scrub())._written(lent), "timing": timing, "naming": naming}
         self._client = client
-        try:
+        with _refusing:
             self._native = native.Recorder(
-                json.dumps(recording), lent.expose(), lent.names(), lambda: instant(clock()).timestamp() * 1000.0
+                json.dumps(recording), lent.expose(), lent.names(), lambda: asked_at(clock())
             )
-        except Failure as failure:
-            raise _refused(failure) from None
 
     def send(self, request: Request) -> Response:
         """Sends ``request`` through the client and records it with its
@@ -613,14 +601,16 @@ class Recorder:
                 return {"ok": self._client(request)._written()}
             except Unanswered as went:
                 return {"error": went.kind}
+            finally:
+                # How long the answer took is read now, before the engine
+                # takes it.
+                self._native.read_clock()
 
         lent = Lent()
         written = request._written(lent)
-        try:
+        with _sending:
             step = self._native.send(written, lent.expose(), lent.names())
             return Response._of(cast(str, lunarlight_native.asked(step, answer)))
-        except Failure as failure:
-            raise _unanswered(failure) from None
 
     def cassette(self) -> Cassette:
         """What was recorded, scrubbed: what a test writes to its file with
@@ -629,7 +619,5 @@ class Recorder:
         :raises Refused: where a credential is still in it, naming the places
             it is at.
         """
-        try:
+        with _refusing:
             return Cassette._of(self._native.cassette())
-        except Failure as failure:
-            raise _refused(failure) from None

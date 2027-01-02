@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "pages/github-check-runs-of-a-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "check_runs": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 2, \"check_runs\": [{\"id\": 4, \"name\": \"build\", \"status\": \"completed\", \"conclusion\": \"failure\", \"html_url\": \"https://github.com/acme/app/runs/4\"}, {\"id\": 5, \"name\": \"lint\", \"status\": \"in_progress\", \"conclusion\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "build",
+          "kind": "run",
+          "state": "failed",
+          "said": "failure",
+          "url": "https://github.com/acme/app/runs/4",
+          "description": null,
+          "allowed_to_fail": false,
+          "id": 4
+        },
+        {
+          "name": "lint",
+          "kind": "run",
+          "state": "pending",
+          "said": "in_progress",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false,
+          "id": 5
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100"
+      ]
+    }
+  }
+}

@@ -14,6 +14,9 @@
 //! for it (<https://www.fastly.com/documentation/guides/integrations/backends/#dynamic-backends>):
 //! without them every request is refused, and says so.
 //!
+//! It is a `StreamedHttp` too: a body is read as it arrives under the same
+//! policy, and a whole body is a streamed one read to its end.
+//!
 //! # What cannot be kept here
 //!
 //! Fastly looks names up, trusts certificates and connects by its own rules.
@@ -68,6 +71,9 @@
 //! and requests that are awaited together are sent one after the other.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(test, all(target_arch = "wasm32", target_os = "wasi")))]
 mod asked;

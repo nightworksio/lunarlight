@@ -4,6 +4,7 @@
 use std::fmt;
 
 use lunarlight_http::IdempotencyKey;
+use lunarlight_named::{HeldKind, held};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_said::Message;
 
@@ -29,20 +30,15 @@ impl QueueName {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_NAME_BYTES`], or
+    /// [`QueueNameError`] where it is empty, longer than [`MOST_NAME_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(name: &str) -> Result<Self, Misnamed> {
+    pub fn new(name: &str) -> Result<Self, QueueNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || (at > 0 && byte == b'-')
         };
-        match refused(name, MOST_NAME_BYTES, takes) {
-            Some((kind, at)) => Err(Misnamed {
-                of: Named::Queue,
-                kind,
-                at,
-            }),
-            None => Ok(Self(name.to_owned())),
-        }
+        held(name, MOST_NAME_BYTES, takes)
+            .map_err(|refused| QueueNameError::of(Named::Queue, refused))?;
+        Ok(Self(name.to_owned()))
     }
 
     /// The name, as written.
@@ -78,17 +74,12 @@ impl MessageId {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_ID_BYTES`], or
+    /// [`QueueNameError`] where it is empty, longer than [`MOST_ID_BYTES`], or
     /// holds a byte that is not printable ASCII, naming where.
-    pub fn new(id: &str) -> Result<Self, Misnamed> {
-        match refused(id, MOST_ID_BYTES, |_, byte| byte.is_ascii_graphic()) {
-            Some((kind, at)) => Err(Misnamed {
-                of: Named::Message,
-                kind,
-                at,
-            }),
-            None => Ok(Self(id.to_owned())),
-        }
+    pub fn new(id: &str) -> Result<Self, QueueNameError> {
+        held(id, MOST_ID_BYTES, |_, byte| byte.is_ascii_graphic())
+            .map_err(|refused| QueueNameError::of(Named::Message, refused))?;
+        Ok(Self(id.to_owned()))
     }
 
     /// An id of sixteen bytes drawn from `random`, written as a version 4
@@ -125,50 +116,6 @@ impl fmt::Display for MessageId {
     }
 }
 
-/// Why `text` is refused, and where, or `None` where it is no more than
-/// `most` bytes and `takes` each of them at its place.
-fn refused(
-    text: &str,
-    most: usize,
-    takes: impl Fn(usize, u8) -> bool,
-) -> Option<(MisnamedKind, usize)> {
-    if text.is_empty() {
-        return Some((MisnamedKind::Empty, 0));
-    }
-    if text.len() > most {
-        return Some((MisnamedKind::TooLong, most));
-    }
-    text.bytes()
-        .enumerate()
-        .find(|&(at, byte)| !takes(at, byte))
-        .map(|(at, _)| (MisnamedKind::Character, at))
-}
-
-/// Why a queue's name or a message's id was refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum MisnamedKind {
-    /// It is empty.
-    Empty,
-    /// It is longer than it may be.
-    TooLong,
-    /// It holds a byte it may not.
-    Character,
-}
-
-impl MisnamedKind {
-    /// The kind's name, in `snake_case`: `empty`, `too_long` or
-    /// `character`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::TooLong => "too_long",
-            Self::Character => "character",
-        }
-    }
-}
-
 /// What was to be named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Named {
@@ -181,21 +128,26 @@ enum Named {
 /// It never quotes what was refused, which may have been meant as
 /// something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Misnamed {
+pub struct QueueNameError {
     of: Named,
-    kind: MisnamedKind,
+    kind: HeldKind,
     at: usize,
 }
 
-impl Misnamed {
+impl QueueNameError {
+    /// `of` refused as `named`'s [`held`] says why and where.
+    fn of(of: Named, (kind, at): (HeldKind, usize)) -> Self {
+        Self { of, kind, at }
+    }
+
     /// Why it was refused.
     #[must_use]
-    pub const fn reason(&self) -> MisnamedKind {
+    pub const fn reason(&self) -> HeldKind {
         self.kind
     }
 
-    /// The kind's name, the one a caller matches: as
-    /// [`MisnamedKind::name`] says.
+    /// The kind's name, the one a caller matches: as [`HeldKind::name`]
+    /// says, `empty`, `too_long` or `character`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
@@ -209,23 +161,25 @@ impl Misnamed {
     }
 }
 
-impl Misnamed {
+impl QueueNameError {
     fn message(&self) -> Message<'static> {
         let name = match self.of {
             Named::Queue => messages::named_queue(),
             Named::Message => messages::named_id(),
         };
         match self.kind {
-            MisnamedKind::Empty => messages::misnamed_empty(&name).into_owned(),
-            MisnamedKind::TooLong => messages::misnamed_too_long(&name, self.at).into_owned(),
-            MisnamedKind::Character => messages::misnamed_character(&name, self.at).into_owned(),
+            HeldKind::Empty => messages::misnamed_empty(&name).into_owned(),
+            HeldKind::TooLong => messages::misnamed_too_long(&name, self.at).into_owned(),
+            // A byte it may not hold, and a kind `named` comes to name
+            // after this was written, is refused at its place.
+            _ => messages::misnamed_character(&name, self.at).into_owned(),
         }
     }
 }
 
-lunarlight_said::says!(Misnamed);
+lunarlight_said::says!(QueueNameError);
 
-impl std::error::Error for Misnamed {}
+impl std::error::Error for QueueNameError {}
 
 #[cfg(test)]
 mod tests;

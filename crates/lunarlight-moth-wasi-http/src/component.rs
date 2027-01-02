@@ -3,7 +3,8 @@
 //! a component.
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Line};
+use lunarlight_log::Line;
+use lunarlight_moth::App;
 use lunarlight_rand::SystemRandom;
 
 use crate::notes::write;

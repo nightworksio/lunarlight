@@ -173,6 +173,13 @@ fn what_opens_no_tag_is_no_block() {
 }
 
 #[test]
+fn a_tag_inside_a_closing_tag_is_no_block() {
+    let source = "<script>f()</script <script lang=\"coffee\">g()</script>";
+    let first = "<script>f()</script <script lang=\"coffee\">";
+    assert_eq!(found(source), [block("script", first, "f()")]);
+}
+
+#[test]
 fn the_name_of_an_attribute_may_start_with_an_equals_sign() {
     // As in HTML, an `=` where a name starts is part of the name.
     let blocks = blocks("<i18n =a b>x</i18n>");

@@ -1,0 +1,33 @@
+{
+  "component": "socket",
+  "case": "session/a-server-receives-what-a-client-masked",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "818337fa213d5894448a8037fa213d"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "one"
+      },
+      {
+        "heard": null
+      },
+      "read"
+    ]
+  }
+}

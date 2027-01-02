@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.LunarlightException;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Kept;
 
@@ -31,7 +30,7 @@ public final class Counter implements AutoCloseable {
             throw new LunarlightException(
                     LunarlightException.REQUEST, "a counter only grows, and " + value + " is less");
         }
-        FullEngine.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     frame.call("lunarlight_trace_counter_add")
                             .handle(kept.in(frame))

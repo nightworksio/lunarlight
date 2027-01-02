@@ -17,7 +17,15 @@ fn a_bucket_is_kept_as_its_json_and_bytes_that_are_none_are_refused_unquoted() {
     let bucket: Bucket = serde_json::from_str(r#"{"full_at_ms":42}"#).unwrap();
     assert_eq!(bucket.to_bytes().unwrap(), br#"{"full_at_ms":42}"#);
     assert_eq!(Bucket::from_bytes(br#"{"full_at_ms":42}"#), Ok(bucket));
-    for unread in [&b"hunter2"[..], br#"{"full_at_ms":"hunter2"}"#, b""] {
+    for unread in [
+        &b"hunter2"[..],
+        br#"{"full_at_ms":"hunter2"}"#,
+        b"",
+        // Of two values under one name another reader may keep the first.
+        br#"{"full_at_ms":42,"full_at_ms":43}"#,
+        br#"{"full_at_ms":42,"\u0066ull_at_ms":43}"#,
+        b"{\"full_at_ms\":42,\"x\":\"\xff\"}",
+    ] {
         let refused = Bucket::from_bytes(unread).unwrap_err();
         assert_eq!(refused.reason(), UNKEPT);
     }

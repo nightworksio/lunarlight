@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/ref-ending-in-a-current-directory-segment",
+  "input": {
+    "description": "$ref ending in a current directory segment",
+    "schema": "{\"$id\": \"http://example.com/a.json\", \"$ref\": \"x/.\", \"$defs\": {\"target\": {\"$id\": \"http://example.com/x/\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

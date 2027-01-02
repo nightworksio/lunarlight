@@ -13,7 +13,7 @@ impl From<wit::Failure> for Failure {
 }
 
 pub fn internal_ranges() -> String {
-    written(&wit::internal_ranges())
+    written(&wit::internal_ranges().unwrap())
 }
 
 /// The question the bridge asks for the addresses of `host`.

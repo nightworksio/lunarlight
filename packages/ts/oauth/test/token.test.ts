@@ -173,7 +173,11 @@ describe('a token', () => {
         } catch (thrown) {
             failed = thrown;
         }
-        expect(failed).toMatchObject({ kind: 'busy', status: 429, retryAfter: undefined });
+        expect(failed).toMatchObject({
+            kind: 'rate_limited',
+            status: 429,
+            retryAfter: undefined,
+        });
         expect(kindOf(() => Token.read(answered('{"access_token":"a"}', 199)))).toBe('refused');
         expect(kindOf(() => Token.read(answered('{"access_token":"a"}', 300)))).toBe('refused');
         // An answer of the most bytes is read whole.

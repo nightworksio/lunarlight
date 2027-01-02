@@ -5,6 +5,7 @@ use http::Request;
 use lunarlight_moth::{App, Connection, Upgrade};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_socket::DynWebSocket;
+use lunarlight_socket::frame::{Arrived, Frames, Opcode, unmasked};
 use tokio::io::{DuplexStream, duplex};
 use tokio::time::Instant;
 
@@ -29,6 +30,7 @@ where
     Fut: Future<Output = ()> + Send + 'static,
 {
     let app = App::new(())
+        .any_origin()
         .socket("/socket", move |upgrade: Upgrade| {
             let work = work.clone();
             async move { upgrade.at_most(most).on(work) }
@@ -74,6 +76,12 @@ fn echoing(
     }
 }
 
+/// How long the tests' messages may take to be written, where nothing says
+/// otherwise.
+fn message() -> Duration {
+    crate::Connections::new().message
+}
+
 /// The client's side of a socket.
 struct Client {
     io: DuplexStream,
@@ -107,7 +115,13 @@ impl Client {
 fn opened(accepted: Accepted) -> (Client, watch::Sender<bool>, tokio::task::JoinHandle<()>) {
     let (server, client) = duplex(64 << 10);
     let (stopping, told) = watch::channel(false);
-    let running = tokio::spawn(run(server, accepted, told, SecretText::plain("/socket")));
+    let running = tokio::spawn(run(
+        server,
+        accepted,
+        told,
+        message(),
+        SecretText::plain("/socket"),
+    ));
     let client = Client {
         io: client,
         frames: Frames::new(1 << 20),
@@ -278,6 +292,20 @@ async fn a_client_that_never_closes_in_turn_is_let_go_of_after_closing() {
     assert_eq!(client.next().await, None);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_nothing_is_let_go_of_after_closing() {
+    // With the four bytes of its head, all the pipe holds: the message is
+    // sent, and the close after it finds no room.
+    let work = |mut socket: Box<dyn DynWebSocket>| async move {
+        let full = vec![0; (64 << 10) - 4];
+        socket.send_binary(full).await.unwrap();
+    };
+    let (_client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+}
+
 #[tokio::test]
 async fn work_that_hands_its_socket_on_has_it_closed_once_it_is_let_go_of() {
     let (kept, keeping) = tokio::sync::oneshot::channel::<Box<dyn DynWebSocket>>();
@@ -325,6 +353,7 @@ async fn a_socket_whose_connection_is_never_handed_back_is_noted_and_runs_no_wor
         upgrade,
         accepted(64, echoing(&heard)),
         told,
+        message(),
         SecretText::plain("/socket"),
         notes,
     )
@@ -357,7 +386,7 @@ async fn work_that_pings_sends_a_ping_and_is_refused_once_the_socket_closed() {
     running.await.unwrap();
     let heard = heard.lock().unwrap();
     assert_eq!(heard[0], "Ok(true)");
-    assert!(heard[1].contains("the socket is closed"), "{heard:?}");
+    assert!(heard[1].contains("it is closed"), "{heard:?}");
 }
 
 #[tokio::test]
@@ -394,6 +423,21 @@ async fn a_message_sent_before_the_client_s_close_in_turn_is_passed_over() {
     assert_eq!(client.next().await, None);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_ping_sent_before_the_client_s_close_in_turn_is_answered() {
+    let work = |_socket: Box<dyn DynWebSocket>| async {};
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    // The client's own frames end at a close, so the pong is read as it is
+    // written.
+    client.send(Opcode::Ping, b"p").await;
+    let mut pong = [0; 3];
+    client.io.read_exact(&mut pong).await.unwrap();
+    assert_eq!(pong, [0x8A, 1, b'p']);
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+}
+
 #[tokio::test]
 async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off() {
     let heard = Heard::default();
@@ -402,10 +446,18 @@ async fn a_client_that_ends_its_connection_without_a_close_breaks_the_socket_off
     running.await.unwrap();
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), 1, "{heard:?}");
-    assert!(
-        heard[0].contains("the client ended its connection without a close"),
-        "{heard:?}"
-    );
+    assert!(heard[0].contains("it ended without a close"), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_goes_without_closing_in_turn_is_waited_for_no_longer() {
+    let work = |_socket: Box<dyn DynWebSocket>| async {};
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    drop(client);
+    running.await.unwrap();
+    assert!(began.elapsed() < CLOSING, "its going was heard");
 }
 
 /// A connection whose every read fails, and which takes every write.
@@ -453,6 +505,7 @@ async fn a_connection_that_cannot_be_read_breaks_the_socket_off_with_its_error()
         Reset,
         accepted(64, echoing(&heard)),
         told,
+        message(),
         SecretText::plain("/socket"),
     )
     .await;
@@ -484,4 +537,230 @@ async fn a_frame_cut_off_as_it_was_sent_is_followed_by_nothing() {
         heard[1].contains("a frame was cut off as it was sent"),
         "{heard:?}"
     );
+}
+
+/// Work that sends more than the pipe holds, and notes how that went.
+fn sending_much(
+    heard: &Heard,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static {
+    noting(heard, |mut socket, heard| {
+        Box::pin(async move {
+            let sent = socket.send_binary(vec![0; 1 << 17]).await;
+            heard.lock().unwrap().push(format!("{sent:?}"));
+        })
+    })
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_a_byte_now_and_then_is_let_go_of_in_time() {
+    let heard = Heard::default();
+    let (mut client, _stopping, running) = opened(accepted(64, sending_much(&heard)));
+    let began = Instant::now();
+    let reading = tokio::spawn(async move {
+        while client.io.read_u8().await.is_ok() {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        }
+    });
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    reading.abort();
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_is_heard_as_a_client_reads_nothing() {
+    let heard = Heard::default();
+    let (_client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let began = Instant::now();
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(STOPPED), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_on_as_the_process_stops_has_its_message_whole() {
+    let heard = Heard::default();
+    let (mut client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    stopping.send_replace(true);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(client.next().await, Some(Arrived::Binary(vec![0; 1 << 17])));
+    // The work was done once it was sent, so it closes as work that ends does.
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["Ok(())"]);
+}
+
+/// Work that fills the pipe, so nothing more finds room, and then asks for what
+/// it receives again and again, `patience` at a time, until it is told.
+fn impatient(
+    heard: &Heard,
+    patience: Duration,
+) -> impl FnOnce(Box<dyn DynWebSocket>) -> Boxed<'static, ()> + Clone + Send + Sync + 'static {
+    noting(heard, move |mut socket, heard| {
+        Box::pin(async move {
+            socket.send_binary(vec![0; (64 << 10) - 4]).await.unwrap();
+            loop {
+                let waiting = tokio::time::timeout(patience, socket.receive());
+                if let Ok(received) = waiting.await {
+                    heard.lock().unwrap().push(format!("{received:?}"));
+                    return;
+                }
+            }
+        })
+    })
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_given_up_on_again_and_again_has_the_time_of_one() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(50));
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    client.send(Opcode::Ping, b"p").await;
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_is_heard_once_however_often_a_receive_is_given_up_on() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(2));
+    let (mut client, stopping, running) = opened(accepted(64, work));
+    client.send(Opcode::Ping, b"p").await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let began = Instant::now();
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), CLOSING);
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(STOPPED), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_process_stopping_gives_a_message_no_more_than_its_time() {
+    let heard = Heard::default();
+    let (_client, stopping, running) = opened(accepted(64, sending_much(&heard)));
+    let began = Instant::now();
+    let late = message().checked_sub(Duration::from_secs(2)).unwrap();
+    tokio::time::sleep(late).await;
+    stopping.send_replace(true);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), message());
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains(SLOW), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_client_is_found_however_often_a_receive_is_given_up_on() {
+    let heard = Heard::default();
+    let work = impatient(&heard, Duration::from_secs(7));
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    let began = Instant::now();
+    assert!(matches!(client.next().await, Some(Arrived::Binary(_))));
+    assert!(matches!(client.next().await, Some(Arrived::Ping(_))));
+    assert_eq!(began.elapsed(), PING);
+    running.await.unwrap();
+    assert_eq!(began.elapsed(), PING.saturating_mul(2));
+    let heard = heard.lock().unwrap();
+    assert!(heard[0].contains("answered no ping"), "{heard:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_came_while_the_work_was_away_is_heard_before_its_silence() {
+    let heard = Heard::default();
+    let work = noting(&heard, |mut socket, heard| {
+        Box::pin(async move {
+            tokio::time::sleep(PING.saturating_mul(3)).await;
+            let received = socket.receive().await;
+            heard.lock().unwrap().push(format!("{received:?}"));
+        })
+    });
+    let (mut client, _stopping, running) = opened(accepted(64, work));
+    client.send(Opcode::Text, b"here").await;
+    assert_eq!(client.next().await, Some(Arrived::Close(Some(1000))));
+    client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+    running.await.unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["Ok(Text(4 bytes))"]);
+}
+
+/// A connection that keeps whether it was shut down.
+struct Watched {
+    io: DuplexStream,
+    shut: Arc<Mutex<bool>>,
+}
+
+impl AsyncRead for Watched {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+        buffer: &mut tokio::io::ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_read(context, buffer)
+    }
+}
+
+impl AsyncWrite for Watched {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+        written: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.io).poll_write(context, written)
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_flush(context)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        *self.shut.lock().unwrap() = true;
+        std::pin::Pin::new(&mut self.io).poll_shutdown(context)
+    }
+}
+
+/// Over TLS a connection that ends without being shut down reads as one cut
+/// off, which one cut off in a frame is.
+#[tokio::test(start_paused = true)]
+async fn a_connection_is_shut_down_once_its_socket_closed_and_not_where_a_frame_was_cut_off() {
+    let heard = Heard::default();
+    let cut = noting(&heard, |mut socket, _| {
+        Box::pin(async move {
+            // Longer than the pipe holds, to a client that reads nothing.
+            let sending = socket.send_binary(vec![0; 1 << 20]);
+            let cut = tokio::time::timeout(Duration::from_millis(1), sending).await;
+            assert!(cut.is_err(), "the send was given up on");
+        })
+    });
+    let closed = noting(&heard, |_, _| Box::pin(async {}));
+    for (accepted, closes) in [(accepted(64, closed), true), (accepted(64, cut), false)] {
+        let (server, io) = duplex(64 << 10);
+        let mut client = Client {
+            io,
+            frames: Frames::new(1 << 20),
+        };
+        client.send(Opcode::Close, &1000_u16.to_be_bytes()).await;
+        let shut = Arc::new(Mutex::new(false));
+        let watched = Watched {
+            io: server,
+            shut: Arc::clone(&shut),
+        };
+        let (_stopping, told) = watch::channel(false);
+        let place = SecretText::plain("/socket");
+        run(watched, accepted, told, message(), place).await;
+        assert_eq!(*shut.lock().unwrap(), closes);
+    }
 }

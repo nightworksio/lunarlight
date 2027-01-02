@@ -9,5 +9,6 @@ rootProject.name = 'lunarlight-jvm'
 
 include 'generator', 'engine', 'engine-phone', 'engine-full'
 include 'secret', 'hls', 'http', 'schedule'
-include 'cassette', 'cloudevents', 'doctor', 'egress', 'locale', 'messageformat', 'problem', 'redact', 'statement', 'trace', 'webhook'
+include 'cassette', 'cloudevents', 'doctor', 'egress', 'locale', 'messageformat', 'openid', 'problem', 'redact', 'statement', 'trace', 'webhook'
 include 'vectors'
+include 'platform'

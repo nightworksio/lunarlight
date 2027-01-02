@@ -4,7 +4,9 @@ use lunarlight_http::Method;
 use lunarlight_secret::EnvSecrets;
 use lunarlight_settings::{Error, FaultKind};
 use lunarlight_socket::Dial;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp, pairs};
+use lunarlight_testkit::{
+    FakeRandom, ScriptedDialer, ScriptedHttp, StoppedClock, StoppedTimer, pairs,
+};
 
 use super::*;
 use crate::error::MailErrorKind;
@@ -20,8 +22,8 @@ fn set(variables: &[(&str, &str)]) -> EnvSecrets {
 fn mailer(
     ways: Ways,
     variables: &[(&str, &str)],
-    clock: FakeClock,
-) -> Result<Mailer<AnyTransport, FakeClock, FakeRandom>, Error> {
+    clock: StoppedClock,
+) -> Result<Mailer<AnyTransport, StoppedClock, FakeRandom>, Error> {
     let secrets = set(variables);
     let mut from = Reader::new(&secrets);
     let random = FakeRandom::of([0xab; 16]);
@@ -35,11 +37,13 @@ fn providers() -> Ways {
     Ways::api(ScriptedHttp::default().strays_answered())
 }
 
-/// A program that sends through a server alone.
-fn servers() -> Ways {
+/// A program that sends through a server alone, and its dialer, which is
+/// asked for no connection as the settings are read.
+fn servers() -> (Ways, Arc<ScriptedDialer>) {
     let clock = clock();
-    let timer = FakeTimer::new(&clock);
-    Ways::smtp(ScriptedDialer::default(), clock, timer)
+    let timer = StoppedTimer::new(&clock);
+    let dialer = Arc::new(ScriptedDialer::default());
+    (Ways::smtp(Arc::clone(&dialer), clock, timer), dialer)
 }
 
 /// Each variable of `variables` that `ways` cannot use, as it is told.
@@ -136,7 +140,7 @@ fn an_environment_names_a_server_and_it_is_dialed() {
     let dial = Dial::tls(SMTP, 2465).unwrap();
     let dialer = Arc::new(ScriptedDialer::default().unreached(&dial));
     let clock = clock();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let ways = providers().or_smtp(Arc::clone(&dialer), clock.clone(), timer);
     let variables = [
         ("MAIL_THROUGH", "smtp"),
@@ -232,13 +236,17 @@ fn a_way_the_program_cannot_send_is_refused_by_the_ways_it_can() {
     assert_eq!(through(providers(), "smtp"), api);
     let smtp = "MAIL_THROUGH is not smtp, the one way this program sends mail";
     for way in ["postmark", "resend", "mailgun"] {
-        assert_eq!(through(servers(), way), smtp);
+        let (ways, dialer) = servers();
+        assert_eq!(through(ways, way), smtp);
+        assert_eq!(dialer.finish(), Ok(()));
     }
     let both =
         "MAIL_THROUGH is not smtp, postmark, resend or mailgun, the ways this program sends mail";
-    let either = servers().or_api(ScriptedHttp::default());
+    let (ways, dialer) = servers();
+    let either = ways.or_api(ScriptedHttp::default());
     assert_eq!(format!("{either:?}"), "Ways { smtp: true, api: true }");
     assert_eq!(through(either, "sendmail"), both);
+    assert_eq!(dialer.finish(), Ok(()));
     assert_eq!(
         format!("{:?}", providers()),
         "Ways { smtp: false, api: true }"
@@ -312,7 +320,9 @@ fn a_fault_that_leaves_a_whole_mailer_is_refused_all_the_same() {
         ("SMTP_PORT", "65536"),
     ];
     let port = "SMTP_PORT is not a port, from 1 to 65535";
-    assert_eq!(faults(servers(), &smtp), [port]);
+    let (ways, dialer) = servers();
+    assert_eq!(faults(ways, &smtp), [port]);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]

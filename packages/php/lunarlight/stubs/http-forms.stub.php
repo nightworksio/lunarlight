@@ -30,12 +30,12 @@ namespace Lunarlight\Http {
         public readonly int $mostFields;
 
         /**
-         * At most `most_bytes` bytes and `most_fields` fields, each the reader's own where it is
+         * At most `mostBytes` bytes and `mostFields` fields, each the reader's own where it is
          * left out: a mebibyte and a thousand.
          *
          * @throws ValueError where either is below zero
          */
-        public function __construct(?int $most_bytes = null, ?int $most_fields = null)
+        public function __construct(?int $mostBytes = null, ?int $mostFields = null)
         {
         }
     }
@@ -124,7 +124,7 @@ namespace Lunarlight\Http {
      * A form that is not read, or one value of a name that more than one field has: why, and
      * nothing of the form.
      */
-    final class FormError extends InvalidArgumentException implements Problem\Explain
+    final class FormError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly FormKind $reason;

@@ -379,16 +379,21 @@ struct LabToken {
     expires_at: Option<String>,
 }
 
+/// The token `body` holds, found.
+fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
+    itself(body).map(Some)
+}
+
 /// The token `body` holds.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is no token, or the day it expires is not
 /// one.
-fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
+fn itself(body: &[u8]) -> Result<TokenInfo, Error> {
     let read: LabToken = json(body)?;
     let expires = read.expires_at.as_deref().map(day).transpose()?;
-    Ok(Some(TokenInfo {
+    Ok(TokenInfo {
         name: read.name,
         user: read.user_id.map(|Counted(id)| id),
         active: read.active,
@@ -405,7 +410,16 @@ fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
             })
             .collect(),
         expires,
-    }))
+    })
+}
+
+/// The scopes of the GitLab token `body` holds, where they say what it may
+/// do: nothing of one with granular scopes, which are permissions, nor of one
+/// that names none, as GitLab gives a token one or the other and an older
+/// one does not name the granular ones to the token itself.
+pub(crate) fn token_scopes(body: &[u8]) -> Result<Option<Vec<String>>, Error> {
+    let read = itself(body)?;
+    Ok(Some(read.scopes).filter(|scopes| read.granular.is_empty() && !scopes.is_empty()))
 }
 
 impl Repository {
@@ -429,12 +443,15 @@ impl Repository {
     /// [`Kind::Unsupported`] on GitLab, which reads a member by its id, as
     /// [`member_access`](Self::member_access) asks; and [`Kind::BadName`]
     /// where `login` is empty, `.` or `..`, longer than is read, or holds a
-    /// `/`.
+    /// character no login of the forge has, as [`Api::user`] says.
     pub fn permission(&self, login: &str) -> Result<Get<Permission>, Error> {
         if self.forge() == Forge::GitLab {
             return Err(Error::new(Kind::Unsupported));
         }
-        let tail = format!("/collaborators/{}/permission", login_segment(login)?);
+        let tail = format!(
+            "/collaborators/{}/permission",
+            login_segment(self.forge(), login)?
+        );
         Ok(Get::new(self.forge(), self.get(&tail), permission))
     }
 
@@ -466,9 +483,10 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
-    /// is read, or holds a `/`.
+    /// is read, or holds a character no login of the forge has, as
+    /// [`user`](Self::user) says.
     pub fn user_id(&self, login: &str) -> Result<Get<u64>, Error> {
-        let named = login_segment(login)?;
+        let named = login_segment(self.forge(), login)?;
         let url = match self.forge() {
             Forge::GitLab => format!("{}/users?username={}", self.base(), queried(login)?),
             Forge::GitHub | Forge::Forgejo => format!("{}/users/{named}", self.base()),

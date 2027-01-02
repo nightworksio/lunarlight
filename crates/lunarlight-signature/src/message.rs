@@ -5,11 +5,14 @@
 //!
 //! A signer builds an [`Input`] of the [`Component`]s it covers and its
 //! parameters, signs the [`Input::base`] of the message with its key, and
-//! sends the two [`Input::fields`]; [`Input::sign`] does the signing. A receiver finds the signature it
-//! expects with [`Presented::find`], checks it [`meets`](Presented::meets)
-//! its [`Demands`] now, and checks it with [`Presented::verify`] and the key
-//! the signature's `keyid` names. Signing and checking go through the ports
-//! of `lunarlight-crypto`, so the host chooses what signs.
+//! sends the two [`Input::fields`]; [`Input::sign`] does the signing. A
+//! receiver finds the signature it expects with [`Presented::find`], checks
+//! it [`meets`](Presented::meets) its [`Demands`] now, and verifies the
+//! [`Met`] signature that answers with [`Met::verify`] and the key the
+//! signature's `keyid` names: only a signature that meets the demands is
+//! verified, and one that does not hold is an error. Signing and checking
+//! go through the ports of `lunarlight-crypto`, so the host chooses what
+//! signs.
 //!
 //! The base holds the values of the fields it covers, an `Authorization`
 //! among them where one is covered, so it is handed out as a
@@ -29,7 +32,7 @@
 use std::fmt;
 
 use lunarlight_http::Headers;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_withheld::without_credentials;
 
 use crate::messages;
 
@@ -41,7 +44,7 @@ pub(crate) mod target;
 
 pub use component::{Component, combined};
 pub use input::Input;
-pub use presented::{Demands, Pick, Presented, Refused};
+pub use presented::{CheckError, Demands, Met, Pick, Presented};
 pub use sign::SignatureError;
 
 /// The field naming what a signature covers.

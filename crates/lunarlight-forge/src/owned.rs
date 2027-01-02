@@ -5,6 +5,8 @@
 //! forge's REST API, for a caller that asks again only what changed; and the
 //! custom properties of a GitHub organization's repositories.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use lunarlight_http::{Response, Stamped};
 use serde::Deserialize;
@@ -15,6 +17,7 @@ use crate::answer::{at_any, filled, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, GITLAB_PROJECT, global_number};
+use crate::info::{Property, set};
 use crate::list::{Graphed, List, Weighed};
 use crate::owner::{Owner, OwnerKind};
 
@@ -83,6 +86,7 @@ pub struct OwnedRepository {
     fork: bool,
     default_branch: Option<String>,
     topics: Vec<String>,
+    properties: Option<Vec<(String, Vec<String>)>>,
     template: bool,
     language: Option<String>,
     created: Option<Timestamp>,
@@ -156,6 +160,17 @@ impl OwnedRepository {
     #[must_use]
     pub fn topics(&self) -> &[String] {
         &self.topics
+    }
+
+    /// The custom properties GitHub sets on it, each with its values, by
+    /// name: one GitHub leaves unset is left out. They are nothing where the
+    /// listing does not say them, as GitHub's REST API alone does, in
+    /// [`repositories_by_rest`](Owner::repositories_by_rest): a caller that
+    /// needs them of every repository of an organization asks for its
+    /// [`custom_properties`](Owner::custom_properties).
+    #[must_use]
+    pub fn properties(&self) -> Option<&[(String, Vec<String>)]> {
+        self.properties.as_deref()
     }
 
     /// Whether it is a template that others are made from: GitHub's and
@@ -369,6 +384,7 @@ struct RestRepository {
     #[serde(default, deserialize_with = "filled")]
     default_branch: Option<String>,
     topics: Option<Vec<String>>,
+    custom_properties: Option<BTreeMap<String, Option<Property>>>,
     // GitHub names the first and Forgejo the second.
     is_template: Option<bool>,
     template: Option<bool>,
@@ -428,6 +444,7 @@ impl HubNode {
                 .into_iter()
                 .map(|node| node.topic.name)
                 .collect(),
+            properties: None,
             template: self.is_template,
             language: self.primary_language.map(|language| language.name),
             created: at_any(self.created_at.as_deref())?,
@@ -453,6 +470,7 @@ impl LabNode {
             fork: self.forked_from.is_some(),
             default_branch: self.repository.and_then(|repository| repository.root_ref),
             topics: self.topics.unwrap_or_default(),
+            properties: None,
             template: false,
             language: None,
             created: at_any(self.created_at.as_deref())?,
@@ -478,6 +496,7 @@ impl RestRepository {
             fork: self.fork,
             default_branch: self.default_branch,
             topics: self.topics.unwrap_or_default(),
+            properties: self.custom_properties.map(set),
             template: self.is_template.or(self.template).unwrap_or(false),
             language: self.language,
             created: at_any(self.created_at.as_deref())?,
@@ -503,6 +522,7 @@ impl RestProject {
             fork: self.forked_from_project.is_some(),
             default_branch: self.default_branch,
             topics: self.topics.unwrap_or_default(),
+            properties: None,
             template: false,
             language: None,
             created: at_any(self.created_at.as_deref())?,
@@ -657,7 +677,7 @@ impl Owner {
     /// topics, and the repositories a user may only push to left out;
     /// GitLab's a group's or a user's projects, in one query each page too,
     /// in the order GitLab lists them, a subgroup's left out unless it is
-    /// asked [`with_subgroups`](List::with_subgroups); and Forgejo's
+    /// asked [`subgroups`](List::subgroups); and Forgejo's
     /// through its REST API, which offers no GraphQL, page by numbered
     /// page, so a caller that kept each page's validators asks it again
     /// [`relisted`](List::relisted), which GraphQL's listings are not:
@@ -756,7 +776,7 @@ impl List<OwnedRepository> {
     /// GitHub and Forgejo the listing is the same listing: an owner there
     /// holds no other owner, so there is nothing below it to list.
     #[must_use]
-    pub fn with_subgroups(self) -> Self {
+    pub fn subgroups(self) -> Self {
         if self.forge() == Forge::GitLab && !self.of_graph() {
             return self.asking_anew("include_subgroups", "true");
         }

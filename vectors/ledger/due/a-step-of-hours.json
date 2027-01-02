@@ -1,0 +1,13 @@
+{
+  "component": "ledger",
+  "case": "due/a-step-of-hours",
+  "input": {
+    "cron": "0 */6 * * *",
+    "zone": "UTC",
+    "ran_to": 1767229200000,
+    "now": "2026-01-01T13:00:00Z"
+  },
+  "expect": {
+    "ok": "2026-01-01T12:00:00Z"
+  }
+}

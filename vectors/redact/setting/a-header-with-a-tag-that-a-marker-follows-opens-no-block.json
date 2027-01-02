@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-header-with-a-tag-that-a-marker-follows-opens-no-block",
+  "input": {
+    "text": "password: !s3cr3t |[REDACTED]\n  shown\npassword: &h4nter2x |- [REDACTED]\n  shown\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: ![REDACTED] |[REDACTED]\n  shown\npassword: &[REDACTED] |- [REDACTED]\n  shown\nnext: shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

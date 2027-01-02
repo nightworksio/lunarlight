@@ -8,7 +8,8 @@
         "status": "success",
         "event": "merge_request_event",
         "branch": "main",
-        "head_sha": "a9"
+        "head_sha": "a9",
+        "last_changed_first": true
       }
     },
     "answers": [

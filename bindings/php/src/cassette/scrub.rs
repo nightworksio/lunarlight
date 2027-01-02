@@ -4,11 +4,9 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_bridge::secret::Secret as Held;
-use serde_json::{Map, Value, json};
+use lunarlight_cassette::Ids;
 
 use crate::failure;
-use crate::lent::Lent;
 use crate::number::{count, whole};
 use crate::redact::{Keys, Shape};
 use crate::secret::Secret;
@@ -21,12 +19,18 @@ use crate::secret::Secret;
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[derive(Default, Clone)]
 pub struct Scrub {
-    /// The redactor's rules, as the bridge reads them.
-    rules: Map<String, Value>,
-    knowing: Vec<Held>,
-    replacing: Vec<(Held, String)>,
-    renumbering: Option<Value>,
+    /// The keys the redactor takes values out under, where they are not
+    /// those that ship.
+    keys: Option<lunarlight_redact::Keys>,
+    /// The shapes the redactor finds, where they are not those that ship.
+    shapes: Option<Vec<lunarlight_redact::Shape>>,
+    knowing: Vec<lunarlight_secret::Secret<Vec<u8>>>,
+    replacing: Vec<(lunarlight_secret::Secret<Vec<u8>>, String)>,
+    /// The fewest and the most digits of an id, and the first it is
+    /// renumbered to.
+    renumbering: Option<(usize, usize, u64)>,
     keeping: Vec<String>,
+    showing: Vec<String>,
     at_most: Option<usize>,
 }
 
@@ -42,20 +46,17 @@ impl Scrub {
         keys: Option<&Keys>,
         shapes: Option<&ZendHashTable>,
     ) -> Result<Self, PhpException> {
-        let mut rules = Map::new();
-        if let Some(keys) = keys {
-            rules.insert("keys".to_owned(), json!(keys.0));
-        }
-        if let Some(shapes) = shapes {
+        let shapes = shapes.map(|shapes| {
             let shapes = shapes.values().map(|shape| {
                 let shape = shape.extract::<ClassRef<Shape>>();
-                let shape = shape.map(|shape| shape.rule.clone());
+                let shape = shape.map(|shape| shape.engine().clone());
                 shape.ok_or_else(|| failure::type_error("a Shape was expected"))
             });
-            rules.insert("shapes".to_owned(), shapes.collect::<Result<_, _>>()?);
-        }
+            shapes.collect::<Result<Vec<_>, _>>()
+        });
         Ok(Self {
-            rules,
+            keys: keys.map(|keys| keys.engine().clone()),
+            shapes: shapes.transpose()?,
             ..Self::default()
         })
     }
@@ -63,7 +64,7 @@ impl Scrub {
     /// The same scrub, told of `secret` beside those a request carried.
     pub fn knowing(&self, secret: &Secret) -> Self {
         let mut scrub = self.clone();
-        scrub.knowing.push(secret.0.clone().into());
+        scrub.knowing.push(secret.0.clone());
         scrub
     }
 
@@ -71,7 +72,7 @@ impl Scrub {
     /// name that is not to be written.
     pub fn replacing(&self, secret: &Secret, text: String) -> Self {
         let mut scrub = self.clone();
-        scrub.replacing.push((secret.0.clone().into(), text));
+        scrub.replacing.push((secret.0.clone(), text));
         scrub
     }
 
@@ -86,7 +87,7 @@ impl Scrub {
         let most: usize = count(most, "the digits of an id")?;
         let first: u64 = count(first, "the first id")?;
         Ok(Self {
-            renumbering: Some(json!({ "digits": [fewest, most], "first": first })),
+            renumbering: Some((fewest, most, first)),
             ..self.clone()
         })
     }
@@ -96,6 +97,15 @@ impl Scrub {
     pub fn keeping(&self, name: String) -> Self {
         let mut scrub = self.clone();
         scrub.keeping.push(name);
+        scrub
+    }
+
+    /// The same scrub, keeping the value of the header `name` as it is,
+    /// though its name says it carries a credential: a webhook's signature
+    /// a replay checks.
+    pub fn showing(&self, name: String) -> Self {
+        let mut scrub = self.clone();
+        scrub.showing.push(name);
         scrub
     }
 
@@ -112,7 +122,8 @@ impl Scrub {
     }
 
     /// What a dump shows of it: how many secrets it knows and replaces, the
-    /// headers it keeps and the longest body it keeps, where it was told.
+    /// headers it keeps and shows, and the longest body it keeps, where it
+    /// was told.
     ///
     /// # Errors
     ///
@@ -122,37 +133,61 @@ impl Scrub {
         shown.insert("knowing", whole(self.knowing.len()))?;
         shown.insert("replacing", whole(self.replacing.len()))?;
         shown.insert("keeping", self.keeping.clone())?;
+        shown.insert("showing", self.showing.clone())?;
         shown.insert("at_most", self.at_most.map(whole))?;
         Ok(shown)
     }
 }
 
 impl Scrub {
-    /// `scrub`, or what ships where it is left out, as the bridge reads one,
-    /// each secret it names added to `lent`.
-    pub(super) fn given(scrub: Option<&Self>, lent: &mut Lent<'_>) -> Value {
+    /// `scrub`, or what ships where it is left out, as the crate scrubs.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where a secret it is told of is not UTF-8, which says
+    /// nothing of it.
+    pub(super) fn made(scrub: Option<&Self>) -> Result<lunarlight_cassette::Scrub, PhpException> {
         let shipped = Self::default();
         let scrub = scrub.unwrap_or(&shipped);
-        let knowing = scrub.knowing.iter().map(|known| lent.hand(known.clone()));
-        let knowing: Vec<usize> = knowing.collect();
-        let replacing = scrub.replacing.iter();
-        let replacing: Vec<Value> = replacing
-            .map(|(secret, text)| json!([lent.hand(secret.clone()), text]))
-            .collect();
-        let mut given = json!({
-            "rules": scrub.rules,
-            "knowing": knowing,
-            "replacing": replacing,
-            "keeping": scrub.keeping,
-        });
-        // The bridge refuses a part that is null, so what was not told is
-        // left out.
-        if let (Some(ids), Value::Object(parts)) = (&scrub.renumbering, &mut given) {
-            parts.insert("renumbering".to_owned(), ids.clone());
+        let mut rules = lunarlight_redact::Redactor::builder();
+        if let Some(keys) = &scrub.keys {
+            rules = rules.keys(keys.clone());
         }
-        if let (Some(bytes), Value::Object(parts)) = (scrub.at_most, &mut given) {
-            parts.insert("at_most".to_owned(), json!(bytes));
+        if let Some(shapes) = &scrub.shapes {
+            rules = rules.shapes(shapes.clone());
         }
-        given
+        let known = scrub.knowing.iter().map(text);
+        let known = known.collect::<Result<Vec<_>, _>>()?;
+        let mut made = lunarlight_cassette::Scrub::default()
+            .redacting(rules)
+            .knowing(known);
+        for (secret, to) in &scrub.replacing {
+            made = made.replacing(text(secret)?.expose(), to);
+        }
+        if let Some((fewest, most, first)) = scrub.renumbering {
+            made = made.renumbering(Ids::new(fewest..=most, first));
+        }
+        for name in &scrub.keeping {
+            made = made.keeping(name);
+        }
+        for name in &scrub.showing {
+            made = made.showing(name);
+        }
+        if let Some(bytes) = scrub.at_most {
+            made = made.at_most(bytes);
+        }
+        Ok(made)
     }
+}
+
+/// `secret` as a text the scrub looks for.
+///
+/// # Errors
+///
+/// A `ValueError` where it is not UTF-8, which says nothing of it.
+fn text(
+    secret: &lunarlight_secret::Secret<Vec<u8>>,
+) -> Result<lunarlight_secret::Secret<String>, PhpException> {
+    let text = Secret(secret.clone()).text();
+    text.map_err(|_| failure::value_error("a secret held in a text is not UTF-8"))
 }

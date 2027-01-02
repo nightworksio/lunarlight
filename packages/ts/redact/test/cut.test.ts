@@ -4,13 +4,21 @@ import { vectorsOf } from '../../tools/files.ts';
 import { quick } from '../../tools/quick.ts';
 import { fields } from '../../tools/vectors.ts';
 import { Redactor } from '../src/index.ts';
+import { LONGEST_LINE } from '../src/stream.ts';
 import { cut } from './answer.ts';
 import { numbers } from './numbers.ts';
 import { chunks, joined, known, streamed, utf8, whole } from './texts.ts';
 
-test('the text of a vector is answered the same wherever it is cut', () => {
+/** Each text is read twice for every place in it, which coverage makes minutes of. */
+const LONG = 600_000;
+
+test('the text of a vector is answered the same wherever it is cut', { timeout: LONG }, () => {
+    // A stream stands a marker for a line too long to hold, which a whole text is read past.
     const vectors = vectorsOf('redact').filter(
-        ({ input, expect }) => 'text' in input && 'ok' in fields(expect),
+        ({ input, expect }) =>
+            'text' in input &&
+            String(input['text']).length <= LONGEST_LINE &&
+            'ok' in fields(expect),
     );
     expect(vectors.length).toBeGreaterThan(0);
     vectors.forEach(({ input }) => {
@@ -22,7 +30,9 @@ test('the text of a vector is answered the same wherever it is cut', () => {
 test('any text is redacted the same whole, twice and in pieces', () => {
     const below = numbers(0x9e37_79b9);
     const parts = ['a', 'b', 'c', '#', '[X]', '[', 'X', ']', '\n', '\r', 'ab'];
-    const values = ['ab', 'bca', 'a\nb', 'X', ']a', 'b[', 'c\n\nc', 'aaa'];
+    // What a URL, a form and a JSON string escape, whole and in part.
+    parts.push('%62', String.raw`\u0061`, '\\', '%', '+', ' ');
+    const values = ['ab', 'bca', 'a\nb', 'X', ']a', 'b[', 'c\n\nc', 'aaa', 'a b'];
     const shapes = [
         { name: 'run', pattern: '#([a-c]+)' },
         { name: 'end', pattern: 'c$' },
@@ -55,6 +65,8 @@ test('keys and private keys are redacted the same whole, twice and in pieces', (
         ...['password', 'api_key', '"token"', '=', ': ', ':', '"', '\\"', '&', ';', '{', ']'],
         ...['one\ntwo', 'Version: 1', 'Authorization: ', 'Token', 'a="b', 'dek', '<token>'],
         ...['</token>', ' --password ', 'curl -u a:b', 'secret: |\n  ', '\n    '],
+        ...['password:\n  ', 'password: "', 'password = ', "'", '"""', '`', '\\\n', '!s3cr3t '],
+        ...['&a ', '# ', '<<EOT\n', "$(cat <<'EOT'\n", '\nEOT'],
     ];
     const redactor = new Redactor({ known: known('one\ntwo', 'QUJD') });
     for (let turn = 0; turn < quick(500, 100); turn++) {

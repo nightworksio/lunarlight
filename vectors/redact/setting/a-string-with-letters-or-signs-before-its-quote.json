@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-with-letters-or-signs-before-its-quote",
+  "input": {
+    "text": "password=b\"one two\" shown\npassword=$'one two' shown\npassword = f\"one two\" shown\npassword: Rb\"one two\" shown\npassword = @\"one two\" shown\n--password $'one two' shown\n--password-stdin <<<$'one two' shown\npassword=r\"\"\"one two\"\"\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=b\"[REDACTED]\" shown\npassword=$'[REDACTED]' shown\npassword = f\"[REDACTED]\" shown\npassword: Rb\"[REDACTED]\" shown\npassword = @\"[REDACTED]\" shown\n--password [REDACTED]\n--password-stdin <<<[REDACTED]\npassword=r\"\"\"[REDACTED]\"\"\" shown",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

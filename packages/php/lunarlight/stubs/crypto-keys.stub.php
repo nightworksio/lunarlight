@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Crypto {
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use RuntimeException;
@@ -258,8 +259,8 @@ namespace Lunarlight\Crypto {
         {
         }
 
-        /** Whether the key is taken, with an RSA modulus of `fewest_bits` bits or more. */
-        public function takesFrom(int $fewest_bits): bool
+        /** Whether the key is taken, with an RSA modulus of `fewestBits` bits or more. */
+        public function takesFrom(int $fewestBits): bool
         {
         }
 
@@ -498,7 +499,7 @@ namespace Lunarlight\Crypto {
      * Why no key was drawn. Where the source of random bytes threw, what it threw is the throwable
      * before it. Only the extension makes one.
      */
-    final class DrawError extends RuntimeException
+    final class DrawError extends RuntimeException implements Refusal
     {
         /** Why no key was drawn. */
         public readonly DrawReason $reason;

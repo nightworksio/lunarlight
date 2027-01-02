@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "too_many_components",
+    "at": 120,
     "line": 6
   }
 }

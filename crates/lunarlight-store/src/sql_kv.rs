@@ -39,6 +39,12 @@
 //! inserts a row with no epoch where it is not there. The column holds no
 //! `NULL`, so the database refuses either, and keeps none of the batch.
 //!
+//! A key that is only checked is held the same way: one that is to be there
+//! by the same update and the same look, which leave it as it was, and one
+//! that is to be absent by a row made and deleted again. That row is what
+//! another writer of the key waits for, or meets, so of two batches that
+//! each write what the other checks one is kept: a read would hold nothing.
+//!
 //! The update that checks a key also holds its row until the transaction
 //! ends, so no other writer moves it between the check and the write, on a
 //! database whose reads see what others committed since, as Postgres's do.
@@ -54,7 +60,7 @@ use std::fmt;
 
 use crate::current::Current;
 use crate::error::{FailedKind, StoreError};
-use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::kv::{Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_held, value_held};
 use crate::migrate::{MigrateError, Migration, migrate};
 use crate::names;
 use crate::page::{Cursor, Page, PageSize};
@@ -64,6 +70,15 @@ use crate::together::{Together, Write};
 /// The name of the list the table's layout is migrated by, which is the
 /// same for every store in the table.
 const HISTORY: &str = "lunarlight-kv";
+
+/// The most bytes of a row that are neither a name nor the value: the
+/// epoch's 32 digits, the version, and what the database writes of each
+/// column, with room to spare.
+const MOST_ROW: usize = 64;
+
+/// The most bytes of a row that are not the value or the store's name: the
+/// key's name, in up to three bytes for each of the key's, and the rest.
+const MOST_NAME_AND_ROW: usize = 3 * MOST_KEY_BYTES + MOST_ROW;
 
 /// A character after every one a key's name holds, which closes the range
 /// of the names under a prefix.
@@ -156,8 +171,8 @@ enum Kept {
     Made(usize),
     /// A value replaced, at this versionstamp.
     Replaced(Versionstamp),
-    /// A key deleted.
-    Deleted,
+    /// A key deleted, or only checked, which the batch gives none.
+    Unstamped,
 }
 
 impl Kept {
@@ -176,7 +191,7 @@ impl Kept {
                 }
             }
             Self::Replaced(versionstamp) => Ok(Some(versionstamp)),
-            Self::Deleted => Ok(None),
+            Self::Unstamped => Ok(None),
         }
     }
 }
@@ -297,72 +312,74 @@ impl<S: Sql> SqlKv<S> {
         at: usize,
     ) -> Result<Option<(Vec<Statement>, Kept)>, StoreError> {
         let mut params = vec![self.store.as_str().into(), name.into()];
-        let (value, expected) = match write {
-            Write::Set {
-                value,
-                expected: None,
-                ..
-            } => {
-                let made = format!(
-                    "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) RETURNING epoch",
-                    self.at(1),
-                    self.at(2),
-                    self.at(3),
-                    epoch(self.sql.dialect())
-                );
-                params.push(value.clone().into());
-                let made = Statement::query(made, params);
+        let Some(expected) = write.expected() else {
+            if let Write::Set { value, .. } = write {
+                let made = self.unheld(params, value.clone());
                 return Ok(Some((vec![made], Kept::Made(at))));
             }
-            Write::Set {
-                value,
-                expected: Some(expected),
-                ..
-            } => (Some(value), expected),
-            Write::Delete { expected, .. } => (None, expected),
+            let gone = format!("DELETE FROM lunarlight_kv WHERE {}", self.about());
+            let made = self.unheld(params.clone(), Vec::new());
+            let gone = Statement::change(gone, params);
+            return Ok(Some((vec![made, gone], Kept::Unstamped)));
         };
         let Some((epoch, version)) = parsed(expected) else {
             return Ok(None);
         };
-        let Some(value) = value else {
-            let held = format!(
-                "UPDATE lunarlight_kv SET epoch = {} WHERE {}",
-                self.held_at(3, 4),
+        if let Write::Set { value, .. } = write {
+            let next = version.checked_add(1).ok_or_else(spent)?;
+            let replaced = format!(
+                "UPDATE lunarlight_kv SET value = {}, version = {}, epoch = {} WHERE {}",
+                self.at(3),
+                self.at(4),
+                self.held_at(5, 6),
                 self.about()
             );
+            params.extend([
+                value.clone().into(),
+                next.into(),
+                epoch.into(),
+                version.into(),
+            ]);
+            let statements = vec![
+                Statement::change(replaced, params),
+                self.there(name, epoch, next),
+            ];
+            return Ok(Some((statements, Kept::Replaced(stamp(epoch, next)))));
+        }
+        let held = format!(
+            "UPDATE lunarlight_kv SET epoch = {} WHERE {}",
+            self.held_at(3, 4),
+            self.about()
+        );
+        params.extend([epoch.into(), version.into()]);
+        let mut statements = vec![
+            Statement::change(held, params.clone()),
+            self.there(name, epoch, version),
+        ];
+        if matches!(write, Write::Delete { .. }) {
             let deleted = format!(
                 "DELETE FROM lunarlight_kv WHERE {} AND epoch = {} AND version = {}",
                 self.about(),
                 self.at(3),
                 self.at(4)
             );
-            params.extend([epoch.into(), version.into()]);
-            let statements = vec![
-                Statement::change(held, params.clone()),
-                self.there(name, epoch, version),
-                Statement::change(deleted, params),
-            ];
-            return Ok(Some((statements, Kept::Deleted)));
-        };
-        let next = version.checked_add(1).ok_or_else(spent)?;
-        let replaced = format!(
-            "UPDATE lunarlight_kv SET value = {}, version = {}, epoch = {} WHERE {}",
+            statements.push(Statement::change(deleted, params));
+        }
+        Ok(Some((statements, Kept::Unstamped)))
+    }
+
+    /// The statement that makes a key with `value` and answers its epoch,
+    /// and that fails where the key holds one: `params` name the key.
+    fn unheld(&self, mut params: Vec<Value>, value: Vec<u8>) -> Statement {
+        let made = format!(
+            "INSERT INTO lunarlight_kv (store, name, value, epoch, version) VALUES ({}, {}, {}, {}, 1) RETURNING epoch",
+            self.at(1),
+            self.at(2),
             self.at(3),
-            self.at(4),
-            self.held_at(5, 6),
-            self.about()
+            epoch(self.sql.dialect())
         );
-        params.extend([
-            value.clone().into(),
-            next.into(),
-            epoch.into(),
-            version.into(),
-        ]);
-        let statements = vec![
-            Statement::change(replaced, params),
-            self.there(name, epoch, next),
-        ];
-        Ok(Some((statements, Kept::Replaced(stamp(epoch, next)))))
+        params.push(value.into());
+        Statement::query(made, params)
     }
 
     /// Makes `key` with `value` where it holds none, and answers the new
@@ -430,6 +447,8 @@ impl<S: Sql> Kv for SqlKv<S> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        value_held(&value, self.most_value())?;
         let mut params = self.named(key)?;
         let Some(expected) = expected else {
             return self.made(params, value).await;
@@ -452,6 +471,14 @@ impl<S: Sql> Kv for SqlKv<S> {
             .transaction(vec![Statement::change(replaced, params)])
             .await?;
         Ok((Answer::first(answers).changed == 1).then(|| stamp(epoch, next)))
+    }
+
+    /// What the database keeps in a row, less what the rest of the row
+    /// takes: the store's name, the key's, which `names` writes in up to
+    /// three bytes for each of its own, and the versionstamp.
+    fn most_value(&self) -> usize {
+        let rest = self.store.len().saturating_add(MOST_NAME_AND_ROW);
+        self.sql.most_bytes().saturating_sub(rest)
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
@@ -483,6 +510,7 @@ impl<S: Sql> Kv for SqlKv<S> {
     /// order of their keys' names, as the module says.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, usize::MAX)?;
+        Write::held(&writes, MOST_KEY_BYTES, self.most_value())?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
         }

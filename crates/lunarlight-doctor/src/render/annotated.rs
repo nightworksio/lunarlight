@@ -38,10 +38,13 @@ use crate::status::Status;
 /// - a finding that points at a line is on that line, and on its column
 ///   where it names one, the one column it starts and ends on;
 /// - a finding about a whole file is on line 1 of the file;
-/// - a finding that points at no file is no annotation. It is one of
-///   [`unplaced`](Self::unplaced), for the caller to say in the run's
-///   summary, unless [`unplaced_at`](Self::unplaced_at) names a file to
-///   put it at, on line 1.
+/// - a finding that points at no file is no annotation, and neither is one
+///   whose file is not written from the root, which is absolute, on a
+///   drive or climbs out by `..`
+///   ([`Location::is_within_root`](crate::Location::is_within_root)). It
+///   is one of [`unplaced`](Self::unplaced), for the caller to say in the
+///   run's summary, unless [`unplaced_at`](Self::unplaced_at) names a file
+///   to put it at, on line 1.
 ///
 /// So every check of the report either holds, is one of
 /// [`placed`](Self::placed) or is one of [`unplaced`](Self::unplaced), and
@@ -66,7 +69,8 @@ use crate::status::Status;
 ///
 /// # What a forge still refuses
 ///
-/// Nothing here cuts a text or changes a path. GitHub takes a path
+/// Nothing here cuts a text or changes a path beyond what a
+/// [`Location`] writes as `/`. GitHub takes a path
 /// written from the repository's root, a message of at most 64 KB and a
 /// title of at most 255 characters, and refuses the whole change of a run
 /// that holds another: the forge crate refuses it by a kind before it is
@@ -96,6 +100,13 @@ impl<'a> Annotated<'a> {
         }
     }
 
+    /// The same, placed where a caller has a file to place it at:
+    /// `unplaced` as [`unplaced_at`](Self::unplaced_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>) -> Self {
+        Self { unplaced, ..self }
+    }
+
     /// Each check that is an annotation, in the order of the report, with
     /// where it is and what it says.
     #[must_use]
@@ -112,15 +123,7 @@ impl<'a> Annotated<'a> {
     /// names none, in the order of the report.
     #[must_use]
     pub fn unplaced(&self) -> Vec<&'a Checked> {
-        self.report
-            .checks()
-            .iter()
-            .filter(|checked| {
-                level(checked.finding().status()).is_some()
-                    && self.unplaced.is_none()
-                    && checked.finding().location().is_none()
-            })
-            .collect()
+        super::unplaced(self.report, self.unplaced)
     }
 
     /// The annotations, in the order of the report, as
@@ -134,7 +137,7 @@ impl<'a> Annotated<'a> {
     /// The annotation of `checked`, where it is one.
     fn place(&self, checked: &'a Checked) -> Option<Placed<'a>> {
         let level = level(checked.finding().status())?;
-        let location = checked.finding().location();
+        let location = super::placed(checked);
         Some(Placed {
             checked,
             path: location.map(Location::file).or(self.unplaced)?,
@@ -437,6 +440,10 @@ mod tests {
         let report = pointed();
         let annotated = report.annotated();
         let put = annotated.unplaced_at("doctor.toml");
+        let located = report.annotated().located(Some("doctor.toml"));
+        assert_eq!(located.to_string(), put.to_string());
+        let bare = report.annotated().located(None);
+        assert_eq!(bare.to_string(), report.annotated().to_string());
         let written = read(put);
         let placed = written["placed"].as_array().unwrap();
         let at: Vec<_> = placed
@@ -460,6 +467,50 @@ mod tests {
         assert_eq!(put.unplaced(), Vec::<&Checked>::new());
         // The first is as it was: naming a file makes another.
         assert_eq!(annotated.placed().len(), 3);
+    }
+
+    #[test]
+    fn a_finding_whose_file_is_not_written_from_the_root_is_placed_as_one_with_none() {
+        let mut report = Report::new("doctor");
+        for (id, file) in [
+            ("home", "/home/someone/app.toml"),
+            ("drive", "C:\\work\\app.toml"),
+            ("up", "config/../../app.toml"),
+            ("within", "config\\app.toml"),
+        ] {
+            report.push(
+                id,
+                id,
+                Finding::fail("what", "means", "todo").at(Location::at_line(file, 3)),
+            );
+        }
+        let annotated = report.annotated();
+        assert_eq!(ids(&annotated.unplaced()), ["home", "drive", "up"]);
+        let placed: Vec<_> = annotated
+            .placed()
+            .iter()
+            .map(|one| (one.path(), one.line()))
+            .collect();
+        assert_eq!(placed, [("config/app.toml", 3)]);
+        let put = annotated.unplaced_at("doctor.toml");
+        let placed: Vec<_> = put
+            .placed()
+            .iter()
+            .map(|one| (one.path(), one.line()))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("doctor.toml", 1),
+                ("doctor.toml", 1),
+                ("doctor.toml", 1),
+                ("config/app.toml", 3)
+            ]
+        );
+        assert_eq!(
+            report.github().to_string().lines().next(),
+            Some("::error title=doctor%3A home::what%0Ameans%0Atodo")
+        );
     }
 
     #[test]

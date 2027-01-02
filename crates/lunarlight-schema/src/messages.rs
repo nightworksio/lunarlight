@@ -7,11 +7,6 @@ use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
-/// The limits are how large and how deeply nested a text may be.
-pub(crate) const fn kind_json() -> Message<'static> {
-    Message::plain("schema.kind.json", "the text is not JSON within the limits")
-}
-
 /// A keyword is a word of the language schemas are written in.
 pub(crate) const fn kind_untaken() -> Message<'static> {
     Message::plain("schema.kind.untaken", "the keyword is not one this reader takes")
@@ -52,19 +47,28 @@ pub(crate) const fn kind_cycle() -> Message<'static> {
     Message::plain("schema.kind.cycle", "the schema reaches itself without reading into the value")
 }
 
-/// The limits are set by the application.
-pub(crate) const fn kind_too_large() -> Message<'static> {
-    Message::plain("schema.kind.too_large", "the schema is larger than the limits take")
+/// The limits are set by the application. The limit is a count of bytes, documents, schemas, instructions of a pattern or digits.
+pub(crate) fn kind_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the schema or the text is past its limit of {most}");
+    Message::new("schema.kind.too_large", english)
+        .public("most", most)
 }
 
-/// The check applies schemas within each other.
-pub(crate) const fn kind_too_deep() -> Message<'static> {
-    Message::plain("schema.kind.too_deep", "the check nests deeper than the limits take")
+/// The limit is how many arrays and objects a text holds within each other, or how many schemas a check or a model applies within each other.
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the schema or the text nests past its limit of {most}");
+    Message::new("schema.kind.too_deep", english)
+        .public("most", most)
 }
 
 /// The work of a check is counted, and the limits hold it.
-pub(crate) const fn kind_too_much() -> Message<'static> {
-    Message::plain("schema.kind.too_much", "the check does more work than the limits take")
+pub(crate) fn kind_too_much(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the check does more work than its limit of {most}");
+    Message::new("schema.kind.too_much", english)
+        .public("most", most)
 }
 
 /// A model of types is what code is written from.
@@ -91,22 +95,26 @@ pub(crate) fn place_keyword<'m>(what: &'m dyn Says, keyword: &'m str, document: 
         .private("at", at)
 }
 
-/// What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its bytes are counted from 0.
-pub(crate) fn place_schema_byte<'m>(what: &'m dyn Says, document: &'m str, byte: impl Into<Whole>) -> Message<'m> {
+/// What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its lines are counted from 1 and its bytes from 0.
+pub(crate) fn place_schema_byte<'m>(what: &'m dyn Says, document: &'m str, line: impl Into<Whole>, byte: impl Into<Whole>) -> Message<'m> {
+    let line: Whole = line.into();
     let byte: Whole = byte.into();
-    let english = format!("{what}, in {document:?} at byte {byte}");
+    let english = format!("{what}, in {document:?} on line {line} at byte {byte}");
     Message::new("schema.place.schema_byte", english)
         .public("what", what.said())
         .private("document", document)
+        .public("line", line)
         .public("byte", byte)
 }
 
-/// What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its bytes are counted from 0.
-pub(crate) fn place_value_byte(what: &dyn Says, byte: impl Into<Whole>) -> Message<'_> {
+/// What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its lines are counted from 1 and its bytes from 0.
+pub(crate) fn place_value_byte(what: &dyn Says, line: impl Into<Whole>, byte: impl Into<Whole>) -> Message<'_> {
+    let line: Whole = line.into();
     let byte: Whole = byte.into();
-    let english = format!("{what}, in the value checked at byte {byte}");
+    let english = format!("{what}, in the value checked on line {line} at byte {byte}");
     Message::new("schema.place.value_byte", english)
         .public("what", what.said())
+        .public("line", line)
         .public("byte", byte)
 }
 

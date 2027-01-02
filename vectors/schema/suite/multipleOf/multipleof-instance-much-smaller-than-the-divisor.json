@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/multipleOf/multipleof-instance-much-smaller-than-the-divisor",
+  "input": {
+    "description": "multipleOf instance much smaller than the divisor",
+    "schema": "{\"multipleOf\": 1}",
+    "tests": [
+      {
+        "description": "1e-20 is not a multiple of 1",
+        "data": "1e-20"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false
+    ]
+  }
+}

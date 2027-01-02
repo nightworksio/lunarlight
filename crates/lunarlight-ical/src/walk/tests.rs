@@ -1,6 +1,7 @@
 use jiff::civil::{DateTime, date};
 use lunarlight_calendar as calendar;
 
+use super::grid::by_remainder;
 use super::{
     Budget, Ends, MOST_STEPS_OF_AN_EXPANSION, MOST_TIMES, MOST_TIMES_OF_AN_EXPANSION, Walked,
     walk as walk_within,
@@ -24,6 +25,7 @@ fn ends(last: (i64, i64, i64), from: Option<DateTime>) -> Ends<'static> {
     Ends {
         from: from.map(of_wall),
         last: calendar::days(last.0, last.1, last.2)
+            .unwrap()
             .saturating_add(1)
             .saturating_mul(DAY)
             .saturating_sub(1),
@@ -204,11 +206,12 @@ fn a_count_numbers_the_times_before_the_time_a_walk_starts_from() {
             &ends((2026, 9, 1), skip),
         )
     };
-    // The start and the 316 months to May 2026 are 317 times: a count of
-    // them names none from June, one more names June, and three more the
+    // The start and the 316 months to May 2026 are 317 times, each month
+    // holding one: a count of them is reached by division and names none
+    // from June, offering none; one more names June, and three more the
     // summer, each offered and no time before it.
     assert_eq!(named(317).times, []);
-    assert_eq!(named(317).offered, 1);
+    assert_eq!(named(317).offered, 0);
     assert_eq!(named(316).offered, 0);
     assert_eq!(named(318).times, [date(2026, 6, 1).at(0, 0, 0, 0)]);
     let summer = named(320);
@@ -231,10 +234,267 @@ fn a_count_numbers_the_times_before_the_time_a_walk_starts_from() {
     assert_eq!(late.times, [date(2026, 6, 1).at(12, 0, 0, 0)]);
 }
 
+/// The steps the walk of `text` from `start` within `ends` takes from the
+/// budget of an expansion, and what it found.
+fn stepped(text: &str, start: DateTime, ends: &Ends<'_>) -> (i64, Walked) {
+    let mut budget = Budget::new();
+    let walked = walk_within(&rule(text), start, ends, &mut budget);
+    let taken = MOST_STEPS_OF_AN_EXPANSION.saturating_sub(budget.steps);
+    (taken, walked)
+}
+
+#[test]
+fn a_count_of_periods_that_each_hold_as_many_times_is_reached_by_division() {
+    // From 1600 the days to 2026 are 155,594, past a 400-year cycle: each
+    // holds one time, so they are counted, not examined, and the 1st of
+    // January 2026 is the 155,595th time, the start the first.
+    let start = date(1600, 1, 1).at(0, 0, 0, 0);
+    let window = ends((2026, 1, 2), Some(date(2026, 1, 1).at(0, 0, 0, 0)));
+    let (steps, walked) = stepped("FREQ=DAILY;COUNT=200000", start, &window);
+    assert_eq!(
+        walked.times,
+        [
+            date(2026, 1, 1).at(0, 0, 0, 0),
+            date(2026, 1, 2).at(0, 0, 0, 0)
+        ]
+    );
+    assert!(!walked.cut_short);
+    assert_eq!(walked.offered, 2);
+    // The time of day, the start's day, the two in the window.
+    assert_eq!(steps, 4);
+    let (_, last) = stepped("FREQ=DAILY;COUNT=155595", start, &window);
+    assert_eq!(last.times, [date(2026, 1, 1).at(0, 0, 0, 0)]);
+    let (_, none) = stepped("FREQ=DAILY;COUNT=155594", start, &window);
+    assert_eq!(none.times, []);
+    assert!(!none.cut_short);
+    assert_eq!(none.offered, 0);
+    // A count reached in the start's period is reached there, and the
+    // walk ends at the next time it offers.
+    let (_, one) = stepped(
+        "FREQ=DAILY;COUNT=1",
+        date(2026, 1, 1).at(0, 0, 0, 0),
+        &ends((2026, 1, 9), Some(date(2026, 1, 2).at(0, 0, 0, 0))),
+    );
+    assert_eq!(one.times, []);
+    assert_eq!(one.offered, 1);
+}
+
+#[test]
+fn a_period_before_the_window_is_one_step_once_one_of_its_shape_was_examined() {
+    // The 29th of February is in some years and not others, so the years
+    // from 1981 to 2027 are examined until one of each of the 27 shapes
+    // that are not 1980's was, of 9,861 days, and the other 20 are a step
+    // each: with the time of day, 1980, the start's, and 2028, in the
+    // window.
+    let window = ends((2028, 12, 31), Some(date(2028, 1, 1).at(0, 0, 0, 0)));
+    let (steps, walked) = stepped(
+        "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=100",
+        date(1980, 2, 29).at(0, 0, 0, 0),
+        &window,
+    );
+    assert_eq!(walked.times, [date(2028, 2, 29).at(0, 0, 0, 0)]);
+    assert_eq!(steps, 1 + 366 + 9_861 + 20 + 366);
+    assert_eq!(walked.checked, 366 + 9_861 + 366);
+    // Each year holds one time on the 1st of January: the start's year is
+    // examined, the 45 after it are counted, and 2026 is examined.
+    let (steps, walked) = stepped(
+        "FREQ=YEARLY;COUNT=100",
+        date(1980, 1, 1).at(0, 0, 0, 0),
+        &ends((2026, 12, 31), Some(date(2026, 1, 1).at(0, 0, 0, 0))),
+    );
+    assert_eq!(walked.times, [date(2026, 1, 1).at(0, 0, 0, 0)]);
+    assert_eq!(steps, 1 + 366 + 365);
+    // A rule with no count takes no period before the window's but the
+    // one that holds it, which is examined.
+    let (steps, _) = stepped(
+        "FREQ=MONTHLY;INTERVAL=3",
+        date(2000, 1, 1).at(0, 0, 0, 0),
+        &ends((2026, 6, 30), Some(date(2026, 6, 1).at(0, 0, 0, 0))),
+    );
+    // April ends before June: its 30 days, and nothing more until July,
+    // past the last day.
+    assert_eq!(steps, 1 + 30);
+    // Hundreds of counted rules from decades ago leave the budget to the
+    // walks after them.
+    let mut budget = Budget::new();
+    for _ in 0..300 {
+        let walked = walk_within(
+            &rule("FREQ=MONTHLY;BYDAY=MO;COUNT=10000"),
+            date(1980, 1, 7).at(9, 0, 0, 0),
+            &ends((2026, 1, 5), Some(date(2026, 1, 5).at(0, 0, 0, 0))),
+            &mut budget,
+        );
+        assert_eq!(walked.times, [date(2026, 1, 5).at(9, 0, 0, 0)]);
+        assert!(!walked.cut_short);
+    }
+}
+
+#[test]
+fn rules_of_centuries_ago_that_name_nothing_pay_for_every_day_they_look_at() {
+    // February has no 30th, so no year is counted by division: those from
+    // 1701 to 2025 are examined until one of each shape was, and the rest
+    // are a step each, 10,891 steps for 10,592 days. 429 of them are
+    // walked whole, and the budget cuts short each after them, every day
+    // a rule looked at a step taken before.
+    let start = date(1700, 2, 1).at(0, 0, 0, 0);
+    let window = ends((2026, 12, 31), Some(date(2026, 1, 1).at(0, 0, 0, 0)));
+    let rule = rule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30;COUNT=5");
+    let mut budget = Budget::new();
+    let (mut whole, mut checked) = (0, 0);
+    for _ in 0..1000 {
+        let before = budget.steps;
+        let walked = walk_within(&rule, start, &window, &mut budget);
+        assert_eq!(walked.times, []);
+        assert!(walked.checked <= before - budget.steps);
+        if !walked.cut_short {
+            whole += 1;
+            assert_eq!((walked.checked, before - budget.steps), (10_592, 10_891));
+        }
+        checked += walked.checked;
+    }
+    assert_eq!(whole, 429);
+    assert!(checked <= MOST_STEPS_OF_AN_EXPANSION);
+}
+
+#[test]
+fn a_period_past_the_until_is_examined_and_ends_the_walk() {
+    // Each year to 2032 is counted, 5 of them from one of their shape; a
+    // year past the until is examined, though 2036 is of 2008's shape, and
+    // its 29th of February ends the walk.
+    let until = |wall: DateTime| wall > date(2032, 12, 31).at(23, 59, 59, 0);
+    let ends = Ends {
+        from: Some(of_wall(date(2100, 1, 1).at(0, 0, 0, 0))),
+        last: of_wall(date(2101, 1, 1).at(0, 0, 0, 0)),
+        past_until: &until,
+    };
+    let (steps, walked) = stepped(
+        "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=1000",
+        date(2000, 2, 29).at(0, 0, 0, 0),
+        &ends,
+    );
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!(steps, 1 + 366 + 9_866 + 3 * 365 + 366);
+    assert_eq!(walked.checked, 366 + 9_861 + 3 * 365 + 366);
+}
+
+#[test]
+fn a_count_reached_in_a_period_counted_from_its_shape_ends_the_walk_there() {
+    // The 9th 29th of February from 1980 is 2012's, whose year is of
+    // 1984's shape: it is counted in one step and the walk ends there,
+    // with no year after it taken.
+    let (steps, walked) = stepped(
+        "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=9",
+        date(1980, 2, 29).at(0, 0, 0, 0),
+        &ends((2100, 12, 31), Some(date(2100, 1, 1).at(0, 0, 0, 0))),
+    );
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!((steps, walked.checked), (10_233, 10_227));
+}
+
+#[test]
+fn a_count_reached_by_division_names_what_a_walk_from_the_start_names() {
+    // Each rule from its start to 2030, and from the 10th of June 2013 on:
+    // the second names what the first does from that day, whether its
+    // periods each hold as many times or not.
+    let start = date(2000, 1, 15).at(9, 0, 0, 0);
+    let from = date(2013, 6, 10).at(0, 0, 0, 0);
+    let rules = [
+        "FREQ=DAILY;COUNT=5000",
+        "FREQ=DAILY;COUNT=4900",
+        "FREQ=DAILY;INTERVAL=3;COUNT=2000",
+        "FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2;COUNT=5000",
+        "FREQ=DAILY;BYMONTH=1,6;COUNT=1500",
+        "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=2500",
+        "FREQ=WEEKLY;BYDAY=MO,MO,FR;BYHOUR=9,12;COUNT=3000",
+        "FREQ=WEEKLY;INTERVAL=2;COUNT=500",
+        "FREQ=WEEKLY;BYMONTH=6;COUNT=200",
+        "FREQ=MONTHLY;COUNT=200",
+        "FREQ=MONTHLY;BYMONTHDAY=1,15,28;COUNT=600",
+        "FREQ=MONTHLY;BYMONTHDAY=-1,-28;COUNT=400",
+        "FREQ=MONTHLY;BYMONTHDAY=28,-1;COUNT=400",
+        "FREQ=MONTHLY;BYMONTHDAY=29;COUNT=200",
+        "FREQ=MONTHLY;BYMONTHDAY=-29;COUNT=200",
+        "FREQ=MONTHLY;BYMONTHDAY=1,2,3;BYSETPOS=-1;COUNT=200",
+        "FREQ=MONTHLY;BYMONTH=1,7;BYMONTHDAY=3;COUNT=60",
+        "FREQ=MONTHLY;BYDAY=MO;COUNT=1000",
+        "FREQ=YEARLY;COUNT=20",
+        "FREQ=YEARLY;BYMONTH=1,7;COUNT=40",
+        "FREQ=YEARLY;BYMONTH=1,7;BYMONTHDAY=3,4;COUNT=80",
+        "FREQ=YEARLY;BYMONTHDAY=-28;COUNT=200",
+        "FREQ=YEARLY;BYMONTHDAY=28,-1;COUNT=400",
+        "FREQ=YEARLY;BYYEARDAY=1,100,365;COUNT=50",
+        "FREQ=YEARLY;BYYEARDAY=-365,-1;COUNT=30",
+        "FREQ=YEARLY;BYYEARDAY=366;COUNT=10",
+        "FREQ=YEARLY;BYYEARDAY=-366;COUNT=10",
+        "FREQ=YEARLY;BYYEARDAY=1,-1;COUNT=40",
+        "FREQ=YEARLY;BYYEARDAY=100;BYMONTH=4;COUNT=40",
+        "FREQ=YEARLY;BYWEEKNO=20;COUNT=100",
+        "FREQ=YEARLY;BYDAY=MO;COUNT=1000",
+    ];
+    for text in rules {
+        let all = walk(&rule(text), start, &ends((2030, 1, 1), None));
+        assert!(!all.cut_short, "{text}");
+        let later: Vec<DateTime> = all
+            .times
+            .iter()
+            .copied()
+            .filter(|time| *time >= from)
+            .collect();
+        let walked = walk(&rule(text), start, &ends((2030, 1, 1), Some(from)));
+        assert_eq!(walked.times, later, "{text}");
+        assert!(!walked.cut_short, "{text}");
+    }
+}
+
+#[test]
+fn a_period_of_as_many_times_as_every_other_is_counted_without_being_examined() {
+    // From 2000 to a window in June 2013, and to one a year later: where
+    // each period holds as many times, those between are counted and take
+    // no step, so the later window costs no more; where one may not, each
+    // takes a step, and the year between costs its periods.
+    let start = date(2000, 1, 15).at(9, 0, 0, 0);
+    let window = |year: i16| ends((year.into(), 6, 10), Some(date(year, 6, 10).at(0, 0, 0, 0)));
+    let counted = [
+        ("FREQ=MONTHLY;BYMONTHDAY=28;COUNT=1000", true),
+        ("FREQ=MONTHLY;BYMONTHDAY=-28;COUNT=1000", true),
+        ("FREQ=MONTHLY;BYMONTHDAY=29;COUNT=1000", false),
+        ("FREQ=MONTHLY;BYMONTHDAY=-29;COUNT=1000", false),
+        ("FREQ=MONTHLY;BYMONTHDAY=1,-1;COUNT=1000", false),
+        ("FREQ=MONTHLY;BYMONTH=6;BYMONTHDAY=1;COUNT=1000", false),
+        ("FREQ=MONTHLY;BYDAY=MO;COUNT=1000", false),
+        ("FREQ=WEEKLY;BYDAY=MO,FR;COUNT=2000", true),
+        ("FREQ=WEEKLY;BYMONTH=6;COUNT=1000", false),
+        ("FREQ=DAILY;COUNT=10000", true),
+        ("FREQ=DAILY;BYDAY=MO;COUNT=10000", false),
+        ("FREQ=YEARLY;BYMONTHDAY=28;COUNT=1000", true),
+        ("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=1000", false),
+        ("FREQ=YEARLY;BYYEARDAY=365;COUNT=1000", true),
+        ("FREQ=YEARLY;BYYEARDAY=-365;COUNT=1000", true),
+        ("FREQ=YEARLY;BYYEARDAY=366;COUNT=1000", false),
+        ("FREQ=YEARLY;BYYEARDAY=1;BYMONTH=1;COUNT=1000", false),
+        ("FREQ=YEARLY;BYWEEKNO=1;COUNT=1000", false),
+        ("FREQ=YEARLY;BYYEARDAY=60;BYMONTHDAY=1;COUNT=1000", false),
+        ("FREQ=YEARLY;BYYEARDAY=1;BYWEEKNO=1;COUNT=1000", false),
+        ("FREQ=YEARLY;BYYEARDAY=1;BYDAY=MO;COUNT=1000", false),
+        ("FREQ=YEARLY;BYMONTHDAY=1;BYDAY=MO;COUNT=1000", false),
+        ("FREQ=DAILY;BYMONTHDAY=1;COUNT=10000", false),
+    ];
+    for (text, by_division) in counted {
+        let (early, walked) = stepped(text, start, &window(2013));
+        assert!(!walked.cut_short, "{text}");
+        let (late, walked) = stepped(text, start, &window(2014));
+        assert!(!walked.cut_short, "{text}");
+        assert_eq!(late == early, by_division, "{text}: {early} and {late}");
+    }
+}
+
 #[test]
 fn a_count_past_its_until_before_the_time_a_walk_starts_from_ends_there() {
-    // The times to 2001 are numbered, and the first past it ends the walk,
-    // rather than four hundred years of days walked to a window after it.
+    // The days to 2400 are counted by division, and the first time from
+    // the window, past the until, ends the walk, rather than four hundred
+    // years of days walked to it.
     let start = date(2000, 1, 1).at(0, 0, 0, 0);
     let until = |wall: DateTime| wall > date(2001, 1, 1).at(0, 0, 0, 0);
     let ends = Ends {
@@ -245,7 +505,7 @@ fn a_count_past_its_until_before_the_time_a_walk_starts_from_ends_there() {
     let walked = walk(&rule("FREQ=DAILY;COUNT=1000000"), start, &ends);
     assert_eq!(walked.times, []);
     assert!(!walked.cut_short);
-    assert_eq!(walked.offered, 0);
+    assert_eq!(walked.offered, 1);
     // So does one past the last.
     let ends = Ends {
         from: Some(of_wall(date(2400, 1, 1).at(0, 0, 0, 0))),
@@ -255,6 +515,34 @@ fn a_count_past_its_until_before_the_time_a_walk_starts_from_ends_there() {
     let walked = walk(&rule("FREQ=DAILY;COUNT=1000000"), start, &ends);
     assert_eq!(walked.times, []);
     assert!(!walked.cut_short);
+}
+
+#[test]
+fn a_count_reached_in_the_start_s_period_before_the_time_a_walk_starts_from_ends_there() {
+    // The Mondays of 2026 before June are more than the five there are.
+    let start = date(2026, 1, 5).at(0, 0, 0, 0);
+    let from = date(2026, 6, 1).at(0, 0, 0, 0);
+    let yearly = rule("FREQ=YEARLY;BYDAY=MO;COUNT=5");
+    let walked = walk(&yearly, start, &ends((2030, 1, 1), Some(from)));
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!(walked.offered, 0, "none of June is offered");
+    // One more than there are before June is in it.
+    let yearly = rule("FREQ=YEARLY;BYDAY=MO;COUNT=22");
+    let walked = walk(&yearly, start, &ends((2030, 1, 1), Some(from)));
+    assert_eq!(walked.times, [from]);
+}
+
+#[test]
+fn the_periods_counted_from_their_shape_end_a_walk_at_a_cycle_too() {
+    // Each leap day names one, so the thousandth is past the cycle that is
+    // examined from 1600 on, and none of the window is known to be one.
+    let start = date(1600, 2, 29).at(0, 0, 0, 0);
+    let from = date(2100, 1, 1).at(0, 0, 0, 0);
+    let leaps = rule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=1000");
+    let walked = walk(&leaps, start, &ends((2110, 1, 1), Some(from)));
+    assert_eq!(walked.times, []);
+    assert!(walked.cut_short);
 }
 
 #[test]
@@ -352,7 +640,7 @@ fn the_days_examined_end_a_walk_at_a_cycle_of_the_calendar() {
     );
     assert!(daily.cut_short);
     // Four hundred years of periods are examined, and the 401st is not.
-    let last = calendar::days(2026, 1, 1).saturating_add(CYCLE);
+    let last = calendar::days(2026, 1, 1).unwrap().saturating_add(CYCLE);
     let yearly = walk(&rule("FREQ=YEARLY"), start, &ends((9999, 1, 1), None));
     assert_eq!(yearly.times.len(), 399);
     assert!(yearly.cut_short);
@@ -373,7 +661,7 @@ fn a_walk_stops_at_its_until_and_at_the_end_of_the_years() {
     let until = |wall: DateTime| wall > date(2026, 1, 3).at(0, 0, 0, 0);
     let bounded = Ends {
         from: None,
-        last: calendar::days(2027, 1, 1).saturating_mul(DAY),
+        last: calendar::days(2027, 1, 1).unwrap().saturating_mul(DAY),
         past_until: &until,
     };
     assert_eq!(walk(&rule("FREQ=DAILY"), start, &bounded).times.len(), 2);
@@ -387,6 +675,18 @@ fn a_walk_stops_at_its_until_and_at_the_end_of_the_years() {
         &ends((10_000, 2, 1), None),
     );
     assert_eq!(hourly.times, [date(9999, 12, 31).at(1, 0, 0, 0)]);
+}
+
+#[test]
+fn an_interval_is_as_much_work_as_the_periods_it_takes_them_of() {
+    // A rule of a second each day lays out one period, and holds one.
+    let one = by_remainder(&[3], 86_400);
+    assert_eq!(one.into_iter().collect::<Vec<_>>(), [(3, vec![3])]);
+    let odd_and_even = by_remainder(&[0, 1, 2, 5], 2);
+    assert_eq!(
+        odd_and_even.into_iter().collect::<Vec<_>>(),
+        [(0, vec![0, 2]), (1, vec![1, 5])]
+    );
 }
 
 #[test]

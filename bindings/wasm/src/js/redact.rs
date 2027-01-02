@@ -1,12 +1,13 @@
 //! `redact`: what the module exports of the engine that removes credentials
 //! from text, JSON and streams, each a thin turn of what the bridge answers.
 
-use js_sys::{Date, Function, Reflect};
-use lunarlight_bridge::redact;
+use js_sys::{Array, Date, Function, JsString, Reflect};
+use lunarlight_bridge::{Failure, Instant, redact};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use super::{Secret, held, lent, named, thrown};
+use super::{Secret, exposed, held, lent, named, texts, thrown};
+use crate::time;
 
 /// A redactor, made once from its rules and used for every text.
 #[wasm_bindgen]
@@ -20,8 +21,8 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `marker`, `pattern`, `known`, `marker_key` or
-    /// `request`.
+    /// An `Error` of kind `marker`, `pattern`, `known`, `replacement`,
+    /// `marker_key` or `request`.
     #[wasm_bindgen(constructor)]
     pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
         let secrets = held(values, names);
@@ -35,10 +36,11 @@ impl Redactor {
         self.0.text(text)
     }
 
-    /// What `text` takes out of a text, as a JSON list of texts.
+    /// What `text` takes out of a text, a list of texts, each a credential
+    /// handed beside any JSON, never in it.
     #[must_use]
-    pub fn taken(&self, text: &str) -> String {
-        self.0.taken(text)
+    pub fn taken(&self, text: &str) -> Array {
+        texts(&self.0.taken(text))
     }
 
     /// Each secret the rules find in a text, as a JSON list of
@@ -46,6 +48,14 @@ impl Redactor {
     #[must_use]
     pub fn scan(&self, text: &str) -> String {
         self.0.scan(text)
+    }
+
+    /// The names of the known values it does not look for, as each is shorter
+    /// than its rules say, as a JSON list: null for one without a name.
+    #[wasm_bindgen(js_name = leftOut)]
+    #[must_use]
+    pub fn left_out(&self) -> String {
+        self.0.left_out()
     }
 
     /// `{ "value", "report" }`, as JSON, of the JSON `value`.
@@ -143,7 +153,8 @@ impl Alike {
 
 /// Values learned while the process runs, removed by the redactor it
 /// hands out. Every method that sets something answers with the same
-/// values, so calls chain as they do in the package.
+/// values, so calls chain as they do in the package, and throws an `Error` of
+/// kind `request` once a value is learned.
 #[wasm_bindgen]
 pub struct Learned(redact::Learned);
 
@@ -169,29 +180,38 @@ impl Learned {
     }
 
     /// The same, letting go of a value by the host's `clock`, an object
-    /// whose `now()` gives a `Date`.
-    #[must_use]
-    pub fn timed(&self, clock: JsValue) -> Self {
+    /// whose `now()` gives a `Date`. Nothing is let go of by one that cannot
+    /// be read, or that tells a time past every instant.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `request` once a value is learned.
+    pub fn timed(&self, clock: JsValue) -> Result<Self, JsValue> {
         let clock = SendWrapper::new(clock);
-        Self(self.0.timed(move || read(&clock)))
+        let timed = self.0.timed(move || read(&clock).and_then(time::told));
+        timed.map(Self).map_err(thrown)
     }
 
-    /// The same, holding a value `seconds` past its expiry.
+    /// The same, holding a value `seconds` past its expiry, in whole ones.
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `request` where `seconds` is no duration.
+    /// An `Error` of kind `request` where `seconds` is no duration, one
+    /// below none among them.
     pub fn margin(&self, seconds: f64) -> Result<Self, JsValue> {
-        self.0.margin(seconds).map(Self).map_err(thrown)
+        let margin = time::seconds(seconds).map_err(thrown)?;
+        self.0.margin(margin).map(Self).map_err(thrown)
     }
 
-    /// The same, holding a value that was only sent for `seconds`.
+    /// The same, holding a value that was only sent for `seconds`, in whole ones.
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `request` where `seconds` is no duration.
+    /// An `Error` of kind `request` where `seconds` is no duration, one
+    /// below none among them.
     pub fn retained(&self, seconds: f64) -> Result<Self, JsValue> {
-        self.0.retained(seconds).map(Self).map_err(thrown)
+        let retained = time::seconds(seconds).map_err(thrown)?;
+        self.0.retained(retained).map(Self).map_err(thrown)
     }
 
     /// The same, taking `many` values for many.
@@ -205,9 +225,12 @@ impl Learned {
     }
 
     /// The same, removing each value in every spelling as well.
-    #[must_use]
-    pub fn spelled(&self) -> Self {
-        Self(self.0.spelled())
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `request` once a value is learned.
+    pub fn spelled(&self) -> Result<Self, JsValue> {
+        self.0.spelled().map(Self).map_err(thrown)
     }
 
     /// The secret `value`, reported under `name` where it is given one,
@@ -217,26 +240,26 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// None that a JavaScript text meets: the bridge refuses a value
-    /// that is not UTF-8, and a text is.
+    /// An `Error` of kind `request` where `expires` is no number.
     pub fn keep(
         &self,
         value: String,
         name: Option<String>,
         expires: Option<f64>,
     ) -> Result<(), JsValue> {
+        let expires = expires.map(time::until).transpose().map_err(thrown)?;
         let secret = named(value, name).with_expires_if(expires);
         self.0.keep(&secret).map_err(thrown)
     }
 
     /// The secret `value`, reported under `name` where it is given one,
     /// which expires `expires` milliseconds after the Unix epoch, held
-    /// until it can no longer be valid. An invalid date is held for as
-    /// long as the process runs.
+    /// until it can no longer be valid.
     ///
     /// # Errors
     ///
-    /// None that a JavaScript text meets, as of `keep`.
+    /// An `Error` of kind `request` where `expires` is no number, as the time
+    /// of an invalid date is.
     #[wasm_bindgen(js_name = keepUntil)]
     pub fn keep_until(
         &self,
@@ -244,6 +267,7 @@ impl Learned {
         name: Option<String>,
         expires: f64,
     ) -> Result<(), JsValue> {
+        let expires = time::until(expires).map_err(thrown)?;
         let secret = named(value, name);
         self.0.keep_until(&secret, expires).map_err(thrown)
     }
@@ -257,7 +281,7 @@ impl Learned {
     /// # Errors
     ///
     /// An `Error` of kind `request` where `text` is not of that shape,
-    /// or names a place it was not handed.
+    /// or names a place it was not handed, or an expiry is no number.
     pub fn sent(
         &self,
         text: &str,
@@ -266,13 +290,14 @@ impl Learned {
         expires: Option<Vec<JsValue>>,
     ) -> Result<(), JsValue> {
         let expires = expires.unwrap_or_default();
-        let secrets: Vec<Secret> = held(values, names)
-            .into_iter()
-            .enumerate()
+        let secrets = held(values, names).into_iter().enumerate();
+        let secrets = secrets
             .map(|(place, secret)| {
-                secret.with_expires_if(expires.get(place).and_then(JsValue::as_f64))
+                let expires = expires.get(place).map_or(Ok(None), expiry)?;
+                Ok(secret.with_expires_if(expires))
             })
-            .collect();
+            .collect::<Result<Vec<Secret>, Failure>>()
+            .map_err(thrown)?;
         self.0.sent(text, &lent(&secrets)).map_err(thrown)
     }
 
@@ -308,34 +333,49 @@ impl Learned {
     }
 }
 
+/// The expiry `at` names beside a secret, or none where it is left out.
+fn expiry(at: &JsValue) -> Result<Option<Instant>, Failure> {
+    if at.is_undefined() || at.is_null() {
+        return Ok(None);
+    }
+    time::until(at.as_f64().unwrap_or(f64::NAN)).map(Some)
+}
+
 /// The milliseconds since the Unix epoch that the host's clock tells: an
-/// object whose `now()` gives a `Date`. A clock that cannot be read
-/// tells `NaN`, which the bridge takes for the first instant there is.
-fn read(clock: &JsValue) -> f64 {
+/// object whose `now()` gives a `Date`, or none where it cannot be read.
+fn read(clock: &JsValue) -> Option<f64> {
     Reflect::get(clock, &"now".into())
         .ok()
         .and_then(|now| now.dyn_into::<Function>().ok())
         .and_then(|now| now.call0(clock).ok())
         .and_then(|date| date.dyn_into::<Date>().ok())
-        .map_or(f64::NAN, |date| date.get_time())
+        .map(|date| date.get_time())
 }
 
-/// `value` in the spelling named `spelling`.
+/// `value`, a secret under `name` where it is given one, in the spelling
+/// named `spelling`, held as a secret while it is spelled.
 ///
 /// # Errors
 ///
 /// An `Error` of kind `request` for a spelling there is not.
 #[wasm_bindgen]
-pub fn spelled(spelling: &str, value: &str) -> Result<String, JsValue> {
-    redact::spelled(spelling, value).map_err(thrown)
+pub fn spelled(spelling: &str, value: String, name: Option<String>) -> Result<JsString, JsValue> {
+    let value = named(value, name);
+    let spelled = redact::spelled(spelling, &value).map_err(thrown)?;
+    Ok(exposed(&spelled))
 }
 
-/// `value` in every spelling, and in either case where `either_case`,
-/// as a JSON list.
+/// `value`, a secret under `name` where it is given one, in every
+/// spelling, and in either case where `either_case`, as a list of texts.
+///
+/// # Errors
+///
+/// An `Error` of kind `request`, which a text never is.
 #[wasm_bindgen]
-#[must_use]
-pub fn spellings(value: &str, either_case: bool) -> String {
-    redact::spellings(value, either_case)
+pub fn spellings(value: String, name: Option<String>, either_case: bool) -> Result<Array, JsValue> {
+    let value = named(value, name);
+    let spelled = redact::spellings(&value, either_case).map_err(thrown)?;
+    Ok(texts(&spelled))
 }
 
 /// Whether one of `keys`, the keys of rules as JSON, is `name`: whether that

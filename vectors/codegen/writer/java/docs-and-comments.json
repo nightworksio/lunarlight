@@ -1,0 +1,29 @@
+{
+  "component": "codegen",
+  "case": "writer/java/docs-and-comments",
+  "input": {
+    "language": "java",
+    "steps": [
+      {
+        "module_doc": "Of it."
+      },
+      {
+        "open": "x {"
+      },
+      {
+        "doc": "First */.\n\n\\u002a\\u002f\u202e <b>"
+      },
+      {
+        "comment": "C:\\users\u202e"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "/** Of it. */\nx {\n    /**\n     * First *&#x2f;.\n     *\n     * &#x5c;u002a&#x5c;u002f&#x202e; <b>\n     */\n    // C:\\\\users\\u202e\n}\n"
+    }
+  }
+}

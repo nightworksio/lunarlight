@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The tests of the adapters, run by PHP with ext-lunarlight loaded: bindings/php/vectors.sh. -->
+<!-- The tests of the adapters, run by PHP with ext-lunarlight loaded: bindings/php/vectors.sh,
+     and php.yml's `package` tiers, which hold every line of src to a run and every mutant of it
+     to a test that fails (infection.json5). -->
 <phpunit bootstrap="vendor/autoload.php" cacheDirectory="build/phpunit"
          beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
          failOnWarning="true" failOnDeprecation="true" failOnNotice="true" failOnSkipped="true">
@@ -12,4 +14,9 @@
       <directory>tests</directory>
     </testsuite>
   </testsuites>
+  <source>
+    <include>
+      <directory>src</directory>
+    </include>
+  </source>
 </phpunit>

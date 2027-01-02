@@ -1,0 +1,26 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/variables",
+  "input": {
+    "playlist": "#EXT-X-DEFINE:NAME=cdn,VALUE=https://cdn.example/?a=b\n#EXT-X-KEY:URI={$cdn}&c=d,IV=0x1\n",
+    "replace": {
+      "https://cdn.example/?a=b&c=d": "/k"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "{$cdn}&c=d",
+          "reference": "https://cdn.example/?a=b&c=d",
+          "resolved": "https://cdn.example/?a=b&c=d"
+        }
+      ],
+      "written": "#EXT-X-DEFINE:NAME=cdn,VALUE=https://cdn.example/?a=b\n#EXT-X-KEY:URI=\"/k\",IV=0x1\n"
+    }
+  }
+}

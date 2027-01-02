@@ -53,10 +53,10 @@ test('a value is what JavaScript gives', () => {
             d: 12n,
         }),
     ).toBe('1 -0 x 12');
-    expect(written(plain, '{$a :icu:list}', { a: ['a', 'b', 'c'] })).toBe('a, b, c');
-    expect(written(plain, '{$a} {$a :string}', { a: ['a', 'b'] })).toBe('a, b {$a}');
+    expect(written(plain, '{$a :icu:list}', { a: ['a', 'b', 'c'] })).toBe('a, b, and c');
+    expect(written(plain, '{$a} {$a :string}', { a: ['a', 'b'] })).toBe('a and b {$a}');
     expect(written(plain, '{$a :number}', { a: MessageNumber.of('1.50') })).toBe('1.5');
-    expect(written(plain, '{$a}', { a: 10n ** 399n })).toBe(`1${'0'.repeat(399)}`);
+    expect(written(plain, '{$a}', { a: 10n ** 399n })).toBe(`1${',000'.repeat(133)}`);
     expect(() => written(plain, '{$a}', { a: 10n ** 400n })).toThrow(
         new RangeError(`1${'0'.repeat(400)} is not a number a message is given`),
     );
@@ -609,7 +609,7 @@ test('a value is used until the values are too long', () => {
 test('a number is written as it is asked', () => {
     const formatter = new Formatter('en', { isolate: false });
     const cases: [string, Value, string][] = [
-        ['{$n :number maximumSignificantDigits=2}', 1234, '1200'],
+        ['{$n :number maximumSignificantDigits=2}', 1234, '1,200'],
         ['{$n :number minimumSignificantDigits=3}', 1, '1.00'],
         [
             '{$n :number minimumSignificantDigits=2 maximumFractionDigits=0 roundingPriority=morePrecision}',
@@ -637,7 +637,7 @@ test('a number is written as it is asked', () => {
             1.3,
             '1.25',
         ],
-        ['{$n :number roundingIncrement=5000 maximumFractionDigits=0}', 7400, '5000'],
+        ['{$n :number roundingIncrement=5000 maximumFractionDigits=0}', 7400, '5,000'],
         ['{$n :number minimumFractionDigits=2 trailingZeroDisplay=stripIfInteger}', 3, '3'],
         ['{$n :number minimumFractionDigits=2 trailingZeroDisplay=auto}', 3, '3.00'],
         ['{$n :number minimumIntegerDigits=3 signDisplay=always useGrouping=min2}', 5, '+005'],

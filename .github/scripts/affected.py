@@ -10,11 +10,23 @@ what changed in the lockfile and in the workspace's dependencies, what a
 change to a binding or to a workspace of its own reaches, and from all of it
 the suites, the jobs of ci.yml, adapters.yml, php.yml, python.yml and
 codeql.yml, whose answer the change can alter. A pull request runs those alone. A push to main,
-a nightly run and one started by hand run every suite.
+a nightly run and one started by hand that names none run every suite.
 
 AGAIN names suites asked whatever the change reaches, over the whole
 workspace, and `standalone` for every workspace under standalone/: what a
-push that lands a checked commit has still to ask (landed.py).
+push that lands a checked commit has still to ask (landed.py), and what a run
+started by hand names (php.yml).
+
+    affected.py --mutants <tier> <base>
+
+prints, for the kit's mutants-reached, what the change since <base> can make
+a test of a mutant answer otherwise, so which mutants an earlier run of the
+pull request proved are tested again: for `rust` the directory of each crate
+reached, and for `php` and `ts`, the extension and the TypeScript packages,
+whose mutants any of their tests may be the one to catch, `.` where their
+suite is reached at all, and nothing where it is not. A file the change adds
+that only holds tests (ADDS) is passed over: every test there was is there as
+it was, and catches what it caught.
 
 With no base everything is reached, and so it is where a changed file is one
 every check reads or one nothing here knows, since a check passed over by
@@ -42,6 +54,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
 STANDALONE = "standalone/"
+VECTORS = "vectors/"
 
 # The crates .cargo/mutants-wasm.toml lists, by the host their tests run in.
 _listed = importlib.util.spec_from_file_location("mutants_wasm", pathlib.Path(__file__).with_name("mutants-wasm.py"))
@@ -64,17 +77,19 @@ CRATES = {
     # Beside those it is listed for, the bundler, whose module runs in Deno,
     # and what serves the build it leaves.
     "deno-kv": {"lunarlight-bundle", "lunarlight-moth-spa"} | hosted("deno"),
-    "contract-clients": {"lunarlight-moth-contract", "lunarlight-testkit"},
+    "contract-clients": {"lunarlight-contract", "lunarlight-testkit"},
     # The client the suite is run over is an example of the adapter's.
     "tuf": {"lunarlight-egress-reqwest", "lunarlight-tuf"},
     "codegen-layout": {"lunarlight-codegen"},
-    # Beside those it is listed for, a crate whose mutants Node tests has a
-    # Worker of its own.
-    "workerd": {"lunarlight-crypto-webcrypto"} | hosted("workerd"),
+    # Beside those it is listed for, the crates whose mutants Node tests
+    # that have a Worker of their own.
+    "workerd": {"lunarlight-crypto-webcrypto", "lunarlight-files-r2", "lunarlight-store-d1",
+                "lunarlight-store-durable-object"} | hosted("workerd"),
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
     "jvm": {"lunarlight-c"},
+    "disks": {"lunarlight-claim-std", "lunarlight-files-std"},
     "windows": {
         "lunarlight-claim-std",
         "lunarlight-daemon-std",
@@ -92,7 +107,7 @@ CRATES = {
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",
-             "php-platforms", "python", "wheels", "wasm", "links"}
+             "php-platforms", "php-sanitized", "python", "wheels", "wasm", "links"}
 SUITES = sorted(FOLLOWING | set(CRATES))
 LANGUAGES = {
     "actions": (".yml", ".yaml"),
@@ -108,15 +123,27 @@ BINDINGS = {"bridge", "c", "wasm", "wit"}
 APART = ("bindings/php/", "bindings/python/", "packages/php/", "packages/python/", "packages/go/",
          "packages/jvm/", "packages/swift/", "fuzz/", STANDALONE)
 RULES = "lunarlight-arch"
+# What a run of the PHP extension under the address sanitizer is made of.
+SANITIZED = ("bindings/php/src/", "bindings/php/Cargo.", "bindings/php/build.rs", "bindings/php/sanitized.sh",
+             "bindings/php/toolchain.sh", "bindings/php/tests/planted/", "bindings/php/tests/leaks.supp")
+# What a package asks of the engines' module, which the module's own tests
+# read beside what the module answers.
+ASKS = re.compile(r"packages/ts/[^/]+/src/wasm\.ts")
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
 WORKFLOWS = {
-    "adapters": {"contract-clients", "deno-kv", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
+    "adapters": {"contract-clients", "deno-kv", "disks", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
                  "workerd"},
-    "php": {"php", "php-platforms"},
+    "php": {"php", "php-platforms", "php-sanitized"},
     "python": {"python", "wheels"},
 }
 OWN_WORKFLOW = re.compile(r"\.github/workflows/(?!ci\.yml|kit)[\w-]+\.yml")
+
+
+# A file that holds tests, or a vector they read, and nothing else: one a
+# change adds leaves every test that was there as it was.
+ADDS = re.compile(r"bindings/php/tests/\w+Test\.php|crates/[^/]+/tests/\w+\.rs|vectors/[^/]+/.+\.json"
+                  r"|packages/ts/[^/]+/test/.+\.test\.ts")
 
 
 @dataclass
@@ -241,6 +268,8 @@ def reached(paths: list[str], lock: set[str], manifest: set[str] | None, ask, ro
     affected` does."""
     reach = Reach(paths=paths, everything={"all"} if manifest is None else set())
     known = [path for path in asked_as(paths, lock, manifest or set()) if not placed(reach, path)]
+    if any(ASKS.fullmatch(path) for path in paths):
+        reach.crates.add("lunarlight-wasm")
     for owner in filter(None, (re.match(r"crates/([^/]+)/|vectors/([^/]+)/", path) for path in known)):
         reach.changed.add(owner.group(1) or f"lunarlight-{owner.group(2)}")
     kinds = {"crate": reach.crates, "ts": reach.ts, "vectors": reach.vectors, "everything": reach.everything}
@@ -300,19 +329,22 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
         "vectors": reach.vectors or reach.all("vectors"),
         "ts": reach.ts or reach.all("ts") or under(reach, "packages/ts/"),
         "auth": reach.all("ts") or "auth" in reach.ts,
-        "wasmtime": wasmtime & reach.crates or under(reach, "vectors/"),
+        "wasmtime": wasmtime & reach.crates or under(reach, VECTORS),
         "moth-hosts": hosts & reach.crates or under(reach, STANDALONE),
         # What main runs of a binding on every push, a pull request runs of
         # each change to what it is built from, so none lands unread.
         "miri": {"lunarlight-bridge", "lunarlight-c"} & reach.crates,
         "php-platforms": carried(reach, root, php),
+        # What the sanitizer tells of is how the extension holds memory, which
+        # its own sources say and no crate it carries; a night asks it of all.
+        "php-sanitized": under(reach, *SANITIZED),
         "wheels": carried(reach, root, python),
         "go": under(reach, "packages/go/", *answered(root, "packages/go")),
         # The Swift package's tests link the library this job builds.
         "c": under(reach, "packages/swift/", *answered(root, "packages/swift")),
         "jvm": under(reach, "packages/jvm/", *answered(root, "packages/jvm")),
         # The extension answers every component's vectors.
-        "php": carried(reach, root, php) or under(reach, "vectors/"),
+        "php": carried(reach, root, php) or under(reach, VECTORS),
         "python": carried(reach, root, python) or under(reach, *answered(root, "packages/python")),
     }
     found = {suite for suite, held in holds.items() if held}
@@ -359,16 +391,49 @@ def outputs(name: str, reach: Reach, root: pathlib.Path, hosts: set[str], core: 
 
 
 def run(*command: str, given: str | None = None) -> str:
-    return subprocess.run(command, input=given, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    """What `command` answers. One that fails ends this too, after all it said,
+    which for cargo is why the tree does not build."""
+    done = subprocess.run(command, input=given, capture_output=True, text=True, check=False, cwd=ROOT)
+    if done.returncode != 0:
+        print(done.stdout, done.stderr, sep="", end="", file=sys.stderr)
+        sys.exit(f"affected: `{' '.join(command)}` exited with {done.returncode}")
+    return done.stdout
 
 
 def arch(*arguments: str, given: str | None = None) -> str:
     return run("cargo", "run", "--quiet", "--locked", "-p", "lunarlight-arch", "--", *arguments, given=given)
 
 
-def since(base: str) -> Reach:
-    """What changed in this checkout since the commit `base` reaches."""
-    paths = run("git", "diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
+def alters(statuses: str, root: pathlib.Path) -> list[str]:
+    """The paths of a `git diff --name-status` but those of files it adds that
+    only hold tests. A component's vector stands for its crate too: the
+    adapters and the bindings, which depend on the crate, test by it as well."""
+    changes = (line.split("\t", 1) for line in statuses.splitlines())
+    paths = [path for status, path in changes if not (status == "A" and ADDS.fullmatch(path))]
+    crates = {directory(f"lunarlight-{path.split('/')[1]}") for path in paths if path.startswith(VECTORS)}
+    return [*paths, *(f"{crate}/{MANIFEST}" for crate in sorted(crates) if (root / crate).is_dir())]
+
+
+def mutants(tier: str, reach: Reach, root: pathlib.Path) -> list[str]:
+    """Where the mutants of `tier` are that a test may answer otherwise, each
+    the start of a path as the tier names its files."""
+    if tier in ("php", "ts"):
+        return ["."] if tier in suites(reach, root, set(), set()) else []
+    if tier != "rust":
+        raise ValueError(f"no tier of mutants is named {tier}")
+    if reach.all():
+        return ["."]
+    # The glue is tested in its host, by other crates' tests and the packages'
+    # tools, which the crates it is built from do not name.
+    glue = {crate["package"] for crate in GLUE.crates()} if reach.crates or reach.ts or reach.everything else set()
+    return [f"{directory(crate)}/" for crate in sorted(reach.crates | glue)]
+
+
+def since(base: str, paths: list[str] | None = None) -> Reach:
+    """What changed in this checkout since the commit `base` reaches, or the
+    `paths` of it."""
+    if paths is None:
+        paths = run("git", "diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
 
     def before(path: str) -> dict:
         return tomllib.loads(run("git", "show", f"{base}:{path}"))
@@ -385,8 +450,13 @@ def since(base: str) -> Reach:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--mutants"] and len(sys.argv) == 4:
+        tier, base = sys.argv[2:]
+        paths = alters(run("git", "diff", "--no-renames", "--name-status", base, "HEAD"), ROOT)
+        print("".join(f"{start}\n" for start in mutants(tier, since(base, paths), ROOT)), end="")
+        return 0
     if len(sys.argv) not in (2, 3):
-        print("usage: affected.py <name> [<base>]", file=sys.stderr)
+        print("usage: affected.py <name> [<base>] | --mutants <tier> <base>", file=sys.stderr)
         return 2
     name, base = sys.argv[1], "".join(sys.argv[2:])
     reach = since(base) if base else Reach(everything={"all"})

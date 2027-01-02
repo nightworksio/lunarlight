@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-gershayim-first",
+  "input": {
+    "label": "\u05f4\u05d0"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -3,6 +3,7 @@ package secret
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The words of the rule for a setting's name, in their order: each
@@ -38,10 +39,12 @@ var commitWords = []string{
 }
 
 // credentialEndings is what the name of a credential ends with, whatever it
-// is for.
+// is for: `DB_PASSWORD`, `githubToken`, `RAILS_MASTER_KEY`. An ending and
+// not a word within, so that `max_tokens` and `API_KEY_FILE` are none.
 var credentialEndings = []string{
 	"_password", "_passwd", "_pwd", "_wachtwoord", "_passphrase", "_secret", "_token", "_api_key", "_access_key",
-	"_auth_key", "_private_key", "_secret_key", "_signing_key",
+	"_auth_key", "_private_key", "_secret_key", "_signing_key", "_session_id", "_encryption_key", "_master_key",
+	"_hmac_key", "_license_key",
 }
 
 // The lists as they are compared, each spelled once.
@@ -109,9 +112,23 @@ func PlainName(name string) string {
 	}, name)
 }
 
+// asciiDigits is every ASCII digit, and asciiAlphanumerics every ASCII letter
+// beside them.
+const (
+	asciiDigits        = "0123456789"
+	asciiAlphanumerics = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" + asciiDigits
+)
+
 // asciiAlphanumeric answers whether b is an ASCII letter or digit.
 func asciiAlphanumeric(b byte) bool {
 	return 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' || '0' <= b && b <= '9'
+}
+
+// holdsACredentialWord answers whether segment holds one of the words that
+// name a credential anywhere, read without its _, - and spaces.
+func holdsACredentialWord(segment string) bool {
+	joined := upper(PlainName(segment))
+	return slices.ContainsFunc(credentialWords, func(word string) bool { return strings.Contains(joined, word) })
 }
 
 // IsSecret answers whether a setting's value must be withheld when
@@ -175,9 +192,18 @@ func namesAField(word string) bool {
 }
 
 // readsAsSetting answers whether a name and what follows it read as a
-// setting rather than as the front of a sentence.
+// setting rather than as the front of a sentence. A credential's name, whole
+// and in small letters, is one whatever follows it: `password: correct horse
+// battery` is a passphrase, and nobody opens a sentence with a small letter.
 func readsAsSetting(name, value string) bool {
-	return namesAField(name) || len(words(value)) == 1
+	return namesAField(name) || len(words(value)) == 1 || isASmallKeyName(name)
+}
+
+// isASmallKeyName answers whether name is, whole, a credential's name and
+// opens with a small letter.
+func isASmallKeyName(name string) bool {
+	first, _ := utf8.DecodeRuneInString(name)
+	return isLowercase(first) && isAKeyName(name)
 }
 
 // namesAKey answers whether a path segment names a credential, so the
@@ -225,35 +251,32 @@ func isCredential(word string) bool {
 // of a word, and has no case here.
 func segmentWords(segment string) []string {
 	var found []string
-	for at := 0; at < len(segment); {
-		small := at
-		for small < len(segment) && isCapital(segment[small]) {
-			small++
+	for _, letters := range strings.FieldsFunc(segment, func(r rune) bool { return !isCapital(r) && !isSmall(r) }) {
+		start := 0
+		for at := 1; at < len(letters); at++ {
+			if !isCapital(rune(letters[at])) {
+				continue
+			}
+			// A capital opens a word after a letter that is none, and before
+			// one: the last of several opens the next word.
+			after := isSmall(rune(letters[at-1]))
+			before := at+1 < len(letters) && isSmall(rune(letters[at+1]))
+			if after || before {
+				found = append(found, letters[start:at])
+				start = at
+			}
 		}
-		ends := small
-		for ends < len(segment) && isSmall(segment[ends]) {
-			ends++
-		}
-		if small-at > 1 && ends > small {
-			// The last capital opens the next word.
-			ends = small - 1
-		}
-		if ends == at {
-			at++
-			continue
-		}
-		found = append(found, segment[at:ends])
-		at = ends
+		found = append(found, letters[start:])
 	}
 	return found
 }
 
-// isCapital answers whether a byte of a segment's word is a capital.
-func isCapital(b byte) bool { return 'A' <= b && b <= 'Z' }
+// isCapital answers whether a letter of a segment's word is a capital.
+func isCapital(r rune) bool { return 'A' <= r && r <= 'Z' }
 
-// isSmall answers whether a byte of a segment's word is of a letter that is
-// no capital.
-func isSmall(b byte) bool { return 'a' <= b && b <= 'z' || b >= 0x80 }
+// isSmall answers whether a letter of a segment's word is no capital, as
+// each byte of one past ASCII is.
+func isSmall(r rune) bool { return 'a' <= r && r <= 'z' || r >= 0x80 }
 
 // words is the words of text, between runs of white space as Unicode says.
 func words(text string) []string {

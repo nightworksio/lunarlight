@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/github-token-scopes-with-a-space-inside-are-malformed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "X-OAuth-Scopes",
+            "repo user"
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

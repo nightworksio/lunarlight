@@ -1,32 +1,35 @@
 // Why a list of rows or of tabs is refused, in the words of the Rust crate.
 
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
+
 /** What is wrong with a list: it is empty, holds a key twice, or has too many rows. */
 export type Kind = 'empty' | 'twice' | 'many';
 
-const WORDS: Readonly<Record<Kind, string>> = {
-    empty: 'the list has nothing in it',
-    twice: 'a key is in the list twice',
-    many: 'the list has more rows than are held',
+/** What each kind says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    empty: messages.kindEmpty,
+    twice: messages.kindTwice,
+    many: messages.kindMany,
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(WORDS) as [
-    Kind,
-    string,
-][];
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = kindsOf(SAID);
+
+/** What `kind` says, without where. */
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** A list that is refused. It holds no key: one may be anything, a person's address among them. */
-export class PartsError extends Error {
+export class PartsError extends KindedError<Kind> {
     override readonly name = 'PartsError';
-    /** What is wrong, the same in every language. */
-    readonly kind: Kind;
     /** The place of the second of two keys that are the same, from nought. */
     readonly at: number | undefined;
 
     /** @internal */
     constructor(kind: Kind, at?: number) {
-        super(WORDS[kind] + (at === undefined ? '' : `, at ${at}`));
-        this.kind = kind;
+        const what = SAID[kind]();
+        super(kind, at === undefined ? what : messages.placed(what, at));
         this.at = at;
     }
 }

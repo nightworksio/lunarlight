@@ -72,7 +72,7 @@ impl Options {
         Self { merge_keys, ..self }
     }
 
-    /// Which readers a text an [edit](crate::edit) writes is quoted for,
+    /// Which readers a text an [edit](crate::Yaml) writes is quoted for,
     /// those of the core schema by default.
     ///
     /// It says nothing of how a text is read: with [`Quoting::Yaml11`], `no`
@@ -156,7 +156,7 @@ impl MergeKeys {
 // `MergeKeys::nearest`, the one a misspelt name most likely meant.
 lunarlight_named::named!(MergeKeys);
 
-/// Which readers a text an [edit](crate::edit) writes is quoted for, which
+/// Which readers a text an [edit](crate::Yaml) writes is quoted for, which
 /// [`Options::quoting`] sets.
 ///
 /// Many programs still read YAML 1.1, whose types take more words and forms

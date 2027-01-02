@@ -5,7 +5,7 @@ use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Sentence};
 
 use crate::{Reason, messages, path, place};
 
@@ -20,12 +20,12 @@ pub enum Kind {
     /// The file is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The file has more lines than the caller allows.
     TooManyLines {
         /// The most lines the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// Lists and tables nested deeper than [`MOST_DEPTH`](crate::MOST_DEPTH),
     /// a list or a table in no other one deep: arrays and inline tables in
@@ -33,7 +33,7 @@ pub enum Kind {
     /// write, at no place.
     TooDeep {
         /// The deepest they may be nested.
-        limit: usize,
+        most: usize,
     },
     /// A key the file or its table does not have, an item past the end of
     /// an array or, for an edit that needs a key of a table, the file's
@@ -49,6 +49,18 @@ pub enum Kind {
     /// A key added to a table that has it already, at the first byte of
     /// the key that is there.
     KeyExists,
+    /// The path of the other file a section is
+    /// [`splice`](crate::Toml::splice)d from names no value there, as
+    /// [`NoPath`](Self::NoPath) says of a path of this one, and its place
+    /// is in that file's text. A kind of its own, so that a caller knows
+    /// which of the two files to open.
+    NoSource,
+    /// The path of the other file a section is
+    /// [`splice`](crate::Toml::splice)d from steps into a value of another
+    /// kind there, as [`Mismatch`](Self::Mismatch) says of a path of this
+    /// one, or names what is neither a table a header opens nor an item of
+    /// an array of tables; its place is in that file's text.
+    SourceMismatch,
     /// A TOML reader refused the file, for the reason its message says, as
     /// [`Error::refused`] reads it; a program refused a setting of it, as
     /// [`Error::setting`] places one; or [`Toml`](crate::Toml) refuses a
@@ -69,6 +81,8 @@ impl Kind {
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
             Self::KeyExists => "key_exists",
+            Self::NoSource => "no_source",
+            Self::SourceMismatch => "source_mismatch",
             Self::Refused(reason) => reason.name(),
         }
     }
@@ -79,7 +93,7 @@ impl Kind {
     /// what to do about one is the caller's to say, or the `problem`
     /// feature's explanation's.
     #[must_use]
-    pub const fn fix(self) -> Option<&'static str> {
+    pub const fn fix(self) -> Option<Sentence<'static>> {
         match self {
             Self::Refused(reason) => Some(reason.fix()),
             _ => None,
@@ -90,12 +104,14 @@ impl Kind {
 impl Kind {
     fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::file_too_long(most).into(),
+            Self::TooManyLines { most } => messages::kind_too_many_lines(most),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),
+            Self::NoSource => messages::kind_no_source(),
+            Self::SourceMismatch => messages::kind_source_mismatch(),
             Self::Refused(reason) => reason.message(),
         }
     }
@@ -174,7 +190,7 @@ impl Error {
     /// How to put it right, for the file's author to read beside the
     /// message: the [`fix`](Kind::fix) of the [`reason`](Self::reason).
     #[must_use]
-    pub const fn fix(&self) -> Option<&'static str> {
+    pub const fn fix(&self) -> Option<Sentence<'static>> {
         self.kind.fix()
     }
 
@@ -233,7 +249,7 @@ impl Error {
         let Some(steps) = &self.path else {
             return self.message();
         };
-        let (path, fault) = (dotted(steps), self.kind.message());
+        let (path, fault) = (dotted_path(steps), self.kind.message());
         match (self.line(), self.column) {
             (Some(line), Some(column)) => {
                 messages::placed_setting(line, column, &path, &fault).into_owned()
@@ -249,15 +265,24 @@ impl Error {
     fn message(&self) -> Message<'static> {
         let fault = self.kind.message();
         match (self.line(), self.column) {
-            (Some(line), Some(column)) => messages::placed(line, column, &fault).into_owned(),
+            (Some(line), Some(column)) => {
+                lunarlight_said::joined::at_line(line, column, &fault).into_owned()
+            }
             _ => fault,
         }
     }
 }
 
 /// The key path `steps` as a dotted path is read back: a `.` or a `\` within
-/// a step has a `\` before it.
-fn dotted(steps: &[String]) -> String {
+/// a step has a `\` before it. It is how [`Error::with_path`] writes the path
+/// of a setting, for whoever names one of a file's in the same words.
+///
+/// ```
+/// let steps = ["server".to_owned(), "a.b".to_owned()];
+/// assert_eq!(lunarlight_toml::dotted_path(&steps), "server.a\\.b");
+/// ```
+#[must_use]
+pub fn dotted_path(steps: &[String]) -> String {
     let mut path = String::new();
     for (index, step) in steps.iter().enumerate() {
         if index > 0 {

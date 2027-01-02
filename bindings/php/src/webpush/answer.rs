@@ -24,10 +24,12 @@ pub enum AnswerKind {
     /// The message is larger than the push service takes, `413`.
     #[php(value = "too_large")]
     TooLarge,
-    /// The push service asks the sender to slow down, `429`.
+    /// The push service asks the sender to slow down, `429` or a `403`
+    /// that asks for a wait or says no push is left.
     #[php(value = "rate_limited")]
     RateLimited,
-    /// The push service refused the VAPID authorization, `401` or `403`.
+    /// The push service refused the VAPID authorization, `401` or any
+    /// other `403`.
     #[php(value = "unauthorized")]
     Unauthorized,
     /// Any other status.
@@ -64,15 +66,12 @@ impl Answer {
     /// # Errors
     ///
     /// An `Error` where the response was made with no constructor, which PHP
-    /// never does, or the crate reads an answer PHP has no case for yet,
-    /// which no build of the extension's own crate does: it is made before
-    /// it is known to be needed, as a closure for it would be code no answer
-    /// runs.
+    /// never does, or the crate reads an answer PHP has no case for yet, which
+    /// no build of the extension's own crate does.
     pub fn read(response: &Response) -> Result<Self, PhpException> {
         let response = held(response.0.as_ref())?;
         let read = lunarlight_webpush::Answer::read(response);
-        let unknown = failure::uncased(read.name());
-        let kind = AnswerKind::try_from(read.name()).or(Err(unknown))?;
+        let kind = failure::cased(read.name())?;
         Ok(Self {
             kind,
             status: response.status,

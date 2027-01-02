@@ -28,7 +28,9 @@
 //!   what it means and what to do apart from the fact, or, from a check
 //!   written as sentences, in the one sentence of its fact
 //!   ([`Finding::said`]).
-//! - [`Report`], which runs checks and holds what they found, with its own
+//! - [`Report`], which runs checks and holds what they found, each check
+//!   given a time to answer within where the caller names one, by the
+//!   clock crate's timer port ([`Report::run_within`]), with its own
 //!   status and the exit code a caller's [`ExitCodes`] give it, and an
 //!   application's own JSON object beside them
 //!   ([`Report::set_extension`]), which the JSON report and the SARIF log
@@ -40,6 +42,15 @@
 //!   (SARIF 2.1.0), [`CodeQuality`] (GitLab's Code Quality report) and
 //!   [`Annotated`] (the annotations of a check run). Nothing here
 //!   prints, reads the environment or ends the process.
+//! - `Display` is a report's English. [`Text::translated`] and
+//!   `Markdown::translated` put the words around the findings, such as the
+//!   name of each part and the count, into a reader's language, by a function
+//!   over the messages of [`MESSAGES`].
+//! - [`Words`], what each part of a finding, and a check's title, is said in: a
+//!   text, or a message of the application's own catalog. The renderers'
+//!   `translated` and [`Report::translated`] say a message in the reader's
+//!   language, and the JSON report writes its id and arguments as `said`. A
+//!   text stays as it was written.
 //! - [`Annotated`] places each check that did not simply hold on the
 //!   line its finding points at, or on line 1 of its file, and lists one
 //!   that points at no file apart, or puts it at a file the caller names,
@@ -54,10 +65,11 @@
 //!   the text or the JSON alone, such as a service answering its
 //!   readiness, turns the default off and builds none of them, nor the
 //!   CI's escapes, the digest and the URL encoder they are written with.
-//! - [`Shown`] and [`ShownLines`], the rule [`Text`] writes every value by,
-//!   for a tool that prints names or output it did not write itself: a
-//!   control character, or one that shows as nothing, is written as its
-//!   escape, so text from elsewhere can neither act on the terminal nor
+//! - `lunarlight-shown`'s [`Shown`](lunarlight_shown::Shown) and
+//!   [`ShownLines`](lunarlight_shown::ShownLines), the rule [`Text`] writes
+//!   every value by, for a tool that prints names or output it did not write
+//!   itself: a control character, or one that shows as nothing, is written as
+//!   its escape, so text from elsewhere can neither act on the terminal nor
 //!   read as other text than it is.
 //! - No checks. What is worth checking is a project's own business, and a
 //!   check that ships here would be one project's decision made for all.
@@ -72,10 +84,10 @@
 //!   `Annotated::annotations`, which hands each annotation over as a
 //!   `lunarlight_forge::Annotation`, as the forge crate writes one on a
 //!   check run. It turns `ci` on, and brings in the client of a forge.
-//! - With the `testing` feature, which is off by default, `testing::Fixed`,
-//!   a check that answers the finding it is made with and counts how often
-//!   it was asked, and `testing::Never`, one that never answers, for a
-//!   crate whose tests run checks through what it builds of them.
+//! - With the `redact` feature, which is off by default,
+//!   `Report::set_extension_checked`, which keeps an application's own
+//!   object only once a `lunarlight_redact::Gate` finds none of the
+//!   secrets it holds in it, and `ExtensionError`, why it did not.
 //!
 //! # The format
 //!
@@ -97,6 +109,15 @@
 //! Quality report included. The sentences of a finding are plain text a
 //! check writes itself, and a check does not write a credential into a
 //! sentence.
+//!
+//! An application's own object ([`Report::set_extension`]) is written into the
+//! JSON report and the SARIF log as the application wrote it, and a SARIF log
+//! is uploaded to code scanning, where others read it. Nothing in the object is
+//! redacted, so an application writes no credential into it.
+//!
+//! One that writes what it was configured with there keeps the object with
+//! `Report::set_extension_checked`, with the `redact` feature, which refuses an
+//! object a `lunarlight_redact::Gate` finds one of its secrets in.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
@@ -105,6 +126,9 @@ mod check;
 mod evidence;
 mod finding;
 mod location;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 mod render;
@@ -114,17 +138,27 @@ mod schema;
 mod status;
 #[cfg(test)]
 mod tables;
+mod words;
 
-#[cfg(feature = "testing")]
-pub use check::testing;
 pub use check::{Check, DynCheck};
 pub use evidence::Evidence;
 pub use finding::Finding;
 pub use location::Location;
-pub use lunarlight_port::Boxed;
-pub use lunarlight_shown::{Shown, ShownLines};
 #[cfg(feature = "ci")]
 pub use render::{Annotated, CodeQuality, Github, Markdown, Placed, Sarif};
 pub use render::{Json, Text, VERSION};
+#[cfg(feature = "redact")]
+pub use report::ExtensionError;
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;
+pub use words::Words;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says what a
+/// report says around its findings in its reader's language, with
+/// [`Text::translated`] and `Markdown::translated`.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

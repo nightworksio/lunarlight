@@ -9,7 +9,9 @@
 //! health: liveness, readiness over D1, and doctor's report past an
 //! operator's bearer token; a counter of its own, written to an Analytics
 //! Engine dataset once each request is answered; the webhooks it sends,
-//! kept in D1; and how its glue shows itself, none of it with a binding.
+//! kept in D1; a change that is finished where its client hangs up; a panic,
+//! whose line is on the console; and how its glue shows itself, none of it with
+//! a binding.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[path = "held/object.rs"]
@@ -22,38 +24,39 @@ mod orders;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
+    use std::hint::black_box;
+    use std::num::NonZeroUsize;
     use std::sync::{Arc, OnceLock};
     use std::time::{Duration, UNIX_EPOCH};
 
     use http::StatusCode;
-    use http::request::Parts;
     use jiff::tz::TimeZone;
-    use lunarlight_clock::SystemClock;
+    use lunarlight_clock::{SystemClock, Timer as _};
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_egress::{Outward, Policy, Timed};
     use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
     use lunarlight_http::Listening;
     use lunarlight_json::{New, Node, Step};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Extract, Fired, Health, Held, Limits, Logger, Param, Parameter,
-        Refusal, Response, RouteError, Text, Upgrade, Upgraded, Wiring,
+        App, EventStream, Events, Fired, Group, Health, Held, Holds, Idempotent, Later, Limits,
+        Logger, Param, Parameter, Refusal, Response, RouteError, Text, Upgrade, Upgraded,
     };
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
-    use lunarlight_moth_workers::d1::D1;
-    use lunarlight_moth_workers::durable_object::Reached;
+    use lunarlight_moth_workers::d1::D1Sql;
+    use lunarlight_moth_workers::durable_object::ReachedSql;
     use lunarlight_moth_workers::files_r2::R2Files;
     use lunarlight_moth_workers::{
-        Analytics, Connections, Console, Env, Handled, Object, Opened, Said, Socket, Worker,
-        WorkersQueues, WorkersWorkflows, serve,
+        Analytics, Console, Env, Object, Worker, WorkersQueues, WorkersWorkflows, serve,
     };
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
-        Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
-        Received, Receivers, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit,
+        Consumer, Envelope, EventError, Message, MessageId, Once as Marks, Outbox, Queue,
+        QueueName, Received, Receivers, STANDARD_TRIES, Sender as _, SqlQueue, Topic, Tries,
+        UNREAD, Unfit, WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -62,7 +65,7 @@ mod worker {
     use lunarlight_signin::{Bearers, Sessions};
     use lunarlight_socket::{Received as Heard, WebSocket as _};
     use lunarlight_sse::Frame;
-    use lunarlight_store::{Answer, Sql, SqlKv, Statement, StoreError, Value};
+    use lunarlight_store::{Answer, MemoryKv, Once, Sql, SqlKv, Statement, StoreError, Value};
     use lunarlight_testkit::conformance::files_conformance;
     use lunarlight_testkit::hosted::said;
     use lunarlight_token::Keys;
@@ -74,6 +77,10 @@ mod worker {
     use crate::object::{answering, routed};
     use crate::orders::orders;
 
+    mod rooms;
+
+    use self::rooms::{Rooms, room_of};
+
     /// What the handlers use: the D1 database, the queues it sends to, the
     /// outbox it sends from and who receives a word paid for, the database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
@@ -82,19 +89,27 @@ mod worker {
     /// the Worker's `Env` and the `Worker` itself show themselves, which
     /// is known once the Worker is built.
     struct Notes {
-        db: Arc<D1>,
+        db: Arc<D1Sql>,
         files: R2Files,
         queues: WorkersQueues,
         outbox: Arc<Words>,
         paid: Topic<Word>,
-        kept: Reached,
+        kept: ReachedSql,
         orders: Flow<String>,
         flows: WorkersWorkflows,
         sessions: Sessions,
         kv: SessionKv,
         counted: Counter,
         analytics: Analytics,
+        hooks: Arc<Hooks>,
         shown: Arc<OnceLock<String>>,
+    }
+
+    /// The webhooks it sends, which a handler takes as `Sending`.
+    impl Holds<Arc<Hooks>> for Notes {
+        fn part(&self) -> Arc<Hooks> {
+            Arc::clone(&self.hooks)
+        }
     }
 
     /// A word on a queue.
@@ -142,7 +157,7 @@ mod worker {
     fn work() -> Result<Queue<Word>, Box<dyn Error>> {
         let tries = Tries {
             attempts: 3,
-            ..Tries::STANDARD
+            ..STANDARD_TRIES
         };
         Ok(Queue::new(QueueName::new("work")?, words()?).tries(tries))
     }
@@ -150,7 +165,7 @@ mod worker {
     /// Who receives a word that is paid for, each in a queue of its own:
     /// the mailing, which writes down that it had the word, and the
     /// counting, which is busy at its first try.
-    fn paid(db: &Arc<D1>) -> Result<Receivers<Word>, Box<dyn Error>> {
+    fn paid(db: &Arc<D1Sql>) -> Result<Receivers<Word>, Box<dyn Error>> {
         let envelope = Envelope::new("https://words.example", "example.word.paid")?;
         let receiving = |name: &'static str, busy: bool| {
             let db = Arc::clone(db);
@@ -159,20 +174,43 @@ mod worker {
                 async move {
                     let attempt = received.attempt();
                     if busy && attempt == 1 {
-                        return Err(Failure::after("busy", Duration::from_secs(1)));
+                        return Err(WorkError::after("busy", Duration::from_secs(1)));
                     }
                     let word = received.into_message().0;
                     kept_said(&db, format!("{name}:{word}:{attempt}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };
         let (mailing, counting) = (QueueName::new("mailing")?, QueueName::new("counting")?);
-        let tries = Tries::STANDARD;
+        let tries = STANDARD_TRIES;
         Ok(Receivers::new(envelope)
             .with(mailing, tries, receiving("mailing", false), Undrawn)?
             .with(counting, tries, receiving("counting", true), Undrawn)?)
+    }
+
+    /// `app`, whose queue `once` writes each of its words down.
+    fn written_once(app: App<Notes>, db: &Arc<D1Sql>) -> Result<App<Notes>, Box<dyn Error>> {
+        let queue = Queue::new(QueueName::new("once")?, words()?);
+        let db = Arc::clone(db);
+        let write = move |received: Received<Word>| {
+            let db = Arc::clone(&db);
+            async move {
+                let word = received.into_message().0;
+                kept_said(&db, format!("once:{word}"))
+                    .await
+                    .map_err(WorkError::again)
+            }
+        };
+        Ok(app.queue(Consumer::new(queue, write, Undrawn))?)
+    }
+
+    /// `worker`, each message of its queues done once by the marks it keeps
+    /// in `db`, in the table the sessions are kept in.
+    fn marking(worker: Worker<Notes, Held>, db: &Arc<D1Sql>) -> Worker<Notes, Held> {
+        let marks = SqlKv::new(Arc::clone(db), "queues");
+        worker.once(Marks::new(marks, SystemClock, vec!["done".to_owned()]))
     }
 
     /// The queues the Worker sends to, each by its producer binding.
@@ -186,7 +224,7 @@ mod worker {
 
     /// The words an application writes in D1 with their data, and what
     /// sends them to Workers Queues from there.
-    type Words = Outbox<Arc<D1>, SystemClock>;
+    type Words = Outbox<Arc<D1Sql>, SystemClock>;
 
     /// The texts of the first column of `answer`'s rows, joined by commas.
     fn joined(answer: Answer) -> String {
@@ -202,7 +240,7 @@ mod worker {
     }
 
     /// Writes `said` down in the table the queue's work is kept in.
-    async fn kept_said(db: &D1, said: String) -> Result<(), StoreError> {
+    async fn kept_said(db: &D1Sql, said: String) -> Result<(), StoreError> {
         let insert = "INSERT INTO queued (said) VALUES (?1)";
         db.transaction(vec![Statement::change(insert, vec![Value::Text(said)])])
             .await
@@ -277,6 +315,12 @@ mod worker {
         format!("{built}\n{:?}\n{:?}", notes.queues, notes.flows)
     }
 
+    /// Panics, saying a password, which the line of it on the console withholds.
+    async fn panics() -> &'static str {
+        assert!(black_box(false), "it broke, password=hunter2");
+        "calm"
+    }
+
     /// Answers, having written a line at each level, which the console
     /// writes at a level of its own.
     async fn hello(logger: Logger) -> &'static str {
@@ -310,6 +354,27 @@ mod worker {
         Ok(StatusCode::CREATED)
     }
 
+    /// Writes the word down a second after it was asked to, whether or not who asked
+    /// is there still.
+    async fn slowly(
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
+        FetchTimer.sleep(Duration::from_secs(1)).await;
+        note(notes, Text(word)).await
+    }
+
+    /// `app`, whose `/slow/{word}` is carried out once for each `Idempotency-Key`, and
+    /// goes on where its client hangs up.
+    fn finished(app: App<Notes, Held>) -> Result<App<Notes, Held>, RouteError> {
+        let keys = vec!["once".to_owned()];
+        let once = Once::new(MemoryKv::new(), SystemClock, SystemRandom, keys);
+        let anybody = |_: http::Method| Some("anybody".to_owned());
+        let slow = Group::new("/slow").idempotent(Idempotent::new(once, anybody).finishing());
+        app.later(Later::new(NonZeroUsize::MIN))
+            .group(slow, |app| app.post("/{word}", slowly))
+    }
+
     async fn listed(notes: Arc<Notes>, sql: &'static str) -> Result<String, StatusCode> {
         let answers = notes
             .db
@@ -320,7 +385,7 @@ mod worker {
     }
 
     /// Whether D1 answers: what the Worker cannot serve without.
-    struct D1Answers(Arc<D1>);
+    struct D1Answers(Arc<D1Sql>);
 
     impl Check for D1Answers {
         fn id(&self) -> &'static str {
@@ -597,116 +662,6 @@ mod worker {
         })
     }
 
-    /// The room a request names, `/rooms/{room}/…`, whose object holds it.
-    fn room_of(head: &Parts) -> Option<String> {
-        let mut segments = head.uri.path().split('/').skip(1);
-        match (segments.next(), segments.next()) {
-            (Some("rooms"), Some(room)) => Some(room.to_owned()),
-            _ => None,
-        }
-    }
-
-    /// The rooms: a socket or a stream for each, every text a socket sends
-    /// handed to each socket and each stream of its room, and the room's
-    /// streams let go of where the text is `end`. A socket's close is told
-    /// to the streams of its room.
-    struct Rooms;
-
-    impl Connections for Rooms {
-        fn opening(&self, head: &Parts) -> Opened {
-            let mut segments = head.uri.path().split('/').skip(2);
-            match (segments.next(), segments.next()) {
-                (Some(room), Some("socket")) => Opened::Socket {
-                    tags: vec![room.to_owned()],
-                },
-                (Some(room), Some("stream")) => Opened::Stream {
-                    tags: vec![room.to_owned()],
-                },
-                _ => Opened::Answer,
-            }
-        }
-
-        /// The bearer token a private room is opened to.
-        fn wiring(&self) -> Wiring {
-            <Bearer as Extract<()>>::wiring()
-        }
-
-        /// The room `private` opens its socket and its stream to a bearer
-        /// token alone, which the application admitted beside the request.
-        fn admits(&self, head: &Parts) -> Result<(), Refusal> {
-            if room_of(head).as_deref() != Some("private") {
-                return Ok(());
-            }
-            Bearer::admitted(&head.extensions)
-                .map(drop)
-                .map_err(Refusal::from)
-        }
-
-        fn said<'a>(&'a self, object: &'a Object, socket: Socket, said: Said) -> Handled<'a> {
-            Box::pin(async move {
-                // A binary frame, or the text `shown`, is answered to its
-                // socket alone with how the three show themselves.
-                if matches!(said, Said::Bytes(_)) || said == Said::Text("shown".to_owned()) {
-                    let _sent = socket.send_text(&format!("{socket:?} {said:?} {object:?}"));
-                    return;
-                }
-                let Said::Text(text) = said else {
-                    return;
-                };
-                // The text `bytes` is answered with three bytes; `unsent`
-                // with what a close with a code no endpoint sends says,
-                // and its kind; `close` with a close of the object's own.
-                let _sent = match text.as_str() {
-                    "bytes" => socket.send_bytes(&[1, 2, 3]),
-                    "unsent" => match socket.close(1, "") {
-                        Err(unsent) => socket.send_text(&format!("{} {unsent}", unsent.kind())),
-                        Ok(()) => socket.send_text("closed with 1"),
-                    },
-                    "close" => socket.close(4000, "bye"),
-                    _ => Ok(()),
-                };
-                if ["bytes", "unsent", "close"].contains(&text.as_str()) {
-                    return;
-                }
-                for room in socket.tags() {
-                    if text == "end" {
-                        object.let_go(room);
-                        continue;
-                    }
-                    for one in object.sockets(room) {
-                        // A socket that is closing takes nothing, and needs
-                        // nothing more.
-                        let _sent = one.send_text(&text);
-                    }
-                    let event = Frame::message(&text);
-                    for stream in object.streams(room) {
-                        // A stream that keeps as many events as it may
-                        // misses this one, so that no client that reads
-                        // slowly holds the room back.
-                        let _published = stream.try_send(&event);
-                    }
-                }
-            })
-        }
-
-        fn closed<'a>(
-            &'a self,
-            object: &'a Object,
-            socket: Socket,
-            code: u16,
-            reason: &'a str,
-        ) -> Handled<'a> {
-            Box::pin(async move {
-                let event = Frame::message(&format!("closed {code} {reason}"));
-                for room in socket.tags() {
-                    for stream in object.streams(room) {
-                        let _published = stream.try_send(&event);
-                    }
-                }
-            })
-        }
-    }
-
     /// Who is sent the Worker's webhooks: one that takes them, and whose key
     /// is being replaced, and one whose address leads inside.
     struct Subscribed;
@@ -715,7 +670,7 @@ mod worker {
         fn find(
             &self,
             id: &SubscriberId,
-        ) -> impl Future<Output = Result<Option<Subscriber>, Failure>> + Send {
+        ) -> impl Future<Output = Result<Option<Subscriber>, WorkError>> + Send {
             let address = match id.as_str() {
                 "hooked" => "https://hooked.out-there/words",
                 _ => "https://10.0.0.5/words",
@@ -725,21 +680,27 @@ mod worker {
             std::future::ready(Ok(Some(subscriber)))
         }
 
-        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), Failure>> + Send {
+        fn told(&self, _: &Notice) -> impl Future<Output = Result<(), WorkError>> + Send {
             std::future::ready(Ok(()))
         }
     }
 
     /// The Worker's webhooks, kept in D1 and sent through `fetch`.
-    type Hooks = Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1>, SystemClock, Undrawn>;
+    type Hooks =
+        Webhooks<Subscribed, FetchHttp, Timed<FetchTimer>, Arc<D1Sql>, SystemClock, Undrawn>;
 
-    /// `app`, sending its webhooks every five minutes.
-    fn hooked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, Box<dyn Error>> {
+    /// The Worker's webhooks, kept in `db`.
+    fn hooks(db: &Arc<D1Sql>) -> Result<Arc<Hooks>, Box<dyn Error>> {
         let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
         let client = lunarlight_egress_fetch::client(policy)?;
         let hooks: Hooks = Webhooks::new(Subscribed, client, Arc::clone(db), SystemClock, Undrawn)?;
+        Ok(Arc::new(hooks))
+    }
+
+    /// `app`, sending the webhooks its context holds every five minutes.
+    fn hooked(app: App<Notes>) -> Result<App<Notes>, Box<dyn Error>> {
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = app.run_webhooks(Arc::new(hooks), every_five)?;
+        let app = app.run_webhooks::<Hooks>(every_five)?;
         Ok(app.post("/hooks/{word}", tell)?.get("/hooks", hooks_kept)?)
     }
 
@@ -767,24 +728,29 @@ mod worker {
     }
 
     /// `app`, answering its liveness, its readiness over `db`, and doctor's
-    /// report to a bearer token of its operator's.
-    fn checked(app: App<Notes>, db: &Arc<D1>) -> Result<App<Notes>, RouteError> {
+    /// report to a bearer token of its operator's, and broken by a request for
+    /// `/panics`.
+    fn checked(app: App<Notes>, db: &Arc<D1Sql>) -> Result<App<Notes>, RouteError> {
         let health = Health::new("moth worker doctor")
             .ready(D1Answers(Arc::clone(db)))
             .reported(TokenKey);
         app.liveness("/livez")?
             .readiness("/readyz", &health)?
-            .doctor::<Bearer>("/doctor", &health)
+            .doctor::<Bearer>("/doctor", &health)?
+            .get("/panics", panics)
     }
 
     /// The store sessions are kept in, in `db`.
-    type SessionKv = Arc<SqlKv<Arc<D1>>>;
+    type SessionKv = Arc<SqlKv<Arc<D1Sql>>>;
 
     /// How the Worker's bearer tokens and sessions are checked: tokens
     /// made for an operator under its secret `TOKEN_KEY`, and sessions
     /// kept in `db` as long as its variable `SESSION_SECONDS` says, at
     /// most.
-    fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
+    fn signing(
+        env: &Env,
+        db: &Arc<D1Sql>,
+    ) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
         let key = SharedKey::from_text(&env.secret("TOKEN_KEY")?)?;
         let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
         let lasting = Duration::from_secs(env.var("SESSION_SECONDS")?.parse()?);
@@ -800,19 +766,21 @@ mod worker {
         bearers: Bearers,
         sessions: Sessions,
         kv: &SessionKv,
-    ) -> Result<App<Notes>, RouteError> {
+    ) -> Result<App<Notes>, Box<dyn Error>> {
         let laid = Arc::clone(kv);
         let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
-        app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
-            .sessions(sessions, Arc::clone(kv), SystemClock)
+        let app = app
+            .bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))?
+            .sessions(sessions, Arc::clone(kv), SystemClock)?
             .starting("sessions", async move { laid.lay_out().await })
             .post("/sign-in/{subject}", sign_in)?
             .get("/me", me)?
-            .get("/whoami", whoami)
+            .get("/whoami", whoami)?;
+        Ok(app)
     }
 
     /// The application's tables, laid out in `db` as it starts.
-    async fn laid_out(db: Arc<D1>) -> Result<Vec<Answer>, StoreError> {
+    async fn laid_out(db: Arc<D1Sql>) -> Result<Vec<Answer>, StoreError> {
         let tables = [
             "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
@@ -829,11 +797,14 @@ mod worker {
 
     /// The queues the Worker keeps itself in `db`, which its cron trigger
     /// polls.
-    type Table = SqlQueue<Arc<D1>, SystemClock>;
+    type Table = SqlQueue<Arc<D1Sql>, SystemClock>;
 
     /// `app`, whose start lays the queues' table out in `db` and sends it the
     /// word `polled`, once; and that table.
-    fn polled(app: App<Notes>, db: &Arc<D1>) -> Result<(App<Notes>, Arc<Table>), Box<dyn Error>> {
+    fn polled(
+        app: App<Notes>,
+        db: &Arc<D1Sql>,
+    ) -> Result<(App<Notes>, Arc<Table>), Box<dyn Error>> {
         let table = SqlQueue::new(Arc::clone(db), SystemClock, Duration::from_mins(5))?;
         let table = Arc::new(table);
         let (laid, sent) = (Arc::clone(&table), Arc::clone(&table));
@@ -881,6 +852,7 @@ mod worker {
             kv: Arc::clone(&kv),
             counted,
             analytics: analytics.clone(),
+            hooks: hooks(&db)?,
             shown: Arc::clone(&shown),
         };
         let worked = {
@@ -891,15 +863,15 @@ mod worker {
                     let attempt = received.attempt();
                     let word = received.into_message().0;
                     match word.as_str() {
-                        "never" => return Err(Failure::never("gone")),
+                        "never" => return Err(WorkError::never("gone")),
                         "again" if attempt == 1 => {
-                            return Err(Failure::after("busy", Duration::from_secs(3)));
+                            return Err(WorkError::after("busy", Duration::from_secs(3)));
                         }
                         _ => {}
                     }
                     kept_said(&db, format!("{word}:{attempt}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };
@@ -911,14 +883,14 @@ mod worker {
                     let word = received.into_message().0;
                     kept_said(&db, format!("dead:{word}"))
                         .await
-                        .map_err(Failure::again)
+                        .map_err(WorkError::again)
                 }
             }
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let (app, table) = polled(App::new(context), &db)?;
+        let (app, table) = polled(written_once(App::new(context), &db)?, &db)?;
         let app = signed_in(routed(app, env)?, bearers, sessions, &kv)?;
-        let app = outboxed(hooked(checked(app, &db)?, &db)?, outbox, receivers)?
+        let app = outboxed(hooked(checked(app, &db)?)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
@@ -950,8 +922,9 @@ mod worker {
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
+        let app = finished(app)?;
         let worker = Worker::new(app).cron("0 3 * * *", "nightly")?;
-        let served = answering(worker)
+        let served = answering(marking(worker, &db))
             .polling(table, 5)
             .dead_letters("DEAD")
             .forward("HELD", room_of)

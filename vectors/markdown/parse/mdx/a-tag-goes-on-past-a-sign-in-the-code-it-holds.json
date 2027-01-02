@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-tag-goes-on-past-a-sign-in-the-code-it-holds",
+  "input": {
+    "text": "export const T = <p a={1 > 2 ? '</p>' : 0}>\n\ntext</p>\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..61",
+        "  mdxjsEsm 0..53",
+        "  paragraph 55..60",
+        "    text 55..60"
+      ]
+    }
+  }
+}

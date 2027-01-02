@@ -12,7 +12,7 @@ use lunarlight_store::{Current, Held, Kv, Versionstamp};
 use super::ledger::Ledger;
 use super::{Came, Engine, Kept, steps};
 use crate::name::{InstanceId, WorkflowName};
-use crate::stop::{Stop, StopKind};
+use crate::stop::{StopError, StopKind};
 use crate::workflow::Workflows;
 
 /// An instance that is due and that this runner holds.
@@ -39,7 +39,7 @@ where
         due: Due<'_>,
         held: Held,
         say: &(dyn Fn(&str) + Sync),
-    ) -> Result<Option<(Result<Came, Stop>, Held)>, Stop> {
+    ) -> Result<Option<(Result<Came, StopError>, Held)>, StopError> {
         let Due {
             workflow,
             id,
@@ -78,7 +78,7 @@ where
         let came = match ran {
             Ok(()) => {
                 let asked = ledger.asked();
-                self.finished(workflow, id, &kept.start, versionstamp, &asked, say)
+                self.finished(workflow, id, &kept, versionstamp, &asked, say)
                     .await
             }
             Err(stopped) => {

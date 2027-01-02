@@ -59,7 +59,7 @@ static UNPACKED: AtomicU32 = AtomicU32::new(0);
 /// How many names a run tries for its directory before it gives up: the
 /// first is the process's own, and each after it carries a random suffix,
 /// so only a path made on purpose and in the moment stands in the way.
-const TRIES: u32 = 8;
+const MOST_TRIES: u32 = 8;
 
 /// The scripts, unpacked into a directory of their own for one run, which
 /// is removed when the run is done with it.
@@ -101,18 +101,18 @@ impl Kit {
         mut suffix: impl FnMut() -> u64,
     ) -> std::io::Result<Self> {
         let mut name = first.to_owned();
-        let mut tries = 0;
+        let mut tries = 0_u32;
         let directory = loop {
             let directory = under.join(&name);
             match private(&directory) {
                 Ok(()) => break directory,
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                    tries += 1;
-                    if tries == TRIES {
+                    tries = tries.saturating_add(1);
+                    if tries == MOST_TRIES {
                         return Err(std::io::Error::new(
                             ErrorKind::AlreadyExists,
                             format!(
-                                "every one of {TRIES} names for the kit's directory under {} \
+                                "every one of {MOST_TRIES} names for the kit's directory under {} \
                                  was taken",
                                 under.display()
                             ),

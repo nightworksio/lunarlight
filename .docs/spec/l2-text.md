@@ -3,8 +3,8 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read and write what a person writes for others to read: a message in
-every language, source code, Markdown, a CODEOWNERS file, and the texts
-of a program told apart as prose and tokens.
+every language, source code, Markdown, a CODEOWNERS file, a calendar, and
+the texts of a program told apart as prose and tokens.
 
 The others are in [L2 engines](l2.md), [L2 engines that speak to
 services](l2-services.md) and [L2 engines that read the web](l2-web.md).
@@ -42,7 +42,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   did not list is an `unknown_function`, and no call.
 - Number, date and list formatting are behind a feature each, over ICU4X, whose
   locale data is most of the size. Currencies are the application's to supply,
-  as ICU4X formats none stably.
+  as ICU4X formats none stably. The TS package writes numbers and lists from
+  `locales.txt`, which carries the same data of ICU4X, and dates with the
+  runtime's `Intl.DateTimeFormat`, whose release of CLDR is its own.
 - gettext's `Plural-Forms` header of a PO file: read within bounds with GNU
   gettext's grammar, evaluated for a count in 64-bit unsigned arithmetic as
   gettext evaluates it, and matched with the CLDR categories of a locale,
@@ -180,6 +182,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Or it is work: a translation that is stale, missing or a draft. It is no
   fault, so the English can be reworded by whoever reads no other
   language. `FindingKind::is_fault` tells the two apart.
+- `check_translation` finds the same of one message in another language, a
+  `Translated` held to its `Entry`, with no catalog around it. Its ids have
+  no prefix, which a catalog alone says.
 - A retired id is listed in `catalog.toml` with the version it was retired
   in and its successor, and stays listed for as long as the catalog does,
   since a log or a client of an older version may hold it.
@@ -223,8 +228,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   Unicode's marks in a language read from the right.
 - Features: `numbers`, `lists` and `dates`, as `messageformat` has them.
 - Vectors: `check/`, what is found in a catalog's files or why one is
-  refused, `lasting/`, a length of time and a size in each language, and
-  `source/`.
+  refused, `translation/`, what is found of one message in a language,
+  `lasting/`, a length of time and a size in each language, and `source/`.
 
 ## L2 `lunarlight-facts` (Rust only)
 
@@ -283,6 +288,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   column counts characters, and `doctor`'s `Location` is made from it.
 - Fast enough to run over a whole large application on every commit: a full
   pass takes seconds. A benchmark holds it to that.
+- What is wrong is an `ErrorKind`, the same in every language: `syntax`,
+  `refused` by the language once it is read, `nesting_too_deep`,
+  `unreadable_token` or `unknown_language`. The word a parser has of its
+  own is beside it.
 - Why a part of a source is not read is a `Reason`, one for each refusal the
   crate itself makes and `Parser` with a parser's own words. Each is a
   message of the crate's catalog, and `said()` its id with its arguments; a
@@ -295,7 +304,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   author wrote it. CommonMark, with GFM and MDX each an option, over
   `markdown-rs`, whose tree is handed on as it is.
 - The parser stops the process on some documents rather than refuse them,
-  and wasm cannot catch that, so each is refused before the parser sees it:
+  and wasm cannot catch that, so each is refused before the parser sees it.
+  Behind the guards, where a panic unwinds (a native target by default),
+  one the guards do not know of is caught and the text refused as
+  `syntax` at its start; on wasm and with `panic = "abort"` the guards
+  stand alone. The ones known:
   front matter is found here and read as blank lines; a list item that
   starts where a code block or a raw HTML block of another list's item is
   still open is refused (`open_block`), and so is a line of `=` or `-` that
@@ -304,11 +317,41 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   container straight after a table and starts with what the parser reads
   on past the line's end for (`unended_table`); and an MDX document in which
   a JSX element and a link's bracket cross, or in which an element is still
-  open where a heading ends, is refused. A fuzz target over every
-  combination of the options holds it to that.
+  open where a heading ends, is refused. So is one in which that cannot be
+  told (`crossing`): where a block with a `<` holds a link that may lead by a
+  backtick, a brace or a `<`, or, with GFM, a tag whose value ends in an
+  address with a bracket straight after the tag. A character reference with
+  no `;` at the end of an attribute's value, and the opening mark of a
+  `CDATA` section that breaks off, are refused too (`unfinished`).
+- Where an MDX import or export ends is found by its brackets and where its
+  strings, comments, regular expressions and JSX start and end, so a quote in
+  a regular expression or in an element's text is a character; it is read
+  once however many blank lines it holds. A fuzz target over every
+  combination of the options holds the guards to what they refuse.
+- One document the parser stops on is read, as wrapping a paragraph writes
+  it: a link's or an image's title, or the label of its full reference, with
+  a space or a tab before one of its line ends. What is said of a title here
+  holds for the label. The parser leaves those blanks out of a title, so it
+  is handed the text without them, first those of all that may be a title,
+  which tells what is one, and then those of the titles alone. Every position
+  is as written, and a blank that is in no title counts as it does elsewhere.
+- Where that cannot tell whether what may be such a title is one, the
+  document is refused (`unclear_title`): in an image's description, which the
+  tree has as text alone, after one of two brackets that may end it, and in
+  a label of over 999 bytes. So is what may be an image's title over more
+  than one line with an email address in it, with GFM, which the parser
+  stops on too.
+- With GFM the parser stops on a link whose text starts with a `^` and an
+  image, as in `[^![a](b)](c)`. It is read the same way, the `^` handed over
+  as another mark and put back, and refused (`unclear_link`) where an
+  image's description may hold one.
 - The size and the depth of what is read are bounded, 256 KiB and 128 by
-  default, because the parser's time grows faster than the text for some
-  shapes. A tree is walked and let go of without recursion.
+  default. The parser's time grows faster than the text for some shapes, so
+  its lines are bounded too (`too_many_lines`), 10,240 by default, and so
+  are the marks in its text (`too_many_marks`): those of a paragraph times
+  its length, 2^25 for all together, and the cells and rows of its tables, 6,144.
+  Each grows with the size allowed. A tree is walked and let go of without
+  recursion.
 - Front matter in YAML (between `---` lines) or TOML (between `+++` lines):
   its text fields, each with where its value starts, and one of them
   changed with every other byte as it was. YAML is read and set by
@@ -348,14 +391,19 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   the Markdown: raw HTML is shown as its text, a link to anything but the
   web or mail keeps only its text, every link shows its target, written so
   that the target reads no entity into it, and no sigil mentions anyone.
+  A link the target reads as a mention is its text alone, in every
+  spelling of its address that a browser opens as the same one, which
+  `url` tells.
   `Profile::chunk` cuts a long text into messages that each fit the
   target, never inside a grapheme, measured on the message as it is
   written. `Profile::chunk_fitting` cuts to a test of the
   caller's own in place of the profile's lengths, such as the size of the
   request the message is sent in, into the fewest parts that pass it; a
   text it cannot cut small enough is `TooNarrow` with no limit named.
-  Places and links are walked once, so a cut takes time in proportion to
-  the text. `chat::longest` is the search the parts are packed by, for a
+  Places and links are walked once, and a block is cut only where a run
+  that fits ends, each found by `chat::longest`, so a cut takes time and
+  memory about in proportion to the text, however deep the elements
+  around it. `chat::longest` is the search the parts are packed by, for a
   caller that packs something else into its messages.
   A profile may cut as a last resort (`LastResort::Cut`), so a piece no
   part holds is written plainer, and a single character wider than a part
@@ -366,10 +414,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   target may keep that target as written (`targets_as_written`), a
   backslash only before what the text could read as a mark, for a target
   that shows a backslash in a link's text.
-  `chat::inert`, behind the `testing` feature, which is off by default,
-  is the oracle that judges whether a message a profile wrote is inert,
-  sharing no code with the writers, for a caller's tests and fuzz
-  targets.
+  The oracle that judges whether a message a profile wrote is inert,
+  sharing no code with the writers but `chat::starts_a_reference` and the
+  reading of a percent-escape, for a caller's tests and fuzz targets, is `lunarlight-testkit`'s, behind its
+  `markdown` feature (L4).
   A profile borrows every part of it and each of its settings is a
   `const fn`, so a profile known when a program is written is a constant,
   and one read from a configuration borrows the text it was read from.
@@ -396,7 +444,11 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   one, is written as a space in every form and every element, as a
   browser shows it, and a NUL is left out, as a browser leaves it out:
   Markdown would read the one as a line's end, in a fence or a code span
-  too, and the other as U+FFFD. The chat profiles keep their
+  too, and the other as U+FFFD. Plain text, of `html::text`, `line`
+  and `text_flattened`, leaves out every other C0 and C1 control a
+  terminal acts on, an escape or a bell, and keeps a tab and a line feed;
+  a form feed is a space. The controls of direction are kept, as a text
+  in Arabic or Hebrew needs them. The chat profiles keep their
   broader rule, which their dialects need, and read each run of letters,
   digits and `#` once. Time and memory are
   linear in the text times the depth. `html::text_flattened` reads a
@@ -451,9 +503,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   it, each as the forge's own code reads it where that and its
   documentation differ: the rules, GitLab's sections with their optional
   flag and approvals, each line the forge skips with its reason, and the
-  rules that decide a path's owners. The forge is `gitconfig`'s `Forge`,
-  re-exported, and `places(forge)` says where each forge looks for the
-  file.
+  rules that decide a path's owners. The forge is the `forges` crate's
+  `Forge`, re-exported, and `places(forge)` says where each forge looks
+  for the file.
 - GitHub's and GitLab's patterns are `glob`s, GitLab's with classes and
   escapes; Forgejo's are Go regular expressions, matched by an engine
   that never backtracks. GitHub skips a line whose pattern holds `[` or
@@ -481,12 +533,15 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
 - Whether a text is prose or a token. `kind(text, &Thresholds)` answers
   a `Kind`: `Prose`, `Url`, `Email`, `Path`, `Identifier` with its
   `Style` (snake, SCREAMING, kebab, camel, Pascal or dotted),
-  `CssClasses`, `Number`, `Pattern` with its `PatternKind` (a date or
-  printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`. Each has a
+  `CssClasses`, `Number`, `Color`, `Pattern` with its `PatternKind` (a
+  date or printf), `Mime`, `Regex`, `Symbol`, `Blank` or `Other`. Each has a
   name in snake case, which the twins and the vectors write.
 - The kinds are asked in one order and the first that fits is the
-  answer: blank, URL, email address, media type, path, number, pattern,
-  regular expression, class names, identifier, symbol. So a text that
+  answer: blank, URL, email address, media type, path, number, colour,
+  pattern, regular expression, class names, identifier, symbol. A number
+  has an exponent, `1e10`, or is one of code in another base, `0xFF`,
+  `0b1010`, `0o755`; a colour is `#` and three, four, six or eight hex
+  digits, as CSS writes one. So a text that
   fits two has one answer in every language: `image/logo.png` is a media
   type, `/usr/bin/` a path, `%d` printf's, `btn-a` an identifier and
   `btn-a btn-b` class names.
@@ -516,3 +571,94 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   thresholds: the same however often it is asked and for the bytes it
   reads alone, with and without the white space around them, and the
   thresholds decide between prose and other only.
+
+## L2 `lunarlight-ical` (Rust + TS, ext)
+
+- iCalendar (RFC 5545) files read within bounds and written. A file is
+  read from bytes, one calendar or a stream of several, within limits of
+  its bytes, a line once its folds are joined, its components, its
+  properties, its parameter values and how deep components nest. A line
+  ends at `\r\n`, `\n` or a lone `\r`; folds are joined before a line is
+  read as UTF-8, so a character a writer cut in two reads whole. A line is
+  read as RFC 5545's grammar writes it, a parameter's value with RFC
+  6868's `^n`, `^'` and `^^`, and one that is not, a component left open
+  or closed out of turn, and a property outside every component are each
+  refused with the line. Names are held in upper case; a component nothing
+  types is kept whole.
+- `Calendar::events` reads each `VEVENT`: its `UID`, `DTSTAMP`,
+  `SEQUENCE`, `DTSTART`, `DTEND` or `DURATION`, `SUMMARY`, `DESCRIPTION`,
+  `LOCATION`, `URL`, `STATUS`, `TRANSP`, `RRULE`, `RDATE` (a time or a
+  period), `EXDATE`, `RECURRENCE-ID` (with `RANGE=THISANDFUTURE`) and
+  its `VALARM`s, every other property and component kept as written. A time is a day, a moment in UTC,
+  a wall-clock time in the zone its `TZID` names, or one in no zone; a day
+  written without `VALUE=DATE` is a day, and a `TZID` on a time in UTC is
+  passed over. An event is not read where a time it is placed by
+  cannot be, or where it has both an end and a duration; any other
+  property that cannot be read as its type is kept as written. A length
+  has one spelling.
+- A rule is all of RFC 5545's, read strictly (each part once, each value in
+  range, no combination RFC 5545 forbids) and written in one spelling; the
+  times an event recurs by keep it from being read where they cannot be, or
+  are a day on an event of times or the reverse. `Calendar::occurrences`
+  expands each event within a window of instants: on the wall clock of its
+  start, a time the clocks skip moved on by the gap and one they repeat
+  the first, its start the first time and counted, each time once,
+  `EXDATE`s taken out, overrides put in, `THISANDFUTURE` moving the later
+  times. A rule names at most 10,000 times, none before the earliest that
+  can reach the window, and examines at most a 400-year cycle of days, from
+  the window where it has no `COUNT`; the walks of one expansion, its
+  zones' among them, name at most 200,000 times and take at most 32
+  cycles' steps together (a day examined, or a time of day a rule lays
+  out), each `RDATE` a time and each `EXDATE` a step; an expansion answers the earliest 10,000 occurrences, holds no more
+  than one past them at once, and walks no rule past the latest it holds;
+  a bound met cuts the answer short and says so, rather than failing. A
+  `TZID` is the file's `VTIMEZONE`, else the caller's lookup, and a name
+  neither knows passes its event over (`zone`), as does one over 256 bytes
+  (`value`).
+  `Calendar::with_time_zones` writes a `VTIMEZONE` from the database for
+  the years the events' times span, each change of offset as an `RDATE`.
+- An event that cannot be read, or that names a zone nobody knows, hides no
+  other, as an invitation is a stranger's and a calendar is read again and
+  again. `events`, `occurrences`, `alarms` and `busy` each leave it out whole
+  and say why, with its line (`unread`); an override left out leaves the time
+  it replaces as its event has it. Each `TZID` is looked up before a time is
+  worked out. `strict` refuses in its place, for the first of the file.
+- A time that is taken is never called free in silence: `Busy::periods`
+  refuses where an event is left out, or where the answer is cut short
+  (`cut_short`), and `Busy::at_least` is what is known to be taken.
+- An alarm is read strictly: an `ACTION` and a `TRIGGER` once each, a
+  `REPEAT` and a `DURATION` together or neither, a trigger a length from
+  the start or the end (`RELATED`) or a moment in UTC; one that cannot be
+  read keeps its event from being read (`value`). `Calendar::alarms` lists the instants
+  the alarms fire at within a window: a length's days on the clock of the
+  event's times and its hours exact, an alarm set from a time for each
+  time the event happens (an override's own for the time it replaces), one
+  set at a moment once, each with its repeats, none for a cancelled event;
+  the events are expanded in the window widened by the furthest an alarm
+  reaches, repeats before the window are counted past rather than walked,
+  and at most 10,000 are answered, after at most 1,000,000 instants worked
+  out, cut short and said so; every firing shares its alarm.
+- `Calendar::free_busy` reads each `VFREEBUSY`, its times moments in UTC
+  (any other refused, `value`), an `FBTYPE` it does not know read as
+  `BUSY`, its stretches held sorted with those of one type that overlap or
+  touch merged; `with_free_busy` writes one `FREEBUSY` for each type.
+  `Calendar::busy` takes each time an event happens within a window, but
+  of a `TRANSPARENT` or `CANCELLED` one: `BUSY-TENTATIVE` where it is
+  `TENTATIVE`, else `BUSY`, cut to the window, merged as a `VFREEBUSY`
+  holds them, and cut short where the expansion is.
+- Writing escapes a text (`\\`, `\;`, `\,`, each line break as `\n`, other
+  control characters but the tab left out), writes a parameter's value
+  with RFC 6868 and quotes it where it must be, and refuses a name that is
+  not letters, digits and `-` and a value written as it is that holds a
+  control character, so no value starts a property of its own. Lines are
+  folded at 75 octets of UTF-8, never inside a character, and end in
+  `\r\n`. Nothing that holds a value prints it. Errors explain themselves
+  through `problem` behind a feature. Vectors under `vectors/ical/`.
+- The TS package reads and writes the same files with its own code and
+  answers the same vectors: a `When` holds a time's parts and its form, a
+  moment in UTC from a `Date`, and nothing that holds a value shows it
+  when it is logged.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
+- In PHP `Lunarlight\Ical\` is the extension's, over the crate: a value of
+  a calendar is behind a method, and an instant is to the microsecond.

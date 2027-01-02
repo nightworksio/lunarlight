@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-line-after-a-known-value-and-more-is-of-no-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "token= two\nabcat <<\\EOT\n  EOT\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "token= [REDACTED] <<\\EOT\n  EOT\n",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

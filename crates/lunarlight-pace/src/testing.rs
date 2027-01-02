@@ -2,7 +2,7 @@
 
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_testkit::exchange::response;
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 
 /// Where the requests of the tests go.
 pub(crate) const NOTES: &str = "https://api.example/notes";
@@ -27,8 +27,8 @@ pub(crate) fn answering(statuses: &[u16]) -> ScriptedHttp {
 }
 
 /// A clock at the epoch, and a timer whose waits move it.
-pub(crate) fn time() -> (FakeClock, FakeTimer) {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+pub(crate) fn time() -> (StoppedClock, StoppedTimer) {
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     (clock, timer)
 }

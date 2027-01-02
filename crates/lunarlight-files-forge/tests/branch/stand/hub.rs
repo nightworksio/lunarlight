@@ -36,6 +36,13 @@ impl State {
         if let (Some(tree), Method::Get) = (path.strip_prefix("/git/trees/"), method) {
             return Some(self.hub_tree(forge, &unescaped(tree), query));
         }
+        let of_one = match forge {
+            Forge::GitHub => "/commits/",
+            _ => "/git/commits/",
+        };
+        if let (Some(sha), Method::Get) = (path.strip_prefix(of_one), method) {
+            return Some(self.single(forge, &unescaped(sha)));
+        }
         let read = method == Method::Get && path.starts_with("/git/commits/");
         if read || (path.starts_with("/git/") && forge == Forge::GitHub) {
             return self.ladder(method, path, body);

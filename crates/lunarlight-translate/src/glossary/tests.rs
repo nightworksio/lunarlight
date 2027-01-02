@@ -4,7 +4,7 @@ use lunarlight_testkit::{ScriptedHttp, answered};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::run;
+use lunarlight_http::run;
 
 fn tag(text: &str) -> Tag {
     text.parse::<Tag>().unwrap()

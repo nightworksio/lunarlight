@@ -3,10 +3,10 @@
 use std::mem;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_native::secure;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Stream};
+use lunarlight_socket::{Dial, SocketError, Stream};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio_rustls::TlsConnector;
 
@@ -33,24 +33,24 @@ impl NativeStream {
         }
     }
 
-    fn failed(&self, unanswered: UnansweredKind, why: impl std::fmt::Display) -> HttpError {
-        HttpError::new(unanswered, &self.place, why.to_string())
+    fn failed(&self, unanswered: UnansweredKind, why: impl std::fmt::Display) -> SocketError {
+        SocketError::new(unanswered, &self.place, why.to_string())
     }
 
     /// The wire, or why there is none: an upgrade that failed took it.
-    fn wire(&mut self) -> Result<&mut Wire, HttpError> {
+    fn wire(&mut self) -> Result<&mut Wire, SocketError> {
         let gone = self.failed(UnansweredKind::Broken, "it was lost as TLS began");
         self.wire.as_mut().ok_or(gone)
     }
 }
 
 impl Stream for NativeStream {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         let read = self.wire()?.read(buffer).await;
         read.map_err(|error| self.failed(UnansweredKind::Broken, error))
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         // The only place the secrets in `text` are written out, into a
         // buffer that is wiped when it is dropped.
         let bytes = text.expose();
@@ -63,7 +63,7 @@ impl Stream for NativeStream {
         written.map_err(|error| self.failed(UnansweredKind::Broken, error))
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         let mut link = match self.wire.take() {
             Some(Wire::Plain(link)) => link,
             other => {

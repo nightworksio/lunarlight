@@ -12,6 +12,7 @@ namespace Lunarlight\Config {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Yaml\Options;
     use RuntimeException;
     use SensitiveParameter;
@@ -26,14 +27,15 @@ namespace Lunarlight\Config {
      * method: neither its message nor a dump says it, and `with_path()` says both to the file's
      * author.
      */
-    final class ConfigError extends RuntimeException implements Explain
+    final class ConfigError extends RuntimeException implements Explain, Refusal
     {
         /**
          * What is wrong, such as `no_path`, `key_exists` or `too_large`: a name of this
          * component's, or the one the reader of the file's own format, YAML's, TOML's or JSON's,
-         * has for its refusal.
+         * has for its refusal. A file of any format past its bytes, its lines or its depth is
+         * `too_large`, `too_many_lines` or `too_deep`.
          */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /**
          * Where it is, in bytes from the start of the file, or nothing where what was asked is the
@@ -75,6 +77,20 @@ namespace Lunarlight\Config {
         {
         }
 
+        /**
+         * Whether the file, or what was to be written into it, passed a bound the caller may raise,
+         * rather than being wrong: `too_large`, `too_many_lines` or `too_deep` in any format, or a
+         * bound of YAML's own on how many values it holds and how long they say it is.
+         */
+        public function isBound(): bool
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
+        {
+        }
+
         /** This error, explained, as the problem `code`. */
         public function explain(Code $code): Problem
         {
@@ -98,13 +114,13 @@ namespace Lunarlight\Config {
     final class Limits
     {
         /** The most bytes of a file that are read unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1 << 20;
+        public const int BYTES = 1 << 20;
 
         /** The most lines of a file that are read unless the limits say otherwise. */
-        public const int MOST_LINES = 100_000;
+        public const int LINES = 100_000;
 
         /**
-         * The reader's own limits, each its `MOST_` constant, and a YAML file within
+         * The reader's own limits, each its constant, and a YAML file within
          * `Lunarlight\Yaml\Options`' own.
          */
         public function __construct()
@@ -150,12 +166,18 @@ namespace Lunarlight\Config {
 
     /**
      * A value of an environment file, which may be a credential: a dump shows whether it refers to
-     * another, and never what it says.
+     * another and whether it inherits, and never what it says.
      */
     final class DotenvValue
     {
         /** Whether Compose expands a reference in it. */
         public readonly bool $refers;
+
+        /**
+         * Whether the file names the key alone, so Compose takes its value from the environment it
+         * runs in; its text is then empty.
+         */
+        public readonly bool $inherits;
 
         private function __construct()
         {
@@ -251,6 +273,16 @@ namespace Lunarlight\Config {
          * @throws ConfigError of kind `no_path` where the file does not set it
          */
         public function remove(string $key): void
+        {
+        }
+
+        /**
+         * Takes out the last setting of `key` alone, the one that is read, and keeps every one before
+         * it: where the file sets `key` more than once, the value it hid comes back.
+         *
+         * @throws ConfigError as {@see Dotenv::remove()}
+         */
+        public function removeLast(string $key): void
         {
         }
 
@@ -534,7 +566,7 @@ namespace Lunarlight\Config {
          *
          * @param list<array{?string, PhpValue}> $entries
          * @throws TypeError where an entry is no such list
-         * @throws ConfigError of kind `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`
+         * @throws ConfigError of kind `too_deep` where its arrays nest past `Php::MOST_DEPTH`
          */
         public static function array(#[SensitiveParameter] array $entries): self
         {
@@ -611,7 +643,7 @@ namespace Lunarlight\Config {
          * @param list<string> $path
          * @throws ConfigError of kind `no_path` where the file has no value there, `mismatch` where
          *                     the path steps into one that is no array, `php_expression` for a
-         *                     value that holds an expression, and `php_too_deep` for one whose
+         *                     value that holds an expression, and `too_deep` for one whose
          *                     arrays nest past `Php::MOST_DEPTH` with one for each step of the path
          */
         public function set(array $path, #[SensitiveParameter] PhpValue $value): void
@@ -638,7 +670,8 @@ namespace Lunarlight\Config {
 
         /**
          * Adds the key `key` with `value` to the array at `path`, at `index` among its elements in
-         * the order the file writes them.
+         * the order the file writes them. An element after it written with no key is given the key
+         * PHP gave it where PHP would number it otherwise, so that no other key moves.
          *
          * @param list<string> $path
          */
@@ -648,7 +681,8 @@ namespace Lunarlight\Config {
 
         /**
          * Takes out the element at `path`, with the comments above it where it is on lines of its
-         * own.
+         * own. One written with no key is taken out of a list, which closes up behind it; the
+         * elements after one written with a key keep theirs.
          *
          * @param list<string> $path
          */
@@ -657,7 +691,9 @@ namespace Lunarlight\Config {
         }
 
         /**
-         * Gives the element at `path` the key `key`, in its place.
+         * Gives the element at `path` the key `key`, in its place. An element after it written with
+         * no key is given the key PHP gave it where PHP would number it otherwise, so that no other
+         * key moves.
          *
          * @param list<string> $path
          */
@@ -815,12 +851,12 @@ namespace Lunarlight\Config {
         }
 
         /**
-         * `desired` with every region `on_disk` holds intact carried into it.
+         * `desired` with every region `onDisk` holds intact carried into it.
          *
          * @throws ConfigError for a file past the limits, and a body with a line that starts as a
          *                     mark
          */
-        public function carried(#[SensitiveParameter] string $on_disk, #[SensitiveParameter] string $desired): string
+        public function carried(#[SensitiveParameter] string $onDisk, #[SensitiveParameter] string $desired): string
         {
         }
     }

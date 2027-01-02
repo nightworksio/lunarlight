@@ -15,6 +15,7 @@ namespace Lunarlight\Gateway {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use ValueError;
 
@@ -82,7 +83,7 @@ namespace Lunarlight\Gateway {
      * numbers, and of what a platform said only an error code that is a short word: it never holds a
      * frame or a token, so any of it may be printed.
      */
-    final class GatewayError extends RuntimeException implements Explain
+    final class GatewayError extends RuntimeException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;
@@ -216,12 +217,12 @@ namespace Lunarlight\Gateway {
     final class Limits
     {
         /** The most bytes of a frame that are read unless the limits say otherwise. */
-        public const int MOST_BYTES = 4194304;
+        public const int BYTES = 4194304;
 
         /** How deep a frame is read unless the limits say otherwise. */
-        public const int MOST_DEPTH = 128;
+        public const int DEPTH = 128;
 
-        /** The session's own limits, each its `MOST_` constant. */
+        /** The session's own limits, each its constant. */
         public function __construct()
         {
         }

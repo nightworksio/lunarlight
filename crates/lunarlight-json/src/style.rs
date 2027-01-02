@@ -11,6 +11,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use crate::new::New;
 use crate::{Indent, LineEnd, Options};
@@ -299,10 +300,15 @@ impl<'t> Style<'t> {
     /// `text` as this document writes a string, with the quotes.
     pub(crate) fn quote(&self, text: &str) -> String {
         let mut quoted = String::with_capacity(text.len().saturating_add(2));
-        quoted.push('"');
-        self.escape(text, &mut quoted);
-        quoted.push('"');
+        self.quote_onto(text, &mut quoted);
         quoted
+    }
+
+    /// `text` as this document writes a string, onto `out`.
+    pub(crate) fn quote_onto(&self, text: &str, out: &mut String) {
+        out.push('"');
+        self.escape(text, out);
+        out.push('"');
     }
 
     /// `text` as this document writes the inside of a string, onto `out`.
@@ -339,12 +345,13 @@ impl<'t> Style<'t> {
     /// `character` as `\u` escapes, two for one beyond the first plane.
     fn unicode(&self, character: char, out: &mut String) {
         for unit in character.encode_utf16(&mut [0; 2]) {
-            let escape = if self.upper {
-                format!("\\u{unit:04X}")
+            // Writing onto a `String` never fails.
+            let written = if self.upper {
+                write!(out, "\\u{unit:04X}")
             } else {
-                format!("\\u{unit:04x}")
+                write!(out, "\\u{unit:04x}")
             };
-            out.push_str(&escape);
+            written.ok();
         }
     }
 
@@ -367,8 +374,7 @@ impl<'t> Style<'t> {
     /// what passes the bytes a document may have is refused for them, so it
     /// is written no further.
     pub(crate) fn spell_within(&self, value: &New<'_>, lead: &str, most: usize, out: &mut String) {
-        let mut open = Vec::new();
-        self.start(value, lead, out, &mut open);
+        let mut open: Vec<Frame<'_, '_>> = self.start(value, lead, out).into_iter().collect();
         while let Some(frame) = open.last_mut() {
             if out.len() > most {
                 return;
@@ -379,16 +385,16 @@ impl<'t> Style<'t> {
             };
             if let Some((key, value)) = next {
                 let comma = !std::mem::replace(&mut frame.first, false);
-                let inside = frame.inside.clone();
                 if comma {
                     out.push(',');
                 }
-                out.push_str(&inside);
+                out.push_str(&frame.inside);
                 if let Some(key) = key {
-                    out.push_str(&self.quote(key));
+                    self.quote_onto(key, out);
                     out.push_str(self.colon);
                 }
-                self.start(value, &inside, out, &mut open);
+                let opened = self.start(value, &frame.inside, out);
+                open.extend(opened);
             } else {
                 out.push_str(&self.end(&frame.lead));
                 out.push(frame.close);
@@ -397,34 +403,45 @@ impl<'t> Style<'t> {
         }
     }
 
-    /// Writes a scalar whole, or opens an array or object.
+    /// Writes a scalar whole, or opens an array or object and answers what
+    /// is left of it.
     fn start<'n, 'v>(
         &self,
         value: &'n New<'v>,
         lead: &str,
         out: &mut String,
-        open: &mut Vec<Frame<'n, 'v>>,
-    ) {
+    ) -> Option<Frame<'n, 'v>> {
         let (rest, close) = match value {
-            New::Null => return out.push_str("null"),
-            New::Bool(true) => return out.push_str("true"),
-            New::Bool(false) => return out.push_str("false"),
-            New::Number(number) => return out.push_str(number),
-            New::String(text) => return out.push_str(&self.quote(text)),
-            New::Raw(text) => return out.push_str(text),
-            New::Array(items) if items.is_empty() => return out.push_str("[]"),
-            New::Object(members) if members.is_empty() => return out.push_str("{}"),
-            New::Array(items) => (Rest::Items(items.iter()), ']'),
-            New::Object(members) => (Rest::Members(members.iter()), '}'),
+            New::Array(items) if !items.is_empty() => (Rest::Items(items.iter()), ']'),
+            New::Object(members) if !members.is_empty() => (Rest::Members(members.iter()), '}'),
+            whole => {
+                self.whole(whole, out);
+                return None;
+            }
         };
         out.push(if close == ']' { '[' } else { '{' });
-        open.push(Frame {
+        Some(Frame {
             rest,
             lead: lead.to_owned(),
             inside: self.inside(lead),
             first: true,
             close,
-        });
+        })
+    }
+
+    /// Writes a value that opens nothing: a scalar, or an array or object
+    /// with nothing in it.
+    fn whole(&self, value: &New<'_>, out: &mut String) {
+        match value {
+            New::Null => out.push_str("null"),
+            New::Bool(true) => out.push_str("true"),
+            New::Bool(false) => out.push_str("false"),
+            New::Number(number) => out.push_str(&number.written()),
+            New::String(text) => self.quote_onto(text, out),
+            New::Raw(text) => out.push_str(text),
+            New::Array(_) => out.push_str("[]"),
+            New::Object(_) => out.push_str("{}"),
+        }
     }
 
     /// `value` within an object for each of `keys`, one within the other,
@@ -448,7 +465,7 @@ impl<'t> Style<'t> {
             let inside = self.inside(&lead);
             out.push('{');
             out.push_str(&inside);
-            out.push_str(&self.quote(key));
+            self.quote_onto(key, out);
             out.push_str(self.colon);
             leads.push(std::mem::replace(&mut lead, inside));
         }

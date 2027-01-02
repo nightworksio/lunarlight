@@ -241,6 +241,14 @@ impl fmt::Display for StructuredError {
 
 impl std::error::Error for StructuredError {}
 
+/// Whether `name` is a key (RFC 9651 §3.1.2): a lower-case letter or `*`,
+/// then lower-case letters, digits, `_`, `-`, `.` and `*`. A security
+/// header names a report group and a browser feature in one.
+pub(crate) fn is_key(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes.next().is_some_and(key_start) && bytes.all(key_byte)
+}
+
 /// Whether `byte` may open a key.
 const fn key_start(byte: u8) -> bool {
     byte.is_ascii_lowercase() || byte == b'*'

@@ -6,9 +6,10 @@ import {
     holdsControl,
     lower as lowered,
     trimmedWhite,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
+import { dotAtom } from '@nightworksio/lunarlight-ident';
 
-import { ascii, dotAtom, isHostName, wellFormed, whitespace } from './characters.ts';
+import { ascii, isHostName, wellFormed, whitespace } from './characters.ts';
 import { MOST_ADDRESS, MOST_LOCAL, MOST_MESSAGE_ID, MOST_NAME, MailError } from './error.ts';
 
 export { MOST_MESSAGE_ID };
@@ -64,7 +65,7 @@ export class Address {
         }
         const local = text.slice(0, at);
         const domain = text.slice(at + 1);
-        if (!dotAtom(local, utf8) || byteLength(local) > MOST_LOCAL) {
+        if (!dotAtom(local, utf8 ? 'utf8' : 'ascii') || byteLength(local) > MOST_LOCAL) {
             throw new MailError('bad_local');
         }
         if (!isHostName(domain)) {
@@ -220,7 +221,7 @@ export class MessageId {
  */
 function identity(left: string, domain: string): string | undefined {
     const id = `${wellFormed(left)}@${wellFormed(domain)}`;
-    return dotAtom(wellFormed(left), false) &&
+    return dotAtom(wellFormed(left), 'ascii') &&
         isHostName(wellFormed(domain)) &&
         byteLength(id) <= MOST_MESSAGE_ID
         ? id

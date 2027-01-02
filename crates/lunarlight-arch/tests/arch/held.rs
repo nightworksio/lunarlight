@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, Layer, SPEC, TABLE, WITHOUT_TABLES};
+use lunarlight_arch::table::{CARRIERS, Layer, REPEATS_NONE, SPEC, TABLE, TWINS, WITHOUT_TABLES};
 use lunarlight_arch::{
     Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, strays, twice,
     twins, umbrella, vectors, versions, workspace,
@@ -12,6 +12,17 @@ use lunarlight_arch::{
 /// the same: `cargo metadata` reads its graph without building it.
 pub(crate) fn workspace() -> Workspace {
     Workspace::read_every(&root(), &TABLE).expect("cargo metadata describes every workspace")
+}
+
+/// The crates of the kit: every row of the five layers, which no crate of
+/// Moth, no carrier, binding, harness or tool is.
+fn kit() -> Vec<&'static str> {
+    TABLE
+        .rows
+        .iter()
+        .filter(|row| row.layer <= Layer::Proof)
+        .map(|row| row.name)
+        .collect()
 }
 
 /// The workspace's root, as the file system resolves it.
@@ -28,6 +39,12 @@ const PHP: &str = "bindings/php";
 /// the list cannot grow by itself, and a sentence here that no rule finds
 /// fails too, so it is taken out by the change that mends it.
 const OPEN: &[&str] = &[];
+
+/// The twins that are let off reading a constant, as the table lists them.
+const EXEMPT: twins::Exempt<'_> = twins::Exempt {
+    without: WITHOUT_TABLES,
+    repeats_none: REPEATS_NONE,
+};
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
@@ -75,6 +92,12 @@ fn every_open_finding_is_still_found() {
             .map(ToString::to_string),
     );
     found.extend(
+        source::strangers(&workspace, &kit(), source::READ_PAST_JSON)
+            .expect("every source can be read")
+            .iter()
+            .map(ToString::to_string),
+    );
+    found.extend(
         manifests::findings(&TABLE, &workspace)
             .expect("every manifest can be read")
             .iter()
@@ -86,14 +109,23 @@ fn every_open_finding_is_still_found() {
             .iter()
             .map(ToString::to_string),
     );
+    found.extend(
+        shape::handed::findings(&TABLE, &workspace, &CARRIERS)
+            .expect("every source can be read")
+            .iter()
+            .map(ToString::to_string),
+    );
     found.extend(readmes::findings(&TABLE, &workspace).expect("every README can be read"));
     found.extend(runners::check(&TABLE, &workspace.root).expect("the runners can be read"));
     found.extend(
-        twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &workspace.root)
-            .expect("the packages can be read"),
+        twins::check(&TABLE, TWINS, EXEMPT, &workspace.root).expect("the packages can be read"),
     );
     found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
+    );
+    found.extend(
+        umbrella::written::findings(&TABLE, &workspace, &CARRIERS)
+            .expect("every carrier's files can be read"),
     );
     found.extend(spec::findings(&TABLE, &SPEC, &workspace).expect("the specification can be read"));
     let mended: Vec<&str> = OPEN
@@ -111,7 +143,8 @@ fn every_open_finding_is_still_found() {
 
 /// SPEC 2.4: an application takes each feature crate of Moth without the
 /// others. The ranks let one name another a rank below it, and none does,
-/// for its tests either.
+/// for its tests either. Moth's test doubles are no such crate: no
+/// application ships them, and their tests sign in through `moth-auth`.
 #[test]
 fn none_of_moth_s_feature_crates_names_another() {
     let feature = |name: &str| {
@@ -119,6 +152,7 @@ fn none_of_moth_s_feature_crates_names_another() {
             .rows
             .iter()
             .any(|row| row.name == name && row.layer == Layer::MothFeatures)
+            && !TABLE.dev_only.contains(&name)
     };
     let workspace = workspace();
     let mut edges: Vec<(&str, &str)> = workspace
@@ -139,10 +173,11 @@ fn none_of_moth_s_feature_crates_names_another() {
 }
 
 /// ADR-0012, decision 8: sign-in, a queue, a migration's run, a workflow and
-/// the webhooks an application sends are components of the kit, and the feature crate that joins each to an
-/// application re-exports none of it, so that a type has one name.
+/// the webhooks an application sends are components of the kit, and the
+/// feature crate that joins each to an application names it. That it hands
+/// none of it on is held by `every_crate_hands_on_only_what_it_must`.
 #[test]
-fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
+fn a_feature_crate_that_joins_an_engine_names_it() {
     let joined = [
         ("lunarlight-moth-auth", "lunarlight-signin"),
         ("lunarlight-moth-locale", "lunarlight-catalog"),
@@ -160,14 +195,23 @@ fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
         if !package.dependencies.iter().any(|to| to.name == engine) {
             broken.push(format!("{feature} does not name {engine}, its engine"));
         }
-        let lib = root().join("crates").join(feature).join("src/lib.rs");
-        let lib = std::fs::read_to_string(lib).expect("a crate has a lib.rs");
-        let handed = lib
-            .lines()
-            .filter(|line| line.starts_with("pub use lunarlight_"));
-        broken.extend(handed.map(|line| format!("{feature} re-exports a component: {line}")));
     }
-    held("a feature crate hands on what its engine names", &broken);
+    held("a feature crate does not name its engine", &broken);
+}
+
+/// A type has one name. ADR-0012, decision 8: a crate of the framework
+/// hands on no component, and its caller names the engine's crate; a host
+/// hands on an adapter it is built on. Any other crate but a carrier hands
+/// on of a component only what its own public API names, listed once in
+/// its `lib.rs`, and never `Boxed`, which `port!` names in full.
+#[test]
+fn every_crate_hands_on_only_what_it_must() {
+    let broken: Vec<String> = shape::handed::findings(&TABLE, &workspace(), &CARRIERS)
+        .expect("every source can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate hands on what it may not", &broken);
 }
 
 /// Every Cargo workspace under the root is one the rules read: a crate in a
@@ -214,14 +258,36 @@ fn every_source_keeps_its_rules() {
     held("a source breaks a rule", &broken);
 }
 
+/// AGENTS.md rule 4, one answer in every language: what a stranger wrote is
+/// read by `json`'s reader, which refuses a key written twice, and never
+/// by `serde_json`'s own, which keeps the later of the two where other
+/// readers keep the first. The few crates of the kit that read past it say
+/// why, and one that no longer does comes off the list.
+#[test]
+fn every_crate_of_the_kit_reads_a_stranger_s_json_with_each_key_once() {
+    let broken: Vec<String> = source::strangers(&workspace(), &kit(), source::READ_PAST_JSON)
+        .expect("every source can be read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    held("a crate of the kit reads JSON past `json`", &broken);
+}
+
 /// ADR-0011: the `lunarlight` crate carries and re-exports every component,
-/// each on by default and in its layer's feature, and names nothing else;
-/// each binding has every component it carries on by default and in its
-/// layer's feature. A new component that is left out of a list fails here.
+/// each on by default and in its layer's feature, has a part for each
+/// feature a component's crate makes optional, and names nothing else; each
+/// binding has every component it carries on by default and in its layer's
+/// feature. A new component that is left out of a list fails here, and so
+/// does a list of the `lunarlight` crate that is not what the table writes.
 #[test]
 fn every_carrier_carries_its_components_by_default() {
-    let broken =
-        umbrella::findings(&TABLE, &workspace(), &CARRIERS).expect("every library can be read");
+    let workspace = workspace();
+    let mut broken =
+        umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read");
+    broken.extend(
+        umbrella::written::findings(&TABLE, &workspace, &CARRIERS)
+            .expect("every carrier's files can be read"),
+    );
     held("a carrier of components leaves one out", &broken);
 }
 
@@ -272,10 +338,9 @@ fn every_vector_runner_reads_its_whole_directory() {
 /// its constants into `tables.json`, where a test of the package reads
 /// them, and a crate listed as declaring none declares none.
 #[test]
-fn every_crate_with_a_twin_writes_its_tables() {
-    let broken = twins::check(&TABLE, SPEC.languages, WITHOUT_TABLES, &root())
-        .expect("the packages can be read");
-    held("a twin has no tables of its crate to read", &broken);
+fn every_twin_reads_the_tables_its_crate_writes() {
+    let broken = twins::check(&TABLE, TWINS, EXEMPT, &root()).expect("the packages can be read");
+    held("a twin reads no tables of its crate", &broken);
 }
 
 /// Every crate that is taken has a README, which is its crate doc as
@@ -301,19 +366,27 @@ fn every_version_written_by_hand_is_the_workspace_s() {
         "bindings/php/Cargo.toml",
         "packages/ts/redact/package.json",
         "packages/ts/redact/src/wasm.ts",
-        "packages/ts/statement/src/read.ts",
+        "packages/ts/statement/src/wasm.ts",
         "packages/ts/webhook/src/wasm.ts",
         "bindings/python/pyproject.toml",
         "packages/python/redact/pyproject.toml",
         "packages/python/redact/src/lunarlight/redact/__init__.py",
         "packages/go/version.go",
         "packages/swift/Lunarlight/Version.swift",
+        ".docs/moth/tutorial.md",
+        "crates/lunarlight-moth-tokio/tests/starter/field-notes/Cargo.toml.txt",
+        "packages/jvm/README.md",
+        "packages/swift/README.md",
     ] {
         assert!(
             stated.iter().any(|stated| stated.file == file),
             "the version {file} states is not found"
         );
     }
+    // The page of the other languages installs by SwiftPM and by Gradle.
+    let page = ".docs/start/other-languages.md";
+    let installs = stated.iter().filter(|stated| stated.file == page);
+    assert_eq!(installs.count(), 2, "what {page} installs is not found");
     // A workspace of its own asks for the crates of ours it takes at the
     // version as well, beside the one it gives its own.
     for name in lunarlight_arch::table::standalone() {

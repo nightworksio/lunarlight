@@ -33,8 +33,8 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_version::{
-    BuildForm, Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
-    MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, Version,
+    Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
+    MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, TagForm, Version,
 };
 
 const SCHEMES: [Scheme; 4] = [
@@ -133,10 +133,11 @@ fuzz_target!(|input: Input| {
     }
 });
 
-/// Every promise the order of builds by the form `before` begins keeps.
+/// Every promise the order of builds keeps by the form that has `before`
+/// between the version and the build.
 fn built(read: &[&Version], before: &str) {
-    let written = format!("{before}{{build}}");
-    let form = match BuildForm::new(&written) {
+    let written = format!("{{version}}{before}{{build}}");
+    let form = match TagForm::new(&written) {
         Ok(form) => form,
         Err(error) => {
             assert!(!error.kind().is_empty() && !error.to_string().is_empty());
@@ -146,8 +147,8 @@ fn built(read: &[&Version], before: &str) {
     assert_eq!(form.to_string(), written);
     for one in read {
         for two in read {
-            let standing = one.against_built(two, &form);
-            assert_eq!(two.against_built(one, &form), standing.reversed());
+            let standing = one.against_by(two, &form);
+            assert_eq!(two.against_by(one, &form), standing.reversed());
             let without = one.against(two);
             assert!(
                 without == standing || without == Standing::Untellable,
@@ -163,33 +164,27 @@ fn bumped(title: &str, limits: &Limits) {
         return;
     };
     assert!(title.len() <= MOST_TITLE_BYTES);
-    assert!(!bump.package.is_empty() && !bump.package.contains([' ', ',']));
+    assert!(!bump.package().is_empty() && !bump.package().contains([' ', ',']));
     assert_eq!(Bump::read_with(title, &[]).as_ref(), Some(&bump));
     let digit = |version: &str| version.bytes().any(|byte| byte.is_ascii_digit());
-    let to = bump
-        .to
-        .as_deref()
-        .expect("a bot's title says where it goes");
-    assert!(
-        digit(to) && bump.from.as_deref().is_none_or(digit),
-        "{title:?}"
-    );
-    if let Some(from) = &bump.from
+    let to = bump.to().expect("a bot's title says where it goes");
+    assert!(digit(to) && bump.from().is_none_or(digit), "{title:?}");
+    if let Some(from) = bump.from()
         && !from.contains(' ')
         && !to.contains(' ')
     {
-        let again = format!("Bump {} from {from} to {to}", bump.package);
+        let again = format!("Bump {} from {from} to {to}", bump.package());
         let read = Bump::read(&again).expect("a bump written back reads again");
         assert_eq!(
-            (&read.package, &read.to),
-            (&bump.package, &bump.to),
+            (read.package(), read.to()),
+            (bump.package(), bump.to()),
             "{title:?}"
         );
     }
     for scheme in SCHEMES {
         let step = bump.step(scheme, limits);
         let read = |text: &str| Version::read(scheme, text, limits).ok();
-        let both = bump.from.as_deref().and_then(read).zip(read(to));
+        let both = bump.from().and_then(read).zip(read(to));
         assert_eq!(step, both.map(|(from, to)| from.step(&to)), "{title:?}");
     }
 }
@@ -211,16 +206,16 @@ fn patterned(written: &str, title: &str) {
     };
     assert!(title.len() <= MOST_TITLE_BYTES);
     assert!(
-        !bump.package.is_empty() && title.contains(&bump.package),
+        !bump.package().is_empty() && title.contains(bump.package()),
         "{written:?} {title:?}"
     );
-    for version in [&bump.from, &bump.to].into_iter().flatten() {
+    for version in [bump.from(), bump.to()].into_iter().flatten() {
         assert!(!version.is_empty() && !version.contains(char::is_whitespace));
-        assert!(title.contains(version.as_str()), "{written:?} {title:?}");
+        assert!(title.contains(version), "{written:?} {title:?}");
     }
     if bump.size().is_some() {
         assert!(
-            bump.from.is_some() && bump.to.is_some(),
+            bump.from().is_some() && bump.to().is_some(),
             "{written:?} {title:?}"
         );
     }
@@ -238,37 +233,39 @@ fn messaged(message: &str) {
         return;
     };
     assert!(message.len() <= MOST_MESSAGE_BYTES);
-    assert!(!bumps.updates.is_empty() && bumps.updates.len() <= MOST_UPDATES);
+    assert!(!bumps.updates().is_empty() && bumps.updates().len() <= MOST_UPDATES);
     assert!(
-        bumps.declared.is_none() || bumps.group.is_some(),
+        bumps.declared().is_none() || bumps.group().is_some(),
         "{message:?}"
     );
-    assert!(bumps.left_out == 0 || !bumps.complete(), "{message:?}");
+    assert!(bumps.left_out() == 0 || !bumps.complete(), "{message:?}");
     let digit = |version: &str| version.bytes().any(|byte| byte.is_ascii_digit());
-    for update in &bumps.updates {
-        let bump = &update.bump;
-        assert!(!bump.package.is_empty() && !bump.package.contains([' ', ',']));
-        assert!(bump.package.len() <= MOST_TITLE_BYTES, "{message:?}");
-        assert!(update.evidence != Evidence::Metadata || bump.package.len() <= MOST_FIELD_BYTES);
+    for update in bumps.updates() {
+        let bump = update.bump();
+        assert!(!bump.package().is_empty() && !bump.package().contains([' ', ',']));
+        assert!(bump.package().len() <= MOST_TITLE_BYTES, "{message:?}");
         assert!(
-            bump.to.as_deref().is_none_or(digit) && bump.from.as_deref().is_none_or(digit),
+            update.evidence() != Evidence::Metadata || bump.package().len() <= MOST_FIELD_BYTES
+        );
+        assert!(
+            bump.to().is_none_or(digit) && bump.from().is_none_or(digit),
             "{message:?}"
         );
         assert!(
-            bump.to.is_some()
-                || update.evidence == Evidence::Metadata
-                || (update.evidence == Evidence::Text && bump.from.is_none()),
+            bump.to().is_some()
+                || update.evidence() == Evidence::Metadata
+                || (update.evidence() == Evidence::Text && bump.from().is_none()),
             "{message:?}"
         );
-        if update.evidence == Evidence::Metadata {
-            assert!(bump.from.is_none(), "{message:?}");
+        if update.evidence() == Evidence::Metadata {
+            assert!(bump.from().is_none(), "{message:?}");
         }
-        for field in [&update.dependency_type, &update.update_type, &update.group] {
-            assert!(
-                field
-                    .as_ref()
-                    .is_none_or(|text| !text.is_empty() && text.len() <= MOST_FIELD_BYTES)
-            );
+        for field in [
+            update.dependency_type(),
+            update.update_type(),
+            update.group(),
+        ] {
+            assert!(field.is_none_or(|text| !text.is_empty() && text.len() <= MOST_FIELD_BYTES));
         }
     }
 }

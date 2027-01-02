@@ -9,18 +9,19 @@ and gettext's `Plural-Forms`, with the engine of the Rust crate
 ```go
 import "github.com/nightworksio/lunarlight-go/messageformat"
 
-message, err := messageformat.Parse("{You have {$count} files}", messageformat.MF2)
-written, err := messageformat.NewFormatter("en").Format(message, map[string]any{"count": 3})
+message, err := messageformat.Parse(ctx, "{You have {$count} files}", messageformat.MF2)
+written, err := messageformat.NewFormatter("en").Format(ctx, message, map[string]any{"count": 3})
 // written.Text is "You have 3 files"
-findings, err := message.Check("nl")
-rules, err := messageformat.Cardinal("nl")
-category, err := rules.Category("1") // "one"
+findings, err := message.Check(ctx, "nl")
+rules, err := messageformat.Cardinal(ctx, "nl")
+category, err := rules.Category(ctx, "1") // "one"
 ```
 
 A `Message` is read once and then asked about: its `Arguments`, what a
 translator should look at in it (`Check`), and how it differs from its
 source (`Compare`). A message that cannot be read is an
-`*UnreadableError` listing every `Problem`.
+`*UnreadableError` listing every `Problem`: its kind, the line its first
+byte is on, and its bytes.
 
 A `Formatter` writes a message for a locale with arguments, each a text, a
 list of texts, a `Number` (which keeps its spelling, so `1.0` stays `1.0`)

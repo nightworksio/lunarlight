@@ -3,7 +3,7 @@
 JSON read strictly, as the Rust crate `lunarlight-json` reads it: every value
 with the bytes it stands at, a key written twice noticed and never dropped,
 and the same refusals by the same names. It needs
-`@nightworksio/lunarlight-bytes` and nothing of Node's: it runs in a Worker as
+`@nightworksio/lunarlight-shared` and nothing of Node's: it runs in a Worker as
 it does in Node.
 
 ```ts
@@ -42,6 +42,10 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   reader's own bytes and depth, and throws what the reader makes of why it
   is none, as the crate's `parse_frame` does. `asString` is what a node
   says where it is a string, the crate's `Node::as_str`.
+- `itemised` reads a list of many people's things item by item, as the
+  crate's `Itemised` does: `outer()` is the text with each item only named,
+  and `item(node)` the one a value of it stands for, whose `read()` throws
+  for that item alone.
 - `Document.value` and `read` give what the text says: `null`, a bool, a
   string, a `JsonNumber` as it is written, a list, or a `JsonObject`. They
   refuse a text with a key written twice, `repeated`: some readers take the
@@ -108,6 +112,13 @@ but `"`.
 The answers are those of `vectors/json/parse/`, `edit/`, `session/`,
 `canonical/`, `number/`, `quoted/`, `pointer/`, `compact/`, `indented/`,
 `where/`, `duration/` and `rpc/`.
+
+## What is the crate's alone
+
+- `strict`, which reads JSON through serde into a caller's own types, each
+  struct from an object. `parseUnique` refuses a key written twice here, and
+  the types are the caller's to check.
+- `quote_into`, which writes onto a text that is there. `quoted` answers one.
 
 ## Lunarlight
 

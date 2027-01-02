@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Fiber;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Gateway\Discord;
 use Lunarlight\Gateway\GatewayError;
@@ -25,6 +26,7 @@ use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Random\Engine;
 use Random\Randomizer;
 use ReflectionClass;
 use RuntimeException;
@@ -59,7 +61,7 @@ final class GatewayClassesTest extends TestCase
         self::assertIsArray($crate['slack']);
         self::assertSame(
             [$crate['LIMITS']['bytes'], $crate['LIMITS']['depth']],
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH],
+            [Limits::BYTES, Limits::DEPTH],
         );
         $discord = ['GATEWAY', 'DOMAIN', 'MOST_SENT', 'RATE_WINDOW', 'MOST_PAYLOAD_BYTES', 'RESUMING_CLOSE',
             'ENDING_CLOSE', 'HELLO_WITHIN'];
@@ -70,7 +72,8 @@ final class GatewayClassesTest extends TestCase
             self::named(new ReflectionClass(Discord\Session::class)->getConstants(), $discord),
         );
         self::assertCount(\count($discord), new ReflectionClass(Discord\Session::class)->getConstants());
-        $slack = ['API', 'DOMAIN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE'];
+        $slack = ['API', 'DOMAIN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE',
+            'MOST_LIFETIME'];
         self::assertSame(
             self::named($crate['slack'], $slack),
             self::named(new ReflectionClass(Slack\Session::class)->getConstants(), $slack),
@@ -104,10 +107,10 @@ final class GatewayClassesTest extends TestCase
     public function testLimitsHoldWhatTheyAreGivenAndTheirOwnOtherwise(): void
     {
         $limits = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
         $set = $limits->bytes(64)->depth(3);
         self::assertSame([64, 3], [$set->mostBytes(), $set->mostDepth()]);
-        self::assertSame(Limits::MOST_BYTES, $limits->mostBytes());
+        self::assertSame(Limits::BYTES, $limits->mostBytes());
     }
 
     public function testABotNamesItselfAsItIsTold(): void
@@ -384,6 +387,39 @@ final class GatewayClassesTest extends TestCase
         self::assertLessThanOrEqual(41350, Millis::of($own->deadline()));
     }
 
+    /** The end of a connection, told in a fiber that is let go of as the wait is drawn, is told again. */
+    public function testASessionIsWholeWhereAFiberEndsInADraw(): void
+    {
+        $engine = new class implements Engine {
+            public function generate(): string
+            {
+                if (Fiber::getCurrent() !== null) {
+                    Fiber::suspend();
+                }
+
+                return str_repeat("\xff", 8);
+            }
+        };
+        $slack = new Slack\Session(Secret::of('slack-app-token'), new Slack\Settings(), new Randomizer($engine));
+        $slack->start();
+        $slack->answered(Millis::at(100), self::addressed());
+        $discord = self::discord(random: new Randomizer($engine));
+        $discord->start(Millis::at(0));
+        foreach ([
+            static fn(): array => $slack->closed(Millis::at(200), 1),
+            static fn(): array => $discord->closed(Millis::at(200)),
+        ] as $closed) {
+            $fiber = new Fiber($closed);
+            $fiber->start();
+            self::assertTrue($fiber->isSuspended());
+            unset($fiber);
+
+            self::assertCount(1, $closed());
+        }
+        self::assertNotNull($slack->deadline());
+        self::assertNotNull($discord->deadline());
+    }
+
     /** @return array<string, array{Closure(): mixed, Reason, string}> */
     public static function refused(): array
     {
@@ -524,6 +560,11 @@ final class GatewayClassesTest extends TestCase
                 static fn(): mixed => new Slack\Settings()->renewBefore(-1),
                 ValueError::class,
                 'the margin before a connection ends is a count from 0, not -1',
+            ],
+            'a longest lifetime below zero' => [
+                static fn(): mixed => new Slack\Settings()->lastsAtMost(-1),
+                ValueError::class,
+                'the longest a connection is held is a count from 0, not -1',
             ],
             'a limit below zero' => [
                 static fn(): mixed => new Limits()->bytes(-1),

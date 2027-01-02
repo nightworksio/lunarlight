@@ -7,7 +7,7 @@ use jiff::tz::TimeZone;
 use lunarlight_moth::Fired;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 use super::*;
 
@@ -70,8 +70,8 @@ fn app(kept: &Context) -> App<Context> {
 }
 
 /// The clock the tests read, at [`NOW`].
-fn clock() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(NOW).unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(NOW).unwrap())
 }
 
 /// The program `notes` of `app`.
@@ -164,7 +164,7 @@ fn jobs_lists_each_job_with_the_next_instant_it_is_due_at() {
     assert_eq!(jobs.code(), 0);
     assert_eq!(jobs.out(), "nightly next 2026-12-14T03:00:00Z\n");
     assert_eq!(kept.notes(), Vec::<String>::new());
-    let late = Cli::new("notes", app(&kept), FakeClock::at(Timestamp::MAX));
+    let late = Cli::new("notes", app(&kept), StoppedClock::at(Timestamp::MAX));
     assert_eq!(
         run(late, &["jobs"]).out(),
         "nightly due at no instant left\n"
@@ -196,12 +196,71 @@ fn a_job_runs_once_on_the_application_started_for_the_instant_given() {
     assert_eq!(kept.notes(), ["started", "nightly 1797303600"]);
 }
 
+/// Work kept for after an answer, which notes it was done.
+struct Afterwards(Context);
+
+impl lunarlight_moth::After for Afterwards {
+    fn after(&self, then: Then) -> Option<Boxed<'static, ()>> {
+        let kept = Arc::clone(&self.0);
+        Some(Box::pin(
+            async move { kept.note(format!("after {then:?}")) },
+        ))
+    }
+}
+
+#[test]
+fn a_job_and_a_command_do_the_work_kept_for_after_before_the_process_ends() {
+    let kept = Context::default();
+    let ran = run(cli(app_after(&kept)), &["job", "nightly"]);
+    assert_eq!(ran.code(), 0, "{}", ran.err());
+    let nightly = format!("nightly {NOW}");
+    assert_eq!(kept.notes(), ["started", nightly.as_str(), "after Stops"]);
+    let failing = Context::default();
+    let app = App::new(Arc::clone(&failing))
+        .after(Afterwards(Arc::clone(&failing)))
+        .schedule("nightly", utc(NIGHTLY), |_, _| async {
+            Err::<(), _>(io::Error::other("no disk left"))
+        })
+        .unwrap();
+    assert_eq!(run(cli(app), &["job", "nightly"]).code(), 1);
+    assert_eq!(failing.notes(), ["after Stops"]);
+    let commanded = Context::default();
+    let cli = cli(app_after(&commanded))
+        .command(seed(), |context: Arc<Context>, _| async move {
+            context.note("seeded");
+            Ok::<_, io::Error>(String::new())
+        })
+        .unwrap();
+    assert_eq!(run(cli, &["seed"]).code(), 0);
+    assert_eq!(commanded.notes(), ["started", "seeded", "after Stops"]);
+}
+
+/// The application over `kept`, with work kept for after.
+fn app_after(kept: &Context) -> App<Context> {
+    app(kept).after(Afterwards(Arc::clone(kept)))
+}
+
 #[test]
 fn a_job_runs_for_the_clock_s_now_where_no_instant_is_given() {
     let kept = Context::default();
     let ran = run(cli(app(&kept)), &["job", "nightly"]);
     assert_eq!(ran.code(), 0, "{}", ran.err());
     assert_eq!(kept.notes(), ["started", format!("nightly {NOW}").as_str()]);
+}
+
+#[test]
+fn a_job_that_wakes_another_runs_and_the_other_is_said_to_be_left() {
+    let app = App::new(Context::default())
+        .schedule("nightly", utc(NIGHTLY), |_, fired| async move {
+            Ok::<_, io::Error>(lunarlight_moth::Wake::at("tidy", fired.due()))
+        })
+        .unwrap();
+    let ran = run(cli(app), &["job", "nightly"]);
+    assert_eq!(ran.code(), 0, "{}", ran.err());
+    assert_eq!(
+        ran.out(),
+        "the job `nightly` ran, and the job `tidy` it was to wake is not run\n"
+    );
 }
 
 #[test]
@@ -406,6 +465,19 @@ fn a_host_that_stops_serving_with_an_error_says_why_through_the_rules_that_ship(
         err.starts_with("error the address could not be bound: password="),
         "{err}"
     );
+    assert!(!err.contains("hunter2"), "{err}");
+}
+
+#[test]
+fn a_host_that_stops_serving_with_an_error_says_why_through_the_application_s_redactor() {
+    let kept = Context::default();
+    let cli = cli(app(&kept)).redactor(knowing()).serve(|_| async {
+        Err::<(), _>(io::Error::other("the tenant hunter2 could not be served"))
+    });
+    let failed = run(cli, &["serve"]);
+    assert_eq!(failed.code(), 1);
+    let err = failed.err();
+    assert!(err.starts_with("error the tenant "), "{err}");
     assert!(!err.contains("hunter2"), "{err}");
 }
 

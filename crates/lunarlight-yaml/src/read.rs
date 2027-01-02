@@ -15,15 +15,15 @@ use crate::{Error, Kind, MergeKeys, Options};
 ///
 /// # Errors
 ///
-/// [`Kind::TooLarge`] for a text longer than the limits allow, before
-/// anything is read. [`Kind::Syntax`] for a text that is not YAML,
-/// [`Kind::Empty`] for one that holds no document and [`Kind::Documents`]
-/// at the second document of one that holds more. [`Kind::Tag`],
-/// [`Kind::MergeKey`] where [`Options::merge_keys`] refuses one,
-/// [`Kind::Key`], [`Kind::DuplicateKey`], [`Kind::Alias`] and
-/// [`Kind::Overflow`] at the first value or key the reader does not take. [`Kind::TooMany`], [`Kind::TooLong`] and
-/// [`Kind::TooDeep`] at the first value that passes a bound, each alias
-/// counted as the value it names.
+/// [`Kind::TooLarge`] for a text longer than the limits allow, before anything
+/// is read. [`Kind::Syntax`] for a text that is not YAML, [`Kind::Empty`] for
+/// one that holds no document and [`Kind::Documents`] at the second document of
+/// one that holds more. [`Kind::Tag`], [`Kind::MergeKey`] where
+/// [`Options::merge_keys`] refuses one, [`Kind::Key`], [`Kind::DuplicateKey`],
+/// [`Kind::Alias`] and [`Kind::Overflow`] at the first value or key the reader
+/// does not take. [`Kind::TooMany`], [`Kind::TooLong`] and [`Kind::TooDeep`] at
+/// the first value that passes a bound, each alias counted as the value it
+/// names.
 pub fn read(text: &str, options: &Options) -> Result<Document, Error> {
     let mut documents = documents(text, options, Stream::One)?;
     match documents.pop() {
@@ -59,7 +59,7 @@ fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Docume
     let limits = options.limits;
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, text, limits.most_bytes()));
     }
@@ -319,17 +319,17 @@ impl Reader<'_> {
         }
         if self.spent.values > self.options.values {
             return Err(Kind::TooMany {
-                limit: self.options.values,
+                most: self.options.values,
             });
         }
         if self.spent.bytes > limits.most_bytes() {
             return Err(Kind::TooLong {
-                limit: limits.most_bytes(),
+                most: limits.most_bytes(),
             });
         }
         if deepest > limits.most_depth() {
             return Err(Kind::TooDeep {
-                limit: limits.most_depth(),
+                most: limits.most_depth(),
             });
         }
         Ok(())

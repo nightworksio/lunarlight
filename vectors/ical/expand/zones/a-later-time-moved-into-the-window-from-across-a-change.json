@@ -1,0 +1,45 @@
+{
+  "component": "ical",
+  "case": "expand/zones/a-later-time-moved-into-the-window-from-across-a-change",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:X\r\nBEGIN:DAYLIGHT\r\nDTSTART:19810329T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:19961027T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=X:20260306T090000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;RANGE=THISANDFUTURE;TZID=X:20260327T090000\r\nDTSTART;TZID=X:20260313T090000\r\nDURATION:PT1H\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-03-19T00:00:00Z",
+    "until": "2026-03-21T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2026-03-20T08:00:00",
+            "zone": "X"
+          },
+          "end": {
+            "zoned": "2026-03-20T09:00:00",
+            "zone": "X"
+          },
+          "recurrence_id": {
+            "zoned": "2026-04-03T09:00:00",
+            "zone": "X"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2026-03-20T09:00:00",
+            "zone": "X"
+          },
+          "end": {
+            "zoned": "2026-03-20T10:00:00",
+            "zone": "X"
+          },
+          "recurrence_id": {
+            "zoned": "2026-03-20T09:00:00",
+            "zone": "X"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

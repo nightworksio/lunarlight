@@ -22,8 +22,8 @@ code, class names, formats. `kind` tells the two apart, so the tool asks
 its questions of the prose alone.
 
 - A kind is an object with a `name`: `prose`, `url`, `email`, `path`,
-  `identifier`, `css_classes`, `number`, `pattern`, `mime`, `regex`,
-  `symbol`, `blank` or `other`. `KINDS` lists them.
+  `identifier`, `css_classes`, `number`, `color`, `pattern`, `mime`,
+  `regex`, `symbol`, `blank` or `other`. `KINDS` lists them.
 - An identifier has a `style` too: `snake`, `screaming`, `kebab`, `camel`,
   `pascal` or `dotted`. A pattern says what it writes as `pattern`: `date`
   or `printf`.
@@ -38,10 +38,12 @@ half the characters letters. So `Save` is prose and `x` is not. The
 second argument sets any of the three, `leastLetters`, `leastWords` and
 `leastLetterShare`.
 
-Only the first `READ` bytes of a text are read, 16 KiB, and each reader
+Only the first `MOST_READ` bytes of a text are read, 16 KiB, and each reader
 passes over them a fixed number of times. No pattern is run over a text:
 one character at a time is asked whether it is a letter.
 
 URLs are read by `@nightworksio/lunarlight-url`, the words of an
-identifier are found by `@nightworksio/lunarlight-named`, and white
-space is that of `@nightworksio/lunarlight-bytes`.
+identifier are found by `@nightworksio/lunarlight-named`, white space is
+that of `@nightworksio/lunarlight-shared`, and a letter or a digit of any
+script is asked of `@nightworksio/lunarlight-unicode`'s tables, at the
+crate's version of Unicode, never of the runtime's `\p{Alphabetic}`.

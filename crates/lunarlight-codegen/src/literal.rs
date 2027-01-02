@@ -46,8 +46,8 @@ pub struct Style {
 }
 
 impl Style {
-    /// This style, preferring `quote`. Rust has one quote for a string,
-    /// and writes it whatever is preferred.
+    /// This style, preferring `quote`. Rust, Go, Java and Swift have one
+    /// quote for a string, and write it whatever is preferred.
     #[must_use]
     pub const fn prefer(self, quote: Quote) -> Self {
         Self { quote, ..self }
@@ -81,12 +81,13 @@ impl Language {
     ///   escapes (PHP's double quotes count each `$` too), as Prettier and
     ///   Black choose. PHP's single quotes have no escape but `\\` and
     ///   `\'`, so a text with a character that needs any other is written
-    ///   in double quotes; Rust has only double quotes.
+    ///   in double quotes; Rust, Go, Java and Swift have only double quotes.
     ///
     /// The escapes are `\n`, `\r`, `\t` and the character's code point, as
-    /// each language spells it: `\u{1b}` in Rust and PHP, `\x1b`,
+    /// each language spells it: `\u{1b}` in Rust, PHP and Swift, `\x1b`,
     /// `\u2028` and `\u{1f600}` in TypeScript, `\x1b`, `\u2028` and
-    /// `\U0001f600` in Python.
+    /// `\U0001f600` in Python, `\U0000001b` in Go, and in Java the units of
+    /// its UTF-16, `\u001b` and `\ud83d\ude00`.
     ///
     /// Each follows its language's grammar of a string literal. The escapes
     /// of ci, markdown, xml, yaml, TOML and shown look alike and each
@@ -136,7 +137,7 @@ impl Language {
                 .count()
         };
         let (single, double) = match self {
-            Self::Rust => return Quote::Double,
+            Self::Rust | Self::Go | Self::Java | Self::Swift => return Quote::Double,
             Self::Php if text.chars().any(|character| hidden(character, style.ascii)) => {
                 return Quote::Double;
             }

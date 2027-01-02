@@ -11,6 +11,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -28,13 +31,12 @@
     "vectors": "vitest run --root .. redact/test/vectors.test.ts && ../../../bindings/wasm/build.sh redact > /dev/null && vitest run --root .. --config vitest.wasm.config.js redact/"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
-    "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-ident": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

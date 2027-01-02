@@ -15,7 +15,13 @@ LONG = 200_000
 times it once for each piece."""
 
 LONGEST = 5.0
-"""The longest one text may take, in seconds."""
+"""The longest one text may take, in seconds, where its time is not held to
+that of a shorter one."""
+
+GROWTH = 10
+"""The most times longer a text four times as long may take, as it does on a
+machine, or under a tracer, that is slow for every text: one read again for
+each piece takes sixteen times as long."""
 
 PIECES = [
     piece
@@ -28,13 +34,20 @@ PIECES = [
 @pytest.mark.parametrize("front", ["", "a"])
 @pytest.mark.parametrize("piece", PIECES)
 def test_a_long_text_is_read_once(piece: str, front: str) -> None:
-    text = front * LONG + piece * (LONG // len(piece))
-    start = time.perf_counter()
+    took = seconds(piece, front, LONG)
+    assert took < LONGEST or took < GROWTH * seconds(piece, front, LONG // 4)
+
+
+def seconds(piece: str, front: str, long: int) -> float:
+    """How long a text of ``piece`` behind ``front`` takes the process, each
+    ``long``."""
+    text = front * long + piece * (long // len(piece))
+    start = time.process_time()
     withheld(text)
     withheld_text(text)
     SecretText.of(f"https://a/{text}").without_credentials()
     path_without_credentials(text)
-    assert time.perf_counter() - start < LONGEST
+    return time.process_time() - start
 
 
 def test_the_pieces_are_asked() -> None:

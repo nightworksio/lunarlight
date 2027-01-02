@@ -85,7 +85,7 @@ describe('a value nested past the depth', () => {
         const error = thrown(() => {
             Toml.read(start).put(['a'], listed(1, lists));
         });
-        expect([error.kind, error.at, error.line, error.path, error.fix, error.limit]).toEqual([
+        expect([error.kind, error.at, error.line, error.path, error.fix, error.most]).toEqual([
             'too_deep',
             undefined,
             undefined,

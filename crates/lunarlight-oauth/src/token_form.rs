@@ -71,7 +71,7 @@ pub(crate) const IN_AN_ID_TOKEN: [&str; 34] = [
 /// each claim has its place. Many a sign-in server writes them its own way,
 /// with a `typ` that says no more than `JWT`, so an API that takes the
 /// tokens of one says how that one writes them, for that issuer alone
-/// ([`AccessTokens::with_form`](crate::AccessTokens::with_form)). The
+/// ([`AccessTokens::form`](crate::AccessTokens::form)). The
 /// `vendors` feature has the forms of the servers most APIs meet.
 ///
 /// An ID token of the same issuer is signed by the same key, and its `typ`

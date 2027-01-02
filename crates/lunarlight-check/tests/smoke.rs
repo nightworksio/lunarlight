@@ -9,7 +9,7 @@ mod smoke {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use lunarlight_check::{UNREAD, USAGE, run};
+    use lunarlight_check::{UNREAD, run, usage};
     use lunarlight_ci::Variables;
     use lunarlight_testkit::Program;
 
@@ -238,11 +238,7 @@ mod smoke {
         .unwrap();
         let answer = project.run(&["smoke", "--no-workflows"], &[]);
         assert_eq!(answer.code, 1);
-        assert!(
-            answer.out.contains("could not be started"),
-            "{}",
-            answer.out
-        );
+        assert!(answer.out.contains("could not be run: "), "{}", answer.out);
     }
 
     #[test]
@@ -338,7 +334,10 @@ mod smoke {
         );
         assert_eq!(
             String::from_utf8(err).unwrap(),
-            format!("lunarlight-check: `lint` is no tier this checks\n{USAGE}\n")
+            format!(
+                "lunarlight-check: `lint` is no tier this checks\n{}\n",
+                usage()
+            )
         );
         assert_eq!(out, b"");
 
@@ -409,6 +408,24 @@ mod smoke {
                 .unwrap()
                 .contains("the standard output cannot be written")
         );
+    }
+
+    /// A tool that hangs when it is asked its version is not said to be
+    /// another version.
+    #[test]
+    fn a_tool_that_hangs_on_its_version_is_ended() {
+        let project = Project::sound("hanging");
+        project.tool("actionlint", "/bin/sleep 600");
+        let answer = project.run(&["smoke", "--timeout", "1"], &[]);
+        assert_eq!(answer.code, 1, "{}", answer.out);
+        assert!(
+            answer
+                .out
+                .contains("it had not ended after 1 s, and was ended"),
+            "{}",
+            answer.out
+        );
+        assert!(!answer.out.contains("another version"), "{}", answer.out);
     }
 
     #[test]
@@ -492,7 +509,7 @@ mod smoke {
         assert_eq!(ran.status.code(), Some(i32::from(UNREAD)));
         assert_eq!(
             String::from_utf8_lossy(&ran.stderr),
-            format!("lunarlight-check: {USAGE}\n")
+            format!("lunarlight-check: no tier is named\n{}\n", usage())
         );
     }
 

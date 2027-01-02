@@ -1,4 +1,4 @@
-import { counts, lower, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { counts, lower, wellFormed } from '@nightworksio/lunarlight-shared';
 
 /**
  * How many edits a misspelt name may be from a known one and still be taken for it: one edit for

@@ -17,11 +17,13 @@ pub(crate) fn a_credential() -> String {
 
 /// What a text is made of to come near a JWT and not be one, or be one: a
 /// header, a payload and a signature of the shortest and of a usual length,
-/// one a character too short, the dots between them, and the escapes and
-/// bytes that may stand before one. Every text of up to four of them, read by
-/// the JWT rule's pattern and by the withholder's scanner, finds the same
-/// tokens; the twins read the list from `tables.json` and do the same.
-pub(crate) const JWT_PIECES: [&str; 15] = [
+/// one a character too short, the dots between them, the escapes and bytes
+/// that may stand before one, words that may be glued to one, and a whole
+/// token at its shortest, which leaves room for what is glued in front.
+/// Every text of up to four of them, read by the JWT rule's pattern and by
+/// the withholder's scanner, finds the same tokens; the twins read the list
+/// from `tables.json` and do the same.
+pub(crate) const JWT_PIECES: [&str; 20] = [
     "eyJ",
     "eyJhbGciOiIifQ",
     "eyJhbGciOiIif",
@@ -37,4 +39,9 @@ pub(crate) const JWT_PIECES: [&str; 15] = [
     "a",
     " ",
     "-",
+    "_",
+    "\\u0022",
+    "\\u002",
+    "x_y-z",
+    "eyJhbGciOiIifQ.eyJ.",
 ];

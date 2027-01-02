@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "unanswered/error/certificate-refused",
+  "input": {
+    "kind": "unconnected",
+    "url": "https://api.example/v1/items",
+    "reason": "invalid peer certificate: UnknownIssuer",
+    "attempts": 1,
+    "unconnected": "untrusted"
+  },
+  "expect": {
+    "ok": {
+      "kind": "unconnected",
+      "url": "https://api.example/v1/items",
+      "reason": "invalid peer certificate: UnknownIssuer",
+      "attempts": 1,
+      "connected": false,
+      "unconnected": "untrusted"
+    }
+  }
+}

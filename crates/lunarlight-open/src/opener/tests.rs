@@ -8,7 +8,7 @@ fn page() -> Page {
 }
 
 /// What opens a page on `platform` in an environment of `variables`.
-fn opening(platform: Platform, variables: &[(&str, &str)]) -> Result<Opener, NoBrowser> {
+fn opening(platform: Platform, variables: &[(&str, &str)]) -> Result<Opener, OpenError> {
     opener(platform, |name| {
         let set = variables.iter().find(|(set, _)| *set == name);
         set.map(|(_, value)| OsString::from(value))
@@ -48,13 +48,13 @@ fn there_is_no_browser_over_ssh_or_with_no_display() {
     for platform in everywhere {
         for name in ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"] {
             let variables = [("DISPLAY", ":0"), (name, "198.51.100.7 52341")];
-            assert_eq!(opening(platform, &variables), Err(NoBrowser::Remote));
+            assert_eq!(opening(platform, &variables), Err(OpenError::Remote));
         }
     }
     // A variable that is set to nothing says nothing.
     let bare = [("DISPLAY", ""), ("SSH_TTY", "")];
-    assert_eq!(opening(Platform::Desktop, &[]), Err(NoBrowser::NoDisplay));
-    assert_eq!(opening(Platform::Desktop, &bare), Err(NoBrowser::NoDisplay));
+    assert_eq!(opening(Platform::Desktop, &[]), Err(OpenError::NoDisplay));
+    assert_eq!(opening(Platform::Desktop, &bare), Err(OpenError::NoDisplay));
 }
 
 /// Set for the run of this test's own program that calls [`open`].
@@ -66,7 +66,7 @@ const INSIDE: &str = "LUNARLIGHT_OPEN_INSIDE";
 #[test]
 fn a_command_reached_over_ssh_opens_nothing() {
     if variable(INSIDE).is_some() {
-        assert_eq!(open(&page()), Err(NoBrowser::Remote));
+        assert_eq!(open(&page()), Err(OpenError::Remote));
         return;
     }
     let ran = Command::new(std::env::current_exe().unwrap())
@@ -86,7 +86,7 @@ fn a_command_reached_over_ssh_opens_nothing() {
 #[test]
 fn a_machine_without_the_opener_has_none() {
     let none = ran("lunarlight-no-such-opener".as_ref(), &[], &page(), WAITS);
-    assert_eq!(none, Err(NoBrowser::NoOpener));
+    assert_eq!(none, Err(OpenError::NoOpener));
 }
 
 /// Openers of the tests' own: the shell of a Unix machine, which is handed
@@ -98,7 +98,7 @@ mod run {
     use super::*;
 
     /// How a shell that runs `script` went, waited for `waits`.
-    fn shell(script: &str, waits: Duration) -> Result<(), NoBrowser> {
+    fn shell(script: &str, waits: Duration) -> Result<(), OpenError> {
         ran(
             "/bin/sh".as_ref(),
             &["-c", script, "opener"],
@@ -116,39 +116,85 @@ mod run {
     #[test]
     fn an_opener_says_how_it_went() {
         assert_eq!(shell("exit 0", WAITS), Ok(()));
-        assert_eq!(shell("exit 3", WAITS), Err(NoBrowser::NoOpener));
-        assert_eq!(shell("exit 4", WAITS), Err(NoBrowser::Failed));
-        assert_eq!(shell("kill -9 $$", WAITS), Err(NoBrowser::Failed));
+        assert_eq!(shell("exit 3", WAITS), Err(OpenError::NoOpener));
+        assert_eq!(shell("exit 4", WAITS), Err(OpenError::Failed));
+        assert_eq!(shell("kill -9 $$", WAITS), Err(OpenError::Failed));
         // A directory is there, and is no program.
         let unstarted = ran(env!("CARGO_MANIFEST_DIR").as_ref(), &[], &page(), WAITS);
-        assert_eq!(unstarted, Err(NoBrowser::Failed));
+        assert_eq!(unstarted, Err(OpenError::Failed));
+    }
+
+    /// A shell started to run `script`, as `ran` starts an opener.
+    fn started(script: &str) -> Child {
+        Command::new("/bin/sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    #[test]
+    fn an_opener_no_thread_waits_for_is_looked_at_until_the_wait_is_over() {
+        let mut ended = started("exit 3");
+        let looked = looked_at(&mut ended, WAITS);
+        assert_eq!(settled(looked), Err(OpenError::NoOpener));
+        let mut done = started("exit 0");
+        assert_eq!(settled(looked_at(&mut done, WAITS)), Ok(()));
+        let began = Instant::now();
+        let mut running = started("exec sleep 5");
+        let looked = looked_at(&mut running, Duration::from_millis(50));
+        assert!(matches!(looked, Err(RecvTimeoutError::Timeout)));
+        assert!(began.elapsed() < Duration::from_secs(4));
+        running.kill().unwrap();
+        running.wait().unwrap();
+        // The thread that would wait was never started, so what it takes the
+        // opener by, and would tell through, is gone.
+        let (hand, handed) = mpsc::channel();
+        let (tell, told) = mpsc::channel();
+        drop((handed, tell));
+        let looked = waited(&hand, &told, started("exit 3"), WAITS);
+        assert_eq!(settled(looked), Err(OpenError::NoOpener));
     }
 
     #[test]
     fn an_opener_that_became_the_browser_is_not_waited_for() {
+        // Time is the point: an opener waited for answers as well. The one
+        // left running sleeps twice the bound held to, which no busy runner
+        // comes near.
         let began = Instant::now();
-        let opened = shell("exec sleep 5", Duration::from_millis(50));
+        let opened = shell("exec sleep 60", Duration::from_millis(50));
         assert_eq!(opened, Ok(()));
-        assert!(began.elapsed() < Duration::from_secs(4));
+        assert!(began.elapsed() < Duration::from_secs(30));
     }
+}
+
+#[test]
+fn an_opener_nobody_could_wait_for_failed_and_one_still_running_opened() {
+    assert_eq!(
+        settled(Err(RecvTimeoutError::Disconnected)),
+        Err(OpenError::Failed)
+    );
+    assert_eq!(settled(Err(RecvTimeoutError::Timeout)), Ok(()));
+    let unread = io::Error::other("no status");
+    assert_eq!(settled(Ok(Err(unread))), Err(OpenError::Failed));
 }
 
 #[test]
 fn each_reason_has_its_kind_and_its_sentence() {
     for (none, kind, why) in [
-        (NoBrowser::Remote, "remote", "this runs over SSH"),
+        (OpenError::Remote, "remote", "this runs over SSH"),
         (
-            NoBrowser::NoDisplay,
+            OpenError::NoDisplay,
             "no_display",
             "this machine has no display",
         ),
         (
-            NoBrowser::NoOpener,
+            OpenError::NoOpener,
             "no_opener",
             "this machine has none that is known",
         ),
         (
-            NoBrowser::Failed,
+            OpenError::Failed,
             "failed",
             "the one that was asked did not",
         ),

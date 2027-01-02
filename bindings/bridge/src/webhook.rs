@@ -5,7 +5,7 @@
 //! { "vendor": "stripe",
 //!   "headers": [["stripe-signature", "t=…,v1=…"]],
 //!   "keys": [{ "secret": 0, "id": "2026" }],
-//!   "now": "2026-01-01T00:00:00Z",
+//!   "now": { "milliseconds": 1767225600000 },
 //!   "method": "POST", "url": "https://example.com/hook" }
 //! ```
 //!
@@ -28,21 +28,22 @@
 //! delivery was sent to, for a vendor that signs them too. A pushed token
 //! is described as `{ "headers", "jwks", "audience", "email", "issuers",
 //! "now" }`, with the issuer's keys as it publishes them, and `issuers` the
-//! names the issuer calls itself by, Google's where it is left out. An ID
-//! token is checked by [`check_id_token`], and screened with no key by
-//! [`screen_id_token`], and the token Microsoft's Bot Framework sends with
-//! an activity by [`check_bot_framework`], in a build with
-//! `webhook-id-token`.
+//! names the issuer calls itself by, Google's where it is left out. The
+//! token Microsoft's Bot Framework sends with an activity is checked by
+//! [`check_bot_framework`] under `openid`'s rules, in a build with
+//! `webhook-id-token`, which carries `openid` too: there an ID token that
+//! module checked is made a delivery by its `verified`, and accepted once
+//! as any other is.
 //!
 //! A [`Verified`] delivery is accepted once by [`Verified::once`], which
 //! asks the host's store whether it has seen the delivery, through the
 //! question loop:
 //!
 //! ```text
-//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": { "milliseconds": 1767225900000 } }
 //! ```
 //!
-//! The store remembers `id` until `until`, an instant in RFC 3339, and
+//! The store remembers `id` until `until`, an [`Instant`], and
 //! answers `{ "ok": true }` where the id is new, `{ "ok": false }` where it
 //! held it already, and `{ "error": "<kind>" }`, such as `unkept`, where it
 //! failed. Looking and remembering are one step, such as an insert that a
@@ -76,8 +77,6 @@
 #![cfg_attr(
     not(feature = "webhook-id-token"),
     doc = "",
-    doc = "[`check_id_token`]: crate#the-surface",
-    doc = "[`screen_id_token`]: crate#the-surface",
     doc = "[`check_bot_framework`]: crate#the-surface"
 )]
 #![cfg_attr(
@@ -87,30 +86,24 @@
 )]
 
 #[cfg(feature = "webhook-id-token")]
-mod id_token;
-mod rfc3339;
+mod bot_framework;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 
 #[cfg(feature = "webhook-id-token")]
-pub use id_token::{
-    IdToken, bot_framework_cloud, bot_framework_endorsement, check_bot_framework, check_id_token,
-    is_token_algorithm, screen_id_token,
-};
+pub use bot_framework::{bot_framework_cloud, bot_framework_endorsement, check_bot_framework};
 #[cfg(feature = "webhook-sign")]
 pub use sign::{check_private_key, refused_to_sign, sign};
 
-use std::cmp::Ordering;
 use std::future::Future;
 use std::sync::Arc;
 
-use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
+use jiff::Timestamp;
 use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, Timing, openid,
+    Encoding, Hash, Key, Keys, Scheme, Seen, SeenError, Sent, Timing, VerifyError, openid,
     vendors as catalogue, verify_sent,
 };
 use serde::Deserialize;
@@ -118,6 +111,7 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::secret::{Secret, Written, text, whole};
 use crate::task::{Desk, Step, suspended};
 
@@ -126,29 +120,6 @@ use crate::task::{Desk, Step, suspended};
 /// engine takes one.
 pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
-}
-
-/// What a request is refused with where a time it names is not an instant.
-const UNWRITTEN: &str = "the time is not written in RFC 3339";
-
-/// The instant a request names, as a check reads the time: a host hands
-/// over the time it read from its own clock.
-pub(crate) struct At(pub(crate) Timestamp);
-
-/// An instant is read from its text as `rfc3339` reads it.
-impl<'de> Deserialize<'de> for At {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        rfc3339::read(&text)
-            .map(Self)
-            .ok_or_else(|| serde::de::Error::custom(UNWRITTEN))
-    }
-}
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
 }
 
 /// A delivery, as JSON describes it.
@@ -163,7 +134,7 @@ struct Delivery {
     headers: Vec<(String, Written)>,
     #[serde(default)]
     keys: Vec<Given>,
-    now: At,
+    now: Instant,
     #[serde(default, deserialize_with = "never_null")]
     tolerance: Option<f64>,
     #[serde(default, deserialize_with = "never_null")]
@@ -228,7 +199,7 @@ struct Pushed {
     email: String,
     #[serde(default, deserialize_with = "never_null")]
     issuers: Option<Vec<String>>,
-    now: At,
+    now: Instant,
 }
 
 /// The names of the vendors in the catalogue, as JSON.
@@ -249,10 +220,10 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
     let delivery: Delivery = read(request)?;
     let mut scheme = chosen(delivery.vendor.as_deref(), delivery.scheme.as_ref())?;
     if let Some(seconds) = delivery.tolerance {
-        scheme = scheme.tolerance(lasting(seconds));
+        scheme = scheme.tolerance_in_seconds(seconds);
     }
     if let Some(most) = delivery.most_signatures {
-        scheme = scheme.most_signatures(counted(most));
+        scheme = scheme.most_signatures_of(most);
     }
     let headers = arrived(delivery.headers, secrets)?;
     let keys: Keys = delivery
@@ -261,7 +232,7 @@ pub fn verify(request: &str, body: &[u8], secrets: &[&Secret]) -> Result<Verifie
         .map(|Given { secret, id }| {
             let key = Key::new(whole(secrets, secret)?);
             Ok(match id {
-                Some(id) => key.with_id(id),
+                Some(id) => key.id(id),
                 None => key,
             })
         })
@@ -290,28 +261,6 @@ pub const MOST_TOLERANCE: i64 = lunarlight_webhook::MOST_TOLERANCE.as_secs();
 /// The most signatures of one delivery that are tried, and the most a
 /// caller may let one carry: the engine's, for a binding that names it.
 pub const MOST_SIGNATURES: usize = lunarlight_webhook::MOST_SIGNATURES;
-
-/// `seconds`, a tolerance, as a duration the engine takes in whole
-/// seconds: one past what a duration holds as the longest or the shortest
-/// there is, which the engine takes as its bound or as none.
-fn lasting(seconds: f64) -> SignedDuration {
-    SignedDuration::try_from_secs_f64(seconds).unwrap_or(match seconds.partial_cmp(&0.0) {
-        Some(Ordering::Less) => SignedDuration::MIN,
-        // Past the longest, or no number at all: the engine holds either
-        // to its own bound.
-        _ => SignedDuration::MAX,
-    })
-}
-
-/// `most`, a bound on the signatures, as the whole number the engine
-/// takes: its fraction dropped, none below none, and the engine's bound
-/// past it, however far.
-fn counted(most: f64) -> usize {
-    (1..=lunarlight_webhook::MOST_SIGNATURES)
-        .rev()
-        .find(|&count| u32::try_from(count).is_ok_and(|count| most >= f64::from(count)))
-        .unwrap_or(0)
-}
 
 /// The scheme a request names, as `vendor`, or describes, as `scheme`.
 fn chosen<'a>(vendor: Option<&str>, own: Option<&'a Own>) -> Result<Scheme<'a>, Failure> {
@@ -390,7 +339,7 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
     let pushed: Pushed = read(request)?;
     let headers = arrived(pushed.headers, secrets)?;
     let keys = JwkSet::read(pushed.jwks.to_string().as_bytes())
-        .map_err(|error| refusal(&Refused::from(error)))?;
+        .map_err(|error| refusal(&VerifyError::from(error)))?;
     let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
     let issuers: Vec<&str> = pushed
         .issuers
@@ -419,33 +368,38 @@ pub fn verify_token(request: &str, secrets: &[&Secret]) -> Result<Verified, Fail
 pub fn check_jwks(jwks: &[u8]) -> Result<(), Failure> {
     JwkSet::read(jwks)
         .map(drop)
-        .map_err(|error| refusal(&Refused::from(error)))
+        .map_err(|error| refusal(&VerifyError::from(error)))
 }
 
 /// A delivery that is its vendor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Verified(lunarlight_webhook::Verified);
+pub struct Verified(pub(crate) lunarlight_webhook::Verified);
 
 impl Verified {
     /// What was proven, as JSON: `{ "scheme", "proof": "signed" |
-    /// "presented", "id", "until" }`, with `scheme` the name of the scheme
-    /// it was checked under, `openid` for a token, which tells a credential
-    /// that signs nothing, and so names no id, from another service's, and
-    /// `until` in RFC 3339, or `null` where nothing signed a time.
+    /// "presented", "id", "until", "key", "digest" }`, with `scheme` the
+    /// name of the scheme it was checked under, `openid` for a token, which
+    /// tells a credential that signs nothing, and so names no id, from
+    /// another service's, `until` an [`Instant`], or `null` where nothing
+    /// signed a time, `key` the id of the key that held, or `null` where it
+    /// has none, and `digest` the SHA-256 of the body it was checked with,
+    /// in lower-case hex, or `null` for a token, which covers no body: a
+    /// reader holds what it reads to it.
     #[must_use]
     pub fn proven(&self) -> String {
-        let until = self.0.until().map(|until| until.to_string());
+        let until = self.0.until().map(Instant::cut_up);
         written(&json!({
             "scheme": self.0.scheme(),
             "proof": self.0.proof().name(),
             "id": self.0.id(),
             "until": until,
+            "key": self.0.key(),
+            "digest": self.0.digest(),
         }))
     }
 
     /// The delivery, unless the host's store was told of it before, which
-    /// the store is asked as a question. It is remembered until `until`, an
-    /// instant in RFC 3339, and never for less long than its signed time is
+    /// the store is asked as a question. It is remembered until `until`, and never for less long than its signed time is
     /// accepted. The delivery is lent and not given: it is still the
     /// caller's after, as a delivery may be accepted once and asked about
     /// again.
@@ -453,22 +407,18 @@ impl Verified {
     /// It is done with a [`Failure`] of kind `replayed` where the store held
     /// the delivery, `unidentified` where nothing says which delivery it is,
     /// `unkept` where the store failed, said as the crate says it with the
-    /// reason that the store did not answer, and `request` where `until` is
-    /// no instant or the store's answer cannot be read. What a store says of
+    /// reason that the store did not answer, and `request` where the store's
+    /// answer cannot be read. What a store says of
     /// its failure is never quoted: it may name where the store lives and
     /// how it is logged in to, and a host answers with a kind alone.
     #[must_use]
-    pub fn once(&self, until: &str) -> Step<Self> {
-        let until = match instant(until) {
-            Ok(until) => until,
-            Err(failure) => return Step::Done(Err(failure)),
-        };
+    pub fn once(&self, until: Instant) -> Step<Self> {
         let desk = Arc::new(Desk::default());
         let store = Asked(Arc::clone(&desk));
         let verified = self.0.clone();
         suspended(desk, async move {
             verified
-                .once(&store, until)
+                .once(&store, until.timestamp())
                 .await
                 .map(Self)
                 .map_err(|refused| refusal(&refused))
@@ -493,13 +443,14 @@ impl Verified {
             verified
                 .release(&store)
                 .await
-                .map_err(|reason| refusal(&Refused::Unkept { reason }))
+                .map_err(|reason| refusal(&VerifyError::Unkept { reason }))
         })
     }
 }
 
 /// The host's store of the deliveries that were accepted, asked through
-/// the question loop.
+/// the question loop. What a store says of its failure is never quoted: its
+/// kind can name what it connects with.
 struct Asked(Arc<Desk>);
 
 impl Seen for Asked {
@@ -512,15 +463,15 @@ impl Seen for Asked {
             "port": "seen",
             "call": "insert",
             "id": id,
-            "until": until.to_string(),
+            "until": Instant::cut_up(until),
         });
         let asking = self
             .0
             .call::<bool>(&question, "a store answers true or false");
         async move {
-            asking
-                .await
-                .map_err(|declined| declined.either(unreadable, |_| unanswered()))
+            asking.await.map_err(|declined| {
+                declined.either(SeenError::unreadable, |_| SeenError::unanswered())
+            })
         }
     }
 
@@ -530,41 +481,26 @@ impl Seen for Asked {
             .0
             .call::<()>(&question, "a store answers null once it forgets");
         async move {
-            asking
-                .await
-                .map_err(|declined| declined.either(unreadable, |_| unanswered()))
+            asking.await.map_err(|declined| {
+                declined.either(SeenError::unreadable, |_| SeenError::unanswered())
+            })
         }
     }
-}
-
-/// That the host's store answered what cannot be read, as the engine is
-/// told it.
-fn unreadable() -> SeenError {
-    SeenError::new("the store's answer cannot be read")
-}
-
-/// That the host's store failed, as the engine is told it. A store's
-/// failure is never quoted: what its kind says of it can name what it
-/// connects with.
-fn unanswered() -> SeenError {
-    SeenError::new("the store did not answer")
 }
 
 /// A refusal, as the host is told it, with what it is about as `what`
 /// where it names that. Its message names a header at most, and never a
 /// value that was presented.
 #[must_use]
-fn refusal(refused: &Refused) -> Failure {
-    let failure = Failure::new(refused.kind(), refused)
-        .explained_by(refused)
-        .said_by(refused);
+fn refusal(refused: &VerifyError) -> Failure {
+    let failure = Failure::new(refused.kind(), refused).said_by(refused);
     match refused {
-        Refused::Missing { what }
-        | Refused::Repeated { what }
-        | Refused::Malformed { what }
-        | Refused::WrongClaim { what } => failure.with("what", what.as_str()),
-        Refused::Unkept { reason } => failure.with("what", reason.to_string()),
-        Refused::OutsideTolerance { timing } => failure.with("timing", timing.name()),
+        VerifyError::Missing { what }
+        | VerifyError::Repeated { what }
+        | VerifyError::Malformed { what }
+        | VerifyError::WrongClaim { what } => failure.with("what", what.as_str()),
+        VerifyError::Unkept { reason } => failure.with("what", reason.to_string()),
+        VerifyError::OutsideTolerance { timing } => failure.with("timing", timing.name()),
         _ => failure,
     }
 }
@@ -596,31 +532,31 @@ struct About {
 pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     let About { what, timing } = read(about)?;
     let refused = match kind {
-        "missing" => Refused::Missing { what },
-        "repeated" => Refused::Repeated { what },
-        "malformed" => Refused::Malformed { what },
-        "wrong_signature" => Refused::WrongSignature,
-        "outside_tolerance" => Refused::OutsideTolerance {
+        "missing" => VerifyError::Missing { what },
+        "repeated" => VerifyError::Repeated { what },
+        "malformed" => VerifyError::Malformed { what },
+        "wrong_signature" => VerifyError::WrongSignature,
+        "outside_tolerance" => VerifyError::OutsideTolerance {
             timing: timing.as_deref().map_or(Ok(Timing::Expired), timed)?,
         },
-        "replayed" => Refused::Replayed,
-        "unidentified" => Refused::Unidentified,
-        "unkept" => Refused::Unkept {
+        "replayed" => VerifyError::Replayed,
+        "unidentified" => VerifyError::Unidentified,
+        "unkept" => VerifyError::Unkept {
             reason: SeenError::new(what),
         },
-        "no_key" => Refused::NoKey,
-        "unusable_key" => Refused::UnusableKey,
-        "unknown_key" => Refused::UnknownKey,
-        "unaddressed" => Refused::Unaddressed,
-        "algorithm" => Refused::Algorithm,
-        "critical" => Refused::Critical,
-        "unfit_key" => Refused::UnfitKey,
-        "wrong_issuer" => Refused::WrongIssuer,
-        "wrong_audience" => Refused::WrongAudience,
-        "wrong_account" => Refused::WrongAccount,
-        "wrong_nonce" => Refused::WrongNonce,
-        "stale_sign_in" => Refused::StaleSignIn,
-        "wrong_claim" => Refused::WrongClaim { what },
+        "no_key" => VerifyError::NoKey,
+        "unusable_key" => VerifyError::UnusableKey,
+        "unknown_key" => VerifyError::UnknownKey,
+        "unaddressed" => VerifyError::Unaddressed,
+        "algorithm" => VerifyError::Algorithm,
+        "critical" => VerifyError::Critical,
+        "unfit_key" => VerifyError::UnfitKey,
+        "wrong_issuer" => VerifyError::WrongIssuer,
+        "wrong_audience" => VerifyError::WrongAudience,
+        "wrong_account" => VerifyError::WrongAccount,
+        "wrong_nonce" => VerifyError::WrongNonce,
+        "stale_sign_in" => VerifyError::StaleSignIn,
+        "wrong_claim" => VerifyError::WrongClaim { what },
         _ => {
             return Err(Failure::new(
                 Failure::REQUEST,
@@ -651,15 +587,6 @@ fn timed(name: &str) -> Result<Timing, Failure> {
         .into_iter()
         .find(|timing| timing.name() == name)
         .ok_or_else(|| Failure::new(Failure::REQUEST, "no time of a delivery has that name"))
-}
-
-/// The instant `text` writes in RFC 3339.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` where it writes none.
-fn instant(text: &str) -> Result<Timestamp, Failure> {
-    rfc3339::read(text).ok_or_else(|| Failure::new(Failure::REQUEST, UNWRITTEN))
 }
 
 #[cfg(test)]

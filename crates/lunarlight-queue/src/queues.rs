@@ -6,12 +6,13 @@ use std::fmt;
 use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
 
+use crate::Tries;
 use crate::consumer::{Consumer, Delivery, Handler};
 use crate::event::{Envelope, opened};
 use crate::message::Message;
 use crate::messages;
 use crate::name::QueueName;
-use crate::tries::{Aside, AsideKind, Tries, Verdict};
+use crate::tries::{Aside, AsideKind, Verdict};
 
 /// A consumer whatever its message's type, so that one list holds them
 /// all.

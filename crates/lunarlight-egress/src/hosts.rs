@@ -36,7 +36,7 @@ use lunarlight_said::Message;
 use crate::destination::Destination;
 use crate::list::{self, EntryFault, Refused};
 use crate::messages;
-use crate::outward::Inward;
+use crate::outward::InwardError;
 
 /// The only hosts a request may lead to, on its first request and on every
 /// redirect it follows.
@@ -83,12 +83,12 @@ impl Hosts {
     }
 
     /// Nothing where `destination` leads to a listed host.
-    pub(crate) fn admit(&self, destination: &Destination) -> Result<(), Inward> {
+    pub(crate) fn admit(&self, destination: &Destination) -> Result<(), InwardError> {
         let host = unrooted(destination.host());
         if self.0.contains(host) {
             Ok(())
         } else {
-            Err(Inward::Unlisted(host.to_owned()))
+            Err(InwardError::Unlisted(host.to_owned()))
         }
     }
 }
@@ -97,12 +97,12 @@ impl Hosts {
     /// Nothing where `host`, as a connection names it, is on the list: a
     /// host name, or an address with or without its brackets. What
     /// [`lists`](Self::lists) answers, with why where it is not.
-    pub(crate) fn admit_host(&self, host: &str) -> Result<(), Inward> {
-        let host = reached_form(host).ok_or(Inward::Nameless)?;
+    pub(crate) fn admit_host(&self, host: &str) -> Result<(), InwardError> {
+        let host = reached_form(host).ok_or(InwardError::Nameless)?;
         if self.0.contains(&host) {
             Ok(())
         } else {
-            Err(Inward::Unlisted(host))
+            Err(InwardError::Unlisted(host))
         }
     }
 }
@@ -164,7 +164,7 @@ impl NotAHost {
 impl NotAHost {
     fn message(&self) -> Message<'static> {
         let (place, fault) = (self.place(), self.reason());
-        let detail = messages::entry_at_byte(&fault, self.at());
+        let detail = lunarlight_said::joined::at_byte(&fault, self.at());
         // A host with more labels than its list takes is a host on its own.
         if fault == EntryFault::Labels {
             messages::listed_labels(place, &detail).into_owned()

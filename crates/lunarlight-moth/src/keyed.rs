@@ -2,19 +2,10 @@
 //! as what describes the routes to a client reads it.
 
 use http::Method;
+use lunarlight_http::Keyed;
 
 use crate::app::App;
 use crate::held::Hold;
-
-/// Whether each request to a route names itself by an `Idempotency-Key`,
-/// where the route is one whose work is done once for each key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Keyed {
-    /// Each does: one that names no key is refused.
-    Required,
-    /// Each may: one that names no key is carried out each time it is sent.
-    Optional,
-}
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether a request to the route of `method` and `template`, its whole

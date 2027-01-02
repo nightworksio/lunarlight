@@ -9,17 +9,17 @@ use lunarlight_clock::{Clock, Timer};
 use lunarlight_egress::{Egress, Resolver};
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Http, Method, Request};
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_queue::{Aside, AsideKind, Delivery, MessageId, Outgoing, SqlQueue, Tries, Verdict};
 use lunarlight_rand::{Random, draw};
 use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{MigrateError, Sql, Statement, StoreError};
+use lunarlight_withheld::Quoted;
 
 use crate::answered::{Answered, MOST_READ};
 use crate::messages;
-use crate::policy::{Unheld, longest};
+use crate::policy::{PolicyError, longest};
 use crate::pool::at_once;
 use crate::record::{Failing, Record, RecordState, Records};
 use crate::rule::Rule;
@@ -148,7 +148,7 @@ pub enum RunError {
     Store(StoreError),
     /// The application could not tell of a subscriber, or take a
     /// [`Notice`].
-    Subscribers(Failure),
+    Subscribers(WorkError),
 }
 
 impl RunError {
@@ -181,8 +181,8 @@ impl From<StoreError> for RunError {
     }
 }
 
-impl From<Failure> for RunError {
-    fn from(failure: Failure) -> Self {
+impl From<WorkError> for RunError {
+    fn from(failure: WorkError) -> Self {
         Self::Subscribers(failure)
     }
 }
@@ -227,7 +227,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Unheld`] where the client's policy would let a webhook lead into
+    /// [`PolicyError`] where the client's policy would let a webhook lead into
     /// the network, follow a redirect or wait without end, or leaves names
     /// unchecked though the client could look them up.
     pub fn new(
@@ -236,7 +236,7 @@ where
         sql: S,
         clock: C,
         random: D,
-    ) -> Result<Self, Unheld>
+    ) -> Result<Self, PolicyError>
     where
         R: Resolver,
     {
@@ -248,7 +248,7 @@ where
             records: Records(sql),
             // Its ids are kept as long as its records are, until `forget`.
             queue: queue
-                .map_err(|_| Unheld::Untimed)?
+                .map_err(|_| PolicyError::Untimed)?
                 .batch(1)
                 .remembering(Duration::MAX),
             clock,
@@ -326,12 +326,12 @@ where
     }
 
     /// The records of what `to` was sent, at most `most` of them, the latest
-    /// first.
+    /// first. A row this version did not write and does not read is passed
+    /// over.
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row this
-    /// did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn records(&self, to: &SubscriberId, most: u32) -> Result<Vec<Record>, StoreError> {
         self.records.listed(to, most).await
     }
@@ -513,7 +513,7 @@ where
         subscriber: &Subscriber,
         delivery: &Delivery,
     ) -> Result<Came, RunError> {
-        if let Some(lapsed) = self.tries.lapsed(delivery.attempt()) {
+        if let Some(lapsed) = Aside::lapsed(&self.tries, delivery.attempt()) {
             let (state, said) = (RecordState::GivenUp, lapsed.reason().to_owned());
             let record = self.record(delivery, state, Some(&said), &Answered::unsent(&said), 0);
             self.records.unsent(to, &record).await?;
@@ -541,7 +541,7 @@ where
         };
         let (attempt, failure) = (delivery.attempt(), &failed.failure);
         let drawn = draw(&self.random);
-        let verdict = match self.tries.decide(attempt, failure, drawn) {
+        let verdict = match Verdict::decided(&self.tries, attempt, failure, drawn) {
             // A wait the subscriber names lengthens the tries' own and never
             // shortens it: one that is down for a night may name a second.
             Verdict::Again { after } => {

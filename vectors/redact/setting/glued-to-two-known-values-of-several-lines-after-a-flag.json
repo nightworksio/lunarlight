@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/glued-to-two-known-values-of-several-lines-after-a-flag",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "sshpass -ptwo\nabtwo\nab|"
+  },
+  "expect": {
+    "ok": {
+      "text": "sshpass -p[REDACTED]",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

@@ -14,9 +14,11 @@ pub(crate) fn group(written: &str) -> Message<'_> {
         .private("written", written)
 }
 
-/// A ) ends a part of the pattern, and none is open here.
-pub(crate) const fn opened() -> Message<'static> {
-    Message::plain("re2.opened", "unexpected ): `)`")
+/// A ) ends a part of the pattern, and none is open there. What is written is the whole pattern, as somebody wrote it.
+pub(crate) fn opened(written: &str) -> Message<'_> {
+    let english = format!("unexpected ): `{written}`");
+    Message::new("re2.opened", english)
+        .private("written", written)
 }
 
 /// A repetition operator is a mark such as * that says how often what is before it is repeated.

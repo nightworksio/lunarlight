@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["slack", "discord", "teams", "matrix", "notifications"]
+categories = ["api-bindings", "web-programming"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -35,13 +37,20 @@ lunarlight-json.workspace = true
 # Where a grapheme ends, so a title or a fallback is never shortened
 # inside one.
 lunarlight-lines.workspace = true
+# Whether a status's language is written as a language tag is, for a server
+# whose list of them is its own.
+lunarlight-locale.workspace = true
 # Each vendor's markup, the text written in it inert, and cut into the
 # messages that fit.
-lunarlight-markdown.workspace = true
+lunarlight-markdown = { workspace = true, features = ["parse"] }
 # A Teams bot's sign-in, the client credentials grant at the Microsoft
 # cloud its Bot Framework cloud signs in at.
 lunarlight-oauth = { workspace = true, features = ["vendors"] }
+# The Teams bot's token, as the Bot Framework's rules answer it.
+lunarlight-openid.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # What each of Slack's error codes means, from the one list the gateway
 # reads too.
@@ -50,11 +59,15 @@ lunarlight-slack.workspace = true
 # its token, or a Teams bot's token checked under the Bot Framework's
 # rules, with the keys of its set endorsed for Teams.
 lunarlight-webhook = { workspace = true, features = ["id-token"] }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # The signatures and tokens of what a chat sends in, checked as a host
 # checks them: Discord's Ed25519 and the Bot Framework's RS256.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+# A platform's form fields and an action's value, percent-encoded.
+lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, the tables
 # the twins read, written, an answer handed in and a header read of what
 # was asked, and the draws a Gateway session that reads a dispatch is made
@@ -66,3 +79,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

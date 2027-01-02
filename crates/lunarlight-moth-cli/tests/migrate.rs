@@ -22,8 +22,8 @@ mod migrate {
     use lunarlight_moth_sql::AppSql;
     use lunarlight_sql::{Ddl, Migrations, Migrator};
     use lunarlight_store::{Leases, Sql as _, SqlKv, Statement, Taken};
-    use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeTimer, answered};
+    use lunarlight_store_sqlite::SqliteSql;
+    use lunarlight_testkit::{StoppedClock, StoppedTimer, answered};
 
     use super::support::{LEASES, laid_out, list, runner, sqlite};
 
@@ -48,12 +48,12 @@ mod migrate {
 
     /// The program `notes` of `app`.
     fn program(app: App<()>) -> Cli<()> {
-        Cli::new("notes", app, FakeClock::default())
+        Cli::new("notes", app, StoppedClock::default())
     }
 
     /// The program `notes` over `sqlite`, whose application lays the
     /// leases' table out and keeps each of `lists`.
-    fn cli(sqlite: &Arc<Sqlite>, lists: Vec<Migrations>) -> Cli<()> {
+    fn cli(sqlite: &Arc<SqliteSql>, lists: Vec<Migrations>) -> Cli<()> {
         let mut app = laid_out(sqlite);
         for migrations in lists {
             app = app.migrate(runner(sqlite), migrations).unwrap();
@@ -125,7 +125,7 @@ mod migrate {
                 ],
             )
         };
-        let kept = |sqlite: &Arc<Sqlite>| {
+        let kept = |sqlite: &Arc<SqliteSql>| {
             let app = laid_out(sqlite).migrate(runner(sqlite).ddl(Ddl::Kept), broken());
             program(app.unwrap())
         };
@@ -155,7 +155,9 @@ mod migrate {
         let stopped = run(kept(&sqlite), &["migrate", "run"]).await;
         assert_eq!(stopped.code(), 1);
         assert!(
-            stopped.err().contains("was begun and did not finish"),
+            stopped
+                .err()
+                .contains("was begun and is not recorded as done"),
             "{}",
             stopped.err()
         );
@@ -201,7 +203,7 @@ mod migrate {
 
     /// The program over `sqlite` with the one list `history` of
     /// `migrations`.
-    fn cli_of(sqlite: &Arc<Sqlite>, history: &str, migrations: &[(i64, &str, &str)]) -> Cli<()> {
+    fn cli_of(sqlite: &Arc<SqliteSql>, history: &str, migrations: &[(i64, &str, &str)]) -> Cli<()> {
         cli(sqlite, vec![list(history, migrations)])
     }
 
@@ -354,7 +356,7 @@ mod migrate {
     #[tokio::test]
     async fn a_run_that_takes_over_a_lease_let_lapse_says_so_before_what_it_ran() {
         let sqlite = sqlite();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let leases = || {
             let kv = SqlKv::new(Arc::clone(&sqlite), LEASES);
             let prefix = vec!["migrations".to_owned()];
@@ -372,7 +374,7 @@ mod migrate {
         let runner = Migrator::new(
             Arc::clone(&sqlite),
             leases(),
-            FakeTimer::new(&clock),
+            StoppedTimer::new(&clock),
             "web-1",
         );
         let app = laid_out(&sqlite).migrate(runner, app_list()).unwrap();

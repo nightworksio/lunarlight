@@ -1,6 +1,6 @@
 # lunarlight-files-s3
 
-Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+Layer 3, edges, backend: the files port over a bucket of S3's, or of
 any service that speaks its API.
 
 `S3Objects` is `lunarlight-files`' `Objects` over a bucket, reached
@@ -14,7 +14,19 @@ it, each directory a marker, as `ObjectFiles` keeps them.
 
 A bucket is reached in its region's partition, or at the endpoint the
 caller or the platform names: R2's, `https://<account>.r2.cloudflarestorage.com`
-in the region `auto`, or a local stand-in.
+in the region `auto`, or a local stand-in. An endpoint over plain HTTP is
+reached on this machine alone; `S3Objects::in_private_network` reaches
+one of a private network, such as `http://minio:9000`, as the caller's
+own choice.
+
+Each request is signed with what a `lunarlight_aws::Provide` answers as it
+is sent: long-lived `Credentials` as they are, or a role's temporary
+credentials, which the endpoint of an ECS task or an EKS pod or STS for a
+token of a web identity answers, held in a `lunarlight_aws::Kept` until they
+near their expiry.
+
+So a process that runs for days keeps one bucket as its keys rotate, on
+Lambda and anywhere else.
 
 ```rust
 use lunarlight_files::{Below, Files, Kept};

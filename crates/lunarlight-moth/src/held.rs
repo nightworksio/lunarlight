@@ -309,7 +309,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let written = template.to_owned();
             return Err(RouteError::Streamed { written });
         }
-        let wiring = F::wiring().and(wiring).given(TypeId::of::<T>());
+        let wiring = F::wiring().and(wiring).given(TypeId::of::<T>()).holding();
         let erased: Erased<C> = Box::new(move |mut incoming, context| {
             incoming.extensions_mut().insert(holds);
             handler.call(incoming, context)

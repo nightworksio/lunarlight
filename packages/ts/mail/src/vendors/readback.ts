@@ -2,12 +2,8 @@
 // `Message-ID` field Resend wrote into it, as the Rust crate's `vendors` module asks and reads. A
 // refusal is read as every other answer's is.
 
-import {
-    type HttpResponse,
-    isSegmentValue,
-    percentEncode,
-    succeeded,
-} from '@nightworksio/lunarlight-http';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
+import { type HttpResponse, isSegmentValue, succeeded } from '@nightworksio/lunarlight-http';
 
 import { MessageId } from '../address.ts';
 import { MOST_ANSWER_BYTES, documentOf, keptId, refusal } from './answer.ts';

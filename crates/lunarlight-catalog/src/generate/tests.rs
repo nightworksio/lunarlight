@@ -202,6 +202,25 @@ fn a_message_no_file_holds_may_need_a_locale() {
     assert_eq!(catalog(RUST, english).code().unwrap_err().len(), 1);
 }
 
+/// What the crate alone says is left out of a file, by its group or by its
+/// id, and the rest of a group it names is held.
+#[test]
+fn a_file_leaves_out_what_it_is_without() {
+    let english = "[dated.at]\nnote = \"n\"\nmessage = \"{$at :date}\"\n\
+                   arguments.at = { kind = \"instant\", shown = \"public\" }\n\
+                   [plain.a]\nnote = \"n\"\nmessage = \"m\"\n\
+                   [plain.b]\nnote = \"n\"\nmessage = \"m\"\n";
+    let without = format!("{RUST}without = [\"dated\", \"plain.b\"]\n");
+    let code = catalog(&without, english).code().unwrap();
+    assert!(code[0].text().contains("fn plain_a() ->"));
+    assert!(!code[0].text().contains("plain_b"));
+    assert!(!code[0].text().contains("dated"));
+    let named = format!("{RUST}groups = [\"plain\"]\nwithout = [\"plain.a\"]\n");
+    let code = catalog(&named, english).code().unwrap();
+    assert!(code[0].text().contains("fn plain_b() ->"));
+    assert!(!code[0].text().contains("plain_a"));
+}
+
 /// The settings of a catalog written as a module of each language.
 const BOTH: &str = "[[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\n\
                     [[written]]\nlanguage = \"typescript\"\nfile = \"a.ts\"\n";

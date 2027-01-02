@@ -130,7 +130,7 @@ mod asymmetric {
     /// primes anyone knows.
     fn rsa_of(bits: usize) -> PublicKey {
         let mut modulus = vec![0xff; bits.div_ceil(8)];
-        modulus[0] = 0xff >> ((8 - bits % 8) % 8);
+        modulus[0] = 0xff >> bits.next_multiple_of(8).saturating_sub(bits);
         let key = PublicKey::rsa(&modulus, &[1, 0, 1]).unwrap();
         assert_eq!(key.bits(), bits);
         key

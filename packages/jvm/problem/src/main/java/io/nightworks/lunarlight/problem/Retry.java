@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.problem;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.time.Duration;
@@ -53,7 +52,8 @@ public final class Retry {
         asked.put("attempt", attempt);
         asked.put("draw", draw);
         Object answer =
-                FullEngine.run(frame -> frame.call("lunarlight_problem_retry").json(asked).read());
+                PackageEngine.ENGINE.run(
+                        frame -> frame.call("lunarlight_problem_retry").json(asked).read());
         Answer read = Answer.of(answer);
         return new Wait(read.orNone("wait_ms", Json::whole), read.textOrNone("said"));
     }

@@ -19,6 +19,13 @@ commit is written anew. This refuses to push where
   workflows, is red or has not ended, or no push run of main's own head has
   started yet. Each is named.
 
+Once main is moved, the head branch it landed is deleted from REMOTE, so
+landed branches do not pile up there, and a stale `preflight/*` head
+pushed again does not start its workflows. Only a branch of this
+repository goes, only while it still points at the head that landed, and
+never main itself; a branch that is kept is named with why, and the
+landing stands either way.
+
 So one pull request lands at a time, each on a main whose answer is known,
 and a red main is mended before more lands on it. The landing that mends it
 says so with --repairs, and what it repairs, which is printed with what was
@@ -198,6 +205,33 @@ def steady(repository: str, main: str, repairs: str | None) -> str:
     return f", which repairs {repairs}, over: {'; '.join(found)}"
 
 
+def branch(pull: dict, repository: str) -> tuple[str | None, str]:
+    """The head branch of `pull` that landing it may delete, or None and
+    why it stays: one of another repository (a fork's) is not ours to
+    delete, main is never deleted, and a name git would not take as a
+    branch's, or would read as a flag, is not handed to it."""
+    head = pull.get("head") or {}
+    name = head.get("ref")
+    if (head.get("repo") or {}).get("full_name") != repository:
+        return None, "it is not a branch of this repository"
+    if not isinstance(name, str) or name == BRANCH:
+        return None, f"it is {BRANCH}" if name == BRANCH else "the pull request names no branch"
+    if name.startswith("-") or git("check-ref-format", f"refs/heads/{name}").returncode != 0:
+        return None, f"{name!r} is no branch's name"
+    return name, ""
+
+
+def delete(remote: str, name: str, head: str) -> str:
+    """Deletes branch `name` from `remote` where it still points at `head`,
+    and says what was done. A branch pushed to since it landed is kept, as
+    what it holds has not landed."""
+    ref = f"refs/heads/{name}"
+    deleted = git("push", "--quiet", f"--force-with-lease={ref}:{head}", remote, f":{ref}")
+    if deleted.returncode != 0:
+        return f"; kept {name}, which could not be deleted: {deleted.stderr.strip()}"
+    return f"; deleted {name}"
+
+
 def land(number: int, repairs: str | None = None) -> str:
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
@@ -224,12 +258,15 @@ def land(number: int, repairs: str | None = None) -> str:
     if git("merge-base", "--is-ancestor", main, head).returncode != 0:
         raise Stop(f"{head[:12]} does not stand on {BRANCH} ({main[:12]}); rebase it onto {BRANCH} and sign it again")
     over = steady(repository, main, repairs)
+    name, kept = branch(pull, repository)
     if os.environ.get("DRY_RUN") == "1":
-        return f"would move {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}"
+        then = f"; would delete {name}" if name else f"; would keep its branch, as {kept}"
+        return f"would move {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}{then}"
     pushed = git("push", "--quiet", remote, f"{head}:refs/heads/{BRANCH}")
     if pushed.returncode != 0:
         raise Stop(f"{BRANCH} could not be moved to {head[:12]}: {pushed.stderr.strip()}")
-    return f"moved {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}"
+    then = delete(remote, name, head) if name else f"; kept its branch, as {kept}"
+    return f"moved {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}{then}"
 
 
 def main(arguments: list[str]) -> int:

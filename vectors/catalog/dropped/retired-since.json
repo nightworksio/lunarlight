@@ -1,0 +1,17 @@
+{
+  "component": "catalog",
+  "case": "dropped/retired-since",
+  "input": {
+    "before": {
+      "catalog.toml": "prefix = \"acme\"\n\n[retired]\nc = { since = \"1\" }\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n\n[b]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    },
+    "now": {
+      "catalog.toml": "prefix = \"acme\"\n\n[retired]\nb = { since = \"1\" }\nc = { since = \"1\" }\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n\n[d]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    }
+  },
+  "expect": {
+    "ok": []
+  }
+}

@@ -22,7 +22,8 @@
 //!
 //! - [`RustCrypto::signed`], [`RustCrypto::public_half`] and
 //!   [`RustCrypto::verified`];
-//! - [`RustCrypto::sealed`] and [`RustCrypto::opened`];
+//! - [`RustCrypto::sealed`], [`RustCrypto::opened`] and
+//!   [`RustCrypto::opened_earlier`];
 //! - [`RustCrypto::sealed_box`], [`RustCrypto::opened_box`] and
 //!   [`RustCrypto::box_public_half`];
 //! - [`RustCrypto::agreed`] and [`RustCrypto::agreement_public_half`];
@@ -66,7 +67,9 @@
 //!
 //! # What it takes, and what it refuses
 //!
-//! - RSA keys from [`FEWEST_RSA_BITS`] to [`MOST_RSA_BITS`] bits, with an odd
+//! - RSA keys from `lunarlight-crypto`'s
+//!   [`FEWEST_RSA_BITS`](lunarlight_crypto::FEWEST_RSA_BITS) to
+//!   [`MOST_RSA_BITS`](lunarlight_crypto::MOST_RSA_BITS) bits, with an odd
 //!   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
 //!   that is [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused)
 //!   rather than a signature that does not hold. The floor is the caller's
@@ -126,8 +129,14 @@
 //! which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
 //! collisions are within reach, and what still needs it is a TPM's
 //! attestation.
+//!
+//! `problem`, off by default too, has each error explain itself as a
+//! `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(feature = "ecdh")]
 mod agreement;
@@ -142,6 +151,8 @@ mod keys;
 mod ml_dsa;
 #[cfg(feature = "pkcs12")]
 mod pkcs12;
+#[cfg(feature = "problem")]
+mod problem;
 #[cfg(feature = "push")]
 mod push;
 #[cfg(feature = "rsa")]
@@ -160,7 +171,7 @@ use std::fmt;
 
 pub use drawing::{DrawError, MOST_SCALAR_DRAWS, RSA_DRAWN_BITS, RSA_DRAWN_EXPONENT};
 #[cfg(feature = "rsa")]
-pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
+pub use keys::KEPT;
 #[cfg(feature = "pkcs12")]
 pub use pkcs12::{
     BundleError, Bundling, FLOOR_PKCS12_ITERATIONS, MOST_PKCS12_BAGS, MOST_PKCS12_BYTES,

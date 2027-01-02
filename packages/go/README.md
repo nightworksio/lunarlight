@@ -19,12 +19,19 @@ go get github.com/nightworksio/lunarlight-go
 | [`locale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
 | [`messageformat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
 | [`webhook`](webhook/README.md) | A webhook's delivery verified and signed, and the tokens of a push checked. |
+| [`openid`](openid/README.md) | An OpenID Connect ID token checked against the rules you state. |
 | [`cloudevents`](cloudevents/README.md) | An event as CloudEvents 1.0 writes one, in JSON, as a batch and over HTTP. |
 | [`problem`](problem/README.md) | A problem as its RFC 9457 document, with its declared code, and the waits of a retry. |
 | [`doctor`](doctor/README.md) | A doctor's report, rendered as text, JSON, annotations, SARIF and Code Quality. |
 | [`cassette`](cassette/README.md) | Cassettes of HTTP exchanges: read, scrubbed, replayed and recorded. |
 | [`egress`](egress/README.md) | Where a connection may be made, judged by a policy before it is made. |
 | [`trace`](trace/README.md) | Traces, metrics and logs as OpenTelemetry carries them, each text through a redactor. |
+| [`http`](http/README.md) | Byte ranges: a `Range` written and read, and a `Content-Range` answered and held to what was asked. |
+| [`schedule`](schedule/README.md) | When a cron expression or an interval fires, and whether a quiet window holds, on a zone's wall clock. |
+| [`hls`](hls/README.md) | HLS playlists read within limits and written again with their addresses replaced. |
+| [`session`](session/README.md) | A cookie session's id drawn and keyed, its standing against its limits, and the cross-site check. |
+| [`token`](token/README.md) | Short signed tokens, random tokens and their hashes, one-time codes and TOTP. |
+| [`webauthn`](webauthn/README.md) | Passkeys on the server: a registration and a sign-in begun and checked against their ceremony. |
 
 Every answer is the engine's: the answer of the Rust crates, the PHP
 extension and the TypeScript packages to the vectors they share, which
@@ -40,6 +47,16 @@ compiled once, on every core, when a package first calls it, and runs one
 call at a time. A handle that holds something of the engine's, such as a
 redactor, is freed when the garbage collector finds it unreachable, or at
 once by its `Close`.
+
+Every call takes a context. One given up while it waits for the engine is
+not made. One given up while the engine works breaks the instance off, and
+the next call starts another, as after a fault. Either is an error of kind
+`unanswered`, which `errors.Is` the context's error as well.
+
+Its memory grows to 384 MiB at most, and never past it, so one large
+untrusted input cannot grow the process toward the 4 GiB the engine could
+address. An input past it is a fault, and the next call is answered as
+before.
 
 Compiling it takes 0.7 s on four cores and 1.7 on one, whichever packages a
 program uses. `engine.Start()` does it ahead, for a server that would rather
@@ -61,6 +78,10 @@ What a component refuses is an error of its own; what no component names
 is a `*lunarlight.Error` of kind `request`, `unanswered` or `fault`. A
 fault is the engine breaking off, which no input should make it do: the
 package answers it, and starts the engine afresh.
+
+Every one of them is a `lunarlight.Refusal`, whose `Kind()` is the name
+every language shares, so one handler matches on it for any component;
+`lunarlight.KindOf(err)` finds it in a chain of wrapped errors.
 
 A component's error read from the engine's failure unwraps to it, a
 `*lunarlight.Error`, whose `Said()` is what the engine's error said in no language: the id of
@@ -85,7 +106,7 @@ repository holds and the engine is not in this one.
 
 Its tags are `v<version>` at that repository's root, the version every
 component of the release shares; from 2.0.0 on, the module's path ends in
-`/v2`, as Go asks of a major version. Nothing is published before 0.1.0.
+`/v2`, as Go asks of a major version.
 
 ## Lunarlight
 

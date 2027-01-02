@@ -5,14 +5,15 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
-use super::refusal::Refusal as _;
 use super::{Headers, HostName, NotHere, held};
 use crate::number;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// Where a local API listens: its port, whether it is served over TLS,
-/// whether it is offered past this machine, and the names it answers to
-/// besides loopback's. Only the extension makes one.
+/// whether it is offered past this machine, the names it answers to
+/// besides loopback's, and how strictly it reads an address and its port.
+/// Only the extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Http\\Listening")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -55,6 +56,16 @@ impl Listening {
         Ok(Self(Some(held(self.0.as_ref())?.clone().beyond())))
     }
 
+    /// The same, answering to `127.0.0.1` and `[::1]` alone of the loopback
+    /// addresses, as they are written, and with its port alone.
+    ///
+    /// # Errors
+    ///
+    /// As `encrypted()`.
+    pub fn strictly(&self) -> Result<Self, PhpException> {
+        Ok(Self(Some(held(self.0.as_ref())?.clone().strictly())))
+    }
+
     /// The same, answering to `name` too, compared without regard to case
     /// or the dot of the root.
     ///
@@ -87,7 +98,8 @@ impl Listening {
     /// That a request with `headers` came to where this listens: one
     /// `Host`, naming a name it answers to at its port, and at most one
     /// `Origin`, `http` or `https` and nothing but the scheme and the
-    /// authority, naming the same.
+    /// authority, naming the same. A request with no `Origin` is refused
+    /// where its `Sec-Fetch-Site` says `cross-site`.
     ///
     /// # Errors
     ///
@@ -112,7 +124,10 @@ impl Listening {
     }
 
     /// That the `Origin` of `headers`, where it has one, names an origin
-    /// this listens at, whatever the `Host` says.
+    /// this listens at, whatever the `Host` says, and that a request with
+    /// none has no `Sec-Fetch-Site` that says `cross-site`, which a
+    /// browser sends for a navigation or an image of a page of another
+    /// site. A request with neither is let through.
     ///
     /// # Errors
     ///

@@ -164,6 +164,8 @@ test.each([
         {},
     ],
     [messages.seenFailed('r1'), 'r1', 'webhook.seen.failed', { reason: null }],
+    [messages.seenUnanswered(), 'the store did not answer', 'webhook.seen.unanswered', {}],
+    [messages.seenUnreadable(), "the store's answer cannot be read", 'webhook.seen.unreadable', {}],
     [messages.unsignedPresented(), 'the scheme signs nothing', 'webhook.unsigned.presented', {}],
     [
         messages.unsignedWrongKey(),

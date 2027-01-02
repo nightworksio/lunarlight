@@ -31,136 +31,34 @@ use lunarlight_said::Said;
 
 use crate::property;
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_unmade)]
 mod unmade;
-#[cfg(any(
-    feature = "backoff",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_made_by_factories)]
 pub(crate) use unmade::made_by_factories;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "problem",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(thrown_unmade)]
 pub(crate) use unmade::thrown_by_factories;
-// What reads an object only the extension makes: `schedule`, and `secret`
-// with every component that turns it on.
-#[cfg(any(
-    feature = "activitypub",
-    feature = "config",
-    feature = "gateway",
-    feature = "ical",
-    feature = "mail",
-    feature = "oauth",
-    feature = "schedule",
-    feature = "token",
-    feature = "toml",
-    feature = "webpush"
-))]
+// What reads an object only the extension makes: `schedule`, `yaml`, and
+// `secret` with every component that turns it on.
+#[cfg(thrown_never_made)]
 pub(crate) use unmade::never_made;
-// What tells that an object only the extension makes was not made by it:
-// `secret` with every component that turns it on, and the explanation of
+// What tells that an object only the extension makes was not made by it, for
+// each class that reads what it holds by itself, and for the explanation of
 // an error PHP made with no constructor.
-#[cfg(any(
-    feature = "secret",
-    all(
-        feature = "problem",
-        any(
-            feature = "activitypub",
-            feature = "ci",
-            feature = "codeowners",
-            feature = "config",
-            feature = "gateway",
-            feature = "ical",
-            feature = "mail",
-            feature = "oauth",
-            feature = "token",
-            feature = "toml",
-            feature = "webpush"
-        )
-    )
-))]
+#[cfg(any(thrown_unmade_object, all(feature = "problem", problem_made)))]
 pub(crate) use unmade::unmade_object;
+// What reads what such an object holds: `secret`, with every component that
+// turns it on.
+#[cfg(feature = "secret")]
+pub(crate) use unmade::held;
 
 mod saying;
 pub(crate) use saying::saying;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
-))]
+#[cfg(thrown_constructed)]
 mod constructed;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "webhook"
-))]
+#[cfg(thrown_constructed)]
 pub(crate) use constructed::construct;
+#[cfg(all(debug_assertions, thrown_constructed))]
+pub(crate) use constructed::no_object;
 
 /// An exception: its fields, its message, what it said in no language,
 /// and the throwable before it.
@@ -185,33 +83,7 @@ impl<T: RegisteredClass> Made<T> {
     }
 }
 
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(thrown_made)]
 impl<T: RegisteredClass> Made<T> {
     /// The exception, as an object of its class.
     ///
@@ -238,7 +110,7 @@ impl<T: RegisteredClass> Made<T> {
     }
 }
 
-#[cfg(feature = "webhook")]
+#[cfg(feature = "openid")]
 /// The throwable `value` holds, as the one before an exception.
 ///
 /// # Errors

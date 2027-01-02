@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, test } from 'vitest';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -178,6 +179,21 @@ test('only the rules the package reads are handed over', async () => {
         ['k', 'l', 'm', 'n', 'o', 'p'.repeat(32)],
         ['DB', undefined, undefined, undefined, undefined, undefined],
     ]);
+    // One with a text of its own is named beside that, and one too short is told of and not handed.
+    const redactor = new Redactor({
+        shortestKnown: 2,
+        known: [
+            { value: Secret.named('DB', 'kk'), replacement: '<gone>' },
+            { value: 'l', name: 'SHORT' },
+            { value: 'mm' },
+        ],
+    });
+    expect(JSON.parse(given)).toEqual({ known: [0], replaced: [{ text: '<gone>', known: [1] }] });
+    expect(lent).toEqual([
+        ['mm', 'kk'],
+        [undefined, 'DB'],
+    ]);
+    expect(redactor.leftOut).toEqual(['SHORT']);
 });
 
 test('a secret of no shape the package reads is refused before a module is asked', async () => {
@@ -394,7 +410,7 @@ test('a gate, a comparison, the spellings and the references are handed to a mod
     const gate = new Gate([new Secret('hunter2')]);
     expect(calls(() => new Gate([new Secret('hunter2')]))[1]).toBe(1);
     expect(calls(() => gate.finds('a aHVudGVyMg b'))).toEqual([true, 1]);
-    expect(calls(() => spelled('a b', 'url'))).toEqual(['a%20b', 1]);
+    expect(calls(() => spelled('a b', 'base64'))).toEqual(['YSBi', 1]);
     expect(calls(() => spellings(new Secret('a')).map((one) => one.expose()))).toEqual([
         ['a', 'YQ==', 'YQ'],
         1,
@@ -492,7 +508,7 @@ test("a text with half of a pair of surrogates is spelled by the package's own c
     const half = 'a\ud800b';
     const before = count.calls();
     expect(spelled(half, 'written')).toBe(half);
-    expect(spelled(half, 'json')).toBe(half);
+    expect(spelled(half, 'base64')).toBe('Ye+/vWI=');
     expect(spellings(new Secret(half)).map((one) => one.expose())).toContain(half);
     expect(count.calls()).toBe(before);
 });
@@ -526,4 +542,39 @@ test('a module without a part of redact is refused', async () => {
             `the module exports no ${part}: it is not started, or was built without redact`,
         );
     }
+});
+
+test('a module that broke off answers nothing more, through anything that was made of it', async () => {
+    const trapping = (): never => {
+        throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+    };
+    expect(await useWasm({ ...fake(), isReference: trapping })).toBe(true);
+    const redactor = new Redactor();
+    const stream = redactor.stream();
+    const gate = new Gate([new Secret('hunter2')]);
+    const alike = new Alike();
+    expect(redactor.text('token=a')).toBe('token=[REDACTED]');
+    const asks: (() => unknown)[] = [
+        // The first breaks it off, and each after it is asked of a module that did.
+        () => reference.isReference('SERVER_TOKEN'),
+        () => redactor.text('token=a'),
+        () => redactor.taken('token=a'),
+        () => redactor.scan('token=a'),
+        () => redactor.value({ token: 'a' }),
+        () => redactor.stream(),
+        () => stream.push(new Uint8Array([0x61])),
+        () => stream.finish(),
+        () => gate.finds('hunter2'),
+        () => alike.difference([1], [2]),
+        () => spelled('a', 'base64'),
+        () => spellings(new Secret('a')),
+        () => holdsKey({ named: ['pin'] }, 'PIN'),
+        () => new Redactor(),
+        () => new Gate([new Secret('hunter2')]),
+        () => new Alike(),
+    ];
+    for (const [at, ask] of asks.entries()) {
+        expect(ask, String(at)).toThrow(Fault);
+    }
+    expect(whyNot()).toContain('the module broke off');
 });

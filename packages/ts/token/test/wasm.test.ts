@@ -6,15 +6,30 @@ import { join } from 'node:path';
 
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { Codes, Keys, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
+import {
+    Codes,
+    Hash,
+    Keys,
+    Signing,
+    Token,
+    TokenError,
+    Totp,
+    useWasm,
+    whyNot,
+} from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
-import { cases } from './cases.ts';
+import { handing } from './cases.ts';
 import { type Fake, fake } from './fake.ts';
 
 const KEY = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'KEY'));
@@ -28,6 +43,7 @@ afterEach(async () => {
 const LENDING = [
     'tokenMint',
     'tokenRead',
+    'tokenHash',
     'codeMint',
     'codeKept',
     'codeHolds',
@@ -70,6 +86,7 @@ function throwing(thrown: unknown) {
         tokenMint: fails,
         tokenRead: fails,
         tokenRandom: fails,
+        tokenHash: fails,
         codeMint: fails,
         codeKept: fails,
         codeHolds: fails,
@@ -83,7 +100,7 @@ test('every vector is answered through the module, and each reaches it', async (
     const count = counted({ ...module });
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
-    const all = cases().filter((vector) => !String(vector.input['kind']).startsWith('hash'));
+    const all = handing();
     expect(all.length).toBeGreaterThan(100);
     expect(await failures(all, reaching(count, answer))).toEqual([]);
     // What is handed beside a request is what it names, each once, and nothing else.
@@ -92,6 +109,12 @@ test('every vector is answered through the module, and each reaches it', async (
         const named = places(JSON.parse(request)).sort((one, other) => one - other);
         expect(named, request).toEqual([...(secrets as string[]).keys()]);
     }
+});
+
+test('a token the module names where it handed none is its fault, never a token', async () => {
+    const answered = { json: JSON.stringify({ token: { secret: 1 }, hash: 'x' }), secrets: ['t'] };
+    expect(await useWasm({ ...fake(), tokenRandom: () => answered })).toBe(true);
+    expect(() => Token.random()).toThrow(Fault);
 });
 
 test('the version is the one of the package', () => {
@@ -167,7 +190,7 @@ test('what no token lasts and no clock reads is handed as what the module refuse
             new TokenError('bad_lasts'),
         );
     }
-    const never = new StoppedClock(new Date(Number.NaN));
+    const never = { now: () => new Date(Number.NaN) };
     await expect(signing.mint(never, { purpose: 'invite', lasts: 60 })).rejects.toThrow(
         new TokenError('bad_time'),
     );
@@ -185,6 +208,50 @@ test('what no token lasts and no clock reads is handed as what the module refuse
     expect(module.asked.slice(0, 3).map((asked) => (asked as { lasts: unknown }).lasts)).toEqual([
         0, 0, 0,
     ]);
+});
+
+test('a moment no timestamp of the crate holds is handed as one that answers as the own code does', async () => {
+    const signing = Signing.hmac('k1', KEY);
+    const keys = Keys.none().hmac('k1', KEY);
+    const totp = Totp.fromBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    const token = (await signing.mint(NOW, { purpose: 'invite', lasts: 60 })).token.expose();
+    const code = (await totp.code(1)).expose();
+    const answers = async () => {
+        const told: unknown[] = [];
+        for (const at of [Number.NaN, 8.64e15, LATEST_TIMESTAMP_MILLIS, -8.64e15]) {
+            const clock = { now: () => new Date(at) };
+            for (const call of [
+                () => signing.mint(clock, { purpose: 'invite', lasts: 60 }),
+                () => keys.read(clock, token, { purpose: 'invite' }),
+                () => totp.check(clock, code),
+            ]) {
+                told.push(await call().catch((error: unknown) => (error as TokenError).kind));
+            }
+        }
+        return told;
+    };
+    const own = await answers();
+    expect(own).toEqual(
+        ['expired', 'expired', 'expired', 'not_yet_valid'].flatMap((read) => [
+            'bad_time',
+            read,
+            undefined,
+        ]),
+    );
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    expect(await answers()).toEqual(own);
+    const last = { milliseconds: LATEST_TIMESTAMP_MILLIS };
+    const first = { milliseconds: EARLIEST_TIMESTAMP_MILLIS };
+    const none = { milliseconds: -1000 };
+    expect(module.asked.map((asked) => (asked as { now: unknown }).now)).toEqual(
+        [
+            [last, last, none],
+            [last, last, none],
+            [last, last, last],
+            [first, first, none],
+        ].flat(),
+    );
 });
 
 test('a text with half a character is handed as one the module refuses by its name', async () => {
@@ -227,12 +294,32 @@ test('a code minted through the module is kept and holds as the own code keeps i
 test("the module's refusals are read as the package's, and what is none of its kinds is not", async () => {
     const codes = Codes.of(KEY);
     const kept = await codes.kept('sign-in', 'ada', '123456');
+    const hash = Hash.of('t');
     expect(await useWasm(throwing({ kind: 'expired', message: 'expired' }))).toBe(true);
     await expect(codes.kept('sign-in', 'ada', '123456')).rejects.toThrow(new TokenError('expired'));
     expect(() => Token.random()).toThrow(new TokenError('expired'));
+    expect(() => Hash.of('t')).toThrow(new TokenError('expired'));
+    expect(() => hash.holds('t')).toThrow(new TokenError('expired'));
     expect(await useWasm(throwing({ kind: 'request', message: 'no JSON' }))).toBe(true);
     await expect(codes.holds(kept, 'sign-in', 'ada', '123456')).rejects.toThrow(TypeError);
     const other = { kind: 'other', message: 'what' };
     expect(await useWasm(throwing(other))).toBe(true);
     await expect(codes.mint('sign-in', 'ada')).rejects.toBe(other);
+});
+
+test('a module that broke off mints and reads nothing more', async () => {
+    const module = fake();
+    await useWasm({
+        ...module,
+        tokenRandom: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(() => Token.random()).toThrow(Fault);
+    await expect(
+        Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 }),
+    ).rejects.toThrow(Fault);
+    await expect(Codes.of(KEY).kept('sign-in', 'ada', '123456')).rejects.toThrow(Fault);
+    expect(module.asked).toEqual([]);
+    expect(whyNot()).toContain('the module broke off');
 });

@@ -1,26 +1,33 @@
 //! `email` and `idn-email`: a mailbox as SMTP writes one (RFC 5321,
 //! section 4.1.2), and as SMTPUTF8 widens it to any script (RFC 6531).
+//!
+//! The dot-atom of a local part and the characters past ASCII it may hold
+//! are `ident`'s, which `mail` sends to and `prose` finds an address by, so
+//! that an address a form takes is one the mailer takes too: no character
+//! that hides or reorders text is one. The quoted form and the address
+//! literal are this format's own, as JSON Schema asks for them.
 
 use std::net::IpAddr;
 
-use lunarlight_http::host::MOST_LABEL_BYTES;
+use lunarlight_ident::email::{Characters, beyond_ascii, dot_atom};
+use lunarlight_idna::host::MOST_LABEL_BYTES;
 
 use super::idna;
 
 /// The most bytes of a local part and of a domain (RFC 5321, section
 /// 4.5.3.1).
-const LOCAL: usize = 64;
-const DOMAIN: usize = 255;
+const MOST_LOCAL_BYTES: usize = 64;
+const MOST_DOMAIN_BYTES: usize = 255;
 
 /// `Mailbox`: a local part, `@` and a domain or an address in brackets.
-/// With `international`, a character past ASCII is taken in the local
-/// part, and a label of the domain may be a U-label.
+/// With `international`, a character past ASCII that hides nothing is
+/// taken in the local part, and a label of the domain may be a U-label.
 pub(crate) fn email(text: &str, international: bool) -> bool {
     let Some((local, domain)) = text.rsplit_once('@') else {
         return false;
     };
-    local.len() <= LOCAL
-        && domain.len() <= DOMAIN
+    local.len() <= MOST_LOCAL_BYTES
+        && domain.len() <= MOST_DOMAIN_BYTES
         && local_part(local, international)
         && (literal(domain) || named(domain, international))
 }
@@ -33,21 +40,14 @@ fn local_part(local: &str, international: bool) -> bool {
         .and_then(|rest| rest.strip_suffix('"'))
     {
         Some(quoted) => quoted_content(quoted, international),
-        None => local
-            .split('.')
-            .all(|atom| !atom.is_empty() && atom.chars().all(|c| atext(c, international))),
+        None if international => dot_atom(local, Characters::Utf8),
+        None => dot_atom(local, Characters::Ascii),
     }
 }
 
-/// `atext` (RFC 5322, section 3.2.3), and past ASCII with SMTPUTF8.
-fn atext(character: char, international: bool) -> bool {
-    character.is_ascii_alphanumeric()
-        || "!#$%&'*+-/=?^_`{|}~".contains(character)
-        || (international && !character.is_ascii())
-}
-
 /// What a `Quoted-string` holds: printable ASCII but `"` and `\`, a space,
-/// and a `\` before any of them, and past ASCII with SMTPUTF8.
+/// and a `\` before any of them, and with SMTPUTF8 past ASCII what a
+/// dot-atom takes there.
 fn quoted_content(quoted: &str, international: bool) -> bool {
     let mut characters = quoted.chars();
     while let Some(character) = characters.next() {
@@ -55,7 +55,7 @@ fn quoted_content(quoted: &str, international: bool) -> bool {
             '\\' => characters.next().is_some_and(|c| (' '..='~').contains(&c)),
             '"' => false,
             ' '..='~' => true,
-            _ => international && !character.is_ascii(),
+            _ => international && beyond_ascii(character),
         };
         if !taken {
             return false;

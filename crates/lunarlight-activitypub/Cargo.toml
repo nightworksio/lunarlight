@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["activitypub", "federation", "webfinger", "nodeinfo", "fediverse"]
+categories = ["web-programming", "parser-implementations"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -22,6 +24,8 @@ lunarlight-clock.workspace = true
 # The keys an actor publishes, and the ports a delivery is signed and
 # checked through.
 lunarlight-crypto.workspace = true
+# A WebFinger resource, written as a form writes a value.
+lunarlight-encoding.workspace = true
 # A fetch, a delivery and a discovery as requests, and their answers, and
 # a discovery's query written and read as a form.
 lunarlight-http.workspace = true
@@ -33,10 +37,13 @@ lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
-# The `Signature` and `Digest` headers of the draft every server signs by.
+# A delivery's signature by RFC 9421, and the `Signature` and `Digest`
+# headers of the draft every server signs by.
 lunarlight-signature.workspace = true
 # An id read as every server's URL parser reads it.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # Deliveries signed and checked by a library, with keys RFC 7515 publishes.
@@ -50,3 +57,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

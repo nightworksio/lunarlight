@@ -4,13 +4,15 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::fmt;
-use std::sync::OnceLock;
+use std::ops::Range;
+use std::sync::{Arc, OnceLock};
 
 use lunarlight_crypto::Digest;
-use lunarlight_http::EntityTag;
 use lunarlight_http::coding::{self, IDENTITY};
+use lunarlight_http::{EntityTag, Revision};
 use serde::{Deserialize, Serialize};
 
+use crate::answer::Kept;
 use crate::error::{Error, Kind};
 
 /// How a gzip that packs with deflate begins (RFC 1952, section 2.3).
@@ -46,47 +48,110 @@ impl Coding {
 
 /// The bytes of a file in one form, and their entity tag.
 ///
-/// The tag is the SHA-256 of the bytes, worked out the first time it is
-/// asked for and then kept. An app that is built again for each request, as
+/// The tag is the SHA-256 of the bytes, worked out and written the first time
+/// it is asked for and then kept. An app that is built again for each request, as
 /// on a host that makes an instance for each, so hashes the one file it
 /// answers with and not every file it has; one read from a list hashes none.
+///
+/// Bytes the program holds for as long as it runs are kept where they are.
+/// Others are moved behind an [`Arc`] once, as the app is built, so that each
+/// answer shares them and none copies them.
 #[derive(Clone)]
 pub(crate) struct Form {
-    bytes: Cow<'static, [u8]>,
-    tag: OnceLock<EntityTag>,
+    bytes: Bytes,
+    version: OnceLock<Version>,
+}
+
+/// What a [`Form`]'s tag makes of it: the version conditions are weighed
+/// against, and the tag as an answer's `ETag` writes it, lent to each.
+#[derive(Clone)]
+struct Version {
+    revision: Revision,
+    etag: String,
+}
+
+impl From<EntityTag> for Version {
+    fn from(tag: EntityTag) -> Self {
+        Self {
+            etag: tag.to_string(),
+            revision: Revision::new().tagged(tag),
+        }
+    }
+}
+
+/// The bytes of a [`Form`].
+#[derive(Clone)]
+enum Bytes {
+    Lasting(&'static [u8]),
+    Shared(Arc<[u8]>),
+}
+
+impl From<Cow<'static, [u8]>> for Bytes {
+    fn from(bytes: Cow<'static, [u8]>) -> Self {
+        match bytes {
+            Cow::Borrowed(bytes) => Self::Lasting(bytes),
+            Cow::Owned(bytes) => Self::Shared(Arc::from(bytes)),
+        }
+    }
 }
 
 impl Form {
     /// The form of `bytes`.
     pub(crate) fn new(bytes: impl Into<Cow<'static, [u8]>>) -> Self {
         Self {
-            bytes: bytes.into(),
-            tag: OnceLock::new(),
+            bytes: Bytes::from(bytes.into()),
+            version: OnceLock::new(),
         }
     }
 
     /// The form of `bytes`, whose tag is known to be `tag`.
     pub(crate) fn tagged(bytes: Cow<'static, [u8]>, tag: EntityTag) -> Self {
         Self {
-            bytes,
-            tag: OnceLock::from(tag),
+            bytes: Bytes::from(bytes),
+            version: OnceLock::from(Version::from(tag)),
         }
     }
 
     /// The bytes.
     pub(crate) fn bytes(&self) -> &[u8] {
-        &self.bytes
+        match &self.bytes {
+            Bytes::Lasting(bytes) => bytes,
+            Bytes::Shared(bytes) => bytes,
+        }
     }
 
-    /// The tag, strong: two forms of one tag are the same bytes.
-    pub(crate) fn tag(&self) -> &EntityTag {
-        self.tag
-            .get_or_init(|| EntityTag::of_sha256(Digest::of(&self.bytes).as_bytes()))
+    /// The bytes of `range`, as an answer keeps them: shared, and copied by
+    /// nothing.
+    pub(crate) fn kept(&self, range: Range<usize>) -> Kept {
+        match &self.bytes {
+            Bytes::Lasting(bytes) => Kept::Lasting(bytes.get(range).unwrap_or_default()),
+            Bytes::Shared(bytes) => Kept::Shared {
+                bytes: Arc::clone(bytes),
+                range,
+            },
+        }
+    }
+
+    /// The version it is, by its tag alone.
+    pub(crate) fn revision(&self) -> &Revision {
+        &self.version().revision
+    }
+
+    /// Its tag as an `ETag` writes it, strong: two forms of one tag are the
+    /// same bytes.
+    pub(crate) fn etag(&self) -> &str {
+        &self.version().etag
+    }
+
+    fn version(&self) -> &Version {
+        self.version.get_or_init(|| {
+            Version::from(EntityTag::of_sha256(Digest::of(self.bytes()).as_bytes()))
+        })
     }
 
     /// How many bytes there are.
     pub(crate) fn length(&self) -> u64 {
-        u64::try_from(self.bytes.len()).unwrap_or(u64::MAX)
+        u64::try_from(self.bytes().len()).unwrap_or(u64::MAX)
     }
 }
 
@@ -95,7 +160,7 @@ impl Form {
 impl fmt::Debug for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Form")
-            .field("bytes", &self.bytes.len())
+            .field("bytes", &self.bytes().len())
             .finish_non_exhaustive()
     }
 }
@@ -217,12 +282,33 @@ mod tests {
     fn a_tag_is_the_digest_of_the_bytes_that_are_sent() {
         let form = Form::new(&b"plain"[..]);
         let digest = Digest::of(b"plain");
-        assert_eq!(form.tag(), &EntityTag::of_sha256(digest.as_bytes()));
+        let tag = EntityTag::of_sha256(digest.as_bytes());
+        assert_eq!(form.etag(), tag.to_string());
+        assert_eq!(form.revision().tag(), Some(&tag));
         assert_eq!(form.length(), 5);
         let known = EntityTag::of_sha256(&[7; 32]);
         let told = Form::tagged(Cow::Borrowed(b"plain"), known.clone());
-        assert_eq!((told.tag(), told.bytes()), (&known, &b"plain"[..]));
+        assert_eq!(told.etag(), known.to_string());
+        assert_eq!(told.bytes(), b"plain");
         assert_eq!(format!("{form:?}"), "Form { bytes: 5, .. }");
+    }
+
+    #[test]
+    fn a_form_keeps_its_bytes_where_they_are_and_shares_them() {
+        let lasting = Form::new(&b"plain"[..]);
+        assert_eq!(lasting.kept(1..3), Kept::Lasting(b"la"));
+        assert_eq!(lasting.kept(4..9), Kept::Lasting(b""));
+        let own = Form::new(b"plain".to_vec());
+        assert_eq!(own.bytes(), b"plain");
+        let shared = |form: &Form, range| match form.kept(range) {
+            Kept::Shared { bytes, range } => Some((bytes, range)),
+            Kept::Lasting(_) => None,
+        };
+        assert_eq!(shared(&lasting, 1..3), None);
+        let (bytes, range) = shared(&own, 1..3).unwrap();
+        assert_eq!((&*bytes, range), (&b"plain"[..], 1..3));
+        let (again, _) = shared(&own, 0..5).unwrap();
+        assert!(Arc::ptr_eq(&bytes, &again));
     }
 
     #[test]

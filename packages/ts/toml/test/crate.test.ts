@@ -153,10 +153,114 @@ describe('a text written as a string', () => {
         expect(quoted(kept)).toBe(`"${kept}"`);
     });
 
+    test('holds half a character as the U+FFFD its UTF-8 holds in its place', () => {
+        expect(quoted('a\uD800b\uDC00')).toBe('"a\uFFFDb\uFFFD"');
+        // A pair is one character, and kept.
+        expect(quoted('\uD83D\uDE00')).toBe('"\uD83D\uDE00"');
+        expect(Value.text('\uD800').said()).toBe('\uFFFD');
+        const one = Value.integer(1n);
+        expect(Value.table([['\uDC00', one]]).equals(Value.table([['\uFFFD', one]]))).toBe(true);
+        expect(Value.inline([['\uDC00', one]]).entries()).toEqual([['\uFFFD', one]]);
+    });
+
     test('reads back as the text it was written from', () => {
         const text = 'a"\\\b\t\n\f\r\u0000\u001F\u007F\u0085é😀';
         const file = Toml.read(`k = ${quoted(text)}\n`);
         expect(file.get(['k'])?.said()).toBe(text);
+    });
+});
+
+describe('half a character in a step, a key or a comment', () => {
+    /** A file with a key, an array and a table whose names hold U+FFFD. */
+    const TEXT = '"a\uFFFD" = [1]\n\n["t\uFFFD"]\n"k\uFFFD" = 1\n';
+    /** Each way a file is asked about or edited by a name holding `half`, and what it answers. */
+    const asked: ((file: Toml, half: string) => unknown)[] = [
+        (file, half) => file.get([`a${half}`])?.items().length,
+        (file, half) => file.keys([`t${half}`]),
+        (file, half) => file.len([`a${half}`]),
+        (file, half) => file.span([`t${half}`, `k${half}`]),
+        (file, half) => file.sectioned([`t${half}`]),
+        (file, half) => {
+            file.set([`t${half}`, `k${half}`], Value.text(`v${half}`));
+            return file.text;
+        },
+        (file, half) => {
+            file.put([`t${half}`, `n${half}`], Value.integer(2n));
+            return file.text;
+        },
+        (file, half) => {
+            file.insert([`t${half}`], `i${half}`, Value.table([[`x${half}`, Value.bool(true)]]));
+            return file.text;
+        },
+        (file, half) => {
+            file.insertAt(
+                [`t${half}`],
+                0,
+                `i${half}`,
+                Value.inline([[`x${half}`, Value.bool(true)]]),
+            );
+            return file.text;
+        },
+        (file, half) => {
+            file.remove([`t${half}`, `k${half}`]);
+            return file.text;
+        },
+        (file, half) => {
+            file.rename([`t${half}`, `k${half}`], `r${half}`);
+            return file.text;
+        },
+        (file, half) => {
+            file.clear([`t${half}`]);
+            return file.text;
+        },
+        (file, half) => {
+            file.push([`a${half}`], Value.integer(2n));
+            return file.text;
+        },
+        (file, half) => {
+            file.comment([`t${half}`, `k${half}`], `c${half}`);
+            return file.text;
+        },
+        (file, half) => {
+            file.splice([`s${half}`], Toml.read(TEXT), [`t${half}`]);
+            return file.text;
+        },
+    ];
+
+    test.each(asked.map((ask, index) => [index, ask] as const))(
+        'is the U+FFFD the file holds in its place, as #%i asks',
+        (_, ask) => {
+            const whole = ask(Toml.read(TEXT), '\uFFFD');
+            expect(whole).toBeDefined();
+            expect(ask(Toml.read(TEXT), '\uD800')).toEqual(whole);
+            expect(ask(Toml.read(TEXT), '\uDC00')).toEqual(whole);
+        },
+    );
+
+    test('names a key the file holds as U+FFFD, which is there already', () => {
+        const file = Toml.read(TEXT);
+        const two = Value.integer(2n);
+        const refused = [
+            thrown(() => {
+                file.insert(['t\uD800'], 'k\uDC00', two);
+            }),
+            thrown(() => {
+                file.insertAt(['t\uD800'], 0, 'k\uDC00', two);
+            }),
+            thrown(() => {
+                file.rename(['a\uD800'], 't\uDC00');
+            }),
+        ];
+        expect(refused.map(({ kind }) => kind)).toEqual(['key_exists', 'key_exists', 'key_exists']);
+        expect(file.text).toBe(TEXT);
+    });
+
+    test('is written as U+FFFD where a step names nothing yet', () => {
+        const file = Toml.read('');
+        file.put(['k\uD800'], Value.text('v\uDC00'));
+        expect(file.text).toBe('"k\uFFFD" = "v\uFFFD"\n');
+        file.comment(['k\uD800'], 'c\uD800');
+        expect(file.text).toBe('# c\uFFFD\n"k\uFFFD" = "v\uFFFD"\n');
     });
 });
 
@@ -211,9 +315,14 @@ describe('a file past its bounds', () => {
         expect(Toml.read('a = 1\n', new Limits().bytes(6)).text).toBe('a = 1\n');
         expect(Toml.read('a = 1\n', new Limits().bytes(7)).text).toBe('a = 1\n');
         const error = thrown(() => Toml.read('a = 1\n', new Limits().bytes(5)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['too_large', 'too_large', 5, 1, 6, 5],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_large',
+            'too_large',
+            5,
+            1,
+            6,
+            5,
+        ]);
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.path, error.fix]).toEqual([undefined, undefined]);
         expect(thrown(() => Toml.read('ab', new Limits().bytes(1))).message).toBe(
@@ -231,9 +340,14 @@ describe('a file past its bounds', () => {
         expect(Toml.read('a = 1\nb = 2\n', new Limits().lines(2)).text).toBe('a = 1\nb = 2\n');
         expect(Toml.read('a = 1\nb = 2', new Limits().lines(2)).text).toBe('a = 1\nb = 2');
         const error = thrown(() => Toml.read('a = 1\nb = 2\n', new Limits().lines(1)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['too_many_lines', 'too_many_lines', 6, 2, 1, 1],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_many_lines',
+            'too_many_lines',
+            6,
+            2,
+            1,
+            1,
+        ]);
         expect(error.message).toBe('line 2, column 1: the file has more than 1 line');
         // A last line with no line end is a line, and a line end alone is one too.
         expect(thrown(() => Toml.read('a = 1\nb = 2', new Limits().lines(1))).at).toBe(6);
@@ -244,7 +358,7 @@ describe('a file past its bounds', () => {
     test('holds no line where it holds no character', () => {
         expect(Toml.read('', new Limits().lines(0).bytes(0)).text).toBe('');
         const error = thrown(() => Toml.read('é\n', new Limits().lines(0)));
-        expect([error.kind, error.at, error.line, error.column, error.limit]).toEqual([
+        expect([error.kind, error.at, error.line, error.column, error.most]).toEqual([
             'too_many_lines',
             0,
             1,
@@ -259,7 +373,7 @@ describe('a file past its bounds', () => {
     test('is held to the bounds of anything that says them', () => {
         const bounds = { mostBytes: () => 5, mostLines: () => 9 };
         const error = thrown(() => Toml.read('a = 1\n', bounds));
-        expect([error.kind, error.limit]).toEqual(['too_large', 5]);
+        expect([error.kind, error.most]).toEqual(['too_large', 5]);
         const file = Toml.read('a = 1', bounds);
         const grown = thrown(() => {
             file.set(['a'], Value.integer(10n));
@@ -286,7 +400,7 @@ describe('a refusal', () => {
             'line 2, column 1: the path steps into a value of another kind',
         );
         expect(missing.path).toEqual(['KEYNAME', 'b']);
-        expect([missing.fix, missing.limit]).toEqual([undefined, undefined]);
+        expect([missing.fix, missing.most]).toEqual([undefined, undefined]);
         expect(missing.withPath().english).toBe(
             'line 2, column 1, setting KEYNAME.b: the path steps into a value of another kind',
         );
@@ -309,6 +423,32 @@ describe('a refusal', () => {
         ]);
     });
 
+    test('of a path of the file a section is taken from says which file it is about', () => {
+        const file = Toml.read('a = 1\n');
+        const missing = thrown(() => {
+            file.splice(['t'], Toml.read('[t]\nk = 1\n'), ['t', 'u']);
+        });
+        expect([missing.reason, missing.kind, missing.at, missing.line, missing.column]).toEqual([
+            'no_source',
+            'no_source',
+            1,
+            1,
+            2,
+        ]);
+        expect(missing.message).toBe(
+            'line 1, column 2: the path in the file to take from names no value',
+        );
+        const into = thrown(() => {
+            file.splice(['t'], Toml.read('x = 1\n'), ['x', 'y']);
+        });
+        expect([into.reason, into.kind, into.message]).toEqual([
+            'source_mismatch',
+            'source_mismatch',
+            'line 1, column 1: the path in the file to take from steps into a value of another kind',
+        ]);
+        expect(file.text).toBe('a = 1\n');
+    });
+
     test('of a file a TOML reader refuses carries its reason and its fix', () => {
         const error = thrown(() => Toml.read('a = 1\na = 2\n'));
         expect([error.reason, error.kind, error.at, error.line, error.column]).toEqual([
@@ -319,7 +459,9 @@ describe('a refusal', () => {
             1,
         ]);
         expect(error.message).toBe('line 2, column 1: a key is written twice');
-        expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
+        expect(error.fix?.english).toBe(
+            'Keep one of the two, or move one into the table it belongs in.',
+        );
         expect(error.path).toEqual(['a']);
         expect(error.name).toBe('TomlError');
         expect(error).toBeInstanceOf(Error);
@@ -327,7 +469,7 @@ describe('a refusal', () => {
 
     test('with no place and no setting says what is wrong and nothing more', () => {
         const error = new TomlError('no_path');
-        expect([error.at, error.line, error.column, error.limit, error.path]).toEqual([
+        expect([error.at, error.line, error.column, error.most, error.path]).toEqual([
             undefined,
             undefined,
             undefined,
@@ -397,7 +539,7 @@ describe('the spelling of a file', () => {
             Toml.read('a = 1\nb = 02\nc = 03\n[t]\nd = 1.\n').spelling();
         });
         expect([error.at, error.line, error.column]).toEqual([10, 2, 5]);
-        expect(error.fix).toBe('Correct the file at that place, as TOML writes it.');
+        expect(error.fix?.english).toBe('Correct the file at that place, as TOML writes it.');
         expect(error.message).toBe('line 2, column 5: the TOML reader refuses the file');
         const second = thrown(() => {
             Toml.read('[t]\na = 1.\n[u]\nb = 02\n').spelling();

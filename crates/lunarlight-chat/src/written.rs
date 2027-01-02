@@ -36,7 +36,8 @@ use crate::write::{matrix_notice, matrix_reply};
 const WRITTEN_TXN: &str = "lunarlight-chat/written/1";
 
 /// A line already written as its vendor shows one: its text, in Discord's
-/// or Slack's markup or as a Matrix message's plain body, and beside it
+/// or Slack's markup, in the Markdown of a Teams card or as a Matrix
+/// message's plain body, and beside it
 /// the HTML a Matrix room shows where the line has markup.
 ///
 /// A text alone is a line too, so a call that takes one takes a `&str`,
@@ -158,6 +159,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let written = written.into();
         match (&self.way, vendor) {
@@ -172,7 +174,7 @@ impl Target {
                 key,
             ),
             (Way::Api { base, place, .. }, Vendor::Matrix) => {
-                self.matrix_written(&room_url(base, place), message, written, noting, key)
+                self.matrix_written(&room_url(base, place)?, message, written, noting, key)
             }
             _ => Err(Error::of(Kind::Unsupported, vendor)),
         }
@@ -245,7 +247,7 @@ impl Target {
         };
         let line = self.held_line(written.text, MOST_DISCORD_CONTENT_CHARS)?;
         let body = self.held_body(self.note_body(&line, (id, id), noting, key))?;
-        let path = format!("channels/{}/messages", segment(channel));
+        let path = format!("channels/{}/messages", segment(vendor, channel)?);
         let request = under(Method::Post, base, &path);
         let request = if key.is_some() {
             request.repeatable()
@@ -280,7 +282,7 @@ impl Target {
             return Err(Error::of(Kind::TooNarrow, vendor).sized(content.len(), most));
         }
         let txn = match key {
-            Some(key) => segment(key.as_str()),
+            Some(key) => segment(vendor, key.as_str())?,
             None => Parts::new(Framing::BigEndian, WRITTEN_TXN)
                 .part(id)
                 .part(content.as_bytes())

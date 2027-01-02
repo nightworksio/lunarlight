@@ -155,7 +155,7 @@
             2,
             10
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -164,7 +164,7 @@
             2,
             30
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -173,7 +173,7 @@
             2,
             34
           ],
-          "code": "syntax"
+          "kind": "syntax"
         },
         {
           "at": [
@@ -182,7 +182,7 @@
             6,
             11
           ],
-          "code": "syntax"
+          "kind": "syntax"
         }
       ],
       "strings": [

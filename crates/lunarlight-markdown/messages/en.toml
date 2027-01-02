@@ -24,6 +24,18 @@ message = "a line that underlines nothing comes before text with an underline of
 note = "A container is a block quote, a list item or a footnote."
 message = "a line that opens a container straight after a table may be read as its row"
 
+[kind.unclear_title]
+note = "A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not."
+message = "whether a text after a link is its title or its label cannot be told here"
+
+[kind.unclear_link]
+note = "An image's description is the text shown where the image is not."
+message = "whether an image's description holds a link that starts with an image cannot be told"
+
+[kind.unfinished]
+note = "A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text."
+message = "the document begins a character reference or a CDATA section and does not finish it"
+
 [kind.front_matter]
 note = "The front matter is a part above the text that holds settings, such as its title."
 message = "the front matter is not written in its language"
@@ -36,20 +48,19 @@ message = "the front matter has no field of that path"
 note = "The front matter is a part above the text that holds settings, such as its title."
 message = "the value cannot be written so that it reads back as itself"
 
-[kind.too_large]
+[kind.too_many_lines]
 note = "Markdown is a way to write a formatted text in plain characters."
-message = "the text is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the text has more lines than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
-[kind.too_deep]
-note = "Markdown is a way to write a formatted text in plain characters."
-message = "the text nests deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+[kind.too_many_marks]
+note = "A mark is a character that formats the text around it, such as a bracket, an asterisk or a backtick."
+message = "a paragraph or a table has too many marks for its length"
 
 [kind.too_narrow]
 note = "A long message is cut into parts, and a link is a piece that is never cut."
-message = "a piece that cannot be cut is longer than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "a piece that cannot be cut is longer than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_narrow_unfit]
 note = "A long message is cut into parts, and a link is a piece that is never cut."
@@ -153,7 +164,7 @@ message = "Close the JSX tag, the expression or the import at that line, or esca
 
 [explained.todo.crossing]
 note = "MDX is Markdown that may hold JSX, tags such as those of a web page."
-message = "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values."
+message = "Close the JSX element on the same side of the link's bracket as it opens, or move a bracket, backtick or brace out of its attribute values and out of the link's address, title and label."
 
 [explained.todo.open_block]
 note = "A block is a part of the text, such as a piece of code."
@@ -166,6 +177,18 @@ message = "Put a blank line after the line of `=` or `-` at that line, or take t
 [explained.todo.unended_table]
 note = "Markdown is a way to write a formatted text in plain characters."
 message = "Put a blank line between the table and the block quote, list item or footnote at that line."
+
+[explained.todo.unclear_title]
+note = "A title is a text a link or an image shows beside its address, written between quotes after it. A label is the name, in square brackets, by which a link finds its address elsewhere in the document. An image's description is the text shown where the image is not."
+message = "Write the title or the label after that place on one line, or take the link out of the image's description."
+
+[explained.todo.unclear_link]
+note = "An image's description is the text shown where the image is not. What is in backquotes is written so and stays as it is."
+message = "Take the `^` or the link out of the image's description at that place."
+
+[explained.todo.unfinished]
+note = "A character reference writes a character by its name or number, as `&amp;` does for an ampersand. A CDATA section is a part of a web page that is read as plain text. What is in backquotes is written so and stays as it is."
+message = "End the character reference at that place with a `;`, write its `&` as `&amp;`, or write a backslash before the `<` that begins the section."
 
 [explained.todo.front_matter]
 note = "The front matter is a part above the text that holds settings, such as its title."

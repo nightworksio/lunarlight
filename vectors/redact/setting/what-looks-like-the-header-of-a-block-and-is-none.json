@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-looks-like-the-header-of-a-block-and-is-none",
+  "input": {
+    "text": "password: |x\n  shown\npassword: |#note\n  shown\npassword: a | b\n  shown\npassword: | note\n  shown\npassword: |- note\n  shown\nnext: | # note\n  shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\n  [REDACTED]\npassword: [REDACTED]\n  [REDACTED]\npassword: a | b\n  shown\npassword: | note\n  shown\npassword: |- note\n  shown\nnext: | # note\n  shown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

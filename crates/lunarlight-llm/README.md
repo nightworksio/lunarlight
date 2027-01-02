@@ -8,10 +8,12 @@ answer or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a provider's API
 reads and the reading of what it answers, so the same code runs on any
-client, in any runtime and against a recording: `run` sends it
-through an `Http`, and a caller that sends in
-its own way, or signs a Bedrock request first, takes its
-`request` and hands the answer to `read`.
+client, in any runtime and against a recording.
+
+`lunarlight-http`'s `run` sends it through an
+`Http`, and a caller that sends in its own way,
+or signs a Bedrock request first, takes its `request`
+and hands the answer to `read`.
 
 ```rust
 use lunarlight_llm::{Api, Ask, Message, Schema};
@@ -34,7 +36,7 @@ assert_eq!(
     call.request().url.expose().as_str(),
     "https://api.anthropic.com/v1/messages"
 );
-// `lunarlight_llm::run(call, &client).await?.value()` is the answer.
+// `lunarlight_http::run(call, &client).await?.value()` is the answer.
 ```
 
 A model a host runs beside its caller, Workers AI's through a Worker's
@@ -68,7 +70,7 @@ What is here:
   to find in an image, which `Api::decide` asks of `TypeSafe`'s System
   One API and whose `Decision` holds a `Judgement` of each, with
   the probability of every option.
-- `Error`, whose `Kind` tells a refused key, a rate limit with the
+- `InferError`, whose `Kind` tells a refused key, a rate limit with the
   wait the provider asked for, a spent budget, an overloaded provider, a
   prompt longer than the model's context, a refusal by the model or its
   safety layer, an answer cut off, an answer that is not JSON or does
@@ -100,7 +102,7 @@ A Bedrock request without a key is signed by its caller, with
 `lunarlight_aws`, for the service `BEDROCK_SERVICE`; this crate reads
 no clock and holds no AWS keys.
 
-With the `problem` feature, which is off by default, an `Error`
+With the `problem` feature, which is off by default, an `InferError`
 explains itself as a `lunarlight_problem::Problem`.
 
 The answers are shared with any other implementation in `vectors/llm/`.

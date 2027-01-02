@@ -5,17 +5,28 @@
 //! The two differ only where this crate says so: it passes over a byte
 //! order mark, keeps a number too large for a float as it is written, and
 //! stops at its own depth. Such texts are not compared.
+//!
+//! Any bytes are read item by item as well, as a list and as an object whose
+//! members are lists: what the whole reader reads, each item of it reads,
+//! and each refusal is placed within what it is of.
+//!
+//! `strict::unique` takes exactly what `parse_unique` and then `serde_json`
+//! take, and says what `serde_json` says; and a value handed over as
+//! `serde_json`'s is what `serde_json` reads.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_json::{Kind, Node, Options, Value, parse};
+use lunarlight_json::strict::{Mark, ReadError, unique};
+use lunarlight_json::{Itemised, Kind, Limits, Node, Options, Toward, Value, parse, parse_unique};
 use serde_json::Value as Json;
 
 fuzz_target!(|data: &[u8]| {
+    itemised(data);
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
+    once(text);
     let ours = parse(text, &Options::new());
     let document = match ours {
         Ok(document) => document,
@@ -56,6 +67,7 @@ fuzz_target!(|data: &[u8]| {
             return;
         }
     };
+    assert_eq!(document.root().to_serde().as_ref(), Ok(&theirs));
     // A walk of its own, so a deep tree does not overflow the stack here.
     let mut pending = vec![(document.root(), &theirs)];
     while let Some((node, json)) = pending.pop() {
@@ -83,6 +95,26 @@ fuzz_target!(|data: &[u8]| {
     }
 });
 
+/// The text read through serde with each key once, held to the two readings
+/// it is made of, whatever is done with a byte order mark.
+fn once(text: &str) {
+    let refused = parse_unique(text, &Options::new()).err();
+    let bare = text.strip_prefix('\u{feff}').unwrap_or(text);
+    for (mark, read) in [(Mark::Refused, text), (Mark::Passed, bare)] {
+        match unique::<Json>(text, Limits::default(), mark) {
+            Ok(value) => {
+                assert_eq!(refused, None);
+                assert_eq!(serde_json::from_str::<Json>(read).ok(), Some(value));
+            }
+            Err(ReadError::Json(error)) => assert_eq!(refused, Some(error)),
+            Err(error) => {
+                assert_eq!((refused, error.kind()), (None, "unfit"));
+                assert!(serde_json::from_str::<Json>(read).is_err(), "{error}");
+            }
+        }
+    }
+}
+
 fn kind(node: &Node<'_>) -> &'static str {
     match node.value() {
         Value::Null => "null",
@@ -91,5 +123,41 @@ fn kind(node: &Node<'_>) -> &'static str {
         Value::String(_) => "string",
         Value::Array(_) => "array",
         Value::Object(_) => "object",
+    }
+}
+
+/// The bytes read item by item, as `Itemised` reads them.
+fn itemised(data: &[u8]) {
+    let small = Options::new().limits(Limits::default().bytes(4096).depth(16));
+    for way in [&[][..], &[Toward::Each], &[Toward::Named("a")]] {
+        let read = Itemised::of(data, &small, way, &["b"]);
+        let outer = read
+            .as_ref()
+            .map_err(|error| *error)
+            .and_then(Itemised::outer);
+        let whole = std::str::from_utf8(data)
+            .ok()
+            .and_then(|text| parse_unique(text, &small).ok());
+        match &outer {
+            Ok(outer) => {
+                for node in outer.nodes() {
+                    assert!(outer.text().get(node.span()).is_some());
+                }
+            }
+            Err(error) => {
+                assert!(error.at() <= data.len(), "{error:?}");
+                assert!(whole.is_none(), "{error:?}");
+            }
+        }
+        for item in read.iter().flat_map(Itemised::items) {
+            match item.read() {
+                Ok(item) => assert!(matches!(item.root().value(), Value::Object(_))),
+                Err(error) => {
+                    assert!(error.at() <= item.bytes().len(), "{error:?}");
+                    let list = error.reason() == Kind::NotAnObject;
+                    assert!(list || whole.is_none(), "{error:?}");
+                }
+            }
+        }
     }
 }

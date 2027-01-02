@@ -6,6 +6,9 @@
 //! Serbian and Mongolian by script at Azure. A tag that names a region or a
 //! script the service does not part by is written as its language.
 //!
+//! Norwegian, `no`, is written as its Bokmål, `nb`, at DeepL, Azure and a
+//! LibreTranslate server, whose models name it so and know no `no`.
+//!
 //! A tag that names no region where the service parts by one is read as
 //! CLDR reads it: `en` is the United States' English and `pt` Brazil's
 //! Portuguese, the locales CLDR's `en` and `pt` hold, and `zh` is written
@@ -42,10 +45,6 @@ pub const LATIN_AMERICAN_SPANISH: [&str; 23] = [
     "PA", "PE", "PR", "PY", "SV", "US", "UY", "VE",
 ];
 
-/// The regions whose Chinese is written in Traditional characters where
-/// the tag names no script: Taiwan, Hong Kong and Macao.
-pub const TRADITIONAL_CHINESE: [&str; 3] = ["TW", "HK", "MO"];
-
 /// Which way a code is written: DeepL names the language it translates
 /// from by its language alone, and the one it translates to with its
 /// region or script where it parts by one.
@@ -58,15 +57,27 @@ pub(crate) enum Way {
 /// `tag` as `service` names its language, the way `way` says. A tag that
 /// names no language, which no [`Translate`](crate::Translate) holds, is
 /// written as `und`.
+///
+/// The tag is read in its canonical form, so a deprecated one is asked for
+/// by its successor: `iw` as `he` and `zh-yue` as `yue`. CLDR's own form
+/// goes further and puts a language in the place of each it takes in, `fa`
+/// for `prs` and `ku` for `kmr`, which a service translates apart, so of
+/// that form only the script is read: the tag's own, or the likely one of
+/// its language in its region.
 pub(crate) fn code(service: Service, tag: &Tag, way: Way) -> String {
-    let language = tag.language().unwrap_or("und");
-    let region = tag.region();
-    let script = tag.script();
-    let in_region = |regions: &[&str]| region.is_some_and(|region| regions.contains(&region));
-    let traditional = match script {
-        Some(script) => script == "Hant",
-        None => in_region(&TRADITIONAL_CHINESE),
+    let tag = tag.canonical();
+    let language = match tag.language() {
+        // Mandarin is what every service calls Chinese.
+        Some("cmn") => "zh",
+        Some(language) => language,
+        None => "und",
     };
+    let region = tag.region();
+    // A tag CLDR knows nothing of has the script it names, if any.
+    let likely = tag.maximize().unwrap_or_else(|_| tag.clone());
+    let script = likely.script();
+    let in_region = |regions: &[&str]| region.is_some_and(|region| regions.contains(&region));
+    let traditional = script == Some("Hant");
     let american = region.is_none() || in_region(&US_ENGLISH);
     let portuguese = region.is_none() || in_region(&BRAZILIAN_PORTUGUESE);
     match (service, language) {
@@ -89,7 +100,7 @@ pub(crate) fn code(service: Service, tag: &Tag, way: Way) -> String {
         (Service::Azure, "sr") => "sr-Cyrl".to_owned(),
         (Service::Azure, "mn") if script == Some("Mong") => "mn-Mong".to_owned(),
         (Service::Azure, "mn") => "mn-Cyrl".to_owned(),
-        (Service::Azure, "no") => "nb".to_owned(),
+        (Service::Azure | Service::LibreTranslate, "no") => "nb".to_owned(),
         (Service::LibreTranslate, "pt") if region == Some("BR") => "pt-BR".to_owned(),
         (Service::Google | Service::GoogleBasic, "fr") if region == Some("CA") => {
             "fr-CA".to_owned()

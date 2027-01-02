@@ -30,14 +30,16 @@
 //!   a sending failed.
 //! - [`Handler`], what does the work of a message, which any async
 //!   closure over a [`Received`] message is, and [`Handling`], the work
-//!   it is doing; [`Failure`], `pace`'s, why it did not;
+//!   it is doing; [`WorkError`], `pace`'s, why it did not;
 //!   and [`Consumer`], a queue and its handler, which takes a host's
 //!   [`Delivery`] and answers a [`Verdict`]: done, tried again after a
 //!   wait, or set aside, with an [`Aside`] that says why.
 //! - [`Queues`], each consumer of an application by its queue's name, for
 //!   a host that is handed a delivery and the name of its queue.
 //! - [`Once`], which keeps a mark in a store's `Kv` for each message that
-//!   was done, so that a host that may deliver one twice has it done once.
+//!   was done, so that a host that may deliver one twice has it done once;
+//!   [`Forgotten`] is how many old marks one [`Once::forget`] let go of, and
+//!   whether days of them are left, as it walks [`MOST_DAYS`] at most.
 //! - [`SqlQueue`], a queue kept in a table of a store's `Sql` database, for
 //!   a host with a database and no queue of its own: a native process and
 //!   Spin. Each message is claimed for a while, so that two consumers
@@ -47,7 +49,8 @@
 //! - [`Backlog`], what such a queue does whichever store it is in, which a
 //!   host polls and [`SqlQueue`] is; [`KvQueue`], one in a key-value store,
 //!   for a host with no database; and [`MemoryQueue`], one in the process's
-//!   memory, whose messages are lost as it stops.
+//!   memory, whose messages are lost as it stops. [`Claims`] is how each
+//!   claims its messages unless it is told otherwise.
 //! - [`Outbox`], messages kept in a table of the database with the data
 //!   they belong to, and sent from there to a host's own queue.
 //! - [`Letters`], the messages a backlog and an outbox keep set aside, each
@@ -58,7 +61,7 @@
 //! ```
 //! use lunarlight_json::{New, Node, Step};
 //! use lunarlight_queue::{
-//!     Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
+//!     Consumer, Envelope, WorkError, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
 //!     Verdict,
 //! };
 //! use lunarlight_rand::Undrawn;
@@ -85,7 +88,7 @@
 //! let pages = Queue::new(QueueName::new("pages")?, refetch);
 //! let fetch = |received: Received<Refetch>| async move {
 //!     match received.into_message().url.as_str() {
-//!         "" => Err(Failure::never("it names no page")),
+//!         "" => Err(WorkError::never("it names no page")),
 //!         _ => Ok(()),
 //!     }
 //! };
@@ -159,7 +162,7 @@
 //!
 //! A handler whose work is a request decides between them as
 //! `lunarlight-pace` decides whether a request is sent again, through
-//! [`Failure::answered`].
+//! [`WorkError::answered`].
 //!
 //! A message is set aside after its last try, whatever that try came to,
 //! even where it stopped without an answer: work that stops every
@@ -196,11 +199,33 @@
 //! in a table, [`KvQueue`] in a key-value store, for a host with no database,
 //! and [`MemoryQueue`] in the process's memory, for a program with neither,
 //! which loses what it holds as it stops. All of them keep the same promises
-//! but that one, and [`Unkept`] refuses a store that cannot say that one
+//! but that one, and [`KeptQueueError`] refuses a store that cannot say that one
 //! consumer at a time is handed a message.
 //!
 //! Nor does [`KvQueue::new`] take a store whose reads may be old, as a message
 //! that is done could be done again.
+//!
+//! [`KvQueue`] begins each key with its queue's name, so a store that makes a
+//! key's first part its partition, as `DynamoDB`'s does, keeps each queue in a
+//! partition of its own. [`KvQueue::names`] reads the name of every queue it was
+//! sent to from a small index under `lunarlight-queue`, for what reaches them
+//! all.
+//!
+//! [`KvQueue`] keeps a message and what is told of it in one value of the store.
+//! It refuses a message that leaves less than 512 bytes of the store's largest
+//! value, and cuts the reason one is set aside for to what is left.
+//!
+//! One whose try the store refuses to count, as one sent before with less
+//! room, holds up no other: it is set aside with its body, as
+//! [`AsideKind::Lapsed`], and taken up again or let go of by hand.
+//!
+//! A store that names no largest value, as Spin's and Fastly's, refuses in its
+//! host's words: a message is refused as it is sent, and a reason is left out
+//! where the host refuses it, rather than cut.
+//!
+//! [`Backlog::poll`] polls every queue, and then answers the first failure there
+//! was. Where the store went away it handles no more of that batch, which costs
+//! each message left a try.
 //!
 //! A host whose queue carries one body sends the event
 //! [`Outgoing::envelope`] writes, and reads it back with [`Queues::open`];
@@ -232,6 +257,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod backlog;
+mod claims;
 mod consumer;
 mod event;
 mod kept;
@@ -254,23 +280,35 @@ mod tries;
 mod testing;
 
 pub use backlog::{Backlog, Claim, DynBacklog, Polled};
+pub use claims::Claims;
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
-pub use kept::{KvQueue, MemoryQueue, Unkept};
+pub use kept::{KeptQueueError, KvQueue, MemoryQueue};
 pub use letters::{Letters, Shelf};
-pub use lunarlight_cloudevents::{Error as EventError, Event};
-pub use lunarlight_pace::Failure;
 pub use message::{
     DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
     Unreadable,
 };
-pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind, QueueName};
-pub use once::Once;
+pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, QueueName, QueueNameError};
+pub use once::{Forgotten, MOST_DAYS, Once};
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
 pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
-pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, Tries, Verdict};
+pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, STANDARD_TRIES, Verdict};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_cloudevents::{Error as EventError, Event};
+/// Why a queue's name or a message's id was refused: `lunarlight-named`'s,
+/// which every component holds a name it keeps to, so a caller names it
+/// from the crate it configures.
+pub use lunarlight_named::HeldKind;
+/// How many times a message is tried and how far apart: `pace`'s, which a
+/// workflow's step is tried by too, so a caller names it from the crate it
+/// configures. [`STANDARD_TRIES`] are a queue's own.
+pub use lunarlight_pace::Tries;
+pub use lunarlight_pace::WorkError;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

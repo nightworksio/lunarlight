@@ -7,7 +7,7 @@ use lunarlight_shown::{Shown, ShownLines};
 
 /// The most bytes one step's summary may hold on GitHub Actions. A runner
 /// refuses a summary over it, and then shows none of it.
-pub const STEP_SUMMARY: usize = 1_048_576;
+pub const MOST_STEP_SUMMARY_BYTES: usize = 1_048_576;
 
 /// Text quoted in Markdown, such as a step's summary, that shows what it is
 /// and does nothing else.
@@ -34,7 +34,7 @@ pub const STEP_SUMMARY: usize = 1_048_576;
 ///   written as references leaves nothing GitHub turns into a link on its
 ///   own: an address, `www.` or an e-mail;
 /// - a control character, or one that shows as nothing, is written as its
-///   escape, as [`Shown`] writes it;
+///   escape, and a backslash as two, as [`Shown`] writes them;
 /// - text of several lines keeps them, joined by `<br>`, so no line of the
 ///   summary begins with quoted text and none can start a list, a heading
 ///   or a block of code.
@@ -97,6 +97,7 @@ const fn reference(character: char) -> Option<&'static str> {
 
 /// What a summary left out to fit, for the line that says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LeftOut {
     /// The most bytes the summary was given.
     pub limit: usize,
@@ -108,7 +109,7 @@ pub struct LeftOut {
 
 /// A summary of a head and sections, never longer than its limit.
 ///
-/// A runner refuses a step's summary over a size, [`STEP_SUMMARY`] on
+/// A runner refuses a step's summary over a size, [`MOST_STEP_SUMMARY_BYTES`] on
 /// GitHub Actions, and then shows none of it. So the summary is never
 /// longer than its limit, in bytes of UTF-8: it keeps the head and as many
 /// sections as fit, in their order, and ends with a line that says how many
@@ -135,13 +136,13 @@ pub struct Summary<'a, S> {
 }
 
 impl<'a, S: AsRef<str>> Summary<'a, S> {
-    /// `head`, then `sections`, within [`STEP_SUMMARY`].
+    /// `head`, then `sections`, within [`MOST_STEP_SUMMARY_BYTES`].
     #[must_use]
     pub const fn new(head: &'a str, sections: &'a [S]) -> Self {
         Self {
             head,
             sections,
-            within: STEP_SUMMARY,
+            within: MOST_STEP_SUMMARY_BYTES,
         }
     }
 
@@ -230,7 +231,7 @@ mod tests {
             inert(forged),
             "&#35; heading &lt;img src=x onerror=alert(1)&gt; &#91;link&#93;(https&#58;//evil.example) \
              &#33;&#91;i&#93;(x) &#42;em&#42; &#95;em&#95; &#126;&#126;s&#126;&#126; &#96;code&#96; \
-             &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92; &amp;amp; www&#46;evil.example"
+             &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92;&#92; &amp;amp; www&#46;evil.example"
         );
     }
 
@@ -328,11 +329,11 @@ mod tests {
 
     #[test]
     fn the_limit_of_a_step_summary_is_a_mebibyte() {
-        assert_eq!(STEP_SUMMARY, 1024 * 1024);
+        assert_eq!(MOST_STEP_SUMMARY_BYTES, 1024 * 1024);
         let long = "x".repeat(100_000);
         let sections = vec![long; 20];
         let written = Summary::new("", &sections).written(counted);
-        assert!(written.len() <= STEP_SUMMARY);
+        assert!(written.len() <= MOST_STEP_SUMMARY_BYTES);
         assert!(written.ends_with("\nLeft out to fit in 1048576 bytes: 10 of 20 sections.\n"));
     }
 

@@ -8,11 +8,11 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 
 use super::held;
-use super::refusal::{Refusal as _, kinds, refusal};
 use super::security::pairs;
 use crate::entries::invalid_argument_exception;
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Refusal as _, kinds, refusal};
 use crate::thrown::{made_by_factories, thrown_by_factories};
 
 kinds!(

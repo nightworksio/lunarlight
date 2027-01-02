@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "call/discord/standing-with-no-token",
+  "input": {
+    "call": "standing",
+    "target": {
+      "vendor": "discord",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "unplaced": true
+    },
+    "account": "80351110224678912",
+    "guild": "1566180000000000001"
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

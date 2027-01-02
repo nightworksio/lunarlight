@@ -3,7 +3,7 @@
 YAML a stranger wrote, read within bounds into the values the core schema of
 YAML 1.2 says it holds, as the Rust crate `lunarlight-yaml` reads it: the same
 values, at the same bytes, and the same refusals by the same names. It needs
-`@nightworksio/lunarlight-bytes` and nothing of Node's: it runs in a Worker as
+`@nightworksio/lunarlight-shared` and nothing of Node's: it runs in a Worker as
 it does in Node.
 
 ```ts
@@ -61,7 +61,7 @@ try {
 - A `YamlError` names its reason, `kind`, by the word every language uses:
   `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`,
   `duplicate_key`, `alias` or `overflow`, and `too_large`, `too_deep`,
-  `too_many` or `too_long` with the `limit` passed. It says the byte and the
+  `too_many` or `too_long` with the `most` passed. It says the byte and the
   line, and never quotes the text.
 
 The syntax is read by a scanner and a parser written after those of
@@ -75,24 +75,31 @@ collection holds are private fields, which neither an inspector nor
 
 ## A value set in a file someone else owns
 
+A `Yaml` is a file read once, with `Yaml.read`, and edited an edit at a
+time. It keeps its document between edits, so an edit reads only the text
+it writes; `text` is the file as it is, `original` as it was read, and
+`get` finds a value of it by a path.
+
 `set` writes a scalar at a path with every other byte of the text as it
 was, comments and blank lines among them, and `put` adds the keys on the
 way that a block mapping does not have, each in a line of its own after the
 mapping's last member, at the column of its keys and with the text's own
-line end.
+line end. A file that holds no document takes a key `put` into it, and
+refuses every other edit as `empty`.
 
 ```ts
-import { put, set } from '@nightworksio/lunarlight-yaml';
+import { Yaml } from '@nightworksio/lunarlight-yaml';
 
-let text = '# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n';
-text = set(text, ['service', 'url'], 'http://b:80');
-// '# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n'
-text = put(text, ['service', 'port'], 80n);
-// '…  url: http://b:80 # inside\n  port: 80\n'
+const file = Yaml.read('# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n');
+file.set(['service', 'url'], 'http://b:80');
+// file.text: '# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n'
+file.put(['service', 'port'], 80n);
+// file.text: '…  url: http://b:80 # inside\n  port: 80\n'
+file.get(['service', 'port'])?.asInteger(); // 80n
 ```
 
 A step names a key, or an item of a sequence by its index in decimal
-digits. A value is `null`, a boolean, a `bigint` or a string; a string keeps
+digits. A scalar is `null`, a boolean, a `bigint` or a string; a string keeps
 the quotes the old value had where they hold it, and is quoted wherever the
 core schema would take it for anything else. A value that already says the
 same is left as it is.
@@ -105,29 +112,52 @@ A string set over a block, `|` or `>` and its lines, is a block of the same
 mark at the same column, its chomping indicator saying how the string ends.
 Where no block can hold it there, it is quoted.
 
+An array is written as a sequence, and a `Map` or a plain object as a
+mapping, of values as deep as they go. In a block each item and each key is
+a line, indented as the text indents its own, and the comment beside the
+value written over stays beside its key; in brackets they are written in
+some of their own. A sequence or a mapping that is there is not written over.
+
+`putAt` puts a key before the member at an index, above its comments, and a
+key put under a null, as `a:` with nothing after it is, makes it a mapping.
+
+```ts
+import { Options, Tagged, Yaml } from '@nightworksio/lunarlight-yaml';
+
+const app = Yaml.read('name: web\nkeys: none # for now\n', new Options({ tags: true }));
+app.set(['keys'], ['a', { id: 'b', token: new Tagged('!secret', 'b_token') }]);
+// app.text: 'name: web\nkeys: # for now\n  - a\n  - id: b\n    token: !secret b_token\n'
+app.putAt(['image'], 1, 'nginx'); // app.text: 'name: web\nimage: nginx\nkeys: …'
+```
+
+A `Tagged` is a text with its tag, written where the options take tags.
+
 A path that names no value is `no_path`, one that steps into a scalar
 `mismatch`, one that names a collection `not_scalar`, one that reaches its
-value through an alias or an anchor `shared`, and a key that would go into a
-flow mapping `flow`.
+value through an alias or an anchor `shared`, a key that would go into a
+flow mapping `flow`, and a key added that would be written in more than 1024
+characters, which a reader takes for no key on its line, `long_key`.
 
 ## An item of a sequence added or taken out
 
 `push` adds an item after a sequence's last, `insertAt` adds one at an
 index, and `removeAt` takes one out, in a block or in brackets. A comment
-above an item stays above it, and `[]` is left where the last item goes.
+above an item stays above it, and `[]` is left where the last item goes. An
+item added where a null is makes it a sequence.
 
 ```ts
-import { push, removeAt } from '@nightworksio/lunarlight-yaml';
+import { Yaml } from '@nightworksio/lunarlight-yaml';
 
-const hosts = 'hosts:\n  - a # the first\n  # Kept.\n  - b\n';
-push(hosts, ['hosts'], 'c'); // '…  # Kept.\n  - b\n  - c\n'
-removeAt(hosts, ['hosts'], 0); // 'hosts:\n  # Kept.\n  - b\n'
+const hosts = Yaml.read('hosts:\n  - a # the first\n  # Kept.\n  - b\n');
+hosts.push(['hosts'], 'c'); // hosts.text: '…  # Kept.\n  - b\n  - c\n'
+hosts.removeAt(['hosts'], 0); // hosts.text: 'hosts:\n  # Kept.\n  - b\n  - c\n'
 ```
 
-The text is read again before it is handed back. One that would change any
-other value, as where a comment left behind would be read as a line of the
-block above it, is refused as `layout`, and nothing is guessed. An item with
-an anchor in it is `shared`.
+The text an edit writes is read again, and held to the old one event for
+event, before the file takes it. One that would change any other value, as
+where a comment left behind would be read as a line of the block above it,
+is refused as `layout`, and nothing is guessed; a refused edit leaves the
+file as it was. An item with an anchor in it is `shared`.
 
 ## Lunarlight
 

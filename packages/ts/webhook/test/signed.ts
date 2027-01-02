@@ -108,6 +108,16 @@ async function signedAgain(input: Fields): Promise<[SignedHeaders, unknown][]> {
     return again;
 }
 
+/** `answer` with no key named in what it accepts. */
+function keyless(answer: unknown): unknown {
+    const ok = (answer as { readonly ok?: unknown }).ok;
+    if (typeof ok !== 'object' || ok === null) {
+        return answer;
+    }
+    const rest = Object.entries(ok).filter(([name]) => name !== 'key');
+    return { ...(answer as object), ok: Object.fromEntries(rest) };
+}
+
 /** What went wrong in signing every signed delivery of `vectors` again, as sentences. */
 export async function signingFailures(vectors: readonly Vector[]): Promise<string[]> {
     const failed: string[] = [];
@@ -138,7 +148,9 @@ export async function signingFailures(vectors: readonly Vector[]): Promise<strin
             } catch (error) {
                 answered = { error: String(error) };
             }
-            if (sorted(answered) !== sorted(expect)) {
+            // The keys it is signed again with are this test's own, so the key that held is not
+            // the vector's to say.
+            if (sorted(keyless(answered)) !== sorted(keyless(expect))) {
                 failed.push(`${path}: signed again, it answered ${JSON.stringify(answered)}`);
             }
             signed.add(name);

@@ -2,8 +2,8 @@
 //!
 //! # The shapes
 //!
-//! A language is `rust`, `typescript`, `php` or `python`; a place `type`,
-//! `function`, `variable` or `member`; a casing `camel`, `kebab`,
+//! A language is `rust`, `typescript`, `php`, `python`, `go`, `java` or
+//! `swift`; a place `type`, `function`, `variable` or `member`; a casing `camel`, `kebab`,
 //! `pascal`, `screaming_snake` or `snake`. Every answer is `ok` but a
 //! generator's, which alone refuses an input. The words of a name and the
 //! name in each casing are answered under `vectors/named/`.
@@ -54,32 +54,60 @@
 //!   `blank`, `indent` or `dedent`, with `null`. `expect` is
 //!   `{ "ok": { "text" } }`, what was written.
 //! - `generate/<language>/…`: `input` is `{ "language", "documents" }`,
-//!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes` and
-//!   `live_markdown`. `documents`
+//!   with `entry`, `root`, `namespace`, `numbered`, `open`, `shapes`,
+//!   `shapes_with_secrets`, `live_markdown`, `secret`, `defaults`, `single_option` and
+//!   `fields_in_place`. `documents`
 //!   is a list of `[name, text]` pairs, the schema's documents as
 //!   `lunarlight-schema`'s vectors give them, read from `entry`, or from the
 //!   first where it is left out; `root` and `namespace` are the generator's,
 //!   its own where they are left out. `numbered` has it number a name taken
 //!   twice, `open` write open types, and `shapes` write PHP as phpstan's types
-//!   of arrays, and `live_markdown` write each description as the Markdown
-//!   it is, each `false` where it is left out. `expect`
+//!   of arrays and Python as `TypedDict`s, `shapes_with_secrets` write
+//!   Python's also where one holds a secret, `live_markdown` write each
+//!   description as the Markdown it is, `defaults` write a field as what its
+//!   schema's `default` says, and `single_option` and `fields_in_place` are
+//!   Rust's, each `false` where it is left out. `secret` is the keyword that
+//!   marks a secret, none where it is left out. `expect`
 //!   is `{ "ok": { "files": [...] } }`, each file `{ "path", "text" }`, in
 //!   the order of their paths, each read back by its language's grammar, and
 //!   each doc comment of Rust read as Markdown, which finds no block of code
 //!   in one, or
-//!   `{ "error": "collided" }` where two names are written alike.
+//!   `{ "error": "collided" }` where two names are written alike, and
+//!   `{ "error": "shown" }` where a shape would print a secret, and
+//!   `{ "error": "unwritten" }` where no types are written in the language.
 //!   `collisions` (`false` where it is left out) asks for each of those in
 //!   its place, as `{ "ok": { "collisions": [...] } }`: `{ "name",
 //!   "within", "first", "second" }`, `within` and `first` null where there
 //!   is none.
+//! - `objects/…`: `input` is `{ "language", "documents", "name" }`, with
+//!   `entry` and `secret`, as a generator's. `expect` is `{ "ok": { "objects": [...] } }`,
+//!   the name the language writes each object a value of the type `name` is
+//!   one of by, or `null` where a value of it may be something else.
+//! - `names/…`: `input` is `{ "language", "documents" }`, with `entry`.
+//!   `expect` is `{ "ok": { "names": [...] } }`, a `[name, written]` pair for
+//!   each type of the model, in the order of their names' bytes: its name in
+//!   the model and the name the language writes it by.
+//! - `opened/…`: `input` is `{ "documents" }`, with `entry` and `secret`.
+//!   `expect` is
+//!   `{ "ok": { "open": [...], "known": [...] } }`: the place of each closed
+//!   set of strings that is opened and so holds any string, and `{ "at",
+//!   "known" }` for each union that is opened, with what it tells its values
+//!   apart by. A place is a list of texts: `["type", name]` for a named type
+//!   and `["entry"]` for the document's own, then, part by part, `"field"`
+//!   and its name, `"rest"` for the type of the members beside a struct's
+//!   fields, `"variant"` and its tag's value, `"option"` and its place from
+//!   0, `"item"` for a list's, `"element"` and its place from 0 for a
+//!   tuple's, `"value"` for a map's and `"inner"` for what may be null. A
+//!   type written in place, and a named type's own, is at the place of what
+//!   holds it. Each is listed in that order, a part before what it holds.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_codegen::{
-        Casing, Collided, File, Generator, Indent, Language, Place, Quote, Scope, Style, Unkept,
-        Unnamed, Writer, inert, property, span,
+        Casing, Collided, File, GenerateError, Generator, Indent, Language, Objects, Opened, Place,
+        Quote, Scope, ScopeError, Style, Writer, inert, names, property, span,
     };
-    use lunarlight_schema::{Limits, Schema};
+    use lunarlight_schema::{Limits, Model, Rest, Schema, Shape, Struct, Type};
     use lunarlight_testkit::vectors::Vector;
     use markdown::mdast::Node;
     use markdown::{ParseOptions, to_mdast};
@@ -201,7 +229,48 @@ mod runner {
         #[serde(default)]
         shapes: Option<bool>,
         #[serde(default)]
+        shapes_with_secrets: Option<bool>,
+        #[serde(default)]
         live_markdown: Option<bool>,
+        #[serde(default)]
+        secret: Option<String>,
+        #[serde(default)]
+        defaults: Option<bool>,
+        #[serde(default)]
+        single_option: Option<bool>,
+        #[serde(default)]
+        fields_in_place: Option<bool>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ObjectsOf {
+        language: String,
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+        name: String,
+        #[serde(default)]
+        secret: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Names {
+        language: String,
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Modelled {
+        documents: Vec<(String, String)>,
+        #[serde(default)]
+        entry: Option<String>,
+        #[serde(default)]
+        secret: Option<String>,
     }
 
     fn language(name: &str) -> Language {
@@ -372,7 +441,7 @@ mod runner {
         json!({ "answers": answers })
     }
 
-    fn refused(unnamed: &Unnamed) -> Json {
+    fn refused(unnamed: &ScopeError) -> Json {
         json!({ "unnamed": {
             "kind": unnamed.kind(),
             "name": unnamed.name(),
@@ -383,20 +452,123 @@ mod runner {
         } })
     }
 
-    fn generated(input: Json) -> Json {
-        let input: Generated = serde_json::from_value(input).unwrap();
-        let documents: Vec<(&str, &str)> = input
-            .documents
+    /// The model of the schema `documents` hold, read from the one `entry`
+    /// names, or from the first.
+    fn modelled(
+        documents: &[(String, String)],
+        entry: Option<&str>,
+        secret: Option<&str>,
+    ) -> Model {
+        let documents: Vec<(&str, &str)> = documents
             .iter()
             .map(|(name, text)| (name.as_str(), text.as_str()))
             .collect();
-        let entry = input
-            .entry
-            .as_deref()
-            .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        let model = Schema::read_all(entry, &documents, &Limits::new())
-            .and_then(|schema| schema.model())
-            .unwrap();
+        let entry = entry.unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
+        let limits = Limits::new();
+        let read = match secret {
+            Some(secret) => Schema::read_marking(entry, &documents, limits, secret),
+            None => Schema::read_all(entry, &documents, limits),
+        };
+        read.and_then(|schema| schema.model()).unwrap()
+    }
+
+    /// The parts of a model that are opened, each by its place, as the head
+    /// of this file places them.
+    struct Found<'a, 'm> {
+        opened: &'a Opened<'m>,
+        open: Vec<Vec<String>>,
+        known: Vec<Json>,
+    }
+
+    /// `at` and then `more`.
+    fn within(at: &[String], more: &[&str]) -> Vec<String> {
+        let more = more.iter().map(|part| (*part).to_owned());
+        at.iter().cloned().chain(more).collect()
+    }
+
+    impl Found<'_, '_> {
+        fn shape(&mut self, shape: &Shape, at: &[String]) {
+            if let Some(known) = self.opened.known(shape) {
+                self.known.push(json!({ "at": at, "known": known }));
+            }
+            match shape {
+                Shape::Struct(fields) => self.fields(fields, at),
+                Shape::Tagged(tagged) => {
+                    for variant in &tagged.variants {
+                        self.fields(&variant.fields, &within(at, &["variant", &variant.value]));
+                    }
+                }
+                Shape::Untagged(options) => {
+                    for (place, option) in options.iter().enumerate() {
+                        self.ty(option, &within(at, &["option", &place.to_string()]));
+                    }
+                }
+                Shape::Alias(ty) => self.ty(ty, at),
+                other => panic!("{other:?} is no shape the vectors know"),
+            }
+        }
+
+        fn fields(&mut self, fields: &Struct, at: &[String]) {
+            for field in &fields.fields {
+                self.ty(&field.ty, &within(at, &["field", &field.name]));
+            }
+            if let Rest::Typed(ty) = &fields.rest {
+                self.ty(ty, &within(at, &["rest"]));
+            }
+        }
+
+        fn ty(&mut self, ty: &Type, at: &[String]) {
+            match ty {
+                Type::Enum(_) => {
+                    if self.opened.holds_any(ty) {
+                        self.open.push(at.to_vec());
+                    }
+                }
+                Type::List(item) => self.ty(item, &within(at, &["item"])),
+                Type::Tuple(items) => {
+                    for (place, item) in items.iter().enumerate() {
+                        self.ty(item, &within(at, &["element", &place.to_string()]));
+                    }
+                }
+                Type::Map(value) => self.ty(value, &within(at, &["value"])),
+                Type::Nullable(inner) => self.ty(inner, &within(at, &["inner"])),
+                // Where it is in the schema is where what it marks is.
+                Type::Secret(inner) => self.ty(inner, at),
+                Type::Inline(shape) => self.shape(shape, at),
+                // Nothing else holds a closed set of strings or a union.
+                _ => {}
+            }
+        }
+    }
+
+    fn opened(input: Json) -> Json {
+        let input: Modelled = serde_json::from_value(input).unwrap();
+        let model = modelled(
+            &input.documents,
+            input.entry.as_deref(),
+            input.secret.as_deref(),
+        );
+        let opened = Opened::of(&model);
+        let mut found = Found {
+            opened: &opened,
+            open: Vec::new(),
+            known: Vec::new(),
+        };
+        for definition in model.definitions() {
+            let at = ["type".to_owned(), definition.name.clone()];
+            found.shape(&definition.shape, &at);
+        }
+        found.ty(model.entry(), &["entry".to_owned()]);
+        json!({ "open": found.open, "known": found.known })
+    }
+
+    fn generated(input: Json) -> Json {
+        let input: Generated = serde_json::from_value(input).unwrap();
+        let model = modelled(
+            &input.documents,
+            input.entry.as_deref(),
+            input.secret.as_deref(),
+        );
         let mut generator = Generator::new(language(&input.language));
         if let Some(root) = &input.root {
             generator = generator.root(root);
@@ -413,16 +585,28 @@ mod runner {
         if input.shapes == Some(true) {
             generator = generator.shapes();
         }
+        if input.shapes_with_secrets == Some(true) {
+            generator = generator.shapes_with_secrets();
+        }
         if input.live_markdown == Some(true) {
             generator = generator.live_markdown();
         }
+        if input.defaults == Some(true) {
+            generator = generator.defaults();
+        }
+        if input.single_option == Some(true) {
+            generator = generator.single_option();
+        }
+        if input.fields_in_place == Some(true) {
+            generator = generator.fields_in_place();
+        }
         let kept = match generator.kept(&model, grammar(generator.language())) {
             Ok(kept) => kept,
-            Err(Unkept::Collided(collided)) if input.collisions == Some(true) => {
+            Err(GenerateError::Collided(collided)) if input.collisions == Some(true) => {
                 return told(&collided);
             }
-            Err(Unkept::Collided(collided)) => return json!({ "error": collided.kind() }),
-            Err(unread) => panic!("{unread}"),
+            Err(GenerateError::Unread(unread)) => panic!("{unread}"),
+            Err(refused) => return json!({ "error": refused.kind() }),
         };
         if generator.language() == Language::Rust {
             kept.iter().for_each(unblocked);
@@ -567,6 +751,22 @@ mod runner {
             Some("scope") => scoped(input),
             Some("writer") => written(input),
             Some("generate") => return generated(input),
+            Some("objects") => {
+                let input: ObjectsOf = serde_json::from_value(input).unwrap();
+                let model = modelled(
+                    &input.documents,
+                    input.entry.as_deref(),
+                    input.secret.as_deref(),
+                );
+                json!({ "objects": Objects::new(&model, language(&input.language)).named(&input.name) })
+            }
+            Some("names") => {
+                let input: Names = serde_json::from_value(input).unwrap();
+                let model = modelled(&input.documents, input.entry.as_deref(), None);
+                let written = names(&model, language(&input.language));
+                json!({ "names": written.into_iter().collect::<Vec<(String, String)>>() })
+            }
+            Some("opened") => opened(input),
             _ => panic!("{case}: no such kind of case"),
         };
         json!({ "ok": answer })

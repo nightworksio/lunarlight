@@ -9,7 +9,10 @@ fn an_object_keeps_the_order_its_members_are_given_in() {
         ("a", None),
         (
             "m",
-            Some(New::Array(vec![New::String("x"), New::Number("1")])),
+            Some(New::Array(vec![
+                New::String("x"),
+                New::number("1").unwrap(),
+            ])),
         ),
         ("s", Some(New::strings(&listed))),
         ("b", Some(New::strings::<String>(&[]))),

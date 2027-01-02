@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     JwtClaims,
     type PrivateKey,
@@ -196,7 +196,7 @@ export class Installation {
     readonly #permissions: readonly (readonly [string, string])[];
     readonly #suspended: Moment | undefined;
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     constructor(found: Members) {
         this.#id = number(found, 'id');
         this.#app = maybeNumber(found, 'app_id');

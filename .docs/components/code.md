@@ -57,8 +57,9 @@ let comments = [
     Comment { text: " lint-enable c", first: 4, last: 4, trailing: false },
 ];
 let reaches = resolve("lint", comments, 6);
-assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1 });
-assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3 });
+assert_eq!(reaches[0].covers, Covers::Lines { first: 1, last: 1, rules: vec![] });
+let rules = vec![("b".to_owned(), None)];
+assert_eq!(reaches[1].covers, Covers::Unclosed { first: 3, rules });
 assert_eq!(reaches[2].covers, Covers::Nothing(Nothing::Unmatched));
 ```
 
@@ -158,7 +159,7 @@ an answer for two that cannot be told apart:
 <!-- from: crates/lunarlight-version/src/lib.rs -->
 
 ```rust
-use lunarlight_version::{BuildForm, Limits, Scheme, Standing, Step, Version};
+use lunarlight_version::{Limits, Scheme, Standing, Step, TagForm, Version};
 
 let read = |scheme, text| Version::read(scheme, text, &Limits::default());
 let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
@@ -171,8 +172,8 @@ let built = read(Scheme::Tag, "4.0.15-ls123")?;
 assert_eq!(rebuilt.against(&built), Standing::Untellable);
 assert_eq!(rebuilt.step(&built), Step::Build);
 
-let form = BuildForm::new("ls{build}").unwrap();
-assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
+let form = TagForm::new("{version}-ls{build}").unwrap();
+assert_eq!(rebuilt.against_by(&built, &form), Standing::Later);
 ```
 
 It also reads the bump a dependency bot's title proposes. See the
@@ -185,7 +186,7 @@ The quality baseline of a project that builds on Lunarlight, as one
 command, each tier the kit's reusable workflow of the same name:
 
 ```text
-lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [<option>...]
+lunarlight-check <tier> [--manifest <file>] [--sarif <file>] [--code-quality <file>] [--timeout <seconds>] [--language <language>] [<option>...]
 ```
 
 The tiers are `smoke`, `test`, `coverage`, `mutants`, `fuzz`,

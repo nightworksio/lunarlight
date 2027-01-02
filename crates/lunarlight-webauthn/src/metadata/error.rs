@@ -152,20 +152,16 @@ lunarlight_http::answers!(MetadataError.answer where
 impl MetadataError {
     /// The reason, then what the service answered or the rule the chain broke.
     fn message(&self) -> Message<'static> {
-        let mut said = self.kind.message();
         if let Some(error) = self.answer.unanswered_by() {
-            said = messages::because_unanswered(&said, &error.to_string()).into_owned();
+            return lunarlight_said::joined::because_words(&self.kind, &error.to_string())
+                .into_owned();
         }
-        if let Some(most) = self.answer.most() {
-            said = messages::part_limit(&said, most).into_owned();
+        match &self.chain {
+            Some(chain) => {
+                lunarlight_said::joined::because_withheld(&self.kind, chain).into_owned()
+            }
+            None => self.answer.around(&self.kind),
         }
-        if let Some(status) = self.answer.status() {
-            said = messages::part_status(&said, status).into_owned();
-        }
-        if let Some(chain) = self.chain {
-            said = messages::because(&said, &chain).into_owned();
-        }
-        said
     }
 }
 

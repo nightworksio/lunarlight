@@ -62,6 +62,14 @@
 //! same in each: [`Whole::grouped`] with a comma between each three digits,
 //! and the `Display` of [`List`], [`Lasting`] and [`ByteSize`].
 //!
+//! # What several crates say alike
+//!
+//! A sentence many crates say is said by this crate's own catalog, once, so
+//! that it is put into each language one way whichever crate said it:
+//! [`joined`] joins what a crate said to why, or to where; [`refused`] holds
+//! the refusals every reader of a text gives; [`explained`] what a problem
+//! says of them. [`MESSAGES`] is the catalog, for an application to add.
+//!
 //! The crate names nothing. The TypeScript package answers the same cases,
 //! in `vectors/said/`.
 
@@ -70,10 +78,19 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+// The code written from the catalog names this crate as every crate's does.
+extern crate self as lunarlight_said;
+
 mod argument;
+pub mod explained;
 mod fields;
+pub mod joined;
 mod json;
 mod message;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
+pub mod refused;
 mod said;
 mod sentence;
 
@@ -84,3 +101,12 @@ pub use fields::Field;
 pub use message::{Message, Says};
 pub use said::{Given, Marking, Said};
 pub use sentence::{Open, Sentence};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts what
+/// several crates say alike into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

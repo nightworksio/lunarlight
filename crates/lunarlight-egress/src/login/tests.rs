@@ -2,7 +2,7 @@ use lunarlight_encoding::encode_base64;
 use lunarlight_said::Says as _;
 
 use super::*;
-use crate::{Refused, Tunnel, Tunnels};
+use crate::{Tunnel, TunnelError, Tunnels};
 
 fn secret(text: &str) -> Secret<String> {
     Secret::new(text.to_owned())
@@ -19,7 +19,7 @@ fn basic(pair: &[u8]) -> String {
 
 /// What HTTPS's tunnels for `logins` make of a request with each of
 /// `credentials` in a `Proxy-Authorization` of its own.
-fn read(logins: Vec<Login>, credentials: &[&str]) -> Result<Option<Tunnel>, Refused> {
+fn read(logins: Vec<Login>, credentials: &[&str]) -> Result<Option<Tunnel>, TunnelError> {
     let sent: String = credentials
         .iter()
         .map(|value| format!("Proxy-Authorization: {value}\r\n"))
@@ -34,7 +34,7 @@ fn let_in(credentials: &[&str]) -> bool {
     let logins = vec![login("mail", "hunter:2"), login("Zoë", "wachtwoord €")];
     match read(logins, credentials) {
         Ok(Some(_)) => true,
-        Err(Refused::Login) => false,
+        Err(TunnelError::Login) => false,
         other => panic!("{other:?}"),
     }
 }
@@ -126,15 +126,19 @@ fn an_origin_s_credential_is_no_login() {
         basic(b"mail:hunter2")
     );
     let tunnels = Tunnels::https(Admits::Logins(vec![login("mail", "hunter2")]));
-    assert_eq!(tunnels.read(head.as_bytes()), Err(Refused::Login));
+    assert_eq!(tunnels.read(head.as_bytes()), Err(TunnelError::Login));
 }
 
 #[test]
 fn a_list_of_no_login_lets_nobody_in() {
-    assert_eq!(read(Vec::new(), &[]), Err(Refused::Login));
+    assert_eq!(read(Vec::new(), &[]), Err(TunnelError::Login));
     for pair in [":", "mail:hunter2"] {
         let sent = basic(pair.as_bytes());
-        assert_eq!(read(Vec::new(), &[&sent]), Err(Refused::Login), "{pair}");
+        assert_eq!(
+            read(Vec::new(), &[&sent]),
+            Err(TunnelError::Login),
+            "{pair}"
+        );
     }
 }
 
@@ -178,36 +182,36 @@ fn what_no_client_could_send_and_what_was_left_empty_is_no_login() {
         (
             "",
             "s3cret",
-            NotALogin::NoUser,
+            LoginError::NoUser,
             "no_user",
             "its user is empty",
         ),
-        ("", "", NotALogin::NoUser, "no_user", "its user is empty"),
+        ("", "", LoginError::NoUser, "no_user", "its user is empty"),
         (
             "mail",
             "",
-            NotALogin::NoPassword,
+            LoginError::NoPassword,
             "no_password",
             "its password is empty",
         ),
         (
             "ma:il",
             "s3cret",
-            NotALogin::Colon,
+            LoginError::Colon,
             "colon",
             "its user holds a colon, which ends a user",
         ),
         (
             "ma\til",
             "s3cret",
-            NotALogin::Control,
+            LoginError::Control,
             "control",
             "its user or its password holds a control character",
         ),
         (
             "mail",
             "s3cret\n",
-            NotALogin::Control,
+            LoginError::Control,
             "control",
             "its user or its password holds a control character",
         ),

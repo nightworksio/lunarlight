@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "task/every-hour-of-the-machine-s",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "every": 3600
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo>\n    <Source>Written by acme; sha256 6d7e5ee96dc71954628997d16633f819c1eb0abd56626cd1bb6d16cf7b9900bc</Source>\n    <Description>nl.acme.agent</Description>\n  </RegistrationInfo>\n  <Triggers>\n    <TimeTrigger>\n      <Enabled>true</Enabled>\n      <StartBoundary>2000-01-01T00:00:00</StartBoundary>\n      <Repetition>\n        <Interval>PT3600S</Interval>\n      </Repetition>\n    </TimeTrigger>\n  </Triggers>\n  <Principals>\n    <Principal id=\"Author\">\n      <UserId>S-1-5-18</UserId>\n      <RunLevel>LeastPrivilege</RunLevel>\n    </Principal>\n  </Principals>\n  <Settings>\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n  </Settings>\n  <Actions Context=\"Author\">\n    <Exec>\n      <Command>C:\\Program Files\\Acme\\agent.exe</Command>\n    </Exec>\n  </Actions>\n</Task>\n"
+  }
+}

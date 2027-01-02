@@ -10,19 +10,7 @@
 
 mod beside;
 mod code;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "ci",
-    feature = "codeowners",
-    feature = "config",
-    feature = "gateway",
-    feature = "ical",
-    feature = "mail",
-    feature = "oauth",
-    feature = "token",
-    feature = "toml",
-    feature = "webpush"
-))]
+#[cfg(problem_made)]
 pub(crate) mod made;
 mod raised;
 mod retry;
@@ -30,8 +18,12 @@ mod retry;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use beside::{Came, Remedy, State, Step};
 pub(crate) use code::Code;
+#[cfg(debug_assertions)]
+pub(crate) use code::unexplained;
 pub(crate) use raised::{Problem, Repeated};
 pub(crate) use retry::Retry;
 
@@ -53,6 +45,24 @@ pub trait Explain {
     fn explain(&self, code: &Code) -> Result<Problem, PhpException>;
 }
 
+/// What every refusal of the extension is, whichever component threw it:
+/// `kind()`, the name of what is wrong that every language shares, which
+/// one handler matches on for any of them. Each refusal holds the same
+/// thing as the property `$reason`, its own enum's case where it has one.
+/// No type of Rust implements it: each class's own `kind()` does, and the
+/// class names the interface where the build carries `problem`, which PHP
+/// registers before every class of the extension.
+#[php_interface]
+#[php(name = "Lunarlight\\Problem\\Refusal")]
+pub trait Refusal {
+    /// What is wrong, in `snake_case`, the same in every language.
+    fn kind(&self) -> String;
+}
+
+/// The name of what is wrong, as the interface asks for it, which names the
+/// trait in every build, as no type of Rust does.
+const _: fn(&(dyn Refusal + 'static)) -> String = <dyn Refusal>::kind;
+
 /// How the extension asks an error to explain itself. A build that carries
 /// no other component whose crate explains its errors still declares the
 /// interface, for an application's own, and this is where the trait is
@@ -60,27 +70,7 @@ pub trait Explain {
 const _: fn(&(dyn Explain + 'static), &Code) -> Result<Problem, PhpException> =
     <dyn Explain>::explain;
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "sse",
-    feature = "statement",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(problem_explained)]
 /// `error` explained as its crate explains it, under `code`: what the
 /// error of a component whose crate explains its errors answers when PHP
 /// asks it to explain itself.
@@ -107,34 +97,25 @@ pub enum Severity {
     Critical,
 }
 
-impl Severity {
-    /// The crate's severity this case is.
-    pub(crate) const fn read(self) -> lunarlight_problem::Severity {
-        match self {
-            Self::Advisory => lunarlight_problem::Severity::Advisory,
-            Self::Warning => lunarlight_problem::Severity::Warning,
-            Self::Error => lunarlight_problem::Severity::Error,
-            Self::Critical => lunarlight_problem::Severity::Critical,
-        }
-    }
-
-    /// The case the crate's severity is, by its word.
-    pub(crate) fn of(severity: lunarlight_problem::Severity) -> Self {
-        Self::try_from(severity.as_str()).unwrap_or(Self::Error)
-    }
-}
+crate::mirrored::mirrored!(
+    Severity,
+    lunarlight_problem::Severity,
+    read and of,
+    [Advisory, Warning, Error, Critical]
+);
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .interface::<PhpInterfaceExplain>()
+        .interface::<PhpInterfaceRefusal>()
         .enumeration::<Severity>()
         .enumeration::<State>()
         .enumeration::<Came>()
-        .class::<Code>()
-        .class::<Remedy>()
-        .class::<Step>()
-        .class::<Problem>()
-        .class::<Repeated>()
-        .class::<Retry>()
+        .identity_class::<Code>()
+        .identity_class::<Remedy>()
+        .identity_class::<Step>()
+        .identity_class::<Problem>()
+        .identity_class::<Repeated>()
+        .identity_class::<Retry>()
 }

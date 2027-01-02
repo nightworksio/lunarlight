@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::layout::{Row, Table};
+use crate::layout::{Role, Row, Table};
+use crate::shape::crates;
 use crate::shape::tests::{Scratch, said};
 use crate::workspace::Dependency;
 
@@ -11,6 +12,9 @@ const ROWS: &[Row<u8>] = &[
     Row::new("upper", 2, Role::Core),
     Row::new("testkit", 2, Role::Core),
     Row::new("host", 2, Role::Host),
+    Row::new("tooling", 2, Role::Tooling),
+    Row::new("backend", 2, Role::Backend { of: "upper" }),
+    Row::new("adapter", 2, Role::Adapter { of: "upper" }),
 ];
 
 const TABLE: Table<u8> = Table {
@@ -28,6 +32,7 @@ const TABLE: Table<u8> = Table {
     optional_only: &[],
     unpublished: false,
     crate_only: &[],
+    passed_over: &[],
 };
 
 /// A public error of a crate, which answers its kind.
@@ -36,6 +41,12 @@ const ERROR: &str = "pub struct Refused;\nimpl std::error::Error for Refused {}\
 /// A crate's manifest, with its `[features]` written as `features`.
 fn manifest(name: &str, features: &str) -> String {
     format!("[package]\nname = \"{name}\"\n\n[features]\n{features}")
+}
+
+/// What the rule finds in `workspace`, its crates read first.
+fn explained(workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
+    let table = TABLE.ranked();
+    findings(workspace, &crates(&table, workspace)?, table.prefix)
 }
 
 /// What the rule finds in `packages`, each written into `scratch` first
@@ -66,7 +77,7 @@ fn found(scratch: &Scratch, packages: &[(Package, &str)]) -> Vec<String> {
             .map(|(package, _)| package.clone())
             .collect(),
     );
-    said(findings(&TABLE.ranked(), &workspace))
+    said(explained(&workspace))
 }
 
 /// `package` with the features `features`, each with what it turns on.
@@ -273,6 +284,35 @@ fn the_problem_crate_names_a_lower_crate_always_or_by_its_feature_alone() {
 }
 
 #[test]
+fn a_backend_s_and_an_adapter_s_error_is_explained_as_a_core_crate_s_is() {
+    let scratch = Scratch::new("explained-backend");
+    for name in ["backend", "adapter"] {
+        let package = with_features(scratch.package(name), &[("problem", &["dep:problem"])]);
+        assert_eq!(
+            found(
+                &scratch,
+                &[(scratch.package("problem"), ""), (package, ERROR)]
+            ),
+            [format!(
+                "crates/{name}/src/lib.rs:1: `Refused` is a public error that does not convert into a problem; implement `Explain` for it in this crate, under its `problem` feature, so a caller that maps every error to a problem finds no hole"
+            )]
+        );
+    }
+}
+
+#[test]
+fn a_host_s_error_with_no_conversion_is_named_as_any_crate_s_is() {
+    let scratch = Scratch::new("explained-host");
+    let host = with_features(scratch.package("host"), &[("problem", &["dep:problem"])]);
+    assert_eq!(
+        found(&scratch, &[(scratch.package("problem"), ""), (host, ERROR)]),
+        [
+            "crates/host/src/lib.rs:1: `Refused` is a public error that does not convert into a problem; implement `Explain` for it in this crate, under its `problem` feature, so a caller that maps every error to a problem finds no hole"
+        ]
+    );
+}
+
+#[test]
 fn what_needs_no_conversion_is_passed_over() {
     let scratch = Scratch::new("explained-passed");
     let none = "pub struct Plain;\npub(crate) struct HiddenError;\nstruct PrivateError;\n";
@@ -282,7 +322,7 @@ fn what_needs_no_conversion_is_passed_over() {
             &[
                 (scratch.package("problem"), ERROR),
                 (scratch.package("testkit"), ERROR),
-                (scratch.package("host"), ERROR),
+                (scratch.package("tooling"), ERROR),
                 (scratch.package("upper"), none),
                 (scratch.package("unplaced"), ERROR),
             ]
@@ -295,7 +335,10 @@ fn what_needs_no_conversion_is_passed_over() {
         "with no crate of problems, nothing is explained into one"
     );
     let reasons: Vec<&str> = UNEXPLAINED.iter().map(|(name, _)| *name).collect();
-    assert_eq!(reasons, ["testkit", "problem"]);
+    assert_eq!(
+        reasons,
+        ["testkit", "problem", "bridge", "php", "check", "shots"]
+    );
     assert!(UNEXPLAINED.iter().all(|(_, why)| !why.is_empty()));
 }
 
@@ -306,13 +349,10 @@ fn a_manifest_that_cannot_be_read_is_an_error() {
     scratch.write("crates/upper/src/lib.rs", ERROR);
     scratch.write("crates/problem/src/lib.rs", "");
     let workspace = scratch.workspace(vec![scratch.package("problem"), upper]);
-    assert!(
-        findings(&TABLE.ranked(), &workspace).is_err(),
-        "no manifest"
-    );
+    assert!(explained(&workspace).is_err(), "no manifest");
     let workspace = scratch.workspace(vec![scratch.package("problem"), scratch.package("gone")]);
     assert!(
-        findings(&TABLE.ranked(), &workspace).is_ok(),
+        explained(&workspace).is_ok(),
         "an unplaced crate is not read"
     );
 }

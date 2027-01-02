@@ -2,7 +2,7 @@
 // what a mark blocks, and a Hangul syllable put together by arithmetic.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points } from '@nightworksio/lunarlight-shared';
 
 import { normalized } from '../src/normal.ts';
 import { Tables } from '../src/table.ts';
@@ -65,4 +65,12 @@ test('a mark out of its order and a pair that composes are not in NFC', () => {
     expect(normalized(tables, [0x71, 0x301, 0x323])).toBe(false);
     // Fewer characters once composed.
     expect(normalized(tables, [0x61, 0x301, 0x62])).toBe(false);
+});
+
+test('a label of any length is compared, past what one call takes as arguments', () => {
+    // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
+    const tables = Tables.get();
+    const long = Array.from({ length: 200_000 }, () => 0x61);
+    expect(normalized(tables, long)).toBe(true);
+    expect(normalized(tables, [...long, 0x75, 0x308])).toBe(false);
 });

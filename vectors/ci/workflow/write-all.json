@@ -10,7 +10,9 @@
       "triggers": [],
       "permissions": "write-all",
       "env": null,
-      "jobs": []
+      "defaults": null,
+      "jobs": [],
+      "images": []
     }
   }
 }

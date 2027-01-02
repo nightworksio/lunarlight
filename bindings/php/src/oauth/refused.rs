@@ -13,7 +13,7 @@ use crate::failure;
 use crate::problem::made::explained_if_made;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem};
-use crate::thrown::{Made, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, thrown_by_factories};
 
 /// Why an access token is not taken, by the name each has in every
 /// language. Each but the last is the token's own fault.
@@ -78,6 +78,10 @@ pub enum RefusedKind {
 /// `$fault` says; which kind it was is for the API's log. One that could
 /// not be checked has the `OAuthError` that says why before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\OAuth\\Refused")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -87,14 +91,14 @@ pub struct Refused {
     kind: RefusedKind,
     /// None where PHP made it with no constructor, which it never does of a
     /// final class of an extension.
-    refused: Option<lunarlight_oauth::Refused>,
+    refused: Option<lunarlight_oauth::AccessTokenError>,
 }
 
 #[php_impl]
 impl Refused {
     /// Why it is not taken.
     #[php(getter)]
-    pub fn get_kind(&self) -> RefusedKind {
+    pub fn get_reason(&self) -> RefusedKind {
         self.kind
     }
 
@@ -118,7 +122,7 @@ impl Refused {
         let unchecked = self
             .refused
             .as_ref()
-            .and_then(lunarlight_oauth::Refused::unchecked);
+            .and_then(lunarlight_oauth::AccessTokenError::unchecked);
         let unchecked = unchecked.cloned();
         unchecked
             .map(|error| OAuthError::object(error, None))
@@ -136,7 +140,7 @@ impl Refused {
     /// The crate's refusal, to be thrown, with `previous` before an
     /// `OAuthError` of a token that was not checked: what the sender threw.
     pub(super) fn thrown(
-        refused: lunarlight_oauth::Refused,
+        refused: lunarlight_oauth::AccessTokenError,
         previous: Option<Zval>,
     ) -> PhpException {
         Self::made(refused, previous).map_or_else(std::convert::identity, Made::thrown)
@@ -149,8 +153,8 @@ impl Refused {
     /// An `Error` where it holds none, which only an object PHP made with
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
-    pub(super) fn held(&self) -> Result<&lunarlight_oauth::Refused, PhpException> {
-        self.refused.as_ref().ok_or_else(unmade_object)
+    pub(super) fn held(&self) -> Result<&lunarlight_oauth::AccessTokenError, PhpException> {
+        held(self.refused.as_ref())
     }
 
     /// The crate's refusal as an exception: one that could not be checked
@@ -159,15 +163,13 @@ impl Refused {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a kind PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no refusal runs.
+    /// An `Error` that names a kind PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     fn made(
-        refused: lunarlight_oauth::Refused,
+        refused: lunarlight_oauth::AccessTokenError,
         previous: Option<Zval>,
     ) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refused.kind());
-        let kind = RefusedKind::try_from(refused.kind()).or(Err(unknown))?;
+        let kind = failure::cased(refused.kind())?;
         let unchecked = refused.unchecked().cloned();
         let before = unchecked
             .map(|error| OAuthError::object(error, previous))

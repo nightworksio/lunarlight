@@ -108,6 +108,32 @@ test('a finding that points at no file is put at the file named, on its first li
     expect(unplaced).toEqual([]);
 });
 
+test('a finding whose file is not written from the root is placed as one with none', () => {
+    const report = new Report('doctor');
+    for (const [id, file] of [
+        ['home', '/home/someone/app.toml'],
+        ['drive', 'C:\\work\\app.toml'],
+        ['up', 'config/../../app.toml'],
+        ['within', 'config\\app.toml'],
+    ] as const) {
+        report.push(id, id, Finding.fail('what', 'means', 'todo').at(Location.atLine(file, 3)));
+    }
+    const { placed, unplaced } = report.annotated();
+    expect(unplaced.map(({ id }) => id)).toEqual(['home', 'drive', 'up']);
+    expect(placed.map(({ path, line }) => [path, line])).toEqual([['config/app.toml', 3]]);
+    expect(report.codeQualityUnplaced()).toEqual(unplaced);
+    const put = report.annotated('doctor.toml').placed.map(({ path, line }) => [path, line]);
+    expect(put).toEqual([
+        ['doctor.toml', 1],
+        ['doctor.toml', 1],
+        ['doctor.toml', 1],
+        ['config/app.toml', 3],
+    ]);
+    expect(report.github().split('\n')[0]).toBe(
+        '::error title=doctor%3A home::what%0Ameans%0Atodo',
+    );
+});
+
 test('every check holds, is placed or is unplaced', () => {
     const report = specimen();
     for (const file of [undefined, 'doctor.toml']) {

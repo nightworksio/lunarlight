@@ -1,16 +1,19 @@
-# The workspace's clippy.toml, less two bans: `std::env::vars_os` and
-# `std::fs::read_to_string`. Reading the process's environment and the files
-# it names is what `EnvSecrets` is for, and `src/environment.rs` is the one
-# place in this crate that does either, each once. Clippy reads the nearest
-# clippy.toml and no other, so every other ban is repeated here and still
-# holds, in the tests as well: they read files kept under `fixtures/` and
-# write none.
+# The workspace's clippy.toml, less three bans: `std::env::vars_os`,
+# `std::fs::metadata` and `std::fs::read_to_string`. Reading the process's
+# environment and the files it names is what `EnvSecrets` is for, and
+# `src/environment.rs` is the one place in this crate that does any of them,
+# each once. A file's metadata tells a secret that is not in the secrets
+# directory from a directory that cannot be asked, which `Path::is_file`
+# answers alike. Clippy reads the nearest clippy.toml and no other, so every
+# other ban is repeated here and still holds, in the tests as well: they
+# read files kept under `fixtures/` and write none.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },
@@ -28,7 +31,6 @@ disallowed-methods = [
   { path = "std::fs::copy", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::create_dir", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::create_dir_all", reason = "the filesystem belongs to the caller" },
-  { path = "std::fs::metadata", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::read_dir", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::remove_dir", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::remove_dir_all", reason = "the filesystem belongs to the caller" },

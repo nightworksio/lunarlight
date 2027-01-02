@@ -5,8 +5,9 @@ import XCTest
 /// `vectors/problem`, answered by the module.
 final class ProblemTests: XCTestCase {
     func testEveryVectorIsAnsweredAsItExpects() throws {
-        // The module takes texts, and says no message.
-        let vectors = try Vectors.read("problem").filter { $0.kind != "told" }
+        // The module takes texts and says no message, so told/ is marked as
+        // the bridge's to pass over.
+        let vectors = try Vectors.read("problem")
         answerEvery(vectors) { vector in
             do {
                 return .ok(try ProblemTests.answer(vector))

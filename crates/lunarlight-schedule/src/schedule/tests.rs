@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::Schedule;
 use crate::cron::Cron;
@@ -95,11 +95,17 @@ fn a_time_the_clocks_repeat_fires_the_first_time_alone() {
         hourly.next_after(utc("2026-10-25T01:10:00Z")),
         Some(utc("2026-10-25T02:00:00Z"))
     );
+    // So it is where minutes of the second pass are named.
+    let every_quarter = schedule("*/15 * * * *", "Europe/Amsterdam");
+    assert_eq!(
+        every_quarter.next_after(utc("2026-10-25T01:10:00Z")),
+        Some(utc("2026-10-25T02:00:00Z"))
+    );
 }
 
 #[test]
 fn the_next_time_after_now_is_read_from_the_clock() {
-    let clock = FakeClock::at(utc("2026-01-15T00:00:00Z"));
+    let clock = StoppedClock::at(utc("2026-01-15T00:00:00Z"));
     assert_eq!(
         schedule("@daily", "UTC").next(&clock),
         Some(utc("2026-01-16T00:00:00Z"))
@@ -119,6 +125,15 @@ fn the_times_end_where_the_wall_clock_does() {
     assert_eq!(none.next(), None);
     assert_eq!(none.next(), None);
     assert_eq!(daily.next_after(Timestamp::MAX), None);
+    // The minute after the last one begins at no instant, and ends the search.
+    for zone in ["UTC", "Asia/Tokyo", "America/New_York"] {
+        let minutes = schedule("* * * * *", zone);
+        assert_eq!(
+            fires(&minutes, "9999-12-30T21:58:00Z", 3),
+            ["9999-12-30T21:59:00Z", "9999-12-30T22:00:00Z"],
+            "{zone}"
+        );
+    }
 }
 
 #[test]
@@ -126,4 +141,14 @@ fn a_schedule_shows_what_it_was_made_of() {
     let made = schedule("@daily", "UTC");
     assert_eq!(made.cron(), &Cron::parse("0 0 * * *").unwrap());
     assert_eq!(made.zone(), &TimeZone::UTC);
+}
+
+#[test]
+fn the_first_minute_there_is_is_passed_over_where_it_begins_before_any_instant() {
+    // The first instant is within a minute that begins before it.
+    assert_ne!(Timestamp::MIN.as_second().rem_euclid(60), 0);
+    let first = schedule("* * * * *", "UTC").next_after(Timestamp::MIN);
+    let second = Timestamp::MIN.as_second();
+    let next = second - second.rem_euclid(60) + 60;
+    assert_eq!(first.map(Timestamp::as_second), Some(next));
 }

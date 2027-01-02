@@ -1,6 +1,6 @@
 // Keys whose value is removed whatever it looks like.
 
-import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     ACCOUNT_WORDS,
     CREDENTIAL_ENDINGS,
@@ -52,6 +52,15 @@ export const CREDENTIALS: readonly string[] = [
     'x_goog_signature',
     'x_gotify_key',
     'openticket_identifier',
+    'session_id',
+    'sid',
+    'phpsessid',
+    'jsessionid',
+    'app_key',
+    'secret_key_base',
+    'code_verifier',
+    'passcode',
+    'credentials',
 ];
 
 /** What says how something went, and is no password. */

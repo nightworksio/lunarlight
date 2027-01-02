@@ -1,0 +1,40 @@
+{
+  "component": "schema",
+  "case": "compare/union/strings-beside-keyed-options",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"enum\": [\"y\", \"x\"]}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"const\": \"y\"}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"const\": \"w\"}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "# = \"x\"",
+        "what": "value_removed",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "#|b",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      },
+      {
+        "at": "# = \"w\"",
+        "what": "value_added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

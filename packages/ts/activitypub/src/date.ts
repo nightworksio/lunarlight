@@ -1,7 +1,7 @@
 // A request's `Date`, read as RFC 2822 writes one and as the signature's reader (jiff's) reads it,
-// which holds a weekday against its date, and written as HTTP writes one.
+// which holds a weekday against its date. http's `writeHttpDate` writes one.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { isDigit, lower } from '@nightworksio/lunarlight-shared';
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -64,7 +64,12 @@ class Cursor {
         const digits = this.rest.slice(0, count);
         this.at += count;
         const value = Number(digits);
-        if (!new RegExp(String.raw`^\d{${count}}$`).test(digits) || value > most) {
+        // A place past the end of the text holds no digit either.
+        let whole = true;
+        for (let index = 0; whole && index < count; index += 1) {
+            whole = isDigit(digits.codePointAt(index));
+        }
+        if (!whole || value > most) {
             refuse();
         }
         return value;
@@ -221,9 +226,4 @@ function comment(cursor: Cursor): void {
         refuse();
     }
     cursor.space();
-}
-
-/** `at` as HTTP writes a date: `Fri, 15 Jan 2027 08:00:00 GMT`. */
-export function written(at: Date): string {
-    return at.toUTCString();
 }

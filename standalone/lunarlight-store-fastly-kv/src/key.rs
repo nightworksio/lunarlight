@@ -9,15 +9,40 @@ use lunarlight_store::StoreError;
 
 use crate::layout::Names;
 
-/// The name of the item at `key`.
-pub(crate) fn name(names: Names, key: &[String]) -> Result<String, StoreError> {
-    if key.is_empty() {
-        return Err(StoreError::refused("a key has at least one part"));
+/// The longest name Fastly gives an item, in bytes.
+pub(crate) const MOST_NAME_BYTES: usize = 1024;
+
+/// The characters Fastly refuses anywhere in a name. It refuses one that
+/// begins with a `.` too, which `.`, `..` and `.well-known/acme-challenge/` do.
+pub(crate) const REFUSED: [char; 7] = ['#', ';', '?', '^', '|', '\n', '\r'];
+
+/// The longest key whose name Fastly takes whatever its parts hold, as
+/// `lunarlight_store::key_bytes` counts it.
+///
+/// A byte is written as three at most, `_2e` or `%2F`, and a part is closed by
+/// one; a character that joins the parts and is four bytes long is as long
+/// where it stands between two.
+pub(crate) const fn most(names: Names) -> usize {
+    match names {
+        Names::Joined(separator) if separator.len_utf8() > 3 => MOST_NAME_BYTES / 4,
+        Names::Escaped | Names::Joined(_) => MOST_NAME_BYTES / 3,
     }
-    Ok(match names {
+}
+
+/// The name of the item at `key`, or nothing where Fastly has no item of such a
+/// name: of none so long, of none of no bytes, as one empty part is named where
+/// parts are joined, and of none that begins with a `.`, as an empty part joined
+/// to another by it does.
+pub(crate) fn name(names: Names, key: &[String]) -> Result<Option<String>, StoreError> {
+    if key.is_empty() {
+        return Err(StoreError::partless());
+    }
+    let name = match names {
         Names::Escaped => prefix(names, key),
         Names::Joined(separator) => joined(key, separator),
-    })
+    };
+    let taken = (1..=MOST_NAME_BYTES).contains(&name.len()) && !name.starts_with('.');
+    Ok(taken.then_some(name))
 }
 
 /// What the name of each key under `key` starts with.
@@ -40,13 +65,15 @@ pub(crate) fn read(names: Names, name: &str) -> Option<Vec<String>> {
         Names::Escaped => lunarlight_store::names::read(name),
         Names::Joined(separator) => {
             let parts = name.split(separator);
-            parts.map(|part| unjoined(part, separator)).collect()
+            let key = parts.map(unjoined).collect::<Option<Vec<_>>>()?;
+            (joined(&key, separator) == name).then_some(key)
         }
     }
 }
 
-/// The parts joined by `separator`, with it and `%` within a part written as `%`
-/// and the two digits of each of their bytes.
+/// The parts joined by `separator`. Within a part, `separator`, `%` and each
+/// character Fastly refuses in a name are written as `%` and the two digits of
+/// each of their bytes, and so is a `.` the name would begin with.
 fn joined(key: &[String], separator: char) -> String {
     let mut name = String::new();
     for (place, part) in key.iter().enumerate() {
@@ -54,7 +81,9 @@ fn joined(key: &[String], separator: char) -> String {
             name.push(separator);
         }
         for character in part.chars() {
-            if character == separator || character == '%' {
+            let apart = character == separator || character == '%';
+            let refused = REFUSED.contains(&character) || (character == '.' && name.is_empty());
+            if apart || refused {
                 name.push_str(&escaped(character));
             } else {
                 name.push(character);
@@ -74,27 +103,19 @@ fn escaped(character: char) -> String {
     written
 }
 
-/// A part as [`joined`] wrote it, where it is one: a `%` begins the escape of
-/// `%` or of `separator`, and nothing else. So `a%20b`, which another program
-/// may write for `a b`, and `a%2fb` beside `a%2Fb`, are no part, as writing a
-/// part never gives them.
-fn unjoined(written: &str, separator: char) -> Option<String> {
-    let (percent, apart) = (escaped('%'), escaped(separator));
-    let mut part = String::new();
-    let mut rest = written;
-    while let Some(at) = rest.find('%') {
-        let (before, from) = rest.split_at_checked(at)?;
-        part.push_str(before);
-        rest = if let Some(after) = from.strip_prefix(percent.as_str()) {
-            part.push('%');
-            after
-        } else {
-            part.push(separator);
-            from.strip_prefix(apart.as_str())?
-        };
+/// `written` with each `%` and the two digits after it read as the byte they
+/// are, where what comes of it is text. That [`joined`] writes it so is for the
+/// whole name to tell: `a%20b`, which another program may write for `a b`, and
+/// `a%2fb` beside `a%2Fb`, are no key's.
+fn unjoined(written: &str) -> Option<String> {
+    let mut pieces = written.split('%');
+    let mut bytes = pieces.next()?.as_bytes().to_vec();
+    for piece in pieces {
+        let (byte, rest) = piece.split_at_checked(2)?;
+        bytes.push(u8::from_str_radix(byte, 16).ok()?);
+        bytes.extend_from_slice(rest.as_bytes());
     }
-    part.push_str(rest);
-    Some(part)
+    String::from_utf8(bytes).ok()
 }
 
 #[cfg(test)]
@@ -109,7 +130,7 @@ mod tests {
     #[test]
     fn a_key_is_written_as_every_store_with_flat_names_writes_one() {
         for (parts, written) in [(&["a"][..], "a~"), (&["a/b", "~"], "a_2fb~_7e~")] {
-            assert_eq!(name(ESCAPED, &key(parts)).unwrap(), written);
+            assert_eq!(name(ESCAPED, &key(parts)).unwrap().unwrap(), written);
             assert_eq!(read(ESCAPED, written), Some(key(parts)));
         }
     }
@@ -120,17 +141,62 @@ mod tests {
             (&["a"][..], "a"),
             (&["a", "B-2", "c"], "a/B-2/c"),
             (&["a/b", "%", "~_."], "a%2Fb/%25/~_."),
+            (&["#;?^|", "\r"], "%23%3B%3F%5E%7C/%0D"),
+            (&[".a", ".b", "."], "%2Ea/.b/."),
+            (&["."], "%2E"),
             (&["%2F", "%25"], "%252F/%2525"),
-            (&["\u{e9}\n"], "\u{e9}\n"),
+            (&["\u{e9}\n"], "\u{e9}%0A"),
             (&["", ""], "/"),
         ] {
-            assert_eq!(name(JOINED, &key(parts)).unwrap(), written);
+            assert_eq!(name(JOINED, &key(parts)).unwrap().unwrap(), written);
             assert_eq!(read(JOINED, written), Some(key(parts)));
         }
         let wide = Names::Joined('\u{e9}');
-        let written = name(wide, &key(&["\u{e9}", "b"])).unwrap();
+        let written = name(wide, &key(&["\u{e9}", "b"])).unwrap().unwrap();
         assert_eq!(written, "%C3%A9\u{e9}b");
         assert_eq!(read(wide, &written), Some(key(&["\u{e9}", "b"])));
+    }
+
+    /// What is written longest is an escaped byte, and a character that joins
+    /// parts of nothing.
+    #[test]
+    fn a_key_of_the_most_bytes_has_a_name_fastly_takes_in_either_layout() {
+        for (names, most_bytes) in [
+            (ESCAPED, 341),
+            (JOINED, 341),
+            (Names::Joined('\u{ffff}'), 341),
+            (Names::Joined('\u{10000}'), 256),
+        ] {
+            assert_eq!(most(names), most_bytes, "{names:?}");
+            let apart = match names {
+                Names::Escaped => '.',
+                Names::Joined(separator) => separator,
+            };
+            let filled = apart
+                .to_string()
+                .repeat((most_bytes - 1) / apart.len_utf8());
+            let empty = vec![String::new(); most_bytes];
+            for key in [vec![filled], empty] {
+                assert!(lunarlight_store::key_bytes(&key) <= most_bytes);
+                assert!(name(names, &key).unwrap().is_some(), "{names:?}");
+            }
+        }
+    }
+
+    /// The name alone says whether Fastly has such an item: of 1024 bytes and
+    /// no more, of one and no fewer, and none that begins with a `.`.
+    #[test]
+    fn a_key_whose_name_fastly_has_no_item_of_has_none() {
+        let long = |bytes: usize| vec!["k".repeat(bytes)];
+        assert_eq!(name(ESCAPED, &long(1023)).unwrap().unwrap().len(), 1024);
+        assert_eq!(name(ESCAPED, &long(1024)).unwrap(), None);
+        assert!(name(JOINED, &long(1024)).unwrap().is_some());
+        assert_eq!(name(JOINED, &long(1025)).unwrap(), None);
+        assert_eq!(name(JOINED, &key(&[""])).unwrap(), None);
+        let dotted = Names::Joined('.');
+        assert_eq!(name(dotted, &key(&["", "a"])).unwrap(), None);
+        assert_eq!(name(dotted, &key(&["a", ""])).unwrap().unwrap(), "a.");
+        assert_eq!(name(dotted, &key(&[".a"])).unwrap().unwrap(), "%2Ea");
     }
 
     #[test]
@@ -151,7 +217,8 @@ mod tests {
         // Each is what writing no key gives: `a%20b` is how another program may
         // write `a b`, and `a%2fb` is not how `a/b` is written.
         for name in [
-            "%", "a/%2", "%zz", "%ff", "%\u{e9}1", "a%20b", "a%2fb", "%2f", "%41",
+            "%", "a/%2", "%zz", "%ff", "%\u{e9}1", "a%20b", "a%2fb", "%2f", "%41", "a;b", "a\nb",
+            ".a", "a/%2Eb",
         ] {
             assert_eq!(read(JOINED, name), None, "{name}");
         }
@@ -166,6 +233,7 @@ mod tests {
     fn a_name_is_a_key_only_where_writing_the_key_gives_it_back() {
         for (names, characters) in [
             (JOINED, &["a", "/", "%", "2", "5", "F", "f", "\u{e9}"][..]),
+            (JOINED, &[".", "%", "2", "E", "3", "B", ";", "/"]),
             (
                 Names::Joined('\u{e9}'),
                 &["\u{e9}", "%", "C", "3", "A", "9", "a"],
@@ -173,10 +241,13 @@ mod tests {
             (ESCAPED, &["a", "A", "~", "_", "2", "f", "F", "4", "1"]),
         ] {
             for written in every_text(characters, 4) {
-                if let Some(key) = read(names, &written) {
-                    let again = name(names, &key).unwrap();
-                    assert_eq!(again, written, "{names:?}");
-                }
+                let Some(key) = read(names, &written) else {
+                    continue;
+                };
+                // An empty name is the one empty part's, and no item's.
+                let again = name(names, &key).unwrap();
+                let named = (!written.is_empty()).then_some(written);
+                assert_eq!(again, named, "{names:?}");
             }
         }
     }

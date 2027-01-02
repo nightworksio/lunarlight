@@ -6,15 +6,18 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::schedule::{self, Zone};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, called,
-    handed, held, place, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
+    boundary, handed, handle,
 };
 
 /// A time zone.
-pub struct LunarlightZone(Zone);
+pub struct LunarlightZone(Zone, Broken);
+
+handle!(LunarlightZone(Zone));
 
 /// The zone the time zone database the library carries names by the text at
 /// `name`, such as `Europe/Amsterdam`, in a build with the feature `zones`.
@@ -30,11 +33,8 @@ pub unsafe extern "C" fn lunarlight_zone_named(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightZone>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
-        Ok(handed(out, LunarlightZone(Zone::named(name)?)))
+    boundary!(failure, place[out], read[text(name, name_len)] => {
+        Ok(handed(out, LunarlightZone::of(Zone::named(name)?)))
     })
 }
 
@@ -50,19 +50,17 @@ pub unsafe extern "C" fn lunarlight_zone_tzif(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightZone>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         // SAFETY: the caller lends `bytes_len` bytes at `bytes`.
         let bytes = unsafe { crate::abi::bytes(bytes, bytes_len) }?;
-        Ok(handed(out, LunarlightZone(Zone::tzif(bytes)?)))
+        Ok(handed(out, LunarlightZone::of(Zone::tzif(bytes)?)))
     })
 }
 
-/// Frees `zone`. A null `zone` is nothing to free.
+/// Frees `_zone`. A null `_zone` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_zone_free(zone: Option<Box<LunarlightZone>>) {
-    drop(zone);
-}
+pub extern "C" fn lunarlight_zone_free(_zone: Option<Box<LunarlightZone>>) {}
 
 /// The expression the text at `expression` is, read: the values of each field
 /// by its name, and `either_day`.
@@ -77,10 +75,7 @@ pub unsafe extern "C" fn lunarlight_schedule_cron(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `expression_len` bytes at `expression`.
-        let expression = unsafe { text(expression, expression_len) }?;
+    boundary!(failure, place[out], read[text(expression, expression_len)] => {
         Ok(answered(out, schedule::cron(expression)?))
     })
 }
@@ -99,10 +94,7 @@ pub unsafe extern "C" fn lunarlight_schedule_interval(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `asked_len` bytes at `asked`.
-        let asked = unsafe { text(asked, asked_len) }?;
+    boundary!(failure, place[out], read[text(asked, asked_len)] => {
         Ok(answered(out, schedule::interval(asked)?))
     })
 }
@@ -122,11 +114,7 @@ pub unsafe extern "C" fn lunarlight_schedule_fires(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let zone = held(zone, "the zone")?;
-        // SAFETY: the caller lends `firing_len` bytes at `firing`.
-        let firing = unsafe { text(firing, firing_len) }?;
+    boundary!(failure, place[out], held[zone "the zone"], read[text(firing, firing_len)] => {
         Ok(answered(out, zone.0.fires(firing)?))
     })
 }
@@ -145,11 +133,7 @@ pub unsafe extern "C" fn lunarlight_schedule_quiet(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let zone = held(zone, "the zone")?;
-        // SAFETY: the caller lends `asked_len` bytes at `asked`.
-        let asked = unsafe { text(asked, asked_len) }?;
+    boundary!(failure, place[out], held[zone "the zone"], read[text(asked, asked_len)] => {
         Ok(answered(out, zone.0.quiet(asked)?))
     })
 }
@@ -168,18 +152,14 @@ pub unsafe extern "C" fn lunarlight_schedule_weekly(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let zone = held(zone, "the zone")?;
-        // SAFETY: the caller lends `asked_len` bytes at `asked`.
-        let asked = unsafe { text(asked, asked_len) }?;
+    boundary!(failure, place[out], held[zone "the zone"], read[text(asked, asked_len)] => {
         Ok(answered(out, zone.0.weekly(asked)?))
     })
 }
 
-/// The instant a time on the zone's wall clock stands for, which the JSON at
-/// `placed` writes, `{ "wall", "gap" }`, or the buffer that holds nothing
-/// past the last instant there is.
+/// The instant a time on the zone's wall clock stands for, as JSON, which the
+/// JSON at `placed` writes, `{ "wall", "gap" }`, or the buffer that holds
+/// nothing past the last instant there is.
 ///
 /// # Safety
 ///
@@ -192,11 +172,7 @@ pub unsafe extern "C" fn lunarlight_schedule_instant(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let zone = held(zone, "the zone")?;
-        // SAFETY: the caller lends `placed_len` bytes at `placed`.
-        let placed = unsafe { text(placed, placed_len) }?;
-        Ok(answered_or_none(out, zone.0.instant(placed)?))
+    boundary!(failure, place[out], held[zone "the zone"], read[text(placed, placed_len)] => {
+        Ok(answered_or_none(out, zone.0.instant(placed)?.map(Instant::json)))
     })
 }

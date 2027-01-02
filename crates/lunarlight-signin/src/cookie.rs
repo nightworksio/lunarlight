@@ -9,7 +9,7 @@ use lunarlight_http::cookie::MOST_MAX_AGE;
 use lunarlight_http::{SameSite, SetCookie, cookies};
 use lunarlight_secret::Secret;
 
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// What a request carries under one cookie's name.
 pub(crate) enum Presented {
@@ -66,15 +66,15 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] of `what` where `name` is not a token, which
+    /// [`SignInError::Setting`] of `what` where `name` is not a token, which
     /// no cookie can be named.
-    pub(crate) fn named(name: &str, what: &'static str) -> Result<Self, SignInRefusal> {
+    pub(crate) fn named(name: &str, what: &'static str) -> Result<Self, SignInError> {
         SetCookie::new(name, Secret::new(String::new()))
             .map(|_| Self {
                 name: name.to_owned(),
                 same_site: SameSite::Lax,
             })
-            .map_err(|_| SignInRefusal::Setting { what })
+            .map_err(|_| SignInError::Setting { what })
     }
 
     /// The cookie `name`, which the crate names and so is known to be a
@@ -108,14 +108,14 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] of `what` where `value` holds a byte a
+    /// [`SignInError::Setting`] of `what` where `value` holds a byte a
     /// cookie cannot: none that this crate draws does.
     pub(crate) fn issued(
         &self,
         value: Secret<String>,
         lasts: Duration,
         what: &'static str,
-    ) -> Result<SetCookie, SignInRefusal> {
+    ) -> Result<SetCookie, SignInError> {
         let seconds = u32::try_from(lasts.as_secs())
             .unwrap_or(MOST_MAX_AGE)
             .min(MOST_MAX_AGE);
@@ -128,7 +128,7 @@ impl Jar {
                     .http_only()
                     .same_site(self.same_site)
             })
-            .map_err(|_| SignInRefusal::Setting { what })
+            .map_err(|_| SignInError::Setting { what })
     }
 
     /// The cookie that takes its name away from a browser: empty, and
@@ -136,8 +136,8 @@ impl Jar {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] of `what`, which an empty value never is.
-    pub(crate) fn cleared(&self, what: &'static str) -> Result<SetCookie, SignInRefusal> {
+    /// [`SignInError::Setting`] of `what`, which an empty value never is.
+    pub(crate) fn cleared(&self, what: &'static str) -> Result<SetCookie, SignInError> {
         self.issued(Secret::new(String::new()), Duration::ZERO, what)
     }
 }
@@ -153,9 +153,9 @@ impl Jar {
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Setting`] where the cookie cannot be written as a header's
+/// [`SignInError::Setting`] where the cookie cannot be written as a header's
 /// value, which none this crate makes is.
-pub fn set_cookie<B>(response: &mut Response<B>, cookie: &SetCookie) -> Result<(), SignInRefusal> {
+pub fn set_cookie<B>(response: &mut Response<B>, cookie: &SetCookie) -> Result<(), SignInError> {
     set(response, cookie, "cookie")
 }
 
@@ -164,15 +164,15 @@ pub fn set_cookie<B>(response: &mut Response<B>, cookie: &SetCookie) -> Result<(
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Setting`] of `what` where the cookie cannot be written
+/// [`SignInError::Setting`] of `what` where the cookie cannot be written
 /// as a header's value: none that this crate makes.
 pub(crate) fn set<B>(
     response: &mut Response<B>,
     cookie: &SetCookie,
     what: &'static str,
-) -> Result<(), SignInRefusal> {
+) -> Result<(), SignInError> {
     let written = cookie.header().expose();
-    let mut value = HeaderValue::from_str(&written).map_err(|_| SignInRefusal::Setting { what })?;
+    let mut value = HeaderValue::from_str(&written).map_err(|_| SignInError::Setting { what })?;
     value.set_sensitive(true);
     response.headers_mut().append(SET_COOKIE, value);
     Ok(())

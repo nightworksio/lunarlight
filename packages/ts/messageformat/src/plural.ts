@@ -2,7 +2,7 @@
 // that has any, and what else CLDR says of each locale, from `data.ts`, which is the crate's
 // `data/locales.txt`, whose README says what its lines hold.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { LOCALES } from './data.ts';
 import type { Decimal } from './decimal.ts';
@@ -28,7 +28,8 @@ for (const [line] of LOCALES.matchAll(/[^\n]+/g)) {
     LINES.set(kind, lines);
 }
 
-function lines(kind: string): readonly [string, string][] {
+/** Every line of this `kind`: the first field after the kind, and the rest of the line. */
+export function lines(kind: string): readonly [string, string][] {
     return LINES.get(kind) ?? [];
 }
 

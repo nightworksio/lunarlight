@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-of-two-lines-after-an-anchor-that-ends-in-a-sign",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\nb"
+        }
+      ]
+    },
+    "text": "token\": &token:\ttwo\nb:"
+  },
+  "expect": {
+    "ok": {
+      "text": "token\": &[REDACTED]:\t[REDACTED][REDACTED]",
+      "report": {
+        "key:token": 2,
+        "known": 1
+      }
+    }
+  }
+}

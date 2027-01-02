@@ -141,7 +141,7 @@
         {
           "breaker": {
             "failures": 3,
-            "trips": 2,
+            "trips": 1,
             "open_until_ms": 1800000010000,
             "trial_until_ms": null,
             "target": 3859557458

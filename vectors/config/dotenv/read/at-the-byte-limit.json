@@ -13,7 +13,8 @@
         {
           "key": "A",
           "value": "1",
-          "refers": false
+          "refers": false,
+          "inherits": false
         }
       ]
     }

@@ -1,0 +1,26 @@
+{
+  "component": "hls",
+  "case": "every/lines/control-characters",
+  "input": {
+    "playlist": "#EXTM3U\n#EXTINF:6,\u0001tab\there\n\ta\tb\u0007.ts\n",
+    "replace": {
+      "a\tb\u0007.ts": "/ab"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 3,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "a\tb\u0007.ts",
+          "reference": "a\tb\u0007.ts",
+          "resolved": null
+        }
+      ],
+      "written": "#EXTM3U\n#EXTINF:6,\u0001tab\there\n\t/ab\n"
+    }
+  }
+}

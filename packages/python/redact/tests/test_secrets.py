@@ -10,7 +10,18 @@ from typing import Any
 
 import pytest
 
-from lunarlight.redact import MARKER, Alike, Gate, Leak, Learned, Redactor, is_reference, spelled
+from lunarlight.redact import (
+    MARKER,
+    Alike,
+    Gate,
+    Leak,
+    Learned,
+    Redactor,
+    is_reference,
+    spelled,
+    spellings,
+    spellings_in_either_case,
+)
 from lunarlight.secret import Secret, SecretText
 from lunarlight_testing import raising
 
@@ -69,5 +80,24 @@ def test_half_of_a_character_beside_a_secret_is_read_as_the_twins_read_it() -> N
         gate.check(text)
     assert gate.redacted(redactor, text).text == f"\ufffd {MARKER}"
     assert Alike().difference_json('"\udcff"', '"\ufffd"') is None
-    assert spelled("\udcff", "url") == "%EF%BF%BD"
+    assert spelled("\udcff", "base64") == "77+9"
     assert not is_reference("API_TOKEN\udcff")
+
+
+def test_a_spelling_of_a_bound_secret_is_bound_where_the_secret_is() -> None:
+    bound = KNOWN.only_to(["api.example"])
+    spelled_out = [*spellings(bound), *spellings_in_either_case(bound)]
+    assert spelled_out
+    for one in spelled_out:
+        assert (one.name, one.bound) == ("API_TOKEN", bound.bound)
+    assert all(one.bound is None for one in spellings(KNOWN))
+
+
+def test_a_spelling_goes_where_its_secret_may_for_as_long_as_it_may() -> None:
+    held = KNOWN.only_to(["api.example.com"]).with_expires(datetime(2027, 1, 1, tzinfo=UTC))
+    spelled_all = [*spellings(held), *spellings_in_either_case(held)]
+    assert spelled_all
+    for spelling in spelled_all:
+        assert spelling.name == "API_TOKEN"
+        assert spelling.bound == held.bound
+        assert spelling.expires == held.expires

@@ -112,14 +112,25 @@
 //!   `SubjectPublicKeyInfo`. `expect` is `{ "ok": true }`
 //!   where the signature holds and `{ "ok": false }` where it does not, and
 //!   the errors are those of `sign/`.
-//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "nonce",
-//!   "cipher" }`: the bytes of the key it is sealed under, the nonce in hex,
-//!   which is the twelve bytes the implementation draws, and the cipher by
-//!   its name, `AES-256-GCM` or `ChaCha20-Poly1305`, AES-256-GCM where it is
-//!   left out. `expect` is `{ "ok": "<the sealed value>" }`.
+//! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "drawn",
+//!   "cipher" }`: the bytes of the key it is sealed under, in hex the 28
+//!   bytes the implementation draws, the salt and then the nonce, and the
+//!   cipher by its name, `AES-256-GCM` or `ChaCha20-Poly1305`, AES-256-GCM
+//!   where it is left out. `expect` is `{ "ok": "<the sealed value>" }`.
 //! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed", "cipher"
 //!   }`, the cipher as `seal/` names it, and `expect` is `{ "ok": "<what was
 //!   sealed>" }` or the error `unsealed`.
+//! - `open-earlier/…`: as `open/`, for a value in the earlier form, which
+//!   `Sealer::open_earlier` reads and nothing writes: a nonce, the text and
+//!   the tag, under the key derived with no salt.
+//! - `seal-under/…`: `input` is `{ "key", "bound", "plain", "drawn" }`, the
+//!   bytes of a `SealingKey` and the 28 bytes drawn as `seal/` has them.
+//!   `expect` is `{ "ok": "<the sealed value>" }`, whose first byte is the
+//!   version, or the error `invalid` for a key that is not 32 bytes, or
+//!   `unsealable` where too few bytes are drawn.
+//! - `open-under/…`: `input` is `{ "key", "bound", "sealed" }`, and `expect`
+//!   is `{ "ok": "<what was sealed>" }` or the error `invalid` or
+//!   `unsealed`.
 //! - `box-seal/…`: `input` is `{ "to", "plain", "drawn" }`: the public key
 //!   a value is sealed in a sealed box for, the value, and in hex the 32
 //!   bytes the implementation draws as the private half of the box's own
@@ -232,15 +243,20 @@
 //!   check in seconds since the Unix epoch; `accepted`, the algorithms a
 //!   certificate may be signed under, by their names in the crate, where
 //!   they are not every one but RSA over SHA-1; `keys_dates`, `false`
-//!   where the dates of the key's own certificate are set aside; and
+//!   where the dates of the key's own certificate are set aside;
+//!   `roots_dates`, `false` where the roots' dates are set aside; `ends`,
+//!   `false` where the end of each certificate's is, and no start; and
 //!   `lists`, the revocation lists each certificate is held to, where it is
 //!   held to any. Every certificate is one `x509/read/` reads, and every
 //!   list one `x509/list/` does. `expect` is `{ "ok": true }`, or
 //!   the first rule the chain breaks, in the order `empty`, `too_long`,
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
-//!   `unaccepted_algorithm` and `unsigned`, then `no_root`, and last, each
-//!   authority's name constraints asked of what is below it, the lowest
+//!   `unaccepted_algorithm` and `unsigned`, then `no_root` and
+//!   `root_out_of_date` (the root that signed it does not hold),
+//!   `path_too_long` (that root allows a shorter path), and
+//!   last, each authority's name constraints asked of what is below it,
+//!   the lowest
 //!   first, `unreadable_constraints`, `uncompared_name` and
 //!   `outside_constraints`, and, certificate by certificate from the key's
 //!   own up, `revoked` and `revocation_unknown`.
@@ -284,6 +300,14 @@
 //!   After the errors of what is asked for come `not_an_authority`,
 //!   `unreadable_constraints`, `algorithm`, `unpaired` and
 //!   `outside_constraints`.
+//! - `x509/authority/…`: `input` is `{ "key", "common_name", "permitted"
+//!   }`: a private key as a JWK, the authority's name, and the names in DNS
+//!   it may vouch for, or `null` where it may vouch for anything; and
+//!   `networks`, each `{ "address", "bits" }`, `path_length`, `not_before`
+//!   and `not_after`, `purposes` and `algorithm`, each where it is not the
+//!   default. `expect` is that of `x509/make/`, with the errors `network`,
+//!   `common_name`, `name`, `unreadable_constraints`, `dates` and
+//!   `algorithm`, asked in that order.
 //! - `pkcs12/…`: `input` is `{ "certificate", "key", "password", "drawn"
 //!   }`: a certificate's DER and a private key's PKCS#8 in base64, the
 //!   password, and the eighty bytes the bundle draws, in hex; and `name`
@@ -414,12 +438,16 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every value of `seal/` and `open/` with AES-256-GCM
-//! was sealed by PHP's `hash_hkdf` with OpenSSL's AES-256-GCM; every value
-//! with ChaCha20-Poly1305 by libsodium's HKDF-SHA256, with the info the
-//! purpose, a zero byte and the cipher's name, which OpenSSL's HKDF derives
-//! alike, and libsodium's ChaCha20-Poly1305 of RFC 8439, and sealed again
-//! alike by Node's OpenSSL. Every digest, hash, bucket and rollout was worked out by
+//! test made itself. Every value of `seal/` and `open/` was sealed and
+//! opened by Node's OpenSSL: its HKDF-SHA256 under the salt drawn, with the
+//! purpose as the info, and for ChaCha20-Poly1305 a zero byte and the
+//! cipher's name after it, and its AES-256-GCM and ChaCha20-Poly1305 of RFC
+//! 8439; a value of `open/` that was changed was changed by a byte of the
+//! salt, the nonce, the text or the tag, or cut. Every value of
+//! `open-earlier/` was sealed by it as well, with no salt, but the two that
+//! are of `open/`'s form. Every value of
+//! `seal-under/` and `open-under/` was sealed by it too, with the purpose
+//! the form names, the version put before it. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
@@ -472,7 +500,11 @@
 //! readers take two ways, which OpenSSL lets through. Of an issuer's two
 //! revocation lists OpenSSL asks one, and it takes a list of a part of the
 //! certificates. Python wrote the lists too, but `GlobalSign`'s. Python wrote
-//! the certificates of `x509/make/` and `x509/issue/`, signed by OpenSSL with
+//! the certificates of `x509/authority/` and the chains
+//! `x509/chain/own-authority-*` from RFC 5280 too, signed with RFC 8037's
+//! key, and `openssl verify` answers each of those chains as its case does,
+//! but the one to two issues of a root, of which it asks the first alone.
+//! The certificates of `x509/make/` and `x509/issue/` are signed by OpenSSL with
 //! RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC 6979's nonces;
 //! `openssl verify` takes each as its own root, but where its dates do not
 //! hold. Python wrote the bundles of `pkcs12/` from RFC 7292 and RFC 8018,
@@ -498,10 +530,11 @@ mod runner {
     use lunarlight_crypto::jws::{Compact, JwsError};
     use lunarlight_crypto::vapid::{Subject, VapidError};
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, JwkSet, Key, KeyKind, PrivateKey, PublicKey, SigningKey,
-        VerifyingKey, bucket, decode_base64, encode_base64, rollout,
+        Algorithm, Curve, Jwk, JwkSet, Key, KeyKind, PrivateKey, PublicKey, SigningKey, bucket,
+        rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{self, Vector, hex};
@@ -509,6 +542,7 @@ mod runner {
 
     mod der;
     mod digest;
+    mod drawn;
     mod jose;
     #[cfg(feature = "password")]
     mod password;
@@ -786,83 +820,6 @@ mod runner {
     /// What a runner answers a vector, or the kind of its refusal.
     type Answered = Result<Value, &'static str>;
 
-    /// What `drawn/` answers: the key drawn and its public half, once the
-    /// key has signed a message its public half checks, and no other.
-    fn drawn(input: &Value) -> Result<Value, &'static str> {
-        if let Some(bits) = input.get("bits") {
-            return rsa_drawn(usize::try_from(bits.as_u64().unwrap()).unwrap());
-        }
-        let kind = kind_named(text(&input["kind"]));
-        let crypto = pure(unhex(&input["drawn"]));
-        let key = crypto.drawn(kind).map_err(|error| error.kind())?;
-        assert_eq!((key.kind(), key.name()), (kind, None));
-        let public = crypto.public_half(&key).unwrap();
-        let algorithm = match kind {
-            KeyKind::Ec(Curve::P256) => Algorithm::EcdsaP256Sha256,
-            KeyKind::Ec(_) => Algorithm::EcdsaP384Sha384,
-            _ => Algorithm::Ed25519,
-        };
-        let message = b"a message a key drawn signs";
-        let signature = crypto
-            .signed(algorithm, SigningKey::Private(&key), message)
-            .unwrap();
-        let holds = |message: &[u8]| {
-            crypto
-                .verified(
-                    algorithm,
-                    VerifyingKey::Public(&public),
-                    message,
-                    &signature,
-                )
-                .unwrap()
-        };
-        assert!(holds(message));
-        assert!(!holds(b"another message"));
-        Ok(json!({
-            "pkcs8": hex(key.pkcs8_der().expose()),
-            "spki": hex(&public.to_spki()),
-        }))
-    }
-
-    /// What `drawn/` answers for an RSA key: its size and its exponent,
-    /// once it is read back as itself and has signed a message its public
-    /// half checks, and no other.
-    fn rsa_drawn(bits: usize) -> Result<Value, &'static str> {
-        let crypto = seeded();
-        let key = crypto.drawn_rsa(bits).map_err(|error| error.kind())?;
-        assert_eq!((key.kind(), key.name()), (KeyKind::Rsa, None));
-        let der = key.pkcs8_der().expose();
-        let again = PrivateKey::from_pkcs8(Secret::new(der.clone())).unwrap();
-        assert_eq!(again.pkcs8_der().expose(), der);
-        let read = PrivateKey::from_pem(&Secret::new(key.to_pem().expose().clone())).unwrap();
-        assert_eq!(read.pkcs8_der().expose(), der);
-        let public = crypto.public_half(&key).unwrap();
-        assert_eq!(key.carried().as_ref(), Some(&public));
-        assert!(public.takes());
-        let message = b"a message a key drawn signs";
-        for algorithm in [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPssSha256] {
-            let signature = crypto
-                .signed(algorithm, SigningKey::Private(&key), message)
-                .unwrap();
-            let holds = |message: &[u8]| {
-                crypto
-                    .verified(
-                        algorithm,
-                        VerifyingKey::Public(&public),
-                        message,
-                        &signature,
-                    )
-                    .unwrap()
-            };
-            assert!(holds(message), "{algorithm:?}");
-            assert!(!holds(b"another message"), "{algorithm:?}");
-        }
-        let lunarlight_crypto::Material::Rsa { exponent, .. } = public.material() else {
-            panic!("a key drawn as RSA has an RSA public half");
-        };
-        Ok(json!({ "bits": public.bits(), "exponent": hex(exponent) }))
-    }
-
     /// A hex string the vector expects, or `null` where there is none.
     fn nothing_or(hex: Option<String>) -> Value {
         hex.map_or(Value::Null, Value::String)
@@ -901,6 +858,9 @@ mod runner {
         ("verify/", |_, input, _| verify(input)),
         ("seal/", |_, input, _| sealing::seal(input)),
         ("open/", |_, input, _| sealing::open(input)),
+        ("open-earlier/", |_, input, _| sealing::open_earlier(input)),
+        ("seal-under/", |_, input, _| sealing::seal_under(input)),
+        ("open-under/", |_, input, _| sealing::open_under(input)),
         ("box-seal/", |_, input, _| sealing::box_seal(input)),
         ("box-open/", |_, input, _| sealing::box_open(input)),
         ("box-public/", |_, input, _| sealing::box_public(input)),
@@ -937,13 +897,16 @@ mod runner {
         ("x509/make/", |_, input, expected| {
             x509::make(input, expected)
         }),
+        ("x509/authority/", |_, input, expected| {
+            x509::authority(input, expected)
+        }),
         ("x509/names/", |_, input, _| x509::names(input)),
         ("x509/issue/", |_, input, expected| {
             x509::issue(input, expected)
         }),
         ("pkcs12/", |_, input, _| x509::pkcs12(input)),
         ("pkcs12-read/", |_, input, _| x509::unbundled(input)),
-        ("drawn/", |_, input, _| drawn(input)),
+        ("drawn/", |_, input, _| drawn::drawn(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid::vapid_key(input)),
         ("vapid/subject/", |_, input, _| {

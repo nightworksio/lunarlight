@@ -83,7 +83,8 @@ pub enum Reason {
     /// The clock reads a time no token is written at.
     #[php(value = "bad_time")]
     BadTime,
-    /// A kept hash is not `sha256:` and 64 lowercase hex digits.
+    /// A kept hash is not `sha256:` and 64 lowercase hex digits, or, read by
+    /// `Hash::readHex()`, not those digits alone.
     #[php(value = "bad_hash")]
     BadHash,
     /// The codes are asked to have fewer or more digits than codes have.
@@ -116,6 +117,10 @@ pub enum Reason {
 /// Why a token or a code is refused, or could not be made. Where the source
 /// of random bytes threw, what it threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Token\\TokenError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -166,12 +171,10 @@ impl TokenError {
 
 impl TokenError {
     /// The crate's refusal, to be thrown, with `previous` before it: what the
-    /// source of random bytes threw. One of a kind PHP has no case for yet
-    /// is an `Error` that names it, which nothing PHP reaches makes: it is
-    /// made before it is known to be needed, as a closure for it would be
-    /// code no refusal runs.
+    /// source of random bytes threw. One of a kind PHP has no case for yet is
+    /// an `Error` that names it, which nothing PHP reaches makes.
     pub(super) fn after(refusal: Error, previous: Option<Zval>) -> PhpException {
-        let unknown = failure::uncased(refusal.kind());
+        let unknown = refusal.kind();
         let made = Reason::try_from(refusal.kind()).ok().map(|reason| Made {
             message: refusal.to_string(),
             said: Some(refusal.said().into_owned()),
@@ -181,7 +184,9 @@ impl TokenError {
             },
             previous,
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 
     /// The same, with nothing before it.

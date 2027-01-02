@@ -4,16 +4,17 @@
 //! `tests/table.rs`'s to prove, over SQLite.
 
 use lunarlight_store::Answer;
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{ScriptedSql, StoppedClock};
 
 use super::*;
 use crate::testing::{id, mail, mail_queue, note, now};
 
-const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at, claims";
-const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at, claims";
+const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = CASE WHEN attempts < 9007199254740991 THEN attempts + 1 ELSE attempts END, claims = CASE WHEN claims < 9007199254740991 THEN claims + 1 ELSE claims END, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at, claims";
+const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = CASE WHEN attempts < 9007199254740991 THEN attempts + 1 ELSE attempts END, claims = CASE WHEN claims < 9007199254740991 THEN claims + 1 ELSE claims END, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at, claims";
 const DONE: &str = "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = ?5 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
 const AGAIN: &str = "UPDATE lunarlight_queue SET visible_at = ?5 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
 const ASIDE: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?5, aside = ?6, reason = ?7 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
+const PUT_BY: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?3, aside = ?4, reason = ?5 WHERE queue = ?1 AND id = ?2 AND visible_at = ?6 AND state = 'waiting'";
 const SENT: &str = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at, claims) VALUES (?1, ?2, ?3, 'waiting', 0, ?4, ?5, ?4) ON CONFLICT (queue, id) DO NOTHING";
 const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = ?1 AND state = 'aside' ORDER BY settled_at, id LIMIT ?2";
 const REVIVED: &str = "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = ?3, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND state = 'aside'";
@@ -26,14 +27,14 @@ const CLEARED: &str = "DELETE FROM lunarlight_queue WHERE queue = ?1 AND id IN (
 const CLEARED_POSTGRES: &str = "DELETE FROM lunarlight_queue WHERE queue = $1 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'done' AND visible_at < $2 AND settled_at < $2 ORDER BY visible_at LIMIT 2 FOR UPDATE SKIP LOCKED)";
 
 /// A clock a thousand seconds past the epoch.
-fn clock() -> FakeClock {
-    let clock = FakeClock::default();
+fn clock() -> StoppedClock {
+    let clock = StoppedClock::default();
     clock.advance(Duration::from_secs(1_000));
     clock
 }
 
 /// The queue over `sql`, each message claimed for a minute.
-fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, FakeClock> {
+fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, StoppedClock> {
     SqlQueue::new(sql, clock(), Duration::from_mins(1)).unwrap()
 }
 
@@ -104,33 +105,51 @@ fn a_batch_takes_one_at_least() {
     sql.finish().unwrap();
 }
 
+/// The values that set aside the row `id`, which is no message.
+fn put_by(id: impl Into<Value>) -> Statement {
+    let params = vec![
+        "mail".into(),
+        id.into(),
+        Value::Integer(1_000_000),
+        "unreadable".into(),
+        UNREADABLE.into(),
+        Value::Integer(1_060_000),
+    ];
+    Statement::change(PUT_BY, params)
+}
+
 #[test]
-fn a_row_the_queue_did_not_write_is_refused() {
-    let claimed = |rows| {
+fn a_row_the_queue_did_not_write_is_set_aside_and_holds_up_no_other() {
+    let bytes = || Value::Bytes(vec![0xff]);
+    let odd = vec![
+        vec!["short".into(), "{}".into(), Value::Integer(1)],
+        row("a b", "{}", 1, 0),
+        row("under", "{}", -1, 0),
+        row("over", "{}", i64::from(u32::MAX) + 1, 0),
+        vec![bytes(), bytes(), bytes(), bytes(), bytes()],
+    ];
+    let ids: Vec<Value> = odd.iter().map(|row| row[0].clone()).collect();
+    for failed in [false, true] {
+        let mut rows = odd.clone();
+        rows.insert(2, row("a", "{}", 1, 0));
+        // A row of no column names nothing to set aside.
+        rows.push(Vec::new());
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(CLAIM, Answer::rows(rows))]);
-        let reason = now(queue(&sql).claim(&mail()))
-            .unwrap_err()
-            .reason()
-            .to_owned();
+        let texts = [PUT_BY; 5];
+        let sql = if failed {
+            sql.failing(texts, StoreError::unavailable("no answer"))
+        } else {
+            sql.answering(texts.map(|text| (text, Answer::changed(1))))
+        };
+        let claimed = now(queue(&sql).claim(&mail()));
+        assert_eq!(
+            claimed,
+            Ok(vec![Delivery::new(id("a"), "{}", 1).claimed(1)])
+        );
+        let set_aside: Vec<Statement> = ids.iter().cloned().map(put_by).collect();
+        assert_eq!(sql.sent()[1], set_aside);
         sql.finish().unwrap();
-        reason
-    };
-    assert_eq!(
-        claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
-        "a row of lunarlight_queue is not an id, a body, a count of tries, an instant and a claim's number"
-    );
-    assert_eq!(
-        claimed(vec![row("a b", "{}", 1, 0)]),
-        "a row of lunarlight_queue is not a message's id"
-    );
-    assert_eq!(
-        claimed(vec![row("a", "{}", -1, 0)]),
-        "a row of lunarlight_queue is not a count of tries"
-    );
-    assert_eq!(
-        claimed(vec![row("a", "{}", i64::from(u32::MAX) + 1, 0)]),
-        "a row of lunarlight_queue is not a count of tries"
-    );
+    }
 }
 
 #[test]
@@ -298,41 +317,40 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
 }
 
 #[test]
-fn a_row_set_aside_the_queue_did_not_write_is_refused() {
-    let listed = |rows| {
-        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
-        let reason = now(queue(&sql).aside(&mail(), 7))
-            .unwrap_err()
-            .reason()
-            .to_owned();
-        sql.finish().unwrap();
-        reason
+fn a_row_set_aside_the_queue_did_not_write_is_listed_as_unreadable_and_hides_no_other() {
+    let letter = |id: &str, attempts: Value, kind: Value, reason: Value| {
+        vec![id.into(), "{}".into(), attempts, kind, reason]
     };
-    let letter = |kind: &str, attempts: i64, id: &str| {
-        vec![
-            id.into(),
-            "{}".into(),
-            attempts.into(),
-            kind.into(),
-            "why".into(),
-        ]
+    let (two, spent, why) = (Value::Integer(2), Value::from("spent"), Value::from("why"));
+    let mut bodiless = letter("bodiless", two.clone(), spent.clone(), why.clone());
+    bodiless[1] = Value::Null;
+    let rows = vec![
+        letter("kind", two.clone(), "dead".into(), why.clone()),
+        letter("a", two.clone(), spent.clone(), why.clone()),
+        letter("tries", Value::Integer(-1), spent.clone(), why.clone()),
+        letter("count", "two".into(), spent.clone(), why.clone()),
+        letter("reason", two.clone(), spent.clone(), Value::Null),
+        bodiless,
+        // Nobody can let go of these by an id, so they are passed over.
+        letter("", two, spent, why),
+        vec!["short".into(), Value::Null],
+    ];
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
+    let unread = |one: &str, body: Option<&str>| {
+        let aside = Aside::new(AsideKind::Unreadable, UNREADABLE);
+        DeadLetter::new(mail(), id(one), body.map(str::to_owned), 0, aside)
     };
-    assert_eq!(
-        listed(vec![letter("dead", 1, "a")]),
-        "a row of lunarlight_queue is not a kind of aside"
-    );
-    assert_eq!(
-        listed(vec![letter("spent", -1, "a")]),
-        "a row of lunarlight_queue is not a count of tries"
-    );
-    assert_eq!(
-        listed(vec![letter("spent", 1, "")]),
-        "a row of lunarlight_queue is not a message's id"
-    );
-    assert_eq!(
-        listed(vec![vec!["a".into(), Value::Null]]),
-        "a row of lunarlight_queue is not an id, a body, a count of tries, a kind of aside and a reason"
-    );
+    let spent = Aside::new(AsideKind::Spent, "why");
+    let wanted = vec![
+        unread("kind", Some("{}")),
+        DeadLetter::new(mail(), id("a"), Some("{}".to_owned()), 2, spent),
+        unread("tries", Some("{}")),
+        unread("count", Some("{}")),
+        unread("reason", Some("{}")),
+        unread("bodiless", None),
+    ];
+    assert_eq!(now(queue(&sql).aside(&mail(), 7)), Ok(wanted));
+    sql.finish().unwrap();
 }
 
 #[test]
@@ -437,17 +455,13 @@ fn the_queues_with_a_message_due_are_asked_for_by_how_their_names_begin() {
 }
 
 #[test]
-fn a_name_no_queue_has_is_a_row_the_queue_did_not_write() {
-    for name in [Value::from("No Name"), Value::Null] {
-        let rows = Answer::rows(vec![vec![name]]);
-        let sql = ScriptedSql::new(Dialect::Sqlite).answering([(DUE, rows)]);
-        let refused = now(queue(&sql).due("to-", 1)).unwrap_err();
-        assert_eq!(
-            refused.reason(),
-            "a row of lunarlight_queue is not a queue's name"
-        );
-        sql.finish().unwrap();
-    }
+fn a_name_no_queue_has_is_passed_over() {
+    let names = [Value::from("No Name"), Value::Null, Value::from("to-a")];
+    let rows = Answer::rows(names.into_iter().map(|name| vec![name]).collect());
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(DUE, rows)]);
+    let due = now(queue(&sql).due("to-", 3));
+    assert_eq!(due, Ok(vec![QueueName::new("to-a").unwrap()]));
+    sql.finish().unwrap();
 }
 
 #[test]

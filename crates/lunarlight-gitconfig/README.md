@@ -37,10 +37,6 @@ it, and refused where git refuses it.
   it, as git rewrites one; `Remote` reads from it the host of its
   forge and the repository's path there, from a URL and from the shorter
   `git@host:owner/name` alike, and keeps no user or password of it.
-- `Forge` names the forge a repository is kept on, GitHub, GitLab or
-  Forgejo, by one name in every language: each component that answers
-  for a forge in its own way, as `codeowners` reads each one's dialect
-  and `forge` asks each one's API, takes this one value.
 - `GitConfig::author` and `GitConfig::committer` are who a commit is
   by and who makes it: `author.*` or `committer.*` where the config
   gives them, else `user.name` and `user.email`. The environment, which
@@ -61,15 +57,18 @@ request, and a subsection is often a URL, as `[url "<base>"]` and
 
 So a `GitConfig` prints how many settings it has, an `Entry` its
 section, its key and how long its subsection and its value are, and an
-`Error` its kind and its line: none of them shows a subsection or a
+`Error` its kind and its place: none of them shows a subsection or a
 value. A value leaves only through `Entry::value` and
 `GitConfig::remote_url`, which the caller asks for by name.
 
 ## Bounds
 
 A file is read only within `Limits`, a mebibyte by default, refused
-before it is read. With the `problem` feature, which is off by default,
-`Error` explains itself as a `lunarlight_problem::Problem`.
+before it is read. What it is read into is linear in it: a header is
+held once for every setting under it, so a long subsection over many
+short settings costs its length once. With the `problem` feature, which
+is off by default, `Error` explains itself as a
+`lunarlight_problem::Problem`.
 
 ```rust
 use lunarlight_gitconfig::{GitConfig, Limits};

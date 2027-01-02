@@ -49,15 +49,6 @@ final class IcalVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ical';
 
-    /**
-     * A window whose end is a nanosecond past a second, which decides the answer: a date of PHP's
-     * holds the microsecond, so no caller can ask for it.
-     */
-    protected const array PASSED_OVER = [
-        'busy/cut-to-a-window-of-parts-of-a-millisecond',
-        'expand/bounds/a-window-until-a-part-of-a-millisecond-past-a-time',
-    ];
-
     /** The kind of the vector being answered: the first directory of its case. */
     private string $kind = '';
 
@@ -80,10 +71,7 @@ final class IcalVectorsTest extends VectorsTestCase
                     static fn(Calendar $calendar): array => self::component($calendar->component()),
                     self::calendars($input),
                 ),
-                'events' => array_merge(...array_map(
-                    static fn(Calendar $calendar): array => array_map(self::event(...), $calendar->events()),
-                    self::calendars($input),
-                )),
+                'events' => self::events($input),
                 'freebusy' => array_merge(...array_map(
                     static fn(Calendar $calendar): array => array_map(self::freeBusy(...), $calendar->freeBusy()),
                     self::calendars($input),
@@ -97,10 +85,46 @@ final class IcalVectorsTest extends VectorsTestCase
                 default => throw new RuntimeException("{$this->kind} is no kind of case ical answers"),
             }];
         } catch (IcalError $refused) {
-            $error = ['error' => $refused->kind()];
-
-            return $refused->fileLine === null ? $error : [...$error, 'line' => $refused->fileLine];
+            return self::refused($refused);
         }
+    }
+
+    /** @return array<string, mixed> an error as a vector writes one */
+    private static function refused(IcalError $refused): array
+    {
+        $error = ['error' => $refused->kind()];
+
+        return $refused->at === null
+            ? $error
+            : [...$error, 'at' => $refused->at, 'line' => $refused->fileLine];
+    }
+
+    /**
+     * `$answer`, with why each event that is passed over cannot be read, where any cannot.
+     *
+     * @param array<string, mixed> $answer
+     * @param list<IcalError> $unread
+     *
+     * @return array<string, mixed>
+     */
+    private static function withUnread(array $answer, array $unread): array
+    {
+        return $unread === [] ? $answer : [...$answer, 'unread' => array_map(self::refused(...), $unread)];
+    }
+
+    /** @return array<mixed> every event of the file, and why each other cannot be read, where any cannot */
+    private static function events(Input $input): array
+    {
+        $strict = $input->any('strict') === true;
+        [$all, $unread] = [[], []];
+        foreach (self::calendars($input) as $calendar) {
+            $events = $calendar->events();
+            $read = $strict ? $events->strict() : $events->events();
+            $all = [...$all, ...array_map(self::event(...), $read)];
+            $unread = [...$unread, ...$events->unread];
+        }
+
+        return $unread === [] ? $all : self::withUnread(['events' => $all], $unread);
     }
 
     /** @return list<Calendar> the calendars of the vector's file, read within its limits */
@@ -264,9 +288,22 @@ final class IcalVectorsTest extends VectorsTestCase
     {
         return [
             'type' => strtolower($period->kind->value),
-            'from' => self::instant($period->from),
-            'until' => self::instant($period->until),
+            'from' => self::nanosecond($period->fromNanoseconds) ?? self::instant($period->from),
+            'until' => self::nanosecond($period->untilNanoseconds) ?? self::instant($period->until),
         ];
+    }
+
+    /** The instant `nanoseconds` from 1970 names, as the vectors write one, or nothing for none. */
+    private static function nanosecond(?int $nanoseconds): ?string
+    {
+        if ($nanoseconds === null) {
+            return null;
+        }
+        $part = (($nanoseconds % 1_000_000_000) + 1_000_000_000) % 1_000_000_000;
+        $second = intdiv($nanoseconds - $part, 1_000_000_000);
+        $written = rtrim(str_pad((string) $part, 9, '0', STR_PAD_LEFT), '0');
+
+        return gmdate('Y-m-d\TH:i:s', $second) . ($written === '' ? '' : ".{$written}") . 'Z';
     }
 
     /** @return array<string, mixed> */
@@ -287,10 +324,24 @@ final class IcalVectorsTest extends VectorsTestCase
     private static function window(Input $input): Window
     {
         return new Window(
-            new DateTimeImmutable($input->text('from')),
-            new DateTimeImmutable($input->text('until')),
+            self::bound($input->text('from')),
+            self::bound($input->text('until')),
             $input->maybe('floating'),
         );
+    }
+
+    /**
+     * A bound of a window as `written` names it: a date, or where it is written to a part of a
+     * microsecond, which a date does not hold, its nanoseconds from 1970.
+     */
+    private static function bound(string $written): DateTimeImmutable|int
+    {
+        if (preg_match('/^(.*:\d{2})\.(\d{7,9})([Zz]|[+-]\d{2}:\d{2})$/', $written, $found) !== 1) {
+            return new DateTimeImmutable($written);
+        }
+        $second = new DateTimeImmutable($found[1] . $found[3])->getTimestamp();
+
+        return $second * 1_000_000_000 + (int) str_pad($found[2], 9, '0');
     }
 
     /** @return Closure(string): ?string a lookup that knows the zones the case lists, and no other */
@@ -325,9 +376,10 @@ final class IcalVectorsTest extends VectorsTestCase
     private static function expanded(Input $input): array
     {
         $calendar = Calendar::read($input->text('text'));
-        $expansion = $calendar->occurrences(self::window($input), self::zones($input));
+        $answered = $calendar->occurrences(self::window($input), self::zones($input));
+        $expansion = $input->any('strict') === true ? $answered->strict() : $answered;
 
-        return self::listed(
+        $listed = self::listed(
             $input,
             'occurrences',
             $expansion->occurrences(),
@@ -339,14 +391,17 @@ final class IcalVectorsTest extends VectorsTestCase
             ]),
             $expansion->cutShort,
         );
+
+        return self::withUnread($listed, $expansion->unread);
     }
 
     /** @return array<string, mixed> */
     private static function fired(Input $input): array
     {
-        $alarms = Calendar::read($input->text('text'))->alarms(self::window($input), self::zones($input));
+        $answered = Calendar::read($input->text('text'))->alarms(self::window($input), self::zones($input));
+        $alarms = $input->any('strict') === true ? $answered->strict() : $answered;
 
-        return self::listed(
+        $listed = self::listed(
             $input,
             'fired',
             $alarms->fired(),
@@ -359,6 +414,8 @@ final class IcalVectorsTest extends VectorsTestCase
             ]),
             $alarms->cutShort,
         );
+
+        return self::withUnread($listed, $alarms->unread);
     }
 
     /** @return array<string, mixed> */
@@ -366,7 +423,10 @@ final class IcalVectorsTest extends VectorsTestCase
     {
         $busy = Calendar::read($input->text('text'))->busy(self::window($input), self::zones($input));
 
-        return ['periods' => array_map(self::stretch(...), $busy->periods()), 'cut_short' => $busy->cutShort];
+        $periods = $input->any('strict') === true ? $busy->periods() : $busy->atLeast();
+        $answer = ['periods' => array_map(self::stretch(...), $periods), 'cut_short' => $busy->cutShort];
+
+        return self::withUnread($answer, $busy->unread);
     }
 
     /** A calendar holding the zone's `VTIMEZONE` for the years given. */

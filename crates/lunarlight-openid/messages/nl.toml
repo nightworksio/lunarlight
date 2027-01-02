@@ -1,0 +1,164 @@
+[refused.malformed]
+message = "{$what} heeft niet de juiste vorm"
+state = "reviewed"
+source = "14d733f9611fdce1"
+
+[refused.wrong_signature]
+message = "geen enkele sleutel bevestigt het token"
+state = "reviewed"
+source = "7a2ec01865a1e9c8"
+
+[refused.outside_tolerance]
+message = "de tijd van het token wordt niet geaccepteerd: het {$timing}"
+state = "reviewed"
+source = "5223d02ab52ef368"
+
+[refused.unusable_key]
+message = "een sleutel is niet geschreven zoals de sleutels van de uitgever worden geschreven"
+state = "reviewed"
+source = "62591784f6b618f2"
+
+[refused.unknown_key]
+message = "het token noemt een sleutel die hier niet bekend is"
+state = "reviewed"
+source = "06b8f7a8fce7ccf2"
+
+[refused.algorithm]
+message = "het token is ondertekend met een algoritme dat niet wordt geaccepteerd"
+state = "reviewed"
+source = "ee528fa8e84344d1"
+
+[refused.critical]
+message = "het token merkt een veld van zijn header aan als kritiek, een uitbreiding die niet wordt begrepen"
+state = "reviewed"
+source = "82bfe95aed1c021b"
+
+[refused.unfit_key]
+message = "de sleutel die het token noemt past niet bij zijn algoritme, of is korter dan de RSA-sleutels die de regels toestaan"
+state = "reviewed"
+source = "ef0f755e63e1243b"
+
+[refused.wrong_issuer]
+message = "het token is door iemand anders uitgegeven"
+state = "reviewed"
+source = "56c6f0572ca8fd6d"
+
+[refused.wrong_audience]
+message = "het token is voor iemand anders uitgegeven"
+state = "reviewed"
+source = "f0a18bab6b12b999"
+
+[refused.wrong_nonce]
+message = "het token is voor een andere aanmelding uitgegeven"
+state = "reviewed"
+source = "f5789ea8acf1b30f"
+
+[refused.stale_sign_in]
+message = "volgens het token is de gebruiker langer geleden aangemeld dan wordt geaccepteerd"
+state = "reviewed"
+source = "563d2f73443c4f82"
+
+[refused.wrong_claim]
+message = "het token bevat geen geaccepteerde waarde voor de claim {$what}"
+state = "reviewed"
+source = "8dd5c6a3abf620fd"
+
+[timing.expired]
+message = "is verlopen"
+state = "reviewed"
+source = "3a03a742abee1767"
+
+[timing.not_yet]
+message = "is nog niet geldig"
+state = "reviewed"
+source = "04dcf634ee4b18e7"
+
+[timing.issued_ahead]
+message = "is uitgegeven op een tijd die voorloopt op deze klok"
+state = "reviewed"
+source = "f6a776e221d0b88b"
+
+[timing.backward]
+message = "verloopt voordat het is uitgegeven"
+state = "reviewed"
+source = "2d569d7c64cd608f"
+
+[timing.too_long]
+message = "is langer geldig dan wordt geaccepteerd"
+state = "reviewed"
+source = "8f7ed15441c537d2"
+
+[timing.no_expiry]
+message = "noemt geen tijd waarop het verloopt"
+state = "reviewed"
+source = "c06f9684940465e2"
+
+[timing.no_issue]
+message = "noemt geen tijd waarop het is uitgegeven"
+state = "reviewed"
+source = "50be12ac58e6a683"
+
+[timing.not_whole]
+message = "noemt een tijd die geen geheel aantal seconden sinds 1970 is"
+state = "reviewed"
+source = "2dfedfe6f64acc93"
+
+[detail.refused]
+message = "{$refused}: {$correct}"
+state = "reviewed"
+source = "8d666959aa8d9f96"
+
+[explained.refused.what]
+message = "Een ondertekend token is geweigerd."
+state = "reviewed"
+source = "4f223ac69c6bb6e9"
+
+[explained.refused.means]
+message = "Niemand is ermee aangemeld."
+state = "reviewed"
+source = "f4be657558193ac4"
+
+[explained.refused.todo.presenter]
+message = "Als de uitgever het wel heeft uitgegeven, laat dan wie het programma beheert het logboek ervan lezen."
+state = "reviewed"
+source = "41e6c60646ed8745"
+
+[explained.refused.todo.key]
+message = "Haal de sleutels van de uitgever opnieuw op, niet vaker dan af en toe."
+state = "reviewed"
+source = "f391e4ff1b9ddc7d"
+
+[explained.refused.todo.clock]
+message = "Controleer of de klok van deze machine goed staat."
+state = "reviewed"
+source = "4c7537f8277def44"
+
+[explained.refused.todo.timing]
+message = "Als de uitgever het wel heeft uitgegeven, laat die dan elke tijd schrijven als hele seconden sinds 1970, met een einde na de tijd van uitgifte en een geldigheid die niet langer is dan wordt geaccepteerd."
+state = "reviewed"
+source = "ac22a16f1c009338"
+
+[explained.refused.todo.critical]
+message = "Als de uitgever het wel heeft uitgegeven, laat die dan ondertekenen zonder kritieke uitbreidingen: hier wordt er geen begrepen."
+state = "reviewed"
+source = "34bf3d94b0249269"
+
+[explained.refused.todo.unfit_key]
+message = "Controleer of de sleutels van de uitgever zeggen waarvoor elke sleutel is, en of zijn RSA-sleutels zo lang zijn als de regels vragen."
+state = "reviewed"
+source = "56ac15b6d33a3d34"
+
+[explained.refused.todo.sign_in]
+message = "Laat de gebruiker zich opnieuw aanmelden."
+state = "reviewed"
+source = "3ff2c603b6a59c5b"
+
+[explained.refused.todo.claim]
+message = "Als de uitgever het wel heeft uitgegeven, controleer dan de patronen waaraan de claims worden getoetst."
+state = "reviewed"
+source = "593075b073d99f13"
+
+[explained.refused.todo.rules]
+message = "Als de uitgever het wel heeft uitgegeven, controleer dan de regels waaraan het token wordt getoetst tegen wat de uitgever over zijn tokens zegt."
+state = "reviewed"
+source = "c3a6975cd11a3d5b"

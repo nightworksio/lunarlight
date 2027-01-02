@@ -6,7 +6,7 @@ and marked texts on top, with the WebSocket and the timer left to the caller.
 
 It holds a run as the Rust crate `lunarlight-browser` does, and the shared
 vectors in `vectors/browser` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-encoding`, `-json`, `-secret`,
+`@nightworksio/lunarlight-shared`, `-encoding`, `-json`, `-secret`,
 `-textmark` and `-url`, and nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts

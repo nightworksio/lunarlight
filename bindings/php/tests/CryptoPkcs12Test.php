@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Closure;
 use Error;
 use Exception;
 use Lunarlight\Crypto\BundleError;
@@ -27,6 +26,7 @@ use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Decoded;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Handed;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
@@ -96,7 +96,7 @@ final class CryptoPkcs12Test extends TestCase
         self::assertNotSame($bundle->expose(), Pkcs12::bundled($certificate, $key, $bundling)->expose());
         self::assertSame("\x30", $bundle->expose()[0]);
         $cheap = $bundling->iterated(1);
-        $refused = self::thrown(static fn(): mixed => Pkcs12::bundled($certificate, $key, $cheap, $drawn()));
+        $refused = Printing::thrown(static fn(): mixed => Pkcs12::bundled($certificate, $key, $cheap, $drawn()));
         self::assertInstanceOf(BundleError::class, $refused);
         self::assertSame(
             [BundleReason::BelowFloor, BundleReason::BelowFloor, 'below_floor'],
@@ -116,26 +116,29 @@ final class CryptoPkcs12Test extends TestCase
             'unpaired' => [PrivateKey::drawn(KeyKind::Ed25519), $bundling],
         ];
         foreach ($refusals as $kind => [$paired, $asked]) {
-            $refused = self::thrown(static fn(): mixed => Pkcs12::bundled($certificate, $paired, $asked));
+            $refused = Printing::thrown(static fn(): mixed => Pkcs12::bundled($certificate, $paired, $asked));
             self::assertInstanceOf(BundleError::class, $refused, $kind);
             self::assertSame([BundleReason::from($kind), $kind], [$refused->reason, $refused->kind()]);
             self::assertNotSame('', $refused->getMessage());
             self::assertNull($refused->getPrevious());
         }
 
-        $short = self::thrown(
+        $short = Printing::thrown(
             static fn(): mixed => Pkcs12::bundled($certificate, $key, $bundling, new Randomizer(new Handed('short'))),
         );
         self::assertInstanceOf(CryptoError::class, $short);
-        self::assertSame([Failure::Unsealable, 'unsealable'], [$short->failure, $short->kind()]);
+        self::assertSame([Failure::Unsealable, 'unsealable'], [$short->reason, $short->kind()]);
         self::assertInstanceOf(RuntimeException::class, $short->getPrevious());
-        $other = self::thrown(
+        $other = Printing::thrown(
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn(): mixed => Pkcs12::bundled($certificate, $key, $bundling, new stdClass()),
         );
         self::assertInstanceOf(TypeError::class, $other);
-        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => $bundling->iterated(-1)));
-        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => Bundling::of(new Secret("\xFF"))));
+        self::assertInstanceOf(ValueError::class, Printing::thrown(static fn(): mixed => $bundling->iterated(-1)));
+        self::assertInstanceOf(
+            ValueError::class,
+            Printing::thrown(static fn(): mixed => Bundling::of(new Secret("\xFF"))),
+        );
     }
 
     public function testABundleIsReadBackByItsPasswordAlone(): void
@@ -164,7 +167,7 @@ final class CryptoPkcs12Test extends TestCase
             'too_large' => [new Secret(str_repeat("\0", Pkcs12::MOST_BYTES + 1)), $unbundling],
         ];
         foreach ($refusals as $kind => [$given, $asked]) {
-            $refused = self::thrown(static fn(): mixed => Pkcs12::unbundled($given, $asked));
+            $refused = Printing::thrown(static fn(): mixed => Pkcs12::unbundled($given, $asked));
             self::assertInstanceOf(UnbundleError::class, $refused, $kind);
             self::assertSame(
                 [UnbundleReason::from($kind), UnbundleReason::from($kind), $kind],
@@ -193,11 +196,11 @@ final class CryptoPkcs12Test extends TestCase
         );
         self::assertSame([], $old->allowing([])->__debugInfo()['allowed']);
         self::assertStringNotContainsString('correct horse', print_r($old, true));
-        self::assertInstanceOf(ValueError::class, self::thrown(static fn(): mixed => $unbundling->within(-1)));
+        self::assertInstanceOf(ValueError::class, Printing::thrown(static fn(): mixed => $unbundling->within(-1)));
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $wrong = self::thrown(static fn(): mixed => $unbundling->allowing(['sha1']));
+        $wrong = Printing::thrown(static fn(): mixed => $unbundling->allowing(['sha1']));
         self::assertInstanceOf(TypeError::class, $wrong);
-        $binary = self::thrown(static fn(): mixed => Unbundling::of(new Secret("\xFF")));
+        $binary = Printing::thrown(static fn(): mixed => Unbundling::of(new Secret("\xFF")));
         self::assertInstanceOf(ValueError::class, $binary);
     }
 
@@ -232,10 +235,10 @@ final class CryptoPkcs12Test extends TestCase
             Pkcs12::class => null,
             Unbundling::class => $unbundling,
             Unbundled::class => Pkcs12::unbundled($bundle, $unbundling),
-            UnbundleError::class => self::thrown(
+            UnbundleError::class => Printing::thrown(
                 static fn(): mixed => Pkcs12::unbundled(new Secret(''), $unbundling),
             ),
-            BundleError::class => self::thrown(
+            BundleError::class => Printing::thrown(
                 static fn(): mixed => Pkcs12::bundled(
                     self::certificate(PrivateKey::drawn(KeyKind::Ed25519)),
                     PrivateKey::drawn(KeyKind::Ed25519),
@@ -243,12 +246,10 @@ final class CryptoPkcs12Test extends TestCase
                 ),
             ),
         ];
-        $scope = self::class;
         foreach ($objects as $class => $object) {
             $reflected = new ReflectionClass($class);
             self::assertTrue($reflected->isFinal(), $class);
             self::assertSame($object instanceof Throwable, $reflected->hasMethod('__toString'), $class);
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
             if ($object === null) {
                 continue;
             }
@@ -260,7 +261,7 @@ final class CryptoPkcs12Test extends TestCase
             }
         }
         $constructor = new ReflectionMethod(Bundling::class, '__construct');
-        $refused = self::thrown(static fn(): mixed => $constructor->invoke($bundling));
+        $refused = Printing::thrown(static fn(): mixed => $constructor->invoke($bundling));
         self::assertSame(
             [Error::class, 'the object is not made: only the extension makes one'],
             [$refused::class, $refused->getMessage()],
@@ -271,29 +272,5 @@ final class CryptoPkcs12Test extends TestCase
     private static function certificate(PrivateKey $key): Certificate
     {
         return SelfSigned::of([Named::dns('localhost')])->sign($key);
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

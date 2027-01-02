@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-below-in-a-login-does-not-end-it",
+  "input": {
+    "text": "curl -u \"a:one\nab\\\" zqx\" end"
+  },
+  "expect": {
+    "ok": {
+      "text": "curl -u [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

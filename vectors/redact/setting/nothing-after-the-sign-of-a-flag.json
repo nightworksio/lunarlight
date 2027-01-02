@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/nothing-after-the-sign-of-a-flag",
+  "input": {
+    "text": "--password="
+  },
+  "expect": {
+    "ok": {
+      "text": "--password=",
+      "report": {}
+    }
+  }
+}

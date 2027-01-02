@@ -208,11 +208,6 @@ message = "het bericht roept de functies van de toepassing meer dan {$most :inte
 state = "reviewed"
 source = "579cf641c313560e"
 
-[at]
-message = "{$what} (op byte {$at :integer useGrouping=never})"
-state = "reviewed"
-source = "1e3cc0d1f57ae955"
-
 [plural_forms.expected.field_name]
 message = "de naam van een veld"
 state = "reviewed"

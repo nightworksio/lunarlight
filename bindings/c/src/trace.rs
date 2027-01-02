@@ -14,15 +14,17 @@
 //! [`LUNARLIGHT_TRACE_MOST_DRAWN`] of them at most.
 
 use std::mem::MaybeUninit;
+use std::time::Duration;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::{self as bridge, Endpoint, Export, Span, Tracer};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, bytes, called,
-    handed, held, place, secrets, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    boundary, called, handed, handle, held, place, text, told,
 };
 use crate::redact::LunarlightRedactor;
-use crate::secret::{LunarlightSecret, LunarlightSecrets};
+use crate::secret::LunarlightSecret;
 
 /// The most random bytes a span draws: a trace's id and its own. Written
 /// out, as cbindgen writes a number and no path, and held to the bridge's.
@@ -35,17 +37,25 @@ pub mod meter;
 
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries, held as secrets.
-pub struct LunarlightTraceEndpoint(Endpoint);
+pub struct LunarlightTraceEndpoint(Endpoint, Broken);
+
+handle!(LunarlightTraceEndpoint(Endpoint));
 
 /// Records taken from a tracer, a meter or a logger, written as the
 /// request that sends them.
-pub struct LunarlightTraceExport(Export);
+pub struct LunarlightTraceExport(Export, Broken);
+
+handle!(LunarlightTraceExport(Export));
 
 /// What begins spans and keeps them until the host sends them.
-pub struct LunarlightTracer(Tracer);
+pub struct LunarlightTracer(Tracer, Broken);
+
+handle!(LunarlightTracer(Tracer));
 
 /// One piece of work a tracer began. What it is told is kept once it ends.
-pub struct LunarlightSpan(Span);
+pub struct LunarlightSpan(Span, Broken);
+
+handle!(LunarlightSpan(Span));
 
 /// What the call of the bridge's that answers JSON, lent the text `len`
 /// bytes long at `ptr`, writes to `out`.
@@ -146,18 +156,14 @@ pub unsafe extern "C" fn lunarlight_trace_carried(
 pub unsafe extern "C" fn lunarlight_trace_endpoint_new(
     given: *const u8,
     given_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceEndpoint>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `given_len` bytes at `given`.
-        let given = unsafe { text(given, given_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(given, given_len), secrets(secrets, secrets_len)] => {
         let endpoint = Endpoint::new(given, &secrets)?;
-        Ok(handed(out, LunarlightTraceEndpoint(endpoint)))
+        Ok(handed(out, LunarlightTraceEndpoint::of(endpoint)))
     })
 }
 
@@ -169,18 +175,15 @@ pub extern "C" fn lunarlight_trace_endpoint_host(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let endpoint = held(endpoint, "the endpoint")?;
+    boundary!(failure, place[out], held[endpoint "the endpoint"] => {
         Ok(answered(out, endpoint.0.host()))
     })
 }
 
-/// Frees `endpoint`. A null `endpoint` is nothing to free.
+/// Frees `_endpoint`. A null `_endpoint` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_endpoint_free(endpoint: Option<Box<LunarlightTraceEndpoint>>) {
-    drop(endpoint);
-}
+pub extern "C" fn lunarlight_trace_endpoint_free(_endpoint: Option<Box<LunarlightTraceEndpoint>>) {}
 
 /// What it sends, `traces`, `metrics` or `logs`, which the library keeps.
 #[unsafe(no_mangle)]
@@ -189,9 +192,7 @@ pub extern "C" fn lunarlight_trace_export_signal(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let export = held(export, "the export")?;
+    boundary!(failure, place[out], held[export "the export"] => {
         Ok(told(out, LunarlightStr::of(export.0.signal())))
     })
 }
@@ -203,8 +204,7 @@ pub extern "C" fn lunarlight_trace_export_records(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(export, "the export")?.0.records()))
     })
 }
@@ -216,8 +216,7 @@ pub extern "C" fn lunarlight_trace_export_host(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(export, "the export")?.0.host()))
     })
 }
@@ -230,8 +229,7 @@ pub extern "C" fn lunarlight_trace_export_request(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(export, "the export")?.0.request()))
     })
 }
@@ -243,8 +241,7 @@ pub extern "C" fn lunarlight_trace_export_secrets(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(export, "the export")?.0.secrets().len()))
     })
 }
@@ -258,16 +255,14 @@ pub extern "C" fn lunarlight_trace_export_secret(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = self::place(out)?;
-        let export = held(export, "the export")?;
+    boundary!(failure, place[out], held[export "the export"] => {
         let secret = export.0.secrets().get(place).ok_or_else(|| {
             lunarlight_bridge::Failure::new(
                 lunarlight_bridge::Failure::REQUEST,
                 format_args!("the request names no secret at {place}"),
             )
         })?;
-        Ok(handed(out, LunarlightSecret(secret.clone())))
+        Ok(handed(out, LunarlightSecret::of(secret.clone())))
     })
 }
 
@@ -278,17 +273,15 @@ pub extern "C" fn lunarlight_trace_export_body(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(export, "the export")?.0.body()))
     })
 }
 
-/// Frees `export`. A null `export` is nothing to free.
+/// Frees `_export`. A null `_export` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_export_free(export: Option<Box<LunarlightTraceExport>>) {
-    drop(export);
-}
+pub extern "C" fn lunarlight_trace_export_free(_export: Option<Box<LunarlightTraceExport>>) {}
 
 /// Writes `taken` where `out` points: its handle, or null where nothing
 /// was taken.
@@ -296,7 +289,7 @@ fn taken(
     out: &mut MaybeUninit<Option<Box<LunarlightTraceExport>>>,
     taken: Option<Export>,
 ) -> LunarlightStatus {
-    out.write(taken.map(|export| Box::new(LunarlightTraceExport(export))));
+    out.write(taken.map(|export| Box::new(LunarlightTraceExport::of(export))));
     LunarlightStatus::Done
 }
 
@@ -314,13 +307,7 @@ unsafe fn settled(
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
     settle: impl FnOnce(&str, &[u8]) -> Result<usize, lunarlight_bridge::Failure>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: this function's caller lends `answer_len` bytes at
-        // `answer`.
-        let answer = unsafe { text(answer, answer_len) }?;
-        // SAFETY: this function's caller lends `body_len` bytes at `body`.
-        let body = unsafe { bytes(body, body_len) }?;
+    boundary!(failure, place[out], read[text(answer, answer_len), bytes(body, body_len)] => {
         Ok(told(out, settle(answer, body)?))
     })
 }
@@ -340,20 +327,16 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTracer>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let endpoint = held(endpoint, "the endpoint")?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `described_len` bytes at `described`.
-        let described = unsafe { text(described, described_len) }?;
+    boundary!(failure, place[out], held[endpoint "the endpoint", redactor "the redactor"], read[text(described, described_len)] => {
         let tracer = Tracer::new(described, &endpoint.0, &redactor.0)?;
-        Ok(handed(out, LunarlightTracer(tracer)))
+        Ok(handed(out, LunarlightTracer::of(tracer)))
     })
 }
 
-/// A span, begun at `now` as the JSON at `begun` says, its ids drawn from
-/// the bytes at `random`, written to `out`; or null written there where
-/// `random` holds too few bytes, which the tracer counts as `undrawn`.
+/// A span, begun at `now`, in milliseconds after the Unix epoch, as the JSON
+/// at `begun` says, its ids drawn from the bytes at `random`, written to
+/// `out`; or null written there where `random` holds too few bytes, which the
+/// tracer counts as `undrawn`.
 ///
 /// # Safety
 ///
@@ -365,19 +348,13 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_begin(
     begun_len: usize,
     random: *const u8,
     random_len: usize,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSpan>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let tracer = held(tracer, "the tracer")?;
-        // SAFETY: the caller lends `begun_len` bytes at `begun`.
-        let begun = unsafe { text(begun, begun_len) }?;
-        // SAFETY: the caller lends `random_len` bytes at `random`.
-        let random = unsafe { bytes(random, random_len) }?;
-        let span = tracer.0.begin(begun, random, now)?;
-        out.write(span.map(|span| Box::new(LunarlightSpan(span))));
+    boundary!(failure, place[out], held[tracer "the tracer"], read[text(begun, begun_len), bytes(random, random_len)] => {
+        let span = tracer.0.begin(begun, random, Instant::of(now)?)?;
+        out.write(span.map(|span| Box::new(LunarlightSpan::of(span))));
         Ok(LunarlightStatus::Done)
     })
 }
@@ -397,11 +374,7 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_carried_on(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let tracer = held(tracer, "the tracer")?;
-        // SAFETY: the caller lends `headers_len` bytes at `headers`.
-        let headers = unsafe { text(headers, headers_len) }?;
+    boundary!(failure, place[out], held[tracer "the tracer"], read[text(headers, headers_len)] => {
         Ok(answered(out, tracer.0.carried_on(headers)?))
     })
 }
@@ -414,8 +387,7 @@ pub extern "C" fn lunarlight_trace_tracer_counts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(tracer, "the tracer")?.0.counts()))
     })
 }
@@ -427,23 +399,22 @@ pub extern "C" fn lunarlight_trace_tracer_pending(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(tracer, "the tracer")?.0.pending()))
     })
 }
 
-/// Whether what it holds is due to be sent at `now`.
+/// Whether what it holds is due to be sent at `now`, in milliseconds after
+/// the Unix epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_tracer_due(
     tracer: Option<&LunarlightTracer>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        Ok(told(out, held(tracer, "the tracer")?.0.due(now)))
+    boundary!(failure, place[out] => {
+        Ok(told(out, held(tracer, "the tracer")?.0.due(Instant::of(now)?)))
     })
 }
 
@@ -455,8 +426,7 @@ pub extern "C" fn lunarlight_trace_tracer_take(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceExport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(taken(out, held(tracer, "the tracer")?.0.take()))
     })
 }
@@ -495,12 +465,11 @@ pub unsafe extern "C" fn lunarlight_trace_tracer_settle(
     }
 }
 
-/// Frees `tracer`, and every span it holds that was not taken. A null
-/// `tracer` is nothing to free.
+/// Frees `_tracer`, and every span it holds that was not taken. A null
+/// `_tracer` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_tracer_free(tracer: Option<Box<LunarlightTracer>>) {
-    drop(tracer);
-}
+pub extern "C" fn lunarlight_trace_tracer_free(_tracer: Option<Box<LunarlightTracer>>) {}
 
 /// Its context, as JSON.
 #[unsafe(no_mangle)]
@@ -509,8 +478,7 @@ pub extern "C" fn lunarlight_trace_span_context(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(span, "the span")?.0.context()))
     })
 }
@@ -523,8 +491,7 @@ pub extern "C" fn lunarlight_trace_span_recording(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(span, "the span")?.0.is_recording()))
     })
 }
@@ -541,10 +508,7 @@ pub unsafe extern "C" fn lunarlight_trace_span_name(
     name_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let span = held(span, "the span")?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
+    boundary!(failure, held[span "the span"], read[text(name, name_len)] => {
         span.0.name(name);
         Ok(LunarlightStatus::Done)
     })
@@ -562,10 +526,7 @@ pub unsafe extern "C" fn lunarlight_trace_span_set(
     attributes_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let span = held(span, "the span")?;
-        // SAFETY: the caller lends `attributes_len` bytes at `attributes`.
-        let attributes = unsafe { text(attributes, attributes_len) }?;
+    boundary!(failure, held[span "the span"], read[text(attributes, attributes_len)] => {
         span.0.set(attributes)?;
         Ok(LunarlightStatus::Done)
     })
@@ -584,32 +545,31 @@ pub unsafe extern "C" fn lunarlight_trace_span_status(
     status_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let span = held(span, "the span")?;
-        // SAFETY: the caller lends `status_len` bytes at `status`.
-        let status = unsafe { text(status, status_len) }?;
+    boundary!(failure, held[span "the span"], read[text(status, status_len)] => {
         span.0.status(status)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Ends it at `now`, keeping it to be sent where its trace is sampled. It
-/// is ended once: what is told it after is not kept.
+/// Ends it `nanoseconds` after it was begun, by the clock it was begun by,
+/// keeping it to be sent where its trace is sampled. It is ended once: what
+/// is told it after is not kept.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_span_end(
+pub extern "C" fn lunarlight_trace_span_end_ns(
     span: Option<&LunarlightSpan>,
-    now: f64,
+    nanoseconds: u64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
     called(failure, || {
-        held(span, "the span")?.0.end(now);
+        held(span, "the span")?
+            .0
+            .end(Duration::from_nanos(nanoseconds));
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Frees `span`. One that has not ended is not kept. A null `span` is
+/// Frees `_span`. One that has not ended is not kept. A null `_span` is
 /// nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_span_free(span: Option<Box<LunarlightSpan>>) {
-    drop(span);
-}
+pub extern "C" fn lunarlight_trace_span_free(_span: Option<Box<LunarlightSpan>>) {}

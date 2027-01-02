@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/if-then-else/non-interference-across-combined-schemas",
+  "input": {
+    "description": "non-interference across combined schemas",
+    "schema": "{\"allOf\": [{\"if\": {\"exclusiveMaximum\": 0}}, {\"then\": {\"minimum\": -10}}, {\"else\": {\"multipleOf\": 2}}]}",
+    "tests": [
+      {
+        "description": "valid, but would have been invalid through then",
+        "data": "-100"
+      },
+      {
+        "description": "valid, but would have been invalid through else",
+        "data": "3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

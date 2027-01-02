@@ -5,8 +5,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Proxy, Timeout};
-use lunarlight_egress_tokio::{BuildError, Native, client};
-use lunarlight_http::UnansweredKind;
+use lunarlight_egress_tokio::{BuildError, TokioDialer, client};
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -89,7 +89,7 @@ fn the_environment_s_proxy_is_read_only_where_the_policy_says_so() {
 
 #[tokio::test]
 async fn a_dial_is_made_to_the_checked_addresses_alone() {
-    let native = Native::new(&Policy::STANDARD).unwrap();
+    let native = TokioDialer::new(&Policy::STANDARD).unwrap();
     let (_listener, held) = listening(false);
     for (addresses, why) in [
         (None, "the addresses its host stands for were not checked"),
@@ -150,7 +150,7 @@ async fn a_name_that_stands_for_nothing_is_unconnected() {
 
 #[tokio::test]
 async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
-    let native = Native::new(&Policy {
+    let native = TokioDialer::new(&Policy {
         connect: Timeout::new(Duration::from_millis(200)).unwrap(),
         ..served().policy
     })
@@ -158,11 +158,11 @@ async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
     let (listener, dial) = listening(true);
     drop(listener);
     let none = native.dial(dial).await.err().unwrap();
-    assert_eq!(none.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(none.unconnected(), Some(UnconnectedKind::Other));
     // Accepted by the system, and never spoken to: TLS waits for an answer.
     let (listener, dial) = listening(true);
     let silent = native.dial(dial).await.err().unwrap();
-    assert_eq!(silent.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(silent.unconnected(), Some(UnconnectedKind::TimedOut));
     drop(listener);
     // TLS begun over a plain connection never spoken to waits as long.
     let (listener, dial) = listening(false);
@@ -179,7 +179,7 @@ async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
 #[tokio::test]
 async fn a_certificate_that_is_not_pinned_is_refused() {
     let elsewhere = served();
-    let native = Native::new(&served().policy).unwrap();
+    let native = TokioDialer::new(&served().policy).unwrap();
     let (listener, dial) = listening(true);
     tokio::spawn(async move {
         let listener = TcpListener::from_std(listener).unwrap();
@@ -187,7 +187,7 @@ async fn a_certificate_that_is_not_pinned_is_refused() {
         let _ = elsewhere.acceptor.accept(socket).await;
     });
     let refused = native.dial(dial).await.err().unwrap();
-    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(refused.unconnected(), Some(UnconnectedKind::Untrusted));
 }
 
 /// A proxy on loopback that answers one `CONNECT` with `status`, and is the
@@ -224,7 +224,7 @@ async fn a_proxy_under_a_policy_that_checks_names_is_asked_for_the_checked_addre
         outward: Outward::Only,
         ..through(port)
     };
-    let native = Native::new(&only).unwrap();
+    let native = TokioDialer::new(&only).unwrap();
     let refused = native
         .dial(Dial::plain(HOST, 587).unwrap())
         .await
@@ -254,7 +254,7 @@ async fn a_proxy_under_a_policy_that_checks_names_is_asked_for_the_checked_addre
 #[tokio::test]
 async fn a_policy_s_proxy_tunnels_to_the_checked_address() {
     let (port, asked) = proxy("200 Connection established").await;
-    let native = Native::new(&through(port)).unwrap();
+    let native = TokioDialer::new(&through(port)).unwrap();
     let mut dial = Dial::plain(HOST, 587).unwrap();
     dial.addresses = Some(vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7))]);
     let mut stream = native.dial(dial).await.unwrap();
@@ -284,9 +284,9 @@ async fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
         proxy: Proxy::At(SecretText::plain(url)),
         ..internal()
     };
-    let refused = Native::new(&told).err().map(|error| error.kind());
+    let refused = TokioDialer::new(&told).err().map(|error| error.kind());
     assert_eq!(refused, Some("proxy"));
-    let native = Native::new(&told.proxy_credentials_in_the_clear()).unwrap();
+    let native = TokioDialer::new(&told.proxy_credentials_in_the_clear()).unwrap();
     let mut dial = Dial::plain(HOST, 587).unwrap();
     dial.addresses = Some(vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7))]);
     let mut stream = native.dial(dial).await.unwrap();
@@ -308,7 +308,7 @@ async fn a_proxy_in_the_clear_is_told_who_asks_where_the_policy_sends_it_so() {
 #[tokio::test]
 async fn an_ipv6_address_is_asked_of_a_proxy_in_brackets() {
     let (port, asked) = proxy("200 Connection established").await;
-    let native = Native::new(&through(port)).unwrap();
+    let native = TokioDialer::new(&through(port)).unwrap();
     let stream = native.dial(Dial::plain("::1", 587).unwrap()).await.unwrap();
     drop(stream);
     assert_eq!(
@@ -320,7 +320,7 @@ async fn an_ipv6_address_is_asked_of_a_proxy_in_brackets() {
 #[tokio::test]
 async fn a_tunnel_the_proxy_refuses_is_unconnected_with_its_status() {
     let (port, _asked) = proxy("403 Forbidden").await;
-    let native = Native::new(&through(port)).unwrap();
+    let native = TokioDialer::new(&through(port)).unwrap();
     let refused = native
         .dial(Dial::plain(HOST, 587).unwrap())
         .await
@@ -338,7 +338,7 @@ fn what_it_connects_as_is_shown_and_never_the_proxy_s_user() {
         )),
         ..internal()
     };
-    let native = Native::new(&told).unwrap();
+    let native = TokioDialer::new(&told).unwrap();
     let shown = format!("{native:?}");
     assert!(shown.contains("checks: false"), "{shown}");
     assert!(

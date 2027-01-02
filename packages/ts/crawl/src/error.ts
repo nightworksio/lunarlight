@@ -2,7 +2,14 @@
 // words the Rust crate says it in.
 
 import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    type Message,
+    type Said,
+    type Says,
+    kindsOf,
+    saysOf,
+} from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -19,10 +26,11 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
     too_many: () => messages.kindTooMany(),
 };
 
-/** Every kind, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Kind, message().english] as const,
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = kindsOf(SAID);
+
+/** What `kind` says, without where or how much. */
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /**
  * Why a sitemap was refused, and where: `line 3: the document is no sitemap or sitemap index`, a
@@ -37,15 +45,15 @@ export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).
 export class SitemapError extends Refusal<Kind> implements Says {
     override readonly name = 'SitemapError';
     /** The limit passed, for `too_large`, `too_deep` and `too_many`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
+    constructor(kind: Kind, bytes: Uint8Array, at: number, most?: number) {
         const fault = SAID[kind]();
         super(kind, fault.english, bytes, at, 'newline');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }
@@ -73,24 +81,17 @@ const WRITE_SAID: Readonly<Record<WriteKind, (count: number) => Message>> = {
  * `too_large` more bytes: the caller splits them over several sitemaps, and lists those in an
  * index.
  */
-export class WriteError extends Error implements Says {
+export class WriteError extends KindedError<WriteKind> {
     override readonly name = 'WriteError';
-    /** The kind's name, the same in every language. */
-    readonly kind: WriteKind;
     /** Where the entry is in the list, counted from 0, for `unwritable`. */
     readonly entry: number | undefined;
     /** The most entries or bytes of a sitemap, for `too_many` and `too_large`. */
-    readonly limit: number | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
+    readonly most: number | undefined;
 
     /** @internal */
     constructor(kind: WriteKind, count: number) {
-        const message = WRITE_SAID[kind](count);
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
+        super(kind, WRITE_SAID[kind](count));
         this.entry = kind === 'unwritable' ? count : undefined;
-        this.limit = kind === 'unwritable' ? undefined : count;
+        this.most = kind === 'unwritable' ? undefined : count;
     }
 }

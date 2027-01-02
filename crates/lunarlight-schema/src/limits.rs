@@ -42,11 +42,21 @@ impl Limits {
     /// The most schemas applied within each other in one check: a `$ref`,
     /// an `allOf` and an item each go one deeper.
     pub const NESTING: usize = 256;
-    /// The most work one check does, counted as the schemas applied, the
-    /// values compared, the members looked up and, for each pattern
+    /// The most work one check does, counted as one for each schema
+    /// applied; for each pair of values compared, the characters of the
+    /// shorter of two strings, the significant digits of the shorter of two
+    /// numbers, and one for any other pair; for each member looked up, the
+    /// characters of its key; for each keyword a number is held to, its
+    /// significant digits; each of these at least one; for each pattern
     /// searched, its instructions, each class counted by its ranges, times
-    /// the characters of the text and one, and, where formats are
+    /// the characters of the text and one; and, where formats are
     /// asserted, the characters of each string held to one and one.
+    ///
+    /// It is also the most work reading a model does, counted as one for
+    /// each schema read, one and its name's and doc's characters for each
+    /// field, and for each type read in place, where it is kept and each
+    /// time it is written again, one for each type, field, variant and
+    /// constant in it and each character of what they are called and say.
     pub const WORK: u64 = 10_000_000;
 
     /// The default limits.
@@ -117,7 +127,8 @@ impl Limits {
         }
     }
 
-    /// The same limits, doing at most `work` work in one check.
+    /// The same limits, doing at most `work` work in one check, and in
+    /// reading one model.
     #[must_use]
     pub const fn work(mut self, work: u64) -> Self {
         self.work = work;
@@ -160,10 +171,19 @@ impl Limits {
         self.nesting
     }
 
-    /// The most work of one check.
+    /// The most work of one check, and of reading one model.
     #[must_use]
     pub const fn most_work(self) -> u64 {
         self.work
+    }
+
+    /// What a check or a model that applies more schemas within each other
+    /// than [`Limits::nesting`] is refused for.
+    pub(crate) const fn too_deep(self) -> crate::Kind {
+        crate::Kind::TooDeep {
+            what: crate::Bound::Nesting,
+            most: self.nesting,
+        }
     }
 
     /// The limits `json` reads each document within.

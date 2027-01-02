@@ -1,27 +1,18 @@
 //! HLS playlists, read and written again.
 
+use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::{Failure as Failed, hls};
 use lunarlight_encoding::decode_hex;
 use serde_json::Value;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::hls::{
-    Failure, Guest, Playlist, Reading, Refusal, TypedValue,
+    Address, Failure, Guest, Playlist, Reading, Refusal, TypedValue,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::Text;
-use crate::crossing::{Answer, Request, answered, kind, number, quiet};
+use crate::crossing::{Answer, Request, answered, quiet, whole};
 
-impl From<Failed> for Failure {
-    fn from(failure: Failed) -> Self {
-        Self {
-            kind: kind(&failure, None, Refusal::Other),
-            line: number(&failure, "line"),
-            at: number(&failure, "at"),
-            said: crate::said::of(&failure),
-            message: failure.message,
-        }
-    }
-}
+refused!(Failure, Refusal, whole);
 
 /// The value the bridge read as `answer`, by each type.
 fn typed(mut answer: Answer) -> Result<TypedValue, Failed> {
@@ -42,6 +33,21 @@ fn typed(mut answer: Answer) -> Result<TypedValue, Failed> {
     })
 }
 
+/// What the bridge's `rewrite` answers of `bytes`, read with `reading`, with
+/// each of `replace` in its place.
+fn rewritten(
+    rewrite: impl Fn(&[u8], &str, &str, &[&Secret]) -> Result<String, Failed>,
+    bytes: &[u8],
+    reading: Reading<'_>,
+    replace: Vec<Option<Text<'_>>>,
+) -> Result<String, Failure> {
+    // Written as one, so each secret has a place of its own among those of
+    // both.
+    let request = Request::of(&(reading, replace))?;
+    let part = |place: usize| request.json.get(place).unwrap_or(&Value::Null).to_string();
+    Ok(rewrite(bytes, &part(0), &part(1), &request.secrets())?)
+}
+
 impl Guest for Component {
     fn read(bytes: Vec<u8>, reading: Reading<'_>) -> Result<Playlist, Failure> {
         let request = Request::of(&reading)?;
@@ -54,16 +60,21 @@ impl Guest for Component {
         reading: Reading<'_>,
         replace: Vec<Option<Text<'_>>>,
     ) -> Result<String, Failure> {
-        // Written as one, so each secret has a place of its own among those
-        // of both.
-        let request = Request::of(&(reading, replace))?;
-        let part = |place: usize| request.json.get(place).unwrap_or(&Value::Null).to_string();
-        Ok(hls::rewrite(
-            &bytes,
-            &part(0),
-            &part(1),
-            &request.secrets(),
-        )?)
+        rewritten(hls::rewrite, &bytes, reading, replace)
+    }
+
+    fn every(bytes: Vec<u8>, reading: Reading<'_>) -> Result<Vec<Address>, Failure> {
+        let request = Request::of(&reading)?;
+        let every = hls::every(&bytes, &request.text(), &request.secrets())?;
+        Ok(answered(&every)?)
+    }
+
+    fn rewrite_every(
+        bytes: Vec<u8>,
+        reading: Reading<'_>,
+        replace: Vec<Option<Text<'_>>>,
+    ) -> Result<String, Failure> {
+        rewritten(hls::rewrite_every, &bytes, reading, replace)
     }
 
     fn value(value: String) -> Option<TypedValue> {

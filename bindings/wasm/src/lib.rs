@@ -7,11 +7,13 @@
 //! - `redact`: a redactor made from rules, its text, value and stream, and
 //!   the values learned while the process runs, the gate, the spellings of a
 //!   value and the matching by shape beside it;
+//! - `openid`: checking an ID token, or a bearer token, against the rules a
+//!   caller states, or screening it with no key;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once;
-//! - `webhook-id-token`: `webhook`, and checking an ID token against the
-//!   rules a caller states, or screening it with no key, which a Worker that
-//!   verifies vendors' deliveries leaves out;
+//! - `webhook-id-token`: `webhook` and `openid`, checking the token of a
+//!   bot's activity and taking an ID token once as a delivery, which a
+//!   Worker that verifies vendors' deliveries leaves out;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
 //!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
@@ -34,27 +36,36 @@
 //! the module's, and no credential is written into JSON. A value of the host
 //! is never read here, so what a JavaScript value means, such as a `toJSON`
 //! or a `Date`, is settled by the TypeScript package that calls in, in one
-//! place, the same way with and without this module. A failure is a
+//! place, the same way with and without this module. An instant crosses as the
+//! milliseconds of a `Date`, in JSON as `{ "milliseconds": n }`, and the
+//! `time` module reads the numbers that cross on their own. A failure is a
 //! JavaScript `Error` whose `kind` is the name the kind has in every
 //! language, and whose `detail` names what else it says, as `timing`. Where
 //! the bridge asks the host a question, as `once` asks the store, the glue
-//! puts it to the JavaScript object it was handed and awaits its promise.
+//! answers the question and is handed the answer in a call of its own, so a
+//! call that breaks off is always one that throws.
 //!
 //! `versions()` names the engines a build carries, each with its version, so
 //! a package hands its work only to a module that answers as its own code
 //! does, and keeps its own code for any other. A part of an engine that is
 //! a feature of its own, as `webhook-sign` is, is named beside it, so the
 //! package signs with its own code where the module carries no signer, and
-//! checks an ID token with its own where it carries no `webhook-id-token`.
+//! checks a bot's token with its own where it carries no `webhook-id-token`.
 //!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and
-//! what is left is `versions()`, which the suite tests on the host.
+//! what is left is `versions()` and `time`, which the suite tests on the host.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod js;
+
+#[cfg(any(feature = "openid", feature = "redact", feature = "webhook"))]
+pub mod time;
 
 /// The engines this build carries, by name, each with its version, as JSON:
 /// `{ "redact": "0.1.0", … }`.
@@ -65,6 +76,8 @@ mod js;
 #[must_use]
 pub fn versions() -> String {
     lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "openid")]
+        "openid",
         #[cfg(feature = "redact")]
         "redact",
         #[cfg(feature = "session")]
@@ -93,6 +106,7 @@ mod tests {
         assert_eq!(
             versions,
             serde_json::json!({
+                "openid": version,
                 "redact": version,
                 "session": version,
                 "statement": version,

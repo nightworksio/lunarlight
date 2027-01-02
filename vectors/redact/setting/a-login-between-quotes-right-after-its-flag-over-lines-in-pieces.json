@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "setting/a-login-between-quotes-right-after-its-flag-over-lines-in-pieces",
+  "input": {
+    "pieces": [
+      "mys",
+      "ql -p\"o",
+      "ne",
+      "\ntwo\" shown",
+      "\ncurl",
+      " -u",
+      "\"name:o",
+      "ne",
+      "\ntwo\" https",
+      "://sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p[REDACTED]\n[REDACTED]\ncurl -u[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

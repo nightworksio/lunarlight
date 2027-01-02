@@ -32,14 +32,6 @@ pub(crate) const fn field_weekday() -> Message<'static> {
     Message::plain("schedule.field.weekday", "the weekday field")
 }
 
-/// A schedule says when something runs.
-pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text is longer than {limit} bytes");
-    Message::new("schedule.kind.too_long", english)
-        .public("limit", limit)
-}
-
 /// A cron expression says when something runs, in five fields apart by spaces.
 pub(crate) fn kind_fields(found: impl Into<Whole>) -> Message<'static> {
     let found: Whole = found.into();
@@ -54,7 +46,7 @@ pub(crate) fn kind_fields(found: impl Into<Whole>) -> Message<'static> {
 
 /// A cron expression says when something runs, in five fields apart by spaces. A shortcut is a word that stands for one, and what starts with `@` stays as it is.
 pub(crate) const fn kind_shortcut() -> Message<'static> {
-    Message::plain("schedule.kind.shortcut", "the shortcut is none of @hourly, @daily, @weekly and @monthly")
+    Message::plain("schedule.kind.shortcut", "the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually")
 }
 
 /// A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`.
@@ -99,7 +91,7 @@ pub(crate) fn kind_backwards(field: &dyn Says) -> Message<'_> {
 /// A cron expression says when something runs, in five fields apart by spaces. The field is one of the messages under `field`. A step says that only one in so many counts.
 pub(crate) fn kind_step(field: &dyn Says, high: impl Into<Whole>) -> Message<'_> {
     let high: Whole = high.into();
-    let english = format!("{field} holds a step that is not 1 to {high}");
+    let english = format!("{field} holds a step that is not 1 to {high}, or one after a single number");
     Message::new("schedule.kind.step", english)
         .public("field", field.said())
         .public("high", high)
@@ -212,7 +204,7 @@ pub(crate) const fn explained_too_long_what() -> Sentence<'static> {
 /// A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_too_long_todo() -> Sentence<'static> {
-    Sentence::plain("schedule.explained.too_long.todo", "Write five fields, or one of @hourly, @daily, @weekly and @monthly.")
+    Sentence::plain("schedule.explained.too_long.todo", "Write five fields, or one of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually.")
 }
 
 /// A schedule says when something runs.
@@ -236,5 +228,5 @@ pub(crate) const fn explained_unread_what() -> Sentence<'static> {
 /// A cron expression says when something runs, in five fields apart by spaces. What starts with `@` stays as it is.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unread_todo() -> Sentence<'static> {
-    Sentence::plain("schedule.explained.unread.todo", "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, @daily, @weekly and @monthly.")
+    Sentence::plain("schedule.explained.unread.todo", "Write five fields of numbers, *, ranges, steps and lists, or one of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually.")
 }

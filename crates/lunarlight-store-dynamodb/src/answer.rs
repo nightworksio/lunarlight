@@ -1,20 +1,19 @@
 //! What DynamoDB answers.
 
+use lunarlight_aws::protocol::{error_name, throttled};
 use lunarlight_http::Response;
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_store::StoreError;
 use serde_json::Value;
 
 /// What DynamoDB calls an item that is not as a write expected it.
 const UNEXPECTED: &str = "ConditionalCheckFailedException";
 
-/// The errors that say to ask again, which have the status of one that says the
-/// request is wrong: it was too busy, another region of a global table was
-/// writing the same item, or a transaction was.
-const ASK_AGAIN: [&str; 5] = [
-    "ProvisionedThroughputExceededException",
+/// What DynamoDB calls a write that met another to the same item, one of
+/// another region of a global table or a transaction, which may pass when
+/// asked again as a throttled one may.
+const CONFLICTS: [&str; 2] = [
     "ReplicatedWriteConflictException",
-    "RequestLimitExceeded",
-    "ThrottlingException",
     "TransactionConflictException",
 ];
 
@@ -29,18 +28,16 @@ const CANCELLED_AGAIN: [&str; 3] = [
     "TransactionConflict",
 ];
 
-/// The body of `response` as JSON, where it is.
+/// The body of `response`, where it is JSON.
+///
+/// It is read by `json`'s reader of a stranger's text, within as many bytes as
+/// it has, so one that names a member twice is no answer: of two items or two
+/// reasons `serde_json` keeps the later and other readers the first.
 fn body(response: &Response) -> Option<Value> {
     let body = response.body.as_deref().unwrap_or_default();
-    serde_json::from_slice::<Value>(body).ok()
-}
-
-/// The name of the error `body` tells, where it is one of letters alone.
-fn error_name(body: Option<&Value>) -> Option<&str> {
-    let name = body.and_then(|body| body.get("__type")?.as_str());
-    // `com.amazonaws.dynamodb.v20120810#ResourceNotFoundException`
-    let name = name.and_then(|name| name.rsplit('#').next());
-    name.filter(|name| name.bytes().all(|byte| byte.is_ascii_alphabetic()))
+    let within = lunarlight_json::Limits::new().bytes(body.len());
+    let text = std::str::from_utf8(body).ok()?;
+    strict::unique(text, within, Mark::Refused).ok()
 }
 
 /// The place of the item whose condition did not hold, where `response`
@@ -52,10 +49,10 @@ fn error_name(body: Option<&Value>) -> Option<&str> {
 /// asked again where one says to, and refused otherwise. A reason is told by
 /// its code alone, as an error is by its name.
 pub(crate) fn cancelled(response: &Response) -> Result<Option<usize>, StoreError> {
-    let body = body(response);
-    if response.succeeded() || error_name(body.as_ref()) != Some(CANCELLED) {
+    if response.succeeded() || error_name(response).as_deref() != Some(CANCELLED) {
         return Ok(None);
     }
+    let body = body(response);
     let reasons = body
         .as_ref()
         .and_then(|body| body.get("CancellationReasons"));
@@ -87,21 +84,22 @@ pub(crate) fn cancelled(response: &Response) -> Result<Option<usize>, StoreError
 
 /// The body of `response`, or nothing where a condition did not hold.
 ///
-/// An error is told by its name alone. Its message may quote the request, and with it
-/// the session token the request was signed with.
+/// An error is told by its name alone, as `aws`'s protocol reads it: its message
+/// may quote the request, and with it the session token the request was signed
+/// with.
 pub(crate) fn answered(response: &Response) -> Result<Option<Value>, StoreError> {
-    let body = body(response);
     if response.succeeded() {
         let unread = || StoreError::unavailable("DynamoDB's answer cannot be read");
-        return body.map(Some).ok_or_else(unread);
+        return body(response).map(Some).ok_or_else(unread);
     }
     let status = response.status;
-    let name = error_name(body.as_ref());
+    let name = error_name(response);
+    let name = name.as_deref();
     if name == Some(UNEXPECTED) {
         return Ok(None);
     }
     let said = format!("DynamoDB answered {status} {}", name.unwrap_or_default());
-    let passes = name.is_some_and(|name| ASK_AGAIN.contains(&name));
+    let passes = name.is_some_and(|name| throttled(name) || CONFLICTS.contains(&name));
     Err(if passes || status >= 500 {
         StoreError::unavailable(said.trim_end())
     } else {
@@ -129,7 +127,20 @@ mod tests {
             r#"{"__type": "com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException"}"#;
         assert_eq!(told(400, unexpected), Ok(None));
         let unread = "DynamoDB's answer cannot be read".to_owned();
-        assert_eq!(told(200, "<html>"), Err((FailedKind::Unavailable, unread)));
+        assert_eq!(
+            told(200, "<html>"),
+            Err((FailedKind::Unavailable, unread.clone()))
+        );
+        // Of two items another reader may keep the first, and of two error
+        // names the other.
+        let twice = r#"{"Item": 1, "Item": 2}"#;
+        assert_eq!(told(200, twice), Err((FailedKind::Unavailable, unread)));
+        let named_twice = r#"{"__type": "aws#ConditionalCheckFailedException", "__type": "aws#ThrottlingException"}"#;
+        let refused = (FailedKind::Refused, "DynamoDB answered 400".to_owned());
+        assert_eq!(told(400, named_twice), Err(refused));
+        let mut unreadable = Response::new(200, Headers::new(), "");
+        unreadable.body = Some(b"{\"Item\": \"\xff\"}".to_vec());
+        assert!(answered(&unreadable).is_err());
     }
 
     #[test]
@@ -155,6 +166,9 @@ mod tests {
             let said = format!("DynamoDB answered {status} {name}");
             assert_eq!(told(status, &body.to_string()), Err((failed, said)));
         }
+        let digits = json!({"__type": "aws#Error2"}).to_string();
+        let said = "DynamoDB answered 400 Error2".to_owned();
+        assert_eq!(told(400, &digits), Err((FailedKind::Refused, said)));
         for body in ["", r#"{"__type": "a token"}"#, r#"{"__type": 1}"#] {
             let refused = (FailedKind::Refused, "DynamoDB answered 403".to_owned());
             assert_eq!(told(403, body), Err(refused));

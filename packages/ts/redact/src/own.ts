@@ -1,9 +1,9 @@
-import { lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lineAt, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
 import { MarkerKey } from './drawn.ts';
 import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
-import { handedValues, knownValues, markerKeyOf } from './known.ts';
+import { handedValues, knownValues, longEnough, markerKeyOf } from './known.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
 import { Compiled, shapes } from './shape.ts';
@@ -35,7 +35,7 @@ export class Own implements Engine {
         const key = markerKeyOf(options.markerKey);
         this.#rules = new Rules(
             this.marker,
-            knownValues(options.known),
+            longEnough(knownValues(options.known), options.shortestKnown).long,
             listed(options.keys ?? SHIPPED),
             (options.shapes ?? shapes).map((shape) => new Compiled(shape)),
             options.namedKnown ?? false,

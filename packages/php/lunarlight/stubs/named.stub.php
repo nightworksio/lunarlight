@@ -102,7 +102,7 @@ namespace Lunarlight\Named {
          *
          * @param iterable<string> $known
          *
-         * @throws TypeError where a known name is not a string
+         * @throws TypeError where `known` is no iterable or a known name is not a string
          */
         public static function to(
             #[SensitiveParameter]

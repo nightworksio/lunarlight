@@ -5,13 +5,23 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use super::{Failure, ensure, together};
 
 mod batches;
+mod bounds;
 mod pages;
+mod records;
 
 use batches::{
-    a_batch_is_written_whole, a_batch_of_more_writes_than_the_store_makes_together_is_refused,
-    a_batch_writes_each_key_once, a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+    a_batch_is_held_to_the_keys_it_only_checks_and_leaves_them,
+    a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value, a_batch_is_written_whole,
+    a_batch_of_more_writes_than_the_store_makes_together_is_refused, a_batch_writes_each_key_once,
+    a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
     a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
     of_batches_that_expect_the_same_one_is_written,
+    of_two_batches_that_each_write_what_the_other_checks_one_is_written,
+};
+pub use bounds::reads_a_longer_key;
+use bounds::{
+    a_key_of_the_most_bytes_is_kept_and_no_longer_one_written,
+    a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 };
 pub use pages::reads_a_page_alone;
 use pages::{
@@ -22,12 +32,18 @@ use pages::{
     a_prefix_with_nothing_under_it_pages_no_key,
     the_pages_of_a_prefix_hold_each_key_under_it_once_whatever_their_size,
 };
+use records::{
+    a_list_of_pairs_is_changed_whole_or_refused_before_anything_is_decided,
+    a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land,
+    records_are_changed_together_or_refused_before_anything_is_decided,
+};
 
 crate::suite! {
     /// What every [`Kv`] does: it keeps each value at its versionstamp, writes and
     /// deletes only against the versionstamp it was given, never gives one out
     /// again, lets one of several writers win, lists what lies under a prefix
-    /// and nothing else, and reads the keys it lists apart from their values.
+    /// and nothing else, reads the keys it lists apart from their values, and
+    /// refuses a key of no parts.
     ///
     /// Its keys are read a page at a time as well: each key under a prefix
     /// once, in one order whatever the size of a page, on past what was
@@ -38,8 +54,23 @@ crate::suite! {
     /// writes three at least, makes every write of a batch or none, names
     /// the write whose key moved, refuses a batch that writes a key twice
     /// or holds more than it said, and lets one of several batches that
-    /// expect the same through. One that says it writes none refuses every
-    /// batch, and keeps nothing of it.
+    /// expect the same through. A key a batch only checks is held as one it
+    /// writes, and keeps its value and its versionstamp. One that says it
+    /// writes none refuses every batch, and keeps nothing of it.
+    ///
+    /// Three typed records are changed together through
+    /// [`Records`](lunarlight_store::Records) over a store that writes three
+    /// keys at once, and refused by any other before their change is decided.
+    /// So is a list of pairs, by every record of it.
+    /// A record whose write went unanswered is not said to be left: the
+    /// write still lands at the versionstamp it was made at.
+    ///
+    /// It keeps a key of the most bytes it says and a value of the most it
+    /// says, and refuses to write one past either in the one sentence every
+    /// store gives, in a batch as alone. Nothing is at a longer key and nothing
+    /// is deleted there, with no error: [`reads_a_longer_key`] holds a store to
+    /// what it does where a record is. A store that keeps a value of more than 4 MiB is held to its
+    /// number by its own tests.
     ///
     /// Each case keeps to keys under `lunarlight-conformance` and clears them
     /// first, so a store that outlives the run is run again as it is.
@@ -53,6 +84,7 @@ crate::suite! {
         a_prefix_lists_what_lies_under_it_and_nothing_else,
         the_keys_under_a_prefix_are_those_it_lists,
         a_key_is_the_list_of_its_parts,
+        a_key_of_no_parts_is_refused,
         of_writers_making_one_key_one_wins,
         of_writers_replacing_one_value_one_wins,
         of_a_write_and_a_delete_at_one_versionstamp_one_wins,
@@ -65,9 +97,17 @@ crate::suite! {
         a_store_that_writes_nothing_together_refuses_a_batch_and_keeps_none_of_it,
         a_batch_is_written_whole,
         a_conflict_on_one_key_leaves_every_key_of_its_batch_untouched,
+        a_batch_is_held_to_the_keys_it_only_checks_and_leaves_them,
         a_batch_writes_each_key_once,
         a_batch_of_more_writes_than_the_store_makes_together_is_refused,
+        a_batch_is_held_to_the_most_bytes_of_a_key_and_of_a_value,
         of_batches_that_expect_the_same_one_is_written,
+        of_two_batches_that_each_write_what_the_other_checks_one_is_written,
+        records_are_changed_together_or_refused_before_anything_is_decided,
+        a_list_of_pairs_is_changed_whole_or_refused_before_anything_is_decided,
+        a_record_left_after_a_write_went_unanswered_is_unsettled_as_it_may_land,
+        a_key_of_the_most_bytes_is_kept_and_no_longer_one_written,
+        a_value_of_the_most_bytes_is_kept_and_a_larger_one_refused,
 }
 
 /// How many writers race for one key.
@@ -304,6 +344,18 @@ async fn the_keys_under_a_prefix_are_those_it_lists<K: Kv>(kv: &K) -> Result<(),
     )
 }
 
+/// A key is built from a list that may be empty, so a store that held one of
+/// no parts would hide in a test what another refuses in production.
+async fn a_key_of_no_parts_is_refused<K: Kv>(kv: &K) -> Result<(), Failure> {
+    let key = cleared(kv, "partless").await?;
+    let versionstamp = made(kv, &key, b"1").await?;
+    ensure(kv.get(&[]).await.is_err(), "a key of no parts was read")?;
+    let written = kv.set_if(&[], b"1".to_vec(), None).await;
+    ensure(written.is_err(), "a key of no parts was written")?;
+    let deleted = kv.delete_if(&[], versionstamp).await;
+    ensure(deleted.is_err(), "a key of no parts was deleted")
+}
+
 /// A store with keys of one text joins the parts, and what it joins them with
 /// may be in a part. Two keys that join to the same text are one row, and one
 /// customer reads another's.
@@ -325,9 +377,7 @@ async fn a_key_is_the_list_of_its_parts<K: Kv>(kv: &K) -> Result<(), Failure> {
     .collect();
     for key in &keys {
         ensure(
-            kv.set_if(key, key.concat().into_bytes(), None)
-                .await?
-                .is_some(),
+            kv.set_if(key, VALUE.to_vec(), None).await?.is_some(),
             "two keys of different parts are one",
         )?;
     }

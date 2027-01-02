@@ -1,6 +1,6 @@
 // A media type, as RFC 6838 names one and RFC 9110 writes its parameters.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-shared';
 
 import { ALNUM, Cursor, among } from './written.ts';
 
@@ -23,7 +23,7 @@ export const MIME_TYPES: readonly string[] = [
 ];
 
 /** The most characters of a subtype, as RFC 6838 bounds a name. */
-const NAME = 127;
+const MOST_SUBTYPE = 127;
 
 /** What RFC 6838 takes in a name: letters, digits and these marks. */
 const NAME_UNITS = `${ALNUM}!#$&-^_.+`;
@@ -59,7 +59,7 @@ export function isMime(text: string): boolean {
  */
 function isName(cursor: Cursor): boolean {
     const starts = among(ALNUM, cursor.peek());
-    return cursor.eatWhile(NAME_UNITS) <= NAME && starts;
+    return cursor.eatWhile(NAME_UNITS) <= MOST_SUBTYPE && starts;
 }
 
 /**

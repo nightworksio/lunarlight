@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_http::{Response, TooLong, status};
 use lunarlight_json::strict::{self, Strict};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -71,7 +71,7 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
 ///
 /// [`Kind::Malformed`] where it is not, of the member that did not read.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
-    strict::from_slice(body).map_err(|_| Error::malformed(strict::unread_member::<T>(body)))
+    strict::from_slice(body).map_err(|unread| Error::malformed(unread.member()))
 }
 
 /// A `T` read from an object alone where serde reads it from a value it
@@ -122,6 +122,7 @@ pub(crate) struct Counted(#[serde(deserialize_with = "number")] pub(crate) u64);
 
 /// What GitLab writes after the time of day in a webhook's times, which
 /// are in UTC: `2026-10-28 21:42:40 UTC`.
+#[cfg(feature = "events")]
 const GITLAB_UTC: &str = " UTC";
 
 /// The moment `text` writes, as RFC 3339 does, with any offset, or as
@@ -133,6 +134,7 @@ const GITLAB_UTC: &str = " UTC";
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it writes none of them.
+#[cfg(feature = "events")]
 pub(crate) fn hook_at(text: &str) -> Result<Timestamp, Error> {
     if let Some((date, time)) = text
         .strip_suffix(GITLAB_UTC)
@@ -156,6 +158,7 @@ pub(crate) fn hook_at(text: &str) -> Result<Timestamp, Error> {
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is there and writes none.
+#[cfg(feature = "events")]
 pub(crate) fn hook_at_any(text: Option<&str>) -> Result<Option<Timestamp>, Error> {
     text.map(hook_at).transpose()
 }
@@ -265,6 +268,13 @@ pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
     Error::answered(kind, response.status, said)
 }
 
+/// An error of `kind`, of the status `response` answered, with what the
+/// forge said of it.
+pub(crate) fn reasoned(kind: Kind, forge: Forge, response: &Response) -> Error {
+    let said = refused(forge, response).said().cloned();
+    Error::answered(kind, response.status, said)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -370,6 +380,13 @@ mod tests {
             "2026-01-02T03:04:05.081Z"
         );
         assert_eq!(at("yesterday").unwrap_err().reason(), Kind::Malformed);
+        assert_eq!(at_any(None).unwrap(), None);
+        assert!(at_any(Some("2026-01-01T00:00:00Z")).unwrap().is_some());
+    }
+
+    #[cfg(feature = "events")]
+    #[test]
+    fn a_webhook_time_is_read_as_each_forge_writes_it() {
         assert_eq!(
             hook_at("2026-10-28 21:42:40 UTC").unwrap().to_string(),
             "2026-10-28T21:42:40Z"
@@ -394,14 +411,12 @@ mod tests {
         ] {
             assert_eq!(hook_at(written).unwrap_err().reason(), Kind::Malformed);
         }
-        assert_eq!(at_any(None).unwrap(), None);
         assert_eq!(hook_at_any(None).unwrap(), None);
         assert!(
             hook_at_any(Some("2026-01-01 00:00:00 UTC"))
                 .unwrap()
                 .is_some()
         );
-        assert!(at_any(Some("2026-01-01T00:00:00Z")).unwrap().is_some());
     }
 
     #[test]

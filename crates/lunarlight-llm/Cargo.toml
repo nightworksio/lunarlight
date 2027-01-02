@@ -8,13 +8,18 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["llm", "anthropic", "openai", "gemini", "json-schema"]
+categories = ["artificial-intelligence", "api-bindings"]
 
 [features]
-# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# `InferError` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The name of the error a refusal of Bedrock's answers with, read as every
+# client of AWS's JSON protocols reads it.
+lunarlight-aws.workspace = true
 # An image a message carries is sent as base64, the one way every provider
 # takes its bytes in JSON.
 lunarlight-encoding.workspace = true
@@ -31,11 +36,18 @@ lunarlight-named.workspace = true
 # The plumbing of the port a model a host runs is asked through.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Every answer held to its schema as JSON Schema reads it, the place it is
 # off named by its bytes, and each `$ref` resolved as that reader resolves
 # it.
 lunarlight-schema.workspace = true
 lunarlight-secret.workspace = true
+# What Gemini's words for a refusal mean, read as every client of Google's
+# reads them.
+lunarlight-vendors.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 # The bodies sent and the answers read are JSON, and so is the schema the
 # caller hands over. A number in an answer is read to its last bit, as every
@@ -49,3 +61,6 @@ lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

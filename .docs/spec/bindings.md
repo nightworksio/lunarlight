@@ -23,22 +23,19 @@ is built, what it holds and what a package over it adds.
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The classes of `trace` are under `Lunarlight\Native\…`, and take and
-  give what the crate's API does, in PHP's values. Every other component's classes,
-  and every enum, exception and interface a host application names, are
-  under `Lunarlight\<Component>\`, as it names, catches and implements
-  them, whichever build runs. A component a second binding carries is
-  reached through `bridge`; one the extension alone carries is wrapped
-  over its crate.
+- Every component's classes, and every enum, exception and interface a
+  host application names, are under `Lunarlight\<Component>\`, as it
+  names, catches and implements them, whichever build runs. Each class
+  wraps its crate's own types and takes and gives what the crate's API
+  does, in PHP's values: no call is written as JSON for `bridge` to read
+  (ADR-0017).
 - A refusal a caller constructs in PHP says what the engine says of it:
-  the extension asks the bridge for the words, and holds no copy of them.
-  Each such refusal, constructed or thrown, implements `Problem\Explain`
-  where the build carries `problem`: the bridge's failure brings the
-  engine's own error along, behind the `explain` feature, which the
-  extension alone asks for. No engine's error holds a secret.
-- A failure of the bridge's own, a request the extension wrote or a kind
-  no case of PHP's enum names, is an `Error` that names the failure, never
-  a `ValueError`.
+  the extension makes the crate's own error of it and asks that for the
+  words, and holds no copy of them. Each such refusal, constructed or
+  thrown, implements `Problem\Explain` where the build carries `problem`,
+  as the crate's error explains itself. No engine's error holds a secret.
+- A kind of the engine's that no case of PHP's enum names is an `Error`
+  that names the failure, never a `ValueError`.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
@@ -79,15 +76,54 @@ is built, what it holds and what a package over it adds.
   supported either, and a phone cannot be assumed to load a custom
   extension. [.docs/nativephp.md](../nativephp.md) has the evidence.
 
+## Instants and lengths of time
+
+How time crosses the bridge, in every binding over it. PHP's extension calls
+the crates and hands them its own dates.
+
+- **An instant** is whole milliseconds since the Unix epoch, from
+  -377705023201000 to 253402207200999, which is from the year -9999 to the
+  year 9999. In JSON it is `{ "milliseconds": n }` and nothing else, in WIT
+  the record `instant`, in C an `int64_t`. A bare number is refused as
+  `request`, so seconds are never read as milliseconds.
+- **A length** is whole seconds, but where its name says another unit, as
+  `retry_after_ms` and C's `lunarlight_trace_span_end_ns` do.
+- **Each language keeps its own types**: `datetime` with an offset, without
+  which Python refuses it, `time.Time`, `Date`, `Instant` and TypeScript's
+  `Date`. The package turns them.
+- **No time is said by leaving it out**, never by a number that stands for it.
+
+What is finer is cut one way everywhere:
+
+| What | Cut | Past the range |
+| --- | --- | --- |
+| An instant something is asked at: `now`, `after`, `at`, a clock | toward the past, before 1970 too | refused as `request` |
+| An instant something is kept until: `expires`, `until` | up to the next millisecond | the nearest end |
+| A `margin` or a time `retained` | up to a whole second | below none is refused |
+| `leeway`, `max_age`, `lifetime`, `tolerance` | down to a whole second | as each check says |
+
+The reason is which side is safe. What is kept until a moment is never
+forgotten early: a learned secret would be shown, and a delivery let in again.
+A leeway or a tolerance that grew would make its check looser.
+
+The values learned and a recorder read a clock of the host's. Where it tells a
+time past the range, Go, Swift and the JVM refuse the call. Python and
+TypeScript tell the engine that there is no time, as they do of a clock that
+fails: no learned value is then let go, and a recording is undated.
+
+A span is begun at an instant and ended by how long it lasted, by the clock it
+was begun by, so one shorter than a millisecond keeps its length. One whose
+clock was set back lasted for no time.
+
 ## C: `bindings/c`
 
 - `lunarlight-c` is the engines the bridge carries as a C ABI, for every
   host that calls a C function, the mobile plugins among them, with
   `secret` as a handle: a value nothing prints, which leaves only through
   `lunarlight_secret_expose`, and which a call that takes a credential is
-  lent in a `LunarlightSecrets` list, so no credential crosses as text. A
-  feature per component and one per layer, every one by default, as the
-  bridge's, and `c.sh` builds a library of the features
+  lent in a list of handles, a pointer and a count, so no credential
+  crosses as text. A feature per component and one per layer, every one by
+  default, as the bridge's, and `c.sh` builds a library of the features
   `LUNARLIGHT_C_FEATURES` names, for a language or an application that
   carries fewer, as Go's module does. `c.sh apple` builds it as a static
   library for iOS, its simulator and macOS.
@@ -115,8 +151,14 @@ is built, what it holds and what a package over it adds.
   language that speaks WIT, Spin, wasmCloud and wasmtime among them. Its
   world is the package `nightworksio:lunarlight`, an interface for each
   component, and it imports nothing of the kit's.
+- `lunarlight-wit-component` is that component, built: the crate a host
+  runs, which exports the world `lunarlight-wit` implements. The code that
+  exports it holds `unsafe`, so it is a crate of its own, a rank above the
+  glue, with a lint table that keeps every other lint of the workspace's.
 - What crosses is typed: a record, a variant for the kinds of a failure,
-  and a resource where a value has a life. A `secret` is a resource nothing
+  and a resource where a value has a life. What a failure is about is held
+  by the case of its kind, and every `refusal` has `unanswered`, a fault of
+  the component's own, apart from `other`. A `secret` is a resource nothing
   prints, lent as a borrow and read with `expose` alone. A text that is
   JSON itself, an event's data or an issuer's keys, crosses as its text,
   since WIT has no type that holds itself.
@@ -168,7 +210,10 @@ is built, what it holds and what a package over it adds.
   the engine once for each. It builds with `CGO_ENABLED=0` on every `GOOS`
   and `GOARCH`. The engine runs one call at a time; a call that asks the
   host lets go of it while the host answers, so an answer may call the
-  module again.
+  module again. Every call takes a `context.Context` first, and a host
+  callback is handed the context of the call it answers. A call given up
+  while it waits is not made; one given up while the engine works breaks
+  the engine off, as a fault does, and the next call starts it afresh.
 - The engine is built from source by CI, written where the module's
   `go:embed` reads it, and never committed. A package refuses an engine of
   another version than the module's. A handle is freed by the garbage
@@ -247,22 +292,25 @@ is built, what it holds and what a package over it adds.
 - The vectors are answered on Java 11 and 25, and on x86_64 emulators of
   API 29, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
   holds the SHA-256 of every file the build takes.
-- A release publishes them to Maven Central from 0.1.0, signed, with their
-  sources and their documentation. `maven_central.py` holds each to what
+- `release.yml` publishes them to Maven Central, signed, with their sources and
+  their documentation, where a release names `maven`, which
+  [the train does not](../guides/publishing.md#maven-central-is-held).
+  `maven_central.py` holds each to what
   Central asks before it signs one, and Gradle meets no secret.
 
 ## TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
   and one per layer, every engine by default, which is what a release
-  attaches. A Worker builds the variant it uses, `just wasm redact`, which
-  says where it wrote the module (budget: redact+webhook ≤ 423 000 bytes
+  attaches and npm holds (`bindings/wasm/npm`), started by importing it. A Worker builds the variant it uses, `just wasm redact`, which
+  says where it wrote the module (budget: redact+webhook ≤ 482 000 bytes
   gzipped, checked in CI against the Workers script-size limit). Each build of one
   engine is shown to the packages of the others, and each refuses it. A part
   of an engine is a feature of its own, which a Worker that does not call it
-  leaves out: `webhook-id-token`, the check of an ID token, and
-  `webhook-sign`, the signer. The build of redact and webhook carries
-  neither, and the package answers what a build leaves out with its own code.
+  leaves out: `webhook-id-token`, the Bot Framework's token, and
+  `webhook-sign`, the signer, and `openid`, the check of an ID token, is
+  an engine of its own. The build of redact and webhook carries none of
+  them, and the package answers what a build leaves out with its own code.
 - `@nightworksio/lunarlight-<component>`: pure TS, WebCrypto-based for
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code

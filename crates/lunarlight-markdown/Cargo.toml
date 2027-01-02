@@ -8,14 +8,23 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["markdown", "mdx", "front-matter", "parser", "commonmark"]
+categories = ["parser-implementations", "text-processing"]
 
 [features]
 default = ["parse"]
 # Markdown and MDX read by the parser, their front matter read and changed,
 # and Markdown written for a chat. On by default. A program that only reads
 # HTML into Markdown or text leaves it out, and with it the parser, YAML,
-# TOML and Unicode's segmentation.
-parse = ["dep:lunarlight-toml", "dep:lunarlight-yaml", "dep:markdown", "dep:unicode-segmentation"]
+# TOML, Unicode's tables of where a grapheme ends and the reader of a URL.
+parse = [
+  "dep:lunarlight-encoding",
+  "dep:lunarlight-toml",
+  "dep:lunarlight-unicode",
+  "dep:lunarlight-url",
+  "dep:lunarlight-yaml",
+  "dep:markdown",
+]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model. A refusal of YAML
 # front matter is explained as `lunarlight-yaml` explains it.
@@ -26,12 +35,11 @@ problem = ["dep:lunarlight-problem", "lunarlight-yaml?/problem"]
 # in an XML reader. Reading HTML needs nothing `parse` brings, so a build
 # that reads HTML alone takes it without the default features.
 html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
-# `chat::inert`, the oracle that judges whether a message a profile wrote
-# could mention anyone or lead anywhere it does not show, for a caller's
-# tests and fuzz targets. Off by default, as no build that ships takes it.
-testing = ["parse"]
 
 [dependencies]
+# A percent-escape of a link's target, read before it is told whether the
+# target is a mention.
+lunarlight-encoding = { workspace = true, optional = true }
 # The line an error is on, and the lines front matter is fenced by.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -40,6 +48,12 @@ lunarlight-said.workspace = true
 # TOML front matter, read as `lunarlight-toml` reads a file, with where
 # each string is written, and a string written as it writes one.
 lunarlight-toml = { workspace = true, optional = true }
+# Where a grapheme ends, so a message is never cut inside one, by the
+# Unicode `lunarlight-lines` and `lunarlight-shown` count by.
+lunarlight-unicode = { workspace = true, optional = true }
+# Where a link leads, read as a browser reads it, so that no spelling of an
+# address a chat reads as a mention is kept as a link.
+lunarlight-url = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 # YAML front matter, read and set as `lunarlight-yaml` reads and edits a
 # file, so that it refuses what that reader refuses.
@@ -47,12 +61,13 @@ lunarlight-yaml = { workspace = true, optional = true }
 # The parser: CommonMark, GFM and MDX, with the bytes of every node. Its tree
 # is what `parse` hands back.
 markdown = { workspace = true, optional = true }
-# Where a grapheme ends, so a message is never cut inside one.
-unicode-segmentation = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# Every vector answered, and every wrong answer named at once; the tables a
+# twin reads, written; and the
+# oracle of whether a message a profile wrote is inert, with the hostile
+# texts it is judged over, which needs no feature of testkit's.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
@@ -63,3 +78,6 @@ required-features = ["html", "parse"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

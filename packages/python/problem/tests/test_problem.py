@@ -21,10 +21,13 @@ from lunarlight.problem import (
     Said,
     State,
     Step,
+    _Answer,
+    _Written,
     document,
     explained,
     folded,
 )
+from lunarlight_native import Failure, _native
 from lunarlight_testing import raising, tables
 
 SHIPPED = Declared(
@@ -117,16 +120,22 @@ def test_a_document_says_where_a_problem_stands_and_what_else_there_is_to_do() -
         state=State.GUIDED,
         todo_at="/orders/7",
         remedies=[Remedy("Call the carrier."), Remedy("Open the order.", "/orders/7")],
-        steps=[Step("label", Came.FAILED, "unreachable"), Step("mail", Came.NOT_REACHED)],
+        steps=[
+            Step("charge", Came.DONE, lasting=True),
+            Step("label", Came.FAILED, "unreachable"),
+            Step("mail", Came.NOT_REACHED),
+        ],
     )
     written = json.loads(document(told).document)
+    assert "state" not in json.loads(document(PROBLEM).document)
     assert written["state"] == "guided"
     assert written["remedies"] == [
         {"action": "Return it.", "place": "/orders/7"},
         {"action": "Call the carrier."},
         {"action": "Open the order.", "place": "/orders/7"},
     ]
-    assert [step["came"] for step in written["steps"]] == ["failed", "not_reached"]
+    assert [step["came"] for step in written["steps"]] == ["done", "failed", "not_reached"]
+    assert [step.get("lasting", False) for step in written["steps"]] == [True, False, False]
 
 
 def test_a_member_whose_text_looks_like_the_end_of_the_answer_is_written_as_it_is() -> None:
@@ -134,9 +143,13 @@ def test_a_member_whose_text_looks_like_the_end_of_the_answer_is_written_as_it_i
     written = document(replace(PROBLEM, members=[("nested", member)]))
     assert written.document.endswith(f',"nested":{member}}}')
     assert written.exit == 1
+    reserved = replace(PROBLEM, members=[("status", "1")])
     with pytest.raises(MemberError) as refused:
-        document(replace(PROBLEM, members=[("status", "1")]))
+        document(reserved)
     assert refused.value.kind == "reserved"
+    with pytest.raises(MemberError) as unfolded:
+        folded([PROBLEM, reserved])
+    assert unfolded.value.kind == "reserved"
 
 
 def test_a_code_that_does_not_explain_itself_is_refused() -> None:
@@ -161,3 +174,17 @@ def test_a_wait_that_is_past_is_none_and_a_count_is_whole() -> None:
     retry = Retry(3)
     with pytest.raises(ValueError, match="cannot be read"):
         retry.after(-1)
+
+
+def test_what_is_on_its_way_prints_without_what_it_holds() -> None:
+    assert repr(_Written(held=VALUE)) == "{...}"
+    assert repr(_Answer(VALUE)) == "'...'"
+
+
+def test_a_question_the_engine_cannot_read_is_a_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuses(_: str) -> bool:
+        raise Failure('{"kind": "request", "message": "unread", "detail": {}}')
+
+    monkeypatch.setattr(_native, "problem_explained", refuses)
+    with pytest.raises(ValueError, match="unread"):
+        explained(SHIPPED)

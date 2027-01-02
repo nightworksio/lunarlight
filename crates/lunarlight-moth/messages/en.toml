@@ -27,7 +27,7 @@ arguments.methods = { kind = "text", shown = "public", holds = "name" }
 
 [refused.parameter]
 note = "The name is of a part of the path, as the application names it."
-message = "the path's value of `{$name}` does not decode to text"
+message = "the path's value of `{$name}` does not decode to text, or holds a control character"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [refused.query]
@@ -87,10 +87,6 @@ message = "the body broke off before it was read whole"
 note = "The handler is the part of the application that answers the request."
 message = "the handler's answer cannot be written as JSON"
 
-[refused.unverified]
-note = "A webhook is where another service delivers its events, each signed."
-message = "the request is not a delivery the route's webhook verifies"
-
 [refused.unupgraded]
 note = "WebSocket is the name of a protocol, and 13 its version."
 message = "the request asks for no WebSocket of the version the route speaks, 13"
@@ -124,6 +120,10 @@ message = "the request came with so many others at once that the rate limits cou
 note = "A rate limit is how many requests are let through in a time."
 message = "a rate limit that holds the request could not be kept"
 
+[segment.refused]
+note = "The value is one a request names, such as a file's name, which is to stand between two slashes of a path."
+message = "the value cannot be one segment of a path"
+
 [explained.not_found.what]
 note = "A route is a path the application answers."
 message = "Nothing is found at the request's path."
@@ -142,11 +142,11 @@ message = "Send it with one of the methods the answer's Allow names."
 
 [explained.parameter.what]
 note = "The request is one a browser or a program sent to a web application."
-message = "A value in the request's path does not decode to text."
+message = "A value in the request's path does not decode to text, or holds a control character."
 
 [explained.parameter.todo]
 note = "The request is one a browser or a program sent to a web application."
-message = "Write each value of the path in UTF-8, with each `%` the start of an escape."
+message = "Write each value of the path in UTF-8, with each `%` the start of an escape, and no control character."
 
 [explained.query.what]
 note = "The query is what follows the question mark in an address."
@@ -244,14 +244,6 @@ message = "The application's answer could not be written."
 note = "A handler is a part of the application that answers a request."
 message = "Report it to whoever runs the application: a handler answered with a value that cannot be written as JSON."
 
-[explained.unverified.what]
-note = "A webhook is where another service, the vendor, delivers its events, each signed."
-message = "A webhook delivery was refused."
-
-[explained.unverified.todo]
-note = "A webhook is where another service, the vendor, delivers its events, each signed."
-message = "If the vendor sent it, have whoever runs the application check the webhook's keys and its store of deliveries."
-
 [explained.unwired.what]
 note = "A handler is a part of the application that answers a request, and an extractor what hands it a value."
 message = "The application asked for what nothing in it gives."
@@ -315,6 +307,18 @@ message = "The application could not count the request against its rate limits."
 [explained.limit_unkept.todo]
 note = "A rate limit is how many requests are let through in a time."
 message = "Send it again later; if it goes on, have whoever runs the application check the store of its rate limits."
+
+[explained.segment.what]
+note = "The value is one a request names, such as a file's name. A path is the place of a file or the name of a key."
+message = "A value cannot stand in a path as one name."
+
+[explained.segment.means]
+note = "The value is one a request names, such as a file's name."
+message = "Nothing was looked up or written by it."
+
+[explained.segment.todo]
+note = "It is how a name is written that can stand in a path."
+message = "Give a name that is not empty, holds no slash, no backslash and no control character, and is more than dots."
 
 [feature.other.what]
 note = "The request is one a browser or a program sent to a web application."
@@ -595,6 +599,34 @@ message = "A request with this Idempotency-Key was carried out, and its answer i
 [feature.idempotency.unkept.todo]
 note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
 message = "Read what it made from where it is kept."
+
+[feature.idempotency.broken.detail]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "the request with this idempotency key broke off"
+
+[feature.idempotency.broken.what]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "A request with this Idempotency-Key broke off before it was answered."
+
+[feature.idempotency.broken.means]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Part of what it asked for may have been done."
+
+[feature.idempotency.broken.todo]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Send the same request again to have it carried out."
+
+[feature.idempotency.full.detail]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "whoever sent the request has as many idempotency keys as it may"
+
+[feature.idempotency.full.what]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Whoever sent the request has as many Idempotency-Keys in use as it may."
+
+[feature.idempotency.full.todo]
+note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."
+message = "Wait until one of the requests under way is answered, and send it again."
 
 [feature.idempotency.unavailable.detail]
 note = "A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is."

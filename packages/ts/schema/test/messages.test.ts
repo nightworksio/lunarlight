@@ -9,7 +9,6 @@ import * as messages from '../src/messages.ts';
 const within = new Message('acme.within', 'within');
 
 test.each([
-    [messages.kindJson(), 'the text is not JSON within the limits', 'schema.kind.json', {}],
     [messages.kindUntaken(), 'the keyword is not one this reader takes', 'schema.kind.untaken', {}],
     [
         messages.kindDialect(),
@@ -39,22 +38,22 @@ test.each([
         {},
     ],
     [
-        messages.kindTooLarge(),
-        'the schema is larger than the limits take',
+        messages.kindTooLarge(2),
+        'the schema or the text is past its limit of 2',
         'schema.kind.too_large',
-        {},
+        { most: 2 },
     ],
     [
-        messages.kindTooDeep(),
-        'the check nests deeper than the limits take',
+        messages.kindTooDeep(3),
+        'the schema or the text nests past its limit of 3',
         'schema.kind.too_deep',
-        {},
+        { most: 3 },
     ],
     [
-        messages.kindTooMuch(),
-        'the check does more work than the limits take',
+        messages.kindTooMuch(4),
+        'the check does more work than its limit of 4',
         'schema.kind.too_much',
-        {},
+        { most: 4 },
     ],
     [
         messages.kindUnmodelled(),
@@ -75,16 +74,16 @@ test.each([
         { what: { id: 'acme.within', arguments: {} }, keyword: null, document: null, at: null },
     ],
     [
-        messages.placeSchemaByte(within, 'd1', 2),
-        'within, in "d1" at byte 2',
+        messages.placeSchemaByte(within, 'd1', 3, 2),
+        'within, in "d1" on line 3 at byte 2',
         'schema.place.schema_byte',
-        { what: { id: 'acme.within', arguments: {} }, document: null, byte: 2 },
+        { what: { id: 'acme.within', arguments: {} }, document: null, line: 3, byte: 2 },
     ],
     [
-        messages.placeValueByte(within, 2),
-        'within, in the value checked at byte 2',
+        messages.placeValueByte(within, 3, 2),
+        'within, in the value checked on line 3 at byte 2',
         'schema.place.value_byte',
-        { what: { id: 'acme.within', arguments: {} }, byte: 2 },
+        { what: { id: 'acme.within', arguments: {} }, line: 3, byte: 2 },
     ],
     [
         messages.placeValue(within),

@@ -391,7 +391,7 @@ describe('a TOML file a reader refuses', () => {
             ['a.b = 1\na.b.c = 2\n', 'duplicate_key', 10, 'a.b'],
         ] as const) {
             expect([text, ...refusal(text)]).toEqual([text, kind, at, path]);
-            expect(thrown(() => Toml.read(text)).fix).toBeTypeOf('string');
+            expect(thrown(() => Toml.read(text)).fix?.english).toBeTypeOf('string');
         }
     });
 

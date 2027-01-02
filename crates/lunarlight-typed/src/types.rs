@@ -1,6 +1,7 @@
 //! A type and the JSON Schema that says what its values are, written beside
 //! it or made when the program runs.
 
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::Schema;
 
@@ -9,8 +10,14 @@ use crate::format::Unknown;
 use crate::moved::{moved, tree};
 
 /// Where a schema names a type of the ones it is read with: `#/$defs/`, and
-/// the type's name after it.
+/// the type's name after it, as [`Types::reference`] writes it.
 pub const DEFS: &str = "#/$defs/";
+
+/// What a URI's fragment holds as it is (RFC 3986, section 3.5): the
+/// unreserved characters, the sub-delimiters, `:`, `@`, `/` and `?`. Every
+/// other byte of a name is percent-encoded, a `%` among them, since a
+/// schema's reader decodes the fragment before it reads the pointer.
+const FRAGMENT: Kept = Kept::UNRESERVED.with(b"!$&'()*+,;=:@/?");
 
 /// A type a program reads from another or gives it, by its name and what its
 /// values are.
@@ -20,7 +27,9 @@ pub const DEFS: &str = "#/$defs/";
 /// `properties` and `required`, a closed set of values, a union told
 /// apart by a tag. A schema names another type as
 /// `{"$ref": "#/$defs/Owner"}`, and [`Typed::uses`] adds that type, so that
-/// the compiler checks that every type a schema names is there.
+/// the compiler checks that every type a schema names is there. The name
+/// after `#/$defs/` is the one `Owner::NAME` says, which a schema written
+/// with [`Types::join`] takes from it.
 ///
 /// The `Typed` derive of `lunarlight-moth-derive`, a crate this one does
 /// not name, writes the `impl` of a struct of plain fields from them.
@@ -75,6 +84,17 @@ pub struct Types {
 }
 
 impl Types {
+    /// Where a schema names the type `name`, as a `$ref` writes it: [`DEFS`]
+    /// and the name as a token of a JSON Pointer, a `~` written `~0` and a
+    /// `/` written `~1` (RFC 6901), with each byte a URI's fragment cannot
+    /// hold percent-encoded. `a/b` is named `#/$defs/a~1b`, not a type `b`
+    /// within a type `a`.
+    #[must_use]
+    pub fn reference(name: &str) -> String {
+        let token = name.replace('~', "~0").replace('/', "~1");
+        format!("{DEFS}{}", percent::encode(token.as_bytes(), FRAGMENT))
+    }
+
     /// Adds `T`, and the types it uses. A type added already is passed
     /// over, so that two types that name each other are added once.
     pub fn add<T: Typed + ?Sized>(&mut self) {
@@ -140,9 +160,7 @@ fn parts(name: &str, schema: &str) -> Vec<(String, String)> {
         return whole();
     };
     let root = document.root();
-    let itself = moved(root, |place| {
-        (place == "#").then(|| format!("{DEFS}{name}"))
-    });
+    let itself = moved(root, |place| (place == "#").then(|| Types::reference(name)));
     let defined = root.get("$defs".into());
     if defined.is_none() && itself.is_empty() {
         return whole();
@@ -269,7 +287,7 @@ impl Described {
             .map(|member| (member.name(), New::Raw(member.raw())))
             .collect();
         // Its own schema is among them only where one of them names it.
-        let itself = format!("\"{DEFS}{}\"", self.name);
+        let itself = format!("\"{}\"", Types::reference(&self.name));
         let named = held.iter().any(|(_, schema)| schema.contains(&itself));
         let defined: Vec<(&str, New<'_>)> = held
             .iter()

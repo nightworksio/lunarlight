@@ -9,10 +9,8 @@
     "key": "0"
   },
   "expect": {
-    "ok": {
-      "at": 15,
-      "error": "key_exists",
-      "line": 3
-    }
+    "error": "key_exists",
+    "at": 15,
+    "line": 3
   }
 }

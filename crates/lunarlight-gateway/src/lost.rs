@@ -1,10 +1,12 @@
 //! Why a session lost a connection, or did not have one, and waits before
 //! it connects again.
 
-use std::fmt;
-
 use lunarlight_http::HttpError;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_said::Message;
+use lunarlight_socket::SocketError;
+use lunarlight_withheld::Quoted;
+
+use crate::messages;
 
 /// Why a session lost a connection, or did not have the one it asked for,
 /// and waits before it connects again.
@@ -14,9 +16,8 @@ use lunarlight_secret::withheld::Quoted;
 /// never taken up and could only say it was not in time, and a server's
 /// log would hold the waits and not their causes. So each wait comes with
 /// what led to it, and what the socket or the request came to where that
-/// was the cause. Neither shows anything that reads as a credential: an
-/// [`HttpError`] redacts its address's query, and Slack's error code is a
-/// short word.
+/// was the cause. Neither shows anything that reads as a credential: each
+/// error redacts its address's query, and Slack's error code is a short word.
 ///
 /// A session is told only that a connection ended, with its close code
 /// where it had one, so a session alone says [`Closed`](Self::Closed) for
@@ -26,10 +27,10 @@ use lunarlight_secret::withheld::Quoted;
 #[non_exhaustive]
 pub enum Lost {
     /// The socket could not be opened, as the error says.
-    Unopened(HttpError),
+    Unopened(SocketError),
     /// The socket broke off: receiving or sending on it failed, as the
     /// error says.
-    BrokeOff(HttpError),
+    BrokeOff(SocketError),
     /// The connection ended, with this close code where it had one.
     Closed(Option<u16>),
     /// The socket said nothing, and nothing either once it was pinged.
@@ -100,45 +101,49 @@ impl Lost {
         }
     }
 
-    /// What the socket or the request came to, where that was the cause.
+    /// What the socket came to, where that was the cause.
+    #[must_use]
+    pub const fn connection(&self) -> Option<&SocketError> {
+        match self {
+            Self::Unopened(error) | Self::BrokeOff(error) => Some(error),
+            _ => None,
+        }
+    }
+
+    /// What the request for a Slack connection came to, where that was the
+    /// cause.
     #[must_use]
     pub const fn unanswered(&self) -> Option<&HttpError> {
         match self {
-            Self::Unopened(error) | Self::BrokeOff(error) | Self::Unanswered(error) => Some(error),
+            Self::Unanswered(error) => Some(error),
             _ => None,
         }
     }
 }
 
-impl fmt::Display for Lost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Lost {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unopened(error) => write!(f, "the connection could not be opened: {error}"),
-            Self::BrokeOff(error) => write!(f, "the connection broke off: {error}"),
-            Self::Closed(Some(code)) => write!(f, "the connection closed with code {code}"),
-            Self::Closed(None) => f.write_str("the connection ended"),
-            Self::Silent => f.write_str("the connection said nothing, even when pinged"),
-            Self::Ungreeted => f.write_str("the platform did not greet the connection in time"),
-            Self::Unacknowledged => f.write_str("Discord did not acknowledge a beat"),
-            Self::Asked => f.write_str("the platform asked the session to connect again"),
-            Self::Invalid => f.write_str("Discord said the session is invalid"),
-            Self::Unanswered(error) => {
-                write!(f, "the request for a connection went unanswered: {error}")
-            }
+            Self::Unopened(error) => messages::lost_unopened(error),
+            Self::BrokeOff(error) => messages::lost_broke_off(error),
+            Self::Closed(Some(code)) => messages::lost_closed(*code),
+            Self::Closed(None) => messages::lost_ended(),
+            Self::Silent => messages::lost_silent(),
+            Self::Ungreeted => messages::lost_ungreeted(),
+            Self::Unacknowledged => messages::lost_unacknowledged(),
+            Self::Asked => messages::lost_asked(),
+            Self::Invalid => messages::lost_invalid(),
+            Self::Unanswered(error) => messages::lost_unanswered(error),
             Self::Unaddressed {
                 status,
                 said: Some(said),
-            } => write!(
-                f,
-                "the request for a connection was answered with status {status}, saying {said}, and no address"
-            ),
-            Self::Unaddressed { status, said: None } => write!(
-                f,
-                "the request for a connection was answered with status {status} and no address"
-            ),
+            } => messages::lost_unaddressed_saying(*status, said.as_str()),
+            Self::Unaddressed { status, said: None } => messages::lost_unaddressed(*status),
         }
     }
 }
+
+lunarlight_said::says!(Lost);
 
 #[cfg(test)]
 mod tests {
@@ -158,9 +163,14 @@ mod tests {
     #[test]
     fn each_kind_is_named_once_and_says_what_it_holds() {
         let error = failed(UnansweredKind::Unconnected);
+        let socket = SocketError::new(
+            UnansweredKind::Unconnected,
+            &SecretText::plain("wss://a.example/link/?ticket=t-1"),
+            "refused",
+        );
         let all = [
-            Lost::Unopened(error.clone()),
-            Lost::BrokeOff(error.clone()),
+            Lost::Unopened(socket.clone()),
+            Lost::BrokeOff(socket.clone()),
             Lost::Closed(Some(4000)),
             Lost::Silent,
             Lost::Ungreeted,
@@ -175,6 +185,25 @@ mod tests {
         ];
         let kinds: Vec<&str> = all.iter().map(Lost::kind).collect();
         assert_eq!(kinds, Lost::KINDS);
+        let ids: Vec<String> = all
+            .iter()
+            .map(|lost| lunarlight_said::Says::said(lost).id().to_owned())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "gateway.lost.unopened",
+                "gateway.lost.broke_off",
+                "gateway.lost.closed",
+                "gateway.lost.silent",
+                "gateway.lost.ungreeted",
+                "gateway.lost.unacknowledged",
+                "gateway.lost.asked",
+                "gateway.lost.invalid",
+                "gateway.lost.unanswered",
+                "gateway.lost.unaddressed_saying",
+            ]
+        );
         let sayings: std::collections::BTreeSet<String> =
             all.iter().map(ToString::to_string).collect();
         assert_eq!(sayings.len(), all.len());
@@ -197,14 +226,19 @@ mod tests {
                 None
             ]
         );
-        let with_error: Vec<bool> = all.iter().map(|lost| lost.unanswered().is_some()).collect();
-        assert_eq!(
-            with_error,
-            [
-                true, true, false, false, false, false, false, false, true, false
-            ]
-        );
+        for (at, lost) in all.iter().enumerate() {
+            assert_eq!(lost.connection(), (at < 2).then_some(&socket), "{lost}");
+            assert_eq!(lost.unanswered(), (at == 8).then_some(&error), "{lost}");
+        }
         assert_eq!(Lost::Closed(None).to_string(), "the connection ended");
+        assert_eq!(
+            lunarlight_said::Says::said(&Lost::Closed(None)).id(),
+            "gateway.lost.ended"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&all[9]).json(),
+            r#"{"id":"gateway.lost.unaddressed_saying","arguments":{"status":200,"said":null}}"#
+        );
         assert_eq!(
             Lost::Unaddressed {
                 status: 503,

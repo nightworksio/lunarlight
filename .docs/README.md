@@ -6,13 +6,15 @@
 
 | Language | Page |
 |---|---|
-| Rust | [start/rust.md](start/rust.md): the crates from git, features, a first program |
+| Rust | [start/rust.md](start/rust.md): the crates, features, a first program |
 | PHP | [start/php.md](start/php.md): `ext-lunarlight` with PIE, the Composer package, logs redacted |
 | TypeScript | [start/typescript.md](start/typescript.md): the packages, and the WebAssembly module |
 | WebAssembly, C, Python, Go, Swift, Java, Kotlin | [start/other-languages.md](start/other-languages.md) |
 
 [languages.md](languages.md) says how each language carries the engines,
 and [components.md](components.md) which carries which component.
+[stability.md](stability.md) says what a version promises, which platforms
+are served, and how each is tested.
 
 ## Components by layer
 
@@ -24,6 +26,8 @@ the areas.
 
 - [`secret`](components/secrets.md#secret): a credential that prints as
   its name, never its value.
+- [`withheld`](components/secrets.md#withheld): credentials taken out of
+  another system's words.
 - [`shown`](components/secrets.md#shown): text written so a terminal shows
   what it is.
 - [`clock`](components/time.md#clock), [`rand`](components/time.md#rand),
@@ -37,8 +41,6 @@ the areas.
   numbers.
 - [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):
   addresses and domain names read one way.
-- [`places`](components/http.md#places): what each client of a process may
-  hold at a time.
 - [`glob`](components/text.md#glob), [`named`](components/text.md#named),
   [`lines`](components/text.md#lines): globs, closed sets of names, places
   in a text.
@@ -49,7 +51,9 @@ the areas.
 - [`textmark`](components/text.md#textmark): a name put around a text so
   that nothing of it is seen, and read back from a page.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
-  [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
+  [`number`](components/formats.md#number),
+  [`bytes`](components/formats.md#bytes): CBOR, sizes, exact numbers,
+  binary fields.
 - [`encoding`](components/formats.md#encoding): base64, hexadecimal and
   percent-encoding.
 - [`slack`](components/services.md#chat): Slack's address and error codes.
@@ -101,8 +105,9 @@ the areas.
 - [`redact`](components/secrets.md#redact): credentials out of text, JSON
   and streams.
 - [`webhook`](components/webhooks.md#webhook),
+  [`openid`](components/webhooks.md#openid),
   [`signature`](components/webhooks.md#signature): deliveries verified,
-  messages signed.
+  ID tokens checked, messages signed.
 - [`token`](components/crypto.md#token),
   [`webauthn`](components/crypto.md#webauthn),
   [`sigstore`](components/crypto.md#sigstore),
@@ -128,6 +133,8 @@ the areas.
 - [`spa`](components/apps.md#spa): a built single-page app, served from
   memory.
 - [`client`](components/apps.md#client): what its page asks the API, typed.
+- [`contract`](components/apps.md#contract): an API's routes as OpenAPI,
+  held to the last release, and its clients.
 - [`shortcuts`](components/page.md#shortcuts),
   [`parts`](components/page.md#parts), [`dom`](components/page.md#dom): the
   keyboard, the focus and the parts of a page in a browser.
@@ -153,6 +160,7 @@ the areas.
   [`files`](components/storage.md#files) and their backends: state.
 - [`cache`](components/storage.md#cache): a value kept for a time, worked
   out once.
+- [`audit`](components/storage.md#audit): who did what to what, and when.
 - [`activitypub`](components/web.md#activitypub): an inbox and its
   deliveries.
 - [`chat`](components/services.md#chat): one post to any chat.
@@ -160,6 +168,8 @@ the areas.
   over any store of samples.
 - [`queue`](components/work.md#queue): messages tried again and set
   aside.
+- [`ledger`](components/work.md#ledger): a scheduled job run once,
+  however many processes find it due.
 - [`workflow`](components/work.md#workflow): steps that survive a
   restart.
 - [`mailer`](components/work.md#mailer): mail sent over SMTP or a
@@ -173,7 +183,8 @@ the areas.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),
-  [`trace-grpc`](components/observing.md#trace): what native hosts share.
+  [`trace-grpc`](components/observing.md#trace): what native hosts share,
+  and what each client of a native server may hold at a time.
 - [`claim`](components/storage.md#claim): a lock held across processes, in a
   file that says who holds it.
 - [`daemon`](components/work.md#daemon): a program kept running by systemd,
@@ -186,6 +197,8 @@ the areas.
   Context Protocol server.
 - [`stop-tokio`](components/work.md#stop-tokio): done once the process is
   told to stop.
+- [`apart`](components/work.md#apart): a future run by its own request in an
+  isolate of Cloudflare Workers.
 
 **Proof**, layer 4:
 
@@ -205,7 +218,7 @@ application on any host.
 - [Routing and handlers](moth/routing.md), [auth](moth/auth.md),
   [sign-in](moth/sign-in.md),
   [queues](moth/queues.md), [workflows](moth/workflows.md),
-  [webhooks that go out](moth/webhooks.md),
+  [webhooks](moth/webhooks.md),
   [SQL](moth/sql.md), [from an ORM to SQL](moth/from-an-orm.md), [events and sockets](moth/streams.md).
 - [Contracts and clients](moth/contracts.md),
   [commands](moth/commands.md), [observing](moth/observing.md),
@@ -254,6 +267,7 @@ links each layer's page:
 | [l0-text.md](spec/l0-text.md) | L0, what a text is read by |
 | [l1.md](spec/l1.md) | L1, the values |
 | [l1-formats.md](spec/l1-formats.md) | L1, the formats |
+| [l1-schemas.md](spec/l1-schemas.md) | L1, schemas and the code written from them |
 | [l1-names.md](spec/l1-names.md) | L1, versions, identifiers and URLs |
 | [l1-archives.md](spec/l1-archives.md) | L1, the archives |
 | [l1-crypto.md](spec/l1-crypto.md) | L1, crypto |
@@ -268,8 +282,10 @@ links each layer's page:
 | [l2-app.md](spec/l2-app.md) | L2, the engines of an app in the browser |
 | [l2-page.md](spec/l2-page.md) | L2, the engines of a page |
 | [l2-metrics.md](spec/l2-metrics.md) | L2, the engine of metrics |
+| [l2-contract.md](spec/l2-contract.md) | L2, the engine of an API's contract |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
+| [l3-files.md](spec/l3-files.md) | L3, the edge that keeps files |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |
 | [l3-signin.md](spec/l3-signin.md) | L3, sign-in |
 | [l4.md](spec/l4.md) | L4, proof |
@@ -278,6 +294,7 @@ links each layer's page:
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |
 | [moth-engines.md](spec/moth-engines.md) | Moth's engines, which are components of the kit |
 | [moth-hosts.md](spec/moth-hosts.md) | Moth's hosts |
+| [moth-functions.md](spec/moth-functions.md) | Moth's hosts of functions, AWS Lambda and Azure Functions |
 | [moth-auth.md](spec/moth-auth.md) | Moth's auth |
 | [moth-logs.md](spec/moth-logs.md) | what a line of a Moth application's log holds, what is left out of one, and where each host writes it |
 | [moth-mcp.md](spec/moth-mcp.md) | how an assistant calls a Moth application's functions over the Model Context Protocol |

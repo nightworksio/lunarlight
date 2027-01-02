@@ -10,33 +10,12 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_bridge::cassette as bridge;
-use serde::Deserialize;
-use serde_json::json;
+use lunarlight_cassette::Limits;
 
-use super::sent::Form;
 use super::{ReadError, Refused, Scrub};
-use crate::bridged;
-use crate::http::{Kind as _, UnansweredKind};
-use crate::lent::Lent;
+use crate::http::{Kind as _, UnansweredKind, UnconnectedKind};
 use crate::number::{count, whole};
 use crate::thrown::made_by_factories;
-
-/// What a cassette holds, as the bridge writes it.
-#[derive(Deserialize)]
-struct Held {
-    recorded_at: Option<String>,
-    exchanges: Vec<Exchanged>,
-}
-
-/// One exchange of it.
-#[derive(Deserialize)]
-struct Exchanged {
-    request: Asked,
-    response: Option<Answered>,
-    failure: Option<String>,
-    latency_ms: Option<i64>,
-}
 
 /// A body as a cassette holds it: its bytes, with whether scrubbing changed
 /// them, or why it was left out. Its bytes are behind `held()`, and a dump
@@ -45,26 +24,24 @@ struct Exchanged {
 #[php(name = "Lunarlight\\Cassette\\Body")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default, Clone, Deserialize)]
+#[derive(Default, Clone)]
 pub struct Body {
-    #[serde(flatten)]
-    form: Form,
-    #[serde(default)]
+    bytes: Option<Vec<u8>>,
     scrubbed: bool,
-    omitted: Option<String>,
+    omitted: Option<&'static str>,
 }
 
 #[php_impl]
 impl Body {
     /// Its bytes, or nothing where it was left out.
     pub fn held(&self) -> Option<Binary<u8>> {
-        self.form.bytes().map(Binary::from)
+        self.bytes.clone().map(Binary::from)
     }
 
     /// How many bytes it holds, or nothing where it was left out.
     #[php(getter)]
     pub fn get_length(&self) -> Option<i64> {
-        self.form.bytes().map(|bytes| whole(bytes.len()))
+        self.bytes.as_ref().map(|bytes| whole(bytes.len()))
     }
 
     /// Whether scrubbing changed it.
@@ -75,8 +52,25 @@ impl Body {
 
     /// Why it was left out, `too_long` or `secret`, where it was.
     #[php(getter)]
-    pub fn get_omitted(&self) -> Option<String> {
-        self.omitted.clone()
+    pub fn get_omitted(&self) -> Option<&'static str> {
+        self.omitted
+    }
+}
+
+impl Body {
+    /// `body` as a cassette holds it.
+    fn of(body: &lunarlight_cassette::Body) -> Self {
+        match body {
+            lunarlight_cassette::Body::Held { bytes, scrubbed } => Self {
+                bytes: Some(bytes.clone()),
+                scrubbed: *scrubbed,
+                omitted: None,
+            },
+            lunarlight_cassette::Body::Omitted(why) => Self {
+                omitted: Some(why.name()),
+                ..Self::default()
+            },
+        }
     }
 }
 
@@ -86,7 +80,7 @@ impl Body {
 #[php(name = "Lunarlight\\Cassette\\Asked")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default, Clone, Deserialize)]
+#[derive(Default, Clone)]
 pub struct Asked {
     method: String,
     url: String,
@@ -129,7 +123,7 @@ impl Asked {
 #[php(name = "Lunarlight\\Cassette\\Answered")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 #[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default, Clone, Deserialize)]
+#[derive(Default, Clone)]
 pub struct Answered {
     status: i64,
     headers: Vec<(String, String)>,
@@ -170,6 +164,7 @@ pub struct Exchange {
     request: Asked,
     response: Option<Answered>,
     failure: Option<UnansweredKind>,
+    unconnected: Option<UnconnectedKind>,
     latency: Option<i64>,
 }
 
@@ -193,6 +188,13 @@ impl Exchange {
         self.failure
     }
 
+    /// Why no connection was made, where that is how it went unanswered and
+    /// the cassette says.
+    #[php(getter)]
+    pub fn get_unconnected(&self) -> Option<UnconnectedKind> {
+        self.unconnected
+    }
+
     /// How long that took, in milliseconds, where it was kept.
     #[php(getter)]
     pub fn get_latency(&self) -> Option<i64> {
@@ -200,13 +202,35 @@ impl Exchange {
     }
 }
 
-impl From<Exchanged> for Exchange {
-    fn from(held: Exchanged) -> Self {
+impl Exchange {
+    /// `exchange` as a cassette holds it.
+    fn of(exchange: &lunarlight_cassette::Exchange) -> Self {
+        let asked = &exchange.request;
+        let request = Asked {
+            method: asked.method.clone(),
+            url: asked.url.clone(),
+            headers: asked.headers.clone(),
+            body: Body::of(&asked.body),
+        };
+        let (response, failure) = match &exchange.answer {
+            Ok(answered) => {
+                let response = Answered {
+                    status: i64::from(answered.status),
+                    headers: answered.headers.clone(),
+                    body: Body::of(&answered.body),
+                };
+                (Some(response), None)
+            }
+            Err(kind) => (None, UnansweredKind::of(kind.name())),
+        };
         Self {
-            request: held.request,
-            response: held.response,
-            failure: held.failure.as_deref().and_then(UnansweredKind::of),
-            latency: held.latency_ms,
+            request,
+            response,
+            failure,
+            unconnected: exchange
+                .unconnected
+                .and_then(|why| UnconnectedKind::of(why.name())),
+            latency: exchange.latency_ms.map(i64::from),
         }
     }
 }
@@ -218,7 +242,7 @@ impl From<Exchanged> for Exchange {
 #[php_class]
 #[php(name = "Lunarlight\\Cassette\\Cassette")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-pub struct Cassette(pub(super) bridge::Cassette);
+pub struct Cassette(pub(super) lunarlight_cassette::Cassette);
 
 #[php_impl]
 impl Cassette {
@@ -227,39 +251,29 @@ impl Cassette {
     const MOST_BYTES: i64 = 16 << 20;
 
     /// The cassette the text of a file, `text`, holds, where that is no
-    /// longer than `most_bytes`.
+    /// longer than `mostBytes`.
     ///
     /// # Errors
     ///
     /// A `ReadError` where the text is no cassette, and a `ValueError`
-    /// where `most_bytes` is below 0.
-    #[php(sensitive(text), defaults(most_bytes = 16 << 20))]
-    pub fn __construct(text: &str, most_bytes: i64) -> Result<Self, PhpException> {
-        let bytes: usize = count(most_bytes, "the bytes of a cassette")?;
-        bridge::Cassette::read(text, &json!({ "bytes": bytes }).to_string())
+    /// where `mostBytes` is below 0.
+    #[php(sensitive(text), defaults(mostBytes = 16 << 20))]
+    pub fn __construct(text: &str, mostBytes: i64) -> Result<Self, PhpException> {
+        let bytes: usize = count(mostBytes, "the bytes of a cassette")?;
+        lunarlight_cassette::Cassette::from_json(text, Limits::new().bytes(bytes))
             .map(Self)
-            .map_err(|failure| ReadError::thrown(&failure))
+            .map_err(ReadError::thrown)
     }
 
     /// When it was recorded, as RFC 3339 writes an instant, where it says.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where what the bridge wrote cannot be read, which it
-    /// never is.
     #[php(getter)]
-    pub fn get_recorded_at(&self) -> Result<Option<String>, PhpException> {
-        Ok(self.held()?.recorded_at)
+    pub fn get_recorded_at(&self) -> Option<String> {
+        self.0.recorded_at.map(|at| at.to_string())
     }
 
     /// The exchanges it holds, in the order they were recorded.
-    ///
-    /// # Errors
-    ///
-    /// As `recordedAt`.
-    pub fn exchanges(&self) -> Result<Vec<Exchange>, PhpException> {
-        let exchanges = self.held()?.exchanges.into_iter();
-        Ok(exchanges.map(Exchange::from).collect())
+    pub fn exchanges(&self) -> Vec<Exchange> {
+        self.0.exchanges.iter().map(Exchange::of).collect()
     }
 
     /// The text of its file, as every language writes it.
@@ -270,8 +284,7 @@ impl Cassette {
     /// with a higher limit may be: no file is written that is not read again
     /// without one.
     pub fn written(&self) -> Result<String, PhpException> {
-        let written = self.0.written();
-        written.map_err(|failure| ReadError::thrown(&failure))
+        self.0.to_json().map_err(ReadError::thrown)
     }
 
     /// The cassette, scrubbed by `scrub`, or by what ships where it is left
@@ -282,21 +295,7 @@ impl Cassette {
     /// A `Refused` where a credential is still in it or the rules make no
     /// redactor, and a `ValueError` where a secret is not UTF-8.
     pub fn scrubbed(&self, scrub: Option<&Scrub>) -> Result<Self, PhpException> {
-        let mut lent = Lent::default();
-        let given = Scrub::given(scrub, &mut lent);
-        let scrubbed = self.0.scrubbed(&given.to_string(), &lent.all());
-        let scrubbed = scrubbed.map(Self);
-        scrubbed.map_err(|failure| Refused::thrown(&failure))
-    }
-}
-
-impl Cassette {
-    /// What it holds.
-    ///
-    /// # Errors
-    ///
-    /// As `recordedAt`.
-    fn held(&self) -> Result<Held, PhpException> {
-        bridged::typed(self.0.exchanges())
+        let scrubbed = Scrub::made(scrub)?.scrubbed(&self.0);
+        scrubbed.map(Self).map_err(Refused::thrown)
     }
 }

@@ -1,4 +1,4 @@
-import { MOST_U64 } from '@nightworksio/lunarlight-bytes';
+import { MOST_U64 } from '@nightworksio/lunarlight-shared';
 
 import { STEP, type System, type Unit, UNITS_OF, bytesOf } from './unit.ts';
 

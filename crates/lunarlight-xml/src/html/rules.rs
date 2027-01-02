@@ -3,15 +3,19 @@
 //! and "in foreign content".
 //!
 //! A browser keeps an insertion mode as it builds its tree. Here the mode is
-//! found from the elements open, as WHATWG resets it: the innermost cell,
+//! the one WHATWG resets it to from the elements open: the innermost cell,
 //! row, table section, caption, column group, table, `select` or `head`
 //! decides it, and otherwise the rules of the body apply. A rule that would
 //! move a part or make one up is left out, and the tag stays where it is
 //! written.
+//!
+//! Every search of the elements open is a lookup of what they keep as each
+//! opens and closes (`open`), so no tag costs the depth: a loop here closes
+//! an element each time round, and an element closes once.
 
 use crate::html::lex::Tag;
 use crate::html::names::{self, Name, Space};
-use crate::html::tree::{Html, Open};
+use crate::html::tree::Html;
 
 /// What a start tag does, once the elements it ends are closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +45,9 @@ pub(super) enum Scope {
 }
 
 /// The insertion mode the elements open put a browser in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Mode {
+    #[default]
     Body,
     Head,
     Table,
@@ -52,6 +57,25 @@ enum Mode {
     Caption,
     Columns,
     Select,
+}
+
+impl Mode {
+    /// The mode the HTML element `name` puts a browser in while it is the
+    /// innermost that sets one, or nothing where it sets none.
+    pub(super) fn of(name: Name) -> Option<Self> {
+        Some(match name.as_str() {
+            "select" => Self::Select,
+            "td" | "th" => Self::Cell,
+            "tr" => Self::Row,
+            "tbody" | "thead" | "tfoot" => Self::Section,
+            "caption" => Self::Caption,
+            "colgroup" => Self::Columns,
+            "table" => Self::Table,
+            "head" => Self::Head,
+            "template" | "body" | "html" => Self::Body,
+            _ => return None,
+        })
+    }
 }
 
 /// What a rule does with a start tag.
@@ -65,8 +89,13 @@ enum Step {
 
 const HTML: Outcome = Outcome::Open(Space::Html);
 
+/// The elements past which a table's scope does not look.
 const TABLE: &[&str] = &["table", "template", "html"];
 const SECTION: &[&str] = &["tbody", "thead", "tfoot", "template", "html"];
+/// The table sections, which a new one closes.
+const SECTIONS: &[&str] = &["tbody", "thead", "tfoot"];
+/// The headings, of which an end tag closes any.
+const HEADINGS: &[&str] = &["h1", "h2", "h3", "h4", "h5", "h6"];
 const ROW: &[&str] = &["tr", "template", "html"];
 
 impl<'t> Html<'t> {
@@ -88,21 +117,17 @@ impl<'t> Html<'t> {
             self.break_out(at);
         }
         loop {
-            let step = match self.mode() {
+            let step = match self.open.mode() {
                 Mode::Head if !names::is_head_content(name) => {
-                    self.close_last(|open| open.is("head"), at);
+                    self.close_last("head", at);
                     Step::Again
                 }
                 Mode::Columns if !matches!(name.as_str(), "col" | "template") => {
-                    self.close_last(|open| open.is("colgroup"), at);
+                    self.close_last("colgroup", at);
                     Step::Again
                 }
-                Mode::Caption if names::is_table_part(name) => {
-                    self.close_scoped(|open| open.is("caption"), at)
-                }
-                Mode::Cell if names::is_table_part(name) => {
-                    self.close_scoped(|open| open.is("td") || open.is("th"), at)
-                }
+                Mode::Caption if names::is_table_part(name) => self.close_scoped(&["caption"], at),
+                Mode::Cell if names::is_table_part(name) => self.close_scoped(&["td", "th"], at),
                 Mode::Row => self.in_row(name, at),
                 Mode::Section => self.in_section(name, at),
                 Mode::Table => self.in_table(name, at),
@@ -149,28 +174,6 @@ impl<'t> Html<'t> {
         }
     }
 
-    fn mode(&self) -> Mode {
-        for open in self.open.iter().rev() {
-            if open.space != Space::Html {
-                continue;
-            }
-            let mode = match open.name.as_str() {
-                "select" => Mode::Select,
-                "td" | "th" => Mode::Cell,
-                "tr" => Mode::Row,
-                "tbody" | "thead" | "tfoot" => Mode::Section,
-                "caption" => Mode::Caption,
-                "colgroup" => Mode::Columns,
-                "table" => Mode::Table,
-                "head" => Mode::Head,
-                "template" | "body" | "html" => Mode::Body,
-                _ => continue,
-            };
-            return mode;
-        }
-        Mode::Body
-    }
-
     fn in_row(&mut self, name: Name, at: usize) -> Step {
         match name.as_str() {
             "td" | "th" => {
@@ -178,7 +181,7 @@ impl<'t> Html<'t> {
                 Step::Give(HTML)
             }
             "caption" | "col" | "colgroup" | "tbody" | "tfoot" | "thead" | "tr" => {
-                self.close_scoped(|open| open.is("tr"), at)
+                self.close_scoped(&["tr"], at)
             }
             _ => self.in_table(name, at),
         }
@@ -192,7 +195,7 @@ impl<'t> Html<'t> {
             }
             // The search looks for HTML elements alone.
             "caption" | "col" | "colgroup" | "tbody" | "tfoot" | "thead" => {
-                self.close_scoped(|open| names::is_section(open.name), at)
+                self.close_scoped(SECTIONS, at)
             }
             _ => self.in_table(name, at),
         }
@@ -204,7 +207,7 @@ impl<'t> Html<'t> {
                 self.clear_to(TABLE, at);
                 Step::Give(HTML)
             }
-            "table" => self.close_scoped(|open| open.is("table"), at),
+            "table" => self.close_scoped(&["table"], at),
             "form" if self.form_open() => Step::Give(Outcome::Stray),
             "form" => Step::Give(Outcome::Closed),
             _ => Step::Body,
@@ -221,15 +224,15 @@ impl<'t> Html<'t> {
                 Step::Give(HTML)
             }
             "select" => {
-                self.close_last(|open| open.is("select"), at);
+                self.close_last("select", at);
                 Step::Give(Outcome::Stray)
             }
             "input" | "keygen" | "textarea" | "table" => {
-                self.close_last(|open| open.is("select"), at);
+                self.close_last("select", at);
                 Step::Again
             }
             _ if names::is_table_part(name) => {
-                self.close_last(|open| open.is("select"), at);
+                self.close_last("select", at);
                 Step::Again
             }
             _ => Step::Body,
@@ -239,30 +242,32 @@ impl<'t> Html<'t> {
     fn in_body(&mut self, name: Name, at: usize) -> Outcome {
         match name.as_str() {
             "html" if !self.open.is_empty() => return Outcome::Stray,
-            "head" if self.head || self.open.iter().any(|open| !open.is("html")) => {
+            // An `html` opens only where nothing is open, so where the
+            // innermost element is one, it is the only one.
+            "head" if self.head || self.open.last().is_some_and(|open| !open.is("html")) => {
                 return Outcome::Stray;
             }
             "head" => self.head = true,
-            "body" if self.open.iter().any(|open| open.is("body")) => return Outcome::Stray,
+            "body" if self.open.named(Space::Html, "body").is_some() => return Outcome::Stray,
             "form" if self.form_open() => return Outcome::Stray,
             "form" | "hr" | "xmp" | "plaintext" => self.close_p(at),
             "li" => {
-                self.close_item(|open| open.is("li"), at);
+                self.close_item(&["li"], at);
                 self.close_p(at);
             }
             "dd" | "dt" => {
-                self.close_item(|open| open.is("dd") || open.is("dt"), at);
+                self.close_item(&["dd", "dt"], at);
                 self.close_p(at);
             }
             "button" | "a" | "nobr" => {
-                if let Some(index) = self.scope(|open| open.name == name, Scope::Default) {
+                if let Some(index) = self.scope(&[name.as_str()], Scope::Default) {
                     self.pop_until(index, at, None);
                 }
             }
             "table" if self.quirks != Some(true) => self.close_p(at),
             "option" | "optgroup" => self.close_current("option", at),
             "rb" | "rtc" | "rp" | "rt" => {
-                if self.scope(|open| open.is("ruby"), Scope::Default).is_some() {
+                if self.scope(&["ruby"], Scope::Default).is_some() {
                     let except = matches!(name.as_str(), "rp" | "rt").then_some("rtc");
                     self.implied(at, except);
                 }
@@ -288,36 +293,33 @@ impl<'t> Html<'t> {
     /// Whether a `form` is open outside a `template`, in which a second is
     /// passed over.
     fn form_open(&self) -> bool {
-        self.open.iter().any(|open| open.is("form"))
-            && !self.open.iter().any(|open| open.is("template"))
+        self.open.named(Space::Html, "form").is_some()
+            && self.open.named(Space::Html, "template").is_none()
     }
 
     /// Closes an open `p`, where one is in button scope.
     fn close_p(&mut self, at: usize) {
-        if let Some(index) = self.scope(|open| open.is("p"), Scope::Button) {
+        if let Some(index) = self.scope(&["p"], Scope::Button) {
             self.pop_until(index, at, None);
         }
     }
 
-    /// Closes the innermost list item `item` accepts, unless a special
-    /// element other than `address`, `div` or `p` stands in the way.
-    fn close_item(&mut self, item: impl Fn(&Open<'t>) -> bool, at: usize) {
-        let found = self.open.iter().rposition(|open| {
-            item(open)
-                || (names::is_special(open.name, open.space)
-                    && !(open.is("address") || open.is("div") || open.is("p")))
-        });
-        if let Some(index) = found
-            && self.open.get(index).is_some_and(item)
+    /// Closes the innermost list item of `items`, unless a special element
+    /// other than `address`, `div` or `p` stands in the way. A list item is
+    /// such an element itself, so the innermost such is it or one inside
+    /// it, and it is closed where it is the innermost.
+    fn close_item(&mut self, items: &[&str], at: usize) {
+        if let Some(index) = self.open.any_named(items)
+            && self.open.item() == Some(index)
         {
             self.pop_until(index, at, None);
         }
     }
 
-    /// Closes the innermost element `target` accepts, where it is in table
+    /// Closes the innermost HTML element of `names`, where it is in table
     /// scope, and places the tag again; otherwise the tag is passed over.
-    fn close_scoped(&mut self, target: impl Fn(&Open<'t>) -> bool, at: usize) -> Step {
-        match self.scope(target, Scope::Table) {
+    fn close_scoped(&mut self, names: &[&str], at: usize) -> Step {
+        match self.scope(names, Scope::Table) {
             Some(index) => {
                 self.pop_until(index, at, None);
                 Step::Again
@@ -326,10 +328,10 @@ impl<'t> Html<'t> {
         }
     }
 
-    /// Closes the innermost element `target` accepts, which the mode says
-    /// is open.
-    fn close_last(&mut self, target: impl Fn(&Open<'t>) -> bool, at: usize) {
-        if let Some(index) = self.open.iter().rposition(target) {
+    /// Closes the innermost HTML element `name`, which the mode says is
+    /// open.
+    fn close_last(&mut self, name: &str, at: usize) {
+        if let Some(index) = self.open.named(Space::Html, name) {
             self.pop_until(index, at, None);
         }
     }
@@ -364,26 +366,18 @@ impl<'t> Html<'t> {
         }
     }
 
-    /// Where the innermost element `target` accepts is open, if it is in
-    /// `scope`. Only an HTML element is looked for.
-    pub(super) fn scope(&self, target: impl Fn(&Open<'t>) -> bool, scope: Scope) -> Option<usize> {
-        for (index, open) in self.open.iter().enumerate().rev() {
-            if open.space == Space::Html && target(open) {
-                return Some(index);
-            }
-            let bounded = match scope {
-                Scope::Table => TABLE.iter().any(|name| open.is(name)),
-                Scope::Default => names::is_boundary(open.name, open.space),
-                Scope::ListItem => {
-                    names::is_boundary(open.name, open.space) || open.is("ol") || open.is("ul")
-                }
-                Scope::Button => names::is_boundary(open.name, open.space) || open.is("button"),
-            };
-            if bounded {
-                return None;
-            }
-        }
-        None
+    /// Where the innermost HTML element of `names` is open, if it is in
+    /// `scope`: if no element that bounds the scope is open inside it. An
+    /// element that is both is in scope, as the search meets it first.
+    pub(super) fn scope(&self, names: &[&str], scope: Scope) -> Option<usize> {
+        let index = self.open.any_named(names)?;
+        let bound = match scope {
+            Scope::Table => self.open.any_named(TABLE),
+            Scope::Default => self.open.boundary(),
+            Scope::ListItem => self.open.boundary().max(self.open.any_named(&["ol", "ul"])),
+            Scope::Button => self.open.boundary().max(self.open.any_named(&["button"])),
+        };
+        (bound <= Some(index)).then_some(index)
     }
 
     /// Where the element an end tag of `name`, written `written`, closes is
@@ -399,34 +393,25 @@ impl<'t> Html<'t> {
             } else {
                 // An end tag in SVG or MathML closes the nearest element of
                 // its name, as far as the nearest HTML element; past that,
-                // HTML's rules decide.
-                for (index, open) in self.open.iter().enumerate().rev() {
-                    if open.written.eq_ignore_ascii_case(written) {
-                        return Some(index);
-                    }
-                    let previous = index.checked_sub(1).and_then(|below| self.open.get(below));
-                    match previous {
-                        None => return None,
-                        Some(previous) if previous.space == Space::Html => break,
-                        Some(_) => {}
-                    }
+                // HTML's rules decide, which with no HTML element open find
+                // none, so the tag is passed over.
+                if let Some(index) = self.open.foreign(written) {
+                    return Some(index);
                 }
             }
         }
-        let same = |open: &Open<'t>| open.name == name;
+        let same = &[name.as_str()];
         // A `head` holds nothing open but an element that is special, a
         // `colgroup` nothing but a `template`, and a `br` is void, so the
         // arms below close each as WHATWG's rules of their own do.
         match name.as_str() {
             "p" => self.scope(same, Scope::Button),
             "li" => self.scope(same, Scope::ListItem),
-            "template" => self.open.iter().rposition(|open| open.is("template")),
+            "template" => self.open.named(Space::Html, "template"),
             _ if names::is_table_part(name) || name.as_str() == "table" => {
                 self.scope(same, Scope::Table)
             }
-            _ if names::is_heading(name) => {
-                self.scope(|open| names::is_heading(open.name), Scope::Default)
-            }
+            _ if names::is_heading(name) => self.scope(HEADINGS, Scope::Default),
             _ if names::ends_in_scope(name) => self.scope(same, Scope::Default),
             _ => self.any_other(written),
         }
@@ -436,14 +421,7 @@ impl<'t> Html<'t> {
     /// closes: the innermost HTML element of its name, unless a special
     /// element stands in the way.
     fn any_other(&self, written: &str) -> Option<usize> {
-        for (index, open) in self.open.iter().enumerate().rev() {
-            if open.space == Space::Html && open.written.eq_ignore_ascii_case(written) {
-                return Some(index);
-            }
-            if names::is_special(open.name, open.space) {
-                return None;
-            }
-        }
-        None
+        let index = self.open.named(Space::Html, written)?;
+        (self.open.special() <= Some(index)).then_some(index)
     }
 }

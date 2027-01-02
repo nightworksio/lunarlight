@@ -184,6 +184,7 @@ fn a_crate_built_alone_reaches_only_what_its_own_manifest_turns_on() {
     let runtimes = |workspace: &Workspace| -> Vec<String> {
         graph::violations(&RUNTIMES, workspace)
             .iter()
+            .filter(|found| matches!(found, graph::Violation::Runtime { .. }))
             .map(ToString::to_string)
             .collect()
     };
@@ -343,6 +344,70 @@ fn every_source_of_a_workspace_on_disk_is_judged() {
     );
 }
 
+/// `serde_json`'s readers are found in a crate of the kit's shipped code
+/// alone, a crate listed with its reason may hold them, and one listed that
+/// holds none, or that is no crate of the kit, is to come off the list. The
+/// rule of `findings` says nothing of them.
+#[test]
+fn a_crate_of_the_kit_reads_json_past_json_only_where_it_is_listed() {
+    let scratch = Scratch::new("strangers");
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
+    let reads = "pub fn a(b: &str) -> bool {\n    serde_json::from_str::<u8>(b).is_ok()\n}\n";
+    for name in ["idle", "listed", "outside", "reader"] {
+        scratch.member(name, LINTS);
+    }
+    scratch.write("crates/reader/src/lib.rs", &format!("{ROOT}{reads}"));
+    scratch.write("crates/listed/src/lib.rs", &format!("{ROOT}{reads}"));
+    scratch.write("crates/outside/src/lib.rs", &format!("{ROOT}{reads}"));
+    // It reads in its tests alone.
+    scratch.write(
+        "crates/idle/src/lib.rs",
+        &format!("{ROOT}#[cfg(test)]\nmod tests;\n"),
+    );
+    scratch.write("crates/idle/src/tests.rs", reads);
+    scratch.lock();
+
+    let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
+    let listed = |name| source::ReadsPastJson {
+        name,
+        why: "a reason",
+    };
+    let found: Vec<String> = source::strangers(
+        &workspace,
+        &["idle", "listed", "missing", "reader"],
+        &[
+            listed("listed"),
+            listed("missing"),
+            listed("idle"),
+            listed("gone"),
+            listed("outside"),
+        ],
+    )
+    .expect("every source is read")
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(
+        found,
+        [
+            "crates/idle/Cargo.toml:1: is listed as reading JSON with `serde_json` itself, and reads none so; take `idle` off the list",
+            "crates/reader/src/lib.rs:5: `serde_json::from_str` reads JSON past `json`'s reader of a stranger's text, which keeps one of two members with one key; read it with `lunarlight_json::strict::unique`",
+            "missing:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
+            "gone:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
+            "outside:1: is listed as reading JSON with `serde_json` itself, and is no crate of the kit; take it off the list",
+        ]
+    );
+    let other: Vec<String> = source::findings(&TABLE, &workspace)
+        .expect("every source is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(other, Vec::<String>::new());
+}
+
 /// A table that places nothing, and lists the workspaces below the root's.
 const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
     Table {
@@ -360,6 +425,7 @@ const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
         optional_only: &[],
         unpublished: false,
         crate_only: &[],
+        passed_over: &[],
     }
 }
 
@@ -504,6 +570,47 @@ fn a_workspace_on_disk_that_the_table_does_not_list_is_named() {
 }
 
 #[test]
+fn a_file_a_row_lists_may_stop_the_process_and_one_it_lists_must() {
+    let scratch = Scratch::new("stopping");
+    scratch.write(
+        "Cargo.toml",
+        &format!("{WORKSPACE}\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n"),
+    );
+    // The real table lets one file of Moth stop the process, and no other.
+    scratch.member("lunarlight-moth", LINTS);
+    scratch.write(
+        "crates/lunarlight-moth/src/lib.rs",
+        &format!("{ROOT}mod conformance;\npub fn run() {{ assert!(true); }}\n"),
+    );
+    scratch.write(
+        "crates/lunarlight-moth/src/conformance.rs",
+        "mod panicking;\n",
+    );
+    scratch.write(
+        "crates/lunarlight-moth/src/conformance/panicking.rs",
+        "pub fn panicking(holds: bool) { assert!(holds, \"asked\"); }\n",
+    );
+    // The PHP extension's row lists a file this one does not have.
+    scratch.member("lunarlight-php", "");
+    scratch.write("crates/lunarlight-php/src/lib.rs", "//! A crate.\n");
+    scratch.lock();
+
+    let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
+    let found: Vec<String> = source::findings(&TABLE, &workspace)
+        .expect("every source is read")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            "crates/lunarlight-moth/src/lib.rs:5: `assert!` outside #[cfg(test)]; answer an error value instead",
+            "crates/lunarlight-php/src/fault/entries.rs:1: stops nothing, and its crate's row lets it stop the process; take it out of `stops_in` in crates/lunarlight-arch/src/table.rs",
+        ]
+    );
+}
+
+#[test]
 fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
     let scratch = Scratch::new("harness");
     scratch.write(
@@ -564,7 +671,7 @@ fn a_fuzz_harness_keeps_every_source_rule_but_the_ban_on_stopping() {
         found,
         [
             "crates/flat/lib.rs:4: `unwrap(` outside #[cfg(test)]; answer an error value instead",
-            "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs:2: `api_key` may hold a credential and its type derives Debug or Serialize; hold it in a Secret or a SecretText",
+            "crates/lunarlight-fuzz/fuzz_targets/shared/mod.rs:2: `api_key` may hold a credential and its type derives Debug, Display or Serialize; hold it in a Secret or a SecretText",
             "crates/lunarlight-fuzz/fuzz_targets/two.rs:2: a lint is suppressed here; change the code, or change the rule for everyone",
             "crates/lunarlight-fuzz/fuzz_targets/two.rs:3: `unsafe` in a crate that forbids it; only a crate whose row allows it may hold it",
             "crates/tool/bins/part.rs:1: `unwrap(` outside #[cfg(test)]; answer an error value instead",
@@ -607,6 +714,14 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     );
     scratch.write("packages/ts/a/README.md", "const VERSION = '9.9.9';\n");
     scratch.write(
+        ".docs/start/a.md",
+        "# A\n\n```toml\nlunarlight-a = \"1.2.3\"\n```\n",
+    );
+    scratch.write(
+        "crates/kept/tests/starter/a/Cargo.toml.txt",
+        "[package]\nversion = \"0.1.0\"\n\n[dependencies]\nlunarlight-a = \"1.2.3\"\n",
+    );
+    scratch.write(
         "packages/python/a/pyproject.toml",
         "[project]\nname = \"lunarlight-a\"\nversion = \"1.2.3\"\ndependencies = [\"lunarlight-native==1.2.3\", \"pytest==9.2.0\"]\n",
     );
@@ -640,8 +755,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     assert_eq!(
         stated,
         [
+            (".docs/start/a.md".to_owned(), 4),
             ("Cargo.toml".to_owned(), 5),
             ("bindings/php/Cargo.toml".to_owned(), 2),
+            ("crates/kept/tests/starter/a/Cargo.toml.txt".to_owned(), 5),
             ("packages/go/version.go".to_owned(), 4),
             ("packages/python/a/pyproject.toml".to_owned(), 3),
             ("packages/python/a/pyproject.toml".to_owned(), 4),
@@ -673,7 +790,9 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
     assert_eq!(
         versions::check(&scratch.0).expect("the tree is read"),
         [
+            ".docs/start/a.md:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "crates/kept/tests/starter/a/Cargo.toml.txt:5: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/go/version.go:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",

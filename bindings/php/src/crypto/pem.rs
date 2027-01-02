@@ -108,6 +108,10 @@ pub enum PemReason {
 /// A block that is not read or written: why. It names what is wrong and
 /// never a part of the block, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\PemError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -149,12 +153,11 @@ impl PemError {
 }
 
 impl PemError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: pem::PemError) -> ext_php_rs::exception::PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = PemReason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -164,7 +167,9 @@ impl PemError {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

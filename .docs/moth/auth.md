@@ -25,7 +25,7 @@ defaults off.
 | `SecondFactor` | a sign-in confirmed by an authenticator app's code or a recovery code | `token`'s TOTP, `crypto`'s sealing, `store`'s limits |
 | `AccessKeys` | keys people make, with scopes and an expiry, listed and revoked | `store`, `oauth`'s challenge |
 | `Policy`, `Allowed` | who may do what to which thing, asked in a handler | |
-| `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
+| `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `openid` |
 | `ReplayableProvider` | the same with nothing in a store, a sign-in sealed in the browser's cookie | `oauth`, `crypto`'s sealing |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
@@ -44,19 +44,24 @@ extractors:
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
 | `SameOriginHeader` | the same by its head alone, beside a `BodyStream` |
+| `Unchecked` | a route that changes something and goes without the check on purpose |
 | `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
 | `Followed` | the browser that followed a sign-in link |
 
 Each holds the type of its name in `lunarlight-signin` and reads as it, so
 a handler passes `&session` where the engine asks for one. A
-`SignInRefusal` becomes an `AuthRefusal` by `?`.
+`SignInError` becomes an `AuthRefusal` by `?`.
+
+An application admits bearer tokens one way and sessions one way. A second
+`bearers` or `sessions` call is an `AdmitError`, so no later line swaps your
+tokens for ones that outlive a password reset.
 
 <!-- from: crates/lunarlight-moth-auth/src/app.rs -->
 
 ```rust
 let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 let sessions = Sessions::new().idle(Duration::from_mins(10));
 let app = App::new(())
     .bearers(
@@ -65,8 +70,8 @@ let app = App::new(())
         clock.clone(),
         sessions.clone(),
         Arc::clone(&kv),
-    )
-    .sessions(sessions, kv, clock)
+    )?
+    .sessions(sessions, kv, clock)?
     .get("/me", |bearer: Bearer| async move {
         bearer.subject().unwrap_or_default().to_owned()
     })?;
@@ -104,7 +109,7 @@ let api = ProtectedResource::new("https://api.example")?
     .scope("notes:read");
 let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
 let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
-let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+let access = ApiAccess::introspected(api, issuer, http, StoppedClock::default())?;
 let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
 ```
 
@@ -140,7 +145,10 @@ D1, and lays out their table as the application starts:
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
 ```rust
-fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
+fn signing(
+    env: &Env,
+    db: &Arc<D1Sql>,
+) -> Result<(Bearers, Sessions, SessionKv), Box<dyn Error>> {
     let key = SharedKey::from_text(&env.secret("TOKEN_KEY")?)?;
     let bearers = Bearers::new(Keys::new().hmac("ops-1", key)?, "operator");
     let lasting = Duration::from_secs(env.var("SESSION_SECONDS")?.parse()?);
@@ -154,12 +162,14 @@ fn signing(env: &Env, db: &Arc<D1>) -> Result<(Bearers, Sessions, SessionKv), Bo
 ```rust
 let laid = Arc::clone(kv);
 let (verifier, held) = (RustCrypto::new(Undrawn), sessions.clone());
-app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
-    .sessions(sessions, Arc::clone(kv), SystemClock)
+let app = app
+    .bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))?
+    .sessions(sessions, Arc::clone(kv), SystemClock)?
     .starting("sessions", async move { laid.lay_out().await })
     .post("/sign-in/{subject}", sign_in)?
     .get("/me", me)?
-    .get("/whoami", whoami)
+    .get("/whoami", whoami)?;
+Ok(app)
 ```
 
 A sign-in names the person with `proving` before it judges them, begins a
@@ -215,7 +225,7 @@ and `SameOrigin`:
 let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
 let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
 let app = App::new(())
-    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())?
     .get("/me", |session: Session| async move {
         session.subject().to_owned()
     })?;
@@ -421,6 +431,11 @@ of your own that a handler makes with `Allowed::of`.
   cookie names, and the one another tab's request is just beginning in its
   place. Take the request's `HeaderMap` and a `SameOrigin` in that route, and
   no `Session`, which refuses a sign-out that comes with the old id.
+- **A change checks where it came from.** A route that changes something,
+  a `POST` or a `DELETE`, and takes a `Session` takes `SameOrigin` or
+  `SameOriginHeader` beside it, or the app does not start. A browser sends
+  the cookie with a request another site's page makes. `Unchecked` says at
+  the route that it goes without the check on purpose.
 - **The store answers what was last written.** Each of these asks for a store
   that is `Current`, so one that lags, such as a Fastly KV store, does not
   compile. Whoever signed out would otherwise be let in for a while.

@@ -133,7 +133,12 @@ impl Selection {
 }
 
 /// What a store knows of a metric.
+///
+/// Open to what Prometheus may come to tell of a metric, so a store outside
+/// this crate builds one through [`Metadata::new`] and the fields stay its
+/// to read.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Metadata {
     /// The metric's name.
     pub metric: String,
@@ -143,6 +148,36 @@ pub struct Metadata {
     pub help: String,
     /// What it is counted in.
     pub unit: String,
+}
+
+impl Metadata {
+    /// What is known of the metric `metric` of the type `metric_type`: no
+    /// help and no unit, as of a scrape that writes neither.
+    /// [`help`](Self::help) and [`unit`](Self::unit)
+    /// give them.
+    #[must_use]
+    pub fn new(metric: impl Into<String>, metric_type: MetricType) -> Self {
+        Self {
+            metric: metric.into(),
+            metric_type,
+            help: String::new(),
+            unit: String::new(),
+        }
+    }
+
+    /// The same, with `help` as what the metric is for.
+    #[must_use]
+    pub fn help(mut self, help: impl Into<String>) -> Self {
+        self.help = help.into();
+        self
+    }
+
+    /// The same, with `unit` as what it is counted in.
+    #[must_use]
+    pub fn unit(mut self, unit: impl Into<String>) -> Self {
+        self.unit = unit.into();
+        self
+    }
 }
 
 /// Why a store did not answer.
@@ -233,6 +268,20 @@ lunarlight_port::port! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn metadata_is_built_from_its_name_and_type_and_told_its_help_and_unit() {
+        let told = |help: &str, unit: &str| Metadata {
+            metric: "up".to_owned(),
+            metric_type: MetricType::Gauge,
+            help: help.to_owned(),
+            unit: unit.to_owned(),
+        };
+        let bare = Metadata::new("up", MetricType::Gauge);
+        assert_eq!(bare, told("", ""));
+        assert_eq!(bare.clone().help("why"), told("why", ""));
+        assert_eq!(bare.unit("seconds"), told("", "seconds"));
+    }
 
     #[test]
     fn a_stale_marker_is_told_from_every_other_nan() {

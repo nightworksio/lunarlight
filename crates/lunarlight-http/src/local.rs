@@ -19,9 +19,20 @@
 //! the caller gives besides is answered to on either, such as the one name
 //! a paired device reaches it by: a name somebody else's page is served
 //! under is the one a rebound request carries, so a caller names only its
-//! own. A request with no `Origin` is let through, as a script and a
-//! command-line client are entitled to say nothing of where they are; it
-//! is the browser this exists to catch, and a browser always names it.
+//! own.
+//!
+//! [`Listening::strictly`] takes less: of the loopback addresses
+//! `127.0.0.1` and `[::1]` alone, as they are written, and the names as
+//! ever, each with its port. It is for an API whose clients were handed the
+//! address whole, to which any other spelling is a stranger's.
+//!
+//! A browser sends no `Origin` with a `GET` it navigates to or loads an
+//! image by, so a page of another site reaches the API through those.
+//! Such a request carries `Sec-Fetch-Site` (Fetch Metadata), and one that
+//! says `cross-site` is refused. A request with neither header is let
+//! through, as a script and a command-line client are entitled to say
+//! nothing of where they are; it is the browser this exists to catch, and
+//! a browser that names neither is one too old to send either.
 //!
 //! [`Listening::admits`] asks for both. Each is asked on its own by
 //! [`Listening::admits_host`] and [`Listening::admits_origin`], for a
@@ -58,12 +69,15 @@ const HTTP_PORT: u16 = 80;
 /// The port a `Host` or an `Origin` with none names over HTTPS.
 const HTTPS_PORT: u16 = 443;
 
+/// The addresses a strict API answers to, as they are written.
+const STRICT: [&str; 2] = ["127.0.0.1", "[::1]"];
+
 /// The name every loopback address answers to, and every name under it.
 const LOCALHOST: &str = "localhost";
 
 /// Where a local API listens: the port, whether it is served over TLS,
-/// whether it is offered past this machine, and the names it answers to
-/// besides loopback's.
+/// whether it is offered past this machine, the names it answers to
+/// besides loopback's, and how strictly it reads an address and its port.
 ///
 /// The port rather than an address, as an API offered to a network takes
 /// an address on each family it can, and a request names whichever one the
@@ -73,6 +87,7 @@ pub struct Listening {
     port: u16,
     encrypted: bool,
     beyond: bool,
+    strict: bool,
     names: Vec<HostName>,
 }
 
@@ -85,6 +100,7 @@ impl Listening {
             port,
             encrypted: false,
             beyond: false,
+            strict: false,
             names: Vec::new(),
         }
     }
@@ -102,6 +118,25 @@ impl Listening {
     #[must_use]
     pub fn beyond(mut self) -> Self {
         self.beyond = true;
+        self
+    }
+
+    /// Answering to `127.0.0.1` and `[::1]` alone of the loopback addresses,
+    /// each as it is written here: not to another of them, nor to another
+    /// spelling of these two. And a `Host` or an `Origin` that names no port
+    /// is refused, whatever its scheme's is.
+    ///
+    /// `localhost` and a name under it answer still, with the port, as
+    /// people type them: both stay on this machine (RFC 6761 §6.3). A name
+    /// that only resolves to loopback is refused, as it always is.
+    ///
+    /// A browser leaves the port out where it is its scheme's, 80 or 443, so
+    /// one reaches an API held strictly at another port alone. What the
+    /// caller adds by name, with [`beyond`](Self::beyond) or
+    /// [`named`](Self::named), answers still, with its port.
+    #[must_use]
+    pub fn strictly(mut self) -> Self {
+        self.strict = true;
         self
     }
 
@@ -172,13 +207,25 @@ impl Listening {
     /// rebound to this machine, whose pages name themselves in both, so
     /// what stands before the server has to hold the `Host`.
     ///
+    /// A request with no `Origin` is held to its `Sec-Fetch-Site`, where it
+    /// has one: a browser that sends it for a navigation or an image of a
+    /// page of another site says `cross-site`. A request with neither is
+    /// let through.
+    ///
     /// # Errors
     ///
     /// [`NotHere`] of the kind `origin` where the `Origin` is sent twice,
-    /// cannot be read or names elsewhere.
+    /// cannot be read or names elsewhere, or where there is none and a
+    /// `Sec-Fetch-Site` says `cross-site`.
     pub fn admits_origin(&self, headers: &Headers) -> Result<(), NotHere> {
         let mut origins = headers.all("origin");
         let Some(origin) = origins.next() else {
+            if headers
+                .all("sec-fetch-site")
+                .any(|site| is_cross_site(&site.expose()))
+            {
+                return Err(NotHere(NotHereKind::Origin));
+            }
             return Ok(());
         };
         if origins.next().is_some() || !self.answers_origin(&origin.expose()) {
@@ -204,16 +251,19 @@ impl Listening {
     }
 
     /// Whether `authority` names a host this answers to, at its port, a
-    /// missing port being `default`.
+    /// missing port being `default`, or refused where this is strict.
     fn answers(&self, authority: &str, default: u16) -> bool {
         let Ok((host, port)) = host_and_port(authority) else {
             return false;
         };
-        if port.unwrap_or(default) != self.port {
+        let port = port.or_else(|| (!self.strict).then_some(default));
+        if port != Some(self.port) {
             return false;
         }
         match Named::read(host) {
-            Some(Named::Address(address)) => self.beyond || is_loopback(address),
+            Some(Named::Address(_)) if self.beyond => true,
+            Some(Named::Address(_)) if self.strict => STRICT.contains(&host),
+            Some(Named::Address(address)) => is_loopback(address),
             Some(Named::Name(name)) => is_localhost(&name) || self.names.contains(&name),
             None => false,
         }
@@ -268,6 +318,16 @@ pub fn stays_here(url: &str) -> bool {
     }
 }
 
+/// Whether a `Sec-Fetch-Site` says `cross-site`, in any case, or lists it
+/// among what it says: a field sent twice is one list, and a request that
+/// says it came from another site anywhere in it is held to that.
+fn is_cross_site(site: &str) -> bool {
+    site.split(',').any(|said| {
+        said.trim_matches([' ', '\t'])
+            .eq_ignore_ascii_case("cross-site")
+    })
+}
+
 /// Whether `name` is `localhost` or a name under it.
 fn is_localhost(name: &HostName) -> bool {
     let written = unrooted(name.as_str());
@@ -293,7 +353,8 @@ fn is_loopback(address: IpAddr) -> bool {
 pub enum NotHereKind {
     /// The `Host` is missing, sent twice or names elsewhere.
     Host,
-    /// The `Origin` is sent twice, cannot be read or names elsewhere.
+    /// The `Origin` is sent twice, cannot be read or names elsewhere, or
+    /// there is none and `Sec-Fetch-Site` says `cross-site`.
     Origin,
 }
 
@@ -312,7 +373,9 @@ impl fmt::Display for NotHereKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Host => "the request's Host names no host this listens as, at its port",
-            Self::Origin => "the request's Origin names no origin this listens at",
+            Self::Origin => {
+                "the request's Origin, or its Sec-Fetch-Site, names no origin this listens at"
+            }
         })
     }
 }

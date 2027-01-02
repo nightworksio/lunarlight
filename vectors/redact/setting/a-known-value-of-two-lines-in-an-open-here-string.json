@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-of-two-lines-in-an-open-here-string",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "text": "--password-stdin <<<'one\ntwo tail\nmore' end"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

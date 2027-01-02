@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/ci/src/messages.ts"
-groups = ["explained.id_token", "id_token", "part.fault", "part.limit", "part.said", "part.status", "part.unanswered"]
+groups = ["explained.id_token", "explained.output", "id_token", "output"]

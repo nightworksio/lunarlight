@@ -8,9 +8,9 @@
 //! then its salt. So each draw asks PHP for as many bytes as it needs then,
 //! which is what a randomizer over a seeded engine hands out in the same
 //! order every time, and a source that runs out runs out where the crate
-//! would. A PHP value is not `Sync`, so the randomizer is kept for the
-//! thread the call runs on, as `Drawn` reads it, rather than in `Drawn`
-//! itself: a draw on another thread finds none and draws nothing.
+//! would. A PHP value is not `Sync`, so the randomizer is lent for the call
+//! (`lent`), and `Drawn` holds where: a draw on another thread, or once the
+//! call is done, finds none and draws nothing.
 
 use std::cell::RefCell;
 
@@ -22,54 +22,55 @@ use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_rand::{Random, RandomError};
 
 use super::CryptoError;
-use crate::{failure, php};
+use crate::lent::{self, At, Lent};
+use crate::{calling, failure, php};
 
-/// What the call running on this thread was handed to draw from, and what
-/// it threw where it threw.
+/// What a call was handed to draw from, and what it threw where it threw.
 struct Handed {
     random: Option<Zval>,
-    thrown: Option<ZBox<ZendObject>>,
+    thrown: RefCell<Option<ZBox<ZendObject>>>,
 }
 
-thread_local! {
-    static HANDED: RefCell<Handed> = const {
-        RefCell::new(Handed {
-            random: None,
-            thrown: None,
-        })
-    };
-}
-
-/// A source of random bytes that draws each from what the call running on
-/// its thread was handed.
-pub(crate) struct Drawn;
+/// A source of random bytes that draws each from what the call it is made
+/// for was handed. The default is one a gateway's session keeps, which
+/// draws from what the call running last was handed, and from PHP's own
+/// `random_bytes()` where none is.
+#[derive(Debug, Default)]
+pub(crate) struct Drawn(Option<At>);
 
 impl Random for Drawn {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        // A clone of the randomizer, so that nothing is borrowed while PHP
-        // runs it: what it runs may seal a value of its own.
-        let random = HANDED.with_borrow(|handed| handed.random.as_ref().map(Zval::shallow_clone));
-        let count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
-        let answered = match random.as_ref().and_then(Zval::object) {
-            Some(random) => random.try_call_method("getBytes", vec![&count]).ok(),
-            None => failure::call("random_bytes", vec![&count]).ok(),
+        // It is held while PHP runs the randomizer, and nothing is borrowed:
+        // what it runs may seal a value of its own.
+        let handed = match self.0 {
+            Some(at) => Some(at.lent::<Handed>().ok_or_else(ungiven)?),
+            None => lent::last::<Handed>(),
         };
-        if let Some(thrown) = ExecutorGlobals::take_exception() {
-            HANDED.with_borrow_mut(|handed| {
-                handed.thrown.get_or_insert(thrown);
-            });
+        let random = handed.as_ref().and_then(|handed| handed.random.as_ref());
+        let count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+        let answered = match random.and_then(Zval::object) {
+            Some(random) => calling::method(random, "getBytes", &[&count]).ok(),
+            None => failure::call("random_bytes", &[&count]).ok(),
+        };
+        if let (Some(handed), Some(thrown)) = (&handed, ExecutorGlobals::take_exception()) {
+            handed.thrown.borrow_mut().get_or_insert(thrown);
         }
         let drawn = answered
             .as_ref()
             .and_then(php::bytes)
             .filter(|drawn| drawn.len() == bytes.len());
-        // Made before it is known to be needed, as a closure for it would be
-        // code no draw that answers runs.
-        let none = RandomError::Unavailable {
-            detail: "the randomizer gave no bytes".to_owned(),
-        };
-        drawn.map(|drawn| bytes.copy_from_slice(drawn)).ok_or(none)
+        drawn
+            .map(|drawn| bytes.copy_from_slice(drawn))
+            .ok_or_else(ungiven)
     }
+}
+
+/// That the randomizer gave no bytes: what a draw that answers never
+/// meets. It is cold and passed by its name, so a draw that answers makes
+/// nothing of it.
+#[cold]
+pub(crate) fn ungiven() -> RandomError {
+    RandomError::unavailable("the randomizer gave no bytes")
 }
 
 /// What `work` answers, drawing from `random`, a `Random\Randomizer`, or
@@ -104,17 +105,13 @@ pub(crate) fn drawing_or<T, E>(
     if let Some(random) = random {
         failure::randomizer(random)?;
     }
-    let handed = Handed {
+    let handed = Lent::of(Handed {
         random: random.map(Zval::shallow_clone),
-        thrown: None,
-    };
-    // What was handed before is put back after, as a randomizer may seal a
-    // value of its own while it draws for this one.
-    let before = HANDED.replace(handed);
-    let answered = work(&Drawn);
-    let after = HANDED.replace(before);
-    answered.map_err(|error| {
-        let previous = after.thrown.and_then(|thrown| thrown.into_zval(false).ok());
+        thrown: RefCell::new(None),
+    });
+    work(&Drawn(Some(handed.at()))).map_err(|error| {
+        let source = handed.value().thrown.take();
+        let previous = source.and_then(|source| source.into_zval(false).ok());
         thrown(error, previous)
     })
 }

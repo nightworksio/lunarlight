@@ -9,6 +9,7 @@
 //! thread PHP runs on, and neither a socket that did not open nor one PHP
 //! frees waits for a lookup the system is slow to answer.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ext_php_rs::binary_slice::BinarySlice;
@@ -16,15 +17,16 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use ext_php_rs::zend::ExecutorGlobals;
 use lunarlight_egress_tokio::Blocking;
 
 use super::Policy;
 use crate::entries::runtime_exception;
-use crate::http::refusal::{Refusal, kinds, refusal};
 use crate::http::{HttpError, held};
 use crate::number::{count, whole};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{Refusal, kinds, refusal};
 use crate::socket::{Handshake, Received};
 use crate::thrown::{made_by_factories, thrown_by_factories};
 
@@ -93,12 +95,14 @@ impl WebSocket {
         };
         let sockets =
             lunarlight_egress_tokio::client(policy.clone()).map_err(BuildError::thrown)?;
-        let socket = Blocking::open(&sockets, handshake, &policy).map_err(HttpError::thrown)?;
+        let socket = Blocking::open(&sockets, handshake, &policy).map_err(failed)?;
         Ok(Self(Some(socket)))
     }
 
     /// Sends `text`, a text, a `Secret` or a `SecretText`, as a text
-    /// message, each secret in it as its value.
+    /// message, each secret in it as its value. One that took longer than the
+    /// policy's `idle` may still arrive, so the same message sent again may come
+    /// twice.
     ///
     /// # Errors
     ///
@@ -108,7 +112,7 @@ impl WebSocket {
     #[php(sensitive(text))]
     pub fn send(&mut self, text: &Zval) -> Result<(), PhpException> {
         let text = crate::secret::SecretText::of(text)?.0;
-        self.opened()?.send(text).map_err(HttpError::thrown)
+        self.opened()?.send(text).map_err(failed)
     }
 
     /// Sends `bytes` as a binary message.
@@ -120,9 +124,7 @@ impl WebSocket {
     pub fn send_binary(&mut self, bytes: BinarySlice<u8>) -> Result<(), PhpException> {
         let bytes: &[u8] = bytes.into();
         let socket = self.opened()?;
-        socket
-            .send_binary(bytes.to_vec())
-            .map_err(HttpError::thrown)
+        socket.send_binary(bytes.to_vec()).map_err(failed)
     }
 
     /// Sends a ping, and answers whether it could. The pong that answers
@@ -132,13 +134,15 @@ impl WebSocket {
     ///
     /// As `send()`.
     pub fn ping(&mut self) -> Result<bool, PhpException> {
-        self.opened()?.ping().map_err(HttpError::thrown)
+        self.opened()?.ping().map_err(failed)
     }
 
     /// What arrived next, waiting at most `milliseconds`, or the policy's
     /// `idle` where it is left out; `null` where nothing arrived in that
-    /// time. A receive given up on loses nothing, and the socket stays
-    /// open.
+    /// time. It waits in slices of [`SLICE`], and answers `null` as soon as
+    /// PHP is asked to interrupt the script between two of them, so its
+    /// time limit and a signal's handler take hold within a slice. A
+    /// receive given up on loses nothing, and the socket stays open.
     ///
     /// # Errors
     ///
@@ -150,9 +154,17 @@ impl WebSocket {
             .transpose()?
             .map(Duration::from_millis);
         let socket = self.opened()?;
-        let wait = wait.unwrap_or(socket.idle());
-        let received = socket.receive(wait).map_err(HttpError::thrown)?;
-        Ok(received.map(Received::of))
+        let mut left = wait.unwrap_or(socket.idle());
+        loop {
+            let slice = left.min(SLICE);
+            if let Some(received) = socket.receive(slice).map_err(failed)? {
+                return Ok(Some(Received::of(received)));
+            }
+            left = left.saturating_sub(slice);
+            if left.is_zero() || interrupted() {
+                return Ok(None);
+            }
+        }
     }
 
     /// Closes it with `code`, `1000` where all is done, or one the protocol
@@ -184,6 +196,31 @@ impl WebSocket {
         shown.insert("idle", whole(socket.idle().as_millis()))?;
         Ok(shown)
     }
+}
+
+/// Why the socket failed, thrown as the `HttpError` every failed connection is
+/// in PHP.
+fn failed(error: lunarlight_socket::SocketError) -> PhpException {
+    HttpError::thrown(error.into())
+}
+
+/// How long a receive waits at a time before it looks whether PHP is asked
+/// to interrupt the script: a native call reaches none of the points where
+/// PHP looks, so a time limit or a signal waits for it.
+const SLICE: Duration = Duration::from_millis(100);
+
+/// Whether PHP is asked to interrupt the script, as its time limit and a
+/// signal's handler ask it, which it does at the next instruction it runs.
+fn interrupted() -> bool {
+    let globals = ExecutorGlobals::get();
+    let flag = (&raw const globals.vm_interrupt.value).cast_mut();
+    // SAFETY: `flag` points at the executor's `vm_interrupt`, a
+    // `zend_atomic_bool` laid out as a `bool` and only ever written
+    // atomically, by PHP's timer and signal handlers among others; it lives
+    // as long as the process, and the read guard keeps it in place for this
+    // one load, which writes nothing.
+    let flag = unsafe { AtomicBool::from_ptr(flag) };
+    flag.load(Ordering::Relaxed)
 }
 
 impl WebSocket {

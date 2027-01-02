@@ -6,8 +6,8 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use lunarlight_egress::{Identity, Policy, Proxy, Roots};
-use lunarlight_egress_tokio::Native;
-use lunarlight_http::UnansweredKind;
+use lunarlight_egress_tokio::TokioDialer;
+use lunarlight_http::UnconnectedKind;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use rustls::RootCertStore;
@@ -146,7 +146,7 @@ async fn a_proxy_over_tls_is_told_who_asks_and_tunnels_tls_of_its_own() {
         Host::Secured,
     )
     .await;
-    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
+    let native = TokioDialer::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
@@ -171,7 +171,7 @@ async fn a_stream_through_a_proxy_over_tls_turns_to_tls_in_place() {
         Host::Upgraded,
     )
     .await;
-    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
+    let native = TokioDialer::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::plain(HOST, 587).unwrap()))
         .await
@@ -193,7 +193,7 @@ async fn bytes_sent_ahead_through_a_proxy_over_tls_stop_tls_from_beginning() {
         Host::Ahead,
     )
     .await;
-    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
+    let native = TokioDialer::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::plain(HOST, 587).unwrap()))
         .await
@@ -220,13 +220,13 @@ async fn a_proxy_whose_certificate_is_not_trusted_is_told_nothing() {
     )
     .await;
     let host = served();
-    let native = Native::new(&through(host.policy, port, &host.pem)).unwrap();
+    let native = TokioDialer::new(&through(host.policy, port, &host.pem)).unwrap();
     let refused = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
         .err()
         .unwrap();
-    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(refused.unconnected(), Some(UnconnectedKind::Untrusted));
     assert!(
         refused.to_string().contains("TLS with the proxy"),
         "{refused}"
@@ -244,7 +244,7 @@ async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins
     let proxy = served();
     let (port, told) =
         secured_proxy(proxy.acceptor.clone(), host.acceptor.clone(), Host::Secured).await;
-    let native = Native::new(&through(host.policy.clone(), port, &proxy.pem)).unwrap();
+    let native = TokioDialer::new(&through(host.policy.clone(), port, &proxy.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
@@ -265,15 +265,15 @@ async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins
         Host::Secured,
     )
     .await;
-    let native = Native::new(&through(host.policy, port, &proxy.pem)).unwrap();
+    let native = TokioDialer::new(&through(host.policy, port, &proxy.pem)).unwrap();
     let refused = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
         .err()
         .unwrap();
     assert_eq!(
-        refused.unanswered(),
-        UnansweredKind::Unconnected,
+        refused.unconnected(),
+        Some(UnconnectedKind::Untrusted),
         "a host behind the proxy that is not pinned is refused"
     );
 }
@@ -300,7 +300,7 @@ async fn a_proxy_is_shown_none_of_the_host_s_identity() {
             &format!("{root}{}", served.pem),
         )
     };
-    let native = Native::new(&policy).unwrap();
+    let native = TokioDialer::new(&policy).unwrap();
     let mut stream = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await

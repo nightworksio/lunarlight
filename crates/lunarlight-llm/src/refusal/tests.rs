@@ -15,7 +15,7 @@ type Case = (
 );
 
 /// A refusal of each provider, as its documentation writes one.
-const CASES: [Case; 22] = [
+const CASES: [Case; 27] = [
     (
         429,
         &[],
@@ -112,6 +112,38 @@ const CASES: [Case; 22] = [
         r#"{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}"#,
         Kind::Overloaded,
     ),
+    // Each meaning Google's words have, told by a word alone where the
+    // status says no more than that the request was refused.
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"FAILED_PRECONDITION","details":[{"reason":"BILLING_DISABLED"}]}}"#,
+        Kind::Quota,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"PERMISSION_DENIED"}}"#,
+        Kind::Unauthorized,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"UNAVAILABLE"}}"#,
+        Kind::Overloaded,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"details":[{"reason":"RATE_LIMIT_EXCEEDED"}]}}"#,
+        Kind::RateLimited,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"status":"DEADLINE_EXCEEDED"}}"#,
+        Kind::ServerError,
+    ),
     (
         429,
         &[(
@@ -147,6 +179,28 @@ const CASES: [Case; 22] = [
     ),
     (502, &[], "<html>Bad gateway</html>", Kind::ServerError),
 ];
+
+#[test]
+fn bedrock_s_error_is_named_as_aws_names_one() {
+    // A throttled name in the body alone, after its namespace, with a status
+    // that says the request is wrong.
+    let typed = r#"{"__type":"com.amazon.bedrock#ThrottlingException","message":"slow"}"#;
+    assert_eq!(kind(400, &[], typed), Kind::RateLimited);
+    for name in lunarlight_aws::protocol::THROTTLED {
+        assert_eq!(
+            kind(400, &[("x-amzn-ErrorType", name)], "{}"),
+            Kind::RateLimited,
+            "{name}"
+        );
+    }
+    // A header that names nothing kept is no word, and the body's name is
+    // not read in its place.
+    let header = [("x-amzn-ErrorType", "Throttling Exception")];
+    let throttled = r#"{"__type":"ThrottlingException"}"#;
+    assert_eq!(kind(400, &header, throttled), Kind::Rejected);
+    let header = [("x-amzn-ErrorType", "a#AccessDeniedException:x")];
+    assert_eq!(kind(400, &header, "{}"), Kind::Unauthorized);
+}
 
 #[test]
 fn each_provider_s_words_tell_the_kind_before_its_status() {

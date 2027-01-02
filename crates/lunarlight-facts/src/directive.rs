@@ -71,7 +71,7 @@ impl Facts {
     /// let source = "<?php\n// lint-ignore-next-line\nf();\ng(); // lint-ignore\n";
     /// let facts = php::read(source);
     /// let directed = facts.directives(source, "lint");
-    /// assert_eq!(directed[0].covers, Covers::Lines { first: 3, last: 3 });
+    /// assert_eq!(directed[0].covers, Covers::Lines { first: 3, last: 3, rules: vec![] });
     /// assert_eq!(directed[0].on, Some(Fact::Call(0)));
     /// assert_eq!(directed[1].on, Some(Fact::Call(1)));
     /// ```
@@ -103,7 +103,7 @@ impl Facts {
             .into_iter()
             .map(|reach| {
                 let first = match reach.covers {
-                    Covers::Lines { first, .. } | Covers::Unclosed { first } => Some(first),
+                    Covers::Lines { first, .. } | Covers::Unclosed { first, .. } => Some(first),
                     _ => None,
                 };
                 Directed {

@@ -4,6 +4,7 @@ use std::fmt;
 use std::net::IpAddr;
 
 use lunarlight_clock::Timeout;
+use lunarlight_http::ShownHeaders;
 use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
@@ -56,7 +57,7 @@ pub struct Policy {
     /// the policy looks names up through, and the request fails as timed
     /// out, saying [`DEADLINE_PASSED`](Self::DEADLINE_PASSED). An adapter
     /// that has no timer to give a request up by refuses a policy with one,
-    /// as [`Unkept::Deadline`](crate::Unkept::Deadline).
+    /// as [`HostedError::Deadline`](crate::HostedError::Deadline).
     ///
     /// It is a request's: a dial and a WebSocket's handshake are held to
     /// [`connect`](Self::connect).
@@ -66,6 +67,12 @@ pub struct Policy {
     /// one that asks for no ceiling of its own reads this many, more than
     /// [`Request::MOST`](lunarlight_http::Request::MOST) or less.
     pub body_most: usize,
+    /// The most bytes of a response's body that are read where it is
+    /// [streamed](lunarlight_http::StreamedHttp), handed over as it arrives
+    /// and held by nobody: as many as a whole body's by default, and as many
+    /// as the policy says, with no ceiling above it. A film is longer than
+    /// any body a process should hold, so this is a limit of its own.
+    pub streamed_most: usize,
     /// The proxy requests and connections go through.
     pub proxy: Proxy,
     /// Where the user and the password in a proxy's URL, which HTTP Basic
@@ -81,9 +88,11 @@ pub struct Policy {
     /// The certificates accepted, in place of any an authority signed.
     ///
     /// A client with pins reaches HTTPS alone, trusts no root, takes no proxy
-    /// from the environment and follows no redirect. An empty list accepts no
-    /// certificate at all: a list that came out empty is a mistake, and
-    /// reading it as no pins would trust every authority there is.
+    /// from the environment and follows no redirect. A pinned certificate is
+    /// still held to its dates, and not to the name it is for. An empty list
+    /// accepts no certificate at all: a list that came out empty is a
+    /// mistake, and reading it as no pins would trust every authority there
+    /// is.
     pub pins: Option<Vec<Pin>>,
     /// The most redirects followed for one request. With none, a redirect is
     /// the answer. A request sent through
@@ -131,6 +140,10 @@ pub struct Policy {
     /// [internal addresses are allowed](Outward::InternalAllowed), a name
     /// that leads here is not caught.
     pub own: Vec<IpAddr>,
+    /// The headers of an answer whose values are shown where the answer is
+    /// printed, in a log say; every other is redacted. [`ShownHeaders`] says
+    /// what none of them shows.
+    pub shown: ShownHeaders,
 }
 
 impl Policy {
@@ -165,6 +178,7 @@ impl Policy {
         total: Some(Timeout::seconds::<30>()),
         deadline: None,
         body_most: Self::BODY,
+        streamed_most: Self::BODY,
         proxy: Proxy::Direct,
         proxy_basic: ProxyCredentials::OverTls,
         roots: None,
@@ -176,6 +190,7 @@ impl Policy {
         one_label: OneLabel::NONE,
         identity: None,
         own: Vec::new(),
+        shown: ShownHeaders::STANDARD,
     };
 
     /// The policy with no limit on how long a request takes as a whole,
@@ -356,6 +371,23 @@ impl Policy {
         }
     }
 
+    /// The policy with the headers of an answer that are shown where it is
+    /// printed being those of `shown`, as [`shown`](Self::shown) says.
+    ///
+    /// ```
+    /// use lunarlight_egress::Policy;
+    /// use lunarlight_http::ShownHeaders;
+    ///
+    /// let shown = ShownHeaders::STANDARD.with("X-Request-Id")?;
+    /// let policy = Policy::STANDARD.showing(shown);
+    /// assert!(policy.shown.shows("x-request-id"));
+    /// # Ok::<(), lunarlight_http::ShownHeadersError>(())
+    /// ```
+    #[must_use]
+    pub fn showing(self, shown: ShownHeaders) -> Self {
+        Self { shown, ..self }
+    }
+
     /// Whether `address` is one of this host's own: whether a connection to
     /// it ends where one to an own address does. Judged as it is written, a
     /// NAT64 or 6to4 address that carries the host's own IPv4 one would
@@ -369,6 +401,16 @@ impl Policy {
     #[must_use]
     pub fn reads(&self) -> usize {
         self.body_most.min(Self::MOST_BODY_BYTES)
+    }
+
+    /// The policy with at most `bytes` read of a body that is streamed, as
+    /// [`streamed_most`](Self::streamed_most) says.
+    #[must_use]
+    pub fn streaming(self, bytes: usize) -> Self {
+        Self {
+            streamed_most: bytes,
+            ..self
+        }
     }
 
     /// The most redirects this policy follows, which is none where
@@ -561,7 +603,7 @@ pub enum ProxyCredentials {
 }
 
 /// Certificate authorities trusted beside the public ones.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Roots {
     /// Where they were read from, as an error names it.
     pub origin: String,
@@ -569,11 +611,46 @@ pub struct Roots {
     pub pem: String,
 }
 
+/// Where they were read from, and the length of their PEM: kilobytes of
+/// base64 say nothing in a log line that prints a policy, as
+/// [`Identity`](crate::Identity)'s chain says nothing either.
+impl fmt::Debug for Roots {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Roots")
+            .field("origin", &self.origin)
+            .field(
+                "pem",
+                &format_args!(
+                    "{} {}",
+                    self.pem.len(),
+                    if self.pem.len() == 1 { "byte" } else { "bytes" }
+                ),
+            )
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn roots_print_where_they_were_read_from_and_how_long_their_pem_is() {
+        let roots = |pem: &str| Roots {
+            origin: "ca.pem".to_owned(),
+            pem: pem.to_owned(),
+        };
+        assert_eq!(
+            format!("{:?}", roots("-----BEGIN CERTIFICATE-----")),
+            r#"Roots { origin: "ca.pem", pem: 27 bytes }"#
+        );
+        assert_eq!(
+            format!("{:?}", roots("x")),
+            r#"Roots { origin: "ca.pem", pem: 1 byte }"#
+        );
+    }
 
     #[test]
     fn the_standard_policy_is_the_internet_directly_and_bounded() {
@@ -585,6 +662,7 @@ mod tests {
                 total: Some(Timeout::new(Duration::from_secs(30)).unwrap()),
                 deadline: None,
                 body_most: 33_554_432,
+                streamed_most: 33_554_432,
                 proxy: Proxy::Direct,
                 proxy_basic: ProxyCredentials::OverTls,
                 roots: None,
@@ -596,6 +674,7 @@ mod tests {
                 one_label: OneLabel::NONE,
                 identity: None,
                 own: Vec::new(),
+                shown: ShownHeaders::STANDARD,
             }
         );
     }
@@ -831,6 +910,13 @@ mod tests {
     }
 
     #[test]
+    fn a_streamed_body_has_a_limit_of_its_own_and_no_ceiling() {
+        let film = Policy::STANDARD.streaming(usize::MAX);
+        assert_eq!(film.streamed_most, usize::MAX);
+        assert_eq!(film.reads(), Policy::BODY);
+    }
+
+    #[test]
     fn a_pinned_policy_follows_nothing_and_takes_no_proxy_from_the_environment() {
         let unpinned = Policy {
             proxy: Proxy::Environment,
@@ -855,6 +941,28 @@ mod tests {
             ..pinned
         };
         assert_eq!(pinned.through(), &named);
+    }
+
+    /// An answer received under the policy shows what it was told to, and
+    /// nothing else, and the rest of the policy holds as it did.
+    #[test]
+    fn an_answer_shows_the_headers_the_policy_names_and_no_other() {
+        let received = [("X-Served-By", "edge-3"), ("Content-Type", "text/plain")];
+        let shown = |policy: &Policy| {
+            lunarlight_http::Headers::received_showing(received, &policy.shown).to_string()
+        };
+        let strict = Policy::STANDARD.outward(Outward::InternalAllowed);
+        assert_eq!(
+            shown(&strict),
+            "X-Served-By: [REDACTED]\nContent-Type: text/plain"
+        );
+        let named = ShownHeaders::NONE.with("X-Served-By").unwrap();
+        let naming = strict.clone().showing(named);
+        assert_eq!(
+            shown(&naming),
+            "X-Served-By: edge-3\nContent-Type: [REDACTED]"
+        );
+        assert_eq!(naming.showing(ShownHeaders::STANDARD), strict);
     }
 
     #[test]

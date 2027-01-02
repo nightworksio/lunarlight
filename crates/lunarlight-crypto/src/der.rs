@@ -19,6 +19,9 @@
 //! takes nothing then: what an element that cannot be read means is the
 //! caller's to say, as the error of the structure it reads.
 
+use std::fmt;
+
+use lunarlight_said::ByteSize;
 use zeroize::Zeroizing;
 
 /// The class of a tag: whose numbering its number is in.
@@ -75,7 +78,7 @@ pub const MOST_TAG_NUMBER: u32 = (1 << 28) - 1;
 /// The most bytes a long-form length is written in. Four say up to 4 GiB,
 /// far beyond any key or certificate, and a longer one is refused before it
 /// is read.
-const LENGTH_BYTES: usize = 4;
+const MOST_LENGTH_BYTES: usize = 4;
 
 /// The tag of an element: its class, whether it is constructed of other
 /// elements, and its number.
@@ -179,12 +182,19 @@ impl Tag {
     }
 
     /// The bytes the tag is written as, in its shortest form.
+    ///
+    /// The bits joined here are apart: the class's two high bits, the
+    /// constructed bit and a number of five bits, or a group of seven and
+    /// the bit that says more follow. Their sum is their union, and it is
+    /// written as a sum so that each mutant of it changes the bytes; a `|`
+    /// read as `^` would give the same bits, a mutant no test can see.
     fn identifier(self) -> Vec<u8> {
-        let first = self.class.bits() | if self.constructed { 0x20 } else { 0 };
+        let constructed = if self.constructed { 0x20 } else { 0 };
+        let first = self.class.bits().saturating_add(constructed);
         match u8::try_from(self.number) {
-            Ok(number) if number < 0x1f => vec![first | number],
+            Ok(number) if number < 0x1f => vec![first.saturating_add(number)],
             _ => {
-                let mut out = vec![first | 0x1f];
+                let mut out = vec![first.saturating_add(0x1f)];
                 let groups = (0..5_u32)
                     .rev()
                     .map(|group| (self.number >> group.saturating_mul(7)) & 0x7f)
@@ -193,7 +203,8 @@ impl Tag {
                 let last = groups.len().saturating_sub(1);
                 for (at, group) in groups.into_iter().enumerate() {
                     let more = if at < last { 0x80 } else { 0 };
-                    out.extend(u8::try_from(group).ok().map(|group| group | more));
+                    let group = u8::try_from(group).ok();
+                    out.extend(group.map(|group| group.saturating_add(more)));
                 }
                 out
             }
@@ -203,7 +214,7 @@ impl Tag {
 
 /// One element that was read: its tag, its content, and the whole of its
 /// encoding, tag and length too, which a signature over it covers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Element<'a> {
     tag: Tag,
     content: &'a [u8],
@@ -230,10 +241,38 @@ impl<'a> Element<'a> {
     }
 }
 
+/// Its tag and its lengths, and never its bytes: a private key in PKCS#8
+/// or SEC1 is read through elements, and a `dbg!` in a reader would print
+/// it.
+impl fmt::Debug for Element<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Element")
+            .field("tag", &self.tag)
+            .field("content", &format_args!("{}", size(self.content.len())))
+            .field("encoded", &format_args!("{}", size(self.encoded.len())))
+            .finish()
+    }
+}
+
+/// A count of bytes, which a `Debug` shows in place of the bytes.
+fn size(count: usize) -> ByteSize {
+    ByteSize::of(u64::try_from(count).unwrap_or(u64::MAX))
+}
+
 /// A cursor over DER, which hands out one element at a time.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Reader<'a> {
     rest: &'a [u8],
+}
+
+/// How much is left to read, and never what: a private key is read through
+/// a reader, as through an [`Element`].
+impl fmt::Debug for Reader<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reader")
+            .field("rest", &format_args!("{}", size(self.rest.len())))
+            .finish()
+    }
 }
 
 impl<'a> Reader<'a> {
@@ -263,16 +302,18 @@ impl<'a> Reader<'a> {
             (usize::from(first), rest)
         } else {
             let count = usize::from(first & 0x7f);
-            if count == 0 || count > LENGTH_BYTES {
+            if count == 0 || count > MOST_LENGTH_BYTES {
                 return None;
             }
             let (bytes, rest) = rest.split_at_checked(count)?;
             if bytes.first() == Some(&0) {
                 return None;
             }
-            let length = bytes
-                .iter()
-                .fold(0_usize, |length, byte| (length << 8) | usize::from(*byte));
+            // Each byte is shifted past the one before, so the sum is the
+            // bits of both, as in `Tag::identifier`.
+            let length = bytes.iter().fold(0_usize, |length, byte| {
+                (length << 8).saturating_add(usize::from(*byte))
+            });
             if length < 0x80 {
                 return None;
             }
@@ -374,7 +415,8 @@ fn tag(der: &[u8]) -> Option<(Tag, &[u8])> {
         if read == 1 && byte == 0x80 {
             return None;
         }
-        number = (number << 7) | u32::from(byte & 0x7f);
+        // A group shifted past the next, so the sum is the bits of both.
+        number = (number << 7).saturating_add(u32::from(byte & 0x7f));
         rest = after;
         if byte & 0x80 == 0 {
             return (number >= 0x1f).then_some((Tag::new(class, constructed, number), rest));
@@ -471,7 +513,8 @@ pub fn header(tag: Tag, length: usize) -> Vec<u8> {
         out.extend(
             u8::try_from(significant.len())
                 .ok()
-                .map(|count| 0x80 | count),
+                // The long form's bit beside a count below it.
+                .map(|count| 0x80_u8.saturating_add(count)),
         );
         out.extend_from_slice(significant);
     }

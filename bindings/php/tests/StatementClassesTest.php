@@ -72,7 +72,7 @@ final class StatementClassesTest extends TestCase
     public function testARefusalSaysItsMessageByItsKind(): void
     {
         $refusal = self::refusal();
-        self::assertContains("statement.kind.{$refusal->kind}", Said::ids($refusal->said()));
+        self::assertContains("statement.kind.{$refusal->reason}", Said::ids($refusal->said()));
     }
 
     public function testARefusalCannotBeSerialised(): void

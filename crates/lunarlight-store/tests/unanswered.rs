@@ -12,7 +12,7 @@ mod unanswered {
     use lunarlight_store::{
         Attempts, Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::limits::{
         MINUTE, SECOND, admit, done, five, kept, key, minute, pair, prefix, start,
@@ -22,7 +22,7 @@ mod unanswered {
     /// the second wrote what the first would have.
     #[test]
     fn a_count_whose_answer_was_lost_lets_no_more_through() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         for (limit, other) in [
             (pair(), r#"{"full_at_ms":1800000001000}"#),
             (
@@ -46,7 +46,7 @@ mod unanswered {
 
     #[test]
     fn what_was_given_back_without_an_answer_is_not_given_back_again() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let (five, one) = (five(), Limit::new("one", Rate::every(SECOND)));
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&five, "everyone")]).admitted());
@@ -62,7 +62,7 @@ mod unanswered {
 
     #[test]
     fn a_first_refusal_marked_without_an_answer_is_told_so() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let minute = minute();
         let limiter = Limiter::new(&kv, &clock, prefix());
         for _ in 0..2 {
@@ -77,7 +77,7 @@ mod unanswered {
 
     #[test]
     fn a_count_and_a_sweep_that_go_unanswered_are_unsettled() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let pair = pair();
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&pair, "a")]).admitted());

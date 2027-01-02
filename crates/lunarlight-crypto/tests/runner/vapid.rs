@@ -1,9 +1,10 @@
 //! What `vapid/key/` and `vapid/token/` answer, as the head of the runner
 //! writes each.
 
+use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
-use lunarlight_crypto::{Algorithm, decode_base64url};
+use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -41,7 +42,7 @@ pub(super) fn vapid_token(input: &Value) -> Result<Value, &'static str> {
     )
     .map_err(VapidError::kind)?;
     let pure = seeded();
-    let token = match lunarlight_testkit::poll_once(vapid::token(&pure, &key, &claims)) {
+    let token = match lunarlight_port::poll_once(vapid::token(&pure, &key, &claims)) {
         std::task::Poll::Ready(token) => token.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };

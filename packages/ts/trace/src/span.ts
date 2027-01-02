@@ -1,7 +1,9 @@
 // A span: one piece of work of a trace, begun, told what it is, and ended, and the record it is
 // kept as until it is sent.
 
+import type { SpanContext, SpanId } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import {
     type Attribute,
@@ -12,8 +14,6 @@ import {
     scrubbedText,
     set,
 } from './attribute.ts';
-import type { SpanContext } from './context.ts';
-import type { SpanId } from './id.ts';
 import type { Limits } from './limits.ts';
 
 /** What a span is to the work around it, as OTLP names it, without its `SPAN_KIND_`. */
@@ -171,7 +171,7 @@ export class SpanRecord {
             limits.mostAttributes(),
             most,
         );
-        record.attributes.push(...attributes);
+        append(record.attributes, attributes);
         record.dropped = dropped;
         record.end = parts.end;
         record.status = (parts.status ?? Status.UNSET).scrubbed(scrub, most);

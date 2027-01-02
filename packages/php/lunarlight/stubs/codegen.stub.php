@@ -13,6 +13,7 @@ namespace Lunarlight\Codegen {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -36,9 +37,19 @@ namespace Lunarlight\Codegen {
         /** Python 3. */
         case Python = 'python';
 
+        /** Go 1. */
+        case Go = 'go';
+
+        /** Java, and so the JVM. */
+        case Java = 'java';
+
+        /** Swift 6. */
+        case Swift = 'swift';
+
         /**
          * How a level of the language's code is indented where nothing else is asked for: four spaces
-         * in Rust, PHP and Python, and two in TypeScript, as Prettier writes it.
+         * in Rust, PHP, Python, Java and Swift, two in TypeScript, as Prettier writes it, and a tab in
+         * Go, as gofmt does.
          */
         public function indent(): Indent
         {
@@ -306,7 +317,7 @@ namespace Lunarlight\Codegen {
      * extension makes one. Where the extension carries `problem`, it explains itself as the problem
      * its reader sees.
      */
-    final class Unread extends RuntimeException implements Explain
+    final class Unread extends RuntimeException implements Explain, Refusal
     {
         /** The file's path. */
         public readonly string $path;
@@ -375,7 +386,7 @@ namespace Lunarlight\Codegen {
      * Every name of a schema that a {@see Generator}'s language writes as it writes another, for which
      * it writes no file unless it is told to number them.
      */
-    final class Collided extends RuntimeException implements Explain
+    final class Collided extends RuntimeException implements Explain, Refusal
     {
         private function __construct()
         {
@@ -416,6 +427,49 @@ namespace Lunarlight\Codegen {
     }
 
     /**
+     * The types of a schema that hold a secret, where a {@see Generator} is asked for shapes: an array
+     * and a dict print whole whatever holds them, so it writes no file.
+     */
+    final class Shown extends RuntimeException implements Explain, Refusal
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The name of each type that holds a secret, as the language writes it.
+         *
+         * @return non-empty-list<string>
+         */
+        public function types(): array
+        {
+        }
+
+        /** Its kind, `shown`: the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        /**
+         * This refusal, explained as the problem `code`: what happened, what it means and what to do,
+         * with its message as the detail.
+         */
+        public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
+    }
+
+    /**
      * Writes the types of a JSON Schema in one language, a file for each type, as a client reads and
      * writes the JSON the schema checks: serde's structs and enums in Rust, interfaces in TypeScript,
      * final readonly classes with phpstan's types in PHP, and dataclasses in Python. A field that may
@@ -427,8 +481,23 @@ namespace Lunarlight\Codegen {
         /** The language it writes. */
         public readonly Language $language;
 
-        /** A generator of `language`, which names the document's type `Root` and writes PHP in `Types`. */
+        /**
+         * A generator of `language`, which names the document's type `Root` and writes PHP in `Types`.
+         * Types are written in Rust, TypeScript, PHP and Python; of any other, {@see files()} throws.
+         */
         public function __construct(Language $language)
+        {
+        }
+
+        /**
+         * Each `format` that names how wide a whole number is, with the Rust type a number of it is
+         * held in, as a pair: `int` and `uint` alone are a machine's own, held in 64 bits. A generator
+         * reads a width from these, and whoever holds a schema to the formats a client is written from
+         * reads the names from them.
+         *
+         * @return list<array{string, string}>
+         */
+        public static function widths(): array
         {
         }
 
@@ -474,10 +543,55 @@ namespace Lunarlight\Codegen {
          * `@phpstan-import-type`. An object is `array{…}` by the names the JSON has, without what the
          * schema allows and does not name, a closed set of strings is a union of them, and a number is
          * `float|int`. What an open type holds beside what it names is `_Unrecognised`, a string no
-         * value is, and types that name one another in a circle are `mixed` where it closes. The other
-         * languages write what they do without it.
+         * value is, and types that name one another in a circle are `mixed` where it closes.
+         *
+         * Python is written as a `TypedDict` for each object, as `json.loads` makes its dict. The other
+         * languages write what they do without it. A schema that holds a secret is refused as
+         * {@see Shown}, unless {@see shapesWithSecrets()} asks for it in Python.
          */
         public function shapes(): self
+        {
+        }
+
+        /**
+         * This generator, writing {@see shapes()}, in Python also of a schema that holds a secret. A dict
+         * prints whole, so each such type says so in its doc, with the fields to leave out. Beside them
+         * `_HIDDEN` has the paths of the secrets in each type, at any depth, by the type's name, a union's
+         * and each of its variants', and `_redacted(name, value)` is a copy of a value to print, with
+         * `[REDACTED]` in place of each secret, and `_hiding(name, value)` the value in a dict that prints
+         * as that copy does. Both hide a marked member by its name too, wherever it turns up. PHP's
+         * shapes have no such copy, and are refused all the same.
+         */
+        public function shapesWithSecrets(): self
+        {
+        }
+
+        /**
+         * This generator, writing a field that may be left out as what its schema's `default` says where
+         * it is, rather than as left out: the constructor's default in PHP, where a list and a map are
+         * `[]` and a string of a closed set is its enum's case. Whoever reads the value cannot tell one
+         * left out from one that says its default. A `default` the field's type does not hold is passed
+         * over, and so is a list or an object of something, and one of a union, of any value or of a
+         * secret.
+         */
+        public function defaults(): self
+        {
+        }
+
+        /**
+         * This generator, writing Rust with one `Option` for a field that may be left out or null, which
+         * are then read alike. The other languages write what they do without it.
+         */
+        public function singleOption(): self
+        {
+        }
+
+        /**
+         * This generator, writing Rust with the fields of a tagged union's variant in the variant, rather
+         * than in a struct of its own, but of an open union. The other languages write what they do
+         * without it.
+         */
+        public function fieldsInPlace(): self
         {
         }
 
@@ -506,14 +620,25 @@ namespace Lunarlight\Codegen {
          * the one `entry` names, or from the first, in the order of their paths. A name PHP keeps as
          * an integer key is read as its digits.
          *
+         * `secret` names a keyword of the caller's that marks a secret, such as `x-secret`. What it marks
+         * is in no printed form of a type: in PHP a parameter is kept out of a trace, and `var_dump` and
+         * `print_r` show `[REDACTED]`. `var_export`, `json_encode` and a cast to an array go over
+         * every property by itself, and show it.
+         *
          * @param array<array-key, string> $documents
          * @return list<File>
          * @throws Collided where two names are written alike and this generator does not number them
-         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws Shown where it writes shapes and the schema holds a secret
+         * @throws ValueError where no types are written in the language, the documents are not a
+         *                    schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string
          */
-        public function files(#[SensitiveParameter] array $documents, ?string $entry = null): array
-        {
+        public function files(
+            #[SensitiveParameter]
+            array $documents,
+            ?string $entry = null,
+            ?string $secret = null,
+        ): array {
         }
 
         /**
@@ -525,12 +650,115 @@ namespace Lunarlight\Codegen {
          * @param callable(File): ?string $grammar
          * @return list<File>
          * @throws Collided where two names are written alike and this generator does not number them
+         * @throws Shown where it writes shapes and the schema holds a secret
          * @throws Unread for the first file `grammar` does not read
-         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws ValueError where no types are written in the language, the documents are not a
+         *                    schema, or a text is not UTF-8
          * @throws TypeError where a document's text is no string, `grammar` is no callable, or it
          *                   answers neither null nor a string
          */
-        public function kept(#[SensitiveParameter] array $documents, callable $grammar, ?string $entry = null): array
+        public function kept(
+            #[SensitiveParameter]
+            array $documents,
+            callable $grammar,
+            ?string $entry = null,
+            ?string $secret = null,
+        ): array {
+        }
+    }
+
+    /**
+     * The types of a JSON Schema, read once from its documents, for what writes a client beside a
+     * {@see Generator}: the name each is written by in a language, and the objects a value of one may
+     * be.
+     */
+    final class Model
+    {
+        /**
+         * The types of the schema `documents` hold, each its name and its text, read from the one
+         * `entry` names, or from the first. A name PHP keeps as an integer key is read as its digits.
+         * `secret` names a keyword of the caller's that marks a secret.
+         *
+         * @param array<array-key, string> $documents
+         * @throws ValueError where the documents are not a schema, or a text is not UTF-8
+         * @throws TypeError where a document's text is no string
+         */
+        public function __construct(
+            #[SensitiveParameter]
+            array $documents,
+            ?string $entry = null,
+            ?string $secret = null,
+        ) {
+        }
+
+        /**
+         * The name `language` writes each object a value of the type `name` is one of by, each once: a
+         * struct or a tagged union, and of a union, each of its options, a type named so or an object
+         * written in place that its one member names (`AnswerIndexerProtocol`). A client's function
+         * that takes or answers such a value names each class. Null where a value of it may be
+         * something else, or the model has no type of that name.
+         *
+         * @return ?list<string>
+         */
+        public function objects(Language $language, string $name): ?array
+        {
+        }
+
+        /**
+         * The name `language` writes each of the model's types by, under its name in the model, in
+         * the order of those names' bytes: as it is where every language writes a type by it, and
+         * otherwise made of its words (`body-setup` is `BodySetup`), with a number after it where
+         * another type has it. A name of digits is a key PHP keeps as an integer.
+         *
+         * @return array<array-key, string>
+         */
+        public function names(Language $language): array
+        {
+        }
+
+        /** Which of its parts a {@see Generator} asked for open types opens, the same in every language. */
+        public function opened(): Opened
+        {
+        }
+    }
+
+    /**
+     * Which parts of a {@see Model} a {@see Generator} asked for open types opens, for what reads a
+     * value by the model rather than by the types, as a client in TypeScript does. Only the extension
+     * makes one.
+     *
+     * Each part is named by its place, a list of texts: `["type", name]` for a named type and
+     * `["entry"]` for the document's own, then, part by part, `"field"` and its name, `"rest"` for
+     * the type of the members beside a struct's fields, `"variant"` and its tag's value, `"option"`
+     * and its place from 0, `"item"` for a list's, `"element"` and its place from 0 for a tuple's,
+     * `"value"` for a map's and `"inner"` for what may be null. A type written in place, and a named
+     * type's own, is at the place of what holds it. Each part is listed before what it holds, the
+     * named types in the order of their names' bytes, before the document's own.
+     */
+    final class Opened
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * The place of each closed set of strings, `null` among them or not, that is opened, and so
+         * holds any string.
+         *
+         * @return list<list<string>>
+         */
+        public function open(): array
+        {
+        }
+
+        /**
+         * Each union that is opened: its place, `at`, and what it tells its values apart by, `known`:
+         * the values of its tag, or, where it has none, each string an option is and the name of each
+         * object's one member. A value of any other is one the union does not name.
+         *
+         * @return list<array{at: list<string>, known: list<string>}>
+         */
+        public function unions(): array
         {
         }
     }
@@ -656,7 +884,7 @@ namespace Lunarlight\Codegen {
      * keeps), `malformed` (no name in every language, or a text that holds a character beyond ASCII
      * a name would leave out), `long` or `full` (over a bound of the scope).
      */
-    final class Unnamed extends RuntimeException implements Explain
+    final class Unnamed extends RuntimeException implements Explain, Refusal
     {
         /** The name that is not taken, as it was handed over or would be written, where there is one. */
         public readonly ?string $name;

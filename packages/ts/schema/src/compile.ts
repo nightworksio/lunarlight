@@ -3,15 +3,16 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { type Document, JsonError, type Node, Pointer, parse } from '@nightworksio/lunarlight-json';
+import { append, itemAt, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { checked, checkedEvery, type Every, type Failure } from './check.ts';
-import { type Kind, SchemaError } from './error.ts';
-import { held, Index, type Place, type Text, textOf, uriOf } from './found.ts';
-import { TYPES } from './keyword.ts';
+import { type Kind, type Past, SchemaError } from './error.ts';
+import { Index, type Place, type Text, textOf, uriOf } from './found.ts';
+import { TYPES, taken } from './keyword.ts';
 import { Limits } from './limits.ts';
-import type { Model } from './model.ts';
+import type { Model, Preset } from './model.ts';
 import { modelOf } from './modelled.ts';
-import { DIVISOR_DIGITS, Decimal } from './number.ts';
+import { MOST_DIVISOR_DIGITS, Decimal } from './number.ts';
 import { Regex } from './regex.ts';
 import { type Held, heldOf } from './value.ts';
 
@@ -64,9 +65,15 @@ export interface Keywords {
     /** `else`. */
     otherwise: number | undefined;
     definitions: readonly (readonly [string, number])[];
+    /** `contentSchema`, what a text holds as it is read, which asserts nothing. */
+    content: number | undefined;
     title: string | undefined;
     description: string | undefined;
     format: string | undefined;
+    /** What `default` says, as far as a type holds one. */
+    preset: Preset | undefined;
+    /** Whether the keyword the caller marks a secret by says it is one. */
+    secret: boolean;
     /** Every keyword it has, in the order they are written. */
     readonly present: string[];
     /**
@@ -138,9 +145,12 @@ function blank(): Keywords {
         whenMet: undefined,
         otherwise: undefined,
         definitions: [],
+        content: undefined,
         title: undefined,
         description: undefined,
         format: undefined,
+        preset: undefined,
+        secret: false,
         present: [],
         inPlace: [],
     };
@@ -206,15 +216,26 @@ export class Schema {
      * where a schema reaches itself without reading into the value; and `too_large` where there are
      * more documents, schemas or instructions of a pattern than the limits take. Each is the first
      * found, in the order the documents are given and their text is written.
+     *
+     * `secret` is the keyword the caller marks a secret by, such as `x-secret`: one that is taken
+     * beside the others, says `true` or `false` and nothing else, which is `invalid`, and asserts
+     * nothing of a value. The {@link Schema.model} of the schema has what is so marked as a `secret`
+     * type.
      */
     static readAll(
         entry: string,
         documents: readonly (readonly [string, string])[],
         limits: Limits = new Limits(),
+        secret?: string,
     ): Schema {
         const past = documents[limits.mostDocuments()];
         if (past !== undefined) {
-            throw new SchemaError('too_large', { document: past[0] });
+            const limit = limits.mostDocuments();
+            throw new SchemaError(
+                'too_large',
+                { document: past[0] },
+                { what: 'documents', most: limit },
+            );
         }
         const json = limits.json();
         const texts: Text[] = documents.map(([name, text]) => {
@@ -223,7 +244,7 @@ export class Schema {
                 document = parse(text, json);
             } catch (error) {
                 // Reading a text throws nothing but why it is no JSON.
-                throw new SchemaError('json', { document: name, offset: (error as JsonError).at });
+                throw SchemaError.json(thrownAs(error, JsonError), name, limits);
             }
             return { name, uri: uriOf(name), document };
         });
@@ -231,14 +252,14 @@ export class Schema {
         if (first < 0) {
             throw new SchemaError('remote', { document: entry });
         }
-        const index = new Index(texts, limits);
+        const index = new Index(texts, limits, secret);
         const compiled = index.places.map((place) => readSchema(index, place));
         const schema = new Schema({
             compiled,
             places: index.places.map((place) => [place.document, place.pointer] as const),
             documents: index.texts.map((text) => text.name),
             roots: [...index.roots],
-            entry: held(index.roots, first),
+            entry: itemAt(index.roots, first),
             limits,
             formats: undefined,
         });
@@ -303,8 +324,9 @@ export class Schema {
      * Its types: every named one, and the type of the document it checks.
      *
      * @throws {SchemaError} of the kind `unmodelled` at a keyword or a shape that has no type,
-     * `duplicate` where two types have one name, and `too_deep` where types are written in place
-     * deeper than the limits' nesting
+     * `duplicate` where two types have one name, `too_deep` where types are written in place
+     * deeper than the limits' nesting, and `too_much` where the types written are more work than
+     * the limits take
      */
     model(): Model {
         return modelOf(this);
@@ -314,13 +336,10 @@ export class Schema {
      * @internal An error of `kind` at the schema `id`, about `keyword`, at the keyword's place
      * where it names one.
      */
-    error(kind: Kind, id: number, keyword?: string): SchemaError {
+    error(kind: Kind, id: number, keyword?: string, past?: Past): SchemaError {
         const [document, at] = this.place(id);
-        return new SchemaError(kind, {
-            document,
-            at: (keyword === undefined ? at : at.child(keyword)).toString(),
-            keyword,
-        });
+        const named = keyword === undefined ? at : at.child(keyword);
+        return new SchemaError(kind, { document, at: named.toString(), keyword }, past);
     }
 
     /**
@@ -329,8 +348,8 @@ export class Schema {
      * @throws {RangeError} where it holds no schema `id`
      */
     place(id: number): readonly [string, Pointer] {
-        const [document, at] = held(this.places, id);
-        return [held(this.documents, document), at];
+        const [document, at] = itemAt(this.places, id);
+        return [itemAt(this.documents, document), at];
     }
 
     /** @internal The keywords of the schema `id`, where it is an object. */
@@ -456,6 +475,24 @@ function isOf<Key extends string>(set: ReadonlySet<Key>, key: string): key is Ke
     return (set as ReadonlySet<string>).has(key);
 }
 
+/** What the `default` `node` says, as far as a type holds one. */
+function presetOf(node: Node): Preset {
+    switch (node.kind) {
+        case 'null':
+            return { kind: 'constant', value: { kind: 'null' } };
+        case 'bool':
+            return { kind: 'constant', value: { kind: 'bool', value: node.said === true } };
+        case 'number':
+            return { kind: 'constant', value: { kind: 'number', written: String(node.said) } };
+        case 'string':
+            return { kind: 'constant', value: { kind: 'string', text: String(node.said) } };
+        case 'array':
+            return node.children.length === 0 ? { kind: 'empty_list' } : { kind: 'other' };
+        case 'object':
+            return node.children.length === 0 ? { kind: 'empty_map' } : { kind: 'other' };
+    }
+}
+
 /** What reads the keywords of one schema. */
 class Reader {
     readonly keywords: Keywords = blank();
@@ -472,10 +509,10 @@ class Reader {
     }
 
     /** An error of `kind` at the keyword `key`, or at what is named `name` within it. */
-    #error(kind: Kind, key: string, name?: string): SchemaError {
+    #error(kind: Kind, key: string, name?: string, past?: Past): SchemaError {
         const at = this.#pointer.child(key);
         const named = name === undefined ? at : at.child(name);
-        return this.#index.error(kind, this.#document, named, key);
+        return this.#index.error(kind, this.#document, named, key, past);
     }
 
     /** The schema `node` is, which the index found. */
@@ -533,9 +570,11 @@ class Reader {
 
     /** `pattern`, compiled. */
     #regex(key: string, name: string | undefined, pattern: string): Regex {
-        const regex = Regex.compile(pattern, this.#index.limits.mostPattern());
+        const most = this.#index.limits.mostPattern();
+        const regex = Regex.compile(pattern, most);
         if (typeof regex === 'string') {
-            throw this.#error(regex, key, name);
+            const past = regex === 'too_large' ? ({ what: 'pattern', most } as const) : undefined;
+            throw this.#error(regex, key, name, past);
         }
         return regex;
     }
@@ -547,6 +586,18 @@ class Reader {
     member(member: Node): void {
         const key = member.name();
         const keywords = this.keywords;
+        if (key === this.#index.marker) {
+            if (member.kind !== 'bool') {
+                throw this.#error('invalid', key);
+            }
+            keywords.secret = member.said === true;
+            if (!taken(key)) {
+                return;
+            }
+        }
+        if (key === 'default') {
+            keywords.preset = presetOf(member);
+        }
         // The index refused a key that is not taken.
         keywords.present.push(key);
         const inPlace = IN_PLACE.get(key);
@@ -560,7 +611,7 @@ class Reader {
             keywords[key] = textOf(member);
         } else if (isOf(ALL_IN_PLACE, key)) {
             keywords[key] = this.#ids(member);
-            keywords.inPlace.push(...keywords[key]);
+            append(keywords.inPlace, keywords[key]);
         } else if (inPlace === undefined) {
             this.#own(key, member);
         } else {
@@ -621,10 +672,16 @@ class Reader {
                 return;
             case 'dependentSchemas':
                 keywords.dependentSchemas = this.#schemas(member);
-                keywords.inPlace.push(...keywords.dependentSchemas.map(([, id]) => id));
+                append(
+                    keywords.inPlace,
+                    keywords.dependentSchemas.map(([, id]) => id),
+                );
                 return;
             case '$defs':
                 keywords.definitions = this.#schemas(member);
+                return;
+            case 'contentSchema':
+                keywords.content = this.#schema(member);
                 return;
         }
     }
@@ -653,8 +710,11 @@ class Reader {
         if (divisor.isZero() || divisor.isNegative()) {
             throw this.#error('invalid', key);
         }
-        if (divisor.precision() > DIVISOR_DIGITS) {
-            throw this.#error('too_large', key);
+        if (divisor.precision() > MOST_DIVISOR_DIGITS) {
+            throw this.#error('too_large', key, undefined, {
+                what: 'digits',
+                most: MOST_DIVISOR_DIGITS,
+            });
         }
         return divisor;
     }

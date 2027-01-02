@@ -9,11 +9,12 @@
       ]
     ],
     "limits": {
-      "work": 3
+      "work": 5
     },
     "value": "[{\"a\": 1, \"b\": 2}, {\"b\": 2, \"a\": 1}]"
   },
   "expect": {
-    "error": "too_much"
+    "error": "too_much",
+    "most": 5
   }
 }

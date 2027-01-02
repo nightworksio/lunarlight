@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { assertingFormats } from '../../schema/src/formats.ts';
 import {
@@ -284,7 +284,7 @@ test('what a tool gave is read within the server’s limits and held to what it 
     const long = new ToolResult([]).structured(`{"pad":"${'x'.repeat(1024 * 1024)}"}`);
     expect(refusal(() => session.answer(server, 2, { tool: long }))).toEqual([
         'off_schema',
-        'json',
+        'too_large',
     ]);
     expect(session.answer(server, 2, { tool: long.failed() })).toContain('"isError":true}');
 });

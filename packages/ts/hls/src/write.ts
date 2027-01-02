@@ -11,30 +11,42 @@
 // for a variable, or hold half of a character that no UTF-8 can is refused, since the playlist it
 // makes says something the caller did not write.
 
-import { holdsControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, joined, lossy, utf8, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { PlaylistError } from './error.ts';
-import type { Address, Role } from './playlist.ts';
+import type { Address } from './playlist.ts';
 import { referred } from './variables.ts';
 
-/** Whether `replacement`, written in the place of an address of `role`, reads back as itself. */
-function readable(replacement: string, role: Role): boolean {
+/**
+ * Whether `replacement` reads back as itself, written in the place of an attribute's value, in quotes,
+ * or of a line or the whole value of a tag, in none.
+ */
+function readable(replacement: string, quoted: boolean): boolean {
     const plain =
         replacement !== '' &&
         !holdsControl(replacement) &&
         !referred(replacement) &&
         wellFormed(replacement) === replacement;
-    return (
-        plain &&
-        (role === 'attribute' ? !replacement.includes('"') : !/^[# ]| $/u.test(replacement))
-    );
+    return plain && (quoted ? !replacement.includes('"') : !/^[# ]| $/u.test(replacement));
+}
+
+/** What writes a text again, with each address `replace` gives a new one for written as that. */
+export type Rewriting = (replace: (address: Address) => string | undefined) => string;
+
+/** What writes the text of `bytes` again with its `addresses` replaced, within `most` bytes. */
+export function rewriting(
+    bytes: Uint8Array,
+    addresses: readonly Address[],
+    most: number,
+): Rewriting {
+    return (replace) => rewritten(bytes, addresses, most, replace);
 }
 
 /**
  * The text of `bytes` with each of its `addresses` that `replace` gives a new one for written as
  * that, within `most` bytes.
  */
-export function rewritten(
+function rewritten(
     bytes: Uint8Array,
     addresses: readonly Address[],
     most: number,
@@ -49,10 +61,10 @@ export function rewritten(
             continue;
         }
         const [start, end] = address.span;
-        if (!readable(replacement, address.role)) {
+        if (!readable(replacement, address.attribute !== undefined)) {
             throw new PlaylistError('bad_replacement', bytes, start);
         }
-        const written = utf8(replacement);
+        const written = utf8(address.unquoted ? `"${replacement}"` : replacement);
         const kept = bytes.subarray(copied, start);
         length += kept.length + written.length;
         if (length > most) {

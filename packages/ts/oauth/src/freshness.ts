@@ -1,6 +1,6 @@
 // How long an answer may be kept, as its `Cache-Control` says (RFC 9111).
 
-import { lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { type Headers, header, headerValues } from '@nightworksio/lunarlight-http';
 
 /** What a list's part and a number may have around them. */

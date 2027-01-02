@@ -14,6 +14,7 @@ namespace Lunarlight\Json {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Units\TimeUnit;
     use RuntimeException;
     use SensitiveParameter;
@@ -78,6 +79,9 @@ namespace Lunarlight\Json {
 
         /** The value of bytes read as one object is no object. */
         case NotAnObject = 'not_an_object';
+
+        /** An indent is wider than {@see Layout::MOST_INDENT} spaces. */
+        case TooWide = 'too_wide';
     }
 
     /** What makes a text no JSON Pointer. */
@@ -121,7 +125,7 @@ namespace Lunarlight\Json {
      * line, and the limit passed. It never quotes the text. Only the extension makes one. Where the
      * extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class JsonError extends RuntimeException implements Explain
+    final class JsonError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -132,8 +136,8 @@ namespace Lunarlight\Json {
         /** The line of the text {@see JsonError::$at} is on, counted from 1. */
         public readonly int $textLine;
 
-        /** The limit passed, for a text too large or too deep. */
-        public readonly ?int $limit;
+        /** The limit passed, for a text too large or too deep, or an indent too wide. */
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -172,7 +176,7 @@ namespace Lunarlight\Json {
      * Why a text is no JSON Pointer, and where. It never quotes the text. Only the extension makes one.
      * Where the extension carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class PointerError extends RuntimeException implements Explain
+    final class PointerError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly PointerKind $reason;
@@ -217,10 +221,10 @@ namespace Lunarlight\Json {
     final class Limits
     {
         /** The most bytes of a text that are read, unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1_048_576;
+        public const int BYTES = 1_048_576;
 
         /** The most arrays and objects within each other, unless the limits say otherwise. */
-        public const int MOST_DEPTH = 128;
+        public const int DEPTH = 128;
 
         /** The reader's own limits. */
         public function __construct()
@@ -259,6 +263,9 @@ namespace Lunarlight\Json {
     /** The layout of what is added to a document that shows none of its own. */
     final class Layout
     {
+        /** The most spaces an indent is. */
+        public const int MOST_INDENT = 16;
+
         /** What each level is indented by: a number of spaces, or `'tab'`. */
         public readonly int|string $indent;
 
@@ -267,11 +274,12 @@ namespace Lunarlight\Json {
 
         /**
          * Each level indented by `indent`, a number of spaces or `'tab'`, and each line ended by
-         * `line_end`.
+         * `lineEnd`.
          *
+         * @throws JsonError of {@see Reason::TooWide} for more than {@see Layout::MOST_INDENT} spaces
          * @throws ValueError for a number below 0 or a text other than `'tab'`
          */
-        public function __construct(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf)
+        public function __construct(int|string|null $indent = 2, ?LineEnd $lineEnd = LineEnd::Lf)
         {
         }
     }
@@ -325,6 +333,24 @@ namespace Lunarlight\Json {
         }
 
         /**
+         * `bytes` read item by item at the lists `way` leads to, the name of each member on the way or
+         * `null` for every one: one item that cannot be read costs no other. What lies beside the way
+         * reads as `0`, but for the members `beside` names.
+         *
+         * @param list<string|null> $way
+         * @param list<string>|null $beside
+         * @throws JsonError as {@see Json::parseUnique()}, for the text around its items
+         */
+        public static function itemised(
+            #[SensitiveParameter]
+            string $bytes,
+            array $way,
+            ?array $beside = null,
+            ?Limits $limits = null,
+        ): Itemised {
+        }
+
+        /**
          * What `text` says, as {@see Document::value()} gives it.
          *
          * @throws JsonError as {@see Json::parseUnique()}
@@ -359,6 +385,11 @@ namespace Lunarlight\Json {
         public readonly array $duplicates;
 
         private function __construct()
+        {
+        }
+
+        /** The text it was read from, which every span counts in. */
+        public function text(): string
         {
         }
 
@@ -575,6 +606,7 @@ namespace Lunarlight\Json {
     /** A number, as it is written. */
     final class JsonNumber
     {
+        /** @throws JsonError of {@see Reason::Spelling} where JSON does not spell a number so */
         public function __construct(#[SensitiveParameter] string $written)
         {
         }
@@ -608,6 +640,34 @@ namespace Lunarlight\Json {
          * @return list<array{string, mixed}>
          */
         public function members(): array
+        {
+        }
+    }
+
+    /** A text whose lists are read item by item, made by {@see Json::itemised()}. */
+    final class Itemised
+    {
+        private function __construct()
+        {
+        }
+
+        /** The outer part, in which the item at the place `n` is written `[n]`. */
+        public function outer(): Document
+        {
+        }
+
+        /** How many items there are. */
+        public function count(): int
+        {
+        }
+
+        /**
+         * The item at `place`, the first being 0, read as {@see Json::parseObject()} reads a text.
+         *
+         * @throws JsonError where that item cannot be read, each place counted in its own bytes
+         * @throws ValueError where `place` is below 0 or past the last
+         */
+        public function item(int $place): Document
         {
         }
     }

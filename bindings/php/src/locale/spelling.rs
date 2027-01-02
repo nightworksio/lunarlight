@@ -18,7 +18,6 @@ use ext_php_rs::flags::DataType;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ExecuteData;
-use lunarlight_bridge::locale as bridge;
 
 use super::{Tag, refusal};
 use crate::{cases, failure};
@@ -70,6 +69,21 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     )
 }
 
+impl Spelling {
+    /// The crate's system this case is, by the word both name it with.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` that names the case where the crate has no system of its
+    /// name, which no case declared from the crate's own is.
+    fn system(self) -> Result<lunarlight_locale::Spelling, PhpException> {
+        let name = <&str>::from(self);
+        lunarlight_locale::Spelling::named(name)
+            .ok_or(("the crate has no such spelling", name))
+            .map_err(failure::unmet)
+    }
+}
+
 /// The parameter of `Spelling::write()`.
 fn tag_parameter() -> Arg<'static> {
     Arg::new("tag", DataType::object(Tag::CLASS_NAME))
@@ -86,7 +100,9 @@ extern "C" fn read(call: &mut ExecuteData, answered: &mut Zval) {
         }
         let read = spelling.and_then(|spelling| {
             let text = cases::given::<BinarySlice<u8>>(&mut text, "text")?;
-            bridge::read_spelled(spelling.into(), text.into())
+            spelling
+                .system()?
+                .read_bytes(text.into())
                 .map(Tag)
                 .map_err(refusal)
         });
@@ -105,7 +121,7 @@ extern "C" fn write(call: &mut ExecuteData, answered: &mut Zval) {
         let written = spelling.and_then(|spelling| {
             let tag = cases::given::<&ZendClassObject<Tag>>(&mut tag, "tag")?;
             let tag = tag.try_borrow()?;
-            bridge::write_spelled(spelling.into(), &tag.0).map_err(refusal)
+            spelling.system()?.write(&tag.0).map_err(refusal)
         });
         cases::answer(answered, written);
     });
@@ -121,13 +137,13 @@ extern "C" fn read_any(call: &mut ExecuteData, answered: &mut Zval) {
             return;
         }
         let read = cases::given::<BinarySlice<u8>>(&mut text, "text").and_then(|text| {
-            let (tag, name) = bridge::read_any_spelled(text.into()).map_err(refusal)?;
-            // The bridge names a system by the word of its case, which the
+            let (tag, told) =
+                lunarlight_locale::Spelling::read_any_bytes(text.into()).map_err(refusal)?;
+            // The crate names a system by the word of its case, which the
             // enum is declared from.
-            // Made before it is known to be needed, as the bridge names no
-            // system the enum has no case for.
-            let unknown = failure::failed("a spelling", format_args!("no case is {name:?}"));
-            let told = Spelling::try_from(name).or(Err(unknown))?;
+            let name = told.name();
+            let told = Spelling::try_from(name).ok();
+            let told = told.ok_or(("a spelling", name)).map_err(failure::no_case)?;
             Ok(vec![Tag(tag).into_zval(false)?, told.into_zval(false)?])
         });
         cases::answer(answered, read);

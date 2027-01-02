@@ -7,7 +7,7 @@ const CLOSING: &str = "## Lunarlight\n\nOne of [Lunarlight](../../README.md)'s i
 /// The README of a crate two directories down whose crate doc is `doc`,
 /// between its title and its closing section.
 fn body(doc: &str) -> String {
-    let readme = from_doc("lunarlight-a", doc, 2, false);
+    let readme = from_doc("lunarlight-a", doc, "crates/a", false);
     let rest = readme
         .strip_prefix("# lunarlight-a\n\n")
         .expect("the title is the package's name");
@@ -21,18 +21,18 @@ fn a_readme_is_the_title_the_crate_doc_and_the_closing_section() {
     let lib =
         "//! What it is.\n//!\n//! More.\n\n//! Not the crate doc.\n#![forbid(unsafe_code)]\n";
     assert_eq!(
-        from_doc("lunarlight-a", lib, 2, false),
+        from_doc("lunarlight-a", lib, "crates/a", false),
         format!("# lunarlight-a\n\nWhat it is.\n\nMore.\n\n{CLOSING}")
     );
-    let up = from_doc("a", "//! A.\n", 1, false);
+    let up = from_doc("a", "//! A.\n", "a", false);
     assert!(up.contains("[Lunarlight](../README.md)"));
     assert!(up.contains("(../LICENSE-MIT)") && up.contains("(../LICENSE-APACHE)"));
-    assert!(from_doc("a", "//! A.\n", 0, false).contains("[Lunarlight](README.md)"));
+    assert!(from_doc("a", "//! A.\n", "", false).contains("[Lunarlight](README.md)"));
 }
 
 #[test]
 fn a_crate_of_the_framework_closes_with_whose_it_is() {
-    let readme = from_doc("moth-a", "//! What it is.\n", 2, true);
+    let readme = from_doc("moth-a", "//! What it is.\n", "crates/a", true);
     assert_eq!(
         readme,
         "# moth-a\n\nWhat it is.\n\n## Moth\n\nA crate of [Moth](../../.docs/spec/moth.md), the framework built over\n[Lunarlight](../../README.md)'s components, none of which names it. It is\nopen source under the [MIT licence](../../LICENSE-MIT) or the\n[Apache License 2.0](../../LICENSE-APACHE), as you choose.\n"
@@ -228,7 +228,7 @@ impl Scratch {
 #[test]
 fn a_crate_s_readme_is_what_its_crate_doc_says() {
     let scratch = Scratch::new("crates");
-    let written = from_doc("lunarlight-http", "//! What it is.\n", 2, false);
+    let written = from_doc("lunarlight-http", "//! What it is.\n", "crates/a", false);
     let kept = scratch.member("http", "lunarlight-http", Some(&written));
     assert_eq!(scratch.findings(vec![kept]), [] as [String; 0]);
 
@@ -331,11 +331,11 @@ fn a_package_that_is_installed_has_a_readme() {
 #[test]
 fn a_crate_of_moth_s_readme_closes_with_moth() {
     let scratch = Scratch::new("moth");
-    let moth = from_doc("lunarlight-moth", "//! What it is.\n", 2, true);
+    let moth = from_doc("lunarlight-moth", "//! What it is.\n", "crates/a", true);
     let kept = scratch.member("lunarlight-moth", "lunarlight-moth", Some(&moth));
     assert_eq!(scratch.findings(vec![kept]), [] as [String; 0]);
 
-    let component = from_doc("lunarlight-moth", "//! What it is.\n", 2, false);
+    let component = from_doc("lunarlight-moth", "//! What it is.\n", "crates/a", false);
     let closed = scratch.member("lunarlight-moth", "lunarlight-moth", Some(&component));
     assert_eq!(scratch.findings(vec![closed]).len(), 1);
 }

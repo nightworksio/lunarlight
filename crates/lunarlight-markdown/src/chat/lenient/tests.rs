@@ -1,9 +1,10 @@
+use lunarlight_lines::Measure;
 use std::cell::Cell;
 
 use super::*;
+use crate::chat::Profile;
 use crate::chat::examples::{all, backslash, html, plain};
-use crate::chat::inert::check_literal as literal_inert;
-use crate::chat::{Measure, Profile};
+use crate::chat::judged::check_literal as literal_inert;
 use crate::{Kind, Limits};
 
 fn room(profile: Profile, most: usize) -> Profile {
@@ -39,7 +40,7 @@ fn markdown_that_is_refused_is_written_as_its_text_and_says_why() {
         assert_eq!(written.written(), &profile.literal(text));
         assert_eq!(literal_inert(written.written(), &profile), Ok(()));
         let refused = written.refused().unwrap();
-        assert_eq!(refused.reason(), Kind::TooLarge { limit: 8 });
+        assert_eq!(refused.reason(), Kind::TooLarge { most: 8 });
         assert_eq!(Some(refused), profile.convert(text).err().as_ref());
     }
     for (text, kind) in [

@@ -23,8 +23,8 @@ fn a_five_field_expression_fires_in_the_minutes_it_names() {
     assert!(fires("*/15 9-17 * * 1-5", monday(9, 45)));
     assert!(!fires("*/15 9-17 * * 1-5", monday(18, 0)));
     assert!(fires("5,35 * * 3 *", monday(12, 35)));
-    assert!(fires("10/20 * * * *", monday(0, 50)));
-    assert!(!fires("10/20 * * * *", monday(0, 0)));
+    assert!(fires("10-59/20 * * * *", monday(0, 50)));
+    assert!(!fires("10-59/20 * * * *", monday(0, 0)));
     assert!(fires("0-10/5 * * * *", monday(1, 10)));
     assert!(!fires("0-10/5 * * * *", monday(1, 15)));
     assert!(!fires("* * * 4 *", monday(1, 15)));
@@ -45,6 +45,15 @@ fn each_shortcut_fires_as_the_expression_it_stands_for() {
     assert!(!fires("@weekly", monday(0, 0)));
     assert!(!fires("@monthly", monday(0, 0)));
     assert!(fires(" \t@daily\t ", monday(0, 0)));
+    assert!(fires("@midnight", monday(0, 0)));
+    assert!(!fires("@midnight", monday(0, 1)));
+    let new_year = date(2026, 1, 1).at(0, 0, 0, 0);
+    assert!(fires("@yearly", new_year));
+    assert!(fires("@annually", new_year));
+    assert!(!fires("@yearly", date(2026, 2, 1).at(0, 0, 0, 0)));
+    assert_eq!(Cron::parse("@yearly"), Cron::parse("0 0 1 1 *"));
+    assert_eq!(Cron::parse("@annually"), Cron::parse("0 0 1 1 *"));
+    assert_eq!(Cron::parse("@midnight"), Cron::parse("0 0 * * *"));
 }
 
 #[test]
@@ -66,6 +75,21 @@ fn a_day_of_the_month_and_a_day_of_the_week_both_narrowed_fire_on_either() {
     assert!(!fires("0 0 1 * *", monday(0, 0)));
     assert!(cron("0 0 1 * 1").either_day());
     assert!(!cron("0 0 1 * *").either_day());
+}
+
+/// A step of a whole hour or a whole day is the longest, and names the first
+/// value of what it follows.
+#[test]
+fn a_step_of_the_whole_field_names_its_first_value() {
+    use Field::{Day, Hour, Minute, Month, Weekday};
+
+    let whole = cron("*/60 */24 */31 */12 *");
+    assert_eq!(whole.values(Minute), [0]);
+    assert_eq!(whole.values(Hour), [0]);
+    assert_eq!(whole.values(Day), [1]);
+    assert_eq!(whole.values(Month), [1]);
+    assert_eq!(cron("15-45/60 * * * *").values(Minute), [15]);
+    assert_eq!(cron("* * * * */7").values(Weekday), [0]);
 }
 
 /// A field that starts with `*` is not narrowed, a step after it included, so
@@ -105,7 +129,7 @@ fn each_way_a_text_is_no_schedule_has_its_reason() {
         ("   ", Error::Fields { found: 0 }),
         ("* * * *", Error::Fields { found: 4 }),
         ("* * * * * *", Error::Fields { found: 6 }),
-        ("@yearly", Error::Shortcut),
+        ("@Yearly", Error::Shortcut),
         ("@reboot", Error::Shortcut),
         ("@Daily", Error::Shortcut),
         ("60 * * * *", Error::OutOfBounds { field: Minute }),
@@ -115,10 +139,18 @@ fn each_way_a_text_is_no_schedule_has_its_reason() {
         ("* * * * 8", Error::OutOfBounds { field: Weekday }),
         ("99999999999 * * * *", Error::OutOfBounds { field: Minute }),
         ("60-1 * * * *", Error::OutOfBounds { field: Minute }),
-        ("70/5 * * * *", Error::OutOfBounds { field: Minute }),
+        ("70-80/5 * * * *", Error::OutOfBounds { field: Minute }),
+        ("70/5 * * * *", Error::Step { field: Minute }),
+        ("10/20 * * * *", Error::Step { field: Minute }),
+        ("5/1 * * * *", Error::Step { field: Minute }),
+        ("0 0 1/2 * *", Error::Step { field: Day }),
+        ("*/2,5/2 * * * *", Error::Step { field: Minute }),
         ("* * 0-5 * *", Error::OutOfBounds { field: Day }),
         ("*/0 * * * *", Error::Step { field: Minute }),
-        ("*/60 * * * *", Error::Step { field: Minute }),
+        ("*/61 * * * *", Error::Step { field: Minute }),
+        ("* */25 * * *", Error::Step { field: Hour }),
+        ("* * */32 * *", Error::Step { field: Day }),
+        ("* * * */13 *", Error::Step { field: Month }),
         ("* * * * */8", Error::Step { field: Weekday }),
         ("*/x * * * *", Error::Name { field: Minute }),
         ("*/ * * * *", Error::Value { field: Minute }),
@@ -163,10 +195,7 @@ fn a_day_its_month_sometimes_has_is_a_schedule() {
 #[test]
 fn a_text_past_the_bound_is_refused_before_it_is_read() {
     let long = format!("{} * * * *", "0,".repeat(MOST_BYTES));
-    assert_eq!(
-        Cron::parse(&long),
-        Err(Error::TooLong { limit: MOST_BYTES })
-    );
+    assert_eq!(Cron::parse(&long), Err(Error::TooLong { most: MOST_BYTES }));
     let at_the_bound = format!("{:<width$}", "* * * * *", width = MOST_BYTES);
     assert!(Cron::parse(&at_the_bound).is_ok());
 }

@@ -17,6 +17,6 @@
   },
   "expect": {
     "error": "unresolved",
-    "status": 502
+    "status": 403
   }
 }

@@ -16,7 +16,7 @@ written here once, where any layer can use it:
 
 - `Shown`: one value, such as a name or a path, with every control
   character and every character that shows as nothing written as its
-  escape.
+  escape, and a backslash as two, so that no text reads as an escape.
 - `ShownLines`: text of several lines, such as the output of a
   command, that keeps its own line breaks and nothing else, each line
   written as `Shown` writes a value.
@@ -24,12 +24,20 @@ written here once, where any layer can use it:
   name is, each byte that is no text written as `\xff` is.
 - `shown_within` and `wrapped`: a value cut to a number of columns
   with an ellipsis, and text of several lines wrapped to one, each in
-  bytes and escaped as the others are. `columns` is how many a text
-  takes, as `lunarlight-unicode` counts them, for a table lined up.
+  bytes and escaped as the others are. `Cut` cuts one in the middle,
+  or with another mark, and `wrapped_whole` leaves a word wider than a
+  line whole. `lunarlight-unicode`'s
+  `columns` is how many a text takes, for
+  a table lined up.
 - `is_format` and `is_invisible`: the one list of the characters
-  that show as nothing, without and with the two that end a line, for a
-  component that drops them or escapes them otherwise, as a CI's log
-  drops them.
+  that show as nothing, the format characters of Unicode alone and with
+  the two that end a line and the blanks that are no format characters,
+  for a component that drops them or escapes them otherwise, as a CI's
+  log drops them.
+- `is_default_ignorable`: Unicode's own list of what a reader may pass
+  over, every variation selector among them, for a caller that refuses
+  such a character in a name. Nothing here escapes by it, as a selector
+  is ordinary in an emoji.
 
 Nothing here prints: each is a `Display` or a text, and the caller writes
 it where it is read. Where a line ends is the rule of `lunarlight-lines`,

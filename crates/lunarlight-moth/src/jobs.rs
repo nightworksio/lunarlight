@@ -14,9 +14,14 @@ use lunarlight_schedule::When;
 
 use crate::log::Logger;
 use crate::start::Fault;
+use crate::wake::{Done, Wake};
+
+/// What a run of a job comes to, its types forgotten: the job it wakes, where
+/// it wakes one.
+type Came = Result<Option<Wake>, Fault>;
 
 /// A job's work with its types forgotten, as the application holds it.
-type Work<C> = Box<dyn Fn(Arc<C>, Fired) -> Boxed<'static, Result<(), Fault>> + Send + Sync>;
+type Work<C> = Box<dyn Fn(Arc<C>, Fired) -> Boxed<'static, Came> + Send + Sync>;
 
 /// What a job of a moment asks for the moment it is next to run at, with its
 /// types forgotten.
@@ -46,10 +51,11 @@ pub(crate) struct Job<C> {
 
 impl<C: Send + Sync + 'static> Job<C> {
     /// The job `name`, doing `work` at each instant of `when`.
-    pub(crate) fn new<J, F, E>(name: String, when: When, work: J) -> Self
+    pub(crate) fn new<J, F, R, E>(name: String, when: When, work: J) -> Self
     where
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         Self {
@@ -61,13 +67,14 @@ impl<C: Send + Sync + 'static> Job<C> {
 
     /// The job `name`, doing `work` at the moment `moment` names each time
     /// it is asked.
-    pub(crate) fn at<M, G, D, J, F, E>(name: String, moment: M, work: J) -> Self
+    pub(crate) fn at<M, G, D, J, F, R, E>(name: String, moment: M, work: J) -> Self
     where
         M: Fn(Arc<C>) -> G + Send + Sync + 'static,
         G: Future<Output = Result<Option<SystemTime>, D>> + Send + 'static,
         D: Error + Send + Sync + 'static,
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         let asking: Asking<C> = Box::new(move |context| {
@@ -108,21 +115,26 @@ impl<C: Send + Sync + 'static> Job<C> {
     }
 
     /// Its work for the instant `due`, which has not begun.
-    pub(crate) fn run(&self, context: Arc<C>, fired: Fired) -> Boxed<'static, Result<(), Fault>> {
+    pub(crate) fn run(&self, context: Arc<C>, fired: Fired) -> Boxed<'static, Came> {
         (self.work)(context, fired)
     }
 }
 
 /// `work` with its types forgotten.
-fn forgotten<C, J, F, E>(work: J) -> Work<C>
+fn forgotten<C, J, F, R, E>(work: J) -> Work<C>
 where
     J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-    F: Future<Output = Result<(), E>> + Send + 'static,
+    F: Future<Output = Result<R, E>> + Send + 'static,
+    R: Done,
     E: Error + Send + Sync + 'static,
 {
     Box::new(move |context, fired| {
         let running = work(context, fired);
-        Box::pin(async move { running.await.map_err(|fault| Box::new(fault) as Fault) })
+        Box::pin(async move {
+            let came = running.await;
+            came.map(Done::wake)
+                .map_err(|fault| Box::new(fault) as Fault)
+        })
     })
 }
 

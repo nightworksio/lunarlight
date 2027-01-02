@@ -72,18 +72,15 @@ impl Code {
         severity: Option<Severity>,
         exit: i64,
     ) -> Result<Self, PhpException> {
-        let refused = failure::value_error(format!(
-            "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
-        ));
         let status = u16::try_from(status).ok();
         let exit = u8::try_from(exit).ok();
         let (Some(status), Some(exit)) = (status, exit) else {
-            return Err(refused);
+            return Err(unexplained(code));
         };
         if !lunarlight_problem::explained(code, status, title, docs)
             || !lunarlight_problem::exits_with(exit)
         {
-            return Err(refused);
+            return Err(unexplained(code));
         }
         let declared = Declared {
             code,
@@ -239,27 +236,16 @@ impl Code {
     }
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "sse",
-    feature = "statement",
-    feature = "webhook",
-    feature = "yaml"
-))]
+/// The `ValueError` of `code`, a declaration that explains nothing. It is
+/// cold, so a declaration that explains makes nothing of it.
+#[cold]
+pub(crate) fn unexplained(code: &str) -> PhpException {
+    failure::value_error(format!(
+        "{code:?} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
+    ))
+}
+
+#[cfg(problem_explained)]
 impl Code {
     /// The crate's code this is.
     pub(crate) const fn held(&self) -> lunarlight_problem::Code {

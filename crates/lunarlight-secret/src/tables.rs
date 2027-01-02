@@ -1,12 +1,16 @@
-//! The constants the twins in other languages hold themselves to, written
-//! into `tables.json` for their tests to read: the marker and what every
-//! redaction opens with, the value a stand-in holds, the words a setting's name is withheld by, the
-//! headers whose value is a credential, the shortest key a path carries,
-//! and the one rule a JWT is told by, with the pieces its near misses are
-//! made of. With them go the classes of
-//! characters a word is read by, as `lunarlight-unicode`'s tables have them
-//! at its one version: each twin reads a copy of those tables, and its tests
-//! hold every code point of the copy to these.
+//! The constants the twins in other languages hold themselves to, written into
+//! `tables.json` for their tests to read.
+//!
+//! They are the marker and what every redaction opens with, the value a
+//! stand-in holds, the words a setting's name is withheld by, the headers whose
+//! value is a credential, the shortest key a path carries, the prefixes of
+//! vendors' keys and the pattern each vendor's keys are written in, and the one
+//! rule a JWT is told by, with the pieces its near misses are made of.
+//!
+//! With them go the classes of characters a word is read by, as
+//! `lunarlight-unicode`'s tables have them at its one version: each twin reads
+//! a copy of those tables, and its tests hold every code point of the copy to
+//! these.
 
 use std::collections::BTreeMap;
 
@@ -15,11 +19,13 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::key::{
-    COMMIT, JOINTS, KEY_KINDED, KEY_LENGTH, KEY_PREFIXES, MOST_NUMBER, SHORT,
+use lunarlight_withheld::tables::{
+    COMMIT, COMMIT_WORDS, JOINTS, KEY_LENGTH, KEY_NAMES, MOST_NUMBER, MOST_SHORT_CHARS,
+    SECRET_HEADERS, SEGMENT_WORDS,
 };
-use crate::withheld::names::{COMMIT_WORDS, KEY_NAMES, SECRET_HEADERS, SEGMENT_WORDS};
-use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
+use lunarlight_withheld::{
+    ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, KEY_KINDED, KEY_PREFIXES, WHOLE_WORDS, key_pattern,
+};
 
 /// The ranges of the characters `holds` takes, each written `FIRST..LAST`
 /// in hexadecimal, as Unicode's own files write a range.
@@ -54,12 +60,16 @@ fn the_tables_are_the_constants() {
                 "COMMIT": COMMIT,
                 "JOINTS": String::from_iter(JOINTS),
                 "MOST_NUMBER": MOST_NUMBER,
-                "SHORT": SHORT,
+                "SHORT": MOST_SHORT_CHARS,
             },
             "KEY_KINDED": KEY_KINDED,
+            "KEY_PATTERNS": KEY_PREFIXES
+                .iter()
+                .map(|key| (key.vendor, key_pattern(key.vendor)))
+                .collect::<BTreeMap<_, _>>(),
             "KEY_PREFIXES": KEY_PREFIXES
                 .iter()
-                .map(|&(prefix, joints, least)| (prefix, json!({ "joints": joints, "least": least })))
+                .map(|key| (key.prefix, json!({ "joints": key.joints, "least": key.least })))
                 .collect::<BTreeMap<_, _>>(),
             "LOWERCASE": ranges(lunarlight_unicode::is_lowercase),
             "NAMED": NAMED,

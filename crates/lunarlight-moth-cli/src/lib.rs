@@ -19,7 +19,7 @@
 //!
 //! use lunarlight_moth::App;
 //! use lunarlight_moth_cli::{Cli, clap};
-//! use lunarlight_testkit::FakeClock;
+//! use lunarlight_testkit::StoppedClock;
 //!
 //! async fn hello() -> &'static str {
 //!     "hello"
@@ -29,7 +29,7 @@
 //! let greet = clap::Command::new("greet")
 //!     .about("Greets someone")
 //!     .arg(clap::Arg::new("who").required(true));
-//! let cli = Cli::new("notes", app, FakeClock::default()).command(greet, |_, matches| async move {
+//! let cli = Cli::new("notes", app, StoppedClock::default()).command(greet, |_, matches| async move {
 //!     let who = matches.try_get_one::<String>("who")?.cloned().unwrap_or_default();
 //!     Ok::<_, clap::parser::MatchesError>(format!("hello, {who}"))
 //! })?;
@@ -131,11 +131,14 @@
 //! project into a directory named for it, through the files port.
 //!
 //! The project is an API that keeps notes: a group of routes behind a
-//! middleware, a body held to its type, a table with its migration and its
-//! row, a test that asks the application with no server, and the contract
-//! its clients are held to. `--host` names what serves it, and `tokio`, a
-//! native process, is the default and the one host a project is written
-//! for.
+//! middleware, a body held to its type, notes kept in a key-value store, a
+//! test that asks the application with no server, and the contract its
+//! clients are held to.
+//!
+//! `--host` names what serves it: `tokio`, a native process, the default;
+//! `workers`; `spin`; `lambda`; or `fastly`. The application is the same
+//! file on each, and the host's glue and the files it deploys from are
+//! written beside it.
 //!
 //! The name is the project's directory and its crate at once, so it is one
 //! both take on every platform, as [`Starter::new`] says. A directory of
@@ -169,6 +172,9 @@ mod cli;
 mod error;
 #[cfg(feature = "queue")]
 mod letters;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod outcome;
 #[cfg(feature = "problem")]
 mod problem;
@@ -184,3 +190,12 @@ pub use cli::Cli;
 pub use error::{CommandError, RESERVED};
 pub use outcome::Outcome;
 pub use starter::{MOST_NAME_BYTES, Starter, StarterError, StarterHost, moth};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says in
+/// its reader's language why a command is not added, or a project not written.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

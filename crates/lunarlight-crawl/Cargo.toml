@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["robots-txt", "sitemap", "crawler", "rfc9309", "seo"]
+categories = ["web-programming", "parser-implementations"]
 
 [features]
 # `Error` and `WriteError` convert into a `lunarlight_problem::Problem`. Off
@@ -15,6 +17,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The escape a percent-encoding writes and reads, and the unreserved
 # characters, as every component writes and reads them.
 lunarlight-encoding.workspace = true
@@ -23,6 +27,9 @@ lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# A sitemap's own URL and an address it lists, read as a browser reads them,
+# to say whether the address is within the sitemap's site.
+lunarlight-url.workspace = true
 # A sitemap's XML, read an element at a time with no document type and no
 # entity it declares, and its text escaped as it is written.
 lunarlight-xml.workspace = true
@@ -36,3 +43,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

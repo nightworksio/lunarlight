@@ -75,7 +75,7 @@ fn pages(size: usize, count: usize) -> ScriptedHttp {
             0 => format!("{base}?per_page={size}&sort=date"),
             _ => format!("{base}?seek={at}"),
         };
-        let next = format!("?seek={}", at + 1);
+        let next = format!("?seek={}", at.saturating_add(1));
         http.answering(
             Method::Get,
             url.as_str(),
@@ -91,6 +91,9 @@ fn a_listing_that_stops_with_more_to_read_says_so() {
         (&["--most", "7"][..], 7, 1),
         (&["--most", "100"][..], 100, 1),
         (&["--most", "101"][..], 100, 2),
+        (&["--page", "50"][..], 50, 20),
+        (&["--page", "50", "--most", "101"][..], 50, 3),
+        (&["--page", "50", "--most", "7"][..], 7, 1),
     ] {
         let http = pages(size, count);
         let question = [
@@ -103,6 +106,18 @@ fn a_listing_that_stops_with_more_to_read_says_so() {
         assert_eq!(answer["versions"].as_array().unwrap().len(), count);
         http.finish().unwrap();
     }
+}
+
+#[test]
+fn a_registry_that_answers_all_at_once_takes_no_page() {
+    let none = ScriptedHttp::default();
+    let question = ["registry", "versions", "npm", "app", "--page", "50"];
+    let problem = ran(&none, &question).problem("ASK_USAGE");
+    assert_eq!(
+        problem["detail"],
+        "`--page` says nothing to a registry that answers a listing whole."
+    );
+    none.finish().unwrap();
 }
 
 #[test]

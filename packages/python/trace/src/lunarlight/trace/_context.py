@@ -11,7 +11,7 @@ from typing import Any, Final, final
 from lunarlight_native import _native as native
 from lunarlight_native import shown
 
-from ._refused import called
+from ._refused import refusing
 
 TRACEPARENT: Final = "traceparent"
 """The header a trace is carried on in."""
@@ -41,7 +41,8 @@ class TraceState:
         :raises TraceStateError: where a member cannot be read, a key is
             given twice, or there are more than :data:`MOST_MEMBERS`.
         """
-        read = json.loads(called(lambda: native.trace_tracestate(json.dumps(list(values)))))
+        with refusing:
+            read = json.loads(native.trace_tracestate(json.dumps(list(values))))
         return TraceState((key, value) for key, value in read["members"])
 
     @property
@@ -64,7 +65,7 @@ class TraceState:
 
 
 @final
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SpanContext:
     """Where a span stands: the trace it is a part of, its own id, whether
     the trace is sampled, whether it is another service's, read from a
@@ -81,7 +82,8 @@ class SpanContext:
         """The context a request was sent with, its headers each a name and
         its value in the order they came: none where it carries no
         ``traceparent``, more than one, or one that cannot be read."""
-        read = json.loads(native.trace_received(json.dumps([[name, value] for name, value in headers])))
+        with refusing:
+            read = json.loads(native.trace_received(json.dumps([[name, value] for name, value in headers])))
         return None if read is None else read_context(read)
 
     @property
@@ -93,7 +95,8 @@ class SpanContext:
         """The headers a request carries it on to the service it is sent to
         in: its ``traceparent``, and its ``tracestate`` where it holds a
         member."""
-        headers: list[list[str]] = json.loads(native.trace_carried(written_context(self)))
+        with refusing:
+            headers: list[list[str]] = json.loads(native.trace_carried(written_context(self)))
         return [(name, value) for name, value in headers]
 
     @shown
@@ -128,5 +131,6 @@ def read_traceparent(text: str) -> SpanContext:
         writes it in, is of the version ``ff``, is of version ``00`` with
         more after its flags, or names a trace or a parent that is all zero.
     """
-    read = json.loads(called(lambda: native.trace_traceparent(text)))
+    with refusing:
+        read = json.loads(native.trace_traceparent(text))
     return SpanContext(read["trace_id"], read["parent_id"], read["sampled"], True, TraceState())

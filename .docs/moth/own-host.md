@@ -194,7 +194,10 @@ where
     while let Some(piece) = writing.piece().await {
         let Ok(piece) = piece else { return false };
         let late = poll_fn(|context| writing.poll_late(context));
-        if !matches!(first(client.write(piece), late).await, Raced::One(true)) {
+        if !matches!(
+            first(client.write(piece.into_vec()), late).await,
+            Raced::One(true)
+        ) {
             return false;
         }
     }
@@ -215,6 +218,19 @@ The work a handler leaves through a `Leave` is among it, cut at its deadline by
 the timer you handed the request over with. Where your host stops before that
 work is done, call `app.undone()`: write each of its `names()` into your log, and
 run its `telling()`, so that each piece gives back what it took.
+
+Where your platform cuts a request's work as its client goes away, put a
+`Lasting` beside each request before you hand it over. It is handed a future for
+work that is to go on, such as a payment held to an `Idempotency-Key`: wait for
+it, with `waitUntil` where your runtime has one.
+
+A handler, a job and work left may each name a job to run later, a `Wake`. Take
+one off an answer with `Wake::taken` before you send it, and fire its job with
+`App::fire` at its instant. Hand `App::waking_left` what keeps one of left
+work, once, as you start to serve.
+
+Where your host waits for no instant, give each of an answer to `App::unwoken`,
+which logs that it is not run; left work's are logged for you.
 
 ## Who the client is
 

@@ -156,8 +156,16 @@ function unreadable(error: unknown): Unreadable {
     throw error;
 }
 
-function errors(all: readonly { kind: string; start: number; end: number }[]): unknown[] {
-    return all.map(({ kind, start, end }) => [kind, start, end]);
+/** An error as a vector writes it: its kind, its line, and the bytes it is about. */
+interface Placed {
+    readonly kind: string;
+    readonly place: { readonly line: number };
+    readonly start: number;
+    readonly end: number;
+}
+
+function errors(all: readonly Placed[]): unknown[] {
+    return all.map(({ kind, place, start, end }) => [kind, place.line, start, end]);
 }
 
 function findings(all: readonly Finding[]): unknown[] {
@@ -234,13 +242,39 @@ function misanswered(error: unknown): boolean {
 }
 
 /**
+ * The release of CLDR the runtime's `Intl` writes dates with, where it says, as Node does, and
+ * `unknown` where it does not.
+ */
+const CLDR: string =
+    (globalThis as { process?: { versions?: { cldr?: string } } }).process?.versions?.cldr ??
+    'unknown';
+
+/**
+ * The dates the runtime's `Intl` writes otherwise than ICU4X with CLDR 49, by the release of CLDR
+ * it has: each `locale message` of a case that `needs` dates. A date is written by the runtime's
+ * data, which this package does not carry, so a release that writes one otherwise is named here,
+ * case by case, and every other case is held to the crate's answer.
+ */
+const OTHERWISE: Readonly<Record<string, readonly string[]>> = {};
+
+/**
+ * The text of a case that `needs` dates, held to the text expected but for the spaces of V8: it
+ * writes a space where the pattern of a time in CLDR has a narrow no-break space, as before `PM`,
+ * which a page of the web can be broken by, and ICU4X writes CLDR's.
+ */
+function dated(asked: Fields, written: string, wanted: unknown): string {
+    const spaced = typeof wanted === 'string' && wanted.replaceAll('\u202f', ' ') === written;
+    return asked['needs'] === 'dates' && spaced ? wanted : written;
+}
+
+/**
  * What is asked of a message that is written: all that its answer has, which its case puts in
- * `expected`. Where the answer needs the data of how a locale writes something, this package
- * answers what is expected, as the vectors' README says.
+ * `expected`. A date the runtime writes otherwise, as `OTHERWISE` says, is answered as expected.
  */
 function formatted(asked: Fields, syntax: Syntax): unknown {
     const expected = fields(asked['expected']);
-    if (asked['needs'] !== undefined && !Formatter.localizes()) {
+    const message = `${text(asked['locale'] ?? 'en')} ${text(asked['message'])}`;
+    if (asked['needs'] === 'dates' && OTHERWISE[CLDR]?.includes(message) === true) {
         return expected;
     }
     const isolate = asked['isolate'];
@@ -251,7 +285,7 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
     const values = (asked['arguments'] ?? {}) as Readonly<Record<string, Value>>;
     let written = '';
     let parts: unknown[] = [];
-    let found: readonly { kind: string; start: number; end: number }[] = [];
+    let found: readonly Placed[] = [];
     let refused: string | undefined;
     try {
         const result = formatter.format(Message.parse(text(asked['message']), syntax), values);
@@ -270,7 +304,7 @@ function formatted(asked: Fields, syntax: Syntax): unknown {
         Object.entries(expected).map(([question, wanted]) => {
             switch (question) {
                 case 'text':
-                    return [question, written];
+                    return [question, dated(asked, written, wanted)];
                 case 'parts':
                     return [question, parts];
                 case 'errors':
@@ -423,7 +457,7 @@ function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
             }
             if (error instanceof Unreadable) {
                 const [first] = error.errors;
-                return [first?.kind, first?.start, first?.end];
+                return [first?.kind, first?.place.line, first?.start, first?.end];
             }
             throw error;
         }
@@ -454,7 +488,7 @@ function keeping(group: Fields, syntax: Syntax | 'laravel' | undefined): unknown
             }
             if (error instanceof Unreadable) {
                 const [first] = error.errors;
-                return [first?.kind, first?.start, first?.end];
+                return [first?.kind, first?.place.line, first?.start, first?.end];
             }
             throw error;
         }

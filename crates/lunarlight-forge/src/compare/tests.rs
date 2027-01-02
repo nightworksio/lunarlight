@@ -176,7 +176,7 @@ fn as_many_files_as_github_lists_are_never_all_it_changes() {
         let found = ran.came.unwrap().unwrap().unwrap();
         (found.items().len(), found.whole())
     };
-    assert_eq!(GITHUB_MOST_FILES, 3_000);
+    assert_eq!(MOST_GITHUB_FILES, 3_000);
     assert_eq!(whole(Api::github(), 100), (3_000, false));
     assert_eq!(whole(Api::github(), 99), (2_999, true));
 }

@@ -1,0 +1,26 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/a-name-only-a-definition-takes",
+  "input": {
+    "playlist": "#EXT-X-KEY:VALUE=URI=\"a.key\"\n",
+    "replace": {
+      "a.key": "/a"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "a.key",
+          "reference": "a.key",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-KEY:VALUE=URI=\"/a\"\n"
+    }
+  }
+}

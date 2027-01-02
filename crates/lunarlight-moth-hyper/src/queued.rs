@@ -9,11 +9,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use lunarlight_moth::{Level, Line, Log, LogForm, host_line};
+use lunarlight_log::{Level, Line, Log, LogForm};
+use lunarlight_moth::host_line;
 use lunarlight_redact::Redactor;
 
 /// How many lines wait to be written before one more is lost.
-const MOST: usize = 4096;
+const MOST_LINES: usize = 4096;
 
 /// How many bytes of them wait before one more is lost: 2 KiB for each of as
 /// many as may, since what a line says may be a hundred times that.
@@ -37,7 +38,8 @@ const ENDING: Duration = Duration::from_secs(1);
 /// second at most for what is left to be written.
 ///
 /// ```
-/// use lunarlight_moth::{App, LogForm};
+/// use lunarlight_log::LogForm;
+/// use lunarlight_moth::App;
 /// use lunarlight_moth_hyper::Queued;
 ///
 /// let app = App::new(()).log(Queued::stderr(LogForm::Json)?);
@@ -77,7 +79,7 @@ impl Queued {
     ///
     /// As [`Queued::stderr`].
     pub fn new(form: LogForm, out: impl Write + Send + 'static) -> io::Result<Self> {
-        Self::holding(form, out, (MOST, MOST_BYTES), ENDING)
+        Self::holding(form, out, (MOST_LINES, MOST_BYTES), ENDING)
     }
 
     /// The same, holding at most so many lines and so many bytes, and waiting

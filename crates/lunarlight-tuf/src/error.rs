@@ -22,7 +22,9 @@ pub enum Kind {
     /// The file is written by another major version of the specification
     /// than the one read here, which is the first.
     SpecVersion,
-    /// A key is listed under an id that is not the hash of it.
+    /// A key is listed under an id that is not the hash of it, where the
+    /// repository is read with
+    /// [`Repository::only_hashed_key_ids`](crate::Repository::only_hashed_key_ids).
     KeyId,
     /// Fewer of the role's keys signed the file than the role asks for.
     Signature,

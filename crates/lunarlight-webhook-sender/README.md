@@ -16,7 +16,7 @@ use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 use lunarlight_store::Dialect;
 use lunarlight_testkit::{
-    FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
+    StoppedClock, FakeResolver, FakeSubscribers, ScriptedHttp, ScriptedSql,
 };
 use lunarlight_webhook_sender::{Subscriber, SubscriberId, Webhooks};
 
@@ -30,7 +30,7 @@ let subscribers = FakeSubscribers::default().with(billing.clone(), subscriber);
 let http = ScriptedHttp::default();
 let client = Egress::new(&http, FakeResolver::default(), Policy::STANDARD);
 let sql = ScriptedSql::new(Dialect::Postgres);
-let webhooks = Webhooks::new(&subscribers, client, &sql, FakeClock::default(), Undrawn)?;
+let webhooks = Webhooks::new(&subscribers, client, &sql, StoppedClock::default(), Undrawn)?;
 
 // An event, written in the transaction that saves the order it tells of.
 let placed = Envelope::new("https://shop.example/orders", "example.shop.order.placed")?;
@@ -54,7 +54,7 @@ What is here:
   subscriber is switched off, with `OffKind`, why.
 - `Record`, what is written down of a delivery, and `RecordState`,
   what came of it.
-- `Unheld`, why a client is one no webhook is sent through.
+- `PolicyError`, why a client is one no webhook is sent through.
 
 ## What is sent
 

@@ -1,8 +1,8 @@
 // What this package answers for a vector of `vectors/webauthn/`, here and inside workerd, as the
 // Rust crate's `tests/vectors.rs` describes it.
 
-import { base64url, fromBase64url, x509 } from '@nightworksio/lunarlight-crypto';
-import { fromBase64, hex } from '@nightworksio/lunarlight-encoding';
+import { x509 } from '@nightworksio/lunarlight-crypto';
+import { base64url, fromBase64, fromBase64url, hex } from '@nightworksio/lunarlight-encoding';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
@@ -17,6 +17,7 @@ import {
     Models,
     RegistrationResponse,
     RelyingParty,
+    unverifiedKeyDescription,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
@@ -47,7 +48,18 @@ export async function answer(input: Fields): Promise<unknown> {
         case 'models':
             return Models.fromJson(text(fields(rest, ['models'])['models'])).toJson();
         case 'metadata':
-            return metadata(fields(rest, ['signer', 'roots', 'metadata', 'lists', 'held', 'now']));
+            return metadata(
+                fields(rest, [
+                    'signer',
+                    'roots',
+                    'metadata',
+                    'lists',
+                    'held',
+                    'now',
+                    'anchor',
+                    'overdue',
+                ]),
+            );
         case 'app-attest/configuration':
             AppAttest.fromJson(text(fields(rest, ['configuration'])['configuration']));
             return true;
@@ -66,6 +78,8 @@ export async function answer(input: Fields): Promise<unknown> {
             return true;
         case 'android-attest/attestation':
             return androidAttestation(fields(rest, ['configuration', 'chain', 'challenge', 'now']));
+        case 'android-attest/description':
+            return androidDescription(fields(rest, ['chain']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -98,9 +112,15 @@ function ders<T>(value: unknown, read: (der: Uint8Array<ArrayBuffer>) => T): T[]
 
 async function metadata(input: Fields): Promise<unknown> {
     const roots = ders(input['roots'], (der) => x509.Certificate.read(der));
-    const lists = ders(input['lists'], (der) => x509.RevocationList.read(der));
+    const lists =
+        input['lists'] === null
+            ? 'unchecked'
+            : ders(input['lists'], (der) => x509.RevocationList.read(der));
     const url = SecretText.of('https://mds.example/');
-    const service = new MetadataService(url, text(input['signer']), roots);
+    const service = new MetadataService(url, text(input['signer']), roots, {
+        anchor: input['anchor'] === 'name_and_key' ? 'name_and_key' : 'certificate',
+        overdue: input['overdue'] === 'allowed' ? 'allowed' : 'refused',
+    });
     const held = input['held'] === null ? undefined : Number(input['held']);
     const models = await service.check(text(input['metadata']), lists, held, moment(input));
     return models.toJson();
@@ -122,21 +142,45 @@ async function attestation(input: Fields): Promise<unknown> {
     };
 }
 
-async function androidAttestation(input: Fields): Promise<unknown> {
-    const check = AndroidAttest.fromJson(text(input['configuration']));
-    const chain = list(input['chain']).map((certificate) => {
+/** The certificates' DER the member `chain` of `input` writes in base64url. */
+function chainOf(input: Fields): Uint8Array<ArrayBuffer>[] {
+    return list(input['chain']).map((certificate) => {
         const written = fromBase64url(text(certificate));
         if (written === undefined) {
             throw new TypeError('a certificate is not base64url');
         }
         return written;
     });
-    const attested = await check.attest(chain, bytes(input, 'challenge'), moment(input));
+}
+
+function androidDescription(input: Fields): unknown {
+    const chain = chainOf(input).map((der) => x509.Certificate.read(der));
+    const described = unverifiedKeyDescription(chain);
+    return {
+        challenge: base64url(described.challenge),
+        attestation_level: described.attestationLevel,
+        key_level: described.keyLevel,
+        hardware_origin: described.hardwareOrigin ?? null,
+        software_origin: described.softwareOrigin ?? null,
+        for_all_applications: described.forAllApplications,
+        booted_verified: described.bootedVerified,
+        packages: described.packages.map(({ name, version }) => ({
+            name,
+            version: String(version),
+        })),
+        signers: described.signers.map(base64url),
+    };
+}
+
+async function androidAttestation(input: Fields): Promise<unknown> {
+    const check = AndroidAttest.fromJson(text(input['configuration']));
+    const attested = await check.attest(chainOf(input), bytes(input, 'challenge'), moment(input));
     return {
         key: base64url(attested.key.toSpki()),
         package: attested.package,
         version: String(attested.version),
         security_level: attested.securityLevel,
+        factory_expired: attested.factoryExpired,
     };
 }
 

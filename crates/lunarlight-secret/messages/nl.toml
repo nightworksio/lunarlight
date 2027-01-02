@@ -24,7 +24,7 @@ state = "reviewed"
 source = "eec53870808d1da0"
 
 [host.unreached]
-message = "de host heeft een A-label dat geen enkele client bereikt"
+message = "de host heeft een A-label dat geen client bereikt"
 state = "reviewed"
 source = "45d49929c5b3fb74"
 

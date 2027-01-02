@@ -20,7 +20,7 @@
 //!
 //! - [`Claim`], one claim in a directory of its own. [`Claim::take`] asks
 //!   once and [`Claim::wait`] for a bounded time; [`Taken`] says who holds
-//!   it otherwise. [`Claim::renew`] keeps it, [`Claim::during`] does so
+//!   it otherwise, or that somebody unknown does. [`Claim::renew`] keeps it, [`Claim::during`] does so
 //!   beside a piece of work, and [`Claim::release`] lets it go, each by the
 //!   [`Held`] only its holder has.
 //! - [`Fence`], the number a claim is held under, higher each time it is
@@ -45,6 +45,10 @@
 //! holder wrote. That takes a wait of at least that long: one look never
 //! takes a claim over from a holder nobody can ask after.
 //!
+//! A claim is taken from a holder that lives where a person says so, by
+//! [`Claim::seize`] and the number they saw it held under. The one who held it
+//! finds out at its next renewal, and its work is dropped then.
+//!
 //! No clock is read. A waiter counts the time it slept, so a clock set back
 //! keeps no claim alive and one set forward ends none.
 //!
@@ -60,22 +64,39 @@
 //! # On a network disk
 //!
 //! A claim is as good as the disk's promise that of two that make one file
-//! one succeeds. `lunarlight-files-std` asks the file system for a step
-//! that makes that promise, and where there is none, as on NFS under Linux,
-//! it refuses: the claim is an error there, and never held by two.
+//! one succeeds. Files that cannot make it refuse the claim, so it is an
+//! error there and never held by two. `lunarlight-files-std` asks the file
+//! system for the step that makes it, and for a hard link where it has none,
+//! as on NFS.
 //!
-//! Where there is one, what another machine wrote is seen once the disk's
-//! cache lets it be, a minute on some, so the lifetime is chosen well above
-//! that. Holders on other machines are judged by their silence.
+//! A file system with neither, as exFAT on a Mac, can have the name taken by an
+//! empty file alone, which is filled after it. A crash between the two would
+//! hold everybody off, so a claim there is refused, as
+//! `FilesErrorKind::Unsupported` with the reason, before anybody holds it.
+//!
+//! [`Claim::reserving`] takes it there all the same, for a caller who prefers a
+//! claim that a person may have to free to none at all.
+//!
+//! An empty file at the highest number, or one that holds a part of a claim, is
+//! held by somebody unknown: [`Taken::Unread`]. Everybody reads it so, with
+//! `reserving` or without, so the two never both hold a claim. It is somebody
+//! who is making a claim this moment, or who crashed while they were.
+//!
+//! No time and no silence frees it. A person who knows that nobody is at it says
+//! so by [`Claim::seize_unread`] and the number the file has.
+//!
+//! What another machine wrote is seen once the disk's cache lets it be, a
+//! minute on some, so the lifetime is chosen well above that. Holders on other
+//! machines are judged by their silence.
 //!
 //! ```
 //! use std::time::Duration;
 //!
 //! use lunarlight_claim::{Claim, Taken, Unasked};
 //! use lunarlight_files::Below;
-//! use lunarlight_testkit::{FakeFiles, FakeTimer};
+//! use lunarlight_testkit::{FakeFiles, StoppedTimer};
 //!
-//! let timer = FakeTimer::default();
+//! let timer = StoppedTimer::default();
 //! # timer.ran(async {
 //! let files = FakeFiles::new();
 //! let directory = Below::new("locks/import")?;

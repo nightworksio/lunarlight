@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-that-ends-in-a-key-hides-the-value-of-that",
+  "input": {
+    "text": "password=one\"token\": two three\nshown\npassword=one' --token two\nshown\nAPP_KEY=b25lb25lb25lb24= NAME=shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\nshown\npassword=[REDACTED] --token [REDACTED]\nshown\nAPP_KEY=[REDACTED] NAME=shown",
+      "report": {
+        "key:app_key": 1,
+        "key:password": 2,
+        "key:token": 1
+      }
+    }
+  }
+}

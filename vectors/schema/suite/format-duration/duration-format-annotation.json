@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-duration/duration-format-annotation",
+  "input": {
+    "description": "duration format annotation",
+    "schema": "{\"format\": \"duration\"}",
+    "tests": [
+      {
+        "description": "invalid duration string is only an annotation by default",
+        "data": "\"PT1D\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

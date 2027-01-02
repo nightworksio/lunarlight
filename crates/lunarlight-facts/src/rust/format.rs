@@ -22,7 +22,7 @@ impl Reader<'_> {
             "concat" => {
                 let mut found = Vec::new();
                 for value in &given {
-                    self.join(&mut found, value, depth);
+                    found.extend(self.value_in(value, depth).parts());
                 }
                 Some(found)
             }

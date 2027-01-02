@@ -51,16 +51,19 @@ fn an_action_named_by_its_whole_url_keeps_its_host() {
 
 #[test]
 fn an_action_is_pinned_only_to_a_full_commit_in_lower_case() {
-    assert!(
-        Uses::read(&format!("actions/checkout@{COMMIT}"))
-            .unwrap()
-            .pinned()
-    );
+    // A commit of a repository of SHA-256 is sixty-four digits.
+    let longer = format!("{COMMIT}{}", &COMMIT[..24]);
+    for reference in [COMMIT, longer.as_str()] {
+        let uses = Uses::read(&format!("actions/checkout@{reference}")).unwrap();
+        assert!(uses.pinned(), "{reference}");
+    }
     for reference in [
         "v4",
         "8e5e7e5",
         &COMMIT[1..],
         &format!("{COMMIT}0"),
+        &longer[1..],
+        &format!("{longer}0"),
         &COMMIT.to_ascii_uppercase(),
         &format!("{}g", &COMMIT[1..]),
     ] {

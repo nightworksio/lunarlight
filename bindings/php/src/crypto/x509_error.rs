@@ -57,6 +57,10 @@ pub enum X509Reason {
 
 /// A certificate that is not read: why.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\X509Error")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -98,12 +102,11 @@ impl X509Error {
 }
 
 impl X509Error {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: x509::X509Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = X509Reason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -113,7 +116,9 @@ impl X509Error {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -163,12 +168,19 @@ pub enum ChainReason {
     /// that does not fit its issuer's key.
     #[php(value = "unaccepted_algorithm")]
     UnacceptedAlgorithm,
+    /// A certificate is signed under an algorithm that is not checked here.
+    #[php(value = "unsupported_algorithm")]
+    UnsupportedAlgorithm,
     /// A certificate's signature is not its issuer's.
     #[php(value = "unsigned")]
     Unsigned,
     /// The last certificate is signed by none of the roots.
     #[php(value = "no_root")]
     NoRoot,
+    /// The root that signed the last certificate does not hold at the
+    /// moment of checking.
+    #[php(value = "root_out_of_date")]
+    RootOutOfDate,
     /// The name constraints of an authority cannot be read.
     #[php(value = "unreadable_constraints")]
     UnreadableConstraints,
@@ -190,6 +202,10 @@ pub enum ChainReason {
 /// A chain that does not vouch for its key: why, by the first rule it
 /// breaks.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\ChainError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -233,7 +249,7 @@ impl ChainError {
 impl ChainError {
     /// The crate's refusal, to be thrown, as `X509Error::thrown` throws one.
     pub(crate) fn thrown(error: x509::ChainError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = ChainReason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -243,7 +259,9 @@ impl ChainError {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -273,6 +291,10 @@ pub enum MadeReason {
     /// A name is not one a certificate is made out to in DNS.
     #[php(value = "name")]
     Name,
+    /// A network is of more bits than its address has, or its address has a
+    /// bit set past them.
+    #[php(value = "network")]
+    Network,
     /// The common name is empty, longer than `SelfSigned::MOST_COMMON_NAME`
     /// characters, or holds a control character.
     #[php(value = "common_name")]
@@ -304,6 +326,10 @@ pub enum MadeReason {
 /// read is an `X509Error` instead, and a key the signer refuses a
 /// `CryptoError`, as the crate names them.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\MadeError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -356,7 +382,7 @@ impl MadeError {
             x509::MadeError::Signing(refused) => return CryptoError::thrown(refused, previous),
             _ => {}
         }
-        let unknown = failure::uncased(kind);
+        let unknown = kind;
         let made = MadeReason::try_from(kind).ok().map(|reason| {
             let message = error.to_string();
             Made {
@@ -370,7 +396,9 @@ impl MadeError {
                 )
             }
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

@@ -47,6 +47,8 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+use crate::round_trip::guarded;
+
 #[cfg(feature = "signin")]
 mod accounts;
 #[cfg(feature = "crypto")]
@@ -56,6 +58,8 @@ mod files;
 /// The stores written wrong that the suites standing on `Kv` must fail.
 #[cfg(all(test, any(feature = "lease", feature = "limit", feature = "queue")))]
 mod flawed;
+#[cfg(all(feature = "egress", feature = "http"))]
+mod http;
 #[cfg(feature = "store")]
 mod kv;
 #[cfg(feature = "lease")]
@@ -63,9 +67,13 @@ mod lease;
 #[cfg(feature = "limit")]
 mod limit;
 #[cfg(feature = "files")]
+mod objects;
+#[cfg(feature = "files")]
 mod opened;
 #[cfg(feature = "queue")]
 mod queue;
+#[cfg(feature = "files")]
+mod read_only;
 #[cfg(feature = "socket")]
 mod socket;
 #[cfg(feature = "store")]
@@ -86,16 +94,28 @@ pub use crypto::{
 };
 #[cfg(feature = "files")]
 pub use files::files_conformance;
+#[cfg(all(
+    feature = "egress",
+    feature = "http",
+    any(test, target_family = "wasm")
+))]
+pub(crate) use http::came;
+#[cfg(all(feature = "egress", feature = "http"))]
+pub use http::{HeaderBytes, HttpPeer, http_conformance};
 #[cfg(feature = "store")]
-pub use kv::{kv_conformance, reads_a_page_alone};
+pub use kv::{kv_conformance, reads_a_longer_key, reads_a_page_alone};
 #[cfg(feature = "lease")]
 pub use lease::lease_conformance;
 #[cfg(feature = "limit")]
 pub use limit::limit_conformance;
 #[cfg(feature = "files")]
+pub use objects::{objects_conformance, parted_conformance, ranged_conformance};
+#[cfg(feature = "files")]
 pub use opened::opened_conformance;
 #[cfg(feature = "queue")]
 pub use queue::{Timed, TimedBacklog, queue_conformance};
+#[cfg(feature = "files")]
+pub use read_only::{READ_ONLY_FILES, read_only_files_conformance};
 #[cfg(feature = "socket")]
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]
@@ -175,22 +195,30 @@ impl<T> Suite<T> {
     }
 
     /// Whether `implementation` passes every case. All of them are run, one
-    /// after the other, so one answer names everything that is wrong.
+    /// after the other, so one answer names everything that is wrong: a
+    /// case that panics has failed with what it said, and the next runs.
     ///
     /// # Errors
     ///
     /// Each case that failed, and why.
-    pub async fn run(&self, implementation: &T) -> Result<(), Failures> {
+    pub async fn run(&self, implementation: &T) -> Result<(), FailedCases> {
         let mut failed = Vec::new();
         for (name, case) in &self.cases {
-            if let Err(failure) = case(implementation).await {
+            let mut running = case(implementation);
+            // The case is not polled again once it panicked.
+            let answer = poll_fn(|cx| match guarded(|| running.as_mut().poll(cx)) {
+                Ok(polled) => polled,
+                Err(said) => Poll::Ready(Err(Failure::new(format!("panicked: {said}")))),
+            })
+            .await;
+            if let Err(failure) = answer {
                 failed.push((name.replace('_', " "), failure));
             }
         }
         if failed.is_empty() {
             return Ok(());
         }
-        Err(Failures {
+        Err(FailedCases {
             suite: self.name,
             of: self.cases.len(),
             failed,
@@ -200,13 +228,13 @@ impl<T> Suite<T> {
 
 /// The cases an implementation failed.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Failures {
+pub struct FailedCases {
     suite: &'static str,
     of: usize,
     failed: Vec<(String, Failure)>,
 }
 
-impl Failures {
+impl FailedCases {
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]
@@ -220,7 +248,7 @@ impl Failures {
     }
 }
 
-impl fmt::Display for Failures {
+impl fmt::Display for FailedCases {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (suite, failed, of) = (self.suite, self.failed.len(), self.of);
         write!(f, "{suite}: {failed} of {of} cases failed")?;
@@ -232,13 +260,13 @@ impl fmt::Display for Failures {
 }
 
 /// The list as it reads, for the test that unwraps it.
-impl fmt::Debug for Failures {
+impl fmt::Debug for FailedCases {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
 }
 
-impl std::error::Error for Failures {}
+impl std::error::Error for FailedCases {}
 
 /// Declares a suite: a function that makes the [`Suite`] of the cases it names,
 /// for any implementation of a trait. The [module](self) has an example.

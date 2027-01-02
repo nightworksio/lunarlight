@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "failure/two-waits-of-the-same-second-are-said-in-milliseconds",
+  "input": {
+    "failure": {
+      "made": "after",
+      "reason": "busy",
+      "after_ms": 1400
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 1200
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 1400,
+      "decided": {
+        "given_up": {
+          "kind": "too_long",
+          "said": "it asked to wait 1400ms, longer than the 1200ms it may wait: busy"
+        }
+      }
+    }
+  }
+}

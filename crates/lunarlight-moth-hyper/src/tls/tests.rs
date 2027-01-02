@@ -206,6 +206,7 @@ async fn handshaking<T>(tls: Tls, far: DuplexStream, asking: impl Future<Output 
     let background = Background {
         tasks: JoinSet::new(),
         stopping: watch::channel(false).0,
+        wakes: crate::wakes::Wakes::none(),
     };
     let terms = Terms {
         connections: Connections::new(),
@@ -378,7 +379,7 @@ async fn a_clone_shows_another_and_one_of_no_files_reads_none_again() {
 #[tokio::test]
 async fn a_file_that_is_no_certificate_s_is_refused_by_its_path() {
     let made_in = Scratch::new("lunarlight-moth-tokio-tls-read").unwrap();
-    let most = usize::try_from(MOST).unwrap();
+    let most = usize::try_from(MOST_FILE_BYTES).unwrap();
     made_in.write("whole.pem", "a".repeat(most)).unwrap();
     made_in.write("long.pem", "a".repeat(most) + "a").unwrap();
     let whole = text(&made_in.path().join("whole.pem")).await.unwrap();

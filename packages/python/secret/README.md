@@ -25,6 +25,17 @@ in constant time, and `matches(presented)` whether what a request
 presented, such as a token, is the value, in time that tells neither where
 the two differ nor how long the value is.
 
+`Secret.named(name, value)` makes a named secret and `with_name(name)`
+the same secret under another name, keeping when it expires and where it
+may go, as `with_expires(at)` keeps its name: each language names them so,
+the JVM as `Secret.named`, `withName` and `withExpires`.
+
+A value is a text or bytes. A raw key that is no text, such as a signing
+key a vendor hands as bytes, is held as it is: `Secret(raw)` takes the
+`bytes`, `expose_bytes()` answers them, and `expose()` refuses with a
+`ValueError` that says nothing of them. A text is held as its UTF-8, so
+`Secret(b"abc")` and `Secret("abc")` are the same secret.
+
 A class of your own that is made from a secret, such as a key read from one,
 extends `HoldsSecret`: it is shown as the secret's redaction, is not
 pickled, and lets the secret out only through a method of its own that
@@ -32,10 +43,10 @@ reads it with `_expose_secret()`. Every Lunarlight package that takes a key
 takes it as a `Secret`.
 
 `without_secrets(text, secrets, stand_in)` takes the values of secrets out
-of a text that was never held in pieces, the longest first. `redaction(name)`
-is what a secret of that name shows, and `REDACTED_PREFIX`, `[REDACTED`, what
-every redaction opens with, for a redactor of your own that writes or finds
-one.
+of a text that was never held in pieces; values that overlap go as one run,
+named by the longest. `redaction(name)` is what a secret of that name shows,
+and `REDACTED_PREFIX`, `[REDACTED`, what every redaction opens with, for a
+redactor of your own that writes or finds one.
 
 A secret issued for a time, such as a token minted for an hour, carries when
 it stops being good, which is no secret:
@@ -104,6 +115,31 @@ back with the secrets that were lent. `names()`, `bounds()` and `expose()` are
 what crosses beside it: the name of each, the hosts it is bound to and its
 value. No secret is written into JSON.
 
+## Headers
+
+`SecretHeader(name, value)` is a header whose value may carry a
+credential, shown as `name: value` the way the Rust crate `lunarlight-http`
+shows one, with the answers `vectors/http/credential/` holds:
+
+```python
+from lunarlight.secret import SecretHeader
+
+print(SecretHeader("Authorization", "Bearer hunter2"))
+# Authorization: Bearer [REDACTED]
+print(SecretHeader("Location", "https://app.example/?token=hunter2"))
+# Location: https://app.example/?[REDACTED]
+SecretHeader.withholds("X-Api-Key")  # True
+```
+
+The name tells what is withheld, even where the value was given as plain
+text: a credential's whole value, an `Authorization` but its scheme, a
+cookie but its name. A URL, in `Location` or `Link` or anywhere in another
+header's value, is shown without its credentials.
+
+`SecretHeader.shown(headers)` shows several at once and reads the lines of
+one header as the one list they are, so a credential in a
+`Sec-WebSocket-Protocol` line after the one that names it is withheld too.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver
@@ -122,8 +158,8 @@ is_secret("STRIPE_API_KEY")  # True
 
 A settings line loses its value where its name holds a credential word
 (`is_secret`), and a sentence keeps its words but for an address's login, a
-query, a key in a path, a header whose value is a credential, a field
-written out mid-sentence and a JWT.
+query, a key in an address's path or in the query of a path alone, a header
+whose value is a credential, a field written out mid-sentence and a JWT.
 
 `Withholder.of(marker)` shows another marker, and
 `withheld_by(line, vouched_for)` lets the names a caller vouches for keep

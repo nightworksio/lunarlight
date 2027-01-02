@@ -5,7 +5,7 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{Error, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT};
+use crate::{BYTES, Error, Limits, PRODUCT, SLOT};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -39,14 +39,16 @@ fn the_tables_are_the_constants() {
             limits.most_product(),
             limits.most_slot()
         ),
-        (MOST_BYTES, MOST_PRODUCT, MOST_SLOT)
+        (BYTES, PRODUCT, SLOT)
     );
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "KINDS": kinds,
-            "MOST_BYTES": MOST_BYTES,
-            "MOST_PRODUCT": MOST_PRODUCT,
-            "MOST_SLOT": MOST_SLOT,
+            "LIMITS": {
+                "bytes": limits.most_bytes(),
+                "product": limits.most_product(),
+                "slot": limits.most_slot(),
+            },
         }))
         .unwrap();
 }

@@ -27,7 +27,8 @@ use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, PackageId, TargetKind};
 
-use crate::layout::{Facts, Role, Table};
+use crate::layout::{Facts, Table};
+use crate::manifest::Manifest;
 
 /// How a package depends on another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -368,7 +369,7 @@ impl Workspace {
             .filter(|package| {
                 table
                     .row(&package.name)
-                    .is_some_and(|row| row.role == Role::Core)
+                    .is_some_and(|row| row.role.is_core())
             })
             .filter(|package| package.features.contains_key(feature))
             .map(|package| package.name.as_str())
@@ -389,14 +390,7 @@ impl Workspace {
 /// comes under `unsafe_code = "forbid"` and the bans on `unwrap` and its kin.
 #[must_use]
 pub fn inherits_lints(manifest: &str) -> bool {
-    let mut lines = manifest
-        .lines()
-        .map(str::trim)
-        .skip_while(|line| *line != "[lints]");
-    lines.next().is_some()
-        && lines
-            .take_while(|line| !line.starts_with('['))
-            .any(|line| line.replace(' ', "") == "workspace=true")
+    Manifest::read(manifest).is_some_and(|manifest| manifest.sets(&["lints", "workspace"]))
 }
 
 fn kind(kind: DependencyKind) -> Kind {
@@ -603,10 +597,7 @@ fn workspaces(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), ReadErro
 /// the root of a workspace.
 #[must_use]
 pub fn opens_workspace(manifest: &str) -> bool {
-    manifest
-        .lines()
-        .map(str::trim)
-        .any(|line| line == "[workspace]" || line.starts_with("[workspace."))
+    Manifest::read(manifest).is_some_and(|manifest| manifest.has(&["workspace"]))
 }
 
 /// Everything directly in `directory`, sorted, so a rule names what it
@@ -696,13 +687,14 @@ mod tests {
                 package("lunarlight-egress-fetch", &["js"]),
                 package("lunarlight-unplaced", &["js"]),
                 package("lunarlight-rand", &["js"]),
+                package("lunarlight-files-s3", &["js"]),
                 package("lunarlight-secret", &[]),
             ],
         };
         assert_eq!(
             workspace.core_with_feature(&TABLE, "js"),
-            ["lunarlight-clock", "lunarlight-rand"],
-            "an adapter is built for its own platform, not by the wasm32 step"
+            ["lunarlight-clock", "lunarlight-rand", "lunarlight-files-s3"],
+            "an adapter is built for its own platform, not by the wasm32 step, and a backend by it as a core crate is"
         );
         assert_eq!(
             workspace.core_with_feature(&TABLE, "problem"),
@@ -776,5 +768,7 @@ mod tests {
             "# [workspace]\n[lints]\nworkspace = true\n"
         ));
         assert!(!opens_workspace("[workspaces]\n"));
+        assert!(opens_workspace("[workspace] # why\n"));
+        assert!(opens_workspace("workspace = {}\n"));
     }
 }

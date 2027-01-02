@@ -10,6 +10,7 @@
   "expect": {
     "error": "repeated_file",
     "file": "catalog.toml",
-    "line": 9
+    "line": 9,
+    "path": "written.1.file"
   }
 }

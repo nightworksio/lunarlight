@@ -21,8 +21,8 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_said::{Message, Says};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_said::{Message, Says, Sentence};
+use lunarlight_withheld::Quoted;
 
 use crate::call::CallError;
 use crate::capped::TooLong;
@@ -237,6 +237,68 @@ impl ServiceAnswer {
             None => said,
         }
     }
+
+    /// `message`, with what the service said after it, private, where it
+    /// said anything: for a client whose own error quotes it, which says it
+    /// last, after the wait and whatever else it names of the answer.
+    #[must_use]
+    pub fn quoted_after(&self, message: &dyn Says) -> Message<'static> {
+        match self.said().map(Quoted::as_str) {
+            None | Some("") => Message::of(message).into_owned(),
+            Some(words) => messages::answer_said(message, words).into_owned(),
+        }
+    }
+}
+
+/// What an error that holds an answer explains itself with, the same
+/// whatever service answered: each of its sentences of what happened, what
+/// it means and what to do. Which service it was is said in the problem's
+/// detail, the error's own sentence. What only one service means, such as
+/// the scopes a token needs there, is that client's to say.
+impl ServiceAnswer {
+    /// What it means that a request was refused before it was sent.
+    #[must_use]
+    pub const fn explained_unasked() -> Sentence<'static> {
+        messages::explained_service_unasked()
+    }
+
+    /// What it means that a service's answer is refused.
+    #[must_use]
+    pub const fn explained_unused() -> Sentence<'static> {
+        messages::explained_service_unused()
+    }
+
+    /// That nothing answered.
+    #[must_use]
+    pub const fn explained_unanswered() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>)
+    {
+        (
+            messages::explained_service_unanswered_what(),
+            messages::explained_service_unanswered_means(),
+            messages::explained_service_unanswered_todo(),
+        )
+    }
+
+    /// That the service asked for a wait: its rate limit was reached, or it
+    /// cannot answer now.
+    #[must_use]
+    pub const fn explained_waiting() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
+        (
+            messages::explained_service_waiting_what(),
+            messages::explained_service_unused(),
+            messages::explained_service_waiting_todo(),
+        )
+    }
+
+    /// That the service's answer is not what its API writes.
+    #[must_use]
+    pub const fn explained_unread() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
+        (
+            messages::explained_service_unread_what(),
+            messages::explained_service_unused(),
+            messages::explained_service_unread_todo(),
+        )
+    }
 }
 
 /// What a JSON call's refusal holds of its answer: the status, for a
@@ -357,7 +419,7 @@ macro_rules! answers {
         #[doc = ""]
         $(#[$more])*
         #[must_use]
-        pub fn said(&self) -> ::core::option::Option<&::lunarlight_secret::withheld::Quoted> {
+        pub fn said(&self) -> ::core::option::Option<&$crate::Quoted> {
             self.$field.said()
         }
     };
@@ -422,7 +484,7 @@ macro_rules! answers {
                 status: u16,
                 code: ::core::option::Option<&str>,
                 retry_after: ::core::option::Option<::core::time::Duration>,
-                said: ::core::option::Option<::lunarlight_secret::withheld::Quoted>,
+                said: ::core::option::Option<$crate::Quoted>,
             ) -> Self {
                 self.$field = $crate::ServiceAnswer::of(status)
                     .coded(code)

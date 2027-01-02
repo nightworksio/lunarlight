@@ -22,6 +22,13 @@
 //! Nothing is fetched: the caller fetches the feed and hands over its
 //! bytes.
 //!
+//! The bytes are read as XML tells its encoding: UTF-8, or UTF-16 by
+//! its mark or its first `<`. White space before the XML declaration, which
+//! XML does not allow and real feeds have, is passed over, and so is a
+//! comment that holds `--`. An old site's feed that declares
+//! ISO-8859-1, windows-1252 or US-ASCII and is not UTF-8 is read as
+//! Windows-1252, as a browser reads it. JSON Feed is UTF-8 alone.
+//!
 //! A feed a reader follows is polled: [`Poll`] is a
 //! [`Flow`](lunarlight_http::Flow) that asks for each page and sends
 //! nothing itself, reading the feed back to where the poll that left a
@@ -38,6 +45,9 @@
 //! its author writes. Beside them, as a [`Found`], are the feed's [`Head`],
 //! its title and link as its first page says them, and the first page's
 //! `Date`.
+//!
+//! How deep an entry's markup nests is its author's: one past the limits is
+//! passed over and counted ([`Feed::unreadable`]), and costs no other.
 //!
 //! A feed is a stranger's text, so [`Limits`] bound its size and its depth,
 //! [`Options::entries`] how many entries it holds, and no entity a document
@@ -93,10 +103,13 @@ mod xml;
 
 pub use error::{Error, Kind};
 pub use feed::{Entry, Feed, Format, Head, Markup, Text};
-pub use lunarlight_http::Polled;
 pub use options::{Limits, Options};
 pub use poll::{ACCEPT, Found, Poll, PollError};
 pub use read::read;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::Polled;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

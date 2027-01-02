@@ -1,9 +1,8 @@
 // A ceremony checked step by step: each step refuses what it checks, and lets the next step see
 // what it takes, for a registration of `none` written here, for each format's vector with a member
 // of its statement left out, and for an assertion of a passkey a ceremony lists among others.
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import { text } from '../../tools/vectors.ts';
@@ -28,6 +27,9 @@ import {
     registering,
     withObject,
 } from './make.ts';
+import { base64url, fromBase64url } from '@nightworksio/lunarlight-encoding';
+import { quick } from '../../tools/quick.ts';
+import { isOrigin } from '../src/origin.ts';
 
 const NOW = new Date(1_800_000_000_000);
 const CHALLENGE = new Uint8Array(16).fill(5);
@@ -236,4 +238,12 @@ test('an assertion is of a passkey the ceremony allowed, any one of those it lis
     expect(await asked(['AQ', id])).toBe('taken');
     expect(await asked([id, 'AQ'])).toBe('taken');
     expect(await asked(['AQ'])).toBe('not_allowed');
+});
+
+test('an origin of ten million characters is refused without running out of stack', () => {
+    const text = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    expect([isOrigin(`https://${text}`, false), isOrigin(`https://a:${text}`, false)]).toEqual([
+        false,
+        false,
+    ]);
 });

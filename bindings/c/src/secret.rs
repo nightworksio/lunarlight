@@ -8,7 +8,9 @@
 //! name. A secret is bytes, as a key that is no text is; its name, which
 //! is shown wherever its value would be, is text. A call that takes
 //! secrets is lent a list of handles, and its JSON names each by its
-//! place in the list.
+//! place in the list. A call that answers credentials it made hands them
+//! over the same way, as handles: one alone, or a
+//! [`LunarlightSecretList`] the host takes each from by its place.
 //!
 //! The hosts a secret is bound to are no secret, and are read as text: a
 //! host whose secrets hold their own binding asks what a list of hosts
@@ -19,27 +21,44 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::secret::{self, Secret};
 
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+use crate::abi::held;
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none, bytes,
-    called, handed, held, place, text, text_or_none, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, answered_or_none,
+    boundary, handed, handle, told,
 };
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one.
-pub struct LunarlightSecret(pub(crate) Secret);
+pub struct LunarlightSecret(pub(crate) Secret, Broken);
 
-/// Secrets a call is lent, in the order its JSON names them by their
-/// places, the first being 0: `len` handles at `ptr`, each one the library
-/// handed over. A list of length 0 is none, whatever `ptr` is.
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-pub struct LunarlightSecrets {
-    /// The first handle.
-    pub ptr: *const *const LunarlightSecret,
-    /// How many handles there are.
-    pub len: usize,
+handle!(LunarlightSecret(Secret));
+
+/// Secrets the library answered, in their order: what a redactor takes
+/// out of a text, or a value's spellings. The host takes each as a handle
+/// of its own with [`lunarlight_secret_list_secret`], and frees the list.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+pub struct LunarlightSecretList(pub(crate) Vec<Secret>, Broken);
+
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+handle!(LunarlightSecretList(Vec<Secret>));
+
+/// Hands `answer` over: its JSON where `out` points, and the secrets it
+/// names by their places as a list where `secrets` points, each of which
+/// `boundary!` found a place at. The host takes each secret as a handle of its own with
+/// [`lunarlight_secret_list_secret`], and frees the list.
+#[cfg(any(feature = "session", feature = "token"))]
+pub(crate) fn made(
+    out: &mut MaybeUninit<LunarlightBuffer>,
+    secrets: &mut MaybeUninit<Option<Box<LunarlightSecretList>>>,
+    answer: secret::Answer,
+) -> LunarlightStatus {
+    let (json, held) = answer.into_parts();
+    let _done = handed(secrets, LunarlightSecretList::of(held));
+    answered(out, json)
 }
 
 /// The secret whose value is the `value_len` bytes at `value`, named by the
@@ -58,34 +77,27 @@ pub unsafe extern "C" fn lunarlight_secret_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `value_len` bytes at `value`.
-        let value = unsafe { bytes(value, value_len) }?;
-        // SAFETY: the caller lends `name_len` bytes at `name`, or no name.
-        let name = unsafe { text_or_none(name, name_len) }?;
-        Ok(handed(out, LunarlightSecret(Secret::new(value, name))))
+    boundary!(failure, place[out], read[bytes(value, value_len), text_or_none(name, name_len)] => {
+        Ok(handed(out, LunarlightSecret::of(Secret::new(value, name))))
     })
 }
 
-/// The same secret, which expires `expires` milliseconds after the Unix
-/// epoch, handed as a handle of its own: `secret` is still the host's
-/// after. An invalid date's time, `NaN`, is the last instant there is. When
-/// it expires is no secret: values learned hold such a secret until it can
-/// no longer be valid.
+/// The same secret, which expires `milliseconds` after the Unix epoch, handed
+/// as a handle of its own: `secret` is still the host's after. When it
+/// expires is no secret: values learned hold such a secret until it can no
+/// longer be valid.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_with_expires(
+pub extern "C" fn lunarlight_secret_with_expires_ms(
     secret: Option<&LunarlightSecret>,
-    expires: f64,
+    milliseconds: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
+        let expires = Instant::of(milliseconds)?;
         Ok(handed(
             out,
-            LunarlightSecret(secret.0.clone().with_expires(expires)),
+            LunarlightSecret::of(secret.0.clone().with_expires(expires)),
         ))
     })
 }
@@ -112,13 +124,9 @@ pub unsafe extern "C" fn lunarlight_secret_bound_to(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
-        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
-        let hosts = unsafe { text(hosts, hosts_len) }?;
+    boundary!(failure, place[out], held[secret "the secret"], read[text(hosts, hosts_len)] => {
         let bound = secret.0.clone().bound_to_listed(hosts, plain)?;
-        Ok(handed(out, LunarlightSecret(bound)))
+        Ok(handed(out, LunarlightSecret::of(bound)))
     })
 }
 
@@ -130,9 +138,7 @@ pub extern "C" fn lunarlight_secret_name(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered_or_none(out, secret.0.name()))
     })
 }
@@ -147,9 +153,7 @@ pub extern "C" fn lunarlight_secret_bound(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered_or_none(out, secret.0.bound_written()))
     })
 }
@@ -163,9 +167,7 @@ pub extern "C" fn lunarlight_secret_expose(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered(out, secret.0.expose()))
     })
 }
@@ -178,9 +180,7 @@ pub extern "C" fn lunarlight_secret_redacted(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
+    boundary!(failure, place[out], held[secret "the secret"] => {
         Ok(answered(out, secret.0.redacted()))
     })
 }
@@ -195,10 +195,7 @@ pub extern "C" fn lunarlight_secret_same(
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let secret = held(secret, "the secret")?;
-        let other = held(other, "the other secret")?;
+    boundary!(failure, place[out], held[secret "the secret", other "the other secret"] => {
         Ok(told(out, secret.0.same(&other.0)))
     })
 }
@@ -222,10 +219,7 @@ pub unsafe extern "C" fn lunarlight_secret_hosts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `hosts_len` bytes at `hosts`.
-        let hosts = unsafe { text(hosts, hosts_len) }?;
+    boundary!(failure, place[out], read[text(hosts, hosts_len)] => {
         Ok(answered(out, secret::listed(hosts)?))
     })
 }
@@ -246,17 +240,59 @@ pub unsafe extern "C" fn lunarlight_secret_host(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `host_len` bytes at `host`.
-        let host = unsafe { text(host, host_len) }?;
+    boundary!(failure, place[out], read[text(host, host_len)] => {
         Ok(answered_or_none(out, secret::host(host)))
     })
 }
 
-/// Frees `secret`, writing 0 over its value. A null `secret` is nothing to
+/// Frees `_secret`, writing 0 over its value. A null `_secret` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_secret_free(secret: Option<Box<LunarlightSecret>>) {
-    drop(secret);
+pub extern "C" fn lunarlight_secret_free(_secret: Option<Box<LunarlightSecret>>) {}
+
+/// How many secrets the list holds.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_len(
+    list: Option<&LunarlightSecretList>,
+    out: Option<&mut MaybeUninit<usize>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out] => {
+        Ok(told(out, held(list, "the list")?.0.len()))
+    })
 }
+
+/// The secret the list holds at `place`, the first being 0, as a handle of
+/// the host's own, which it frees.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_secret(
+    list: Option<&LunarlightSecretList>,
+    place: usize,
+    out: Option<&mut MaybeUninit<Option<Box<LunarlightSecret>>>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    boundary!(failure, place[out], held[list "the list"] => {
+        let secret = list.0.get(place).ok_or_else(|| nowhere(place))?;
+        Ok(handed(out, LunarlightSecret::of(secret.clone())))
+    })
+}
+
+/// That a list holds no secret at `place`.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[cold]
+fn nowhere(place: usize) -> lunarlight_bridge::Failure {
+    lunarlight_bridge::Failure::new(
+        lunarlight_bridge::Failure::REQUEST,
+        format_args!("the list holds no secret at {place}"),
+    )
+}
+
+/// Frees `_list` and each secret it holds, writing 0 over each value. A
+/// null `_list` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
+#[cfg(any(feature = "redact", feature = "session", feature = "token"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_secret_list_free(_list: Option<Box<LunarlightSecretList>>) {}

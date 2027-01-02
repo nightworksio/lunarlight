@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/an-empty-sequence-is-brackets",
+  "input": {
+    "text": "a: 1 # c\n",
+    "path": [
+      "a"
+    ],
+    "value": []
+  },
+  "expect": {
+    "ok": "a: [] # c\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-apostrophe-before-two-and-a-key-with-none",
+  "input": {
+    "text": "''password='key: ''$'=>"
+  },
+  "expect": {
+    "ok": {
+      "text": "''password='[REDACTED]'[REDACTED]>",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

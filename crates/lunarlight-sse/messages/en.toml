@@ -4,32 +4,32 @@
 [stream.line_too_long]
 note = "The stream is one of events a server sends, in lines."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{the stream has a line longer than 1 byte}}
-* {{the stream has a line longer than {$limit} bytes}}
+* {{the stream has a line longer than {$most} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [stream.event_too_large]
 note = "The stream is one of events a server sends."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{the stream has an event larger than 1 byte}}
-* {{the stream has an event larger than {$limit} bytes}}
+* {{the stream has an event larger than {$most} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [stream.held_too_much]
 note = "The stream is one of events a server sends, and what is held of it is what waits for the end of an event."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
+.input {$most :integer useGrouping=never}
+.match $most
 1 {{the stream asks to hold more than 1 byte}}
-* {{the stream asks to hold more than {$limit} bytes}}
+* {{the stream asks to hold more than {$most} bytes}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 # Why an event is not written into a stream, or a stream not taken up again.
 

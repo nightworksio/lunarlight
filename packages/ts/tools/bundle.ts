@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { build } from 'esbuild';
 
-import { byUnits } from '../bytes/src/index.ts';
+import { byUnits } from '../shared/src/index.ts';
 import { repository } from './repository.ts';
 
 const [bundle, given, written, version] = process.argv.slice(2);
@@ -43,8 +43,16 @@ if (within[0] === undefined || within[0] === '..' || within[0] === '') {
 }
 const source = join(repository, 'bindings/wasm', bundle);
 const packages = join(repository, 'packages/ts');
-/** The packages, by their name after `@nightworksio/lunarlight-`, read from their source. */
-const PACKAGE = /^@nightworksio\/lunarlight-([a-z0-9-]+)$/;
+/**
+ * The packages, by their name after `@nightworksio/lunarlight-`, read from their source, and an
+ * entry of one below its name, such as openid's `/token`, from the source of that entry.
+ */
+const PACKAGE = /^@nightworksio\/lunarlight-([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/;
+
+/** The source of the package `name`, or of its entry `entry`, as {@link PACKAGE} reads them. */
+function sourceOf(name: string, entry: string | undefined): string {
+    return join(packages, name, 'src', `${entry ?? 'index'}.ts`);
+}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -76,9 +84,10 @@ await build({
         {
             name: 'packages',
             setup(bundler) {
-                bundler.onResolve({ filter: PACKAGE }, ({ path }) => ({
-                    path: join(packages, path.replace(PACKAGE, '$1'), 'src/index.ts'),
-                }));
+                bundler.onResolve({ filter: PACKAGE }, ({ path }) => {
+                    const [, name = '', entry] = PACKAGE.exec(path) ?? [];
+                    return { path: sourceOf(name, entry) };
+                });
             },
         },
     ],
@@ -102,7 +111,10 @@ writeFileSync(
             rootDir: repository,
             outDir: types,
             typeRoots: [join(packages, 'node_modules/@types')],
-            paths: { '@nightworksio/lunarlight-*': [join(packages, '*/src/index.ts')] },
+            paths: {
+                '@nightworksio/lunarlight-openid/token': [sourceOf('openid', 'token')],
+                '@nightworksio/lunarlight-*': [sourceOf('*', undefined)],
+            },
         },
         include: [],
         files: ['node.ts', 'workers.ts', 'wasm.d.ts'].map((file) => join(staged, file)),
@@ -121,9 +133,11 @@ rmSync(stage, { recursive: true, force: true });
 for (const file of walk(types)) {
     // In either quote: an entry is written as its formatter leaves it.
     const text = readFileSync(file, 'utf8').replace(
-        /(from |import\()["']@nightworksio\/lunarlight-([a-z0-9-]+)["']/g,
-        (_, before: string, name: string) =>
-            `${before}'${local(dirname(file), join(types, 'packages/ts', name, 'src/index.ts'))}'`,
+        /(from |import\()["']@nightworksio\/lunarlight-([a-z0-9-]+)(?:\/([a-z0-9-]+))?["']/g,
+        (_, before: string, name: string, entry = 'index') => {
+            const named = join(types, 'packages/ts', name, 'src', `${entry}.ts`);
+            return `${before}'${local(dirname(file), named)}'`;
+        },
     );
     writeFileSync(file, text);
 }

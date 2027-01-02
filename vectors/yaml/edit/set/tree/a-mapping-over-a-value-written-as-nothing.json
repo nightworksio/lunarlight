@@ -1,0 +1,25 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/a-mapping-over-a-value-written-as-nothing",
+  "input": {
+    "text": "a:\nb: 2\n",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ],
+        [
+          "l",
+          null
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a:\n  k: 1\n  l: null\nb: 2\n"
+  }
+}

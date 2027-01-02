@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "known/escaped-as-a-form-writes-it",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "value": "correct horse"
+        }
+      ]
+    },
+    "text": "q=correct+horse&r=correct%20horse&s=correct horse"
+  },
+  "expect": {
+    "ok": {
+      "text": "q=[REDACTED]&r=[REDACTED]&s=[REDACTED]",
+      "report": {
+        "known": 3
+      }
+    }
+  }
+}

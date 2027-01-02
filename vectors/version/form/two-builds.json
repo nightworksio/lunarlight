@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "form/two-builds",
+  "input": {
+    "form": "{version}-r{build}-ls{build}",
+    "versions": ["4.1.5-r0-ls377", "4.1.5-r0-ls378", "4.1.5-r1-ls1", "4.1.6-r0-ls1", "4.1.5-r0"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "earlier", "untellable"],
+        ["later", "same", "earlier", "earlier", "untellable"],
+        ["later", "later", "same", "earlier", "untellable"],
+        ["later", "later", "later", "same", "later"],
+        ["untellable", "untellable", "untellable", "earlier", "same"]
+      ],
+      "steps": [
+        ["same", "build", "build", "patch", "build"],
+        ["build", "same", "build", "patch", "build"],
+        ["build", "build", "same", "patch", "build"],
+        ["patch", "patch", "patch", "same", "patch"],
+        ["build", "build", "build", "patch", "same"]
+      ]
+    }
+  }
+}

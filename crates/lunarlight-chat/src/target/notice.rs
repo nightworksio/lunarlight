@@ -1,12 +1,17 @@
 //! The targets that take a notice and thread none: an ntfy topic, a Gotify
-//! server, an Apprise API and a plain webhook, with what each notice is
-//! given beside its words.
+//! server, an Apprise API, by a key or at an address, and a plain webhook,
+//! with what each notice is given beside its words.
 
+use lunarlight_http::Plain;
+use lunarlight_markdown::chat::Profile;
 use lunarlight_secret::Secret;
 
-use super::{Access, MOST_NTFY_TOPIC_BYTES, Target, Way, base, carried};
+use super::{Access, MOST_NTFY_TOPIC_BYTES, Notices, Target, Way, base_over, carried};
 use crate::error::{Error, Kind};
-use crate::vendor::{MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_NTFY_TAGS_BYTES, Vendor};
+use crate::vendor::{
+    MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_APPRISE_URLS, MOST_APPRISE_URLS_BYTES,
+    MOST_NTFY_TAGS_BYTES, Vendor,
+};
 
 /// What a notice through an Apprise API tells of, which each service it is
 /// passed on to shows its own way, as a colour or an icon
@@ -59,27 +64,81 @@ impl Target {
         topic: Secret<String>,
         token: Option<Secret<String>>,
     ) -> Result<Self, Error> {
-        let base = base(server, Vendor::Ntfy)?;
+        Self::ntfy_over(server, topic, token, Plain::Loopback)
+    }
+
+    /// The same, on a server that may be reached over plain `http` on any
+    /// host, such as `http://ntfy.lan:2586`: for one the caller runs on a
+    /// network that serves no TLS. [`ntfy`](Self::ntfy) takes plain `http`
+    /// to this machine alone.
+    ///
+    /// **Whoever is on that network reads what is sent**: the token, or the
+    /// name and password, with which they may publish and read as the caller
+    /// does, the topic's name, and every notice, and may change a notice on
+    /// its way. Nothing else is looser: what a URL may be and what a
+    /// credential may hold are as they are over `https`, and a secret bound
+    /// to hosts goes out in the clear only where its binding says so
+    /// (`Bound::over_plain`).
+    ///
+    /// It says how the server is reached, and not that it may be: what sends
+    /// the request decides that. `lunarlight-egress`'s standard policy
+    /// reaches the internet alone, and refuses a private address whatever
+    /// the scheme. A caller that means one gives what sends to it a policy of
+    /// its own, `Policy::STANDARD.outward(Outward::InternalAllowed)` held
+    /// with `only` to that server's host, and keeps the standard one for
+    /// every URL somebody else chose; a host of one label, as `ntfy` is, is
+    /// named by `one_label` instead.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Kind, Target};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let topic = || Secret::new("alerts".to_owned());
+    /// let at = "http://ntfy.lan:2586";
+    /// assert_eq!(Target::ntfy(at, topic(), None).unwrap_err().reason(), Kind::BadUrl);
+    /// assert!(Target::ntfy_allowing_http(at, topic(), None).is_ok());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`ntfy`](Self::ntfy), but for plain `http`.
+    pub fn ntfy_allowing_http(
+        server: &str,
+        topic: Secret<String>,
+        token: Option<Secret<String>>,
+    ) -> Result<Self, Error> {
+        Self::ntfy_over(server, topic, token, Plain::Allowed)
+    }
+
+    fn ntfy_over(
+        server: &str,
+        topic: Secret<String>,
+        token: Option<Secret<String>>,
+        http: Plain,
+    ) -> Result<Self, Error> {
+        let base = base_over(server, Vendor::Ntfy, http)?;
         if !named(topic.expose(), MOST_NTFY_TOPIC_BYTES) {
             return Err(Error::of(Kind::BadPlace, Vendor::Ntfy));
         }
         let access = token
             .map(|token| carried(token, Vendor::Ntfy).map(Access::Token))
             .transpose()?;
-        Ok(Self::reached(
-            Vendor::Ntfy,
-            Way::Topic {
-                base,
-                topic,
-                access,
-            },
-        ))
+        let way = Way::Topic {
+            base,
+            topic,
+            access,
+        };
+        Ok(Self {
+            http,
+            ..Self::reached(Vendor::Ntfy, way)
+        })
     }
 
     /// The Gotify server at `server`, posted to as the application whose
     /// token is `token`, through its `/message`
     /// (<https://gotify.net/docs/pushmsg>). A message after the first is a
-    /// notice of its own after it.
+    /// notice of its own after it. It reads its notices back once it is
+    /// [`reading_with`](Self::reading_with) a client's token.
     ///
     /// # Errors
     ///
@@ -87,9 +146,73 @@ impl Target {
     /// [`matrix`](Self::matrix) refuses one; [`Kind::BadToken`] as
     /// [`slack`](Self::slack).
     pub fn gotify(server: &str, token: Secret<String>) -> Result<Self, Error> {
-        let base = base(server, Vendor::Gotify)?;
+        Self::gotify_over(server, token, Plain::Loopback)
+    }
+
+    /// The same, at a server that may be reached over plain `http` on any
+    /// host, as [`ntfy_allowing_http`](Self::ntfy_allowing_http) says, which
+    /// says too how a private address is let through. Whoever is on the way
+    /// reads the application's token, with which they may post as it, every
+    /// notice, and the client's token where it is
+    /// [`reading_with`](Self::reading_with) one, which reads and deletes
+    /// every notice of its user.
+    ///
+    /// # Errors
+    ///
+    /// As [`gotify`](Self::gotify), but for plain `http`.
+    pub fn gotify_allowing_http(server: &str, token: Secret<String>) -> Result<Self, Error> {
+        Self::gotify_over(server, token, Plain::Allowed)
+    }
+
+    fn gotify_over(server: &str, token: Secret<String>, http: Plain) -> Result<Self, Error> {
+        let base = base_over(server, Vendor::Gotify, http)?;
         let token = carried(token, Vendor::Gotify)?;
-        Ok(Self::reached(Vendor::Gotify, Way::Server { base, token }))
+        Ok(Self {
+            http,
+            ..Self::reached(Vendor::Gotify, Way::Server { base, token })
+        })
+    }
+
+    /// The same Gotify server, each notice in plain text, each link's target
+    /// spelled out, as an ntfy notice is written, and said to be
+    /// `text/plain` (<https://gotify.net/docs/msgextras>, `client::display`).
+    ///
+    /// Otherwise a notice is Markdown, which Gotify's web page and its
+    /// Android app show. What a stranger wrote is inert in it either way; in
+    /// plain text no client reads it as markup at all, as Gotify advises for
+    /// a text from outside, and one that shows no Markdown shows no marks.
+    /// A profile of the caller's ([`cut_with`](Self::cut_with)) then starts
+    /// from [`Vendor::Ntfy`]'s, and is held to it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but a Gotify server.
+    pub fn plain_text(self) -> Result<Self, Error> {
+        if self.vendor != Vendor::Gotify {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        Ok(Self {
+            notices: Notices::Plain,
+            ..self
+        })
+    }
+
+    /// Whether a Gotify server's notices are in
+    /// [plain text](Self::plain_text).
+    #[must_use]
+    pub const fn is_plain_text(&self) -> bool {
+        matches!(self.notices, Notices::Plain)
+    }
+
+    /// The profile a post to it is written with, and a caller's is held to:
+    /// its vendor's own, and ntfy's, which is plain text, for a Gotify
+    /// notice in plain text.
+    pub(crate) const fn own_profile(&self) -> Profile<'static> {
+        if self.is_plain_text() {
+            Vendor::Ntfy.profile()
+        } else {
+            self.vendor.profile()
+        }
     }
 
     /// The same target, each notice of the priority `level`: on ntfy 1, the
@@ -136,18 +259,134 @@ impl Target {
     /// is not 1 to [`MOST_APPRISE_KEY_BYTES`] ASCII letters, digits, `-`
     /// and `_`.
     pub fn apprise(server: &str, key: Secret<String>) -> Result<Self, Error> {
-        let base = base(server, Vendor::Apprise)?;
+        Self::apprise_over(server, key, Plain::Loopback)
+    }
+
+    /// The same, at a server that may be reached over plain `http` on any
+    /// host, as [`ntfy_allowing_http`](Self::ntfy_allowing_http) says, which
+    /// says too how a private address is let through. Whoever is on the way
+    /// reads the key and the login, with which they may notify as the caller
+    /// does, and every notice.
+    ///
+    /// # Errors
+    ///
+    /// As [`apprise`](Self::apprise), but for plain `http`.
+    pub fn apprise_allowing_http(server: &str, key: Secret<String>) -> Result<Self, Error> {
+        Self::apprise_over(server, key, Plain::Allowed)
+    }
+
+    fn apprise_over(server: &str, key: Secret<String>, http: Plain) -> Result<Self, Error> {
+        let base = base_over(server, Vendor::Apprise, http)?;
         if !named(key.expose(), MOST_APPRISE_KEY_BYTES) {
             return Err(Error::of(Kind::BadPlace, Vendor::Apprise));
         }
-        Ok(Self::reached(
-            Vendor::Apprise,
-            Way::Topic {
-                base,
-                topic: key,
-                access: None,
-            },
-        ))
+        let way = Way::Topic {
+            base,
+            topic: key,
+            access: None,
+        };
+        Ok(Self {
+            http,
+            ..Self::reached(Vendor::Apprise, way)
+        })
+    }
+
+    /// The Apprise API at `url`, posted to as it is given: its stateless
+    /// `/notify`, which keeps no configuration and has no key, or the path a
+    /// proxy gives it (<https://github.com/caronc/apprise-api#stateless-solution>).
+    /// It notifies the services it is given [`to_services`](Self::to_services),
+    /// or those the server names itself, and a server that asks for a login
+    /// is given one by [`logged_in`](Self::logged_in).
+    ///
+    /// Each notice is the `title` of the first, the `body`, the `type` where
+    /// it has a [`tone`](Self::tone), which the server takes as `info`
+    /// where it has none, and no `format`: Apprise then passes the text on
+    /// untouched, unless the server's `APPRISE_DEFAULT_FORMAT` names one.
+    /// So the post's text, its link and its footer go out as they stand,
+    /// whatever marks are in them.
+    ///
+    /// Nothing is escaped, so a text a stranger wrote is read by each
+    /// service as its own markup: it may mention people, or show a link
+    /// under another name. [`apprise`](Self::apprise) writes one inert.
+    ///
+    /// The URL may hold a key, so it is a secret, and a request shows its
+    /// origin alone. Each answer is read as [`apprise`](Self::apprise)'s is:
+    /// a `204`, which a server up to version 1.2 gives where it has no
+    /// service to notify, says nobody was told.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Post, Target, Tone};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let url = Secret::new("https://apprise.example/notify".to_owned());
+    /// let service = Secret::new("slack://a/b/c".to_owned());
+    /// let target = Target::apprise_at(url)?
+    ///     .to_services(&[service])?
+    ///     .tone(Tone::Warning)?;
+    /// let thread = target.cut(&Post::new("Disk", "**91%** of /var_log")?)?;
+    /// let request = target.request(&thread, 0, &[])?;
+    /// assert_eq!(
+    ///     request.body,
+    ///     br#"{"title":"Disk","body":"**91%** of /var_log","type":"warning","urls":["slack://a/b/c"]}"#
+    /// );
+    /// assert!(!format!("{target:?}{request:?}").contains("slack://"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`slack_webhook`](Self::slack_webhook).
+    pub fn apprise_at(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook(Vendor::Apprise, url)
+    }
+
+    /// The same, at a URL that may be plain `http` to any host, as
+    /// [`ntfy_allowing_http`](Self::ntfy_allowing_http) says, which says too
+    /// how a private address is let through. Whoever is on the way reads the
+    /// URL's path, the login, every notice, and the URL of each service it
+    /// is given [`to_services`](Self::to_services), which is that service's
+    /// credential.
+    ///
+    /// # Errors
+    ///
+    /// As [`apprise_at`](Self::apprise_at), but for plain `http`.
+    pub fn apprise_at_allowing_http(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook_over(Vendor::Apprise, url, Plain::Allowed)
+    }
+
+    /// The same Apprise API, each notice naming `urls` as the services it is
+    /// passed on to, in place of those it had; with none, the server
+    /// notifies those its own `APPRISE_STATELESS_URLS` names
+    /// (<https://github.com/caronc/apprise-api#stateless-solution>). A
+    /// service's URL holds its credential, so no `Debug` shows one, and the
+    /// body that carries them is sealed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for any target but an Apprise API
+    /// [at an address](Self::apprise_at): a kept configuration names its
+    /// own; [`Kind::BadPlace`] where a URL is empty or holds white space or
+    /// a control character, which would end it, where there are more than
+    /// [`MOST_APPRISE_URLS`], or they are longer together than
+    /// [`MOST_APPRISE_URLS_BYTES`].
+    pub fn to_services(self, urls: &[Secret<String>]) -> Result<Self, Error> {
+        if !self.verbatim() {
+            return Err(Error::of(Kind::Unsupported, self.vendor));
+        }
+        let mut each = urls.iter().map(Secret::expose);
+        let size = each.clone().map(String::len).fold(0, usize::saturating_add);
+        let taken = urls.len() <= MOST_APPRISE_URLS
+            && size <= MOST_APPRISE_URLS_BYTES
+            && each.all(|url| {
+                !url.is_empty() && !url.contains(|at: char| at.is_whitespace() || at.is_control())
+            });
+        if !taken {
+            return Err(Error::of(Kind::BadPlace, self.vendor));
+        }
+        Ok(Self {
+            services: urls.to_vec(),
+            ..self
+        })
     }
 
     /// Whatever takes a `POST` of JSON at `url`, such as an automation of
@@ -162,7 +401,22 @@ impl Target {
     /// [`limits`](Self::limits) set one, and each message after the first
     /// has a `text` alone. Any `2xx` says it was taken.
     ///
-    /// Nothing signs what is sent: whoever holds the URL can post there.
+    /// A receiver that asks for a body of another shape is sent one the
+    /// caller writes, a [`Payload`](crate::Payload), by
+    /// [`request_json`](Self::request_json).
+    ///
+    /// A receiver that asks for a credential beside its URL is given a
+    /// bearer's token by [`signed`](Self::signed), or a login by
+    /// [`logged_in`](Self::logged_in). It is a secret in the request's
+    /// `Authorization`, which goes over `https`, or plain `http` to this
+    /// machine alone, as the URL may, unless the caller allows it elsewhere
+    /// ([`json_webhook_allowing_http`](Self::json_webhook_allowing_http)). A redirect is an answer that refuses,
+    /// [`Kind::Refused`]: `lunarlight-egress` follows none from a `POST`,
+    /// whatever its policy, so neither the credential nor the body goes
+    /// where one leads, and a client that follows one by itself is not to.
+    ///
+    /// Nothing signs what is sent: whoever holds the URL, and the
+    /// credential where it asks for one, can post there.
     /// Events a receiver has to verify are `lunarlight-webhook-sender`'s.
     ///
     /// # Errors
@@ -170,6 +424,19 @@ impl Target {
     /// As [`slack_webhook`](Self::slack_webhook).
     pub fn json_webhook(url: Secret<String>) -> Result<Self, Error> {
         Self::webhook(Vendor::Webhook, url)
+    }
+
+    /// The same, at a URL that may be plain `http` to any host, as
+    /// [`ntfy_allowing_http`](Self::ntfy_allowing_http) says, which says too
+    /// how a private address is let through. Whoever is on the way reads the
+    /// URL, the token or the login beside it, with which they may post there,
+    /// and every body, a [`Payload`](crate::Payload)'s too.
+    ///
+    /// # Errors
+    ///
+    /// As [`json_webhook`](Self::json_webhook), but for plain `http`.
+    pub fn json_webhook_allowing_http(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook_over(Vendor::Webhook, url, Plain::Allowed)
     }
 
     /// The same target, each notice with `tags`, in place of those it had.
@@ -213,7 +480,8 @@ impl Target {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for any target but an Apprise API.
+    /// [`Kind::Unsupported`] for any target but an Apprise API, by a key or
+    /// at an address.
     pub fn tone(self, tone: Tone) -> Result<Self, Error> {
         if self.vendor != Vendor::Apprise {
             return Err(Error::of(Kind::Unsupported, self.vendor));

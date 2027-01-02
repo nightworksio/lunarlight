@@ -385,6 +385,176 @@ fn an_untagged_union_is_compared_option_by_option() {
     );
 }
 
+/// An object of the one member `key`, as a union's option.
+fn keyed(key: &str, schema: &str) -> String {
+    format!(r#"{{"properties": {{"{key}": {schema}}}, "required": ["{key}"]}}"#)
+}
+
+fn union(options: &[&str]) -> String {
+    format!(r#"{{"oneOf": [{}]}}"#, options.join(", "))
+}
+
+#[test]
+fn an_untagged_union_of_options_with_keys_is_compared_by_them() {
+    let string = r#"{"type": "string"}"#;
+    let (a, b) = (keyed("a", string), keyed("b", string));
+    let c = keyed("c", r#"{"type": "integer"}"#);
+    let before = union(&[&a, &b]);
+    assert_eq!(
+        changes(&before, &union(&[&c, &b, &a])),
+        [one("#|c", "added", false, false)]
+    );
+    assert_eq!(
+        changes(&before, &union(&[&b, &c])),
+        [
+            one("#|a", "removed", true, true),
+            one("#|c", "added", false, false),
+        ]
+    );
+    // As many options, in another order, are compared by their keys too.
+    let retyped = keyed("a", r#"{"type": "integer"}"#);
+    assert_eq!(
+        changes(&before, &union(&[&b, &retyped])),
+        [one("#|a.a", "retyped", true, true)]
+    );
+    // A closed object has its key as an open one has.
+    let closed = r#"{"properties": {"c": {}}, "required": ["c"], "additionalProperties": false}"#;
+    assert_eq!(
+        changes(&before, &union(&[&a, &b, closed])),
+        [one("#|c", "added", false, false)]
+    );
+}
+
+#[test]
+fn a_string_an_option_is_is_a_key_of_it() {
+    let a = keyed("a", "{}");
+    let words = |words: &str| format!(r#"{{"enum": [{words}]}}"#);
+    let before = union(&[&words(r#""x", "y""#), &a]);
+    assert_eq!(
+        changes(&before, &union(&[&a, &words(r#""y""#), &words(r#""z""#)])),
+        [
+            one(r#"# = "x""#, "value_removed", true, true),
+            one(r#"# = "z""#, "value_added", false, false),
+        ]
+    );
+}
+
+#[test]
+fn a_union_of_one_option_may_gain_another() {
+    let a = keyed("a", "{}");
+    let b = keyed("b", "{}");
+    let words = r#"{"enum": ["x"]}"#;
+    for (before, after, change) in [
+        (&a, union(&[&a, &b]), one("#|b", "added", false, false)),
+        (
+            &union(&[&a, &b]),
+            a.clone(),
+            one("#|b", "removed", true, true),
+        ),
+        (
+            &words.to_owned(),
+            union(&[words, &a]),
+            one("#|a", "added", false, false),
+        ),
+        (
+            &union(&[words, &a]),
+            words.to_owned(),
+            one("#|a", "removed", true, true),
+        ),
+    ] {
+        assert_eq!(changes(before, &after), [change], "{before} {after}");
+    }
+    // One is no union of either.
+    for (before, after) in [(a.as_str(), words), (words, a.as_str())] {
+        assert_eq!(changes(before, after), [one("#", "retyped", true, true)]);
+    }
+    let named = |schema: &str| format!(r##"{{"$defs": {{"A": {schema}}}, "$ref": "#/$defs/A"}}"##);
+    assert_eq!(
+        changes(&named(&a), &named(&union(&[&a, &b]))),
+        [one("A|b", "added", false, false)]
+    );
+    assert_eq!(
+        changes(&named(words), &named(&union(&[words, &a]))),
+        [one("A|a", "added", false, false)]
+    );
+}
+
+#[test]
+fn a_named_option_has_the_key_of_its_type_and_is_compared_by_its_name() {
+    let schema = |x: &str, options: &str| {
+        format!(
+            r##"{{"$defs": {{
+                "A": {{"properties": {{"a": {{"type": "{x}"}}}}, "required": ["a"]}},
+                "B": {{"$ref": "#/$defs/A"}},
+                "W": {{"enum": ["{x}", "w"]}}
+            }}, "oneOf": [{options}]}}"##
+        )
+    };
+    let (a, w) = (r##"{"$ref": "#/$defs/A"}"##, r##"{"$ref": "#/$defs/W"}"##);
+    let c = keyed("c", "{}");
+    // What A and W hold is said of them, and not of the union again.
+    assert_eq!(
+        changes(
+            &schema("string", &format!("{a}, {w}")),
+            &schema("integer", &format!("{w}, {c}, {a}"))
+        ),
+        [
+            one("A.a", "retyped", true, true),
+            one(r#"W = "string""#, "value_removed", true, true),
+            one(r#"W = "integer""#, "value_added", false, false),
+            one("#|c", "added", false, false),
+        ]
+    );
+    // An option that names another type is retyped, whatever both hold.
+    let b = r##"{"$ref": "#/$defs/B"}"##;
+    assert_eq!(
+        changes(
+            &schema("string", &format!("{a}, {w}")),
+            &schema("string", &format!("{b}, {w}"))
+        ),
+        [one("#|a", "retyped", true, true)]
+    );
+}
+
+#[test]
+fn a_union_with_an_option_that_has_no_key_of_its_own_is_compared_by_place() {
+    let a = keyed("a", r#"{"type": "string"}"#);
+    for option in [
+        // No object, and no closed set of strings.
+        r#"{"type": "string"}"#,
+        r#"{"enum": [1]}"#,
+        r#"{"additionalProperties": {"type": "string"}}"#,
+        // No one member that is always there.
+        r#"{"properties": {"b": {}}}"#,
+        r#"{"properties": {"b": {}, "c": {}}, "required": ["b", "c"]}"#,
+        r#"{"properties": {"b": {}}, "required": ["b"], "additionalProperties": {"type": "string"}}"#,
+        // The key of the other option.
+        r#"{"properties": {"a": {"type": "boolean"}}, "required": ["a"]}"#,
+        r#"{"enum": ["a"]}"#,
+    ] {
+        let (two, three) = (
+            union(&[&a, option]),
+            union(&[&a, option, r#"{"enum": ["x"]}"#]),
+        );
+        for (before, after) in [(&two, &three), (&three, &two), (&a, &two), (&two, &a)] {
+            assert_eq!(
+                changes(before, after),
+                [one("#", "retyped", true, true)],
+                "{before} {after}"
+            );
+        }
+    }
+    // A tagged union is told apart by its tag, which is no option's key.
+    let tagged = r#"{"oneOf": [
+        {"properties": {"kind": {"const": "a"}}, "required": ["kind"]},
+        {"properties": {"kind": {"const": "b"}}, "required": ["kind"]}
+    ]}"#;
+    let keys = union(&[&a, &keyed("b", "{}")]);
+    for (before, after) in [(tagged, keys.as_str()), (&keys, tagged)] {
+        assert_eq!(changes(before, after), [one("#", "retyped", true, true)]);
+    }
+}
+
 #[test]
 fn maps_and_tuples_are_compared_by_what_they_hold() {
     assert_eq!(
@@ -484,4 +654,103 @@ fn each_kind_of_change_has_its_name() {
     let unread = Constant::Number("-".to_owned());
     assert!(same(&unread, &unread.clone()));
     assert!(!same(&unread, &Constant::Number("1".to_owned())));
+}
+
+/// A model of `schema`, whose secrets `x-secret` marks.
+fn marked(schema: &str) -> Model {
+    crate::Schema::read_marking("", &[("", schema)], crate::Limits::new(), "x-secret")
+        .unwrap()
+        .model()
+        .unwrap()
+}
+
+#[test]
+fn who_may_see_a_value_is_no_change_of_what_it_is() {
+    let of = |mark: &str| {
+        marked(&format!(
+            r#"{{"$defs": {{
+                "Token": {{"type": "string"{mark}}},
+                "Login": {{"type": "object", "properties": {{"user": {{"type": "string"}}}}{mark}}},
+                "App": {{"type": "object", "properties": {{
+                    "keys": {{"type": "array", "items": {{"type": "string"{mark}}}}},
+                    "kind": {{"type": ["string", "null"]{mark}}}
+                }}, "additionalProperties": {{"type": "integer"{mark}}}}}
+            }}}}"#
+        ))
+    };
+    let (plain, secret) = (of(""), of(r#", "x-secret": true"#));
+    assert_eq!(compare(&plain, &secret), []);
+    assert_eq!(compare(&secret, &plain), []);
+}
+
+#[test]
+fn members_of_any_value_are_the_same_whether_or_not_each_is_a_secret() {
+    let of = |mark: &str, rest: &str| {
+        marked(&format!(
+            r#"{{"oneOf": [{{"type": "object", "properties": {{"kind": {{"const": "a"}}}}, "required": ["kind"]{mark}{rest}}}]}}"#
+        ))
+    };
+    let mark = r#", "x-secret": true"#;
+    let (open, secret) = (of("", ""), of(mark, ""));
+    assert_ne!(open, secret);
+    assert_eq!(compare(&open, &secret), []);
+    assert_eq!(compare(&secret, &open), []);
+    // One of a type is not any, marked or not.
+    let typed = of(mark, r#", "additionalProperties": {"type": "string"}"#);
+    assert_ne!(compare(&open, &typed), []);
+    assert_ne!(compare(&typed, &open), []);
+    let plain = of("", r#", "additionalProperties": {"type": "string"}"#);
+    assert_ne!(compare(&open, &plain), []);
+}
+
+#[test]
+fn an_option_marked_a_secret_keeps_the_key_it_is_told_apart_by() {
+    let option = |key: &str, mark: &str| {
+        format!(r#"{{"properties": {{"{key}": {{}}}}, "required": ["{key}"]{mark}}}"#)
+    };
+    let union = |options: &[String]| marked(&format!(r#"{{"oneOf": [{}]}}"#, options.join(", ")));
+    let mark = r#", "x-secret": true"#;
+    let before = union(&[option("a", ""), option("b", "")]);
+    let after = union(&[option("c", mark), option("b", ""), option("a", mark)]);
+    let changes = compare(&before, &after);
+    let told = changes
+        .iter()
+        .map(|change| (change.at.as_str(), change.what.name()));
+    assert_eq!(told.collect::<Vec<_>>(), [("#|c", "added")]);
+}
+
+#[test]
+fn what_a_secret_is_changes_as_any_value_does() {
+    let of = |ty: &str| {
+        marked(&format!(
+            r#"{{"properties": {{"a": {{{ty}, "x-secret": true}}}}, "additionalProperties": {{"x-secret": true}}}}"#
+        ))
+    };
+    let told = |before: &str, after: &str| {
+        let changes = compare(&of(before), &of(after));
+        let told = changes.iter().map(|change| change.what.name());
+        told.collect::<Vec<_>>()
+    };
+    let (string, words) = (r#""type": "string""#, r#""enum": ["x"]"#);
+    assert_eq!(told(string, words), ["narrowed"]);
+    assert_eq!(told(words, string), ["widened"]);
+    // A field gone is held to what the other members may be, which is any.
+    let gone = marked(r#"{"properties": {"b": {}}, "additionalProperties": {"x-secret": true}}"#);
+    let changes = compare(&of(string), &gone);
+    assert_eq!(
+        changes.first().map(|change| change.breaks_writer),
+        Some(false)
+    );
+    // By the name of an alias of a set.
+    let named = |shape: &str| {
+        marked(&format!(
+            r#"{{"$defs": {{"Set": {{"enum": ["x"], "x-secret": true}}}}, "properties": {{"a": {shape}}}}}"#
+        ))
+    };
+    let changes = compare(
+        &named(r#"{"type": "string"}"#),
+        &named(r##"{"$ref": "#/$defs/Set"}"##),
+    );
+    let told: Vec<&str> = changes.iter().map(|change| change.what.name()).collect();
+    assert_eq!(told, ["narrowed"]);
 }

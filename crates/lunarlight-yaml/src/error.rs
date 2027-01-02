@@ -19,8 +19,11 @@ pub enum Kind {
     /// The text holds more than one document where one was asked for.
     Documents,
     /// A value or a key is written with a tag, such as `!!str`, `!!binary`
-    /// or `!custom`. No tag is read: a value is what the core schema says it
-    /// is, and a document that asks for another type is not guessed at.
+    /// or `!custom`, and refused unless [`Options::tags`](crate::Options::tags)
+    /// takes a scalar's: a value is what the core schema says it is, and a
+    /// document that asks for another type is not guessed at. A
+    /// [`Scalar::Tagged`](crate::Scalar::Tagged) is not written there either,
+    /// nor anywhere with a tag that YAML does not write one as.
     Tag,
     /// A mapping has a merge key, `<<` written plainly. Merging is a type of
     /// YAML 1.1 that the core schema of 1.2 does not have, and readers
@@ -44,25 +47,25 @@ pub enum Kind {
     /// The text is longer than the caller allows.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// Sequences and mappings nest deeper than the caller allows, each
     /// alias counted as the value it names.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The text holds more values than the caller allows, each alias
     /// counted as the value it names.
     TooMany {
         /// The most values the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// The values of the text say more than the caller allows a text to be
     /// long, each alias counted as the value it names.
     TooLong {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// A path to edit names a key or an index the text does not have, or a
     /// value written as nothing that a new one has no place after: a key
@@ -72,7 +75,8 @@ pub enum Kind {
     NoPath,
     /// A path to edit steps into a scalar, or names an item of a sequence
     /// by what is no index, or names what is no sequence where an item is
-    /// added or taken out.
+    /// added or taken out. A null is taken for an empty one where an item or
+    /// a key is added.
     Mismatch,
     /// A path to edit names a sequence or a mapping, where only a scalar is
     /// written over.
@@ -89,6 +93,12 @@ pub enum Kind {
     /// read as a line of the block above it, or is not its own and would go
     /// with it.
     Layout,
+    /// A key would be added that is written, its quotes among them, in more
+    /// than 1024 characters. A reader takes no longer one for a key on its
+    /// line, and would read the text as no YAML, which the caller's is: the
+    /// edit is refused before anything is written, where the key would be
+    /// added.
+    LongKey,
 }
 
 impl Kind {
@@ -116,6 +126,7 @@ impl Kind {
             Self::Shared => "shared",
             Self::Flow => "flow",
             Self::Layout => "layout",
+            Self::LongKey => "long_key",
         }
     }
 }
@@ -135,16 +146,17 @@ impl Kind {
             Self::DuplicateKey => messages::kind_duplicate_key(),
             Self::Alias => messages::kind_alias(),
             Self::Overflow => messages::kind_overflow(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
-            Self::TooMany { limit } => messages::kind_too_many(limit),
-            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most).into(),
+            Self::TooDeep { most } => messages::kind_too_deep(most),
+            Self::TooMany { most } => messages::kind_too_many(most),
+            Self::TooLong { most } => messages::kind_too_long(most),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::NotScalar => messages::kind_not_scalar(),
             Self::Shared => messages::kind_shared(),
             Self::Flow => messages::kind_flow(),
             Self::Layout => messages::kind_layout(),
+            Self::LongKey => messages::kind_long_key(),
         }
     }
 }

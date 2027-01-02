@@ -23,15 +23,15 @@ use lunarlight_crypto::vapid;
 use lunarlight_crypto_native::AwsLc;
 
 use super::drawn::drawing;
-use super::jws::at_once;
 use super::{KeyError, PrivateKey, PublicKey};
 use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
+use crate::polled::at_once;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::{Secret, SecretText};
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 use crate::time::instant;
 
 /// A VAPID key: a private key on P-256, and its public half as the
@@ -120,7 +120,7 @@ impl VapidKey {
 impl VapidKey {
     /// The key it holds.
     pub(crate) fn held(&self) -> Result<&vapid::VapidKey, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -161,7 +161,7 @@ impl Subject {
 impl Subject {
     /// The contact it holds.
     pub(crate) fn held(&self) -> Result<&vapid::Subject, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -239,7 +239,7 @@ impl VapidClaims {
 impl VapidClaims {
     /// The claims it holds.
     fn held(&self) -> Result<&vapid::Claims, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -336,6 +336,10 @@ pub enum VapidReason {
 /// A key, a contact or a claim that is not one a token is signed with:
 /// why. It names what is wrong and never the value, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\VapidError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -377,12 +381,11 @@ impl VapidError {
 }
 
 impl VapidError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: vapid::VapidError) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = VapidReason::try_from(error.kind()).ok().map(|reason| {
             Made::of(
                 Self {
@@ -392,7 +395,9 @@ impl VapidError {
                 &error,
             )
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

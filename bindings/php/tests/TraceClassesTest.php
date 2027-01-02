@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Native\Trace\Answer;
-use Lunarlight\Native\Trace\Endpoint;
-use Lunarlight\Native\Trace\Export;
-use Lunarlight\Native\Trace\ExportError;
-use Lunarlight\Native\Trace\Limits;
-use Lunarlight\Native\Trace\Logger;
-use Lunarlight\Native\Trace\Meter;
-use Lunarlight\Native\Trace\Scope;
-use Lunarlight\Native\Trace\SpanContext;
-use Lunarlight\Native\Trace\Tracer;
-use Lunarlight\Native\Trace\TraceState;
+use Closure;
+use Fiber;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Said;
 use Lunarlight\Tests\Support\Stopped;
 use Lunarlight\Tests\Support\Tables;
+use Lunarlight\Trace\Answer;
+use Lunarlight\Trace\Endpoint;
+use Lunarlight\Trace\Export;
+use Lunarlight\Trace\ExportError;
+use Lunarlight\Trace\Limits;
+use Lunarlight\Trace\Logger;
+use Lunarlight\Trace\Meter;
+use Lunarlight\Trace\Scope;
+use Lunarlight\Trace\SpanContext;
+use Lunarlight\Trace\Tracer;
+use Lunarlight\Trace\TraceState;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
@@ -107,8 +111,8 @@ final class TraceClassesTest extends TestCase
     /** PHP's own client sends the export, and may be led elsewhere by its answer. */
     public function testAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(): void
     {
-        $url = (new Secret(self::URL, 'COLLECTOR_URL'))->onlyTo(['collector.example']);
-        $key = (new Secret('Bearer ' . self::TOKEN, 'COLLECTOR_KEY'))->onlyTo(['collector.example', 'cdn.example']);
+        $url = new Secret(self::URL, 'COLLECTOR_URL')->onlyTo(['collector.example']);
+        $key = new Secret('Bearer ' . self::TOKEN, 'COLLECTOR_KEY')->onlyTo(['collector.example', 'cdn.example']);
         $tracer = new Tracer('notes', Endpoint::json($url)->withHeader('authorization', $key), new Redactor());
         $tracer->begin('work')?->end();
         $export = $tracer->take();
@@ -157,6 +161,8 @@ final class TraceClassesTest extends TestCase
         $span->setAll(['int' => 1, 'bool' => true, 'double' => 0.5, 'nan' => NAN, 'up' => INF, 'down' => -INF]);
         $span->set('texts', ['a', 'b']);
         $span->setAll(['ints' => [1], 'none' => [], 'flags' => [true, false], 'doubles' => [1, 0.5, NAN]]);
+        $flag = true;
+        $span->setAll(['referenced' => &$flag]);
         $span->status('ok');
         self::assertSame('0af7651916cd43dd8448eb211c80319c', $span->context()->traceId);
         $span->end($clock);
@@ -213,7 +219,7 @@ final class TraceClassesTest extends TestCase
         } catch (ExportError $failed) {
             self::assertSame(
                 ['unanswered', 2, true, null],
-                [$failed->kind, $failed->records, $failed->mayPass, $failed->status],
+                [$failed->reason, $failed->records, $failed->mayPass, $failed->status],
             );
         }
         try {
@@ -229,7 +235,7 @@ final class TraceClassesTest extends TestCase
             $logger->flush(static fn(Export $export): Answer => Answer::of(503));
             self::fail('a collector that refused is refused');
         } catch (ExportError $refused) {
-            self::assertSame(['refused', 503, true], [$refused->kind, $refused->status, $refused->mayPass]);
+            self::assertSame(['refused', 503, true], [$refused->reason, $refused->status, $refused->mayPass]);
             self::assertSame('trace.export.refused', $refused->said()['id'] ?? null);
             self::assertContains('trace.lost.logs', Said::ids($refused->said()));
         }
@@ -238,12 +244,42 @@ final class TraceClassesTest extends TestCase
             $logger->flush(static fn(Export $export): Answer => Answer::of(400));
             self::fail('a collector that refused what it was sent is refused');
         } catch (ExportError $refused) {
-            self::assertSame(['refused', 400, false], [$refused->kind, $refused->status, $refused->mayPass]);
+            self::assertSame(['refused', 400, false], [$refused->reason, $refused->status, $refused->mayPass]);
         }
         $this->expectException(TypeError::class);
         $logger->emit('info', 'y');
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         $logger->flush(static fn(Export $export): string => 'sent');
+    }
+
+    /** A sender that is let go of answers nothing, so what it was handed is in the count of what failed. */
+    public function testWhatASenderLetGoOfWasHandedIsCountedAsFailed(): void
+    {
+        $tracer = new Tracer(
+            'notes',
+            Endpoint::json(new Secret('https://collector.example/v1/traces')),
+            new Redactor(),
+        );
+        $tracer->begin('one')?->end();
+        $meter = new Meter('notes', new Redactor(), 'cumulative');
+        $meter->counter('requests')->add(1);
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/metrics'));
+        $send = static function (Export $export): Answer {
+            Fiber::suspend();
+
+            return Answer::of(200);
+        };
+        foreach ([
+            static fn(): int => $tracer->flush($send),
+            static fn(): int => $meter->flush($endpoint, $send),
+        ] as $flush) {
+            $fiber = new Fiber($flush);
+            $fiber->start();
+            unset($fiber);
+        }
+
+        self::assertSame([1, 0], [$tracer->counts()['failed'], $tracer->counts()['sent']]);
+        self::assertSame([1, 0], [$meter->counts()['failed'], $meter->counts()['sent']]);
     }
 
     public function testAMeterCountsMeasuresAndIsReadAsPrometheusDoes(): void
@@ -290,7 +326,7 @@ final class TraceClassesTest extends TestCase
 
     public function testALimitOfNoneIsTakenAndOneBelowNoneOrNoRecordsHeldIsRefused(): void
     {
-        $none = new Limits(attributes: 0, value: 0, wait_ms: 0, series: 0, bytes: 0);
+        $none = new Limits(attributes: 0, value: 0, waitMs: 0, series: 0, bytes: 0);
         self::assertSame(
             [0, 0, 0, 0, 0],
             [$none->attributes, $none->value, $none->waitMs, $none->series, $none->bytes],
@@ -298,7 +334,10 @@ final class TraceClassesTest extends TestCase
         $refusals = [
             static fn(): Limits => new Limits(records: 0),
             static fn(): Limits => new Limits(batch: 0),
+            static fn(): Limits => new Limits(records: -1),
             static fn(): Limits => new Limits(attributes: -1),
+            static fn(): Limits => new Limits(value: -1),
+            static fn(): Limits => new Limits(waitMs: -1),
             static fn(): Limits => new Limits(series: -1),
             static fn(): Limits => new Limits(bytes: -1),
         ];
@@ -308,6 +347,34 @@ final class TraceClassesTest extends TestCase
                 self::fail('a limit below none, or no records or batch held, is refused');
             } catch (ValueError) {
             }
+        }
+    }
+
+    public function testAnAnswerNoClientGivesIsRefusedAndAGrpcStatusIsSaid(): void
+    {
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $tracer->begin('work')?->end();
+        $export = $tracer->take();
+        self::assertNotNull($export);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $lost = Answer::unanswered('lost');
+        foreach ([Answer::of(65536), Answer::of(-1), $lost] as $answer) {
+            try {
+                $tracer->settle($export, $answer);
+                self::fail('an answer no client gives is refused');
+            } catch (ValueError) {
+            }
+        }
+        $meter = new Meter('notes', new Redactor(), 'delta');
+        $meter->counter('requests')->add(1);
+        $endpoint = Endpoint::grpc(new Secret('https://collector.example:4317'), 'metrics');
+        $unavailable = static fn(Export $export): Answer => Answer::of(200, ['grpc-status' => '14']);
+        try {
+            $meter->flush($endpoint, $unavailable);
+            self::fail('a gRPC status other than OK is refused');
+        } catch (ExportError $failed) {
+            self::assertSame(['failed', 14], [$failed->kind(), $failed->status]);
         }
     }
 
@@ -328,6 +395,92 @@ final class TraceClassesTest extends TestCase
         $this->expectException(ValueError::class);
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         new Meter('notes', new Redactor(), 'weekly');
+    }
+
+    /** @return array<string, array{string, Closure(): mixed}> */
+    public static function unnamed(): array
+    {
+        $collector = static fn(): Secret => new Secret('https://collector.example/v1/traces');
+
+        return [
+            'a signal' => [
+                'the signal is none of traces, metrics and logs',
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): mixed => Endpoint::grpc(new Secret('https://collector.example'), 'profiles'),
+            ],
+            'a kind' => [
+                'the kind is none of internal, server, client, producer and consumer',
+                static fn(): mixed => new Tracer('notes', Endpoint::json($collector()), new Redactor())
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    ->begin('work', 'batch'),
+            ],
+            'a severity' => [
+                'the severity is none of trace, debug, info, warn, error and fatal',
+                static function () use ($collector): void {
+                    $logger = new Logger('notes', Endpoint::json($collector()), new Redactor());
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    $logger->emit('loud', 'x');
+                },
+            ],
+            'an address that is no text' => [
+                'a secret held in a text is not UTF-8',
+                static fn(): mixed => Endpoint::json(new Secret("https://collector.example/\xff")),
+            ],
+            'a header that is no text' => [
+                'a secret held in a text is not UTF-8',
+                static fn(): mixed => Endpoint::json($collector())->withHeader('authorization', new Secret("\xff")),
+            ],
+        ];
+    }
+
+    #[DataProvider('unnamed')]
+    public function testANameThereIsNotIsRefusedWithTheOnesThereAre(string $message, Closure $call): void
+    {
+        $refused = Printing::thrown($call);
+        self::assertSame([ValueError::class, $message], [$refused::class, $refused->getMessage()]);
+    }
+
+    public function testAResourceAndAScopeOfNoVersionAreWrittenWithWhatIsSent(): void
+    {
+        $clock = Stopped::at('2027-01-15T08:00:00Z');
+        $scope = new Scope('mine');
+        self::assertNull($scope->version);
+        $resource = ['service.version' => '1.2.3'];
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/all'));
+        $logger = new Logger('notes', $endpoint, new Redactor(), $resource, scope: $scope);
+        $logger->emit('info', 'x', clock: $clock);
+        $meter = new Meter('notes', new Redactor(), 'delta', $resource, scope: $scope, clock: $clock);
+        $meter->counter('requests')->add(1);
+        foreach ([$logger->take(), $meter->take($endpoint, $clock)] as $export) {
+            self::assertNotNull($export);
+            self::assertStringContainsString(
+                '{"key":"service.version","value":{"stringValue":"1.2.3"}}',
+                $export->body(),
+            );
+            self::assertStringContainsString('"scope":{"name":"mine"}', $export->body());
+        }
+    }
+
+    public function testASpanTakesAListOfOneTypeAndEveryAttributeAtOnce(): void
+    {
+        $endpoint = Endpoint::json(new Secret('https://collector.example/v1/traces'));
+        $tracer = new Tracer('notes', $endpoint, new Redactor());
+        $span = $tracer->begin('work');
+        self::assertNotNull($span);
+        foreach ([[1, true], [true, 1], ['a', 1]] as $mixed) {
+            $refused = Printing::thrown(static function () use ($span, $mixed): void {
+                $span->set('mixed', $mixed);
+            });
+            self::assertInstanceOf(TypeError::class, $refused);
+        }
+        $span->setAll(['flags' => [true, false], 'names' => ['a', 'b']]);
+        $span->end();
+        $span->setAll(['late' => 1]);
+        $body = $tracer->take()?->body() ?? '';
+        self::assertStringContainsString('{"values":[{"boolValue":true},{"boolValue":false}]}', $body);
+        self::assertStringContainsString('{"values":[{"stringValue":"a"},{"stringValue":"b"}]}', $body);
+        self::assertStringNotContainsString('mixed', $body);
+        self::assertStringNotContainsString('late', $body);
     }
 
     public function testALoggerHoldsWhatItIsToldUntilItIsSettled(): void

@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, Refusal, _native, shown
+from lunarlight_native import Refusal, Refusing, _native, shown
 
 __all__ = ["VERSION", "Options", "Read", "Unreadable", "detect", "format", "formats", "read"]
 
@@ -39,25 +39,23 @@ class Unreadable(Refusal):
     limit and never content of the file."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
-def _raised(failure: Failure) -> Unreadable | Fault | ValueError:
-    """A reader's refusal as :class:`Unreadable`, by its kind; a request that
-    could not be read, or a fault, as every package raises one."""
-    return lunarlight_native.error(failure, {}, default=lambda said: Unreadable(said.kind, said.message))
+_refusing: Final = Refusing({}, default=lambda said: Unreadable(said.kind, said.message))
 
 
 def detect(data: bytes) -> str | None:
     """The format ``data`` is in, by its name, without reading the whole
     file, or ``None`` where it is in none."""
-    return _native.statement_detect(data)
+    with _refusing:
+        return _native.statement_detect(data)
 
 
 def formats() -> list[str]:
     """The name of every format, in the order :func:`detect` tries them."""
-    names: list[str] = json.loads(_native.statement_formats())
+    with _refusing:
+        names: list[str] = json.loads(_native.statement_formats())
     return names
 
 
@@ -67,10 +65,8 @@ def format(name: str) -> str:
     :raises ValueError: for a format there is not, in the words the crate
         refuses it in.
     """
-    try:
+    with _refusing:
         return _native.statement_format(name)
-    except Failure as failure:
-        raise _raised(failure) from None
 
 
 @final
@@ -93,10 +89,8 @@ class Options:
         if format is not None:
             written["format"] = format
         text = json.dumps(written)
-        try:
+        with _refusing:
             _native.statement_check_options(text)
-        except Failure as failure:
-            raise _raised(failure) from None
         self._written = text
 
     @shown
@@ -120,8 +114,6 @@ def read(data: bytes, options: Options) -> Read:
 
     :raises Unreadable: where the file cannot be read.
     """
-    try:
+    with _refusing:
         answered = json.loads(_native.statement_read(data, options._written))
-    except Failure as failure:
-        raise _raised(failure) from None
     return Read(answered["format"], answered["statements"], answered["checks"])

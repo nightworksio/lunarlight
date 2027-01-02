@@ -6,12 +6,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_said::Message;
+use lunarlight_withheld::without_credentials;
 
 use crate::cassette::{Answered, Cassette, Exchange};
 use crate::leak::listed;
 use crate::marker::marked;
-use crate::matching::Matching;
+use crate::matching::{Matching, Sent};
 use crate::messages;
 
 /// An [`Http`] that answers from a cassette.
@@ -46,12 +47,12 @@ struct Played {
 
 /// Where what was asked and what the cassette holds differ.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Strayed {
+pub struct ReplayError {
     unmatched: Vec<String>,
     unused: Vec<(usize, String)>,
 }
 
-impl Strayed {
+impl ReplayError {
     /// Each request the cassette holds no answer to, in a line.
     #[must_use]
     pub fn unmatched(&self) -> &[String] {
@@ -65,6 +66,16 @@ impl Strayed {
         &self.unused
     }
 
+    /// Each request the cassette holds no answer to and then each exchange
+    /// nothing asked for, as a message of its own, for a page that says them
+    /// in the reader's language.
+    pub fn lines(&self) -> impl Iterator<Item = Message<'_>> {
+        let unmatched = self.unmatched.iter();
+        let unmatched = unmatched.map(|request| messages::strayed_unmatched(request));
+        let unused = self.unused.iter();
+        unmatched.chain(unused.map(|(index, request)| messages::strayed_unused(request, *index)))
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]
@@ -73,28 +84,22 @@ impl Strayed {
     }
 }
 
-impl Strayed {
-    fn message(&self) -> lunarlight_said::Message<'static> {
-        let unmatched = self.unmatched.iter();
-        let unmatched = unmatched.map(|request| format!("asked, and not recorded: {request}"));
-        let unused = self.unused.iter().map(|(index, request)| {
-            format!("recorded, and not asked: {request} (exchange {index})")
-        });
-        let lines: Vec<String> = unmatched.chain(unused).collect();
-        messages::strayed_differs(&listed(&lines)).into_owned()
+impl ReplayError {
+    fn message(&self) -> Message<'static> {
+        messages::strayed_differs(&listed(self.lines())).into_owned()
     }
 }
 
-lunarlight_said::says!(Strayed);
+lunarlight_said::says!(ReplayError);
 
 /// The list as it reads, for the test that unwraps it.
-impl fmt::Debug for Strayed {
+impl fmt::Debug for ReplayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, f)
     }
 }
 
-impl std::error::Error for Strayed {}
+impl std::error::Error for ReplayError {}
 
 impl Replay {
     /// A replay of `cassette`, strict: each exchange answers once, and each has
@@ -158,7 +163,7 @@ impl Replay {
     /// # Errors
     ///
     /// Each request and each exchange that was not, without their credentials.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ReplayError> {
         let played = self.played();
         let exchanges = self.cassette.exchanges.iter().enumerate();
         let unused: Vec<(usize, String)> = exchanges
@@ -174,7 +179,7 @@ impl Replay {
         if unused.is_empty() && unmatched.is_empty() {
             return Ok(());
         }
-        Err(Strayed { unmatched, unused })
+        Err(ReplayError { unmatched, unused })
     }
 
     /// What was played. A test that panicked while it asked has asked.
@@ -186,9 +191,9 @@ impl Replay {
     fn answering(&self, request: &Request) -> Option<&Exchange> {
         let mut played = self.played();
         let found = if self.in_order {
-            self.next(&mut played.answered, request)
+            self.next(&mut played.answered, &Sent::new(request))
         } else {
-            self.any(&mut played.answered, request)
+            self.any(&mut played.answered, &Sent::new(request))
         };
         if found.is_none() {
             let url = marked(&request.url, false);
@@ -199,40 +204,40 @@ impl Replay {
     }
 
     /// The first exchange that matches and has not answered, or the last that
-    /// matches when exchanges repeat.
-    fn any(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
-        let mut last = None;
-        for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
-            if !self.matching.matches(&exchange.request, request) {
-                continue;
-            }
-            if !*answered {
+    /// matches when exchanges repeat. One that answered is compared again only
+    /// for that, so a request costs no more the later it is asked.
+    fn any(&self, answered: &mut [bool], request: &Sent<'_>) -> Option<&Exchange> {
+        let matches = |exchange: &&Exchange| self.matching.same(&exchange.request, request);
+        let exchanges = self.cassette.exchanges.iter();
+        for (exchange, answered) in exchanges.clone().zip(answered) {
+            if !*answered && matches(&exchange) {
                 *answered = true;
                 return Some(exchange);
             }
-            last = self.repeating.then_some(exchange);
         }
-        last
+        if !self.repeating {
+            return None;
+        }
+        exchanges.rev().find(matches)
     }
 
     /// The next exchange, if it matches, or the one before it when exchanges
     /// repeat. Exchanges answer in turn, so the next is the first that has not
     /// answered.
-    fn next(&self, answered: &mut [bool], request: &Request) -> Option<&Exchange> {
+    fn next(&self, answered: &mut [bool], request: &Sent<'_>) -> Option<&Exchange> {
         let mut before = None;
         for (exchange, answered) in self.cassette.exchanges.iter().zip(answered) {
             if *answered {
                 before = Some(exchange);
                 continue;
             }
-            if self.matching.matches(&exchange.request, request) {
+            if self.matching.same(&exchange.request, request) {
                 *answered = true;
                 return Some(exchange);
             }
             break;
         }
-        before
-            .filter(|exchange| self.repeating && self.matching.matches(&exchange.request, request))
+        before.filter(|exchange| self.repeating && self.matching.same(&exchange.request, request))
     }
 
     fn answer(&self, request: &Request) -> Result<Response, HttpError> {
@@ -248,10 +253,16 @@ impl Replay {
         };
         match &exchange.answer {
             Ok(response) => Ok(played_back(response).within(request.reads())),
-            Err(why) => unanswered(*why, "it was recorded as unanswered"),
+            Err(how) => match exchange.why() {
+                Some(why) => Err(HttpError::unconnecting(&request.url, why, RECORDED)),
+                None => unanswered(*how, RECORDED),
+            },
         }
     }
 }
+
+/// The reason of a failure that is played back.
+const RECORDED: &str = "it was recorded as unanswered";
 
 impl Http for Replay {
     /// Asks nothing of the cassette before someone waits for the answer, as no

@@ -7,10 +7,10 @@
 // say, and the rate limit refuses a query whatever came with it.
 //
 // GitHub counts a query by the nodes it may answer, not as one request: a query asks for at most
-// `GRAPHQL_MOST_FIRST` items of a connection and `GRAPHQL_MOST_NODES` nodes in all, and one that
+// `MOST_GRAPHQL_FIRST` items of a connection and `MOST_GRAPHQL_NODES` nodes in all, and one that
 // asks `GRAPHQL_RATE_LIMIT_FIELD` beside its fields is told what it cost and what is left.
 
-import { isList } from '@nightworksio/lunarlight-bytes';
+import { isList } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Flow,
@@ -23,7 +23,6 @@ import {
     type Send,
     type Step,
     GRAPHQL_RATE_LIMITED,
-    run,
 } from '@nightworksio/lunarlight-forge';
 import {
     checked,
@@ -56,6 +55,7 @@ import {
     textIn,
     wholeIn,
 } from '@nightworksio/lunarlight-forge/family/read';
+import { run } from '@nightworksio/lunarlight-http';
 import {
     type Document,
     type Json,
@@ -75,17 +75,17 @@ export type Variables = SentMembers;
 export const GRAPHQL_RATE_LIMIT_FIELD = 'rateLimit { limit remaining used resetAt cost }';
 
 /** The most items GitHub answers of one connection in one query: it refuses a `first` past it. */
-export const GRAPHQL_MOST_FIRST = 100;
+export const MOST_GRAPHQL_FIRST = 100;
 
 /**
  * The most nodes one GitHub query may answer, counted as each connection's `first` times the nodes
  * of the one it is in: GitHub refuses a query that may answer more before it runs it.
  */
-export const GRAPHQL_MOST_NODES = 500_000;
+export const MOST_GRAPHQL_NODES = 500_000;
 
 /**
  * The `first` a GitHub query asks of a connection for `wanted` items: at least one, as GitHub
- * refuses none, and at most {@link GRAPHQL_MOST_FIRST}.
+ * refuses none, and at most {@link MOST_GRAPHQL_FIRST}.
  *
  * @throws {RangeError} where `wanted` is no whole number of none or more
  */
@@ -93,7 +93,7 @@ export function graphqlFirst(wanted: number): number {
     if (!Number.isInteger(wanted) || wanted < 0) {
         throw new RangeError('a number of items is a whole number of none or more');
     }
-    return Math.min(Math.max(wanted, 1), GRAPHQL_MOST_FIRST);
+    return Math.min(Math.max(wanted, 1), MOST_GRAPHQL_FIRST);
 }
 
 /**
@@ -364,7 +364,7 @@ export class RateLimit {
 }
 
 /** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
-const DEPTH = 127;
+const MOST_DEPTH = 127;
 
 /**
  * What `forge` answered a query in `response`, as {@link Querying} reads it.
@@ -467,7 +467,7 @@ export function aliased(
 /** `body` read whole, refused as `malformed` where it is no JSON or an object has a key twice. */
 export function unique(body: string): Document {
     try {
-        return parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH));
+        return parseUnique(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(MOST_DEPTH));
     } catch {
         // A `JsonError`, which is all `parseUnique` throws.
         throw malformed();

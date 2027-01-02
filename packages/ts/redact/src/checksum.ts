@@ -4,6 +4,7 @@
 // electronically or in groups of four, and a BSN of nine digits on its own.
 
 import { IBAN_LENGTHS, elevenTest, mod97And10 } from '@nightworksio/lunarlight-ident';
+import { fromPoints } from '@nightworksio/lunarlight-shared';
 
 /**
  * A sum the characters of a value hold to, asked of what a shape's pattern finds before it is
@@ -43,14 +44,16 @@ export function kept(checksum: Checksum, found: Uint8Array): number | undefined 
 
 /**
  * How long the IBAN at the start of `found` is, written with its spaces, if one is there. A country
- * with no IBANs has no length, which no value is as long as.
+ * with no IBANs has none, and nothing past its code is read: what the pattern found after it may be
+ * a stranger's run of any length, which only a country's length bounds. The sum refuses a value of
+ * no characters.
  *
  * Every other byte is taken into the value, and MOD 97-10 refuses one that is no digit and no
  * capital: such a value is none.
  */
 function iban(found: Uint8Array): number | undefined {
-    const country = String.fromCodePoint(...found.subarray(0, 2));
-    const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1];
+    const country = fromPoints(found.subarray(0, 2));
+    const length = IBAN_LENGTHS.find(([code]) => code === country)?.[1] ?? 0;
     const value: number[] = [];
     let end = 0;
     // Where the last space between two groups is.
@@ -74,7 +77,7 @@ function iban(found: Uint8Array): number | undefined {
     // that are never given out, `00`, `01` and `99`, pass where `97`, `98` and `02` do, and a value
     // with them is removed as one with those is: what holds to the sum is removed, whether a bank
     // gave it out or not.
-    const moved = String.fromCodePoint(...value.slice(4), ...value.slice(0, 4));
+    const moved = fromPoints([...value.slice(4), ...value.slice(0, 4)]);
     return value.length === length && ends && digits && mod97And10(moved) === 1 ? end : undefined;
 }
 

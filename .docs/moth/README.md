@@ -101,18 +101,19 @@ assert_eq!(response.body(), b"Buy milk");
 
 | Crate | What it adds |
 |---|---|
-| [`lunarlight-moth`](../../crates/lunarlight-moth/README.md) | the router, extractors, the pipeline, guards, health, jobs, webhooks, streams and sockets, the audit log, `TestHost` |
+| [`lunarlight-moth`](../../crates/lunarlight-moth/README.md) | the router, extractors, the pipeline, guards, health, jobs, webhooks, streams and sockets, `TestHost` |
 | [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | migrations run as an application starts, over [`lunarlight-sql`](../../crates/lunarlight-sql/README.md), and the database answered to the application's other hosts |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | the consumers of an application's queues, over [`lunarlight-queue`](../../crates/lunarlight-queue/README.md) |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | an application's workflows, kept for its host, over [`lunarlight-workflow`](../../crates/lunarlight-workflow/README.md) |
 | [`lunarlight-moth-webhook`](../../crates/lunarlight-moth-webhook/README.md) | the webhooks an application sends, over [`lunarlight-webhook-sender`](../../crates/lunarlight-webhook-sender/README.md) |
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
-| [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
+| [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | each route described in a [`contract`](../components/apps.md#contract): OpenAPI, typed clients, and a check against the released one; a body held to its type and its rules |
 | [`lunarlight-moth-files`](../../crates/lunarlight-moth-files/README.md) | a directory served by its grants, over [`lunarlight-files`](../../crates/lunarlight-files/README.md) |
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |
 | [`lunarlight-moth-locale`](../../crates/lunarlight-moth-locale/README.md) | the language of whoever sends a request, for handlers, refusals and problems |
+| [`lunarlight-moth-testkit`](../../crates/lunarlight-moth-testkit/README.md) | a session begun for a test, which a request of the test host is made as |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 
@@ -123,7 +124,7 @@ assert_eq!(response.body(), b"Buy milk");
 - [A first API](tutorial.md): the project `moth new` writes, from the
   command to a deployed endpoint.
 - [Routing and handlers](routing.md): routes, extractors, answers,
-  refusals, the pipeline, guards, health and the audit log.
+  refusals, the pipeline, guards and health.
 - [Forms and uploads](forms.md): a form's fields read into a type, and
   a form in parts with its files.
 - [Redirects and files](redirects-and-files.md): a redirect that leads
@@ -149,8 +150,8 @@ assert_eq!(response.body(), b"Buy milk");
 - [The reader's language](languages.md): pages, mails, refusals and problems
   in the language a request asks for.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
-- [Webhooks that go out](webhooks.md): events sent to your subscribers,
-  signed and tried again.
+- [Webhooks](webhooks.md): events sent to your subscribers, signed and
+  tried again, and deliveries to you, verified.
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.
 - [Events and sockets](streams.md): server-sent events and the

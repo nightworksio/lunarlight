@@ -3,7 +3,7 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
-use crate::run;
+use lunarlight_http::run;
 
 fn questions() -> Questions {
     Questions::new("jev-latest", "I was charged twice: password=hunter2")
@@ -132,7 +132,7 @@ fn a_request_shows_no_key_and_no_state() {
     let shown = format!("{decide:?}");
     assert!(!shown.contains("not-shown"), "{shown}");
     assert!(!shown.contains("hunter2"), "{shown}");
-    assert_eq!(decide.request().most, Some(crate::MOST_ANSWER_BYTES));
+    assert_eq!(decide.request().most, Some(crate::ANSWER_BYTES));
 }
 
 #[test]

@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/not-the-punycode-of-what-it-writes",
+  "input": {
+    "label": "xn--bcher--kva"
+  },
+  "expect": {
+    "ok": null
+  }
+}

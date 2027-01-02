@@ -2,24 +2,22 @@
 //! part of a URL may not hold as it is, written as `%` and two hexadecimal
 //! digits.
 //!
-//! One encoder and two decoders, so that every part of a URL is written and
-//! read alike. [`encode`] keeps the bytes a [`Kept`] set names and escapes
-//! every other, in upper-case hex as RFC 3986 asks of a producer, and
-//! [`form`] writes a value as a form does, a space as `+`.
-//! [`decode`] is lenient, for a text a service wrote, and reads a `%` that
-//! is no escape as itself; [`decode_text`] is strict, for a text that has
-//! to mean one thing, and refuses that `%` and bytes that are no UTF-8.
-//! Neither reads `+` as a space: that is a form's rule, not a URL's.
-//!
-//! The encoder, the set and the lenient decoder are `lunarlight-encoding`'s,
-//! in the layer below, where every component that writes a part of a URL
-//! reads and writes them, handed on beside the strict decoder, which reads
-//! each escape as they do.
+//! The encoder, the set of bytes it keeps and the lenient decoder are
+//! `lunarlight-encoding`'s, in the layer below, where every component that
+//! writes a part of a URL reads and writes them:
+//! [`encode`](lunarlight_encoding::percent::encode) keeps the bytes a
+//! [`Kept`](lunarlight_encoding::percent::Kept) set names and escapes every
+//! other, in upper-case hex as RFC 3986 asks of a producer, and
+//! [`decode`](lunarlight_encoding::percent::decode) is lenient, for a text a
+//! service wrote, and reads a `%` that is no escape as itself. Here is the
+//! strict decoder beside them, which reads each escape as they do:
+//! [`decode_text`] is for a text that has to mean one thing, and refuses that
+//! `%` and bytes that are no UTF-8. Neither reads `+` as a space: that is a
+//! form's rule, not a URL's.
 
 use std::fmt;
 
 use lunarlight_encoding::percent::unescape;
-pub use lunarlight_encoding::percent::{Kept, decode, encode, form};
 
 /// What starts an escape.
 const PERCENT: u8 = b'%';
@@ -39,19 +37,17 @@ const PERCENT: u8 = b'%';
 /// byte of the text whose decoding is no UTF-8.
 pub fn decode_text(text: &str) -> Result<String, PercentError> {
     let mut bytes = Vec::with_capacity(text.len());
-    // Where in `text` each decoded byte was written, to name the place of a
-    // byte that is no UTF-8 in the text that was handed over.
-    let mut places = Vec::with_capacity(text.len());
     let mut rest = text.as_bytes();
     while let Some((&byte, after)) = rest.split_first() {
-        let at = text.len().saturating_sub(rest.len());
-        places.push(at);
         match unescape(rest) {
             Some((named, more)) => {
                 bytes.push(named);
                 rest = more;
             }
-            None if byte == PERCENT => return Err(PercentError::new(PercentKind::Escape, at)),
+            None if byte == PERCENT => {
+                let at = text.len().saturating_sub(rest.len());
+                return Err(PercentError::new(PercentKind::Escape, at));
+            }
             None => {
                 bytes.push(byte);
                 rest = after;
@@ -60,9 +56,19 @@ pub fn decode_text(text: &str) -> Result<String, PercentError> {
     }
     String::from_utf8(bytes).map_err(|refused| {
         let first = refused.utf8_error().valid_up_to();
-        let at = places.get(first).copied().unwrap_or(text.len());
-        PercentError::new(PercentKind::Text, at)
+        PercentError::new(PercentKind::Text, written_at(text, first))
     })
+}
+
+/// Where in `text` the byte it decodes to after `decoded` others is
+/// written. It is looked for only once a text is refused, so that one that
+/// is read keeps no place for each of its bytes.
+fn written_at(text: &str, decoded: usize) -> usize {
+    let rest = (0..decoded).fold(text.as_bytes(), |rest, _| match unescape(rest) {
+        Some((_, more)) => more,
+        None => rest.get(1..).unwrap_or_default(),
+    });
+    text.len().saturating_sub(rest.len())
 }
 
 /// What makes a text unreadable to [`decode_text`].

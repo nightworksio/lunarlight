@@ -18,8 +18,33 @@ steady: where the newest push run of any workflow is red or has not ended.
 It names each. So one pull request lands at a time, on a `main` whose answer
 is known.
 
+Once `main` is moved, it deletes the branch it landed, where that is a
+branch of the repository and still points at the head that landed. A fork's
+branch, and one pushed to since, are kept and named.
+
 The pull request that mends a red `main` lands with `--repairs "<what it
 repairs>"`. Its own checks are held as any other's.
+
+## Preflight
+
+A branch pushed as `preflight/<name>` runs `ci.yml`, `php.yml`, `python.yml`
+and, where it changes their paths, `mutants.yml` as its pull request would,
+before it is opened. Each is held against the branch's merge base with
+`main`, as a pull request is against its base, and the kit's tiers take that
+commit as `pull-request-base`.
+
+A preflight run keeps going: a check of a job runs where one before it
+failed (`KEEP_GOING`), so one run names every fault. A run started by hand
+does the same with its `keep-going` input.
+
+`gh workflow run ci.yml --ref <branch> -f jobs=compile` asks a branch whether
+every workspace compiles, every target and feature, past each crate that does
+not, and nothing else. One crate that does not compile hides what the rest
+would say, so it is asked before a whole run.
+
+It is the same workflow a pull request runs, so nothing is copied to drift
+from it. `land.py` deletes a branch it lands, and a preflight branch is
+deleted by hand once its pull request is opened.
 
 ## What a push asks
 
@@ -37,8 +62,10 @@ The push that lands it calls nothing.
 
 ## Mutants
 
-A push tests at most what 16 shards take in their time, and carries the
-rest, which is red until it is proven. What a pull request's run proved of
+A push tests at most what 128 shards take in their time, and carries the
+rest, which is red until it is proven. The run's summary and the `ci-red`
+issue say how many are carried, and a ledger larger than one push can
+prove is an error of its own. What a pull request's run proved of
 its head comes off first, so a push that lands checked work carries none of
 it: [the kit's page](ci-baseline.md#mutants) says when such a proof counts.
 

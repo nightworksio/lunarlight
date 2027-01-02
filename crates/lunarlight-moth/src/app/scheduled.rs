@@ -12,8 +12,9 @@ use lunarlight_schedule::When;
 use super::App;
 use crate::held::Hold;
 use crate::jobs::{self, Fired, Job, JobError};
-use crate::log::{Level, field};
+use crate::wake::{Done, Wake};
 use crate::watch::{self, Ended};
+use lunarlight_log::{Level, field};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, with the job `name` doing `job` at each instant of
@@ -45,11 +46,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// is handed the context and what fired it, the instant it was due at
     /// among it.
     ///
+    /// A job answers what [`Done`] says: nothing, or the job it leaves to be
+    /// run later.
+    ///
     /// # Errors
     ///
     /// [`JobError::Repeated`] where the application has a job of the name
     /// already, which a host could not tell from it.
-    pub fn schedule<J, F, E>(
+    pub fn schedule<J, F, R, E>(
         mut self,
         name: impl Into<String>,
         when: impl Into<When>,
@@ -57,7 +61,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ) -> Result<Self, JobError>
     where
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         let name = self.unrepeated(name.into())?;
@@ -97,22 +102,52 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///
     /// A host that keeps a timer of its own looks once it starts, once a job
     /// ran, and once a minute, and sleeps until the moment named where that
-    /// comes first. A host woken by a trigger of its platform's looks each
+    /// comes first. A moment named sooner while it sleeps, as where a request
+    /// holds a new post back, is seen at the next look, up to a minute late.
+    /// To have it seen at once, leave a [`Wake`] of the job at that moment, on
+    /// the answer or as what a job answers, once the moment is written:
+    ///
+    /// ```
+    /// use std::time::SystemTime;
+    ///
+    /// use lunarlight_moth::{Response, Wake};
+    ///
+    /// /// The answer to a request that held a post back until `at`.
+    /// fn held(at: SystemTime) -> Response {
+    ///     let mut answer = Response::new(b"held".to_vec());
+    ///     Wake::at("post", at).on(&mut answer);
+    ///     answer
+    /// }
+    /// # drop(held(SystemTime::UNIX_EPOCH));
+    /// ```
+    ///
+    /// A native process then runs the job at that moment, and once: the run of
+    /// the moment does what the wake asked for. Of two that share a database,
+    /// one runs it, and the other finds both taken.
+    ///
+    /// A run that is cut as its process ends is not begun again for that look,
+    /// but a moment the run left where it was is, at the next one: so the job
+    /// runs until the work is done where the moment is read of what is left to
+    /// do. A [`Wake`] alone is run at most once, and a job of a schedule at most
+    /// once for each of its instants.
+    ///
+    /// A host woken by a trigger of its platform's looks each
     /// time the trigger fires, so the job runs no sooner than that. Either
     /// asks [`moment`](Self::moment) or [`moments_due`](Self::moments_due);
     /// one that runs no job refuses to start the application, as it refuses
     /// one of a schedule.
     ///
-    /// Two processes that serve the same application each fire the job for
-    /// the moment, as they each fire a job of a schedule for its instant:
-    /// which of the two does the work is the job's to claim, by its name and
-    /// that moment.
+    /// Of two processes that serve the same application over a database they
+    /// share, a host that keeps `lunarlight-ledger`'s table there has one
+    /// fire the job for the moment, as it has one fire a job of a schedule
+    /// for its instant. Two that share none each fire it: which of them does
+    /// the work is the job's to claim, by its name and that moment.
     ///
     /// # Errors
     ///
     /// [`JobError::Repeated`] where the application has a job of the name
     /// already, of a schedule or of a moment.
-    pub fn schedule_at<M, G, D, J, F, E>(
+    pub fn schedule_at<M, G, D, J, F, R, E>(
         mut self,
         name: impl Into<String>,
         moment: M,
@@ -123,7 +158,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         G: Future<Output = Result<Option<SystemTime>, D>> + Send + 'static,
         D: Error + Send + Sync + 'static,
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
-        F: Future<Output = Result<(), E>> + Send + 'static,
+        F: Future<Output = Result<R, E>> + Send + 'static,
+        R: Done,
         E: Error + Send + Sync + 'static,
     {
         let name = self.unrepeated(name.into())?;
@@ -245,6 +281,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// that it failed. The run borrows nothing of the application, so a
     /// host can spawn it.
     ///
+    /// It answers the job the run leaves to be run later, where it leaves one,
+    /// which the host does with what it does with one an answer carries.
+    ///
     /// A host hands each run the instant it was due at, and not the one it
     /// runs at, so that a run that is late does the work of its own
     /// instant.
@@ -258,7 +297,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         name: &str,
         due: SystemTime,
-    ) -> impl Future<Output = Result<(), JobError>> + Send + use<C, K> {
+    ) -> impl Future<Output = Result<Option<Wake>, JobError>> + Send + use<C, K> {
         let job = self.jobs.iter().find(|job| job.name == name);
         let running = job.map(|job| {
             let watching = self.pipeline.watching_job(name, due);
@@ -273,10 +312,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             };
             let named = field("moth.job.name", name.as_str()).said();
             match running.await {
-                Ok(()) => {
+                Ok(wake) => {
                     logger.write_own(Level::Info, &format!("the job `{name}` ran"), &[named]);
                     watch::ended(watching, &Ended::Ran);
-                    Ok(())
+                    Ok(wake)
                 }
                 Err(fault) => {
                     let failed = JobError::Failed { name, fault };

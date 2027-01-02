@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "open-under/bound-to-nothing",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "",
+    "sealed": "ARAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgvkIckcovEzawrENjnXnQ0EKJ35mzTnMyWsm8lDT1JD"
+  },
+  "expect": {
+    "ok": "YWRhQGV4YW1wbGUuY29t"
+  }
+}

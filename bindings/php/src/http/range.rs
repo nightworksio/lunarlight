@@ -11,9 +11,9 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_http::range;
 
-use super::refusal::Refusal as _;
 use super::{ByteRangeError, Headers, Method, held};
 use crate::failure;
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
 
 /// A position or a length PHP handed over: an `int` from zero, or the

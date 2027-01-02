@@ -15,7 +15,7 @@ use lunarlight_said::{Message, Sentence};
 
 use crate::messages;
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
-use crate::resolver::{Resolver, Unresolved};
+use crate::resolver::{Resolver, ResolverError};
 
 /// The resolver of a host that has none to offer.
 ///
@@ -26,7 +26,10 @@ use crate::resolver::{Resolver, Unresolved};
 pub struct NoResolver;
 
 impl Resolver for NoResolver {
-    fn addresses(&self, _: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    fn addresses(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         ready(Ok(Vec::new()))
     }
 
@@ -73,7 +76,7 @@ impl<T: Sync> Resolver for Timed<T> {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         NoResolver.addresses(host)
     }
 
@@ -99,7 +102,7 @@ impl<T: Sync> Clock for Timed<T> {
 /// What a policy asks that a host which connects by itself cannot keep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unkept {
+pub enum HostedError {
     /// That names are checked for where they lead.
     Names,
     /// That a special-use name is looked up and judged by where it leads,
@@ -118,7 +121,7 @@ pub enum Unkept {
     Deadline,
 }
 
-impl Unkept {
+impl HostedError {
     /// The reason's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
@@ -157,7 +160,7 @@ impl Unkept {
     }
 }
 
-impl Unkept {
+impl HostedError {
     /// What it says, all of which a stranger may read.
     pub(crate) const fn sentence(self) -> Sentence<'static> {
         match self {
@@ -172,15 +175,15 @@ impl Unkept {
     }
 }
 
-impl Unkept {
+impl HostedError {
     fn message(self) -> Message<'static> {
         self.sentence().into()
     }
 }
 
-lunarlight_said::says!(Unkept);
+lunarlight_said::says!(HostedError);
 
-impl std::error::Error for Unkept {}
+impl std::error::Error for HostedError {}
 
 /// Why a host that looks names up itself cannot make what is held to
 /// `addresses`, or nothing where it is held to none: the `addresses` of a
@@ -233,7 +236,7 @@ mod tests {
     use crate::pin::Pin;
     use crate::policy::Roots;
 
-    fn refused(policy: Policy) -> Option<Unkept> {
+    fn refused(policy: Policy) -> Option<HostedError> {
         Egress::hosted((), policy).err()
     }
 
@@ -278,21 +281,21 @@ mod tests {
         let held = Policy::STANDARD
             .outward(Outward::NamesUnchecked)
             .deadline(Timeout::seconds::<5>());
-        assert_eq!(refused(held.clone()), Some(Unkept::Deadline));
+        assert_eq!(refused(held.clone()), Some(HostedError::Deadline));
         let kept = Egress::hosted_on((), Over, held.clone());
         assert!(kept.is_ok(), "a host with a timer refused a deadline");
         let named = held.outward(Outward::Only);
-        assert_eq!(refused(named.clone()), Some(Unkept::Names));
+        assert_eq!(refused(named.clone()), Some(HostedError::Names));
         assert_eq!(
             Egress::hosted_on((), Over, named).err(),
-            Some(Unkept::Names)
+            Some(HostedError::Names)
         );
     }
 
     #[test]
     fn a_policy_is_refused_for_what_the_host_decides() {
         let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
-        assert_eq!(refused(Policy::STANDARD), Some(Unkept::Names));
+        assert_eq!(refused(Policy::STANDARD), Some(HostedError::Names));
         assert_eq!(refused(unchecked.clone()), None);
         assert_eq!(
             refused(Policy::STANDARD.outward(Outward::InternalAllowed)),
@@ -300,7 +303,7 @@ mod tests {
         );
         assert_eq!(
             refused(unchecked.clone().special_use_looked_up()),
-            Some(Unkept::SpecialUse)
+            Some(HostedError::SpecialUse)
         );
         let looked_up = Policy::STANDARD.special_use_looked_up();
         assert_eq!(refused(looked_up.outward(Outward::InternalAllowed)), None);
@@ -308,7 +311,7 @@ mod tests {
             pins: Some(vec![Pin::new([0; 32])]),
             ..unchecked.clone()
         };
-        assert_eq!(refused(pinned), Some(Unkept::Pins));
+        assert_eq!(refused(pinned), Some(HostedError::Pins));
         let rooted = Policy {
             roots: Some(Roots {
                 origin: "ca.pem".to_owned(),
@@ -316,19 +319,19 @@ mod tests {
             }),
             ..unchecked.clone()
         };
-        assert_eq!(refused(rooted), Some(Unkept::Roots));
+        assert_eq!(refused(rooted), Some(HostedError::Roots));
         let shown = Policy {
             identity: Some(Identity::new("", Secret::new("key"))),
             ..unchecked.clone()
         };
-        assert_eq!(refused(shown), Some(Unkept::Identity));
+        assert_eq!(refused(shown), Some(HostedError::Identity));
         let at = Proxy::At(SecretText::plain("http://proxy.example:3128"));
         for proxy in [Proxy::Environment, at] {
             let proxied = Policy {
                 proxy,
                 ..unchecked.clone()
             };
-            assert_eq!(refused(proxied), Some(Unkept::Proxy));
+            assert_eq!(refused(proxied), Some(HostedError::Proxy));
         }
     }
 
@@ -371,37 +374,37 @@ mod tests {
     fn each_refusal_reads_as_a_sentence_and_names_its_kind() {
         for (unkept, kind, said) in [
             (
-                Unkept::Names,
+                HostedError::Names,
                 "names",
                 "this host looks names up itself, so a policy has to leave them unchecked or allow internal addresses",
             ),
             (
-                Unkept::SpecialUse,
+                HostedError::SpecialUse,
                 "special_use",
                 "names go unchecked here, so a special-use name cannot be looked up and judged by where it leads",
             ),
             (
-                Unkept::Pins,
+                HostedError::Pins,
                 "pins",
                 "this host chooses the certificates it accepts, so none can be pinned",
             ),
             (
-                Unkept::Roots,
+                HostedError::Roots,
                 "roots",
                 "this host chooses the authorities it trusts, so none can be added",
             ),
             (
-                Unkept::Identity,
+                HostedError::Identity,
                 "identity",
                 "this host makes the connection itself, so it shows no certificate of the client's",
             ),
             (
-                Unkept::Proxy,
+                HostedError::Proxy,
                 "proxy",
                 "this host connects by itself, so it goes through no proxy",
             ),
             (
-                Unkept::Deadline,
+                HostedError::Deadline,
                 "deadline",
                 "this host gives no way to give a request up, so none can be held to a deadline",
             ),

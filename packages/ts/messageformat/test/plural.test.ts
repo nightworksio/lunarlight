@@ -1,5 +1,6 @@
 // What the vectors do not ask of plural rules, a number and gettext's forms: the values JavaScript
 // gives them, and their refusals.
+import { Place } from '@nightworksio/lunarlight-lines';
 import { Tag, TagError } from '@nightworksio/lunarlight-locale';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
@@ -204,20 +205,30 @@ test('an expression with no value says why', () => {
 test('forms that cannot be read are refused', () => {
     const unreadable = thrown(() => PluralForms.parse('nplurals=7; plural=n;')) as Unreadable;
     expect(unreadable).toBeInstanceOf(Unreadable);
-    expect(unreadable.errors).toEqual([{ kind: 'forms_out_of_range', start: 9, end: 10 }]);
+    expect(unreadable.errors).toEqual([
+        { kind: 'forms_out_of_range', place: new Place(9, 1), start: 9, end: 10 },
+    ]);
     expect(unreadable.kind).toBe('forms_out_of_range');
-    expect(unreadable.message).toBe('nplurals is not from 1 to 6 (at byte 9)');
+    expect(unreadable.message).toBe('line 1: nplurals is not from 1 to 6');
     const problem = unreadable.explain(CATALOG);
     expect([problem.what, problem.means, problem.todo, problem.detail]).toEqual([
         'The Plural-Forms header of the catalog cannot be read.',
         'gettext would take another form for some counts than the header means.',
         'Correct the header there.',
-        'nplurals is not from 1 to 6 (at byte 9)',
+        'line 1: nplurals is not from 1 to 6',
     ]);
     const syntax = thrown(() => PluralForms.parse('nplurals=2; plural=n +;')) as Unreadable;
-    expect(syntax.message).toBe('an operand should be here (at byte 22)');
+    expect(syntax.message).toBe('line 1: an operand should be here');
     expect((thrown(() => PluralForms.parse('nplurals=2; plural=é;')) as Unreadable).errors).toEqual(
-        [{ kind: 'syntax_error', start: 19, end: 21, expected: 'operand' }],
+        [
+            {
+                kind: 'syntax_error',
+                place: new Place(19, 1),
+                start: 19,
+                end: 21,
+                expected: 'operand',
+            },
+        ],
     );
 });
 
@@ -227,7 +238,7 @@ test('a header may have no forms', () => {
     expect(forms?.toString()).toBe('nplurals=2; plural=n > 1;');
     const twice = 'Plural-Forms: nplurals=1; plural=0;\n \tPLURAL-FORMS : nplurals=1; plural=0;\n';
     expect((thrown(() => PluralForms.fromHeader(twice)) as Unreadable).errors).toEqual([
-        { kind: 'duplicate_field', start: 38, end: 50 },
+        { kind: 'duplicate_field', place: new Place(38, 2), start: 38, end: 50 },
     ]);
     expect(PluralForms.fromHeader('Plural-FormsK: nplurals=1; plural=0;')).toBeUndefined();
 });

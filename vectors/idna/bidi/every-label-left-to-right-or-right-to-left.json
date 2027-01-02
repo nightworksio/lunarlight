@@ -1,0 +1,13 @@
+{
+  "component": "idna",
+  "case": "bidi/every-label-left-to-right-or-right-to-left",
+  "input": {
+    "labels": [
+      "abc1",
+      "\u05d0"
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

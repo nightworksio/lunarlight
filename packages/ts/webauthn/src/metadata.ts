@@ -13,16 +13,27 @@
 //
 // A model with neither an AAGUID nor a key's identifier, as one of FIDO's older UAF protocol is, is
 // passed over, and so is a status not read here, as section 3.1.4 asks, and a root that is no
-// certificate read here, to which no chain then leads.
+// certificate read here, to which no chain then leads. Each report keeps the day it took effect
+// (`effectiveDate`), which the model is judged by as `Models` says; one whose day is not written as
+// ISO 8601 writes one is kept as one of no day, in force for as long as it is listed.
+//
+// The service's root is held to its dates, as every root of a chain is.
+//
+// `fetch` makes every one of these checks. A relying party that is handed its metadata by hand may
+// have to do without some of them, and says so by name: `unchecked` in place of the revocation
+// lists, `overdue` and `anchor`. None is ever chosen for it, and each says what is no longer known
+// once it is.
 
-import { jsonMembers, jsonUnique, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
-    type Algorithm,
-    Compact,
-    type JwsError,
-    type Verify,
-    x509,
-} from '@nightworksio/lunarlight-crypto';
+    itemAt,
+    jsonMembers,
+    jsonUnique,
+    lower,
+    same,
+    textOf,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
+import { type Algorithm, Compact, Jwk, type Verify, x509 } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import {
     type HttpResponse,
@@ -39,10 +50,13 @@ import { fromUuid, integer } from './encoding.ts';
 import { refuse } from './error.ts';
 import { MetadataError } from './metadataError.ts';
 import {
+    ATTACHMENTS,
+    type Attachment,
     MODEL_STATUSES,
     Model,
-    type ModelStatus,
     Models,
+    type Overdue,
+    type Report,
     U32,
     day,
     keyIdentifiers,
@@ -73,6 +87,32 @@ const MOST_POINTS = 4;
 const SIGNED_UNDER: readonly Algorithm[] = ['RsaPkcs1Sha256', 'EcdsaP256Sha256', 'EcdsaP384Sha384'];
 
 /**
+ * What of a service's root is trusted: `certificate`, the default, the certificate that was given,
+ * held to its dates; or `name_and_key`, its name and key alone, which is all RFC 5280 (section
+ * 6.1.1) takes of a trust anchor. A certificate above the service's own that has that name and key
+ * is the root then, in whichever issue, and ends the chain: it and what is above it are not read on.
+ *
+ * What is no longer known under `name_and_key` is whether the root was retired: its dates are asked
+ * of nobody, so an authority that let its root run out is trusted for as long as the caller names
+ * it.
+ */
+export type Anchor = 'certificate' | 'name_and_key';
+
+/**
+ * The checks of metadata a service does without, each for a relying party that is handed its
+ * metadata by hand, and none unless it is named here.
+ */
+export interface Loosened {
+    /** What of its root is trusted. */
+    readonly anchor?: Anchor;
+    /**
+     * Whether metadata is taken once the day its next issue was due is over, as {@link Overdue} says.
+     * The models it lists keep the choice, and vouch by it.
+     */
+    readonly overdue?: Overdue;
+}
+
+/**
  * A service that publishes metadata as the FIDO Metadata Service does: where, under what name it
  * signs, and the roots its certificate chains to.
  */
@@ -80,44 +120,62 @@ export class MetadataService {
     readonly #url: SecretText;
     readonly #signer: string;
     readonly #roots: readonly x509.Certificate[];
+    readonly #anchor: Anchor;
+    readonly #overdue: Overdue;
 
     /**
      * The service at `url` whose certificate is made out to the DNS name `signer` and chains to one
      * of `roots`: one a vendor or a test keeps, FIDO's own being {@link MetadataService.fido}. The
-     * certificate is for a server, as FIDO's is, or names no purpose. It throws a `WebAuthnError` of `roots` where no root is given, or one is given twice.
+     * certificate is for a server, as FIDO's is, or names no purpose. Every check is made unless
+     * `loosened` names one to do without. It throws a `WebAuthnError` of `roots` where no root is
+     * given, or one is given twice.
      */
-    constructor(url: SecretText, signer: string, roots: readonly x509.Certificate[]) {
+    constructor(
+        url: SecretText,
+        signer: string,
+        roots: readonly x509.Certificate[],
+        loosened: Loosened = {},
+    ) {
         if (roots.length === 0 || !rootsOnce(roots)) {
             refuse('roots');
         }
         this.#url = url;
         this.#signer = signer;
         this.#roots = [...roots];
+        this.#anchor = loosened.anchor ?? 'certificate';
+        this.#overdue = loosened.overdue ?? 'refused';
     }
 
     /** FIDO's own: {@link METADATA_URL}, {@link METADATA_SIGNER} and {@link METADATA_ROOT}. */
-    static fido(): MetadataService {
+    static fido(loosened: Loosened = {}): MetadataService {
         const url = SecretText.of(METADATA_URL);
-        return new MetadataService(url, METADATA_SIGNER, [root(METADATA_ROOT)]);
+        return new MetadataService(url, METADATA_SIGNER, [root(METADATA_ROOT)], loosened);
     }
 
     /**
      * The models `metadata` lists, as it was served, checked at `now`, its certificates against the
-     * revocation lists `lists`. `held` is the number of the metadata held, where some is.
+     * revocation lists `lists`, one of which has to answer for each. `held` is the number of the
+     * metadata held, where some is.
+     *
+     * `lists` is `unchecked` for a relying party that is handed metadata by hand and no lists with
+     * it. What is no longer known then is whether the authority took the service's certificate back,
+     * as it does once its key leaks: metadata whoever holds that key signed is taken until the
+     * certificate runs out. The FIDO Metadata Service requires the check (version 3.1, section 3.2).
      *
      * For a caller that fetches for itself; {@link MetadataService.fetch} does both. It is rejected
      * with a {@link MetadataError} of the first check that fails, in the order of its kinds.
      */
     async check(
         metadata: string | Uint8Array,
-        lists: readonly x509.RevocationList[],
+        lists: readonly x509.RevocationList[] | 'unchecked',
         held: number | undefined,
         now: Date,
         verify: Verify = verified,
     ): Promise<Models> {
         const token = read(metadata);
-        await this.#signed(verify, token, new x509.Check(this.#roots, now).against(lists));
-        return contents(token.payload(), held, now);
+        const check = this.#rooted(now);
+        await this.#signed(verify, token, lists === 'unchecked' ? check : check.against(lists));
+        return contents(token.payload(), held, now, this.#overdue);
     }
 
     /**
@@ -149,16 +207,36 @@ export class MetadataService {
             return undefined;
         }
         const token = read(body(response));
-        const check = new x509.Check(this.#roots, now);
+        const check = this.#rooted(now);
         const chain = await this.#signed(verify, token, check);
         const lists = await listsOf(send, chain);
-        try {
-            await check.against(lists).verify(verify, chain);
-        } catch (error) {
-            // A check throws only the rule the chain broke.
-            throw new MetadataError('chain', { chain: error as x509.ChainError });
-        }
-        return contents(token.payload(), held, now);
+        await chained(verify, check.against(lists), chain);
+        return contents(token.payload(), held, now, this.#overdue);
+    }
+
+    /** The check of a chain to the service's roots at `now`. */
+    #rooted(now: Date): x509.Check {
+        const check = new x509.Check(this.#roots, now);
+        return this.#anchor === 'name_and_key' ? check.ignoringTheRootsDates() : check;
+    }
+
+    /**
+     * The certificates of `chain` below the first that is a root of the service by its name and key,
+     * where those are what is trusted. The service's own certificate, the first, is never its own
+     * root.
+     */
+    #belowTheRoot(chain: readonly x509.Certificate[]): readonly x509.Certificate[] {
+        const at = chain.findIndex(
+            (certificate, place) =>
+                place > 0 &&
+                this.#anchor === 'name_and_key' &&
+                this.#roots.some(
+                    (root) =>
+                        same(root.subject().der(), certificate.subject().der()) &&
+                        root.key().equals(certificate.key()),
+                ),
+        );
+        return at === -1 ? chain : chain.slice(0, at);
     }
 
     /** What the service answers, asked for what changed since `known`. */
@@ -174,8 +252,8 @@ export class MetadataService {
     }
 
     /**
-     * The certificates of `token`, whose signature is the first one's, made out to the service, once
-     * `check` finds them a chain.
+     * The certificates of `token` below its root, whose signature is the first one's, made out to the
+     * service, once `check` finds them a chain.
      */
     async #signed(
         verify: Verify,
@@ -183,21 +261,49 @@ export class MetadataService {
         check: x509.Check,
     ): Promise<readonly x509.Certificate[]> {
         const algorithm = readAs('algorithm', () => token.algorithm(SIGNED_UNDER));
-        const chain = readAs('unreadable', () => token.certificates());
-        let own: x509.Certificate;
-        try {
-            own = await token.verifyChained(verify, algorithm, check);
-        } catch (error) {
-            // A token's check throws nothing but its own refusals.
-            const { chain: broken } = error as JwsError;
-            throw broken === undefined
-                ? new MetadataError('signature')
-                : new MetadataError('chain', { chain: broken });
+        const chain = this.#belowTheRoot(readAs('unreadable', () => token.certificates()));
+        await chained(verify, check, chain);
+        // A token's list of certificates holds one at the least.
+        const own = itemAt(chain, 0);
+        const key = Jwk.publicOf(own.key());
+        // A key that JWS gives no form signs no token, and is refused as a signature that is wrong.
+        const signed = key !== undefined && (await signedBy(token, verify, algorithm, key));
+        if (!signed) {
+            throw new MetadataError('signature');
         }
         if (!madeOutTo(own, this.#signer) || own.purposes()?.includes(FOR_A_SERVER) === false) {
             throw new MetadataError('signer');
         }
         return chain;
+    }
+}
+
+/** Whether `key` verifies `token` as `algorithm` signs. */
+async function signedBy(
+    token: Compact,
+    verify: Verify,
+    algorithm: Algorithm,
+    key: Jwk,
+): Promise<boolean> {
+    try {
+        await token.verify(verify, algorithm, key);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Refuses `chain` as `chain` where `check` finds it breaks a rule. */
+async function chained(
+    verify: Verify,
+    check: x509.Check,
+    chain: readonly x509.Certificate[],
+): Promise<void> {
+    try {
+        await check.verify(verify, chain);
+    } catch (error) {
+        // A check throws only the rule the chain broke.
+        throw new MetadataError('chain', { chain: error as x509.ChainError });
     }
 }
 
@@ -298,17 +404,22 @@ async function listAt(send: Send, url: string): Promise<x509.RevocationList | un
 
 /**
  * The models `payload` lists, where it is metadata as FIDO writes it, no older than `held` and not
- * overdue at `now`. @internal
+ * overdue at `now`, unless `overdue` allows that. @internal
  */
-export function contents(payload: Uint8Array, held: number | undefined, now: Date): Models {
+export function contents(
+    payload: Uint8Array,
+    held: number | undefined,
+    now: Date,
+    overdue: Overdue = 'refused',
+): Models {
     const [models, number] = published(payload) ?? contentsRefused();
     if (held !== undefined && held > number) {
         throw new MetadataError('older');
     }
-    if (!models.standsAt(now)) {
+    if (overdue === 'refused' && !models.standsAt(now)) {
         throw new MetadataError('expired');
     }
-    return models;
+    return models.withOverdue(overdue);
 }
 
 /** Refuses what the metadata says. */
@@ -348,13 +459,14 @@ function published(payload: Uint8Array): readonly [Models, number] | undefined {
 function modelOf(entry: unknown, certificates: Map<string, x509.Certificate | undefined>): Model {
     const members = jsonMembers(entry) ?? contentsRefused();
     const { aaguid, attestationCertificateKeyIdentifiers: keys, statusReports } = members;
-    const { roots, description } = stated(members['metadataStatement'], certificates);
+    const { roots, description, attachments } = stated(members['metadataStatement'], certificates);
     return new Model({
         aaguid: aaguid === undefined ? undefined : identifier(aaguid),
         keys: keys === undefined ? [] : (keyIdentifiers(keys) ?? contentsRefused()),
         roots,
-        statuses: listed(statusReports).flatMap(reported),
+        reports: listed(statusReports).flatMap(reported),
         description,
+        attachments,
     });
 }
 
@@ -368,21 +480,35 @@ function listed(value: unknown): readonly unknown[] {
     return Array.isArray(value) ? value : contentsRefused();
 }
 
-/** The status `report` tells, where it is one read here. */
-function reported(report: unknown): readonly ModelStatus[] {
-    const status = jsonMembers(report)?.['status'];
-    return typeof status === 'string'
-        ? MODEL_STATUSES.filter((known) => known === status)
-        : contentsRefused();
+/**
+ * The report `report` is, where its status is one read here, with the day it took effect where
+ * that is written as ISO 8601 writes one: one written otherwise is kept as one of no day, in force
+ * for as long as it is listed.
+ */
+function reported(report: unknown): readonly Report[] {
+    const members = jsonMembers(report);
+    const status = members?.['status'];
+    if (typeof status !== 'string') {
+        return contentsRefused();
+    }
+    const effective = members?.['effectiveDate'];
+    return MODEL_STATUSES.filter((known) => known === status).map((known) => ({
+        status: known,
+        effective: typeof effective === 'string' ? day(effective) : undefined,
+    }));
 }
 
-/** The roots and the description the metadata statement `value` gives, where there is one. */
+/** The roots, the description and the hints the metadata statement `value` gives, where there is one. */
 function stated(
     value: unknown,
     certificates: Map<string, x509.Certificate | undefined>,
-): { readonly roots: readonly x509.Certificate[]; readonly description: string | undefined } {
+): {
+    readonly roots: readonly x509.Certificate[];
+    readonly description: string | undefined;
+    readonly attachments: readonly Attachment[];
+} {
     if (value === undefined) {
-        return { roots: [], description: undefined };
+        return { roots: [], description: undefined, attachments: [] };
     }
     const members = jsonMembers(value) ?? contentsRefused();
     const written = listed(members['attestationRootCertificates']);
@@ -392,8 +518,11 @@ function stated(
     const roots = written.map((one) =>
         typeof one === 'string' ? certificateOf(one, certificates) : contentsRefused(),
     );
-    const { description } = members;
+    const { description, attachmentHint: hints } = members;
     return {
+        // A hint is shown and judges nothing, so one not written as FIDO writes it costs the hint
+        // alone.
+        attachments: Array.isArray(hints) ? ATTACHMENTS.filter((hint) => hints.includes(hint)) : [],
         roots: roots.filter((one) => one !== undefined),
         description:
             typeof description === 'string' && utf8(description).length <= MOST_NAME_BYTES

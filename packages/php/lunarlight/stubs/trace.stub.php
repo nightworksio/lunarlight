@@ -1,18 +1,19 @@
 <?php
 
 // The classes ext-lunarlight registers for `trace`, as PHP declares them, for an analysis and for
-// an editor: its classes under `Lunarlight\Native\Trace\`. A plain value is a `readonly` property,
+// an editor: its classes under `Lunarlight\Trace\`. A plain value is a `readonly` property,
 // which the extension serves by a getter; what may hold a credential is behind a method. It is
 // never loaded: the extension defines these classes. The extension's `tests/StubTest.php` holds
 // each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
-namespace Lunarlight\Native\Trace {
+namespace Lunarlight\Trace {
     use Exception;
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Redact\Redactor;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
@@ -20,12 +21,17 @@ namespace Lunarlight\Native\Trace {
     use ValueError;
 
     /** A `traceparent` that cannot be read. Only the extension makes one. */
-    final class TraceparentError extends Exception implements Explain
+    final class TraceparentError extends Exception implements Explain, Refusal
     {
         /** @var 'malformed'|'forbidden_version'|'trailing'|'zero_trace_id'|'zero_parent_id' */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -46,12 +52,17 @@ namespace Lunarlight\Native\Trace {
     }
 
     /** A `tracestate` that cannot be read. Only the extension makes one. */
-    final class TraceStateError extends Exception implements Explain
+    final class TraceStateError extends Exception implements Explain, Refusal
     {
         /** @var 'member'|'key'|'value'|'repeated'|'too_many' */
-        public readonly string $kind;
+        public readonly string $reason;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -75,10 +86,10 @@ namespace Lunarlight\Native\Trace {
      * Records a collector did not take. It never names the collector's address. Only the extension
      * makes one.
      */
-    final class ExportError extends Exception implements Explain
+    final class ExportError extends Exception implements Explain, Refusal
     {
         /** @var 'unanswered'|'refused'|'failed' */
-        public readonly string $kind;
+        public readonly string $reason;
 
         /** How many records were lost. */
         public readonly int $records;
@@ -90,6 +101,11 @@ namespace Lunarlight\Native\Trace {
         public readonly ?int $status;
 
         private function __construct()
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name it has in every language. */
+        public function kind(): string
         {
         }
 
@@ -190,7 +206,7 @@ namespace Lunarlight\Native\Trace {
             int $batch = 512,
             int $attributes = 128,
             int $value = 4096,
-            int $wait_ms = 5000,
+            int $waitMs = 5000,
             int $series = 2000,
             int $bytes = 8388608,
         ) {

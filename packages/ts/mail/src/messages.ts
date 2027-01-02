@@ -198,11 +198,6 @@ export function kindUnasked(): said.Message {
     return new said.Message('mail.kind.unasked', 'the dialogue was handed what it did not ask for');
 }
 
-/** An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. */
-export function kindUnanswered(): said.Message {
-    return new said.Message('mail.kind.unanswered', 'the connection to the SMTP server could not be made or broke off, or the server said nothing in time');
-}
-
 /** An SMTP server is the server a mail is handed to, and the dialogue is what the two say to each other. The words in capitals are what is sent and stay as they are. The fault is a message of its own. */
 export function duringGreeting(fault: said.Message): said.Message {
     return new said.Message('mail.during.greeting', `${fault.english} in its greeting`, [
@@ -290,21 +285,6 @@ export function moreSizes(fault: said.Message, bytes: number | bigint, most: num
         said.publicly('fault', said.nested(fault.said)),
         said.publicly('bytes', said.whole(bytes)),
         said.publicly('most', said.whole(most)),
-    ]);
-}
-
-/** It is said of a mail that is to be sent. The fault is a message of its own. */
-export function moreWritten(fault: said.Message): said.Message {
-    return new said.Message('mail.more.written', `${fault.english}, after the whole message was written, so it may have been delivered`, [
-        said.publicly('fault', said.nested(fault.said)),
-    ]);
-}
-
-/** The fault is a message of its own. The connection is one too, and says how it failed. */
-export function moreConnection(fault: said.Message, connection: said.Message): said.Message {
-    return new said.Message('mail.more.connection', `${fault.english}: ${connection.english}`, [
-        said.publicly('fault', said.nested(fault.said)),
-        said.publicly('connection', said.nested(connection.said)),
     ]);
 }
 

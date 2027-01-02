@@ -28,7 +28,8 @@ What is here:
   page anyone may see, a `Bearer`, an `AccessToken` with the
   `Scopes` its route needs, `SameOrigin` for a request that
   changes something and `SameOriginHeader` for one whose body is read
-  piece by piece, an `Allowed` policy, a `Callback` for the
+  piece by piece, `Unchecked` for one that goes without either on
+  purpose, an `Allowed` policy, a `Callback` for the
   browser that comes back from a provider, a `Followed` for the
   browser that followed a sign-in link, and an `Outbox` for what a
   password's work and a link's send.
@@ -43,14 +44,11 @@ What is here:
   with its challenge where a bearer token was asked for, and a line in
   the log. Each refusal of the engine converts into one, so a handler
   hands it on by `?`.
-- `AccessRefused`, why an access token does not let a request past,
+- `AccessError`, why an access token does not let a request past,
   answered with the challenge that names the scopes the route needs and
   where the API says who issues its tokens.
-- With the `testing` feature, which is off by default, `TestSession`: a
-  session begun for a test in the store the application admits sessions
-  from, and the actor a request of the core's `TestHost` is made as, so
-  that a test acts as whoever is signed in through the application's own
-  admission and guards.
+- A session begun for a test, through the application's own admission
+  and guards, is `lunarlight-moth-testkit`'s `TestSession`.
 
 Each argument stands for the engine's type of its name, and is read and
 handed to the engine as that is: a trait of the core's is written for a
@@ -70,6 +68,11 @@ an `AccessKey` or a `Session`, a `MaybeSession` and the subject of a
 policy among them, and that admits none does not start: its start names the
 route and which call of `AppAuth` it lacks. Nor does one of whose routes
 needs a scope that no challenge can name.
+
+Nor does one with a route whose method changes something, a `POST` or a
+`DELETE`, that takes a `Session` or a `MaybeSession` and none of
+`SameOrigin`, `SameOriginHeader` and `Unchecked`: a browser sends the
+session's cookie with a request another site's page makes.
 
 A connection a host holds past the router reads them from its request's
 extensions by `Bearer::admitted` and `Session::admitted`.

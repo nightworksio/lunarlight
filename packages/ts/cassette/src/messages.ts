@@ -96,14 +96,14 @@ export function wantedBody(): said.Message {
 }
 
 /** A cassette is a file of requests and their answers, which a test is run against again. */
-export function readTooLong(limit: number | bigint): said.Message {
+export function readTooLong(most: number | bigint): said.Message {
     const given = [
-        said.publicly('limit', said.whole(limit)),
+        said.publicly('most', said.whole(most)),
     ];
-    if (String(limit) === '1') {
+    if (String(most) === '1') {
         return new said.Message('cassette.read.too_long', 'the cassette is longer than 1 byte', given);
     }
-    return new said.Message('cassette.read.too_long', `the cassette is longer than ${limit} bytes`, given);
+    return new said.Message('cassette.read.too_long', `the cassette is longer than ${most} bytes`, given);
 }
 
 /** JSON is the format a cassette is written in. */
@@ -156,9 +156,61 @@ export function refusedRules(why: string): said.Message {
     ]);
 }
 
+/** An exchange is a request with its answer, and its number counts from 0. */
+export function placeUrl(exchange: number | bigint): said.Message {
+    return new said.Message('cassette.place.url', `exchange ${exchange}, in the URL`, [
+        said.publicly('exchange', said.whole(exchange)),
+    ]);
+}
+
+/** An exchange is a request with its answer, and its number counts from 0. The name is that of a header, a line of a request or an answer. */
+export function placeHeaderRequest(exchange: number | bigint, name: string): said.Message {
+    return new said.Message('cassette.place.header.request', `exchange ${exchange}, in a header of the request: ${name}`, [
+        said.publicly('exchange', said.whole(exchange)),
+        said.privately('name', said.text(name)),
+    ]);
+}
+
+/** An exchange is a request with its answer, and its number counts from 0. The name is that of a header, a line of a request or an answer. */
+export function placeHeaderResponse(exchange: number | bigint, name: string): said.Message {
+    return new said.Message('cassette.place.header.response', `exchange ${exchange}, in a header of the response: ${name}`, [
+        said.publicly('exchange', said.whole(exchange)),
+        said.privately('name', said.text(name)),
+    ]);
+}
+
+/** An exchange is a request with its answer, and its number counts from 0. A body is what follows the headers. */
+export function placeBodyRequest(exchange: number | bigint): said.Message {
+    return new said.Message('cassette.place.body.request', `exchange ${exchange}, in the body of the request`, [
+        said.publicly('exchange', said.whole(exchange)),
+    ]);
+}
+
+/** An exchange is a request with its answer, and its number counts from 0. A body is what follows the headers. */
+export function placeBodyResponse(exchange: number | bigint): said.Message {
+    return new said.Message('cassette.place.body.response', `exchange ${exchange}, in the body of the response`, [
+        said.publicly('exchange', said.whole(exchange)),
+    ]);
+}
+
 /** A cassette is a file of requests and their answers, which a test is run against again. The lines name each request that differs, in English. */
 export function strayedDiffers(lines: string): said.Message {
     return new said.Message('cassette.strayed.differs', `what was asked is not what the cassette holds${lines}`, [
         said.privately('lines', said.text(lines)),
+    ]);
+}
+
+/** A cassette is a file of requests and their answers, which a test is run against again. The request is a method and a URL. */
+export function strayedUnmatched(request: string): said.Message {
+    return new said.Message('cassette.strayed.unmatched', `asked, and not recorded: ${request}`, [
+        said.privately('request', said.text(request)),
+    ]);
+}
+
+/** A cassette is a file of requests and their answers, which a test is run against again. The request is a method and a URL. An exchange is a request with its answer, and its number counts from 0. */
+export function strayedUnused(request: string, exchange: number | bigint): said.Message {
+    return new said.Message('cassette.strayed.unused', `recorded, and not asked: ${request} (exchange ${exchange})`, [
+        said.privately('request', said.text(request)),
+        said.publicly('exchange', said.whole(exchange)),
     ]);
 }

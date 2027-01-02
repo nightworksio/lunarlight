@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -15,8 +15,8 @@ import pytest
 from lunarlight.redact import (
     LONGEST_LINE,
     MARKER,
-    REFERENCE_MOST_BYTES,
-    REFERENCE_MOST_WORD_BYTES,
+    MOST_REFERENCE_BYTES,
+    MOST_REFERENCE_WORD_BYTES,
     Alike,
     Gate,
     Keys,
@@ -33,7 +33,7 @@ from lunarlight.redact import (
     spellings_in_either_case,
 )
 from lunarlight.secret import REDACTED, Secret, SecretText
-from lunarlight_testing import answer_every, described, read, repeated, tables, texts, vector, without_seams
+from lunarlight_testing import answer_every, described, repeated, shared, tables, texts, vector, without_seams
 
 DEEPEST: int = 20_000
 """How deep Python reads and writes JSON here: the deepest vector nests 1500
@@ -82,7 +82,15 @@ def rules(given: dict[str, Any]) -> dict[str, Any]:
         made["shapes"] = [shape(one) for one in held["shapes"]]
     if "named_known" in held:
         made["named_known"] = held["named_known"]
-    made["known"] = [Secret(one["value"], one.get("name")) for one in held.get("known") or []]
+    made["known"] = []
+    replaced: dict[str, list[Secret]] = {}
+    for one in held.get("known") or []:
+        under = replaced.setdefault(one["replacement"], []) if "replacement" in one else made["known"]
+        under.append(Secret(one["value"], one.get("name")))
+    if replaced:
+        made["replaced"] = replaced
+    if "shortest_known" in held:
+        made["shortest_known"] = held["shortest_known"]
     if "references" in held:
         made["references"] = keys(held["references"])
     if "handed" in held:
@@ -132,7 +140,10 @@ def learned_as(given: dict[str, Any], now: list[datetime]) -> Learned:
     which the steps move."""
     held = given["learned"]
     learned = Learned(held["shortest"], **rules(given))
-    if "timed" in held:
+    # A Learned is made with the system's clock, which `system` leaves.
+    if "timed" not in held:
+        learned = learned.for_good()
+    elif held["timed"] != "system":
         now.append(millis(held["timed"]))
         learned = learned.timed(lambda: now[0])
     if "many" in held:
@@ -150,7 +161,11 @@ def stepped(learned: Learned, now: list[datetime], step: dict[str, Any]) -> Any:
     """What one step of a vector answers: what is held, or ``None`` for a
     step that answers nothing."""
     ((what, one),) = step.items()
-    if what == "keep":
+    if what == "at" and one is None:
+        # Past the last instant the engine reads, and read once.
+        now[0] = datetime.max.replace(tzinfo=UTC)
+        assert learned.crowded() is None
+    elif what == "keep":
         learned.keep(carried(one))
     elif what == "keep_until":
         learned.keep_until(Secret(one["value"], one.get("name")), millis(one["expires"]))
@@ -185,8 +200,12 @@ def text(redactor: Redactor, given: str) -> dict[str, Any]:
     assert redactor.text(once, again) == once
     assert not again
     raw = given.encode()
-    for at in range(len(raw) + 1):
-        assert streamed(redactor.stream(), [raw[:at], raw[at:]]) == answer, f"cut at {at}"
+    # A stream removes a line past its bound, and a text has none. So one that is
+    # longer is read by a stream that holds all of it, cut at a few places.
+    step = 1 if len(raw) <= LONGEST_LINE else len(raw) // 16 + 1
+    for at in range(0, len(raw) + 1, step):
+        stream = redactor.stream(max(len(raw), LONGEST_LINE))
+        assert streamed(stream, [raw[:at], raw[at:]]) == answer, f"cut at {at}"
     return answer
 
 
@@ -210,6 +229,8 @@ def nest(given: dict[str, Any]) -> Any:
 
 def redacted(given: dict[str, Any]) -> Any:
     redactor = Redactor(**rules(given))
+    if given.get("left_out") is True:
+        return redactor.left_out
     if "value" in given:
         return value(redactor, given["value"])
     if "nested" in given:
@@ -263,6 +284,9 @@ def answer(given: dict[str, Any]) -> Any:
         return {"ok": redacted(given)}
     except (RuleError, TooMany, Leak) as refused:
         return {"error": refused.kind}
+    except ValueError:
+        # A setting of the values learned that the engine cannot take.
+        return {"error": "request"}
 
 
 def test_every_vector_is_answered_as_it_expects() -> None:
@@ -271,19 +295,19 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(without_seams(written), "redact", case)
         return expected, answer(given)
 
-    assert answer_every(((case, (case, written)) for case, written in read("redact")), one) > 0
+    assert answer_every(((case, (case, written)) for case, written in shared("redact")), one) > 0
 
 
 def test_the_constants_are_the_crates() -> None:
     held = tables("redact")
-    assert held["LONGEST"] == LONGEST_LINE
+    assert held["LONGEST_LINE"] == LONGEST_LINE
     assert MARKER == REDACTED
     assert [one.name for one in Shape.standard()] == [row[0] for row in held["SHAPES"]]
     assert held["MARGIN_SECONDS"] == Learned.MARGIN_SECONDS
     assert held["RETAINED_SECONDS"] == Learned.RETAINED_SECONDS
     assert held["MANY_VALUES"] == Learned.MANY_VALUES
-    assert held["MOST_BYTES"] == REFERENCE_MOST_BYTES
-    assert held["MOST_WORD_BYTES"] == REFERENCE_MOST_WORD_BYTES
+    assert held["MOST_BYTES"] == MOST_REFERENCE_BYTES
+    assert held["MOST_WORD_BYTES"] == MOST_REFERENCE_WORD_BYTES
 
 
 def test_a_name_is_read_as_text_or_as_its_bytes() -> None:

@@ -114,7 +114,7 @@ fn a_wait_that_timed_out_is_asked_again() {
         )
         .answering(Method::Get, next(), Response::new(500, Headers::new(), ""));
     let stopped = answered(run(&runtime(), &http, &Echo)).unwrap();
-    assert_eq!(stopped, Stopped::Refused(500));
+    assert_eq!(stopped, RunError::Refused(500));
     assert_eq!(http.sent().len(), 5);
     http.finish().unwrap();
 }
@@ -182,7 +182,7 @@ fn an_answer_that_was_lost_is_let_go_and_an_error_of_the_runtime_api_stops() {
         );
     assert_eq!(
         answered(step(&runtime(), &broken, &Echo)).unwrap(),
-        Err(Stopped::Refused(500))
+        Err(RunError::Refused(500))
     );
     broken.finish().unwrap();
     let failing = ScriptedHttp::default()
@@ -194,7 +194,7 @@ fn an_answer_that_was_lost_is_let_go_and_an_error_of_the_runtime_api_stops() {
         );
     assert_eq!(
         answered(step(&runtime(), &failing, &Echo)).unwrap(),
-        Err(Stopped::Refused(500))
+        Err(RunError::Refused(500))
     );
     failing.finish().unwrap();
 }
@@ -227,7 +227,7 @@ fn an_invocation_without_an_id_stops_the_runtime_unanswered() {
     );
     assert_eq!(
         answered(step(&runtime(), &http, &Echo)).unwrap(),
-        Err(Stopped::Unidentified)
+        Err(RunError::Unidentified)
     );
     assert_eq!(http.sent().len(), 1);
     http.finish().unwrap();
@@ -251,7 +251,7 @@ fn a_function_that_could_not_start_says_so_once() {
     );
     assert_eq!(
         answered(unstarted(&runtime(), &http, &failure)).unwrap(),
-        Err(Stopped::Refused(500))
+        Err(RunError::Refused(500))
     );
     http.finish().unwrap();
 }

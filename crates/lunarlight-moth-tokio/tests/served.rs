@@ -19,27 +19,29 @@ mod served {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::proxy::Forwarding;
-    use lunarlight_http::{HostName, Listening};
-    use lunarlight_moth::doctor::{Check, Finding};
+    use lunarlight_doctor::{Check, Finding};
+    use lunarlight_http::{HostName, Listening, proxy::Forwarding};
+    use lunarlight_log::Line;
     use lunarlight_moth::{
-        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
+        App, Body, Fails, Feature, Health, Limits, Peer, RateLimits, TrustedProxies,
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
-    use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
+    use lunarlight_moth_otel::AppOtel as _;
     use lunarlight_moth_queue::AppQueues as _;
-    use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
+    use lunarlight_moth_tokio::{Backend, Config, Host, HostError, Protocols};
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, MessageId, Outbox, Queue, QueueName, Received, Sender as _,
+        Consumer, Envelope, MessageId, Outbox, Queue, QueueName, Received, Sender as _, WorkError,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_signin::Bearers;
     use lunarlight_sql::{Bound, Database};
+    use lunarlight_store::address::DATABASE_URL;
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use lunarlight_testkit::{FakeSender, FakeSubscribers};
     use lunarlight_token::{Keys, Mint, Signing};
+    use lunarlight_trace::{Metering, Temporality};
     use lunarlight_webhook_sender::{
         OffKind, Record, RecordState, Rule, Subscriber, SubscriberId, Webhooks,
     };
@@ -173,7 +175,7 @@ mod served {
             .limits(Limits::new().body(8))
             .get("/hello", || async { "hello" })
             .unwrap()
-            .post("/echo", |body: Body| async move { body.0 })
+            .post("/echo", |body: Body| async move { body.into_vec() })
             .unwrap()
             .get("/late", move || {
                 let mut late = late.clone();
@@ -419,7 +421,7 @@ mod served {
     fn consuming(done: mpsc::UnboundedSender<u64>) -> App<()> {
         let handler = move |received: Received<Errand>| {
             done.send(received.message().0).ok();
-            async { Ok::<(), Failure>(()) }
+            async { Ok::<(), WorkError>(()) }
         };
         let consumer = Consumer::new(errand_queue(), handler, Undrawn);
         hello().queue(consumer).unwrap()
@@ -632,31 +634,6 @@ mod served {
         );
     }
 
-    /// A scheduled job's wait runs beside the connections and stops with them;
-    /// the job's runs are the unit tests', on a clock that is not the machine's.
-    #[tokio::test]
-    async fn a_job_waits_beside_the_connections_and_stops_with_them() {
-        let (host, mut said) = opened(Backend::Memory).await;
-        let schedule = lunarlight_schedule::Schedule::new(
-            lunarlight_schedule::Cron::parse("0 0 1 1 *").unwrap(),
-            jiff::tz::TimeZone::UTC,
-        );
-        let app = hello()
-            .schedule("report", schedule, |_, _| async { Ok::<(), io::Error>(()) })
-            .unwrap();
-        let (answer, served) = served(host, app, |address| async move {
-            let get = Request::get("/hello")
-                .header("host", "notes.example")
-                .body(String::new())
-                .unwrap();
-            http1(address, get).await
-        })
-        .await;
-        served.unwrap();
-        assert_eq!(answer.status, StatusCode::OK);
-        assert_eq!(notes(&mut said).last().unwrap(), "info stopped");
-    }
-
     /// Whether the store a key-value store is kept in answers: a check of
     /// the application's readiness.
     struct Reachable<K>(K);
@@ -740,11 +717,9 @@ mod served {
             .reported(Mail);
         let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();
         let verifier = RustCrypto::new(Undrawn);
-        let app = App::new(()).bearers_outliving_resets(
-            Bearers::new(keys, "doctor"),
-            verifier,
-            SystemClock,
-        );
+        let app = App::new(())
+            .bearers_outliving_resets(Bearers::new(keys, "doctor"), verifier, SystemClock)
+            .unwrap();
         let app = if laid_out {
             app.starting("kv", async move { laid.lay_out().await })
         } else {
@@ -841,6 +816,7 @@ mod served {
         let verifier = RustCrypto::new(Undrawn);
         let app = App::new(())
             .bearers_outliving_resets(Bearers::new(keys, "doctor"), verifier, SystemClock)
+            .unwrap()
             .metered(&meter, SystemClock)
             .get("/notes/{id}", || async { "a note" })
             .unwrap()
@@ -939,4 +915,6 @@ mod served {
         assert_eq!(sent_nowhere_inside(&host).await, left);
         assert_eq!(Box::pin(polled(host, &[("a", 1), ("b", 2)])).await, [1, 2]);
     }
+
+    mod jobs;
 }

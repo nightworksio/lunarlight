@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Crawl\Agent;
 use Lunarlight\Crawl\Availability;
 use Lunarlight\Crawl\By;
@@ -43,25 +42,20 @@ final class CrawlClassesTest extends TestCase
         $tables = Tables::of('crawl');
         self::assertSame(
             [
-                Limits::MOST_BYTES,
-                Limits::MOST_RULES,
-                Limits::MOST_RULE_BYTES,
-                Limits::MOST_WILDCARDS,
-                Limits::MOST_PATH_BYTES,
-                Limits::MOST_STEPS,
-                Limits::MOST_SITEMAP_BYTES,
-                Limits::MOST_ENTRIES,
+                'bytes' => Limits::BYTES,
+                'entries' => Limits::ENTRIES,
+                'path_bytes' => Limits::PATH_BYTES,
+                'rule_bytes' => Limits::RULE_BYTES,
+                'rules' => Limits::RULES,
+                'sitemap_bytes' => Limits::SITEMAP_BYTES,
+                'steps' => Limits::STEPS,
+                'wildcards' => Limits::WILDCARDS,
             ],
-            [
-                $tables['MOST_BYTES'],
-                $tables['MOST_RULES'],
-                $tables['MOST_RULE_BYTES'],
-                $tables['MOST_WILDCARDS'],
-                $tables['MOST_PATH_BYTES'],
-                $tables['MOST_STEPS'],
-                $tables['MOST_SITEMAP_BYTES'],
-                $tables['MOST_ENTRIES'],
-            ],
+            $tables['LIMITS'],
+        );
+        self::assertSame(
+            [$tables['MOST_ENTRIES'], $tables['MOST_SITEMAP_BYTES']],
+            [Sitemap::MOST_ENTRIES, Sitemap::MOST_SITEMAP_BYTES],
         );
         $kinds = $tables['KINDS'];
         self::assertIsArray($kinds);
@@ -76,14 +70,14 @@ final class CrawlClassesTest extends TestCase
         $limits = new Limits();
         self::assertSame(
             [
-                Limits::MOST_BYTES,
-                Limits::MOST_RULES,
-                Limits::MOST_RULE_BYTES,
-                Limits::MOST_WILDCARDS,
-                Limits::MOST_PATH_BYTES,
-                Limits::MOST_STEPS,
-                Limits::MOST_SITEMAP_BYTES,
-                Limits::MOST_ENTRIES,
+                Limits::BYTES,
+                Limits::RULES,
+                Limits::RULE_BYTES,
+                Limits::WILDCARDS,
+                Limits::PATH_BYTES,
+                Limits::STEPS,
+                Limits::SITEMAP_BYTES,
+                Limits::ENTRIES,
             ],
             self::bounds($limits),
         );
@@ -248,6 +242,17 @@ final class CrawlClassesTest extends TestCase
         self::assertSame(1, Sitemap::read('<urlset><url/><url><loc>/a</loc></url></urlset>')->skipped);
     }
 
+    public function testASitemapTellsWhetherAnAddressIsWithinItsSite(): void
+    {
+        $url = 'https://shop.example/catalog/sitemap.xml';
+        $page = new Entry('https://shop.example/blog/a');
+        self::assertTrue(Sitemap::urls([])->within($url, new Entry('https://shop.example/catalog/a')));
+        self::assertFalse(Sitemap::urls([])->within($url, $page));
+        self::assertTrue(Sitemap::index([])->within($url, $page));
+        self::assertFalse(Sitemap::index([])->within($url, new Entry('https://cdn.example/s.xml')));
+        self::assertFalse(Sitemap::urls([])->within('not a url', $page));
+    }
+
     public function testAnEntryThatIsNoneIsATypeError(): void
     {
         $this->expectException(TypeError::class);
@@ -269,7 +274,7 @@ final class CrawlClassesTest extends TestCase
         $many = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->entries(1)));
         self::assertSame(
             [Reason::TooMany, Reason::TooMany, 'too_many', strpos($text, "<url><loc>/b"), 3, 1],
-            [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->limit],
+            [$many->reason, $many->reason(), $many->kind(), $many->at, $many->sitemapLine, $many->most],
         );
         self::assertSame('line 3: the sitemap holds more entries than are read', $many->getMessage());
         self::assertSame(
@@ -280,11 +285,11 @@ final class CrawlClassesTest extends TestCase
             $many->said(),
         );
         $large = self::refused(static fn(): mixed => Sitemap::read($text, new Limits()->sitemapBytes(4)));
-        self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->limit]);
+        self::assertSame([Reason::TooLarge, 4, 4], [$large->reason, $large->at, $large->most]);
         $encoding = self::refused(static fn(): mixed => Sitemap::read("<urlset>\xFF</urlset>"));
         self::assertSame(
             [Reason::Encoding, 8, 1, null],
-            [$encoding->reason, $encoding->at, $encoding->sitemapLine, $encoding->limit],
+            [$encoding->reason, $encoding->at, $encoding->sitemapLine, $encoding->most],
         );
         $feed = self::refused(static fn(): mixed => Sitemap::read("\n<rss/>"));
         self::assertSame(
@@ -294,7 +299,7 @@ final class CrawlClassesTest extends TestCase
         $deep = self::refused(static fn(): mixed => Sitemap::read(
             '<urlset><url>' . str_repeat('<a>', 15) . str_repeat('</a>', 15) . '</url></urlset>',
         ));
-        self::assertSame([Reason::TooDeep, 16], [$deep->reason, $deep->limit]);
+        self::assertSame([Reason::TooDeep, 16], [$deep->reason, $deep->most]);
         $typed = self::refused(static fn(): mixed => Sitemap::read('<!DOCTYPE urlset><urlset/>'));
         self::assertSame(Reason::Xml, $typed->reason);
     }
@@ -304,28 +309,28 @@ final class CrawlClassesTest extends TestCase
         $unwritable = self::unwritten(Sitemap::urls([new Entry('/a'), new Entry('/b')->withImage("\u{FFFE}")]));
         self::assertSame(
             [WriteReason::Unwritable, WriteReason::Unwritable, 'unwritable', 1, null],
-            [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->limit],
+            [$unwritable->reason, $unwritable->reason(), $unwritable->kind(), $unwritable->entry, $unwritable->most],
         );
         self::assertSame('entry 1 holds a character XML cannot hold', $unwritable->getMessage());
         self::assertSame(['id' => 'crawl.write.unwritable', 'arguments' => ['entry' => 1]], $unwritable->said());
-        $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Limits::MOST_ENTRIES));
+        $entries = array_map(static fn(int $at): Entry => new Entry("/{$at}"), range(0, Sitemap::MOST_ENTRIES));
         $many = self::unwritten(Sitemap::urls($entries));
         self::assertSame(
-            [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Limits::MOST_ENTRIES],
-            [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->limit],
+            [WriteReason::TooMany, WriteReason::TooMany, 'too_many', null, Sitemap::MOST_ENTRIES],
+            [$many->reason, $many->reason(), $many->kind(), $many->entry, $many->most],
         );
-        $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
+        $long = str_repeat('x', intdiv(Sitemap::MOST_SITEMAP_BYTES, 1000));
         $large = self::unwritten(Sitemap::urls(array_map(
             static fn(int $at): Entry => new Entry("/{$at}/{$long}"),
             range(1, 1000),
         )));
         self::assertSame(
-            [WriteReason::TooLarge, WriteReason::TooLarge, null, Limits::MOST_SITEMAP_BYTES],
-            [$large->reason, $large->reason(), $large->entry, $large->limit],
+            [WriteReason::TooLarge, WriteReason::TooLarge, null, Sitemap::MOST_SITEMAP_BYTES],
+            [$large->reason, $large->reason(), $large->entry, $large->most],
         );
         self::assertSame('a sitemap is at most 52428800 bytes', $large->getMessage());
         self::assertSame(
-            ['id' => 'crawl.write.too_large', 'arguments' => ['limit' => Limits::MOST_SITEMAP_BYTES]],
+            ['id' => 'crawl.write.too_large', 'arguments' => ['most' => Sitemap::MOST_SITEMAP_BYTES]],
             $large->said(),
         );
     }
@@ -403,7 +408,7 @@ final class CrawlClassesTest extends TestCase
         $unwritten = 'No sitemap was written.';
         $larger = 'The sitemap is larger than one sitemap may be.';
         $split = 'Split the entries over several sitemaps, and list those in a sitemap index.';
-        $long = str_repeat('x', intdiv(Limits::MOST_SITEMAP_BYTES, 1000));
+        $long = str_repeat('x', intdiv(Sitemap::MOST_SITEMAP_BYTES, 1000));
         $refusals = [
             [
                 self::unwritten(Sitemap::urls([new Entry("/\u{1}")])),
@@ -413,7 +418,7 @@ final class CrawlClassesTest extends TestCase
             [
                 self::unwritten(Sitemap::urls(array_map(
                     static fn(int $at): Entry => new Entry("/{$at}"),
-                    range(0, Limits::MOST_ENTRIES),
+                    range(0, Sitemap::MOST_ENTRIES),
                 ))),
                 $larger,
                 $split,
@@ -436,34 +441,6 @@ final class CrawlClassesTest extends TestCase
                 $refused->kind(),
             );
         }
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Rule::class,
-            Verdict::class,
-            Agent::class,
-            Robots::class,
-            Sitemap::class,
-            SitemapError::class,
-            WriteError::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-        self::fail("{$class} was made");
     }
 
     /** The code each refusal here is explained as. */

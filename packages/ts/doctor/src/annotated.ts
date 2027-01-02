@@ -2,7 +2,7 @@
 // review.
 
 import type { Status } from './finding.ts';
-import { message } from './render.ts';
+import { message, placed } from './render.ts';
 import type { Checked, Report } from './report.ts';
 
 /** How loud an annotation is, as GitHub names each level. */
@@ -56,28 +56,29 @@ export interface Annotated {
 /**
  * `report` as the annotations of a check run: one for each check that did not simply hold, on the
  * line its finding points at, on line 1 of its file where it is about the whole file, or on line
- * 1 of `unplaced` where it points at no file. A check run takes an annotation only with a file
- * and a line, so a finding that points at no file is no annotation where `unplaced` names none.
+ * 1 of `unplaced` where it points at no file, or at one not written from the root
+ * (`Location.isWithinRoot`). A check run takes an annotation only with a file and a line, so a
+ * finding that points at no file is no annotation where `unplaced` names none.
  *
  * Nothing here cuts a text or changes a path: the forge package holds each annotation to what
  * GitHub takes when the run is changed, and refuses the change by a kind.
  */
 export function annotated(report: Report, unplaced: string | undefined): Annotated {
-    const placed: Placed[] = [];
+    const annotations: Placed[] = [];
     const left: Checked[] = [];
     for (const checked of report.checks) {
         const level = LEVELS[checked.finding.status];
         if (level === undefined) {
             continue;
         }
-        const { location } = checked.finding;
+        const location = placed(checked);
         const path = location?.file ?? unplaced;
         if (path === undefined) {
             left.push(checked);
             continue;
         }
         const column = location?.column;
-        placed.push({
+        annotations.push({
             checked,
             path,
             line: location?.line ?? 1,
@@ -87,7 +88,7 @@ export function annotated(report: Report, unplaced: string | undefined): Annotat
             message: message(checked),
         });
     }
-    return { placed, unplaced: left };
+    return { placed: annotations, unplaced: left };
 }
 
 /**

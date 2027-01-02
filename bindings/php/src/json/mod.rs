@@ -21,6 +21,7 @@
 mod document;
 mod edit;
 mod error;
+mod itemised;
 mod options;
 mod pointer;
 mod rpc;
@@ -29,9 +30,12 @@ mod value;
 
 use ext_php_rs::builders::ModuleBuilder;
 
+use crate::identity::Classes;
+
 pub(crate) use document::{Document, Json};
 pub(crate) use edit::{Edits, NewValue, Replacement, Session};
 pub(crate) use error::{JsonError, PointerError, PointerKind, Reason};
+pub(crate) use itemised::Itemised;
 pub(crate) use options::{Integers, Layout, Limits, LineEnd};
 pub(crate) use pointer::Pointer;
 pub(crate) use rpc::{
@@ -50,28 +54,29 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Integers>()
         .enumeration::<RpcVersion>()
         .enumeration::<RpcFlaw>()
-        .class::<JsonError>()
-        .class::<PointerError>()
-        .class::<Limits>()
-        .class::<Layout>()
-        .class::<Json>()
-        .class::<Document>()
-        .class::<Node>()
-        .class::<Key>()
-        .class::<JsonNumber>()
-        .class::<JsonObject>()
-        .class::<Pointer>()
-        .class::<NewValue>()
-        .class::<Edits>()
-        .class::<Replacement>()
-        .class::<Session>()
-        .class::<RpcCall>()
-        .class::<RpcFailure>()
-        .class::<RpcReply>()
-        .class::<RpcRequest>()
-        .class::<RpcFault>()
-        .class::<RpcAnswer>()
-        .class::<RpcInvalid>()
-        .class::<RpcBatched>()
-        .class::<Rpc>()
+        .identity_class::<JsonError>()
+        .identity_class::<PointerError>()
+        .identity_class::<Limits>()
+        .identity_class::<Layout>()
+        .identity_class::<Json>()
+        .identity_class::<Document>()
+        .identity_class::<Itemised>()
+        .identity_class::<Node>()
+        .identity_class::<Key>()
+        .identity_class::<JsonNumber>()
+        .identity_class::<JsonObject>()
+        .identity_class::<Pointer>()
+        .identity_class::<NewValue>()
+        .identity_class::<Edits>()
+        .identity_class::<Replacement>()
+        .identity_class::<Session>()
+        .identity_class::<RpcCall>()
+        .identity_class::<RpcFailure>()
+        .identity_class::<RpcReply>()
+        .identity_class::<RpcRequest>()
+        .identity_class::<RpcFault>()
+        .identity_class::<RpcAnswer>()
+        .identity_class::<RpcInvalid>()
+        .identity_class::<RpcBatched>()
+        .identity_class::<Rpc>()
 }

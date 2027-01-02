@@ -1,0 +1,49 @@
+{
+  "component": "forge",
+  "case": "flow/github-login-of-a-job-s-token-is-whom-graphql-says",
+  "input": {
+    "forge": "github",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "login": {}
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\": \"Resource not accessible by integration\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\":{\"viewer\":{\"login\":\"github-actions[bot]\",\"databaseId\":41898282,\"__typename\":\"User\"}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 41898282,
+        "login": "github-actions[bot]",
+        "name": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/user",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "{ viewer { login databaseId } }",
+            "variables": {}
+          }
+        }
+      ]
+    }
+  }
+}

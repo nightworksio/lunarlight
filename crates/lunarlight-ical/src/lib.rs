@@ -54,11 +54,33 @@
 //! `VCALENDAR`. A component left open, an `END` that closes another, and a
 //! property outside every component are each refused, with the line.
 //!
+//! A refusal of what was read is at a [`Place`]: the first byte of the
+//! content line it is about, counted from the start of the file, a byte
+//! order mark among them, and the line that content line starts on.
+//!
 //! The times an event is placed by, `DTSTART`, `DTEND` and `DURATION`, are
 //! refused where they cannot be read, as an event placed at a guessed time
 //! is a wrong answer about when someone is busy. Every other property of an
 //! event that cannot be read as its type is kept as it was written,
 //! beside those the event does not type, so nothing a file says is lost.
+//!
+//! # Passed over
+//!
+//! A calendar holds what others put in it: an invitation is a stranger's, and
+//! lands in the week of whoever it names. So an event that cannot be read, and
+//! one whose `TZID` names a zone nobody knows, hides no other, and the next
+//! reading of the same file is as good as this one. Each answer leaves it out
+//! whole and says why, as an [`Error`] with its line: [`Events::unread`],
+//! [`Expansion::unread`], [`Alarms::unread`] and [`Busy::unread`].
+//!
+//! What is taken is never called free in silence. [`Busy::periods`] refuses
+//! where an event is passed over or a bound was met, and [`Busy::at_least`] is
+//! what is known to be taken all the same. A caller that would rather have no
+//! answer than one with a gap asks [`Events::strict`], [`Expansion::strict`]
+//! or [`Alarms::strict`].
+//!
+//! What is no line, no text or no calendar refuses the file, as there is no
+//! telling where the next event begins.
 //!
 //! # Recurrence
 //!
@@ -76,16 +98,21 @@
 //!
 //! The start is the first time whether its rule names it or not, and counts
 //! toward its `COUNT`. A time named twice is one time. An override, an event
-//! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and
-//! with `RANGE=THISANDFUTURE` moves every later one by as much as it moves
-//! its own. An occurrence is in a window where it starts before the window
+//! with the `UID` and a `RECURRENCE-ID`, replaces the time it names, and with
+//! `RANGE=THISANDFUTURE` moves every later one by as much as it moves its own.
+//!
+//! Where the file has several events of its `UID`, it is the first's override
+//! and answered once; an event with no `UID` overrides nothing and nothing
+//! overrides it. An occurrence is in a window where it starts before the window
 //! ends and ends after it starts, or takes no time at its start or after.
 //!
-//! The work is bounded whatever a file says. A rule names no time before
-//! the earliest that can reach the window, and none after the window: one
-//! with a `COUNT` is walked from the period of its start, the times before
-//! the window counted by their number, and one without from the period the
-//! window needs first.
+//! The work is bounded whatever a file says. A rule names no time before the
+//! earliest that can reach the window, and none after the window. One with a
+//! `COUNT` numbers its times from its start: where each of its periods holds as
+//! many times, those before the window's are counted by division, and else each
+//! is walked, its times before the window counted by their number.
+//!
+//! One without is walked from the period the window needs first.
 //!
 //! A rule names at most 10,000 times, and examines at most a 400-year cycle of
 //! the calendar's days, so a rule of the 30th of February ends rather than
@@ -93,8 +120,13 @@
 //!
 //! A file may hold thousands of rules, so the walks of one expansion, its
 //! zones' among them, also share one bound of times named and one of days
-//! examined and times of day laid out, each `RDATE` a time named and each
-//! `EXDATE` a step.
+//! examined and times of day laid out, each `RDATE`, a zone's among them, a
+//! time named and each `EXDATE` a step.
+//!
+//! A year or a month wholly before the window is one step once one of its shape
+//! was examined, its first weekday and leap years or its number, first weekday
+//! and length deciding its days, so counted rules of decades ago leave the
+//! bound to the walks after them.
 //!
 //! An expansion answers at most [`MOST_OCCURRENCES`], the earliest, and holds no
 //! more than one past them at once; once it holds that many, no rule is walked
@@ -106,11 +138,12 @@
 //!
 //! # Alarms
 //!
-//! An alarm is read strictly where it says when it fires, as a reminder at
-//! a guessed time is one too early or too late: it has an `ACTION` and a
-//! `TRIGGER`, once each, a `REPEAT` and a `DURATION` together or neither,
-//! and one that cannot be read refuses its event, on its line. A trigger is
-//! a length before or after its event's start or end, or a moment in UTC.
+//! An alarm is read strictly where it says when it fires, as a reminder at a
+//! guessed time is one too early or too late: it has an `ACTION` and a
+//! `TRIGGER`, once each, a `REPEAT` and a `DURATION` together or neither, and
+//! one that cannot be read keeps its event from being read, on its line. A
+//! trigger is a length before or after its event's start or end, or a moment
+//! in UTC.
 //!
 //! A length's days are days on the clock the event's times are read by, as
 //! an event's own length is, so an alarm a day before a meeting at nine is
@@ -127,18 +160,20 @@
 //! each firing is then kept where it is in the window. The repeats before
 //! the window are counted past rather than walked.
 //!
-//! At most [`MOST_FIRINGS`] are answered, the first found time by time, after
-//! at most [`MOST_FIRINGS_TRIED`] instants worked out, in the window or not,
-//! [`Alarms::cut_short`] saying where a bound cut the answer short. Every
-//! firing shares its alarm, which may be large, rather than copying it.
+//! At most [`MOST_FIRINGS`] are answered, the earliest, as an expansion
+//! answers its earliest occurrences, after at most [`MOST_FIRINGS_TRIED`]
+//! instants worked out, in the window or not, [`Alarms::cut_short`] saying where
+//! a bound cut the answer short. Every firing shares its alarm, which may be
+//! large, rather than copying it.
 //!
 //! # Free and busy
 //!
 //! A `VFREEBUSY`'s times are moments in UTC, as RFC 5545 asks, and one
 //! that is not is refused; a `FBTYPE` it does not know is `BUSY`, as RFC
 //! 5545 asks a reader to take it. Its stretches are held sorted, those of
-//! one type that overlap or touch merged into one, and written one
-//! `FREEBUSY` for each type.
+//! one type that overlap or touch merged into one, and written as one
+//! `FREEBUSY` for each type, or several where a type has more than
+//! [`MOST_VALUES_OF_A_PROPERTY`] stretches.
 //!
 //! [`Calendar::busy`] takes each time an event happens within a window, but
 //! of an event that is `TRANSPARENT` or `CANCELLED`: `BUSY-TENTATIVE` where
@@ -148,11 +183,11 @@
 //!
 //! # Zones
 //!
-//! A `TZID` names the calendar's own `VTIMEZONE` where it defines the
-//! name, as it says what the writer's clocks did, and else the zone the
-//! caller's lookup answers for it, from the database it has. A name neither
-//! knows is refused with the line that names it. A day and a time in no
-//! zone are read in the window's zone, UTC unless the caller names one.
+//! A `TZID` names the calendar's own `VTIMEZONE` where it defines the name, as
+//! it says what the writer's clocks did, and else the zone the caller's lookup
+//! answers for it, from the database it has. An event of a name neither knows
+//! is passed over, with the line that names it. A day and a time in no zone
+//! are read in the window's zone, UTC unless the caller names one.
 //!
 //! The writer writes a `VTIMEZONE` from the database for the years its
 //! events' times span, each change of offset as the instant it happened at
@@ -175,6 +210,15 @@
 //! A moment is written in UTC with `Z`, a day as `VALUE=DATE`, a wall-clock
 //! time in a zone with its `TZID`, and one in no zone as it is.
 //!
+//! What this crate writes, it reads. An event whose recurrence its reader
+//! refuses, a rule with no start or a time of another kind than the start, is
+//! refused when written, with a kind of its own, rather than read back as a
+//! fault in a file.
+//!
+//! A list of values, `FREEBUSY` and a zone's `RDATE`, is written as several
+//! properties of at most [`MOST_VALUES_OF_A_PROPERTY`] values each, so no line
+//! it writes passes the line a reader reads.
+//!
 //! # Credentials
 //!
 //! A calendar holds whatever its author wrote: a meeting's link with its
@@ -182,7 +226,7 @@
 //! [`Calendar`], a [`Component`], a [`Property`], an [`Event`], an
 //! [`Alarm`] and a [`FreeBusy`] says what they are named and how many
 //! things they hold, never what a value says, and an [`Error`] holds a kind
-//! and a line.
+//! and a place.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`. Vectors under
@@ -205,7 +249,7 @@
 //! assert!(written.contains("\r\nSUMMARY:Closed\\; back\\non the 27th\r\n"));
 //!
 //! let read = Calendar::read(written.as_bytes(), Limits::new()).unwrap();
-//! let events = read.events().unwrap();
+//! let events = read.events().strict().unwrap();
 //! assert_eq!(events[0].summary(), Some("Closed; back\non the 27th"));
 //! assert_eq!(events[0].start(), Some(&When::Date(date(2026, 12, 24))));
 //! ```
@@ -248,7 +292,7 @@ pub use alarm::{
     Action, Alarm, Alarms, Firing, MOST_FIRINGS, MOST_FIRINGS_TRIED, Related, Trigger,
 };
 pub use busy::{Busy, BusyPeriod, BusyType};
-pub use calendar::Calendar;
+pub use calendar::{Calendar, Events};
 pub use error::{Error, Kind};
 pub use event::{Event, Range, Rdate, Status, Transparency};
 pub use expand::{Expansion, MOST_OCCURRENCES, Occurrence, Window};
@@ -260,6 +304,13 @@ pub use text::{escaped, unescaped};
 pub use tree::{Component, Param, Property};
 pub use value::{Duration, MOST_ZONE_NAME_BYTES, Period, When};
 pub use vtimezone::time_zone;
+pub use write::MOST_VALUES_OF_A_PROPERTY;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// Where a refusal is: the first byte of its content line, and the line
+/// that starts on.
+pub use lunarlight_lines::Place;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

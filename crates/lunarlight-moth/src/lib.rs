@@ -123,11 +123,11 @@
 //!   [`RouteError`], each way a route is not added. A feature crate's
 //!   refusal is a [`FeatureRefusal`], of a kind and a status of its own,
 //!   which the pipeline answers, logs and explains as the core's.
-//! - The pipeline every request passes through, each [`Stage`] on until
-//!   the application takes it out by name: problems, request ids, logs, a
-//!   body limit, security headers and compression, set with [`Limits`],
-//!   [`RequestIds`], a [`Log`], [`App::security_headers`] and
-//!   [`App::compression`].
+//! - The pipeline every request passes through, each [`Stage`] on until the
+//!   application takes it out by name: problems, request ids, logs, a body
+//!   limit, security headers and compression, set with [`Limits`],
+//!   [`RequestIds`], a [`Log`](lunarlight_log::Log),
+//!   [`App::security_headers`] and [`App::compression`].
 //! - `lunarlight-http`'s `Nonce`, which a page's handler takes as an
 //!   argument to mark its own scripts with. An application that has no
 //!   source to draw it from does not start, and one whose source fails
@@ -143,18 +143,14 @@
 //!   feature crate that hands a request on to handlers of its own.
 //! - [`App::starting`]: the steps an application runs once before it
 //!   serves, and [`StartError`], why it did not start.
-//! - [`App::webhook`]: a route whose request a [`Webhook`] verifies by
-//!   `lunarlight-webhook`'s scheme before its handler runs, which takes
-//!   what was proven as a `lunarlight_webhook::Verified`, with a replay
-//!   refused through `Verified::once` where the hook remembers what it
-//!   verified.
 //! - [`App::schedule`]: a job that runs at each instant of a cron schedule or
 //!   an interval of `lunarlight-schedule`'s, which a host reads with
 //!   [`App::jobs`], maps to a trigger of its own, and runs with
 //!   [`App::fire`]; [`App::due`] and [`App::next_due`] say which is due
 //!   when, and [`JobError`] why a job was not added or did not run. An
 //!   answer that leaves a job to be run later carries a [`Wake`], its name
-//!   and its instant, which the host takes off and fires.
+//!   and its instant, which the host takes off and fires; a job leaves one
+//!   by answering it, as [`Done`] says.
 //! - [`App::schedule_at`]: a job that runs at the moment the application
 //!   names each time its host looks, such as the earliest of what it holds
 //!   back; a host lists them with [`App::moments`], asks each with
@@ -201,13 +197,13 @@
 //! - [`App::later`]: the work a handler leaves through a [`Leave`] to be
 //!   done once its answer is written, held to a [`Later`]'s bound, a
 //!   request past it answered `503` as [`Busy`]; each piece cut at its
-//!   deadline, and named by [`App::undone`] where its host stops first.
+//!   deadline, and named by [`App::undone`] where its host stops first; and
+//!   [`App::leaving`], for an application whose jobs or chat sessions leave
+//!   work too.
 //! - [`App::liveness`], [`App::readiness`] and [`App::doctor`]: whether
 //!   the application is up, whether it is ready, as the checks of a
 //!   [`Health`] say, and `lunarlight-doctor`'s report of every check, past
 //!   a guard the application chooses, as [Health](#health) says.
-//! - [`Audit`]: who did what to what, and when, kept in the store every
-//!   instance shares, as [The audit log](#the-audit-log) says.
 //! - [`App::answer_from`]: what a host hands each request over with, its
 //!   head and its body as a [`HostBody`](handover::HostBody): the body read
 //!   whole or piece by piece, as the application reads it, once for every
@@ -231,11 +227,13 @@
 //!   headers, a body of JSON, of a form's fields or of a form's parts, and
 //!   the [`Actor`] it is made as; and [`TestAnswer`], whose checks each say
 //!   what was expected and show the answer where it is another, as an
-//!   [`Unmet`].
+//!   [`Unmet`]. Of a stream of events it holds all that was written, and of
+//!   a socket the client's end, a [`TestSocket`].
 //!
 //! With the `problem` feature, on by default, a [`Refusal`], a
-//! [`RouteError`], a [`CorsError`], a [`StartError`], a [`JobError`] and an
-//! [`AuditError`] each explain themselves as a
+//! [`RouteError`], a [`CorsError`], a [`StartError`], a [`JobError`] and,
+//! with the `audit` feature, `lunarlight-audit`'s `AuditError` each explain
+//! themselves as a
 //! `lunarlight_problem::Problem`, and a handler answers with one of the
 //! application's own.
 //!
@@ -244,14 +242,13 @@
 //!
 //! | Feature | What it carries |
 //! |---|---|
-//! | `webhook` | inbound webhooks |
 //! | `health` | the health routes |
 //! | `schedule` | jobs |
 //! | `idempotency` | a request sent again, carried out once |
 //! | `limit` | rate limits |
 //! | `caching` | answers that are kept, and conditions |
 //! | `compression` | answers packed with gzip |
-//! | `audit` | the audit log |
+//! | `audit` | an `AuditError` of `lunarlight-audit` answered as a problem |
 //! | `sse` | streams of events |
 //! | `socket` | sockets |
 //!
@@ -269,14 +266,16 @@
 //! - [`Stage::RequestIds`]: each request has a [`RequestId`], the one it
 //!   arrives with where it is a short token and drawn otherwise, answered
 //!   in a header and written in each line it logs.
-//! - [`Stage::Logs`]: each request and its answer is a [`Line`], and so is
-//!   each refusal and problem, and each line a handler writes through its
-//!   [`Logger`], with typed fields beside its text and the span it was
-//!   written in, as [Logs](#logs) says; every one passes through a `lunarlight_redact::Redactor`
-//!   before the application's [`Log`] sees it, and where no redactor could
-//!   be built, a line that says so is written in its place. A host's own
-//!   lines pass through the same, with [`App::host_line`], or through a
-//!   redactor of its own with [`host_line`] where it holds no application.
+//! - [`Stage::Logs`]: each request and its answer is a
+//!   [`Line`](lunarlight_log::Line), and so is each refusal and problem,
+//!   and each line a handler writes through its [`Logger`], with typed
+//!   fields beside its text and the span it was written in, as
+//!   [Logs](#logs) says; every one passes through a
+//!   `lunarlight_redact::Redactor` before the application's
+//!   [`Log`](lunarlight_log::Log) sees it, and where no redactor could be
+//!   built, a line that says so is written in its place. A host's own lines
+//!   pass through the same, with [`App::host_line`], or through a redactor
+//!   of its own with [`host_line`] where it holds no application.
 //! - [`Stage::BodyLimit`]: a body longer than [`Limits::most_body`], or
 //!   announced so, is refused `413` before it is routed. A host reads a
 //!   body through [`App::taken`], a [`Taken`] that reads no more of it
@@ -314,31 +313,36 @@
 //! [`note_panics`] before there is an application; one that sets its own is
 //! [`App::keeping_panic_hook`].
 //!
+//! Where one process starts several applications, each panic passes through the
+//! rules of all of them, and its words are withheld where those differ.
+//!
 //! # Logs
 //!
-//! A line is a text for a person and [`field`]s for a machine, by
-//! OpenTelemetry's model of a log record. `logger.info("sent")` writes one
-//! of no field; [`Logger::with`] adds them, for one line or for all that
-//! follow it.
+//! A line is a text for a person and [`field`](lunarlight_log::field)s for
+//! a machine, by OpenTelemetry's model of a log record.
+//! `logger.info("sent")` writes one of no field; [`Logger::with`] adds
+//! them, for one line or for all that follow it.
 //!
 //! - **What a field is.** A text, a whole number, a double, a bool, or a
 //!   list of one of these, under a name written as OpenTelemetry's semantic
 //!   conventions write one. Each passes through the redactor by its name
 //!   and its value; one whose name is no field's, one past
-//!   [`MOST_LOG_FIELDS`] and what is longer than [`MOST_LOG_TEXT`] is left
+//!   [`MOST_LOG_FIELDS`](lunarlight_log::MOST_LOG_FIELDS) and what is
+//!   longer than [`MOST_LOG_TEXT`](lunarlight_log::MOST_LOG_TEXT) is left
 //!   out or cut, and the line says so.
 //! - **What Moth says itself.** A request's line says its
 //!   `http.request.method`, its `http.route`, its
 //!   `http.response.status_code`, the `error.type` of a fault, and how long
 //!   it took, `moth.request.duration` in seconds, where the application has
-//!   an [`App::clock`]; a job's its `moth.job.name`, and one that failed its
-//!   `exception.message`, which [`exception`] makes of any error.
+//!   an [`App::clock`]; a job's its `moth.job.name`, and one that failed
+//!   its `exception.message`, which
+//!   [`exception`](lunarlight_log::exception) makes of any error.
 //! - **Where it goes.** To each sink the application hands [`App::log`]:
-//!   [`LogLines`] writes one in a [`LogForm`], as text or as JSON lines, to
-//!   any output, each host's crate has a sink for what its platform reads
-//!   best, and `lunarlight-moth-otel` sends lines over OTLP. A sink never
-//!   holds a request up: one that is slow or down loses lines, and says how
-//!   many.
+//!   [`LogLines`](lunarlight_log::LogLines) writes one in a
+//!   [`LogForm`](lunarlight_log::LogForm), as text or as JSON lines, to any
+//!   output, each host's crate has a sink for what its platform reads best,
+//!   and `lunarlight-moth-otel` sends lines over OTLP. A sink never holds a
+//!   request up: one that is slow or down loses lines, and says how many.
 //!
 //! # Wiring
 //!
@@ -388,7 +392,10 @@
 //!   its `Idempotency-Key` answered as the first was and carried out once,
 //!   each key its caller's own and kept through `lunarlight-store`'s `Once`:
 //!   a missing key is `400`, one used for another request `422`, and one still
-//!   under way `409`.
+//!   under way `409`, or waited for. Whether refusals are given again, whether
+//!   the work goes on where its client hangs up, what tells a request from
+//!   another and what each caller's key is held to, [`IdempotencyBounds`], are
+//!   the application's to say.
 //! - [`App::rate_limits`]: [`RateLimits`], token buckets per subject kept
 //!   in a store every instance shares, through `lunarlight-store`'s
 //!   `Limiter`; a request past one is refused `429` with a
@@ -459,7 +466,8 @@
 //! use std::sync::mpsc;
 //! use std::task::Poll;
 //!
-//! use lunarlight_moth::{App, Line, Logger, Stage};
+//! use lunarlight_log::Line;
+//! use lunarlight_moth::{App, Logger, Stage};
 //!
 //! async fn hello(logger: Logger) -> &'static str {
 //!     logger.info("greeted with password: Abc123Def456");
@@ -494,7 +502,7 @@
 //! - A handler that takes a [`BodyStream`] runs once the request's head is
 //!   there, and reads its body a [`piece`](BodyStream::piece) at a time. One
 //!   that is too long, late, broken off or not as long as it said is a
-//!   [`BodyFault`], which the handler answers with as a refusal.
+//!   [`BodyError`], which the handler answers with as a refusal.
 //! - A handler that takes an [`AnswerStream`] answers with [`Pieces`], which a
 //!   [`PieceWriter`] writes while they are sent. An answer whose writer was
 //!   not ended breaks off, so that no part is taken for the whole.
@@ -525,15 +533,16 @@
 //! `status` of `pass`, `warn` or `fail`, `200` for the first two and `503`
 //! for the last. They name no check, as they are open.
 //!
-//! Each check is a `lunarlight-doctor` `Check`, re-exported as [`doctor`],
-//! so one written for a command-line doctor serves the routes as well, and
-//! its evidence is written with every credential withheld. No answer of the
+//! Each check is a `lunarlight-doctor` `Check`, which an application names
+//! from that crate, so one written for a command-line doctor serves the
+//! routes as well, and its evidence is written with every credential
+//! withheld. No answer of the
 //! three is kept by a cache.
 //!
 //! ```
 //! use std::task::Poll;
 //!
-//! use lunarlight_moth::doctor::{Check, Finding};
+//! use lunarlight_doctor::{Check, Finding};
 //! use lunarlight_moth::{App, Health};
 //!
 //! /// Whether the store answers: here, always.
@@ -570,28 +579,11 @@
 //!
 //! # The audit log
 //!
-//! [`Audit`] keeps who did what to what, and when, in the application's
-//! key-value store, which every instance shares, at the instant the host's
-//! clock reads.
-//!
-//! Each entry is written once, under the log's prefix, its instant as twenty
-//! digits of nanoseconds since the Unix epoch and a suffix of random bytes,
-//! with the store's check that the key is free. So two instances that write
-//! at one instant each keep theirs, and none writes over another's.
-//!
-//! [`Audit::entries`] reads the log back in the order it was written, and
-//! [`Audit::forget_before`] deletes what the application need not keep.
-//!
-//! An entry's actor, its action and its target are each bounded, by
-//! [`MOST_ACTOR`], [`MOST_ACTION`] and [`MOST_TARGET`] bytes. One past its
-//! bound, an empty actor or action, or one with a character that would
-//! not read as it is, such as a line separator or a bidi override, is
-//! refused whole rather than cut, as a log that keeps part of an entry says
-//! something else happened.
-//!
-//! An actor and a target may name a credential, so an [`Entry`] holds each
-//! as a `lunarlight_secret::Secret`, which prints as redacted and is read
-//! with `expose`.
+//! The audit log is the kit's `lunarlight-audit`, which names no request and
+//! no application. An application holds its `Audit` in its context, and a
+//! handler writes an entry with `record`. With the `audit` feature, an
+//! `AuditError` a handler answers with is a problem document, as each of the
+//! core's errors is.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
@@ -602,8 +594,6 @@ mod admission;
 mod after;
 mod answer;
 mod app;
-#[cfg(feature = "audit")]
-mod audit;
 mod before;
 #[cfg(feature = "caching")]
 mod cached;
@@ -624,6 +614,7 @@ mod feature;
 mod file;
 mod first;
 mod form;
+mod forms;
 mod group;
 mod guard;
 mod handler;
@@ -640,6 +631,7 @@ mod incoming;
 mod jobs;
 mod json;
 mod keyed;
+mod lasting;
 mod later;
 #[cfg(feature = "limit")]
 mod limit;
@@ -679,8 +671,6 @@ mod titles;
 mod upgrade;
 mod wake;
 mod watch;
-#[cfg(feature = "webhook")]
-mod webhook;
 #[cfg(feature = "problem")]
 mod wire;
 mod wiring;
@@ -689,18 +679,16 @@ pub use admission::{Admission, DynAdmission, mark_admitted};
 pub use after::{After, DynAfter, Then};
 pub use answer::{Answer, Answered, Response};
 pub use app::App;
-#[cfg(feature = "audit")]
-pub use audit::{Audit, AuditError, Entry, Field, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
 pub use before::{Before, BeforeFn, DynBefore, before_fn};
 #[cfg(feature = "caching")]
 pub use cached::{Cached, OtherVersion, precondition};
 pub use cors::{Cors, CorsError, CorsRefused};
 #[cfg(feature = "sse")]
 pub use events::{
-    EventStream, Events, HEARTBEAT, MOST_EVENT, MOST_WAITING, Publisher, Unsent, Writing,
+    EventError, EventStream, Events, HEARTBEAT, MOST_EVENT, MOST_WAITING, Publisher, Writing,
 };
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
-pub use feature::{FeatureRefusal, MemberRefused};
+pub use feature::{FeatureRefusal, MemberError};
 pub use file::{File, FileAsked, FileError, Written};
 pub use form::{Form, FormRefused, Multipart, MultipartRefused};
 pub use group::Group;
@@ -714,31 +702,23 @@ pub use held::Events;
 pub use held::{Connection, Held, Hold, Unheld};
 pub use hosted::{Feature, Runs};
 #[cfg(feature = "idempotency")]
-pub use idempotency::{IdempotencyRefused, Idempotent};
+pub use idempotency::{IdempotencyBounds, IdempotencyError, Idempotent};
 pub use ids::{MOST_ID_BYTES, RequestId, RequestIds};
 pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
 pub use jobs::{Fired, JobError, LOOK_EVERY, next_look};
 pub use json::Json;
-pub use keyed::Keyed;
+pub use lasting::Lasting;
 pub use later::{Busy, Later, Leave, Place, Undone, Unfinished};
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
-pub use log::{
-    Level, Line, Log, LogField, LogForm, LogLines, Logger, MOST_LOG_FIELDS, MOST_LOG_TEXT,
-    exception, field, host_line,
-};
-/// `lunarlight-doctor`, whose checks readiness asks and whose report
-/// [`App::doctor`] answers, so that an application writes a check without
-/// naming the crate itself.
-#[cfg(feature = "health")]
-pub use lunarlight_doctor as doctor;
+pub use log::{Logger, host_line};
 pub use method::method_name;
 pub use nonce::NonceUndrawn;
 #[cfg(feature = "compression")]
 pub use packed::{Compression, Packed};
 pub use panics::{Panicked, note_panics};
-pub use param::{Param, Parameter};
+pub use param::{Param, Parameter, Segment, SegmentError};
 pub use peer::{Encrypted, Peer};
 pub use pipeline::{Limits, Stage};
 pub use proxies::{ProxiesError, TrustedProxies};
@@ -748,19 +728,20 @@ pub use refusal::Refusal;
 pub use router::RouteError;
 pub use run::{Stalled, run};
 pub use start::StartError;
+pub use stream::piece::Piece;
 pub use stream::read::{BodySource, BodyStream};
 pub use stream::write::{AnswerStream, PieceWriter, Pieces, PiecesWriting};
-pub use stream::{BodyFault, PolledTimer, StreamBounds};
+pub use stream::{BodyError, PolledTimer, StreamBounds};
 pub use taken::Taken;
-pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
+#[cfg(feature = "socket")]
+pub use test_host::TestSocket;
+pub use test_host::{Actor, AskError, TestAnswer, TestHost, TestRequest, Unmet};
 pub use unread::Unread;
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};
-pub use wake::Wake;
+pub use wake::{Done, Wake};
 pub use watch::{Ended, Watch, Watching};
-#[cfg(feature = "webhook")]
-pub use webhook::Webhook;
 pub use wiring::{Need, Unwired, Wiring};
 
 /// The files of this crate's catalog, each its name and its text, for
@@ -773,12 +754,14 @@ pub const MESSAGES: [(&str, &str); 3] = [
 ];
 
 /// Every catalog a refusal of the core's is said by, each for
-/// `lunarlight_catalog::Catalog::read`: its own [`MESSAGES`], and those of
+/// `lunarlight_catalog::Catalog::read`: its own [`MESSAGES`], those of
 /// `lunarlight-json` and `lunarlight-http`, whose faults it gives as the
-/// reason a body was not read. A refusal whose reason is in no catalog an
-/// application has is told in English whole.
-pub const CATALOGS: [[(&str, &str); 3]; 3] = [
+/// reason a body was not read, and that of `lunarlight-said`, whose
+/// sentences those faults are joined and placed by. A refusal whose reason
+/// is in no catalog an application has is told in English whole.
+pub const CATALOGS: [[(&str, &str); 3]; 4] = [
     MESSAGES,
     lunarlight_json::MESSAGES,
     lunarlight_http::MESSAGES,
+    lunarlight_said::MESSAGES,
 ];

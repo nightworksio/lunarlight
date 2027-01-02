@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { conform, leaving, listening, Lost, onFreePort, overHttp, said } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, leaving, listening, Lost, onFreePort, overHttp, said, talking, waking, wakingLeft } from "../../lunarlight-moth/tests/hosts.mjs";
+import { coldStart, inTurn } from "../../lunarlight-moth-fetch-handler/tests/at-once.mjs";
 
 const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from.js"))("miniflare");
 
@@ -125,8 +126,13 @@ try {
   });
   try {
     const send = overHttp(port);
+    // Several at once, before anything started the application, and for one turn that one
+    // at a time has: with nothing wrong, one that has the turn cut, and one that waits.
+    const atOnce = await coldStart(send);
+    for (const at of [undefined, 1, 9]) atOnce.push(...(await inTurn(send, [], port, at)));
     await listening(send);
     const failures = await conform(send, { unwinds: false, packs: false, leave: leaving(port, () => log) });
+    failures.push(...atOnce, ...(await talking(port)));
     // A handler that refuses a body past its bound reads no more of it, and its source
     // is told so.
     const headers = [["host", "localhost"], ["transfer-encoding", "chunked"], [ENDLESS, "1"]];
@@ -141,20 +147,9 @@ try {
     if (late.status !== 408) failures.push(`a body that trickles in past its time: ${late.status}, not 408`);
     for (let tried = 0; tried < 50 && !log.includes(TRICKLE_GONE); tried++) await sleep(100);
     if (!log.includes(TRICKLE_GONE)) failures.push("the source of a body that trickled in past its time is not told so");
-    // A job an answer wakes runs at its instant, within the request's `waitUntil`.
-    const ticked = log.length;
-    const at = Date.now() + 200;
-    const woken = await send({ method: "POST", path: `/wake?at=${at}`, headers: [["host", "localhost"]], body: "" });
-    if (woken.status !== 200) failures.push(`an answer that wakes a job: ${woken.status}, not 200`);
-    for (let tried = 0; tried < 50 && !log.slice(ticked).includes("ticked"); tried++) await sleep(100);
-    if (!log.slice(ticked).includes("ticked")) failures.push("the job an answer woke did not run");
-    else if (Date.now() < at) failures.push("the job an answer woke ran before its instant");
-    // And the work the application does once that job has run is done after it, within
-    // the same `waitUntil`.
-    const afterTick = () => log.slice(ticked).indexOf("after the tick");
-    for (let tried = 0; tried < 50 && afterTick() < 0; tried++) await sleep(100);
-    if (afterTick() < 0) failures.push("the work after the job an answer woke was not done");
-    else if (afterTick() < log.slice(ticked).indexOf("ticked")) failures.push("the work after the job an answer woke was done before it");
+    // A job an answer wakes, and the one that wakes, run at their instants, within the
+    // request's `waitUntil`, and the work after them then.
+    failures.push(...(await waking(send, () => log)), ...(await wakingLeft(send, () => log)));
     said(failures);
   } finally {
     await worker.dispose();

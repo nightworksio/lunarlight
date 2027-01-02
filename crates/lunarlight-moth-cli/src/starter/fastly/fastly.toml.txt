@@ -1,0 +1,15 @@
+# The Compute service, built for wasm32-wasip1, and the KV store its notes
+# are kept in: made and linked to the service as it is first deployed, and
+# empty where `fastly compute serve` runs it.
+manifest_version = 3
+name = "{{name}}"
+language = "rust"
+
+[scripts]
+build = "cargo build --bin {{name}} --release --target wasm32-wasip1 --color always"
+
+[local_server.kv_stores]
+notes = []
+
+[setup.kv_stores.notes]
+description = "The notes"

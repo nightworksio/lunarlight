@@ -8,7 +8,7 @@ use lunarlight_files::{
 };
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, received};
+use lunarlight_testkit::{FakeProvide, ScriptedHttp, StoppedClock, answered, received};
 
 use super::*;
 
@@ -26,8 +26,8 @@ pub(super) fn keys() -> Credentials {
     Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("wJalrXUtnFEMI"))
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap())
 }
 
 fn answer(status: u16, body: &str) -> Response {
@@ -88,6 +88,44 @@ fn a_refusal_is_said_in_s3_s_words_and_a_large_object_as_too_large() {
     let large = answered(files.read(&path(), 3)).unwrap().unwrap_err();
     assert_eq!(large.reason(), FilesErrorKind::TooLarge);
     assert_eq!(large.detail(), "the read takes at most 3 bytes");
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_store_that_could_not_answer_now_is_unavailable_and_one_that_said_no_refused() {
+    let slow = "<Error><Code>SlowDown</Code><Message>Reduce your rate</Message></Error>";
+    let late = "<Error><Code>RequestTimeout</Code><Message>Too slow</Message></Error>";
+    let denied = "<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>";
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, KEPT, answer(503, slow))
+        .answering(Method::Get, KEPT, answer(500, ""))
+        .answering(Method::Get, KEPT, answer(429, ""))
+        .answering(Method::Get, KEPT, answer(400, late))
+        .answering(Method::Get, KEPT, answer(400, slow))
+        .failing(Method::Get, KEPT, lunarlight_http::UnansweredKind::Broken)
+        .answering(Method::Get, KEPT, answer(499, ""))
+        .answering(Method::Get, KEPT, answer(428, ""))
+        .answering(Method::Get, KEPT, answer(403, denied));
+    let files = S3Files::new(S3Objects::new(&bucket(), keys(), &http, clock()).unwrap());
+    let read = || answered(files.read(&path(), 4)).unwrap().unwrap_err();
+    let slowed = read();
+    assert_eq!(slowed.reason(), FilesErrorKind::Unavailable);
+    assert_eq!(
+        slowed.detail(),
+        "S3 answered 503, SlowDown: Reduce your rate"
+    );
+    for status in [
+        "500",
+        "429",
+        "400 RequestTimeout",
+        "400 SlowDown",
+        "unanswered",
+    ] {
+        assert_eq!(read().reason(), FilesErrorKind::Unavailable, "{status}");
+    }
+    for status in ["499", "428", "403"] {
+        assert_eq!(read().reason(), FilesErrorKind::Refused, "{status}");
+    }
     http.finish().unwrap();
 }
 
@@ -170,8 +208,115 @@ fn a_bucket_is_configured_as_the_sdks_read_one() {
             endpoint: Some("http://127.0.0.1:9000".to_owned()),
         }
     );
+    let default = vars(&[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "eu-west-1")]);
+    assert_eq!(Bucket::configured("notes", default).unwrap(), bucket());
     let unset = Bucket::configured("notes", vars(&[("AWS_REGION", "")])).unwrap_err();
-    assert_eq!(unset.detail(), "AWS_REGION is not set");
+    assert_eq!(
+        unset.detail(),
+        "neither AWS_REGION nor AWS_DEFAULT_REGION is set"
+    );
+}
+
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
+    let keys = keys().session_token(Secret::new(token));
+    lunarlight_aws::Dated::lasting(keys)
+}
+
+#[test]
+fn each_request_is_signed_with_what_the_provider_answers_then() {
+    let http = ScriptedHttp::default()
+        .answering(Method::Head, KEPT, answer(200, ""))
+        .answering(Method::Head, KEPT, answer(200, ""));
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
+    let objects = S3Objects::new(&bucket(), &provider, &http, clock()).unwrap();
+    let key = "state/kept.json";
+    assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
+    assert_eq!(answered(objects.exists(key)).unwrap(), Ok(true));
+    http.finish().unwrap();
+    let tokens: Vec<String> = http
+        .sent()
+        .iter()
+        .map(|sent| {
+            let token = sent.headers.get("x-amz-security-token").unwrap();
+            token.expose().as_str().to_owned()
+        })
+        .collect();
+    assert_eq!(tokens, ["first", "second"]);
+}
+
+#[test]
+fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
+    for (kind, reason) in [
+        (CredentialsKind::Unavailable, FilesErrorKind::Unavailable),
+        (CredentialsKind::Refused, FilesErrorKind::Refused),
+        (CredentialsKind::Unset, FilesErrorKind::Refused),
+    ] {
+        let http = ScriptedHttp::default();
+        let provider =
+            FakeProvide::answering(Err(CredentialsError::new(kind, "the source failed")));
+        let objects = S3Objects::new(&bucket(), provider, &http, clock()).unwrap();
+        let error = answered(objects.exists("kept")).unwrap().unwrap_err();
+        assert_eq!(error.reason(), reason, "{kind:?}");
+        assert_eq!(error.detail(), "the source failed");
+        http.finish().unwrap();
+        assert_eq!(http.sent().len(), 0);
+    }
+    // Credentials no header carries are refused as the request is signed.
+    let http = ScriptedHttp::default();
+    let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
+    let objects = S3Objects::new(&bucket(), broken, &http, clock()).unwrap();
+    let error = answered(objects.exists("kept")).unwrap().unwrap_err();
+    assert_eq!(error.reason(), FilesErrorKind::Refused);
+    assert_eq!(http.sent().len(), 0);
+}
+
+#[test]
+fn a_bucket_in_a_private_network_is_reached_over_plain_http_when_the_caller_says_so() {
+    let minio = Bucket {
+        endpoint: Some("http://minio:9000".to_owned()),
+        ..bucket()
+    };
+    let url = "http://minio:9000/notes/kept";
+    let http = ScriptedHttp::default().answering(Method::Head, url, answer(404, ""));
+    let refused = S3Objects::new(&minio, keys(), &http, clock()).unwrap_err();
+    assert!(refused.detail().contains("URL"), "{refused}");
+    let objects = S3Objects::in_private_network(&minio, keys(), &http, clock()).unwrap();
+    assert_eq!(Objects::identity(&objects), "http://minio:9000/notes");
+    assert_eq!(answered(objects.exists("kept")).unwrap(), Ok(false));
+    http.finish().unwrap();
+    // Its own region's endpoint is reached as ever, and the rest is
+    // refused as `new` refuses it.
+    let regional = S3Objects::in_private_network(&bucket(), keys(), &http, clock()).unwrap();
+    let place = "https://s3.eu-west-1.amazonaws.com/notes";
+    assert_eq!(Objects::identity(&regional), place);
+    for (bucket, refused) in [
+        (
+            Bucket {
+                region: "eu west".to_owned(),
+                ..minio.clone()
+            },
+            "a region",
+        ),
+        (
+            Bucket {
+                endpoint: Some("ftp://minio:9000".to_owned()),
+                ..bucket()
+            },
+            "URL",
+        ),
+        (
+            Bucket {
+                name: "No".to_owned(),
+                ..minio
+            },
+            "bucket's name",
+        ),
+    ] {
+        let error = S3Objects::in_private_network(&bucket, keys(), &http, clock()).unwrap_err();
+        assert_eq!(error.reason(), FilesErrorKind::Refused);
+        assert!(error.detail().contains(refused), "{error}");
+    }
 }
 
 #[test]
@@ -592,7 +737,7 @@ fn a_file_opened_is_asked_for_a_piece_at_a_time_by_its_tag() {
     assert_eq!(read(1_048_576), Ok(b"end".to_vec()));
     let reason = |refused: Result<_, FilesError>| refused.unwrap_err().reason();
     assert_eq!(reason(read(0)), FilesErrorKind::Changed);
-    assert_eq!(reason(read(0)), FilesErrorKind::Refused);
+    assert_eq!(reason(read(0)), FilesErrorKind::Unavailable);
     http.finish().unwrap();
     let header = |at: usize, name| {
         let sent: &lunarlight_http::Request = &http.sent()[at];

@@ -69,10 +69,14 @@
 //! - What a chat sends in, a [`Command`] or a [`Press`], is read by an
 //!   [`Inbox`] once `lunarlight-webhook` has vouched for the delivery: a
 //!   Slack, Discord or Matrix delivery verified under
-//!   [`Inbox::scheme`], or a Teams bot's token checked by
+//!   [`Inbox::scheme`], over the very body that is read and, where
+//!   the inbox is [`Inbox::keyed`], with its own key, or a Teams bot's
+//!   token checked by
 //!   [`Inbox::check_token`] with the keys [`Inbox::endorsed`] keeps.
 //!   [`Inbox::acknowledgement`] is what it is answered with at once, and
-//!   [`Target::answer`] writes the answer its [`Reply`] goes through.
+//!   [`Target::answer`] writes the answer its [`Reply`] goes through; an
+//!   answer to a Slack slash command or a press in Teams may be said in the
+//!   response itself ([`Inbox::at_once`]).
 //!
 //! Beside those, each vendor's own ways are written as its pages give
 //! them:
@@ -115,6 +119,9 @@
 //!   or quoting it, as [`Noting`] says, and [`Target::note_written`] a
 //!   line already [`Written`] as Slack, a Discord bot or a Matrix room
 //!   shows one, as it is written.
+//! - A Mastodon status whose text is written already is a
+//!   [`WrittenStatus`], posted or a reply ([`Target::status_written`]) and
+//!   edited ([`Target::status_rewritten`]) as it is written.
 //! - A Discord webhook writes a post's marker on its link where it is
 //!   asked to ([`Target::marking_links`]), for a bot that reads the
 //!   channel to find.
@@ -122,11 +129,30 @@
 //!   ([`Target::register`]), and a server's roles given, taken, listed and
 //!   made ([`Target::give_role`]), each [`Role`] with what it grants, where
 //!   it stands and who may mention it, and a bot's [`Standing`] says which
-//!   of them it may give.
+//!   of them it may give. Why it was done is kept in the server's audit log
+//!   ([`Target::reasoned`]).
+//! - A bot that does only what needs no channel, room or conversation is
+//!   made with none ([`Target::discord_unplaced`] and its like), and posts
+//!   nowhere. An app that holds no token is made without one, and answers
+//!   its commands and presses ([`Target::discord_unsigned`],
+//!   [`Target::slack_unsigned`]).
 //! - ntfy's notices carry [`tags`](Target::tags), which pick whom an
 //!   Apprise API notifies, and either is [logged in
 //!   to](Target::logged_in) by name and password. What an ntfy topic holds
 //!   is read back [whole](Account::of_topic).
+//! - A server of the caller's own, ntfy's, Gotify's, an Apprise API or what
+//!   takes JSON, may be reached over plain `http` on another machine where
+//!   the caller says so ([`Target::ntfy_allowing_http`] and its like, which
+//!   say what that shows to whom). A Gotify notice is Markdown, or
+//!   [plain text](Target::plain_text).
+//! - A Gotify server's notices are read back page by page, of every
+//!   application ([`Account::of_server`]) or of one, with a client's token
+//!   beside the application's that posts ([`Target::reading_with`]).
+//! - Whatever takes JSON may be sent a body the caller writes, a
+//!   [`Payload`], byte for byte ([`Target::request_json`]), with a bearer's
+//!   token or a login beside its URL. An Apprise API may be posted to at an
+//!   address of its own ([`Target::apprise_at`]), which passes a text on as
+//!   it stands to the services it is given ([`Target::to_services`]).
 //! - What was posted is read back: one message by its id
 //!   ([`Target::message`]), its link ([`Target::permalink`]), the replies
 //!   in its thread ([`Target::replies`]), a channel's pins
@@ -156,7 +182,9 @@
 //! - A Slack press gives each of its actions, and what an app's own Socket
 //!   Mode session received is read from its envelope alone
 //!   ([`Inbox::read_envelope`]). An answer to either may be parts already
-//!   [`Written`] ([`Target::answer_written`]).
+//!   [`Written`] ([`Target::answer_written`]), as one on every service may,
+//!   and be gathered as the sections of one message
+//!   ([`Target::gathering_sections`]).
 //! - A Matrix bot syncs every room it is joined to
 //!   ([`Target::sync_joined`], [`Inbox::read_joined`]), its user known by
 //!   id or by localpart ([`Inbox::matrix_local`], [`Inbox::owned_by`]).
@@ -167,6 +195,22 @@
 //!   action it carries ([`Pressing`], [`Target::pressed_answer`],
 //!   [`Inbox::read_press`]). A [`Syncing`] says since when it syncs, how
 //!   long it waits and how many of a room's messages it asks for.
+//! - How long a Matrix command's prefix and a transaction may be, and
+//!   whether a command may have a blank before its prefix, is a
+//!   [`CommandRules`] of the caller's ([`Inbox::matrix_with`]). An answer in
+//!   parts is sent under the caller's own keys, one each
+//!   ([`Target::answer_written_keyed`]), and a press is read with no inbox
+//!   ([`Target::read_pressed`]).
+//! - Each event a homeserver sends is read by itself, so that no member of
+//!   one room stops the commands of all: one that cannot be read is
+//!   [`Interaction::Unreadable`], and passed over in a page of history,
+//!   which counts them ([`Page::unreadable`]).
+//! - A homeserver's transaction is read to 16 MiB, where the
+//!   [`CommandRules`] say nothing else, and sent again for good
+//!   where it is refused, so what stands in front of the application has to
+//!   let a body of [`Inbox::most_bytes`] through. The token is checked before
+//!   the body is read, as that method shows, and a host that takes less, such
+//!   as AWS Lambda with its 6 MB, reads the rooms through the bot's own sync.
 //! - An [`Error`] keeps the vendor's own words for why
 //!   ([`Error::message`]) and the scopes Slack says a token lacks
 //!   ([`Error::needed`]), and one for a post too narrow says how long
@@ -207,8 +251,12 @@ mod limits;
 mod lookup;
 mod marked;
 mod members;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod mention;
 mod note;
+mod payload;
 mod pinned;
 mod post;
 #[cfg(feature = "problem")]
@@ -217,6 +265,7 @@ mod request;
 mod room;
 mod server;
 mod standing;
+mod status;
 #[cfg(test)]
 mod tables;
 mod target;
@@ -224,6 +273,7 @@ mod target;
 mod testing;
 mod thread;
 mod vendor;
+mod verbatim;
 mod viewers;
 mod write;
 mod written;
@@ -239,41 +289,54 @@ pub use button::{
 };
 pub use commands::{
     Choice, MOST_COMMAND_DESCRIPTION_CHARS, MOST_COMMAND_NAME_CHARS, MOST_COMMANDS, MOST_OPTIONS,
-    MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, Registered, Role, Takes,
+    MOST_REASON_CHARS, MOST_ROLE_NAME_CHARS, MOST_ROLES_BYTES, Registered, Role, Takes,
 };
 pub use conversation::{Conversation, MOST_SCOPES_BYTES, Permission, Permissions};
 pub use error::{Error, Kind};
 pub use history::{
     Account, Cursor, Found, FoundThread, MARKING, MOST_MARKER_BYTES, MOST_MARKING_BYTES,
-    MOST_PAGE_BYTES, MOST_TOPIC_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_STATUSES, Page,
+    MOST_PAGE_BYTES, MOST_TOPIC_BYTES, PAGE_EVENTS, PAGE_MESSAGES, PAGE_NOTICES, PAGE_STATUSES,
+    Page,
 };
 pub use inbox::{
-    Callback, Command, Completing, Inbox, Interaction, MOST_CHOICE_CHARS, MOST_CHOICES,
-    MOST_DELIVERY_BYTES, MOST_JOINED_BYTES, MOST_PREFIX_BYTES, MOST_SLACK_ANSWERS, MOST_SYNC_BYTES,
-    MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, Press, Pressing, Reply, SLACK_HOOKS, SYNC_MESSAGES,
-    Seen, Synced, Syncing, TEAMS_CHANNEL, Vouched,
+    Callback, Command, CommandRules, Completing, Inbox, Interaction, MOST_CHOICE_CHARS,
+    MOST_CHOICES, MOST_DELIVERY_BYTES, MOST_JOINED_BYTES, MOST_PREFIX_BYTES, MOST_SLACK_ANSWERS,
+    MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, MOST_TRANSACTION_BYTES, Press,
+    Pressing, Reply, SLACK_HOOKS, SYNC_MESSAGES, Seen, Synced, Syncing, TEAMS_CHANNEL, Vouched,
 };
-pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, MOST_PARTS};
-pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
+pub use limits::{ANSWER_PARTS, Limits, MOST_ANSWER_PARTS, PARTS};
+pub use mention::{MENTIONS, MOST_MENTION_NAME_CHARS, Mention, Whom};
 pub use note::Noting;
+pub use payload::{MOST_PAYLOAD_BYTES, Payload};
 pub use pinned::PAGE_PINS;
 pub use post::Post;
 pub use room::{HistoryVisibility, JoinRule, JoinRules, Power, PowerLevels, RoomAct};
 pub use server::StatusLimits;
 pub use standing::Standing;
+pub use status::WrittenStatus;
 pub use target::{
-    ArchiveAfter, DISCORD_API, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES, SLACK_API, Statuses,
-    Target, Tone, Visibility,
+    ArchiveAfter, DISCORD_API, MASTODON_LANGUAGES, MOST_NTFY_TOPIC_BYTES, MOST_PLACE_BYTES,
+    Statuses, Target, Tone, Visibility,
 };
 pub use thread::Thread;
 pub use vendor::{
-    MASTODON_URL_LENGTH, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_DISCORD_ALLOWED_MENTIONS,
-    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS,
-    MOST_DISCORD_NONCE_CHARS, MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS,
-    MOST_MASTODON_STATUS, MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
+    MASTODON_URL_LENGTH, MOST_APPRISE_KEY_BYTES, MOST_APPRISE_TAGS, MOST_APPRISE_URLS,
+    MOST_APPRISE_URLS_BYTES, MOST_DISCORD_ALLOWED_MENTIONS, MOST_DISCORD_CONTENT_CHARS,
+    MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_DISCORD_NONCE_CHARS,
+    MOST_DISCORD_THREAD_NAME_CHARS, MOST_DISCORD_TITLE_CHARS, MOST_MASTODON_STATUS,
+    MOST_MASTODON_TITLE, MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES,
     MOST_NOTICE_TITLE_BYTES, MOST_NTFY_MESSAGE_BYTES, MOST_NTFY_TAGS_BYTES, MOST_SLACK_BLOCKS,
     MOST_SLACK_SECTION_CHARS, MOST_SLACK_TEXT_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES,
     MOST_TEAMS_TITLE_BYTES, Vendor,
 };
 pub use viewers::Viewers;
 pub use written::Written;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// post was not sent, or a delivery not read, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

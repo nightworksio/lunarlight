@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_egress::{Outward, Policy};
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_store::{Kv, MemoryKv, Pair};
 use lunarlight_tuf::{Client, Repository};
 

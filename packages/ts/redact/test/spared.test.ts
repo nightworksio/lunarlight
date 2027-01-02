@@ -46,6 +46,26 @@ test('a scheme before a value is left with it', () => {
     expect(at(' T', 'T')).toBe(1);
 });
 
+test('a run of letters of any length before a value is compared where it lies', () => {
+    // Longer than one call takes as arguments, about 124 000 in V8, so a run spread into one call
+    // throws a `RangeError` where the crate answers.
+    const run = 'A'.repeat(200_000);
+    const at = (text: string, value: string) => {
+        const start = text.lastIndexOf(value);
+        return withScheme(utf8(text), [start, start + value.length]);
+    };
+    expect(at(`${run} T`, 'T')).toBe(200_001);
+    expect(at(`${run}Bearer T`, 'T')).toBe(200_007);
+    expect(at(`${run}9 Bearer T`, 'T')).toBe(200_002);
+    expect(at(`${run}9Bearer T`, 'T')).toBe(200_008);
+    expect(at(`${run} bEaReR T`, 'T')).toBe(200_001);
+    // A word is the scheme where it is as long, and not where it begins one.
+    expect(at(`${run} Bear T`, 'T')).toBe(200_006);
+    expect(at(`${run} Bearers T`, 'T')).toBe(200_009);
+    expect(handing('t0ken').handedIn(utf8(`${run} t0ken`))).toEqual([[200_001, 200_006]]);
+    expect(reading().names(utf8(`${run} [REDACTED:A]`))).toEqual([[200_001, 200_013]]);
+});
+
 test('a range is held only within one place', () => {
     const places = new Places([
         [10, 20],

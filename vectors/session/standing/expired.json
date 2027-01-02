@@ -2,9 +2,9 @@
   "component": "session",
   "case": "standing/expired",
   "input": {
-    "created": 1800000000,
-    "seen": 1800086399,
-    "now": 1800086400
+    "created": "2027-01-15T08:00:00Z",
+    "seen": "2027-01-16T07:59:59Z",
+    "now": "2027-01-16T08:00:00Z"
   },
   "expect": {
     "ok": {

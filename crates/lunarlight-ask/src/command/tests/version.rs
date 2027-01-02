@@ -32,7 +32,7 @@ fn a_version_is_read_as_its_scheme_writes_it() {
 }
 
 #[test]
-fn two_versions_are_compared_and_two_builds_by_their_form() {
+fn two_versions_are_compared_and_two_tags_by_their_form() {
     let compare = ["version", "compare", "semver", "1.2.0", "1.10.0"];
     assert_eq!(
         said(&compare, "").answer(),
@@ -44,8 +44,14 @@ fn two_versions_are_compared_and_two_builds_by_their_form() {
         (&untold["standing"], &untold["step"]),
         (&"untellable".into(), &"build".into())
     );
-    let formed = [&builds[..], &["--build", "ls{build}"][..]].concat();
+    let formed = [&builds[..], &["--form", "{version}-ls{build}"][..]].concat();
     assert_eq!(said(&formed, "").answer()["standing"], "later");
+    let prefixed = ["version", "compare", "tag", "V3.1.4", "V3.2.0"];
+    let formed = [&prefixed[..], &["--form", "V{version}"][..]].concat();
+    assert_eq!(
+        said(&formed, "").answer(),
+        json!({ "scheme": "tag", "standing": "earlier", "step": "minor" })
+    );
 }
 
 #[test]
@@ -55,9 +61,21 @@ fn what_is_no_version_no_scheme_and_no_form_is_refused_by_its_kind() {
         (&["version", "read", "calver", "1.2.3"][..], None),
         (
             &[
-                "version", "compare", "tag", "1-ls1", "1-ls2", "--build", "ls",
+                "version", "compare", "tag", "1-ls1", "1-ls2", "--form", "ls",
             ][..],
-            Some("no_build"),
+            Some("no_version"),
+        ),
+        (
+            &[
+                "version",
+                "compare",
+                "tag",
+                "1-ls1",
+                "1-ls2",
+                "--form",
+                "ls{build}",
+            ][..],
+            Some("no_version"),
         ),
     ] {
         let problem = said(arguments, "").problem("ASK_USAGE");

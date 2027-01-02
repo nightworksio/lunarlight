@@ -1,6 +1,7 @@
 //! Every test that makes a scripted fake ends it.
 //!
-//! testkit's `ScriptedHttp`, `ScriptedSql` and `ScriptedInfer`, and
+//! testkit's `ScriptedHttp`, `ScriptedSql`, `ScriptedInfer`,
+//! `ScriptedDialer`, `ScriptedStream` and `ScriptedWebSockets`, and
 //! cassette's `Replay`, refuse what they hold no answer to, and the code
 //! under test may well carry on after that: it tries again, falls back, or
 //! answers with an error the test does not look at. Only `finish` says that
@@ -9,12 +10,16 @@
 //! `.strays_answered()`, which the HTTP fake offers to say that the test
 //! lets a stray be refused and looks at what comes of it.
 //!
+//! A `ScriptedWebSocket` has no `finish` of its own, as the
+//! `ScriptedWebSockets` that opens it ends it, so a test that makes one alone
+//! is not held: what opens it is.
+//!
 //! Test code is what [`scratch`](crate::scratch) reads as test code: every
 //! file of a package that is not shipped, and an item under `#[cfg(test)]`
 //! in a file that is. A function makes a fake where it names one's path,
 //! as `ScriptedSql::new` or `Replay::new`, or calls a helper of its package
 //! that hands one back: a function of test code whose return type names a
-//! fake, or `Self` in an `impl`. A helper is not held itself; what calls it
+//! fake, alone or in a tuple, or `Self` in an `impl`. A helper is not held itself; what calls it
 //! is. A function ends what it makes where it calls `.finish(` or
 //! `.strays_answered(`, or calls a function of its package that does. Whatever the `.finish(` is called on counts: a test that ends
 //! another fake of testkit's and not its client is not told apart.
@@ -29,18 +34,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-use crate::source::{
-    Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
-};
+use crate::source::{Attribute, all, group, is_ident, is_punct, line, trees};
 use crate::twice;
 use crate::workspace::{ReadError, Workspace};
 
 /// The fakes that refuse what they were not scripted to answer.
-const FAKES: &[&str] = &["ScriptedHttp", "ScriptedSql", "ScriptedInfer", "Replay"];
+const FAKES: &[&str] = &[
+    "ScriptedHttp",
+    "ScriptedSql",
+    "ScriptedInfer",
+    "ScriptedDialer",
+    "ScriptedStream",
+    "ScriptedWebSockets",
+    "Replay",
+];
 
 /// The calls that end a fake: the one that says what strayed, and the one
 /// that lets it.
@@ -55,24 +66,16 @@ const ENDS: &[&str] = &["finish", "strays_answered"];
 pub fn findings(workspace: &Workspace) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
-        let shipped: Vec<PathBuf> = shipped(package)?
-            .into_iter()
-            .map(|(path, _)| path)
-            .collect();
-        let mut built: BTreeMap<String, Vec<Source>> = BTreeMap::new();
-        for path in twice::files(package)? {
-            let test = !shipped.contains(&path);
-            built
-                .entry(together(&package.directory, &path))
-                .or_default()
-                .push(Source {
-                    file: workspace.label(&path),
-                    text: read(&path)?,
-                    test,
-                });
+        let mut built: BTreeMap<String, Vec<Function>> = BTreeMap::new();
+        for file in all(package)? {
+            let functions = built
+                .entry(together(&package.directory, &file.path))
+                .or_default();
+            let label = workspace.label(&file.path);
+            read_into(&label, &file.tokens, !file.shipped, functions);
         }
-        for sources in built.values() {
-            found.extend(unended(sources));
+        for functions in built.values() {
+            found.extend(unended_of(functions));
         }
     }
     Ok(found)
@@ -116,16 +119,27 @@ pub fn unended(sources: &[Source]) -> Vec<String> {
     let mut functions = Vec::new();
     for source in sources {
         if let Ok(stream) = source.text.parse::<TokenStream>() {
-            let place = Place {
-                file: &source.file,
-                owner: None,
-                test: source.test,
-            };
-            walk(&trees(stream), &place, &mut functions);
+            read_into(&source.file, &trees(stream), source.test, &mut functions);
         }
     }
-    let helpers = grown(&functions, |each| each.makes, |each| each.hands_on);
-    let ending = grown(&functions, |each| each.ends, |_| true);
+    unended_of(&functions)
+}
+
+/// Reads the functions of one file's `tokens` into `functions`, all of it
+/// being test code where `test`, and else what is under `#[cfg(test)]`.
+fn read_into(file: &str, tokens: &[TokenTree], test: bool, functions: &mut Vec<Function>) {
+    let place = Place {
+        file,
+        owner: None,
+        test,
+    };
+    walk(tokens, &place, functions);
+}
+
+/// [`unended`], over the functions of files built together.
+fn unended_of(functions: &[Function]) -> Vec<String> {
+    let helpers = grown(functions, |each| each.makes, |each| each.hands_on);
+    let ending = grown(functions, |each| each.ends, |_| true);
     functions
         .iter()
         .filter(|each| !each.hands_on && !each.ends)
@@ -193,17 +207,12 @@ fn walk(tokens: &[TokenTree], place: &Place<'_>, functions: &mut Vec<Function>) 
     while let Some(tree) = tokens.get(at) {
         if let Some(attribute) = Attribute::at(tokens, at) {
             at = attribute.next;
-            if is_cfg_test(&attribute.body) {
-                let end = if attribute.inner {
-                    tokens.len()
-                } else {
-                    item_end(tokens, at).unwrap_or(at)
-                };
+            if let Some((code, end)) = attribute.tested(tokens) {
                 let test = Place {
                     test: true,
                     ..place.clone()
                 };
-                walk(tokens.get(at..end).unwrap_or_default(), &test, functions);
+                walk(code, &test, functions);
                 at = end;
             }
             continue;
@@ -276,10 +285,17 @@ fn function(
                 .checked_sub(2)
                 .is_some_and(|before| is_punct(tokens.get(before), '-'));
         hands_on |= returning
-            && (FAKES.iter().any(|fake| is_ident(Some(tree), fake))
-                || (place.owner.is_some() && is_ident(Some(tree), "Self")));
+            && (names_a_fake(tree) || (place.owner.is_some() && is_ident(Some(tree), "Self")));
     }
     next
+}
+
+/// Whether `tree`, of a return type, is a fake's name, or a tuple that holds
+/// one beside something else.
+fn names_a_fake(tree: &TokenTree) -> bool {
+    FAKES.iter().any(|fake| is_ident(Some(tree), fake))
+        || group(Some(tree), Delimiter::Parenthesis)
+            .is_some_and(|inner| inner.iter().any(names_a_fake))
 }
 
 /// How a call reaches a function named `name`, of `owner`'s `impl` where

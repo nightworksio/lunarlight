@@ -50,6 +50,9 @@ interface locale {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     too-long, not-utf8,
     /// Each of these is of a part of the tag.
     malformed(string), repeated(string), unregistered(string),
@@ -68,7 +71,7 @@ interface locale {
     named: static func(name: list<u8>) -> option<tag>;
 
     text: func() -> string;
-    parts: func() -> parts;
+    parts: func() -> result<parts, failure>;
 
     /// The one form of the tags that mean the same.
     canonical: func() -> tag;
@@ -85,10 +88,10 @@ interface locale {
     english-name: func() -> option<string>;
     own-name: func() -> option<string>;
     direction: func() -> direction;
-    addressing: func() -> addressing;
+    addressing: func() -> result<addressing, failure>;
 
     /// The words of `text` that address its reader, in their order.
-    address-marks: func(text: string) -> address-marks;
+    address-marks: func(text: string) -> result<address-marks, failure>;
   }
 
   /// What someone asks for: a tag, or a pattern of one.
@@ -109,10 +112,10 @@ interface locale {
     read: static func(header: list<u8>) -> accept-language;
 
     /// The ranges asked for, the most wanted first.
-    ranges: func() -> list<string>;
+    ranges: func() -> result<list<string>, failure>;
 
     /// The ranges that are not acceptable.
-    refused: func() -> list<string>;
+    refused: func() -> result<list<string>, failure>;
 
     /// The place in `available` of the tag that is best.
     lookup: func(available: list<string>) -> result<option<u32>, failure>;
@@ -122,7 +125,7 @@ interface locale {
   is-iso639-one: func(code: list<u8>) -> bool;
 
   /// `text`, and what is left each time a subtag is dropped from its end.
-  shortened: func(text: string) -> list<string>;
+  shortened: func(text: string) -> result<list<string>, failure>;
 
   /// The places of the `available` tags any of `ranges` matches.
   filter: func(ranges: list<string>, available: list<string>) -> result<list<u32>, failure>;

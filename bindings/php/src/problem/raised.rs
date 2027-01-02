@@ -258,27 +258,7 @@ impl Problem {
     }
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "crypto",
-    feature = "csv",
-    feature = "http",
-    feature = "ical",
-    feature = "ident",
-    feature = "json",
-    feature = "jsonld",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "sse",
-    feature = "statement",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(problem_explained)]
 impl Problem {
     /// The crate's problem, as PHP holds it.
     pub(crate) const fn of(problem: lunarlight_problem::Problem) -> Self {
@@ -334,7 +314,7 @@ impl Repeated {
             .map(|one| Self {
                 problem: one.problem().clone(),
                 times: one.times(),
-                said: one.said(),
+                said: one.times_said().map(|said| said.to_string()),
             });
         Ok(folded.collect())
     }

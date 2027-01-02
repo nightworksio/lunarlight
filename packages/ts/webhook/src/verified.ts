@@ -1,6 +1,6 @@
+import { nearest } from '@nightworksio/lunarlight-openid/token';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
-import { nearest } from './clock.ts';
 import { Refused } from './refused.ts';
 
 /** A delivery that is its vendor's. */
@@ -27,6 +27,18 @@ export interface Verified {
     readonly id: string | null;
     /** When its signed time stops being accepted, or `null` where it has none. */
     readonly until: Date | null;
+    /**
+     * The id of the key that held, or `null` where it has none. An application that takes one
+     * vendor's deliveries for several of its accounts gives each its key's id, and tells them
+     * apart by it: the scheme is the same for both.
+     */
+    readonly key: string | null;
+    /**
+     * The SHA-256 of the body it was checked with, in lower-case hex, signed or not, or `null` for
+     * a token, which covers no body. A reader holds the bytes it reads to it, so that a `Verified`
+     * kept or handed on vouches for no other body.
+     */
+    readonly digest: string | null;
 }
 
 /**

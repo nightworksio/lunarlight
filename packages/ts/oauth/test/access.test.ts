@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, compact, signingInput } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';

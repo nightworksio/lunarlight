@@ -89,7 +89,7 @@ fn github_is_asked_for_the_audience_with_its_request_token() {
         header(&request, "accept").as_deref(),
         Some("application/json")
     );
-    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
+    assert_eq!(request.most, Some(MOST_ID_TOKEN_ANSWER_BYTES));
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
     assert!(
         error
             .to_string()
-            .starts_with("GitHub Actions refused the request for an ID token with 403: ")
+            .starts_with("GitHub Actions refused the request for an ID token (403): ")
     );
     // The call's refusal is beneath, and no client's account of a silence.
     let beneath = std::error::Error::source(&error);
@@ -319,7 +319,17 @@ fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
 #[test]
 fn an_answer_with_no_token_is_unanswered() {
     let asking = asked(&github(&[]), &Ask::new());
-    for body in ["not json", "{}", r#"{"value":""}"#, r#"{"value":7}"#, "[]"] {
+    // Of two tokens under one name another reader may hand on the first.
+    let token = jwt(r#"{"sub":"repo:acme/app"}"#);
+    let twice = format!(r#"{{"value":"{token}","value":"{token}"}}"#);
+    for body in [
+        "not json",
+        "{}",
+        r#"{"value":""}"#,
+        r#"{"value":7}"#,
+        "[]",
+        twice.as_str(),
+    ] {
         let error = asking.read(&answer(200, body)).unwrap_err();
         assert_eq!(error.reason(), IdTokenKind::Unanswered, "{body}");
     }
@@ -335,11 +345,12 @@ fn an_answer_with_no_token_is_unanswered() {
 #[test]
 fn an_answer_longer_than_is_read_is_too_long() {
     let asking = asked(&github(&[]), &Ask::new());
-    let long = answer(200, &"x".repeat(MOST_ANSWER_BYTES + 1)).within(MOST_ANSWER_BYTES);
+    let long =
+        answer(200, &"x".repeat(MOST_ID_TOKEN_ANSWER_BYTES + 1)).within(MOST_ID_TOKEN_ANSWER_BYTES);
     let refused = asking.read(&long).unwrap_err();
     assert_eq!(
         (refused.reason(), refused.most()),
-        (IdTokenKind::TooLong, Some(MOST_ANSWER_BYTES))
+        (IdTokenKind::TooLong, Some(MOST_ID_TOKEN_ANSWER_BYTES))
     );
     // An answer cut shorter than the request asked, as an egress policy
     // cuts it, names the limit that held.
@@ -348,7 +359,8 @@ fn an_answer_longer_than_is_read_is_too_long() {
     assert_eq!(refused.most(), Some(1));
     assert_eq!(
         refused.to_string(),
-        "GitHub Actions answered the request for an ID token with more than is read, which is 1 byte"
+        "GitHub Actions answered the request for an ID token with more than is read, which is 1 byte \
+         (200)"
     );
     // An answer read within no limit names none.
     let unbound = Response {
@@ -359,7 +371,7 @@ fn an_answer_longer_than_is_read_is_too_long() {
     assert_eq!(refused.most(), None);
     assert_eq!(
         refused.to_string(),
-        "GitHub Actions answered the request for an ID token with more than is read"
+        "GitHub Actions answered the request for an ID token with more than is read (200)"
     );
 }
 

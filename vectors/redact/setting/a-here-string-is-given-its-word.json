@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-is-given-its-word",
+  "input": {
+    "text": "gh auth login --with-token <<<secret\nshown\ndocker login --password-stdin <<< \"two words\" x.example\nshown\npassword=<<<secret shown\nshown\ntoken=$(cat <<<secret)\nshown\n--token <<<\"$TOKEN\"\nshown\n--password <<<EOT\nshown\ncat <<EOT password\nshown\npassword = a <<EOT\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "gh auth login --with-token <<<[REDACTED]\nshown\ndocker login --password-stdin <<< \"[REDACTED]\" x.example\nshown\npassword=<<<[REDACTED] shown\nshown\ntoken=[REDACTED]\nshown\n--token <<<\"$TOKEN\"\nshown\n--password <<<[REDACTED]\nshown\ncat <<EOT password\nshown\npassword = a <<EOT\nshown",
+      "report": {
+        "key:_token": 1,
+        "key:password": 3,
+        "key:token": 1
+      }
+    }
+  }
+}

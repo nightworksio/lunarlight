@@ -248,6 +248,8 @@ impl Explain for ChainError {
             Self::Empty | Self::TooLong => certified::explained_chain_order(),
             Self::OutOfDate => certified::explained_chain_out_of_date(),
             Self::NoRoot => certified::explained_chain_no_root(),
+            Self::UnsupportedAlgorithm => certified::explained_chain_unsupported_algorithm(),
+            Self::RootOutOfDate => certified::explained_chain_root_out_of_date(),
             Self::Revoked => certified::explained_chain_revoked(),
             Self::RevocationUnknown => certified::explained_chain_revocation_unknown(),
             Self::UncomparedName | Self::OutsideConstraints => certified::explained_chain_names(),
@@ -273,6 +275,10 @@ impl Explain for MadeError {
             Self::Name => (
                 certified::explained_made_name_what(),
                 certified::explained_made_name_todo(),
+            ),
+            Self::Network => (
+                certified::explained_made_network_what(),
+                certified::explained_made_network_todo(),
             ),
             Self::CommonName => (
                 certified::explained_made_common_name_what(),
@@ -413,7 +419,7 @@ mod tests {
                 "seal the value again",
             ),
             (
-                CryptoError::TooLong { limit: 3993 },
+                CryptoError::TooLong { most: 3993 },
                 "The value is too long to be sealed.",
                 "less padding",
             ),
@@ -486,6 +492,8 @@ mod tests {
             (ChainError::TooLong, "and no more"),
             (ChainError::OutOfDate, "the clock"),
             (ChainError::NoRoot, "the roots of whoever"),
+            (ChainError::UnsupportedAlgorithm, "carries the algorithm"),
+            (ChainError::RootOutOfDate, "newer issue"),
             (ChainError::Unsigned, "RFC 5280"),
             (ChainError::Unlinked, "RFC 5280"),
             (ChainError::UnreadableConstraints, "RFC 5280"),
@@ -507,6 +515,7 @@ mod tests {
         let cases = [
             (MadeError::NoName, "localhost and 127.0.0.1"),
             (MadeError::Name, "without a trailing dot"),
+            (MadeError::Network, "the first address"),
             (MadeError::CommonName, "one to 64 characters"),
             (MadeError::Dates, "the years 0 and 9999"),
             (MadeError::Algorithm, "the key's own"),

@@ -73,6 +73,28 @@ fn a_member_typing_into_an_option_is_read_with_what_was_typed() {
     );
 }
 
+#[test]
+fn typing_in_a_thread_names_its_channel_its_server_and_the_member_s_roles() {
+    let plain = typed(&typing());
+    assert_eq!(plain.workspace(), Some("1566100000000000077"));
+    assert_eq!(plain.parent(), None);
+    assert_eq!(plain.roles(), Some(&[][..]));
+    let mut body = typing();
+    body["channel"] =
+        json!({ "id": "1566184281406177531", "type": 11, "parent_id": "1566184281406177000" });
+    body["member"]["roles"] = json!(["1566100000000000088"]);
+    let threaded = typed(&body);
+    assert_eq!(threaded.parent(), Some("1566184281406177000"));
+    assert_eq!(
+        threaded.roles(),
+        Some(&["1566100000000000088".to_owned()][..])
+    );
+    let mut direct = typing();
+    direct.as_object_mut().unwrap().remove("guild_id");
+    let direct = typed(&direct);
+    assert_eq!((direct.workspace(), direct.roles()), (None, None));
+}
+
 /// The member's typing `body` says.
 fn typed(body: &Json) -> Completing {
     match completing(body) {

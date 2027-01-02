@@ -15,9 +15,9 @@ use std::sync::{Mutex, PoisonError};
 
 use lunarlight_aws::{Credentials, Signer};
 use lunarlight_clock::Clock as _;
-use lunarlight_encoding::decode_base64;
+use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use serde_json::{Map, Value, json};
 
 /// The most bytes an item holds, its attributes' names included.
@@ -46,12 +46,25 @@ pub struct Model {
     url: String,
     table: String,
     signer: Signer,
-    clock: FakeClock,
+    clock: StoppedClock,
     page: usize,
     state: Mutex<State>,
 }
 
 impl Model {
+    /// Puts `value` in the item at `pk` and `sk`, as another program does.
+    pub fn lay(&self, pk: &str, sk: &str, value: &[u8]) {
+        let item = json!({
+            "pk": {"S": pk},
+            "sk": {"S": sk},
+            "value": {"B": encode_base64(value)},
+            "stamp": {"S": "laid"},
+        });
+        let item = item.as_object().cloned().unwrap_or_default();
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.items.insert((pk.to_owned(), sk.to_owned()), item);
+    }
+
     /// The table `table` at `url`, which takes what is signed with
     /// `credentials` for `region` at the time of `clock`, and answers a query
     /// or a scan with as many items as DynamoDB fits in a megabyte, here 100.
@@ -60,7 +73,7 @@ impl Model {
         table: &str,
         credentials: Credentials,
         region: &str,
-        clock: FakeClock,
+        clock: StoppedClock,
     ) -> Self {
         Self {
             url: url.to_owned(),
@@ -365,16 +378,24 @@ fn deleted(state: &mut State, body: &Value) -> Result<Value, Refused> {
 /// The most items DynamoDB takes in one transaction.
 const TRANSACTED: usize = 100;
 
-/// What a transaction asks of one item: the key it is at, and whether it
-/// puts it, with the item it puts.
+/// What a transaction asks of one item: the key it is at, and what it does
+/// there.
 struct Transacted<'b> {
     at: (String, String),
     asked: &'b Value,
-    put: Option<&'b Item>,
+    does: Does<'b>,
 }
 
-/// One item of a transaction: a put or a delete of the table, and nothing
-/// else.
+/// What a transaction does to an item whose condition holds.
+enum Does<'b> {
+    Put(&'b Item),
+    Delete,
+    /// Nothing: a `ConditionCheck` is its condition alone.
+    Check,
+}
+
+/// One item of a transaction: a put or a delete of the table or a check of
+/// its condition, and nothing else.
 fn transacted_item<'b>(item: &'b Value, table: &str) -> Result<Transacted<'b>, Refused> {
     let item = item.as_object().ok_or((INVALID, "an item is an object"))?;
     let (kind, asked) = match (item.len(), item.iter().next()) {
@@ -398,15 +419,23 @@ fn transacted_item<'b>(item: &'b Value, table: &str) -> Result<Transacted<'b>, R
             Ok(Transacted {
                 at,
                 asked,
-                put: Some(put),
+                does: Does::Put(put),
             })
         }
         "Delete" => Ok(Transacted {
             at: key(asked, "Key")?,
             asked,
-            put: None,
+            does: Does::Delete,
         }),
-        _ => Err((INVALID, "the store puts and deletes in a transaction")),
+        "ConditionCheck" => Ok(Transacted {
+            at: key(asked, "Key")?,
+            asked,
+            does: Does::Check,
+        }),
+        _ => Err((
+            INVALID,
+            "the store puts, deletes and checks in a transaction",
+        )),
     }
 }
 
@@ -457,10 +486,10 @@ fn transacted(state: &mut State, body: &Value, table: &str) -> Response {
         return Response::new(400, Headers::new(), body.to_string());
     }
     for item in asked {
-        if let Some(put) = item.put {
-            state.items.insert(item.at, put.clone());
-        } else {
-            state.items.remove(&item.at);
+        match item.does {
+            Does::Put(put) => drop(state.items.insert(item.at, put.clone())),
+            Does::Delete => drop(state.items.remove(&item.at)),
+            Does::Check => {}
         }
     }
     Response::new(200, Headers::new(), json!({}).to_string())

@@ -1,5 +1,6 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
+use super::depth::MOST_BRACKETS;
 use super::*;
 use crate::testing::{deep, shape};
 use crate::{Element, Kind, MOST_DEPTH, Position, Quote, Step, Value};
@@ -93,24 +94,27 @@ fn the_deepest_source_is_read_and_one_deeper_is_not() {
         let source = format!("<?php {}'x'{};", "[".repeat(depth), "]".repeat(depth));
         deep(read, source)
     };
-    let deepest = nested(tokens::MOST);
+    let deepest = nested(MOST_BRACKETS);
     assert_eq!((deepest.strings.len(), deepest.errors.len()), (1, 0));
-    let deeper = nested(tokens::MOST + 1);
+    let deeper = nested(MOST_BRACKETS + 1);
     let error = deeper.errors.last().unwrap();
-    assert_eq!((deeper.strings.len(), error.code), (0, "nesting-too-deep"));
-    assert_eq!(error.at.position.column, "<?php ".len() + tokens::MOST + 1);
+    assert_eq!(
+        (deeper.strings.len(), error.kind),
+        (0, ErrorKind::NestingTooDeep)
+    );
+    assert_eq!(error.at.position.column, "<?php ".len() + MOST_BRACKETS + 1);
 }
 
 #[test]
 fn brackets_side_by_side_and_brackets_too_many_do_not_nest() {
     for brackets in ["f();", "[1];", "{}", "#[A] fn () => 1;", "f());"] {
-        let source = format!("<?php {}g('x');", brackets.repeat(tokens::MOST + 1));
+        let source = format!("<?php {}g('x');", brackets.repeat(MOST_BRACKETS + 1));
         let facts = deep(read, source);
         assert_eq!(facts.strings.len(), 1, "{brackets}");
         let deep = facts
             .errors
             .iter()
-            .any(|error| error.code == "nesting-too-deep");
+            .any(|error| error.kind == ErrorKind::NestingTooDeep);
         assert!(!deep, "{brackets}");
     }
 }
@@ -185,8 +189,12 @@ fn an_error_says_what_is_wrong() {
     let facts = read("<?php f(;");
     let error = facts.errors.first().unwrap();
     assert_eq!(
-        (error.code, error.to_string().is_empty()),
-        ("expected", false)
+        (
+            error.kind,
+            error.parser_code(),
+            error.to_string().is_empty()
+        ),
+        (ErrorKind::Syntax, Some("expected"), false)
     );
     assert_eq!(error.at.start, 8);
 }

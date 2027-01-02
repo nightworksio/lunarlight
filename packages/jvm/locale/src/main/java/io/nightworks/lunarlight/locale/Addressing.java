@@ -46,10 +46,8 @@ public final class Addressing {
         }
 
         private int at(int place) {
-            if (place < bytes || place > text.length) {
-                throw Json.unread();
-            }
-            for (; bytes < place; bytes++) {
+            int until = Json.within(place, bytes, text.length);
+            for (; bytes < until; bytes++) {
                 characters += units(text[bytes] & 0xff);
             }
             return characters;
@@ -60,7 +58,7 @@ public final class Addressing {
             if (lead >= 0xf0) {
                 return 2;
             }
-            return lead >= 0xc0 || lead < 0x80 ? 1 : 0;
+            return (lead & 0xc0) == 0x80 ? 0 : 1;
         }
     }
 

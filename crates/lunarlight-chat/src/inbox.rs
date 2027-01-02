@@ -5,7 +5,9 @@
 //! A delivery is checked first and read after, so that nothing a forged
 //! one says is ever believed: [`Inbox::read`] takes the
 //! [`Verified`] that `lunarlight_webhook::verify` answered under the
-//! scheme [`Inbox::scheme`] names, or, from a Teams bot, the token
+//! scheme [`Inbox::scheme`] names, for the very body it reads and, where
+//! the inbox is [`keyed`](Inbox::keyed), with its own key, or, from a Teams
+//! bot, the token
 //! [`Inbox::check_token`] checked with the keys [`Inbox::endorsed`] keeps. What
 //! it reads is the same for every service: a [`Command`] or a [`Press`],
 //! where it was given and by whom, and the [`Reply`] its answer goes
@@ -13,26 +15,30 @@
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::{JwkSet, Verifier};
+use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_gateway::discord::Dispatch;
-use lunarlight_http::Headers;
 use lunarlight_http::base::origin_of;
+use lunarlight_http::{Base, Headers, Plain};
 use lunarlight_json::{Document, Limits, New, Options, parse_object};
+use lunarlight_openid::{IdToken, Rules};
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{BotFramework, IdToken, SERVICE_URL};
-use lunarlight_webhook::{Refused, Scheme, Verified, vendors};
+use lunarlight_webhook::openid::{BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL, bearer};
+use lunarlight_webhook::{Scheme, Verified, VerifyError, vendors};
 
 use crate::bot::Cloud;
 use crate::error::{Error, Kind};
 pub(crate) use crate::members::number;
 use crate::vendor::Vendor;
 
+mod at_once;
 mod callback;
+mod command;
 mod discord;
 mod joined;
 mod matrix;
 mod press;
 mod reply;
+mod rules;
 mod slack;
 mod sync;
 mod teams;
@@ -41,17 +47,20 @@ mod written;
 use callback::Valued;
 pub use callback::{Callback, Completing, MOST_CHOICE_CHARS, MOST_CHOICES};
 pub use joined::MOST_JOINED_BYTES;
+pub use matrix::MOST_TRANSACTION_BYTES;
 pub use press::Pressing;
 pub use reply::MOST_SLACK_ANSWERS;
+pub use rules::CommandRules;
 pub use sync::{
     MOST_SYNC_BYTES, MOST_SYNC_MESSAGES, MOST_SYNC_WAIT_MS, SYNC_MESSAGES, Synced, Syncing,
 };
 
-/// The most bytes of a delivery that is read: a Slack press carries the
-/// whole message its button is on, blocks and all, and a Matrix
-/// transaction many events, each well within this.
+/// The most bytes of a delivery of Slack, Discord or Teams that is read: a
+/// Slack press carries the whole message its button is on, blocks and all,
+/// well within this.
 pub const MOST_DELIVERY_BYTES: usize = 1024 * 1024;
-/// The most bytes of a Matrix command's prefix.
+/// The most bytes of a Matrix command's prefix, unless its
+/// [`CommandRules`] say another number.
 pub const MOST_PREFIX_BYTES: usize = 64;
 /// Where Slack's response URLs lie: an answer goes to one there alone.
 pub const SLACK_HOOKS: &str = "https://hooks.slack.com";
@@ -74,15 +83,15 @@ const TEAMS_SHOWN: &str = "application/vnd.microsoft.activity.message";
 /// "Response format").
 const TEAMS_REFUSED: &str = "application/vnd.microsoft.error";
 /// Discord's answer to a ping.
-const DISCORD_PONG: &str = "1";
+const DISCORD_PONG: u8 = 1;
 /// Discord's answer that says the app is working, to be edited once it has
 /// worked: a message the asker sees "thinking" until then.
-const DISCORD_DEFERRED: &str = "5";
+const DISCORD_DEFERRED: u8 = 5;
 /// The name of the Gateway event that carries a Discord interaction
 /// (<https://discord.com/developers/docs/events/gateway-events#interaction-create>).
 const INTERACTION_CREATE: &str = "INTERACTION_CREATE";
 /// The flag of a Discord message the asker alone sees.
-const DISCORD_EPHEMERAL: &str = "64";
+const DISCORD_EPHEMERAL: u8 = 64;
 
 /// Who sees an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -112,14 +121,15 @@ pub enum Vouched<'a> {
 /// Where an answer goes: a Slack command's response URL, a Discord
 /// interaction's own webhook, the Matrix message that gave the command, or
 /// the Teams activity. The URL and the token in it are credentials, and
-/// its `Debug` shows neither.
-#[derive(Debug, Clone)]
+/// its `Debug` shows neither. Two are equal where an answer to each goes to
+/// one place.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub(crate) to: To,
 }
 
 /// Where an answer goes, by service.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum To {
     /// A Slack response URL, open for thirty minutes and five answers.
     Slack {
@@ -198,6 +208,8 @@ pub(crate) struct Context {
     pub(crate) member: Option<String>,
     /// Discord's id of the interaction.
     pub(crate) interaction: Option<String>,
+    /// Teams' id of the activity.
+    pub(crate) activity: Option<String>,
 }
 
 /// A command a member gave.
@@ -213,130 +225,6 @@ pub struct Command {
     pub(crate) replies_to: Option<String>,
     pub(crate) thread: Option<String>,
     pub(crate) at: Option<Timestamp>,
-}
-
-impl Command {
-    /// The command, as the service names it: Slack's slash command with
-    /// its `/`, Discord's command with its subcommands after it, each
-    /// after a space, a Matrix command's prefix. A message to a Teams bot
-    /// is a command of its own, and names none.
-    #[must_use]
-    pub fn name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
-
-    /// What was written after it: Slack's text, the rest of a Matrix
-    /// message, a Teams message with every mention of the bot left out,
-    /// each with the white space at its ends trimmed. Discord gives
-    /// [`options`](Self::options) in its place.
-    #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    /// The options a Discord command was given, each by its name, a value
-    /// that is not text written as JSON writes it.
-    #[must_use]
-    pub fn options(&self) -> &[(String, String)] {
-        &self.options
-    }
-
-    /// The option `name` of a Discord command, where it was given.
-    #[must_use]
-    pub fn option(&self, name: &str) -> Option<&str> {
-        self.options
-            .iter()
-            .find(|(given, _)| given == name)
-            .map(|(_, value)| value.as_str())
-    }
-
-    /// The channel, the room or the conversation it was given in.
-    #[must_use]
-    pub fn place(&self) -> &str {
-        &self.place
-    }
-
-    /// The member who gave it, by the service's id for them.
-    #[must_use]
-    pub fn user(&self) -> &str {
-        &self.user
-    }
-
-    /// Where its answer goes.
-    #[must_use]
-    pub const fn reply(&self) -> &Reply {
-        &self.reply
-    }
-
-    /// The workspace it was given in: Slack's team, Discord's server,
-    /// where it was given in one, or the Microsoft Entra tenant Teams
-    /// names. An application that answers several tells their members
-    /// apart by it, as a member's id is unique within one alone.
-    #[must_use]
-    pub fn workspace(&self) -> Option<&str> {
-        self.context.workspace.as_deref()
-    }
-
-    /// The Enterprise Grid organization a Slack workspace is of, where it
-    /// is of one.
-    #[must_use]
-    pub fn enterprise(&self) -> Option<&str> {
-        self.context.enterprise.as_deref()
-    }
-
-    /// The channel the thread it was given in lies in: a Discord thread's
-    /// parent channel, or the Teams channel a conversation's thread is of,
-    /// so that a permission granted for the channel holds in its threads.
-    #[must_use]
-    pub fn parent(&self) -> Option<&str> {
-        self.context.parent.as_deref()
-    }
-
-    /// The roles the Discord member who gave it holds in the server, by
-    /// their ids, where it was given in one.
-    #[must_use]
-    pub fn roles(&self) -> Option<&[String]> {
-        self.context.roles.as_deref()
-    }
-
-    /// The Microsoft Entra object id of the Teams member who gave it, as
-    /// Teams gives it: the one id of theirs that holds across the bot's
-    /// conversations and the tenant's directory.
-    #[must_use]
-    pub fn member(&self) -> Option<&str> {
-        self.context.member.as_deref()
-    }
-
-    /// Discord's id of the interaction, which a callback through
-    /// [`Target::callback`](crate::Target::callback) names.
-    #[must_use]
-    pub fn interaction(&self) -> Option<&str> {
-        self.context.interaction.as_deref()
-    }
-
-    /// The Matrix message the command replies to, where it truly replies
-    /// to one: a message in a thread that falls back to a reply to the
-    /// thread's latest, for a client that shows no threads, replies to
-    /// none.
-    #[must_use]
-    pub fn replies_to(&self) -> Option<&str> {
-        self.replies_to.as_deref()
-    }
-
-    /// The Matrix thread the command was given in, by the message it
-    /// started under.
-    #[must_use]
-    pub fn thread(&self) -> Option<&str> {
-        self.thread.as_deref()
-    }
-
-    /// When the homeserver received a Matrix command, as its
-    /// `origin_server_ts` says: a command given while nothing listened is
-    /// told apart by it.
-    #[must_use]
-    pub const fn at(&self) -> Option<Timestamp> {
-        self.at
-    }
 }
 
 /// A button a member pressed.
@@ -433,6 +321,16 @@ impl Press {
     pub fn interaction(&self) -> Option<&str> {
         self.context.interaction.as_deref()
     }
+
+    /// Teams' own id of the activity, on a press too, whose reply goes to
+    /// the message its card is on. The Bot Connector sends an activity
+    /// again under the id it had, so a caller that keeps the ids it has
+    /// read tells one sent again from a new one. It tells no replay: the
+    /// token vouches for no body, so whoever has one writes any id.
+    #[must_use]
+    pub fn activity(&self) -> Option<&str> {
+        self.context.activity.as_deref()
+    }
 }
 
 /// What a delivery asks.
@@ -453,6 +351,13 @@ pub enum Interaction {
     /// another app's interaction, a Teams activity that is not a message
     /// to the bot.
     Other,
+    /// An event of a Matrix transaction or a sync that cannot be read,
+    /// where it stands among the others: nested deeper than is read, with a
+    /// member named twice, or no object in JSON. It is passed over, and the
+    /// rest is read, as whoever is in one room may send it and it would
+    /// else stop every command in all of them. It says nothing of what the
+    /// event held, so a caller may count and log it as it is.
+    Unreadable,
 }
 
 /// How a service sends in, and what is kept of it to read a delivery.
@@ -463,13 +368,19 @@ enum Taking {
     /// A Discord application's interactions.
     Discord { application: String },
     /// The Matrix messages pushed to an application service, those that
-    /// start with `prefix`, from anyone but `own`.
-    Matrix { prefix: String, own: matrix::Own },
+    /// start with `prefix`, from anyone but `own`, read as `rules` say.
+    Matrix {
+        prefix: String,
+        own: matrix::Own,
+        rules: CommandRules,
+    },
     /// The activities Teams posts to the bot `app`, of the cloud `cloud`,
-    /// through a service at `origin`.
+    /// through a service at `origin`, their tokens from `issuer` where one
+    /// is named in place of the cloud's own.
     Teams {
         app: String,
         cloud: Cloud,
+        issuer: Option<String>,
         origin: String,
     },
 }
@@ -478,6 +389,9 @@ enum Taking {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inbox {
     taking: Taking,
+    /// The id of the key a delivery is verified with, where the inbox is
+    /// held to one.
+    key: Option<String>,
 }
 
 impl Inbox {
@@ -490,6 +404,7 @@ impl Inbox {
             taking: Taking::Slack {
                 hooks: SLACK_HOOKS.to_owned(),
             },
+            key: None,
         }
     }
 
@@ -509,6 +424,7 @@ impl Inbox {
             taking: Taking::Discord {
                 application: application.to_owned(),
             },
+            key: None,
         })
     }
 
@@ -522,27 +438,7 @@ impl Inbox {
     /// [`MOST_PREFIX_BYTES`] or holds white space or a control character;
     /// [`Kind::BadId`] where `own` is not a Matrix user id.
     pub fn matrix(prefix: &str, own: &str) -> Result<Self, Error> {
-        let inbox = Self::matrix_of(prefix, matrix::Own::Id(own.to_owned()))?;
-        if !user_id(own) {
-            return Err(Error::of(Kind::BadId, Vendor::Matrix));
-        }
-        Ok(inbox)
-    }
-
-    /// The Matrix messages that begin with the word `prefix`, from anyone
-    /// but `own`.
-    fn matrix_of(prefix: &str, own: matrix::Own) -> Result<Self, Error> {
-        let word = (1..=MOST_PREFIX_BYTES).contains(&prefix.len())
-            && !prefix
-                .chars()
-                .any(|letter| letter.is_whitespace() || letter.is_control());
-        if !word {
-            return Err(Error::of(Kind::BadCommand, Vendor::Matrix));
-        }
-        let prefix = prefix.to_owned();
-        Ok(Self {
-            taking: Taking::Matrix { prefix, own },
-        })
+        Self::matrix_with(prefix, own, CommandRules::new())
     }
 
     /// The activities Teams posts to the bot `app_id` of `cloud`, each with
@@ -561,9 +457,11 @@ impl Inbox {
             taking: Taking::Teams {
                 app: app_id.to_owned(),
                 cloud,
+                issuer: None,
                 origin: origin_of(cloud.service())
                     .ok_or_else(|| Error::of(Kind::BadUrl, Vendor::Teams))?,
             },
+            key: None,
         })
     }
 
@@ -582,16 +480,100 @@ impl Inbox {
         let base = crate::target::base(base, vendor)?;
         let taking = match self.taking {
             Taking::Slack { .. } => Taking::Slack { hooks: base },
-            Taking::Teams { app, cloud, .. } => Taking::Teams {
+            Taking::Teams {
+                app, cloud, issuer, ..
+            } => Taking::Teams {
                 app,
                 cloud,
+                issuer,
                 origin: origin_of(&base).ok_or_else(|| Error::of(Kind::BadUrl, vendor))?,
             },
             Taking::Discord { .. } | Taking::Matrix { .. } => {
                 return Err(Error::of(Kind::Unsupported, vendor));
             }
         };
-        Ok(Self { taking })
+        Ok(Self {
+            taking,
+            key: self.key,
+        })
+    }
+
+    /// The same Teams inbox, believing a token that names `issuer` as who
+    /// issued it, in place of the cloud's own
+    /// [`issuer`](BotFramework::issuer), whose tokens it then refuses: for a
+    /// service that stands in for the Bot Connector and signs for itself,
+    /// such as a relay or a test's server.
+    ///
+    /// **Who issues a token is what the inbox believes a delivery for.**
+    /// Whoever holds a key of the set the caller then hands
+    /// [`endorsed`](Self::endorsed) and names this issuer sends the bot any
+    /// command and any press, as any member of any tenant. So the issuer is
+    /// the operator's to name and never a request's, and the key set is the
+    /// one that issuer publishes, fetched from an address the operator names
+    /// too: with Microsoft's own set, no token of another issuer is taken.
+    ///
+    /// Nothing else is looser. The name is compared as it is written, with no
+    /// case folded and no `/` at its end passed over; and a token is still
+    /// signed with RS256 by a key endorsed for Teams, issued for this bot
+    /// alone, held to its times, and vouches for the service the activity
+    /// names, on the cloud's origin or the one [`at`](Self::at) names.
+    ///
+    /// ```
+    /// use lunarlight_chat::{Cloud, Inbox};
+    ///
+    /// let inbox = Inbox::teams("b07f0000-1111-2222-3333-444455556666", Cloud::Public)?
+    ///     .issued_by("https://relay.example.org")?
+    ///     .at("https://relay.example.org/teams")?;
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `issuer` is empty or holds anything but
+    /// printable ASCII; [`Kind::Unsupported`] for every service but Teams,
+    /// whose deliveries carry no token an issuer names itself in.
+    pub fn issued_by(self, issuer: &str) -> Result<Self, Error> {
+        let vendor = self.vendor();
+        let Taking::Teams {
+            app, cloud, origin, ..
+        } = self.taking
+        else {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        };
+        if issuer.is_empty() || !issuer.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            taking: Taking::Teams {
+                app,
+                cloud,
+                issuer: Some(issuer.to_owned()),
+                origin,
+            },
+            key: self.key,
+        })
+    }
+
+    /// The same, reading only a delivery verified with the key whose id is
+    /// `id`, as `lunarlight-webhook`'s `Key::id` names it and
+    /// [`Verified::key`] tells: for an application that takes one service's
+    /// deliveries for several of its accounts, two Slack apps or two
+    /// homeservers, each with a key of its own. The scheme is the same for
+    /// both, and nothing else holds one's delivery away from the other's
+    /// inbox.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for Teams, whose deliveries carry a token the
+    /// inbox holds to its own bot.
+    pub fn keyed(self, id: &str) -> Result<Self, Error> {
+        if let Taking::Teams { .. } = self.taking {
+            return Err(Error::of(Kind::Unsupported, Vendor::Teams));
+        }
+        Ok(Self {
+            key: Some(id.to_owned()),
+            ..self
+        })
     }
 
     /// The service it takes deliveries of.
@@ -623,7 +605,9 @@ impl Inbox {
     /// `lunarlight-webhook`'s [`BotFramework::verify`] checks one for the
     /// bot, of its cloud's [`bot_framework`](Cloud::bot_framework): the
     /// bearer token of its one `Authorization`, the delivery's missing,
-    /// repeated and malformed refused there. It is checked with `keys`,
+    /// repeated and malformed refused there. Where the inbox names an issuer
+    /// of its own ([`issued_by`](Self::issued_by)), it is held to that one in
+    /// place of the cloud's, and to all else alike. It is checked with `keys`,
     /// those of the key set the framework's
     /// [`metadata`](BotFramework::metadata) document names that
     /// [`endorsed`](Self::endorsed) keeps, as `verifier` checks a
@@ -644,15 +628,15 @@ impl Inbox {
         headers: &Headers,
         keys: &JwkSet,
         clock: &impl Clock,
-    ) -> Option<impl Future<Output = Result<IdToken, Refused>> + Send> {
-        match &self.taking {
-            Taking::Teams { app, cloud, .. } => Some(
-                cloud
-                    .bot_framework()
-                    .verify(verifier, headers, app, keys, clock),
-            ),
-            _ => None,
-        }
+    ) -> Option<impl Future<Output = Result<IdToken, VerifyError>> + Send> {
+        let Taking::Teams {
+            app, cloud, issuer, ..
+        } = &self.taking
+        else {
+            return None;
+        };
+        let rules = ruled(app, *cloud, issuer.as_deref());
+        Some(checked(rules, verifier, headers, keys, clock))
     }
 
     /// The keys of the Bot Framework's key set `keys` that are endorsed for
@@ -675,14 +659,17 @@ impl Inbox {
 
     /// What the delivery `body` asks, `vouched` for as its service vouches
     /// for one: a delivery verified under the [`scheme`](Self::scheme), as
-    /// [`Verified::scheme`] names it, or a Teams activity's token that
+    /// [`Verified::scheme`] names it, over this very body, as
+    /// [`Verified::vouches_for`] tells, and with the inbox's own key where
+    /// it is [`keyed`](Self::keyed); or a Teams activity's token that
     /// [`check_token`](Self::check_token) checked, issued by the inbox's
     /// cloud for its bot, whose `serviceurl` claim names the service the
     /// activity does.
     ///
     /// Discord and Teams send one in each delivery, and Slack one command
     /// or each action of a press; a Matrix transaction carries the commands
-    /// of many events, and none where it carries no command. A Discord
+    /// of many events, and none where it carries no command, each event
+    /// read by itself and [`Interaction::Unreadable`] where it cannot be. A Discord
     /// interaction the bot's own Gateway session received is read by
     /// [`read_dispatch`](Self::read_dispatch), and what a Slack app's own
     /// Socket Mode session received by
@@ -690,12 +677,13 @@ impl Inbox {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unvouched`] where `vouched` is not for this service: a
-    /// delivery verified under another scheme, a token for a service other
+    /// [`Kind::Unvouched`] where `vouched` is not for this service and this
+    /// body: a delivery verified under another scheme, over another body or
+    /// with another key than the inbox is keyed to, a token for a service other
     /// than Teams, one another issuer issued or one for another bot, or one
     /// that vouches for another service URL than the activity names, or
     /// one off the service's origin; [`Kind::Unread`]
-    /// where the body is longer than [`MOST_DELIVERY_BYTES`], is not what
+    /// where the body is longer than [`most_bytes`](Self::most_bytes), is not what
     /// the service sends in, or names no place or member, or a Slack
     /// response URL that is not Slack's.
     pub fn read(&self, vouched: Vouched<'_>, body: &[u8]) -> Result<Vec<Interaction>, Error> {
@@ -704,30 +692,39 @@ impl Inbox {
         let unread = || Error::of(Kind::Unread, vendor);
         match (&self.taking, vouched) {
             (Taking::Slack { hooks }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::SLACK) {
+                if !self.vouched(verified, &vendors::SLACK, body) {
                     return Err(unvouched());
                 }
                 slack::read(hooks, body).ok_or_else(unread)
             }
             (Taking::Discord { application }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::DISCORD) {
+                if !self.vouched(verified, &vendors::DISCORD, body) {
                     return Err(unvouched());
                 }
                 discord::read(application, body)
                     .map(|read| vec![read])
                     .ok_or_else(unread)
             }
-            (Taking::Matrix { prefix, own }, Vouched::Delivery(verified)) => {
-                if !checked_under(verified, &vendors::MATRIX_APPSERVICE) {
+            (Taking::Matrix { prefix, own, rules }, Vouched::Delivery(verified)) => {
+                if !self.vouched(verified, &vendors::MATRIX_APPSERVICE, body) {
                     return Err(unvouched());
                 }
-                matrix::read(prefix, own, body).ok_or_else(unread)
+                matrix::read(prefix, own, *rules, body).ok_or_else(unread)
             }
-            (Taking::Teams { app, cloud, origin }, Vouched::Bot(token)) => {
+            (
+                Taking::Teams {
+                    app,
+                    cloud,
+                    issuer,
+                    origin,
+                },
+                Vouched::Bot(token),
+            ) => {
                 // A token checked under other rules, another cloud's or
                 // another bot's, vouches for no activity of this one.
                 let audience = token.claim("aud");
-                if token.issuer() != cloud.bot_framework().issuer()
+                let own = cloud.bot_framework().issuer();
+                if token.issuer() != issuer.as_deref().unwrap_or(own)
                     || audience.as_deref() != Some(app.as_str())
                 {
                     return Err(unvouched());
@@ -776,7 +773,8 @@ impl Inbox {
     /// The body the delivery that `read` was read from is answered with at
     /// once, with `200 OK`, before its answer is worked: Discord's pong, or
     /// its word that the app is working, seen as `seen` says; an empty
-    /// body for Slack, which shows nothing; `{}` for a Matrix transaction
+    /// body for Slack, which shows nothing, where an answer to a slash command
+    /// may be said [`at_once`](Self::at_once); `{}` for a Matrix transaction
     /// and a Teams activity; and for a press of a Teams card's button,
     /// `said`, as Teams shows the presser a message at once.
     ///
@@ -789,7 +787,7 @@ impl Inbox {
         let first = read.first();
         match (&self.taking, first) {
             (Taking::Discord { .. }, Some(Interaction::Ping)) => {
-                Some(New::Object(vec![("type", New::Number(DISCORD_PONG))]).compact())
+                Some(New::Object(vec![("type", New::from(DISCORD_PONG))]).compact())
             }
             (Taking::Discord { .. }, Some(Interaction::Command(_) | Interaction::Press(_))) => {
                 Some(callback::deferred(seen))
@@ -798,7 +796,7 @@ impl Inbox {
             (Taking::Slack { .. }, _) => Some(String::new()),
             (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
                 New::Object(vec![
-                    ("statusCode", New::Number("200")),
+                    ("statusCode", New::from(200_u16)),
                     ("type", New::String(TEAMS_SHOWN)),
                     ("value", New::String(said)),
                 ])
@@ -823,7 +821,7 @@ impl Inbox {
         match (&self.taking, read.first()) {
             (Taking::Teams { .. }, Some(Interaction::Press(_))) => Some(
                 New::Object(vec![
-                    ("statusCode", New::Number("400")),
+                    ("statusCode", New::from(400_u16)),
                     ("type", New::String(TEAMS_REFUSED)),
                     (
                         "value",
@@ -840,20 +838,39 @@ impl Inbox {
     }
 }
 
-/// Whether `verified` was checked under `scheme`, as `lunarlight-webhook`
-/// names the scheme it checked a delivery under: a credential that signs
-/// nothing names no id, and its scheme alone tells it from another's.
-fn checked_under(verified: &Verified, scheme: &Scheme<'_>) -> bool {
-    verified.scheme() == scheme.name()
+impl Inbox {
+    /// Whether `verified` vouches for `body` in this inbox: it was checked
+    /// under `scheme`, as `lunarlight-webhook` names the scheme it checked a
+    /// delivery under, as a credential that signs nothing names no id and
+    /// its scheme alone tells it from another's; over `body` itself, so that
+    /// one kept or handed on vouches for no other; and with the inbox's own
+    /// key where it is keyed.
+    fn vouched(&self, verified: &Verified, scheme: &Scheme<'_>, body: &[u8]) -> bool {
+        verified.scheme() == scheme.name()
+            && verified.vouches_for(body)
+            && self
+                .key
+                .as_deref()
+                .is_none_or(|key| verified.key() == Some(key))
+    }
 }
 
 /// What of `url` lies under `base`, where it does: nothing past `base`, or
 /// a path that starts with `/`, and the whole URL printable ASCII. Every
 /// URL a delivery names is held to a base this way, so that no answer goes
 /// anywhere else, whatever a delivery says.
+///
+/// What is past the base has to be one [`Base::holds`] too: a path with a
+/// `\` or a dot segment names one place and is sent to another, and has no
+/// part in a check of where a delivery is from. That rule alone would refuse
+/// the base itself, which an activity may name its service by, and take a
+/// host in another case, a port of the scheme's own and a query past ASCII.
 pub(crate) fn under<'u>(url: &'u str, base: &str) -> Option<&'u str> {
+    // Each base was read as one where it was given, and says there where
+    // plain `http` may be sent.
+    let holds = || Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(url));
     url.strip_prefix(base)
-        .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+        .filter(|rest| rest.is_empty() || (rest.starts_with('/') && holds()))
         .filter(|_| url.bytes().all(|byte| byte.is_ascii_graphic()))
 }
 
@@ -893,6 +910,31 @@ pub(crate) fn id_of(id: Option<&str>) -> Option<String> {
                 .all(|byte| byte.is_ascii_graphic() && byte != b'"' && byte != b'\\')
     })
     .map(ToOwned::to_owned)
+}
+
+/// The bearer token `headers` carries, where it is what `rules` ask, signed
+/// with one of `keys` as `verifier` checks it, at the time `clock` tells.
+async fn checked(
+    rules: Rules,
+    verifier: &impl Verifier,
+    headers: &Headers,
+    keys: &JwkSet,
+    clock: &impl Clock,
+) -> Result<IdToken, VerifyError> {
+    let token = bearer(headers)?;
+    Ok(rules.check(verifier, token.expose(), keys, clock).await?)
+}
+
+/// The rules a token for the Teams bot `app` of `cloud` is held to: the
+/// cloud's own, or, where `issuer` is named, the same with that issuer alone
+/// in place of the cloud's.
+fn ruled(app: &str, cloud: Cloud, issuer: Option<&str>) -> Rules {
+    match issuer {
+        None => cloud.bot_framework().rules(app),
+        Some(issuer) => Rules::jwt(issuer, app)
+            .algorithms(&[Algorithm::RsaPkcs1Sha256])
+            .leeway(BOT_FRAMEWORK_LEEWAY),
+    }
 }
 
 #[cfg(test)]

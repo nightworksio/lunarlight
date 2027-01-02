@@ -5,14 +5,14 @@
 import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
 import {
     type Accepts,
+    BYTES,
     type Captures,
     Glob,
-    Limits,
-    MOST_BYTES,
-    MOST_PRODUCT,
-    MOST_SLOT,
-    Options,
     keptBelow,
+    Limits,
+    Options,
+    PRODUCT,
+    SLOT,
     staysBelow,
 } from '../src/index.ts';
 
@@ -81,9 +81,9 @@ function options(input: Fields): Options {
         .slots(flag(input['slots'], false))
         .limits(
             new Limits()
-                .bytes(count(input['most_bytes'], MOST_BYTES))
-                .product(count(input['most_product'], MOST_PRODUCT))
-                .slot(count(input['most_slot'], MOST_SLOT)),
+                .bytes(count(input['most_bytes'], BYTES))
+                .product(count(input['most_product'], PRODUCT))
+                .slot(count(input['most_slot'], SLOT)),
         );
 }
 

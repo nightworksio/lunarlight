@@ -6,24 +6,25 @@
 //! page by page and newest first, for the account's own that carry one.
 //! A post's marker is written where the vendor keeps it and gives it back
 //! as it was written: in a Slack message's metadata, in a Matrix event's
-//! content, and as the fragment of the link of a Discord bot's, a
-//! Mastodon or an ntfy post, which shows it to whoever follows the link and changes
-//! nothing of where it leads. A post's route, where it carries one, is
-//! written beside its marker and read back with it, so that one thing told
-//! along several routes to one channel is found once for each.
+//! content, in a Gotify notice's extras, and as the fragment of the link of
+//! a Discord bot's, a Mastodon or an ntfy post, which shows it to whoever
+//! follows the link and changes nothing of where it leads. A post's route,
+//! where it carries one, is written beside its marker and read back with it,
+//! so that one thing told along several routes to one channel is found once
+//! for each.
 
 use jiff::Timestamp;
-use lunarlight_http::{Method, Request, Response};
+use lunarlight_http::{Method, Request, Response, is_segment_value};
 use lunarlight_json::{Limits, Node, Options, Value, parse_unique};
 use lunarlight_secret::SecretText;
 
-use crate::act::segment;
+use crate::act::{escaped, segment};
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
 use crate::app::app_id;
 use crate::error::{Error, Kind};
 pub(crate) use crate::members::{at, items, list_at, number, optional_list_at, text_at};
 use crate::post::web;
-use crate::request::{MATRIX_MESSAGE, room_url};
+use crate::request::{GOTIFY_KEY, MATRIX_MESSAGE, room_url};
 use crate::target::{Target, Way};
 use crate::vendor::Vendor;
 use crate::write::{MATRIX_REPLACE, MATRIX_THREAD};
@@ -112,8 +113,8 @@ pub(crate) fn marking_name(name: &str) -> bool {
 
 /// The account a target posts as, whose messages its history is searched
 /// for: a Slack bot's `bot_id`, a Discord bot's user id, a Matrix user id,
-/// a Mastodon account's id. A Slack token that is no bot's has none, and
-/// its scopes are named all the same.
+/// a Mastodon account's id, a Gotify application's. A Slack token that is
+/// no bot's has none, and its scopes are named all the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     vendor: Vendor,
@@ -133,10 +134,10 @@ impl Account {
     /// # Errors
     ///
     /// [`Kind::BadId`] where `id` is empty, longer than
-    /// [`MOST_ID_BYTES`], or holds a byte that is not
-    /// printable ASCII.
+    /// [`MOST_ID_BYTES`], holds a byte that is not printable ASCII, or is
+    /// `.` or `..`, which a URL's path reads as a step and not as a name.
     pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
-        let named = !id.is_empty()
+        let named = is_segment_value(id)
             && id.len() <= MOST_ID_BYTES
             && id.bytes().all(|byte| byte.is_ascii_graphic());
         if !named {
@@ -202,7 +203,7 @@ impl Cursor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     posted: Posted,
-    /// The Slack app that posted it.
+    /// The Slack app or the Gotify application that posted it.
     pub(crate) app: Option<String>,
     marker: Option<String>,
     route: Option<String>,
@@ -211,110 +212,6 @@ pub struct Found {
     crossposted: Option<bool>,
     system: bool,
     thread: Option<FoundThread>,
-}
-
-impl Found {
-    /// The message, as an answer to its post names it.
-    #[must_use]
-    pub const fn posted(&self) -> &Posted {
-        &self.posted
-    }
-
-    /// The marker it carries under the target's name, where it carries
-    /// one.
-    #[must_use]
-    pub fn marker(&self) -> Option<&str> {
-        self.marker.as_deref()
-    }
-
-    /// The route it carries beside its marker, where it carries one: the
-    /// `route` of a Slack message's metadata, the member the target's name
-    /// and `.route` name in a Matrix event's content, and the part of a
-    /// link's fragment between the name and the marker,
-    /// `{marking}-{route}.{marker}`. A route is read only where a marker
-    /// is, as it is written only beside one.
-    #[must_use]
-    pub fn route(&self) -> Option<&str> {
-        self.route.as_deref()
-    }
-
-    /// Whether it is pinned, where the vendor says: Slack, Discord and
-    /// Mastodon do, and a Matrix room keeps its pins apart.
-    #[must_use]
-    pub const fn pinned(&self) -> Option<bool> {
-        self.pinned
-    }
-
-    /// The id of the message it replies to in a thread, where it is a
-    /// reply: the first of its Slack or Matrix thread, the Mastodon status
-    /// it replies to.
-    #[must_use]
-    pub fn replies_to(&self) -> Option<&str> {
-        self.replies_to.as_deref()
-    }
-
-    /// Whether it was published to the channels that follow its own,
-    /// where the vendor says: a Discord message in an announcement
-    /// channel.
-    #[must_use]
-    pub const fn crossposted(&self) -> Option<bool> {
-        self.crossposted
-    }
-
-    /// Whether it is one the vendor wrote of what the account did, and
-    /// not one the account wrote: a Discord message of a type other than
-    /// a message or a reply, such as the one that says a message was
-    /// pinned or a thread opened, or a Slack message of a subtype other
-    /// than an app's message or its reply sent to the channel too.
-    #[must_use]
-    pub const fn system(&self) -> bool {
-        self.system
-    }
-
-    /// The thread opened from it, where one was: a Discord thread, whose
-    /// id is the message's.
-    #[must_use]
-    pub const fn thread(&self) -> Option<&FoundThread> {
-        self.thread.as_ref()
-    }
-
-    /// The same, pinned: as a list of pins finds it.
-    pub(crate) fn pinned_here(self) -> Self {
-        Self {
-            pinned: Some(true),
-            ..self
-        }
-    }
-
-    /// The post of a Discord forum that opened the thread `thread`, a
-    /// channel, where Discord marks the thread as pinned in its forum: the
-    /// post's first message, whose id is the thread's, in that thread.
-    pub(crate) fn pinned_post(thread: &Node<'_>) -> Option<Self> {
-        if number(thread, "flags").is_none_or(|flags| flags & DISCORD_PINNED == 0) {
-            return None;
-        }
-        let opened = found_thread(thread, None)?;
-        let posted = Posted::kept_in_thread(Vendor::Discord, opened.id(), opened.id()).ok()?;
-        Some(Self {
-            posted,
-            app: None,
-            marker: None,
-            route: None,
-            pinned: Some(true),
-            replies_to: None,
-            crossposted: None,
-            system: false,
-            thread: Some(opened),
-        })
-    }
-
-    /// The same, a reply in the thread of the message `root`.
-    pub(crate) fn replying_to(self, root: &str) -> Self {
-        Self {
-            replies_to: Some(root.to_owned()),
-            ..self
-        }
-    }
 }
 
 /// A thread opened from a message found, as the vendor describes it.
@@ -364,6 +261,7 @@ pub struct Page {
     found: Vec<Found>,
     next: Option<Cursor>,
     truncated: bool,
+    unreadable: usize,
 }
 
 impl Page {
@@ -373,7 +271,8 @@ impl Page {
         &self.found
     }
 
-    /// The first of them that carries `marker`.
+    /// The first of them that was posted with `marker`, whatever its text
+    /// links to.
     #[must_use]
     pub fn marked(&self, marker: &str) -> Option<&Found> {
         self.found
@@ -393,6 +292,7 @@ impl Page {
             found,
             next,
             truncated: false,
+            unreadable: 0,
         }
     }
 }
@@ -405,15 +305,18 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target names nobody it posts as: a
-    /// webhook, a Teams bot, Gotify, Apprise, and ntfy, whose history needs
-    /// no name ([`Account::of_topic`]).
+    /// webhook, a Teams bot, Apprise, and ntfy and Gotify, whose history
+    /// needs no name ([`Account::of_topic`], [`Account::of_server`]).
     pub fn whoami(&self) -> Result<Request, Error> {
+        self.tokened()?;
         let url = match (&self.way, self.vendor) {
-            (Way::Api { base, .. }, Vendor::Slack) => {
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Slack) => {
                 format!("{base}/auth.test{}", self.team_query('?'))
             }
-            (Way::Api { base, .. }, Vendor::Discord) => format!("{base}/users/@me"),
-            (Way::Api { base, .. }, Vendor::Matrix) => {
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Discord) => {
+                format!("{base}/users/@me")
+            }
+            (Way::Api { base, .. } | Way::Unplaced { base, .. }, Vendor::Matrix) => {
                 format!("{base}/_matrix/client/v3/account/whoami")
             }
             (Way::Server { base, .. }, Vendor::Mastodon) => {
@@ -481,44 +384,55 @@ impl Target {
     /// none of them a boost. Each reads at most [`MOST_PAGE_BYTES`]. An
     /// ntfy topic's notices are asked for [whole](Account::of_topic).
     ///
+    /// A Gotify server's are asked for [`PAGE_NOTICES`] at a time, before
+    /// the oldest of the page before, with the client token it is
+    /// [`reading_with`](Self::reading_with): those of
+    /// [every application](Account::of_server), or of the one whose id the
+    /// account is kept under.
+    ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami); [`Kind::BadId`]
-    /// where `account` is another vendor's or has no id, as none of its
-    /// messages could be found, an ntfy topic's alone naming none.
+    /// [`Kind::Unsupported`] for a webhook, a Teams bot, Apprise, and a
+    /// Gotify server that is not [`reading_with`](Self::reading_with) a
+    /// client token; [`Kind::BadId`] where `account` is another vendor's or has no id, as none of its
+    /// messages could be found, an ntfy topic's and a Gotify server's alone
+    /// naming none, or names a Gotify application by no number.
     pub fn history(&self, account: &Account, cursor: Option<&Cursor>) -> Result<Request, Error> {
-        let vendor = self.vendor;
         if let Some((base, topic)) = self.topic() {
             return self.topic_history(account, base, topic, cursor);
         }
-        let id = self.owner(account)?;
+        let back = self.reading_back(account)?;
         let after = |name: &str| {
             cursor
-                .map(|cursor| format!("&{name}={}", segment(cursor.as_str())))
+                .map(|cursor| format!("&{name}={}", escaped(cursor.as_str())))
                 .unwrap_or_default()
         };
-        let url = match (&self.way, vendor) {
-            (Way::Api { base, place, .. }, Vendor::Slack) => format!(
+        let url = match back {
+            Back::Slack { base, place } => format!(
                 "{base}/conversations.history?channel={}&limit={PAGE_MESSAGES}&include_all_metadata=true{}{}",
-                segment(place),
+                escaped(place),
                 after("cursor"),
                 self.team_query('&'),
             ),
-            (Way::Api { base, place, .. }, Vendor::Discord) => format!(
+            Back::Discord { base, place } => format!(
                 "{base}/channels/{place}/messages?limit={PAGE_MESSAGES}{}",
                 after("before")
             ),
-            (Way::Api { base, place, .. }, Vendor::Matrix) => format!(
+            Back::Matrix { base, place } => format!(
                 "{}/messages?dir=b&limit={PAGE_EVENTS}{}",
-                room_url(base, place),
+                room_url(base, place)?,
                 after("from")
             ),
-            (Way::Server { base, .. }, Vendor::Mastodon) => format!(
+            Back::Mastodon { base } => format!(
                 "{base}/api/v1/accounts/{}/statuses?limit={PAGE_STATUSES}&exclude_reblogs=true{}",
-                segment(id),
+                segment(self.vendor, self.owner(account)?)?,
                 after("max_id")
             ),
-            _ => return Err(Error::of(Kind::Unsupported, vendor)),
+            Back::Gotify { base } => format!(
+                "{base}{}/message?limit={PAGE_NOTICES}{}",
+                notices::path(account),
+                after("since")
+            ),
         };
         Ok(self.reading(url, MOST_PAGE_BYTES))
     }
@@ -531,52 +445,68 @@ impl Target {
     /// Slack names the next page by its cursor, where there is one, and
     /// Matrix by its token for as long as the room may hold more, however
     /// few events the page holds; Discord's and Mastodon's next page
-    /// begins before the oldest message of a page that is full. A Matrix
-    /// edit or a redacted event is no message of its own.
+    /// begins before the oldest message of a page that is full, and
+    /// Gotify's before the notice its page says it ends at. A Matrix
+    /// edit or a redacted event is no message of its own. A Matrix event or
+    /// a Gotify notice that cannot be read is passed over, and
+    /// [`unreadable`](Page::unreadable) counts it.
     ///
     /// # Errors
     ///
     /// As [`read`](Self::read) for a refusal; [`Kind::Refused`] with the
     /// status for a page that is not read: longer than
     /// [`MOST_PAGE_BYTES`], not JSON, with a member named twice, or whose
-    /// messages are written as no list, which are never read as none;
-    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
-    /// [`Kind::Unsupported`] as [`whoami`](Self::whoami).
+    /// messages are written as no list, which are never read as none, or a
+    /// Gotify page that does not say where it ends;
+    /// [`Kind::BadId`] and [`Kind::Unsupported`] as
+    /// [`history`](Self::history).
     pub fn read_history(&self, account: &Account, response: &Response) -> Result<Page, Error> {
         if self.topic().is_some() {
             return self.read_topic(account, response);
         }
         let back = self.reading_back(account)?;
-        self.listing(response, |root| match self.vendor {
-            Vendor::Slack => {
+        match self.vendor {
+            Vendor::Matrix => {
+                let next = |root: &Node<'_>| Some(matrix_next(root));
+                self.page_apart(back, account, response, ("chunk", &[]), next)
+            }
+            Vendor::Gotify => {
+                let next = |root: &Node<'_>| Some(notices::next(&at(root, "paging")?));
+                let list: (&str, &[&str]) = ("messages", &["paging"]);
+                self.page_apart(back, account, response, list, next)
+            }
+            Vendor::Slack => self.listing(response, |root| {
                 let found = self.listed(back, account, at(root, "messages")?)?;
                 Some(Page::of(found, slack_next(root)))
-            }
-            Vendor::Matrix => {
-                let found = self.listed(back, account, at(root, "chunk")?)?;
-                Some(Page::of(found, matrix_next(root)))
-            }
-            _ => {
-                let full = if self.vendor == Vendor::Mastodon {
+            }),
+            vendor => self.listing(response, |root| {
+                let full = if vendor == Vendor::Mastodon {
                     PAGE_STATUSES
                 } else {
                     PAGE_MESSAGES
                 };
                 let found = self.listed(back, account, *root)?;
-                Some(Page::of(found, oldest(root, full, self.vendor)))
-            }
-        })
+                Some(Page::of(found, oldest(root, full, vendor)))
+            }),
+        }
     }
 
     /// Whether the target reads its messages back, for `account`: Slack's
-    /// Web API, a Discord bot, a Matrix room and a Mastodon account do.
+    /// Web API, a Discord bot, a Matrix room, a Mastodon account and a
+    /// Gotify server with a client token do.
     ///
     /// # Errors
     ///
-    /// [`Kind::BadId`] where `account` is another vendor's or has no id;
+    /// [`Kind::BadId`] where `account` is another vendor's or has no id,
+    /// but a Gotify server's;
     /// [`Kind::Unsupported`] where the target reads nothing back.
     pub(crate) fn reading_back(&self, account: &Account) -> Result<Back<'_>, Error> {
-        self.owner(account)?;
+        self.tokened()?;
+        if self.vendor == Vendor::Gotify {
+            self.of_gotify(account)?;
+        } else {
+            self.owner(account)?;
+        }
         self.back()
             .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))
     }
@@ -590,14 +520,17 @@ impl Target {
     }
 
     /// Where the target reads its messages back from, where it does:
-    /// Slack's Web API, a Discord bot, a Matrix room and a Mastodon
-    /// account do.
+    /// Slack's Web API, a Discord bot, a Matrix room, a Mastodon account
+    /// and a Gotify server with a client token do.
     pub(crate) fn back(&self) -> Option<Back<'_>> {
         Some(match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Slack) => Back::Slack { base, place },
             (Way::Api { base, place, .. }, Vendor::Discord) => Back::Discord { base, place },
             (Way::Api { base, place, .. }, Vendor::Matrix) => Back::Matrix { base, place },
             (Way::Server { base, .. }, Vendor::Mastodon) => Back::Mastodon { base },
+            (Way::Server { base, .. }, Vendor::Gotify) if self.reader.is_some() => {
+                Back::Gotify { base }
+            }
             _ => return None,
         })
     }
@@ -617,17 +550,8 @@ impl Target {
         read: impl FnOnce(&Node<'_>) -> Option<T>,
     ) -> Result<T, Error> {
         let vendor = self.vendor;
-        let unread =
-            || Error::of(Kind::Refused, vendor).answered(response.status, None, None, None);
-        if !response.succeeded() {
-            return Err(self.refusal(response).unwrap_or_else(unread));
-        }
-        let text = response
-            .body
-            .as_deref()
-            .filter(|body| body.len() <= MOST_PAGE_BYTES)
-            .and_then(|body| std::str::from_utf8(body).ok())
-            .ok_or_else(unread)?;
+        let unread = || self.unlisted(response);
+        let text = std::str::from_utf8(self.page_body(response)?).map_err(|_| unread())?;
         // A member named twice is read as the first by some readers and the
         // last by others, so such an answer is not read.
         let document = parse_unique(
@@ -651,15 +575,39 @@ impl Target {
         read(&root).ok_or_else(unread)
     }
 
+    /// The body of `response`, an answer this target asked to read back,
+    /// where it succeeded and is within [`MOST_PAGE_BYTES`].
+    fn page_body<'r>(&self, response: &'r Response) -> Result<&'r [u8], Error> {
+        let unread = || self.unlisted(response);
+        if !response.succeeded() {
+            return Err(self.refusal(response).unwrap_or_else(unread));
+        }
+        response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_PAGE_BYTES)
+            .ok_or_else(unread)
+    }
+
+    /// The error of `response`, an answer that is not read.
+    fn unlisted(&self, response: &Response) -> Error {
+        Error::of(Kind::Refused, self.vendor).answered(response.status, None, None, None)
+    }
+
     /// The refusal `response` is, as [`read`](Self::read) reads it.
     pub(crate) fn refusal(&self, response: &Response) -> Option<Error> {
         self.read(response).err()
     }
 
-    /// A `GET` of `url` with the target's credential and agent, reading at
-    /// most `most` bytes of its answer.
+    /// A `GET` of `url` with the target's agent and its credential, a
+    /// Gotify server's client token where it has one, reading at most
+    /// `most` bytes of its answer.
     pub(crate) fn reading(&self, url: String, most: usize) -> Request {
-        let request = self.authorized(Request::new(Method::Get, SecretText::plain(url)));
+        let asked = Request::new(Method::Get, SecretText::plain(url));
+        let request = match &self.reader {
+            Some(reader) => asked.header(GOTIFY_KEY, reader.value()),
+            None => self.authorized(asked),
+        };
         self.identify(request).at_most(most)
     }
 
@@ -668,7 +616,7 @@ impl Target {
     /// fragment is the name, `-`, and the marker, or the route, `.` and
     /// the marker. Neither a marker nor a route holds a `.`, and the name
     /// holds no `-`, so the fragment is read one way alone.
-    fn marked_link<'u>(&self, url: &'u str) -> Option<(&'u str, Option<&'u str>)> {
+    pub(crate) fn marked_link<'u>(&self, url: &'u str) -> Option<(&'u str, Option<&'u str>)> {
         let (_, fragment) = url.split_once('#')?;
         let mark = fragment
             .strip_prefix(self.marking.as_str())?
@@ -698,7 +646,7 @@ impl Target {
 
     /// The message `message`, read back from `back` as its vendor writes
     /// one, where `account` posted it: a Slack message, a Discord message,
-    /// a Matrix event, a Mastodon status.
+    /// a Matrix event, a Mastodon status, a Gotify notice.
     pub(crate) fn found(
         &self,
         back: Back<'_>,
@@ -710,6 +658,7 @@ impl Target {
             Back::Discord { .. } => self.discord_found(account, message),
             Back::Matrix { place, .. } => self.matrix_found(account, message, place),
             Back::Mastodon { .. } => self.mastodon_found(account, message),
+            Back::Gotify { .. } => self.gotify_found(account, message),
         }
     }
 
@@ -769,6 +718,10 @@ impl Target {
 
     /// A Discord message the bot `account` posted, with the marker its
     /// embed's link carries and whether it is pinned.
+    ///
+    /// An embed an application wrote is `rich`. Another Discord made of a link
+    /// in the message's text, which says nothing of what the message is
+    /// (<https://discord.com/developers/docs/resources/message#embed-object-embed-types>).
     fn discord_found(&self, account: &Account, message: &Node<'_>) -> Option<Found> {
         if !account.is(at(message, "author").and_then(|author| text_at(&author, "id"))) {
             return None;
@@ -777,6 +730,7 @@ impl Target {
         let (marker, route) = owned_mark(
             at(message, "embeds")
                 .and_then(|embeds| items(&embeds)?.next())
+                .filter(|embed| text_at(embed, "type").is_none_or(|kind| kind == "rich"))
                 .and_then(|embed| text_at(&embed, "url"))
                 .and_then(|url| self.marked_link(url)),
         );
@@ -836,20 +790,24 @@ impl Target {
         })
     }
 
-    /// A status of the Mastodon account `account`, with the marker a link
-    /// in its content carries, whether it is pinned to the profile, the
+    /// A status of the Mastodon account `account`, with the marker the last
+    /// link in its content carries, whether it is pinned to the profile, the
     /// status it replies to and its page.
+    ///
+    /// A post's link stands after all else in it. A link before it is the
+    /// text's, which may hold a stranger's words, so its marker is another
+    /// post's and says nothing of this one.
     fn mastodon_found(&self, account: &Account, status: &Node<'_>) -> Option<Found> {
         if !account.is(at(status, "account").and_then(|owner| text_at(&owner, "id"))) {
             return None;
         }
         let id = text_at(status, "id").filter(|id| shaped(Vendor::Mastodon, id))?;
-        let (marker, route) = owned_mark(text_at(status, "content").and_then(|html| {
-            html.split("href=\"")
-                .skip(1)
-                .filter_map(|rest| rest.split('"').next())
-                .find_map(|url| self.marked_link(url))
-        }));
+        let (marker, route) = owned_mark(
+            text_at(status, "content")
+                .and_then(|html| html.rsplit_once("href=\""))
+                .and_then(|(_, last)| last.split('"').next())
+                .and_then(|url| self.marked_link(url)),
+        );
         let replies_to = text_at(status, "in_reply_to_id")
             .filter(|before| shaped(Vendor::Mastodon, before))
             .map(ToOwned::to_owned);
@@ -966,10 +924,15 @@ pub(crate) enum Back<'t> {
     Discord { base: &'t str, place: &'t str },
     Matrix { base: &'t str, place: &'t str },
     Mastodon { base: &'t str },
+    Gotify { base: &'t str },
 }
 
+mod apart;
+mod found;
+pub(crate) mod notices;
 mod topic;
 
+pub use notices::PAGE_NOTICES;
 pub use topic::MOST_TOPIC_BYTES;
 
 #[cfg(test)]

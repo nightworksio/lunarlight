@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-sign-past-ascii-by-std3",
+  "input": {
+    "name": "\u2260a",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "use_std3_ascii_rules"
+    ]
+  },
+  "expect": {
+    "ok": "xn--a-tfo"
+  }
+}

@@ -10,6 +10,7 @@ mod references;
 
 use std::collections::HashMap;
 
+use lunarlight_bytes::{decimal, leading_digits};
 use lunarlight_glob::{Glob, Options};
 
 use crate::file::{Matcher, Parts, Rule, Section};
@@ -65,6 +66,9 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
         name: DEFAULT.to_owned(),
         ..Kept::default()
     }];
+    // The first section of each name in lower case, so that a heading is
+    // found without folding every name before it again.
+    let mut lowered = HashMap::from([(DEFAULT.to_lowercase(), 0)]);
     let mut section = 0;
     let mut heading = Heading {
         name: DEFAULT.to_owned(),
@@ -89,7 +93,7 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
         }
         match headed(line, limits) {
             Some(Ok(read)) => {
-                section = named(&mut sections, &read.name);
+                section = named(&mut sections, &mut lowered, &read.name);
                 heading = read;
             }
             Some(Err(reason)) => skipped.push(Skipped::new(number, reason)),
@@ -109,16 +113,16 @@ pub(crate) fn read(text: &str, limits: Limits) -> Parts {
 /// heading has added a section: while the default section is the last one
 /// added, a heading's name is taken as written, so `[CODEOWNERS]` first
 /// opens a section of its own, and `[codeowners]` goes on with the default
-/// one.
-fn named(sections: &mut Vec<Kept>, name: &str) -> usize {
+/// one. `lowered` holds the first section of each name in lower case.
+fn named(sections: &mut Vec<Kept>, lowered: &mut HashMap<String, usize>, name: &str) -> usize {
     let last_is_default = sections.last().is_some_and(|last| last.name == DEFAULT);
-    let lowered = name.to_lowercase();
+    let folded = name.to_lowercase();
     let found = if last_is_default {
         name.to_owned()
     } else {
-        sections
-            .iter()
-            .find(|kept| kept.name.to_lowercase() == lowered)
+        lowered
+            .get(&folded)
+            .and_then(|at| sections.get(*at))
             .map_or_else(|| name.to_owned(), |kept| kept.name.clone())
     };
     if let Some(at) = sections.iter().position(|kept| kept.name == found) {
@@ -128,7 +132,9 @@ fn named(sections: &mut Vec<Kept>, name: &str) -> usize {
         name: found,
         ..Kept::default()
     });
-    sections.len().saturating_sub(1)
+    let at = sections.len().saturating_sub(1);
+    lowered.entry(folded).or_insert(at);
+    at
 }
 
 /// The heading `line` writes, read as GitLab's `SectionParser::HEADER_REGEX`
@@ -185,13 +191,14 @@ fn headed(line: &str, limits: Limits) -> Option<Result<Heading, Reason>> {
 /// spaces skipped, then as many digits as follow, 0 where none do. A
 /// number past `u32` is the most `u32` holds.
 fn number(written: &str) -> u32 {
-    written
-        .trim_start_matches(space)
-        .chars()
-        .map_while(|character| character.to_digit(10))
-        .fold(0_u32, |read, digit| {
-            read.saturating_mul(10).saturating_add(digit)
-        })
+    let written = written.trim_start_matches(space);
+    let digits = written.get(..leading_digits(written)).unwrap_or_default();
+    if digits.is_empty() {
+        return 0;
+    }
+    decimal(digits, u32::MAX.into())
+        .and_then(|read| u32::try_from(read).ok())
+        .unwrap_or(u32::MAX)
 }
 
 /// The entry `line` writes under `heading`, read as GitLab's

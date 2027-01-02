@@ -4,6 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_said::{Said, Says, Sentence};
+use lunarlight_withheld::{Quoted, QuotedSaid};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -13,7 +14,6 @@ use crate::remedy::{Remedy, quoted};
 use crate::sentences::{Sentences, Titled};
 use crate::state::State;
 use crate::step::Step;
-use crate::withheld::{Quoted, QuotedSaid};
 
 /// Something that went wrong, in the form its reader can act on.
 ///
@@ -95,6 +95,23 @@ impl Problem {
     /// The problem `code`: `what` happened, in one plain sentence, what it
     /// `means` for the reader, and `todo`, phrased as something to do rather
     /// than something to know.
+    ///
+    /// Any credential in each is withheld, as a step's name is: `what` is
+    /// the line [`Display`](fmt::Display) writes and the document's
+    /// `detail`, and a caller may have made it of what another system said,
+    /// as `format!("… {error}")` does.
+    ///
+    /// ```
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 502, title: "Not sent", docs: "Try again." }
+    /// }
+    ///
+    /// let said = "the relay answered: Authorization: Bearer hunter2-hunter2";
+    /// let problem = lunarlight_problem::Problem::new(ACME_E0001, said, "m", "t");
+    /// assert!(!problem.what().contains("hunter2"));
+    /// assert!(!problem.to_string().contains("hunter2"));
+    /// ```
     #[must_use]
     pub fn new(
         code: Code,
@@ -102,11 +119,18 @@ impl Problem {
         means: impl Into<String>,
         todo: impl Into<String>,
     ) -> Self {
+        let [what, means, todo] =
+            [what.into(), means.into(), todo.into()].map(|text| Quoted::new(text).to_string());
+        Self::made(code, what, means, todo)
+    }
+
+    /// The problem `code` of three texts withheld already.
+    fn made(code: Code, what: String, means: String, todo: String) -> Self {
         Self {
             code,
-            what: String::into_boxed_str(what.into()),
-            means: String::into_boxed_str(means.into()),
-            todo: String::into_boxed_str(todo.into()),
+            what: what.into_boxed_str(),
+            means: means.into_boxed_str(),
+            todo: todo.into_boxed_str(),
             detail: None,
             retry_after: None,
             cause: None,
@@ -168,9 +192,11 @@ impl Problem {
             said: Some(said),
             ..Beside::default()
         };
+        // `Sentences::of` withholds each English that has an argument; one
+        // with none is the application's own words.
         Self {
             beside: Some(Box::new(beside)),
-            ..Self::new(code, what, means, todo)
+            ..Self::made(code, what, means, todo)
         }
     }
 
@@ -320,6 +346,10 @@ impl Problem {
     /// as [`Display`](fmt::Display) writes none and [`Debug`] the name
     /// alone.
     ///
+    /// A refused member takes the problem with it: where the caller
+    /// still answers with the problem, as with one built of request data,
+    /// [`try_member`](Self::try_member) leaves it as it was.
+    ///
     /// # Errors
     ///
     /// [`MemberError`] where the name is none every language writes, is
@@ -329,12 +359,42 @@ impl Problem {
     /// [`MOST_MEMBER_BYTES`](crate::MOST_MEMBER_BYTES), nests deeper than
     /// [`MOST_MEMBER_DEPTH`](crate::MOST_MEMBER_DEPTH) or is not JSON.
     pub fn with_member(mut self, name: &str, value: &str) -> Result<Self, MemberError> {
-        let held = self.beside.take().map(|held| *held).unwrap_or_default();
-        self.beside = Some(Box::new(Beside {
-            members: held.members.with(name, value)?,
-            ..held
-        }));
+        self.try_member(name, value)?;
         Ok(self)
+    }
+
+    /// Adds the member `name` of `value` to the problem, as
+    /// [`with_member`](Self::with_member) does, and leaves the problem as
+    /// it was where the member is refused, so that the caller still has it
+    /// to answer with.
+    ///
+    /// ```
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 422, title: "Refused", docs: "Fix the form." }
+    /// }
+    ///
+    /// let mut problem = lunarlight_problem::Problem::new(ACME_E0001, "w", "m", "t");
+    /// assert!(problem.try_member("errors", "[{\"pointer\":\"/name\"}]").is_ok());
+    /// assert!(problem.try_member("errors", "[]").is_err());
+    /// assert_eq!(problem.members().count(), 1);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`MemberError`], for the reasons [`with_member`](Self::with_member)
+    /// gives.
+    pub fn try_member(&mut self, name: &str, value: &str) -> Result<(), MemberError> {
+        if let Some(held) = &mut self.beside {
+            return held.members.add(name, value);
+        }
+        let mut members = Members::default();
+        members.add(name, value)?;
+        self.beside = Some(Box::new(Beside {
+            members,
+            ..Beside::default()
+        }));
+        Ok(())
     }
 
     /// Its extension members, each its name and the JSON text of its

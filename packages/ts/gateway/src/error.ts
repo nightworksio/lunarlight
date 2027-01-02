@@ -1,6 +1,9 @@
 // Why a frame was not read, a frame not sent, or a session stopped, by the same kinds as in Rust.
 
-import { Credential } from '@nightworksio/lunarlight-http';
+import { Credential, aroundAnswer, quotedAfter } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /** Why a frame was not read, a frame not sent, or a session stopped, by its name in every language. */
 export type Kind =
@@ -23,30 +26,35 @@ export type Kind =
     | 'reserved'
     | 'limited';
 
-/** What each kind means, as a sentence without its full stop. */
-const SAYS: Readonly<Record<Kind, string>> = {
-    unreadable: 'the frame is not JSON',
-    too_large: 'the frame is longer than the session reads',
-    too_deep: 'the frame nests deeper than the session reads',
-    repeated: 'the frame names a member twice',
-    malformed: 'the frame is not written as the platform writes one',
-    closed: 'the platform closed the connection, and reconnecting cannot help',
-    disabled: 'Socket Mode is turned off for the app',
-    refused: 'the platform refused the token or the request for a connection',
-    unreachable: 'the request for a connection may not reach its host',
-    outside: 'the platform named an address outside the domains the session may connect to',
-    bad_url: 'the URL is not a wss address with a host',
-    bad_token: Credential.REFUSED,
-    bad_agent: 'the User-Agent is empty, or holds a byte its header cannot carry',
-    not_ready: 'there is no connection ready to send on',
-    bad_payload: 'what was to be sent is not JSON',
-    oversized: 'what was to be sent is longer than the platform takes',
-    reserved: 'the session sends that itself',
-    limited: "sending more now would pass the platform's rate limit",
+/** What each kind says, as a message without its full stop. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    unreadable: messages.reasonUnreadable,
+    too_large: messages.reasonTooLarge,
+    too_deep: messages.reasonTooDeep,
+    repeated: messages.reasonRepeated,
+    malformed: messages.reasonMalformed,
+    closed: messages.reasonClosed,
+    disabled: messages.reasonDisabled,
+    refused: messages.reasonRefused,
+    unreachable: messages.reasonUnreachable,
+    outside: messages.reasonOutside,
+    bad_url: messages.reasonBadUrl,
+    bad_token: () => Credential.refused(),
+    bad_agent: messages.reasonBadAgent,
+    not_ready: messages.reasonNotReady,
+    bad_payload: messages.reasonBadPayload,
+    oversized: messages.reasonOversized,
+    reserved: messages.reasonReserved,
+    limited: messages.reasonLimited,
 };
 
 /** Every kind, in the order Rust lists them. */
-export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` means, as a sentence without its full stop. */
+export function says(kind: Kind): string {
+    return SAID[kind]().english;
+}
 
 /** What an error holds beside its kind, each where it is part of it. */
 export interface Context {
@@ -60,7 +68,7 @@ export interface Context {
      * The error code the platform named a refusal by, where it is one of the codes that refuse the
      * token: a short word, which holds nothing of what was sent.
      */
-    readonly said?: string;
+    readonly answered?: string;
     /** How many milliseconds until the rate limit lets one more through, for `limited`. */
     readonly retryAfter?: number;
 }
@@ -71,8 +79,10 @@ export interface Context {
  * It holds numbers, and of what the platform said only an error code that is a short word. It never
  * holds a frame, so any of it may be printed.
  */
-export class GatewayError extends Error {
+export class GatewayError extends Error implements Says {
     override readonly name = 'GatewayError';
+    /** What it says, in no language: the platform's word is private. */
+    readonly said: Said;
     /** Why, by the name it has in every language. */
     readonly kind: Kind;
     /** The byte of the frame where it is wrong, where a frame was read. */
@@ -81,8 +91,11 @@ export class GatewayError extends Error {
     readonly closeCode: number | undefined;
     /** The status the platform answered with, for `refused`. */
     readonly status: number | undefined;
-    /** The error code the platform named a refusal by, where it is a short word. */
-    readonly said: string | undefined;
+    /**
+     * The error code the platform named a refusal by, where it is a short word. It is `answered`
+     * in every client, as `said` is what an error says.
+     */
+    readonly answered: string | undefined;
     /**
      * How many milliseconds until the rate limit lets one more through, for `limited`, rounded up,
      * so a caller that waits as long is let through.
@@ -90,34 +103,34 @@ export class GatewayError extends Error {
     readonly retryAfter: number | undefined;
 
     constructor(kind: Kind, context: Context = {}) {
-        super(sentence(kind, context));
+        const message = messageOf(kind, context);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.offset = context.offset;
         this.closeCode = context.closeCode;
         this.status = context.status;
-        this.said = context.said;
+        this.answered = context.answered;
         this.retryAfter =
             context.retryAfter === undefined ? undefined : Math.ceil(context.retryAfter);
     }
 }
 
-/** The kind's sentence, then what the error holds, each where it holds it. */
-function sentence(kind: Kind, { offset, closeCode, status, said, retryAfter }: Context): string {
-    let says = SAYS[kind];
+/** The kind's message, then what the error holds around it, each where it holds it. */
+function messageOf(
+    kind: Kind,
+    { offset, closeCode, status, answered, retryAfter }: Context,
+): Message {
+    let said = SAID[kind]();
     if (offset !== undefined) {
-        says += `, at byte ${offset}`;
+        said = messages.partAt(said, offset);
     }
     if (closeCode !== undefined) {
-        says += `, with close code ${closeCode}`;
+        said = messages.partCode(said, closeCode);
     }
-    if (status !== undefined) {
-        says += `, with status ${status}`;
-    }
-    if (said !== undefined) {
-        says += `, saying ${said}`;
-    }
+    said = quotedAfter(aroundAnswer(said, { status }), answered);
     if (retryAfter !== undefined) {
-        says += `, for ${Math.ceil(retryAfter)} ms more`;
+        said = messages.partWait(said, Math.ceil(retryAfter));
     }
-    return says;
+    return said;
 }

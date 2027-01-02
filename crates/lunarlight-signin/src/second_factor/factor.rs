@@ -1,13 +1,13 @@
 //! A second factor as the store keeps it, and an enrolment that waits for
 //! its first code.
 
-use lunarlight_crypto::{decode_base64url, encode_base64url};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_json::New;
 
 use super::KEPT;
 use super::recovery::Recovery;
 use crate::kept::Record;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// The member that holds the secret, sealed.
 const SEALED: &str = "sealed";
@@ -29,10 +29,10 @@ impl Factor {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where it keeps none: an account whose
+    /// [`SignInError::Setting`] where it keeps none: an account whose
     /// factor cannot be read is let in by nothing in its place.
-    pub(super) fn kept(value: &[u8]) -> Result<Self, SignInRefusal> {
-        Self::read(value).ok_or(SignInRefusal::Setting { what: KEPT })
+    pub(super) fn kept(value: &[u8]) -> Result<Self, SignInError> {
+        Self::read(value).ok_or(SignInError::Setting { what: KEPT })
     }
 
     /// The factor `value` keeps, where it keeps one.
@@ -49,12 +49,11 @@ impl Factor {
     /// It, as the store keeps it.
     pub(super) fn written(&self) -> String {
         let sealed = encode_base64url(&self.sealed);
-        let (step, wrong) = (self.step.to_string(), self.wrong.to_string());
         let recovery = self.recovery.written();
         New::Object(vec![
             (SEALED, New::String(&sealed)),
-            ("step", New::Number(&step)),
-            ("wrong", New::Number(&wrong)),
+            ("step", New::from(self.step)),
+            ("wrong", New::from(self.wrong)),
             ("recovery", New::String(&recovery)),
         ])
         .compact()
@@ -82,10 +81,9 @@ impl Pending {
     /// It, as the store keeps it.
     pub(super) fn written(&self) -> String {
         let sealed = encode_base64url(&self.sealed);
-        let expires = self.expires.to_string();
         New::Object(vec![
             (SEALED, New::String(&sealed)),
-            ("expires", New::Number(&expires)),
+            ("expires", New::from(self.expires)),
         ])
         .compact()
     }

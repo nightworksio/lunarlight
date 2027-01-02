@@ -5,11 +5,11 @@ and says what a component of each may use. These are the values of HTTP:
 a request, its answer and what travels in them, and the WebSocket a
 request opens. The other values are in [L1 values](l1.md).
 
-## L1 `lunarlight-http` (Rust + TS + Swift + JVM, ext + c)
+## L1 `lunarlight-http` (Rust + TS + Go + Swift + JVM, ext + c + python)
 
 - Values only: `Method`, `Headers`, `Request`, `Response`, status helpers. No
   client. A verifier takes `&Headers` without a `Request`, and headers received
-  from elsewhere are held as secrets unless known to carry none. A response
+  from elsewhere are held as secrets but for those of `ShownHeaders`. A response
   body longer than the request reads is absent, never cut short, and the
   response names the most bytes of it that were read (`Response::most`,
   `mostBytes` in TypeScript): the limit that held as the client read it,
@@ -104,6 +104,21 @@ request opens. The other values are in [L1 values](l1.md).
   the bytes it came as.
   `Credential` is the narrower rule, for a token or a key written into a
   header. `call/request/` and `call/unsendable/` vectors.
+- `ShownHeaders` is the set of received headers whose values are shown
+  where a message is printed: `STANDARD`, what a message says of itself
+  (`Content-Type`, `Date`) and which format and language it asks for
+  (`Accept`, `Accept-Encoding`, `Accept-Language`), or `NONE`, and what
+  `with` and `without` make of either. It is handed over where a message
+  is received (`Headers::received_showing`, `Headers::from_http`, an egress
+  `Policy`'s `shown`), never where one is printed, and there is no global
+  one.
+- No set of them loosens two things. A name that carries a credential is
+  refused, of the kind `credential`, and one that is no token of the kind
+  `name`. A value that reads as a credential is a secret under any name:
+  one that opens with a scheme, or that `withheld` withholds, whole, and
+  each word of another that reads as a key, a browser's drawn `boundary`
+  among them. In TypeScript (`receivedHeaders`) and the extension too;
+  `received/shown/` vectors.
 - `Http` port: `send(Request) -> Future<Result<Response, HttpError>>`. A status
   code is never an `HttpError`. `HttpError` means nothing
   answered, and says how far the request got by its kind (`unsendable`,
@@ -111,7 +126,21 @@ request opens. The other values are in [L1 values](l1.md).
   `unconnected`; `broken`; `timed_out`), whether it was sent (`unsent`),
   whether it was refused before it left (`refused_before_sending`:
   `unsendable` or `refused`, which asking again does not mend) and
-  whether a connection was made (`connected`). `vectors/http/unanswered/`.
+  whether a connection was made (`connected`). Where none was,
+  `unconnected()` says why: `timed_out`, `untrusted` for a certificate
+  refused, or `other`, as where the client does not tell.
+  `vectors/http/unanswered/`.
+- `StreamedHttp` port: `stream(Request) -> Future<Result<Streamed,
+  HttpError>>`, answered once the head is there. `Streamed::piece()` is the
+  next piece of the body as it arrives, `None` at its end, or a
+  `PieceError`: `too_long` in place of the piece that passes what the
+  request reads, or the `HttpError` of a body that broke off or took too
+  long. The end and an error are final, a body announced as too long is
+  not read, and `whole()` reads the rest as `Http` answers it. `Streamed`
+  counts for every adapter, which hands it a `BodyPieces`; a policy's
+  rule wraps the pieces (`around`). It is a port beside `Http`, so a
+  client that has only whole bodies is not one where the code is built.
+  Rust only.
 - Media-type constants: `JSON`, `PROBLEM`. `MediaType` reads a
   `Content-Type`; `essence` is its base value, and `is_json` and `is_xml`
   read the name or the `+json` and `+xml` suffix.
@@ -137,6 +166,14 @@ request opens. The other values are in [L1 values](l1.md).
   what makes the error of an answer, so none spells one itself, and `fmt_after` writes the opening of its message: the reason,
   then the client's account, or the limit and the status. Rust only: a
   twin's error holds the same parts under the same names.
+- What a client's own error says around an answer is a message of `http`'s
+  catalog, so every client words it alike: `around` the opening, and
+  `quoted_after` the service's own words, private, at its end
+  (`aroundAnswer` and `quotedAfter` in TypeScript). So are the sentences
+  every client explains itself with: that nothing was asked, that the
+  answer was not used, that nothing answered, that the service asked for
+  a wait and that its answer cannot be read (`explained_unanswered` and its
+  like, `explainedUnanswered` in TypeScript).
 - What a response says of itself beside its body, each read from its fields
   and absent where the field is missing or cannot be read: `date`,
   `retry_after`, `rate_limit_reset` and `rate_limit_remaining` (the
@@ -276,6 +313,17 @@ request opens. The other values are in [L1 values](l1.md).
   §5.2 resolves it, with nothing normalised, and any text split into the
   five parts of Appendix B. `hls` resolves its addresses with it, and
   `signature` splits a target with it. Vectors under `vectors/http/resolve/`.
+  Each part is held to its grammar by `is_uri`, `is_uri_reference`,
+  `is_iri`, `is_iri_reference` and `is_uri_template` (RFC 3986, RFC 3987
+  and RFC 6570; `isUri` and its kin in TypeScript), which `schema`'s
+  formats and an event's `source` and `dataschema` are read by; their
+  texts are answered by `vectors/schema/format/`.
+- `trace_context`: W3C Trace Context's first level, `SpanContext`,
+  `TraceState`, `TraceId`, `SpanId` and `read_traceparent`, as `trace`
+  carries them (its section says how each reads and refuses). They are
+  values of HTTP's, so a message that carries a trace without making one,
+  as a CloudEvent and a queue's message do, needs no tracer; their cases
+  are `vectors/trace/`'s `context/`, `traceparent/` and `tracestate/`.
 - `structured`: the field values of RFC 9651, read and written, as a list,
   a dictionary or an item, whichever the caller names. A text that is not
   wholly in the grammar is refused whole, and what a value holds is not
@@ -288,6 +336,11 @@ request opens. The other values are in [L1 values](l1.md).
   `encode_segment` writes, below a base it cannot climb out of. `cassette`
   matches paths with it. `is_segment_value` says whether a value can fill
   a whole segment: not empty, `.` or `..`.
+- The last segment of a `PathTemplate` may be `{+path}`, as RFC 6570 writes a
+  value whose `/`s stay: it takes one segment or more, none empty but the
+  last, and `.` and `..` never. Anywhere else it is refused as `rest`, and
+  `PathTemplate::rest` names it. An `OpenAPI` path has no such parameter, so
+  `contract` takes no template with one.
 - `Capped` reads a body a piece at a time and refuses it once it is longer
   than the request reads, for the adapter that reads a stream, with a
   `TooLong` that names the limit; every adapter names the request's
@@ -309,8 +362,15 @@ request opens. The other values are in [L1 values](l1.md).
   (a `Domain` that would widen it keeps it, held to that origin), or by
   host as RFC 6265 does. Either way a cookie is checked as RFC 6265bis
   §5.7 checks one, and each refusal names its kind; a `Domain` the host is
-  not within, or a public suffix, is refused in both. The caller names the
-  public suffixes beyond any one-label domain. Expiry is read on a
+  not within, or a public suffix, is refused in both. A one-label domain is
+  always one; beyond it the jar reads the rules it is handed as the Public
+  Suffix List's file writes them (`*.` wildcards, `!` exceptions, comments
+  skipped, a Unicode name matched by its A-label through `idna`), held in
+  sets. The `psl` feature carries the list, recorded by its day and
+  refreshed by `data/regenerate.py`, which the pins run names when it is
+  behind; the TypeScript package carries the same file as
+  `publicSuffixList()` of its entry `./psl`, and the PHP extension takes it with
+  `public_suffix_list: true`. Expiry is read on a
   `Clock`, never past 400 days. It holds 50 cookies per origin or domain
   and 3000 in all, RFC 6265's minimums, and the one used longest ago goes
   first. Values are secrets. The TypeScript package answers
@@ -325,7 +385,11 @@ request opens. The other values are in [L1 values](l1.md).
   of ASCII's control characters, is refused, and the encoded pair is a
   secret shown by the password's name.
 - `Target` holds a request-target to the one normal form every reader
-  agrees on.
+  agrees on. `QueryReading::AsWritten` leaves the query as its client wrote
+  it, as `?x=a|b` and `?ids[]=1` are: each byte `!` to `~` but `#`, so no
+  control byte, no blank, no fragment and nothing past ASCII, and no name
+  that holds a `%`. The path is held to the same form either way.
+  `vectors/http/target/read/`.
 - `percent`: one encoder, a lenient and a strict decoder, in every
   language; it writes a form's value as the WHATWG URL standard does. A
   set that keeps `%` keeps an escape already in the text, a `%` and two
@@ -424,7 +488,11 @@ request opens. The other values are in [L1 values](l1.md).
   the headers of one connection: `Connection`, `Keep-Alive`,
   `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade`, `Trailer`,
   the proxy's credential and challenge, and every header `Connection`
-  lists. In TypeScript too. Vectors under `vectors/http/proxy/`.
+  lists but those `proxy::END_TO_END` names, which a server decides by
+  (`Authorization`, `Cookie`, `Host`, `Forwarded`, the `X-Forwarded-`
+  headers, `X-Real-IP` and the `Content-` headers of the body): no client
+  strips them by listing them. In TypeScript too. Vectors under
+  `vectors/http/proxy/`.
 - `local::Listening` guards an API on this machine against a page that rebinds
   a name to it: `admits` holds a request's one `Host`, and its `Origin` where
   it has one (`http` or `https` and an authority alone, never `null`), to the
@@ -432,7 +500,13 @@ request opens. The other values are in [L1 values](l1.md).
   Loopback's names (`localhost` and every name under it) and addresses answer;
   offered past the machine, any address answers too, as an address cannot be
   rebound; each name the caller gives answers anywhere. A port left out is the
-  scheme's. A request with no `Origin` is let through. `admits_host` and
+  scheme's. Held `strictly`, `127.0.0.1` and `[::1]` are the only loopback
+  addresses that answer, as they are written, beside the names, and no port is
+  ever left out.
+- A request with no `Origin` is refused as `origin` where its
+  `Sec-Fetch-Site` (Fetch Metadata) says `cross-site`, as a browser's
+  navigation or image of another site's page does, and let through where
+  it has neither, as a script or a command-line client has. `admits_host` and
   `admits_origin` ask for one of the two alone: behind a proxy that writes the
   `Host`, or where a service's own CORS lets pages of other origins past. An
   `Origin` held alone stops no rebound name. `local::stays_here` tells a URL
@@ -443,7 +517,19 @@ request opens. The other values are in [L1 values](l1.md).
   (RFC 6797), `nosniff`, a referrer policy and who may frame a page. The
   strict set is the default, and a part is left out by its name. A policy
   is written from typed parts, a source a keyword, a scheme, a `HostName`,
-  a digest or the answer's `Nonce`, so no text ends a directive.
+  a SHA-256, SHA-384 or SHA-512 digest or the answer's `Nonce`, so no
+  text ends a directive.
+- A policy may also say `upgrade-insecure-requests`,
+  `require-trusted-types-for 'script'`, `trusted-types` and `report-to`,
+  each name held to its grammar and refused by the kind `name`. Its own
+  `frame-ancestors` stands aside where the headers say who may frame a
+  page, and is written where that part is left out.
+- Beside the strict set a caller says `Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy`, `Permissions-Policy` (each feature used
+  by nobody, by its own origin and hosts over TLS, or by anyone) and
+  `Reporting-Endpoints`; each is a part left out by its name. The strict
+  set says none of them, as `same-origin` of either cuts off a sign-in's
+  window or an asset served across origins.
 - The strict set's referrer policy is `same-origin`: it tells another site
   nothing, and a page's own form keeps its `Origin`, which Fetch has a
   page of `no-referrer` send as `null`.
@@ -491,13 +577,18 @@ request opens. The other values are in [L1 values](l1.md).
   id the service refused, and a service that keeps the id a sign-in
   arrives with binds nothing to it. A sign-in answered with no 2xx, or
   an answer that opens no session, fails the flow as a `SessionError` of
-  the kind `refused` or `unopened`, with its status. Nothing is sent
+  the kind `refused` or `unopened`, with its status. A token is bound as
+  it is read (`only_to`) to the sign-in's host, or the host that first
+  handed it, or the hosts `for_hosts` names, over plain `http` too only
+  where it was read over it: a request a flow asks for elsewhere carries
+  it bound, so `Request::misdirected` refuses it loudly, and a refusal
+  from another host is the flow's and hands no token. Nothing is sent
   from it: it is sans-IO, as a flow is. In TypeScript too. Vectors under
   `vectors/http/session/`.
 - The extension's `Lunarlight\Http\…` carries `http`'s values over its
   crate and answers every case of `vectors/http/`. `Headers`
   holds each value as a `SecretText`, and a text it is given as a
-  received one is held, a secret but in a header known to carry none; an
+  received one is held, a secret but in one of the standard shown ones; an
   `Authorization`, a `Credential`, a `SetCookie`, a `Jar` and a `Form`
   hold theirs as `secret`'s secrets, show their names and their
   redactions alone in a dump, cannot be serialised, take them as a
@@ -541,7 +632,7 @@ request opens. The other values are in [L1 values](l1.md).
   `Dial::plain(host, port)` opens plain and may be turned to TLS in place
   with `Stream::start_tls`. The host is a `HostName` or an address written
   as one is, IPv6 with or without its brackets; `127.1` is neither, and
-  port 0 is refused (`NotADial`). `addresses` is what `egress` checked,
+  port 0 is refused (`DialError`). `addresses` is what `egress` checked,
   and the only addresses the connection may be made to; TLS checks the
   certificate for the host's name all the same.
 - A `Handshake` is written as a request is: its URL and its headers'
@@ -554,7 +645,7 @@ request opens. The other values are in [L1 values](l1.md).
   adapter and for the policy in front of them, so all read the same host:
   `ws` or `wss` in any case followed by `//`, no user, a host (IPv6 in
   brackets), a port of decimal digits up to 65535, and a path and query of
-  visible ASCII, the fragment never sent. Anything else is a `NotASocket`
+  visible ASCII, the fragment never sent. Anything else is a `PlaceError`
   (`scheme`, `user`, `host`, `port` or `target`). `web()` is the `http:`
   or `https:` URL the socket shares a host and a port with, its secrets
   where they were, and `at_web(url)` the handshake to the socket URL a web
@@ -565,9 +656,11 @@ request opens. The other values are in [L1 values](l1.md).
   the handshake allows cleartext (`exposes_secret()`).
 - Every connection keeps four promises: a read is cancel-safe, nothing is
   read ahead (so `start_tls` refuses where bytes wait unread), a secret
-  leaves only through a write, and its words pass through `HttpError::new`.
-  A connection fails with `http`'s `HttpError`, its place the dial's host
-  and port or the handshake's URL without its secrets.
+  leaves only through a write, and its words hold none.
+- A connection fails with a `SocketError`: an `UnansweredKind`, a place, the
+  dial's host and port or the handshake's URL without its secrets, and a
+  reason that passes through `HttpError::new`. A request over it fails with the
+  `HttpError` it converts into, and PHP throws that one.
 - `Guarded` writes no secret over a connection that is not secured unless
   its dial or handshake allowed cleartext, whatever the adapter; plain
   text goes through, so a protocol can greet and ask for TLS.
@@ -577,7 +670,7 @@ request opens. The other values are in [L1 values](l1.md).
   no connection of its own, for every adapter that speaks WebSocket over
   bytes it reads itself. `Frames` takes the bytes a read brought and
   answers what arrived whole (text, binary, a ping with its payload, a
-  pong, a close with its code) or a `Fault`, which closes the socket:
+  pong, a close with its code) or a `FrameError`, which closes the socket:
   `1002` for a frame RFC 6455 does not allow a server (a masked one, a
   reserved bit or opcode, a fragmented or long control frame, a
   continuation of nothing, a message begun inside another, a length not
@@ -590,15 +683,29 @@ request opens. The other values are in [L1 values](l1.md).
   125 bytes; `sendable` and `closing` say which codes a close carries.
   Every buffer that held a message is wiped as it is done with, a growing
   one included, and a frame written is wiped when dropped.
+- `Session` is one side of a WebSocket after its handshake, `client` or
+  `server`, sans-io. What is sent is queued whole, `unwritten()` is what the
+  connection takes next, and `step()` says what a receive does: write, read, or
+  answer. It answers a ping before it is received, echoes a close, closes a
+  broken frame with its code, and sends nothing after a close but the answer
+  to a ping, until the other side's close came. Every receive
+  after the end answers the code the socket closed with first.
+- Any wait around a `Session` may be given up on. A client finishes the frame it
+  gave up sending, so the same message sent again may come twice, and refuses
+  one where more than `most` bytes would wait; a server is `torn` by it and lets the connection go, as a
+  client that takes nothing would hold it. Time is the adapter's: `silent()`
+  pings a side that says nothing, and fails where it said nothing since.
+  `egress-tokio` and `moth-hyper` are the loops around it, and
+  `vectors/socket/session/` holds its steps.
 - What each refusal says is a message of the crate's catalog, and what is wrong
   with a frame that breaks the protocol, `frame::Broken`, one within it.
 - The TypeScript package carries the values: `Frames` (a client's reader
   and, with `Frames.fromClient`, a server's), `frame`, `unmasked`,
   `sendable`, `closing`, `Handshake`, `Place` and `Dial`. A Worker's
   `WebSocket` is the host's, so it carries no port. Every language
-  answers `vectors/socket/`: frames read whole, a byte at a time and cut
-  in two, frames written, close codes, places, dials and what a
-  handshake cannot send.
+  answers `vectors/socket/` but its `session/`: frames read whole, a byte
+  at a time and cut in two, frames written, close codes, places, dials
+  and what a handshake cannot send.
 - The extension carries the same values under `Lunarlight\Socket\`, the
   writers as `Frame::masked()` and `Frame::unmasked()` and the close codes
   as `Close::sendable()` and `Close::payload()`, and `Received`, what its

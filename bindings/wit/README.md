@@ -19,6 +19,11 @@ language of its own. Its first message is the one said, and a message
 given to another is named by its place among them. A private argument
 has no value.
 
+An instant is a record of whole milliseconds, of the interface `time`, so
+that no count of seconds is taken for one, and a length of time is whole
+seconds. A count past the year 9999, or before the year -9999, is refused.
+How long a span lasted is told to the nanosecond, as `said.lasting`.
+
 ## The questions an engine asks
 
 An engine may need what only the host can answer: whether a delivery was
@@ -36,17 +41,17 @@ again. What the panic said is written nowhere.
 
 ## Building it
 
-`just wit` builds the component and answers every vector through it. The
-component is the example `lunarlight_component`, which exports what this
-crate implements: the code wit-bindgen writes for an export holds
-`unsafe`, which this crate forbids, and which is then the example's.
+`just wit` builds the component and answers every vector through it.
+The component is the crate `lunarlight-wit-component`, which exports
+what this crate implements. The code wit-bindgen writes for an export
+holds `unsafe`, which this crate forbids.
 
 ```sh
-cargo build --release -p lunarlight-wit --example lunarlight_component --target wasm32-wasip2
+cargo build --release -p lunarlight-wit-component --target wasm32-wasip2
 ```
 
-It exists on `wasm32-wasip2` alone: anywhere else this crate is empty, so
-a workspace that names it builds.
+This crate exists on `wasm32-wasip2` alone: anywhere else it is empty,
+so a workspace that names it builds.
 
 ## Versions
 

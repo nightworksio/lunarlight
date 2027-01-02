@@ -23,9 +23,9 @@ use std::fmt;
 
 use lunarlight_json::Pointer;
 
-use super::{Failure, Found, Outcome, Run, numbered, off, sized};
+use super::{Failure, Found, Outcome, Run, off, sized};
 use crate::compile::{Compiled, Keywords, Schema};
-use crate::error::{Error, Kind};
+use crate::error::Error;
 use crate::value::{Json, Member, Value};
 
 /// A place of a value that is off its schema: where it is in the value, as
@@ -233,7 +233,7 @@ impl Walk<'_> {
     fn gather(&mut self, id: usize, value: &Json, place: &Place<'_>, depth: usize) -> Walked {
         self.run.spend(1)?;
         if depth > self.run.schema.limits.most_nesting() {
-            return Err(Error::unfinished(Kind::TooDeep).into());
+            return Err(Error::unfinished(self.run.schema.limits.too_deep()).into());
         }
         let schema = self.run.schema;
         let keywords = match schema.compiled.get(id) {
@@ -333,7 +333,7 @@ impl Walk<'_> {
             }
         }
         for member in members {
-            let within = Place::Key(place, &member.key);
+            let within = Place::Key(place, member.key.as_str());
             for (pattern, schema) in &keywords.pattern_properties {
                 if self.run.search(pattern, &member.key)? {
                     self.gather(*schema, &member.value, &within, deeper)?;
@@ -343,11 +343,11 @@ impl Walk<'_> {
         if let Some(schema) = keywords.additional_properties {
             for member in members {
                 // Looked up among the names at once, and spent as a lookup.
-                self.run.spend(1)?;
-                let named = keywords.named.contains(&member.key)
+                self.run.spend(member.key.cost())?;
+                let named = keywords.named.contains(member.key.as_str())
                     || self.run.patterned(keywords, &member.key)?;
                 if !named {
-                    let within = Place::Key(place, &member.key);
+                    let within = Place::Key(place, member.key.as_str());
                     self.gather(schema, &member.value, &within, deeper)?;
                 }
             }
@@ -359,7 +359,7 @@ impl Walk<'_> {
                     value: Value::String(member.key.clone()),
                 };
                 if let Some(found) = self.run.apply(schema, &key, deeper)? {
-                    let within = Place::Key(place, &member.key);
+                    let within = Place::Key(place, member.key.as_str());
                     self.note(&within, found)?;
                 }
             }
@@ -384,7 +384,7 @@ impl Run<'_> {
             return Ok(Some(found));
         }
         let found = match &value.value {
-            Value::Number(number, _) => numbered(id, keywords, number, value),
+            Value::Number(number, _) => self.numbered(id, keywords, number, value)?,
             Value::String(text) => self.stringed(id, keywords, text, value)?,
             Value::Array(items) => match self.counted(id, keywords, items, value)? {
                 Some(found) => Some(found),

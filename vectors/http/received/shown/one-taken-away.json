@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "received/shown/one-taken-away",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Accept-Language",
+        "nl"
+      ]
+    ],
+    "shown": {
+      "without": [
+        "ACCEPT"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "[REDACTED]"
+      ],
+      [
+        "Accept-Language",
+        "nl"
+      ]
+    ]
+  }
+}

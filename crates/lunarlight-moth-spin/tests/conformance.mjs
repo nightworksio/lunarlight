@@ -66,7 +66,7 @@ try {
   const { port, gone } = await started(up, (port) => hello(overHttp(port)));
   // The stand-in is held to what S3 refuses before the host is held to it.
   const failures = await checked();
-  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, leave: leaving(port, log) }), gone]))]);
+  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, holds: false, leave: leaving(port, log) }), gone]))]);
 } finally {
   host?.kill();
   bucket.end();

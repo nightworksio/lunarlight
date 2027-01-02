@@ -26,8 +26,9 @@ use crate::status::Status;
 /// piece of evidence, one to a line. A finding that points at a file puts
 /// its annotation there, as `file`, `line` and `col`, and GitHub shows it
 /// on that line of the change under review; that works only for a path
-/// written from the repository's root, which is one reason a
-/// [`Location`](crate::Location) is never absolute.
+/// written from the repository's root, so a finding whose file is not
+/// ([`Location::is_within_root`](crate::Location::is_within_root)) is
+/// written with no file, as one that points at none.
 ///
 /// # One check is one command
 ///
@@ -89,7 +90,7 @@ fn annotation<'a>(
     checked: &'a Checked,
 ) -> Annotation<'a> {
     let mut annotation = Annotation::new(level, message).title(title);
-    if let Some(location) = checked.finding().location() {
+    if let Some(location) = super::placed(checked) {
         annotation = annotation.file(location.file());
         if let Some(line) = location.line() {
             annotation = annotation.line(line.into());

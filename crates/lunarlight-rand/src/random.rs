@@ -6,7 +6,10 @@
 //! single implementation. Synchronous, because randomness is: there is
 //! nothing to await.
 
+use std::fmt;
+
 use lunarlight_said::Message;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
@@ -61,19 +64,38 @@ pub enum RandomError {
     /// The host had no random bytes to give: it has no source, or the
     /// source failed.
     Unavailable {
-        /// What the host said, for the person reading the log. It names
-        /// the failure and never a byte that was drawn.
-        detail: String,
+        /// What the host said, for the person reading the log, with every
+        /// credential in it withheld, as every error that quotes another
+        /// system holds its words. It names the failure and never a byte
+        /// that was drawn.
+        detail: Quoted,
     },
+    /// The source holds fewer bytes than it was asked for, as one that was
+    /// handed a count of them does, or one that holds none.
+    ///
+    /// It quotes nobody, so a program whose every source is of this kind
+    /// carries none of the rules by which another system's words are
+    /// withheld: they are most of a small WebAssembly module.
+    TooFew,
 }
 
 impl RandomError {
+    /// The host had no random bytes to give, for the reason `said`, held
+    /// as a [`Quoted`], with every credential in it withheld.
+    #[must_use]
+    pub fn unavailable(said: impl fmt::Display) -> Self {
+        Self::Unavailable {
+            detail: Quoted::new(said),
+        }
+    }
+
     /// The error's kind, in `snake_case`: what a caller matches on, whatever
     /// the message is worded as.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unavailable { .. } => "unavailable",
+            Self::TooFew => "too_few",
         }
     }
 }
@@ -81,7 +103,8 @@ impl RandomError {
 impl RandomError {
     fn message(&self) -> Message<'_> {
         match self {
-            Self::Unavailable { detail } => messages::unavailable(detail),
+            Self::Unavailable { detail } => messages::unavailable(detail.as_str()),
+            Self::TooFew => messages::too_few(),
         }
     }
 }
@@ -110,9 +133,7 @@ mod tests {
     struct Empty;
 
     fn nothing() -> RandomError {
-        RandomError::Unavailable {
-            detail: "no source".to_owned(),
-        }
+        RandomError::unavailable("no source")
     }
 
     impl Random for Empty {
@@ -210,5 +231,32 @@ mod tests {
         );
         let error: Box<dyn std::error::Error> = Box::new(nothing());
         assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn a_source_that_holds_too_few_says_so_and_quotes_nobody() {
+        let refused = RandomError::TooFew;
+        assert_eq!(refused.kind(), "too_few");
+        assert_eq!(
+            refused.to_string(),
+            "the source gave fewer random bytes than were asked for"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&refused).json(),
+            r#"{"id":"rand.too_few","arguments":{}}"#
+        );
+    }
+
+    #[test]
+    fn a_credential_the_host_repeats_is_withheld_before_it_is_kept() {
+        let refused = RandomError::unavailable("vault said password=hunter2");
+        assert_eq!(
+            refused,
+            RandomError::Unavailable {
+                detail: Quoted::new("vault said password=hunter2"),
+            }
+        );
+        assert!(!refused.to_string().contains("hunter2"), "{refused}");
+        assert!(!format!("{refused:?}").contains("hunter2"), "{refused:?}");
     }
 }

@@ -5,9 +5,9 @@ use std::ffi::OsStr;
 
 use lunarlight_doctor::{Finding, Report};
 
-use crate::Tools;
 use crate::checks::{failed, missing};
 use crate::kit::Kit;
+use crate::{Tools, words};
 
 /// What the vectors tier holds to which vectors.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,17 +48,13 @@ pub fn vectors(tools: &Tools, kit: &Kit, vectors: &Vectors) -> Report {
             ("VECTORS_COMPONENTS", OsStr::new(component)),
         ];
         let finding = match tools.run_with("python3", &[script.as_os_str()], &with) {
-            None => missing("python3", "Vectors"),
-            Some(ran) if ran.passed() => {
-                Finding::ok(format!("the runner answers every vector of {component}"))
-            }
+            None => missing("python3", &words::title_vectors()),
+            Some(ran) if ran.passed() => Finding::ok(words::vectors_holds(component)),
             Some(ran) => failed(
                 Finding::fail(
-                    format!("the runner does not answer the vectors of {component} as they say"),
-                    "the project gives another answer than every other implementation of \
-                     the component, or reports what it ran otherwise than vectors/README.md \
-                     says",
-                    "make each case named pass, and report every case once",
+                    words::vectors_broken_what(component),
+                    words::vectors_broken_means(),
+                    words::vectors_broken_todo(),
                 ),
                 &ran,
             ),

@@ -11,6 +11,7 @@ namespace Lunarlight\Toml {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -39,6 +40,15 @@ namespace Lunarlight\Toml {
 
         /** The table has the key already. */
         case KeyExists = 'key_exists';
+
+        /** The path names no value of the file a section is taken from. */
+        case NoSource = 'no_source';
+
+        /**
+         * The path names no section of the file one is taken from: it steps into a value of
+         * another kind there, or names one.
+         */
+        case SourceMismatch = 'source_mismatch';
 
         /** The file is no TOML. */
         case Toml = 'toml';
@@ -124,7 +134,7 @@ namespace Lunarlight\Toml {
      * `path()`: neither its message nor a dump says it, and `withPath()` says both to the file's
      * author.
      */
-    final class TomlError extends RuntimeException implements Explain
+    final class TomlError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -225,12 +235,12 @@ namespace Lunarlight\Toml {
     final class Limits
     {
         /** The most bytes of a file that are read unless the limits say otherwise: 1 MiB. */
-        public const int MOST_BYTES = 1048576;
+        public const int BYTES = 1048576;
 
         /** The most lines of a file that are read unless the limits say otherwise. */
-        public const int MOST_LINES = 100000;
+        public const int LINES = 100000;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }
@@ -537,18 +547,19 @@ namespace Lunarlight\Toml {
         }
 
         /**
-         * Splices the table at `from_path` of `from` in at `path`. `from` may be this file.
+         * Splices the table at `fromPath` of `from` in at `path`. `from` may be this file.
          *
          * @param list<string> $path
-         * @param list<string> $from_path
-         * @throws TomlError as `put()`
+         * @param list<string> $fromPath
+         * @throws TomlError as `put()`, and `no_source` or `source_mismatch` where `$from_path`
+         *                   names no table of `$from`
          */
         public function splice(
             #[SensitiveParameter]
             array $path,
             Toml $from,
             #[SensitiveParameter]
-            array $from_path,
+            array $fromPath,
         ): void {
         }
     }

@@ -1,34 +1,29 @@
-# The workspace's clippy.toml, less ten bans: `std::net::TcpListener`,
+# The workspace's clippy.toml, less eleven bans: `std::net::TcpListener`,
 # `std::env::var_os`, `std::env::temp_dir`, `std::fs::read`,
 # `std::fs::read_dir`, `std::fs::write`, `std::fs::create_dir`,
-# `std::fs::create_dir_all` and
-# `std::fs::remove_dir_all`. A directory of golden files is read whole, and
+# `std::fs::create_dir_all`, `std::fs::remove_dir_all` and
+# `std::fs::File`. A directory of golden files is read whole, and
 # refreshed when `LUNARLIGHT_REFRESH_GOLDEN` asks for it, which is what
 # `src/golden.rs` is for, and a crate's file of constants is read and
 # refreshed the same way, which is what `src/tables.rs` is for. A test's
 # directory of its own is made under the system's temporary directory where
-# nothing stood, and removed with all it holds, which is what
-# `src/scratch.rs` is for. A port on loopback is bound and held, never
-# accepted from, for the test of a client's time to connect, which is what
-# `src/silent.rs` is for. A program that a test starts, such as the command its
+# nothing stood, opened and locked while it is held, and removed with all it
+# holds, which is what `src/scratch.rs` is for. A port on loopback is bound
+# and held, never accepted from, for the test of a client's time to
+# connect, which is what `src/silent.rs` is for. A program that a test starts, such as the command its
 # crate builds, takes `std::process::Command`, which is what `src/program.rs` is
 # for, so that no other crate lifts that ban for a test. They are the places in `src/` that do any of this.
 # Its tests make the directories they refresh in, under the target directory.
 # Clippy reads the nearest clippy.toml and no other, so every other ban is
 # repeated here and still holds, in the tests as well.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
-# A component is handed what it reads: the time through `Clock`, a secret
-# through `Secrets`, the network through `Http`. That is what lets every core
-# crate build for wasm32, where none of these exist to be reached for. A crate
-# whose purpose is one of these (the environment-backed `Secrets`, a runtime
-# adapter, the architecture tooling) carries a clippy.toml of its own without
-# the bans, and its module doc says what it reaches.
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },
   { path = "std::env::args_os", reason = "argv belongs to the application" },
@@ -57,7 +52,6 @@ disallowed-methods = [
   { path = "jiff::ZonedDateTime::now", reason = "time is read through Clock" },
 ]
 disallowed-types = [
-  { path = "std::fs::File", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::OpenOptions", reason = "the filesystem belongs to the caller" },
   { path = "std::net::TcpStream", reason = "the network is reached through Http" },
   { path = "std::net::UdpSocket", reason = "the network is reached through Http" },

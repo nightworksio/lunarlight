@@ -17,8 +17,15 @@ runtime and no real clock.
 
 ## `testkit`
 
-Take it as a dev-dependency. A fake does what its port says, in memory:
-`FakeClock`, `FakeTimer`, `FakeRandom`, `FakeSecrets`, `FakeResolver`,
+Take it as a dev-dependency, at the version of the other crates, whose
+ports its fakes implement:
+
+```sh
+cargo add --dev lunarlight-testkit
+```
+
+A fake does what its port says, in memory:
+`StoppedClock`, `StoppedTimer`, `FakeRandom`, `FakeSecrets`, `FakeResolver`,
 `FakeKv`, `FakeFiles`, `FakeCrypto` and more. A future made of fakes
 answers at once, so `answered` polls it with no runtime.
 
@@ -27,8 +34,8 @@ A clock and a timer that let a minute pass at once:
 <!-- from: crates/lunarlight-testkit/src/time.rs -->
 
 ```rust
-let clock = FakeClock::default();
-let timer = FakeTimer::new(&clock);
+let clock = StoppedClock::default();
+let timer = StoppedTimer::new(&clock);
 // A test that only wants the waits to be over lets them be.
 timer.run(timer.sleep(Duration::from_secs(60))).await;
 assert_eq!(clock.now().as_second(), 60);
@@ -143,8 +150,9 @@ module. Each case is a JSON file of what is given and what is expected.
 - A crate with a package in another language has that file, but the few
   that declare no public constant: `twins` of `lunarlight-arch` names one
   that does not.
-- A test of the TypeScript package reads the file its crate writes:
-  `packages/ts/tools/tables.test.ts` fails where none does.
+- A test of each package, in every language, reads the file its crate
+  writes, unless the package repeats no constant: `twins` names one that
+  does neither, and keeps the list of those that repeat none.
 - [`vectors/ENGINES`](../../vectors/ENGINES) lists the engines held to
   this.
 

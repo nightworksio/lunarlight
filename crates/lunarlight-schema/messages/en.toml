@@ -4,10 +4,6 @@
 
 # What is wrong, the first half of a sentence that ends in the place.
 
-[kind.json]
-note = "The limits are how large and how deeply nested a text may be."
-message = "the text is not JSON within the limits"
-
 [kind.untaken]
 note = "A keyword is a word of the language schemas are written in."
 message = "the keyword is not one this reader takes"
@@ -41,16 +37,19 @@ note = "The value is the one that is checked; a check of this schema would never
 message = "the schema reaches itself without reading into the value"
 
 [kind.too_large]
-note = "The limits are set by the application."
-message = "the schema is larger than the limits take"
+note = "The limits are set by the application. The limit is a count of bytes, documents, schemas, instructions of a pattern or digits."
+message = "the schema or the text is past its limit of {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_deep]
-note = "The check applies schemas within each other."
-message = "the check nests deeper than the limits take"
+note = "The limit is how many arrays and objects a text holds within each other, or how many schemas a check or a model applies within each other."
+message = "the schema or the text nests past its limit of {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_much]
 note = "The work of a check is counted, and the limits hold it."
-message = "the check does more work than the limits take"
+message = "the check does more work than its limit of {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.unmodelled]
 note = "A model of types is what code is written from."
@@ -74,16 +73,18 @@ arguments.document = { kind = "text", shown = "private", holds = "name" }
 arguments.at = { kind = "text", shown = "private", holds = "name" }
 
 [place.schema_byte]
-note = "What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its bytes are counted from 0."
-message = "{$what}, in {$document :lunarlight:quoted} at byte {$byte :integer useGrouping=never}"
+note = "What is one of the messages under `kind`, the first half of this sentence. The document is the name of the schema's; its lines are counted from 1 and its bytes from 0."
+message = "{$what}, in {$document :lunarlight:quoted} on line {$line :integer useGrouping=never} at byte {$byte :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.document = { kind = "text", shown = "private", holds = "name" }
+arguments.line = { kind = "whole", shown = "public" }
 arguments.byte = { kind = "whole", shown = "public" }
 
 [place.value_byte]
-note = "What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its bytes are counted from 0."
-message = "{$what}, in the value checked at byte {$byte :integer useGrouping=never}"
+note = "What is one of the messages under `kind`, the first half of this sentence. The value is the document that is checked; its lines are counted from 1 and its bytes from 0."
+message = "{$what}, in the value checked on line {$line :integer useGrouping=never} at byte {$byte :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
+arguments.line = { kind = "whole", shown = "public" }
 arguments.byte = { kind = "whole", shown = "public" }
 
 [place.value]

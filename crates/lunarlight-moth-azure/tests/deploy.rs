@@ -9,7 +9,7 @@
 
 use lunarlight_json::{Document, Node, Options, Step, Value, parse};
 use lunarlight_moth_azure::{ASIDE, MESSAGE};
-use lunarlight_queue::Tries;
+use lunarlight_queue::STANDARD_TRIES;
 
 const HOST: &str = include_str!("../deploy/host.json");
 const APP: &str = include_str!("../deploy/app/function.json");
@@ -81,7 +81,7 @@ fn the_functions_host_forwards_each_client_s_request_under_a_prefix() {
 fn a_queue_s_message_is_tried_as_often_as_its_consumer_tries_it() {
     let host = read(HOST);
     let most = at(host.root(), &["extensions", "queues", "maxDequeueCount"]);
-    assert_eq!(most.as_u64(), Some(u64::from(Tries::STANDARD.most())));
+    assert_eq!(most.as_u64(), Some(u64::from(STANDARD_TRIES.most())));
 }
 
 #[test]

@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_queue::{Consumer, Failure, Received};
+use lunarlight_queue::{Consumer, Received, WorkError};
 use lunarlight_rand::Undrawn;
-use lunarlight_testkit::{FakeClock, FakeKv, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeKv, ScriptedHttp, StoppedClock, answered};
 
 use super::*;
 use crate::event::Source;
@@ -15,11 +15,11 @@ const DEAD: &str = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail-de
 
 /// Each chore's work: `done` is done, `again` may pass if tried again, and
 /// any other never will.
-async fn work(received: Received<Chore>) -> Result<(), Failure> {
+async fn work(received: Received<Chore>) -> Result<(), WorkError> {
     match received.message().0.as_str() {
         "done" => Ok(()),
-        "again" => Err(Failure::again("the service is down")),
-        _ => Err(Failure::never("there is no such chore")),
+        "again" => Err(WorkError::again("the service is down")),
+        _ => Err(WorkError::never("there is no such chore")),
     }
 }
 
@@ -38,10 +38,19 @@ fn record(id: &str, chore: &str, attempt: u32, queue: &str) -> Record {
         body: crate::testing::event(id, chore),
         attempt,
         source: Source::read(&arn).unwrap(),
+        group: None,
     }
 }
 
-fn deliveries(http: &Arc<ScriptedHttp>) -> Deliveries<Arc<ScriptedHttp>, FakeClock> {
+/// The same, sent in the group `group` of a FIFO queue.
+fn grouped(record: Record, group: &str) -> Record {
+    Record {
+        group: Some(group.to_owned()),
+        ..record
+    }
+}
+
+fn deliveries(http: &Arc<ScriptedHttp>) -> Deliveries<Arc<ScriptedHttp>, StoppedClock> {
     Deliveries::new(queues(), sqs(Arc::clone(http)))
 }
 
@@ -157,6 +166,31 @@ fn a_fifo_batch_after_its_first_failure_is_left_unhandled() {
 }
 
 #[test]
+fn a_fifo_batch_fails_the_later_messages_of_a_failed_message_s_group_alone() {
+    let fifo = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail.fifo";
+    let http = Arc::new(ScriptedHttp::default().answering(Method::Post, SQS, answer("{}")));
+    let batch = vec![
+        grouped(record("m-1", "done", 1, "app-mail.fifo"), "a"),
+        grouped(record("m-2", "again", 2, "app-mail.fifo"), "b"),
+        grouped(record("m-3", "done", 1, "app-mail.fifo"), "c"),
+        grouped(record("m-4", "done", 1, "app-mail.fifo"), "b"),
+        grouped(record("m-5", "done", 1, "app-mail.fifo"), "a"),
+    ];
+    let answer = answered(deliveries(&http).delivered(batch)).unwrap();
+    assert_eq!(answer, failures(&["sqs-m-2", "sqs-m-4"]));
+    assert_eq!(
+        asked(&http),
+        [(
+            "AmazonSQS.ChangeMessageVisibility".to_owned(),
+            format!(
+                r#"{{"QueueUrl":"{fifo}","ReceiptHandle":"handle-m-2","VisibilityTimeout":60}}"#
+            )
+        )]
+    );
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_message_of_no_queue_here_is_left_as_it_is() {
     let http = Arc::new(ScriptedHttp::default());
     let batch = vec![
@@ -241,7 +275,7 @@ fn a_message_done_before_is_not_done_again_where_marks_are_kept() {
     let counted = Arc::clone(&handled);
     let count = move |_: Received<Chore>| {
         counted.fetch_add(1, Ordering::SeqCst);
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let consumer = Consumer::new(crate::testing::chores(), count, Undrawn);
     let queues = Queues::new().with(consumer).unwrap();

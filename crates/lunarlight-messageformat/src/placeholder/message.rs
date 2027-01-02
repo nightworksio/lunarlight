@@ -4,16 +4,17 @@
 use super::scan::{Found, Read, refused, slice};
 use super::{MOST_PLACEHOLDERS, Placeholder, PlaceholderErrorKind, PlaceholderKind};
 use crate::name::in_name;
-use crate::{Expression, Message, MessageError, Operand, Part, Span, Syntax};
+use crate::{Expression, Message, Operand, Part, Span, Syntax};
 use std::collections::BTreeMap;
 
 /// `text` read in `syntax`, or the first of its errors.
 fn parsed(text: &str, syntax: Syntax) -> Read<Message> {
     Message::parse(text, syntax).or_else(|errors| {
-        let first = errors.first().map_or(
-            (crate::ErrorKind::TooLong, 0..text.len()),
-            |MessageError { reason, span }| (*reason, span.clone()),
-        );
+        let first = errors
+            .first()
+            .map_or((crate::ErrorKind::TooLong, 0..text.len()), |error| {
+                (error.reason(), error.span())
+            });
         refused(PlaceholderErrorKind::Message(first.0), first.1)
     })
 }

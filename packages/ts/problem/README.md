@@ -61,10 +61,8 @@ a service echoes back never reaches it, and the document leaves the detail
 out: it is for whoever runs the service.
 
 `withheld`, `withheldBy`, `withoutQuery`, `withoutCredentials` and
-`Withholder` are re-exported from `@nightworksio/lunarlight-secret`, as the
-Rust crate re-exports them, and a test here holds them to the Rust crate's
-answers for every text its own tests are written with and some three
-thousand more lines.
+`Withholder` are `@nightworksio/lunarlight-secret`'s, which a caller imports
+them from.
 
 White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
@@ -131,22 +129,20 @@ only where there is one. `problem.document()` writes it as text, as `respond`
 sends it and as the Rust crate's `Problem::document` writes it.
 
 `folded(problems)` says each problem once, in the order it first came, with
-how many `times` it came and `said()`, the sentence for that, or nothing where
-it came once. The same is the same code and the same account of what
+how many `times` it came and `timesSaid()`, the message that says so, or nothing
+where it came once. The same is the same code and the same account of what
 happened: one code about two things is two problems.
 
-## Attempts and plurals
+## Attempts
 
-`stillFailing(attempts)` words a failure that was still there after it was
-tried again the same way everywhere, and says nothing of one tried once.
+`stillFailing(attempts)` is the message of a failure that was still there after
+it was tried again, the same everywhere, and nothing for one tried once.
 
 `Retry` says how often to try and how long to wait in between. Its waits are
 a `Backoff` of `@nightworksio/lunarlight-backoff`: 200 ms where none is
 given, doubled for each retry after the first, so the default three tries
 wait 200 ms and then 400 ms, and spread by a draw where the backoff is
 jittered. It answers as the Rust crate's `Retry` does. Nothing here waits.
-
-`s(count)` is the plural suffix of a count.
 
 ## Tests
 

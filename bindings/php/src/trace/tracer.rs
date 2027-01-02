@@ -4,25 +4,35 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::trace as bridge;
-use serde_json::{Value, json};
+use lunarlight_trace::{Kind, Status};
 
 use super::export::{Answer, Endpoint, Export, Queued, flush, settle, settles_through_engine};
-use super::{Limits, Scope, SpanContext, called, context, counts, described, drawn, now};
-use crate::failure;
+use super::{Drawn, Limits, Scope, SpanContext, counts, described, drawn};
 use crate::redact::Redactor;
+use crate::time::{self, Told};
+use crate::{calling, failure, number};
 
 /// The kind of a span begun without one: work inside the service.
 const INTERNAL: &str = "internal";
+
+/// The most random bytes a span draws: a trace's id, 16 of them, and its
+/// own, 8.
+const MOST_DRAWN: i64 = 24;
 
 /// What begins spans and keeps them until they are sent to the collector.
 /// It sends nothing on its own: `flush()` sends what is held through a
 /// callable.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Tracer")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Tracer")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Tracer {
-    engine: bridge::Tracer,
+    engine: lunarlight_trace::Tracer,
+    /// The moment PHP's clock told before the call that reads it.
+    told: Told,
+    /// The bytes PHP drew for the span being begun.
+    drawn: Drawn,
+    /// The host what it takes is sent to.
+    sent_to: String,
     batch: usize,
 }
 
@@ -53,14 +63,26 @@ impl Tracer {
         scope: Option<&Scope>,
         restarting: bool,
     ) -> Result<Self, PhpException> {
-        let mut described = described(service, resource, limits, scope)?;
-        described.insert("restarting".to_owned(), json!(restarting));
-        let described = Value::Object(described).to_string();
-        let engine = bridge::Tracer::new(&described, &endpoint.engine, redactor.bridge());
-        let engine = called(engine)?;
+        let described = described(resource, limits, scope)?;
+        let mut tracing = lunarlight_trace::Tracing::new(
+            service,
+            endpoint.engine().clone(),
+            redactor.engine().clone(),
+        );
+        for (key, value) in described.resource {
+            tracing = tracing.resource(&key, value);
+        }
+        tracing = tracing.limits(described.limits).scope(described.scope);
+        if restarting {
+            tracing = tracing.restarting();
+        }
+        let (told, drawn) = (Told::default(), Drawn::default());
         Ok(Self {
-            engine,
-            batch: limits.map_or(512, |limits| usize::try_from(limits.batch).unwrap_or(1)),
+            engine: tracing.start(told.clone(), drawn.clone()),
+            told,
+            drawn,
+            sent_to: endpoint.host().to_owned(),
+            batch: described.limits.most_batch(),
         })
     }
 
@@ -83,12 +105,26 @@ impl Tracer {
         random: Option<&Zval>,
         clock: Option<&Zval>,
     ) -> Result<Option<Span>, PhpException> {
-        let begun =
-            json!({ "name": name, "kind": kind, "parent": parent.map(SpanContext::handed) });
         let drawn = draw(random)?;
-        let at = now(clock)?;
-        let span = called(self.engine.begin(&begun.to_string(), &drawn, at))?;
-        Ok(span.map(Span))
+        let at = time::told(clock)?;
+        let kind = Kind::ALL
+            .into_iter()
+            .find(|each| each.name() == kind)
+            .ok_or_else(|| {
+                failure::value_error(
+                    "the kind is none of internal, server, client, producer and consumer",
+                )
+            })?;
+        self.told.set(at);
+        *self.drawn.held() = drawn;
+        let span = self
+            .engine
+            .begin(name, kind, parent.map(SpanContext::engine));
+        Ok(span.map(|span| Span {
+            context: span.context().clone(),
+            held: Some(span),
+            told: self.told.clone(),
+        }))
     }
 
     /// The context of the trace a request carries on, its headers as
@@ -99,7 +135,8 @@ impl Tracer {
     ///
     /// A `TypeError` for a header that is no name and string.
     pub fn carried_on(&self, headers: &ZendHashTable) -> Result<Option<SpanContext>, PhpException> {
-        context(&called(self.engine.carried_on(&super::headers(headers)?))?)
+        let headers = super::headers(headers)?;
+        Ok(self.engine.carried_on(headers).map(SpanContext::of))
     }
 
     /// What came of every span so far: `ended`, `dropped`, `undrawn`,
@@ -109,12 +146,12 @@ impl Tracer {
     ///
     /// Memory for the array.
     pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        counts(&self.engine.counts())
+        counts(self.engine.counts())
     }
 
     /// How many spans have ended and are held, not sent yet.
-    pub fn pending(&self) -> usize {
-        self.engine.pending()
+    pub fn pending(&self) -> i64 {
+        number::whole(self.engine.pending())
     }
 
     /// Whether what is held is due to be sent at the time `clock` tells: a
@@ -125,18 +162,13 @@ impl Tracer {
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
     pub fn due(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
-        Ok(self.engine.due(now(clock)?))
+        self.told.asked(clock, || self.engine.due())
     }
 
     /// The oldest spans held, a batch of them, written as the request that
     /// sends them; `null` where none is held.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the request cannot be read, which the bridge never
-    /// writes.
-    pub fn take(&self) -> Result<Option<Export>, PhpException> {
-        self.engine.take().map(Export::of).transpose()
+    pub fn take(&self) -> Option<Export> {
+        Export::taken(self.engine.take(), &self.sent_to)
     }
 
     /// Counts what `answer` says came of `export`, and answers how many
@@ -177,7 +209,7 @@ impl Queued for Tracer {
         self.engine.pending()
     }
 
-    fn taken(&self) -> Result<Option<Export>, PhpException> {
+    fn taken(&self) -> Option<Export> {
         self.take()
     }
 }
@@ -192,45 +224,47 @@ settles_through_engine!(Tracer);
 ///
 /// A `TypeError` for a randomizer of another type.
 fn draw(random: Option<&Zval>) -> Result<Vec<u8>, PhpException> {
-    let most = i64::try_from(bridge::MOST_DRAWN).unwrap_or(24);
+    let most = MOST_DRAWN;
     let Some(random) = random.filter(|random| !random.is_null()) else {
-        return failure::call("random_bytes", vec![&most]).and_then(|bytes| drawn(&bytes));
+        return failure::call("random_bytes", &[&most]).and_then(|bytes| drawn(&bytes));
     };
-    let bytes = failure::randomizer(random)?.try_call_method("getBytes", vec![&most])?;
+    let bytes = calling::method(failure::randomizer(random)?, "getBytes", &[&most])?;
     drawn(&bytes)
 }
 
 /// One piece of work a tracer began. What it is told is kept once it ends;
 /// nothing is told it after. It shows nothing it was told.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Span")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Span(bridge::Span);
+#[php(name = "Lunarlight\\Trace\\Span")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
+pub struct Span {
+    context: lunarlight_trace::SpanContext,
+    /// The crate's span, none once it ended.
+    held: Option<lunarlight_trace::Span>,
+    /// The clock of the tracer that began it.
+    told: Told,
+}
 
 #[php_impl]
 impl Span {
     /// Where it stands in its trace.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the context cannot be read, which the bridge never
-    /// writes.
-    pub fn context(&self) -> Result<SpanContext, PhpException> {
-        // Made before it is known to be needed, as a span always has its
-        // context, and a closure for it would be code no span runs.
-        let none = failure::failed("the span", "it has no context");
-        context(&self.0.context())?.ok_or(none)
+    pub fn context(&self) -> SpanContext {
+        SpanContext::of(self.context.clone())
     }
 
     /// Whether what it is told is kept: it has not ended, and its trace is
     /// sampled.
     pub fn is_recording(&self) -> bool {
-        self.0.is_recording()
+        self.held
+            .as_ref()
+            .is_some_and(lunarlight_trace::Span::is_recording)
     }
 
     /// Names it `name`, in place of the name it was begun with.
-    pub fn name(&self, name: &str) {
-        self.0.name(name);
+    pub fn name(&mut self, name: &str) {
+        if let Some(span) = &mut self.held {
+            span.name(name);
+        }
     }
 
     /// Says `value` of it under `key`, through the redactor.
@@ -239,9 +273,12 @@ impl Span {
     ///
     /// A `TypeError` for a value that is no string, int, float or bool, and
     /// no list of one of these.
-    pub fn set(&self, key: &str, value: &Zval) -> Result<(), PhpException> {
-        let attribute = super::attribute(key, value)?;
-        called(self.0.set(&Value::Array(vec![attribute]).to_string()))
+    pub fn set(&mut self, key: &str, value: &Zval) -> Result<(), PhpException> {
+        let value = super::attribute(value)?;
+        if let Some(span) = &mut self.held {
+            span.set(key, value);
+        }
+        Ok(())
     }
 
     /// Says each of `attributes`, `[$key => $value, …]`, of it, through the
@@ -250,11 +287,14 @@ impl Span {
     /// # Errors
     ///
     /// As `set()`.
-    pub fn set_all(&self, attributes: &ZendHashTable) -> Result<(), PhpException> {
-        called(
-            self.0
-                .set(&super::attributes(Some(attributes))?.to_string()),
-        )
+    pub fn set_all(&mut self, attributes: &ZendHashTable) -> Result<(), PhpException> {
+        let attributes = super::attributes(Some(attributes))?;
+        if let Some(span) = &mut self.held {
+            for (key, value) in attributes {
+                span.set(key, value);
+            }
+        }
+        Ok(())
     }
 
     /// Says how it went: `unset`, `ok`, or `error`, for the reason `words`
@@ -263,12 +303,17 @@ impl Span {
     /// # Errors
     ///
     /// A `ValueError` for a code there is not.
-    pub fn status(&self, code: &str, words: Option<&str>) -> Result<(), PhpException> {
+    pub fn status(&mut self, code: &str, words: Option<&str>) -> Result<(), PhpException> {
         let status = match code {
-            "error" => json!({ "error": words.unwrap_or_default() }),
-            code => json!(code),
+            "unset" => Status::Unset,
+            "ok" => Status::Ok,
+            "error" => Status::Error(words.unwrap_or_default().to_owned()),
+            _ => return Err(failure::value_error("a status is unset, ok or { error }")),
         };
-        called(self.0.status(&status.to_string()))
+        if let Some(span) = &mut self.held {
+            span.status(status);
+        }
+        Ok(())
     }
 
     /// Ends it at the time `clock` tells, keeping it to be sent where its
@@ -277,8 +322,12 @@ impl Span {
     /// # Errors
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
-    pub fn end(&self, clock: Option<&Zval>) -> Result<(), PhpException> {
-        self.0.end(now(clock)?);
+    pub fn end(&mut self, clock: Option<&Zval>) -> Result<(), PhpException> {
+        let at = time::told(clock)?;
+        if let Some(span) = self.held.take() {
+            self.told.set(at);
+            span.end();
+        }
         Ok(())
     }
 
@@ -286,12 +335,11 @@ impl Span {
     ///
     /// # Errors
     ///
-    /// As `context()`.
+    /// Memory for the array.
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        let context = self.context()?;
         super::shown(&[
-            ("traceId", context.get_trace_id()),
-            ("spanId", context.get_span_id()),
+            ("traceId", self.context.trace_id().to_string()),
+            ("spanId", self.context.span_id().to_string()),
             ("recording", self.is_recording().to_string()),
         ])
     }

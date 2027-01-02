@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-command-before-the-flag-of-a-command-is-given-nothing",
+  "input": {
+    "text": "$(sshpass -p'a b'"
+  },
+  "expect": {
+    "ok": {
+      "text": "$(sshpass -p'[REDACTED]'",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

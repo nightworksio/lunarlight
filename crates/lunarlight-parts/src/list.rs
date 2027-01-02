@@ -1,6 +1,7 @@
 //! A list walked by keys, of a few rows or of many thousands.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::collections::hash_map::RandomState;
 
 use crate::attribute::{has, id, may, says};
 use crate::heights::{Heights, LEVELS};
@@ -8,8 +9,13 @@ use crate::{Attribute, Axis, Direction, Edge, Error, Kind, Pressed, Step};
 
 mod choice;
 mod mark;
+mod places;
+mod walks;
 
 pub use mark::Mark;
+
+use places::Places;
+use walks::Walks;
 
 /// The most rows of a list: 1,048,576. A browser's page is not much taller
 /// than so many rows of one line.
@@ -122,6 +128,7 @@ pub struct View {
 
 /// The rows to draw, and the room to leave for the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Drawn {
     /// The first row to draw, by its place.
     pub first: usize,
@@ -141,6 +148,7 @@ pub struct Drawn {
 
 /// The row that is gone to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Move {
     /// Its key.
     pub key: String,
@@ -180,6 +188,7 @@ impl Walked {
 
 /// What came of rows that changed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Changed {
     /// How far the list is to be scrolled for what was seen to stay where it
     /// was.
@@ -199,8 +208,14 @@ pub struct Changed {
 /// taken away, and what was active stays so.
 ///
 /// Asking which rows to draw, taking a step and measuring a row cost the
-/// same in a list of a hundred thousand as in one of ten. Only
-/// [`new`](Self::new) and [`change`](Self::change) pass over all the rows.
+/// same in a list of a hundred thousand as in one of ten, a walk with Shift
+/// over all of them too. Only [`new`](Self::new), [`change`](Self::change)
+/// and [`chosen`](Self::chosen) pass over all the rows, and
+/// [`toggle`](Self::toggle) over those that were walked with Shift since it
+/// last did.
+///
+/// A key that is chosen is held until it is let go of, whether its row is in
+/// the list or not, and [`choose`](Self::choose) lets go of every other.
 #[derive(Debug, Clone)]
 pub struct List {
     id: String,
@@ -210,12 +225,15 @@ pub struct List {
     focus: Focus,
     guess: u64,
     keys: Vec<String>,
-    places: HashMap<String, usize>,
+    places: Places,
     heights: Heights,
     active: Option<usize>,
     several: bool,
-    /// The rows that are chosen, beside those the person is walking over.
+    /// The rows that are chosen, beside those that were walked over.
     chosen: HashSet<String>,
+    /// The rows that were walked over with Shift and stay chosen, beside
+    /// those the person is walking over.
+    walks: Walks,
     /// The row that choosing began at, while Shift walks on from it: the
     /// rows from it to the active one are chosen too.
     began: Option<usize>,
@@ -228,17 +246,11 @@ fn held(height: u32) -> u64 {
 }
 
 /// The place of each of `keys`, or a refusal of what is no list.
-fn places(keys: &[String]) -> Result<HashMap<String, usize>, Error> {
+fn places(keys: &[String]) -> Result<Places, Error> {
     if keys.len() > MOST_ROWS {
         return Err(Error::new(Kind::Many, None));
     }
-    let mut places = HashMap::with_capacity(keys.len());
-    for (at, key) in keys.iter().enumerate() {
-        if places.insert(key.clone(), at).is_some() {
-            return Err(Error::new(Kind::Twice, Some(at)));
-        }
-    }
-    Ok(places)
+    Places::new(keys, RandomState::new()).map_err(|at| Error::new(Kind::Twice, Some(at)))
 }
 
 impl List {
@@ -265,6 +277,7 @@ impl List {
             active: None,
             several: false,
             chosen: HashSet::new(),
+            walks: Walks::default(),
             began: None,
         })
     }
@@ -294,7 +307,7 @@ impl List {
     /// The place of the row `key`, from nought.
     #[must_use]
     pub fn place(&self, key: &str) -> Option<usize> {
-        self.places.get(key).copied()
+        self.places.of(&self.keys, key)
     }
 
     /// The key of the active row, where one is.
@@ -509,14 +522,16 @@ impl List {
 
         let seen = self.heights.at(top);
         let into = top.saturating_sub(self.heights.before(seen));
-        let held = heir(&self.keys, seen, &places);
+        let held = heir(&self.keys, seen, |key| places.of(&keys, key));
         let top = held.map_or(0, |(at, itself)| {
             let into = if itself { into } else { 0 };
             heights.before(at).saturating_add(into)
         });
 
-        self.settle();
-        let heir = self.active.map(|at| heir(&self.keys, at, &places));
+        self.keep();
+        let heir = self
+            .active
+            .map(|at| heir(&self.keys, at, |key| places.of(&keys, key)));
         self.keys = keys;
         self.places = places;
         self.heights = heights;
@@ -608,12 +623,16 @@ impl List {
     }
 }
 
-/// Who takes the place of the row at `at` of `keys` among the rows
-/// `places`, and whether it is that row itself: it, or the next after it
-/// that is there, or else the nearest before it.
-fn heir(keys: &[String], at: usize, places: &HashMap<String, usize>) -> Option<(usize, bool)> {
+/// Who takes the place of the row at `at` of `keys` among other rows, where
+/// `place` is the place a key has there, and whether it is that row itself:
+/// it, or the next after it that is there, or else the nearest before it.
+fn heir(
+    keys: &[String],
+    at: usize,
+    place: impl Fn(&str) -> Option<usize>,
+) -> Option<(usize, bool)> {
     let after = keys.iter().enumerate().skip(at);
     let before = keys.iter().enumerate().take(at).rev();
     let mut rows = after.chain(before);
-    rows.find_map(|(from, key)| places.get(key).map(|to| (*to, from == at)))
+    rows.find_map(|(from, key)| place(key).map(|to| (to, from == at)))
 }

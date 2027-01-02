@@ -30,7 +30,8 @@ events[0]?.data()?.text(); // '{"total":1250}'
 ```
 
 - `readEvent` and `writeEvent` are the JSON event format, `readBatch` and
-  `writeBatch` its batch.
+  `writeBatch` its batch. `readEachOfBatch` answers for each event of a batch
+  by itself, the event or a `CloudEventError`.
 - `Message.binary`, `structured` and `batched` write an event over HTTP, and
   `received` reads one in whichever mode it came.
 - An extension is a boolean, a whole number of 32 bits or a text, and is kept
@@ -38,7 +39,7 @@ events[0]?.data()?.text(); // '{"total":1250}'
 - A value of JSON is kept as the text that writes it: a number past what a
   double holds comes through a hop unchanged. `JSON.parse` it when you need it.
 - `withTrace` and `trace` carry the `SpanContext` of
-  `@nightworksio/lunarlight-trace` an event was made in.
+  `@nightworksio/lunarlight-http` an event was made in.
 - `Limits` bound the bytes, the depth, the extensions of an event and the events
   of a batch. A `CloudEventError` has a `kind`, the `attribute` it is about and
   the place of its `event` in a batch, and never a value.

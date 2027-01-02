@@ -23,12 +23,12 @@ else this crate holds the entry module and nothing a program can call.
 use std::error::Error;
 
 use lunarlight_moth::App;
-use lunarlight_moth_workers::d1::D1;
+use lunarlight_moth_workers::d1::D1Sql;
 use lunarlight_moth_workers::{Console, Env, Worker, serve};
 
 /// What the application's handlers use, as this host gives it.
 struct Context {
-    notes: D1,
+    notes: D1Sql,
 }
 
 async fn home() -> &'static str {
@@ -117,8 +117,10 @@ configuration:
   secret, kept where it cannot be printed.
 - **Metrics**: `Env::binding`, a dataset of Analytics Engine, which
   `Analytics` writes a meter's points to.
-- **The time and random bytes**: `SystemClock` and `SystemRandom`,
-  which `Worker::new` draws each request's id from as well.
+- **The time and random bytes**: `lunarlight-clock`'s
+  `SystemClock` and `lunarlight-rand`'s
+  `SystemRandom`, which `Worker::new`
+  draws each request's id from as well.
 
 The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the
@@ -126,6 +128,10 @@ Worker's console, which the platform's logs and `wrangler tail` read. Each
 is an object, with its level, its message, its trace and its fields,
 since Workers Logs reads an object's fields into columns and a text's
 none.
+
+With the `problem` feature, which is off by default, a binding that is not
+there and every other error of this host explain themselves as a
+`lunarlight_problem::Problem`.
 
 ## Requests
 
@@ -212,16 +218,27 @@ The work a handler leaves through a `Leave` is among it, cut at its
 deadline, which is below the thirty seconds a Worker is let run once it
 answered. A Worker is told of no stop, so the deadline is what ends it.
 
+The work of a request that goes on where its client hangs up, as
+`Idempotent::finishing` has it, is handed to the event's `waitUntil` before it
+begins, as the platform cuts a request whose client is gone. It has the thirty
+seconds the platform gives work once the client left.
+
 ## A job an answer wakes
 
 A handler that leaves a job to be run later puts a
-`Wake` on its answer. The Worker waits for its
-instant within the request's `waitUntil` and then fires the job, and
-the work after it.
+`Wake` on its answer, and a job answers one. The
+Worker waits for its instant within the event's `waitUntil` and then fires
+the job, and the work after it, and so the job that one wakes in its turn.
+One whose instant has passed is fired at once.
+
+Each wake is a run of its own, and one that fails is not run again. Work
+left through a `Leave` wakes one alike.
 
 The platform keeps an isolate for a bounded time after its answer, so a
 job whose instant is further off than that is cut with no word: one that
-must run then is set as a Durable Object's alarm by the handler itself.
+must run then is set as a Durable Object's alarm by the handler itself. An
+object has one alarm, and setting it moves it, so a handler that is to keep
+the sooner of two reads `Object::wakes_at` first.
 
 ## Metrics in Analytics Engine
 
@@ -441,7 +458,7 @@ call: an implementation of `Calls` names what is asked, what it is
 answered and what the object does. `Env::calls` is the Worker's end and
 `Worker::calls` the object's, so both are held to the one type. A call and
 its reply cross as JSON, as a queue's messages do. One is made once, and
-`Uncalled` says on which side it stopped.
+`CallError` says on which side it stopped.
 
 While Cloudflare rolls a Worker out, a Worker and an object of two versions
 call each other: `Calls` says how a call, a reply and a failure change so
@@ -452,7 +469,7 @@ An object has one alarm, which `Object::wake_after` sets or moves,
 instant or later, in an object that may have been let go of since, and its
 work is `Worker::alarm`'s, done at least once.
 
-Work that fails is done again as its `Failure` says: by the platform, two
+Work that fails is done again as its `WorkError` says: by the platform, two
 seconds later and then twice as long each time, six times at most; after
 the wait the failure names, by an alarm the host sets; or never. After the
 platform's last retry the object has no alarm, and a line on the console
@@ -479,6 +496,42 @@ Each place a handled dispatch moves the session on to is kept, and a
 serving whose driver has not waited for a minute past its last wait is
 taken as cut off. The application sets the first alarm; clearing it
 stops the session being taken up again.
+
+**A dispatch that takes longer than a minute may come twice**, as
+its serving reads nothing meanwhile and is taken as cut off. The bot has
+fifteen minutes for it from the first time, `DISCORD_WORK_WITHIN`, or
+what `work_within` says. Past it the work is dropped, the console is
+told its name and sequence number, and it counts as handled.
+
+## An app's session in an object
+
+`SlackGateway`, behind the same feature, is a Slack app's session in
+Socket Mode, held so too. Slack keeps nothing of a connection, so each
+serving asks for one afresh, and what nobody acknowledged is delivered
+again. A connection Slack is about to end serves on until the next is
+greeted, and each is replaced within the hour: a Worker cannot ping, so
+nothing else finds one that died without a word.
+
+An envelope is acknowledged once, within the three seconds Slack gives
+it: at once, or after two at most where the acknowledgement may carry
+the app's answer. What takes the app longer goes on beside the session,
+32 at most, in no order. One that cannot be read holds up no other.
+
+The app has fifteen minutes for each, `SLACK_WORK_WITHIN`, or what
+`work_within` says. Past it the work is **dropped where it stands**, the
+console is told, and its place is free. A serving counts as running only
+while it can read on: where the app's work keeps it from that, the next
+alarm begins another beside it.
+
+Each is handed over once. It is marked in the object's SQLite database
+before the app has it, an event by its `event_id`, and known for 25
+hours. So work that was cut off is not done twice, **and not taken up
+again**: an app whose work must be done writes it down first.
+
+An object has one alarm, and a pair of works is one of it:
+`Worker::alarm((discord, slack))` holds both sessions in one object.
+`Object::wake_within` sets the alarm unless it is set for sooner, so
+that neither puts off the other.
 
 ## Moth
 

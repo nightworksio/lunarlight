@@ -293,8 +293,17 @@ pub(crate) fn migration_out_of_order(version: impl Into<Whole>, name: &str) -> M
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 pub(crate) fn migration_unfinished(version: impl Into<Whole>, name: &str) -> Message<'_> {
     let version: Whole = version.into();
-    let english = format!("migration {version}, \"{name}\", was begun and did not finish; look at what it left, and repair it as undone or done");
+    let english = format!("migration {version}, \"{name}\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done");
     Message::new("sql.migration.unfinished", english)
+        .public("version", version)
+        .private("name", name)
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+pub(crate) fn migration_moved(version: impl Into<Whole>, name: &str) -> Message<'_> {
+    let version: Whole = version.into();
+    let english = format!("migration {version}, \"{name}\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again");
+    Message::new("sql.migration.moved", english)
         .public("version", version)
         .private("name", name)
 }
@@ -326,6 +335,17 @@ pub(crate) fn migration_failed_begun<'m>(version: impl Into<Whole>, name: &'m st
         .public("version", version)
         .private("name", name)
         .public("reason", reason.said())
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order. The reason is the store's message of why it failed, and the read the store's message of why the record of the migrations could not be read after.
+pub(crate) fn migration_failed_unknown<'m>(version: impl Into<Whole>, name: &'m str, reason: &'m dyn Says, read: &'m dyn Says) -> Message<'m> {
+    let version: Whole = version.into();
+    let english = format!("migration {version}, \"{name}\", failed: {reason}; whether it was kept is not known, as the record of the migrations could not be read after: {read}");
+    Message::new("sql.migration.failed_unknown", english)
+        .public("version", version)
+        .private("name", name)
+        .public("reason", reason.said())
+        .public("read", read.said())
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.
@@ -549,13 +569,25 @@ pub(crate) const fn explained_failed_todo() -> Sentence<'static> {
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unfinished_what() -> Sentence<'static> {
-    Sentence::plain("sql.explained.unfinished.what", "A migration was begun and did not finish.")
+    Sentence::plain("sql.explained.unfinished.what", "A migration was begun and is not recorded as done: it stopped halfway, or another runner is still running it.")
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unfinished_todo() -> Sentence<'static> {
-    Sentence::plain("sql.explained.unfinished.todo", "Look at what it left, and repair it as undone or done.")
+    Sentence::plain("sql.explained.unfinished.todo", "Make sure no runner is still running it, then look at what it left, and repair it as undone or done.")
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_moved_what() -> Sentence<'static> {
+    Sentence::plain("sql.explained.moved.what", "A migration ran, and its record was let go of while it did.")
+}
+
+/// A migration is a change to how the database is laid out, and each runs once, in order.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_moved_todo() -> Sentence<'static> {
+    Sentence::plain("sql.explained.moved.todo", "Take back what it changed before the migrations run again, and repair a migration only once no runner runs it.")
 }
 
 /// A migration is a change to how the database is laid out, and each runs once, in order.

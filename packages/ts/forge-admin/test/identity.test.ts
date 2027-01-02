@@ -347,7 +347,7 @@ describe('a refusal', () => {
             for (const api of ALL) {
                 const error = refused(() => asked(api, [said(status, body)]));
                 expect([error.kind, error.status]).toEqual([kind, status]);
-                expect(`${error.said ?? ''} ${error.message}`).not.toContain('hunter2');
+                expect(`${error.answered ?? ''} ${error.message}`).not.toContain('hunter2');
             }
             for (const api of HUBS) {
                 const error = refused(() => asked(api, [said(200, HUB), said(status, body)]));

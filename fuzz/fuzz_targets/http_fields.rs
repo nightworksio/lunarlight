@@ -29,23 +29,24 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_encoding::percent::{self, Kept, decode, encode};
 use lunarlight_http::base::{
     LED, bracketed, graphql_endpoint, has_login, host_and_port, led, origin_of, unbracketed,
     without_login,
 };
 use lunarlight_http::form::Limits;
-use lunarlight_http::percent::{self, decode, decode_text, encode};
+use lunarlight_http::percent::decode_text;
 use lunarlight_http::range::Answer;
 use lunarlight_http::reference::{Parts, resolve, split};
 use lunarlight_http::structured::{
     parse_dictionary, parse_item, parse_list, write_dictionary, write_list,
 };
 use lunarlight_http::{
-    Base, ByteRanges, ContentRange, Form, FormKind, Jar, Kept, Link, LinkError, MediaReading,
-    MediaType, PathTemplate, PercentKind, Plain, SameSite, Scope, SetCookie, TemplateError, cookie,
+    Base, ByteRanges, ContentRange, Form, FormKind, Jar, Link, LinkError, MediaReading, MediaType,
+    PathTemplate, PercentKind, Plain, SameSite, Scope, SetCookie, TemplateError, cookie,
     cookie_header, cookies, encode_segment, is_token, link, media, template,
 };
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 /// How many readers the first byte picks among.
 const READERS: u8 = 11;
@@ -217,7 +218,7 @@ fn jar(text: &str, choice: u8) {
     } else {
         Scope::Host
     };
-    let jar = Jar::new(FakeClock::default()).scope(scope);
+    let jar = Jar::new(StoppedClock::default()).scope(scope);
     assert_eq!(jar.kept_by(), scope);
     match jar.set(url, &read) {
         Err(refused) => {
@@ -485,14 +486,20 @@ fn path_template(text: &str, choice: u8) {
     let names: Vec<&str> = template.parameters().collect();
     for (at, name) in names.iter().enumerate() {
         assert_eq!(names.iter().position(|other| other == name), Some(at));
-        assert!(written.contains(&format!("{{{name}}}")));
+        let rest = if template.rest() == Some(*name) {
+            "+"
+        } else {
+            ""
+        };
+        assert!(written.contains(&format!("{{{rest}{name}}}")));
     }
 
     if let Some(values) = template.matches(path) {
         let matched: Vec<&str> = values.iter().map(|(name, _)| *name).collect();
         assert_eq!(matched, names);
-        for (_, value) in values {
-            assert!(!value.is_empty() && !value.contains('/'));
+        for (name, value) in values {
+            let parted = value.contains('/');
+            assert!(!value.is_empty() && (!parted || template.rest() == Some(name)));
             assert!(path.contains(value));
         }
     }
@@ -510,8 +517,11 @@ fn path_template(text: &str, choice: u8) {
     match template.fill(given.iter().copied()) {
         Ok(filled) => {
             assert!(filled.starts_with('/') && !filled.contains(['?', '#']));
-            for (_, value) in &given {
-                assert!(filled.contains(&encode_segment(value)));
+            for (name, value) in &given {
+                // The rest of a path keeps the `/`s between its segments.
+                let rest = template.rest() == Some(*name);
+                let mut pieces = value.split(|character| rest && character == '/');
+                assert!(pieces.all(|piece| filled.contains(&encode_segment(piece))));
             }
             let read = template
                 .matches(&filled)

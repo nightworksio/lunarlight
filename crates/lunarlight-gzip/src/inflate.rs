@@ -93,12 +93,16 @@ pub(crate) const MOST_LITERALS: usize = 286;
 pub(crate) const MOST_DISTANCES: usize = 30;
 
 /// What is read out, and how much of it there may be.
-pub(crate) struct Out<'o> {
-    /// Every byte read out, those of the members before this one first.
-    pub(crate) bytes: &'o mut Vec<u8>,
-    /// Where this member's bytes start: no match reaches before it.
+pub(crate) struct Out {
+    /// The bytes read out and kept: those a match may reach back to, and
+    /// after them those not yet handed on.
+    pub(crate) bytes: Vec<u8>,
+    /// How many bytes were read out before the first that is kept.
+    pub(crate) gone: usize,
+    /// Where this member's bytes start among those kept: no match reaches
+    /// before it.
     pub(crate) start: usize,
-    /// The most bytes there may be.
+    /// The most bytes there may be, those gone with them.
     pub(crate) most: usize,
     /// What one more is refused as.
     pub(crate) refusal: Kind,
@@ -107,10 +111,15 @@ pub(crate) struct Out<'o> {
     pub(crate) most_empty: usize,
 }
 
-impl Out<'_> {
+impl Out {
+    /// How many bytes were read out, those gone and those kept.
+    pub(crate) const fn made(&self) -> usize {
+        self.gone.saturating_add(self.bytes.len())
+    }
+
     /// Holds `more` bytes to what there may be, before they are made.
     fn room(&self, more: usize) -> Result<(), Kind> {
-        if self.bytes.len().saturating_add(more) > self.most {
+        if self.made().saturating_add(more) > self.most {
             return Err(self.refusal);
         }
         Ok(())
@@ -155,7 +164,7 @@ impl Out<'_> {
 
 /// A stored block: its length, the same with every bit turned, and that
 /// many bytes as they are.
-fn stored(bits: &mut Bits<'_>, out: &mut Out<'_>) -> Result<(), Kind> {
+pub(crate) fn stored(bits: &mut Bits<'_>, out: &mut Out) -> Result<(), Kind> {
     bits.align();
     let length = bits.short()?;
     if bits.short()? != !length {
@@ -167,34 +176,38 @@ fn stored(bits: &mut Bits<'_>, out: &mut Out<'_>) -> Result<(), Kind> {
     Ok(())
 }
 
-/// The symbols of a block packed by `literals` and `distances`, until the
-/// one that ends it.
-fn packed<'i, S: Source<'i>>(
+/// The next symbol of a block packed by `literals` and `distances`, and
+/// what it makes: a byte, a match, or the end of the block, which is
+/// answered `true`.
+///
+/// Every bit of a symbol is read before a byte of it is made, so one the
+/// input ends in the middle of makes nothing, and is read again whole once
+/// the rest of it has come.
+pub(crate) fn symbol<'i, S: Source<'i>>(
     source: &mut S,
-    out: &mut Out<'_>,
+    out: &mut Out,
     literals: &Table,
     distances: &Table,
-) -> Result<(), Kind> {
-    loop {
-        let symbol = source.symbol(literals)?;
-        if symbol == END {
-            return Ok(());
-        }
-        if let Ok(byte) = u8::try_from(symbol) {
-            out.room(1)?;
-            out.bytes.push(byte);
-            continue;
-        }
-        let (base, extra) = LENGTHS
-            .get(usize::from(symbol.saturating_sub(FIRST_LENGTH)))
-            .ok_or(Kind::Symbol)?;
-        let length = usize::from(*base).saturating_add(usize::from(source.number(*extra)?));
-        let (base, extra) = DISTANCES
-            .get(usize::from(source.symbol(distances)?))
-            .ok_or(Kind::Symbol)?;
-        let distance = usize::from(*base).saturating_add(usize::from(source.number(*extra)?));
-        out.again(length, distance, S::RUNS)?;
+) -> Result<bool, Kind> {
+    let symbol = source.symbol(literals)?;
+    if symbol == END {
+        return Ok(true);
     }
+    if let Ok(byte) = u8::try_from(symbol) {
+        out.room(1)?;
+        out.bytes.push(byte);
+        return Ok(false);
+    }
+    let (base, extra) = LENGTHS
+        .get(usize::from(symbol.saturating_sub(FIRST_LENGTH)))
+        .ok_or(Kind::Symbol)?;
+    let length = usize::from(*base).saturating_add(usize::from(source.number(*extra)?));
+    let (base, extra) = DISTANCES
+        .get(usize::from(source.symbol(distances)?))
+        .ok_or(Kind::Symbol)?;
+    let distance = usize::from(*base).saturating_add(usize::from(source.number(*extra)?));
+    out.again(length, distance, S::RUNS)?;
+    Ok(false)
 }
 
 /// How long each code every reader knows is, of the literals and the
@@ -227,7 +240,7 @@ pub(crate) fn fixed() -> (Table, Table) {
 
 /// The codes a block of type 2 says it is packed by: how many lengths of
 /// each kind, the code those lengths are written in, and the lengths.
-fn own<'i>(source: &mut impl Source<'i>) -> Result<(Table, Table), Kind> {
+pub(crate) fn own<'i>(source: &mut impl Source<'i>) -> Result<(Table, Table), Kind> {
     let literals = usize::from(source.number(5)?).saturating_add(257);
     let distances = usize::from(source.number(5)?).saturating_add(1);
     let written = usize::from(source.number(4)?).saturating_add(4);
@@ -286,41 +299,6 @@ fn own<'i>(source: &mut impl Source<'i>) -> Result<(Table, Table), Kind> {
     ))
 }
 
-/// Reads one deflate stream from `source` into `out`: block after block,
-/// until the one that says it is the last.
-///
-/// A block that holds nothing costs a reader its header and gives it no
-/// byte that a bound on the bytes counts, so those are counted themselves.
-pub(crate) fn inflate<'i>(
-    source: &mut impl Source<'i>,
-    out: &mut Out<'_>,
-    fixed: &(Table, Table),
-) -> Result<(), Kind> {
-    loop {
-        let last = source.number(1)? == 1;
-        let before = out.bytes.len();
-        match source.number(2)? {
-            0 => stored(source.whole(), out)?,
-            1 => packed(source, out, &fixed.0, &fixed.1)?,
-            2 => {
-                let (literals, distances) = own(source)?;
-                packed(source, out, &literals, &distances)?;
-            }
-            _ => return Err(Kind::BlockType),
-        }
-        if out.bytes.len() == before {
-            out.empty = out.empty.saturating_add(1);
-            if out.empty > out.most_empty {
-                let most = out.most_empty;
-                return Err(Kind::TooManyEmptyBlocks { most });
-            }
-        }
-        if last {
-            return Ok(());
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,20 +307,40 @@ mod tests {
     /// out by run makes too.
     fn again(bytes: &[u8], start: usize, most: usize, length: usize, distance: usize) -> Vec<u8> {
         let read = |runs: bool| {
-            let mut made = bytes.to_vec();
             let mut out = Out {
-                bytes: &mut made,
+                bytes: bytes.to_vec(),
+                gone: 0,
                 start,
                 most,
                 refusal: Kind::TooLarge { most: 7 },
                 empty: 0,
                 most_empty: 0,
             };
-            out.again(length, distance, runs).map(|()| made)
+            out.again(length, distance, runs).map(|()| out.bytes)
         };
         let by_byte = read(false);
         assert_eq!(read(true), by_byte, "{length} from {distance} back");
         by_byte.unwrap_or_else(|kind| format!("{kind:?}").into_bytes())
+    }
+
+    #[test]
+    fn bytes_handed_on_count_toward_the_bound_and_are_not_reached_back_to() {
+        let mut out = Out {
+            bytes: b"ab".to_vec(),
+            gone: 5,
+            start: 0,
+            most: 9,
+            refusal: Kind::TooLarge { most: 9 },
+            empty: 0,
+            most_empty: 0,
+        };
+        assert_eq!(out.made(), 7);
+        assert_eq!(out.room(2), Ok(()));
+        assert_eq!(out.room(3), Err(Kind::TooLarge { most: 9 }));
+        assert_eq!(out.again(3, 1, true), Err(Kind::TooLarge { most: 9 }));
+        assert_eq!(out.again(2, 3, true), Err(Kind::Distance));
+        assert_eq!(out.again(2, 2, true), Ok(()));
+        assert_eq!((out.bytes.as_slice(), out.made()), (&b"abab"[..], 9));
     }
 
     #[test]

@@ -1,15 +1,15 @@
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
 use http::StatusCode;
 use http::header::CONTENT_LENGTH;
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::testing::kind;
-use crate::{Body, BodyFault, BodyStream, Limits, StreamBounds, Unread};
+use crate::{Body, BodyError, BodyStream, Limits, StreamBounds, Unread};
 
 /// A body of one piece, `ab`, and how often its host was asked for more.
 struct Asked(Arc<AtomicUsize>);
@@ -23,7 +23,7 @@ impl BodySource for Asked {
 
 /// How many bytes its body has: a handler the tests of a handed-over body
 /// read one by as well.
-pub(crate) async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+pub(crate) async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
     while body.piece().await?.is_some() {}
     Ok(body.read().to_string())
 }
@@ -36,7 +36,7 @@ fn app() -> App<()> {
         .limits(Limits::new().body(1).reading(bounds))
         .post("/measured", measured)
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
         .fallback(measured)
         .unwrap()
@@ -56,7 +56,7 @@ fn posted(
         request = request.header(CONTENT_LENGTH, length);
     }
     let request = request.body(Asked(Arc::clone(&asked))).unwrap();
-    let answer = answered(app.answer_pieces(request, FakeTimer::default(), admits)).unwrap();
+    let answer = answered(app.answer_pieces(request, StoppedTimer::default(), admits)).unwrap();
     (answer, asked.load(Ordering::SeqCst))
 }
 
@@ -80,7 +80,7 @@ fn what_reads_its_body_piece_by_piece_is_told_from_the_rest() {
     assert!(!reads(&app, "POST", "/echo"));
     assert!(!reads(&app, "GET", "/measured"));
     let whole = App::new(())
-        .fallback(|Body(body): Body| async move { body })
+        .fallback(|body: Body| async move { body.into_vec() })
         .unwrap();
     assert!(!reads(&whole, "GET", "/elsewhere"));
     assert!(!reads(&App::new(()), "GET", "/elsewhere"));
@@ -132,7 +132,7 @@ fn a_body_its_host_read_whole_is_handed_over_all_the_same() {
                 while let Some(piece) = body.piece().await? {
                     kept.lock().unwrap().push(piece);
                 }
-                Ok::<_, BodyFault>(StatusCode::NO_CONTENT)
+                Ok::<_, BodyError>(StatusCode::NO_CONTENT)
             }
         })
         .unwrap();

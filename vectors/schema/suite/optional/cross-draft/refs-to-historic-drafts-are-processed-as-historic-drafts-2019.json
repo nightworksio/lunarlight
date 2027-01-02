@@ -1,0 +1,26 @@
+{
+  "component": "schema",
+  "case": "suite/optional/cross-draft/refs-to-historic-drafts-are-processed-as-historic-drafts-2019",
+  "input": {
+    "description": "refs to historic drafts are processed as historic drafts (2019)",
+    "schema": "{\"type\": \"array\", \"$ref\": \"http://localhost:1234/draft2019-09/ignore-prefixItems.json\"}",
+    "external": [
+      [
+        "http://localhost:1234/draft2019-09/ignore-prefixItems.json",
+        "{\"$schema\": \"https://json-schema.org/draft/2019-09/schema\", \"prefixItems\": [{\"type\": \"string\"}]}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "first item not a string is valid",
+        "data": "[1, 2, 3]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "dialect",
+    "document": "http://localhost:1234/draft2019-09/ignore-prefixItems.json",
+    "at": "/$schema",
+    "keyword": "$schema"
+  }
+}

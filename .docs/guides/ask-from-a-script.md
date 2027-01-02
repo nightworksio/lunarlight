@@ -107,8 +107,8 @@ another host, which `--token-service` names as well.
 
 ## Install it
 
-`cargo install lunarlight-ask` builds it from crates.io once the first
-release is out. Until then, and at a commit you pin:
+`cargo install lunarlight-ask` builds it from crates.io. At a commit you
+pin, it is built from git:
 
 ```sh
 cargo install --locked --git https://github.com/nightworksio/lunarlight \

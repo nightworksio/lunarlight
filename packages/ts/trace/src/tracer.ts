@@ -1,15 +1,21 @@
 // What begins spans and keeps them until they are sent: the host's clock and random bytes, the
 // redactor every text passes through, and a queue of a bounded length.
 
-import { HOST_RANDOM, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import type { HttpError, HttpResponse, Send } from '@nightworksio/lunarlight-http';
+import {
+    type HttpError,
+    type HttpResponse,
+    type ReceivedHeader,
+    type Send,
+    SpanContext,
+    SpanId,
+    TraceId,
+} from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { nanos } from './clock.ts';
-import { type ReceivedHeader, SpanContext } from './context.ts';
 import type { Counts, Export } from './export.ts';
-import { SpanId, TraceId } from './id.ts';
 import { jsonTraces } from './json.ts';
 import type { Scrub } from './attribute.ts';
 import type { Limits } from './limits.ts';

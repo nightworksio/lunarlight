@@ -102,7 +102,7 @@ mod problem;
 mod site;
 mod spa;
 
-pub use answer::{Answer, Whole};
+pub use answer::{Answer, Kept, Whole};
 pub use asset::{Asset, Keeping, LEAST_HASH, media_of};
 pub use content::Coding;
 pub use error::{Error, Kind};

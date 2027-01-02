@@ -13,6 +13,7 @@ const MADE: &str = "CREATE TABLE IF NOT EXISTS lunarlight_migrations (history TE
 
 /// One step from a layout of the database to the next.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Migration {
     /// What it does, in a few words. It is what tells this migration from
     /// another that was given its place.

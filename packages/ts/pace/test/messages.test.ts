@@ -3,7 +3,7 @@
 import { Sentence } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
-import { Overdrawn, Unit } from '../src/allowance.ts';
+import { Currency, Overdrawn } from '../src/allowance.ts';
 import { Tripped } from '../src/breaking.ts';
 import { Spent } from '../src/budget.ts';
 import { KeptError } from '../src/kept.ts';
@@ -58,6 +58,25 @@ test.each([
         { reason: { id: 'acme.within', arguments: {} } },
     ],
     [messages.breakerStore('x-reason'), 'x-reason', 'pace.breaker.store', { reason: null }],
+    [messages.workFailed('x-reason'), 'x-reason', 'pace.work.failed', { reason: null }],
+    [
+        messages.workSpent(2, 3, 'x-reason'),
+        'its last try, 2 of 3, failed: x-reason',
+        'pace.work.spent',
+        { attempt: 2, most: 3, reason: null },
+    ],
+    [
+        messages.workTooLong(2, 3, 'x-reason'),
+        'it asked to wait 2s, longer than the 3s it may wait: x-reason',
+        'pace.work.too_long',
+        { after: 2, longest: 3, reason: null },
+    ],
+    [
+        messages.workTooLongMillis(2, 3, 'x-reason'),
+        'it asked to wait 2ms, longer than the 3ms it may wait: x-reason',
+        'pace.work.too_long_millis',
+        { after: 2, longest: 3, reason: null },
+    ],
     [
         messages.explainedBudgetWhat(within),
         'The request was not sent: within.',
@@ -160,6 +179,25 @@ test.each([
         'pace.explained.store.todo',
         {},
     ],
+    [messages.explainedWorkWhat(), 'A piece of work was not done.', 'pace.explained.work.what', {}],
+    [
+        messages.explainedWorkAgain(),
+        'It is tried again after its wait, and given up after its last try.',
+        'pace.explained.work.again',
+        {},
+    ],
+    [
+        messages.explainedWorkNever(),
+        'It is given up at once, as trying again would only fail again.',
+        'pace.explained.work.never',
+        {},
+    ],
+    [
+        messages.explainedWorkTodo(),
+        'Read why in the detail, and mend what the work needs.',
+        'pace.explained.work.todo',
+        {},
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
@@ -167,7 +205,7 @@ test.each([
 
 test('an error carries the id and the arguments of what it says', () => {
     expect(new Spent('bytes', 1).said.id).toBe('pace.budget.bytes');
-    expect(JSON.stringify(new Overdrawn(Unit.TOKENS, 5, 3, 1).said)).toBe(
+    expect(JSON.stringify(new Overdrawn(Currency.TOKENS, 5, 3, 1).said)).toBe(
         '{"id":"pace.allowance.overdrawn","arguments":{"most":5,"most_unit":"tokens","asked":3,"asked_unit":"tokens","left":1}}',
     );
     expect(JSON.stringify(new Tripped('open', 0).said)).toBe(

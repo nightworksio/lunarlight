@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-open-pulls-of-a-group-with-a-space",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_pulls": {
+        "organization": "acme/sub group"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

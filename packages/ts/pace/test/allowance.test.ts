@@ -2,7 +2,7 @@ import { Code } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
 import { thrown } from '../../tools/thrown.ts';
-import { Allowance, Budget, Overdrawn, Spent, Unit } from '../src/index.ts';
+import { Allowance, Budget, Currency, Overdrawn, Spent } from '../src/index.ts';
 
 const CODE = Code.declared({
     code: 'ACME-2',
@@ -83,11 +83,11 @@ test('a spent limit names itself and its number only, and says what to do', () =
 
 test('a unit names one of it and many', () => {
     for (const [unit, one, many] of [
-        [Unit.REQUESTS, 'request', 'requests'],
-        [Unit.BYTES, 'byte', 'bytes'],
-        [Unit.TOKENS, 'token', 'tokens'],
-        [Unit.CHARACTERS, 'character', 'characters'],
-        [new Unit('credit', 'credits'), 'credit', 'credits'],
+        [Currency.REQUESTS, 'request', 'requests'],
+        [Currency.BYTES, 'byte', 'bytes'],
+        [Currency.TOKENS, 'token', 'tokens'],
+        [Currency.CHARACTERS, 'character', 'characters'],
+        [new Currency('credit', 'credits'), 'credit', 'credits'],
     ] as const) {
         expect([unit.one, unit.many]).toEqual([one, many]);
         expect(unit.of(1)).toBe(one);
@@ -98,14 +98,14 @@ test('a unit names one of it and many', () => {
 });
 
 test('a new allowance has spent and held nothing', () => {
-    const allowance = new Allowance(Unit.TOKENS, 1000);
-    expect([allowance.unit, allowance.most]).toEqual([Unit.TOKENS, 1000]);
+    const allowance = new Allowance(Currency.TOKENS, 1000);
+    expect([allowance.unit, allowance.most]).toEqual([Currency.TOKENS, 1000]);
     expect(tally(allowance)).toEqual([0, 0, 1000]);
-    expect(() => new Allowance(Unit.TOKENS, -1)).toThrow('an allowance is a count, not -1');
+    expect(() => new Allowance(Currency.TOKENS, -1)).toThrow('an allowance is a count, not -1');
 });
 
 test('a reservation holds its estimate until it is settled', () => {
-    const allowance = new Allowance(Unit.TOKENS, 1000);
+    const allowance = new Allowance(Currency.TOKENS, 1000);
     const reserved = allowance.reserve(600);
     expect(reserved.held).toBe(600);
     expect(tally(allowance)).toEqual([0, 600, 400]);
@@ -119,11 +119,11 @@ test('a reservation holds its estimate until it is settled', () => {
 });
 
 test('what is left may be reserved to the last unit and no further', () => {
-    const allowance = new Allowance(Unit.TOKENS, 1000);
+    const allowance = new Allowance(Currency.TOKENS, 1000);
     const first = allowance.reserve(600);
     const refused = overdrawn(() => allowance.reserve(401));
     expect([refused.unit, refused.most, refused.asked, refused.left]).toEqual([
-        Unit.TOKENS,
+        Currency.TOKENS,
         1000,
         401,
         400,
@@ -138,7 +138,7 @@ test('what is left may be reserved to the last unit and no further', () => {
 });
 
 test('work that came to more than its estimate is counted past the most', () => {
-    const allowance = new Allowance(Unit.TOKENS, 1000);
+    const allowance = new Allowance(Currency.TOKENS, 1000);
     allowance.reserve(900).settle(1200);
     expect(tally(allowance)).toEqual([1200, 0, 0]);
     expect(overdrawn(() => allowance.reserve(1)).left).toBe(0);
@@ -151,7 +151,7 @@ test('work that came to more than its estimate is counted past the most', () => 
 });
 
 test('a released reservation costs nothing, and a dropped one its estimate', () => {
-    const allowance = new Allowance(Unit.REQUESTS, 10);
+    const allowance = new Allowance(Currency.REQUESTS, 10);
     allowance.reserve(4).release();
     expect(tally(allowance)).toEqual([0, 0, 10]);
     allowance.reserve(4).drop();
@@ -159,7 +159,7 @@ test('a released reservation costs nothing, and a dropped one its estimate', () 
 });
 
 test('spending at once is refused where too little is left', () => {
-    const allowance = new Allowance(Unit.CHARACTERS, 100);
+    const allowance = new Allowance(Currency.CHARACTERS, 100);
     allowance.spend(60);
     expect([allowance.spent(), allowance.held()]).toEqual([60, 0]);
     const refused = overdrawn(() => {
@@ -175,7 +175,7 @@ test('spending at once is refused where too little is left', () => {
 });
 
 test('what is counted is spent whatever is left, and held at the most a count holds', () => {
-    const allowance = new Allowance(Unit.BYTES, 100);
+    const allowance = new Allowance(Currency.BYTES, 100);
     allowance.count(70);
     allowance.count(70);
     expect([allowance.spent(), allowance.left()]).toEqual([140, 0]);
@@ -188,7 +188,7 @@ test('what is counted is spent whatever is left, and held at the most a count ho
 });
 
 test('reservations out at once hold no more than is left', () => {
-    const allowance = new Allowance(Unit.REQUESTS, Number.MAX_SAFE_INTEGER);
+    const allowance = new Allowance(Currency.REQUESTS, Number.MAX_SAFE_INTEGER);
     const first = allowance.reserve(Number.MAX_SAFE_INTEGER);
     overdrawn(() => allowance.reserve(1));
     first.release();
@@ -198,15 +198,15 @@ test('reservations out at once hold no more than is left', () => {
 test('a refusal names the unit and the numbers alone, and says what to do', () => {
     for (const [refused, shown] of [
         [
-            new Overdrawn(Unit.TOKENS, 1000, 600, 400),
+            new Overdrawn(Currency.TOKENS, 1000, 600, 400),
             'the allowance of 1000 tokens cannot pay for 600 more tokens: 400 are left',
         ],
         [
-            new Overdrawn(Unit.REQUESTS, 1, 1, 0),
+            new Overdrawn(Currency.REQUESTS, 1, 1, 0),
             'the allowance of 1 request cannot pay for 1 more request: 0 are left',
         ],
         [
-            new Overdrawn(Unit.BYTES, 2, 2, 1),
+            new Overdrawn(Currency.BYTES, 2, 2, 1),
             'the allowance of 2 bytes cannot pay for 2 more bytes: 1 is left',
         ],
     ] as const) {

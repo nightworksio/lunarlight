@@ -12,8 +12,8 @@
 //!
 //! - [`kind`] says what one text is, as a [`Kind`]: `Prose`, `Url`, `Email`,
 //!   `Path`, `Identifier` with its [`Style`], `CssClasses`, `Number`,
-//!   `Pattern` with its [`PatternKind`], `Mime`, `Regex`, `Symbol`, `Blank`
-//!   or `Other`.
+//!   `Color`, `Pattern` with its [`PatternKind`], `Mime`, `Regex`,
+//!   `Symbol`, `Blank` or `Other`.
 //! - [`Thresholds`] says how many letters and words make prose of a text
 //!   that is no token: two letters, one word and half the characters
 //!   letters, unless the caller sets them.
@@ -32,7 +32,7 @@
 //! phrase half of whose words are hyphenated is class names
 //! (`sign-in required`).
 //!
-//! Only the first [`READ`] bytes of a text are read, and each reader
+//! Only the first [`MOST_READ`] bytes of a text are read, and each reader
 //! passes over them a fixed number of times, so a hostile text costs no
 //! more than its length. No regular expression engine is used.
 //!
@@ -50,6 +50,7 @@
 
 mod address;
 mod classes;
+mod color;
 mod cursor;
 mod identifier;
 mod mime;
@@ -69,7 +70,7 @@ mod tests;
 /// A label, a sentence or a token is far shorter, and what a longer text
 /// is shows in its first part. The bound is what keeps the cost of a
 /// hostile text in proportion to this number and not to its length.
-pub const READ: usize = 16 * 1024;
+pub const MOST_READ: usize = 16 * 1024;
 
 /// What a text is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -88,8 +89,11 @@ pub enum Kind {
     Identifier(Style),
     /// The class names of a style sheet, `btn btn-primary`.
     CssClasses,
-    /// A number, with its sign and its unit: `-1,5`, `50%`, `12 px`.
+    /// A number, with its sign, its exponent and its unit: `-1,5`, `50%`,
+    /// `12 px`, `1e10`; or one of code in another base, `0xFF`.
     Number,
+    /// A colour in hex, as a style sheet writes one: `#fff`, `#ffffff80`.
+    Color,
     /// A pattern a value is written by.
     Pattern(PatternKind),
     /// A media type, `text/html; charset=utf-8`.
@@ -126,6 +130,7 @@ impl Kind {
             Self::Identifier(_) => "identifier",
             Self::CssClasses => "css_classes",
             Self::Number => "number",
+            Self::Color => "color",
             Self::Pattern(_) => "pattern",
             Self::Mime => "mime",
             Self::Regex => "regex",
@@ -264,17 +269,20 @@ impl Default for Thresholds {
 ///    `image/logo.png` is one and `src/logo.png` is a path.
 /// 5. [`Kind::Path`]: so `/usr/bin/` is a path and no regular expression.
 /// 6. [`Kind::Number`].
-/// 7. [`Kind::Pattern`]: printf's before a date's.
-/// 8. [`Kind::Regex`].
-/// 9. [`Kind::CssClasses`]: so `btn-a btn-b` is class names, and `btn-a`
-///    alone is an identifier.
-/// 10. [`Kind::Identifier`]: two words or more, so `Save` is none.
-/// 11. [`Kind::Symbol`]: no letter and no digit.
-/// 12. [`Kind::Prose`], where the text meets `thresholds`.
-/// 13. [`Kind::Other`].
+/// 7. [`Kind::Color`].
+/// 8. [`Kind::Pattern`]: printf's before a date's.
+/// 9. [`Kind::Regex`].
+/// 10. [`Kind::CssClasses`]: so `btn-a btn-b` is class names, and `btn-a`
+///     alone is an identifier.
+/// 11. [`Kind::Identifier`]: two words or more, or one word with an
+///     underscore before or after it, so `Save` is none and `_private` is
+///     one.
+/// 12. [`Kind::Symbol`]: no letter and no digit.
+/// 13. [`Kind::Prose`], where the text meets `thresholds`.
+/// 14. [`Kind::Other`].
 ///
 /// White space around the text is not part of it, and only its first
-/// [`READ`] bytes are read.
+/// [`MOST_READ`] bytes are read.
 ///
 /// ```
 /// use lunarlight_prose::{Kind, PatternKind, Style, Thresholds, kind};
@@ -284,6 +292,8 @@ impl Default for Thresholds {
 /// assert_eq!(kind("https://example.com/a", &thresholds), Kind::Url);
 /// assert_eq!(kind("user_id", &thresholds), Kind::Identifier(Style::Snake));
 /// assert_eq!(kind("yyyy-MM-dd", &thresholds), Kind::Pattern(PatternKind::Date));
+/// assert_eq!(kind("#ff8800", &thresholds), Kind::Color);
+/// assert_eq!(kind("0xFF", &thresholds), Kind::Number);
 /// assert_eq!(kind("x", &thresholds), Kind::Other);
 /// ```
 #[must_use]
@@ -301,6 +311,8 @@ pub fn kind(text: &str, thresholds: &Thresholds) -> Kind {
         Kind::Path
     } else if number::is_number(text) {
         Kind::Number
+    } else if color::is_color(text) {
+        Kind::Color
     } else if let Some(pattern) = pattern::pattern(text) {
         Kind::Pattern(pattern)
     } else if regex::is_regex(text) {
@@ -318,13 +330,13 @@ pub fn kind(text: &str, thresholds: &Thresholds) -> Kind {
     }
 }
 
-/// The first [`READ`] bytes of `text`, without the character the bound
+/// The first [`MOST_READ`] bytes of `text`, without the character the bound
 /// falls inside of.
 ///
 /// A character is four bytes at most, so it ends at the bound or within the
 /// three bytes before it, and the longest cut that is a text is the answer.
 fn head(text: &str) -> &str {
-    let bound = text.len().min(READ);
+    let bound = text.len().min(MOST_READ);
     (0..=3)
         .find_map(|back| text.get(..bound.saturating_sub(back)))
         .unwrap_or_default()

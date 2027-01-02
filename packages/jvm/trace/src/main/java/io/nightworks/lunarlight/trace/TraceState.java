@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.util.Arrays;
@@ -34,7 +33,7 @@ public final class TraceState {
     public static TraceState parse(String... values) {
         Given.here(values, "values");
         Object read =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_trace_tracestate")
                                         .json(Arrays.asList(values))

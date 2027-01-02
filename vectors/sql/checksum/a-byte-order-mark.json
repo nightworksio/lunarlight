@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "checksum/a-byte-order-mark",
+  "input": {
+    "text": "\ufeffSELECT 1;\n"
+  },
+  "expect": {
+    "ok": "34b0bcbe990d70cd4adde7a8005ade4334f170e0625d767d78872a66515dec8a"
+  }
+}

@@ -84,8 +84,18 @@ extension JSON {
     /// The bytes a text writes in base64.
     package var asBase64: [UInt8]? { asText.flatMap { Data(base64Encoded: $0) }.map { Array($0) } }
 
-    /// The instant a text writes.
-    package var asInstant: Date? { asText.flatMap(Instant.read) }
+    /// The instant the engine answers.
+    package var asInstant: Date? {
+        guard case .number(let written)? = self["milliseconds"] else { return nil }
+        return Int64(written.description).map(Instant.date)
+    }
+
+    /// The instants of a list of nothing else.
+    package var asInstants: [Date]? {
+        guard let items else { return nil }
+        let instants = items.compactMap(\.asInstant)
+        return instants.count == items.count ? instants : nil
+    }
 
     /// The value a text names, of a type whose values have names.
     package func asOne<Named: RawRepresentable<String>>(of _: Named.Type) -> Named? {

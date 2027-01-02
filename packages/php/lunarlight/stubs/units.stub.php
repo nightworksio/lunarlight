@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Units {
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -36,7 +37,7 @@ namespace Lunarlight\Units {
      * holds nothing of the text, so it may be printed wherever the text may not. Only the extension
      * makes one.
      */
-    final class UnitsError extends RuntimeException
+    final class UnitsError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -280,7 +281,7 @@ namespace Lunarlight\Units {
      * most likely meant. It holds nothing of the text, so it may be printed wherever the text may
      * not. Only the extension makes one.
      */
-    final class TimeError extends RuntimeException
+    final class TimeError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly TimeReason $reason;
@@ -358,6 +359,12 @@ namespace Lunarlight\Units {
         public const int MOST_MILLISECONDS = 9_007_199_254_740_991;
 
         /**
+         * The longest text `decimal()` reads, in bytes: a number a service names a wait with is a few
+         * dozen at most.
+         */
+        public const int MOST_DECIMAL_BYTES = 128;
+
+        /**
          * The milliseconds `text` writes: a whole number and a unit's symbol, `30m` or `30 m`, ASCII
          * white space allowed around both and between them.
          *
@@ -371,7 +378,8 @@ namespace Lunarlight\Units {
          * `milliseconds` in the largest unit that holds it whole, `90m` and not `1.5h`, so that
          * {@see Duration::read()} reads it back as it was: none at all is `0s`.
          *
-         * @throws ValueError where it is below zero
+         * @throws ValueError where it is below zero or past {@see Duration::MOST_MILLISECONDS}, which
+         *                    `read()` refuses and no language writes
          */
         public static function write(int $milliseconds): string
         {
@@ -382,7 +390,8 @@ namespace Lunarlight\Units {
          * fraction and an exponent among it, as JSON writes a number, and a part of a nanosecond
          * taken as a whole one: a wait a service names, `1.5` seconds or `2500.5` milliseconds. They
          * are a decimal text, as more than PHP's integer holds may be asked for, or null for a text
-         * that is no such number, one below nothing, or one past 2⁶⁴ seconds.
+         * of more than {@see Duration::MOST_DECIMAL_BYTES}, one that is no such number, one below
+         * nothing, or one past 2⁶⁴ seconds.
          *
          * @return numeric-string|null
          */

@@ -1,0 +1,27 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/id-of-a-number",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\":1234,\"url\":\"https://mastodon.example/@a/1\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": "https://mastodon.example/@a/1",
+      "thread": null,
+      "unusual_id": "1234"
+    }
+  }
+}

@@ -11,27 +11,34 @@ of them behind the application's own guard.
 
 - `Mcp` is the server: who it is, its limits, where it listens, and
   each tool the application lists with `Mcp::tool`.
-- `About` is what a tool is listed as, made by what it does to the
-  world: it `reads`, `adds` or
+- `About`, `lunarlight-mcp`'s, is what
+  a tool is listed as, made by what it does to the world: it
+  `reads`,
+  `adds` or
   `destroys`.
-- `Input` is a tool's arguments, read as a type of the application's,
-  and `Structured` a value of one that it gives. `Call` is what a
-  tool is, and `Gives` what it may answer with.
-- `ToolError` is why a tool failed, whose words no client reads unless
+- `Input` is a tool's arguments, read as
+  a type of the application's, and
+  `Structured` a value of one that
+  it gives. `Call` is what a tool is, and
+  `Gives` what it may answer with.
+- `ToolError` is why a tool failed,
+  whose words no client reads unless
   the application says it may.
-- `Mounted::mcp` mounts the server for any host, and
-  `Mounted::mcp_streamed` for one that holds a connection, where a tool
+- `AppMcp::mcp` mounts the server for any host, and
+  `AppMcp::mcp_streamed` for one that holds a connection, where a tool
   tells its `Progress`. `Anyone` is the guard of a server that has
   none.
-- `McpError` is why a tool is not listed.
+- `McpError` is why a tool is not
+  listed.
 
 ```rust
 use std::sync::Arc;
 
 use lunarlight_http::local::Listening;
+use lunarlight_mcp::typed::{About, Input, ToolError};
 use lunarlight_mcp::{Info, Limits};
 use lunarlight_moth::{App, Holds, Part, TestHost};
-use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, Mounted, ToolError};
+use lunarlight_moth_mcp::{Anyone, AppMcp, Mcp};
 use lunarlight_testkit::answered;
 use lunarlight_typed::Typed;
 use serde::Deserialize;
@@ -116,7 +123,7 @@ application's own:
   the server was given with `Mcp::origin`. A page that rebinds a name
   to a server on its visitor's machine is refused by it, `421` or `403`.
 - **Who sent it.** The guard the server is mounted with is an extractor
-  of the application's, `G` of `Mounted::mcp`. An access token's check
+  of the application's, `G` of `AppMcp::mcp`. An access token's check
   is an admission of the application's, whose extractor answers a post
   without one `401`, with the `WWW-Authenticate` that names where one is
   given (RFC 9728).
@@ -126,8 +133,9 @@ application's own:
 ## What a tool tells a client
 
 A tool that failed says that it did, `isError` in the protocol, and
-nothing of why unless it failed with `ToolError::shown`. Why goes to the
-application's log, past its redactor, with the tool's name as
+nothing of why unless it failed with
+`ToolError::shown`. Why goes
+to the application's log, past its redactor, with the tool's name as
 `gen_ai.tool.name`.
 
 Arguments off their schema are such a failure, one that names each place
@@ -135,8 +143,8 @@ and the keyword it does not meet, so an assistant mends its call.
 
 ## Hosts
 
-`Mounted::mcp` is served by every host, and answers each post with
-JSON. `Mounted::mcp_streamed` makes the application one that holds a
+`AppMcp::mcp` is served by every host, and answers each post with
+JSON. `AppMcp::mcp_streamed` makes the application one that holds a
 connection, an `App<C, Held>`, which a host that holds none does not
 build with; and a tool that takes a `Progress` keeps an application
 from starting whose server is mounted without a stream.
@@ -149,11 +157,12 @@ is dropped where the host drops the answer it was working out.
 A feature crate is a part an application may leave out, builds for both
 wasm32 targets, and reaches no runtime. This one names Moth's core and the
 components. What a tool is listed as, takes and gives is `lunarlight-mcp`'s
-`typed`, whose names it hands on, so a function without extractors is a
-tool of a program that is no application of Moth's too.
+`typed`, which an application names from that crate, so each type has
+one name and a function without extractors is a tool of a program that
+is no application of Moth's too.
 
-A type says its schema as `lunarlight-typed`'s `Typed`, which
-`lunarlight-moth-contract` hands on.
+A type says its schema as `lunarlight-typed`'s
+`Typed`.
 
 With the `problem` feature, on by default as Moth's core has it, an
 `McpError` explains itself as a `lunarlight_problem::Problem` under the

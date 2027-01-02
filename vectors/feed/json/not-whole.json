@@ -5,6 +5,8 @@
     "text": "{\"version\": \"https://jsonfeed.org/version/1.1\", \"items\": [}"
   },
   "expect": {
-    "error": "json"
+    "error": "json",
+    "at": 58,
+    "line": 1
   }
 }

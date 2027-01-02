@@ -9,3 +9,9 @@ explained = ["problem"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+# A message whose English another catalog says too, and a language says
+# otherwise on purpose.
+[apart."wanted.value"]
+from = "messageformat.expected.value"
+because = "It ends a sentence after \"holds no\", which Dutch says as \"geen\" with no article; the other is said alone."

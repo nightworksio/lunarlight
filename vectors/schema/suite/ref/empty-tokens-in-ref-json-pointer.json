@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/empty-tokens-in-ref-json-pointer",
+  "input": {
+    "description": "empty tokens in $ref json-pointer",
+    "schema": "{\"$defs\": {\"\": {\"$defs\": {\"\": {\"type\": \"number\"}}}}, \"allOf\": [{\"$ref\": \"#/$defs//$defs/\"}]}",
+    "tests": [
+      {
+        "description": "number is valid",
+        "data": "1"
+      },
+      {
+        "description": "non-number is invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,5 +1,35 @@
 use super::*;
-use crate::{Limits, Quoting};
+use crate::{Limits, Quoting, Scalar, Yaml};
+
+/// `text` with `value` pushed onto the sequence at `path`, as a file read
+/// within `options` pushes it.
+fn push(text: &str, path: &[&str], value: Scalar<'_>, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.push(path, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` with `value` added at `index` of the sequence at `path`, as a
+/// file read within `options` adds it.
+fn insert_at(
+    text: &str,
+    path: &[&str],
+    index: usize,
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.insert_at(path, index, value)?;
+    Ok(yaml.text().to_owned())
+}
+
+/// `text` without the item at `index` of the sequence at `path`, as a file
+/// read within `options` takes it out.
+fn remove_at(text: &str, path: &[&str], index: usize, options: &Options) -> Result<String, Error> {
+    let mut yaml = Yaml::read(text, options)?;
+    yaml.remove_at(path, index)?;
+    Ok(yaml.text().to_owned())
+}
 
 fn steps(path: &str) -> Vec<&str> {
     path.split('.').filter(|step| !step.is_empty()).collect()
@@ -87,6 +117,26 @@ fn an_item_is_written_so_that_it_reads_back() {
 }
 
 #[test]
+fn a_text_that_says_anything_but_the_item_added_is_refused_at_the_sequence() {
+    let text = "a:\n  - b\n";
+    let old = events(text);
+    let list = List::find(text, &old, &["a"]).unwrap();
+    let pieces = [Piece::Scalar(Scalar::Text("c"))];
+    let checked = |written: &str| {
+        let options = Options::new();
+        let checked = list.checked(written.to_owned(), list.close, &pieces, &options);
+        let checked = checked.map(|(written, _)| written);
+        checked.map_err(|error| (error.reason(), error.at()))
+    };
+    let right = "a:\n  - b\n  - c\n";
+    assert_eq!(checked(right).as_deref(), Ok(right));
+    // The item before it changed, the one added is another, or none is.
+    for wrong in ["a:\n  - x\n  - c\n", "a:\n  - b\n  - x\n", text] {
+        assert_eq!(checked(wrong), Err((Kind::Layout, 5)), "{wrong}");
+    }
+}
+
+#[test]
 fn an_edit_that_would_change_another_value_is_refused_at_the_sequence() {
     let refused = |text, path: &str, index| {
         let error = remove_at(text, &steps(path), index, &Options::new()).unwrap_err();
@@ -137,12 +187,9 @@ fn the_text_that_would_be_written_is_held_to_the_bounds() {
     let options = |bytes| Options::new().limits(Limits::default().bytes(bytes).depth(4));
     let added = |bytes| push("- a\n", &[], Scalar::Text("b"), &options(bytes));
     assert_eq!(added(8).unwrap(), "- a\n- b\n");
-    assert_eq!(added(7).unwrap_err().reason(), Kind::TooLarge { limit: 7 });
+    assert_eq!(added(7).unwrap_err().reason(), Kind::TooLarge { most: 7 });
     // `[]` is longer than an item written as nothing.
     let emptied = |bytes| remove_at("a:\n-", &["a"], 0, &options(bytes));
     assert_eq!(emptied(6).unwrap(), "a: []\n");
-    assert_eq!(
-        emptied(5).unwrap_err().reason(),
-        Kind::TooLarge { limit: 5 }
-    );
+    assert_eq!(emptied(5).unwrap_err().reason(), Kind::TooLarge { most: 5 });
 }

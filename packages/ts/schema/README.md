@@ -44,8 +44,9 @@ compare(panel.model(), panel.model()); // [], and each change with whom it break
   19 `FORMATS` that is not of it off by `format`, each read as its RFC writes
   it, host names in any script by IDNA2008. It is an entry of its own, as
   IDNA2008's tables weigh more than the rest of the package, and it needs
-  `@nightworksio/lunarlight-calendar` and `-ip` besides. `isDateTime`, `isUri`
-  and `isUriReference` ask a text for its format without a schema.
+  `@nightworksio/lunarlight-calendar` and `-ip` besides. A moment is read by
+  the calendar package's `isDateTime` and a reference by the http package's
+  `isUri` and its kin, which a text is asked without a schema too.
 
 ```ts
 import { Schema } from '@nightworksio/lunarlight-schema';
@@ -76,6 +77,10 @@ schema.assertsFormats(); // true
   lists, tuples, maps, closed sets and nullable types, with a field that may
   be left out told apart from one that may be null. `compare` lists what
   changed between two models, and whether each change breaks a client that
-  reads values of a type, one that writes them, or both.
+  reads values of a type, one that writes them, or both. The options of an
+  untagged union are matched by the key each has of its own, where every one
+  has, so that an option added is an addition.
+- `readAll` takes a keyword of the caller's that marks a secret, such as
+  `x-secret`, and the model has what is so marked as a `secret` type.
 - A `Schema` shows how many documents and schemas it holds and nothing they
   say, and an error names places in a schema and bytes of a value.

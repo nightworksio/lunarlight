@@ -1,7 +1,7 @@
 // The WebSocket addresses a session connects to, read as a WebSocket client reads them, and the
 // host names it may connect under.
 
-import { cut, debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { cut, debugQuoted, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import { HostName, hasLogin } from '@nightworksio/lunarlight-http';
 
 import { GatewayError } from './error.ts';

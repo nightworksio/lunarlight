@@ -57,28 +57,48 @@ func complete(data []byte, into reflect.Type) error {
 	case reflect.Struct:
 		return completeFields(data, into)
 	case reflect.Map:
-		var members map[string]json.RawMessage
-		if err := json.Unmarshal(data, &members); err != nil {
-			return err
-		}
-		for _, member := range members {
-			if err := complete(member, into.Elem()); err != nil {
-				return err
-			}
-		}
+		return completeMembers(data, into.Elem())
 	case reflect.Slice, reflect.Array:
-		var items []json.RawMessage
-		if err := json.Unmarshal(data, &items); err != nil {
+		return completeItems(data, into)
+	default:
+		return nil
+	}
+}
+
+// completeMembers is the same of an object and the map it is read into, each
+// of its values a member.
+func completeMembers(data []byte, member reflect.Type) error {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(data, &members); err != nil {
+		return err
+	}
+	for _, held := range members {
+		if err := complete(held, member); err != nil {
 			return err
 		}
-		// An array of Go's is filled up where there are fewer.
-		if into.Kind() == reflect.Array && len(items) != into.Len() {
-			return fmt.Errorf("a list of %d where there are always %d", len(items), into.Len())
-		}
-		for _, item := range items {
-			if err := complete(item, into.Elem()); err != nil {
-				return err
-			}
+	}
+	return nil
+}
+
+// completeItems is the same of a list and the slice or the array it is read
+// into.
+func completeItems(data []byte, into reflect.Type) error {
+	// Bytes are written as a text too, in Base64, which the decoder holds
+	// them to.
+	if into.Elem().Kind() == reflect.Uint8 && bytes.HasPrefix(bytes.TrimSpace(data), []byte(`"`)) {
+		return nil
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(data, &items); err != nil {
+		return err
+	}
+	// An array of Go's is filled up where there are fewer.
+	if into.Kind() == reflect.Array && len(items) != into.Len() {
+		return fmt.Errorf("a list of %d where there are always %d", len(items), into.Len())
+	}
+	for _, item := range items {
+		if err := complete(item, into.Elem()); err != nil {
+			return err
 		}
 	}
 	return nil

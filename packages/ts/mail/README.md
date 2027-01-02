@@ -40,9 +40,9 @@ let step = dialogue.receive(await read());
 - `Address` and `Mailbox` read what a person types: a dot-atom local part,
   in ASCII or, for SMTPUTF8, beyond it, and a domain of host-name labels.
   No address holds a space, comma, quote, bracket or control character, and
-  no name holds what ends a line or a quoted string. `isHostName` tells
-  such a domain alone, as a configuration names an SMTP server's host or
-  the domain mail is sent as.
+  no name holds what ends a line or a quoted string. Such a domain alone,
+  as a configuration names an SMTP server's host or the domain mail is
+  sent as, is told by `isHostName` of `@nightworksio/lunarlight-bytes`.
 - `Message` writes its date, sender, recipients, subject, plain text, an
   HTML alternative in the quoted-printable encoding, its `MessageId`, what
   it replies to, fields of the caller's own, and `Attachment`s: each with
@@ -96,7 +96,8 @@ const sent = api.read(await send(request));
   throws a `VendorError` whose `kind` tells a rejected recipient, a rate
   limit with the wait asked for, a message too large, a credential
   refused, a provider that is down and any other refusal apart, with the
-  provider's own code and an excerpt of what it said, withheld.
+  provider's own code and an excerpt of what it said, withheld, in its
+  `answer`: what it `answered` is named so in every client.
 - Resend writes each message's `Message-ID` itself:
   `messageIdRequest(sent.id)` asks it for that field, and
   `readMessageId(answer)` reads it as a `MessageId`, or `undefined` where

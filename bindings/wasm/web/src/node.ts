@@ -10,7 +10,7 @@ export * from './index.ts';
 let started: Promise<void> | undefined;
 
 /**
- * Starts the module that ships beside the package and requires it of webhook, once
+ * Starts the module that ships beside the package and requires it of webhook and openid, once
  * for as long as the process runs; later calls answer the first. Rejects with a `ModuleRequired`
  * where it refuses it.
  */

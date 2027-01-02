@@ -36,6 +36,11 @@ function key(input: Fields): unknown {
     return { key: key.toString() };
 }
 
+/** The time a vector writes in RFC 3339. */
+function instant(written: unknown): Date {
+    return new Date(text(written));
+}
+
 function standing(input: Fields): unknown {
     const { created, seen, now, idle, absolute } = fields(input, [
         'created',
@@ -52,9 +57,9 @@ function standing(input: Fields): unknown {
         limits = limits.absolute(number(absolute));
     }
     // Past what a double holds apart, the README writes it tagged.
-    const left = limits.left(number(created), number(now));
+    const left = limits.left(instant(created), instant(now));
     return {
-        standing: limits.standing(number(created), number(seen), number(now)),
+        standing: limits.standing(instant(created), instant(seen), instant(now)),
         left: Number.isSafeInteger(left) ? left : { $integer: BigInt(left).toString() },
     };
 }

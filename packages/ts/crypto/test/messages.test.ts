@@ -108,7 +108,7 @@ test.each([
         messages.failureTooLong(2),
         'the value is longer than the 2 bytes it may have to be sealed',
         'crypto.failure.too_long',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.failureUncodable(2),
@@ -352,6 +352,12 @@ test.each([
         {},
     ],
     [
+        messages.chainUnsupportedAlgorithm(),
+        'a certificate of the chain is signed under an algorithm that is not checked here',
+        'crypto.chain.unsupported_algorithm',
+        {},
+    ],
+    [
         messages.chainUnsigned(),
         'a certificate of the chain is not signed by its issuer',
         'crypto.chain.unsigned',
@@ -361,6 +367,12 @@ test.each([
         messages.chainNoRoot(),
         'the chain does not end in a certificate one of the roots signed',
         'crypto.chain.no_root',
+        {},
+    ],
+    [
+        messages.chainRootOutOfDate(),
+        'the root that signed the chain does not hold at this moment',
+        'crypto.chain.root_out_of_date',
         {},
     ],
     [
@@ -403,6 +415,12 @@ test.each([
         messages.madeName(),
         "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens",
         'crypto.made.name',
+        {},
+    ],
+    [
+        messages.madeNetwork(),
+        'a network is an address and as many of its first bits as are the same, the rest of them zero',
+        'crypto.made.network',
         {},
     ],
     [

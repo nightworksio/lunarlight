@@ -1,6 +1,6 @@
 //! The lengths of time in a query, which may be worked out from others.
 
-use lunarlight_exposition::number::double;
+use lunarlight_number::double;
 
 use super::{POWER, Parser, arithmetic};
 use crate::ast::Length;

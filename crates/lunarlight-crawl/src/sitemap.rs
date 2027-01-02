@@ -4,16 +4,18 @@
 mod read;
 #[cfg(test)]
 mod tests;
+mod within;
 mod write;
 
 use crate::error::{Error, WriteError};
 use crate::limits::Limits;
 
-/// The most bytes of a sitemap, as the sitemap protocol has it: 50 MiB,
-/// uncompressed.
+/// The most bytes of a sitemap that is written, as the sitemap protocol has
+/// it: 50 MiB, uncompressed.
 pub const MOST_SITEMAP_BYTES: usize = 52_428_800;
 
-/// The most entries of a sitemap, as the sitemap protocol has it.
+/// The most entries of a sitemap that is written, as the sitemap protocol
+/// has it.
 pub const MOST_ENTRIES: usize = 50_000;
 
 /// The most images written for one page: the most a search engine reads of
@@ -145,7 +147,9 @@ impl Sitemap {
     /// namespace they are written with, as the readers a site writes for
     /// read them. An entry with no `loc`, or an empty one, is no entry, and
     /// [`skipped`](Self::skipped) counts it. No document type is read, and
-    /// no entity XML does not define.
+    /// no entity XML does not define. White space before the XML declaration
+    /// and `--` in a comment, which XML does not allow and real sitemaps
+    /// have, are read past.
     ///
     /// # Errors
     ///
@@ -199,6 +203,24 @@ impl Sitemap {
     #[must_use]
     pub const fn skipped(&self) -> usize {
         self.skipped
+    }
+
+    /// Whether `entry`'s address is within the site of this sitemap, read
+    /// from `url`, as the sitemap protocol holds an address to it: the same
+    /// scheme, host and port, and for a page, a path under the directory
+    /// the sitemap is in, so that one at `https://shop.example/catalog/sitemap.xml`
+    /// lists `https://shop.example/catalog/` and what is under it. An index
+    /// lists sitemaps anywhere on its site. An address or a `url` that is
+    /// no URL is within nothing.
+    ///
+    /// Reading keeps every entry, since a site may list another's pages
+    /// where that site's robots.txt names the sitemap. Whoever fetches what
+    /// a sitemap lists asks this first, and decides what to do with an
+    /// address that is not within: otherwise a sitemap points the crawler
+    /// at any host it names.
+    #[must_use]
+    pub fn within(&self, url: &str, entry: &Entry) -> bool {
+        within::within(url, entry.loc(), self.index)
     }
 
     /// It, written as the sitemap protocol writes it: UTF-8, with its

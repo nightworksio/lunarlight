@@ -12,9 +12,9 @@ pub(crate) const fn kind_not_a_feed() -> Message<'static> {
     Message::plain("feed.kind.not_a_feed", "the text is no RSS, Atom or JSON Feed")
 }
 
-/// A feed is a file in which a site lists its newest pages, each an entry. UTF-8 is the name of an encoding.
+/// A feed is a file in which a site lists its newest pages, each an entry. An encoding is how the characters of a text are written as bytes.
 pub(crate) const fn kind_encoding() -> Message<'static> {
-    Message::plain("feed.kind.encoding", "the text is not UTF-8")
+    Message::plain("feed.kind.encoding", "the text is in no encoding a feed is read in")
 }
 
 /// A feed is a file in which a site lists its newest pages, each an entry. The fault is a message of its own that says what is wrong with the XML.
@@ -32,31 +32,11 @@ pub(crate) fn kind_json(fault: &dyn Says) -> Message<'_> {
 }
 
 /// A feed is a file in which a site lists its newest pages, each an entry.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text is longer than {limit} byte")
-    } else {
-        format!("the text is longer than {limit} bytes")
-    };
-    Message::new("feed.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// A feed is a file in which a site lists its newest pages, each an entry.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
-    Message::new("feed.kind.too_deep", english)
-        .public("limit", limit)
-}
-
-/// A feed is a file in which a site lists its newest pages, each an entry.
-pub(crate) fn kind_too_many(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the feed holds more than {limit} entries");
+pub(crate) fn kind_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the feed holds more than {most} entries");
     Message::new("feed.kind.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The application asks the address of a feed for what is new. The fault is a message of its own that says the line and what is wrong there.

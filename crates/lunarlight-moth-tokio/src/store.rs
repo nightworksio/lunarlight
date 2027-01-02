@@ -6,8 +6,8 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_store::{Answer, Current, Dialect, DynSql, Sql, Statement, StoreError};
-use lunarlight_store_postgres::Postgres;
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_postgres::PostgresSql;
+use lunarlight_store_sqlite::SqliteSql;
 
 use crate::config::Backend;
 
@@ -30,15 +30,15 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// As `lunarlight_store_postgres::Postgres::connect` and
-    /// `lunarlight_store_sqlite::Sqlite::open` say.
+    /// As `lunarlight_store_postgres::PostgresSql::connect` and
+    /// `lunarlight_store_sqlite::SqliteSql::open` say.
     pub async fn open(backend: &Backend) -> Result<Self, StoreError> {
         Ok(match backend {
             Backend::Postgres { address, options } => {
-                Self::over(Postgres::connect(address, options).await?)
+                Self::over(PostgresSql::connect(address, options).await?)
             }
-            Backend::Sqlite { path, busy } => Self::over(Sqlite::open(path, *busy)?),
-            Backend::Memory => Self::over(Sqlite::in_memory()?),
+            Backend::Sqlite { path, busy } => Self::over(SqliteSql::open(path, *busy)?),
+            Backend::Memory => Self::over(SqliteSql::in_memory()?),
         })
     }
 
@@ -64,6 +64,10 @@ impl Current for Store {}
 impl Sql for Store {
     fn dialect(&self) -> Dialect {
         self.sql.dialect()
+    }
+
+    fn most_bytes(&self) -> usize {
+        self.sql.most_bytes()
     }
 
     fn transaction(

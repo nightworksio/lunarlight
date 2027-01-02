@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-url",
-  "description": "A URL read as the WHATWG URL Standard reads one, through the platform's URL: parsed and joined against a base, its host a domain or an address, its login redacted wherever it is shown, as the Rust crate answers it",
+  "description": "A URL read as the WHATWG URL Standard reads one, state for state as the Rust crate reads it: parsed and joined against a base, its host a domain through UTS 46 or an address, each part sliced by position, its login redacted wherever it is shown",
   "version": "0.0.0",
   "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
@@ -11,6 +11,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -28,7 +31,10 @@
     "vectors": "vitest run --root .. url/test/vectors.test.ts"
   },
   "dependencies": {
+    "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-idna": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

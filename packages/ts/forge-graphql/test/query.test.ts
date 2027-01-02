@@ -6,7 +6,7 @@ import { JsonObject } from '@nightworksio/lunarlight-json';
 import { kindOf, refused } from '../../forge/test/thrown.ts';
 import {
     type Answered,
-    GRAPHQL_MOST_FIRST,
+    MOST_GRAPHQL_FIRST,
     connection,
     graphql,
     graphqlFirst,
@@ -70,19 +70,19 @@ describe("a caller's GraphQL query", () => {
         const declined = refused(() =>
             asked('{"data": null, "errors": [{"message": "a"}, {"message": "b"}]}'),
         );
-        expect([declined.kind, declined.said]).toEqual(['declined', 'a; b']);
+        expect([declined.kind, declined.answered]).toEqual(['declined', 'a; b']);
         // An error that says nothing adds nothing to what is said.
         const unsaid = refused(() =>
             asked('{"data": null, "errors": [{"type": "X"}, {"message": "b"}]}'),
         );
-        expect(unsaid.said).toBe('b');
+        expect(unsaid.answered).toBe('b');
         expect(
             kindOf(() => asked('{"errors": [{"message": "slow"}]}', [['Retry-After', '30']])),
         ).toBe('rate_limited');
         const typed = refused(() =>
             asked('{"data": {"a": 1}, "errors": [{"type": "RATE_LIMITED", "message": "out"}]}'),
         );
-        expect([typed.kind, typed.said]).toEqual(['rate_limited', 'out']);
+        expect([typed.kind, typed.answered]).toEqual(['rate_limited', 'out']);
     });
 
     test('is malformed where the answer is no GraphQL answer', () => {
@@ -123,7 +123,7 @@ describe("a caller's GraphQL query", () => {
         ]) {
             expect(kindOf(() => asked(`{"data": {"rateLimit": ${node}}}`))).toBe('malformed');
         }
-        expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, GRAPHQL_MOST_FIRST]);
+        expect([0, 1, 50, 100, 101].map(graphqlFirst)).toEqual([1, 1, 50, 100, MOST_GRAPHQL_FIRST]);
         expect(() => graphqlFirst(-1)).toThrow(
             new RangeError('a number of items is a whole number of none or more'),
         );

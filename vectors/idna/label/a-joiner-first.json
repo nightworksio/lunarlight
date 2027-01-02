@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-joiner-first",
+  "input": {
+    "label": "\u200d\u0937"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -6,8 +6,8 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
 use crate::http::MediaReading;
-use crate::http::refusal::kinds;
 use crate::number::{limit, whole};
+use crate::refusal::kinds;
 
 /// What an id may be: an `https` URL on a host name with no port, unless it
 /// is taken over plain HTTP or with a port, as a server under test is. An
@@ -82,12 +82,12 @@ pub struct Limits(lunarlight_activitypub::Limits);
 impl Limits {
     /// The most bytes of a document that are read unless the limits say
     /// otherwise: 256 KiB.
-    const MOST_BYTES: i64 = 256 * 1024;
+    const BYTES: i64 = 256 * 1024;
 
     /// How deep a document is read unless the limits say otherwise.
-    const MOST_DEPTH: i64 = 32;
+    const DEPTH: i64 = 32;
 
-    /// The reader's own limits, each its `MOST_` constant.
+    /// The reader's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_activitypub::Limits::new())
     }

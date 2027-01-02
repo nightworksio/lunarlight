@@ -28,29 +28,9 @@ pub enum State {
     Suppressed,
 }
 
-impl State {
-    /// The crate's state this case is.
-    pub(crate) const fn read(self) -> lunarlight_problem::State {
-        match self {
-            Self::Actionable => lunarlight_problem::State::Actionable,
-            Self::Guided => lunarlight_problem::State::Guided,
-            Self::Remediable => lunarlight_problem::State::Remediable,
-            Self::Unknown => lunarlight_problem::State::Unknown,
-            Self::Suppressed => lunarlight_problem::State::Suppressed,
-        }
-    }
-
-    /// The case the crate's state is.
-    pub(crate) const fn of(state: lunarlight_problem::State) -> Self {
-        match state {
-            lunarlight_problem::State::Actionable => Self::Actionable,
-            lunarlight_problem::State::Guided => Self::Guided,
-            lunarlight_problem::State::Remediable => Self::Remediable,
-            lunarlight_problem::State::Unknown => Self::Unknown,
-            lunarlight_problem::State::Suppressed => Self::Suppressed,
-        }
-    }
-}
+crate::mirrored::mirrored!(State, lunarlight_problem::State, read and of, [
+    Actionable, Guided, Remediable, Unknown, Suppressed,
+]);
 
 /// What a step came to, by the word every language spells it with.
 #[php_enum]
@@ -71,27 +51,9 @@ pub enum Came {
     NotReached,
 }
 
-impl Came {
-    /// The crate's word this case is.
-    const fn read(self) -> lunarlight_problem::Came {
-        match self {
-            Self::Done => lunarlight_problem::Came::Done,
-            Self::Skipped => lunarlight_problem::Came::Skipped,
-            Self::Failed => lunarlight_problem::Came::Failed,
-            Self::NotReached => lunarlight_problem::Came::NotReached,
-        }
-    }
-
-    /// The case the crate's word is.
-    const fn of(came: lunarlight_problem::Came) -> Self {
-        match came {
-            lunarlight_problem::Came::Done => Self::Done,
-            lunarlight_problem::Came::Skipped => Self::Skipped,
-            lunarlight_problem::Came::Failed => Self::Failed,
-            lunarlight_problem::Came::NotReached => Self::NotReached,
-        }
-    }
-}
+crate::mirrored::mirrored!(Came, lunarlight_problem::Came, read and of, [
+    Done, Skipped, Failed, NotReached,
+]);
 
 /// One thing a problem's reader can do about it.
 #[php_class]

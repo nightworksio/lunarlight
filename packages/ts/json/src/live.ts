@@ -11,7 +11,7 @@
 // the logarithm of what it holds: where two trees meet, chance says whose top goes above, each as
 // likely as it is large.
 
-import { byBytes, joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { append, byBytes, joined, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import type { Kind, ReadNode, Source } from './document.ts';
 import { JsonError, type Reason } from './error.ts';
@@ -114,9 +114,9 @@ function spans(parts: readonly Piece[]): Span[] {
                 found.push(next);
             }
         } else if (next instanceof Three) {
-            left.push(...[...next.parts].reverse());
+            append(left, [...next.parts].reverse());
         } else {
-            left.push(next.later ?? NONE, ...pieces(next).reverse(), next.earlier ?? NONE);
+            append(left, [next.later ?? NONE, ...pieces(next).reverse(), next.earlier ?? NONE]);
         }
     }
     return found;

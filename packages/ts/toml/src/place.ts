@@ -4,14 +4,19 @@
 // The key path is found by reading the file's structure up to that byte as a TOML reader's lexer
 // reads it, without reading a value: the table each header opens, an array of tables counted item
 // by item, the keys of each line, the items of each array and the entries of each inline table.
-// The file is read as its UTF-8, so every byte is where the Rust crate and the reader count it.
+// The file is read as its UTF-8, so every byte is where the Rust crate and the reader count it, with
+// the lexer the document reads with, in its lenient mode: what the document refuses is read on past,
+// so that a refusal's place is found in the very text that was refused.
 //
 // A program also refuses a setting after the reader took it, by a check of its own, and knows it by
 // its key path. The place is found the other way, from the path to the byte the setting is written
 // at, by the same reading: each step of the path being read is pushed with the byte it starts at,
 // and the first byte the whole path is pushed at is the setting's place.
 
-import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Sentence } from '@nightworksio/lunarlight-said';
+
+import { bytesOf, Cursor, LENIENT, startsValue, type Step } from './lex.ts';
+import * as messages from './messages.ts';
 
 /**
  * What a TOML reader refused a file for, by the name it has in every language: `toml` for the
@@ -49,17 +54,17 @@ const SAID: readonly (readonly [string, TomlReason])[] = [
  * How the file's author puts each reason right, in one short sentence shown beside it. Like the
  * reason it quotes nothing of the file, nor of the reader's message, which may quote a value.
  */
-export const TOML_FIXES: Readonly<Record<TomlReason, string>> = {
-    toml: 'Correct the file at that place, as TOML writes it.',
-    refused_setting: 'Change the setting at that place to one this application takes.',
-    duplicate_key: 'Keep one of the two, or move one into the table it belongs in.',
-    unknown_field: 'Take the setting out, or correct its name.',
-    missing_field: 'Add the setting to the table it belongs in.',
-    duplicate_field: 'Keep one of the two.',
-    invalid_type: 'Write the value as the type the setting takes, such as text in quotes.',
-    invalid_value: 'Write a value the setting takes.',
-    invalid_length: 'Give the setting as many items as it takes.',
-    unknown_variant: 'Write one of the names the setting takes.',
+export const TOML_FIXES: Readonly<Record<TomlReason, () => Sentence>> = {
+    toml: messages.fixToml,
+    refused_setting: messages.fixRefusedSetting,
+    duplicate_key: messages.fixDuplicateKey,
+    unknown_field: messages.fixUnknownField,
+    missing_field: messages.fixMissingField,
+    duplicate_field: messages.fixDuplicateField,
+    invalid_type: messages.fixInvalidType,
+    invalid_value: messages.fixInvalidValue,
+    invalid_length: messages.fixInvalidLength,
+    unknown_variant: messages.fixUnknownVariant,
 };
 
 /**
@@ -78,62 +83,10 @@ export function missingKey(message: string): string | undefined {
         : undefined;
 }
 
-/** The bytes a TOML reader's lexer ends a bare key and any other word at. */
-const TOKEN_ENDS = new Set(
-    Array.from('.=,[]{} \t#\r\n', (character) => Number(character.codePointAt(0))),
-);
-
-const [QUOTE, APOSTROPHE, BACKSLASH, DOT, EQUALS, COMMA, NEWLINE, SPACE, TAB, HASH, RETURN] =
-    Array.from('"\'\\.=,\n \t#\r', (character) => Number(character.codePointAt(0))) as [
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-    ];
-const [OPEN_ARRAY, CLOSE_ARRAY, OPEN_TABLE, CLOSE_TABLE] = [0x5b, 0x5d, 0x7b, 0x7d];
-
-/**
- * Whether `byte` starts a word a TOML reader's lexer reads as one, a bare key or a value that is no
- * string: neither what ends one nor a quote, which starts a string, nor the end of the text.
- */
-function startsWord(byte: number | undefined): boolean {
-    return byte !== undefined && !TOKEN_ENDS.has(byte) && byte !== QUOTE && byte !== APOSTROPHE;
-}
-
-/** Whether `byte` is a space or a tab. */
-function space(byte: number): boolean {
-    return byte === SPACE || byte === TAB;
-}
-
-/** Whether `byte` is any but a line end: what a comment and the rest of a line run over. */
-function inLine(byte: number): boolean {
-    return byte !== NEWLINE;
-}
-
-/** Whether `byte` starts a value: a string, an array, an inline table, or a word, a `.` among them. */
-function startsValue(byte: number | undefined): boolean {
-    return (
-        byte === QUOTE ||
-        byte === APOSTROPHE ||
-        byte === OPEN_ARRAY ||
-        byte === OPEN_TABLE ||
-        byte === DOT ||
-        startsWord(byte)
-    );
-}
-
-/** One key of a dotted key, and the byte it starts at. */
-interface Step {
-    readonly key: string;
-    readonly start: number;
-}
+/** The bytes the structure a key path needs is told by, beyond what the lexer reads. */
+const [QUOTE, APOSTROPHE, EQUALS, COMMA, OPEN_ARRAY, CLOSE_ARRAY, OPEN_TABLE, CLOSE_TABLE] = [
+    0x22, 0x27, 0x3d, 0x2c, 0x5b, 0x5d, 0x7b, 0x7d,
+];
 
 /** How many of `steps` lead to the byte `at`: up to the one it is in, or the one before it. */
 function through(steps: readonly Step[], at: number): number {
@@ -254,20 +207,18 @@ type Frame =
  * ends at once rather than turning on the same byte for ever.
  */
 class Scan {
-    readonly #bytes: Bytes;
     readonly #at: number;
-    /** The next byte to read. */
-    i: number;
+    /** Where it is in the file's UTF-8. */
+    readonly cursor: Cursor;
     /** The key path of what is being read. */
     readonly trail: Trail;
 
     /** A reader of `text` up to the byte `at`, seeking the path `sought` where one is given. */
     constructor(text: string, at: number, sought?: readonly string[]) {
-        this.#bytes = utf8(text);
         this.#at = at;
         this.trail = new Trail(sought);
         // A reader skips the byte order mark a file may start with, three bytes of UTF-8.
-        this.i = text.startsWith('\uFEFF') ? 3 : 0;
+        this.cursor = new Cursor(bytesOf(text), text.startsWith('\uFEFF') ? 3 : 0);
     }
 
     /** Reads the file up to the byte asked about, the trail left its key path. */
@@ -276,15 +227,15 @@ class Scan {
         // How many steps of the trail are the table's the last header opened.
         let table = 0;
         let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
+        while (from !== this.cursor.i) {
+            from = this.cursor.i;
             this.blank();
             if (this.passed()) {
                 return;
             }
             // A header or a setting that holds the byte asked about, or ends the text, leaves the
             // trail its path, and the next round finds that byte passed.
-            if (this.byte() === OPEN_ARRAY) {
+            if (this.cursor.unit() === OPEN_ARRAY) {
                 this.header(root);
                 table = this.trail.steps.length;
             } else {
@@ -298,12 +249,12 @@ class Scan {
      * `root`, or, where the header holds the byte asked about, of the table that byte names.
      */
     header(root: Node): void {
-        const start = this.i;
-        const array = this.byte(1) === OPEN_ARRAY;
-        this.advance(array ? 2 : 1);
+        const start = this.cursor.i;
+        const array = this.cursor.unit(1) === OPEN_ARRAY;
+        this.cursor.advance(array ? 2 : 1);
         const steps = this.keys();
         const lengths = opened(root, steps, array, this.trail);
-        this.line();
+        this.cursor.line();
         // A bracket is the whole table's, and a key the table it names. A byte past the header is
         // in the table of its whole path, which the trail holds.
         if (this.#at >= (steps[0]?.start ?? start)) {
@@ -325,10 +276,10 @@ class Scan {
             this.trail.truncate(table + through(steps, this.#at));
             return;
         }
-        if (this.byte() === EQUALS) {
-            this.advance(1);
-            this.spaces();
-            if (startsValue(this.byte())) {
+        if (this.cursor.unit() === EQUALS) {
+            this.cursor.advance(1);
+            this.cursor.spaces();
+            if (startsValue(this.cursor.unit())) {
                 this.value();
             }
         }
@@ -336,32 +287,9 @@ class Scan {
         // line end with it, and so is the end of a text whose last line has none: a value that
         // ends leaves the trail its setting's path. Where the value held the byte asked about,
         // that byte is behind the cursor, and the trail stays.
-        if (this.line() && this.#at >= this.i) {
+        if (this.cursor.line() && this.#at >= this.cursor.i) {
             this.trail.truncate(table);
         }
-    }
-
-    byte(ahead = 0): number | undefined {
-        return this.#bytes[this.i + ahead];
-    }
-
-    advance(by: number): void {
-        this.i = Math.min(this.i + by, this.#bytes.length);
-    }
-
-    /**
-     * How many bytes from the cursor on `holds` holds for, up to the first it does not: a run read
-     * by counting, which ends at the end of the text.
-     */
-    run(holds: (byte: number) => boolean): number {
-        let count = 0;
-        for (const byte of this.#bytes.subarray(this.i)) {
-            if (!holds(byte)) {
-                break;
-            }
-            count += 1;
-        }
-        return count;
     }
 
     /**
@@ -369,167 +297,25 @@ class Scan {
      * the end of the text, where a byte past it is taken to be.
      */
     passed(): boolean {
-        return this.#at < this.i || this.i >= this.#bytes.length;
-    }
-
-    /** Past the spaces and tabs at the cursor. */
-    spaces(): void {
-        this.advance(this.run(space));
+        return this.#at < this.cursor.i || this.cursor.i >= this.cursor.length;
     }
 
     /**
-     * Past the white space, the line ends and the comments at the cursor: up to a byte that is
-     * none of them, where the cursor stays and the loop ends.
+     * Past the white space, the line ends and the comments at the cursor, a comment however it is
+     * written and a `\r` with no `\n` after it among them.
      */
     blank(): void {
-        let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            const byte = this.byte();
-            if (byte === SPACE || byte === TAB || byte === RETURN || byte === NEWLINE) {
-                this.advance(1);
-            } else if (byte === HASH) {
-                this.advance(this.run(inLine));
-            }
-        }
-    }
-
-    /** Past the rest of the line, its line end among it. Whether there was one. */
-    line(): boolean {
-        this.advance(this.run(inLine));
-        const ends = this.byte() === NEWLINE;
-        this.advance(1);
-        return ends;
-    }
-
-    /** Past a word: up to a byte that ends one. */
-    word(): void {
-        this.advance(this.run((byte) => !TOKEN_ENDS.has(byte)));
+        this.cursor.blank(LENIENT);
     }
 
     /**
-     * Past the string at the cursor, which `quote`, a `"` or a `'`, opens, as a TOML reader's lexer reads one: to
-     * its closing quotes, or, where nothing closes it, up to its line end, or to the end of the text
-     * for one of several lines. A `\` in a basic string escapes a `\` or a `"` after it. Answers
-     * where what is between the quotes starts and ends.
-     */
-    string(quote: number): [number, number] {
-        const triple = this.byte(1) === quote && this.byte(2) === quote;
-        const opens = triple ? 3 : 1;
-        this.advance(opens);
-        const start = this.i;
-        let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            const byte = this.byte();
-            if (byte === NEWLINE && !triple) {
-                break;
-            }
-            if (byte === BACKSLASH) {
-                this.escape();
-            } else if (
-                byte === quote &&
-                (!triple || (this.byte(1) === quote && this.byte(2) === quote))
-            ) {
-                return [start, this.closed(quote, triple, opens)];
-            } else {
-                // At the end of the text the cursor stays where it is.
-                this.advance(1);
-            }
-        }
-        return [start, this.i];
-    }
-
-    /**
-     * Past the `\` at the cursor and a `\` or a `"` after it: in a basic string an escape, and in a
-     * literal one neither ends the string, so passing it is the same as reading it.
-     */
-    escape(): void {
-        this.advance(1);
-        if (this.byte() === BACKSLASH || this.byte() === QUOTE) {
-            this.advance(1);
-        }
-    }
-
-    /**
-     * Past the `opens` quotes `quote` at the cursor that close a string, of several lines where
-     * `triple`: where what is between the quotes ends.
-     */
-    closed(quote: number, triple: boolean, opens: number): number {
-        let end = this.i;
-        this.advance(opens);
-        // Up to two quotes more close a string of several lines, its last characters.
-        for (let more = 0; more < 2; more += 1) {
-            if (triple && this.byte() === quote) {
-                this.advance(1);
-                end += 1;
-            }
-        }
-        return end;
-    }
-
-    /**
-     * The keys of a dotted key at the cursor, each with the byte it starts at: bare, or in quotes, a
-     * basic one's escapes read as a reader reads them. None where the cursor is at no key. The
+     * The keys of a dotted key at the cursor, each with the byte it starts at, as far as the text
+     * writes them: none where the cursor is at no key, and those before a dot no key follows. The
      * cursor is left past the spaces after them.
      */
     keys(): Step[] {
-        const steps: Step[] = [];
-        let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            this.spaces();
-            const start = this.i;
-            const byte = this.byte();
-            let key: string;
-            if (byte === QUOTE || byte === APOSTROPHE) {
-                const [from, to] = this.string(byte);
-                const written = lossy(this.#bytes.subarray(from, to));
-                key = byte === QUOTE ? unescaped(written) : written;
-            } else if (startsWord(byte)) {
-                this.word();
-                key = lossy(this.#bytes.subarray(start, this.i));
-            } else {
-                break;
-            }
-            steps.push({ key, start });
-            this.spaces();
-            if (this.byte() !== DOT) {
-                break;
-            }
-            this.advance(1);
-        }
-        return steps;
-    }
-
-    /**
-     * Past a value that is no string and no collection, as a reader joins one: words and dots, and
-     * a word after a space, as a date's time is. A byte that starts no value is passed alone: each
-     * of them is ASCII, a byte that ends a word or a quote.
-     */
-    scalar(): void {
-        const start = this.i;
-        let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            const byte = this.byte();
-            if (byte === DOT) {
-                this.advance(1);
-            } else if (startsWord(byte)) {
-                this.word();
-            } else {
-                // A word after spaces is the value's too; any other byte, a space before anything
-                // else among them, ends it.
-                const spaces = this.run(space);
-                if (!startsWord(this.byte(spaces))) {
-                    break;
-                }
-                this.advance(spaces);
-            }
-        }
-        if (this.i === start) {
-            this.advance(1);
-        }
+        const { path, last } = this.cursor.keys(LENIENT);
+        return last === undefined ? path : [...path, last];
     }
 
     /**
@@ -541,11 +327,11 @@ class Scan {
     value(): void {
         const frames: Frame[] = [];
         let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
-            const byte = this.byte();
+        while (from !== this.cursor.i) {
+            from = this.cursor.i;
+            const byte = this.cursor.unit();
             if (byte === OPEN_ARRAY || byte === OPEN_TABLE) {
-                this.advance(1);
+                this.cursor.advance(1);
                 const depth = this.trail.steps.length;
                 frames.push(
                     byte === OPEN_ARRAY
@@ -553,9 +339,9 @@ class Scan {
                         : { array: false, depth },
                 );
             } else if (byte === QUOTE || byte === APOSTROPHE) {
-                this.string(byte);
+                this.cursor.string(byte);
             } else {
-                this.scalar();
+                this.cursor.words();
             }
             // Once what was read holds the byte asked about, the path is the value's, or that of
             // the frame a bracket opened, and reading stops; `next` stops where what follows a
@@ -577,8 +363,8 @@ class Scan {
      */
     next(frames: Frame[]): boolean {
         let from: number | undefined;
-        while (from !== this.i) {
-            from = this.i;
+        while (from !== this.cursor.i) {
+            from = this.cursor.i;
             const frame = frames.at(-1);
             if (frame === undefined) {
                 break;
@@ -588,20 +374,20 @@ class Scan {
             if (this.passed()) {
                 break;
             }
-            const byte = this.byte();
+            const byte = this.cursor.unit();
             if (byte === (frame.array ? CLOSE_ARRAY : CLOSE_TABLE)) {
-                this.advance(1);
+                this.cursor.advance(1);
                 // The bracket that closes a frame is the frame's own.
                 if (this.passed()) {
                     break;
                 }
                 frames.pop();
             } else if (byte === COMMA) {
-                this.advance(1);
+                this.cursor.advance(1);
             } else if (frame.array) {
                 // Each value is the array's next item, with a comma before it or none, as the
                 // author counts them, and starts here.
-                this.trail.push(String(frame.items), this.i);
+                this.trail.push(String(frame.items), this.cursor.i);
                 frame.items += 1;
                 return true;
             } else if (this.entry()) {
@@ -626,20 +412,20 @@ class Scan {
             this.trail.truncate(depth + through(steps, this.#at));
             return true;
         }
-        if (steps.length === 0 && this.byte() !== EQUALS) {
+        if (steps.length === 0 && this.cursor.unit() !== EQUALS) {
             // What no reader takes as a key is the table's: an ASCII byte, as a key starts at any
             // other.
-            this.advance(1);
+            this.cursor.advance(1);
             return false;
         }
-        if (this.byte() === EQUALS) {
-            this.advance(1);
-            this.spaces();
+        if (this.cursor.unit() === EQUALS) {
+            this.cursor.advance(1);
+            this.cursor.spaces();
             if (this.passed()) {
                 return true;
             }
         }
-        return startsValue(this.byte());
+        return startsValue(this.cursor.unit());
     }
 }
 
@@ -663,46 +449,4 @@ export function tomlPlace(text: string, sought: readonly string[]): number {
     const scan = new Scan(text, Number.POSITIVE_INFINITY, sought);
     scan.read();
     return scan.trail.at;
-}
-
-/** The escapes of a basic string that stand for one character, and what each stands for. */
-const ESCAPES = {
-    b: '\b',
-    e: '\u001b',
-    f: '\f',
-    n: '\n',
-    r: '\r',
-    t: '\t',
-    '\\': '\\',
-    '"': '"',
-} as const;
-
-/**
- * An escape of a basic string: one of `ESCAPES`, or a code, `\x`, `\u` or `\U` and as many of its
- * two, four or eight hexadecimal digits as are there.
- */
-const ESCAPE = /\\(?:([befnrt"\\])|(x[0-9A-Fa-f]{0,2}|u[0-9A-Fa-f]{0,4}|U[0-9A-Fa-f]{0,8}))/gu;
-
-/**
- * A basic string's text, its escapes read as a TOML reader reads them: a `\` before what escapes
- * nothing is kept, with what follows it read as itself, and a code too short or of no character is
- * U+FFFD.
- */
-export function unescaped(written: string): string {
-    return written.replace(ESCAPE, (_escape: string, single?: string, code?: string) =>
-        single === undefined ? coded(String(code)) : ESCAPES[single as keyof typeof ESCAPES],
-    );
-}
-
-/** How many hex digits each letter of a code takes. */
-const DIGITS = { x: 2, u: 4, U: 8 };
-
-/** The character of a code, its letter then its digits: U+FFFD where it is short or none's. */
-function coded(code: string): string {
-    const digits = code.slice(1);
-    const needs = DIGITS[code.charAt(0) as keyof typeof DIGITS];
-    const value = Number.parseInt(digits, 16);
-    const isCharacter =
-        digits.length === needs && value <= 0x10ffff && (value < 0xd800 || value > 0xdfff);
-    return isCharacter ? String.fromCodePoint(value) : '\uFFFD';
 }

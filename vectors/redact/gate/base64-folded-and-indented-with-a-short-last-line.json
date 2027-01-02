@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/base64-folded-and-indented-with-a-short-last-line",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  aHVudGVyMmh1bnRl\n  cjI="
+  },
+  "expect": {
+    "ok": true
+  }
+}

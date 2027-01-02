@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::{Future, ready};
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use lunarlight_mcp::typed::{About, Gives, Input, McpError, ToolError};
 use lunarlight_mcp::{Ask, Limits, Outcome, Server, ToolResult};
@@ -15,11 +17,40 @@ use serde::de::DeserializeOwned;
 use crate::caller::Caller;
 use crate::note::{Note, named};
 
-/// What a tool gives, once it is done.
-type Given = Boxed<'static, Result<ToolResult, ToolError>>;
-
 /// What calls a tool.
-type Erased = Box<dyn Fn(&str, Limits, Caller) -> Given + Send + Sync>;
+type Erased = Box<dyn Fn(&str, Limits, Caller) -> Calling + Send + Sync>;
+
+/// What a tool is doing as it is called: a future that can be sent, of what
+/// it gives, which the server waits for.
+///
+/// A tool is the application's own code and no port of the outside world,
+/// with a `Dyn…` twin and forwards, so its future is a type of its own.
+pub struct Calling(Boxed<'static, Result<ToolResult, ToolError>>);
+
+impl Calling {
+    /// The calling `future` does.
+    #[must_use]
+    pub fn new(
+        future: impl Future<Output = Result<ToolResult, ToolError>> + Send + 'static,
+    ) -> Self {
+        Self(Box::pin(future))
+    }
+}
+
+impl Future for Calling {
+    type Output = Result<ToolResult, ToolError>;
+
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.as_mut().poll(context)
+    }
+}
+
+/// A future shows nothing of what it does.
+impl fmt::Debug for Calling {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Calling").finish_non_exhaustive()
+    }
+}
 
 /// A tool of a program.
 ///
@@ -35,17 +66,12 @@ pub trait Call<Args>: Send + Sync + 'static {
 
     /// The tool as it runs with `arguments`, a JSON object that met its
     /// schema, read within `limits`, for `caller`.
-    fn call(
-        &self,
-        arguments: &str,
-        limits: Limits,
-        caller: Caller,
-    ) -> Boxed<'static, Result<ToolResult, ToolError>>;
+    fn call(&self, arguments: &str, limits: Limits, caller: Caller) -> Calling;
 }
 
 /// What `run` gives, once it is done.
-fn given(run: impl Future<Output: Gives> + Send + 'static) -> Given {
-    Box::pin(async move { run.await.given() })
+fn given(run: impl Future<Output: Gives> + Send + 'static) -> Calling {
+    Calling::new(async move { run.await.given() })
 }
 
 impl<F, Fut> Call<()> for F
@@ -61,7 +87,7 @@ where
         <Fut::Output as Gives>::promises()
     }
 
-    fn call(&self, _: &str, _: Limits, _: Caller) -> Given {
+    fn call(&self, _: &str, _: Limits, _: Caller) -> Calling {
         given(self())
     }
 }
@@ -79,7 +105,7 @@ where
         <Fut::Output as Gives>::promises()
     }
 
-    fn call(&self, _: &str, _: Limits, caller: Caller) -> Given {
+    fn call(&self, _: &str, _: Limits, caller: Caller) -> Calling {
         given(self(caller))
     }
 }
@@ -98,10 +124,10 @@ where
         <Fut::Output as Gives>::promises()
     }
 
-    fn call(&self, arguments: &str, limits: Limits, _: Caller) -> Given {
+    fn call(&self, arguments: &str, limits: Limits, _: Caller) -> Calling {
         match Input::read(arguments, limits.json()) {
             Ok(input) => given(self(input)),
-            Err(error) => Box::pin(ready(Err(error))),
+            Err(error) => Calling::new(ready(Err(error))),
         }
     }
 }
@@ -120,10 +146,10 @@ where
         <Fut::Output as Gives>::promises()
     }
 
-    fn call(&self, arguments: &str, limits: Limits, caller: Caller) -> Given {
+    fn call(&self, arguments: &str, limits: Limits, caller: Caller) -> Calling {
         match Input::read(arguments, limits.json()) {
             Ok(input) => given(self(input, caller)),
-            Err(error) => Box::pin(ready(Err(error))),
+            Err(error) => Calling::new(ready(Err(error))),
         }
     }
 }
@@ -261,7 +287,7 @@ impl Tools {
 
 /// What `caller` is answered of `what`, a tool that gives `given`. A failure
 /// whose words are not the client's is noted.
-async fn told(given: Given, what: String, caller: Caller) -> Outcome {
+async fn told(given: Calling, what: String, caller: Caller) -> Outcome {
     let error = match given.await {
         Ok(result) => return Outcome::Tool(result),
         Err(error) => error,

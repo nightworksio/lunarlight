@@ -45,13 +45,15 @@
 //!   `h`, `d`, `w` and `ms` in that order where two are equally near.
 //! - `duration/write/…`: `input` is `{ "milliseconds" }`. `expect` is
 //!   `{ "ok": { "written": <text> } }`, the length in the largest unit that
-//!   holds it whole, `0s` for none.
+//!   holds it whole, `0s` for none, or `{ "ok": null }` for more than
+//!   2⁵³ − 1 milliseconds, which no language writes.
 //! - `duration/decimal/…`: `input` is `{ "text", "unit" }`, a number as
 //!   JSON writes one, zeros before its digits allowed, and the symbol of
 //!   the unit it counts. `expect` is `{ "ok": <nanoseconds> }`, the length
 //!   it counts read exactly, a part of a nanosecond a whole one, as a
-//!   decimal text, or `{ "ok": null }` for a text that is no such number,
-//!   one below nothing, or one past 2⁶⁴ seconds less a nanosecond.
+//!   decimal text, or `{ "ok": null }` for a text of more than 128 bytes,
+//!   one that is no such number, one below nothing, or one past 2⁶⁴
+//!   seconds less a nanosecond.
 //! - `rate/read/…`: `input` is `{ "text" }`, a count, a slash and a unit.
 //!   `expect` is `{ "ok": { "count", "per", "written" } }`, the count, the
 //!   unit's symbol and the rate as it is written, or `{ "error": <kind> }`:
@@ -90,10 +92,7 @@ mod runner {
 
     fn written(input: Json) -> Json {
         let input: Written = serde_json::from_value(input).unwrap();
-        let system = System::ALL
-            .into_iter()
-            .find(|system| system.name() == input.system)
-            .unwrap();
+        let system = System::named(&input.system).unwrap();
         let places = input
             .places
             .map_or(Places::ONE, |places| Places::new(places).unwrap());
@@ -102,12 +101,9 @@ mod runner {
 
     fn read_back(input: Json) -> Json {
         let input: Read = serde_json::from_value(input).unwrap();
-        let bare = input.bare.map_or(Bare::Refused, |bare| {
-            Bare::ALL
-                .into_iter()
-                .find(|one| one.name() == bare)
-                .unwrap()
-        });
+        let bare = input
+            .bare
+            .map_or(Bare::Refused, |bare| Bare::named(&bare).unwrap());
         match read(&input.text, bare) {
             Ok(bytes) => json!({ "ok": { "bytes": bytes.to_string() } }),
             Err(Error::Unit { meant: Some(meant) }) => json!({ "error": "unit", "meant": meant }),
@@ -154,7 +150,9 @@ mod runner {
 
     fn length_written(input: Json) -> Json {
         let Length { milliseconds } = serde_json::from_value(input).unwrap();
-        json!({ "ok": { "written": time::write(Duration::from_millis(milliseconds)) } })
+        // A length past the most is written by no language: `null`.
+        let written = time::write(Duration::from_millis(milliseconds));
+        json!({ "ok": written.map(|written| json!({ "written": written })) })
     }
 
     #[derive(Deserialize)]
@@ -175,8 +173,8 @@ mod runner {
         let Text { text } = serde_json::from_value(input).unwrap();
         match Rate::read(&text) {
             Ok(rate) => json!({ "ok": {
-                "count": rate.count.get(),
-                "per": rate.per.name(),
+                "count": rate.count().get(),
+                "per": rate.per().name(),
                 "written": rate.to_string(),
             } }),
             Err(error) => refused(error),

@@ -6,9 +6,9 @@
     "purpose": "token",
     "bound": "aW5zdGFsbGF0aW9uOjQy",
     "plain": "YSB0b2tlbiB0aGF0IHdhcyBtaW50ZWQ=",
-    "nonce": "000102030405060708090a0b"
+    "drawn": "101112131415161718191a1b1c1d1e1f000102030405060708090a0b"
   },
   "expect": {
-    "ok": "AAECAwQFBgcICQoLRbd15FWM5YixT/gLMpPQF4y7Svov2On37iyfjg7Ogu4rC7hQWY8b"
+    "ok": "EBESExQVFhcYGRobHB0eHwABAgMEBQYHCAkKC2DSxfHhDJGSGrOs+SdMNIT6OwthA7QOcECbNOXPc38ev3OkrSpFvw=="
   }
 }

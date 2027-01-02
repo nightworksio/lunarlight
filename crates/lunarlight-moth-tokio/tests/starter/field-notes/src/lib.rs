@@ -1,67 +1,64 @@
-//! Notes kept in a database and served as JSON: the application, which
-//! `main` hands to its host and the tests run with no server.
+//! Notes kept in a key-value store and served as JSON: the application,
+//! which every host hands a store of its own, and which the tests run over
+//! one in memory, with no server.
+//!
+//! It is the same file on every host. What a host gives it, and how the
+//! host serves it, is `host`'s.
 
 use std::error::Error;
-use std::time::Duration;
+use std::sync::Arc;
 
 use http::StatusCode;
 use http::request::Parts;
-use lunarlight_clock::SystemClock;
+use lunarlight_contract::Operation;
 use lunarlight_moth::{Answer, Answered, App, Group, Holds, Json, Part, before_fn};
-use lunarlight_moth_contract::{AppContract, Operation, Typed, Types, Valid};
-use lunarlight_moth_sql::AppSql;
-use lunarlight_moth_tokio::{Store, TokioTimer};
-use lunarlight_sql::{Columns, Database, Migrations, Migrator, Named, SqlError};
-use lunarlight_store::{Leases, SqlKv};
+use lunarlight_moth_contract::{AppContract, Valid};
+use lunarlight_store::{DynKv, Kv, Pair};
+use lunarlight_typed::{Typed, Types};
 use serde::{Deserialize, Serialize};
 
-/// What the migrations' history is kept under, and the contract's title.
+/// The store this host gives the application, and how it serves it.
+pub mod host;
+
+/// The contract's title.
 const NAME: &str = "field-notes";
 
-/// What this copy of the program holds the migrations' lease as: each copy
-/// that runs beside it is given a name of its own.
-const HOLDER: &str = "field-notes-1";
+/// The first part of the key each note is kept under; its number is the
+/// second.
+const NOTES: &str = "notes";
 
-/// Every note, the oldest first.
-const LIST: &str = "SELECT id, text FROM notes ORDER BY id";
+/// The key the number of the last note is kept under.
+const COUNT: &str = "count";
 
-/// Keeps a note, and answers the row it is kept as.
-const ADD: &str = "INSERT INTO notes (text) VALUES ($1) RETURNING id, text";
+/// How often a note asks for its number again where another note took it
+/// first.
+const TRIES: usize = 8;
 
-/// How long one copy of the program holds the lease its migrations run
-/// under before another may take it.
-const LEASE: Duration = Duration::from_secs(300);
+/// The answer where the store failed: the server's fault, and the client
+/// is told nothing more of it.
+const FAILED: StatusCode = StatusCode::INTERNAL_SERVER_ERROR;
 
-/// The database every handler asks, over the one the host opened.
-pub type Db = Database<Store>;
+/// The store every handler asks, whichever one the host gave.
+pub type Store = Arc<dyn DynKv + Send>;
 
-/// What the handlers use: the database.
+/// What the handlers use: the store.
 pub struct Context {
-    database: Db,
+    notes: Store,
 }
 
-impl Holds<Db> for Context {
-    fn part(&self) -> Db {
-        self.database.clone()
+impl Holds<Store> for Context {
+    fn part(&self) -> Store {
+        Arc::clone(&self.notes)
     }
 }
 
-/// A note, as its row holds it and as a client reads it.
+/// A note, as a client reads it.
 #[derive(Serialize)]
 pub struct Note {
-    /// The number the database gave it.
-    pub id: i64,
+    /// The number the store counted it as.
+    pub id: u64,
     /// What it says.
     pub text: String,
-}
-
-impl Named for Note {
-    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
-        Ok(Self {
-            id: columns.get("id")?,
-            text: columns.get("text")?,
-        })
-    }
 }
 
 impl Typed for Note {
@@ -111,61 +108,84 @@ async fn health() -> &'static str {
     "ok"
 }
 
-/// Every note, read from the database into a [`Note`] each.
-async fn list(Part(database): Part<Db>) -> Result<Json<Notes>, StatusCode> {
-    let notes = database
-        .rows_named(LIST, ())
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+/// The note a pair of the store holds: its number from its key, and its
+/// text from its value. A pair that is not one is no note this application
+/// wrote.
+fn note(pair: Pair) -> Option<Note> {
+    let [_, id] = <[String; 2]>::try_from(pair.key).ok()?;
+    let id = id.parse().ok()?;
+    let text = String::from_utf8(pair.value).ok()?;
+    Some(Note { id, text })
+}
+
+/// Every note, read from the store into a [`Note`] each, the oldest
+/// first: a store lists its keys in an order of its own.
+async fn list(Part(notes): Part<Store>) -> Result<Json<Notes>, StatusCode> {
+    let pairs = notes.list(&[NOTES.to_owned()]).await.map_err(|_| FAILED)?;
+    let read: Option<Vec<Note>> = pairs.into_iter().map(note).collect();
+    let mut notes = read.ok_or(FAILED)?;
+    notes.sort_by_key(|note| note.id);
     Ok(Json(Notes { notes }))
 }
 
-/// Keeps the note a client sent, once its body held to [`NewNote`]'s
-/// schema: one that does not is answered `422` and reaches no statement.
+/// The number a count holds, which this application wrote as text.
+fn counted(value: &[u8]) -> Result<u64, StatusCode> {
+    let text = std::str::from_utf8(value).ok();
+    let number = text.and_then(|text| text.parse().ok());
+    number.ok_or(FAILED)
+}
+
+/// The number of the next note, one past the last the store counted. Of
+/// two notes that ask at once, the store gives it to one, and the other
+/// asks again.
+async fn numbered(notes: &Store) -> Result<u64, StatusCode> {
+    let count = [COUNT.to_owned()];
+    for _ in 0..TRIES {
+        let read = notes.get(&count).await.map_err(|_| FAILED)?;
+        let (last, expected) = match read {
+            Some(stamped) => (counted(&stamped.value)?, Some(stamped.versionstamp)),
+            None => (0, None),
+        };
+        let next = last.checked_add(1).ok_or(FAILED)?;
+        let written = notes.set_if(&count, next.to_string().into_bytes(), expected);
+        if written.await.map_err(|_| FAILED)?.is_some() {
+            return Ok(next);
+        }
+    }
+    Err(StatusCode::SERVICE_UNAVAILABLE)
+}
+
+/// Keeps the note a client sent, under the next number, once its body
+/// held to [`NewNote`]'s schema: one that does not is answered `422` and
+/// reaches no store.
 async fn add(
-    Part(database): Part<Db>,
+    Part(notes): Part<Store>,
     Valid(new): Valid<NewNote>,
 ) -> Result<(StatusCode, Json<Note>), StatusCode> {
-    let note = database
-        .one_named(ADD, (new.text,))
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let id = numbered(&notes).await?;
+    let key = [NOTES.to_owned(), id.to_string()];
+    let kept = notes.set_if(&key, new.text.as_bytes().to_vec(), None);
+    // A number is given once, so nothing is kept under it yet.
+    if kept.await.map_err(|_| FAILED)?.is_none() {
+        return Err(StatusCode::CONFLICT);
+    }
+    let note = Note { id, text: new.text };
     Ok((StatusCode::CREATED, Json(note)))
 }
 
-/// The application over `store`: its migrations, which run as it starts,
-/// its routes, and the contract of those a client calls.
+/// The application over `notes`, the store its host gives it: its routes,
+/// and the contract of those a client calls.
 ///
 /// # Errors
 ///
-/// Where a migration's file is not named for its version, a route cannot
-/// be added, or a route's description is not one a contract takes.
-pub fn app(store: Store) -> Result<App<Context>, Box<dyn Error>> {
-    let migrations = Migrations::from_files(
-        NAME,
-        [(
-            "0001_notes.sql",
-            include_str!("../migrations/0001_notes.sql"),
-        )],
-    )?;
-    let kv = SqlKv::new(store.clone(), "leases");
-    let leases = Leases::new(
-        kv.clone(),
-        SystemClock,
-        vec!["migrations".to_owned()],
-        LEASE,
-    )?;
-    let migrator = Migrator::new(store.clone(), leases, TokioTimer, HOLDER);
+/// Where a route cannot be added, or a route's description is not one a
+/// contract takes.
+pub fn app(notes: impl Kv + Send + 'static) -> Result<App<Context>, Box<dyn Error>> {
     let context = Context {
-        database: Database::new(store),
+        notes: Arc::new(notes),
     };
     let group = Group::new("/notes").before(before_fn(versioned));
     let app = App::new(context)
-        .before_migrations("leases", move || {
-            let kv = kv.clone();
-            async move { kv.lay_out().await }
-        })
-        .migrate(migrator, migrations)?
         .get("/health", health)?
         .group(group, |notes| notes.get("", list)?.post("", add))?
         .describe(Operation::get("list notes", "/notes").answers::<Notes>(200))?

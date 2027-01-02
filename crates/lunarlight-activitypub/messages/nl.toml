@@ -103,6 +103,11 @@ message = "de handtekening van de levering is niet die van de sleutel"
 state = "reviewed"
 source = "b6926ec3da20166e"
 
+[kind.keyless]
+message = "de handtekening van de levering noemt geen sleutel"
+state = "reviewed"
+source = "16b41d841729a7d2"
+
 [kind.impersonated]
 message = "de activiteit noemt een andere actor dan de eigenaar van de sleutel waarmee ze is ondertekend, of haar id ligt op een andere origin"
 state = "reviewed"
@@ -127,26 +132,6 @@ source = "4057d6dbd472d768"
 message = "de NodeInfo-discovery noemt geen schema dat wordt gelezen"
 state = "reviewed"
 source = "e13a40b7ffade356"
-
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, en dat is 1 byte}}
-* {{{$what}, en dat is {$most} bytes}}
-"""
-state = "reviewed"
-source = "2286c2f69dd5f2b4"
-
-[part.status]
-message = "{$what} ({$status :integer useGrouping=never})"
-state = "reviewed"
-source = "75a70cf555337a5e"
-
-[part.signature]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
 
 [signature.crypto]
 message = "de implementatie heeft de sleutel geweigerd"

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use lunarlight_promql::{Labels, Metadata, Sample, Samples, SamplesError, Selection, Series};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
 use crate::when::When;
@@ -14,18 +14,18 @@ use crate::when::When;
 ///
 /// It keeps to the bounds of a [`Selection`] as the port has a store do, or
 /// passes over them where the test says so. It can be told to fail, to answer
-/// late on a [`FakeTimer`], or never to answer, and it keeps every selection
+/// late on a [`StoppedTimer`], or never to answer, and it keeps every selection
 /// it was asked for.
 ///
 /// ```
 /// use lunarlight_promql::{Engine, Labels, Limits, Query, Sample, Series, Value};
-/// use lunarlight_testkit::{FakeClock, FakeSamples, answered};
+/// use lunarlight_testkit::{FakeSamples, StoppedClock, answered};
 ///
 /// let up = Series {
 ///     labels: Labels::new([("__name__", "up"), ("job", "api")]),
 ///     samples: vec![Sample { at: 0, value: 1.0 }],
 /// };
-/// let engine = Engine::new(FakeSamples::default().with(up), FakeClock::default());
+/// let engine = Engine::new(FakeSamples::default().with(up), StoppedClock::default());
 /// let query = Query::parse("up", Limits::new()).unwrap();
 /// let answer = answered(engine.instant(&query, 0)).unwrap().unwrap();
 /// assert!(matches!(answer.value, Value::Vector(vector) if vector.len() == 1));
@@ -71,7 +71,7 @@ impl FakeSamples {
 
     /// The store, whose every answer comes once `timer` has waited `after`.
     #[must_use]
-    pub fn late(self, after: Duration, timer: &FakeTimer) -> Self {
+    pub fn late(self, after: Duration, timer: &StoppedTimer) -> Self {
         self.0.lock().when = Some(When::After(after, timer.clone()));
         self
     }
@@ -205,7 +205,8 @@ mod tests {
 
     use super::*;
     use crate::testing::finished;
-    use crate::{FakeClock, answered, poll_once};
+    use crate::{StoppedClock, answered};
+    use lunarlight_port::poll_once;
 
     fn up(job: &str) -> Labels {
         Labels::new([("__name__", "up"), ("job", job)])
@@ -226,7 +227,7 @@ mod tests {
     /// What an engine within `limits` asks its store for `query`, over the
     /// three milliseconds up to the fifth.
     fn selection(query: &str, limits: Limits) -> Selection {
-        let engine = Engine::new(FakeSamples::default(), FakeClock::default())
+        let engine = Engine::new(FakeSamples::default(), StoppedClock::default())
             .limits(limits)
             .lookback(Duration::from_millis(3));
         let query = Query::parse(query, limits).unwrap();
@@ -296,8 +297,8 @@ mod tests {
 
     #[test]
     fn it_answers_late_or_never() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let after = Duration::from_secs(5);
         let store = FakeSamples::default()
             .with(series("a", &[5]))
@@ -321,12 +322,7 @@ mod tests {
 
     #[test]
     fn it_tells_what_it_knows_of_a_metric() {
-        let told = |metric: &str, help: &str| Metadata {
-            metric: metric.to_owned(),
-            metric_type: MetricType::Gauge,
-            help: help.to_owned(),
-            unit: String::new(),
-        };
+        let told = |metric: &str, help: &str| Metadata::new(metric, MetricType::Gauge).help(help);
         let known = [told("b", "1"), told("a", "2"), told("b", "3")];
         let store = known
             .iter()

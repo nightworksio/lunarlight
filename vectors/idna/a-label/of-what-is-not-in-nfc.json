@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "a-label/of-what-is-not-in-nfc",
+  "input": {
+    "label": "xn--u-ccb"
+  },
+  "expect": {
+    "ok": null
+  }
+}

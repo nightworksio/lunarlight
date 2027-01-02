@@ -1,6 +1,6 @@
 use super::*;
 
-fn each() -> [RuleError; 4] {
+fn each() -> [RuleError; 5] {
     [
         RuleError::Marker {
             marker: "***".to_owned(),
@@ -10,6 +10,7 @@ fn each() -> [RuleError; 4] {
             reason: "unclosed group".to_owned(),
         },
         RuleError::Known,
+        RuleError::Replacement,
         RuleError::MarkerKey,
     ]
 }
@@ -18,13 +19,13 @@ fn each() -> [RuleError; 4] {
 fn each_error_has_its_kind() {
     assert_eq!(
         each().map(|error| error.kind()),
-        ["marker", "pattern", "known", "marker_key"]
+        ["marker", "pattern", "known", "replacement", "marker_key"]
     );
 }
 
 #[test]
 fn each_error_says_what_was_wrong() {
-    let [marker, pattern, known, marker_key] = each().map(|error| error.to_string());
+    let [marker, pattern, known, replacement, marker_key] = each().map(|error| error.to_string());
     assert!(
         marker.starts_with("\"***\" cannot stand in place of a credential"),
         "{marker}"
@@ -36,6 +37,10 @@ fn each_error_says_what_was_wrong() {
     assert!(
         known.starts_with("the known values are too many"),
         "{known}"
+    );
+    assert!(
+        replacement.starts_with("a text that replaces a known value cannot stand in its place"),
+        "{replacement}"
     );
     assert_eq!(
         marker_key,

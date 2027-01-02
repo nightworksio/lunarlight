@@ -180,7 +180,8 @@ impl<'r> Read<'r> {
                 assert!(directed.on.is_none(), "the fact is there");
                 continue;
             };
-            let (Covers::Lines { first, .. } | Covers::Unclosed { first }) = directed.covers else {
+            let (Covers::Lines { first, .. } | Covers::Unclosed { first, .. }) = directed.covers
+            else {
                 panic!("what covers no line is on no fact");
             };
             assert_eq!(on, first, "the fact starts on the line");

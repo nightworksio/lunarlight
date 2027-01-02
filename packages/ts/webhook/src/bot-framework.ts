@@ -1,14 +1,14 @@
 // Microsoft's Bot Framework: the token it sends with each activity a channel, such as Microsoft
 // Teams, posts to a bot, held to the framework's rules as the Rust crate's `openid::BotFramework`
-// holds it. The token is the bearer token of the delivery's one `Authorization`, issued by the
+// holds it, which are rules of the openid package. The token is the bearer token of the delivery's one `Authorization`, issued by the
 // cloud's issuer for the bot's app id, signed with RS256 alone by a key of the framework's set
 // endorsed for the channel, its times held give or take five minutes
 // (https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication).
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import type { IdTokenCheck } from '@nightworksio/lunarlight-openid';
 
 import type { Received } from './delivery.ts';
-import type { IdTokenCheck } from './id-token.ts';
 import { bearerOf, setOf } from './openid.ts';
 
 /** A cloud of the Bot Framework, by the name every language gives it. */
@@ -130,8 +130,8 @@ export class BotFrameworkEndorsement {
 
     /**
      * Whether `keyId` names a key the set publishes for other channels alone: a token that names
-     * one, as `screenIdToken` reads its `keyId`, is `unknown_key` for the channel, and is not
-     * the sign to fetch the set again.
+     * one, as the openid package's `screenIdToken` reads its `keyId`, is `unknown_key` for the
+     * channel, and is not the sign to fetch the set again.
      */
     passesOver(keyId: string): boolean {
         return this.passedOver.includes(keyId);
@@ -166,9 +166,9 @@ export function endorsement(jwks: unknown, channel: string): BotFrameworkEndorse
 }
 
 /**
- * The check of an ID token the delivery's token is held to: the bearer token of its one
- * `Authorization`, the keys of its set endorsed for its channel, and the rules of its cloud for the
- * bot, a bearer token of RFC 7519 signed with RS256 alone.
+ * The check of an ID token, as the openid package states one, that the delivery's token is held to:
+ * the bearer token of its one `Authorization`, the keys of its set endorsed for its channel, and
+ * the rules of its cloud for the bot, a bearer token of RFC 7519 signed with RS256 alone.
  */
 export function botFrameworkCheck(delivery: BotFrameworkDelivery): IdTokenCheck {
     const cloud = BOT_FRAMEWORK_CLOUDS[cloudOf(delivery.cloud)];

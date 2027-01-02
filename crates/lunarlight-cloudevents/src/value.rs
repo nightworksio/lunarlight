@@ -5,8 +5,9 @@ use std::borrow::Cow;
 use std::fmt;
 
 use jiff::Timestamp;
+use lunarlight_calendar::is_date_time;
 use lunarlight_encoding::{decode_base64, encode_base64};
-use lunarlight_schema::{is_date_time, is_uri, is_uri_reference};
+use lunarlight_http::reference::{is_uri, is_uri_reference};
 
 use crate::{Error, Kind};
 

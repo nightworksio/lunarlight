@@ -7,42 +7,36 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
-use lunarlight_bridge::redact as bridge;
-use serde::Deserialize;
 
-use super::{Fired, Report, Rules, Sighting, invalid, value};
+use super::{Report, Rules, Sighting, invalid, value};
+use crate::failure;
 use crate::secret::Secret;
-use crate::{bridged, failure};
 
 /// Removes credentials, by every rule it was made with at once.
 #[php_class]
 #[php(name = "Lunarlight\\Redact\\Redactor")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Redactor {
-    engine: bridge::Redactor,
+    engine: lunarlight_redact::Redactor,
     marker: String,
 }
 
 impl Redactor {
     /// The redactor `engine`, which writes `marker`: what a `Learned` hands
     /// out.
-    pub(super) const fn of(engine: bridge::Redactor, marker: String) -> Self {
+    pub(super) const fn of(engine: lunarlight_redact::Redactor, marker: String) -> Self {
         Self { engine, marker }
     }
 
-    /// The bridge's redactor, which a trace's texts pass through.
+    /// The crate's redactor, which a trace's texts pass through.
     #[cfg(feature = "trace")]
-    pub(crate) const fn bridge(&self) -> &bridge::Redactor {
+    pub(crate) const fn engine(&self) -> &lunarlight_redact::Redactor {
         &self.engine
     }
 
     /// `text` without what the rules match.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
-    pub(super) fn written(&self, text: &[u8]) -> Result<Vec<u8>, PhpException> {
-        redacted(&self.engine, text, &mut Report::default())
+    pub(super) fn written(&self, text: &[u8]) -> Vec<u8> {
+        redacted(&self.engine, text, &mut Report::__construct())
     }
 }
 
@@ -59,7 +53,7 @@ impl Redactor {
     /// An `InvalidRule` where a rule cannot be made.
     pub fn __construct(rules: Option<&Rules>) -> Result<Self, PhpException> {
         Rules::given(rules, |rules| {
-            let engine = bridge::Redactor::new(rules.rules(), &rules.secrets()).map_err(invalid)?;
+            let engine = rules.redactor().map_err(invalid)?;
             Ok(Self::of(engine, rules.marker().to_owned()))
         })
     }
@@ -77,24 +71,14 @@ impl Redactor {
     }
 
     /// `text` without what the rules match, adding what fired to `report`.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn text(
-        &self,
-        text: BinarySlice<u8>,
-        report: Option<&mut Report>,
-    ) -> Result<Binary<u8>, PhpException> {
-        let mut fired = Report::default();
-        let redacted = redacted(&self.engine, text.into(), &mut fired)?;
+    pub fn text(&self, text: BinarySlice<u8>, report: Option<&mut Report>) -> Binary<u8> {
+        let mut fired = Report::__construct();
+        let redacted = redacted(&self.engine, text.into(), &mut fired);
         if let Some(report) = report {
-            for (rule, count) in fired.0 {
-                *report.0.entry(rule).or_default() += count;
-            }
+            report.0.add_all(&fired.0);
         }
-        Ok(Binary::from(redacted))
+        Binary::from(redacted)
     }
 
     /// What `text` takes out of `text`: the text each marker it writes
@@ -108,17 +92,14 @@ impl Redactor {
     /// The engine reads text, so bytes that are no part of a character are
     /// read as U+FFFD, and a value that holds one is written with it.
     ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn taken(&self, text: BinarySlice<u8>) -> Result<Vec<Secret>, PhpException> {
+    pub fn taken(&self, text: BinarySlice<u8>) -> Vec<Secret> {
         let text: &[u8] = text.into();
-        let taken: Vec<String> = bridged::typed(self.engine.taken(&String::from_utf8_lossy(text)))?;
-        Ok(taken
+        let taken = self.engine.taken(&String::from_utf8_lossy(text));
+        taken
             .iter()
-            .map(|value| Secret::made(value.as_bytes(), None))
-            .collect())
+            .map(|value| Secret::made(value.expose().as_bytes(), None))
+            .collect()
     }
 
     /// Every secret the rules find in `text`, in the order they stand: what
@@ -126,14 +107,11 @@ impl Redactor {
     ///
     /// The engine reads text, so bytes that are no part of a character are
     /// read as U+FFFD, and a place after them counts its three bytes.
-    ///
-    /// # Errors
-    ///
-    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn scan(&self, text: BinarySlice<u8>) -> Result<Vec<Sighting>, PhpException> {
+    pub fn scan(&self, text: BinarySlice<u8>) -> Vec<Sighting> {
         let text: &[u8] = text.into();
-        bridged::typed(self.engine.scan(&String::from_utf8_lossy(text)))
+        let found = self.engine.scan(&String::from_utf8_lossy(text));
+        found.iter().map(Sighting::of).collect()
     }
 
     /// `value` without whatever is under one of the keys, at any depth, and
@@ -146,15 +124,21 @@ impl Redactor {
     /// own functions.
     #[php(sensitive(value))]
     pub fn value(&self, value: &Zval, report: Option<&mut Report>) -> Result<Zval, PhpException> {
-        let mut fired = Report::default();
+        let mut fired = Report::__construct();
         let redacted =
             value::Walk::new(&self.engine, &self.marker, &mut fired).redacted(value, 0)?;
         if let Some(report) = report {
-            for (rule, count) in fired.0 {
-                *report.0.entry(rule).or_default() += count;
-            }
+            report.0.add_all(&fired.0);
         }
         Ok(redacted)
+    }
+
+    /// The name of each known value this looks for nowhere, as it is shorter
+    /// than `Rules::withShortestKnown()` says: null for one without a name,
+    /// and never a value. Each is shown wherever it is written, so a caller
+    /// that finds any here warns of it, or refuses to go on.
+    pub fn left_out(&self) -> Vec<Option<String>> {
+        self.engine.left_out().to_vec()
     }
 
     /// A stream that answers as `text` does, for text that arrives in pieces,
@@ -166,34 +150,29 @@ impl Redactor {
     ///
     /// A `ValueError` for a longest line below zero, as PHP refuses an
     /// argument out of its range.
-    #[php(defaults(longest_line = 65536))]
-    pub fn stream(&self, longest_line: i64) -> Result<Stream, PhpException> {
-        let longest = usize::try_from(longest_line).map_err(|_| {
+    #[php(defaults(longestLine = 65536))]
+    pub fn stream(&self, longestLine: i64) -> Result<Stream, PhpException> {
+        let longest = usize::try_from(longestLine).map_err(|_| {
             failure::value_error(format!(
-                "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
+                "a stream reads lines of 0 bytes or more whole, and {longestLine} is fewer"
             ))
         })?;
-        let report = ZendClassObject::new(Report::default()).into_zval(false)?;
+        let report = ZendClassObject::new(Report::__construct()).into_zval(false)?;
         Ok(Stream {
-            engine: self.engine.stream(Some(longest)),
+            engine: self.engine.stream().longest_line(longest),
             report,
         })
     }
 }
 
-/// What the bridge answers of a text, `{ "text", "report" }`.
-#[derive(Deserialize)]
-struct Texted {
-    /// What is left of the text.
-    text: String,
-    /// What fired.
-    report: Fired,
-}
-
-/// What the bridge answers of a text: what is left of it, and what fired.
-pub(super) fn text(engine: &bridge::Redactor, text: &str) -> Result<(String, Fired), PhpException> {
-    let Texted { text, report } = bridged::typed(engine.text(text))?;
-    Ok((text, report))
+/// What is left of `text` once the rules have read it, and what fired.
+pub(super) fn text(
+    engine: &lunarlight_redact::Redactor,
+    text: &str,
+) -> (String, lunarlight_redact::Report) {
+    let mut fired = lunarlight_redact::Report::default();
+    let left = engine.text_reported(text, &mut fired).into_owned();
+    (left, fired)
 }
 
 /// `text` as the crate's `Redactor::text` answers it.
@@ -203,26 +182,22 @@ pub(super) fn text(engine: &bridge::Redactor, text: &str) -> Result<(String, Fir
 /// bytes, which a stream answers exactly as the text would be: it reads
 /// them as one line, however long, as a stream reads each line of up to
 /// the longest it is given whole.
-///
-/// # Errors
-///
-/// None in practice: the bridge answers JSON of the shape it writes.
 pub(super) fn redacted(
-    engine: &bridge::Redactor,
+    engine: &lunarlight_redact::Redactor,
     text: &[u8],
     report: &mut Report,
-) -> Result<Vec<u8>, PhpException> {
+) -> Vec<u8> {
     let (redacted, fired) = if let Ok(text) = std::str::from_utf8(text) {
-        let (left, fired) = self::text(engine, text)?;
+        let (left, fired) = self::text(engine, text);
         (left.into_bytes(), fired)
     } else {
-        let mut stream = engine.stream(Some(text.len()));
+        let mut stream = engine.stream().longest_line(text.len());
         let mut out = stream.push(text);
         out.extend(stream.finish());
-        (out, bridged::typed(stream.report())?)
+        (out, stream.report().clone())
     };
-    report.add(&fired);
-    Ok(redacted)
+    report.0.add_all(&fired);
+    redacted
 }
 
 /// Redacts text that arrives in pieces.
@@ -230,7 +205,7 @@ pub(super) fn redacted(
 #[php(name = "Lunarlight\\Redact\\Stream")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Stream {
-    engine: bridge::Stream,
+    engine: lunarlight_redact::Stream,
     /// The `Report` it keeps up to date, the same object for its life.
     report: Zval,
 }
@@ -287,9 +262,7 @@ impl Stream {
             .report
             .try_extract::<ClassRefMut<Report>>()
             .map_err(PhpException::from)?;
-        let fired: Fired = bridged::typed(self.engine.report())?;
-        report.0.clear();
-        report.add(&fired);
+        report.0.clone_from(self.engine.report());
         Ok(())
     }
 }

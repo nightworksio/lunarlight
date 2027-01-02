@@ -59,8 +59,37 @@ message = "a map's key is written twice"
 note = "An item is one value of CBOR, and the bytes hold one alone."
 message = "something follows the item"
 
-[at]
-note = "What is one of the messages above, and the byte where in what was read it is, counted from 0."
-message = "{$what}, at byte {$at :integer useGrouping=never}"
+# The same, with the limit that was passed.
+
+[part.bytes]
+note = "What is one of the messages above. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
+* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
+"""
 arguments.what = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.levels]
+note = "What is one of the messages above. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} level}}
+* {{{$what}, which is {$most :integer useGrouping=never} levels}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.items]
+note = "What is one of the messages above. The number is the most that is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, which is {$most :integer useGrouping=never} item}}
+* {{{$what}, which is {$most :integer useGrouping=never} items}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }

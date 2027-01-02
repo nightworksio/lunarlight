@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/maximum/maximum-validation",
+  "input": {
+    "description": "maximum validation",
+    "schema": "{\"maximum\": 3.0}",
+    "tests": [
+      {
+        "description": "below the maximum is valid",
+        "data": "2.6"
+      },
+      {
+        "description": "boundary point is valid",
+        "data": "3.0"
+      },
+      {
+        "description": "above the maximum is invalid",
+        "data": "3.5"
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "\"x\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      true
+    ]
+  }
+}

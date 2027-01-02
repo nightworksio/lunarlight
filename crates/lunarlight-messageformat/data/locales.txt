@@ -75,3 +75,384 @@ percent;de-ch de-li es-ar es-bo es-br es-bz es-cl es-co es-cr es-cu es-do es-ec 
 percent;fa ks lrc mzn ps ur;0٪
 percent;ku tr;%0
 percent;oc;0 %
+digits;adlm;𞥐𞥑𞥒𞥓𞥔𞥕𞥖𞥗𞥘𞥙
+digits;arab;٠١٢٣٤٥٦٧٨٩
+digits;arabext;۰۱۲۳۴۵۶۷۸۹
+digits;beng;০১২৩৪৫৬৭৮৯
+digits;cakm;𑄶𑄷𑄸𑄹𑄺𑄻𑄼𑄽𑄾𑄿
+digits;deva;०१२३४५६७८९
+digits;gujr;૦૧૨૩૪૫૬૭૮૯
+digits;guru;੦੧੨੩੪੫੬੭੮੯
+digits;hanidec;〇一二三四五六七八九
+digits;khmr;០១២៣៤៥៦៧៨៩
+digits;knda;೦೧೨೩೪೫೬೭೮೯
+digits;laoo;໐໑໒໓໔໕໖໗໘໙
+digits;latn;0123456789
+digits;mlym;൦൧൨൩൪൫൬൭൮൯
+digits;mymr;၀၁၂၃၄၅၆၇၈၉
+digits;nkoo;߀߁߂߃߄߅߆߇߈߉
+digits;olck;᱐᱑᱒᱓᱔᱕᱖᱗᱘᱙
+digits;orya;୦୧୨୩୪୫୬୭୮୯
+digits;tamldec;௦௧௨௩௪௫௬௭௮௯
+digits;telu;౦౧౨౩౪౫౬౭౮౯
+digits;thai;๐๑๒๓๔๕๖๗๘๙
+digits;tibt;༠༡༢༣༤༥༦༧༨༩
+digits;vaii;꘠꘡꘢꘣꘤꘥꘦꘧꘨꘩
+number;ady af ba br bua cs cv de-at en-cz en-ee en-fi en-hu en-lt en-lv en-no en-pt en-se en-sk en-ua en-za es-cr fr-ca gl kbd kea kk kk-cyrl-af kk-cyrl-cn kk-cyrl-ir kk-cyrl-mn ky ky-cyrl-cn ky-cyrl-tr oc prg pt-ao ru sah sk szl tg tg-cyrl-pk tk tt uk uz uz-cyrl-af uz-latn-af;latn;,; ;3,3,1;-;;+;
+number;ar he ur;latn;.;,;3,3,1;‎-;;‎+;
+number;ar-bh ar-dj ar-eg ar-er ar-il ar-iq ar-jo ar-km ar-kw ar-lb ar-mr ar-om ar-ps ar-qa ar-sa ar-sd ar-so ar-ss ar-sy ar-td ar-ye;arab;٫;٬;3,3,1;؜-;;؜+;
+number;ar-dz ar-ly ar-ma ar-tn;latn;,;.;3,3,1;‎-;;‎+;
+number;as bn;beng;.;,;3,2,1;-;;+;
+number;ast az az-latn-iq az-latn-ir az-latn-ru bs ca da de dsb el en-at en-be en-de en-dk en-es en-id en-it en-nl en-pl en-ro en-si es-ar es-bo es-cl es-co es-ec es-py es-uy es-ve fr-lu fr-ma fy hsb id is jv kgp ku ku-latn-am ku-latn-az ku-latn-ge ku-latn-iq ku-latn-ir ku-latn-lb ku-latn-tm lb lij lld lo mk ms-bn ms-id nds nl pms pt qu-bo ro rw sc scn sr su sw-cd tr vi vmw wo yrl;latn;,;.;3,3,1;-;;+;
+number;az-arab az-cyrl az-iq az-ir az-ru es-419 es-br es-bz es-cu es-do es-gt es-hn es-jp es-mx es-ni es-pa es-pe es-pr es-sv es-us fr-rw ku-am ku-arab ku-az ku-cyrl ku-ge ku-iq ku-ir ku-lb ku-tm ky-arab ky-cn ky-latn ky-tr ms-arab-bn ms-arab-id pa-arab pa-pk sd-deva sd-in ta-my ta-sg tg-arab tg-pk und uz-af uz-arab;latn;.;,;3,3,1;-;;+;
+number;be bg hu hy ie ka lv pl pt-ch pt-cv pt-fr pt-gq pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl ru-ua sq;latn;,; ;3,3,2;-;;+;
+number;bgc bho raj;deva;.;,;3,3,1;-;;+;
+number;blo en-fr en-ge eo fr rm vec;latn;,; ;3,3,1;-;;+;
+number;bn-in brx en-in gu hi kok kxv ml or pa pa-guru-pk ta te xnr;latn;.;,;3,2,1;-;;+;
+number;ckb;arab;٫;٬;3,3,1;‏-;;‏+;
+number;de-ch de-li en-ch;latn;.;';3,3,1;-;;+;
+number;ee;latn;.;,;3,3,3;-;;+;
+number;es ia it;latn;,;.;3,3,2;-;;+;
+number;et;latn;,; ;3,3,2;−;;+;
+number;eu fo hr;latn;,;.;3,3,1;−;;+;
+number;fa;arabext;٫;٬;3,3,1;‎−;;‎+;
+number;ff-adlm;adlm;.;⹁;3,3,1;-;;+;
+number;fi ksh lt nb nn no sv;latn;,; ;3,3,1;−;;+;
+number;fr-ch lmo;latn;,;';3,3,1;-;;+;
+number;it-ch;latn;.;';3,3,2;-;;+;
+number;kk-af kk-arab kk-cn kk-ir kk-mn to tyv xh;latn;.; ;3,3,1;-;;+;
+number;ks ps ur-in;arabext;٫;٬;3,3,1;‎-‎;;‎+‎;
+number;mni;beng;.;,;3,3,1;-;;+;
+number;mr ne sa;deva;.;,;3,2,1;-;;+;
+number;my;mymr;.;,;3,3,1;-;;+;
+number;nqo;nkoo;.;،;3,3,1;-;;+;
+number;sat;olck;.;,;3,3,1;-;;+;
+number;sd sd-arab-in;arab;.;٬;3,3,1;؜-;;؜+;
+number;sl;latn;,;.;3,3,2;−;;+;
+number;ar-u-nu-arab;arab;٫;٬;3,3,1;؜-;;؜+;
+number;ug-arab-kz-u-nu-arabext ug-arab-mn-u-nu-arabext ug-u-nu-arabext ur-u-nu-arabext;arabext;٫;٬;3,3,1;‎-‎;;‎+‎;
+number;ug-cyrl-u-nu-arabext ug-kz-u-nu-arabext ug-mn-u-nu-arabext
+number;bn-in-u-nu-beng;beng;.;,;3,2,1;-;;+;
+number;brx-u-nu-deva hi-u-nu-deva kok-u-nu-deva kxv-deva-u-nu-deva xnr-u-nu-deva;deva;.;,;3,2,1;-;;+;
+number;doi-u-nu-deva mai-u-nu-deva;deva;.;,;3,3,1;-;;+;
+number;hi-latn-u-nu-deva
+number;gu-u-nu-gujr;gujr;.;,;3,2,1;-;;+;
+number;pa-arab-u-nu-guru pa-pk-u-nu-guru
+number;pa-guru-pk-u-nu-guru pa-u-nu-guru;guru;.;,;3,2,1;-;;+;
+number;yue-u-nu-hanidec zh-u-nu-hanidec;hanidec;.;,;3,3,1;-;;+;
+number;km-u-nu-khmr;khmr;,;.;3,3,1;-;;+;
+number;kn-u-nu-knda;knda;.;,;3,3,1;-;;+;
+number;lo-u-nu-laoo;laoo;,;.;3,3,1;-;;+;
+number;ar-bh-u-nu-latn ar-dj-u-nu-latn ar-eg-u-nu-latn ar-er-u-nu-latn ar-il-u-nu-latn ar-iq-u-nu-latn ar-jo-u-nu-latn ar-km-u-nu-latn ar-kw-u-nu-latn ar-om-u-nu-latn ar-ps-u-nu-latn ar-qa-u-nu-latn ar-sa-u-nu-latn ar-sd-u-nu-latn ar-so-u-nu-latn ar-ss-u-nu-latn ar-sy-u-nu-latn ar-td-u-nu-latn ar-ye-u-nu-latn ur-in-u-nu-latn;latn;.;,;3,3,1;‎-;;‎+;
+number;ar-lb-u-nu-latn ar-mr-u-nu-latn;latn;,;.;3,3,1;‎-;;‎+;
+number;as-u-nu-latn bn-u-nu-latn mr-u-nu-latn ne-u-nu-latn sa-u-nu-latn;latn;.;,;3,2,1;-;;+;
+number;bgc-u-nu-latn bho-u-nu-latn mni-u-nu-latn my-u-nu-latn raj-u-nu-latn sat-u-nu-latn sd-arab-in-u-nu-latn sd-u-nu-latn;latn;.;,;3,3,1;-;;+;
+number;ckb-u-nu-latn;latn;.;,;3,3,1;-;;‎+;
+number;fa-u-nu-latn;latn;.;,;3,3,1;‎−;;‎+;
+number;ff-adlm-u-nu-latn;latn;.;⹁;3,3,1;-;;+;
+number;ks-u-nu-latn nqo-u-nu-latn;latn;.;،;3,3,1;-;;+;
+number;ps-u-nu-latn;latn;,;.;3,3,1;‎−;;‎+;
+number;sd-deva-u-nu-latn sd-in-u-nu-latn
+number;ml-u-nu-mlym;mlym;.;,;3,2,1;-;;+;
+number;kxv-orya-u-nu-orya or-u-nu-orya;orya;.;,;3,2,1;-;;+;
+number;ta-my-u-nu-tamldec ta-sg-u-nu-tamldec;tamldec;.;,;3,3,1;-;;+;
+number;ta-u-nu-tamldec;tamldec;.;,;3,2,1;-;;+;
+number;kxv-telu-u-nu-telu;telu;.;,;3,2,1;-;;+;
+number;te-u-nu-telu;telu;.;,;3,3,1;-;;+;
+number;th-u-nu-thai;thai;.;,;3,3,1;-;;+;
+and;af fy nl;{0}, {1};{0}, {1};{0} en {1};{0} en {1}
+and;ak;{0}, {1};{0}, {1};{0}, ne {1};{0} ne {1}
+and;am;{0}፣ {1};{0}፣ {1};{0} እና {1};{0} እና {1}
+and;ar;{0} و{1};{0} و{1};{0} و{1};{0} و{1}
+and;as;{0}, {1};{0}, {1};{0} আৰু {1};{0} আৰু {1}
+and;ast lld;{0}, {1};{0}, {1};{0} y {1};{0} y {1}
+and;az az-latn-iq az-latn-ir az-latn-ru;{0}, {1};{0}, {1};{0} və {1};{0} və {1}
+and;az-arab az-cyrl az-iq az-ir az-ru ha-arab ha-cm ha-sd ku-am ku-arab ku-az ku-cyrl ku-ge ku-iq ku-ir ku-lb ku-tm ky-arab ky-cn ky-latn ky-tr ms-arab ms-cc pa-arab pa-pk sd-deva sd-in tg-arab tg-pk ug-cyrl ug-kz ug-mn und uz-af uz-arab uz-cn uz-cyrl;{0}, {1};{0}, {1};{0}, {1};{0}, {1}
+and;ba tt;{0}, {1};{0}, {1};{0} һәм {1};{0} һәм {1}
+and;be uk;{0}, {1};{0}, {1};{0} і {1};{0} і {1}
+and;bg bs-cyrl mk ru sr sr-cyrl-me sr-cyrl-ro sr-cyrl-tr;{0}, {1};{0}, {1};{0} и {1};{0} и {1}
+and;blo sw;{0}, {1};{0}, {1};{0} na {1};{0} na {1}
+and;bn;{0}, {1};{0}, {1};{0} এবং {1};{0} এবং {1}
+and;br;{0}, {1};{0}, {1};{0} ha {1};{0} ha {1}
+and;brx;{0}, {1};{0}, {1};{0}, आरो {1};{0} आरो {1}
+and;bs ca hr kea pl sr-latn sr-me sr-ro sr-tr;{0}, {1};{0}, {1};{0} i {1};{0} i {1}
+and;ceb;{0}, {1};{0}, {1};{0}, ug {1};{0} ug {1}
+and;chr;{0}, {1};{0}, {1};{0}, ᎠᎴ {1};{0} ᎠᎴ {1}
+and;cs;{0}, {1};{0}, {1};{0} a {1};{0} a {1}
+and;csw;{0}, {1};{0}, {1};{0}, {1};{0} ᐊᐠᐘ {1}
+and;cv;{0}, {1};{0}, {1};{0} тата {1};{0} тата {1}
+and;cy;{0}, {1};{0}, {1};{0}, a(c) {1};{0} a(c) {1}
+and;da is nb nn no;{0}, {1};{0}, {1};{0} og {1};{0} og {1}
+and;de;{0}, {1};{0}, {1};{0} und {1};{0} und {1}
+and;doi;{0}, {1};{0}, {1};{0}, ते {1};{0} ते {1}
+and;dsb hsb;{0}, {1};{0}, {1};{0} a {1};{0} a {1}
+and;ee;{0}, {1};{0}, {1};{0}, kple {1};{0} kple {1}
+and;el;{0}, {1};{0}, {1};{0} και {1};{0} και {1}
+and;en ug ug-arab-kz ug-arab-mn;{0}, {1};{0}, {1};{0}, and {1};{0} and {1}
+and;en-001 en-150 en-ag en-ai en-at en-au en-bb en-be en-bm en-bs en-bw en-bz en-ca en-cc en-ch en-ck en-cm en-cx en-cy en-cz en-de en-dg en-dk en-dm en-ee en-er en-es en-fi en-fj en-fk en-fm en-fr en-gb en-gd en-ge en-gg en-gh en-gi en-gm en-gs en-gy en-hk en-hu en-id en-ie en-il en-im en-in en-io en-it en-je en-jm en-ke en-ki en-kn en-ky en-lc en-lr en-ls en-lt en-lv en-mg en-mo en-ms en-mt en-mu en-mv en-mw en-my en-na en-nf en-ng en-nl en-no en-nr en-nu en-nz en-pg en-pk en-pl en-pn en-pt en-pw en-ro en-rw en-sb en-sc en-sd en-se en-sg en-sh en-si en-sk en-sl en-ss en-sx en-sz en-tc en-tk en-to en-tt en-tv en-tz en-ua en-ug en-vc en-vg en-vu en-ws en-za en-zm en-zw;{0}, {1};{0}, {1};{0} and {1};{0} and {1}
+and;eo;{0}, {1};{0}, {1};{0} kaj {1};{0} kaj {1}
+and;es;{0}, {1};{0}, {1};{0} y {1}|i|{0} e {1};{0} y {1}|i|{0} e {1}
+and;et fi;{0}, {1};{0}, {1};{0} ja {1};{0} ja {1}
+and;eu;{0}, {1};{0}, {1};{0} eta {1};{0} eta {1}
+and;fa;{0}،‏ {1};{0}،‏ {1};{0}، و {1};{0} و {1}
+and;ff-adlm;{0}⹁ {1};{0}⹁ {1};{0}⹁ 𞤫 {1};{0} 𞤫 {1}
+and;fil;{0}, {1};{0}, {1};{0}, at {1};{0} at {1}
+and;fo;{0}, {1};{0}, {1};{0}, og {1};{0} og {1}
+and;fr;{0}, {1};{0}, {1};{0} et {1};{0} et {1}
+and;ga gd;{0}, {1};{0}, {1};{0} agus {1};{0} agus {1}
+and;gl ia it pt rm sc scn vec;{0}, {1};{0}, {1};{0} e {1};{0} e {1}
+and;gu;{0}, {1};{0}, {1};{0} અને {1};{0} અને {1}
+and;ha ha-latn-cm ha-latn-sd;{0}, {1};{0}, {1};{0}, da {1};{0} da {1}
+and;he;{0}, {1};{0}, {1};{0} ו{1}|not-hebrew|{0} ו‑{1};{0} ו{1}|not-hebrew|{0} ו‑{1}
+and;hi-latn;{0}, {1};{0}, {1};{0}, aur {1};{0} aur {1}
+and;hi;{0}, {1};{0}, {1};{0} और {1};{0} और {1}
+and;hu;{0}, {1};{0}, {1};{0} és {1};{0} és {1}
+and;hy;{0}, {1};{0}, {1};{0} և {1};{0} և {1}
+and;id;{0}, {1};{0}, {1};{0}, dan {1};{0} dan {1}
+and;ie;{0}, {1};{0}, {1};{0}, {1};{0} e {1}
+and;ig;{0}, {1};{0}, {1};{0}, na {1};{0} na {1}
+and;ii;{0}、{1};{0}、{1};{0}ꌋꆀ{1};{0}ꌋꆀ{1}
+and;ja;{0}、{1};{0}、{1};{0}、{1};{0}、{1}
+and;jv;{0}, {1};{0}, {1};{0}, lan {1};{0} lan {1}
+and;ka;{0}, {1};{0}, {1};{0} და {1};{0} და {1}
+and;kek;{0}, {1};{0}, {1};{0}, ut {1};{0} ut {1}
+and;kgp;{0}, {1};{0}, {1};{0} kar {1};{0} kar {1}
+and;kk kk-cyrl-af kk-cyrl-cn kk-cyrl-ir kk-cyrl-mn;{0}, {1};{0}, {1};{0}, {1};{0} және {1}
+and;kk-af kk-arab kk-cn kk-ir kk-mn;{0}، {1};{0}، {1};{0} جانە {1};{0} جانە {1}
+and;km;{0}, {1};{0}, {1};{0} និង {1};{0} និង​{1}
+and;kn;{0}, {1};{0}, {1};{0}, ಮತ್ತು {1};{0} ಮತ್ತು {1}
+and;ko;{0}, {1};{0}, {1};{0} 및 {1};{0} 및 {1}
+and;kok-latn;{0}, {1};{0}, {1};{0}, ani {1};{0} ani {1}
+and;ks-deva;{0}, {1};{0}, {1};{0}, ति {1};{0} ति {1}
+and;ks;{0}، {1};{0}، {1};{0}، تٕہ {1};{0} تٕہ {1}
+and;ksh lv;{0}, {1};{0}, {1};{0} un {1};{0} un {1}
+and;ku ku-latn-am ku-latn-az ku-latn-ge ku-latn-iq ku-latn-ir ku-latn-lb ku-latn-tm;{0}, {1};{0}, {1};{0} û {1};{0} û {1}
+and;kxv-deva;{0}, {1};{0}, {1};{0}, ऑड़े {1};{0} ऑड़े {1}
+and;kxv-orya;{0}, {1};{0}, {1};{0}, ଅଡ଼େ {1};{0} ଅଡ଼େ {1}
+and;kxv-telu;{0}, {1};{0}, {1};{0}, మరియు {1};{0} మరియు {1}
+and;kxv;{0}, {1};{0}, {1};{0}, aḍe {1};{0} aḍe {1}
+and;ky ky-cyrl-cn ky-cyrl-tr;{0}, {1};{0}, {1};{0} жана {1};{0} жана {1}
+and;lb;{0}, {1};{0}, {1};{0} a(n) {1};{0} a(n) {1}
+and;lo;{0}, {1};{0}, {1};{0}, {1};{0} ແລະ {1}
+and;lt;{0}, {1};{0}, {1};{0} ir {1};{0} ir {1}
+and;mai;{0}, {1};{0}, {1};{0}, और {1};{0} और {1}
+and;mni;{0}, {1};{0}, {1};{0} অমসুং {1};{0} অমসুং {1}
+and;mr;{0}, {1};{0}, {1};{0} आणि {1};{0} आणि {1}
+and;ms ms-latn-cc;{0}, {1};{0}, {1};{0} dan {1};{0} dan {1}
+and;mt;{0}, {1};{0}, {1};{0}, u {1};{0} u {1}
+and;my;{0}၊ {1};{0}၊ {1};{0} နှင့် {1};{0} နှင့် {1}
+and;ne;{0}, {1};{0}, {1};{0} र {1};{0} र {1}
+and;or;{0}, {1};{0}, {1};{0}, ଓ {1};{0} ଓ {1}
+and;pa pa-guru-pk;{0}, {1};{0}, {1};{0} ਅਤੇ {1};{0} ਅਤੇ {1}
+and;pcm;{0}, {1};{0}, {1};{0}, an {1};{0} an {1}
+and;ps;{0}، {1};{0}، {1};{0}، او {1};{0} او {1}
+and;ro;{0}, {1};{0}, {1};{0} și {1};{0} și {1}
+and;sa;{0}, {1};{0}, {1};{0}, तथा {1};{0} तथा {1}
+and;sah;{0}, {1};{0}, {1};{0} уонна {1};{0} уонна {1}
+and;sd sd-arab-in;{0}، {1};{0}، {1};{0}، ۽ {1};{0} ۽ {1}
+and;shn;{0}၊ {1};{0}၊ {1};{0} လႄႈ {1};{0} လႄႈ {1}
+and;si;{0}, {1};{0}, {1};{0}, සහ {1};{0} සහ {1}
+and;sk;{0}, {1};{0}, {1};{0} a {1};{0} a {1}
+and;sl;{0}, {1};{0}, {1};{0} in {1};{0} in {1}
+and;so;{0}, {1};{0}, {1};{0} iyo {1};{0} iyo {1}
+and;sq;{0}, {1};{0}, {1};{0} dhe {1};{0} dhe {1}
+and;su;{0}, {1};{0}, {1};{0}, sareng {1};{0} sareng {1}
+and;sv;{0}, {1};{0}, {1};{0} och {1};{0} och {1}
+and;syr;{0} ܘ{1};{0} ܘ{1};{0} ܘ{1};{0} ܘ{1}
+and;ta;{0}, {1};{0}, {1};{0} மற்றும் {1};{0} மற்றும் {1}
+and;te;{0}, {1};{0}, {1};{0} మరియు {1};{0} మరియు {1}
+and;tg tg-cyrl-pk;{0}, {1};{0}, {1};{0}, {1};{0} ва {1}
+and;th;{0} {1};{0} {1};{0} และ{1};{0}และ{1}
+and;ti;{0}፣ {1};{0}፣ {1};{0}ን {1}ን;{0}ን {1}ን
+and;tk;{0}, {1};{0}, {1};{0} we {1};{0} we {1}
+and;to;{0} mo {1};{0} mo {1};{0} mo {1};{0} mo {1}
+and;tr;{0}, {1};{0}, {1};{0} ve {1};{0} ve {1}
+and;ur;{0}، {1};{0}، {1};{0}، اور {1};{0} اور {1}
+and;uz uz-latn-af uz-latn-cn;{0}, {1};{0}, {1};{0} va {1};{0} va {1}
+and;vi;{0}, {1};{0}, {1};{0} và {1};{0} và {1}
+and;xnr;{0}, {1};{0}, {1};{0}, कने {1};{0} कने {1}
+and;yo;{0}, {1};{0}, {1};{0}, {1};{0} àti{1}
+and;yrl;{0}, {1};{0}, {1};{0} asuí {1};{0} asuí {1}
+and;yue;{0}、{1};{0}、{1};{0}同{1};{0}同{1}
+and;zh zh-hans-hk zh-hans-mo;{0}、{1};{0}、{1};{0}和{1};{0}和{1}
+and;zh-hk zh-mo;{0}、{1};{0}、{1};{0}及{1};{0}及{1}
+and;zu;{0}, {1};{0}, {1};{0}, ne-{1};{0} ne-{1}
+or;af nl;{0}, {1};{0}, {1};{0} of {1};{0} of {1}
+or;ak;{0}, {1};{0}, {1};{0}, anaa {1};{0} anaa {1}
+or;am;{0}፣ {1};{0}፣ {1};{0} ወይም {1};{0} ወይም {1}
+or;ar;{0} أو {1};{0} أو {1};{0} أو {1};{0} أو {1}
+or;as;{0}, {1};{0}, {1};{0} বা {1};{0} বা {1}
+or;ast ca ia it kea lld sc scn;{0}, {1};{0}, {1};{0} o {1};{0} o {1}
+or;az az-latn-iq az-latn-ir az-latn-ru;{0}, {1};{0}, {1};{0}, yaxud {1};{0} yaxud {1}
+or;az-arab az-cyrl az-iq az-ir az-ru ha-arab ha-cm ha-sd ku-am ku-arab ku-az ku-cyrl ku-ge ku-iq ku-ir ku-lb ku-tm ky-arab ky-cn ky-latn ky-tr mn-cn mn-mong ms-arab ms-cc pa-arab pa-pk sd-deva sd-in tg-arab tg-pk und uz-af uz-arab uz-cn uz-cyrl;{0}, {1};{0}, {1};{0}, or {1};{0} or {1}
+or;ba;{0}, {1};{0}, {1};{0} йәки {1};{0} йәки {1}
+or;be;{0}, {1};{0}, {1};{0} ці {1};{0} ці {1}
+or;bg mk ru sr sr-cyrl-me sr-cyrl-ro sr-cyrl-tr;{0}, {1};{0}, {1};{0} или {1};{0} или {1}
+or;blo;{0}, {1};{0}, {1};{0} koo {1};{0} koo {1}
+or;bn;{0}, {1};{0}, {1};{0}, বা {1};{0} বা {1}
+or;br;{0}, {1};{0}, {1};{0} pe {1};{0} pe {1}
+or;bs hr sr-latn sr-me sr-ro sr-tr;{0}, {1};{0}, {1};{0} ili {1};{0} ili {1}
+or;ceb fil vec;{0}, {1};{0}, {1};{0}, o {1};{0} o {1}
+or;chr;{0}, {1};{0}, {1};{0}, ᎠᎴᏱᎩ {1};{0} ᎠᎴᏱᎩ {1}
+or;cs;{0}, {1};{0}, {1};{0} nebo {1};{0} nebo {1}
+or;csw;{0}, {1};{0}, {1};{0}, ᐊᐍᑳ {1};{0} ᐊᐍᑳ {1}
+or;cv;{0}, {1};{0}, {1};{0} е {1};{0} е {1}
+or;cy;{0}, {1};{0}, {1};{0} neu {1};{0} neu {1}
+or;da nb nn no sv;{0}, {1};{0}, {1};{0} eller {1};{0} eller {1}
+or;de;{0}, {1};{0}, {1};{0} oder {1};{0} oder {1}
+or;dsb hsb;{0}, {1};{0}, {1};{0} abo {1};{0} abo {1}
+or;el;{0}, {1};{0}, {1};{0} ή {1};{0} ή {1}
+or;en-001 en-150 en-ag en-ai en-at en-au en-bb en-be en-bm en-bs en-bw en-bz en-ca en-cc en-ch en-ck en-cm en-cx en-cy en-cz en-de en-dg en-dk en-dm en-ee en-er en-es en-fi en-fj en-fk en-fm en-fr en-gb en-gd en-ge en-gg en-gh en-gi en-gm en-gs en-gy en-hk en-hu en-id en-ie en-il en-im en-in en-io en-it en-je en-jm en-ke en-ki en-kn en-ky en-lc en-lr en-ls en-lt en-lv en-mg en-mo en-ms en-mt en-mu en-mv en-mw en-my en-na en-nf en-ng en-nl en-no en-nr en-nu en-nz en-pg en-pk en-pl en-pn en-pt en-pw en-ro en-rw en-sb en-sc en-sd en-se en-sg en-sh en-si en-sk en-sl en-ss en-sx en-sz en-tc en-tk en-to en-tt en-tv en-tz en-ua en-ug en-vc en-vg en-vu en-ws en-za en-zm en-zw;{0}, {1};{0}, {1};{0} or {1};{0} or {1}
+or;eo;{0}, {1};{0}, {1};{0} aŭ {1};{0} aŭ {1}
+or;es;{0}, {1};{0}, {1};{0} o {1}|o|{0} u {1};{0} o {1}|o|{0} u {1}
+or;et;{0}, {1};{0}, {1};{0} või {1};{0} või {1}
+or;eu;{0}, {1};{0}, {1};{0} edo {1};{0} edo {1}
+or;fa;{0}،‏ {1};{0}،‏ {1};{0}، یا {1};{0} یا {1}
+or;ff-adlm;{0}⹁ {1};{0}⹁ {1};{0}⹁ 𞤥𞤢𞥄𞤯𞤵𞤲 {1};{0} 𞤥𞤢𞥄𞤯𞤵𞤲 {1}
+or;fi;{0}, {1};{0}, {1};{0} tai {1};{0} tai {1}
+or;fo;{0}, {1};{0}, {1};{0}, ella {1};{0} ella {1}
+or;fr gl pt;{0}, {1};{0}, {1};{0} ou {1};{0} ou {1}
+or;ga;{0}, {1};{0}, {1};{0} nó {1};{0} nó {1}
+or;gd;{0}, {1};{0}, {1};{0} no {1};{0} no {1}
+or;gu;{0}, {1};{0}, {1};{0}, અથવા {1};{0} અથવા {1}
+or;ha ha-latn-cm ha-latn-sd;{0}, {1};{0}, {1};{0} ko {1};{0} ko {1}
+or;he;{0}, {1};{0}, {1};{0} או {1};{0} או {1}
+or;hi xnr;{0}, {1};{0}, {1};{0} या {1};{0} या {1}
+or;hi-latn;{0}, {1};{0}, {1};{0} yaa {1};{0} yaa {1}
+or;hu;{0}, {1};{0}, {1};{0} vagy {1};{0} vagy {1}
+or;hy;{0}, {1};{0}, {1};{0} կամ {1};{0} կամ {1}
+or;id ms ms-latn-cc;{0}, {1};{0}, {1};{0}, atau {1};{0} atau {1}
+or;ig;{0}, {1};{0}, {1};{0}, ma ọ bụ {1};{0} ma ọ bụ {1}
+or;ii;{0}、{1};{0}、{1};{0}ꅀ{1};{0}ꅀ{1}
+or;is;{0}, {1};{0}, {1};{0} eða {1};{0} eða {1}
+or;ja;{0}、{1};{0}、{1};{0}、または{1};{0}または{1}
+or;jv;{0}, {1};{0}, {1};{0}, utowo {1};{0} utowo {1}
+or;ka;{0}, {1};{0}, {1};{0} ან {1};{0} ან {1}
+or;kek;{0}, {1};{0}, {1};{0}, maraj {1};{0} maraj {1}
+or;kgp;{0}, {1};{0}, {1};{0} ketũmỹr {1};{0} ketũmỹr {1}
+or;kk kk-cyrl-af kk-cyrl-cn kk-cyrl-ir kk-cyrl-mn;{0}, {1};{0}, {1};{0}, не болмаса {1};{0} не {1}
+or;kk-af kk-arab kk-cn kk-ir kk-mn;{0}، {1};{0}، {1};{0} نە {1};{0} نە {1}
+or;km;{0}, {1};{0}, {1};{0} ឬ {1};{0} ឬ {1}
+or;kn;{0}, {1};{0}, {1};{0}, ಅಥವಾ {1};{0} ಅಥವಾ {1}
+or;ko;{0}, {1};{0}, {1};{0} 또는 {1};{0} 또는 {1}
+or;kok ne;{0}, {1};{0}, {1};{0}, वा {1};{0} वा {1}
+or;kok-latn;{0}, {1};{0}, {1};{0}, vo {1};{0} vo {1}
+or;ku ku-latn-am ku-latn-az ku-latn-ge ku-latn-iq ku-latn-ir ku-latn-lb ku-latn-tm;{0}, {1};{0}, {1};{0} an {1};{0} an {1}
+or;kxv-deva;{0}, {1};{0}, {1};{0}, आआतेँ {1};{0} आआतेँ {1}
+or;kxv-orya;{0}, {1};{0}, {1};{0}, ଆଆତେଁ {1};{0} ଆଆତେଁ {1}
+or;kxv-telu;{0}, {1};{0}, {1};{0}, లేదా {1};{0} లేదా {1}
+or;kxv;{0}, {1};{0}, {1};{0}, aadtẽ {1};{0} aaḍẽ {1}
+or;ky ky-cyrl-cn ky-cyrl-tr;{0}, {1};{0}, {1};{0} же {1};{0} же {1}
+or;lo;{0}, {1};{0}, {1};{0} ຫຼື {1};{0} ຫຼື {1}
+or;lt;{0}, {1};{0}, {1};{0} ar {1};{0} ar {1}
+or;lv;{0}, {1};{0}, {1};{0} vai {1};{0} vai {1}
+or;mi;{0}, {1};{0}, {1};{0}, {1} rānei;{0}, {1} rānei
+or;ml;{0}, {1};{0}, {1};{0}, അല്ലെങ്കിൽ {1};{0} അല്ലെങ്കിൽ {1}
+or;mn mn-cyrl-cn;{0}, {1};{0}, {1};{0}, {1} зэргийн аль нэг;{0} эсвэл {1}
+or;mr;{0}, {1};{0}, {1};{0}, किंवा {1};{0} किंवा {1}
+or;my;{0}၊ {1};{0}၊ {1};{0} သို့မဟုတ် {1};{0} သို့မဟုတ် {1}
+or;or;{0}, {1};{0}, {1};{0} କିମ୍ବା {1};{0} କିମ୍ବା {1}
+or;pa pa-guru-pk;{0}, {1};{0}, {1};{0} ਜਾਂ {1};{0} ਜਾਂ {1}
+or;pcm;{0}, {1};{0}, {1};{0} ọ {1};{0} ọ {1}
+or;pl;{0}, {1};{0}, {1};{0} lub {1};{0} lub {1}
+or;ps;{0}, {1};{0}, {1};{0}, یا {1};{0} or {1}
+or;qu;{0}, {1};{0}, {1};{0}, utaq {1};{0} utaq {1}
+or;rm yrl;{0}, {1};{0}, {1};{0} u {1};{0} u {1}
+or;ro;{0}, {1};{0}, {1};{0} sau {1};{0} sau {1}
+or;sd sd-arab-in;{0}, {1};{0}, {1};{0}, يا {1};{0} يا {1}
+or;shn;{0}၊ {1};{0}၊ {1};{0}၊ ႁိုဝ် {1};{0} ႁိုဝ် {1}
+or;si;{0}, {1};{0}, {1};{0}, හෝ {1};{0} හෝ {1}
+or;sk;{0}, {1};{0}, {1};{0} alebo {1};{0} alebo {1}
+or;sl;{0}, {1};{0}, {1};{0} ali {1};{0} ali {1}
+or;so;{0}, {1};{0}, {1};{0} ama {1};{0} ama {1}
+or;sq;{0}, {1};{0}, {1};{0} ose {1};{0} ose {1}
+or;sw;{0}, {1};{0}, {1};{0} au {1};{0} au {1}
+or;syr;{0} ܐܘ {1};{0} ܐܘ {1};{0} ܐܘ {1};{0} ܐܘ {1}
+or;ta;{0}, {1};{0}, {1};{0} அல்லது {1};{0} அல்லது {1}
+or;te;{0}, {1};{0}, {1};{0} లేదా {1};{0} లేదా {1}
+or;tg tg-cyrl-pk;{0}, {1};{0}, {1};{0}, ё {1};{0}, ё {1}
+or;th;{0}, {1};{0}, {1};{0} หรือ {1};{0} หรือ {1}
+or;ti;{0}፣ {1};{0}፣ {1};{0} ወይ {1};{0} ወይ {1}
+or;tk;{0}, {1};{0}, {1};{0} ýa-da {1};{0} ýa-da {1}
+or;to;{0} pē {1};{0} pē {1};{0} pē {1};{0} pē {1}
+or;tr;{0}, {1};{0}, {1};{0} veya {1};{0} veya {1}
+or;tt;{0}, {1};{0}, {1};{0}, яки {1};{0} яки {1}
+or;uk;{0}, {1};{0}, {1};{0} або {1};{0} або {1}
+or;ur;{0}، {1};{0}، {1};{0}، یا {1};{0} یا {1}
+or;uz uz-latn-af uz-latn-cn;{0}, {1};{0}, {1};{0} yoki {1};{0} yoki {1}
+or;vi;{0}, {1};{0}, {1};{0} hoặc {1};{0} hoặc {1}
+or;yo;{0}, {1};{0}, {1};{0}, tabi {1};{0} tàbí {1}
+or;yue;{0}、{1};{0}、{1};{0} 或 {1};{0} 或 {1}
+or;zh;{0}、{1};{0}、{1};{0}或{1};{0}或{1}
+unit;ak;{0}, {1};{0}, {1};{0}, ne {1};{0} ne {1}
+unit;am;{0}፣ {1};{0}፣ {1};{0} እና {1};{0} እና {1}
+unit;ar;{0}، و{1};{0}، و{1};{0}، و{1};{0} و{1}
+unit;ast lld;{0}, {1};{0}, {1};{0} y {1};{0} y {1}
+unit;ba;{0}, {1};{0}, {1};{0} һәм {1};{0} һәм {1}
+unit;be cv ja kk kk-cyrl-af kk-cyrl-cn kk-cyrl-ir kk-cyrl-mn km ko mn mn-cyrl-cn ru tr uz uz-latn-af uz-latn-cn yue zh-au zh-bn zh-gb zh-gf zh-hant zh-hk zh-id zh-mo zh-pa zh-pf zh-ph zh-sr zh-th zh-tw zh-us zh-vn;{0} {1};{0} {1};{0} {1};{0} {1}
+unit;bg bs-cyrl mk sr sr-cyrl-me sr-cyrl-ro sr-cyrl-tr;{0}, {1};{0}, {1};{0} и {1};{0} и {1}
+unit;blo sw;{0}, {1};{0}, {1};{0} na {1};{0} na {1}
+unit;brx;{0}, {1};{0}, {1};{0}, आरो {1};{0} आरो {1}
+unit;bs ca hr kea pl sr-latn sr-me sr-ro sr-tr;{0}, {1};{0}, {1};{0} i {1};{0} i {1}
+unit;cs;{0}, {1};{0}, {1};{0} a {1};{0} a {1}
+unit;csw;{0}, {1};{0}, {1};{0}, {1};{0} ᐊᐠᐘ {1}
+unit;da is nb no;{0}, {1};{0}, {1};{0} og {1};{0} og {1}
+unit;de;{0}, {1};{0}, {1};{0} und {1};{0}, {1}
+unit;doi;{0}, {1};{0}, {1};{0}, ते {1};{0} ते {1}
+unit;dsb hsb;{0}, {1};{0}, {1};{0} a {1};{0} a {1}
+unit;ee;{0}, {1};{0}, {1};{0}, kple {1};{0} kple {1}
+unit;es;{0}, {1};{0}, {1};{0} y {1}|i|{0} e {1};{0} y {1}|i|{0} e {1}
+unit;eu;{0}, {1};{0}, {1};{0} eta {1};{0} eta {1}
+unit;fa;{0}،‏ {1};{0}،‏ {1};{0}، و {1};{0} و {1}
+unit;ff-adlm;{0}⹁ {1};{0}, {1};{0} 𞤫 {1};{0} 𞤫 {1}
+unit;fi;{0}, {1};{0}, {1};{0} ja {1};{0} ja {1}
+unit;fo;{0}, {1};{0}, {1};{0} og {1};{0}, {1}
+unit;fr;{0}, {1};{0}, {1};{0} et {1};{0} et {1}
+unit;fy;{0}, {1};{0}, {1};{0}, {1};{0} en {1}
+unit;ga gd;{0}, {1};{0}, {1};{0} agus {1};{0} agus {1}
+unit;gl it pt sc scn sq vec;{0}, {1};{0}, {1};{0} e {1};{0} e {1}
+unit;gu;{0}, {1};{0}, {1};{0}, {1};{0} અને {1}
+unit;hi-latn;{0}, {1};{0}, {1};{0}, aur {1};{0} aur {1}
+unit;hi;{0}, {1};{0}, {1};{0} और {1};{0} और {1}
+unit;hu;{0}, {1};{0}, {1};{0} és {1};{0} és {1}
+unit;hy;{0}, {1};{0}, {1};{0} և {1};{0} և {1}
+unit;ie;{0}, {1};{0}, {1};{0}, {1};{0} e {1}
+unit;ii;{0}、{1};{0}、{1};{0}ꌋꆀ{1};{0}ꌋꆀ{1}
+unit;kek;{0}, {1};{0}, {1};{0}, ut {1};{0} ut {1}
+unit;kgp;{0}, {1};{0}, {1};{0} kar {1};{0} kar {1}
+unit;kk-af kk-arab kk-cn kk-ir kk-mn;{0}، {1};{0}، {1};{0}، {1};{0}، {1}
+unit;ks-deva;{0}, {1};{0}, {1};{0}, ति {1};{0} ति {1}
+unit;ks;{0}، {1};{0}، {1};{0}، تٕہ {1};{0} تٕہ {1}
+unit;ku ku-latn-am ku-latn-az ku-latn-ge ku-latn-iq ku-latn-ir ku-latn-lb ku-latn-tm;{0}, {1};{0}, {1};{0} û {1};{0} û {1}
+unit;ku-am ku-arab ku-az ku-cyrl ku-ge ku-iq ku-ir ku-lb ku-tm mn-cn mn-mong sd-deva sd-in tg-arab tg-pk ug-cyrl ug-kz ug-mn und uz-af uz-arab uz-cn uz-cyrl;{0}, {1};{0}, {1};{0}, {1};{0}, {1}
+unit;kxv-deva;{0}, {1};{0}, {1};{0}, ऑड़े {1};{0} ऑड़े {1}
+unit;kxv-orya;{0}, {1};{0}, {1};{0}, ଅଡ଼େ {1};{0} ଅଡ଼େ {1}
+unit;kxv-telu;{0}, {1};{0}, {1};{0}, మరియు {1};{0} మరియు {1}
+unit;lt;{0} {1};{0} {1};{0} ir {1};{0} ir {1}
+unit;lv;{0}, {1};{0}, {1};{0} un {1};{0} un {1}
+unit;mai;{0}, {1};{0}, {1};{0}, और {1};{0} और {1}
+unit;mni;{0}, {1};{0}, {1};{0} অমসুং {1};{0} অমসুং {1}
+unit;mt;{0}, {1};{0}, {1};{0}, u {1};{0} u {1}
+unit;my;{0}၊ {1};{0}၊ {1};{0}၊ {1};{0}၊ {1}
+unit;nl;{0}, {1};{0}, {1};{0} en {1};{0} en {1}
+unit;ps;{0}, {1};{0}, {1};{0}, {1};{0} او {1}
+unit;ro;{0}, {1};{0}, {1};{0}, {1};{0} și {1}
+unit;sa;{0}, {1};{0}, {1};{0}, तथा {1};{0} तथा {1}
+unit;sah;{0}, {1};{0}, {1};{0} уонна {1};{0} уонна {1}
+unit;sd sd-arab-in;{0}، {1};{0}، {1};{0}, {1};{0}، {1}
+unit;shn;{0}၊ {1};{0}၊ {1};{0} လႄႈ {1};{0} လႄႈ {1}
+unit;si;{0}, {1};{0}, {1};{0}, සහ {1};{0} සහ {1}
+unit;sl;{0}, {1};{0}, {1};{0} in {1};{0} in {1}
+unit;so;{0}, {1};{0}, {1};{0}, {1};{0} iyo {1}
+unit;su;{0}, {1};{0}, {1};{0}, sareng {1};{0} sareng {1}
+unit;syr;{0} ܘ{1};{0} ܘ{1};{0} ܘ{1};{0} ܘ{1}
+unit;tg tg-cyrl-pk;{0}, {1};{0}, {1};{0}, {1};{0} ва {1}
+unit;th;{0} {1};{0} {1};{0} และ {1};{0} และ {1}
+unit;ti;{0}፣ {1};{0}፣ {1};{0}፣ {1};{0}፣ {1}
+unit;to;{0}, {1};{0}, {1};{0}, {1};{0} mo e {1}
+unit;ug ug-arab-kz ug-arab-mn;{0}, {1};{0}, {1};{0}, and {1};{0} and {1}
+unit;uk;{0}, {1};{0}, {1};{0} і {1};{0} і {1}
+unit;ur;{0}, {1};{0}, {1};{0}، اور {1};{0}، {1}
+unit;yo;{0}, {1};{0}, {1};{0}, {1};{0} àti{1}
+unit;yrl;{0}, {1};{0}, {1};{0} asuí {1};{0} asuí {1}
+unit;zh zh-hans-au zh-hans-bn zh-hans-gb zh-hans-gf zh-hans-hk zh-hans-id zh-hans-mo zh-hans-pa zh-hans-pf zh-hans-ph zh-hans-sr zh-hans-th zh-hans-tw zh-hans-us zh-hans-vn;{0}{1};{0}{1};{0}{1};{0}{1}

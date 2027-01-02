@@ -18,7 +18,10 @@ use lunarlight_bridge::Failure;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
 use lunarlight_bridge::secret::Secret;
@@ -28,10 +31,13 @@ use zeroize::Zeroize;
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
-use crate::secret::{LunarlightSecret, LunarlightSecrets};
+use crate::secret::LunarlightSecret;
 
 /// What a call comes to.
 #[repr(C)]
@@ -90,8 +96,17 @@ pub struct LunarlightStr {
 }
 
 impl LunarlightStr {
-    /// `text`, kept by the library for as long as it lives.
-    pub(crate) const fn of(text: &str) -> Self {
+    /// `text`, kept by the library for as long as it lives. A name read
+    /// from a handle is no such text, and the compiler refuses it here, so
+    /// no host is handed a pointer that dangles once the handle is freed.
+    pub(crate) const fn of(text: &'static str) -> Self {
+        Self::lent(text)
+    }
+
+    /// `text`, which lasts as long as what it is borrowed from: the one
+    /// caller, `lunarlight_task_question`, says the host's copy lasts as
+    /// long as the task.
+    pub(crate) const fn lent(text: &str) -> Self {
         Self {
             ptr: text.as_ptr(),
             len: text.len(),
@@ -161,7 +176,27 @@ impl LunarlightFailure {
 /// host reports it as one.
 pub const FAULT: &str = Failure::FAULT;
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+mod handles;
 mod hook;
+mod sends;
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "secret",
+    feature = "webhook"
+))]
+pub(crate) use handles::{Broken, Handle, handle, held};
 use hook::{Inside, hooked};
 #[cfg(test)]
 use hook::{inside, quiet};
@@ -169,9 +204,12 @@ use hook::{inside, quiet};
 /// What `work` comes to, as the host is told it: its status, or a failure
 /// written into `failure`, where the host hands one. A panic is caught here,
 /// at the boundary it cannot cross, and told as a [`FAULT`], and the
-/// library's hook writes nothing of it.
+/// library's hook writes nothing of it. Each handle `work` was lent through
+/// `held` is marked broken by then, as the panic unwound through it.
 ///
-/// Every function of the library is called through it. It is public so a
+/// Every function of the library is called through it but the `_free`
+/// ones, which have no failure to write and drop what they are handed,
+/// whose `Drop` panics nowhere in the library. It is public so a
 /// crate that adds a C function of its own keeps the same boundary, and so
 /// a test of its own binary can panic inside a call, where the hook it is
 /// told of panics through is in place before the library's wraps it.
@@ -195,6 +233,74 @@ pub fn called(
     LunarlightStatus::Failed
 }
 
+/// The body of a C function, written from one line: the rest of it, `work`,
+/// called as [`called`] calls it, once it found where each answer named in
+/// `place` is written, was lent each handle named in `held`, and in
+/// `changed` each it changes, and read each pointer named in `read`. That
+/// order is the one of every function, so each tells its host of the first
+/// thing it handed wrong in it.
+///
+/// A name is the parameter's, which it binds to what it reads: `held` and
+/// `changed` name each handle beside what a null one is said to be, and
+/// `read` names how a pointer is read, `text(ptr, len)`, `bytes(ptr, len)`,
+/// `text_or_none(ptr, len)`, `numbers(ptr, len)` or `secrets(ptr, len)`. Each
+/// read is unsafe, and only an `unsafe extern "C" fn` names one: its
+/// `# Safety` is what each read's `SAFETY` rests on.
+///
+/// The signature and its doc are written out beside it, as cbindgen reads
+/// the source of the crate and not what a macro writes, and the header is
+/// what cbindgen writes.
+macro_rules! boundary {
+    (@read text($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr` as its
+        // `# Safety` asks, which is what `text` asks.
+        let $ptr = unsafe { $crate::abi::text(ptr, len) }?;
+    };
+    (@read bytes($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr` as its
+        // `# Safety` asks, which is what `bytes` asks.
+        let $ptr = unsafe { $crate::abi::bytes(ptr, len) }?;
+    };
+    (@read text_or_none($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` bytes at `ptr`, or a
+        // null `ptr`, as its `# Safety` asks, which is what `text_or_none`
+        // asks.
+        let $ptr = unsafe { $crate::abi::text_or_none(ptr, len) }?;
+    };
+    (@read numbers($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` numbers at `ptr` as its
+        // `# Safety` asks, which is what `numbers` asks.
+        let $ptr = unsafe { $crate::abi::numbers(ptr, len) }?;
+    };
+    (@read secrets($ptr:ident, $len:ident)) => {
+        let (ptr, len) = ($ptr, $len);
+        // SAFETY: the function's caller lends `len` handles at `ptr` as its
+        // `# Safety` asks, which is what `secrets` asks.
+        let $ptr = unsafe { $crate::abi::secrets(ptr, len) }?;
+    };
+    (
+        $failure:ident
+        $(, place[$($out:ident),* $(,)?])?
+        $(, held[$($handle:ident $what:literal),* $(,)?])?
+        $(, changed[$($changing:ident $said:literal),* $(,)?])?
+        $(, read[$($how:ident $lent:tt),* $(,)?])?
+        => $work:block
+    ) => {
+        $crate::abi::called($failure, || {
+            $($(let $out = $crate::abi::place($out)?;)*)?
+            $($(let $handle = $crate::abi::held($handle, $what)?;)*)?
+            $($(let mut $changing = $crate::abi::held($changing, $said)?;)*)?
+            $($($crate::abi::boundary!(@read $how $lent);)*)?
+            $work
+        })
+    };
+}
+pub(crate) use boundary;
+
 /// A request the host wrote wrong: what is named `what` is not there.
 fn missing(what: &str) -> Failure {
     Failure::new(Failure::REQUEST, format_args!("{what} is null"))
@@ -217,6 +323,7 @@ fn missing(what: &str) -> Failure {
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 fn counted<T>(len: usize) -> Result<(), Failure> {
@@ -253,6 +360,7 @@ fn counted<T>(len: usize) -> Result<(), Failure> {
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Failure> {
@@ -289,6 +397,7 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
     feature = "schedule",
     feature = "secret",
     feature = "statement",
+    feature = "webauthn",
     feature = "webhook"
 ))]
 pub(crate) unsafe fn text<'a>(ptr: *const u8, len: usize) -> Result<&'a str, Failure> {
@@ -318,30 +427,38 @@ pub(crate) unsafe fn text_or_none<'a>(
     unsafe { text(ptr, len) }.map(Some)
 }
 
-/// The secrets of `lent`, handles the host lends for the call, in the order
-/// a call's JSON names them by their places.
+/// The `len` secrets whose handles stand at `ptr`, which the host lends for
+/// the call, in the order its JSON names them by their places, the first
+/// being 0. Where `len` is 0 they are none, wherever `ptr` points.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` where its pointer is null and its length
-/// is not 0 or more than memory holds, where a pointer of the list is not where a pointer may start,
+/// A [`Failure`] of kind `request` where `ptr` is null and `len` is not 0
+/// or more than memory holds, where `ptr` is not where a pointer may start,
 /// or where a handle of the list is null or not where a handle may start,
-/// which names its place.
+/// which names its place, and one of kind [`FAULT`] where a call a handle
+/// of the list was lent to broke off. A secret is only read, so a call that
+/// breaks off with a list of them leaves each whole and none marked.
 ///
 /// # Safety
 ///
-/// Where the length is not 0 and the pointer is not null, it points to as
-/// many handles, which are not written while the call reads them, each
-/// null or one the library handed over and has not freed.
+/// Where `len` is not 0 and `ptr` is not null, `ptr` points to `len`
+/// handles, which are not written while the call reads them, each null or
+/// one the library handed over and has not freed.
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
     feature = "hls",
+    feature = "openid",
     feature = "redact",
+    feature = "session",
+    feature = "token",
     feature = "webhook"
 ))]
-pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secret>, Failure> {
-    let LunarlightSecrets { ptr, len } = lent;
+pub(crate) unsafe fn secrets<'a>(
+    ptr: *const *const LunarlightSecret,
+    len: usize,
+) -> Result<Vec<&'a Secret>, Failure> {
     if len == 0 {
         return Ok(Vec::new());
     }
@@ -372,8 +489,9 @@ pub(crate) unsafe fn secrets<'a>(lent: LunarlightSecrets) -> Result<Vec<&'a Secr
         // SAFETY: the handle is aligned, and this function's caller vouches
         // that it is null or one the library handed over and has not
         // freed, which no one frees while the call reads it.
-        let secret: Option<&'a LunarlightSecret> = unsafe { handle.as_ref() };
-        secret.map(|secret| &secret.0).ok_or_else(unheld)
+        let secret: &'a LunarlightSecret = unsafe { handle.as_ref() }.ok_or_else(unheld)?;
+        secret.broken().unbroken()?;
+        Ok(&secret.0)
     });
     held.collect()
 }
@@ -409,24 +527,6 @@ pub(crate) unsafe fn numbers<'a>(ptr: *const u32, len: usize) -> Result<&'a [u32
     // vouches that it points to `len` numbers no one writes while they are
     // read.
     Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
-}
-
-/// The handle `handle`, which the host lends for the call, or hands over
-/// for it to take.
-///
-/// # Errors
-///
-/// A [`Failure`] of kind `request` that names `what`, where it is null.
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
-pub(crate) fn held<H>(handle: Option<H>, what: &str) -> Result<H, Failure> {
-    handle.ok_or_else(|| missing(what))
 }
 
 /// Where an answer is written, which is written over without being read.
@@ -467,10 +567,10 @@ pub(crate) fn answered(
 /// buffer that holds nothing where there are none.
 #[cfg(any(
     feature = "locale",
+    feature = "openid",
     feature = "schedule",
     feature = "secret",
-    feature = "statement",
-    feature = "webhook-id-token"
+    feature = "statement"
 ))]
 pub(crate) fn answered_or_none(
     out: &mut MaybeUninit<LunarlightBuffer>,
@@ -490,7 +590,12 @@ pub(crate) fn answered_or_none(
 /// # Safety
 ///
 /// As [`text`] asks, of each of the two texts.
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "openid",
+    feature = "redact",
+    feature = "webhook"
+))]
 pub(crate) unsafe fn refused(
     (kind, kind_len): (*const u8, usize),
     (about, about_len): (*const u8, usize),
@@ -534,8 +639,7 @@ pub extern "C" fn lunarlight_buffer_new(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         let mut held = Vec::new();
         held.try_reserve_exact(len).map_err(|_| {
             Failure::new(Failure::REQUEST, "no buffer of that many bytes can be made")
@@ -585,79 +689,6 @@ pub unsafe extern "C" fn lunarlight_failure_free(failure: Option<&mut Lunarlight
     }
     failure.kind = LunarlightStr::of("");
 }
-
-/// Holds `T` to `Send`: a handle is used from any thread, so each type the
-/// library hands over as one is checked to be sent between threads where
-/// it is built, and one that could not be fails the build.
-#[cfg(any(
-    feature = "doctor",
-    feature = "egress",
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
-const fn sent<T: Send>() {}
-
-#[cfg(feature = "cassette")]
-const _: () = {
-    sent::<crate::cassette::LunarlightCassette>();
-    sent::<crate::cassette::LunarlightReplay>();
-    sent::<crate::cassette::LunarlightRecorder>();
-};
-#[cfg(feature = "doctor")]
-const _: () = sent::<crate::doctor::LunarlightReport>();
-#[cfg(feature = "egress")]
-const _: () = sent::<crate::egress::LunarlightEgress>();
-#[cfg(feature = "locale")]
-const _: () = {
-    sent::<crate::locale::LunarlightTag>();
-    sent::<crate::locale::LunarlightRange>();
-    sent::<crate::locale::LunarlightAcceptLanguage>();
-};
-#[cfg(feature = "messageformat")]
-const _: () = {
-    sent::<crate::messageformat::LunarlightMessage>();
-    sent::<crate::messageformat::LunarlightPluralRules>();
-    sent::<crate::messageformat::LunarlightPluralForms>();
-};
-#[cfg(feature = "redact")]
-const _: () = {
-    sent::<crate::redact::LunarlightRedactor>();
-    sent::<crate::redact::LunarlightStream>();
-    sent::<crate::redact::LunarlightAlike>();
-    sent::<crate::redact::learned::LunarlightGate>();
-    sent::<crate::redact::learned::LunarlightLearned>();
-    sent::<crate::redact::learned::LunarlightTold>();
-};
-#[cfg(feature = "schedule")]
-const _: () = sent::<crate::schedule::LunarlightZone>();
-#[cfg(feature = "secret")]
-const _: () = sent::<crate::secret::LunarlightSecret>();
-#[cfg(feature = "trace")]
-const _: () = {
-    sent::<crate::trace::LunarlightTraceEndpoint>();
-    sent::<crate::trace::LunarlightTraceExport>();
-    sent::<crate::trace::LunarlightTracer>();
-    sent::<crate::trace::LunarlightSpan>();
-    sent::<crate::trace::meter::LunarlightMeter>();
-    sent::<crate::trace::meter::LunarlightCounter>();
-    sent::<crate::trace::meter::LunarlightHistogram>();
-    sent::<crate::trace::logger::LunarlightLogger>();
-};
-#[cfg(feature = "webhook")]
-const _: () = sent::<crate::webhook::LunarlightVerified>();
-#[cfg(feature = "webhook-id-token")]
-const _: () = sent::<crate::webhook::id_token::LunarlightIdToken>();
-#[cfg(any(
-    feature = "cassette",
-    feature = "egress",
-    feature = "messageformat",
-    feature = "webhook"
-))]
-const _: () = sent::<crate::task::LunarlightTask>();
 
 #[cfg(test)]
 mod tests;

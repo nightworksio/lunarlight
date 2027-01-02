@@ -27,6 +27,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 # `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this lint
 # can fire only on what a macro of another crate writes; the main workspace
 # allows it for the code `wit_bindgen::generate!` writes.
@@ -44,6 +46,13 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["fastly", "compute", "wasm", "web", "framework"]
+categories = ["web-programming::http-server", "wasm"]
+
+[features]
+# `Unopened` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
 
 # Each crate of ours is asked for at the version a release writes too, as
 # crates.io holds a path dependency to the version it names.
@@ -53,13 +62,17 @@ publish.workspace = true
 http = "1"
 # The application a request is answered by.
 lunarlight-moth = { path = "../../crates/lunarlight-moth", version = "0.0.0" }
-# What the host hands the application: the time, its random bytes, which each
-# request's id is drawn from as well, its egress and its KV store. The two
-# adapters are workspaces of their own beside this one.
+# What the host works with and hands the application: the time and its random
+# bytes, which each request's id is drawn from as well, named from their own
+# crates; and its egress and its KV store, adapters it hands on, which are
+# workspaces of their own beside this one.
 lunarlight-clock = { path = "../../crates/lunarlight-clock", version = "0.0.0" }
 lunarlight-egress-fastly = { path = "../lunarlight-egress-fastly", version = "0.0.0" }
 # The files port in a bucket of S3's, reached through the egress client.
 lunarlight-files-s3 = { path = "../../crates/lunarlight-files-s3", version = "0.0.0" }
+# The lines the application and its host write.
+lunarlight-log = { path = "../../crates/lunarlight-log", version = "0.0.0" }
+lunarlight-problem = { path = "../../crates/lunarlight-problem", version = "0.0.0", optional = true }
 lunarlight-rand = { path = "../../crates/lunarlight-rand", version = "0.0.0", features = ["system"] }
 lunarlight-store-fastly-kv = { path = "../lunarlight-store-fastly-kv", version = "0.0.0" }
 # The queue a service keeps in its KV store, and the consumers of the
@@ -87,6 +100,8 @@ lunarlight-settings = { path = "../../crates/lunarlight-settings", version = "0.
 # The messages the tests send.
 lunarlight-json = { path = "../../crates/lunarlight-json", version = "0.0.0" }
 lunarlight-store = { path = "../../crates/lunarlight-store", version = "0.0.0", features = ["limit", "once"] }
+# The checks of doctor's report, the example's own among them.
+lunarlight-doctor = { path = "../../crates/lunarlight-doctor", version = "0.0.0", default-features = false }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto", version = "0.0.0" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
@@ -97,9 +112,24 @@ lunarlight-egress = { path = "../../crates/lunarlight-egress", version = "0.0.0"
 lunarlight-moth-files = { path = "../../crates/lunarlight-moth-files", version = "0.0.0" }
 lunarlight-signin = { path = "../../crates/lunarlight-signin", version = "0.0.0", default-features = false }
 lunarlight-token = { path = "../../crates/lunarlight-token", version = "0.0.0" }
+# The contract of the starter project, `tests/starter/`, the body it holds to a
+# type, the types it reads a body into and answers with, the JSON its tests send
+# and expect, and the runtime they run on.
+lunarlight-contract = { path = "../../crates/lunarlight-contract", version = "0.0.0" }
+lunarlight-moth-contract = { path = "../../crates/lunarlight-moth-contract", version = "0.0.0" }
+lunarlight-typed = { path = "../../crates/lunarlight-typed", version = "0.0.0" }
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for Fastly Compute alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-wasip1"]
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

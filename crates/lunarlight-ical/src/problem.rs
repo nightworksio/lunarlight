@@ -13,7 +13,8 @@ impl Explain for Error {
             | Kind::TooManyComponents { .. }
             | Kind::TooManyProperties { .. }
             | Kind::TooManyParams { .. }
-            | Kind::TooDeep { .. } => (
+            | Kind::TooDeep { .. }
+            | Kind::CutShort => (
                 messages::explained_read(),
                 said::larger(Held::Read),
                 said::split(),
@@ -47,6 +48,11 @@ impl Explain for Error {
                 messages::explained_write(),
                 messages::explained_unwritten(),
                 messages::explained_todo_control(),
+            ),
+            Kind::Recurrence => (
+                messages::explained_write(),
+                messages::explained_unwritten(),
+                messages::explained_todo_recurrence(),
             ),
             Kind::Syntax
             | Kind::Unclosed
@@ -115,7 +121,7 @@ mod tests {
                     Limits::new(),
                 )
                 .unwrap()
-                .occurrences(&Window::new(Timestamp::MIN, Timestamp::MAX), |_| None)
+                .occurrences(&Window::new(Timestamp::MIN, Timestamp::MAX), |_| None).strict()
                 .unwrap_err(),
                 READ,
                 UNREAD,
@@ -140,6 +146,16 @@ mod tests {
                 WRITE,
                 UNWRITTEN,
                 "Take the control",
+            ),
+            (
+                Calendar::new("p")
+                    .with_event(&Event::new("u", Timestamp::UNIX_EPOCH).with_rule(
+                        crate::Rule::parse("FREQ=DAILY").unwrap(),
+                    ))
+                    .unwrap_err(),
+                WRITE,
+                UNWRITTEN,
+                "Give the event a start",
             ),
         ];
         for (error, what, means, todo) in cases {

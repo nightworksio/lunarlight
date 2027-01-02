@@ -52,7 +52,11 @@ fn a_string_is_replaced_between_its_own_quotes_and_nothing_else() {
 fn a_value_of_another_kind_is_replaced_whole() {
     for (text, value, written) in [
         (r#"{"a": null}"#, New::String("b"), r#"{"a": "b"}"#),
-        (r#"{"a": "b"}"#, New::Number("1.50"), r#"{"a": 1.50}"#),
+        (
+            r#"{"a": "b"}"#,
+            New::number("1.50").unwrap(),
+            r#"{"a": 1.50}"#,
+        ),
         (r#"{"a": [1, 2]}"#, New::Bool(false), r#"{"a": false}"#),
         (r#"{"a": 1}"#, New::Null, r#"{"a": null}"#),
         (r#"{"a": 1}"#, New::Bool(true), r#"{"a": true}"#),
@@ -74,7 +78,7 @@ fn a_value_of_another_kind_is_replaced_whole() {
 fn a_value_that_says_the_same_is_left_as_it_is_written() {
     for (text, value) in [
         (r#"{"a": "\u0062"}"#, New::String("b")),
-        (r#"{"a": 1.50}"#, New::Number("1.50")),
+        (r#"{"a": 1.50}"#, New::number("1.50").unwrap()),
         (r#"{"a": true}"#, New::Bool(true)),
         (r#"{"a": false}"#, New::Bool(false)),
         (r#"{"a": null}"#, New::Null),
@@ -86,7 +90,7 @@ fn a_value_that_says_the_same_is_left_as_it_is_written() {
     }
     // The same number spelled otherwise is what the caller asks for.
     let edits = document(r#"{"a": 1.50}"#)
-        .set(&keys(&["a"]), &New::Number("1.5"))
+        .set(&keys(&["a"]), &New::number("1.5").unwrap())
         .expect("it is set");
     assert_eq!(applied(r#"{"a": 1.50}"#, &edits), r#"{"a": 1.5}"#);
     let edits = document(r#"{"a": true}"#)
@@ -116,7 +120,10 @@ fn an_object_is_written_where_a_null_was_in_the_layout_around_it() {
         "{\n  \"a\": {\n    \"b\": \"c\"\n  }\n}"
     );
     let text = "[\r\n\t1,\r\n\t2\r\n]";
-    let value = New::Array(vec![New::Number("3"), New::Object(vec![("x", New::Null)])]);
+    let value = New::Array(vec![
+        New::number("3").unwrap(),
+        New::Object(vec![("x", New::Null)]),
+    ]);
     let edits = document(text)
         .set(&[Step::Index(1)], &value)
         .expect("it is set");
@@ -128,7 +135,7 @@ fn an_object_is_written_where_a_null_was_in_the_layout_around_it() {
 
 #[test]
 fn the_document_s_own_value_is_replaced_in_its_layout() {
-    let value = New::Object(vec![("a", New::Number("1"))]);
+    let value = New::Object(vec![("a", New::number("1").unwrap())]);
     let edits = document("\"x\"").set(&[], &value).expect("it is set");
     assert_eq!(applied("\"x\"", &edits), "{\n  \"a\": 1\n}");
     let edits = document("[1]").set(&[], &value).expect("it is set");
@@ -204,7 +211,7 @@ fn a_new_key_is_written_as_its_neighbours_are() {
 #[test]
 fn the_caller_s_layout_is_used_where_the_document_shows_none() {
     let options = Options::new()
-        .indent(crate::Indent::Tab)
+        .indent(crate::Indent::TAB)
         .line_end(crate::LineEnd::CrLf);
     let document = parse("{}", &options).expect("it is JSON");
     let edits = document
@@ -269,7 +276,7 @@ fn what_the_document_escapes_is_escaped() {
 fn a_member_is_inserted_where_it_is_asked_for() {
     let text = "{\n  \"b\": 1,\n  \"a\": 2\n}";
     let document = document(text);
-    let value = New::Number("3");
+    let value = New::number("3").unwrap();
     for (index, written) in [
         (0, "{\n  \"x\": 3,\n  \"b\": 1,\n  \"a\": 2\n}"),
         (1, "{\n  \"b\": 1,\n  \"x\": 3,\n  \"a\": 2\n}"),
@@ -316,7 +323,7 @@ fn a_member_is_inserted_only_into_an_object_that_lacks_its_key() {
         (Kind::NoPath, 0)
     );
     assert_eq!(
-        refused(document.insert(&[], "x", &New::Number("+1"))),
+        refused(document.insert(&[], "x", &New::Raw("+1"))),
         (Kind::Spelling, 0)
     );
 }
@@ -455,7 +462,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     let document = parse(text, &options).expect("it is JSON");
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::String("abc"))),
-        (Kind::TooLarge { limit: 11 }, 6)
+        (Kind::TooLarge { most: 11 }, 6)
     );
     let edits = document
         .set(&keys(&["a"]), &New::String("a"))
@@ -468,23 +475,23 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     let deep = New::Array(vec![New::Array(vec![])]);
     assert_eq!(
         refused(document.set(&keys(&["a"]), &deep)),
-        (Kind::TooDeep { limit: 2 }, 6)
+        (Kind::TooDeep { most: 2 }, 6)
     );
     assert_eq!(
         refused(document.set(&[Step::Key("a"), Step::Index(0)], &New::Array(vec![]))),
-        (Kind::TooDeep { limit: 2 }, 7)
+        (Kind::TooDeep { most: 2 }, 7)
     );
     assert_eq!(
         refused(document.put(&keys(&["b", "c", "d"]), &New::Null)),
-        (Kind::TooDeep { limit: 2 }, 0)
+        (Kind::TooDeep { most: 2 }, 0)
     );
     assert_eq!(
         refused(document.insert(&[], "bb", &New::Null)),
-        (Kind::TooLarge { limit: 11 }, 9)
+        (Kind::TooLarge { most: 11 }, 9)
     );
     assert_eq!(
         refused(document.rename(&keys(&["a"]), "abcd")),
-        (Kind::TooLarge { limit: 11 }, 2)
+        (Kind::TooLarge { most: 11 }, 2)
     );
     // A key as long as the limits leave room for fits.
     assert!(document.rename(&keys(&["a"]), "ab").is_ok());
@@ -495,7 +502,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     .expect("it is JSON");
     assert_eq!(
         refused(two.insert_at(&[], 1, "x", &New::Null)),
-        (Kind::TooLarge { limit: 20 }, 8)
+        (Kind::TooLarge { most: 20 }, 8)
     );
     let empty = parse(
         "{}",
@@ -504,7 +511,7 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
     .expect("it is JSON");
     assert_eq!(
         refused(empty.insert(&[], "a", &New::Null)),
-        (Kind::TooLarge { limit: 4 }, 1)
+        (Kind::TooLarge { most: 4 }, 1)
     );
 }
 
@@ -520,12 +527,12 @@ fn what_a_wide_indentation_would_nest_stops_at_the_bytes() {
     let mut path = vec![Step::Key("b")];
     path.extend(names.iter().map(|name| Step::Key(name.as_str())));
     let error = document.put(&path, &New::Null).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
     let nested = (0..60).fold(New::Null, |inner, _| New::Array(vec![inner]));
     let error = document.set(&keys(&["a"]), &nested).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
     let error = document.insert(&[], "b", &nested).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooLarge { limit });
+    assert_eq!(error.reason(), Kind::TooLarge { most: limit });
 }
 
 #[test]
@@ -566,7 +573,7 @@ fn a_raw_value_must_be_one_json_value_and_nothing_around_it() {
         let within = |value| New::Array(vec![value]);
         assert_eq!(
             refused(document(text).insert(&[], "b", &within(New::Raw(raw)))),
-            refused(document(text).insert(&[], "b", &within(New::Number("01")))),
+            refused(document(text).insert(&[], "b", &within(New::Raw("01")))),
             "{raw:?}"
         );
     }
@@ -582,20 +589,20 @@ fn a_raw_value_is_held_to_the_limits_of_its_place() {
     assert_eq!(applied(text, &edits), r#"{"a": [[]]}"#);
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Array(vec![two.clone()]))),
-        (Kind::TooDeep { limit: 3 }, 6)
+        (Kind::TooDeep { most: 3 }, 6)
     );
     assert_eq!(
         refused(document.set(&[Step::Key("a"), Step::Index(0)], &two)),
-        (Kind::TooDeep { limit: 3 }, 7)
+        (Kind::TooDeep { most: 3 }, 7)
     );
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Raw("\"a long string\""))),
-        (Kind::TooLarge { limit: 16 }, 6)
+        (Kind::TooLarge { most: 16 }, 6)
     );
     let long = "\"".to_owned() + &"a".repeat(20) + "\"";
     assert_eq!(
         refused(document.set(&keys(&["a"]), &New::Raw(&long))),
-        (Kind::TooLarge { limit: 16 }, 6)
+        (Kind::TooLarge { most: 16 }, 6)
     );
 }
 
@@ -606,7 +613,7 @@ fn objects_are_put_only_so_deep() {
     let error = document
         .put(&keys(&["a"; 129]), &New::String("b"))
         .expect_err("too deep");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 128 });
     let edits = document
         .put(&keys(&["a"; 128]), &New::String("b"))
         .expect("it fits");
@@ -656,7 +663,7 @@ fn a_put_through_an_index_finds_it_and_never_adds_one() {
     );
     let path = [Step::Key("a"), Step::Index(0), Step::Key("b")];
     let edits = document(text)
-        .put(&path, &New::Number("2"))
+        .put(&path, &New::number("2").unwrap())
         .expect("it is set");
     assert_eq!(applied(text, &edits), r#"{"a": [{"b": 2}]}"#);
 }

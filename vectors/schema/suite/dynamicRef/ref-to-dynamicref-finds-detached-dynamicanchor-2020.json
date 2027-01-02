@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/ref-to-dynamicref-finds-detached-dynamicanchor-2020",
+  "input": {
+    "description": "$ref to $dynamicRef finds detached $dynamicAnchor (2020)",
+    "schema": "{\"$ref\": \"http://localhost:1234/detached-dynamicref.json#/$defs/foo\"}",
+    "external": [
+      [
+        "http://localhost:1234/detached-dynamicref.json",
+        "{\"$defs\": {\"foo\": {\"$dynamicRef\": \"#detached\"}, \"detached\": {\"$dynamicAnchor\": \"detached\", \"type\": \"integer\"}}}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "number is valid",
+        "data": "1"
+      },
+      {
+        "description": "non-number is invalid",
+        "data": "\"a\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "document": "http://localhost:1234/detached-dynamicref.json",
+    "at": "/$defs/foo/$dynamicRef",
+    "keyword": "$dynamicRef"
+  }
+}

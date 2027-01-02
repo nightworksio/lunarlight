@@ -6,8 +6,12 @@
 /// hands back byte for byte. So each is text.
 interface webauthn {
   use said.{said};
+  use time.{instant};
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     configuration, rp-id, app-id, android-apps, origins, top-origins,
     algorithms, formats, roots, status-list, models, lifetime, user, listed,
     random,
@@ -52,15 +56,15 @@ interface webauthn {
   /// Whether a configuration describes a relying party that can hold.
   configuration: func(configuration: string) -> result<_, failure>;
 
-  /// A registration begun at `now`, in milliseconds since the Unix epoch,
+  /// A registration begun at `now`,
   /// its challenge drawn from `random`, 32 bytes of the host's.
-  begin-registration: func(configuration: string, now: s64, user: user, excluded: list<string>, random: list<u8>) -> result<begun, failure>;
+  begin-registration: func(configuration: string, now: instant, user: user, excluded: list<string>, random: list<u8>) -> result<begun, failure>;
 
-  begin-authentication: func(configuration: string, now: s64, allowed: list<string>, random: list<u8>) -> result<begun, failure>;
+  begin-authentication: func(configuration: string, now: instant, allowed: list<string>, random: list<u8>) -> result<begun, failure>;
 
-  finish-registration: func(configuration: string, ceremony: string, response: string, now: s64) -> result<registered, failure>;
+  finish-registration: func(configuration: string, ceremony: string, response: string, now: instant) -> result<registered, failure>;
 
-  finish-authentication: func(configuration: string, ceremony: string, response: string, %record: string, now: s64) -> result<authenticated, failure>;
+  finish-authentication: func(configuration: string, ceremony: string, response: string, %record: string, now: instant) -> result<authenticated, failure>;
 
   /// A credential record read, and written again.
   %record: func(json: string) -> result<string, failure>;

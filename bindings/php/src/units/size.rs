@@ -1,13 +1,12 @@
 //! `Lunarlight\Units\Size`, `Places` and `Written`: sizes in bytes, and
 //! the `System`, `Unit` and `Bare` they are read and written by.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_units as units;
 
 use super::{UnitsError, whole};
-use crate::enumeration;
+use crate::mirrored;
 use crate::number::count;
 use crate::thrown::made_by_factories;
 
@@ -25,15 +24,7 @@ pub enum System {
     Binary,
 }
 
-impl System {
-    /// The crate's system this case is.
-    pub(crate) const fn read(self) -> units::System {
-        match self {
-            Self::Decimal => units::System::Decimal,
-            Self::Binary => units::System::Binary,
-        }
-    }
-}
+crate::mirrored::mirrored!(System, units::System, read, [Decimal, Binary]);
 
 /// A unit of bytes, with one size and one symbol, its value.
 #[php_enum]
@@ -81,6 +72,11 @@ pub enum Unit {
     Exbibyte,
 }
 
+crate::mirrored::mirrored!(Unit, units::Unit, read and of, [
+    Byte, Kilobyte, Megabyte, Gigabyte, Terabyte, Petabyte, Exabyte, Kibibyte, Mebibyte,
+    Gibibyte, Tebibyte, Pebibyte, Exbibyte,
+]);
+
 impl Unit {
     /// Every case, in the order they are declared.
     const ALL: [Self; 13] = [
@@ -99,48 +95,10 @@ impl Unit {
         Self::Exbibyte,
     ];
 
-    /// The crate's unit this case is.
-    pub(crate) const fn read(self) -> units::Unit {
-        match self {
-            Self::Byte => units::Unit::Byte,
-            Self::Kilobyte => units::Unit::Kilobyte,
-            Self::Megabyte => units::Unit::Megabyte,
-            Self::Gigabyte => units::Unit::Gigabyte,
-            Self::Terabyte => units::Unit::Terabyte,
-            Self::Petabyte => units::Unit::Petabyte,
-            Self::Exabyte => units::Unit::Exabyte,
-            Self::Kibibyte => units::Unit::Kibibyte,
-            Self::Mebibyte => units::Unit::Mebibyte,
-            Self::Gibibyte => units::Unit::Gibibyte,
-            Self::Tebibyte => units::Unit::Tebibyte,
-            Self::Pebibyte => units::Unit::Pebibyte,
-            Self::Exbibyte => units::Unit::Exbibyte,
-        }
-    }
-
-    /// The case the crate's unit is.
-    pub(crate) const fn of(unit: units::Unit) -> Self {
-        match unit {
-            units::Unit::Byte => Self::Byte,
-            units::Unit::Kilobyte => Self::Kilobyte,
-            units::Unit::Megabyte => Self::Megabyte,
-            units::Unit::Gigabyte => Self::Gigabyte,
-            units::Unit::Terabyte => Self::Terabyte,
-            units::Unit::Petabyte => Self::Petabyte,
-            units::Unit::Exabyte => Self::Exabyte,
-            units::Unit::Kibibyte => Self::Kibibyte,
-            units::Unit::Mebibyte => Self::Mebibyte,
-            units::Unit::Gibibyte => Self::Gibibyte,
-            units::Unit::Tebibyte => Self::Tebibyte,
-            units::Unit::Pebibyte => Self::Pebibyte,
-            units::Unit::Exbibyte => Self::Exbibyte,
-        }
-    }
-
     /// The case whose symbol is `symbol`, as the crate names the one a
     /// slip of a unit meant.
     pub(crate) fn named(symbol: &str) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::symbol, &symbol)
+        mirrored::case_of(&Self::ALL, Self::symbol, &symbol)
     }
 
     /// Its symbol, the crate's name for it.
@@ -168,16 +126,7 @@ pub enum Bare {
     Binary,
 }
 
-impl Bare {
-    /// The crate's meaning this case is.
-    const fn read(self) -> units::Bare {
-        match self {
-            Self::Refused => units::Bare::Refused,
-            Self::Decimal => units::Bare::Decimal,
-            Self::Binary => units::Bare::Binary,
-        }
-    }
-}
+crate::mirrored::mirrored!(Bare, units::Bare, read, [Refused, Decimal, Binary]);
 
 /// Sizes in bytes, read and written as the crate reads and writes them:
 /// each unit has one size and one symbol, so a figure means one count
@@ -226,9 +175,9 @@ impl Size {
     ///
     /// A `UnitsError` that says why the text is no size.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>, bare: Option<Bare>) -> Result<i64, PhpException> {
+    pub fn read(text: &str, bare: Option<Bare>) -> Result<i64, PhpException> {
         let bare = bare.map_or(units::Bare::Refused, Bare::read);
-        let bytes = units::read(&String::from_utf8_lossy(text.into()), bare);
+        let bytes = units::read(text, bare);
         whole(bytes.map_err(UnitsError::thrown)?)
     }
 }

@@ -9,7 +9,8 @@ declare(strict_types=1);
 //
 // - `echo`: sends each message back as it came, answers a ping with a pong, and a close with the
 //   close; told `ping-me` it pings, and says `ponged <payload>` once the pong comes back; told
-//   `close-me` it closes with 4000, and told `huge` it sends a binary message of 70,000 bytes;
+//   `close-me` it closes with 4000, told `huge` it sends a binary message of 70,000 bytes, and told
+//   `later` it sends `later` back after 300 milliseconds;
 // - `silent`: reads nothing more, and sends nothing, until it is stopped.
 //
 // It is started and stopped by {@see \Lunarlight\Tests\Support\WebSocketServer}.
@@ -94,12 +95,19 @@ $written = static function (int $opcode, string $payload): string {
     return $head . $payload;
 };
 
+/** Sends `later` back once 300 milliseconds have passed. */
+$later = static function () use ($connection, $written): void {
+    usleep(300_000);
+    fwrite($connection, $written(0x1, 'later'));
+};
+
 while (true) {
     [$opcode, $payload] = $frame();
     match (true) {
         $opcode === 0x1 && $payload === 'ping-me' => fwrite($connection, $written(0x9, 'p')),
         $opcode === 0x1 && $payload === 'close-me' => fwrite($connection, $written(0x8, pack('n', 4000))),
         $opcode === 0x1 && $payload === 'huge' => fwrite($connection, $written(0x2, str_repeat('h', 70_000))),
+        $opcode === 0x1 && $payload === 'later' => $later(),
         $opcode === 0x1, $opcode === 0x2 => fwrite($connection, $written($opcode, $payload)),
         $opcode === 0x9 => fwrite($connection, $written(0xa, $payload)),
         $opcode === 0xa => fwrite($connection, $written(0x1, "ponged {$payload}")),

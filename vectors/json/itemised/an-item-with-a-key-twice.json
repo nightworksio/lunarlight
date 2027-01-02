@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "itemised/an-item-with-a-key-twice",
+  "input": {
+    "text": "{\"list\":[{\"a\":1,\"a\":2},{\"b\":1}]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":[[0],[1]]}",
+      "items": [
+        {
+          "error": "repeated",
+          "at": 7
+        },
+        "{\"b\":1}"
+      ]
+    }
+  }
+}

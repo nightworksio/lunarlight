@@ -23,8 +23,19 @@
 // name, by the last segment of the name without its extension, where it says more than its `$defs`:
 // a contract kept as a file for each type reads as the types it holds. A reference to a named type
 // is a `named` type, and the comparison of two models compares each named type once.
+//
+// A schema read with a keyword of its caller's that marks a secret has the value of each schema so
+// marked as a `secret` type, where the mark is and wherever the schema is reached. A mark on a schema
+// that may be `null` is on what it is where it is not, and one on a variant of a tagged union on each
+// of its fields but the tag, and on any other member it may have.
+//
+// A mark is never lost where one type is made of several schemas. Where two of them say what one value
+// is and either marks it, or anything it reaches, the value is a secret: a field joined to a union's
+// options that an option says anew, and what other members an object may have. A mark the type has no
+// place for is on the whole value: on the tag of a union, on its `null`, or on what a text holds. What
+// a secret is where it is left out is as much of one, so a field that reaches a mark has no `preset`.
 
-import { isList } from '@nightworksio/lunarlight-bytes';
+import { isList } from '@nightworksio/lunarlight-shared';
 
 /** A value of a closed set: `null`, a boolean, a number as the schema writes it, or a string. */
 export type Constant =
@@ -36,7 +47,7 @@ export type Constant =
 /**
  * A type: any value, `null` alone, a boolean, a whole number, a number or a string with its
  * `format`, one of a closed set of values, items of one type, items each of its own type by their
- * place, members of one type by any name, a type or `null`, the named type of a name, or a struct
+ * place, members of one type by any name, a type or `null`, a type whose value is a secret, the named type of a name, or a struct
  * or a union written in place, with no name of its own.
  */
 export type Type =
@@ -51,6 +62,7 @@ export type Type =
     | { readonly kind: 'tuple'; readonly items: readonly Type[] }
     | { readonly kind: 'map'; readonly value: Type }
     | { readonly kind: 'nullable'; readonly inner: Type }
+    | { readonly kind: 'secret'; readonly inner: Type }
     | { readonly kind: 'named'; readonly name: string }
     | { readonly kind: 'inline'; readonly shape: Shape };
 
@@ -73,7 +85,19 @@ export interface Field {
     readonly required: boolean;
     /** Its `description`, or its `title` where it has none. */
     readonly doc: string | undefined;
+    /** What its schema's `default` says it is where it is left out, where it says so. */
+    readonly preset?: Preset | undefined;
 }
+
+/**
+ * What a `default` says: one value, a list or an object of nothing, or `other`, a list or an object
+ * that holds something, which is not kept.
+ */
+export type Preset =
+    | { readonly kind: 'constant'; readonly value: Constant }
+    | { readonly kind: 'empty_list' }
+    | { readonly kind: 'empty_map' }
+    | { readonly kind: 'other' };
 
 /** Fields by name, in the order they are written, and what other members an object may have. */
 export interface Struct {
@@ -140,6 +164,11 @@ export class Model {
     entry(): Type {
         return this.#entry;
     }
+}
+
+/** `type`, or what it marks as a secret: what a value of it is, whoever may see it. */
+export function plain(type: Type): Type {
+    return type.kind === 'secret' ? plain(type.inner) : type;
 }
 
 /** Whether `type` is a closed set of strings and nothing else. */

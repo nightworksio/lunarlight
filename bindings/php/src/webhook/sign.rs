@@ -1,33 +1,31 @@
 //! `Lunarlight\Webhook\PrivateKey` and `Signer`: the sending side of
-//! the component, over the bridge's `sign`.
-
-use std::convert::identity;
+//! the component, over the crate's `sign`.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::Failure;
-use lunarlight_bridge::secret::Secret;
-use lunarlight_bridge::webhook as bridge;
-use serde_json::{Map, Value, json};
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_rand::Undrawn;
+use lunarlight_secret::Secret;
+use lunarlight_webhook::{Outgoing, SendingKey};
 
 use super::scheme::{Made, scheme_of};
-use super::{Key, Sent, Unsigned, UnsignedReason, dumped, keyed};
-use crate::lent::Lent;
-use crate::{bridged, failure, time};
+use super::{Key, Sent, Unsigned, UnsignedReason};
+use crate::openid::{at_once, dumped};
+use crate::{failure, time};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
 /// covers where the scheme signs one. It is read as it is made, as the
 /// crate reads it, so a key that cannot be read is refused there and not
-/// when a delivery is signed. Nothing shows it: it is held as the bridge's
-/// secret handle, which is lent to each signature.
+/// when a delivery is signed. Nothing shows it: it is held as the crate
+/// holds one, as a secret, which each signature signs with.
 #[php_class]
 #[php(name = "Lunarlight\\Webhook\\PrivateKey")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct PrivateKey {
-    pem: Secret,
+    key: lunarlight_crypto::PrivateKey,
     id: Option<String>,
 }
 
@@ -41,9 +39,11 @@ impl PrivateKey {
     /// private key that can be read, which names no part of it.
     #[php(sensitive(pem, id))]
     pub fn __construct(pem: &str, id: Option<String>) -> Result<Self, PhpException> {
-        let pem = Secret::new(pem.as_bytes(), None);
-        bridge::check_private_key(&pem).map_err(|failure| unsigned(&failure))?;
-        Ok(Self { pem, id })
+        // A key that cannot be read signs nothing, as the packages' own
+        // code says of it.
+        lunarlight_crypto::PrivateKey::from_pem(&Secret::new(pem.to_owned()))
+            .map(|key| Self { key, id })
+            .map_err(|_| unsigned(lunarlight_webhook::SignError::UnusableKey))
     }
 
     /// The id the signature covers.
@@ -65,18 +65,10 @@ impl PrivateKey {
 /// The key a signer holds.
 enum Held {
     Shared(Key),
-    Private { pem: Secret, id: Option<String> },
-}
-
-impl Held {
-    /// The key as the bridge reads one, `{ "secret", "id" }` or
-    /// `{ "pem", "id" }`, its secret the place it is lent at in `lent`.
-    fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
-        match self {
-            Self::Shared(key) => key.given(lent),
-            Self::Private { pem, id } => keyed("pem", lent.lend(pem), id.as_deref()),
-        }
-    }
+    Private {
+        key: lunarlight_crypto::PrivateKey,
+        id: Option<String>,
+    },
 }
 
 /// A delivery signed under a vendor's scheme, as that vendor would sign it.
@@ -104,11 +96,11 @@ impl Signer {
             Held::Shared(key.copy())
         } else if let Some(private) = key.extract::<ClassRef<PrivateKey>>() {
             Held::Private {
-                pem: private.pem.clone(),
+                key: private.key.clone(),
                 id: private.id.clone(),
             }
         } else if let Some(text) = key.str() {
-            Held::Shared(Key::text(text))
+            Held::Shared(Key::text(text, None))
         } else {
             return Err(failure::type_error(
                 "a key is a Key, its text or a PrivateKey",
@@ -133,23 +125,34 @@ impl Signer {
         sent: Option<&Sent>,
     ) -> Result<ZBox<ZendHashTable>, PhpException> {
         let at = time::instant(at)?;
-        let mut lent = Lent::default();
-        let mut request = Map::new();
-        self.scheme.written(&mut request);
-        request.insert("key".to_owned(), self.key.given(&mut lent));
-        request.insert("at".to_owned(), json!(at.to_string()));
+        let scheme = self.scheme.engine();
+        let mut outgoing = Outgoing::new(body.into(), at);
         if let Some(id) = id {
-            request.insert("id".to_owned(), json!(id));
+            outgoing = outgoing.id(id);
         }
         if let Some(sent) = sent {
-            sent.written(&mut request);
+            outgoing = outgoing.sent(sent.engine());
         }
-        let request = Value::Object(request).to_string();
-        let signed = bridge::sign(&request, body.into(), &lent.all())
-            .map_err(|failure| unsigned(&failure))?;
-        let signed: Vec<(String, String)> = bridged::typed(signed)?;
+        // An Ed25519 signature, the one a private key signs a delivery with,
+        // is made from the key and the message alone.
+        let crypto = RustCrypto::new(Undrawn);
+        let signed = match &self.key {
+            Held::Shared(key) => {
+                let key = key.engine();
+                let signed =
+                    lunarlight_webhook::sign(&crypto, &scheme, SendingKey::Shared(&key), &outgoing);
+                at_once(signed, unsigned)
+            }
+            Held::Private { key, id } => {
+                let key = SendingKey::Private(key, id.as_deref());
+                at_once(
+                    lunarlight_webhook::sign(&crypto, &scheme, key, &outgoing),
+                    unsigned,
+                )
+            }
+        }?;
         let mut headers = ZendHashTable::new();
-        for (name, value) in signed {
+        for (name, value) in signed.headers() {
             headers.insert(name.as_str(), value.as_str())?;
         }
         Ok(headers)
@@ -166,14 +169,17 @@ impl Signer {
     }
 }
 
-/// The `Unsigned` for what the bridge would not sign, of its reason, in the
+/// The `Unsigned` for what the crate would not sign, of its reason, in the
 /// engine's words.
 ///
-/// A failure of a reason PHP knows none of is an `Error` that names its
-/// kind, as `failure::case` says.
-fn unsigned(failure: &Failure) -> PhpException {
-    let reason = UnsignedReason::try_from(failure.kind).ok();
-    let why = "the engine would not sign for no reason PHP knows";
-    let reason = failure::case(failure, why, reason);
-    reason.map_or_else(identity, |reason| Unsigned::thrown(reason, failure))
+/// A refusal of a reason PHP has no case for is an `Error` that names its
+/// kind. The extension's cases are declared from the crate's own, so no
+/// build of its own crate makes one.
+fn unsigned(refusal: lunarlight_webhook::SignError) -> PhpException {
+    let kind = refusal.kind();
+    let reason = UnsignedReason::try_from(kind).ok();
+    reason
+        .map(|reason| Unsigned::thrown(reason, refusal))
+        .ok_or(kind)
+        .unwrap_or_else(failure::uncased)
 }

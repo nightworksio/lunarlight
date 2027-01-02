@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/punycode-of-ascii-alone",
+  "input": {
+    "name": "xn--abc-",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "punycode"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-check-runs-are-github-s-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "check_runs": "c1"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

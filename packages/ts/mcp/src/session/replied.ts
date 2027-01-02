@@ -9,6 +9,7 @@ import {
     rpcCall,
     rpcReply,
 } from '@nightworksio/lunarlight-json';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import { McpError } from '../error.ts';
 import { PROGRESS } from '../method.ts';
@@ -82,7 +83,7 @@ export class Report {
         if (of !== undefined) {
             named.push(['total', NewValue.number(of)]);
         }
-        named.push(...said('message', message));
+        append(named, said('message', message));
         return rpcCall({ version: '2.0', method: PROGRESS, params: { named } });
     }
 }

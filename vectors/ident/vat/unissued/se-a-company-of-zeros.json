@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/se-a-company-of-zeros",
+  "input": {
+    "text": "SE000000000001"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

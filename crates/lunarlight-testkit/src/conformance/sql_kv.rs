@@ -1,16 +1,19 @@
 //! What a key-value store kept in a table does over every SQL database.
 
-use lunarlight_store::{Kv, Sql, SqlKv};
+use lunarlight_store::{Kv, Sql, SqlKv, Statement, names};
 
 use super::kv::{cleared, key};
-use super::{Failure, ensure, kv_conformance, lease_conformance, limit_conformance};
+use super::{
+    Failure, ensure, kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key,
+};
 
 crate::suite! {
     /// What a [`SqlKv`] does over every [`Sql`]: its table is laid out once
     /// however often it is asked, the stores of the table keep apart, and it
     /// passes the suites of every key-value store, of a lease and of limits
     /// on requests coming in, each a case here. So every SQL database is a
-    /// key-value store as well, and holds a lease and a limit.
+    /// key-value store as well, and holds a lease and a limit. A row under a
+    /// key longer than it writes is read, moved and deleted.
     ///
     /// The store is `lunarlight-conformance`, beside a second one for the
     /// case about two, and each case keeps to keys under
@@ -20,6 +23,7 @@ crate::suite! {
         its_table_is_laid_out_once,
         the_stores_of_its_table_keep_apart,
         it_does_what_every_key_value_store_does,
+        a_row_under_a_longer_key_is_read_moved_and_deleted,
         it_holds_a_lease,
         it_holds_limits_on_requests_coming_in,
 }
@@ -61,6 +65,27 @@ async fn the_stores_of_its_table_keep_apart<S: Sql>(sql: &S) -> Result<(), Failu
 
 async fn it_does_what_every_key_value_store_does<S: Sql>(sql: &S) -> Result<(), Failure> {
     Ok(kv_conformance().run(&SqlKv::new(sql, STORE)).await?)
+}
+
+/// The row is written under a shorter key and renamed by a statement of its own,
+/// as a program before the bound of a key stood left it. A name is of letters,
+/// digits, `-`, `_` and `~` alone, so it is written into the statement as it is.
+async fn a_row_under_a_longer_key_is_read_moved_and_deleted<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    let kv = SqlKv::new(sql, STORE);
+    // One a run left under the longer key lies under this one, and goes too.
+    let root = cleared(&kv, "longer").await?;
+    let mut longer = root.clone();
+    longer.push(".".repeat(kv.most_key()));
+    kv.set_if(&root, b"left".to_vec(), None).await?;
+    let (from, to) = (names::name(&root)?, names::name(&longer)?);
+    let renamed = format!(
+        "UPDATE lunarlight_kv SET name = '{to}' WHERE store = '{STORE}' AND name = '{from}'"
+    );
+    sql.transaction(vec![Statement::change(renamed, Vec::new())])
+        .await?;
+    reads_a_longer_key(&kv, &longer, b"left").await
 }
 
 async fn it_holds_a_lease<S: Sql>(sql: &S) -> Result<(), Failure> {

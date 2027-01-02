@@ -30,8 +30,9 @@ use lunarlight_gateway::Error;
 use crate::crypto::drawing_or;
 use crate::failure;
 use crate::http::HostNameError;
-use crate::http::refusal::Refusal as _;
+use crate::identity::Classes;
 use crate::number::{count, ms};
+use crate::refusal::Refusal as _;
 
 pub(crate) use discord::{
     Identify, Resumable, Session as DiscordSession, Settings as DiscordSettings,
@@ -49,19 +50,19 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<LostKind>()
         .enumeration::<DiscordAct>()
         .enumeration::<SlackAct>()
-        .class::<GatewayError>()
-        .class::<Limits>()
-        .class::<Lost>()
-        .class::<Identify>()
-        .class::<DiscordSettings>()
-        .class::<Resumable>()
-        .class::<Dispatch>()
-        .class::<DiscordEffect>()
-        .class::<DiscordSession>()
-        .class::<SlackSettings>()
-        .class::<Envelope>()
-        .class::<SlackEffect>()
-        .class::<SlackSession>()
+        .identity_class::<GatewayError>()
+        .identity_class::<Limits>()
+        .identity_class::<Lost>()
+        .identity_class::<Identify>()
+        .identity_class::<DiscordSettings>()
+        .identity_class::<Resumable>()
+        .identity_class::<Dispatch>()
+        .identity_class::<DiscordEffect>()
+        .identity_class::<DiscordSession>()
+        .identity_class::<SlackSettings>()
+        .identity_class::<Envelope>()
+        .identity_class::<SlackEffect>()
+        .identity_class::<SlackSession>()
 }
 
 /// What `work` answers of a session, as it draws from `random`, the

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-broken-and-folded-within-an-escape-two-layers-deep",
+  "input": {
+    "gate": [
+      "pacafe!"
+    ],
+    "finds": "Y0dFOUNpQWdZMkZtWlQweUNpQWdNUT09"
+  },
+  "expect": {
+    "ok": true
+  }
+}

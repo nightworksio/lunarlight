@@ -12,6 +12,7 @@ use crate::{Argument, Category, PluralRules};
 
 /// Something about a message someone should look at.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Finding {
     /// What it is.
     pub kind: FindingKind,

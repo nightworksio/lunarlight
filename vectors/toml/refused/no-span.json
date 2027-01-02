@@ -7,11 +7,6 @@
     "message": "invalid value: integer `1`, expected u0"
   },
   "expect": {
-    "ok": {
-      "error": "invalid_value",
-      "at": null,
-      "line": null,
-      "fix": "Write a value the setting takes."
-    }
+    "error": "invalid_value"
   }
 }

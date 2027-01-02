@@ -6,14 +6,14 @@ import { textsOf } from '../../tools/texts.ts';
 import { Class, normal, point, readClass, without } from '../src/class.ts';
 import { token } from '../src/tokens.ts';
 import {
+    BYTES,
     Glob,
     GlobError,
     type Kind,
     Limits,
-    MOST_BYTES,
-    MOST_PRODUCT,
-    MOST_SLOT,
     Options,
+    PRODUCT,
+    SLOT,
     staysBelow,
 } from '../src/index.ts';
 import { reference } from './every.ts';
@@ -32,8 +32,8 @@ function within(glob: string, path: string): boolean {
 }
 
 test("the bounds and each kind's words are the Rust crate's", () => {
-    const { KINDS: kinds, ...bounds } = tables('glob');
-    expect(bounds).toEqual({ MOST_BYTES, MOST_PRODUCT, MOST_SLOT });
+    const { KINDS: kinds, LIMITS: limits } = tables('glob');
+    expect(limits).toEqual({ bytes: BYTES, product: PRODUCT, slot: SLOT });
     const made = (kind: Kind) => {
         if (kind === 'too_long') {
             return new GlobError(kind, 5000, 4096);
@@ -197,7 +197,7 @@ test('a long run of stars is answered at once', () => {
 });
 
 test('a glob longer than is read is refused, by its bytes of UTF-8', () => {
-    const longest = 'a'.repeat(MOST_BYTES);
+    const longest = 'a'.repeat(BYTES);
     expect(Glob.new(longest).toString()).toBe(longest);
     const longer = `${longest}a`;
     let thrown: unknown;
@@ -206,16 +206,16 @@ test('a glob longer than is read is refused, by its bytes of UTF-8', () => {
     } catch (error) {
         thrown = error;
     }
-    expect(thrown).toEqual(new GlobError('too_long', MOST_BYTES + 1, MOST_BYTES));
-    expect(thrown as GlobError).toHaveLength(MOST_BYTES + 1);
+    expect(thrown).toEqual(new GlobError('too_long', BYTES + 1, BYTES));
+    expect(thrown as GlobError).toHaveLength(BYTES + 1);
     // A caller raises the bound for globs longer than a path, or lowers it.
-    const raised = new Options().limits(new Limits().bytes(MOST_BYTES * 4));
+    const raised = new Options().limits(new Limits().bytes(BYTES * 4));
     expect(Glob.with(longer, raised).matches(longer)).toBe(true);
     const lowered = new Options().limits(new Limits().bytes(3));
     expect(refused(() => Glob.with('abcd', lowered))).toBe('too_long');
     expect(refused(() => Glob.with('éé', lowered))).toBe('too_long');
     expect(Glob.with('é', lowered).matches('é')).toBe(true);
-    expect(new Limits().mostBytes()).toBe(MOST_BYTES);
+    expect(new Limits().mostBytes()).toBe(BYTES);
     expect(new Limits().bytes(9).mostBytes()).toBe(9);
     expect(() => new Limits().bytes(-1)).toThrow(RangeError);
     expect(() => new Limits().product(0.5)).toThrow(RangeError);

@@ -28,10 +28,10 @@ pub const JOB: &str = "workflows";
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_workflow::AppWorkflows;
 /// use lunarlight_testkit::schedule::utc;
-/// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+/// use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
 /// use lunarlight_workflow::{
-///     Attempt, Engine, Failure, Flow, LIFETIME, Steps, Stop, Tries, Workflow, WorkflowName,
-///     Workflows,
+///     Attempt, Engine, WorkError, Flow, LIFETIME, STANDARD_TRIES, Steps, StopError, Workflow,
+///     WorkflowName, Workflows,
 /// };
 ///
 /// /// An order: charged, and its receipt sent a minute later.
@@ -39,19 +39,19 @@ pub const JOB: &str = "workflows";
 /// let body = |steps: Steps, order: String| async move {
 ///     let charge = move |_: Attempt| {
 ///         let order = order.clone();
-///         async move { Ok::<String, Failure>(format!("charged {order}")) }
+///         async move { Ok::<String, WorkError>(format!("charged {order}")) }
 ///     };
-///     let receipt: String = steps.run("charge", Tries::STANDARD, charge).await?;
+///     let receipt: String = steps.run("charge", STANDARD_TRIES, charge).await?;
 ///     steps.sleep("cool off", Duration::from_secs(60)).await?;
 ///     let send = move |_: Attempt| {
 ///         let receipt = receipt.clone();
-///         async move { Ok::<String, Failure>(receipt) }
+///         async move { Ok::<String, WorkError>(receipt) }
 ///     };
-///     steps.run("send the receipt", Tries::STANDARD, send).await?;
-///     Ok::<(), Stop>(())
+///     steps.run("send the receipt", STANDARD_TRIES, send).await?;
+///     Ok::<(), StopError>(())
 /// };
 /// let workflows = Workflows::new().with(Workflow::new(orders, body))?;
-/// let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1));
+/// let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(1));
 /// let engine = Engine::new(kv, clock, random, "one", LIFETIME)?;
 /// let app = App::new(()).run_workflows(workflows, engine, utc("* * * * *")?)?;
 /// assert_eq!(app.jobs().map(|(name, _)| name).collect::<Vec<_>>(), ["workflows"]);

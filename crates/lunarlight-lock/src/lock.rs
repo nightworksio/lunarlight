@@ -16,6 +16,9 @@ use crate::line::{Entering, Line, Turn};
 /// the place it was made in, and is `Send` and `Sync` where its value is
 /// `Send`.
 ///
+/// One that several requests of a Cloudflare Worker share is waited for inside
+/// `apart` of `lunarlight-apart`, as the [crate](crate) says.
+///
 /// It prints as its name alone: the value may be a credential, and what
 /// is waited for is not what a log is read for.
 pub struct Lock<T> {

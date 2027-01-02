@@ -11,12 +11,12 @@ use crate::failure;
 /// A schedule, as the minutes, hours, days of the month, months and days
 /// of the week it fires in, read as the crate reads it.
 ///
-/// Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*`, a
-/// range or a number, and lists joined by `,`; Sunday is both `0` and `7`.
+/// Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*` or a
+/// range, and lists joined by `,`; Sunday is both `0` and `7`.
 /// Where both the day of the month and the day of the week are narrowed,
 /// either is enough, and a field that starts with `*` is not narrowed, as
 /// Vixie cron reads it. Anything a dialect adds on top is refused with its
-/// reason. Only `parse()` makes one.
+/// reason, and so is a step after a single number. Only `parse()` makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Schedule\\Cron")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -105,9 +105,7 @@ impl Wall {
         minute: i64,
         second: i64,
     ) -> Result<Self, PhpException> {
-        let none = failure::value_error(format!(
-            "{year} {month} {day} {hour} {minute} {second} is no time on a wall clock"
-        ));
+        let given = [year, month, day, hour, minute, second];
         let parts = (
             i16::try_from(year),
             i8::try_from(month),
@@ -117,11 +115,10 @@ impl Wall {
             i8::try_from(second),
         );
         let (Ok(year), Ok(month), Ok(day), Ok(hour), Ok(minute), Ok(second)) = parts else {
-            return Err(none);
+            return Err(no_time(given));
         };
-        DateTime::new(year, month, day, hour, minute, second, 0)
-            .map(Self)
-            .or(Err(none))
+        let time = DateTime::new(year, month, day, hour, minute, second, 0).ok();
+        time.map(Self).ok_or(given).map_err(no_time)
     }
 
     /// The year, from -9999 to 9999.
@@ -159,4 +156,15 @@ impl Wall {
     pub fn get_second(&self) -> i64 {
         i64::from(self.0.second())
     }
+}
+
+/// The `ValueError` of `given`, a year, a month, a day, an hour, a minute
+/// and a second that are no time on a wall clock. It is cold and passed by
+/// its name, so a time that is one makes nothing of it.
+#[cold]
+pub(crate) fn no_time(given: [i64; 6]) -> PhpException {
+    let [year, month, day, hour, minute, second] = given;
+    failure::value_error(format!(
+        "{year} {month} {day} {hour} {minute} {second} is no time on a wall clock"
+    ))
 }

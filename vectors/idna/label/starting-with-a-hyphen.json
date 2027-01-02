@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/starting-with-a-hyphen",
+  "input": {
+    "label": "-a"
+  },
+  "expect": {
+    "ok": false
+  }
+}

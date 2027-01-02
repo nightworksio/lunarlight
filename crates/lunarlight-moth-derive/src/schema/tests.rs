@@ -10,7 +10,8 @@ fn read(field: &str) -> syn::Result<(Member, Vec<String>)> {
     let field = item.fields.iter().next().expect("the struct has a field");
     let ident = field.ident.as_ref().expect("the field has a name");
     let mut uses = Vec::new();
-    let member = Member::read(ident, field, &mut uses)?;
+    let member = Member::read(ident, field, &Container::default(), &mut uses)?;
+    let member = member.expect("the field is a member");
     let uses = uses.iter().map(|ty| quote!(#ty).to_string()).collect();
     Ok((member, uses))
 }
@@ -73,17 +74,27 @@ fn the_derive_writes_the_impl_a_hand_writes() {
             r#type: i64,
         }
     "#;
-    let by_hand = r##"
+    let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for NewNote {
+        impl ::lunarlight_typed::Typed for NewNote {
             const NAME: &'static str = "NewNote";
-            const SCHEMA: &'static str = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80},\"ownerEmail\":{\"type\":\"string\",\"format\":\"email\"},\"stars\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":1,\"maximum\":5},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"pinned\":{\"type\":\"boolean\"},\"owner\":{\"$ref\":\"#/$defs/Owner\"},\"seen\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/Seen\"}},\"weight\":{\"type\":\"number\"},\"type\":{\"type\":\"integer\"}},\"required\":[\"text\",\"stars\",\"tags\",\"owner\",\"seen\",\"weight\",\"type\"]}";
-            fn uses(types: &mut ::lunarlight_moth_contract::Types) {
+            const SCHEMA: &'static str = {
+                const PIECES: &[&str] = &[
+                    "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80},\"ownerEmail\":{\"type\":\"string\",\"format\":\"email\"},\"stars\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":1,\"maximum\":5},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"pinned\":{\"type\":\"boolean\"},\"owner\":{\"$ref\":",
+                    <crate::Owner as ::lunarlight_typed::Typed>::NAME,
+                    "},\"seen\":{\"type\":\"array\",\"items\":{\"$ref\":",
+                    <Seen as ::lunarlight_typed::Typed>::NAME,
+                    "}},\"weight\":{\"type\":\"number\"},\"type\":{\"type\":\"integer\"}},\"required\":[\"text\",\"stars\",\"tags\",\"owner\",\"seen\",\"weight\",\"type\"]}"
+                ];
+                const BYTES: &[u8] = &::lunarlight_typed::Types::join::<{ ::lunarlight_typed::Types::measure(PIECES) }>(PIECES);
+                ::lunarlight_typed::Types::text(BYTES)
+            };
+            fn uses(types: &mut ::lunarlight_typed::Types) {
                 types.add::<crate::Owner>();
                 types.add::<Seen>();
             }
         }
-    "##;
+    "#;
     let written = derive(tokens(source)).expect("the struct is derived");
     assert_eq!(flat(&written), flat(&tokens(by_hand)));
     assert_eq!(flat(&handed(derive(tokens(source)))), flat(&written));
@@ -94,7 +105,7 @@ fn a_struct_that_names_no_type_writes_no_uses_and_one_of_no_required_member_no_l
     let source = "struct r#Loop { r#in: Option<bool>, #[schema(optional)] out: Vec<u8> }";
     let by_hand = r#"
         #[automatically_derived]
-        impl ::lunarlight_moth_contract::Typed for r#Loop {
+        impl ::lunarlight_typed::Typed for r#Loop {
             const NAME: &'static str = "Loop";
             const SCHEMA: &'static str = "{\"type\":\"object\",\"properties\":{\"in\":{\"type\":\"boolean\"},\"out\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":0,\"maximum\":255}}}}";
         }
@@ -109,18 +120,63 @@ fn a_struct_that_says_its_crate_is_typed_by_that_one() {
         #[schema(crate = "lunarlight::typed")]
         struct Note { owner: Owner }
     "#;
-    let by_hand = r##"
+    let by_hand = r#"
         #[automatically_derived]
         impl lunarlight::typed::Typed for Note {
             const NAME: &'static str = "Note";
-            const SCHEMA: &'static str = "{\"type\":\"object\",\"properties\":{\"owner\":{\"$ref\":\"#/$defs/Owner\"}},\"required\":[\"owner\"]}";
+            const SCHEMA: &'static str = {
+                const PIECES: &[&str] = &[
+                    "{\"type\":\"object\",\"properties\":{\"owner\":{\"$ref\":",
+                    <Owner as lunarlight::typed::Typed>::NAME,
+                    "}},\"required\":[\"owner\"]}"
+                ];
+                const BYTES: &[u8] = &lunarlight::typed::Types::join::<{ lunarlight::typed::Types::measure(PIECES) }>(PIECES);
+                lunarlight::typed::Types::text(BYTES)
+            };
             fn uses(types: &mut lunarlight::typed::Types) {
                 types.add::<Owner>();
             }
         }
-    "##;
+    "#;
     let written = derive(tokens(source)).expect("the struct is derived");
     assert_eq!(flat(&written), flat(&tokens(by_hand)));
+}
+
+#[test]
+fn a_field_of_self_refers_to_the_struct_by_its_name() {
+    let source = "struct Tree { children: Vec<Self>, parent: Option<Self> }";
+    let by_hand = r#"
+        #[automatically_derived]
+        impl ::lunarlight_typed::Typed for Tree {
+            const NAME: &'static str = "Tree";
+            const SCHEMA: &'static str = {
+                const PIECES: &[&str] = &[
+                    "{\"type\":\"object\",\"properties\":{\"children\":{\"type\":\"array\",\"items\":{\"$ref\":",
+                    <Tree as ::lunarlight_typed::Typed>::NAME,
+                    "}},\"parent\":{\"$ref\":",
+                    <Tree as ::lunarlight_typed::Typed>::NAME,
+                    "}},\"required\":[\"children\"]}"
+                ];
+                const BYTES: &[u8] = &::lunarlight_typed::Types::join::<{ ::lunarlight_typed::Types::measure(PIECES) }>(PIECES);
+                ::lunarlight_typed::Types::text(BYTES)
+            };
+            fn uses(types: &mut ::lunarlight_typed::Types) {
+                types.add::<Self>();
+                types.add::<Self>();
+            }
+        }
+    "#;
+    let written = derive(tokens(source)).expect("the struct is derived");
+    assert_eq!(flat(&written), flat(&tokens(by_hand)));
+}
+
+#[test]
+fn a_place_stands_in_no_text_a_member_writes() {
+    // A name the field gives that holds the character a place is: it is
+    // escaped, so the one place in the schema is the type's.
+    let source = r#"struct Note { #[serde(rename = "a\u{0}b")] owner: Owner }"#;
+    let written = flat(&derive(tokens(source)).expect("the struct is derived"));
+    assert!(written.contains(r#""{\"type\":\"object\",\"properties\":{\"a\\u0000b\":{\"$ref\":",<Owneras::lunarlight_typed::Typed>::NAME,"}},"#), "{written}");
 }
 
 #[test]
@@ -130,7 +186,7 @@ fn a_fault_is_handed_to_the_compiler_as_an_error_and_no_impl() {
     ))));
     assert!(written.contains("compile_error!"), "{written}");
     assert!(written.contains("`Typed`isderivedoverfields"), "{written}");
-    assert!(!written.contains("lunarlight_moth_contract"), "{written}");
+    assert!(!written.contains("lunarlight_typed"), "{written}");
 }
 
 #[test]
@@ -149,12 +205,12 @@ fn each_type_says_its_member() {
             "Vec<Vec<f64>>",
             r#"{"type":"array","items":{"type":"array","items":{"type":"number"}}}"#,
         ),
-        ("Owner", r##"{"$ref":"#/$defs/Owner"}"##),
-        ("crate::r#Owner", r##"{"$ref":"#/$defs/Owner"}"##),
+        ("Owner", "{\"$ref\":\0}"),
+        ("crate::r#Owner", "{\"$ref\":\0}"),
         ("Option<String>", r#"{"type":"string"}"#),
         (
             "Option<Vec<Owner>>",
-            r##"{"type":"array","items":{"$ref":"#/$defs/Owner"}}"##,
+            "{\"type\":\"array\",\"items\":{\"$ref\":\0}}",
         ),
         ("(String)", r#"{"type":"string"}"#),
     ] {
@@ -432,7 +488,8 @@ fn a_rule_is_of_the_kinds_it_holds_and_refused_of_every_other() {
     }
     // The words that are no rule are of every kind.
     for (ty, _) in KINDS {
-        let field = format!("#[schema(name = \"other\", optional)] it: {ty}");
+        let field =
+            format!("#[serde(rename = \"other\")] #[schema(name = \"other\", optional)] it: {ty}");
         assert!(refused(&field).is_empty(), "{ty}");
     }
     // The first rule that is off is the one named, after one that is not.
@@ -513,7 +570,10 @@ fn a_member_is_named_by_its_word_or_its_field() {
     };
     assert_eq!(named("it: bool"), "it");
     assert_eq!(named("r#type: bool"), "type");
-    assert_eq!(named("#[schema(name = \"Its Name\")] it: bool"), "Its Name");
+    assert_eq!(
+        named("#[serde(rename = \"Its Name\")] it: bool"),
+        "Its Name"
+    );
     assert_eq!(
         refused("#[schema(name = \"\")] it: bool"),
         one(
@@ -537,14 +597,16 @@ fn a_member_is_named_by_its_word_or_its_field() {
 #[test]
 fn two_fields_of_one_members_name_are_refused_at_the_second() {
     assert_eq!(
-        refuses("struct Note { text: String, #[schema(name = \"text\")] body: String }"),
+        refuses(
+            "struct Note { text: String, #[serde(rename = \"text\")] #[schema(name = \"text\")] body: String }"
+        ),
         one(
             "the member `text` is written by a field above: give one of the two another `name`",
             "\"text\""
         )
     );
     assert_eq!(
-        refuses("struct Note { #[schema(name = \"body\")] text: String, body: String }"),
+        refuses("struct Note { #[serde(rename = \"body\")] text: String, body: String }"),
         one(
             "the member `body` is written by a field above: give one of the two another `name`",
             "body"
@@ -552,14 +614,14 @@ fn two_fields_of_one_members_name_are_refused_at_the_second() {
     );
     // A member's name is told from another by every letter's case.
     assert_eq!(
-        refuses("struct Note { text: String, #[schema(name = \"Text\")] body: String }"),
+        refuses("struct Note { text: String, #[serde(rename = \"Text\")] body: String }"),
         Vec::<(String, String)>::new()
     );
 }
 
 #[test]
 fn every_fault_of_a_struct_is_said_at_once_in_the_order_of_its_fields() {
-    let source = "struct Note {\n#[schema(minimum = 1)] text: String,\nfine: bool,\n#[schema(maximum = 300)] stars: u8,\n#[schema(name = \"fine\")] other: char,\n#[schema(name = \"fine\")] last: bool,\n}";
+    let source = "struct Note {\n#[schema(minimum = 1)] text: String,\nfine: bool,\n#[schema(maximum = 300)] stars: u8,\n#[serde(rename = \"fine\")] other: char,\n#[serde(rename = \"fine\")] #[schema(name = \"fine\")] last: bool,\n}";
     let found: Vec<String> = refuses(source).into_iter().map(|(_, at)| at).collect();
     assert_eq!(found, ["minimum", "300", "char", "\"fine\""]);
 }
@@ -579,4 +641,70 @@ fn a_struct_the_derive_does_not_read_is_refused_by_the_derives_name() {
     );
     assert_eq!(refuses("enum Note { One }").len(), 1);
     assert_eq!(refuses("struct Note<T> { it: T }").len(), 1);
+}
+
+#[test]
+fn the_derive_names_and_leaves_out_members_as_serde_reads_them() {
+    let source = r#"
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Seen {
+            first_seen: String,
+            #[serde(rename = "by")]
+            #[schema(name = "by")]
+            seen_by: String,
+            #[serde(default)]
+            times: u8,
+            #[serde(skip_serializing_if = "Vec::is_empty")]
+            tags: Vec<String>,
+            #[serde(skip)]
+            cache: std::cell::Cell<u8>,
+        }
+    "#;
+    let written = flat(&derive(tokens(source)).unwrap());
+    let schema = r#"{\"type\":\"object\",\"properties\":{\"firstSeen\":{\"type\":\"string\"},\"by\":{\"type\":\"string\"},\"times\":{\"type\":\"integer\",\"format\":\"uint8\",\"minimum\":0,\"maximum\":255},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"firstSeen\",\"by\"]}"#;
+    assert!(written.contains(schema), "{written}");
+    let defaulted = r"#[serde(default)] struct Seen { first: String }";
+    let written = flat(&derive(tokens(defaulted)).unwrap());
+    assert!(!written.contains("required"), "{written}");
+}
+
+#[test]
+fn a_name_that_is_not_serde_s_is_refused_at_the_name() {
+    let says = |name: &str, read: &str| {
+        format!(
+            "`name` says \"{name}\" and serde reads `seen_by` as \"{read}\": leave `name` out, as the derive takes serde's"
+        )
+    };
+    let renamed =
+        r#"struct Seen { #[serde(rename = "by")] #[schema(name = "who")] seen_by: String }"#;
+    assert_eq!(refuses(renamed), one(&says("who", "by"), "\"who\""));
+    let ruled = r#"#[serde(rename_all = "camelCase")] struct Seen { #[schema(name = "seen_by")] seen_by: String }"#;
+    assert_eq!(
+        refuses(ruled),
+        one(&says("seen_by", "seenBy"), "\"seen_by\"")
+    );
+}
+
+#[test]
+fn a_field_serde_skips_takes_no_schema_word() {
+    let source =
+        r"struct Seen { #[serde(skip)] #[schema(min_length = 1)] cache: String, kept: String }";
+    assert_eq!(
+        refuses(source),
+        one(
+            "serde skips `cache`, so it is no member: leave `#[schema(…)]` out",
+            "min_length"
+        )
+    );
+    let flattened = r"struct Seen { #[serde(flatten)] rest: Rest }";
+    assert_eq!(
+        refuses(flattened),
+        one(
+            "`#[serde(flatten)]` shapes the body in a way `Typed` does not say: write `impl Typed` by hand",
+            "flatten"
+        )
+    );
+    let tagged = r#"#[serde(tag = "kind")] struct Seen { a: String }"#;
+    assert_eq!(refuses(tagged).len(), 1);
 }

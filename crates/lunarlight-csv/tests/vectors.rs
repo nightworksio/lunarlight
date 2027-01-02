@@ -22,17 +22,18 @@
 //!   takes the guard off it when it is found in a file. An implementation
 //!   also takes the guard off what it guarded and finds the cell again.
 //!
-//! An error is its kind: `too_large`, `not_text`, `unclosed`,
-//! `too_many_rows`, `row_too_long`, `too_many_cells`, `too_many_file_cells`
-//! or `cell_too_long`. Each but `too_large`, `too_many_rows` and
-//! `too_many_file_cells` names `line` beside it, the line its row
-//! starts on or its byte is on, and `not_text` names `at` too, the byte of
-//! the file, its byte order mark counted.
+//! An error is `{ "error", "at", "line" }`: its kind, `too_large`,
+//! `not_text`, `unclosed`, `too_many_rows`, `row_too_long`,
+//! `too_many_cells`, `too_many_file_cells` or `cell_too_long`; the byte of
+//! the file it is at, from 0, its byte order mark counted; and the line
+//! that byte is on, from 1, counted at `\n`. A row is refused at the byte
+//! it starts at, `too_many_rows` at the first row past the limit,
+//! `not_text` at the byte that is not text, and `too_large` at the limit.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_csv::{Delimiter, Limits, Reading, Writer, guarded, unguarded};
-    use lunarlight_testkit::vectors::{Vector, error_on_line, unhex};
+    use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -130,13 +131,11 @@ mod runner {
                     "rows": rows.collect::<Vec<_>>(),
                 } })
             }
-            Err(error) => {
-                let mut refused = error_on_line(error.kind(), error.line());
-                if let Some(at) = error.at() {
-                    refused["at"] = json!(at);
-                }
-                refused
-            }
+            Err(error) => json!({
+                "error": error.kind(),
+                "at": error.at(),
+                "line": error.line(),
+            }),
         }
     }
 

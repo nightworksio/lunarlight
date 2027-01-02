@@ -339,3 +339,19 @@ fn nothing_a_document_holds_is_printed_by_debug() {
         }
     }
 }
+
+#[test]
+fn a_document_past_its_nodes_is_refused_after_its_root_too() {
+    let options = Options::new(8).nodes(1);
+    assert!(parse("<a/>", options).is_ok());
+    let error = parse("<a/><!--x-->", options).unwrap_err();
+    assert_eq!((error.reason(), error.at()), (Kind::TooMany { most: 1 }, 4));
+}
+
+/// The docs of `Options::nodes` and `parse` say a node is at most 128
+/// bytes on a 64-bit target.
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn a_node_is_no_larger_than_the_docs_say() {
+    assert!(std::mem::size_of::<Node<'_>>() <= 128);
+}

@@ -2,7 +2,7 @@ import { Credential } from '@nightworksio/lunarlight-http';
 import { describe, expect, test } from 'vitest';
 
 import { hostNames, queryOf, under, withQuery, wss } from '../src/address.ts';
-import { GatewayError, KINDS } from '../src/error.ts';
+import { GatewayError, KINDS, says } from '../src/error.ts';
 import { Limits, boolOf, count, member, optional, parse, raw, read, textOf } from '../src/frame.ts';
 import { instant, later, millis } from '../src/time.ts';
 
@@ -199,15 +199,18 @@ describe('an error', () => {
             reserved: 'the session sends that itself',
             limited: "sending more now would pass the platform's rate limit",
         });
+        for (const kind of KINDS) {
+            expect(says(kind)).toBe(new GatewayError(kind).message);
+        }
         const error = new GatewayError('refused', {
             offset: 7,
             closeCode: 4004,
             status: 200,
-            said: 'invalid_auth',
+            answered: 'invalid_auth',
             retryAfter: 1500.5,
         });
         expect(error.message).toBe(
-            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with status 200, saying invalid_auth, for 1501 ms more',
+            'the platform refused the token or the request for a connection, at byte 7, with close code 4004 (200): invalid_auth, for 1501 ms more',
         );
         expect([
             error.name,
@@ -215,9 +218,13 @@ describe('an error', () => {
             error.offset,
             error.closeCode,
             error.status,
-            error.said,
+            error.answered,
             error.retryAfter,
         ]).toEqual(['GatewayError', 'refused', 7, 4004, 200, 'invalid_auth', 1501]);
+        expect(JSON.stringify(error.said)).not.toContain('invalid_auth');
+        expect(error.said.id).toBe('gateway.part.wait');
+        expect(new GatewayError('bad_token').said.id).toBe(Credential.refused().said.id);
+        expect(new GatewayError('disabled').said.id).toBe('gateway.reason.disabled');
         expect(new GatewayError('not_ready').message).toBe(
             'there is no connection ready to send on',
         );

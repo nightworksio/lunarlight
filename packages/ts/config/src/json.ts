@@ -1,10 +1,11 @@
 // A value at a path of a JSON file, read and set as the json package reads and edits one: a step is a
 // key of an object, or the index of an item where the path has reached an array.
 
-import { columnOf, stepIndex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { columnOf, stepIndex, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 import {
+    DEPTH,
     type Document,
-    type JsonError,
+    JsonError,
     Limits as JsonLimits,
     NewValue,
     type Node,
@@ -14,7 +15,7 @@ import {
 
 import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';
-import { linesOf } from './lines.ts';
+import { within } from './lines.ts';
 
 /** A whole number as JSON writes one, with no fraction and no exponent. */
 const WHOLE = /^-?(?:0|[1-9]\d*)$/u;
@@ -49,7 +50,7 @@ export function setJson(
     const written = refusing(text, limits, () =>
         document.put(steps, fresh(old, value)).apply(text),
     );
-    linesOf(written, limits);
+    within(written, limits, 'all');
     return written;
 }
 
@@ -64,29 +65,31 @@ function fresh(old: Node | undefined, value: string): NewValue {
 }
 
 /**
- * The JSON `text`, read. Its bytes and its lines are counted before it is read and once it is
- * written, and the reader is held to the same bytes, so that an edit writes no further than they
+ * The JSON `text`, read. Its bytes and its lines, on the lines JSON has, which its errors are placed
+ * on, are counted before it is read and once it is written, and the reader is held to the same bytes, so that an edit writes no further than they
  * reach: what a wide indentation nests grows with the square of how deep it goes.
  */
 function read(text: string, limits: Limits): Document {
-    linesOf(text, limits);
+    within(text, limits, 'all');
     return refusing(text, limits, () => parse(text, new JsonLimits(limits.mostBytes())));
 }
 
 /**
  * What `run` answers of `text`, a refusal of the json package as this package's error: an edit past
- * the bytes of `limits` as a file past them is refused, where the edit is, on the lines JSON has.
+ * the bytes of `limits`, or the json package's depth, as a file past them is refused, where the edit
+ * is, on the lines JSON has.
  */
 function refusing<T>(text: string, limits: Limits, run: () => T): T {
     try {
         return run();
     } catch (error) {
         // The json package refuses a text, and an edit of one, with nothing but a `JsonError`.
-        const refused = error as JsonError;
-        if (refused.kind === 'too_large') {
+        const refused = thrownAs(error, JsonError);
+        if (refused.kind === 'too_large' || refused.kind === 'too_deep') {
             const { at, line } = refused;
             const column = columnOf(utf8(text), at, true);
-            throw new ConfigError('too_large', { at, line, column, limit: limits.mostBytes() });
+            const limit = refused.kind === 'too_large' ? limits.mostBytes() : DEPTH;
+            throw ConfigError.bound(refused.kind, limit, { at, line, column });
         }
         throw ConfigError.read('json', refused, text);
     }

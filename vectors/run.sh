@@ -84,16 +84,16 @@ for runner in crates/lunarlight-*/tests/vectors.rs; do
   # An adapter's runner runs where its own crate or its port's vectors are
   # reached.
   chosen "$component" || chosen "$port" || continue
-  run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
+  run "rust ${component}" cargo nextest run --locked --no-fail-fast -p "$crate" --all-features --test vectors
 done
 
 # The bridge answers every vector of the engines it carries through its
 # surface of JSON and bytes, as every binding over it hands them across.
-run "bindings/bridge" cargo nextest run --locked -p lunarlight-bridge --all-features --test vectors
+run "bindings/bridge" cargo nextest run --locked --no-fail-fast -p lunarlight-bridge --all-features --test vectors
 
 # The C ABI answers the same vectors with the bridge's own runners, each
 # request lent and each answer read back as a C caller does.
-run "bindings/c" cargo nextest run --locked -p lunarlight-c --all-features --test vectors
+run "bindings/c" cargo nextest run --locked --no-fail-fast -p lunarlight-c --all-features --test vectors
 
 # A package that holds one family of a component's calls, `<component>-<family>`,
 # has no vectors of its own: where it defines a `vectors` script, it runs its

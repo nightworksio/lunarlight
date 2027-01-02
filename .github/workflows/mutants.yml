@@ -1,0 +1,150 @@
+# The mutants of the Go module and of the JVM packages that a change brings:
+# those of the files it added or changed since its base, each language's
+# dealt over shards of their own, as python.yml deals the Python packages'.
+# A mutant is of a package's own code, so this runs only where a change
+# touches a package or how its mutants are made; whole.yml mutates every
+# one over a week of nights, whatever changed.
+name: mutants
+
+on:
+  pull_request:
+    paths: &paths
+      - packages/go/**
+      - packages/jvm/**
+      - .github/scripts/go.sh
+      - .github/scripts/jvm.sh
+      - .github/scripts/steps.sh
+      - .github/tools.json
+      - .github/workflows/mutants.yml
+  # On a preflight/* branch too, held as a pull request against main (ci.yml).
+  push:
+    branches: [main, "preflight/**"]
+    paths: *paths
+  # Every mutant of both, at once.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A pull request or a preflight branch pushed again cancels the run on its
+# old head. A push to main
+# is grouped by its own run, so it never cancels one: each push's base is the
+# last that passed, so a cancelled one would be asked again, and wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && github.event_name == 'push') && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # The commit each language's mutants are held against: on a push, the
+  # merge base with the newest commit pushed to main where all of its shards
+  # passed (green-base.sh), so what one push left missed is asked of the next
+  # until a run passes; on a pull request, its base; on a preflight branch,
+  # its merge base with main; and nothing on a run started by hand, which
+  # takes everything.
+  bases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      go: ${{ steps.bases.outputs.go }}
+      jvm: ${{ steps.bases.outputs.jvm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: bases
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
+          WORKFLOW: mutants.yml
+        run: |
+          set -euo pipefail
+          for language in go jvm; do
+            base="$BASE"
+            if [[ "$GITHUB_REF" == refs/heads/preflight/* ]]; then base="$(git merge-base origin/main HEAD)"
+            elif [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${language} [0-9]+" "$BEFORE")"; fi
+            echo "${language}=${base}" >> "$GITHUB_OUTPUT"
+          done
+
+  # The Go module's (go.sh mutants, gremlins): each file of the change in one
+  # of twelve shards by its place in the sorted list, each mutant tested by
+  # its package's tests and those of the packages that import it, over the
+  # engine built as ci.yml's go job builds it. A mutant they do not notice or
+  # do not reach fails its shard, as one whose tests run out of time again
+  # alone does. A shard with no file of the change passes at once. Every
+  # package imports `internal/native` and most `secret`, each some twelve
+  # files whose mutants run the whole module's tests, so twelve shards take
+  # about one of each. A stopped shard keeps nothing, so one may take as long
+  # as a hosted runner gives.
+  go:
+    needs: bases
+    name: go ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: packages/go/go.mod
+          cache: false
+      - run: .github/scripts/install-tool.sh gremlins
+      - run: .github/scripts/go.sh wasm
+      - env:
+          BASE: ${{ needs.bases.outputs.go }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: .github/scripts/go.sh mutants
+
+  # The JVM packages' (jvm.sh mutants, PIT): each file of the change in one
+  # of eight shards by its place in the sorted list, each mutant tested by
+  # every test of every package, the vectors' among them, that runs its
+  # line, on the newest Java, over the engines built as adapters.yml's jvm
+  # job builds them. A mutant no test notices or reaches fails its shard. A
+  # shard with no file of the change passes at once.
+  jvm:
+    needs: bases
+    name: jvm ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: c
+      - run: echo "JAVA_HOME=${JAVA_HOME_21_X64}" >> "$GITHUB_ENV"
+      - run: .github/scripts/jvm.sh wasm
+      - env:
+          BASE: ${{ needs.bases.outputs.jvm }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: .github/scripts/jvm.sh mutants

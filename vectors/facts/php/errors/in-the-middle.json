@@ -57,7 +57,8 @@
             3,
             13
           ],
-          "code": "expected"
+          "kind": "syntax",
+          "parser": "expected"
         },
         {
           "at": [
@@ -66,7 +67,8 @@
             3,
             26
           ],
-          "code": "expected-after"
+          "kind": "syntax",
+          "parser": "expected-after"
         }
       ],
       "exits": [

@@ -1,5 +1,5 @@
-//! `Lunarlight\Cbor\…`: CBOR (RFC 8949) read within bounds, in the one
-//! canonical form CTAP2 writes it, over the crate.
+//! `Lunarlight\Cbor\…`: CBOR (RFC 8949) read within bounds, in its one
+//! deterministic form, over the crate.
 //!
 //! A passkey's public key, an authenticator's attestation and the
 //! extensions it answers with are CBOR, read from bytes an attacker chose:
@@ -23,18 +23,19 @@ pub use error::{CborError, Reason, Shape};
 pub use item::{Entries, Integer, Item};
 
 use crate::cases;
+use crate::identity::Classes;
 use crate::number::{limit, whole};
 use crate::says::{self, Says};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<CborError>()
-        .class::<Limits>()
-        .class::<Document>()
-        .class::<Item>()
-        .class::<Entries>()
-        .class::<Integer>()
+        .identity_class::<CborError>()
+        .identity_class::<Limits>()
+        .identity_class::<Document>()
+        .identity_class::<Item>()
+        .identity_class::<Entries>()
+        .identity_class::<Integer>()
 }
 
 /// `Reason`, whose cases say what they mean, which `#[php_impl]` cannot
@@ -67,12 +68,12 @@ pub struct Limits(lunarlight_cbor::Limits);
 #[php_impl]
 impl Limits {
     /// 64 KiB of bytes.
-    const MOST_BYTES: i64 = 64 * 1024;
+    const BYTES: i64 = 64 * 1024;
     /// 16 levels of maps and arrays, four times the four CTAP2 lets an
     /// authenticator write.
-    const MOST_DEPTH: i64 = 16;
+    const DEPTH: i64 = 16;
     /// 4096 items, each key and each value of a map one.
-    const MOST_ITEMS: i64 = 4096;
+    const ITEMS: i64 = 4096;
 
     /// The limits `bytes`, `depth` and `items`, each the reader's own where
     /// it is left out.
@@ -147,7 +148,7 @@ impl Limits {
     }
 }
 
-/// One CBOR item, read in CTAP2's canonical form within `Limits`.
+/// One CBOR item, read in deterministic form within `Limits`.
 #[php_class]
 #[php(name = "Lunarlight\\Cbor\\Document")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -162,7 +163,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// A `CborError` that says why the bytes are not one item in canonical
+    /// A `CborError` that says why the bytes are not one item in deterministic
     /// form within `limits`, `Reason::Trailing` where something follows it.
     #[php(sensitive(bytes))]
     pub fn read(bytes: BinarySlice<u8>, limits: Option<&Limits>) -> Result<Self, PhpException> {
@@ -177,7 +178,7 @@ impl Document {
     /// # Errors
     ///
     /// A `CborError` that says why the bytes do not begin with an item in
-    /// canonical form within `limits`.
+    /// deterministic form within `limits`.
     #[php(sensitive(bytes))]
     pub fn read_prefix(
         bytes: BinarySlice<u8>,

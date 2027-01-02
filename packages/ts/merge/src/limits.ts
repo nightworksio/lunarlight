@@ -1,15 +1,15 @@
 // How much of three texts is merged.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 65 536 lines of one text. */
-export const MOST_LINES = 65_536;
+export const LINES = 65_536;
 
 /**
  * 2 048 lines left out and put in between the base and one side, which is found within some
  * seventeen megabytes at the most.
  */
-export const MOST_EDITS = 2_048;
+export const EDITS = 2_048;
 
 /**
  * How much a merge of texts takes on: the lines of one text, and the lines by which a side differs
@@ -28,7 +28,7 @@ export class Limits {
     readonly #edits: number;
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
-    constructor(lines: number = MOST_LINES, edits: number = MOST_EDITS) {
+    constructor(lines: number = LINES, edits: number = EDITS) {
         [this.#lines, this.#edits] = counts(lines, edits);
     }
 

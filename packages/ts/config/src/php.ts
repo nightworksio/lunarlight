@@ -2,7 +2,7 @@
 // read, and edited a value at a time with every other character as it was, as the Rust crate's
 // `Php` edits one.
 
-import { bytesBefore, placed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytesBefore, placed, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -10,7 +10,7 @@ import { linesOf } from './lines.ts';
 import { arrayValue, Edit, EditRefusal, nodeValue } from './php-edit.ts';
 import { Layout } from './php-layout.ts';
 import { itemOf, type PhpArray, readArray } from './php-read.ts';
-import { Refusal } from './php-scan.ts';
+import { MOST_DEPTH, Refusal } from './php-scan.ts';
 import type { PhpValue } from './php-value.ts';
 
 /**
@@ -33,6 +33,9 @@ import type { PhpValue } from './php-value.ts';
  * file's strings are in, single where as many are in each, or in double quotes where it holds a
  * control character but the tab. An array is written as the one it goes into is, on lines of their
  * own where that array's elements are, and on one line otherwise.
+ *
+ * An edit reads the whole file again, within its limits, so that the place of everything after it
+ * is right. Each takes as long as `read` does, however little it changes.
  */
 export class Php {
     readonly #limits: Limits;
@@ -51,7 +54,7 @@ export class Php {
      * The PHP file `text`.
      *
      * @throws {ConfigError} `too_large` and `too_many_lines` for a file past `limits`;
-     * `php_no_array` where it returns no array written in it, `php_too_deep` for arrays, or code
+     * `php_no_array` where it returns no array written in it, `too_deep` for arrays, or code
      * within strings, nested more than `PHP_MOST_DEPTH` deep, and `php` where it is not PHP as it
      * is read here: at the byte the reader stops at
      */
@@ -61,11 +64,11 @@ export class Php {
             return new Php(text, readArray(text), limits);
         } catch (error) {
             // The reader refuses a file with nothing but a `Refusal`.
-            const refusal = error as Refusal;
-            throw ConfigError.php(
-                refusal.reason,
-                placed(utf8(text), bytesBefore(text, refusal.at)),
-            );
+            const refusal = thrownAs(error, Refusal);
+            const place = placed(utf8(text), bytesBefore(text, refusal.at));
+            throw refusal.reason === 'too_deep'
+                ? ConfigError.bound('too_deep', MOST_DEPTH, place)
+                : ConfigError.php(refusal.reason, place);
         }
     }
 
@@ -105,7 +108,7 @@ export class Php {
      * @throws {ConfigError} `no_path` where the file has no value at `path`, the empty path among
      * them, at the first byte of the array the path stops in; `mismatch` where it steps into a value
      * that is no array, at that value; `php_expression` for a value that holds an expression;
-     * `php_too_deep` at no place for one whose arrays go past `PHP_MOST_DEPTH` with one for each
+     * `too_deep` at no place for one whose arrays go past `PHP_MOST_DEPTH` with one for each
      * step of the path; and the bounds of the limits the file was read within over the file it
      * would make
      */
@@ -138,7 +141,9 @@ export class Php {
     /**
      * Adds the key `key` with `value` to the array at `path` as {@link Php.insert} does, at `index`
      * among its elements in the order the file writes them, before the comments above the element
-     * at `index`, which stay with it.
+     * at `index`, which stay with it. An element after it written with no key is given the key PHP
+     * gave it where PHP would number it otherwise: `['a', 'b']` with `2 => 'x'` added at `0` is
+     * `[2 => 'x', 0 => 'a', 1 => 'b']`, so that `1` still reads `'b'`.
      *
      * @throws {ConfigError} as {@link Php.insert}, and `no_path` where `index` is past the last
      */
@@ -149,7 +154,10 @@ export class Php {
     /**
      * Takes out the element at `path`: the one PHP keeps where the key is written twice, so that the
      * one before it is what the key then reads. One on lines of its own goes with them and the
-     * comments above it; one on a line with others, with the comma and the space between them.
+     * comments above it; one on a line with others, with the comma and the space between them. One
+     * written with no key is taken out of a list, which closes up behind it as PHP numbers it; the
+     * elements after one written with a key keep the keys PHP gave them, written where PHP would
+     * number them otherwise: `[5 => 'a', 'b']` without `5` is `[6 => 'b']`.
      *
      * @throws {ConfigError} as {@link Php.set}
      */
@@ -159,7 +167,9 @@ export class Php {
 
     /**
      * Gives the element at `path` the key `key`, written as its key is, in its quotes, with its `=>`
-     * in the column of its group where they are aligned. One written with no key is given one.
+     * in the column of its group where they are aligned. One written with no key is given one. An
+     * element after it written with no key is given the key PHP gave it where PHP would number it
+     * otherwise: `['x', 'y']` with `0` renamed `k` is `['k' => 'x', 1 => 'y']`.
      *
      * @throws {ConfigError} as {@link Php.set}, and `key_exists` where the array has `key` already
      */
@@ -174,7 +184,7 @@ export class Php {
             text = edit(new Edit(new Layout(this.#text), this.#root, this.#limits.mostBytes()));
         } catch (error) {
             // An edit refuses with nothing but an `EditRefusal`.
-            throw this.#refusal(error as EditRefusal);
+            throw this.#refusal(thrownAs(error, EditRefusal));
         }
         if (text === undefined) {
             return;
@@ -184,7 +194,7 @@ export class Php {
             made = Php.read(text, this.#limits);
         } catch (error) {
             // A file an edit makes is refused only for its bounds, which name no path.
-            throw (error as ConfigError).about(path);
+            throw thrownAs(error, ConfigError).about(path);
         }
         this.#text = made.#text;
         this.#root = made.#root;
@@ -196,8 +206,9 @@ export class Php {
         // Only a value is refused at no place, an expression or one too deep: what is refused is
         // the value, not the file.
         if (refusal.at === undefined) {
-            const reason = refusal.reason as 'php_expression' | 'php_too_deep';
-            return ConfigError.php(reason, undefined, path);
+            return refusal.reason === 'too_deep'
+                ? ConfigError.bound('too_deep', MOST_DEPTH, undefined, path)
+                : ConfigError.php('php_expression', undefined, path);
         }
         const place = placed(utf8(this.#text), bytesBefore(this.#text, refusal.at));
         return new ConfigError(

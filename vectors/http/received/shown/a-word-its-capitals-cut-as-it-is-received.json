@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "received/shown/a-word-its-capitals-cut-as-it-is-received",
+  "input": {
+    "headers": [
+      [
+        "X-OTPCode",
+        "given"
+      ],
+      [
+        "x-otpcode",
+        "given"
+      ]
+    ],
+    "shown": {
+      "with": [
+        "x-otpcode"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "X-OTPCode",
+        "[REDACTED]"
+      ],
+      [
+        "x-otpcode",
+        "given"
+      ]
+    ]
+  }
+}

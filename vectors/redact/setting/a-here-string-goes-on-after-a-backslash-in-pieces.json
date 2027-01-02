@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-string-goes-on-after-a-backslash-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      "-s",
+      "tdin <<<one",
+      "\\\ntwo",
+      " th",
+      "ree\nsho",
+      "wn",
+      "\n--password",
+      "-stdi",
+      "n <",
+      "<<$(ech",
+      "o ",
+      "\\\none) two\n",
+      "shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]\nshown\n--password-stdin <<<[REDACTED]\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

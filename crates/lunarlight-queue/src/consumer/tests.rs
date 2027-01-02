@@ -5,9 +5,10 @@ use lunarlight_rand::Undrawn;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
+use crate::Tries;
 use crate::sender::Queue;
 use crate::testing::{Note, event, id, mail, mail_queue, note, now};
-use crate::tries::Tries;
+use crate::tries::STANDARD_TRIES;
 
 fn delivery(attempt: u32) -> Delivery {
     let body = event("n-1", r#"{"text":"hi","count":2}"#);
@@ -27,7 +28,7 @@ fn a_message_read_back_reaches_its_handler_with_its_id_and_try() {
         assert_eq!(received.trace(), None);
         let text = received.into_message().text;
         seen.lock().unwrap().push((id, attempt, text));
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let consumer = Consumer::new(mail_queue(), handler, Undrawn);
     assert_eq!(now(consumer.deliver(delivery(2))), Verdict::Done);
@@ -37,7 +38,7 @@ fn a_message_read_back_reaches_its_handler_with_its_id_and_try() {
 
 #[test]
 fn a_failure_is_decided_by_the_queues_tries() {
-    let handler = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
+    let handler = |_: Received<Note>| async { Err::<(), WorkError>(WorkError::again("down")) };
     let consumer = Consumer::new(mail_queue(), handler, Undrawn);
     assert_eq!(
         now(consumer.deliver(delivery(1))),
@@ -57,7 +58,7 @@ fn a_failure_is_decided_by_the_queues_tries() {
 
 #[test]
 fn a_wait_the_consumer_chose_is_moved_by_a_draw_from_its_source() {
-    let handler = |_: Received<Note>| async { Err::<(), Failure>(Failure::again("down")) };
+    let handler = |_: Received<Note>| async { Err::<(), WorkError>(WorkError::again("down")) };
     let consumer = Consumer::new(mail_queue(), handler, FakeRandom::of([0, 0]));
     assert_eq!(
         now(consumer.deliver(delivery(1))),
@@ -69,7 +70,7 @@ fn a_wait_the_consumer_chose_is_moved_by_a_draw_from_its_source() {
 
 #[test]
 fn a_message_that_cannot_be_read_is_set_aside_and_reaches_no_handler() {
-    let handler = |_: Received<Note>| -> std::future::Ready<Result<(), Failure>> {
+    let handler = |_: Received<Note>| -> std::future::Ready<Result<(), WorkError>> {
         panic!("a handler was handed what it cannot read")
     };
     let consumer = Consumer::new(mail_queue(), handler, Undrawn);
@@ -97,7 +98,7 @@ fn an_event_of_a_type_its_queue_does_not_take_is_tried_again_and_then_set_aside_
         let body = event("n-1", r#"{"text":"hi","count":1}"#).replace("example.note.sent", named);
         Delivery::new(id("n-1"), body, attempt)
     };
-    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let done = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
     let consumer = Consumer::new(mail_queue(), done, Undrawn);
     for (attempt, wait) in [(1, 30), (4, 240)] {
         assert_eq!(
@@ -122,7 +123,7 @@ fn an_event_of_a_type_its_queue_does_not_take_is_tried_again_and_then_set_aside_
     assert_eq!(start, "its queue takes no event of the type");
     assert_eq!(named, "t".repeat(128));
 
-    let once = Consumer::new(mail_queue().tries(Tries::ONCE), done, Undrawn);
+    let once = Consumer::new(mail_queue().tries(STANDARD_TRIES.once()), done, Undrawn);
     let Verdict::Aside(aside) = now(once.deliver(sent("example.note.read", 1))) else {
         panic!("a queue that tries once tried again");
     };
@@ -147,7 +148,7 @@ fn the_span_a_message_was_sent_from_reaches_its_handler() {
     let carried = Mutex::new(None);
     let handler = |received: Received<Note>| {
         *carried.lock().unwrap() = received.trace();
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let consumer = Consumer::new(mail_queue(), handler, Undrawn);
     let delivery = Delivery::new(id("n-1"), sent.envelope(), 1);
@@ -157,12 +158,12 @@ fn the_span_a_message_was_sent_from_reaches_its_handler() {
 
 #[test]
 fn a_try_past_the_last_is_set_aside_unhandled() {
-    let handler = |_: Received<Note>| -> std::future::Ready<Result<(), Failure>> {
+    let handler = |_: Received<Note>| -> std::future::Ready<Result<(), WorkError>> {
         panic!("a try past the last was handled")
     };
     let queue = mail_queue().tries(Tries {
         attempts: 3,
-        ..Tries::STANDARD
+        ..STANDARD_TRIES
     });
     let consumer = Consumer::new(queue, handler, Undrawn);
     assert_eq!(
@@ -176,8 +177,8 @@ fn a_try_past_the_last_is_set_aside_unhandled() {
 
 #[test]
 fn the_last_try_is_handled() {
-    let handler = |_: Received<Note>| async { Ok::<(), Failure>(()) };
-    let queue = mail_queue().tries(Tries::ONCE);
+    let handler = |_: Received<Note>| async { Ok::<(), WorkError>(()) };
+    let queue = mail_queue().tries(STANDARD_TRIES.once());
     let consumer = Consumer::new(queue, handler, Undrawn);
     assert_eq!(now(consumer.deliver(delivery(1))), Verdict::Done);
     assert_eq!(now(consumer.deliver(delivery(0))), Verdict::Done);
@@ -210,10 +211,10 @@ fn a_delivery_and_a_received_message_show_no_message() {
     assert!(shown.contains("n-1"), "{shown}");
     let consumer = Consumer::new(
         mail_queue(),
-        |_: Received<Note>| async { Ok::<(), Failure>(()) },
+        |_: Received<Note>| async { Ok::<(), WorkError>(()) },
         Undrawn,
     );
     assert!(format!("{consumer:?}").contains("mail"));
-    let handling = Handling::new(async { Err(Failure::never("hunter2")) });
+    let handling = Handling::new(async { Err(WorkError::never("hunter2")) });
     assert_eq!(format!("{handling:?}"), "Handling { .. }");
 }

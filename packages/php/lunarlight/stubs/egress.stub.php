@@ -15,8 +15,12 @@ namespace Lunarlight\Egress {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
+    use Lunarlight\Secret\Misdirected;
     use Lunarlight\Secret\Secret;
     use Lunarlight\Secret\SecretText;
+    use Lunarlight\Socket\Dial;
+    use RuntimeException;
     use SensitiveParameter;
     use TypeError;
     use ValueError;
@@ -43,6 +47,43 @@ namespace Lunarlight\Egress {
         case InternalAllowed = 'internal_allowed';
     }
 
+    /** Why a host is not one to reach. */
+    enum InwardKind: string
+    {
+        /** What names it names no host, or one with an empty label. */
+        case Nameless = 'nameless';
+
+        /** What names it names a user, whose credential belongs in a header. */
+        case Addressed = 'addressed';
+
+        /** Its name could not be looked up, which may pass. */
+        case Unresolved = 'unresolved';
+
+        /** Its name stands for no address, or for none it is held to. */
+        case Nowhere = 'nowhere';
+
+        /** It stands for an address that is not out on the internet. */
+        case Internal = 'internal';
+
+        /** It is a special-use name, which leads nowhere on the internet. */
+        case SpecialUse = 'special_use';
+
+        /** It is a name of one label the policy does not name. */
+        case OneLabel = 'one_label';
+
+        /** It is not one the policy lists. */
+        case Unlisted = 'unlisted';
+
+        /** A secret would be sent there in the clear. */
+        case Cleartext = 'cleartext';
+
+        /** It stands for one of this host's own addresses. */
+        case Own = 'own';
+
+        /** A secret that would be sent there is bound to other hosts, or may not go in the clear. */
+        case Misdirected = 'misdirected';
+    }
+
     /** What is wrong with a proxy's URL. */
     enum ProxyFault: string
     {
@@ -67,7 +108,7 @@ namespace Lunarlight\Egress {
      * byte it is at, and never what it says, which may be a whole URL with a credential in it. Only
      * the extension makes one.
      */
-    final class NotAHost extends InvalidArgumentException implements Explain
+    final class NotAHost extends InvalidArgumentException implements Explain, Refusal
     {
         /** Where the entry stands in the list, the first being 1. */
         public readonly int $place;
@@ -79,7 +120,7 @@ namespace Lunarlight\Egress {
          * What is wrong with the entry, in `snake_case`: a host name's fault, `address`, `unreached`, or
          * `labels` where a list of hosts of one label names one with more.
          */
-        public readonly string $fault;
+        public readonly string $reason;
 
         private function __construct()
         {
@@ -110,10 +151,10 @@ namespace Lunarlight\Egress {
      * A list of pins that cannot be read: what is wrong and the line it is on, and never what the
      * list says, as a line that is no pin may be a key pasted there. Only the extension makes one.
      */
-    final class NotAPinList extends InvalidArgumentException implements Explain
+    final class NotAPinList extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong, in `snake_case`: `too_large`, `not_a_pin`, `duplicate`, `too_many` or `empty`. */
-        public readonly string $fault;
+        public readonly string $reason;
 
         /**
          * The line of the list the fault is on, the first being 1, or `null` where the whole list is
@@ -150,7 +191,7 @@ namespace Lunarlight\Egress {
      * A proxy's URL no connection goes through: what is wrong, and never what the URL says, which
      * may carry a password. Only the extension makes one.
      */
-    final class NotAProxy extends InvalidArgumentException implements Explain
+    final class NotAProxy extends InvalidArgumentException implements Explain, Refusal
     {
         /** What is wrong with the URL. */
         public readonly ProxyFault $reason;
@@ -165,6 +206,53 @@ namespace Lunarlight\Egress {
         }
 
         /** The kind of the refusal, `not_a_proxy`, the same in every language; `reason` says what is wrong. */
+        public function kind(): string
+        {
+        }
+
+        /** This refusal, explained as the problem `code`. */
+        public function explain(Code $code): Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
+    }
+
+    /**
+     * A dial the policy does not let be made: why, and never the address its host stands for. What a
+     * lookup threw is the throwable before it. Only the extension makes one.
+     */
+    final class Inward extends RuntimeException implements Explain, Refusal
+    {
+        /** Why the dial is not made. */
+        public readonly InwardKind $reason;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The bound secret the dial would have taken where it may not go, and the host, or `null`
+         * for every other reason.
+         */
+        public function misdirected(): ?Misdirected
+        {
+        }
+
+        /** Why the dial is not made. */
+        public function reason(): InwardKind
+        {
+        }
+
+        /** The kind of the refusal: the name of the reason, the same in every language. */
         public function kind(): string
         {
         }
@@ -378,6 +466,25 @@ namespace Lunarlight\Egress {
 
         /** The same policy, showing the certificates `chain`, in PEM, with their key, to a service that asks. */
         public function identity(string $chain, #[SensitiveParameter] Secret $key): self
+        {
+        }
+
+        /**
+         * `dial`, as this policy lets it be made, for the application's own client to make: held to
+         * the `addresses` its host was judged by, which the client connects to and looks nothing up
+         * again. Where the policy allows internal addresses or leaves names unchecked, it is held to
+         * what it was held to, or to none.
+         *
+         * A name is looked up once, by `lookup`, which is handed it and answers its addresses or
+         * `false`; by PHP's `gethostbynamel()`, which finds IPv4 addresses alone, where none is
+         * given. It waits as long as `lookup` does, whatever `connect` says.
+         *
+         * @param (callable(string): (list<string>|false))|null $lookup
+         *
+         * @throws Inward where this policy does not let it be made
+         * @throws TypeError where `lookup` is no callable, or answers anything else
+         */
+        public function dialing(Dial $dial, ?callable $lookup = null): Dial
         {
         }
 

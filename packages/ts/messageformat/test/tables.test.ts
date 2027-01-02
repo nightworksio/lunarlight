@@ -1,5 +1,6 @@
 // The kinds a function answers with and the bounds the parts of a message are held to are the Rust
 // crate's, as the crate's own test writes them into its tables, so the two cannot drift.
+import { Place } from '@nightworksio/lunarlight-lines';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
@@ -75,26 +76,33 @@ test('what should be where a syntax error is has the Rust crate’s names and wo
     const named = crate['EXPECTED'] as [Expected, string][];
     expect(named.length).toBeGreaterThan(20);
     for (const [name, words] of named) {
-        const error = new MessageError('syntax_error', 0, 1, name);
+        const error = new MessageError('syntax_error', new Place(0, 1), 1, name);
         expect(error.expected).toBe(name);
-        expect(error.message).toBe(`${words} should be here (at byte 0)`);
+        expect(error.message).toBe(`line 1: ${words} should be here`);
     }
     const fields = crate['PLURAL_FORMS_EXPECTED'] as [PluralFormsExpected, string][];
     expect(fields.length).toBeGreaterThan(5);
     for (const [name, words] of fields) {
-        const error = new Unreadable({ kind: 'syntax_error', start: 2, end: 3, expected: name });
-        expect(error.message).toBe(`${words} should be here (at byte 2)`);
+        const error = new Unreadable({
+            kind: 'syntax_error',
+            place: new Place(2, 3),
+            start: 2,
+            end: 3,
+            expected: name,
+        });
+        expect(error.message).toBe(`line 3: ${words} should be here`);
     }
 });
 
 test('an error carries the id and the arguments of what it says', () => {
-    const error = new MessageError('syntax_error', 0, 1, 'name');
+    const error = new MessageError('syntax_error', new Place(0, 1), 1, 'name');
     const said =
-        '{"id":"messageformat.at","arguments":{"what":{"id":"messageformat.kind.syntax_error","arguments":{"part":{"id":"messageformat.expected.name","arguments":{}}}},"at":0}}';
+        '{"id":"lines.on_line","arguments":{"line":1,"fault":{"id":"messageformat.kind.syntax_error","arguments":{"part":{"id":"messageformat.expected.name","arguments":{}}}}}}';
     expect(JSON.stringify(error.said)).toBe(said);
     expect(JSON.stringify(new Unreadable([error]).said)).toBe(said);
-    expect(JSON.stringify(new Unreadable({ kind: 'missing_plural', start: 2, end: 2 }).said)).toBe(
-        '{"id":"messageformat.at","arguments":{"what":{"id":"messageformat.plural_forms.missing_plural","arguments":{}},"at":2}}',
+    const missing = { kind: 'missing_plural', place: new Place(2, 2), start: 2, end: 2 } as const;
+    expect(JSON.stringify(new Unreadable(missing).said)).toBe(
+        '{"id":"lines.on_line","arguments":{"line":2,"fault":{"id":"messageformat.plural_forms.missing_plural","arguments":{}}}}',
     );
     expect(JSON.stringify(new Unevaluable('too_deep').said)).toBe(
         '{"id":"messageformat.evaluation.too_deep","arguments":{"most":100}}',

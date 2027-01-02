@@ -1,0 +1,15 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-name-of-254",
+  "input": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "options": [
+      "check_bidi",
+      "check_joiners",
+      "verify_dns_length"
+    ]
+  },
+  "expect": {
+    "error": "length"
+  }
+}

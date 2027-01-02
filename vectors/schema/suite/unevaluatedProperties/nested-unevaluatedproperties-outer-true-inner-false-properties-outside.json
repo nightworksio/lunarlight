@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/nested-unevaluatedproperties-outer-true-inner-false-properties-outside",
+  "input": {
+    "description": "nested unevaluatedProperties, outer true, inner false, properties outside",
+    "schema": "{\"type\": \"object\", \"properties\": {\"foo\": {\"type\": \"string\"}}, \"allOf\": [{\"unevaluatedProperties\": false}], \"unevaluatedProperties\": true}",
+    "tests": [
+      {
+        "description": "with no nested unevaluated properties",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "with nested unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/0/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

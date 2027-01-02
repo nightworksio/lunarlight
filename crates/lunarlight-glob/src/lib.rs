@@ -30,7 +30,9 @@
 //!   them: with [`Glob::is_literal`], how narrow a glob is.
 //! - [`Glob::could_match`] says whether some path that begins as a text
 //!   does could match, so that a walk passes over a directory that leads to
-//!   none.
+//!   none. The crate reads no directory itself: it does no I/O, so it runs
+//!   wherever its caller does, and a walker asks `could_match` of each
+//!   directory before it enters it.
 //! - [`Glob::captures`] says what each wildcard took of a path it matches,
 //!   each taking as little as the rest of the glob lets it, the first
 //!   first, and [`Glob::captures_with`] holds each named slot, such as the
@@ -69,7 +71,7 @@
 //! written: segments are parted by `/`, case counts, a leading `.` is a
 //! character like any other, and nothing is normalised.
 //!
-//! A glob holds at most [`MOST_BYTES`] unless the caller's [`Limits`] say
+//! A glob holds at most [`BYTES`] unless the caller's [`Limits`] say
 //! otherwise. Matching takes time in proportion to the glob's length times
 //! the path's, whatever the glob holds, and for each named slot but a word
 //! as many times more as the most bytes the slot takes.
@@ -121,8 +123,8 @@ mod tables;
 
 pub use error::Error;
 pub use glob::{
-    Candidate, Capture, Captures, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
-    Wildcard, kept_below, stays_below,
+    BYTES, Candidate, Capture, Captures, Glob, Limits, Options, PRODUCT, SLOT, Wildcard,
+    kept_below, stays_below,
 };
 
 /// The files of this crate's catalog, each its name and its text, for

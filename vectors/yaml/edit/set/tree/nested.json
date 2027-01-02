@@ -1,0 +1,54 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/nested",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "hosts",
+          [
+            "x",
+            {
+              "$mapping": [
+                [
+                  "name",
+                  "y"
+                ],
+                [
+                  "ports",
+                  [
+                    80,
+                    "443"
+                  ]
+                ]
+              ]
+            },
+            [],
+            [
+              "p",
+              "q"
+            ]
+          ]
+        ],
+        [
+          "on",
+          {
+            "$mapping": [
+              [
+                "k",
+                true
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a:\n  hosts:\n    - x\n    - name: y\n      ports:\n        - 80\n        - '443'\n    - []\n    - - p\n      - q\n  on:\n    k: true\n"
+  }
+}

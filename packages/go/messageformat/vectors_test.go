@@ -1,6 +1,7 @@
 package messageformat_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -53,7 +54,7 @@ func underTexts(given any, answer func(text string) (any, error)) (any, error) {
 func problems(found []messageformat.Problem) []any {
 	listed := []any{}
 	for _, one := range found {
-		listed = append(listed, []any{one.Kind, one.Start, one.End})
+		listed = append(listed, []any{one.Kind, one.Line, one.Start, one.End})
 	}
 	return listed
 }
@@ -74,7 +75,7 @@ func findings(found []messageformat.Finding, err error) (any, error) {
 
 // parse is true where text is read, and its problems where it is not.
 func parse(text string, syntax messageformat.Syntax) (any, error) {
-	_, err := messageformat.Parse(text, syntax)
+	_, err := messageformat.Parse(context.Background(), text, syntax)
 	var refused *messageformat.UnreadableError
 	if errors.As(err, &refused) {
 		return problems(refused.Problems), nil
@@ -84,11 +85,11 @@ func parse(text string, syntax messageformat.Syntax) (any, error) {
 
 // arguments is the arguments of text, as a vector lists them.
 func arguments(text string, syntax messageformat.Syntax) (any, error) {
-	message, err := messageformat.Parse(text, syntax)
+	message, err := messageformat.Parse(context.Background(), text, syntax)
 	if err != nil {
 		return nil, err
 	}
-	found, err := message.Arguments()
+	found, err := message.Arguments(context.Background())
 	listed := map[string]any{}
 	for name, one := range found {
 		listed[name] = []any{one.Kinds, one.Start, one.End}
@@ -97,19 +98,19 @@ func arguments(text string, syntax messageformat.Syntax) (any, error) {
 }
 
 // plural is the category of each number, by locale.
-func plural(asked any, made func(string) (*messageformat.PluralRules, error)) (any, error) {
+func plural(asked any, made func(context.Context, string) (*messageformat.PluralRules, error)) (any, error) {
 	return each(asked, func(locale string, numbers any) (any, error) {
-		rules, err := made(locale)
+		rules, err := made(context.Background(), locale)
 		if err != nil {
 			return nil, err
 		}
-		return underTexts(numbers, func(number string) (any, error) { return rules.Category(number) })
+		return underTexts(numbers, func(number string) (any, error) { return rules.Category(context.Background(), number) })
 	})
 }
 
 // pluralSamples is CLDR's samples, by kind and locale.
 func pluralSamples(asked any) (any, error) {
-	kinds := map[string]func(string) (*messageformat.PluralRules, error){
+	kinds := map[string]func(context.Context, string) (*messageformat.PluralRules, error){
 		"cardinal": messageformat.Cardinal,
 		"ordinal":  messageformat.Ordinal,
 	}
@@ -121,11 +122,11 @@ func pluralSamples(asked any) (any, error) {
 		}
 		samples := map[string]any{}
 		for _, locale := range listed {
-			rules, err := made(locale)
+			rules, err := made(context.Background(), locale)
 			if err != nil {
 				return nil, err
 			}
-			if samples[locale], err = rules.Samples(); err != nil {
+			if samples[locale], err = rules.Samples(context.Background()); err != nil {
 				return nil, err
 			}
 		}
@@ -149,12 +150,12 @@ func pluralForms(forms *messageformat.PluralForms, err error) (any, error) {
 // pluralEvaluate is the value and the form of each count, by field.
 func pluralEvaluate(asked any) (any, error) {
 	return each(asked, func(value string, counts any) (any, error) {
-		forms, err := messageformat.ParsePluralForms(value)
+		forms, err := messageformat.ParsePluralForms(context.Background(), value)
 		if err != nil {
 			return nil, err
 		}
 		return underTexts(counts, func(count string) (any, error) {
-			form, err := forms.FormText(count)
+			form, err := forms.FormText(context.Background(), count)
 			if errors.Is(err, lunarlight.ErrRequest) {
 				return err.Error(), nil
 			}
@@ -162,7 +163,7 @@ func pluralEvaluate(asked any) (any, error) {
 				return nil, err
 			}
 			var value any
-			evaluated, err := forms.EvaluateText(count)
+			evaluated, err := forms.EvaluateText(context.Background(), count)
 			var unevaluable *messageformat.UnevaluableError
 			switch {
 			case errors.As(err, &unevaluable):
@@ -192,11 +193,11 @@ var fields = map[string][]string{
 func pluralCategories(asked any) (any, error) {
 	return each(asked, func(locale string, values any) (any, error) {
 		return underTexts(values, func(value string) (any, error) {
-			forms, err := messageformat.ParsePluralForms(value)
+			forms, err := messageformat.ParsePluralForms(context.Background(), value)
 			if err != nil {
 				return nil, err
 			}
-			mapping, err := forms.Categories(locale)
+			mapping, err := forms.Categories(context.Background(), locale)
 			if err != nil {
 				return nil, err
 			}
@@ -292,7 +293,7 @@ func (c conformance) Select(value messageformat.Input, keys []string, _ string) 
 		}
 	}
 	for _, key := range keys {
-		if _, err := messageformat.ParseNumber(key); errors.Is(err, lunarlight.ErrRequest) {
+		if _, err := messageformat.ParseNumber(context.Background(), key); errors.Is(err, lunarlight.ErrRequest) {
 			selection.Bad = append(selection.Bad, key)
 		} else if err != nil {
 			return messageformat.Selection{}, err
@@ -490,7 +491,7 @@ func operandNumber(value any) (messageformat.Number, error) {
 	case messageformat.Number:
 		return held, nil
 	case string:
-		number, err := messageformat.ParseNumber(held)
+		number, err := messageformat.ParseNumber(context.Background(), held)
 		if errors.Is(err, lunarlight.ErrRequest) {
 			return messageformat.Number{}, refuse("bad_operand")
 		}
@@ -525,7 +526,7 @@ func variables(asked map[string]any) (map[string]any, error) {
 	for name, one := range vectors.Object(asked["arguments"]) {
 		if held, ok := one.(map[string]any); ok {
 			text, _ := held["number"].(string)
-			number, err := messageformat.ParseNumber(text)
+			number, err := messageformat.ParseNumber(context.Background(), text)
 			if err != nil {
 				return nil, err
 			}
@@ -546,7 +547,7 @@ func variables(asked map[string]any) (map[string]any, error) {
 // where a function answered in no shape an answer has.
 func outcome(formatter *messageformat.Formatter, text string, syntax messageformat.Syntax, values map[string]any) (messageformat.Formatted, any, error) {
 	answer := messageformat.Formatted{Parts: []any{}}
-	message, err := messageformat.Parse(text, syntax)
+	message, err := messageformat.Parse(context.Background(), text, syntax)
 	var refused *messageformat.UnreadableError
 	if errors.As(err, &refused) {
 		answer.Problems = refused.Problems
@@ -555,7 +556,7 @@ func outcome(formatter *messageformat.Formatter, text string, syntax messageform
 	if err != nil {
 		return answer, nil, err
 	}
-	written, err := formatter.Format(message, values)
+	written, err := formatter.Format(context.Background(), message, values)
 	switch {
 	case misanswered(err):
 		return answer, lunarlight.Request, nil
@@ -646,7 +647,9 @@ func answer(given map[string]any, expected any) (any, error) {
 		return nil, fmt.Errorf("%v asks other than one thing", asked)
 	}
 	question, held := asked[0], given[asked[0]]
-	read := func(text string) (*messageformat.Message, error) { return messageformat.Parse(text, syntax) }
+	read := func(text string) (*messageformat.Message, error) {
+		return messageformat.Parse(context.Background(), text, syntax)
+	}
 	switch question {
 	case "parse":
 		return underTexts(held, func(text string) (any, error) { return parse(text, syntax) })
@@ -669,7 +672,7 @@ func answer(given map[string]any, expected any) (any, error) {
 				if err != nil {
 					return nil, err
 				}
-				return findings(message.Check(locale))
+				return findings(message.Check(context.Background(), locale))
 			})
 		})
 	case "compare":
@@ -683,7 +686,7 @@ func answer(given map[string]any, expected any) (any, error) {
 				if err != nil {
 					return nil, err
 				}
-				return findings(message.Compare(from))
+				return findings(message.Compare(context.Background(), from))
 			})
 		})
 	case "format":
@@ -707,11 +710,11 @@ func answer(given map[string]any, expected any) (any, error) {
 		return plural(held, messageformat.Ordinal)
 	case "plural_forms":
 		return underTexts(held, func(text string) (any, error) {
-			return pluralForms(messageformat.ParsePluralForms(text))
+			return pluralForms(messageformat.ParsePluralForms(context.Background(), text))
 		})
 	case "plural_header":
 		return underTexts(held, func(text string) (any, error) {
-			forms, _, err := messageformat.PluralFormsFromHeader(text)
+			forms, _, err := messageformat.PluralFormsFromHeader(context.Background(), text)
 			return pluralForms(forms, err)
 		})
 	case "plural_evaluate":
@@ -742,11 +745,11 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 		t.Fatalf("the kinds are %v, and the crate's %v", messageformat.FunctionErrorKinds(), tables)
 	}
 	for _, kind := range messageformat.FunctionErrorKinds() {
-		if is, err := messageformat.IsFunctionError(kind); err != nil || !is {
+		if is, err := messageformat.IsFunctionError(t.Context(), kind); err != nil || !is {
 			t.Fatalf("%s is not a function's error to the engine: %v", kind, err)
 		}
 	}
-	if is, err := messageformat.IsFunctionError("no_such_kind"); err != nil || is {
+	if is, err := messageformat.IsFunctionError(t.Context(), "no_such_kind"); err != nil || is {
 		t.Fatalf("a kind there is not is a function's error to the engine: %v", err)
 	}
 	if _, err := messageformat.NewFunctionError("no_such_kind"); !errors.Is(err, lunarlight.ErrRequest) {

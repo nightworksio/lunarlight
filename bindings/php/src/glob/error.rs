@@ -10,101 +10,48 @@ use crate::failure;
 use crate::number::whole;
 use crate::thrown::{Made, thrown_by_factories};
 
-/// Why a glob is refused, why a path does not stay below its root, or why
-/// a glob cannot write a path back, by the name each has in every
-/// language. An object PHP makes with no constructor holds the first,
-/// which PHP never makes of a final class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The glob is longer than its limits take.
-    #[default]
-    TooLong,
-    /// It starts at the root of a file system rather than below one.
-    Absolute,
-    /// A segment of it is `..`, which climbs out of the directory it is in.
-    Parent,
-    /// It holds a `\`, which one file system reads as a separator and
-    /// another as a character of a name.
-    Backslash,
-    /// Read strictly, a class that its segment never closes.
-    Unclosed,
-    /// Read strictly, a range of a class whose end is below its start.
-    Backward,
-    /// Read strictly with slots, a slot written with a form other than
-    /// `word`.
-    UnknownForm,
-    /// A `?`, a class or a word that no capture gives a text to be written
-    /// back with.
-    Unfilled,
-    /// A text given a wildcard within a segment holds a `/`.
-    Slash,
-    /// A text given a named slot is longer than a slot takes.
-    SlotTooLong,
-    /// A text given a wildcard is not one it takes.
-    Untaken,
-}
-
-impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 11] = [
-        Self::TooLong,
-        Self::Absolute,
-        Self::Parent,
-        Self::Backslash,
-        Self::Unclosed,
-        Self::Backward,
-        Self::UnknownForm,
-        Self::Unfilled,
-        Self::Slash,
-        Self::SlotTooLong,
-        Self::Untaken,
-    ];
-
-    /// The name of the reason, in `snake_case`: the crate's kind, the same
-    /// in every language.
-    const fn kind(self) -> &'static str {
-        match self {
-            Self::TooLong => "too_long",
-            Self::Absolute => "absolute",
-            Self::Parent => "parent",
-            Self::Backslash => "backslash",
-            Self::Unclosed => "unclosed",
-            Self::Backward => "backward",
-            Self::UnknownForm => "unknown_form",
-            Self::Unfilled => "unfilled",
-            Self::Slash => "slash",
-            Self::SlotTooLong => "slot_too_long",
-            Self::Untaken => "untaken",
-        }
-    }
-
-    /// The case of the crate's `error`, or none where the crate refuses for
-    /// a reason PHP has no case for yet.
-    fn of(error: Error) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|case| case.kind() == error.kind())
-    }
-}
-
-enumeration::enumeration!(Reason, "Lunarlight\\Glob\\Reason", [
-    TooLong = "TooLong": "too_long",
-    Absolute = "Absolute": "absolute",
-    Parent = "Parent": "parent",
-    Backslash = "Backslash": "backslash",
-    Unclosed = "Unclosed": "unclosed",
-    Backward = "Backward": "backward",
-    UnknownForm = "UnknownForm": "unknown_form",
-    Unfilled = "Unfilled": "unfilled",
-    Slash = "Slash": "slash",
-    SlotTooLong = "SlotTooLong": "slot_too_long",
-    Untaken = "Untaken": "untaken",
-]);
+enumeration::enumeration!(
+    /// Why a glob is refused, why a path does not stay below its root, or why
+    /// a glob cannot write a path back, by the name each has in every
+    /// language. An object PHP makes with no constructor holds the first,
+    /// which PHP never makes of a final class of an extension.
+    Reason = "Lunarlight\\Glob\\Reason", default TooLong, [
+        /// The glob is longer than its limits take.
+        TooLong = "TooLong": "too_long",
+        /// It starts at the root of a file system rather than below one.
+        Absolute = "Absolute": "absolute",
+        /// A segment of it is `..`, which climbs out of the directory it is in.
+        Parent = "Parent": "parent",
+        /// It holds a `\`, which one file system reads as a separator and
+        /// another as a character of a name.
+        Backslash = "Backslash": "backslash",
+        /// Read strictly, a class that its segment never closes.
+        Unclosed = "Unclosed": "unclosed",
+        /// Read strictly, a range of a class whose end is below its start.
+        Backward = "Backward": "backward",
+        /// Read strictly with slots, a slot written with a form other than
+        /// `word`.
+        UnknownForm = "UnknownForm": "unknown_form",
+        /// A `?`, a class or a word that no capture gives a text to be written
+        /// back with.
+        Unfilled = "Unfilled": "unfilled",
+        /// A text given a wildcard within a segment holds a `/`.
+        Slash = "Slash": "slash",
+        /// A text given a named slot is longer than a slot takes.
+        SlotTooLong = "SlotTooLong": "slot_too_long",
+        /// A text given a wildcard is not one it takes.
+        Untaken = "Untaken": "untaken",
+    ]
+);
 
 /// Why a glob is refused, why a path does not stay below its root, or why
 /// a glob cannot write a path back: the reason, and the numbers the crate
 /// says it with. It holds nothing of the glob or the path.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Glob\\GlobError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -154,17 +101,16 @@ impl GlobError {
     /// What is wrong, in `snake_case`: the name of the reason, the same in
     /// every language.
     pub fn kind(&self) -> &'static str {
-        self.reason.kind()
+        self.reason.into()
     }
 }
 
 impl GlobError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let (length, most, at) = match error {
             Error::TooLong { length, most } | Error::SlotTooLong { length, most } => {
                 (Some(whole(length)), Some(whole(most)), None)
@@ -172,7 +118,7 @@ impl GlobError {
             Error::UnknownForm { at } => (None, None, Some(whole(at))),
             _ => (None, None, None),
         };
-        let made = Reason::of(error).map(|reason| {
+        let made = Reason::try_from(unknown).ok().map(|reason| {
             let fields = Self {
                 reason,
                 length,
@@ -181,6 +127,8 @@ impl GlobError {
             };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

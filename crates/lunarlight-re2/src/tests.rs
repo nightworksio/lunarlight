@@ -253,10 +253,44 @@ fn groups_and_flags_are_read_as_go_reads_them() {
     for expression in ["(?P<>a)", "(?P<a-b>a)", "(?<a", "(?P=a)"] {
         assert!(rust(expression).is_err(), "{expression}");
     }
-    assert!(refused("a)").starts_with("unexpected )"));
-    assert!(refused("(a").starts_with("missing closing )"));
     assert_eq!(refused("(?P<a"), "invalid named capture: `(?P<a`");
     assert_eq!(refused("(?P<a-b>c)"), "invalid named capture: `(?P<a-b>`");
+}
+
+#[test]
+fn a_refusal_quotes_what_go_quotes() {
+    for (expression, said) in [
+        // The whole expression, where a `)` closes nothing or is missing.
+        ("a)b", "unexpected ): `a)b`"),
+        ("(a))", "unexpected ): `(a))`"),
+        ("x(a", "missing closing ): `x(a`"),
+        // A range from where it starts to where it ends, its escapes among it.
+        ("[z-a]", "invalid character class range: `z-a`"),
+        ("[0z-ab]", "invalid character class range: `z-a`"),
+        (
+            "[\\x{7A}-\\x41]",
+            "invalid character class range: `\\x{7A}-\\x41`",
+        ),
+        // As much of an escape as is read before it is none.
+        ("\\x", "invalid escape sequence: `\\x`"),
+        ("\\x4", "invalid escape sequence: `\\x4`"),
+        ("\\xZab", "invalid escape sequence: `\\xZa`"),
+        ("\\x4Zb", "invalid escape sequence: `\\x4Z`"),
+        ("\\x{12", "invalid escape sequence: `\\x{12`"),
+        ("\\x{}a", "invalid escape sequence: `\\x{}`"),
+        ("\\x{4G}a", "invalid escape sequence: `\\x{4G`"),
+        ("\\x{1100000}", "invalid escape sequence: `\\x{110000`"),
+        ("\\18", "invalid escape sequence: `\\1`"),
+        // A name is read only where something is after its `<`.
+        ("(?P<", "invalid or unsupported Perl syntax: `(?P`"),
+        ("(?<", "invalid or unsupported Perl syntax: `(?<`"),
+        ("(?P<>a)", "invalid named capture: `(?P<>`"),
+        ("(?<>a)", "invalid named capture: `(?<>`"),
+        ("(?<a", "invalid named capture: `(?<a`"),
+        ("(?iq)a", "invalid or unsupported Perl syntax: `(?iq`"),
+    ] {
+        assert_eq!(refused(expression), said, "{expression}");
+    }
 }
 
 #[test]
@@ -276,4 +310,29 @@ fn a_refusal_says_go_s_words_and_its_debug_quotes_nothing() {
     assert_eq!(format!("{refused:?}"), "Error { kind: \"not_re2\" }");
     let boxed: Box<dyn std::error::Error> = Box::new(refused);
     assert_eq!(boxed.to_string(), "missing closing ]: `[`");
+}
+
+#[test]
+fn a_named_group_is_written_plain_and_its_name_is_answered_beside_it() {
+    // Go takes a name that starts with a digit and one name given twice,
+    // and Rust refuses both where they are written.
+    for (expression, text) in [
+        ("(?P<1>a)", "(a)"),
+        ("(?P<n>a)|(?P<n>b)", "(a)|(b)"),
+        ("(?<x>a)(b)", "(a)(b)"),
+    ] {
+        assert_eq!(rust(expression).unwrap(), text, "{expression}");
+        assert!(Regex::new(text).is_ok(), "{expression}");
+    }
+    let groups = written("(a)(?P<1>b)(?:c)(?i:d)(?<n>e)(?P<n>f)").unwrap();
+    assert_eq!(groups.text(), "(a)(b)(?:c)(?i:d)(e)(f)");
+    let names: Vec<Option<&str>> = groups.names().iter().map(Option::as_deref).collect();
+    assert_eq!(
+        names,
+        [None, None, Some("1"), Some("n"), Some("n")],
+        "the whole match first, then each group that captures"
+    );
+    assert_eq!(groups.into_text(), "(a)(b)(?:c)(?i:d)(e)(f)");
+    assert_eq!(written("").unwrap().names(), [None]);
+    assert!(written("(?P<a-b>c)").is_err());
 }

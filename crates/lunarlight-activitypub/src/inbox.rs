@@ -1,14 +1,18 @@
 //! What an inbox checks of a delivery before anything reads its body.
 //!
-//! Every server signs a delivery with the `Signature` header of the draft
-//! RFC 9421 came of, over its target, its `Host`, its `Date` and, where it
-//! has a body, its digest: the `Digest` header of RFC 3230, which every
-//! server sends, or the `Content-Digest` of RFC 9530, which replaces it. An
-//! inbox takes a delivery as its sender's only where all of these hold:
+//! A server signs a delivery by RFC 9421, with a `Signature-Input` and a
+//! `Signature` field, or by the draft RFC 9421 came of, with a `Signature`
+//! header alone, which every server still sends and reads. An inbox reads
+//! RFC 9421's where a delivery carries a `Signature-Input`, and the
+//! draft's where it does not. Either is made over the request's target,
+//! its host, the time it was made and, where it has a body, its digest:
+//! the `Digest` header of RFC 3230, which every server sends beside the
+//! draft's, or the `Content-Digest` of RFC 9530, which RFC 9421's covers.
+//! An inbox takes a delivery as its sender's only where all of these hold:
 //!
-//! 1. the signature covers the request's target, its `Host` and its `Date`,
-//!    and a digest where it has a body, so that it is for this method and
-//!    path, on this server, now, and of this body;
+//! 1. the signature covers the request's target, its host and the time it
+//!    was made, and a digest where it has a body, so that it is for this
+//!    method and path, on this server, now, and of this body;
 //! 2. it was signed within the window either side of the inbox's clock, so
 //!    that a delivery overheard cannot be sent again later;
 //! 3. its `Host` is the host the inbox serves, as the inbox knows itself
@@ -28,6 +32,17 @@
 //! [`verify`](Signed::verify) holds the rest. Only a delivery that passes
 //! every one may reach a reader of its body.
 //!
+//! Of RFC 9421's signatures, an inbox checks the first the delivery's
+//! `Signature-Input` names: a server signs a delivery once, under a label
+//! of its own choosing. The signature names its key in `keyid` and says
+//! when it was made in `created`, and the names an inbox demands, the
+//! draft's, stand for what RFC 9421 calls them: `(request-target)` for
+//! `@method` and `@target-uri`, or `@path` and, where the target has a
+//! query, `@query`; `host` for `@target-uri` or `@authority`; `date` and
+//! `(created)` for `created`; `(expires)` for `expires`; and any other
+//! name for the field it names. Its body is covered by `Content-Digest`,
+//! or by a `Digest` it covers in place of that.
+//!
 //! Within the window a delivery overheard holds once more, as it is, so an
 //! inbox that acts on each once remembers its [`name`](Verified::name).
 //!
@@ -45,10 +60,13 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{
     Algorithm, Curve, Digest, Framing, KeyKind, Parts, Verifier, VerifyingKey,
 };
+use lunarlight_http::structured::{Member, parse_dictionary};
 use lunarlight_http::{Headers, Request};
-use lunarlight_secret::withheld::{path_without_credentials, without_credentials};
-use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Presented, Refused};
-use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
+use lunarlight_secret::Secret;
+use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, CheckError, Demands};
+use lunarlight_signature::digest::{self, CONTENT_DIGEST, DigestError, Hash};
+use lunarlight_signature::message::{self, Component, Pick, SIGNATURE_INPUT};
+use lunarlight_withheld::{path_without_credentials, without_credentials};
 
 use crate::activity::Activity;
 use crate::actor::Owned;
@@ -60,20 +78,30 @@ use crate::read::Rules;
 /// has a body.
 pub const COVERED: [&str; 3] = ["(request-target)", "host", "date"];
 
-/// The name a body is covered by where the signature covers no
-/// `Content-Digest`.
+/// The name a body is covered by where the signature covers it, in the place
+/// of [`CONTENT_DIGEST`].
 const DIGEST: &str = "digest";
 
 /// The most bytes of a `Digest` or a `Content-Digest` header read: a
 /// SHA-512 and a SHA-256 in base64 are under 160.
 pub const MOST_DIGEST: usize = 1024;
 
-/// What a delivery's name is a digest of: this, and then its signing string.
+/// What a delivery's name is a digest of: this, and then what its key
+/// signed of it.
 pub(crate) const NAME: &str = "activitypub/delivery/1";
+
+/// The algorithms an actor's key signs a delivery with, which RFC 9421's
+/// `alg` may name.
+const SIGNED_WITH: [Algorithm; 4] = [
+    Algorithm::RsaPkcs1Sha256,
+    Algorithm::Ed25519,
+    Algorithm::EcdsaP256Sha256,
+    Algorithm::EcdsaP384Sha384,
+];
 
 /// What checks a digest field: its lines joined, the body, and the most
 /// bytes read.
-type Reader = fn(&str, &[u8], usize) -> Result<Hash, Unnamed>;
+type Reader = fn(&str, &[u8], usize) -> Result<Hash, DigestError>;
 
 /// The fields a body's digest travels in, each with its reader: the
 /// `Digest` of RFC 3230, and the `Content-Digest` of RFC 9530.
@@ -125,8 +153,8 @@ impl Inbox {
     /// It demands that a signature covers [`COVERED`], and a digest where
     /// a delivery has a body; that it was signed within five minutes of
     /// now either way, which is as far as a clock kept by NTP and a sender's
-    /// queue drift; and reads a `Signature` header within the draft's
-    /// default [`Bounds`].
+    /// queue drift; and reads a `Signature` header, and each of RFC 9421's
+    /// fields, within the draft's default [`Bounds`].
     #[must_use]
     pub fn new(host: &str) -> Self {
         Self {
@@ -137,9 +165,10 @@ impl Inbox {
         }
     }
 
-    /// The inbox, demanding that a signature covers `covered`, names in any
-    /// case, in place of [`COVERED`], and a digest still where a delivery
-    /// has a body.
+    /// The inbox, demanding that a signature covers `covered`, the draft's
+    /// names in any case, in place of [`COVERED`], and a digest still where
+    /// a delivery has a body. Where a delivery is signed by RFC 9421, each
+    /// stands for what that calls it, as the crate's documentation says.
     #[must_use]
     pub fn covering<N: AsRef<str>>(self, covered: impl IntoIterator<Item = N>) -> Self {
         Self {
@@ -161,7 +190,8 @@ impl Inbox {
         }
     }
 
-    /// The inbox, reading a `Signature` header within `bounds`.
+    /// The inbox, reading a `Signature` header within `bounds`, and each of
+    /// RFC 9421's fields within their bytes.
     #[must_use]
     pub fn bounded(self, bounds: Bounds) -> Self {
         Self { bounds, ..self }
@@ -178,51 +208,33 @@ impl Inbox {
     ///
     /// # Errors
     ///
-    /// The signature is missing or cannot be read, names an algorithm no
-    /// actor's key is used with, leaves out a name the inbox demands, was
-    /// signed outside the window, or covers a header the delivery lacks or
-    /// holds a line break in; the delivery's `Host` is another host than
-    /// the inbox's; or it carries no digest of its body, or a digest that
-    /// names another body or no algorithm that is checked.
+    /// The signature is missing or cannot be read, names no key or an
+    /// algorithm no actor's key is used with, leaves out what the inbox
+    /// demands, was signed outside the window, or covers what the delivery
+    /// lacks or holds a line break in; the delivery's `Host` is another
+    /// host than the inbox's; or it carries no digest of its body, or a
+    /// digest that names another body or no algorithm that is checked.
     pub fn check<'d>(
         &self,
         delivery: Delivery<'d>,
         clock: &impl Clock,
     ) -> Result<Signed<'d>, Error> {
-        let presented = Presented::find(delivery.headers, self.bounds)?;
-        // An HMAC is keyed by a secret both sides hold, and an actor
-        // publishes none.
-        if presented.input().algorithm() == Some(AlgorithmName::HmacSha256) {
-            return Err(Kind::Algorithm.into());
-        }
         let bodied = !delivery.body.is_empty();
-        let mut covered: Vec<&str> = self.covered.iter().map(String::as_str).collect();
-        if bodied {
-            // A body is covered through either digest: the one the
-            // signature covers is demanded, and `Digest`, which every
-            // server sends, where it covers neither.
-            let signs = presented
-                .input()
-                .covered()
-                .iter()
-                .any(|name| name == CONTENT_DIGEST);
-            covered.push(if signs { CONTENT_DIGEST } else { DIGEST });
-        }
-        // A window either way: a signature may be made as far ahead as the
-        // skew, and as long ago as the skew and nothing more.
-        let demands = Demands {
-            covered: &covered,
-            skew: self.window,
-            longest: SignedDuration::ZERO,
-        };
         let target = format!("https://{}{}", self.host, delivery.path);
-        let request = cavage::Request {
+        let request = message::Request {
             method: delivery.method,
             target: &target,
             headers: delivery.headers,
         };
-        presented.meets(&demands, &request, clock)?;
-        let host = delivery.headers.get("host").ok_or(Refused::Missing {
+        // Only a signature that meets the demands is verified, once its key
+        // is fetched and the delivery's request is gone.
+        let met = if delivery.headers.all(SIGNATURE_INPUT).next().is_some() {
+            let query = delivery.path.contains('?');
+            Met::Message(self.message(&request, query, bodied, clock)?)
+        } else {
+            Met::Draft(self.draft(&request, bodied, clock)?)
+        };
+        let host = delivery.headers.get("host").ok_or(CheckError::Missing {
             name: "host".to_owned(),
         })?;
         if !host.expose().trim().eq_ignore_ascii_case(&self.host) {
@@ -246,7 +258,7 @@ impl Inbox {
                 check(&lines.join(", "), delivery.body, MOST_DIGEST).map_err(Kind::Digest)?;
             }
             if !carried {
-                return Err(Refused::Missing {
+                return Err(CheckError::Missing {
                     name: DIGEST.to_owned(),
                 }
                 .into());
@@ -254,16 +266,239 @@ impl Inbox {
         }
         // Every value it covers is there and on one line, so no key is
         // fetched for a delivery that cannot hold.
-        let signed = presented.signing_string(&request)?;
+        let signed = met.signed(&request)?;
         let name = Parts::new(Framing::BigEndian, NAME)
             .part(signed.expose())
             .digest();
         Ok(Signed {
-            presented,
+            met,
             delivery,
             target,
             name,
         })
+    }
+
+    /// The draft's signature `request` carries, as it meets the inbox's
+    /// demands at the time `clock` tells.
+    fn draft(
+        &self,
+        request: &cavage::Request<'_>,
+        bodied: bool,
+        clock: &impl Clock,
+    ) -> Result<cavage::Met<'static>, Error> {
+        let presented = cavage::Presented::find(request.headers, self.bounds)?;
+        // An HMAC is keyed by a secret both sides hold, and an actor
+        // publishes none.
+        if presented.input().algorithm() == Some(AlgorithmName::HmacSha256) {
+            return Err(Kind::Algorithm.into());
+        }
+        let mut covered: Vec<&str> = self.covered.iter().map(String::as_str).collect();
+        if bodied {
+            // A body is covered through either digest: the one the
+            // signature covers is demanded, and `Digest`, which every
+            // server sends, where it covers neither.
+            let signs = presented
+                .input()
+                .covered()
+                .iter()
+                .any(|name| name == CONTENT_DIGEST);
+            covered.push(if signs { CONTENT_DIGEST } else { DIGEST });
+        }
+        // A window either way: a signature may be made as far ahead as the
+        // skew, and as long ago as the skew and nothing more.
+        let demands = Demands {
+            covered: &covered,
+            skew: self.window,
+            longest: SignedDuration::ZERO,
+        };
+        Ok(presented.meets(&demands, request, clock)?.into_owned())
+    }
+
+    /// RFC 9421's signature `request` carries, the first its
+    /// `Signature-Input` names, as it meets the inbox's demands at the time
+    /// `clock` tells; `query` says whether the request's target has a
+    /// query.
+    fn message(
+        &self,
+        request: &message::Request<'_>,
+        query: bool,
+        bodied: bool,
+        clock: &impl Clock,
+    ) -> Result<message::Met<'static>, Error> {
+        let most = self.bounds.most;
+        // A field that names no signature, or that cannot be read, is
+        // refused for that as the signature is looked for.
+        let label = first_label(request.headers, most).unwrap_or_default();
+        let presented = message::Presented::find(request.headers, Pick::Label(&label), most)?;
+        let input = presented.input();
+        // An HMAC among them is keyed by a secret both sides hold, and an
+        // actor publishes none.
+        if let Some(named) = input.alg()
+            && !SIGNED_WITH
+                .iter()
+                .any(|algorithm| algorithm.http() == Some(named))
+        {
+            return Err(Kind::Algorithm.into());
+        }
+        if input.keyid().is_none() {
+            return Err(Kind::Keyless.into());
+        }
+        let demanded = self.demanded(input, query, bodied);
+        let now = clock.now();
+        // How long it lasts is the sender's to say, so long as it is taken
+        // within the window either way of when it was made.
+        let demands = message::Demands {
+            components: &demanded.components,
+            alg: None,
+            nonce: false,
+            created: demanded.created,
+            expires: demanded.expires,
+            skew: self.window,
+            longest: None,
+        };
+        let met = presented.meets(&demands, now)?;
+        // Made as far ahead as the window, which `meets` holds, and as long
+        // ago and nothing more, whenever it expires: a delivery overheard
+        // is sent again before then.
+        if input
+            .created()
+            .is_some_and(|created| now.duration_since(created) > self.window)
+        {
+            return Err(message::CheckError::Lasting.into());
+        }
+        Ok(met.into_owned())
+    }
+
+    /// What RFC 9421's signature `input` must cover, and say, for the
+    /// draft's names the inbox demands; `query` says whether the request's
+    /// target has a query, and `bodied` whether it has a body.
+    fn demanded(&self, input: &message::Input, query: bool, bodied: bool) -> Demanded {
+        let covers = |component: &Component| input.components().contains(component);
+        // The whole target holds its authority, its path and its query.
+        let whole = covers(&Component::TargetUri);
+        let mut demanded = Demanded::default();
+        for name in &self.covered {
+            let parts = match name.as_str() {
+                cavage::REQUEST_TARGET if whole => vec![Component::Method, Component::TargetUri],
+                cavage::REQUEST_TARGET if query => {
+                    vec![Component::Method, Component::Path, Component::Query]
+                }
+                cavage::REQUEST_TARGET => vec![Component::Method, Component::Path],
+                "host" if whole => vec![Component::TargetUri],
+                "host" => vec![Component::Authority],
+                cavage::DATE | cavage::CREATED => {
+                    demanded.created = true;
+                    Vec::new()
+                }
+                cavage::EXPIRES => {
+                    demanded.expires = true;
+                    Vec::new()
+                }
+                field => vec![Component::field(field)],
+            };
+            demanded.components.extend(parts);
+        }
+        if bodied {
+            // A body is covered through either digest: a `Digest` where the
+            // signature covers that, and `Content-Digest` is demanded of any
+            // other.
+            let content = Component::field(CONTENT_DIGEST);
+            let digest = Component::field(DIGEST);
+            let signs = covers(&digest);
+            demanded
+                .components
+                .push(if signs { digest } else { content });
+        }
+        demanded
+    }
+}
+
+/// What an inbox demands of RFC 9421's signature: the components it
+/// covers, a component named twice where two names stand for it, and
+/// whether it says when it was made and when it expires.
+#[derive(Default)]
+struct Demanded {
+    components: Vec<Component>,
+    created: bool,
+    expires: bool,
+}
+
+/// The label of the first signature the `Signature-Input` of `headers`
+/// names, all its lines joined, where they hold at most `most` bytes and
+/// are a dictionary.
+fn first_label(headers: &Headers, most: usize) -> Option<String> {
+    let lines: Vec<String> = headers
+        .all(SIGNATURE_INPUT)
+        .map(|line| line.expose().to_string())
+        .collect();
+    let joined = lines.join(", ");
+    if joined.len() > most {
+        return None;
+    }
+    parse_dictionary(&joined)
+        .ok()?
+        .into_iter()
+        .find_map(|(label, member)| matches!(member, Member::InnerList(_)).then_some(label))
+}
+
+/// A signature that meets what an inbox demands, by the scheme it is
+/// written by.
+#[derive(Debug, Clone)]
+enum Met {
+    /// RFC 9421's.
+    Message(message::Met<'static>),
+    /// The draft's.
+    Draft(cavage::Met<'static>),
+}
+
+impl Met {
+    fn presented(&self) -> Presented<'_> {
+        match self {
+            Self::Message(met) => Presented::Message(met.presented()),
+            Self::Draft(met) => Presented::Draft(met.presented()),
+        }
+    }
+
+    /// What its key signed of `request`: RFC 9421's signature base, or the
+    /// draft's signing string.
+    fn signed(&self, request: &message::Request<'_>) -> Result<Secret<Vec<u8>>, Error> {
+        Ok(match self {
+            Self::Message(met) => met.presented().base(&message::Message::Request(*request))?,
+            Self::Draft(met) => met.presented().signing_string(request)?,
+        })
+    }
+}
+
+/// The signature a delivery carries, as the scheme it is written by reads
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Presented<'a> {
+    /// RFC 9421's, in a `Signature-Input` and a `Signature` field.
+    Message(&'a message::Presented),
+    /// The draft's, in a `Signature` header.
+    Draft(&'a cavage::Presented),
+}
+
+impl<'a> Presented<'a> {
+    /// The id of the key it names: RFC 9421's `keyid`, which an inbox
+    /// demands, and the draft's `keyId`.
+    #[must_use]
+    pub fn key_id(&self) -> &'a str {
+        match *self {
+            Self::Message(presented) => presented.input().keyid().unwrap_or_default(),
+            Self::Draft(presented) => presented.input().key_id(),
+        }
+    }
+
+    /// Its bytes, as they travel: an ECDSA signature at the curve's
+    /// length in RFC 9421's, and as DER in the draft's.
+    #[must_use]
+    pub fn signature(&self) -> &'a [u8] {
+        match *self {
+            Self::Message(presented) => presented.signature(),
+            Self::Draft(presented) => presented.signature(),
+        }
     }
 }
 
@@ -271,7 +506,7 @@ impl Inbox {
 /// fetched and its signature checked.
 #[derive(Clone)]
 pub struct Signed<'d> {
-    presented: Presented,
+    met: Met,
     delivery: Delivery<'d>,
     target: String,
     /// Its name, which is nobody's word until its signature holds.
@@ -281,7 +516,7 @@ pub struct Signed<'d> {
 impl fmt::Debug for Signed<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Signed")
-            .field("presented", &self.presented)
+            .field("presented", &self.presented())
             .field("delivery", &self.delivery)
             .field("target", &without_credentials(&self.target))
             .finish()
@@ -292,7 +527,7 @@ impl Signed<'_> {
     /// The id of the key it is signed with.
     #[must_use]
     pub fn key_id(&self) -> &str {
-        self.presented.input().key_id()
+        self.presented().key_id()
     }
 
     /// The signature it carries, still to be checked.
@@ -303,8 +538,8 @@ impl Signed<'_> {
     /// an actor lists one key twice. An inbox that refuses a delivery seen
     /// before keeps the [`name`](Verified::name) of the one it verified.
     #[must_use]
-    pub const fn presented(&self) -> &Presented {
-        &self.presented
+    pub fn presented(&self) -> Presented<'_> {
+        self.met.presented()
     }
 
     /// The request for the document of the key it is signed with, as
@@ -343,22 +578,20 @@ impl Signed<'_> {
         };
         async move {
             let algorithm = named?;
-            let request = cavage::Request {
+            let key = VerifyingKey::Public(owned.key());
+            let request = message::Request {
                 method: self.delivery.method,
                 target: &self.target,
                 headers: self.delivery.headers,
             };
-            let holds = self
-                .presented
-                .verify(
-                    verifier,
-                    algorithm,
-                    VerifyingKey::Public(owned.key()),
-                    &request,
-                )
-                .await?;
-            if !holds {
-                return Err(Kind::Forged.into());
+            // A signature that is not the key's is a forgery, which
+            // `From<SignatureError>` names so, of either scheme.
+            match &self.met {
+                Met::Message(met) => {
+                    let whole = message::Message::Request(request);
+                    met.verify(verifier, algorithm, key, &whole).await?;
+                }
+                Met::Draft(met) => met.verify(verifier, algorithm, key, &request).await?,
             }
             let activity = Activity::read(self.delivery.body, rules)?;
             let actor = owned.actor();
@@ -410,8 +643,8 @@ impl Verified {
     }
 
     /// The delivery's name, by which an inbox knows one it has seen: a
-    /// digest of the signing string, which is what the sender signed and
-    /// nothing else.
+    /// digest of what the sender signed and nothing else, RFC 9421's
+    /// signature base or the draft's signing string.
     ///
     /// So one delivery has one name, whatever of it is changed that its
     /// signature still holds for: the signature itself, the id or the

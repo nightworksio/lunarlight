@@ -108,7 +108,7 @@ describe('a tree whose absence is confirmed', () => {
     });
 
     test('is refused, as it was first, where a directory above names it', () => {
-        const first = { kind: 'answered', status: 400, said: 'sha not found' };
+        const first = { kind: 'answered', status: 400, answered: 'sha not found' };
         const other = response(400, '{"message":"another refusal"}');
         const answers = [
             [UNREAD, tree('tree', 'b')],

@@ -1,7 +1,7 @@
 // Regions of a file somebody else owns, which the caller writes and owns, as the Rust crate's
 // `Regions` reads and writes them.
 
-import { lineEnd, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { lineEnd, trimmedWhite } from '@nightworksio/lunarlight-shared';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';

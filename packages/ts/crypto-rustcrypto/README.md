@@ -7,7 +7,7 @@ and keys agreed, values sealed and push messages sealed byte for byte as it
 writes them.
 
 It is the one place the TypeScript packages ask WebCrypto to sign or
-verify. It depends on that package and on `@nightworksio/lunarlight-bytes`,
+verify. It depends on that package and on `@nightworksio/lunarlight-shared`,
 and on nothing of Node's, so it runs in a Worker as it does in Node.
 
 ```ts
@@ -65,8 +65,9 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
 
 - `seal` and `open` are the `Sealer` port: a value sealed under a
   `SharedKey` for a purpose, bound to data, as the crate writes it, the
-  12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
-  the key HKDF-SHA256 derives from the shared key for the purpose, and for
+  16 bytes of a salt, the 12 bytes of a nonce, the ciphertext and the 16 bytes of the tag, under
+  the key HKDF-SHA256 derives from the shared key with the salt for the
+  purpose, and for
   ChaCha20-Poly1305 its name too, so one key never seals under two
   algorithms. The `Sealing` names the cipher: AES-256-GCM, by WebCrypto,
   where it names none, or ChaCha20-Poly1305 of RFC 8439, by code of its
@@ -75,6 +76,14 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   a `SecretBytes`; `open` throws a `CryptoError` of `unsealed` for a value
   sealed otherwise, changed or cut, and `seal` one of `unsealable` where no
   nonce is drawn.
+- `openEarlier` opens a value kept in the earlier form, which has no salt.
+  Nothing seals in it, and `open` opens none of it: ask for it by name once
+  `open` refused a value, and `seal` what it held when you next write it. A
+  build that reads the earlier form alone does not open what you sealed
+  since.
+- `sealUnder` and `openUnder` seal and open a value under a `SealingKey`,
+  32 bytes of yours, bound to data, with a version as the first byte. The
+  nonce is drawn here and is never yours to hand over.
 - `bundled` writes an `x509.Certificate` and its private key in a PKCS#12
   bundle, as a server built on .NET or the JVM reads the two as one file,
   answered as a `SecretBytes` named as the key is. It is laid out as RFC
@@ -146,9 +155,10 @@ is what signs and verifies with a key, as the Rust adapter is beside the
 core crate.
 
 Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
-`open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
-`coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
-`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
+`seal-under/`, `open/`, `open-earlier/`, `open-under/`, `agree/`, `agreement-public/`,
+`push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `vapid/token/`,
+`x509/chain/`, `x509/make/`, `x509/issue/`, `x509/authority/`, `pkcs12/`,
+`pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
 
 The chains and tokens are checked and the certificates made by the crypto
 package with `verify`, `sign` and `publicOf` from here; an ECDSA signature is

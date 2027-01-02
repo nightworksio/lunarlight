@@ -4,7 +4,8 @@
 use jiff::Timestamp;
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::IdempotencyKey;
-use lunarlight_markdown::chat::{Measure, Message, Part, Profile, longest};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part, Profile, longest};
 
 use crate::button::Button;
 use crate::error::{Error, Kind};
@@ -15,6 +16,7 @@ use crate::vendor::{
     MOST_DISCORD_ALLOWED_MENTIONS, MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS,
     MOST_DISCORD_THREAD_NAME_CHARS, MOST_SLACK_SECTION_CHARS, Vendor,
 };
+use crate::verbatim;
 use crate::write::{self, Ids};
 
 /// What a title that is cut short ends with.
@@ -229,8 +231,8 @@ impl Thread {
     }
 
     /// Whether its first message carries the post's marker, which only a
-    /// target that reads its history back writes, and a Discord webhook
-    /// that is [`marking_links`](Target::marking_links).
+    /// target whose vendor gives its history back writes, and a Discord
+    /// webhook that is [`marking_links`](Target::marking_links).
     #[must_use]
     pub fn marked(&self) -> bool {
         self.head.marker.is_some()
@@ -281,9 +283,11 @@ impl Target {
     /// is not one the vendor writes, or there are more than it takes;
     /// [`Kind::Unsupported`], [`Kind::TooManyButtons`] and
     /// [`Kind::BadButton`] where the post's buttons are not ones the target
-    /// shows.
+    /// shows; and [`Kind::Unsupported`] for a target in
+    /// [no place](Self::is_placed), which posts nowhere, or
+    /// [`Kind::NoToken`] where it holds no token either.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
-        self.cut_with(post, &self.vendor.profile())
+        self.cut_with(post, &self.own_profile())
     }
 
     /// `post` cut as [`cut`](Self::cut) cuts it, written in the vendor's
@@ -310,9 +314,10 @@ impl Target {
     /// [`Limits`](crate::Limits) are the target's, as for `cut`: the
     /// Markdown is read within them, a piece no message holds is dealt
     /// with as they say, and the post is cut into at most as many messages
-    /// as they allow, [`MOST_PARTS`](crate::MOST_PARTS) unless they say
+    /// as they allow, [`PARTS`](crate::PARTS) unless they say
     /// otherwise. The profile's own limits, lengths and last resort are
-    /// not asked.
+    /// not asked, and nothing of it is for a target that is sent a text
+    /// [as it stands](Self::apprise_at).
     ///
     /// ```
     /// use lunarlight_chat::{Post, Target, Vendor};
@@ -333,7 +338,11 @@ impl Target {
     /// [`Kind::BadProfile`] where the profile is not held to the vendor's,
     /// and what [`cut`](Self::cut) refuses.
     pub fn cut_with(&self, post: &Post, profile: &Profile) -> Result<Thread, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
+        if !self.is_placed() {
+            return Err(Error::of(Kind::Unsupported, vendor));
+        }
         let profile = self.held_profile(profile)?;
         let mentions = mention::held(post.mentions(), vendor, self.limits.most_mentions())?;
         let buttons = self.held_buttons(post.buttons())?;
@@ -456,22 +465,31 @@ impl Target {
                         let routed = route.map(|route| format!("{route}.")).unwrap_or_default();
                         format!("{page}#{}-{routed}{marker}", self.marking)
                     }
-                    _ => url.to_owned(),
+                    // One that carries none claims none either.
+                    _ => self.unclaimed(url).into_owned(),
                 };
-                profile
-                    .convert(&format!("<{url}>"))
+                let shown = if self.verbatim() {
+                    url.clone()
+                } else {
+                    format!("<{url}>")
+                };
+                self.converted(profile, &shown)
                     .map(|written| (url, written))
             })
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
         let footer = post
             .footer_text()
-            .map(|markdown| profile.convert(markdown))
+            .map(|markdown| self.converted(profile, markdown))
             .transpose()
             .map_err(|error| Error::unreadable(&error, vendor))?;
         Ok(Head {
             vendor,
-            title: profile.literal(&plain),
+            title: if self.verbatim() {
+                verbatim::as_it_stands(&plain)
+            } else {
+                profile.literal(&plain)
+            },
             plain,
             link,
             footer,
@@ -494,7 +512,7 @@ impl Target {
     ///
     /// [`Kind::BadProfile`] where it is not held to the vendor's profile.
     fn held_profile<'p>(&self, profile: &Profile<'p>) -> Result<Profile<'p>, Error> {
-        let own = self.vendor.profile();
+        let own = self.own_profile();
         profile
             .held_to(&own)
             .map_err(|_| Error::of(Kind::BadProfile, self.vendor))?;
@@ -511,13 +529,17 @@ impl Target {
     /// # Errors
     ///
     /// As [`cut`](Self::cut), for the text, where the limits are not
-    /// lenient.
+    /// lenient, and for a text sent as it stands, [`Kind::TooNarrow`]
+    /// alone.
     pub(crate) fn chunked(
         &self,
         profile: &Profile,
         markdown: &str,
         fits: impl Fn(&Message, Part) -> bool,
     ) -> Result<(Vec<Message>, Option<lunarlight_markdown::Kind>), Error> {
+        if self.verbatim() {
+            return Ok((verbatim::cut(markdown, self.vendor, fits)?, None));
+        }
         if self.limits.is_lenient() {
             let written = profile.chunk_fitting_or_literal(markdown, fits);
             let literal = written.refused().map(lunarlight_markdown::Error::reason);
@@ -557,15 +579,19 @@ impl Target {
 
     /// Whether a post that leads to `link` carries its marker to this
     /// target where it reads it back: Slack's Web API in a message's
-    /// metadata, Matrix in an event's content, a Discord bot, Mastodon and
+    /// metadata, Matrix in an event's content, Gotify in a notice's
+    /// extras, a Discord bot, Mastodon and
     /// ntfy on a link with no fragment, or with one where the target
     /// [replaces](Target::replacing_fragments) it, and a Discord webhook
     /// on such a link where it is [`marking_links`](Target::marking_links).
     /// A plain webhook is told the marker as it is, for whoever reads it.
+    /// A Gotify notice carries it whether or not the target holds the
+    /// client token that reads it back, as what posts need not read.
     fn carries_marker(&self, link: Option<&str>) -> bool {
         let on_link = || link.is_some_and(|link| self.replacing || !link.contains('#'));
         match (&self.way, self.vendor) {
             (Way::Api { .. }, Vendor::Slack | Vendor::Matrix)
+            | (Way::Server { .. }, Vendor::Gotify)
             | (Way::Webhook { .. }, Vendor::Webhook) => true,
             (Way::Api { .. }, Vendor::Discord)
             | (Way::Server { .. }, Vendor::Mastodon)

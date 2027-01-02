@@ -6,10 +6,11 @@ use zeroize::Zeroizing;
 
 use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::bindings::exports::nightworksio::lunarlight::token::{
     Claims, Coded, Coding, Drawn, Failure, Guest, Minted, Minting, Reading, Refusal, Totp,
 };
-use crate::crossing::{Answer, Request, answered, held, quiet};
+use crate::crossing::{Answer, Request, answered, handle, quiet};
 use crate::shapes::place;
 
 refused!(Failure, Refusal);
@@ -44,8 +45,8 @@ impl Guest for Component {
     fn mint(minting: Minting<'_>, random: Vec<u8>) -> Result<Minted, Failure> {
         let request = Request::of(&minting)?;
         let random = Zeroizing::new(random);
-        let minted = Zeroizing::new(token::mint(&request.text(), &random, &request.secrets())?);
-        let mut answer = Answer::of(&minted)?;
+        let minted = token::mint(&request.text(), &random, &request.secrets())?;
+        let mut answer = Answer::holding(minted)?;
         Ok(Minted {
             token: answer.secret("token")?,
             hash: answer.field("hash")?,
@@ -62,8 +63,8 @@ impl Guest for Component {
 
     fn random(random: Vec<u8>) -> Result<Drawn, Failure> {
         quiet();
-        let drawn = Zeroizing::new(token::random(&Zeroizing::new(random))?);
-        let mut answer = Answer::of(&drawn)?;
+        let drawn = token::random(&Zeroizing::new(random))?;
+        let mut answer = Answer::holding(drawn)?;
         Ok(Drawn {
             token: answer.secret("token")?,
             hash: answer.field("hash")?,
@@ -86,11 +87,19 @@ impl Guest for Component {
         )?)?)
     }
 
+    fn holds_hex(token: SecretBorrow<'_>, hex: String) -> Result<bool, Failure> {
+        let request = Request::of(&Hashed { lent: token })?.with("hex", hex);
+        Ok(answered(&token::hash(
+            &request.text(),
+            &request.secrets(),
+        )?)?)
+    }
+
     fn code_mint(coding: Coding<'_>, random: Vec<u8>) -> Result<Coded, Failure> {
         let request = Request::of(&coding)?;
         let random = Zeroizing::new(random);
         let coded = token::code_mint(&request.text(), &random, &request.secrets())?;
-        let mut answer = Answer::of(&Zeroizing::new(coded))?;
+        let mut answer = Answer::holding(coded)?;
         Ok(Coded {
             code: answer.secret("code")?,
             kept: answer.field("kept")?,
@@ -121,13 +130,15 @@ impl Guest for Component {
 
     fn totp_code(totp: Totp<'_>, step: u64) -> Result<Secret, Failure> {
         let request = Request::of(&totp)?.with("step", step);
-        let code = Zeroizing::new(token::totp_code(&request.text(), &request.secrets())?);
-        Ok(held(answered(&code)?))
+        Ok(handle(token::totp_code(
+            &request.text(),
+            &request.secrets(),
+        )?))
     }
 
     fn totp_check(
         totp: Totp<'_>,
-        now: i64,
+        now: Instant,
         presented: SecretBorrow<'_>,
         after: Option<u64>,
     ) -> Result<Option<u64>, Failure> {

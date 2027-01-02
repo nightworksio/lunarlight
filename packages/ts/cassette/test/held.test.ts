@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { format, inspect } from 'node:util';
 
@@ -126,7 +126,7 @@ test('a recorder shows nothing it holds, and a scrub what it keeps and none of w
     const recorder = new Recorder(() => Promise.resolve(new Response('')));
     await recorder.fetch(`https://api.example/?key=${KEY}`);
     expect([inspect(recorder), JSON.stringify(recorder)]).toEqual(['Recorder {}', '{}']);
-    const scrub = new Scrub().knowing([KEY]).keeping('x-kept').atMost(3);
+    const scrub = new Scrub().knowing([KEY]).keeping('x-kept').showing('x-shown').atMost(3);
     const kept = (JSON.parse(JSON.stringify(new Scrub())) as { headers: string[] }).headers;
     expect(kept).toContain('set-cookie');
     expect(JSON.parse(JSON.stringify(scrub))).toEqual({
@@ -134,6 +134,7 @@ test('a recorder shows nothing it holds, and a scrub what it keeps and none of w
         shapes: null,
         ids: null,
         headers: [...kept, 'x-kept'],
+        shown: ['x-shown'],
         longest: 3,
     });
     expect(inspect(scrub)).toMatch(

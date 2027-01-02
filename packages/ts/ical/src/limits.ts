@@ -1,27 +1,27 @@
 // How much of a calendar file is read.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of file. */
-export const MOST_BYTES: number = 16 * 1024 * 1024;
+export const BYTES: number = 16 * 1024 * 1024;
 
 /** 256 KiB of one line once its folds are joined, which holds a small attachment written into the file. */
-export const MOST_LINE_BYTES: number = 256 * 1024;
+export const LINE_BYTES: number = 256 * 1024;
 
 /** 50 000 components, events and their alarms and zones together. */
-export const MOST_COMPONENTS = 50_000;
+export const COMPONENTS = 50_000;
 
 /** 200 000 properties. */
-export const MOST_PROPERTIES = 200_000;
+export const PROPERTIES = 200_000;
 
 /**
  * 1 000 000 parameter values, all the properties' together: an attendee has a dozen at most, and an
  * empty value is one byte written and a string held.
  */
-export const MOST_PARAMS = 1_000_000;
+export const PARAMS = 1_000_000;
 
 /** 8 levels of components, where RFC 5545 has three: a calendar, an event, and its alarm. */
-export const MOST_DEPTH = 8;
+export const DEPTH = 8;
 
 /**
  * How much of a calendar file is read: its bytes, one line once its folds are joined, its
@@ -45,12 +45,12 @@ export class Limits {
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
     constructor(
-        bytes: number = MOST_BYTES,
-        lineBytes: number = MOST_LINE_BYTES,
-        components: number = MOST_COMPONENTS,
-        properties: number = MOST_PROPERTIES,
-        params: number = MOST_PARAMS,
-        depth: number = MOST_DEPTH,
+        bytes: number = BYTES,
+        lineBytes: number = LINE_BYTES,
+        components: number = COMPONENTS,
+        properties: number = PROPERTIES,
+        params: number = PARAMS,
+        depth: number = DEPTH,
     ) {
         [
             this.#bytes,

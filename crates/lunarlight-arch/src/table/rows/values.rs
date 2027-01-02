@@ -33,10 +33,11 @@ pub(super) const VALUES: &[Component] = &[
     // names nothing else.
     at(1, core("lunarlight-re2", Layer::Values)),
     // `tar` converts its error in the same way, behind the same feature,
-    // and holds a path to the rule of `glob`, below it.
+    // holds a path to the rule of `glob`, below it, and refuses as `lines`'
+    // `ByteRefusal`, in the layer below.
     at(1, core("lunarlight-tar", Layer::Values)),
     // `gzip` converts its error in the same way, behind the same feature,
-    // and names nothing else.
+    // and refuses as `lines`' `ByteRefusal`, in the layer below.
     at(1, core("lunarlight-gzip", Layer::Values)),
     // `csv` converts its error in the same way, behind the same feature,
     // and reads its bytes through `lines`, below it.
@@ -59,6 +60,11 @@ pub(super) const VALUES: &[Component] = &[
     // A tool's directives in comments, read and resolved to the lines each
     // covers. It names nothing.
     core("lunarlight-directive", Layer::Values),
+    // What a vendor's own words for a refusal mean, the same to every
+    // client of the vendor: Google's to `mail`, `translate` and `llm`. Its
+    // set of meanings is written by `named`, in the layer below, and it
+    // names nothing of its own layer.
+    core("lunarlight-vendors", Layer::Values),
     // `json` converts its error in the same way, behind the same feature.
     at(1, core("lunarlight-json", Layer::Values)),
     // `yaml` converts its error in the same way, behind the same feature.
@@ -71,11 +77,14 @@ pub(super) const VALUES: &[Component] = &[
     at(2, core("lunarlight-wrangler", Layer::Values)),
     Component {
         // `crypto` converts its errors in the same way, behind the same
-        // feature. Its vectors are answered through its pure-Rust adapter,
-        // a rank above it, which only its tests can name: the adapter is
-        // built on `crypto`, and cargo takes that circle from a
-        // dev-dependency alone. It is the one sibling a row lists.
-        rank: 1,
+        // feature, and reads a JWK, a JWS's header and a token's claims
+        // through `json`'s reader of a stranger's text, a rank below it,
+        // so a key written twice is one refusal in every reader. Its
+        // vectors are answered through its pure-Rust adapter, a rank above
+        // it, which only its tests can name: the adapter is built on
+        // `crypto`, and cargo takes that circle from a dev-dependency
+        // alone. It is the one sibling a row lists.
+        rank: 2,
         siblings: &["lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
     },
@@ -106,15 +115,17 @@ pub(super) const VALUES: &[Component] = &[
     at(4, core("lunarlight-typed", Layer::Values)),
     // An event as CloudEvents 1.0 writes one, in JSON and over HTTP. It
     // converts its error behind the same feature, reads its document
-    // through `json` and its message's headers through `http`, holds a URI
-    // and a moment to the formats of `schema`, and carries a span's context
-    // as `trace` writes one, a rank below it.
-    at(4, core("lunarlight-cloudevents", Layer::Values)),
+    // through `json` and its message's headers through `http`, each a rank
+    // below it, holds a URI to `http`'s grammar and a moment to
+    // `calendar`'s, below the layer, and carries a span's context as
+    // `http`'s trace context.
+    at(2, core("lunarlight-cloudevents", Layer::Values)),
     // A program's log lines, each part passed through a redactor that
     // `trace` names by a trait of its own, a rank below it, so that `redact`,
     // above the layer, is one; written as words or as JSON lines, each text
     // quoted as `json` quotes one and each character that shows as nothing
-    // escaped as `shown` names it. It has no error, and names nothing else.
+    // escaped as `shown` names it. Its levels and its forms are found by
+    // their names through `named`. It has no error.
     at(4, core("lunarlight-log", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
@@ -141,7 +152,7 @@ pub(super) const VALUES: &[Component] = &[
     // so it builds for both wasm32 targets, beneath every core crate that
     // names it. It stands a rank above `crypto`, which it adapts.
     at(
-        2,
+        3,
         Row::new(
             "lunarlight-crypto-rustcrypto",
             Layer::Values,
@@ -156,7 +167,7 @@ pub(super) const VALUES: &[Component] = &[
     // WASI's targets. What neither library carries out it hands to
     // `crypto-rustcrypto`, a rank below it.
     at(
-        3,
+        4,
         Row::new(
             "lunarlight-crypto-native",
             Layer::Values,
@@ -171,7 +182,7 @@ pub(super) const VALUES: &[Component] = &[
     // made on. What WebCrypto does not carry out it hands to
     // `crypto-rustcrypto`, a rank below it.
     at(
-        3,
+        4,
         Row::new(
             "lunarlight-crypto-webcrypto",
             Layer::Values,

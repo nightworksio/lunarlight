@@ -13,7 +13,7 @@ lunarlight/
   rust-toolchain.toml     the pinned toolchain (1.99.1) and both wasm32 targets
   crates/
     lunarlight/           every component behind a feature of its name (ADR-0011)
-    lunarlight-secret/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
+    lunarlight-secret/ -withheld/ -clock/ -rand/ -http/ -problem/ -redact/ -webhook/
     lunarlight-statement/ -egress/ -egress-reqwest/ -egress-fetch/
     lunarlight-egress-wasi/ -testkit/ -cassette/ -doctor/ -locale/
     lunarlight-messageformat/ -facts/ -markdown/ -pace/ -store/
@@ -24,16 +24,16 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -sigstore/ -files/ -files-std/ -files-s3/
     lunarlight-files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
+    lunarlight-schedule/ -config/ -named/ -number/ -ip/ -csv/ -units/ -cbor/
     lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -mcp-tokio/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
     lunarlight-unicode/ -lock/ -said/ -textmark/ -cloudevents/ -cache/ -re2/ -exposition/
-    lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -prompt/ -stop-tokio/ -egress-tokio/
+    lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -prompt/ -stop-tokio/ -apart/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/
-    lunarlight-promql/ -tuf/ -typed/ -log/ -wrangler/
-    lunarlight-catalog/
+    lunarlight-promql/ -tuf/ -openid/ -typed/ -contract/ -log/ -wrangler/ -audit/ -ledger/
+    lunarlight-catalog/ -forges/ -vendors/ -places/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-bundle/    `bundle`, a crate for the browser made into served files
@@ -41,7 +41,7 @@ lunarlight/
     lunarlight-moth/      Moth's core (2.4), features, shared host crates, hosts, derives:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-webhook/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-files/ -moth-mcp/ -moth-spa/ -moth-cli/
-    lunarlight-moth-locale/
+    lunarlight-moth-locale/ -moth-testkit/
     lunarlight-moth-wasi-http/ -moth-fetch-handler/ -moth-hyper/
     lunarlight-moth-tokio/ -moth-fetch/ -moth-workers/ -moth-wasi/ -moth-spin/ -moth-lambda/
     lunarlight-moth-azure/
@@ -100,8 +100,9 @@ lunarlight/
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
                           webauthn, webpush, tar, gzip, translate, mcp,
-                          browser, merge, directive, toml, prose,
-                          sigstore, exposition, promql, tuf
+                          browser, merge, directive, toml, prose, catalog,
+                          codegen, calendar, re2,
+                          sigstore, exposition, promql, tuf, openid
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE-APACHE LICENSE-MIT NOTICE.md ETHICS.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```

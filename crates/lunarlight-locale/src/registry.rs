@@ -6,9 +6,24 @@
 //! lower case.
 
 use crate::bitmap;
+use crate::cldr::line;
 
 /// The grandfathered tags, the replacements and the extended languages.
 const CANONICAL: &str = include_str!("../data/canonical.txt");
+
+/// The codes of ISO 639-1.
+const ISO_639_1: &str = line(CANONICAL, "iso-639-1");
+
+/// The tags that were registered whole.
+const GRANDFATHERED: &str = line(CANONICAL, "grandfathered");
+
+/// What replaces each deprecated subtag of a kind, or a whole tag: sorted
+/// `old=new` words, each line found when the crate is built, since every tag
+/// that is made canonical asks each of them.
+pub(crate) const LANGUAGES: &str = line(CANONICAL, "language");
+pub(crate) const REGIONS: &str = line(CANONICAL, "region");
+pub(crate) const VARIANTS: &str = line(CANONICAL, "variant");
+pub(crate) const TAGS: &str = line(CANONICAL, "tag");
 
 /// Every subtag there is.
 const SUBTAGS: &str = include_str!("../data/subtags.txt");
@@ -39,27 +54,20 @@ fn words(data: &'static str, kind: &str) -> impl Iterator<Item = &'static str> {
 /// ```
 #[must_use]
 pub fn is_iso_639_1(code: &str) -> bool {
-    code.len() == 2 && words(CANONICAL, "iso-639-1").any(|word| word.eq_ignore_ascii_case(code))
+    code.len() == 2
+        && ISO_639_1
+            .split(' ')
+            .any(|word| word.eq_ignore_ascii_case(code))
 }
 
 /// Whether `tag` was registered whole, before there were subtags.
 pub(crate) fn is_grandfathered(tag: &str) -> bool {
-    words(CANONICAL, "grandfathered").any(|word| word == tag)
+    GRANDFATHERED.split(' ').any(|word| word == tag)
 }
 
 /// Whether `extlang` is an extended language of `language`.
 pub(crate) fn extends(language: &str, extlang: &str) -> bool {
     words(CANONICAL, &format!("extlang-{language}")).any(|word| word == extlang)
-}
-
-/// Each deprecated subtag of this kind, or whole `tag`, and what replaces it.
-pub(crate) fn replacements(kind: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
-    words(CANONICAL, kind).filter_map(|word| word.split_once('='))
-}
-
-/// What replaces a deprecated `subtag` of this kind, or a whole `tag`.
-pub(crate) fn replacement(kind: &str, subtag: &str) -> Option<&'static str> {
-    replacements(kind).find_map(|(old, new)| (old == subtag).then_some(new))
 }
 
 /// Whether there is a `subtag` of this kind.

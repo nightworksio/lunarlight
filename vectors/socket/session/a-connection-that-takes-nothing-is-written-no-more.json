@@ -1,0 +1,44 @@
+{
+  "component": "socket",
+  "case": "session/a-connection-that-takes-nothing-is-written-no-more",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "text": "hi"
+      },
+      {
+        "writes": 0
+      },
+      {
+        "torn": null
+      },
+      {
+        "text": "more"
+      },
+      {
+        "receives": "88020fa4"
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "error": "it takes no more"
+      },
+      true,
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      null,
+      {
+        "closed": 4004
+      }
+    ]
+  }
+}

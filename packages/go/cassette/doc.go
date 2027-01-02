@@ -6,5 +6,5 @@
 // A cassette's credentials never cross as text: every secret a request
 // carries is a [secret.Secret], and what a recorder hands over is scrubbed
 // and refused, as `leak`, while a secret it sent or was told of is still in
-// it, in any of redact's spellings.
+// it, escaped or in any of redact's spellings.
 package cassette

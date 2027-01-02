@@ -15,6 +15,10 @@ message = "a URL is not one a credential may be sent to"
 note = "The service is the one that gives out the tokens."
 message = "the service refused"
 
+[reason.rate_limited]
+note = "A rate limit is how many requests a service takes of one program in a time."
+message = "the service's rate limit was reached"
+
 [reason.busy]
 note = "The service is the one that gives out the tokens."
 message = "the service asked to be asked again later"
@@ -47,10 +51,6 @@ message = "the browser came back with another state than it was sent with"
 note = "An assertion is a signed text by which a program shows who it is."
 message = "the assertion could not be signed"
 
-[reason.unrandom]
-note = "A request holds random bytes, so that nobody can guess it."
-message = "no random bytes could be drawn"
-
 [reason.unanswered]
 note = "The request was for the keys of a provider, or about a token."
 message = "nothing answered the request"
@@ -64,17 +64,6 @@ note = "The provider is the service people sign in at."
 message = "the provider publishes no key that fits how the token is signed"
 
 # What is said after it, each part a sentence that begins with the one before.
-
-[part.limit]
-note = "It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-one {{{$what}, which is {$most} byte}}
-* {{{$what}, which is {$most} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
 
 [part.code]
 note = "It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by."
@@ -95,35 +84,17 @@ message = "{$what}: {$number :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.number = { kind = "whole", shown = "public" }
 
-[part.status]
-note = "It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400."
-message = "{$what}, status {$status :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
 [part.wait]
 note = "It follows one of the messages under `reason`, or that with another part after it. The s stands for seconds."
 message = "{$what}, for {$seconds :integer useGrouping=never}s"
 arguments.what = { kind = "message", shown = "public" }
 arguments.seconds = { kind = "whole", shown = "public" }
 
-[part.signer]
-note = "It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "private" }
-
 [part.endpoint]
 note = "It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`."
 message = "{$what}, {$endpoint}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.endpoint = { kind = "text", shown = "public", holds = "name" }
-
-[part.fault]
-note = "It follows one of the messages under `reason`, or that with another part after it. The fault is a message of its own that says what is wrong with the URL."
-message = "{$what}: {$fault}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
 
 # The same for a program that names what is wrong with the URL by the fault's kind.
 
@@ -242,6 +213,10 @@ message = "The OAuth service refused the request."
 [explained.refused.todo]
 note = "A grant is the way a token is asked for, and a scope a part of an API it is good for."
 message = "Check the client's credentials, the grant and the scope against the service's error code."
+
+[explained.rate_limited.what]
+note = "OAuth is the name of the way a program is let in elsewhere. A rate limit is how many requests it takes of one program in a time."
+message = "The rate limit of the OAuth service was reached."
 
 [explained.busy.what]
 note = "OAuth is the name of the way a program is let in elsewhere."

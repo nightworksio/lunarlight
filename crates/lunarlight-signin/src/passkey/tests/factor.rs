@@ -129,11 +129,11 @@ fn a_passkey_that_verified_the_person_asks_for_no_code_and_another_does() {
         panic!("the passkey was two factors");
     };
     let found = loaded(&ports, &carrying(started.cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
     let SignInStep::Half(half) = begun(&plain) else {
         panic!("the account has a second factor");
     };
     let browser = carrying(half.cookie());
     let waiting = factor.waiting(&*ports.kv, &ports.clock, &browser);
-    assert_eq!(run(waiting), Err(SignInRefusal::NoFlow));
+    assert_eq!(run(waiting), Err(SignInError::NoFlow));
 }

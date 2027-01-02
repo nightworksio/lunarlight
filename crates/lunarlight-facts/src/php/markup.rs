@@ -16,17 +16,15 @@ use std::ops::Range;
 
 use super::Reader;
 use crate::location::next;
-use crate::markup::{Attribute, Tag, opening, opens, raw};
+use crate::markup::{Attribute, Starts, Tag, starting};
 use crate::place::Place;
 use crate::{
-    Argument, Call, CallKind, CommentKind, Error, Kind, Position, Quote, Reason, Text, Value,
+    Argument, Call, CallKind, CommentKind, Error, ErrorKind, Kind, Position, Quote, Reason, Text,
+    Value,
 };
 
 /// What a byte of PHP is written over with, which no tag gives a meaning.
 const OVER: u8 = b'_';
-
-/// The code of a tag that nothing closes.
-const SYNTAX: &str = "syntax";
 
 /// Where HTML is in the source, outside the PHP, and the declaration it is
 /// in.
@@ -76,49 +74,38 @@ impl Reader<'_> {
         let mut at = 0;
         let mut text = 0;
         while let Some(open) = next(&markup, at, "<") {
-            let rest = markup.get(open..).unwrap_or_default();
-            let end = if rest.starts_with("<!--") {
-                self.shown_html(text..open);
-                // `<!-->` is one already.
-                let end = next(&markup, open.saturating_add(2), "-->")
-                    .map_or(markup.len(), |close| close.saturating_add(3));
-                let place = self.lines.locate(open..end);
-                let whole = source.get(open..end).unwrap_or_default();
-                self.facts
-                    .comment(CommentKind::Markup, whole, ("<!--", "-->"), place);
-                end
-            } else if rest.starts_with("<!") || opens(rest, "</") {
-                self.shown_html(text..open);
-                match next(&markup, open, ">") {
-                    Some(close) => close.saturating_add(1),
-                    None => self.unclosed_html(open),
-                }
-            } else if let Some(tag) = opening(&markup, open) {
-                self.shown_html(text..open);
-                self.element_html(open, &tag);
-                if tag.closed {
-                    raw(&markup, tag.name, tag.end).unwrap_or(tag.end)
-                } else {
-                    self.unclosed_html(open)
-                }
-            } else {
+            let Some((starts, end)) = starting(&markup, open) else {
                 at = open.saturating_add(1);
                 continue;
             };
-            (at, text) = (end, end);
+            self.shown_html(text..open);
+            let bytes = open..end.unwrap_or(markup.len());
+            (at, text) = (bytes.end, bytes.end);
+            match starts {
+                Starts::Comment => {
+                    let whole = source.get(bytes.clone()).unwrap_or_default();
+                    let place = self.lines.locate(bytes);
+                    self.facts
+                        .comment(CommentKind::Markup, whole, ("<!--", "-->"), place);
+                    // One that is never closed runs to the end, as a browser
+                    // reads it.
+                    continue;
+                }
+                Starts::Element(tag) => self.element_html(open, &tag),
+                Starts::Nothing => {}
+            }
+            if end.is_none() {
+                self.unclosed_html(open);
+            }
         }
         self.shown_html(text..markup.len());
     }
 
-    /// Keeps that what opens at `open` is never closed, and answers the end
-    /// of the source.
-    fn unclosed_html(&mut self, open: usize) -> usize {
-        self.facts.errors.push(Error {
-            code: SYNTAX,
-            reason: Reason::UnclosedTag,
-            at: self.lines.locate(open..open.saturating_add(1)),
-        });
-        self.tokens.readable.len()
+    /// Keeps that what opens at `open` is never closed.
+    fn unclosed_html(&mut self, open: usize) {
+        let at = self.lines.locate(open..open.saturating_add(1));
+        let error = Error::new(ErrorKind::Syntax, Reason::UnclosedTag, at);
+        self.facts.errors.push(error);
     }
 
     /// The HTML that `bytes` holds, each part with the declaration it is in.

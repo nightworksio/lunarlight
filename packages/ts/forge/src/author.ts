@@ -8,7 +8,7 @@
 // (<https://docs.gitlab.com/api/commits/#create-a-commit-with-multiple-files-and-actions>).
 // GitHub's GraphQL API takes neither: `createCommitOnBranch` commits as the token's account.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 import type { Members } from './body.ts';
 import { ForgeError } from './error.ts';
@@ -78,8 +78,6 @@ function checkedPerson(person: Author): void {
  *
  * @throws {ForgeError} as an {@link Author} is refused, and `unsupported` where it names a
  *   committer on GitLab, which commits as the token's account
- *
- * @internal
  */
 export function checkedSigned(signed: Signed, forge: Forge): void {
     for (const person of [signed.author, signed.committer]) {
@@ -96,8 +94,6 @@ export function checkedSigned(signed: Signed, forge: Forge): void {
  * Nothing, where a commit of GitHub's GraphQL API names whom `signed` names: no one.
  *
  * @throws {ForgeError} `unsupported` where it names anyone
- *
- * @internal
  */
 export function unnamed(signed: Signed): void {
     if (signed.author !== undefined || signed.committer !== undefined) {
@@ -108,8 +104,6 @@ export function unnamed(signed: Signed): void {
 /**
  * `body`, the JSON object of a request that makes a commit on `forge`, naming whom `signed` names,
  * as that forge takes them.
- *
- * @internal
  */
 export function signedOnto(signed: Signed, forge: Forge, body: Members): Members {
     const { author, committer } = signed;

@@ -1,27 +1,30 @@
 // Sitemaps read and written as the Rust crate reads and writes them, and the tables they share.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    BYTES,
+    ENTRIES,
     Entry,
     IMAGE_NAMESPACE,
     KINDS,
     Limits,
-    MOST_BYTES,
     MOST_CRAWL_DELAY_SECONDS,
     MOST_DEPTH,
     MOST_ENTRIES,
     MOST_IMAGES,
-    MOST_PATH_BYTES,
-    MOST_RULE_BYTES,
-    MOST_RULES,
     MOST_SITEMAP_BYTES,
-    MOST_STEPS,
-    MOST_WILDCARDS,
     NAMESPACE,
+    PATH_BYTES,
+    RULE_BYTES,
+    RULES,
+    says,
     Sitemap,
+    SITEMAP_BYTES,
     SitemapError,
+    STEPS,
+    WILDCARDS,
     WRITE_KINDS,
     WriteError,
 } from '../src/index.ts';
@@ -60,18 +63,22 @@ function unwritten(sitemap: Sitemap): WriteError {
 test('the tables are the Rust crate’s', () => {
     expect(tables('crawl')).toEqual({
         IMAGE_NAMESPACE,
-        KINDS,
-        MOST_BYTES,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
+        LIMITS: {
+            bytes: BYTES,
+            entries: ENTRIES,
+            path_bytes: PATH_BYTES,
+            rule_bytes: RULE_BYTES,
+            rules: RULES,
+            sitemap_bytes: SITEMAP_BYTES,
+            steps: STEPS,
+            wildcards: WILDCARDS,
+        },
         MOST_CRAWL_DELAY_SECONDS,
         MOST_DEPTH,
         MOST_ENTRIES,
         MOST_IMAGES,
-        MOST_PATH_BYTES,
-        MOST_RULES,
-        MOST_RULE_BYTES,
         MOST_SITEMAP_BYTES,
-        MOST_STEPS,
-        MOST_WILDCARDS,
         NAMESPACE,
         WRITE_KINDS,
     });
@@ -138,6 +145,20 @@ test('a refusal says what it says as the catalog’s message', () => {
     });
 });
 
+test('white space before the declaration and dashes in a comment are read', () => {
+    for (const text of [
+        '\n <?xml version="1.0"?><urlset><url><loc>/a</loc></url></urlset>',
+        '\ufeff\r\n<?xml version="1.0"?><urlset><url><loc>/a</loc></url></urlset>',
+        '<!-- by x -- y --><urlset><url><loc>/a</loc><!----- --></url></urlset>',
+    ]) {
+        expect(read(text).entries, text).toEqual([new Entry('/a')]);
+    }
+    // A place is counted in the text as it is given, its byte order mark with it.
+    const error = refused(utf8('\ufeff\n<?xml version="1.0"?><rss/>'));
+    expect([error.kind, error.at, error.line]).toEqual(['not_a_sitemap', 25, 2]);
+    expect(refused(utf8('<!-- a --><?xml version="1.0"?><urlset/>')).kind).toBe('xml');
+});
+
 test('what is no sitemap is refused by what it is', () => {
     const kind = (text: string): string => refused(utf8(text)).kind;
     expect(kind('<rss><channel/></rss>')).toBe('not_a_sitemap');
@@ -154,7 +175,7 @@ test('what is no sitemap is refused by what it is', () => {
     const deep = refused(
         utf8(`<urlset><url>${'<a>'.repeat(15)}${'</a>'.repeat(15)}</url></urlset>`),
     );
-    expect([deep.kind, deep.limit, deep.message]).toEqual([
+    expect([deep.kind, deep.most, deep.message]).toEqual([
         'too_deep',
         MOST_DEPTH,
         'line 1: the sitemap nests deeper than is read',
@@ -172,7 +193,7 @@ test('what is no sitemap is refused by what it is', () => {
 test('a sitemap past its limits is refused whole', () => {
     const text = '<urlset><url><loc>/a</loc></url><url><loc>/b</loc></url></urlset>';
     const large = refused(utf8(text), new Limits().sitemapBytes(text.length - 1));
-    expect([large.kind, large.limit, large.at]).toEqual([
+    expect([large.kind, large.most, large.at]).toEqual([
         'too_large',
         text.length - 1,
         text.length - 1,
@@ -180,7 +201,7 @@ test('a sitemap past its limits is refused whole', () => {
     const exact = new Limits().sitemapBytes(text.length);
     expect(Sitemap.read(utf8(text), exact).entries).toHaveLength(2);
     const many = refused(utf8(text), new Limits().entries(1));
-    expect([many.kind, many.limit, many.at]).toEqual(['too_many', 1, text.indexOf('<url><loc>/b')]);
+    expect([many.kind, many.most, many.at]).toEqual(['too_many', 1, text.indexOf('<url><loc>/b')]);
     // An entry with no address counts, and what is no entry does not.
     const one = new Limits().entries(1);
     const skipped = utf8('<urlset><url/><other/><url><loc>/a</loc></url></urlset>');
@@ -279,7 +300,7 @@ test('a character XML cannot hold is refused with its entry', () => {
             new Entry('https://e.example/b').withImage('\ufffe'),
         ]),
     );
-    expect([error.kind, error.entry, error.limit, error.message]).toEqual([
+    expect([error.kind, error.entry, error.most, error.message]).toEqual([
         'unwritable',
         2,
         undefined,
@@ -299,7 +320,7 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
     );
     const many = unwritten(Sitemap.urls(entries));
     expect(many.name).toBe('WriteError');
-    expect([many.kind, many.entry, many.limit, many.message]).toEqual([
+    expect([many.kind, many.entry, many.most, many.message]).toEqual([
         'too_many',
         undefined,
         MOST_ENTRIES,
@@ -312,7 +333,7 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
             Array.from({ length: 1000 }, (_, n) => new Entry(`https://e.example/${n}/${long}`)),
         ),
     );
-    expect([large.kind, large.limit, large.message]).toEqual([
+    expect([large.kind, large.most, large.message]).toEqual([
         'too_large',
         MOST_SITEMAP_BYTES,
         `a sitemap is at most ${MOST_SITEMAP_BYTES} bytes`,
@@ -322,4 +343,39 @@ test("a sitemap past the protocol's entries or bytes is not written", () => {
     const fill = 'x'.repeat(MOST_SITEMAP_BYTES - one('').write().length);
     expect(one(fill).write()).toHaveLength(MOST_SITEMAP_BYTES);
     expect(unwritten(one(`${fill}x`)).kind).toBe('too_large');
+});
+
+test('an address is told whether it is within the sitemap’s site', () => {
+    const url = 'https://shop.example/catalog/sitemap.xml?v=2';
+    const [pages, index] = [Sitemap.urls([]), Sitemap.index([])];
+    const cases: [string, boolean, boolean][] = [
+        ['https://shop.example/catalog/', true, true],
+        ['https://shop.example/catalog/a?x=1', true, true],
+        ['HTTPS://SHOP.example:443/catalog/b', true, true],
+        // Out of the directory, whichever way it is written.
+        ['https://shop.example/catalogue', false, true],
+        ['https://shop.example/catalog/../cart', false, true],
+        ['https://shop.example/', false, true],
+        // Another site: a scheme, a host or a port of its own.
+        ['http://shop.example/catalog/a', false, false],
+        ['https://www.shop.example/catalog/a', false, false],
+        ['https://shop.example:8443/catalog/a', false, false],
+        ['https://10.0.0.7/catalog/a', false, false],
+        // A blob's origin is that of the URL it holds, which is no page.
+        ['blob:https://shop.example/catalog/a', false, false],
+        // No URL, or one with no site.
+        ['/catalog/a', false, false],
+        ['file:///catalog/a', false, false],
+    ];
+    for (const [loc, page, listed] of cases) {
+        const entry = new Entry(loc);
+        expect(pages.within(url, entry), loc).toBe(page);
+        expect(index.within(url, entry), `${loc} in an index`).toBe(listed);
+    }
+    const entry = new Entry('https://shop.example/catalog/a');
+    expect(pages.within('not a url', entry)).toBe(false);
+    expect(index.within('file:///catalog/sitemap.xml', new Entry('file:///catalog/a'))).toBe(false);
+    // A sitemap at the root lists the whole site.
+    const root = 'https://shop.example/sitemap.xml';
+    expect(pages.within(root, new Entry('https://shop.example/x/y'))).toBe(true);
 });

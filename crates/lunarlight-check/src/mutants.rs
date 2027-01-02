@@ -7,7 +7,7 @@ use lunarlight_doctor::{Finding, Report};
 
 use crate::checks::{Tool, failed, missing, unfit};
 use crate::kit::Kit;
-use crate::{Manifest, Tools};
+use crate::{Manifest, Tools, words};
 
 /// The command the mutants tier runs where the project names none: the
 /// default of the kit's Rust workflow, to which the change's scope is
@@ -44,12 +44,11 @@ impl Default for Mutants {
 const CARGO_MUTANTS: Tool = Tool {
     name: "cargo-mutants",
     version: &["cargo", "mutants", "--version"],
-    title: "Mutants",
-    holds: "the tests catch every mutant taken",
-    broken: "a mutant the tests do not catch survives",
-    means: "a change to the code that no test notices is code no test holds to what it \
-            should do, or the suite fails or times out unmutated",
-    todo: "write a test that catches each mutant named, or remove the code it mutates",
+    title: words::mutants_title,
+    holds: words::mutants_holds,
+    broken: words::mutants_broken,
+    means: words::mutants_means,
+    todo: words::mutants_todo,
 };
 
 /// The mutants tier over the project `tools` run in, with the kit's
@@ -61,7 +60,7 @@ const CARGO_MUTANTS: Tool = Tool {
 #[must_use]
 pub fn mutants(tools: &Tools, manifest: &Manifest, kit: &Kit, mutants: &Mutants) -> Report {
     let mut report = Report::new("lunarlight-check mutants");
-    report.push(CARGO_MUTANTS.name, CARGO_MUTANTS.title, {
+    report.push(CARGO_MUTANTS.name, (CARGO_MUTANTS.title)(), {
         unfit(tools, manifest, &CARGO_MUTANTS).unwrap_or_else(|| mutated(tools, kit, mutants))
     });
     report
@@ -88,17 +87,10 @@ fn mutated(tools: &Tools, kit: &Kit, mutants: &Mutants) -> Finding {
         ("RUNNER_TEMP", kit.directory().as_os_str()),
     ];
     match tools.run_with("bash", &arguments, &with) {
-        None => missing("bash", CARGO_MUTANTS.title),
-        Some(ran) if ran.passed() => Finding::ok(CARGO_MUTANTS.holds),
+        None => missing("bash", &(CARGO_MUTANTS.title)()),
+        Some(ran) if ran.passed() => Finding::ok((CARGO_MUTANTS.holds)()),
         Some(ran) => {
-            let finding = failed(
-                Finding::fail(
-                    CARGO_MUTANTS.broken,
-                    CARGO_MUTANTS.means,
-                    CARGO_MUTANTS.todo,
-                ),
-                &ran,
-            );
+            let finding = failed(CARGO_MUTANTS.fault(), &ran);
             ["missed", "timeout"]
                 .into_iter()
                 .fold(finding, |finding, outcome| {
@@ -108,7 +100,7 @@ fn mutated(tools: &Tools, kit: &Kit, mutants: &Mutants) -> Finding {
                         .join(format!("{outcome}.txt"));
                     match std::fs::read_to_string(file) {
                         Ok(named) if !named.trim().is_empty() => {
-                            finding.shown(outcome, named.trim().to_owned())
+                            finding.shown(outcome, tools.shown(&named, ""))
                         }
                         _ => finding,
                     }

@@ -5,24 +5,24 @@ import { expect, test, vi } from 'vitest';
 import { tables } from '../../tools/files.ts';
 
 import {
+    BYTES,
+    CELLS,
+    CELL_BYTES,
     CsvError,
     type Delimiter,
     DELIMITERS,
+    FILE_CELLS,
+    guarded,
     KINDS,
     Limits,
     MARK,
-    MOST_BYTES,
-    MOST_CELL_BYTES,
-    MOST_CELLS,
-    MOST_FILE_CELLS,
-    MOST_ROW_BYTES,
-    MOST_ROWS,
     Reading,
-    SIGNS,
-    Writer,
-    guarded,
+    ROWS,
+    ROW_BYTES,
     says,
+    SIGNS,
     unguarded,
+    Writer,
 } from '../src/index.ts';
 
 /** What `read` refuses, as its kind, line, byte and limit. */
@@ -52,30 +52,31 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
     const { KINDS: kinds, ...rest } = tables('csv');
     expect(rest).toEqual({
         DELIMITERS,
+        LIMITS: {
+            bytes: BYTES,
+            cell_bytes: CELL_BYTES,
+            cells: CELLS,
+            file_cells: FILE_CELLS,
+            row_bytes: ROW_BYTES,
+            rows: ROWS,
+        },
         MARK,
-        MOST_BYTES,
-        MOST_CELL_BYTES,
-        MOST_CELLS,
-        MOST_FILE_CELLS,
-        MOST_ROWS,
-        MOST_ROW_BYTES,
         SIGNS,
     });
-    expect(kinds).toEqual(KINDS);
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
     expect(says('unclosed')).toBe('a quoted cell has no closing quote');
 });
 
-test('a refusal says its reason within its byte, its limit and its line', () => {
-    const unread = new CsvError('not_text', { line: 2, at: 5 });
+test('a refusal says its reason within its limit and its line, and holds its byte beside', () => {
+    const unread = new CsvError('not_text', 2, 5);
+    expect([unread.line, unread.at, unread.message]).toEqual([
+        2,
+        5,
+        'line 2: a byte is not text in an encoding that is read',
+    ]);
     expect(JSON.parse(JSON.stringify(unread.said))).toEqual({
         id: 'lines.on_line',
-        arguments: {
-            line: 2,
-            fault: {
-                id: 'csv.part.at',
-                arguments: { what: { id: 'csv.kind.not_text', arguments: {} }, at: 5 },
-            },
-        },
+        arguments: { line: 2, fault: { id: 'csv.kind.not_text', arguments: {} } },
     });
     const passed = [
         ['too_large', 'byte', 'bytes'],
@@ -86,12 +87,18 @@ test('a refusal says its reason within its byte, its limit and its line', () => 
         ['cell_too_long', 'byte', 'bytes'],
     ] as const;
     for (const [kind, one, many] of passed) {
-        const [first, second] = [new CsvError(kind, { most: 1 }), new CsvError(kind, { most: 2 })];
-        expect(first.message).toBe(`${says(kind)}, which is 1 ${one}`);
-        expect(second.message).toBe(`${says(kind)}, which is 2 ${many}`);
-        expect(second.said.id).toBe(`csv.part.${many}`);
+        const [first, second] = [new CsvError(kind, 1, 0, 1), new CsvError(kind, 3, 0, 2)];
+        expect(first.message).toBe(`line 1: ${says(kind)}, which is 1 ${one}`);
+        expect(second.message).toBe(`line 3: ${says(kind)}, which is 2 ${many}`);
+        const said = JSON.parse(JSON.stringify(second.said)) as { arguments: { fault: unknown } };
+        // A file larger than is read is said as every reader says it.
+        const id = kind === 'too_large' ? 'said.refused.file_too_large' : `csv.kind.${kind}`;
+        expect(said.arguments.fault).toEqual({
+            id: `csv.part.${many}`,
+            arguments: { what: { id, arguments: {} }, most: 2 },
+        });
     }
-    expect(new CsvError('unclosed').said.id).toBe('csv.kind.unclosed');
+    expect(new CsvError('unclosed', 1, 0).said.id).toBe('lines.on_line');
 });
 
 test('each limit is set by its name and answered by most', () => {
@@ -119,6 +126,10 @@ test('a delimiter is one of the four a reading finds', () => {
         expect(() => new Reading().delimiter(delimiter as Delimiter)).toThrow(
             new RangeError('a delimiter is one of `,`, `;`, a tab and `|`'),
         );
+        expect(() => new Writer(delimiter as Delimiter)).toThrow(
+            new RangeError('a delimiter is one of `,`, `;`, a tab and `|`'),
+        );
+        expect(() => new Writer().delimiter(delimiter as Delimiter)).toThrow(RangeError);
     }
 });
 
@@ -139,16 +150,21 @@ test('a quoted carriage return before the line end is a character of its cell', 
 test('a doubled quote is one byte of its cell', () => {
     const one = new Reading(new Limits().cellBytes(1), ',');
     expect(one.text('""""').rows()[0]?.cells()).toEqual(['"']);
-    expect(refused(() => one.text('""""""'))).toEqual(['cell_too_long', 1, undefined, 1]);
+    expect(refused(() => one.text('""""""'))).toEqual(['cell_too_long', 1, 0, 1]);
 });
 
 test('a file past its rows is refused at the row past them, before the rest is read', () => {
     const one = new Reading(new Limits().rows(1).rowBytes(1), ',');
-    expect(refused(() => one.text('a\nb\nccc'))).toEqual([
+    expect(refused(() => one.text('a\nb\nccc'))).toEqual(['too_many_rows', 2, 2, 1]);
+    const two = new Reading(new Limits().rows(2), ',');
+    for (const text of ['a\nb\nc\n', 'a\nb\nc', 'a\nb\nc\nd']) {
+        expect(refused(() => two.text(text))).toEqual(['too_many_rows', 3, 4, 2]);
+    }
+    expect(refused(() => new Reading(new Limits().rows(0)).text('a'))).toEqual([
         'too_many_rows',
-        undefined,
-        undefined,
         1,
+        0,
+        0,
     ]);
 });
 
@@ -167,75 +183,68 @@ test('a line end counts toward no bound, whether it is crlf or lf', () => {
 test('a row of more cells than are read is refused on its line', () => {
     const three = new Reading(new Limits().cells(3), ',');
     expect(three.text('a,b,c\nd,e,f').rows()).toHaveLength(2);
-    expect(refused(() => three.text('a\nb,c,d,e'))).toEqual(['too_many_cells', 2, undefined, 3]);
-    expect(refused(() => three.text(',,,'))).toEqual(['too_many_cells', 1, undefined, 3]);
+    expect(refused(() => three.text('a\nb,c,d,e'))).toEqual(['too_many_cells', 2, 2, 3]);
+    expect(refused(() => three.text(',,,'))).toEqual(['too_many_cells', 1, 0, 3]);
     const both = new Reading(new Limits().cells(3).rowBytes(3), ',');
-    expect(refused(() => both.text('a,b,c'))).toEqual(['row_too_long', 1, undefined, 3]);
-    expect(new CsvError('too_many_cells', { line: 4, most: 3 }).message).toBe(
+    expect(refused(() => both.text('a,b,c'))).toEqual(['row_too_long', 1, 0, 3]);
+    expect(new CsvError('too_many_cells', 4, 0, 3).message).toBe(
         'line 4: a row has more cells than are read, which is 3 cells',
     );
 });
 
-test('a file of more cells than are read is refused whole', () => {
+test('a file of more cells than are read is refused at the row that passes them', () => {
     const five = new Reading(new Limits().fileCells(5), ',');
     expect(five.text('a,b\nc,d\ne').rows()).toHaveLength(3);
-    expect(refused(() => five.text('a,b\nc,d\ne,f'))).toEqual([
-        'too_many_file_cells',
-        undefined,
-        undefined,
-        5,
-    ]);
-    expect(refused(() => five.text('a,b\nc,d\n\n,'))).toEqual([
-        'too_many_file_cells',
-        undefined,
-        undefined,
-        5,
-    ]);
+    expect(refused(() => five.text('a,b\nc,d\ne,f'))).toEqual(['too_many_file_cells', 3, 8, 5]);
+    expect(refused(() => five.text('a,b\nc,d\n\n,'))).toEqual(['too_many_file_cells', 4, 9, 5]);
     const both = new Reading(new Limits().cells(2).fileCells(2), ',');
-    expect(refused(() => both.text('a,b,c'))).toEqual(['too_many_cells', 1, undefined, 2]);
+    expect(refused(() => both.text('a,b,c'))).toEqual(['too_many_cells', 1, 0, 2]);
     expect(new Limits().mostFileCells()).toBe(1_048_576);
-    expect(new CsvError('too_many_file_cells', { most: 7 }).message).toBe(
-        'the file has more cells than are read, which is 7 cells',
+    expect(new CsvError('too_many_file_cells', 3, 8, 7).message).toBe(
+        'line 3: the file has more cells than are read, which is 7 cells',
     );
 });
 
 test('a text is held to its size before it is read', () => {
     const small = new Reading(new Limits().bytes(2));
-    expect(refused(() => small.text('\ud800\ud800'))).toEqual([
+    expect(refused(() => small.text('\ud800\ud800'))).toEqual(['too_large', 1, 2, 2]);
+    expect(refused(() => small.text('\u{1f469}'))).toEqual(['too_large', 1, 2, 2]);
+    // The limit is on the line a line end before it ends.
+    expect(refused(() => small.text('\na\n'))).toEqual(['too_large', 2, 2, 2]);
+    expect(refused(() => small.read(Uint8Array.of(0x0a, 0x0a, 0x80)))).toEqual([
         'too_large',
-        undefined,
-        undefined,
+        3,
+        2,
         2,
     ]);
-    expect(refused(() => small.text('\u{1f469}'))).toEqual(['too_large', undefined, undefined, 2]);
     expect(refused(() => new Reading().text('a\n\ud800'))).toEqual(['not_text', 2, 2, undefined]);
 });
 
 test('each refusal says what, where and how much, without the file', () => {
     const cases: [string, () => unknown][] = [
         [
-            'the file is larger than is read, which is 1 byte',
+            'line 1: the file is larger than is read, which is 1 byte',
             () => new Reading(new Limits().bytes(1)).read(Uint8Array.of(1, 2)),
         ],
         [
-            'the file is larger than is read, which is 2 bytes',
+            'line 1: the file is larger than is read, which is 2 bytes',
             () => new Reading(new Limits().bytes(2)).read(Uint8Array.of(1, 2, 3)),
         ],
         [
-            'line 2: a byte is not text in an encoding that is read, at byte 2',
+            'line 2: a byte is not text in an encoding that is read',
             () => new Reading().read(Uint8Array.of(0x61, 0x0a, 0xff)),
         ],
         ['line 3: a quoted cell has no closing quote', () => new Reading().text('a\nb\n"c')],
         [
-            'the file has more rows than are read, which is 1 row',
+            'line 2: the file has more rows than are read, which is 1 row',
             () => new Reading(new Limits().rows(1)).text('a\nb'),
         ],
         [
-            'the file has more rows than are read, which is 1 row',
+            'line 2: the file has more rows than are read, which is 1 row',
             () => new Reading(new Limits().rows(1)).text('a\nb\nc'),
         ],
         [
-            'the file has more rows than are read, which is 2 rows',
+            'line 3: the file has more rows than are read, which is 2 rows',
             () => new Reading(new Limits().rows(2)).text('a\nb\nc'),
         ],
         [
@@ -247,7 +256,7 @@ test('each refusal says what, where and how much, without the file', () => {
             () => new Reading(new Limits().cells(2)).text('a,b,c'),
         ],
         [
-            'the file has more cells than are read, which is 1 cell',
+            'line 2: the file has more cells than are read, which is 1 cell',
             () => new Reading(new Limits().fileCells(1)).text('a\nb'),
         ],
         [
@@ -266,14 +275,16 @@ test('each refusal says what, where and how much, without the file', () => {
     for (const [message, read] of cases) {
         expect(said(read)).toBe(message);
     }
-    const error = new CsvError('too_large', { most: 3 });
+    const error = new CsvError('too_large', Uint8Array.of(0x0a, 0x61, 0x62, 0x63), 3, 3);
     expect([error.name, error.kind, error.line, error.at, error.most]).toEqual([
         'CsvError',
         'too_large',
-        undefined,
-        undefined,
+        2,
+        3,
         3,
     ]);
+    // A lone carriage return is a character of its cell, and ends no line.
+    expect(new CsvError('unclosed', Uint8Array.of(0x61, 0x0d, 0x62), 2).line).toBe(1);
 });
 
 test('a text with half of a surrogate pair is no text', () => {
@@ -282,8 +293,8 @@ test('a text with half of a surrogate pair is no text', () => {
     expect(new Reading().text('\u{1f469},ࠀ').rows()[0]?.cells()).toEqual(['\u{1f469}', 'ࠀ']);
     expect(refused(() => new Reading(new Limits().bytes(6)).text('\u{1f469}ࠀ'))).toEqual([
         'too_large',
-        undefined,
-        undefined,
+        1,
+        6,
         6,
     ]);
 });
@@ -389,8 +400,8 @@ test('the text of bytes is what a reading reads them as', () => {
     ]);
     expect(refused(() => new Reading(new Limits().bytes(1)).decode(Uint8Array.of(1, 2)))).toEqual([
         'too_large',
-        undefined,
-        undefined,
+        1,
+        1,
         1,
     ]);
 });
@@ -429,6 +440,43 @@ test('windows-1252 has a character for every byte', () => {
     ]);
 });
 
+test('a row is refused at the byte of the file it starts at', () => {
+    const one = (reading: Reading): Reading => reading.delimiter(',').limits(new Limits().cells(1));
+    // A byte order mark is a byte of the file, read or handed over as text.
+    const marked = Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0x0a, 0x62, 0x2c, 0x63);
+    expect(refused(() => one(new Reading()).read(marked))).toEqual(['too_many_cells', 2, 5, 1]);
+    expect(refused(() => one(new Reading()).text('\ufeffa\nb,c'))).toEqual([
+        'too_many_cells',
+        2,
+        5,
+        1,
+    ]);
+    // UTF-16 counts the bytes it was sent in, and Windows-1252 one byte for each character.
+    const utf16 = Uint8Array.of(0xff, 0xfe, 0x61, 0, 0x0a, 0, 0x62, 0, 0x2c, 0, 0x63, 0);
+    expect(refused(() => one(new Reading()).read(utf16))).toEqual(['too_many_cells', 2, 6, 1]);
+    const old = Uint8Array.of(0xe9, 0x0a, 0x62, 0x2c, 0x63);
+    expect(refused(() => one(new Reading().windows1252()).read(old))).toEqual([
+        'too_many_cells',
+        2,
+        2,
+        1,
+    ]);
+    // A doubled quote is two bytes of the file, and a row that starts on a line it does not end on
+    // is refused where it starts.
+    expect(refused(() => one(new Reading()).text('"a""b"\nc,d'))).toEqual([
+        'too_many_cells',
+        2,
+        7,
+        1,
+    ]);
+    expect(refused(() => one(new Reading()).text('a\n"b\nc",d'))).toEqual([
+        'too_many_cells',
+        2,
+        2,
+        1,
+    ]);
+});
+
 test('a row answers its cells and whether it holds anything', () => {
     const rows = new Reading().text(' ,　\nx,y').rows();
     expect(rows[0]?.isBlank()).toBe(true);
@@ -462,20 +510,30 @@ test('the delimiter found is the one that cuts the first row into the most cells
     for (const [text, delimiter] of cases) {
         expect(new Reading().text(text).delimiter()).toBe(delimiter);
     }
-    expect(refused(() => new Reading().text('"a;b'))).toEqual([
-        'unclosed',
-        1,
-        undefined,
-        undefined,
-    ]);
+    expect(refused(() => new Reading().text('"a;b'))).toEqual(['unclosed', 1, 0, undefined]);
     expect(new Reading(new Limits().rowBytes(4)).text('a;b\n').delimiter()).toBe(';');
 });
 
 test('a plain decimal number is written as it is', () => {
-    for (const cell of ['-5', '+5.5', '-0', '+00.10']) {
+    for (const cell of ['-5', '+5.5', '-0', '+00.10', '-12,50', '+0,5']) {
         expect([guarded(cell), unguarded(cell)]).toEqual([cell, cell]);
     }
-    for (const cell of ['-5e3', '- 5', '-5+1', '-.5', '-5.', '-5.5.5', ' -5', '-5\n', '+-5']) {
+    for (const cell of [
+        '-5e3',
+        '- 5',
+        '-5+1',
+        '-.5',
+        '-5.',
+        '-5.5.5',
+        ' -5',
+        '-5\n',
+        '+-5',
+        '-1,2,3',
+        '-1,000.50',
+        '-1.000,50',
+        '-,5',
+        '-5,',
+    ]) {
         expect(guarded(cell)).toBe(`'${cell}`);
     }
     expect([guarded("'-5"), unguarded("'-5")]).toEqual(["'-5", "'-5"]);
@@ -506,6 +564,17 @@ test('a writer guards and quotes each cell', () => {
     expect(writer.delimiter(';').row(['a', 'b;c'])).toBe('a;"b;c"\r\n');
     expect(writer.row([])).toBe('\r\n');
     expect(writer.row(new Set(['a', 'b']))).toBe('a,b\r\n');
+});
+
+test('a writer writes half a character as the U+FFFD UTF-8 holds in its place', () => {
+    const writer = new Writer();
+    expect(writer.cell('a\ud800b')).toBe('a\ufffdb');
+    expect(writer.cell('\udc00=1,')).toBe('"\ufffd=1,"');
+    // A pair is one character, and kept.
+    expect(writer.cell('\u{1f469}')).toBe('\u{1f469}');
+    // What is written reads back, where a text with half a character is no text.
+    const row = writer.row(['\ud800', 'b']);
+    expect(new Reading().text(row).rows()[0]?.cells()).toEqual(['\ufffd', 'b']);
 });
 
 test("a cell that starts with a mark is quoted, so no reader takes it for the file's", () => {

@@ -17,6 +17,10 @@ caller asks for; every other case checks `format` as an annotation. Of the
 cases of formats, a test is left out where SKIPPED says why: where this
 crate refuses on purpose what the suite takes.
 
+Each case is a vector of its own, in a directory named as the suite's
+file and a file named by the case's description, which expects whether each
+of its tests is valid, or its schema's refusal.
+
 Each schema and each value is written as the JSON text it is, its members
 in their order and its numbers as they are spelled, so a number of more
 digits than a double holds is read as it is written.
@@ -61,7 +65,10 @@ UTS46 = (
     "and 5891 define it, in NFC and of PVALID characters, so what the mapping would change is refused"
 )
 SUBSET = "regex takes the crate's subset of ECMA 262 patterns, which refuses lookaround and backreferences"
+HIDDEN = "a control character is not taken in an address, as no character that hides or reorders text is"
 SKIPPED = {
+    ("format-idn-email.json", "validation of an internationalized e-mail addresses",
+     "a C1 control in the local part is valid"): HIDDEN,
     ("format-idn-email.json", "validation of an internationalized e-mail addresses",
      "a domain label that is not in Unicode NFC is valid"): UTS46,
     ("format-idn-hostname.json", "validation of internationalized host names", "fullwidth digits are mapped to ASCII digits"): UTS46,
@@ -332,6 +339,7 @@ def unquote(fragment):
 
 
 def answered(case):
+    """What `case` expects: its schema's refusal, or whether each test is valid."""
     documents = [("", case["schema"])] + list(case.get("externalSchemas", {}).items())
     reader = Reader(documents)
     try:
@@ -344,7 +352,7 @@ def answered(case):
         reader.compile()
     except Refused as refused:
         return refused.answer
-    return {"valid": [test["valid"] for test in case["tests"]]}
+    return {"ok": [test["valid"] for test in case["tests"]]}
 
 
 USED = set()
@@ -376,10 +384,14 @@ def asked(case):
     return ours
 
 
-def lines(values):
-    """One value on each line."""
-    values = [json.dumps(value, ensure_ascii=False) for value in values]
-    return "[\n      " + ",\n      ".join(values) + "\n    ]"
+def slug(description):
+    """A case's file name: its description in lower case, a dash for each run of anything else
+    than a letter or a digit, cut at a dash to at most 72 characters."""
+    named = re.sub(r"[^a-z0-9]+", "-", description.lower()).strip("-")
+    if len(named) > 72:
+        named = named[:72]
+        named = named[: named.rfind("-")] if "-" in named else named
+    return named or "case"
 
 
 def main(suite, here):
@@ -396,22 +408,24 @@ def main(suite, here):
         if not cases:
             continue
         stem = name.removesuffix(".json")
-        target = here / f"{stem}.json"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            f"""{{
-  "component": "schema",
-  "case": "suite/{stem}",
-  "input": {{
-    "cases": {lines(map(asked, cases))}
-  }},
-  "expect": {{
-    "ok": {lines(map(answered, cases))}
-  }}
-}}
-""",
-            "utf-8",
-        )
+        # A vector of each case, named by its description: a second of one
+        # name is numbered from 2.
+        named = set()
+        for case in cases:
+            base = slug(case["description"])
+            each, number = base, 2
+            while each in named:
+                each, number = f"{base}-{number}", number + 1
+            named.add(each)
+            vector = {
+                "component": "schema",
+                "case": f"suite/{stem}/{each}",
+                "input": asked(case),
+                "expect": answered(case),
+            }
+            target = here / stem / f"{each}.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(vector, indent=2, ensure_ascii=False) + "\n", "utf-8")
 
 
 main(sys.argv[1], pathlib.Path(__file__).parent)

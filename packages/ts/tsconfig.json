@@ -23,9 +23,11 @@
     // A package that depends on another is checked and tested against its source, so that one
     // change to both is seen at once. Its build reads the other's declarations instead. The forge's
     // `./family/…` entries, which its families' packages import, are its source's `family/*.ts`.
-    // So is schema's entry of formats, which `cloudevents` asks for a URI and a moment.
+    // So is schema's entry of formats, which a caller that asserts them imports, and
+    // openid's entry of how a token is read, which `webhook` reads its own tokens through.
     "paths": {
       "@nightworksio/lunarlight-forge/family/*": ["./forge/src/family/*.ts"],
+      "@nightworksio/lunarlight-openid/token": ["./openid/src/token.ts"],
       "@nightworksio/lunarlight-schema/formats": ["./schema/src/formats.ts"],
       "@nightworksio/lunarlight-*": ["./*/src/index.ts"]
     }

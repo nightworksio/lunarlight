@@ -5,8 +5,9 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_gitconfig::Remote;
-use lunarlight_http::percent::{self, Kept};
+use lunarlight_json::strict::{self, Mark};
 use serde_json::Value;
 
 use crate::messages;
@@ -15,6 +16,11 @@ use crate::messages;
 /// read: the largest integer every language holds exactly, so that every
 /// implementation reads the same numbers.
 const MOST_NUMBER: u64 = (1 << 53) - 1;
+
+/// The longest event that is read, in bytes, 25 MiB: the most GitHub sends of a
+/// webhook's payload, which is what the file of a job's event holds. One
+/// longer is a stranger's text and not GitHub's, and is not read.
+pub const MOST_EVENT_BYTES: usize = 26_214_400;
 
 /// The environment variables a CI set for a job, as the caller read them.
 ///
@@ -65,6 +71,16 @@ impl Variables<'_> {
         self.get(name).ok_or_else(|| Unset {
             name: name.to_owned(),
         })
+    }
+
+    /// Each variable set to something, by its name and value, in the order
+    /// of the names: for a caller that looks through them all, as one
+    /// that withholds the value of each whose name says it is a secret.
+    pub fn each(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .iter()
+            .map(|(name, value)| (&**name, &**value))
+            .filter(|(_, value)| !value.is_empty())
     }
 
     /// Whether the variable `name` is set to `true`, which is how each CI
@@ -352,7 +368,7 @@ impl WorkflowRef {
 /// GitHub, Forgejo and Gitea name the default branch, and whether a pull
 /// request comes from a fork, only in the event that started the workflow,
 /// a file whose path is in `GITHUB_EVENT_PATH`. The caller reads it and
-/// hands its text to [`with_event`](Self::with_event).
+/// hands its text to [`event`](Self::event).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
     ci: Ci,
@@ -435,9 +451,14 @@ impl Job {
                 job.event_name = get("BUILDKITE_SOURCE");
             }
             Ci::Circleci => {
+                // The link is GitHub's, `…/pull/<n>`, or Bitbucket's,
+                // `…/pull-requests/<n>`.
                 let number = variables
                     .get("CIRCLE_PULL_REQUEST")
-                    .and_then(|url| url.rsplit_once("/pull/"))
+                    .and_then(|url| {
+                        url.rsplit_once("/pull/")
+                            .or_else(|| url.rsplit_once("/pull-requests/"))
+                    })
                     .map(|(_, number)| number);
                 job.repository = joined(
                     variables,
@@ -482,19 +503,28 @@ impl Job {
     /// the text of the file `GITHUB_EVENT_PATH` names.
     ///
     /// What the event says is taken over what the variables say. An event
-    /// that is not JSON says nothing, and a CI that does not speak GitHub's
-    /// language is handed none, so neither changes the job.
+    /// that is not JSON, or longer than [`MOST_EVENT_BYTES`], says nothing,
+    /// and a CI that does not speak GitHub's language is handed none, so
+    /// neither changes the job.
     ///
     /// A pull request comes from a fork where its head is in another
     /// repository than its base, or in one that is gone, which the event
     /// writes as a head repository of `null`; a head repository whose name
-    /// cannot be read is taken as a fork, the side that keeps nothing.
+    /// cannot be read is taken as a fork, the side that keeps nothing. An
+    /// event that names no head repository at all does not say, so the
+    /// job's answer is then what its variables said, which for GitHub's
+    /// language is `None`: an event of a shape this crate does not know is
+    /// never taken for a run of the repository's own.
     #[must_use]
-    pub fn with_event(mut self, event: &str) -> Self {
-        if !self.ci.speaks_github() {
+    pub fn event(mut self, event: &str) -> Self {
+        if !self.ci.speaks_github() || event.len() > MOST_EVENT_BYTES {
             return self;
         }
-        let Ok(event) = serde_json::from_str::<Value>(event) else {
+        // Read by `json`'s reader of a stranger's text, within as many bytes
+        // as the runner wrote: of two members with one name `serde_json`
+        // keeps the later and other readers the first.
+        let within = lunarlight_json::Limits::new().bytes(event.len());
+        let Ok(event) = strict::unique::<Value>(event, within, Mark::Refused) else {
             return self;
         };
         if let Some(branch) = at(&event, &["repository", "default_branch"]).and_then(text) {
@@ -507,12 +537,13 @@ impl Job {
                 .filter(|number| (1..=MOST_NUMBER).contains(number));
             let existing = self.pull_request.take();
             let number = number.or_else(|| existing.as_ref().map(PullRequest::number));
+            let fork = forked(pull).or_else(|| existing.as_ref().and_then(PullRequest::fork));
             self.pull_request = number.map(|number| PullRequest {
                 number,
                 target: at(pull, &["base", "ref"])
                     .and_then(text)
                     .or_else(|| existing.and_then(|existing| existing.target)),
-                fork: Some(forked(pull)),
+                fork,
             });
         }
         self
@@ -664,7 +695,7 @@ impl Job {
 
     /// The path of the file that holds the event that started the run, as
     /// GitHub, Forgejo and Gitea write it, whose text
-    /// [`with_event`](Self::with_event) reads.
+    /// [`event`](Self::event) reads.
     #[must_use]
     pub fn event_file(&self) -> Option<&str> {
         self.event_file.as_deref()
@@ -882,17 +913,15 @@ fn retried(written: Option<&str>) -> Option<u64> {
         .filter(|attempt| *attempt <= MOST_NUMBER)
 }
 
-/// Whether the pull request of an event comes from a fork. An event that
-/// names no head repository names no fork.
-fn forked(pull: &Value) -> bool {
-    let Some(head) = at(pull, &["head", "repo"]) else {
-        return false;
-    };
+/// Whether the pull request of an event comes from a fork, where the event
+/// says: an event that names no head repository does not.
+fn forked(pull: &Value) -> Option<bool> {
+    let head = at(pull, &["head", "repo"])?;
     let base = at(pull, &["base", "repo"]);
-    match (full_name(head), base.and_then(full_name)) {
+    Some(match (full_name(head), base.and_then(full_name)) {
         (Some(head), Some(base)) => head != base,
         _ => true,
-    }
+    })
 }
 
 /// The name of a repository of an event, as `owner/name`.

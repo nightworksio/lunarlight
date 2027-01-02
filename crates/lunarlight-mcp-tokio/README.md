@@ -1,6 +1,6 @@
 # lunarlight-mcp-tokio
 
-Layer 3, edges, host: a server of the Model Context Protocol on a
+Layer 3, edges, runtime adapter: a server of the Model Context Protocol on a
 program's standard input and output, over tokio.
 
 A client of the protocol, most often a language model's host, starts a
@@ -47,6 +47,8 @@ What is here:
   tool as a function of its own, whose arguments and answer are types of
   the application's. Its schema comes from the types, so none is written
   beside the code that reads the arguments.
+- With the `problem` feature, which is off by default, a `ServeError`
+  explains itself as a `lunarlight_problem::Problem`.
 
 ## The revisions of the protocol
 

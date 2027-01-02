@@ -143,7 +143,7 @@ fn a_refusal_quotes_what_it_said_withheld_and_cut_short() {
         refused.said().map(|said| said.as_str().chars().count()),
         Some(MOST_SAID)
     );
-    let refused = answer(502, None, &"a".repeat(MOST_READ * 2))
+    let refused = answer(502, None, &"down ".repeat(MOST_READ))
         .json_body(MediaReading::Strict)
         .unwrap_err();
     assert_eq!(

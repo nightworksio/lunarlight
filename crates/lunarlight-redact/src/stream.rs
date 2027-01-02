@@ -5,11 +5,14 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
-use crate::rules::{Carried, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
-use crate::taken::Mark;
+use crate::rules::{
+    Carried, Looked, MOST_READINGS, OVERLONG, Rules, Span, breaks, line_end, lines,
+};
+use crate::scan;
+use crate::taken::{Mark, Places};
 
 /// The longest line that is read whole, unless the caller says otherwise.
-pub(crate) const LONGEST: usize = 64 * 1024;
+pub(crate) const LONGEST_LINE: usize = 64 * 1024;
 
 /// Redacts text that arrives in pieces.
 ///
@@ -36,7 +39,9 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 /// **What it holds back.**
 ///
 /// - With known values alone, and neither keys nor shapes: as many bytes as the
-///   longest of them and the marker have together.
+///   longest of them escaped, six for each of its own, the longest escape and
+///   the marker have together. It lets go between two escapes, so that what
+///   is after reads alone as it does in the whole.
 /// - With keys or shapes as well: the line that has not ended. A pattern has no
 ///   length, so no number of bytes would do, but none matches across a line
 ///   break. Where a known value itself spans lines, the lines within its
@@ -49,7 +54,10 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   with no beginning above it runs back over: 128. One that does not ends
 ///   them, and so does one whose word has more before it: the end of a word
 ///   begins a body once what is before it is removed, and nothing above it is
-///   of that body then.
+///   of that body then. No more than 64 KiB of them are held: of a line of
+///   a body above that, the word is let go of as the marker, since an end
+///   may still run back over it. The marker stands for what the readings
+///   leave of it, as a later one may find a key that begins in it.
 /// - The lines an end that is itself held may run back over, 128 more at most.
 ///   Where still more wait, each for the end on the next line, the first are
 ///   answered as they stand, but for what the ends that are held take of them
@@ -101,9 +109,40 @@ pub struct Stream {
     /// the lines of a body are read back once for each line and not for each
     /// piece.
     hold: Option<(usize, usize)>,
+    /// The words of the lines of a body that are let go of while an end may
+    /// still run back over them, as too many bytes of them would be held:
+    /// the marker is written in their place.
+    stand_in: Vec<Range<usize>>,
     /// What the last line each reading after the first read left to the
     /// next, in turn.
     again: Vec<Carried>,
+    /// What has been looked for in what is held, so that each piece is
+    /// looked through once and not again for each line let go of after it.
+    looked: Looked,
+    /// The lines held that are too long to be read, as far as they are
+    /// known.
+    long: Long,
+}
+
+/// The lines held that have ended and are too long to be read, and where the
+/// first line begins that is not looked through for its length yet: each is
+/// looked through for it once, and not again for each line let go of.
+#[derive(Debug, Default)]
+struct Long {
+    lines: Vec<Range<usize>>,
+    from: usize,
+}
+
+impl Long {
+    /// Forgets the first `length` bytes held, as they are let go of. A line
+    /// that has ended is let go of whole.
+    fn forget(&mut self, length: usize) {
+        self.lines.retain(|line| line.start >= length);
+        for line in &mut self.lines {
+            *line = line.start.saturating_sub(length)..line.end.saturating_sub(length);
+        }
+        self.from = self.from.saturating_sub(length);
+    }
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -120,7 +159,7 @@ impl Stream {
     pub(crate) fn new(rules: Arc<Rules>) -> Self {
         Self {
             rules,
-            longest: LONGEST,
+            longest: LONGEST_LINE,
             report: Report::default(),
             held: Vec::new(),
             covered: 0,
@@ -131,7 +170,10 @@ impl Stream {
             broken: 0,
             carried: Carried::default(),
             hold: None,
+            stand_in: Vec::new(),
             again: afresh(),
+            looked: Looked::default(),
+            long: Long::default(),
         }
     }
 
@@ -191,7 +233,14 @@ impl Stream {
             _ => {
                 // A line too long to read is not read for a key either.
                 let carried = (!self.overlong).then_some(&self.carried);
-                let to = self.rules.held_back(&self.held, until, carried);
+                self.stand_in.clear();
+                let to = self.rules.held_back(
+                    &self.held,
+                    until,
+                    carried,
+                    &mut self.looked,
+                    &mut self.stand_in,
+                );
                 self.hold = Some((until, to));
                 to
             }
@@ -209,10 +258,19 @@ impl Stream {
             if line <= self.longest {
                 return;
             }
+            let mut marker = Vec::new();
             match self.open.take() {
-                Some(open) => self.rules.close(open, out, &mut self.report),
-                None if self.covered == 0 => self.rules.mark(OVERLONG, out, &mut self.report),
+                Some(open) => self.rules.close(open, &mut marker, &mut self.report),
+                None if self.covered == 0 => {
+                    self.rules.mark(OVERLONG, &mut marker, &mut self.report);
+                }
                 None => {}
+            }
+            // The readings after the first read it too: a value that goes on
+            // goes on past it.
+            if !marker.is_empty() {
+                let marker = self.read_again(marker, None);
+                out.extend(marker);
             }
         }
         self.overlong = true;
@@ -222,6 +280,8 @@ impl Stream {
             let forgotten = line.saturating_sub(self.rules.kept());
             self.cut |= forgotten > 0;
             self.held.drain(..forgotten);
+            self.looked.forget(forgotten);
+            self.long.forget(forgotten);
             self.hold = None;
             self.broken = self.broken.saturating_sub(forgotten);
             self.unbroken = self.unbroken.saturating_sub(forgotten);
@@ -229,14 +289,40 @@ impl Stream {
         }
     }
 
-    /// The lines that are held and too long to be read.
-    fn unread(&self) -> Vec<Range<usize>> {
+    /// The lines that are held and too long to be read: the first where it
+    /// is, each that has ended and is longer than the longest, and the last
+    /// where it is so far. Those that have ended are looked through for it
+    /// once.
+    fn unread(&mut self) -> Vec<Range<usize>> {
         if !self.rules.by_line() {
             return Vec::new();
         }
-        lines(&self.held)
-            .filter(|line| line.len() > self.longest || (self.overlong && line.start == 0))
-            .collect()
+        let length = self.held.len();
+        let from = self.long.from.min(length);
+        scan::looked(length.saturating_sub(from));
+        let mut last = from..length;
+        for line in lines(self.held.get(from..).unwrap_or_default()) {
+            let line = from.saturating_add(line.start)..from.saturating_add(line.end);
+            if line.end < length {
+                if line.len() > self.longest {
+                    self.long.lines.push(line.clone());
+                }
+                self.long.from = line.end.saturating_add(1);
+            } else {
+                last = line;
+            }
+        }
+        let first = self
+            .overlong
+            .then(|| 0..line_end(&self.held).unwrap_or(length));
+        let mut unread: Vec<Range<usize>> = first
+            .into_iter()
+            .chain(self.long.lines.iter().cloned())
+            .chain((last.len() > self.longest).then_some(last))
+            .collect();
+        // The first line may be one of the others.
+        unread.dedup();
+        unread
     }
 
     /// Answers for what is held up to `until`.
@@ -247,9 +333,15 @@ impl Stream {
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
         let mut until = until;
         let unread = self.unread();
-        let mut spans = self
-            .rules
-            .spans(&self.held, until, &mut self.carried, &unread, self.cut);
+        self.carried.covered = self.covered;
+        let mut spans = self.rules.spans(
+            &self.held,
+            until,
+            &mut self.carried,
+            &unread,
+            self.cut,
+            &mut self.looked,
+        );
         let before = ..until;
         spans.extend(
             unread
@@ -257,6 +349,7 @@ impl Stream {
                 .filter(|line| before.contains(&line.start))
                 .map(|line| Span::new(line, OVERLONG)),
         );
+        let stand_in = std::mem::take(&mut self.stand_in);
         if self.rules.by_line() {
             // A line is let go of whole, so what is next is another.
             self.overlong &= until == 0;
@@ -268,20 +361,36 @@ impl Stream {
             let before = ..cut;
             spans.retain(|span| before.contains(&span.range.start));
         }
+        // A word that stands in for itself is written as the marker once
+        // every reading has read it: a later reading may find a key that
+        // begins in it once what is before it is removed, which goes on into
+        // the lines after it, or take the word into a marker of its own. So
+        // the readings read the text as it is, and of what they leave of the
+        // word, the marker is written.
+        let part = self.covered..until;
+        let places = (!stand_in.is_empty()).then(|| {
+            (
+                self.rules
+                    .places(&self.held, &part, spans.clone(), self.open.clone()),
+                stand_in,
+            )
+        });
         let mut written = Vec::new();
         self.covered = self.rules.write(
             &self.held,
-            &(self.covered..until),
+            &part,
             spans,
             &mut self.open,
             &mut written,
             &mut self.report,
         );
         self.held.drain(..until);
+        self.looked.forget(until);
+        self.long.forget(until);
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
-        out.extend(self.read_before(written));
+        out.extend(self.read_before(written, places));
     }
 
     /// What `written` comes to once it is read again, with the marker that is
@@ -292,27 +401,66 @@ impl Stream {
     /// wait for it, but it reads otherwise than what a line ends with. So it
     /// is read with a marker behind it, and that marker is left off again. A
     /// line that went whole took the marker with it, and leaves none.
-    fn read_before(&mut self, mut written: Vec<u8>) -> Vec<u8> {
+    ///
+    /// Where words stand in for themselves, `stood` holds where each part of
+    /// `written` came from, and those words, of which what the readings
+    /// leave is written as the marker.
+    fn read_before(
+        &mut self,
+        mut written: Vec<u8>,
+        mut stood: Option<(Places, Vec<Range<usize>>)>,
+    ) -> Vec<u8> {
         let wall = self.open.as_ref().map_or_else(Vec::new, |open| {
             self.rules.written(open).as_bytes().to_vec()
         });
         written.extend(&wall);
-        let mut read = self.read_again(written);
+        let mut read = self.read_again(written, stood.as_mut().map(|(places, _)| places));
         if read.ends_with(&wall) {
             read.truncate(read.len().saturating_sub(wall.len()));
         }
-        read
+        if let Some((places, words)) = stood {
+            self.stood_in(&read, &places, &words)
+        } else {
+            read
+        }
+    }
+
+    /// `read` with the marker in place of what is left in it of `words`,
+    /// each a range of the text as it was held, in order, which `places`
+    /// says where each part of `read` came from in.
+    fn stood_in(&mut self, read: &[u8], places: &Places, words: &[Range<usize>]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(read.len());
+        // How far `read` is written.
+        let mut written = 0;
+        for (now, given) in places.kept() {
+            let first = words.partition_point(|word| word.end <= given.start);
+            for word in words.iter().skip(first) {
+                if word.start >= given.end {
+                    break;
+                }
+                // Where the word and the run meet, in what is read.
+                let start = word.start.max(given.start).saturating_sub(given.start);
+                let end = word.end.min(given.end).saturating_sub(given.start);
+                out.extend(
+                    read.get(written..now.start.saturating_add(start))
+                        .unwrap_or_default(),
+                );
+                self.rules.mark(OVERLONG, &mut out, &mut self.report);
+                written = now.start.saturating_add(end);
+            }
+        }
+        out.extend(read.get(written..).unwrap_or_default());
+        out
     }
 
     /// What the first reading `written` comes to once it is read again as
     /// often as the whole text is.
     ///
     /// Each reading after the first goes on from what the last line it read
-    /// left, as reading the whole text does, which is a private key that is
-    /// open: nothing else goes past a line when a text is read again. A
-    /// reading that is handed nothing new, as the one before it changed
-    /// nothing, and that has no key open, would read nothing either, and is
-    /// passed over.
+    /// left, as reading the whole text does: a private key or a value that is
+    /// open. A reading that is handed nothing new, as the one before it
+    /// changed nothing, and that goes on from what that one went on from,
+    /// would read and leave the same, and is not made.
     ///
     /// Nothing written is held for it. Where lines are read, what is let go
     /// of ends where a line of the text does, and what a reading writes of it
@@ -321,19 +469,30 @@ impl Stream {
     /// marker is a wall that nothing after it changes how what is before it
     /// reads. Where known values alone are looked for, nothing is read by its
     /// line.
-    fn read_again(&mut self, written: Vec<u8>) -> Vec<u8> {
+    ///
+    /// Where `places` are kept, each reading moves them on.
+    fn read_again(&mut self, written: Vec<u8>, mut places: Option<&mut Places>) -> Vec<u8> {
         // What the first reading wrote is new to the second.
-        let mut changed = true;
+        let mut new = true;
         let mut text = written;
+        let mut before = Carried::default();
+        let mut after = Carried::default();
         for (index, carried) in self.again.iter_mut().enumerate() {
-            if changed || carried.keeps_key() {
-                let before = index.saturating_add(1);
-                let read = self
-                    .rules
-                    .reading_on(&text, before, carried, &mut self.report);
-                changed = read.is_some();
-                text = read.unwrap_or(text);
+            if !new && *carried == before {
+                carried.clone_from(&after);
+                continue;
             }
+            before.clone_from(carried);
+            let read = self.rules.reading_on(
+                &text,
+                index.saturating_add(1),
+                carried,
+                &mut self.report,
+                places.as_deref_mut(),
+            );
+            new = read.is_some();
+            text = read.unwrap_or(text);
+            after.clone_from(carried);
         }
         text
     }
@@ -341,7 +500,7 @@ impl Stream {
 
 /// What each reading after the first starts a text with.
 fn afresh() -> Vec<Carried> {
-    (1..=READINGS).map(Carried::reading).collect()
+    vec![Carried::default(); MOST_READINGS]
 }
 
 #[cfg(test)]

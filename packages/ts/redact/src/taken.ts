@@ -1,7 +1,7 @@
 // Where each marker a redactor writes stands in the text it was given.
 //
-// A text is read again after what a reading removed, up to READINGS times, and a later reading may
-// take a marker of an earlier one into one of its own. So what a marker stands for is followed back
+// A text is read again after what a reading removed, up to MOST_READINGS times, and a later
+// reading may take a marker of an earlier one into one of its own. So what a marker stands for is followed back
 // through every reading to the text as it was given.
 
 import { type Range, firstOf } from './scan.ts';
@@ -14,8 +14,8 @@ import { type Range, firstOf } from './scan.ts';
 export interface Mark {
     start: number;
     end: number;
-    readonly order: number;
-    readonly taken: boolean;
+    order: number;
+    taken: boolean;
     shown: Shown;
     /** What a marker is drawn from, where markers are. */
     value: Value;
@@ -27,6 +27,9 @@ export interface Mark {
      */
     quote?: Range;
 }
+
+/** What of a mark says where its marker stands. */
+export type Placed = Readonly<Pick<Mark, 'start' | 'end' | 'order' | 'taken'>>;
 
 /**
  * A mark that goes on past the text that was let go of, and is named: a value of another name that
@@ -103,12 +106,24 @@ export class Places {
         this.#pieces = [{ now: [0, length], given: [0, length] }];
     }
 
+    /** The places once what reads before `from` now is let go of, with no marker in its place. */
+    after(from: number): void {
+        const pieces: Piece[] = [];
+        this.#copied([from, Infinity], 0, pieces);
+        this.#pieces = pieces;
+    }
+
+    /** Each run of the text as it reads now that is the same bytes as it was given, with where. */
+    kept(): { readonly now: Range; readonly given: Range }[] {
+        return this.#pieces.filter(({ order }) => order === undefined);
+    }
+
     /**
-     * The places after a reading of the text as it reads now, `length` bytes, wrote `marks`, each a
-     * marker as many bytes long as `marker` answers for it. A mark that was a marker already is the
+     * The places after a reading of the text as it reads now wrote `marks`, each a marker as many
+     * bytes long as `marker` answers for it. A mark that was a marker already is the
      * same bytes again.
      */
-    read(marks: readonly Mark[], length: number, marker: (mark: Mark) => number): void {
+    read<M extends Placed>(marks: readonly M[], marker: (mark: M) => number): void {
         const pieces: Piece[] = [];
         let at = 0;
         let written = 0;
@@ -124,7 +139,7 @@ export class Places {
             }
             at = mark.end;
         }
-        this.#copied([at, length], written, pieces);
+        this.#copied([at, Infinity], written, pieces);
         this.#pieces = pieces;
     }
 

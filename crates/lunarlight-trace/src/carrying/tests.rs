@@ -1,9 +1,9 @@
+use lunarlight_http::trace_context::{TRACEPARENT, TRACESTATE, TraceState, read_traceparent};
 use lunarlight_http::{Headers, Method};
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
-use crate::context::{TRACEPARENT, TRACESTATE, TraceState, read_traceparent};
 
 const PARENT: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 const THERE: &str = "https://api.example/notes";

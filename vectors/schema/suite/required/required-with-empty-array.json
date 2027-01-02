@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/required/required-with-empty-array",
+  "input": {
+    "description": "required with empty array",
+    "schema": "{\"properties\": {\"foo\": {}}, \"required\": []}",
+    "tests": [
+      {
+        "description": "property not required",
+        "data": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

@@ -10,40 +10,5 @@ use pyo3::prelude::*;
 /// carries no more than its features say.
 #[pyfunction]
 pub(crate) fn versions() -> String {
-    lunarlight_bridge::versions_of(&[
-        #[cfg(feature = "cassette")]
-        "cassette",
-        #[cfg(feature = "cloudevents")]
-        "cloudevents",
-        #[cfg(feature = "doctor")]
-        "doctor",
-        #[cfg(feature = "egress")]
-        "egress",
-        #[cfg(feature = "locale")]
-        "locale",
-        #[cfg(feature = "messageformat")]
-        "messageformat",
-        #[cfg(feature = "messageformat-dates")]
-        "messageformat-dates",
-        #[cfg(feature = "messageformat-lists")]
-        "messageformat-lists",
-        #[cfg(feature = "messageformat-numbers")]
-        "messageformat-numbers",
-        #[cfg(feature = "problem")]
-        "problem",
-        #[cfg(feature = "redact")]
-        "redact",
-        #[cfg(feature = "secret")]
-        "secret",
-        #[cfg(feature = "statement")]
-        "statement",
-        #[cfg(feature = "trace")]
-        "trace",
-        #[cfg(feature = "webhook")]
-        "webhook",
-        #[cfg(feature = "webhook-id-token")]
-        "webhook-id-token",
-        #[cfg(feature = "webhook-sign")]
-        "webhook-sign",
-    ])
+    lunarlight_bridge::versions_of(lunarlight_bridge::carried!())
 }

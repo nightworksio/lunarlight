@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-mark-first",
+  "input": {
+    "name": "\u0301a",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "mark"
+  }
+}

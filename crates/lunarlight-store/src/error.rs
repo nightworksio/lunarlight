@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::said::Said;
@@ -142,6 +142,14 @@ impl StoreError {
         Self::new(FailedKind::Refused, reason)
     }
 
+    /// The store refused a key of no parts, at which no item is: every
+    /// store refuses one in these words, so code that builds a key from a
+    /// list that can be empty fails alike in a test and in production.
+    #[must_use]
+    pub fn partless() -> Self {
+        Self::refused("a key has at least one part")
+    }
+
     /// The address the store was given could not be read, for `reason`,
     /// which quotes nothing of the address.
     #[must_use]
@@ -234,6 +242,13 @@ impl StoreError {
     #[must_use]
     pub const fn failed(&self) -> FailedKind {
         self.failed
+    }
+
+    /// Whether it failed as [`FailedKind::Refused`]: the store was reached,
+    /// and would not do what it was asked.
+    #[must_use]
+    pub const fn is_refused(&self) -> bool {
+        matches!(self.failed, FailedKind::Refused)
     }
 
     /// The error's kind, in `snake_case`: the name of the side it failed
@@ -346,6 +361,8 @@ mod tests {
         );
         let refused = StoreError::refused("no such table: notes");
         assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(refused.is_refused());
+        assert!(!away.is_refused());
         assert_eq!(refused.kind(), "refused");
         assert_eq!(refused.failed().name(), refused.kind());
         assert_eq!(

@@ -38,31 +38,40 @@ interface cloudevents {
 
   record sent { headers: list<tuple<string, string>>, body: list<u8> }
 
+  /// What a failure is about: the attribute, and the place of its event
+  /// in a batch, the first being 0.
+  record about { attribute: option<string>, event: option<u32> }
+
+  /// Each case an event is refused for holds what it is about.
   variant refusal {
     request,
-    json, repeated, too-large, too-deep, too-many-extensions, too-many-events,
-    not-an-event, not-a-batch, mode, missing, empty, spec-version, name,
-    %type, characters, escape, uri, media-type, time, data, both-data, base64,
-    charset,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    json(about), repeated(about), too-large(about), too-deep(about),
+    too-many-extensions(about), too-many-events(about), not-an-event(about),
+    not-a-batch(about), mode(about), missing(about), empty(about),
+    spec-version(about), name(about), %type(about), characters(about),
+    escape(about), uri(about), media-type(about), time(about), data(about),
+    both-data(about), base64(about), charset(about),
     /// A kind this version has no case for, by its name.
     other(string),
   }
 
-  record failure {
-    kind: refusal,
-    message: string,
-    /// The attribute it is about.
-    attribute: option<string>,
-    /// The place of its event in a batch.
-    event: option<u32>,
-    /// What its engine's error said in no language.
-    said: option<said>,
-  }
+  record failure { kind: refusal, message: string, said: option<said> }
+
+  /// What is answered for one event of a batch: the event, or why it is
+  /// none.
+  variant judged { event(event), refused(failure) }
 
   /// The events of a message. Its headers are those of the event alone, each
   /// that starts with `ce-` and `Content-Type`: another is passed over, and
   /// may carry a credential.
   received: func(headers: list<tuple<string, string>>, body: list<u8>, limits: limits) -> result<arrived, failure>;
+
+  /// What is answered for each event of the batch `document` writes in
+  /// JSON, in their order, so that one that is none costs no other.
+  each: func(document: list<u8>, limits: limits) -> result<list<judged>, failure>;
 
   /// The event, each part held to its rule.
   checked: func(event: event) -> result<event, failure>;

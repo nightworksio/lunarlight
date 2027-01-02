@@ -11,6 +11,7 @@ import {
     BOT_FRAMEWORK_LEEWAY,
     Refused,
     SERVICE_URL,
+    verifiedToken,
     verifyBotFramework,
 } from '../src/index.ts';
 
@@ -138,7 +139,9 @@ describe('a delivery', () => {
         expect(token.claim(SERVICE_URL)).toBe('https://smba.trafficmanager.net/emea/');
         // A claim's name is compared as it is written.
         expect(token.claim('serviceUrl')).toBeUndefined();
-        expect(token.verified.proof).toBe('presented');
+        // It is presented, and known by the id every ID token is, which is no delivery's.
+        expect(verifiedToken(token)).toMatchObject({ proof: 'presented', id: token.id });
+        expect(token.id).toMatch(/^openid:[0-9a-f]{64}$/);
         const lower = [['authorization', authorization.replace('Bearer', 'bearer')]];
         await verifyBotFramework({ ...delivery, headers: lower as [string, string][] });
         for (const [headers, kind] of [
@@ -163,7 +166,10 @@ describe('a delivery', () => {
         const refused = (changed: object) =>
             verifyBotFramework({ ...delivery, ...changed }).catch((error: unknown) => error);
         expect(await refused({ cloud: 'us_government' })).toEqual(new Refused('wrong_issuer'));
-        expect(await refused({ appId: 'another-bot' })).toEqual(new Refused('wrong_audience'));
+        // A refusal of openid's rules is the delivery's, in its words.
+        const audience = await refused({ appId: 'another-bot' });
+        expect(audience).toBeInstanceOf(Refused);
+        expect(audience).toEqual(new Refused('wrong_audience'));
         expect(await refused({ channel: 'webchat' })).toEqual(new Refused('unknown_key'));
         await expect(refused({ cloud: 'moon' })).resolves.toBeInstanceOf(TypeError);
         // Five minutes past its expiry, and not a second more.

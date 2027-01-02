@@ -80,7 +80,6 @@ impl Keystroke {
 
     /// The command `id` that says the key went down, or came up.
     fn told(&self, id: u64, session: Option<&str>, down: bool) -> Frame {
-        let (held, number) = (self.held.to_string(), self.number.to_string());
         let text = self.text.as_deref().filter(|_| down);
         // A key that writes is `keyDown`, which the browser follows with
         // the character, and one that does not is `rawKeyDown`.
@@ -91,10 +90,10 @@ impl Keystroke {
         };
         let mut params = vec![
             ("type", New::String(kind)),
-            ("modifiers", New::Number(&held)),
+            ("modifiers", New::from(self.held)),
             ("key", New::String(&self.key)),
             ("code", New::String(&self.code)),
-            ("windowsVirtualKeyCode", New::Number(&number)),
+            ("windowsVirtualKeyCode", New::from(self.number)),
         ];
         params.extend(text.map(|text| ("text", New::String(text))));
         command(id, session, "Input.dispatchKeyEvent", New::Object(params))
@@ -177,11 +176,11 @@ pub fn press(id: u64, session: Option<&str>, stroke: &Keystroke) -> [Frame; 2] {
 #[must_use]
 pub fn compose(id: u64, session: Option<&str>, text: &str) -> Frame {
     // The protocol counts as JavaScript does.
-    let end = text.encode_utf16().count().to_string();
+    let end = text.encode_utf16().count();
     let params = New::Object(vec![
         ("text", New::String(text)),
-        ("selectionStart", New::Number(&end)),
-        ("selectionEnd", New::Number(&end)),
+        ("selectionStart", New::from(end)),
+        ("selectionEnd", New::from(end)),
     ]);
     command(id, session, "Input.imeSetComposition", params)
 }

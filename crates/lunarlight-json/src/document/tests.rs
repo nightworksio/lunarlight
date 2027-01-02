@@ -268,7 +268,7 @@ fn nothing_a_document_holds_is_printed_by_debug() {
     let number = array.get(0).expect("a number");
     let new = New::Object(vec![(
         "hunter5",
-        New::Array(vec![New::String("hunter6"), New::Number("4546")]),
+        New::Array(vec![New::String("hunter6"), New::number("4546").unwrap()]),
     )]);
     let printers: [&dyn fmt::Debug; 11] = [
         &document,

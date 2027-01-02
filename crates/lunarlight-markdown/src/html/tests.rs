@@ -255,12 +255,12 @@ fn html_past_the_limits_is_refused() {
     let error = markdown("abcd", Limits::default().bytes(3).depth(128)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLarge { limit: 3 }, 3)
+        (Kind::TooLarge { most: 3 }, 3)
     );
     let error = text("<div><div><div>x", Limits::default().bytes(1024).depth(2)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooDeep { limit: 2 }, 10)
+        (Kind::TooDeep { most: 2 }, 10)
     );
     assert_eq!(
         markdown("abc", Limits::default().bytes(3).depth(128)).unwrap(),
@@ -621,18 +621,38 @@ fn a_carriage_return_a_reference_gives_is_a_space() {
     assert_eq!(plain("a\u{0}b"), "ab");
 }
 
-/// A vertical tab or a no-break space a reference gives is text, and is
-/// kept at the ends as well: the `+` after it is no marker, so is not
-/// escaped, and trimmed off it would start a list. The first is what
-/// fuzzing found.
+/// A control a terminal acts on is left out of plain text, as written and
+/// as a reference gives it, but a tab and a line feed; a form feed is
+/// white space, a space. Markdown keeps them as text, and the controls of
+/// direction are kept in both.
+#[test]
+fn plain_text_leaves_out_what_a_terminal_acts_on() {
+    let html = "<p>ok\u{1b}[2J&#27;]0;t&#7;\u{8}\u{7f}\u{9b}\u{85}!</p>";
+    assert_eq!(plain(html), "ok[2J]0;t!");
+    assert_eq!(title(html), "ok[2J]0;t!");
+    assert_eq!(text_flattened(html, 8), "ok[2J]0;t!");
+    assert_eq!(plain("<pre>a\tb\nc&#12;d\u{b}e</pre>"), "a\tb\nc de");
+    assert_eq!(plain("<p>a&#12;b</p>"), "a b");
+    assert_eq!(plain("<p>a\u{202e}b\u{2066}c</p>"), "a\u{202e}b\u{2066}c");
+    assert_eq!(md("<p>a&#27;b</p>"), "a\u{1b}b");
+    assert_eq!(md("<pre>a&#12;b</pre>"), "```\na\u{c}b\n```");
+    assert_eq!(plain("<p>plain</p>"), "plain");
+}
+
+/// A vertical tab or a no-break space a reference gives is text in
+/// Markdown, and is kept at the ends as well: the `+` after it is no
+/// marker, so is not escaped, and trimmed off it would start a list. The
+/// first is what fuzzing found. Plain text leaves the vertical tab out, as
+/// it leaves out every control but a tab and a line feed.
 #[test]
 fn a_character_only_unicode_calls_space_is_kept_at_the_ends() {
     assert_eq!(md(" &#11+&#11"), "\u{b}+\u{b}");
-    assert_eq!(plain(" &#11+&#11"), "\u{b}+\u{b}");
+    assert_eq!(plain(" &#11+&#11"), "+");
+    assert_eq!(plain(" &nbsp;+&nbsp;"), "\u{a0}+\u{a0}");
     assert_eq!(title(" &#11+&#11"), "+");
     assert_eq!(md("&nbsp;+ <br>"), "\u{a0}+");
     assert_eq!(md("+&#11"), "\\+\u{b}");
-    assert_eq!(super::text_flattened(" &#11+&#11", 128), "\u{b}+\u{b}");
+    assert_eq!(super::text_flattened(" &#11+&#11", 128), "+");
 }
 
 #[cfg(feature = "parse")]

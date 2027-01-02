@@ -19,19 +19,21 @@ fn the_tables_are_the_constants() {
         Kind::TooManyFileCells { most: 0 },
         Kind::CellTooLong { most: 0 },
     ]
-    .map(|kind| json!([kind.name(), kind.to_string()]));
+    .map(|kind| json!([kind.name(), kind.what().to_string()]));
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "DELIMITERS": DELIMITERS.map(String::from),
             "KINDS": kinds,
+            "LIMITS": {
+                "bytes": limits.most_bytes(),
+                "cell_bytes": limits.most_cell_bytes(),
+                "cells": limits.most_cells(),
+                "file_cells": limits.most_file_cells(),
+                "row_bytes": limits.most_row_bytes(),
+                "rows": limits.most_rows(),
+            },
             "MARK": MARK,
-            "MOST_BYTES": limits.most_bytes(),
-            "MOST_CELL_BYTES": limits.most_cell_bytes(),
-            "MOST_CELLS": limits.most_cells(),
-            "MOST_FILE_CELLS": limits.most_file_cells(),
-            "MOST_ROW_BYTES": limits.most_row_bytes(),
-            "MOST_ROWS": limits.most_rows(),
             "SIGNS": SIGNS.map(String::from),
         }))
         .unwrap();

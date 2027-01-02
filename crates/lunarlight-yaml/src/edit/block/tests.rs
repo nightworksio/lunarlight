@@ -1,7 +1,7 @@
 use lunarlight_testkit::Seeded;
 
-use crate::edit::{Scalar, set};
-use crate::{Options, read};
+use crate::edit::tests::set;
+use crate::{Options, Scalar, read};
 
 /// `text` with the value at `path`, keys and indexes split at `.`, set to
 /// `value`, after checking that what is written reads back as `value`. The

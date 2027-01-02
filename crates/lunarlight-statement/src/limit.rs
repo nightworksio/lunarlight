@@ -264,7 +264,7 @@ impl Limits {
     /// the same limit as a stream.
     pub(crate) const fn admit(&self, bytes: &[u8]) -> Result<(), Error> {
         if bytes.len() > self.bytes {
-            return Err(Error::TooLarge { limit: self.bytes });
+            return Err(Error::TooLarge { most: self.bytes });
         }
         Ok(())
     }
@@ -274,12 +274,12 @@ impl Limits {
     /// [`most_lines`](Self::most_lines).
     pub(crate) const fn admit_line(&self, line: usize, text: &str) -> Result<(), Error> {
         if line > self.lines {
-            return Err(Error::TooManyLines { limit: self.lines });
+            return Err(Error::TooManyLines { most: self.lines });
         }
         if text.len() > self.line {
             return Err(Error::LineTooLong {
                 line,
-                limit: self.line,
+                most: self.line,
             });
         }
         Ok(())
@@ -289,9 +289,7 @@ impl Limits {
     /// than [`most_entries`](Self::most_entries).
     pub(crate) const fn admit_entries(&self, count: usize) -> Result<(), Error> {
         if count > self.entries {
-            return Err(Error::TooManyEntries {
-                limit: self.entries,
-            });
+            return Err(Error::TooManyEntries { most: self.entries });
         }
         Ok(())
     }
@@ -585,11 +583,11 @@ mod tests {
         assert_eq!(small().read(&b""[..]), Ok(Vec::new()));
         assert_eq!(
             small().read(&b"abcde"[..]),
-            Err(Error::TooLarge { limit: 4 })
+            Err(Error::TooLarge { most: 4 })
         );
         assert_eq!(
             small().read(io::repeat(0)),
-            Err(Error::TooLarge { limit: 4 })
+            Err(Error::TooLarge { most: 4 })
         );
     }
 
@@ -610,7 +608,7 @@ mod tests {
     #[test]
     fn a_slice_is_held_to_the_same_limit_as_a_stream() {
         assert_eq!(small().admit(b"abcd"), Ok(()));
-        assert_eq!(small().admit(b"abcde"), Err(Error::TooLarge { limit: 4 }));
+        assert_eq!(small().admit(b"abcde"), Err(Error::TooLarge { most: 4 }));
     }
 
     #[test]
@@ -618,11 +616,11 @@ mod tests {
         assert_eq!(tight().admit_line(2, "abc"), Ok(()));
         assert_eq!(
             tight().admit_line(2, "abcd"),
-            Err(Error::LineTooLong { line: 2, limit: 3 })
+            Err(Error::LineTooLong { line: 2, most: 3 })
         );
         assert_eq!(
             tight().admit_line(3, "a"),
-            Err(Error::TooManyLines { limit: 2 })
+            Err(Error::TooManyLines { most: 2 })
         );
     }
 
@@ -631,7 +629,7 @@ mod tests {
         assert_eq!(tight().admit_entries(1), Ok(()));
         assert_eq!(
             tight().admit_entries(2),
-            Err(Error::TooManyEntries { limit: 1 })
+            Err(Error::TooManyEntries { most: 1 })
         );
     }
 }

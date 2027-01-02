@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-with-an-apostrophe-is-no-string",
+  "input": {
+    "text": "password: it's shown\nand so is this"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED] shown\nand so is this",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

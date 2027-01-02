@@ -619,7 +619,7 @@ test("GitLab's older cancel that failed is declined, whatever merge request it n
         kind: 'declined',
     });
     const declined = await cancelled('{"status":"failed"}').catch((error: unknown) => error);
-    expect(declined).toMatchObject({ kind: 'declined', status: 201, said: undefined });
+    expect(declined).toMatchObject({ kind: 'declined', status: 201, answered: undefined });
 });
 
 test('a commit that is missing on GitLab has no checks, and a branch requires none by default', async () => {

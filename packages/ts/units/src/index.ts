@@ -22,10 +22,14 @@
  *   {@link wholeSeconds}, {@link floatSeconds} and {@link writeSeconds} turn such a `bigint` into
  *   the unit a caller writes it in, as the Rust `Duration`'s methods do, and write it without an
  *   exponent, as Rust writes a float.
+ * - {@link iso8601Parts} walks a duration as ISO 8601 writes one, `P1DT2H30M`, into its parts for
+ *   a reader that holds them to its own rules, and {@link writeIso8601} writes a length in `bigint`
+ *   nanoseconds as `PT1H30M`.
  */
 
-export { readDecimalDuration } from './decimal.ts';
-export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
+export { MOST_DECIMAL_BYTES, readDecimalDuration } from './decimal.ts';
+export { KINDS, type Kind, UnitsError, meantSays, says } from './error.ts';
+export { type Iso8601Part, iso8601Parts, writeIso8601 } from './iso8601.ts';
 export { floatSeconds, wholeMilliseconds, wholeSeconds, writeSeconds } from './nanoseconds.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
 export { STEP, type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';
@@ -35,11 +39,12 @@ export {
     TIME_KINDS,
     TIME_UNITS,
     TimeError,
-    type TimeReason,
+    type TimeKind,
     type TimeUnit,
     millisecondsOf,
     readDuration,
     readTimeUnit,
+    timeSays,
     writeDuration,
 } from './time.ts';
 export { MOST_PLACES, Places, Written, write } from './write.ts';

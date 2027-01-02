@@ -7,8 +7,8 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, RangeBounds};
 use std::str::FromStr;
 
-use lunarlight_secret::withheld::without_credentials;
 use lunarlight_secret::{REDACTED, Secret};
+use lunarlight_withheld::without_credentials;
 
 use crate::error::Error;
 use crate::host::Host;
@@ -28,7 +28,8 @@ use crate::parse::{self, Path, Record, default_port, is_special};
 /// type that holds one does, by [`without_credentials`]: the login, the
 /// whole query, a fragment of parameters and a key in the path as
 /// `[REDACTED]`, so it can be logged as it is. A caller that shows a query
-/// takes it by [`Url::query`].
+/// takes it by [`Url::query`]. A URL that holds a login holds its text as
+/// a [`Secret`], so the login is zeroed in memory once no URL holds it.
 ///
 /// ```
 /// use lunarlight_url::Url;
@@ -48,7 +49,7 @@ use crate::parse::{self, Path, Record, default_port, is_special};
 /// ```
 #[derive(Clone)]
 pub struct Url {
-    serialization: String,
+    serialization: Text,
     /// Where the scheme ends: the place of its `:`.
     scheme_end: usize,
     /// Where the username ends, and where the password starts and ends
@@ -65,6 +66,36 @@ pub struct Url {
     /// The places of the `?` and the `#`.
     query_start: Option<usize>,
     fragment_start: Option<usize>,
+}
+
+/// A URL's text: held as a [`Secret`] where it holds a login, so that the
+/// login is zeroed in memory once no URL holds it, and as a plain `String`
+/// where it holds none.
+#[derive(Clone)]
+enum Text {
+    /// A text with no username and no password in it.
+    Plain(String),
+    /// A text with a username or a password in it.
+    Login(Secret<String>),
+}
+
+impl Text {
+    /// `text`, held as one with a login where `login` says it holds one.
+    fn of(text: String, login: bool) -> Self {
+        if login {
+            Self::Login(Secret::new(text))
+        } else {
+            Self::Plain(text)
+        }
+    }
+
+    /// The text, its login among it.
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Plain(text) => text,
+            Self::Login(text) => text.expose(),
+        }
+    }
 }
 
 /// What a URL's host is; its text is the URL's own, between its bounds.
@@ -193,7 +224,7 @@ impl Url {
     /// what is sent, and what may hold a credential.
     #[must_use]
     pub fn expose_href(&self) -> &str {
-        &self.serialization
+        self.serialization.as_str()
     }
 
     /// The scheme, in lower case, without its `:`.
@@ -290,7 +321,7 @@ impl Url {
         self.fragment_start.map(|_| {
             self.at(
                 self.position(Position::BeforeFragment),
-                self.serialization.len(),
+                self.serialization.as_str().len(),
             )
         })
     }
@@ -341,14 +372,14 @@ impl Url {
         };
         let end = match range.end_bound() {
             Bound::Included(position) | Bound::Excluded(position) => self.position(*position),
-            Bound::Unbounded => self.serialization.len(),
+            Bound::Unbounded => self.serialization.as_str().len(),
         };
         (start <= end).then_some((start, end))
     }
 
     /// Where `position` is in the text.
     fn position(&self, position: Position) -> usize {
-        let length = self.serialization.len();
+        let length = self.serialization.as_str().len();
         let after_path = self.query_start.or(self.fragment_start).unwrap_or(length);
         match position {
             Position::BeforeScheme => 0,
@@ -393,7 +424,10 @@ impl Url {
     /// The text from `start` to `end`, which are always the bounds of its
     /// parts.
     fn at(&self, start: usize, end: usize) -> &str {
-        self.serialization.get(start..end).unwrap_or_default()
+        self.serialization
+            .as_str()
+            .get(start..end)
+            .unwrap_or_default()
     }
 
     /// The URL's text as the standard's serializer writes `record`
@@ -404,7 +438,7 @@ impl Url {
         let scheme_end = text.len();
         text.push(':');
         let mut url = Self {
-            serialization: String::new(),
+            serialization: Text::Plain(String::new()),
             scheme_end,
             username_end: text.len(),
             after_colon: None,
@@ -479,7 +513,8 @@ impl Url {
             text.push('#');
             text.push_str(fragment);
         }
-        url.serialization = text;
+        let login = !record.username.is_empty() || !record.password.expose().is_empty();
+        url.serialization = Text::of(text, login);
         url
     }
 
@@ -517,7 +552,7 @@ impl fmt::Display for Url {
     /// The URL's text with every place a credential may stand in written as
     /// `[REDACTED]`: `https://[REDACTED]@example.com/a?[REDACTED]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&without_credentials(&self.serialization))
+        f.write_str(&without_credentials(self.serialization.as_str()))
     }
 }
 
@@ -529,7 +564,7 @@ impl fmt::Debug for Url {
 
 impl PartialEq for Url {
     fn eq(&self, other: &Self) -> bool {
-        self.serialization == other.serialization
+        self.serialization.as_str() == other.serialization.as_str()
     }
 }
 
@@ -537,7 +572,7 @@ impl Eq for Url {}
 
 impl Hash for Url {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.serialization.hash(state);
+        self.serialization.as_str().hash(state);
     }
 }
 

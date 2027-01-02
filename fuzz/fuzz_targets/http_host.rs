@@ -16,7 +16,8 @@
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::HostName;
-use lunarlight_http::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES, customary, special_use};
+use lunarlight_http::host::{customary, special_use};
+use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
 use lunarlight_url::Host;
 
 fuzz_target!(|data: &[u8]| {

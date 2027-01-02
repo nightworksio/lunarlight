@@ -100,6 +100,14 @@ fn shared() -> SharedKey {
     SharedKey::new(Secret::new(vec![7; 32])).unwrap()
 }
 
+/// `plain` sealed in the earlier form under [`shared`] for `p`, bound to
+/// `b`, by Node's OpenSSL.
+const EARLIER: [u8; 33] = [
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x1e, 0xca, 0xe2, 0x57,
+    0xa8, 0x35, 0xcc, 0xfe, 0x30, 0x0f, 0xd5, 0x2a, 0xef, 0x20, 0x7b, 0x28, 0xaa, 0x94, 0xdf, 0x1b,
+    0xc5,
+];
+
 /// A private key of agreement.
 fn agreeing() -> AgreementPrivateKey {
     AgreementPrivateKey::new(&Secret::new(vec![1; 32])).unwrap()
@@ -124,6 +132,11 @@ async fn a_host_without_webcrypto_signs_checks_seals_and_agrees_nothing() {
         .seal_coded(&shared(), Coding::new(4096, b""), b"plain")
         .await
         .unwrap();
+    let earlier = crypto
+        .open_earlier(&shared(), Sealing::new("p", b"b"), &EARLIER)
+        .await
+        .unwrap();
+    assert_eq!(earlier.expose().as_slice(), b"plain");
     let _none = Host::of("none");
     let hmac = Algorithm::HmacSha256;
     let key = shared();
@@ -151,6 +164,10 @@ async fn a_host_without_webcrypto_signs_checks_seals_and_agrees_nothing() {
     ));
     assert!(matches!(
         crypto.open(&key, sealing, &sealed).await,
+        Err(CryptoError::Unsealed { .. })
+    ));
+    assert!(matches!(
+        crypto.open_earlier(&key, sealing, &EARLIER).await,
         Err(CryptoError::Unsealed { .. })
     ));
     assert!(matches!(

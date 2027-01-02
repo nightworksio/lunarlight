@@ -50,7 +50,7 @@ fn a_translation_that_is_not_written_so_is_refused_at_its_line() {
         ),
     ];
     for (text, said) in refusals {
-        assert_eq!(read(text).unwrap_err().to_string(), said);
+        assert_eq!(read(text).unwrap_err().with_path().to_string(), said);
     }
 }
 

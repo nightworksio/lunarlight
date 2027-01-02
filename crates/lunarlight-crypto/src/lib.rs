@@ -57,7 +57,13 @@
 //!   `Dyn…` twin for a trait object, and [`Sealing`], what a value is
 //!   sealed for, with the [`Cipher`] it is sealed with: AES-256-GCM, or
 //!   ChaCha20-Poly1305 for a host without AES in its instructions, each a
-//!   value kept with its own nonce.
+//!   value kept with its own salt and nonce, and sealed under a key of its
+//!   own.
+//!   [`Sealer::open_earlier`] reads, by name alone, a value kept in the
+//!   earlier form, which has no salt and which nothing writes.
+//! - [`SealingKey`], a 32-byte key of the caller's that values are sealed
+//!   under through [`Sealer`], with associated data, a nonce no caller hands
+//!   over, and the version of the form as the first byte.
 //! - [`ed25519_weak`], the Ed25519 points a strict verifier refuses, those
 //!   of small order and those whose coordinate is not reduced, which every
 //!   implementation of the ports refuses before its library is asked.
@@ -90,9 +96,11 @@
 //!   another.
 //! - [`x509`], an X.509 certificate read whole within bounds, and a chain
 //!   of them checked through [`Verifier`] to roots the caller gives, at the
-//!   moment the caller's clock gives: each authority one by its
-//!   constraints, each link signed under an algorithm the caller accepts
-//!   (RSA over SHA-1 only where it says so), and a critical extension not
+//!   moment the caller's clock gives: each certificate and the root held
+//!   to its dates (the key's own and the root's set aside where the caller
+//!   says so), each authority one by its constraints, each link signed
+//!   under an algorithm the caller accepts (RSA over SHA-1 only where it
+//!   says so), and a critical extension not
 //!   understood refused, each certificate bearing only names the
 //!   authorities above it may vouch for by their name constraints
 //!   ([`x509::NameConstraints`]). A JWS that carries its key's certificates in
@@ -102,7 +110,10 @@
 //!   ([`x509::SelfSigned`]), for a party that pins it rather than trusting
 //!   a root.
 //!   A leaf is issued under an authority the caller holds
-//!   ([`x509::Authority`]), refused where a name is outside its constraints.
+//!   ([`x509::Authority`]), refused where a name is outside its constraints,
+//!   and an authority of one's own is made with the hosts and networks it may
+//!   vouch for, every other excluded,
+//!   and the length of path it allows ([`x509::SelfSignedAuthority`]).
 //!   A certificate's own names are read each by its kind
 //!   ([`x509::AlternativeName`]), and one not read refuses them all. A
 //!   chain is held to its issuers' revocation lists where the caller hands
@@ -111,17 +122,10 @@
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked. A key error is a crypto error
 //!   too, so that a key read and used in one step answers one error.
-//! - [`encode_base64url`] and [`decode_base64url`], base64url without
-//!   padding written and read in the one spelling an encoder writes, as a
-//!   JWS and Web Authentication write bytes, so that no value is taken
-//!   under two; beside them [`encode_base64`] and [`decode_base64`],
-//!   standard base64 with its padding, held to the same one spelling;
-//!   [`decode_base64url_into`] and [`decode_base64_into`], each read as
-//!   strictly into the caller's buffer, with nothing allocated; and
-//!   [`encode_hex`] and [`decode_hex`], hexadecimal written in lower case
-//!   and read in either, its digits read in the same time whatever they
-//!   are, and [`is_lower_hex`], whether a text is written in lower-case
-//!   hexadecimal digits alone.
+//! - Keys, signatures and digests are written in base64url, standard
+//!   base64 and hexadecimal as `lunarlight-encoding` writes them, each in
+//!   one spelling and read back as strictly, a hexadecimal digit read in
+//!   the same time whatever it is; a caller names those from that crate.
 //! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
 //!   framed as its [`Framing`] says so that no two lists are the same
 //!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
@@ -145,6 +149,7 @@
 //!   compared in time that says nothing of where the two differ. An HMAC
 //!   has one answer, as a hash has; [`Signer`] and [`Verifier`] carry it
 //!   too, for the caller that signs with whatever key it is handed.
+//!   [`hmac_under`] is the same under a key derived by an HMAC.
 //! - [`password`], a password's hash as other programs write and read it:
 //!   Argon2id in the PHC string format, bcrypt in its modular crypt form,
 //!   and PBKDF2-SHA512 in Qt's, each read within bounds and written back
@@ -176,13 +181,11 @@
 
 mod agreement;
 mod algorithm;
-mod base64url;
 mod bucket;
 mod cose;
 pub mod der;
 mod ecdsa;
 mod ed25519;
-mod encoding;
 mod error;
 // Written by the generator, and laid out as it lays a file out.
 #[cfg(feature = "problem")]
@@ -207,6 +210,7 @@ mod problem;
 mod public;
 mod push;
 mod sealed_box;
+mod sealing_key;
 #[cfg(test)]
 mod tables;
 #[cfg(test)]
@@ -219,24 +223,20 @@ pub use agreement::{
     AgreementPublicKey,
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
-pub use base64url::{decode_base64url, decode_base64url_into, encode_base64url};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use ed25519::ed25519_weak;
-pub use encoding::{
-    decode_base64, decode_base64_into, decode_hex, encode_base64, encode_hex, is_lower_hex,
-};
 pub use error::{CryptoError, KeyError, Reason};
 pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use key::Key;
-pub use mac::{hmac, hmac_holds};
+pub use mac::{hmac, hmac_holds, hmac_under};
 pub use parts::{DIGEST_LENGTH, Digest, Digesting, Framing, Parts};
 pub use pkcs8::{ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX};
 pub use port::{
     BoxSealer, Cipher, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner,
-    DynVerifier, KeyAgreement, NONCE_LENGTH, PushSealer, Sealer, Sealing, Signer, TAG_LENGTH,
-    Verifier,
+    DynVerifier, KeyAgreement, NONCE_LENGTH, PushSealer, SEALED_SALT_LENGTH, Sealer, Sealing,
+    Signer, TAG_LENGTH, Verifier,
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 pub use public::{
@@ -249,6 +249,7 @@ pub use push::{
     record_nonce, record_text,
 };
 pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};
+pub use sealing_key::{SEALING_KEY_LENGTH, SEALING_KEY_PURPOSE, SEALING_KEY_VERSION, SealingKey};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application says

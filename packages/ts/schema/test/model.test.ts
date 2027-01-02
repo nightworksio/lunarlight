@@ -4,14 +4,17 @@
 import { expect, test } from 'vitest';
 
 import {
+    compare,
     type Field,
     Limits,
+    type Model,
     Schema,
     SchemaError,
     type Shape,
     type Struct,
     type Type,
 } from '../src/index.ts';
+import { weight } from '../src/modelled.ts';
 
 function entry(schema: string): Type {
     return Schema.read(schema).model().entry();
@@ -370,4 +373,196 @@ test('a branch is read through references alone, and stops at one that says more
             `{"$defs": {"A": {"oneOf": [{"$ref": "#/$defs/Z"}, ${branch('x')}]}, "Z": {"$ref": "#/$defs/Zz", "type": "object", "properties": {"k": {"const": "y"}, "bad": {"not": {}}}, "required": ["k"]}, "Zz": {}}}`,
         ),
     ).toEqual(['unmodelled', '/$defs/Z/$ref', '$ref']);
+});
+
+/** The type of `schema` read within `limits`, or the kind and place it is refused by. */
+function within(schema: string, limits: Limits): Type | [string, string] {
+    try {
+        return Schema.readAll('', [['', schema]], limits)
+            .model()
+            .entry();
+    } catch (error) {
+        if (error instanceof SchemaError) {
+            return [error.kind, error.at];
+        }
+        throw error;
+    }
+}
+
+/**
+ * Sixty schemas written in place, each referring to the next twice: a type for each way down would
+ * be two to the fifty-ninth.
+ */
+function doubling(): string {
+    const levels = Array.from({ length: 59 }, (_, level) => {
+        const next = `{"$ref": "#/properties/l${level + 1}"}`;
+        return `"l${level}": {"properties": {"a": ${next}, "b": ${next}}}`;
+    });
+    levels.push('"l59": {"type": "string"}');
+    return `{"properties": {${levels.join(', ')}}}`;
+}
+
+test('a schema reached in place many ways is read once and its copies spent', () => {
+    expect(within(doubling(), new Limits().work(100_000))).toEqual(['too_much', '']);
+    // One for each schema read, two for each field, `a` or `b`, and a type's weight where it is
+    // kept and where it is written again: `#/properties/b` is read once and written twice.
+    const twice = '{"properties": {"a": {"$ref": "#/properties/b"}, "b": {"type": "string"}}}';
+    expect(within(twice, new Limits().work(16))).toEqual(['too_much', '']);
+    expect(within(twice, new Limits().work(17))).toEqual(
+        struct([field('a', STRING, false), field('b', STRING, false)]),
+    );
+    // A field's doc is spent with its name, each character one.
+    const documented = '{"properties": {"ab": {"description": "é d"}}}';
+    expect(within(documented, new Limits().work(16))).toEqual(['too_much', '']);
+    expect(within(documented, new Limits().work(17))).toEqual(
+        struct([{ name: 'ab', type: ANY, required: false, doc: 'é d' }]),
+    );
+});
+
+test('a type written again is held to the nesting where it is written', () => {
+    // `c` is read one deep and reaches one deeper; `d` reaches it two deeper than itself, through
+    // `e`; `f` reaches `d` one deeper again.
+    const schema = `{"properties": {
+        "c": {"properties": {"x": {}}},
+        "d": {"properties": {"e": {"$ref": "#/properties/c"}, "g": {}}},
+        "f": {"$ref": "#/properties/d"}
+    }}`;
+    const at = (nesting: number): Type | [string, string] =>
+        within(schema, new Limits().nesting(nesting));
+    expect(at(3)).toEqual(['too_deep', '/properties/c']);
+    expect(at(4)).toEqual(['too_deep', '/properties/c/properties/x']);
+    expect(at(5)).toEqual(['too_deep', '/properties/c/properties/x']);
+    const c = struct([field('x', ANY, false)]);
+    const d = struct([field('e', c, false), field('g', ANY, false)]);
+    expect(at(6)).toEqual(
+        struct([field('c', c, false), field('d', d, false), field('f', d, false)]),
+    );
+});
+
+test('a type weighs each type, field, variant and constant, and each character', () => {
+    expect(weight(ANY)).toBe(1);
+    expect(weight({ kind: 'null' })).toBe(1);
+    expect(weight({ kind: 'boolean' })).toBe(1);
+    expect(weight({ kind: 'string', format: 'date' })).toBe(5);
+    expect(weight(INTEGER)).toBe(1);
+    expect(weight({ kind: 'number', format: 'é' })).toBe(2);
+    expect(
+        weight({
+            kind: 'enum',
+            values: [
+                { kind: 'null' },
+                { kind: 'bool', value: true },
+                { kind: 'number', written: '12' },
+                { kind: 'string', text: 'abc' },
+            ],
+        }),
+    ).toBe(10);
+    expect(weight({ kind: 'list', item: STRING })).toBe(2);
+    expect(weight({ kind: 'map', value: ANY })).toBe(2);
+    expect(weight({ kind: 'nullable', inner: { kind: 'boolean' } })).toBe(2);
+    expect(weight({ kind: 'tuple', items: [ANY, { kind: 'null' }] })).toBe(3);
+    expect(weight({ kind: 'named', name: 'ab' })).toBe(3);
+    expect(
+        weight(
+            struct([{ name: 'ab', type: ANY, required: true, doc: 'xyz' }], {
+                kind: 'typed',
+                type: { kind: 'null' },
+            }),
+        ),
+    ).toBe(9);
+    expect(weight(struct([], { kind: 'open' }))).toBe(1);
+    expect(weight(struct([], { kind: 'closed' }))).toBe(1);
+    expect(
+        weight(
+            inline({
+                kind: 'tagged',
+                tag: 'kind',
+                variants: [
+                    { value: 'a', doc: 'd', fields: { fields: [], rest: { kind: 'open' } } },
+                    {
+                        value: 'bc',
+                        doc: undefined,
+                        fields: { fields: [field('x', ANY, false)], rest: { kind: 'closed' } },
+                    },
+                ],
+            }),
+        ),
+    ).toBe(14);
+    expect(weight(inline({ kind: 'untagged', options: [ANY, { kind: 'null' }] }))).toBe(3);
+    expect(weight(inline({ kind: 'alias', type: { kind: 'boolean' } }))).toBe(2);
+});
+
+test('an option marked a secret keeps the key it is told apart by', () => {
+    const option = (key: string, mark: object = {}): object => ({
+        properties: { [key]: {} },
+        required: [key],
+        ...mark,
+    });
+    const union = (...oneOf: object[]): Model =>
+        Schema.readAll('', [['', JSON.stringify({ oneOf })]], new Limits(), 'x-secret').model();
+    const mark = { 'x-secret': true };
+    const changes = compare(
+        union(option('a'), option('b')),
+        union(option('c', mark), option('b'), option('a', mark)),
+    );
+    expect(changes.map(({ at, what }) => [at, what])).toEqual([['#|c', 'added']]);
+});
+
+test('who may see a value is no change of what it is, and what it is changes as any does', () => {
+    const marked = (schema: unknown): Model =>
+        Schema.readAll('', [['', JSON.stringify(schema)]], new Limits(), 'x-secret').model();
+    const of = (mark: object): Model =>
+        marked({
+            $defs: {
+                Token: { type: 'string', ...mark },
+                Login: { type: 'object', properties: { user: { type: 'string' } }, ...mark },
+                App: {
+                    type: 'object',
+                    properties: {
+                        keys: { type: 'array', items: { type: 'string', ...mark } },
+                        kind: { type: ['string', 'null'], ...mark },
+                    },
+                    additionalProperties: { type: 'integer', ...mark },
+                },
+            },
+        });
+    const [plainly, secretly] = [of({}), of({ 'x-secret': true })];
+    expect(compare(plainly, secretly)).toEqual([]);
+    expect(compare(secretly, plainly)).toEqual([]);
+
+    const variant = (more: object): Model =>
+        marked({
+            oneOf: [
+                {
+                    type: 'object',
+                    properties: { kind: { const: 'a' } },
+                    required: ['kind'],
+                    ...more,
+                },
+            ],
+        });
+    const [open, secret] = [variant({}), variant({ 'x-secret': true })];
+    expect(open.entry()).not.toEqual(secret.entry());
+    expect(compare(open, secret)).toEqual([]);
+    expect(compare(secret, open)).toEqual([]);
+    const rest = { additionalProperties: { type: 'string' } };
+    expect(compare(open, variant({ 'x-secret': true, ...rest }))).not.toEqual([]);
+    expect(compare(variant({ 'x-secret': true, ...rest }), open)).not.toEqual([]);
+    expect(compare(open, variant(rest))).not.toEqual([]);
+
+    const set = { Set: { enum: ['x'], 'x-secret': true } };
+    const field = (type: object): Model =>
+        marked({ $defs: set, properties: { a: { ...type, 'x-secret': true } } });
+    const told = (before: object, after: object): string[] =>
+        compare(field(before), field(after)).map((change) => change.what);
+    expect(told({ type: 'string' }, { enum: ['x'] })).toEqual(['narrowed']);
+    expect(told({ enum: ['x'] }, { type: 'string' })).toEqual(['widened']);
+    expect(told({ type: 'string' }, { $ref: '#/$defs/Set' })).toEqual(['narrowed']);
+
+    const any = { additionalProperties: { 'x-secret': true } };
+    const gone = compare(
+        marked({ properties: { a: {} }, ...any }),
+        marked({ properties: { b: {} }, ...any }),
+    );
+    expect(gone[0]?.breaksWriter).toBe(false);
 });

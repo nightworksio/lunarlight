@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.messageformat;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Word;
 import java.util.Arrays;
@@ -64,7 +63,7 @@ public final class Pseudo {
     public String write(String text, Syntax syntax) {
         Given.here(text, "text");
         Given.here(syntax, "syntax");
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo")
                                 .text(text)
@@ -81,7 +80,7 @@ public final class Pseudo {
      */
     public String laravel(String text) {
         Given.here(text, "text");
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_laravel")
                                 .text(text)
@@ -100,7 +99,7 @@ public final class Pseudo {
     public String keeping(String text, List<Range> keep) {
         Given.here(text, "text");
         List<List<Long>> ranges = ranges(keep);
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_keeping")
                                 .text(text)
@@ -121,7 +120,7 @@ public final class Pseudo {
         Given.here(text, "text");
         Given.here(syntax, "syntax");
         List<List<Long>> ranges = ranges(keep);
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_write_keeping")
                                 .text(text)
@@ -141,7 +140,7 @@ public final class Pseudo {
     public String laravelKeeping(String text, List<Range> keep) {
         Given.here(text, "text");
         List<List<Long>> ranges = ranges(keep);
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         frame.call("lunarlight_messageformat_pseudo_laravel_keeping")
                                 .text(text)

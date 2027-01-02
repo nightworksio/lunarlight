@@ -1,0 +1,23 @@
+{
+  "component": "catalog",
+  "case": "render/english-where-nothing-is-nearer",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"reviewed\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "ja"
+  },
+  "expect": {
+    "ok": {
+      "text": "closed",
+      "language": "en"
+    }
+  }
+}

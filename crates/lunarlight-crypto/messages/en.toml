@@ -112,8 +112,8 @@ arguments.key = { kind = "message", shown = "public" }
 
 [failure.too_long]
 note = "To seal a value is to encrypt it so that a change is seen."
-message = "the value is longer than the {$limit :integer useGrouping=never} bytes it may have to be sealed"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the value is longer than the {$most :integer useGrouping=never} bytes it may have to be sealed"
+arguments.most = { kind = "whole", shown = "public" }
 
 [failure.uncodable]
 note = "A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it."
@@ -296,6 +296,10 @@ message = "an authority of the chain signed below more authorities than it allow
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign."
 message = "a certificate of the chain is signed under an algorithm that is not accepted"
 
+[chain.unsupported_algorithm]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign."
+message = "a certificate of the chain is signed under an algorithm that is not checked here"
+
 [chain.unsigned]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "a certificate of the chain is not signed by its issuer"
@@ -303,6 +307,10 @@ message = "a certificate of the chain is not signed by its issuer"
 [chain.no_root]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "the chain does not end in a certificate one of the roots signed"
+
+[chain.root_out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "the root that signed the chain does not hold at this moment"
 
 [chain.unreadable_constraints]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
@@ -333,6 +341,10 @@ message = "a certificate is made out to at least one name or address"
 [made.name]
 note = "A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up."
 message = "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens"
+
+[made.network]
+note = "A certificate says whose a key is, and is signed by its issuer. An address is the number a host is reached by."
+message = "a network is an address and as many of its first bits as are the same, the rest of them zero"
 
 [made.common_name]
 note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."
@@ -763,6 +775,14 @@ message = "Check the clock; otherwise a certificate has expired, and the key has
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
 
+[explained.chain.unsupported_algorithm]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign."
+message = "Check the chain with an implementation that carries the algorithm it is signed under; the chain itself was not found at fault."
+
+[explained.chain.root_out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Give the root's newer issue in place of the one that expired; a root past its dates is trusted only where the caller sets them aside."
+
 [explained.chain.revoked]
 note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
 message = "Have the key certified again, and find out why its certificate or its authority's was taken back."
@@ -798,6 +818,14 @@ message = "A name is not a host's name in DNS."
 [explained.made.name_todo]
 note = "A certificate says whose a key is, and is signed by its issuer."
 message = "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address."
+
+[explained.made.network_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "A network an authority may vouch for cannot be written."
+
+[explained.made.network_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Give the first address of the network and at most 32 bits of IPv4 or 128 of IPv6, such as 192.168.1.0 and 24."
 
 [explained.made.common_name_what]
 note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-glued-to-a-closing-quote-is-read",
+  "input": {
+    "text": "password=\"one\"token=\"two three\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED]\" shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

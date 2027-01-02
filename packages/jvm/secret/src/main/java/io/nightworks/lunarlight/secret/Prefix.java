@@ -16,6 +16,8 @@ final class Prefix {
                     of("AIza", "_-", 30),
                     of("AKIA", "", 16),
                     of("ASIA", "", 16),
+                    of("ATATT", "_=-", 41),
+                    of("ATBB", "", 24),
                     of("GOCSPX-", "_-", 10),
                     of("SG.", "._-", 61),
                     of("cfat_", "_-", 40),
@@ -31,10 +33,22 @@ final class Prefix {
                     of("ghs_", "", 20),
                     of("ghu_", "", 20),
                     of("github_pat_", "_", 20),
+                    of("glagent-", "._-", 20),
+                    of("glcbt-", "._-", 20),
+                    of("gldt-", "._-", 20),
+                    of("glft-", "._-", 20),
+                    of("glimt-", "._-", 20),
+                    of("gloas-", "._-", 20),
                     of("glpat-", "._-", 20),
+                    of("glptt-", "._-", 20),
+                    of("glrt-", "._-", 20),
+                    of("glsoat-", "._-", 20),
                     of("hf_", "", 34),
                     of("lin_api_", "", 40),
                     of("lin_oauth_", "", 40),
+                    of("mat_", "_", 20),
+                    of("mcr_", "_", 20),
+                    of("mct_", "_", 20),
                     of("npm_", "", 36),
                     of("pypi-AgEI", "_-", 61),
                     of("rk_live_", "", 10),
@@ -51,10 +65,13 @@ final class Prefix {
                     of("sk-svcacct-", "_-", 20),
                     of("sk_live_", "", 10),
                     of("sk_test_", "", 10),
+                    of("syt_", "_", 20),
                     of("whsec_", "+=", 10),
                     of("xapp-", "-", 10),
                     of("xoxa-", "-", 10),
                     of("xoxb-", "-", 10),
+                    of("xoxc-", "-", 10),
+                    of("xoxd-", "-", 10),
                     of("xoxe-", "-", 10),
                     of("xoxo-", "-", 10),
                     of("xoxp-", "-", 10),
@@ -71,6 +88,8 @@ final class Prefix {
     private static final int LEAST_KIND = 2;
     private static final int MOST_KIND = 8;
     private static final int VERSION = 2;
+
+    private static final int NONE = -1;
 
     final String text;
     final String joints;
@@ -93,7 +112,7 @@ final class Prefix {
             int body = at + text.length();
             if (opens && KINDED.contains(text)) {
                 body = afterAKind(read, body);
-                opens = body > 0;
+                opens = body != NONE;
             }
             if (opens && goesOn(read, body)) {
                 return true;
@@ -112,7 +131,7 @@ final class Prefix {
                                                 || joints.indexOf(one) >= 0);
     }
 
-    /** Where what follows the kind and the version of a key opens, or below zero. */
+    /** Where what follows the kind and the version of a key opens, or {@code NONE}. */
     private static int afterAKind(String read, int from) {
         int at = from;
         while (at < read.length()
@@ -127,6 +146,6 @@ final class Prefix {
                         && ends < read.length()
                         && read.substring(at, ends).chars().allMatch(Characters::isAsciiDigit)
                         && read.charAt(ends) == '-';
-        return said ? ends + 1 : -1;
+        return said ? ends + 1 : NONE;
     }
 }

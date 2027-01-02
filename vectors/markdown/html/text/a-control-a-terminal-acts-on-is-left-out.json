@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/text/a-control-a-terminal-acts-on-is-left-out",
+  "input": {
+    "text": "<p>ok&#27;[2J&#27;]0;t&#7;\b\u007f\u009b&#12;!\u202e</p>"
+  },
+  "expect": {
+    "ok": "ok[2J]0;t !\u202e"
+  }
+}

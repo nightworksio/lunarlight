@@ -41,7 +41,7 @@ impl Credentials {
 
     /// The same credentials, temporary ones, with their session token.
     #[must_use]
-    pub fn with_session_token(self, session_token: Secret<String>) -> Self {
+    pub fn session_token(self, session_token: Secret<String>) -> Self {
         Self {
             session_token: Some(session_token),
             ..self
@@ -87,7 +87,7 @@ impl Credentials {
         let secret_access_key = secrets.get(SECRET_ACCESS_KEY).await?;
         let credentials = Self::new(access_key_id, secret_access_key);
         match secrets.get(SESSION_TOKEN).await {
-            Ok(token) => Ok(credentials.with_session_token(token)),
+            Ok(token) => Ok(credentials.session_token(token)),
             Err(SecretError::Missing { .. }) => Ok(credentials),
             Err(error) => Err(error),
         }
@@ -106,7 +106,7 @@ mod tests {
         assert_eq!(made.access_key_id.expose(), "id");
         assert_eq!(made.secret_access_key.expose(), "key");
         assert_eq!(made.session_token, None);
-        let token = made.with_session_token(Secret::new("token"));
+        let token = made.session_token(Secret::new("token"));
         assert_eq!(token.access_key_id.expose(), "id");
         assert_eq!(token.secret_access_key.expose(), "key");
         assert_eq!(token.session_token, Some(Secret::new("token")));
@@ -125,8 +125,7 @@ mod tests {
         assert_eq!(read, Ok(long_lived.clone()));
         let temporary = keys.clone().with("AWS_SESSION_TOKEN", "the token");
         let read = answered(Credentials::read(&temporary)).unwrap();
-        let tokened =
-            long_lived.with_session_token(Secret::named("AWS_SESSION_TOKEN", "the token"));
+        let tokened = long_lived.session_token(Secret::named("AWS_SESSION_TOKEN", "the token"));
         assert_eq!(read, Ok(tokened));
     }
 
@@ -141,11 +140,11 @@ mod tests {
         let id = FakeSecrets::default().with("AWS_ACCESS_KEY_ID", "the id");
         let read = answered(Credentials::read(&id)).unwrap();
         assert_eq!(read, Err(missing("AWS_SECRET_ACCESS_KEY")));
-        let away = SecretError::Unreadable {
-            name: "AWS_SESSION_TOKEN".to_owned(),
-            path: "/run/secrets/AWS_SESSION_TOKEN".to_owned(),
-            reason: "permission denied".to_owned(),
-        };
+        let away = SecretError::unreadable(
+            "AWS_SESSION_TOKEN",
+            "/run/secrets/AWS_SESSION_TOKEN",
+            "permission denied",
+        );
         let unreadable = id
             .with("AWS_SECRET_ACCESS_KEY", "the secret")
             .failing(away.clone());
@@ -156,7 +155,7 @@ mod tests {
     #[test]
     fn nothing_prints_a_credential() {
         let credentials = Credentials::new(Secret::new("the id"), Secret::new("the secret"))
-            .with_session_token(Secret::new("the token"));
+            .session_token(Secret::new("the token"));
         let shown = format!("{credentials:?}");
         assert_eq!(
             shown,
@@ -176,7 +175,7 @@ mod tests {
         assert_eq!(long_lived.session_token, None);
         assert_eq!(long_lived.access_key_id.expose(), "id");
 
-        let temporary = keys.clone().with_session_token(Secret::new("token"));
+        let temporary = keys.clone().session_token(Secret::new("token"));
         let temporary = temporary
             .only_to(["dynamodb.eu-west-1.amazonaws.com"])
             .unwrap();

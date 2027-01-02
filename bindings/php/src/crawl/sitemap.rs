@@ -92,6 +92,13 @@ pub struct Sitemap(lunarlight_crawl::Sitemap);
 
 #[php_impl]
 impl Sitemap {
+    /// The most entries of a sitemap that is written, as the protocol has it.
+    const MOST_ENTRIES: i64 = 50_000;
+
+    /// The most bytes of a sitemap that is written, as the protocol has it:
+    /// 50 MiB.
+    const MOST_SITEMAP_BYTES: i64 = 52_428_800;
+
     /// The sitemap the bytes `bytes` are, read within `limits`, or the
     /// reader's own: a `urlset`, whose entries are its `url`s, or a
     /// `sitemapindex`, whose entries are its `sitemap`s. Elements are told
@@ -146,6 +153,17 @@ impl Sitemap {
     #[php(getter)]
     pub fn get_skipped(&self) -> i64 {
         whole(self.0.skipped())
+    }
+
+    /// Whether `entry`'s address is within the site of this sitemap, read
+    /// from `url`, as the sitemap protocol holds it: the same scheme, host
+    /// and port, and for a page, a path under the directory the sitemap is
+    /// in; an index lists sitemaps anywhere on its site. An address or a
+    /// `url` that is no URL is within nothing. Reading keeps every entry,
+    /// since a site's robots.txt may name another's sitemap, so whoever
+    /// fetches what it lists asks this first and decides.
+    pub fn within(&self, url: &str, entry: &Entry) -> bool {
+        self.0.within(url, &entry.0)
     }
 
     /// It, written as the sitemap protocol writes it: UTF-8, with its

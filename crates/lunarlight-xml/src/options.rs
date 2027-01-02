@@ -54,16 +54,19 @@ pub enum Entities {
 /// The limits a reader holds a document to, and what it passes over.
 ///
 /// Everything a reader builds is a bounded multiple of the text it is
-/// given, because nothing in a document expands. The depth is the one limit
-/// every caller sets: a tree is let go of one call deeper for each element
+/// given, because nothing in a document expands. That multiple is large for
+/// a tree: see [`nodes`](Self::nodes). The depth is the one limit every
+/// caller sets: a tree is let go of one call deeper for each element
 /// within another, so a document nested without end would overflow the
 /// stack, and only the caller knows how much stack it has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
     pub(crate) depth: usize,
     pub(crate) text: usize,
+    pub(crate) nodes: usize,
     pub(crate) doctype: Doctype,
     pub(crate) entities: Entities,
+    pub(crate) lenient: bool,
     #[cfg(feature = "html")]
     pub(crate) html: bool,
     #[cfg(feature = "html")]
@@ -81,8 +84,10 @@ impl Options {
         Self {
             depth,
             text: usize::MAX,
+            nodes: usize::MAX,
             doctype: Doctype::Refused,
             entities: Entities::Refused,
+            lenient: false,
             #[cfg(feature = "html")]
             html: false,
             #[cfg(feature = "html")]
@@ -97,6 +102,27 @@ impl Options {
     #[must_use]
     pub const fn text(self, most: usize) -> Self {
         Self { text: most, ..self }
+    }
+
+    /// A document holds at most `most` nodes: each element, text, CDATA
+    /// section, comment, instruction and document type counts as one, those
+    /// before and after the root element too, and an attribute is a part of
+    /// its element's tag. A reader counts them as it gives them, so a caller
+    /// that reads events and builds no tree is held to the same number.
+    ///
+    /// A node in a tree takes far more than the bytes it is written in: an
+    /// empty element, `<a/>`, is four bytes of text and up to 128 of tree
+    /// on a 64-bit target, so a tree is up to 32 times its text, and twice
+    /// that while the vector it is held in grows. A caller that bounds the
+    /// bytes it reads and holds the tree bounds the nodes too. Unlimited
+    /// unless set, as the text an element holds is: only the caller knows
+    /// how much memory it has.
+    #[must_use]
+    pub const fn nodes(self, most: usize) -> Self {
+        Self {
+            nodes: most,
+            ..self
+        }
     }
 
     /// What is done with a document type. [`Doctype::Refused`] unless set.
@@ -115,11 +141,30 @@ impl Options {
         Self { entities, ..self }
     }
 
+    /// Two things careless writers do are read, which XML allows neither of:
+    /// white space before the XML declaration, and `--` within a comment,
+    /// which ends at the first `-->` all the same. Each is refused unless
+    /// this is set.
+    ///
+    /// A document a stranger publishes, a feed or a sitemap, often has one of
+    /// them, and a reader that has to take it anyway reads it as every other
+    /// that does: neither says anything of the document. Everything else
+    /// that is not XML is refused all the same. In HTML both are read as
+    /// HTML reads them, so there this changes nothing.
+    #[must_use]
+    pub const fn lenient(self) -> Self {
+        Self {
+            lenient: true,
+            ..self
+        }
+    }
+
     /// The text is read as HTML, as WHATWG's tokenizer reads it, rather
     /// than as XML. The depth and the text an element holds are limited as
-    /// they are for XML. Memory is linear in the text; time is linear in the
-    /// text times the depth, since a tag may look through every element
-    /// open to find what it ends.
+    /// they are for XML. Memory and time are linear in the text: the
+    /// elements open keep what a tag asks of them, which element it ends
+    /// and which rules apply to it, as each opens and closes, so no tag
+    /// walks back over them.
     ///
     /// The reader gives HTML's tokens with the ends HTML implies, not the
     /// tree a browser builds: see [`Reader`](crate::Reader) for what that
@@ -147,8 +192,7 @@ impl Options {
     /// Such an element is in the deepest, one deeper than the depth, but
     /// holds no element, so nothing nests deeper, and no document is
     /// refused for its depth: a caller that wants every word of a page,
-    /// however it is nested, reads it all in time linear in the text times
-    /// the depth. XML is refused past the depth whatever this says, since
+    /// however it is nested, reads it all in time linear in the text. XML is refused past the depth whatever this says, since
     /// an element read beside another would end at another element's end
     /// tag, which XML does not allow.
     #[cfg(feature = "html")]

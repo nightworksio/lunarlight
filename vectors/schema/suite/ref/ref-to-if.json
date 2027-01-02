@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/ref/ref-to-if",
+  "input": {
+    "description": "ref to if",
+    "schema": "{\"allOf\": [{\"$ref\": \"#/if\"}], \"if\": {\"type\": \"integer\"}}",
+    "tests": [
+      {
+        "description": "a non-integer is invalid due to the $ref",
+        "data": "\"foo\""
+      },
+      {
+        "description": "an integer is valid",
+        "data": "12"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true
+    ]
+  }
+}

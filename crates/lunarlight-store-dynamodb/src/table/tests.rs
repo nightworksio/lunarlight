@@ -1,7 +1,7 @@
-use lunarlight_http::{Headers, Response, UnansweredKind};
+use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, key};
+use lunarlight_testkit::{FakeProvide, FakeRandom, ScriptedHttp, StoppedClock, key};
 
 use super::*;
 
@@ -38,14 +38,14 @@ fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
 
 /// The store whose requests are answered with `answers`, in order, which
 /// draws the versionstamps of eight writes.
-fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
+fn store(answers: &[(u16, Value)]) -> DynamoDbKv<ScriptedHttp, StoppedClock, FakeRandom> {
     let http = scripted(answers);
     let random = FakeRandom::of(vec![0xab; 128]);
-    DynamoDb::one_region_or_mrsc(
+    DynamoDbKv::one_region_or_mrsc(
         table(None),
         credentials(),
         http,
-        FakeClock::default(),
+        StoppedClock::default(),
         random,
     )
     .unwrap()
@@ -53,7 +53,7 @@ fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRand
 
 /// What `store` was sent: each action, and what was asked of it. Each but a
 /// transaction names the table, and a transaction names it in each item.
-fn sent<C, R>(store: &DynamoDb<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
+fn sent<C, R>(store: &DynamoDbKv<ScriptedHttp, C, R>) -> Vec<(String, Value)> {
     store.http.finish().unwrap();
     let sent = store.http.sent().into_iter().map(|request| {
         assert!(request.sealed);
@@ -205,6 +205,39 @@ async fn a_batch_is_one_transaction_of_a_put_or_a_delete_for_each_write() {
         {"Put": made},
         {"Put": replaced},
         {"Delete": deleted},
+    ]});
+    assert_eq!(sent(&kv), [("TransactWriteItems".to_owned(), asked)]);
+}
+
+#[tokio::test]
+async fn a_key_that_is_checked_is_a_condition_of_the_transaction_and_writes_nothing() {
+    let kv = store(&[(200, json!({}))]).in_one_region();
+    let checks = vec![
+        Write::Check {
+            key: key(&["a"]),
+            expected: Some(stamp("s")),
+        },
+        Write::Check {
+            key: key(&["b"]),
+            expected: None,
+        },
+    ];
+    let written = kv.write_together(checks).await;
+    assert_eq!(written, Ok(Together::Written(vec![None, None])));
+    let asked = json!({"TransactItems": [
+        {"ConditionCheck": {
+            "TableName": "notes",
+            "Key": {"pk": {"S": "a/"}, "sk": {"S": "/"}},
+            "ConditionExpression": "#stamp = :stamp",
+            "ExpressionAttributeNames": {"#stamp": "stamp"},
+            "ExpressionAttributeValues": {":stamp": {"S": "s"}},
+        }},
+        {"ConditionCheck": {
+            "TableName": "notes",
+            "Key": {"pk": {"S": "b/"}, "sk": {"S": "/"}},
+            "ConditionExpression": "attribute_not_exists(#pk)",
+            "ExpressionAttributeNames": {"#pk": "pk"},
+        }},
     ]});
     assert_eq!(sent(&kv), [("TransactWriteItems".to_owned(), asked)]);
 }
@@ -454,9 +487,9 @@ async fn an_error_is_told_by_its_side() {
     ];
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
-        let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
-        let kv =
-            DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, random).unwrap();
+        let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+        let kv = DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, random)
+            .unwrap();
         assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
         // There is nothing left to draw a versionstamp from.
         let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
@@ -468,10 +501,10 @@ async fn an_error_is_told_by_its_side() {
 
 fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
-    let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
-    let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+    let kv = DynamoDbKv::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
-    Ok(kv.url)
+    Ok(kv.endpoint.at("/"))
 }
 
 #[test]
@@ -568,10 +601,100 @@ fn a_table_is_found_where_the_variables_say() {
     ]);
     let local = Table::configured("notes".to_owned(), local);
     assert_eq!(local, Ok(table(Some("http://localhost:8000"))));
-    let unset = StoreError::refused("AWS_REGION is not set");
+    let default = vars(&[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "eu-west-1")]);
+    assert_eq!(Table::configured("notes", default), Ok(table(None)));
+    let unset = StoreError::refused("neither AWS_REGION nor AWS_DEFAULT_REGION is set");
     assert_eq!(Table::configured("notes", vars(&[])), Err(unset.clone()));
     let empty = Table::configured("notes", vars(&[("AWS_REGION", "")]));
     assert_eq!(empty, Err(unset));
+}
+
+/// What a provider answers, whose credentials have the session token `token`.
+fn lasting(token: &'static str) -> lunarlight_aws::Dated {
+    let keys = credentials().session_token(Secret::new(token));
+    lunarlight_aws::Dated::lasting(keys)
+}
+
+#[tokio::test]
+async fn each_request_is_signed_with_what_the_provider_answers_then() {
+    let http = scripted(&[(200, json!({})), (200, json!({}))]);
+    let provider = FakeProvide::answering(Ok(lasting("first"))).then(Ok(lasting("second")));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+    let kv = DynamoDbKv::one_region_or_mrsc(table(None), &provider, http, clock, random).unwrap();
+    kv.get(&key(&["a"])).await.unwrap();
+    kv.get(&key(&["a"])).await.unwrap();
+    assert_eq!(kv.http.finish(), Ok(()));
+    let tokens: Vec<String> = kv
+        .http
+        .sent()
+        .iter()
+        .map(|sent| {
+            let token = sent.headers.get("x-amz-security-token").unwrap();
+            token.expose().as_str().to_owned()
+        })
+        .collect();
+    assert_eq!(tokens, ["first", "second"]);
+}
+
+#[tokio::test]
+async fn credentials_that_cannot_be_had_send_nothing_and_are_told_by_their_kind() {
+    for (kind, failed) in [
+        (CredentialsKind::Unavailable, FailedKind::Unavailable),
+        (CredentialsKind::Refused, FailedKind::Refused),
+        (CredentialsKind::Malformed, FailedKind::Refused),
+    ] {
+        let provider =
+            FakeProvide::answering(Err(CredentialsError::new(kind, "the source failed")));
+        let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+        let http = ScriptedHttp::default();
+        let kv =
+            DynamoDbKv::one_region_or_mrsc(table(None), provider, http, clock, random).unwrap();
+        let error = kv.get(&key(&["a"])).await.unwrap_err();
+        assert_eq!(error.failed(), failed, "{kind:?}");
+        assert_eq!(kv.http.finish(), Ok(()));
+        assert_eq!(kv.http.sent().len(), 0);
+    }
+    // Credentials no header carries are refused as the request is signed.
+    let broken = Credentials::new(Secret::new("the\nid"), Secret::new("key"));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+    let http = ScriptedHttp::default();
+    let kv = DynamoDbKv::one_region_or_mrsc(table(None), broken, http, clock, random).unwrap();
+    let error = kv.get(&key(&["a"])).await.unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Refused);
+    assert_eq!(kv.http.sent().len(), 0);
+}
+
+/// The URL of the store in `table`, in a private network.
+fn opened_privately(table: Table) -> Result<String, StoreError> {
+    let http = ScriptedHttp::default();
+    let (clock, random) = (StoppedClock::default(), FakeRandom::of([]));
+    let kv = DynamoDbKv::in_private_network(table, credentials(), http, clock, random)?;
+    assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
+    Ok(kv.endpoint.at("/"))
+}
+
+#[test]
+fn a_table_in_a_private_network_is_reached_over_plain_http_when_the_caller_says_so() {
+    let compose = table(Some("http://dynamodb-local:8000"));
+    let unreachable = "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment";
+    assert_eq!(
+        opened(compose.clone()),
+        Err(StoreError::refused(unreachable))
+    );
+    let private = opened_privately(compose.clone());
+    assert_eq!(private, Ok("http://dynamodb-local:8000/".to_owned()));
+    assert_eq!(opened_privately(table(None)), Ok(URL.to_owned()));
+    let refused = opened_privately(table(Some("ftp://dynamodb-local")));
+    assert_eq!(refused, Err(StoreError::refused(unreachable)));
+    let elsewhere = Table {
+        region: "x@evil.example/".to_owned(),
+        ..compose
+    };
+    let unnamed = lunarlight_aws::Error::Name;
+    assert_eq!(
+        opened_privately(elsewhere),
+        Err(StoreError::refused(unnamed))
+    );
 }
 
 #[test]
@@ -579,7 +702,7 @@ fn nothing_prints_the_credentials() {
     let kv = store(&[]);
     let shown = format!("{kv:?} {:?}", credentials());
     assert!(
-        shown.starts_with("DynamoDb { table: \"notes\", region: \"eu-west-1\", .. }"),
+        shown.starts_with("DynamoDbKv { table: \"notes\", region: \"eu-west-1\", .. }"),
         "{shown}"
     );
     for secret in ["the id", "the secret", "the token"] {
@@ -593,10 +716,9 @@ fn nothing_prints_the_credentials() {
 fn nonced(
     nonce: &str,
     answers: &[(u16, Value)],
-) -> Result<DynamoDb<ScriptedHttp, FakeClock, Undrawn>, StoreError> {
-    let (http, clock) = (scripted(answers), FakeClock::default());
-    DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
-        .with_nonce(nonce)
+) -> Result<DynamoDbKv<ScriptedHttp, StoppedClock, Undrawn>, StoreError> {
+    let (http, clock) = (scripted(answers), StoppedClock::default());
+    DynamoDbKv::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?.nonce(nonce)
 }
 
 #[tokio::test]
@@ -660,6 +782,106 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
     );
     assert_eq!(kv.http.sent().len(), 0);
     assert_eq!(kv.http.finish(), Ok(()));
+}
+
+#[tokio::test]
+async fn a_nonce_is_held_to_what_fits_beside_the_longest_key() {
+    let longest = nonced(&"n".repeat(MOST_NONCE), &[]).unwrap();
+    assert_eq!(longest.http.finish(), Ok(()));
+    let longer = nonced(&"n".repeat(MOST_NONCE + 1), &[]).err();
+    let refused = StoreError::refused("the nonce is longer than 256 bytes");
+    assert_eq!(longer, Some(refused));
+}
+
+#[tokio::test]
+async fn a_key_or_a_value_past_what_is_written_is_refused_before_anything_is_sent() {
+    let kv = store(&[]);
+    // An item's 400 KB, less 2 KB for its key, its versionstamp and the
+    // names of its attributes.
+    assert_eq!(kv.most_value(), 407_552);
+    let larger = kv.set_if(&key(&["a"]), vec![0; 407_553], None).await;
+    let refused = StoreError::refused("the value is larger than the 407552 bytes the store keeps");
+    assert_eq!(larger, Err(refused));
+    let longer = vec!["k".repeat(MOST_KEY_BYTES)];
+    let refused = kv.set_if(&longer, vec![], None).await.err();
+    assert_eq!(refused, key_held(&longer, MOST_KEY_BYTES).err());
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
+/// DynamoDB refuses to be asked of a partition key of more than 2048 bytes and
+/// of a sort key of more than 1024, each with the `/` that closes a part.
+#[tokio::test]
+async fn nothing_is_at_a_key_no_item_can_have_and_dynamodb_is_not_asked_of_it() {
+    let kv = store(&[]).in_one_region();
+    let stamp = || stamp("s");
+    for longer in [
+        vec!["k".repeat(2048)],
+        vec!["a".to_owned(), "k".repeat(1023)],
+    ] {
+        assert_eq!(kv.get(&longer).await, Ok(None));
+        assert_eq!(kv.delete_if(&longer, stamp()).await, Ok(false));
+        assert_eq!(kv.list(&longer).await, Ok(Vec::new()));
+        assert_eq!(kv.keys(&longer).await, Ok(Vec::new()));
+        let page = kv.page(&longer, None, PageSize::new(1).unwrap()).await;
+        let none = Page {
+            keys: Vec::new(),
+            next: None,
+        };
+        assert_eq!(page, Ok(none));
+        let check = Write::Check {
+            key: longer.clone(),
+            expected: None,
+        };
+        let held = kv.write_together(vec![check.clone()]).await;
+        assert_eq!(held, Ok(Together::Written(vec![None])));
+        let gone = Write::Delete {
+            key: longer.clone(),
+            expected: stamp(),
+        };
+        let other = Write::Check {
+            key: key(&["a"]),
+            expected: None,
+        };
+        let moved = kv.write_together(vec![other, gone]).await;
+        let at = Together::Moved {
+            place: 1,
+            key: longer,
+        };
+        assert_eq!(moved, Ok(at));
+    }
+    assert_eq!(kv.http.finish(), Ok(()));
+}
+
+/// The longest keys DynamoDB takes are asked of, and a check that is not sent
+/// moves no other write's place.
+#[tokio::test]
+async fn a_key_an_item_can_have_is_asked_of_however_long_it_is() {
+    let reasons = json!([{"Code": "None"}, {"Code": "ConditionalCheckFailed"}]);
+    let kind = "com.amazonaws.dynamodb.v20120810#TransactionCanceledException";
+    let cancelled = json!({"__type": kind, "CancellationReasons": reasons});
+    let kv = store(&[(200, json!({})), (200, json!({})), (400, cancelled)]).in_one_region();
+    for longest in [
+        vec!["k".repeat(2047)],
+        vec!["a".to_owned(), "k".repeat(1022)],
+    ] {
+        assert_eq!(kv.get(&longest).await, Ok(None));
+    }
+    let unnamed = Write::Check {
+        key: vec!["k".repeat(2048)],
+        expected: None,
+    };
+    let set = |name: &str| Write::Set {
+        key: key(&[name]),
+        value: Vec::new(),
+        expected: None,
+    };
+    let moved = kv.write_together(vec![unnamed, set("a"), set("b")]).await;
+    let at = Together::Moved {
+        place: 2,
+        key: key(&["b"]),
+    };
+    assert_eq!(moved, Ok(at));
+    assert_eq!(sent(&kv).len(), 3);
 }
 
 #[test]

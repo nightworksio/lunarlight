@@ -45,7 +45,9 @@
       "a text given a wildcard of the glob is not one it takes"
     ]
   ],
-  "MOST_BYTES": 4096,
-  "MOST_PRODUCT": 16785409,
-  "MOST_SLOT": 255
+  "LIMITS": {
+    "bytes": 4096,
+    "product": 16785409,
+    "slot": 255
+  }
 }

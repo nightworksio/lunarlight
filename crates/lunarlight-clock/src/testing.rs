@@ -1,4 +1,4 @@
-//! The timer this crate's own tests wait by. `FakeTimer` is the testkit's,
+//! The timer this crate's own tests wait by. `StoppedTimer` is the testkit's,
 //! which is built on this crate and so on another build of its ports.
 
 use std::future::{Future, ready};

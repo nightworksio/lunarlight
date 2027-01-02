@@ -1,0 +1,43 @@
+{
+  "component": "redact",
+  "case": "setting/a-quote-within-prose-is-not-open-in-pieces",
+  "input": {
+    "pieces": [
+      "a \"",
+      "quote",
+      "\ns",
+      "hown",
+      "\nth",
+      "e pas",
+      "sw",
+      "ord ",
+      "is ",
+      "\"open",
+      "\ns",
+      "hown",
+      "\nit",
+      "'s a ",
+      "pa",
+      "sswo",
+      "rd\n",
+      "shown",
+      "\np",
+      "assw",
+      "ord",
+      ": `sh",
+      "ow",
+      "n` i",
+      "s t",
+      "he na",
+      "me",
+      "\nsho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "a \"quote\nshown\nthe password is \"open\nshown\nit's a password\nshown\npassword: `shown` is the name\nshown",
+      "report": {}
+    }
+  }
+}

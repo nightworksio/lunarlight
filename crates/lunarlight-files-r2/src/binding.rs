@@ -9,7 +9,7 @@ use lunarlight_files::{
     FilesErrorKind, Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, RangedObjects,
     Unfinished, Version,
 };
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -168,14 +168,21 @@ impl fmt::Debug for R2Objects {
 const MOST_SAID: usize = 300;
 
 /// What R2 threw, in its words, as far as [`MOST_SAID`] characters with
-/// every credential withheld: what is no error says nothing, and may be
+/// every credential withheld: unavailable where R2 said it could not answer
+/// now, and otherwise refused. What is no error says nothing, and may be
 /// anything, so nothing of it is told.
 fn thrown(threw: &JsValue) -> ObjectsError {
     let said = threw.dyn_ref::<Error>().map(Error::message);
     match said {
         Some(said) => {
-            let said = Quoted::excerpt(&String::from(said), MOST_SAID);
-            ObjectsError::refused(format_args!("R2 threw: {}", said.as_str()))
+            let said = String::from(said);
+            let kind = if crate::said::passes(&said) {
+                FilesErrorKind::Unavailable
+            } else {
+                FilesErrorKind::Refused
+            };
+            let said = Quoted::excerpt(&said, MOST_SAID);
+            ObjectsError::new(kind, format_args!("R2 threw: {}", said.as_str()))
         }
         None => ObjectsError::refused("R2 threw what is no error"),
     }

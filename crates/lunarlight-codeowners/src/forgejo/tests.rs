@@ -13,6 +13,8 @@ fn words_split_at_unescaped_spaces_and_tabs_dropping_each_backslash() {
     assert_eq!(words("a#b @x"), ["a"]);
     assert_eq!(words("\u{a0}a @x\u{a0}"), ["a", "@x"]);
     assert_eq!(words("a\u{b}b @x"), ["a\u{b}b", "@x"]);
+    // A tab is a space before the line is walked, escaped or not.
+    assert_eq!(words("a\\\tb @x"), ["a b", "@x"]);
 }
 
 #[test]

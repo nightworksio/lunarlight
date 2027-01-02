@@ -2,15 +2,19 @@
 // `Retry-After` asks for, whether a response refuses for a rate limit and for how long, the kind of
 // refusal a response is, the length a response announces for its body, a structured field's
 // dictionary, a host name, a base a credential may be sent below and the GraphQL endpoint beside a
-// REST API, a reference resolved against a base, the links a response points onward with and an RFC
-// 3339 timestamp; the `Authorization` a request carries, and a credential checked once so that a
-// header carries it as it is written; a header held to what can be written as one header; its
-// target held to its normal form; cookies read and written, and kept in a jar by origin or by host;
-// a JSON call sent and read; an idempotency key made, carried and read, and a UUID's text; how a
-// request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-
-// encoding written and read; the content coding an answer is sent in, chosen by a request's
-// `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within bounds, and a form posted in parts; a
-// listing read back by a poll to where the poll before stopped; byte ranges read, written and answered; the client a request came
+// REST API, a reference resolved against a base and whether a text is a URI, an IRI, a reference to
+// either or a URI Template, the links a response points onward with and an RFC 3339 timestamp; W3C
+// Trace Context's `traceparent` and `tracestate`, read and written; the `Authorization` a request
+// carries, and a credential checked once so that a header carries it as it is written; a header
+// held to what can be written as one header; the headers of a received message held so that those an
+// application chose are shown where they are printed, and no credential; its target held to its normal form; cookies read and
+// written, and kept in a jar by origin or by host, which refuses a cookie for a public suffix by the
+// rules it is handed, such as the Public Suffix List's of the entry `./psl`; a JSON call sent and read; an idempotency key made, carried and read, and
+// a UUID's text; how a request went unanswered; a media type read; whether a text is a token of RFC
+// 9110; a percent-encoded value read strictly; the content coding an answer is sent in, chosen by a
+// request's `Accept-Encoding`, with its `Vary` and its weak `ETag`; a form's fields read within
+// bounds, and a form posted in parts; a listing read back by a poll to where the poll before
+// stopped; byte ranges read, written and answered; the client a request came
 // from as the proxies a server trusts name it, and the headers a proxy drops; a request held to
 // where a local API listens; a conversation with a service held as values, which sends nothing
 // itself; and a session with a service, carried on each request of one and opened again where it is
@@ -69,7 +73,7 @@ export {
     MOST_CACHE_SECONDS,
 } from './caching.ts';
 export { Conditions, EntityTag, Revision, type Weighed, notModifiedKeeps } from './conditional.ts';
-export { Csp, type Directive, Nonce, type Source } from './csp.ts';
+export { Csp, type Directive, NameError, Nonce, type Source } from './csp.ts';
 export { httpDate, mailDate, writeHttpDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
@@ -100,6 +104,12 @@ export {
     MOST_LABEL_BYTES,
     numeric,
 } from './host.ts';
+export {
+    ShownHeaders,
+    ShownHeadersError,
+    type ShownHeadersFault,
+    receivedHeaders,
+} from './shown.ts';
 export { SPECIAL_USE, customary, specialUse } from './special.ts';
 export {
     IDEMPOTENCY_HEADER,
@@ -125,17 +135,12 @@ export {
     XML_TYPE,
 } from './media.ts';
 export {
-    FORM_KEPT,
     PercentError,
     type PercentKind,
-    UNRESERVED,
     formFields,
     isSegmentValue,
-    percentDecode,
     percentDecodeText,
     percentDecoded,
-    percentEncode,
-    percentForm,
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
 export { Listening, NotHere, type NotHereKind, staysHere } from './local.ts';
@@ -172,7 +177,14 @@ export {
     quotaPolicies,
     quotaStandings,
 } from './quota.ts';
-export { type Client, type Forwarding, HOP_BY_HOP, endToEnd, forwardedClient } from './proxy.ts';
+export {
+    type Client,
+    END_TO_END,
+    type Forwarding,
+    HOP_BY_HOP,
+    endToEnd,
+    forwardedClient,
+} from './proxy.ts';
 export {
     ByteRange,
     ByteRangeError,
@@ -188,9 +200,23 @@ export {
     rangeAnswer,
     rangeReceived,
 } from './range.ts';
-export { type Parts, resolve, split } from './reference.ts';
-export { Target, TargetError, type TargetKind } from './target.ts';
 export {
+    explainedUnanswered,
+    explainedUnasked,
+    explainedUnread,
+    explainedUnused,
+} from './explained.ts';
+export { isIri, isIriReference, isUri, isUriReference, isUriTemplate } from './grammar.ts';
+export { type Parts, resolve, split } from './reference.ts';
+export {
+    QUERY_READINGS,
+    type QueryReading,
+    Target,
+    TargetError,
+    type TargetKind,
+} from './target.ts';
+export {
+    aroundAnswer,
     type HttpResponse,
     announcedLengthOf,
     cookiesSetBy,
@@ -204,6 +230,7 @@ export {
     mediaTypeOf,
     nextPageAsWrittenOf,
     nextPageOf,
+    quotedAfter,
     rateLimitRemainingOf,
     rateLimitWait,
     rateLimited,
@@ -212,7 +239,14 @@ export {
     tooLongClause,
 } from './response.ts';
 export { Retirement, RetirementError, type RetirementFault } from './retirement.ts';
-export { HSTS_SECONDS, type Referrer, SecurityHeaders, type SecurityPart } from './security.ts';
+export {
+    HSTS_SECONDS,
+    type OpenerPolicy,
+    type Referrer,
+    type ResourcePolicy,
+    SecurityHeaders,
+    type SecurityPart,
+} from './security.ts';
 export { passes, type Refusal, refusalOf } from './refusal.ts';
 export { type Headers, header, headerValues, retryAfter } from './retry.ts';
 export {
@@ -228,13 +262,29 @@ export {
 export {
     HttpError,
     UNANSWERED,
+    UNCONNECTED,
     type Unanswered,
+    type Unconnected,
     connected,
     refusedBeforeSending,
     unansweredSays,
     unsent,
 } from './unanswered.ts';
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts';
+export {
+    MOST_MEMBERS,
+    type ReceivedHeader,
+    SpanContext,
+    TRACEPARENT,
+    TRACESTATE,
+    TraceState,
+    TraceStateError,
+    type TraceStateKind,
+    TraceparentError,
+    type TraceparentKind,
+    readTraceparent,
+} from './trace-context.ts';
+export { SpanId, TraceId } from './trace-id.ts';
 export {
     ADDRESS_HEADERS,
     ADDRESS_LAST_WORDS,

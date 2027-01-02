@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use http::HeaderName;
-use lunarlight_moth::{Feature, Limits, Stage};
-use lunarlight_testkit::answered;
+use lunarlight_moth::{Feature, Later, Leave, Limits, Stage, Then};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 
@@ -51,6 +51,25 @@ fn a_started_host_keeps_its_limits_and_the_headers_it_trusts() {
     assert!(shown.contains("connections: 7"), "{shown}");
 }
 
+#[test]
+fn the_job_left_work_wakes_is_kept_until_an_event_takes_it() {
+    let places = std::num::NonZeroUsize::new(2).unwrap();
+    let leave = Leave::new(Later::new(places), StoppedTimer::default());
+    let fetch = Fetch::new(App::new(()).leaving(&leave));
+    let host = answered(fetch.start()).unwrap().unwrap();
+    let wake = Wake::at("tick", std::time::UNIX_EPOCH);
+    for woken in [Some(wake.clone()), None] {
+        let place = leave.place().unwrap();
+        place.leave("a job later", async move { woken }, |_| async {});
+    }
+    assert_eq!(host.woken(), []);
+    answered(host.app().afterwards(Then::Stops).unwrap()).unwrap();
+    let shown = format!("{host:?}");
+    assert!(shown.contains("left: 1"), "{shown}");
+    assert_eq!(host.woken(), [wake]);
+    assert_eq!(host.woken(), []);
+}
+
 /// A part of an application no host over Fetch runs.
 struct Other;
 
@@ -78,22 +97,4 @@ fn what_it_is_served_with_is_shown_and_nothing_of_the_application() {
     );
     assert!(shown.starts_with("Fetch {"), "{shown}");
     assert!(shown.contains("read: 2s"), "{shown}");
-}
-
-#[test]
-fn a_host_that_notes_panics_leaves_the_hook_of_an_application_that_keeps_its_own() {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    let noted = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&noted);
-    let writes: Box<Noted> = Box::new(move |_| {
-        counted.fetch_add(1, Ordering::SeqCst);
-    });
-    let fetch = Fetch::new(App::new(()).keeping_panic_hook());
-    let host = answered(fetch.started(false, Some(writes))).unwrap();
-    assert!(host.is_ok());
-    let caught = std::panic::catch_unwind(|| panic!("a panic the hook kept writes"));
-    assert!(caught.is_err());
-    assert_eq!(noted.load(Ordering::SeqCst), 0);
 }

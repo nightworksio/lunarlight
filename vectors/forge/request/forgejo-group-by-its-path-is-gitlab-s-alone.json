@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-group-by-its-path-is-gitlab-s-alone",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "group": "acme"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

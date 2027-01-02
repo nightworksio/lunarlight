@@ -36,7 +36,7 @@ export type Kind =
  * What each kind says, with the limit it passed where it has one, in the order the Rust crate
  * declares them.
  */
-const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
+const SAID: Readonly<Record<Kind, (most: number) => Message>> = {
     too_large: messages.kindTooLarge,
     too_many_lines: messages.kindTooManyLines,
     too_expanded: messages.kindTooExpanded,
@@ -62,13 +62,13 @@ const SAID: Readonly<Record<Kind, (limit: number) => Message>> = {
     bad_replacement: () => messages.kindBadReplacement(),
 };
 
-/**
- * Every kind, in the order the Rust crate declares them, with what it says where the limit it
- * passed is 0.
- */
-export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).map(
-    ([kind, message]) => [kind as Kind, message(0).english],
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+
+/** What `kind` says without where, with `limit` the limit it passed, where it has one. */
+export function says(kind: Kind, most = 0): string {
+    return SAID[kind](most).english;
+}
 
 /**
  * Why a text was refused, or an address not rewritten, and where: `line 3: the address is empty`,
@@ -81,15 +81,15 @@ export const KINDS: readonly (readonly [Kind, string])[] = Object.entries(SAID).
 export class PlaylistError extends Refusal<Kind> implements Says {
     override readonly name = 'PlaylistError';
     /** The limit passed, for `too_large`, `too_many_lines` and `too_expanded`. */
-    readonly limit: number | undefined;
+    readonly most: number | undefined;
     /** What it says, in no language. */
     readonly said: Said;
 
     /** @internal */
-    constructor(kind: Kind, bytes: Uint8Array, at: number, limit?: number) {
-        const fault = SAID[kind](limit ?? 0);
+    constructor(kind: Kind, bytes: Uint8Array, at: number, most?: number) {
+        const fault = SAID[kind](most ?? 0);
         super(kind, fault.english, bytes, at, 'newline');
-        this.limit = limit;
+        this.most = most;
         this.said = onLine(this.line, fault).said;
     }
 }

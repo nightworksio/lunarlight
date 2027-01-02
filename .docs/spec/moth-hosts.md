@@ -2,6 +2,8 @@
 
 Part of [Moth's specification](moth.md), which says what an application
 is made of; this part says each host it runs on, and what each gives it.
+AWS Lambda and Azure Functions are in [its hosts of
+functions](moth-functions.md).
 
 | Host | Crate | A request arrives through | Store | SQL | Queue | Scheduled job | Connection held |
 |------|-------|---------------------------|-------|-----|-------|---------------|-----------------|
@@ -152,7 +154,7 @@ each run is handed the instant it was due at.
 
 | Host | A run outlasts the next instant | The host slept or was down | Two processes at once |
 |---|---|---|---|
-| A native process | the instants it covered are passed over; two runs never overlap | slept: one run, for the instant it waited for; down: none | each runs it |
+| A native process | the instants it covered are passed over; two runs never overlap | slept: one run, for the last instant missed, and with no database for the instant it waited for; down: none | one of them runs it, by the ledger of their database; with none, each runs it |
 | Cloudflare Workers | the next firing runs beside it | none for a firing that never came | one firing, one run |
 | Spin | the next tick runs beside it | one run, for the last instant missed | one of the ticks runs it |
 | AWS Lambda | the rule fires beside it | EventBridge's to say | one event, one run |
@@ -177,38 +179,73 @@ refuses to start the application, as it refuses one of a schedule.
 
 | Host | It looks | Two processes at once |
 |---|---|---|
-| A native process | once it starts, once a run ended, and once a minute; it waits for a moment sooner than that | each runs it |
+| A native process | once it starts, once a run ended, and once a minute; it waits for a moment sooner than that | one of them runs it, by the ledger of their database; with none, each runs it |
 | Fetch, `moth-fetch` | `next()` names the job at its moment, or a minute from now where that is sooner; `run` runs it where its moment came | each runs it |
 | Cloudflare Workers | at each firing of the trigger of every job | one firing, one run |
 | Spin | at each tick | one of the ticks runs it |
 | AWS Lambda | at each event of the rule of its name | one event, one run |
+| Azure Functions | at each invocation of its timer's function | one invocation, one run |
 | Any host of `wasi:http`, Fastly Compute | never: the application does not start | |
 
 The core's `next_look` is the rule a host that keeps a timer looks by, so the
 native process and the timer of `fetch.js` look alike. A moment named sooner
-meanwhile runs within a minute of it, and one a run left where it was runs a
-minute later, not over and over.
+meanwhile runs within a minute of it, or at it where a `Wake` of the job names
+it, and one a run left where it was runs a minute later, not over and over.
 
 ## A job an answer wakes
 
 A handler's answer may carry a `Wake`, the name of a job and the instant it is
-to run at. The host takes it off the answer and fires the job then, where it
-can wait; one that cannot leaves it, and says so in its documentation.
+to run at, a job that is done may answer one, and so may the work a handler, a
+job or a chat session left. The host takes it and fires
+the job then, where it can wait; one that cannot runs nothing, has the
+application log a warning that names the job, and says so in its documentation.
 
-| Host | A `Wake` |
-|---|---|
-| Fetch, `moth-fetch` | handed to `wake(job, at)`; where none is, run at its instant within `waitUntil` |
-| Cloudflare Workers | run at its instant within the request's `waitUntil` |
-| Any host of `wasi:http` | left: the component waits for no instant past its answer |
-| A native process | left: P10.106 |
-| Spin | left: the component waits for no instant past its answer |
-| Fastly Compute | left: a program ends once its answer is sent, and has no timer |
-| AWS Lambda | left: an invocation is frozen once it is answered |
+| Host | A `Wake` | It is lost |
+|---|---|---|
+| A native process, `Host` | held in the ledger's `lunarlight_wakes` before the answer is sent; at its instant one of the processes that share the database runs it | where it could not be written, or a run that took it is cut |
+| A native process, `Server` | kept in memory, run at its instant | as the process ends, and named in its notes at a stop |
+| Azure Functions | as `Server`, in the handler's process | as the platform ends the process |
+| Fetch, `moth-fetch` | handed to `wake(job, at)`, whose promise is waited for before the answer is sent; where none is, run at its instant within `waitUntil` | where `wake` could not keep it; where none is, as the runtime ends |
+| Fetch, a Durable Object of `object.js` | kept in the object's storage before the answer is sent, and run by its alarm | where it could not be written, or failed seven times |
+| Cloudflare Workers | run at its instant within the event's `waitUntil` | as the isolate ends |
+| Spin | held in the ledger before the answer is sent; run at the first tick at or after its instant | where it could not be written, or the component has no cron trigger |
+| Any host of `wasi:http` | not run: the component waits for no instant past its answer | always |
+| Fastly Compute | not run: a program ends once its answer is sent | always |
+| AWS Lambda | not run: the function is frozen once it answered | always |
 
-A runtime keeps an isolate going for a bounded time after its answer, so a
-job whose instant is further off than that is cut with no word. One that
-must run then is set where the platform keeps it: a Durable Object's alarm, or
-a job of the schedule.
+- **Every instant is kept.** Two wakes of one job are each run, and a later one
+  takes no earlier one's place. Two of one instant are one where a host keeps
+  them, in a native process, on Spin and in a Durable Object of `object.js`.
+- **An instant that has passed** is run at once, for the instant it was left at;
+  one far ahead is waited for, the clock read again on the way.
+- **A run does what each wake that has come asks for**, where a host keeps them,
+  as a wake says no more than a job and an instant. Those that came meanwhile
+  are one run, for the last. A job due by its schedule or its moment as well
+  runs once, for that. So a job of a moment woken at that moment runs at it and
+  once, and two processes that share a database run it once between them: the
+  claim of either takes the other away in one transaction.
+- **Left work** has its wake kept before it counts as done, by a host that runs
+  one. Work that was cut, panicked or was stopped leaves none.
+- **At most once.** A run that fails, or is cut as its process ends, is not run
+  again for its wake, and wakes nothing. A job of a moment is run again at the
+  next look, for as long as its moment stays where it was.
+- **Again, in a Durable Object** of `object.js`: a job that fails, or whose
+  object was let go of as it ran, is run again after two seconds and then after
+  waits that double, six times at most, as the platform fires an alarm whose work
+  failed. So it runs at least once, and may run twice.
+- **So many.** A job has at most 1,024 wakes waiting in a ledger, a native
+  process or a Durable Object of `object.js`, and one more is not kept, which the host logs. A host with a ledger
+  lets go of those of a job the application has not, a day after they came.
+- **A stop** begins no run. The wakes `Host` holds wait for the next process.
+
+A runtime of Fetch keeps an isolate going for a bounded time after its answer,
+so a job whose instant is further off than that is cut with no word, and each
+wake is a run of its own. One that must run then is set where the platform keeps
+it: a Durable Object's alarm, which `object.js` of `moth-fetch` keeps every wake
+by, the earliest first, or a job of the schedule.
+
+The shared suite asks it of each host that runs one at its instant, through
+`conformance::waking` and the suite's `waking`, and `wakingLeft` for left work.
 
 ## Work a handler leaves
 
@@ -221,7 +258,24 @@ every host, through `conformance::later`.
 Each piece is started among the work after the answer, `App::afterwards`, and
 cut at its deadline by the timer the host handed the request over with, as
 `App::answer_from` takes one. Its last argument is told `Undone::Late` where
-the deadline cut it, and `Undone::Stopped` where its host stopped first.
+the deadline cut it, `Undone::Panicked` where it panicked, and
+`Undone::Stopped` where its host stopped first. Once it stopped, no place is
+taken, in a request or outside one.
+
+- **As many at once as the application says.** `Later::at_once` bounds how many
+  run beside each other, in one process or isolate. The others wait in the order
+  they were left, hold their places, and have their deadlines counted from their
+  turns.
+- **Each ends alone.** However a piece ends, its place is let go of and the
+  pieces beside it go on. What a panic said is a line of the application's log.
+  The shared suite asks it of each host whose process unwinds, by
+  `panickedLater`.
+- **A WebAssembly build unwinds nothing.** On Workers, a host of `wasi:http`,
+  Spin and Fastly a panic ends the instance, so no piece is told and none beside
+  it goes on. A Workers isolate that goes on after one keeps the place taken.
+- **Outside a request**, a job or a chat session leaves work through a
+  `Leave::new` that `App::leaving` handed the application, in the same places.
+  Its host starts it with the work after the answers.
 
 | Host | It starts | A stop |
 |---|---|---|
@@ -324,7 +378,8 @@ over `hyper` on `tokio`.
   that a probe is answered in a full process. One that cannot be listened on
   ends the start.
 - **TLS of its own.** Behind the `tls` feature, off by default, for a process
-  with no proxy in front: `Tls`, over `native`'s server and its aws-lc. The
+  with no proxy in front: `Tls`, over `native`'s server and its aws-lc,
+  which a build without the feature leaves out of `native`. The
   certificate and its key are read from two files, again each minute, or
   handed over, and another is shown from the next handshake on. Files that
   changed are shown once two readings a second apart agree. One that cannot
@@ -363,7 +418,15 @@ over `hyper` on `tokio`.
   instant its schedule fires, the wall clock read again once a minute at
   least, so that a clock set right or a machine that slept moves a run by
   no more than that. Two runs of one job never overlap: a run that
-  outlasts the time to the next instant passes over those it missed.
+  outlasts the time to the next instant passes over those it missed. A
+  start step lays out `ledger`'s tables, `lunarlight_cron` among them, and writes in
+  each job it does not know, so that a table that cannot be is a start
+  that failed. At each instant the process takes the job in the ledger,
+  and runs it where it claims the run, for the last instant the job
+  missed; where the ledger cannot be read or written that is noted, and
+  the run falls to the next instant. A job of a moment is taken in the
+  ledger as its moment comes, and where a run left the moment where it
+  was, a minute later again.
 - **Queues.** Where the application consumes a queue, or was handed one
   to send to, the queues' table is laid out by the last of its start
   steps, so that a table that cannot be is a start that failed. A queue
@@ -371,7 +434,8 @@ over `hyper` on `tokio`.
   again where a poll claimed a whole batch of a queue, and after a pause,
   a second unless it is set, otherwise.
 - **With no database.** `Server` serves an application and opens nothing:
-  the same connections, bounds and scheduled jobs. It polls the queue it
+  the same connections, bounds and scheduled jobs, each run by each
+  process that serves it. It polls the queue it
   is handed with `Server::queue`, in a key-value store or in its memory.
   Handed none, an application that consumes a queue does not start.
   Without the crate's `host` feature, on by default, neither SQLite,
@@ -410,12 +474,14 @@ each is the application's code to set and no variable of the environment.
 
 | Setting | Default | At the bound |
 |---|---|---|
-| `most` | 512 connections | the next one waits to be accepted |
+| `most` | 512 connections | the next one waits to be accepted, or is closed, as `full` says |
+| `full` | `Full::Waits` | `Full::Closes` closes what finds no place, and keeps `loopback` places |
 | `held` | 256 streams and WebSockets | one more is answered `503`, `crowded` |
 | `per_client` | none | a connection more is closed, a proxy's request answered `429`, `crowding` |
 | `head` | 30 seconds to send a head, or idle between two requests | closed, with no answer |
 | `body` | 30 seconds for the whole body | `408`, `late`, then closed |
 | `stalled` | 30 seconds in which a write makes no progress | closed |
+| `message` | 2 minutes to write a message of a WebSocket, 5 seconds once the process stops | the socket is broken off |
 | `life` | 5 minutes | the request under way is answered, then closed |
 | `rest` | 100 milliseconds after an accept that failed | the next accept |
 
@@ -425,15 +491,26 @@ each is the application's code to set and no variable of the environment.
 - **A full process makes newcomers wait.** The operating system holds
   them, so a burst is answered late and not refused. A stream or a
   WebSocket is refused, as nobody can say when one will end.
+- **Or it closes them, where it says so.** With `Full::Closes` a connection is
+  accepted first and closed where no place is free, before a byte is read: one
+  that waited would hold up every one behind it, whoever made it.
+- **Places kept for the machine itself**, `loopback` of them beside `most`, and
+  as many again for an application aside. They are for a peer in `127.0.0.0/8`
+  or `::1`, as the socket says it and never a header. Such a connection takes
+  another place where those are taken, and is held to neither `per_client` nor
+  `held`.
+- **A proxy on the same machine has the machine's address.** One
+  `App::trusting` names has none of the places kept. One it does not name takes
+  them for each of its clients, so such a process keeps none.
 - **What is held open outlives `life`.** Both the end and the cut that
   follows a grace wait until the connection holds no stream. A client
   that is gone is found by `stalled`, the heartbeat and the pings.
 - **A line for each bound, once a minute at most.** Accepts that failed,
   a full process and streams refused are each said with a count where it
   tells more, as a client could otherwise fill the log.
-- **A limit for each client, off by default.** `PerClient`, `places`'s, says
-  how many places one may hold. A client is an IPv4 address, or a network of IPv6, a
-  `/64` unless its length is set. What it holds is its connections, those of
+- **A limit for each client, off by default.** `PerClient`, of
+  `native::clients`, says how many places one may hold. A client is an IPv4
+  address, or a network of IPv6, a `/64` unless its length is set. What it holds is its connections, those of
   a stream and a WebSocket among them. One more is closed as it is accepted,
   before a byte is read or TLS begins.
 - **Behind a trusted proxy a request takes the place.** A connection of a
@@ -467,14 +544,58 @@ in from JavaScript.
 
 - **Ports handed in.** The JavaScript hands in one object of ports, and
   the module reads each by a member: `fetch` and `connect` for egress,
-  held to a policy; `vars` and `secret(name)`; `sql(kind)` and `kv(kind)`,
-  of which the application makes the adapter of that kind; `ai`,
-  `streams` and any other by its name. A port that is not handed in is
-  `Unbound`, which names it and no value.
-- **One application for each isolate or process.** The first event builds
-  the application from the ports and starts it; the events that arrive
-  while it starts wait for that start, and one that fails leaves nothing
-  started, so that the next event tries again.
+  held to a policy; `vars`, and `secret(name)`, whose answer is waited
+  for where it is a promise; `sql(kind)` and `kv(kind)`, of which the
+  application makes the adapter of that kind; `ai`, `streams` and any
+  other by its name. A port that is not handed in is `UnboundPort`, which
+  names it and no value.
+- **Sockets of Node, Bun and Deno.** `sockets.js` holds `connect`, in the
+  shape of `cloudflare:sockets`', over `node:net` and `node:tls`. Turned to
+  TLS in place, it goes on over TLS with a trusted certificate that names
+  the host, or the connection is ended: bytes received and not read, a read
+  that waits and a handshake that fails each end it. `outward(app)` is a
+  `connect`, and a `fetch` for Node and Deno, that reach addresses out on
+  the internet alone, by `egress`'s rules, which the module exports as
+  `mothPublic`. A host is looked up once, refused where any of its
+  addresses is internal, and connected to at one of those, which is judged
+  again once connected; `fetch` does so at each redirect. In Bun that
+  `fetch` refuses every request by name, as it is not known that Bun's
+  `node:http` sends over the connection it is handed. An application takes
+  both `fetch`es as ports of their own names, by `Ports::http` and
+  `Ports::http_named`.
+- **A request sent again** waits for the first by the runtime's `setTimeout`,
+  and work that is `finishing` goes on with the promise of its answer. It alone is
+  handed to `given.waitUntil` before it begins, by the `Lasting` beside its
+  request, as a Worker cuts a request whose client hung up. A Worker that hands
+  in no `waitUntil` is told so once, by an error on the console.
+- **One request among others**, in an isolate of Workers, whatever one waits
+  for another with, `lunarlight-lock`, a start or a stream. `apart` of
+  `lunarlight-apart` runs each event's work, here and in
+  `moth-workers`:
+  - It is polled in the turn of its own request. What wakes it resolves a
+    promise that request made, so nothing of it runs in another's turn, where it
+    may not touch its own body, sockets or `fetch`.
+  - It has a timer of its own under way, a quarter of a second at a time, so the
+    runtime does not take a wait for another request for code that hangs.
+  - Where the runtime cut its request, which drops nothing, another's timer
+    drops it after eight missed beats, and it gives back what it held. In a
+    Durable Object, whose timers wait for its storage, that is a minute.
+  - A start that was cut is made again by the first that waited.
+  - A text, a token, a key or a row may be kept for another request. A body, a
+    stream, a socket, a request or a response may not.
+  - It asks for a compatibility date of 2024-10-14 or later. Other runtimes run
+    the work as it is.
+- **An object's one alarm.** A class that extends the one of `object.js` may
+  use the alarm too. The wakes set it only for sooner than it is, and never
+  clear it, and its `alarm` answers the jobs it ran and when the next wake is
+  due.
+- **One application for each set of ports.** `host(app, ports)` of
+  `fetch.js` is one, made by the class `Moth` the module exports, and the
+  JavaScript keeps it: a Worker calls it once for its isolate, and a
+  Durable Object with a database of its own once for itself. The first
+  event builds the application from the ports and starts it; the events
+  that arrive while it starts wait for that start, and one that fails
+  leaves nothing started, so that the next event tries again.
 - **Requests.** As on a Worker: a request's method, URL and headers become
   an `http` crate `Request`, and a body is read as far as the application
   reads one, one byte past its limit at most. `given.client` is who sent
@@ -492,7 +613,7 @@ in from JavaScript.
 - **Work after an answer.** It is handed to `given.waitUntil`, and where
   none is handed in to one that writes what the work threw to the
   console.
-- **A job an answer wakes.** A handler's answer carries a `Wake`, a job's
+- **A job an answer or a job wakes.** It leaves a `Wake`, a job's
   name and an instant. It is handed to `given.wake(job, at)`, and where
   none is handed in the job runs at its instant within `waitUntil`.
 - **Scheduled jobs.** `jobs()` names each job with its period in
@@ -505,6 +626,9 @@ in from JavaScript.
   arrive and a connection is held five minutes at most unless the host is
   told otherwise, as a native process gives each and as `StreamBounds`
   holds a body that goes by in pieces, so no client holds one for ever.
+- **A panic.** It traps, and the runtime throws. What it said is a line on
+  the console first, through the rules of every application the module
+  started, as [the core has it](moth-requests.md).
 
 ## Cloudflare Workers
 
@@ -591,8 +715,8 @@ runtime and the kit's Workers adapters.
   guards first, and the admissions `Connections::wiring` names, through
   `App::admit`, and is answered by the refusal where a guard refuses it;
   the connections' `admits` then says whether the request, with who
-  opened it beside it, may open the socket, `Ok` unless the application
-  says, and a refusal of theirs is answered through the pipeline by
+  opened it beside it, may open the socket, which every application
+  says for itself, and a refusal of theirs is answered through the pipeline by
   `App::refuse`. A stream and an answer pass the guards and the admissions
   in the router.
   The class answers the transactions
@@ -601,7 +725,7 @@ runtime and the kit's Workers adapters.
 - **Calls to an object.** A `Calls` names what an object is asked and what
   it is answered, each a message of `queue`'s, and what the object does.
   `Env::calls` and `Worker::calls` are its two ends, held to the one type.
-  A call is made once, and `Uncalled` says where it stopped: not reached, so
+  A call is made once, and `CallError` says where it stopped: not reached, so
   that it may have been done, failed as the application said, or for a
   failure of a later version the caller does not know, refused, or answered
   with what is no reply.
@@ -637,6 +761,38 @@ runtime and the kit's Workers adapters.
   nothing. A session the handler stopped is suspended and kept; one that
   stopped, as where Discord refused the token, forgets its place and is
   said on the console.
+- **A bot that does not end.** A dispatch has fifteen minutes from when the
+  first serving was delivered it, `DISCORD_WORK_WITHIN`, or what
+  `work_within` says. Past it the work is dropped and said on the console by
+  the dispatch's name and sequence number, and the serving that is current
+  keeps the place after it, so it counts as handled.
+- **A dispatch that may come twice.** One that takes longer than a minute
+  may have its serving lapse, and the next hands it over again. A third
+  does not, and waits: whichever serving's bot is done with it is done with
+  it for all. An object let go of knows nothing of this, and begins anew.
+- **An app's session in an object.** `SlackGateway` is an `Alarm` as
+  `DiscordGateway` is, for Slack's Socket Mode, and takes no place up: Slack
+  keeps none. An envelope is marked in the object's SQLite database before
+  the app is handed it, an event by its `event_id`, and one marked already is
+  acknowledged and handed over no more for 25 hours. Work that was cut off is
+  therefore never done twice, nor taken up again.
+- **An envelope's three seconds.** One whose acknowledgement may carry an
+  answer waits two seconds for it. Any other is acknowledged at once, and the
+  app's work goes on beside the session, 32 pieces at most, and is finished
+  after a session that stopped.
+- **An app that does not end.** A piece of its work has fifteen minutes,
+  `SLACK_WORK_WITHIN`, or what `work_within` says, as has what it does where
+  it is told of a connection or a failure. Past it the work is dropped, its
+  place is free and a line on the console says so.
+- **What Slack's serving claims.** It says for half a minute at a time that it
+  runs, and only as its driver waits for a frame or has just read one, as a
+  busy one's next is there before it waits. Discord's says so too. One kept from reading lapses
+  a minute after, and the alarm begins another: the first hands over the
+  envelope it holds, and stops.
+- **One alarm for both.** `(A, B)` is an `Alarm` where each is, the two done
+  one after the other whatever came of the first, and the failure done again
+  the soonest answered. `Object::wake_within` sets the alarm unless it is set
+  for sooner. An object knows the serving of each platform by itself.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
   database of an object, `files-r2`'s files in an R2 bucket, a sender of
   Workers Queues, the instances of a Workflow, `egress-fetch`'s
@@ -759,8 +915,8 @@ panics is that crate's, with Spin's header on the client beside it.
   there or by the application.
 - **Scheduled jobs and queues.** Spin's cron trigger calls the component
   on the manifest's schedule, on every instance of Spin that runs it. A
-  tick runs each job whose schedule fired after the instant the table
-  `lunarlight_cron` holds for it: the tick that moves that instant on, in
+  tick runs each job whose schedule fired after the instant `ledger`'s
+  table `lunarlight_cron` holds for it: the tick that moves that instant on, in
   one `UPDATE` held to the instant it read, runs the job, once, for the
   last instant it missed; a job the table does not know yet runs from its
   next instant on. The tick then polls the queues the application
@@ -838,103 +994,3 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
 
 Its mapping is tested off the target. CI builds an example service,
 serves it in Viceroy over an empty KV store, and asks it over HTTP.
-
-## AWS Lambda
-
-`moth-lambda` runs an application as a function on an OS-only runtime,
-through the kit's `aws-lambda`, which holds the conversation with
-Lambda's runtime API as values over any client.
-
-- **One invocation at a time.** `serve` reads where the runtime API is,
-  the region and the role's credentials from the environment, builds the
-  application from what the host gives, awaits its start, and asks the
-  runtime API for each invocation in turn until it is gone. It runs on
-  one thread of a runtime of `tokio`'s, which drives the requests of its
-  two clients of `egress-reqwest`'s: one to the runtime API, which allows
-  the internal address it is at, and one held to the application's
-  policy. Where the host cannot be read, or the build or a start step
-  fails, Lambda is told so as `Moth.Unstarted`, every credential in the
-  words withheld.
-- **Requests.** A function URL's or an HTTP API's request of payload 2.0
-  becomes an `http` crate `Request`, its cookies joined into its `cookie`
-  header and each value that is a secret marked sensitive, and the
-  response goes back as payload 2.0, each `Set-Cookie` in `cookies`. A
-  request the `http` crate cannot hold is answered `400`. Lambda answers
-  an invocation whole, so `Lambda::new` takes an `App<C>`, and no
-  connection is held.
-- **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
-  and a message is sent as the event `queue` writes; on a FIFO queue its
-  id is its deduplication id and its group. A batch's messages are handed
-  to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
-  and settled as the verdict says: a message done is left for Lambda to
-  delete; one tried again is hidden for its wait with
-  `ChangeMessageVisibility`, held to twelve hours less the fifteen
-  minutes a run takes at most, as SQS counts its twelve from the
-  message's receipt and refuses a timeout past them, and named as a
-  batch item failure; one set
-  aside is sent to its queue's dead-letter queue, its name with
-  `-dead-letters` after it, and then deleted. In a FIFO batch every
-  message after the first failure is named as failed too, unhandled. The
-  event source mapping lists `ReportBatchItemFailures`.
-- **Scheduled jobs.** A job is fired by the EventBridge rule of its name,
-  after a prefix, for the instant the rule's event says it fired at. A
-  job that fails fails its invocation as `Moth.JobFailed`, which Lambda
-  tries again; a rule that names no job fails as `Moth.UnknownJob`.
-- **Scheduler's schedules.** A job is fired alike by the schedule of its name
-  in EventBridge Scheduler, whichever group it is in, by the event Scheduler
-  sends where its target names no input: one from `aws.scheduler`. One that
-  names an input sends that instead, which is no scheduled event.
-- **What it gives.** `store-dynamodb`'s store in a table, SQS as
-  `queue`'s sender, the files port in an S3 bucket through
-  `files-s3`, each directory a marker, `egress-reqwest`'s client, the
-  system's clock and its random bytes, which each request's id is drawn
-  from as well.
-- **A panic.** One of a handler is answered `500` by the application, and
-  the process goes on. One of a job or a consumer ends the process, and
-  Lambda starts it again.
-
-Its mapping is tested off the target, by stepping `aws-lambda`'s runtime
-through answers a test scripted. CI builds it for the machine's own
-target, and calls no AWS service.
-
-## Azure Functions
-
-`moth-azure` runs an application as the custom handler of a Function
-app. A custom handler is a native process the Functions host starts and
-forwards to, on the port `FUNCTIONS_CUSTOMHANDLER_PORT` names. It is
-served over `moth-hyper`, as a native process is, and opens nothing.
-
-- **Requests.** `host.json` sets `enableForwardingHttpRequest`, so a
-  client's request reaches the handler as it was sent, under the route
-  prefix, `/api` unless `host.json` says otherwise. The application
-  answers it whole, as the Functions host sends an answer whole, so the
-  handler starts no application that streams.
-- **Invocations.** Every other trigger is a `POST` to the path of its
-  function's name, `/<name>`, of a JSON object of `Data` and `Metadata`.
-  It is answered with `Outputs`, `Logs` and `ReturnValue`, a status other
-  than `200` failing it. A path of one segment is never a client's while
-  the route prefix is not empty, so no client invokes a function.
-- **Scheduled jobs.** A timer's function fires the job of its name. The
-  job is handed the last instant of its own schedule from an hour before
-  `Metadata.sys.UtcNow` to a second after it, or that instant itself
-  where it names none there. A job that fails is answered `500`, its
-  words naming the job and not the fault.
-- **Queues.** A queue's function hands `Data.message` to the consumer of
-  the queue of its name, its try `Metadata.DequeueCount`. A message done
-  is answered `200`, and the Functions host deletes it. One tried again
-  is answered `500`, and is handed over again once its visibility
-  timeout is over: a handler cannot set the wait.
-- **Set aside.** A message set aside is answered `200` with its dead
-  letter in the output `aside`, a queue binding to `<queue>-poison`, where
-  the Functions host also puts one it gave up on. One that is no event is
-  set aside at once under `Metadata.Id`. `maxDequeueCount` is as many
-  tries as the consumer gives.
-- **What it gives.** The system's clock and its random bytes, which each
-  request's id is drawn from. The application brings its own store.
-- **A panic.** One of a handler is answered `500` by the application,
-  and the process goes on, as a native process's does.
-
-Its invocations are tested off Azure, in-process. CI builds it for the
-machine's own target, and asks it the shared suite over HTTP, as the
-Functions host forwards a request. `deploy/` holds a Function app's
-`host.json` and a `function.json` of each kind of trigger.

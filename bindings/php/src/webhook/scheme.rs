@@ -1,27 +1,28 @@
 //! How a vendor proves that a delivery is its own: a scheme of the
-//! catalogue or one made here, as the bridge's requests name it, with the
-//! tolerance of its signed time and the bound on the signatures a delivery
-//! carries that its caller set.
+//! catalogue or one made here, as the crate makes it, with the tolerance of
+//! its signed time and the bound on the signatures a delivery carries that
+//! its caller set.
 
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
-use lunarlight_bridge::webhook as bridge;
-use serde_json::{Map, Value, json};
+use jiff::SignedDuration;
+use lunarlight_webhook::vendors;
 
 use super::{Encoding, Hash, Vendor};
-use crate::{bridged, failure, php};
+use crate::{failure, php};
 
-/// What a scheme is made of, as the bridge's requests name it.
+/// What a scheme is made of: one of the catalogue, or what a scheme of
+/// one's own is made from, which the crate's borrows.
 #[derive(Clone)]
 pub(super) enum Made {
-    Vendor(String),
+    Vendor(lunarlight_webhook::Scheme<'static>),
     Body {
         header: String,
         prefix: String,
-        hash: &'static str,
-        encoding: &'static str,
+        hash: lunarlight_webhook::Hash,
+        encoding: lunarlight_webhook::Encoding,
     },
     Stamped {
         header: String,
@@ -31,35 +32,29 @@ pub(super) enum Made {
 }
 
 impl Made {
-    /// Writes the scheme into the bridge's `request`: the vendor by its
-    /// name, or a scheme of one's own.
-    pub(super) fn written(&self, request: &mut Map<String, Value>) {
-        let (name, scheme) = match self {
-            Self::Vendor(name) => ("vendor", json!(name)),
+    /// The scheme, as the crate takes it.
+    pub(super) fn engine(&self) -> lunarlight_webhook::Scheme<'_> {
+        use lunarlight_webhook::Scheme as Engine;
+
+        match self {
+            Self::Vendor(scheme) => *scheme,
             Self::Body {
                 header,
                 prefix,
                 hash,
                 encoding,
-            } => (
-                "scheme",
-                json!({ "kind": "body", "header": header, "prefix": prefix, "hash": hash, "encoding": encoding }),
-            ),
-            Self::Stamped { header, label } => (
-                "scheme",
-                json!({ "kind": "stamped", "header": header, "label": label }),
-            ),
-            Self::Token(header) => ("scheme", json!({ "kind": "token", "header": header })),
-        };
-        request.insert(name.to_owned(), scheme);
+            } => Engine::body(header, prefix, *hash, *encoding),
+            Self::Stamped { header, label } => Engine::stamped_labelled(header, label),
+            Self::Token(header) => Engine::token(header),
+        }
     }
 
     /// The vendor's name, or the header of a scheme made here: the name
     /// the engine gives the scheme.
     pub(super) fn name(&self) -> &str {
         match self {
-            Self::Vendor(name)
-            | Self::Body { header: name, .. }
+            Self::Vendor(scheme) => scheme.name(),
+            Self::Body { header: name, .. }
             | Self::Stamped { header: name, .. }
             | Self::Token(name) => name,
         }
@@ -76,15 +71,30 @@ pub(super) struct Bounds {
 }
 
 impl Bounds {
-    /// Writes the bounds the caller set into the bridge's `request`, each
-    /// as it was given, as the bridge takes one of any language.
-    pub(super) fn written(self, request: &mut Map<String, Value>) {
+    /// `scheme`, with the bounds the caller set, each taken as the crate
+    /// takes one of any language: whole, its fraction dropped, and the
+    /// nearer end of its bound where it is past it, however far.
+    pub(super) fn applied(
+        self,
+        scheme: lunarlight_webhook::Scheme<'_>,
+    ) -> lunarlight_webhook::Scheme<'_> {
+        let mut scheme = scheme;
         if let Some(seconds) = self.tolerance {
-            request.insert("tolerance".to_owned(), seconds.written());
+            scheme = match seconds {
+                Number::Whole(seconds) => scheme.tolerance(SignedDuration::from_secs(seconds)),
+                Number::Part(seconds) => scheme.tolerance_in_seconds(seconds),
+            };
         }
         if let Some(most) = self.most_signatures {
-            request.insert("most_signatures".to_owned(), most.written());
+            scheme = match most {
+                // One below none is none, which the crate holds to one.
+                Number::Whole(most) => {
+                    scheme.most_signatures(usize::try_from(most).unwrap_or_default())
+                }
+                Number::Part(most) => scheme.most_signatures_of(most),
+            };
         }
+        scheme
     }
 }
 
@@ -112,14 +122,6 @@ impl Number {
             _ => Err(failure::type_error(refused)),
         }
     }
-
-    /// The number as JSON writes it.
-    fn written(self) -> Value {
-        match self {
-            Self::Whole(whole) => json!(whole),
-            Self::Part(number) => json!(number),
-        }
-    }
 }
 
 /// How one vendor proves that a delivery is its own.
@@ -133,20 +135,23 @@ const NO_PREFIX: &str = "";
 
 /// What the signatures of a stamped scheme are named, where nothing else is
 /// asked.
-const STAMP_LABEL: &str = "v1";
+const STAMP_LABEL: &str = lunarlight_webhook::STAMP_LABEL;
 
 /// The scheme of the vendor `vendor` names, a case of `Vendor` or the
 /// case's value.
 fn vendor_of(vendor: &Zval) -> Result<Made, PhpException> {
-    let name = php::backed(vendor, Vendor::CLASS_NAME)?;
-    let vendors: Vec<String> = bridged::typed(bridge::vendors())?;
-    if vendors.contains(&name) {
-        Ok(Made::Vendor(name))
-    } else {
-        Err(failure::value_error(format!(
-            "{name:?} is not a vendor of the catalogue"
-        )))
-    }
+    vendor_named(&php::backed(vendor, Vendor::CLASS_NAME)?)
+}
+
+/// The scheme of the vendor of the catalogue named `name`.
+///
+/// # Errors
+///
+/// A `ValueError` where the catalogue has no vendor of that name.
+pub(super) fn vendor_named(name: &str) -> Result<Made, PhpException> {
+    vendors::named(name)
+        .map(Made::Vendor)
+        .ok_or_else(|| failure::value_error(format!("{name:?} is not a vendor of the catalogue")))
 }
 
 /// The scheme `vendor` names: a `Scheme`, or a vendor as `vendor_of` reads
@@ -169,11 +174,11 @@ pub(super) fn bounded_of(vendor: &Zval) -> Result<(Made, Bounds), PhpException> 
 impl Scheme {
     /// The most seconds a caller may let a signed time be from now, to
     /// either side: twenty minutes, the engine's own.
-    const MOST_TOLERANCE: i64 = bridge::MOST_TOLERANCE;
+    const MOST_TOLERANCE: i64 = lunarlight_webhook::MOST_TOLERANCE.as_secs();
 
     /// The most signatures of one delivery that are tried, and the most a
     /// caller may let one carry: the engine's own.
-    const MOST_SIGNATURES: usize = bridge::MOST_SIGNATURES;
+    const MOST_SIGNATURES: usize = lunarlight_webhook::MOST_SIGNATURES;
 
     /// The scheme of a vendor of the catalogue, by its case of `Vendor` or
     /// the case's value.
@@ -248,8 +253,8 @@ impl Scheme {
             .transpose()?
             .as_deref()
         {
-            None | Some("sha256") => "sha256",
-            Some("sha1") => "sha1",
+            None | Some("sha256") => lunarlight_webhook::Hash::Sha256,
+            Some("sha1") => lunarlight_webhook::Hash::Sha1,
             Some(other) => return Err(unknown("hash", other)),
         };
         let encoding = match encoding
@@ -258,8 +263,8 @@ impl Scheme {
             .transpose()?
             .as_deref()
         {
-            None | Some("hex") => "hex",
-            Some("base64") => "base64",
+            None | Some("hex") => lunarlight_webhook::Encoding::Hex,
+            Some("base64") => lunarlight_webhook::Encoding::Base64,
             Some(other) => return Err(unknown("encoding of a signature", other)),
         };
         let made = Made::Body {

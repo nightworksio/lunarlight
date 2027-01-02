@@ -1,7 +1,7 @@
 // The value of an attribute, in the types CloudEvents gives one, and the rules of a name and of a
 // text.
 
-import { holdsControl, wholeWithin } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, wholeWithin } from '@nightworksio/lunarlight-shared';
 
 import { CloudEventError } from './error.ts';
 

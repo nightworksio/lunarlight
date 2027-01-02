@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
-use Lunarlight\Native\Trace\Answer;
-use Lunarlight\Native\Trace\Endpoint;
-use Lunarlight\Native\Trace\Export;
-use Lunarlight\Native\Trace\Limits;
-use Lunarlight\Native\Trace\Logger;
-use Lunarlight\Native\Trace\Meter;
-use Lunarlight\Native\Trace\Scope;
-use Lunarlight\Native\Trace\Span;
-use Lunarlight\Native\Trace\SpanContext;
-use Lunarlight\Native\Trace\Tracer;
-use Lunarlight\Native\Trace\TraceState;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Stopped;
+use Lunarlight\Trace\Answer;
+use Lunarlight\Trace\Endpoint;
+use Lunarlight\Trace\Export;
+use Lunarlight\Trace\Limits;
+use Lunarlight\Trace\Logger;
+use Lunarlight\Trace\Meter;
+use Lunarlight\Trace\Scope;
+use Lunarlight\Trace\Span;
+use Lunarlight\Trace\SpanContext;
+use Lunarlight\Trace\Tracer;
+use Lunarlight\Trace\TraceState;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
 use TypeError;
@@ -279,7 +279,7 @@ final class TraceAnswersTest extends TestCase
 
     public function testALimitSaysEachOfItsParts(): void
     {
-        $limits = new Limits(records: 9, batch: 8, attributes: 7, value: 6, wait_ms: 5, series: 4, bytes: 3);
+        $limits = new Limits(records: 9, batch: 8, attributes: 7, value: 6, waitMs: 5, series: 4, bytes: 3);
         self::assertSame(
             [9, 8, 7, 6, 5, 4, 3],
             [

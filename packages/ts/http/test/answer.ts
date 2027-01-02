@@ -1,10 +1,10 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/`, `coding/`, `bound/`, `security/`, `quota/` and `retirement/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `received/`, `local/`, `session/`, `token/`, `coding/`, `bound/`, `security/`, `quota/` and `retirement/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Address, Range } from '@nightworksio/lunarlight-ip';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Bound, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { driven, each } from '../../tools/flows.ts';
@@ -23,6 +23,7 @@ import { coding } from './answer-coding.ts';
 import { cookie } from './answer-cookie.ts';
 import { kept } from './answer-kept.ts';
 import { multipart } from './answer-multipart.ts';
+import { received } from './answer-received.ts';
 import { written } from './answer-written.ts';
 import {
     type After,
@@ -62,6 +63,7 @@ import {
     type Member,
     type Parameters,
     PercentError,
+    type QueryReading,
     StructuredError,
     Target,
     TargetError,
@@ -79,6 +81,7 @@ import {
     nextPageOf,
     linksLenientOf,
     linksOf,
+    misdirected,
     originOf,
     withoutLogin,
     percentDecodeText,
@@ -88,6 +91,7 @@ import {
     withHeader,
     withJson,
     type Unanswered,
+    type Unconnected,
     type WrittenLink,
     connected,
     refusedBeforeSending,
@@ -222,9 +226,13 @@ export function answer(input: Fields): unknown {
               };
     }
     if (path.startsWith('target/')) {
-        fields(input, ['case', 'target']);
+        fields(input, ['case', 'target', 'query_reading']);
         try {
-            const target = Target.read(text(input['target']));
+            const target = Target.read(
+                text(input['target']),
+                Target.MOST_BYTES,
+                text(input['query_reading'] ?? 'strict') as QueryReading,
+            );
             return {
                 path: target.path(),
                 query: target.query() ?? null,
@@ -321,6 +329,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('range/')) {
         return range(input, path);
+    }
+    if (path.startsWith('received/')) {
+        return received(input);
     }
     if (path.startsWith('proxy/')) {
         return proxy(input, path);
@@ -537,7 +548,7 @@ function call(input: Fields, path: string): unknown {
             return {
                 kind: refused.kind,
                 status: refused.status,
-                said: refused.said ?? null,
+                said: refused.answered ?? null,
                 most_bytes: refused.mostBytes ?? null,
             };
         }
@@ -595,18 +606,24 @@ function unanswered(input: Fields, path: string): unknown {
     if (!path.startsWith('unanswered/error/')) {
         throw new TypeError(`${path} is no case of going unanswered`);
     }
-    fields(input, ['case', 'kind', 'url', 'reason', 'attempts']);
+    fields(input, ['case', 'kind', 'url', 'reason', 'attempts', 'unconnected']);
     const attempts = input['attempts'];
     if (typeof attempts !== 'number') {
         throw new TypeError(`${JSON.stringify(attempts)} is no count`);
     }
-    const error = new HttpError(kind, text(input['url']), text(input['reason']), attempts);
+    const [url, reason] = [text(input['url']), text(input['reason'])];
+    const why = input['unconnected'];
+    const error =
+        why === undefined
+            ? new HttpError(kind, url, reason, attempts)
+            : HttpError.unconnecting(url, text(why) as Unconnected, reason).after(attempts);
     return {
         kind: error.kind,
         url: error.url,
         reason: error.reason,
         attempts: error.attempts,
         connected: error.connected(),
+        unconnected: error.unconnected ?? null,
     };
 }
 
@@ -670,13 +687,16 @@ function nullable(value: unknown): string | undefined {
  */
 function admits(input: Fields, path: string): unknown {
     fields(input, ['case', 'listening', 'headers']);
-    const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'names']);
+    const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'strictly', 'names']);
     let listening = Listening.here(number(place['port']));
     if (place['encrypted'] === true) {
         listening = listening.encrypted();
     }
     if (place['beyond'] === true) {
         listening = listening.beyond();
+    }
+    if (place['strictly'] === true) {
+        listening = listening.strictly();
     }
     for (const name of list(place['names'])) {
         listening = listening.named(HostName.of(text(name)));
@@ -699,7 +719,13 @@ function admits(input: Fields, path: string): unknown {
  */
 function signed(input: Fields): unknown {
     fields(input, ['case', 'session', 'runs', 'answers']);
-    const setup = fields(input['session'], ['opening', 'sign_in', 'header', 'refused_with']);
+    const setup = fields(input['session'], [
+        'opening',
+        'sign_in',
+        'header',
+        'refused_with',
+        'hosts',
+    ]);
     const jar = new Jar(new StoppedClock(new Date(0)));
     const header = nullable(setup['header']);
     let session: Session;
@@ -717,6 +743,9 @@ function signed(input: Fields): unknown {
     if (setup['refused_with'] !== null) {
         session = session.refusedWith(number(setup['refused_with']));
     }
+    if (setup['hosts'] !== undefined) {
+        session = session.forHosts(Bound.of(list(setup['hosts']).map(text)));
+    }
     const answers = list(input['answers']).map((held) => {
         const answered = fields(held, ['status', 'headers']);
         return { status: number(answered['status']), headers: headersOf(answered), body: '' };
@@ -733,6 +762,7 @@ function signed(input: Fields): unknown {
                 request: `${request.method} ${request.url.expose()}`,
                 cookie: shown(request, 'Cookie'),
                 header: shown(request, header),
+                misdirected: misdirected(request)?.kind ?? null,
             })),
         );
         if (ran.came === undefined) {

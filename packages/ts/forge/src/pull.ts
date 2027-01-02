@@ -1,6 +1,6 @@
 // A pull request, or a GitLab merge request, read from the JSON the forge writes it in.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 import type { Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
@@ -54,43 +54,27 @@ export class PullRequest {
         this.#of = fields;
     }
 
-    /**
-     * The pull request `node` describes, as `forge` writes one.
-     *
-     * @internal
-     */
+    /** The pull request `node` describes, as `forge` writes one. */
     static read(forge: Forge, node: Node): PullRequest {
         return PullRequest.weigh(forge, node)[1];
     }
 
-    /**
-     * The pull request `node` describes, as `forge` writes one, as a poll weighs it.
-     *
-     * @internal
-     */
+    /** The pull request `node` describes, as `forge` writes one, as a poll weighs it. */
     static weigh(forge: Forge, node: Node): readonly [Stamped, PullRequest] {
         return forge === 'gitlab' ? lab(node) : hub(forge, node);
     }
 
-    /**
-     * Each pull request one page of `forge`'s lists, as a poll weighs it.
-     *
-     * @internal
-     */
+    /** Each pull request one page of `forge`'s lists, as a poll weighs it. */
     static weighed(forge: Forge, body: string): readonly Weighed<PullRequest>[] {
         return weighed(forge, body, (on, node) => PullRequest.weigh(on, node));
     }
 
-    /**
-     * The pull request `forge` answered with.
-     *
-     * @internal
-     */
+    /** The pull request `forge` answered with. */
     static one(forge: Forge, body: string): PullRequest {
         return PullRequest.read(forge, root(body));
     }
 
-    /** @internal */
+    /** Made by forge and the packages of its families, of what a forge answered. */
     static of(fields: PullFields): PullRequest {
         return new PullRequest(fields);
     }
@@ -203,8 +187,6 @@ export interface HubRead {
 /**
  * The pull request `found` describes, as GitHub and Forgejo write one, each member read as what it
  * is.
- *
- * @internal
  */
 export function hubRead(forge: Forge, found: Members): HubRead {
     return {

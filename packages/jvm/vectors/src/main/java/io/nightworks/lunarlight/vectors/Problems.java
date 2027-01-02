@@ -23,13 +23,12 @@ import org.jspecify.annotations.Nullable;
 final class Problems {
     private Problems() {}
 
+    /**
+     * Answers every vector of {@code problem} the package carries. It takes texts and says no
+     * message, so {@code told/} is marked as the bridge's to pass over.
+     */
     static int all(Vectors vectors) {
-        int ran = 0;
-        // The package takes texts, and says no message.
-        for (String kind : new String[] {"declared/", "document/", "folded/", "retry/"}) {
-            ran += vectors.answer("problem", kind, one -> Vectors.told(() -> answer(one)));
-        }
-        return ran;
+        return vectors.answer("problem", "", one -> Vectors.told(() -> answer(one)));
     }
 
     private static @Nullable Object answer(Case one) {

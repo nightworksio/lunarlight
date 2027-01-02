@@ -394,12 +394,11 @@ fn batched<'d, T>(
     let one = |read: &Result<T, rpc::Invalid<'d>>| match read {
         Ok(read) => item(read),
         Err(invalid) => {
-            // Made before it is known to be needed, as a closure for it
-            // would be code no envelope runs.
-            let unknown =
-                failure::failed("the crate read a flaw PHP has no case for", invalid.kind());
+            let unknown = ("the crate read a flaw PHP has no case for", invalid.kind());
             Ok(Item::Invalid(RpcInvalid {
-                reason: RpcFlaw::of(invalid.reason()).ok_or(unknown)?,
+                reason: RpcFlaw::of(invalid.reason())
+                    .ok_or(unknown)
+                    .map_err(failure::unmet)?,
                 at: invalid.at(),
                 version: RpcVersion::of(invalid.version()),
                 id: invalid.id().map(HeldId::of),
@@ -424,9 +423,10 @@ fn batched<'d, T>(
 /// # Errors
 ///
 /// An `Error` where it is not there, which the text read again never
-/// lacks: it is made before it is known to be needed, as a closure for it
-/// would be code no value runs.
+/// lacks.
 fn place(tree: &Tree, node: &lunarlight_json::Node<'_>) -> Result<usize, PhpException> {
-    let missing = failure::failed("a value of a text read again", "it is not there");
-    tree.place_of(node).ok_or(missing)
+    let place = tree.place_of(node);
+    place
+        .ok_or(("a value of a text read again", "it is not there"))
+        .map_err(failure::unmet)
 }

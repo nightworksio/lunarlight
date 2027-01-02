@@ -23,7 +23,8 @@ import {
     says,
 } from '../src/index.ts';
 
-const SIGNED_IN = 1_800_000_000;
+/** The time `seconds` after the sign-in. */
+const at = (seconds: number) => new Date(1_800_000_000_000 + seconds * 1000);
 
 test('an id is 32 drawn bytes in base64url, and never prints', () => {
     const id = SessionId.draw((bytes) => {
@@ -75,16 +76,21 @@ test('a key is the id’s SHA-256, written one way', () => {
 test('a session is touched about once a minute, idle when left, and expired first', () => {
     const limits = Limits.of();
     expect([limits.mostIdle(), limits.mostAbsolute()]).toEqual([IDLE, ABSOLUTE]);
-    const at = (seen: number, now: number) =>
-        limits.standing(SIGNED_IN, SIGNED_IN + seen, SIGNED_IN + now);
-    expect(at(0, 59)).toBe('live');
-    expect(at(0, 60)).toBe('touch');
-    expect(at(0, 7_200)).toBe('idle');
-    expect(at(86_399, 86_400)).toBe('expired');
+    const stands = (seen: number, now: number) => limits.standing(at(0), at(seen), at(now));
+    expect(stands(0, 59)).toBe('live');
+    expect(stands(0, 60)).toBe('touch');
+    expect(stands(0, 7_200)).toBe('idle');
+    expect(stands(86_399, 86_400)).toBe('expired');
     const short = limits.idle(90);
-    expect(short.standing(SIGNED_IN, SIGNED_IN, SIGNED_IN + 45)).toBe('touch');
-    expect(limits.left(SIGNED_IN, SIGNED_IN + 86_000)).toBe(400);
-    expect(limits.left(SIGNED_IN, SIGNED_IN + 90_000)).toBe(0);
+    expect(short.standing(at(0), at(0), at(45))).toBe('touch');
+    expect(limits.left(at(0), at(86_000))).toBe(400);
+    expect(limits.left(at(0), at(90_000))).toBe(0);
+    // Each time is read to its whole second, rounded down, before 1970 as after it.
+    expect(stands(0, 59.999)).toBe('live');
+    expect(stands(0.999, 60)).toBe('touch');
+    const early = (millis: number) => new Date(millis);
+    expect(limits.left(early(-500), early(0))).toBe(86_399);
+    expect(limits.standing(early(-500), early(-500), early(59_000))).toBe('touch');
     expect([holds('live'), holds('touch'), holds('idle'), holds('expired')]).toEqual([
         true,
         true,
@@ -92,10 +98,14 @@ test('a session is touched about once a minute, idle when left, and expired firs
         false,
     ]);
     // Each sum is exact past 2^53, where adding numbers would round 2^53 + 1 down to 2^53.
-    const far = Limits.of().absolute(2);
-    expect(far.left(Number.MAX_SAFE_INTEGER, -1)).toBe(9_007_199_254_740_994);
-    expect(far.standing(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, -1)).toBe('live');
-    expect(Limits.of().absolute(0).standing(0, 0, 0)).toBe('expired');
+    const far = Limits.of().absolute(Number.MAX_SAFE_INTEGER);
+    expect(far.left(at(3), at(0))).toBe(9_007_199_254_740_994);
+    expect(far.standing(at(3), at(3), at(0))).toBe('live');
+    expect(Limits.of().absolute(0).standing(at(0), at(0), at(0))).toBe('expired');
+    // The first and the last instant there is are times as any other.
+    const [first, last] = [early(-377_705_023_201_000), early(253_402_207_200_999)];
+    expect(limits.left(first, last)).toBe(0);
+    expect(limits.standing(last, last, first)).toBe('live');
     expect(limits.idle(0).mostIdle()).toBe(0);
     expect(limits.absolute(0).mostAbsolute()).toBe(0);
     // Each time and each lifetime the caller hands is named where it is refused.
@@ -104,14 +114,24 @@ test('a session is touched about once a minute, idle when left, and expired firs
         [() => limits.absolute(0.5), 'a lifetime is no whole number of seconds'],
         [() => limits.idle(-1), 'an idle time is no shorter than none'],
         [() => limits.absolute(-1), 'a lifetime is no shorter than none'],
-        [() => limits.standing(Number.NaN, 0, 0), 'a sign-in is no whole number of seconds'],
-        [() => limits.standing(0, Number.NaN, 0), 'a last use is no whole number of seconds'],
-        [() => limits.standing(0, 0, Number.NaN), 'the time is no whole number of seconds'],
-        [() => limits.left(Number.NaN, 0), 'a sign-in is no whole number of seconds'],
-        [() => limits.left(0, Number.NaN), 'the time is no whole number of seconds'],
     ] as const) {
         expect(refusing).toThrow(new RangeError(said));
     }
+    for (const none of [Number.NaN, 253_402_207_201_000, -377_705_023_201_001].map(early)) {
+        for (const [refusing, said] of [
+            [() => limits.standing(none, at(0), at(0)), 'a sign-in is no instant'],
+            [() => limits.standing(at(0), none, at(0)), 'a last use is no instant'],
+            [() => limits.standing(at(0), at(0), none), 'the time is no instant'],
+            [() => limits.left(none, at(0)), 'a sign-in is no instant'],
+            [() => limits.left(at(0), none), 'the time is no instant'],
+        ] as const) {
+            expect(refusing).toThrow(new RangeError(said));
+        }
+    }
+    // A count of seconds, which a store may hold, is no date, and never read as one.
+    const counted = 1_800_000_000 as unknown as Date;
+    expect(() => limits.standing(counted, counted, counted)).toThrow(TypeError);
+    expect(() => limits.left(counted, counted)).toThrow(TypeError);
 });
 
 test('the browser says where a request was sent from, and a form token decides the rest', () => {
@@ -217,10 +237,14 @@ test('each kind explains itself as the crate does', () => {
         expect(problem.detail).toBe(says(kind));
         expect(problem.detailSaid?.id, kind).toBe(new SessionError(kind).said.id);
         const group = refused(kind) ? 'refused' : 'unmade';
-        expect(problem.detailSaid?.id).toBe(`session.${group}.${kind}`);
+        // Missing random bytes are said as every package says them.
+        const unrandom = kind === 'unrandom';
+        expect(problem.detailSaid?.id).toBe(
+            unrandom ? 'said.refused.unrandom' : `session.${group}.${kind}`,
+        );
         const ids = [problem.said?.what.id, problem.said?.means.id, problem.said?.todo.id];
         expect(ids, kind).toEqual([
-            `session.explained.${kind}.what`,
+            unrandom ? 'said.explained.unrandom' : `session.explained.${kind}.what`,
             `session.explained.${group}`,
             `session.explained.${kind}.todo`,
         ]);
@@ -233,6 +257,6 @@ test('an error is named, and says its kind and what caused it', () => {
     const caused = new SessionError('unrandom', 'Error: no entropy');
     expect(caused.message).toBe(`${says('unrandom')}: Error: no entropy`);
     expect(JSON.stringify(caused.said)).toBe(
-        '{"id":"session.thrown.unrandom","arguments":{"reason":null}}',
+        '{"id":"said.unrandom.thrown","arguments":{"reason":null}}',
     );
 });

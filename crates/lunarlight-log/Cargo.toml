@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["log", "logging", "json", "redaction", "structured"]
+categories = ["development-tools::debugging"]
 
 [dependencies]
 # The instant a line was written at.
@@ -15,6 +17,8 @@ lunarlight-clock.workspace = true
 # The one way a string is quoted in JSON, which a line for a machine and a
 # field's text for a person are written with.
 lunarlight-json.workspace = true
+# A level and a form, each found by the name a setting writes.
+lunarlight-named.workspace = true
 # The characters that show as nothing, which a line for a person writes as
 # their escapes.
 lunarlight-shown.workspace = true
@@ -24,6 +28,8 @@ lunarlight-shown.workspace = true
 lunarlight-trace.workspace = true
 
 [dev-dependencies]
+# The `traceparent` a line of a trace is tested with, read.
+lunarlight-http.workspace = true
 # The marker a credential that was taken out is written as.
 lunarlight-secret.workspace = true
 # A redactor that takes a credential out as the rules that ship do, so the
@@ -32,3 +38,6 @@ lunarlight-testkit = { workspace = true, features = ["trace"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

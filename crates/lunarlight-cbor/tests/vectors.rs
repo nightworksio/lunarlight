@@ -1,8 +1,8 @@
 //! The shared vectors of `vectors/cbor/`, run through this crate.
 //!
-//! They hold what CBOR in CTAP2's canonical form reads as, and why
+//! They hold what CBOR in deterministic form reads as, and why
 //! anything else is refused: RFC 8949's own examples, each rule of the
-//! canonical form, each bound, and a credential's key and an attestation
+//! deterministic form, each bound, and a credential's key and an attestation
 //! object from the Web Authentication specification's test vectors.
 //!
 //! # The shapes
@@ -22,7 +22,8 @@
 //! `{ "bool": <bool> }` or `{ "null": true }`.
 //!
 //! A refusal is `{ "error": <kind>, "at": <byte> }`, the byte counted from
-//! 0, and `too_long` names none. The kinds are `too_long`, `truncated`,
+//! 0, and `too_long` names none. One of a limit, `too_long`, `depth` and
+//! `items`, has `most` beside it, what the limit was. The kinds are `too_long`, `truncated`,
 //! `reserved`, `indefinite`, `not_minimal`, `tag`, `float`, `simple`,
 //! `utf8`, `depth`, `items`, `unsorted`, `duplicate_key` and `trailing`.
 //! Each item is asked in this order, and the first fault is the answer:
@@ -104,10 +105,16 @@ mod runner {
                 "value": value(document.root()),
                 "length": document.length(),
             } }),
-            Err(error) => match error.position() {
-                Some(at) => json!({ "error": error.kind(), "at": at }),
-                None => json!({ "error": error.kind() }),
-            },
+            Err(error) => {
+                let mut refusal = json!({ "error": error.kind() });
+                if let Some(at) = error.position() {
+                    refusal["at"] = json!(at);
+                }
+                if let Some(most) = error.reason().most() {
+                    refusal["most"] = json!(most);
+                }
+                refusal
+            }
         }
     }
 

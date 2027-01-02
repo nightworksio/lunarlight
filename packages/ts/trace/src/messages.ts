@@ -5,56 +5,6 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
-export function traceparentMalformed(): said.Message {
-    return new said.Message('trace.traceparent.malformed', 'the traceparent is not of the form W3C Trace Context writes');
-}
-
-/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
-export function traceparentForbiddenVersion(): said.Message {
-    return new said.Message('trace.traceparent.forbidden_version', 'the traceparent is of the version ff, which is none');
-}
-
-/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The flags are its last field. */
-export function traceparentTrailing(): said.Message {
-    return new said.Message('trace.traceparent.trailing', 'the traceparent of version 00 has more after its flags');
-}
-
-/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. */
-export function traceparentZeroTraceId(): said.Message {
-    return new said.Message('trace.traceparent.zero_trace_id', 'the traceparent names a trace that is all zero');
-}
-
-/** A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The parent is the part of the trace the request was made in. */
-export function traceparentZeroParentId(): said.Message {
-    return new said.Message('trace.traceparent.zero_parent_id', 'the traceparent names a parent that is all zero');
-}
-
-/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
-export function tracestateMember(): said.Message {
-    return new said.Message('trace.tracestate.member', 'a member of the tracestate has no `=`');
-}
-
-/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
-export function tracestateKey(): said.Message {
-    return new said.Message('trace.tracestate.key', 'a key of the tracestate is not of the form W3C Trace Context writes');
-}
-
-/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
-export function tracestateValue(): said.Message {
-    return new said.Message('trace.tracestate.value', 'a value of the tracestate is not of the form W3C Trace Context writes');
-}
-
-/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
-export function tracestateRepeated(): said.Message {
-    return new said.Message('trace.tracestate.repeated', 'a key of the tracestate is given twice');
-}
-
-/** A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it. */
-export function tracestateTooMany(): said.Message {
-    return new said.Message('trace.tracestate.too_many', 'the tracestate holds more than 32 members');
-}
-
 /** A collector is the service the records of what a program did are sent to. How it did not answer is a word of the program, such as `timed_out`, and what was lost one of the messages under `lost`. */
 export function exportUnanswered(how: string, lost: said.Message): said.Message {
     return new said.Message('trace.export.unanswered', `the collector did not answer (${how}), and ${lost.english}`, [

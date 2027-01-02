@@ -9,8 +9,10 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{MediaReading, Response};
+use lunarlight_aws::protocol::{error_name, throttled};
+use lunarlight_http::{MediaReading, Refusal, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse_object};
+use lunarlight_vendors::{Meaning, google};
 
 use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, Provider, Sent, kept_id};
 use crate::MessageId;
@@ -48,11 +50,15 @@ impl Api {
     ///   (<https://postmarkapp.com/developer/api/overview>, "API error
     ///   codes"), and Microsoft Graph's `ErrorInvalidRecipients`.
     /// - [`Kind::RateLimited`] for `429`, Mailgun's `420`, Amazon SES's
+    ///   throttling errors, `aws`'s
+    ///   [`THROTTLED`](lunarlight_aws::protocol::THROTTLED) such as
     ///   `ThrottlingException`, which it answers with `400`
     ///   (<https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html>),
-    ///   and Gmail's `dailyLimitExceeded`, `rateLimitExceeded` and
-    ///   `userRateLimitExceeded`, which it answers with `403`
+    ///   and Gmail's `rateLimitExceeded` and `userRateLimitExceeded`, which
+    ///   it answers with `403`
     ///   (<https://developers.google.com/workspace/gmail/api/guides/handle-errors>).
+    ///   Gmail's reasons mean what `lunarlight-vendors` says Google's words
+    ///   mean to every client of Google's.
     /// - [`Kind::TooLarge`] for `413`, and Microsoft Graph's
     ///   `ErrorMessageSizeExceeded`.
     /// - [`Kind::AuthFailed`] for `401` and `403`, Postmark's `10` and
@@ -66,7 +72,9 @@ impl Api {
     ///   `concurrent_idempotent_requests`, a request of the same key still
     ///   being carried out.
     /// - [`Kind::Refused`] for any other: a request the provider does not
-    ///   take, and a redirect, which is never followed with a credential.
+    ///   take, a redirect, which is never followed with a credential, and
+    ///   Gmail's `dailyLimitExceeded`, a quota for the day that a wait of
+    ///   moments does not cure, so that it is not sent again all day.
     pub fn read(&self, response: &Response) -> Result<Sent, Error> {
         let provider = self.provider;
         let document = read_within(response, MOST_ANSWER_BYTES);
@@ -145,7 +153,7 @@ impl Api {
     fn refusal(&self, response: &Response, document: Option<&Document<'_>>) -> Error {
         let provider = self.provider;
         let code = coded(provider, document, response);
-        let kind = classified(provider, response.status, code.as_deref());
+        let kind = classified(provider, response, code.as_deref());
         let said = response
             .json_body(MediaReading::Strict)
             .err()
@@ -207,7 +215,8 @@ fn kept_as_id(id: Option<&str>) -> Option<String> {
 
 /// The provider's own code for the refusal `read` answers, where it names
 /// one that is kept: ASCII letters, digits and `_`, at most [`MOST_CODE`]
-/// bytes.
+/// bytes, and Amazon SES's as every client of AWS's JSON protocols keeps
+/// one, by `aws`'s [`error_name`].
 ///
 /// Postmark's is its numeric `ErrorCode`; Resend's its `name`; Microsoft
 /// Graph's its error's `code` (<https://learn.microsoft.com/en-us/graph/errors>);
@@ -222,7 +231,7 @@ fn kept_as_id(id: Option<&str>) -> Option<String> {
 /// sentence.
 fn coded(provider: Provider, read: Option<&Document<'_>>, response: &Response) -> Option<String> {
     if provider == Provider::Ses {
-        return kept(aws_error(read, response)?);
+        return error_name(response);
     }
     let read = read?;
     let named = match provider {
@@ -258,28 +267,9 @@ fn kept(named: String) -> Option<String> {
     word.then_some(named)
 }
 
-/// The name of the error Amazon SES answered with, as AWS's REST JSON
-/// protocol writes it: its header, which stands where its body is no JSON
-/// at all, else its body's.
-fn aws_error(read: Option<&Document<'_>>, response: &Response) -> Option<String> {
-    let header = response
-        .headers
-        .get("x-amzn-errortype")
-        .map(|value| value.expose().to_string());
-    let named = header.or_else(|| {
-        let read = read?;
-        ["__type", "code"]
-            .iter()
-            .find_map(|name| member(read, &[name]))
-            .map(str::to_owned)
-    })?;
-    let named = named.split(':').next().unwrap_or_default();
-    let named = named.rsplit_once('#').map_or(named, |(_, shape)| shape);
-    Some(named.to_owned())
-}
-
-/// The kind of refusal `status` and the provider's `code` name.
-fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
+/// The kind of refusal `response` is, by the provider's `code` where it says
+/// one, or else by its status and headers.
+fn classified(provider: Provider, response: &Response, code: Option<&str>) -> Kind {
     let named = match (provider, code) {
         (Provider::Postmark, Some("406")) | (Provider::Graph, Some("ErrorInvalidRecipients")) => {
             Some(Kind::RejectedRecipient)
@@ -297,25 +287,46 @@ fn classified(provider: Provider, status: u16, code: Option<&str>) -> Kind {
                 | "UnrecognizedClientException",
             ),
         ) => Some(Kind::AuthFailed),
-        (Provider::Ses, Some("ThrottlingException" | "TooManyRequestsException"))
-        | (
-            Provider::Gmail,
-            Some("dailyLimitExceeded" | "rateLimitExceeded" | "userRateLimitExceeded"),
-        ) => Some(Kind::RateLimited),
+        (Provider::Ses, Some(code)) if throttled(code) => Some(Kind::RateLimited),
+        (Provider::Gmail, Some(code)) => google::meaning(code).map(gmail),
         (Provider::Graph, Some("ErrorMessageSizeExceeded")) => Some(Kind::TooLarge),
         (Provider::Resend, Some("concurrent_idempotent_requests")) => Some(Kind::Transient),
-        (Provider::Resend, Some("validation_error")) if status == 403 => Some(Kind::Refused),
+        (Provider::Resend, Some("validation_error")) if response.status == 403 => {
+            Some(Kind::Refused)
+        }
         _ => None,
     };
-    named.unwrap_or(match status {
-        401 | 403 => Kind::AuthFailed,
-        408 => Kind::Transient,
-        413 => Kind::TooLarge,
-        429 => Kind::RateLimited,
-        MAILGUN_LIMITED if provider == Provider::Mailgun => Kind::RateLimited,
-        500.. => Kind::ProviderDown,
-        _ => Kind::Refused,
-    })
+    named.unwrap_or_else(|| by_status(provider, response))
+}
+
+/// The kind the status and headers of `response` alone say, as `http` reads
+/// them: a `403` that asks for a wait is a rate limit, and not a credential
+/// refused. What a request to send makes of the rest is its own: a `408` is
+/// sent again, and any failure of the provider's is that it is down.
+fn by_status(provider: Provider, response: &Response) -> Kind {
+    match response.refusal() {
+        Some(Refusal::RateLimited) => Kind::RateLimited,
+        Some(Refusal::Unauthorized) => Kind::AuthFailed,
+        Some(Refusal::TooLarge) => Kind::TooLarge,
+        _ => match response.status {
+            408 => Kind::Transient,
+            MAILGUN_LIMITED if provider == Provider::Mailgun => Kind::RateLimited,
+            500.. => Kind::ProviderDown,
+            _ => Kind::Refused,
+        },
+    }
+}
+
+/// The kind a refusal of Gmail's is where Google's word for it means
+/// `meaning`. A quota spent is refused, as no wait of moments cures it; a
+/// service overloaded or failed, and whatever else a word means, is down.
+const fn gmail(meaning: Meaning) -> Kind {
+    match meaning {
+        Meaning::Quota => Kind::Refused,
+        Meaning::Unauthorized => Kind::AuthFailed,
+        Meaning::RateLimited => Kind::RateLimited,
+        _ => Kind::ProviderDown,
+    }
 }
 
 /// The wait `response` asks for where a refusal of `kind` is one to send

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-line-that-ends-in-a-backslash-goes-on",
+  "input": {
+    "text": "password=one\\\n  two three\\\n\n  four\nnext=shown\ntoken = \\\n  five\nnext=shown\npassword=six\\\\\nnext=shown\npassword=seven shown\\\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\\\n  [REDACTED]\n\n  [REDACTED]\nnext=shown\ntoken = \\\n  [REDACTED]\nnext=shown\npassword=[REDACTED]\\\\\nnext=shown\npassword=[REDACTED] shown\\\nshown",
+      "report": {
+        "key:password": 5,
+        "key:token": 1
+      }
+    }
+  }
+}

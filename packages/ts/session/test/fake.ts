@@ -3,6 +3,7 @@
 // reads the answers is then tested without a build of the module. Its code is a second load of the
 // package, which no module is handed to, so it never answers through itself. Each request it is
 // handed is kept.
+import { type Holding, type Instant, dateOf } from '@nightworksio/lunarlight-handoff';
 import { vi } from 'vitest';
 
 import { VERSION } from '../src/wasm.ts';
@@ -15,7 +16,7 @@ vi.resetModules();
 /** What the fake was asked, each request as it was handed over. */
 export interface Fake {
     readonly versions: () => string;
-    readonly sessionDraw: (random: Uint8Array) => string;
+    readonly sessionDraw: (random: Uint8Array) => Holding;
     readonly sessionKey: (request: string, secrets: string[]) => string;
     readonly sessionStanding: (request: string) => string;
     readonly sessionCheck: (request: string, secrets: string[]) => string;
@@ -48,8 +49,9 @@ export function fake(version: string = VERSION): Fake {
     return {
         asked,
         versions: () => JSON.stringify({ session: version }),
-        sessionDraw: (random) =>
-            answering(() => {
+        sessionDraw: (random) => {
+            const key = { secrets: [] as string[] };
+            const json = answering(() => {
                 asked.push(random.length);
                 const id = own.SessionId.draw((into) => {
                     if (random.length < into.length) {
@@ -57,8 +59,11 @@ export function fake(version: string = VERSION): Fake {
                     }
                     into.set(random.subarray(0, into.length));
                 });
-                return { id: id.expose(), key: id.key().toString() };
-            }),
+                key.secrets.push(id.expose());
+                return { id: { secret: 0 }, key: id.key().toString() };
+            });
+            return { json, secrets: key.secrets };
+        },
         sessionKey: (request, secrets) =>
             answering(() => {
                 const { presented, written } = kept(request) as {
@@ -74,16 +79,16 @@ export function fake(version: string = VERSION): Fake {
         sessionStanding: (request) =>
             answering(() => {
                 const { created, seen, now, idle, absolute } = kept(request) as {
-                    created: number;
-                    seen: number;
-                    now: number;
+                    created: Instant;
+                    seen: Instant;
+                    now: Instant;
                     idle: number;
                     absolute: number;
                 };
                 const limits = own.Limits.of().idle(idle).absolute(absolute);
                 return {
-                    standing: limits.standing(created, seen, now),
-                    left: limits.left(created, now),
+                    standing: limits.standing(dateOf(created), dateOf(seen), dateOf(now)),
+                    left: limits.left(dateOf(created), dateOf(now)),
                 };
             }),
         sessionCheck: (request, secrets) =>

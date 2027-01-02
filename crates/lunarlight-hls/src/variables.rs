@@ -53,12 +53,19 @@ impl Variables {
     /// them with this.
     #[must_use]
     pub fn with(mut self, name: &str, value: &str) -> Option<Self> {
+        self.define(name, value).then_some(self)
+    }
+
+    /// Adds `name`, holding `value`, and says whether it did: as
+    /// [`with`](Self::with), with these variables as they were where it is
+    /// not taken.
+    pub(crate) fn define(&mut self, name: &str, value: &str) -> bool {
         if !is_name(name) || !quotable(value) || self.places.contains_key(name) {
-            return None;
+            return false;
         }
         self.places.insert(name.to_owned(), self.defined.len());
         self.defined.push((name.to_owned(), value.to_owned()));
-        Some(self)
+        true
     }
 
     /// The value of `name`, if it is defined.

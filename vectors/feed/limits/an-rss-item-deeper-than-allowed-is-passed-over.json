@@ -1,0 +1,32 @@
+{
+  "component": "feed",
+  "case": "limits/an-rss-item-deeper-than-allowed-is-passed-over",
+  "input": {
+    "text": "<rss><channel><item><guid>a</guid><x><y><z/></y></x></item><item><guid>b</guid></item></channel></rss>",
+    "limits": {
+      "bytes": 4096,
+      "depth": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": null,
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "b",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ],
+      "unreadable": 1
+    }
+  }
+}

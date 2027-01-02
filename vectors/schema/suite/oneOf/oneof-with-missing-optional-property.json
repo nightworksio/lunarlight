@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/oneOf/oneof-with-missing-optional-property",
+  "input": {
+    "description": "oneOf with missing optional property",
+    "schema": "{\"oneOf\": [{\"properties\": {\"bar\": {}, \"baz\": {}}, \"required\": [\"bar\"]}, {\"properties\": {\"foo\": {}}, \"required\": [\"foo\"]}]}",
+    "tests": [
+      {
+        "description": "first oneOf valid",
+        "data": "{\"bar\": 8}"
+      },
+      {
+        "description": "second oneOf valid",
+        "data": "{\"foo\": \"foo\"}"
+      },
+      {
+        "description": "both oneOf valid",
+        "data": "{\"foo\": \"foo\", \"bar\": 8}"
+      },
+      {
+        "description": "neither oneOf valid",
+        "data": "{\"baz\": \"quux\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      false
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 //! When a query is asked, and which moments each part of it looks at.
 
-use lunarlight_exposition::number::{double, whole};
+use lunarlight_number::{double, whole};
 
 use crate::ast::{Expr, Extended, Length, Moment, Node, Pin, Select, Subquery};
 use crate::error::Kind;
@@ -140,7 +140,7 @@ impl Frame {
             Some(offset) => self.length(offset, true, at)?,
             None => 0,
         };
-        let pinned = moment.pin.map(|pin| match pin {
+        let pinned = moment.pinned.map(|pin| match pin {
             Pin::At(at) => at,
             Pin::Start => self.start,
             Pin::End => self.end,

@@ -24,7 +24,7 @@ import {
     CONCLUSIONS,
     type CheckOutput,
     type CheckRunEdit,
-    GITLAB_MOST_STATUS_TEXT,
+    MOST_GITLAB_STATUS_TEXT,
     MOST_ANNOTATIONS,
     MOST_ANNOTATION_DETAILS,
     MOST_ANNOTATION_MESSAGE,
@@ -90,7 +90,7 @@ function refusal(flow: Flow<unknown>, answers: readonly HttpResponse[]): unknown
     if (!(failed instanceof ForgeError)) {
         throw new Error('it was not refused');
     }
-    return [failed.kind, failed.status, failed.said];
+    return [failed.kind, failed.status, failed.answered];
 }
 
 describe('a status set on a commit', () => {
@@ -121,7 +121,7 @@ describe('a status set on a commit', () => {
             undefined,
             'canceled',
         ]);
-        expect(GITLAB_MOST_STATUS_TEXT).toBe(255);
+        expect(MOST_GITLAB_STATUS_TEXT).toBe(255);
         expect(mostStatusText('gitlab')).toBe(255);
         expect(mostStatusText('github')).toBe(MOST_NAME);
         expect(mostStatusText('forgejo')).toBe(MOST_NAME);
@@ -639,8 +639,13 @@ describe('a check run changed', () => {
         expect(refused.name).toBe('AnnotateError');
         expect(refused.cause).toBeInstanceOf(ForgeError);
         const cause = refused.cause as ForgeError;
-        expect([cause.kind, cause.status, cause.said]).toEqual(['forbidden', 403, 'no']);
+        expect([cause.kind, cause.status, cause.answered]).toEqual(['forbidden', 403, 'no']);
         expect(refused.message).toBe(`${cause.message}, after 50 annotations were sent`);
+        // The refusal's own message is within this one, and the forge's words in neither.
+        const { given } = refused.said;
+        expect(refused.said.id).toBe('forge.annotated.refused');
+        expect(JSON.stringify(refused.said)).toContain(JSON.stringify(cause.said));
+        expect(given).toHaveLength(2);
         // What a caller's own client threw is no refusal of the forge's.
         const hung = new Error('hung up');
         const unanswered = new AnnotateError(hung, 2);
@@ -650,6 +655,7 @@ describe('a check run changed', () => {
             hung,
         ]);
         expect(unanswered.message).toBe('nothing answered, after 2 annotations were sent');
+        expect(JSON.stringify(unanswered.said)).toContain('"forge.reason.unanswered"');
     });
 
     test('begins again where it is started again, and runs through a client', async () => {

@@ -27,6 +27,10 @@ const ENTRY: &str = "entry";
 /// names no host. A process has one and lends it to every reader, since the
 /// readers of one process wait for each other through it.
 ///
+/// One that several requests of a Cloudflare Worker share is waited for inside
+/// `apart` of `lunarlight-apart`: the runtime ends a request that waits for
+/// another alone, and never drops what one it cut still held.
+///
 /// Every method that answers a value says how it came by it, and none fails
 /// for the store's sake, as the [crate](crate) says.
 pub struct Cache<K, C, T, R> {
@@ -243,7 +247,7 @@ impl<K: Kv, C: Clock, T: Timer, R: Random> Cache<K, C, T, R> {
 
     /// The store's key for the entry of `key`.
     fn at<V>(&self, key: &Key<V>) -> Vec<String> {
-        key.parts(&self.prefix, ENTRY)
+        key.within(&self.kv, &self.prefix, ENTRY)
     }
 
     /// What the store holds at `at`. An entry that is none, or whose value

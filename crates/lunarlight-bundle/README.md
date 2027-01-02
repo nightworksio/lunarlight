@@ -1,7 +1,7 @@
 # lunarlight-bundle
 
-A crate for the browser made into the files that are served, as one
-command, `lunarlight-bundle`.
+Tools, host: a crate for the browser made into the files that are served,
+as one command, `lunarlight-bundle`.
 
 What stands between `cargo build` and a page that runs is the same for
 every app: the module bound and shrunk, each file named by what it holds
@@ -102,6 +102,11 @@ to the SHA-256 its pin names before `tar` unpacks it, and kept below
 `--tools`, which is `lunarlight-bundle` in cargo's home where nothing is
 said.
 
+One on the PATH is the user's own, and is taken on what it says its
+version is: the pin's digest holds only for a download. A build that has
+to be held to the pins, such as a release's, says `--only-downloaded`, and
+takes each tool only as downloaded and kept.
+
 The pins are the command's own, and `--pins` names others, as JSON of the
 same form as `src/pins.json` in this crate. `wasm-bindgen` writes glue for
 the library of its own version alone, so the crate's lock file and the pin
@@ -112,6 +117,10 @@ name one.
 `0` where the files were written, and `1` where a step failed: the command
 names the step, what went wrong and what to do about it. A module larger
 than `--budget`, as its smallest form is downloaded, is such a failure.
+
+With the `problem` feature, which is off by default, the `Failed` a program
+that builds through this crate is handed explains itself as a
+`lunarlight_problem::Problem`.
 
 ## Lunarlight
 

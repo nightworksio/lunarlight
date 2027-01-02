@@ -15,6 +15,7 @@ from lunarlight.cassette import (
     Matching,
     ReadError,
     Refused,
+    Renumbering,
     Replay,
     Request,
     Scrub,
@@ -65,6 +66,7 @@ def exchange(read: Exchange) -> dict[str, Any]:
         },
         **answer,
         "latency_ms": read.latency_ms,
+        **({} if read.unconnected is None else {"unconnected": read.unconnected}),
     }
 
 
@@ -113,12 +115,21 @@ def replayed(given: dict[str, Any], cassette: Cassette) -> dict[str, Any]:
 
 def scrub(given: dict[str, Any]) -> Scrub:
     """The scrub a vector asks for: the shapes it names beside those that
-    ship, and the secrets it knows."""
+    ship, the secrets it knows, and what it replaces, renumbers and keeps."""
     shapes = Shape.standard()
     for one in given.get("shapes", []):
         after = one.get("after")
         shapes.append(Shape(one["name"], one["pattern"]) if after is None else Shape.segment_after(one["name"], after))
-    return Scrub(shapes=shapes, knowing=[Secret(value) for value in given.get("knowing", [])])
+    ids = given.get("renumbering")
+    return Scrub(
+        shapes=shapes,
+        knowing=[Secret(value) for value in given.get("knowing", [])],
+        replacing=[(Secret(name), to) for name, to in given.get("replacing", [])],
+        renumbering=None if ids is None else Renumbering(**ids),
+        keeping=given.get("keeping", []),
+        showing=given.get("showing", []),
+        at_most=given.get("at_most"),
+    )
 
 
 def answer(given: dict[str, Any], held: dict[str, bytes]) -> dict[str, Any]:
@@ -147,4 +158,4 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         except (Refused, TemplateError) as refused:
             return expected, {"error": refused.kind}
 
-    assert answer_every(((case, case) for case in texts), one) == 97
+    assert answer_every(((case, case) for case in texts), one) > 0

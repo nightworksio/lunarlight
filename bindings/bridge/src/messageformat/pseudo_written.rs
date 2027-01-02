@@ -54,7 +54,6 @@ impl PseudoAsked {
 /// error of a message that cannot be read under `errors` in its detail.
 fn pseudo_refused(refused: &PseudoError) -> Failure {
     Failure::new(refused.kind(), refused)
-        .explained_by(refused)
         .said_by(refused)
         .with("errors", errors(refused.errors()))
 }

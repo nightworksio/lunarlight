@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-tag-was-redacted-before-the-header-of-a-block",
+  "input": {
+    "text": "api_key: ![REDACTED] |\n  hunter2\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key: ![REDACTED] |\n  [REDACTED]\nnext",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

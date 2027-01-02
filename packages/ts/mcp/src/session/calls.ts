@@ -1,7 +1,7 @@
 // The requests that ask the application: what each must hold before it is asked, and how what it
 // answers is written.
 
-import { byteLength, longerThan } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan, thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Node,
     NewValue,
@@ -10,7 +10,12 @@ import {
     type RpcRequest,
     parseUnique,
 } from '@nightworksio/lunarlight-json';
-import type { Every, Failure, Schema, SchemaError } from '@nightworksio/lunarlight-schema';
+import {
+    type Every,
+    type Failure,
+    type Schema,
+    SchemaError,
+} from '@nightworksio/lunarlight-schema';
 
 import {
     Content,
@@ -194,7 +199,7 @@ function toolResult(server: Server, revision: Revision, name: string, given: Too
             off = promised.schema.check(object);
         } catch (error) {
             // A check throws nothing but why it was not finished.
-            throw new McpError('off_schema', (error as SchemaError).kind);
+            throw new McpError('off_schema', thrownAs(error, SchemaError).kind);
         }
         if (off !== undefined) {
             throw new McpError('off_schema', off.keyword);

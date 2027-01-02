@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-unicode/a-joiner",
+  "input": {
+    "name": "\u0dc1\u0dca\u200d\u0dbb\u0dd3.com",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "ok": "\u0dc1\u0dca\u200d\u0dbb\u0dd3.com"
+  }
+}

@@ -10,6 +10,9 @@ final class Jwt {
     /** The fewest characters a token's header is written in. */
     private static final int SHORTEST_HEADER = 14;
 
+    /** The most words, each closed by {@code _} or {@code -}, a token may be glued behind. */
+    private static final int MOST_GLUED = 3;
+
     private static final int NONE = -1;
 
     final int start;
@@ -20,15 +23,23 @@ final class Jwt {
         this.end = end;
     }
 
-    /** The first in {@code text} from {@code from} on, or none. */
+    /**
+     * The first in {@code text} from {@code from} on, or none. Where a start that may begin one is
+     * no token, no later start in its run is either, as each reads to where the run ends: the run
+     * is passed over, and read once.
+     */
     static @Nullable Jwt in(String text, int from) {
         int at = text.indexOf(OPENING, from);
         while (at >= 0) {
-            int end = begins(text, at) ? token(text, at) : NONE;
+            if (!begins(text, at)) {
+                at = text.indexOf(OPENING, at + OPENING.length());
+                continue;
+            }
+            int end = token(text, at);
             if (end != NONE) {
                 return new Jwt(at, end);
             }
-            at = text.indexOf(OPENING, at + 1);
+            at = text.indexOf(OPENING, run(text, at));
         }
         return null;
     }
@@ -58,14 +69,17 @@ final class Jwt {
 
     /**
      * Whether a token may begin at {@code at}: at the start, after a character base64url does not
-     * write, or after an escape, {@code \n} or a percent-encoded byte, whose last characters are
-     * its own.
+     * write, after an escape, {@code \n}, JSON's of a character by its code or a percent-encoded
+     * byte, whose last characters are its own, or behind a name glued to it.
      */
     private static boolean begins(String text, int at) {
         if (at == 0 || !isBase64Url(text.charAt(at - 1))) {
             return true;
         }
         char before = text.charAt(at - 1);
+        if (before == '_' || before == '-') {
+            return glued(text, at);
+        }
         boolean escaped =
                 "nrt".indexOf(before) >= 0 && at >= 2 && text.charAt(at - 2) == '\\';
         boolean encoded =
@@ -73,7 +87,31 @@ final class Jwt {
                         && text.charAt(at - 3) == '%'
                         && isHex(text.charAt(at - 2))
                         && isHex(before);
-        return escaped || encoded;
+        boolean jsonEscaped =
+                at >= 6
+                        && text.startsWith("\\u", at - 6)
+                        && isHex(text.charAt(at - 4))
+                        && isHex(text.charAt(at - 3))
+                        && isHex(text.charAt(at - 2))
+                        && isHex(before);
+        return escaped || encoded || jsonEscaped;
+    }
+
+    /**
+     * Whether what is glued in front of a token at {@code at}, back to where its run of base64url
+     * begins, is no more than {@link #MOST_GLUED} words, each closed by {@code _} or {@code -}. It
+     * looks no further back than the word past them.
+     */
+    private static boolean glued(String text, int at) {
+        int joints = 0;
+        int back = at;
+        while (--back >= 0 && isBase64Url(text.charAt(back))) {
+            char one = text.charAt(back);
+            if ((one == '_' || one == '-') && ++joints > MOST_GLUED) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Where the token that starts at {@code start} ends, or {@link #NONE} where none does. */

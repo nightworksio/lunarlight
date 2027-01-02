@@ -1,7 +1,7 @@
 // GitLab's vulnerabilities, of a project or of every project of a group, which GitLab lists through
 // its GraphQL API alone, a page at a time by the cursor each page ends at.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
@@ -114,7 +114,6 @@ function placeOf(found: Members): readonly [string | undefined, string | undefin
  * The alert GitLab's webhook describes in `node`, each time it names read by `time`, and its id at
  * the end of its page's URL, where alone the webhook says it.
  *
- * @internal
  * @throws {ForgeError} `malformed` where it is none, or its URL ends with no id
  */
 export function vulnerabilityHooked(node: Node, time: (written: string) => Moment): Alert {
@@ -310,8 +309,6 @@ export function vulnerabilities(
  * What GitLab's GraphQL API is asked of the vulnerabilities `tool` raised, or any tool where it
  * names none, in every project of the GitLab group `group`, however deep, each with the project it
  * is in, and how each page is read: the graph `Listing.graphed` lists them by.
- *
- * @internal
  */
 export function groupVulnerabilityGraph(
     group: Owner,

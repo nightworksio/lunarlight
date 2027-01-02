@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import json
 import re
+from base64 import b32encode, urlsafe_b64encode
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
-from enum import Enum
 from types import FunctionType, ModuleType
 from typing import Any
 
@@ -26,37 +27,46 @@ from lunarlight.cassette import Recorder, Replay, Request, Response, Scrub
 from lunarlight.cloudevents import Event
 from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
+from lunarlight.hls import every, rewrite, rewrite_every
+from lunarlight.hls import read as read_playlist
 from lunarlight.locale import Range, Tag
 from lunarlight.messageformat import Number, PluralForms
+from lunarlight.openid import Rules, check, screen
 from lunarlight.problem import Came, Declared, Problem, Remedy, Step, document, folded
 from lunarlight.redact import Gate, Learned, Redactor, Shape, spellings, spellings_in_either_case
-from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
+from lunarlight.schedule import Zone
+from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretHeader, SecretText, without_secrets
+from lunarlight.session import check as check_sent
+from lunarlight.session import draw
+from lunarlight.session import key as session_key
 from lunarlight.statement import Options
+from lunarlight.token import Codes, Totp, hash_hex_holds, hash_holds, hash_of, mint, random_token, read
+from lunarlight.token import Key as Signing
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
-from lunarlight.webhook import (
-    IdTokenRules,
-    Key,
-    PrivateKey,
-    Refused,
-    check_id_token,
-    screen_id_token,
-    sign,
-    verify,
-)
-from lunarlight_testing import held_in_frames
+from lunarlight.webauthn import RelyingParty
+from lunarlight.webhook import Key, PrivateKey, sign, verify
+from lunarlight_native import Refusal
+from lunarlight_testing import held_in_frames, unmade
 
 PACKAGES = (
     "cassette",
     "cloudevents",
     "doctor",
     "egress",
+    "hls",
+    "http",
     "locale",
     "messageformat",
+    "openid",
     "problem",
     "redact",
+    "schedule",
     "secret",
+    "session",
     "statement",
+    "token",
     "trace",
+    "webauthn",
     "webhook",
 )
 
@@ -65,7 +75,7 @@ HELD = Secret.named("API_TOKEN", VALUE)
 TEXT = SecretText(["Bearer ", HELD])
 AT = datetime(2026, 12, 27, 13, tzinfo=UTC)
 COLLECTOR = "https://collector.example/v1/traces"
-RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
+RULES = Rules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
 PROBLEM = Problem(
     declared=Declared("ACME_E0001", 409, "It has shipped", "Return it.", "https://acme.example/errors"),
     what=VALUE,
@@ -77,6 +87,13 @@ PROBLEM = Problem(
     steps=[Step(VALUE, Came.FAILED, VALUE)],
     members=[("held", f'"{VALUE}"')],
 )
+PLAYLIST = b"#EXTM3U\n#EXTINF:6,\nseg.ts\n"
+SIGNED = SecretText(["https://media.example/", HELD, "/main.m3u8"])
+"""An address whose secret is in its path, which every address of the
+playlist it was fetched from is resolved with."""
+JWK = Secret(json.dumps({"kty": "oct", "k": urlsafe_b64encode(VALUE.encode()).decode().rstrip("=")}))
+SIGNING = Signing("2026", JWK)
+TOTP = b32encode(b"1234567890" * 2).decode()
 ENDPOINT = Endpoint.json(Secret(f"{COLLECTOR}?token={VALUE}")).header("authorization", HELD)
 
 
@@ -102,7 +119,7 @@ def recorded() -> None:
 
 
 def refused(call: Callable[[], object]) -> None:
-    with pytest.raises(Refused):
+    with pytest.raises(Refusal):
         call()
 
 
@@ -118,7 +135,7 @@ def learned() -> Learned:
 
 
 def traced() -> Export:
-    tracer = Tracer("notes", ENDPOINT, Redactor(known=[HELD]), clock=lambda: 1000.0)
+    tracer = Tracer("notes", ENDPOINT, Redactor(known=[HELD]), clock=lambda: AT)
     span = tracer.begin("work")
     assert span is not None
     span.end()
@@ -136,7 +153,7 @@ def lent() -> None:
 
 
 def flushed() -> None:
-    meter = Meter("notes", Redactor(), "delta", clock=lambda: 1000.0)
+    meter = Meter("notes", Redactor(), "delta", clock=lambda: AT)
     meter.counter("asked").add(1)
     meter.take(ENDPOINT)
     meter.flush(ENDPOINT, lambda export: Sent(200, body=b"{}"))
@@ -155,6 +172,10 @@ CALLS: dict[str, Callable[[], object]] = {
     "egress.Egress.dialing": lambda: Egress().dialing("api.out-there", 443, looked_up, tls=True, writes=[HELD]),
     "egress.Egress.opening": lambda: Egress().opening("wss://api.out-there/", looked_up, headers=[("a", TEXT)]),
     "egress.Opened.__init__": lambda: Opened(TEXT, None),
+    "hls.every": lambda: every(PLAYLIST, address=SIGNED),
+    "hls.read": lambda: read_playlist(PLAYLIST, address=SIGNED),
+    "hls.rewrite": lambda: rewrite(PLAYLIST, [SIGNED], address=SIGNED),
+    "hls.rewrite_every": lambda: rewrite_every(PLAYLIST, [SIGNED], address=SIGNED),
     "redact.Redactor.__init__": lambda: Redactor(known=[HELD], handed=[HELD], marker_key=HELD),
     "redact.Gate.__init__": lambda: Gate([HELD]),
     "redact.Learned.__init__": lambda: Learned(8, known=[HELD], marker_key=HELD),
@@ -165,6 +186,9 @@ CALLS: dict[str, Callable[[], object]] = {
     "redact.Learned.gate": lambda: learned().gate(),
     "redact.spellings": lambda: spellings(HELD),
     "redact.spellings_in_either_case": lambda: spellings_in_either_case(HELD),
+    "openid.Rules.__init__": lambda: Rules(issuers=[], audiences=[], access_token=HELD, code=HELD),
+    "openid.check": lambda: refused(lambda: check(HELD, jwks={"keys": []}, rules=RULES, clock=lambda: AT)),
+    "openid.screen": lambda: refused(lambda: screen(HELD, rules=RULES, clock=lambda: AT)),
     "problem.Problem.__init__": lambda: replace(PROBLEM, cause=PROBLEM),
     "problem.document": lambda: document(replace(PROBLEM, cause=PROBLEM)),
     "problem.folded": lambda: folded([PROBLEM, PROBLEM]),
@@ -179,6 +203,7 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.Secret.derived": lambda: HELD.derived(VALUE),
     "secret.Secret.expired_at": lambda: HELD.with_expires(AT).expired_at(AT),
     "secret.Secret.expose": lambda: HELD.expose(),
+    "secret.Secret.expose_bytes": lambda: HELD.expose_bytes(),
     "secret.Secret.matches": lambda: HELD.matches("another"),
     "secret.Secret.misdirected": lambda: HELD.only_to(["api.example"]).misdirected("evil.example", True),
     "secret.Secret.named": lambda: Secret.named("API_TOKEN", VALUE),
@@ -188,6 +213,11 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.Secret.same_as": lambda: HELD.same_as(HELD),
     "secret.Secret.stand_in": lambda: Secret.stand_in("API_TOKEN"),
     "secret.Secret.with_expires": lambda: HELD.with_expires(AT),
+    "secret.Secret.with_name": lambda: HELD.with_name("OTHER_TOKEN"),
+    "secret.SecretHeader.__init__": lambda: SecretHeader("authorization", TEXT),
+    "secret.SecretHeader.redacted": lambda: SecretHeader("x-note", TEXT).redacted(),
+    "secret.SecretHeader.shown": lambda: SecretHeader.shown([SecretHeader("link", TEXT), SecretHeader("cookie", HELD)]),
+    "secret.SecretHeader.withholds": lambda: SecretHeader.withholds("authorization"),
     "secret.SecretText.__init__": lambda: SecretText([HELD]),
     "secret.SecretText.and_": lambda: TEXT.and_("!"),
     "secret.SecretText.and_secret": lambda: TEXT.and_secret(HELD),
@@ -204,6 +234,17 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.SecretText.whole": lambda: TEXT.whole(),
     "secret.SecretText.without_credentials": lambda: TEXT.without_credentials(),
     "secret.without_secrets": lambda: without_secrets("a line", [HELD, Secret(VALUE)], Secret.redacted),
+    "session.check": lambda: check_sent(["https://notes.example"], "POST", None, None, (HELD, HELD)),
+    "session.key": lambda: session_key(HELD),
+    "token.Codes.__init__": lambda: Codes(HELD, 8),
+    "token.Codes.holds": lambda: refused(lambda: Codes(JWK).holds("none", "sign-in", "ada", HELD)),
+    "token.Codes.kept": lambda: refused(lambda: Codes(JWK).kept("sign-in", "ada", HELD)),
+    "token.Totp.__init__": lambda: refused(lambda: Totp(HELD, None)),
+    "token.hash_hex_holds": lambda: refused(lambda: hash_hex_holds(HELD, "none")),
+    "token.hash_holds": lambda: refused(lambda: hash_holds(HELD, "none")),
+    "token.hash_of": lambda: hash_of(HELD),
+    "token.mint": lambda: refused(lambda: mint(SIGNING, "invite", 0, AT, bytes(16))),
+    "token.read": lambda: refused(lambda: read(HELD, [SIGNING], "invite", AT)),
     "trace.Endpoint.__init__": lambda: Endpoint("json", Secret(f"{COLLECTOR}/{VALUE}"), None, [("a", HELD)]),
     "trace.Endpoint.grpc": lambda: Endpoint.grpc(Secret(f"https://collector.example/{VALUE}"), "traces"),
     "trace.Endpoint.header": lambda: ENDPOINT.header("x-key", HELD),
@@ -214,22 +255,17 @@ CALLS: dict[str, Callable[[], object]] = {
     "trace.Meter.take": flushed,
     "trace.Tracer.__init__": traced,
     "trace.Tracer.take": traced,
-    "webhook.IdTokenRules.__init__": lambda: IdTokenRules(issuers=[], audiences=[], access_token=HELD, code=HELD),
     "webhook.Key.__init__": lambda: Key(HELD, "2026"),
     "webhook.PrivateKey.__init__": lambda: PrivateKey(HELD, "2026"),
-    "webhook.check_id_token": lambda: refused(
-        lambda: check_id_token(HELD, jwks={"keys": []}, rules=RULES, clock=lambda: AT)
-    ),
-    "webhook.screen_id_token": lambda: refused(lambda: screen_id_token(HELD, rules=RULES, clock=lambda: AT)),
     "webhook.sign": delivered,
     "webhook.verify": delivered,
 }
 
-SECRETS = {"HoldsSecret", "Secret", "SecretText"}
+SECRETS = {"HoldsSecret", "Secret", "SecretHeader", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
 TAKES = re.compile(
-    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Problem|Request|Scrub|Secret|SecretText)\b"
+    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|Key|PrivateKey|Problem|Request|Rules|Scrub|Secret|SecretText)\b"
 )
 """What a parameter is said to be that is a secret, is made of one or holds the
 texts one may be in."""
@@ -272,6 +308,29 @@ def test_no_frame_of_a_package_holds_what_a_secret_does(name: str) -> None:
     assert held_in_frames(CALLS[name], VALUE) == set()
 
 
+def totp() -> Totp:
+    return Totp(Secret(TOTP), None)
+
+
+DRAWN: dict[str, Callable[[], Secret]] = {
+    "session.draw": lambda: draw(bytes(range(32))).id,
+    "token.Codes.mint": lambda: Codes(JWK, 8).mint("sign-in", "ada", bytes(range(64))).code,
+    "token.Totp.base32": lambda: totp().base32(),
+    "token.Totp.code": lambda: totp().digits(8).code(1),
+    "token.Totp.uri": lambda: totp().uri("Notes", "ada"),
+    "token.mint": lambda: mint(SIGNING, "invite", 60, AT, bytes(range(16))).token,
+    "token.random_token": lambda: random_token(bytes(range(32))).token,
+}
+"""Every public call that answers a secret the engine or the package makes,
+by that secret, the same each time from the same bytes and instant."""
+
+
+@pytest.mark.parametrize("name", DRAWN)
+def test_no_frame_of_a_package_holds_what_a_secret_it_makes_does(name: str) -> None:
+    made = DRAWN[name]().expose()
+    assert held_in_frames(DRAWN[name], made) == set()
+
+
 def test_a_frame_that_holds_a_value_is_seen() -> None:
     seen = held_in_frames(lambda: Secret.of(VALUE), VALUE, frozenset())
     assert "lunarlight.secret._secret.Secret.of: value" in seen
@@ -285,8 +344,12 @@ MADE: dict[str, Callable[[], object]] = {
     "messageformat.Number": lambda: Number(1),
     "messageformat.PluralForms": lambda: PluralForms.parse("nplurals=2; plural=n != 1;"),
     "redact.Shape": lambda: Shape("ticket", "T-[0-9]+"),
+    "schedule.Zone": lambda: Zone.named("Europe/Amsterdam"),
     "secret.Bound": lambda: Bound(["api.example"]),
     "statement.Options": lambda: Options(year=2026),
+    "webauthn.RelyingParty": lambda: RelyingParty(
+        '{"id":"example.org","name":"Example","origins":["https://example.org"]}'
+    ),
 }
 """What is made of no secret and shows itself."""
 
@@ -302,20 +365,7 @@ def test_what_a_refused_call_was_making_says_that_it_is_not_made() -> None:
     assert repr(Secret.__new__(Secret)) == "Secret(not made)"
 
 
-def shows_itself(made: type) -> bool:
-    """Whether ``made`` writes a ``repr`` of its own: not one a dataclass or a
-    named tuple is given, nor an enum's, whose members are whole."""
-    if "__repr__" not in vars(made) or issubclass(made, tuple | Enum):
-        return False
-    written: Any = inspect.unwrap(vars(made)["__repr__"])
-    # What a dataclass is given is compiled from a text, of no file.
-    return bool(written.__code__.co_filename != "<string>")
-
-
 @pytest.mark.parametrize("name", PACKAGES)
 def test_no_class_raises_where_it_is_shown_before_it_is_made(name: str) -> None:
-    package = importlib.import_module(f"lunarlight.{name}")
-    for one in package.__all__:
-        found = getattr(package, one)
-        if inspect.isclass(found) and shows_itself(found):
-            assert repr(found.__new__(found)) == f"{one}(not made)"
+    for one, shown in unmade(importlib.import_module(f"lunarlight.{name}")).items():
+        assert shown == f"{one}(not made)"

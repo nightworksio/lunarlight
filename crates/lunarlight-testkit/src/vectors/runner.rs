@@ -19,6 +19,7 @@ use super::{Failures, answer_each, read};
 /// read as the runner's own types, and as JSON where it names none.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Vector<I = Json, E = Json> {
     /// The directory under `vectors/` it is in.
     pub component: String,
@@ -59,6 +60,7 @@ pub struct Vector<I = Json, E = Json> {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Bounds {
     /// The most bytes read.
     pub bytes: usize,

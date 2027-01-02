@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/limit-exceeded",
+  "input": {
+    "provider": "ses",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"__type\": \"com.amazonaws.sesv2#LimitExceededException\", \"message\": \"Too many requests.\"}"
+  },
+  "expect": {
+    "code": "LimitExceededException",
+    "error": "rate_limited",
+    "status": 400
+  }
+}

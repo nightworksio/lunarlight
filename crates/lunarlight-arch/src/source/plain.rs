@@ -61,21 +61,23 @@ pub(super) fn credentials(name: &str) -> Vec<bool> {
 }
 
 /// Whether a field or a variant named `name`, which names a credential,
-/// holds no credential, as the type `kept` it holds says with its name.
+/// holds no credential, as the type `kept` it holds says with its name. A
+/// `Type` is what a schema says of a value, and holds none.
 pub(super) fn holds_none(name: &str, kept: &[TokenTree]) -> bool {
     match plain(kept).as_deref() {
-        Some("bool") => true,
+        Some("bool" | "Type") => true,
         Some(number) => NUMBERS.contains(&number) && credentials(name).iter().all(|counts| *counts),
         None => false,
     }
 }
 
-/// The type `kept` is, where it is one word alone or in an `Option`.
+/// The type `kept` is, where it is one word alone, in an `Option` or in a
+/// `Box`.
 fn plain(kept: &[TokenTree]) -> Option<String> {
     let inner = match kept {
         [one] => one,
         [option, open, one, close]
-            if is_ident(Some(option), "Option")
+            if (is_ident(Some(option), "Option") || is_ident(Some(option), "Box"))
                 && is_punct(Some(open), '<')
                 && is_punct(Some(close), '>') =>
         {

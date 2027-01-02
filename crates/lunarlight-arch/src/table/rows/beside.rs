@@ -21,6 +21,8 @@ pub(super) const BESIDE: &[Component] = &[
         unsafe_allowed: true,
         bans: Bans::Lifts(&["std::process::Command"]),
         readme: Readme::ByHand,
+        // The debug-only functions PHP's tests call to see a panic caught.
+        stops_in: &["src/fault/entries.rs"],
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },
     // The engines as one surface of JSON and bytes, which a binding to any
@@ -41,11 +43,13 @@ pub(super) const BESIDE: &[Component] = &[
     // The engines as a Python extension: glue to Python through PyO3 over
     // the bridge, which maturin builds into a wheel for each platform. A
     // workspace of its own, `bindings/python`, without `unsafe`: PyO3's
-    // macros write what they need. Its README is its crate doc.
-    at(
-        1,
-        Row::new("lunarlight-python", Layer::Bindings, Role::Host),
-    ),
+    // macros write what they need. Its README is its crate doc, and its
+    // suite is Python's, which a test of its own starts a Python for.
+    Component {
+        rank: 1,
+        bans: Bans::Lifts(&["std::process::Command"]),
+        ..Row::new("lunarlight-python", Layer::Bindings, Role::Host)
+    },
     // The engines as one WebAssembly module: glue between a JavaScript host
     // and the bridge, built and run there by its own step. Its README is
     // written by hand, as the PHP extension's is.
@@ -57,6 +61,15 @@ pub(super) const BESIDE: &[Component] = &[
     // The engines as a WebAssembly component: glue between a WIT world and
     // the bridge, for wasm32-wasip2 alone. Its README is its crate doc.
     at(1, Row::new("lunarlight-wit", Layer::Bindings, Role::Host)),
+    // That component, built: the export of the world `lunarlight-wit`
+    // implements, a crate a rank above it. The third crate that may hold
+    // `unsafe` (SPEC 2.1, principle 6), in the code that exports the world
+    // and nowhere else. Its README is its crate doc.
+    Component {
+        rank: 2,
+        unsafe_allowed: true,
+        ..Row::new("lunarlight-wit-component", Layer::Bindings, Role::Host)
+    },
     // Every component in one dependency, each behind a feature of its short
     // name. It holds no code, and its README is its crate doc. It reaches
     // the runtimes its adapters do, so it is no core crate: its layer
@@ -99,8 +112,9 @@ pub(super) const BESIDE: &[Component] = &[
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand. Its
         // tests hold each crate's messages, and the code written of them,
-        // through `catalog`.
-        siblings: &["lunarlight-catalog"],
+        // through `catalog`, and it reads a manifest through `toml`, as the
+        // TOML it is whichever way it is written.
+        siblings: &["lunarlight-catalog", "lunarlight-toml"],
         bans: Bans::Own,
         readme: Readme::ByHand,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)

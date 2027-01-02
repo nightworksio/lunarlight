@@ -41,9 +41,9 @@ fn a_pin_with_no_version_is_refused() {
     ] {
         assert_eq!(
             Manifest::parse(&manifest(&pin)),
-            Err(ManifestError::Pin {
+            Err(ManifestError::Incomplete {
                 tool: "zizmor".to_owned(),
-                lacks: VERSION
+                lacks: Lacks::Version
             }),
             "{pin}"
         );
@@ -71,9 +71,9 @@ fn a_pin_with_no_digest_of_its_shape_is_refused() {
             Manifest::parse(&manifest(&format!(
                 r#"{{"version": "1", "sha256": "{digest}"}}"#
             ))),
-            Err(ManifestError::Pin {
+            Err(ManifestError::Incomplete {
                 tool: "zizmor".to_owned(),
-                lacks: SHA256
+                lacks: Lacks::Digest
             }),
             "{digest}"
         );
@@ -112,9 +112,9 @@ fn a_build_of_another_system_is_held_to_a_digest_of_its_own() {
     }
     assert_eq!(
         Manifest::parse(&pin("[]")),
-        Err(ManifestError::Pin {
+        Err(ManifestError::Incomplete {
             tool: "zizmor".to_owned(),
-            lacks: PLATFORMS
+            lacks: Lacks::Platforms
         })
     );
 }
@@ -140,9 +140,9 @@ fn each_reason_is_written_for_a_person() {
         "the manifest has no `tools` object"
     );
     assert_eq!(
-        ManifestError::Pin {
+        ManifestError::Incomplete {
             tool: "zizmor".to_owned(),
-            lacks: SHA256
+            lacks: Lacks::Digest
         }
         .to_string(),
         "the pin of zizmor has no SHA-256 of 64 lower-case hexadecimal digits"
@@ -155,4 +155,39 @@ fn each_reason_is_written_for_a_person() {
         .to_string(),
         "the build of zizmor for linux-aarch64 has no SHA-256 of 64 lower-case hexadecimal digits"
     );
+    for (lacks, why) in [
+        (Lacks::Version, "the pin of typos has no version"),
+        (
+            Lacks::Platforms,
+            "the pin of typos has no object of each other system's build as its `platforms`",
+        ),
+    ] {
+        let tool = "typos".to_owned();
+        assert_eq!(ManifestError::Incomplete { tool, lacks }.to_string(), why);
+    }
+}
+
+#[test]
+fn each_reason_has_a_kind_of_its_own() {
+    let tool = || "typos".to_owned();
+    for (error, kind) in [
+        (ManifestError::Json(String::new()), "json"),
+        (ManifestError::NoTools, "no_tools"),
+        (
+            ManifestError::Incomplete {
+                tool: tool(),
+                lacks: Lacks::Version,
+            },
+            "incomplete",
+        ),
+        (
+            ManifestError::Build {
+                tool: tool(),
+                platform: "linux-arm64".to_owned(),
+            },
+            "build",
+        ),
+    ] {
+        assert_eq!(error.kind(), kind);
+    }
 }

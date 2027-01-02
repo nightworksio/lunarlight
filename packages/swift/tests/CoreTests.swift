@@ -73,21 +73,65 @@ final class CoreTests: XCTestCase {
 
     func testAnInstantIsWrittenAsItIsRead() {
         for text in [
-            "1970-01-01T00:00:00Z", "2026-12-27T23:59:59.250000Z", "2024-02-29T12:00:00Z", "0001-01-01T00:00:00Z",
-            "9999-12-31T23:59:59Z", "1969-12-31T23:59:59Z",
-            "-009999-01-02T01:59:59Z", "-000001-12-31T23:59:59.500000Z",
+            "1970-01-01T00:00:00Z", "2026-12-27T23:59:59.250Z", "2024-02-29T12:00:00Z", "0001-01-01T00:00:00Z",
+            "9999-12-30T22:00:00.999Z", "1969-12-31T23:59:59Z",
+            "-009999-01-02T01:59:59Z", "-000001-12-31T23:59:59.500Z",
         ] {
-            XCTAssertEqual(Instant.read(text).map(Instant.written), text)
+            XCTAssertEqual(Moment.read(text).map(Moment.written), text)
+            XCTAssertEqual(try Instant.date(Instant.asked(at: moment(text))), Moment.read(text))
         }
-        XCTAssertEqual(Instant.read("2026-01-01T01:30:00+01:30"), Instant.read("2026-01-01T00:00:00Z"))
-        XCTAssertEqual(Instant.written(Date(timeIntervalSince1970: -1e15)), "-009999-01-02T01:59:59Z")
+        XCTAssertEqual(Moment.read("2026-01-01T01:30:00+01:30"), Moment.read("2026-01-01T00:00:00Z"))
         for text in [
             "", "-2026-01-01T00:00:00Z", "2026-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-01-01",
             "2026-01-01T00:00:00",
         ] {
-            XCTAssertNil(Instant.read(text), text)
+            XCTAssertNil(Moment.read(text), text)
         }
-        XCTAssertEqual(Instant.millis(Date(timeIntervalSince1970: 1.5)), 1500)
+    }
+
+    func testAnInstantSomethingIsAskedAtIsCutTowardThePast() throws {
+        for (seconds, milliseconds) in [
+            (1.5, 1500), (1.001, 1001), (1.0019, 1001), (-0.0005, -1), (-1.5, -1500),
+            (1_797_238_800.123, 1_797_238_800_123),
+        ] as [(Double, Int64)] {
+            XCTAssertEqual(try Instant.asked(at: Date(timeIntervalSince1970: seconds)), milliseconds, "\(seconds)")
+        }
+        XCTAssertEqual(try Instant.asked(at: Instant.date(Instant.first)), Instant.first)
+        XCTAssertEqual(try Instant.asked(at: Instant.date(Instant.last)), Instant.last)
+        for seconds in [-377_705_023_201.1, 253_402_207_201, .infinity, -.infinity, .nan] as [Double] {
+            XCTAssertThrowsError(try Instant.asked(at: Date(timeIntervalSince1970: seconds)), "\(seconds)") {
+                XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request)
+            }
+        }
+    }
+
+    func testAnInstantSomethingIsKeptUntilIsCutToTheNextMillisecond() {
+        for (seconds, milliseconds) in [
+            (1.001, 1001), (1.0011, 1002), (-0.0005, 0), (-1.5, -1500), (-.infinity, Instant.first),
+            (-1e15, Instant.first), (1e15, Instant.last), (.infinity, Instant.last), (.nan, Instant.last),
+        ] as [(Double, Int64)] {
+            XCTAssertEqual(Instant.kept(until: Date(timeIntervalSince1970: seconds)), milliseconds, "\(seconds)")
+        }
+    }
+
+    func testALengthIsCutUpToAWholeSecondAndNoneIsBelowNone() throws {
+        for (length, seconds) in [(.zero, 0), (.seconds(60), 60), (.milliseconds(1001), 2)] as [(Duration, UInt64)] {
+            XCTAssertEqual(try length.heldSeconds(), seconds)
+        }
+        for length in [.seconds(-1), .milliseconds(-1)] as [Duration] {
+            XCTAssertThrowsError(try length.heldSeconds()) {
+                XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request)
+            }
+        }
+    }
+
+    func testAnInstantIsReadAsTheEngineWritesItAndNoOtherWay() throws {
+        func read(_ text: String) throws -> JSON { try JSON(reading: Array(text.utf8)) }
+        XCTAssertEqual(
+            try read("[{\"milliseconds\":1500}]").asInstants, [Date(timeIntervalSince1970: 1.5)])
+        for text in ["[1500]", "[{\"milliseconds\":1.5}]", "[{\"milliseconds\":\"1500\"}]", "{}"] {
+            XCTAssertNil(try read(text).asInstants, text)
+        }
     }
 
     /// Runs what makes and lets go of handles so often that one freed twice

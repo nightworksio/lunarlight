@@ -1,0 +1,10 @@
+{
+  "component": "sql",
+  "case": "checksum/no-line-end-at-its-end",
+  "input": {
+    "text": "CREATE TABLE notes (id INTEGER);\nCREATE INDEX notes_id ON notes (id);"
+  },
+  "expect": {
+    "ok": "7f6dac6f2cd6d946f26b9678d52447e2b83ebdf2f63852f55a2a3fec449e2641"
+  }
+}

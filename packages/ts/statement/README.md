@@ -27,6 +27,16 @@ the package's own reader reads until one that matches is given. `whyNot()` says
 which of those it was, in words for a log, and the call made last decides,
 whichever settles first.
 
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded, so its own reader
+never reads in the module's place: a module that is refused rejects with a
+`ModuleRequired`, whose `kind` is `module_required`, and `detect` and `read`
+throw one where they find no module in use.
+
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out or `null`, and the file is
 then read as the format it is detected to be. `limits` lowers or raises what a
@@ -49,3 +59,14 @@ A file that cannot be read is a `StatementError`, whose `kind` is the same
 word in every language and whose message names a line or a limit and never
 what the file holds. A statement that does not add up is read all the same:
 its check is `{ unbalanced: { difference } }`.
+
+## The runtime's Unicode
+
+The words of a header and of an amount's indicator are made small by the
+runtime's own `toLowerCase`, by the Unicode the engine was built with,
+where the Rust crate maps case by its toolchain's. Case mapping is left
+to the runtime, which a table of its own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.

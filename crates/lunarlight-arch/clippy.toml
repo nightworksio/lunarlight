@@ -1,9 +1,10 @@
 # The architecture tooling reads the workspace's manifests and sources from
 # disk, which is its whole purpose, so the workspace's bans on ambient I/O
 # are not repeated here. It is no component and builds for no wasm target.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]

@@ -16,7 +16,7 @@ use std::task::Poll;
 
 use lunarlight_moth::App;
 use lunarlight_moth_cli::{Cli, clap};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 async fn hello() -> &'static str {
     "hello"
@@ -26,7 +26,7 @@ let app = App::new(()).get("/hello", hello)?;
 let greet = clap::Command::new("greet")
     .about("Greets someone")
     .arg(clap::Arg::new("who").required(true));
-let cli = Cli::new("notes", app, FakeClock::default()).command(greet, |_, matches| async move {
+let cli = Cli::new("notes", app, StoppedClock::default()).command(greet, |_, matches| async move {
     let who = matches.try_get_one::<String>("who")?.cloned().unwrap_or_default();
     Ok::<_, clap::parser::MatchesError>(format!("hello, {who}"))
 })?;
@@ -102,14 +102,20 @@ directory named for it:
 <!-- from: crates/lunarlight-moth-cli/examples/moth.rs -->
 
 ```bash
-cargo install --git https://github.com/nightworksio/lunarlight lunarlight-moth-cli --example moth
+cargo install lunarlight-moth-cli --example moth
 moth new field-notes
 ```
 
 The name is the directory's and the crate's at once, so it is one both
 take on every platform. A directory of that name that holds something is
-left as it is. `--host` names what serves the project, and `tokio` is
-the default. [A first API](tutorial.md) walks through what it writes.
+left as it is.
+
+`--host` names what serves the project: `tokio`, a native process, the
+default; `workers`, Cloudflare Workers; `spin`; `lambda`, AWS Lambda; or
+`fastly`, Fastly Compute. The application, `src/lib.rs`, is the same
+file on each. `src/host.rs` holds what the host gives it and how the
+host serves it, beside the files that host is run and deployed from.
+[A first API](tutorial.md) walks through what it writes.
 
 ## Exit codes
 

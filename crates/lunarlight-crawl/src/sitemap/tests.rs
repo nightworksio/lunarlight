@@ -63,6 +63,28 @@ fn a_prefix_or_a_namespace_does_not_change_what_an_element_is() {
 }
 
 #[test]
+fn white_space_before_the_declaration_and_dashes_in_a_comment_are_read() {
+    for text in [
+        "\n <?xml version=\"1.0\"?><urlset><url><loc>/a</loc></url></urlset>",
+        "\u{feff}\r\n<?xml version=\"1.0\"?><urlset><url><loc>/a</loc></url></urlset>",
+        "<!-- by x -- y --><urlset><url><loc>/a</loc><!----- --></url></urlset>",
+    ] {
+        assert_eq!(read(text).entries(), [Entry::new("/a")], "{text}");
+    }
+    // A place is counted in the text as it is given.
+    let error = Sitemap::read(b"\n\n<?xml version=\"1.0\"?><rss/>", Limits::new()).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line()),
+        (Kind::NotASitemap, 23, 3)
+    );
+    // A declaration after anything but white space is none.
+    assert!(matches!(
+        refused(b"<!-- a --><?xml version=\"1.0\"?><urlset/>", Limits::new()),
+        Kind::Xml(_)
+    ));
+}
+
+#[test]
 fn what_is_no_sitemap_is_refused_by_what_it_is() {
     let limits = Limits::new();
     assert_eq!(refused(b"<rss><channel/></rss>", limits), Kind::NotASitemap);
@@ -91,7 +113,7 @@ fn what_is_no_sitemap_is_refused_by_what_it_is() {
     );
     assert_eq!(
         refused(deep.as_bytes(), limits),
-        Kind::TooDeep { limit: MOST_DEPTH }
+        Kind::TooDeep { most: MOST_DEPTH }
     );
     let shallow = format!(
         "<urlset><url>{}</url></urlset>",
@@ -108,13 +130,13 @@ fn a_sitemap_past_its_limits_is_refused_whole() {
     assert_eq!(
         error.reason(),
         Kind::TooLarge {
-            limit: text.len() - 1
+            most: text.len() - 1
         }
     );
     assert_eq!(error.at(), text.len() - 1);
     assert!(Sitemap::read(text.as_bytes(), Limits::new().sitemap_bytes(text.len())).is_ok());
     let error = Sitemap::read(text.as_bytes(), Limits::new().entries(1)).unwrap_err();
-    assert_eq!(error.reason(), Kind::TooMany { limit: 1 });
+    assert_eq!(error.reason(), Kind::TooMany { most: 1 });
     assert_eq!(error.at(), text.find("<url><loc>/b").unwrap());
     assert_eq!(read(text).entries().len(), 2);
     // An entry with no address counts, and what is no entry does not.
@@ -247,9 +269,7 @@ fn a_sitemap_past_the_protocol_s_entries_is_not_written() {
         .collect();
     assert_eq!(
         Sitemap::urls(entries.clone()).write(),
-        Err(WriteError::TooMany {
-            limit: MOST_ENTRIES
-        })
+        Err(WriteError::TooMany { most: MOST_ENTRIES })
     );
     let mut fewer = entries;
     fewer.pop();
@@ -270,7 +290,7 @@ fn a_sitemap_of_the_protocol_s_bytes_exactly_is_written() {
     assert_eq!(
         sitemap(MOST_SITEMAP_BYTES - rest + 1),
         Err(WriteError::TooLarge {
-            limit: MOST_SITEMAP_BYTES
+            most: MOST_SITEMAP_BYTES
         })
     );
 }
@@ -284,7 +304,48 @@ fn a_sitemap_past_the_protocol_s_bytes_is_not_written() {
     assert_eq!(
         Sitemap::urls(entries).write(),
         Err(WriteError::TooLarge {
-            limit: MOST_SITEMAP_BYTES
+            most: MOST_SITEMAP_BYTES
         })
     );
+}
+
+#[test]
+fn an_address_is_told_whether_it_is_within_the_sitemap_s_site() {
+    let url = "https://shop.example/catalog/sitemap.xml?v=2";
+    let pages = Sitemap::urls(Vec::new());
+    let index = Sitemap::index(Vec::new());
+    for (loc, page, listed) in [
+        ("https://shop.example/catalog/", true, true),
+        ("https://shop.example/catalog/a?x=1", true, true),
+        ("HTTPS://SHOP.example:443/catalog/b", true, true),
+        // Out of the directory, whichever way it is written.
+        ("https://shop.example/catalogue", false, true),
+        ("https://shop.example/catalog/../cart", false, true),
+        ("https://shop.example/", false, true),
+        // Another site: a scheme, a host or a port of its own.
+        ("http://shop.example/catalog/a", false, false),
+        ("https://www.shop.example/catalog/a", false, false),
+        ("https://shop.example:8443/catalog/a", false, false),
+        ("https://10.0.0.7/catalog/a", false, false),
+        // A blob's origin is that of the URL it holds, which is no page.
+        ("blob:https://shop.example/catalog/a", false, false),
+        // No URL, or one with no site.
+        ("/catalog/a", false, false),
+        ("file:///catalog/a", false, false),
+    ] {
+        let entry = Entry::new(loc);
+        assert_eq!(pages.within(url, &entry), page, "{loc}");
+        assert_eq!(index.within(url, &entry), listed, "{loc} in an index");
+    }
+    let entry = Entry::new("https://shop.example/catalog/a");
+    assert!(!pages.within("not a url", &entry));
+    assert!(!index.within(
+        "file:///catalog/sitemap.xml",
+        &Entry::new("file:///catalog/a")
+    ));
+    // A sitemap at the root lists the whole site.
+    assert!(pages.within(
+        "https://shop.example/sitemap.xml",
+        &Entry::new("https://shop.example/x/y")
+    ));
 }

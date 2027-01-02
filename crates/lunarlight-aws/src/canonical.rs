@@ -6,7 +6,7 @@
 //! but not the way AWS rewrites it is a signature that does not match, with
 //! no word of which part differed.
 
-use lunarlight_http::percent::{self, Kept};
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_url::Url;
 
 use crate::error::Error;

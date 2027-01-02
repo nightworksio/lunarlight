@@ -19,6 +19,8 @@ fn the_smoke_tier_alone_runs_every_check_against_the_kit_s_manifest() {
             manifest: None,
             sarif: None,
             code_quality: None,
+            timeout: None,
+            language: None,
             tier: smoke(true, true, &[]),
         })
     );
@@ -36,6 +38,10 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             "smoke.sarif",
             "--code-quality",
             "gl-code-quality.json",
+            "--timeout",
+            "3600",
+            "--language",
+            "nl",
             "--no-typos",
             "--no-workflows",
             "--",
@@ -46,6 +52,8 @@ fn every_option_is_read_and_every_word_after_the_dashes_is_a_command() {
             manifest: Some("kit/tools.json".to_owned()),
             sarif: Some("smoke.sarif".to_owned()),
             code_quality: Some("gl-code-quality.json".to_owned()),
+            timeout: Some(Duration::from_secs(3600)),
+            language: Some("nl".to_owned()),
             tier: smoke(false, false, &["cargo fmt --check", "--sarif"]),
         })
     );
@@ -89,20 +97,43 @@ fn the_messages_tier_takes_its_options_and_the_directories_after_the_dashes() {
     assert_eq!(read(&["messages", "--strict"]), Ok(one(false, true)));
     assert_eq!(
         read(&["messages", "--writ"]),
-        Err(format!(
-            "`--writ` is no option of `messages`; did you mean `--write`?\n{USAGE}"
-        ))
+        Err(OptionsError::UnknownOption {
+            tier: "messages",
+            option: "--writ".to_owned(),
+            meant: Some("--write"),
+        })
     );
 }
 
 #[test]
-fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
-    assert_eq!(options::<&str>(&[]), Err(USAGE.to_owned()));
+fn no_tier_is_said_to_be_none() {
+    let none = options::<&str>(&[]).unwrap_err();
+    assert_eq!(
+        (none.kind(), none.to_string().as_str()),
+        ("no_tier", "no tier is named")
+    );
+}
+
+#[test]
+fn what_cannot_be_read_says_why() {
     for (arguments, why) in [
         (&["lint"][..], "`lint` is no tier this checks"),
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--code-quality"], "--code-quality names no file"),
+        (&["smoke", "--timeout"], "--timeout names no number"),
+        (&["smoke", "--language"], "--language names no language"),
+        (
+            &["test", "--timeout", "0"],
+            "`0` is no number of seconds: it is a whole number above nought",
+        ),
+        (
+            &["test", "--timeout", "-1"],
+            "`-1` is no number of seconds: it is a whole number above nought",
+        ),
+        (&["secrets", "--log-opts"], "--log-opts names no commits"),
+        (&["vectors", "--runner"], "--runner names no command"),
+        (&["vectors", "--directory"], "--directory names no file"),
         (&["smoke", "--typos"], "`--typos` is no option of `smoke`"),
         (
             &["smok"],
@@ -179,7 +210,7 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
             "`--sarf` is no option of `smoke`; did you mean `--sarif`?",
         ),
     ] {
-        assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
+        assert_eq!(options(arguments).unwrap_err().to_string(), why);
     }
 }
 
@@ -211,7 +242,7 @@ fn a_tier_offers_its_own_options_and_is_refused_without_its_words() {
         ),
         (&["install"], "`install` is handed no tool after `--`"),
     ] {
-        assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
+        assert_eq!(options(arguments).unwrap_err().to_string(), why);
     }
 }
 
@@ -406,4 +437,84 @@ fn the_fuzz_tier_reads_its_seconds_and_base() {
             base: Some("origin/main".to_owned())
         })
     );
+}
+
+#[test]
+fn the_cassettes_tier_reads_the_variables_of_its_secrets_and_its_directories() {
+    let read = options(&[
+        "cassettes",
+        "--secret-from",
+        "API_TOKEN",
+        "--secret-from",
+        "_KEY2",
+        "--",
+        "tests/cassettes",
+        "fixtures",
+    ])
+    .unwrap();
+    assert_eq!(read.tier.name(), "cassettes");
+    assert_eq!(
+        read.tier,
+        Tier::Cassettes(Cassettes {
+            variables: vec!["API_TOKEN".to_owned(), "_KEY2".to_owned()],
+            directories: vec!["tests/cassettes".to_owned(), "fixtures".to_owned()],
+        })
+    );
+    assert_eq!(
+        options(&["cassettes", "--", "tests"]).map(|read| read.tier),
+        Ok(Tier::Cassettes(Cassettes {
+            variables: Vec::new(),
+            directories: vec!["tests".to_owned()],
+        }))
+    );
+    let no_name = "--secret-from names no variable: a name is a letter or `_`, then letters, \
+                   digits and `_`; the secret is handed to the job, and its variable named here";
+    for (arguments, why) in [
+        (
+            &["cassettes"][..],
+            "`cassettes` is handed no directory after `--`",
+        ),
+        (
+            &["cassettes", "--secret-from", "TOKEN"],
+            "`cassettes` is handed no directory after `--`",
+        ),
+        (&["cassettes", "--"], "`--` hands `cassettes` no command"),
+        (
+            &["cassettes", "--secret-from"],
+            "--secret-from names no variable",
+        ),
+        (&["cassettes", "--secret-from", ""], no_name),
+        (&["cassettes", "--secret-from", "1TOKEN"], no_name),
+        (&["cassettes", "--secret-from", "TO-KEN"], no_name),
+        (&["cassettes", "--secret-from", "ghp_a+b/c="], no_name),
+        (
+            &["cassettes", "--secret-form", "TOKEN"],
+            "`--secret-form` is no option of `cassettes`; did you mean `--secret-from`?",
+        ),
+    ] {
+        let refused = options(arguments).unwrap_err();
+        assert_eq!(refused.to_string(), why, "{arguments:?}");
+        assert!(
+            !format!("{refused:?}").contains("a+b"),
+            "the word is not held"
+        );
+    }
+}
+
+#[test]
+fn each_reason_has_a_kind_of_its_own() {
+    for (arguments, kind) in [
+        (&["lint"][..], "unknown_tier"),
+        (&["smoke", "--typos"], "unknown_option"),
+        (&["smoke", "--sarif"], "no_value"),
+        (&["fuzz", "--base", "-"], "not_a_commit"),
+        (&["fuzz", "--seconds", "0"], "not_seconds"),
+        (&["coverage", "--floor", "101"], "not_a_floor"),
+        (&["cassettes", "--secret-from", "1"], "not_a_variable"),
+        (&["test", "--"], "no_command"),
+        (&["fuzz", "--", "add"], "takes_no_command"),
+        (&["install"], "lacks"),
+    ] {
+        assert_eq!(options(arguments).unwrap_err().kind(), kind);
+    }
 }

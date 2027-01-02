@@ -51,19 +51,19 @@ pub(crate) fn misnamed_empty(name: &dyn Says) -> Message<'_> {
 }
 
 /// The name is one of the messages under `named`.
-pub(crate) fn misnamed_long(name: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+pub(crate) fn misnamed_too_long(name: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
     let most: Whole = most.into();
     let english = format!("{name} is longer than {most} bytes");
-    Message::new("workflow.misnamed.long", english)
+    Message::new("workflow.misnamed.too_long", english)
         .public("name", name.said())
         .public("most", most)
 }
 
 /// The name is one of the messages under `named`. The byte is a place in it, counted from 0.
-pub(crate) fn misnamed_byte(name: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
+pub(crate) fn misnamed_character(name: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
     let at: Whole = at.into();
     let english = format!("{name} holds a byte it may not at {at}");
-    Message::new("workflow.misnamed.byte", english)
+    Message::new("workflow.misnamed.character", english)
         .public("name", name.said())
         .public("at", at)
 }

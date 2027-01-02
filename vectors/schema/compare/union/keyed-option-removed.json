@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/keyed-option-removed",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|b",
+        "what": "removed",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

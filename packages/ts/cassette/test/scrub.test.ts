@@ -1,5 +1,5 @@
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Gate, Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
+import { textOf, utf8 } from '@nightworksio/lunarlight-shared';
+import { Gate, MOST_VALUES, Redactor, segmentAfter, shapes } from '@nightworksio/lunarlight-redact';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { expect, test, vi } from 'vitest';
@@ -16,8 +16,11 @@ import {
 } from '../src/index.ts';
 import { thrown } from '../../tools/thrown.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
-import { leaks } from '../src/leak.ts';
+import { bytesOf } from '../src/body.ts';
+import { leaks as placed } from '../src/leak.ts';
+import { COMPRESSED_MAGIC, COMPRESSED_TYPES } from '../src/scrub.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
+import { quick } from '../../tools/quick.ts';
 
 const URL = 'https://api.example/';
 
@@ -42,6 +45,7 @@ test('what is not changed is copied', () => {
         '{"k":"a\\",b","n":1}',
         '["a}", "b]", "{c", "[d"]',
         '{"k":"a\\\\","n":1}',
+        '{"k":"{[:,","e":{ },"n":[ {"a]":"}"} , [] ]}',
     ]) {
         expect(rewritten(text, SHOUTING), text).toBe(text);
     }
@@ -88,6 +92,17 @@ test('what is changed stays JSON', () => {
     expect(empty).toEqual(['']);
 });
 
+test('a document is changed at its deepest, and a value is read before its name', () => {
+    const nested = (held: string) => `${'{"a": [ '.repeat(60)}${held}${' ] }'.repeat(60)}`;
+    expect(rewritten(nested('{"token":1}'), SHOUTING)).toBe(nested('{"token":"[REDACTED]"}'));
+    const told: string[] = [];
+    rewritten('{"a":{"b":1},"c":[2,"d"],"e":{}}', {
+        ...SHOUTING,
+        text: (text) => (told.push(text), text),
+    });
+    expect(told).toEqual(['1', 'b', 'a', '2', 'd', 'c', 'e']);
+});
+
 test('a value is taken for the name beside it', () => {
     const cases: [string, string][] = [
         [
@@ -107,6 +122,8 @@ test('a value is taken for the name beside it', () => {
         ['["cookie","a","b"]', '["cookie","a","b"]'],
         ['["cookie"]', '["cookie"]'],
         ['["cookie",1]', '["cookie",1]'],
+        ['["cookie",["a"]]', '["cookie",["a"]]'],
+        ['{"name":["password"],"value":"a"}', '{"name":["password"],"value":"a"}'],
         ['[1,"a"]', '[1,"a"]'],
     ];
     for (const [text, changed] of cases) {
@@ -120,6 +137,9 @@ const SECRET = ['hunt/er+2&', '"é <\'\\\n=x'].join('');
 function gate(): Gate {
     return new Gate([new Secret(SECRET), new Secret('long'.repeat(9))]);
 }
+
+/** Each place {@link placed} finds, as it says itself. */
+const leaks = (...given: Parameters<typeof placed>): string[] => placed(...given).map(String);
 
 /** `text` as JSON writes it. */
 const escaped = (text: string): string => JSON.stringify(text);
@@ -137,36 +157,56 @@ test('each place is named and nothing is quoted', () => {
     });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
-    expect(leaks(gate(), recording)).toEqual([
+    expect(leaks(gate(), recording, [])).toEqual([
         'exchange 1, in the URL',
         'exchange 1, in a header of the request: Authorization',
         'exchange 1, in a header of the response: X-Echo',
         'exchange 1, in the body of the response',
     ]);
     expect(
-        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }),
+        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }, []),
     ).toEqual([]);
     expect(
-        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
+        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }, []),
     ).toEqual(['exchange 1, in the body of the response']);
+    const echoed = exchange(asked(URL, [['X-Key', SECRET]]), answered(200, SECRET));
+    expect(
+        placed(gate(), { exchanges: [echoed] }, []).map(({ exchange: at, part, of, name }) => [
+            at,
+            part,
+            of,
+            name,
+        ]),
+    ).toEqual([
+        [0, 'header', 'request', 'X-Key'],
+        [0, 'body', 'response', undefined],
+    ]);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
-    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
+    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] }, [])).toEqual([
         'exchange 0, in the body of the request',
     ]);
     expect(
-        leaks(gate(), {
-            exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
-        }),
+        leaks(
+            gate(),
+            {
+                exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
+            },
+            [],
+        ),
     ).toEqual([]);
     expect(
-        leaks(gate(), {
-            exchanges: [
-                exchange(
-                    asked(URL),
-                    answeredWith(answered(200, ''), { body: new Held(Uint8Array.of(0xff)) }),
-                ),
-            ],
-        }),
+        leaks(
+            gate(),
+            {
+                exchanges: [
+                    exchange(
+                        asked(URL),
+                        answeredWith(answered(200, ''), { body: new Held(Uint8Array.of(0xff)) }),
+                    ),
+                ],
+            },
+            [],
+        ),
     ).toEqual([]);
 });
 
@@ -239,7 +279,7 @@ test('a refusal names each place that still holds a credential, a line each', ()
     const body = answered(200, 'hunt&#47;er2');
     const recording = new Cassette([exchange(asked(URL), body), exchange(asked(URL), body)]);
     const refusal = thrown(() => knowing('hunt/er2').scrubbed(recording)) as Refused;
-    expect([refusal.message, refusal.places]).toEqual([
+    expect([refusal.message, refusal.places.map(String)]).toEqual([
         'the cassette would hold a credential:\n- exchange 0, in the body of the response\n- exchange 1, in the body of the response',
         ['exchange 0, in the body of the response', 'exchange 1, in the body of the response'],
     ]);
@@ -281,7 +321,7 @@ test('a secret written otherwise is refused', () => {
     expect(refusal.message).toBe(
         'the cassette would hold a credential:\n- exchange 0, in the body of the response',
     );
-    expect([refusal.name, refusal.kind, refusal.places]).toEqual([
+    expect([refusal.name, refusal.kind, refusal.places.map(String)]).toEqual([
         'Refused',
         'leak',
         ['exchange 0, in the body of the response'],
@@ -358,6 +398,59 @@ test('the headers that say something of the answer are kept', () => {
     );
 });
 
+test('a compressed body is left out by its first bytes or its type', () => {
+    const made = (header: string, body: Uint8Array) => {
+        const response = answeredWith(answered(200, '', headers(header)), {
+            body: new Held(body),
+        });
+        const answer = new Scrub().scrubbed(new Cassette([exchange(asked(URL), response)]))
+            .exchanges[0]?.answer;
+        return exposed(typeof answer === 'object' ? answer.body : undefined);
+    };
+    const secret = exposed({ omitted: 'secret' as const });
+    const kept = (body: Uint8Array) => exposed(new Held(body));
+    for (const magic of COMPRESSED_MAGIC) {
+        const bytes = Uint8Array.from(magic.match(/../gu) ?? [], (pair) =>
+            Number.parseInt(pair, 16),
+        );
+        const body = Uint8Array.of(...bytes, 0xff);
+        expect(made('Content-Type: application/octet-stream', body), magic).toEqual(secret);
+        // Too short to be the container, it is what it is.
+        const short = Uint8Array.of(...bytes.slice(0, -1), 0xff);
+        expect(made('X-A: b', short), magic).toEqual(kept(short));
+    }
+    // A text that opens as a container does is text, which the gate reads.
+    expect(made('X-A: b', utf8('BZh text'))).toEqual(kept(utf8('BZh text')));
+    for (const media of COMPRESSED_TYPES) {
+        const header = `content-type: ${media.toUpperCase()} ; charset=x`;
+        expect(made(header, utf8('a')), media).toEqual(secret);
+        expect(made(`X-Type: ${media}`, utf8('a')), media).toEqual(kept(utf8('a')));
+    }
+    expect(made('Content-Type: text/plain', utf8('a'))).toEqual(kept(utf8('a')));
+    expect(made('Content-Type: application/gzip', new Uint8Array())).toEqual(
+        kept(new Uint8Array()),
+    );
+});
+
+test('a header named for a credential is withheld unless a test shows it', () => {
+    const value = 'sha1=0123456789abcdef0';
+    const recording = new Cassette([
+        exchange(asked(URL, headers(`X-Hub-Signature: ${value}`)), answered(200, value)),
+    ]);
+    const parts = (scrub: Scrub) => {
+        const [made] = scrub.scrubbed(recording).exchanges;
+        const answer = made?.answer;
+        return [
+            made?.request.headers[0]?.[1],
+            typeof answer === 'object'
+                ? textOf(bytesOf(answer.body) ?? new Uint8Array())
+                : undefined,
+        ];
+    };
+    expect(parts(new Scrub())).toEqual(['[REDACTED]', '[REDACTED]']);
+    expect(parts(new Scrub().showing('x-hub-signature'))).toEqual([value, value]);
+});
+
 test('a credential of a header is removed where it is repeated', () => {
     const request = asked(URL, headers('Cookie: a=0123456789abcdef'));
     const made = new Scrub().scrubbed(
@@ -424,6 +517,16 @@ test("the rules are the caller's", () => {
     expect(refusal.message).not.toBe('');
 });
 
+test('a value too large to read goes whole, as the crate has it', () => {
+    // The name is no key of these rules, so the value is read: all of it where it can be, and it
+    // stays, and none of it where it is too large.
+    const scrub = new Scrub().redacting({ keys: {} }).atMost(1 << 23);
+    const numbers = (items: number) => `{"authorization":[${Array(items).fill('7').join(',')}]}`;
+    const read = numbers(MOST_VALUES - 2);
+    expect(scrubbed(scrub, read)).toBe(read);
+    expect(scrubbed(scrub, numbers(MOST_VALUES - 1))).toBe('{"authorization":"[REDACTED]"}');
+});
+
 /** A scrub that takes the segment after `/password/reset/` out of a path. */
 const resetting = (): Scrub =>
     new Scrub().redacting({ shapes: [...shapes, segmentAfter('reset', '/password/reset/')] });
@@ -485,7 +588,9 @@ test('what is taken from a URL and written otherwise is refused', () => {
     ]);
     const refusal = thrown(() => resetting().scrubbed(recorded));
     expect(refusal).toBeInstanceOf(Refused);
-    expect((refusal as Refused).places).toEqual(['exchange 0, in the body of the response']);
+    expect((refusal as Refused).places.map(String)).toEqual([
+        'exchange 0, in the body of the response',
+    ]);
 });
 
 // The markers a request was recorded with stay, and what is around them is read on its own.
@@ -499,4 +604,34 @@ test('what is taken from a URL is taken around its markers', () => {
     const made = new Scrub().scrubbed(recorded).exchanges[0];
     expect(made?.request.url).toBe(`${URL}[REDACTED:KEY]/token/[REDACTED]`);
     expect(bodyOf(made?.answer)).toBe('[REDACTED] [REDACTED:KEY]');
+});
+
+test('a header whose name announces a secret to the redactor alone is withheld as well', () => {
+    const recording = (value: string): Cassette =>
+        new Cassette([
+            exchange(asked(URL, headers(`Code_Verifier: ${value}`)), answered(200, 'ok')),
+        ]);
+    const kept = (scrub: Scrub, value: string) =>
+        scrub.scrubbed(recording(value)).exchanges[0]?.request.headers[0]?.[1];
+    const value = 'a value of some length';
+    expect(kept(new Scrub(), value)).toBe('[REDACTED]');
+    expect(kept(new Scrub().showing('code_verifier'), value)).toBe(value);
+});
+
+// The value is the crate's own, so a rule that takes it says the same of a name in every language.
+test('a name beside a value is judged with the value the crate judges it with', () => {
+    const body = '{"name":"city","value":"Rome"}';
+    const taking = (pattern: string) =>
+        new Scrub().redacting({ shapes: [{ name: 'words', pattern }] });
+    expect(scrubbed(taking('a value'), body)).toBe('{"name":"city","value":"[REDACTED]"}');
+    expect(scrubbed(taking('no value'), body)).toBe(body);
+});
+
+test('a line of a stream that is no JSON is read from its bracket on, however long', () => {
+    const line = `data: [${'\u4e00'.repeat(quick(10_000_000, 100_000))}`;
+    const scrub = new Scrub().redacting({ shapes: [] }).atMost(100_000_000);
+    // Held to its length and to what is beside the run, so that a failure prints neither text.
+    const kept = scrubbed(scrub, `${line}\n`);
+    expect(kept).toHaveLength(line.length + 1);
+    expect(kept.replaceAll('\u4e00', '')).toBe('data: [\n');
 });

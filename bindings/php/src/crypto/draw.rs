@@ -41,6 +41,10 @@ pub enum DrawReason {
 /// Why no key was drawn. Where the source of random bytes threw, what it
 /// threw is the throwable before it.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\DrawError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -71,19 +75,19 @@ impl DrawError {
 }
 
 impl DrawError {
-    /// The crate's refusal, to be thrown, with `previous` before it: what
-    /// the source of random bytes threw. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which nothing PHP reaches makes: it
-    /// is made before it is known to be needed, as a closure for it would
-    /// be code no refusal runs.
+    /// The crate's refusal, to be thrown, with `previous` before it: what the
+    /// source of random bytes threw. One of a kind PHP has no case for yet is
+    /// an `Error` that names it, which nothing PHP reaches makes.
     pub(crate) fn thrown(error: &Undrawn, previous: Option<Zval>) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = DrawReason::try_from(error.kind()).ok().map(|reason| Made {
             fields: Self { reason },
             message: error.to_string(),
             said: None,
             previous,
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

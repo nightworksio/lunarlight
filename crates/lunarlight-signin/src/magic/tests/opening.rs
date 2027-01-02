@@ -1,7 +1,7 @@
 //! A link followed: what opens, what is refused, and what is kept of it.
 
 use super::*;
-use crate::testing::Between;
+use crate::testing::resetting;
 
 #[test]
 fn a_link_that_can_no_longer_be_used_is_refused_by_its_reason_for_the_log() {
@@ -71,7 +71,7 @@ fn whoever_followed_a_link_is_told_the_same_whatever_the_reason() {
         ]
     );
     for reason in reasons {
-        let refusal = SignInRefusal::Link { reason };
+        let refusal = SignInError::Link { reason };
         assert_eq!(refusal.kind(), "link");
         assert_eq!(refusal.to_string(), "the link can no longer be used");
         assert_eq!(
@@ -120,7 +120,7 @@ fn a_link_lasts_fifteen_minutes_and_a_minute_s_leeway_unless_the_application_say
 #[test]
 fn a_lifetime_outside_a_minute_to_an_hour_is_the_applications_fault() {
     let instant = Duration::from_nanos(1);
-    let outside = Err(SignInRefusal::Setting {
+    let outside = Err(SignInError::Setting {
         what: "link's lifetime",
     });
     for (lasts, expected) in [
@@ -182,7 +182,7 @@ fn a_link_sent_to_an_address_its_subject_left_opens_nothing() {
         ..listed()
     };
     let unanswered = begun_by(&links(), &down, &held, &following(&token));
-    assert_eq!(unanswered.map(|_| ()), Err(SignInRefusal::Accounts));
+    assert_eq!(unanswered.map(|_| ()), Err(SignInError::Accounts));
     assert_eq!(opened(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
 }
 
@@ -220,7 +220,7 @@ fn opening_ends_the_session_the_browser_carried_and_begins_one_under_a_new_id() 
         second.cookie().value().expose(),
         first.cookie().value().expose()
     );
-    assert_eq!(loaded(&held, &carried), Err(SignInRefusal::NoSession));
+    assert_eq!(loaded(&held, &carried), Err(SignInError::NoSession));
     let session = loaded(&held, &carrying(second.cookie())).unwrap().unwrap();
     assert_eq!(session.subject(), ACCOUNT);
     assert_eq!(keys(&held, &["auth", "session"]).len(), 1);
@@ -296,16 +296,16 @@ fn a_link_whose_session_could_not_be_begun_is_given_back() {
     let token = sent(&links(), &held);
     let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
     let followed = following(&token);
-    let down = Err(SignInRefusal::Store {
+    let down = Err(SignInError::Store {
         failed: FailedKind::Unavailable,
     });
     // The store fails as the link is spent: nothing is spent.
-    let failing = Failing::after(&held.kv, "magic-link", 0);
+    let failing = failing_kv(&held.kv, "magic-link", 0);
     let ports = over(&who, &failing, &crypto, &held);
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), down);
     // The store fails as the session is written: the link is given back.
-    let failing = Failing::after(&held.kv, "session", 0);
+    let failing = failing_kv(&held.kv, "session", 0);
     let ports = over(&who, &failing, &crypto, &held);
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), down);
@@ -327,7 +327,7 @@ fn a_link_whose_session_could_not_be_begun_is_given_back() {
 fn a_store_that_does_not_answer_opens_nothing() {
     let held = fresh();
     let token = sent(&links(), &held);
-    let down = Err(SignInRefusal::Store {
+    let down = Err(SignInError::Store {
         failed: FailedKind::Unavailable,
     });
     held.kv.fail_next(StoreError::unavailable("down"));
@@ -343,8 +343,9 @@ fn a_key_that_cannot_check_a_token_is_the_applications_fault() {
     let token = sent(&links(), &held);
     let (who, sessions, followed) = (listed(), Sessions::new(), following(&token));
     let kv: &FakeKv = &held.kv;
-    let ports = over(&who, kv, &Broken, &held);
-    let unchecked = Err(SignInRefusal::Setting {
+    let refusing = FakeCrypto::refusing();
+    let ports = over(&who, kv, &refusing, &held);
+    let unchecked = Err(SignInError::Setting {
         what: "link's keys",
     });
     let looked = run(links().check(&ports, &sessions, &followed));
@@ -374,21 +375,21 @@ fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
     let token = sent(&links(), &held);
     let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
     // Whether the link stands was read, and it is about to be spent.
-    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let between = resetting(&held, "magic-link", ACCOUNT);
     let ports = over(&who, &between, &crypto, &held);
     let opened = run(links().open(&ports, &sessions, &following(&token))).unwrap();
     let found = loaded(&held, &carrying(opened.cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
     // And so it is where the link is proven alone.
     held.later(1);
     let token = sent(&links(), &held);
-    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let between = resetting(&held, "magic-link", ACCOUNT);
     let ports = over(&who, &between, &crypto, &held);
     let proven = run(links().prove(&ports, &sessions, &following(&token))).unwrap();
     let (kv, none) = (&*held.kv, HeaderMap::new());
     let begun = run(sessions.start(kv, &held.random, &held.clock, &none, &proven)).unwrap();
     let found = loaded(&held, &carrying(begun.cookie()));
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -399,6 +400,6 @@ fn a_link_of_an_account_with_a_second_factor_opens_no_session_and_is_not_spent()
     run(crate::kept::put_over(&*held.kv, &factor, "{}")).unwrap();
     let what = "sign-in, which asks for no second factor";
     let refused = opened(&links(), &held, &token);
-    assert_eq!(refused, Err(SignInRefusal::Setting { what }));
+    assert_eq!(refused, Err(SignInError::Setting { what }));
     assert_eq!(checked(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
 }

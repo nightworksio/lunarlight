@@ -10,11 +10,12 @@ use crate::answer::{Counted, Object, checked, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::list::{List, Listed};
-use crate::merging::MergeMethod;
 use crate::repository::{Repository, numbered, segment};
 
+#[cfg(feature = "ci")]
 mod rechecking;
 
+#[cfg(feature = "ci")]
 pub use rechecking::{CheckValidators, Rechecked, Rechecking};
 
 /// Where a check stands, as every forge's states are read into one.
@@ -247,6 +248,7 @@ pub(crate) fn status_state(forge: Forge, said: &str, allowed: bool) -> CheckStat
 /// Where a GitLab pipeline or job that says `said`, which may fail where
 /// `allowed`, or a Forgejo run, job or task that says it, stands: Forgejo
 /// names a run's states as no status of its commits is named.
+#[cfg(any(feature = "ci", feature = "events"))]
 pub(crate) fn ran_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
     match (forge, said) {
         (Forge::Forgejo, "success" | "skipped") => CheckState::Passed,
@@ -313,6 +315,7 @@ fn statuses(forge: Forge, body: &[u8]) -> Result<(Vec<Check>, usize), Error> {
 /// shows none to the token.
 #[derive(Debug)]
 pub struct Checking {
+    #[cfg(feature = "ci")]
     lists: Lists,
     runs: Option<List<Check>>,
     statuses: List<Check>,
@@ -348,6 +351,7 @@ impl Lists {
         Checking {
             runs: self.runs(),
             statuses: self.statuses(),
+            #[cfg(feature = "ci")]
             lists: self,
             on_runs: false,
             found: Vec::new(),
@@ -405,6 +409,37 @@ impl Flow for Checking {
     }
 }
 
+/// How a pull request's commits are brought into its base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum MergeMethod {
+    /// A merge commit.
+    Merge,
+    /// One commit of all its changes.
+    Squash,
+    /// Each of its commits, made again on the base.
+    Rebase,
+    /// The base moved on to its head, where the head holds the base: on
+    /// Forgejo alone, whose call names it.
+    FastForward,
+}
+
+impl MergeMethod {
+    /// Every method, in this order.
+    pub const ALL: [Self; 4] = [Self::Merge, Self::Squash, Self::Rebase, Self::FastForward];
+
+    /// Its name, as each language writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Merge => "merge",
+            Self::Squash => "squash",
+            Self::Rebase => "rebase",
+            Self::FastForward => "fast_forward",
+        }
+    }
+}
+
 /// What a branch requires before a pull request into it is merged, and
 /// what it is when read.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -415,9 +450,31 @@ pub struct Required {
     protected: bool,
     merge_queue: bool,
     merge_queue_method: Option<MergeMethod>,
+    /// How far its rules were read.
+    rules: Extent,
+}
+
+/// How far the rules of a branch were read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Extent {
+    /// To their end.
+    #[default]
+    Whole,
+    /// No further than the limits, before their end.
+    Cut,
 }
 
 impl Required {
+    /// Whether it is everything the branch requires: not where GitHub lists
+    /// more rules of the branch than the
+    /// [`Limits`](crate::Limits) read. A check that must pass may then be
+    /// one that is not named, and a merge queue one that is not said, so a
+    /// caller that merges by what is required merges nothing by this.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        matches!(self.rules, Extent::Whole)
+    }
+
     /// The names of the checks that must pass, each once, in the order the
     /// forge first names them: on GitHub those its branch protection and
     /// its rulesets require, together; on Forgejo those its branch
@@ -736,6 +793,9 @@ impl Flow for Requiring {
                     Ok(Step::Send(request))
                 }
                 Step::Done(listed) => {
+                    if listed.as_ref().is_some_and(|rules| !rules.whole()) {
+                        self.required.rules = Extent::Cut;
+                    }
                     // A GitHub that keeps no rulesets has no such listing.
                     for rule in listed.map(Listed::into_items).unwrap_or_default() {
                         match rule {
@@ -779,7 +839,7 @@ impl Repository {
         let size = self.api().read_within().page_on(self.forge());
         let (runs, statuses) = match self.forge() {
             Forge::GitHub => (
-                Some(format!("/commits/{sha}/check-runs?per_page={size}")),
+                Some(self.runs_of(&sha)),
                 format!("/commits/{sha}/status?per_page={size}"),
             ),
             Forge::GitLab => (
@@ -794,6 +854,34 @@ impl Repository {
             statuses,
         }
         .checking())
+    }
+
+    /// The flow that lists GitHub's check runs of the commit `sha`, or of a
+    /// branch or a tag, the most recent ones, in the order GitHub lists
+    /// them, without the statuses [`checks`](Self::checks) asks for after
+    /// them: for a caller that reads what GitHub Actions and other apps
+    /// report alone, at one request less. What only a status says is not
+    /// among them, so they do not say that a commit passed.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`](crate::Kind::Unsupported) on GitLab and Forgejo,
+    /// which have statuses alone; and
+    /// [`Kind::BadName`](crate::Kind::BadName) where `sha` is empty, `.` or
+    /// `..`, or longer than is read.
+    pub fn check_runs(&self, sha: &str) -> Result<List<Check>, Error> {
+        if self.forge() != Forge::GitHub {
+            return Err(Error::new(crate::Kind::Unsupported));
+        }
+        let tail = self.runs_of(&segment(sha)?);
+        Ok(List::new(self, &tail, runs))
+    }
+
+    /// Where GitHub lists the check runs of the commit `sha`, escaped, below
+    /// the repository.
+    fn runs_of(&self, sha: &str) -> String {
+        let size = self.api().read_within().page_on(Forge::GitHub);
+        format!("/commits/{sha}/check-runs?per_page={size}")
     }
 
     /// The flow that reads the checks of the commit `sha` that the GitLab
@@ -837,13 +925,9 @@ impl Repository {
     pub fn required_checks(&self, name: &str) -> Result<Requiring, Error> {
         let named = segment(name)?;
         let size = self.api().read_within().page_on(self.forge());
-        let branch = match self.forge() {
-            Forge::GitLab => format!("/repository/branches/{named}"),
-            Forge::GitHub | Forge::Forgejo => format!("/branches/{named}"),
-        };
         Ok(Requiring {
             repository: self.clone(),
-            branch: self.get(&branch),
+            branch: self.get(&self.branch_at(name)?),
             rules: List::new(
                 self,
                 &format!("/rules/branches/{named}?per_page={size}"),

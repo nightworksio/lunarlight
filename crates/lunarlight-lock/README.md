@@ -24,7 +24,7 @@ library's wakers alone, and the crate builds wherever a component does.
   else: it lets so many hold a turn at once, one for a lock, and the
   rest wait in the order they came. `Entering` waits for a turn and
   `Turn` holds it.
-- `Limits`, the most keys held or waited for at once, `MOST_KEYS`
+- `Limits`, the most keys held or waited for at once, `KEYS`
   unless the caller says otherwise, and `TooManyKeys`, the refusal of
   a key past it. A key often comes from a request, so without a bound
   whoever sends the requests chooses how much is kept.
@@ -47,6 +47,15 @@ A wait that is dropped gives up its place and the others move up. One
 that was woken for the turn and is dropped before it took it wakes the
 next in its place, so a wait given up on at a deadline never leaves
 the others waiting for a turn nobody holds.
+
+## Between the requests of a Worker
+
+An isolate of Cloudflare Workers takes many requests at once, and its runtime
+ends one that waits for another alone as code that hangs, lets none run in
+another's turn, and drops nothing of one it cuts, a guard among it. So a lock
+that several requests share is waited for inside `apart` of
+`lunarlight-apart`, which the hosts of `lunarlight-moth` run every event
+through.
 
 ## No poisoning
 

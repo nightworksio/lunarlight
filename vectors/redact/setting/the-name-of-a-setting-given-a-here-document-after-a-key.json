@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/the-name-of-a-setting-given-a-here-document-after-a-key",
+  "input": {
+    "text": "password= zq9xwpassword=<<EOT\nab\nEOT\nend"
+  },
+  "expect": {
+    "ok": {
+      "text": "password= [REDACTED][REDACTED]<<EOT\n[REDACTED]\nEOT\nend",
+      "report": {
+        "key:_password": 1,
+        "key:password": 2
+      }
+    }
+  }
+}

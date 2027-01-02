@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/right-to-left-with-a-digit-first",
+  "input": {
+    "name": "1a.\u05d0",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "bidi"
+  }
+}

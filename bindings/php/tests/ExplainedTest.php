@@ -11,13 +11,14 @@ use Lunarlight\Http\Method;
 use Lunarlight\Http\Request;
 use Lunarlight\Locale;
 use Lunarlight\MessageFormat;
-use Lunarlight\Native\Trace;
+use Lunarlight\OpenId;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Redact;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Statement;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Trace;
 use Lunarlight\Webhook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -25,7 +26,7 @@ use ReflectionMethod;
 use Throwable;
 
 /**
- * Each exception over the bridge explains itself as its engine explains its own error, whether the
+ * Each exception of an engine explains itself as its engine explains its own error, whether the
  * extension threw it or an application made it: what happened in the engine's words, under the code
  * it is handed, with its own message as the detail.
  */
@@ -56,6 +57,16 @@ final class ExplainedTest extends TestCase
             'a message that is not read' => [
                 MessageFormat\Unreadable::class,
                 static fn(): mixed => MessageFormat\Message::parse('{$x'),
+                'Something is wrong with the message.',
+            ],
+            'a header that is not read' => [
+                MessageFormat\Unreadable::class,
+                static fn(): mixed => MessageFormat\PluralForms::parse('nplurals=2'),
+                'The Plural-Forms header of the catalog cannot be read.',
+            ],
+            'a message not read to be pseudo-localised' => [
+                MessageFormat\Unreadable::class,
+                static fn(): mixed => MessageFormat\Pseudo::preset('accented')->write('{$x'),
                 'Something is wrong with the message.',
             ],
             'an expression with no value' => [
@@ -118,13 +129,14 @@ final class ExplainedTest extends TestCase
     {
         $thrown = Printing::thrown(static fn(): mixed => Locale\Tag::parse(str_repeat('a', 9)));
         self::assertInstanceOf(Locale\TagError::class, $thrown);
-        $made = new Locale\TagError($thrown->fault, $thrown->subtag);
+        $made = new Locale\TagError($thrown->reason, $thrown->subtag);
         self::assertSame(self::explained($thrown), self::explained($made));
         foreach (
             [
                 new Webhook\Refused(Webhook\Reason::WrongSignature),
                 Webhook\Refused::unkept($thrown),
                 new Webhook\Unsigned(Webhook\UnsignedReason::NoId),
+                new OpenId\Refused(OpenId\Reason::WrongSignature),
                 Printing::thrown(static fn(): mixed => Statement\Reader::read('', new Statement\Options(2026))),
             ] as $refused
         ) {

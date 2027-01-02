@@ -14,6 +14,7 @@ import {
     ScheduleError,
     Stretch,
 } from '../src/index.ts';
+import { MOST_STEPS } from '../src/error.ts';
 import { DAYS_AHEAD } from '../src/quiet.ts';
 import { formatter, instant, wallOf } from '../src/zone.ts';
 
@@ -35,6 +36,7 @@ test("the constants are the crate's", () => {
     const table = tables('schedule');
     expect(table['MOST_BYTES']).toBe(MOST_BYTES);
     expect(table['MOST_MINUTES']).toBe(MOST_MINUTES);
+    expect(table['MOST_STEPS']).toEqual(Object.entries(MOST_STEPS));
     expect(table['SHORTCUTS']).toEqual(Object.entries(SHORTCUTS));
     expect(table['QUIET_DAYS_AHEAD']).toBe(DAYS_AHEAD);
 });
@@ -53,6 +55,10 @@ describe('Cron', () => {
 
     test('fields are read as the crate reads them', () => {
         expect(Cron.parse(' \t@hourly \t').values('minute')).toEqual([0]);
+        expect(Cron.parse('@yearly').values('month')).toEqual([1]);
+        expect(Cron.parse('@annually').values('day')).toEqual([1]);
+        expect(Cron.parse('@midnight').values('hour')).toEqual([0]);
+        expect(Cron.parse('10-59/20 * * * *').values('minute')).toEqual([10, 30, 50]);
         expect(Cron.parse('*/59 * * * *').values('minute')).toEqual([0, 59]);
         expect(Cron.parse('00000000005 * * * *').values('minute')).toEqual([5]);
         // A day its months never have is enough where a day of the week is too.
@@ -80,7 +86,12 @@ describe('Cron', () => {
         ['* * * * Wed', 'name', 'weekday'],
         ['* * 5-0 * *', 'out_of_bounds', 'day'],
         ['* 1- * * *', 'value', 'hour'],
-        ['@yearly', 'shortcut', undefined],
+        ['@Yearly', 'shortcut', undefined],
+        ['10/20 * * * *', 'step', 'minute'],
+        ['70/5 * * * *', 'step', 'minute'],
+        ['0 0 1/2 * *', 'step', 'day'],
+        ['*/2,5/2 * * * *', 'step', 'minute'],
+        ['70-80/5 * * * *', 'out_of_bounds', 'minute'],
         ['0 0 30 2 *', 'never', undefined],
     ])('%s is refused for its reason', (written, kind, field) => {
         const error = refusal(() => Cron.parse(written));
@@ -92,10 +103,10 @@ describe('Cron', () => {
             'the minute field holds a number outside 0 to 59',
         );
         expect(refusal(() => Cron.parse('* * */32 * *')).message).toBe(
-            'the day field holds a step that is not 1 to 31',
+            'the day field holds a step that is not 1 to 31, or one after a single number',
         );
         expect(refusal(() => Cron.parse('@reboot')).message).toBe(
-            'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+            'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually',
         );
         expect(refusal(() => Quiet.parse('22:00-22:00', 'UTC')).message).toBe(
             'the window starts and ends at the same minute',
@@ -120,7 +131,7 @@ describe('Cron', () => {
             ],
             [
                 new ScheduleError('shortcut'),
-                'the shortcut is none of @hourly, @daily, @weekly and @monthly',
+                'the shortcut is none of @hourly, @daily, @midnight, @weekly, @monthly, @yearly and @annually',
             ],
             [
                 new ScheduleError('name', 'weekday'),
@@ -144,7 +155,7 @@ describe('Cron', () => {
             ],
             [
                 new ScheduleError('step', 'minute'),
-                'the minute field holds a step that is not 1 to 59',
+                'the minute field holds a step that is not 1 to 60, or one after a single number',
             ],
             [new ScheduleError('never'), 'the expression names only days its months never have'],
             [new ScheduleError('window'), 'the window is not two times of day joined by -'],
@@ -160,7 +171,12 @@ describe('Cron', () => {
         });
         for (const [error, message] of said) {
             expect(error.message).toBe(message);
-            expect(error.said.id).toBe(`schedule.kind.${error.kind}`);
+            // A text longer than is read is said as every reader says it.
+            expect(error.said.id).toBe(
+                error.kind === 'too_long'
+                    ? 'said.refused.text_too_long'
+                    : `schedule.kind.${error.kind}`,
+            );
         }
     });
 });
@@ -185,8 +201,10 @@ describe('Schedule', () => {
         expect(leap.nextAfter(utc('9997-03-01T00:00:00Z'))).toBeUndefined();
     });
 
-    test("a zone's formatter is made once", () => {
+    test("a zone's formatter is made once, and kept by the zone's name whatever its spelling", () => {
         expect(formatter('Europe/Amsterdam')).toBe(formatter('Europe/Amsterdam'));
+        expect(formatter('europe/AMSTERDAM')).toBe(formatter('Europe/Amsterdam'));
+        expect(formatter('america/new_york')).toBe(formatter('America/New_York'));
     });
 
     test('a zone Intl does not know is refused as Intl refuses it', () => {
@@ -285,6 +303,14 @@ describe('the calendar and the zones', () => {
         expect([weekday(1970, 1, 1), weekday(2032, 2, 29), weekday(-9999, 1, 1)]).toEqual([
             4, 0, 1,
         ]);
+    });
+
+    test('a date the calendar does not have is refused, not counted as another', () => {
+        expect(() => weekday(2023, 2, 29)).toThrow('2023 2 29 is no date');
+        expect(() => weekday(2024, 13, 1)).toThrow(RangeError);
+        const wall = { year: 2024, month: 4, day: 31, hour: 0, minute: 0 };
+        expect(() => seconds(wall)).toThrow('2024 4 31 is no date');
+        expect(seconds({ ...wall, day: 30 })).toBe(19_843 * 86_400);
     });
 
     test('a wall clock is read before the common era and stays in the years jiff holds', () => {

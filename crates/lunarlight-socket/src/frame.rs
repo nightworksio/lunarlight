@@ -12,7 +12,8 @@
 //! page's script cannot write bytes a proxy between them reads as a request
 //! of its own (RFC 6455 §10.3). A client reads with [`Frames::new`] and
 //! writes with [`frame`]; a server reads with [`Frames::from_client`] and
-//! writes with [`unmasked`].
+//! writes with [`unmasked`]. A [`Session`](crate::Session) holds both for its
+//! side, with what each answers the other.
 //!
 //! Every buffer here that held a message is wiped when it is done with, and
 //! a frame written is handed over in a buffer that is wiped when it is
@@ -29,11 +30,11 @@ use crate::messages;
 
 /// The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a
 /// ping and a pong carry no more.
-pub const CONTROL: usize = 125;
+pub const MOST_CONTROL_BYTES: usize = 125;
 
 /// The most bytes of a frame's head: two, eight of length, and the four of
 /// the key a client masks its frame with, which a server's frame has not.
-const HEAD: usize = 14;
+const MOST_HEAD_BYTES: usize = 14;
 
 /// How many bytes received are held at once before they are framed.
 const INBOX: usize = 16 << 10;
@@ -121,30 +122,35 @@ pub fn closing(code: u16) -> Vec<u8> {
 /// §5.3), which is four bytes no one could have foretold, drawn afresh for
 /// each frame.
 ///
-/// Nothing where a control frame's payload is longer than [`CONTROL`].
+/// Nothing where a control frame's payload is longer than [`MOST_CONTROL_BYTES`].
 #[must_use]
 pub fn frame(opcode: Opcode, payload: &[u8], key: [u8; 4]) -> Option<Zeroizing<Vec<u8>>> {
-    written(opcode, payload, Some(key))
+    fits(opcode, payload).then(|| framed(opcode, payload, Some(key)))
 }
 
 /// `payload` as one whole frame a server sends, which it masks with no key
 /// (RFC 6455 §5.1).
 ///
-/// Nothing where a control frame's payload is longer than [`CONTROL`].
+/// Nothing where a control frame's payload is longer than [`MOST_CONTROL_BYTES`].
 #[must_use]
 pub fn unmasked(opcode: Opcode, payload: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
-    written(opcode, payload, None)
+    fits(opcode, payload).then(|| framed(opcode, payload, None))
+}
+
+/// Whether a frame of `opcode` may carry `payload`: a control frame carries no
+/// more than [`MOST_CONTROL_BYTES`].
+const fn fits(opcode: Opcode, payload: &[u8]) -> bool {
+    !opcode.controls() || payload.len() <= MOST_CONTROL_BYTES
 }
 
 /// `payload` as one whole frame, masked with `key` where there is one, its
-/// length written in as few bytes as hold it.
-fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroizing<Vec<u8>>> {
-    if opcode.controls() && payload.len() > CONTROL {
-        return None;
-    }
+/// length written in as few bytes as hold it. A control frame's payload is its
+/// caller's to hold to [`MOST_CONTROL_BYTES`]: an answer carries no more than what it
+/// answers did.
+pub(crate) fn framed(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Zeroizing<Vec<u8>> {
     let length = payload.len();
     let masked = if key.is_some() { MASKED } else { 0 };
-    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(HEAD)));
+    let mut framed = Zeroizing::new(Vec::with_capacity(length.saturating_add(MOST_HEAD_BYTES)));
     framed.push(opcode.ending());
     // The second byte is the mask bit and a length code below it, which
     // adding the two sets as one.
@@ -172,7 +178,7 @@ fn written(opcode: Opcode, payload: &[u8], key: Option<[u8; 4]>) -> Option<Zeroi
         }
         None => framed.extend_from_slice(payload),
     }
-    Some(framed)
+    framed
 }
 
 /// What arrived, whole.
@@ -232,7 +238,7 @@ pub enum Broken {
     Opcode,
     /// It is a control frame, and says that more of it follows.
     Fragmented,
-    /// It is a control frame of more than [`CONTROL`] bytes.
+    /// It is a control frame of more than [`MOST_CONTROL_BYTES`] bytes.
     LongControl,
     /// It begins a message where another goes on.
     Unfinished,
@@ -291,7 +297,7 @@ lunarlight_said::says!(Broken);
 /// closed with [`code`](Self::code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Fault {
+pub enum FrameError {
     /// A frame RFC 6455 does not allow, closed with `1002`.
     Protocol {
         /// What is wrong with it.
@@ -305,7 +311,7 @@ pub enum Fault {
     TooLong,
 }
 
-impl Fault {
+impl FrameError {
     /// The code the socket is closed with.
     #[must_use]
     pub const fn code(&self) -> u16 {
@@ -328,7 +334,7 @@ impl Fault {
     }
 }
 
-impl Fault {
+impl FrameError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Protocol { why } => messages::fault_protocol(why),
@@ -338,9 +344,9 @@ impl Fault {
     }
 }
 
-lunarlight_said::says!(Fault);
+lunarlight_said::says!(FrameError);
 
-impl std::error::Error for Fault {}
+impl std::error::Error for FrameError {}
 
 /// A frame whose payload is being read.
 struct Frame {
@@ -387,7 +393,7 @@ pub struct Frames {
     start: usize,
     end: usize,
     /// The head being read, wiped as it is dropped half read.
-    head: Zeroizing<[u8; HEAD]>,
+    head: Zeroizing<[u8; MOST_HEAD_BYTES]>,
     heard: usize,
     frame: Option<Frame>,
     message: Zeroizing<Vec<u8>>,
@@ -421,13 +427,13 @@ impl Frames {
             inbox: Zeroizing::new(vec![0; INBOX].into_boxed_slice()),
             start: 0,
             end: 0,
-            head: Zeroizing::new([0; HEAD]),
+            head: Zeroizing::new([0; MOST_HEAD_BYTES]),
             heard: 0,
             frame: None,
             message: Zeroizing::new(Vec::new()),
             text: None,
             checked: 0,
-            control: Zeroizing::new(Vec::with_capacity(CONTROL)),
+            control: Zeroizing::new(Vec::with_capacity(MOST_CONTROL_BYTES)),
             most,
             over: false,
             from_client,
@@ -467,7 +473,7 @@ impl Frames {
 
     /// What arrived whole next, a fault that ends the socket, or nothing
     /// where more bytes are needed or the socket is over.
-    pub fn arrived(&mut self) -> Option<Result<Arrived, Fault>> {
+    pub fn arrived(&mut self) -> Option<Result<Arrived, FrameError>> {
         if self.over {
             return None;
         }
@@ -528,7 +534,7 @@ impl Frames {
 
     /// One step: a frame's head read, some of its payload, or what it
     /// ends.
-    fn step(&mut self) -> Result<Step, Fault> {
+    fn step(&mut self) -> Result<Step, FrameError> {
         let Some(frame) = &mut self.frame else {
             return self.headed();
         };
@@ -552,7 +558,7 @@ impl Frames {
             }
             let read = self.inbox.get(start..end).unwrap_or_default();
             if opcode.controls() {
-                held(&mut self.control, read, CONTROL);
+                held(&mut self.control, read, MOST_CONTROL_BYTES);
             } else {
                 held(&mut self.message, read, self.most);
                 if self.text == Some(true) {
@@ -571,7 +577,7 @@ impl Frames {
     }
 
     /// A frame's head read, as far as the bytes waiting go.
-    fn headed(&mut self) -> Result<Step, Fault> {
+    fn headed(&mut self) -> Result<Step, FrameError> {
         // The second byte says how many bytes of length follow it, once it
         // is read, and a client's frame has its key after them.
         let needed = if self.heard < 2 {
@@ -606,7 +612,7 @@ impl Frames {
         if !opcode.controls() {
             let room = self.most.saturating_sub(self.message.len());
             if length > u64::try_from(room).unwrap_or(u64::MAX) {
-                return Err(Fault::TooLong);
+                return Err(FrameError::TooLong);
             }
             if self.text.is_none() {
                 self.text = Some(opcode == Opcode::Text);
@@ -623,7 +629,7 @@ impl Frames {
         self.frame = Some(Frame {
             opcode,
             fin,
-            // Within `most`, or within `CONTROL`, so within a `usize`.
+            // Within `most`, or within `MOST_CONTROL_BYTES`, so within a `usize`.
             left: usize::try_from(length).unwrap_or(usize::MAX),
             key,
             read: 0,
@@ -656,8 +662,8 @@ impl Frames {
     /// The first two bytes of a frame's head, held to what each side may
     /// send the other where they agreed no extension, as soon as they are
     /// read.
-    fn judged(&self) -> Result<(), Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn judged(&self) -> Result<(), FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let (first, second) = self.pair();
         if first & RESERVED != 0 {
             return refused(Broken::Extended);
@@ -675,7 +681,9 @@ impl Frames {
             bits => match Opcode::of(bits) {
                 None => refused(Broken::Opcode),
                 Some(opcode) if opcode.controls() && !fin => refused(Broken::Fragmented),
-                Some(opcode) if opcode.controls() && usize::from(second & 0x7F) > CONTROL => {
+                Some(opcode)
+                    if opcode.controls() && usize::from(second & 0x7F) > MOST_CONTROL_BYTES =>
+                {
                     refused(Broken::LongControl)
                 }
                 Some(opcode) if !opcode.controls() && self.text.is_some() => {
@@ -688,8 +696,8 @@ impl Frames {
 
     /// The length the head gives the frame's payload, written in as few
     /// bytes as hold it (RFC 6455 §5.2).
-    fn length(&self) -> Result<u64, Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn length(&self) -> Result<u64, FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let (_, second) = self.pair();
         match second & 0x7F {
             126 => {
@@ -718,7 +726,7 @@ impl Frames {
     }
 
     /// What a frame whose payload is all read ends.
-    fn ended(&mut self, opcode: Opcode, fin: bool) -> Result<Step, Fault> {
+    fn ended(&mut self, opcode: Opcode, fin: bool) -> Result<Step, FrameError> {
         match opcode {
             Opcode::Ping => Ok(Step::Arrived(Arrived::Ping(Zeroizing::new(mem::take(
                 &mut *self.control,
@@ -739,7 +747,7 @@ impl Frames {
                     .map(|text| Step::Arrived(Arrived::Text(text)))
                     .map_err(|refused| {
                         refused.into_bytes().zeroize();
-                        Fault::NotText
+                        FrameError::NotText
                     })
             }
             Opcode::Binary => {
@@ -753,8 +761,8 @@ impl Frames {
 
     /// A close's payload read: nothing, or a code a close may carry and a
     /// reason that is UTF-8.
-    fn closed(&mut self) -> Result<Step, Fault> {
-        let refused = |why: Broken| Err(Fault::Protocol { why });
+    fn closed(&mut self) -> Result<Step, FrameError> {
+        let refused = |why: Broken| Err(FrameError::Protocol { why });
         let payload = mem::take(&mut *self.control);
         let payload = Zeroizing::new(payload);
         let mut reader = Reader::new(&payload);
@@ -769,7 +777,7 @@ impl Frames {
             return refused(Broken::UnsentCode);
         }
         if std::str::from_utf8(reason).is_err() {
-            return Err(Fault::NotText);
+            return Err(FrameError::NotText);
         }
         Ok(Step::Arrived(Arrived::Close(Some(code))))
     }
@@ -778,14 +786,14 @@ impl Frames {
     /// checked: a byte that can begin or go on with no character fails at
     /// once, and a character cut short is left for what arrives next, or
     /// for the message's end.
-    fn check(&mut self) -> Result<(), Fault> {
+    fn check(&mut self) -> Result<(), FrameError> {
         let unchecked = self.message.get(self.checked..).unwrap_or_default();
         match std::str::from_utf8(unchecked) {
             Ok(_) => {
                 self.checked = self.message.len();
                 Ok(())
             }
-            Err(error) if error.error_len().is_some() => Err(Fault::NotText),
+            Err(error) if error.error_len().is_some() => Err(FrameError::NotText),
             Err(error) => {
                 self.checked = self.checked.saturating_add(error.valid_up_to());
                 Ok(())

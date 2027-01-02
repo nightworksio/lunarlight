@@ -9,7 +9,7 @@
 // is held to the names the API answers to: its `Host`, and its `Origin` where it has one, each at
 // the port the API listens on.
 
-import { cut, lower } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { Address } from '@nightworksio/lunarlight-ip';
 
 import { agreed, hostAndPort } from './base.ts';
@@ -33,7 +33,7 @@ export type NotHereKind = 'host' | 'origin';
 
 const SAYS: Readonly<Record<NotHereKind, string>> = {
     host: "the request's Host names no host this listens as, at its port",
-    origin: "the request's Origin names no origin this listens at",
+    origin: "the request's Origin, or its Sec-Fetch-Site, names no origin this listens at",
 };
 
 /**
@@ -52,32 +52,44 @@ export class NotHere extends Error {
     }
 }
 
+/** The addresses a strict API answers to, as they are written. */
+const STRICT: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]']);
+
+/** What a {@link Listening} holds. */
+interface Place {
+    readonly port: number;
+    readonly encrypted: boolean;
+    readonly beyond: boolean;
+    readonly strict: boolean;
+    readonly names: readonly HostName[];
+}
+
 /**
  * Where a local API listens: the port, whether it is served over TLS, whether it is offered past
- * this machine, and the names it answers to besides loopback's.
+ * this machine, the names it answers to besides loopback's, and how strictly it reads an address and
+ * its port.
  *
  * On this machine alone it answers to loopback's names, `localhost` and any name under it (RFC 6761
  * §6.3), and to any loopback address; offered past this machine, to any address written as one too,
  * which cannot be made to resolve anywhere. Each name the caller gives besides is answered to on
- * either. A request with no `Origin` is let through: a script is entitled to say nothing of where it
- * is, and it is the browser this exists to catch, which always names it.
+ * either.
+ *
+ * A browser sends no `Origin` with a `GET` it navigates to or loads an image by, so a page of another
+ * site reaches the API through those. Such a request carries `Sec-Fetch-Site` (Fetch Metadata), and
+ * one that says `cross-site` is refused. A request with neither header is let through: a script is
+ * entitled to say nothing of where it is, and it is the browser this exists to catch, and a browser
+ * that names neither is one too old to send either.
  */
 export class Listening {
-    readonly #port: number;
-    readonly #encrypted: boolean;
-    readonly #beyond: boolean;
-    readonly #names: readonly HostName[];
+    readonly #place: Place;
 
-    private constructor(
-        port: number,
-        encrypted: boolean,
-        beyond: boolean,
-        names: readonly HostName[],
-    ) {
-        this.#port = port;
-        this.#encrypted = encrypted;
-        this.#beyond = beyond;
-        this.#names = names;
+    private constructor(place: Place) {
+        this.#place = place;
+    }
+
+    /** The same, but for what `changed` says. */
+    #with(changed: Partial<Place>): Listening {
+        return new Listening({ ...this.#place, ...changed });
     }
 
     /**
@@ -89,27 +101,43 @@ export class Listening {
         if (!Number.isInteger(port) || port < 0 || port > 0xffff) {
             throw new RangeError(`${port} is no port`);
         }
-        return new Listening(port, false, false, []);
+        return new Listening({ port, encrypted: false, beyond: false, strict: false, names: [] });
     }
 
     /** Served over TLS, so that a `Host` naming no port names 443. */
     encrypted(): Listening {
-        return new Listening(this.#port, true, this.#beyond, this.#names);
+        return this.#with({ encrypted: true });
     }
 
     /** Offered past this machine, so that a host written as an address answers too. */
     beyond(): Listening {
-        return new Listening(this.#port, this.#encrypted, true, this.#names);
+        return this.#with({ beyond: true });
+    }
+
+    /**
+     * Answering to `127.0.0.1` and `[::1]` alone of the loopback addresses, each as it is written here:
+     * not to another of them, nor to another spelling of these two. And a `Host` or an `Origin` that
+     * names no port is refused, whatever its scheme's is.
+     *
+     * `localhost` and a name under it answer still, with the port, as people type them: both stay on
+     * this machine (RFC 6761 §6.3). A name that only resolves to loopback is refused, as it always is.
+     *
+     * A browser leaves the port out where it is its scheme's, 80 or 443, so one reaches an API held
+     * strictly at another port alone. What {@link beyond} and {@link named} add answers still, with
+     * its port.
+     */
+    strictly(): Listening {
+        return this.#with({ strict: true });
     }
 
     /** Answering to `name` too, compared without regard to case or the dot of the root. */
     named(name: HostName): Listening {
-        return new Listening(this.#port, this.#encrypted, this.#beyond, [...this.#names, name]);
+        return this.#with({ names: [...this.#place.names, name] });
     }
 
     /** The port it listens on. */
     port(): number {
-        return this.#port;
+        return this.#place.port;
     }
 
     /**
@@ -138,7 +166,7 @@ export class Listening {
     admitsHost(headers: Headers): void {
         const hosts = headerValues(headers, 'host');
         const [host] = hosts;
-        const fallback = this.#encrypted ? HTTPS_PORT : HTTP_PORT;
+        const fallback = this.#place.encrypted ? HTTPS_PORT : HTTP_PORT;
         if (host === undefined || hosts.length > 1 || !this.#answers(host, fallback)) {
             throw new NotHere('host');
         }
@@ -150,12 +178,21 @@ export class Listening {
      * stops no name rebound to this machine, whose pages name themselves in both, so what stands
      * before the server has to hold the `Host`.
      *
-     * @throws {NotHere} `origin` where the `Origin` is sent twice, cannot be read or names elsewhere
+     * A request with no `Origin` is held to its `Sec-Fetch-Site`, where it has one: a browser that
+     * sends it for a navigation or an image of a page of another site says `cross-site`. A request
+     * with neither is let through.
+     *
+     * @throws {NotHere} `origin` where the `Origin` is sent twice, cannot be read or names elsewhere,
+     *   or where there is none and a `Sec-Fetch-Site` says `cross-site`
      */
     admitsOrigin(headers: Headers): void {
         const origins = headerValues(headers, 'origin');
         const [origin] = origins;
-        if (origin !== undefined && (origins.length > 1 || !this.#answersOrigin(origin))) {
+        const refused =
+            origin === undefined
+                ? headerValues(headers, 'sec-fetch-site').some(isCrossSite)
+                : origins.length > 1 || !this.#answersOrigin(origin);
+        if (refused) {
             throw new NotHere('origin');
         }
     }
@@ -175,7 +212,10 @@ export class Listening {
         );
     }
 
-    /** Whether `authority` names a host this answers to, at its port, a missing one `fallback`. */
+    /**
+     * Whether `authority` names a host this answers to, at its port, a missing one `fallback`, or
+     * refused where this is strict.
+     */
     #answers(authority: string, fallback: number): boolean {
         let host: string;
         let port: number | undefined;
@@ -184,14 +224,15 @@ export class Listening {
         } catch {
             return false;
         }
-        if ((port ?? fallback) !== this.#port) {
+        const { strict, beyond, names } = this.#place;
+        if ((port ?? (strict ? undefined : fallback)) !== this.#place.port) {
             return false;
         }
         const named = namedBy(host);
         if (named instanceof HostName) {
-            return isLocalhost(named) || this.#names.some((name) => name.same(named));
+            return isLocalhost(named) || names.some((name) => name.same(named));
         }
-        return named !== undefined && (this.#beyond || isLoopback(named));
+        return named !== undefined && (beyond || (strict ? STRICT.has(host) : isLoopback(named)));
     }
 }
 
@@ -256,4 +297,13 @@ function isLoopback(address: Address): boolean {
     return unmapped.version() === 4
         ? bytes[0] === 127
         : bytes.every((byte, at) => byte === (at === 15 ? 1 : 0));
+}
+
+/**
+ * Whether a `Sec-Fetch-Site` says `cross-site`, in any case, or lists it among what it says: a field
+ * sent twice is one list, and a request that says it came from another site anywhere in it is held
+ * to that.
+ */
+function isCrossSite(site: string): boolean {
+    return site.split(',').some((said) => lower(trimmed(said, ' \t')) === 'cross-site');
 }

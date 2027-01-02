@@ -1,0 +1,69 @@
+{
+  "component": "url",
+  "case": "slice/between-two-parts",
+  "input": {
+    "url": "https://user:pass@example.com:8080/a/b?c=d#e",
+    "runs": [
+      {
+        "from": "after_scheme",
+        "to": "before_username"
+      },
+      {
+        "from": "after_username",
+        "to": "before_password"
+      },
+      {
+        "from": "after_password",
+        "to": "before_host"
+      },
+      {
+        "from": "after_host",
+        "to": "before_port"
+      },
+      {
+        "from": "after_port",
+        "to": "before_path"
+      },
+      {
+        "from": "after_path",
+        "to": "before_query"
+      },
+      {
+        "from": "after_query",
+        "to": "before_fragment"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "://",
+        "exposed": "://"
+      },
+      {
+        "slice": null,
+        "exposed": ":"
+      },
+      {
+        "slice": "@",
+        "exposed": "@"
+      },
+      {
+        "slice": ":",
+        "exposed": ":"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "?",
+        "exposed": "?"
+      },
+      {
+        "slice": "#",
+        "exposed": "#"
+      }
+    ]
+  }
+}

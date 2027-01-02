@@ -2,9 +2,9 @@
 //! reads the bytes received, and asks for TLS where it needs it, so any
 //! stream on any runtime carries it.
 
+use lunarlight_idna::host::is_host_name;
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::address::is_host_name;
 use crate::auth::{Auth, Mechanism};
 use crate::error::{Error, Kind, Stage};
 use crate::message::Envelope;

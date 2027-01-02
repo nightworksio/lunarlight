@@ -7,11 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Never published: every crate takes it as a dev-dependency alone, by its
-# path, which cargo drops from what it publishes, and its conformance suites
-# read fixtures of crypto's from outside its directory, which a package
-# cannot hold.
-publish = false
+keywords = ["testing", "fake", "mock", "conformance", "fixtures"]
+categories = ["development-tools::testing"]
 
 # One for each component whose ports are faked here. All of them are on, so the
 # checks of this crate check every fake. A project turns them off and names the
@@ -20,12 +17,14 @@ publish = false
 #   lunarlight-testkit = { …, default-features = false, features = ["clock"] }
 [features]
 default = [
+    "aws",
     "aws-lambda",
     "claim",
     "clock",
     "crypto",
     "daemon",
     "described",
+    "doctor",
     "egress",
     "files",
     "forge",
@@ -36,6 +35,7 @@ default = [
     "llm",
     "log",
     "mailer",
+    "markdown",
     "pace",
     "promql",
     "queue",
@@ -53,6 +53,8 @@ default = [
     "webhook-sender",
     "workflow",
 ]
+# Where the credentials a request is signed with come from, as a test says.
+aws = ["dep:lunarlight-aws"]
 # A Lambda function and a server of its HTTP requests, which answer as a
 # test says.
 aws-lambda = [
@@ -81,6 +83,9 @@ daemon = ["dep:lunarlight-daemon"]
 # The values a vector describes rather than writes out, read back from the
 # JSON an answer is, and the bytes it writes in base64.
 described = ["dep:serde_json"]
+# A check that answers the finding it is made with, or never answers, and
+# counts how often it was asked.
+doctor = ["dep:lunarlight-doctor"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock. Together, on a wasm target, they bring the suite every egress
 # adapter is held to inside its host.
@@ -103,6 +108,11 @@ log = ["dep:lunarlight-log"]
 # What a mail leaves through; its tests hand a mailer the time and the bytes
 # of an id.
 mailer = ["clock", "dep:lunarlight-mailer", "rand"]
+# Whether a message a chat profile of `lunarlight-markdown` wrote could
+# mention anyone or lead anywhere it does not show, judged of the crate's
+# own `Message` and `Profile`. The oracle that judges a message handed over
+# as text needs no feature, so the crate's own tests take it without one.
+markdown = ["dep:lunarlight-markdown"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 # The series a store of metrics selects from, which it can answer late.
@@ -125,7 +135,7 @@ socket = ["clock", "http", "dep:lunarlight-socket"]
 # that keep what their sessions hand them, which a test's session draws its
 # randomness for from the fake.
 gateway = ["dep:lunarlight-gateway", "rand", "socket"]
-store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
+store = ["dep:lunarlight-store", "dep:lunarlight-withheld"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
 # The file of a crate's constants is JSON.
@@ -153,6 +163,8 @@ lunarlight-claim = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-daemon = { workspace = true, optional = true }
+# The port of a check, without the renderers for a CI.
+lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 # The bytes a vector writes in hex and in base64, read and written as every
 # component reads and writes them.
@@ -166,6 +178,7 @@ lunarlight-json = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
 lunarlight-log = { workspace = true, optional = true }
 lunarlight-mailer = { workspace = true, optional = true }
+lunarlight-markdown = { workspace = true, optional = true, features = ["parse"] }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
@@ -181,6 +194,7 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webhook-sender = { workspace = true, optional = true }
+lunarlight-withheld = { workspace = true, optional = true }
 lunarlight-workflow = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }
@@ -226,6 +240,12 @@ required-features = ["tables"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# A part of it is for a WebAssembly component alone, which Linux's
+# documentation leaves out.
+all-features = true
+targets = ["x86_64-unknown-linux-gnu", "wasm32-wasip2"]
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

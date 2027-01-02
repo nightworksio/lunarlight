@@ -1,0 +1,13 @@
+{
+  "component": "sql",
+  "case": "file/a-date-for-a-version",
+  "input": {
+    "file": "20261214093000_notes.sql"
+  },
+  "expect": {
+    "ok": {
+      "version": 20261214093000,
+      "name": "notes"
+    }
+  }
+}

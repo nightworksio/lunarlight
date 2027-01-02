@@ -1,0 +1,30 @@
+{
+  "component": "schema",
+  "case": "suite/id/base-uri-change",
+  "input": {
+    "description": "base URI change",
+    "schema": "{\"$id\": \"http://localhost:1234/\", \"items\": {\"$id\": \"baseUriChange/\", \"items\": {\"$ref\": \"folderInteger.json\"}}}",
+    "external": [
+      [
+        "http://localhost:1234/baseUriChange/folderInteger.json",
+        "{\"type\": \"integer\"}"
+      ]
+    ],
+    "tests": [
+      {
+        "description": "base URI change ref valid",
+        "data": "[[1]]"
+      },
+      {
+        "description": "base URI change ref invalid",
+        "data": "[[\"a\"]]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "hls",
+  "case": "every/limits/bytes",
+  "input": {
+    "playlist": "a.ts\n",
+    "limits": {
+      "bytes": 4,
+      "lines": 9,
+      "expanded": 9
+    },
+    "replace": {}
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

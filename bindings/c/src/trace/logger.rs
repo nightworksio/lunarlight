@@ -4,18 +4,21 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::Logger;
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
+    handle, held, told,
 };
 use crate::redact::LunarlightRedactor;
 
 /// What writes a service's log records and keeps them until the host
 /// sends them.
-pub struct LunarlightLogger(Logger);
+pub struct LunarlightLogger(Logger, Broken);
+
+handle!(LunarlightLogger(Logger));
 
 /// The logger the JSON at `described` configures, sending its records to
 /// `endpoint`, each text through `redactor`.
@@ -32,18 +35,14 @@ pub unsafe extern "C" fn lunarlight_trace_logger_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightLogger>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let endpoint = held(endpoint, "the endpoint")?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `described_len` bytes at `described`.
-        let described = unsafe { text(described, described_len) }?;
+    boundary!(failure, place[out], held[endpoint "the endpoint", redactor "the redactor"], read[text(described, described_len)] => {
         let logger = Logger::new(described, &endpoint.0, &redactor.0)?;
-        Ok(handed(out, LunarlightLogger(logger)))
+        Ok(handed(out, LunarlightLogger::of(logger)))
     })
 }
 
-/// Writes the record the JSON at `emitted` says at `now`.
+/// Writes the record the JSON at `emitted` says at `now`, in milliseconds
+/// after the Unix epoch.
 ///
 /// # Safety
 ///
@@ -53,14 +52,11 @@ pub unsafe extern "C" fn lunarlight_trace_logger_emit(
     logger: Option<&LunarlightLogger>,
     emitted: *const u8,
     emitted_len: usize,
-    now: f64,
+    now: i64,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let logger = held(logger, "the logger")?;
-        // SAFETY: the caller lends `emitted_len` bytes at `emitted`.
-        let emitted = unsafe { text(emitted, emitted_len) }?;
-        logger.0.emit(emitted, now)?;
+    boundary!(failure, held[logger "the logger"], read[text(emitted, emitted_len)] => {
+        logger.0.emit(emitted, Instant::of(now)?)?;
         Ok(LunarlightStatus::Done)
     })
 }
@@ -73,8 +69,7 @@ pub extern "C" fn lunarlight_trace_logger_counts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(logger, "the logger")?.0.counts()))
     })
 }
@@ -86,23 +81,22 @@ pub extern "C" fn lunarlight_trace_logger_pending(
     out: Option<&mut MaybeUninit<usize>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(out, held(logger, "the logger")?.0.pending()))
     })
 }
 
-/// Whether what it holds is due to be sent at `now`.
+/// Whether what it holds is due to be sent at `now`, in milliseconds after
+/// the Unix epoch.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_logger_due(
     logger: Option<&LunarlightLogger>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<bool>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        Ok(told(out, held(logger, "the logger")?.0.due(now)))
+    boundary!(failure, place[out] => {
+        Ok(told(out, held(logger, "the logger")?.0.due(Instant::of(now)?)))
     })
 }
 
@@ -114,8 +108,7 @@ pub extern "C" fn lunarlight_trace_logger_take(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceExport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(taken(out, held(logger, "the logger")?.0.take()))
     })
 }
@@ -150,9 +143,8 @@ pub unsafe extern "C" fn lunarlight_trace_logger_settle(
     }
 }
 
-/// Frees `logger`, and every record it holds that was not taken. A null
-/// `logger` is nothing to free.
+/// Frees `_logger`, and every record it holds that was not taken. A null
+/// `_logger` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_logger_free(logger: Option<Box<LunarlightLogger>>) {
-    drop(logger);
-}
+pub extern "C" fn lunarlight_trace_logger_free(_logger: Option<Box<LunarlightLogger>>) {}

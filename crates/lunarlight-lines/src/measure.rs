@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use unicode_segmentation::UnicodeSegmentation;
+use lunarlight_unicode::grapheme;
 
 /// What a limit on a text's length counts.
 ///
@@ -57,7 +57,7 @@ impl Measure {
             Self::Chars => text.chars().count(),
             Self::Bytes => text.len(),
             Self::Utf16 => text.encode_utf16().count(),
-            Self::Graphemes => text.graphemes(true).count(),
+            Self::Graphemes => grapheme::count(text),
         }
     }
 
@@ -71,7 +71,7 @@ impl Measure {
             Self::Chars => text.chars().nth(most).is_none(),
             Self::Bytes => text.len() <= most,
             Self::Utf16 => text.encode_utf16().nth(most).is_none(),
-            Self::Graphemes => text.graphemes(true).nth(most).is_none(),
+            Self::Graphemes => grapheme::ends(text).nth(most).is_none(),
         }
     }
 
@@ -128,12 +128,12 @@ impl Measure {
 pub fn graphemes_within(text: &str, room: usize, count: impl Fn(&str) -> usize) -> &str {
     let mut kept = 0_usize;
     let mut end = 0_usize;
-    for (at, grapheme) in text.grapheme_indices(true) {
-        kept = kept.saturating_add(count(grapheme));
+    for cluster in grapheme::clusters(text) {
+        kept = kept.saturating_add(count(cluster));
         if kept > room {
             break;
         }
-        end = at.saturating_add(grapheme.len());
+        end = end.saturating_add(cluster.len());
     }
     text.get(..end).unwrap_or_default()
 }

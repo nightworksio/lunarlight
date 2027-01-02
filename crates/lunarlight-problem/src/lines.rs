@@ -1,14 +1,15 @@
-//! A place a text does not have, bytes that are not text, and a text a
-//! reader refused, explained.
+//! A place a text does not have, bytes that are not text, a text a reader
+//! refused, and bytes a reader refused, explained.
 //!
 //! Here and not beside the error, because `lunarlight-lines` is in the base
 //! layer, below this crate, and names nothing above itself (SPEC 2.1,
 //! principle 5).
 
-use lunarlight_lines::{DecodeError, DecodeKind, Error, Reason, Refusal};
-use lunarlight_said::Says;
+use lunarlight_lines::{ByteReason, ByteRefusal, DecodeError, DecodeKind, Error, Reason, Refusal};
+use lunarlight_said::{Says, Sentence};
 
 use crate::code::Code;
+use crate::file::{Held, said};
 use crate::messages;
 use crate::problem::{Explain, Problem};
 
@@ -48,10 +49,38 @@ impl<K: Reason + Says + Explain> Explain for Refusal<K> {
     }
 }
 
+/// A reader of bytes' own words for why it read none of them: what could
+/// not be read, and what to do about a kind that is no limit. A limit passed
+/// is said alike by every reader, so the reader is asked nothing of it.
+pub trait Unread: ByteReason {
+    /// What could not be read, as the reader names its format: "The gzip
+    /// file cannot be read."
+    fn what() -> Sentence<'static>;
+
+    /// What to do about bytes refused for this kind, which is no limit.
+    fn todo(self) -> Sentence<'static>;
+}
+
+/// A reader's refusal of bytes: a limit passed means the file is larger
+/// than is read, and the caller may split it; anything else means nothing
+/// was read, and the reader says what to do. Its own sentence is the
+/// detail.
+impl<K: Unread> Explain for ByteRefusal<K> {
+    fn explain(&self, code: Code) -> Problem {
+        let kind = self.reason();
+        let (means, todo) = if kind.is_limit() {
+            (said::larger(Held::Read), said::split())
+        } else {
+            (said::unread(), kind.todo())
+        };
+        Problem::saying(code, &K::what(), &means, &todo).detailed(self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use lunarlight_lines::{Decoding, Ends};
-    use lunarlight_said::{Message, says};
+    use lunarlight_said::{Message, Whole, says};
 
     use super::*;
 
@@ -167,5 +196,90 @@ mod tests {
                     .to_owned()
             )
         );
+    }
+
+    /// A reader of bytes' two kinds of fault: a limit and another.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Packed {
+        TooLarge,
+        Magic,
+    }
+
+    impl Packed {
+        const fn message(self) -> Message<'static> {
+            match self {
+                Self::TooLarge => Message::plain("acme.too_large", "it is too large"),
+                Self::Magic => Message::plain("acme.magic", "it is no archive"),
+            }
+        }
+    }
+
+    impl std::fmt::Display for Packed {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            std::fmt::Display::fmt(&self.message(), f)
+        }
+    }
+
+    impl Says for Packed {
+        fn said(&self) -> lunarlight_said::Said<'_> {
+            self.message().into()
+        }
+    }
+
+    impl ByteReason for Packed {
+        fn name(self) -> &'static str {
+            match self {
+                Self::TooLarge => "too_large",
+                Self::Magic => "magic",
+            }
+        }
+
+        fn is_limit(self) -> bool {
+            self == Self::TooLarge
+        }
+
+        fn placed(at: usize, fault: &Self) -> Message<'_> {
+            let at: Whole = at.into();
+            Message::new("acme.at_byte", format!("byte {at}: {fault}"))
+                .public("at", at)
+                .public("fault", fault.said())
+        }
+    }
+
+    impl Unread for Packed {
+        fn what() -> Sentence<'static> {
+            Sentence::plain("acme.what", "The archive cannot be read.")
+        }
+
+        fn todo(self) -> Sentence<'static> {
+            Sentence::plain("acme.todo", "Pack it again.")
+        }
+    }
+
+    #[test]
+    fn a_refusal_of_bytes_is_a_limit_passed_or_nothing_read_as_its_reader_says() {
+        for (kind, name, means, todo) in [
+            (
+                Packed::TooLarge,
+                "too_large",
+                "The file is larger in one place than this application reads.",
+                "Check that it is the file you meant, and split it if it is.",
+            ),
+            (
+                Packed::Magic,
+                "magic",
+                "Nothing in the file was read.",
+                "Pack it again.",
+            ),
+        ] {
+            let refusal = ByteRefusal::new(kind, 7);
+            assert_eq!(refusal.kind(), name);
+            let problem = refusal.explain(NO_PLACE);
+            assert_eq!(problem.code(), NO_PLACE);
+            assert_eq!(problem.what(), "The archive cannot be read.");
+            assert_eq!(problem.means(), means, "{kind:?}");
+            assert_eq!(problem.todo(), todo, "{kind:?}");
+            assert_eq!(problem.detail(), Some(refusal.to_string().as_str()));
+        }
     }
 }

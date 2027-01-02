@@ -5,7 +5,7 @@
 // in `#[_Json(…)]`, an attribute `_Json.php` declares, so that a reader or a writer of the JSON
 // finds it by reflection.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
@@ -20,6 +20,8 @@ import {
     type Planned,
     whole,
 } from './plan.ts';
+import { type Given, given } from './preset.ts';
+import { hides, REDACTED, reaches } from './secret.ts';
 
 const UNSET = '_Unset';
 const UNSET_CASE = '_Unset::Unset';
@@ -32,6 +34,12 @@ const KNOWN = '_Known';
 
 /** Where `_Json` may stand: on a promoted parameter, and so on its property. */
 const JSON_TARGETS = String.raw`#[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]`;
+
+/**
+ * What keeps an argument out of a trace, and so out of what an exception prints: of every parameter
+ * that holds a secret anywhere, as what is refused for its type is none of a class that hides it.
+ */
+const SENSITIVE = String.raw`#[\SensitiveParameter]`;
 
 /** What a file names beside its own types. */
 interface Wants {
@@ -46,6 +54,10 @@ interface Parameter {
     readonly line: string;
     readonly phpstan: string | undefined;
     readonly name: string;
+    /** Whether it is a secret, or holds one no class of its own leaves out. */
+    readonly hidden: boolean;
+    /** Whether it holds a secret anywhere, and so what is handed over for it may. */
+    readonly sensitive: boolean;
 }
 
 /**
@@ -136,11 +148,11 @@ function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
     switch (body.kind) {
         case 'struct':
             writer.line(`final readonly class ${item.name}`);
-            wants = classOf(writer, undefined, body.fields);
+            wants = classOf(writer, item, undefined, body.fields);
             break;
         case 'variant':
             writer.line(`final readonly class ${item.name} implements ${body.union.name}`);
-            wants = classOf(writer, [body.member, body.value, body.tag], body.fields);
+            wants = classOf(writer, item, [body.member, body.value, body.tag], body.fields);
             break;
         case 'tagged':
             writer.line(`interface ${item.name}`);
@@ -156,7 +168,7 @@ function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
             writer.close('}');
             break;
         case 'unrecognised':
-            unrecognised(writer, item.name, body);
+            unrecognised(writer, item, body);
             break;
     }
     return [writer.text, wants];
@@ -168,7 +180,7 @@ function itemOf(namespace: string, item: Item): [string, Wants] | undefined {
  */
 function unrecognised(
     writer: Writer,
-    name: string,
+    { name, secret }: Item,
     { union, tag, known }: Extract<Body, { kind: 'unrecognised' }>,
 ): void {
     const [head, kind, said, meta] =
@@ -179,16 +191,23 @@ function unrecognised(
     writer.open('{');
     writer.doc(`@param ${said} $value`);
     writer.open('public function __construct(');
+    if (secret === true) {
+        writer.line(SENSITIVE);
+    }
     writer.line(`#[${KNOWN}([${known.map((value) => quoted(value)).join(', ')}]${meta})]`);
     writer.line(`public ${kind} $value,`);
     writer.dedent();
     writer.open(') {');
     writer.close('}');
+    if (secret === true) {
+        printed(writer, [['value', true]]);
+    }
     writer.close('}');
 }
 
 function classOf(
     writer: Writer,
+    { secret }: Item,
     tag: readonly [string, string, string] | undefined,
     fields: Fields,
 ): Wants {
@@ -196,7 +215,7 @@ function classOf(
     // come first.
     const parameters: Parameter[] = fields.fields
         .filter((field) => field.required)
-        .map((field) => parameter(field));
+        .map((field) => parameter(field, secret));
     if (tag !== undefined) {
         const [member, value, json] = tag;
         const said = quoted(value);
@@ -206,10 +225,15 @@ function classOf(
             line: `public string $${member} = ${said},`,
             phpstan: said,
             name: member,
+            hidden: secret === true,
+            sensitive: secret === true,
         });
     }
     const optional = fields.fields.filter((field) => !field.required);
-    parameters.push(...optional.map((field) => parameter(field)));
+    append(
+        parameters,
+        optional.map((field) => parameter(field, secret)),
+    );
     if (fields.rest.kind === 'typed') {
         parameters.push({
             doc: undefined,
@@ -217,41 +241,78 @@ function classOf(
             line: `public array $${fields.rest.name} = [],`,
             phpstan: `array<string, ${union(phpstan(fields.rest.type, []))}>`,
             name: fields.rest.name,
+            hidden: secret === true || hides(fields.rest.type),
+            sensitive: secret === true || reaches(fields.rest.type),
         });
     }
-    const wants: Wants = { unset: optional.length > 0, json: false };
+    const unset = optional.some((field) => given(field) === undefined);
     writer.open('{');
     if (parameters.length > 0) {
-        const tags = parameters.flatMap((one) =>
-            one.phpstan === undefined ? [] : [`@param ${one.phpstan} $${one.name}`],
-        );
-        if (tags.length > 0) {
-            writer.doc(tags.join('\n'));
+        constructorOf(writer, parameters);
+        if (parameters.some(({ hidden }) => hidden)) {
+            printed(
+                writer,
+                parameters.map(({ name, hidden }) => [name, hidden]),
+            );
         }
-        writer.open('public function __construct(');
-        for (const one of parameters) {
-            if (one.doc !== undefined) {
-                writer.doc(one.doc);
-            }
-            if (one.json !== undefined) {
-                wants.json = true;
-                writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
-            }
-            writer.line(one.line);
-        }
-        writer.dedent();
-        writer.open(') {');
-        writer.close('}');
     }
     writer.close('}');
-    return wants;
+    return { unset, json: parameters.some(({ json }) => json !== undefined) };
 }
 
-function parameter(field: Member): Parameter {
+/** Writes the constructor that takes `parameters`, each promoted to a property. */
+function constructorOf(writer: Writer, parameters: readonly Parameter[]): void {
+    const tags = parameters.flatMap((one) =>
+        one.phpstan === undefined ? [] : [`@param ${one.phpstan} $${one.name}`],
+    );
+    if (tags.length > 0) {
+        writer.doc(tags.join('\n'));
+    }
+    writer.open('public function __construct(');
+    for (const one of parameters) {
+        if (one.doc !== undefined) {
+            writer.doc(one.doc);
+        }
+        if (one.json !== undefined) {
+            writer.line(`#[${JSON_NAME}(${quoted(one.json)})]`);
+        }
+        if (one.sensitive) {
+            writer.line(SENSITIVE);
+        }
+        writer.line(one.line);
+    }
+    writer.dedent();
+    writer.open(') {');
+    writer.close('}');
+}
+
+/**
+ * Writes what `var_dump` and `print_r` show of a class of `properties`, each with whether it is
+ * hidden: what stands for it then, and otherwise its value.
+ */
+function printed(writer: Writer, properties: readonly (readonly [string, boolean])[]): void {
+    writer.blank();
+    writer.doc('@return array<string, mixed>');
+    writer.line('public function __debugInfo(): array');
+    writer.open('{');
+    writer.open('return [');
+    for (const [name, hidden] of properties) {
+        const shown = hidden ? `'${REDACTED}'` : `$this->${name}`;
+        writer.line(`'${name}' => ${shown},`);
+    }
+    writer.close('];');
+    writer.close('}');
+}
+
+/** The parameter of `field`, hidden where its class is written in place in a `secret`. */
+function parameter(field: Member, secret: boolean | undefined): Parameter {
     const native = nativeOf(field.type, []);
     const stan = phpstan(field.type, []);
     let fallback = '';
-    if (!field.required) {
+    const said = given(field);
+    if (said !== undefined) {
+        fallback = ` = ${presetOf(said)}`;
+    } else if (!field.required) {
         native.push(UNSET);
         stan.push(UNSET);
         fallback = ` = ${UNSET_CASE}`;
@@ -262,7 +323,29 @@ function parameter(field: Member): Parameter {
         line: `public ${declared(native)} $${field.name}${fallback},`,
         phpstan: same(native, stan) ? undefined : union(stan),
         name: field.name,
+        hidden: secret === true || hides(field.type),
+        sensitive: secret === true || reaches(field.type),
     };
+}
+
+/** What a field is where it is left out, as PHP writes it. */
+function presetOf(said: Given): string {
+    switch (said.kind) {
+        case 'null':
+            return 'null';
+        case 'boolean':
+            return String(said.value);
+        case 'integer':
+        case 'number':
+            return said.written;
+        case 'string':
+            return quoted(said.text);
+        case 'word':
+            return `${said.set}::${said.word.name}`;
+        case 'list':
+        case 'map':
+            return '[]';
+    }
 }
 
 /** The types PHP itself says `planned` is, of a union; `seen` holds the aliases being written. */
@@ -276,6 +359,8 @@ function nativeOf(planned: Planned, seen: Item[]): string[] {
             return ['array'];
         case 'nullable':
             return [...nativeOf(planned.inner, seen), 'null'];
+        case 'secret':
+            return nativeOf(planned.inner, seen);
         case 'item':
             return resolved(planned.item, seen, nativeOf);
         default:
@@ -317,6 +402,8 @@ export function read(planned: Planned, number: string, named: (item: Item) => st
             return [`array<string, ${one(planned.value)}>`];
         case 'nullable':
             return [...read(planned.inner, number, named), 'null'];
+        case 'secret':
+            return read(planned.inner, number, named);
         case 'item':
             return named(planned.item);
     }

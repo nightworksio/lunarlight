@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["cron", "schedule", "timezone", "dst", "quiet-hours"]
+categories = ["date-and-time"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -18,6 +20,8 @@ problem = ["dep:lunarlight-problem"]
 # Wall clocks, instants and the rules of a zone, which the caller makes from
 # the database it has. No database is named here.
 jiff.workspace = true
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The now a next time is found after.
 lunarlight-clock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -36,3 +40,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

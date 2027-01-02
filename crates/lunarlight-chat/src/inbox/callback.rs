@@ -13,10 +13,10 @@ use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::{Secret, SecretText};
 
 use super::discord::TOKEN;
-use super::{DISCORD_DEFERRED, DISCORD_EPHEMERAL, Inbox, Reply, Seen, Taking, To};
+use super::{Context, DISCORD_DEFERRED, DISCORD_EPHEMERAL, Inbox, Reply, Seen, Taking, To};
 use crate::act::segment;
 use crate::error::{Error, Kind};
-use crate::target::{DISCORD_API, Target, Way};
+use crate::target::{DISCORD_API, Target};
 use crate::vendor::Vendor;
 
 /// The most choices an answer to a member typing offers: the most Discord
@@ -28,7 +28,7 @@ pub const MOST_CHOICES: usize = 25;
 pub const MOST_CHOICE_CHARS: usize = 100;
 
 /// Discord's answer that offers the choices of what a member typed.
-const DISCORD_CHOICES: &str = "8";
+const DISCORD_CHOICES: u8 = 8;
 /// Discord's type of an option that takes an integer
 /// (<https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-type>).
 const DISCORD_INTEGER: &str = "4";
@@ -96,6 +96,7 @@ pub struct Completing {
     pub(crate) place: String,
     pub(crate) user: String,
     pub(crate) reply: Reply,
+    pub(crate) context: Context,
 }
 
 impl Completing {
@@ -129,6 +130,28 @@ impl Completing {
     #[must_use]
     pub fn user(&self) -> &str {
         &self.user
+    }
+
+    /// The server it is typed in, where it is typed in one, as
+    /// [`Command::workspace`](super::Command::workspace) names one.
+    #[must_use]
+    pub fn workspace(&self) -> Option<&str> {
+        self.context.workspace.as_deref()
+    }
+
+    /// The channel the thread it is typed in lies in, as
+    /// [`Command::parent`](super::Command::parent) names one: what is
+    /// offered in a channel is offered in its threads by it.
+    #[must_use]
+    pub fn parent(&self) -> Option<&str> {
+        self.context.parent.as_deref()
+    }
+
+    /// The roles the member typing holds in the server, by their ids, where
+    /// it is typed in one.
+    #[must_use]
+    pub fn roles(&self) -> Option<&[String]> {
+        self.context.roles.as_deref()
     }
 
     /// Where the choices go, where no response to Discord's post carries
@@ -180,13 +203,13 @@ impl Target {
             Callback::Defer(seen) => deferred(seen),
             Callback::Choices(typing, choices) => offered(choices, typing.takes)?,
         };
-        let base = match &self.way {
-            Way::Api { base, .. } => base.as_str(),
-            _ => DISCORD_API,
-        };
-        let url = SecretText::plain(format!("{base}/interactions/{}/", segment(interaction)))
-            .and_secret(Secret::named(TOKEN, segment(token.expose())))
-            .and("/callback");
+        let base = self.api_base().unwrap_or(DISCORD_API);
+        let url = SecretText::plain(format!(
+            "{base}/interactions/{}/",
+            segment(vendor, interaction)?
+        ))
+        .and_secret(Secret::named(TOKEN, segment(vendor, token.expose())?))
+        .and("/callback");
         Ok(self.tokenless(Request::new(Method::Post, url), body))
     }
 }
@@ -220,11 +243,11 @@ impl Inbox {
 
 /// Discord's word that the app is working, seen as `seen` says.
 pub(super) fn deferred(seen: Seen) -> String {
-    let mut members = vec![("type", New::Number(DISCORD_DEFERRED))];
+    let mut members = vec![("type", New::from(DISCORD_DEFERRED))];
     if seen == Seen::Asker {
         members.push((
             "data",
-            New::Object(vec![("flags", New::Number(DISCORD_EPHEMERAL))]),
+            New::Object(vec![("flags", New::from(DISCORD_EPHEMERAL))]),
         ));
     }
     New::Object(members).compact()
@@ -261,7 +284,7 @@ fn offered(choices: &[(&str, &str)], takes: Valued) -> Result<String, Error> {
         })
         .collect();
     Ok(New::Object(vec![
-        ("type", New::Number(DISCORD_CHOICES)),
+        ("type", New::from(DISCORD_CHOICES)),
         ("data", New::Object(vec![("choices", New::Array(offered))])),
     ])
     .compact())

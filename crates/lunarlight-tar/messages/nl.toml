@@ -73,6 +73,11 @@ message = "een onderdeel is van een type dat niet wordt gelezen"
 state = "reviewed"
 source = "1a222ad36a38e83d"
 
+[kind.wrong_size]
+message = "een onderdeel kreeg niet zoveel bytes als het zegt te bevatten"
+state = "reviewed"
+source = "c40cff652cc79bb9"
+
 [at_header]
 message = "header {$header :integer useGrouping=never}: {$fault}"
 state = "reviewed"
@@ -94,6 +99,6 @@ state = "reviewed"
 source = "0c8605850d214697"
 
 [explained.todo.repack]
-message = "Pak het opnieuw in, zonder sparse bestanden en zonder een eigen formaat van het programma."
+message = "Pak het opnieuw in met alleen bestanden en mappen, en zonder sparse bestanden."
 state = "reviewed"
-source = "737763ba7e29e6b3"
+source = "076e64723675f7b7"

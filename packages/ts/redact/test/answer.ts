@@ -64,8 +64,12 @@ export function answer(input: Fields): unknown {
         'pieces',
         'longest_line',
         'lines',
+        'left_out',
     ]);
     const redactor = redactorOf(input['rules']);
+    if ('left_out' in input) {
+        return redactor.leftOut.map((name) => name ?? null);
+    }
     if ('value' in input) {
         return valued(redactor, input['value']);
     }
@@ -226,6 +230,7 @@ function rules(given: Fields): Options {
         'keys',
         'shapes',
         'known',
+        'shortest_known',
         'references',
         'handed',
         'marker_key',
@@ -236,9 +241,14 @@ function rules(given: Fields): Options {
         keys: given['keys'] === undefined ? undefined : keys(fields(given['keys'])),
         shapes: given['shapes'] === undefined ? undefined : list(given['shapes']).map(shape),
         known: list(given['known']).map((known) => {
-            const { value, name } = fields(known, ['value', 'name']);
-            return { value: text(value), name: optional(name) };
+            const { value, name, replacement } = fields(known, ['value', 'name', 'replacement']);
+            return {
+                value: text(value),
+                name: optional(name),
+                replacement: optional(replacement),
+            };
         }),
+        shortestKnown: given['shortest_known'] as number | undefined,
         references:
             given['references'] === undefined ? undefined : keys(fields(given['references'])),
         handed: given['handed'] === undefined ? undefined : list(given['handed']).map(text),
@@ -260,7 +270,7 @@ function shape(given: unknown): Shape {
     return {
         name: text(name),
         pattern: text(pattern),
-        proof: optional(proof),
+        proof: Array.isArray(proof) ? proof.map(text) : optional(proof),
         checksum: checksum === undefined ? undefined : named(checksum),
     };
 }
@@ -335,6 +345,11 @@ function carried(given: unknown): Secret {
     return expires === undefined ? secret : secret.withExpires(new Date(text(expires)));
 }
 
+/** That values cannot be held for the length of time a vector names, by the kind the bridge gives it. */
+class Unheld extends Error {
+    readonly kind = 'request';
+}
+
 /** The answer of each step to values learned as `input` says. */
 function learning(input: Fields): unknown {
     fields(input, ['rules', 'learned', 'steps']);
@@ -347,19 +362,28 @@ function learning(input: Fields): unknown {
         'spelled',
     ]);
     const learned = new Learned(given['shortest'] as number, rules(fields(input['rules'] ?? {})));
+    // A timed of system leaves the clock the values are made with.
     const clock =
-        given['timed'] === undefined ? undefined : new StoppedClock(new Date(text(given['timed'])));
+        given['timed'] === undefined || given['timed'] === 'system'
+            ? undefined
+            : new StoppedClock(new Date(text(given['timed'])));
     if (clock !== undefined) {
         learned.timed(clock);
+    } else if (given['timed'] === undefined) {
+        learned.forGood();
     }
     if (given['many'] !== undefined) {
         learned.crowdedPast(given['many'] as number);
     }
-    if (given['margin'] !== undefined) {
-        learned.margin(given['margin'] as number);
-    }
-    if (given['retained'] !== undefined) {
-        learned.retained(given['retained'] as number);
+    try {
+        if (given['margin'] !== undefined) {
+            learned.margin(given['margin'] as number);
+        }
+        if (given['retained'] !== undefined) {
+            learned.retained(given['retained'] as number);
+        }
+    } catch (error) {
+        throw error instanceof RangeError ? new Unheld() : error;
     }
     if (given['spelled'] === true) {
         learned.spelled();
@@ -386,6 +410,11 @@ function learning(input: Fields): unknown {
             case 'at':
                 if (clock === undefined) {
                     throw new TypeError('a clock is set where there is none');
+                }
+                if (held === null) {
+                    // Past the last time a timestamp holds, and read once.
+                    clock.set(new Date(8_640_000_000_000_000));
+                    return learned.crowded() ?? null;
                 }
                 clock.set(new Date(text(held)));
                 return null;

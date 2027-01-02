@@ -15,17 +15,18 @@ never what.
 | [`yaml`](#yaml) | YAML read with spans and edited in place, alias bombs refused | yes | yes | yes |
 | [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | yes | yes |
 | [`wrangler`](#wrangler) | a Worker's Wrangler file read for its name, its crons, its bindings and its environments | yes | | |
-| [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
+| [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | yes |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
 | [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | yes | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
-| [`gzip`](#gzip) | gzip read within bounds on size and ratio, and written whole or in pieces | yes | | |
+| [`gzip`](#gzip) | gzip read within bounds on size and ratio and written, whole or in pieces | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
 | [`typed`](#typed) | a type with its JSON Schema beside it, and the types that names | yes | | |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
 | [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
+| [`number`](#number) | a double cut to a whole number and back, exactly | yes | | |
 | [`bytes`](#bytes) | a bounded reader of binary fields | yes | | yes |
 | [`encoding`](#encoding) | base64, hexadecimal and percent-encoding, each in one place | yes | | yes |
 
@@ -51,7 +52,9 @@ assert_eq!(
 
 A `Session` makes several edits on one text, each planned on what the
 one before left. It reads the text once, so a long run of edits takes
-time in proportion to the text and the edits:
+time in proportion to the text and the edits. It holds about what the
+text is: past four times as many bytes, it reads its text again and
+wipes the rest, which a caller may turn off:
 
 <!-- from: bindings/php/tests/JsonClassesTest.php -->
 
@@ -77,28 +80,35 @@ that grow past a bound are refused before they are expanded.
 <!-- from: crates/lunarlight-yaml/src/lib.rs -->
 
 ```rust
-use lunarlight_yaml::Options;
-use lunarlight_yaml::edit::{Scalar, put, set};
+use lunarlight_yaml::{Options, Scalar, Yaml};
 
 let text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
-let options = Options::new();
-let changed = set(text, &["service", "url"], Scalar::Text("http://b:80"), &options)?;
-assert_eq!(changed, "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
-let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
-assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
+let mut yaml = Yaml::read(text, &Options::new())?;
+yaml.set(&["service", "url"], Scalar::Text("http://b:80"))?;
+assert_eq!(yaml.text(), "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
+yaml.put(&["service", "port"], Scalar::Integer(80))?;
+assert!(yaml.text().ends_with("  url: http://b:80 # inside\n  port: 80\n"));
 ```
 
-`push`, `insert_at` and `remove_at` add an item to a sequence and take one
-out in the same way, with every comment around it kept.
+A `Yaml` is read once and keeps its document between edits, so an edit
+reads only the text it writes. `push`, `insert_at` and `remove_at` add an
+item to a sequence and take one out in the same way, with every comment
+around it kept. `put_at` puts a key before the member at an index.
 
-<!-- from: packages/ts/yaml/test/edit.test.ts -->
+Each writes a `Scalar`, a text with its tag among them, or a `Tree`, a
+sequence or a mapping of values, laid out as the text lays out its own.
+An item pushed where a key has no value yet makes it a sequence.
+
+<!-- from: packages/ts/yaml/test/file.test.ts -->
 
 ```ts
-expect(set(KEPT, ['app-x', 'main', 'base_url'], 'http://other:8001')).toBe(
-    KEPT.replace('http://app-x:8001 #', 'http://other:8001 #'),
-);
-const other = ['app-y', 'main', 'base_url'];
-expect(set(KEPT, other, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
+const text = '# kept\nhosts:\n  - a\nport: 80\n';
+const file = Yaml.read(text);
+file.set(['port'], 81n);
+file.push(['hosts'], 'b');
+file.insertAt(['hosts'], 0, 'z');
+file.removeAt(['hosts'], 1);
+file.put(['service', 'url'], 'http://b');
 ```
 
 See the [crate README](../../crates/lunarlight-yaml/README.md),
@@ -115,7 +125,8 @@ writes a string one way.
 ```rust
 use lunarlight_toml::{Error, Kind, Limits, Reason, Toml, Value};
 
-let mut manifest = Toml::read("[package]\nversion = \"1.0.0\" # bumped by CI\n", Limits::new())?;
+let written = "[package]\nversion = \"1.0.0\" # bumped by CI\n";
+let mut manifest = Toml::read(written, Limits::new())?;
 manifest.set(&["package", "version"], &Value::Text("1.1.0".to_owned()))?;
 manifest.put(&["tool", "app", "strict"], &Value::Bool(true))?;
 assert_eq!(
@@ -160,7 +171,9 @@ assert_eq!(deployed.untriggered(&["0 3 * * *", "*/5 * * * *"]), ["*/5 * * * *"])
 ```
 
 An environment of `env` inherits the triggers, the assets and a name, and
-no other binding. A key the crate does not read is passed over. See the
+no other binding. `Binding::class` is the class of a Durable Object or a
+Workflow, and `Deployment::var` the text of one variable by its name. A key
+the crate does not read is passed over. See the
 [crate README](../../crates/lunarlight-wrangler/README.md) and
 [the spec](../spec/l1-formats.md#l1-lunarlight-wrangler-rust-only).
 
@@ -182,7 +195,9 @@ let document = parse(decoded.text(), Options::new(128)).unwrap();
 assert_eq!(document.root().local(), "a");
 ```
 
-`Escape` and `HtmlEscape` write text and attribute values. See the
+`Escape` and `HtmlEscape` write text and attribute values. The
+TypeScript package carries the HTML reader and `HtmlEscape` alone, which
+`jsonld`'s package reads a page with. See the
 [crate README](../../crates/lunarlight-xml/README.md) and
 [the spec](../spec/l1-formats.md).
 
@@ -299,6 +314,10 @@ assert_eq!(cut.kind(), "truncated");
 assert_eq!(EntryKind::SymbolicLink.name(), "symbolic_link");
 ```
 
+An archive too large to hold is read by an `Unpacker` and written by a
+`Packer`, a piece at a time and with the same answers. Each entry tells
+whose it is and when it was changed.
+
 A link is told as a link and never followed. Unpacking below a
 directory is [`files-std`](storage.md)'s.
 
@@ -307,8 +326,9 @@ See the [crate README](../../crates/lunarlight-tar/README.md),
 
 ## `gzip`
 
-A stranger's gzip, read to bytes. What comes out is bounded before it
-is made, in size and in how many times the input it is:
+A stranger's gzip, read to bytes, whole or as it comes in pieces. What
+comes out is bounded before it is made, in size and in how many times
+the input it is:
 
 <!-- from: crates/lunarlight-gzip/src/lib.rs -->
 
@@ -325,7 +345,7 @@ assert_eq!(read(&packed, Limits::new())?, b"hello");
 // A bound on what comes out is held before the bytes are made.
 let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
 assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
-assert_eq!((small.kind(), small.place()), ("too_large", 15));
+assert_eq!((small.kind(), small.at()), ("too_large", 15));
 
 // What is written is read again, and is the same each time.
 assert_eq!(read(&write(b"hello"), Limits::new())?, b"hello");
@@ -368,7 +388,7 @@ assert_eq!(refused.kind(), "untaken");
 `Schema::model` reads the schema's types, and `compare` says what changed
 between two and whether a client breaks. See the
 [crate README](../../crates/lunarlight-schema/README.md) and
-[the spec](../spec/l1-formats.md).
+[the spec](../spec/l1-schemas.md).
 
 ## `typed`
 
@@ -391,7 +411,7 @@ impl Typed for Owner {
 a `format` nobody knows, with the one it most likely meant. The derive of
 `lunarlight-moth-derive` writes the `impl` from a struct's fields. See the
 [crate README](../../crates/lunarlight-typed/README.md) and
-[the spec](../spec/l1-formats.md).
+[the spec](../spec/l1-schemas.md).
 
 ## `codegen`
 
@@ -410,7 +430,7 @@ assert_eq!(name.as_deref(), Some("r#type"));
 
 `Scope` keeps the names of one scope apart, for a generator that names
 things after a stranger's texts. It numbers a name that is taken, or
-cases a text and reports what is wrong with its name as a typed `Unnamed`:
+cases a text and reports what is wrong with its name as a typed `ScopeError`:
 
 <!-- from: crates/lunarlight-codegen/src/scope.rs -->
 
@@ -491,7 +511,7 @@ and no line stays indented that far.
 `Generator` writes a client's types from a `schema` model; Moth's
 [contracts](../moth/contracts.md) use it. See the
 [crate README](../../crates/lunarlight-codegen/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/codegen`](../../vectors/codegen).
+[the spec](../spec/l1-schemas.md) and [`vectors/codegen`](../../vectors/codegen).
 
 ## `cbor`
 
@@ -524,6 +544,23 @@ $written = Written::of(1_500_000_000, System::Decimal);
 `time` reads lengths and rates, `30m`, `14d` and `120/m`. See the
 [crate README](../../crates/lunarlight-units/README.md),
 [the spec](../spec/l0.md) and [`vectors/units`](../../vectors/units).
+
+## `number`
+
+<!-- from: crates/lunarlight-number/src/lib.rs -->
+
+```rust
+use lunarlight_number::{double, whole};
+
+assert_eq!(whole(-2.75), Some(-2));
+assert_eq!(whole(1e19), None);
+assert_eq!(whole(f64::NAN), None);
+assert_eq!(double(-4_294_967_297), -4_294_967_297.0);
+assert_eq!(double(9_007_199_254_740_993), 9_007_199_254_740_992.0);
+```
+
+See the [crate README](../../crates/lunarlight-number/README.md) and
+[the spec](../spec/l0.md).
 
 ## `bytes`
 

@@ -1,17 +1,18 @@
 //! `webhook`: what the vectors do not ask of a delivery, its once-only
-//! task and its release, an ID token, the Bot Framework's endorsements and
+//! task and its release, the Bot Framework's token and endorsements and
 //! signing, answered as the bridge answers it.
 
 use std::ptr;
 
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_bridge::webhook as bridge;
-use lunarlight_c::secret::LunarlightSecrets;
 #[cfg(feature = "webhook-id-token")]
-use lunarlight_c::webhook::id_token::{
-    lunarlight_id_token_claim, lunarlight_id_token_said, lunarlight_id_token_verified,
+use lunarlight_c::openid::{lunarlight_id_token_claim, lunarlight_id_token_said};
+use lunarlight_c::secret::LunarlightSecret;
+#[cfg(feature = "webhook-id-token")]
+use lunarlight_c::webhook::bot_framework::{
     lunarlight_webhook_bot_framework_cloud, lunarlight_webhook_bot_framework_endorsement,
-    lunarlight_webhook_check_bot_framework, lunarlight_webhook_is_token_algorithm,
+    lunarlight_webhook_check_bot_framework,
 };
 #[cfg(feature = "webhook-sign")]
 use lunarlight_c::webhook::sign::lunarlight_webhook_refused_to_sign;
@@ -20,18 +21,21 @@ use lunarlight_c::webhook::{
     lunarlight_verified_release, lunarlight_webhook_check_jwks, lunarlight_webhook_refused,
     lunarlight_webhook_timing, lunarlight_webhook_verify,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::surface::secret::Secret;
 use super::surface::webhook::{vendors, verify, verify_token};
-use super::surface::{self, Out, Step, called, checked};
+use super::surface::{self, Instant, Out, Step, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
 
+/// The instant a vector's `input` is checked at, as JSON hands one over.
+fn now(input: &Value) -> Value {
+    let at: jiff::Timestamp = input["now"].as_str().unwrap().parse().unwrap();
+    json!({ "milliseconds": at.as_millisecond() })
+}
+
 /// No secrets at all.
-const NONE: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NONE: *const *const LunarlightSecret = ptr::null();
 
 #[test]
 fn the_vendors_and_the_times_are_the_bridge_s() {
@@ -63,7 +67,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         "jwks": { "keys": [] },
         "audience": "a",
         "email": "e",
-        "now": "2026-01-01T00:00:00Z",
+        "now": { "milliseconds": 1_767_225_600_000_i64 },
     })
     .to_string();
     let bearer = json!({
@@ -71,7 +75,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         "jwks": { "keys": [] },
         "audience": "a",
         "email": "e",
-        "now": "2026-01-01T00:00:00Z",
+        "now": { "milliseconds": 1_767_225_600_000_i64 },
     })
     .to_string();
     let (token, held) = (Secret::new(b"a.b.c", None), Held::new(b"a.b.c", None));
@@ -97,7 +101,7 @@ fn a_token_and_a_delivery_are_refused_as_the_bridge_refuses_them() {
         // SAFETY: the request is lent for the call; the body and the
         // secrets are none.
         unsafe {
-            lunarlight_webhook_verify(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, NONE, out, failure)
+            lunarlight_webhook_verify(NOT_UTF8.as_ptr(), 2, ptr::null(), 0, NONE, 0, out, failure)
         }
     });
     assert_eq!(said(&declined(lost)), ("request", "the text is not UTF-8"));
@@ -113,12 +117,12 @@ fn a_delivery_accepted_once_answers_what_it_proves_and_stays_the_host_s() {
         "vendor": input["vendor"],
         "headers": input["headers"],
         "keys": [{ "secret": 0 }],
-        "now": input["now"],
+        "now": now(input),
     });
     let body = input["body"].as_str().unwrap();
     let key = Secret::new(key.as_bytes(), None);
     let verified = verify(&request.to_string(), body.as_bytes(), &[&key]).unwrap();
-    let Step::Asks(task) = verified.once("2027-01-15T08:05:00Z") else {
+    let Step::Asks(task) = verified.once(Instant::of(1_800_000_300_000).unwrap()) else {
         panic!("a delivery is accepted once by the host's store");
     };
     let Step::Done(accepted) = task.answer(r#"{ "ok": true }"#) else {
@@ -142,7 +146,7 @@ fn delivered(text: &str) -> (super::surface::webhook::Verified, bridge::Verified
         "vendor": input["vendor"],
         "headers": input["headers"],
         "keys": [{ "secret": 0 }],
-        "now": input["now"],
+        "now": now(input),
     })
     .to_string();
     let body = input["body"].as_str().unwrap().as_bytes();
@@ -252,56 +256,10 @@ fn a_delivery_that_is_not_there_is_refused() {
     let proven = called(|out, failure| lunarlight_verified_proven(None, out, failure));
     assert_eq!(said(&declined(proven)), ("request", "the delivery is null"));
     let mut task = Out::uninit();
-    let once = called(|out, failure| {
-        // SAFETY: the instant is lent for the call.
-        unsafe { lunarlight_verified_once(None, b"x".as_ptr(), 1, out, Some(&mut task), failure) }
-    });
+    let once =
+        called(|out, failure| lunarlight_verified_once(None, 0, out, Some(&mut task), failure));
     assert_eq!(said(&declined(once)), ("request", "the delivery is null"));
     lunarlight_verified_free(None);
-}
-
-#[cfg(feature = "webhook-id-token")]
-#[test]
-fn an_id_token_is_asked_what_it_says_as_the_bridge_s_is() {
-    use super::surface::webhook::check_id_token;
-
-    for name in ["EdDSA", "none"] {
-        let is = called(|out, failure| {
-            // SAFETY: the name is lent for the call.
-            unsafe {
-                lunarlight_webhook_is_token_algorithm(name.as_ptr(), name.len(), out, failure)
-            }
-        });
-        assert_eq!(is, Ok(bridge::is_token_algorithm(name)));
-    }
-    let text = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-    let mut request = vector["input"]["id_token"].clone();
-    request["now"] = json!("2027-01-15T08:00:00Z");
-    let presented = request["token"].as_str().unwrap().as_bytes().to_vec();
-    request["token"] = json!(0);
-    let request = request.to_string();
-    let (lent, held) = (Secret::new(&presented, None), Held::new(&presented, None));
-    let token = check_id_token(&request, &[&lent]).unwrap();
-    let bridged = bridge::check_id_token(&request, &[&held]).unwrap();
-    let unhanded = check_id_token(&request, &[]).map(drop).unwrap_err();
-    let bridged_unhanded = bridge::check_id_token(&request, &[]).map(drop).unwrap_err();
-    assert_eq!(unhanded, bridged_unhanded);
-    assert_eq!(unhanded.kind, "request");
-    let said_now = called(|out, failure| lunarlight_id_token_said(token.0.lent(), out, failure));
-    assert_eq!(surface::text(said_now.unwrap()), bridged.said());
-    for name in ["repository", "nothing"] {
-        let claim = called(|out, failure| {
-            // SAFETY: the name is lent for the call.
-            unsafe {
-                lunarlight_id_token_claim(token.0.lent(), name.as_ptr(), name.len(), out, failure)
-            }
-        });
-        assert_eq!(surface::text_or_none(claim.unwrap()), bridged.claim(name));
-    }
-    assert_eq!(token.verified().proven(), bridged.verified().proven());
-    let none = called(|out, failure| lunarlight_id_token_verified(None, out, failure));
-    assert_eq!(said(&declined(none)), ("request", "the token is null"));
 }
 
 #[cfg(feature = "webhook-id-token")]
@@ -314,7 +272,7 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
     let input = &vector["input"];
     let mut framed = input["bot_framework"].clone();
     framed["headers"] = input["headers"].clone();
-    framed["now"] = input["now"].clone();
+    framed["now"] = now(input);
     let request = framed.to_string();
     let token = check_bot_framework(&request, &[]).unwrap();
     let bridged = bridge::check_bot_framework(&request, &[]).unwrap();
@@ -355,6 +313,7 @@ fn the_bot_framework_s_token_is_checked_as_the_bridge_checks_it() {
                 request.as_ptr(),
                 request.len(),
                 NONE,
+                0,
                 None,
                 failure,
             )

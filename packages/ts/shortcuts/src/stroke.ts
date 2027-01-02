@@ -1,6 +1,6 @@
 // The keys of a shortcut: a stroke, and a sequence of them.
 
-import { holdsControl, lower } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, lower } from '@nightworksio/lunarlight-shared';
 
 import { ShortcutError } from './error.ts';
 import { PLATFORMS, type Platform } from './platform.ts';

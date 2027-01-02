@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["opentelemetry", "otlp", "tracing", "metrics", "prometheus"]
+categories = ["development-tools::debugging"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`. Off by
@@ -15,24 +17,21 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]
 
 [dependencies]
-# Whether a field of a `traceparent` is hexadecimal digits in lower case.
-lunarlight-bytes.workspace = true
 # The time each span begins and ends at, a log record is written at and a
 # metric's points are read at.
 lunarlight-clock.workspace = true
-# The hexadecimal in lower case a trace's and a span's id are written in
-# and read from.
-lunarlight-encoding.workspace = true
 # Prometheus' text, which a process that is scraped answers with.
 lunarlight-exposition.workspace = true
-# The request an export is sent as, the port it is sent through, the
-# headers a trace is read from and carried on in, and a client that carries
-# a trace on to every request it sends.
+# The request an export is sent as, the port it is sent through, a span's
+# context as W3C Trace Context reads it from a request's headers and
+# carries it on in them, and a client that carries a trace on to every
+# request it sends.
 lunarlight-http.workspace = true
 # The one way a string is quoted in JSON, and a double written as
 # ECMAScript writes it, which an export and a label of Prometheus' text are
-# written with.
-lunarlight-json.workspace = true
+# written with; and a collector's answer read as a stranger's JSON is, with
+# each key of an object once.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes each trace's and span's id is drawn from.
 lunarlight-rand.workspace = true
@@ -41,8 +40,8 @@ lunarlight-said.workspace = true
 # The collector's address and headers, each of which may carry a
 # credential.
 lunarlight-secret.workspace = true
-# The value an attribute is handed to the redactor as, and a collector's
-# answer in JSON read.
+# The value an attribute is handed to the redactor as, and the one a
+# collector's answer in JSON is read into.
 serde_json.workspace = true
 
 [dev-dependencies]
@@ -54,6 +53,11 @@ jiff.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "trace", "vectors"] }
 # A vector's input read.
 serde = { workspace = true, features = ["derive", "std"] }
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

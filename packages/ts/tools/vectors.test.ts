@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { CRATE_ONLY, crateOnlyIn, repository, vectorsOf } from './files.ts';
+import { CRATE_ONLY, PASSED_OVER, crateOnlyIn, partOf, repository, vectorsOf } from './files.ts';
 import { unwritable } from '@nightworksio/lunarlight-http';
 
 import {
@@ -33,7 +33,7 @@ class Kind extends Error {
 }
 
 test('a vector is read without its seams, of a component whose vectors have them', () => {
-    for (const component of ['forge', 'oauth', 'redact', 'webhook']) {
+    for (const component of ['forge', 'oauth', 'openid', 'redact', 'webhook']) {
         expect(written({ 'a<>b': 'c<><>d' }, { ok: '<>' }, {}, component)).toEqual({
             path: 'a/case.json',
             input: { ab: 'cd' },
@@ -154,6 +154,38 @@ test('a vector the crate alone answers is passed over', () => {
     expect(paths.filter((path) => path.startsWith('placeholder/'))).toEqual([]);
 });
 
+test('a vector no TypeScript package carries is passed over by its marker', () => {
+    for (const marker of globSync(`*/**/${PASSED_OVER}`, { cwd: join(repository, 'vectors') })) {
+        const [component = '', ...below] = dirname(marker).split('/');
+        const directory = `${below.join('/')}/`;
+        const paths = vectorsOf(component).map(({ path }) => path);
+        expect(
+            paths.filter((path) => path.startsWith(directory)),
+            marker,
+        ).toEqual([]);
+    }
+});
+
+test('a split covers every vector the packages answer exactly once', () => {
+    const all = vectorsOf('json').map(({ path }) => path);
+    const parts = { one: ['parse/'], other: all.filter((path) => !path.startsWith('parse/')) };
+    const one = partOf('json', parts, 'one').map(({ path }) => path);
+    expect(one.length).toBeGreaterThan(0);
+    expect(one.every((path) => path.startsWith('parse/'))).toBe(true);
+    expect([...one, ...partOf('json', parts, 'other').map(({ path }) => path)].sort()).toEqual(
+        [...all].sort(),
+    );
+    expect(() => partOf('json', parts, 'third')).toThrow(
+        'third is not one of the packages json is split between',
+    );
+    expect(() => partOf('json', { one: ['parse/'] }, 'one')).toThrow(
+        'is answered by no one or by more than one package',
+    );
+    expect(() => partOf('json', { ...parts, both: ['parse/'] }, 'one')).toThrow(
+        'is answered by no one or by more than one package',
+    );
+});
+
 test('a marker names the vectors below its directory, and one at the top names them all', () => {
     const directory = mkdtempSync(join(tmpdir(), 'lunarlight-crate-only-'));
     try {
@@ -163,6 +195,9 @@ test('a marker names the vectors below its directory, and one at the top names t
         expect(crateOnlyIn(directory)).toEqual(['a/b/']);
         writeFileSync(join(directory, CRATE_ONLY), '# the crate alone\n');
         expect(crateOnlyIn(directory).sort()).toEqual(['', 'a/b/']);
+        expect(crateOnlyIn(directory, PASSED_OVER)).toEqual([]);
+        writeFileSync(join(directory, 'a', PASSED_OVER), "# not the packages'\n");
+        expect(crateOnlyIn(directory, PASSED_OVER)).toEqual(['a/']);
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

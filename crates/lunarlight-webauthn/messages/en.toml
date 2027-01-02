@@ -116,7 +116,7 @@ message = "the ceremony ran in a frame of another origin"
 
 [kind.top_origin]
 note = "A frame is a page within another page."
-message = "the page the frame ran in is not one of the configured top origins"
+message = "the browser does not name the page the frame ran in, or it is not one of the configured top origins"
 
 [kind.attestation_object]
 note = "CBOR is the name of a binary format; the three names are those of its members and stay as they are."
@@ -276,18 +276,6 @@ message = "the verifier would not check the signature"
 
 # The whole sentence, where a key, a certificate, a chain or the verifier says why.
 
-[because]
-note = "What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "private" }
-
-[because_unanswered]
-note = "What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "text", shown = "private", holds = "words" }
-
 # Why the metadata of the models of authenticators was not taken.
 
 [metadata.unanswered]
@@ -335,23 +323,6 @@ note = "The metadata is a list of the models of authenticators, which the FIDO A
 message = "the metadata's next issue is overdue"
 
 # begins with the one before.
-
-[part.limit]
-note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, which is {$most :integer useGrouping=never} byte}}
-* {{{$what}, which is {$most :integer useGrouping=never} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
-[part.status]
-note = "The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404."
-message = "{$what} ({$status :integer useGrouping=never})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do. A person is shown one
 # refusal whatever the reason.
@@ -418,7 +389,7 @@ message = "An origin is one no browser writes."
 
 [explained.origins.todo]
 note = "An origin is the address of a site: its scheme, host and port. The names with a colon are how an origin begins and stay as they are."
-message = "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin."
+message = "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android."
 
 [explained.top_origins.what]
 note = "An origin is the address of a site: its scheme, host and port. The top origin is that of the page a frame is in."

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/slack-session",
+  "input": {
+    "text": "sent xo<>xd-0123456789-<>abcdefghij and xo<>xc-0123456789-<>abcdefghij"
+  },
+  "expect": {
+    "ok": {
+      "text": "sent [REDACTED] and [REDACTED]",
+      "report": {
+        "shape:slack": 2
+      }
+    }
+  }
+}

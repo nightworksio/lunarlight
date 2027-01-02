@@ -1,0 +1,45 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-marker-goes-with-it-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=[",
+      "RE",
+      "DACTED]one ",
+      "shown",
+      "\npa",
+      "ssword:",
+      " [",
+      "REDACTED]on",
+      "e, sh",
+      "own",
+      "\n--pass",
+      "wo",
+      "rd [REDACTE",
+      "D]one",
+      " sh",
+      "own\n--p",
+      "as",
+      "sword-stdin",
+      " <<<[",
+      "RED",
+      "ACTED]o",
+      "ne",
+      " shown\npass",
+      "word=",
+      "\"[R",
+      "EDACTED",
+      "]\"",
+      "one shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED][REDACTED] shown\npassword: [REDACTED][REDACTED], shown\n--password [REDACTED][REDACTED] shown\n--password-stdin <<<[REDACTED][REDACTED] shown\npassword=\"[REDACTED]\"[REDACTED] shown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

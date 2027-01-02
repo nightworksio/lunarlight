@@ -8,13 +8,15 @@ use lunarlight_signin::{CookieKeys, IrrevocableSessions, Sessions, Started};
 use lunarlight_store::Kv as _;
 
 use super::*;
-use crate::AppAuth;
 use crate::testing::{Ports, body, browser, crypto, get, getting, run};
+use crate::{AdmitError, AppAuth};
 
 /// The application of the tests that take a session by its extractors,
 /// admitting each request's session by `sessions` over `ports`.
 fn app(ports: &Ports, sessions: &Sessions) -> App<()> {
-    let app = App::new(()).sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone());
+    let app = App::new(())
+        .sessions(sessions.clone(), Arc::clone(&ports.kv), ports.clock.clone())
+        .unwrap();
     routed(app)
 }
 
@@ -83,7 +85,7 @@ fn every_request_is_admitted_with_what_its_cookie_names() {
         run(admission.admit(&mut head));
         Session::admitted(&head.extensions)
     };
-    let none = Err(AuthRefusal(SignInRefusal::NoSession));
+    let none = Err(AuthRefusal(SignInError::NoSession));
     assert_eq!(admitted(HeaderMap::new()), none);
     let planted = HeaderValue::from_static("__Host-session=planted");
     let planted = HeaderMap::from_iter([(http::header::COOKIE, planted)]);
@@ -99,7 +101,7 @@ fn every_request_is_admitted_with_what_its_cookie_names() {
     assert_eq!(admitted(browser(&started)).unwrap_err().kind(), "store");
     assert_eq!(
         Session::admitted(&Extensions::new()),
-        Err(AuthRefusal(SignInRefusal::Setting {
+        Err(AuthRefusal(SignInError::Setting {
             what: "admission of sessions"
         }))
     );
@@ -112,7 +114,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
             session.subject().to_owned()
         })
         .unwrap();
-    let answer = |admitted: Option<Result<lunarlight_signin::Session, SignInRefusal>>| {
+    let answer = |admitted: Option<Result<lunarlight_signin::Session, SignInError>>| {
         let mut request = getting("/", HeaderMap::new());
         if let Some(admitted) = admitted {
             request.extensions_mut().insert(Admitted(admitted));
@@ -122,7 +124,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
     let started = Ports::seeded(1).started(&Sessions::new(), "account-7");
     assert_eq!(answer(Some(Ok(started.session().clone()))), StatusCode::OK);
     assert_eq!(
-        answer(Some(Err(SignInRefusal::NoSession))),
+        answer(Some(Err(SignInError::NoSession))),
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
@@ -130,7 +132,7 @@ fn the_session_extractor_refuses_with_what_its_cookie_was_refused_for() {
         StatusCode::INTERNAL_SERVER_ERROR,
         "an application that admits no session"
     );
-    let down = SignInRefusal::Store {
+    let down = SignInError::Store {
         failed: lunarlight_store::FailedKind::Unavailable,
     };
     assert_eq!(answer(Some(Err(down))), StatusCode::SERVICE_UNAVAILABLE);
@@ -154,7 +156,9 @@ fn held(ports: &Ports) -> Started {
 fn a_handler_takes_a_session_its_cookie_holds_as_it_takes_one_in_a_store() {
     let ports = Ports::seeded(1);
     let clock = ports.clock.clone();
-    let app = App::new(()).irrevocable_sessions(irrevocable(), crypto(), clock);
+    let app = App::new(())
+        .irrevocable_sessions(irrevocable(), crypto(), clock)
+        .unwrap();
     let app = routed(app);
     let browser = browser(&held(&ports));
     let signed_in = (StatusCode::OK, "account-7".to_owned());
@@ -172,17 +176,22 @@ fn a_handler_takes_a_session_its_cookie_holds_as_it_takes_one_in_a_store() {
 }
 
 #[test]
-fn an_application_admits_sessions_one_way_the_later_one() {
+fn an_application_admits_sessions_one_way_and_refuses_a_second() {
     let ports = Ports::seeded(1);
     let (kv, clock) = (Arc::clone(&ports.kv), ports.clock.clone());
-    let kept = browser(&ports.started(&Sessions::new(), "account-7"));
-    let held = browser(&held(&ports));
     let first = App::new(()).irrevocable_sessions(irrevocable(), crypto(), clock.clone());
-    let stored = routed(first.sessions(Sessions::new(), Arc::clone(&kv), clock.clone()));
-    assert_eq!(asked(&stored, "/me", &kept).0, StatusCode::OK);
-    assert_eq!(asked(&stored, "/me", &held).0, StatusCode::UNAUTHORIZED);
-    let first = App::new(()).sessions(Sessions::new(), kv, clock.clone());
-    let carried = routed(first.irrevocable_sessions(irrevocable(), crypto(), clock));
-    assert_eq!(asked(&carried, "/me", &held).0, StatusCode::OK);
-    assert_eq!(asked(&carried, "/me", &kept).0, StatusCode::UNAUTHORIZED);
+    let again = first
+        .unwrap()
+        .sessions(Sessions::new(), Arc::clone(&kv), clock.clone());
+    assert_eq!(again.err(), Some(AdmitError::Sessions));
+    let first = App::new(()).sessions(Sessions::new(), Arc::clone(&kv), clock.clone());
+    let again = first
+        .unwrap()
+        .irrevocable_sessions(irrevocable(), crypto(), clock.clone());
+    assert_eq!(again.err(), Some(AdmitError::Sessions));
+    let first = App::new(()).sessions(Sessions::new(), Arc::clone(&kv), clock.clone());
+    let again = first.unwrap().sessions(Sessions::new(), kv, clock);
+    assert_eq!(again.err(), Some(AdmitError::Sessions));
+    let error = AdmitError::Sessions;
+    assert_eq!(error.to_string(), "the application admits sessions already");
 }

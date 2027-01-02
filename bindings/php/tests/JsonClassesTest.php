@@ -5,34 +5,26 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Json\Document;
-use Lunarlight\Json\Edits;
 use Lunarlight\Json\Integers;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
-use Lunarlight\Json\Key;
 use Lunarlight\Json\Layout;
 use Lunarlight\Json\Limits;
 use Lunarlight\Json\LineEnd;
 use Lunarlight\Json\NewValue;
-use Lunarlight\Json\Node;
 use Lunarlight\Json\Pointer;
 use Lunarlight\Json\PointerError;
 use Lunarlight\Json\PointerKind;
 use Lunarlight\Json\Reason;
-use Lunarlight\Json\Replacement;
 use Lunarlight\Json\Rpc;
-use Lunarlight\Json\RpcAnswer;
 use Lunarlight\Json\RpcBatched;
 use Lunarlight\Json\RpcCall;
 use Lunarlight\Json\RpcFailure;
-use Lunarlight\Json\RpcFault;
 use Lunarlight\Json\RpcFlaw;
 use Lunarlight\Json\RpcInvalid;
-use Lunarlight\Json\RpcReply;
 use Lunarlight\Json\RpcRequest;
 use Lunarlight\Json\RpcVersion;
 use Lunarlight\Json\Session;
@@ -61,10 +53,11 @@ final class JsonClassesTest extends TestCase
     {
         $limits = Tables::of('json')['LIMITS'];
         self::assertIsArray($limits);
-        self::assertSame([$limits['bytes'], $limits['depth']], [Limits::MOST_BYTES, Limits::MOST_DEPTH]);
+        self::assertSame([$limits['bytes'], $limits['depth']], [Limits::BYTES, Limits::DEPTH]);
         $own = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$own->mostBytes(), $own->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$own->mostBytes(), $own->mostDepth()]);
         self::assertSame([3, 2], [new Limits()->bytes(3)->mostBytes(), new Limits()->depth(2)->mostDepth()]);
+        self::assertSame(Tables::of('json')['MOST_INDENT'], Layout::MOST_INDENT);
     }
 
     public function testALimitBelowZeroIsRefused(): void
@@ -85,7 +78,7 @@ final class JsonClassesTest extends TestCase
                 $refused->reason,
                 $refused->at,
                 $refused->textLine,
-                $refused->limit,
+                $refused->most,
             ]);
             self::assertSame(Reason::Unexpected, $refused->reason());
         }
@@ -93,7 +86,7 @@ final class JsonClassesTest extends TestCase
             Json::parse("\"\xFF\"", new Limits()->bytes(2));
             self::fail('a text past the limits was read');
         } catch (JsonError $refused) {
-            self::assertSame(['too_large', 2], [$refused->kind(), $refused->limit]);
+            self::assertSame(['too_large', 2], [$refused->kind(), $refused->most]);
         }
         try {
             Json::parse("\"\xFF\"", new Limits()->bytes(3));
@@ -111,7 +104,7 @@ final class JsonClassesTest extends TestCase
         } catch (JsonError $refused) {
             self::assertSame([Reason::TooDeep, 1, 'line 1: the text nests deeper than 1'], [
                 $refused->reason,
-                $refused->limit,
+                $refused->most,
                 $refused->getMessage(),
             ]);
             self::assertSame(
@@ -119,7 +112,7 @@ final class JsonClassesTest extends TestCase
                     'id' => 'lines.on_line',
                     'arguments' => [
                         'line' => 1,
-                        'fault' => ['id' => 'json.kind.too_deep', 'arguments' => ['limit' => 1]],
+                        'fault' => ['id' => 'said.refused.too_deep', 'arguments' => ['most' => 1]],
                     ],
                 ],
                 $refused->said(),
@@ -253,8 +246,8 @@ final class JsonClassesTest extends TestCase
             self::assertSame(PointerKind::Rooted, $refused->reason());
             self::assertSame(
                 [
-                    'id' => 'json.placed.pointer',
-                    'arguments' => ['fault' => ['id' => 'json.pointer.rooted', 'arguments' => []], 'at' => 0],
+                    'id' => 'said.joined.at_byte',
+                    'arguments' => ['what' => ['id' => 'json.pointer.rooted', 'arguments' => []], 'at' => 0],
                 ],
                 $refused->said(),
             );
@@ -268,6 +261,32 @@ final class JsonClassesTest extends TestCase
         $layout = new Layout('tab', LineEnd::CrLf);
         self::assertSame(['tab', LineEnd::CrLf], [$layout->indent, $layout->lineEnd]);
         self::assertSame("[\n\t1\n]", NewValue::array([NewValue::number('1')])->indented('tab'));
+        self::assertSame(Layout::MOST_INDENT, new Layout(Layout::MOST_INDENT)->indent);
+        $sixteen = NewValue::array([NewValue::null()])->indented(Layout::MOST_INDENT);
+        self::assertSame("[\n" . str_repeat(' ', 16) . "null\n]", $sixteen);
+        $wide = [
+            static fn(): mixed => new Layout(Layout::MOST_INDENT + 1),
+            static fn(): mixed => NewValue::null()->indented(Layout::MOST_INDENT + 1),
+            static fn(): mixed => NewValue::null()->indented(PHP_INT_MAX),
+        ];
+        foreach ($wide as $made) {
+            try {
+                $made();
+                self::fail('an indent past sixteen spaces was taken');
+            } catch (JsonError $refused) {
+                self::assertSame(
+                    [Reason::TooWide, 'too_wide', 0, 1, 16, 'line 1: an indent is wider than 16 spaces'],
+                    [
+                        $refused->reason,
+                        $refused->kind(),
+                        $refused->at,
+                        $refused->textLine,
+                        $refused->most,
+                        $refused->getMessage(),
+                    ],
+                );
+            }
+        }
         foreach ([-1, 'tabs'] as $wrong) {
             try {
                 new Layout($wrong);
@@ -279,6 +298,52 @@ final class JsonClassesTest extends TestCase
         $this->expectException(TypeError::class);
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         NewValue::null()->indented(1.5);
+    }
+
+    public function testANumberIsMadeOnlyWhereJsonSpellsOne(): void
+    {
+        foreach (['0', '-0', '12', '1.50', '6.02e23', '1E-5'] as $written) {
+            self::assertSame($written, NewValue::number($written)->compact());
+            self::assertSame($written, new JsonNumber($written)->written());
+        }
+        $made = [
+            static fn(string $written): mixed => NewValue::number($written),
+            static fn(string $written): mixed => new JsonNumber($written),
+        ];
+        foreach (['01', '+1', '1.', '', ' 1', "1\n", '1,"admin":true'] as $written) {
+            foreach ($made as $make) {
+                try {
+                    $make($written);
+                    self::fail("{$written} was taken as a number");
+                } catch (JsonError $refused) {
+                    self::assertSame(
+                        [Reason::Spelling, 0, 1, null],
+                        [$refused->reason, $refused->at, $refused->textLine, $refused->most],
+                    );
+                    self::assertStringNotContainsString('admin', $refused->getMessage());
+                }
+            }
+        }
+    }
+
+    public function testASessionCompactsUnlessToldNotToAndAnswersAlike(): void
+    {
+        $given = '{"secret": "s", "b": 2}';
+        $compacted = new Session($given);
+        $kept = new Session($given, null, null, false);
+        $long = NewValue::string(str_repeat('x', 1024));
+        foreach ([$compacted, $kept] as $session) {
+            $session->set(['b'], NewValue::string('kept'));
+            for ($round = 0; $round < 50; $round++) {
+                $session->set(['secret'], $long);
+                $session->set(['secret'], NewValue::string('s'));
+            }
+            self::assertSame($given, $session->original());
+            self::assertSame('{"secret": "s", "b": "kept"}', $session->text());
+            $only = $session->edits()->replacements();
+            self::assertCount(1, $only);
+            self::assertSame([[21, 22], '"kept"'], [$only[0]->range, $only[0]->text()]);
+        }
     }
 
     public function testAValueToWriteIsMadeOfValuesToWrite(): void
@@ -503,6 +568,11 @@ final class JsonClassesTest extends TestCase
                 'Nothing in the file was read.',
                 'Send one JSON object, whose members are named.',
             ],
+            'too_wide' => [
+                static fn(): mixed => new Layout(17),
+                ...$unchanged,
+                'Indent each level by 16 spaces or fewer, or by a tab.',
+            ],
         ];
     }
 
@@ -621,32 +691,34 @@ final class JsonClassesTest extends TestCase
         }
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
+    public function testAListIsReadItemByItem(): void
     {
-        $classes = [
-            Json::class,
-            Document::class,
-            Node::class,
-            Key::class,
-            JsonObject::class,
-            NewValue::class,
-            Edits::class,
-            Replacement::class,
-            Pointer::class,
-            JsonError::class,
-            PointerError::class,
-            Rpc::class,
-            RpcRequest::class,
-            RpcFault::class,
-            RpcAnswer::class,
-            RpcInvalid::class,
-            RpcBatched::class,
-            RpcReply::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
+        $read = Json::itemised('{"next":"s2","events":[{"id":1},{"id":},7]}', ['events']);
+
+        self::assertSame(2, $read->count());
+        self::assertSame('{"id":1}', $read->item(0)->text());
+        self::assertSame('{"next":"s2","events":[[0],[1],7]}', $read->outer()->text());
+        // Each call answers the same text, and what is planned on it is held to the limits it had.
+        self::assertCount(2, $read->outer()->root()->children());
+        try {
+            $read->item(1);
+            self::fail('an item that is no JSON was read');
+        } catch (JsonError $refused) {
+            self::assertSame([Reason::Unexpected, 6], [$refused->reason, $refused->at]);
         }
+        foreach ([-1, 2] as $place) {
+            try {
+                $read->item($place);
+                self::fail("an item is at {$place}");
+            } catch (ValueError) {
+                self::assertSame(2, $read->count());
+            }
+        }
+        self::assertSame(0, Json::itemised('[]', [])->count());
+
+        $this->expectException(TypeError::class);
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        Json::itemised('[]', [1.5]);
     }
 
     /** `error`, explained as the problem `ACME_E0014`, through the interface alone. */
@@ -659,16 +731,5 @@ final class JsonClassesTest extends TestCase
             'Send another file.',
             'https://acme.example/errors',
         ));
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-        self::fail("{$class} was made");
     }
 }

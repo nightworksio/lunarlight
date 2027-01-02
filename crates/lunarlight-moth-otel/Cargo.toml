@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["opentelemetry", "otlp", "tracing", "metrics", "web"]
+categories = ["web-programming::http-server", "development-tools::debugging"]
 
 [features]
 default = ["problem"]
@@ -24,9 +26,15 @@ http.workspace = true
 lunarlight-clock.workspace = true
 # The port spans are sent through.
 lunarlight-http.workspace = true
+# The ranges of addresses whose `traceparent` is trusted.
+lunarlight-ip.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application traced, the watch it tells of each request and job, and
 # the extractor a handler takes its trace by.
 lunarlight-moth.workspace = true
+# The future the work after an answer sends what is held in.
+lunarlight-port.workspace = true
 # What every text of a span and every attribute of a point passes through
 # before it is kept: a redactor is `trace`'s scrubber.
 lunarlight-redact = { workspace = true, features = ["trace"] }
@@ -44,6 +52,9 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

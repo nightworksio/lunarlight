@@ -12,7 +12,7 @@
 
 use markdown::Constructs;
 
-use crate::guard::open::{BLOCKS, block, closes, fence};
+use crate::guard::block::{Blocks, ends_fence, fence};
 use crate::line;
 
 /// What is known of the fences after the lines read so far.
@@ -39,7 +39,7 @@ pub(super) struct Code {
     /// block that ends at a blank line may be open.
     tagged: bool,
     /// Each kind of HTML block that ends at its own mark and may be open.
-    blocks: [bool; BLOCKS],
+    blocks: Blocks,
 }
 
 impl Code {
@@ -50,7 +50,7 @@ impl Code {
             html: constructs.html_flow,
             fence: Fence::Closed,
             tagged: false,
-            blocks: [false; BLOCKS],
+            blocks: Blocks::new(),
         }
     }
 
@@ -63,8 +63,7 @@ impl Code {
             return false;
         };
         let inner = content.trim_start_matches([' ', '\t']);
-        let run = inner.bytes().take_while(|byte| *byte == mark).count();
-        if run >= length && line::blank(inner.get(run..).unwrap_or_default()) {
+        if ends_fence(inner, mark, length) {
             self.fence = if inner.len() == content.len() {
                 Fence::Closed
             } else {
@@ -83,17 +82,10 @@ impl Code {
             return false;
         }
         let opens = self.told.then(|| fence(rest)).flatten();
-        let held = self.tagged || self.blocks.iter().any(|open| *open);
+        let held = self.tagged || self.blocks.below().is_some();
         if self.html {
-            for (kind, open) in self.blocks.iter_mut().enumerate() {
-                *open &= !closes(kind, rest);
-            }
-            if let Some((kind, after)) = block(rest)
-                && !closes(kind, after)
-                && let Some(open) = self.blocks.get_mut(kind)
-            {
-                *open = true;
-            }
+            self.blocks.close(rest);
+            self.blocks.open(rest, 0);
             self.tagged |= rest.starts_with('<');
         }
         let Some((mark, length)) = opens else {

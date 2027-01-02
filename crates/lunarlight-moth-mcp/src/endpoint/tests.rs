@@ -2,16 +2,16 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use http::{Request, StatusCode};
+use lunarlight_log::Line;
+use lunarlight_mcp::typed::{About, Input, McpError, Structured};
 use lunarlight_mcp::{Info, Limits};
-use lunarlight_moth::{
-    App, Connection, Fails, Hold, Line, RateLimits, StartError, TestHost, Unheld,
-};
+use lunarlight_moth::{App, Fails, Hold, RateLimits, StartError, TestHost, Unheld};
 use lunarlight_store::{Limit, Limiter, Rate};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeTimer, answered};
+use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{City, Forecast};
-use crate::{About, Anyone, Input, McpError, Mounted, Structured};
+use crate::{Anyone, AppMcp};
 
 const META: &str = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
 const TOLD: &str = r#""_meta":{"progressToken":"t","io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
@@ -74,7 +74,9 @@ fn tools() -> Result<Mcp<()>, McpError> {
 }
 
 fn started<K: Hold>(app: App<(), K>) -> TestHost<(), K> {
-    answered(TestHost::start(app)).unwrap().unwrap()
+    answered(TestHost::start(app.any_origin()))
+        .unwrap()
+        .unwrap()
 }
 
 fn host() -> TestHost<(), Unheld> {
@@ -397,7 +399,7 @@ fn a_batch_is_of_eight_calls_unless_the_limits_say() {
 #[test]
 fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
     let bounded = || {
-        let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+        let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), Vec::new());
         let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(4));
         let limits = RateLimits::new(limiter);
         App::new(()).rate_limits(limits.limit(each, Fails::Closed, |_| Some(String::new())))
@@ -421,17 +423,9 @@ fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
 
 /// The events `host` answers `request` with, as they are written.
 fn streamed(host: &TestHost<(), lunarlight_moth::Held>, request: Request<Vec<u8>>) -> String {
-    let mut response = answered(host.answer(request)).unwrap();
+    let response = answered(host.answer(request)).unwrap();
     assert_eq!(response.status(), 200);
-    let Some(Connection::Events(events)) = Connection::taken(&mut response) else {
-        panic!("no stream");
-    };
-    let mut writing = events.writing(FakeTimer::default());
-    let mut wrote = String::new();
-    while let Some(piece) = answered(writing.piece()).unwrap() {
-        wrote.push_str(std::str::from_utf8(&piece).unwrap());
-    }
-    wrote
+    String::from_utf8(response.into_body()).unwrap()
 }
 
 #[test]
@@ -512,7 +506,7 @@ fn a_tool_that_tells_its_progress_is_mounted_where_there_is_a_stream() {
     assert!(matches!(refused, StartError::Unwired { .. }));
     assert!(
         refused.to_string().ends_with(
-            "POST /mcp takes a tool's progress to tell, which `Mounted::mcp_streamed` gives"
+            "POST /mcp takes a tool's progress to tell, which `AppMcp::mcp_streamed` gives"
         ),
         "{refused}"
     );

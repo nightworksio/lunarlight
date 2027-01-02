@@ -201,7 +201,7 @@ impl Target {
     /// server's id.
     pub fn viewers(&self, guild: &str) -> Result<[Request; 3], Error> {
         let (base, place) = self.viewed(guild)?;
-        let server = format!("{base}/guilds/{}", segment(guild));
+        let server = format!("{base}/guilds/{}", segment(self.vendor, guild)?);
         let onboarding = format!("{server}/onboarding");
         Ok([
             self.reading(format!("{base}/channels/{place}"), MOST_PAGE_BYTES),

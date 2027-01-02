@@ -9,12 +9,14 @@
 //!
 //! [`Proxies`]: crate::Proxies
 
+use std::error::Error;
 use std::fmt;
 use std::future::poll_fn;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use lunarlight_http::UnconnectedKind;
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, ReadBuf};
 use tokio::net::TcpStream;
@@ -148,9 +150,9 @@ impl Proxied {
     pub async fn tunnel(&self, tls: &TlsConnector, target: &str) -> io::Result<Link> {
         let socket = TcpStream::connect((self.host(), self.port())).await?;
         let mut link = if self.secured() {
-            let secured = secure(tls, self.host(), socket).await.map_err(|why| {
-                io::Error::other(format!("TLS with the proxy could not be agreed: {why}"))
-            })?;
+            let secured = secure(tls, self.host(), socket)
+                .await
+                .map_err(|why| io::Error::other(Unagreed(why)))?;
             Link(Carried::Proxied(Box::new(secured)))
         } else {
             Link::from(socket)
@@ -176,6 +178,48 @@ impl Proxied {
             )))
         }
     }
+}
+
+/// TLS a proxy did not agree, with why kept, so that [`unconnected`] finds a
+/// certificate that was refused in it.
+#[derive(Debug)]
+struct Unagreed(io::Error);
+
+impl fmt::Display for Unagreed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "TLS with the proxy could not be agreed: {}", self.0)
+    }
+}
+
+impl Error for Unagreed {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+/// Why no connection was made, where `error` is what the connecting ended
+/// with: the certificate the host or a proxy showed was refused, its time ran
+/// out, or anything else. Every cause of the error is asked, an
+/// [`io::Error`]'s own among them, which its `source` passes over.
+///
+/// For an adapter, whose client tells an error and not its kind.
+#[must_use]
+pub fn unconnected(error: &(dyn Error + 'static)) -> UnconnectedKind {
+    let mut next = Some(error);
+    while let Some(error) = next {
+        if let Some(rustls::Error::InvalidCertificate(_)) = error.downcast_ref() {
+            return UnconnectedKind::Untrusted;
+        }
+        let Some(io) = error.downcast_ref::<io::Error>() else {
+            next = error.source();
+            continue;
+        };
+        if io.kind() == io::ErrorKind::TimedOut {
+            return UnconnectedKind::TimedOut;
+        }
+        next = io.get_ref().map(|held| -> &(dyn Error + 'static) { held });
+    }
+    UnconnectedKind::Other
 }
 
 #[cfg(test)]

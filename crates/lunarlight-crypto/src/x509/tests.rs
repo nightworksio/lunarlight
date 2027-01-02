@@ -1,8 +1,10 @@
 use std::future::{Ready, ready as now};
 
+use lunarlight_encoding::encode_base64;
+
 use super::*;
 use crate::testing::ready;
-use crate::{CryptoError, Verifier, VerifyingKey, encode_base64};
+use crate::{CryptoError, Verifier, VerifyingKey};
 
 mod authority;
 mod chain;
@@ -785,8 +787,10 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
         ChainError::NotAnAuthority,
         ChainError::PathTooLong,
         ChainError::UnacceptedAlgorithm,
+        ChainError::UnsupportedAlgorithm,
         ChainError::Unsigned,
         ChainError::NoRoot,
+        ChainError::RootOutOfDate,
         ChainError::UnreadableConstraints,
         ChainError::UncomparedName,
         ChainError::OutsideConstraints,
@@ -805,8 +809,10 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
             "not_an_authority",
             "path_too_long",
             "unaccepted_algorithm",
+            "unsupported_algorithm",
             "unsigned",
             "no_root",
+            "root_out_of_date",
             "unreadable_constraints",
             "uncompared_name",
             "outside_constraints",

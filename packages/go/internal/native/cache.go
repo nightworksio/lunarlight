@@ -53,20 +53,16 @@ func cacheIn(dir string, isJudged bool) error {
 	if engine.runtime != nil || engine.unusable != nil {
 		return ErrStarted
 	}
-	if dir == "" {
-		return ErrNoDirectory
-	}
-	if isJudged && !judges {
-		return ErrUnjudged
-	}
-	made, err := filepath.Abs(dir)
-	if err != nil {
+	if err := refusal(dir, isJudged); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(made, 0o700); err != nil {
-		return err
+	held, err := filepath.Abs(dir)
+	if err == nil {
+		err = os.MkdirAll(held, 0o700)
 	}
-	held, err := filepath.EvalSymlinks(made)
+	if err == nil {
+		held, err = filepath.EvalSymlinks(held)
+	}
 	if err != nil {
 		return err
 	}
@@ -97,6 +93,18 @@ func above(dir string) []string {
 	return append(above(parent), parent)
 }
 
+// refusal is why a cache in dir is refused before anything is made there:
+// it names no directory, or it is to be judged where nobody can judge one.
+func refusal(dir string, isJudged bool) error {
+	if dir == "" {
+		return ErrNoDirectory
+	}
+	if isJudged {
+		return unjudged
+	}
+	return nil
+}
+
 // guarded refuses dir, a path with no link in it, where another user could
 // write it, anything in it, or a directory above it, since whoever can write
 // that can put another in its place.
@@ -116,10 +124,10 @@ func guarded(dir string) error {
 	// It follows no link either, and one that stands there is refused: what
 	// it leads to is judged by nobody.
 	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+		var info fs.FileInfo
+		if err == nil {
+			info, err = entry.Info()
 		}
-		info, err := entry.Info()
 		if err != nil {
 			return err
 		}
@@ -166,6 +174,7 @@ func swept(place string) error {
 	if err != nil {
 		return err
 	}
+	var failed error
 	for _, path := range found {
 		digest, err := digestOf(path)
 		if err != nil {
@@ -174,11 +183,9 @@ func swept(place string) error {
 		if kept, err := os.ReadFile(path + sum); err == nil && bytes.Equal(kept, digest) {
 			continue
 		}
-		if err := errors.Join(os.Remove(path), os.RemoveAll(path+sum)); err != nil {
-			return err
-		}
+		failed = errors.Join(failed, os.Remove(path), os.RemoveAll(path+sum))
 	}
-	return nil
+	return failed
 }
 
 // summed writes the digest of each file under place that has none.

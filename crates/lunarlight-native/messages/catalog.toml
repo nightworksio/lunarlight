@@ -1,0 +1,16 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "native"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+build = ["policy"]
+explained = ["problem"]
+"explained.proxied" = ["policy"]
+"explained.proxy" = ["policy"]
+"explained.unchecked" = ["policy"]
+"explained.unmade" = ["policy"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

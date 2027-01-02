@@ -56,6 +56,7 @@
           "<a\thref=x>b",
           "<A1>b</A1>",
           "<a<b>c",
+          "<x_y>b</x_y>",
           "😀a<b>c😀<i>d",
           "a <b c",
           "a < b > c",
@@ -102,7 +103,7 @@
         ".input {$n :number} .match $n one {{{$n} file}} * {{{$n} files \\{sic\\}}}": ".input {$n :number} .match $n one {{[{$n} ƒíļé~~]}} * {{[{$n} ƒíļéš \\{šíç\\}~~~~]}}",
         "{#b}Bold{/b} {|lit| :string}": "[{#b}Ɓöļð~~{/b} {|lit| :string}]",
         "Привет {$name}": "[Привет~~~ {$name}]",
-        ".match $a * {{}}": ["missing_selector_annotation", 7, 9]
+        ".match $a * {{}}": ["missing_selector_annotation", 1, 7, 9]
       },
       {
         "  a  ": "[  a  ]",
@@ -131,7 +132,8 @@
         "<my-tag x='a > b'>c": "<my-tag x='a > ƀ'>ç",
         "<a\thref=x>b": "<a\thref=x>ƀ",
         "<A1>b</A1>": "<A1>ƀ</A1>",
-        "<a<b>c": "<a<b>ç",
+        "<a<b>c": "<á<b>ç",
+        "<x_y>b</x_y>": "<x_y>ƀ</x_y>",
         "😀a<b>c😀<i>d": "😀á<b>ç😀<i>ð",
         "a <b c": "á <ƀ ç",
         "a < b > c": "á < ƀ > ç",

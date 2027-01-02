@@ -41,6 +41,7 @@ use crate::headers::{HeaderError, HeaderKind, Headers, isomorphic, isomorphic_by
 use crate::method::Method;
 use crate::request::Request;
 use crate::response::Response;
+use crate::shown::ShownHeaders;
 
 /// What the path and query of a URL a request was received at are named,
 /// where its origin is shown and the rest held as a secret: a query may
@@ -59,11 +60,11 @@ impl Request {
     /// origin than the target's is refused rather than passed over, so no
     /// later reader of `Host` finds a host the URL does not name. The URL
     /// shows its origin and holds the rest as a secret, its headers are
-    /// held as headers received are, a secret unless their name is known to
-    /// carry none, and its body is sealed: nobody here knows whether a body
-    /// received holds a password. It asks for no ceiling of its own on an
-    /// answer, is held to no address and is not said to be repeatable, as
-    /// a new request is.
+    /// held as headers received are, a secret but for those of `shown`,
+    /// which is [`ShownHeaders::STANDARD`] where nobody chose, and its body
+    /// is sealed: nobody here knows whether a body received holds a
+    /// password. It asks for no ceiling of its own on an answer, is held to
+    /// no address and is not said to be repeatable, as a new request is.
     ///
     /// The body is whatever the server collected, within its own limit:
     /// `Vec<u8>`, `bytes::Bytes` or a `String`.
@@ -83,12 +84,13 @@ impl Request {
     pub fn from_http<B: Into<Vec<u8>>>(
         request: http::Request<B>,
         scheme: &Scheme,
+        shown: &ShownHeaders,
     ) -> Result<Self, ConversionError> {
         let (parts, body) = request.into_parts();
         let method = method_of(&parts.method).ok_or(ConversionError::Method)?;
         let url = target_url(&parts.uri, &parts.headers, scheme)?;
         let mut request = Self::new(method, led(&url, RECEIVED));
-        request.headers = Headers::from(&parts.headers);
+        request.headers = Headers::from_http(&parts.headers, shown);
         request.body = body.into();
         request.sealed = true;
         Ok(request)
@@ -174,16 +176,26 @@ impl<B: Into<Vec<u8>>> From<http::Response<B>> for Response {
     }
 }
 
-/// The headers a server or a client built on the `http` crate received,
-/// held as [`Headers::received_bytes`] holds them, each value's bytes read
-/// as the characters of their own numbers. The values of one name come
-/// together, as that crate's map keeps them.
+impl Headers {
+    /// The headers a server or a client built on the `http` crate received,
+    /// those of `shown` shown where they are printed, as
+    /// [`received_bytes_showing`](Self::received_bytes_showing) holds them:
+    /// each value's bytes read as the characters of their own numbers. The
+    /// values of one name come together, as that crate's map keeps them.
+    #[must_use]
+    pub fn from_http(map: &HeaderMap, shown: &ShownHeaders) -> Self {
+        let headers = map
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_bytes()));
+        Self::received_bytes_showing(headers, shown)
+    }
+}
+
+/// As [`Headers::from_http`] holds them, the [standard](ShownHeaders::STANDARD)
+/// ones shown.
 impl From<&HeaderMap> for Headers {
     fn from(map: &HeaderMap) -> Self {
-        Self::received_bytes(
-            map.iter()
-                .map(|(name, value)| (name.as_str(), value.as_bytes())),
-        )
+        Self::from_http(map, &ShownHeaders::STANDARD)
     }
 }
 

@@ -17,11 +17,19 @@ The other written forms are in [L1 formats](l1-formats.md).
   caller's own refusal names the same bound. Vectors under
   `vectors/version/`.
 - Two builds of one release are untellable, unless the caller names the
-  form of their suffix: `against_built` with the `BuildForm` `ls{build}`
-  puts `4.0.15-ls123` before `4.0.15-ls124`. A suffix not of the form and a
-  release's own tag beside a build stay so. A form is refused as `too_long`
-  past 128 bytes, `no_build`, `repeated`, or `syntax` where it holds a
-  character no tag has.
+  form of their tags: `against_by` with the `TagForm` `{version}-ls{build}`
+  puts `4.0.15-ls123` before `4.0.15-ls124`. `{version}` is numbers joined
+  by dots and `{build}` one number, each as often as the tags hold one,
+  ordered from the left, and the rest of a form is itself:
+  `release-{version}`, `{version}_v{version}-ls{build}`.
+- A tag not of the form, and a release's own beside a build, stand as they
+  do without one. `step_by` names the number of the first `{version}` that
+  moved, and is `build` for one of any other placeholder.
+- A form is refused as `too_long` past 128 bytes, `syntax` where it holds a
+  character no tag has, `ambiguous` where nothing says where a number ends,
+  as in `{version}.{build}`, or
+  `no_version`, as `ls{build}` is, the form of a suffix and of no tag. A tag
+  of builds alone is `b{version}`.
 - `Bump::read` reads what a dependency bot's pull request proposes from
   its title: the package, the version it goes from where the title says,
   and the one it goes to. It reads Dependabot's `Bump x from a to b` and
@@ -147,6 +155,12 @@ The other written forms are in [L1 formats](l1-formats.md).
   7064's MOD 97-10 of digits and capitals, each the sum alone, for a
   caller that checks a value of its own by one, as `redact` does of what
   it finds.
+- `email`: the grammar of an email address's local part that `schema`,
+  `mail` and `prose` each read an address by: `ATEXT`, `dot_atom` with
+  ASCII alone or with the characters beyond ASCII RFC 6532 adds, and
+  `hides`, the format characters that hide or reorder text (`HIDDEN`),
+  which no local part holds. Each reader keeps its own domain and
+  bounds; `schema` keeps RFC 5321's quoted form and address literals.
 - The error explains itself behind `problem`. Vectors under
   `vectors/ident/`, which the TypeScript package answers too.
 - What each refusal says is a message of the crate's catalog, and
@@ -183,7 +197,7 @@ The other written forms are in [L1 formats](l1-formats.md).
   one: the parsed password is a `Secret`. A URL's `Debug` and `Display`
   write the whole login as `[REDACTED]`, and the query, a fragment of
   parameters and a key in the path, by
-  `secret::withheld::without_credentials`. The login is read by
+  `withheld::without_credentials`. The login is read by
   `expose_href`, `expose_slice` and `Userinfo`'s `expose_username` and
   `expose_password` alone, and `Userinfo`'s own `Debug` and `Display`
   redact it as well. `problem` explains the error behind its `problem`
@@ -193,11 +207,12 @@ The other written forms are in [L1 formats](l1-formats.md).
 - Vectors under `vectors/url/`: `wpt/parse/` and `wpt/host/`, the
   web-platform-tests' `urltestdata.json`, `toascii.json` and
   `IdnaTestV2.json` converted by `wpt/convert.py` at a pinned commit
-  under their BSD-3 licence, and `shown/`, a URL as its `Display`
-  writes it. The TypeScript package `@nightworksio/lunarlight-url` reads
-  through the platform's own `URL` and answers the same vectors, but
-  where the platform still reads an ASCII host with an `xn--` label
-  through UTS #46, which the standard does not: there it passes the case
-  over and says why.
+  under their BSD-3 licence, `parse/`, texts those ask nothing of,
+  `shown/`, a URL as its `Display` writes it,
+  `slice/`, the runs between two places, and `origin/`, which two URLs are
+  of one origin. The TypeScript package `@nightworksio/lunarlight-url`
+  carries the crate's parser, state for state, with `Position`, `Origin`
+  and the error's kinds, and answers every one of the same vectors; it
+  reads a host past ASCII through the `idna` package's `toAscii`.
 - What each refusal says is a message of the crate's catalog, and
   `said()` its id with its arguments.

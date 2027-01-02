@@ -14,4 +14,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/cassette/src/messages.ts"
-groups = ["read", "refused.leak", "refused.rules", "strayed", "wanted"]
+groups = ["place", "read", "refused.leak", "refused.rules", "strayed", "wanted"]

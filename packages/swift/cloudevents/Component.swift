@@ -21,6 +21,16 @@ public struct EventError: Refusal, Equatable {
     /// The place in its batch of the event it is about, the first being 0.
     public let event: Int?
     public let said: JSON?
+
+    /// The refusal the engine says by `kind`, with what else it says in
+    /// `detail`.
+    init(_ kind: String, _ message: String, detail: JSON, said: JSON?) throws {
+        self.kind = kind
+        self.message = message
+        attribute = try detail.omissible("attribute", \.asText)
+        event = try detail.omissible("event", \.asInt)
+        self.said = said
+    }
 }
 
 /// What `work` answers, a refusal of the engine's as an ``EventError``.
@@ -28,8 +38,6 @@ func refusing<Answer>(_ work: () throws -> Answer) throws -> Answer {
     do {
         return try work()
     } catch let said as EngineError where !said.isEveryones {
-        throw EventError(
-            kind: said.kind, message: said.message, attribute: try said.detail.omissible("attribute", \.asText),
-            event: try said.detail.omissible("event", \.asInt), said: said.said)
+        throw try EventError(said.kind, said.message, detail: said.detail, said: said.said)
     }
 }

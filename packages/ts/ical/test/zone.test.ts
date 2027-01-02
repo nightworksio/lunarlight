@@ -1,11 +1,12 @@
 // The zones a calendar's times are read in, as the Rust crate's tests of them hold them.
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-shared';
 import { days } from '@nightworksio/lunarlight-calendar';
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
+import { DAY } from '../src/value.ts';
 import { Budget } from '../src/walk.ts';
-import { Database, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
+import { Database, Heap, STEP, UTC, Zones, database, offsetOf } from '../src/zone.ts';
 
 /** The seconds from 1970 of the moment `text` writes in UTC. */
 const at = (text: string): number => Date.parse(text) / 1000;
@@ -20,8 +21,11 @@ function zones(lines: readonly string[], first = 0, last = 30_000): Zones {
     return new Zones(calendar.component(), () => undefined, first, last);
 }
 
-/** The zone `Here` a calendar of the `VTIMEZONE` parts `parts` defines, from `first` to `last`. */
-function here(parts: readonly string[], first?: number, last?: number) {
+/**
+ * The zone `Here` a calendar of the `VTIMEZONE` parts `parts` defines, from `first` to `last`, its
+ * walks and `RDATE`s taken from `budget`.
+ */
+function here(parts: readonly string[], first?: number, last?: number, budget = new Budget()) {
     const read = zones(
         [
             'BEGIN:VCALENDAR',
@@ -34,7 +38,7 @@ function here(parts: readonly string[], first?: number, last?: number) {
         first,
         last,
     );
-    const zone = read.get('Here', new Budget());
+    const zone = read.get('Here', budget);
     if (zone === undefined) {
         throw new TypeError('the calendar defines Here');
     }
@@ -400,7 +404,7 @@ test('changes are sorted, each instant once, by the offsets they are from and to
 });
 
 test('a rule of a zone walked past a cycle says so', () => {
-    const today = days(2026, 1, 1);
+    const today = days(2026, 1, 1) ?? Number.NaN;
     const { zone, cutShort } = here(
         [
             ...observance(
@@ -444,8 +448,8 @@ test('a rule of a zone ends at an until written as a wall clock', () => {
                 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
             ),
         ],
-        days(2004, 1, 1),
-        days(2016, 1, 1),
+        days(2004, 1, 1) ?? Number.NaN,
+        days(2016, 1, 1) ?? Number.NaN,
     );
     expect(cutShort).toBe(false);
     expect(zone.instant(wall(2009, 6, 1))).toBe(at('2009-05-31T22:00:00Z'));
@@ -474,8 +478,8 @@ test('a rule of a zone ends at an until in UTC, by the instant of its change', (
                     'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
                 ),
             ],
-            days(2004, 1, 1),
-            days(2016, 1, 1),
+            days(2004, 1, 1) ?? Number.NaN,
+            days(2016, 1, 1) ?? Number.NaN,
         ).zone;
     expect(summer('20100328T010000Z').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T22:00:00Z'));
     expect(summer('20100328T005959Z').instant(wall(2010, 6, 1))).toBe(at('2010-05-31T23:00:00Z'));
@@ -541,7 +545,7 @@ test.skipIf(temporal === undefined)(
 );
 
 test('a rule of a count is walked from its start, however long before the days asked for', () => {
-    const march = days(2026, 3, 1);
+    const march = days(2026, 3, 1) ?? Number.NaN;
     const { zone } = here(
         [
             ...observance('STANDARD', '19700701T000000', '+0100', '+0100', 'RRULE:FREQ=YEARLY'),
@@ -578,7 +582,7 @@ test('a rule of a count is walked from its start, however long before the days a
 });
 
 test('a rule of no count is walked from a year before the days asked for, however long after its start', () => {
-    const far = days(3000, 3, 1);
+    const far = days(3000, 3, 1) ?? Number.NaN;
     const { zone, cutShort } = here(
         [
             ...observance('STANDARD', '19700101T000000', '+0100', '+0100'),
@@ -599,9 +603,76 @@ test("a rule's changes are named to the end of the last day asked for, and none 
             ...observance('DAYLIGHT', '20250113T000000', '+0000', '+0500', 'RRULE:FREQ=YEARLY'),
             ...observance('STANDARD', '20250114T000000', '+0500', '+0000', 'RRULE:FREQ=YEARLY'),
         ],
-        days(2026, 1, 1),
-        days(2026, 1, 13),
+        days(2026, 1, 1) ?? Number.NaN,
+        days(2026, 1, 13) ?? Number.NaN,
     );
     expect(zone.instant(wall(2026, 1, 13, 12))).toBe(at('2026-01-13T07:00:00Z'));
     expect(zone.instant(wall(2026, 1, 14, 12))).toBe(at('2026-01-14T07:00:00Z'));
+});
+
+test('each RDATE of a zone is a time the expansion names', () => {
+    const parts = [
+        ...observance(
+            'STANDARD',
+            '19700101T000000',
+            '+0100',
+            '+0000',
+            'RDATE:20200101T000000,20240101T000000',
+        ),
+        ...observance('DAYLIGHT', '19800101T000000', '+0000', '+0100', 'RDATE:20220101T000000'),
+    ];
+    const today = days(2026, 1, 1);
+    // With every time it may name, the zone changes in 2020, 2022 and 2024.
+    const whole = here(parts, today, today);
+    expect(whole.cutShort).toBe(false);
+    expect(whole.zone.instant(wall(2021, 6, 1))).toBe(at('2021-06-01T00:00:00Z'));
+    expect(whole.zone.instant(wall(2023, 6, 1))).toBe(at('2023-05-31T23:00:00Z'));
+    // With one time left, the first RDATE is named and the rest are not.
+    const budget = new Budget(1);
+    const cut = here(parts, today, today, budget);
+    expect(cut.cutShort).toBe(true);
+    expect(cut.zone.instant(wall(2021, 6, 1))).toBe(at('2021-06-01T00:00:00Z'));
+    expect(cut.zone.instant(wall(2023, 6, 1))).toBe(at('2023-06-01T00:00:00Z'));
+    expect(budget.names()).toBe(false);
+});
+
+test('a zone of many changes places each of many clocks by a search', () => {
+    // Fifty thousand changes, to UTC at noon of each even day and an hour ahead at noon of each odd
+    // one, and twenty thousand clocks placed in them: a pass over every change for each clock would
+    // be a billion steps.
+    const day = (place: number): string =>
+        new Date(Date.UTC(1970, 0, 1 + place)).toISOString().slice(0, 10).replace(/-/gu, '');
+    const rdates = (first: number): string[] =>
+        Array.from({ length: 50 }, (_, line) => {
+            const named = Array.from({ length: 500 }, (_, at) =>
+                day(2 * (500 * line + at) + first),
+            );
+            return `RDATE:${named.map((each) => `${each}T120000`).join(',')}`;
+        });
+    const { zone, cutShort } = here([
+        ...observance('STANDARD', '19700101T120000', '+0100', '+0000', ...rdates(2)),
+        ...observance('DAYLIGHT', '19700102T120000', '+0000', '+0100', ...rdates(3)),
+    ]);
+    expect(cutShort).toBe(false);
+    for (let place = 0; place < 10_000; place += 1) {
+        const even = wall(1970, 1, 1 + 2 * place, 13);
+        expect(zone.instant(even)).toBe(even);
+        expect(zone.instant(even + DAY)).toBe(even + DAY - 3600);
+    }
+});
+
+test('a heap lets its items go in their order, whatever order they were put in', () => {
+    const order = [5, 3, 8, 1, 9, 2, 7, 3];
+    const heap = new Heap<number>((each) => each);
+    for (const each of order) {
+        heap.push(each);
+    }
+    const gone: (number | undefined)[] = [];
+    while (heap.peek() !== undefined) {
+        gone.push(heap.peek());
+        heap.pop();
+    }
+    expect(gone).toEqual([1, 2, 3, 3, 5, 7, 8, 9]);
+    heap.pop();
+    expect(heap.peek()).toBeUndefined();
 });

@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/ref-against-a-base-uri-with-an-authority-and-an-empty-path",
+  "input": {
+    "description": "$ref against a base URI with an authority and an empty path",
+    "schema": "{\"$id\": \"http://example.com\", \"$ref\": \"foo.json\", \"$defs\": {\"target\": {\"$id\": \"http://example.com/foo.json\", \"type\": \"string\"}}}",
+    "tests": [
+      {
+        "description": "a string is valid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "a non-string is invalid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

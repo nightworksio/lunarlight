@@ -15,6 +15,8 @@ mod rule;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{CodeownersError, Reason};
 pub(crate) use file::{Codeowners, Ownership};
 pub(crate) use limits::Limits;
@@ -36,16 +38,12 @@ pub enum Forge {
     Forgejo,
 }
 
-impl Forge {
-    /// The crate's forge this case is.
-    pub(crate) const fn read(self) -> lunarlight_codeowners::Forge {
-        match self {
-            Self::GitHub => lunarlight_codeowners::Forge::GitHub,
-            Self::GitLab => lunarlight_codeowners::Forge::GitLab,
-            Self::Forgejo => lunarlight_codeowners::Forge::Forgejo,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Forge,
+    lunarlight_codeowners::Forge,
+    read,
+    [GitHub, GitLab, Forgejo]
+);
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -54,12 +52,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<OwnerKind>()
         .enumeration::<SkippedReason>()
         .enumeration::<Reason>()
-        .class::<CodeownersError>()
-        .class::<Limits>()
-        .class::<Owner>()
-        .class::<Rule>()
-        .class::<Section>()
-        .class::<Skipped>()
-        .class::<Ownership>()
-        .class::<Codeowners>()
+        .identity_class::<CodeownersError>()
+        .identity_class::<Limits>()
+        .identity_class::<Owner>()
+        .identity_class::<Rule>()
+        .identity_class::<Section>()
+        .identity_class::<Skipped>()
+        .identity_class::<Ownership>()
+        .identity_class::<Codeowners>()
 }

@@ -11,28 +11,33 @@
 //! host's store whether it has seen the delivery, and
 //! `lunarlight_task_answer` takes the task on; `lunarlight_verified_release`
 //! asks the store, as a question too, to forget one whose handling failed.
-//! An ID token is checked in a build with `webhook-id-token`, and a
-//! delivery signed in a build with `webhook-sign`, in [`id_token`] and
-//! [`sign`].
+//! The token Microsoft's Bot Framework sends is checked in a build with
+//! `webhook-id-token`, and a delivery signed in a build with
+//! `webhook-sign`, in [`bot_framework`] and [`sign`]. An ID token that
+//! `openid` checked is made a delivery there, and accepted once as any
+//! other is.
 
 #[cfg(feature = "webhook-id-token")]
-pub mod id_token;
+pub mod bot_framework;
 #[cfg(feature = "webhook-sign")]
 pub mod sign;
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::webhook::{self, Verified};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, bytes, called, handed, held,
-    place, refused, secrets, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
+    handle, held, refused,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 use crate::task::{self, LunarlightTask};
 
 /// A delivery that is its vendor's.
-pub struct LunarlightVerified(pub(crate) Verified);
+pub struct LunarlightVerified(pub(crate) Verified, Broken);
+
+handle!(LunarlightVerified(Verified));
 
 /// The names of the vendors in the catalogue, as JSON.
 #[unsafe(no_mangle)]
@@ -40,8 +45,7 @@ pub extern "C" fn lunarlight_webhook_vendors(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, webhook::vendors()))
     })
 }
@@ -59,20 +63,14 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
     request_len: usize,
     body: *const u8,
     body_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `request_len` bytes at `request`.
-        let request = unsafe { text(request, request_len) }?;
-        // SAFETY: the caller lends `body_len` bytes at `body`.
-        let body = unsafe { bytes(body, body_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(request, request_len), bytes(body, body_len), secrets(secrets, secrets_len)] => {
         let verified = webhook::verify(request, body, &secrets)?;
-        Ok(handed(out, LunarlightVerified(verified)))
+        Ok(handed(out, LunarlightVerified::of(verified)))
     })
 }
 
@@ -86,18 +84,14 @@ pub unsafe extern "C" fn lunarlight_webhook_verify(
 pub unsafe extern "C" fn lunarlight_webhook_verify_token(
     request: *const u8,
     request_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightVerified>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `request_len` bytes at `request`.
-        let request = unsafe { text(request, request_len) }?;
-        // SAFETY: the caller lends the handles `secrets` points to.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out], read[text(request, request_len), secrets(secrets, secrets_len)] => {
         let verified = webhook::verify_token(request, &secrets)?;
-        Ok(handed(out, LunarlightVerified(verified)))
+        Ok(handed(out, LunarlightVerified::of(verified)))
     })
 }
 
@@ -113,53 +107,42 @@ pub unsafe extern "C" fn lunarlight_webhook_check_jwks(
     jwks_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        // SAFETY: the caller lends `jwks_len` bytes at `jwks`.
-        let jwks = unsafe { bytes(jwks, jwks_len) }?;
+    boundary!(failure, read[bytes(jwks, jwks_len)] => {
         webhook::check_jwks(jwks)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// What was proven, as JSON: `{ "scheme", "proof", "id", "until" }`.
+/// What was proven, as JSON: `{ "scheme", "proof", "id", "until", "key",
+/// "digest" }`, as the bridge's `Verified::proven` writes it.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_verified_proven(
     verified: Option<&LunarlightVerified>,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(verified, "the delivery")?.0.proven()))
     })
 }
 
 /// Accepts the delivery unless the host's store was told of it before,
 /// which the store is asked as a question: `DONE` with what was proven
-/// written to `out` as JSON, `{ "scheme", "proof", "id", "until" }`, or
-/// `ASKS` with the task that waits for the store written to `task`. It is
-/// remembered until the instant in RFC 3339 at `until`. The delivery is
-/// lent and not given: `verified` is still the host's after, and is the
-/// delivery accepted.
-///
-/// # Safety
-///
-/// Each pointer is null or valid for what it is, as of every function.
+/// written to `out` as JSON, `{ "scheme", "proof", "id", "until", "key",
+/// "digest" }`, or `ASKS` with the task that waits for the store written to
+/// `task`. It is remembered until `until`, in milliseconds after the Unix
+/// epoch. The delivery is lent and not given: `verified` is still the host's
+/// after, and is the delivery accepted.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn lunarlight_verified_once(
+pub extern "C" fn lunarlight_verified_once(
     verified: Option<&LunarlightVerified>,
-    until: *const u8,
-    until_len: usize,
+    until: i64,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let task = place(task)?;
-        let verified = held(verified, "the delivery")?;
-        // SAFETY: the caller lends `until_len` bytes at `until`.
-        let until = unsafe { text(until, until_len) }?;
+    boundary!(failure, place[out, task], held[verified "the delivery"] => {
+        let until = Instant::of(until)?;
         task::stepped(out, task, || {
             verified.0.once(until).map(|kept| kept.proven())
         })
@@ -179,21 +162,17 @@ pub extern "C" fn lunarlight_verified_release(
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let task = place(task)?;
-        let verified = held(verified, "the delivery")?;
+    boundary!(failure, place[out, task], held[verified "the delivery"] => {
         task::stepped(out, task, || {
             verified.0.release().map(|()| "null".to_owned())
         })
     })
 }
 
-/// Frees `verified`. A null `verified` is nothing to free.
+/// Frees `_verified`. A null `_verified` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_verified_free(verified: Option<Box<LunarlightVerified>>) {
-    drop(verified);
-}
+pub extern "C" fn lunarlight_verified_free(_verified: Option<Box<LunarlightVerified>>) {}
 
 /// The refusal of the kind named at `kind` about what the JSON at `about`
 /// describes, `{ "what", "timing" }`, as the engine tells it, written into
@@ -237,10 +216,7 @@ pub unsafe extern "C" fn lunarlight_webhook_timing(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
+    boundary!(failure, place[out], read[text(name, name_len)] => {
         Ok(answered(out, webhook::timing(name)?))
     })
 }

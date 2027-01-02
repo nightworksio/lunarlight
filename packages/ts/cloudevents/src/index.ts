@@ -12,7 +12,8 @@
  * - {@link Data} is a value of JSON, a text or bytes. A value of JSON is the text that writes it,
  *   passed on byte for byte.
  * - {@link readEvent} and {@link writeEvent} are the JSON event format, and {@link readBatch} and
- *   {@link writeBatch} its batch.
+ *   {@link writeBatch} its batch. {@link readEachOfBatch} answers for each event of a batch by
+ *   itself.
  * - {@link Message} is an event over HTTP, in its binary, its structured or its batched
  *   {@link Mode}, and {@link received} reads a request or a response in whichever it came.
  * - {@link CloudEvent.withTrace} and {@link CloudEvent.trace} carry the W3C Trace Context of the
@@ -26,13 +27,14 @@ export {
     BATCH_JSON,
     EVENT_JSON,
     readBatch,
+    readEachOfBatch,
     readEvent,
     writeBatch,
     writeEvent,
 } from './document.ts';
-export { CloudEventError, KINDS, type Kind } from './error.ts';
+export { CloudEventError, KINDS, type Kind, says } from './error.ts';
 export { CloudEvent, type EventParts, SPEC_VERSION } from './event.ts';
-export { Limits, MOST_BYTES, MOST_DEPTH, MOST_EVENTS, MOST_EXTENSIONS } from './limits.ts';
+export { BYTES, DEPTH, EVENTS, EXTENSIONS, Limits } from './limits.ts';
 export {
     HEADER_PREFIX,
     MODES,

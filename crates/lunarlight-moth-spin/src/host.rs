@@ -7,12 +7,13 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_clock::SystemClock;
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, HostedError, NoResolver, Policy};
 use lunarlight_egress_wasi::WasiHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files};
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Log, LogForm, LogLines};
+use lunarlight_log::{Log, LogForm, LogLines};
+use lunarlight_moth::App;
 use lunarlight_queue::{KvQueue, NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{CurrentSql, StoreError};
@@ -96,8 +97,8 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// When `policy` asks what Spin cannot keep, as [`Unkept`] says.
-    pub fn egress(&self, policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
+    /// When `policy` asks what Spin cannot keep, as [`HostedError`] says.
+    pub fn egress(&self, policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, HostedError> {
         lunarlight_egress_wasi::client(policy)
     }
 
@@ -145,10 +146,10 @@ impl Host {
     /// Where the configuration's polling claims a message for no while, as
     /// [`NoVisibility`] says.
     pub fn queue(&self) -> Result<HostQueue, NoVisibility> {
-        let polling = self.config.polling;
-        let queue = SqlQueue::new(self.sql(), SystemClock, polling.visibility)?;
+        let claims = self.config.polling.claims;
+        let queue = SqlQueue::new(self.sql(), SystemClock, claims.visibility)?;
         self.handing(|handed| handed.table = true);
-        Ok(queue.batch(polling.batch).remembering(polling.remembered))
+        Ok(queue.batch(claims.batch).remembering(claims.remembered))
     }
 
     /// The queue the component keeps in the key-value store of Spin's labelled
@@ -157,18 +158,20 @@ impl Host {
     /// alone unless [`queue`](Self::queue) was asked for as well. It is asked
     /// for once for each store, as each it hands out is polled.
     ///
-    /// Each poll reads every message that waits there, so it is for a queue of
-    /// hundreds, as `lunarlight_queue`'s `KvQueue` says.
+    /// Spin answers the names of a store's keys all at once, so each poll reads
+    /// every name the store holds in one call. Of the values it reads those of
+    /// the messages it claims and a batch it looks over, as `lunarlight_queue`'s
+    /// `KvQueue` says.
     ///
     /// # Errors
     ///
     /// Where Spin has no such store or does not give it to the component, and
     /// where the configuration's polling claims a message for no while.
     pub fn kv_queue(&self, label: &str) -> Result<Arc<HostKvQueue>, StoreError> {
-        let polling = self.config.polling;
-        let queue = KvQueue::new(self.kv(label)?, SystemClock, polling.visibility);
-        let queue = queue.map_err(StoreError::refused)?.batch(polling.batch);
-        let queue = Arc::new(queue.remembering(polling.remembered));
+        let claims = self.config.polling.claims;
+        let queue = KvQueue::new(self.kv(label)?, SystemClock, claims.visibility);
+        let queue = queue.map_err(StoreError::refused)?.batch(claims.batch);
+        let queue = Arc::new(queue.remembering(claims.remembered));
         let other = Arc::clone(&queue);
         self.handing(|handed| handed.others.push(other));
         Ok(queue)
@@ -210,7 +213,7 @@ impl Host {
     /// making of the queues' table where it consumes a queue or was handed
     /// one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
-        let visibility = self.config.polling.visibility;
+        let visibility = self.config.polling.claims.visibility;
         let app = lunarlight_moth_wasi_http::readied(app);
         self.handing(|handed| laid_out(app, handed, self.sql(), visibility))
     }

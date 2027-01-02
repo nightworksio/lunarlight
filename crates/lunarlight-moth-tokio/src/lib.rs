@@ -73,11 +73,11 @@
 //!   application on another address, a redirect of plain text to TLS by
 //!   [`ToTls`], or an application of its own, such as the health routes alone,
 //!   which is answered however many clients the process has.
-//! - **It bounds the places of one client** where [`PerClient`] is set, and
-//!   leaves it to the proxy in front otherwise. A client is an IPv4 address or
-//!   a network of IPv6, and past its bound a connection is closed as it is
-//!   accepted. Behind a proxy the application trusts, each request counts for
-//!   the client the proxy names, and one more is answered `429`.
+//! - **It bounds the places of one client** where `lunarlight-native`'s
+//!   `PerClient` is set, and leaves it to the proxy in front otherwise. A client is an IPv4 address or a network of
+//!   IPv6, and past its bound a connection is closed as it is accepted. Behind
+//!   a proxy the application trusts, each request counts for the client the
+//!   proxy names, and one more is answered `429`.
 //! - **It puts the client beside each request**, a `lunarlight_moth::Peer`:
 //!   the address that connected, or, where [`Config`] or `App::trusting`
 //!   names the proxies in front of the process, the client they name in the
@@ -100,6 +100,12 @@
 //!   A job of `App::schedule_at` is looked at once it starts, once it ran
 //!   and once a minute, and runs at the moment the application names, so
 //!   one named sooner meanwhile runs within a minute of it.
+//!   `Host` keeps its jobs in `lunarlight-ledger`'s tables, laid out as it
+//!   starts, and of the processes that share its database the one that
+//!   claims a run there runs it, for the last instant it missed or the
+//!   moment named; `Server`, which keeps no database, runs each itself.
+//! - **It runs a job an answer or a job wakes**, at the instant its
+//!   [`Wake`](lunarlight_moth::Wake) names, as [Wakes](#wakes) says.
 //! - **It streams a body** its handler reads, or writes, piece by piece, as
 //!   `hyper` has it. A connection past its life is kept until that body
 //!   ended, and no longer than the time `Limits::reading` or
@@ -125,7 +131,7 @@
 //!   which follows no link on the way and lands each write whole. Each call
 //!   is done on tokio's threads for blocking work, so a disk's wait holds no
 //!   thread that answers requests.
-//! - **It says what it does** as a `lunarlight_moth::Line`, each passed
+//! - **It says what it does** as a `lunarlight_log::Line`, each passed
 //!   through a redactor by the core's `host_line`, on the process's
 //!   standard error unless it is told where.
 //!   A job or a poll that panics ends that run alone, and is noted. The
@@ -142,15 +148,18 @@
 //!
 //! # What is here
 //!
-//! - [`Config`], how a process runs, made in code or read through the
-//!   `Reader` of `lunarlight-settings` that reads the application's own
-//!   settings, so that one error tells of both; [`Backend`], its database,
-//!   and [`Unaddressed`], why an address names none; [`Polling`], how its
-//!   queues are polled.
+//! - [`Config`], how a process runs, made in code or read through the `Reader`
+//!   of `lunarlight-settings` that reads the application's own settings, so
+//!   that one error tells of both; [`Backend`], its database, and
+//!   `lunarlight-store`'s
+//!   [`Unaddressed`](lunarlight_store::address::Unaddressed), why an address
+//!   names none; [`Polling`], how its queues are polled, their messages
+//!   claimed as `lunarlight-queue`'s [`Claims`](lunarlight_queue::Claims) says.
 //! - [`Connections`], how the connections of its clients are held,
-//!   [`PerClient`], how many places one may take, and [`Protocols`], what
-//!   they may speak; [`trusted_proxies`], the
-//!   proxies in front of the process.
+//!   [`Full`], what becomes of one that finds no place,
+//!   `lunarlight-native`'s `PerClient`, how many places one may take,
+//!   and [`Protocols`], what they may speak; [`trusted_proxies`], the proxies
+//!   in front of the process.
 //! - [`Host`], the process opened, with what it hands an application:
 //!   [`Store`], its database behind the store's `Sql` port, a key-value
 //!   store over it, [`HttpEgress`] and [`SocketEgress`], its
@@ -167,8 +176,37 @@
 //! - [`Queued`], a sink for the application's lines that writes them on a
 //!   thread of its own, and loses those its output does not take in time.
 //!
-//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake), is left on
-//! it: the process runs the jobs of its schedule alone.
+//! # Wakes
+//!
+//! A handler leaves a job to be run at an instant by putting a
+//! [`Wake`](lunarlight_moth::Wake) on its answer, and a job by answering one,
+//! as [`Done`](lunarlight_moth::Done) says. Work left through a `Leave` wakes one
+//! alike.
+//!
+//! - **Every instant is kept.** A job woken for two is run at each, the soonest
+//!   first, however far off. The clock is read again once a minute while it
+//!   waits, as for a schedule.
+//! - **One run does what every wake by then asked for.** Those that came while
+//!   the job ran are one more run, handed the last of their instants. A job
+//!   woken as its schedule or its moment is due runs once, for that.
+//! - **An instant that has passed is run at once.** The run is handed the
+//!   instant the wake was left at.
+//! - **A run that fails is not run again for its wake.** It runs as its
+//!   schedule, its moment or another wake says. A job that fails leaves none.
+//! - **`Host` holds each wake in its database** before it sends the answer, so
+//!   one of the processes that share it runs the job, and no other does. The
+//!   process that answered waits for the instant itself, and each finds what
+//!   another left as it starts and once a minute: a wake whose process ended is
+//!   run within a minute of its instant. One that could not be written is not
+//!   run, and a line of the host's says so. A run is claimed as it begins, so one
+//!   that is cut as its process ends is not run again, as one of a schedule is
+//!   not.
+//! - **`Server` keeps its wakes in its memory**, and runs each itself. One whose
+//!   instant has not come as the process stops is lost, and named in its notes;
+//!   one that crashes names none. A job that must run then names its moment with
+//!   `App::schedule_at`, which is asked as the process starts.
+//! - **A wake left while the process stops is not run by it**, as no job begins
+//!   then: `Host` holds it for the next process.
 //!
 //! # A bot's session beside it
 //!
@@ -184,6 +222,9 @@
 //! the files and the queues it opens. It is on by default. A server that
 //! opens nothing takes the crate without default features, and builds
 //! [`Server`] alone, with neither SQLite, Postgres nor the outgoing clients.
+//!
+//! With the `problem` feature, which is off by default, a `HostError` explains
+//! itself as a `lunarlight_problem::Problem`.
 //!
 //! # TLS without a proxy
 //!
@@ -237,19 +278,21 @@ mod proxies;
 mod store;
 #[cfg(test)]
 mod testing;
+#[cfg(feature = "host")]
+mod turns;
 
 #[cfg(feature = "host")]
-pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
+pub use config::{Backend, Config, Polling};
 #[cfg(feature = "host")]
 pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_address};
 pub use lunarlight_moth_hyper::{
-    At, Beside, Connections, HostError, PerClient, Protocols, Queued, Server, ToTls, TokioTimer,
+    At, Beside, Connections, Full, HostError, Protocols, Queued, Server, ToTls, TokioTimer,
 };
 #[cfg(feature = "tls")]
-pub use lunarlight_moth_hyper::{ClientCertificate, Clients, Identity, PIN, Roots, Tls, TlsError};
+pub use lunarlight_moth_hyper::{ClientCertificate, Tls};
 pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, trusted_proxies};
 #[cfg(feature = "host")]
 pub use store::Store;

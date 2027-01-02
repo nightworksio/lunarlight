@@ -1,12 +1,12 @@
 // The edges of the readers and writers that the vectors do not reach: each answered as the Rust
 // crate answers it.
 import { YamlError } from '@nightworksio/lunarlight-yaml';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test } from 'vitest';
 
 import { ConfigError, type Reason } from '../src/error.ts';
 import { dotted, Dotenv, Ini, IniValue, Limits, Marker, Regions, set } from '../src/index.ts';
-import { linesOf, lineStart } from '../src/lines.ts';
+import { linesOf, lineStart, within } from '../src/lines.ts';
 import { escapedKey, unescapedKey } from '../src/qt.ts';
 
 /** The kind, line and column of the error `edit` is refused with, or what it answers. */
@@ -34,6 +34,40 @@ describe('lines', () => {
         expect(said(() => linesOf('a\rbcd', new Limits().bytes(3)))).toEqual(['too_large', 1, 4]);
         expect(said(() => linesOf('ab\u00e9', new Limits().bytes(3)))).toEqual(['too_large', 1, 3]);
         expect(said(() => linesOf('abcdefgh', new Limits().bytes(3)))).toEqual(['too_large', 1, 4]);
+    });
+
+    test("a format's lines are one count to the bound and to its errors", () => {
+        // A lone `\r` ends a line where the format says so, and not where it does not.
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(2), 'all');
+            }),
+        ).toEqual(['too_many_lines', 3, 1]);
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(3), 'all');
+            }),
+        ).toBeUndefined();
+        expect(
+            said(() => {
+                within('a\rb\rc', new Limits().lines(1), 'newline');
+            }),
+        ).toBeUndefined();
+        expect(
+            said(() => {
+                within('a\rbc', new Limits().bytes(3), 'all');
+            }),
+        ).toEqual(['too_large', 2, 2]);
+        expect(
+            said(() => {
+                within('a\rbc', new Limits().bytes(3), 'newline');
+            }),
+        ).toEqual(['too_large', 1, 4]);
+        expect(
+            said(() => {
+                within('a\r\nb', new Limits().lines(1), 'all');
+            }),
+        ).toEqual(['too_many_lines', 2, 1]);
     });
 
     test('a line starts past a `\\r` as past a `\\n`', () => {
@@ -84,8 +118,8 @@ describe('an error', () => {
             'line 1, column 4: the path steps into a value of another kind',
         ]);
         expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
-            id: 'config.placed',
-            arguments: { line: 1, column: 4, fault: { id: 'yaml.kind.mismatch', arguments: {} } },
+            id: 'said.joined.at_line',
+            arguments: { line: 1, column: 4, what: { id: 'yaml.kind.mismatch', arguments: {} } },
         });
         const later = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl';
         const twelfth = ConfigError.read('yaml', new YamlError('no_path', utf8(later), 22), later);
@@ -95,6 +129,29 @@ describe('an error', () => {
         expect(ConfigError.read('yaml', new YamlError('no_path', utf8(lone), 4), lone).column).toBe(
             2,
         );
+    });
+
+    test('of the YAML past its bytes or its depth is a bound of every format', () => {
+        const text = '[[[';
+        const read = (kind: 'too_large' | 'too_deep' | 'too_many' | 'too_long' | 'syntax') =>
+            ConfigError.read('yaml', new YamlError(kind, utf8(text), 2, 2), text);
+        const seen = (['too_large', 'too_deep', 'too_many', 'too_long', 'syntax'] as const).map(
+            (kind) => {
+                const refused = read(kind);
+                return [refused.reason, refused.kind, refused.most, refused.isBound()];
+            },
+        );
+        expect(seen).toEqual([
+            ['too_large', 'too_large', 2, true],
+            ['too_deep', 'too_deep', 2, true],
+            ['yaml', 'too_many', undefined, true],
+            ['yaml', 'too_long', undefined, true],
+            ['yaml', 'syntax', undefined, false],
+        ]);
+        expect(read('too_deep').message).toBe(
+            'line 1, column 3: the file is nested more than 2 levels deep',
+        );
+        expect(read('too_deep').cause).toBeInstanceOf(YamlError);
     });
 });
 
@@ -152,6 +209,22 @@ describe('a .env file', () => {
                 file.remove('A');
             }),
         ).toBe('B=1');
+    });
+
+    test('reads a key alone as one Compose takes from its environment, and gives it its `=`', () => {
+        const file = Dotenv.read('A\n  export B  \n#C\nexport\nD=1\n');
+        expect(file.keys()).toEqual(['A', 'B', 'export', 'D']);
+        expect([file.get('A')?.text, file.get('A')?.inherits, file.get('D')?.inherits]).toEqual([
+            '',
+            true,
+            false,
+        ]);
+        file.set('B', 'x y');
+        file.put('A', '1');
+        file.rename('export', 'E');
+        file.remove('D');
+        expect(file.text).toBe('A=1\n  export B="x y"  \n#C\nE\n');
+        expect(file.get('B')?.inherits).toBe(false);
     });
 
     test('reads a key after `export` and its blanks', () => {

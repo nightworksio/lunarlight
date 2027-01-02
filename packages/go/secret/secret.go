@@ -106,7 +106,8 @@ func (s Secret) Name() (string, bool) {
 // instant is no secret, and [Secret.Expires] answers it, but the secret is
 // shown by its name alone, as every secret is. A caller that sends the
 // value asks [Secret.ExpiredAt] whether to renew it first, at the instant
-// its clock tells.
+// its clock tells. Values that are learned hold it to the end of the
+// millisecond it expires in.
 func (s Secret) WithExpires(at time.Time) Secret {
 	s.expires, s.timed = at, true
 	return s
@@ -425,17 +426,49 @@ func (h Held) MarshalBinary() ([]byte, error) { return nil, errEncoded }
 // GobEncode refuses, as a secret's does.
 func (h Held) GobEncode() ([]byte, error) { return nil, errEncoded }
 
+// covered is a run of a text that values cover together, taken out as one:
+// the bytes it starts at and ends before, and the place, among the secrets
+// sorted longest first, of the one it is written as.
+type covered struct {
+	start, end, rank int
+}
+
 // WithoutSecrets is text with the value of each of secrets replaced by what
-// standIn answers for it, wherever it stands.
+// standIn answers for it, wherever it stands. A secret whose value is empty
+// is passed over.
 //
-// The longest is taken out first, counted in bytes of UTF-8, so a secret
-// that holds another is taken out whole; of two as long, the one handed
-// over first. A secret whose value is empty is passed over.
+// Where values overlap in the text, two secrets or one secret twice, the run
+// they cover together is taken out whole as one stand-in, so no end of either
+// is left in clear. It is the stand-in of the longest of them, counted in
+// bytes of UTF-8, and of two as long the one handed over first. Values that
+// only touch are each taken out on their own. The text is read once, a
+// character at a time, and a stand-in is never read again.
 func WithoutSecrets(text string, secrets []Secret, standIn func(Secret) string) string {
 	held := slices.DeleteFunc(slices.Clone(secrets), func(secret Secret) bool { return secret.Expose() == "" })
 	slices.SortStableFunc(held, func(a, b Secret) int { return len(b.Expose()) - len(a.Expose()) })
-	for _, secret := range held {
-		text = strings.ReplaceAll(text, secret.Expose(), standIn(secret))
+	var runs []covered
+	for at := range text {
+		// Sorted longest first, the first value that starts here reaches
+		// furthest and is the one to name.
+		found := slices.IndexFunc(held, func(secret Secret) bool { return strings.HasPrefix(text[at:], secret.Expose()) })
+		if found < 0 {
+			continue
+		}
+		end := at + len(held[found].Expose())
+		if len(runs) > 0 && at < runs[len(runs)-1].end {
+			last := &runs[len(runs)-1]
+			last.end, last.rank = max(last.end, end), min(last.rank, found)
+		} else {
+			runs = append(runs, covered{start: at, end: end, rank: found})
+		}
 	}
-	return text
+	var said strings.Builder
+	kept := 0
+	for _, run := range runs {
+		said.WriteString(text[kept:run.start])
+		said.WriteString(standIn(held[run.rank]))
+		kept = run.end
+	}
+	said.WriteString(text[kept:])
+	return said.String()
 }

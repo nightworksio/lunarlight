@@ -20,14 +20,18 @@ mod endpoint;
 mod error;
 mod message;
 mod send;
+mod service;
 
 use ext_php_rs::builders::ModuleBuilder;
+
+use crate::identity::Classes;
 
 pub(crate) use answer::{Answer, AnswerKind};
 pub(crate) use endpoint::{Endpoint, Subscription};
 pub(crate) use error::{Reason, WebPushError};
 pub(crate) use message::{Message, Topic, Urgency};
 pub(crate) use send::Sender;
+pub(crate) use service::PushService;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -35,11 +39,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Reason>()
         .enumeration::<Urgency>()
         .enumeration::<AnswerKind>()
-        .class::<WebPushError>()
-        .class::<Endpoint>()
-        .class::<Subscription>()
-        .class::<Topic>()
-        .class::<Message>()
-        .class::<Sender>()
-        .class::<Answer>()
+        .enumeration::<PushService>()
+        .identity_class::<WebPushError>()
+        .identity_class::<Endpoint>()
+        .identity_class::<Subscription>()
+        .identity_class::<Topic>()
+        .identity_class::<Message>()
+        .identity_class::<Sender>()
+        .identity_class::<Answer>()
 }

@@ -21,7 +21,7 @@ class SecretHeaderTest {
 
     @Test
     void aMarkerStaysAndWhatOnlyLooksLikeOneGoes() {
-        SecretText bearer = SecretText.of("Bearer ").and(Secret.of("hunter2").named("API_TOKEN"));
+        SecretText bearer = SecretText.of("Bearer ").and(Secret.named("API_TOKEN", "hunter2"));
         assertEquals(
                 "Authorization: Bearer [REDACTED:API_TOKEN]",
                 SecretHeader.of("Authorization", bearer).toString());
@@ -45,9 +45,25 @@ class SecretHeaderTest {
         assertEquals(one, same);
         assertEquals(one.hashCode(), same.hashCode());
         assertNotEquals(one, SecretHeader.of("Cookie", SecretText.of("a=c")));
-        assertNotEquals(one, SecretHeader.of("Link", SecretText.of("a=b")));
+        SecretHeader link = SecretHeader.of("Link", SecretText.of("a=b"));
+        assertNotEquals(one, link);
+        assertNotEquals(one.hashCode(), link.hashCode());
         assertEquals("Cookie", one.name());
         assertEquals("a=b", one.value().expose());
+    }
+
+    /** As the crate shows it: a sign that stands first may have a credential in front as any. */
+    @Test
+    void whatNamesACredentialKeepsTheSignInFrontOfIt() {
+        for (String name : Arrays.asList(":token", "=auth", "given:token", "hunter2-token")) {
+            String kept = name.substring(name.length() - (name.endsWith("token") ? 6 : 5));
+            assertEquals(
+                    "Sec-WebSocket-Protocol: " + Secret.REDACTED + kept,
+                    shown("Sec-WebSocket-Protocol", name));
+        }
+        assertEquals(
+                "Sec-WebSocket-Protocol: token-" + Secret.REDACTED,
+                shown("Sec-WebSocket-Protocol", "token-"));
     }
 
     @Test

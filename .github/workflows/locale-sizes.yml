@@ -23,6 +23,7 @@ on:
       - crates/lunarlight-messageformat/**
       - crates/lunarlight-said/**
       - crates/lunarlight-secret/**
+      - crates/lunarlight-withheld/**
 
 permissions: {}
 

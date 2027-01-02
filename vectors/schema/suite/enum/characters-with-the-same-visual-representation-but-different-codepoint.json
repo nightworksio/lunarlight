@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/enum/characters-with-the-same-visual-representation-but-different-codepoint",
+  "input": {
+    "description": "characters with the same visual representation but different codepoint",
+    "schema": "{\"enum\": [\"\\u03bc\"]}",
+    "tests": [
+      {
+        "description": "character uses the same codepoint",
+        "data": "\"\\u03bc\""
+      },
+      {
+        "description": "character looks the same but uses a different codepoint",
+        "data": "\"\\u00b5\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

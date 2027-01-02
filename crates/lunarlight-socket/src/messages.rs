@@ -44,6 +44,46 @@ pub(crate) const fn url_target() -> Message<'static> {
     Message::plain("socket.url.target", "its path or query cannot be sent as it is written")
 }
 
+/// The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English.
+pub(crate) fn connection_unsendable<'m>(place: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{place} cannot be opened as it is written: {reason}");
+    Message::new("socket.connection.unsendable", english)
+        .private("place", place)
+        .private("reason", reason)
+}
+
+/// The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English.
+pub(crate) fn connection_refused<'m>(place: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{place} may not be reached: {reason}");
+    Message::new("socket.connection.refused", english)
+        .private("place", place)
+        .private("reason", reason)
+}
+
+/// The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English.
+pub(crate) fn connection_unconnected<'m>(place: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{place} could not be reached: {reason}");
+    Message::new("socket.connection.unconnected", english)
+        .private("place", place)
+        .private("reason", reason)
+}
+
+/// The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English.
+pub(crate) fn connection_broken<'m>(place: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{place} broke off: {reason}");
+    Message::new("socket.connection.broken", english)
+        .private("place", place)
+        .private("reason", reason)
+}
+
+/// The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English.
+pub(crate) fn connection_timed_out<'m>(place: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{place} did not answer in time: {reason}");
+    Message::new("socket.connection.timed_out", english)
+        .private("place", place)
+        .private("reason", reason)
+}
+
 /// A WebSocket is a connection that stays open, and a frame is a piece of what is sent over it. The reason is one of the messages under `broken`.
 pub(crate) fn fault_protocol(reason: &dyn Says) -> Message<'_> {
     let english = format!("the other side broke the WebSocket protocol: {reason}");

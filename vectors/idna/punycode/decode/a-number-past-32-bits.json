@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/decode/a-number-past-32-bits",
+  "input": {
+    "text": "99999999"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use super::*;
 use crate::{Limits, source_of};
 
@@ -190,9 +192,13 @@ fn what_is_left_to_translate_is_no_fault() {
         FindingKind::DroppedId,
         FindingKind::UnknownId,
         FindingKind::Unwritable,
+        FindingKind::Disagreed,
+        FindingKind::NeedlessApart,
     ];
-    assert_eq!(faults.map(FindingKind::is_fault), [true; 15]);
+    assert_eq!(faults.map(FindingKind::is_fault), [true; 17]);
     assert_eq!(FindingKind::Unwritable.name(), "unwritable");
+    assert_eq!(FindingKind::Disagreed.name(), "disagreed");
+    assert_eq!(FindingKind::NeedlessApart.name(), "needless_apart");
     assert_eq!(FindingKind::DroppedId.name(), "dropped_id");
 }
 
@@ -323,7 +329,8 @@ fn a_sentence_has_no_private_argument() {
 fn a_group_no_message_is_in_is_found_under_each_key() {
     let settings = "sentences = [\"a.b\", \"a\"]\n\
                     [features]\n\"a.bc\" = [\"x\"]\nab = [\"x\"]\n\
-                    [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\ngroups = [\"a\", \"c\"]\n";
+                    [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\ngroups = [\"a\", \"c\"]\n\
+                    without = [\"a.bc\", \"d\"]\n";
     let text = "[a.bc]\nnote = \"n\"\nmessage = \"m\"\n";
     let none = |key: &str, group: &str| {
         format!(
@@ -335,7 +342,8 @@ fn a_group_no_message_is_in_is_found_under_each_key() {
         [
             none("sentences", "a.b"),
             none("features", "ab"),
-            none("written.groups", "c")
+            none("written.groups", "c"),
+            none("written.without", "d")
         ]
     );
 }
@@ -545,4 +553,256 @@ fn a_translation_that_writes_another_value_is_found_once_as_having_other_argumen
         .map(|one| one.split(' ').next().unwrap_or_default())
         .collect();
     assert_eq!(kinds, ["other_arguments", "other_arguments"], "{said:?}");
+}
+
+/// A catalog of `prefix` whose settings end in `settings`, with a message of
+/// each of `messages`, an id and its English, and their Dutch, where it has
+/// some.
+fn of(prefix: &str, settings: &str, messages: &[(&str, &str, Option<&str>)]) -> Catalog {
+    let settings = format!("prefix = \"{prefix}\"\n{settings}");
+    let mut english = String::new();
+    let mut dutch = String::new();
+    for (id, message, translated) in messages {
+        writeln!(english, "[{id}]\nnote = \"n\"\nmessage = \"{message}\"").unwrap();
+        if let Some(translated) = translated {
+            let source = source_of(message);
+            writeln!(
+                dutch,
+                "[{id}]\nmessage = \"{translated}\"\nstate = \"reviewed\"\nsource = \"{source}\""
+            )
+            .unwrap();
+        }
+    }
+    let files = [
+        (SETTINGS, settings.as_str()),
+        (SOURCE, english.as_str()),
+        ("nl.toml", dutch.as_str()),
+    ];
+    Catalog::read(files, Limits::new()).unwrap()
+}
+
+/// What `agreed` finds in `catalogs`, each its kind and its sentence.
+fn agreeing(catalogs: &[&Catalog]) -> Vec<String> {
+    agreed(catalogs)
+        .iter()
+        .map(|finding| format!("{} {finding}", finding.kind().name()))
+        .collect()
+}
+
+#[test]
+fn one_english_is_said_one_way_in_every_catalog() {
+    let shop = of(
+        "shop",
+        "",
+        &[("shut", "it is closed", Some("het is dicht"))],
+    );
+    let door = of(
+        "door",
+        "",
+        &[
+            ("shut", "it is closed", Some("het is gesloten")),
+            ("open", "it is open", Some("het is open")),
+        ],
+    );
+    let gate = of(
+        "gate",
+        "",
+        &[("shut", "it is closed", Some("het is dicht"))],
+    );
+    let quiet = of("quiet", "", &[("shut", "it is closed", None)]);
+    assert_eq!(agreeing(&[&shop, &gate, &quiet]), Vec::<String>::new());
+    // Each is held to the first before it, so the one that differs is
+    // found once, and the one after it that agrees with the first is not.
+    assert_eq!(
+        agreeing(&[&shop, &door, &gate]),
+        [
+            "disagreed nl.toml: door.shut: shop.shut says the same English, which this language says as \"het is dicht\"; say it one way, or keep the two apart in catalog.toml"
+        ]
+    );
+    assert_eq!(agreeing(&[&door]), Vec::<String>::new());
+}
+
+#[test]
+fn a_pair_kept_apart_is_said_two_ways_and_says_why() {
+    let apart = "[apart.shut]\nfrom = \"shop.shut\"\nbecause = \"A door is shut in Dutch, a shop closed.\"\n";
+    let shop = of(
+        "shop",
+        "",
+        &[("shut", "it is closed", Some("het is dicht"))],
+    );
+    let door = of(
+        "door",
+        apart,
+        &[("shut", "it is closed", Some("het is gesloten"))],
+    );
+    assert_eq!(agreeing(&[&shop, &door]), Vec::<String>::new());
+    assert_eq!(agreeing(&[&door, &shop]), Vec::<String>::new());
+    // The other catalog is not given, so the pair is left as it is.
+    assert_eq!(agreeing(&[&door]), Vec::<String>::new());
+    let (id, kept) = door.settings().apart().next().unwrap();
+    assert_eq!(
+        (id, kept.from(), kept.because()),
+        (
+            "shut",
+            "shop.shut",
+            "A door is shut in Dutch, a shop closed."
+        )
+    );
+}
+
+#[test]
+fn a_pair_kept_apart_for_nothing_is_found() {
+    let apart = |from: &str| format!("[apart.shut]\nfrom = \"{from}\"\nbecause = \"b\"\n");
+    let shop = of(
+        "shop",
+        "",
+        &[
+            ("shut", "it is closed", Some("het is dicht")),
+            ("open", "it is open", None),
+        ],
+    );
+    let alike = of(
+        "door",
+        &apart("shop.shut"),
+        &[("shut", "it is closed", Some("het is dicht"))],
+    );
+    let other = of(
+        "door",
+        &apart("shop.open"),
+        &[("shut", "it is closed", None)],
+    );
+    let gone = of(
+        "door",
+        &apart("shop.gone"),
+        &[("shut", "it is closed", None)],
+    );
+    let stranger = of(
+        "door",
+        &apart("cafe.shut"),
+        &[("shut", "it is closed", None)],
+    );
+    let none = of("door", &apart("shop.shut"), &[("open", "it is open", None)]);
+    assert_eq!(
+        agreeing(&[&shop, &alike]),
+        [
+            "needless_apart catalog.toml: door.shut: shop.shut is said as this message is in every language; take the pair off the list"
+        ]
+    );
+    assert_eq!(
+        agreeing(&[&shop, &other]),
+        ["needless_apart catalog.toml: door.shut: shop.open is no message of the same English"]
+    );
+    assert_eq!(
+        agreeing(&[&shop, &gone]),
+        ["needless_apart catalog.toml: door.shut: shop.gone is no message of the same English"]
+    );
+    assert_eq!(agreeing(&[&shop, &stranger]), Vec::<String>::new());
+    assert_eq!(
+        agreeing(&[&shop, &none]),
+        [
+            "needless_apart catalog.toml: door.shut: the catalog has no message of the id it keeps apart"
+        ]
+    );
+}
+
+/// A message of English that says a number, a name in quotes and the most
+/// characters it is.
+fn asked() -> String {
+    let arguments = "most = 20\n\
+         arguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\n\
+         arguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 4 }";
+    english("{$n}: {$who}", arguments)
+}
+
+#[test]
+fn one_translation_says_what_the_check_of_its_catalog_says_of_it() {
+    let text = asked();
+    for (message, kind) in [
+        ("{$n}: {$who}", None),
+        ("{$", Some(FindingKind::BadMessage)),
+        ("{#b}{$n}: {$who}", Some(FindingKind::Unsound)),
+        ("{$n :string}: {$who}", Some(FindingKind::MisusedArgument)),
+        ("{$n} {$who}", Some(FindingKind::BareWords)),
+        ("er zijn er zoveel {$n}: {$who}", Some(FindingKind::TooLong)),
+        ("{$n}", Some(FindingKind::OtherArguments)),
+    ] {
+        for (state, source) in [
+            (State::Reviewed, source_of("{$n}: {$who}")),
+            (State::Draft, "0".to_owned()),
+        ] {
+            let other = format!(
+                "[a]\nmessage = '''{message}'''\nstate = \"{}\"\nsource = \"{source}\"\n",
+                state.name()
+            );
+            let files = [
+                (SETTINGS, "prefix = \"acme\""),
+                (SOURCE, text.as_str()),
+                ("nl.toml", other.as_str()),
+            ];
+            let catalog = Catalog::read(files, Limits::new()).unwrap();
+            let entry = catalog.message("a").unwrap();
+            let written = Translated::of(entry, message, state).made_from(&source);
+            assert_eq!(
+                catalog.translations()[0].messages(),
+                std::slice::from_ref(&written)
+            );
+            let language = "nl".parse().unwrap();
+            let alone = check_translation(entry, &language, &written);
+            let within: Vec<Finding> = check(&catalog)
+                .into_iter()
+                .filter(|one| one.file() == "nl.toml")
+                .map(|one| Finding::new(one.kind(), one.file(), "a".to_owned(), one.what()))
+                .collect();
+            assert_eq!(alone, within, "{message}");
+            let left = |kind| alone.iter().any(|one| one.kind() == kind);
+            assert!(kind.is_none_or(left), "{message}");
+            let draft = state == State::Draft;
+            assert_eq!(left(FindingKind::Draft), draft, "{message}");
+            assert_eq!(left(FindingKind::Stale), draft, "{message}");
+            assert_eq!(alone.is_empty(), kind.is_none() && !draft, "{message}");
+        }
+    }
+}
+
+/// A text a translator typed is anything, so one that is no message is
+/// something found and never a refusal.
+#[test]
+fn a_text_that_does_not_parse_is_found_and_so_is_one_too_long_or_of_other_arguments() {
+    let text = asked();
+    let files = [(SETTINGS, "prefix = \"acme\""), (SOURCE, text.as_str())];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let entry = catalog.message("a").unwrap();
+    for (message, kind) in [
+        ("{$n", FindingKind::BadMessage),
+        ("}", FindingKind::BadMessage),
+        (".match", FindingKind::BadMessage),
+        ("er zijn er veel te veel {$n}: {$who}", FindingKind::TooLong),
+        ("{$n}: {$wie}", FindingKind::OtherArguments),
+        ("", FindingKind::OtherArguments),
+    ] {
+        let written = Translated::of(entry, message, State::Reviewed);
+        let found = check_translation(entry, &"nl".parse().unwrap(), &written);
+        assert!(found.iter().any(|one| one.kind() == kind), "{message}");
+        assert!(found.iter().all(|one| one.id() == "a"), "{message}");
+    }
+}
+
+/// What is wrong with the English is said of the catalog it is of, and a
+/// translation of it is still looked at for its own sake.
+#[test]
+fn one_translation_of_an_english_that_cannot_be_read_is_held_to_what_it_declares() {
+    let text = english("{$", COUNT);
+    let files = [(SETTINGS, "prefix = \"acme\""), (SOURCE, text.as_str())];
+    let catalog = Catalog::read(files, Limits::new()).unwrap();
+    let entry = catalog.message("a").unwrap();
+    let written = Translated::of(entry, "{$n :string} {$m}", State::Reviewed);
+    assert_eq!((written.id(), written.source()), ("a", &*entry.source()));
+    let found: Vec<String> = check_translation(entry, &"pt-BR".parse().unwrap(), &written)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        found,
+        ["pt-BR.toml: a: $n is a whole, which :string does not write"]
+    );
 }

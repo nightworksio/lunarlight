@@ -1,11 +1,11 @@
 //! `webhook`: what the module exports of the engine that verifies a webhook
 //! came from who it says, each a thin turn of what the bridge answers.
 
-use js_sys::{Date, Function, JSON, Promise, Reflect};
-use lunarlight_bridge::{Step, webhook};
+use lunarlight_bridge::{Step, Task, webhook};
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::JsFuture;
 
+#[cfg(feature = "webhook-id-token")]
+use super::openid::IdToken;
 use super::{held, lent, thrown};
 
 /// The names of the vendors in the catalogue, as JSON.
@@ -58,44 +58,12 @@ pub fn verify_token(request: &str, secrets: Vec<String>) -> Result<Verified, JsV
     Ok(Verified(verified.map_err(thrown)?))
 }
 
-/// The ID token `request` presents, as JSON, checked against the rules
-/// it states, the token and each value it is held to the value at its
-/// place in `secrets`. A build with `webhook` alone has none, so a
-/// Worker that verifies vendors' deliveries carries no check of an ID
-/// token.
-///
-/// # Errors
-///
-/// An `Error` of the kind of the refusal, or of kind `request`.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen(js_name = checkIdToken)]
-pub fn check_id_token(request: &str, secrets: Vec<String>) -> Result<IdToken, JsValue> {
-    let secrets = held(secrets, Vec::new());
-    let token = webhook::check_id_token(request, &lent(&secrets));
-    Ok(IdToken(token.map_err(thrown)?))
-}
-
-/// The ID token `request` presents, as JSON with no keys, held to the
-/// rules it states with no key, the token and each value it is held to
-/// the value at its place in `secrets`: `{ "issuer", "key_id" }`, as
-/// JSON, which says which keys check it. Nothing is proven by it.
-///
-/// # Errors
-///
-/// An `Error` of the kind of the refusal, or of kind `request`.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen(js_name = screenIdToken)]
-pub fn screen_id_token(request: &str, secrets: Vec<String>) -> Result<String, JsValue> {
-    let secrets = held(secrets, Vec::new());
-    let screened = webhook::screen_id_token(request, &lent(&secrets));
-    screened.map_err(thrown)
-}
-
 /// Checks the token Microsoft's Bot Framework sent with the delivery
 /// `request` describes, as JSON: `{ "headers", "jwks", "cloud",
 /// "app_id", "channel", "now" }`, each secret of a header it names the
 /// value at its place in `secrets`. It is held to the rules of its
-/// cloud for its bot, with the keys of the set endorsed for its channel.
+/// cloud for its bot, with the keys of the set endorsed for its channel,
+/// and answers the ID token openid's `openidCheck` answers.
 ///
 /// # Errors
 ///
@@ -124,133 +92,100 @@ pub fn bot_framework_endorsement(jwks: &str, channel: &str) -> Result<String, Js
     webhook::bot_framework_endorsement(jwks.as_bytes(), channel).map_err(thrown)
 }
 
-/// An ID token that was checked. What it says is asked for, and never
-/// shown.
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen]
-pub struct IdToken(webhook::IdToken);
-
-#[cfg(feature = "webhook-id-token")]
-#[wasm_bindgen]
-impl IdToken {
-    /// `{ "issuer", "subject", "proven" }`, as JSON.
-    #[must_use]
-    pub fn said(&self) -> String {
-        self.0.said()
-    }
-
-    /// Its claim `name` as text, where it carries one a pattern reads.
-    #[must_use]
-    pub fn claim(&self, name: &str) -> Option<String> {
-        self.0.claim(name)
-    }
-
-    /// What was proven, which `once` accepts once.
-    #[must_use]
-    pub fn verified(&self) -> Verified {
-        Verified(self.0.verified())
-    }
-}
-
 /// A delivery that is its vendor's.
 #[wasm_bindgen]
-pub struct Verified(webhook::Verified);
+pub struct Verified(pub(super) webhook::Verified);
 
 #[wasm_bindgen]
 impl Verified {
-    /// `{ "scheme", "proof", "id", "until" }`, as JSON.
+    /// `{ "scheme", "proof", "id", "until", "key", "digest" }`, as JSON.
     #[must_use]
     pub fn proven(&self) -> String {
         self.0.proven()
     }
 }
 
-/// A promise of `verified`, unless `seen` was told of it before. `seen` is
-/// an object with `insert(id, until)`, which answers `true` for an id it
-/// did not hold, and `until` is an instant in RFC 3339.
+/// What the host's store is asked before the delivery `verified` is
+/// accepted: nothing once it is, which a delivery is only where the store
+/// says that it is new. It is remembered until `until`, in milliseconds
+/// since the Unix epoch, and one past the last instant there is until that.
 ///
 /// `verified` is lent and not given: it is still the caller's after, as
 /// a delivery may be accepted once and asked about again.
 ///
 /// # Errors
 ///
-/// The promise is rejected with an `Error` of kind `replayed`,
-/// `unidentified` or `unkept`, or of kind `request` where `until` is no
-/// instant.
+/// An `Error` of kind `unidentified`, or of kind `request` where `until` is
+/// no number.
 #[wasm_bindgen]
-pub fn once(verified: &Verified, seen: JsValue, until: &str) -> Promise {
-    settled(verified.0.once(until), seen, |kept| Verified(kept).into())
+pub fn once(verified: &Verified, until: f64) -> Result<Option<Question>, JsValue> {
+    let until = crate::time::until(until).map_err(thrown)?;
+    asked(verified.0.once(until), Waiting::Once)
 }
 
-/// A promise that `seen` forgot the delivery `verified`, which `once`
-/// remembered, so that its sender's next attempt is accepted: for one
-/// whose handling failed. `seen` is an object with `release(id)`, whose
-/// promise settles once the id is forgotten. A delivery that names no id
-/// was never remembered, and nothing is asked of `seen`.
+/// What the host's store is asked so that it forgets the delivery
+/// `verified`, which `once` remembered, and its sender's next attempt is
+/// accepted: for one whose handling failed. A delivery that names no id
+/// was never remembered, and nothing is asked.
 ///
 /// # Errors
 ///
-/// The promise is rejected with an `Error` of kind `unkept` where `seen`
-/// failed.
+/// None that a delivery `verify` answered meets.
 #[wasm_bindgen]
-pub fn release(verified: &Verified, seen: JsValue) -> Promise {
-    settled(verified.0.release(), seen, |()| JsValue::UNDEFINED)
+pub fn release(verified: &Verified) -> Result<Option<Question>, JsValue> {
+    asked(verified.0.release(), Waiting::Release)
 }
 
-/// A promise of what `step` is done with, turned by `done`, each question
-/// it asks put to `seen` on the way, where its promise is awaited.
-fn settled<T: 'static>(
-    mut step: Step<T>,
-    seen: JsValue,
-    done: impl FnOnce(T) -> JsValue + 'static,
-) -> Promise {
-    wasm_bindgen_futures::future_to_promise(async move {
-        loop {
-            match step {
-                Step::Done(answered) => return answered.map(done).map_err(thrown),
-                Step::Asks(task) => {
-                    let answer = asked(&seen, task.question()).await;
-                    step = task.answer(answer);
-                }
-            }
+/// What waits for the store.
+enum Waiting {
+    Once(Task<webhook::Verified>),
+    Release(Task<()>),
+}
+
+/// A question to the host's store, and what goes on once it is answered.
+///
+/// The host asks the store and hands the answer in, so the module makes no
+/// promise of its own: a promise of a module that breaks off while it waits
+/// is never settled, and every step here is a call that answers or throws.
+#[wasm_bindgen]
+pub struct Question(Waiting);
+
+#[wasm_bindgen]
+impl Question {
+    /// `{ "port", "call", "id", "until" }`, as JSON: `call` is `insert`, of
+    /// the id until the instant `until`, `{ "milliseconds" }`, or `release` of
+    /// the id.
+    #[must_use]
+    pub fn asks(&self) -> String {
+        match &self.0 {
+            Waiting::Once(task) => task.question().to_owned(),
+            Waiting::Release(task) => task.question().to_owned(),
         }
-    })
-}
+    }
 
-/// What the host's store answers the question `{ "call", "id", "until" }`,
-/// as the bridge reads an answer. Only a store that says that a delivery
-/// is new makes it one, and what the store threw is not kept: the bridge
-/// says nothing of it.
-async fn asked(seen: &JsValue, question: &str) -> &'static str {
-    let Ok((releasing, promise)) = called(seen, question) else {
-        return UNANSWERED;
-    };
-    match JsFuture::from(promise).await {
-        Ok(_) if releasing => r#"{"ok":null}"#,
-        Ok(answer) if answer == JsValue::TRUE => r#"{"ok":true}"#,
-        Ok(_) => r#"{"ok":false}"#,
-        Err(_) => UNANSWERED,
+    /// The next question, or nothing where it is done. The `answer` is
+    /// `{ "ok": true }` as JSON where the store inserted an id it did not
+    /// hold, `{ "ok": false }` where it held it, `{ "ok": null }` once it
+    /// forgot one, and `{ "error": "unkept" }` where it failed, which says
+    /// nothing of why.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of kind `replayed` or `unkept`, or of kind `request` for
+    /// an answer that is not one.
+    pub fn answer(self, answer: &str) -> Result<Option<Question>, JsValue> {
+        match self.0 {
+            Waiting::Once(task) => asked(task.answer(answer), Waiting::Once),
+            Waiting::Release(task) => asked(task.answer(answer), Waiting::Release),
+        }
     }
 }
 
-/// The answer of a store that did not answer.
-const UNANSWERED: &str = r#"{"error":"unkept"}"#;
-
-/// `seen.release(id)`, or `seen.insert(id, until)` with `until` a `Date`,
-/// as the question calls, as a promise, beside whether it releases. A
-/// Worker runs one thread, so the promise is awaited on the one it was
-/// made on.
-fn called(seen: &JsValue, question: &str) -> Result<(bool, Promise), JsValue> {
-    let question = JSON::parse(question)?;
-    let id = Reflect::get(&question, &"id".into())?;
-    let releasing = Reflect::get(&question, &"call".into())? == "release";
-    let answer = if releasing {
-        let release: Function = Reflect::get(seen, &"release".into())?.dyn_into()?;
-        release.call1(seen, &id)?
-    } else {
-        let until = Date::new(&Reflect::get(&question, &"until".into())?);
-        let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
-        insert.call2(seen, &id, &until)?
-    };
-    Ok((releasing, Promise::resolve(&answer)))
+/// The question `step` asks, which `waits` holds, or nothing where it is
+/// done.
+fn asked<T>(step: Step<T>, waits: fn(Task<T>) -> Waiting) -> Result<Option<Question>, JsValue> {
+    match step {
+        Step::Done(done) => done.map(|_| None).map_err(thrown),
+        Step::Asks(task) => Ok(Some(Question(waits(task)))),
+    }
 }

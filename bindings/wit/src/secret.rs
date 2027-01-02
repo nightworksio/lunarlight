@@ -8,7 +8,8 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::secret::{
     Bound, Guest, GuestSecret, NotAHost, Secret, SecretBorrow,
 };
-use crate::crossing::{number, quiet, text};
+use crate::bindings::exports::nightworksio::lunarlight::time::{Instant, NoInstant};
+use crate::crossing::{self, number, quiet, text};
 
 /// A secret's value, held once whoever it is lent to, and wiped when the
 /// last lets go of it.
@@ -37,9 +38,10 @@ impl GuestSecret for Held {
         ))))
     }
 
-    fn with_expires(&self, milliseconds: f64) -> Secret {
+    fn with_expires(&self, expires: Instant) -> Result<Secret, NoInstant> {
         let secret = secret::Secret::clone(&self.0);
-        Secret::new(Self(Rc::new(secret.with_expires(milliseconds))))
+        let expires = crossing::instant(expires)?;
+        Ok(Secret::new(Self(Rc::new(secret.with_expires(expires)))))
     }
 
     fn bound_to(&self, hosts: Vec<String>, plain: bool) -> Result<Secret, NotAHost> {
@@ -56,10 +58,6 @@ impl GuestSecret for Held {
         self.0.name().map(str::to_owned)
     }
 
-    fn expose(&self) -> Vec<u8> {
-        self.0.expose().to_vec()
-    }
-
     fn redacted(&self) -> String {
         self.0.redacted()
     }
@@ -69,12 +67,32 @@ impl GuestSecret for Held {
     }
 }
 
+impl Held {
+    /// The value, for the code that sends it and nothing else: a copy, which
+    /// the export of `secret.expose` in `lunarlight-wit-component` hands the
+    /// host and writes zeros over once the host has read it.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn exposed(&self) -> Box<[u8]> {
+        quiet();
+        Box::from(self.0.expose())
+    }
+}
+
 impl From<Failure> for NotAHost {
     fn from(failure: Failure) -> Self {
         Self {
             place: number(&failure, "place").unwrap_or_default(),
             reason: text(&failure, "reason").unwrap_or_default(),
             at: number(&failure, "at").unwrap_or_default(),
+            message: failure.message,
+        }
+    }
+}
+
+impl From<Failure> for NoInstant {
+    fn from(failure: Failure) -> Self {
+        Self {
             message: failure.message,
         }
     }

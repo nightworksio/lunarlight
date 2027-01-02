@@ -190,6 +190,18 @@ class Examples(unittest.TestCase):
             ".docs/moth/a.md:9: a ts example names no file it is taken from",
         ])
 
+    def test_an_example_of_each_language_a_test_runs_is_held(self):
+        for info, name in [("python", "python"), ("py", "python"), ("go", "go"), ("golang", "go"),
+                           ("swift", "swift"), ("java", "java")]:
+            with self.subTest(info=info):
+                block = f"```{info}\nprint(1)\n```\n"
+                self.assertEqual(found({".docs/start/a.md": block}),
+                                 [f".docs/start/a.md:1: a {name} example names no file it is taken from"])
+                marked = f"<!-- from: a.txt -->\n{block}"
+                self.assertEqual(found({".docs/start/a.md": marked, "a.txt": "print(1)\n"}), [])
+                self.assertEqual(found({".docs/start/a.md": marked, "a.txt": "print(2)\n"}),
+                                 [".docs/start/a.md:2: the example is not a run of the lines of a.txt"])
+
     def test_a_fence_in_a_list_item_is_an_example(self):
         page = "- one:\n\n      ```php\n      $a = 1;\n      ```\n"
         self.assertEqual(found({".docs/start/php.md": page}),

@@ -58,18 +58,42 @@
 //!
 //! - `together/…`: `input` is `{ "held", "writes" }`: the keys made
 //!   before the batch, in turn, each `{ "key", "value" }`, and the writes
-//!   of the batch, each `{ "set", "value", "expected" }` or
-//!   `{ "delete", "expected" }`, its key under `set` or `delete`. Each
-//!   value is text, kept as its UTF-8. `expected` is `held`, the
+//!   of the batch, each `{ "set", "value", "expected" }`,
+//!   `{ "delete", "expected" }` or `{ "check", "expected" }`, its key
+//!   under `set`, `delete` or `check`. Each value is text, kept as its UTF-8. `expected` is `held`, the
 //!   versionstamp the key is held at, `absent`, none, or `other`, one the
 //!   store never gave. `expect` is `{ "ok": { "written", "held" } }`, each
 //!   write answered as `set`, with the versionstamp its key is read at
-//!   after, or `deleted`, and every key the store holds after, in the
-//!   order of their parts; or `{ "ok": { "moved", "held" } }`, the place
+//!   after, `deleted` or `checked`, and every key the store holds after,
+//!   in the order of their parts; or `{ "ok": { "moved", "held" } }`, the place
 //!   of the write whose key was not at what it expected, counted from 0,
 //!   where the store holds what it held before. It is
 //!   `{ "error": "refused" }` where the batch writes a key twice, and
 //!   nothing is written.
+//!
+//! And how typed records are changed together, through
+//! [`Records::update_together`] over the store in memory, which another
+//! writer reaches between the reads and the batch.
+//!
+//! - `records/…`: `input` is `{ "held", "together", "attempts",
+//!   "records", "raced" }`: the keys made before, as above; how many keys
+//!   the store writes together and how often the change is tried; three
+//!   records of text, each `{ "key", "change" }`; and what the other
+//!   writer does before each batch in turn, `{ "key", "value" }`, the
+//!   value `null` where it deletes the key. A change is `leave`,
+//!   `remove`, `{ "keep": <text> }` or `{ "append": <text> }`, which keeps
+//!   what was read, or nothing, with the text after it. `expect` is
+//!   `{ "ok": { "asked", "held" } }`, how often the change was asked for
+//!   and every key the store holds after; or `{ "error" }`, `refused`
+//!   where the store does not write the keys together, with the change
+//!   never asked for, and `contended` where another writer came first at
+//!   every try. In either, none of the records is changed.
+//! - `records/list/…`: the same, with `pairs` in place of `records`: a list
+//!   of any length, each of two such records, changed as one list. Where
+//!   `answered` is there, the change answers as many of the pairs as it
+//!   says, in place of all: the first of them, and the last once more for
+//!   each past the end. That is `{ "error": "unmatched" }`, with the change
+//!   asked for once and nothing changed.
 //!
 //! They hold as well the bodies a remote database is asked and answers
 //! with, as `remote::wire` writes and reads them. A value is written as the
@@ -290,6 +314,13 @@ mod runner {
                 key,
             };
         }
+        if let Some(key) = given.get("check") {
+            let key = parts(key);
+            return Write::Check {
+                expected: expected(&key),
+                key,
+            };
+        }
         let key = parts(&given["delete"]);
         Write::Delete {
             expected: expected(&key).expect("a delete expects a versionstamp"),
@@ -327,6 +358,7 @@ mod runner {
                             "set"
                         }
                         (Write::Delete { .. }, None) => "deleted",
+                        (Write::Check { .. }, None) => "checked",
                         (write, answered) => panic!("{write:?} was answered {answered:?}"),
                     })
                     .collect();
@@ -347,6 +379,7 @@ mod runner {
             ["page", "cursor"] => cursor(input),
             ["page", "cut"] => cut(input),
             ["together", _] => together(input),
+            ["records", _] => records::changed(input),
             ["remote", "request"] => remote::request(input),
             ["remote", "read"] => remote::read(input),
             ["remote", "answers"] => remote::answers(input),
@@ -369,6 +402,176 @@ mod runner {
         )
         .unwrap();
         assert!(answered > 0, "vectors/store holds no case");
+    }
+
+    /// The cases of `records/`, answered through [`Records`].
+    mod records {
+        use std::collections::VecDeque;
+        use std::sync::Mutex;
+
+        use lunarlight_store::{
+            At, Attempts, Change, Kv, MemoryKv, Pair, RecordError, Records, Stamped, StoreError,
+            Together, Versionstamp, Write,
+        };
+        use serde_json::{Value as Json, json};
+
+        use super::{held, now, number, parts, text_of};
+
+        /// The store in memory, which another writer reaches before each
+        /// batch.
+        struct Raced {
+            kv: MemoryKv,
+            together: usize,
+            others: Mutex<VecDeque<Json>>,
+        }
+
+        impl Raced {
+            /// Puts what the other writer writes, whatever is there.
+            fn put(&self, pair: &Json) {
+                let key = parts(&pair["key"]);
+                let stamp = now(self.kv.get(&key)).unwrap();
+                let stamp = stamp.map(|held| held.versionstamp);
+                if pair["value"].is_null() {
+                    assert!(now(self.kv.delete_if(&key, stamp.unwrap())).unwrap());
+                } else {
+                    let set = self.kv.set_if(&key, text_of(&pair["value"]), stamp);
+                    now(set).unwrap().unwrap();
+                }
+            }
+        }
+
+        impl Kv for Raced {
+            async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+                self.kv.get(key).await
+            }
+
+            async fn set_if(
+                &self,
+                _: &[String],
+                _: Vec<u8>,
+                _: Option<Versionstamp>,
+            ) -> Result<Option<Versionstamp>, StoreError> {
+                lunarlight_testkit::a_turn().await;
+                panic!("a record was written alone")
+            }
+
+            async fn delete_if(&self, _: &[String], _: Versionstamp) -> Result<bool, StoreError> {
+                lunarlight_testkit::a_turn().await;
+                panic!("a record was deleted alone")
+            }
+
+            async fn list(&self, _: &[String]) -> Result<Vec<Pair>, StoreError> {
+                lunarlight_testkit::a_turn().await;
+                panic!("the store was listed")
+            }
+
+            fn together(&self) -> usize {
+                self.together
+            }
+
+            async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
+                if let Some(pair) = self.others.lock().unwrap().pop_front() {
+                    self.put(&pair);
+                }
+                self.kv.write_together(writes).await
+            }
+        }
+
+        fn change(given: &Json, held: Option<String>) -> Change<String> {
+            let text = |name: &str| given.get(name).and_then(Json::as_str);
+            match (given.as_str(), text("keep"), text("append")) {
+                (Some("leave"), ..) => Change::Leave,
+                (Some("remove"), ..) => Change::Remove,
+                (None, Some(kept), None) => Change::Keep(kept.to_owned()),
+                (None, None, Some(more)) => Change::Keep(held.unwrap_or_default() + more),
+                _ => panic!("{given} is no change"),
+            }
+        }
+
+        pub(super) fn changed(input: &Json) -> Json {
+            let raced = input["raced"].as_array().unwrap();
+            let kv = Raced {
+                kv: MemoryKv::new(),
+                together: usize::try_from(number(input, "together")).unwrap(),
+                others: Mutex::new(raced.iter().cloned().collect()),
+            };
+            for pair in input["held"].as_array().unwrap() {
+                kv.put(pair);
+            }
+            let attempts = u32::try_from(number(input, "attempts")).unwrap();
+            let records = Records::new(&kv).trying(Attempts::new(attempts).unwrap());
+            let (asked, made) = if input.get("pairs").is_some() {
+                listed(&records, input)
+            } else {
+                three(&records, input)
+            };
+            let Err(error) = made else {
+                return json!({ "ok": { "asked": asked, "held": held(&kv.kv) } });
+            };
+            // Only the other writer wrote.
+            let others = Raced {
+                kv: MemoryKv::new(),
+                together: 0,
+                others: Mutex::default(),
+            };
+            let tried = raced.iter().take(asked);
+            for pair in input["held"].as_array().unwrap().iter().chain(tried) {
+                others.put(pair);
+            }
+            assert_eq!(held(&kv.kv), held(&others.kv));
+            assert_eq!(asked == 0, error.kind() == "refused");
+            json!({ "error": error.kind() })
+        }
+
+        /// How often a change was asked for, and what came of it.
+        type Came = (usize, Result<(), RecordError>);
+
+        fn at(record: &Json) -> At<String> {
+            At::new(parts(&record["key"]))
+        }
+
+        /// The pairs of `input`, changed as one list.
+        fn listed(records: &Records<&Raced>, input: &Json) -> Came {
+            let given = input["pairs"].as_array().unwrap();
+            let pairs: Vec<_> = given
+                .iter()
+                .map(|pair| (at(&pair[0]), at(&pair[1])))
+                .collect();
+            let mut asked = 0;
+            let made = now(records.update_together(&pairs, |held| {
+                asked += 1;
+                assert_eq!(held.len(), given.len());
+                let changes = given.iter().zip(held).map(|(pair, held)| {
+                    let first = change(&pair[0]["change"], held.0);
+                    (first, change(&pair[1]["change"], held.1))
+                });
+                let mut changes: Vec<_> = changes.collect();
+                if input.get("answered").is_some() {
+                    let answered = usize::try_from(number(input, "answered")).unwrap();
+                    let last = changes.last().unwrap().clone();
+                    changes.resize(answered, last);
+                }
+                changes
+            }));
+            (asked, made.map(drop))
+        }
+
+        /// The three records of `input`.
+        fn three(records: &Records<&Raced>, input: &Json) -> Came {
+            let [a, b, c] = input["records"].as_array().unwrap().as_slice() else {
+                panic!("a case is of three records");
+            };
+            let mut asked = 0;
+            let made = now(records.update_together(&(at(a), at(b), at(c)), |held| {
+                asked += 1;
+                (
+                    change(&a["change"], held.0),
+                    change(&b["change"], held.1),
+                    change(&c["change"], held.2),
+                )
+            }));
+            (asked, made.map(drop))
+        }
     }
 
     /// The cases of `remote/`, answered through `remote::wire`.

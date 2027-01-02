@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/d-in-patternproperties-matches-0-9-not-unicode-digits",
+  "input": {
+    "description": "\\d in patternProperties matches [0-9], not unicode digits",
+    "schema": "{\"type\": \"object\", \"patternProperties\": {\"^\\\\d+$\": {}}, \"additionalProperties\": false}",
+    "tests": [
+      {
+        "description": "ascii digits",
+        "data": "{\"42\": \"life, the universe, and everything\"}"
+      },
+      {
+        "description": "ascii non-digits",
+        "data": "{\"-%#\": \"spending the year dead for tax reasons\"}"
+      },
+      {
+        "description": "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)",
+        "data": "{\"\\u09ea\\u09e8\": \"khajit has wares if you have coin\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/a-member-twice",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"One\",\"__type\":\"Two\"}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

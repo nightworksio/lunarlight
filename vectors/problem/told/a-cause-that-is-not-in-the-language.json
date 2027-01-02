@@ -1,0 +1,65 @@
+{
+  "component": "problem",
+  "case": "told/a-cause-that-is-not-in-the-language",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 502,
+        "title": "Not sent",
+        "docs": "Try again.",
+        "index": "https://acme.example/errors"
+      },
+      "what": {
+        "id": "acme.what",
+        "english": "Order 7 was not sent.",
+        "arguments": {
+          "order": "7"
+        }
+      },
+      "means": {
+        "id": "acme.means",
+        "english": "It is still here."
+      },
+      "todo": {
+        "id": "acme.todo",
+        "english": "Send it again."
+      },
+      "cause": {
+        "declared": {
+          "code": "ACME_E0002",
+          "status": 503,
+          "title": "No carrier",
+          "docs": "Wait.",
+          "index": "https://acme.example/errors"
+        },
+        "what": {
+          "id": "acme.carrier.what",
+          "english": "The carrier did not answer."
+        },
+        "means": {
+          "id": "acme.carrier.means",
+          "english": "No parcel leaves today."
+        },
+        "todo": {
+          "id": "acme.carrier.todo",
+          "english": "Ask the carrier."
+        }
+      }
+    },
+    "words": {
+      "acme.what": "Bestelling 7 is niet verstuurd.",
+      "acme.means": "Hij is er nog.",
+      "acme.todo": "Verstuur hem opnieuw.",
+      "acme.carrier.what": "De vervoerder antwoordde niet.",
+      "acme.carrier.means": "Er gaat vandaag geen pakket weg."
+    }
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0001\",\"title\":\"Not sent\",\"status\":502,\"detail\":\"Order 7 was not sent.\",\"code\":\"ACME_E0001\",\"means\":\"It is still here.\",\"todo\":\"Send it again.\",\"severity\":\"error\",\"message\":{\"detail\":{\"id\":\"acme.what\",\"arguments\":{\"order\":\"7\"}},\"means\":{\"id\":\"acme.means\",\"arguments\":{}},\"todo\":{\"id\":\"acme.todo\",\"arguments\":{}}},\"cause\":{\"type\":\"https://acme.example/errors#acme_e0002\",\"title\":\"No carrier\",\"status\":503,\"detail\":\"The carrier did not answer.\",\"code\":\"ACME_E0002\",\"means\":\"No parcel leaves today.\",\"todo\":\"Ask the carrier.\",\"severity\":\"error\",\"message\":{\"detail\":{\"id\":\"acme.carrier.what\",\"arguments\":{}},\"means\":{\"id\":\"acme.carrier.means\",\"arguments\":{}},\"todo\":{\"id\":\"acme.carrier.todo\",\"arguments\":{}}}}}",
+      "told": null,
+      "whole": false
+    }
+  }
+}

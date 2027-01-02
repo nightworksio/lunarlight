@@ -51,7 +51,7 @@ export function answer(input: Fields): unknown {
             code: one.problem.code.toString(),
             what: one.problem.what,
             times: one.times,
-            said: one.said() ?? null,
+            said: one.timesSaid()?.english ?? null,
         }));
     }
     const { code, status, title, docs, exit, means } = fields(input, [
@@ -98,7 +98,7 @@ function retried(input: Fields): unknown {
         }
         throw refused;
     }
-    return { wait_ms: wait ?? null, said: tried.said(attempt as number) ?? null };
+    return { wait_ms: wait ?? null, said: tried.stillFailing(attempt as number)?.english ?? null };
 }
 
 /** The problem a vector writes. */
@@ -190,13 +190,22 @@ function stepped(value: unknown): Step {
 /** What a problem of sentences says in English, and in the words of a language. */
 function told(input: Fields): unknown {
     const { problem, words } = fields(input, ['problem', 'words']);
-    const { declared, what, means, todo, remedies, steps } = fields(problem, [
+    const made = saying(problem);
+    const held = new Map(Object.entries(words as Record<string, string>));
+    const other = made.translated((one) => filled(held, one.toJSON()));
+    return { text: made.document(), told: other?.document() ?? null, whole: made.isToldWhole };
+}
+
+/** The problem of sentences a vector writes, with what led to it. */
+function saying(problem: unknown): Problem {
+    const { declared, what, means, todo, remedies, steps, cause } = fields(problem, [
         'declared',
         'what',
         'means',
         'todo',
         'remedies',
         'steps',
+        'cause',
     ]);
     const { code, status, title, title_id, docs, index } = fields(declared, [
         'code',
@@ -225,9 +234,7 @@ function told(input: Fields): unknown {
             return new Step(wording(name), text(came) as Came);
         }),
     );
-    const held = new Map(Object.entries(words as Record<string, string>));
-    const other = made.translated((one) => filled(held, one.toJSON()));
-    return { text: made.document(), told: other?.document() ?? null, whole: made.isToldWhole };
+    return cause === undefined ? made : made.causedBy(saying(cause));
 }
 
 /** `words` for what `one` says, each argument in the place of its name. */

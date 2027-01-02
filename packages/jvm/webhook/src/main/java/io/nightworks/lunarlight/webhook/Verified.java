@@ -3,10 +3,11 @@ package io.nightworks.lunarlight.webhook;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
+import io.nightworks.lunarlight.openid.IdToken;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.function.Function;
@@ -21,13 +22,33 @@ public final class Verified implements AutoCloseable {
     private final Proof proof;
     private final @Nullable String id;
     private final @Nullable Instant until;
+    private final @Nullable String key;
+    private final @Nullable String digest;
 
     private Verified(Handle handle, Answer read) {
         this.handle = handle;
         scheme = read.text("scheme");
         proof = read.word("proof", Proof.values());
         id = read.textOrNone("id");
-        until = read.orNone(UNTIL_NAME, Json::instant);
+        until = read.orNone(UNTIL_NAME, Moments::read);
+        key = read.textOrNone("key");
+        digest = read.textOrNone("digest");
+    }
+
+    /**
+     * What {@code token} proved, which {@link #once} accepts once: a delivery under the scheme
+     * {@code openid}, {@link Proof#PRESENTED}, whose id is the token's and whose signed time is
+     * accepted until the token is. It names no key and no digest, as a token covers no body. A
+     * token is presented again and again until it expires, so a caller that takes each once
+     * refuses it a second time.
+     */
+    public static Verified of(IdToken token) {
+        Given.here(token, "token");
+        return PackageEngine.ENGINE.run(
+                frame ->
+                        made(
+                                frame,
+                                frame.call("lunarlight_id_token_verified").handle(token.held())));
     }
 
     /** What {@code call} verified. */
@@ -63,6 +84,23 @@ public final class Verified implements AutoCloseable {
     }
 
     /**
+     * The id of the key that held, or none where it has none. An application that takes one
+     * sender's deliveries for several of its accounts tells them apart by it.
+     */
+    public @Nullable String key() {
+        return key;
+    }
+
+    /**
+     * The SHA-256 of the body it was checked with, in lower-case hex, or none for a token, which
+     * covers no body. A reader holds the bytes it reads to it, so that what it reads is what was
+     * checked.
+     */
+    public @Nullable String digest() {
+        return digest;
+    }
+
+    /**
      * The delivery, unless {@code seen} was told of it before. It is remembered until
      * {@code until}, and never for less long than its signed time is accepted. What is answered is
      * the same delivery: closing one closes both.
@@ -79,12 +117,12 @@ public final class Verified implements AutoCloseable {
                         frame ->
                                 frame.call("lunarlight_verified_once")
                                         .handle(handle)
-                                        .text(until.toString()),
+                                        .until(until),
                         "insert",
                         question ->
                                 seen.insert(
                                         question.text("id"),
-                                        question.read(UNTIL_NAME, Json::instant)));
+                                        question.read(UNTIL_NAME, Moments::read)));
         return new Verified(handle, Answer.of(Json.read(accepted)));
     }
 
@@ -115,7 +153,7 @@ public final class Verified implements AutoCloseable {
             Function<Frame, Frame.Call> call, String name, Asks<?> store) {
         Exception[] failed = new Exception[1];
         try {
-            return FullEngine.run(
+            return PackageEngine.ENGINE.run(
                     frame ->
                             call.apply(frame)
                                     .asking(

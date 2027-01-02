@@ -1,7 +1,7 @@
 // A repository's CI variables: GitHub's Actions variables, GitLab's project variables and
 // Forgejo's Actions variables, listed, read, written and removed.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest, HttpResponse, Step } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -19,7 +19,7 @@ import { atAny, items, maybeText, members, needed, root, text } from './read.ts'
 import type { Repository } from './repository.ts';
 
 /** How many variables GitHub lists on a page at most, whatever a page asks for. */
-export const GITHUB_VARIABLES_PAGE = 30;
+export const MOST_GITHUB_VARIABLES_PAGE = 30;
 
 /**
  * What GitLab says of a variable whose key is there, beside a `400`, as its API documents for
@@ -211,8 +211,6 @@ export class VariableOptions {
      * forge.
      *
      * @throws {ForgeError} `unsupported` where any is asked for of GitHub or Forgejo
-     *
-     * @internal
      */
     flagging(forge: Forge, body: Members): Members {
         if (!this.#masked && !this.#raw && !this.#protected) {
@@ -225,11 +223,7 @@ export class VariableOptions {
     }
 }
 
-/**
- * Where `repository`'s variables are, below it.
- *
- * @internal
- */
+/** Where `repository`'s variables are, below it. */
 export function variablesAt(repository: Repository): string {
     return repository.forge() === 'gitlab' ? '/variables' : '/actions/variables';
 }
@@ -238,8 +232,6 @@ export function variablesAt(repository: Repository): string {
  * Where `repository`'s variable `name` is, below it.
  *
  * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read
- *
- * @internal
  */
 export function variableAt(repository: Repository, name: string): string {
     return `${variablesAt(repository)}/${segment(name)}`;
@@ -264,7 +256,7 @@ function sealed(
 export function variables(repository: Repository): Listing<Variable> {
     const forge = repository.forge();
     const asked = repository.api().readWithin().pageOn(forge);
-    const size = String(forge === 'github' ? Math.min(asked, GITHUB_VARIABLES_PAGE) : asked);
+    const size = String(forge === 'github' ? Math.min(asked, MOST_GITHUB_VARIABLES_PAGE) : asked);
     const first = `${repository.url()}${variablesAt(repository)}?${sizedBy(forge)}=${size}`;
     return new Listing(repository.api(), first, page);
 }

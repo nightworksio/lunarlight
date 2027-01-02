@@ -5,7 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { isDigit, lossy, textOf, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromLenientBase64 } from '@nightworksio/lunarlight-encoding';
 
 /**
@@ -61,13 +61,12 @@ export class StructuredError extends Error {
 }
 
 /** The most digits of an integer. */
-const INTEGER_DIGITS = 15;
+const MOST_INTEGER_DIGITS = 15;
 /** The most digits of a decimal before its point. */
-const WHOLE_DIGITS = 12;
+const MOST_WHOLE_DIGITS = 12;
 /** The most digits of a decimal after its point. */
-const FRACTION_DIGITS = 3;
+const MOST_FRACTION_DIGITS = 3;
 
-const isDigit = (byte: number): boolean => byte >= 0x30 && byte <= 0x39;
 const isLower = (byte: number): boolean => byte >= 0x61 && byte <= 0x7a;
 const isAlpha = (byte: number): boolean => isLower(byte | 0x20);
 const keyStart = (byte: number): boolean => isLower(byte) || byte === 0x2a;
@@ -224,7 +223,7 @@ class Reader {
 
     #bare(): Bare {
         const byte = this.#peek();
-        if (byte === 0x2d || (byte !== undefined && isDigit(byte))) {
+        if (byte === 0x2d || isDigit(byte)) {
             return this.#number();
         }
         if (byte === 0x22) {
@@ -252,28 +251,28 @@ class Reader {
     /** An integer or a decimal. */
     #number(): Bare {
         const negative = this.eat(0x2d);
-        const first = this.#peek();
-        if (first === undefined || !isDigit(first)) {
+        if (!isDigit(this.#peek())) {
             throw this.#malformed();
         }
         const whole = this.#takeWhile(isDigit);
         const sign = negative ? -1 : 1;
         if (!this.eat(0x2e)) {
-            if (whole.length > INTEGER_DIGITS) {
+            if (whole.length > MOST_INTEGER_DIGITS) {
                 throw this.#malformed();
             }
             // `+ 0` makes `-0` the zero it is.
             return { kind: 'integer', value: sign * digits(whole) + 0 };
         }
-        if (whole.length > WHOLE_DIGITS) {
+        if (whole.length > MOST_WHOLE_DIGITS) {
             throw this.#malformed();
         }
         const fraction = this.#takeWhile(isDigit);
-        if (fraction.length === 0 || fraction.length > FRACTION_DIGITS) {
+        if (fraction.length === 0 || fraction.length > MOST_FRACTION_DIGITS) {
             throw this.#malformed();
         }
         const thousandths =
-            digits(whole) * 1000 + digits(fraction) * 10 ** (FRACTION_DIGITS - fraction.length);
+            digits(whole) * 1000 +
+            digits(fraction) * 10 ** (MOST_FRACTION_DIGITS - fraction.length);
         return { kind: 'decimal', thousandths: sign * thousandths + 0 };
     }
 

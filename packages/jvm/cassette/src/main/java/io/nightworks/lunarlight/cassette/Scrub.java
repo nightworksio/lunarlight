@@ -108,6 +108,15 @@ public final class Scrub {
         return with("keeping", new ArrayList<>(Arrays.asList(headers)));
     }
 
+    /**
+     * With headers whose values are kept as they are, though their names say they carry a
+     * credential: a webhook's signature a replay checks.
+     */
+    public Scrub showing(String... headers) {
+        Given.here(headers, "headers");
+        return with("showing", new ArrayList<>(Arrays.asList(headers)));
+    }
+
     /** With the longest body that is kept, in bytes. */
     public Scrub longestBody(int bytes) {
         return with("at_most", bytes);

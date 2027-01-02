@@ -1,7 +1,7 @@
 // Tokens renewed before they end, as the Rust crate renews them: these hold each rule here.
 import { inspect } from 'node:util';
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     type HttpRequest,
@@ -195,6 +195,36 @@ describe('a token renewed', () => {
         expect(sent).toEqual([]);
     });
 
+    test('whose asking is cut with the request that began it is asked for by the one that waits', async () => {
+        const [sent, send] = kept();
+        const clock = new At();
+        const hourly = new Hourly(clock);
+        let asked = 0;
+        const tokens: Tokens = {
+            token: () => {
+                asked += 1;
+                return asked === 1 ? new Promise<Lent>(() => undefined) : hourly.token();
+            },
+        };
+        const api = Api.github();
+        const renewing = api.renewing(send, tokens, clock);
+        const get = () => renewing.send(api.request('GET', `${api.base()}/rate_limit`));
+        // What the runtime does where the request that asked is cut: its promise is rejected, and
+        // nothing that would have followed the asking is run.
+        let cut: (why: Error) => void = () => undefined;
+        const gone = new Promise<never>((_, reject) => {
+            cut = reject;
+        });
+        const spied = vi.spyOn(Promise.prototype, 'finally').mockReturnValueOnce(gone);
+        const first = get();
+        spied.mockRestore();
+        const both = Promise.allSettled([first, get()]);
+        cut(new Error('created by a request that has since ended'));
+        const [began, waited] = await both;
+        expect([began.status, waited.status, asked]).toEqual(['rejected', 'fulfilled', 2]);
+        expect(sent.map(carried)).toEqual([['Authorization: Bearer t1']]);
+    });
+
     test('of an installation is lent until it expires', () => {
         const lent = Lent.lasting(Token.access(Secret.of('t')));
         expect(lent.ends()).toBeUndefined();
@@ -209,5 +239,148 @@ describe('a token renewed', () => {
         expect(from.token().secret.expose()).toBe('ghs_t');
         expect(from.ends()?.epochNanoseconds).toBe(3_600_000_000_000n);
         expect(inspect(lent)).not.toContain("'t'");
+    });
+});
+
+/** A sender that answers each request the next of `statuses`, and keeps each it was handed. */
+function answering(
+    ...statuses: number[]
+): [HttpRequest[], (request: HttpRequest) => Promise<HttpResponse>] {
+    const sent: HttpRequest[] = [];
+    return [
+        sent,
+        (request) => {
+            const status = statuses[sent.length] ?? 500;
+            sent.push(request);
+            return Promise.resolve({ status, headers: [], body: '{}' });
+        },
+    ];
+}
+
+/** What `renewing` answers a request with. */
+async function statusOf(renewing: ReturnType<Api['renewing']>): Promise<number> {
+    const api = Api.github();
+    return (await renewing.send(api.request('GET', `${api.base()}/rate_limit`))).status;
+}
+
+describe('a token refused', () => {
+    test('is asked for anew once, and the request sent once more', async () => {
+        const clock = new At();
+        const tokens = new Hourly(clock);
+        const [sent, send] = answering(401, 200, 401, 403);
+        const renewing = Api.github().renewing(send, tokens, clock);
+        expect(await statusOf(renewing)).toBe(200);
+        expect(tokens.lent).toBe(2);
+        // The new one was taken, so it is asked for again where it is refused.
+        expect(await statusOf(renewing)).toBe(403);
+        expect(tokens.lent).toBe(3);
+        expect(sent.map(carried)).toEqual([
+            ['Authorization: Bearer t1'],
+            ['Authorization: Bearer t2'],
+            ['Authorization: Bearer t2'],
+            ['Authorization: Bearer t3'],
+        ]);
+    });
+
+    test('sends a write once more after a 401, and after nothing else', async () => {
+        const api = Api.github();
+        const clock = new At();
+        for (const [statuses, bodies] of [
+            [
+                [401, 201],
+                ['a body', 'a body'],
+            ],
+            [[403], ['a body']],
+            [[407], ['a body']],
+            [[500], ['a body']],
+            [[504], ['a body']],
+        ] as const) {
+            const [sent, send] = answering(...statuses);
+            const renewing = api.renewing(send, new Hourly(clock), clock);
+            await renewing.send(api.request('POST', `${api.base()}/rate_limit`, 'a body'));
+            expect(sent.map(({ body }) => body)).toEqual(bodies);
+        }
+        let asked = 0;
+        const broken = api.renewing(
+            () => {
+                asked += 1;
+                return Promise.reject(new Error('hung up'));
+            },
+            new Hourly(clock),
+            clock,
+        );
+        const failed = broken.send(api.request('POST', `${api.base()}/rate_limit`, 'a body'));
+        await expect(failed).rejects.toThrow('hung up');
+        expect(asked).toBe(1);
+    });
+
+    test('for what is not of the token makes no tokens without end', async () => {
+        const clock = new At();
+        const tokens = new Hourly(clock);
+        const [sent, send] = answering(401, 401, 401, 401, 200, 401, 200);
+        const renewing = Api.github().renewing(send, tokens, clock);
+        for (const [status, lent, requests] of [
+            [401, 2, 2],
+            [401, 2, 3],
+            [401, 2, 4],
+            [200, 2, 5],
+            [200, 3, 7],
+        ]) {
+            expect(await statusOf(renewing)).toBe(status);
+            expect([tokens.lent, sent.length]).toEqual([lent, requests]);
+        }
+    });
+
+    test('is not sent again where it is lent again, nor held where there is no other', async () => {
+        const [sent, send] = answering(401);
+        const fixed = new Fixed(Token.access(Secret.of('t0ken')));
+        expect(await statusOf(Api.github().renewing(send, fixed, new At()))).toBe(401);
+        expect(sent).toHaveLength(1);
+        const clock = new At();
+        const hourly = new Hourly(clock);
+        const once: Tokens = {
+            token: () =>
+                hourly.lent === 0 ? hourly.token() : Promise.reject(new Error('no other')),
+        };
+        const [, refusing] = answering(401, 200);
+        const renewing = Api.github().renewing(refusing, once, clock);
+        expect(await statusOf(renewing)).toBe(401);
+        await expect(statusOf(renewing)).rejects.toMatchObject({ kind: 'unconnected' });
+    });
+
+    test('of another kind is another, though its text is the same', async () => {
+        const secret = Secret.of('t0ken');
+        const lent = [Lent.lasting(Token.job(secret)), Lent.lasting(Token.access(secret))];
+        const tokens: Tokens = { token: () => lent.shift() ?? Promise.reject(new Error('none')) };
+        const api = Api.gitlab();
+        const [sent, send] = answering(401, 200);
+        const answered = await api
+            .renewing(send, tokens, new At())
+            .send(api.request('GET', `${api.base()}/version`));
+        expect(answered.status).toBe(200);
+        expect(sent.map(carried)).toEqual([['JOB-TOKEN: t0ken'], ['Authorization: Bearer t0ken']]);
+    });
+
+    test('by several requests at once is asked for once, as one several need is', async () => {
+        const clock = new At();
+        const tokens = new Hourly(clock);
+        const [sent, send] = answering(401, 401, 200, 200);
+        const renewing = Api.github().renewing(send, tokens, clock);
+        expect(await Promise.all([statusOf(renewing), statusOf(renewing)])).toEqual([200, 200]);
+        expect([tokens.lent, sent.length]).toEqual([2, 4]);
+        // A refusal is each one's answer, and the next asks again.
+        let asked = 0;
+        const none: Tokens = {
+            token: () => {
+                asked += 1;
+                return Promise.reject(new Error('none'));
+            },
+        };
+        const refusing = Api.github().renewing(send, none, clock);
+        const both = await Promise.allSettled([statusOf(refusing), statusOf(refusing)]);
+        expect(both.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+        expect(asked).toBe(1);
+        await expect(statusOf(refusing)).rejects.toThrow();
+        expect(asked).toBe(2);
     });
 });

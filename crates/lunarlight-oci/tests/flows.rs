@@ -22,7 +22,7 @@ mod replay {
         Platform, Pushed, Reference, Registry, Session, Step, TOKEN_LASTS, TOKEN_MARGIN, media,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
 
     /// The headers a flow sends, each compared with the recorded one. A flow
     /// that sends another fails, so none goes unseen.
@@ -328,7 +328,7 @@ mod replay {
 
     #[test]
     fn a_token_is_asked_for_again_before_it_ends() {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let registry = Registry::at("https://registry.example")
             .unwrap()
             .clock(clock.clone());

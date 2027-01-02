@@ -7,7 +7,8 @@ use std::net::{IpAddr, Ipv4Addr};
 use http::HeaderMap;
 use http::request::Parts;
 use lunarlight_http::Headers;
-use lunarlight_http::proxy::{self, Forwarding, Range};
+use lunarlight_http::proxy::{self, Forwarding};
+use lunarlight_ip::Range;
 
 use crate::peer::Peer;
 
@@ -28,7 +29,8 @@ use crate::peer::Peer;
 /// request.
 ///
 /// ```
-/// use lunarlight_http::proxy::{Forwarding, Range};
+/// use lunarlight_http::proxy::Forwarding;
+/// use lunarlight_ip::Range;
 /// use lunarlight_moth::{App, TrustedProxies};
 ///
 /// let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?])?;

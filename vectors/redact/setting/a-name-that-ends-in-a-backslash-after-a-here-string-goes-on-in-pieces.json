@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-name-that-ends-in-a-backslash-after-a-here-string-goes-on-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      "-s",
+      "tdin <<<$PR",
+      "EFIX\\",
+      "\non",
+      "e two\ns",
+      "ho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

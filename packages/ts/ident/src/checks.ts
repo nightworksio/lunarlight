@@ -1,7 +1,7 @@
 // Each member state's check of its VAT numbers, as its tax administration publishes it: what is
 // wrong with a number after its prefix, or nothing where it holds.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Checked, digitIs, digitsOf, so } from './checked.ts';
 import { bulgaria, czechia, latvia, slovakia } from './people.ts';
@@ -25,6 +25,11 @@ export function check(country: Country, number: string): Checked {
 }
 
 /** `length` digits, the first of them not a zero. */
+// A number of zeros alone, which no state issues though its sum passes.
+function issued(number: string): Checked {
+    return so(/[1-9]/.test(number), 'unissued');
+}
+
 function noLeadingZero(number: string, length: number): Checked {
     return digitsOf(number, length) ?? so(!number.startsWith('0'), 'unissued');
 }
@@ -91,14 +96,16 @@ function denmark(number: string): Checked {
 // Estonia: nine digits whose weighted sum is a multiple of 10.
 function estonia(number: string): Checked {
     return (
-        digitsOf(number, 9) ?? so(weighted(number, [3, 7, 1, 3, 7, 1, 3, 7, 1]) % 10 === 0, 'check')
+        digitsOf(number, 9) ??
+        issued(number) ??
+        so(weighted(number, [3, 7, 1, 3, 7, 1, 3, 7, 1]) % 10 === 0, 'check')
     );
 }
 
 // Greece: nine digits, the last the check of the eight before it, each doubled from the left.
 function greece(number: string): Checked {
     const sum = values(number.slice(0, 8)).reduce((sum, digit) => sum * 2 + digit, 0);
-    return digitsOf(number, 9) ?? digitIs(number, 8, ((sum * 2) % 11) % 10);
+    return digitsOf(number, 9) ?? issued(number) ?? digitIs(number, 8, ((sum * 2) % 11) % 10);
 }
 
 const DNI = 'TRWAGMYFPDXBNJZSQVHLCKE';
@@ -141,7 +148,9 @@ function spain(number: string): Checked {
 // Finland: eight digits whose weighted sum is a multiple of 11.
 function finland(number: string): Checked {
     return (
-        digitsOf(number, 8) ?? so(weighted(number, [7, 9, 10, 5, 8, 4, 2, 1]) % 11 === 0, 'check')
+        digitsOf(number, 8) ??
+        issued(number) ??
+        so(weighted(number, [7, 9, 10, 5, 8, 4, 2, 1]) % 11 === 0, 'check')
     );
 }
 
@@ -179,7 +188,9 @@ function croatia(number: string): Checked {
 // Hungary: eight digits whose weighted sum is a multiple of 10.
 function hungary(number: string): Checked {
     return (
-        digitsOf(number, 8) ?? so(weighted(number, [9, 7, 3, 1, 9, 7, 3, 1]) % 10 === 0, 'check')
+        digitsOf(number, 8) ??
+        issued(number) ??
+        so(weighted(number, [9, 7, 3, 1, 9, 7, 3, 1]) % 10 === 0, 'check')
     );
 }
 
@@ -247,6 +258,7 @@ function lithuania(number: string): Checked {
 function luxembourg(number: string): Checked {
     return (
         digitsOf(number, 8) ??
+        issued(number) ??
         so(modulo(number.slice(0, 6), 89) === decimal(number.slice(6)), 'check')
     );
 }
@@ -282,6 +294,7 @@ function netherlands(number: string): Checked {
 function poland(number: string): Checked {
     return (
         digitsOf(number, 10) ??
+        issued(number) ??
         so(weighted(number, [6, 5, 7, 2, 3, 4, 5, 6, 7, 10]) % 11 === 0, 'check')
     );
 }
@@ -316,6 +329,7 @@ function sweden(number: string): Checked {
     return (
         digitsOf(number, 12) ??
         so(number.endsWith('01'), 'unissued') ??
+        issued(number.slice(0, 10)) ??
         so(luhn(number.slice(0, 10)) === 0, 'check')
     );
 }
@@ -346,6 +360,7 @@ function northernIreland(number: string): Checked {
     const newer = decimal(number.slice(0, 3)) >= 100;
     return (
         so(digits(number), 'form') ??
+        issued(number.slice(0, 9)) ??
         so(left === 0 || (newer && (left === 42 || left === 55)), 'check')
     );
 }

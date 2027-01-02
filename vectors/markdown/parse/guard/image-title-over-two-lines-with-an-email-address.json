@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/image-title-over-two-lines-with-an-email-address",
+  "input": {
+    "text": "![a](b \"c\n(d@e.f)\")",
+    "syntax": [
+      "gfm"
+    ]
+  },
+  "expect": {
+    "error": "unclear_title"
+  }
+}

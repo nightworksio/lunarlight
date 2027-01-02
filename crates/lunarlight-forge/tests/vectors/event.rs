@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use crate::app::installation;
 use crate::ci::{identified, suite};
 use crate::item::{account, commit, info, issue, pull, release, time};
-use crate::pulls::{comment, review};
+use crate::pulls::{accounts, comment, review};
 use crate::rest::{alert, deployment, deployment_status, milestone};
 use crate::runner::Input;
 
@@ -42,6 +42,10 @@ pub(crate) fn event(input: Input) -> Result<Json, Error> {
             "repository": event.repository(), "source": info(event.source()),
             "action": event.action().name(),
             "said": event.said(), "before": event.before(), "pull": pull(event.pull()),
+            "actor": account(event.actor()), "reason": event.reason(),
+            "reviewers": accounts(event.pull().reviewers()),
+            "requested_teams": event.pull().requested_teams(),
+            "merge_state": event.pull().merge_state(),
         }),
         Event::WorkflowRun(run) => ran(&run),
         Event::Issue(event) => json!({
@@ -114,7 +118,8 @@ fn checked(event: &CheckEvent) -> Json {
     json!({
         "repository": event.repository(), "source": info(event.source()), "said": event.said(),
         "actor": account(event.actor()), "check": identified(event.check()), "sha": event.sha(),
-        "changed": time(event.changed()),
+        "changed": time(event.changed()), "branches": event.branches(),
+        "branches_cut_short": event.branches_cut_short(),
     })
 }
 
@@ -171,6 +176,7 @@ pub(crate) fn ran(run: &WorkflowRun) -> Json {
         "attempt": run.attempt(), "workflow": run.workflow(), "event": run.event(),
         "reference": run.reference(), "sha": run.sha(), "state": run.state().name(),
         "said": run.said(), "url": run.url(), "title": run.title(),
-        "changed": run.changed().map(|at| at.to_string()), "actor": account(run.actor()),
+        "changed": run.changed().map(|at| at.to_string()), "stopped": time(run.stopped()),
+        "actor": account(run.actor()),
     })
 }

@@ -88,7 +88,7 @@ fn a_model_a_host_runs_has_no_base_and_takes_no_url_or_key() {
         assert_eq!(api.provider(), provider);
         assert_eq!(api.base(), "");
         assert!(!api.signed_by_caller());
-        let refused = |result: Result<Api, Error>| result.unwrap_err().reason();
+        let refused = |result: Result<Api, InferError>| result.unwrap_err().reason();
         assert_eq!(
             refused(api.clone().at("https://x.example")),
             Kind::Unsupported
@@ -170,7 +170,7 @@ fn plain_http_to_any_host_is_asked_for_by_name() {
         "ftp://x.example",
         "http://x.example/?q=1",
     ] {
-        let refused = |api: Result<Api, Error>| api.unwrap_err().reason();
+        let refused = |api: Result<Api, InferError>| api.unwrap_err().reason();
         assert_eq!(
             refused(Api::chat_allowing_http(base)),
             Kind::BadUrl,
@@ -239,7 +239,7 @@ fn limits_stay_within_their_bounds() {
             limits.most_depth(),
             limits.most_excerpt()
         ),
-        (MOST_ANSWER_BYTES, MOST_DEPTH, MOST_EXCERPT)
+        (ANSWER_BYTES, DEPTH, EXCERPT)
     );
     let set = limits.answer(0).depth(0).excerpt(0);
     assert_eq!(
@@ -247,7 +247,7 @@ fn limits_stay_within_their_bounds() {
         (1, 1, 0)
     );
     assert_eq!(limits.depth(1_000).most_depth(), MOST_DEPTH_SET);
-    assert_eq!(limits.most_steps(), crate::MOST_STEPS);
+    assert_eq!(limits.most_steps(), crate::STEPS);
     assert_eq!(
         (limits.steps(0).most_steps(), limits.steps(9).most_steps()),
         (1, 9)

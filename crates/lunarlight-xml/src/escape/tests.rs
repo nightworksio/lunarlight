@@ -145,13 +145,107 @@ fn markup_that_is_kept_is_written_as_it_is() {
     assert_eq!(Escape::new().text_keeping("<?p", all).unwrap(), "&lt;?p");
 }
 
+/// Where the markup at each `<` of `text` ends.
+fn ends(text: &str) -> Vec<Option<usize>> {
+    markup_ends(text.bytes().rev(), text.len())
+}
+
+/// Where the markup at the start of `text` ends, found by searching from
+/// there: what [`markup_ends`] answers for each `<` at once.
+fn searched(text: &str) -> Option<usize> {
+    for (open, close) in [("<!--", "-->"), ("<?", "?>")] {
+        if let Some(rest) = text.strip_prefix(open) {
+            let inside = rest.find(close)?;
+            return Some([open.len(), inside, close.len()].iter().sum());
+        }
+    }
+    let mut quote = None;
+    for (at, char) in text.char_indices() {
+        match (quote, char) {
+            (None, '"' | '\'') => quote = Some(char),
+            (Some(open), _) if open == char => quote = None,
+            (None, '>') => return Some(at.saturating_add(1)),
+            _ => {}
+        }
+    }
+    None
+}
+
 #[test]
 fn a_tag_ends_at_the_first_unquoted_greater_than() {
-    assert_eq!(markup("<a b='>' c=\">\">rest"), Some(15));
-    assert_eq!(markup("<a b='\"'>"), Some(9));
-    assert_eq!(markup("<!--x-->y"), Some(8));
-    assert_eq!(markup("<?p?>y"), Some(5));
-    assert_eq!(markup("<a b='>"), None);
+    assert_eq!(ends("<a b='>' c=\">\">rest"), [Some(15)]);
+    assert_eq!(ends("<a b='\"'>"), [Some(9)]);
+    assert_eq!(ends("<!--x-->y"), [Some(8)]);
+    assert_eq!(ends("<?p?>y"), [Some(5)]);
+    assert_eq!(ends("<a b='>"), [None]);
+    assert_eq!(ends("<a \"'\">"), [Some(7)]);
+    assert_eq!(ends("<a '\"'>"), [Some(7)]);
+    // A comment's `-->` and an instruction's `?>` are after what opens it.
+    assert_eq!(ends("<!-->"), [None]);
+    assert_eq!(ends("<!--->"), [None]);
+    assert_eq!(ends("<!---->"), [Some(7)]);
+    assert_eq!(ends("<?>"), [None]);
+    assert_eq!(ends("<??>"), [Some(4)]);
+    assert_eq!(ends("<!-x>"), [Some(5)]);
+    assert_eq!(ends("x<é>"), [Some(5)]);
+    assert_eq!(ends("<a<b>'<c>'>"), [Some(5), Some(5), Some(9)]);
+    assert_eq!(ends(""), Vec::<Option<usize>>::new());
+}
+
+#[test]
+fn every_end_is_where_a_search_from_its_lt_finds_it() {
+    let bytes = b"<>\"'!-?a";
+    let mut text = Vec::new();
+    for length in 0..=6_u32 {
+        for mut number in 0..bytes.len().pow(length) {
+            text.clear();
+            for _ in 0..length {
+                text.push(bytes[number % bytes.len()]);
+                number /= bytes.len();
+            }
+            let text = std::str::from_utf8(&text).unwrap();
+            let expected: Vec<_> = text
+                .match_indices('<')
+                .map(|(at, _)| searched(&text[at..]).map(|length| at + length))
+                .collect();
+            assert_eq!(ends(text), expected, "{text}");
+        }
+    }
+}
+
+#[test]
+fn every_byte_is_read_once_however_many_lt_there_are() {
+    let mut texts = vec!["<".repeat(1 << 20), "a<b ".repeat(1 << 18)];
+    texts.push(format!("{}>", "<'".repeat(1 << 19)));
+    texts.push("<!--".repeat(1 << 18));
+    texts.push("<?".repeat(1 << 19));
+    for text in &texts {
+        let mut read = 0_usize;
+        let back = text.bytes().rev().inspect(|_| read += 1);
+        let found = markup_ends(back, text.len());
+        assert_eq!(read, text.len());
+        assert_eq!(found.len(), text.matches('<').count());
+    }
+}
+
+#[test]
+fn text_of_many_lt_is_escaped_and_kept_in_one_pass() {
+    let text = "<".repeat(1 << 20);
+    let escaped = "&lt;".repeat(1 << 20);
+    assert_eq!(Escape::new().text(&text).unwrap(), escaped);
+    let asked = std::cell::Cell::new(0_usize);
+    let keep = |_: &str| {
+        asked.set(asked.get() + 1);
+        true
+    };
+    assert_eq!(Escape::new().text_keeping(&text, keep).unwrap(), escaped);
+    // No `<` is the start of markup, so none is asked about.
+    assert_eq!(asked.get(), 0);
+    let text = format!("{}>", "<'".repeat(1 << 19));
+    let kept = Escape::new().text_keeping(&text, keep).unwrap();
+    // The first `<` is the start of a tag that runs to the end.
+    assert_eq!(kept, text);
+    assert_eq!(asked.get(), 1);
 }
 
 #[test]

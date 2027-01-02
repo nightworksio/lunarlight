@@ -8,7 +8,7 @@ use lunarlight_locale::Tag;
 use crate::api::{Api, Bounds, Service};
 use crate::error::{Error, Kind};
 use crate::language::detected;
-use crate::markup::{self, Lost};
+use crate::markup::{self, MarkupError};
 use crate::text::{Text, Translate};
 use crate::wire;
 
@@ -106,11 +106,11 @@ impl Api {
     }
 
     /// The bytes of the body of a request of `translate` with no text,
-    /// its texts sent as markup where `marked` is true.
+    /// its texts sent as markup where `marked` is true, the credential a
+    /// service reads there among them.
     fn empty(&self, translate: &Translate, marked: bool) -> usize {
-        wire::body(self, translate, Vec::new(), marked)
-            .to_string()
-            .len()
+        let body = wire::body(self, translate, Vec::new(), marked);
+        wire::written(self, &body).expose().len()
     }
 
     /// The call asking this service to translate `translate`: its request,
@@ -130,7 +130,7 @@ impl Api {
     ///     call.request().url.expose().as_str(),
     ///     "https://api-free.deepl.com/v2/translate"
     /// );
-    /// // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    /// // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
@@ -207,7 +207,7 @@ impl Api {
 /// language the service says the text was in, where it detected one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translation {
-    text: Result<String, Lost>,
+    text: Result<String, MarkupError>,
     detected: Option<Tag>,
 }
 
@@ -217,8 +217,8 @@ impl Translation {
     ///
     /// # Errors
     ///
-    /// The [`Lost`] reason.
-    pub fn text(&self) -> Result<&str, Lost> {
+    /// The [`MarkupError`] reason.
+    pub fn text(&self) -> Result<&str, MarkupError> {
         self.text.as_deref().map_err(|lost| *lost)
     }
 
@@ -226,8 +226,8 @@ impl Translation {
     ///
     /// # Errors
     ///
-    /// The [`Lost`] reason.
-    pub fn into_text(self) -> Result<String, Lost> {
+    /// The [`MarkupError`] reason.
+    pub fn into_text(self) -> Result<String, MarkupError> {
         self.text
     }
 
@@ -272,7 +272,7 @@ impl Translated {
 /// One request to translate, held as values: the request to send, and the
 /// reading of the answer to it.
 ///
-/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// It is a [`Flow`] of one request, so [`run`](lunarlight_http::run) sends it
 /// through any client.
 #[derive(Debug, Clone)]
 pub struct Call {
@@ -307,7 +307,7 @@ impl Call {
     /// [`Kind::ServerError`]; and where its answer is longer or deeper than
     /// is read, not its API's JSON, or holds another number of
     /// translations than there are texts. A text whose kept parts could
-    /// not be read back is [`Lost`] in its own [`Translation`].
+    /// not be read back is [`MarkupError`] in its own [`Translation`].
     pub fn read(&self, response: &Response) -> Result<Translated, Error> {
         let (said, billed) = wire::said(&self.api, response, self.glossary)?;
         if said.len() != self.texts.len() {

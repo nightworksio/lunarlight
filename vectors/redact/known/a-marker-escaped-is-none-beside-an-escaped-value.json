@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "known/a-marker-escaped-is-none-beside-an-escaped-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one"
+        }
+      ]
+    },
+    "text": "%5BREDACTED%5D on%65"
+  },
+  "expect": {
+    "ok": {
+      "text": "%5BREDACTED%5D [REDACTED]",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

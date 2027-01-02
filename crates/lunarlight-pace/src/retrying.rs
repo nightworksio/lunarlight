@@ -78,16 +78,16 @@ use crate::retry::{Decision, Retry, Wait};
 ///
 /// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 /// use lunarlight_pace::{Retry, Retrying};
-/// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 ///
-/// # lunarlight_testkit::FakeTimer::default().ran(async {
+/// # lunarlight_testkit::StoppedTimer::default().ran(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
 ///     .failing(Method::Get, notes, UnansweredKind::Unconnected)
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
-/// let clock = FakeClock::default();
-/// let timer = FakeTimer::new(&clock);
+/// let clock = StoppedClock::default();
+/// let timer = StoppedTimer::new(&clock);
 /// let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
 ///
 /// let get = Request::new(Method::Get, notes.into());
@@ -118,6 +118,15 @@ pub struct Retrying<H, C, T> {
 /// refused where the code is built, not passed over while it runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoClock;
+
+/// The most times a [`Retrying`] sends one request, the first included,
+/// whatever its decision answers: the last answer is then the answer.
+///
+/// A [`Retry`] keeps its own count, which is far below it. A rule of the
+/// caller's own need not, and one that never answers that a request is not
+/// sent again, under no deadline, would send it without end. A hundred is
+/// more than any rule that waits between sendings asks for.
+pub const MOST_SENDINGS: u32 = 100;
 
 /// What a wait is read and waited on: the clock a deadline is read on and
 /// the timer that waits.
@@ -229,8 +238,9 @@ impl<H, C, T> Retrying<H, C, T> {
     /// caller with a rule of its own, which it runs over every sending.
     ///
     /// All else is as for [`new`](Self::new): only a request that repeats
-    /// is sent again, no wait is taken past the deadline, and a wait the
-    /// decision chose is moved where it is [`jittered`](Self::jittered).
+    /// is sent again, no wait is taken past the deadline, a wait the
+    /// decision chose is moved where it is [`jittered`](Self::jittered),
+    /// and no request is sent more than [`MOST_SENDINGS`] times.
     /// Where nothing answered the last time, the [`HttpError`] says how
     /// many times the request was sent.
     ///
@@ -239,7 +249,7 @@ impl<H, C, T> Retrying<H, C, T> {
     ///
     /// use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
     /// use lunarlight_pace::{Decision, Hint, Retry, Retrying, Wait};
-    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// /// `Retry`'s rule, but for an answer too long to read.
     /// struct ReadAnswers(Retry);
@@ -258,14 +268,14 @@ impl<H, C, T> Retrying<H, C, T> {
     ///     }
     /// }
     ///
-    /// # lunarlight_testkit::FakeTimer::default().ran(async {
+    /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let busy = Response::new(503, Headers::new(), "a page of apology");
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, busy.clone())
     ///     .answering(Method::Get, notes, busy.within(4));
-    /// let clock = FakeClock::default();
-    /// let timer = FakeTimer::new(&clock);
+    /// let clock = StoppedClock::default();
+    /// let timer = StoppedTimer::new(&clock);
     /// let retrying = Retrying::deciding(&http, &clock, &timer, ReadAnswers(Retry::STANDARD));
     ///
     /// // A `503` it read is asked again, and one too long to read is not.
@@ -307,13 +317,13 @@ impl<H, C, T> Retrying<H, C, T> {
     /// use lunarlight_clock::DynTimer;
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{FakeClock, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock};
     ///
-    /// # lunarlight_testkit::FakeTimer::default().ran(async {
+    /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""));
-    /// let clock = FakeClock::default();
+    /// let clock = StoppedClock::default();
     /// // The host gives no timer.
     /// let timer: Option<&dyn DynTimer> = None;
     /// let retrying = match timer {
@@ -391,15 +401,15 @@ impl<H, T> Retrying<H, NoClock, T> {
     ///
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
-    /// # lunarlight_testkit::FakeTimer::default().ran(async {
+    /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
     ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
     /// // The fake timer moves fake time; the `Retrying` reads none of it.
-    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let timer = StoppedTimer::new(&StoppedClock::default());
     /// let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD);
     ///
     /// let answer = timer.run(retrying.send(Request::new(Method::Get, notes.into()))).await;
@@ -414,10 +424,10 @@ impl<H, T> Retrying<H, NoClock, T> {
     /// ```compile_fail,E0599
     /// use jiff::Timestamp;
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// let http = ScriptedHttp::default();
-    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let timer = StoppedTimer::new(&StoppedClock::default());
     /// let retrying =
     ///     Retrying::without_clock(&http, &timer, Retry::STANDARD).until(Timestamp::UNIX_EPOCH);
     /// ```
@@ -437,10 +447,10 @@ impl<H, T> Retrying<H, NoClock, T> {
     ///
     /// ```compile_fail,E0599
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
     /// let http = ScriptedHttp::default();
-    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let timer = StoppedTimer::new(&StoppedClock::default());
     /// let retrying = Retrying::deciding_without_clock(&http, &timer, Retry::STANDARD)
     ///     .until_read(|| None);
     /// ```
@@ -481,16 +491,16 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
     /// use jiff::{SignedDuration, Timestamp};
     /// use lunarlight_http::{Headers, Http, Method, Request, Response};
     /// use lunarlight_pace::{Retry, Retrying};
-    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
     ///
-    /// # lunarlight_testkit::FakeTimer::default().ran(async {
+    /// # lunarlight_testkit::StoppedTimer::default().ran(async {
     /// let notes = "https://api.example/notes";
     /// let busy = || Response::new(503, Headers::new(), "");
     /// let http = ScriptedHttp::default()
     ///     .answering(Method::Get, notes, busy())
     ///     .answering(Method::Get, notes, busy());
-    /// let clock = FakeClock::default();
-    /// let timer = FakeTimer::new(&clock);
+    /// let clock = StoppedClock::default();
+    /// let timer = StoppedTimer::new(&clock);
     /// // The deadlines of the runs under way, which they hold and let go.
     /// let held: Arc<Mutex<Vec<Timestamp>>> = Arc::default();
     /// let earliest = Arc::clone(&held);
@@ -560,9 +570,12 @@ impl<H: Http, C, T: Timer> Retrying<H, C, T> {
         let mut sent = 0_u32;
         loop {
             let answer = self.client.send(request.clone()).await;
+            // The sending numbered `sent` is the last where it is the most.
+            let last = sent.saturating_add(1) >= MOST_SENDINGS;
             let wait = self
                 .decision
                 .decide(sent, &answer, &self.hints)
+                .filter(|_| !last)
                 .map(|wait| self.moved(wait))
                 .filter(|wait| in_time(&time.clock, *wait));
             let Some(wait) = wait else {

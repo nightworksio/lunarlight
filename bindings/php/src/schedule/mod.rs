@@ -24,6 +24,11 @@ mod interval;
 mod quiet;
 mod weekly;
 
+#[cfg(debug_assertions)]
+pub(crate) use cron::no_time;
+#[cfg(debug_assertions)]
+pub(crate) use weekly::no_weekday;
+
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
@@ -34,6 +39,7 @@ pub(crate) use interval::Interval;
 pub(crate) use quiet::{Quiet, Stretch};
 pub(crate) use weekly::{Days, Part, Weekly};
 
+use crate::identity::Classes;
 use crate::thrown::never_made;
 use crate::zone::zoned;
 
@@ -53,30 +59,22 @@ pub enum Gap {
     Shift,
 }
 
-impl Gap {
-    /// The crate's gap this case is.
-    const fn read(self) -> lunarlight_schedule::Gap {
-        match self {
-            Self::Jump => lunarlight_schedule::Gap::Jump,
-            Self::Shift => lunarlight_schedule::Gap::Shift,
-        }
-    }
-}
+crate::mirrored::mirrored!(Gap, lunarlight_schedule::Gap, read, [Jump, Shift]);
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Field>()
         .enumeration::<Gap>()
-        .class::<ScheduleError>()
-        .class::<Wall>()
-        .class::<Cron>()
-        .class::<Schedule>()
-        .class::<Interval>()
-        .class::<Fires>()
-        .class::<Stretch>()
-        .class::<Quiet>()
-        .class::<Days>()
-        .class::<Part>()
-        .class::<Weekly>()
+        .identity_class::<ScheduleError>()
+        .identity_class::<Wall>()
+        .identity_class::<Cron>()
+        .identity_class::<Schedule>()
+        .identity_class::<Interval>()
+        .identity_class::<Fires>()
+        .identity_class::<Stretch>()
+        .identity_class::<Quiet>()
+        .identity_class::<Days>()
+        .identity_class::<Part>()
+        .identity_class::<Weekly>()
 }

@@ -21,16 +21,17 @@
 use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_http::base::Fault;
-use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
     ServiceAnswer, Step, media,
 };
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
-use crate::answered::{faulted, limited, refused_with, unanswered};
+use crate::answered::{answered, called, faulted, unanswered};
 use crate::job::{Ci, Variables};
 use crate::messages;
 
@@ -41,7 +42,7 @@ pub const MOST_ID_TOKEN_BYTES: usize = 16 * 1024;
 
 /// The most bytes of a CI's answer to a request for a token that are read:
 /// the token, twice over for the JSON around it.
-pub(crate) const MOST_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
+pub(crate) const MOST_ID_TOKEN_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
 
 /// Where GitHub Actions takes a job's requests for ID tokens. It is set
 /// only where the job is granted `id-token: write`.
@@ -236,7 +237,7 @@ fn asked_of_github(
     let request = Request::new(Method::Get, url.into())
         .accepting(media::JSON)
         .bearer(&token)
-        .at_most(MOST_ANSWER_BYTES);
+        .at_most(MOST_ID_TOKEN_ANSWER_BYTES);
     Ok(Asking {
         request,
         field: GITHUB_FIELD,
@@ -268,7 +269,7 @@ fn azure(variables: &Variables<'_>, ask: &Ask) -> Result<Found, IdTokenError> {
         .replacing("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
         .bearer(&token)
-        .at_most(MOST_ANSWER_BYTES);
+        .at_most(MOST_ID_TOKEN_ANSWER_BYTES);
     Ok(Found::Asked(Asking {
         request,
         field: AZURE_FIELD,
@@ -396,16 +397,23 @@ impl Asking {
     /// what the CI said with every credential withheld;
     /// [`IdTokenKind::TooLong`] where the answer is longer than is read;
     /// [`IdTokenKind::Unanswered`] where it is not JSON with the token as
-    /// text where the CI writes it; [`IdTokenKind::Unreadable`] where the
+    /// text where the CI writes it, or names a member twice, as another
+    /// reader could keep the other of the two; [`IdTokenKind::Unreadable`] where the
     /// token is longer than [`MOST_ID_TOKEN_BYTES`], or no JWT whose claims
     /// are a JSON object; and [`IdTokenKind::Audience`] where an audience
     /// was asked and the token's `aud` does not name it.
     pub fn read(&self, response: &Response) -> Result<Secret<String>, IdTokenError> {
         let body = response
             .json_body(MediaReading::Lenient)
-            .map_err(|call| IdTokenError::called(call, self.ci))?;
+            .map_err(|call| IdTokenError::of_call(call, self.ci))?;
         let unanswered = || IdTokenError::new(IdTokenKind::Unanswered, Some(self.ci));
-        let answer: Value = serde_json::from_slice(body).map_err(|_| unanswered())?;
+        // Read by `json`'s reader of a stranger's text, within the most an
+        // answer is read to: of two tokens under one name `serde_json` keeps
+        // the later and other readers the first.
+        let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
+        let within = lunarlight_json::Limits::new().bytes(MOST_ID_TOKEN_ANSWER_BYTES);
+        let answer: Value =
+            strict::unique(text, within, Mark::Refused).map_err(|_| unanswered())?;
         let token = answer
             .get(self.field)
             .and_then(Value::as_str)
@@ -564,12 +572,13 @@ impl IdTokenError {
     }
 
     /// The answer to the request was not one to read a token from.
-    fn called(call: CallError, ci: Ci) -> Self {
-        let kind = match call.kind() {
-            "too_long" => IdTokenKind::TooLong,
-            "not_json" => IdTokenKind::Unanswered,
-            _ => IdTokenKind::Refused,
-        };
+    fn of_call(call: CallError, ci: Ci) -> Self {
+        let kind = called(
+            &call,
+            IdTokenKind::TooLong,
+            IdTokenKind::Unanswered,
+            IdTokenKind::Refused,
+        );
         Self {
             answered: ServiceAnswer::from(call),
             ..Self::new(kind, Some(ci))
@@ -644,8 +653,8 @@ impl IdTokenError {
                 messages::id_token_bad_token(&Credential::refused(), ci).into_owned()
             }
             IdTokenKind::Address => faulted(messages::id_token_address(ci), self.fault),
-            IdTokenKind::Refused => refused_with(messages::id_token_refused(ci), &self.answered),
-            IdTokenKind::TooLong => limited(messages::id_token_too_long(ci), &self.answered),
+            IdTokenKind::Refused => answered(&messages::id_token_refused(ci), &self.answered),
+            IdTokenKind::TooLong => answered(&messages::id_token_too_long(ci), &self.answered),
             IdTokenKind::Unanswered => messages::id_token_unanswered(ci),
             IdTokenKind::Unreadable => messages::id_token_unreadable(ci, MOST_ID_TOKEN_BYTES),
             IdTokenKind::Audience => messages::id_token_audience(ci),

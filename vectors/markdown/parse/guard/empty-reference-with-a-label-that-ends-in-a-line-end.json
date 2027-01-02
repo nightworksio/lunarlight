@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/empty-reference-with-a-label-that-ends-in-a-line-end",
+  "input": {
+    "text": "[][a \n]\n\n[a]: u\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..16",
+        "  paragraph 0..7",
+        "    linkReference 0..7",
+        "  definition 9..15"
+      ]
+    }
+  }
+}

@@ -1,6 +1,8 @@
 use super::*;
 use crate::testing::{NONE, SELF, hex};
 
+mod named;
+
 #[test]
 fn an_attestation_object_is_its_format_statement_and_data() {
     let none = AttestationObject::read(&hex(NONE.attestation_object)).unwrap();
@@ -251,6 +253,7 @@ fn an_attestation_s_strength_orders_what_it_vouches_for() {
         Attestation::None,
         Attestation::SelfSigned,
         Attestation::Uncertified,
+        Attestation::CertifiedExpired,
         Attestation::Certified,
     ];
     for pair in order.windows(2) {

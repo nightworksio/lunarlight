@@ -3,8 +3,11 @@ use crate::layout::{Allows, Reach, Row};
 use crate::table::{self, CASSETTE, PROBLEM, RUNTIMES, TABLE, TESTKIT};
 
 mod framework;
+mod hosts;
 mod moth;
+mod outside;
 mod ranks;
+mod said;
 
 /// The real table's crates, with no edge between them.
 fn placed() -> Workspace {
@@ -60,6 +63,14 @@ fn adapter(from: &str, to: &str, kind: Kind) -> Violation {
         to: to.to_owned(),
         kind,
         table: TABLE.file,
+    }
+}
+
+fn host(from: &str, to: &str, kind: Kind) -> Violation {
+    Violation::Host {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind,
     }
 }
 
@@ -237,21 +248,6 @@ fn a_core_crate_may_name_an_adapter_its_row_lists_and_no_other() {
 }
 
 #[test]
-fn an_adapter_and_a_host_may_name_an_adapter() {
-    for (from, to) in [
-        (RUSTCRYPTO, "lunarlight-crypto"),
-        ("lunarlight-store-d1", "lunarlight-store-js"),
-        ("lunarlight", "lunarlight-egress-reqwest"),
-        ("lunarlight-wasm", RUSTCRYPTO),
-        ("lunarlight-php", RUSTCRYPTO),
-        ("lunarlight-fuzz", RUSTCRYPTO),
-    ] {
-        let workspace = with(from, dependency(to, Kind::Normal));
-        assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
-    }
-}
-
-#[test]
 fn an_edge_the_layers_refuse_is_named_once_for_the_layers() {
     let workspace = with(RUSTCRYPTO, dependency("lunarlight-webhook", Kind::Normal));
     assert_eq!(
@@ -421,21 +417,28 @@ fn the_tooling_names_no_component_and_no_component_names_it() {
     );
 }
 
-/// SPEC 2.2: the tooling's tests hold each crate's messages through the
-/// catalog its row lists, and nothing it ships names it.
+/// SPEC 2.2: the tooling reads the manifests through `toml` and holds each
+/// crate's messages through the catalog, which its row lists.
 #[test]
-fn the_tooling_s_tests_name_what_its_row_lists() {
-    let catalog = "lunarlight-catalog";
-    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Dev));
-    assert_eq!(violations(&TABLE, &workspace), []);
-    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Normal));
-    assert_eq!(
-        violations(&TABLE, &workspace),
-        [Violation::Tooling {
-            from: "lunarlight-arch".to_owned(),
-            to: catalog.to_owned()
-        }]
-    );
+fn the_tooling_names_what_its_row_lists() {
+    for listed in ["lunarlight-catalog", "lunarlight-toml"] {
+        for kind in [Kind::Dev, Kind::Normal] {
+            let workspace = with("lunarlight-arch", dependency(listed, kind));
+            assert_eq!(violations(&TABLE, &workspace), [], "{listed} as {kind}");
+        }
+    }
+}
+
+/// SPEC 2.2, exception 1: a program of tests runs what reads, in any layer,
+/// and no other program above the components does.
+#[test]
+fn a_program_of_tests_runs_a_crate_of_any_layer() {
+    for run in [PROBLEM, "lunarlight-moth"] {
+        let workspace = with("lunarlight-fuzz", dependency(run, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{run}");
+        let workspace = with("lunarlight-redact-probe", dependency(run, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace).len(), 1, "{run}");
+    }
 }
 
 #[test]
@@ -536,136 +539,6 @@ fn a_crate_may_name_itself_as_its_tests_do_to_turn_a_feature_on() {
     assert_eq!(violations(&TABLE, &workspace), []);
 }
 
-#[test]
-fn each_violation_of_the_layers_names_its_crates_and_the_fix() {
-    let from = || "lunarlight-a".to_owned();
-    let to = || "lunarlight-b".to_owned();
-    let said = [
-        (
-            Violation::Unplaced {
-                name: from(),
-                table: "crates/lunarlight-arch/src/table.rs",
-            },
-            "lunarlight-a is in no layer; give it a row in crates/lunarlight-arch/src/table.rs",
-        ),
-        (
-            Violation::Stale { name: from() },
-            "the table places lunarlight-a, which is not in the workspace; remove its row",
-        ),
-        (
-            Violation::Upward {
-                from: from(),
-                to: to(),
-            },
-            "lunarlight-a depends on lunarlight-b, which is in a higher layer; move what it needs into a lower layer",
-        ),
-        (
-            Violation::Sideways {
-                from: from(),
-                to: to(),
-            },
-            "lunarlight-a depends on lunarlight-b, which is in its own layer and at no lower rank; move what they share lower, or give lunarlight-a the rank above the one lunarlight-b has",
-        ),
-        (
-            Violation::Adapter {
-                from: from(),
-                to: to(),
-                kind: Kind::Normal,
-                table: "crates/lunarlight-arch/src/table.rs",
-            },
-            "lunarlight-a is a core crate and names lunarlight-b, an adapter, as a normal dependency; take the port and let the caller hand over the adapter, or list it in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
-        ),
-        (
-            Violation::Framework {
-                from: from(),
-                to: to(),
-            },
-            "lunarlight-a depends on lunarlight-b, a crate of the framework above it; nothing outside the framework names one of its crates, so that what is below is whole without it",
-        ),
-        (
-            Violation::Tooling {
-                from: from(),
-                to: to(),
-            },
-            "lunarlight-a depends on lunarlight-b, and the tooling neither names nor is named by a component",
-        ),
-    ];
-    for (violation, message) in said {
-        assert_eq!(violation.to_string(), message);
-    }
-}
-
-#[test]
-fn each_violation_of_what_a_crate_names_says_its_crates_and_the_fix() {
-    let from = || "lunarlight-a".to_owned();
-    let to = || "lunarlight-b".to_owned();
-    let said = [
-        (
-            Violation::Runtime {
-                from: from(),
-                what: "an async runtime",
-                chain: vec![to(), "tokio".to_owned()],
-            },
-            "lunarlight-a is a core crate and reaches an async runtime through lunarlight-b -> tokio; move that code into a runtime adapter",
-        ),
-        (
-            Violation::Outside {
-                from: from(),
-                to: to(),
-                table: "crates/lunarlight-arch/src/table.rs",
-            },
-            "lunarlight-a names lunarlight-b, an outside crate its layer does not list; do without it, or list it for the layer in crates/lunarlight-arch/src/table.rs",
-        ),
-        (
-            Violation::Unlisted {
-                from: from(),
-                to: to(),
-                table: "crates/lunarlight-arch/src/table.rs",
-            },
-            "lunarlight-a names lunarlight-b, an outside crate its row does not list; do without it, or list it in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
-        ),
-        (
-            Violation::Refused {
-                from: from(),
-                to: to(),
-                what: "an HTTP client",
-            },
-            "lunarlight-a names lunarlight-b, an HTTP client, which no crate names but as a dev-dependency; reach it through the crate that wraps it",
-        ),
-        (
-            Violation::Shipped {
-                from: from(),
-                to: to(),
-                kind: Kind::Build,
-            },
-            "lunarlight-a names lunarlight-b as a build-dependency; it is only ever a dev-dependency",
-        ),
-        (
-            Violation::Required {
-                from: from(),
-                to: to(),
-            },
-            "lunarlight-a names lunarlight-b as a required dependency; put it behind a feature that is off by default",
-        ),
-        (
-            Violation::Publishable { name: from() },
-            "lunarlight-a could be published, and no crate of the workspace may be; set `publish = false`",
-        ),
-        (
-            Violation::Rank {
-                name: from(),
-                rank: 3,
-                due: 1,
-                table: "crates/lunarlight-arch/src/table.rs",
-            },
-            "lunarlight-a is at rank 3 of its layer, and the crates of its layer it names put it at rank 1; write `rank: 1` in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
-        ),
-    ];
-    for (violation, message) in said {
-        assert_eq!(violation.to_string(), message);
-    }
-}
-
 /// The layers of a workspace that is not Lunarlight's, lowest first. The
 /// two of a framework stand above its work and below its binaries, as
 /// Moth's stand above the five layers and below the umbrella.
@@ -711,6 +584,7 @@ const FOREIGN: Table<Tier> = Table {
     optional_only: &[],
     unpublished: true,
     crate_only: &[],
+    passed_over: &[],
 };
 
 /// A workspace of `FOREIGN`'s crates, each with the dependencies given.
@@ -739,16 +613,18 @@ fn members(table: &Table<Tier>, edges: &[(&str, Dependency)]) -> Workspace {
 }
 
 /// A table of another workspace with a port, its adapter, two engines over
-/// the port, one of whose rows lists the adapter, and a host crate.
+/// the port, one of whose rows lists the adapter and a host crate below
+/// it, and that host crate and one above.
 const PORTED: Table<Tier> = Table {
     rows: &[
         Row::new("port", Tier::Model, Role::Core),
         Row::new("port-impl", Tier::Model, Role::Adapter { of: "port" }),
         Row::new("engine", Tier::Work, Role::Core),
         Row {
-            adapters: &["port-impl"],
+            adapters: &["port-impl", "opener"],
             ..Row::new("engine-listed", Tier::Work, Role::Core)
         },
+        Row::new("opener", Tier::Model, Role::Host),
         Row::new("cli", Tier::Binary, Role::Host),
     ],
     file: "crates/arch/src/ported.rs",
@@ -787,6 +663,149 @@ fn another_workspace_lists_the_adapters_of_a_core_crate_in_its_own_rows() {
     assert_eq!(judged("engine", Kind::Dev), []);
     assert_eq!(judged("engine-listed", Kind::Normal), []);
     assert_eq!(judged("cli", Kind::Normal), []);
+}
+
+/// A table of another workspace with a port, a backend of it and a core
+/// crate beside the two at their rank, an engine over the port, an adapter
+/// of the port that stands in the engine's layer, and a host crate.
+const BACKED: Table<Tier> = Table {
+    rows: &[
+        Row::new("port", Tier::Model, Role::Core),
+        Row::new("port-backend", Tier::Model, Role::Backend { of: "port" }),
+        Row::new("beside", Tier::Model, Role::Core),
+        Row::new("engine", Tier::Work, Role::Core),
+        Row::new("port-native", Tier::Work, Role::Adapter { of: "port" }),
+        Row::new("cli", Tier::Binary, Role::Host),
+    ],
+    file: "crates/arch/src/backed.rs",
+    ..FOREIGN
+};
+
+/// A port, its adapter, and a backend of it a rank above the two.
+const BACKED_HIGHER: Table<Tier> = Table {
+    rows: &[
+        Row::new("port", Tier::Model, Role::Core),
+        Row::new("port-impl", Tier::Model, Role::Adapter { of: "port" }),
+        Row {
+            rank: 1,
+            ..Row::new("port-backend", Tier::Model, Role::Backend { of: "port" })
+        },
+    ],
+    ..BACKED
+};
+
+/// `BACKED`'s crates with one dependency of `from`'s, and `reached`
+/// reached by each crate through its normal dependencies.
+fn backed(from: &str, dependency: Dependency, reached: &str) -> Vec<Violation> {
+    let mut workspace = members(&BACKED, &[(from, dependency)]);
+    for package in &mut workspace.packages {
+        package
+            .reaches
+            .insert(reached.to_owned(), vec![reached.to_owned()]);
+    }
+    violations(&BACKED, &workspace)
+}
+
+#[test]
+fn a_backend_is_held_as_a_core_crate_is_and_named_as_an_adapter_is() {
+    let file = "crates/arch/src/backed.rs";
+    // It names the crate it carries out at its own rank, as an adapter
+    // does, and no other crate of that rank.
+    assert_eq!(
+        backed("port-backend", dependency("port", Kind::Normal), "serde"),
+        []
+    );
+    assert_eq!(
+        backed("port-backend", dependency("beside", Kind::Normal), "serde"),
+        [sideways("port-backend", "beside")]
+    );
+    // A core crate names it for its tests alone, as it names an adapter.
+    assert_eq!(
+        backed("engine", dependency("port-backend", Kind::Normal), "serde"),
+        [Violation::Adapter {
+            from: "engine".to_owned(),
+            to: "port-backend".to_owned(),
+            kind: Kind::Normal,
+            table: file,
+        }]
+    );
+    assert_eq!(
+        backed("engine", dependency("port-backend", Kind::Dev), "serde"),
+        []
+    );
+    // It reaches no runtime, as no core crate does, where a host may.
+    let reached = backed("cli", dependency("engine", Kind::Normal), "tokio");
+    let reaching: Vec<&str> = reached
+        .iter()
+        .filter_map(|violation| match violation {
+            Violation::Runtime { from, .. } => Some(from.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reaching, ["port", "port-backend", "beside", "engine"]);
+    // It is held to its layer's outside crates, where an adapter is not.
+    assert_eq!(
+        backed("port-backend", dependency("regex", Kind::Normal), "serde"),
+        [Violation::Outside {
+            from: "port-backend".to_owned(),
+            to: "regex".to_owned(),
+            table: file,
+        }]
+    );
+    assert_eq!(
+        backed("port-backend", dependency("serde", Kind::Normal), "serde"),
+        []
+    );
+    // A backend names an adapter for its tests alone too.
+    let judged = |kind: Kind| {
+        let edges = [("port-backend", dependency("port-impl", kind))];
+        violations(&BACKED_HIGHER, &members(&BACKED_HIGHER, &edges))
+    };
+    assert_eq!(
+        judged(Kind::Normal),
+        [Violation::Adapter {
+            from: "port-backend".to_owned(),
+            to: "port-impl".to_owned(),
+            kind: Kind::Normal,
+            table: file,
+        }]
+    );
+    assert_eq!(judged(Kind::Dev), []);
+}
+
+#[test]
+fn an_adapter_of_a_lower_layer_s_crate_names_it_and_any_outside_crate() {
+    assert_eq!(
+        backed("port-native", dependency("port", Kind::Normal), "serde"),
+        []
+    );
+    assert_eq!(
+        backed("port-native", dependency("regex", Kind::Normal), "tokio")
+            .iter()
+            .filter(|violation| !matches!(violation, Violation::Runtime { .. }))
+            .count(),
+        0
+    );
+    assert_eq!(
+        backed("port", dependency("port-native", Kind::Dev), "serde"),
+        [upward("port", "port-native")]
+    );
+}
+
+#[test]
+fn a_row_lists_no_host_crate_into_a_core_crate_s_reach() {
+    for from in ["engine", "engine-listed"] {
+        let workspace = members(&PORTED, &[(from, dependency("opener", Kind::Normal))]);
+        assert_eq!(
+            violations(&PORTED, &workspace),
+            [host(from, "opener", Kind::Normal)],
+            "{from}"
+        );
+        let tested = members(&PORTED, &[(from, dependency("opener", Kind::Dev))]);
+        assert_eq!(violations(&PORTED, &tested), [], "{from}");
+    }
+    let hosted = members(&PORTED, &[("cli", dependency("opener", Kind::Normal))]);
+    assert_eq!(violations(&PORTED, &hosted), []);
 }
 
 #[test]
@@ -900,97 +919,4 @@ fn a_crate_another_table_does_not_place_names_that_table_s_file() {
         said,
         ["new is in no layer; give it a row in crates/arch/src/table.rs"]
     );
-}
-
-fn outside(from: &str, to: &str) -> Violation {
-    Violation::Outside {
-        from: from.to_owned(),
-        to: to.to_owned(),
-        table: "crates/lunarlight-arch/src/table.rs",
-    }
-}
-
-#[test]
-fn a_core_crate_names_only_the_outside_crates_its_layer_lists() {
-    // `regex` is on the engines' list and not on the base's.
-    let workspace = with("lunarlight-redact", dependency("regex", Kind::Normal));
-    assert_eq!(violations(&TABLE, &workspace), []);
-    for kind in [Kind::Normal, Kind::Build] {
-        let workspace = with("lunarlight-secret", dependency("regex", kind));
-        assert_eq!(
-            violations(&TABLE, &workspace),
-            [outside("lunarlight-secret", "regex")],
-            "{kind}"
-        );
-    }
-    let optional = Dependency {
-        optional: true,
-        ..dependency("regex", Kind::Normal)
-    };
-    assert_eq!(
-        violations(&TABLE, &with("lunarlight-secret", optional)),
-        [outside("lunarlight-secret", "regex")],
-        "a feature that is off by default is still what the crate may bring"
-    );
-}
-
-#[test]
-fn a_test_an_adapter_a_binding_and_the_tooling_may_name_any_outside_crate() {
-    let tested = with("lunarlight-secret", dependency("regex", Kind::Dev));
-    assert_eq!(violations(&TABLE, &tested), []);
-    for free in [
-        "lunarlight-egress-reqwest",
-        "lunarlight-wasm",
-        "lunarlight-arch",
-    ] {
-        let workspace = with(free, dependency("no-such-crate", Kind::Normal));
-        assert_eq!(violations(&TABLE, &workspace), [], "{free}");
-    }
-}
-
-#[test]
-fn every_core_crate_is_held_to_a_list() {
-    for name in table::core_crates() {
-        let workspace = with(name, dependency("no-such-crate", Kind::Normal));
-        let own = table::component(name).is_some_and(|row| row.outside.is_some());
-        let expected = if own {
-            unlisted_by_row(name, "no-such-crate")
-        } else {
-            outside(name, "no-such-crate")
-        };
-        assert_eq!(violations(&TABLE, &workspace), [expected]);
-    }
-}
-
-#[test]
-fn a_layer_the_table_does_not_list_is_held_to_no_list() {
-    let listed = foreign(&[
-        ("model", dependency("serde", Kind::Normal)),
-        ("model", dependency("regex", Kind::Normal)),
-        ("work", dependency("regex", Kind::Normal)),
-    ]);
-    assert_eq!(
-        violations(&FOREIGN, &listed),
-        [Violation::Outside {
-            from: "model".to_owned(),
-            to: "regex".to_owned(),
-            table: "crates/arch/src/table.rs",
-        }],
-        "`work` is a host crate, and the tooling shares the model's layer"
-    );
-    let tooling = foreign(&[("arch", dependency("regex", Kind::Normal))]);
-    assert_eq!(violations(&FOREIGN, &tooling), []);
-    let unlisted = Table {
-        allows: &[],
-        ..FOREIGN
-    };
-    assert_eq!(violations(&unlisted, &listed), []);
-}
-
-fn unlisted_by_row(from: &str, to: &str) -> Violation {
-    Violation::Unlisted {
-        from: from.to_owned(),
-        to: to.to_owned(),
-        table: "crates/lunarlight-arch/src/table.rs",
-    }
 }

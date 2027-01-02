@@ -4,10 +4,11 @@ use lunarlight_c::redact::learned::{
     lunarlight_gate_check, lunarlight_gate_finds, lunarlight_gate_free, lunarlight_gate_new,
     lunarlight_gate_redacted, lunarlight_learned_crowded, lunarlight_learned_crowded_past,
     lunarlight_learned_free, lunarlight_learned_gate, lunarlight_learned_keep,
-    lunarlight_learned_keep_until, lunarlight_learned_many, lunarlight_learned_margin,
-    lunarlight_learned_new, lunarlight_learned_redactor, lunarlight_learned_retained,
+    lunarlight_learned_keep_until_ms, lunarlight_learned_many, lunarlight_learned_margin_seconds,
+    lunarlight_learned_new, lunarlight_learned_redactor, lunarlight_learned_retained_seconds,
     lunarlight_learned_sent, lunarlight_learned_spelled, lunarlight_learned_told,
-    lunarlight_told_free, lunarlight_told_new, lunarlight_told_now, lunarlight_told_set,
+    lunarlight_told_free, lunarlight_told_new, lunarlight_told_now_ms, lunarlight_told_set_ms,
+    lunarlight_told_set_none,
 };
 
 use super::super::surface::redact::{Gate, Learned, Redactor, Told};
@@ -23,7 +24,7 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
 
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_gate_new(NO_SECRETS, None, failure) }
+        unsafe { lunarlight_gate_new(NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| {
         // SAFETY: nothing is lent.
@@ -39,11 +40,11 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     });
     unplaced(|failure| {
         // SAFETY: the rules are lent for the call.
-        unsafe { lunarlight_learned_new(b"{}".as_ptr(), 2, 4, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_learned_new(b"{}".as_ptr(), 2, 4, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_learned_told(held, told.0.lent(), None, failure));
-    unplaced(|failure| lunarlight_learned_margin(held, 1.0, None, failure));
-    unplaced(|failure| lunarlight_learned_retained(held, 1.0, None, failure));
+    unplaced(|failure| lunarlight_learned_margin_seconds(held, 1, None, failure));
+    unplaced(|failure| lunarlight_learned_retained_seconds(held, 1, None, failure));
     unplaced(|failure| lunarlight_learned_crowded_past(held, 1, None, failure));
     unplaced(|failure| lunarlight_learned_spelled(held, None, failure));
     unplaced(|failure| lunarlight_learned_many(held, None, failure));
@@ -54,7 +55,12 @@ fn every_call_refuses_an_answer_with_nowhere_to_go() {
     unplaced(|failure| lunarlight_learned_redactor(held, None, failure));
     unplaced(|failure| lunarlight_learned_gate(held, None, failure));
     unplaced(|failure| lunarlight_told_new(None, failure));
-    unplaced(|failure| lunarlight_told_now(told.0.lent(), None, failure));
+    let mut milliseconds = Out::uninit();
+    unplaced(|failure| {
+        lunarlight_told_now_ms(told.0.lent(), None, Some(&mut milliseconds), failure)
+    });
+    let mut is_told = Out::uninit();
+    unplaced(|failure| lunarlight_told_now_ms(told.0.lent(), Some(&mut is_told), None, failure));
 }
 
 #[test]
@@ -87,10 +93,10 @@ fn every_call_refuses_a_null_handle_and_frees_one() {
         lunarlight_learned_told(held, None, out, failure)
     });
     unheld("the learned handle", |out, failure| {
-        lunarlight_learned_margin(None, 1.0, out, failure)
+        lunarlight_learned_margin_seconds(None, 1, out, failure)
     });
     unheld("the learned handle", |out, failure| {
-        lunarlight_learned_retained(None, 1.0, out, failure)
+        lunarlight_learned_retained_seconds(None, 1, out, failure)
     });
     unheld("the learned handle", |out, failure| {
         lunarlight_learned_crowded_past(None, 1, out, failure)
@@ -111,8 +117,9 @@ fn every_call_refuses_a_null_handle_and_frees_one() {
     unheld("the learned handle", |out, failure| {
         lunarlight_learned_gate(None, out, failure)
     });
+    let mut milliseconds = Out::uninit();
     unheld("the clock", |out, failure| {
-        lunarlight_told_now(None, out, failure)
+        lunarlight_told_now_ms(None, out, Some(&mut milliseconds), failure)
     });
     for (what, kept) in [
         (
@@ -125,22 +132,26 @@ fn every_call_refuses_a_null_handle_and_frees_one() {
         ),
         (
             "the learned handle",
-            checked(|failure| lunarlight_learned_keep_until(None, secret.0.lent(), 1.0, failure)),
+            checked(|failure| lunarlight_learned_keep_until_ms(None, secret.0.lent(), 1, failure)),
         ),
         (
             "the secret",
-            checked(|failure| lunarlight_learned_keep_until(held, None, 1.0, failure)),
+            checked(|failure| lunarlight_learned_keep_until_ms(held, None, 1, failure)),
         ),
         (
             "the learned handle",
             checked(|failure| {
                 // SAFETY: nothing is lent.
-                unsafe { lunarlight_learned_sent(None, NOTHING, 0, NO_SECRETS, failure) }
+                unsafe { lunarlight_learned_sent(None, NOTHING, 0, NO_SECRETS, 0, failure) }
             }),
         ),
         (
             "the clock",
-            checked(|failure| lunarlight_told_set(None, 1.0, failure)),
+            checked(|failure| lunarlight_told_set_ms(None, 1, failure)),
+        ),
+        (
+            "the clock",
+            checked(|failure| lunarlight_told_set_none(None, failure)),
         ),
     ] {
         assert_eq!(kept.unwrap_err().message, format!("{what} is null"));

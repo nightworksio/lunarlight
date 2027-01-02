@@ -3,7 +3,7 @@
 Layer 3, edges: whether the holder of a claim lives, over the host's file
 system: the `Presence` port of `lunarlight-claim`.
 
-`Marks` makes a holder a file of its own, under a name drawn for it,
+`StdPresence` makes a holder a file of its own, under a name drawn for it,
 and locks it. The system holds that lock for as long as the file is open
 and lets it go as the process ends, however it ends: by a panic, a
 signal or a machine that stops. So whoever asks tries the lock. One that
@@ -16,12 +16,12 @@ holder that is gone would be kept by a stranger.
 
 ```rust
 use lunarlight_claim::{Life, Presence};
-use lunarlight_claim_std::Marks;
+use lunarlight_claim_std::StdPresence;
 use lunarlight_rand::SystemRandom;
 use lunarlight_testkit::{Scratch, answered};
 
 let run = Scratch::new("claims")?;
-let marks = Marks::new(run.path(), SystemRandom);
+let marks = StdPresence::new(run.path(), SystemRandom);
 let present = answered(marks.enter())??;
 let name = present.name().unwrap_or_default().to_owned();
 assert_eq!(answered(marks.ask(&name))?, Life::Lives);
@@ -63,7 +63,8 @@ standard library closes them in every program it starts.
 ## What is left behind
 
 A mark is a file of no bytes. The claim that is let go of or taken over
-takes its holder's mark away. The mark of a process that ended is left
+takes its holder's mark away, that of a holder who lives and whose claim
+was seized among them. The mark of a process that ended is left
 until then, and holds nothing.
 
 The work is done on the thread that calls it, a few calls to the file
@@ -72,7 +73,8 @@ system each, and the future it answers is ready.
 ## Where it is tested
 
 The tests run on Linux and on Windows, among them processes that take
-turns at one claim and one that is killed as it holds it.
+turns at one claim, one that is killed as it holds it and one whose claim
+is seized while it lives.
 
 ## Lunarlight
 

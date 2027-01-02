@@ -1,10 +1,16 @@
 // An event: its attributes, each held to its type as it is given, and its data.
 
-import { byBytes, trimmed } from '@nightworksio/lunarlight-bytes';
-import { MediaType } from '@nightworksio/lunarlight-http';
-import { isDateTime, isUri, isUriReference } from '@nightworksio/lunarlight-schema/formats';
+import { byBytes, trimmed } from '@nightworksio/lunarlight-shared';
+import { isDateTime } from '@nightworksio/lunarlight-calendar';
+import {
+    MediaType,
+    SpanContext,
+    TRACEPARENT,
+    TRACESTATE,
+    isUri,
+    isUriReference,
+} from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { SpanContext, TRACEPARENT, TRACESTATE } from '@nightworksio/lunarlight-trace';
 
 import type { Data } from './data.ts';
 import { CloudEventError } from './error.ts';

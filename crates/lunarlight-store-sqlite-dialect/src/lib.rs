@@ -1,4 +1,4 @@
-//! Layer 3, edges, runtime adapter: what the backends over SQLite read
+//! Layer 3, edges, backend: what the backends over SQLite read
 //! alike.
 //!
 //! It is written once for all of them: those that call the C library, which
@@ -285,10 +285,14 @@ pub const fn own_changes(moved: bool, changes: u64) -> u64 {
 ///
 /// # Errors
 ///
-/// Where `changes` is not an integer, moved or not, as [`moved`] says.
+/// Where `changes` is not an integer, or is one below zero, moved or not,
+/// as [`moved`] says.
 pub fn changed(moved: bool, changes: &Value) -> Result<u64, StoreError> {
     match changes {
-        Value::Integer(changes) => Ok(own_changes(moved, changes.unsigned_abs())),
+        // SQLite counts no fewer than none, so a count below is no count.
+        Value::Integer(changes) => u64::try_from(*changes)
+            .map(|changes| own_changes(moved, changes))
+            .map_err(|_| uncounted()),
         _ => Err(uncounted()),
     }
 }

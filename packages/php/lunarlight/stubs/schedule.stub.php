@@ -16,6 +16,7 @@ namespace Lunarlight\Schedule {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Psr\Clock\ClockInterface;
     use RuntimeException;
     use SensitiveParameter;
@@ -51,7 +52,7 @@ namespace Lunarlight\Schedule {
         /** The expression does not have five fields. */
         case Fields = 'fields';
 
-        /** The text starts with `@` and is none of the four shortcuts. */
+        /** The text starts with `@` and is none of the shortcuts. */
         case Shortcut = 'shortcut';
 
         /** A field names a month or a day by a word: only numbers are read. */
@@ -69,7 +70,7 @@ namespace Lunarlight\Schedule {
         /** A range starts after it ends. */
         case Backwards = 'backwards';
 
-        /** A step is zero, or larger than the field's most value. */
+        /** A step is zero, or larger than the field's most value, or follows a single number. */
         case Step = 'step';
 
         /** The expression names only days its months never have. */
@@ -115,7 +116,7 @@ namespace Lunarlight\Schedule {
      * nothing of the text. Only the extension makes one. Where the extension carries `problem`, it
      * explains itself as the problem its reader sees.
      */
-    final class ScheduleError extends RuntimeException implements Explain
+    final class ScheduleError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -192,10 +193,11 @@ namespace Lunarlight\Schedule {
 
     /**
      * A schedule, as the minutes, hours, days of the month, months and days of the week it fires in,
-     * read as the crate reads it. Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*`, a
-     * range or a number, and lists joined by `,`; Sunday is both `0` and `7`. Where both the day of
-     * the month and the day of the week are narrowed, either is enough, and a field that starts with
-     * `*` is not narrowed, as Vixie cron reads it. Only {@see Cron::parse()} makes one.
+     * read as the crate reads it. Each field takes numbers, `*`, ranges `a-b`, steps `/n` after `*` or
+     * a range, and lists joined by `,`; Sunday is both `0` and `7`. Where both the day of the month
+     * and the day of the week are narrowed, either is enough, and a field that starts with `*` is not
+     * narrowed, as Vixie cron reads it. A step after a single number is refused. Only
+     * {@see Cron::parse()} makes one.
      */
     final class Cron
     {

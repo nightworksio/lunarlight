@@ -1,5 +1,5 @@
+use lunarlight_http::trace_context::read_traceparent;
 use lunarlight_testkit::FakeScrub;
-use lunarlight_trace::read_traceparent;
 
 use super::*;
 use crate::{Level, LogField, Scribe, Told, field};
@@ -83,6 +83,16 @@ fn a_line_for_a_machine_is_one_object_of_json() {
         timed.written(LogForm::Json),
         r#"{"timestamp":"2026-12-14T09:00:00.25Z","level":"INFO","message":"listening","attributes":{}}"#
     );
+}
+
+#[test]
+fn each_form_is_found_by_its_name() {
+    assert_eq!(LogForm::ALL.map(LogForm::name), ["text", "json"]);
+    for form in LogForm::ALL {
+        assert_eq!(LogForm::named(form.name()), Some(form));
+    }
+    assert_eq!(LogForm::named("JSON"), None);
+    assert_eq!(LogForm::nearest("jsn"), Some(LogForm::Json));
 }
 
 #[test]

@@ -8,8 +8,9 @@ import (
 	"syscall"
 )
 
-// judges is whether who may write a directory is read on this system.
-const judges = true
+// unjudged is why a directory cannot be judged on this system: nothing, as
+// a Unix tells who may write one.
+var unjudged error
 
 // isGuarded answers whether the user of the process, or root, owns what info
 // is of, and nobody else may write it. A directory above the one that is

@@ -27,7 +27,9 @@
   "expect": {
     "ok": {
       "proof": "presented",
-      "id": "openid:61ff0bcdc7ccd41a39b715227a2171f654b55c794914f951a86ad7f8fe644816"
+      "id": "openid:61ff0bcdc7ccd41a39b715227a2171f654b55c794914f951a86ad7f8fe644816",
+      "key": null,
+      "digest": null
     }
   }
 }

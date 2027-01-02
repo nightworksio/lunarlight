@@ -24,6 +24,7 @@
       ],
       "permissions": null,
       "env": null,
+      "defaults": null,
       "jobs": [
         {
           "id": "a",
@@ -35,10 +36,18 @@
           ],
           "permissions": null,
           "env": null,
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
           "uses": null,
+          "with": null,
+          "secrets": null,
           "steps": []
         }
-      ]
+      ],
+      "images": []
     }
   }
 }

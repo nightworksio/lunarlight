@@ -7,7 +7,7 @@ use crate::Span;
 
 /// How deep a field may be: one in a format spec is read, one in its spec
 /// is not, as Python's recursion depth of 2 allows.
-const DEEPEST: usize = 1;
+const MOST_DEPTH: usize = 1;
 
 /// The placeholders of a format for `str.format`.
 pub(super) fn read(text: &str) -> Read<Vec<Placeholder>> {
@@ -133,7 +133,7 @@ impl<'t> Reading<'t> {
             conversion: (!taken.is_empty()).then_some(taken),
         })?;
         if let Some(nested) = nested {
-            if depth >= DEEPEST {
+            if depth >= MOST_DEPTH {
                 return refused(PlaceholderErrorKind::TooDeep, span);
             }
             self.format(nested.start, nested.end, after(depth, 1))?;

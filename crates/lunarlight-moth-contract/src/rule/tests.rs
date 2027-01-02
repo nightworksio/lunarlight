@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use http::StatusCode;
+use lunarlight_contract::{Kind, is_rule_kind};
 use lunarlight_moth::{App, FeatureRefusal, Param, Parameter, Runs};
 use lunarlight_typed::Typed;
 use serde::{Deserialize, Deserializer};
@@ -364,7 +365,11 @@ fn a_route_behind_rules_needs_its_body_s_schema_and_what_its_handler_does() {
         )
         .unwrap();
     let started = lunarlight_testkit::answered(app.start(Runs::nothing())).unwrap();
-    assert!(started.is_err());
+    let refused = started.err().map(|refused| refused.to_string()).unwrap();
+    assert!(
+        refused.contains("the type `Broken` has no schema"),
+        "{refused}"
+    );
 }
 
 #[test]
@@ -376,7 +381,7 @@ fn a_rule_is_named_by_a_word_of_its_own() {
     };
     for kind in ["taken", "a", "ends_before_start", "at_2", "z9_"] {
         assert_eq!(misnamed(kind), None, "{kind}");
-        assert!(named(kind), "{kind}");
+        assert!(is_rule_kind(kind), "{kind}");
     }
     for kind in [
         "",
@@ -393,7 +398,7 @@ fn a_rule_is_named_by_a_word_of_its_own() {
         "minLength",
     ] {
         assert_eq!(misnamed(kind), Some((Kind::Rule, kind.to_owned())));
-        assert!(!named(kind), "{kind}");
+        assert!(!is_rule_kind(kind), "{kind}");
     }
     let asks = Rules::<Hotel, Stay>::new().asks("type", Free("room", |stay| &stay.room));
     assert_eq!(
@@ -420,4 +425,12 @@ fn rules_say_their_kinds_in_the_order_they_run_and_no_value() {
         format!("{faults:?}"),
         "Faults { places: 1, cut: false, .. }"
     );
+}
+
+#[test]
+fn an_operation_ruled_by_a_route_s_rules_names_their_kinds_and_its_body() {
+    let operation = lunarlight_contract::Operation::post("book", "/stays").ruled(&rules());
+    let kinds = ["ends_before_start", "unnamed", "room_taken", "guest_known"];
+    assert_eq!(operation.rules(), kinds);
+    assert_eq!(operation.body_type(), Some("Stay"));
 }

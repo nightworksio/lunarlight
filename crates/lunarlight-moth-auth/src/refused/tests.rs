@@ -11,48 +11,48 @@ use crate::testing::{body, get};
 
 /// A refusal of each shape: of a bearer token, of a wait, with a reason
 /// for the log, and with none.
-fn each() -> [SignInRefusal; 13] {
+fn each() -> [SignInError; 13] {
     [
-        SignInRefusal::Scope {
+        SignInError::Scope {
             needs: &["notes:write"],
         },
-        SignInRefusal::AccessKey {
+        SignInError::AccessKey {
             reason: lunarlight_signin::KeyFault::Unknown,
         },
-        SignInRefusal::SecondFactor,
-        SignInRefusal::NoBearer {
+        SignInError::SecondFactor,
+        SignInError::NoBearer {
             needs: &["notes:write"],
         },
-        SignInRefusal::Unread,
-        SignInRefusal::Bearer {
+        SignInError::Unread,
+        SignInError::Bearer {
             reason: Kind::Expired,
         },
-        SignInRefusal::NoSession,
-        SignInRefusal::Throttled {
+        SignInError::NoSession,
+        SignInError::Throttled {
             wait: Some(Duration::from_millis(30_001)),
         },
-        SignInRefusal::Throttled { wait: None },
-        SignInRefusal::Link {
+        SignInError::Throttled { wait: None },
+        SignInError::Link {
             reason: Unusable::Refused(Kind::AlreadyUsed),
         },
-        SignInRefusal::Forbidden {
+        SignInError::Forbidden {
             ability: "note.edit",
         },
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Unavailable,
         },
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "session's cookie",
         },
     ]
 }
 
 /// What an application whose one route is refused as `refusal` answers.
-fn answered(refusal: SignInRefusal) -> Response {
+fn answered(refusal: SignInError) -> Response {
     let refused = move || {
         let refusal = refusal.clone();
         async move {
-            Err::<(), SignInRefusal>(refusal)?;
+            Err::<(), SignInError>(refusal)?;
             Ok::<(), AuthRefusal>(())
         }
     };
@@ -103,14 +103,14 @@ fn a_refusal_of_the_engine_is_answered_as_a_problem_with_its_status_and_headers(
 
 #[test]
 fn the_reason_of_a_refusal_is_the_log_s_and_no_part_of_its_answer() {
-    let link = |reason| answered(SignInRefusal::Link { reason });
+    let link = |reason| answered(SignInError::Link { reason });
     let used = link(Unusable::Refused(Kind::AlreadyUsed));
     let nobody = link(Unusable::Nobody);
     assert_eq!(used.status(), nobody.status());
     assert_eq!(used.headers(), nobody.headers());
     assert_eq!(body(&used), body(&nobody));
     assert!(!body(&used).contains("already_used"), "{}", body(&used));
-    let denied = answered(SignInRefusal::Forbidden {
+    let denied = answered(SignInError::Forbidden {
         ability: "note.edit",
     });
     assert!(!body(&denied).contains("note.edit"), "{}", body(&denied));
@@ -118,11 +118,11 @@ fn the_reason_of_a_refusal_is_the_log_s_and_no_part_of_its_answer() {
 
 #[test]
 fn a_thing_hidden_is_answered_as_a_thing_that_is_not_there() {
-    let hidden = SignInRefusal::NotFound {
+    let hidden = SignInError::NotFound {
         hidden: Some("note.read"),
     };
     let hid = answered(hidden.clone());
-    let missed = answered(SignInRefusal::NotFound { hidden: None });
+    let missed = answered(SignInError::NotFound { hidden: None });
     assert_eq!(hid.status().as_u16(), 404);
     assert_eq!((hid.status(), hid.body()), (missed.status(), missed.body()));
     assert_eq!(hid.headers(), missed.headers());
@@ -147,7 +147,7 @@ fn a_refusal_is_handed_to_the_core_whole_and_kept_for_an_application_s_codes() {
 
 #[test]
 fn a_refusal_shows_what_the_engine_s_shows() {
-    let engine = SignInRefusal::Bearer {
+    let engine = SignInError::Bearer {
         reason: Kind::Expired,
     };
     let refusal = AuthRefusal(engine.clone());

@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "known/named-not-by-its-marker-escaped",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "DB",
+          "value": "one"
+        }
+      ],
+      "named_known": true
+    },
+    "text": "%5BREDACTED:DB%5D"
+  },
+  "expect": {
+    "ok": {
+      "text": "%5BREDACTED:DB%5D",
+      "report": {}
+    }
+  }
+}

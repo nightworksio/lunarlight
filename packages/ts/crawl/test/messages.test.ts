@@ -31,13 +31,13 @@ test.each([
         messages.writeTooMany(2),
         'a sitemap holds at most 2 entries',
         'crawl.write.too_many',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.writeTooLarge(2),
         'a sitemap is at most 2 bytes',
         'crawl.write.too_large',
-        { limit: 2 },
+        { most: 2 },
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);

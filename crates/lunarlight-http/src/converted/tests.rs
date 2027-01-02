@@ -24,13 +24,18 @@ fn received(method: &str, uri: &str, headers: Written<'_>) -> http::Request<Vec<
 /// What converting `request`, received on an `https` connection, is
 /// refused as.
 fn refused(request: http::Request<Vec<u8>>) -> ConversionError {
-    Request::from_http(request, &Scheme::HTTPS).unwrap_err()
+    Request::from_http(request, &Scheme::HTTPS, &ShownHeaders::STANDARD).unwrap_err()
 }
 
 /// The URL a request with `uri` and `headers`, received on an `https`
 /// connection, was received at.
 fn url_of(uri: &str, headers: Written<'_>) -> String {
-    let request = Request::from_http(received("GET", uri, headers), &Scheme::HTTPS).unwrap();
+    let request = Request::from_http(
+        received("GET", uri, headers),
+        &Scheme::HTTPS,
+        &ShownHeaders::STANDARD,
+    )
+    .unwrap();
     request.url.expose().to_string()
 }
 
@@ -45,7 +50,7 @@ fn a_request_received_is_put_together_from_its_target_its_host_and_its_connectio
             ("authorization", b"Bearer abc"),
         ],
     );
-    let request = Request::from_http(request, &Scheme::HTTP).unwrap();
+    let request = Request::from_http(request, &Scheme::HTTP, &ShownHeaders::STANDARD).unwrap();
     assert_eq!(request.method, Method::Post);
     assert_eq!(
         request.url.expose().as_str(),
@@ -79,7 +84,7 @@ fn a_request_received_is_put_together_from_its_target_its_host_and_its_connectio
 #[test]
 fn a_url_received_shows_its_origin_and_holds_the_rest_as_a_secret() {
     let request = received("GET", "/a?token=t", &[("host", b"notes.example")]);
-    let request = Request::from_http(request, &Scheme::HTTPS).unwrap();
+    let request = Request::from_http(request, &Scheme::HTTPS, &ShownHeaders::STANDARD).unwrap();
     assert_eq!(
         request.url.redacted(),
         "https://notes.example[REDACTED:the target of a request received]"
@@ -156,7 +161,7 @@ fn a_target_that_is_no_path_or_a_scheme_that_is_not_http_s_is_refused() {
     let request = received("GET", "/a", &[("host", b"a.example")]);
     let scheme = Scheme::try_from("ws").unwrap();
     assert_eq!(
-        Request::from_http(request, &scheme).unwrap_err(),
+        Request::from_http(request, &scheme, &ShownHeaders::STANDARD).unwrap_err(),
         ConversionError::Target
     );
 }
@@ -176,7 +181,7 @@ fn a_method_this_crate_does_not_name_is_refused_as_written() {
         ("DELETE", Method::Delete),
     ] {
         let request = received(method, "/a", &[("host", b"a.example")]);
-        let request = Request::from_http(request, &Scheme::HTTPS).unwrap();
+        let request = Request::from_http(request, &Scheme::HTTPS, &ShownHeaders::STANDARD).unwrap();
         assert_eq!(request.method, named);
         assert_eq!(http::Method::from(named).as_str(), method);
     }

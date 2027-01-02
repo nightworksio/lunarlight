@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/format-regex/regex-format",
+  "input": {
+    "description": "regex format",
+    "schema": "{\"format\": \"regex\"}",
+    "tests": [
+      {
+        "description": "invalid regex string is only an annotation by default",
+        "data": "\"^(abc]\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

@@ -1,6 +1,5 @@
 {
   "CLASS_MARKS": "-_:",
-  "EXTENSION": 12,
   "ICU_CORE": "yYMLdDhHKkmsS",
   "ICU_LETTERS": "GyYuQqMLwWdDFEecahHKkmsSzZOvVXx",
   "KINDS": [
@@ -11,6 +10,7 @@
     "identifier",
     "css_classes",
     "number",
+    "color",
     "pattern",
     "mime",
     "regex",
@@ -31,6 +31,9 @@
     "text",
     "video"
   ],
+  "MOST_EXTENSION": 12,
+  "MOST_READ": 16384,
+  "MOST_UNIT_LETTERS": 4,
   "OPAQUE_SCHEMES": [
     "about",
     "blob",
@@ -50,7 +53,6 @@
   "PHP_CORE": "YymndjHGhgis",
   "PHP_LETTERS": "dDjlNSwzWFmMntLoYyaABgGhHisuveIOPpTZcrU",
   "PRINTF_CONVERSIONS": "diouxXeEfFgGaAcspn@",
-  "READ": 16384,
   "REGEX_FLAGS": "ADJUXdgimsuvxy",
   "REGEX_META": "\\^$.|?*+()[]{}",
   "REGEX_SIGNALS": 2,
@@ -67,6 +69,5 @@
     "least_letter_share": 0.5,
     "least_letters": 2,
     "least_words": 1
-  },
-  "UNIT_LETTERS": 4
+  }
 }

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-below-in-three-quotes-does-not-end-them",
+  "input": {
+    "text": "password = \"\"\"\none \\\"\"\" zqx\n\"\"\" end"
+  },
+  "expect": {
+    "ok": {
+      "text": "password = \"\"\"\n[REDACTED]\n\"\"\" end",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

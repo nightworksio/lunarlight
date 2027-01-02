@@ -1,0 +1,51 @@
+[package]
+name = "lunarlight-audit"
+description = "An audit log of who did what to what, and when, kept once in a key-value store every instance shares"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+keywords = ["audit", "log", "key-value", "security", "accountability"]
+categories = ["database", "security"]
+
+[features]
+# An `AuditError` explains itself as a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The instant an entry is written at, as the host's clock reads it.
+lunarlight-clock.workspace = true
+# The random suffix of an entry's key, in lowercase hexadecimal.
+lunarlight-encoding.workspace = true
+# An entry's bytes, quoted as `JSON.stringify` quotes them, and read back
+# with each key of the object once.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The bytes an entry's key ends in, drawn from the host.
+lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
+# An entry's actor and target, which may name a credential.
+lunarlight-secret.workspace = true
+# The characters that show as nothing, which a field may not hold, and a
+# key another program wrote, shown as it is.
+lunarlight-shown.workspace = true
+# The key-value store the log is kept in.
+lunarlight-store.workspace = true
+
+[dev-dependencies]
+# The key-value store in memory, the clock and the draws a test chooses,
+# and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

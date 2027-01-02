@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/contains/contains-keyword-with-const-keyword",
+  "input": {
+    "description": "contains keyword with const keyword",
+    "schema": "{\"contains\": {\"const\": 5}}",
+    "tests": [
+      {
+        "description": "array with item 5 is valid",
+        "data": "[3, 4, 5]"
+      },
+      {
+        "description": "array with two items 5 is valid",
+        "data": "[3, 4, 5, 5]"
+      },
+      {
+        "description": "array without item 5 is invalid",
+        "data": "[1, 2, 3, 4]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

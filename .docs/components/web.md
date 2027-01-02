@@ -173,7 +173,7 @@ a fetch and a discovery as requests for any `Http`.
 ```rust
 let headers = Headers::received([("Host", "social.example")]);
 let delivery = Delivery { method: "POST", path: "/inbox", headers: &headers, body: b"{}" };
-let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
 let refused = Inbox::new("social.example").check(delivery, &clock).unwrap_err();
 assert_eq!(refused.kind(), "unsigned");
 ```
@@ -187,7 +187,7 @@ sorted order: every object's keys, the server's own metadata included.
 <!-- from: crates/lunarlight-activitypub/src/nodeinfo.rs -->
 
 ```rust
-let limits = New::Object(vec![("posts", New::Number("5")), ("bytes", New::Number("1.50"))]);
+let limits = New::Object(vec![("posts", New::from(5_u8)), ("bytes", New::number("1.50")?)]);
 let written = info.to_json_sorted_with(&[("limits", limits)]).unwrap();
 assert!(written.starts_with(
     r#"{"metadata":{"limits":{"bytes":1.5,"posts":5},"nodeName":"Relay"},"openRegistrations""#
@@ -212,6 +212,8 @@ $owner = Key::read(Federated::actor(), $signed->keyId);
 self::assertInstanceOf(Owned::class, $owner);
 $verified = $signed->verify($owner);
 ```
+
+`Outbox::signMessage()` signs by RFC 9421, which an inbox here reads first.
 
 See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
@@ -288,7 +290,7 @@ if let Err(none) = open(&page) {
 
 A `Page` is at `localhost` or a loopback address, and any other is
 refused. It is handed to the platform's opener as one argument, which no
-shell reads. `open` waits five seconds at most, and answers a `NoBrowser`
+shell reads. `open` waits five seconds at most, and answers an `OpenError`
 over SSH, with no display, with no opener or where the opener failed.
 
 It holds the thread it is called on. A server on one thread calls it from

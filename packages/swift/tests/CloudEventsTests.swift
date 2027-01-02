@@ -10,12 +10,16 @@ final class CloudEventsTests: XCTestCase {
             do {
                 return .ok(try CloudEventsTests.answer(vector))
             } catch let refused as EventError {
-                var members: [JSON.Member] = [JSON.Member("error", .text(refused.kind))]
-                if let attribute = refused.attribute { members.append(JSON.Member("attribute", .text(attribute))) }
-                if let event = refused.event { members.append(JSON.Member("event", .whole(event))) }
-                return .object(members)
+                return CloudEventsTests.told(refused)
             }
         }
+    }
+
+    private static func told(_ refused: EventError) -> JSON {
+        var members: [JSON.Member] = [JSON.Member("error", .text(refused.kind))]
+        if let attribute = refused.attribute { members.append(JSON.Member("attribute", .text(attribute))) }
+        if let event = refused.event { members.append(JSON.Member("event", .whole(event))) }
+        return .object(members)
     }
 
     private static func limits(_ input: JSON) -> EventLimits {
@@ -97,6 +101,16 @@ final class CloudEventsTests: XCTestCase {
         }
         if name.hasPrefix("json/batch/") {
             return .list(try Event.batch(json: try input.body("document"), within: limits(input)).map(written))
+        }
+        if name.hasPrefix("json/each/") {
+            let read = try Event.each(ofBatch: try input.body("document"), within: limits(input))
+            return .list(
+                read.map { one -> JSON in
+                    switch one {
+                    case .success(let event): return ["ok": written(event)]
+                    case .failure(let refused): return told(refused)
+                    }
+                })
         }
         if name.hasPrefix("json/write/") {
             return .text(String(decoding: try event(input.at("event")).json(), as: UTF8.self))

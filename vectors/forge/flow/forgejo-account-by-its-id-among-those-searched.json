@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-account-by-its-id-among-those-searched",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "account_by_id": 7
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"ok\": true, \"data\": [{\"id\": 1, \"login\": \"root\", \"full_name\": \"\"}, {\"id\": 7, \"login\": \"ana\", \"full_name\": \"Ana Vidal\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 7,
+        "login": "ana",
+        "name": "Ana Vidal"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/users/search?uid=7",
+          "body": null
+        }
+      ]
+    }
+  }
+}

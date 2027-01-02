@@ -50,9 +50,8 @@ pub(crate) const MOST_REACHED: usize = 8;
 /// ```
 #[must_use]
 pub fn command(id: u64, session: Option<&str>, method: &str, params: New<'_>) -> Frame {
-    let id = id.to_string();
     let mut members = vec![
-        ("id", New::Number(&id)),
+        ("id", New::from(id)),
         ("method", New::String(method)),
         ("params", params),
     ];
@@ -201,14 +200,12 @@ impl Wire {
                 self.send(Step::Closed, "DOMSnapshot.captureSnapshot", params, out);
             }
             Ask::Capture(rect) => {
-                let (x, y) = (rect.x.to_string(), rect.y.to_string());
-                let (width, height) = (rect.width.to_string(), rect.height.to_string());
                 let clip = New::Object(vec![
-                    ("x", New::Number(&x)),
-                    ("y", New::Number(&y)),
-                    ("width", New::Number(&width)),
-                    ("height", New::Number(&height)),
-                    ("scale", New::Number("1")),
+                    ("x", New::from(rect.x)),
+                    ("y", New::from(rect.y)),
+                    ("width", New::from(rect.width)),
+                    ("height", New::from(rect.height)),
+                    ("scale", New::from(1_u8)),
                 ]);
                 let params = New::Object(vec![
                     ("format", New::String("png")),
@@ -289,12 +286,13 @@ impl Wire {
             }
             Step::Lifecycle => {
                 let (width, height, scale) = self.view;
-                let (width, height) = (width.to_string(), height.to_string());
                 let scale = hundredths(scale);
                 let params = New::Object(vec![
-                    ("width", New::Number(&width)),
-                    ("height", New::Number(&height)),
-                    ("deviceScaleFactor", New::Number(&scale)),
+                    ("width", New::from(width)),
+                    ("height", New::from(height)),
+                    // Written as JSON writes a number, which its test holds
+                    // it to.
+                    ("deviceScaleFactor", New::Raw(&scale)),
                     ("mobile", New::Bool(false)),
                 ]);
                 self.send(
@@ -326,14 +324,13 @@ impl Wire {
         let Some(context) = context else {
             return Heard::Refused(Reason::Malformed);
         };
-        let context = context.to_string();
         let (script, arguments) = self
             .call
             .take()
             .unwrap_or(("", Frame::new("[]".to_owned())));
         let params = New::Object(vec![
             ("functionDeclaration", New::String(script)),
-            ("executionContextId", New::Number(&context)),
+            ("executionContextId", New::from(context)),
             ("arguments", New::Raw(arguments.as_str())),
             ("returnByValue", New::Bool(true)),
         ]);

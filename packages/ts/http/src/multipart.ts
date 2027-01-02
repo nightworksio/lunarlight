@@ -24,10 +24,11 @@ import {
     textOf,
     trimmed,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
-import { isToken, parameterIn, tokenAt } from './field.ts';
+import { blanksPast, isToken, parameterIn, tokenAt } from './field.ts';
 import { MediaType } from './media.ts';
+import { firstRepeated } from './repeated.ts';
 
 /** The media type of a form posted in parts, without its boundary. */
 export const MULTIPART_TYPE = 'multipart/form-data';
@@ -387,9 +388,7 @@ export class Multipart {
      * is named once.
      */
     repeated(): string | undefined {
-        return this.#parts.find((part, at) =>
-            this.#parts.slice(at + 1).some((other) => other.name === part.name),
-        )?.name;
+        return firstRepeated(this.#parts.map(({ name }) => name));
     }
 }
 
@@ -525,7 +524,14 @@ function linesOf(block: Uint8Array): (readonly [Uint8Array, number])[] {
     if (block.length === 0) {
         return [];
     }
-    const ends = [...block.keys()].filter((at) => holdsAt(block, LINE_END, at));
+    // Each carriage return is looked at, and no list of every byte made: a block is up to the most
+    // bytes of a part's headers, and a body up to the most parts.
+    const ends: number[] = [];
+    for (let at = block.indexOf(0x0d); at !== -1; at = block.indexOf(0x0d, at + 1)) {
+        if (holdsAt(block, LINE_END, at)) {
+            ends.push(at);
+        }
+    }
     const starts = [0, ...ends.map((at) => at + LINE_END.length)];
     return starts.map((from, index) => [block.subarray(from, ends[index] ?? block.length), from]);
 }
@@ -547,11 +553,6 @@ function headerOf(line: Uint8Array): readonly [string, string] | undefined {
         : undefined;
 }
 
-/** Where the spaces and tabs from `at` of `text` end. */
-function space(text: string, at: number): number {
-    return text.length - text.slice(at).replace(/^[ \t]+/, '').length;
-}
-
 /** A parameter of a disposition: its name in lower case, its value, and where what follows starts. */
 type Parameter = readonly [name: string, value: string, after: number];
 
@@ -563,13 +564,13 @@ function parameterAt(value: string, at: number): Parameter | 'end' | undefined {
     if (at >= value.length) {
         return 'end';
     }
-    const name = value[at] === ';' ? tokenAt(value, space(value, at + 1)) : undefined;
+    const name = value[at] === ';' ? tokenAt(value, blanksPast(value, at + 1)) : undefined;
     if (name === undefined || value[name[1]] !== '=') {
         return undefined;
     }
     const from = name[1] + 1;
     const read = value[from] === '"' ? quoted(value, from + 1) : tokenAt(value, from);
-    return read === undefined ? undefined : [lower(name[0]), read[0], space(value, read[1])];
+    return read === undefined ? undefined : [lower(name[0]), read[0], blanksPast(value, read[1])];
 }
 
 /**
@@ -593,7 +594,7 @@ function disposition(
     const parameters: (readonly [string, string])[] = [];
     // Each turn reads on from where the parameter before ended, so the turns end with the value.
     for (
-        let read = parameterAt(value, space(value, kind[1]));
+        let read = parameterAt(value, blanksPast(value, kind[1]));
         read !== 'end';
         read = parameterAt(value, read[2])
     ) {

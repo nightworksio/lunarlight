@@ -16,14 +16,14 @@ impl Explain for Error {
             &messages::explained_means(),
             &messages::explained_todo(),
         )
-        .detailed(&messages::detail(self.code, self))
+        .detailed(&messages::detail(self.kind(), self))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Lines, Reason};
+    use crate::{ErrorKind, Lines, Reason};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -33,11 +33,11 @@ mod tests {
     #[test]
     fn an_error_says_where_and_keeps_the_parser_s_words_as_detail() {
         let source = "first\nsecond {";
-        let error = Error {
-            code: "syntax",
-            reason: Reason::Parser("nothing closes this brace".to_owned()),
-            at: Lines::new(source).locate(13..14),
-        };
+        let error = Error::new(
+            ErrorKind::Syntax,
+            Reason::parser("nothing closes this brace"),
+            Lines::new(source).locate(13..14),
+        );
         let problem = error.explain(UNREAD);
         assert_eq!(problem.code(), UNREAD);
         assert_eq!(

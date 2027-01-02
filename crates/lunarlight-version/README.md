@@ -32,11 +32,16 @@ tags of one release built differently. Being wrong about which of two
 versions is the later is the failure ordering exists to prevent, so
 where a scheme gives no order none is guessed.
 
-Who runs the image knows how its builder counts. With the `BuildForm`
-they name, `ls{build}`, `Version::against_built` puts two builds of one
-release in order: `4.0.15-ls123` before `4.0.15-ls124`. A suffix that is
-not of the form, and a release's own tag beside a build of it, stay
-untellable.
+Who runs the image knows how its builder writes a tag. With the
+`TagForm` they name, `{version}-ls{build}`, `Version::against_by` puts
+two builds of one release in order: `4.0.15-ls123` before `4.0.15-ls124`.
+
+A form may start with text of its own, `release-{version}`, and hold
+several numbers, `{version}_v{version}-ls{build}`, ordered from the left;
+`Version::step_by` is the size of the step between two such tags. A tag
+that is not of the form, and a release's own beside a build of it, stay
+untellable. A form of a suffix alone, `ls{build}`, is of no tag and is
+refused.
 
 Within one scheme the order is total where it answers: the same answer
 read from the other side is reversed, and earlier than something earlier
@@ -87,11 +92,11 @@ default, as npm reads one. A number past what the scheme's own readers
 hold is refused rather than rounded.
 
 With the `problem` feature, which is off by default, `Error`,
-`PatternError` and `BuildFormError` explain themselves as a
+`PatternError` and `TagFormError` explain themselves as a
 `lunarlight_problem::Problem`.
 
 ```rust
-use lunarlight_version::{BuildForm, Limits, Scheme, Standing, Step, Version};
+use lunarlight_version::{Limits, Scheme, Standing, Step, TagForm, Version};
 
 let read = |scheme, text| Version::read(scheme, text, &Limits::default());
 let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
@@ -104,8 +109,8 @@ let built = read(Scheme::Tag, "4.0.15-ls123")?;
 assert_eq!(rebuilt.against(&built), Standing::Untellable);
 assert_eq!(rebuilt.step(&built), Step::Build);
 
-let form = BuildForm::new("ls{build}").unwrap();
-assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
+let form = TagForm::new("{version}-ls{build}").unwrap();
+assert_eq!(rebuilt.against_by(&built, &form), Standing::Later);
 
 let python = read(Scheme::Pep440, "1.0.0")?;
 assert_eq!(python.against(&release), Standing::Untellable);

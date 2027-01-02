@@ -126,24 +126,39 @@ impl<'m> Marks<'m> {
     }
 }
 
-/// The tag whose `<` is before `text`, if it is one. What holds an `@` before
-/// it ends or has an attribute is an address in brackets, as in
-/// `Ann <ann@example.org>`, and none.
+/// The name of the tag whose `<`, or whose `</`, is before `text`, and what
+/// follows the name: the one way a tag's name is read.
+///
+/// It is a letter and then letters, digits, `-`, `_`, `.` and `:`, as HTML's
+/// custom elements and XML's prefixes write one, or, where `numbered`, digits
+/// alone, as i18next numbers the elements of a translation. White space, a
+/// `/`, a `>` or the end of the text is after it, and what has anything else
+/// there is no tag: `<ann@example.org>` is an address in brackets.
+pub(crate) fn tag_name(text: &str, numbered: bool) -> Option<(&str, &str)> {
+    let first = text.chars().next()?;
+    let digits = numbered && first.is_ascii_digit();
+    if !digits && !first.is_ascii_alphabetic() {
+        return None;
+    }
+    let past = |next: char| {
+        let sign = matches!(next, '-' | '_' | '.' | ':') || next.is_ascii_alphabetic();
+        !next.is_ascii_digit() && (digits || !sign)
+    };
+    let (name, rest) = text.split_at_checked(text.find(past).unwrap_or(text.len()))?;
+    let ends = |next: char| next.is_ascii_whitespace() || matches!(next, '/' | '>');
+    (rest.is_empty() || rest.starts_with(ends)).then_some((name, rest))
+}
+
+/// The tag whose `<` is before `text`, if it is one.
 fn tag<'m>(text: &'m str, span: &Span) -> Option<Mark<'m>> {
     let (kind, text) = match text.strip_prefix('/') {
         Some(text) => (MarkupKind::Close, text),
         None => (MarkupKind::Open, text),
     };
-    let ends = |next: char| next.is_ascii_whitespace() || matches!(next, '/' | '>');
-    if text.split(ends).next()?.contains('@') {
-        return None;
-    }
-    let name = text.split(|next: char| !next.is_ascii_alphanumeric() && next != '-');
-    let name = name.into_iter().next()?;
-    name.starts_with(|first: char| first.is_ascii_alphabetic())
-        .then(|| Mark {
-            kind,
-            name,
-            span: span.clone(),
-        })
+    let (name, _) = tag_name(text, false)?;
+    Some(Mark {
+        kind,
+        name,
+        span: span.clone(),
+    })
 }

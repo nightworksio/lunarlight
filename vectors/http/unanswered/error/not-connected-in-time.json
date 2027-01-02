@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "unanswered/error/not-connected-in-time",
+  "input": {
+    "kind": "unconnected",
+    "url": "https://api.example/v1/items",
+    "reason": "it did not open in time",
+    "attempts": 1,
+    "unconnected": "timed_out"
+  },
+  "expect": {
+    "ok": {
+      "kind": "unconnected",
+      "url": "https://api.example/v1/items",
+      "reason": "it did not open in time",
+      "attempts": 1,
+      "connected": false,
+      "unconnected": "timed_out"
+    }
+  }
+}

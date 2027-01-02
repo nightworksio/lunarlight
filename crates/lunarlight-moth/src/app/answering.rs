@@ -10,6 +10,7 @@ use http::{Request, StatusCode};
 use lunarlight_http::PathTemplate;
 
 use super::App;
+use super::routed::Routed;
 use crate::answer::{Answer, Answered, Response, empty};
 #[cfg(feature = "limit")]
 use crate::carried::Carried;
@@ -25,6 +26,7 @@ use crate::pipeline::Said;
 use crate::refusal::Refusal;
 use crate::router::Found;
 use crate::stream::read::{Arriving, BodyStream, Slot};
+use crate::stream::write::Streamed;
 use crate::unread::Unread;
 use crate::watch::{self, Ended};
 
@@ -57,6 +59,15 @@ pub(super) fn panicked(panic: &Panic, logger: &Logger) -> Refusal {
     Refusal::from(Panicked)
 }
 
+/// Has `seen`, where it is kept, be the request of `parts` as it stands, its
+/// body aside, which is its handler's alone.
+fn see(seen: &mut Option<Parts>, parts: &Parts) {
+    if let Some(seen) = seen {
+        seen.clone_from(parts);
+        seen.extensions.remove::<Slot>();
+    }
+}
+
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The answer to `request`, its body or why it was not read, as
     /// [`App::answer`] and [`App::answer_unread`] say, asking `admits`,
@@ -67,14 +78,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// caught here is a panic of what follows a request or writes its line,
     /// a watch, a sink, what finds a reader or the form of a problem: its
     /// answer is a bare `500`, as whatever would say
-    /// more is what broke.
+    /// more is what broke. `routed` is what its method and its path lead to.
     pub(super) fn answering<'a>(
         &'a self,
         request: Request<Result<Arrived, Unread>>,
         admits: Option<Admits<'a>>,
+        routed: Routed<'a, C>,
     ) -> impl Future<Output = Response> + Send + 'a {
         // The work starts within what catches it, its first steps too.
-        let work = async move { self.guarded(request, admits).await };
+        let work = async move { self.guarded(request, admits, routed).await };
         async move {
             let answer = caught(work).await;
             answer.unwrap_or_else(|_| empty(StatusCode::INTERNAL_SERVER_ERROR))
@@ -87,6 +99,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &'a self,
         request: Request<Result<Arrived, Unread>>,
         admits: Option<Admits<'a>>,
+        routed: Routed<'a, C>,
     ) -> impl Future<Output = Response> + Send + 'a {
         let (mut parts, body) = request.into_parts();
         let pipeline = &self.pipeline;
@@ -103,7 +116,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .as_mut()
             .and_then(|crossing| crossing.preflight.take());
         let length = body.as_ref().map(Arrived::length).map_err(|unread| *unread);
-        let stopped = self.stopped(&parts, length, preflight);
+        let stopped = self.stopped(&parts, length, routed.pieces, preflight);
+        // Only what writes a refusal reads the request again.
+        let mut seen = pipeline.writer.as_ref().map(|_| parts.clone());
         #[cfg(feature = "limit")]
         let asked = caught_at_once(|| self.guards.asked(&parts));
         async move {
@@ -119,7 +134,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 } else {
                     // A body that was not read stopped the request above.
                     let body = body.unwrap_or(Arrived::Whole(Vec::new()));
-                    self.begin(parts, body, logger.clone(), admits)
+                    self.begin((parts, body), routed, logger.clone(), admits, &mut seen)
                         .await
                         .unwrap_or_else(|refusal| (refusal.answer(), None))
                 }
@@ -131,6 +146,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 logger: &logger,
                 began,
                 reader,
+                head: seen.as_ref(),
             };
             let response = pipeline.finish(answered, &said);
             let response = Self::sent(response, &method, crossing, &carried);
@@ -165,8 +181,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// Asks of `request`, whose body is `length` bytes long, what
-    /// [`App::admitting_first`] says is asked before its route is looked for,
-    /// and then whether its body is within the limit: the types of what was
+    /// [`App::admitting_first`] says is asked before its route is told of, and
+    /// then whether its body, read in `pieces` or whole, is within the limit:
+    /// the types of what was
     /// asked for it, whose admissions do not run again.
     ///
     /// # Errors
@@ -178,6 +195,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: &mut Parts,
         length: usize,
+        pieces: bool,
         logger: &Logger,
     ) -> Result<&[TypeId], Answered> {
         let Some(first) = self.first_of(request) else {
@@ -190,17 +208,18 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         caught(asked)
             .await
             .unwrap_or_else(|panic| Err(panicked(&panic, logger).answer()))?;
-        match self.too_large(request, length) {
+        match self.too_large(request, length, pieces) {
             Some(refusal) => Err(refusal.answer()),
             None => Ok(&first.asks),
         }
     }
 
     /// The refusal of `request`, whose body is `length` bytes long, where that
-    /// is, or is announced, past the limit of what answers it.
-    fn too_large(&self, request: &Parts, length: usize) -> Option<Refusal> {
+    /// is, or is announced, past the limit of what answers it, which reads it in
+    /// `pieces` or whole.
+    fn too_large(&self, request: &Parts, length: usize, pieces: bool) -> Option<Refusal> {
         let headers = &request.headers;
-        if self.reads_pieces(request) {
+        if pieces {
             self.pipeline.outsized(headers)
         } else {
             self.pipeline.oversized(headers, length)
@@ -213,7 +232,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// it was sent elsewhere, its body is past the limit or was not read,
     /// and else the answer to its `preflight`, where it is a browser's.
     ///
-    /// Where the application asks who sent it before its route is looked for,
+    /// What answers it reads its body in `pieces`, or whole.
+    ///
+    /// Where the application asks who sent it before its route is told of,
     /// its body is held to the limit after that, as the limit is its route's
     /// and would tell a stranger of it.
     ///
@@ -227,13 +248,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: &http::request::Parts,
         length: Result<usize, Unread>,
+        pieces: bool,
         preflight: Option<Result<http::HeaderMap, crate::CorsRefused>>,
     ) -> Option<Answered> {
         if let Err(refusal) = self.guards.here(request) {
             return Some(refusal.answer());
         }
         if self.first_of(request).is_none()
-            && let Some(refusal) = self.too_large(request, length.unwrap_or_default())
+            && let Some(refusal) = self.too_large(request, length.unwrap_or_default(), pieces)
         {
             return Some(refusal.answer());
         }
@@ -250,29 +272,33 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
     }
 
-    /// The handler's answer to the request of `parts` and `body`, which logs
-    /// through `logger`, once what [`App::admitting_first`] takes of it was
-    /// taken, each admission that is read of it put beside it what it found,
+    /// The answer of what `routed` found to the request of `parts` and its
+    /// body, which logs through `logger`, once what
+    /// [`App::admitting_first`] takes of it was taken, each admission that is read of it put beside it what it found,
     /// each [`App::before`] let it past and `admits`, where there is one, let
     /// it in, and its route's template, or none where the handler is
     /// [`App::fallback`]'s; the answer of what could not be taken, with no
     /// template, or of a `before`, in the handler's place; or the refusal of a
     /// path nothing answers, of `admits`, or of a request any of them panicked
-    /// at, whose route is known all the same.
+    /// at, whose route is known all the same. `seen`, where the application
+    /// writes its own refusals, is the request as each admission left it.
     async fn begin(
         &self,
-        mut parts: Parts,
-        arrived: Arrived,
+        (mut parts, arrived): (Parts, Arrived),
+        routed: Routed<'_, C>,
         logger: Logger,
         admits: Option<Admits<'_>>,
+        seen: &mut Option<Parts>,
     ) -> Result<(Answered, Option<Arc<PathTemplate>>), Refusal> {
         let limits = self.pipeline.limits;
-        let first = self.admitted_first(&mut parts, arrived.length(), &logger);
-        let asked = match first.await {
+        let first = self.admitted_first(&mut parts, arrived.length(), routed.pieces, &logger);
+        let first = first.await;
+        see(seen, &parts);
+        let asked = match first {
             Ok(asked) => asked,
             Err(answered) => return Ok((answered, None)),
         };
-        let body = match (arrived, self.reads_pieces(&parts)) {
+        let body = match (arrived, routed.pieces) {
             (Arrived::Whole(body), false) => body,
             // Nobody read a body its handler takes whole.
             (Arrived::Pieces(_), false) => return Err(Refusal::Broken),
@@ -287,30 +313,41 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 Vec::new()
             }
         };
-        let (answers, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
+        let (answers, template) = match routed.found {
             Found::Route(route) => (&route.handler, Some(Arc::clone(&route.template))),
             Found::Unrouted => (self.fallback.as_ref().ok_or(Refusal::NotFound)?, None),
             Found::Unallowed(allowed) => return Err(Refusal::MethodNotAllowed { allowed }),
         };
-        let values = template
-            .as_deref()
-            .and_then(|template| template.matches(parts.uri.path()))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(name, value)| (name.to_owned(), value.to_owned()))
-            .collect();
+        let values = routed.values;
         let work = async {
             let connecting = admits.map_or(&[][..], |_| &self.connecting);
             let asks = [answers.asks.as_slice(), connecting];
             self.admissions.admit(&asks, asked, &mut parts).await;
+            see(seen, &parts);
             if let Err(answered) = self.middleware.before(&mut parts).await {
                 return Ok(answered);
             }
             if let Some(admits) = admits {
                 admits(&parts)?;
             }
+            if self.pipeline.streams {
+                parts.extensions.insert(Streamed);
+            }
+            #[cfg(feature = "idempotency")]
+            if !self.pipeline.asking.is_empty() {
+                parts.extensions.insert(self.pipeline.forms());
+            }
             let logger = logger.clone();
-            let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
+            let shown = Arc::clone(&self.pipeline.shown);
+            let incoming = Incoming::new(
+                parts,
+                body.into(),
+                template.clone(),
+                values,
+                logger,
+                limits,
+                shown,
+            );
             Ok::<Answered, Refusal>((answers.handler)(incoming, &self.context).await)
         };
         let answered = match caught(work).await {

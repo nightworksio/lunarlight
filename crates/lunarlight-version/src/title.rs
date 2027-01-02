@@ -103,24 +103,39 @@ const SUFFIXES: [&str; 4] = [" in ", " (", " [", " - "];
 /// The most numbers a version has whose step [`Bump::size`] tells: the
 /// first, the second and the third are what most projects name the major,
 /// the minor and the patch, and what a fourth means is each project's own.
-const SIZED_NUMBERS: usize = 3;
+const MOST_SIZED_NUMBERS: usize = 3;
 
-/// The change a dependency bot's pull request proposes.
+/// The change a dependency bot's pull request proposes, as its title says
+/// it: read, and answered by a method for each part, as every value here is.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Bump {
-    /// The package, as its registry names it: `serde`, `@types/node`,
-    /// `actions/checkout`, `github.com/x/y`.
-    pub package: String,
-    /// The version it goes from, where the title says: Dependabot, Snyk and
-    /// pyup say, Renovate does not.
-    pub from: Option<String>,
-    /// The version it goes to, a requirement, or a digest: every bot's
-    /// title says, and a [`BumpPattern`] that names no `{to}` does not.
-    pub to: Option<String>,
+    pub(crate) package: String,
+    pub(crate) from: Option<String>,
+    pub(crate) to: Option<String>,
 }
 
 impl Bump {
+    /// The package, as its registry names it: `serde`, `@types/node`,
+    /// `actions/checkout`, `github.com/x/y`.
+    #[must_use]
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
+    /// The version it goes from, where the title says: Dependabot, Snyk and
+    /// pyup say, Renovate does not.
+    #[must_use]
+    pub fn from(&self) -> Option<&str> {
+        self.from.as_deref()
+    }
+
+    /// The version it goes to, a requirement, or a digest: every bot's
+    /// title says, and a [`BumpPattern`] that names no `{to}` does not.
+    #[must_use]
+    pub fn to(&self) -> Option<&str> {
+        self.to.as_deref()
+    }
+
     /// The change `title` proposes, where it is a dependency bot's: `None`
     /// for any other title, never an error.
     #[must_use]
@@ -207,7 +222,7 @@ impl Bump {
     #[must_use]
     pub fn size(&self) -> Option<Step> {
         let sized = |version: Option<&str>| {
-            numbers(version?).filter(|numbers| numbers.len() <= SIZED_NUMBERS)
+            numbers(version?).filter(|numbers| numbers.len() <= MOST_SIZED_NUMBERS)
         };
         let (from, to) = (sized(self.from.as_deref())?, sized(self.to.as_deref())?);
         Some(

@@ -1,9 +1,9 @@
 // What a server offers: its tools, its resources and their templates, and its prompts, each held to
 // the limits as it is given.
 
-import { holdsControl, longerThan } from '@nightworksio/lunarlight-bytes';
+import { holdsControl, longerThan, thrownAs } from '@nightworksio/lunarlight-shared';
 import { parse } from '@nightworksio/lunarlight-json';
-import { Schema, type SchemaError } from '@nightworksio/lunarlight-schema';
+import { Schema, SchemaError } from '@nightworksio/lunarlight-schema';
 
 import { McpError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -417,7 +417,7 @@ export class Server {
             schema = Schema.read(text);
         } catch (error) {
             // Reading a schema throws nothing but why it is not taken.
-            throw new McpError('bad_schema', (error as SchemaError).kind);
+            throw new McpError('bad_schema', thrownAs(error, SchemaError).kind);
         }
         if (!isObject(text, this.#parts.limits.json(), parse)) {
             throw new McpError('bad_schema', 'invalid');

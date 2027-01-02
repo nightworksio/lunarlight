@@ -1,0 +1,55 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-value-that-goes-on-in-pieces",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "\"a o",
+      "ne\n",
+      "two\" ",
+      "sh",
+      "own\n",
+      "nex",
+      "t: sh",
+      "ow",
+      "n\nto",
+      "ken",
+      " = <<",
+      "EO",
+      "T\non",
+      "e\nt",
+      "wo EO",
+      "T\n",
+      "  b\n",
+      "EOT",
+      "\nshow",
+      "n\n",
+      "pass",
+      "wor",
+      "d=\\\no",
+      "ne",
+      "\ntwo",
+      "\nsh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: \"[REDACTED]\" shown\nnext: shown\ntoken = <<EOT\n[REDACTED]\n  [REDACTED]\nEOT\nshown\npassword=\\\n[REDACTED]\nshown",
+      "report": {
+        "key:password": 1,
+        "key:token": 1,
+        "known": 2
+      }
+    }
+  }
+}

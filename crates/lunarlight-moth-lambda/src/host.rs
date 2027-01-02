@@ -8,23 +8,23 @@ use std::sync::Arc;
 use lunarlight_aws::s3;
 use lunarlight_aws::{
     ACCESS_KEY_ID, Credentials, REGION, SECRET_ACCESS_KEY, SESSION_TOKEN, configured,
-    shown_endpoint,
+    configured_region, shown_endpoint,
 };
 use lunarlight_clock::Clock;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, S3Files, S3Objects};
 use lunarlight_http::Http;
-use lunarlight_moth::{LogForm, LogLines};
+use lunarlight_log::{LogForm, LogLines};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::StoreError;
-use lunarlight_store_dynamodb::{DynamoDb, Table};
+use lunarlight_store_dynamodb::{DynamoDbKv, Table};
 
 use crate::sqs::{SERVICE_ID, Sqs};
 
 /// The store a host makes, over the client, the clock and the source of
 /// random bytes it shares with every other port it makes.
-type Store<H, K, R> = DynamoDb<Arc<H>, Arc<K>, Arc<R>>;
+type Store<H, K, R> = DynamoDbKv<Arc<H>, Arc<K>, Arc<R>>;
 
 /// The files a host keeps in a bucket, over the client and the clock it
 /// shares with every other port it makes.
@@ -80,9 +80,9 @@ impl<H, K, R> fmt::Debug for Host<H, K, R> {
 /// A variable Lambda sets that is not set, or is empty: the program is not
 /// running as a Lambda function, or its role gave it no credentials.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Unset(&'static str);
+pub struct NotALambda(&'static str);
 
-impl Unset {
+impl NotALambda {
     /// The variable.
     #[must_use]
     pub const fn variable(&self) -> &'static str {
@@ -96,13 +96,13 @@ impl Unset {
     }
 }
 
-impl fmt::Display for Unset {
+impl fmt::Display for NotALambda {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the variable {} is not set", self.0)
     }
 }
 
-impl std::error::Error for Unset {}
+impl std::error::Error for NotALambda {}
 
 impl<H, K, R> Host<H, K, R> {
     /// What Lambda gives, read from `vars`, the process's environment,
@@ -113,26 +113,28 @@ impl<H, K, R> Host<H, K, R> {
     ///
     /// # Errors
     ///
-    /// [`Unset`] where the region, the access key's id or its secret is not
-    /// set. A session token is read where there is one: long-lived keys
-    /// have none.
+    /// [`NotALambda`] where the region, the access key's id or its secret is not
+    /// set. The region is read as the AWS SDKs read it, `AWS_REGION` and
+    /// then `AWS_DEFAULT_REGION`, and is told as `AWS_REGION`, the one
+    /// Lambda sets. A session token is read where there is one: long-lived
+    /// keys have none.
     pub fn from_vars(
         vars: impl Fn(&str) -> Option<String>,
         http: H,
         clock: K,
         random: R,
-    ) -> Result<Self, Unset> {
+    ) -> Result<Self, NotALambda> {
         let set = |name: &'static str| {
             let value = vars(name).filter(|value| !value.is_empty());
-            value.ok_or(Unset(name))
+            value.ok_or(NotALambda(name))
         };
         let key = |name: &'static str| set(name).map(|value| Secret::named(name, value));
         let mut credentials = Credentials::new(key(ACCESS_KEY_ID)?, key(SECRET_ACCESS_KEY)?);
         if let Ok(token) = key(SESSION_TOKEN) {
-            credentials = credentials.with_session_token(token);
+            credentials = credentials.session_token(token);
         }
         Ok(Self {
-            region: set(REGION)?,
+            region: configured_region(&vars).map_err(|_| NotALambda(REGION))?,
             credentials,
             dynamodb: configured(DYNAMODB_ID, &vars),
             sqs: configured(SERVICE_ID, &vars),
@@ -202,7 +204,7 @@ where
     /// [`StoreError`] where the region is not the name of one, or the
     /// endpoint named for `DynamoDB` is no base URL of a host.
     pub fn one_region_or_mrsc(&self, table: &str) -> Result<Store<H, K, R>, StoreError> {
-        DynamoDb::one_region_or_mrsc(
+        DynamoDbKv::one_region_or_mrsc(
             self.table(table),
             self.credentials.clone(),
             self.http(),

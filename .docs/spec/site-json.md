@@ -85,7 +85,7 @@ hosts is said by `hosts[]` alone.
 | `Adapter { of }` | any | `adapter` | `crypto-rustcrypto`, `store-d1` and every other adapter |
 | `Host` | Tools | `tool` | `check`, `shots`, `bundle`, `ask` |
 | `Host` | Moth derive | `macro` | `moth-derive` |
-| `Host` | any other | `runtime-glue` | `trace-grpc`, `native`, `stop-tokio`, `mcp-tokio`, `open`, `moth-wasi-http`, `moth-fetch-handler` and the hosts |
+| `Host` | any other | `runtime-glue` | `trace-grpc`, `native`, `stop-tokio`, `apart`, `mcp-tokio`, `open`, `moth-wasi-http`, `moth-fetch-handler` and the hosts |
 
 ## Pages
 

@@ -1,0 +1,288 @@
+# Why a forge was not asked, or its answer not used. A forge is a service that
+# holds repositories, such as GitHub, GitLab or Forgejo; its API is where it is
+# asked.
+
+[reason.bad_url]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own"
+
+[reason.bad_repository]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the repository's path is not the names its forge takes, joined by `/`"
+
+[reason.bad_name]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the tag, branch, commit, marker or number names nothing a forge is asked for"
+
+[reason.bad_path]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the path is not names joined by `/`, none of them empty"
+
+[reason.empty]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
+
+[reason.too_many]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the change names more files than one commit takes, or one twice, or the batch asks more than one query takes"
+
+[reason.unsupported]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge's API cannot do what was asked"
+
+[reason.malformed]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge's answer is not the JSON it should be"
+
+[reason.too_long]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge's answer is longer than is read"
+
+[reason.bad_link]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the listing's links are not written as RFC 8288 says"
+
+[reason.elsewhere]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the listing's next page is outside the API it was asked of"
+
+[reason.unauthorized]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge asks for a token that was not given or was refused"
+
+[reason.forbidden]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the token may not do what was asked"
+
+[reason.rate_limited]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge's rate limit was reached"
+
+[reason.not_a_file]
+note = "It is said of what a forge was asked, or what it answered."
+message = "what is at the path is not a file"
+
+[reason.conflict]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the branch holds other than the write expected"
+
+[reason.missing]
+note = "It is said of what a forge was asked, or what it answered."
+message = "what the write or the listing names is not there"
+
+[reason.not_an_event]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the delivery's headers name no forge's event"
+
+[reason.no_token]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge answered with no token that can be used"
+
+[reason.unsigned]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the app's JWT could not be signed"
+
+[reason.declined]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge declined to do what was asked"
+
+[reason.answered]
+note = "It is said of what a forge was asked, or what it answered."
+message = "the forge answered with a status that is no answer to what was asked"
+
+[reason.unanswered]
+note = "It is said of what a forge was asked, or what it answered."
+message = "nothing answered"
+
+# What more is known, around what it says.
+
+[part.detail]
+note = "What is one of the messages under `reason`. The member is the name of the part of the answer that did not read, as the forge writes it."
+message = "{$what}: `{$member}` did not read"
+arguments.what = { kind = "message", shown = "public" }
+arguments.member = { kind = "text", shown = "public", holds = "name" }
+
+[part.origin]
+note = "What is one of the messages under `reason`, or one around it. The origin is the scheme, host and port the listing led to."
+message = "{$what} at {$origin}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.origin = { kind = "text", shown = "public", holds = "name" }
+
+[part.reset]
+note = "What is one of the messages under `reason`, or one around it. It is the rate limit, and the seconds how long until it resets."
+message = "{$what}; it resets in {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+# Why nothing answered, in a client that holds no account of its own of it.
+
+[unanswered.unsendable]
+note = "What is one of the messages under `reason`. A forge is a service that holds repositories."
+message = "{$what}: the forge cannot be sent as it is written"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.refused]
+note = "What is one of the messages under `reason`. A rule of the program's own keeps the forge from being asked."
+message = "{$what}: the forge may not be reached"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.unconnected]
+note = "What is one of the messages under `reason`."
+message = "{$what}: the forge could not be reached"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.broken]
+note = "What is one of the messages under `reason`. It is the connection that broke off."
+message = "{$what}: the forge broke off before it answered"
+arguments.what = { kind = "message", shown = "public" }
+
+[unanswered.timed_out]
+note = "What is one of the messages under `reason`."
+message = "{$what}: the forge did not answer in time"
+arguments.what = { kind = "message", shown = "public" }
+
+# Why a write of many files, or a change of a check, was not all done.
+
+[write.untold]
+note = "A function says what each file of a write holds, and failed for the one at the path."
+message = "what `{$path}` should hold was not told"
+arguments.path = { kind = "text", shown = "public", holds = "name" }
+
+[write.refused]
+note = "The error is one of the messages under `reason`, or one around it. The commits are those a write of many files made before it was refused."
+message = "{$error}, after {$commits :integer useGrouping=never} commits were made"
+arguments.error = { kind = "message", shown = "public" }
+arguments.commits = { kind = "whole", shown = "public" }
+
+[annotated.refused]
+note = "The error is one of the messages under `reason`, or one around it. An annotation is a remark on a line of a file, which a check sends the forge."
+message = "{$error}, after {$sent :integer useGrouping=never} annotations were sent"
+arguments.error = { kind = "message", shown = "public" }
+arguments.sent = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unwritten]
+note = "It is said of a write to a repository."
+message = "Nothing was written."
+
+[explained.written.what]
+note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
+message = "The forge, the repository or what was asked of it is not written as the forge reads it."
+
+[explained.written.todo]
+note = "owner/name is how a repository's path is written, and GitLab a forge; both stay as they are."
+message = "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once."
+
+[explained.conflict.what]
+note = "A write to a branch expects what it holds."
+message = "The branch holds other than the write expected."
+
+[explained.conflict.todo]
+note = "A write to a branch expects what it holds."
+message = "Read what the branch holds now, then write again against it."
+
+[explained.file.what]
+note = "A submodule is a repository within another."
+message = "What is at the path is not a file: a directory, a link or a submodule."
+
+[explained.file.todo]
+note = "The path is the one in the repository."
+message = "Name the path of a file."
+
+[explained.missing.what]
+note = "A listing is read page by page."
+message = "What the write or the listing names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request, or the project a listing's later page reads."
+
+[explained.missing.means]
+note = "A listing is read page by page."
+message = "Nothing was written, and a listing cut short is not answered as if it were whole."
+
+[explained.missing.todo]
+note = "A listing is read page by page."
+message = "Make the branch, or name what is there, and read a listing again from its first page."
+
+[explained.declined.what]
+note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
+message = "The forge declined to do what was asked."
+
+[explained.declined.means]
+note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
+message = "Nothing was done."
+
+[explained.declined.todo]
+note = "What the forge said is in the error."
+message = "Read what the forge said of it, put that right, then ask again."
+
+[explained.unsupported.what]
+note = "The API is the forge's."
+message = "The forge's API cannot do what was asked."
+
+[explained.unsupported.todo]
+note = "Forgejo and GitLab are forges, and their names stay as they are."
+message = "Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on GitLab."
+
+[explained.token.what]
+note = "A token is what a forge is asked with."
+message = "The forge refuses the token, or what it may do."
+
+[explained.token.todo]
+note = "Scopes are what a token may do."
+message = "Give a token that may read or write the repository, with the scopes the forge asks for."
+
+[explained.limited.what]
+note = "A forge is a service that holds repositories, such as GitHub, GitLab or Forgejo."
+message = "The forge's rate limit was reached."
+
+[explained.limited.todo]
+note = "The rate limit resets after a while."
+message = "Wait until it resets, then ask again; with a token the limit is higher."
+
+[explained.elsewhere.what]
+note = "A listing's pages are linked by the forge."
+message = "The forge led to a page outside the API it was asked of."
+
+[explained.elsewhere.todo]
+note = "A listing's pages are linked by the forge."
+message = "Name the API at the address the forge writes its own links with."
+
+[explained.event.what]
+note = "A delivery is what a forge's webhook sends."
+message = "The delivery's headers name no event of a forge this reads."
+
+[explained.event.means]
+note = "A delivery is what a forge's webhook sends."
+message = "Nothing of the delivery was read."
+
+[explained.event.todo]
+note = "A webhook is how a forge sends its events."
+message = "Send the forge's webhook here with its own headers, and read it as the forge that sends it."
+
+[explained.no_token.what]
+note = "A token is what a forge is asked with."
+message = "The forge answered with no token that can be used."
+
+[explained.no_token.todo]
+note = "To report it is to tell whoever runs the forge."
+message = "Ask for the token again later, and report the forge if it answers the same."
+
+[explained.unsigned.what]
+note = "A JWT is the token an app signs to be given another."
+message = "The app's JWT could not be signed."
+
+[explained.unsigned.todo]
+note = "RS256 is a way to sign, and GitHub a forge; both stay as they are."
+message = "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now."
+
+[explained.wanted.what]
+note = "A function says what each file of a write holds."
+message = "What a file should hold could not be told."
+
+[explained.wanted.todo]
+note = "A function says what each file of a write holds."
+message = "Read why the function that says what each file holds failed, put that right, then write again."
+
+[wanted.file]
+note = "The path is that of the file in the repository."
+message = "the file at `{$path}`"
+arguments.path = { kind = "text", shown = "public", holds = "name" }

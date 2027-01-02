@@ -1,0 +1,17 @@
+{
+  "component": "idna",
+  "case": "to-unicode/lengths-are-of-ascii",
+  "input": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "options": [
+      "check_hyphens",
+      "check_bidi",
+      "check_joiners",
+      "use_std3_ascii_rules",
+      "verify_dns_length"
+    ]
+  },
+  "expect": {
+    "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

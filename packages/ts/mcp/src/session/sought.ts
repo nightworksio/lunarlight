@@ -1,8 +1,9 @@
 // What a request asks a server for: a page of a list, or a question to the application.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Document,
-    type JsonError,
+    JsonError,
     type Node,
     RPC_FAILURES,
     type RpcFailure,
@@ -60,7 +61,7 @@ export function readBy(server: Server, message: string): Document | RpcFailure {
         return parseUnique(message, server.limits().json());
     } catch (error) {
         // Nothing else is thrown.
-        const refused = NO_REQUEST.has((error as JsonError).kind);
+        const refused = NO_REQUEST.has(thrownAs(error, JsonError).kind);
         return refused ? RPC_FAILURES.invalidRequest : RPC_FAILURES.parseError;
     }
 }

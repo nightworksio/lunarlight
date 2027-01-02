@@ -50,6 +50,11 @@
 //!   or a list of them, and the kind of error the Markdown was refused for
 //!   and the text written as itself, or `null` where it was written as
 //!   Markdown.
+//! - `chat/held/…`: `input` is `{ "profile", "own", "bullets" }`, a profile
+//!   and the one it is held to. `expect` is `{ "ok": null }` where it is
+//!   held, and the fault's kind as the error where it is not. Where `input`
+//!   has `bullets`, each is the profile's bullet in turn, and `ok` is a list
+//!   of `null` for each that is held and the fault's kind for each other.
 //! - `escape/…`: `input` is `{ "text" }`, and `expect` is
 //!   `{ "ok": "<the text written as Markdown that shows it as it is>" }`.
 //! - `unescape/…`: `input` is `{ "text", "repeat" }`, and `expect` is
@@ -99,7 +104,8 @@
 //!
 //! A range is `[start, end]`, in bytes from 0. `limits` is
 //! `{ "bytes", "depth" }`; without it, the default limits hold. An error
-//! is its kind.
+//! is its kind, and in `front/read/` its place beside it: `at`, in bytes
+//! from 0, and `line`, from 1.
 //!
 //! # The shape of a profile
 //!
@@ -130,8 +136,9 @@
 mod runner {
     use std::borrow::Cow;
 
+    use lunarlight_lines::Measure;
     use lunarlight_markdown::chat::{
-        Escape, Fences, Heading, LastResort, Links, Measure, Message, Part, Profile, Written,
+        Escape, Fences, Heading, LastResort, Links, Message, Part, Profile, ProfileError, Written,
     };
     use lunarlight_markdown::mdast::Node;
     use lunarlight_markdown::{
@@ -159,6 +166,8 @@ mod runner {
         path: Option<Vec<String>>,
         value: Option<String>,
         profile: Option<Shape>,
+        own: Option<Shape>,
+        bullets: Option<Vec<String>>,
         fits: Option<Fitting>,
         raw: Option<Rawness>,
         schemes: Option<Targets>,
@@ -349,6 +358,11 @@ mod runner {
     }
 
     impl Shape {
+        /// The prefixes of the targets it keeps as mentions.
+        fn prefixes(&self) -> impl Iterator<Item = &str> {
+            self.mentions.iter().map(String::as_str)
+        }
+
         /// The profile it describes, reading Markdown within `limits`, with
         /// `prefixes`, its `mentions`, kept as mentions.
         fn profile<'s>(&'s self, limits: Limits, prefixes: &'s [&'s str]) -> Profile<'s> {
@@ -510,15 +524,15 @@ mod runner {
 
         /// The prefixes of the targets the profile keeps as mentions.
         fn prefixes(&self) -> Vec<&str> {
-            self.profile
-                .iter()
-                .flat_map(|shape| shape.mentions.iter().map(String::as_str))
-                .collect()
+            self.profile.iter().flat_map(Shape::prefixes).collect()
         }
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
+        if case.starts_with("chat/held/") {
+            return held(input);
+        }
         let prefixes = input.prefixes();
         let profile = || input.profile(&prefixes);
         let answered = if case.starts_with("parse/") {
@@ -588,7 +602,31 @@ mod runner {
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),
+            Err(error) if case.starts_with("front/read/") => {
+                json!({ "error": error.kind(), "at": error.at(), "line": error.line() })
+            }
             Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    /// Whether the profile a vector of `chat/held/` describes is held to its
+    /// `own`, or whether it is with each of its `bullets`.
+    fn held(input: &Input) -> Json {
+        let own = input.own.as_ref().expect("a vector of held has its own");
+        let owned: Vec<&str> = own.prefixes().collect();
+        let own = own.profile(input.limits(), &owned);
+        let prefixes = input.prefixes();
+        let profile = input.profile(&prefixes);
+        let fault = |profile: Profile| profile.held_to(&own).err().map(ProfileError::kind);
+        match &input.bullets {
+            Some(bullets) => {
+                let faults = bullets.iter().map(|bullet| fault(profile.bullet(bullet)));
+                json!({ "ok": faults.collect::<Vec<_>>() })
+            }
+            None => match fault(profile) {
+                Some(kind) => json!({ "error": kind }),
+                None => json!({ "ok": null }),
+            },
         }
     }
 

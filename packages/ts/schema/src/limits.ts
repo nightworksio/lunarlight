@@ -1,6 +1,6 @@
 // How much a schema and a check may take on.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 import { Limits as JsonLimits } from '@nightworksio/lunarlight-json';
 
 /** The most bytes of each document, a schema or a value checked: a mebibyte, as `json` reads. */
@@ -34,9 +34,18 @@ export const PATTERN = 2_000;
 export const NESTING = 256;
 
 /**
- * The most work one check does, counted as the schemas applied, the values compared, the members
- * looked up and, for each pattern searched, its instructions, each class counted by its ranges,
- * times the characters of the text and one.
+ * The most work one check does, counted as one for each schema applied; for each pair of values
+ * compared, the characters of the shorter of two strings, the significant digits of the shorter of
+ * two numbers, and one for any other pair; for each member looked up, the characters of its key;
+ * for each keyword a number is held to, its significant digits; each of these at least one; for
+ * each pattern searched, its instructions, each class counted by its ranges, times the characters
+ * of the text and one; and, where formats are asserted, the characters of each string held to one
+ * and one.
+ *
+ * It is also the most work reading a model does, counted as one for each schema read, one and its
+ * name's and doc's characters for each field, and for each type read in place, where it is kept and
+ * each time it is written again, one for each type, field, variant and constant in it and each
+ * character of what they are called and say.
  */
 export const WORK = 10_000_000;
 
@@ -137,7 +146,7 @@ export class Limits {
         return this.#with({ nesting });
     }
 
-    /** The same limits, doing at most `work` work in one check. */
+    /** The same limits, doing at most `work` work in one check, and in reading one model. */
     work(work: number): Limits {
         return this.#with({ work });
     }
@@ -172,7 +181,7 @@ export class Limits {
         return this.#nesting;
     }
 
-    /** The most work of one check. */
+    /** The most work of one check, and of reading one model. */
     mostWork(): number {
         return this.#work;
     }

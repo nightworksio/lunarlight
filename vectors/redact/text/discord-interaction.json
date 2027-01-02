@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/discord-interaction",
+  "input": {
+    "text": "POST https://disc<>ord.com/api/v10/interactions/1234567890/aW50ZXJhY3Rpb246<>MTIzNDU2Nzg5MDpBQkNERUY/callback 500"
+  },
+  "expect": {
+    "ok": {
+      "text": "POST https://discord.com/api/v10/interactions/1234567890/[REDACTED]/callback 500",
+      "report": {
+        "shape:discord_webhook": 1
+      }
+    }
+  }
+}

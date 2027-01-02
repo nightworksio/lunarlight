@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "token/waiting/unavailable",
+  "input": {
+    "status": 503,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "busy"
+  }
+}

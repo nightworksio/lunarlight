@@ -12,11 +12,12 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::template;
 
-use super::refusal::Refusal as _;
-use super::{FillError, TemplateError, held, text_from, text_of};
+use super::{FillError, TemplateError, held, maybe_text_from, text_from, text_of};
+use crate::refusal::Refusal as _;
 
 /// A path template: segments after a `/`, each of text and parameters in
-/// braces, no two side by side and none named twice.
+/// braces, no two side by side and none named twice. The last may be
+/// `{+name}`, which takes the rest of a path.
 #[php_class]
 #[php(name = "Lunarlight\\Http\\PathTemplate")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -78,6 +79,17 @@ impl PathTemplate {
             .collect())
     }
 
+    /// The name of the parameter that takes the rest of a path, where the
+    /// template ends in one, `/files/{+path}`, or `null`.
+    ///
+    /// # Errors
+    ///
+    /// As `template`.
+    #[php(getter)]
+    pub fn get_rest(&self) -> Result<Option<String>, PhpException> {
+        maybe_text_from(self.0.as_ref(), lunarlight_http::PathTemplate::rest)
+    }
+
     /// Each parameter's value as `path` writes it, by its name, or `null`
     /// where the path is none of the template's.
     ///
@@ -97,7 +109,8 @@ impl PathTemplate {
     }
 
     /// The path the template is with `values`, a value by each parameter's
-    /// name, each written as `encodeSegment()` writes it.
+    /// name, each written as `encodeSegment()` writes it, and the rest of a
+    /// path so between its `/`s.
     ///
     /// # Errors
     ///

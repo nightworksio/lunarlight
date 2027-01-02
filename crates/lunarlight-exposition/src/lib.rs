@@ -30,7 +30,8 @@
 //! The bound of a bucket and the quantile of a summary are written in one
 //! way in every sample read, `OpenMetrics`' own, `10.0` for `10`, as
 //! Prometheus stores them, so that a series keeps its name when its process
-//! changes format.
+//! changes format. [`Reading::as_written`] leaves them as the exporter wrote
+//! them, for what keeps a series under the name its scrape gave it.
 //!
 //! Neither format has native histograms in its stable version, and a text
 //! that holds one is refused. `OpenMetrics` 2.0, which is experimental, and
@@ -44,8 +45,15 @@
 //! with a `_` for each character the older readers do not take, or as it is
 //! where [`Writing::utf8`] asks for that.
 //!
-//! With the `problem` feature, which is off by default, an [`Error`] and a
-//! [`MediaError`] explain themselves as a `lunarlight_problem::Problem`.
+//! A family Prometheus' readers would refuse is not written, since one such
+//! family makes them take nothing of the whole text: one with no name, two
+//! written alike, a label written `__name__` or with no name, a sample of a
+//! part its type has not. The [`WriteError`] says which [`WriteKind`] it is
+//! and the family's place among those handed over, and never a name.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`], a
+//! [`MediaError`] and a [`WriteError`] explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! ```
 //! use lunarlight_exposition::{Family, Format, Limits, MetricType, Part, Sample, Writing, read};
@@ -53,7 +61,7 @@
 //! let served = Family::new("jobs", MetricType::Counter)
 //!     .help("Jobs done.")
 //!     .sample(Sample::new(Part::Total, 3).label("queue", "mail"));
-//! let text = Writing::text().write(&[served]);
+//! let text = Writing::text().write(&[served])?;
 //! assert_eq!(
 //!     text,
 //!     "# HELP jobs_total Jobs done.\n# TYPE jobs_total counter\njobs_total{queue=\"mail\"} 3\n"
@@ -64,7 +72,7 @@
 //! assert_eq!(families[0].name(), "jobs_total");
 //! assert_eq!(families[0].samples()[0].value(), 3.0);
 //!
-//! let written = Writing::open_metrics().write(&families);
+//! let written = Writing::open_metrics().write(&families)?;
 //! assert!(written.contains("# TYPE jobs counter\njobs_total{queue=\"mail\"} 3\n"));
 //! assert!(written.ends_with("# EOF\n"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
@@ -90,11 +98,11 @@ mod messages;
 mod read;
 mod write;
 
-pub use error::{Error, Kind};
+pub use error::{Error, Kind, WriteError, WriteKind};
 pub use family::{Exemplar, Family, MetricType, Part, Sample, Value};
 pub use format::{Format, MediaError};
 pub use limits::Limits;
-pub use read::read;
+pub use read::{Reading, read};
 pub use write::Writing;
 
 /// The files of this crate's catalog, each its name and its text, for

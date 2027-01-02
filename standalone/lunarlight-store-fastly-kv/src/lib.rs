@@ -22,6 +22,8 @@
 //!   try again. Nothing here tries again for you.
 //!
 //! `tests/service.rs` checks the promise on a real service, and says how to run it.
+//! CI runs it in Viceroy, its writers one at a time: that proves what the adapter does
+//! against a store, and not the race.
 //!
 //! # What is here
 //!
@@ -37,6 +39,10 @@
 //! A deleted key stays in the store for a day as an empty item, because Fastly has no
 //! delete that names a generation: [`FastlyKv::remembering`] sets another time. Values
 //! stay until they are deleted.
+//!
+//! A key of 341 bytes is kept whatever its parts hold, and not one of the 512 most stores
+//! keep: Fastly names an item in 1024 bytes, and a byte of a key may be written as three. A
+//! longer key is kept where its name fits.
 //!
 //! A page of the keys under a prefix is cut from the names of the items there, in the
 //! order of the keys' parts, each compared byte by byte, as Fastly promises no order
@@ -57,6 +63,9 @@
 //! drawn is taken.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 mod fastly;
@@ -70,4 +79,7 @@ pub use crate::fastly::Fastly;
 pub use items::{Item, Items, Write};
 pub use kv::FastlyKv;
 pub use layout::{Layout, Names, Stamps};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_rand::Undrawn;

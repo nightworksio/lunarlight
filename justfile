@@ -20,7 +20,7 @@ default:
 # which needs cbindgen and Miri (`c`), the Python extension and packages,
 # which need uv and a Python (`python`), the Go module, which needs Go and
 # staticcheck (`go`), the JVM packages, which need three Javas (`jvm`), each crate built by itself (`alone`), Moth's hosts,
-# which need the target of each (`moth-hosts`), the clients moth-contract
+# which need the target of each (`moth-hosts`), the clients contract
 # writes, which need node, a Python and PHP (`contract-clients`), the
 # lines codegen's layouts are held to, which need the TypeScript packages
 # installed (`codegen-layout`), and what runs nightly: the benchmarks
@@ -29,17 +29,27 @@ default:
 # `ci` starts with `smoke`, the checks that need no build.
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags vectors
+ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secrets flags unmutated vectors
+
+# Every commit after BASE builds on its own, as CI's `commits` job asks.
+commits BASE='origin/main':
+    .github/scripts/commits.sh '{{BASE}}'
+
+# What a batch passes before it is pushed, once it is reviewed: the gate,
+# and each of its commits built.
+before-push BASE='origin/main':
+    just ci
+    just commits '{{BASE}}'
 
 # What can be checked in seconds and without a build, before every push:
 # formatting, spelling, the Markdown, the line cap and the paragraph cap,
-# gitleaks over the commits after BASE, the workflows and the scripts, the
-# scripts' tests, site.json, the sign-offs, prettier and ESLint, php-cs-fixer and the
-# width of a line over the extension's PHP and its stubs, and the vectors
-# rule against BASE. It needs what `ts` needs and PHP 8.4 with Composer,
-# which installs the extension's PHP tools (bindings/php/tests/tools.sh),
-# and builds nothing: `vectors-touched` reads the engines from
-# vectors/ENGINES.
+# the runners' lists of vectors, gitleaks over the commits after BASE, the
+# workflows and the scripts, the scripts' tests, site.json, the sign-offs,
+# prettier and ESLint, php-cs-fixer and the width of a line over the
+# extension's PHP and its stubs, and the vectors rule against BASE. It needs
+# what `ts` needs and PHP 8.4 with Composer, which installs the extension's
+# PHP tools (bindings/php/tests/tools.sh), and builds nothing:
+# `vectors-touched` reads the engines from vectors/ENGINES.
 
 # The checks that take seconds and no build.
 smoke BASE='origin/main':
@@ -48,6 +58,7 @@ smoke BASE='origin/main':
     just markdown
     .github/scripts/line-cap.sh
     .github/scripts/paragraphs.py
+    .github/scripts/vector_lists.py
     LOG_OPTS='{{BASE}}..HEAD' .github/scripts/kit-secrets.sh
     just workflows
     just scripts
@@ -76,10 +87,10 @@ fmt:
 # well, on the stable toolchain, so a change that breaks one fails here and
 # not at the night's fuzzing.
 clippy:
-    cargo clippy --workspace --all-targets --locked -- -D warnings
-    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-    cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
-    cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked
+    cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+    cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings
+    cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked --keep-going -- -D warnings
+    cargo check --manifest-path fuzz/Cargo.toml --target-dir target --bins --locked --keep-going
 
 # nextest runs each test in a process of its own. It runs no doctest, so
 # cargo test runs those beside it: an example in a doc comment is a promise
@@ -88,21 +99,24 @@ clippy:
 # `preserve_order` on, which keeps an object's keys in the order they came
 # in, so its suite runs a second time with that feature.
 
-# The suite, the architecture tests among it. markdown's runs a second
-# time with HTML alone, which its `html` feature promises reads without the
-# parser.
+# The suite, the architecture tests among it, and those again by name, so
+# a filter that ever left them out of the suite fails here. markdown's runs
+# a second time with HTML alone, which its `html` feature promises reads
+# without the parser.
 test:
     cargo nextest run --workspace --all-features --locked --profile ci
     cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
     cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
     cargo test --doc --workspace --all-features --locked
+    cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
 arch:
     cargo nextest run --all-features --locked --profile ci -p lunarlight-arch
 
-# The floor is 100% of lines over every crate, the architecture tooling and
-# its binary included; nothing is excluded. When it fails it names each line
+# The floor is 100% of the lines the host compiles, over every crate, the
+# architecture tooling and its binary included; the glue for wasm32 alone is
+# held by its mutants (`unmutated`). When it fails it names each line
 # an instance misses and leaves the whole report in coverage.txt. Arguments
 # go to cargo llvm-cov: `just coverage -p lunarlight-http` measures one crate.
 
@@ -120,7 +134,7 @@ msrv:
     set -euo pipefail
     declared="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
     echo "msrv: ${declared}"
-    RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --target-dir target/msrv
+    RUSTUP_TOOLCHAIN="${declared}" cargo check --workspace --all-targets --locked --keep-going --target-dir target/msrv
     RUSTUP_TOOLCHAIN="${declared}" cargo test --workspace --all-features --locked --target-dir target/msrv
 
 # Without FEATURES, the gate: every core crate and the layer features of
@@ -229,7 +243,7 @@ advisories:
 
 # Every crate's API documentation, with every warning an error.
 docs:
-    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --all-features --locked
+    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --all-features --locked --keep-going
 
 # Spelling.
 typos:
@@ -258,6 +272,11 @@ lines:
 # No paragraph of prose in the Markdown fills more than six lines.
 paragraphs:
     .github/scripts/paragraphs.py
+
+# No runner keeps a list of the vectors it passes over, and every language
+# SPEC.md 2.3 says carries a component has a runner of its vectors.
+vector-lists:
+    .github/scripts/vector_lists.py
 
 # gitleaks reads the history, so a secret that was committed and then removed
 # is still found. `.gitleaks.toml` holds what is allowed, and why.
@@ -308,6 +327,12 @@ scripts:
 flags:
     python3 .github/scripts/flags.py
 
+# It needs cargo-mutants installed. It builds nothing.
+
+# Names each function of the glue for wasm32 that has no mutant.
+unmutated:
+    python3 .github/scripts/mutants-wasm.py unmutated
+
 # Not part of `ci`, and part of CI: see the note above `ci`. A crate with
 # nothing to mutate passes. `just mutants lunarlight-redact` takes one
 # crate, and what follows goes to cargo-mutants: `just mutants --list`.
@@ -320,9 +345,10 @@ mutants PACKAGE='' *ARGS:
     .github/scripts/mutants.sh {{PACKAGE}} {{ARGS}}
 
 # A push's mutants are dealt over a shard for about every 150 of them, up
-# to 16 (shards.py), so a push past about 2400 makes each shard longer. This
-# lists them without building anything: the mutants the commits after BASE
-# bring, read from a copy of HEAD, so what is not committed is not counted.
+# to 128 (ci.yml's mutants-most), so a push past about 19,200 carries the
+# rest to the next. This lists them without building anything: the mutants the
+# commits after BASE bring, read from a copy of HEAD, so what is not committed
+# is not counted.
 
 # How many mutants the commits after BASE bring.
 mutants-count BASE='origin/main':
@@ -371,7 +397,7 @@ dynamodb ADDRESS='localhost:8000':
 wasmtime *ARGS:
     .github/scripts/wasmtime.sh {{ARGS}}
 
-# It needs node, Spin 4.3.1 with its cron trigger 0.6.8, and a Postgres
+# It needs node, Spin 4.4.0 with its cron trigger 0.6.9, and a Postgres
 # server at ADDRESS, as `just postgres` does. wasmtime hosts a key-value
 # store without the swap the adapter's conditional writes are made of, so
 # this suite is served by Spin itself.
@@ -392,21 +418,23 @@ deno-kv *ARGS:
     LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-bundle --run-ignored only
     LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
 
-# It needs node and the wasm-bindgen of the version in Cargo.lock, which
-# `just node --install` installs.
+# It needs node 22.13 or later, whose SQLite the fakes of D1 and a Durable
+# Object are made of, and the wasm-bindgen of the version in Cargo.lock,
+# which `just node --install` installs.
 
-# The glue whose tests run in Node: a page's DOM and WebCrypto.
+# The glue whose tests run in Node: a page's DOM, WebCrypto, and the bindings
+# of R2, D1 and a Durable Object over fakes of them.
 node *ARGS:
     .github/scripts/hosted.sh node {{ARGS}}
 
 # It needs node 22.18 or later, a Python of 3.12 or later and PHP 8.4 or
 # later.
 
-# The clients moth-contract writes in Python, PHP and TypeScript, each
+# The clients contract writes in Python, PHP and TypeScript, each
 # compiled and run by its language's own program, node for TypeScript, and
 # testkit's limit on a script that node runs.
 contract-clients:
-    cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
+    cargo nextest run --locked -p lunarlight-contract -p lunarlight-testkit --run-ignored only
 
 # It needs a Python of 3.11 or later, whose pip installs what the suite asks
 # for, so run it in a virtual environment; faketime; and the network, as it
@@ -415,6 +443,12 @@ contract-clients:
 # lunarlight-tuf held to the conformance suite of TUF clients.
 tuf:
     .github/scripts/tuf-suite.sh
+
+# It needs macOS, which mounts an image of each format for it.
+
+# Files and claims on exFAT and FAT32, as an external drive has them.
+disks:
+    .github/scripts/disks.sh
 
 # It needs the pinned toolchain's rustfmt and the TypeScript packages'
 # Prettier, each at the version codegen_layout.py names. `just
@@ -516,9 +550,11 @@ vectors-touched BASE='origin/main':
 # holds its own bound and fails over it: `full_pass` of lunarlight-facts
 # reads a large application's sources in the seconds SPEC 4 gives it.
 
-# The benchmarks, each failing over its own bound.
+# The benchmarks, each failing over its own bound, and the deepest sources on
+# a wasm module's stack, which an optimised build alone is held to.
 bench:
     cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
+    cargo test --release --locked -p lunarlight-facts --test stack
 
 # Not part of `ci`, and part of CI, nightly and on a push for the targets of
 # what it changed (fuzz.yml): it needs cargo-fuzz and the nightly toolchain

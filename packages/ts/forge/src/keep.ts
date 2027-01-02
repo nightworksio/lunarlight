@@ -1,7 +1,7 @@
 // A comment or a pull request kept up to date: found by a marker it carries, edited in place, or
 // made where there is none.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Flow,
     type HttpRequest,
@@ -46,8 +46,6 @@ export class On {
 /**
  * The path below a repository of the comments `on` an issue or a pull request, its number `number`
  * already checked, oldest first, `size` at a time where the forge pages them.
- *
- * @internal
  */
 export function commentsAt(forge: Forge, on: On, number: string, size: string): string {
     if (forge === 'gitlab') {
@@ -90,8 +88,6 @@ export class Kept<T> {
  * What the flow that keeps an item reads of one it looks at: its id, the login of its author, its
  * text, where it has one, and whether the rest of it, a pull request's title and base, is as it is
  * kept.
- *
- * @internal
  */
 export interface Seen {
     readonly id: number;
@@ -104,8 +100,6 @@ export interface Seen {
  * How an item is kept: what the flow reads of one, how it reads one written, the request that
  * writes it, to the one of `id` where it edits one and as a new one where it does not, and whether
  * another's item stops one being made, as another's open pull request of a branch does.
- *
- * @internal
  */
 export interface Keepable<T> {
     seen(item: T): Seen;
@@ -142,7 +136,7 @@ export class Keeping<T> implements Flow<Kept<T> | undefined> {
     readonly #keepable: Keepable<T>;
     #stage: Stage = 'listing';
 
-    /** @internal */
+    /** Made by forge and the packages of its families, for what a family keeps. */
     constructor(
         repository: Repository,
         list: Listing<T>,
@@ -273,8 +267,6 @@ export function keptComment(repository: Repository, on: On, body: string): Keepa
  *
  * @throws {ForgeError} `bad_name` where `author` is blank, or `marker` is blank, longer than is
  *   read, on more than one line, holds `--`, `<` or `>`, or starts or ends with `-`
- *
- * @internal
  */
 export function markerOf(author: string, marker: string): string {
     if (blank(author) || !marked(marker)) {

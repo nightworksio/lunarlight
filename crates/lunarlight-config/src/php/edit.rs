@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use super::layout::{Layout, Style};
 use super::literal::{self, Quote};
-use super::read::{Array, Item, Node};
+use super::read::{Array, Item, Node, Numbers};
 use super::write::{Place, Writer};
 use super::{MOST_DEPTH, Reason, Value};
 use crate::{Error, Kind};
@@ -126,7 +126,7 @@ impl<'t> Edit<'t> {
         match MOST_DEPTH.checked_sub(deep) {
             Some(left) if !nested_past(value, left) => Ok(()),
             _ => {
-                let error = Error::asked(Kind::Php(Reason::TooDeep));
+                let error = Error::asked(Kind::TooDeep { most: MOST_DEPTH });
                 // The file's own array is no setting, so its refusal names none.
                 Err(if steps.is_empty() {
                     error
@@ -270,6 +270,7 @@ impl<'t> Edit<'t> {
         let listed = items.iter().all(|item| item.key.is_none())
             && index == items.len()
             && key == items.len().to_string();
+        let name = key;
         let key = (!listed).then_some(key);
         let spot = self.spot(array, index);
         let (mut splices, column) = match &spot {
@@ -309,7 +310,38 @@ impl<'t> Edit<'t> {
                 after,
             } => splices.push((range, format!("{before}{element}{after}"))),
         }
+        let (before, after) = items.split_at_checked(index).unwrap_or_default();
+        splices.extend(self.kept(before, Some(name), after));
         Ok(spliced(self.layout.text(), splices))
+    }
+
+    /// The key PHP gave each of the elements `after` that is written with
+    /// none, written before it where PHP would number it otherwise once an
+    /// edit leaves `before` ahead of them and, where it writes one, the
+    /// key `edited` after those: an edit moves no key but its own.
+    ///
+    /// A key PHP gives is an integer, written as one. One after a key PHP
+    /// works out when it runs is not known, so none is written for it.
+    fn kept(&self, before: &[Item], edited: Option<&str>, after: &[Item]) -> Vec<Splice> {
+        let mut numbers = Numbers::NONE;
+        for item in before {
+            numbers.take(item.name.as_deref());
+        }
+        if let Some(edited) = edited {
+            numbers.take(Some(edited));
+        }
+        let mut splices = Vec::new();
+        for item in after {
+            if let (None, Some(had)) = (&item.key, &item.name)
+                && numbers.given().as_ref() != Some(had)
+            {
+                let key = super::write::key_of(had, self.style.quote);
+                let start = item.at.start;
+                splices.push((start..start, format!("{key} => ")));
+            }
+            numbers.take(item.name.as_deref());
+        }
+        splices
     }
 
     /// Where an element added to `array` at `index` goes.
@@ -475,6 +507,14 @@ impl<'t> Edit<'t> {
         } else {
             (range, String::new())
         });
+        // An element written with no key is taken out of a list, which
+        // closes up behind it as PHP numbers a list; the elements after one
+        // written with a key keep theirs.
+        if item.key.is_some() {
+            let (before, rest) = items.split_at_checked(index).unwrap_or_default();
+            let after = rest.get(1..).unwrap_or_default();
+            splices.extend(self.kept(before, None, after));
+        }
         Ok(Some(spliced(text, splices)))
     }
 
@@ -513,6 +553,9 @@ impl<'t> Edit<'t> {
             (Some(at), _) => (at.clone(), written),
             _ => (start..start, format!("{spaced}=> ")),
         });
+        let (before, rest) = array.items.split_at_checked(index).unwrap_or_default();
+        let after = rest.get(1..).unwrap_or_default();
+        splices.extend(self.kept(before, Some(key), after));
         Ok(Some(spliced(text, splices)))
     }
 }

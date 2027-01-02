@@ -1,5 +1,5 @@
-//! What a script asks of image registries, package registries, versions and
-//! forges, as one command, `lunarlight-ask`.
+//! Tools, host: what a script asks of image registries, package registries,
+//! versions and forges, as one command, `lunarlight-ask`.
 //!
 //! A script wants the tags of an image, the highest version of a package,
 //! which of two versions is the later, or the releases of a repository. In
@@ -11,7 +11,7 @@
 //! ```text
 //! lunarlight-ask oci manifest ghcr.io/acme/app:1.4 --platform linux/arm64
 //! lunarlight-ask registry versions npm @acme/app
-//! lunarlight-ask version compare tag 4.0.15-ls123 4.0.15-ls124 --build 'ls{build}'
+//! lunarlight-ask version compare tag 4.0.15-ls123 4.0.15-ls124 --form '{version}-ls{build}'
 //! lunarlight-ask forge releases github acme/app --token-env GITHUB_TOKEN
 //! ```
 //!
@@ -27,7 +27,7 @@
 //! | `registry versions <registry> <package>` | its versions, the newest and the highest; `--pre-releases` lets the highest be one |
 //! | `registry packages <registry> <namespace>` | the packages of a scope, a vendor, an owner or a namespace; a Python index lists none |
 //! | `version read <scheme> <version>` | the version as its scheme writes it, and whether it is a pre-release |
-//! | `version compare <scheme> <one> <other>` | how the one stands against the other, and the size of the step; `--build` orders two builds of one release |
+//! | `version compare <scheme> <one> <other>` | how the one stands against the other, and the size of the step; `--form` says how two tags are written, and orders them by every number they hold |
 //! | `version bump <message>` | the packages a dependency bot's title or commit message moves; `-` reads it from the standard input |
 //! | `forge releases`, `tags`, `commits`, `issues`, `pulls` `<forge> <repository>` | each of them, listed |
 //! | `forge release`, `tag`, `commit`, `issue`, `pull` `<forge> <repository> <name>` | one of them |
@@ -61,7 +61,10 @@
 //! - An image's tags, its referrers, a namespace's packages, and the
 //!   versions of a registry that answers them all at once come in no order
 //!   of age, so one longer than is read is refused as `ASK_TOO_LONG` and
-//!   never cut.
+//!   never cut. `--most` takes up to a million of an image's tags, and ten
+//!   thousand of any other listing.
+//! - `--page` asks for fewer items at a time, where a page is longer than is
+//!   read: a hundred releases with long notes, say.
 //!
 //! # The problem
 //!
@@ -173,9 +176,24 @@
 //! or the `-` itself.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(feature = "problem")]
 mod command;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 
 #[cfg(feature = "problem")]
 pub use command::{ANSWERED, CODES, USAGE, run, run_over};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why the
+/// command has no answer into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

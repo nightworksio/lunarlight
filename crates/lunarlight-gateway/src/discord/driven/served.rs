@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets};
+use lunarlight_testkit::{FakeRandom, ScriptedWebSockets, StoppedClock, StoppedTimer};
 
 use super::{Dispatch, Driven, Error, Flow, Handler, Lost, Resumable, Session};
 use crate::discord::{GATEWAY, Identify, Settings};
@@ -23,7 +23,7 @@ fn text(frame: &str) -> Received {
 fn carried<'a>(
     held: &'a Held,
     sockets: &'a ScriptedWebSockets,
-) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
+) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a StoppedClock, &'a StoppedTimer> {
     let identify = Identify::new(1 << 9).properties("linux", "my-bot", "my-bot");
     let token = Secret::new("bot-token".to_owned());
     let session = Session::new(token, identify, Settings::new(), FakeRandom::of([]));
@@ -127,6 +127,7 @@ fn a_frame_not_read_is_handed_over_and_a_session_that_stops_ends_the_serving() {
     // Served again, it answers the stop at once.
     let again = held.ran(driven.serve(&bot)).unwrap_err();
     assert_eq!(again.code(), Some(4004));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 /// A bot that minds what is dispatched alone, and leaves the rest to what a

@@ -1,0 +1,17 @@
+{
+  "component": "catalog",
+  "case": "check/as-many-messages-as-the-most",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n\n[b]\nnote = \"Said.\"\nmessage = \"two\"\n"
+    },
+    "limits": {
+      "bytes": 200,
+      "messages": 2
+    }
+  },
+  "expect": {
+    "ok": []
+  }
+}

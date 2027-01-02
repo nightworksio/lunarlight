@@ -26,7 +26,8 @@
         {
           "request": "GET https://rpc.example/rpc",
           "cookie": null,
-          "header": null
+          "header": null,
+          "misdirected": null
         }
       ],
       "runs": [

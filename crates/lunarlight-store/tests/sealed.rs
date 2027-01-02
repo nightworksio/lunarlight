@@ -3,17 +3,26 @@
 //! sealed by another does not open.
 
 #[cfg(test)]
+mod brief;
+
+#[cfg(test)]
 mod sealed {
     use std::future::{Future, ready};
 
-    use lunarlight_crypto::{CryptoError, Sealer, Sealing, SharedKey};
+    use lunarlight_crypto::{
+        Algorithm, CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey,
+        TAG_LENGTH,
+    };
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_store::{
         Change, Cursor, FailedKind, Kv, MemoryKv, Page, PageSize, Pair, Record, Records, Sealed,
         Stamped, StoreError, Together, Versionstamp, Write,
     };
-    use lunarlight_testkit::conformance::kv_conformance;
-    use lunarlight_testkit::{FakeCrypto, FakeKv, answered};
+    use lunarlight_testkit::conformance::{kv_conformance, reads_a_longer_key};
+    use lunarlight_testkit::{FakeCrypto, FakeKv, FakeRandom, answered};
+
+    use crate::brief::Brief;
 
     const PURPOSE: &str = "sessions";
     const PLAIN: &[u8] = b"what the application keeps";
@@ -61,11 +70,79 @@ mod sealed {
     }
 
     #[test]
+    fn a_value_sealed_under_a_longer_key_is_read_moved_and_deleted() {
+        let kv = FakeKv::default();
+        let longer = vec!["sessions".to_owned(), "k".repeat(200)];
+        done(sealed(&kv).set_if(&longer, PLAIN.to_vec(), None)).unwrap();
+        let brief = Sealed::new(Brief(&kv), FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(
+            brief.keeps(&longer).err(),
+            lunarlight_store::key_held(&longer, 128).err()
+        );
+        assert_eq!(done(reads_a_longer_key(&brief, &longer, PLAIN)), Ok(()));
+    }
+
+    #[test]
     fn a_sealed_store_is_a_store() {
         let kv = FakeKv::default();
         assert_eq!(done(kv_conformance().run(&sealed(&kv))), Ok(()));
         assert!(sealed(&kv).one_wins());
         assert!(!sealed(&FakeKv::unproven()).one_wins());
+        let random = lunarlight_testkit::FakeRandom::seeded(7);
+        let pieced = lunarlight_store::Pieced::new(&kv, random, 16, 4).unwrap();
+        assert_eq!(
+            Sealed::new(&pieced, FakeCrypto::new(), shared(7), PURPOSE).most_key(),
+            pieced.most_key()
+        );
+    }
+
+    /// A store that names no largest value.
+    struct Unbounded;
+
+    impl Kv for Unbounded {
+        fn get(
+            &self,
+            _: &[String],
+        ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+            ready(Ok(None))
+        }
+
+        fn set_if(
+            &self,
+            _: &[String],
+            _: Vec<u8>,
+            _: Option<Versionstamp>,
+        ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+            ready(Ok(None))
+        }
+
+        fn delete_if(
+            &self,
+            _: &[String],
+            _: Versionstamp,
+        ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+            ready(Ok(false))
+        }
+
+        fn list(&self, _: &[String]) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+            ready(Ok(Vec::new()))
+        }
+    }
+
+    #[test]
+    fn the_largest_value_is_the_largest_the_store_beneath_holds_sealed() {
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        let kv = FakeKv::keeping(around + 7);
+        let store = sealed(&kv);
+        assert_eq!(store.most_value(), 7);
+        let whole = done(store.set_if(&key(), vec![1; 7], None)).unwrap();
+        let over = done(store.set_if(&key(), vec![1; 8], whole)).unwrap_err();
+        assert_eq!(over.failed(), FailedKind::Refused);
+        // One that holds less than the seal adds holds no value, and one that
+        // names no bound has none here.
+        assert_eq!(sealed(&FakeKv::keeping(around - 1)).most_value(), 0);
+        let unbounded = Sealed::new(Unbounded, FakeCrypto::new(), shared(7), PURPOSE);
+        assert_eq!(unbounded.most_value(), usize::MAX);
     }
 
     #[test]
@@ -77,7 +154,8 @@ mod sealed {
 
         let beneath = done(kv.get(&key())).unwrap().unwrap();
         assert_eq!(Some(&beneath.versionstamp), written.as_ref());
-        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(beneath.value.len(), around + PLAIN.len());
         assert!(
             !beneath
                 .value
@@ -385,7 +463,8 @@ mod sealed {
             Ok(Change::Keep(Count(2)))
         );
         assert_eq!(done(records.get(&key())), Ok(Some(Count(2))));
-        assert_eq!(raw(&kv, &key()).len(), 12 + 1 + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(raw(&kv, &key()).len(), around + 1);
         assert_eq!(done(records.remove(&key())), Ok(true));
         assert_eq!(done(kv.get(&key())), Ok(None));
     }
@@ -413,10 +492,114 @@ mod sealed {
         };
         let beneath = done(kv.get(&key())).unwrap().unwrap();
         assert_eq!(written, [Some(beneath.versionstamp.clone()), None]);
-        assert_eq!(beneath.value.len(), 12 + PLAIN.len() + 16);
+        let around = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
+        assert_eq!(beneath.value.len(), around + PLAIN.len());
         let sealing = Sealing::new(PURPOSE, BOUND);
         let opened = done(FakeCrypto::new().open(&shared(7), sealing, &beneath.value)).unwrap();
         assert_eq!(opened.expose(), PLAIN);
         assert_eq!(done(store.get(&other)), Ok(None));
+        // A key that is only checked is handed on as it is.
+        let checks = vec![
+            Write::Check {
+                key: key(),
+                expected: None,
+            },
+            Write::Check {
+                key: other,
+                expected: None,
+            },
+        ];
+        let moved = Together::moved(&checks, 0).unwrap();
+        assert_eq!(done(store.write_together(checks.clone())), Ok(moved));
+        let rest = checks[1..].to_vec();
+        assert_eq!(
+            done(store.write_together(rest)),
+            Ok(Together::Written(vec![None]))
+        );
+    }
+
+    /// [`PLAIN`] as a store held it at [`key`] in the earlier form, sealed
+    /// by Node's OpenSSL under [`shared`]'s key of sevens for [`PURPOSE`],
+    /// bound to [`BOUND`].
+    const EARLIER: [u8; 54] = [
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x03, 0xf6, 0x9c,
+        0xf4, 0x9d, 0x32, 0x83, 0xca, 0xf9, 0x30, 0xc0, 0xcb, 0xb3, 0x85, 0x7b, 0xd2, 0x64, 0xfc,
+        0x06, 0xbf, 0xc9, 0x73, 0xad, 0xa8, 0x38, 0x02, 0x7a, 0x38, 0xcc, 0xc8, 0x6c, 0xf6, 0xa0,
+        0xce, 0xbc, 0x79, 0x86, 0x3a, 0xb9, 0x9b, 0xaf, 0xfa,
+    ];
+
+    /// `two`, so held at `sessions`, `b`.
+    const EARLIER_OF_B: [u8; 31] = [
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0xce, 0x6d, 0xf0,
+        0x9f, 0xf0, 0xaf, 0x19, 0x5f, 0x44, 0xca, 0xc9, 0x0f, 0xef, 0x6c, 0x6c, 0xb3, 0x61, 0x85,
+        0x0f,
+    ];
+
+    /// A store over `kv` that seals with `key`, with the cryptography done.
+    fn real(kv: &FakeKv, key: SharedKey) -> Sealed<&FakeKv, RustCrypto<FakeRandom>> {
+        Sealed::new(kv, RustCrypto::new(FakeRandom::seeded(3)), key, PURPOSE)
+    }
+
+    #[test]
+    fn a_value_of_the_earlier_form_is_read_where_the_store_is_told_so_and_written_anew() {
+        let kv = FakeKv::default();
+        let other = vec!["sessions".to_owned(), "b".to_owned()];
+        done(kv.set_if(&key(), EARLIER.to_vec(), None)).unwrap();
+        done(kv.set_if(&other, EARLIER_OF_B.to_vec(), None)).unwrap();
+        let store = real(&kv, shared(7)).opening_earlier();
+        let held = done(store.get(&key())).unwrap().unwrap();
+        assert_eq!(held.value, PLAIN);
+        let mut listed: Vec<Vec<u8>> = done(store.list(&["sessions".to_owned()]))
+            .unwrap()
+            .into_iter()
+            .map(|pair| pair.value)
+            .collect();
+        listed.sort();
+        assert_eq!(listed, [b"two".to_vec(), PLAIN.to_vec()]);
+        assert_eq!(
+            raw(&kv, &key()),
+            EARLIER,
+            "a value only read stays as it is"
+        );
+
+        // What is written is opened by a store that is not told.
+        done(store.set_if(&key(), held.value, Some(held.versionstamp)))
+            .unwrap()
+            .unwrap();
+        let strict = real(&kv, shared(7));
+        assert_eq!(done(strict.get(&key())).unwrap().unwrap().value, PLAIN);
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
+        assert_eq!(done(strict.get(&other)), Err(unopened()));
+        assert_eq!(done(strict.list(&["sessions".to_owned()])), Err(unopened()));
+    }
+
+    #[test]
+    fn a_value_of_the_earlier_form_opens_under_its_key_at_its_place_alone() {
+        let kv = FakeKv::default();
+        done(kv.set_if(&key(), EARLIER.to_vec(), None)).unwrap();
+        let moved = vec!["sessions".to_owned(), "b".to_owned()];
+        done(kv.set_if(&moved, EARLIER.to_vec(), None)).unwrap();
+        let told = |key| real(&kv, key).opening_earlier();
+        assert_eq!(done(told(shared(8)).get(&key())), Err(unopened()));
+        assert_eq!(done(told(shared(7)).get(&moved)), Err(unopened()));
+        let crypto = RustCrypto::new(FakeRandom::seeded(3));
+        let tokens = Sealed::new(&kv, crypto, shared(7), "tokens").opening_earlier();
+        assert_eq!(done(tokens.get(&key())), Err(unopened()));
+        assert_eq!(raw(&kv, &key()), EARLIER);
+    }
+
+    #[test]
+    fn a_host_that_does_not_open_is_not_asked_for_the_earlier_form() {
+        let kv = FakeKv::default();
+        let earlier = FakeCrypto::sealed_earlier(&shared(7), Sealing::new(PURPOSE, BOUND), PLAIN);
+        done(kv.set_if(&key(), earlier, None)).unwrap();
+        let crypto = FakeCrypto::new();
+        let store = Sealed::new(&kv, &crypto, shared(7), PURPOSE).opening_earlier();
+        let told = CryptoError::Unsupported {
+            algorithm: Algorithm::Ed25519,
+        };
+        crypto.fail_next(told.clone());
+        assert_eq!(done(store.get(&key())), Err(StoreError::refused(told)));
+        assert_eq!(done(store.get(&key())).unwrap().unwrap().value, PLAIN);
     }
 }

@@ -1,7 +1,7 @@
 // A label as IDNA2008 (RFC 5890 to 5893) writes it, as the Rust crate reads one: a U-label, the
 // U-label an A-label writes, the rules of the two joiners, and the Bidi rule of a name.
 
-import { fromPunycode, lower, punycode } from '@nightworksio/lunarlight-bytes';
+import { fromPoints, fromPunycode, lower, punycode } from '@nightworksio/lunarlight-shared';
 
 import { normalized } from './normal.ts';
 import { type Bidi, type Joining, Tables } from './table.ts';
@@ -27,14 +27,16 @@ export function ascii(text: string): boolean {
  * Punycode.
  */
 export function aLabel(label: string): number[] | undefined {
-    const encoded = lower(label).slice(ACE.length);
+    const lowered = lower(label);
+    if (!lowered.startsWith(ACE)) {
+        return undefined;
+    }
+    const encoded = lowered.slice(ACE.length);
     const characters = fromPunycode(encoded);
     if (characters === undefined || punycode(characters) !== encoded) {
         return undefined;
     }
-    return !ascii(String.fromCodePoint(...characters)) && uLabel(characters)
-        ? characters
-        : undefined;
+    return !ascii(fromPoints(characters)) && uLabel(characters) ? characters : undefined;
 }
 
 /**

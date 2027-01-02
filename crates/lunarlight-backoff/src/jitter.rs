@@ -33,7 +33,9 @@ use crate::MOST_INSTANT_MS;
 /// `base + spread`, and on average `base`. A wait of no more than
 /// [`MOST_INSTANT_MS`], the most milliseconds every language counts
 /// exactly, is moved to no more than it, as a twin that counts in doubles
-/// moves it; a longer one is never moved longer.
+/// moves it; a longer one is never moved longer, and one past 2^64 − 1
+/// milliseconds, some 585 million years, comes out at that, whatever the
+/// percent.
 ///
 /// ```
 /// use std::time::Duration;
@@ -74,9 +76,9 @@ impl Jitter {
     #[must_use]
     pub fn spread(self, wait: Duration, draw: u16) -> Duration {
         let base = wait.as_millis();
-        // A wait's milliseconds fit in 64 bits, so none of these overflow
-        // 128; each is checked all the same, and a sum that cannot be made
-        // leaves the wait as it was.
+        // A wait's milliseconds fit in 128 bits, but a product of them may
+        // not: each step is checked, and one that cannot be made leaves the
+        // milliseconds as they were.
         let moved = base
             .checked_mul(u128::from(self.0))
             .map(|spread| spread / 100)

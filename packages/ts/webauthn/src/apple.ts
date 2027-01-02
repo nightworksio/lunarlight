@@ -3,7 +3,7 @@
 // authenticator data and of the client data's hash. Nothing is signed beside the certificate: the
 // nonce is what binds it to this ceremony.
 
-import { same, sha256 } from '@nightworksio/lunarlight-bytes';
+import { same, sha256 } from '@nightworksio/lunarlight-shared';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
 
 import {

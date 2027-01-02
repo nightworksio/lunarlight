@@ -37,9 +37,25 @@ impl Hash {
     /// [`Kind::BadHash`] where it is not `sha256:` and 64 lowercase hex
     /// digits: one in capitals is refused, so a hash has one spelling.
     pub fn read(written: &str) -> Result<Self, Error> {
+        let hex = written.strip_prefix(HASH_PREFIX);
+        Self::read_hex(hex.ok_or(Error::new(Kind::BadHash))?)
+    }
+
+    /// The hash whose digits alone are `hex`, as [`hex`](Self::hex) writes
+    /// them: for a store that keeps the SHA-256 of a token and no name of
+    /// what worked it out.
+    ///
+    /// Such a store says of no digits what they are, so its caller vouches
+    /// that they are a SHA-256. [`read`](Self::read) takes no hash without
+    /// its prefix, and this none with it, so neither stands in for the
+    /// other.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadHash`] where it is not 64 lowercase hex digits.
+    pub fn read_hex(hex: &str) -> Result<Self, Error> {
         let mut digest = [0; DIGEST_LENGTH];
-        written
-            .strip_prefix(HASH_PREFIX)
+        Some(hex)
             .filter(|hex| hex.len() == 2 * DIGEST_LENGTH)
             .and_then(|hex| decode_hex_lower_into(hex, &mut digest))
             .ok_or(Error::new(Kind::BadHash))?;

@@ -2,12 +2,16 @@ package trace_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/gob"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/secret"
 	"github.com/nightworksio/lunarlight-go/trace"
 )
@@ -55,7 +59,7 @@ func heldBack(t *testing.T, what string, shown []string) {
 }
 
 // exposed is the value of the header called name, and nothing where there is none.
-func exposed(headers []trace.ExportHeader, name string) string {
+func exposed(headers []secret.Header, name string) string {
 	for _, header := range headers {
 		if header.Name == name {
 			return header.Value.Expose()
@@ -65,7 +69,7 @@ func exposed(headers []trace.ExportHeader, name string) string {
 }
 
 func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
-	endpoint, err := trace.JSONEndpoint(
+	endpoint, err := trace.JSONEndpoint(context.Background(),
 		secret.New(address),
 		trace.SecretHeader{Name: "authorization", Value: secret.New("Bearer " + token)},
 	)
@@ -81,19 +85,19 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 		t.Errorf("the endpoint is shown as %q, without its host", shown)
 	}
 
-	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	tracer, err := trace.NewTracer(context.Background(), "notes", endpoint, redactor(), trace.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tracer.Close()
-	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	span, err := tracer.Begin(context.Background(), "GET /notes", trace.Server, nil)
 	if err != nil || span == nil {
 		t.Fatalf("no span was begun: %v", err)
 	}
-	if err := span.End(); err != nil {
+	if err := span.End(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	export, err := tracer.Take()
+	export, err := tracer.Take(context.Background())
 	if err != nil || export == nil {
 		t.Fatalf("nothing was taken: %v", err)
 	}
@@ -118,35 +122,72 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 	}
 }
 
-// Go's own client sends the export, and may be led elsewhere by its answer.
-func TestAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(t *testing.T) {
-	url, err := secret.NewNamed("COLLECTOR_URL", address).OnlyTo(host)
+func TestAnEndpointASecretMayNotGoToSaysWhichSecretAndWhichHost(t *testing.T) {
+	elsewhere, err := secret.NewNamed("COLLECTOR_KEY", "Bearer "+token).OnlyTo(t.Context(), "other.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosts, err := secret.NewBound(host, "cdn.example")
+	_, err = trace.JSONEndpoint(t.Context(), secret.New(address), trace.SecretHeader{Name: "authorization", Value: elsewhere})
+	var refused *trace.MisdirectedError
+	var why *secret.Misdirected
+	var said *lunarlight.Error
+	if !errors.As(err, &refused) || !errors.As(err, &why) || !errors.As(err, &said) {
+		t.Fatalf("the endpoint is refused with %v", err)
+	}
+	name, _ := why.Secret()
+	to, _ := why.Host()
+	if refused.Kind() != "misdirected" || why.Reason() != secret.Unlisted || name != "COLLECTOR_KEY" || to != host {
+		t.Errorf("the endpoint is refused as %s, %s, of %s to %s", refused.Kind(), why.Reason(), name, to)
+	}
+	if refused.Error() != why.Error() || said.Error() != why.Error() {
+		t.Errorf("the endpoint is refused in the words %q, and the secret in %q", refused, why)
+	}
+	heldBack(t, "the refusal", []string{err.Error()})
+}
+
+func TestACollectorsAnswerIsShownByItsStatusAndTheLengthOfItsBody(t *testing.T) {
+	sent := trace.Sent{Status: 401, Headers: []lunarlight.Header{{Name: "set-cookie", Value: token}}, Body: []byte("no " + token)}
+	const shown = "Sent(401, 35 bytes)"
+	for place, one := range shownEvery(sent)[:7] {
+		if one != shown {
+			t.Errorf("the answer is shown as %q, asked the way at %d", one, place)
+		}
+	}
+	heldBack(t, "the answer", shownEvery(sent))
+	if sent.GoString() != shown || !sent.LogValue().Equal(slog.StringValue(shown)) {
+		t.Errorf("the answer is shown to Go as %q, and logged as %v", sent.GoString(), sent.LogValue())
+	}
+}
+
+// Go's own client sends the export, and may be led elsewhere by its answer.
+func TestAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(t *testing.T) {
+	url, err := secret.NewNamed("COLLECTOR_URL", address).OnlyTo(context.Background(), host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := secret.NewBound(context.Background(), host, "cdn.example")
 	if err != nil {
 		t.Fatal(err)
 	}
 	key := secret.NewNamed("COLLECTOR_KEY", "Bearer "+token).BoundTo(hosts.OverPlain())
-	endpoint, err := trace.JSONEndpoint(url, trace.SecretHeader{Name: "authorization", Value: key})
+	endpoint, err := trace.JSONEndpoint(context.Background(), url, trace.SecretHeader{Name: "authorization", Value: key})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer endpoint.Close()
-	tracer, err := trace.NewTracer("notes", endpoint, redactor(), trace.Options{})
+	tracer, err := trace.NewTracer(context.Background(), "notes", endpoint, redactor(), trace.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tracer.Close()
-	span, err := tracer.Begin("GET /notes", trace.Server, nil)
+	span, err := tracer.Begin(context.Background(), "GET /notes", trace.Server, nil)
 	if err != nil || span == nil {
 		t.Fatalf("no span was begun: %v", err)
 	}
-	if err := span.End(); err != nil {
+	if err := span.End(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	export, err := tracer.Take()
+	export, err := tracer.Take(context.Background())
 	if err != nil || export == nil {
 		t.Fatalf("nothing was taken: %v", err)
 	}

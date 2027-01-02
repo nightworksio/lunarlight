@@ -144,10 +144,6 @@ fn a_marker_is_not_written_where_it_is_not_read_back() {
             Target::teams_bot("https://smba.example", secret("t"), "a").unwrap(),
             &post(),
         ),
-        (
-            Target::gotify("https://g.example", secret("t")).unwrap(),
-            &post(),
-        ),
     ] {
         let thread = target.cut(post).unwrap();
         assert!(!thread.marked(), "{:?}", target.vendor());
@@ -277,6 +273,22 @@ fn a_slack_token_of_no_bot_names_its_scopes_and_finds_nothing() {
     for unnamed in [answer(200, &[], r#"{"ok":true,"bot_id":"B 1"}"#), unread] {
         let error = target.read_whoami(&unnamed).unwrap_err();
         assert_eq!(error.reason(), Kind::BadId);
+    }
+}
+
+#[test]
+fn an_account_is_named_by_no_step_of_a_path() {
+    for vendor in [
+        Vendor::Slack,
+        Vendor::Discord,
+        Vendor::Matrix,
+        Vendor::Mastodon,
+    ] {
+        for dots in ["", ".", ".."] {
+            let error = Account::kept(vendor, dots).unwrap_err();
+            assert_eq!(error.reason(), Kind::BadId, "{vendor:?} {dots:?}");
+        }
+        assert_eq!(account(vendor, "...").id(), Some("..."));
     }
 }
 
@@ -680,15 +692,15 @@ fn a_page_that_is_not_read_is_refused_and_a_refusal_read_as_one() {
         .read_history(&account(Vendor::Discord, "9"), &answer(200, &[], long))
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Refused);
-    let gotify = Target::gotify("https://g.example", secret("t")).unwrap();
+    let apprise = Target::apprise("https://a.example", secret("k")).unwrap();
     assert_eq!(
-        gotify
-            .history(&account(Vendor::Gotify, "x"), None)
+        apprise
+            .history(&account(Vendor::Apprise, "x"), None)
             .unwrap_err()
             .reason(),
         Kind::Unsupported
     );
-    let unread = gotify.read_history(&account(Vendor::Gotify, "x"), &answer(200, &[], "{}"));
+    let unread = apprise.read_history(&account(Vendor::Apprise, "x"), &answer(200, &[], "{}"));
     assert_eq!(unread.unwrap_err().reason(), Kind::Unsupported);
     let theirs = slack().read_history(&account(Vendor::Discord, "9"), &answer(200, &[], "{}"));
     assert_eq!(theirs.unwrap_err().reason(), Kind::BadId);
@@ -964,3 +976,5 @@ fn a_discord_message_whose_embeds_are_no_list_carries_no_marker() {
         assert_eq!(page.found()[0].marker(), None, "{body}");
     }
 }
+
+mod linked;

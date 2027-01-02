@@ -68,9 +68,12 @@ Bun.serve({ fetch: (request, server) => served.fetch(request, { client: server.r
 await listen(served, { port: 8080 });
 
 // A Worker, which packs what it sends and wants a body's length of its own stream
-const served = (env) => host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+let served;
 export default {
-  fetch: (request, env, ctx) => served(env).fetch(request, { waitUntil: (work) => ctx.waitUntil(work) }),
+  fetch: (request, env, ctx) => {
+    served ??= host(app, { ...portsOf(env), packs: true, pipe: (length) => new FixedLengthStream(length) });
+    return served.fetch(request, { waitUntil: (work) => ctx.waitUntil(work) });
+  },
 };
 ```
 
@@ -116,13 +119,22 @@ where its error is a `Told`, as it is or boxed: its words are written
 in the application's source, so they hold no secret. Any other error
 may quote what was answered, a key among them, and is not written.
 
-## One application for each isolate or process
+## One application for each set of ports
+
+`host(app, ports)` is one application, built with the ports it is called
+with. Call it once for each set of ports and keep what it answers: a
+Worker calls it with its `env` at the first event its isolate takes, Deno,
+Node and Bun as they start, and a Durable Object with a database of its
+own once for itself, beside the one of its Worker.
 
 A runtime takes one event after another, and several at once while one
-waits. The first event builds the application, with the ports it hands
-in, and starts it, its start steps run; those that arrive while it starts
-wait for that start, and every later one finds it started. A build or a
-start that fails leaves nothing started, so the next event tries again.
+waits. The first event builds the application and starts it, its start
+steps run; those that arrive while it starts wait for that start, and
+every later one finds it started. A build or a start that fails leaves
+nothing started, so the next event tries again.
+
+An application JavaScript holds no more is let go of with its ports,
+where the runtime has a `FinalizationRegistry`, as each of these has.
 
 ## The ports
 
@@ -133,19 +145,99 @@ by a member of it, and nothing by a name of the runtime's own:
   `lunarlight-egress-fetch` of, and `connect`, a socket opener of the shape
   `cloudflare:sockets`' `connect` has, which `Ports::sockets` makes one
   of `lunarlight-egress-workers` of. Each is held to an egress policy.
+  On a Worker they are its own `fetch` and `connect`, and elsewhere those
+  of `SOCKETS`, as below.
 - **Configuration**: `vars`, read by `Ports::var`, and `secret(name)`,
-  by `Ports::secret`, kept where it cannot be printed.
+  by `Ports::secret`, which waits where it answers a promise, as a store
+  of secrets does, kept where it cannot be printed.
 - **Stores**: `sql(kind)` and `kv(kind)`, the binding of the kind, which
   the application makes the adapter of that kind of.
 - **The rest**: `ai` and `streams`, and any other member by
   `Ports::port`.
-- **The time and random bytes**: `SystemClock` and `SystemRandom`,
-  which `Fetch::new` draws each request's id from as well.
+- **The time and random bytes**: `lunarlight-clock`'s
+  `SystemClock` and `lunarlight-rand`'s
+  `SystemRandom`, which `Fetch::new`
+  draws each request's id from as well.
 
 The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the
 runtime's console, each an object, with its level, its message, its trace
 and its fields.
+
+With the `problem` feature, which is off by default, a port that was not
+handed in, and a client that was not made of one, explain themselves as a
+`lunarlight_problem::Problem`.
+
+## A request sent again
+
+A group with an `Idempotency-Key` has all of it here. One sent again waits
+for the first by the runtime's `setTimeout`, where the group says
+`Idempotent::waiting`.
+
+Work that is `Idempotent::finishing` goes on where its client hangs up, as
+the promise of its answer does. A Worker ends what it does for a client
+that went, so that work is handed to `given.waitUntil` before it begins,
+and the work of no other request is.
+
+Cloudflare gives it thirty seconds past its client. Work it cuts leaves its
+key held until the key ends, and no line says so. In a Worker that hands in
+no `waitUntil`, the first such request of an application is an error on the
+console that says what to hand in.
+
+## Connections from Node, Bun and Deno
+
+`SOCKETS`, `sockets.js`, holds the two ports of egress for a runtime that
+has no `cloudflare:sockets` and looks names up by itself:
+
+```text
+import { connect, outward } from "./sockets.js";
+
+// The runtime's own `fetch` and a `connect` for the servers you name yourself, on
+// your own network among them, and beside them a `fetch` for the places anybody
+// else may name, a webhook's or a feed's.
+const { fetch: checked } = outward(app);
+const ports = { fetch, connect, checked };
+```
+
+An application is handed both, and takes each by its name under the policy
+it is for:
+
+```rust
+let own = ports.http(Policy::STANDARD.outward(Outward::InternalAllowed))?;
+let named = ports.http_named("checked", Policy::STANDARD.outward(Outward::NamesUnchecked))?;
+```
+
+`connect(address, { secureTransport })` is for all three, and is what a mail
+server, a database or a chat service is spoken to through. `outward(app)`
+is such a `connect`, and a `fetch` for Node and Deno.
+
+In Bun that `fetch` refuses every request, by name, and sends none. It sends
+over the connection whose address was checked, which the runtime's
+`node:http` has to take as it is handed one; Node's and Deno's do, and of
+Bun's that is not known. One that connected by itself would look the name up
+again, past the check.
+
+- **Turning to TLS in place**, as STARTTLS does, goes on over TLS or not at
+  all. Where the other side sent more than was read, a read still waits, or
+  the handshake fails, the connection is ended, and nothing more is written to
+  it in the clear. Whether a server offers it is its protocol's to ask, before
+  `startTls()` is.
+- **A certificate** is trusted and names the host, whatever
+  `NODE_TLS_REJECT_UNAUTHORIZED` says. Where the place is looked up by another
+  name than the certificate's, `startTls({ expectedServerHostname })` says it.
+- **Outward**, a host is looked up once, and refused where any address it
+  stands for is not out on the internet. The connection is made to an address
+  of that one answer, and judged once more as it is made, so a name that
+  stands for another address a moment later leads nowhere new. `fetch` asks
+  all of it again at each redirect it follows.
+- **The rules** of addresses are `lunarlight-egress`', asked of the module by
+  `mothPublic`, so the JavaScript keeps no list of its own: IPv4, IPv6, each
+  form one carries the other in, and every special-purpose range.
+
+The policy of the checked `fetch` still says `Outward::NamesUnchecked`, as
+what a `fetch` checks is not its to know.
+`fetch` sends each request over a connection of its own, and reads a
+request's body whole first.
 
 ## Requests
 
@@ -212,11 +304,108 @@ answered. A Worker is told of no stop, so the deadline is what ends it.
 ## A job an answer wakes
 
 A handler that leaves a job to be run later puts a
-`Wake` on its
-answer: the name of a job of the application's and the instant it is to
-run at. The host hands it to `given.wake(job, at)`, a Durable Object's
-alarm on a Worker say, and where none is handed in waits until that
-instant within `given.waitUntil`, and then fires the job.
+`Wake` on its answer, a job answers one, and so may
+the work a handler left: the name of a job of the application's and the
+instant it is to run at. The host hands it to `given.wake(job, at)`.
+
+Where that answers a promise, the event is answered once it settled, so what
+a client was told of is kept; one that is refused is a line on the console.
+What left work wakes is kept within `given.waitUntil`.
+
+Where no `wake` is handed in, the host waits until that instant within
+`given.waitUntil`, and then fires the job, and so the one that wakes in its
+turn. One whose instant has passed is fired at once. Each wake is a run of
+its own, one that fails is not run again, and a runtime that ends before the
+instant loses it with no word. What keeps wakes longer is the `wake` you hand
+in.
+
+## A Durable Object that keeps them
+
+`OBJECT`, `object.js`, is the class of a Durable Object whose alarm runs
+the jobs that were woken, and the `wake` that leaves one with it:
+
+```text
+import { DurableObject } from "cloudflare:workers";
+import { host } from "./fetch.js";
+import { object, waker } from "./object.js";
+
+// `WAKES` is the binding of the class, its `class_name` `Woken`.
+export class Woken extends object(DurableObject, app, (env, ctx) => portsOf(env)) {}
+
+let served;
+export default {
+  fetch: (request, env, ctx) => {
+    served ??= host(app, portsOf(env));
+    return served.fetch(request, { waitUntil: (work) => ctx.waitUntil(work), wake: waker(env.WAKES) });
+  },
+};
+```
+
+Each object is served by an application of its own, built with the ports
+the last argument makes, of the object's `ctx.storage` too. `waker` leaves
+every job with the one object named `wakes`, or the name it is given. A
+request sent on to the object is answered by its application, and what
+that answer wakes is kept there.
+
+Each wake is kept in the object's storage, and the alarm set for the
+earliest:
+
+- **Two wakes** are each run at their instant, whichever was left first. Two
+  of one job for one instant are one, and those of a job that came meanwhile
+  are one run, for the last of them.
+- **One in the past** is run at once, for the instant it was left at.
+- **A job that fails** is run again after two seconds, and then after waits
+  that double, six times at most, as the platform fires an alarm again.
+  It holds no other job back meanwhile. One given up on is a line on the
+  console that names it.
+- **Jobs that are due together** run one after another, the earliest first.
+- **So many**: a job has 1,024 wakes waiting at most, as in the ledger of a
+  native process. One more is not kept, which a line on the console says.
+- **An alarm that throws**, as one whose storage is down, is fired again by
+  the platform the same way, and its wakes stay. After its last retry they
+  wait until another is left, and a line says so.
+- **An object let go of** before an instant is made again by its alarm, and
+  runs what it kept. One let go of as a job runs has that job run again, as
+  one that failed.
+
+So a job that is woken runs at least once, and is one that may run twice. One
+woken again as it runs, for the same instant too, runs again.
+
+### One alarm, and a use of your own for it
+
+An object has one alarm, and setting it moves it. A class that extends this
+one may have methods and an `alarm` of its own. The wakes set the alarm only
+where there is none or a later one, and never clear it. `super.alarm(info)`
+runs what is due and answers `{ ran, next }`: each job it ran as `{ job, at,
+failed }`, none where the alarm was for something else, and when the next
+wake is due, where one waits.
+
+One that holds something every 60 seconds beside the wakes:
+
+```text
+export class Held extends object(DurableObject, app, portsOf) {
+  async alarm(info) {
+    await super.alarm(info);
+    const { storage } = this.ctx;
+    // An alarm for a wake is none for what is held, so its own instant is kept.
+    let held = (await storage.get("held")) ?? Date.now();
+    if (held <= Date.now()) {
+      await this.hold();
+      held = Date.now() + 60_000;
+      await storage.put("held", held);
+    }
+    const set = await storage.getAlarm();
+    if (set === null || set > held) await storage.setAlarm(held);
+  }
+}
+```
+
+It asks `getAlarm()` right before it sets its own, and leaves one that is
+sooner, as a wake may be left while it holds: one set by `next` alone would
+move that wake's alarm later. A method that sets the alarm does the same.
+
+One that sets its own first and then asks `super.alarm` needs no more: a
+wake that is sooner takes the alarm, and one that is later leaves it.
 
 ## Scheduled jobs
 
@@ -240,10 +429,20 @@ failure as it happened.
 ## A panic
 
 A panic traps, as WebAssembly unwinds nothing: the application answers
-nothing, and the runtime throws. What the panic said is a line on the
-console first, through the application's redactor. An isolate or a
-process that goes on holds what the panic left in its memory, so a
-handler that can fail answers a `Result`, and does not panic.
+nothing, and the runtime throws. An isolate or a process that goes on
+holds what the panic left in its memory, so a handler that can fail
+answers a `Result`, and does not panic.
+
+So does a piece of work a handler left that panics: none is told it was
+not done, no piece beside it goes on, and the place it held stays taken.
+The shared suite's `panickedLater` is for a host whose process unwinds,
+and is not asked of this one.
+
+What the panic said is a line on the console first, through the rules of
+every application that started, as which of them panicked is not known. It is said where each of them would write the same
+of it, and withheld where they would not. An application that keeps a
+panic hook of its own, by `App::keeping_panic_hook`, sets it in its build,
+and no application that starts after it takes it away.
 
 A request's body and a response's are the application's, and may hold a
 credential, so nothing here prints one: the host's own lines name none.

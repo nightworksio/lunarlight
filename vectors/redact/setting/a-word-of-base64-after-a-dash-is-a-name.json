@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-of-base64-after-a-dash-is-a-name",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ]
+    },
+    "text": "--token hunter2-QUJDQUI= password1 more"
+  },
+  "expect": {
+    "ok": {
+      "text": "--token [REDACTED]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

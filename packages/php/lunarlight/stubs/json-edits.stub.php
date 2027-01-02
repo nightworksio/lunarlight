@@ -32,7 +32,11 @@ namespace Lunarlight\Json {
         {
         }
 
-        /** A number, as it is to be written. */
+        /**
+         * A number, as it is to be written, read where it is made.
+         *
+         * @throws JsonError of {@see Reason::Spelling} where JSON does not spell a number so
+         */
         public static function number(#[SensitiveParameter] string $written): self
         {
         }
@@ -71,7 +75,7 @@ namespace Lunarlight\Json {
         {
         }
 
-        /** A value written as JSON already, put in as it is. */
+        /** A value written as JSON already, put in as it is: an edit reads it, nothing else does. */
         public static function raw(#[SensitiveParameter] string $text): self
         {
         }
@@ -82,11 +86,12 @@ namespace Lunarlight\Json {
         }
 
         /**
-         * It laid out over lines, each level indented by `indent` and each line ended by `line_end`.
+         * It laid out over lines, each level indented by `indent` and each line ended by `lineEnd`.
          *
+         * @throws JsonError of {@see Reason::TooWide} for more than {@see Layout::MOST_INDENT} spaces
          * @throws ValueError for an indent below 0 or a text other than `'tab'`
          */
-        public function indented(int|string|null $indent = 2, ?LineEnd $line_end = LineEnd::Lf): string
+        public function indented(int|string|null $indent = 2, ?LineEnd $lineEnd = LineEnd::Lf): string
         {
         }
     }
@@ -147,6 +152,7 @@ namespace Lunarlight\Json {
     {
         /**
          * A session on `text`, read and edited within `limits`, and with `layout` where it shows none.
+         * It compacts what it holds past four times its text, unless `compaction` is false.
          *
          * @throws JsonError where `text` is not JSON within the limits
          */
@@ -155,6 +161,7 @@ namespace Lunarlight\Json {
             string $text,
             ?Limits $limits = null,
             ?Layout $layout = null,
+            bool $compaction = true,
         ) {
         }
 

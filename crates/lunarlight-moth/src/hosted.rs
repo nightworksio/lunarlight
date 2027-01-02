@@ -240,6 +240,13 @@ impl Features {
         });
     }
 
+    /// The type of each part kept, which meets a need [`Need::kept`] names.
+    ///
+    /// [`Need::kept`]: crate::Need::kept
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = TypeId> + '_ {
+        self.0.iter().map(|kept| kept.kind)
+    }
+
     /// The part of type `F`, where one is kept.
     fn get<F: Feature>(&self) -> Option<&F> {
         self.0.iter().find_map(|kept| kept.part.downcast_ref::<F>())

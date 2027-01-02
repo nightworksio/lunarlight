@@ -10,16 +10,22 @@
 //! change. How a number or a date is spelt is not read: no edit here
 //! changes it, and the program that reads the file refuses it there.
 //!
+//! The keys, the strings, the comments and the line ends are lexed by the
+//! crate's one lexer, in its strict mode, which the reader that places a
+//! refusal reads with too: this reader builds the structure from what it
+//! lexes, and the other a key path.
+//!
 //! Every loop takes another turn only where the one before read a byte,
 //! so one whose reading goes wrong ends at once rather than turning on the
 //! same byte for ever; arrays and inline tables nested in one another are
 //! read on a stack of their own, at most [`MOST_DEPTH`] deep.
 
 use std::collections::BTreeMap;
-use std::ops::{Deref, DerefMut, Range};
+use std::ops::Range;
 
-use super::value::{bare_key, control};
-use super::{Cursor, Kind, Reason};
+use super::{Kind, Reason};
+use crate::lex::{Cursor, Keys, Step, Strict, refused};
+pub(super) use crate::lex::{Refusal, Scalar};
 
 mod scalar;
 mod walk;
@@ -50,16 +56,6 @@ pub(super) enum How {
     Item,
     /// An inline table, `{ a = 1 }`.
     Inline,
-}
-
-/// What a string or a bare value is written as.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Scalar {
-    Basic,
-    MultiBasic,
-    Literal,
-    MultiLiteral,
-    Bare,
 }
 
 /// A table, with the keys it holds and where a line written into it goes.
@@ -148,13 +144,6 @@ pub(super) struct Document {
     pub(super) start: usize,
 }
 
-/// Why and where the file is refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Refusal {
-    pub(super) kind: Kind,
-    pub(super) at: usize,
-}
-
 /// What a path names in a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Walk {
@@ -194,18 +183,11 @@ pub(super) fn read(text: &str) -> Result<Document, Refusal> {
     })
 }
 
-const fn refused<T>(at: usize) -> Result<T, Refusal> {
-    Err(Refusal {
-        kind: Kind::Refused(Reason::Refused),
-        at,
-    })
-}
-
 /// The refusal of an array or an inline table that opens at `at`, one
 /// level past [`MOST_DEPTH`].
 const fn too_deep<T>(at: usize) -> Result<T, Refusal> {
     Err(Refusal {
-        kind: Kind::TooDeep { limit: MOST_DEPTH },
+        kind: Kind::TooDeep { most: MOST_DEPTH },
         at,
     })
 }
@@ -221,13 +203,6 @@ const fn twice<T>(at: usize) -> Result<T, Refusal> {
 struct Dotted {
     path: Vec<Step>,
     last: Step,
-}
-
-/// A key of a dotted key, and the byte it starts at.
-struct Step {
-    key: String,
-    start: usize,
-    end: usize,
 }
 
 /// An array or an inline table a value is read in, the byte its bracket
@@ -247,25 +222,7 @@ struct Reader<'t> {
     sections: Vec<usize>,
 }
 
-impl<'t> Deref for Reader<'t> {
-    type Target = Cursor<'t>;
-
-    fn deref(&self) -> &Cursor<'t> {
-        &self.cursor
-    }
-}
-
-impl DerefMut for Reader<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.cursor
-    }
-}
-
-impl<'t> Reader<'t> {
-    fn slice(&self, range: Range<usize>) -> &'t str {
-        self.text.get(range).unwrap_or_default()
-    }
-
+impl Reader<'_> {
     fn shape(&self, node: usize) -> Option<&Shape> {
         self.nodes.get(node).map(|held| &held.shape)
     }
@@ -285,10 +242,10 @@ impl<'t> Reader<'t> {
 
     /// The file, line by line; where it starts after a byte order mark.
     fn document(&mut self) -> Result<usize, Refusal> {
-        if self.text.starts_with('\u{feff}') {
-            self.advance('\u{feff}'.len_utf8());
+        if self.cursor.text.starts_with('\u{feff}') {
+            self.cursor.advance('\u{feff}'.len_utf8());
         }
-        let start = self.i;
+        let start = self.cursor.i;
         self.nodes.push(Node {
             parent: None,
             key: String::new(),
@@ -311,14 +268,14 @@ impl<'t> Reader<'t> {
         // header opens another.
         let mut table = 0;
         let mut from = None;
-        while from != Some(self.i) {
-            from = Some(self.i);
-            let line = self.i;
-            self.spaces();
-            match self.byte() {
+        while from != Some(self.cursor.i) {
+            from = Some(self.cursor.i);
+            let line = self.cursor.i;
+            self.cursor.spaces();
+            match self.cursor.byte() {
                 Some(b'[') => table = self.header(line)?,
                 Some(b'#' | b'\r' | b'\n') => {
-                    self.end()?;
+                    self.cursor.end()?;
                 }
                 Some(_) => self.entry(table, line)?,
                 None => break,
@@ -327,64 +284,20 @@ impl<'t> Reader<'t> {
         Ok(start)
     }
 
-    /// Past what may end a line, a comment among it, and the line end:
-    /// where the next line starts, or the end of the text.
-    fn end(&mut self) -> Result<usize, Refusal> {
-        self.spaces();
-        if self.byte() == Some(b'#') {
-            self.comment()?;
-        }
-        match self.byte() {
-            None => Ok(self.i),
-            Some(b'\n') => {
-                self.advance(1);
-                Ok(self.i)
-            }
-            Some(b'\r') if self.byte_at(1) == Some(b'\n') => {
-                self.advance(2);
-                Ok(self.i)
-            }
-            Some(_) => refused(self.i),
-        }
-    }
-
-    /// Past a comment, up to its line end: one that holds a control
-    /// character but the tab is refused, a `\r` among them unless a `\n`
-    /// follows it.
-    fn comment(&mut self) -> Result<(), Refusal> {
-        self.advance(1);
-        let length = self.run(|byte| byte != b'\n');
-        let ends = self.byte_at(length) == Some(b'\n');
-        let body = self
-            .text
-            .as_bytes()
-            .get(self.i..self.i.saturating_add(length))
-            .unwrap_or_default();
-        let held = match body.split_last() {
-            Some((b'\r', before)) if ends => before,
-            _ => body,
-        };
-        if let Some(at) = held.iter().position(|&byte| control(byte)) {
-            return refused(self.i.saturating_add(at));
-        }
-        self.advance(length);
-        Ok(())
-    }
-
     /// Past a header's line, `[a.b]` or `[[a.b]]` and what may end it,
     /// which starts at `line`: the table it opens.
     fn header(&mut self, line: usize) -> Result<usize, Refusal> {
-        let array = self.byte_at(1) == Some(b'[');
+        let array = self.cursor.byte_at(1) == Some(b'[');
         let brackets = if array { 2 } else { 1 };
-        self.advance(brackets);
+        self.cursor.advance(brackets);
         let dotted = self.keys()?;
         for _ in 0..brackets {
-            if self.byte() != Some(b']') {
-                return refused(self.i);
+            if self.cursor.byte() != Some(b']') {
+                return refused(self.cursor.i);
             }
-            self.advance(1);
+            self.cursor.advance(1);
         }
-        let end = self.end()?;
+        let end = self.cursor.end()?;
         let opened = self.open(&dotted, array)?;
         if let Some(table) = self.table_mut(opened) {
             table.header = Some(line);
@@ -394,43 +307,15 @@ impl<'t> Reader<'t> {
         Ok(opened)
     }
 
-    /// The keys of a dotted key at the cursor, each with the byte it
-    /// starts at, the cursor left past the spaces after them.
+    /// The keys of a dotted key at the cursor, each with the bytes it is
+    /// written over, the cursor left past the spaces after them: one at
+    /// least, and one after each dot.
     fn keys(&mut self) -> Result<Dotted, Refusal> {
-        let mut path = Vec::new();
-        let mut from = None;
-        while from != Some(self.i) {
-            from = Some(self.i);
-            self.spaces();
-            let start = self.i;
-            let key = match self.byte() {
-                Some(b'"') => {
-                    let between = self.basic()?;
-                    super::unescaped(self.slice(between))
-                }
-                Some(b'\'') => {
-                    let between = self.literal()?;
-                    self.slice(between).to_owned()
-                }
-                Some(byte) if bare_key(byte) => {
-                    self.pass(bare_key);
-                    self.slice(start..self.i).to_owned()
-                }
-                _ => break,
-            };
-            let last = Step {
-                key,
-                start,
-                end: self.i,
-            };
-            self.spaces();
-            if self.byte() != Some(b'.') {
-                return Ok(Dotted { path, last });
-            }
-            path.push(last);
-            self.advance(1);
+        let Keys { path, last } = self.cursor.keys(Strict)?;
+        match last {
+            Some(last) => Ok(Dotted { path, last }),
+            None => refused(self.cursor.i),
         }
-        refused(self.i)
     }
 
     /// The node `key` names in the table `table`.
@@ -547,14 +432,14 @@ impl<'t> Reader<'t> {
     /// starts at `line` in the section of `table`.
     fn entry(&mut self, table: usize, line: usize) -> Result<(), Refusal> {
         let dotted = self.keys()?;
-        if self.byte() != Some(b'=') {
-            return refused(self.i);
+        if self.cursor.byte() != Some(b'=') {
+            return refused(self.cursor.i);
         }
-        self.advance(1);
-        self.spaces();
+        self.cursor.advance(1);
+        self.cursor.spaces();
         let leaf = self.place(table, &dotted)?;
         self.value(leaf)?;
-        let end = self.end()?;
+        let end = self.cursor.end()?;
         let mut at = self.nodes.get_mut(leaf).and_then(|held| {
             held.line = Some(line..end);
             held.parent
@@ -621,14 +506,14 @@ impl<'t> Reader<'t> {
         let mut frames: Vec<Frame> = Vec::new();
         let mut into = node;
         let mut from = None;
-        while from != Some(self.i) {
-            from = Some(self.i);
-            let start = self.i;
-            if let Some(bracket @ (b'[' | b'{')) = self.byte() {
+        while from != Some(self.cursor.i) {
+            from = Some(self.cursor.i);
+            let start = self.cursor.i;
+            if let Some(bracket @ (b'[' | b'{')) = self.cursor.byte() {
                 if frames.len() >= MOST_DEPTH {
                     break;
                 }
-                self.advance(1);
+                self.cursor.advance(1);
                 let shape = if bracket == b'[' {
                     Shape::Array(Vec::new())
                 } else {
@@ -641,7 +526,7 @@ impl<'t> Reader<'t> {
                     after: false,
                 });
             } else {
-                let kind = self.scalar()?;
+                let kind = self.cursor.scalar()?;
                 self.reshape(into, Shape::Scalar(kind));
                 self.done(into, start);
                 if let Some(frame) = frames.last_mut() {
@@ -656,13 +541,13 @@ impl<'t> Reader<'t> {
         // Every other step moves the cursor on, so the loop ends only at a
         // bracket or a brace that would open a frame past the depth, where
         // the cursor stands.
-        too_deep(self.i)
+        too_deep(self.cursor.i)
     }
 
     /// The value `node`, read from `start` to the cursor: its member's end
     /// where it is one.
     fn done(&mut self, node: usize, start: usize) {
-        let end = self.i;
+        let end = self.cursor.i;
         let member = self.nodes.get_mut(node).and_then(|held| {
             held.value = start..end;
             held.member
@@ -683,17 +568,17 @@ impl<'t> Reader<'t> {
     /// closes.
     fn next(&mut self, frames: &mut Vec<Frame>) -> Result<Option<usize>, Refusal> {
         let mut from = None;
-        while from != Some(self.i) {
-            from = Some(self.i);
+        while from != Some(self.cursor.i) {
+            from = Some(self.cursor.i);
             let Some(&Frame { node, start, after }) = frames.last() else {
                 return Ok(None);
             };
-            self.blank()?;
+            self.cursor.blank(Strict)?;
             let array = matches!(self.shape(node), Some(Shape::Array(_)));
             let closes = if array { b']' } else { b'}' };
-            match self.byte() {
+            match self.cursor.byte() {
                 Some(byte) if byte == closes => {
-                    self.advance(1);
+                    self.cursor.advance(1);
                     self.done(node, start);
                     frames.pop();
                     if let Some(frame) = frames.last_mut() {
@@ -701,7 +586,7 @@ impl<'t> Reader<'t> {
                     }
                 }
                 Some(b',') if after => {
-                    self.advance(1);
+                    self.cursor.advance(1);
                     if let Some(frame) = frames.last_mut() {
                         frame.after = false;
                     }
@@ -710,31 +595,14 @@ impl<'t> Reader<'t> {
                 _ => break,
             }
         }
-        refused(self.i)
-    }
-
-    /// Past the white space, the line ends and the comments between the
-    /// members of an array or an inline table.
-    fn blank(&mut self) -> Result<(), Refusal> {
-        let mut from = None;
-        while from != Some(self.i) {
-            from = Some(self.i);
-            self.spaces();
-            match self.byte() {
-                Some(b'#') => self.comment()?,
-                Some(b'\n') => self.advance(1),
-                Some(b'\r') if self.byte_at(1) == Some(b'\n') => self.advance(2),
-                _ => {}
-            }
-        }
-        Ok(())
+        refused(self.cursor.i)
     }
 
     /// The next member of `container`, an array's item or an inline
     /// table's entry, whose value starts at the cursor once its keys and
     /// its `=` are passed.
     fn member(&mut self, container: usize, array: bool) -> Result<usize, Refusal> {
-        let start = self.i;
+        let start = self.cursor.i;
         let index = self
             .nodes
             .get(container)
@@ -754,11 +622,11 @@ impl<'t> Reader<'t> {
             item
         } else {
             let dotted = self.keys()?;
-            if self.byte() != Some(b'=') {
-                return refused(self.i);
+            if self.cursor.byte() != Some(b'=') {
+                return refused(self.cursor.i);
             }
-            self.advance(1);
-            self.spaces();
+            self.cursor.advance(1);
+            self.cursor.spaces();
             self.place(container, &dotted)?
         };
         if let Some(held) = self.nodes.get_mut(container) {

@@ -2,11 +2,11 @@
 //! pulling images and artifacts from a container registry and pushing them
 //! to one.
 //!
-//! Nothing here sends a request. A [`Flow`] asks for each request it needs
-//! sent and reads each answer, so the same code runs on any client, in any
-//! runtime and against a recording: [`run`] sends each request through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
-//! answers the flow itself.
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs sent
+//! and reads each answer, so the same code runs on any client, in any runtime
+//! and against a recording: `lunarlight-http`'s [`run`](lunarlight_http::run)
+//! sends each request through an [`Http`](lunarlight_http::Http), and a caller
+//! that sends in its own way answers the flow itself.
 //!
 //! ```
 //! use lunarlight_oci::{Platform, Reference, Registry, Session};
@@ -16,7 +16,7 @@
 //! let registry = Registry::of(&reference);
 //! let mut session = Session::pull(&registry, reference.repository())?;
 //! let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-//! // `lunarlight_oci::run(image, &client).await` reads the image of the
+//! // `lunarlight_http::run(image, &client).await` reads the image of the
 //! // platform: the index the tag names, then the manifest it lists.
 //! # drop(image);
 //! # Ok::<(), lunarlight_oci::Error>(())
@@ -62,7 +62,9 @@
 //!   fetched: Sigstore's bundles, cosign's signatures and in-toto
 //!   attestations, of its referrers and under cosign's `.sig` and `.att`
 //!   tags. Each is a [`Signed`], whose [`SignedForm`] says how
-//!   `lunarlight-sigstore` reads it. None is checked here.
+//!   `lunarlight-sigstore` reads it. None is checked here. One listed
+//!   without its type is read to be told for what it is, and is never
+//!   passed over unseen.
 //! - [`Catalog`], which [`Registry::catalog`] starts: every repository the
 //!   registry's catalog names, page by page as [`Tags`] reads them, or its
 //!   first page alone, with a token of the scope `registry:catalog:*`. A
@@ -85,12 +87,21 @@
 //! no credential along, or by the flow, where the client hands the redirect
 //! back. A blob redirected anywhere else is refused as [`Kind::Redirected`].
 //!
+//! [`Registry::of`] knows where Docker Hub, GitHub's registry, Quay, Microsoft's
+//! and Amazon's public one redirect a blob to, each from its vendor's own
+//! documentation. [`Registry::redirecting`] adds an origin to those, and
+//! [`Registry::redirecting_below`] every host below a domain that is all the
+//! registry's own. Amazon documents one host, and a blob it serves from another
+//! is refused with that host's name, for the caller to add.
+//!
 //! # Too many signatures
 //!
 //! [`Signatures`] refuses an image with more than [`MOST_SIGNATURES`]
-//! signatures and attestations, or more than [`MOST_SIGNATURES_BYTES`] of
-//! them, as [`Kind::TooMany`] and [`Kind::TooLong`]. It never judges by the
-//! first of them, since the one that counts may be the last.
+//! signatures and attestations, or as many manifests to read for them, or
+//! more than [`MOST_SIGNATURES_BYTES`] of them, as [`Kind::TooMany`] and
+//! [`Kind::TooLong`]. It never judges by the first of them, since the one that
+//! counts may be the last. A referrer listed without its type is one of the
+//! manifests read.
 //!
 //! So whoever may push to the repository can keep an image from being
 //! verified, by adding signatures to it. They cannot have one verified that
@@ -134,6 +145,9 @@ mod flow;
 mod listing;
 mod manifest;
 pub mod media;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod platform;
 #[cfg(feature = "problem")]
 mod problem;
@@ -151,19 +165,32 @@ pub use catalog::Catalog;
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
 pub use listing::{Listing, MOST_PASSED_OVER, PassedOver};
-pub use lunarlight_http::{Flow, MediaReading, Step, run};
-pub use lunarlight_version::{MOST_TAG_BYTES, Tag};
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
 pub use media::Form;
 pub use platform::{MOST_PLATFORM, Platform};
 pub use push::{Mount, MountOrUpload, Pushed, Put, Upload};
 pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference, repository_written};
-pub use referrers::Referrers;
+pub use referrers::{MOST_UNTYPED, Referrers};
 pub use registry::{
-    Answering, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, EntryReading, GHCR,
-    GHCR_BLOBS, Limits, MOST_BLOB, MOST_PAGE_BYTES, MOST_REFERRERS, MOST_REPOSITORIES, MOST_TAGS,
-    MOST_TOKEN, PAGE_TAGS, PageBy, Registry,
+    Answering, BLOB, Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, ECR_PUBLIC,
+    ECR_PUBLIC_BLOBS, EntryReading, GHCR, GHCR_BLOBS, Limits, MCR, MCR_BLOBS_BELOW, MOST_TOKEN,
+    PAGE_BYTES, PAGE_TAGS, PageBy, QUAY, QUAY_BLOBS, REFERRERS, REPOSITORIES, Registry, TAGS,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};
 pub use signatures::{MOST_SIGNATURES, MOST_SIGNATURES_BYTES, Signatures, Signed, SignedForm};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, MediaReading, Step};
+pub use lunarlight_version::Tag;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why an
+/// image's reference, manifest or registry was refused into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

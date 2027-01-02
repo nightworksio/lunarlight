@@ -6,18 +6,21 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import type { Limits } from './limits.ts';
 import type { Value } from './value.ts';
 import type { Variables } from './variables.ts';
-import { rewritten } from './write.ts';
+import { type Rewriting, rewriting } from './write.ts';
 
 /**
- * Which of the two kinds of playlist it is (RFC 8216 §4.1): a media playlist, of segments and the
- * tags that describe them, or a multivariant playlist, which RFC 8216 calls a master playlist, of
- * the variants and renditions a player chooses among. A playlist with neither kind's tags is an
- * empty one of these, as §4.1 of the second edition says.
+ * Which of the two kinds of playlist it is (RFC 8216 §4.1), or that no line says which: a media
+ * playlist, of segments and the tags that describe them; a multivariant playlist, which RFC 8216
+ * calls a master playlist, of the variants and renditions a player chooses among; or `either`, a
+ * playlist with no line only one kind may have, such as `#EXTM3U` alone or with `EXT-X-VERSION`
+ * and `EXT-X-DEFINE`. That one is an empty playlist of either kind, and naming one would tell a
+ * caller what no line says, so a caller that needs a kind decides. It may import variables, as a
+ * media playlist may.
  */
-export type PlaylistKind = 'media' | 'multivariant';
+export type PlaylistKind = 'media' | 'multivariant' | 'either';
 
-/** Both kinds of playlist, by the names the Rust crate gives them. */
-export const PLAYLIST_KINDS: readonly PlaylistKind[] = ['media', 'multivariant'];
+/** Every kind of playlist, by the names the Rust crate gives them. */
+export const PLAYLIST_KINDS: readonly PlaylistKind[] = ['media', 'multivariant', 'either'];
 
 /**
  * What an address is in its playlist: a line of a media playlist, a media segment; the line after
@@ -44,9 +47,18 @@ export const ROLES: readonly Role[] = ['segment', 'variant', 'attribute'];
  *   which makes a client ignore the whole tag (§6.3.1 of the second edition).
  * - `skipped_variant`: the line is the address of an `EXT-X-STREAM-INF` that was skipped, which a
  *   client ignores with it.
+ * - `indented`: the line opens with spaces and then `#`. RFC 8216 allows no space before a tag, and
+ *   an address opens with no `#`, so it is neither. A player that trims its lines reads it as a tag
+ *   or a comment, and may fetch an address in it that is not among {@link Playlist.addresses}.
  */
 export type Skip =
-    'blank' | 'comment' | 'tag_case' | 'unknown_tag' | 'required_attribute' | 'skipped_variant';
+    | 'blank'
+    | 'comment'
+    | 'tag_case'
+    | 'unknown_tag'
+    | 'required_attribute'
+    | 'skipped_variant'
+    | 'indented';
 
 /** Every reason a line is skipped, by the names the Rust crate gives them. */
 export const SKIPS: readonly Skip[] = [
@@ -56,6 +68,7 @@ export const SKIPS: readonly Skip[] = [
     'unknown_tag',
     'required_attribute',
     'skipped_variant',
+    'indented',
 ];
 
 /** One attribute of a tag: its name, and its value with its variables replaced. */
@@ -140,15 +153,21 @@ export class Address {
     readonly line: number;
     /**
      * Where it is written in the bytes of the text: a line's address without the spaces around it,
-     * an attribute's within its quotes. This is what {@link Playlist.rewrite} replaces.
+     * an attribute's within its quotes, or, of one `readEvery` finds with no quotes around it, all
+     * that is written. This is what {@link Playlist.rewrite} replaces.
      */
     readonly span: Range;
     /** What it is. */
     readonly role: Role;
-    /** The tag it is an attribute of, without the `#`. */
+    /** The tag it is an attribute of, or the whole value of, without the `#`. */
     readonly tag: string | undefined;
     /** The attribute it is the value of. */
     readonly attribute: string | undefined;
+    /**
+     * @internal Whether it is an attribute's value with no quotes of its own, which a new one is
+     * written in the place of with them.
+     */
+    readonly unquoted: boolean;
     readonly #reference: string;
     readonly #resolved: string | undefined;
 
@@ -157,14 +176,16 @@ export class Address {
         line: number,
         span: Range,
         role: Role,
-        named: readonly [tag: string, attribute: string] | undefined,
+        named: readonly [tag: string, attribute: string | undefined] | undefined,
         reference: string,
         resolved: string | undefined,
+        unquoted = false,
     ) {
         this.line = line;
         this.span = span;
         this.role = role;
         [this.tag, this.attribute] = named ?? [];
+        this.unquoted = unquoted;
         this.#reference = reference;
         this.#resolved = resolved;
     }
@@ -246,8 +267,7 @@ export class Playlist {
      * multivariant playlist, imports from these.
      */
     readonly variables: Variables;
-    readonly #bytes: Uint8Array;
-    readonly #limits: Limits;
+    readonly #rewritten: Rewriting;
 
     /** @internal */
     constructor(
@@ -270,8 +290,7 @@ export class Playlist {
         this.addresses = read.addresses;
         this.skipped = read.skipped;
         this.variables = read.variables;
-        this.#bytes = bytes;
-        this.#limits = limits;
+        this.#rewritten = rewriting(bytes, read.addresses, limits.mostBytes());
     }
 
     /** The text it was read from. */
@@ -294,7 +313,7 @@ export class Playlist {
      * each at the address it is about
      */
     rewrite(replace: (address: Address) => string | undefined): string {
-        return rewritten(this.#bytes, this.addresses, this.#limits.mostBytes(), replace);
+        return this.#rewritten(replace);
     }
 
     /** Its kind, its version, and how many tags, addresses, skipped lines and variables it has. */

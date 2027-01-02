@@ -6,10 +6,10 @@ use std::pin::Pin;
 use std::task::Poll;
 
 use js_sys::Uint8Array;
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Raced, first, poll_once};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Stream};
+use lunarlight_socket::{Dial, SocketError, Stream};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -46,7 +46,7 @@ struct Open {
 
 impl WorkersStream {
     /// The stream over `socket`, opened as `dial` says.
-    pub(crate) fn new(socket: Socket, dial: &Dial, within: i32) -> Result<Self, HttpError> {
+    pub(crate) fn new(socket: Socket, dial: &Dial, within: i32) -> Result<Self, SocketError> {
         let place = dial.place();
         let (reader, writer) = ends(&socket).map_err(|why| broken(&place, &why))?;
         Ok(Self(SendWrapper::new(Open {
@@ -76,16 +76,16 @@ fn ends(socket: &Socket) -> Result<(Reader, Writer), String> {
     }
 }
 
-fn broken(place: &SecretText, why: &str) -> HttpError {
-    HttpError::new(UnansweredKind::Broken, place, why)
+fn broken(place: &SecretText, why: &str) -> SocketError {
+    SocketError::new(UnansweredKind::Broken, place, why)
 }
 
 impl Open {
-    fn failed(&self, unanswered: UnansweredKind, why: &str) -> HttpError {
-        HttpError::new(unanswered, &self.place, why)
+    fn failed(&self, unanswered: UnansweredKind, why: &str) -> SocketError {
+        SocketError::new(unanswered, &self.place, why)
     }
 
-    fn usable(&self) -> Result<(), HttpError> {
+    fn usable(&self) -> Result<(), SocketError> {
         if self.closed {
             Err(self.failed(UnansweredKind::Broken, "it is closed"))
         } else {
@@ -112,7 +112,7 @@ impl Open {
         into.len()
     }
 
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         self.usable()?;
         if buffer.is_empty() {
             return Ok(0);
@@ -147,11 +147,11 @@ impl Open {
         }
     }
 
-    fn thrown(&self, thrown: &JsValue) -> HttpError {
+    fn thrown(&self, thrown: &JsValue) -> SocketError {
         self.failed(UnansweredKind::Broken, &said(thrown, "it broke off"))
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         self.usable()?;
         // The only place the secrets in `text` are written out: into a
         // buffer that is wiped when it is dropped, and from there into the
@@ -200,7 +200,7 @@ impl Open {
         }
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         self.usable()?;
         if self.secured {
             return Err(self.failed(UnansweredKind::Refused, "it is secured already"));
@@ -239,7 +239,7 @@ impl Open {
 
     /// The socket turned to TLS in place, its streams taken anew, and TLS
     /// begun within the time it may take.
-    async fn turned(&mut self) -> Result<(), HttpError> {
+    async fn turned(&mut self) -> Result<(), SocketError> {
         let secured = self.socket.start_tls().map_err(|thrown| {
             let why = said(&thrown, "TLS could not begin");
             self.failed(UnansweredKind::Broken, &why)
@@ -272,15 +272,18 @@ impl Open {
 }
 
 impl Stream for WorkersStream {
-    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send {
+    fn read(
+        &mut self,
+        buffer: &mut [u8],
+    ) -> impl Future<Output = Result<usize, SocketError>> + Send {
         SendWrapper::new(self.0.read(buffer))
     }
 
-    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send {
         SendWrapper::new(self.0.write(text))
     }
 
-    fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send {
+    fn start_tls(&mut self) -> impl Future<Output = Result<(), SocketError>> + Send {
         SendWrapper::new(self.0.start_tls())
     }
 

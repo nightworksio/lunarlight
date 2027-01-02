@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-in-a-here-string-of-a-command-ends-nothing",
+  "input": {
+    "text": "PASSWORD=$(cat <<<\"[REDACTED] tail\")"
+  },
+  "expect": {
+    "ok": {
+      "text": "PASSWORD=[REDACTED][REDACTED] [REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@
 // reads the answers is then tested without a build of the module. Its code is a second load of the
 // package, which no module is handed to, so it never answers through itself. Each request it is
 // handed is kept.
+import { type Holding, type Instant, dateOf, instantOf } from '@nightworksio/lunarlight-handoff';
 import { vi } from 'vitest';
 
 import { VERSION } from '../src/wasm.ts';
@@ -17,10 +18,15 @@ vi.resetModules();
 /** What the fake was asked, each request as it was handed over. */
 export interface Fake {
     readonly versions: () => string;
-    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<string>;
+    readonly tokenMint: (
+        request: string,
+        random: Uint8Array,
+        secrets: string[],
+    ) => Promise<Holding>;
     readonly tokenRead: (request: string, secrets: string[]) => Promise<string>;
-    readonly tokenRandom: (random: Uint8Array) => string;
-    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<string>;
+    readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly tokenHash: (request: string, secrets: string[]) => string;
+    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Promise<Holding>;
     readonly codeKept: (request: string, secrets: string[]) => Promise<string>;
     readonly codeHolds: (request: string, secrets: string[]) => Promise<string>;
     readonly totpCode: (request: string, secrets: string[]) => Promise<string>;
@@ -52,7 +58,7 @@ interface Totping {
     readonly secret: Place;
     readonly digits: number;
     readonly step?: number;
-    readonly now?: number;
+    readonly now?: Instant;
     readonly presented?: Place;
     readonly after?: number;
 }
@@ -90,8 +96,28 @@ async function answering(answer: () => Promise<unknown>): Promise<string> {
     }
 }
 
-/** The second `at` is, as the module writes it. */
-const second = (at: Date): number => at.getTime() / 1000;
+/**
+ * What `answer` gives, the credential at `field` handed beside its JSON as the module hands one,
+ * or the module's error for what the package's own code threw.
+ */
+async function holding(
+    answer: () => Promise<Record<string, unknown>>,
+    field: string,
+): Promise<Holding> {
+    try {
+        return held(await answer(), field);
+    } catch (error) {
+        throw failure(error);
+    }
+}
+
+/** `fields`, the credential at `field` beside the JSON, which names it by its place. */
+function held(fields: Record<string, unknown>, field: string): Holding {
+    return {
+        json: JSON.stringify({ ...fields, [field]: { secret: 0 } }),
+        secrets: [String(fields[field])],
+    };
+}
 
 /** `key`, where there is one; the module's refusal of the request where there is none. */
 function some<T>(key: T | undefined): T {
@@ -114,7 +140,7 @@ export function fake(version: string = VERSION): Fake {
         asked,
         versions: () => JSON.stringify({ token: version }),
         tokenMint: (request, random, secrets) =>
-            answering(async () => {
+            holding(async () => {
                 asked.push(JSON.parse(request));
                 const { signing, purpose, lasts, subject, issuer, audience, now } = JSON.parse(
                     request,
@@ -125,7 +151,7 @@ export function fake(version: string = VERSION): Fake {
                     subject?: string;
                     issuer?: string;
                     audience?: string;
-                    now: number;
+                    now: Instant;
                 };
                 const pem = signing.pem;
                 const key =
@@ -139,17 +165,17 @@ export function fake(version: string = VERSION): Fake {
                               PrivateKey.fromPem(new Secret(secrets[pem.secret] ?? '')),
                           );
                 const minted = await key.mint(
-                    new StoppedClock(new Date(now)),
+                    new StoppedClock(dateOf(now)),
                     { purpose, lasts, subject, issuer, audience },
                     from(random),
                 );
                 return {
                     token: minted.token.expose(),
                     hash: minted.hash.toString(),
-                    issued: second(minted.issued),
-                    expires: second(minted.expires),
+                    issued: instantOf(minted.issued),
+                    expires: instantOf(minted.expires),
                 };
-            }),
+            }, 'token'),
         tokenRead: (request, secrets) =>
             answering(async () => {
                 asked.push(JSON.parse(request));
@@ -161,7 +187,7 @@ export function fake(version: string = VERSION): Fake {
                     leeway: number;
                     issuer?: string;
                     audience?: string;
-                    now: number;
+                    now: Instant;
                     token: Place;
                 };
                 let held = own.Keys.none();
@@ -174,31 +200,41 @@ export function fake(version: string = VERSION): Fake {
                             : held.hmac(id, shared);
                 }
                 const claims = await held.read(
-                    new StoppedClock(new Date(now)),
+                    new StoppedClock(dateOf(now)),
                     secrets[token.secret] ?? '',
                     { purpose, leeway, issuer, audience },
                 );
                 return {
                     key_id: claims.keyId,
                     purpose: claims.purpose,
-                    issued: second(claims.issued),
-                    expires: second(claims.expires),
+                    issued: instantOf(claims.issued),
+                    expires: instantOf(claims.expires),
                     subject: claims.subject ?? null,
                     issuer: claims.issuer ?? null,
                     hash: claims.hash().toString(),
-                    until: second(claims.spend.until),
+                    until: instantOf(claims.spend.until),
                 };
             }),
         tokenRandom: (random) => {
             try {
                 const token = own.Token.random(from(random));
-                return JSON.stringify({ token: token.expose(), hash: token.hash().toString() });
+                return held({ token: token.expose(), hash: token.hash().toString() }, 'token');
             } catch (error) {
                 throw failure(error);
             }
         },
+        tokenHash: (request, secrets) => {
+            const hashing = JSON.parse(request) as { token: Place; written?: string };
+            asked.push(hashing);
+            const token = secrets[hashing.token.secret] ?? '';
+            return JSON.stringify(
+                hashing.written === undefined
+                    ? own.Hash.of(token).toString()
+                    : own.Hash.read(hashing.written).holds(token),
+            );
+        },
         codeMint: (request, random, secrets) =>
-            answering(async () => {
+            holding(async () => {
                 const coding = JSON.parse(request) as Coding;
                 asked.push(coding);
                 const minted = await codes(coding, secrets).mint(
@@ -207,7 +243,7 @@ export function fake(version: string = VERSION): Fake {
                     from(random),
                 );
                 return { code: minted.code.expose(), kept: minted.kept.toString() };
-            }),
+            }, 'code'),
         codeKept: (request, secrets) =>
             answering(async () => {
                 const coding = JSON.parse(request) as Coding;
@@ -231,8 +267,8 @@ export function fake(version: string = VERSION): Fake {
                     secrets[coding.presented?.secret ?? 0] ?? '',
                 );
             }),
-        totpCode: (request, secrets) =>
-            answering(async () => {
+        totpCode: async (request, secrets) => {
+            try {
                 const totping = JSON.parse(request) as Totping;
                 asked.push(totping);
                 // A step left out is no request; any other that is no step the package refuses as
@@ -243,13 +279,16 @@ export function fake(version: string = VERSION): Fake {
                     });
                 }
                 return (await totp(totping, secrets).code(totping.step)).expose();
-            }),
+            } catch (error) {
+                throw failure(error);
+            }
+        },
         totpCheck: (request, secrets) =>
             answering(async () => {
                 const totping = JSON.parse(request) as Totping;
                 asked.push(totping);
                 const held = await totp(totping, secrets).check(
-                    new StoppedClock(new Date(totping.now ?? 0)),
+                    new StoppedClock(dateOf(totping.now ?? { milliseconds: 0 })),
                     secrets[totping.presented?.secret ?? 0] ?? '',
                     totping.after,
                 );

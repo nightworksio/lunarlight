@@ -20,7 +20,7 @@ use crate::single::{Acting, Get};
 /// The most variables a page of GitHub's lists, whatever a page asks for:
 /// GitHub lists no more, and a page that asks for more is read as a full
 /// page cut short.
-pub const GITHUB_VARIABLES_PAGE: usize = 30;
+pub const MOST_GITHUB_VARIABLES_PAGE: usize = 30;
 
 /// How GitLab keeps a variable: whether it masks its value in a job's log,
 /// whether it reads it as it is rather than expanding the `$` in it, and
@@ -317,7 +317,7 @@ impl Repository {
 
     /// The flow that lists its variables, with how many there are where
     /// the forge says, as GitHub and GitLab do. GitHub lists at most
-    /// [`GITHUB_VARIABLES_PAGE`] of them on a page, whatever a page asks
+    /// [`MOST_GITHUB_VARIABLES_PAGE`] of them on a page, whatever a page asks
     /// for, so its pages ask for no more.
     #[must_use]
     pub fn variables(&self) -> List<Variable> {
@@ -327,7 +327,7 @@ impl Repository {
                 .api()
                 .read_within()
                 .page_on(forge)
-                .min(GITHUB_VARIABLES_PAGE),
+                .min(MOST_GITHUB_VARIABLES_PAGE),
             Forge::GitLab | Forge::Forgejo => self.api().read_within().page_on(forge),
         };
         let tail = format!("{}?{}={size}", self.variables_at(), sized(forge));

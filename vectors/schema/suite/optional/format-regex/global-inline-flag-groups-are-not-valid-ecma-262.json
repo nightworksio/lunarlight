@@ -1,0 +1,25 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex/global-inline-flag-groups-are-not-valid-ecma-262",
+  "input": {
+    "description": "global inline flag groups are not valid ECMA 262",
+    "schema": "{\"format\": \"regex\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "a single global inline flag (?i)",
+        "data": "\"(?i)abc\""
+      },
+      {
+        "description": "multiple global inline flags (?ims)",
+        "data": "\"(?ims)abc\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false
+    ]
+  }
+}

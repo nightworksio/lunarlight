@@ -3,7 +3,7 @@
 // holds, told by an entity tag or by when it last changed, and what a request's conditions make of
 // it.
 
-import { LATEST_TIMESTAMP, lower, trimmed } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, lower, trimmed } from '@nightworksio/lunarlight-shared';
 import { base64url } from '@nightworksio/lunarlight-encoding';
 
 import { httpDate, writeHttpDate } from './date.ts';

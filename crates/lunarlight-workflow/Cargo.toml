@@ -8,10 +8,12 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["workflow", "durable", "steps", "saga", "resume"]
+categories = ["asynchronous", "database"]
 
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`, a step's
-# `Failure` among them. Off by default, so that taking this crate never
+# `WorkError` among them. Off by default, so that taking this crate never
 # brings in the error model.
 problem = ["dep:lunarlight-problem", "lunarlight-pace/problem", "lunarlight-store/problem"]
 
@@ -20,6 +22,9 @@ problem = ["dep:lunarlight-problem", "lunarlight-pace/problem", "lunarlight-stor
 lunarlight-backoff.workspace = true
 # The time a lease is judged by, and an instance is due at.
 lunarlight-clock.workspace = true
+# The check a workflow's name, an instance's id and a step's name are held
+# to, with why one is refused.
+lunarlight-named.workspace = true
 # The boxed future of a try's work and of a run, which every port's twin
 # answers.
 lunarlight-port.workspace = true
@@ -34,7 +39,7 @@ lunarlight-rand.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # A reason kept with every credential in it withheld.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
 # How an input and a step's value are written and read back, the store
 # the engine keeps its instances in, and the lease that has one runner run
 # an instance at a time.
@@ -47,3 +52,6 @@ lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

@@ -1,0 +1,18 @@
+{
+  "component": "codegen",
+  "case": "names/a-document-of-no-named-type",
+  "input": {
+    "language": "php",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "names": []
+    }
+  }
+}

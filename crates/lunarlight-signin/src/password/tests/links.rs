@@ -1,8 +1,10 @@
 //! A password reset, and an address verified, by a link.
 
+use lunarlight_testkit::KvCall;
+
 use super::*;
 use crate::contacts::{AccountContacts, Contacts};
-use crate::testing::{Counting, NOW, carrying};
+use crate::testing::{Meddled, NOW, carrying, counted_kv, kinds};
 
 /// A reset asked for by `address`, and the token of the link it was sent,
 /// where it was sent one.
@@ -13,14 +15,14 @@ pub(super) fn forgotten(
     address: &str,
 ) -> Option<String> {
     let sender = Recorded::new();
-    run(passwords.forgot(&ports(book, held), &sender, address)).unwrap();
+    run(passwords.forgot(&ports(book, held), &sender, address, None)).unwrap();
     let sent = sender.last()?;
     assert_eq!(sent.kind(), "reset");
     Some(sent.token().unwrap().expose().to_owned())
 }
 
 /// What setting the password a reset's `token` opens to `new` answers.
-fn reset(book: &Book, held: &Ports, token: &str, new: &str) -> Result<(), SignInRefusal> {
+fn reset(book: &Book, held: &Ports, token: &str, new: &str) -> Result<(), SignInError> {
     let sessions = Sessions::new();
     run(passwords().reset(
         &ports(book, held),
@@ -38,7 +40,7 @@ fn reset_over<K: Kv + Current>(
     held: &Ports,
     kv: &K,
     token: &str,
-) -> Result<(), SignInRefusal> {
+) -> Result<(), SignInError> {
     let ports = PasswordPorts {
         accounts: book,
         kv,
@@ -61,7 +63,7 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
     registered(&book, &held, ADA, GOOD);
     let sender = Recorded::new();
     assert_eq!(
-        run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+        run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ", None)),
         Ok(())
     );
     let sent = sender.sent();
@@ -76,12 +78,12 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
     assert_eq!(
         signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap_err(),
-        SignInRefusal::Credentials
+        SignInError::Credentials
     );
     // The link opened it once.
     assert_eq!(
         reset(&book, &held, token.expose(), "yet another one"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     // It verified nothing, and the reset itself began no session: the two
     // sign-ins above began the one that is kept.
@@ -93,17 +95,17 @@ fn a_reset_s_link_sets_one_password_and_signs_nobody_in() {
 /// ports it is handed, over a store that held nothing.
 fn store_calls(
     book: &Book,
-    work: impl FnOnce(&PasswordPorts<'_, Book, Counting<'_>, FakeRandom, FakeClock>),
-) -> Vec<(&'static str, String)> {
+    work: impl FnOnce(&PasswordPorts<'_, Book, Meddled<'_>, FakeRandom, StoppedClock>),
+) -> Vec<(KvCall, String)> {
     let held = Ports::seeded(1);
-    let counted = Counting::over(&held.kv);
+    let counted = counted_kv(&held.kv);
     work(&PasswordPorts {
         accounts: book,
         kv: &counted,
         random: &held.random,
         clock: &held.clock,
     });
-    counted.calls()
+    kinds(&counted)
 }
 
 #[test]
@@ -113,7 +115,7 @@ fn a_reset_asks_the_store_the_same_whether_its_address_has_an_account_or_not() {
     let asked = |address: &str| {
         let sender = Recorded::new();
         let calls = store_calls(&book, |ports| {
-            let answer = run(passwords().forgot(ports, &sender, address));
+            let answer = run(passwords().forgot(ports, &sender, address, None));
             assert_eq!(answer, Ok(()), "{address}");
         });
         (calls, sender.sent().len())
@@ -121,7 +123,7 @@ fn a_reset_asks_the_store_the_same_whether_its_address_has_an_account_or_not() {
     let (known, unknown) = (asked(ADA), asked("bo@example.test"));
     assert_eq!(known.0, unknown.0);
     // The token's record is the last of it, for either.
-    let last = ("set_if", "password-reset".to_owned());
+    let last = (KvCall::SetIf, "password-reset".to_owned());
     assert_eq!(unknown.0.last(), Some(&last));
     assert_eq!((known.1, unknown.1), (1, 0));
 }
@@ -133,14 +135,14 @@ fn an_account_asked_for_asks_the_store_the_same_whether_its_address_has_one_or_n
     let asked = |address: &str| {
         let sender = Recorded::new();
         let calls = store_calls(&book, |ports| {
-            let answer = run(passwords().register(ports, &sender, address, &secret(GOOD)));
+            let answer = run(passwords().register(ports, &sender, address, &secret(GOOD), None));
             assert_eq!(answer, Ok(()), "{address}");
         });
         (calls, sender.last().unwrap().kind())
     };
     let (known, unknown) = (asked(ADA), asked("bo@example.test"));
     assert_eq!(known.0, unknown.0);
-    let last = ("set_if", "address-verify".to_owned());
+    let last = (KvCall::SetIf, "address-verify".to_owned());
     assert_eq!(known.0.last(), Some(&last));
     assert_eq!((known.1, unknown.1), ("taken", "verify"));
 }
@@ -156,7 +158,7 @@ fn a_verification_asks_the_store_nothing_for_an_account_verified_or_none() {
             let answer = run(passwords().verification(ports, &sender, subject));
             assert_eq!(answer, Ok(()), "{subject}");
         });
-        assert_eq!(calls, Vec::<(&str, String)>::new(), "{subject}");
+        assert_eq!(calls, Vec::<(KvCall, String)>::new(), "{subject}");
     }
     assert_eq!(sender.sent(), Vec::<Notice>::new());
 }
@@ -169,21 +171,21 @@ fn an_address_with_no_account_answers_the_same_where_no_token_is_drawn_or_kept()
         random: FakeRandom::of(Vec::new()),
         ..Ports::seeded(1)
     };
-    let failing = Failing::after(&held.kv, "password-reset", 0);
+    let failing = failing_kv(&held.kv, "password-reset", 0);
     let down = PasswordPorts {
         accounts: &book,
         kv: &failing,
         random: &held.random,
         clock: &held.clock,
     };
-    let unavailable = SignInRefusal::Store {
+    let unavailable = SignInError::Store {
         failed: FailedKind::Unavailable,
     };
     let sender = Recorded::new();
     for address in [ADA, "bo@example.test"] {
-        let undrawn = run(passwords().forgot(&ports(&book, &dry), &sender, address));
-        assert_eq!(undrawn, Err(SignInRefusal::Unrandom), "{address}");
-        let unkept = run(passwords().forgot(&down, &sender, address));
+        let undrawn = run(passwords().forgot(&ports(&book, &dry), &sender, address, None));
+        assert_eq!(undrawn, Err(SignInError::Unrandom), "{address}");
+        let unkept = run(passwords().forgot(&down, &sender, address, None));
         assert_eq!(unkept, Err(unavailable.clone()), "{address}");
     }
     assert_eq!(sender.sent(), Vec::<Notice>::new());
@@ -200,7 +202,7 @@ fn what_is_kept_for_nobody_opens_nothing() {
         None
     );
     let sender = Recorded::new();
-    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD))).unwrap();
+    run(passwords().register(&ports(&book, &held), &sender, ADA, &secret(GOOD), None)).unwrap();
     let kept = |kind: &str| -> Vec<String> {
         let pairs = run(held.kv.list(&["auth".to_owned(), kind.to_owned()])).unwrap();
         let written = pairs.into_iter().map(|pair| String::from_utf8(pair.value));
@@ -215,9 +217,9 @@ fn what_is_kept_for_nobody_opens_nothing() {
     planted(&held, "password-reset", "guessed", resets.as_bytes());
     planted(&held, "address-verify", "guessed", verifies.as_bytes());
     let opened = reset(&nameless, &held, "guessed", "a new password");
-    assert_eq!(opened, Err(SignInRefusal::NoToken));
+    assert_eq!(opened, Err(SignInError::NoToken));
     let proven = run(passwords().verify(&ports(&nameless, &held), "guessed", &secret(GOOD)));
-    assert_eq!(proven, Err(SignInRefusal::NoToken));
+    assert_eq!(proven, Err(SignInError::NoToken));
 }
 
 #[test]
@@ -259,11 +261,11 @@ fn a_reset_s_link_lasts_an_hour_unless_the_application_says() {
     held.later(3600);
     assert_eq!(
         reset(&book, &held, &token, "yet another one"),
-        Err(SignInRefusal::TokenExpired)
+        Err(SignInError::TokenExpired)
     );
     assert_eq!(
         reset(&book, &held, &token, "yet another one"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert_eq!(
         keys(&held, &["auth", "password-reset"]),
@@ -273,7 +275,7 @@ fn a_reset_s_link_lasts_an_hour_unless_the_application_says() {
     let brief = passwords().reset_lasts(Duration::from_mins(1));
     let sender = Recorded::new();
     held.later(600);
-    run(brief.forgot(&ports(&book, &held), &sender, ADA)).unwrap();
+    run(brief.forgot(&ports(&book, &held), &sender, ADA, None)).unwrap();
     let sent = sender.last().unwrap();
     let Notice::Reset { token, lasts, .. } = &sent else {
         panic!("{sent:?}");
@@ -282,7 +284,7 @@ fn a_reset_s_link_lasts_an_hour_unless_the_application_says() {
     held.later(60);
     assert_eq!(
         reset(&book, &held, token.expose(), "yet another one"),
-        Err(SignInRefusal::TokenExpired)
+        Err(SignInError::TokenExpired)
     );
 }
 
@@ -293,11 +295,11 @@ fn a_link_made_for_one_thing_opens_no_other() {
     let resets = forgotten(&passwords(), &book, &held, ADA).unwrap();
     assert_eq!(
         reset(&book, &held, &verifies, "a new password"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &resets, &secret(GOOD))),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert!(!book.account("u0").is_verified());
     // Each is still kept for what it was made for.
@@ -318,7 +320,7 @@ fn a_reset_asked_for_before_the_password_changed_opens_nothing() {
     assert_eq!(reset(&book, &held, &second, "a new password"), Ok(()));
     assert_eq!(
         reset(&book, &held, &first, "an attacker's own"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     // A password changed by who knows it ends the links asked for before.
     held.later(600);
@@ -336,7 +338,7 @@ fn a_reset_asked_for_before_the_password_changed_opens_nothing() {
     .unwrap();
     assert_eq!(
         reset(&book, &held, &third, "an attacker's own"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "changed by hand").is_ok());
 }
@@ -352,7 +354,7 @@ fn a_reset_sent_to_an_address_the_account_left_opens_nothing() {
         "ada@elsewhere.test".clone_into(&mut account.address);
     });
     let refused = reset(&book, &held, &left, "an attacker's own");
-    assert_eq!(refused, Err(SignInRefusal::NoToken));
+    assert_eq!(refused, Err(SignInError::NoToken));
     let elsewhere = "ada@elsewhere.test";
     assert!(signed_in(&passwords(), &book, &held, elsewhere, GOOD).is_ok());
     let sent = forgotten(&passwords(), &book, &held, elsewhere).unwrap();
@@ -384,11 +386,11 @@ fn a_new_password_that_is_none_leaves_the_link_as_it_was() {
     let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
     assert_eq!(
         reset(&book, &held, &token, "short"),
-        Err(SignInRefusal::PasswordShort)
+        Err(SignInError::PasswordShort)
     );
     assert_eq!(
         reset(&book, &held, &token, &"p".repeat(1025)),
-        Err(SignInRefusal::PasswordLong)
+        Err(SignInError::PasswordLong)
     );
     assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
 }
@@ -401,13 +403,13 @@ fn a_link_is_not_spent_on_accounts_that_do_not_answer() {
     book.unread.store(true, SeqCst);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unread.store(false, SeqCst);
     book.unwritten.store(true, SeqCst);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unwritten.store(false, SeqCst);
     // Neither set a password, and the link is kept as it was.
@@ -418,7 +420,7 @@ fn a_link_is_not_spent_on_accounts_that_do_not_answer() {
     // It set one password, and sets no other.
     assert_eq!(
         reset(&book, &held, &token, "yet another one"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert_eq!(
         keys(&held, &["auth", "password-reset"]),
@@ -435,13 +437,13 @@ fn a_link_put_back_ends_when_it_would_have() {
     book.unread.store(true, SeqCst);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unread.store(false, SeqCst);
     held.later(1);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::TokenExpired)
+        Err(SignInError::TokenExpired)
     );
 }
 
@@ -453,7 +455,7 @@ fn a_link_whose_account_is_gone_is_spent() {
     book.remove("u0");
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert_eq!(
         keys(&held, &["auth", "password-reset"]),
@@ -470,12 +472,12 @@ fn a_link_that_could_not_be_put_back_is_spent_and_the_outage_is_what_is_answered
     let losing = Losing(&held.kv);
     assert_eq!(
         reset_over(&book, &held, &losing, &token),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unread.store(false, SeqCst);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
 }
 
@@ -492,7 +494,7 @@ fn a_reset_ends_every_session_of_the_account() {
     for ended in [&laptop, &phone] {
         assert_eq!(
             loaded(&held, &carrying(ended.cookie())),
-            Err(SignInRefusal::NoSession)
+            Err(SignInError::NoSession)
         );
     }
     let found = loaded(&held, &carrying(other.cookie())).unwrap();
@@ -518,11 +520,11 @@ fn a_reset_that_set_no_password_ended_the_sessions_all_the_same() {
     book.unwritten.store(true, SeqCst);
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     assert_eq!(
         loaded(&held, &carrying(begun.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     // Ended before the password was to be kept, and after: whether it was is
     // not known.
@@ -553,30 +555,30 @@ fn a_reset_whose_answer_was_lost_leaves_no_session_of_the_old_password() {
         &token,
         &secret("a new password"),
     ));
-    assert_eq!(set, Err(SignInRefusal::Accounts));
+    assert_eq!(set, Err(SignInError::Accounts));
     book.unanswered.store(false, SeqCst);
     assert_eq!(
         loaded(&held, &begun.lock().unwrap()),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
 }
 
 #[test]
 fn a_reset_whose_sessions_could_not_be_ended_says_so() {
-    let unavailable = Err(SignInRefusal::Store {
+    let unavailable = Err(SignInError::Store {
         failed: FailedKind::Unavailable,
     });
     let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);
     // Before the password is kept: none is set, and the link goes back.
     let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
-    let before = Failing::after(&held.kv, "session-epoch", 0);
+    let before = failing_kv(&held.kv, "session-epoch", 0);
     assert_eq!(reset_over(&book, &held, &before, &token), unavailable);
     assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
     assert_eq!(keys(&held, &["auth", "password-reset"]).len(), 1);
     // Once it is kept: the password is the new one, and the link is spent.
-    let after = Failing::after(&held.kv, "session-epoch", 1);
+    let after = failing_kv(&held.kv, "session-epoch", 1);
     assert_eq!(reset_over(&book, &held, &after, &token), unavailable);
     assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
     assert_eq!(
@@ -587,14 +589,14 @@ fn a_reset_whose_sessions_could_not_be_ended_says_so() {
 
 #[test]
 fn a_link_the_store_could_not_keep_is_not_sent() {
-    let unavailable = Err(SignInRefusal::Store {
+    let unavailable = Err(SignInError::Store {
         failed: FailedKind::Unavailable,
     });
     let (book, held) = fresh();
     let verifies = registered(&book, &held, ADA, GOOD);
     let sender = Recorded::new();
     for kind in ["password-reset", "address-verify"] {
-        let failing = Failing::after(&held.kv, kind, 0);
+        let failing = failing_kv(&held.kv, kind, 0);
         let ports = PasswordPorts {
             accounts: &book,
             kv: &failing,
@@ -602,7 +604,7 @@ fn a_link_the_store_could_not_keep_is_not_sent() {
             clock: &held.clock,
         };
         let asked = match kind {
-            "password-reset" => run(passwords().forgot(&ports, &sender, ADA)),
+            "password-reset" => run(passwords().forgot(&ports, &sender, ADA, None)),
             _ => run(passwords().verification(&ports, &sender, "u0")),
         };
         assert_eq!(asked, unavailable, "{kind}");
@@ -647,7 +649,7 @@ fn a_record_that_is_no_link_s_opens_nothing() {
         planted(&held, "password-reset", "planted", &record);
         assert_eq!(
             reset(&book, &held, "planted", "a new password"),
-            Err(SignInRefusal::NoToken),
+            Err(SignInError::NoToken),
             "{}",
             String::from_utf8_lossy(&record)
         );
@@ -666,14 +668,14 @@ fn a_store_that_does_not_answer_opens_nothing() {
     held.kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(
         reset(&book, &held, &token, "a new password"),
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: FailedKind::Unavailable
         })
     );
     held.kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: FailedKind::Unavailable
         })
     );
@@ -702,7 +704,7 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     );
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     // At the day it opens nothing.
     let (book, held) = fresh();
@@ -710,7 +712,7 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     held.later(86_400);
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::TokenExpired)
+        Err(SignInError::TokenExpired)
     );
     assert!(!book.account("u0").is_verified());
     // The application names another time.
@@ -725,7 +727,7 @@ fn a_verification_s_link_lasts_a_day_and_is_taken_once() {
     held.later(60);
     assert_eq!(
         run(brief.verify(&ports(&book, &held), token.expose(), &secret(GOOD))),
-        Err(SignInRefusal::TokenExpired)
+        Err(SignInError::TokenExpired)
     );
 }
 
@@ -767,7 +769,7 @@ fn a_verification_of_an_address_the_account_left_opens_nothing() {
     });
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
     assert!(!book.account("u0").is_verified());
     // Nor does one whose account is gone, does not answer or cannot be
@@ -777,13 +779,13 @@ fn a_verification_of_an_address_the_account_left_opens_nothing() {
     book.unread.store(true, SeqCst);
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unread.store(false, SeqCst);
     book.unwritten.store(true, SeqCst);
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::Accounts)
+        Err(SignInError::Accounts)
     );
     book.unwritten.store(false, SeqCst);
     // No outage spent it, and an account that is gone does.
@@ -791,7 +793,7 @@ fn a_verification_of_an_address_the_account_left_opens_nothing() {
     book.remove("u0");
     assert_eq!(
         run(passwords().verify(&ports(&book, &held), &token, &secret(GOOD))),
-        Err(SignInRefusal::NoToken)
+        Err(SignInError::NoToken)
     );
 }
 
@@ -806,18 +808,18 @@ fn a_stranger_s_password_is_not_on_an_account_the_address_s_holder_verified() {
         run(passwords().verify(&ports(&book, &held), &link, &password))
     };
     for guess in ["", GOOD, "not the stranger's"] {
-        assert_eq!(verify(guess), Err(SignInRefusal::Credentials), "{guess}");
+        assert_eq!(verify(guess), Err(SignInError::Credentials), "{guess}");
     }
     assert!(!book.account("u0").is_verified());
     let strict = passwords().verified_only();
     let stranger = signed_in(&strict, &book, &held, ADA, "the stranger's own");
-    assert_eq!(stranger.unwrap_err(), SignInRefusal::Unverified);
+    assert_eq!(stranger.unwrap_err(), SignInError::Unverified);
     // She sets a password of hers, and the link she has verifies her address.
     let reset_link = forgotten(&passwords(), &book, &held, ADA).unwrap();
     assert_eq!(reset(&book, &held, &reset_link, GOOD), Ok(()));
     assert_eq!(verify(GOOD), Ok("u0".to_owned()));
     assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
-    assert_eq!(verify(GOOD), Err(SignInRefusal::NoToken));
+    assert_eq!(verify(GOOD), Err(SignInError::NoToken));
 }
 
 #[test]
@@ -829,10 +831,10 @@ fn a_link_that_verifies_lets_nobody_guess_at_the_password() {
         run(passwords().verify(&ports(&book, &held), &link, &password))
     };
     for _ in 0..5 {
-        assert_eq!(verify("a wrong one"), Err(SignInRefusal::Credentials));
+        assert_eq!(verify("a wrong one"), Err(SignInError::Credentials));
     }
     let wait = Some(Duration::from_mins(1));
-    assert_eq!(verify(GOOD), Err(SignInRefusal::Throttled { wait }));
+    assert_eq!(verify(GOOD), Err(SignInError::Throttled { wait }));
     held.later(60);
     assert_eq!(verify(GOOD), Ok("u0".to_owned()));
 }
@@ -850,7 +852,7 @@ fn a_record_that_is_no_verification_s_opens_nothing() {
         planted(&held, "address-verify", "planted", record);
         assert_eq!(
             run(passwords().verify(&ports(&book, &held), "planted", &secret(GOOD))),
-            Err(SignInRefusal::NoToken)
+            Err(SignInError::NoToken)
         );
     }
     assert!(!book.account("u0").is_verified());
@@ -881,7 +883,7 @@ fn a_person_is_told_that_their_password_was_changed_or_reset() {
     let (session, wrong) = (started.session(), secret("a wrong one"));
     let passwords = passwords();
     let refused = run(passwords.change(&ports, &told, &sessions, session, &wrong, &new));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(refused.unwrap_err(), SignInError::Credentials);
     assert_eq!(told.sent().len(), 1, "nothing was changed");
     let next = secret("another password");
     run(passwords.change(&ports, &told, &sessions, session, &new, &next)).unwrap();
@@ -896,7 +898,7 @@ fn a_person_with_an_account_is_reached_at_the_address_it_signs_in_by() {
     assert_eq!(run(contacts.contact("u0")), Ok(Some(ADA.into())));
     assert_eq!(run(contacts.contact("u1")), Ok(None));
     book.unread.store(true, SeqCst);
-    assert_eq!(run(contacts.contact("u0")), Err(Unkept));
+    assert_eq!(run(contacts.contact("u0")), Err(AccountsError));
 }
 
 /// The language of the notice `asked` puts in an outbox for a request whose
@@ -914,9 +916,9 @@ fn a_notice_is_in_the_language_an_account_keeps_and_else_in_the_request_s() {
     let (book, held) = fresh();
     let ports = || ports(&book, &held);
     let register = |outbox: &Outbox| {
-        run(passwords().register(&ports(), outbox, ADA, &secret(GOOD))).unwrap();
+        run(passwords().register(&ports(), outbox, ADA, &secret(GOOD), None)).unwrap();
     };
-    let forgot = |outbox: &Outbox| run(passwords().forgot(&ports(), outbox, ADA)).unwrap();
+    let forgot = |outbox: &Outbox| run(passwords().forgot(&ports(), outbox, ADA, None)).unwrap();
     let again = |outbox: &Outbox| run(passwords().verification(&ports(), outbox, "u0")).unwrap();
     // The account has none as it is made, nor until the application keeps one.
     assert_eq!(told_in(register).as_deref(), Some("fr"));
@@ -937,7 +939,7 @@ fn whoever_has_an_address_is_told_in_their_own_language_that_somebody_asked_for_
     let book = Book::holding(Account::new("u0", ADA).reads(dutch));
     let held = fresh().1;
     let told = told_in(|outbox| {
-        run(passwords().register(&ports(&book, &held), outbox, ADA, &secret(GOOD))).unwrap();
+        run(passwords().register(&ports(&book, &held), outbox, ADA, &secret(GOOD), None)).unwrap();
     });
     assert_eq!(told.as_deref(), Some("nl"));
 }

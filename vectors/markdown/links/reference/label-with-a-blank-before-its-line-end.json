@@ -1,0 +1,39 @@
+{
+  "component": "markdown",
+  "case": "links/reference/label-with-a-blank-before-its-line-end",
+  "input": {
+    "text": "[x][a \nb]\n\n[a b]: u\n"
+  },
+  "expect": {
+    "ok": {
+      "links": [
+        {
+          "kind": "full",
+          "image": false,
+          "destination": "u",
+          "title": null,
+          "label": "ab",
+          "span": [
+            0,
+            9
+          ],
+          "text": [
+            1,
+            2
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "label": "ab",
+          "destination": "u",
+          "title": null,
+          "span": [
+            11,
+            19
+          ]
+        }
+      ]
+    }
+  }
+}

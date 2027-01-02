@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-that-holds-a-marker-cut-in-a-line",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "pa[REDACTED]ss"
+        }
+      ]
+    },
+    "pieces": [
+      "a pa[RED",
+      "ACTED]s",
+      "s b\nc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED] b\nc",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

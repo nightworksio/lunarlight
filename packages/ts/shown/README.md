@@ -30,8 +30,9 @@ name backwards, so that it reads as another than it is.
 - `shown` writes one value, such as a name or a path, with every control
   character, line breaks included, and every character that shows as nothing
   (bidirectional controls, zero-width and tag characters, the line and
-  paragraph separators) as its escape, as Rust's `char::escape_default`
-  writes it.
+  paragraph separators, variation selectors but `U+FE0F` and fillers) as its
+  escape, as Rust's `char::escape_default` writes it, and a backslash as two,
+  so that no text reads as an escape.
 - `shownLines` keeps the text's own line breaks, writing each as `\n`, and
   escapes everything else in each line as `shown` does.
 - `shownBytes` writes bytes that should be text and need not be, as a file's
@@ -40,14 +41,24 @@ name backwards, so that it reads as another than it is.
   and `wrapped` breaks text of several lines into lines of a width, at a space
   where it can. Both escape first and count what the terminal is sent, and
   break no grapheme cluster or escape but one wider than a line. `columns` is
-  how many columns a text takes, for a table lined up.
+  how many columns a text takes, for a table lined up. With `{ middle: true }`
+  `shownWithin` keeps the start and the end, with `{ mark: '...' }` it marks the
+  cut so, and with `{ whole: true }` `wrapped` leaves a word wider than a line
+  whole. The columns and the
+  clusters are `@nightworksio/lunarlight-unicode`'s, by the Rust crate's
+  tables, never the runtime's `Intl.Segmenter`.
 - `isFormat` says whether a character is one of the format characters of
-  Unicode, and `isInvisible` whether it is one of them or one of the two
-  separators that end a line without being a line feed. A component that
+  Unicode, and `isInvisible` whether it is one of them, one of the two
+  separators that end a line without being a line feed, or a blank that is
+  no format character, such as a variation selector or a Hangul filler. A component that
   drops these characters rather than escaping them, as a CI's log does, asks
   the same list, so that what one shows as an escape no other lets through.
+- `isDefaultIgnorable` says whether Unicode lets a reader pass over a
+  character (`Default_Ignorable_Code_Point`), for a caller that refuses one
+  in a name. Nothing here escapes by it: a variation selector is among them,
+  and is ordinary in an emoji.
 
 Nothing here prints: each returns the text, and the caller writes it where it
 is read. A message that refuses something and quotes it, such as a name there
-is not, quotes it with `debugQuoted` of `@nightworksio/lunarlight-bytes`
+is not, quotes it with `debugQuoted` of `@nightworksio/lunarlight-shared`
 instead: Rust's `{:?}`, quoted, by other rules. It depends on no other package.

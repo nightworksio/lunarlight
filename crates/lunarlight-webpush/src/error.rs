@@ -16,6 +16,9 @@ pub enum Kind {
     /// fragment, of at most [`MOST_ENDPOINT_BYTES`] printable ASCII
     /// characters.
     Endpoint,
+    /// The endpoint is at none of the push services browsers subscribe
+    /// through, which [`PUSH_SERVICES`](crate::PUSH_SERVICES) lists.
+    Service,
     /// The subscription's JSON is longer than [`MOST_SUBSCRIPTION_BYTES`],
     /// is not an object, or lacks its `endpoint` or one of its `keys` as
     /// text.
@@ -50,6 +53,7 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Endpoint => "endpoint",
+            Self::Service => "service",
             Self::Subscription => "subscription",
             Self::Keys => "keys",
             Self::Topic => "topic",
@@ -66,6 +70,7 @@ impl Kind {
     fn message(self) -> Message<'static> {
         match self {
             Self::Endpoint => messages::kind_endpoint(MOST_ENDPOINT_BYTES),
+            Self::Service => messages::kind_service(),
             Self::Subscription => messages::kind_subscription(MOST_SUBSCRIPTION_BYTES),
             Self::Keys => messages::kind_keys(),
             Self::Topic => messages::kind_topic(MOST_TOPIC_CHARS),
@@ -149,8 +154,8 @@ impl Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match (&self.key, &self.crypto) {
-            (Some(key), _) => messages::because(&self.kind, key),
-            (None, Some(crypto)) => messages::because(&self.kind, crypto),
+            (Some(key), _) => lunarlight_said::joined::because(&self.kind, key),
+            (None, Some(crypto)) => lunarlight_said::joined::because(&self.kind, crypto),
             (None, None) => self.kind.message(),
         }
     }

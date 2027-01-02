@@ -22,6 +22,12 @@ test.each([
         'activitypub.kind.too_deep',
         {},
     ],
+    [
+        messages.kindKeyless(),
+        "the delivery's signature names no key",
+        'activitypub.kind.keyless',
+        {},
+    ],
     [messages.kindNotJson(), 'the document is not JSON', 'activitypub.kind.not_json', {}],
     [
         messages.kindRepeated(),
@@ -157,33 +163,6 @@ test.each([
         {},
     ],
     [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'activitypub.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'activitypub.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
-        messages.partStatus(within, 3),
-        'within (3)',
-        'activitypub.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 3 },
-    ],
-    [
-        messages.partSignature(within, within),
-        'within: within',
-        'activitypub.part.signature',
-        {
-            what: { id: 'acme.within', arguments: {} },
-            reason: { id: 'acme.within', arguments: {} },
-        },
-    ],
-    [
         messages.signatureCrypto(),
         'the implementation refused the key',
         'activitypub.signature.crypto',
@@ -213,6 +192,19 @@ test.each([
         'signature.refused.uncovered',
         { component: 'x-component' },
     ],
+    [
+        signature.shownTooLong('x-field', 1),
+        'the x-field field holds more than the 1 byte read',
+        'signature.shown.too_long',
+        { field: 'x-field', most: 1 },
+    ],
+    [
+        signature.shownAlgorithm(),
+        "the signature names another algorithm than its key's",
+        'signature.shown.algorithm',
+        {},
+    ],
+    [signature.shownUnnonced(), 'the signature carries no nonce', 'signature.shown.unnonced', {}],
     [
         signature.refusedEarly(),
         'the signature was made later than now',

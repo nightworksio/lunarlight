@@ -10,6 +10,7 @@
     feature = "egress",
     feature = "hls",
     feature = "messageformat",
+    feature = "openid",
     feature = "problem",
     feature = "redact",
     feature = "session",
@@ -22,8 +23,8 @@
 
 use lunarlight_bridge::secret::Secret;
 use lunarlight_bridge::{
-    Failure, Step, cassette, cloudevents, egress, hls, messageformat, problem, redact, session,
-    statement, token, trace, webhook,
+    Failure, Instant, Step, cassette, cloudevents, egress, hls, messageformat, openid, problem,
+    redact, session, statement, token, trace, webhook,
 };
 use serde_json::{Value, json};
 
@@ -54,14 +55,17 @@ fn done<T>(step: Step<T>) -> Result<(), Failure> {
     }
 }
 
-const NOW: &str = "2026-12-27T00:00:00Z";
+/// The instant each request names.
+fn now() -> Value {
+    json!({ "milliseconds": 1_798_329_600_000_i64 })
+}
 
 #[test]
 fn a_rule_of_a_token_or_a_delivery_is_never_null() {
     let secret = Secret::new(b"hush", None);
     let secrets = [&secret];
     let rules =
-        json!({ "token": 0, "issuers": ["https://a.example"], "audiences": ["app"], "now": NOW });
+        json!({ "token": 0, "issuers": ["https://a.example"], "audiences": ["app"], "now": now() });
     let members = [
         "profile",
         "party",
@@ -76,22 +80,21 @@ fn a_rule_of_a_token_or_a_delivery_is_never_null() {
         "fewest_rsa_bits",
         "claims",
     ];
-    never_null("check_id_token", &rules, &members, |request| {
-        webhook::check_id_token(request, &secrets).map(drop)
+    never_null("openid::check", &rules, &members, |request| {
+        openid::check(request, &secrets).map(drop)
     });
-    never_null("screen_id_token", &rules, &members, |request| {
-        webhook::screen_id_token(request, &secrets).map(drop)
+    never_null("openid::screen", &rules, &members, |request| {
+        openid::screen(request, &secrets).map(drop)
     });
-    let framed = json!({ "headers": [], "app_id": "app", "channel": "msteams", "now": NOW });
+    let framed = json!({ "headers": [], "app_id": "app", "channel": "msteams", "now": now() });
     never_null("check_bot_framework", &framed, &["cloud"], |request| {
         webhook::check_bot_framework(request, &secrets).map(drop)
     });
-    let pushed =
-        json!({ "headers": [], "jwks": { "keys": [] }, "audience": "a", "email": "e", "now": NOW });
+    let pushed = json!({ "headers": [], "jwks": { "keys": [] }, "audience": "a", "email": "e", "now": now() });
     never_null("verify_token", &pushed, &["issuers"], |request| {
         webhook::verify_token(request, &secrets).map(drop)
     });
-    let delivery = json!({ "vendor": "github", "keys": [{ "secret": 0 }], "now": NOW });
+    let delivery = json!({ "vendor": "github", "keys": [{ "secret": 0 }], "now": now() });
     let members = [
         "scheme",
         "headers",
@@ -104,10 +107,10 @@ fn a_rule_of_a_token_or_a_delivery_is_never_null() {
         webhook::verify(request, b"", &secrets).map(drop)
     });
     never_null("a key", &json!({ "secret": 0 }), &["id"], |key| {
-        let request = format!(r#"{{"vendor":"github","keys":[{key}],"now":"{NOW}"}}"#);
+        let request = format!(r#"{{"vendor":"github","keys":[{key}],"now":{}}}"#, now());
         webhook::verify(&request, b"", &secrets).map(drop)
     });
-    let signing = json!({ "vendor": "github", "key": { "secret": 0 }, "at": NOW });
+    let signing = json!({ "vendor": "github", "key": { "secret": 0 }, "at": now() });
     never_null(
         "sign",
         &signing,
@@ -115,7 +118,7 @@ fn a_rule_of_a_token_or_a_delivery_is_never_null() {
         |request| webhook::sign(request, b"", &secrets).map(drop),
     );
     never_null("a signing key", &json!({ "secret": 0 }), &["id"], |key| {
-        let request = format!(r#"{{"vendor":"github","key":{key},"at":"{NOW}"}}"#);
+        let request = format!(r#"{{"vendor":"github","key":{key},"at":{}}}"#, now());
         webhook::sign(&request, b"", &secrets).map(drop)
     });
 }
@@ -138,7 +141,7 @@ fn a_rule_of_a_connection_or_a_session_is_never_null() {
         &["held", "headers", "cleartext"],
         |opened| done(judge.opening(opened, &[])),
     );
-    let judged = json!({ "created": 0, "seen": 0, "now": 0 });
+    let judged = json!({ "created": now(), "seen": now(), "now": now() });
     never_null("a session", &judged, &["idle", "absolute"], |judged| {
         session::standing(judged).map(drop)
     });
@@ -149,7 +152,7 @@ fn a_rule_of_a_connection_or_a_session_is_never_null() {
     let shared = br#"{"kty":"oct","k":"g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"}"#;
     let (key, presented) = (Secret::new(shared, None), Secret::new(b"none", None));
     let reading = json!({
-        "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": 0,
+        "keys": [{ "id": "k1", "jwk": { "secret": 0 } }], "purpose": "invite", "now": now(),
         "token": { "secret": 1 },
     });
     never_null(
@@ -161,7 +164,7 @@ fn a_rule_of_a_connection_or_a_session_is_never_null() {
     never_null(
         "a token's hash",
         &json!({ "token": { "secret": 1 } }),
-        &["written"],
+        &["written", "hex"],
         |hashed| token::hash(hashed, &[&key, &presented]).map(drop),
     );
 }
@@ -174,6 +177,8 @@ fn a_rule_of_what_is_removed_or_replayed_is_never_null() {
         "keys",
         "shapes",
         "known",
+        "replaced",
+        "shortest_known",
         "references",
         "handed",
         "marker_key",
@@ -199,6 +204,7 @@ fn a_rule_of_what_is_removed_or_replayed_is_never_null() {
         "replacing",
         "renumbering",
         "keeping",
+        "showing",
         "at_most",
     ];
     never_null("a scrub", &json!({}), &members, |scrub| {
@@ -232,6 +238,12 @@ fn a_bound_of_what_is_read_is_never_null() {
         |options| hls::read(playlist, options, &[]).map(drop),
     );
     never_null(
+        "every address of a text",
+        &json!({}),
+        &["address", "imported", "limits"],
+        |options| hls::every(playlist, options, &[]).map(drop),
+    );
+    never_null(
         "a playlist's limits",
         &json!({}),
         &["bytes", "lines", "expanded"],
@@ -262,7 +274,7 @@ fn a_bound_of_what_is_read_is_never_null() {
         "a meter",
         &service,
         &["limits", "scope", "temporality", "resource"],
-        |described| trace::Meter::new(described, &redactor, 0.0).map(drop),
+        |described| trace::Meter::new(described, &redactor, Instant::of(0).unwrap()).map(drop),
     );
     let members = [
         "records",
@@ -275,7 +287,7 @@ fn a_bound_of_what_is_read_is_never_null() {
     ];
     never_null("a meter's limits", &json!({}), &members, |limits| {
         let described = format!(r#"{{"service":"notes","temporality":"delta","limits":{limits}}}"#);
-        trace::Meter::new(&described, &redactor, 0.0).map(drop)
+        trace::Meter::new(&described, &redactor, Instant::of(0).unwrap()).map(drop)
     });
 }
 
@@ -296,6 +308,6 @@ fn a_request_that_states_nothing_is_still_an_object() {
     assert!(refused(messageformat::pseudo("a", "mf2", "[]").map(drop)));
     let redactor = redact::Redactor::new("{}", &[]).unwrap();
     let described = r#"{"service":"notes","temporality":"delta","limits":[]}"#;
-    let meter = trace::Meter::new(described, &redactor, 0.0);
+    let meter = trace::Meter::new(described, &redactor, Instant::of(0).unwrap());
     assert!(refused(meter.map(drop)));
 }

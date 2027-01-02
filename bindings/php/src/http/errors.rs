@@ -7,9 +7,9 @@
 //! one, and never the text: any of them may carry a credential.
 
 use crate::entries::{invalid_argument_exception, runtime_exception};
-use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{kinds, refusal};
 use crate::thrown::thrown_by_factories;
 
 kinds!(
@@ -384,6 +384,9 @@ kinds!(
         Repeated = "Repeated": "repeated",
         /// Two parameters are side by side, which no path tells apart.
         Adjacent = "Adjacent": "adjacent",
+        /// A parameter that takes the rest of a path is not the whole last
+        /// segment.
+        Rest = "Rest": "rest",
     ]
 );
 
@@ -455,7 +458,8 @@ kinds!(
     NotHereKind = "Lunarlight\\Http\\NotHereKind", default Host, [
         /// Its `Host` is not a name the API answers to at its port.
         Host = "Host": "host",
-        /// Its `Origin` is not one the API answers.
+        /// Its `Origin` is not one the API answers, or it has none and its
+        /// `Sec-Fetch-Site` says `cross-site`.
         Origin = "Origin": "origin",
     ]
 );

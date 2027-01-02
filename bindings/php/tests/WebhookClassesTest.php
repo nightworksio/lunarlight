@@ -14,7 +14,6 @@ use Lunarlight\Tests\Support\Vector;
 use Lunarlight\Webhook\BotFramework;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
-use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
@@ -28,6 +27,7 @@ use Lunarlight\Webhook\Signer;
 use Lunarlight\Webhook\Unsigned;
 use Lunarlight\Webhook\UnsignedReason;
 use Lunarlight\Webhook\Vendor;
+use Lunarlight\Webhook\Verified;
 use Lunarlight\Webhook\Verifier;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -324,63 +324,6 @@ final class WebhookClassesTest extends TestCase
         self::assertSame($json, Jwks::read($json)->exposeJson());
     }
 
-    public function testAnIdTokenSaysWhoIssuedItWhoItIsAboutAndItsClaims(): void
-    {
-        $input = self::vector('id-token/accepted');
-        $token = $input->object('id_token');
-        $clock = Stopped::at($input->text('now'));
-        $rules = new IdTokenRules(
-            $token->texts('issuers'),
-            $token->texts('audiences'),
-            null,
-            null,
-            ['RS256'],
-            [],
-            [],
-        );
-        $screened = $rules->screen($token->text('token'), $clock);
-        self::assertSame('https://token.actions.example', $screened->issuer);
-        self::assertSame('rsa-one', $screened->keyId);
-        $checked = $rules->check($token->text('token'), Jwks::read(Vector::json($token->any('jwks'))), $clock);
-        self::assertSame('https://token.actions.example', $checked->issuer);
-        self::assertSame('repo:org/plugin:ref:refs/heads/main', $checked->subject());
-        self::assertSame('org/plugin', $checked->claim('repository'));
-        self::assertSame('42', $checked->claim('repository_id'));
-        self::assertSame('true', $checked->claim('ref_protected'));
-        self::assertNull($checked->claim('environment'));
-        self::assertSame(Proof::Presented, $checked->verified->proof);
-        self::assertSame('openid', $checked->verified->scheme);
-        // Its expiry, and the minute of leeway the rules allow where they name none.
-        self::assertEquals(new DateTimeImmutable('@1800000360'), $checked->verified->until);
-    }
-
-    public function testRulesThatRequireHashesAreNewRulesAndTheOldAcceptWhatTheyRefuse(): void
-    {
-        $input = self::vector('id-token/access-token-without-an-at-hash');
-        $token = $input->object('id_token');
-        $clock = Stopped::at($input->text('now'));
-        $keys = Jwks::read(Vector::json($token->any('jwks')));
-        $issued = new IdTokenRules(
-            $token->texts('issuers'),
-            $token->texts('audiences'),
-            null,
-            null,
-            ['ES384'],
-            [],
-            [],
-        )->withAccessToken($token->text('access_token'));
-        $required = $issued->withRequiredHashes();
-        self::assertNotSame($issued, $required);
-        self::assertSame(Proof::Presented, $issued->check($token->text('token'), $keys, $clock)->verified->proof);
-        try {
-            $required->check($token->text('token'), $keys, $clock);
-            self::fail('a token without an at_hash was taken where the hashes are required');
-        } catch (Refused $refused) {
-            self::assertSame('wrong_claim', $refused->reason->value);
-            self::assertSame('at_hash', $refused->what);
-        }
-    }
-
     public function testTheBotFrameworkSTokenIsHeldToItsCloudItsBotAndItsChannel(): void
     {
         $input = self::vector('bot-framework/accepted');
@@ -403,10 +346,15 @@ final class WebhookClassesTest extends TestCase
         // The claim in lower case, as the Bot Connector writes it: a name is read as it is written.
         self::assertSame('https://smba.trafficmanager.net/emea/', $checked->claim('serviceurl'));
         self::assertNull($checked->claim('serviceUrl'));
-        self::assertSame(Proof::Presented, $checked->verified->proof);
-        self::assertSame('openid', $checked->verified->scheme);
+        $verified = Verified::ofToken($checked);
+        self::assertSame(Proof::Presented, $verified->proof);
+        self::assertSame('openid', $verified->scheme);
+        self::assertSame($checked->id, $verified->id);
         // Five minutes past its expiry, the leeway the framework names.
-        self::assertEquals(new DateTimeImmutable('@1800003900'), $checked->verified->until);
+        self::assertEquals(new DateTimeImmutable('@1800003900'), $checked->until);
+        self::assertEquals($checked->until, $verified->until);
+        self::assertNull($verified->key);
+        self::assertNull($verified->digest);
         foreach ([
             'wrong_issuer' => [new BotFramework($given->text('app_id'), 'us_government'), 'msteams'],
             'wrong_audience' => [new BotFramework('another-bot'), 'msteams'],
@@ -434,6 +382,11 @@ final class WebhookClassesTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame(Reason::UnusableKey, $refused->reason);
         }
+        // A dump of a set shows the id of each member that names one, in the order of the set, a member it passes
+        // over included, and its text redacted.
+        $shown = Jwks::read('{"keys": [{"kid": "b"}, {"kty": "none"}, {"kid": "a"}]}')->__debugInfo();
+        self::assertSame(['b', 'a'], $shown['ids']);
+        self::assertArrayHasKey('json', $shown);
         // The keys endorsed are held to the bound of a set as they are written again, each `1e5` as `100000.0`: this
         // one is within the 256 KiB as it is read and past them as it is sorted.
         $numbers = implode(',', array_fill(0, 40_000, '1e5'));

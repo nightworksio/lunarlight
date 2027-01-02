@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "target/read/as-written/a-bar-in-a-value",
+  "input": {
+    "target": "/items?sort=name|asc",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "path": "/items",
+      "query": "sort=name|asc",
+      "segments": [
+        "items"
+      ],
+      "pairs": [
+        [
+          "sort",
+          "name|asc"
+        ]
+      ]
+    }
+  }
+}

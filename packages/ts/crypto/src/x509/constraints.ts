@@ -11,7 +11,7 @@ import {
     same,
     sameAscii,
     textOf,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { Reader, SEQUENCE, UTF8_STRING, explicit, implicit, whole } from '../der.ts';
 import type { Attribute, Certificate, Name } from '../x509.ts';

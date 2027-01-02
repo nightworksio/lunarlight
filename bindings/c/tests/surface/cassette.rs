@@ -11,7 +11,7 @@ use lunarlight_c::cassette::{
 };
 
 use super::redact::Told;
-use super::secret::{Secret, handles, lent};
+use super::secret::{Secret, handles};
 use super::{Failure, Owned, Step, called, checked, stepped, text};
 
 /// Recorded HTTP exchanges.
@@ -54,7 +54,8 @@ impl Cassette {
                     self.0.lent(),
                     scrub.as_ptr(),
                     scrub.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     failure,
                 )
@@ -87,7 +88,8 @@ impl Replay {
                     self.0.lent(),
                     request.as_ptr(),
                     request.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     failure,
                 )
@@ -113,7 +115,8 @@ impl Recorder {
                 lunarlight_recorder_new(
                     recording.as_ptr(),
                     recording.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     told.0.lent(),
                     out,
                     failure,
@@ -133,7 +136,8 @@ impl Recorder {
                         self.0.lent(),
                         request.as_ptr(),
                         request.len(),
-                        lent(&handles),
+                        handles.as_ptr(),
+                        handles.len(),
                         out,
                         task,
                         failure,

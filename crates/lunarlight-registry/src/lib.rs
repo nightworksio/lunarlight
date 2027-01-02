@@ -2,11 +2,11 @@
 //! versions of a package on npm, crates.io, Packagist, a Python index and
 //! Docker Hub, and the packages of a namespace on the four that list one.
 //!
-//! Nothing here sends a request. A [`Flow`] asks for each request it needs
-//! sent and reads each answer, so the same code runs on any client, in any
-//! runtime and against a recording: [`run`] sends each request through an
-//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way
-//! answers the flow itself.
+//! Nothing here sends a request. A [`Flow`] asks for each request it needs sent
+//! and reads each answer, so the same code runs on any client, in any runtime
+//! and against a recording: `lunarlight-http`'s [`run`](lunarlight_http::run)
+//! sends each request through an [`Http`](lunarlight_http::Http), and a caller
+//! that sends in its own way answers the flow itself.
 //!
 //! ```
 //! use lunarlight_registry::{Api, Flow, Registry};
@@ -18,7 +18,7 @@
 //!     first.url.expose().as_str(),
 //!     "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date"
 //! );
-//! // `lunarlight_registry::run(versions, &client).await` reads them, and
+//! // `lunarlight_http::run(versions, &client).await` reads them, and
 //! // `Releases::highest(false)` is the highest stable one.
 //! # Ok::<(), lunarlight_registry::Error>(())
 //! ```
@@ -124,6 +124,9 @@ mod elsewhere;
 mod error;
 mod hub;
 mod limits;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod name;
 mod namespace;
 mod npm;
@@ -144,10 +147,9 @@ pub use elsewhere::Elsewhere;
 pub use error::{Error, Kind};
 pub use hub::TagOrder;
 pub use limits::{
-    Limits, MOST_LISTED, MOST_METADATA_BYTES, MOST_PACKUMENT_BYTES, MOST_PAGE, MOST_PAGE_BYTES,
-    MOST_PAGES, MOST_PROJECT_BYTES, MOST_TOKEN_BYTES, MOST_VERSIONS,
+    LISTED, Limits, MOST_METADATA_BYTES, MOST_PACKUMENT_BYTES, MOST_PAGE, MOST_PAGE_BYTES,
+    MOST_PROJECT_BYTES, MOST_TOKEN_BYTES, PAGES, VERSIONS,
 };
-pub use lunarlight_http::{Flow, Step, run};
 pub use name::{MOST_NAME, OFFICIAL, normalized_project};
 pub use namespace::{Listed, Namespace, Packages};
 pub use package::{Package, Versions};
@@ -156,3 +158,17 @@ pub use registry::{
     CRATES_IO_API, HUB_API, NPM_API, PACKAGIST_API, PACKAGIST_LISTING_API, PYPI_API, Registry,
 };
 pub use release::{Answered, Release, Releases};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, Step};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// registry was not asked, or its answer was refused, into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

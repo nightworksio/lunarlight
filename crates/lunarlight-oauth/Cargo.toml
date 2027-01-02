@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["oauth2", "pkce", "openid", "token", "oidc"]
+categories = ["authentication", "api-bindings"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -16,7 +18,7 @@ problem = ["dep:lunarlight-problem"]
 # Microsoft's, Google's and the forges' addresses, and how four sign-in
 # servers write their access tokens, in `vendors`. Off by default, so that the
 # engine names no service unless its caller asks for these.
-vendors = ["dep:lunarlight-gitconfig"]
+vendors = ["dep:lunarlight-forges"]
 
 [dependencies]
 # The instant an assertion is issued at and a held token is let go at.
@@ -25,11 +27,15 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 # The port an assertion is signed through, the keys handed to it, the
 # writer of its header and its claims, in the order they are given, and the
-# base64url a PKCE verifier, its challenge and a state are written in; and
-# the reader of a provider's keys and of the header a token names one in.
+# base64url a PKCE verifier, its challenge and a state are written in, the
+# SHA-256 a challenge is of, and the reader of a provider's keys and of the
+# header a token names one in.
 lunarlight-crypto.workspace = true
+# A PKCE challenge spelled in base64url, and in the tests a JWT's parts and
+# the client's Basic credentials read back.
+lunarlight-encoding.workspace = true
 # The forge an instance is of, named as every component names one.
-lunarlight-gitconfig = { workspace = true, optional = true }
+lunarlight-forges = { workspace = true, optional = true }
 # The requests this crate writes and the responses it reads, and the
 # parameters a browser comes back with, read as every form is; and the port
 # a provider's keys are fetched through.
@@ -46,22 +52,23 @@ lunarlight-rand.workspace = true
 lunarlight-said.workspace = true
 # Every token, secret and assertion is held as one.
 lunarlight-secret.workspace = true
-# A PKCE challenge is the SHA-256 of its verifier.
-sha2.workspace = true
 # The body a token is answered in is wiped once it is read.
 zeroize.workspace = true
 
 [dev-dependencies]
 # The published keys an assertion is signed with in the tests.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
-# A JWT's parts and the client's Basic credentials read back.
-lunarlight-encoding.workspace = true
 # Every vector answered, and every wrong answer named at once, a clock that
 # stands still, random bytes the tests chose, a provider that answers its
 # keys as scripted, the header a request carries, and the constants the
 # twins read written into `tables.json`.
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "tables", "vectors"] }
 serde_json.workspace = true
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

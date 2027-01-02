@@ -4,9 +4,9 @@
 //! text: a message, a URL and a host may each carry a credential.
 
 use crate::entries::{invalid_argument_exception, runtime_exception};
-use crate::http::refusal::{kinds, refusal};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
+use crate::refusal::{kinds, refusal};
 use crate::thrown::thrown_by_factories;
 
 kinds!(
@@ -28,7 +28,7 @@ refusal!(
     /// socket is closed with. It holds nothing of what was sent, so it may
     /// be printed.
     FrameError = "Lunarlight\\Socket\\FrameError" extends runtime_exception "\\RuntimeException",
-    told lunarlight_socket::frame::Fault, reason FrameFault, with {
+    told lunarlight_socket::frame::FrameError, reason FrameFault, with {
         /// The code the socket is closed with: `1002`, `1007` or `1009`.
         /// `code` is the exception's own, so this is named for the close.
         #[php(getter)]
@@ -41,7 +41,7 @@ refusal!(
         #[php(getter)]
         pub fn get_why(&self) -> Option<String> {
             match self.refusal {
-                Some(lunarlight_socket::frame::Fault::Protocol { why }) => Some(why.to_string()),
+                Some(lunarlight_socket::frame::FrameError::Protocol { why }) => Some(why.to_string()),
                 _ => None,
             }
         }
@@ -68,7 +68,7 @@ refusal!(
     /// A URL no WebSocket can be opened to: what is wrong, and never what
     /// the URL says, as it may carry a ticket, or a user and a password.
     NotASocket = "Lunarlight\\Socket\\NotASocket" extends invalid_argument_exception "\\InvalidArgumentException",
-    told lunarlight_socket::NotASocket, reason NotASocketKind
+    told lunarlight_socket::PlaceError, reason NotASocketKind
 );
 
 kinds!(
@@ -87,7 +87,7 @@ refusal!(
     /// why a host is none, as a host name's refusal says it, and holds
     /// nothing of the host.
     NotADial = "Lunarlight\\Socket\\NotADial" extends invalid_argument_exception "\\InvalidArgumentException",
-    told lunarlight_socket::NotADial, reason NotADialKind
+    told lunarlight_socket::DialError, reason NotADialKind
 );
 
 kinds!(

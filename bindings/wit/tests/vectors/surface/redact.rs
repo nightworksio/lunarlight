@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::secret::{Secret, here};
-use super::{Failure, failed, typed, unsaid, whole, written};
+use super::{Failure, Instant, failed, handed, typed, unsaid, whole, written};
 use crate::caller::nightworksio::lunarlight::redact as wit;
 
 impl From<wit::Failure> for Failure {
@@ -33,23 +33,23 @@ impl Redactor {
     }
 
     pub fn text(&self, text: &str) -> String {
-        let redacted = self.0.text(text);
+        let redacted = self.0.text(text).unwrap();
         // A batch of one is answered as the one.
         let batch = self.0.texts(&[text.to_owned()]).unwrap();
         assert_eq!(written(&batch), format!("[{}]", written(&redacted)));
         written(&redacted)
     }
 
-    pub fn taken(&self, text: &str) -> String {
-        let taken = self.0.taken(text);
-        let taken = taken
-            .iter()
-            .map(|secret| String::from_utf8(secret.expose()).unwrap());
-        json!(taken.collect::<Vec<_>>()).to_string()
+    pub fn taken(&self, text: &str) -> Vec<Secret> {
+        self.0.taken(text).into_iter().map(Secret::made).collect()
     }
 
     pub fn scan(&self, text: &str) -> String {
-        written(&self.0.scan(text))
+        written(&self.0.scan(text).unwrap())
+    }
+
+    pub fn left_out(&self) -> String {
+        json!(self.0.left_out().unwrap()).to_string()
     }
 
     pub fn is_marker(&self, text: &str) -> bool {
@@ -92,7 +92,8 @@ impl Stream {
     }
 
     pub fn report(&self) -> String {
-        let report: std::collections::BTreeMap<_, _> = self.0.report().into_iter().collect();
+        let report: std::collections::BTreeMap<_, _> =
+            self.0.report().unwrap().into_iter().collect();
         json!(report).to_string()
     }
 }
@@ -137,9 +138,11 @@ impl Told {
         Self(wit::Told::new())
     }
 
-    pub fn set(&self, millis: f64) {
-        self.0.set(millis);
-        assert_eq!(self.0.now().to_bits(), millis.to_bits());
+    pub fn set(&self, now: Option<Instant>) {
+        let now = now.map(handed);
+        self.0.set(now).unwrap();
+        let told = self.0.now().map(|told| told.milliseconds);
+        assert_eq!(told, now.map(|now| now.milliseconds));
     }
 }
 
@@ -150,15 +153,15 @@ impl Learned {
         Ok(Self(wit::Learned::new(&ruled(rules, secrets)?, shortest)?))
     }
 
-    pub fn told(&self, told: &Told) -> Self {
-        Self(self.0.told(&told.0))
+    pub fn told(&self, told: &Told) -> Result<Self, Failure> {
+        Ok(Self(self.0.told(&told.0)?))
     }
 
-    pub fn margin(&self, seconds: f64) -> Result<Self, Failure> {
+    pub fn margin(&self, seconds: u64) -> Result<Self, Failure> {
         Ok(Self(self.0.margin(seconds)?))
     }
 
-    pub fn retained(&self, seconds: f64) -> Result<Self, Failure> {
+    pub fn retained(&self, seconds: u64) -> Result<Self, Failure> {
         Ok(Self(self.0.retained(seconds)?))
     }
 
@@ -166,16 +169,16 @@ impl Learned {
         Ok(Self(self.0.crowded_past(many)?))
     }
 
-    pub fn spelled(&self) -> Self {
-        Self(self.0.spelled())
+    pub fn spelled(&self) -> Result<Self, Failure> {
+        Ok(Self(self.0.spelled()?))
     }
 
     pub fn keep(&self, secret: &Secret) -> Result<(), Failure> {
         Ok(self.0.keep(secret.handle)?)
     }
 
-    pub fn keep_until(&self, secret: &Secret, expires: f64) -> Result<(), Failure> {
-        Ok(self.0.keep_until(secret.handle, expires)?)
+    pub fn keep_until(&self, secret: &Secret, expires: Instant) -> Result<(), Failure> {
+        Ok(self.0.keep_until(secret.handle, handed(expires))?)
     }
 
     pub fn sent(&self, text: &str, secrets: &[&Secret]) -> Result<(), Failure> {
@@ -209,11 +212,7 @@ pub fn is_reference(name: &[u8]) -> bool {
     wit::is_reference(name)
 }
 
-pub fn spellings(value: &str, either_case: bool) -> String {
-    let value = Secret::new(value.as_bytes(), None);
-    let spelled = wit::spellings(value.handle, either_case).unwrap();
-    let spelled = spelled
-        .iter()
-        .map(|text| String::from_utf8(text.expose()).unwrap());
-    json!(spelled.collect::<Vec<_>>()).to_string()
+pub fn spellings(value: &Secret, either_case: bool) -> Result<Vec<Secret>, Failure> {
+    let spelled = wit::spellings(value.handle, either_case)?;
+    Ok(spelled.into_iter().map(Secret::made).collect())
 }

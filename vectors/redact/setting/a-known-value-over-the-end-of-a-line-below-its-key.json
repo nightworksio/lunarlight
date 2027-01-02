@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-below-its-key",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        }
+      ]
+    },
+    "text": "token: |\n  a\n  one\ntwo c\n  b\nnext: shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED]\n  [REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 2,
+        "known": 1
+      }
+    }
+  }
+}

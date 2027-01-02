@@ -18,8 +18,9 @@ use crate::messages;
 /// The schemes Forgejo's runner reads an action's whole URL by.
 const SCHEMES: [&str; 2] = ["https://", "http://"];
 
-/// How many hexadecimal digits name a commit in full.
-const COMMIT_DIGITS: usize = 40;
+/// How many hexadecimal digits name a commit in full: in a repository
+/// of SHA-1, and in one of SHA-256.
+const COMMIT_DIGITS: [usize; 2] = [40, 64];
 
 /// How many hexadecimal digits a `sha256:` digest has.
 const DIGEST_DIGITS: usize = 64;
@@ -223,13 +224,16 @@ impl Action {
     }
 
     /// Whether the ref is a commit id in full: forty hexadecimal digits in
-    /// lower case, as `git` writes one. A shorter one names whichever
+    /// lower case, as `git` writes one, or sixty-four in a repository of
+    /// SHA-256. A shorter one names whichever
     /// commit it comes to match, and a tag or a branch moves. An action
     /// by its whole URL is pinned the same way: the host is the
     /// workflow's to trust.
     #[must_use]
     pub fn pinned(&self) -> bool {
-        lower_hex(&self.reference, COMMIT_DIGITS)
+        COMMIT_DIGITS
+            .iter()
+            .any(|digits| lower_hex(&self.reference, *digits))
     }
 }
 
@@ -264,10 +268,16 @@ impl Docker {
     /// digits in lower case after its `@`, where it is named by one.
     #[must_use]
     pub fn digest(&self) -> Option<&str> {
-        let (_, digest) = self.image.rsplit_once('@')?;
-        let hex = digest.strip_prefix("sha256:")?;
-        lower_hex(hex, DIGEST_DIGITS).then_some(digest)
+        digest(&self.image)
     }
+}
+
+/// The digest `image` is named by, `sha256:` and its hexadecimal digits in
+/// lower case after the last `@`, where it is named by one.
+pub(super) fn digest(image: &str) -> Option<&str> {
+    let (_, digest) = image.rsplit_once('@')?;
+    let hex = digest.strip_prefix("sha256:")?;
+    lower_hex(hex, DIGEST_DIGITS).then_some(digest)
 }
 
 /// Whether `text` is `digits` hexadecimal digits in lower case.

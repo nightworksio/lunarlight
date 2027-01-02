@@ -65,6 +65,11 @@ message = "het vroeg om {$after :integer useGrouping=never}s te wachten, langer 
 state = "reviewed"
 source = "50d8248c97ac3d59"
 
+[work.too_long_millis]
+message = "het vroeg om {$after :integer useGrouping=never}ms te wachten, langer dan de {$longest :integer useGrouping=never}ms die het mag wachten: {$reason}"
+state = "reviewed"
+source = "8ad3d68affb4c073"
+
 [explained.budget.what]
 message = "Het verzoek is niet verzonden: {$reason}."
 state = "reviewed"
@@ -131,7 +136,7 @@ state = "reviewed"
 source = "4315a3ebd57357ba"
 
 [explained.breaker.means]
-message = "Er is niets verzonden, dus daar is niets gewijzigd."
+message = "Er is niets verstuurd, dus daar is niets gewijzigd."
 state = "reviewed"
 source = "d5b21b9d3e7e3857"
 

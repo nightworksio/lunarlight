@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/rule",
+  "input": {
+    "profile": {
+      "rule": "#"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "rule"
+  }
+}

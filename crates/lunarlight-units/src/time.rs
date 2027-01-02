@@ -26,6 +26,9 @@
 //!   `2500.5` milliseconds. It is the only reading here past whole
 //!   milliseconds and past [`MOST_MILLISECONDS`], as long as a
 //!   [`Duration`] holds, since a service's wait is read to the nanosecond.
+//! - [`iso8601`]: a duration as ISO 8601 writes one, `P1DT2H30M`, walked
+//!   into its parts for a reader that holds them to its own rules, and a
+//!   length of time written as `PT1H30M`.
 //!
 //! ```
 //! use core::time::Duration;
@@ -33,14 +36,15 @@
 //! use lunarlight_units::time::{self, Error, Rate, Unit};
 //!
 //! assert_eq!(time::read("30m"), Ok(Duration::from_secs(1_800)));
-//! assert_eq!(time::write(Duration::from_secs(5_400)), "90m");
-//! assert_eq!(time::write(Duration::from_secs(172_800)), "2d");
+//! assert_eq!(time::write(Duration::from_secs(5_400)).as_deref(), Some("90m"));
+//! assert_eq!(time::write(Duration::from_secs(172_800)).as_deref(), Some("2d"));
+//! assert_eq!(time::write(Duration::MAX), None);
 //! assert_eq!(time::read("1.5h"), Err(Error::Number));
 //! assert_eq!(time::read("30M"), Err(Error::Ambiguous));
 //! assert_eq!(time::read("5hh"), Err(Error::Unit { meant: Some("h") }));
 //!
 //! let rate = Rate::read("120/m")?;
-//! assert_eq!(rate.per, Unit::Minute);
+//! assert_eq!(rate.per(), Unit::Minute);
 //! assert_eq!(rate.to_string(), "120/m");
 //! assert!(Rate::read("3/s")?.exceeds(&rate));
 //! # Ok::<(), Error>(())
@@ -49,8 +53,9 @@
 //! A length of time is counted in whole milliseconds, the smallest unit,
 //! and is at most [`MOST_MILLISECONDS`], the most every language holds as
 //! a whole number, so no language reads a length another cannot. Every text
-//! is held to [`MOST_TEXT_BYTES`] before it is read, and an error is the
-//! kind of fault alone, holding nothing of the text.
+//! is held to [`MOST_TEXT_BYTES`] before it is read, a number [`decimal`]
+//! reads to [`MOST_DECIMAL_BYTES`], and an error is the kind of fault
+//! alone, holding nothing of the text.
 
 use core::fmt;
 use core::num::NonZeroU32;
@@ -58,8 +63,9 @@ use core::time::Duration;
 
 mod decimal;
 mod error;
+pub mod iso8601;
 
-pub use decimal::decimal;
+pub use decimal::{MOST_DECIMAL_BYTES, decimal};
 pub use error::Error;
 
 use crate::MOST_TEXT_BYTES;
@@ -205,13 +211,17 @@ pub fn read(text: &str) -> Result<Duration, Error> {
 /// `1500ms`; none at all is `0s`. Below a millisecond is left off, as no
 /// unit here counts it.
 ///
-/// [`read`] reads it back as `length`, to the millisecond, where it is at
-/// most [`MOST_MILLISECONDS`].
+/// [`read`] reads it back as `length`, to the millisecond. Nothing for a
+/// length of more than [`MOST_MILLISECONDS`], which [`read`] refuses and
+/// no language writes.
 #[must_use]
-pub fn write(length: Duration) -> String {
+pub fn write(length: Duration) -> Option<String> {
     let milliseconds = length.as_millis();
+    if milliseconds > u128::from(MOST_MILLISECONDS) {
+        return None;
+    }
     if milliseconds == 0 {
-        return format!("0{}", Unit::Second.name());
+        return Some(format!("0{}", Unit::Second.name()));
     }
     let unit = Unit::ALL
         .into_iter()
@@ -222,7 +232,7 @@ pub fn write(length: Duration) -> String {
     let count = milliseconds
         .checked_div(u128::from(unit.milliseconds()))
         .unwrap_or(milliseconds);
-    format!("{count}{}", unit.name())
+    Some(format!("{count}{}", unit.name()))
 }
 
 /// How many of something are allowed in a length of time: `120/m` is 120
@@ -230,13 +240,12 @@ pub fn write(length: Duration) -> String {
 ///
 /// It is written as it was read, `120/m` and not `2/s`: the unit says the
 /// window it is counted over, which a limit that counts by minutes and one
-/// that counts by seconds tell apart, though they allow as much.
+/// that counts by seconds tell apart, though they allow as much. Its count
+/// and its unit are answered by methods, as every value here is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rate {
-    /// How many.
-    pub count: NonZeroU32,
-    /// In how long.
-    pub per: Unit,
+    count: NonZeroU32,
+    per: Unit,
 }
 
 impl Rate {
@@ -244,6 +253,18 @@ impl Rate {
     #[must_use]
     pub const fn new(count: NonZeroU32, per: Unit) -> Self {
         Self { count, per }
+    }
+
+    /// How many.
+    #[must_use]
+    pub const fn count(&self) -> NonZeroU32 {
+        self.count
+    }
+
+    /// In how long.
+    #[must_use]
+    pub const fn per(&self) -> Unit {
+        self.per
     }
 
     /// The rate `text` writes: a whole count, a slash and a unit, ASCII
@@ -322,7 +343,7 @@ fn counted(text: &str) -> Result<(&str, Unit), Error> {
 ///
 /// [`Error::Number`] where it is anything else.
 fn digits(number: &str) -> Result<&str, Error> {
-    if number.is_empty() || !number.bytes().all(|digit| digit.is_ascii_digit()) {
+    if !lunarlight_bytes::digits(number) {
         return Err(Error::Number);
     }
     Ok(number)
@@ -330,11 +351,7 @@ fn digits(number: &str) -> Result<&str, Error> {
 
 /// The whole number decimal `digits` write, where 64 bits hold it.
 fn value(digits: &str) -> Option<u64> {
-    digits.bytes().try_fold(0_u64, |number, digit| {
-        number
-            .checked_mul(10)?
-            .checked_add(u64::from(digit.saturating_sub(b'0')))
-    })
+    lunarlight_bytes::decimal(digits, u64::MAX)
 }
 
 #[cfg(test)]

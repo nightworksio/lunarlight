@@ -24,19 +24,19 @@ namespace Lunarlight\Http {
     final class MultipartLimits
     {
         /** The most bytes of a body that are read where none are given. */
-        public const int MOST_BYTES = 33554432;
+        public const int BYTES = 33554432;
 
         /** The most parts that are read where none are given. */
-        public const int MOST_PARTS = 1000;
+        public const int PARTS = 1000;
 
         /** The most bytes of one part's headers that are read where none are given. */
-        public const int MOST_HEADER_BYTES = 8192;
+        public const int HEADER_BYTES = 8192;
 
         /** The most bytes of one part's content that are read where none are given. */
-        public const int MOST_PART_BYTES = 33554432;
+        public const int PART_BYTES = 33554432;
 
         /** The most bytes of a part's name that are read where none are given. */
-        public const int MOST_NAME_BYTES = 256;
+        public const int NAME_BYTES = 256;
 
         /** The most bytes of a body that are read. */
         public readonly int $mostBytes;
@@ -54,18 +54,18 @@ namespace Lunarlight\Http {
         public readonly int $mostNameBytes;
 
         /**
-         * At most `most_bytes` bytes of a body and `most_parts` parts, and of one part
-         * `most_header_bytes` bytes of headers, `most_part_bytes` bytes of content and
-         * `most_name_bytes` bytes of its name, each the reader's own where it is left out.
+         * At most `mostBytes` bytes of a body and `mostParts` parts, and of one part
+         * `mostHeaderBytes` bytes of headers, `mostPartBytes` bytes of content and
+         * `mostNameBytes` bytes of its name, each the reader's own where it is left out.
          *
          * @throws ValueError where one is below zero
          */
         public function __construct(
-            ?int $most_bytes = null,
-            ?int $most_parts = null,
-            ?int $most_header_bytes = null,
-            ?int $most_part_bytes = null,
-            ?int $most_name_bytes = null,
+            ?int $mostBytes = null,
+            ?int $mostParts = null,
+            ?int $mostHeaderBytes = null,
+            ?int $mostPartBytes = null,
+            ?int $mostNameBytes = null,
         ) {
         }
     }
@@ -95,10 +95,10 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The boundary `content_type` names, a `Content-Type` read as a media type: `null` where it
+         * The boundary `contentType` names, a `Content-Type` read as a media type: `null` where it
          * is not `multipart/form-data`, cannot be read, or names no boundary or more than one.
          */
-        public static function of(string $content_type): ?Boundary
+        public static function of(string $contentType): ?Boundary
         {
         }
     }
@@ -285,7 +285,7 @@ namespace Lunarlight\Http {
      * A body that is not read as a form's parts, or one part of a name that more than one part has:
      * why, the byte of the body the fault is at and the part it is in, and nothing of the body.
      */
-    final class MultipartError extends InvalidArgumentException implements Problem\Explain
+    final class MultipartError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly MultipartKind $reason;

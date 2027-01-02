@@ -1,6 +1,7 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the languages and
-//! places by their names, in the order of those names, how a level of each
+//! places by their names, in the order of those names, the languages types are
+//! written in, how a level of each
 //! language is indented where nothing else is asked for, what a
 //! generator names and writes where it is asked for nothing, every word
 //! each language keeps from each place, what a scope of names holds and
@@ -13,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::doc::{ESCAPED, NAMED, START};
 use crate::generate::{HEADER, LAYOUT, NAMESPACE, ROOT};
-use crate::{Indent, Language, Place, Scope, WIDTHS};
+use crate::{Generator, Indent, Language, Place, Scope, WIDTHS};
 
 /// `indent` as the tables write it: a count of spaces, or `tab`.
 fn written(indent: Indent) -> Value {
@@ -58,6 +59,7 @@ fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "LANGUAGES": Language::ALL.map(Language::name),
+            "GENERATED": Generator::LANGUAGES.map(Language::name),
             "PLACES": Place::ALL.map(Place::name),
             "INDENTS": indents,
             "HEADER": HEADER,
@@ -82,8 +84,6 @@ fn the_tables_are_the_constants() {
 
 #[test]
 fn an_indent_of_a_tab_is_written_by_its_name() {
-    // No language indents with a tab where nothing else is asked for, but
-    // a table that held one would name it.
     assert_eq!(written(Indent::Tab), json!("tab"));
     assert_eq!(written(Indent::Spaces(2)), json!(2));
 }

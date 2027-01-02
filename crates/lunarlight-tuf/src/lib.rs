@@ -55,9 +55,18 @@
 //! own signed it. An application that ships a later one than the store has
 //! starts from that one.
 //!
-//! Sigstore's has to be version 12 or later. Its eleventh lists a key under
-//! an id that is not the key's hash, which the specification has a client
-//! refuse as [`Kind::KeyId`], and so no earlier one is followed past it.
+//! # Key ids
+//!
+//! A file lists each key under an id, and the specification asks only that
+//! an id be unique in its file (TAP 12). So any id is taken, a file that
+//! lists one twice is refused as [`Kind::Malformed`], and a key counts once
+//! whatever ids it is listed under. Sigstore's eleventh root lists a key
+//! under an id that is not its hash, and is followed.
+//!
+//! A repository that holds itself to the older rule, one id per key and
+//! that the hash of it, is read with
+//! [`Repository::only_hashed_key_ids`], and a file that breaks it is
+//! refused as [`Kind::KeyId`].
 //!
 //! # What is refused
 //!
@@ -156,10 +165,7 @@ mod signed;
 
 pub use client::Client;
 pub use error::{Error, File, Kind};
-pub use limits::{
-    Limits, MOST_KEPT, MOST_ROLES, MOST_ROOT, MOST_ROOTS, MOST_SNAPSHOT, MOST_TARGET, MOST_TARGETS,
-    MOST_TIMESTAMP,
-};
+pub use limits::{KEPT, Limits, ROLES, ROOT, ROOTS, SNAPSHOT, TARGET, TARGETS, TIMESTAMP};
 pub use renewed::Renewed;
 pub use repository::Repository;
 pub use roles::Target;

@@ -1,10 +1,14 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { MOST_STEP_SUMMARY_BYTES as STEP_SUMMARY } from '@nightworksio/lunarlight-ci';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { parseObject } from '@nightworksio/lunarlight-json';
+import type { Said } from '@nightworksio/lunarlight-said';
 
 import { type Annotated, annotated, annotations } from './annotated.ts';
-import { type Finding, type Status, worst } from './finding.ts';
-import { STEP_SUMMARY, codeQuality, markdown, sarif } from './ci.ts';
+import { Finding, type Status, type Words, sentenceOf, worst } from './finding.ts';
+import { codeQuality, markdown, sarif, unplacedChecks } from './ci.ts';
+import * as messages from './messages.ts';
 import { github, text } from './render.ts';
+import type { Say } from './words.ts';
 
 /**
  * One thing a doctor checks: where it reaches whatever the project wants looked at. Most of what
@@ -19,12 +23,51 @@ export interface Check {
     run(): Promise<Finding>;
 }
 
+/**
+ * What looks for an application's secrets in a text before a report keeps it: the `Gate` of
+ * `@nightworksio/lunarlight-redact` is one, and this package needs nothing else of it.
+ */
+export interface SecretGate {
+    /** Answers where `text` holds none of the secrets it looks for, and throws where it holds one. */
+    check(text: string): unknown;
+}
+
+/**
+ * What waits for a while: the `Timer` of `@nightworksio/lunarlight-clock` is one, its
+ * `systemTimer` and its `StoppedTimer` for a test, and this package needs nothing else of it.
+ */
+export interface Timer {
+    /** Answers once `milliseconds` have passed. */
+    sleep(milliseconds: number): Promise<void>;
+}
+
+/** The finding of a check that gave no answer within `milliseconds`. */
+function late(milliseconds: number): Finding {
+    // A message holds a whole number that a number writes exactly.
+    const whole = Math.min(Math.max(Math.trunc(milliseconds) || 0, 0), Number.MAX_SAFE_INTEGER);
+    return Finding.fail(messages.lateWhat(whole), messages.lateMeans(), messages.lateTodo());
+}
+
 /** One line of a report: a check, named, and what it found. */
 export interface Checked {
     /** What names the check. A check that looks at several things answers once for each. */
     readonly id: string;
     readonly title: string;
+    /** What the title says in no language, where a message says it. */
+    readonly titleSaid?: Said | undefined;
     readonly finding: Finding;
+}
+
+/** The message each sentence of `checked` is said by, or nothing where each is words alone. */
+function saidBy({ titleSaid, finding }: Checked): { readonly said?: object } {
+    const { whatSaid, meansSaid, todoSaid } = finding;
+    const said = Object.entries({
+        title: titleSaid,
+        what: whatSaid,
+        means: meansSaid,
+        todo: todoSaid,
+    }).filter(([, one]) => one !== undefined);
+    return said.length === 0 ? {} : { said: Object.fromEntries(said) };
 }
 
 /**
@@ -85,9 +128,63 @@ export class Report {
         return report;
     }
 
+    /**
+     * Runs each of `checks` as {@link Report.run} does, and gives each `milliseconds` to answer, as
+     * `timer` counts them.
+     *
+     * A doctor is run when something is wrong, which is when a service does not answer, so a check
+     * that waits on one must not hang the doctor. A check that has not answered once the time has
+     * passed is reported as failed, saying it gave no answer within that many milliseconds, and the
+     * next check runs; what it answers later is not read. A promise cannot be called off, so the
+     * check and the timer's wait run on until they end, which a doctor that ends its process with
+     * its report's exit code does not wait for.
+     */
+    static async runWithin(
+        name: string,
+        checks: Iterable<Check>,
+        timer: Timer,
+        milliseconds: number,
+    ): Promise<Report> {
+        const report = new Report(name);
+        for (const check of checks) {
+            const passed = timer.sleep(milliseconds).then(() => undefined);
+            const finding = await Promise.race([check.run(), passed]);
+            report.push(check.id, check.title, finding ?? late(milliseconds));
+        }
+        return report;
+    }
+
     /** Adds what was found under the check `id`, titled `title`, after everything in the report. */
-    push(id: string, title: string, finding: Finding): void {
-        this.#checks.push(Object.freeze({ id, title, finding }));
+    push(id: string, title: Words, finding: Finding): void {
+        const { text, said } = sentenceOf(title);
+        this.#checks.push(Object.freeze({ id, title: text, titleSaid: said, finding }));
+    }
+
+    /**
+     * The same report, each sentence a message says in the language `say` puts it into: a check's
+     * title, and what a finding says. One that is words alone, or that `say` has no words for, stays
+     * as it is.
+     *
+     * Every renderer of the report it answers says the findings so. What a program reads is the same
+     * in both: an id, a status, the message in the JSON report, and a finding's fingerprint, which is
+     * made of its English. What a renderer says around the findings is put in a language by the
+     * `say` of {@link Report.text} and {@link Report.markdown}, which put the findings in it too.
+     */
+    translated(say: Say): Report {
+        const told = new Report(this.name);
+        told.#extension = this.#extension;
+        for (const { id, title, titleSaid, finding } of this.#checks) {
+            const words = titleSaid === undefined ? undefined : say(titleSaid);
+            told.#checks.push(
+                Object.freeze({
+                    id,
+                    title: words ?? title,
+                    titleSaid,
+                    finding: finding.translated(say),
+                }),
+            );
+        }
+        return told;
     }
 
     /**
@@ -101,7 +198,10 @@ export class Report {
      * and with each key once, since a reader that meets a key twice may take either value. A byte
      * order mark before it is passed over, as that reader passes over one, and is not written.
      *
-     * Nothing in it is redacted, so an application writes no credential into it.
+     * Nothing in it is redacted, so an application writes no credential into it. The JSON report
+     * and the SARIF log write it, and a SARIF log is uploaded to code scanning, so an application
+     * that writes what it was configured with there keeps it with
+     * {@link Report.setExtensionChecked}, which refuses an object that holds one of its secrets.
      *
      * @throws {JsonError} where the text is not one JSON object, has a key twice in an object, or
      *   is larger or deeper than the default limits. The report is then as it was.
@@ -109,6 +209,23 @@ export class Report {
     setExtension(object: string): void {
         parseObject(utf8(object));
         this.#extension = compacted(object.startsWith('\uFEFF') ? object.slice(1) : object);
+    }
+
+    /**
+     * Keeps `object` as {@link Report.setExtension} does, once `gate` finds none of the secrets it
+     * holds in it, however it is written there: as it is, escaped as JSON escapes it,
+     * percent-encoded, in Base64 or in hexadecimal. The object is published with the JSON report
+     * and the SARIF log, so an object that would publish a credential is never kept.
+     *
+     * @throws what `gate` throws where it finds a secret in the text, such as the redact package's
+     *   `Leak`, which says nothing of which or where; and what {@link Report.setExtension} throws.
+     *   The report is then as it was.
+     */
+    setExtensionChecked(gate: SecretGate, object: string): void {
+        // Within the limits first, as the gate bounds no text itself.
+        parseObject(utf8(object));
+        gate.check(object);
+        this.setExtension(object);
     }
 
     /** The application's own object, as the reports write it, where it keeps one. */
@@ -149,9 +266,14 @@ export class Report {
         }
     }
 
-    /** The report as lines for a person to read. */
-    text(): string {
-        return text(this);
+    /**
+     * The report as lines for a person to read. The words around the findings, the name of each
+     * part of one and the count, are as `say` puts each message of the crate's catalog, and in
+     * English where it is left out or has no words for one. What a check found is said in it too, as
+     * {@link Report.translated} says it.
+     */
+    text(say?: Say): string {
+        return text(this.#in(say), say);
     }
 
     /**
@@ -181,10 +303,11 @@ export class Report {
      * empty where not even its head fits. Every text of the report is made inert: each character
      * Markdown or HTML reads as syntax is written as its character reference, the dot of `www.`
      * too, every control and invisible character as its escape, and the lines of a value are
-     * joined by `<br>`, so no text adds markup, HTML, a link or a mention.
+     * joined by `<br>`, so no text adds markup, HTML, a link or a mention. What `say` answers is
+     * made inert too: it puts the words around the findings as {@link Report.text} has it do.
      */
-    markdown(within: number = STEP_SUMMARY): string {
-        return markdown(this, within);
+    markdown(within: number = STEP_SUMMARY, say?: Say): string {
+        return markdown(this.#in(say), within, say);
     }
 
     /**
@@ -207,6 +330,16 @@ export class Report {
      */
     codeQuality(unplacedAt?: string, indented = false): string {
         return codeQuality(this, unplacedAt, indented);
+    }
+
+    /**
+     * Each check that did not simply hold and that {@link Report.codeQuality} makes no issue of, as
+     * it points at no file and `unplacedAt` names none, in the order of the report: the checks
+     * {@link Report.annotated} leaves unplaced, for the caller to say elsewhere, such as in the
+     * job's log, so that none is left out unsaid.
+     */
+    codeQualityUnplaced(unplacedAt?: string): readonly Checked[] {
+        return unplacedChecks(this, unplacedAt);
     }
 
     /**
@@ -246,12 +379,18 @@ export class Report {
             version: VERSION,
             name: this.name,
             status: this.status,
-            checks: this.#checks.map(({ id, title, finding }) => ({
-                id,
-                title,
-                ...finding.toJSON(),
+            checks: this.#checks.map((checked) => ({
+                id: checked.id,
+                title: checked.title,
+                ...checked.finding.toJSON(),
+                ...saidBy(checked),
             })),
         };
+    }
+
+    /** The report as `say` puts it, where there is one. */
+    #in(say: Say | undefined): Report {
+        return say === undefined ? this : this.translated(say);
     }
 }
 

@@ -14,6 +14,7 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     let (clock, kv) = (ports.clock.clone(), Arc::clone(&ports.kv));
     let app = App::new(())
         .bearers(bearers("api"), crypto(), clock, Sessions::new(), kv)
+        .unwrap()
         .get("/me", |bearer: Bearer| async move {
             bearer.subject().unwrap_or_default().to_owned()
         })
@@ -52,7 +53,7 @@ fn a_bearer_of_an_application_that_admits_none_is_its_setting_s_fault() {
     assert!(!unadmitted.headers().contains_key(WWW_AUTHENTICATE));
     assert_eq!(
         Bearer::admitted(&Extensions::new()),
-        Err(AuthRefusal(SignInRefusal::Setting {
+        Err(AuthRefusal(SignInError::Setting {
             what: "admission of bearer tokens"
         }))
     );
@@ -72,6 +73,6 @@ fn a_bearer_is_read_from_the_extensions_of_a_request_admitted_past_the_router() 
     assert_eq!(Bearer::from((*bearer).clone()), bearer);
     assert_eq!(
         admitted(HeaderMap::new()),
-        Err(AuthRefusal(SignInRefusal::NoBearer { needs: &[] }))
+        Err(AuthRefusal(SignInError::NoBearer { needs: &[] }))
     );
 }

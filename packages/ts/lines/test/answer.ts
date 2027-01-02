@@ -3,7 +3,7 @@
 // `cases.ts` hands over as `kind`. Each answer is checked against what the package answers another
 // way too, as the crate's runner checks it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import {
     type Fields,

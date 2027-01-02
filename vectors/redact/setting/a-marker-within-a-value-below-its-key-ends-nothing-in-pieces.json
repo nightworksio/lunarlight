@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "setting/a-marker-within-a-value-below-its-key-ends-nothing-in-pieces",
+  "input": {
+    "pieces": [
+      "token",
+      ": |\n ",
+      " a [R",
+      "EDACT",
+      "ED] c",
+      "\n  [R",
+      "EDACT",
+      "ED]\n ",
+      " [RED",
+      "ACTED",
+      "] d [",
+      "REDAC",
+      "TED]\n",
+      "  b\nn",
+      "ext: ",
+      "shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token: |\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\n  [REDACTED] [REDACTED] [REDACTED]\n  [REDACTED]\nnext: shown",
+      "report": {
+        "key:token": 4
+      }
+    }
+  }
+}

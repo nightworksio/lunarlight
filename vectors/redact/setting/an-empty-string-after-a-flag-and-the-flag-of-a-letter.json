@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-empty-string-after-a-flag-and-the-flag-of-a-letter",
+  "input": {
+    "text": "--password '' -x"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password '' -x",
+      "report": {}
+    }
+  }
+}

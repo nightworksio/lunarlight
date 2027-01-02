@@ -16,7 +16,7 @@ mod limit {
         Attempts, FailedKind, Kv, Limit, Limiter, Pair, Rate, RecordError, Stamped, StoreError,
         Versionstamp, Window,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv, answered};
+    use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 
     use crate::limits::{
         MINUTE, SECOND, admit, done, five, kept, key, minute, pair, prefix, start,
@@ -24,7 +24,7 @@ mod limit {
 
     #[test]
     fn a_limit_lets_its_burst_through_and_then_one_each_interval() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let pair = pair();
         let chain = [(&pair, "192.0.2.7")];
@@ -57,7 +57,7 @@ mod limit {
 
     #[test]
     fn a_request_refused_takes_nothing_and_writes_nothing() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let pair = pair();
         let never = done(limiter.admit(&[(&pair, "a")], 3)).unwrap();
@@ -69,7 +69,7 @@ mod limit {
 
     #[test]
     fn a_limit_that_paces_nothing_lets_everything_through_and_keeps_nothing() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let open = Limit::new("open", Rate::UNPACED.burst(3));
         for _ in 0..10 {
@@ -81,7 +81,7 @@ mod limit {
 
     #[test]
     fn a_limit_that_kept_nothing_is_given_nothing_back() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (open, pair) = (Limit::new("open", Rate::UNPACED.burst(3)), pair());
         let refused = done(limiter.admit(&[(&open, "a"), (&pair, "a")], 3)).unwrap();
@@ -92,7 +92,7 @@ mod limit {
 
     #[test]
     fn no_limits_let_every_request_through() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let verdict = admit(&limiter, &[]);
         assert!(verdict.admitted());
@@ -101,14 +101,14 @@ mod limit {
 
     #[test]
     fn a_chain_lets_a_request_through_where_every_limit_does_and_names_the_tightest() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (pair, five) = (pair(), five());
         let chain = [(&five, "everyone"), (&pair, "a")];
         let first = admit(&limiter, &chain);
         assert_eq!((first.limit(), first.remaining()), (Some(1), 1));
         // Of two that hold as many, the first is named.
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let twin = Limit::new("twin", pair.mode());
         let tied = admit(&limiter, &[(&pair, "a"), (&twin, "a")]);
@@ -117,7 +117,7 @@ mod limit {
 
     #[test]
     fn a_limit_that_refuses_gives_back_what_those_before_it_took() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (pair, five) = (pair(), five());
         let chain = [(&five, "everyone"), (&pair, "a")];
@@ -142,7 +142,7 @@ mod limit {
 
     #[test]
     fn a_refusal_names_the_limit_that_waits_longest_and_takes_from_none_after_it() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let one = Limit::new("one", Rate::every(SECOND));
         let slow = Limit::new("slow", Rate::every(SECOND * 10));
@@ -173,7 +173,7 @@ mod limit {
 
     #[test]
     fn a_store_that_fails_fails_the_chain_and_gives_back_what_it_took() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (pair, five) = (pair(), five());
         kv.fail_next(StoreError::unavailable("gone"));
@@ -194,7 +194,7 @@ mod limit {
 
     #[test]
     fn a_later_limit_the_store_cannot_read_is_passed_over_in_a_refusal() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let one = Limit::new("one", Rate::every(SECOND));
         let slow = Limit::new("slow", Rate::every(SECOND * 10));
         let limiter = Limiter::new(&kv, &clock, prefix());
@@ -208,7 +208,7 @@ mod limit {
 
     #[test]
     fn a_giving_back_the_store_fails_is_left_undone() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let one = Limit::new("one", Rate::every(SECOND).burst(3));
         let pair = pair();
         let limiter = Limiter::new(&kv, &clock, prefix());
@@ -230,7 +230,7 @@ mod limit {
 
     #[test]
     fn a_key_that_holds_no_bucket_is_refused_and_left_alone() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let pair = pair();
         done(kv.set_if(&key("pair", "a"), b"a record of its own".to_vec(), None))
@@ -246,7 +246,7 @@ mod limit {
 
     #[test]
     fn a_bucket_changed_under_every_try_fails_as_contended() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let raced = Raced {
             kv: &kv,
             races: Mutex::new(1),
@@ -265,7 +265,7 @@ mod limit {
 
     #[test]
     fn a_sweep_removes_the_buckets_that_are_full_and_nothing_else() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (pair, five) = (pair(), five());
         assert!(admit(&limiter, &[(&pair, "a")]).admitted());
@@ -290,11 +290,11 @@ mod limit {
 
     #[test]
     fn one_subject_s_count_is_swept_alone_once_it_holds_nothing() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let limits = [(pair(), SECOND), (minute(), MINUTE)];
         for (limit, over) in &limits {
-            let clock = FakeClock::at(start());
+            let clock = StoppedClock::at(start());
             let limiter = Limiter::new(&kv, &clock, prefix());
             assert!(admit(&limiter, &[(limit, "a")]).admitted());
             assert!(admit(&limiter, &[(limit, "b")]).admitted());
@@ -314,7 +314,7 @@ mod limit {
 
     #[test]
     fn a_bucket_taken_from_while_it_is_swept_keeps_its_count() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let pair = pair();
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&pair, "a")]).admitted());
@@ -336,7 +336,7 @@ mod limit {
 
     #[test]
     fn a_limiter_shows_nothing_of_where_it_keeps_its_buckets() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, vec!["billing-api".to_owned()]);
         let shown = format!("{limiter:?}");
         assert_eq!(shown, "Limiter { .. }");
@@ -344,7 +344,7 @@ mod limit {
 
     #[test]
     fn a_window_lets_what_it_holds_through_and_says_its_first_refusal_once() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let minute = minute();
         let chain = [(&minute, "account-7")];
@@ -396,7 +396,7 @@ mod limit {
 
     #[test]
     fn a_window_refuses_a_cost_it_never_holds_and_marks_it_first() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let minute = minute();
         let never = done(limiter.admit(&[(&minute, "a")], 3)).unwrap();
@@ -423,7 +423,7 @@ mod limit {
 
     #[test]
     fn a_window_of_no_length_lets_everything_through_and_keeps_nothing() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let open = Limit::new("open", Window::of(Duration::ZERO).holds(3));
         for _ in 0..10 {
@@ -435,7 +435,7 @@ mod limit {
 
     #[test]
     fn a_bucket_that_refuses_is_never_first() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let pair = pair();
         assert!(admit(&limiter, &[(&pair, "a")]).admitted());
@@ -446,7 +446,7 @@ mod limit {
 
     #[test]
     fn a_window_and_a_bucket_chained_give_back_what_they_took() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let (minute, five) = (Limit::new("minute", Window::of(MINUTE).holds(5)), five());
         let pair = pair();
@@ -463,7 +463,7 @@ mod limit {
 
     #[test]
     fn a_window_later_in_a_refused_chain_is_named_and_marked_where_it_waits_longest() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let one = Limit::new("one", Rate::every(SECOND));
         let minute = minute();
@@ -480,7 +480,7 @@ mod limit {
         let again = admit(&limiter, &chain);
         assert_eq!((again.limit(), again.first()), (Some(1), false));
         // A window that waits no longer than the bucket is not named, nor marked.
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let slow = Limit::new("slow", Rate::every(MINUTE * 10));
         let chain = [(&slow, "a"), (&minute, "a")];
@@ -497,7 +497,7 @@ mod limit {
 
     #[test]
     fn a_window_that_ended_is_given_nothing_back() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let minute = minute();
         let pair = pair();
         let limiter = Limiter::new(&kv, &clock, prefix());
@@ -527,7 +527,7 @@ mod limit {
 
     #[test]
     fn a_mark_the_store_fails_is_not_first_and_the_next_refusal_is() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let minute = minute();
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&minute, "a")]).admitted());
@@ -543,7 +543,7 @@ mod limit {
 
     #[test]
     fn of_isolates_refused_at_once_one_is_told_it_was_first() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let minute = minute();
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&minute, "a")]).admitted());
@@ -568,7 +568,7 @@ mod limit {
 
     #[test]
     fn of_isolates_that_take_a_window_s_last_request_at_once_one_goes() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let minute = minute();
         let limiter = Limiter::new(&kv, &clock, prefix());
         assert!(admit(&limiter, &[(&minute, "a")]).admitted());
@@ -589,7 +589,7 @@ mod limit {
 
     #[test]
     fn a_key_that_holds_no_window_is_refused_and_left_alone() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let minute = minute();
         // A bucket kept under a limit renamed to a window's mode.
@@ -606,7 +606,7 @@ mod limit {
 
     #[test]
     fn a_sweep_removes_the_windows_that_ended_and_nothing_else() {
-        let (kv, clock) = (FakeKv::default(), FakeClock::at(start()));
+        let (kv, clock) = (FakeKv::default(), StoppedClock::at(start()));
         let limiter = Limiter::new(&kv, &clock, prefix());
         let minute = minute();
         assert!(admit(&limiter, &[(&minute, "a")]).admitted());
@@ -738,7 +738,7 @@ mod limit {
     /// between a sweep's listing and its removal.
     struct Taking<'a> {
         kv: &'a FakeKv,
-        clock: &'a FakeClock,
+        clock: &'a StoppedClock,
         limit: &'a Limit,
     }
 
@@ -777,7 +777,7 @@ mod limit {
     /// says.
     struct Marking<'a> {
         kv: &'a FakeKv,
-        clock: &'a FakeClock,
+        clock: &'a StoppedClock,
         limit: &'a Limit,
         marks: Mutex<usize>,
     }
@@ -824,7 +824,7 @@ mod limit {
     /// numbered `on`, the first being 0.
     struct Advancing<'a> {
         kv: &'a FakeKv,
-        clock: &'a FakeClock,
+        clock: &'a StoppedClock,
         by: Duration,
         on: Mutex<Option<usize>>,
     }

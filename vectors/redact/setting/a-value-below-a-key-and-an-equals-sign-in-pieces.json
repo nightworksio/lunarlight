@@ -1,0 +1,50 @@
+{
+  "component": "redact",
+  "case": "setting/a-value-below-a-key-and-an-equals-sign-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      " =",
+      "\n  o",
+      "ne\n",
+      "  two",
+      "\nn",
+      "ext ",
+      "= s",
+      "hown\n",
+      "to",
+      "ken ",
+      "= t",
+      "hree\n",
+      "  ",
+      "four",
+      "\nne",
+      "xt = ",
+      "sh",
+      "own\n",
+      "tok",
+      "en=fi",
+      "ve",
+      " six",
+      "\n  ",
+      "shown",
+      "\ne",
+      "xpor",
+      "t t",
+      "oken ",
+      "=\n",
+      "  sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password =\n  [REDACTED]\n  [REDACTED]\nnext = shown\ntoken = [REDACTED]\n  [REDACTED]\nnext = shown\ntoken=[REDACTED] six\n  shown\nexport token =\n  shown",
+      "report": {
+        "key:password": 2,
+        "key:token": 3
+      }
+    }
+  }
+}

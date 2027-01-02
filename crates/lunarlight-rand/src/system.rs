@@ -25,9 +25,7 @@ impl Random for SystemRandom {
 /// is no part of what a caller compiles against. Its message names an
 /// operating system's error code or the missing backend, never a byte.
 fn unavailable(refused: getrandom::Error) -> RandomError {
-    RandomError::Unavailable {
-        detail: refused.to_string(),
-    }
+    RandomError::unavailable(refused)
 }
 
 #[cfg(test)]
@@ -68,9 +66,7 @@ mod tests {
         let refused = unavailable(getrandom::Error::UNSUPPORTED);
         assert_eq!(
             refused,
-            RandomError::Unavailable {
-                detail: "getrandom: this target is not supported".to_owned(),
-            }
+            RandomError::unavailable("getrandom: this target is not supported")
         );
         assert_eq!(
             refused.to_string(),

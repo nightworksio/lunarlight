@@ -62,7 +62,9 @@ What is here:
   `Proxy`, with `ProxyCredentials`, whether a proxy reached in the
   clear may be told who asks, which it is not by default, and
   `Policy::proxy_at`, a proxy's URL read as that says, a `ProxyAt`
-  or a `NotAProxy` with the `ProxyFault` that says why, `Roots`,
+  or a `NotAProxy` with the `ProxyFault` that says why, with
+  `environment_proxy` for what an environment variable names, which
+  may leave its scheme out, `Roots`,
   `Pin`, with `Pin::list`, the pins a list writes one on each
   line, so the certificate in use and the next both pass while one is
   rotated, or a `NotAPinList` with the `PinListFault` and the line
@@ -72,6 +74,11 @@ What is here:
   special-use name such as `printer.local` is refused unasked, as it is
   by default, and `OneLabel`, the hosts of one label, such as `db`, it may
   lead to wherever they are, each other one being refused unasked.
+- A body read as it arrives: where the client it wraps is a
+  `lunarlight_http` `StreamedHttp`, so is `Egress`, and a `Keeping`
+  and a `Following` with it. Each hop is checked as any other, the body
+  is read to `Policy::streamed_most` bytes, a limit of its own, and the
+  policy's times run on to its end.
 - `Policy::IDLE_PASSED`, `Policy::TOTAL_PASSED` and
   `Policy::DEADLINE_PASSED`, why a request was given up on, the same
   whichever adapter sent it.
@@ -91,30 +98,38 @@ What is here:
   and the refusal is the `Misdirected` an `HttpError` keeps.
   A dial and a WebSocket's handshake are held to them as well, before
   a name is looked up, and `Egress::dialing` and `Egress::opening`
-  refuse one as `Inward::Misdirected`.
+  refuse one as `InwardError::Misdirected`.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is
   refused, with the `EntryFault` that says what is wrong with it. A
   host on either list is one every client reaches: an A-label that
   writes no name UTS #46 takes, such as `xn--a`, is refused, as
   browsers, Node and the Rust clients refuse it.
-- `Unkept` and `NoResolver`, or `Timed` where it has a timer to keep a
+- `HostedError` and `NoResolver`, or `Timed` where it has a timer to keep a
   deadline by, for a host that looks names up itself,
   and so keeps less of a policy, with what every adapter for such a host
   says alike: `held_to_addresses`, the request or the connection it
   cannot make, `counted`, a limit in the unit the host counts in, and
   `timer_millis`, a timeout as a JavaScript timer takes it.
+- `Failed`, how far a request an adapter sent got and why no further,
+  made an `HttpError` where the adapter answers, and `unopened`, the
+  error of a connection that did not open in time.
 - `as_judged`, a client's reading of the URL it was handed, where it
   leads where the policy judged it to: every adapter hands its client the
   URL as it was judged, hands `as_judged` what the client made of it,
   and sends nothing a reader of its own took elsewhere.
 - `Tunnels`, what a proxy reads a request for a tunnel with, HTTP's
-  `CONNECT`: the bytes received read as a `Tunnel`, a host and a port
-  that `Egress::tunnelling` judges as it judges a dial, and answered
-  with `OPENED` or a `Refused`'s answer, which says why. It is told
-  whom it `Admits`: anyone, or whoever sends one of the `Login`s it
-  holds, each a user and a password a client can send, or `NotALogin`.
-  It reads and writes no socket: the proxy connects to the addresses the
-  tunnel is held to, and copies each side to the other.
+  `CONNECT`: the bytes received read as a `Tunnel`, a host and a port that
+  `Egress::tunnelling` judges as it judges a dial, and answered with
+  `OPENED` or a `TunnelError`'s answer, which says why. A refusal for what
+  the host stands for, inside, this host's own, nothing or not looked up, is
+  answered alike, so a client maps no internal name; its `kind` tells the
+  proxy's log which it was. It is told whom it `Admits`: anyone, or
+  whoever sends one of the `Login`s it holds, each a user and a password a
+  client can send, or `LoginError`. `Tunnels::without_host` takes a
+  request without a `Host`, and `TunnelError::answer_saying` answers one
+  refused in the caller's words. It reads and writes no socket: the proxy
+  connects to the addresses the tunnel is held to, and copies each side to
+  the other.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it, and `outward::internal_ranges`, the ranges
   it refuses as a list to read.
@@ -122,13 +137,11 @@ What is here:
   `DynResolver` for the caller that needs it as a trait object.
 
 With the `problem` feature, which is off by default, an
-`Inward`, a tunnel's `Refused`, an `Unresolved`,
+`InwardError`, a tunnel's `TunnelError`, a `ResolverError`,
 a `NotAHost`, a `NotAnOrigin`, a `NotAProxy`, a `NotAPinList`,
-a `NotALogin` and a `NoTimeout` each explain themselves as a
-`lunarlight_problem::Problem`.
-
-The last does so with that crate's own `clock` feature, as the errors of
-`lunarlight-clock`, below it, are explained there.
+and a `LoginError` each explain themselves as a
+`lunarlight_problem::Problem`, and `lunarlight-clock`'s `NoTimeout`, below
+it, is explained with that crate's own `clock` feature.
 
 This crate decides, and neither sends nor connects. A runtime adapter
 does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and

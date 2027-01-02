@@ -1,6 +1,7 @@
-//! A bucket passes the suite every implementation of the files port
-//! passes, over a stand-in for S3 held in memory that answers each request
-//! as S3 does, and passes it again over what a run before left.
+//! A bucket passes the suites every store of objects and every
+//! implementation of the files port pass, over a stand-in for S3 held in
+//! memory that answers each request as S3 does, and passes them again over
+//! what a run before left.
 
 #[cfg(test)]
 mod conformance {
@@ -9,13 +10,16 @@ mod conformance {
     use std::future::{Future, ready};
     use std::sync::{Arc, Mutex};
 
+    use lunarlight_encoding::percent::{Kept, decode, encode};
     use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
-    use lunarlight_http::percent::{Kept, decode, encode};
     use lunarlight_http::range;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::conformance::{files_conformance, opened_conformance};
-    use lunarlight_testkit::{FakeClock, answered};
+    use lunarlight_testkit::conformance::{
+        files_conformance, objects_conformance, opened_conformance, parted_conformance,
+        ranged_conformance, staged_conformance,
+    };
+    use lunarlight_testkit::{StoppedClock, answered};
 
     /// Where the stand-in's bucket is.
     const BUCKET: &str = "http://127.0.0.1:9000/notes/";
@@ -25,13 +29,138 @@ mod conformance {
     /// put that an object already there refuses `412`, an object asked
     /// after with its length, its tag and when it was last put, a range of one
     /// where the tag it is asked by is its own, and its keys listed below a
-    /// prefix and after a key, each name escaped.
+    /// prefix and after a key, each name escaped. Beside them are the uploads
+    /// in parts under way.
     #[derive(Default)]
-    struct Stand(Mutex<BTreeMap<String, Vec<u8>>>);
+    struct Stand(Mutex<BTreeMap<String, Vec<u8>>>, Mutex<Uploads>);
+
+    /// The uploads in parts under way, by the name each was given, and how
+    /// many were begun.
+    #[derive(Default)]
+    struct Uploads {
+        begun: u32,
+        under_way: BTreeMap<String, Upload>,
+    }
+
+    /// An upload under way: the key it is to, and its parts by their numbers.
+    struct Upload {
+        key: String,
+        parts: BTreeMap<u16, Vec<u8>>,
+    }
 
     /// The text `escaped` writes.
     fn text(escaped: &str) -> String {
         String::from_utf8(decode(escaped)).unwrap()
+    }
+
+    /// What `query` gives `name`, or nothing where it does not name it.
+    fn queried(query: &str, name: &str) -> String {
+        let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
+        let found = pairs.find(|pair| pair.0 == name);
+        found.map(|pair| text(pair.1)).unwrap_or_default()
+    }
+
+    /// S3's refusal `status` with the error `code`.
+    fn error(status: u16, code: &str) -> Response {
+        let body = format!("<Error><Code>{code}</Code><Message>Refused.</Message></Error>");
+        Response::new(status, Headers::new(), body)
+    }
+
+    impl Uploads {
+        /// S3's answer to a listing of the uploads under way asked for by
+        /// `query`: those to a key that begins with its prefix, after the one
+        /// it marks.
+        fn listing(&self, query: &str) -> Response {
+            let prefix = queried(query, "prefix");
+            let after = (
+                queried(query, "key-marker"),
+                queried(query, "upload-id-marker"),
+            );
+            let mut left: Vec<(&String, &String)> = self
+                .under_way
+                .iter()
+                .map(|(id, upload)| (&upload.key, id))
+                .filter(|(key, id)| key.starts_with(&prefix) && (*key, *id) > (&after.0, &after.1))
+                .collect();
+            left.sort();
+            let mut named = String::new();
+            for (key, id) in left {
+                let key = encode(key.as_bytes(), Kept::UNRESERVED);
+                write!(
+                    named,
+                    "<Upload><Key>{key}</Key><UploadId>{id}</UploadId>\
+                     <Initiated>2026-12-14T12:00:00.000Z</Initiated></Upload>"
+                )
+                .unwrap();
+            }
+            let body = format!(
+                "<ListMultipartUploadsResult><EncodingType>url</EncodingType>{named}\
+                 </ListMultipartUploadsResult>"
+            );
+            Response::new(200, Headers::new(), body)
+        }
+
+        /// S3's answer to `request` of an upload to `key`, asked by `query`,
+        /// which puts an upload joined among the objects `held`.
+        fn answer(
+            &mut self,
+            request: &Request,
+            key: &str,
+            query: &str,
+            held: &mut BTreeMap<String, Vec<u8>>,
+        ) -> Response {
+            if query == "uploads=" {
+                self.begun += 1;
+                let id = format!("upload-{}", self.begun);
+                let body = format!(
+                    "<InitiateMultipartUploadResult><UploadId>{id}</UploadId></InitiateMultipartUploadResult>"
+                );
+                let upload = Upload {
+                    key: key.to_owned(),
+                    parts: BTreeMap::new(),
+                };
+                self.under_way.insert(id, upload);
+                return Response::new(200, Headers::new(), body);
+            }
+            let id = queried(query, "uploadId");
+            let upload = self.under_way.get_mut(&id);
+            let Some(upload) = upload.filter(|upload| upload.key == key) else {
+                return error(404, "NoSuchUpload");
+            };
+            // A part is tagged without the quotes a tag of an object has, so
+            // that it is named in a join as it is.
+            let tagged = |part: &[u8]| tag(part).trim_matches('"').to_owned();
+            match request.method {
+                Method::Put => {
+                    let number = queried(query, "partNumber").parse().unwrap();
+                    let told = vec![("ETag", tagged(&request.body))];
+                    upload.parts.insert(number, request.body.clone());
+                    Response::new(200, Headers::received(told), "")
+                }
+                Method::Post => {
+                    let body = String::from_utf8(request.body.clone()).unwrap();
+                    let named = body.split("<ETag>").skip(1);
+                    let named: Vec<&str> = named
+                        .filter_map(|rest| Some(rest.split_once("</ETag>")?.0))
+                        .collect();
+                    let tags: Vec<String> =
+                        upload.parts.values().map(|part| tagged(part)).collect();
+                    if named != tags {
+                        return error(400, "InvalidPart");
+                    }
+                    let parts = std::mem::take(&mut upload.parts);
+                    held.insert(key.to_owned(), parts.into_values().flatten().collect());
+                    self.under_way.remove(&id);
+                    let body = "<CompleteMultipartUploadResult></CompleteMultipartUploadResult>";
+                    Response::new(200, Headers::new(), body)
+                }
+                Method::Delete => {
+                    self.under_way.remove(&id);
+                    Response::new(204, Headers::new(), "")
+                }
+                method => panic!("S3 is not asked {method} of an upload"),
+            }
+        }
     }
 
     /// S3's answer to a listing asked for by `query`, of the keys `held`:
@@ -39,11 +168,7 @@ mod conformance {
     /// and, where it names a delimiter, what those with one after the
     /// prefix begin with, once each.
     fn listing(held: &BTreeMap<String, Vec<u8>>, query: &str) -> Response {
-        let value = |name: &str| {
-            let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
-            let found = pairs.find(|pair| pair.0 == name);
-            found.map(|pair| text(pair.1)).unwrap_or_default()
-        };
+        let value = |name: &str| queried(query, name);
         assert_eq!(
             (value("list-type"), value("encoding-type")),
             ("2".to_owned(), "url".to_owned())
@@ -135,8 +260,12 @@ mod conformance {
                 && signed
                 && request.method == Method::Get
             {
-                let held = self.0.lock().unwrap();
-                return Ok(listing(&held, query).within(request.reads()));
+                let listed = if query.ends_with("&uploads=") {
+                    self.1.lock().unwrap().listing(query)
+                } else {
+                    listing(&self.0.lock().unwrap(), query)
+                };
+                return Ok(listed.within(request.reads()));
             }
             let Some(key) = url.strip_prefix(BUCKET).filter(|_| signed) else {
                 return Err(HttpError::new(
@@ -145,8 +274,13 @@ mod conformance {
                     "not S3's",
                 ));
             };
-            let key = text(key);
             let mut held = self.0.lock().unwrap();
+            if let Some((key, query)) = key.split_once('?') {
+                let mut uploads = self.1.lock().unwrap();
+                let answer = uploads.answer(request, &text(key), query, &mut held);
+                return Ok(answer.within(request.reads()));
+            }
+            let key = text(key);
             let none = "<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>";
             let answer = match (request.method, held.get(&key)) {
                 (Method::Get | Method::Head, Some(held)) => object(request, held),
@@ -185,11 +319,26 @@ mod conformance {
             endpoint: Some("http://127.0.0.1:9000".to_owned()),
         };
         let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
-        let clock = FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
+        let clock = StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap());
         let objects = S3Objects::new(&bucket, keys, Arc::new(Stand::default()), clock).unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                answered(objects_conformance().run(&objects)).unwrap(),
+                Ok(())
+            );
+            assert_eq!(
+                answered(ranged_conformance().run(&objects)).unwrap(),
+                Ok(())
+            );
+            assert_eq!(
+                answered(parted_conformance().run(&objects)).unwrap(),
+                Ok(())
+            );
+        }
         let files = S3Files::new(objects);
         for _ in 0..2 {
             assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
+            assert_eq!(answered(staged_conformance().run(&files)).unwrap(), Ok(()));
             assert_eq!(answered(opened_conformance().run(&files)).unwrap(), Ok(()));
         }
     }

@@ -32,9 +32,7 @@ impl Random for Handed<'_> {
         let mut drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
         let left = self.handed.get(*drawn..).unwrap_or_default();
         let Some((part, _)) = left.split_at_checked(bytes.len()) else {
-            return Err(RandomError::Unavailable {
-                detail: "the host handed too few random bytes".to_owned(),
-            });
+            return Err(RandomError::TooFew);
         };
         bytes.copy_from_slice(part);
         *drawn = drawn.saturating_add(part.len());
@@ -54,7 +52,9 @@ mod tests {
         assert_eq!(two, [1, 2]);
         handed.fill(&mut two).unwrap();
         assert_eq!(two, [3, 4]);
-        assert!(handed.fill(&mut two).is_err());
+        // A refusal that quotes nobody, so a module that draws from a host
+        // alone carries no rules of withholding.
+        assert_eq!(handed.fill(&mut two), Err(RandomError::TooFew));
         let mut one = [0; 1];
         handed.fill(&mut one).unwrap();
         assert_eq!(one, [5]);

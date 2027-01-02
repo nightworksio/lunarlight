@@ -68,6 +68,11 @@ mod splice;
 ///   header can open it is a section of its own in the same place.
 ///
 /// A line added takes the line end of the file's first line.
+///
+/// An edit reads the file it makes, within its limits, so that the place of
+/// everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes and however many keys the table it writes
+/// has.
 #[derive(Clone)]
 pub struct Toml {
     original: String,
@@ -116,12 +121,10 @@ impl Toml {
     /// names one.
     pub fn read(text: &str, limits: impl Into<Limits>) -> Result<Self, Error> {
         let limits = limits.into();
-        bounded(text, limits)?;
-        let document = document::read(text).map_err(|refusal| refused(text, refusal))?;
         Ok(Self {
+            document: structure(text, limits)?,
             original: text.to_owned(),
             text: text.to_owned(),
-            document,
             limits,
         })
     }
@@ -206,9 +209,10 @@ impl Toml {
     /// the value at `path`, at the first byte that names what the path
     /// reaches in the file. [`Kind::TooDeep`] at no place for a value whose
     /// lists and tables nest more than [`MOST_DEPTH`](super::MOST_DEPTH)
-    /// deep, which no file holds where it can be read back. The bounds of the limits it was read within
-    /// over the file it would make, and a refusal of what it would make
-    /// as [`read`](Self::read) refuses a file, at its byte in that text.
+    /// deep, which no file holds where it can be read back. The bounds of
+    /// the limits it was read within over the file it would make, and a
+    /// refusal of what it would make as [`read`](Self::read) refuses a
+    /// file, at its byte in that text.
     pub fn set<S: AsRef<str>>(&mut self, path: &[S], value: &Value) -> Result<(), Error> {
         let steps = steps(path);
         let node = self.found(&steps)?;
@@ -230,7 +234,7 @@ impl Toml {
             let text = self
                 .added(table, steps.get(depth..).unwrap_or_default(), value)
                 .unwrap_or_else(|| self.text.clone());
-            return self.made(&text);
+            return self.made(text);
         }
         let node = self.found(&steps)?;
         self.written(node, &steps, value)
@@ -310,16 +314,14 @@ impl Toml {
             None if index == members.len() => self.added(table, &[key], value),
             None => return Err(self.refusal(Kind::NoPath, table, &steps)),
         };
-        let made = Self::read(&text.unwrap_or_else(|| self.text.clone()), self.limits)?;
+        let text = text.unwrap_or_else(|| self.text.clone());
+        let made = structure(&text, self.limits)?;
         // Where the key landed is read back: TOML has no place for it at
         // `index` where it is read anywhere else.
-        let landed = made.document.walk(&within).found().and_then(|table| {
-            made.document.members(table).iter().position(|&member| {
-                made.document
-                    .nodes
-                    .get(member)
-                    .is_some_and(|held| held.key == key)
-            })
+        let landed = made.walk(&within).found().and_then(|table| {
+            let named =
+                |&member: &usize| made.nodes.get(member).is_some_and(|held| held.key == key);
+            made.members(table).iter().position(named)
         });
         if landed != Some(index) {
             let in_way = members
@@ -329,7 +331,9 @@ impl Toml {
                 .unwrap_or(table);
             return Err(self.refusal(Kind::Mismatch, in_way, &steps));
         }
-        self.made(made.text())
+        self.text = text;
+        self.document = made;
+        Ok(())
     }
 
     /// The text with `key` set to `value` in the table `table`, written
@@ -452,7 +456,7 @@ impl Toml {
             kept = name.end;
         }
         text.push_str(self.slice(kept..));
-        self.made(&text)
+        self.made(text)
     }
 
     /// Takes every key out of the table at `path`, the file's own for the
@@ -490,10 +494,10 @@ impl Toml {
             return Ok(());
         }
         let members = self.document.members(table);
-        let text = without(&self.text, Ends::Newline, self.document.removal(&members));
+        let text = self.without(table, &members)?;
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
-        self.made(&text)
+        self.made(text)
     }
 
     /// Adds `value` as the last item of the array or the array of tables at
@@ -540,7 +544,7 @@ impl Toml {
             }
             _ => return Err(self.refusal(Kind::Mismatch, node, &steps)),
         };
-        self.made(&text)
+        self.made(text)
     }
 
     /// Writes `comment` on lines of its own, each `# ` and one of its lines,
@@ -562,7 +566,8 @@ impl Toml {
     /// use lunarlight_toml::{Limits, Toml, Value};
     ///
     /// let mut file = Toml::read("[[routes]]\nid = \"a\"\n", Limits::new())?;
-    /// file.push(&["routes"], &Value::Table(vec![("id".to_owned(), Value::Text("b".to_owned()))]))?;
+    /// let route = Value::Table(vec![("id".to_owned(), Value::Text("b".to_owned()))]);
+    /// file.push(&["routes"], &route)?;
     /// file.comment(&["routes", "1"], "imported from a.toml")?;
     /// assert_eq!(
     ///     file.text(),
@@ -600,7 +605,7 @@ impl Toml {
             .collect();
         let at = self.document.nodes.get(node).map_or(0, |held| held.at);
         let text = self.line_before(at, &lines.join(end));
-        self.made(&text)
+        self.made(text)
     }
 
     /// Whether the node `node` is within an array or an inline table: an
@@ -725,6 +730,20 @@ impl Toml {
 
     /// The node `steps` names, or why it names none.
     fn found(&self, steps: &[&str]) -> Result<usize, Error> {
+        self.reached(steps, [Kind::NoPath, Kind::Mismatch])
+    }
+
+    /// The node `steps` names in the file a section is spliced from, or
+    /// why it names none, as [`Kind::NoSource`] and
+    /// [`Kind::SourceMismatch`]: the caller tells by the kind which of the
+    /// two files the place is in.
+    fn source(&self, steps: &[&str]) -> Result<usize, Error> {
+        self.reached(steps, [Kind::NoSource, Kind::SourceMismatch])
+    }
+
+    /// The node `steps` names, or the refusal of `missing` where it names
+    /// none and of `mismatch` where it steps into a value of another kind.
+    fn reached(&self, steps: &[&str], [missing, mismatch]: [Kind; 2]) -> Result<usize, Error> {
         let (kind, node) = match self.document.walk(steps) {
             Walk::Found(node) if !steps.is_empty() => return Ok(node),
             Walk::Found(node)
@@ -732,11 +751,11 @@ impl Toml {
             | Walk::Blocked {
                 node,
                 mismatch: false,
-            } => (Kind::NoPath, node),
+            } => (missing, node),
             Walk::Blocked {
                 node,
                 mismatch: true,
-            } => (Kind::Mismatch, node),
+            } => (mismatch, node),
         };
         Err(self.refusal(kind, node, steps))
     }
@@ -758,20 +777,17 @@ impl Toml {
     }
 
     /// The file made `text`, as it was read in the first place.
-    fn made(&mut self, text: &str) -> Result<(), Error> {
-        let made = Self::read(text, self.limits)?;
-        *self = Self {
-            original: std::mem::take(&mut self.original),
-            ..made
-        };
+    fn made(&mut self, text: String) -> Result<(), Error> {
+        self.document = structure(&text, self.limits)?;
+        self.text = text;
         Ok(())
     }
 
     /// Writes `value` at the node `node`, which `steps` names: over its
     /// value, into a table where it is a table, or in place of a table,
     /// which is taken out and the key added again. An item of an array of
-    /// tables can be nothing but a table. An inline table cleared and given
-    /// each key is written in braces as the value is written whole.
+    /// tables can be nothing but a table, and an inline table is written
+    /// over in braces.
     fn written(&mut self, node: usize, steps: &[&str], value: &Value) -> Result<(), Error> {
         if self.document.value_of(&self.text, node).as_ref() == Some(value) {
             return Ok(());
@@ -782,7 +798,7 @@ impl Toml {
             .get(node)
             .ok_or_else(|| self.refusal(Kind::NoPath, node, steps))?;
         match (&held.shape, value) {
-            (Shape::Table(_), Value::Table(entries)) => self.refilled(steps, entries),
+            (Shape::Table(_), Value::Table(_)) => self.refilled(steps, value),
             (Shape::Table(table), _) if table.how == How::Item => {
                 Err(self.refusal(Kind::Mismatch, node, steps))
             }
@@ -796,19 +812,20 @@ impl Toml {
                     _ => Scalar::Basic,
                 };
                 let text = self.spliced(held.value.clone(), &value.written(spelt));
-                self.made(&text)
+                self.made(text)
             }
         }
     }
 
-    /// Clears the table `steps` names and inserts each of `entries` into
-    /// it in their order, or leaves the file as it was where any of it is
+    /// Clears the table `steps` names and writes each key of `value`, a
+    /// table, into it, or leaves the file as it was where any of it is
     /// refused.
-    fn refilled(&mut self, steps: &[&str], entries: &[(String, Value)]) -> Result<(), Error> {
+    fn refilled(&mut self, steps: &[&str], value: &Value) -> Result<(), Error> {
         let mut filled = self.clone();
         filled.clear(steps)?;
-        for (key, value) in entries {
-            filled.insert(steps, key, value)?;
+        let table = filled.found(steps)?;
+        if let Some(text) = filled.filled(table, value) {
+            filled.made(text)?;
         }
         *self = filled;
         Ok(())
@@ -842,10 +859,21 @@ impl Toml {
 
     /// Takes out the node `node`, as [`remove`](Self::remove) says.
     fn cut(&mut self, node: usize) -> Result<(), Error> {
-        let text = without(&self.text, Ends::Newline, self.document.removal(&[node]));
+        let text = self.without(node, &[node])?;
         // What is left is shorter and has fewer lines, so it reads within
         // the limits the file was read within.
-        self.made(&text)
+        self.made(text)
+    }
+
+    /// The text without the lines of `nodes`, which `node` is or holds.
+    ///
+    /// They are whole lines of the document's own, in its order, which
+    /// `without` takes out. One it would not take is a removal TOML has no
+    /// place for, at `node`, as a mismatch is.
+    fn without(&self, node: usize, nodes: &[usize]) -> Result<String, Error> {
+        let removal = self.document.removal(nodes);
+        without(&self.text, Ends::Newline, removal)
+            .map_err(|_| self.refusal(Kind::Mismatch, node, &[]))
     }
 
     fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {
@@ -860,6 +888,12 @@ impl Toml {
             self.slice(range.end..)
         )
     }
+}
+
+/// What the TOML `text` holds, read within `limits`, or why it is refused.
+fn structure(text: &str, limits: Limits) -> Result<Document, Error> {
+    bounded(text, limits)?;
+    document::read(text).map_err(|refusal| refused(text, refusal))
 }
 
 /// The steps of `path`, as text: each a key as TOML reads it, the empty
@@ -896,7 +930,7 @@ fn shallow(steps: &[&str], value: &Value) -> Result<(), Error> {
         return Ok(());
     }
     let error = Error::asked(Kind::TooDeep {
-        limit: super::MOST_DEPTH,
+        most: super::MOST_DEPTH,
     });
     // The file's own table is no setting, so its refusal names none.
     Err(if steps.is_empty() {

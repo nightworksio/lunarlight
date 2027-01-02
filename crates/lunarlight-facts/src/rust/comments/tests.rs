@@ -94,6 +94,17 @@ fn a_character_opens_no_comment_and_a_lifetime_is_no_character() {
 }
 
 #[test]
+fn a_raw_string_of_many_hashes_is_read_in_one_pass() {
+    // Its `#`s after a `"` alone are counted: counted after each byte, these
+    // would take some 10^10 steps.
+    let hashes = "#".repeat(200_000);
+    let source = format!("r{hashes}\"{hashes}x // c");
+    assert_eq!(found(&source), []);
+    let closed = format!("r{hashes}\"{hashes}x\"{hashes} // c");
+    assert_eq!(lines(&closed), ["// c"]);
+}
+
+#[test]
 fn what_is_never_closed_runs_to_the_end() {
     for source in [
         "\"abc // d",

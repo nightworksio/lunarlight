@@ -1,0 +1,63 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-hooks-of-a-matrix-room",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "hooks": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 5, \"type\": \"matrix\", \"active\": true, \"events\": [\"push\"], \"url\": \"https://matrix.example/_matrix/client/v3/rooms/%21a:matrix.example/send/m.room.message\", \"metadata\": {\"homeserver_url\": \"https://matrix.example\", \"room_id\": \"!a:matrix.example\", \"message_type\": 1}}, {\"id\": 6, \"type\": \"discord\", \"active\": false, \"events\": [], \"url\": \"https://b.example/hook\", \"config\": {\"url\": \"https://a.example/hook\", \"content_type\": \"json\"}, \"metadata\": {\"username\": \"x\", \"icon_url\": \"\"}}, {\"id\": 7, \"type\": \"matrix\", \"active\": true, \"events\": [], \"url\": \"https://matrix.example/x\", \"metadata\": {\"homeserver_url\": \"\", \"room_id\": \"\"}}]"
+      },
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 5,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21a:matrix.example/send/m.room.message",
+          "events": [
+            "push"
+          ],
+          "active": true,
+          "masked": [],
+          "kind": "matrix",
+          "matrix": {
+            "homeserver": "https://matrix.example",
+            "room": "!a:matrix.example"
+          }
+        },
+        {
+          "id": 6,
+          "url": "https://a.example/hook",
+          "events": [],
+          "active": false,
+          "masked": [],
+          "kind": "discord",
+          "matrix": null
+        },
+        {
+          "id": 7,
+          "url": "https://matrix.example/x",
+          "events": [],
+          "active": true,
+          "masked": [],
+          "kind": "matrix",
+          "matrix": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/hooks?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/hooks?limit=50&page=2"
+      ]
+    }
+  }
+}

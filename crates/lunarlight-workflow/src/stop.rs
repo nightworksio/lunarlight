@@ -4,9 +4,17 @@ use std::fmt;
 use std::time::SystemTime;
 
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
+
+/// The most characters of a stop's words that are kept: a reason is kept with
+/// its instance, in one value of a store with its input, and a service's answer
+/// may be as long as it likes.
+///
+/// The cut is made once the credentials are withheld, and what it leaves is
+/// withheld again, which may make it a few characters longer.
+pub const MOST_REASON_CHARS: usize = 2048;
 
 /// Why a run of an instance stopped before its end, by kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,21 +68,22 @@ impl StopKind {
 /// in turn, as `?` hands it on.
 ///
 /// A workflow that fails its instance on its own account answers
-/// [`Stop::failed`]. Its words are kept with the failed instance, so every
-/// credential in them is withheld when it is made.
+/// [`StopError::failed`]. Its words are kept with the failed instance, so every
+/// credential in them is withheld when it is made, and no more than
+/// [`MOST_REASON_CHARS`] of them are kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Stop {
+pub struct StopError {
     reason: StopKind,
     said: Quoted,
     until: Option<SystemTime>,
 }
 
-impl Stop {
+impl StopError {
     /// A stop of kind `reason`, for `said`.
     fn of(reason: StopKind, said: impl fmt::Display) -> Self {
         Self {
             reason,
-            said: Quoted::new(said),
+            said: Quoted::excerpt(&said.to_string(), MOST_REASON_CHARS),
             until: None,
         }
     }
@@ -148,7 +157,7 @@ impl Stop {
     }
 }
 
-impl Stop {
+impl StopError {
     fn message(&self) -> Message<'_> {
         let said = self.said();
         match self.reason {
@@ -162,9 +171,9 @@ impl Stop {
     }
 }
 
-lunarlight_said::says!(Stop);
+lunarlight_said::says!(StopError);
 
-impl std::error::Error for Stop {}
+impl std::error::Error for StopError {}
 
 #[cfg(test)]
 mod tests {
@@ -178,12 +187,12 @@ mod tests {
             .checked_add(Duration::from_secs(60))
             .unwrap();
         let stops = [
-            (Stop::failed("refused"), "failed", true),
-            (Stop::asleep(at), "asleep", false),
-            (Stop::lost(), "lost", false),
-            (Stop::unreached("no answer"), "unreached", false),
-            (Stop::unreadable("damaged"), "unreadable", true),
-            (Stop::misnamed("a/b"), "misnamed", true),
+            (StopError::failed("refused"), "failed", true),
+            (StopError::asleep(at), "asleep", false),
+            (StopError::lost(), "lost", false),
+            (StopError::unreached("no answer"), "unreached", false),
+            (StopError::unreadable("damaged"), "unreadable", true),
+            (StopError::misnamed("a/b"), "misnamed", true),
         ];
         for (stop, kind, ends) in stops {
             assert_eq!((stop.kind(), stop.reason().ends()), (kind, ends));
@@ -192,54 +201,61 @@ mod tests {
                     .starts_with(&format!("the run stopped, {kind}: "))
             );
         }
-        assert_eq!(Stop::asleep(at).until(), Some(at));
+        assert_eq!(StopError::asleep(at).until(), Some(at));
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::failed("refused")).json(),
+            lunarlight_said::Says::said(&StopError::failed("refused")).json(),
             r#"{"id":"workflow.stopped.failed","arguments":{"reason":null}}"#
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::unreached("no answer")).json(),
+            lunarlight_said::Says::said(&StopError::unreached("no answer")).json(),
             r#"{"id":"workflow.stopped.unreached","arguments":{"reason":null}}"#
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::unreadable("damaged")).json(),
+            lunarlight_said::Says::said(&StopError::unreadable("damaged")).json(),
             r#"{"id":"workflow.stopped.unreadable","arguments":{"reason":null}}"#
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::misnamed("a/b")).json(),
+            lunarlight_said::Says::said(&StopError::misnamed("a/b")).json(),
             r#"{"id":"workflow.stopped.misnamed","arguments":{"reason":null}}"#
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::asleep(at)).json(),
+            lunarlight_said::Says::said(&StopError::asleep(at)).json(),
             r#"{"id":"workflow.stopped.asleep","arguments":{"reason":{"id":"workflow.reason.asleep","arguments":{}}}}"#
         );
         assert_eq!(
-            Stop::asleep(at).to_string(),
+            StopError::asleep(at).to_string(),
             "the run stopped, asleep: it sleeps until an instant still to come"
         );
         assert_eq!(
-            Stop::asleep(at).said(),
+            StopError::asleep(at).said(),
             "it sleeps until an instant still to come"
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Stop::lost()).json(),
+            lunarlight_said::Says::said(&StopError::lost()).json(),
             r#"{"id":"workflow.stopped.lost","arguments":{"reason":{"id":"workflow.reason.lost","arguments":{}}}}"#
         );
         assert_eq!(
-            Stop::lost().to_string(),
+            StopError::lost().to_string(),
             "the run stopped, lost: its runner's lease was taken over, or ran out, while it ran"
         );
         assert_eq!(
-            Stop::lost().said(),
+            StopError::lost().said(),
             "its runner's lease was taken over, or ran out, while it ran"
         );
-        assert_eq!(Stop::lost().until(), None);
+        assert_eq!(StopError::lost().until(), None);
     }
 
     #[test]
     fn a_stop_keeps_its_words_with_every_credential_withheld() {
-        let stop = Stop::failed("connect failed: postgres://app:hunter2@db/app");
+        let stop = StopError::failed("connect failed: postgres://app:hunter2@db/app");
         assert!(!stop.said().contains("hunter2"));
         assert!(!format!("{stop:?}").contains("hunter2"));
+    }
+
+    #[test]
+    fn a_stop_keeps_no_more_of_its_words_than_are_kept_of_a_reason() {
+        let whole = "\u{e9}".repeat(MOST_REASON_CHARS);
+        assert_eq!(StopError::failed(&whole).said(), whole);
+        assert_eq!(StopError::failed(format!("{whole}b")).said(), whole);
     }
 }

@@ -9,11 +9,13 @@
 //! rewrites that value; every other byte stays, trailing white space and
 //! whether the last line ends in a line end among them.
 //!
-//! A line is a setting where it is `KEY=value`, with `export ` before it or
-//! not, and a key of ASCII letters, digits, `_`, `.` and `-`. Every other
-//! line, a comment, a blank line, a line Compose would refuse, is kept as
-//! it is and read as nothing, so an unfamiliar or broken file is written
-//! back as it came rather than tidied.
+//! A line is a setting where it is `KEY=value` or `KEY: value`, with
+//! `export ` before it or not, and a key of letters, digits, `_`, `.`, `-`,
+//! `[` and `]`, letters and digits of any script, as Compose reads it. A
+//! line of a key alone is a setting too, whose value Compose takes from
+//! the environment it runs in. Every other line, a comment, a blank line,
+//! a line Compose would refuse, is kept as it is and read as nothing, so an
+//! unfamiliar or broken file is written back as it came rather than tidied.
 
 use std::fmt;
 use std::ops::Range;
@@ -36,6 +38,7 @@ mod quoted;
 pub struct Value {
     text: String,
     refers: bool,
+    inherits: bool,
 }
 
 impl Value {
@@ -52,6 +55,14 @@ impl Value {
     pub const fn refers(&self) -> bool {
         self.refers
     }
+
+    /// Whether the file names the key alone, `KEY` on its line, so that
+    /// Compose takes its value from the environment it runs in, which this
+    /// crate does not see. Its text is then empty.
+    #[must_use]
+    pub const fn inherits(&self) -> bool {
+        self.inherits
+    }
 }
 
 impl fmt::Debug for Value {
@@ -61,6 +72,7 @@ impl fmt::Debug for Value {
         f.debug_struct("Value")
             .field("bytes", &self.text.len())
             .field("refers", &self.refers)
+            .field("inherits", &self.inherits)
             .finish()
     }
 }
@@ -74,10 +86,11 @@ struct Entry {
     value: Value,
     /// Where its first line starts.
     start: usize,
-    /// Its value as written: from after its `=` and the white space after
-    /// it to its closing quote, or where it is unquoted to the comment after
-    /// it and the white space before that; to the end of its line's text
-    /// where it opens a quote nothing closes.
+    /// Its value as written: from after its `=` or `:` and the white space
+    /// after it to its closing quote, or where it is unquoted to the comment
+    /// after it and the white space before that; to the end of its line's
+    /// text where it opens a quote nothing closes; and where it is a key
+    /// alone, the end of its key, where nothing is written.
     raw: Range<usize>,
     /// Where the line after its last starts.
     end: usize,
@@ -86,6 +99,10 @@ struct Entry {
 }
 
 /// An environment file: its text, and the settings in it.
+///
+/// An edit reads the whole file again, within its limits, so that the place
+/// of everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Dotenv {
     text: String,
@@ -176,10 +193,14 @@ impl Dotenv {
     /// would close, and the bounds of the limits it was read within over
     /// the file it would make.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
-        let raw = self.found(key)?.raw.clone();
+        let found = self.found(key)?;
+        let raw = found.raw.clone();
+        // A key alone is given the `=` its value is written after.
+        let equals = if found.value.inherits { "=" } else { "" };
         let (before, after) = (self.slice(..raw.start), self.slice(raw.end..));
         let tail = after.split(['\n', '\r']).next().unwrap_or_default();
-        let text = format!("{before}{}{after}", quoted::written_before(value, tail));
+        let written = quoted::written_before(value, tail);
+        let text = format!("{before}{equals}{written}{after}");
         self.written(key, value, &text)
     }
 
@@ -273,10 +294,35 @@ impl Dotenv {
     pub fn remove(&mut self, key: &str) -> Result<(), Error> {
         self.found(key)?;
         let lines = self.entries.iter().filter(|entry| entry.key == key);
-        let taken = lines.map(|entry| entry.start..entry.end);
-        let text = without(&self.text, Ends::Newline, taken);
-        // What is left is shorter and has fewer lines, so it reads within
-        // the limits the file was read within; it is read again so that
+        let taken: Vec<_> = lines.map(|entry| entry.start..entry.end).collect();
+        self.taken(taken)
+    }
+
+    /// Takes out the last setting of `key` alone, the one Compose reads and
+    /// [`set`](Self::set) writes, and keeps every one before it: where the
+    /// file sets `key` more than once, the value it hid comes back.
+    ///
+    /// It is what undoes one line added below another of the same key, as a
+    /// file whose lines are an operator's, each set over by the next, asks.
+    /// [`remove`](Self::remove) leaves `key` unset.
+    ///
+    /// # Errors
+    ///
+    /// As [`remove`](Self::remove).
+    pub fn remove_last(&mut self, key: &str) -> Result<(), Error> {
+        let found = self.found(key)?;
+        let taken = found.start..found.end;
+        self.taken([taken])
+    }
+
+    /// Takes out the lines `taken`, each from where its first starts to where
+    /// the line after its last does.
+    fn taken(&mut self, taken: impl IntoIterator<Item = Range<usize>>) -> Result<(), Error> {
+        let text =
+            without(&self.text, Ends::Newline, taken).map_err(|_| Error::asked(Kind::NoPath))?;
+        // They are whole lines of the file, in its order, which are never
+        // refused. What is left is shorter and has fewer lines, so it reads
+        // within the limits the file was read within; it is read again so that
         // every place in it is where it is.
         *self = Self::read(&text, self.limits)?;
         Ok(())
@@ -341,33 +387,45 @@ fn checked(key: &str) -> Result<(), Error> {
     }
 }
 
-/// Whether `key` is one Compose reads as a key: ASCII letters, digits,
-/// `_`, `.` and `-`, at least one.
+/// Whether `key` is one Compose reads as a key: letters and digits of any
+/// script, `_`, `.`, `-`, `[` and `]`, at least one.
+///
+/// Compose takes Go's letters and numbers, Unicode's categories `L` and
+/// `N`; Rust's alphabetic characters are those and a few marks that
+/// belong to a letter, which Compose refuses the file for.
 fn is_key(key: &str) -> bool {
     !key.is_empty()
-        && key
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
+        && key.chars().all(|character| {
+            character.is_alphanumeric() || matches!(character, '_' | '.' | '-' | '[' | ']')
+        })
+}
+
+/// `key` without the `export` and the white space before it, where it
+/// has them.
+fn exported(key: &str) -> &str {
+    match key.strip_prefix("export") {
+        Some(rest) if rest.starts_with([' ', '\t']) => rest.trim_start_matches([' ', '\t']),
+        _ => key,
+    }
 }
 
 /// The setting `line` of `text` holds, where it holds one. A value in
 /// quotes that go on past the line takes the lines up to the one that
 /// closes them, and `next` moves past them.
 fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Entry> {
-    // A blank line has no `=`, and a comment's key starts with `#`, which no
-    // key does, so neither is a setting.
+    // A blank line is no key, and a comment's key starts with `#`, which no
+    // key does, so neither is a setting. A key ends at the first `=` or
+    // `:`, as Compose reads `KEY: value` as it reads `KEY=value`.
     let content = text.get(line.start..line.content).unwrap_or_default();
-    let (before, _) = content.split_once('=')?;
-    let mut key = before.trim_matches([' ', '\t']);
-    if let Some(rest) = key.strip_prefix("export")
-        && rest.starts_with([' ', '\t'])
-    {
-        key = rest.trim_start_matches([' ', '\t']);
-    }
+    let Some(separator) = content.find(['=', ':']) else {
+        return alone(line, content);
+    };
+    let before = content.get(..separator).unwrap_or_default();
+    let key = exported(before.trim_matches([' ', '\t']));
     if !is_key(key) {
         return None;
     }
-    // The key is the last word before the `=`.
+    // The key is the last word before the `=` or the `:`.
     let name = line
         .start
         .saturating_add(before.trim_end_matches([' ', '\t']).len())
@@ -410,6 +468,32 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
         raw: value_at..raw_end,
         end,
         open,
+    })
+}
+
+/// The setting of a `line` whose `content` is a key alone, where it is:
+/// Compose takes its value from the environment it runs in.
+fn alone(line: Line, content: &str) -> Option<Entry> {
+    let key = exported(content.trim_matches([' ', '\t']));
+    if !is_key(key) {
+        return None;
+    }
+    let end = line
+        .start
+        .saturating_add(content.trim_end_matches([' ', '\t']).len());
+    let name = end.saturating_sub(key.len())..end;
+    Some(Entry {
+        key: key.to_owned(),
+        name,
+        value: Value {
+            text: String::new(),
+            refers: false,
+            inherits: true,
+        },
+        start: line.start,
+        raw: end..end,
+        end: line.end,
+        open: false,
     })
 }
 

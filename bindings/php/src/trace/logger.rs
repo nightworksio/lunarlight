@@ -4,20 +4,25 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_bridge::trace as bridge;
-use serde_json::{Value, json};
+use lunarlight_trace::Severity;
 
 use super::export::{Answer, Endpoint, Export, Queued, flush, settle, settles_through_engine};
-use super::{Limits, Scope, SpanContext, attributes, called, counts, described, now};
+use super::{Limits, Scope, SpanContext, attributes, counts, described};
 use crate::redact::Redactor;
+use crate::time::{self, Told};
+use crate::{failure, number};
 
 /// What writes a service's log records and keeps them until they are sent
 /// to its collector.
 #[php_class]
-#[php(name = "Lunarlight\\Native\\Trace\\Logger")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+#[php(name = "Lunarlight\\Trace\\Logger")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Logger {
-    engine: bridge::Logger,
+    engine: lunarlight_trace::Logger,
+    /// The moment PHP's clock told before the call that reads it.
+    told: Told,
+    /// The host what it takes is sent to.
+    sent_to: String,
     batch: usize,
 }
 
@@ -38,13 +43,22 @@ impl Logger {
         limits: Option<&Limits>,
         scope: Option<&Scope>,
     ) -> Result<Self, PhpException> {
-        let described = described(service, resource, limits, scope)?;
-        let described = Value::Object(described).to_string();
-        let engine = bridge::Logger::new(&described, &endpoint.engine, redactor.bridge());
-        let engine = called(engine)?;
+        let described = described(resource, limits, scope)?;
+        let mut logging = lunarlight_trace::Logging::new(
+            service,
+            endpoint.engine().clone(),
+            redactor.engine().clone(),
+        );
+        for (key, value) in described.resource {
+            logging = logging.resource(&key, value);
+        }
+        let logging = logging.limits(described.limits).scope(described.scope);
+        let told = Told::default();
         Ok(Self {
-            engine,
-            batch: limits.map_or(512, |limits| usize::try_from(limits.batch).unwrap_or(1)),
+            engine: logging.start(told.clone()),
+            told,
+            sent_to: endpoint.host().to_owned(),
+            batch: described.limits.most_batch(),
         })
     }
 
@@ -66,14 +80,20 @@ impl Logger {
         context: Option<&SpanContext>,
         clock: Option<&Zval>,
     ) -> Result<(), PhpException> {
-        let emitted = json!({
-            "severity": severity,
-            "body": body,
-            "attributes": self::attributes(attributes)?,
-            "context": context.map(SpanContext::handed),
-        });
-        let at = now(clock)?;
-        called(self.engine.emit(&emitted.to_string(), at))
+        let attributes = self::attributes(attributes)?;
+        let at = time::told(clock)?;
+        let severity = Severity::ALL
+            .into_iter()
+            .find(|each| each.name() == severity)
+            .ok_or_else(|| {
+                failure::value_error(
+                    "the severity is none of trace, debug, info, warn, error and fatal",
+                )
+            })?;
+        self.told.set(at);
+        let context = context.map(SpanContext::engine);
+        self.engine.emit(severity, body, attributes, context);
+        Ok(())
     }
 
     /// What came of every record so far.
@@ -82,12 +102,12 @@ impl Logger {
     ///
     /// Memory for the array.
     pub fn counts(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
-        counts(&self.engine.counts())
+        counts(self.engine.counts())
     }
 
     /// How many records are held, not sent yet.
-    pub fn pending(&self) -> usize {
-        self.engine.pending()
+    pub fn pending(&self) -> i64 {
+        number::whole(self.engine.pending())
     }
 
     /// Whether what is held is due to be sent at the time `clock` tells.
@@ -96,18 +116,13 @@ impl Logger {
     ///
     /// A `TypeError` for a clock of another type, and what it throws.
     pub fn due(&self, clock: Option<&Zval>) -> Result<bool, PhpException> {
-        Ok(self.engine.due(now(clock)?))
+        self.told.asked(clock, || self.engine.due())
     }
 
     /// The oldest records held, a batch of them, written as the request
     /// that sends them; `null` where none is held.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the request cannot be read, which the bridge never
-    /// writes.
-    pub fn take(&self) -> Result<Option<Export>, PhpException> {
-        self.engine.take().map(Export::of).transpose()
+    pub fn take(&self) -> Option<Export> {
+        Export::taken(self.engine.take(), &self.sent_to)
     }
 
     /// Counts what `answer` says came of `export`, and answers how many
@@ -145,7 +160,7 @@ impl Queued for Logger {
         self.engine.pending()
     }
 
-    fn taken(&self) -> Result<Option<Export>, PhpException> {
+    fn taken(&self) -> Option<Export> {
         self.take()
     }
 }

@@ -15,7 +15,9 @@
 use lunarlight_schema::Constant;
 
 use super::layout::put;
-use super::plan::{Body, Fields, Item, Plan, Planned, Remaining};
+use super::plan::{Body, Fields, Item, Member, Plan, Planned, Remaining};
+use super::preset::{Given, given};
+use super::secret::{REDACTED, secretly};
 use super::typescript_layout::{IGNORE, Stated, Type, either, number, statement};
 use super::{File, HEADER};
 use crate::language::Language;
@@ -35,6 +37,9 @@ pub(super) fn files(plan: &Plan) -> Vec<File> {
     if branded(plan) {
         files.push(File::new(format!("{UNRECOGNISED_STEM}.ts"), brand()));
     }
+    if plan.secret {
+        files.push(File::new(format!("{SECRET_STEM}.ts"), secret()));
+    }
     files.push(File::new("index.ts".to_owned(), index(plan)));
     files
 }
@@ -50,11 +55,12 @@ fn branded(plan: &Plan) -> bool {
     plan.items.iter().any(brands)
 }
 
-/// Whether `item` names [`UNRECOGNISED`].
+/// Whether `item` names [`UNRECOGNISED`]: a value a union was not generated
+/// with that is a secret whole, and has no tag to be told by, names none.
 const fn brands(item: &Item) -> bool {
-    match item.body {
+    match &item.body {
         Body::Words(_) => item.open,
-        Body::Unrecognised { .. } => true,
+        Body::Unrecognised { tag, .. } => tag.is_some() || !item.secret,
         _ => false,
     }
 }
@@ -76,6 +82,73 @@ fn brand() -> String {
     writer.finish()
 }
 
+/// The class of a value nothing prints.
+const SECRET: &str = "_Secret";
+
+/// What gives the JSON of a value with each secret in it as what it is.
+const EXPOSED: &str = "_exposed";
+
+/// The stem of the file of both.
+const SECRET_STEM: &str = "_secret";
+
+/// The lines of that file. An interface is gone when its code runs, and a
+/// string prints itself, so what nothing prints is an object of a class: its
+/// value is private, which no inspection reads, and it is read as a string
+/// or as JSON as what stands for it.
+const SECRET_LINES: [&str; 36] = [
+    "export class _Secret<T> {",
+    "  readonly #value: T;",
+    "",
+    "  constructor(value: T) {",
+    "    this.#value = value;",
+    "  }",
+    "",
+    "  /** The value itself, for what it is for and never for a log. */",
+    "  expose(): T {",
+    "    return this.#value;",
+    "  }",
+    "",
+    "  toString(): string {",
+    "    return \"[REDACTED]\";",
+    "  }",
+    "",
+    "  toJSON(): string {",
+    "    return \"[REDACTED]\";",
+    "  }",
+    "}",
+    "",
+    "/** `value` as its JSON is sent: each secret in it as what it is. It is never for a log. */",
+    "export function _exposed(value: unknown): unknown {",
+    "  if (value instanceof _Secret) {",
+    "    return _exposed(value.expose());",
+    "  }",
+    "  if (Array.isArray(value)) {",
+    "    return value.map((item) => _exposed(item));",
+    "  }",
+    "  if (typeof value !== \"object\" || value === null) {",
+    "    return value;",
+    "  }",
+    "  return Object.fromEntries(",
+    "    Object.entries(value).map(([name, held]) => [name, _exposed(held)]),",
+    "  );",
+    "}",
+];
+
+/// The file of [`SECRET`].
+fn secret() -> String {
+    let mut writer = Writer::new(Language::TypeScript);
+    writer.comment(HEADER);
+    writer.blank();
+    writer.doc(&format!(
+        "A value nothing prints: a log, a string it is written into and JSON have `{REDACTED}` in its\n\
+         place. What reads the JSON of a type makes one of each value the type says is one.",
+    ));
+    for line in SECRET_LINES {
+        writer.line(line);
+    }
+    writer.finish()
+}
+
 /// `index.ts`: every type, exported.
 fn index(plan: &Plan) -> String {
     let mut writer = Writer::new(Language::TypeScript);
@@ -89,6 +162,10 @@ fn index(plan: &Plan) -> String {
             "export type {{ {UNRECOGNISED} }} from {};",
             literal(&format!("./{UNRECOGNISED_STEM}.js"))
         ));
+    }
+    if plan.secret {
+        let from = literal(&format!("./{SECRET_STEM}.js"));
+        writer.line(&format!("export {{ {EXPOSED}, {SECRET} }} from {from};"));
     }
     for item in items {
         let from = literal(&format!("./{}.js", item.stem));
@@ -116,11 +193,17 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
             literal(&format!("./{UNRECOGNISED_STEM}.js"))
         ));
     }
+    let unrecognised = item.secret && matches!(item.body, Body::Unrecognised { .. });
+    let secret = !circular && (secretly(&item.body) || unrecognised);
+    if secret {
+        let from = literal(&format!("./{SECRET_STEM}.js"));
+        writer.line(&format!("import type {{ {SECRET} }} from {from};"));
+    }
     for other in &named {
         let from = literal(&format!("./{}.js", other.stem));
         writer.line(&format!("import type {{ {} }} from {from};", other.name));
     }
-    if !named.is_empty() || brands(item) {
+    if !named.is_empty() || brands(item) || secret {
         writer.blank();
     }
     if let Some(doc) = &item.doc {
@@ -132,10 +215,10 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         return writer.finish();
     }
     match &item.body {
-        Body::Struct(fields) => interface(&mut writer, name, None, fields),
+        Body::Struct(fields) => interface(&mut writer, plan, name, None, fields),
         Body::Variant {
             tag, value, fields, ..
-        } => interface(&mut writer, name, Some((tag, value)), fields),
+        } => interface(&mut writer, plan, name, Some((tag, value)), fields),
         Body::Tagged {
             variants, other, ..
         } => {
@@ -168,8 +251,27 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         Body::Unrecognised { tag: Some(tag), .. } => {
             writer.open(&format!("export interface {name} {{"));
             member(&mut writer, tag, "", &Type::atom(UNRECOGNISED));
-            writer.line("[key: string]: unknown;");
+            // The tag is one of the members, so the type of any is its type
+            // too.
+            let any = Type::atom("unknown");
+            let any = if unrecognised {
+                Type::union(vec![secret_of(any), Type::atom(UNRECOGNISED)])
+            } else {
+                any
+            };
+            let depth = writer.depth();
+            put(
+                &mut writer,
+                statement("[key: string]:", &any, depth, Stated::Index),
+            );
             writer.close("}");
+        }
+        // No comparison narrows what is a secret whole, so the string is one
+        // as it is.
+        Body::Unrecognised { tag: None, .. } if unrecognised => {
+            let members = Type::Map(Box::new(Type::atom("unknown")));
+            let held = Type::union(vec![Type::atom("string"), members]);
+            alias(&mut writer, name, &secret_of(held));
         }
         Body::Unrecognised { tag: None, .. } => {
             let held = format!("{UNRECOGNISED} | {{ [key: string]: unknown }}");
@@ -220,7 +322,13 @@ fn bare_names(plan: &Plan, id: usize, into: &mut Vec<usize>) {
 
 /// Writes the interface `name` of `fields`, its tag and the tag's value
 /// first where it is a variant's.
-fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, fields: &Fields) {
+fn interface(
+    writer: &mut Writer,
+    plan: &Plan,
+    name: &str,
+    tag: Option<(&String, &String)>,
+    fields: &Fields,
+) {
     let typed = matches!(fields.rest, Remaining::Typed { .. });
     if tag.is_none() && fields.fields.is_empty() && !typed {
         writer.line(&format!("export interface {name} {{}}"));
@@ -232,8 +340,8 @@ fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, f
     }
     let mut values: Vec<Type> = Vec::new();
     for field in &fields.fields {
-        if let Some(doc) = &field.doc {
-            writer.doc(doc);
+        if let Some(doc) = doc(plan, field) {
+            writer.doc(&doc);
         }
         let written = ty(&field.ty);
         let mark = if field.required { "" } else { "?" };
@@ -272,6 +380,29 @@ fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, f
     writer.close("}");
 }
 
+/// The doc of `field`, with what it is where it is left out, which no
+/// interface says.
+fn doc(plan: &Plan, field: &Member) -> Option<String> {
+    let Some(given) = given(plan, field) else {
+        return field.doc.clone();
+    };
+    let value = match given {
+        Given::Null => "null".to_owned(),
+        Given::Boolean(value) => value.to_string(),
+        Given::Integer(value) => value.to_string(),
+        Given::Number(written) => written.to_owned(),
+        Given::String(text) => literal(text),
+        Given::Word { word, .. } => literal(&word.value),
+        Given::List => "[]".to_owned(),
+        Given::Map => "{}".to_owned(),
+    };
+    let tag = format!("@default {value}");
+    Some(match &field.doc {
+        Some(doc) => format!("{doc}\n\n{tag}"),
+        None => tag,
+    })
+}
+
 /// `planned` as a TypeScript type.
 fn ty(planned: &Planned) -> Type {
     match planned {
@@ -290,8 +421,14 @@ fn ty(planned: &Planned) -> Type {
         Planned::Tuple(items) => Type::Tuple(items.iter().map(ty).collect()),
         Planned::Map(value) => Type::Map(Box::new(ty(value))),
         Planned::Nullable(inner) => Type::union(vec![ty(inner), Type::atom("null")]),
+        Planned::Secret(inner) => secret_of(ty(inner)),
         Planned::Item(item) => Type::atom(&item.name),
     }
+}
+
+/// `ty` as a secret.
+fn secret_of(ty: Type) -> Type {
+    Type::Hidden(SECRET, Box::new(ty))
 }
 
 /// Writes that the type `name` is `ty`.

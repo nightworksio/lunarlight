@@ -1,8 +1,8 @@
 // The fields of a certificate that are read alone, each to what it says or to nothing where it is
 // not written as RFC 5280 writes it, for `x509.ts` to refuse.
 
-import { type Bytes, lossy } from '@nightworksio/lunarlight-bytes';
-import { days, daysIn } from '@nightworksio/lunarlight-calendar';
+import { type Bytes, lossy } from '@nightworksio/lunarlight-shared';
+import { days } from '@nightworksio/lunarlight-calendar';
 
 import { BIT_STRING, GENERALIZED_TIME, Reader, SEQUENCE, UTC_TIME, whole } from '../der.ts';
 
@@ -41,10 +41,12 @@ export function moment(reader: Reader): number | undefined {
         number,
         number,
     ];
-    if (day < 1 || day > daysIn(year, month) || hour > 23 || minute > 59 || second > 59) {
+    // A month there is not, or a day past its last, is no date, and counts to nothing.
+    const count = days(year, month, day);
+    if (count === undefined || hour > 23 || minute > 59 || second > 59) {
         return undefined;
     }
-    return days(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second;
+    return count * 86_400 + hour * 3600 + minute * 60 + second;
 }
 
 /** The value of a `BOOLEAN`'s content, in DER's one spelling of each. */

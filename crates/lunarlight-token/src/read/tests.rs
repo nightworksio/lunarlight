@@ -1,5 +1,5 @@
 use lunarlight_crypto::CryptoError;
-use lunarlight_testkit::{FakeClock, FakeCrypto, answered};
+use lunarlight_testkit::{FakeCrypto, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{
@@ -259,7 +259,7 @@ fn the_leeway_is_the_callers_to_state() {
     assert_eq!(at(NOW + DAY - 1), Ok(()));
     assert_eq!(at(NOW + DAY), Err("expired"));
     // A part of a second is not counted.
-    let late = FakeClock::at(Timestamp::new(NOW + DAY - 1, 999_999_999).unwrap());
+    let late = StoppedClock::at(Timestamp::new(NOW + DAY - 1, 999_999_999).unwrap());
     let claims = answered(keys().read(&crypto(), &late, &token, &exact)).unwrap();
     assert!(claims.is_ok());
     let wide = Expect::new("invite").leeway(Duration::from_millis(1_999));

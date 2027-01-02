@@ -1,6 +1,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { type Algorithm, fromJws } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
+
+import { presented as checked } from '../../openid/test/answer.ts';
 
 import {
     type Fields,
@@ -12,15 +13,13 @@ import {
     text,
 } from '../../tools/vectors.ts';
 import {
-    type IdTokenScreen,
     type Scheme,
     type Verified,
     botFrameworkEndorsement,
-    checkIdToken,
     once,
-    screenIdToken,
     sign,
     vendors,
+    verifiedToken,
     verify,
     verifyBotFramework,
     verifyToken,
@@ -60,8 +59,8 @@ export async function answer(input: Fields): Promise<unknown> {
               : input['openid'] === undefined
                 ? delivered(input)
                 : pushed(input);
-    const { proof, id } = await answered;
-    return { proof, id };
+    const { proof, id, key, digest } = await answered;
+    return { proof, id, key, digest };
 }
 
 /** The headers that sign the delivery a vector of `sign/` describes. */
@@ -91,7 +90,10 @@ function signed(given: unknown): Promise<unknown> {
     );
 }
 
-/** The ID token an input presents, held to the rules it states. */
+/**
+ * The ID token an input presents, held to the rules it states and checked by openid as a vector of
+ * `vectors/openid/` is, and then the delivery it is taken once as.
+ */
 async function presented(input: Fields): Promise<Verified> {
     const given = fields(input['id_token'], [
         'token',
@@ -99,59 +101,12 @@ async function presented(input: Fields): Promise<Verified> {
         'issuers',
         'audiences',
         'profile',
-        'party',
-        'nonce',
-        'access_token',
-        'code',
-        'require_hashes',
-        'algorithms',
         'leeway',
-        'max_age',
         'lifetime',
-        'fewest_rsa_bits',
-        'claims',
         'screen',
     ]);
-    const seconds = (value: unknown) => (value === undefined ? undefined : Number(value));
     const now = new Date(text(input['now']));
-    const profile = optional(given['profile']);
-    const rules: IdTokenScreen = {
-        token: Secret.of(text(given['token'])),
-        clock: new StoppedClock(now),
-        profile: profile === undefined ? undefined : (profile as 'id_token' | 'jwt'),
-        issuers: list(given['issuers']).map(text),
-        audiences: list(given['audiences']).map(text),
-        party: optional(given['party']),
-        nonce: optional(given['nonce']),
-        accessToken: secretOf(given['access_token']),
-        code: secretOf(given['code']),
-        requireHashes: given['require_hashes'] as boolean | undefined,
-        algorithms:
-            given['algorithms'] === undefined
-                ? undefined
-                : list(given['algorithms']).map(
-                      (name): Algorithm => fromJws(text(name)) ?? (text(name) as Algorithm),
-                  ),
-        leeway: seconds(given['leeway']),
-        maxAge: seconds(given['max_age']),
-        lifetime: seconds(given['lifetime']),
-        fewestRsaBits: seconds(given['fewest_rsa_bits']),
-        claims:
-            given['claims'] === undefined
-                ? undefined
-                : Object.fromEntries(
-                      Object.entries(fields(given['claims'])).map(([name, pattern]) => [
-                          name,
-                          text(pattern),
-                      ]),
-                  ),
-    };
-    // Screened first where the input asks, and refused by the screen where it would be.
-    if (given['screen'] === true) {
-        screenIdToken(rules);
-    }
-    const checked = await checkIdToken({ ...rules, jwks: given['jwks'] });
-    return seenOnce(input, checked.verified, now);
+    return seenOnce(input, verifiedToken(await checked(given, now)), now);
 }
 
 /** The token the Bot Framework sent with a delivery, held to its cloud's rules for the bot. */
@@ -167,7 +122,7 @@ async function framed(input: Fields): Promise<Verified> {
         appId: text(given['app_id']),
         cloud: cloud === undefined ? undefined : (cloud as 'public' | 'us_government'),
     });
-    return seenOnce(input, checked.verified, now);
+    return seenOnce(input, verifiedToken(checked), now);
 }
 
 /** The ids of the keys of a set endorsed for a channel, and of those passed over. */
@@ -265,10 +220,4 @@ function numberOf(value: unknown): number | undefined {
         throw new TypeError(`${JSON.stringify(value)} is no number`);
     }
     return value;
-}
-
-/** The text `value` is, held as a secret, or nothing where it is absent. */
-function secretOf(value: unknown): Secret | undefined {
-    const given = optional(value);
-    return given === undefined ? undefined : Secret.of(given);
 }

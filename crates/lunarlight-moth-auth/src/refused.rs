@@ -6,16 +6,16 @@ use std::ops::Deref;
 use http::HeaderValue;
 use http::header::{RETRY_AFTER, WWW_AUTHENTICATE};
 use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
-use lunarlight_signin::SignInRefusal;
+use lunarlight_signin::SignInError;
 
 /// Why a request is not let in, or a sign-in is not taken, as a handler
-/// answers it: the [`SignInRefusal`] of `lunarlight-signin`, with its kind,
+/// answers it: the [`SignInError`] of `lunarlight-signin`, with its kind,
 /// its status and its words.
 ///
 /// A handler whose error this is hands on every refusal of the engine by
 /// `?`, since each converts into one.
 #[derive(Clone, PartialEq, Eq)]
-pub struct AuthRefusal(pub(crate) SignInRefusal);
+pub struct AuthRefusal(pub(crate) SignInError);
 
 impl AuthRefusal {
     /// Its kind, in `snake_case`: what a caller matches on, the engine's.
@@ -26,19 +26,19 @@ impl AuthRefusal {
 
     /// The engine's refusal it is.
     #[must_use]
-    pub fn into_inner(self) -> SignInRefusal {
+    pub fn into_inner(self) -> SignInError {
         self.0
     }
 }
 
-impl From<SignInRefusal> for AuthRefusal {
-    fn from(refusal: SignInRefusal) -> Self {
+impl From<SignInError> for AuthRefusal {
+    fn from(refusal: SignInError) -> Self {
         Self(refusal)
     }
 }
 
 impl Deref for AuthRefusal {
-    type Target = SignInRefusal;
+    type Target = SignInError;
 
     fn deref(&self) -> &Self::Target {
         &self.0

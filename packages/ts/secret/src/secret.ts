@@ -1,6 +1,7 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
-import { Bound, Carried, type Misdirected, sameBound } from './bound.ts';
+import { Bound, type Carried, type Misdirected } from './bound.ts';
+import { Held } from './held.ts';
 
 /**
  * What is shown in place of a secret's value.
@@ -44,10 +45,8 @@ const NAMED = `${REDACTED_PREFIX}:`;
  */
 export class Secret {
     readonly #value: string;
-    /** When it expires, in milliseconds since 1970, where it is issued for a time. */
-    #expires: number | undefined;
-    /** The hosts it may be sent to, where it is bound to any. */
-    #bound: Bound | undefined;
+    /** Its name, when it expires and the hosts it may be sent to. */
+    #held: Held;
     /**
      * The name the configuration gives it, where it has one. It is shown wherever the value would
      * be, so it is never a part of the secret itself.
@@ -62,6 +61,14 @@ export class Secret {
     constructor(value: string, name?: string) {
         this.#value = value;
         this.name = name;
+        this.#held = new Held(name);
+    }
+
+    /** The secret whose value is `value` and the rest of which `held` says. */
+    static #of(value: string, held: Held): Secret {
+        const made = new Secret(value, held.name);
+        made.#held = held;
+        return made;
     }
 
     /** A secret with no name: a key made in this process, or one whose name would say nothing. */
@@ -94,9 +101,7 @@ export class Secret {
      * @throws {RangeError} where `at` is an Invalid Date, which is no instant
      */
     withExpires(at: Date): Secret {
-        const held = this.derived(this.#value);
-        held.#expires = instant(at);
-        return held;
+        return Secret.#of(this.#value, this.#held.withExpires(at));
     }
 
     /**
@@ -119,15 +124,12 @@ export class Secret {
      * nothing widens a binding or takes it off.
      */
     boundTo(bound: Bound): Secret {
-        const held = this.derived(this.#value);
-        held.#expires = this.#expires;
-        held.#bound = this.#bound === undefined ? bound : this.#bound.narrowed(bound);
-        return held;
+        return Secret.#of(this.#value, this.#held.boundTo(bound));
     }
 
     /** The hosts it may be sent to, where it is bound to any. A secret bound to none may be sent anywhere. */
     get bound(): Bound | undefined {
-        return this.#bound;
+        return this.#held.bound;
     }
 
     /**
@@ -138,9 +140,7 @@ export class Secret {
      * is made from it is good for as long as its own maker says.
      */
     derived(value: string): Secret {
-        const made = new Secret(value, this.name);
-        made.#bound = this.#bound;
-        return made;
+        return Secret.#of(value, this.#held.derived());
     }
 
     /**
@@ -149,7 +149,7 @@ export class Secret {
      * hold it to.
      */
     carried(): Carried | undefined {
-        return Carried.of(this.name, this.#bound);
+        return this.#held.carried();
     }
 
     /**
@@ -161,12 +161,12 @@ export class Secret {
      * It names the secret and the host, and never the value.
      */
     misdirected(host: string | undefined, secure: boolean): Misdirected | undefined {
-        return this.#bound?.judged(this.name, host, secure);
+        return this.#held.misdirected(host, secure);
     }
 
     /** When it stops being good, where it was issued for a time: a copy, which the caller may change. */
     get expires(): Date | undefined {
-        return this.#expires === undefined ? undefined : new Date(this.#expires);
+        return this.#held.expires;
     }
 
     /**
@@ -176,7 +176,7 @@ export class Secret {
      * @throws {RangeError} where `now` is an Invalid Date, which is no instant
      */
     expiredAt(now: Date): boolean {
-        return expired(this.#expires, now);
+        return this.#held.expiredAt(now);
     }
 
     /**
@@ -205,12 +205,7 @@ export class Secret {
      * says nothing of where they differ.
      */
     sameAs(other: Secret): boolean {
-        return (
-            this.name === other.name &&
-            this.#expires === other.#expires &&
-            sameBound(this.#bound, other.#bound) &&
-            same(utf8(this.#value), utf8(other.#value))
-        );
+        return this.#held.sameAs(other.#held) && same(utf8(this.#value), utf8(other.#value));
     }
 
     /**
@@ -243,44 +238,22 @@ export function redaction(name: string | undefined): string {
 }
 
 /**
- * Whether a secret that expires at `expires`, in milliseconds since 1970, is no longer good at
- * `now`, that instant included. One issued for no time never expires.
- *
- * @throws {RangeError} where `now` is an Invalid Date, which is no instant
- */
-export function expired(expires: number | undefined, now: Date): boolean {
-    const at = instant(now);
-    return expires !== undefined && at >= expires;
-}
-
-/**
- * The milliseconds since 1970 of `at`.
- *
- * @throws {RangeError} where `at` is an Invalid Date, which is no instant
- */
-export function instant(at: Date): number {
-    const milliseconds = at.getTime();
-    if (Number.isNaN(milliseconds)) {
-        throw new RangeError('an Invalid Date is no instant');
-    }
-    return milliseconds;
-}
-
-/**
  * Whether `presented` is `held`, in time that says nothing of either but the length presented: a
  * credential that came with a request, compared with the one kept, as the Rust crate's `same`
  * compares them.
  *
- * Every byte presented is compared with a byte held, the held ones taken in turn and from the first
- * again once they run out, whatever the first difference. So the time taken follows the length
- * presented, which its sender knows already, and tells neither where the two differ nor how long
- * the held one is.
+ * Every byte presented is compared with a byte held, the held ones taken in turn by their place
+ * modulo the held length, whatever the first difference. An empty held value is read as one zero
+ * byte, so every byte presented is compared with something there too. So the time taken follows
+ * the length presented, which its sender knows already, and tells neither where the two differ, nor
+ * how long the held one is, nor whether it is empty.
  */
 export function same(held: Uint8Array, presented: Uint8Array): boolean {
+    const length = Math.max(held.length, 1);
     let differs = held.length ^ presented.length;
     presented.forEach((byte, at) => {
-        // Of no held byte, the place is no number and the byte none, which differs by the length.
-        differs |= byte ^ Number(held[at % held.length]);
+        // Of an empty held value, the one place read holds no byte, which is read as a zero.
+        differs |= byte ^ (held[at % length] ?? 0);
     });
     return differs === 0;
 }

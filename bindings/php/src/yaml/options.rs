@@ -21,13 +21,13 @@ pub struct Limits(pub(super) lunarlight_yaml::Limits);
 impl Limits {
     /// The most bytes of a text that are read, unless the limits say
     /// otherwise: 1 MiB.
-    const MOST_BYTES: i64 = 1_048_576;
+    const BYTES: i64 = 1_048_576;
 
     /// The deepest sequences and mappings nest, unless the limits say
     /// otherwise.
-    const MOST_DEPTH: i64 = 64;
+    const DEPTH: i64 = 64;
 
-    /// The reader's own limits, `MOST_BYTES` and `MOST_DEPTH`.
+    /// The reader's own limits, `BYTES` and `DEPTH`.
     pub fn __construct() -> Self {
         Self(lunarlight_yaml::Limits::default())
     }
@@ -80,15 +80,12 @@ pub enum MergeKeys {
     Plain,
 }
 
-impl MergeKeys {
-    /// The crate's way this case is.
-    const fn read(self) -> lunarlight_yaml::MergeKeys {
-        match self {
-            Self::Refused => lunarlight_yaml::MergeKeys::Refused,
-            Self::Plain => lunarlight_yaml::MergeKeys::Plain,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    MergeKeys,
+    lunarlight_yaml::MergeKeys,
+    read,
+    [Refused, Plain]
+);
 
 /// Which readers a text that `Edit` writes is quoted for. How a text is
 /// read does not change.
@@ -108,15 +105,7 @@ pub enum Quoting {
     Yaml11,
 }
 
-impl Quoting {
-    /// The crate's choice this case is.
-    const fn read(self) -> lunarlight_yaml::Quoting {
-        match self {
-            Self::Core => lunarlight_yaml::Quoting::Core,
-            Self::Yaml11 => lunarlight_yaml::Quoting::Yaml11,
-        }
-    }
-}
+crate::mirrored::mirrored!(Quoting, lunarlight_yaml::Quoting, read, [Core, Yaml11]);
 
 /// What a text is read within: its `Limits`, how many values, each alias
 /// counted as the value it names, whether a tagged scalar is read, and

@@ -7,7 +7,7 @@ use lunarlight_http::withheld::shown_protocols;
 use lunarlight_http::{Headers, Method, Request, is_token};
 use lunarlight_secret::{Misdirected, SecretText};
 
-use crate::place::{self, NotASocket, Place};
+use crate::place::{self, Place, PlaceError};
 
 /// The headers the protocol writes itself, which no header of the caller's
 /// stands in for: one that did would change what is asked for, or answer
@@ -128,8 +128,8 @@ impl Handshake {
     /// # Errors
     ///
     /// Where the URL is no WebSocket's a socket can be opened to, as
-    /// [`NotASocket`] says.
-    pub fn place(&self) -> Result<Place, NotASocket> {
+    /// [`PlaceError`] says.
+    pub fn place(&self) -> Result<Place, PlaceError> {
         Place::read(&self.url.expose())
     }
 
@@ -143,9 +143,9 @@ impl Handshake {
     /// Where the URL is no WebSocket's a socket can be opened to, as
     /// [`place`](Self::place) reads it, so nothing is asked for or judged
     /// that no adapter opens.
-    pub fn web(&self) -> Result<SecretText, NotASocket> {
+    pub fn web(&self) -> Result<SecretText, PlaceError> {
         self.place()?;
-        place::web(&self.url).ok_or(NotASocket::Scheme)
+        place::web(&self.url).ok_or(PlaceError::Scheme)
     }
 
     /// The same handshake, to the WebSocket URL that `web`, a web URL,
@@ -156,8 +156,8 @@ impl Handshake {
     ///
     /// Where `web` is no `http:` or `https:` URL, or the URL it makes is
     /// none a socket can be opened to, as [`place`](Self::place) reads it.
-    pub fn at_web(self, web: &SecretText) -> Result<Self, NotASocket> {
-        let url = place::socket(web).ok_or(NotASocket::Scheme)?;
+    pub fn at_web(self, web: &SecretText) -> Result<Self, PlaceError> {
+        let url = place::socket(web).ok_or(PlaceError::Scheme)?;
         let handshake = Self { url, ..self };
         handshake.place()?;
         Ok(handshake)

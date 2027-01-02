@@ -1,6 +1,7 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
-import { lower, numbered } from '@nightworksio/lunarlight-bytes';
+import { lower, numbered } from '@nightworksio/lunarlight-shared';
+import type { Message } from '@nightworksio/lunarlight-said';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { LED, hasLogin, led, originOf } from './base.ts';
@@ -14,6 +15,7 @@ import {
     linksLenientIn,
 } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
+import { answerLimit, answerSaid, answerStatus } from './messages.ts';
 import { count, noneLeft, rateLimitReset, remaining } from './ratelimit.ts';
 import { resolve } from './reference.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
@@ -47,6 +49,31 @@ export function tooLongClause(mostBytes: number | undefined): string {
         return '';
     }
     return `, which is ${numbered(mostBytes, 'byte', 'bytes')}`;
+}
+
+/**
+ * `reason`, with the limit an answer too long was read within and the status the service answered
+ * around it, where there are any, as a message: what each error of a client says of an answer after
+ * its own sentence, as the Rust crate's `ServiceAnswer::around` does.
+ */
+export function aroundAnswer(
+    reason: Message,
+    answer: { readonly mostBytes?: number | undefined; readonly status?: number | undefined },
+): Message {
+    const { mostBytes, status } = answer;
+    // A client that reads an answer however long it is names no limit a number holds.
+    const held = mostBytes !== undefined && Number.isSafeInteger(mostBytes);
+    const said = held ? answerLimit(reason, mostBytes) : reason;
+    return status === undefined ? said : answerStatus(said, status);
+}
+
+/**
+ * `message`, with what the service said after it, private, where it said anything: for a client
+ * whose own error quotes it, which says it last, as the Rust crate's `ServiceAnswer::quoted_after`
+ * does.
+ */
+export function quotedAfter(message: Message, words: string | undefined): Message {
+    return words === undefined || words === '' ? message : answerSaid(message, words);
 }
 
 /** Whether the status of `response` is a success, `2xx`. */

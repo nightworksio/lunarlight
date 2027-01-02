@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["problem", "rfc9457", "error", "diagnostics", "http"]
+categories = ["web-programming", "rust-patterns"]
 
 [features]
 # The error index: a page and a file made from the codes a project declares,
@@ -74,6 +76,8 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-textmark = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 serde.workspace = true
 # A problem's document, written as text by its own serialisation, so that
 # the two never say it differently, and an extension member's JSON written
@@ -93,6 +97,9 @@ lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

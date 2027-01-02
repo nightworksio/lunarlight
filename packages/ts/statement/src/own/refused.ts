@@ -7,22 +7,22 @@ import { StatementError } from '../error.ts';
 import * as messages from '../messages.ts';
 import type { Kind } from '../statement.ts';
 
-export const tooLarge = (limit: number): StatementError =>
-    new StatementError('too_large', messages.kindTooLarge(limit));
-export const lineTooLong = (line: number, limit: number): StatementError =>
-    new StatementError('line_too_long', messages.kindLineTooLong(line, limit));
-export const tooManyLines = (limit: number): StatementError =>
-    new StatementError('too_many_lines', messages.kindTooManyLines(limit));
-export const fieldTooLong = (line: number, limit: number): StatementError =>
-    new StatementError('field_too_long', messages.kindFieldTooLong(line, limit));
-export const tooManyCells = (line: number, limit: number): StatementError =>
-    new StatementError('too_many_cells', messages.kindTooManyCells(line, limit));
-export const tooManyFileCells = (limit: number): StatementError =>
-    new StatementError('too_many_file_cells', messages.kindTooManyFileCells(limit));
-export const tooManyEntries = (limit: number): StatementError =>
-    new StatementError('too_many_entries', messages.kindTooManyEntries(limit));
-export const tooDeep = (limit: number): StatementError =>
-    new StatementError('too_deep', messages.kindTooDeep(limit));
+export const tooLarge = (most: number): StatementError =>
+    new StatementError('too_large', messages.kindTooLarge(most));
+export const lineTooLong = (line: number, most: number): StatementError =>
+    new StatementError('line_too_long', messages.kindLineTooLong(line, most));
+export const tooManyLines = (most: number): StatementError =>
+    new StatementError('too_many_lines', messages.kindTooManyLines(most));
+export const fieldTooLong = (line: number, most: number): StatementError =>
+    new StatementError('field_too_long', messages.kindFieldTooLong(line, most));
+export const tooManyCells = (line: number, most: number): StatementError =>
+    new StatementError('too_many_cells', messages.kindTooManyCells(line, most));
+export const tooManyFileCells = (most: number): StatementError =>
+    new StatementError('too_many_file_cells', messages.kindTooManyFileCells(most));
+export const tooManyEntries = (most: number): StatementError =>
+    new StatementError('too_many_entries', messages.kindTooManyEntries(most));
+export const tooDeep = (most: number): StatementError =>
+    new StatementError('too_deep', messages.kindTooDeep(most));
 export const unreadable = (reason: string): StatementError =>
     new StatementError('unreadable', messages.kindUnreadable(reason));
 export const notText = (): StatementError => new StatementError('not_text', messages.kindNotText());
@@ -66,21 +66,21 @@ export const unsupportedLanguage = (): StatementError =>
 /** What the sentence of a refusal holds, each by its name there. */
 interface Values {
     readonly line: number;
-    readonly limit: number;
+    readonly most: number;
     readonly name: string;
     readonly reason: string;
 }
 
 /** The refusal of each kind, by the values its sentence holds. */
 const REFUSALS: Readonly<Record<Kind, (values: Values) => StatementError>> = {
-    too_large: ({ limit }) => tooLarge(limit),
-    line_too_long: ({ line, limit }) => lineTooLong(line, limit),
-    too_many_lines: ({ limit }) => tooManyLines(limit),
-    field_too_long: ({ line, limit }) => fieldTooLong(line, limit),
-    too_many_cells: ({ line, limit }) => tooManyCells(line, limit),
-    too_many_file_cells: ({ limit }) => tooManyFileCells(limit),
-    too_many_entries: ({ limit }) => tooManyEntries(limit),
-    too_deep: ({ limit }) => tooDeep(limit),
+    too_large: ({ most }) => tooLarge(most),
+    line_too_long: ({ line, most }) => lineTooLong(line, most),
+    too_many_lines: ({ most }) => tooManyLines(most),
+    field_too_long: ({ line, most }) => fieldTooLong(line, most),
+    too_many_cells: ({ line, most }) => tooManyCells(line, most),
+    too_many_file_cells: ({ most }) => tooManyFileCells(most),
+    too_many_entries: ({ most }) => tooManyEntries(most),
+    too_deep: ({ most }) => tooDeep(most),
     unreadable: ({ reason }) => unreadable(reason),
     not_text: notText,
     dtd: ({ line }) => dtd(line),
@@ -108,11 +108,11 @@ const REFUSALS: Readonly<Record<Kind, (values: Values) => StatementError>> = {
  * both over, or nothing where the kind is none of the reader's.
  */
 export function refusal(kind: string, detail: Detail): StatementError | undefined {
-    const { line, limit, name, reason } = detail;
+    const { line, most, name, reason } = detail;
     const refused = (REFUSALS as Partial<Record<string, (values: Values) => StatementError>>)[kind];
     return refused?.({
         line: Number(line),
-        limit: Number(limit),
+        most: Number(most),
         name: String(name),
         reason: String(reason),
     });

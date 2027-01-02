@@ -1,0 +1,17 @@
+/// An instant and a length of time, as every interface takes and answers
+/// them: a component reads no clock.
+interface time {
+  /// An instant: whole milliseconds since the Unix epoch, from the year
+  /// -9999 to the year 9999. What takes one refuses a count past either end.
+  ///
+  /// It is a record, so that no count of seconds is taken for one. A host
+  /// whose clock is finer cuts what it asks at down to the millisecond, and
+  /// what something is kept until up to it.
+  record instant { milliseconds: s64 }
+
+  /// Why `milliseconds` are no instant, in words.
+  record no-instant { message: string }
+
+  /// A length of time in whole seconds.
+  type seconds = u64;
+}

@@ -54,6 +54,7 @@ use lunarlight_store::{
 };
 
 use crate::backlog::{Backlog, Claim, Polled};
+use crate::claims::Claims;
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::messages;
@@ -114,24 +115,16 @@ pub(crate) fn later(now: i64, by: i64) -> i64 {
     now.saturating_add(by).min(EXACT_INTEGER)
 }
 
-/// The table's name, as an error tells of one of its rows.
-const QUEUE: &str = "lunarlight_queue";
-
-/// The error of a row of `table` that is not what a statement asks for,
-/// which something other than this crate wrote.
-fn unlike(table: &str, what: &str) -> StoreError {
-    StoreError::refused(format!("a row of {table} is not {what}"))
+/// What a claim counts `column` up to: one more, held to the largest integer
+/// every host carries exactly. A database fails the whole statement over a sum
+/// it has no room for, so one row no queue wrote would stop every claim.
+fn counted(column: &str) -> String {
+    format!("{column} = CASE WHEN {column} < {EXACT_INTEGER} THEN {column} + 1 ELSE {column} END")
 }
 
-/// The count a row of `table` holds as a try's number.
-fn attempt(table: &str, attempts: i64) -> Result<u32, StoreError> {
-    u32::try_from(attempts).map_err(|_| unlike(table, "a count of tries"))
-}
-
-/// The id a row of `table` holds.
-fn id(table: &str, text: &str) -> Result<MessageId, StoreError> {
-    MessageId::new(text).map_err(|_| unlike(table, "a message's id"))
-}
+/// Why what is kept under a message's id, and is no message, is listed as one
+/// set aside.
+pub(crate) const UNREADABLE: &str = "the value kept under this id is no message this queue wrote";
 
 /// How many rows the statement `text`, with `params` bound to it, changed.
 async fn changed<S: Sql>(sql: &S, text: String, params: Vec<Value>) -> Result<u64, StoreError> {
@@ -140,11 +133,15 @@ async fn changed<S: Sql>(sql: &S, text: String, params: Vec<Value>) -> Result<u6
     Ok(Answer::first(answers).changed)
 }
 
-/// The letters `listed` selects from `table`, each an id, a body, a count of
-/// tries, a kind of aside and a reason, its parameters `queue` and `most`.
+/// The letters `listed` selects, each an id, a body, a count of tries, a kind
+/// of aside and a reason, its parameters `queue` and `most`.
+///
+/// A row that is none of this crate's is listed as
+/// [`AsideKind::Unreadable`], with its body where it has one, so that it
+/// hides none of the others and is let go of by its id. One whose id is no
+/// message's cannot be named to let go of it, and is passed over.
 async fn letters<S: Sql>(
     sql: &S,
-    table: &str,
     queue: &QueueName,
     listed: String,
     most: u32,
@@ -152,33 +149,72 @@ async fn letters<S: Sql>(
     let params = vec![queue.as_str().into(), Value::Integer(i64::from(most))];
     let statement = Statement::query(listed, params);
     let answers = sql.transaction(vec![statement]).await?;
-    Answer::first(answers)
-        .rows
-        .iter()
-        .map(|row| match row.as_slice() {
-            [
-                Value::Text(text),
-                Value::Text(body),
-                Value::Integer(attempts),
-                Value::Text(kind),
-                Value::Text(reason),
-            ] => {
-                let kind =
-                    AsideKind::named(kind).ok_or_else(|| unlike(table, "a kind of aside"))?;
-                Ok(DeadLetter::new(
-                    queue.clone(),
-                    id(table, text)?,
-                    Some(body.clone()),
-                    attempt(table, *attempts)?,
-                    Aside::new(kind, reason),
-                ))
-            }
-            _ => Err(unlike(
-                table,
-                "an id, a body, a count of tries, a kind of aside and a reason",
-            )),
-        })
-        .collect()
+    let rows = Answer::first(answers).rows;
+    Ok(rows.iter().filter_map(|row| letter(queue, row)).collect())
+}
+
+/// The letter `row` is, where its id is a message's.
+fn letter(queue: &QueueName, row: &[Value]) -> Option<DeadLetter> {
+    let [Value::Text(id), body, attempts, kind, reason] = row else {
+        return None;
+    };
+    let id = MessageId::new(id).ok()?;
+    let body = match body {
+        Value::Text(body) => Some(body.clone()),
+        _ => None,
+    };
+    let attempts = count(attempts);
+    let aside = match (kind, reason) {
+        (Value::Text(kind), Value::Text(reason)) => {
+            AsideKind::named(kind).map(|kind| Aside::new(kind, reason))
+        }
+        _ => None,
+    };
+    let told = attempts.zip(aside).filter(|_| body.is_some());
+    let (attempts, aside) =
+        told.unwrap_or_else(|| (0, Aside::new(AsideKind::Unreadable, UNREADABLE)));
+    Some(DeadLetter::new(queue.clone(), id, body, attempts, aside))
+}
+
+/// The number of a try `value` holds, where it is one.
+fn count(value: &Value) -> Option<u32> {
+    match value {
+        Value::Integer(count) => u32::try_from(*count).ok(),
+        _ => None,
+    }
+}
+
+/// The delivery a claim answered as `row`, and the instant its message was
+/// sent, where it is a message this crate wrote.
+fn delivered(row: &[Value]) -> Option<(i64, Delivery)> {
+    let [
+        Value::Text(id),
+        Value::Text(body),
+        attempts,
+        Value::Integer(sent_at),
+        Value::Integer(claim),
+    ] = row
+    else {
+        return None;
+    };
+    let delivery = Delivery::new(MessageId::new(id).ok()?, body.clone(), count(attempts)?);
+    Some((*sent_at, delivery.claimed(*claim)))
+}
+
+/// Each of `rows` as `read` reads it, and the first column of each it does
+/// not read, which tells one row from another.
+fn told_apart<T>(
+    rows: &[Vec<Value>],
+    read: impl Fn(&[Value]) -> Option<T>,
+) -> (Vec<T>, Vec<Value>) {
+    let (mut told, mut other) = (Vec::new(), Vec::new());
+    for row in rows {
+        match read(row) {
+            Some(one) => told.push(one),
+            None => other.extend(row.first().cloned()),
+        }
+    }
+    (told, other)
 }
 
 /// A queue kept in the table `lunarlight_queue` of a SQL database, its
@@ -241,8 +277,8 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             sql,
             clock,
             visibility,
-            remembered: millis(Duration::from_hours(24)),
-            batch: 10,
+            remembered: millis(Claims::new().remembered),
+            batch: Claims::new().batch,
         })
     }
 
@@ -301,15 +337,20 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// set aside by its consumer, as
     /// [`AsideKind::Lapsed`](crate::AsideKind::Lapsed) says.
     ///
+    /// A row this crate did not write, or cannot read, holds up no other: it
+    /// is set aside as [`AsideKind::Unreadable`] and those claimed beside it
+    /// are handed over.
+    ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row this
-    /// queue did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn claim(&self, queue: &QueueName) -> Result<Vec<Delivery>, StoreError> {
         let dialect = self.sql.dialect();
         let (name, now, until, most) = (self.at(1), self.at(2), self.at(3), self.at(4));
         let claimed = format!(
-            "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at, claims",
+            "UPDATE lunarlight_queue SET {}, {}, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at, claims",
+            counted("attempts"),
+            counted("claims"),
             passing_over(dialect)
         );
         let at = self.now();
@@ -324,31 +365,42 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             .transaction(vec![Statement::query(claimed, params)])
             .await?;
         // The transaction is one statement, so its rows are the claim's.
-        let mut claimed = Answer::first(answers)
-            .rows
-            .into_iter()
-            .map(|row| match row.as_slice() {
-                [
-                    Value::Text(text),
-                    Value::Text(body),
-                    Value::Integer(attempts),
-                    Value::Integer(sent_at),
-                    Value::Integer(claim),
-                ] => {
-                    let delivery =
-                        Delivery::new(id(QUEUE, text)?, body.clone(), attempt(QUEUE, *attempts)?);
-                    Ok((*sent_at, delivery.claimed(*claim)))
-                }
-                _ => Err(unlike(
-                    QUEUE,
-                    "an id, a body, a count of tries, an instant and a claim's number",
-                )),
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let rows = Answer::first(answers).rows;
+        let (mut claimed, other) = told_apart(&rows, delivered);
+        if !other.is_empty() {
+            let put_by = other.into_iter().map(|id| self.put_by(queue, id, at));
+            // Where this fails, each is claimed again once its while is over,
+            // and the others are handed over all the same.
+            let _ = self.sql.transaction(put_by.collect()).await;
+        }
         claimed.sort_by(|(one, first), (other, second)| {
             one.cmp(other).then_with(|| first.id().cmp(second.id()))
         });
         Ok(claimed.into_iter().map(|(_, delivery)| delivery).collect())
+    }
+
+    /// The statement that sets aside the row `id` of `queue`, claimed at `at`,
+    /// that is no message this queue wrote. Its id is as the row holds it, which
+    /// need be no message's.
+    fn put_by(&self, queue: &QueueName, id: Value, at: i64) -> Statement {
+        let put_by = format!(
+            "UPDATE lunarlight_queue SET state = 'aside', settled_at = {}, aside = {}, reason = {} WHERE queue = {} AND id = {} AND visible_at = {} AND state = 'waiting'",
+            self.at(3),
+            self.at(4),
+            self.at(5),
+            self.at(1),
+            self.at(2),
+            self.at(6)
+        );
+        let params = vec![
+            queue.as_str().into(),
+            id,
+            Value::Integer(at),
+            AsideKind::Unreadable.name().into(),
+            UNREADABLE.into(),
+            Value::Integer(later(at, self.visibility)),
+        ];
+        Statement::change(put_by, params)
     }
 
     /// Writes `verdict` on `delivery`, a message of `queue` this queue
@@ -449,12 +501,11 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// most `most` of them, the one whose message has been due longest
     /// first: for whoever keeps a queue for each of many things, as a
     /// webhook's sender does for each subscriber, and knows them by a word
-    /// their names share.
+    /// their names share. A name no queue has is passed over.
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row this
-    /// queue did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn due(&self, start: &str, most: u32) -> Result<Vec<QueueName>, StoreError> {
         // Every byte a queue's name may hold is below `~`.
         let listed = format!(
@@ -472,15 +523,12 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         ];
         let statement = Statement::query(listed, params);
         let answers = self.sql.transaction(vec![statement]).await?;
-        Answer::first(answers)
-            .rows
-            .iter()
-            .map(|row| match row.as_slice() {
-                [Value::Text(name)] => QueueName::new(name).ok(),
-                _ => None,
-            })
-            .map(|name| name.ok_or_else(|| unlike(QUEUE, "a queue's name")))
-            .collect()
+        let named = |row: &Vec<Value>| match row.as_slice() {
+            [Value::Text(name)] => QueueName::new(name).ok(),
+            _ => None,
+        };
+        let rows = Answer::first(answers).rows;
+        Ok(rows.iter().filter_map(named).collect())
     }
 
     /// Holds back every message of `queue` that waits until `wait` from now
@@ -514,9 +562,8 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says. The messages
-    /// claimed and not yet settled are due again once their visibility is
-    /// over, their try counted.
+    /// As [`Backlog::poll`] says: the first failure there was, once every
+    /// queue was polled.
     pub async fn poll(&self, queues: &Queues) -> Result<Polled, StoreError> {
         Backlog::poll(self, queues).await
     }
@@ -525,19 +572,19 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// the first set aside first, each with its body, its tries and its
     /// reason. A queue may have set aside more than a program holds, so no
     /// call reads them all: what is let go of or taken up again makes room
-    /// for the next.
+    /// for the next. A row this crate did not write is listed as
+    /// [`AsideKind::Unreadable`], and passed over where its id is no message's.
     ///
     /// # Errors
     ///
-    /// When the database fails, as [`StoreError`] says, or holds a row this
-    /// queue did not write.
+    /// When the database fails, as [`StoreError`] says.
     pub async fn aside(&self, queue: &QueueName, most: u32) -> Result<Vec<DeadLetter>, StoreError> {
         let listed = format!(
             "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = {} AND state = 'aside' ORDER BY settled_at, id LIMIT {}",
             self.at(1),
             self.at(2)
         );
-        letters(&self.sql, QUEUE, queue, listed, most).await
+        letters(&self.sql, queue, listed, most).await
     }
 
     /// Takes the message `id` of `queue` up again where it is set aside:

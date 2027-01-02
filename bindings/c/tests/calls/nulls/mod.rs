@@ -10,10 +10,11 @@ use std::ptr;
     feature = "cassette",
     feature = "doctor",
     feature = "egress",
+    feature = "openid",
     feature = "redact",
     feature = "webhook"
 ))]
-use lunarlight_c::secret::LunarlightSecrets;
+use lunarlight_c::secret::LunarlightSecret;
 
 #[cfg(any(
     feature = "cassette",
@@ -44,6 +45,8 @@ mod learned;
 mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
+#[cfg(feature = "openid")]
+mod openid;
 #[cfg(feature = "redact")]
 mod redact;
 #[cfg(feature = "trace")]
@@ -59,13 +62,11 @@ const NOTHING: *const u8 = ptr::null();
     feature = "cassette",
     feature = "doctor",
     feature = "egress",
+    feature = "openid",
     feature = "redact",
     feature = "webhook"
 ))]
-const NO_SECRETS: LunarlightSecrets = LunarlightSecrets {
-    ptr: ptr::null(),
-    len: 0,
-};
+const NO_SECRETS: *const *const LunarlightSecret = ptr::null();
 
 #[test]
 fn the_versions_and_a_buffer_refuse_an_answer_with_nowhere_to_go() {
@@ -117,8 +118,9 @@ fn a_task_refuses_a_null_and_frees_one() {
 fn a_secret_refuses_a_null_and_frees_one() {
     use lunarlight_c::secret::{
         lunarlight_secret_bound, lunarlight_secret_bound_to, lunarlight_secret_expose,
-        lunarlight_secret_free, lunarlight_secret_name, lunarlight_secret_new,
-        lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires,
+        lunarlight_secret_free, lunarlight_secret_list_free, lunarlight_secret_list_len,
+        lunarlight_secret_list_secret, lunarlight_secret_name, lunarlight_secret_new,
+        lunarlight_secret_redacted, lunarlight_secret_same, lunarlight_secret_with_expires_ms,
     };
 
     use super::surface::secret::Secret;
@@ -128,7 +130,7 @@ fn a_secret_refuses_a_null_and_frees_one() {
         unsafe { lunarlight_secret_new(b"x".as_ptr(), 1, NOTHING, 0, None, failure) }
     });
     let secret = Secret::new(b"hunter2", None);
-    unplaced(|failure| lunarlight_secret_with_expires(secret.0.lent(), 1.0, None, failure));
+    unplaced(|failure| lunarlight_secret_with_expires_ms(secret.0.lent(), 1, None, failure));
     unplaced(|failure| {
         // SAFETY: the list is lent for the call.
         unsafe {
@@ -145,7 +147,7 @@ fn a_secret_refuses_a_null_and_frees_one() {
     unplaced(|failure| lunarlight_secret_redacted(secret.0.lent(), None, failure));
     unplaced(|failure| lunarlight_secret_same(secret.0.lent(), secret.0.lent(), None, failure));
     unheld("the secret", |out, failure| {
-        lunarlight_secret_with_expires(None, 1.0, out, failure)
+        lunarlight_secret_with_expires_ms(None, 1, out, failure)
     });
     unheld("the secret", |out, failure| {
         lunarlight_secret_name(None, out, failure)
@@ -165,7 +167,16 @@ fn a_secret_refuses_a_null_and_frees_one() {
     unheld("the other secret", |out, failure| {
         lunarlight_secret_same(secret.0.lent(), None, out, failure)
     });
+    unplaced(|failure| lunarlight_secret_list_len(None, None, failure));
+    unplaced(|failure| lunarlight_secret_list_secret(None, 0, None, failure));
+    unheld("the list", |out, failure| {
+        lunarlight_secret_list_len(None, out, failure)
+    });
+    unheld("the list", |out, failure| {
+        lunarlight_secret_list_secret(None, 0, out, failure)
+    });
     lunarlight_secret_free(None);
+    lunarlight_secret_list_free(None);
 }
 
 #[cfg(feature = "statement")]

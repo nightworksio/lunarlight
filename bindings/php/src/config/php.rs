@@ -12,24 +12,19 @@ use crate::number::count;
 use crate::steps::Steps;
 use crate::{enumeration, failure};
 
-/// What a value of a PHP file's array is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PhpKind {
-    /// A string that says a text.
-    Text,
-    /// An array.
-    Array,
-    /// Any other expression, kept as the file writes it.
-    Expression,
-}
-
 // `Array` is a type of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(PhpKind, "Lunarlight\\Config\\PhpKind", [
-    Text = "Text": "text",
-    Array = "Array": "array",
-    Expression = "Expression": "expression",
-]);
+enumeration::enumeration!(
+    /// What a value of a PHP file's array is.
+    PhpKind = "Lunarlight\\Config\\PhpKind", [
+        /// A string that says a text.
+        Text = "Text": "text",
+        /// An array.
+        Array = "Array": "array",
+        /// Any other expression, kept as the file writes it.
+        Expression = "Expression": "expression",
+    ]
+);
 
 /// A value of a PHP file's array. It may be a credential: a dump shows its
 /// kind alone.
@@ -68,7 +63,7 @@ impl PhpValue {
     /// # Errors
     ///
     /// A `TypeError` where an entry is no such list, and a `ConfigError`
-    /// `php_too_deep` where its arrays nest past `Php::MOST_DEPTH`.
+    /// `too_deep` where its arrays nest past `Php::MOST_DEPTH`.
     #[php(sensitive(entries))]
     pub fn array(entries: &ZendHashTable) -> Result<Self, PhpException> {
         let entries = entries.values().map(|entry| {
@@ -200,7 +195,7 @@ impl Php {
     /// A `ConfigError` of kind `no_path` where the file has no value there,
     /// `mismatch` where the path steps into one that is no array,
     /// `php_expression` for a value that holds an expression, and
-    /// `php_too_deep` for one whose arrays nest past `MOST_DEPTH` with one
+    /// `too_deep` for one whose arrays nest past `MOST_DEPTH` with one
     /// for each step of the path.
     #[php(sensitive(value))]
     pub fn set(&mut self, path: Steps<'_>, value: &PhpValue) -> Result<(), PhpException> {
@@ -243,6 +238,8 @@ impl Php {
 
     /// Adds the key `key` with `value` to the array at `path`, at `index`
     /// among its elements in the order the file writes them.
+    /// An element after it written with no key is given the key PHP gave
+    /// it where PHP would number it otherwise, so that no other key moves.
     ///
     /// # Errors
     ///
@@ -263,6 +260,8 @@ impl Php {
 
     /// Takes out the element at `path`, with the comments above it where it
     /// is on lines of its own.
+    /// One written with no key is taken out of a list, which closes up
+    /// behind it; the elements after one written with a key keep theirs.
     ///
     /// # Errors
     ///
@@ -272,6 +271,8 @@ impl Php {
     }
 
     /// Gives the element at `path` the key `key`, in its place.
+    /// An element after it written with no key is given the key PHP gave
+    /// it where PHP would number it otherwise, so that no other key moves.
     ///
     /// # Errors
     ///

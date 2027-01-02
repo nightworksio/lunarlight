@@ -2,7 +2,7 @@ use super::*;
 
 /// The 32 bytes `hex` writes.
 fn point(hex: &str) -> Vec<u8> {
-    crate::decode_hex(hex).unwrap()
+    lunarlight_encoding::decode_hex(hex).unwrap()
 }
 
 /// `point` with the sign of its `x` set.

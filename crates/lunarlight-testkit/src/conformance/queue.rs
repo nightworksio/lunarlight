@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Aside, AsideKind, Backlog, Claim, Consumer, Delivery, Envelope, Failure as Failed, Message,
-    MessageId, Outgoing, Polled, Queue, QueueName, Queues, Received, Sender, Unfit, Verdict,
+    Aside, AsideKind, Backlog, Claim, Consumer, Delivery, Envelope, Message, MessageId, Outgoing,
+    Polled, Queue, QueueName, Queues, Received, Sender, Unfit, Verdict, WorkError as Failed,
 };
 use lunarlight_rand::Undrawn;
 
 use super::{Failure, ensure, together};
-use crate::FakeClock;
+use crate::StoppedClock;
 
 /// A queue held to its suite: the queue, which claims a message for
 /// [`HELD_FOR`](Self::HELD_FOR) and two at a time, and the clock it reads,
@@ -30,19 +30,19 @@ pub trait TimedBacklog {
     fn queue(&self) -> &Self::Queue;
 
     /// The clock it reads.
-    fn clock(&self) -> &FakeClock;
+    fn clock(&self) -> &StoppedClock;
 }
 
 /// A queue and a clone of the clock it was made with.
 #[derive(Debug)]
 pub struct Timed<Q> {
     queue: Q,
-    clock: FakeClock,
+    clock: StoppedClock,
 }
 
 impl<Q: Backlog + Sender> Timed<Q> {
     /// `queue`, which reads `clock`.
-    pub fn new(queue: Q, clock: &FakeClock) -> Self {
+    pub fn new(queue: Q, clock: &StoppedClock) -> Self {
         Self {
             queue,
             clock: clock.clone(),
@@ -57,7 +57,7 @@ impl<Q: Backlog + Sender> TimedBacklog for Timed<Q> {
         &self.queue
     }
 
-    fn clock(&self) -> &FakeClock {
+    fn clock(&self) -> &StoppedClock {
         &self.clock
     }
 }
@@ -69,7 +69,8 @@ crate::suite! {
     /// one done is not done again until it is forgotten, what is done does not
     /// pile up though nobody forgets it, one that failed comes back after its
     /// wait, one set aside is kept with its reason until it is taken up or let
-    /// go of, and the first due is handed over first.
+    /// go of, the first due is handed over first, and a queue many batches
+    /// long is handed over whole, however many wait set aside before it.
     ///
     /// The time is a fake clock's, moved by the cases, so nothing waits. Each
     /// case keeps to a queue of its own, whose name starts with `conformance`,
@@ -85,6 +86,7 @@ crate::suite! {
         a_message_set_aside_is_kept_with_its_reason_until_it_is_let_go_of,
         every_message_set_aside_is_taken_up_again_at_once,
         the_first_due_are_handed_over_first_and_in_the_order_they_were_sent,
+        a_long_queue_behind_messages_set_aside_is_handed_over_whole_the_first_due_first,
         a_message_forgotten_is_a_new_one,
         what_is_done_does_not_pile_up,
         a_poll_hands_each_message_to_its_consumer_and_counts_what_came_of_it,
@@ -397,6 +399,40 @@ async fn the_first_due_are_handed_over_first_and_in_the_order_they_were_sent<Q: 
     ensure(
         ids(&rest) == [("z", 1), ("a", 1)],
         "a batch was not in the order it was sent",
+    )
+}
+
+/// Five messages set aside, sent first, and twenty sent after them, each a
+/// moment after the last: claim after claim hands the twenty over, the first
+/// due first, until none is left, and none of the five.
+async fn a_long_queue_behind_messages_set_aside_is_handed_over_whole_the_first_due_first<
+    Q: TimedBacklog,
+>(
+    held: &Q,
+) -> Result<(), Failure> {
+    let queue = named("long")?;
+    let set_aside = ["a0", "a1", "a2", "a3", "a4"];
+    send(held, &queue, &set_aside).await?;
+    for _ in set_aside {
+        for delivery in held.queue().claim(queue.name()).await? {
+            settled(held, &queue, &delivery.claim(), aside("long"), true).await?;
+        }
+    }
+    let ids: Vec<String> = (0..20).map(|n| format!("m{n:02}")).collect();
+    for id in &ids {
+        held.clock().advance(MOMENT);
+        send(held, &queue, &[id]).await?;
+    }
+    let mut handed = Vec::new();
+    for _ in &ids {
+        for delivery in held.queue().claim(queue.name()).await? {
+            handed.push(delivery.id().as_str().to_owned());
+            settled(held, &queue, &delivery.claim(), Verdict::Done, true).await?;
+        }
+    }
+    ensure(
+        handed == ids,
+        "a long queue was not handed over whole, the first due first",
     )
 }
 

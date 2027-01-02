@@ -4,9 +4,13 @@
 
 use std::time::Duration;
 
-use lunarlight_http::csp::{Csp, Directive, Nonce, Source};
+use lunarlight_http::csp::{Csp, Directive, NameError, Nonce, PolicyName, ReportGroup, Source};
 use lunarlight_http::quota::{self, Policy, Standing};
-use lunarlight_http::{HostName, Referrer, Retirement, SecurityHeaders, SecurityPart};
+use lunarlight_http::security::Feature;
+use lunarlight_http::{
+    Base, HostName, OpenerPolicy, Plain, Referrer, ResourcePolicy, Retirement, SecurityHeaders,
+    SecurityPart,
+};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -20,6 +24,10 @@ pub(crate) struct Security {
     hsts: Option<Hsts>,
     referrer: Option<String>,
     framing: Option<Vec<Written>>,
+    opener: Option<String>,
+    resource: Option<String>,
+    permissions: Option<Vec<(String, Allowlist)>>,
+    reporting: Option<Vec<(String, String)>>,
     without: Option<Vec<String>>,
     nonce: Option<String>,
     encrypted: bool,
@@ -49,6 +57,17 @@ struct Of {
     port: Option<u16>,
     under: Option<String>,
     sha256: Option<String>,
+    sha384: Option<String>,
+    sha512: Option<String>,
+}
+
+/// Who may use a feature, as a case writes it: `*` for anyone, or a list,
+/// empty for nobody, and otherwise `self` and the hosts besides.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Allowlist {
+    Anyone(String),
+    Listed(Vec<String>),
 }
 
 /// A limit, by what it allows or what is left of it.
@@ -115,13 +134,20 @@ impl Written {
                 "unsafe-eval" => Source::UnsafeEval,
                 other => panic!("{other} is no source"),
             },
-            Self::Of(of) => match (&of.host, of.port, &of.under, &of.sha256) {
-                (Some(name), None, None, None) => Source::Host(host(name)),
-                (Some(name), Some(port), None, None) => Source::HostAt(host(name), port),
-                (None, None, Some(name), None) => Source::Under(host(name)),
-                (None, None, None, Some(digest)) => Source::Sha256(bytes(digest)),
-                _ => panic!("a source names one thing"),
-            },
+            Self::Of(of) => {
+                let digests = (&of.sha256, &of.sha384, &of.sha512);
+                match (&of.host, of.port, &of.under, digests) {
+                    (Some(name), None, None, (None, None, None)) => Source::Host(host(name)),
+                    (Some(name), Some(port), None, (None, None, None)) => {
+                        Source::HostAt(host(name), port)
+                    }
+                    (None, None, Some(name), (None, None, None)) => Source::Under(host(name)),
+                    (None, None, None, (Some(digest), None, None)) => Source::Sha256(bytes(digest)),
+                    (None, None, None, (None, Some(digest), None)) => Source::Sha384(bytes(digest)),
+                    (None, None, None, (None, None, Some(digest))) => Source::Sha512(bytes(digest)),
+                    _ => panic!("a source names one thing"),
+                }
+            }
         }
     }
 }
@@ -141,29 +167,110 @@ fn framed(headers: SecurityHeaders, framing: &[Written]) -> SecurityHeaders {
     }
 }
 
+/// The word a case writes, where it is one.
+fn word(written: &Written) -> &str {
+    match written {
+        Written::Word(word) => word,
+        Written::Of(_) => panic!("a name is a word"),
+    }
+}
+
+/// `policy` with the directive `name` of `values`: one of a [`Directive`]'s
+/// names and its sources, or one that says what a page asks over TLS, its
+/// Trusted Types or where it reports, and the names it holds.
+fn directive(policy: Csp, name: &str, values: &[Written]) -> Result<Csp, NameError> {
+    Ok(match name {
+        "upgrade-insecure-requests" => policy.upgrading_insecure_requests(),
+        "require-trusted-types-for" => policy.requiring_trusted_types(),
+        "trusted-types" => {
+            let names: Result<Vec<PolicyName>, NameError> = values
+                .iter()
+                .map(|name| PolicyName::new(word(name)))
+                .collect();
+            policy.trusted_types(names?)
+        }
+        "report-to" => {
+            let [group] = values else {
+                panic!("a policy reports to one group")
+            };
+            policy.report_to(ReportGroup::new(word(group))?)
+        }
+        name => {
+            let directive = named(&DIRECTIVES, Directive::name, name);
+            policy.set(directive, values.iter().map(Written::source))
+        }
+    })
+}
+
+/// Every directive of a policy, by which a case names one.
+const DIRECTIVES: [Directive; 14] = [
+    Directive::DefaultSrc,
+    Directive::ScriptSrc,
+    Directive::StyleSrc,
+    Directive::ImgSrc,
+    Directive::FontSrc,
+    Directive::ConnectSrc,
+    Directive::MediaSrc,
+    Directive::ObjectSrc,
+    Directive::FrameSrc,
+    Directive::WorkerSrc,
+    Directive::ManifestSrc,
+    Directive::BaseUri,
+    Directive::FormAction,
+    Directive::FrameAncestors,
+];
+
+/// `headers` with `feature` used as `allowlist` says.
+fn allowing(
+    headers: SecurityHeaders,
+    feature: &str,
+    allowlist: &Allowlist,
+) -> Result<SecurityHeaders, NameError> {
+    let feature = Feature::new(feature)?;
+    Ok(match allowlist {
+        Allowlist::Anyone(any) if any == "*" => headers.allowing_anyone(feature),
+        Allowlist::Listed(listed) => match listed.split_first() {
+            None => headers.allowing_nobody(feature),
+            Some((own, hosts)) if own == "self" => {
+                headers.allowing_own_origin(feature, hosts.iter().map(|name| host(name)))
+            }
+            Some(_) => panic!("a feature's own origin is listed first"),
+        },
+        Allowlist::Anyone(other) => panic!("{other} is no allowlist"),
+    })
+}
+
 /// The answer to a vector below `security/write/`.
 fn write(input: &Security) -> Json {
-    let directives = [
-        Directive::DefaultSrc,
-        Directive::ScriptSrc,
-        Directive::StyleSrc,
-        Directive::ImgSrc,
-        Directive::FontSrc,
-        Directive::ConnectSrc,
-        Directive::MediaSrc,
-        Directive::ObjectSrc,
-        Directive::FrameSrc,
-        Directive::WorkerSrc,
-        Directive::ManifestSrc,
-        Directive::BaseUri,
-        Directive::FormAction,
-    ];
+    match written(input) {
+        Ok(headers) => json!({ "ok": headers }),
+        Err(refused) => json!({ "error": refused.kind() }),
+    }
+}
+
+/// The headers a case below `security/write/` writes, or why it cannot.
+fn written(input: &Security) -> Result<Vec<(&'static str, String)>, NameError> {
     let parts = [
         SecurityPart::Csp,
         SecurityPart::Hsts,
         SecurityPart::Nosniff,
         SecurityPart::Referrer,
         SecurityPart::Framing,
+        SecurityPart::Opener,
+        SecurityPart::Resource,
+        SecurityPart::Permissions,
+        SecurityPart::Reporting,
+    ];
+    let openers = [
+        OpenerPolicy::SameOrigin,
+        OpenerPolicy::SameOriginAllowPopups,
+        OpenerPolicy::NoopenerAllowPopups,
+        OpenerPolicy::UnsafeNone,
+    ];
+    let resources = [
+        ResourcePolicy::SameOrigin,
+        ResourcePolicy::SameSite,
+        ResourcePolicy::CrossOrigin,
     ];
     let referrers = [
         Referrer::NoReferrer,
@@ -173,10 +280,11 @@ fn write(input: &Security) -> Json {
     ];
     let mut headers = SecurityHeaders::strict();
     if let Some(policy) = &input.csp {
-        headers = headers.csp(policy.iter().fold(Csp::new(), |held, (name, sources)| {
-            let directive = named(&directives, Directive::name, name);
-            held.set(directive, sources.iter().map(Written::source))
-        }));
+        let mut held = Csp::new();
+        for (name, values) in policy {
+            held = directive(held, name, values)?;
+        }
+        headers = headers.csp(held);
     }
     if let Some(Hsts {
         max_age,
@@ -196,11 +304,24 @@ fn write(input: &Security) -> Json {
     if let Some(framing) = &input.framing {
         headers = framed(headers, framing);
     }
+    if let Some(opener) = &input.opener {
+        headers = headers.opener(named(&openers, OpenerPolicy::name, opener));
+    }
+    if let Some(resource) = &input.resource {
+        headers = headers.resource(named(&resources, ResourcePolicy::name, resource));
+    }
+    for (feature, allowlist) in input.permissions.iter().flatten() {
+        headers = allowing(headers, feature, allowlist)?;
+    }
+    for (group, url) in input.reporting.iter().flatten() {
+        let endpoint = Base::endpoint(url, Plain::Refused).expect("the vector names an endpoint");
+        headers = headers.reporting_to(ReportGroup::new(group)?, endpoint);
+    }
     for part in input.without.iter().flatten() {
         headers = headers.without(named(&parts, SecurityPart::name, part));
     }
     let nonce = input.nonce.as_deref().map(|drawn| Nonce::of(bytes(drawn)));
-    json!({ "ok": headers.write(nonce.as_ref(), input.encrypted) })
+    Ok(headers.write(nonce.as_ref(), input.encrypted))
 }
 
 /// The answer to a vector below `quota/`.

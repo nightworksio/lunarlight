@@ -37,6 +37,9 @@
           "description": "How far a request got that nothing answered. `refused`: not sent, because it may not reach that host. `unconnected`: no connection was made, so nothing of it left. `broken`: the connection broke off before the whole answer was read. `timed_out`: no answer in time. The client's own message is not kept: it differs by language and may quote a secret.",
           "enum": ["refused", "unconnected", "broken", "timed_out"]
         },
+        "unconnected": {
+          "description": "Why no connection was made, beside the `failure` `unconnected`, where the client that sent the request told why. `timed_out`: the time a connection may take to open passed first. `untrusted`: the certificate the host showed, or a proxy on the way to it, was refused. Absent for any other reason, and where the client does not tell. A reader passes over a name it does not know, a value that is no name, and the field beside any other answer, as if it were absent, so this constrains nothing."
+        },
         "latency_ms": {
           "description": "How many milliseconds the answer took. Only there where the recorder was told to keep it, because it differs in every recording.",
           "type": "integer",

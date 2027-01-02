@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.problem;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Word;
 import java.util.LinkedHashMap;
@@ -66,7 +65,7 @@ public final class Declared {
      *     an index
      */
     public boolean explained() {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> frame.call("lunarlight_problem_explained").json(written).holds());
     }
 

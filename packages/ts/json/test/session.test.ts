@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { JsonError, Limits, NewValue, parse, Session } from '../src/index.ts';
+import { COMPACTS_PAST, JsonError, Limits, NewValue, parse, Session } from '../src/index.ts';
 import { Live } from '../src/live.ts';
 
 /** The session's changes, each as its range and its text, checked to give its text. */
@@ -196,5 +196,110 @@ describe('a session, at its edges', () => {
         const edited = new Session('[1]');
         edited.set([0], NewValue.number('22'));
         expect(inspect(edited)).toBe('Session { bytes: 4, changed: true }');
+        // Of the same length, shorter to a start of what was given, and back.
+        for (const [value, changed] of [
+            ['13', true],
+            ['1', true],
+            ['12', false],
+        ] as const) {
+            const one = new Session('12');
+            one.set([], NewValue.number(value));
+            expect(one.toJSON()).toEqual({ bytes: value.length, changed });
+        }
+        // What follows a change is as it was, and is no reason to answer that nothing changed.
+        const first = new Session('[1,2]');
+        first.set([0], NewValue.number('3'));
+        expect(first.toJSON()).toEqual({ bytes: 5, changed: true });
+    });
+
+    test('holds about its text through a long run of edits, and answers the changes', () => {
+        const given = '{\n  "a": 1,\n  "secret": "s",\n  "b": 2\n}\n';
+        const edited = new Session(given);
+        edited.set(['b'], NewValue.string('kept'));
+        const long = 'x'.repeat(1024);
+        for (let round = 0; round < 500; round += 1) {
+            for (const value of [long, 's']) {
+                edited.set(['secret'], NewValue.string(value));
+                expect(edited.held).toBeLessThanOrEqual(utf8Length(edited.text()) * COMPACTS_PAST);
+            }
+        }
+        expect(edited.held).toBeLessThan(1024);
+        expect(edited.original()).toBe(given);
+        expect(edited.text()).toBe('{\n  "a": 1,\n  "secret": "s",\n  "b": "kept"\n}\n');
+        expect(changes(edited)).toEqual([[36, 37, '"kept"']]);
+        edited.set(['a'], NewValue.number('3'));
+        expect(changes(edited)).toEqual([
+            [9, 10, '3'],
+            [36, 37, '"kept"'],
+        ]);
+        edited.set(['b'], NewValue.number('2'));
+        expect(changes(edited)).toEqual([[9, 10, '3']]);
+    });
+
+    test('keeps where each byte was given once it has compacted', () => {
+        const edited = new Session('{"a":"s"}');
+        edited.insert([], 'b', NewValue.string('t'));
+        edited.set(['a'], NewValue.string('x'.repeat(60)));
+        expect(edited.runs).toBeUndefined();
+        edited.set(['a'], NewValue.string('s'));
+        expect(edited.held).toBe(17);
+        expect(edited.runs).toBe(5);
+        expect(edited.original()).toBe('{"a":"s"}');
+        expect(edited.text()).toBe('{"a":"s","b":"t"}');
+        expect(changes(edited)).toEqual([[8, 8, ',"b":"t"']]);
+        edited.remove(['b']);
+        expect(edited.edits().isEmpty()).toBe(true);
+        expect(inspect(edited)).toBe('Session { bytes: 9, changed: false }');
+    });
+
+    test('compacts past four times its text, and not at four times', () => {
+        const given = `[${'1,'.repeat(18)}1 ]`;
+        expect(given).toHaveLength(40);
+        const edited = new Session(given);
+        for (let size = 38; size >= 10; size -= 2) {
+            edited.remove([0]);
+            expect([edited.text().length, edited.held]).toEqual([size, 40]);
+        }
+        edited.remove([0]);
+        expect([edited.text().length, edited.held]).toEqual([8, 8]);
+        expect(edited.text()).toBe('[1,1,1 ]');
+        expect(changes(edited)).toEqual([[1, 33, '']]);
+    });
+
+    test('that does not compact holds what each edit wrote, and answers alike', () => {
+        const given = '{"secret": "s"}';
+        const kept = new Session(given, new Limits(), {}, false);
+        const compacted = new Session(given);
+        const long = 'x'.repeat(1024);
+        for (const edited of [kept, compacted]) {
+            for (let round = 0; round < 100; round += 1) {
+                for (const value of [long, 't']) {
+                    edited.set(['secret'], NewValue.string(value));
+                }
+            }
+        }
+        expect(kept.held).toBeGreaterThan(100 * 1024);
+        expect(compacted.held).toBeLessThan(1024);
+        expect(kept.text()).toBe(compacted.text());
+        expect(changes(kept)).toEqual(changes(compacted));
+        expect(changes(kept)).toEqual([[12, 13, 't']]);
+    });
+
+    test('compacts a text with a byte order mark and characters past ASCII', () => {
+        const given = '\uFEFF{"é": "s", "b": 1}';
+        const edited = new Session(given);
+        for (let round = 0; round < 20; round += 1) {
+            edited.set(['é'], NewValue.string('ü'.repeat(100)));
+            edited.set(['é'], NewValue.string('s'));
+        }
+        edited.set(['b'], NewValue.number('2'));
+        expect(edited.held).toBeLessThanOrEqual(utf8Length(edited.text()) * COMPACTS_PAST);
+        expect(edited.text()).toBe('\uFEFF{"é": "s", "b": 2}');
+        expect(changes(edited)).toEqual([[20, 21, '2']]);
     });
 });
+
+/** How many bytes `text` is in UTF-8. */
+function utf8Length(text: string): number {
+    return new TextEncoder().encode(text).length;
+}

@@ -20,6 +20,9 @@ matches, so `rust` writes each part out rather than passing it on:
 - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
   Go refuses, so they are refused here too, as is `(a{40}){40}`, whose
   repetitions within one another make more than a thousand;
+- Go takes a group's name that starts with a digit, and one name given
+  to two groups, which Rust refuses, so every group is written as a
+  plain `(`, its name answered beside the text by `written`;
 - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
   repeats nothing after them, so such flags are written after the
   repetition that follows them.
@@ -30,7 +33,8 @@ are not carried.
 
 The answer is a text, and what compiles it is the caller's: the bounds
 on the compiled expression are set where it is built. Writing one takes
-time linear in its length.
+time linear in its length. The answers of Go's own tests are in
+`vectors/re2/`, for every implementation that reads them.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

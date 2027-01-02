@@ -61,7 +61,7 @@ impl Cassette {
     }
 
     pub fn exchanges(&self) -> String {
-        let held_all = self.0.exchanges();
+        let held_all = self.0.exchanges().unwrap();
         let exchanges = held_all.exchanges.iter().map(|exchange| {
             let request = &exchange.request;
             let (name, outcome) = match &exchange.outcome {
@@ -75,7 +75,7 @@ impl Cassette {
                 ),
                 wit::Outcome::Failure(why) => ("failure", json!(why)),
             };
-            json!({
+            let mut written = json!({
                 "request": {
                     "method": request.method,
                     "url": request.url,
@@ -84,7 +84,11 @@ impl Cassette {
                 },
                 name: outcome,
                 "latency_ms": exchange.latency_ms,
-            })
+            });
+            if let Some(why) = &exchange.unconnected {
+                written["unconnected"] = json!(why);
+            }
+            written
         });
         let exchanges: Vec<Value> = exchanges.collect();
         json!({ "recorded_at": held_all.recorded_at, "exchanges": exchanges }).to_string()

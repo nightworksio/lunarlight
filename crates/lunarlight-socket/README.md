@@ -21,7 +21,7 @@ What is here:
   sub-protocol a server may answer with, so every adapter refuses the
   same handshakes and the same answers, and where its URL leads, a
   `Place`, so every adapter and the policy in front of them read the
-  same host in it, or refuse it alike with a `NotASocket`.
+  same host in it, or refuse it alike with a `PlaceError`.
 - `Guarded`, a stream that writes no secret before it is secured
   unless its dial allowed that, for whatever stands in front of an
   adapter.
@@ -31,28 +31,32 @@ What is here:
   same rules: a message no longer than its side takes, text that is
   UTF-8, a close with a code that is sent, a client's frames masked and
   a server's not, and every buffer that held a message wiped.
+- `Session`, one WebSocket after its handshake, a client's side or a
+  server's: what it answers of itself, what may be sent and when it is
+  over, with no connection of its own. An adapter is the loop that reads
+  and writes its bytes.
 - The `Dyn…` twin of each port, for the caller that chooses one at run
   time.
 
 A connection fails in the four ways a request goes unanswered, so it
-fails with `lunarlight_http`'s `HttpError`: refused, unconnected,
-broken, or timed out. Its place is the dial's host and port, or the
-WebSocket's URL, each shown without its secrets.
+fails with a `SocketError`: refused, unconnected, broken, or timed
+out, as `lunarlight_http` names how far a request got. Its place is the
+dial's host and port, or the WebSocket's URL, each shown without its
+secrets.
 
 No port here has a timeout but the connection's own opening. How long a
 protocol waits for its next line is the protocol's to say, so a driver
 races a read against its caller's timer with `first`: every read is
 cancel-safe, and loses nothing when it is given up on.
 
-With the `problem` feature, which is off by default, a `NotADial`, a
-`NotASocket` and a `frame::Fault` each explain themselves as a
-`lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, a `DialError`, a
+`PlaceError`, a `SocketError` and a `frame::FrameError` each explain
+themselves as a `lunarlight_problem::Problem`.
 
 This crate opens nothing. An adapter connects: `lunarlight-egress`
 holds every connection to a policy as it holds every request, and its
 adapters make them.
 
-`HttpError`: lunarlight_http::HttpError
 `first`: lunarlight_port::first
 
 ## A protocol written against the port

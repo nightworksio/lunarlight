@@ -23,6 +23,9 @@
 //!   held as a run of the one text the URL is.
 //! - [`Url::origin`] is the scheme, host and port a browser keeps apart.
 //!
+//! A text longer than [`MOST_URL_BYTES`] is refused before it is read, as
+//! the URL a check is asked about is often one a stranger wrote.
+//!
 //! A URL's login may be a credential, as `https://<token>@host/` holds
 //! one, so it is shown by nothing but a method whose name starts with
 //! `expose`. A query may hold one as well: a URL's `Debug` and `Display`
@@ -51,7 +54,7 @@ mod url;
 pub use error::Error;
 pub use host::Host;
 pub use origin::Origin;
-pub use parse::{SPECIAL_SCHEMES, default_port};
+pub use parse::{MOST_URL_BYTES, SPECIAL_SCHEMES, default_port};
 pub use url::{Position, Url, Userinfo};
 
 /// The files of this crate's catalog, each its name and its text, for

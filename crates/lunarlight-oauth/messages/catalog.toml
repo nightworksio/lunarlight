@@ -14,4 +14,4 @@ groups = ["explained", "part", "reason", "refused"]
 [[written]]
 language = "typescript"
 file = "../../packages/ts/oauth/src/messages.ts"
-groups = ["named", "part.code", "part.code_and_number", "part.endpoint", "part.limit", "part.number", "part.status", "part.wait", "reason", "refused"]
+groups = ["named", "part.code", "part.code_and_number", "part.endpoint", "part.number", "part.wait", "reason", "refused"]

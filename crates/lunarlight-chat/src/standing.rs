@@ -116,9 +116,9 @@ impl Target {
     ///
     /// As [`permissions`](Self::permissions).
     pub fn standing(&self, account: &Account, guild: &str) -> Result<[Request; 2], Error> {
-        let (base, _, bot) = self.permitting(account, guild)?;
-        let server = format!("{base}/guilds/{}", segment(guild));
-        let member = format!("{server}/members/{}", segment(bot));
+        let (base, bot) = self.serving(account, guild)?;
+        let server = format!("{base}/guilds/{}", segment(self.vendor, guild)?);
+        let member = format!("{server}/members/{}", segment(self.vendor, bot)?);
         Ok([
             self.reading(server, MOST_PAGE_BYTES),
             self.reading(member, MOST_PAGE_BYTES),
@@ -144,7 +144,7 @@ impl Target {
         answers: [&Response; 2],
         now: Timestamp,
     ) -> Result<Standing, Error> {
-        let (_, _, bot) = self.permitting(account, guild)?;
+        let (_, bot) = self.serving(account, guild)?;
         let [server, member] = answers;
         let (listed, roles) = self.listing(server, |root| read_guild_roles(root, guild))?;
         let member = self.listing(member, read_member)?;

@@ -5,7 +5,7 @@
 // refuses to read (TS2456), so it is written as `unknown`, as PHP writes `mixed` where it cannot
 // say one.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { append, byBytes } from '@nightworksio/lunarlight-shared';
 import type { Constant } from '@nightworksio/lunarlight-schema';
 
 import { literal } from '../literal.ts';
@@ -13,7 +13,17 @@ import { property } from '../property.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
 import { put } from './layout.ts';
-import { type Body, type Fields, type Item, type Plan, type Planned, refers } from './plan.ts';
+import {
+    type Body,
+    type Fields,
+    type Item,
+    type Member,
+    type Plan,
+    type Planned,
+    refers,
+} from './plan.ts';
+import { type Given, given } from './preset.ts';
+import { REDACTED, secretly } from './secret.ts';
 import {
     atom,
     either,
@@ -35,6 +45,9 @@ export function typescriptFiles(plan: Plan): File[] {
     if (plan.items.some(brands)) {
         files.push({ path: `${UNRECOGNISED_STEM}.ts`, text: brand() });
     }
+    if (plan.secret) {
+        files.push({ path: `${SECRET_STEM}.ts`, text: secret() });
+    }
     files.push({ path: 'index.ts', text: index(plan) });
     return files;
 }
@@ -43,9 +56,14 @@ export function typescriptFiles(plan: Plan): File[] {
 const UNRECOGNISED = '_Unrecognised';
 const UNRECOGNISED_STEM = '_unrecognised';
 
-/** Whether `item` names `_Unrecognised`. */
-function brands({ body, open }: Item): boolean {
-    return body.kind === 'unrecognised' || (body.kind === 'words' && open === true);
+/**
+ * Whether `item` names `_Unrecognised`: a value a union was not generated with that is a secret whole,
+ * and has no tag to be told by, names none.
+ */
+function brands({ body, open, secret }: Item): boolean {
+    return body.kind === 'unrecognised'
+        ? body.tag !== undefined || secret !== true
+        : body.kind === 'words' && open === true;
 }
 
 /**
@@ -66,6 +84,66 @@ function brand(): string {
     return writer.text;
 }
 
+/** The class of a value nothing prints, what shows one, and the stem of their file. */
+const SECRET = '_Secret';
+const EXPOSED = '_exposed';
+const SECRET_STEM = '_secret';
+
+/**
+ * The file of `_Secret`. An interface is gone when its code runs, and a string prints itself, so what
+ * nothing prints is an object of a class: its value is private, which no inspection reads, and it is
+ * read as a string or as JSON as what stands for it.
+ */
+const SECRET_LINES = [
+    `export class ${SECRET}<T> {`,
+    '  readonly #value: T;',
+    '',
+    '  constructor(value: T) {',
+    '    this.#value = value;',
+    '  }',
+    '',
+    '  /** The value itself, for what it is for and never for a log. */',
+    '  expose(): T {',
+    '    return this.#value;',
+    '  }',
+    '',
+    '  toString(): string {',
+    `    return "${REDACTED}";`,
+    '  }',
+    '',
+    '  toJSON(): string {',
+    `    return "${REDACTED}";`,
+    '  }',
+    '}',
+    '',
+    '/** `value` as its JSON is sent: each secret in it as what it is. It is never for a log. */',
+    `export function ${EXPOSED}(value: unknown): unknown {`,
+    `  if (value instanceof ${SECRET}) {`,
+    `    return ${EXPOSED}(value.expose());`,
+    '  }',
+    '  if (Array.isArray(value)) {',
+    `    return value.map((item) => ${EXPOSED}(item));`,
+    '  }',
+    '  if (typeof value !== "object" || value === null) {',
+    '    return value;',
+    '  }',
+    '  return Object.fromEntries(',
+    `    Object.entries(value).map(([name, held]) => [name, ${EXPOSED}(held)]),`,
+    '  );',
+    '}',
+];
+
+function secret(): string {
+    const writer = new Writer('typescript');
+    writer.comment(HEADER);
+    writer.blank();
+    writer.doc(
+        `A value nothing prints: a log, a string it is written into and JSON have \`${REDACTED}\` in its\n` +
+            'place. What reads the JSON of a type makes one of each value the type says is one.',
+    );
+    return writer.line(SECRET_LINES.join('\n')).text;
+}
+
 /** The module `item` is written in, as an import names it: by the file it is compiled to. */
 function moduleOf(item: Item): string {
     return quoted(`./${item.stem}.js`);
@@ -80,10 +158,41 @@ function index(plan: Plan): string {
     if (items.some(brands)) {
         writer.line(`export type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
     }
+    if (plan.secret) {
+        writer.line(`export { ${EXPOSED}, ${SECRET} } from "./${SECRET_STEM}.js";`);
+    }
     for (const item of items) {
         writer.line(`export type { ${item.name} } from ${moduleOf(item)};`);
     }
     return writer.text;
+}
+
+/**
+ * Writes the type `name` of an option that is not known, which has the member `tag` where its union
+ * has one, and is a secret whole where it is `secret`.
+ */
+function unrecognisedOf(
+    writer: Writer,
+    name: string,
+    tag: string | undefined,
+    secret: boolean,
+): void {
+    const any = secret ? secretOf(atom('unknown')) : atom('unknown');
+    if (tag === undefined && secret) {
+        // No comparison narrows what is a secret whole, so the string is one as it is.
+        const value = union([atom('string'), { kind: 'map', value: atom('unknown') }]);
+        alias(writer, name, [secretOf(value)]);
+    } else if (tag === undefined) {
+        const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
+        put(writer, either(`export type ${name} =`, held));
+    } else {
+        writer.open(`export interface ${name} {`);
+        member(writer, tag, '', atom(UNRECOGNISED));
+        // The tag is one of the members, so the type of any is its type too.
+        const every = secret ? union([any, atom(UNRECOGNISED)]) : any;
+        put(writer, statement('[key: string]:', every, 1, 'index'));
+        writer.close('}');
+    }
 }
 
 function written(item: Item): string {
@@ -91,6 +200,7 @@ function written(item: Item): string {
     writer.comment(HEADER);
     writer.blank();
     const circular = namesItself(item);
+    const { body } = item;
     const named: Item[] = [];
     if (!circular) {
         refers(item.body, named);
@@ -101,17 +211,21 @@ function written(item: Item): string {
     if (brands(item)) {
         writer.line(`import type { ${UNRECOGNISED} } from "./${UNRECOGNISED_STEM}.js";`);
     }
+    const unrecognised = body.kind === 'unrecognised' && item.secret === true;
+    const secret = !circular && (secretly(body) || unrecognised);
+    if (secret) {
+        writer.line(`import type { ${SECRET} } from "./${SECRET_STEM}.js";`);
+    }
     for (const other of imported) {
         writer.line(`import type { ${other.name} } from ${moduleOf(other)};`);
     }
-    if (imported.length > 0 || brands(item)) {
+    if (imported.length > 0 || brands(item) || secret) {
         writer.blank();
     }
     if (item.doc !== undefined) {
         writer.doc(item.doc);
     }
     const name = item.name;
-    const body = item.body;
     if (circular) {
         writer.line(`export type ${name} = unknown;`);
         return writer.text;
@@ -150,15 +264,7 @@ function written(item: Item): string {
             alias(writer, name, [typed(body.type)]);
             break;
         case 'unrecognised':
-            if (body.tag === undefined) {
-                const held = `${UNRECOGNISED} | { [key: string]: unknown }`;
-                put(writer, either(`export type ${name} =`, held));
-            } else {
-                writer.open(`export interface ${name} {`);
-                member(writer, body.tag, '', atom(UNRECOGNISED));
-                writer.line('[key: string]: unknown;');
-                writer.close('}');
-            }
+            unrecognisedOf(writer, name, body.tag, unrecognised);
             break;
     }
     return writer.text;
@@ -174,7 +280,7 @@ function namesItself(item: Item): boolean {
         }
         if (!seen.has(at)) {
             seen.add(at);
-            next.push(...bareNames(at));
+            append(next, bareNames(at));
         }
     }
     return false;
@@ -252,8 +358,9 @@ function interfaceOf(
     }
     const values: Type[] = [];
     for (const field of fields.fields) {
-        if (field.doc !== undefined) {
-            writer.doc(field.doc);
+        const doc = docOf(field);
+        if (doc !== undefined) {
+            writer.doc(doc);
         }
         const said = typed(field.type);
         member(writer, field.json, field.required ? '' : '?', said);
@@ -276,6 +383,42 @@ function interfaceOf(
         put(writer, statement('[key: string]:', said, 1, 'index'));
     }
     writer.close('}');
+}
+
+/** The doc of `field`, with what it is where it is left out, which no interface says. */
+function docOf(field: Member): string | undefined {
+    const said = given(field);
+    if (said === undefined) {
+        return field.doc;
+    }
+    const tag = `@default ${presetOf(said)}`;
+    return field.doc === undefined ? tag : `${field.doc}\n\n${tag}`;
+}
+
+/** What a field is where it is left out, as TypeScript writes it. */
+function presetOf(said: Given): string {
+    switch (said.kind) {
+        case 'null':
+            return 'null';
+        case 'boolean':
+            return String(said.value);
+        case 'integer':
+        case 'number':
+            return said.written;
+        case 'string':
+            return quoted(said.text);
+        case 'word':
+            return quoted(said.word.value);
+        case 'list':
+            return '[]';
+        case 'map':
+            return '{}';
+    }
+}
+
+/** `type` as a secret. */
+function secretOf(type: Type): Type {
+    return { kind: 'secret', head: SECRET, inner: type };
 }
 
 /** `planned` as a TypeScript type. */
@@ -302,6 +445,8 @@ function typed(planned: Planned): Type {
             return { kind: 'map', value: typed(planned.value) };
         case 'nullable':
             return union([typed(planned.inner), atom('null')]);
+        case 'secret':
+            return secretOf(typed(planned.inner));
         case 'item':
             return atom(planned.item.name);
     }

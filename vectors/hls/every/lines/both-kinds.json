@@ -1,0 +1,27 @@
+{
+  "component": "hls",
+  "case": "every/lines/both-kinds",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-TARGETDURATION:six\n#EXT-X-STREAM-INF:BANDWIDTH=1\n#EXTINF:6,\nseg.ts\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "seg.ts": "https://proxy.example/fetch?u=1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 6,
+          "role": "variant",
+          "tag": null,
+          "attribute": null,
+          "written": "seg.ts",
+          "reference": "seg.ts",
+          "resolved": "https://origin.example/a/seg.ts"
+        }
+      ],
+      "written": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-TARGETDURATION:six\n#EXT-X-STREAM-INF:BANDWIDTH=1\n#EXTINF:6,\nhttps://proxy.example/fetch?u=1\n"
+    }
+  }
+}

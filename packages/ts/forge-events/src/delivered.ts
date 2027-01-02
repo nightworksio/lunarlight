@@ -24,14 +24,14 @@ import {
  * What is written around it is kept: the date before it, and after it what follows the `Z`, so a
  * text with more than the time, or a date with a space, is no moment.
  */
-const GITLAB_TIME = / (\S+) UTC/u;
+const GITLAB_TIME = / (\S+) UTC/;
 
 /**
  * A time as an older GitLab writes when a deployment changed: a date, a time of day and an offset
  * with no colon, parted by spaces, `2021-04-28 21:50:00 +0200`. The date before it is
  * kept as it is written, and with anything after it, it is no such time.
  */
-const GITLAB_OFFSET = / (\S+) ([+-]\d{2})(\d{2})$/u;
+const GITLAB_OFFSET = / (\S+) ([+-]\d{2})(\d{2})$/;
 
 /**
  * The moment `written` writes, as RFC 3339 does, with any offset, or as GitLab writes most of the

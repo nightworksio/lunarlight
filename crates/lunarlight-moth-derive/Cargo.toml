@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["derive", "macro", "web", "framework", "form"]
+categories = ["development-tools::procedural-macro-helpers", "web-programming"]
 
 [lib]
 proc-macro = true
@@ -25,9 +27,11 @@ quote.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
-# The trait `Typed` writes, the same written by hand beside it, and a
-# body held to the schema each says.
+# A body held to the schema `Typed` writes and to the same written by hand
+# beside it.
 lunarlight-moth-contract.workspace = true
+# The contract a derived type is described in.
+lunarlight-contract.workspace = true
 # The application a test posts a body to.
 lunarlight-moth.workspace = true
 http.workspace = true
@@ -38,13 +42,17 @@ lunarlight-port.workspace = true
 lunarlight-sql.workspace = true
 # The formats a schema asserts, which the derive's own list is held to.
 lunarlight-schema.workspace = true
-# The same trait, for a struct that says it has it from its own crate.
+# The trait `Typed` writes, the same written by hand beside it, and a
+# struct that says the path it has the trait from.
 lunarlight-typed.workspace = true
 # The types a body is read into.
 serde = { workspace = true, features = ["derive", "std"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

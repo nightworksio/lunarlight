@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable",
+  "input": {
+    "gate": [
+      "hunter2=\u00e9!"
+    ],
+    "finds": "hunter2=3D=c3=A9!"
+  },
+  "expect": {
+    "ok": true
+  }
+}

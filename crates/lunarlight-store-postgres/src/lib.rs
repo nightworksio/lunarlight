@@ -1,6 +1,6 @@
 //! Layer 3, edges, runtime adapter: the SQL port over Postgres, for native hosts.
 //!
-//! [`Postgres`] is a [`Sql`] over one connection. This is where a runtime is
+//! [`PostgresSql`] is a [`Sql`] over one connection. This is where a runtime is
 //! allowed: the connection is read on a task of tokio's. TLS is rustls, never
 //! OpenSSL, so a static musl build keeps working, and which certificates it
 //! accepts is `lunarlight-native`'s, which every native adapter shares.
@@ -36,13 +36,13 @@
 //! # Filling the port
 //!
 //! A function that keeps something takes the port, and the application hands
-//! it a `Postgres`. This one needs a server, so its doctest is built and not
+//! it a `PostgresSql`. This one needs a server, so its doctest is built and not
 //! run:
 //!
 //! ```no_run
 //! use lunarlight_secret::Secret;
 //! use lunarlight_store::{Sql, Statement, StoreError, Value};
-//! use lunarlight_store_postgres::{Options, Postgres};
+//! use lunarlight_store_postgres::{Options, PostgresSql};
 //!
 //! /// Counts one more visit to `page`, and answers how many it has had.
 //! async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -70,7 +70,7 @@
 //! // The address holds a password, so it is a secret, and an error names it
 //! // by its name alone.
 //! let address = Secret::named("DATABASE_URL", std::env::var("DATABASE_URL")?);
-//! let sql = Postgres::connect(&address, &Options::default()).await?;
+//! let sql = PostgresSql::connect(&address, &Options::default()).await?;
 //! let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen BIGINT NOT NULL)";
 //! sql.transaction(vec![Statement::change(table, vec![])]).await?;
 //! println!("{:?} visits", visit(&sql, "/").await?);
@@ -79,6 +79,9 @@
 //! ```
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod connection;
 mod error;
@@ -104,6 +107,9 @@ use crate::value::{Bound, values};
 
 pub use crate::timeout::Timeout;
 pub use crate::value::Columns;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_clock::NoTimeout;
 pub use lunarlight_store_postgres_dialect::Quoting;
 
@@ -180,7 +186,7 @@ impl Default for Options {
 /// Transactions run on the one connection, one after the other. An application
 /// that needs more of them at once has more of these. A connection that closed, or
 /// whose database stopped answering, is made again before the next transaction.
-pub struct Postgres {
+pub struct PostgresSql {
     config: Config,
     tls: Tls,
     /// How long making a connection, and asking whether it is open, may take.
@@ -194,7 +200,7 @@ pub struct Postgres {
     connection: Mutex<Connection>,
 }
 
-impl Postgres {
+impl PostgresSql {
     /// The database that `address` names, as a URL or as `key=value` pairs.
     ///
     /// # Errors
@@ -232,17 +238,17 @@ impl Postgres {
 }
 
 /// Nothing of it: the configuration is the address, login and all.
-impl fmt::Debug for Postgres {
+impl fmt::Debug for PostgresSql {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Postgres").finish_non_exhaustive()
+        f.debug_struct("PostgresSql").finish_non_exhaustive()
     }
 }
 
 /// Each connection is one to a server that takes writes, as a standby is refused
 /// as one is made, and each statement sees all that was committed before.
-impl Current for Postgres {}
+impl Current for PostgresSql {}
 
-impl Sql for Postgres {
+impl Sql for PostgresSql {
     fn dialect(&self) -> Dialect {
         Dialect::Postgres
     }

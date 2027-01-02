@@ -21,15 +21,16 @@
 use std::pin::pin;
 
 use lunarlight_clock::{Timeout, Timer};
-use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+use lunarlight_http::{Method, Request, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{
-    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, WebSockets,
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, PlaceError, SocketError, WebSockets,
 };
 
 use super::Egress;
-use crate::outward::{self, Inward, Names};
+use crate::failed::unopened;
+use crate::outward::{self, InwardError, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::resolver::Resolver;
 
@@ -48,10 +49,10 @@ impl<C, R: Resolver> Egress<C, R> {
     ///
     /// # Errors
     ///
-    /// Where the policy does not let it be made, as [`Inward`] says.
-    pub async fn dialing(&self, mut dial: Dial) -> Result<Dial, Inward> {
+    /// Where the policy does not let it be made, as [`InwardError`] says.
+    pub async fn dialing(&self, mut dial: Dial) -> Result<Dial, InwardError> {
         if let Some(refusal) = dial.misdirects() {
-            return Err(Inward::Misdirected(refusal));
+            return Err(InwardError::Misdirected(refusal));
         }
         // Before anything is looked up: a host that is not listed is not
         // asked about.
@@ -86,7 +87,7 @@ impl<C, R: Resolver> Egress<C, R> {
 }
 
 impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let place = dial.place();
         let dialing = pin!(async {
             let dial = self
@@ -127,17 +128,12 @@ impl<C, R: Timer> Egress<C, R> {
     }
 }
 
-/// That a connection to `place` did not open within the policy's `connect`.
-pub(super) fn unopened(place: &SecretText) -> HttpError {
-    HttpError::new(UnansweredKind::TimedOut, place, Policy::CONNECT_PASSED)
-}
-
 /// That nothing was sent to `place`, for the reason `why`: a misdirected
 /// secret's refusal is kept for the caller that asks the error for it.
-pub(super) fn unsent(place: &SecretText, why: Inward) -> HttpError {
+pub(super) fn unsent(place: &SecretText, why: InwardError) -> SocketError {
     match why {
-        Inward::Misdirected(refusal) => HttpError::misdirecting(place, refusal),
-        why => HttpError::new(why.unanswered(), place, why),
+        InwardError::Misdirected(refusal) => SocketError::misdirecting(place, refusal),
+        why => SocketError::new(why.unanswered(), place, why),
     }
 }
 
@@ -163,15 +159,15 @@ impl<C, R: Resolver> Egress<C, R> {
     ///
     /// # Errors
     ///
-    /// Where the policy does not let it be sent, as [`Inward`] says.
-    pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, Inward> {
+    /// Where the policy does not let it be sent, as [`InwardError`] says.
+    pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, InwardError> {
         let url = handshake.web().map_err(unplaced)?;
         let request = Request {
             headers: handshake.headers.clone(),
             addresses: handshake.addresses.clone(),
             ..Request::new(Method::Get, url)
         };
-        let judged = self.judged(request).await?;
+        let judged = self.judged(request.within(self.policy.reads())).await?;
         // The policy spells a URL with a web scheme, so it reads back. A
         // message is read no further than a body is.
         let handshake = Handshake {
@@ -182,7 +178,7 @@ impl<C, R: Resolver> Egress<C, R> {
         .at_web(&judged.url)
         .map_err(unplaced)?;
         if handshake.exposes_secret() {
-            return Err(Inward::Cleartext);
+            return Err(InwardError::Cleartext);
         }
         Ok(handshake)
     }
@@ -191,15 +187,15 @@ impl<C, R: Resolver> Egress<C, R> {
 /// Why a handshake is refused whose URL no socket is opened to: one that
 /// names a user is refused as a request's URL is, and any other names no
 /// host a socket reaches.
-const fn unplaced(why: NotASocket) -> Inward {
+const fn unplaced(why: PlaceError) -> InwardError {
     match why {
-        NotASocket::User => Inward::Addressed,
-        _ => Inward::Nameless,
+        PlaceError::User => InwardError::Addressed,
+        _ => InwardError::Nameless,
     }
 }
 
 impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         let url = handshake.url.clone();
         let opening = pin!(async {
             let handshake = self
@@ -210,6 +206,11 @@ impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
             Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
         });
         let opened = self.in_time(opening).await;
-        opened.unwrap_or_else(|| Err(unopened(&url)))
+        // The handshake may have been sent and never answered, which is not
+        // told apart here from a connection that never opened.
+        opened.unwrap_or_else(|| {
+            let passed = Policy::CONNECT_PASSED;
+            Err(SocketError::new(UnansweredKind::TimedOut, &url, passed))
+        })
     }
 }

@@ -35,6 +35,18 @@ fn a_teams_message_to_the_bot_is_a_command() {
             "a mention of the bot its text does not hold: {mention:?}"
         );
     }
+    let mut twice = activity();
+    let once = twice["entities"][0].clone();
+    twice["entities"] = json!([once, once]);
+    assert_eq!(command(Some(read(&twice).unwrap())).text(), "latest lunar");
+    // Past the most mentions told, one more is not looked for.
+    let mut crowded = activity();
+    let others = (0..16).map(|n| {
+        json!({ "type": "mention", "text": format!("<at>Bot {n}</at>"), "mentioned": { "id": "28:bot" } })
+    });
+    let mention = crowded["entities"][0].clone();
+    crowded["entities"] = Json::Array(others.chain([mention]).collect());
+    assert!(matches!(read(&crowded), Ok(Interaction::Other)));
     let mut own = activity();
     own["from"] = json!({ "id": "28:bot" });
     assert!(matches!(read(&own), Ok(Interaction::Other)));

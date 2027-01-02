@@ -1,7 +1,7 @@
 // A recurrence rule, `RRULE`, read strictly and written in one spelling, as the Rust crate reads
 // and writes one.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { type When, bareWhen, number, writtenBare } from './value.ts';
@@ -34,7 +34,7 @@ export interface ByDay {
 }
 
 /** The most a count or an interval is: what a Rust `u32` holds. */
-const MOST = 4_294_967_295;
+const MOST_REACH = 4_294_967_295;
 
 /** A number from `least` to `most`, digits alone. */
 function small(least: number, most: number): (text: string) => number | undefined {
@@ -137,8 +137,8 @@ function part(parts: Parts, name: string, value: string): boolean {
                 'frequency',
                 FREQUENCIES.find((each) => each === upper(value)),
             ),
-        INTERVAL: () => set('interval', small(1, MOST)(value)),
-        COUNT: () => set('count', small(1, MOST)(value)),
+        INTERVAL: () => set('interval', small(1, MOST_REACH)(value)),
+        COUNT: () => set('count', small(1, MOST_REACH)(value)),
         UNTIL: () => set('until', bareWhen(value)),
         BYSECOND: () => set('seconds', numbers(value, small(0, 60))),
         BYMINUTE: () => set('minutes', numbers(value, small(0, 59))),

@@ -31,6 +31,7 @@
           "topics": [
             "ruby"
           ],
+          "properties": null,
           "template": false,
           "language": null,
           "created": "2013-09-30T13:46:02Z",
@@ -48,6 +49,7 @@
           "fork": false,
           "default_branch": null,
           "topics": [],
+          "properties": null,
           "template": false,
           "language": null,
           "created": null,

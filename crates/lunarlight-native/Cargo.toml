@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-native"
-description = "What the native adapters share: the TLS a client and a server speak, a client's proxies and the system resolver"
+description = "What the native adapters share: the places each client of a server holds, the TLS a client and a server speak, a client's proxies and the system resolver"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,51 +8,80 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["tls", "rustls", "proxy", "dns", "resolver"]
+categories = ["network-programming"]
 
 [features]
+default = ["tls"]
+# The TLS a client and a server speak, over rustls and aws-lc with
+# Mozilla's roots built in. On by default, as every adapter that connects
+# speaks it; a server that only counts what its clients hold, behind a
+# proxy that ends TLS, leaves it out and builds none of it.
+tls = [
+  "dep:aws-lc-rs",
+  "dep:jiff",
+  "dep:lunarlight-said",
+  "dep:lunarlight-secret",
+  "dep:rustls",
+  "dep:webpki-roots",
+]
 # What an adapter of the egress policy takes from it: the TLS the policy
 # asks for, its proxies and the tunnel through one, and the system resolver
 # as its `Resolver`. Off by default, so that an adapter that connects where
 # no policy holds it brings in none of it.
 policy = [
+  "tls",
   "dep:lunarlight-clock",
   "dep:lunarlight-egress",
   "dep:lunarlight-http",
-  "dep:lunarlight-ip",
   "dep:tokio-rustls",
   "dep:zeroize",
   "tokio/io-util",
   "tokio/net",
   "tokio/time",
 ]
-# `BuildError` converts into a `lunarlight_problem::Problem`. Off by
-# default, so that taking this crate never brings in the error model.
-problem = ["policy", "dep:lunarlight-problem"]
+# `TlsError`, and with `policy` `BuildError`, converts into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in the error model.
+problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-aws-lc-rs.workspace = true
+aws-lc-rs = { workspace = true, optional = true }
+# The days and the seconds of a pinned certificate's dates, counted from
+# the Unix epoch.
+jiff = { workspace = true, optional = true }
 # This machine's clock, which a lookup is timed on.
 lunarlight-clock = { workspace = true, optional = true }
+# The reader of DER a pinned certificate's dates are found by, as every
+# component reads a certificate.
+lunarlight-crypto.workspace = true
 lunarlight-egress = { workspace = true, optional = true }
 # A proxy's user written as HTTP Basic, and its URL's escapes read.
 lunarlight-http = { workspace = true, optional = true }
-# The addresses and ranges `NO_PROXY` lists, read as every component reads
-# them.
-lunarlight-ip = { workspace = true, optional = true }
+# A client's address, the network an IPv6 client is counted by, and the
+# addresses and ranges `NO_PROXY` lists, read as every component reads them.
+lunarlight-ip.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-lunarlight-secret.workspace = true
-rustls.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 # TLS with a proxy reached over TLS, and with a host over a link.
 tokio-rustls = { workspace = true, optional = true }
-webpki-roots.workspace = true
+webpki-roots = { workspace = true, optional = true }
 # What a proxy is asked and what it answers are wiped.
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The certificate a test hands a client, written in base64.
+lunarlight-encoding.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
 tokio-rustls.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

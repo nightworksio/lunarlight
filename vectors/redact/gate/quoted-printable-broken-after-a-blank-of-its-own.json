@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/quoted-printable-broken-after-a-blank-of-its-own",
+  "input": {
+    "gate": [
+      "pass word!"
+    ],
+    "finds": "pass \n  word=\n  21"
+  },
+  "expect": {
+    "ok": true
+  }
+}

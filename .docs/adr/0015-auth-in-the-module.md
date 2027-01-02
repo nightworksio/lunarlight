@@ -33,8 +33,10 @@ sure of it.
    its TOTP codes;
    `webauthn`, the passkey ceremonies of a relying party; `session`, a
    session's id, its limits and the cross-site check; and `webhook-sign`
-   beside `webhook`, the signature of a call between services. Each is a
-   feature of the module and of the bridge, and `auth` turns them all on.
+   and `webhook-id-token` beside `webhook`, the signature of a call
+   between services and the check of an ID token a sign-in service is
+   handed. Each is a feature of the module and of the bridge, and `auth`
+   turns them all on.
    This overrides ADR-0007's reason for `token` and `webauthn`, crossing
    costs more than the work, for these components alone: the cost of a
    crossing is paid so that the Rust crate is the one engine, and the
@@ -65,10 +67,14 @@ sure of it.
    and the TypeScript twin answers. Each has its vectors in
    `vectors/<component>/`, and each feature of the module its size budget.
 
-5. **The module's build for sign-in is published as a tag of its own.**
+5. **The module's build for sign-in ships with each release.**
    An application that builds where no Rust is installed takes the
-   built module and the packages it needs from `auth-v<version>`, a
-   commit of the built files alone with a manifest of their SHA-256.
+   built module and the packages it needs from
+   `@nightworksio/lunarlight-auth`, at the release's version, which
+   CI builds from the release's tag, attests and attaches to the
+   release with a manifest of every file's SHA-256. It installs the
+   tarball by its address there. Nothing a workstation builds is
+   shipped.
 
 ## Alternatives
 

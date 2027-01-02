@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-escape-of-json-folded-after-one-of-a-backslash",
+  "input": {
+    "gate": [
+      "pa\\cafe!"
+    ],
+    "finds": "pa\\\\ca\n  fe\\u00\n  21"
+  },
+  "expect": {
+    "ok": true
+  }
+}

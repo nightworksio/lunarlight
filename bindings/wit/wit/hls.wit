@@ -24,7 +24,9 @@ interface hls {
     limits: limits,
   }
 
-  enum playlist-kind { media, multivariant }
+  /// Of neither kind is a playlist no line makes one or the other, such as
+  /// `#EXTM3U` alone.
+  enum playlist-kind { media, multivariant, either }
 
   /// A tag, with its value as it is written. Of an attribute's value the
   /// variables are replaced, and its quotes are there where it is quoted.
@@ -53,8 +55,11 @@ interface hls {
     resolved: option<string>,
   }
 
+  /// Indented is a line with spaces before its `#`, which a player that
+  /// trims its lines reads as a tag.
   enum skip-reason {
     blank, comment, tag-case, unknown-tag, required-attribute, skipped-variant,
+    indented,
   }
 
   record skipped { line: u32, reason: skip-reason }
@@ -86,28 +91,30 @@ interface hls {
     resolution: option<tuple<u64, u64>>,
   }
 
+  /// Where in a playlist a failure is: the line, counted from one, and the
+  /// byte it is at. It quotes nothing of the playlist.
+  record place { line: option<u32>, at: option<u32> }
+
+  /// Each case a playlist is refused for holds where it is.
   variant refusal {
     request,
-    too-large, too-many-lines, too-expanded, encoding, byte-order-mark,
-    control-character, not-a-playlist, bad-tag, bad-attributes,
-    repeated-attribute, repeated-tag, mixed-kinds, variant-without-address,
-    unquoted-address, empty-address, bad-define, repeated-variable,
-    undefined-variable, unimported-variable, missing-query-parameter,
-    bad-query-parameter, relative-base, bad-replacement,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    too-large(place), too-many-lines(place), too-expanded(place),
+    encoding(place), byte-order-mark(place), control-character(place),
+    not-a-playlist(place), bad-tag(place), bad-attributes(place),
+    repeated-attribute(place), repeated-tag(place), mixed-kinds(place),
+    variant-without-address(place), unquoted-address(place),
+    empty-address(place), bad-define(place), repeated-variable(place),
+    undefined-variable(place), unimported-variable(place),
+    missing-query-parameter(place), bad-query-parameter(place),
+    relative-base(place), bad-replacement(place),
     /// A kind this version of the package has no case for.
     other(string),
   }
 
-  /// The line it is about, counted from one, and the byte it is at. It
-  /// quotes nothing of the playlist.
-  record failure {
-    kind: refusal,
-    message: string,
-    line: option<u32>,
-    at: option<u32>,
-    /// What its engine's error said in no language.
-    said: option<said>,
-  }
+  record failure { kind: refusal, message: string, said: option<said> }
 
   /// The playlist `bytes` are.
   read: func(bytes: list<u8>, reading: reading) -> result<playlist, failure>;
@@ -116,6 +123,16 @@ interface hls {
   /// `read` answers, in their order: the new one, or none for one that is
   /// kept as it is written.
   rewrite: func(bytes: list<u8>, reading: reading, replace: list<option<text>>) -> result<string, failure>;
+
+  /// Every address a player might find in `bytes`, whether or not they are
+  /// a playlist: each line that is no tag and no comment, and each `URI` of
+  /// a tag, known or not, in quotes or not. One that is the whole value of a
+  /// tag names the tag and no attribute.
+  every: func(bytes: list<u8>, reading: reading) -> result<list<address>, failure>;
+
+  /// The same text written again, with an item of `replace` for each address
+  /// `every` answers, as `rewrite` takes one.
+  rewrite-every: func(bytes: list<u8>, reading: reading, replace: list<option<text>>) -> result<string, failure>;
 
   /// The value of an attribute, by each type it reads as; none where the
   /// text is no attribute's value.

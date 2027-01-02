@@ -1,0 +1,44 @@
+{
+  "component": "schema",
+  "case": "suite/enum/empty-enum",
+  "input": {
+    "description": "empty enum",
+    "schema": "{\"enum\": []}",
+    "tests": [
+      {
+        "description": "string is invalid",
+        "data": "\"foo\""
+      },
+      {
+        "description": "number is invalid",
+        "data": "42"
+      },
+      {
+        "description": "null is invalid",
+        "data": "null"
+      },
+      {
+        "description": "object is invalid",
+        "data": "{}"
+      },
+      {
+        "description": "array is invalid",
+        "data": "[]"
+      },
+      {
+        "description": "boolean is invalid",
+        "data": "false"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

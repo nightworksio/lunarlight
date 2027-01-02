@@ -3,12 +3,14 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{
+    Headers, Http, HttpError, Method, Request, Response, Streamed, StreamedHttp, UnansweredKind,
+};
 use lunarlight_secret::SecretText;
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
-use crate::script::{Script, Strayed};
+use crate::script::{Script, ScriptError};
 use crate::when::When;
 
 /// The answer of `status` with `headers` and `body`, as a client hands one
@@ -121,7 +123,7 @@ impl ScriptedHttp {
         url: impl Into<SecretText>,
         response: Response,
         after: Duration,
-        timer: &FakeTimer,
+        timer: &StoppedTimer,
     ) -> Self {
         let when = When::After(after, timer.clone());
         self.with_when(method, url.into(), Ok(response), when)
@@ -131,7 +133,7 @@ impl ScriptedHttp {
     /// that took the connection and says nothing, or never finishes taking it.
     ///
     /// Nothing ends the wait but the caller giving up, so a test of one is a
-    /// test of the caller's own deadline, run on a [`FakeTimer`].
+    /// test of the caller's own deadline, run on a [`StoppedTimer`].
     #[must_use]
     pub fn silent(self, method: Method, url: impl Into<SecretText>) -> Self {
         let never = Err(UnansweredKind::TimedOut);
@@ -195,7 +197,7 @@ impl ScriptedHttp {
     /// # Errors
     ///
     /// Each request that was one and not the other, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
+    pub fn finish(&self) -> Result<(), ScriptError> {
         self.0.finish()
     }
 
@@ -232,6 +234,13 @@ impl Http for ScriptedHttp {
     }
 }
 
+/// Each answer as it is scripted, its body in one piece.
+impl StreamedHttp for ScriptedHttp {
+    async fn stream(&self, request: Request) -> Result<Streamed, HttpError> {
+        self.send(request).await.map(Streamed::from)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
@@ -242,8 +251,9 @@ mod tests {
     use lunarlight_secret::Secret;
 
     use super::*;
+    use crate::StoppedClock;
     use crate::testing::{finished, first};
-    use crate::{FakeClock, poll_once};
+    use lunarlight_port::poll_once;
 
     const NOTES: &str = "https://api.example/notes";
 
@@ -384,8 +394,8 @@ mod tests {
 
     #[test]
     fn a_late_answer_comes_once_its_wait_has_passed() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let http = ScriptedHttp::default().late(
             Method::Get,
             NOTES,
@@ -405,8 +415,8 @@ mod tests {
 
     #[test]
     fn a_deadline_shorter_than_the_wait_is_what_answers() {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let late = Duration::from_secs(30);
         let http = ScriptedHttp::default()
             .late(Method::Get, NOTES, answer("[]"), late, &timer)
@@ -422,6 +432,23 @@ mod tests {
         let raced = finished(timer.run(first(http.send(get(NOTES)), deadline)));
         assert_eq!(raced, Some(Ok(answer("[]"))), "the answer came first");
         assert_eq!(clock.now().as_second(), 50);
+        assert_eq!(http.finish(), Ok(()));
+    }
+
+    #[test]
+    fn an_answer_is_streamed_as_it_is_scripted() {
+        let http = ScriptedHttp::default()
+            .answering(Method::Get, NOTES, answer("[1]"))
+            .answering(Method::Get, NOTES, answer("[1]"))
+            .unreached(Method::Get, NOTES);
+        let mut streamed = finished(http.stream(get(NOTES))).unwrap();
+        assert_eq!(streamed.head().status, 200);
+        assert_eq!(finished(streamed.piece()), Ok(Some(b"[1]".to_vec())));
+        assert_eq!(finished(streamed.piece()), Ok(None));
+        let mut long = finished(http.stream(get(NOTES).at_most(2))).unwrap();
+        assert_eq!(finished(long.piece()).unwrap_err().kind(), "too_long");
+        let failed = finished(http.stream(get(NOTES))).unwrap_err();
+        assert_eq!(failed.unanswered(), UnansweredKind::Unconnected);
         assert_eq!(http.finish(), Ok(()));
     }
 

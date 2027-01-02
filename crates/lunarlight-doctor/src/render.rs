@@ -21,6 +21,7 @@ mod markdown;
 #[cfg(feature = "ci")]
 mod sarif;
 mod text;
+mod words;
 
 #[cfg(feature = "ci")]
 pub use annotated::{Annotated, Placed};
@@ -36,7 +37,11 @@ pub use sarif::Sarif;
 pub use text::Text;
 
 #[cfg(feature = "ci")]
-use crate::report::Checked;
+use crate::location::Location;
+#[cfg(feature = "ci")]
+use crate::report::{Checked, Report};
+#[cfg(feature = "ci")]
+use crate::status::Status;
 
 /// What a finding says to a CI, one sentence or one piece of evidence to a
 /// line: its `what`, `means` and `todo`, and then each piece of evidence as
@@ -57,6 +62,37 @@ fn message(checked: &Checked) -> String {
         .chain(seen)
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Where a renderer for a CI places `checked`: where its finding points,
+/// where that is a file written from the root
+/// ([`Location::is_within_root`]). A finding whose file is absolute, on a
+/// drive or climbs out by `..` is placed as one that points at no file, so
+/// that no annotation, result or issue publishes the path of a machine or
+/// is put where nothing is shown.
+#[cfg(feature = "ci")]
+fn placed(checked: &Checked) -> Option<&Location> {
+    checked
+        .finding()
+        .location()
+        .filter(|location| location.is_within_root())
+}
+
+/// Each check of `report` that did not simply hold and that a renderer for
+/// a CI places at no file, as it points at none written from the root and
+/// `at` names none, in the order of the report: what
+/// [`Annotated::unplaced`] and [`CodeQuality::unplaced`] answer, the same
+/// checks for the same `at`.
+#[cfg(feature = "ci")]
+fn unplaced<'a>(report: &'a Report, at: Option<&str>) -> Vec<&'a Checked> {
+    if at.is_some() {
+        return Vec::new();
+    }
+    report
+        .checks()
+        .iter()
+        .filter(|checked| checked.finding().status() != Status::Ok && placed(checked).is_none())
+        .collect()
 }
 
 #[cfg(test)]

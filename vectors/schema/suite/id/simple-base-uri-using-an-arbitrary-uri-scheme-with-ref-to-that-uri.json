@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/simple-base-uri-using-an-arbitrary-uri-scheme-with-ref-to-that-uri",
+  "input": {
+    "description": "simple base URI using an arbitrary URI scheme with $ref to that URI",
+    "schema": "{\"$comment\": \"URIs do not have to have HTTP(s) schemes\", \"$id\": \"foo:bar/baz\", \"minimum\": 30, \"properties\": {\"foo\": {\"$ref\": \"foo:bar/baz\"}}}",
+    "tests": [
+      {
+        "description": "valid under the arbitrary scheme IDed schema",
+        "data": "{\"foo\": 37}"
+      },
+      {
+        "description": "invalid under the arbitrary scheme IDed schema",
+        "data": "{\"foo\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -12,12 +12,12 @@ use lunarlight_files::{
 };
 use lunarlight_http::CacheControl;
 use lunarlight_moth::{
-    Answer, AnswerStream, Answered, App, BodyFault, BodyStream, File, FileAsked, Hold, Logger,
+    Answer, AnswerStream, Answered, App, BodyError, BodyStream, File, FileAsked, Hold, Logger,
     PieceWriter, Refusal, RouteError, Written,
 };
 
-use crate::FileRefused;
-use crate::asked::{Asked, DEPTH, template};
+use crate::FileError;
+use crate::asked::{Asked, template};
 use crate::places::Places;
 
 /// The policy a file is served with: shown all the same, it loads nothing,
@@ -70,7 +70,7 @@ impl<F, T> Served<F, T> {
     }
 
     /// The same, `most` uploads under way at once: 8 unless this says, and one
-    /// more is refused as [`FileRefused::Crowded`], a `503` with a
+    /// more is refused as [`FileError::Crowded`], a `503` with a
     /// `Retry-After`. With none, every upload is.
     ///
     /// Each is a file half written, of up to the size of its grant and of
@@ -129,7 +129,7 @@ impl Answer for Sent {
 /// request's.
 fn failed(error: &FilesError, logger: &Logger) -> Refusal {
     logger.error(&format!("a file could not be read or written: {error}"));
-    FileRefused::from(error).into()
+    FileError::from(error).into()
 }
 
 /// Writes the bytes of `opened` from `first` on to `writer`, as many as it
@@ -143,11 +143,11 @@ async fn written(
     mut first: u64,
     mut writer: PieceWriter,
     logger: Logger,
-) -> Result<(), BodyFault> {
+) -> Result<(), BodyError> {
     while let Some(left @ 1..) = writer.left() {
         let piece = opened.read_boxed(first, left).await.map_err(|error| {
             logger.error(&format!("a file could not be read on: {error}"));
-            BodyFault::Broken
+            BodyError::Broken
         })?;
         if piece.is_empty() {
             break;
@@ -160,10 +160,10 @@ async fn written(
 
 impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
     /// What the grant of `asked` lets it do to the file it names.
-    fn granted(&self, asked: &Asked) -> Result<Granted, FileRefused> {
+    fn granted(&self, asked: &Asked) -> Result<Granted, FileError> {
         let grant = asked.grant.as_deref().unwrap_or_default();
         let granted = self.grants.check(grant, &asked.method, &asked.path);
-        granted.map_err(FileRefused::from)
+        granted.map_err(FileError::from)
     }
 
     /// The file `asked` names, whole or the range `part` asks of it.
@@ -203,10 +203,10 @@ impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
         logger: &Logger,
     ) -> Result<StatusCode, Refusal> {
         let Granted::Write(upload) = self.granted(asked)? else {
-            return Err(FileRefused::from(GrantError::Method).into());
+            return Err(FileError::from(GrantError::Method).into());
         };
         let receiving = upload.receiving(asked.sent_as.as_deref());
-        let receiving = receiving.map_err(FileRefused::from)?;
+        let receiving = receiving.map_err(FileError::from)?;
         // Dropped after what is staged below, so that a place is free once
         // what was written of the upload is let go of.
         let _place = self
@@ -242,24 +242,24 @@ async fn filled(
 ) -> Result<(), Refusal> {
     let mut next = first;
     while let Some(piece) = next.take() {
-        receiving.take(&piece).map_err(FileRefused::from)?;
+        receiving.take(&piece).map_err(FileError::from)?;
         let added = staged.add_boxed(piece).await;
         added.map_err(|error| failed(&error, logger))?;
         next = body.piece().await?;
     }
-    receiving.ended().map_err(FileRefused::from)?;
+    receiving.ended().map_err(FileError::from)?;
     Ok(())
 }
 
 /// An application that serves a directory by its grants.
 pub trait AppFiles: Sized {
     /// The application, reading and writing the files of `served` below
-    /// `prefix`, such as `/files`: a `GET` and a `PUT` of each path up to 16
-    /// segments below it, by a request whose `grant` lets it.
+    /// `prefix`, such as `/files`: a `GET` and a `PUT` of each path below it,
+    /// by a request whose `grant` lets it.
     ///
     /// `prefix` is where the links of the same grants lead,
     /// `lunarlight_files::GrantedLinks`. It is any path template, inside
-    /// [`App::group`] too, without a parameter called `s1` to `s16`.
+    /// [`App::group`] too, without a parameter called `path`.
     ///
     /// The grant is the whole of who may: a guard or an admission the
     /// application adds holds a request besides.
@@ -280,23 +280,17 @@ impl<C: Send + Sync + 'static, K: Hold> AppFiles for App<C, K> {
         T: Clock + Send + 'static,
     {
         let served = Arc::new(served);
-        let mut app = self;
-        for depth in 1..=DEPTH {
-            let template = template(prefix, depth);
-            let reading = Arc::clone(&served);
-            let read =
-                move |asked: Asked, part: FileAsked, answer: AnswerStream, logger: Logger| {
-                    let served = Arc::clone(&reading);
-                    async move { served.read(&asked, part, answer, &logger).await }
-                };
-            let writing = Arc::clone(&served);
-            let write = move |asked: Asked, body: BodyStream, logger: Logger| {
-                let served = Arc::clone(&writing);
-                async move { served.write(&asked, body, &logger).await }
-            };
-            app = app.get(&template, read)?.put(&template, write)?;
-        }
-        Ok(app)
+        let template = template(prefix);
+        let reading = Arc::clone(&served);
+        let read = move |asked: Asked, part: FileAsked, answer: AnswerStream, logger: Logger| {
+            let served = Arc::clone(&reading);
+            async move { served.read(&asked, part, answer, &logger).await }
+        };
+        let write = move |asked: Asked, body: BodyStream, logger: Logger| {
+            let served = Arc::clone(&served);
+            async move { served.write(&asked, body, &logger).await }
+        };
+        self.get(&template, read)?.put(&template, write)
     }
 }
 

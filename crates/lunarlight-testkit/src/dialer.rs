@@ -1,18 +1,17 @@
 //! Connections that answer what a test scripted.
 
-use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::UnansweredKind;
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{Dial, Dialer, DynStream, Stream};
+use lunarlight_socket::{Dial, Dialer, DynStream, SocketError, Stream};
 
-use crate::FakeTimer;
+use crate::StoppedTimer;
 use crate::awaited::awaited;
 use crate::held::Held;
-use crate::script::Strayed;
-use crate::talk::{Arrival, Shared, Shown, Steps, failed, strayed};
+use crate::script::ScriptError;
+use crate::talk::{Arrival, Attempt, Opener, Shared, Shown, Steps, failed, strayed};
 
 /// What a scripted stream does next.
 #[derive(Debug)]
@@ -109,21 +108,33 @@ impl ScriptedStream {
 
     /// The stream, whose other side next sends `bytes`, read at once, in
     /// one read or in as many as the reader's buffer takes.
+    ///
+    /// No bytes are no step: a read of none is the other side's close, which
+    /// [`closes`](Self::closes) scripts, and no stream reads on after one.
     #[must_use]
     pub fn answers(self, bytes: impl Into<Vec<u8>>) -> Self {
-        self.then(Step::Answer(bytes.into(), Arrival::Now))
+        self.answered(bytes.into(), Arrival::Now)
     }
 
     /// The stream, whose other side next sends `bytes` once `timer`'s clock
-    /// has run `at` since it began. The wait is one of the timer's.
+    /// has run `at` since it began. The wait is one of the timer's. No bytes
+    /// are no step, as with [`answers`](Self::answers).
     #[must_use]
-    pub fn answers_at(self, bytes: impl Into<Vec<u8>>, at: Duration, timer: &FakeTimer) -> Self {
-        self.then(Step::Answer(bytes.into(), Arrival::At(at, timer.clone())))
+    pub fn answers_at(self, bytes: impl Into<Vec<u8>>, at: Duration, timer: &StoppedTimer) -> Self {
+        self.answered(bytes.into(), Arrival::At(at, timer.clone()))
+    }
+
+    /// The stream, with `bytes` sent as `arrival` has it, where there are any.
+    fn answered(self, bytes: Vec<u8>, arrival: Arrival) -> Self {
+        if bytes.is_empty() {
+            return self;
+        }
+        self.then(Step::Answer(bytes, arrival))
     }
 
     /// The stream, whose other side next says nothing, ever: a read waits
     /// until its caller gives up, which is what a caller's deadline is
-    /// tested against on a [`FakeTimer`].
+    /// tested against on a [`StoppedTimer`].
     #[must_use]
     pub fn silent(self) -> Self {
         self.then(Step::Answer(Vec::new(), Arrival::Never))
@@ -176,32 +187,21 @@ impl ScriptedStream {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
-        let unused = self.unused();
-        Strayed::of(self.log.lock().strayed.clone(), unused)
-    }
-
-    /// The steps not taken. A silence read into, or a close, is the end of
-    /// the conversation, and not a step left.
-    fn unused(&self) -> Vec<String> {
-        let steps = self.steps.lock();
-        let ended = |step: &&Step| {
-            steps.ended && matches!(step, Step::Closed | Step::Answer(_, Arrival::Never))
-        };
-        let left = steps.left.iter().take_while(|step| !ended(step));
-        left.map(Shown::shown).collect()
+    pub fn finish(&self) -> Result<(), ScriptError> {
+        let unused = self.steps.lock().unused();
+        ScriptError::of(self.log.lock().strayed.clone(), unused)
     }
 
     fn note(&self, line: String) {
         self.log.lock().transcript.push(line);
     }
 
-    fn failed(&self, unanswered: UnansweredKind, why: &str) -> HttpError {
+    fn failed(&self, unanswered: UnansweredKind, why: &str) -> SocketError {
         failed(unanswered, &self.place, why)
     }
 
     /// `text`, written where the script expects it.
-    fn written(&self, text: &SecretText) -> Result<(), HttpError> {
+    fn written(&self, text: &SecretText) -> Result<(), SocketError> {
         let line = format!("C: {}", text.redacted());
         self.note(line.clone());
         let mut steps = self.steps.lock();
@@ -228,7 +228,7 @@ impl ScriptedStream {
     }
 
     /// TLS, where the script turns to it and nothing waits unread.
-    fn upgraded(&mut self) -> Result<(), HttpError> {
+    fn upgraded(&mut self) -> Result<(), SocketError> {
         if self.secured {
             return Err(self.failed(UnansweredKind::Broken, "it is secured already"));
         }
@@ -252,7 +252,7 @@ impl ScriptedStream {
     }
 
     /// The next read's bytes, into `buffer`, once they have arrived.
-    async fn received(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn received(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         let arrival = match self.steps.lock().left.front() {
             Some(Step::Answer(_, arrival)) => arrival.clone(),
             _ => Arrival::Now,
@@ -295,18 +295,18 @@ impl ScriptedStream {
 }
 
 impl Stream for ScriptedStream {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         if buffer.is_empty() {
             return Ok(0);
         }
         self.received(buffer).await
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         awaited(|| self.written(&text)).await
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         awaited(|| self.upgraded()).await
     }
 
@@ -330,13 +330,6 @@ impl std::fmt::Debug for ScriptedStream {
     }
 }
 
-/// What a dial is answered with.
-enum Opening {
-    Stream(ScriptedStream),
-    Failing(UnansweredKind),
-    Silent,
-}
-
 /// A [`Dialer`] that makes the connections a test scripted, each once, in
 /// the order they were scripted for each place, and keeps every dial.
 ///
@@ -348,12 +341,7 @@ enum Opening {
 /// each dial, `open host:port tls` or `plain`, among what was done over
 /// each connection.
 #[derive(Default)]
-pub struct ScriptedDialer {
-    log: Shared,
-    opens: Held<Vec<(String, Opening)>>,
-    streams: Held<Vec<Arc<Held<Steps<Step>>>>>,
-    dialed: Held<Vec<Dial>>,
-}
+pub struct ScriptedDialer(Opener<Step, ScriptedStream, Dial>);
 
 /// How a dial reads in a transcript and in what strayed.
 fn shown(dial: &Dial) -> String {
@@ -361,29 +349,30 @@ fn shown(dial: &Dial) -> String {
     format!("open {} {how}", dial.place().redacted())
 }
 
-impl ScriptedDialer {
-    fn with(self, dial: &Dial, opening: Opening) -> Self {
-        self.opens.lock().push((shown(dial), opening));
-        self
-    }
+/// How a dial like `dial` is scripted: as it is shown, which is also what it
+/// is matched by.
+fn named(dial: &Dial) -> (String, String) {
+    (shown(dial), shown(dial))
+}
 
+impl ScriptedDialer {
     /// The dialer, which also answers a dial like `dial` with `stream`.
     #[must_use]
     pub fn opening(self, dial: &Dial, stream: ScriptedStream) -> Self {
-        self.streams.lock().push(Arc::clone(&stream.steps));
+        let steps = Arc::clone(&stream.steps);
         let stream = ScriptedStream {
-            log: Arc::clone(&self.log),
+            log: self.0.log(),
             place: dial.place(),
             secured: dial.opens_secured(),
             ..stream
         };
-        self.with(dial, Opening::Stream(stream))
+        Self(self.0.handing(named(dial), stream, steps))
     }
 
     /// The dialer, which also fails a dial like `dial` as `unanswered` says.
     #[must_use]
     pub fn failing(self, dial: &Dial, unanswered: UnansweredKind) -> Self {
-        self.with(dial, Opening::Failing(unanswered))
+        Self(self.0.failing(named(dial), unanswered))
     }
 
     /// The dialer, which never connects to the place `dial` names:
@@ -397,20 +386,20 @@ impl ScriptedDialer {
     /// takes no connection and refuses none.
     #[must_use]
     pub fn silent(self, dial: &Dial) -> Self {
-        self.with(dial, Opening::Silent)
+        Self(self.0.silent(named(dial)))
     }
 
     /// Every dial it was asked for, in order.
     #[must_use]
     pub fn dialed(&self) -> Vec<Dial> {
-        self.dialed.lock().clone()
+        self.0.asked()
     }
 
     /// Every dial, and what was done over each connection, in order, each
     /// secret redacted.
     #[must_use]
     pub fn transcript(&self) -> Vec<String> {
-        self.log.lock().transcript.clone()
+        self.0.transcript()
     }
 
     /// Whether it was asked each dial that was scripted and no other, and
@@ -420,57 +409,26 @@ impl ScriptedDialer {
     ///
     /// What was asked and not scripted, and what was scripted and not
     /// asked, without its secrets.
-    pub fn finish(&self) -> Result<(), Strayed> {
-        let mut unused: Vec<String> = self
-            .opens
-            .lock()
-            .iter()
-            .map(|(shown, _)| shown.clone())
-            .collect();
-        for steps in self.streams.lock().iter() {
-            let stream = ScriptedStream {
-                steps: Arc::clone(steps),
-                ..ScriptedStream::default()
-            };
-            unused.extend(stream.unused());
-        }
-        Strayed::of(self.log.lock().strayed.clone(), unused)
-    }
-
-    /// What `dial` is answered with.
-    fn opened(&self, dial: Dial) -> Result<Opening, HttpError> {
-        let place = dial.place();
-        let shown = shown(&dial);
-        let unheld = dial.addresses.as_ref().is_some_and(Vec::is_empty);
-        let misdirected = dial.misdirects();
-        self.dialed.lock().push(dial);
-        if let Some(refused) = misdirected {
-            return Err(HttpError::misdirecting(&place, refused));
-        }
-        if unheld {
-            let why = "there is no address it may connect to";
-            return Err(failed(UnansweredKind::Refused, &place, why));
-        }
-        self.log.lock().transcript.push(shown.clone());
-        let mut opens = self.opens.lock();
-        let Some(at) = opens.iter().position(|(planned, _)| *planned == shown) else {
-            drop(opens);
-            self.log.lock().strayed.push(shown);
-            let why = "the test scripted no such connection";
-            return Err(failed(UnansweredKind::Refused, &place, why));
-        };
-        Ok(opens.remove(at).1)
+    pub fn finish(&self) -> Result<(), ScriptError> {
+        self.0.finish()
     }
 }
 
 impl Dialer for ScriptedDialer {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let place = dial.place();
-        match awaited(|| self.opened(dial)).await? {
-            Opening::Stream(stream) => Ok(Box::new(stream)),
-            Opening::Failing(unanswered) => Err(failed(unanswered, &place, "the test says so")),
-            Opening::Silent => pending().await,
-        }
+        let attempt = Attempt {
+            shown: shown(&dial),
+            known: shown(&dial),
+            unheld: dial.addresses.as_ref().is_some_and(Vec::is_empty),
+            misdirected: dial
+                .misdirects()
+                .map(|refused| SocketError::misdirecting(&place, refused)),
+            place,
+            asked: dial,
+        };
+        let none = "the test scripted no such connection";
+        Ok(Box::new(self.0.open(attempt, none).await?))
     }
 }
 

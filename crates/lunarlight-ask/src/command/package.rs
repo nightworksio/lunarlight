@@ -3,19 +3,25 @@
 
 use jiff::Timestamp;
 use lunarlight_http::Http;
+use lunarlight_http::run;
 use lunarlight_problem::{Code, Problem};
 use lunarlight_registry::{
     Answered, Api, Elsewhere, Error, Kind, Limits, Listed, MOST_PAGE, Registry, Release, Releases,
-    run,
 };
-use lunarlight_secret::{Secret, withheld::Quoted};
+use lunarlight_said::Sentence;
+use lunarlight_secret::Secret;
+use lunarlight_withheld::Quoted;
 use serde_json::{Value, json};
 
-use super::call::{AGENT, API, Call, INSIDE, MOST, MOST_ENTRIES, OfPackage, PRE_RELEASES, USER};
+use super::call::{
+    AGENT, API, Call, INSIDE, MOST, MOST_ENTRIES, OfPackage, PAGE, PRE_RELEASES, USER,
+};
 use super::explain::{
     ASK_LIMITED, ASK_REFUSED, ASK_TOO_LONG, ASK_UNREADABLE, answered, missing, refused, unanswered,
     unasked, usage, waiting,
 };
+
+use crate::messages;
 
 /// The pages of versions read where the caller says no other: a thousand
 /// versions, which few packages have.
@@ -33,9 +39,8 @@ pub(super) async fn answer<H: Http>(
     secret: Option<&Secret<String>>,
     http: &H,
 ) -> Result<Value, Problem> {
-    let registry = Registry::named(call.word(0)).ok_or_else(|| {
-        usage("A registry is `npm`, `crates-io`, `packagist`, `pypi` or `docker-hub`.")
-    })?;
+    let registry = Registry::named(call.word(0))
+        .ok_or_else(|| usage(&messages::explained_usage_registry()))?;
     let api = api(call, registry, secret)?;
     match asked {
         OfPackage::Versions => {
@@ -44,7 +49,7 @@ pub(super) async fn answer<H: Http>(
             // the most the limits take.
             let reading = package.versions().since(Timestamp::MIN);
             let found = run(reading, http).await.map_err(|error| told(&error))?;
-            let releases = present(found, "package")?;
+            let releases = present(found, &messages::explained_missing_package())?;
             Ok(versions(call, package.name(), registry, &releases))
         }
         OfPackage::Packages => {
@@ -52,7 +57,7 @@ pub(super) async fn answer<H: Http>(
                 .namespace(call.word(1))
                 .map_err(|error| unasked(&error))?;
             let found = run(reading, http).await.map_err(|error| told(&error))?;
-            let packages = present(found, "namespace")?;
+            let packages = present(found, &messages::explained_missing_namespace())?;
             Ok(json!({
                 "registry": registry.name(),
                 "whole": packages.whole(),
@@ -83,26 +88,33 @@ fn api(call: &Call, registry: Registry, secret: Option<&Secret<String>>) -> Resu
     if let Some(agent) = call.one(AGENT) {
         api = api.identified(agent);
     }
-    Ok(api.limits(limits(registry, call.count(MOST, MOST_ENTRIES)?)))
+    let page = call.count(PAGE, MOST_PAGE)?;
+    if page.is_some() && !registry.pages() {
+        return Err(usage(&messages::explained_usage_page()));
+    }
+    Ok(api.limits(limits(registry, call.count(MOST, MOST_ENTRIES)?, page)))
 }
 
-/// The bounds `most` entries are read within. A registry that pages is read
-/// as many pages back as hold them; one that answers every version at once
-/// is refused where they are more.
-fn limits(registry: Registry, most: Option<usize>) -> Limits {
+/// The bounds `most` entries are read within, `page` of them at a time. A
+/// registry that pages is read as many pages back as hold them; one that
+/// answers every version at once is refused where they are more.
+fn limits(registry: Registry, most: Option<usize>, page: Option<usize>) -> Limits {
     let limits = Limits::new();
+    let size = page.unwrap_or(MOST_PAGE);
     match most {
-        None => limits.pages(PAGES),
+        None => limits
+            .page(size)
+            .pages(PAGES.saturating_mul(MOST_PAGE).div_ceil(size)),
         Some(most) if registry.pages() => limits
             .listed(most)
-            .page(most)
-            .pages(most.div_ceil(MOST_PAGE)),
+            .page(size.min(most))
+            .pages(most.div_ceil(size)),
         Some(most) => limits.listed(most).versions(most),
     }
 }
 
 /// What was found, where it was.
-fn present<T>(found: Answered<T>, what: &str) -> Result<T, Problem> {
+fn present<T>(found: Answered<T>, what: &Sentence<'_>) -> Result<T, Problem> {
     found.found().ok_or_else(|| missing(what))
 }
 

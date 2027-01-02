@@ -7,6 +7,8 @@ use jiff::tz::Offset;
 use lunarlight_http::Method;
 use serde::Deserialize;
 
+#[cfg(feature = "events")]
+use crate::answer::hook_at_any;
 use crate::answer::{Counted, at, at_any, json, number};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
@@ -191,7 +193,23 @@ pub(crate) struct LabMilestone {
 }
 
 impl LabMilestone {
+    /// The milestone it describes, as the API writes one.
     pub(crate) fn read(self) -> Result<Milestone, Error> {
+        self.timed(at_any)
+    }
+
+    /// The milestone it describes, as a webhook writes one: its times as
+    /// those of any of GitLab's hooks.
+    #[cfg(feature = "events")]
+    pub(crate) fn hooked(self) -> Result<Milestone, Error> {
+        self.timed(hook_at_any)
+    }
+
+    /// The milestone it describes, each time read by `when`.
+    fn timed(
+        self,
+        when: fn(Option<&str>) -> Result<Option<Timestamp>, Error>,
+    ) -> Result<Milestone, Error> {
         // GitLab names the group of a group's milestone, and the project of
         // a project's.
         let group = match (self.project_id, self.group_id) {
@@ -209,8 +227,8 @@ impl LabMilestone {
             open_issues: None,
             closed_issues: None,
             url: self.web_url,
-            created: at_any(self.created_at.as_deref())?,
-            updated: at_any(self.updated_at.as_deref())?,
+            created: when(self.created_at.as_deref())?,
+            updated: when(self.updated_at.as_deref())?,
             closed: None,
         })
     }

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["accessibility", "aria", "dialog", "tabs", "combobox"]
+categories = ["accessibility", "web-programming"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -15,13 +17,16 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-lunarlight-locale.workspace = true
 # A key, a role or a state found again by its name.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Whether the name of a value kept in a browser's storage names a
 # credential, by the rule a path's segment is read by.
-lunarlight-secret.workspace = true
+lunarlight-withheld.workspace = true
+# Which way a text runs, which a list across a page and tabs are walked by.
+lunarlight-unicode.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables
@@ -32,3 +37,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

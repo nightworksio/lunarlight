@@ -5,9 +5,14 @@ use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{self, Error, named};
+use crate::messages;
 
 /// The variable naming the region, as Lambda and the AWS SDKs read it.
 pub const REGION: &str = "AWS_REGION";
+
+/// The variable naming the region where [`REGION`] names none, as the AWS
+/// CLI writes it and the SDKs read it after [`REGION`].
+pub const DEFAULT_REGION: &str = "AWS_DEFAULT_REGION";
 
 /// The variable naming every service's endpoint, and, with `_` and a
 /// service's identifier after it, that service's alone.
@@ -42,6 +47,45 @@ pub fn dns_suffix(region: &str) -> &'static str {
         .find(|(prefix, _)| region.starts_with(prefix))
         .map_or(COMMERCIAL, |(_, suffix)| suffix)
 }
+
+/// The region the variables `var` reads name, as the AWS SDKs read it:
+/// [`REGION`], then [`DEFAULT_REGION`]. A variable that is set and empty
+/// names none.
+///
+/// The name is not read further: a signer and an endpoint refuse one that
+/// is not written as AWS writes a region, as [`is_region`](crate::is_region)
+/// reads one.
+///
+/// `var` is handed in, so this reads no environment of its own and builds
+/// where there is none: pass `|name| std::env::var(name).ok()` for the
+/// process's.
+///
+/// # Errors
+///
+/// [`NoRegion`] where neither variable names one.
+pub fn configured_region(var: impl Fn(&str) -> Option<String>) -> Result<String, NoRegion> {
+    [REGION, DEFAULT_REGION]
+        .into_iter()
+        .find_map(|name| var(name).filter(|region| !region.is_empty()))
+        .ok_or(NoRegion)
+}
+
+/// Neither [`REGION`] nor [`DEFAULT_REGION`] names a region: what is reached
+/// in a region cannot be, and no region is guessed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NoRegion;
+
+impl NoRegion {
+    /// The kind of the error, `no_region`, the same in every language.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        "no_region"
+    }
+}
+
+lunarlight_said::says!(NoRegion => messages::region_unset(REGION, DEFAULT_REGION));
+
+impl std::error::Error for NoRegion {}
 
 /// The endpoint the variables `var` reads name for the service whose
 /// identifier is `service_id`, as the AWS SDKs read them: the service's own
@@ -107,22 +151,46 @@ impl Endpoint {
         Ok(Self { url })
     }
 
-    /// The endpoint at `url`: a local stand-in for a service, one in a
-    /// private network, or one the platform names. A path in it is kept, and
-    /// the paths of requests are added after it.
+    /// The endpoint at `url`: a local stand-in for a service, or one the
+    /// platform names. A path in it is kept, and the paths of requests are
+    /// added after it.
     ///
     /// It is read as `lunarlight_http::Base` reads a base, with plain HTTP
-    /// allowed to any host, since a stand-in or a private network is often
-    /// reached so: byte by byte and kept as written, so that what is sent to
-    /// is what the caller wrote, and not what a URL parser made of it.
+    /// allowed to this machine's own loopback address alone: a signed
+    /// request carries its session token in a header, and a secret's answer
+    /// carries the secret in its body, so neither crosses a network in the
+    /// clear because a variable named an `http://` URL. An endpoint in a
+    /// private network reached over plain HTTP is
+    /// [`private`](Self::private). The URL is read byte by byte and kept as
+    /// written, so that what is sent to is what the caller wrote, and not
+    /// what a URL parser made of it.
     ///
     /// # Errors
     ///
-    /// [`Error::Url`] when `url` is not one of a host over `https://` or
-    /// `http://`, in lower case, or holds a byte that is not printable
-    /// ASCII, or has a login, a query or a fragment.
+    /// [`Error::Url`] when `url` is not one of a host over `https://`, or
+    /// over `http://` to `localhost`, `127.0.0.1` or `[::1]`, in lower case,
+    /// or holds a byte that is not printable ASCII, or has a login, a query
+    /// or a fragment.
     pub fn given(url: &str) -> Result<Self, Error> {
-        let base = Base::new(url, Plain::Allowed).map_err(|_| Error::Url)?;
+        Self::read(url, Plain::Loopback)
+    }
+
+    /// The endpoint at `url` in a private network, which may be reached over
+    /// plain HTTP at any host: a stand-in another container names, as
+    /// `http://localstack:4566`. What a request carries, its session token
+    /// included, crosses that network in the clear, so this is the caller's
+    /// own choice, and no variable makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`given`](Self::given)'s, but for plain HTTP to another host.
+    pub fn private(url: &str) -> Result<Self, Error> {
+        Self::read(url, Plain::Allowed)
+    }
+
+    /// `url` read as a base, with plain HTTP where `plain` allows it.
+    fn read(url: &str, plain: Plain) -> Result<Self, Error> {
+        let base = Base::new(url, plain).map_err(|_| Error::Url)?;
         let url = base.as_str().trim_end_matches('/').to_owned();
         Ok(Self { url })
     }
@@ -136,6 +204,20 @@ impl Endpoint {
     /// As theirs.
     pub fn resolved(prefix: &str, region: &str, given: Option<&str>) -> Result<Self, Error> {
         given.map_or_else(|| Self::regional(prefix, region), Self::given)
+    }
+
+    /// The same, with `given` in a private network, as
+    /// [`private`](Self::private) reads it.
+    ///
+    /// # Errors
+    ///
+    /// As [`private`](Self::private)'s and [`regional`](Self::regional)'s.
+    pub fn resolved_private(
+        prefix: &str,
+        region: &str,
+        given: Option<&str>,
+    ) -> Result<Self, Error> {
+        given.map_or_else(|| Self::regional(prefix, region), Self::private)
     }
 
     /// Its base URL, without a `/` at the end.
@@ -153,7 +235,7 @@ impl Endpoint {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -204,11 +286,34 @@ mod tests {
         }
     }
 
-    fn vars(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+    /// A host whose variables are `pairs`, which [`crate::provide`]'s tests
+    /// read through too.
+    pub(crate) fn vars(
+        pairs: &'static [(&'static str, &'static str)],
+    ) -> impl Fn(&str) -> Option<String> {
         move |name| {
             let found = pairs.iter().find(|(key, _)| *key == name);
             found.map(|(_, value)| (*value).to_owned())
         }
+    }
+
+    #[test]
+    fn the_region_is_aws_region_then_aws_default_region() {
+        const BOTH: &[(&str, &str)] = &[
+            ("AWS_REGION", "eu-west-1"),
+            ("AWS_DEFAULT_REGION", "us-east-1"),
+        ];
+        const DEFAULT: &[(&str, &str)] = &[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "us-east-1")];
+        const EMPTY: &[(&str, &str)] = &[("AWS_REGION", ""), ("AWS_DEFAULT_REGION", "")];
+        assert_eq!(configured_region(vars(BOTH)), Ok("eu-west-1".to_owned()));
+        assert_eq!(configured_region(vars(DEFAULT)), Ok("us-east-1".to_owned()));
+        assert_eq!(configured_region(vars(EMPTY)), Err(NoRegion));
+        assert_eq!(configured_region(vars(&[])), Err(NoRegion));
+        assert_eq!(NoRegion.kind(), "no_region");
+        assert_eq!(
+            NoRegion.to_string(),
+            "neither AWS_REGION nor AWS_DEFAULT_REGION is set"
+        );
     }
 
     #[test]
@@ -266,6 +371,40 @@ mod tests {
     }
 
     #[test]
+    fn a_given_endpoint_is_reached_over_plain_http_on_this_machine_alone() {
+        for url in [
+            "http://localstack:4566",
+            "http://10.0.0.7:9000",
+            "http://minio.local",
+        ] {
+            assert_eq!(Endpoint::given(url), Err(Error::Url), "{url}");
+            let private = Endpoint::private(url).unwrap();
+            assert_eq!(private.url(), url);
+        }
+        for url in [
+            "http://LOCALHOST:4566",
+            "http://127.0.0.1:9000",
+            "http://[::1]",
+        ] {
+            assert_eq!(Endpoint::given(url).unwrap().url(), url);
+        }
+        let secure = Endpoint::given("https://minio.example").unwrap();
+        assert_eq!(secure.url(), "https://minio.example");
+    }
+
+    #[test]
+    fn a_private_endpoint_is_refused_as_a_given_one_is_but_for_its_host() {
+        for url in [
+            "https://bot@minio.local",
+            "http://minio.local/?x=1",
+            "HTTP://minio.local",
+            "ftp://minio.local",
+        ] {
+            assert_eq!(Endpoint::private(url), Err(Error::Url), "{url}");
+        }
+    }
+
+    #[test]
     fn an_endpoint_is_shown_by_its_origin_without_its_login() {
         let cases = [
             (
@@ -315,6 +454,19 @@ mod tests {
         let wrong = Endpoint::resolved("dynamodb", "eu-west-1", Some("localhost"));
         assert_eq!(wrong, Err(Error::Url));
         let unnamed = Endpoint::resolved("dynamodb", "eu west", None);
+        assert_eq!(unnamed, Err(Error::Name));
+    }
+
+    #[test]
+    fn a_private_endpoint_is_the_given_one_where_there_is_one() {
+        let compose = Some("http://dynamodb-local:8000/");
+        let refused = Endpoint::resolved("dynamodb", "eu-west-1", compose);
+        assert_eq!(refused, Err(Error::Url));
+        let private = Endpoint::resolved_private("dynamodb", "eu-west-1", compose).unwrap();
+        assert_eq!(private.url(), "http://dynamodb-local:8000");
+        let own = Endpoint::resolved_private("dynamodb", "eu-west-1", None).unwrap();
+        assert_eq!(own.url(), "https://dynamodb.eu-west-1.amazonaws.com");
+        let unnamed = Endpoint::resolved_private("dynamodb", "eu west", None);
         assert_eq!(unnamed, Err(Error::Name));
     }
 }

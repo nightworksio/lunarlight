@@ -61,6 +61,9 @@ interface problem {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     name, reserved, repeated, too-many, too-long, too-deep, json,
     out-of-range,
     /// A kind this version has no case for, by its name.

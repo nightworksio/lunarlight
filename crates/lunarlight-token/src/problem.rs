@@ -67,7 +67,7 @@ impl Explain for Error {
                 messages::explained_crypto_todo(),
             ),
             _ => (
-                messages::explained_unrandom_what(),
+                lunarlight_said::explained::unrandom(),
                 unmade,
                 messages::explained_unrandom_todo(),
             ),
@@ -132,7 +132,12 @@ mod tests {
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             // What to do is of the same group as what happened.
             let said = problem.said().unwrap();
-            let group = said.what().id().strip_suffix(".what").unwrap();
+            // Missing random bytes are said as every crate says them; what
+            // to do about them is the token's own.
+            let group = match said.what().id().strip_suffix(".what") {
+                Some(group) => group.to_owned(),
+                None => format!("token.explained.{}", kind.name()),
+            };
             assert_eq!(said.todo().id(), format!("{group}.todo"), "{kind:?}");
         }
     }

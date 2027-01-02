@@ -51,10 +51,6 @@ pub enum Reason {
     /// another's, an element or a key that is nothing, or an element of an
     /// array followed by what is neither a comma nor its closing bracket.
     Refused,
-    /// Arrays, or code within strings, are nested more than
-    /// [`MOST_DEPTH`] deep; or a value to write would nest them so, with
-    /// the arrays its path goes through.
-    TooDeep,
     /// The file returns no array that is written in it: it has no `<?php`,
     /// no `return` outside every bracket, or it returns something else.
     NoArray,
@@ -70,7 +66,6 @@ impl Reason {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Refused => "php",
-            Self::TooDeep => "php_too_deep",
             Self::NoArray => "php_no_array",
             Self::Expression => "php_expression",
         }
@@ -81,7 +76,6 @@ impl Reason {
     pub(crate) const fn message(self) -> Message<'static> {
         match self {
             Self::Refused => messages::php_refused(),
-            Self::TooDeep => messages::php_too_deep(),
             Self::NoArray => messages::php_no_array(),
             Self::Expression => messages::php_expression(),
         }
@@ -119,11 +113,12 @@ impl Value {
     ///
     /// # Errors
     ///
-    /// [`Reason::TooDeep`] at no place and about no setting, as an edit of
-    /// the file's own array refuses it.
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep) with [`MOST_DEPTH`], at no
+    /// place and about no setting, as an edit of the file's own array
+    /// refuses it.
     ///
     /// ```
-    /// use lunarlight_config::php::{MOST_DEPTH, Reason, Value};
+    /// use lunarlight_config::php::{MOST_DEPTH, Value};
     /// use lunarlight_config::Kind;
     ///
     /// let mut value = Value::Text("v".to_owned());
@@ -132,7 +127,7 @@ impl Value {
     /// }
     /// assert!(value.within_depth().is_ok());
     /// let deeper = Value::Array(vec![(None, value)]);
-    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::Php(Reason::TooDeep));
+    /// assert_eq!(deeper.within_depth().unwrap_err().reason(), Kind::TooDeep { most: MOST_DEPTH });
     /// ```
     pub fn within_depth(&self) -> Result<(), Error> {
         edit::Edit::within(0, self, &[])
@@ -165,6 +160,10 @@ impl fmt::Debug for Value {
 /// tab. A key is written as an integer where PHP reads it as one. An array
 /// is written as the array it goes into is, `[]` or `array()`, on lines of
 /// their own where that array's elements are, and on one line otherwise.
+///
+/// An edit reads the whole file again, within its limits, so that the place
+/// of everything after it is right. Each takes as long as [`read`](Self::read)
+/// does, however little it changes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Php {
     original: String,
@@ -190,15 +189,14 @@ impl Php {
     /// [`Kind::TooLarge`](crate::Kind::TooLarge) and [`Kind::TooManyLines`](crate::Kind::TooManyLines) for a file past
     /// `limits`, and a [`Kind::Php`](crate::Kind::Php) for one that is refused, at the byte
     /// the reader stops at: [`Reason::NoArray`] where it returns no array
-    /// written in it, [`Reason::TooDeep`] for one nested past
-    /// [`MOST_DEPTH`], and [`Reason::Refused`] where it is not PHP.
+    /// written in it and [`Reason::Refused`] where it is not PHP; and
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep) for one nested past
+    /// [`MOST_DEPTH`], at the bracket or the string one level too deep.
     pub fn read(text: &str, limits: Limits) -> Result<Self, Error> {
-        lines(text, limits)?;
-        let root = read::read(text)?;
         Ok(Self {
+            root: root(text, limits)?,
             original: text.to_owned(),
             text: text.to_owned(),
-            root,
             limits,
         })
     }
@@ -252,7 +250,7 @@ impl Php {
     /// path among them, at the first byte of the array the path stops in;
     /// [`Kind::Mismatch`](crate::Kind::Mismatch) where it steps into a value that is no array, at
     /// that value. [`Reason::Expression`] for a value that holds an
-    /// expression, [`Reason::TooDeep`] at no place for one whose arrays
+    /// expression, [`Kind::TooDeep`](crate::Kind::TooDeep) at no place for one whose arrays
     /// go past [`MOST_DEPTH`] with one for each step of the path, and the
     /// bounds of the limits the file was read within over the file it
     /// would make.
@@ -298,6 +296,11 @@ impl Php {
     /// elements for after the last. It is written before the comments
     /// above the element at `index`, which stay with that element.
     ///
+    /// An element after it written with no key is given the key PHP gave
+    /// it, where PHP would number it otherwise behind the new one:
+    /// `['a', 'b']` with `2 => 'x'` added at `0` is `[2 => 'x', 0 => 'a', 1 => 'b']`,
+    /// so that `1` still reads `'b'`.
+    ///
     /// # Errors
     ///
     /// As [`insert`](Self::insert), and [`Kind::NoPath`](crate::Kind::NoPath) where `index` is
@@ -320,6 +323,12 @@ impl Php {
     /// comments above it; one on a line with others, with the comma and
     /// the space that part it from them.
     ///
+    /// An element written with no key is taken out of a list, which closes
+    /// up behind it as PHP numbers it: `['a', 'b']` without `0` is
+    /// `['b']`, which `0` reads. The elements after one written with a key
+    /// keep the keys PHP gave them, written where PHP would number them
+    /// otherwise: `[5 => 'a', 'b']` without `5` is `[6 => 'b']`.
+    ///
     /// # Errors
     ///
     /// As [`set`](Self::set).
@@ -332,6 +341,11 @@ impl Php {
     /// in its quotes, and with its `=>` in the column of the array's
     /// others where they are aligned. An element written with no key is
     /// given one.
+    ///
+    /// An element after it written with no key is given the key PHP gave
+    /// it, where PHP would number it otherwise: `['x', 'y']` with `0`
+    /// renamed `k` is `['k' => 'x', 1 => 'y']`, so that `1` still reads
+    /// `'y'`.
     ///
     /// # Errors
     ///
@@ -355,11 +369,16 @@ impl Php {
         let Some(text) = text else {
             return Ok(());
         };
-        let made = Self::read(&text, self.limits).map_err(|error| error.about(path))?;
-        self.text = made.text;
-        self.root = made.root;
+        self.root = root(&text, self.limits).map_err(|error| error.about(path))?;
+        self.text = text;
         Ok(())
     }
+}
+
+/// The array the file `text` returns, read within `limits`.
+fn root(text: &str, limits: Limits) -> Result<Array, Error> {
+    lines(text, limits)?;
+    read::read(text)
 }
 
 /// What `array` holds, as PHP holds it: a key written twice at the place

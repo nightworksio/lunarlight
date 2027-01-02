@@ -1,7 +1,7 @@
 # lunarlight-cbor
 
-Layer 0, base: CBOR (RFC 8949) read within bounds, in the one form
-CTAP2 writes it, and nothing else.
+Layer 0, base: CBOR (RFC 8949) read within bounds, in its one
+deterministic form, and nothing else.
 
 A passkey's public key, an authenticator's attestation and the
 extensions it answers with are CBOR. Each is read from bytes an
@@ -9,14 +9,19 @@ attacker chose, so a reader that takes more than one spelling of a
 value lets two readers see two values in the same bytes, and a reader
 that trusts a length allocates what the bytes only claim.
 
-So the bytes are read in CTAP2's canonical form (Web Authentication says
-a reader should refuse any other), and every length is held to what is
-left before anything is taken:
+So the bytes are read in RFC 8949's deterministic form (§4.2.1), which
+is CTAP2's canonical form for the integer and text keys every COSE key
+and attestation has (Web Authentication says a reader should refuse any
+other), and every length is held to what is left before anything is
+taken:
 
 - every head is written in its shortest form, and every length is
   given before its item: an indefinite length is refused;
 - the keys of a map are in order, each written after the one before
-  it as bytes compare, so no key is written twice;
+  it as their encoded bytes compare, so no key is written twice. This
+  is RFC 8949's bytewise order: CTAP2 puts a shorter key first, which
+  agrees for integer and text keys and differs only for an array or a
+  map as a key;
 - text is UTF-8;
 - no tag, no floating-point number and no simple value but `false`,
   `true` and `null` is read, since none of what is read with this has

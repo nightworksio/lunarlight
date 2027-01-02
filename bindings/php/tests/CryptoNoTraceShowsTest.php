@@ -57,6 +57,20 @@ final class CryptoNoTraceShowsTest extends TestCase
                 static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
                     ->open(new Crypto\Sealing('app/token/1'), self::SECRET),
             ],
+            'a value opened in the earlier form under a key it was not sealed under' => [
+                static fn(): mixed => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY')
+                    ->openEarlier(new Crypto\Sealing('app/token/1'), self::SECRET),
+            ],
+            'a sealing key of another length' => [
+                static fn(): mixed => new Crypto\SealingKey(self::SECRET . str_repeat('.', 32), 'RECORD_KEY'),
+            ],
+            'a value opened under a sealing key it was not sealed under' => [
+                static fn(): mixed => new Crypto\SealingKey(str_repeat('k', 32))->open('b', self::SECRET),
+            ],
+            'a value sealed under a sealing key with a randomizer that has no bytes' => [
+                static fn(): mixed => new Crypto\SealingKey(str_repeat('k', 32))
+                    ->seal('b', self::SECRET, new Randomizer(new Handed(''))),
+            ],
             'a value sealed with a randomizer that has no bytes' => [
                 static fn(): mixed => new Crypto\SharedKey(self::SECRET)->seal(
                     new Crypto\Sealing('app/token/1'),
@@ -227,6 +241,11 @@ final class CryptoNoTraceShowsTest extends TestCase
             ],
             'a certificate signed under an algorithm its key does not take' => [
                 static fn(): mixed => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
+                    ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
+                    ->sign(Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'SIGNING_KEY'))),
+            ],
+            'an authority signed under an algorithm its key does not take' => [
+                static fn(): mixed => Crypto\SelfSignedAuthority::ofAnyName('CA')
                     ->signedUnder(Crypto\Algorithm::EcdsaP256Sha256)
                     ->sign(Crypto\PrivateKey::ed25519(new Secret(str_pad(self::SHOWN, 32, '.'), 'SIGNING_KEY'))),
             ],

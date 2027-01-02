@@ -24,6 +24,8 @@ one that never sleeps should not need a host that can.
   refuses it otherwise, and told in whole milliseconds rounded up, so a
   timer or a setting is never told one of none. Each adapter that waits
   holds its work to one; the wait itself is the adapter's.
+- `MESSAGES`, the crate's catalog, in which `NoTimeout` says why a
+  timeout could not be made, its ceiling an argument.
 - `SystemClock`, the host's own clock. It is the one thing in this crate
   that reaches outside the process, which is why the crate carries a
   `clippy.toml` of its own.
@@ -31,8 +33,10 @@ one that never sleeps should not need a host that can.
   wheel, the host's `setTimeout` or `wasi:clocks`, and each of those
   belongs to a runtime this crate does not name. The application's adapter
   implements `Timer` over the one it runs on, in a few lines.
-- No fakes. A clock that stands still, `FakeClock`, and a timer that never
-  waits, `FakeTimer`, are in `lunarlight-testkit`.
+- No fakes. A clock that stands still, `StoppedClock`, and a timer that never
+  waits, `StoppedTimer`, are in `lunarlight-testkit`. The TypeScript
+  package carries its own of the same names, as there is no TypeScript
+  testkit.
 
 ## `SystemClock` on wasm32
 

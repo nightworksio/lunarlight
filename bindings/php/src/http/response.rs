@@ -14,12 +14,12 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::range;
 
-use super::refusal::Refusal as _;
 use super::{
     ByteRange, CallError, ContentRange, Headers, Link, LinkError, MediaReading, MediaType,
     NextPage, NextPageError, PartError, ServiceRefusal, SetCookie, body_of, headers_of, held,
     secret_text, status_of,
 };
+use crate::refusal::Refusal as _;
 use crate::secret::{Secret, SecretText};
 use crate::{number, time};
 

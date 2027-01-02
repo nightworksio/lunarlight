@@ -35,7 +35,10 @@ fn every_reason_says_why_in_a_sentence_and_quotes_no_pattern() {
             "GitHub does not read a pattern starting with `\\#`",
         ),
         (Reason::Class, "GitHub does not read `[ ]` in a pattern"),
-        (Reason::Escape, "GitHub does not read `\\` in a pattern"),
+        (
+            Reason::Escape,
+            "GitHub reads `\\` in a pattern only before a space, a tab, `\\`, `#`, `[` or `]`",
+        ),
         (Reason::NoPath, "the pattern names no path, or holds `//`"),
         (
             Reason::NotAnOwner {

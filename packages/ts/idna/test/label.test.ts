@@ -2,7 +2,7 @@
 // the U-label an A-label writes, and the Bidi rule of a name.
 import { expect, test } from 'vitest';
 
-import { points } from '@nightworksio/lunarlight-bytes';
+import { points } from '@nightworksio/lunarlight-shared';
 
 import { aLabel, bidiDomain, uLabel } from '../src/index.ts';
 
@@ -38,6 +38,8 @@ test('a U-label holds only what RFC 5892 takes, and a name is held to the Bidi r
     expect(aLabel('xn--abc-')).toBeUndefined();
     expect(aLabel('xn--')).toBeUndefined();
     expect(aLabel('xn--!')).toBeUndefined();
+    expect(aLabel('bcher-kva')).toBeUndefined();
+    expect(aLabel('ab-bcher-kva')).toBeUndefined();
 });
 
 test("a U-label's hyphens are held at its start, its end and its third and fourth places", () => {
@@ -73,4 +75,18 @@ test('a name written right to left holds no label with a character written left 
 test('an A-label writes a character past ASCII', () => {
     expect(aLabel('xn--abc-')).toBeUndefined();
     expect(aLabel('xn--bcher-kva')).toEqual(points('bücher'));
+});
+
+test('an A-label of any length is read, past what one call takes as arguments', () => {
+    // 200 000 characters are more than about 124 000, which V8 takes as one call's arguments.
+    expect(aLabel(`xn--${'a'.repeat(200_000)}-`)).toBeUndefined();
+});
+
+test('a name with a label written right to left that breaks the Bidi rule is refused', () => {
+    // A Hebrew letter then a Latin one: a label written right to left holds a character written
+    // left to right, which RFC 5893 refuses; read through tables that hold no runs, every
+    // character would be of no class and the name taken.
+    expect(bidiDomain([points('\u05d0a')])).toBe(false);
+    expect(bidiDomain([points('example'), points('\u05d0\u05d1')])).toBe(true);
+    expect(bidiDomain([points('1abc'), points('\u05d0\u05d1')])).toBe(false);
 });

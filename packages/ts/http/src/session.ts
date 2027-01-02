@@ -15,9 +15,18 @@
 // the jar first, so the new sign-in does not carry the id the service refused, and a service that
 // keeps the id a sign-in arrives with cannot bind the new sign-in to it: whoever learnt that id, or
 // planted it, holds nothing. Every cookie that then rides as the session is one the new sign-in set.
+//
+// A token a session rides in goes where its cookies go, and no further. It is bound as it is read
+// (`Secret.boundTo`) to the host it was read from: the sign-in's, or the host whose answer first
+// handed it, or the hosts the caller names for a service that spans several (`forHosts`). A request
+// a flow asks for at another host carries it all the same, so `misdirected` names the token and no
+// client sends the request: a flow that follows a URL a service gave it fails loudly, where one sent
+// bare would read as a session expired. A handed token is taken from those hosts alone: an answer
+// from another that refuses a request, as one handing a session does, is the flow's.
 
-import { Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
+import { Bound, Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
+import { agreed } from './base.ts';
 import { type Flow, type HttpRequest, type Step, replacing } from './flow.ts';
 import type { Jar } from './jar.ts';
 import type { SetCookie } from './cookie.ts';
@@ -109,6 +118,14 @@ export class Session {
     readonly #signIn: HttpRequest | undefined;
     #carrying: Carrying;
     #refused: number;
+    /** The hosts its token is carried to and taken from, where the caller names them. */
+    #hosts: Bound | undefined;
+    /**
+     * The host whose answer opened the session: where it is handed and the caller named no hosts,
+     * the one its token is taken from and carried to, forgotten or not, as a token is taken from it
+     * alone once it is.
+     */
+    #home: string | undefined;
     /** The header the session is carried in and its value, where it is carried in one. */
     #token: readonly [string, SecretText] | undefined;
     /**
@@ -190,6 +207,21 @@ export class Session {
     }
 
     /**
+     * The session's token carried to the hosts of `hosts` alone, and a handed one taken from them
+     * alone, in place of the host it was signed in to at or first handed by: for a service that
+     * answers at several, such as an API and the host it uploads to.
+     *
+     * The hosts are matched exactly, as `hosts` holds them. A token read over plain `http` is carried
+     * over it to them too, as it came in the clear already; one read over `https` goes over `https`
+     * alone where `hosts` does not say otherwise. The jar's cookies go where the jar sends them,
+     * whatever the hosts.
+     */
+    forHosts(hosts: Bound): this {
+        this.#hosts = hosts;
+        return this;
+    }
+
+    /**
      * The jar that keeps the cookies the service sets: a client that reads one, or signs out by
      * clearing it, reaches it here.
      */
@@ -208,7 +240,8 @@ export class Session {
      *
      * Its token goes, and the cookies its sign-in set are let go from the jar, whatever value a later
      * answer gave them: neither the next sign-in nor any request after it carries the session it
-     * replaces. Every other cookie is the jar's to clear.
+     * replaces. Every other cookie is the jar's to clear. The host a handed session is taken from
+     * stays: it is a session with one service.
      */
     forget(): void {
         this.#token = undefined;
@@ -281,12 +314,18 @@ export class Session {
                         if (!succeeded(response)) {
                             throw new SessionError('refused', response.status);
                         }
-                        this.#openedBy(response, kept);
+                        this.#openedBy(response, kept, was.signIn.url);
                         return { act: 'send', request: sending(was.pending, was.again) };
                     }
                     case 'sending': {
                         this.#keep(was.request, response);
-                        if (response.status !== this.#refused || was.again) {
+                        // A refusal from a host the session's token is not for says nothing of the
+                        // session: it is the flow's.
+                        if (
+                            response.status !== this.#refused ||
+                            was.again ||
+                            !this.#takesFrom(was.request.url)
+                        ) {
                             return passed(response);
                         }
                         if (this.#opened !== was.opened) {
@@ -298,7 +337,7 @@ export class Session {
                             this.forget();
                             return { act: 'send', request: begin(was.request, true) };
                         }
-                        this.#openedBy(response, []);
+                        this.#openedBy(response, [], was.request.url);
                         return { act: 'send', request: sending(was.request, true) };
                     }
                     case 'idle':
@@ -337,14 +376,17 @@ export class Session {
     }
 
     /**
-     * The session `response` opens, kept: the token it holds, read as the session is carried, or a
-     * cookie the jar kept where it rides in cookies. `kept` are the cookies of it the jar kept: those
-     * a sign-in set, and none where a refusal hands the session.
+     * The session `response`, to a request sent to `from`, opens, kept: the token it holds, read as
+     * the session is carried and bound to the session's hosts, or a cookie the jar kept where it
+     * rides in cookies. `kept` are the cookies of it the jar kept: those a sign-in set, and none where
+     * a refusal hands the session.
      *
-     * @throws {SessionError} of kind `unopened` where it holds none
+     * @throws {SessionError} of kind `unopened` where it holds none, or a token from an answer whose
+     * host is none every reader finds, which could be bound to nowhere it could go
      */
-    #openedBy(response: HttpResponse, kept: readonly SetCookie[]): void {
+    #openedBy(response: HttpResponse, kept: readonly SetCookie[], from: SecretText): void {
         const carrying = this.#carrying;
+        const place = agreed(from.expose());
         if (carrying.by === 'cookies') {
             if (kept.length === 0) {
                 throw new SessionError('unopened', response.status);
@@ -353,18 +395,76 @@ export class Session {
         } else {
             const { header, read } = carrying;
             const token = read === undefined ? secretHeader(response, header) : read(response);
-            if (token === undefined) {
+            const bound = token === undefined ? undefined : this.#bind(token, place);
+            if (bound === undefined) {
                 throw new SessionError('unopened', response.status);
             }
-            this.#token = [header, token];
+            this.#token = [header, bound];
         }
+        this.#home = place?.[1];
         this.#open = true;
         this.#opened = {};
         this.#signed = kept;
     }
+
+    /**
+     * `token` bound to the session's hosts, read from an answer from `place`: carried over plain
+     * `http` too where it came over it. Nothing where the session has no hosts yet and `place` is
+     * none every reader finds, as a token bound to nothing could go nowhere.
+     */
+    #bind(token: SecretText, place: ReturnType<typeof agreed>): SecretText | undefined {
+        const home = this.#homes() ?? (place === undefined ? undefined : hostsOf(place[1]));
+        if (home === undefined) {
+            return undefined;
+        }
+        const plain = place !== undefined && place[0] !== 'https';
+        return SecretText.of(token.whole().boundTo(plain ? home.overPlain() : home));
+    }
+
+    /**
+     * The hosts the session's token goes to and is taken from: those the caller named, or the host
+     * of the sign-in, or the host whose answer handed it; nothing where a handed session was never
+     * opened, or the sign-in's URL has no host every reader finds.
+     */
+    #homes(): Bound | undefined {
+        if (this.#hosts !== undefined) {
+            return this.#hosts;
+        }
+        const host =
+            this.#signIn === undefined ? this.#home : agreed(this.#signIn.url.expose())?.[1];
+        return host === undefined ? undefined : hostsOf(host);
+    }
+
+    /**
+     * Whether the session is taken from an answer to a request sent to `url`: always where it rides
+     * in cookies, which the jar holds to where they go, and otherwise where `url`'s host is one of
+     * the session's, or a handed session was never opened.
+     */
+    #takesFrom(url: SecretText): boolean {
+        if (this.#carrying.by === 'cookies') {
+            return true;
+        }
+        const home = this.#homes();
+        if (home === undefined) {
+            return true;
+        }
+        return home.admits(agreed(url.expose())?.[1], true);
+    }
 }
 
 inspectedAs(Session, 'Session', (session) => session.toJSON());
+
+/**
+ * The binding to `host`, or nothing where it is none a binding holds, as the Rust crate's
+ * `Bound::new` refuses one.
+ */
+function hostsOf(host: string): Bound | undefined {
+    try {
+        return Bound.of([host]);
+    } catch {
+        return undefined;
+    }
+}
 
 /** The value of the header `name` of `response`, held as a secret, where it was sent. */
 function secretHeader(response: HttpResponse, name: string): SecretText | undefined {

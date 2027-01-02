@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.trace;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -41,7 +40,7 @@ public final class Tracer implements AutoCloseable {
         records =
                 new Records(
                         "tracer",
-                        FullEngine.keep(
+                        PackageEngine.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_tracer_new")
                                                 .text(described)
@@ -66,7 +65,7 @@ public final class Tracer implements AutoCloseable {
         byte[] random = new byte[DRAWN];
         options.random().nextBytes(random);
         Instant now = options.clock().instant();
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> {
                     Handle span =
                             records.call(frame, "begin")
@@ -76,7 +75,7 @@ public final class Tracer implements AutoCloseable {
                                     .made("lunarlight_trace_span_free");
                     Object context =
                             frame.call("lunarlight_trace_span_context").handle(span).read();
-                    return new Span(span, SpanContext.read(context), options.clock());
+                    return new Span(span, SpanContext.read(context), now, options.clock());
                 });
     }
 
@@ -90,7 +89,8 @@ public final class Tracer implements AutoCloseable {
         Given.headers(headers, "headers");
         List<Object> written = SpanContext.pairs(headers);
         Object read =
-                FullEngine.run(frame -> records.call(frame, "carried_on").json(written).read());
+                PackageEngine.ENGINE.run(
+                        frame -> records.call(frame, "carried_on").json(written).read());
         return read == null ? null : SpanContext.read(read);
     }
 
@@ -136,7 +136,7 @@ public final class Tracer implements AutoCloseable {
     public void settle(Export export, IOException failure) {
         Given.here(export, "export");
         Given.here(failure, "failure");
-        records.settle(export, failure);
+        throw records.lost(export, failure);
     }
 
     /**

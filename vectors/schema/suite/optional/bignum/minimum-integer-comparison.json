@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/minimum-integer-comparison",
+  "input": {
+    "description": "minimum integer comparison",
+    "schema": "{\"minimum\": -18446744073709551615}",
+    "tests": [
+      {
+        "description": "comparison works for very negative numbers",
+        "data": "-18446744073709551600"
+      },
+      {
+        "description": "just below the minimum is invalid",
+        "data": "-18446744073709551616"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

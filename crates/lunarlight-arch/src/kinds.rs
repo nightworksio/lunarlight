@@ -30,8 +30,9 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use serde_json::{Value, json};
 
 use crate::layout::Table;
-use crate::source::{collect as collect_sources, read, read_if_file};
-use crate::vectors::collect;
+use crate::source::{collect, read, read_if_file};
+use crate::vectors::case;
+use crate::walk;
 use crate::workspace::{ReadError, entries};
 
 /// The heading of the README's table of components.
@@ -342,22 +343,12 @@ fn code_words(text: &str) -> Option<BTreeSet<String>> {
 
 /// Every `.json` file below `directory`, as its case and its input.
 fn cases(directory: &Path) -> Result<Vec<(String, Option<Value>)>, ReadError> {
-    let mut files = Vec::new();
-    collect(directory, &mut files)?;
     let mut found = Vec::new();
-    for file in files {
-        let case = file
-            .strip_prefix(directory)
-            .unwrap_or(&file)
-            .with_extension("")
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy())
-            .collect::<Vec<_>>()
-            .join("/");
+    for file in walk::files(directory, "json")? {
         let input = read_if_file(&file)?
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|vector| vector.get("input").cloned());
-        found.push((case, input));
+        found.push((case(directory, &file), input));
     }
     Ok(found)
 }
@@ -449,10 +440,7 @@ fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
         if !directory.is_dir() {
             continue;
         }
-        let component = directory
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let component = walk::name(&directory);
         let cases = cases(&directory)?;
         if cases.is_empty() {
             continue;
@@ -487,10 +475,7 @@ fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
     let schemas = root.join(SCHEMAS);
     if schemas.is_dir() {
         for path in entries(&schemas)? {
-            let name = path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let name = walk::name(&path);
             let named = name
                 .strip_suffix(".schema.json")
                 .is_some_and(|component| components.iter().any(|known| known == component));
@@ -554,10 +539,8 @@ fn row_problems(
     };
     // A runner split into modules, under `tests/vectors/`, tells some kinds
     // apart there: its code is every file of it.
-    let mut modules = Vec::new();
     let below = format!("crates/{prefix}{component}/tests/vectors");
-    collect_sources(&root.join(below), &mut modules)?;
-    for module in modules {
+    for module in collect(&root.join(below))? {
         words.extend(code_words(&read(&module)?).unwrap_or_default());
     }
     found.extend(

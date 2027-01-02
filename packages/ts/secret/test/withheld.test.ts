@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import {
     Withholder,
     excerpt,
@@ -150,7 +151,7 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     expect(excerpt('é€\u{1F600}b', 3)).toBe('é€\u{1F600}');
     expect(excerpt('\u{1F600}\u{1F600}', 1)).toBe('\u{1F600}');
     expect(excerpt('abc', Number.MAX_SAFE_INTEGER)).toBe('abc');
-    expect(excerpt('token: a b', 8)).toBe('token: [REDACTED]');
+    expect(excerpt('Session: a b', 10)).toBe('Session: [REDACTED]');
     // Half a character is read as its UTF-8 reads it, and a count is a whole number, not negative.
     expect(excerpt('a\ud800b', 2)).toBe('a\ufffd');
     expect(excerpt('\udc00', 1)).toBe('\ufffd');
@@ -160,6 +161,39 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     expect(Withholder.of('(set, not shown)')?.excerpt(said, 100)).toBe(
         'refused https://(set, not shown)@host.example',
     );
+});
+
+test('a word that runs past what is read is withheld where the excerpt reaches it', () => {
+    // A JWT is known by the `.` after its claims, which is past what is read.
+    const token = `eyJhbGciOiJIUzI1NiJ9.eyJ${'x'.repeat(1100)}.c2lnbmF0dXJl`;
+    expect(excerpt(`refused ${token}`, 256)).toBe('refused [REDACTED]');
+    expect(excerpt(`refused ${token}`, 5)).toBe('refus');
+    expect(excerpt('z'.repeat(2000), 300)).toBe('[REDACTED]');
+    expect(Withholder.of('(set, not shown)')?.excerpt('z'.repeat(2000), 300)).toBe(
+        '(set, not shown)',
+    );
+    // What is read ends in a space, or is all there is: its last word is whole.
+    // A line with a credential in it is written again without the space at its end.
+    const read = `refused https://ana:${'x'.repeat(986)}@host.example and `;
+    expect(Array.from(read)).toHaveLength(1024);
+    expect(excerpt(`${read}tail`, 256)).toBe('refused https://[REDACTED]@host.example and');
+    expect(excerpt(`refused https://ana:${'x'.repeat(900)}@host.example tail`, 256)).toBe(
+        'refused https://[REDACTED]@host.example tail',
+    );
+});
+
+test("a passphrase under a credential's name in small letters is withheld whole", () => {
+    expect(withheld('password: correct horse battery staple')).toBe('password: [REDACTED]');
+    expect(withheld('passphrase=correct horse battery')).toBe('passphrase= [REDACTED]');
+    expect(withheld('tokens: two words')).toBe('tokens: [REDACTED]');
+    for (const line of [
+        'Password: the account is locked until tomorrow',
+        'Secret: the vault answered nothing',
+        'session: the cookie had expired',
+        'passwordless: the link was sent',
+    ]) {
+        expect(withheld(line), line).toBe(line);
+    }
 });
 
 test('every address in a value loses its login', () => {
@@ -238,11 +272,51 @@ test('a long word reads as a word, as a short one does, and keeps the sentence a
 });
 
 test('a word of ten million letters is read without running out of stack', () => {
-    const word = 'a'.repeat(10_000_000);
+    const word = 'a'.repeat(quick(10_000_000, 100_000));
     expect(withheld(`${word}=x`)).toBe(`${word}=x`);
     expect(withheld(`Token${word}: the request was refused`)).toBe(
         `Token${word}: the request was refused`,
     );
+});
+
+test('a run of ten million letters and digits is one to a strict reading', () => {
+    const run = 'a1'.repeat(quick(5_000_000, 50_000));
+    expect(Withholder.of().strict().withheld(`at ${run} done`)).toBe('at [REDACTED] done');
+});
+
+const HEX = '0123456789abcdef'.repeat(2);
+
+test.each([
+    ['GET /list?token%3Dx failed', 'GET /list?[REDACTED] failed'],
+    ['GET /list?page%3D2%26token%3Dx#top failed', 'GET /list?[REDACTED]#top failed'],
+    [`GET /x?${HEX} failed`, 'GET /x?[REDACTED] failed'],
+    [`GET /x?a/${HEX} failed`, 'GET /x?[REDACTED] failed'],
+    [
+        'see https://app.example/x?/reset-token/two',
+        'see https://app.example/x?/reset-token/[REDACTED]',
+    ],
+    ['{"path":"/list?token%3Dx"}', '{"path":"/list?[REDACTED]"}'],
+    [String.raw`{\"path\":\"/list?token%3Dx\"}`, String.raw`{\"path\":\"/list?[REDACTED]\"}`],
+])(
+    'the query of a path alone is withheld where it asks a key, as an address is shown: %s',
+    (given, shown) => {
+        expect(withheld(given)).toBe(shown);
+    },
+);
+
+test.each([
+    'was it /a?',
+    'GET /list?page%3D2  failed',
+    'GET /list?token%3D[REDACTED]  failed',
+    '/list?/reset-token/two',
+    `/list?!/a/${HEX}`,
+    `/list?/a/${HEX}`,
+    `{"path":"/x?page","id":"${HEX}"}`,
+    'why?token%3Dx',
+    `why?${HEX}`,
+    String.raw`opener=/\u200C?\uDB40\uDC28(x`,
+])('the query of a path alone is kept where it asks none: %s', (given) => {
+    expect(withheld(given)).toBe(given);
 });
 
 test('a name is compared in lower case without what parts its words', () => {
@@ -268,8 +342,8 @@ test('a path segment is a key where it holds letters and digits both, and in the
     for (const kept of [
         `https://host.example/${letters}`,
         `https://host.example/${digits}`,
-        // A slash in a fragment opens no path, where what follows the name would go.
-        'https://app.example/docs#/tokens/given',
+        // What opens with no slash is a place on a page.
+        'https://app.example/docs#tokens/given',
     ]) {
         expect(withoutCredentials(kept)).toBe(kept);
     }
@@ -279,4 +353,67 @@ test('a path segment is a key where it holds letters and digits both, and in the
     expect(withoutCredentials(`https://host.example/${letters}${digits}`)).toBe(
         'https://host.example/[REDACTED]',
     );
+});
+
+test.each([
+    ['#/tokens/given', '#/tokens/[REDACTED]'],
+    ['#!/tokens/given/edit', '#!/tokens/[REDACTED]/edit'],
+    ['#%2Ftokens%2Fgiven', '#%2Ftokens%2F[REDACTED]'],
+    ['#/settings', '#/settings'],
+    ['#!tokens/given', '#!tokens/given'],
+])('a fragment that opens with a slash is read as a path: %s', (given, shown) => {
+    expect(withoutCredentials(`https://app.example${given}`)).toBe(`https://app.example${shown}`);
+});
+
+test('a strict reading withholds more, and leaves its marker', () => {
+    const plain = Withholder.of('withheld0123456789withheld');
+    const strict = plain?.strict();
+    expect([plain?.isStrict, strict?.isStrict]).toEqual([false, true]);
+    expect(strict?.marker).toBe(plain?.marker);
+    const line = 'at 4f3c2b1a4f3c2b1a4f3c done';
+    const shown = 'at withheld0123456789withheld done';
+    expect(plain?.withheld(line)).toBe(line);
+    expect(strict?.withheld(line)).toBe(shown);
+    expect(strict?.withheld(shown)).toBe(shown);
+});
+
+test('what the rules withhold, a strict reading withholds too', () => {
+    const parts = [
+        ...['monkey', 'deploy-token', 'token', 'x', 'commit', '', 'auth', '4f3c2b1a4f3c2b1a4f3c'],
+        ...[
+            '0123456789abcdef0123456789abcdef01234567',
+            'a@0123456789abcdef0123456789abcdef01234567',
+        ],
+    ];
+    const plain = Withholder.of();
+    const strict = plain.strict();
+    const pairs = parts.flatMap((one) => parts.map((two) => [one, two] as const));
+    for (const joint of ['/', '%2F']) {
+        for (const [one, two] of pairs) {
+            for (const [three, four] of pairs) {
+                const path = `/${one}/${two}${joint}${three}/${four}`;
+                // A segment a strict reading withholds whole is one part, where its two are shown.
+                const shown = plain.pathWithoutCredentials(path).split(/\/|%2F/);
+                const more = strict.pathWithoutCredentials(path).split(/\/|%2F/);
+                const missing = shown.length - more.length;
+                const beside = shown.toSpliced(3, missing);
+                expect(
+                    more.every((part, at) => part === plain.marker || part === beside[at]),
+                    path,
+                ).toBe(true);
+            }
+        }
+    }
+});
+
+test('a front of a project’s own marker is a value', () => {
+    const hidden = Withholder.of('hidden');
+    expect(hidden?.withheld('password: hid')).toBe('password: hidden');
+    expect(hidden?.withheld('refused: api_key=h')).toBe('refused: api_key=hidden');
+    expect(hidden?.withheld('password: hidden')).toBe('password: hidden');
+    // White space around a marker is no part of what is read back.
+    const spaced = Withholder.of(' not shown ');
+    const line = 'refused: api_key: not shown twice';
+    expect(spaced?.withheld('password: not shown')).toBe('password: not shown');
+    expect(spaced?.withheld(line)).toBe(line);
 });

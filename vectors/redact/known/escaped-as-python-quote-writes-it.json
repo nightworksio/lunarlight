@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "known/escaped-as-python-quote-writes-it",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "value": "wJalr/K7<>MDENG+bPxRfi"
+        }
+      ]
+    },
+    "text": "next=https://files.example/v1/wJalr/K7<>MDENG%2BbPxRfi/a.pdf 100% %zz\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "next=https://files.example/v1/[REDACTED]/a.pdf 100% %zz\n",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

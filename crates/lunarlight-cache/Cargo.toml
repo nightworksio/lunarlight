@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["cache", "key-value", "ttl", "single-flight", "store"]
+categories = ["caching"]
 
 [features]
 # A key that is refused converts into a `lunarlight_problem::Problem`. Off by
@@ -22,6 +24,8 @@ jiff.workspace = true
 lunarlight-backoff.workspace = true
 # Whether an entry's time has passed, and the wait between two looks.
 lunarlight-clock.workspace = true
+# The digest a key too long for its store is kept under.
+lunarlight-crypto.workspace = true
 # One turn at a time for a key within the process.
 lunarlight-lock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -40,6 +44,11 @@ lunarlight-store = { workspace = true, features = ["lease"] }
 # The key-value store in memory, and the clock, the timer and the draws a
 # test chooses.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+# A future polled once, with no runtime.
+lunarlight-port.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

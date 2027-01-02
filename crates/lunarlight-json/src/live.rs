@@ -74,6 +74,12 @@ impl Live {
         live
     }
 
+    /// How many bytes it holds: the text as it was given, and each text an
+    /// edit added.
+    pub(crate) fn held(&self) -> usize {
+        self.store.len()
+    }
+
     /// The text as it was given.
     pub(crate) fn given(&self) -> &str {
         self.store.get(..self.given).unwrap_or_default()
@@ -582,7 +588,7 @@ impl Tree for Live {
             (What::Word(word), New::Null) => self.slice(*word) == "null",
             (What::Word(word), New::Bool(true)) => self.slice(*word) == "true",
             (What::Word(word), New::Bool(false)) => self.slice(*word) == "false",
-            (What::Word(word), New::Number(value)) => self.slice(*word) == *value,
+            (What::Word(word), New::Number(value)) => self.slice(*word) == value.written(),
             _ => false,
         }
     }

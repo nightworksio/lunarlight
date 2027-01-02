@@ -1,12 +1,13 @@
 // What a server keeps of an app's key once App Attest vouched for it, as the Rust crate's `AppKey`
 // writes and reads it.
 
-import { type Bytes, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
-import { PublicKey, base64url } from '@nightworksio/lunarlight-crypto';
+import { type Bytes, same, sha256, utf8 } from '@nightworksio/lunarlight-shared';
+import { PublicKey } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_APP_ID_BYTES, MOST_RECORD_BYTES } from './bounds.ts';
 import { readOr } from './error.ts';
 import { JsonObject } from './object.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * Which of App Attest's two environments a key was made in, as the app's entitlement chose:

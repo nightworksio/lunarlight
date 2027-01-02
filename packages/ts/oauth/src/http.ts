@@ -1,7 +1,7 @@
 // The answers this package reads, as values: nothing here sends a request, so the caller hands it
 // to its own client and the answer back.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { HttpResponse } from '@nightworksio/lunarlight-http';
 
 /**

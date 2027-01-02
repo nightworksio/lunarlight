@@ -1,13 +1,13 @@
 // The token itself, which never prints.
 
-import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
-import { base64url } from '@nightworksio/lunarlight-crypto';
+import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import { Secret, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { RANDOM_BYTES } from './bounds.ts';
 import { TokenError } from './error.ts';
 import { Hash } from './hash.ts';
 import { handed, randomToken } from './wasm.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * `count` bytes from `random`, the host's own where none is given; refused as `unrandom` where it

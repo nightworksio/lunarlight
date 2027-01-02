@@ -4,8 +4,11 @@
 //! Every token, and the address one is asked at, is a credential: each
 //! leaves as a `Lunarlight\Secret\Secret`, the variables of a job are kept
 //! out of every trace, and an `IdTokenError` names a variable and never its
-//! value. What a job's variables say of its run, the rest of what it writes
-//! to its log and its summary, and its workflow are Rust's alone.
+//! value. What a job writes to its log, its outputs and its summary is
+//! written so that no runner reads a command in it that the job did not
+//! mean, and the commands it means, an annotation and a mask, are written as
+//! every runner reads them. What a job's variables say of its run, its
+//! workflow and its CI's results service are Rust's alone.
 
 mod error;
 mod id_token;
@@ -14,9 +17,11 @@ mod log;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{IdTokenError, IdTokenReason};
 pub(crate) use id_token::{Ask, Asking, IdToken};
-pub(crate) use log::Log;
+pub(crate) use log::{Annotation, Level, Log, LogLine, OutputError, OutputFault};
 
 /// A CI whose jobs' variables are read, by the name every language spells it
 /// with, in the order they are told apart.
@@ -66,9 +71,18 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Ci>()
         .enumeration::<IdTokenReason>()
-        .class::<IdTokenError>()
-        .class::<Ask>()
-        .class::<Asking>()
-        .class::<IdToken>()
-        .class::<Log>()
+        .identity_class::<IdTokenError>()
+        .identity_class::<Ask>()
+        .identity_class::<Asking>()
+        .identity_class::<IdToken>()
+        .identity_class::<Log>()
+        .identity_class::<LogLine>()
+        .identity_class::<Annotation>()
+        .identity_class::<OutputError>()
+}
+
+/// The enums of the component, registered as `http`'s are.
+pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    crate::cases::plain::<Level>()?;
+    crate::cases::plain::<OutputFault>()
 }

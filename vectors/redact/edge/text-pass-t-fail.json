@@ -18,10 +18,10 @@
   },
   "expect": {
     "ok": {
+      "text": "{\"pass\":[REDACTED]\":",
       "report": {
         "key:pass": 1
-      },
-      "text": "{\"pass\":[REDACTED]\"fail\":"
+      }
     }
   }
 }

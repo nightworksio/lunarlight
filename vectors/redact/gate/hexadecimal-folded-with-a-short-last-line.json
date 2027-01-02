@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/hexadecimal-folded-with-a-short-last-line",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "68756e7465723268756e74657\n232"
+  },
+  "expect": {
+    "ok": true
+  }
+}

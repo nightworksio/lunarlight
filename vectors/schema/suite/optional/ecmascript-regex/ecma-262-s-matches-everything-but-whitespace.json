@@ -1,0 +1,69 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/ecma-262-s-matches-everything-but-whitespace",
+  "input": {
+    "description": "ECMA 262 \\S matches everything but whitespace",
+    "schema": "{\"type\": \"string\", \"pattern\": \"^\\\\S$\"}",
+    "tests": [
+      {
+        "description": "ASCII space does not match",
+        "data": "\" \""
+      },
+      {
+        "description": "Character tabulation does not match",
+        "data": "\"\\t\""
+      },
+      {
+        "description": "Line tabulation does not match",
+        "data": "\"\\u000b\""
+      },
+      {
+        "description": "Form feed does not match",
+        "data": "\"\\f\""
+      },
+      {
+        "description": "latin-1 non-breaking-space does not match",
+        "data": "\"\\u00a0\""
+      },
+      {
+        "description": "zero-width whitespace does not match",
+        "data": "\"\\ufeff\""
+      },
+      {
+        "description": "line feed does not match (line terminator)",
+        "data": "\"\\n\""
+      },
+      {
+        "description": "paragraph separator does not match (line terminator)",
+        "data": "\"\\u2029\""
+      },
+      {
+        "description": "EM SPACE does not match (Space_Separator)",
+        "data": "\"\\u2003\""
+      },
+      {
+        "description": "Non-whitespace control matches",
+        "data": "\"\\u0001\""
+      },
+      {
+        "description": "Non-whitespace matches",
+        "data": "\"\\u2013\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  }
+}

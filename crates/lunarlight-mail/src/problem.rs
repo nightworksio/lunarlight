@@ -207,11 +207,12 @@ mod tests {
 
     #[test]
     fn a_connection_that_failed_says_whether_the_message_may_have_arrived() {
-        use lunarlight_http::{HttpError, UnansweredKind};
+        use lunarlight_http::UnansweredKind;
         use lunarlight_secret::SecretText;
+        use lunarlight_socket::SocketError;
 
         let place = SecretText::plain("smtp.example.org:465");
-        let silent = HttpError::new(UnansweredKind::TimedOut, &place, "no reply");
+        let silent = SocketError::new(UnansweredKind::TimedOut, &place, "no reply");
         let unsent = Error::unanswered_at(Some(Stage::Greeting), silent.clone(), false);
         let problem = unsent.explain(MAIL);
         assert!(

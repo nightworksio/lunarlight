@@ -7,7 +7,7 @@ import { kindOf } from '../../forge/test/thrown.ts';
 import {
     type Batch,
     type Found,
-    GRAPHQL_MOST_NODES,
+    MOST_GRAPHQL_NODES,
     Unresolved,
     Watched,
     batch,
@@ -57,7 +57,7 @@ describe('a batch of repositories', () => {
         const many = Array.from({ length: 101 }, () => ({ project: 1 }));
         expect(kindOf(() => batch(gitlab, many))).toBe('too_many');
         expect(batch(gitlab, many.slice(1))).toBeDefined();
-        const paths = Array.from({ length: GRAPHQL_MOST_NODES + 1 }, () => ({ path: 'a/b' }));
+        const paths = Array.from({ length: MOST_GRAPHQL_NODES + 1 }, () => ({ path: 'a/b' }));
         expect(kindOf(() => batch(github, paths))).toBe('too_many');
     });
 

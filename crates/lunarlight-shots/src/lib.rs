@@ -1,5 +1,5 @@
-//! Screenshots of the marked elements of web pages, taken by a browser on
-//! this machine, as one command, `lunarlight-shots`.
+//! Tools, host: screenshots of the marked elements of web pages, taken by a
+//! browser on this machine, as one command, `lunarlight-shots`.
 //!
 //! A design review, a visual test and a manual's pictures want the same of
 //! a browser: this page, whole, and each part somebody marked, cut out.
@@ -142,6 +142,9 @@
 //! browser or its connection.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod browser;
 mod carry;
@@ -165,11 +168,13 @@ use lunarlight_socket::WebSockets;
 pub use browser::{ACTIVE_PORT, Kind};
 pub use carry::{Shot, Socket, carry, open, policy};
 pub use endpoint::Endpoint;
-pub use launch::{LOOK, LOOKS, NotStarted, Running, applications, bundled, find, start};
+pub use launch::{
+    LOOK, LOOKS, MOST_LOG_BYTES, NotStarted, Running, applications, bundled, find, start,
+};
 pub use options::{Options, USAGE};
 pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file, text_file};
 pub use steps::steps;
-pub use tab::{Tab, Untried};
+pub use tab::{Tab, TabError};
 
 /// The code of a run that shot and wrote every page.
 pub const SHOT: u8 = 0;

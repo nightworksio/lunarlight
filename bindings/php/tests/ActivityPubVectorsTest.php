@@ -390,10 +390,11 @@ final class ActivityPubVectorsTest extends VectorsTestCase
             ]];
         }
         [$keyId, $key, $now] = [$input->text('key_id'), $input->any('key'), $input->text('now')];
+        $message = $input->has('message') && $input->any('message') === true;
         if ($part === 'sign') {
             [$url, $body] = [$input->text('url'), $input->text('body')];
 
-            return self::signed((new Request(Method::Post, $url))->body($body), $keyId, $key, $now);
+            return self::signed((new Request(Method::Post, $url))->body($body), $keyId, $key, $now, $message);
         }
         [$inbox, $body, $id] = [$input->maybe('inbox'), $input->maybe('body'), $input->maybe('id')];
         [$agent, $rules] = [$input->text('agent'), self::rules($input)];
@@ -403,7 +404,7 @@ final class ActivityPubVectorsTest extends VectorsTestCase
             default => throw new RuntimeException("no kind of case outbox/{$part}"),
         };
 
-        return self::unsendable($request) ?? self::signed($request, $keyId, $key, $now);
+        return self::unsendable($request) ?? self::signed($request, $keyId, $key, $now, $message);
     }
 
     /**
@@ -418,12 +419,19 @@ final class ActivityPubVectorsTest extends VectorsTestCase
         return $fault === null ? null : ['error' => $fault->kind(), 'at' => $fault->at];
     }
 
-    /** @return array{ok: array<string, mixed>} `request` signed by the JWK `key`, as a vector writes it */
-    private static function signed(Request $request, string $keyId, mixed $key, string $now): array
+    /**
+     * `request` signed by the JWK `key`, by RFC 9421 where it is a `message`, as a vector writes it.
+     *
+     * @return array{ok: array<string, mixed>}
+     */
+    private static function signed(Request $request, string $keyId, mixed $key, string $now, bool $message): array
     {
         $private = Jwk::read(json_encode($key, JSON_THROW_ON_ERROR))->private()
             ?? throw new RuntimeException('the key is a private one');
-        $signed = Outbox::sign($request, $keyId, $private, new StoppedClock(new DateTimeImmutable($now)));
+        $clock = new StoppedClock(new DateTimeImmutable($now));
+        $signed = $message
+            ? Outbox::signMessage($request, $keyId, $private, $clock)
+            : Outbox::sign($request, $keyId, $private, $clock);
         [$headers, $held] = [[], []];
         foreach ($signed->headers()->pairs() as [$name, $value]) {
             $headers[] = [$name, $value->expose()];

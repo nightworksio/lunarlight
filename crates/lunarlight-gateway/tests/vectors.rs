@@ -28,9 +28,10 @@
 //!   where there is none, and `caller_waits` (`true`), which leaves the
 //!   wait before it connects again to the caller;
 //!   for Slack also `api`, a URL, `agent`, the `User-Agent` the request
-//!   for a connection names, none where absent, and `renew_before_ms`, how
+//!   for a connection names, none where absent, `renew_before_ms`, how
 //!   long before a connection ends the next is asked for, five minutes
-//!   where absent.
+//!   where absent, and `lasts_at_most_ms`, how long a connection is held at
+//!   most, an hour where absent.
 //! - `steps`, a list of objects, each with `at_ms` and one key more that
 //!   says what the session is handed: `start`, `tick` and `stop` (each
 //!   `true`), `frame`, a text frame received, as text, and `closed`, the
@@ -115,10 +116,11 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_gateway::{Backoff, Error, Limits, Lost, discord, slack};
     use lunarlight_http::{Headers, HostName, HttpError, Response, UnansweredKind};
-    use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_socket::SocketError;
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{Bounds, Vector};
+    use lunarlight_withheld::Quoted;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -140,6 +142,7 @@ mod runner {
         backoff: Option<Waits>,
         hello_ms: Option<u64>,
         renew_before_ms: Option<u64>,
+        lasts_at_most_ms: Option<u64>,
         limits: Option<Bounds>,
         intents: Option<u64>,
         os: Option<String>,
@@ -307,8 +310,10 @@ mod runner {
                 shown["said"] = json!(said.as_ref().map(Quoted::as_str));
             }
             other => {
-                if let Some(error) = other.unanswered() {
-                    shown["unanswered"] = json!(error.kind());
+                let request = other.unanswered().map(HttpError::kind);
+                let socket = other.connection().map(SocketError::kind);
+                if let Some(kind) = request.or(socket) {
+                    shown["unanswered"] = json!(kind);
                 }
             }
         }
@@ -479,7 +484,7 @@ mod runner {
                 });
                 Err(HttpError::new(
                     kind,
-                    &SecretText::plain(slack::API),
+                    &SecretText::plain(lunarlight_slack::API),
                     "scripted",
                 ))
             }
@@ -508,6 +513,9 @@ mod runner {
         }
         if let Some(renew) = settings.renew_before_ms {
             chosen = chosen.renew_before(Duration::from_millis(renew));
+        }
+        if let Some(lasts) = settings.lasts_at_most_ms {
+            chosen = chosen.lasts_at_most(Duration::from_millis(lasts));
         }
         if let Some(api) = &settings.api {
             chosen = chosen.api(api);

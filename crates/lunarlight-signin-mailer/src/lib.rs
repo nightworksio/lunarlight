@@ -15,20 +15,20 @@
 //! A notice names the language of its reader, where the application or the
 //! request said one. [`Notifier::also`] words every notice in another.
 //!
-//! What was not sent is answered as `Unsent`, which holds nothing. Why is
+//! What was not sent is answered as `NoticesError`, which holds nothing. Why is
 //! told by the notice's kind to what [`Notifier::telling`] names.
 //!
 //! ```
 //! use lunarlight_mailer::{Mailbox, Mailer};
 //! use lunarlight_signin::Outbox;
 //! use lunarlight_signin_mailer::Notifier;
-//! use lunarlight_testkit::{FakeClock, FakeRandom, FakeTransport};
+//! use lunarlight_testkit::{FakeRandom, FakeTransport, StoppedClock};
 //!
 //! let mailer = Mailer::new(
 //!     Mailbox::parse("Notes <hello@notes.example>")?,
 //!     "notes.example",
 //!     FakeTransport::default(),
-//!     FakeClock::default(),
+//!     StoppedClock::default(),
 //!     FakeRandom::seeded(7),
 //! )?;
 //!

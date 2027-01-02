@@ -44,7 +44,7 @@ Over a `Notices` you make an `Outbox`, which is what `Passwords`,
 
 Each port has a twin that is a trait object, `DynAccounts` and
 `DynNotices`, for an application that chooses one as it starts. An
-`Unkept` and an `Unsent` each explain themselves as a problem.
+`AccountsError` and a `NoticesError` each explain themselves as a problem.
 
 [`lunarlight-signin-mailer`](mail.md) is a `Notices` that mails each notice
 in your words, for an application that writes none of its own.
@@ -55,7 +55,10 @@ that a unique key refuses. Over a list in memory, as a test keeps them:
 <!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
-fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+fn find(
+    &self,
+    address: &str,
+) -> impl Future<Output = Result<Option<Account>, AccountsError>> + Send {
     ready(self.read(|accounts| {
         let found = accounts.iter().find(|account| account.address == address);
         found.cloned()
@@ -70,7 +73,7 @@ fn add(
     &self,
     address: &str,
     hash: &Secret<String>,
-) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
     ready(self.write(|accounts| {
         if accounts.iter().any(|account| account.address == address) {
             return None;
@@ -96,7 +99,7 @@ const KEEP: &str = "UPDATE accounts SET hash = $1 \
 <!-- from: crates/lunarlight-moth-auth/tests/accounts.rs -->
 
 ```rust
-async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, Unkept> {
+async fn keep(&self, subject: &str, new: NewHash<'_>) -> Result<bool, AccountsError> {
     let was = new.was().map(Secret::expose);
     let params = (new.hash().expose(), id(subject)?, was);
     let changed = self.0.change(KEEP, params).await.map_err(unkept)?;
@@ -131,7 +134,7 @@ A handler hands the ports over as `PasswordPorts`:
 fn ports<'p, A>(
     book: &'p A,
     held: &'p Ports,
-) -> PasswordPorts<'p, A, FakeKv, FakeRandom, FakeClock> {
+) -> PasswordPorts<'p, A, FakeKv, FakeRandom, StoppedClock> {
     PasswordPorts {
         accounts: book,
         kv: &held.kv,
@@ -154,7 +157,8 @@ assert_eq!(
         &ports(&book, &held),
         &sender,
         "  Ada@Example.TEST ",
-        &secret(GOOD)
+        &secret(GOOD),
+        None
     )),
     Ok(())
 );
@@ -196,7 +200,7 @@ assert_eq!(book.len(), 1);
 assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
 assert_eq!(
     signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
-    SignInRefusal::Credentials
+    SignInError::Credentials
 );
 assert_eq!(sender.sent(), [Notice::Taken { to: ADA.into() }]);
 ```
@@ -212,7 +216,7 @@ The session the browser carried is ended.
 let sessions = Sessions::new();
 let none = HeaderMap::new();
 let ports = ports(book, held);
-run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
+run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password), None))
 ```
 
 No account, no password and a wrong password are one refusal,
@@ -226,7 +230,7 @@ before the password is checked. Past them the answer is `429` with a
 
 ```rust
 // The sixth is refused, right as it is, and begins no session.
-let throttled = SignInRefusal::Throttled {
+let throttled = SignInError::Throttled {
     wait: Some(Duration::from_mins(1)),
 };
 let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
@@ -237,9 +241,22 @@ assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 `Passwords::guesses` and `Passwords::mails` name other rates.
 
 Anybody can use up an address's guesses, and its holder waits as well. That is
-the price of a password nobody can guess at. What keeps one client from doing
-it to many addresses, or from trying one password at each, is a limit by
-client. Put one on the route beside it:
+the price of a password nobody can guess at: counting the failures alone would
+cost a hash for every throttled try. The way round a lockout aimed at one
+person is a passkey or a second factor, which no guess at the password holds
+up.
+
+What keeps one client from doing it to many addresses, or from trying one
+password at each, is the client's own limit. `sign_in`, `prove`, `register`
+and `forgot` each take the client last, its address or the network it is in,
+as `Peer::subject_of` names it, or `None` where the host names none.
+
+Each client is let ten tries at once and one more a minute, guesses and mails
+together, and `Passwords::clients` names another rate. A client past its
+limit uses up nothing of an address's.
+
+`verify` counts by the account, and names no client. Put a limit on its route
+as on any other:
 
 <!-- from: crates/lunarlight-moth/src/limit.rs -->
 
@@ -250,9 +267,7 @@ fn signing_in(request: &Parts) -> Option<String> {
 }
 ```
 
-[Rate limits](routing.md) shows how it is added. Limit the routes that call
-`register`, `forgot` and `verify` alike, as each hashes a password or sends a
-mail.
+[Rate limits](routing.md) shows how it is added.
 
 A password kept under another way of hashing still checks, and is
 hashed again as its holder signs in.
@@ -266,12 +281,12 @@ says so only to who holds the password:
 let strict = passwords().verified_only();
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
-    SignInRefusal::Unverified
+    SignInError::Unverified
 );
 // Who does not hold the password is not told the address is unverified.
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
-    SignInRefusal::Credentials
+    SignInError::Credentials
 );
 assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 run(strict.verify(&ports(&book, &held), &token, &secret(GOOD))).unwrap();
@@ -296,7 +311,7 @@ let rotated = changed(
 let rotated = rotated.unwrap();
 assert_eq!(rotated.session().subject(), "u0");
 // A copy of the cookie taken before is of no use.
-assert_eq!(loaded(&held, &before), Err(SignInRefusal::NoSession));
+assert_eq!(loaded(&held, &before), Err(SignInError::NoSession));
 ```
 
 <!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
@@ -306,7 +321,7 @@ let kept = changed(&passwords(), &book, &held, &here, (GOOD, "a new password")).
 for ended in [&here, &there] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 let found = loaded(&held, &carrying(kept.cookie())).unwrap();
@@ -326,7 +341,7 @@ Where it has, the address is sent `Notice::Reset`:
 
 ```rust
 assert_eq!(
-    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ", None)),
     Ok(())
 );
 ```
@@ -349,7 +364,7 @@ assert_eq!(
 // The link opened it once.
 assert_eq!(
     reset(&book, &held, token.expose(), "yet another one"),
-    Err(SignInRefusal::NoToken)
+    Err(SignInError::NoToken)
 );
 ```
 
@@ -373,7 +388,7 @@ assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
 for ended in [&laptop, &phone] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 ```
@@ -524,7 +539,7 @@ browser carried.
 
 ### A link refused
 
-Every link that can no longer be used is `SignInRefusal::Link`, `400`,
+Every link that can no longer be used is `SignInError::Link`, `400`,
 with one sentence. Its `Unusable` names why for your log: the token's
 own kind, `ended`, `left` or `nobody`.
 
@@ -541,6 +556,11 @@ where the store was down, is given back and opens later.
 A `Provider` is made from a client, two endpoints and the address the
 browser comes back to. `begin` sends the browser there, and `finish` takes
 its answer.
+
+It holds settings alone, so you may make one for each request. To follow an
+endpoint the provider moves, keep an `oauth` `ProviderMetadata` in your context
+and make the `Provider` from what it answers. A sign-in begun at one is finished
+at the next.
 
 For GitHub, GitLab and Forgejo, `oauth`'s `vendors::forge` names the
 endpoints and `forge`'s `identity_scopes` the scopes. GitHub issues no ID
@@ -754,6 +774,10 @@ rest, as any form's route does.
 
 To replace the key secrets are sealed under, make `SecondFactor` with the
 new one and name the old with `sealed_before`.
+
+A secret your store holds in the earlier sealed form, which has no salt, opens
+as well, and is sealed anew at its owner's next code. You do nothing for it. A
+build that reads only the earlier form locks out whoever gave a code since.
 
 ### Beside a passkey
 

@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use Closure;
 use Lunarlight\Egress;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Socket;
 use Lunarlight\Tests\Support\Printing;
@@ -57,6 +58,10 @@ final class EgressPrintsNothingTest extends TestCase
                 ),
                 self::HELD,
             ],
+            Egress\Inward::class => [
+                static fn(): object => Printing::thrown(self::misdirected(...)),
+                self::HELD,
+            ],
             Egress\BuildError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Egress\WebSocket::open(
@@ -69,6 +74,14 @@ final class EgressPrintsNothingTest extends TestCase
             Egress\WebSocket::class => [static fn(): object => self::socket()[0], self::HELD],
             Socket\Received::class => [static fn(): object => self::received(), self::HELD],
         ];
+    }
+
+    /** A dial judged that writes a secret bound to another host. */
+    private static function misdirected(): Socket\Dial
+    {
+        $secret = new Secret(self::HELD, 'SMTP_PASSWORD')->boundTo(Bound::of(['mail.example.com']));
+
+        return new Egress\Policy()->dialing(Socket\Dial::tls('mail.example.org', 465)->writing($secret));
     }
 
     /** @param (Closure(): object)|null $made */

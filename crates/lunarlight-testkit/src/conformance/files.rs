@@ -1,11 +1,22 @@
 //! What every implementation of files below a directory does.
 
+use std::time::SystemTime;
+
 use lunarlight_files::{
-    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Found, Kept, Place, Walk,
-    Walked,
+    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Found, Kept, PassingRule,
+    Place, Walk, Walked,
 };
 
 use super::{Failure, ensure, together};
+
+mod moved;
+
+use moved::{
+    a_move_goes_through_no_file_and_makes_no_way_it_is_not_told_to,
+    a_move_takes_a_directory_with_all_it_holds_and_never_into_itself,
+    a_move_takes_a_file_only_to_a_name_nothing_stands_at,
+    of_several_moving_to_one_name_at_once_one_does,
+};
 
 crate::suite! {
     /// What every [`Files`] does: it reads a file back whole as it was
@@ -16,8 +27,9 @@ crate::suite! {
     /// a directory apart: neither stands in for the other.
     ///
     /// It makes a file only where nothing stands, for one of several that
-    /// make it at once, moves a file only to a name nothing stands at,
-    /// tells what stands at a path and when it was changed, makes a
+    /// make it at once, moves a file, and a directory with all it holds,
+    /// only to a name nothing stands at, for one of several that move there
+    /// at once, tells what stands at a path and when it was changed, makes a
     /// directory once, takes one away only where it holds nothing, and
     /// lists what a directory holds, in order and within a bound.
     ///
@@ -26,17 +38,20 @@ crate::suite! {
     /// order of the bytes of the paths. It goes on a page at a time after
     /// the cursor of the page before, refuses a cursor that was changed
     /// or is another listing's, and goes no deeper and names no more
-    /// files than the walk is bound to, the files of every page counted.
+    /// files than the walk is bound to, the files of every page counted. It
+    /// passes over the directories the walk names and those its rule does,
+    /// and refuses the cursor of a walk with another rule.
     ///
-    /// An implementation with no move that is one step, that takes no
-    /// directory away, with no listing or with no walk, refuses the call as
+    /// An implementation with no move that is one step, or none of a
+    /// directory, that takes no directory away, with no listing, with no
+    /// walk or that is told no time, refuses the call as
     /// [`FilesErrorKind::Unsupported`] and passes, where the refusal
     /// changed nothing. A file made only where nothing stands is asked of
     /// every one.
     ///
     /// What the port cannot make, a link or a directory that is somebody
-    /// else's, it cannot ask about either: an implementation's own tests
-    /// hold it to those.
+    /// else's, it cannot ask about either, and nor can it ask the mode of
+    /// what was moved: an implementation's own tests hold it to those.
     ///
     /// Each case keeps to paths under `lunarlight-conformance/<case>`, and
     /// takes away first a file a run before left where one would be in its
@@ -57,6 +72,9 @@ crate::suite! {
         a_file_is_made_at_no_name_that_is_taken_or_has_no_way,
         of_several_making_a_file_at_once_one_makes_it,
         a_move_takes_a_file_only_to_a_name_nothing_stands_at,
+        a_move_takes_a_directory_with_all_it_holds_and_never_into_itself,
+        a_move_goes_through_no_file_and_makes_no_way_it_is_not_told_to,
+        of_several_moving_to_one_name_at_once_one_does,
         what_stands_at_a_path_is_told_and_when_it_was_changed,
         a_directory_is_made_once_and_never_where_a_file_stands,
         a_directory_is_taken_away_only_where_it_holds_nothing,
@@ -64,6 +82,7 @@ crate::suite! {
         a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths,
         a_walk_goes_on_a_page_at_a_time_after_the_cursor_of_the_page_before,
         a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to,
+        a_walk_passes_over_the_directories_it_names_and_those_its_rule_does,
 }
 
 /// Contents no text holds, so an implementation that keeps them as text
@@ -86,7 +105,7 @@ async fn cleared<F: Files>(files: &F, paths: &[&Below]) -> Result<(), FilesError
 }
 
 /// Whether `answer` is a refusal for `reason`.
-fn refused<T>(answer: &Result<T, FilesError>, reason: FilesErrorKind) -> bool {
+pub(super) fn refused<T>(answer: &Result<T, FilesError>, reason: FilesErrorKind) -> bool {
     matches!(answer, Err(error) if error.reason() == reason)
 }
 
@@ -371,50 +390,14 @@ async fn made_by<F: Files>(files: &F, at: &Below, maker: u8) -> Result<bool, Fil
     made(files, at, &[maker]).await
 }
 
-/// A move that replaces is a file lost with nothing said, and one that
-/// copies is a file in two places for whoever looks meanwhile.
-async fn a_move_takes_a_file_only_to_a_name_nothing_stands_at<F: Files>(
+/// What `files` answers for when `at` was changed, or `None` where it is told
+/// no time at all, as an implementation may be.
+async fn changed_at<F: Files>(
     files: &F,
-) -> Result<(), Failure> {
-    let from = path("moved", "from")?;
-    let to = path("moved", "deep/to")?;
-    let taken = path("moved", "taken")?;
-    let free = path("moved", "free")?;
-    cleared(files, &[&from, &to, &taken]).await?;
-    written(files, &from, b"moved").await?;
-    let moved = files.rename(&from, &to, Kept::PRIVATE).await;
-    if refused(&moved, FilesErrorKind::Unsupported) {
-        return ensure(
-            held(files, &from).await?.as_deref() == Some(b"moved") && !files.exists(&to).await?,
-            "a move refused as unsupported changed what stands",
-        );
-    }
-    ensure(moved?, "a file was not moved to a name nothing stood at")?;
-    ensure(
-        !files.exists(&from).await?,
-        "a file moved still stands at the name it had",
-    )?;
-    ensure(
-        held(files, &to).await?.as_deref() == Some(b"moved"),
-        "a file moved holds other bytes than it had",
-    )?;
-    written(files, &taken, b"taken").await?;
-    ensure(
-        !files.rename(&to, &taken, Kept::PRIVATE).await?,
-        "a file was moved to a name one stood at",
-    )?;
-    ensure(
-        held(files, &taken).await?.as_deref() == Some(b"taken")
-            && held(files, &to).await?.as_deref() == Some(b"moved"),
-        "a move to a name one stood at changed what stands",
-    )?;
-    ensure(
-        refused(
-            &files.rename(&from, &free, Kept::PRIVATE).await,
-            FilesErrorKind::Absent,
-        ),
-        "a move of what is not there was not refused as absent",
-    )
+    at: &Below,
+) -> Option<Result<Option<SystemTime>, FilesError>> {
+    let told = files.modified(at).await;
+    (!refused(&told, FilesErrorKind::Unsupported)).then_some(told)
 }
 
 async fn what_stands_at_a_path_is_told_and_when_it_was_changed<F: Files>(
@@ -454,15 +437,26 @@ async fn what_stands_at_a_path_is_told_and_when_it_was_changed<F: Files>(
     ];
     for (at, stands, unseen, untold) in each {
         ensure(files.exists(at).await? == stands, unseen)?;
-        ensure(files.modified(at).await?.is_some() == stands, untold)?;
+        if let Some(told) = changed_at(files, at).await {
+            ensure(told?.is_some() == stands, untold)?;
+        }
     }
     ensure(
         refused(&files.exists(&through).await, FilesErrorKind::Escaped),
         "a look through a file was not refused as escaped",
     )?;
+    let told = changed_at(files, &through).await;
     ensure(
-        refused(&files.modified(&through).await, FilesErrorKind::Escaped),
+        told.is_none_or(|told| refused(&told, FilesErrorKind::Escaped)),
         "a time asked through a file was not refused as escaped",
+    )?;
+    let Some(before) = changed_at(files, &file).await else {
+        return Ok(());
+    };
+    written(files, &file, b"looked again").await?;
+    ensure(
+        before? <= files.modified(&file).await?,
+        "a file written again was told an earlier time than before",
     )
 }
 
@@ -847,6 +841,53 @@ async fn a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to<F: Fi
     ensure(
         refused(&rest, FilesErrorKind::TooLarge),
         "the files of the pages before were not counted in the bound of a walk",
+    )
+}
+
+/// A walk of a project that goes into what it is told to pass over reads
+/// all of it, and is refused for a bound nothing its caller asked for
+/// passes. A file is no directory, whatever its name.
+async fn a_walk_passes_over_the_directories_it_names_and_those_its_rule_does<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let directory = path("passed", "directory")?;
+    let kept = [
+        path("passed", "directory/.kept")?,
+        path("passed", "directory/kept/a")?,
+        path("passed", "directory/kept/named")?,
+    ];
+    for at in &kept {
+        written(files, at, b"walked").await?;
+    }
+    for rest in ["named/b", ".cache/deep/c", "kept/.cache/d"] {
+        let at = path("passed", &format!("directory/{rest}"))?;
+        written(files, &at, b"passed over").await?;
+    }
+    let place = Place::Below(&directory);
+    let start = Cursor::start();
+    let walk = Walk::deep().within_depth(2).passing_over(&["named"]);
+    let dotted = walk.passing_over_by(PassingRule::DOTTED);
+    let walked = files.walk(place, dotted, &start).await;
+    if refused(&walked, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    let every: Vec<&Below> = kept.iter().collect();
+    ensure(
+        walked.is_ok_and(|page| page.is_some_and(|page| names(&page, &every))),
+        "a walk went into a directory it was to pass over, or left out a file that is in none",
+    )?;
+    let first = files.walk(place, dotted.by(1), &start).await?;
+    let given = first.and_then(|page| page.next().cloned());
+    let given = given.ok_or_else(|| {
+        Failure::new("a page of a walk that passes over directories gave no cursor to go on after")
+    })?;
+    let other = PassingRule::new("other", &|name| name.starts_with('.'));
+    let answer = files
+        .walk(place, walk.passing_over_by(other).by(1), &given)
+        .await;
+    ensure(
+        refused(&answer, FilesErrorKind::BadCursor),
+        "a cursor of a walk was taken by one that passes over directories by another rule",
     )
 }
 

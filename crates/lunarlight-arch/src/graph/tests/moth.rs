@@ -1,6 +1,7 @@
 //! Moth's crates against the table: the kit names none of them, Moth names
 //! the kit below it, and each crate of Moth keeps to its own row's list.
 
+use super::outside::unlisted_by_row;
 use super::*;
 
 /// The placed workspace with each dependency given, `(from, to)`, as a
@@ -19,8 +20,9 @@ fn with_each(edges: &[(&str, &str)]) -> Workspace {
     workspace
 }
 
-/// ADR-0012: no component, adapter, binding, harness or tool names a crate
-/// of Moth, for its tests either: the kit is whole without it.
+/// ADR-0012: no component, adapter, binding, probe or tool names a crate of
+/// Moth, for its tests either: the kit is whole without it. The fuzz
+/// harness, a program of tests, runs what reads in any layer.
 #[test]
 fn no_crate_of_the_kit_names_a_crate_of_moth() {
     for from in [
@@ -32,7 +34,6 @@ fn no_crate_of_the_kit_names_a_crate_of_moth() {
         "lunarlight-php",
         "lunarlight-bridge",
         "lunarlight-wasm",
-        "lunarlight-fuzz",
         "lunarlight-redact-probe",
         "lunarlight-check",
         "lunarlight-shots",
@@ -184,6 +185,7 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
             "lunarlight-moth-spa",
             "lunarlight-moth-locale",
             "lunarlight-moth-mcp",
+            "lunarlight-moth-testkit",
             "lunarlight-moth-cli",
         ]
         .map(runtime)
@@ -270,7 +272,6 @@ fn no_crate_names_the_derives_and_they_name_the_crates_whose_traits_they_write()
             "lunarlight-testkit",
             "lunarlight",
             "lunarlight-bridge",
-            "lunarlight-fuzz",
             "lunarlight-check",
         ] {
             let workspace = with(from, dependency(derive, kind));

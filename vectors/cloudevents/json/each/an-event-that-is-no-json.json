@@ -1,0 +1,29 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/an-event-that-is-no-json",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},{\"id\":nul},{\"specversion\":\"1.0\",\"id\":\"3\",\"source\":\"/s\",\"type\":\"t\"}]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": {
+          "id": "1",
+          "source": "/s",
+          "type": "t"
+        }
+      },
+      {
+        "error": "json",
+        "event": 1
+      },
+      {
+        "ok": {
+          "id": "3",
+          "source": "/s",
+          "type": "t"
+        }
+      }
+    ]
+  }
+}

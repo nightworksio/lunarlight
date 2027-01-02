@@ -1,7 +1,7 @@
 // A sender whose requests keep a rate and a budget.
 
-import type { Rate } from '@nightworksio/lunarlight-backoff';
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { Bucket, type Rate } from '@nightworksio/lunarlight-backoff';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import type { Clock, Timer } from '@nightworksio/lunarlight-clock';
 import {
     HttpError,
@@ -60,10 +60,10 @@ export class Pace {
      */
     #passed = 0;
     /**
-     * When, on that count, the next request's turn is if the bucket held one request. The bucket's
-     * level is how far this is ahead of what has passed: written as a time, it needs no refilling.
+     * The token bucket the turns are taken from, the backoff package's, judged on that count as an
+     * instant since 1970, so a clock set back holds no turn up.
      */
-    #due = 0;
+    #bucket: Bucket = Bucket.FULL;
     #sent = 0;
     #read = 0;
 
@@ -120,14 +120,14 @@ export class Pace {
             throw new HttpError('refused', request.url, spent.message);
         }
         this.#sent++;
-        const [wait, due] = this.#turn(this.#clock.now().getTime());
+        const [wait, turned] = this.#turn(this.#clock.now().getTime());
         if (wait > 0) {
             try {
                 await waited(this.#timer, wait, signal);
             } catch (error) {
                 this.#sent--;
-                if (this.#due === due) {
-                    this.#due = due - this.#rate.every;
+                if (this.#bucket === turned) {
+                    this.#bucket = turned.giveBack(this.#rate, 1);
                 }
                 throw error;
             }
@@ -139,18 +139,13 @@ export class Pace {
 
     /**
      * Gives a request sent at `now` its turn, and says how long it waits for it, in milliseconds, and
-     * when the next turn is once it has taken this one.
+     * the bucket once it has taken this one.
      */
-    #turn(now: number): readonly [wait: number, due: number] {
+    #turn(now: number): readonly [wait: number, bucket: Bucket] {
         this.#passed += this.#seen === undefined ? 0 : Math.max(now - this.#seen, 0);
         this.#seen = now;
-        // The turn it would have if the bucket held one request: the next free one, or now where the
-        // bucket filled up while nobody asked. A fuller bucket lets it go ahead of that by what it
-        // holds more.
-        const turn = Math.max(this.#due, this.#passed);
-        const { every, burst } = this.#rate;
-        this.#due = turn + every;
-        // A burst of none is taken as one, as the rate says.
-        return [Math.max(turn - every * (Math.max(burst, 1) - 1) - this.#passed, 0), this.#due];
+        const [wait, bucket] = this.#bucket.turn(this.#rate, this.#passed);
+        this.#bucket = bucket;
+        return [wait, bucket];
     }
 }

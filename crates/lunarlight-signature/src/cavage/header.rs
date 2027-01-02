@@ -9,17 +9,17 @@
 use lunarlight_encoding::{decode_base64, encode_base64};
 
 use super::{
-    AlgorithmName, Bounds, CREATED, Covered, DATE, Input, Presented, Refused, SIGNATURE, Stamp,
+    AlgorithmName, Bounds, CREATED, CheckError, Covered, DATE, Input, Presented, SIGNATURE, Stamp,
 };
 
 /// The space allowed around a parameter.
 const SPACE: [char; 2] = [' ', '\t'];
 
 /// The signature `value` writes, read within `bounds`.
-pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, Refused> {
-    let malformed = Refused::Malformed { field: SIGNATURE };
+pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, CheckError> {
+    let malformed = CheckError::Malformed { field: SIGNATURE };
     if value.len() > bounds.most {
-        return Err(Refused::TooLong { most: bounds.most });
+        return Err(CheckError::TooLong { most: bounds.most });
     }
     let parameters = parameters(value).ok_or(malformed.clone())?;
     let parameter = |name: &str| {
@@ -36,7 +36,7 @@ pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, Refused> {
         .filter(|signature| !signature.is_empty())
         .ok_or(malformed.clone())?;
     let algorithm = parameter("algorithm")
-        .map(|name| AlgorithmName::named(name).ok_or(Refused::Algorithm))
+        .map(|name| AlgorithmName::named(name).ok_or(CheckError::Algorithm))
         .transpose()?;
     let stamp = |name: &str| {
         parameter(name)
@@ -56,13 +56,13 @@ pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, Refused> {
             .filter(|name| !name.is_empty())
     };
     if names().count() > bounds.covered {
-        return Err(Refused::TooMany {
+        return Err(CheckError::TooMany {
             most: bounds.covered,
         });
     }
     let covered: Vec<String> = names().map(str::to_ascii_lowercase).collect();
     if covered.is_empty() {
-        return Err(Refused::Nothing);
+        return Err(CheckError::Nothing);
     }
     for name in &covered {
         Covered::read(name)?;
@@ -120,17 +120,17 @@ impl Input {
     ///
     /// The key's id cannot be written in a header, or the signature covers
     /// nothing or a name that is none the draft knows or no header's.
-    pub fn header(&self, signature: &[u8]) -> Result<String, Refused> {
+    pub fn header(&self, signature: &[u8]) -> Result<String, CheckError> {
         let writable = !self.key_id.is_empty()
             && self
                 .key_id
                 .bytes()
                 .all(|byte| (b' '..=b'~').contains(&byte) && byte != b'"');
         if !writable {
-            return Err(Refused::KeyId);
+            return Err(CheckError::KeyId);
         }
         if self.covered.is_empty() {
-            return Err(Refused::Nothing);
+            return Err(CheckError::Nothing);
         }
         for name in &self.covered {
             Covered::read(name)?;

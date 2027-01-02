@@ -6,15 +6,15 @@ from __future__ import annotations
 import contextlib
 import json
 from collections.abc import Callable, Sequence
-from itertools import starmap
-from typing import Any, Final, NamedTuple, TypeAlias, final
+from itertools import islice, starmap
+from typing import Any, Final, NamedTuple, TypeAlias, cast, final
 
 from lunarlight.secret import Bound, Secret
 from lunarlight_native import _native as native
 from lunarlight_native import shown
 
-from ._endpoint import SIGNALS, Signal
-from ._refused import ExportError, Unanswered, called
+from ._endpoint import Signal
+from ._refused import ExportError, Unanswered, refusing
 
 MOST_ANSWER: Final = 64 << 10
 """The most bytes of a collector's answer that are read."""
@@ -43,7 +43,7 @@ _Hosts: TypeAlias = tuple[list[str], bool] | None
 to them over plain ``http`` too, or nothing."""
 
 
-def _secret(value: str, name: str | None, bound: _Hosts) -> tuple[Secret, _Hosts]:
+def _secret(value: bytes, name: str | None, bound: _Hosts) -> tuple[Secret, _Hosts]:
     """The secret the engine handed back, and what it was bound to. Its plain
     text is a local of this frame alone, in which nothing fails."""
     return Secret(value, name), bound
@@ -84,11 +84,12 @@ class Export:
         def text(written: Any) -> Secret | str:
             if isinstance(written, str):
                 return written
-            place: int = written[0]["secret"]
+            [piece] = written
+            place: int = piece["secret"]
             return secrets[place]
 
         url = text(request["url"])
-        self.signal = next(signal for signal in SIGNALS if signal == held.signal())
+        self.signal = cast(Signal, held.signal())
         self.records = held.records()
         self.host = held.host()
         self.method = request["method"]
@@ -106,11 +107,16 @@ class Export:
 
 
 class Sent(NamedTuple):
-    """What a collector answered a request with."""
+    """What a collector answered a request with. It is shown by its status and
+    the length of its body: what a collector says, and its headers, may hold a
+    credential."""
 
     status: int
     headers: Sequence[tuple[str, str]] = ()
     body: bytes = b""
+
+    def __repr__(self) -> str:
+        return f"Sent({self.status}, {len(self.body)} bytes)"
 
 
 Send = Callable[[Export], Sent]
@@ -130,17 +136,15 @@ class Settles:
 
     def _settled(self, held: Any, records: int, answer: Sent | Unanswered) -> int:
         written, body = _answer(answer)
-        taken: int = called(lambda: held.settle(records, written, body))
+        with refusing:
+            taken: int = held.settle(records, written, body)
         return taken
 
     def _flushed(self, held: Any, rounds: int, take: Callable[[], Export | None], send: Send) -> int:
         """Sends what ``take`` takes through ``send``, at most ``rounds``
         times, and gives how many records the collector took."""
         sent = 0
-        for _ in range(rounds):
-            taken = take()
-            if taken is None:
-                break
+        for taken in islice(iter(take, None), rounds):
             try:
                 answer: Sent | Unanswered = send(taken)
             except Unanswered as unanswered:

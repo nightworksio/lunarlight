@@ -1,6 +1,6 @@
 // A session on a transport of lines, which has no headers and serves clients of both kinds.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import {

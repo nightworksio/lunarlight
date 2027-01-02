@@ -1,6 +1,8 @@
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashSet};
 
+use lunarlight_idna::host::{MOST_BYTES, MOST_LABEL_BYTES};
+
 use super::*;
 
 fn name(text: &str) -> HostName {
@@ -249,7 +251,7 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
         assert_eq!(
             lunarlight_said::Says::said(&error).json(),
             format!(
-                r#"{{"id":"http.host.at_byte","arguments":{{"fault":{{"id":"idna.host.{kind}","arguments":{{}}}},"at":7}}}}"#
+                r#"{{"id":"said.joined.at_byte","arguments":{{"what":{{"id":"idna.host.{kind}","arguments":{{}}}},"at":7}}}}"#
             )
         );
     }

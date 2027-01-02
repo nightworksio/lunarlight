@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["mail", "smtp", "mime", "rfc5322", "email"]
+categories = ["email", "encoding"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -16,21 +18,28 @@ problem = ["dep:lunarlight-problem"]
 # A message handed to Postmark, Resend, Mailgun, Microsoft Graph, Gmail or
 # Amazon SES through its HTTP API, in `vendors`. Off by default, so that the rest
 # names no provider unless its caller asks for these.
-vendors = ["dep:lunarlight-json"]
+vendors = ["dep:lunarlight-aws", "dep:lunarlight-json", "dep:lunarlight-vendors"]
 
 [dependencies]
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
+# The name of the error a refusal of Amazon SES's answers with, read as
+# every client of AWS's JSON protocols reads it.
+lunarlight-aws = { workspace = true, optional = true }
 # The caller's clock and timer, which `deliver` waits by.
 lunarlight-clock.workspace = true
 # The credentials of `AUTH` (RFC 4954) and an attachment's bytes
-# (RFC 2045 §6.8), written in base64.
+# (RFC 2045 §6.8), written in base64; and a `cid:` URL and a name in RFC
+# 2231's extended form, percent-encoded by the one encoder, each with the
+# characters it keeps.
 lunarlight-encoding.workspace = true
-# A `cid:` URL and a name in RFC 2231's extended form are percent-encoded
-# by http's one encoder, each with the characters it keeps; and a
-# provider's request in `vendors` is one of its requests, read back as one
+# A provider's request in `vendors` is one of its requests, read back as one
 # of its responses.
 lunarlight-http.workspace = true
+# The grammar of a local part, a dot-atom of `atext` and of the characters
+# beyond ASCII that hide nothing, which every component reads an address
+# by; and what hides or reorders text, which no attachment's name holds.
+lunarlight-ident.workspace = true
 # The grammar a domain, a server's host and the name a client greets with
 # are held to, which every component holds a host's name to.
 lunarlight-idna.workspace = true
@@ -47,6 +56,9 @@ lunarlight-secret.workspace = true
 # The connection `deliver` carries a dialogue over, and the rule that
 # writes no secret over it before it is secured.
 lunarlight-socket.workspace = true
+# What Gmail's words for a refusal mean, read as every client of Google's
+# reads them.
+lunarlight-vendors = { workspace = true, optional = true }
 # The bytes a credential is put together in before it is encoded, wiped
 # when they are dropped.
 zeroize.workspace = true
@@ -55,8 +67,13 @@ zeroize.workspace = true
 # The tables the twins read, written, and the scripted connections and
 # fake time a conversation is held over.
 lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
+# The rules a service's words are withheld by, which the tests ask too.
+lunarlight-withheld.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

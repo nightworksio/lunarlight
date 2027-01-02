@@ -36,7 +36,7 @@ crate::suite! {
 const RACERS: [&str; 4] = ["first", "second", "third", "fourth"];
 
 /// How many bytes the longest hash an [`Accounts`] is handed has.
-const LONGEST: usize = 256;
+const MOST_HASH_BYTES: usize = 256;
 
 /// How many addresses a case tries for one that no account has.
 const MOST_TRIES: u32 = 1_000;
@@ -143,7 +143,7 @@ async fn an_account_is_found_by_its_address_and_by_its_subject<A: Accounts>(
 async fn the_longest_hash_is_handed_back_as_it_was_kept<A: Accounts>(
     accounts: &A,
 ) -> Result<(), Failure> {
-    let (added, new) = ("$".repeat(LONGEST), "=".repeat(LONGEST));
+    let (added, new) = ("$".repeat(MOST_HASH_BYTES), "=".repeat(MOST_HASH_BYTES));
     let account = made(accounts, "longest", &added).await?;
     is_still(accounts, &account, "the hash it was made with is another").await?;
     ensure(

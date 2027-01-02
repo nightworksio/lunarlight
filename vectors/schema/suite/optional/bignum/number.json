@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/number",
+  "input": {
+    "description": "number",
+    "schema": "{\"type\": \"number\"}",
+    "tests": [
+      {
+        "description": "a bignum is a number",
+        "data": "98249283749234923498293171823948729348710298301928331"
+      },
+      {
+        "description": "a negative bignum is a number",
+        "data": "-98249283749234923498293171823948729348710298301928331"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

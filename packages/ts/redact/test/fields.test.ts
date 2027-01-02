@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { fieldsIn } from '../src/fields.ts';
 import { listed } from '../src/keys.ts';
+import { MOST_LOOK } from '../src/scan.ts';
 import { utf8 } from './texts.ts';
 
 const keys = listed({
@@ -13,11 +14,14 @@ const keys = listed({
         'authorization',
         'proxy_authorization',
         'dek',
+        'pwd',
     ],
 });
 
+const whole = { starts: true, ends: true };
+
 const found = (line: string) =>
-    fieldsIn(utf8(line), keys).found.map(({ value }) => line.slice(...value));
+    fieldsIn(utf8(line), keys, undefined, whole).found.map(({ value }) => line.slice(...value));
 
 test('a value is found however it is written', () => {
     for (const [line, ...values] of [
@@ -102,6 +106,40 @@ test('a value is found however it is written', () => {
         // An assignment.
         ['password = hunter2', ['hunter2']],
         ['token := abc', ['abc']],
+        // Joined, outside a query, where a quote and `;` are part of a setting.
+        [`password=p@ss;word"it's x`, [`p@ss;word"it's`]],
+        ['password=a;b;token=c', ['a;b', 'c']],
+        ['password=a; x', ['a']],
+        ['password=a;', ['a']],
+        ['{"m":"password=a;b","x":1}', ['a;b']],
+        ["echo 'api_key=a b' x", ['a b']],
+        // Under a key spelled as no word is, words up to the next setting.
+        ['api_key=correct horse battery', ['correct horse battery']],
+        ['api_key=a b token=c', ['a b', 'c']],
+        ['api_key=a b&token=c', ['a b', 'c']],
+        ['api_key=a b \t', ['a b']],
+        [String.raw`api_key=a\b c`, [String.raw`a\b c`]],
+        ['api_key=a b=', ['a b=']],
+        ['?x=1&api_key=a b', ['a']],
+        ['?api_key=a b', ['a']],
+        ['api_key=a =b', ['a =b']],
+        ['api_key=a b==', ['a b==']],
+        ['api_key=a b= c', ['a b= c']],
+        ['--api_key=a b', ['a']],
+        // Behind an `=` written escaped.
+        ['r=%2Fcb%3Ftoken%3Dabc%26x%3D1', ['abc']],
+        [String.raw`\u0026token\u003Dabc\u0026x`, ['abc']],
+        ['token%3da%3Db c', ['a%3Db']],
+        ['token%3Da%2', ['a%2']],
+        ['pwd%3Dabc', ['abc']],
+        // After a flag named for a key, the word, and a login of a command that has one.
+        ['tool --password abcdef', ['abcdef']],
+        ['Use --password abc --host x', ['abc']],
+        ['The --password a1b2c3 is set', ['a1b2c3']],
+        ['tool --token,abc', ['abc']],
+        ['tool --password = abc', ['abc']],
+        ['wget --user me:hunter2 x', ['me:hunter2']],
+        ['curl -u me:hunter2', ['me:hunter2']],
     ] as const) {
         expect(found(line), line).toEqual(values.flat());
     }
@@ -139,6 +177,19 @@ test('what is no value is left', () => {
         'Het dek: onderhoudswerkzaamheden',
         'x=1',
         '{"token":true,"password":false,"api_key":null}',
+        'token%3D',
+        'token%3D x',
+        'x%3Dabc',
+        'token%3',
+        String.raw`token\u003`,
+        'Use --password later',
+        'The --password option',
+        'tool --password or --token',
+        'tool --token id=a,b=c',
+        'wget -U agent:x y',
+        'rsync -u a:b c:d',
+        'wget -Uagent:x y',
+        'pwd%3D/srv/app',
     ]) {
         expect(found(line), line).toEqual([]);
     }
@@ -147,7 +198,9 @@ test('what is no value is left', () => {
 test('a number after a quoted key is written between its quote', () => {
     const pin = listed({ named: ['pin'] });
     const quotes = (line: string) =>
-        fieldsIn(utf8(line), pin).found.map(({ quote }) => (quote ? line.slice(...quote) : null));
+        fieldsIn(utf8(line), pin, undefined, whole).found.map(({ quote }) =>
+            quote ? line.slice(...quote) : null,
+        );
     for (const [line, quote] of [
         ['{"pin":1}', '"'],
         ['{"pin":["a]",{"b":1}],"x":1}', '"'],
@@ -174,4 +227,51 @@ test('a number after a quoted key is written between its quote', () => {
     ] as const) {
         expect(quotes(line), line).toEqual([quote]);
     }
+});
+
+test('the header of a block opens the value below its key', () => {
+    const opened = (line: string, ends = true) => {
+        const { openers } = fieldsIn(utf8(line), keys, undefined, { starts: true, ends });
+        return openers.find(({ header }) => header)?.indent;
+    };
+    const long = 'a'.repeat(MOST_LOOK * 2);
+    for (const header of [
+        ...['|', '>', '|-', '>+', '|2', '|2-', '>-9', '!!str |', '! |', '!a >-', '&a |'],
+        ...['&a !!str >-', '!!str &a\t|', '!<tag:yaml.org,2002:str> |', `!${long} &${long} |`],
+    ]) {
+        expect(opened(`token: ${header}`), header).toBe(0);
+        // One that a marker follows is none, but where a comment does first.
+        expect(opened(`token: ${header}`, false), header).toBeUndefined();
+        const commented = `  token: ${header}${' '.repeat(MOST_LOOK * 2)}# a |`;
+        expect(opened(commented), header).toBe(2);
+        expect(opened(commented, false), header).toBe(2);
+    }
+    for (const [line, indent] of [
+        ['token:|', 0],
+        ['token : |', 0],
+        ['"token": |', 0],
+        ["'token' : |", 0],
+        ['- token: |', 2],
+        ['- - "token": |', 4],
+        ['? token: |', 2],
+        [': token: |', 2],
+    ] as const) {
+        expect(opened(line), line).toBe(indent);
+    }
+    for (const line of [
+        ...['token: |x', 'token: |#note', 'token: | note', 'token: |123', 'token: a | b'],
+        ...['token: ||', 'token: !a', 'token: & |', 'token: !a!b&c|', 'token: !a !b |'],
+        ...['token: &a &b |', 'token = |', 'token=|', 'a token: |', '{token: |', '? token', ': |'],
+    ]) {
+        expect(opened(line), line).toBeUndefined();
+    }
+});
+
+test('a header is at the margin or none', () => {
+    const { found, openers } = fieldsIn(utf8('token: |'), keys, undefined, {
+        starts: false,
+        ends: true,
+    });
+    expect(found).toEqual([]);
+    expect(openers.map(({ indent }) => indent)).toEqual([undefined]);
 });

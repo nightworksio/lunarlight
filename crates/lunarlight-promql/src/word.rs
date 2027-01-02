@@ -1,6 +1,7 @@
 //! A number and a length of time, as a query and a request write them.
 
-use lunarlight_exposition::number::{self, double};
+use lunarlight_exposition::number;
+use lunarlight_number::double;
 
 /// The units a length of time is written in, the longest first, each with
 /// its milliseconds. A year is 365 days and a day 24 hours, always.
@@ -16,7 +17,7 @@ const UNITS: [(&str, i64); 7] = [
 
 /// The longest length of time, in milliseconds: some 292 years, which is
 /// what Prometheus counts in nanoseconds.
-const LONGEST: i64 = 9_223_372_036_854;
+const MOST_MILLISECONDS: i64 = 9_223_372_036_854;
 
 /// The length of time `text` is, in milliseconds, such as `5m` or `1h30m`:
 /// whole numbers, each with its unit, the longest unit first and each once.
@@ -51,13 +52,13 @@ pub fn duration(text: &str) -> Option<i64> {
         total = total.checked_add(count.checked_mul(*size)?)?;
         rest = left;
     }
-    (total <= LONGEST).then_some(total)
+    (total <= MOST_MILLISECONDS).then_some(total)
 }
 
 /// Whether `seconds` is a number, and no longer than some 292 years either
 /// way.
 pub(crate) fn within_longest(seconds: f64) -> bool {
-    seconds.abs() <= double(LONGEST) / 1000.0
+    seconds.abs() <= double(MOST_MILLISECONDS) / 1000.0
 }
 
 /// The number `text` is in a query, as Go reads one written in digits: `1`,
@@ -135,7 +136,7 @@ mod tests {
         ] {
             assert_eq!(duration(text), None, "{text}");
         }
-        assert_eq!(duration("9223372036854ms"), Some(LONGEST));
+        assert_eq!(duration("9223372036854ms"), Some(MOST_MILLISECONDS));
     }
 
     #[test]

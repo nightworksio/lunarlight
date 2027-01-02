@@ -1,11 +1,13 @@
 package trace
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"io"
 	"time"
 
+	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
 	"github.com/nightworksio/lunarlight-go/redact"
 )
@@ -70,8 +72,9 @@ type Scope struct {
 // left out its default: the Resource's attributes beside the service's
 // name, the Limits, the Scope, whether a tracer begins a trace of its own
 // for every request, Restarting, which is a tracer's alone, the Clock the
-// time is read from, the host's where it is nil, and the source of Random
-// bytes a span's ids are drawn from, the host's where it is nil.
+// time is read from, to the millisecond, cut down, the host's where it is nil,
+// and the source of Random bytes a span's ids are drawn from, the host's where
+// it is nil.
 type Options struct {
 	Resource   []Attribute
 	Limits     Limits
@@ -108,12 +111,6 @@ func (o Options) clock() func() time.Time {
 	return o.Clock
 }
 
-// millis is moment as the engine is told the time: the milliseconds since
-// the Unix epoch, to the microsecond.
-func millis(moment time.Time) float64 {
-	return float64(moment.UnixMicro()) / 1000
-}
-
 // Counts is what came of what was kept so far: ended and kept, dropped as
 // the queue was full, not begun as there were no random bytes, taken by
 // the collector, rejected by it, and failed.
@@ -128,48 +125,35 @@ type Counts struct {
 
 // counted is what the engine's function named answers of what handle
 // counted.
-func counted(function string, handle *native.Handle) (Counts, error) {
-	return native.Run(component, func(f *native.Frame) (Counts, error) {
-		var counts Counts
-		if _, err := f.Call(function, f.Handle(handle), f.OutBuffer()); err != nil {
-			return counts, err
-		}
-		return counts, f.TakeJSON(&counts)
+func counted(ctx context.Context, function string, handle *native.Handle) (Counts, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (Counts, error) {
+		return native.JSONOf[Counts](f, function, f.Handle(handle))
 	})
 }
 
 // pending is how many records handle holds, as the engine's function
 // named answers.
-func pending(function string, handle *native.Handle) (int, error) {
-	return native.Run(component, func(f *native.Frame) (int, error) {
-		if _, err := f.Call(function, f.Handle(handle), f.OutSize()); err != nil {
-			return 0, err
-		}
-		held, err := f.ReadSize()
+func pending(ctx context.Context, function string, handle *native.Handle) (int, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (int, error) {
+		held, err := f.SizeOf(function, f.Handle(handle))
 		return int(held), err
 	})
 }
 
 // due is whether what handle holds is due to be sent at now, as the
 // engine's function named answers.
-func due(function string, handle *native.Handle, now time.Time) (bool, error) {
-	return native.Run(component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call(function, f.Handle(handle), f.F64(millis(now)), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+func due(ctx context.Context, function string, handle *native.Handle, now time.Time) (bool, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
+		return f.BoolOf(function, f.Handle(handle), f.Instant(native.InstantAt(now)))
 	})
 }
 
 // taken is the export the engine's function named takes of handle, lent
 // args before where it is written: nil where there is nothing to send.
-func taken(function string, handle *native.Handle, args func(f *native.Frame) []native.Arg) (*Export, error) {
-	handed, err := native.Run(component, func(f *native.Frame) (*handedOver, error) {
+func taken(ctx context.Context, function string, handle *native.Handle, args func(f *native.Frame) []native.Arg) (*Export, error) {
+	handed, err := native.Run(ctx, component, func(f *native.Frame) (*handedOver, error) {
 		lent := append([]native.Arg{f.Handle(handle)}, args(f)...)
-		if _, err := f.Call(function, append(lent, f.OutHandle())...); err != nil {
-			return nil, err
-		}
-		held, err := f.TakeHandle("lunarlight_trace_export_free")
+		held, err := f.Made(function, "lunarlight_trace_export_free", lent...)
 		if err != nil || held == nil {
 			return nil, err
 		}
@@ -181,7 +165,7 @@ func taken(function string, handle *native.Handle, args func(f *native.Frame) []
 	if handed == nil {
 		return nil, nil
 	}
-	return handed.made()
+	return handed.made(ctx)
 }
 
 // nothing lends no arguments.
@@ -244,14 +228,11 @@ type Tracer struct {
 // NewTracer is the tracer of service, sending its spans to endpoint, each
 // text through redactor. It refuses, with an error of kind request, a
 // closed endpoint or redactor, or limits the engine cannot keep.
-func NewTracer(service string, endpoint *Endpoint, redactor *redact.Redactor, options Options) (*Tracer, error) {
+func NewTracer(ctx context.Context, service string, endpoint *Endpoint, redactor *redact.Redactor, options Options) (*Tracer, error) {
 	described := options.described(service)
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
 		lent := f.Handle(native.Redactor(redactor))
-		if _, err := f.Call("lunarlight_trace_tracer_new", f.JSON(described), f.Handle(endpoint.held()), lent, f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_tracer_free")
+		return f.Made("lunarlight_trace_tracer_new", "lunarlight_trace_tracer_free", f.JSON(described), f.Handle(endpoint.held()), lent)
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -271,7 +252,7 @@ func (t *Tracer) Close() { t.handle.Close() }
 // drawn from 24 bytes read whole from the tracer's random source, however
 // many reads that takes. It is nil where the source fails before it gives
 // them, which is counted.
-func (t *Tracer) Begin(name string, kind Kind, parent *SpanContext) (*Span, error) {
+func (t *Tracer) Begin(ctx context.Context, name string, kind Kind, parent *SpanContext) (*Span, error) {
 	begun := map[string]any{"name": name, "kind": string(kind), "parent": nil}
 	if parent != nil {
 		begun["parent"] = parent.handed()
@@ -280,12 +261,9 @@ func (t *Tracer) Begin(name string, kind Kind, parent *SpanContext) (*Span, erro
 	if _, err := io.ReadFull(t.random, drawn); err != nil {
 		drawn = nil
 	}
-	now := millis(t.clock())
-	handle, err := native.Run(component, func(f *native.Frame) (*native.Handle, error) {
-		if _, err := f.Call("lunarlight_trace_tracer_begin", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.F64(now), f.OutHandle()); err != nil {
-			return nil, err
-		}
-		return f.TakeHandle("lunarlight_trace_span_free")
+	began := t.clock()
+	handle, err := native.Run(ctx, component, func(f *native.Frame) (*native.Handle, error) {
+		return f.Made("lunarlight_trace_tracer_begin", "lunarlight_trace_span_free", f.Handle(t.handle), f.JSON(begun), f.Bytes(drawn), f.Instant(native.InstantAt(began)))
 	})
 	if err != nil {
 		return nil, raised(err)
@@ -293,68 +271,64 @@ func (t *Tracer) Begin(name string, kind Kind, parent *SpanContext) (*Span, erro
 	if handle == nil {
 		return nil, nil
 	}
-	return &Span{handle: handle, clock: t.clock}, nil
+	return &Span{handle: handle, clock: t.clock, began: began}, nil
 }
 
 // CarriedOn is the context of the trace a request carries on, its headers
 // in the order they came: nil where it carries none, or the tracer begins
 // a trace of its own for every request.
-func (t *Tracer) CarriedOn(headers []Header) (*SpanContext, error) {
-	written := writtenHeaders(headers)
-	read, err := native.Run(component, func(f *native.Frame) (*shown, error) {
-		var read *shown
-		if _, err := f.Call("lunarlight_trace_tracer_carried_on", f.Handle(t.handle), f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return read, f.TakeJSON(&read)
+func (t *Tracer) CarriedOn(ctx context.Context, headers []lunarlight.Header) (*SpanContext, error) {
+	written := native.Pairs(headers)
+	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
+		return native.JSONOf[*shown](f, "lunarlight_trace_tracer_carried_on", f.Handle(t.handle), f.JSON(written))
 	})
 	if err != nil || read == nil {
 		return nil, raised(err)
 	}
-	context := read.context()
-	return &context, nil
+	carried := read.context()
+	return &carried, nil
 }
 
 // Counts is what came of every span so far.
-func (t *Tracer) Counts() (Counts, error) {
-	return counted("lunarlight_trace_tracer_counts", t.handle)
+func (t *Tracer) Counts(ctx context.Context) (Counts, error) {
+	return counted(ctx, "lunarlight_trace_tracer_counts", t.handle)
 }
 
 // Pending is how many spans have ended and are held, not sent yet.
-func (t *Tracer) Pending() (int, error) {
-	return pending("lunarlight_trace_tracer_pending", t.handle)
+func (t *Tracer) Pending(ctx context.Context) (int, error) {
+	return pending(ctx, "lunarlight_trace_tracer_pending", t.handle)
 }
 
 // Due is whether what is held is due to be sent: a whole batch, half
 // of the bytes that may be held, or a span that has waited as long as the
 // limits let it.
-func (t *Tracer) Due() (bool, error) {
-	return due("lunarlight_trace_tracer_due", t.handle, t.clock())
+func (t *Tracer) Due(ctx context.Context) (bool, error) {
+	return due(ctx, "lunarlight_trace_tracer_due", t.handle, t.clock())
 }
 
 // Take is the oldest spans held, a batch of them, written as the request
 // that sends them: nil where none is held.
-func (t *Tracer) Take() (*Export, error) {
-	return taken("lunarlight_trace_tracer_take", t.handle, nothing)
+func (t *Tracer) Take(ctx context.Context) (*Export, error) {
+	return taken(ctx, "lunarlight_trace_tracer_take", t.handle, nothing)
 }
 
 // Settle counts what the collector answered of export, as a [Send]
 // answers it, and gives how many spans it took. It refuses with an
 // [*ExportError] what the collector did not take.
-func (t *Tracer) Settle(export *Export, sent Sent, err error) (int, error) {
-	return settle("lunarlight_trace_tracer_settle", t.handle, export, sent, err)
+func (t *Tracer) Settle(ctx context.Context, export *Export, sent Sent, err error) (int, error) {
+	return settle(ctx, "lunarlight_trace_tracer_settle", t.handle, export, sent, err)
 }
 
-// Flush sends what is held through send, a batch at a time, until what was
-// held as it was called is sent, and gives how many spans the collector
+// Flush sends what is held through send in ctx, a batch at a time, until
+// what was held as it was called is sent, and gives how many spans the collector
 // took. It stops at the first batch that failed, and leaves what is held
 // after it for the next call.
-func (t *Tracer) Flush(send Send) (int, error) {
-	held, err := t.Pending()
+func (t *Tracer) Flush(ctx context.Context, send Send) (int, error) {
+	held, err := t.Pending(ctx)
 	if err != nil {
 		return 0, err
 	}
-	return flush((held+t.batch-1)/t.batch, t.Take, t.Settle, send)
+	return flush(ctx, (held+t.batch-1)/t.batch, t.Take, t.Settle, send)
 }
 
 // String names the tracer, which shows nothing it was told.
@@ -365,6 +339,7 @@ func (t *Tracer) String() string { return "Tracer" }
 type Span struct {
 	handle *native.Handle
 	clock  func() time.Time
+	began  time.Time
 }
 
 // Close frees the span now, rather than when it is no longer reached.
@@ -372,13 +347,9 @@ type Span struct {
 func (s *Span) Close() { s.handle.Close() }
 
 // Context is where it stands in its trace.
-func (s *Span) Context() (SpanContext, error) {
-	read, err := native.Run(component, func(f *native.Frame) (shown, error) {
-		var read shown
-		if _, err := f.Call("lunarlight_trace_span_context", f.Handle(s.handle), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		return read, f.TakeJSON(&read)
+func (s *Span) Context(ctx context.Context) (SpanContext, error) {
+	read, err := native.Run(ctx, component, func(f *native.Frame) (shown, error) {
+		return native.JSONOf[shown](f, "lunarlight_trace_span_context", f.Handle(s.handle))
 	})
 	if err != nil {
 		return SpanContext{}, raised(err)
@@ -388,42 +359,43 @@ func (s *Span) Context() (SpanContext, error) {
 
 // Recording is whether what it is told is kept: it has not ended, and its
 // trace is sampled.
-func (s *Span) Recording() (bool, error) {
-	return native.Run(component, func(f *native.Frame) (bool, error) {
-		if _, err := f.Call("lunarlight_trace_span_recording", f.Handle(s.handle), f.OutBool()); err != nil {
-			return false, err
-		}
-		return f.ReadBool()
+func (s *Span) Recording(ctx context.Context) (bool, error) {
+	return native.Run(ctx, component, func(f *native.Frame) (bool, error) {
+		return f.BoolOf("lunarlight_trace_span_recording", f.Handle(s.handle))
 	})
 }
 
 // Rename names it name, in place of the name it was begun with.
-func (s *Span) Rename(name string) error {
-	return s.told("lunarlight_trace_span_name", func(f *native.Frame) native.Arg { return f.Text(name) })
+func (s *Span) Rename(ctx context.Context, name string) error {
+	return s.told(ctx, "lunarlight_trace_span_name", func(f *native.Frame) native.Arg { return f.Text(name) })
 }
 
 // Set says each of attributes of it, through the redactor.
-func (s *Span) Set(attributes ...Attribute) error {
+func (s *Span) Set(ctx context.Context, attributes ...Attribute) error {
 	written := writtenAttributes(attributes)
-	return s.told("lunarlight_trace_span_set", func(f *native.Frame) native.Arg { return f.JSON(written) })
+	return s.told(ctx, "lunarlight_trace_span_set", func(f *native.Frame) native.Arg { return f.JSON(written) })
 }
 
 // SetStatus says how it went.
-func (s *Span) SetStatus(status Status) error {
+func (s *Span) SetStatus(ctx context.Context, status Status) error {
 	written := status.written()
-	return s.told("lunarlight_trace_span_status", func(f *native.Frame) native.Arg { return f.JSON(written) })
+	return s.told(ctx, "lunarlight_trace_span_status", func(f *native.Frame) native.Arg { return f.JSON(written) })
 }
 
 // End ends it now, keeping it to be sent where its trace is sampled. It is
 // ended once: what it is told after is not kept.
-func (s *Span) End() error {
-	now := millis(s.clock())
-	return s.told("lunarlight_trace_span_end", func(f *native.Frame) native.Arg { return f.F64(now) })
+//
+// It begins at the millisecond the clock told, cut down, and ends as many
+// nanoseconds later as the clock counted since, so a span shorter than a
+// millisecond keeps its length. A clock that went back counted none.
+func (s *Span) End(ctx context.Context) error {
+	lasted := max(s.clock().Sub(s.began), 0)
+	return s.told(ctx, "lunarlight_trace_span_end_ns", func(f *native.Frame) native.Arg { return f.U64(uint64(lasted)) })
 }
 
 // told tells the span, by the engine's function named, what lent lends.
-func (s *Span) told(function string, lent func(f *native.Frame) native.Arg) error {
-	_, err := native.Run(component, func(f *native.Frame) (struct{}, error) {
+func (s *Span) told(ctx context.Context, function string, lent func(f *native.Frame) native.Arg) error {
+	_, err := native.Run(ctx, component, func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call(function, f.Handle(s.handle), lent(f))
 		return struct{}{}, err
 	})

@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-with-ref",
+  "input": {
+    "description": "unevaluatedProperties with $ref",
+    "schema": "{\"type\": \"object\", \"$ref\": \"#/$defs/bar\", \"properties\": {\"foo\": {\"type\": \"string\"}}, \"unevaluatedProperties\": false, \"$defs\": {\"bar\": {\"properties\": {\"bar\": {\"type\": \"string\"}}}}}",
+    "tests": [
+      {
+        "description": "with no unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\"}"
+      },
+      {
+        "description": "with unevaluated properties",
+        "data": "{\"foo\": \"foo\", \"bar\": \"bar\", \"baz\": \"baz\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

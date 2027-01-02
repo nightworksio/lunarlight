@@ -130,7 +130,10 @@ async function read(input: Fields): Promise<unknown> {
 }
 
 function hash(input: Fields): unknown {
-    const { token, written: kept } = fields(input, ['token', 'written']);
+    const { token, written: kept, hex } = fields(input, ['token', 'written', 'hex']);
+    if (hex !== undefined) {
+        return Hash.readHex(text(hex)).holds(text(token));
+    }
     if (kept === undefined) {
         const hashed = Hash.of(text(token));
         if (!Hash.read(hashed.toString()).equals(hashed)) {

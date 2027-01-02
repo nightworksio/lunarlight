@@ -18,13 +18,13 @@ use crate::text::stated;
 /// Dutch banks carry the whole SEPA end-to-end reference here, which runs
 /// to thirty-four, and a reader that stopped at sixteen refused their
 /// files.
-const CUSTOMER_REFERENCE: usize = 34;
+const MOST_CUSTOMER_REFERENCE: usize = 34;
 
 /// The most characters of the bank's reference.
-const BANK_REFERENCE: usize = 16;
+const MOST_BANK_REFERENCE: usize = 16;
 
 /// The most characters of the supplementary details on the second line.
-const SUPPLEMENTARY: usize = 34;
+const MOST_SUPPLEMENTARY: usize = 34;
 
 /// What a statement line states.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,14 +150,16 @@ pub(crate) fn parse(content: &str, currency: Currency, around: i16) -> Result<Li
         return Err(Refusal::Shape);
     }
     let kind = kind(&mut rest);
-    let customer = rest.up_to(CUSTOMER_REFERENCE, |found| found != '/' && found != '\n');
+    let customer = rest.up_to(MOST_CUSTOMER_REFERENCE, |found| {
+        found != '/' && found != '\n'
+    });
     let bank = if rest.skip("//") {
-        rest.up_to(BANK_REFERENCE, |found| found != '\n')
+        rest.up_to(MOST_BANK_REFERENCE, |found| found != '\n')
     } else {
         ""
     };
     let supplementary = if rest.skip("\n") {
-        rest.up_to(SUPPLEMENTARY, |found| found != '\n')
+        rest.up_to(MOST_SUPPLEMENTARY, |found| found != '\n')
     } else {
         ""
     };

@@ -31,12 +31,10 @@ fn calendar(events: &[&[&str]]) -> Calendar {
 
 /// The busy times of `calendar` on the 24th of December 2026, in UTC.
 fn on_the_24th(calendar: &Calendar) -> Busy {
-    calendar
-        .busy(
-            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
-            |name| TimeZone::get(name).ok(),
-        )
-        .unwrap()
+    calendar.busy(
+        &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
+        |name| TimeZone::get(name).ok(),
+    )
 }
 
 #[test]
@@ -126,7 +124,7 @@ fn an_event_takes_its_time_unless_it_is_transparent_or_cancelled() {
     ]);
     let busy = on_the_24th(&calendar);
     assert_eq!(
-        busy.periods(),
+        busy.periods().unwrap(),
         [
             period(
                 BusyType::Busy,
@@ -151,7 +149,7 @@ fn a_time_is_cut_to_the_window_and_one_that_takes_none_is_left_out() {
         &["DTSTART:20261224T120000Z"],
     ]);
     assert_eq!(
-        on_the_24th(&calendar).periods(),
+        on_the_24th(&calendar).periods().unwrap(),
         [
             period(
                 BusyType::Busy,
@@ -174,32 +172,58 @@ fn an_expansion_cut_short_says_so() {
         "DURATION:PT1M",
         "RRULE:FREQ=MINUTELY",
     ]]);
-    let busy = calendar
-        .busy(
-            &Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z")),
-            |_| None,
-        )
-        .unwrap();
+    let busy = calendar.busy(
+        &Window::new(at("2026-01-01T00:00:00Z"), at("2027-01-01T00:00:00Z")),
+        |_| None,
+    );
     assert!(busy.cut_short());
     assert_eq!(
-        busy.periods(),
+        busy.at_least(),
         [period(
             BusyType::Busy,
             "2026-01-01T00:00:00Z",
             "2026-01-07T22:40:00Z"
         )]
     );
-    assert_eq!(Busy::default().periods(), []);
+    // What is missing is not called free.
+    let error = busy.periods().unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("cut_short", None));
+    assert_eq!(
+        error.to_string(),
+        "the calendar has more times than are worked out"
+    );
+    assert_eq!(Busy::default().periods().unwrap(), []);
 }
 
 #[test]
-fn a_zone_neither_knows_is_refused() {
+fn a_time_nobody_knows_is_never_called_free() {
     let calendar = calendar(&[&["DTSTART;TZID=Nowhere:20261224T090000"]]);
     let error = calendar
         .busy(
             &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
             |_| None,
         )
+        .periods()
         .unwrap_err();
     assert_eq!((error.kind(), error.line()), ("zone", Some(6)));
+    let some = calendar_of_two();
+    let busy = on_the_24th(&some);
+    let nine = period(
+        BusyType::Busy,
+        "2026-12-24T09:00:00Z",
+        "2026-12-24T10:00:00Z",
+    );
+    assert_eq!(busy.at_least(), [nine]);
+    assert!(!busy.cut_short());
+    let unread: Vec<_> = busy.unread().iter().map(Error::kind).collect();
+    assert_eq!(unread, ["value"]);
+    assert_eq!(busy.periods().unwrap_err(), busy.unread()[0]);
+}
+
+/// An hour on the 24th, and an event whose start is no time.
+fn calendar_of_two() -> Calendar {
+    calendar(&[
+        &["DTSTART:20261224T090000Z", "DTEND:20261224T100000Z"],
+        &["DTSTART:tomorrow"],
+    ])
 }

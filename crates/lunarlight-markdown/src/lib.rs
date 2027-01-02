@@ -22,9 +22,9 @@
 //!   caller's [`chat::Profile`] describes it, and cuts it into messages
 //!   that each fit the target. A profile may cut a piece no message holds
 //!   as a last resort, and the `_or_literal` forms never fail: Markdown
-//!   they refuse is written as its text, saying why. With the `testing`
-//!   feature, which is off by default, `chat::inert` judges whether a
-//!   message is inert, for a caller's tests and fuzz targets.
+//!   they refuse is written as its text, saying why.
+//!   `lunarlight-testkit`'s `markdown` feature judges whether a message is
+//!   inert, for a caller's tests and fuzz targets.
 //! - With the `html` feature, which is off by default, `html` reads HTML
 //!   from anyone into Markdown or plain text, `html::text_flattened` reads
 //!   all of a page into plain text however long and deep it is, what nests
@@ -49,11 +49,18 @@
 //! the one parser in Rust that reads `CommonMark`, GFM and MDX with the
 //! bytes of every node and builds for wasm.
 //!
-//! It stops the process on some documents rather than refuse them, and on
-//! wasm that cannot be caught: [`parse`] refuses each such document before
-//! the parser sees it, and a fuzz target holds it to that. Its time grows
-//! faster than the text for some shapes, so [`Limits`] bound the size and
-//! the depth of what is read.
+//! It stops the process on some documents rather than refuse them, and on wasm
+//! that cannot be caught: [`parse`] refuses each such document before the
+//! parser sees it, and a fuzz target holds it to that.
+//!
+//! Behind the guards, where a panic unwinds, as on a native target by default,
+//! a panic on a shape no guard knows is caught and the text refused as
+//! `syntax`; on wasm and with `panic = "abort"` the guards stand alone. The
+//! panic hook still runs, and the default one prints the parser's message,
+//! which may quote the text.
+//!
+//! Its time grows faster than the text for some shapes, so [`Limits`] bound the
+//! size and the depth of what is read.
 //!
 //! An [`Error`] says what is wrong and where, and never quotes the
 //! document. With the `problem` feature, which is off by default, it
@@ -108,6 +115,8 @@ mod options;
 mod parse;
 #[cfg(feature = "problem")]
 mod problem;
+#[cfg(feature = "parse")]
+mod titles;
 #[cfg(feature = "parse")]
 mod tree;
 

@@ -1,0 +1,22 @@
+{
+  "component": "codegen",
+  "case": "objects/a-name-rust-does-not-keep",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Pick\": {\"oneOf\": [{\"$ref\": \"#/$defs/List\"}, {\"$ref\": \"#/$defs/Note\"}]}, \"List\": {\"type\": \"object\", \"properties\": {\"items\": {\"type\": \"array\"}}}, \"Note\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}}}"
+      ]
+    ],
+    "name": "Pick"
+  },
+  "expect": {
+    "ok": {
+      "objects": [
+        "List",
+        "Note"
+      ]
+    }
+  }
+}

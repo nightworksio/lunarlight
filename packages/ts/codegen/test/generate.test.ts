@@ -1,9 +1,15 @@
 import { spawnSync } from 'node:child_process';
 
-import { type Model, Schema, type Type } from '@nightworksio/lunarlight-schema';
+import {
+    Limits as SchemaLimits,
+    type Model,
+    Schema,
+    type Type,
+} from '@nightworksio/lunarlight-schema';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
 import {
@@ -20,11 +26,15 @@ import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
     Collided,
     type File,
+    GENERATED,
     Generator,
     type Language,
     LANGUAGES,
+    names,
     type Options,
+    type Shown,
     Unread,
+    Unwritten,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
@@ -98,10 +108,12 @@ function refusal(command: string, args: readonly string[], text: string): string
 }
 
 /**
- * Each language's own grammar, as its compiler or interpreter reads a file. Rust's is syn's, in the
- * crate's tests, which read the same vectors.
+ * The own grammar of each language types are written in, as its compiler or interpreter reads a file.
+ * Rust's is syn's, in the crate's tests, which read the same vectors.
  */
-const GRAMMARS: Readonly<Record<Exclude<Language, 'rust'>, (file: File) => string | undefined>> = {
+const GRAMMARS: Readonly<
+    Record<Exclude<(typeof GENERATED)[number], 'rust'>, (file: File) => string | undefined>
+> = {
     typescript: (file) => {
         const { diagnostics = [] } = ts.transpileModule(file.text, {
             fileName: file.path,
@@ -139,7 +151,7 @@ function written(input: Fields): File[] {
     try {
         return (answer({ ...input, collisions: false }) as { files: File[] }).files;
     } catch (error) {
-        expect(error).toBeInstanceOf(Collided);
+        expect((error as Collided | Shown).kind).toMatch(/^(?:collided|shown)$/u);
         return [];
     }
 }
@@ -215,7 +227,26 @@ export const compared = (one: Colour): boolean => one === 'blue';
     expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
 });
 
-test.each(['rust', 'typescript', 'python'] as const)('%s has no shapes of its own', (language) => {
+test.each(['secret', 'secret-open', 'secret-tag', 'defaults'])('the compiler takes %s', (name) => {
+    const [vector] = cases().filter(({ path }) =>
+        path.endsWith(`generate/typescript/${name}.json`),
+    );
+    const types = written(vector?.input ?? {}).map(({ path, text }) => [path, text] as const);
+    const use =
+        name === 'secret'
+            ? `
+import { _Secret, type Account } from './index.js';
+export const account: Account = { name: 'a', 'api-key': new _Secret('b'), list: [new _Secret('c')] };
+export const said: string = account['api-key'].expose();
+// @ts-expect-error a secret is no string until it is asked for
+export const plain: string = account['api-key'];
+`
+            : 'export {};';
+    expect(types.length).toBeGreaterThan(1);
+    expect(diagnosed({ ...Object.fromEntries(types), 'use.ts': use })).toEqual([]);
+});
+
+test.each(['rust', 'typescript'] as const)('%s has no shapes of its own', (language) => {
     // A name phpstan keeps for itself is kept clear of it only in a shape.
     const kept = JSON.stringify({ $defs: { Number: { type: 'string' } } });
     for (const schema of [EVERY, kept]) {
@@ -248,9 +279,57 @@ describe.each(['typescript', 'php', 'python'] as const)('every file %s writes', 
     });
 });
 
-test.each(LANGUAGES)('the files %s writes are in the order of their paths', (language) => {
+test.each(GENERATED)('the files %s writes are in the order of their paths', (language) => {
     const paths = files(language, EVERY).map((file) => file.path);
     expect(paths).toEqual([...paths].sort((one, other) => (one < other ? -1 : 1)));
+});
+
+test('a language no types are written in is refused, whatever the schema holds', () => {
+    const alike = '{"$defs": {"a-b": {}, "a_b": {}}}';
+    const unwritten = LANGUAGES.filter((one) => !(GENERATED as readonly Language[]).includes(one));
+    expect(unwritten).toEqual(['go', 'java', 'swift']);
+    for (const language of unwritten) {
+        const generator = new Generator(language);
+        expect(() => generator.files(model(alike))).toThrow(new Unwritten(language));
+        expect(() => generator.kept(model(alike), () => undefined)).toThrow(Unwritten);
+        const refused = new Unwritten(language);
+        expect(refused).toMatchObject({ name: 'Unwritten', kind: 'unwritten', language });
+        expect(refused.message).toBe(`no types are written in ${language}`);
+    }
+});
+
+test('a type and a field have a name in every language', () => {
+    const named = model(
+        '{"$defs": {"pet owner": {"type": "object"}, "string": {"type": "object"}}}',
+    );
+    const cased: Readonly<Record<string, readonly string[]>> = {
+        go: ['String', 'UserId', 'UserId2'],
+        java: ['String', 'userId', 'userId2'],
+        swift: ['String', 'userId', 'userId2'],
+        php: ['String_', 'userId', 'userId2'],
+        python: ['String', 'user_id', 'user_id_2'],
+    };
+    for (const language of ['go', 'java', 'swift', 'php', 'python'] as const) {
+        const fields = Members.fields(language);
+        expect([...names(named, language).values()][1], language).toBe(cased[language]?.[0]);
+        expect([fields.take('user-id').name, fields.take('user id').name], language).toEqual(
+            cased[language]?.slice(1),
+        );
+    }
+});
+
+test('a type has a file in every language, named as its files are', () => {
+    const named = model('{"$defs": {"pet owner": {"type": "object"}}}');
+    const stem = (language: Language) => Plan.of(named, language, undefined).items[0]?.stem;
+    expect(Object.fromEntries(LANGUAGES.map((language) => [language, stem(language)]))).toEqual({
+        rust: 'pet_owner',
+        typescript: 'pet-owner',
+        python: 'pet_owner',
+        go: 'pet_owner',
+        php: 'PetOwner',
+        java: 'PetOwner',
+        swift: 'PetOwner',
+    });
 });
 
 test('two names written alike are refused, each two with the type they are in', () => {
@@ -779,7 +858,7 @@ test('names that differ in case alone are two names where the language reads two
     expect(find(php, 'Mode.php')).toContain(
         "    case UserId = 'userId';\n    case Userid = 'userid';\n",
     );
-    for (const language of LANGUAGES) {
+    for (const language of GENERATED) {
         expect(() => new Generator(language).files(model(cased)), language).not.toThrow();
     }
 });
@@ -819,4 +898,12 @@ test('a field of PHP is named as the parameter that is promoted to it', () => {
     const root = find(files('php', schema), 'Root.php');
     expect(root).toContain('public string $this_,');
     expect(root).toContain('public string $class,');
+});
+
+test('a name of millions of characters is read without running out of stack', () => {
+    const name = '\u4e00'.repeat(quick(5_000_000, 100_000));
+    const text = JSON.stringify({ $defs: { [`${name}a`]: {} } });
+    const limits = new SchemaLimits().bytes(100_000_000);
+    const read = Schema.readAll('', [['', text]], limits).model();
+    expect([...names(read, 'php').values()]).toEqual(['A']);
 });

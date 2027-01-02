@@ -1,0 +1,15 @@
+{
+  "component": "ical",
+  "case": "read/limits/refused/a-control-in-the-value-past-the-most",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nATTENDEE;MEMBER=a,\u0007b\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "limits": {
+      "params": 1
+    }
+  },
+  "expect": {
+    "error": "syntax",
+    "at": 73,
+    "line": 5
+  }
+}

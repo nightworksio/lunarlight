@@ -10,11 +10,10 @@ import {
     lower,
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
-} from '@nightworksio/lunarlight-bytes';
-import type { Said, Says } from '@nightworksio/lunarlight-said';
+} from '@nightworksio/lunarlight-shared';
+import { type Said, type Says, joined } from '@nightworksio/lunarlight-said';
 import { hostNameMessage } from '@nightworksio/lunarlight-secret';
 
-import * as messages from './messages.ts';
 import { customary, specialUse } from './special.ts';
 
 /** The most bytes of a name, its root's dot left out (RFC 1035, section 2.3.4). */
@@ -37,7 +36,7 @@ export class HostNameError extends Error implements Says {
 
     /** @internal */
     constructor(kind: HostNameFault, at: number) {
-        const message = messages.hostAtByte(hostNameMessage(kind), at);
+        const message = joined.atByte(hostNameMessage(kind), at);
         super(message.english);
         this.said = message.said;
         this.kind = kind;

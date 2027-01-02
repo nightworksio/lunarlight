@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/teams-webhook",
+  "input": {
+    "text": "POST https://contoso.webhook.off<>ice.com/webhookb2/8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b@8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b/IncomingWebhook/0123456789abcdef<>0123456789abcdef/8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b 400"
+  },
+  "expect": {
+    "ok": {
+      "text": "POST https://contoso.webhook.office.com/webhookb2/8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b@8c1f3a2e-4b5d-4e6f-9a0b-1c2d3e4f5a6b/IncomingWebhook/[REDACTED] 400",
+      "report": {
+        "shape:teams_webhook": 1
+      }
+    }
+  }
+}

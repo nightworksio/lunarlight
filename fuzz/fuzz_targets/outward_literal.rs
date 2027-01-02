@@ -16,8 +16,8 @@ use std::future::{Future, ready};
 use std::net::{IpAddr, Ipv4Addr};
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_egress::outward::{Inward, addresses, checked, internal, literal};
-use lunarlight_egress::{Resolver, Unresolved};
+use lunarlight_egress::outward::{InwardError, addresses, checked, internal, literal};
+use lunarlight_egress::{Resolver, ResolverError};
 use lunarlight_http::host::{customary, special_use, unrooted};
 use lunarlight_http::{Method, Request};
 use lunarlight_secret::SecretText;
@@ -39,7 +39,7 @@ impl Resolver for Outside {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         assert_eq!(literal(host), None, "the resolver is asked for an address");
         let special = special_use(host).or_else(|| customary(host));
         assert_eq!(
@@ -65,7 +65,7 @@ fuzz_target!(|data: &[u8]| {
                 assert_eq!(literal(&format!("[{address}]")), read);
             }
             if internal(address) {
-                Err(Inward::Internal(address))
+                Err(InwardError::Internal(address))
             } else {
                 Ok(vec![address])
             }
@@ -77,11 +77,11 @@ fuzz_target!(|data: &[u8]| {
             .split('.')
             .any(str::is_empty) =>
         {
-            Err(Inward::Nameless)
+            Err(InwardError::Nameless)
         }
         None => match special_use(host).or_else(|| customary(host)) {
-            Some(listed) => Err(Inward::SpecialUse(listed)),
-            None if !unrooted(host).contains('.') => Err(Inward::OneLabel),
+            Some(listed) => Err(InwardError::SpecialUse(listed)),
+            None if !unrooted(host).contains('.') => Err(InwardError::OneLabel),
             None => Ok(vec![OUTSIDE]),
         },
     };

@@ -88,6 +88,10 @@ arguments.reason = { kind = "message", shown = "public" }
 note = "A delivery is a request that brings an activity to an inbox, signed by its sender."
 message = "the delivery's signature is not the key's"
 
+[kind.keyless]
+note = "A delivery is a request that brings an activity to an inbox, signed by its sender. The key is what the sender signs with."
+message = "the delivery's signature names no key"
+
 [kind.impersonated]
 note = "An activity is what an actor, somebody with an account, did. An origin is the scheme, host and port of an address."
 message = "the activity names an actor other than the owner of the key that signed it, or has its id on another origin"
@@ -107,31 +111,6 @@ message = "the WebFinger answer names no ActivityPub actor"
 [kind.no_schema]
 note = "`NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in."
 message = "the NodeInfo discovery lists no schema that is read"
-
-# What more is known of a refusal, around what it says.
-
-[part.limit]
-note = "What is one of the messages under `kind`, and says that a document is longer than is read."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, which is 1 byte}}
-* {{{$what}, which is {$most} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
-[part.status]
-note = "What is one of the messages under `kind`. The status is the number a server answers with."
-message = "{$what} ({$status :integer useGrouping=never})"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
-[part.signature]
-note = "What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
 
 # What the TypeScript package says of a signature in words of its own.
 

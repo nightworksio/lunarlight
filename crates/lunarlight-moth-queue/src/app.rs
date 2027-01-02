@@ -21,7 +21,7 @@ use lunarlight_rand::Random;
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_queue::AppQueues;
 /// use lunarlight_queue::{
-///     Consumer, Envelope, Failure, Message, Queue, QueueName, Received, Unfit,
+///     Consumer, Envelope, WorkError, Message, Queue, QueueName, Received, Unfit,
 /// };
 /// use lunarlight_rand::Undrawn;
 ///
@@ -43,7 +43,7 @@ use lunarlight_rand::Random;
 /// }
 ///
 /// let mail = QueueName::new("mail")?;
-/// let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
+/// let send = |_: Received<Refetch>| async { Ok::<(), WorkError>(()) };
 /// let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
 /// let queue = Queue::new(mail.clone(), refetch);
 /// let app = App::new(()).queue(Consumer::new(queue, send, Undrawn))?;
@@ -104,11 +104,11 @@ pub trait AppQueues: Sized {
     /// use lunarlight_moth_queue::AppQueues;
     /// use lunarlight_queue::{Letters, QueueName, SqlQueue};
     /// use lunarlight_store::Dialect;
-    /// use lunarlight_testkit::{FakeClock, ScriptedSql};
+    /// use lunarlight_testkit::{ScriptedSql, StoppedClock};
     ///
     /// let mail = QueueName::new("mail")?;
     /// let sql = Arc::new(ScriptedSql::new(Dialect::Postgres));
-    /// let table = SqlQueue::new(sql, FakeClock::default(), Duration::from_mins(1))?;
+    /// let table = SqlQueue::new(sql, StoppedClock::default(), Duration::from_mins(1))?;
     /// let letters = Letters::new().queue(Arc::new(table), [mail]);
     /// let app = App::new(()).keep_letters(letters);
     /// assert!(app.letters().is_some());

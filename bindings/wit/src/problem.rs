@@ -8,14 +8,14 @@ use crate::Component;
 use crate::bindings::exports::nightworksio::lunarlight::problem::{
     Again, Backoff, Declared, Failure, Guest, Problem, Refusal, SaidOnce, Written,
 };
-use crate::crossing::{Answer, DEEPEST, Request, answered, unread};
+use crate::crossing::{Answer, MOST_DEPTH, Request, answered, quiet, unread};
 
 refused!(Failure, Refusal);
 
 /// `chain` as the bridge reads a problem: its first, each of the rest the
 /// cause of the one before it, and its code with the index it is in.
 fn written(chain: &[Problem]) -> Result<Value, Failed> {
-    if chain.len() > DEEPEST {
+    if chain.len() > MOST_DEPTH {
         return Err(Failed::new(
             Failed::REQUEST,
             "a chain is of more problems than are read",
@@ -63,6 +63,8 @@ fn document(answer: &str) -> Result<&str, Failed> {
 
 impl Guest for Component {
     fn document(chain: Vec<Problem>) -> Result<Written, Failure> {
+        // An empty chain reaches the engine with no request read.
+        quiet();
         let answer = problem::document(&written(&chain)?.to_string())?;
         Ok(Written {
             document: document(&answer)?.to_owned(),
@@ -71,6 +73,9 @@ impl Guest for Component {
     }
 
     fn folded(problems: Vec<Vec<Problem>>) -> Result<Vec<SaidOnce>, Failure> {
+        // No list of problems, or only empty chains, reach the engine with no
+        // request read.
+        quiet();
         let problems = problems
             .iter()
             .map(|chain| written(chain))

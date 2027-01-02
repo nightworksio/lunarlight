@@ -15,6 +15,9 @@
 #   lunarlight-check vectors --runner "<runner>" -- <component>...
 # So is the messages tier, of a project that keeps catalogs of its messages:
 #   lunarlight-check messages
+# and the cassettes tier, of a project that records its exchanges, with the
+# secrets the cassettes must not hold handed to the step as variables:
+#   lunarlight-check cassettes --secret-from <VARIABLE> -- <directory>...
 name: lunarlight-check
 
 on:

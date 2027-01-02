@@ -1,6 +1,7 @@
 use std::error::Error as _;
 
 use lunarlight_http::{Flow, HttpError, Method, Request, Step, UnansweredKind};
+use lunarlight_said::Says as _;
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::exchange::{driven, response};
 use serde_json::{Value, json};
@@ -102,7 +103,7 @@ fn a_state_is_written_as_each_forge_names_it_or_not_at_all() {
             Some("canceled")
         ]
     );
-    assert_eq!(GITLAB_MOST_STATUS_TEXT, 255);
+    assert_eq!(MOST_GITLAB_STATUS_TEXT, 255);
     assert_eq!(most_status_text(Forge::GitLab), 255);
     assert_eq!(most_status_text(Forge::GitHub), MOST_NAME);
     assert_eq!(most_status_text(Forge::Forgejo), MOST_NAME);
@@ -728,6 +729,7 @@ fn a_change_that_fails_part_way_counts_the_annotations_sent() {
             Error::new(Kind::Malformed)
         )
     );
+    assert_eq!(unread.said().id(), "forge.annotated.refused");
     assert_eq!(
         unread.source().map(ToString::to_string),
         Some(Error::new(Kind::Malformed).to_string())

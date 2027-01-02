@@ -27,7 +27,7 @@ or it names owners the forge does not ask. `Codeowners` does, for each
   rules and owners.
 - `places` says where each forge looks for the file.
 
-A `Forge` is `lunarlight_gitconfig`'s, the one value every component
+A `Forge` is `lunarlight_forges`'s, the one value every component
 names a forge by, so a forge read for one is the forge of each.
 
 ## As each forge reads it
@@ -39,9 +39,11 @@ only as its documentation describes it, since the two differ:
   otherwise it matches at any depth; `**` is any directories; a `/` last
   takes everything within, a last segment `*` only the files directly
   within, and any other pattern the path it names and everything within.
-  An inline `#` begins a comment. A line GitHub does not read is skipped
-  whole: a pattern starting with `!` or `\#`, one holding `[` or `\`, and
-  a line naming an owner that is no `@login`, `@org/team` or email.
+  An inline `#` begins a comment. A `\` takes a space, a tab, `\`, `#`,
+  `[` or `]` after it as itself, so `my\ docs/` is one pattern. A line
+  GitHub does not read is skipped whole: a pattern starting with `!` or
+  `\#`, one holding another `[` or `\`, and a line naming an owner that
+  is no `@login`, `@org/team` or email.
 - **GitLab**: a heading, `[Name]`, `^[Name]` (optional) or `[Name][2]`
   (two approvals), opens a section, which may name default owners;
   sections of one name, ignoring case, are one. In each section the last

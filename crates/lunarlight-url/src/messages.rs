@@ -50,6 +50,11 @@ pub(crate) const fn kind_port() -> Message<'static> {
 }
 
 /// A URL is the address of a page or a service.
+pub(crate) const fn kind_too_long() -> Message<'static> {
+    Message::plain("url.kind.too_long", "the text is too long to be read as a URL")
+}
+
+/// A URL is the address of a page or a service.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what() -> Sentence<'static> {
     Sentence::plain("url.explained.what", "A URL could not be read.")
@@ -83,4 +88,10 @@ pub(crate) const fn explained_todo_ipv6() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_host() -> Sentence<'static> {
     Sentence::plain("url.explained.todo.host", "Write the host as a domain name or an IP address.")
+}
+
+/// The body of a request is what it carries besides its URL.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_too_long() -> Sentence<'static> {
+    Sentence::plain("url.explained.todo.too_long", "Shorten the URL: a long text belongs in the body of a request, not in its URL.")
 }

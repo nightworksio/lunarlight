@@ -67,14 +67,14 @@ pub(crate) fn guarded() -> crate::Tracing {
 pub(crate) fn started(
     tracing: crate::Tracing,
     random: lunarlight_testkit::FakeRandom,
-) -> (crate::Tracer, lunarlight_testkit::FakeClock) {
-    let clock = lunarlight_testkit::FakeClock::at(at(0));
+) -> (crate::Tracer, lunarlight_testkit::StoppedClock) {
+    let clock = lunarlight_testkit::StoppedClock::at(at(0));
     (tracing.start(clock.clone(), random), clock)
 }
 
 /// A tracer of [`tracing`] on random bytes that never run out, and its
 /// clock.
-pub(crate) fn tracer() -> (crate::Tracer, lunarlight_testkit::FakeClock) {
+pub(crate) fn tracer() -> (crate::Tracer, lunarlight_testkit::StoppedClock) {
     started(tracing(), lunarlight_testkit::FakeRandom::seeded(1))
 }
 

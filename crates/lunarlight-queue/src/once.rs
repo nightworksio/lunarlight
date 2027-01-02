@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use lunarlight_clock::Clock;
 use lunarlight_store::marked::{marked, unmarked};
-use lunarlight_store::{Current, Kv, StoreError};
+use lunarlight_store::{Current, Kv, Stamped, StoreError, Together, Write};
 
-use crate::Failure;
+use crate::WorkError;
 use crate::consumer::Delivery;
 use crate::name::{MessageId, QueueName};
 use crate::queues::{Queues, Unconsumed};
@@ -26,6 +26,15 @@ const BY_DAY: &str = "marks by day";
 
 /// A day, in milliseconds.
 const DAY: i64 = 86_400_000;
+
+/// The most days one [`Once::forget`] walks: more than a year, as one that is
+/// called now and then walks a few, and a mark dated by a clock that stood at
+/// the epoch is some twenty thousand days behind.
+pub const MOST_DAYS: u32 = 400;
+
+/// How many writes a mark is: the mark, its listing under its day, and the
+/// first day not yet let go of.
+const MARKED: usize = 3;
 
 /// The day `millisecond` falls on, counted from the epoch.
 fn day_of(millisecond: i64) -> i64 {
@@ -89,6 +98,37 @@ fn first_day(value: &[u8]) -> Option<i64> {
     std::str::from_utf8(value).ok()?.parse().ok()
 }
 
+/// What has [`Once::forget`] walk `day`, the first day not yet let go of,
+/// kept at `by_day`, holding `kept`: that day set to `day`, or held to what
+/// it is where it is earlier, as `forget` then reaches `day` after the mark
+/// is listed.
+fn walking(by_day: Vec<String>, kept: Option<Stamped>, day: i64) -> Write {
+    let first = kept.as_ref().and_then(|kept| first_day(&kept.value));
+    let expected = kept.map(|kept| kept.versionstamp);
+    if first.is_some_and(|first| first < day) {
+        return Write::Check {
+            key: by_day,
+            expected,
+        };
+    }
+    Write::Set {
+        key: by_day,
+        value: day.to_string().into_bytes(),
+        expected,
+    }
+}
+
+/// What one [`Once::forget`] came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Forgotten {
+    /// How many marks it let go of.
+    pub marks: usize,
+    /// Whether days are left to walk, as it walked [`MOST_DAYS`]: the next
+    /// call goes on from there.
+    pub more: bool,
+}
+
 impl<K: Kv + Current, C: Clock> Once<K, C> {
     /// The marks kept under `prefix` of `kv`, each holding the instant
     /// `clock` answers when it is written.
@@ -137,10 +177,12 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
     /// Marks the work of `id` in `queue` done, and answers whether it was
     /// not before.
     ///
-    /// The mark is listed under its day first, and the first day not yet
-    /// let go of is held to that day or before it, and the mark is written
-    /// after, so that no mark is kept that [`forget`](Self::forget) cannot
-    /// find; a listing whose mark was not written is let go of with the
+    /// The mark, its listing under its day and the first day not yet let go of
+    /// are one write where the store makes them together and each is as it was
+    /// read. Otherwise the mark is listed under its day first, and the first
+    /// day not yet let go of is held to that day or before it, and the mark is
+    /// written after, so that no mark is kept that [`forget`](Self::forget)
+    /// cannot find; a listing whose mark was not written is let go of with the
     /// day. Where a `forget` let go of the listing before the mark was
     /// written, it is listed again.
     ///
@@ -152,9 +194,26 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
         let day = day_of(now);
         let mut listed = self.on(queue, day);
         listed.push(id.as_str().to_owned());
+        let key = self.key(queue, id.as_str());
+        if self.kv.together() >= MARKED {
+            let by_day = self.by_day(queue);
+            let kept = self.kv.get(&by_day).await?;
+            let set = |key: &[String], value| Write::Set {
+                key: key.to_vec(),
+                value,
+                expected: None,
+            };
+            let writes = vec![
+                set(&key, written(now)),
+                set(&listed, Vec::new()),
+                walking(by_day, kept, day),
+            ];
+            if Together::made(&self.kv, writes).await? == Some(true) {
+                return Ok(true);
+            }
+        }
         let _listed = self.kv.set_if(&listed, Vec::new(), None).await?;
         self.walk_from(queue, day).await?;
-        let key = self.key(queue, id.as_str());
         let set = self.kv.set_if(&key, written(now), None).await?;
         if set.is_some() && self.kv.set_if(&listed, Vec::new(), None).await?.is_some() {
             // A `forget` walked the day between the listing and the mark,
@@ -175,16 +234,17 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
     async fn walk_from(&self, queue: &QueueName, day: i64) -> Result<(), StoreError> {
         let by_day = self.by_day(queue);
         loop {
-            let expected = match self.kv.get(&by_day).await? {
-                Some(kept) if first_day(&kept.value).is_some_and(|first| first < day) => {
-                    return Ok(());
-                }
-                Some(kept) => Some(kept.versionstamp),
-                None => None,
+            let kept = self.kv.get(&by_day).await?;
+            let Write::Set {
+                key,
+                value,
+                expected,
+            } = walking(by_day.clone(), kept, day)
+            else {
+                return Ok(());
             };
-            let first = day.to_string().into_bytes();
             // Another writer moved it in between: it is read again.
-            if self.kv.set_if(&by_day, first, expected).await?.is_some() {
+            if self.kv.set_if(&key, value, expected).await?.is_some() {
                 return Ok(());
             }
         }
@@ -218,7 +278,8 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
             Ok(false) => {}
             Err(error) => {
                 let unknown = format!("whether it was done is not known: {error}");
-                return Ok(tries.decide(attempt, &Failure::again(unknown), None));
+                let failure = WorkError::again(unknown);
+                return Ok(Verdict::decided(&tries, attempt, &failure, None));
             }
         }
         let verdict = queues.deliver(queue, delivery).await?;
@@ -233,6 +294,10 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
     /// than `older_than` ago, and answers how many: a day at a time, from
     /// the first day not yet let go of, so that no more than a day's marks
     /// are read at once. A mark is kept up to a day past `older_than`.
+    ///
+    /// One call walks [`MOST_DAYS`] days at most, and its answer says whether
+    /// [`more`](Forgotten::more) are left, which is for the next call: a host
+    /// that is ended after a while gets on with each.
     ///
     /// The walk goes on to the next day only where the first day is still
     /// the one it read before it listed the day; where a mark moved it in
@@ -252,7 +317,7 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
         &self,
         queue: &QueueName,
         older_than: Duration,
-    ) -> Result<usize, StoreError> {
+    ) -> Result<Forgotten, StoreError> {
         let before = self
             .clock
             .now()
@@ -260,19 +325,23 @@ impl<K: Kv + Current, C: Clock> Once<K, C> {
             .saturating_sub(millis(older_than));
         let through = day_of(before);
         let by_day = self.by_day(queue);
-        let mut forgotten: usize = 0;
+        let (mut marks, mut left) = (0_usize, MOST_DAYS);
         while let Some(first) = self.kv.get(&by_day).await?
             && let Some(day) = first_day(&first.value).filter(|day| *day < through)
         {
+            let Some(fewer) = left.checked_sub(1) else {
+                return Ok(Forgotten { marks, more: true });
+            };
+            left = fewer;
             let gone = self.forget_day(queue, day, before).await?;
-            forgotten = forgotten.saturating_add(gone);
+            marks = marks.saturating_add(gone);
             // The next call goes on from the day after this one, unless a
             // mark moved the first day since it was read.
             let next = day.saturating_add(1).to_string().into_bytes();
             let stamp = Some(first.versionstamp);
             let _went_on = self.kv.set_if(&by_day, next, stamp).await?;
         }
-        Ok(forgotten)
+        Ok(Forgotten { marks, more: false })
     }
 
     /// Lets go of the marks of `queue` listed under `day` that were written

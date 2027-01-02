@@ -149,6 +149,33 @@ extension Event {
         return try message.events(within: limits).events
     }
 
+    /// What is answered for each event of the batch `document` writes in JSON,
+    /// in their order, read within `limits`: the event, or why it is none. One
+    /// that is none costs no other.
+    ///
+    /// - Throws: ``EventError`` where there is no batch to read events from, as
+    ///   the document is too large, no JSON around its events or no array, or
+    ///   has more events than the limits allow.
+    public static func each(
+        ofBatch document: [UInt8], within limits: EventLimits = EventLimits()
+    ) throws -> [Result<Event, EventError>] {
+        let bounds = limits.written.bytes
+        let read = try refusing {
+            try engine.json { frame in
+                lunarlight_cloudevents_each(
+                    document, document.count, bounds, bounds.count, &frame.buffer, &frame.failure)
+            }
+        }
+        return try read.needed("events", \.items).map { one -> Result<Event, EventError> in
+            if let event = one["event"] { return .success(try Event(read: event)) }
+            let refused = try one.member("refused")
+            return .failure(
+                try EventError(
+                    try refused.needed("kind", \.asText), try refused.needed("message", \.asText),
+                    detail: try refused.member("detail"), said: nil))
+        }
+    }
+
     /// The event as a JSON document, compact.
     ///
     /// - Throws: ``EventError``.

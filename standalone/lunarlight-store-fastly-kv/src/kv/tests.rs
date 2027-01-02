@@ -17,7 +17,7 @@ type Held = (Vec<u8>, String, u64);
 type Wrote = (Option<u64>, Option<Duration>);
 
 /// A store in memory, as lenient as Viceroy: a write that names a generation succeeds
-/// where there is no item.
+/// where there is no item. It takes the names Fastly does, and no other is asked of it.
 #[derive(Default)]
 struct Memory {
     items: Mutex<BTreeMap<String, Held>>,
@@ -32,11 +32,21 @@ struct Memory {
 
 impl Memory {
     fn put(&self, name: &str, value: &[u8], metadata: &str) {
-        let generation = u64::try_from(self.written.lock().unwrap().len()).unwrap() + 1;
+        let mut written = self.written.lock().unwrap();
+        written.push((None, None));
+        let generation = u64::try_from(written.len()).unwrap();
+        drop(written);
         let item = (value.to_vec(), metadata.to_owned(), generation);
         self.items.lock().unwrap().insert(name.to_owned(), item);
-        self.written.lock().unwrap().push((None, None));
     }
+}
+
+/// That Fastly takes `name`, of an item or the start of one: no more than 1024
+/// bytes, none of the characters it refuses, and no `.` at its start.
+fn takes(name: &str) {
+    let refused = ['#', ';', '?', '^', '|', '\n', '\r'];
+    let taken = name.len() <= 1024 && !name.contains(refused) && !name.starts_with('.');
+    assert!(taken, "{name}");
 }
 
 impl Items for &Memory {
@@ -45,7 +55,10 @@ impl Items for &Memory {
     }
 
     fn read(&self, name: &str) -> Result<Option<Item>, StoreError> {
-        *self.reads.lock().unwrap() += 1;
+        takes(name);
+        let mut reads = self.reads.lock().unwrap();
+        *reads = reads.saturating_add(1);
+        drop(reads);
         let item = self.items.lock().unwrap().get(name).cloned();
         if let Some(metadata) = self.between.lock().unwrap().take() {
             self.put(name, b"theirs", metadata);
@@ -58,6 +71,7 @@ impl Items for &Memory {
     }
 
     fn write(&self, name: &str, write: Write) -> Result<bool, StoreError> {
+        takes(name);
         let there = self.items.lock().unwrap().get(name).map(|item| item.2);
         if there.is_some() && there != write.replaces {
             return Ok(false);
@@ -72,6 +86,7 @@ impl Items for &Memory {
     }
 
     fn names(&self, prefix: &str) -> Result<Vec<String>, StoreError> {
+        takes(prefix);
         let items = self.items.lock().unwrap();
         let names = items.keys().filter(|name| name.starts_with(prefix));
         Ok(names.cloned().collect())
@@ -94,6 +109,75 @@ fn key() -> Vec<String> {
 #[test]
 fn the_logic_passes_the_suite() {
     done(kv_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
+/// The name is held to Fastly's 1024 bytes, not the key to a third of them.
+#[test]
+fn a_key_is_kept_wherever_its_name_fits_and_refused_in_every_store_s_words_past_it() {
+    let memory = Memory::default();
+    for kv in [over(&memory), laid_out(&memory)] {
+        assert_eq!(kv.most_key(), 341);
+        let longest = vec!["k".repeat(1023)];
+        assert_eq!(kv.keeps(&longest), Ok(()));
+        let made = done(kv.set_if(&longest, b"1".to_vec(), None)).unwrap();
+        assert!(done(kv.get(&longest)).unwrap().is_some());
+        assert_eq!(done(kv.delete_if(&longest, made.unwrap())), Ok(true));
+        let longer = vec!["k".repeat(1025)];
+        let refused = key_held(&longer, 341).err();
+        assert_eq!(kv.keeps(&longer).err(), refused);
+        assert_eq!(done(kv.set_if(&longer, Vec::new(), None)).err(), refused);
+        let stamp = Versionstamp("1".to_owned());
+        assert_eq!(done(kv.get(&longer)), Ok(None));
+        assert_eq!(done(kv.delete_if(&longer, stamp)), Ok(false));
+        assert_eq!(done(kv.list(&longer)), Ok(Vec::new()));
+        assert_eq!(done(kv.keys(&longer)), Ok(Vec::new()));
+    }
+}
+
+/// An empty part joined to the prefix adds nothing to it, so an item may have
+/// the prefix itself for its name, 1024 bytes long.
+#[test]
+fn a_prefix_as_long_as_a_name_may_be_is_the_name_of_the_key_it_ends() {
+    let memory = Memory::default();
+    let kv = laid_out(&memory);
+    let prefix = vec!["k".repeat(1023)];
+    let under = vec![prefix[0].clone(), String::new()];
+    done(kv.set_if(&under, b"1".to_vec(), None))
+        .unwrap()
+        .unwrap();
+    assert_eq!(done(kv.keys(&prefix)), Ok(vec![under]));
+}
+
+/// Fastly has no item of no name, which one empty part joined to none has.
+#[test]
+fn a_key_whose_parts_are_joined_to_no_name_is_refused_where_it_is_written() {
+    let memory = Memory::default();
+    let kv = laid_out(&memory);
+    let empty = vec![String::new()];
+    let refused = done(kv.set_if(&empty, Vec::new(), None)).unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(
+        refused.reason(),
+        "a key whose first part is empty is given no name Fastly has an item of"
+    );
+    assert_eq!(done(kv.get(&empty)), Ok(None));
+    assert!(done(over(&memory).set_if(&empty, Vec::new(), None)).is_ok());
+}
+
+/// What Fastly refuses in a name is escaped in every layout, as the store in
+/// memory holds each name to.
+#[test]
+fn a_key_of_what_fastly_refuses_in_a_name_is_kept_in_every_layout() {
+    let memory = Memory::default();
+    for kv in [over(&memory), laid_out(&memory)] {
+        for part in ["#;?^|\r\n", ".", "..", ".well-known/acme-challenge/a", "a."] {
+            let key = vec![part.to_owned(), part.to_owned()];
+            let made = done(kv.set_if(&key, b"1".to_vec(), None)).unwrap();
+            let under = done(kv.keys(&key[..1])).unwrap();
+            assert_eq!(under, std::slice::from_ref(&key), "{part}");
+            assert_eq!(done(kv.delete_if(&key, made.unwrap())), Ok(true));
+        }
+    }
 }
 
 #[test]
@@ -210,8 +294,7 @@ fn nothing_is_written_without_random_bytes() {
     struct Dry;
     impl Random for Dry {
         fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-            let detail = "dry".to_owned();
-            Err(RandomError::Unavailable { detail })
+            Err(RandomError::unavailable("dry"))
         }
     }
     let memory = Memory::default();

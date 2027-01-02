@@ -13,7 +13,7 @@ fn checked(
     pairs: &[(&str, &str)],
     body: &[u8],
     session: Option<&Session>,
-) -> Result<(), SignInRefusal> {
+) -> Result<(), SignInError> {
     csrf().check(&Method::POST, &headers(pairs), body, session)
 }
 
@@ -35,7 +35,7 @@ fn a_safe_method_changes_nothing_and_is_let_through_from_anywhere() {
     for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
         assert_eq!(
             csrf().check(&method, &cross, b"", Some(&session)),
-            Err(SignInRefusal::CrossOrigin),
+            Err(SignInError::CrossOrigin),
             "{method}"
         );
     }
@@ -61,7 +61,7 @@ fn a_cross_site_post_is_refused() {
     for site in ["cross-site", "same-site", "something-new"] {
         assert_eq!(
             checked(&[("sec-fetch-site", site)], b"", Some(&session)),
-            Err(SignInRefusal::CrossOrigin),
+            Err(SignInError::CrossOrigin),
             "{site}"
         );
         assert_eq!(
@@ -70,7 +70,7 @@ fn a_cross_site_post_is_refused() {
                 b"",
                 None
             ),
-            Err(SignInRefusal::CrossOrigin),
+            Err(SignInError::CrossOrigin),
             "{site}, with no session as well"
         );
     }
@@ -86,7 +86,7 @@ fn a_cross_site_post_is_refused() {
             b"",
             Some(&session)
         ),
-        Err(SignInRefusal::CrossOrigin)
+        Err(SignInError::CrossOrigin)
     );
 }
 
@@ -128,7 +128,7 @@ fn an_origin_of_another_site_or_none_is_refused() {
     ] {
         assert_eq!(
             checked(&[("origin", origin)], b"", Some(&session)),
-            Err(SignInRefusal::CrossOrigin),
+            Err(SignInError::CrossOrigin),
             "{origin}"
         );
     }
@@ -138,7 +138,7 @@ fn an_origin_of_another_site_or_none_is_refused() {
     ];
     assert_eq!(
         checked(&twice, b"", Some(&session)),
-        Err(SignInRefusal::CrossOrigin)
+        Err(SignInError::CrossOrigin)
     );
     let mut unreadable = HeaderMap::new();
     unreadable.insert(
@@ -147,7 +147,7 @@ fn an_origin_of_another_site_or_none_is_refused() {
     );
     assert_eq!(
         csrf().check(&Method::POST, &unreadable, b"", Some(&session)),
-        Err(SignInRefusal::CrossOrigin)
+        Err(SignInError::CrossOrigin)
     );
     let site_twice = [
         ("sec-fetch-site", "same-origin"),
@@ -155,7 +155,7 @@ fn an_origin_of_another_site_or_none_is_refused() {
     ];
     assert_eq!(
         checked(&site_twice, b"", Some(&session)),
-        Err(SignInRefusal::CrossOrigin)
+        Err(SignInError::CrossOrigin)
     );
 }
 
@@ -180,7 +180,7 @@ fn a_request_that_says_nothing_of_where_it_is_from_carries_its_sessions_token() 
     let refused = |pairs: &[(&str, &str)], body: &str| {
         assert_eq!(
             checked(pairs, body.as_bytes(), Some(&session)),
-            Err(SignInRefusal::CsrfToken),
+            Err(SignInError::CsrfToken),
             "{body}"
         );
     };
@@ -205,7 +205,7 @@ fn a_request_that_says_nothing_of_where_it_is_from_carries_its_sessions_token() 
     refused(&[], &format!("_csrf={token}"));
     assert_eq!(
         checked(&form, &[0xff], Some(&session)),
-        Err(SignInRefusal::CsrfToken),
+        Err(SignInError::CsrfToken),
         "a body that is no text"
     );
     // The header is read before the form, and the form not where the
@@ -238,7 +238,7 @@ fn the_token_is_read_where_the_application_says() {
     );
     assert_eq!(
         csrf.clone().header("no good"),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "synchronizer token's header"
         })
     );
@@ -248,13 +248,13 @@ fn the_token_is_read_where_the_application_says() {
 fn a_trusted_origin_is_an_origin_a_browser_names() {
     assert_eq!(
         Csrf::new(["notes.example"]),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "trusted origin"
         })
     );
     assert_eq!(
         Csrf::new(["ftp://notes.example"]),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "trusted origin"
         })
     );

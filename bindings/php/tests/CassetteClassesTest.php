@@ -138,6 +138,21 @@ final class CassetteClassesTest extends TestCase
         self::assertSame('{"pin":"[REDACTED]","password":"open"}', $keyed->request->body->held());
     }
 
+    public function testAHeaderNamedForACredentialIsWithheldUnlessTheScrubShowsIt(): void
+    {
+        $signed = new Request(Method::Post, 'https://api.example/')
+            ->header('x-hub-signature', SecretText::of('sha1=0123456789abcdef0'));
+        $scrubs = [
+            [new Scrub(), '[REDACTED]'],
+            [new Scrub()->showing('X-Hub-Signature'), 'sha1=0123456789abcdef0'],
+        ];
+        foreach ($scrubs as [$scrub, $kept]) {
+            $recorder = new Recorder(static fn(): Response => self::fine(), $scrub);
+            $recorder->send($signed);
+            self::assertSame([['x-hub-signature', $kept]], $recorder->cassette()->exchanges()[0]->request->headers());
+        }
+    }
+
     public function testABodyThatIsNoTextASealedOneAndOneThatWasNotKept(): void
     {
         $answers = [new Response(200, body: "\xff\x00"), new Response(200, body: null, most: 4), self::fine()];
@@ -265,7 +280,7 @@ final class CassetteClassesTest extends TestCase
 
     public function testAStrayPassesWhereItIsTheAnswerThatIsTested(): void
     {
-        $replay = new Replay(new Cassette(self::EMPTY), strays_answered: true);
+        $replay = new Replay(new Cassette(self::EMPTY), straysAnswered: true);
         self::assertInstanceOf(
             HttpError::class,
             Printing::thrown(static fn(): mixed => $replay->send(self::signed())),
@@ -292,7 +307,7 @@ final class CassetteClassesTest extends TestCase
             static fn(): mixed => $cassette->scrubbed(new Scrub()->knowing(new Secret(self::TOKEN))),
         );
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame('leak', $refused->kind);
+        self::assertSame('leak', $refused->reason);
         self::assertSame(['exchange 0, in the URL'], $refused->places);
         self::assertSame(['id' => 'cassette.refused.leak', 'arguments' => ['places' => null]], $refused->said());
         self::assertStringNotContainsString(self::TOKEN, $refused->getMessage() . implode('', $refused->places));
@@ -300,7 +315,7 @@ final class CassetteClassesTest extends TestCase
         $recorder->send(new Request(Method::Get, 'https://files.example/' . bin2hex(self::TOKEN)));
         $held = Printing::thrown(static fn(): mixed => $recorder->cassette());
         self::assertInstanceOf(Refused::class, $held);
-        self::assertSame('leak', $held->kind);
+        self::assertSame('leak', $held->reason);
         // What ships scrubs one whose secrets nobody told it of.
         self::assertCount(1, $cassette->scrubbed()->exchanges());
     }
@@ -314,10 +329,10 @@ final class CassetteClassesTest extends TestCase
         self::assertSame(Cassette::MOST_BYTES, $cassette->exchanges()[0]->request->body->length);
         $refused = Printing::thrown($cassette->written(...));
         self::assertInstanceOf(ReadError::class, $refused);
-        self::assertSame('too_long', $refused->kind);
+        self::assertSame('too_long', $refused->reason);
         $said = $refused->said();
         self::assertSame('cassette.read.too_long', $said['id'] ?? null);
-        self::assertIsInt($said['arguments']['limit'] ?? null);
+        self::assertIsInt($said['arguments']['most'] ?? null);
     }
 
     /** @return array<string, array{class-string, string, Closure(): mixed}> */

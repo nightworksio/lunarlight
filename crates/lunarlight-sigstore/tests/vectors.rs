@@ -8,7 +8,9 @@
 //! seconds since 1970. It may have `claims`, what Fulcio is to say of the
 //! identity, a text by the claim's name; and `without_a_log` and
 //! `without_certificate_transparency`, `true` where the check asks for no
-//! log or no certificate timestamp.
+//! log or no certificate timestamp. And it may have `timed_by`, `entered_as`
+//! and `written_as`, the names of the sources of time, the kinds of entry and
+//! the versions of a bundle that count, each a list.
 //!
 //! - `message/…`: `bundle`, as JSON text, is checked over `message`, a text
 //!   whose UTF-8 bytes were signed.
@@ -20,13 +22,16 @@
 //! - `attestation/…`: `annotations` and `layer`, the text of an envelope
 //!   cosign keeps, are checked as an attestation of the image `digest`.
 //!
-//! `expect` is `{ "ok": { "issuer", "subject", "times" } }`: who signed,
-//! and the moments by which they had, in seconds since 1970, a timestamp
+//! `expect` is `{ "ok": { "issuer", "subject", "subject_kind", "times" } }`:
+//! who signed, which kind of name that is, and the moments by which they had, in seconds since 1970, a timestamp
 //! authority's first. An attestation adds `predicate_type` and
 //! `provenance`, `{ "builder", "build_type", "materials" }` with the URI of
 //! each material, or `null` where the statement is no provenance of SLSA's.
 //!
-//! An error is its kind, as `Kind::name` writes it.
+//! An error is its kind, as `Kind::name` writes it: `{ "error" }`. Where the
+//! error says who signed in place of the identity expected, as it does only
+//! of a signature that holds and is of what was asked about, `issuer` and
+//! `subject` are beside it, those of the identity that signed.
 
 #[cfg(test)]
 mod runner {
@@ -35,8 +40,8 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_sigstore::{
-        Artifact, Attested, Bundle, Check, Claim, Error, Expected, Resource, Rule, TrustedRoot,
-        Verified,
+        Artifact, Attested, Bundle, BundleVersion, Check, Claim, EntryKind, Error, Expected,
+        Resource, Rule, TimeSource, TrustedRoot, Verified,
     };
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
@@ -68,6 +73,24 @@ mod runner {
         expected
     }
 
+    /// Those of `all` the list `name` of `input` has by what `named` calls
+    /// them: all of them where it has no such list.
+    fn counted<T: Copy>(
+        input: &Json,
+        name: &str,
+        all: &[T],
+        named: impl Fn(T) -> &'static str,
+    ) -> Vec<T> {
+        let Some(list) = input.get(name).and_then(Json::as_array) else {
+            return all.to_vec();
+        };
+        let held = |said: &Json| {
+            let found = all.iter().find(|one| said == named(**one));
+            *found.unwrap_or_else(|| panic!("{said} is none of {name}"))
+        };
+        list.iter().map(held).collect()
+    }
+
     fn annotations(input: &Json) -> BTreeMap<String, String> {
         serde_json::from_value(input["annotations"].clone()).unwrap()
     }
@@ -84,6 +107,7 @@ mod runner {
         json!({
             "issuer": verified.identity().issuer(),
             "subject": verified.identity().subject(),
+            "subject_kind": verified.identity().subject_kind().name(),
             "times": times.map(|at| at.as_second()).collect::<Vec<_>>(),
         })
     }
@@ -103,6 +127,16 @@ mod runner {
         told
     }
 
+    /// The kind of `error`, and who it says signed where it says so.
+    fn refused(error: &Error) -> Json {
+        let mut told = json!({ "error": error.kind() });
+        if let Some(signed) = error.identity() {
+            told["issuer"] = json!(signed.issuer());
+            told["subject"] = json!(signed.subject());
+        }
+        told
+    }
+
     fn answer_case(case: &str, input: &Json) -> Result<Json, Error> {
         let (kind, _) = case.split_once('/').unwrap();
         let bundle = match kind {
@@ -116,7 +150,18 @@ mod runner {
         let root = TrustedRoot::from_json(text(input, "root").as_bytes())?;
         let expected = expected(input);
         let now = Timestamp::from_second(input["now"].as_i64().unwrap()).unwrap();
-        let mut check = Check::new(&root, &expected, now);
+        let times = counted(input, "timed_by", &TimeSource::ALL, TimeSource::name);
+        let entries = counted(input, "entered_as", &EntryKind::ALL, EntryKind::name);
+        let versions = counted(
+            input,
+            "written_as",
+            &BundleVersion::ALL,
+            BundleVersion::name,
+        );
+        let mut check = Check::new(&root, &expected, now)
+            .timed_by(&times)
+            .entered_as(&entries)
+            .written_as(&versions);
         if input["without_a_log"] == true {
             check = check.without_a_log();
         }
@@ -151,10 +196,8 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/sigstore"),
             "sigstore",
             |vector: Vector| {
-                let answer = answer_case(&vector.case, &vector.input).map_or_else(
-                    |error| json!({ "error": error.kind() }),
-                    |ok| json!({ "ok": ok }),
-                );
+                let answer = answer_case(&vector.case, &vector.input)
+                    .map_or_else(|error| refused(&error), |ok| json!({ "ok": ok }));
                 (vector.expect, answer)
             },
         )

@@ -3,12 +3,12 @@
 //! catalogue, every refusal's kind and what it says, in the order the
 //! refusals are declared, with `{what}`, `{reason}` and `{timing}` for what
 //! they name, and every timing's name and the end of a sentence it is; and
-//! the bounds a token is read within, the algorithms an ID token is checked
-//! with by their JWS names, and each cloud of the Bot Framework with its
-//! issuer and its metadata, its leeway and the claim that names its
-//! service; and the most signatures of a delivery that are tried, and the
+//! the bounds a pushed token is read within, and each cloud of the Bot
+//! Framework with its issuer and its metadata, its leeway and the claim
+//! that names its service; and the most signatures of a delivery that are tried, and the
 //! widest tolerance a caller may set, in seconds. They are written from a
-//! build with `id-token`, which holds them all.
+//! build with `id-token`, which holds them all. The algorithms and the
+//! leeway of an ID token are `lunarlight-openid`'s, in its tables.
 
 #![cfg(feature = "id-token")]
 
@@ -16,66 +16,66 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::openid::{self, BOT_FRAMEWORK_LEEWAY, BotFramework, SERVICE_URL};
-use crate::{MOST_SIGNATURES, MOST_TOLERANCE, Refused, Scheme, SeenError, Timing, vendors};
+use crate::{MOST_SIGNATURES, MOST_TOLERANCE, Scheme, SeenError, Timing, VerifyError, vendors};
 
 /// Every refusal, in the order its variant is declared.
-fn refusals() -> Vec<Refused> {
+fn refusals() -> Vec<VerifyError> {
     let what = || "{what}".to_owned();
     vec![
-        Refused::Missing { what: what() },
-        Refused::Repeated { what: what() },
-        Refused::Malformed { what: what() },
-        Refused::WrongSignature,
-        Refused::OutsideTolerance {
+        VerifyError::Missing { what: what() },
+        VerifyError::Repeated { what: what() },
+        VerifyError::Malformed { what: what() },
+        VerifyError::WrongSignature,
+        VerifyError::OutsideTolerance {
             timing: Timing::Expired,
         },
-        Refused::Replayed,
-        Refused::Unidentified,
-        Refused::Unkept {
+        VerifyError::Replayed,
+        VerifyError::Unidentified,
+        VerifyError::Unkept {
             reason: SeenError::new("{reason}"),
         },
-        Refused::NoKey,
-        Refused::UnusableKey,
-        Refused::UnknownKey,
-        Refused::Unaddressed,
-        Refused::Algorithm,
-        Refused::Critical,
-        Refused::UnfitKey,
-        Refused::WrongIssuer,
-        Refused::WrongAudience,
-        Refused::WrongAccount,
-        Refused::WrongNonce,
-        Refused::StaleSignIn,
-        Refused::WrongClaim { what: what() },
+        VerifyError::NoKey,
+        VerifyError::UnusableKey,
+        VerifyError::UnknownKey,
+        VerifyError::Unaddressed,
+        VerifyError::Algorithm,
+        VerifyError::Critical,
+        VerifyError::UnfitKey,
+        VerifyError::WrongIssuer,
+        VerifyError::WrongAudience,
+        VerifyError::WrongAccount,
+        VerifyError::WrongNonce,
+        VerifyError::StaleSignIn,
+        VerifyError::WrongClaim { what: what() },
     ]
 }
 
 /// Where the variant of `refused` is declared. The match names every
-/// variant, so one added to `Refused` does not build here until it has its
+/// variant, so one added to `VerifyError` does not build here until it has its
 /// place, and the test asks that `refusals` puts it there.
-fn place(refused: &Refused) -> usize {
+fn place(refused: &VerifyError) -> usize {
     match refused {
-        Refused::Missing { .. } => 0,
-        Refused::Repeated { .. } => 1,
-        Refused::Malformed { .. } => 2,
-        Refused::WrongSignature => 3,
-        Refused::OutsideTolerance { .. } => 4,
-        Refused::Replayed => 5,
-        Refused::Unidentified => 6,
-        Refused::Unkept { .. } => 7,
-        Refused::NoKey => 8,
-        Refused::UnusableKey => 9,
-        Refused::UnknownKey => 10,
-        Refused::Unaddressed => 11,
-        Refused::Algorithm => 12,
-        Refused::Critical => 13,
-        Refused::UnfitKey => 14,
-        Refused::WrongIssuer => 15,
-        Refused::WrongAudience => 16,
-        Refused::WrongAccount => 17,
-        Refused::WrongNonce => 18,
-        Refused::StaleSignIn => 19,
-        Refused::WrongClaim { .. } => 20,
+        VerifyError::Missing { .. } => 0,
+        VerifyError::Repeated { .. } => 1,
+        VerifyError::Malformed { .. } => 2,
+        VerifyError::WrongSignature => 3,
+        VerifyError::OutsideTolerance { .. } => 4,
+        VerifyError::Replayed => 5,
+        VerifyError::Unidentified => 6,
+        VerifyError::Unkept { .. } => 7,
+        VerifyError::NoKey => 8,
+        VerifyError::UnusableKey => 9,
+        VerifyError::UnknownKey => 10,
+        VerifyError::Unaddressed => 11,
+        VerifyError::Algorithm => 12,
+        VerifyError::Critical => 13,
+        VerifyError::UnfitKey => 14,
+        VerifyError::WrongIssuer => 15,
+        VerifyError::WrongAudience => 16,
+        VerifyError::WrongAccount => 17,
+        VerifyError::WrongNonce => 18,
+        VerifyError::StaleSignIn => 19,
+        VerifyError::WrongClaim { .. } => 20,
     }
 }
 
@@ -109,13 +109,8 @@ fn the_tables_are_the_constants() {
             "FEWEST_RSA_BITS": openid::FEWEST_RSA_BITS,
             "MOST_SIGNATURES": MOST_SIGNATURES,
             "MOST_TOLERANCE": MOST_TOLERANCE.as_secs(),
-            "MOST_TOKEN_BYTES": openid::MOST,
+            "MOST_TOKEN_BYTES": openid::MOST_TOKEN_BYTES,
             "TOKEN_SKEW": openid::SKEW,
-            "TOKEN_ALGORITHMS": openid::ALGORITHMS
-                .iter()
-                .map(|algorithm| algorithm.jws())
-                .collect::<Vec<_>>(),
-            "TOKEN_LEEWAY": openid::id_token::LEEWAY.as_secs(),
         }))
         .unwrap();
 }

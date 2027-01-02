@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-break-of-its-own-escaped-in-json-and-folded",
+  "input": {
+    "gate": [
+      "pass\nword"
+    ],
+    "finds": "  pa\n  ss\\nword"
+  },
+  "expect": {
+    "ok": true
+  }
+}

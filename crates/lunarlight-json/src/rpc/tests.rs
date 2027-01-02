@@ -41,17 +41,17 @@ fn refused_answer(text: &str) -> (&'static str, usize) {
 fn a_call_of_2_0_writes_what_it_has_in_the_specifications_order() {
     let call = Call::new(Version::Two, "subtract")
         .params(Params::Positional(vec![
-            New::Number("42"),
-            New::Number("23"),
+            New::number("42").unwrap(),
+            New::number("23").unwrap(),
         ]))
-        .id(Id::Number("1"));
+        .id(Id::number("1").unwrap());
     assert_eq!(
         call.compact(),
         r#"{"jsonrpc":"2.0","method":"subtract","params":[42,23],"id":1}"#
     );
     assert!(!call.is_notification());
     let named = Call::new(Version::Two, "subtract")
-        .params(Params::Named(vec![("minuend", New::Number("42"))]))
+        .params(Params::Named(vec![("minuend", New::number("42").unwrap())]))
         .id(Id::String("a\"b"));
     assert_eq!(
         named.compact(),
@@ -81,7 +81,7 @@ fn a_call_of_1_0_always_has_its_params_and_its_id() {
     assert!(call.is_notification());
     let call = Call::new(Version::One, "echo")
         .params(Params::Positional(vec![New::from("Hello")]))
-        .id(Id::Number("1"));
+        .id(Id::number("1").unwrap());
     assert_eq!(
         call.compact(),
         r#"{"method":"echo","params":["Hello"],"id":1}"#
@@ -92,7 +92,11 @@ fn a_call_of_1_0_always_has_its_params_and_its_id() {
 
 #[test]
 fn a_reply_writes_a_result_or_an_error_and_the_id() {
-    let result = Reply::result(Version::Two, Id::Number("1"), New::Number("19"));
+    let result = Reply::result(
+        Version::Two,
+        Id::number("1").unwrap(),
+        New::number("19").unwrap(),
+    );
     assert_eq!(result.compact(), r#"{"jsonrpc":"2.0","result":19,"id":1}"#);
     let error = Reply::error(Version::Two, Id::String("1"), Failure::METHOD_NOT_FOUND);
     assert_eq!(
@@ -104,9 +108,13 @@ fn a_reply_writes_a_result_or_an_error_and_the_id() {
         Reply::error(Version::Two, Id::Null, data).compact(),
         r#"{"jsonrpc":"2.0","error":{"code":-32000,"message":"Busy","data":[true]},"id":null}"#
     );
-    let old = Reply::result(Version::One, Id::Number("1"), New::from("Hello"));
+    let old = Reply::result(Version::One, Id::number("1").unwrap(), New::from("Hello"));
     assert_eq!(old.compact(), r#"{"result":"Hello","error":null,"id":1}"#);
-    let old = Reply::error(Version::One, Id::Number("1"), Failure::INTERNAL_ERROR);
+    let old = Reply::error(
+        Version::One,
+        Id::number("1").unwrap(),
+        Failure::INTERNAL_ERROR,
+    );
     assert_eq!(
         old.compact(),
         r#"{"result":null,"error":{"code":-32603,"message":"Internal error"},"id":1}"#
@@ -139,7 +147,9 @@ fn the_standard_failures_have_the_specifications_codes_and_messages() {
 #[test]
 fn a_batch_is_the_written_calls_in_an_array_and_none_is_no_batch() {
     let calls = [
-        Call::new(Version::Two, "a").id(Id::Number("1")).compact(),
+        Call::new(Version::Two, "a")
+            .id(Id::number("1").unwrap())
+            .compact(),
         Call::new(Version::Two, "b").compact(),
     ];
     assert_eq!(
@@ -160,7 +170,7 @@ fn a_request_of_2_0_is_read_with_its_params_and_its_id() {
         request.params().map(|params| params.raw()),
         Some("[42, 23]")
     );
-    assert_eq!(request.id(), Some(Id::Number("1")));
+    assert_eq!(request.id(), Some(Id::number("1").unwrap()));
     assert!(!request.is_notification());
     let text = r#"{"jsonrpc":"2.0","method":"update","params":{"a":1},"x":true}"#;
     let document = read(text);
@@ -228,7 +238,7 @@ fn an_invalid_request_is_answered_to_its_id_where_one_was_read() {
     let document = read(r#"{"jsonrpc":"2.0","method":1,"id":7}"#);
     let invalid = one_request(&document).unwrap_err();
     assert_eq!(invalid.reason(), Flaw::Method);
-    assert_eq!(invalid.id(), Some(Id::Number("7")));
+    assert_eq!(invalid.id(), Some(Id::number("7").unwrap()));
     assert_eq!(invalid.version(), Version::Two);
     assert_eq!(
         invalid.reply().compact(),
@@ -290,7 +300,7 @@ fn an_answer_of_2_0_is_a_result_or_a_fault() {
     let document = read(r#"{"jsonrpc": "2.0", "result": 19, "id": 1}"#);
     let answer = one_answer(&document).unwrap();
     assert_eq!(answer.version(), Version::Two);
-    assert_eq!(answer.id(), Some(Id::Number("1")));
+    assert_eq!(answer.id(), Some(Id::number("1").unwrap()));
     assert_eq!(answer.outcome().map(|result| result.raw()), Ok("19"));
     let text = r#"{"jsonrpc":"2.0","error":{"code":-32601,"message":"Method not found","data":{"x":1}},"id":"1"}"#;
     let document = read(text);
@@ -471,6 +481,6 @@ fn what_an_envelope_read_says_shows_by_its_kind_and_length_alone() {
     assert!(!shown.contains("hunter2"), "{shown}");
     assert!(shown.contains("code: Some(-32000)"), "{shown}");
     assert!(shown.contains("message_bytes: Some(7)"), "{shown}");
-    assert!(shown.contains("Number { bytes: 1 }"), "{shown}");
+    assert!(shown.contains("Number { bytes: 1, .. }"), "{shown}");
     assert_eq!(format!("{:?}", Id::Null), "Null");
 }

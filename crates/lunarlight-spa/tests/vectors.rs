@@ -88,11 +88,16 @@ mod runner {
     }
 
     /// `headers` as an object.
-    fn object(headers: &[(&'static str, String)]) -> Map<String, Value> {
-        let headers = headers.iter();
+    fn object<'h>(headers: impl Iterator<Item = (&'static str, &'h str)>) -> Map<String, Value> {
         headers
-            .map(|(name, value)| ((*name).to_owned(), json!(value)))
+            .map(|(name, value)| (name.to_owned(), json!(value)))
             .collect()
+    }
+
+    /// The security headers of `site`, as an answer hands its own.
+    fn security(site: &Site) -> impl Iterator<Item = (&'static str, &str)> {
+        let headers = site.security_headers().iter();
+        headers.map(|(name, value)| (*name, value.as_str()))
     }
 
     fn answered(site: &Site, ask: Ask) -> Value {
@@ -100,10 +105,12 @@ mod runner {
         let Some(answer) = site.answer(&ask.method, &ask.path, &headers) else {
             return Value::Null;
         };
-        let own = answer.headers().strip_suffix(site.security_headers());
+        let headers: Vec<_> = answer.headers().collect();
+        let security: Vec<_> = security(site).collect();
+        let own = headers.strip_suffix(security.as_slice()).unwrap();
         json!({
             "status": answer.status(),
-            "headers": object(own.unwrap()),
+            "headers": object(own.iter().copied()),
             "body": std::str::from_utf8(answer.body()).unwrap(),
         })
     }
@@ -130,7 +137,7 @@ mod runner {
         let site = input.paths.into_iter().fold(spa, Spa::path).site()?;
         let answers = input.ask.into_iter().map(|ask| answered(&site, ask));
         let answers: Vec<Value> = answers.collect();
-        Ok(json!({ "answers": answers, "security": object(site.security_headers()) }))
+        Ok(json!({ "answers": answers, "security": object(security(&site)) }))
     }
 
     fn list(input: &Listed) -> Result<Value, Error> {

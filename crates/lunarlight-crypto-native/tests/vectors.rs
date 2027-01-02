@@ -1,5 +1,6 @@
 //! Each implementation answers the shared vectors of the ports it carries
-//! out, `vectors/crypto/sign/`, `verify/`, `seal/` and `open/`, as
+//! out, `vectors/crypto/sign/`, `verify/`, `seal/`, `open/` and
+//! `open-earlier/`, as
 //! `lunarlight-crypto`'s runner describes them, through the ports alone,
 //! so it answers what every other implementation answers. A signature that
 //! draws, ECDSA's and PSS's, is checked by the key that made it and for no
@@ -27,7 +28,7 @@ mod runner {
     use serde_json::{Value, json};
 
     /// The kinds of case the ports answer, by how a case's name starts.
-    const PORTS: [&str; 4] = ["sign/", "verify/", "seal/", "open/"];
+    const PORTS: [&str; 5] = ["sign/", "verify/", "seal/", "open/", "open-earlier/"];
 
     /// The text a vector holds at `value`.
     fn text(value: &Value) -> &str {
@@ -36,7 +37,7 @@ mod runner {
 
     /// The bytes the base64 at `value` writes.
     fn decoded(value: &Value) -> Vec<u8> {
-        lunarlight_crypto::decode_base64(text(value)).unwrap()
+        lunarlight_encoding::decode_base64(text(value)).unwrap()
     }
 
     /// One case, answered by an implementation `make` makes from the
@@ -104,21 +105,27 @@ mod runner {
                 }
                 "seal/" => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
-                    let nonce = unhex(text(&input["nonce"])).unwrap();
-                    let crypto = (self.make)(FakeRandom::of(nonce));
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher);
+                    let drawn = unhex(text(&input["drawn"])).unwrap();
+                    let crypto = (self.make)(FakeRandom::of(drawn));
                     answered(crypto.seal(&key, sealing, &decoded(&input["plain"])))
                         .unwrap()
-                        .map(|sealed| json!(lunarlight_crypto::encode_base64(&sealed)))
+                        .map(|sealed| json!(lunarlight_encoding::encode_base64(&sealed)))
                         .map_err(|error| error.kind())
                 }
                 _ => {
                     let (key, bound, cipher) = self.sealing_parts();
-                    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher);
+                    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher);
                     let crypto = (self.make)(FakeRandom::of(Vec::new()));
-                    answered(crypto.open(&key, sealing, &decoded(&input["sealed"])))
+                    let sealed = decoded(&input["sealed"]);
+                    let opened = if kind == "open-earlier/" {
+                        answered(crypto.open_earlier(&key, sealing, &sealed))
+                    } else {
+                        answered(crypto.open(&key, sealing, &sealed))
+                    };
+                    opened
                         .unwrap()
-                        .map(|plain| json!(lunarlight_crypto::encode_base64(plain.expose())))
+                        .map(|plain| json!(lunarlight_encoding::encode_base64(plain.expose())))
                         .map_err(|error| error.kind())
                 }
             }
@@ -138,7 +145,7 @@ mod runner {
                 .unwrap()
                 .map_err(|error| error.kind())?;
             if expected != &json!({ "ok": null }) {
-                return Ok(json!(lunarlight_crypto::encode_base64(&signature)));
+                return Ok(json!(lunarlight_encoding::encode_base64(&signature)));
             }
             let SigningKey::Private(private) = signing else {
                 panic!("a shared key signs the same every time");

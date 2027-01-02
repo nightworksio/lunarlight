@@ -21,9 +21,8 @@ use lunarlight_testkit::answered;
 let english = "[hello]\nnote = \"On the first page.\"\nmessage = \"Hello\"";
 let dutch = "[hello]\nmessage = \"Hallo\"\nstate = \"reviewed\"\nsource = \"185f8db32271fe25\"";
 let own = [("catalog.toml", "prefix = \"acme\""), ("en.toml", english), ("nl.toml", dutch)];
-// A machine wrote the core's Dutch, so it is shown where drafts are.
 let faults = |found: Vec<lunarlight_catalog::Finding>| found[0].to_string();
-let mut catalogs = Catalogs::new().drafts();
+let mut catalogs = Catalogs::new();
 for files in [own].into_iter().chain(lunarlight_moth::CATALOGS) {
     catalogs = catalogs.with(&Catalog::read(files, Limits::new())?).map_err(faults)?;
 }

@@ -22,10 +22,10 @@ const here = join(import.meta.dirname, '..');
 
 /**
  * The packages below every layer: what the packages share among themselves and promise nobody
- * else, `bytes` beside the reader of a structure its crate holds, and the byte codecs of
+ * else, `shared`, the reader of a structure its crate holds, `bytes`, and the byte codecs of
  * `encoding`. Each needs nothing, and any package may need it.
  */
-const BELOW_EVERY_LAYER = ['bytes', 'encoding', 'handoff'];
+const BELOW_EVERY_LAYER = ['bytes', 'encoding', 'handoff', 'shared'];
 
 /**
  * The packages that each hold one family of a component's calls, by the package, with the component:
@@ -138,9 +138,9 @@ test('the table is read with every component in its layer and at its rank', () =
     expect(placed.get('activitypub')).toEqual({ layer: 2, rank: 1 });
     expect(placed.get('chat')).toEqual({ layer: 2, rank: 2 });
     expect(placed.get('cassette')).toEqual({ layer: 4, rank: 0 });
-    expect(placed.get('testkit')).toEqual({ layer: 4, rank: 0 });
-    expect(placed.get('crypto')).toEqual({ layer: 1, rank: 1 });
-    expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 2 });
+    expect(placed.get('testkit')).toEqual({ layer: 4, rank: 1 });
+    expect(placed.get('crypto')).toEqual({ layer: 1, rank: 2 });
+    expect(placed.get('crypto-rustcrypto')).toEqual({ layer: 1, rank: 3 });
     expect(placed.get('store-fastly-kv')).toEqual({ layer: 3, rank: 1 });
     expect(placed.get('store-js')).toEqual({ layer: 3, rank: 2 });
     expect(placed.get('store-d1')).toEqual({ layer: 3, rank: 3 });
@@ -209,6 +209,12 @@ test.each(components)('the package of %s needs only the components below it', (c
     }
 });
 
+// npm warns whoever installs a package on an older Node than it names, and the Node every package
+// promises is the one the gate runs on.
+test.each(components)('the package of %s names the Node it is tested on', (component) => {
+    expect(manifest(component)['engines']).toEqual(manifest('.')['engines']);
+});
+
 const requirements: readonly [string, string, string, unknown, string | undefined][] = [
     [
         'a component in a lower layer',
@@ -241,9 +247,9 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'a component of its own layer at its own rank, above the lowest',
         'rand',
-        '@nightworksio/lunarlight-clock',
+        '@nightworksio/lunarlight-secret',
         WORKSPACE,
-        'clock is not placed below rand',
+        'secret is not placed below rand',
     ],
     [
         'a component of a lower layer at a higher rank',
@@ -266,7 +272,7 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         '^0.1.0',
         'a component moves with the one that needs it',
     ],
-    ['what the packages share', 'secret', '@nightworksio/lunarlight-bytes', WORKSPACE, undefined],
+    ['what the packages share', 'secret', '@nightworksio/lunarlight-shared', WORKSPACE, undefined],
     [
         'how a package hands its work over',
         'redact',
@@ -277,23 +283,23 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'another version of that',
         'secret',
-        '@nightworksio/lunarlight-bytes',
+        '@nightworksio/lunarlight-shared',
         '^0.1.0',
         'a component moves with the one that needs it',
     ],
     [
         'what the packages share needs none of them',
-        'bytes',
+        'shared',
         '@nightworksio/lunarlight-secret',
         WORKSPACE,
-        'secret is not placed below bytes',
+        'secret is not placed below shared',
     ],
     [
         'nor one another',
-        'bytes',
+        'shared',
         '@nightworksio/lunarlight-handoff',
         WORKSPACE,
-        'handoff is not placed below bytes',
+        'handoff is not placed below shared',
     ],
     [
         'nor itself',
@@ -410,7 +416,7 @@ const requirements: readonly [string, string, string, unknown, string | undefine
     [
         'what the packages share, for a package of no row',
         'tools',
-        '@nightworksio/lunarlight-bytes',
+        '@nightworksio/lunarlight-shared',
         WORKSPACE,
         undefined,
     ],

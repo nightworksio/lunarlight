@@ -1,60 +1,40 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { byteLength, trimmed } from '@nightworksio/lunarlight-bytes';
+import { inline, summary } from '@nightworksio/lunarlight-ci';
+import { trimmed } from '@nightworksio/lunarlight-shared';
 import { Parts } from '@nightworksio/lunarlight-crypto';
-import { percentEncode } from '@nightworksio/lunarlight-http';
-import { shownLines } from '@nightworksio/lunarlight-shown';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
+import type { Message } from '@nightworksio/lunarlight-said';
 
 import type { Status } from './finding.ts';
+import * as messages from './messages.ts';
 import type { Checked, Report } from './report.ts';
-import { message } from './render.ts';
+import { message, placed } from './render.ts';
+import { type Say, words } from './words.ts';
 
-/** The most bytes one step's summary may hold on GitHub Actions. */
-export const STEP_SUMMARY = 1_048_576;
-
-/** Each character Markdown or HTML would read as syntax. */
-const SYNTAX = /[&<>!#$*:@[\\\]_`|~]/g;
-
-/** The characters of {@link SYNTAX} HTML names; every other is shown by its number. */
-const NAMED: ReadonlyMap<string, string> = new Map([
-    ['&', '&amp;'],
-    ['<', '&lt;'],
-    ['>', '&gt;'],
-]);
-
-/**
- * `text` as Markdown that shows it and does nothing else: its lines joined by `<br>`, each as
- * {@link shownLines} writes it, with every character Markdown or HTML would read as syntax written
- * as its reference, and the dot of `www.` too, which GitHub makes a link of.
- */
-export function inert(text: string): string {
-    return shownLines(text)
-        .split('\n')
-        .map((line) =>
-            line
-                .replace(SYNTAX, (one) => NAMED.get(one) ?? `&#${Number(one.codePointAt(0))};`)
-                .replace(/(?<=www)\./gi, '&#46;'),
-        )
-        .join('<br>');
-}
+/** Says a message of a summary. */
+type Tell = (message: Message) => string;
 
 /** The section of one check of the summary: its status and title, then what it found. */
-function section({ id, title, finding }: Checked): string {
-    let section = `\n### ${finding.status}: ${inert(title)}\n\n- id: <code>${inert(id)}</code>\n- what: ${inert(finding.what)}\n`;
+function section({ id, title, finding }: Checked, tell: Tell): string {
+    let section = `\n### ${finding.status}: ${inline(title)}\n\n`;
+    section += `- ${tell(messages.fieldId())}: <code>${inline(id)}</code>\n`;
+    section += `- ${tell(messages.fieldWhat())}: ${inline(finding.what)}\n`;
     if (finding.means !== undefined) {
-        section += `- means: ${inert(finding.means)}\n`;
+        section += `- ${tell(messages.fieldMeans())}: ${inline(finding.means)}\n`;
     }
     if (finding.todo !== undefined) {
-        section += `- todo: ${inert(finding.todo)}\n`;
+        section += `- ${tell(messages.fieldTodo())}: ${inline(finding.todo)}\n`;
     }
     if (finding.location !== undefined) {
-        section += `- at: <code>${inert(finding.location.toString())}</code>\n`;
+        const place = inline(finding.location.toString());
+        section += `- ${tell(messages.fieldAt())}: <code>${place}</code>\n`;
     }
     if (finding.evidence.length > 0) {
-        section += '- evidence:\n';
+        section += `- ${tell(messages.fieldEvidence())}:\n`;
     }
     for (const evidence of finding.evidence) {
-        section += `  - <code>${inert(evidence.name)}</code>: ${inert(evidence.printed())}\n`;
+        section += `  - <code>${inline(evidence.name)}</code>: ${inline(evidence.printed())}\n`;
     }
     return section;
 }
@@ -64,32 +44,32 @@ const ORDER: readonly Status[] = ['fail', 'warn', 'skip', 'ok'];
 
 /**
  * A report as GitHub Flavored Markdown, for the summary of a CI step, never longer than `within`
- * bytes: as many sections as fit, and a last line that says how many were left out; nothing where
- * not even the head fits.
+ * bytes, as `summary` of `@nightworksio/lunarlight-ci` keeps one: as many sections as fit, and a
+ * last line that says how many were left out; nothing where not even the head fits. Its text is
+ * quoted as `inline` writes it, so that it shows what it is and does nothing else, and so is what
+ * `say` answers.
  */
-export function markdown(report: Report, within: number): string {
-    const head = `## ${inert(report.name)}: ${report.status}\n\n${report.count('fail')} failed, ${report.count('warn')} warned, ${report.count('ok')} ok, ${report.count('skip')} skipped\n`;
-    const sections = ORDER.flatMap((status) =>
-        report.checks.filter(({ finding }) => finding.status === status).map(section),
+export function markdown(report: Report, within: number, say?: Say): string {
+    const tell: Tell = (message) =>
+        say === undefined ? message.english : inline(words(message, say));
+    const tally = messages.tally(
+        report.count('fail'),
+        report.count('warn'),
+        report.count('ok'),
+        report.count('skip'),
     );
-    // How many bytes the head and the first `kept` sections are, for each `kept` from none.
-    let size = byteLength(head);
-    const sizes = [size];
-    for (const one of sections) {
-        size += byteLength(one);
-        sizes.push(size);
-    }
-    for (const [kept, upTo] of [...sizes.entries()].reverse()) {
-        const left = sections.length - kept;
-        const omitted =
-            left === 0
-                ? ''
-                : `\nLeft out to fit in ${within} bytes: ${left} of ${sections.length} checks.\n`;
-        if (upTo + byteLength(omitted) <= within) {
-            return head + sections.slice(0, kept).join('') + omitted;
-        }
-    }
-    return '';
+    const head = `## ${inline(report.name)}: ${report.status}\n\n${tell(tally)}\n`;
+    const sections = ORDER.flatMap((status) =>
+        report.checks
+            .filter(({ finding }) => finding.status === status)
+            .map((checked) => section(checked, tell)),
+    );
+    return summary(
+        head,
+        sections,
+        ({ limit, left, total }) => `\n${tell(messages.leftOut(limit, left, total))}\n`,
+        within,
+    );
 }
 
 /** What the parts of a fingerprint are framed under. */
@@ -99,21 +79,21 @@ const TAG = 'lunarlight-doctor/fingerprint/1';
  * The fingerprint of each check of `report`: the crypto package's digest of the doctor's name, the
  * check's id, its file, what it found and how many checks before it said the same with that id
  * about that file, framed as netstrings under the tag, so that it stays while lines are added above
- * the finding. A service keeps the fingerprints it has seen, so the framing and the tag stay as
- * they are.
+ * the finding, and where the report is put in another language, as it is made of the English. A
+ * service keeps the fingerprints it has seen, so the framing and the tag stay as they are.
  */
 export function fingerprints(report: Report): string[] {
     const seen = new Map<string, number>();
     return report.checks.map(({ id, finding }) => {
         const file = finding.location?.file ?? '';
-        const key = JSON.stringify([id, file, finding.what]);
+        const key = JSON.stringify([id, file, finding.english]);
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
         return new Parts('netstring', TAG)
             .part(report.name)
             .part(id)
             .part(file)
-            .part(finding.what)
+            .part(finding.english)
             .part(String(occurrence))
             .digest()
             .hex();
@@ -149,9 +129,22 @@ function uri(file: string): string {
     return percentEncode(file, '/');
 }
 
+/**
+ * Each check of `report` that did not simply hold and that a rendering for a CI places at no file,
+ * as it points at none written from the root and `unplaced` names none, in the order of the
+ * report: the checks no Code Quality issue and no annotation of a check run is of.
+ */
+export function unplacedChecks(report: Report, unplaced: string | undefined): Checked[] {
+    return unplaced === undefined
+        ? report.checks.filter(
+              (checked) => checked.finding.status !== 'ok' && placed(checked) === undefined,
+          )
+        : [];
+}
+
 /** Where the result or the issue of `checked` is: its finding's file, or `unplaced`. */
-function fileOf({ finding }: Checked, unplaced: string | undefined): string | undefined {
-    return finding.location?.file ?? unplaced;
+function fileOf(checked: Checked, unplaced: string | undefined): string | undefined {
+    return placed(checked)?.file ?? unplaced;
 }
 
 /**
@@ -181,12 +174,13 @@ export function sarif(
             return [];
         }
         const file = fileOf(checked, unplaced);
-        const line = finding.location?.line;
+        const location = placed(checked);
+        const line = location?.line;
         // A column of none is left out, as JSON leaves out what is undefined.
         const region =
             line === undefined
                 ? {}
-                : { region: { startLine: line, startColumn: finding.location?.column } };
+                : { region: { startLine: line, startColumn: location?.column } };
         const locations =
             file === undefined
                 ? {}
@@ -222,7 +216,7 @@ export function sarif(
                     [ROOT]: {
                         ...(root === undefined ? {} : { uri: rooted(root) }),
                         description: {
-                            text: 'The root of what the doctor looks at, which every file is written from.',
+                            text: messages.root().english,
                         },
                     },
                 },
@@ -279,7 +273,7 @@ export function codeQuality(
                       check_name: checked.id,
                       fingerprint: printed[at],
                       severity,
-                      location: { path, lines: { begin: checked.finding.location?.line ?? 1 } },
+                      location: { path, lines: { begin: placed(checked)?.line ?? 1 } },
                   },
               ];
     });

@@ -1,25 +1,15 @@
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand is langer dan {$limit :integer useGrouping=never} byte}}
-* {{het bestand is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "694bfa7165256620"
-
 [kind.too_many_lines]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{het bestand heeft meer dan {$limit :integer useGrouping=never} regel}}
-* {{het bestand heeft meer dan {$limit :integer useGrouping=never} regels}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand heeft meer dan {$most :integer useGrouping=never} regel}}
+* {{het bestand heeft meer dan {$most :integer useGrouping=never} regels}}
 """
 state = "reviewed"
 source = "3d3d43369a59dc99"
 
 [kind.too_deep]
-message = "lijsten en tabellen zijn dieper genest dan {$limit :integer useGrouping=never}"
+message = "lijsten en tabellen zijn dieper genest dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "0fdad93a670e951c"
 
@@ -37,6 +27,16 @@ source = "bd46482430b3098e"
 message = "de tabel heeft die sleutel al"
 state = "reviewed"
 source = "3bd851f4d65164c8"
+
+[kind.no_source]
+message = "het pad in het bestand om uit over te nemen noemt geen waarde"
+state = "reviewed"
+source = "54da58f6b72bdeb2"
+
+[kind.source_mismatch]
+message = "het pad in het bestand om uit over te nemen gaat door een waarde van een andere soort"
+state = "reviewed"
+source = "152ecf050904c189"
 
 [reason.toml]
 message = "de TOML-lezer weigert het bestand"
@@ -88,10 +88,55 @@ message = "een waarde is niet een van de namen die haar instelling aanneemt"
 state = "reviewed"
 source = "8a844c584aed75f4"
 
-[placed]
-message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: {$fault}"
+[fix.toml]
+message = "Verbeter het bestand op die plek, zoals TOML het schrijft."
 state = "reviewed"
-source = "5b35a1fbe359804c"
+source = "72e4880548475a7c"
+
+[fix.refused_setting]
+message = "Verander de instelling op die plek in een die deze toepassing aanneemt."
+state = "reviewed"
+source = "deee23d35b1f52f6"
+
+[fix.duplicate_key]
+message = "Houd een van de twee, of verplaats er een naar de tabel waar die in hoort."
+state = "reviewed"
+source = "a5f9e870baad025a"
+
+[fix.unknown_field]
+message = "Haal de instelling weg, of verbeter de naam ervan."
+state = "reviewed"
+source = "a9b69763286b178e"
+
+[fix.missing_field]
+message = "Voeg de instelling toe aan de tabel waar die in hoort."
+state = "reviewed"
+source = "c2d88b6f7b9a64a4"
+
+[fix.duplicate_field]
+message = "Houd een van de twee."
+state = "reviewed"
+source = "d2ac2491cf4eb697"
+
+[fix.invalid_type]
+message = "Schrijf de waarde als het type dat de instelling aanneemt, zoals tekst tussen aanhalingstekens."
+state = "reviewed"
+source = "11ad8463572e389c"
+
+[fix.invalid_value]
+message = "Schrijf een waarde die de instelling aanneemt."
+state = "reviewed"
+source = "d5685f5291b05d7d"
+
+[fix.invalid_length]
+message = "Geef de instelling zoveel items als ze aanneemt."
+state = "reviewed"
+source = "7e2128a7c32cc35d"
+
+[fix.unknown_variant]
+message = "Schrijf een van de namen die de instelling aanneemt."
+state = "reviewed"
+source = "ac82775317d8ef0a"
 
 [placed_setting]
 message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}, instelling {$setting}: {$fault}"
@@ -122,6 +167,16 @@ source = "8cd1502f8aaa178a"
 message = "Het bestand heeft die instelling al."
 state = "reviewed"
 source = "625baca3ff17c871"
+
+[explained.what.no_source]
+message = "Het pad noemt geen instelling die het bestand om uit over te nemen heeft."
+state = "reviewed"
+source = "dccdecbfb461880f"
+
+[explained.what.source_mismatch]
+message = "Het pad gaat door een instelling van het bestand om uit over te nemen van een andere soort dan het noemt, of noemt geen sectie ervan."
+state = "reviewed"
+source = "61b65ea577c8eecd"
 
 [explained.what.duplicate_key]
 message = "Een sleutel is twee keer geschreven in één tabel."
@@ -193,52 +248,12 @@ message = "Wijzig de instelling die er staat, of voeg er een met een andere naam
 state = "reviewed"
 source = "9b91f24666f4fa35"
 
-[explained.todo.refused]
-message = "Verbeter het bestand op die plek, zoals TOML het schrijft."
+[explained.todo.no_source]
+message = "Vergelijk het pad met het bestand om uit over te nemen."
 state = "reviewed"
-source = "72e4880548475a7c"
+source = "a8bf367c31d9646c"
 
-[explained.todo.refused_setting]
-message = "Verander de instelling op die plek in een die deze toepassing aanneemt."
+[explained.todo.source_mismatch]
+message = "Noem een sectie van het bestand om uit over te nemen: een tabel die een kop opent, of een item van een array van tabellen."
 state = "reviewed"
-source = "deee23d35b1f52f6"
-
-[explained.todo.duplicate_key]
-message = "Houd een van de twee, of verplaats er een naar de tabel waar die in hoort."
-state = "reviewed"
-source = "a5f9e870baad025a"
-
-[explained.todo.unknown_field]
-message = "Haal de instelling weg, of verbeter de naam ervan."
-state = "reviewed"
-source = "a9b69763286b178e"
-
-[explained.todo.missing_field]
-message = "Voeg de instelling toe aan de tabel waar die in hoort."
-state = "reviewed"
-source = "c2d88b6f7b9a64a4"
-
-[explained.todo.duplicate_field]
-message = "Houd een van de twee."
-state = "reviewed"
-source = "d2ac2491cf4eb697"
-
-[explained.todo.invalid_type]
-message = "Schrijf de waarde als het type dat de instelling aanneemt, zoals tekst tussen aanhalingstekens."
-state = "reviewed"
-source = "11ad8463572e389c"
-
-[explained.todo.invalid_value]
-message = "Schrijf een waarde die de instelling aanneemt."
-state = "reviewed"
-source = "d5685f5291b05d7d"
-
-[explained.todo.invalid_length]
-message = "Geef de instelling zoveel items als ze aanneemt."
-state = "reviewed"
-source = "7e2128a7c32cc35d"
-
-[explained.todo.unknown_variant]
-message = "Schrijf een van de namen die de instelling aanneemt."
-state = "reviewed"
-source = "ac82775317d8ef0a"
+source = "1e37c9632d74175c"

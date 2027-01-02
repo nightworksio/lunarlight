@@ -122,16 +122,16 @@ fn a_wiring_is_the_needs_of_each_it_is_made_of_and_how_much_it_keeps() {
         .and(Wiring::of(Need::fault("a fault")).keeping(2_u16));
     assert_eq!(
         format!("{wiring:?}"),
-        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], reads: [], kept: 2 }"#
+        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], reads: [], changing: [], meets: 0, held: false, kept: 2 }"#
     );
     assert_eq!(
         format!("{:?}", Wiring::nothing()),
-        "Wiring { needs: [], reads: [], kept: 0 }"
+        "Wiring { needs: [], reads: [], changing: [], meets: 0, held: false, kept: 0 }"
     );
     let session = || Wiring::where_given(Need::fault("a session"));
     assert_eq!(
         format!("{:?}", session().and(session())),
-        r#"Wiring { needs: [], reads: [Need("a session")], kept: 0 }"#
+        r#"Wiring { needs: [], reads: [Need("a session")], changing: [], meets: 0, held: false, kept: 0 }"#
     );
 }
 
@@ -541,7 +541,7 @@ fn whatever_reads_a_body_whole_says_what_for() {
     assert_eq!(refused_beside::<crate::Body>(), whole("its body as bytes"));
     assert_eq!(refused_beside::<crate::Text>(), whole("its body as text"));
     assert_eq!(
-        refused_beside::<Request<Vec<u8>>>(),
+        refused_beside::<Request<crate::Body>>(),
         whole("the whole request")
     );
     assert_eq!(
@@ -575,4 +575,266 @@ fn what_reads_a_body_whole_names_what_is_taken_in_its_place() {
     let refused = "its body piece by piece beside a form, which needs it whole: \
                    take `Fields`, which reads none of it";
     assert!(said.iter().any(|said| said == refused), "{said:?}");
+}
+
+/// What [`Acting`] asks of a route that changes something, and [`Vouched`]
+/// and [`Unvouched`] give.
+struct Vouch;
+
+/// Who a request acts for, which a page of another site could send.
+struct Acting;
+
+impl<C> Extract<C> for Acting {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        let vouched = Need::given::<Vouch>("a vouch", "`Vouched` or `Unvouched`");
+        Wiring::nothing().and(Wiring::changing(vouched))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+/// That a request was vouched for.
+struct Vouched;
+
+impl<C> Extract<C> for Vouched {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing().meeting::<Vouch>()
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+/// That a route goes without a vouch on purpose.
+struct Unvouched;
+
+impl<C> Extract<C> for Unvouched {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing().meeting::<Vouch>().meeting::<Vouch>()
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn what_a_change_needs_is_needed_of_a_route_that_changes_something_alone() {
+    let app = App::new(())
+        .get("/read", |_: Acting| async {})
+        .unwrap()
+        .route(Method::HEAD, "/read", |_: Acting| async {})
+        .unwrap()
+        .route(Method::OPTIONS, "/read", |_: Acting| async {})
+        .unwrap()
+        .post("/write", |_: Acting| async {})
+        .unwrap()
+        .route(Method::DELETE, "/write", |_: Acting, _: Acting| async {})
+        .unwrap()
+        .post("/vouched", |_: Vouched, _: Acting| async {})
+        .unwrap()
+        .post("/unvouched", |_: Acting, _: Unvouched| async {})
+        .unwrap()
+        .fallback(|_: Acting| async {})
+        .unwrap();
+    let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
+    assert_eq!(
+        unwired(app),
+        [
+            format!("POST /write {what}"),
+            format!("DELETE /write {what}"),
+            format!("the fallback {what}"),
+        ]
+    );
+    let vouched = App::new(())
+        .fallback(|_: Vouched, _: Acting| async {})
+        .unwrap();
+    assert_eq!(unwired(vouched), [""; 0]);
+}
+
+#[test]
+fn what_a_group_reads_of_a_change_is_needed_of_its_routes_that_change_something() {
+    let app = App::new(())
+        .group(
+            Group::new("/a").wired(<Acting as Extract<()>>::wiring()),
+            |app| {
+                app.get("", || async {})?
+                    .post("", || async {})?
+                    .put("", |_: Vouched| async {})
+            },
+        )
+        .unwrap();
+    let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
+    assert_eq!(unwired(app), [format!("POST /a {what}")]);
+    let given = Wiring::changing(Need::given::<Vouch>("a vouch", "")).given(TypeId::of::<Vouch>());
+    assert_eq!(given.changing.len(), 0);
+    let met = Wiring::changing(Need::given::<Vouch>("a vouch", "")).meeting::<Team>();
+    assert_eq!(met.changes(true).needs.len(), 1);
+}
+
+/// Middleware that reads who a request acts for.
+struct Acts;
+
+impl Before for Acts {
+    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        std::future::ready(Ok(()))
+    }
+
+    fn wiring(&self) -> Wiring {
+        <Acting as Extract<()>>::wiring()
+    }
+}
+
+/// The routes of the tests of what the application asks of a change: one
+/// that changes something and checks nothing, one that is vouched for, and
+/// one that reads.
+fn changing(app: App<()>) -> App<()> {
+    app.post("/naked", || async {})
+        .unwrap()
+        .post("/vouched", |_: Vouched| async {})
+        .unwrap()
+        .get("/read", || async {})
+        .unwrap()
+}
+
+#[test]
+fn what_middleware_asks_of_a_change_is_needed_of_each_route_that_changes_something() {
+    let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
+    let before = changing(App::new(()).before(Acts));
+    assert_eq!(unwired(before), [format!("POST /naked {what}")]);
+    let after = changing(App::new(()))
+        .before(Acts)
+        .fallback(|| async {})
+        .unwrap();
+    assert_eq!(
+        unwired(after),
+        [
+            format!("POST /naked {what}"),
+            format!("the fallback {what}")
+        ]
+    );
+    let first = changing(App::new(()))
+        .admitting_first::<Acting>(&[])
+        .unwrap();
+    assert_eq!(unwired(first), [format!("POST /naked {what}")]);
+    let met = App::new(()).admitting_first::<Vouching>(&[]).unwrap();
+    assert_eq!(unwired(changing(met).before(VouchedActs)), [""; 0]);
+}
+
+/// Middleware that reads who a request acts for and vouches for it itself.
+struct VouchedActs;
+
+impl Before for VouchedActs {
+    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        std::future::ready(Ok(()))
+    }
+
+    fn wiring(&self) -> Wiring {
+        <Acting as Extract<()>>::wiring().meeting::<Vouch>()
+    }
+}
+
+/// What is taken first, which reads who a request acts for and vouches
+/// for it.
+struct Vouching;
+
+impl<C> Extract<C> for Vouching {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        <Acting as Extract<C>>::wiring().and(<Vouched as Extract<C>>::wiring())
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_connection_that_reads_what_a_change_needs_is_held_to_the_origin_alone() {
+    let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
+    let vouched = <Acting as Extract<()>>::wiring().and(<Vouched as Extract<()>>::wiring());
+    let open = App::new(()).any_origin().connecting(vouched);
+    assert_eq!(
+        unwired(open),
+        [format!("a connection its host holds {what}")]
+    );
+    let listened = App::new(())
+        .listening(crate::testing::listening())
+        .connecting(<Acting as Extract<()>>::wiring());
+    assert!(started(listened).is_ok());
+}
+
+/// What `app` starts as, on a host that runs nothing.
+fn started<K: Hold>(app: App<(), K>) -> Result<(), StartError> {
+    let started = lunarlight_testkit::answered(app.start(Runs::nothing()));
+    started.expect("the start answers at once").map(drop)
+}
+
+#[cfg(feature = "sse")]
+#[test]
+fn a_stream_that_reads_what_a_change_needs_is_held_to_the_origin_alone() {
+    let feed =
+        |_: Acting, _: Vouched, stream: crate::EventStream| async move { stream.channel(4).1 };
+    let what = "takes a vouch, which `Vouched` or `Unvouched` gives";
+    let open = App::new(()).any_origin().events("/feed", feed).unwrap();
+    assert_eq!(unwired(open), [format!("GET /feed {what}")]);
+    let asked = App::new(())
+        .any_origin()
+        .before(Acts)
+        .events("/feed", |stream: crate::EventStream| async move {
+            stream.channel(4).1
+        })
+        .unwrap();
+    assert_eq!(unwired(asked), [format!("GET /feed {what}")]);
+    let listened = App::new(())
+        .listening(crate::testing::listening())
+        .events("/feed", feed)
+        .unwrap();
+    assert!(started(listened).is_ok());
+}
+
+#[cfg(feature = "sse")]
+#[test]
+fn a_connection_whose_origin_nobody_checks_never_starts() {
+    let feed = |stream: crate::EventStream| async move { stream.channel(4).1 };
+    let app = App::new(())
+        .events("/feed", feed)
+        .unwrap()
+        .get("/read", || async {})
+        .unwrap()
+        .connecting(Wiring::nothing());
+    let refused = started(app).unwrap_err();
+    assert_eq!(refused.kind(), "unlistened");
+    assert_eq!(
+        refused.to_string(),
+        "the application holds connections a page of any site may open, \
+         and checks no origin: GET /feed, a connection its host holds"
+    );
+    assert!(refused.step().is_none() && std::error::Error::source(&refused).is_none());
+    let open = App::new(()).any_origin().events("/feed", feed).unwrap();
+    assert!(started(open).is_ok());
+    let listened = App::new(())
+        .listening(crate::testing::listening())
+        .events("/feed", feed)
+        .unwrap();
+    assert!(started(listened).is_ok());
+    assert!(started(App::new(()).get("/read", || async {}).unwrap()).is_ok());
+}
+
+#[test]
+fn what_holds_a_connection_holds_it_with_anything_beside_it() {
+    let held = || Wiring::nothing().holding();
+    assert!(held().and(Wiring::nothing()).held);
+    assert!(Wiring::nothing().and(held()).held);
+    assert!(!Wiring::nothing().and(Wiring::nothing()).held);
 }

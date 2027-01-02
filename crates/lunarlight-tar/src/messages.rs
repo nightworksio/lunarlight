@@ -97,6 +97,11 @@ pub(crate) const fn kind_unsupported() -> Message<'static> {
     Message::plain("tar.kind.unsupported", "an entry is of a type that is not read")
 }
 
+/// An archive holds many files in one, and an entry is one of them. It is said as an archive is written.
+pub(crate) const fn kind_wrong_size() -> Message<'static> {
+    Message::plain("tar.kind.wrong_size", "an entry was not given as many bytes as it says it holds")
+}
+
 /// A header stands before each entry and says what it is. They are counted from 0. The fault is one of the messages under `kind`.
 pub(crate) fn at_header(header: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
     let header: Whole = header.into();
@@ -127,5 +132,5 @@ pub(crate) const fn explained_todo_distrust() -> Sentence<'static> {
 /// It is said to whoever made the archive. A sparse file is one whose empty parts are left out.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_repack() -> Sentence<'static> {
-    Sentence::plain("tar.explained.todo.repack", "Pack it again without sparse files and without a format of the writer's own.")
+    Sentence::plain("tar.explained.todo.repack", "Pack it again with files and directories alone, and none of them sparse.")
 }

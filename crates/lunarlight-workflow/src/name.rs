@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use lunarlight_named::{HeldKind, held};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -38,13 +39,15 @@ impl WorkflowName {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_NAME_BYTES`], or
+    /// [`WorkflowNameError`] where it is empty, longer than [`MOST_NAME_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(name: &str) -> Result<Self, Misnamed> {
+    pub fn new(name: &str) -> Result<Self, WorkflowNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || (at > 0 && byte == b'-')
         };
-        checked(name, Named::Workflow, MOST_NAME_BYTES, takes).map(Self)
+        held(name, MOST_NAME_BYTES, takes)
+            .map_err(|refused| WorkflowNameError::of(Named::Workflow, refused))?;
+        Ok(Self(name.to_owned()))
     }
 
     /// The name, as written.
@@ -78,13 +81,15 @@ impl InstanceId {
     ///
     /// # Errors
     ///
-    /// [`Misnamed`] where it is empty, longer than [`MOST_ID_BYTES`], or
+    /// [`WorkflowNameError`] where it is empty, longer than [`MOST_ID_BYTES`], or
     /// holds a byte it may not, naming where.
-    pub fn new(id: &str) -> Result<Self, Misnamed> {
+    pub fn new(id: &str) -> Result<Self, WorkflowNameError> {
         let takes = |at: usize, byte: u8| {
             byte.is_ascii_alphanumeric() || byte == b'_' || (at > 0 && byte == b'-')
         };
-        checked(id, Named::Instance, MOST_ID_BYTES, takes).map(Self)
+        held(id, MOST_ID_BYTES, takes)
+            .map_err(|refused| WorkflowNameError::of(Named::Instance, refused))?;
+        Ok(Self(id.to_owned()))
     }
 
     /// The id, as written.
@@ -103,58 +108,10 @@ impl fmt::Display for InstanceId {
 /// Whether `name` is a step's name: not empty, no more than
 /// [`MOST_STEP_BYTES`], and holding no control character and no `/`, which
 /// a step's record is written with.
-pub(crate) fn step(name: &str) -> Result<(), Misnamed> {
+pub(crate) fn step(name: &str) -> Result<(), WorkflowNameError> {
     let takes = |_: usize, byte: u8| !byte.is_ascii_control() && byte != b'/';
-    checked(name, Named::Step, MOST_STEP_BYTES, takes).map(drop)
-}
-
-/// `text`, where it is not empty, holds no more than `most` bytes, and
-/// each of its bytes is one `takes` takes at its place.
-fn checked(
-    text: &str,
-    of: Named,
-    most: usize,
-    takes: impl Fn(usize, u8) -> bool,
-) -> Result<String, Misnamed> {
-    let refused = |reason, at| Misnamed { of, reason, at };
-    if text.is_empty() {
-        return Err(refused(MisnamedKind::Empty, 0));
-    }
-    if text.len() > most {
-        return Err(refused(MisnamedKind::Long, most));
-    }
-    match text
-        .bytes()
-        .enumerate()
-        .find(|&(at, byte)| !takes(at, byte))
-    {
-        Some((at, _)) => Err(refused(MisnamedKind::Byte, at)),
-        None => Ok(text.to_owned()),
-    }
-}
-
-/// Why a name or an id is not one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum MisnamedKind {
-    /// It is empty.
-    Empty,
-    /// It is longer than its bound.
-    Long,
-    /// It holds a byte it may not.
-    Byte,
-}
-
-impl MisnamedKind {
-    /// The kind's name, in `snake_case`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::Long => "long",
-            Self::Byte => "byte",
-        }
-    }
+    held(name, MOST_STEP_BYTES, takes)
+        .map_err(|refused| WorkflowNameError::of(Named::Step, refused))
 }
 
 /// What was to be named.
@@ -171,22 +128,28 @@ enum Named {
 /// It names the place and not the byte, which is what was written and may
 /// be anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Misnamed {
+pub struct WorkflowNameError {
     of: Named,
-    reason: MisnamedKind,
+    reason: HeldKind,
     at: usize,
 }
 
-impl Misnamed {
+impl WorkflowNameError {
+    /// `of` refused as `named`'s [`held`] says why and where.
+    fn of(of: Named, (reason, at): (HeldKind, usize)) -> Self {
+        Self { of, reason, at }
+    }
+
     /// The error's kind, `misnamed`, the one a caller matches.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "misnamed"
     }
 
-    /// Why, as one of a few kinds.
+    /// Why, as one of a few kinds: `named`'s, `empty`, `too_long` or
+    /// `character`, as every name a component keeps is refused.
     #[must_use]
-    pub const fn reason(&self) -> MisnamedKind {
+    pub const fn reason(&self) -> HeldKind {
         self.reason
     }
 
@@ -198,7 +161,7 @@ impl Misnamed {
     }
 }
 
-impl Misnamed {
+impl WorkflowNameError {
     fn message(&self) -> Message<'static> {
         let name = match self.of {
             Named::Workflow => messages::named_workflow(),
@@ -206,16 +169,18 @@ impl Misnamed {
             Named::Step => messages::named_step(),
         };
         match self.reason {
-            MisnamedKind::Empty => messages::misnamed_empty(&name).into_owned(),
-            MisnamedKind::Long => messages::misnamed_long(&name, self.at).into_owned(),
-            MisnamedKind::Byte => messages::misnamed_byte(&name, self.at).into_owned(),
+            HeldKind::Empty => messages::misnamed_empty(&name).into_owned(),
+            HeldKind::TooLong => messages::misnamed_too_long(&name, self.at).into_owned(),
+            // A byte it may not hold, and a kind `named` comes to name
+            // after this was written, is refused at its place.
+            _ => messages::misnamed_character(&name, self.at).into_owned(),
         }
     }
 }
 
-lunarlight_said::says!(Misnamed);
+lunarlight_said::says!(WorkflowNameError);
 
-impl std::error::Error for Misnamed {}
+impl std::error::Error for WorkflowNameError {}
 
 #[cfg(test)]
 mod tests {
@@ -226,14 +191,14 @@ mod tests {
         assert_eq!(WorkflowName::new("orders-2").unwrap().as_str(), "orders-2");
         assert_eq!(WorkflowName::new("orders").unwrap().to_string(), "orders");
         let refused = |name: &str| WorkflowName::new(name).unwrap_err();
-        assert_eq!(refused("").reason(), MisnamedKind::Empty);
-        assert_eq!(refused("Orders").reason(), MisnamedKind::Byte);
+        assert_eq!(refused("").reason(), HeldKind::Empty);
+        assert_eq!(refused("Orders").reason(), HeldKind::Character);
         assert_eq!(refused("-orders").at(), 0);
         assert_eq!(refused("my_orders").at(), 2);
         let long = refused(&"a".repeat(MOST_NAME_BYTES + 1));
         assert_eq!(
             (long.reason(), long.at()),
-            (MisnamedKind::Long, MOST_NAME_BYTES)
+            (HeldKind::TooLong, MOST_NAME_BYTES)
         );
         assert!(WorkflowName::new(&"a".repeat(MOST_NAME_BYTES)).is_ok());
     }
@@ -244,23 +209,23 @@ mod tests {
         assert_eq!(InstanceId::new("a").unwrap().to_string(), "a");
         assert_eq!(
             InstanceId::new("-a").unwrap_err().reason(),
-            MisnamedKind::Byte
+            HeldKind::Character
         );
         assert_eq!(InstanceId::new("a b").unwrap_err().at(), 1);
         assert!(InstanceId::new(&"a".repeat(MOST_ID_BYTES)).is_ok());
         let long = InstanceId::new(&"a".repeat(MOST_ID_BYTES + 1)).unwrap_err();
-        assert_eq!(long.reason(), MisnamedKind::Long);
+        assert_eq!(long.reason(), HeldKind::TooLong);
     }
 
     #[test]
     fn a_step_holds_no_slash_and_no_control_character() {
         assert!(step("charge the card").is_ok());
         assert_eq!(step("a/b").unwrap_err().at(), 1);
-        assert_eq!(step("a\nb").unwrap_err().reason(), MisnamedKind::Byte);
-        assert_eq!(step("").unwrap_err().reason(), MisnamedKind::Empty);
+        assert_eq!(step("a\nb").unwrap_err().reason(), HeldKind::Character);
+        assert_eq!(step("").unwrap_err().reason(), HeldKind::Empty);
         assert!(step(&"é".repeat(MOST_STEP_BYTES / 2)).is_ok());
         let long = step(&"a".repeat(MOST_STEP_BYTES + 1)).unwrap_err();
-        assert_eq!(long.reason(), MisnamedKind::Long);
+        assert_eq!(long.reason(), HeldKind::TooLong);
     }
 
     #[test]
@@ -277,7 +242,7 @@ mod tests {
         assert_eq!(long.to_string(), "a step's name is longer than 128 bytes");
         assert_eq!(
             lunarlight_said::Says::said(&refused).json(),
-            r#"{"id":"workflow.misnamed.byte","arguments":{"name":{"id":"workflow.named.workflow","arguments":{}},"at":2}}"#
+            r#"{"id":"workflow.misnamed.character","arguments":{"name":{"id":"workflow.named.workflow","arguments":{}},"at":2}}"#
         );
         assert_eq!(
             lunarlight_said::Says::said(&empty).json(),
@@ -285,12 +250,12 @@ mod tests {
         );
         assert_eq!(
             lunarlight_said::Says::said(&long).json(),
-            r#"{"id":"workflow.misnamed.long","arguments":{"name":{"id":"workflow.named.step","arguments":{}},"most":128}}"#
+            r#"{"id":"workflow.misnamed.too_long","arguments":{"name":{"id":"workflow.named.step","arguments":{}},"most":128}}"#
         );
-        let names: Vec<&str> = [MisnamedKind::Empty, MisnamedKind::Long, MisnamedKind::Byte]
-            .into_iter()
-            .map(MisnamedKind::name)
-            .collect();
-        assert_eq!(names, ["empty", "long", "byte"]);
+        let reasons = [empty.reason(), long.reason(), refused.reason()];
+        assert_eq!(
+            reasons.map(HeldKind::name),
+            ["empty", "too_long", "character"]
+        );
     }
 }

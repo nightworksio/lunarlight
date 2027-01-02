@@ -9,10 +9,11 @@
 //!
 //! - `dotenv/read/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": {
 //!   "settings" } }`, every setting in the order the file has them, each `{
-//!   "key", "value", "refers" }`.
+//!   "key", "value", "refers", "inherits" }`, `inherits` for a key alone,
+//!   whose value is empty.
 //! - `dotenv/set/…`, `dotenv/put/…` and `dotenv/insert/…`: `{ "text",
-//!   "key", "value" }`; `dotenv/remove/…`: `{ "text", "key" }`; and
-//!   `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
+//!   "key", "value" }`; `dotenv/remove/…` and `dotenv/remove_last/…`:
+//!   `{ "text", "key" }`; and `dotenv/rename/…`: `{ "text", "key", "to" }`. Each answers the text
 //!   the file is once it is edited, by `set` only where the file sets the
 //!   key, by `put` with it added where it does not, and by `insert` only
 //!   where it does not.
@@ -58,30 +59,31 @@
 //!   "path", "key" }`. Each answers the text the file is once it is
 //!   edited.
 //!
-//! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
-//! kind, the byte from 0 and the line from 1 it is at, in the text that was
-//! read or, for a change past the bounds or one the text it would make is
-//! refused for, in the text it would make, and
-//! `null` for both where what was asked is the reason or a TOML reader
-//! named no place. The kinds are `too_large`, `too_many_lines`,
-//! `line_break`, `key`, `path`, `no_path`, `mismatch`, `not_scalar`,
-//! `key_exists`, `marks`, `body`, `unclosed`, `nested`,
-//! those `lunarlight-yaml` names, those `lunarlight-toml` names, those
-//! `lunarlight-json` names, for a PHP file `php`, `php_too_deep`,
-//! `php_no_array` and `php_expression`, and for an XML file `xml`,
-//! `doctype`, `entity`, `too_deep`, `no_root` and `unwritable`. A
-//! refusal a TOML reader would give answers `fix` too: the sentence that
-//! says how to put it right, as `lunarlight-toml` words it.
+//! A refusal is expected as `{ "error", "at", "line" }`: its kind, the
+//! byte from 0 and the line from 1 it is at, in the text that was read or,
+//! for a change past the bounds or one the text it would make is refused
+//! for, in the text it would make. Both are left out where what was asked
+//! is the reason or a TOML reader named no place. The kinds are `too_large`, `too_many_lines` and
+//! `too_deep` for a bound of any format, `line_break`, `key`, `path`,
+//! `no_path`, `mismatch`, `not_scalar`, `key_exists`, `marks`, `body`,
+//! `unclosed`, `nested`, those `lunarlight-yaml` names, those
+//! `lunarlight-toml` names, those `lunarlight-json` names, but their
+//! bounds, for a PHP file `php`, `php_no_array` and `php_expression`, and
+//! for an XML file `xml`, `xml_doctype`, `xml_entity`, `xml_no_root` and
+//! `xml_unwritable`.
 //!
 //! - `where/…`: a refusal, asked as the case named by the directories
-//!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`, and
-//!   answered with where it is in full: `{ "ok": { "error", "at", "line",
-//!   "column", "path" } }`, the column from 1 in characters on its line,
+//!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`. What is
+//!   asked is where the refusal is, so all of that is the answer, and a key
+//!   path, which is a list, may be in it: `{ "ok": { "error", "at", "line",
+//!   "column", "path" } }`, each `null` where there is none, the column from 1 in characters on its line,
 //!   and `path` the key path of the setting it is about, as `path/get/…`
 //!   names one, or `null` where it is about none; a TOML file's holds an
-//!   item of an array as its index from `0`. A YAML file's lines end at
-//!   `\n`, `\r\n` and a lone `\r`; the other formats' at `\n`, a `\r`
-//!   before it part of the end.
+//!   item of an array as its index from `0`. A YAML and a JSON file's
+//!   lines end at `\n`, `\r\n` and a lone `\r`, and are counted so for
+//!   their bound too; the other formats' at `\n`, a `\r` before it part of
+//!   the end. A refusal a TOML reader would give answers `fix` too: the
+//!   sentence that says how to put it right, as `lunarlight-toml` words it.
 
 #[cfg(test)]
 mod runner {
@@ -90,7 +92,7 @@ mod runner {
     use lunarlight_config::{
         Dotenv, Error, Format, Ini, Limits, Marker, Php, Regions, Standing, path,
     };
-    use lunarlight_testkit::vectors::{Vector, hex, unhex};
+    use lunarlight_testkit::vectors::{Vector, error_on_line, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -171,23 +173,30 @@ mod runner {
         }
     }
 
-    /// The answer, or the refusal as its kind, the byte and the line it
-    /// is at, `null` where what was asked is the reason.
+    /// The answer, or the refusal as its kind, and the byte and the line it
+    /// is at where it is at one.
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => refused(
-                &error,
-                json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
-            ),
+            Err(error) => {
+                let mut refusal = error_on_line(error.kind(), error.line());
+                if let Some(at) = error.at() {
+                    refusal["at"] = json!(at);
+                }
+                refusal
+            }
         }
     }
 
-    /// A refusal answered as `fields`, with the fix it carries where it
-    /// carries one.
-    fn refused(error: &Error, mut fields: Json) -> Json {
-        if let (Some(fix), Some(object)) = (error.fix(), fields.as_object_mut()) {
-            object.insert("fix".to_owned(), json!(fix));
+    /// The answer to a case of `where/`: all of where `error` is, with the
+    /// fix it carries where it carries one.
+    fn refused(error: &Error) -> Json {
+        let mut fields = json!({
+            "error": error.kind(), "at": error.at(), "line": error.line(),
+            "column": error.column(), "path": error.path(),
+        });
+        if let Some(fix) = error.fix() {
+            fields["fix"] = json!(fix.english());
         }
         json!({ "ok": fields })
     }
@@ -275,13 +284,7 @@ mod runner {
         let kind: Vec<&str> = asked.splitn(3, '/').take(2).collect();
         match asking(&kind, case, input) {
             Ok(answer) => panic!("{case} asks for a refusal, and was answered {answer}"),
-            Err(error) => refused(
-                &error,
-                json!({
-                    "error": error.kind(), "at": error.at(), "line": error.line(),
-                    "column": error.column(), "path": error.path(),
-                }),
-            ),
+            Err(error) => refused(&error),
         }
     }
 
@@ -295,7 +298,10 @@ mod runner {
                 let settings: Vec<Json> = file
                     .settings()
                     .map(|(key, value)| {
-                        json!({ "key": key, "value": value.text(), "refers": value.refers() })
+                        json!({
+                            "key": key, "value": value.text(), "refers": value.refers(),
+                            "inherits": value.inherits(),
+                        })
                     })
                     .collect();
                 json!({ "settings": settings })
@@ -368,6 +374,7 @@ mod runner {
             "put" => file.put(&key, &value())?,
             "insert" => file.insert(&key, &value())?,
             "remove" => file.remove(&key)?,
+            "remove_last" => file.remove_last(&key)?,
             "rename" => file.rename(&key, &Input::given(input.to.as_ref(), "to"))?,
             other => panic!("no kind of .env case {other}"),
         }

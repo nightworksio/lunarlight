@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/three-backticks-with-nothing-glued-before-a-flag-with-no-value",
+  "input": {
+    "text": "TOKEN= ```\tsshpass -p "
+  },
+  "expect": {
+    "ok": {
+      "text": "TOKEN= ```\tsshpass -p ",
+      "report": {}
+    }
+  }
+}

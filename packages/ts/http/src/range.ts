@@ -13,7 +13,7 @@ import {
     least,
     lower,
     trimmedEnd,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import { tokenAt } from './field.ts';
 import type { HttpResponse } from './response.ts';
@@ -542,9 +542,14 @@ class Reader {
             throw new ByteRangeError('malformed', start);
         }
         this.at = start + read.length;
-        const number = BigInt(read);
-        if (number > MOST_U64) {
-            throw new ByteRangeError('number', start);
+        // Refused at the digit that takes it past 64 bits, so no `BigInt` as long as the field is
+        // made of it. Zeros before it are read, as the crate's `u64` reads them.
+        let number = 0n;
+        for (const digit of read) {
+            number = number * 10n + BigInt(digit);
+            if (number > MOST_U64) {
+                throw new ByteRangeError('number', start);
+            }
         }
         return number;
     }
@@ -559,7 +564,7 @@ class Reader {
         }
         const first = this.number();
         this.expect('-');
-        if (!/\d/.test(this.#field.charAt(this.at))) {
+        if (!isDigit(this.#field.codePointAt(this.at))) {
             return ByteRange.startingAt(first);
         }
         const range = ByteRange.span(first, this.number());

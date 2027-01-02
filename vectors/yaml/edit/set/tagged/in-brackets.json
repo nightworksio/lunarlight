@@ -1,0 +1,29 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/in-brackets",
+  "input": {
+    "text": "p: [1]\n",
+    "path": [
+      "p",
+      "0"
+    ],
+    "tags": true,
+    "value": [
+      {
+        "$tagged": [
+          "!<tag:example.com,2026:x>",
+          "b"
+        ]
+      },
+      {
+        "$tagged": [
+          "!",
+          "c"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "p: [[!<tag:example.com,2026:x> b, ! c]]\n"
+  }
+}

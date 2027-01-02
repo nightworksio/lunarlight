@@ -1,20 +1,44 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the limits a schema is read
 //! and a value checked within where the caller sets none, the dialect, the
-//! keywords taken in the order they are applied, the formats asserted, and
-//! each kind of error with what it says.
+//! keywords taken in the order they are applied, the formats asserted, the
+//! name of each kind of error of this crate's own, and of each limit a
+//! bound names.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{DIALECT, FORMATS, KEYWORDS, Kind, Limits};
+use crate::{Bound, DIALECT, FORMATS, KEYWORDS, Kind, Limits};
 
 #[test]
 fn the_tables_are_the_constants() {
-    let kinds = Kind::ALL.map(|kind| json!([kind.name(), kind.to_string()]));
+    // A text that is not JSON is named as the JSON reader names it.
+    let kinds = [
+        Kind::Untaken,
+        Kind::Dialect,
+        Kind::Invalid,
+        Kind::Pattern,
+        Kind::Remote,
+        Kind::Unresolved,
+        Kind::Duplicate,
+        Kind::Cycle,
+        Kind::TooLarge {
+            what: Bound::Bytes,
+            most: 0,
+        },
+        Kind::TooDeep {
+            what: Bound::Depth,
+            most: 0,
+        },
+        Kind::TooMuch { most: 0 },
+        Kind::Unmodelled,
+    ]
+    .map(Kind::name);
+    let bounds = Bound::ALL.map(Bound::name);
     let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "BOUNDS": bounds,
             "DIALECT": DIALECT,
             "FORMATS": FORMATS.as_slice(),
             "KEYWORDS": KEYWORDS.as_slice(),

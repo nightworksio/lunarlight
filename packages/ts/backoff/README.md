@@ -10,7 +10,7 @@ each wait by a random share answers both.
 
 It works each wait out as the Rust crate `lunarlight-backoff` does, and
 the shared vectors in `vectors/backoff` hold both to that. Nothing of
-Node's, and of the other packages only `bytes`, for a target's UTF-8: it
+Node's, and of the other packages only `shared`, for a target's UTF-8: it
 runs in a Worker as it does in Node.
 
 ```ts

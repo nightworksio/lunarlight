@@ -159,6 +159,7 @@ describe('a text', () => {
             }
             throw new Error('the text was read');
         };
+        expect(() => parseFrame('{}', -1, 8, () => new Error('refused'))).toThrow(RangeError);
         const root = parseFrame('{"op": 1, "t": "a"}', 64, 8, () => new Error('refused'));
         expect(root.kind).toBe('object');
         expect(root.children.map((child) => asString(child))).toEqual([undefined, 'a']);
@@ -406,11 +407,16 @@ describe('a text at its edges', () => {
     });
 
     test('is refused in the words every language says it in', () => {
+        // A text longer or deeper than is read is said as every reader says it.
+        const ids: Partial<Record<Reason, string>> = {
+            too_large: 'said.refused.text_too_long',
+            too_deep: 'said.refused.too_deep',
+        };
         const says = (kind: Reason, limit = 0): string => {
             const refused = new JsonError(kind, new Uint8Array(), 0, limit);
             expect(JSON.parse(JSON.stringify(refused.said))).toMatchObject({
                 id: 'lines.on_line',
-                arguments: { line: 1, fault: { id: `json.kind.${kind}` } },
+                arguments: { line: 1, fault: { id: ids[kind] ?? `json.kind.${kind}` } },
             });
             return refused.message;
         };
@@ -432,5 +438,6 @@ describe('a text at its edges', () => {
         expect(says('duplicate_key')).toBe('line 1: the object has that key more than once');
         expect(says('spelling')).toBe('line 1: the new value is not spelled as JSON spells one');
         expect(says('range')).toBe('line 1: a replacement does not fit the text');
+        expect(says('too_wide', 16)).toBe('line 1: an indent is wider than 16 spaces');
     });
 });

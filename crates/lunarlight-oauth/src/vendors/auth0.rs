@@ -4,7 +4,7 @@ use crate::token_form::TokenForm;
 
 /// How Auth0 writes the access tokens of an API whose token profile is
 /// Auth0's own, the default, for
-/// [`AccessTokens::with_form`](crate::AccessTokens::with_form)
+/// [`AccessTokens::form`](crate::AccessTokens::form)
 /// (<https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles>).
 ///
 /// The `typ` is `JWT`, the client is in `azp`, the scopes are in `scope`,

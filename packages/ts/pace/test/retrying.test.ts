@@ -17,6 +17,7 @@ import {
     type Decision,
     Hint,
     Jitter,
+    MOST_SENDINGS,
     Pace,
     Rate,
     Retry,
@@ -361,6 +362,23 @@ class Waits implements Decision {
         return this.#waits[sent];
     }
 }
+
+test('no request is sent more than the most times, whatever the decision says', async () => {
+    const endless: Decision = { decide: () => ({ kind: 'named', after: 0 }) };
+    const http = answering(...Array<number>(MOST_SENDINGS).fill(503));
+    const [clock, timer] = time();
+    expect(await sent(new Retrying(http.send, clock, timer, endless))).toBe(503);
+    expect(timer.waits()).toHaveLength(MOST_SENDINGS - 1);
+    http.finish();
+    const never = new Scripted(
+        ...Array.from({ length: MOST_SENDINGS }, () => unanswered('broken')),
+    );
+    expect(await sent(new Retrying(never.send, clock, timer, endless))).toEqual([
+        'broken',
+        MOST_SENDINGS,
+    ]);
+    never.finish();
+});
 
 test("a decision of the caller's is asked of every sending in place of a retry", async () => {
     /** The standard rule, but for an answer whose body was too long to read. */

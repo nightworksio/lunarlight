@@ -97,7 +97,7 @@ message = "GitHub does not read `[ ]` in a pattern"
 
 [reason.escape]
 note = "GitHub is the name of a service and stays as it is. A pattern says which paths a line is about."
-message = "GitHub does not read `\\\\` in a pattern"
+message = "GitHub reads `\\\\` in a pattern only before a space, a tab, `\\\\`, `#`, `[` or `]`"
 
 [reason.no_path]
 note = "A pattern says which paths a line is about."

@@ -1,5 +1,5 @@
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::response;
+use lunarlight_withheld::Quoted;
 use serde_json::json;
 
 use super::*;
@@ -214,12 +214,12 @@ fn a_queue_the_forge_has_not_or_a_name_it_cannot_take_is_refused() {
 #[test]
 fn a_flow_given_the_pull_request_s_id_sends_github_its_mutation_at_once() {
     let (urls, found) = asked(
-        github().enqueue(5, HEAD).unwrap().with_node("PR_kw"),
+        github().enqueue(5, HEAD).unwrap().node("PR_kw"),
         &[(200, QUEUED)],
     );
     assert_eq!(urls, ["POST https://api.github.com/graphql"]);
     found.unwrap();
-    let mut flow = github().dequeue(5).unwrap().with_node("PR_kw");
+    let mut flow = github().dequeue(5).unwrap().node("PR_kw");
     assert_eq!(
         shown(&flow.start()).1,
         json!({ "query": DEQUEUE, "variables": { "id": "PR_kw" } })
@@ -230,7 +230,7 @@ fn a_flow_given_the_pull_request_s_id_sends_github_its_mutation_at_once() {
         "started again, it sends the mutation again"
     );
     let (urls, found) = asked(
-        gitlab().enqueue(5, HEAD).unwrap().with_node("PR_kw"),
+        gitlab().enqueue(5, HEAD).unwrap().node("PR_kw"),
         &[(201, "[]")],
     );
     assert_eq!(urls.len(), 1);

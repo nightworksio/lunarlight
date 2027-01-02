@@ -5,9 +5,9 @@ use std::ffi::OsStr;
 
 use lunarlight_doctor::{Finding, Report};
 
-use crate::Tools;
 use crate::checks::{failed, missing};
 use crate::kit::Kit;
+use crate::{Tools, words};
 
 /// The tools `install` installs, each by its name in the manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,16 +33,13 @@ pub fn install(tools: &Tools, kit: &Kit, home: Option<&str>, install: &Install) 
     for tool in &install.tools {
         let arguments = [script.as_os_str(), OsStr::new(tool)];
         let finding = match tools.run_with("bash", &arguments, &with) {
-            None => missing("bash", "Installing"),
-            Some(ran) if ran.passed() => Finding::ok(format!("{tool} is installed at its pin")),
+            None => missing("bash", &words::title_installing()),
+            Some(ran) if ran.passed() => Finding::ok(words::install_holds(tool)),
             Some(ran) => failed(
                 Finding::fail(
-                    format!("{tool} cannot be installed at its pin"),
-                    "jq, curl or tar is not on the PATH, the manifest names no such tool, \
-                     the download failed, or what was downloaded is not what the pin's \
-                     SHA-256 says",
-                    "put on the PATH what the output names, name a tool the manifest pins, \
-                     or pin the release asset it names",
+                    words::install_broken_what(tool),
+                    words::install_broken_means(),
+                    words::install_broken_todo(),
                 ),
                 &ran,
             ),

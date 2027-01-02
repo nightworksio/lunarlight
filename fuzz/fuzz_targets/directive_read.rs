@@ -2,10 +2,13 @@
 //! any comments resolved keep their promises: a directive's form is named
 //! in its text after the tool, its rules and its reason have no blank at
 //! either end, each reach is of a comment that holds a directive, in
-//! order, and covers lines within the file, and a region is ended by at
-//! most one enable, which comes after it.
+//! order, and covers lines within the file, each rule it tells within its
+//! span, and each rule of a region is ended by at most one enable, which
+//! comes after it, as is a region of every rule, which alone is narrowed.
 
 #![no_main]
+
+use std::collections::BTreeSet;
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
@@ -45,7 +48,7 @@ fuzz_target!(|input: Input| {
         });
     }
     let reaches = resolve(&input.tool, comments, lines);
-    let mut ended = vec![false; reaches.len()];
+    let mut ended = BTreeSet::new();
     let mut last = None;
     for (index, reach) in reaches.iter().enumerate() {
         assert!(last < Some(reach.comment));
@@ -53,14 +56,28 @@ fuzz_target!(|input: Input| {
         let (text, ..) = &input.comments[reach.comment];
         assert_eq!(read(text, &input.tool).as_ref(), Some(&reach.directive));
         match &reach.covers {
-            Covers::Lines { first, last } => {
+            Covers::Lines { first, last, rules } => {
                 assert!(1 <= *first && first <= last);
                 assert!(*last <= lines || reach.directive.form != Form::IgnoreNextLine);
+                for (_, own) in rules {
+                    assert!(first <= own && own <= last);
+                }
             }
-            Covers::Ends(regions) => {
+            Covers::Unclosed { first, rules } => {
+                for (_, own) in rules {
+                    assert!(own.is_none_or(|own| *first <= own));
+                }
+            }
+            Covers::Ends(rules) => {
+                for (region, rule) in rules {
+                    assert!(*region < index && ended.insert((*region, rule.clone())));
+                    let named = &reaches[*region].directive.rules;
+                    assert_eq!(rule.is_none(), named.is_empty());
+                }
+            }
+            Covers::Narrows(regions) => {
                 for region in regions {
-                    assert!(*region < index && !ended[*region]);
-                    ended[*region] = true;
+                    assert!(*region < index && reaches[*region].directive.rules.is_empty());
                 }
             }
             _ => {}

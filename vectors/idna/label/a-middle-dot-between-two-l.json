@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-middle-dot-between-two-l",
+  "input": {
+    "label": "l\u00b7l"
+  },
+  "expect": {
+    "ok": true
+  }
+}

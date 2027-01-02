@@ -22,10 +22,10 @@ mod runner {
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
-    use lunarlight_testkit::{FakeClock, FakeSeen, answered};
+    use lunarlight_testkit::{FakeSeen, StoppedClock, answered};
     use lunarlight_webhook::{
-        Encoding, Hash, Key, Keys, MOST_SIGNATURES, Refused, Scheme, Seen, Sent, Verified, openid,
-        vendors, verify, verify_sent,
+        Encoding, Hash, Key, Keys, MOST_SIGNATURES, Scheme, Seen, Sent, Verified, VerifyError,
+        openid, vendors, verify, verify_sent,
     };
     use serde_json::{Value, json};
 
@@ -113,89 +113,51 @@ mod runner {
         use std::time::Duration;
 
         use jiff::Timestamp;
-        use lunarlight_crypto::{Algorithm, JwkSet};
+        use lunarlight_crypto::JwkSet;
         use lunarlight_http::Headers;
-        use lunarlight_secret::Secret;
-        use lunarlight_testkit::{FakeClock, answered};
-        use lunarlight_webhook::{Refused, Verified, openid};
+        use lunarlight_openid::Rules;
+        use lunarlight_testkit::{StoppedClock, answered};
+        use lunarlight_webhook::{Verified, VerifyError, openid};
         use serde_json::{Value, json};
 
         use super::{list, verifier};
 
-        /// The rules an `id_token` input states.
-        fn rules(given: &Value) -> openid::Rules {
+        /// The rules an `id_token` input states, as a vector of
+        /// `vectors/openid/` states them.
+        fn rules(given: &Value) -> Rules {
             let texts = |name: &str| list(&given[name]).map(|text| text.as_str().unwrap());
             let (mut issuers, mut audiences) = (texts("issuers"), texts("audiences"));
             let (issuer, audience) = (issuers.next().unwrap(), audiences.next().unwrap());
             let mut rules = match given["profile"].as_str() {
-                None | Some("id_token") => openid::Rules::new(issuer, audience),
-                Some("jwt") => openid::Rules::jwt(issuer, audience),
+                None | Some("id_token") => Rules::new(issuer, audience),
+                Some("jwt") => Rules::jwt(issuer, audience),
                 Some(other) => panic!("{other} is no profile"),
             };
-            rules = issuers.fold(rules, openid::Rules::with_issuer);
-            rules = audiences.fold(rules, openid::Rules::with_audience);
-            if let Some(party) = given["party"].as_str() {
-                rules = rules.party(party);
-            }
-            if let Some(nonce) = given["nonce"].as_str() {
-                rules = rules.nonce(Secret::new(nonce.to_owned()));
-            }
-            if let Some(access_token) = given["access_token"].as_str() {
-                rules = rules.access_token(Secret::new(access_token.to_owned()));
-            }
-            if let Some(code) = given["code"].as_str() {
-                rules = rules.code(Secret::new(code.to_owned()));
-            }
-            if given["require_hashes"].as_bool() == Some(true) {
-                rules = rules.require_hashes();
-            }
-            if given.get("algorithms").is_some() {
-                let named: Vec<Algorithm> = texts("algorithms")
-                    .map(|name| Algorithm::from_jws(name).unwrap())
-                    .collect();
-                rules = rules.algorithms(&named);
-            }
+            rules = issuers.fold(rules, Rules::issuer);
+            rules = audiences.fold(rules, Rules::audience);
             let seconds = |name: &str| given[name].as_u64().map(Duration::from_secs);
             if let Some(leeway) = seconds("leeway") {
                 rules = rules.leeway(leeway);
             }
-            if let Some(max_age) = seconds("max_age") {
-                rules = rules.max_age(max_age);
-            }
             if let Some(lifetime) = seconds("lifetime") {
                 rules = rules.lifetime(lifetime);
             }
-            if let Some(bits) = given["fewest_rsa_bits"].as_u64() {
-                rules = rules.fewest_rsa_bits(usize::try_from(bits).unwrap());
-            }
-            given["claims"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .fold(rules, |rules, (name, pattern)| {
-                    rules.claim(name, pattern.as_str().unwrap())
-                })
+            rules
         }
 
-        /// The ID token an `id_token` input presents, checked at `now`: where
+        /// The ID token an `id_token` input presents, checked at `now` by
+        /// `lunarlight-openid`, as the delivery it is taken once as: where
         /// it says `screen`, screened first with no key, and refused by the
-        /// screen where it would be. A token the screen passes is checked whole;
-        /// one the check accepts, the screen always passes.
-        pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
+        /// screen where it would be.
+        pub(super) fn id_token(given: &Value, now: Timestamp) -> Result<Verified, VerifyError> {
             let written = given["token"].as_str().unwrap();
-            let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
-            let screened = given["screen"].as_bool() == Some(true);
-            let screen = rules.screen(written, &clock);
-            if screened {
-                screen.as_ref().map_err(Clone::clone)?;
+            let (rules, verifier, clock) = (rules(given), verifier(), StoppedClock::at(now));
+            if given["screen"].as_bool() == Some(true) {
+                rules.screen(written, &clock)?;
             }
             let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
-            assert!(
-                screen.is_ok(),
-                "the screen refuses a token the check accepts"
-            );
-            Ok(accepted.verified().clone())
+            Ok(Verified::from(&accepted))
         }
 
         /// The Bot Framework's token a `bot_framework` input's delivery
@@ -205,7 +167,7 @@ mod runner {
             given: &Value,
             headers: &Headers,
             now: Timestamp,
-        ) -> Result<Verified, Refused> {
+        ) -> Result<Verified, VerifyError> {
             let text = |name: &str| given[name].as_str().unwrap();
             let cloud = given["cloud"]
                 .as_str()
@@ -214,10 +176,10 @@ mod runner {
                 });
             let set = given["jwks"].to_string();
             let keys = openid::BotFramework::endorsed(set.as_bytes(), text("channel"))?;
-            let clock = FakeClock::at(now);
+            let clock = StoppedClock::at(now);
             let crypto = verifier();
             let checked = cloud.verify(&crypto, headers, text("app_id"), &keys, &clock);
-            Ok(answered(checked).unwrap()?.verified().clone())
+            Ok(Verified::from(&answered(checked).unwrap()?))
         }
 
         /// The answer to an `endorsement` input: the ids of the keys of its
@@ -236,7 +198,7 @@ mod runner {
         }
     }
 
-    fn answer(input: &Value) -> Result<Verified, Refused> {
+    fn answer(input: &Value) -> Result<Verified, VerifyError> {
         let text = |name: &str| input[name].as_str();
         let now: Timestamp = text("now").unwrap().parse().unwrap();
         let headers = Headers::received(
@@ -247,7 +209,7 @@ mod runner {
             let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
-            let clock = FakeClock::at(now);
+            let clock = StoppedClock::at(now);
             return answered(openid::verify(
                 &verifier(),
                 &headers,
@@ -270,13 +232,13 @@ mod runner {
             .map(|key| {
                 let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
                 match key["id"].as_str() {
-                    Some(id) => secret.with_id(id),
+                    Some(id) => secret.id(id),
                     None => secret,
                 }
             })
             .collect();
         let scheme = scheme(input);
-        let (crypto, clock) = (verifier(), FakeClock::at(now));
+        let (crypto, clock) = (verifier(), StoppedClock::at(now));
         let verified = match text("method").zip(text("url")) {
             Some((method, url)) => {
                 let sent = Sent::new(method, url);
@@ -291,7 +253,7 @@ mod runner {
     }
 
     /// The delivery, asked to be new where the input lists what was seen.
-    fn once(input: &Value, verified: Verified, now: Timestamp) -> Result<Verified, Refused> {
+    fn once(input: &Value, verified: Verified, now: Timestamp) -> Result<Verified, VerifyError> {
         match input.get("seen") {
             Some(listed) => {
                 let seen = FakeSeen::default();
@@ -335,8 +297,10 @@ mod runner {
                     Ok(verified) => json!({ "ok": {
                         "proof": verified.proof().name(),
                         "id": verified.id(),
+                        "key": verified.key(),
+                        "digest": verified.digest(),
                     } }),
-                    Err(Refused::OutsideTolerance { timing }) => {
+                    Err(VerifyError::OutsideTolerance { timing }) => {
                         json!({ "error": "outside_tolerance", "timing": timing.name() })
                     }
                     Err(refused) => json!({ "error": refused.kind() }),
@@ -368,7 +332,7 @@ mod runner {
         use lunarlight_crypto::PrivateKey;
         use lunarlight_testkit::FakeRandom;
         use lunarlight_testkit::vectors::unhex;
-        use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned};
+        use lunarlight_webhook::{Outgoing, SendingKey, SignError, SignedHeaders};
 
         use super::*;
 
@@ -386,7 +350,7 @@ mod runner {
             scheme: &Scheme<'_>,
             key: SendingKey<'_>,
             outgoing: &Outgoing<'_>,
-        ) -> Result<SignedHeaders, Unsigned> {
+        ) -> Result<SignedHeaders, SignError> {
             let signer = RustCrypto::new(FakeRandom::seeded(7));
             answered(lunarlight_webhook::sign(&signer, scheme, key, outgoing)).unwrap()
         }
@@ -436,7 +400,7 @@ mod runner {
                 .map(|key| {
                     let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
                     match key["id"].as_str() {
-                        Some(id) => secret.with_id(id),
+                        Some(id) => secret.id(id),
                         None => secret,
                     }
                 })
@@ -444,7 +408,7 @@ mod runner {
         }
 
         /// The headers that sign the delivery a vector of `sign/` describes.
-        pub(super) fn signing(given: &Value) -> Result<SignedHeaders, Unsigned> {
+        pub(super) fn signing(given: &Value) -> Result<SignedHeaders, SignError> {
             let body = described::bytes(given, "body").unwrap();
             let at: Timestamp = given["at"].as_str().unwrap().parse().unwrap();
             let mut outgoing = Outgoing::new(&body, at);
@@ -457,7 +421,7 @@ mod runner {
             let held = &given["key"];
             let key = Key::new(Secret::new(held["secret"].as_str().unwrap()));
             let key = match held["id"].as_str() {
-                Some(id) => key.with_id(id),
+                Some(id) => key.id(id),
                 None => key,
             };
             sign(&scheme(given), SendingKey::Shared(&key), &outgoing)
@@ -500,7 +464,7 @@ mod runner {
                 .filter_map(
                     |key| match sign(&scheme, SendingKey::Shared(key), &outgoing) {
                         Ok(written) => Some((written, input["keys"].clone())),
-                        Err(Unsigned::UnusableKey) => None,
+                        Err(SignError::UnusableKey) => None,
                         Err(unsigned) => panic!("{case}: {unsigned}"),
                     },
                 )
@@ -527,9 +491,16 @@ mod runner {
                     sent["keys"] = keys;
                     let verified =
                         answer(&sent).unwrap_or_else(|refused| panic!("{case}: {refused}"));
-                    let answered =
-                        json!({ "ok": { "proof": verified.proof().name(), "id": verified.id() } });
-                    assert_eq!(answered, vector.expect, "{case}");
+                    // The keys it is signed again with are this test's own, so
+                    // the key that held is not the vector's to say.
+                    let answered = json!({ "ok": {
+                        "proof": verified.proof().name(),
+                        "id": verified.id(),
+                        "digest": verified.digest(),
+                    } });
+                    let mut expected = vector.expect.clone();
+                    expected["ok"].as_object_mut().unwrap().remove("key");
+                    assert_eq!(answered, expected, "{case}");
                     *signed.entry(name.clone()).or_default() += 1;
                     let same = written.headers().iter().all(|(name, value)| {
                         carried
@@ -544,7 +515,7 @@ mod runner {
             for vendor in vendors::ALL {
                 let key = Key::new(Secret::new("x"));
                 let outgoing = Outgoing::new(b"", Timestamp::UNIX_EPOCH);
-                if sign(vendor, SendingKey::Shared(&key), &outgoing) == Err(Unsigned::Presented) {
+                if sign(vendor, SendingKey::Shared(&key), &outgoing) == Err(SignError::Presented) {
                     continue;
                 }
                 let name = vendor.name();

@@ -15,7 +15,7 @@ fn a_report_refuses_a_null_and_frees_one() {
 
     unplaced(|failure| {
         // SAFETY: nothing is lent.
-        unsafe { lunarlight_report_new(NOTHING, 0, NO_SECRETS, None, failure) }
+        unsafe { lunarlight_report_new(NOTHING, 0, NO_SECRETS, 0, None, failure) }
     });
     unplaced(|failure| lunarlight_report_status(None, None, failure));
     unplaced(|failure| lunarlight_report_exit_code(None, 1, 2, None, failure));

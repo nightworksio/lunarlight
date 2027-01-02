@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 
-use crate::refused::Refused;
+use crate::refused::VerifyError;
 use crate::seen::{Seen, SeenError};
 
 /// What a vendor proved with a delivery.
@@ -29,6 +29,13 @@ impl ProofKind {
 }
 
 /// A delivery that is its vendor's.
+///
+/// It names the body it was checked with, by its SHA-256, and the key that
+/// held, by its id: a reader holds it to the bytes it reads with
+/// [`vouches_for`](Self::vouches_for), so that a `Verified` kept or handed
+/// on vouches for no other body, and to its own key with
+/// [`key`](Self::key), so that one of another app's key under the same
+/// scheme vouches for nothing of this one's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified {
     pub(crate) scheme: String,
@@ -36,18 +43,22 @@ pub struct Verified {
     pub(crate) id: Option<String>,
     /// When the signed time stops being accepted.
     pub(crate) until: Option<Timestamp>,
+    /// The SHA-256 of the body it was checked with, in lower-case hex.
+    /// Nothing for a token, which comes with no body it covers.
+    pub(crate) digest: Option<String>,
+    /// The id of the key that held, where the caller gave it one.
+    pub(crate) key: Option<String>,
 }
 
 impl Verified {
     /// The name of the scheme it was checked under: a vendor's of the
     /// catalogue, or one the caller described, or `openid` for a token
-    /// checked as an `OpenID` token is, Pub/Sub's or one [`Rules`] hold.
+    /// checked as an `OpenID` token is, Pub/Sub's or one the rules of
+    /// `lunarlight-openid` hold.
     ///
     /// A reader that takes deliveries from one service alone asks it: a
     /// delivery whose proof was presented names no id, and nothing else
     /// tells one service's credential from another's.
-    ///
-    /// [`Rules`]: crate::openid::Rules
     #[must_use]
     pub fn scheme(&self) -> &str {
         &self.scheme
@@ -81,6 +92,38 @@ impl Verified {
         self.until
     }
 
+    /// The SHA-256 of the body it was checked with, in lower-case hex,
+    /// whether the vendor signed the body or presented a credential beside
+    /// it. Nothing for a token checked as an `OpenID` token is, which comes
+    /// with no body it covers.
+    #[must_use]
+    pub fn digest(&self) -> Option<&str> {
+        self.digest.as_deref()
+    }
+
+    /// Whether `body` is the body it was checked with: a reader asks it of
+    /// the bytes it reads, so that what it reads is what was checked.
+    /// Nothing is vouched for where no body was checked.
+    #[must_use]
+    pub fn vouches_for(&self, body: &[u8]) -> bool {
+        self.digest
+            .as_deref()
+            .is_some_and(|digest| digest == lunarlight_crypto::Digest::of(body).hex())
+    }
+
+    /// The id of the [`Key`](crate::Key) that held, as the caller gave it
+    /// with [`Key::id`](crate::Key::id). Nothing where that key
+    /// has none, and for a token, which is checked with a key set.
+    ///
+    /// An application that takes one vendor's deliveries for several of
+    /// its accounts, two Slack apps say, gives each its key's id and asks
+    /// it here: the scheme is the same for both, and nothing else tells
+    /// one's delivery from the other's.
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
     /// The delivery, unless `seen` was told of it before.
     ///
     /// It is remembered until `until`, and never for less long than its
@@ -97,13 +140,13 @@ impl Verified {
     /// Where the delivery was accepted before, where nothing says which
     /// delivery it is, and where the store does not answer: a delivery that
     /// may be a replay is not accepted.
-    pub async fn once(self, seen: &impl Seen, until: Timestamp) -> Result<Self, Refused> {
-        let id = self.id.as_deref().ok_or(Refused::Unidentified)?;
+    pub async fn once(self, seen: &impl Seen, until: Timestamp) -> Result<Self, VerifyError> {
+        let id = self.id.as_deref().ok_or(VerifyError::Unidentified)?;
         let until = self.until.map_or(until, |accepted| accepted.max(until));
         match seen.insert(id, until).await {
             Ok(true) => Ok(self),
-            Ok(false) => Err(Refused::Replayed),
-            Err(reason) => Err(Refused::Unkept { reason }),
+            Ok(false) => Err(VerifyError::Replayed),
+            Err(reason) => Err(VerifyError::Unkept { reason }),
         }
     }
 
@@ -126,3 +169,26 @@ impl Verified {
         }
     }
 }
+
+/// A token `lunarlight-openid` checked, as a delivery that was presented:
+/// its id is the token's, and it is accepted until the token expires, so
+/// that [`Verified::once`] takes a token once as it takes a delivery. It
+/// covers no body and is checked with a key set, so it names neither a
+/// digest nor a key.
+#[cfg(feature = "id-token")]
+impl From<&lunarlight_openid::IdToken> for Verified {
+    fn from(token: &lunarlight_openid::IdToken) -> Self {
+        Self {
+            scheme: crate::openid::SCHEME.to_owned(),
+            proof: ProofKind::Presented,
+            id: Some(token.id().to_owned()),
+            until: Some(token.until()),
+            digest: None,
+            key: None,
+        }
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "id-token")]
+mod tests;

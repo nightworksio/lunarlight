@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/strings-gain-a-keyed-option",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"enum\": [\"x\", \"y\"]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"enum\": [\"x\", \"y\"]}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|a",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

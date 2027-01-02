@@ -109,10 +109,10 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * The same request, asking only for what changed since `etag` and `last_modified`, each
+         * The same request, asking only for what changed since `etag` and `lastModified`, each
          * where an earlier answer gave it and a header can carry it back.
          */
-        public function conditional(?string $etag = null, ?string $last_modified = null): Request
+        public function conditional(?string $etag = null, ?string $lastModified = null): Request
         {
         }
 
@@ -219,10 +219,10 @@ namespace Lunarlight\Http {
 
         /**
          * The request as HTTP writes it, each secret redacted, its URL without its credentials and
-         * its body shown by its length. Where `with_body` says so it shows the URL's query, and the
+         * its body shown by its length. Where `withBody` says so it shows the URL's query, and the
          * body in full unless it is sealed: for a dry run, and not for a log.
          */
-        public function shown(bool $with_body = false): string
+        public function shown(bool $withBody = false): string
         {
         }
 
@@ -529,7 +529,7 @@ namespace Lunarlight\Http {
     }
 
     /** The next page a response names, not followed: why, and the origin it is at where it has one. */
-    final class NextPageError extends RuntimeException implements Problem\Explain
+    final class NextPageError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly NextPageFault $reason;
@@ -583,7 +583,7 @@ namespace Lunarlight\Http {
      * The answer to a JSON call is not the JSON it should be: why, the status it came with, for a
      * refusal what the service said, withheld, and for an answer too long the most bytes read.
      */
-    final class CallError extends RuntimeException implements Problem\Explain
+    final class CallError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** The most characters of a refusal's body that it quotes. */
         public const int MOST_SAID = 300;
@@ -652,7 +652,7 @@ namespace Lunarlight\Http {
     }
 
     /** What came back, held to the range a request asked for, that is not what was asked. */
-    final class PartError extends RuntimeException implements Problem\Explain
+    final class PartError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly PartKind $reason;
@@ -756,12 +756,25 @@ namespace Lunarlight\Http {
         }
     }
 
+    /** Why no connection to a host was made. */
+    enum UnconnectedKind: string
+    {
+        /** The time a connection may take to open passed first. */
+        case TimedOut = 'timed_out';
+
+        /** The certificate the host, or a proxy on the way, showed was refused. */
+        case Untrusted = 'untrusted';
+
+        /** Anything else, or the client does not tell. */
+        case Other = 'other';
+    }
+
     /**
      * Nothing answered a request: how far it got, the URL that was tried and the client's account
      * of why, each without its credentials, and how many times it was tried. A status code is a
      * `Response`, never this. A sender makes one with `of()` where its client says nothing came back.
      */
-    final class HttpError extends RuntimeException implements Problem\Explain
+    final class HttpError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** How far the request got. */
         public readonly UnansweredKind $unanswered;
@@ -798,6 +811,32 @@ namespace Lunarlight\Http {
             string $reason,
             int $attempts = 1,
         ): HttpError {
+        }
+
+        /**
+         * No connection to the host of `url` was made, as `why` tells the caller and for the
+         * `reason` the client gives, after `attempts` in all. The URL and the reason are withheld
+         * as `of()` withholds them.
+         *
+         * @throws TypeError where `url` is neither a text, a `Secret` nor a `SecretText`
+         * @throws ValueError where `attempts` is below zero
+         */
+        public static function unconnecting(
+            #[SensitiveParameter]
+            string|Secret|SecretText $url,
+            UnconnectedKind $why,
+            #[SensitiveParameter]
+            string $reason,
+            int $attempts = 1,
+        ): HttpError {
+        }
+
+        /**
+         * Why no connection was made, `Other` where the client does not tell, or null for every
+         * other failure.
+         */
+        public function unconnected(): ?UnconnectedKind
+        {
         }
 
         /**

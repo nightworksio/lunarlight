@@ -21,7 +21,7 @@ use std::task::Poll;
 
 use lunarlight_moth::App;
 use lunarlight_moth_cli::{Cli, clap};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 async fn hello() -> &'static str {
     "hello"
@@ -31,7 +31,7 @@ let app = App::new(()).get("/hello", hello)?;
 let greet = clap::Command::new("greet")
     .about("Greets someone")
     .arg(clap::Arg::new("who").required(true));
-let cli = Cli::new("notes", app, FakeClock::default()).command(greet, |_, matches| async move {
+let cli = Cli::new("notes", app, StoppedClock::default()).command(greet, |_, matches| async move {
     let who = matches.try_get_one::<String>("who")?.cloned().unwrap_or_default();
     Ok::<_, clap::parser::MatchesError>(format!("hello, {who}"))
 })?;
@@ -132,11 +132,14 @@ its one command, `new NAME [--host HOST]`, writes a small, complete
 project into a directory named for it, through the files port.
 
 The project is an API that keeps notes: a group of routes behind a
-middleware, a body held to its type, a table with its migration and its
-row, a test that asks the application with no server, and the contract
-its clients are held to. `--host` names what serves it, and `tokio`, a
-native process, is the default and the one host a project is written
-for.
+middleware, a body held to its type, notes kept in a key-value store, a
+test that asks the application with no server, and the contract its
+clients are held to.
+
+`--host` names what serves it: `tokio`, a native process, the default;
+`workers`; `spin`; `lambda`; or `fastly`. The application is the same
+file on each, and the host's glue and the files it deploys from are
+written beside it.
 
 The name is the project's directory and its crate at once, so it is one
 both take on every platform, as `Starter::new` says. A directory of

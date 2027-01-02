@@ -256,7 +256,7 @@ describe('files on a branch', () => {
             flow.answer(response(409, '{"message":"a is there"}'));
             expect.unreachable();
         } catch (error) {
-            expect(error).toMatchObject({ kind: 'conflict', status: 409, said: 'a is there' });
+            expect(error).toMatchObject({ kind: 'conflict', status: 409, answered: 'a is there' });
         }
     });
 
@@ -534,7 +534,10 @@ describe("GitHub's branch moved to a commit of several files", () => {
         const read = response(status, body);
         expect(moved(read, response(200, '{}'))).toEqual({ asked: [GRAPHQL, REST], commit: 'c1' });
         const { failed } = moved(read, response(422, '{"message":"Update is not a fast forward"}'));
-        expect(failed).toMatchObject({ kind: 'conflict', said: 'Update is not a fast forward' });
+        expect(failed).toMatchObject({
+            kind: 'conflict',
+            answered: 'Update is not a fast forward',
+        });
     });
 
     test.each([
@@ -566,7 +569,7 @@ describe("GitHub's branch moved to a commit of several files", () => {
     ])('is settled by where it is where that is not said (%#)', (move, read, kind, said) => {
         const { asked, failed } = moved(response(200, standingAt('h1')), move, read);
         expect(asked).toEqual([GRAPHQL, GRAPHQL, GRAPHQL]);
-        expect(failed).toMatchObject({ kind, said });
+        expect(failed).toMatchObject({ kind, answered: said });
         // The status is the first answer's where its error stands, and none where the read tells.
         expect((failed as ForgeError).status).toBe(said === undefined ? undefined : move.status);
     });

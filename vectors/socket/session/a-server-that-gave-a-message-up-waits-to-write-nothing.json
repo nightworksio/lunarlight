@@ -1,0 +1,45 @@
+{
+  "component": "socket",
+  "case": "session/a-server-that-gave-a-message-up-waits-to-write-nothing",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "898137fa213d47"
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "long"
+      },
+      {
+        "writes": 5
+      },
+      {
+        "step": null
+      },
+      {
+        "torn": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      null,
+      {
+        "written": "8a01708104"
+      },
+      {
+        "heard": null
+      },
+      true,
+      "read"
+    ]
+  }
+}

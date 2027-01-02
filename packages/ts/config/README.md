@@ -17,8 +17,8 @@ import {
     Regions,
     set,
     Toml,
-    TomlValue,
 } from '@nightworksio/lunarlight-config';
+import { Value as TomlValue } from '@nightworksio/lunarlight-toml';
 
 const env = Dotenv.read('# Where the stack keeps its data.\nDATA=./data\n');
 env.put('TOKEN', '${OTHER}');
@@ -95,6 +95,8 @@ Each of the four is edited with the edits of the json package's
 
 - `set` a value the file has, `put` one with what is missing on the way
   added, `insert` a key the file or its table lacks, `remove` and `rename`;
+- in an environment file, `removeLast` the setting of a key that is read, where
+  it is set more than once, which brings back the one it hid;
 - in TOML and PHP, `insertAt` an index among a table's or an array's
   members;
 - in TOML, `push` an item onto
@@ -128,7 +130,9 @@ as `php_expression`.
   `Limits` bound the bytes of UTF-8 and the lines of a file, a mebibyte and
   a hundred thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
-  `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
+  `too_large`, `too_many_lines` or `too_deep` with the `most` passed, for a
+  file of any format past its bytes, its lines or its depth, which
+  `isBound()` tells from a fault, `line_break`,
   `key`, `path`, `no_path`, `mismatch` and `key_exists`, for a path that
   names no value, steps into a value of another kind, or adds a key that
   is there, `marks`, `body`, `nested`, for a list within a list in an
@@ -137,9 +141,10 @@ as `php_expression`.
   key, the yaml package's own kind, the toml package's own name for a TOML
   file or an edit of one it refuses, whose `reason` is `toml`, the
   `TomlReason` of a TOML reader's refusal among them, `toml` and
-  `duplicate_key`, or the `PhpReason` of a file `Php` refuses, `php`,
-  `php_too_deep` past `PHP_MOST_DEPTH` and `php_no_array`, whose `reason`
-  is `php`. It says the byte of UTF-8, `at`, the
+  `duplicate_key`, the `PhpReason` of a file `Php` refuses, `php` and
+  `php_no_array`, whose `reason` is `php`, or the `XmlReason` of an XML
+  file, `xml`, `xml_doctype`, `xml_entity`, `xml_no_root` and
+  `xml_unwritable`, whose `reason` is `xml`. It says the byte of UTF-8, `at`, the
   `line` and the `column`, in characters on the lines the format reads, where
   the file is the reason, and the `path` of the setting it is about where it
   is about one, as `get` reaches it; and never quotes the file, that path

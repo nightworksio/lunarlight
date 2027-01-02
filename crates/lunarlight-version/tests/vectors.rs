@@ -21,12 +21,11 @@
 //!   `expect` is `{ "ok": { "standings", "steps" } }`: for each version,
 //!   in order, a list of how it stands against each, and a list of the
 //!   step to each.
-//! - `build/…`: `input` is `{ "form", "versions" }`, the form of a build's
-//!   suffix, `ls{build}`, and a list of image tags. `expect` is
-//!   `{ "ok": { "standings" } }`, for each tag, in order, a list of how it
-//!   stands against each with the builds of one release ordered by the
-//!   form, or `{ "error": kind }` for a text that is no form: `too_long`,
-//!   `no_build`, `repeated` or `syntax`.
+//! - `form/…`: `input` is `{ "form", "versions" }`, the form of a tag,
+//!   `{version}-ls{build}`, and a list of image tags. `expect` is as that of
+//!   `compare/…`, the tags of the form ordered and measured by it, or
+//!   `{ "error": kind }` for a text that is no form: `too_long`, `no_version`,
+//!   `ambiguous` or `syntax`.
 //! - `mixed/…`: `input` is `{ "a", "b" }`, each `{ "scheme", "text" }`, and
 //!   `expect` is `{ "ok": { "standing", "step" } }`, of `a` against `b`.
 //!
@@ -90,8 +89,8 @@
 //!   Specification, `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; the other tag
 //!   cases are this crate's own reading of a version in a tag.
 //!
-//! An implementation also holds every `compare/` case, and a `build/` case
-//! but for its steps, to what an order is: each version stands the same as
+//! An implementation also holds every `compare/` and `form/` case to what
+//! an order is: each version stands the same as
 //! itself, the standing of `b` against `a` is that of `a` against `b`
 //! reversed, and the step between them is the same both ways.
 
@@ -99,7 +98,7 @@
 mod runner {
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_version::{
-        BuildForm, Bump, BumpPattern, Bumps, Error, Limits, Scheme, Step, Version,
+        Bump, BumpPattern, Bumps, Error, Limits, Scheme, Standing, Step, TagForm, Version,
     };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -121,7 +120,7 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Built {
+    struct Formed {
         form: String,
         versions: Vec<String>,
     }
@@ -134,13 +133,7 @@ mod runner {
     }
 
     fn scheme(name: &str) -> Scheme {
-        match name {
-            "semver" => Scheme::SemVer,
-            "composer" => Scheme::Composer,
-            "pep440" => Scheme::Pep440,
-            "tag" => Scheme::Tag,
-            _ => panic!("no scheme `{name}`"),
-        }
+        Scheme::named(name).unwrap()
     }
 
     fn version(read: &Read) -> Result<Version, Error> {
@@ -207,17 +200,32 @@ mod runner {
                 Err(error) => return json!({ "error": error.kind() }),
             }
         }
+        ordered(&versions, case, Version::against, Version::step)
+    }
+
+    /// Each of `versions` against each, by `against` and `step`, held to
+    /// what an order is.
+    fn ordered(
+        versions: &[Version],
+        case: &str,
+        against: impl Fn(&Version, &Version) -> Standing,
+        step: impl Fn(&Version, &Version) -> Step,
+    ) -> Json {
         let mut standings = Vec::new();
         let mut steps = Vec::new();
         for (index, one) in versions.iter().enumerate() {
             let mut row = Vec::new();
             let mut step_row = Vec::new();
-            for two in &versions {
-                let standing = one.against(two);
-                assert_eq!(two.against(one), standing.reversed(), "{case}: {one} {two}");
-                assert_eq!(two.step(one), one.step(two), "{case}: {one} {two}");
+            for two in versions {
+                let standing = against(one, two);
+                assert_eq!(
+                    against(two, one),
+                    standing.reversed(),
+                    "{case}: {one} {two}"
+                );
+                assert_eq!(step(two, one), step(one, two), "{case}: {one} {two}");
                 row.push(standing.name());
-                step_row.push(one.step(two).name());
+                step_row.push(step(one, two).name());
             }
             assert_eq!(row.get(index).copied(), Some("same"), "{case}: {one}");
             standings.push(row);
@@ -226,26 +234,20 @@ mod runner {
         json!({ "ok": { "standings": standings, "steps": steps } })
     }
 
-    fn built(input: Json, case: &str) -> Json {
-        let input: Built = serde_json::from_value(input).unwrap();
-        let form = match BuildForm::new(&input.form) {
+    fn formed(input: Json, case: &str) -> Json {
+        let input: Formed = serde_json::from_value(input).unwrap();
+        let form = match TagForm::new(&input.form) {
             Ok(form) => form,
             Err(error) => return json!({ "error": error.kind() }),
         };
         let read = |text: &String| Version::read(Scheme::Tag, text, &Limits::default()).unwrap();
         let versions: Vec<Version> = input.versions.iter().map(read).collect();
-        let mut standings = Vec::new();
-        for one in &versions {
-            let mut row = Vec::new();
-            for two in &versions {
-                let standing = one.against_built(two, &form);
-                let reversed = two.against_built(one, &form);
-                assert_eq!(reversed, standing.reversed(), "{case}: {one} {two}");
-                row.push(standing.name());
-            }
-            standings.push(row);
-        }
-        json!({ "ok": { "standings": standings } })
+        ordered(
+            &versions,
+            case,
+            |one, two| one.against_by(two, &form),
+            |one, two| one.step_by(two, &form),
+        )
     }
 
     fn mixed(input: Json) -> Json {
@@ -268,9 +270,9 @@ mod runner {
     fn bumped(input: Json) -> Json {
         let Title { title } = serde_json::from_value(input).unwrap();
         json!({ "ok": Bump::read(&title).map(|bump| json!({
-            "package": bump.package,
-            "from": bump.from,
-            "to": bump.to,
+            "package": bump.package(),
+            "from": bump.from(),
+            "to": bump.to(),
         })) })
     }
 
@@ -285,9 +287,9 @@ mod runner {
         let Patterned { pattern, title } = serde_json::from_value(input).unwrap();
         match BumpPattern::new(&pattern) {
             Ok(pattern) => json!({ "ok": pattern.read(&title).map(|bump| json!({
-                "package": bump.package,
-                "from": bump.from,
-                "to": bump.to,
+                "package": bump.package(),
+                "from": bump.from(),
+                "to": bump.to(),
                 "size": bump.size().map(Step::name),
             })) }),
             Err(error) => json!({ "error": error.kind() }),
@@ -303,26 +305,26 @@ mod runner {
     fn messaged(input: Json) -> Json {
         let Message { message } = serde_json::from_value(input).unwrap();
         json!({ "ok": Bumps::read(&message).map(|bumps| json!({
-            "group": bumps.group,
-            "declared": bumps.declared,
-            "updates": bumps.updates.iter().map(|update| json!({
-                "package": update.bump.package,
-                "from": update.bump.from,
-                "to": update.bump.to,
-                "dependency_type": update.dependency_type,
-                "update_type": update.update_type,
-                "group": update.group,
-                "evidence": update.evidence.name(),
+            "group": bumps.group(),
+            "declared": bumps.declared(),
+            "updates": bumps.updates().iter().map(|update| json!({
+                "package": update.bump().package(),
+                "from": update.bump().from(),
+                "to": update.bump().to(),
+                "dependency_type": update.dependency_type(),
+                "update_type": update.update_type(),
+                "group": update.group(),
+                "evidence": update.evidence().name(),
                 "semver_step": update.semver_step().map(Step::name),
             })).collect::<Vec<_>>(),
-            "left_out": bumps.left_out,
+            "left_out": bumps.left_out(),
             "complete": bumps.complete(),
         })) })
     }
 
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
-            Some("build") => built(input, case),
+            Some("form") => formed(input, case),
             Some("bump") => bumped(input),
             Some("message") => messaged(input),
             Some("pattern") => patterned(input),

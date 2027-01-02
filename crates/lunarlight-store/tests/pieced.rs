@@ -4,16 +4,21 @@
 //! that was replaced is left beneath.
 
 #[cfg(test)]
+mod brief;
+
+#[cfg(test)]
 mod pieced {
     use std::future::Future;
     use std::sync::{Arc, Mutex};
 
     use lunarlight_store::{
-        Cursor, FailedKind, Kv, NoRoom, Page, PageSize, Pair, Pieced, Stamped, StoreError,
-        Together, Versionstamp, Write,
+        Cursor, FailedKind, Kv, MOST_KEY_BYTES, NoRoom, Page, PageSize, Pair, Pieced, Stamped,
+        StoreError, Together, Versionstamp, Write,
     };
-    use lunarlight_testkit::conformance::kv_conformance;
+    use lunarlight_testkit::conformance::{kv_conformance, reads_a_longer_key};
     use lunarlight_testkit::{FakeKv, FakeRandom, answered};
+
+    use crate::brief::Brief;
 
     /// The most bytes a value of the store beneath holds.
     const PIECE: usize = 16;
@@ -203,15 +208,44 @@ mod pieced {
     }
 
     #[test]
+    fn a_value_in_pieces_under_a_longer_key_is_read_moved_and_deleted() {
+        let kv = FakeKv::default();
+        let longer = vec!["notes".to_owned(), "k".repeat(200)];
+        let value = long(3);
+        let whole = pieced(&kv, FakeRandom::seeded(7));
+        done(whole.set_if(&longer, value.clone(), None)).unwrap();
+        let brief = Pieced::new(Brief(&kv), FakeRandom::seeded(8), PIECE, MOST).unwrap();
+        assert_eq!(brief.most_key(), 100);
+        assert_eq!(done(reads_a_longer_key(&brief, &longer, &value)), Ok(()));
+        // Its pieces went with it.
+        assert_eq!(done(kv.keys(&[])), Ok(Vec::new()));
+    }
+
+    #[test]
     fn a_store_of_pieces_is_a_store() {
         for piece in [Pieced::<(), ()>::LEAST, PIECE, 1024] {
             let kv = FakeKv::default();
             let store = Pieced::new(&kv, FakeRandom::seeded(7), piece, 64).unwrap();
             assert_eq!(done(kv_conformance().run(&store)), Ok(()), "{piece}");
             assert!(store.one_wins());
+            // A piece's key adds two parts, of 17 and up to 11 bytes.
+            assert_eq!(store.most_key(), MOST_KEY_BYTES - 28);
+            assert_eq!(store.most_value(), piece * 64);
         }
         let unproven = pieced(FakeKv::unproven(), FakeRandom::seeded(7));
         assert!(!unproven.one_wins());
+    }
+
+    #[test]
+    fn a_piece_larger_than_the_store_beneath_holds_promises_no_more_than_it_does() {
+        for (beneath, most) in [(PIECE, PIECE * 4), (PIECE - 1, PIECE - 2)] {
+            let kv = FakeKv::keeping(beneath);
+            let store = Pieced::new(&kv, FakeRandom::seeded(7), PIECE, 4).unwrap();
+            assert_eq!(store.most_value(), most);
+            let whole = done(store.set_if(&key(), vec![1; most], None)).unwrap();
+            let over = done(store.set_if(&key(), vec![1; most + 1], whole)).unwrap_err();
+            assert_eq!(over.failed(), FailedKind::Refused);
+        }
     }
 
     #[test]
@@ -358,8 +392,9 @@ mod pieced {
         assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(
             error.reason(),
-            "a value of 65 bytes needs 5 pieces, and this store keeps one in at most 4 of 16 bytes"
+            "the value is larger than the 64 bytes the store keeps"
         );
+        assert_eq!(store.most_value(), PIECE * 4);
         assert_eq!(small.beneath(), []);
         done(store.set_if(&key(), vec![0; PIECE * 4], None))
             .unwrap()
@@ -690,6 +725,67 @@ mod pieced {
         assert_eq!(small.beneath().len(), 7);
     }
 
+    /// A key that is only checked is held by its head, and keeps its pieces.
+    #[test]
+    fn a_batch_holds_what_it_checks_by_its_head_and_leaves_its_pieces() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(4), None)).unwrap().unwrap();
+        let before = small.beneath();
+        let batch = |expected: Option<Versionstamp>| {
+            vec![
+                Write::Check {
+                    key: key(),
+                    expected,
+                },
+                Write::Check {
+                    key: at("notes/c"),
+                    expected: None,
+                },
+                Write::Set {
+                    key: at("notes/b"),
+                    value: long(3),
+                    expected: None,
+                },
+            ]
+        };
+        let moved = done(store.write_together(batch(None))).unwrap();
+        assert_eq!(moved, Together::moved(&batch(None), 0).unwrap());
+        assert_eq!(small.beneath(), before);
+        let Together::Written(stamps) =
+            done(store.write_together(batch(Some(was.clone())))).unwrap()
+        else {
+            panic!("the batch was not written");
+        };
+        let b = done(store.get(&at("notes/b"))).unwrap().unwrap();
+        assert_eq!(stamps, [None, None, Some(b.versionstamp)]);
+        let a = done(store.get(&key())).unwrap().unwrap();
+        assert_eq!((a.value, a.versionstamp), (long(4), was.clone()));
+        // Two heads, and four and three pieces.
+        assert_eq!(small.beneath().len(), 9);
+
+        // A head that moves after it was read moves the batch beneath.
+        small.hooked(|kv, call, at| {
+            if call == Call::Together && at == head() {
+                let held = done(kv.get(at)).unwrap().map(|held| held.versionstamp);
+                done(kv.set_if(at, vec![0], held)).unwrap().unwrap();
+            }
+        });
+        let raced = vec![
+            Write::Check {
+                key: key(),
+                expected: Some(was.clone()),
+            },
+            Write::Delete {
+                key: at("notes/b"),
+                expected: stamps[2].clone().unwrap(),
+            },
+        ];
+        let moved = done(store.write_together(raced.clone())).unwrap();
+        assert_eq!(moved, Together::moved(&raced, 0).unwrap());
+        assert!(done(store.get(&at("notes/b"))).unwrap().is_some());
+    }
+
     #[test]
     fn a_batch_whose_head_moved_before_it_was_read_writes_no_piece() {
         let small = Small::default();
@@ -778,30 +874,51 @@ mod pieced {
     }
 
     #[test]
-    fn a_batch_with_a_value_too_long_to_keep_deletes_the_pieces_of_the_others() {
+    fn a_batch_whose_piece_cannot_be_written_deletes_the_pieces_of_the_others() {
         let small = Small::default();
         let store = pieced(&small, FakeRandom::seeded(7));
+        let was = done(store.set_if(&key(), long(2), None)).unwrap().unwrap();
         let before = small.beneath();
-        let batch = vec![
-            Write::Set {
-                key: key(),
-                value: long(2),
-                expected: None,
-            },
-            Write::Set {
-                key: at("notes/b"),
-                value: long(5),
-                expected: None,
-            },
-        ];
-        let refused = done(store.write_together(batch)).unwrap_err();
-        assert_eq!(refused.failed(), FailedKind::Refused);
-        assert!(refused.reason().contains("needs 5 pieces"), "{refused}");
+        small.hooked(|kv, call, at| {
+            if call == Call::Set && at.get(1).map(String::as_str) == Some("b") {
+                kv.fail_next(StoreError::refused("the test refused it"));
+            }
+        });
+        let refused = done(store.write_together(batch(was))).unwrap_err();
+        assert_eq!(refused, StoreError::refused("the test refused it"));
         assert_eq!(
             small.beneath(),
             before,
             "a piece of the batch was left beneath"
         );
+    }
+
+    #[test]
+    fn a_batch_with_a_key_or_a_value_too_long_to_keep_asks_nothing_of_the_store() {
+        let small = Small::default();
+        let store = pieced(&small, FakeRandom::seeded(7));
+        small.hooked(|_, call, at| panic!("the store was asked {call:?} at {at:?}"));
+        let long_key = vec!["k".repeat(MOST_KEY_BYTES - 1)];
+        for (key, value, why) in [
+            (at("notes/b"), long(5), "the value is larger than"),
+            (long_key, long(1), "the key is longer than"),
+        ] {
+            let batch = vec![
+                Write::Set {
+                    key: self::key(),
+                    value: long(2),
+                    expected: None,
+                },
+                Write::Set {
+                    key,
+                    value,
+                    expected: None,
+                },
+            ];
+            let refused = done(store.write_together(batch)).unwrap_err();
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert!(refused.reason().starts_with(why), "{refused}");
+        }
     }
 
     /// The store in memory, whose batches each move at a write they were

@@ -36,13 +36,13 @@ fn a_name_some_host_refuses_is_refused_with_why_and_where() {
 #[test]
 fn a_refusal_says_what_it_refused_and_quotes_none_of_it() {
     let empty = QueueName::new("").unwrap_err();
-    assert_eq!(empty.reason(), MisnamedKind::Empty);
+    assert_eq!(empty.reason(), HeldKind::Empty);
     assert_eq!(empty.to_string(), "a queue's name is empty");
     let long = MessageId::new(&"k".repeat(MOST_ID_BYTES + 1)).unwrap_err();
-    assert_eq!(long.reason(), MisnamedKind::TooLong);
+    assert_eq!(long.reason(), HeldKind::TooLong);
     assert_eq!(long.to_string(), "a message's id is longer than 128 bytes");
     let spaced = MessageId::new("tok 4f9a").unwrap_err();
-    assert_eq!(spaced.reason(), MisnamedKind::Character);
+    assert_eq!(spaced.reason(), HeldKind::Character);
     assert_eq!(
         spaced.to_string(),
         "a message's id may not hold the byte at 3"
@@ -85,11 +85,4 @@ fn a_drawn_id_is_a_version_4_uuid_of_the_draw() {
 fn no_id_is_made_up_where_nothing_can_be_drawn() {
     let random = FakeRandom::of([0; 15]);
     assert!(MessageId::drawn(&random).is_err());
-}
-
-#[test]
-fn each_kind_has_its_name() {
-    assert_eq!(MisnamedKind::Empty.name(), "empty");
-    assert_eq!(MisnamedKind::TooLong.name(), "too_long");
-    assert_eq!(MisnamedKind::Character.name(), "character");
 }

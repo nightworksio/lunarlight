@@ -21,6 +21,8 @@ pub enum PromptError {
     Wrong,
     /// A choice was asked between nothing.
     NoChoices,
+    /// A choice was asked whose default is none of the choices.
+    NoDefault,
     /// A secret was asked where the standard input is no terminal, and the
     /// program did not say that it may be read there as a line.
     NoTerminal,
@@ -33,7 +35,8 @@ pub enum PromptError {
 
 impl PromptError {
     /// Its kind, in `snake_case`: `closed`, `too_long`, `not_text`,
-    /// `wrong`, `no_choices`, `no_terminal`, `echoing` or `failed`.
+    /// `wrong`, `no_choices`, `no_default`, `no_terminal`, `echoing` or
+    /// `failed`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -42,6 +45,7 @@ impl PromptError {
             Self::NotText => "not_text",
             Self::Wrong => "wrong",
             Self::NoChoices => "no_choices",
+            Self::NoDefault => "no_default",
             Self::NoTerminal => "no_terminal",
             Self::Echoing => "echoing",
             Self::Failed(_) => "failed",
@@ -57,6 +61,7 @@ impl fmt::Display for PromptError {
             Self::NotText => f.write_str("the answer is not UTF-8"),
             Self::Wrong => f.write_str("the question was not answered with what it takes"),
             Self::NoChoices => f.write_str("there is nothing to choose from"),
+            Self::NoDefault => f.write_str("the default is none of the choices"),
             Self::NoTerminal => {
                 f.write_str("a secret is typed at a terminal, and the standard input is none")
             }

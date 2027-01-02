@@ -16,13 +16,15 @@ read, whatever the read came to, and the secret is a
 use lunarlight_prompt::Prompt;
 
 // A script's answers, one on each line; at a terminal, a person's.
-let answers = &b"notes\n\nyes\n2\nhunter2\n"[..];
+let answers = &b"notes\n\n80a\n8080\nyes\n\nhunter2\n"[..];
 let mut written = Vec::new();
 let mut prompt = Prompt::new(answers, &mut written).secrets_piped();
 assert_eq!(prompt.ask("Name")?, "notes");
 assert_eq!(prompt.ask_or("Region", "eu")?, "eu");
+let port = prompt.ask_checked("Port", Some("80"), |typed| typed.parse::<u16>())?;
+assert_eq!(port, 8080);
 assert!(prompt.confirm("Deploy now?", Some(false))?);
-assert_eq!(prompt.choose("Plan", &["free", "team"])?, 1);
+assert_eq!(prompt.choose("Plan", &["free", "team"], Some(1))?, 1);
 let token = prompt.secret("Token")?;
 assert_eq!(token.expose(), "hunter2");
 assert!(!format!("{token:?}").contains("hunter2"));
@@ -35,12 +37,16 @@ What is here:
   error, so that the standard output holds the program's output alone,
   and reads the standard input.
 - `Prompt::ask` and `Prompt::ask_or`, a text, and a default where
-  none is typed; `Prompt::confirm`, a yes or a no; and
+  none is typed; `Prompt::ask_checked`, what the caller's own check
+  makes of an answer; `Prompt::confirm`, a yes or a no; and
   `Prompt::choose`, one of a list, by its number or its text. A wrong
-  answer is asked again, `TRIES` times in all.
+  answer is asked again, `MOST_TRIES` times in all, the reason of the
+  caller's check written first.
 - `Prompt::secret`, a secret typed with the echo off.
 - `PromptError`, why a question has no answer. None holds what was
   typed.
+- With the `problem` feature, which is off by default, a `PromptError`
+  explains itself as a `lunarlight_problem::Problem`.
 
 ## Where the input is no terminal
 

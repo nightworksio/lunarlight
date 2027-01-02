@@ -4,8 +4,8 @@
 use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
-use crate::error::{Error, Kind};
-use crate::schema::MOST_STEPS;
+use crate::error::{InferError, Kind};
+use crate::schema::STEPS;
 
 /// Anthropic's API. Anthropic's models on Microsoft Foundry and on Claude
 /// Platform on AWS answer the same Messages API at a base of their own.
@@ -48,12 +48,12 @@ pub const SCHEMA_TOLD: &str =
 /// longest answer a model writes, 128 thousand tokens of four bytes or so,
 /// is half a megabyte, and the provider writes it as a JSON string, whose
 /// escapes may double it.
-pub const MOST_ANSWER_BYTES: usize = 2 << 20;
+pub const ANSWER_BYTES: usize = 2 << 20;
 
 /// How deep the JSON of an answer may nest, the provider's and the model's
 /// alike, where the caller sets no other: the provider's answer is half a
 /// dozen deep, and a schema [`MOST_SCHEMA_DEPTH`](crate::MOST_SCHEMA_DEPTH).
-pub const MOST_DEPTH: usize = 64;
+pub const DEPTH: usize = 64;
 
 /// The deepest a caller may set: one less than the 128 most JSON libraries
 /// stop at, `serde_json` among them, which refuses the 128th container it
@@ -62,7 +62,7 @@ pub const MOST_DEPTH_SET: usize = 127;
 
 /// The most characters of what a provider or a model said that an error
 /// quotes, where the caller sets no other: a sentence or two, never a page.
-pub const MOST_EXCERPT: usize = 300;
+pub const EXCERPT: usize = 300;
 
 /// A provider's API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -241,8 +241,8 @@ pub struct Limits {
     steps: usize,
 }
 
-/// [`MOST_ANSWER_BYTES`], [`MOST_DEPTH`], [`MOST_EXCERPT`] and
-/// [`MOST_STEPS`](crate::MOST_STEPS).
+/// [`ANSWER_BYTES`], [`DEPTH`], [`EXCERPT`] and
+/// [`STEPS`](crate::STEPS).
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -250,17 +250,17 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: [`MOST_ANSWER_BYTES`] of an answer, JSON
-    /// nested [`MOST_DEPTH`] deep, [`MOST_EXCERPT`] characters quoted and
-    /// [`MOST_STEPS`](crate::MOST_STEPS) to check an answer against its
+    /// The reader's own limits: [`ANSWER_BYTES`] of an answer, JSON
+    /// nested [`DEPTH`] deep, [`EXCERPT`] characters quoted and
+    /// [`STEPS`](crate::STEPS) to check an answer against its
     /// schema.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            answer: MOST_ANSWER_BYTES,
-            depth: MOST_DEPTH,
-            excerpt: MOST_EXCERPT,
-            steps: MOST_STEPS,
+            answer: ANSWER_BYTES,
+            depth: DEPTH,
+            excerpt: EXCERPT,
+            steps: STEPS,
         }
     }
 
@@ -285,7 +285,7 @@ impl Limits {
     }
 
     /// The same limits, quoting at most `characters` of what was said, as
-    /// [`Quoted::excerpt`](lunarlight_secret::withheld::Quoted::excerpt)
+    /// [`Quoted::excerpt`](lunarlight_withheld::Quoted::excerpt)
     /// cuts it: withheld again after the cut, which may lengthen a cut
     /// that reads as a credential cut short.
     #[must_use]
@@ -297,9 +297,8 @@ impl Limits {
     }
 
     /// The same limits, checking an answer against its schema in at most
-    /// `steps`, and at least one: a step for each schema applied to a value
-    /// of the answer, each member looked up by its name and each pair of
-    /// values compared.
+    /// `steps`, and at least one, counted as [`STEPS`](crate::STEPS)
+    /// says.
     #[must_use]
     pub fn steps(self, steps: usize) -> Self {
         Self {
@@ -353,8 +352,8 @@ pub struct Api {
 
 impl Api {
     /// The API of `provider` at `base`, checked as `plain` allows.
-    fn new(provider: Provider, base: &str, plain: Plain) -> Result<Self, Error> {
-        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+    fn new(provider: Provider, base: &str, plain: Plain) -> Result<Self, InferError> {
+        let base = Base::new(base, plain).map_err(|_| InferError::new(Kind::BadUrl))?;
         Ok(Self {
             provider,
             base: base.as_str().trim_end_matches('/').to_owned(),
@@ -449,7 +448,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no such URL.
-    pub fn chat(base: &str) -> Result<Self, Error> {
+    pub fn chat(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Chat, base, Plain::Loopback)
     }
 
@@ -462,7 +461,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host.
-    pub fn chat_allowing_http(base: &str) -> Result<Self, Error> {
+    pub fn chat_allowing_http(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Chat, base, Plain::Allowed)
     }
 
@@ -480,7 +479,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is not an `https` URL.
-    pub fn bedrock(base: &str) -> Result<Self, Error> {
+    pub fn bedrock(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Bedrock, base, Plain::Refused)
     }
 
@@ -493,7 +492,7 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host.
-    pub fn bedrock_allowing_http(base: &str) -> Result<Self, Error> {
+    pub fn bedrock_allowing_http(base: &str) -> Result<Self, InferError> {
         Self::new(Provider::Bedrock, base, Plain::Allowed)
     }
 
@@ -505,7 +504,7 @@ impl Api {
     ///
     /// [`Kind::BadUrl`] where `base` is no such URL, and
     /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
-    pub fn at(self, base: &str) -> Result<Self, Error> {
+    pub fn at(self, base: &str) -> Result<Self, InferError> {
         self.reached()?;
         let moved = Self::new(self.provider, base, self.plain)?;
         Ok(Self {
@@ -522,7 +521,7 @@ impl Api {
     ///
     /// [`Kind::BadUrl`] where `base` is no URL of a host, and
     /// [`Kind::Unsupported`] for a model a host runs, which has no URL.
-    pub fn at_allowing_http(self, base: &str) -> Result<Self, Error> {
+    pub fn at_allowing_http(self, base: &str) -> Result<Self, InferError> {
         self.reached()?;
         let moved = Self::new(self.provider, base, Plain::Allowed)?;
         Ok(Self {
@@ -543,9 +542,9 @@ impl Api {
     /// not carry it as it is, and a line end in it would end the header and
     /// write another. [`Kind::Unsupported`] for a model a host runs, which
     /// its binding reaches with no key.
-    pub fn key(self, key: Secret<String>) -> Result<Self, Error> {
+    pub fn key(self, key: Secret<String>) -> Result<Self, InferError> {
         self.reached()?;
-        let key = Credential::new(key).map_err(|_| Error::new(Kind::BadKey))?;
+        let key = Credential::new(key).map_err(|_| InferError::new(Kind::BadKey))?;
         Ok(Self {
             key: Some(key),
             ..self
@@ -610,9 +609,9 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where its host runs it.
-    fn reached(&self) -> Result<(), Error> {
+    fn reached(&self) -> Result<(), InferError> {
         if self.provider.bound() {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         }
         Ok(())
     }

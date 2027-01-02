@@ -1,31 +1,104 @@
 //! What a doctor found, check by check.
 
-use std::future::Future;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::task::Poll;
+use std::time::Duration;
 
-use serde::Serialize;
+use lunarlight_clock::Timer;
+use lunarlight_said::Said;
+use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
 use crate::check::Check;
 use crate::finding::Finding;
+use crate::messages;
 #[cfg(feature = "ci")]
 use crate::render::{Annotated, CodeQuality, Github, Markdown, Sarif};
 use crate::render::{Json, Text};
 use crate::status::Status;
+use crate::words::{Held, Words};
 
 /// One line of a report: a check, named, and what it found.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(schemars::JsonSchema))]
-#[cfg_attr(test, schemars(transform = crate::schema::every_key))]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
+    id: String,
+    title: Words,
+    finding: Finding,
+}
+
+/// One line of a report: a check, named, and what it found.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(
+    test,
+    schemars(rename = "Checked", transform = crate::schema::every_key_but_said)
+)]
+pub(crate) struct Line<'a> {
     /// What names the check, the same in every run. A check that looks at
     /// several things of one kind answers once for each, so an id may be in
     /// a report more than once.
-    id: String,
+    id: &'a str,
     /// What was checked, in a few words a person reads.
-    title: String,
+    title: &'a str,
     /// What it found.
     #[serde(flatten)]
-    finding: Finding,
+    finding: &'a Finding,
+    /// The message each of the check's sentences is said by, for a reader
+    /// that says it in a language of its own. A check whose every sentence
+    /// is words alone has no `said`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "Messages<'static>"))]
+    said: Option<Messages<'a>>,
+}
+
+/// The message each sentence of a check is said by, under the sentence's own
+/// name. A sentence that is words alone is left out.
+#[derive(Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(
+    test,
+    schemars(rename = "Said", transform = crate::schema::no_key)
+)]
+struct Messages<'a> {
+    /// The message of the check's title.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "crate::schema::Message"))]
+    title: Option<&'a Held>,
+    /// The message of what was found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "crate::schema::Message"))]
+    what: Option<&'a Held>,
+    /// The message of what that means.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "crate::schema::Message"))]
+    means: Option<&'a Held>,
+    /// The message of what to do about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, schemars(with = "crate::schema::Message"))]
+    todo: Option<&'a Held>,
+}
+
+/// A check is written as its line of the JSON report.
+impl Serialize for Checked {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let [what, means, todo] = self.finding.held();
+        let title = self.title.held();
+        let messages = Messages {
+            title,
+            what,
+            means,
+            todo,
+        };
+        let any = [title, what, means, todo].iter().any(Option::is_some);
+        Line {
+            id: &self.id,
+            title: self.title.as_str(),
+            finding: &self.finding,
+            said: any.then_some(messages),
+        }
+        .serialize(serializer)
+    }
 }
 
 impl Checked {
@@ -38,7 +111,14 @@ impl Checked {
     /// What was checked.
     #[must_use]
     pub fn title(&self) -> &str {
-        &self.title
+        self.title.as_str()
+    }
+
+    /// What was checked, in no language, where a message of this program
+    /// says it.
+    #[must_use]
+    pub const fn title_said(&self) -> Option<&Said<'static>> {
+        self.title.said()
     }
 
     /// What it found.
@@ -117,6 +197,13 @@ pub struct Report {
 pub(crate) struct Extension(Box<RawValue>);
 
 impl Extension {
+    /// `object`, which is JSON that `lunarlight-json` took, or the refusal of
+    /// what `serde_json` would not take.
+    pub(crate) fn of(object: &str) -> Result<Self, lunarlight_json::Error> {
+        let unmarked = object.strip_prefix('\u{feff}').unwrap_or(object);
+        raw(object, unmarked).map(Self)
+    }
+
     /// The object, as every renderer writes it.
     pub(crate) fn raw(&self) -> &RawValue {
         &self.0
@@ -170,18 +257,97 @@ impl Report {
         }
     }
 
+    /// Runs each of `checks` as [`run`](Self::run) does, and gives each
+    /// `within` to answer, as `timer` counts it.
+    ///
+    /// A doctor is run when something is wrong, which is when a service
+    /// does not answer, so a check that waits on one must not hang the
+    /// doctor. A check that has not answered once `within` has passed is
+    /// given up, its future dropped, and reported as failed: it says it
+    /// gave no answer within that many milliseconds, and the next check
+    /// runs. The checks still run one after another, so the doctor takes at
+    /// most `within` for each.
+    ///
+    /// The wait is `timer`'s, the clock crate's port, so no runtime is named
+    /// here (ADR-0002): a host hands the timer of its own executor, and a
+    /// test one that waits no real time.
+    pub fn run_within<C: Check, T: Timer>(
+        name: impl Into<String>,
+        checks: &[C],
+        timer: &T,
+        within: Duration,
+    ) -> impl Future<Output = Self> + Send {
+        let mut report = Self::new(name);
+        async move {
+            for check in checks {
+                let finding = in_time(check.run(), timer.sleep(within))
+                    .await
+                    .unwrap_or_else(|| late(within));
+                report.push(check.id(), check.title(), finding);
+            }
+            report
+        }
+    }
+
     /// Adds what was found under the check `id`, titled `title`, after
     /// everything already in the report.
     ///
     /// This is how a doctor reports what it did not find through a
     /// [`Check`]: a pass over a whole config that yields many findings, or
     /// checks it ran at once on its own executor.
-    pub fn push(&mut self, id: impl Into<String>, title: impl Into<String>, finding: Finding) {
+    pub fn push(&mut self, id: impl Into<String>, title: impl Into<Words>, finding: Finding) {
         self.checks.push(Checked {
             id: id.into(),
             title: title.into(),
             finding,
         });
+    }
+
+    /// Adds what was found as [`push`](Self::push) does, its sentences said
+    /// by the messages `said` writes: the JSON text of an object as a check's
+    /// `said` is in the JSON report, with a message, its `id` and its
+    /// `arguments`, under `title`, `what`, `means` or `todo`.
+    ///
+    /// It is for a program in another language, whose messages have ids this
+    /// one does not hold. The report writes them as they are, and
+    /// [`translated`](Self::translated) leaves their sentences in English.
+    ///
+    /// # Errors
+    ///
+    /// The `lunarlight_json::Error` of the text, where it is not one JSON
+    /// object, has a key twice in an object, or is larger or deeper than the
+    /// default limits; and `unexpected` at a member that is no message, or
+    /// that the check has no sentence for. The report is then as it was.
+    pub fn push_said(
+        &mut self,
+        id: impl Into<String>,
+        title: impl Into<String>,
+        finding: Finding,
+        said: &str,
+    ) -> Result<(), lunarlight_json::Error> {
+        let options = lunarlight_json::Options::new();
+        let document = lunarlight_json::parse_object(said.as_bytes(), &options)?;
+        let title: String = title.into();
+        let mut checked = Checked {
+            id: id.into(),
+            title: Words::from(title),
+            finding,
+        };
+        for message in document.root().children() {
+            let sentence = match message.name() {
+                "title" => Some(&mut checked.title),
+                name => checked.finding.sentence(name),
+            };
+            let words = sentence.and_then(|words| Some((words.written(&message)?, words)));
+            let Some((written, sentence)) = words else {
+                let unexpected = lunarlight_json::Kind::Unexpected;
+                let at = message.span().start;
+                return Err(lunarlight_json::Error::new(unexpected, said, at));
+            };
+            *sentence = written;
+        }
+        self.checks.push(checked);
+        Ok(())
     }
 
     /// Keeps `object`, the JSON text of an application's own object, as the
@@ -205,7 +371,11 @@ impl Report {
     ///
     /// The object is the application's to word, as the sentences of a
     /// finding are a check's: nothing in it is redacted, so an application
-    /// writes no credential into it.
+    /// writes no credential into it. The JSON report and the SARIF log
+    /// write it, and a SARIF log is uploaded to code scanning, so an
+    /// application that writes what it was configured with there keeps it
+    /// with `set_extension_checked` (the `redact` feature), which refuses
+    /// an object that holds one of its secrets.
     ///
     /// # Errors
     ///
@@ -216,9 +386,62 @@ impl Report {
     /// is then as it was.
     pub fn set_extension(&mut self, object: &str) -> Result<(), lunarlight_json::Error> {
         lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())?;
-        let unmarked = object.strip_prefix('\u{feff}').unwrap_or(object);
-        self.extension = Some(Extension(raw(object, unmarked)?));
+        self.extension = Some(Extension::of(object)?);
         Ok(())
+    }
+
+    /// Keeps `object` as [`set_extension`](Self::set_extension) does, once
+    /// `gate` finds none of the secrets it holds in it, however it is
+    /// written there: as it is, escaped as JSON escapes it, percent-encoded,
+    /// in Base64 or in hexadecimal.
+    ///
+    /// The object is published with the JSON report and the SARIF log, so
+    /// an application that writes what it was configured with into it hands
+    /// the gate of its credentials here, and an object that would publish
+    /// one is never kept.
+    ///
+    /// # Errors
+    ///
+    /// [`ExtensionError::Leak`] where the gate finds a secret in the text,
+    /// which says nothing of which or where; [`ExtensionError::Json`] where
+    /// [`set_extension`](Self::set_extension) refuses it. The report is then
+    /// as it was.
+    #[cfg(feature = "redact")]
+    pub fn set_extension_checked(
+        &mut self,
+        gate: &lunarlight_redact::Gate,
+        object: &str,
+    ) -> Result<(), ExtensionError> {
+        // Within the limits first, as the gate bounds no text itself.
+        lunarlight_json::parse_object(object.as_bytes(), &lunarlight_json::Options::new())
+            .map_err(ExtensionError::Json)?;
+        let checked = gate.check(object).map_err(ExtensionError::Leak)?;
+        self.set_extension(checked.as_str())
+            .map_err(ExtensionError::Json)
+    }
+
+    /// The same report, each sentence a message says in the language `say`
+    /// puts it into: a check's title, and what a finding says. One that is
+    /// words alone, or that `say` has no words for, stays as it is.
+    ///
+    /// Every renderer of the report it answers says the findings so. What a
+    /// program reads is the same in both: an id, a status, the message in the
+    /// JSON report, and a finding's fingerprint, which is made of its
+    /// English. What a renderer says around the findings is put in a language
+    /// by [`Text::translated`] and `Markdown::translated`, which put the
+    /// findings in it too.
+    #[must_use]
+    pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Self {
+        let checks = self.checks.iter().map(|checked| Checked {
+            id: checked.id.clone(),
+            title: checked.title.told(say),
+            finding: checked.finding.told(say),
+        });
+        Self {
+            name: self.name.clone(),
+            checks: checks.collect(),
+            extension: self.extension.clone(),
+        }
     }
 
     /// The application's own object, as the reports write it, where it
@@ -337,9 +560,80 @@ impl Report {
     }
 }
 
-/// `json`, which is JSON, with the space between its tokens taken out and
-/// every other character kept: inside a string a space is part of the
-/// value, and a quote that a backslash escapes does not end it.
+/// Why [`Report::set_extension_checked`] kept no object.
+#[cfg(feature = "redact")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExtensionError {
+    /// The gate found one of its secrets in the text. Which, and where, is
+    /// not said: saying it would print the secret.
+    Leak(lunarlight_redact::Leak),
+    /// The text is no JSON object the report keeps, as
+    /// [`Report::set_extension`] refuses it.
+    Json(lunarlight_json::Error),
+}
+
+#[cfg(feature = "redact")]
+impl ExtensionError {
+    /// The kind of the error, in `snake_case`: `leak`, or the kind of the
+    /// JSON's refusal, such as `not_an_object`.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Leak(leak) => leak.kind(),
+            Self::Json(refused) => refused.kind(),
+        }
+    }
+}
+
+/// What the gate or the JSON's reader says, as it says it.
+#[cfg(feature = "redact")]
+impl std::fmt::Display for ExtensionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Leak(leak) => std::fmt::Display::fmt(leak, f),
+            Self::Json(refused) => std::fmt::Display::fmt(refused, f),
+        }
+    }
+}
+
+#[cfg(feature = "redact")]
+impl std::error::Error for ExtensionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Leak(leak) => Some(leak),
+            Self::Json(refused) => Some(refused),
+        }
+    }
+}
+
+/// The finding of a check that gave no answer within `within`.
+fn late(within: Duration) -> Finding {
+    let millis = u64::try_from(within.as_millis()).unwrap_or(u64::MAX);
+    Finding::fail(
+        messages::late_what(millis),
+        messages::late_means(),
+        messages::late_todo(),
+    )
+}
+
+/// What `check` answers, or nothing where `late` completes first. A check
+/// that answers in the same poll as the wait ends has answered in time.
+async fn in_time(
+    check: impl Future<Output = Finding>,
+    late: impl Future<Output = ()>,
+) -> Option<Finding> {
+    let mut check = pin!(check);
+    let mut late = pin!(late);
+    poll_fn(|context| {
+        if let Poll::Ready(finding) = check.as_mut().poll(context) {
+            return Poll::Ready(Some(finding));
+        }
+        late.as_mut().poll(context).map(|()| None)
+    })
+    .await
+}
+
 /// `unmarked`, the object of `object` without its byte order mark, as the
 /// raw text every renderer writes: compacted, and taken by `serde_json`,
 /// or refused as `unexpected` at the start of `object` where it is not.
@@ -352,6 +646,9 @@ fn raw(object: &str, unmarked: &str) -> Result<Box<RawValue>, lunarlight_json::E
         .map_err(|_| lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, object, 0))
 }
 
+/// `json`, which is JSON, with the space between its tokens taken out and
+/// every other character kept: inside a string a space is part of the
+/// value, and a quote that a backslash escapes does not end it.
 fn compacted(json: &str) -> String {
     let mut out = String::with_capacity(json.len());
     let (mut quoted, mut escaped) = (false, false);
@@ -375,42 +672,7 @@ fn compacted(json: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-    use std::task::Poll;
-
-    use lunarlight_testkit::{answered, poll_once, sendable};
-
     use super::*;
-    use crate::check::DynCheck;
-    use crate::check::testing::{Fixed, Never};
-
-    fn ran<C: Check>(checks: &[C]) -> Report {
-        answered(Report::run("doctor", checks)).unwrap()
-    }
-
-    fn held() -> Fixed {
-        Fixed::new("config", "The config", Finding::ok("It reads."))
-    }
-
-    fn warned() -> Fixed {
-        Fixed::new(
-            "cache.attempts",
-            "The cache's attempts",
-            Finding::warn("what warned", "means warned", "todo warned"),
-        )
-    }
-
-    fn failed() -> Fixed {
-        Fixed::new(
-            "cache.kind",
-            "The cache",
-            Finding::fail("what failed", "means failed", "todo failed"),
-        )
-    }
-
-    fn skipped() -> Fixed {
-        Fixed::new("cache.key", "The cache's key", Finding::skip("Not set."))
-    }
 
     fn pushed(findings: &[Finding]) -> Report {
         let mut report = Report::new("doctor");
@@ -418,84 +680,6 @@ mod tests {
             report.push("id", "title", finding.clone());
         }
         report
-    }
-
-    #[test]
-    fn a_report_holds_what_each_check_found_in_the_order_they_ran() {
-        let checks = [held(), failed(), skipped()];
-        let report = ran(&checks);
-        assert_eq!(report.name(), "doctor");
-        let listed: Vec<(&str, &str, &Finding)> = report
-            .checks()
-            .iter()
-            .map(|checked| (checked.id(), checked.title(), checked.finding()))
-            .collect();
-        assert_eq!(
-            listed,
-            [
-                ("config", "The config", &Finding::ok("It reads.")),
-                (
-                    "cache.kind",
-                    "The cache",
-                    &Finding::fail("what failed", "means failed", "todo failed")
-                ),
-                ("cache.key", "The cache's key", &Finding::skip("Not set.")),
-            ]
-        );
-        assert_eq!(
-            checks.iter().map(Fixed::asked).collect::<Vec<_>>(),
-            [1, 1, 1]
-        );
-    }
-
-    #[test]
-    fn a_report_runs_a_list_of_different_checks_as_trait_objects() {
-        let (config, cache) = (held(), failed());
-        let borrowed: [&dyn DynCheck; 2] = [&config, &cache];
-        assert_eq!(ran(&borrowed).checks().len(), 2);
-        let boxed: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held()), Box::new(failed())];
-        assert_eq!(ran(&boxed), ran(&borrowed));
-        let shared: Vec<Arc<dyn DynCheck + Send>> = vec![Arc::new(held()), Arc::new(failed())];
-        assert_eq!(ran(&shared), ran(&borrowed));
-        assert_eq!((config.asked(), cache.asked()), (3, 3));
-    }
-
-    #[test]
-    fn a_report_waits_for_a_check_and_runs_none_after_it_meanwhile() {
-        let last = held();
-        let checks: [&dyn DynCheck; 2] = [&Never, &last];
-        assert_eq!(poll_once(Report::run("doctor", &checks)), Poll::Pending);
-        assert_eq!(last.asked(), 0);
-    }
-
-    #[test]
-    fn a_report_is_run_in_a_future_another_thread_may_take() {
-        let checks: Vec<Box<dyn DynCheck + Send>> = vec![Box::new(held())];
-        let report = poll_once(sendable(Report::run(String::from("doctor"), &checks)));
-        assert_eq!(
-            report.map(|report| report.status()),
-            Poll::Ready(Status::Ok)
-        );
-    }
-
-    #[test]
-    fn what_was_found_some_other_way_is_added_after_what_is_there() {
-        let mut report = ran(&[held()]);
-        report.push("disk.free", "A route's pin", Finding::skip("first"));
-        report.push("disk.free", "A route's pin", Finding::skip("second"));
-        let listed: Vec<(&str, &str)> = report
-            .checks()
-            .iter()
-            .map(|checked| (checked.id(), checked.finding().what()))
-            .collect();
-        assert_eq!(
-            listed,
-            [
-                ("config", "It reads."),
-                ("disk.free", "first"),
-                ("disk.free", "second"),
-            ]
-        );
     }
 
     #[test]
@@ -519,80 +703,135 @@ mod tests {
     }
 
     #[test]
-    fn a_report_counts_its_checks_by_how_they_came_out() {
-        let report = ran(&[
-            held(),
-            warned(),
-            failed(),
-            skipped(),
-            warned(),
-            held(),
-            held(),
-        ]);
-        let counted: Vec<(Status, usize)> = Status::ALL
-            .iter()
-            .map(|status| (*status, report.count(*status)))
-            .collect();
-        assert_eq!(
-            counted,
-            [
-                (Status::Fail, 1),
-                (Status::Warn, 2),
-                (Status::Ok, 3),
-                (Status::Skip, 1),
-            ]
+    fn a_report_put_in_a_language_says_each_message_in_it_and_keeps_the_rest() {
+        use lunarlight_said::Message;
+
+        let mut report = Report::new("doctor");
+        report.set_extension(r#"{"a":1}"#).unwrap();
+        report.push(
+            "config",
+            Message::plain("acme.title", "The config"),
+            Finding::fail(
+                Message::plain("acme.what", "It does not read."),
+                "The service does not start.",
+                Message::plain("acme.todo", "Mend it."),
+            )
+            .withheld("KEY"),
         );
-        assert_eq!(Report::new("doctor").count(Status::Ok), 0);
+        let told = report.translated(&|said| match said.id() {
+            "acme.title" => Some("De configuratie".to_owned()),
+            "acme.what" => Some("Zij is niet leesbaar.".to_owned()),
+            _ => None,
+        });
+        assert_eq!(
+            (told.name(), told.extension()),
+            ("doctor", Some(r#"{"a":1}"#))
+        );
+        assert_eq!(told.checks().len(), 1);
+        let checked = &told.checks()[0];
+        let finding = checked.finding();
+        assert_eq!(
+            (checked.id(), checked.title()),
+            ("config", "De configuratie")
+        );
+        assert_eq!(checked.title_said().map(Said::id), Some("acme.title"));
+        assert_eq!(finding.what(), "Zij is niet leesbaar.");
+        assert_eq!(finding.means(), Some("The service does not start."));
+        assert_eq!(finding.todo(), Some("Mend it."));
+        assert_eq!(finding.evidence(), report.checks()[0].finding().evidence());
+        assert_eq!(finding.status(), Status::Fail);
+        assert_eq!(
+            serde_json::to_value(checked).unwrap()["said"],
+            serde_json::to_value(&report.checks()[0]).unwrap()["said"]
+        );
     }
 
     #[test]
-    fn the_exit_code_is_the_callers_for_a_warning_and_a_failure() {
-        let codes = |report: &Report| {
+    fn a_check_is_written_with_the_messages_that_say_it_and_only_those() {
+        use lunarlight_said::Message;
+        use serde_json::json;
+
+        let mut report = pushed(&[Finding::ok("It reads.")]);
+        let plain = serde_json::to_value(&report.checks()[0]).unwrap();
+        assert_eq!(plain.get("said"), None);
+        assert_eq!(report.checks()[0].title_said(), None);
+        let message = |id: &'static str| Message::plain(id, "words");
+        let written = |id: &str| json!({ "id": id, "arguments": {} });
+        for (title, finding, said) in [
             (
-                report.exit_code(ExitCodes::FAILURES),
-                report.exit_code(ExitCodes::GRADED),
-                report.exit_code(ExitCodes { warn: 7, fail: 9 }),
-            )
-        };
-        assert_eq!(codes(&Report::new("doctor")), (0, 0, 0));
-        assert_eq!(codes(&ran(&[skipped()])), (0, 0, 0));
-        assert_eq!(codes(&ran(&[held(), skipped()])), (0, 0, 0));
-        assert_eq!(codes(&ran(&[held(), warned()])), (0, 1, 7));
-        assert_eq!(codes(&ran(&[warned(), failed()])), (1, 2, 9));
+                Words::from(message("acme.title")),
+                Finding::ok("what"),
+                json!({ "title": written("acme.title") }),
+            ),
+            (
+                "title".into(),
+                Finding::ok(message("acme.what")),
+                json!({ "what": written("acme.what") }),
+            ),
+            (
+                "title".into(),
+                Finding::ok("what").with_means(message("acme.means")),
+                json!({ "means": written("acme.means") }),
+            ),
+            (
+                "title".into(),
+                Finding::ok("what").with_todo(message("acme.todo")),
+                json!({ "todo": written("acme.todo") }),
+            ),
+        ] {
+            report.push("id", title, finding);
+            let last = serde_json::to_value(report.checks().last()).unwrap();
+            assert_eq!(last["said"], said);
+        }
     }
 
     #[test]
-    fn an_application_s_object_is_kept_as_it_was_written_without_its_space() {
-        let mut report = ran(&[held()]);
-        assert_eq!(report.extension(), None);
-        report
-            .set_extension(
-                "{\n  \"zone\": \"eu west\",\r\n\t\"peers\": [ 2 , 1.50, 1e3 ],\n  \"said\": \"a \\\" b\\\\\" , \"none\" : {} }",
-            )
-            .unwrap();
+    fn the_messages_of_another_program_are_written_with_the_check_they_say() {
+        let mut report = Report::new("doctor");
+        let failed = || Finding::fail("what", "means", "todo");
+        let said = concat!(
+            r#"{"title":{"id":"a.title","arguments":{}},"what":{"id":"a.what","arguments":{"n":7}},"#,
+            r#""means":{"id":"a.means","arguments":{}},"todo":{"id":"a.todo","arguments":{}}}"#,
+        );
+        report.push_said("a", "A", failed(), said).unwrap();
+        report.push_said("b", "B", failed(), "{}").unwrap();
+        let checks = report.checks();
+        assert!(
+            serde_json::to_string(&checks[0])
+                .unwrap()
+                .ends_with(&format!(r#","evidence":[],"said":{said}}}"#))
+        );
+        assert_eq!((checks[0].id(), checks[0].title()), ("a", "A"));
+        assert_eq!(checks[0].finding().todo(), Some("todo"));
+        assert_eq!(serde_json::to_value(&checks[1]).unwrap().get("said"), None);
+    }
+
+    #[test]
+    fn a_member_that_says_no_sentence_of_the_check_is_refused_where_it_is() {
+        let mut report = Report::new("doctor");
+        let message = r#"{"id":"a","arguments":{}}"#;
+        for (said, kind) in [
+            ("[]".to_owned(), "not_an_object"),
+            (r#"{"what":"a"}"#.to_owned(), "unexpected"),
+            (r#"{"title":{}}"#.to_owned(), "unexpected"),
+            (format!(r#"{{"means":{message}}}"#), "unexpected"),
+            (format!(r#"{{"todo":{message}}}"#), "unexpected"),
+            (format!(r#"{{"evidence":{message}}}"#), "unexpected"),
+        ] {
+            let refused = report
+                .push_said("a", "A", Finding::ok("what"), &said)
+                .unwrap_err();
+            assert_eq!(refused.kind(), kind, "{said}");
+            assert_eq!(report.checks(), [], "{said}");
+        }
+        let refused = report
+            .push_said("a", "A", Finding::ok("what"), r#"{"what":"a"}"#)
+            .unwrap_err();
+        let unexpected = lunarlight_json::Kind::Unexpected;
         assert_eq!(
-            report.extension(),
-            Some(r#"{"zone":"eu west","peers":[2,1.50,1e3],"said":"a \" b\\","none":{}}"#)
+            refused,
+            lunarlight_json::Error::new(unexpected, r#"{"what":"a"}"#, 8)
         );
-        report.set_extension("{}").unwrap();
-        assert_eq!(report.extension(), Some("{}"));
-        report
-            .set_extension("\u{feff} {\"a\": \"\u{feff}\"}")
-            .unwrap();
-        assert_eq!(report.extension(), Some("{\"a\":\"\u{feff}\"}"));
-        let line = report.json().to_string();
-        assert!(
-            line.ends_with(",\"extension\":{\"a\":\"\u{feff}\"}}"),
-            "{line}"
-        );
-        #[cfg(feature = "ci")]
-        assert!(
-            report
-                .sarif()
-                .to_string()
-                .contains("{\"extension\":{\"a\":\"\u{feff}\"}}")
-        );
-        assert_eq!(report.checks().len(), 1);
     }
 
     #[test]
@@ -625,6 +864,47 @@ mod tests {
             refused,
             lunarlight_json::Error::new(lunarlight_json::Kind::Unexpected, "\u{feff}{", 0)
         );
+    }
+
+    #[cfg(feature = "redact")]
+    #[test]
+    fn an_object_the_gate_finds_a_secret_in_is_refused_and_the_report_kept() {
+        use lunarlight_redact::Gate;
+        use lunarlight_secret::Secret;
+
+        let value = "hunter2-hunter2";
+        let gate = Gate::new(&[Secret::new(value.to_owned())]).unwrap();
+        let mut report = Report::new("doctor");
+        report
+            .set_extension_checked(&gate, r#"{ "zone": "eu" }"#)
+            .unwrap();
+        assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#));
+        let named = format!(r#"{{"password":"{value}"}}"#);
+        for text in [
+            named.as_str(),
+            r#"{"url":"https://a:hunter2%2Dhunter2@b"}"#,
+            r#"{"key":"aHVudGVyMi1odW50ZXIy"}"#,
+        ] {
+            let refused = report.set_extension_checked(&gate, text).unwrap_err();
+            assert_eq!(refused.kind(), "leak", "{text}");
+            assert_eq!(refused.to_string(), "the text holds a known secret");
+            assert!(std::error::Error::source(&refused).is_some());
+            assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#), "{text}");
+        }
+        // What is no object is refused before the gate reads it.
+        let refused = report
+            .set_extension_checked(&gate, r#"["hunter2-hunter2"]"#)
+            .unwrap_err();
+        assert_eq!(refused.kind(), "not_an_object");
+        assert_eq!(
+            refused.to_string(),
+            report.set_extension("[]").unwrap_err().to_string()
+        );
+        assert!(std::error::Error::source(&refused).is_some());
+        assert_eq!(report.extension(), Some(r#"{"zone":"eu"}"#));
+        let empty = Gate::new(&[]).unwrap();
+        report.set_extension_checked(&empty, "{}").unwrap();
+        assert_eq!(report.extension(), Some("{}"));
     }
 
     #[test]

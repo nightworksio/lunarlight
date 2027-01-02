@@ -1,6 +1,8 @@
 //! Which rows of a list are chosen: one, or several.
 
-use super::{List, Walked};
+use std::ops::Range;
+
+use super::{List, Walked, Walks};
 use crate::Step;
 
 impl List {
@@ -17,6 +19,7 @@ impl List {
     /// not in the list for now, as a filter may have taken it out.
     pub fn choose(&mut self, key: Option<&str>) {
         self.began = None;
+        self.walks = Walks::default();
         self.chosen = key.map(str::to_owned).into_iter().collect();
     }
 
@@ -29,7 +32,7 @@ impl List {
             self.choose((!chosen).then_some(key));
             return;
         }
-        self.settle();
+        self.keep();
         if !self.chosen.remove(key) {
             self.chosen.insert(key.to_owned());
         }
@@ -38,9 +41,11 @@ impl List {
     /// Whether the row `key` is chosen, be it in the list or filtered out.
     #[must_use]
     pub fn is_chosen(&self, key: &str) -> bool {
-        let walked = self.walked().zip(self.place(key));
-        self.chosen.contains(key)
-            || walked.is_some_and(|((from, to), at)| (from..=to).contains(&at))
+        let walked = |at| {
+            let walking = self.walked().is_some_and(|walk| walk.contains(&at));
+            walking || self.walks.has(at)
+        };
+        self.chosen.contains(key) || self.place(key).is_some_and(walked)
     }
 
     /// The rows that are chosen, in the order of the list. One that a filter
@@ -72,19 +77,30 @@ impl List {
         Walked::of(step, moved)
     }
 
-    /// The first and the last place of the rows that Shift walked over.
-    fn walked(&self) -> Option<(usize, usize)> {
+    /// The places of the rows that the person is walking over with Shift.
+    fn walked(&self) -> Option<Range<usize>> {
         let (began, active) = self.began.zip(self.active)?;
-        Some((began.min(active), began.max(active)))
+        Some(began.min(active)..began.max(active).saturating_add(1))
     }
 
     /// Keeps the rows that Shift walked over chosen, whatever is active from
-    /// here on.
+    /// here on. They are held by their places, so that it takes as long
+    /// whatever was walked over.
     pub(super) fn settle(&mut self) {
-        if let Some((from, to)) = self.walked() {
-            let walked = self.keys.get(from..=to).unwrap_or_default();
-            self.chosen.extend(walked.iter().cloned());
+        if let Some(walk) = self.walked() {
+            self.walks.add(walk);
         }
         self.began = None;
+    }
+
+    /// Keeps the rows that Shift walked over chosen by their keys, which hold
+    /// where the places do not: as the rows change, and as one of them is let
+    /// go of.
+    pub(super) fn keep(&mut self) {
+        self.settle();
+        for walk in self.walks.take() {
+            let walked = self.keys.get(walk).unwrap_or_default();
+            self.chosen.extend(walked.iter().cloned());
+        }
     }
 }

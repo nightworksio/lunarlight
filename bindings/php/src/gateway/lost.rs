@@ -119,7 +119,8 @@ impl Lost {
     /// Memory for the object.
     #[php(getter)]
     pub fn get_unanswered(&self) -> Result<Option<Zval>, PhpException> {
-        let error = self.cause.unanswered().cloned();
+        let socket = self.cause.connection().cloned().map(Into::into);
+        let error = self.cause.unanswered().cloned().or(socket);
         error.map(HttpError::object).transpose()
     }
 }
@@ -129,12 +130,10 @@ impl Lost {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a kind PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no loss runs.
+    /// An `Error` that names a kind PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     pub(super) fn of(cause: lunarlight_gateway::Lost) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(cause.kind());
-        let kind = LostKind::try_from(cause.kind()).or(Err(unknown))?;
+        let kind = failure::cased(cause.kind())?;
         Ok(Self { kind, cause })
     }
 }
@@ -152,12 +151,12 @@ pub struct Limits(pub(super) lunarlight_gateway::Limits);
 impl Limits {
     /// The most bytes of a frame that are read unless the limits say
     /// otherwise.
-    const MOST_BYTES: usize = lunarlight_gateway::Limits::new().most_bytes();
+    const BYTES: usize = lunarlight_gateway::Limits::new().most_bytes();
 
     /// How deep a frame is read unless the limits say otherwise.
-    const MOST_DEPTH: usize = lunarlight_gateway::Limits::new().most_depth();
+    const DEPTH: usize = lunarlight_gateway::Limits::new().most_depth();
 
-    /// The session's own limits, each its `MOST_` constant.
+    /// The session's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_gateway::Limits::new())
     }

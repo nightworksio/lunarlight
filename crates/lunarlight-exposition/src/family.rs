@@ -168,7 +168,7 @@ impl Value {
                 // Past an `i64` the shortest way that rounds once is its
                 // digits, which always read as a double.
                 |_| value.to_string().parse().unwrap_or(f64::NAN),
-                crate::number::double,
+                lunarlight_number::double,
             ),
         }
     }

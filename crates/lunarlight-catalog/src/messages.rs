@@ -55,11 +55,11 @@ pub(crate) const fn kind_repeated_file() -> Message<'static> {
 }
 
 /// It is a file of the catalog.
-pub(crate) fn kind_too_many_messages(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("it holds more than {limit} messages");
+pub(crate) fn kind_too_many_messages(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("it holds more than {most} messages");
     Message::new("catalog.kind.too_many_messages", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is one of the catalog.
@@ -84,7 +84,7 @@ pub(crate) fn placed_line<'m>(file: &'m str, line: impl Into<Whole>, what: &'m d
 pub(crate) fn placed_path<'m>(path: &'m str, what: &'m dyn Says) -> Message<'m> {
     let english = format!("{path}: {what}");
     Message::new("catalog.placed.path", english)
-        .public("path", path)
+        .private("path", path)
         .public("what", what.said())
 }
 

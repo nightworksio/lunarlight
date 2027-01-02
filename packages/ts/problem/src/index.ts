@@ -56,15 +56,4 @@ export {
     MemberError,
     type MemberRefused,
 } from './member.ts';
-export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
-export {
-    REDACTED,
-    Withholder,
-    isSecret,
-    login,
-    withheld,
-    withheldBy,
-    withheldText,
-    withoutCredentials,
-    withoutQuery,
-} from '@nightworksio/lunarlight-secret';
+export { FIRST_RETRY, Retry, stillFailing } from './tried.ts';

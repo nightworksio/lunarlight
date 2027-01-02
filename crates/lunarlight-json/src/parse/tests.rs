@@ -126,10 +126,10 @@ fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
     let error = parse("[1, 2]", &options).expect_err("it is too long");
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLarge { limit: 3 }, 3)
+        (Kind::TooLarge { most: 3 }, 3)
     );
     let error = parse("!!!!", &options).expect_err("it is too long");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 3 });
     assert!(parse("[1]", &options).is_ok());
 }
 
@@ -139,23 +139,23 @@ fn arrays_and_objects_are_only_so_deep() {
     let error = parse(&deep(129), &Options::new()).expect_err("it is too deep");
     assert_eq!(
         (error.reason(), error.at(), error.line()),
-        (Kind::TooDeep { limit: 128 }, 128 * 5, 1)
+        (Kind::TooDeep { most: 128 }, 128 * 5, 1)
     );
     assert!(parse(&deep(128), &Options::new()).is_ok());
     let error = parse(&deep(100_000), &Options::new()).expect_err("it is too deep");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 128 });
     let flat = Options::new().limits(Limits::default().bytes(64).depth(0));
     assert!(parse("1", &flat).is_ok());
     assert_eq!(
         parse("[]", &flat).expect_err("it is too deep").reason(),
-        Kind::TooDeep { limit: 0 }
+        Kind::TooDeep { most: 0 }
     );
     let options = Options::new().limits(Limits::default().bytes(64).depth(2));
     assert!(parse("[[], {}, [1]]", &options).is_ok());
     let error = parse("[[[]]]", &options).expect_err("it is too deep");
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooDeep { limit: 2 }, 2),
+        (Kind::TooDeep { most: 2 }, 2),
         "at the bracket that goes too deep"
     );
 }
@@ -224,9 +224,9 @@ fn a_unique_reader_refuses_a_key_twice_at_the_first_later_key() {
 fn a_unique_reader_is_held_to_the_limits_before_it_looks_for_a_key_twice() {
     let options = Options::new().limits(Limits::default().bytes(20).depth(2));
     let error = parse_unique(r#"{"a": 1, "a": 2, "b": 3}"#, &options).expect_err("too long");
-    assert_eq!(error.reason(), Kind::TooLarge { limit: 20 });
+    assert_eq!(error.reason(), Kind::TooLarge { most: 20 });
     let error = parse_unique(r#"{"a":[[1]],"a":1}"#, &options).expect_err("too deep");
-    assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
+    assert_eq!(error.reason(), Kind::TooDeep { most: 2 });
     let error = parse_unique("{\"a\": 1, \"a\"", &Options::new()).expect_err("not JSON");
     assert_eq!(error.reason(), Kind::End);
     let read = parse_unique(r#"{"a": [1], "b": 2}"#, &options).expect("within");
@@ -246,14 +246,14 @@ fn bytes_are_read_as_one_object_with_each_key_once() {
     // Past the limit, before a byte is read, whatever the bytes are.
     assert_eq!(
         refused(b"{\"a\": \"\xFF\", \"b\": 1}"),
-        (Kind::TooLarge { limit: 16 }, 16, 1)
+        (Kind::TooLarge { most: 16 }, 16, 1)
     );
     // A byte that is no part of a character, where it stands.
     assert_eq!(refused(b"{\n\"\xC3\": 1}"), (Kind::Unexpected, 3, 2));
     assert_eq!(refused(b"{\"a\": 1, \"a\": 2}"), (Kind::Repeated, 9, 1));
     assert_eq!(
         refused(b"{\"a\": [[1]]}"),
-        (Kind::TooDeep { limit: 2 }, 7, 1)
+        (Kind::TooDeep { most: 2 }, 7, 1)
     );
     assert_eq!(refused(b"{\"a\": 1"), (Kind::End, 7, 1));
     // Any other value is no object, at where it starts.

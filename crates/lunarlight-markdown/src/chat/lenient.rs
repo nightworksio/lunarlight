@@ -12,7 +12,7 @@
 //! what writing it once for each binary digit of its length does, and the
 //! text is read from start to end once.
 
-use unicode_segmentation::GraphemeCursor;
+use lunarlight_unicode::grapheme;
 
 use super::chunk::{self, Fits};
 use super::profile::{LastResort, Message, Part, Profile};
@@ -160,15 +160,7 @@ fn cut(profile: &Profile, rest: &str, part: Part, fits: Fits<'_>) -> usize {
 /// The last place in `text` at or before `at`, and after its start, that
 /// is between two graphemes.
 fn grapheme(text: &str, at: usize) -> Option<usize> {
-    let mut cursor = GraphemeCursor::new(at, text.len(), true);
-    if cursor.is_boundary(text, 0).unwrap_or(false) {
-        return Some(at);
-    }
-    cursor
-        .prev_boundary(text, 0)
-        .ok()
-        .flatten()
-        .filter(|&boundary| boundary > 0)
+    grapheme::ends(text).take_while(|&end| end <= at).last()
 }
 
 #[cfg(test)]

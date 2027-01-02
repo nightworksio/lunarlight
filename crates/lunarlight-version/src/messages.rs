@@ -13,15 +13,15 @@ pub(crate) const fn version_empty() -> Message<'static> {
 }
 
 /// The text is one that should be a version, such as 1.2.3.
-pub(crate) fn version_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn version_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the version is longer than 1 byte")
     } else {
-        format!("the version is longer than {limit} bytes")
+        format!("the version is longer than {most} bytes")
     };
     Message::new("version.version.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The text is one that should be a version, such as 1.2.3, and the byte where in it it stops being one, counted from 0.
@@ -49,11 +49,11 @@ pub(crate) fn version_too_large(at: impl Into<Whole>) -> Message<'static> {
 }
 
 /// A bump pattern says how the title of a proposal to change a package to another version is written.
-pub(crate) fn pattern_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("a bump pattern is longer than {limit} bytes");
+pub(crate) fn pattern_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("a bump pattern is longer than {most} bytes");
     Message::new("version.pattern.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A bump pattern says how the title of a proposal to change a package to another version is written. A placeholder is a name between braces, in the place of which something else stands.
@@ -80,28 +80,31 @@ pub(crate) const fn pattern_no_package() -> Message<'static> {
     Message::plain("version.pattern.no_package", "a bump pattern names the package as {package}")
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands.
-pub(crate) fn form_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the form of a build's suffix is longer than {limit} bytes");
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.
+pub(crate) fn form_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the form of a tag is longer than {most} bytes");
     Message::new("version.form.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The name between braces stays as it is.
-pub(crate) const fn form_no_build() -> Message<'static> {
-    Message::plain("version.form.no_build", "the form of a build's suffix names no {build}")
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.
+pub(crate) const fn form_no_version() -> Message<'static> {
+    Message::plain("version.form.no_version", "the form of a tag names no {version}")
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The name between braces stays as it is.
-pub(crate) const fn form_repeated() -> Message<'static> {
-    Message::plain("version.form.repeated", "the form of a build's suffix names {build} more than once")
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0.
+pub(crate) fn form_ambiguous(at: impl Into<Whole>) -> Message<'static> {
+    let at: Whole = at.into();
+    let english = format!("the form of a tag does not say where a number ends at byte {at}");
+    Message::new("version.form.ambiguous", english)
+        .public("at", at)
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands. The byte is where in the form it is, counted from 0.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The byte is where in the form it is, counted from 0.
 pub(crate) fn form_syntax(at: impl Into<Whole>) -> Message<'static> {
     let at: Whole = at.into();
-    let english = format!("the form of a build's suffix holds a character no tag has at byte {at}");
+    let english = format!("the form of a tag holds a character no tag has at byte {at}");
     Message::new("version.form.syntax", english)
         .public("at", at)
 }
@@ -190,38 +193,38 @@ pub(crate) const fn explained_pattern_no_package() -> Sentence<'static> {
     Sentence::plain("version.explained.pattern.no_package", "Name the package in the pattern as {package}.")
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45, and its form says where the number stands.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_form_what() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.what", "The form of a build's suffix cannot be read.")
+    Sentence::plain("version.explained.form.what", "The form of the tags cannot be read.")
 }
 
-/// A build is one of several made of one version.
+/// A tag names one version of an image, such as 1.2.3-ls45.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_form_means() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.means", "No two builds were ordered by it.")
+    Sentence::plain("version.explained.form.means", "No two tags were ordered by it.")
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_form_too_long() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.too_long", "Write the suffix alone, which is shorter than its tag.")
+    Sentence::plain("version.explained.form.too_long", "Write the form of one tag, which is no longer than the tag.")
 }
 
-/// The name between braces stays as it is.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_form_no_build() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.no_build", "Write {build} where the number of the build stands, as in ls{build}.")
+pub(crate) const fn explained_form_no_version() -> Sentence<'static> {
+    Sentence::plain("version.explained.form.no_version", "Write the form of the whole tag, with {version} where its version stands, as in {version}-ls{build}.")
 }
 
-/// The name between braces stays as it is.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}.
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_form_repeated() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.repeated", "Write {build} once, where the number that counts the builds stands.")
+pub(crate) const fn explained_form_ambiguous() -> Sentence<'static> {
+    Sentence::plain("version.explained.form.ambiguous", "Part each two numbers by a letter, a hyphen or an underscore.")
 }
 
-/// The suffix is the end of a version's tag, such as the ls45 of 1.2.3-ls45.
+/// A tag names one version of an image, such as 1.2.3-ls45, and its form says where the numbers stand in it, as {version}-ls{build}. The names between braces stay as they are.
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_form_syntax() -> Sentence<'static> {
-    Sentence::plain("version.explained.form.syntax", "Write the suffix as the tag has it, in letters, digits, dots, hyphens and underscores.")
+    Sentence::plain("version.explained.form.syntax", "Write the form as the tag is, in letters, digits, dots, hyphens and underscores, with {version} and {build} for its numbers.")
 }

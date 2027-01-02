@@ -44,8 +44,51 @@ impl Width {
         )
     }
 
+    /// Whether `value` is a number of it that every language writes: PHP
+    /// reads the digits of the least one of 64 bits as a number too great,
+    /// and then its sign, and has none past the most of them.
+    pub(super) fn holds(self, value: i64) -> bool {
+        match self.0 {
+            "i8" => i8::try_from(value).is_ok(),
+            "i16" => i16::try_from(value).is_ok(),
+            "i32" => i32::try_from(value).is_ok(),
+            "u8" => u8::try_from(value).is_ok(),
+            "u16" => u16::try_from(value).is_ok(),
+            "u32" => u32::try_from(value).is_ok(),
+            "u64" => value >= 0,
+            _ => value != i64::MIN,
+        }
+    }
+
     /// The Rust type of it.
     pub(super) const fn rust(self) -> &'static str {
         self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_width_holds_what_is_between_its_ends_and_every_language_writes() {
+        for (format, least, most) in [
+            ("int8", -128, 127),
+            ("int16", -32_768, 32_767),
+            ("int32", -2_147_483_648, 2_147_483_647),
+            ("int64", -i64::MAX, i64::MAX),
+            ("int", -i64::MAX, i64::MAX),
+            ("uint8", 0, 255),
+            ("uint16", 0, 65_535),
+            ("uint32", 0, 4_294_967_295),
+            ("uint64", 0, i64::MAX),
+            ("uint", 0, i64::MAX),
+        ] {
+            let width = Width::of(Some(format));
+            assert!(width.holds(least) && width.holds(most), "{format}");
+            for past in [i64::checked_sub(least, 1), i64::checked_add(most, 1)] {
+                assert!(!past.is_some_and(|past| width.holds(past)), "{format}");
+            }
+        }
     }
 }

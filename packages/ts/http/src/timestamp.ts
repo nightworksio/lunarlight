@@ -3,11 +3,11 @@
 // A service writes a moment this way in a rate limit's reset, and an API in its answers, so every
 // package that reads one reads it here and reads it alike.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-bytes';
-import { days, daysIn } from '@nightworksio/lunarlight-calendar';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, nanosAt } from '@nightworksio/lunarlight-shared';
+import { days } from '@nightworksio/lunarlight-calendar';
 
 // The earliest moment that is read, -009999-01-02T01:59:59Z, and the last second, 9999-12-30T22:00:00Z,
-// are the bounds of the Rust crate's timestamps, held once in `bytes`.
+// are the bounds of the Rust crate's timestamps, held once in `shared`.
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP };
 
 /** The most an offset may be, in seconds: 25:59:59. */
@@ -85,11 +85,12 @@ export function timestamp(text: string): bigint | undefined {
         Number(second ?? 0),
     ];
     const offset = offsetOf(found);
-    // A month past 12, or of 0, has no days, so no day is in it.
-    if (offset === undefined || d < 1 || d > daysIn(y, mo) || h > 23 || mi > 59 || s > 60) {
+    // A month past 12, or of 0, or a day past a month's last, is no date, and counts to nothing.
+    const count = days(y, mo, d);
+    if (offset === undefined || count === undefined || h > 23 || mi > 59 || s > 60) {
         return undefined;
     }
-    const at = days(y, mo, d) * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
+    const at = count * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
     // A year of six digits may be far past either end, and is not read: the Rust crate holds no
     // such moment.
     return at < EARLIEST_TIMESTAMP || at > LATEST_TIMESTAMP

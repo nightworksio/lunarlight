@@ -3,12 +3,12 @@
 use std::fmt;
 
 use lunarlight_said::{Said, Sentence};
+use lunarlight_withheld::{Quoted, QuotedSaid};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::remedy::quoted;
 use crate::sentences::OneSaid;
-use crate::withheld::{Quoted, QuotedSaid};
 
 /// What a step came to.
 ///

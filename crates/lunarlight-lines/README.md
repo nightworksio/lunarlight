@@ -18,12 +18,17 @@ past the end. They are answered here once.
 - `first_end` is the `LineEnd` a text's first line ends in, the one
   every editor writes the lines it adds to the text with.
 - `without` is a text with some of it taken out, as an editor takes
-  lines out of a file: no empty line is left at its end.
+  lines out of a file: no empty line is left at its end. `merged` is
+  the ranges to take in the order it takes them, those that meet as one.
 - `Place` is where a reader that refuses a text says the fault is: the
   byte and its line, written `line 3`. A `Refusal` is the error each
   such reader gives: a kind of the reader's own, a `Reason`, and the
   place. `Limits` are the bytes and the depth a reader takes on, with
   the reader's own defaults.
+- A `ByteRefusal` is the error of a reader of bytes that are no text,
+  an archive or a packed stream: a kind of the reader's own, a
+  `ByteReason`, and the count it stood at, a byte or a header, with no
+  line.
 - `Decoding` reads bytes as text: UTF-8, UTF-16 in either byte order,
   or Windows-1252 for old exports, within a bound of bytes, into a
   `Decoded` text that knows the bytes each part was read from.
@@ -64,8 +69,10 @@ JavaScript UTF-16 code units, a database code points, and a reader the
 graphemes it sees. `Measure` counts each, so a text is held to a
 limit in the unit the limit is set in.
 
-A grapheme is Unicode's extended grapheme cluster, which a column cannot
-be counted in: it is known only from the characters around it.
+A grapheme is Unicode's extended grapheme cluster, which a column cannot be
+counted in: it is known only from the characters around it. It ends where
+`lunarlight-unicode` says, by the Unicode its tables are of, so a text
+measured here is cut where `lunarlight-shown` cuts it.
 
 ## Text from bytes
 

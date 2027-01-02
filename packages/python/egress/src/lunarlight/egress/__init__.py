@@ -27,8 +27,8 @@ from types import TracebackType
 from typing import Any, Final, NoReturn, TypeAlias, cast, final
 
 import lunarlight_native
-from lunarlight.secret import Lent, Misdirected, MisdirectedKind, Secret, SecretText, without_credentials
-from lunarlight_native import Failed, Failure, Fault, Refusal, shown
+from lunarlight.secret import Lent, Misdirected, Secret, SecretText, without_credentials
+from lunarlight_native import Failed, Failure, Fault, Refusal, Refusing, shown
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -93,10 +93,8 @@ class NotAHost(Refusal, ValueError):
     byte of the entry that is at. Neither it nor its message says the entry,
     which may be a URL that carries a credential."""
 
-    kind: Final = "not_a_host"
-
     def __init__(self, place: int, reason: str, at: int, message: str) -> None:
-        super().__init__(message)
+        super().__init__("not_a_host", message)
         self.place = place
         self.reason = reason
         self.at = at
@@ -118,16 +116,12 @@ class Refused(Refusal):
     """
 
     def __init__(self, kind: str, message: str, misdirected: Misdirected | None = None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.misdirected = misdirected
 
 
 def _refused(said: Failed) -> Refused:
-    detail = said.detail
-    if said.kind != "misdirected":
-        return Refused(said.kind, said.message)
-    held = Misdirected(MisdirectedKind(detail["reason"]), detail["secret"], detail["host"])
+    held = Misdirected.read(said.detail) if said.kind == "misdirected" else None
     return Refused(said.kind, said.message, held)
 
 
@@ -151,7 +145,7 @@ class Dialed:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Opened:
     """A WebSocket's handshake the policy lets be sent: the ``url`` as the
     connection is made to it, with the secrets the handshake's had, and the
@@ -223,10 +217,8 @@ class Egress:
         }
         if hosts is not None:
             policy["hosts"] = list(hosts)
-        try:
+        with Refusing(_MISNAMED):
             self._native = native.Egress(json.dumps(policy))
-        except Failure as failure:
-            raise lunarlight_native.error(failure, _MISNAMED) from None
 
     def dialing(
         self,
@@ -347,5 +339,6 @@ def internal_ranges() -> list[str]:
     order of their addresses and none within a wider one. An address is
     judged by :meth:`Egress.dialing` and not by this list, as an IPv6
     address that carries an IPv4 one is judged by the IPv4 one."""
-    ranges: list[str] = json.loads(native.egress_internal_ranges())
+    with Refusing({}):
+        ranges: list[str] = json.loads(native.egress_internal_ranges())
     return ranges

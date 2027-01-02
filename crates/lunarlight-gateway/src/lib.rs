@@ -63,6 +63,11 @@
 //! after as long again, so a connection that died without a word is found
 //! without waiting for the session's next deadline.
 //!
+//! A host whose sockets cannot ping finds one by the session alone.
+//! `slack::Session` holds a connection for an hour at most, or what
+//! `slack::Settings::lasts_at_most` says, and Discord's beats go
+//! unanswered over one that died.
+//!
 //! Each wait before connecting again is handed to the caller with what led
 //! to it, a [`Lost`], and how long it is: the socket's failure where it
 //! could not be opened or broke off, the close code, or the platform's own
@@ -149,11 +154,16 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod address;
+#[cfg(test)]
+mod cut;
 pub mod discord;
 mod driven;
 mod error;
 mod frame;
 mod lost;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(feature = "problem")]
 mod problem;
 pub mod slack;
@@ -162,9 +172,22 @@ pub use driven::{Flow, SILENCE};
 pub use error::{Error, Reason};
 pub use frame::Limits;
 pub use lost::Lost;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// How long a session waits before it connects again, as its settings
 /// name it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Backoff;
 
 #[cfg(test)]
 mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// gateway's frame was not read or sent, or its session stopped or lost its
+/// connection, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/crlf-line-ends",
+  "input": {
+    "text": "a: 1 # c\r\nb: 2\r\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x",
+      "y"
+    ]
+  },
+  "expect": {
+    "ok": "a: # c\r\n  - x\r\n  - y\r\nb: 2\r\n"
+  }
+}

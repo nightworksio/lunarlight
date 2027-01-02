@@ -10,19 +10,6 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
-use serde::Deserialize;
-use serde_json::Value as Json;
-
-use crate::bridged;
-
-/// The samples of a category, as the bridge writes them.
-#[derive(Deserialize)]
-struct Written {
-    integers: Vec<String>,
-    more_integers: bool,
-    decimals: Vec<String>,
-    more_decimals: bool,
-}
 
 /// CLDR's samples of the numbers a plural category is for: whole numbers
 /// and numbers with a fraction, at most eight of each, and whether CLDR has
@@ -38,21 +25,21 @@ pub struct Samples {
 }
 
 impl Samples {
-    /// The samples the bridge wrote as `samples`, as PHP holds them.
+    /// The crate's `samples`, as PHP holds them.
     ///
     /// # Errors
     ///
-    /// An `Error` where they are not of the shape the bridge writes, which
-    /// it never answers.
-    pub(super) fn read(samples: &Json) -> Result<Zval, PhpException> {
-        let written: Written = bridged::typed(samples.to_string())?;
-        let read =
-            |entries: &[String]| entries.iter().map(|entry| Sample::written(entry)).collect();
+    /// None in practice: memory for the object.
+    pub(super) fn of(samples: &lunarlight_messageformat::Samples) -> Result<Zval, PhpException> {
+        let read = |entries: &[lunarlight_messageformat::Sample]| {
+            let written = entries.iter().map(ToString::to_string);
+            written.map(|entry| Sample::written(&entry)).collect()
+        };
         let samples = Self {
-            integers: read(&written.integers),
-            more_integers: written.more_integers,
-            decimals: read(&written.decimals),
-            more_decimals: written.more_decimals,
+            integers: read(&samples.integers),
+            more_integers: samples.more_integers,
+            decimals: read(&samples.decimals),
+            more_decimals: samples.more_decimals,
         };
         ZendClassObject::new(samples)
             .into_zval(false)

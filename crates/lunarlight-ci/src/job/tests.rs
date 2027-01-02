@@ -9,6 +9,13 @@ fn job(pairs: &[(&str, &str)]) -> Job {
 }
 
 #[test]
+fn each_variable_set_to_something_is_named_in_the_order_of_the_names() {
+    let read = variables(&[("B", "2"), ("EMPTY", ""), ("A", "1")]);
+    assert_eq!(read.each().collect::<Vec<_>>(), [("A", "1"), ("B", "2")]);
+    assert_eq!(variables(&[]).each().count(), 0);
+}
+
+#[test]
 fn a_variable_set_to_nothing_is_not_set() {
     let variables = variables(&[("A", ""), ("B", "x"), ("T", "true"), ("F", "True")]);
     assert_eq!(variables.get("A"), None);
@@ -189,15 +196,24 @@ fn the_event_names_the_default_branch_and_the_fork() {
     let event = r#"{"repository": {"default_branch": "trunk"},
         "pull_request": {"number": 7, "base": {"ref": "main", "repo": {"full_name": "acme/app"}},
                          "head": {"repo": {"full_name": "someone/app"}}}}"#;
-    let read = base.clone().with_event(event);
+    let read = base.clone().event(event);
     assert_eq!(read.default_branch(), Some("trunk"));
     let pull = read.pull_request().unwrap();
     assert_eq!(
         (pull.number(), pull.target(), pull.fork()),
         (7, Some("main"), Some(true))
     );
-    assert_eq!(base.clone().with_event("not json"), base);
-    assert_eq!(base.clone().with_event("{}"), base);
+    assert_eq!(base.clone().event("not json"), base);
+    assert_eq!(base.clone().event("{}"), base);
+    // An event that names a member twice says nothing: another reader of it
+    // may keep the other branch.
+    let twice = r#"{"repository": {"default_branch": "trunk", "default_branch": "main"}}"#;
+    assert_eq!(base.clone().event(twice), base);
+    // Padded with spaces to the longest that is read, and one past it.
+    let padded = |length: usize| format!("{event}{}", " ".repeat(length - event.len()));
+    let longest = padded(MOST_EVENT_BYTES);
+    assert_eq!(base.clone().event(&longest), read);
+    assert_eq!(base.clone().event(&padded(MOST_EVENT_BYTES + 1)), base);
 }
 
 #[test]
@@ -209,7 +225,7 @@ fn a_pull_request_from_its_own_repository_is_no_fork() {
     };
     let fork = |head: &str, base: &str| {
         job(&[("GITHUB_ACTIONS", "true")])
-            .with_event(&event(head, base))
+            .event(&event(head, base))
             .pull_request()
             .and_then(PullRequest::fork)
     };
@@ -219,8 +235,23 @@ fn a_pull_request_from_its_own_repository_is_no_fork() {
     assert_eq!(fork(r#"{"repo": null}"#, own), Some(true));
     assert_eq!(fork(r#"{"repo": {"full_name": 1}}"#, own), Some(true));
     assert_eq!(fork(&format!(r#"{{"repo": {own}}}"#), "{}"), Some(true));
-    assert_eq!(fork("{}", own), Some(false));
-    assert_eq!(fork("null", own), Some(false));
+    assert_eq!(fork("{}", own), None);
+    assert_eq!(fork("null", own), None);
+    assert_eq!(fork(r#"{"ref": "feature"}"#, own), None);
+}
+
+#[test]
+fn an_event_that_names_no_head_repository_keeps_what_the_variables_said() {
+    let event = r#"{"pull_request": {"number": 5, "base": {"ref": "main"}}}"#;
+    let read = job(&[("GITHUB_ACTIONS", "true")]).event(event);
+    assert_eq!(read.pull_request().and_then(PullRequest::fork), None);
+    let mut said = job(&[("GITHUB_ACTIONS", "true")]);
+    said.pull_request = pull(Some("5"), None, Some(false));
+    let kept = said.event(event).pull_request().cloned().unwrap();
+    assert_eq!(
+        (kept.number(), kept.target(), kept.fork()),
+        (5, Some("main"), Some(false))
+    );
 }
 
 #[test]
@@ -234,19 +265,18 @@ fn an_event_whose_pull_request_has_no_number_keeps_the_one_the_ref_names() {
     for number in ["0", "-1", "\"9\"", "9007199254740992", "null"] {
         let read = base
             .clone()
-            .with_event(&format!(r#"{{"pull_request": {{"number": {number}}}}}"#));
+            .event(&format!(r#"{{"pull_request": {{"number": {number}}}}}"#));
         let pull = read.pull_request().unwrap();
         assert_eq!(
             (pull.number(), pull.target(), pull.fork()),
-            (9, Some("dev"), Some(false)),
+            (9, Some("dev"), None),
             "{number}"
         );
     }
-    let none =
-        job(&[("GITHUB_ACTIONS", "true")]).with_event(r#"{"pull_request": {"number": "x"}}"#);
+    let none = job(&[("GITHUB_ACTIONS", "true")]).event(r#"{"pull_request": {"number": "x"}}"#);
     assert_eq!(none.pull_request(), None);
     let named = job(&[("GITHUB_ACTIONS", "true")])
-        .with_event(r#"{"pull_request": {"number": 4}, "repository": {"default_branch": ""}}"#);
+        .event(r#"{"pull_request": {"number": 4}, "repository": {"default_branch": ""}}"#);
     assert_eq!(named.pull_request().map(PullRequest::number), Some(4));
     assert_eq!(named.pull_request().and_then(PullRequest::target), None);
     assert_eq!(named.default_branch(), None);
@@ -257,7 +287,7 @@ fn a_ci_that_does_not_speak_github_is_handed_no_event() {
     let base = job(&[("GITLAB_CI", "true"), ("CI_DEFAULT_BRANCH", "main")]);
     let read = base
         .clone()
-        .with_event(r#"{"repository": {"default_branch": "trunk"}}"#);
+        .event(r#"{"repository": {"default_branch": "trunk"}}"#);
     assert_eq!(read, base);
 }
 

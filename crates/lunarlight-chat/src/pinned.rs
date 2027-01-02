@@ -10,7 +10,7 @@
 use lunarlight_http::{Request, Response};
 use lunarlight_json::{Node, Value};
 
-use crate::act::segment;
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, Found, MOST_PAGE_BYTES, Page, at, list_at, text_at};
 use crate::target::{Target, Way, snowflake};
@@ -38,16 +38,17 @@ impl Target {
     /// Discord bot, and for a Slack `cursor`, as Slack's list has no
     /// later page.
     pub fn pinned_messages(&self, cursor: Option<&Cursor>) -> Result<Request, Error> {
+        self.tokened()?;
         let url = match (&self.way, self.vendor, cursor) {
             (Way::Api { base, place, .. }, Vendor::Slack, None) => format!(
                 "{base}/pins.list?channel={}{}",
-                segment(place),
+                escaped(place),
                 self.team_query('&'),
             ),
             (Way::Api { base, place, .. }, Vendor::Discord, _) => format!(
                 "{base}/channels/{place}/messages/pins?limit={PAGE_PINS}{}",
                 cursor
-                    .map(|cursor| format!("&before={}", segment(cursor.as_str())))
+                    .map(|cursor| format!("&before={}", escaped(cursor.as_str())))
                     .unwrap_or_default()
             ),
             _ => return Err(Error::of(Kind::Unsupported, self.vendor)),
@@ -121,6 +122,7 @@ impl Target {
     /// [`Kind::BadId`] where `guild` is not written as Discord writes
     /// an id.
     pub fn pinned_posts(&self, guild: &str) -> Result<Request, Error> {
+        self.tokened()?;
         let (Way::Api { base, .. }, Vendor::Discord) = (&self.way, self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };

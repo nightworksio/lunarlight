@@ -29,16 +29,14 @@ pub enum BearerFault {
     InsufficientScope,
 }
 
-impl BearerFault {
-    /// The crate's fault this case is.
-    const fn read(self) -> lunarlight_oauth::BearerFault {
-        match self {
-            Self::InvalidRequest => lunarlight_oauth::BearerFault::InvalidRequest,
-            Self::InvalidToken => lunarlight_oauth::BearerFault::InvalidToken,
-            Self::InsufficientScope => lunarlight_oauth::BearerFault::InsufficientScope,
-        }
-    }
+crate::mirrored::mirrored!(
+    BearerFault,
+    lunarlight_oauth::BearerFault,
+    read,
+    [InvalidRequest, InvalidToken, InsufficientScope]
+);
 
+impl BearerFault {
     /// The case of the crate's `fault`, read by its code, or none for a
     /// fault PHP has no case for yet, which no build of the extension's own
     /// crate names.

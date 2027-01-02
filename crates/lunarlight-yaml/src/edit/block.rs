@@ -36,7 +36,9 @@
 
 use saphyr_parser::ScalarStyle;
 
-use super::{STEP, Target, line_end, own, spell};
+use super::places::{line_end, line_stop};
+use super::{STEP, Target, spell};
+use crate::read::own;
 
 /// What a block starts with, which says how its line ends read.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,10 +84,7 @@ pub(super) fn written(
     }
     let holder = target.holder?;
     let header = Header::read(text, own(text, target.start), mark)?;
-    let rest = text.get(header.end..)?;
-    let line = header
-        .end
-        .saturating_add(rest.find(['\n', '\r']).unwrap_or(rest.len()));
+    let line = line_stop(text, header.end);
     let column = match header.indent {
         Some(indent) => holder.saturating_add(indent),
         // A block of no lines says nothing of where its lines start.
@@ -195,16 +194,16 @@ fn unfolded(body: &str) -> Vec<&str> {
 
 /// A block's header: the indentation indicator it was written with, and
 /// where its indicators end.
-struct Header {
+pub(super) struct Header {
     indent: Option<usize>,
-    end: usize,
+    pub(super) end: usize,
 }
 
 impl Header {
     /// The header of the block whose `mark` is at byte `at`, or none where
     /// none is there. A header has two indicators at most, which the reader
     /// checked.
-    fn read(text: &str, at: usize, mark: Mark) -> Option<Self> {
+    pub(super) fn read(text: &str, at: usize, mark: Mark) -> Option<Self> {
         let rest = text.get(at..)?.strip_prefix(mark.character())?;
         let length = rest
             .find(|character| !"+-123456789".contains(character))

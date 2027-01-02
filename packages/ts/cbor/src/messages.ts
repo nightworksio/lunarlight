@@ -75,10 +75,38 @@ export function trailing(): said.Message {
     return new said.Message('cbor.trailing', 'something follows the item');
 }
 
-/** What is one of the messages above, and the byte where in what was read it is, counted from 0. */
-export function at(what: said.Message, at: number | bigint): said.Message {
-    return new said.Message('cbor.at', `${what.english}, at byte ${at}`, [
+/** What is one of the messages above. The number is the most that is read. */
+export function partBytes(what: said.Message, most: number | bigint): said.Message {
+    const given = [
         said.publicly('what', said.nested(what.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
+        said.publicly('most', said.whole(most)),
+    ];
+    if (String(most) === '1') {
+        return new said.Message('cbor.part.bytes', `${what.english}, which is ${most} byte`, given);
+    }
+    return new said.Message('cbor.part.bytes', `${what.english}, which is ${most} bytes`, given);
+}
+
+/** What is one of the messages above. The number is the most that is read. */
+export function partLevels(what: said.Message, most: number | bigint): said.Message {
+    const given = [
+        said.publicly('what', said.nested(what.said)),
+        said.publicly('most', said.whole(most)),
+    ];
+    if (String(most) === '1') {
+        return new said.Message('cbor.part.levels', `${what.english}, which is ${most} level`, given);
+    }
+    return new said.Message('cbor.part.levels', `${what.english}, which is ${most} levels`, given);
+}
+
+/** What is one of the messages above. The number is the most that is read. */
+export function partItems(what: said.Message, most: number | bigint): said.Message {
+    const given = [
+        said.publicly('what', said.nested(what.said)),
+        said.publicly('most', said.whole(most)),
+    ];
+    if (String(most) === '1') {
+        return new said.Message('cbor.part.items', `${what.english}, which is ${most} item`, given);
+    }
+    return new said.Message('cbor.part.items', `${what.english}, which is ${most} items`, given);
 }

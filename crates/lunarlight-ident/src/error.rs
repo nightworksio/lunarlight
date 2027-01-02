@@ -64,6 +64,8 @@ impl Scheme {
     }
 }
 
+lunarlight_named::named!(Scheme);
+
 /// What one is called in a sentence: `an IBAN`, `a Dutch postcode`.
 impl Scheme {
     const fn message(self) -> Message<'static> {
@@ -148,6 +150,8 @@ impl Kind {
     }
 }
 
+lunarlight_named::named!(Kind);
+
 /// What is wrong, without which identifier: `its check digits do not
 /// hold`.
 impl Kind {
@@ -218,6 +222,20 @@ impl std::error::Error for Error {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_identifier_and_a_kind_are_read_back_by_their_names() {
+        for scheme in Scheme::ALL {
+            assert_eq!(Scheme::named(scheme.name()), Some(scheme));
+        }
+        for kind in Kind::ALL {
+            assert_eq!(Kind::named(kind.name()), Some(kind));
+        }
+        assert_eq!(Scheme::named("IBAN"), None);
+        assert_eq!(Scheme::nearest("postcde"), Some(Scheme::Postcode));
+        assert_eq!(Kind::named("TooLong"), None);
+        assert_eq!(Kind::nearest("character_"), Some(Kind::Character));
+    }
 
     #[test]
     fn each_refusal_says_which_identifier_and_what_without_the_text() {

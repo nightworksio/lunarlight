@@ -5,10 +5,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_backoff::Backoff;
 use lunarlight_http::{HttpError, Response};
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::hint::Hint;
 use crate::messages;
@@ -32,12 +31,12 @@ enum Again {
 /// Its reason is kept, and shown where the work is given up, so every
 /// credential in it is withheld when it is made.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
+pub struct WorkError {
     reason: Quoted,
     again: Again,
 }
 
-impl Failure {
+impl WorkError {
     /// A failure that may pass, such as a service that did not answer:
     /// the work is tried again after the wait of whatever tries it.
     #[must_use]
@@ -144,56 +143,9 @@ impl Failure {
             Again::Backoff | Again::Never => None,
         }
     }
-
-    /// How long the work waits before it is tried again, where its try
-    /// numbered `attempt`, the first being 1, failed so, and it is tried
-    /// `most` times in all: the wait the failure names, or `backoff`'s,
-    /// moved by `draw` where it is jittered.
-    ///
-    /// What a queue's message and a workflow's step each ask, so that the
-    /// two try work again by the one rule.
-    ///
-    /// # Errors
-    ///
-    /// [`GivenUp`] where the work is tried no more: the failure will never
-    /// pass, whatever the try; this try was the last; or the failure names
-    /// a wait longer than `longest`, which whatever tries the work does not
-    /// wait, as a service's `Retry-After` of a year is no wait at all.
-    pub fn decide(
-        &self,
-        attempt: u32,
-        most: u32,
-        backoff: &Backoff,
-        longest: Duration,
-        draw: Option<u16>,
-    ) -> Result<Duration, GivenUp> {
-        let reason = self.reason();
-        let given_up = |kind, said: Message<'_>| {
-            let said = said.into_owned();
-            Err(GivenUp { kind, said })
-        };
-        if !self.passes() {
-            return given_up(GivenUpKind::Refused, messages::work_failed(reason));
-        }
-        if attempt >= most {
-            let said = messages::work_spent(attempt, most, reason);
-            return given_up(GivenUpKind::Spent, said);
-        }
-        match self.named() {
-            Some(after) if after > longest => {
-                let (after, longest) = (after.as_secs(), longest.as_secs());
-                let said = messages::work_too_long(after, longest, reason);
-                given_up(GivenUpKind::TooLong, said)
-            }
-            Some(after) => Ok(after),
-            // A try numbered from 1 is the failure numbered from 0 that the
-            // backoff counts: the first waits its first wait.
-            None => Ok(backoff.wait(attempt.saturating_sub(1), draw)),
-        }
-    }
 }
 
-/// Why a piece of work is tried no more, as [`Failure::decide`] says.
+/// Why a piece of work is tried no more, as [`Tries::decide`](crate::Tries::decide) says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum GivenUpKind {
@@ -229,6 +181,12 @@ pub struct GivenUp {
 }
 
 impl GivenUp {
+    /// Work given up as `kind` says, in the words `said`.
+    pub(crate) fn new(kind: GivenUpKind, said: Message<'_>) -> Self {
+        let said = said.into_owned();
+        Self { kind, said }
+    }
+
     /// Why, as one of a few kinds.
     #[must_use]
     pub const fn kind(&self) -> GivenUpKind {
@@ -244,20 +202,19 @@ impl GivenUp {
 
 lunarlight_said::says!(GivenUp);
 
-impl Failure {
+impl WorkError {
     fn message(&self) -> Message<'_> {
         messages::work_failed(self.reason())
     }
 }
 
-lunarlight_said::says!(Failure);
+lunarlight_said::says!(WorkError);
 
-impl std::error::Error for Failure {}
+impl std::error::Error for WorkError {}
 
 #[cfg(test)]
 mod tests {
     use lunarlight_http::{Headers, UnansweredKind};
-    use lunarlight_said::Says as _;
     use lunarlight_secret::SecretText;
 
     use super::*;
@@ -267,9 +224,9 @@ mod tests {
     #[test]
     fn each_failure_has_its_kind_and_says_whether_it_passes() {
         let (down, busy, gone) = (
-            Failure::again("down"),
-            Failure::after("busy", SECOND),
-            Failure::never("gone"),
+            WorkError::again("down"),
+            WorkError::after("busy", SECOND),
+            WorkError::never("gone"),
         );
         assert_eq!(
             [down.kind(), busy.kind(), gone.kind()],
@@ -289,7 +246,7 @@ mod tests {
     #[test]
     fn a_reason_is_kept_with_its_credentials_withheld() {
         let said = "connect failed: postgres://app:hunter2@db/app password=hunter2";
-        let failure = Failure::again(said);
+        let failure = WorkError::again(said);
         assert!(!failure.reason().contains("hunter2"));
         assert!(!failure.to_string().contains("hunter2"));
         assert!(!format!("{failure:?}").contains("hunter2"));
@@ -308,7 +265,7 @@ mod tests {
     #[test]
     fn work_that_was_a_request_is_decided_as_its_retry_decides_the_request() {
         let retry = Retry::STANDARD;
-        let failure = |answer| Failure::answered("the request failed", &answer, &retry, &[]);
+        let failure = |answer| WorkError::answered("the request failed", &answer, &retry, &[]);
         let down = failure(Ok(answer(503, &[])));
         assert!(down.passes());
         assert_eq!(down.named(), None);
@@ -328,56 +285,8 @@ mod tests {
         assert!(!failure(unanswered(UnansweredKind::Refused)).passes());
     }
 
-    const BACKOFF: Backoff = Backoff {
-        first: Duration::from_secs(30),
-        longest: Duration::from_mins(15),
-        jitter: false,
-    };
-
-    fn decided(failure: &Failure, attempt: u32) -> Result<Duration, GivenUp> {
-        failure.decide(attempt, 3, &BACKOFF, Duration::from_hours(12), None)
-    }
-
     #[test]
-    fn a_failure_that_may_pass_waits_its_backoff_or_the_wait_it_names() {
-        let down = Failure::again("down");
-        assert_eq!(decided(&down, 1), Ok(30 * SECOND));
-        assert_eq!(decided(&down, 2), Ok(60 * SECOND));
-        let jittered = Backoff {
-            jitter: true,
-            ..BACKOFF
-        };
-        let spread = down.decide(1, 3, &jittered, Duration::MAX, Some(0));
-        assert_eq!(spread, Ok(15 * SECOND));
-        let busy = Failure::after("busy", Duration::from_hours(12));
-        assert_eq!(decided(&busy, 1), Ok(Duration::from_hours(12)));
-    }
-
-    #[test]
-    fn work_is_given_up_where_it_never_passes_its_tries_are_spent_or_it_asks_too_long() {
-        let gone = decided(&Failure::never("gone"), 1).unwrap_err();
-        assert_eq!(gone.kind(), GivenUpKind::Refused);
-        assert_eq!(gone.to_string(), "gone");
-        assert_eq!(gone.said().id(), "pace.work.failed");
-        let spent = decided(&Failure::again("down"), 3).unwrap_err();
-        assert_eq!(spent.kind(), GivenUpKind::Spent);
-        assert_eq!(spent.to_string(), "its last try, 3 of 3, failed: down");
-        assert_eq!(
-            spent.said().json(),
-            r#"{"id":"pace.work.spent","arguments":{"attempt":3,"most":3,"reason":null}}"#
-        );
-        let year = Failure::after("busy", Duration::from_hours(24 * 365));
-        let too_long = decided(&year, 1).unwrap_err();
-        assert_eq!(too_long.kind(), GivenUpKind::TooLong);
-        assert_eq!(
-            too_long.to_string(),
-            "it asked to wait 31536000s, longer than the 43200s it may wait: busy"
-        );
-        // The reason may quote what the work was of.
-        assert_eq!(
-            too_long.said().json(),
-            r#"{"id":"pace.work.too_long","arguments":{"after":31536000,"longest":43200,"reason":null}}"#
-        );
+    fn each_kind_of_giving_up_has_its_name() {
         let names = [
             GivenUpKind::Refused,
             GivenUpKind::Spent,
@@ -394,7 +303,7 @@ mod tests {
             ..Retry::NEVER
         };
         let timed_out = unanswered(UnansweredKind::TimedOut);
-        let failure = Failure::answered("slow", &timed_out, &retry, &[]);
+        let failure = WorkError::answered("slow", &timed_out, &retry, &[]);
         assert!(failure.passes());
         assert_eq!(failure.named(), None);
     }

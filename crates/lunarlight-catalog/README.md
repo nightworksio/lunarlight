@@ -19,6 +19,12 @@ first. So a crate's texts are in one place, its catalog: the directory
 - `check` finds everything wrong with what the messages say, and what
   is left to translate. A `Finding` is a fault, or work to do:
   `FindingKind::is_fault` tells them apart.
+- `check_translation` finds the same of one message in another
+  language, a `Translated` held to its `Entry`, with no catalog
+  around it: for the page a translator writes on.
+- `agreed` holds several catalogs to one another: one English text is
+  put into a language one way in all of them, but for a pair a catalog
+  keeps `Apart` on purpose.
 - `source_of` is what a translation names the English it was made from
   by, so that one made from older words is found.
 
@@ -132,6 +138,12 @@ in English.
 How a language writes a number, a list or a date is large data, so each
 is a feature, `numbers`, `lists` and `dates`, off by default: without the
 first a number has plain digits. The plural rules are there without any.
+
+An `Error` says the file, the line and what is wrong. A translation
+is a stranger's text as often as not, so the key path, which is keys
+its author wrote, is in neither its message, its `Debug` nor the detail
+of a problem: `Error::with_path` writes it, for the tool that shows the
+author their own file.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

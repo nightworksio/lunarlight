@@ -24,7 +24,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::vapid::{Subject, VapidKey};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{FakeClock, FakeCrypto, answered};
+use lunarlight_testkit::{FakeCrypto, StoppedClock, answered};
 use lunarlight_webpush::{
     Answer, Endpoint, MOST_ENDPOINT_BYTES, MOST_SUBSCRIPTION_BYTES, MOST_TOPIC_CHARS, MOST_TTL,
     Message, Sender, Subscription, Topic, Urgency,
@@ -115,7 +115,7 @@ fuzz_target!(|case: Case| {
     let sender = Sender::new(
         FakeCrypto::new(),
         FakeCrypto::new(),
-        FakeClock::at(now),
+        StoppedClock::at(now),
         key,
         Subject::new("mailto:push@example.com").unwrap(),
     )

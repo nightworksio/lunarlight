@@ -1,13 +1,9 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
-import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import * as explained from '../src/explained.ts';
 import * as messages from '../src/messages.ts';
-
-/** A message within another. */
-const within = new Message('acme.within', 'within');
 
 test.each([
     [
@@ -159,7 +155,7 @@ test.each([
     ],
     [
         messages.kindTopOrigin(),
-        'the page the frame ran in is not one of the configured top origins',
+        'the browser does not name the page the frame ran in, or it is not one of the configured top origins',
         'webauthn.kind.top_origin',
         {},
     ],
@@ -388,18 +384,6 @@ test.each([
         {},
     ],
     [
-        messages.because(within, within),
-        'within: within',
-        'webauthn.because',
-        { what: { id: 'acme.within', arguments: {} }, reason: null },
-    ],
-    [
-        messages.becauseUnanswered(within, 'r1'),
-        'within: r1',
-        'webauthn.because_unanswered',
-        { what: { id: 'acme.within', arguments: {} }, reason: null },
-    ],
-    [
         messages.metadataUnanswered(),
         'the metadata service did not answer',
         'webauthn.metadata.unanswered',
@@ -464,24 +448,6 @@ test.each([
         "the metadata's next issue is overdue",
         'webauthn.metadata.expired',
         {},
-    ],
-    [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'webauthn.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'webauthn.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
-        messages.partStatus(within, 2),
-        'within (2)',
-        'webauthn.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 2 },
     ],
     [
         explained.explainedUnbuilt(),
@@ -570,7 +536,7 @@ test.each([
     ],
     [
         explained.explainedOriginsTodo(),
-        "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.",
+        "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's origin, whose scheme is android.",
         'webauthn.explained.origins.todo',
         {},
     ],

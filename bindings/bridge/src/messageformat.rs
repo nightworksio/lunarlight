@@ -5,8 +5,8 @@
 //! written. What the engine answers in a struct is a JSON object with the
 //! names of its fields, and a place is the first byte of the message in
 //! UTF-8 and the one after the last, as in the vectors. An error is
-//! `{ "kind", "start", "end" }`, and a finding `{ "kind", "name", "start",
-//! "end" }`.
+//! `{ "kind", "line", "start", "end" }`, with the line its first byte is on,
+//! from 1, and a finding `{ "kind", "name", "start", "end" }`.
 //!
 //! A message is written with a request:
 //!
@@ -153,10 +153,16 @@ pub fn is_function_error(kind: &str) -> bool {
     self::kind(kind).is_ok()
 }
 
-/// `errors` as JSON objects of their kind and their place.
+/// `errors` as JSON objects of their kind, the line they start on and their
+/// bytes.
 fn errors(errors: &[MessageError]) -> Json {
     let errors = errors.iter().map(|error| {
-        json!({ "kind": error.kind(), "start": error.span().start, "end": error.span().end })
+        json!({
+            "kind": error.kind(),
+            "line": error.place().line(),
+            "start": error.span().start,
+            "end": error.span().end,
+        })
     });
     errors.collect()
 }
@@ -199,9 +205,7 @@ impl Message {
                 let unnamed = Failure::new("syntax_error", "");
                 first
                     .map_or(unnamed, |first| {
-                        Failure::new(first.kind(), first)
-                            .explained_by(first)
-                            .said_by(first)
+                        Failure::new(first.kind(), first).said_by(first)
                     })
                     .with("errors", errors(&found))
             })
@@ -447,15 +451,12 @@ impl MessageFunction for Hosted<'_> {
 
 /// The kind of error named `name`.
 fn kind(name: &str) -> Result<FunctionErrorKind, Failure> {
-    FunctionErrorKind::ALL
-        .into_iter()
-        .find(|kind| kind.name() == name)
-        .ok_or_else(|| {
-            Failure::new(
-                Failure::REQUEST,
-                format_args!("{name} is no kind of error a function gives"),
-            )
-        })
+    FunctionErrorKind::named(name).ok_or_else(|| {
+        Failure::new(
+            Failure::REQUEST,
+            format_args!("{name} is no kind of error a function gives"),
+        )
+    })
 }
 
 /// `value` as a host is given it, and as it gives one back.
@@ -746,11 +747,11 @@ pub struct PluralForms(lunarlight_messageformat::PluralForms);
 fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
     let errors = json!([{
         "kind": error.kind(),
+        "line": error.place().line(),
         "start": error.span().start,
         "end": error.span().end,
     }]);
     Failure::new(error.kind(), error)
-        .explained_by(error)
         .said_by(error)
         .with("errors", errors)
 }
@@ -759,10 +760,6 @@ fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
 fn count(text: &str) -> Result<u64, Failure> {
     lunarlight_messageformat::PluralForms::count(text)
         .map_err(|refused| Failure::new(refused.kind(), &refused).said_by(&refused))
-}
-
-fn names(categories: &[Category]) -> Vec<&'static str> {
-    categories.iter().map(|category| category.name()).collect()
 }
 
 impl PluralForms {
@@ -809,11 +806,7 @@ impl PluralForms {
         self.0
             .evaluate(self::count(count)?)
             .map(|value| value.to_string())
-            .map_err(|error| {
-                Failure::new(error.kind(), error)
-                    .explained_by(&error)
-                    .said_by(&error)
-            })
+            .map_err(|error| Failure::new(error.kind(), error).said_by(&error))
     }
 
     /// The form gettext takes for `count`, in decimal: the value of the
@@ -838,7 +831,11 @@ impl PluralForms {
     /// A [`Failure`] of the kind a locale is refused for.
     pub fn categories(&self, locale: &str) -> Result<String, Failure> {
         let mapping = self.0.categories(&self::locale(locale)?);
-        let forms: Vec<Vec<&str>> = mapping.forms().iter().map(|form| names(form)).collect();
+        let forms: Vec<Vec<&str>> = mapping
+            .forms()
+            .iter()
+            .map(|form| Category::names(form))
+            .collect();
         let named: Vec<Option<&str>> = (0..forms.len())
             .map(|form| mapping.category(form).map(Category::name))
             .collect();
@@ -879,7 +876,7 @@ fn form_finding(finding: &FormFinding) -> Json {
         put("form", json!(form));
     }
     if let FormFinding::SharedForm { categories, .. } = finding {
-        put("categories", json!(names(categories)));
+        put("categories", json!(Category::names(categories)));
     }
     if let FormFinding::SplitCategory { category, forms } = finding {
         put("category", json!(category.name()));

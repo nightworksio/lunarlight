@@ -351,7 +351,9 @@ test('a tag in a text is written as it is', () => {
     expect(ACCENTED.write('<a\thref=x>b')).toBe('<a\thref=x>ƀ');
     expect(ACCENTED.write('<A1>b</A1>')).toBe('<A1>ƀ</A1>');
     expect(ACCENTED.write('<a><b>c')).toBe('<a><b>ç');
-    expect(ACCENTED.write('<a<b>c')).toBe('<a<b>ç');
+    expect(ACCENTED.write('<a<b>c')).toBe('<á<b>ç');
+    expect(ACCENTED.write('<x_y>b</x_y>')).toBe('<x_y>ƀ</x_y>');
+    expect(ACCENTED.write('<svg:a x.b>c')).toBe('<svg:a x.b>ç');
     expect(ACCENTED.write('x<a>')).toBe('ẋ<a>');
     expect(ACCENTED.write('\u{1F600}a<b>c\u{1F600}<i>d')).toBe('\u{1F600}á<b>ç\u{1F600}<i>ð');
 });
@@ -482,6 +484,8 @@ test('a plain message of Laravel keeps each name, in whatever case', () => {
         // begins no placeholder.
         ['at 10:30 or a: b :1x ::y', 'áţ 10:30 öŕ á: ƀ :1ẋ ::ý'],
         ['Note:done x:y', 'Ñöţé:ðöñé ẋ:ý'],
+        // A colon right after a name begins none.
+        [':a:b :a_1::c', ':a:ƀ :a_1::ç'],
         [':имяabc d :nмx é:a', ':имяabc ð :nмx é:á'],
         ['a:é b:', 'á:é ƀ:'],
         [':a', ':a'],

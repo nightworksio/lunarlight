@@ -1,0 +1,16 @@
+{
+  "component": "chat",
+  "case": "call/slack/json-to-a-chat",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "json": "{}"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

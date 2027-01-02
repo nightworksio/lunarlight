@@ -14,7 +14,7 @@ state = "reviewed"
 source = "7cf5d461ecd34a57"
 
 [runtime.too_large]
-message = "de event van de aanroep is langer dan er wordt gelezen"
+message = "het event van de aanroep is langer dan er wordt gelezen"
 state = "reviewed"
 source = "feb3befac4ae1945"
 
@@ -22,8 +22,8 @@ source = "feb3befac4ae1945"
 message = """
 .input {$most :integer useGrouping=never}
 .match $most
-1 {{{$what}, en dat is 1 byte}}
-* {{{$what}, en dat is {$most} bytes}}
+1 {{{$what}, namelijk 1 byte}}
+* {{{$what}, namelijk {$most} bytes}}
 """
 state = "reviewed"
 source = "2286c2f69dd5f2b4"
@@ -42,3 +42,78 @@ source = "cadf56963d75977e"
 message = "de runtime-API gaf een aanroep zonder id door"
 state = "reviewed"
 source = "7b7e2d7e3301f452"
+
+[explained.unset.what]
+message = "AWS_LAMBDA_RUNTIME_API is niet ingesteld, dus dit draait niet als de runtime van een Lambda-functie."
+state = "reviewed"
+source = "f25b9ef22436c9f6"
+
+[explained.unset.todo]
+message = "Draai het programma als de runtime van een Lambda-functie, waar Lambda AWS_LAMBDA_RUNTIME_API instelt."
+state = "reviewed"
+source = "37ce703fde14dc4d"
+
+[explained.address.what]
+message = "AWS_LAMBDA_RUNTIME_API noemt geen host en poort."
+state = "reviewed"
+source = "bc797a17dfe3add1"
+
+[explained.address.todo]
+message = "Draai het programma waar Lambda AWS_LAMBDA_RUNTIME_API instelt, die een host en een poort noemt."
+state = "reviewed"
+source = "b33fa843de90b407"
+
+[explained.unstarted]
+message = "De runtime is niet gestart en heeft geen aanroep aangenomen."
+state = "reviewed"
+source = "bf2552a2e71008f3"
+
+[explained.deadline.what]
+message = "De deadline van de aanroep is geen moment in milliseconden."
+state = "reviewed"
+source = "7bc2b9f4546e95b9"
+
+[explained.deadline.todo]
+message = "Meld het bij AWS: de runtime-API schreef een deadline anders dan is beschreven."
+state = "reviewed"
+source = "5629226049a07d2a"
+
+[explained.too_large.what]
+message = "Het event van de aanroep is langer dan de runtime leest."
+state = "reviewed"
+source = "302ee713cbba107b"
+
+[explained.too_large.todo]
+message = "Roep de functie aan met een kleiner event, of verhoog hoeveel de runtime van een event leest."
+state = "reviewed"
+source = "feaeb6bcca5b6277"
+
+[explained.unanswered]
+message = "De aanroep is niet beantwoord."
+state = "reviewed"
+source = "0099b3a0f8372fa4"
+
+[explained.refused.what]
+message = "De runtime-API van Lambda heeft de runtime geweigerd."
+state = "reviewed"
+source = "50f26f7221a557c1"
+
+[explained.refused.todo]
+message = "Laat het proces eindigen, zoals Lambda vraagt; lees de logs van de functie als het vaker gebeurt."
+state = "reviewed"
+source = "defb4fc336bcbe5d"
+
+[explained.unidentified.what]
+message = "De runtime-API van Lambda gaf een aanroep zonder id door."
+state = "reviewed"
+source = "201ed59214f10a7a"
+
+[explained.unidentified.todo]
+message = "Laat het proces eindigen, zoals Lambda vraagt; meld het bij AWS als het vaker gebeurt."
+state = "reviewed"
+source = "d4d6dc39851ac27f"
+
+[explained.stopped]
+message = "De runtime neemt geen aanroepen meer aan, en Lambda start een nieuw proces voor de volgende."
+state = "reviewed"
+source = "6afed174f3d75df1"

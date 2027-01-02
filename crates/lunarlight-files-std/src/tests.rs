@@ -103,15 +103,40 @@ pub(crate) fn shown(listed: &[Entry]) -> Vec<(&str, EntryKind)> {
         .collect()
 }
 
+/// Holds `list` to what a listing of `directory`, which holds one file whose
+/// name is no text, answers as it is told what to do with such a name.
+#[cfg(unix)]
+pub(crate) fn other_names_are_listed(
+    directory: &Path,
+    list: impl Fn(&StdFiles, usize) -> Result<Option<Vec<Entry>>, FilesError>,
+) {
+    std::fs::write(directory.join("a"), "x").unwrap();
+    let files = StdFiles::new(directory);
+    let passing = files.clone().no_text(NoText::PassedOver);
+    let named = [Entry::new("a", EntryKind::File)];
+    assert_eq!(list(&passing, 2).unwrap().unwrap(), named);
+    // What is passed over was read, and is held to the bound.
+    assert_eq!(list(&passing, 1), Err(FilesError::too_many(Place::Root, 1)));
+    let telling = files.no_text(NoText::Told);
+    let shown = Entry::no_text("caf\u{fffd}", EntryKind::File);
+    let [first] = named;
+    assert_eq!(list(&telling, 2).unwrap().unwrap(), [first, shown]);
+    // No path reaches one, so a walk leaves it out.
+    let walk = telling.walk_blocking(Place::Root, Walk::deep(), &Cursor::start());
+    let walked = walk.unwrap().unwrap();
+    let paths: Vec<&str> = walked.found().iter().map(|at| at.path().as_str()).collect();
+    assert_eq!(paths, ["a"]);
+}
+
 /// A file made new at `config/claim` below `root` by `create`, a
 /// platform's own way of making one, through the `calls` it makes it by.
 pub(crate) fn claimed<C>(
     root: &Path,
     calls: &C,
-    create: impl Fn(&Directory, &Below, &[u8], Kept, &dyn Fn(), &C) -> Result<bool, FilesError>,
+    create: impl Fn(&StdFiles, &Below, &[u8], Kept, &dyn Fn(), &C) -> Result<bool, FilesError>,
 ) -> Result<bool, FilesError> {
     create(
-        &Directory::new(root),
+        &StdFiles::new(root),
         &below("config/claim"),
         b"ours",
         Kept::OWNER,
@@ -123,7 +148,7 @@ pub(crate) fn claimed<C>(
 #[test]
 fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
     let dir = scratch("round");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("config/settings.json");
 
     assert_eq!(files.read_blocking(&at, 64), Ok(None));
@@ -147,7 +172,7 @@ fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
 #[test]
 fn a_write_leaves_only_the_file_and_makes_its_directories() {
     let dir = scratch("only");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     files
         .write_blocking(&below("a/b/c.json"), b"one\n", Kept::OWNER)
         .unwrap();
@@ -161,7 +186,7 @@ fn a_write_leaves_only_the_file_and_makes_its_directories() {
 #[test]
 fn a_write_that_is_not_to_make_its_directory_is_refused_where_it_is_missing() {
     let dir = scratch("unmade");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let refused = files
         .write_blocking(&below("missing/kept"), b"x", Kept::OWNER.making(false))
         .unwrap_err();
@@ -175,7 +200,7 @@ fn a_write_that_is_not_to_make_its_directory_is_refused_where_it_is_missing() {
 #[test]
 fn a_root_that_is_not_there_holds_nothing_and_takes_no_write() {
     let dir = scratch("rootless");
-    let files = Directory::new(dir.path().join("absent"));
+    let files = StdFiles::new(dir.path().join("absent"));
     assert_eq!(files.read_blocking(&below("a/b"), 8), Ok(None));
     assert_eq!(files.remove_blocking(&below("a/b")), Ok(false));
     let refused = files
@@ -188,7 +213,7 @@ fn a_root_that_is_not_there_holds_nothing_and_takes_no_write() {
 #[test]
 fn a_file_is_not_written_over_a_directory_standing_at_its_name() {
     let dir = scratch("over");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::create_dir_all(dir.path().join("settings.json/inside")).unwrap();
 
     let refused = files
@@ -207,7 +232,7 @@ fn a_file_is_not_written_over_a_directory_standing_at_its_name() {
 #[test]
 fn a_directory_is_neither_read_nor_taken_away_as_a_file() {
     let dir = scratch("directory");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::create_dir_all(dir.path().join("kept")).unwrap();
     assert_eq!(
         files.read_blocking(&below("kept"), 8).unwrap_err().reason(),
@@ -223,7 +248,7 @@ fn a_directory_is_neither_read_nor_taken_away_as_a_file() {
 #[test]
 fn a_file_where_a_directory_is_expected_is_refused() {
     let dir = scratch("file-on-the-way");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     std::fs::write(dir.path().join("plain"), "x").unwrap();
     for refused in [
         files.read_blocking(&below("plain/kept"), 8).unwrap_err(),
@@ -239,7 +264,7 @@ fn a_file_where_a_directory_is_expected_is_refused() {
 #[test]
 fn the_port_does_the_same_as_the_blocking_calls() {
     let dir = scratch("port");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("kept");
     answered(Files::write(&files, &at, b"kept".to_vec(), Kept::OWNER))
         .unwrap()
@@ -254,7 +279,7 @@ fn the_port_does_the_same_as_the_blocking_calls() {
 #[test]
 fn the_port_makes_lists_and_looks_as_the_blocking_calls_do() {
     let dir = scratch("port-rest");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("made/kept");
     let create = |contents: &[u8]| {
         answered(Files::create(&files, &at, contents.to_vec(), Kept::OWNER)).unwrap()
@@ -289,7 +314,7 @@ fn the_port_makes_lists_and_looks_as_the_blocking_calls_do() {
 #[test]
 fn a_directory_is_taken_away_only_where_it_holds_nothing() {
     let dir = scratch("port-remove-directory");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let remove = |path: &str| answered(Files::remove_directory(&files, &below(path))).unwrap();
     let reason = |path: &str| remove(path).map_err(|refused| refused.reason());
     let kept = below("full/kept");
@@ -312,7 +337,7 @@ fn a_directory_is_taken_away_only_where_it_holds_nothing() {
 #[test]
 fn the_port_moves_as_the_blocking_call_does() {
     let dir = scratch("port-move");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let (from, to) = (below("kept"), below("moved/kept"));
     files.write_blocking(&from, b"kept", Kept::OWNER).unwrap();
     let rename = || answered(Files::rename(&files, &from, &to, Kept::OWNER)).unwrap();
@@ -341,11 +366,11 @@ fn a_path_that_climbs_or_starts_at_a_root_is_no_path_a_call_takes() {
 
 #[test]
 fn a_directory_names_its_root_and_whether_it_refuses_hard_links() {
-    let files = Directory::new("/srv/state");
+    let files = StdFiles::new("/srv/state");
     assert_eq!(files.root(), Path::new("/srv/state"));
     assert_eq!(
         files.clone().refusing_hard_links(false),
-        Directory {
+        StdFiles {
             single: false,
             ..files.clone()
         }
@@ -363,7 +388,7 @@ fn a_length_beyond_the_bound_is_larger() {
 #[test]
 fn a_reader_never_sees_part_of_a_file() {
     let dir = scratch("whole");
-    let files = Directory::new(dir.path());
+    let files = StdFiles::new(dir.path());
     let at = below("big.json");
     let one = vec![b'1'; 1 << 20];
     let two = vec![b'2'; 1 << 20];
@@ -385,4 +410,32 @@ fn a_reader_never_sees_part_of_a_file() {
         }
     });
     assert_eq!(names(dir.path()), ["big.json"]);
+}
+
+#[test]
+fn a_call_the_system_said_would_wait_cut_short_or_took_too_long_is_unavailable() {
+    use std::io::{Error, ErrorKind};
+
+    let path = below("state/kept");
+    for (kind, reason) in [
+        (ErrorKind::WouldBlock, FilesErrorKind::Unavailable),
+        (ErrorKind::Interrupted, FilesErrorKind::Unavailable),
+        (ErrorKind::TimedOut, FilesErrorKind::Unavailable),
+        (ErrorKind::PermissionDenied, FilesErrorKind::Refused),
+        (ErrorKind::StorageFull, FilesErrorKind::Refused),
+    ] {
+        let refused = crate::unready(&path, Error::from(kind));
+        assert_eq!(refused.reason(), reason, "{kind:?}");
+        assert_eq!(refused.path(), "state/kept");
+    }
+}
+
+#[test]
+fn a_file_the_system_stops_writing_over_is_said_to_be_written_in_part() {
+    let (_dir, root, _elsewhere) = project("overwrite-partial");
+    // Opened to be read alone, so the system refuses to write to it.
+    let file = File::open(root.join("config/kept.json")).unwrap();
+    let refused = overwritten(file, &below("config/kept.json"), b"x").unwrap_err();
+    assert_eq!(refused.reason(), FilesErrorKind::Partial);
+    assert_eq!(refused.path(), "config/kept.json");
 }

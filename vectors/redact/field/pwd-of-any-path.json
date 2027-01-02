@@ -6,9 +6,9 @@
   },
   "expect": {
     "ok": {
-      "text": "pwd=~ pwd=. pwd=.. pwd=~/a pwd=./a pwd=../a pwd=/abcdefg1/x pwd=[REDACTED] pwd=/abcdefgh pwd=[REDACTED] pwd=/abc1234 pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=C:\\x pwd=[REDACTED] pwd=/ pwd=[REDACTED] pwd=[REDACTED]",
+      "text": "pwd=~ pwd=. pwd=.. pwd=~/a pwd=./a pwd=../a pwd=/abcdefg1/x pwd=[REDACTED] pwd=/abcdefgh pwd=[REDACTED] pwd=/abc1234 pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=[REDACTED] pwd=C:\\x pwd=[REDACTED] pwd=/ pwd=[REDACTED]",
       "report": {
-        "key:pwd": 10
+        "key:pwd": 9
       }
     }
   }

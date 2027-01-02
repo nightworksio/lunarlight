@@ -34,6 +34,21 @@ pub(crate) fn walk<'t>(root: &'t Node, mut each: impl FnMut(&'t Node, usize)) {
     }
 }
 
+/// Where each paragraph, heading and cell of a table of `root` is, in the
+/// order they are written: every block that text is written in.
+pub(crate) fn blocks(root: &Node) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    walk(root, |node, _| {
+        if matches!(
+            node,
+            Node::Paragraph(_) | Node::Heading(_) | Node::TableCell(_)
+        ) {
+            found.extend(span(node));
+        }
+    });
+    found
+}
+
 /// Lets go of `root` a node at a time, so that no drop recurses deeper than
 /// one level.
 pub(crate) fn release(root: Node) {
@@ -58,7 +73,7 @@ pub(crate) fn bounded(root: Node, text: &str, depth: usize) -> Result<Node, Erro
         None => Ok(root),
         Some(at) => {
             release(root);
-            Err(Error::new(Kind::TooDeep { limit: depth }, text, at))
+            Err(Error::new(Kind::TooDeep { most: depth }, text, at))
         }
     }
 }

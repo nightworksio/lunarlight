@@ -16,13 +16,14 @@ use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::FunctionBuilder;
 use ext_php_rs::convert::{FromZval, IntoZval as _};
 use ext_php_rs::flags::{ClassFlags, DataType};
+use ext_php_rs::gc::{GcRoots, GcTrace};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ClassRef, ZendCallable, ZendHashTable, ZendObject, Zval};
+use ext_php_rs::types::{ClassRef, ZendHashTable, ZendObject, Zval};
 
-use super::refusal::Refusal as _;
 use super::{HttpError, Request, Response, SessionError, held, held_by};
+use crate::refusal::Refusal as _;
 use crate::thrown::made_by_factories;
-use crate::{failure, interface};
+use crate::{calling, failure, interface};
 
 /// The name of the interface an application's flow implements.
 const FLOW: &str = "Lunarlight\\Http\\Flow";
@@ -82,6 +83,18 @@ enum Asks {
     Send(lunarlight_http::Request),
     /// Nothing more: the flow found this.
     Done(Zval),
+}
+
+// SAFETY: a step that is done owns what it found, the one value of PHP's it
+// keeps, and reports it once, without interior mutability: it is set as the
+// step is made and never changed.
+unsafe impl GcTrace for Asks {
+    unsafe fn gc_trace(&self, roots: &mut GcRoots) {
+        if let Self::Done(found) = self {
+            // SAFETY: what was found is this step's own, reported this once.
+            unsafe { found.gc_trace(roots) };
+        }
+    }
 }
 
 #[php_impl]
@@ -178,13 +191,10 @@ impl<'a> Asked<'a> {
     ///
     /// What `start()` threw, and a `TypeError` where it answered no
     /// `Request`. A `Flow` has the method, so the call is made, and what it
-    /// throws is PHP's to throw: the refusal of a call not made is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// nothing runs.
+    /// throws is PHP's to throw.
     fn started(&self) -> Result<lunarlight_http::Request, PhpException> {
-        let unmade = failure::thrown();
-        let started = self.flow.0.try_call_method("start", vec![]);
-        let started = started.or(Err(unmade))?;
+        let started = calling::method(self.flow.0, "start", &[]).ok();
+        let started = started.ok_or_else(failure::thrown)?;
         held_by(
             &started,
             "a flow starts with a Request",
@@ -214,9 +224,8 @@ impl lunarlight_http::Flow for Asked<'_> {
             .into_zval(false)
             .map_err(PhpException::from)?;
         // As in `started()`.
-        let unmade = failure::thrown();
-        let answered = self.flow.0.try_call_method("answer", vec![&response]);
-        let answered = answered.or(Err(unmade))?;
+        let answered = calling::method(self.flow.0, "answer", &[&response]).ok();
+        let answered = answered.ok_or_else(failure::thrown)?;
         let step = answered.extract::<ClassRef<Step>>();
         let step = step.ok_or_else(|| failure::type_error("a flow answers a Step"))?;
         Ok(match held(step.0.as_ref())? {
@@ -244,7 +253,7 @@ pub(crate) fn run<F>(
 where
     F: lunarlight_http::Flow<Output = Zval, Error = Fault>,
 {
-    let send = ZendCallable::new(send)
+    let send = calling::callable(send)
         .map_err(|_| failure::type_error("a callable that sends a Request was expected"))?;
     told()?;
     let mut request = flow.start();
@@ -256,7 +265,7 @@ where
             return Err(HttpError::thrown(refused));
         }
         let asked = Request(Some(request)).into_zval(false)?;
-        let answered = send.try_call(vec![&asked]).map_err(|_| failure::thrown())?;
+        let answered = calling::call(&send, &[&asked]).map_err(|_| failure::thrown())?;
         let wanted = "the sender answered no Response";
         let response = held_by(&answered, wanted, |response: &Response| response.0.as_ref())?;
         told()?;

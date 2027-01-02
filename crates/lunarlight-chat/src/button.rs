@@ -91,11 +91,11 @@ impl Style {
 
     /// Discord's number for it
     /// (<https://discord.com/developers/docs/components/reference#button-button-styles>).
-    const fn discord(self) -> &'static str {
+    const fn discord(self) -> u8 {
         match self {
-            Self::Primary => "1",
-            Self::Secondary => "2",
-            Self::Danger => "4",
+            Self::Primary => 1,
+            Self::Secondary => 2,
+            Self::Danger => 4,
         }
     }
 
@@ -223,6 +223,30 @@ impl Button {
         })
     }
 
+    /// The action `id` with no label, for a room that shows none: a Matrix
+    /// answer carries an action's id alone, which a reply to it presses, and
+    /// has no place a reader would see a label in. Every vendor that shows
+    /// buttons refuses it, as a button of no words tells nobody what it does.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadButton`] where `id` is as [`action`](Self::action)
+    /// refuses one.
+    pub fn unlabelled(id: &str) -> Result<Self, Error> {
+        if !word(id, MOST_BUTTON_ID_CHARS) {
+            return Err(Error::new(Kind::BadButton));
+        }
+        Ok(Self {
+            label: String::new(),
+            does: Does::Action {
+                id: id.to_owned(),
+                style: Style::Secondary,
+                value: None,
+                confirm: None,
+            },
+        })
+    }
+
     /// The same action, its press carrying `value`, a JSON object: Slack's
     /// button `value`, which a press names as it was given, and the `data`
     /// of Teams' `Action.Execute`, which a press names as its JSON. Discord
@@ -304,7 +328,8 @@ impl Button {
         }
     }
 
-    /// Its label, on one line.
+    /// Its label, on one line, empty for an action made
+    /// [`unlabelled`](Self::unlabelled).
     #[must_use]
     pub fn label(&self) -> &str {
         &self.label
@@ -456,55 +481,69 @@ impl Target {
     /// [`Kind::BadButton`] where a link is longer than
     /// [`Vendor::most_button_url`] or an action's id than
     /// [`Vendor::most_button_id`], with how long it is and how long it
-    /// may be, or two actions name one id, which no vendor tells apart.
+    /// may be, or two actions name one id, which no vendor tells apart, or
+    /// an action has no label.
     pub(crate) fn held_buttons(&self, buttons: &[Button]) -> Result<Vec<Button>, Error> {
-        let vendor = self.vendor;
-        if buttons.is_empty() {
-            return Ok(Vec::new());
-        }
-        if !vendor.shows_buttons() {
+        let pressed = !(self.vendor == Vendor::Teams && matches!(self.way, Way::Webhook { .. }));
+        held_of(self.vendor, pressed, buttons)
+    }
+}
+
+/// `buttons` held to `vendor`, as [`Target::held_buttons`] holds them,
+/// where a press of an action reaches the app, `pressed`, or does not.
+///
+/// # Errors
+///
+/// As [`Target::held_buttons`].
+pub(crate) fn held_of(
+    vendor: Vendor,
+    pressed: bool,
+    buttons: &[Button],
+) -> Result<Vec<Button>, Error> {
+    if buttons.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !vendor.shows_buttons() {
+        return Err(Error::of(Kind::Unsupported, vendor));
+    }
+    if buttons.len() > MOST_BUTTONS {
+        return Err(Error::of(Kind::TooManyButtons, vendor).sized(buttons.len(), MOST_BUTTONS));
+    }
+    for (at, button) in buttons.iter().enumerate() {
+        let unsupported = match &button.does {
+            Does::Action { value, confirm, .. } => {
+                let uncarried = match value {
+                    None => false,
+                    Some(Carried::Object(_)) => vendor == Vendor::Discord,
+                    Some(Carried::Plain(_)) => vendor != Vendor::Slack,
+                };
+                !pressed || uncarried || (vendor != Vendor::Slack && confirm.is_some())
+            }
+            Does::Link(_) => false,
+        };
+        if unsupported {
             return Err(Error::of(Kind::Unsupported, vendor));
         }
-        if buttons.len() > MOST_BUTTONS {
-            return Err(Error::of(Kind::TooManyButtons, vendor).sized(buttons.len(), MOST_BUTTONS));
+        // A web address is ASCII, so its bytes are its characters; an
+        // id is of any script, and is counted in characters.
+        let long = match &button.does {
+            Does::Link(url) => past(url.len(), vendor.most_button_url()),
+            Does::Action { id, .. } => past(id.chars().count(), Some(vendor.most_button_id())),
+        };
+        if let Some((size, most)) = long {
+            return Err(Error::of(Kind::BadButton, vendor).sized(size, most));
         }
-        let teams_webhook = vendor == Vendor::Teams && matches!(self.way, Way::Webhook { .. });
-        for (at, button) in buttons.iter().enumerate() {
-            let unsupported = match &button.does {
-                Does::Action { value, confirm, .. } => {
-                    let uncarried = match value {
-                        None => false,
-                        Some(Carried::Object(_)) => vendor == Vendor::Discord,
-                        Some(Carried::Plain(_)) => vendor != Vendor::Slack,
-                    };
-                    teams_webhook || uncarried || (vendor != Vendor::Slack && confirm.is_some())
-                }
-                Does::Link(_) => false,
-            };
-            if unsupported {
-                return Err(Error::of(Kind::Unsupported, vendor));
-            }
-            // A web address is ASCII, so its bytes are its characters; an
-            // id is of any script, and is counted in characters.
-            let long = match &button.does {
-                Does::Link(url) => past(url.len(), vendor.most_button_url()),
-                Does::Action { id, .. } => past(id.chars().count(), Some(vendor.most_button_id())),
-            };
-            if let Some((size, most)) = long {
-                return Err(Error::of(Kind::BadButton, vendor).sized(size, most));
-            }
-            let again = button.id().is_some_and(|id| {
-                buttons
-                    .iter()
-                    .take(at)
-                    .any(|earlier| earlier.id() == Some(id))
-            });
-            if again {
-                return Err(Error::of(Kind::BadButton, vendor));
-            }
+        let again = button.id().is_some_and(|id| {
+            buttons
+                .iter()
+                .take(at)
+                .any(|earlier| earlier.id() == Some(id))
+        });
+        if again || button.label.is_empty() {
+            return Err(Error::of(Kind::BadButton, vendor));
         }
-        Ok(buttons.to_vec())
     }
+    Ok(buttons.to_vec())
 }
 
 /// Discord's `components` of `buttons`: rows of five
@@ -521,15 +560,15 @@ pub(crate) fn discord(buttons: &[Button]) -> Option<New<'_>> {
             let row = row
                 .iter()
                 .map(|button| {
-                    let mut written = vec![("type", New::Number("2"))];
+                    let mut written = vec![("type", New::from(2_u8))];
                     match &button.does {
                         Does::Link(url) => written.extend([
-                            ("style", New::Number("5")),
+                            ("style", New::from(5_u8)),
                             ("label", New::String(&button.label)),
                             ("url", New::String(url)),
                         ]),
                         Does::Action { id, style, .. } => written.extend([
-                            ("style", New::Number(style.discord())),
+                            ("style", New::from(style.discord())),
                             ("label", New::String(&button.label)),
                             ("custom_id", New::String(id)),
                         ]),
@@ -538,7 +577,7 @@ pub(crate) fn discord(buttons: &[Button]) -> Option<New<'_>> {
                 })
                 .collect();
             New::Object(vec![
-                ("type", New::Number("1")),
+                ("type", New::from(1_u8)),
                 ("components", New::Array(row)),
             ])
         })

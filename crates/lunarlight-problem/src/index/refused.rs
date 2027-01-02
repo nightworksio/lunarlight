@@ -22,19 +22,37 @@ pub enum Refusal {
     Twice(String),
     /// What is declared about the code does not explain it.
     Unexplained(String),
+    /// The code's `type` is not what was published. A program that reads
+    /// a problem keeps its `type` and matches on it, so it no longer finds
+    /// the code.
+    Moved(String),
+    /// The code is answered with another HTTP status than was published,
+    /// which a program that reads a problem acts on: a code that is retried
+    /// on a 503 is not retried on a 400.
+    Recast(String),
+    /// The code's `type` does not end in `#` and the code in lower case,
+    /// the place of its heading on the page.
+    Misplaced(String),
 }
 
 impl Refusal {
-    /// How a published code may not become what it is `now`, if it may not.
-    pub(super) fn of(was: &Entry, now: Option<&Entry>) -> Option<Self> {
-        let code = || was.code.clone();
+    /// Each way a published code may not become what it is `now`.
+    pub(super) fn of(was: &Entry, now: Option<&Entry>) -> Vec<Self> {
         let Some(now) = now else {
-            return Some(Self::Removed(code()));
+            return vec![Self::Removed(was.code.clone())];
         };
-        if was.retired.is_some() && now.retired.is_none() {
-            return Some(Self::Revived(code()));
-        }
-        (was.title != now.title && was.docs != now.docs).then(|| Self::Reused(code()))
+        let code = || was.code.clone();
+        let revived = was.retired.is_some() && now.retired.is_none();
+        let reused = was.title != now.title && was.docs != now.docs;
+        [
+            revived.then(|| Self::Revived(code())),
+            (was.uri != now.uri).then(|| Self::Moved(code())),
+            (was.status != now.status).then(|| Self::Recast(code())),
+            reused.then(|| Self::Reused(code())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -46,6 +64,9 @@ impl Refusal {
             Self::Reused(code) => messages::index_reused(code),
             Self::Twice(code) => messages::index_twice(code),
             Self::Unexplained(code) => messages::index_unexplained(code),
+            Self::Moved(code) => messages::index_moved(code),
+            Self::Recast(code) => messages::index_recast(code),
+            Self::Misplaced(code) => messages::index_misplaced(code),
         }
     }
 }
@@ -55,12 +76,12 @@ lunarlight_said::says!(Refusal);
 /// Every way an index may not take the place of the published one, and at
 /// least one: all of them, so they are put right in one go.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refused {
+pub struct IndexError {
     reason: Refusal,
     refusals: Vec<Refusal>,
 }
 
-impl Refused {
+impl IndexError {
     /// Each of `refusals`, when there is one: an index that nothing refuses
     /// takes the place of the published one.
     pub(super) fn of(refusals: Vec<Refusal>) -> Option<Self> {
@@ -91,11 +112,11 @@ impl Refused {
 }
 
 /// A line for each.
-impl fmt::Display for Refused {
+impl fmt::Display for IndexError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let lines: Vec<String> = self.refusals.iter().map(ToString::to_string).collect();
         f.write_str(&lines.join("\n"))
     }
 }
 
-impl std::error::Error for Refused {}
+impl std::error::Error for IndexError {}

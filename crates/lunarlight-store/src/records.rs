@@ -22,15 +22,21 @@
 //! against a limit counts again, as once too often errs on its side, and one
 //! that gives back does not. One that keeps something of its own in the record,
 //! as an id drawn for each change, reads the record and finds it there or not.
+//!
+//! What one thing keeps over several records is changed by
+//! [`Records::update_together`]: each is read, one decision is made on all of
+//! them, and all are written or none, over a store that writes keys together.
 
 mod error;
 #[cfg(feature = "problem")]
 mod problem;
+mod several;
 
 use std::fmt;
 use std::num::NonZeroU32;
 
 pub use error::{RecordError, Unfit};
+pub use several::{At, Several, Versioned};
 
 use crate::error::{FailedKind, StoreError};
 use crate::kv::{Kv, Stamped, Versionstamp};
@@ -121,7 +127,8 @@ impl fmt::Display for Attempts {
     }
 }
 
-/// What a record becomes, as [`Records::update`] is told and as it answers.
+/// What a record becomes, as [`Records::update`] is told and as it answers,
+/// and [`Records::update_together`] for each of several.
 ///
 /// The record is not shown by `Debug`: the application may keep a credential
 /// in it.
@@ -220,10 +227,8 @@ impl<K: Kv> Records<K> {
     /// When the store fails, or holds there what is not a record of the
     /// type.
     pub async fn get<R: Record>(&self, key: &[String]) -> Result<Option<R>, RecordError> {
-        let held = self.kv.get(key).await?;
-        held.map(|held| R::from_bytes(&held.value))
-            .transpose()
-            .map_err(RecordError::Unreadable)
+        let held = self.versioned(key).await?;
+        Ok(held.map(|held| held.record))
     }
 
     /// Every record under `prefix`, as [`Kv::list`] finds them.
@@ -257,7 +262,7 @@ impl<K: Kv> Records<K> {
     /// lost to another writer, or the write went unanswered and the key holds
     /// something else since.
     pub async fn keep<R: Record>(&self, key: &[String], record: &R) -> Result<(), RecordError> {
-        let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
+        let bytes = record.to_bytes().map_err(RecordError::unwritable)?;
         let kept = self
             .settle(key, |_| Ok(Step::Write(bytes.clone())))
             .await
@@ -279,7 +284,7 @@ impl<K: Kv> Records<K> {
     /// When the record cannot be written as bytes, the store fails, every try
     /// lost to another writer, or it is not known whether this added it.
     pub async fn add<R: Record>(&self, key: &[String], record: &R) -> Result<bool, RecordError> {
-        let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
+        let bytes = record.to_bytes().map_err(RecordError::unwritable)?;
         self.settle(key, |held| {
             Ok(match held {
                 Some(_) => Step::Leave,
@@ -315,7 +320,9 @@ impl<K: Kv> Records<K> {
     /// When the store fails, what it holds is not a record of the type, the
     /// new record cannot be written as bytes, every try lost to another
     /// writer, or it is not known whether the change was made
-    /// ([`RecordError::Unsettled`]): it is never made twice.
+    /// ([`RecordError::Unsettled`]): it is never made twice. So it is where a
+    /// write went unanswered and `change`, asked again, answers one that
+    /// would not keep that write out: it may still land.
     pub async fn update<R: Record>(
         &self,
         key: &[String],
@@ -326,11 +333,11 @@ impl<K: Kv> Records<K> {
             let held = held
                 .map(R::from_bytes)
                 .transpose()
-                .map_err(RecordError::Unreadable)?;
+                .map_err(RecordError::unreadable)?;
             made = change(held);
             Ok(match &made {
                 Change::Keep(record) => {
-                    Step::Write(record.to_bytes().map_err(RecordError::Unwritable)?)
+                    Step::Write(record.to_bytes().map_err(RecordError::unwritable)?)
                 }
                 Change::Remove => Step::Remove,
                 Change::Leave => Step::Leave,
@@ -354,7 +361,9 @@ impl<K: Kv> Records<K> {
     /// was sent may be another writer's, who made the same of what it read. So
     /// the change is not asked for again, and is unsettled. So it is where the
     /// key cannot be read back, where the write made again loses, as what came
-    /// first may be the first one landing late, and where no try is left.
+    /// first may be the first one landing late, and where no try is left. And
+    /// so it is where nothing is written again, as the step leaves the key or
+    /// cannot be made, or the store refuses it: the first may still land.
     async fn settle(
         &self,
         key: &[String],
@@ -374,7 +383,13 @@ impl<K: Kv> Records<K> {
                 None => (None, None),
             };
             let at = versionstamp.clone();
-            let wrote = match (step(value.as_deref())?, versionstamp) {
+            let step = match (step(value.as_deref()), &before) {
+                (Ok(Step::Leave) | Err(_), Some(write)) => {
+                    return Err(RecordError::Unsettled(write.failed.clone()));
+                }
+                (step, _) => step?,
+            };
+            let wrote = match (step, versionstamp) {
                 (Step::Leave, _) | (Step::Remove, None) => return Ok(false),
                 (Step::Remove, Some(versionstamp)) => self.kv.delete_if(key, versionstamp).await,
                 (Step::Write(bytes), versionstamp) => {
@@ -384,15 +399,16 @@ impl<K: Kv> Records<K> {
             };
             match (wrote, before) {
                 (Ok(true), _) => return Ok(true),
-                // The write before may be what came first.
-                (Ok(false), Some(before)) => return Err(RecordError::Unsettled(before.failed)),
-                // Another writer came first: read what it wrote.
-                (Ok(false), None) => {}
                 (Err(failed), _) if failed.failed() == FailedKind::Unavailable => {
                     unanswered = Some(Unanswered { at, failed });
                 }
+                // The write before may be what came first, and may still
+                // land where this one was refused.
+                (_, Some(before)) => return Err(RecordError::Unsettled(before.failed)),
+                // Another writer came first: read what it wrote.
+                (Ok(false), None) => {}
                 // The store answered, and will answer the same again.
-                (Err(failed), _) => return Err(failed.into()),
+                (Err(failed), None) => return Err(failed.into()),
             }
         }
         Err(unanswered.map_or(

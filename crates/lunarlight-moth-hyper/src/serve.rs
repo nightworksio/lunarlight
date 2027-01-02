@@ -8,8 +8,10 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_moth::{App, Hold, Level, Then};
-use lunarlight_places::given_up;
+use lunarlight_clock::SystemClock;
+use lunarlight_log::Level;
+use lunarlight_moth::{App, Hold, Then};
+use lunarlight_native::clients::given_up;
 use lunarlight_port::{Raced, first};
 use lunarlight_stop_tokio::signalled;
 use tokio::net::TcpListener;
@@ -24,10 +26,11 @@ use crate::doors::Through;
 use crate::doors::{Door, Doors, Listener};
 use crate::error::HostError;
 use crate::notes::{Notes, Seldom};
-use crate::places::Places;
+use crate::places::Room;
 use crate::task::{isolated, stopped};
 #[cfg(feature = "tls")]
 use crate::tls::renewing;
+use crate::wakes::Wakes;
 
 /// How often a process asks its application for the work it does once it
 /// has answered: what is due by then, such as a batch of spans whose oldest
@@ -57,6 +60,9 @@ pub struct Background {
     pub tasks: JoinSet<()>,
     /// What tells them to stop.
     pub stopping: watch::Sender<bool>,
+    /// Where the jobs the application's answers wake are left, which its
+    /// tasks run: [`Wakes::none`] where it has no job.
+    pub wakes: Wakes,
 }
 
 /// A listener on `listen`, and what is done once a signal tells the process
@@ -99,7 +105,7 @@ pub async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// other, asks each connection and `background` to stop, and gives them the
 /// grace of `terms` to finish before they are cut. It serves as many at a time
 /// as `terms` say, whichever door they came by, and [`ASIDE`] of those to an
-/// application aside, and accepts the next once one of them ends.
+/// application aside, and what becomes of the next is what they say too.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -112,7 +118,9 @@ pub async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// held: after the work under way is done or its grace is spent, for what is
 /// left of the grace and [`LAST`]. The work a handler leaves is started as
 /// soon as it is left, and each piece the stop leaves undone is named in
-/// the process's notes and told so, within [`LAST`] again.
+/// the process's notes and told so, within [`LAST`] again. A job an answer or a
+/// job woke whose instant has not come by the stop is not run: it is kept where
+/// wakes outlast the process, and named in its notes otherwise.
 pub(crate) async fn serve<C, K, L>(
     app: Arc<App<C, K>>,
     doors: Vec<Door<L>>,
@@ -130,19 +138,17 @@ pub(crate) async fn serve<C, K, L>(
         Arc::clone(&app),
         terms,
         background.stopping.subscribe(),
+        background.wakes.clone(),
         notes.clone(),
     ));
+    background.wakes.of_left_work(&app, SystemClock, notes);
     let mut after = JoinSet::new();
     after.spawn(afterwards(
         Arc::clone(&app),
         background.stopping.subscribe(),
         notes.clone(),
     ));
-    after.spawn(leftovers(
-        Arc::clone(&app),
-        background.stopping.subscribe(),
-        notes.clone(),
-    ));
+    after.spawn(leftovers(Arc::clone(&app), background.stopping.subscribe()));
     #[cfg(feature = "tls")]
     for door in &doors {
         if let Through::Tls(secured) = &door.through {
@@ -154,7 +160,8 @@ pub(crate) async fn serve<C, K, L>(
     let (own, aside) = Doors::parted(doors);
     let mut accepting = JoinSet::new();
     for (doors, most) in [(own, terms.connections.most.get()), (aside, ASIDE)] {
-        accepting.spawn(accepted(Arc::clone(&serving), doors, Places::new(most)));
+        let room = Room::new(most, terms.connections.full);
+        accepting.spawn(accepted(Arc::clone(&serving), doors, room));
     }
     stop.await;
     background.stopping.send_replace(true);
@@ -204,6 +211,7 @@ pub(crate) async fn serve<C, K, L>(
         );
     }
     unfinished(&app, notes).await;
+    background.wakes.lost(notes);
 }
 
 /// Names each piece of work a handler of `app` left that the stop leaves
@@ -231,13 +239,13 @@ async fn unfinished<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, notes: &
     }
 }
 
-/// Accepts the connections of `doors`, each served by `serving` in one of
-/// `places`, until the process stops: those still under way then, which are cut
+/// Accepts the connections of `doors`, each served by `serving` in a place of
+/// `room`, until the process stops: those still under way then, which are cut
 /// as they are dropped.
 async fn accepted<C, K, L>(
     serving: Arc<Serving<C, K>>,
     mut doors: Doors<L>,
-    places: Places,
+    room: Room,
 ) -> JoinSet<()>
 where
     C: Send + Sync + 'static,
@@ -249,19 +257,20 @@ where
     let unaccepted = Seldom::default();
     let mut connections = JoinSet::new();
     loop {
-        // A place is taken before a connection is accepted, so one there is
-        // no place for waits where it costs the process nothing.
-        let taken = first(stop.as_mut(), places.next(notes)).await;
-        let Raced::Other(Some(place)) = taken else {
+        let ahead = first(stop.as_mut(), room.ahead(notes)).await;
+        let Raced::Other(ahead) = ahead else {
             break;
         };
         let accepted = first(stop.as_mut(), doors.accept()).await;
         match accepted {
             Raced::One(()) => break,
-            // One whose client holds as many as it may is closed as it is
-            // dropped here, with nothing read of it.
+            // One there is no place for, or whose client holds as many as it
+            // may, is closed as it is dropped here, with nothing read of it.
             Raced::Other(Ok((stream, client, through))) => {
-                if let Ok(seat) = serving.arrived(client, &through) {
+                let place = ahead.or_else(|| room.now(serving.is_here(client), notes));
+                if let Some(place) = place
+                    && let Ok(seat) = serving.arrived(client, &through)
+                {
                     let place = (place, seat);
                     let serving = Arc::clone(&serving);
                     connections.spawn(serving.carry(stream, client, through, place));
@@ -326,13 +335,12 @@ async fn afterwards<C: Send + Sync + 'static, K: Hold>(
 /// rather than at the next [`AFTERWARDS`], until `told` says the process
 /// stops: it is what a request was answered for, and is bounded by the
 /// places of the application's `Later`, not by [`ROUNDS`]. Each start is a
-/// task of its own, so a piece that panics ends that task alone, and is
-/// noted. Those under way as the process stops are finished within its
+/// task of its own, and a piece that panics ends alone within it, which the
+/// application logs. Those under way as the process stops are finished within its
 /// grace, and cut with this.
 async fn leftovers<C: Send + Sync + 'static, K: Hold>(
     app: Arc<App<C, K>>,
     told: watch::Receiver<bool>,
-    notes: Notes,
 ) {
     let mut stop = pin!(stopped(told));
     let mut started = JoinSet::new();
@@ -343,14 +351,7 @@ async fn leftovers<C: Send + Sync + 'static, K: Hold>(
         while started.try_join_next().is_some() {}
         // What waited is taken as it is started; where another took it
         // first, nothing is started and the loop waits again.
-        started.extend(app.leftover().map(|work| {
-            let notes = notes.clone();
-            async move {
-                if isolated(work).await.is_none() {
-                    notes.write(Level::Error, "the work a handler left stopped with a panic");
-                }
-            }
-        }));
+        started.extend(app.leftover());
     }
     while started.join_next().await.is_some() {}
 }

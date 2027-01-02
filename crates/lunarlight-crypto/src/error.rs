@@ -173,7 +173,7 @@ pub enum CryptoError {
     /// message and its padding past what a push service takes.
     TooLong {
         /// The most bytes it may have.
-        limit: usize,
+        most: usize,
     },
     /// The coding asked for cannot be written: records of fewer than
     /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES), which leave no
@@ -185,6 +185,16 @@ pub enum CryptoError {
 }
 
 impl CryptoError {
+    /// The refusal of what does not open under the key read from the secret
+    /// `name`, where it has one: whichever part of it did not hold, and in
+    /// whichever form it was read.
+    #[must_use]
+    pub fn unsealed(name: Option<&str>) -> Self {
+        Self::Unsealed {
+            name: name.map(str::to_owned),
+        }
+    }
+
     /// The reason's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
@@ -236,7 +246,7 @@ impl CryptoError {
             Self::Unsealed { name } => {
                 messages::failure_unsealed(&key(name.as_deref())).into_owned()
             }
-            Self::TooLong { limit } => messages::failure_too_long(*limit),
+            Self::TooLong { most } => messages::failure_too_long(*most),
             Self::Uncodable => messages::failure_uncodable(crate::FEWEST_RECORD_BYTES),
         }
     }

@@ -1,11 +1,11 @@
 package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Told;
 import io.nightworks.lunarlight.secret.Lent;
 import io.nightworks.lunarlight.secret.Secret;
@@ -45,7 +45,7 @@ public final class Learned implements AutoCloseable {
     }
 
     private <T extends @Nullable Object> T run(Function<Frame, T> work) {
-        return FullEngine.run(told == null ? work : told.telling(work));
+        return PackageEngine.ENGINE.run(told == null ? work : told.telling(work));
     }
 
     private Frame.Call call(Frame frame, String function) {
@@ -54,7 +54,6 @@ public final class Learned implements AutoCloseable {
 
     /** Holds {@code secret} as long as the process runs, or past its expiry where it has one. */
     public void keep(Secret secret) {
-        Given.here(secret, "secret");
         run(
                 frame -> {
                     int lent = Lent.handle(frame, secret);
@@ -65,12 +64,14 @@ public final class Learned implements AutoCloseable {
 
     /** Holds {@code secret}, which expires at {@code expires}, until it can no longer be valid. */
     public void keepUntil(Secret secret, Instant expires) {
-        Given.here(secret, "secret");
         Given.here(expires, "expires");
         run(
                 frame -> {
                     int lent = Lent.handle(frame, secret);
-                    call(frame, "lunarlight_learned_keep_until").owned(lent).moment(expires).done();
+                    call(frame, "lunarlight_learned_keep_until_ms")
+                            .owned(lent)
+                            .until(expires)
+                            .done();
                     return null;
                 });
     }
@@ -80,13 +81,12 @@ public final class Learned implements AutoCloseable {
      * other for the time retained after it was last sent.
      */
     public void sent(SecretText text) {
-        Given.here(text, "text");
         Lent lent = new Lent();
         String written = Json.write(lent.pieces(text));
         run(
                 frame -> {
                     int[] handles = lent.handles(frame);
-                    call(frame, "lunarlight_learned_sent").text(written).pointers(handles).done();
+                    call(frame, "lunarlight_learned_sent").text(written).numbers(handles).done();
                     return null;
                 });
     }
@@ -112,7 +112,7 @@ public final class Learned implements AutoCloseable {
     }
 
     private Kept made(String function, String free) {
-        return FullEngine.held(run(frame -> call(frame, function).made(free)));
+        return PackageEngine.ENGINE.held(run(frame -> call(frame, function).made(free)));
     }
 
     /** Frees what the engine holds of it. What it made is still good. */
@@ -153,22 +153,33 @@ public final class Learned implements AutoCloseable {
             return this;
         }
 
-        /** How long a value is held past its expiry: 10 minutes unless it is set. */
+        /**
+         * How long a value is held past its expiry, a part of a second cut up to the next: 10
+         * minutes unless it is set.
+         *
+         * @throws io.nightworks.lunarlight.LunarlightException of kind {@code request} for one
+         *     below none
+         */
         public Builder margin(Duration margin) {
             Given.here(margin, "margin");
-            return with((frame, held) -> lasting(frame, held, "margin", margin));
+            return lasting("lunarlight_learned_margin_seconds", margin);
         }
 
-        /** How long a value that was only sent is held: 24 hours unless it is set. */
+        /**
+         * How long a value that was only sent is held, a part of a second cut up to the next: 24
+         * hours unless it is set.
+         *
+         * @throws io.nightworks.lunarlight.LunarlightException of kind {@code request} for one
+         *     below none
+         */
         public Builder retained(Duration retained) {
             Given.here(retained, "retained");
-            return with((frame, held) -> lasting(frame, held, "retained", retained));
+            return lasting("lunarlight_learned_retained_seconds", retained);
         }
 
-        private static Frame.Call lasting(
-                Frame frame, Handle held, String what, Duration duration) {
-            double seconds = duration.getSeconds() + duration.getNano() / 1e9;
-            return frame.call("lunarlight_learned_" + what).handle(held).fraction(seconds);
+        private Builder lasting(String function, Duration length) {
+            long seconds = Moments.held(length);
+            return with((frame, held) -> frame.call(function).handle(held).whole(seconds));
         }
 
         /** How many values are many: 4096 unless it is set. */
@@ -195,7 +206,7 @@ public final class Learned implements AutoCloseable {
             Told told = clock == null ? null : new Told(clock);
             Function<Frame, Handle> makes = frame -> made(frame, told);
             return new Learned(
-                    FullEngine.run(told == null ? makes : told.telling(makes)), told);
+                    PackageEngine.ENGINE.run(told == null ? makes : told.telling(makes)), told);
         }
 
         private Handle made(Frame frame, @Nullable Told told) {
@@ -204,7 +215,7 @@ public final class Learned implements AutoCloseable {
                     frame.call("lunarlight_learned_new")
                             .json(rules.written(lent))
                             .number(shortest)
-                            .pointers(lent.handles(frame))
+                            .numbers(lent.handles(frame))
                             .made(FREE);
             if (told != null) {
                 Frame.Call timed = frame.call("lunarlight_learned_told");

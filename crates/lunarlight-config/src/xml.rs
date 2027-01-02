@@ -39,8 +39,6 @@ pub enum Reason {
     Doctype,
     /// A reference to an entity that is not one of the five XML defines.
     Entity,
-    /// Elements are nested deeper than [`MOST_DEPTH`].
-    TooDeep,
     /// The file has no element.
     NoRoot,
     /// The file is not XML.
@@ -51,28 +49,33 @@ pub enum Reason {
 }
 
 impl Reason {
-    /// The reason's name, in `snake_case`, the same in every language.
+    /// The reason's name, in `snake_case`, the same in every language:
+    /// `xml_` and what is wrong, as a PHP file's reasons are named `php_`
+    /// and theirs, and `xml` alone for a file that is not XML.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Doctype => "doctype",
-            Self::Entity => "entity",
-            Self::TooDeep => "too_deep",
-            Self::NoRoot => "no_root",
+            Self::Doctype => "xml_doctype",
+            Self::Entity => "xml_entity",
+            Self::NoRoot => "xml_no_root",
             Self::Malformed => "xml",
-            Self::Unwritable => "unwritable",
+            Self::Unwritable => "xml_unwritable",
         }
     }
+}
 
-    /// The reason the XML reader's `kind` is.
-    const fn of(kind: lunarlight_xml::Kind) -> Self {
-        match kind {
-            lunarlight_xml::Kind::Doctype => Self::Doctype,
-            lunarlight_xml::Kind::Entity => Self::Entity,
-            lunarlight_xml::Kind::TooDeep { .. } => Self::TooDeep,
-            lunarlight_xml::Kind::NoRoot => Self::NoRoot,
-            _ => Self::Malformed,
-        }
+/// What the XML reader's `kind` is to this crate: elements nested past
+/// the depth are its own [`Kind::TooDeep`], as a file of any format nested
+/// past its bound is. The reader's bounds on an element's text and on a
+/// document's nodes are not set here, so neither is ever answered: a file
+/// is held to [`Limits`]' bytes and lines, which bound both.
+const fn kind(kind: lunarlight_xml::Kind) -> Kind {
+    match kind {
+        lunarlight_xml::Kind::Doctype => Kind::Xml(Reason::Doctype),
+        lunarlight_xml::Kind::Entity => Kind::Xml(Reason::Entity),
+        lunarlight_xml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
+        lunarlight_xml::Kind::NoRoot => Kind::Xml(Reason::NoRoot),
+        _ => Kind::Xml(Reason::Malformed),
     }
 }
 
@@ -81,7 +84,6 @@ impl Reason {
         match self {
             Self::Doctype => messages::xml_doctype(),
             Self::Entity => messages::xml_entity(),
-            Self::TooDeep => messages::xml_too_deep(),
             Self::NoRoot => messages::xml_no_root(),
             Self::Malformed => messages::xml_malformed(),
             Self::Unwritable => messages::xml_unwritable(),
@@ -112,7 +114,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
     // level at a time, each over all those within it: so it is refused
     // before they are built, at no place, as the path is the reason.
     if steps.iter().filter(|step| index(step).is_none()).count() > MOST_DEPTH {
-        return Err(Error::asked(Kind::Xml(Reason::TooDeep)).about(path));
+        return Err(Error::asked(Kind::TooDeep { most: MOST_DEPTH }).about(path));
     }
     let (found, left) = followed(&root, steps);
     let refused =
@@ -169,7 +171,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
     // is written is read back, and is handed out where it says what was
     // asked. A name that is found again is one, so nothing else changed.
     match get(&written, path, limits) {
-        Err(error) if is_bound(error.reason()) => Err(error),
+        Err(error) if error.reason().is_bound() => Err(error),
         said => said
             .ok()
             .flatten()
@@ -177,14 +179,6 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
             .map(|_| written)
             .ok_or_else(|| Error::asked(Kind::Key).about(path)),
     }
-}
-
-/// Whether `kind` is a bound the written file passes.
-const fn is_bound(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::TooLarge { .. } | Kind::TooManyLines { .. } | Kind::Xml(Reason::TooDeep)
-    )
 }
 
 /// The names of the elements `path` goes through, with the indexes among
@@ -206,7 +200,7 @@ fn read(text: &str, limits: Limits) -> Result<Element<'_>, Error> {
     lines(text, limits)?;
     parse(text, Options::new(MOST_DEPTH))
         .map(Document::into_root)
-        .map_err(|error| Error::new(Kind::Xml(Reason::of(error.reason())), text, error.at()))
+        .map_err(|error| Error::new(kind(error.reason()), text, error.at()))
 }
 
 /// The element the longest start of `steps` leads to from the document that

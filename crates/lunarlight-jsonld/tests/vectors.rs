@@ -15,10 +15,10 @@
 //!   "text" }`, where its text is in the page in bytes and the text its JSON
 //!   is read from; each block that is not JSON as `{ "block", "error",
 //!   "at" }`, its index, `json`'s kind and the byte of its text the
-//!   refusal is at; where reading the page stopped, `{ "error", "at" }`
-//!   with `too_large`, `too_deep` or `syntax` and the byte of the page, or
-//!   `null`; and
-//!   each node, in order, as `{ "block", "depth", "path", "types" }`, the
+//!   refusal is at; where reading the page stopped, `{ "error", "at",
+//!   "line", "most" }` with `too_large`, `too_deep` or `syntax`, the byte of
+//!   the page, its line from 1 and the limit it passed, left out for
+//!   `syntax`, or `null`; and each node, in order, as `{ "block", "depth", "path", "types" }`, the
 //!   path a list of keys and indexes from its block's own value.
 //! - `is/…`: `input` is `{ "html", "name", "options" }`, and `expect` is
 //!   `{ "ok": [ { "block", "path" } ] }`, each node of that type, in order.
@@ -36,13 +36,15 @@
 //!
 //! The pages are written as sites write them, with a recipe, a product, a
 //! web page's graph and its breadcrumbs, and as careless and hostile pages
-//! are: a block broken by a `</script` in a string, a `&quot;`, a raw line
-//! end or a comma too many, a script in a comment, in raw text and in SVG,
-//! a page cut off in a tag, one nested past the bound and one past its
-//! bytes, a byte past the bound in the middle of a character. Each span was
-//! counted on the page as it was built, each text read by Python's
-//! `html.unescape` and the repair the crate makes, and each node found by a
-//! walk of Python's own, written from what the crate documents. Every
+//! are: a block broken by a `</script` in a string, a `&quot;` in a
+//! string and in place of its quotes, a raw line end or a comma too many,
+//! a script in a comment, in raw text and in SVG, a page cut off in a tag,
+//! one nested past the bound and one past its bytes, a byte past the bound
+//! in the middle of a character. Each span was counted on the page as it
+//! was built, each text taken as it is written where it is JSON and read by
+//! Python's `html.unescape` where it is not, with the repair the crate
+//! makes, and each node found by a walk of Python's own, written from what
+//! the crate documents. Every
 //! refusal of a block's JSON was worked out by hand from `json`'s rules, and
 //! Python refuses each of those blocks too.
 
@@ -165,9 +167,13 @@ mod runner {
                 })
             })
             .collect();
-        let stop = page
-            .stop()
-            .map(|stop| json!({ "error": stop.kind(), "at": stop.at() }));
+        let stop = page.stop().map(|stop| {
+            let mut fields = json!({ "error": stop.kind(), "at": stop.at(), "line": stop.line() });
+            if let Some(most) = stop.reason().most() {
+                fields["most"] = json!(most);
+            }
+            fields
+        });
         json!({ "ok": { "blocks": blocks, "skipped": skipped, "stop": stop, "nodes": nodes } })
     }
 

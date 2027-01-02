@@ -42,10 +42,12 @@ use lunarlight_http::{
     ServiceAnswer,
     base::{self, Fault},
 };
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
-use crate::answered::{faulted, limited, refused_with, unanswered};
+use crate::answered::{answered, called, faulted, unanswered};
+use crate::id_token::MOST_ID_TOKEN_BYTES;
 use crate::job::Variables;
 use crate::messages;
 
@@ -63,7 +65,7 @@ pub const CACHE_MODE: &str = "ACTIONS_CACHE_MODE";
 
 /// The most bytes of an answer of the service that are read: a listing of
 /// a run's artifacts is the longest, and a run has a few hundred at most.
-pub const MOST_ANSWER_BYTES: usize = 1 << 20;
+pub const MOST_RESULTS_ANSWER_BYTES: usize = 1 << 20;
 
 /// The cache service's methods, below the service's origin.
 const CACHE: &str = "/twirp/github.actions.results.api.v1.CacheService/";
@@ -95,7 +97,8 @@ pub struct Results {
 impl Results {
     /// The service a job's variables name: [`RESULTS_URL`] and
     /// [`RUNTIME_TOKEN`], which the runner hands to an action and a step
-    /// passes on to whatever it runs.
+    /// passes on to whatever it runs. The token keeps the name of the
+    /// variable it was read from, which a redaction of it shows.
     ///
     /// # Errors
     ///
@@ -106,7 +109,7 @@ impl Results {
             .get(RESULTS_URL)
             .zip(variables.get(RUNTIME_TOKEN))
             .ok_or_else(|| ResultsError::new(ResultsKind::NotSet))?;
-        Self::new(url, Secret::new(token.to_owned()))
+        Self::new(url, Secret::named(RUNTIME_TOKEN, token.to_owned()))
     }
 
     /// The service at the origin of `url`, asked with `token`.
@@ -266,7 +269,7 @@ impl Results {
         Request::new(Method::Post, SecretText::plain(url))
             .json(body.to_string())
             .bearer(&self.token)
-            .at_most(MOST_ANSWER_BYTES)
+            .at_most(MOST_RESULTS_ANSWER_BYTES)
     }
 }
 
@@ -280,9 +283,10 @@ impl fmt::Debug for Results {
 }
 
 /// The run's and the job's ids a runtime token names in its scope
-/// `Actions.Results:<run>:<job>`, as the toolkit reads them.
+/// `Actions.Results:<run>:<job>`, as the toolkit reads them. A token is
+/// read within the bound an ID token is, as it is one of GitHub's too.
 fn run_of(token: &str) -> Option<(String, String)> {
-    let claims = Compact::read(token)
+    let claims = Compact::read_within(token, MOST_ID_TOKEN_BYTES)
         .and_then(|read| read.unverified_claims())
         .ok()?;
     let scopes = claims.get("scp")?.as_str()?;
@@ -428,8 +432,10 @@ pub enum Reservation {
 ///
 /// The two are apart because a caller goes on from the first: what is kept
 /// is kept whether or not its id can be read, and one told of a failure
-/// saves it again.
+/// saves it again. The service is one nothing documents, so a third
+/// answer may be read in a minor release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Done {
     /// It is done, to what has this id.
     Id(u64),
@@ -500,7 +506,7 @@ impl Artifact {
 /// where it is one; and [`ResultsKind::Address`] where the address it names
 /// is refused, for what [`ResultsError::fault`] says.
 pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Ok(None);
     }
@@ -521,7 +527,7 @@ pub fn read_reserved(response: &Response) -> Result<Reservation, ResultsError> {
     if response.status == lunarlight_http::status::CONFLICT {
         return Ok(Reservation::Taken);
     }
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if said_ok(&answer)? {
         return Signed::read(&answer, "signed_upload_url").map(Reservation::Upload);
     }
@@ -551,7 +557,7 @@ pub fn read_finalized(response: &Response) -> Result<Done, ResultsError> {
 /// [`ResultsKind::NotKept`] where it is not `ok`, and as [`read_lookup`]
 /// refuses an answer.
 pub fn read_created(response: &Response) -> Result<Signed, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
@@ -589,7 +595,7 @@ pub fn read_deleted(response: &Response) -> Result<Done, ResultsError> {
 /// no listing, as the listing of a run with none holds an empty one, and
 /// neither is one of an artifact without its id or its name.
 pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     let unanswered = || ResultsError::at(ResultsKind::Unanswered, "artifacts");
     field(&answer, "artifacts")
         .and_then(Value::as_array)
@@ -617,24 +623,30 @@ pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
 ///
 /// As [`read_lookup`] refuses an answer.
 pub fn read_address(response: &Response) -> Result<Signed, ResultsError> {
-    Signed::read(&answered(response)?, "signed_url")
+    Signed::read(&object(response)?, "signed_url")
 }
 
 /// The object an answer of the service is.
-fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
+fn object(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     let body = response
         .json_body(MediaReading::Lenient)
-        .map_err(ResultsError::called)?;
-    match serde_json::from_slice(body) {
+        .map_err(ResultsError::of_call)?;
+    // Read by `json`'s reader of a stranger's text, within the most an
+    // answer is read to: of two values under one name `serde_json` keeps
+    // the later and other readers the first.
+    let unanswered = || ResultsError::new(ResultsKind::Unanswered);
+    let text = std::str::from_utf8(body).map_err(|_| unanswered())?;
+    let within = lunarlight_json::Limits::new().bytes(MOST_RESULTS_ANSWER_BYTES);
+    match strict::unique(text, within, Mark::Refused) {
         Ok(Value::Object(answer)) => Ok(answer),
-        _ => Err(ResultsError::new(ResultsKind::Unanswered)),
+        _ => Err(unanswered()),
     }
 }
 
 /// What a method did where it says it is `ok`, with the id it answers under
 /// `name`.
 fn done(response: &Response, name: &str) -> Result<Done, ResultsError> {
-    let answer = answered(response)?;
+    let answer = object(response)?;
     if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
@@ -793,12 +805,13 @@ impl ResultsError {
         }
     }
 
-    fn called(call: CallError) -> Self {
-        let kind = match call.kind() {
-            "too_long" => ResultsKind::TooLong,
-            "not_json" => ResultsKind::Unanswered,
-            _ => ResultsKind::Refused,
-        };
+    fn of_call(call: CallError) -> Self {
+        let kind = called(
+            &call,
+            ResultsKind::TooLong,
+            ResultsKind::Unanswered,
+            ResultsKind::Refused,
+        );
         Self {
             answered: ServiceAnswer::from(call),
             ..Self::new(kind)
@@ -856,8 +869,8 @@ impl ResultsError {
                 self.fault,
             ),
             ResultsKind::NoRun => messages::results_no_run(),
-            ResultsKind::Refused => refused_with(messages::results_refused(), &self.answered),
-            ResultsKind::TooLong => limited(messages::results_too_long(), &self.answered),
+            ResultsKind::Refused => answered(&messages::results_refused(), &self.answered),
+            ResultsKind::TooLong => answered(&messages::results_too_long(), &self.answered),
             ResultsKind::Unanswered => self.field.map_or_else(
                 messages::results_unanswered,
                 messages::results_unanswered_at,

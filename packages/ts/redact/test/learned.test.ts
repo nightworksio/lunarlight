@@ -1,6 +1,9 @@
 import { inspect } from 'node:util';
 
-import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+} from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -20,9 +23,54 @@ test('what is learned is removed by the redactor it hands out, made once until i
     expect(after.text(`a ${SECRET}`)).toBe('a [REDACTED]');
     learned.keep(new Secret(SECRET));
     expect(learned.redactor()).toBe(after);
-    learned.spelled();
-    expect(learned.redactor()).not.toBe(after);
+});
+
+test('a value is removed in every spelling where it is asked to be', () => {
+    const learned = new Learned(8).spelled();
+    learned.keep(new Secret(SECRET));
     expect(learned.redactor().text(btoa(SECRET))).toBe('[REDACTED]');
+});
+
+test('how values are held is set before the first and refused after', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const secret = new Secret(SECRET);
+    const settles: ((learned: Learned) => unknown)[] = [
+        (learned) => {
+            learned.keep(secret);
+        },
+        (learned) => {
+            learned.keepUntil(secret, new Date('1970-01-01T00:00:00Z'));
+        },
+        (learned) => {
+            learned.sent(SecretText.of('Bearer ').andSecret(secret));
+        },
+        (learned) => learned.crowded(),
+        (learned) => learned.redactor(),
+        (learned) => learned.gate(),
+    ];
+    const sets: ((learned: Learned) => unknown)[] = [
+        (learned) => learned.timed(clock),
+        (learned) => learned.margin(1),
+        (learned) => learned.retained(1),
+        (learned) => learned.crowdedPast(1),
+        (learned) => learned.spelled(),
+    ];
+    for (const settle of settles) {
+        const learned = new Learned(8).crowdedPast(7);
+        // How many are many is no question to what is held, and settles nothing.
+        expect(learned.many()).toBe(7);
+        for (const set of sets) {
+            expect(set(learned)).toBe(learned);
+        }
+        learned.crowdedPast(8);
+        settle(learned);
+        for (const set of sets) {
+            expect(() => set(learned)).toThrow(
+                new TypeError('how the values are held is set before the first is learned'),
+            );
+        }
+        expect(learned.many()).toBe(8);
+    }
 });
 
 test('a gate holds what is learned', () => {
@@ -68,12 +116,48 @@ test('a time past the last there is holds a value for as long as the process run
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
 });
 
-test('a time that ends at the last there is holds a value to it, and a clock past it lets go', () => {
-    const clock = new StoppedClock(new Date(LATEST_TIMESTAMP_MILLIS - 1000));
-    const learned = new Learned(8).timed(clock).margin(1);
-    learned.keepUntil(new Secret(SECRET), new Date(LATEST_TIMESTAMP_MILLIS - 1000));
-    clock.set(new Date(LATEST_TIMESTAMP_MILLIS + 1));
-    expect(learned.redactor().text(SECRET)).toBe(SECRET);
+test('a value is let go at the last time there is, and by no clock past it or before the first', () => {
+    for (const [now, said] of [
+        [LATEST_TIMESTAMP_MILLIS, SECRET],
+        [LATEST_TIMESTAMP_MILLIS + 1, '[REDACTED]'],
+        [8_640_000_000_000_000, '[REDACTED]'],
+        [EARLIEST_TIMESTAMP_MILLIS - 1, '[REDACTED]'],
+        [Number.NaN, '[REDACTED]'],
+    ] as const) {
+        const learned = new Learned(8).margin(0).timed({ now: () => new Date(now) });
+        learned.keepUntil(new Secret(SECRET), new Date(LATEST_TIMESTAMP_MILLIS - 1));
+        expect(learned.redactor().text(SECRET), String(now)).toBe(said);
+        // What was made stays where nothing was let go.
+        expect(learned.redactor()).toBe(learned.redactor());
+    }
+});
+
+test('a value sent while the clock tells no time is held for as long as the process runs', () => {
+    for (const [now, said] of [
+        [EARLIEST_TIMESTAMP_MILLIS, '[REDACTED]'],
+        [EARLIEST_TIMESTAMP_MILLIS + 1, SECRET],
+        [LATEST_TIMESTAMP_MILLIS + 1, '[REDACTED]'],
+    ] as const) {
+        const clock = new StoppedClock(new Date(now));
+        const learned = new Learned(8).timed(clock);
+        learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET)));
+        clock.set(new Date(0));
+        expect(learned.redactor().text(SECRET), String(now)).toBe(said);
+    }
+});
+
+test('a length of time below none, or that is none, is refused', () => {
+    const learned = new Learned(8);
+    for (const seconds of [-1, -0.001, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 64]) {
+        for (const set of [() => learned.margin(seconds), () => learned.retained(seconds)]) {
+            expect(set, String(seconds)).toThrow(
+                new RangeError(
+                    'the seconds are no duration: not a number, below none, or past what one holds',
+                ),
+            );
+        }
+    }
+    expect(learned.margin(0).retained(2 ** 63)).toBe(learned);
 });
 
 test('a time before the first there is holds a value for as long as the process runs', () => {
@@ -143,7 +227,7 @@ test('a secret that carries its expiry is held a margin past it, kept or sent', 
 });
 
 test('without a clock a secret that carries its expiry is held for good', () => {
-    const learned = new Learned(8);
+    const learned = new Learned(8).forGood();
     const gone = new Date('1970-01-01T00:00:00Z');
     learned.keep(new Secret(SECRET).withExpires(gone));
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret('minted value').withExpires(gone)));
@@ -197,11 +281,10 @@ test('a value sent with no expiry known takes none of another value', () => {
 
 test('the expiry a value is remembered by is the latest it was kept with', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
-    const learned = new Learned(8).timed(clock);
+    // Held five hours past its expiry, a value sent again is held past the latest.
+    const learned = new Learned(8).timed(clock).margin(5 * 60 * 60);
     learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T02:00:00Z'));
     learned.keepUntil(new Secret(SECRET, 'app'), new Date('1970-01-01T01:00:00Z'));
-    // Held five hours past its expiry from now on, a value sent again is held past the latest.
-    learned.margin(5 * 60 * 60);
     learned.sent(SecretText.of('Bearer ').andSecret(new Secret(SECRET, 'minted')));
     clock.set(new Date('1970-01-01T06:30:00Z'));
     expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
@@ -266,15 +349,23 @@ test('a value is not spelled unless it is asked to be', () => {
     const learned = new Learned(8);
     learned.keep(new Secret(SECRET));
     expect(learned.redactor().text(btoa(SECRET))).toBe(btoa(SECRET));
+    // A value escaped in a URL is no spelling, and is removed all the same.
+    expect(learned.redactor().text('hunter2%68unter2')).toBe('[REDACTED]');
 });
 
-test('a value kept without a clock is held for good, a clock given later included', () => {
-    const learned = new Learned(8);
+test('a value kept without a clock is held for good, by the name it was first kept by', () => {
+    const learned = new Learned(8).forGood();
     const gone = new Date('1970-01-01T00:00:00Z');
     learned.keepUntil(new Secret(SECRET), gone);
     learned.keep(new Secret('another value').withExpires(gone));
-    learned.timed(new StoppedClock(new Date('1971-01-01T00:00:00Z')));
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
+    // Neither holds it longer than the other, whenever each expires.
+    const named = new Learned(8).forGood();
+    named.keepUntil(new Secret(SECRET, 'FIRST'), gone);
+    named.keepUntil(new Secret(SECRET, 'SECOND'), new Date('1971-01-01T00:00:00Z'));
+    const report = new Map<string, number>();
+    expect(named.redactor().text(SECRET, report)).toBe('[REDACTED]');
+    expect(Object.fromEntries(report)).toEqual({ 'known:FIRST': 1 });
 });
 
 test('a blank value or line is not held, and counts toward no crowd', () => {
@@ -356,4 +447,14 @@ test('however many values are held, those past their time are let go', () => {
     clock.set(new Date(3));
     expect(learned.crowded()).toBeUndefined();
     expect(learned.gate().finds('a value 1')).toBe(false);
+});
+
+test("values are let go by the host's clock unless they are held for good", () => {
+    const gone = new Date('1970-01-01T00:00:00Z');
+    const timed = new Learned(8);
+    timed.keepUntil(new Secret(SECRET), gone);
+    expect(timed.redactor().text(SECRET)).toBe(SECRET);
+    const held = new Learned(8).forGood();
+    held.keepUntil(new Secret(SECRET), gone);
+    expect(held.redactor().text(SECRET)).toBe('[REDACTED]');
 });

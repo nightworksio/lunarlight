@@ -62,6 +62,15 @@ fn a_held_value_repeated_or_cut_short_is_not_the_one_held() {
 }
 
 #[test]
+fn an_empty_held_value_is_compared_as_one_zero_byte_and_matches_only_nothing() {
+    // The stand-in an empty value is read as is never a value that was
+    // held: a zero byte presented against it differs by its length.
+    assert!(!same(b"", &[0]));
+    assert!(!same(b"", &[0, 0]));
+    assert!(same(b"", b""));
+}
+
+#[test]
 fn a_secret_matches_its_value_and_nothing_else_whatever_its_name_or_expiry() {
     let secret = token().with_expires(Timestamp::UNIX_EPOCH);
     assert!(secret.matches(b"hunter2"));

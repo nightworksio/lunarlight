@@ -3,7 +3,7 @@
 // line end its file ended in, or holds a space it was pasted with, would be refused by one client,
 // cut short by another and trimmed by a third; one checked here is sent the same way by each.
 
-import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import { RefusedAt } from '@nightworksio/lunarlight-shared';
 import type { Message, Sentence } from '@nightworksio/lunarlight-said';
 import { type Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 

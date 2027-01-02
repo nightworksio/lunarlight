@@ -13,7 +13,7 @@
     "ok": {
       "at": null,
       "column": null,
-      "error": "unwritable",
+      "error": "xml_unwritable",
       "line": null,
       "path": [
         "a"

@@ -34,7 +34,7 @@ const CONNECT: Timeout = Timeout::seconds::<10>();
 assert_eq!(CONNECT.get().as_secs(), 10);
 ```
 
-A test hands in `FakeClock` and `FakeTimer` from
+A test hands in `StoppedClock` and `StoppedTimer` from
 [`testkit`](testing.md#testkit). In PHP, `StoppedClock` is a PSR-20 clock
 that stands still until it is moved:
 
@@ -189,12 +189,13 @@ days of a month and the day of the week.
 ```rust
 use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 
-assert_eq!(days(2000, 3, 1), 11_017);
+assert_eq!(days(2000, 3, 1), Some(11_017));
+assert_eq!(days(2100, 2, 29), None);
 assert_eq!(civil(11_017), (2000, 3, 1));
 assert_eq!(days_in(2100, 2), 28);
 assert_eq!(days_in(2000, 2), 29);
 assert!(leap(2000) && !leap(2100));
-assert_eq!(weekday(days(2000, 3, 1)), 2);
+assert_eq!(weekday(11_017), 2);
 ```
 
 See the [crate README](../../crates/lunarlight-calendar/README.md) and
@@ -239,9 +240,10 @@ expect(daily.next(new StoppedClock(utc('2026-01-15T00:00:00Z')))).toEqual(
 
 What is here:
 
-- `Cron`: five fields or `@hourly`, `@daily`, `@weekly`, `@monthly`,
-  read within `MOST_BYTES`. Names, `L`, `W`, `#`, `?` and a sixth field
-  are refused, each with its own `Error`.
+- `Cron`: five fields or `@hourly`, `@daily`, `@midnight`, `@weekly`,
+  `@monthly`, `@yearly` or `@annually`, read within `MOST_BYTES`. Names,
+  `L`, `W`, `#`, `?`, a step after a single number and a sixth field are
+  refused, each with its own `Error`.
 - `Schedule`: the next instant after another or after a clock's now,
   and `fires`, every one in order.
 - `Interval`: an instant every so many minutes, counted from 1970, so that
@@ -254,7 +256,7 @@ What is here:
 A Moth application runs a job by either with `App::schedule`:
 [scheduled jobs](../moth/routing.md#scheduled-jobs). See the
 [crate README](../../crates/lunarlight-schedule/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/schedule`](../../vectors/schedule).
+[the spec](../spec/l1.md) and [`vectors/schedule`](../../vectors/schedule).
 
 ## `ical`
 
@@ -276,9 +278,17 @@ let written = Calendar::new("-//Example//Shop//EN")
 assert!(written.contains("\r\nSUMMARY:Closed\\; back\\non the 27th\r\n"));
 
 let read = Calendar::read(written.as_bytes(), Limits::new()).unwrap();
-let events = read.events().unwrap();
+let events = read.events().strict().unwrap();
 assert_eq!(events[0].summary(), Some("Closed; back\non the 27th"));
 ```
+
+An event that cannot be read, such as a stranger's invitation at no time or
+in a zone nobody knows, hides no other. Each answer leaves it out and says so
+in `unread`. `strict` refuses in its place.
+
+Ask `busy` when a calendar is taken. Its `periods` refuses where an event was
+left out or the answer was cut short, so you never offer a time that may be
+taken. To offer one all the same, take `at_least` and say what it may miss.
 
 A weekly meeting stays at nine across the change of the clocks:
 
@@ -311,4 +321,4 @@ $file = new Calendar(self::PRODUCT)->withEvent($event)->withTimeZones()->write()
 ```
 
 See the [crate README](../../crates/lunarlight-ical/README.md),
-[the spec](../spec/l2.md) and [`vectors/ical`](../../vectors/ical).
+[the spec](../spec/l2-text.md) and [`vectors/ical`](../../vectors/ical).

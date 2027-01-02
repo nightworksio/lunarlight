@@ -26,9 +26,10 @@ async fn order(logger: Logger) -> &'static str {
 }
 ```
 
-`LogLines` writes lines as text or as JSON lines, and each host has a sink
-for what its platform reads best. On a native process, `Queued` writes them
-on a thread of its own, so a slow output holds no request up:
+The lines and their fields are `lunarlight-log`'s. Its `LogLines` writes
+them as text or as JSON lines, and each host has a sink for what its platform
+reads best. On a native process, `Queued` writes them on a thread of its own,
+so a slow output holds no request up:
 
 <!-- from: crates/lunarlight-moth-hyper/src/queued.rs -->
 
@@ -62,6 +63,19 @@ assert_eq!(host_line(None, Level::Info, "password: hunter2").level(), Level::Err
 
 Without a redactor, a line that says so is written in its place.
 
+A request's headers are printed through the `Headers` a handler takes, which
+hides the value of each but those that say something of the message itself,
+such as `Content-Type`, and `Accept` with its two relatives. `App::showing`
+adds a header of yours to those, or takes one away. A value that reads as a
+credential is hidden under any name:
+
+<!-- from: crates/lunarlight-moth/src/app/building.rs -->
+
+```rust
+let shown = ShownHeaders::STANDARD.with("X-Served-By")?;
+let app = App::new(()).showing(shown);
+```
+
 ## Traces
 
 [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md)
@@ -82,7 +96,7 @@ async fn show(trace: Trace) -> &'static str {
 
 const COLLECTOR: &str = "https://collector.example/v1/traces";
 let tracing = Tracing::new("notes", Endpoint::json(COLLECTOR), Redactor::builder().build()?);
-let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 let tracer = tracing.start(clock, FakeRandom::seeded(7));
 let took = Response::new(200, Headers::new(), "{}");
 let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
@@ -104,6 +118,11 @@ assert!(sent.contains(r#""name":"GET /notes/{id}""#));
 assert!(!sent.contains("hunter2"));
 ```
 
+A request's trace begins at your application, whatever `traceparent` it
+carries: a client could pick its trace id or hide its requests from
+tracing. Where your callers are services of your own, `traced_trusting`
+takes their networks, and their traces carry on through yours.
+
 The span of a request is named by its route's template, `GET /notes/{id}`,
 never by the path a client wrote. The kit's
 [`lunarlight-trace`](../components/observing.md#trace) writes OTLP, and
@@ -117,7 +136,7 @@ them as Prometheus' text, behind an extractor you choose as its guard:
 <!-- from: crates/lunarlight-moth-otel/src/lib.rs -->
 
 ```rust
-let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse()?);
 let redactor = Redactor::builder().build()?;
 let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(clock.clone());
 let app = App::new(())

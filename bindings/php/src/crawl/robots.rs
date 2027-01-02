@@ -33,16 +33,12 @@ pub enum Availability {
     Unreachable,
 }
 
-impl Availability {
-    /// The case of the crate's `availability`.
-    const fn of(availability: lunarlight_crawl::Availability) -> Self {
-        match availability {
-            lunarlight_crawl::Availability::Read => Self::Read,
-            lunarlight_crawl::Availability::Unavailable => Self::Unavailable,
-            lunarlight_crawl::Availability::Unreachable => Self::Unreachable,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Availability,
+    lunarlight_crawl::Availability,
+    of,
+    [Read, Unavailable, Unreachable]
+);
 
 /// Which groups of a robots.txt apply to a crawler, by the name each has
 /// in every language.
@@ -62,15 +58,7 @@ pub enum Grouping {
     Merged,
 }
 
-impl Grouping {
-    /// The crate's grouping this case is.
-    const fn read(self) -> lunarlight_crawl::Grouping {
-        match self {
-            Self::Named => lunarlight_crawl::Grouping::Named,
-            Self::Merged => lunarlight_crawl::Grouping::Merged,
-        }
-    }
-}
+crate::mirrored::mirrored!(Grouping, lunarlight_crawl::Grouping, read, [Named, Merged]);
 
 /// Why a `Verdict` says what it says, by the name each has in every
 /// language.

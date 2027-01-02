@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.redact;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.secret.Lent;
@@ -10,7 +9,8 @@ import java.util.List;
 
 /**
  * Looks for known secrets in a text before it is written, however the text writes them: as they
- * are, and as JSON, URLs, forms, XML, Base64 and hexadecimal write one. It shares no code with the
+ * are, and as JSON, URLs, forms, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one,
+ * broken over lines or not. It reads no other encoding, such as Base32. It shares no code with the
  * redactor, so a fault of one is not hidden by the other.
  */
 public final class Gate implements AutoCloseable {
@@ -31,10 +31,10 @@ public final class Gate implements AutoCloseable {
             lent.place(secret);
         }
         kept =
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_gate_new")
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE));
     }
 
@@ -49,7 +49,8 @@ public final class Gate implements AutoCloseable {
     /** Whether {@code text} holds a secret. */
     public boolean finds(byte[] text) {
         Given.here(text, "text");
-        return FullEngine.run(frame -> call(frame, "lunarlight_gate_finds").bytes(text).holds());
+        return PackageEngine.ENGINE.run(
+                frame -> call(frame, "lunarlight_gate_finds").bytes(text).holds());
     }
 
     /**
@@ -61,7 +62,7 @@ public final class Gate implements AutoCloseable {
     public Checked check(String text) {
         Given.here(text, "text");
         return new Checked(
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame -> call(frame, "lunarlight_gate_check").text(text).answered()));
     }
 
@@ -70,7 +71,7 @@ public final class Gate implements AutoCloseable {
         Given.here(redactor, "redactor");
         Given.here(text, "text");
         return new Checked(
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_gate_redacted")
                                         .handle(redactor.kept().in(frame))

@@ -25,7 +25,8 @@
 //!   or `{ "back": … }`, or the name of a step that holds nothing.
 //! - A comment is its `kind`, its `text` between its marks, its `at` with
 //!   its marks, and the declaration it is `within`.
-//! - An error is its `code` and its `at`. Its sentence may be reworded.
+//! - An error is its `kind`, its `at`, and as `parser` the word its parser
+//!   has for it, where it has one. Its sentence may be reworded.
 //!
 //! An input with a `tool` asks for the directives of that tool in the
 //! comments, and `expect` is `{ "ok": { "directives": [ … ] } }` alone. A
@@ -33,12 +34,16 @@
 //! `ignore_next_line`, `ignore_file`, `disable` or `enable`), what it
 //! `covers`, and the fact it is `on`, as `{ "<list>": <index> }` with the
 //! list named as `Facts` names it. What it covers is `{ "lines": [first,
-//! last] }`, `{ "unclosed": first }`, `"file"`, `{ "ends": [ … ] }`, or
-//! `{ "nothing": "past_the_end" }` or `{ "nothing": "unmatched" }`.
+//! last], "rules" }`, `{ "unclosed": first, "rules" }`, `"file"`,
+//! `{ "ends": [[region, rule], …] }`, `{ "narrows": [region, …] }`, or
+//! `{ "nothing": "past_the_end" }` or `{ "nothing": "unmatched" }`, with
+//! `rules` the `[rule, last line]` of each rule whose own span is told, as
+//! `vectors/directive/` writes them.
 
+use lunarlight_directive::{Form, Nothing};
 use lunarlight_facts::{
-    Argument, Covers, Element, Exit, Fact, Facts, Form, Kind, Location, Nothing, Piece, Position,
-    Step, Text, Value, blade, php, rust, script,
+    Argument, Covers, Element, Exit, Fact, Facts, Kind, Location, Piece, Position, Step, Text,
+    Value, blade, php, rust, script,
 };
 use lunarlight_testkit::vectors::Vector;
 use script::Dialect;
@@ -98,10 +103,15 @@ fn directives(facts: &Facts, source: &str, tool: &str) -> Json {
             _ => "a form the vectors do not name",
         };
         let covers = match &found.covers {
-            Covers::Lines { first, last } => json!({ "lines": [first, last] }),
-            Covers::Unclosed { first } => json!({ "unclosed": first }),
+            Covers::Lines { first, last, rules } => {
+                object([("lines", json!([first, last])), ("rules", json!(rules))])
+            }
+            Covers::Unclosed { first, rules } => {
+                object([("unclosed", json!(first)), ("rules", json!(rules))])
+            }
             Covers::File => json!("file"),
-            Covers::Ends(regions) => json!({ "ends": regions }),
+            Covers::Ends(ended) => json!({ "ends": ended }),
+            Covers::Narrows(regions) => json!({ "narrows": regions }),
             Covers::Nothing(Nothing::PastTheEnd) => json!({ "nothing": "past_the_end" }),
             Covers::Nothing(Nothing::Unmatched) => json!({ "nothing": "unmatched" }),
             _ => json!("a reach the vectors do not name"),
@@ -311,10 +321,13 @@ fn written(facts: &Facts) -> Json {
             ("within", comment.within.into()),
         ])
     });
-    let errors = each(
-        &facts.errors,
-        |error| json!({ "code": error.kind(), "at": at(error.at()) }),
-    );
+    let errors = each(&facts.errors, |error| {
+        object([
+            ("kind", Json::from(error.kind())),
+            ("parser", error.parser_code().into()),
+            ("at", at(error.at())),
+        ])
+    });
     object([
         ("declarations", declarations),
         ("calls", calls),
@@ -328,16 +341,24 @@ fn written(facts: &Facts) -> Json {
     ])
 }
 
+/// The stack the vectors are read on, as `tests/stack.rs` has it for an
+/// unoptimised build. Some vectors nest past what a reader takes, and the
+/// frames of such a build are several times as large as those the readers'
+/// bounds are measured with, so a test's own two megabytes do not hold them.
+const STACK: usize = 16 * 1024 * 1024;
+
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let answered = lunarlight_testkit::vectors::answer_vectors(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts"),
-        "facts",
-        |vector: Vector<Input>| {
-            let answer = answer(&vector.input);
-            (vector.expect, answer)
-        },
-    )
-    .unwrap();
+    let answering = std::thread::Builder::new().stack_size(STACK).spawn(|| {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts"),
+            "facts",
+            |vector: Vector<Input>| {
+                let answer = answer(&vector.input);
+                (vector.expect, answer)
+            },
+        )
+    });
+    let answered = answering.unwrap().join().unwrap().unwrap();
     assert!(answered > 20, "{answered}");
 }

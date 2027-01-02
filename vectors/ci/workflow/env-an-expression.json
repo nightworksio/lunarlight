@@ -14,6 +14,7 @@
         "expression": "${{ fromJSON(vars.ENV) }}",
         "entries": []
       },
+      "defaults": null,
       "jobs": [
         {
           "id": "a",
@@ -27,7 +28,14 @@
             "expression": "${{ needs.setup.outputs.env }}",
             "entries": []
           },
+          "defaults": null,
+          "runs_on": null,
+          "environment": null,
+          "container": null,
+          "services": null,
           "uses": null,
+          "with": null,
+          "secrets": null,
           "steps": [
             {
               "line": 6,
@@ -58,7 +66,8 @@
             }
           ]
         }
-      ]
+      ],
+      "images": []
     }
   }
 }

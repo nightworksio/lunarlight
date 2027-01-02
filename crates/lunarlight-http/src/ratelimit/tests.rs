@@ -19,7 +19,7 @@ fn a_wait_is_whole_seconds_or_seconds_with_a_fraction() {
 
 #[test]
 fn a_number_longer_than_is_read_is_none() {
-    let longest = format!("{}1", "0".repeat(MOST - 1));
+    let longest = format!("{}1", "0".repeat(MOST_VALUE_BYTES - 1));
     assert_eq!(seconds(&longest), Some(Duration::from_secs(1)));
     assert_eq!(
         seconds(&format!(" {longest}\t")),

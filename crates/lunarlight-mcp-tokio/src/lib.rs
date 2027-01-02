@@ -1,4 +1,4 @@
-//! Layer 3, edges, host: a server of the Model Context Protocol on a
+//! Layer 3, edges, runtime adapter: a server of the Model Context Protocol on a
 //! program's standard input and output, over tokio.
 //!
 //! A client of the protocol, most often a language model's host, starts a
@@ -45,6 +45,8 @@
 //!   tool as a function of its own, whose arguments and answer are types of
 //!   the application's. Its schema comes from the types, so none is written
 //!   beside the code that reads the arguments.
+//! - With the `problem` feature, which is off by default, a [`ServeError`]
+//!   explains itself as a `lunarlight_problem::Problem`.
 //!
 //! # The revisions of the protocol
 //!
@@ -131,6 +133,8 @@ mod caller;
 mod error;
 mod note;
 mod out;
+#[cfg(feature = "problem")]
+mod problem;
 mod serve;
 mod streams;
 mod talk;
@@ -142,4 +146,4 @@ pub use error::ServeError;
 pub use note::Note;
 pub use serve::{Ended, Serve};
 #[cfg(feature = "typed")]
-pub use tools::{Call, Tools};
+pub use tools::{Call, Calling, Tools};

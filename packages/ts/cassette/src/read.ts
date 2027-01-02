@@ -1,8 +1,8 @@
-import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, jsonMembers, longerThan, lower, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
-import { hasLogin, malformed } from '@nightworksio/lunarlight-http';
+import { UNCONNECTED, hasLogin, malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
 import {
@@ -13,6 +13,7 @@ import {
     type Failure,
     type Header,
     type Recording,
+    why,
 } from './cassette.ts';
 import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
@@ -111,11 +112,8 @@ export type ReadErrorKind = 'too_long' | 'not_json' | 'version' | 'invalid';
  *
  * It says where, and never quotes the file: what does not belong in a cassette may be a credential.
  */
-export class ReadError extends Error implements Says {
+export class ReadError extends KindedError<ReadErrorKind> {
     override readonly name = 'ReadError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    readonly kind: ReadErrorKind;
     /** Where it is not what the schema says, as a path: `exchanges[0].request.url`. */
     readonly at: string | undefined;
     /** What it has to be, by its name. */
@@ -136,9 +134,7 @@ export class ReadError extends Error implements Says {
         message: Message,
         more: { at?: string; wanted?: Wanted; found?: number; meant?: string } = {},
     ) {
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.at = more.at;
         this.wanted = more.wanted;
         this.found = more.found;
@@ -293,8 +289,13 @@ function time(text: string): Date | undefined {
     const date = new Date(0);
     date.setUTCFullYear(field(0, 4), field(5) - 1, field(8));
     date.setUTCHours(field(11), field(14), field(17));
+    return writes(date) && written(date) === text ? date : undefined;
+}
+
+/** Whether the format writes `date`: not where it is none, or outside the years the format has. */
+export function writes(date: Date): boolean {
     const moment = date.getTime();
-    return moment >= EARLIEST && moment <= LATEST && written(date) === text ? date : undefined;
+    return moment >= EARLIEST && moment <= LATEST;
 }
 
 /** `date` as the format writes a time, in whole seconds. */
@@ -318,7 +319,13 @@ function exchange(at: At): Exchange {
     const asked = request.field('method').text('method', method);
     const url = request.field('url').text('url', (one) => (isAddress(one) ? one : undefined));
     const latency = at.optional('latency_ms')?.number('milliseconds', 0xff_ff_ff_ff);
-    return { request: new Asked(asked, url, headers, body), answer, latencyMs: latency };
+    // The format gains reasons as the http package does, and a reader that refused one it does not
+    // know would refuse a file of its own version, so such a one is passed over, as a field it does
+    // not know is. Beside any other answer it says nothing.
+    const said = at.optional('unconnected')?.value;
+    const unconnected = UNCONNECTED.find((one) => one === said);
+    const made = { request: new Asked(asked, url, headers, body), answer, unconnected };
+    return { ...made, unconnected: why(made), latencyMs: latency };
 }
 
 function answered(response: At): Answered {

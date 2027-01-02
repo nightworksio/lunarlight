@@ -11,6 +11,7 @@ namespace Lunarlight\Csv {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
@@ -61,23 +62,27 @@ namespace Lunarlight\Csv {
     }
 
     /**
-     * Why a file was not read: the reason, the line and the byte at fault where there is one, and the
-     * limit passed. It holds nothing of the file. Only the extension makes one. Where the extension
+     * Why a file was not read: the reason, the byte of the file and its line, and the limit passed.
+     * It holds nothing of the file. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class CsvError extends RuntimeException implements Explain
+    final class CsvError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
 
         /**
-         * The line of the file the row at fault starts on, or the byte at fault is on, counted from 1;
-         * null for a refusal of the whole file.
+         * The line of the file `$at` is on, counted from 1 at `\n`: for a row, the line it starts on.
+         * It is no `$line`, which an exception holds for the line of PHP it was made on.
          */
-        public readonly ?int $fileLine;
+        public readonly int $fileLine;
 
-        /** The byte of the file that is not text, its byte order mark counted: for NotText alone. */
-        public readonly ?int $at;
+        /**
+         * The byte of the file it is at, from 0, its byte order mark counted: where the row refused
+         * starts, the first row past the rows read, the byte that is not text, or the limit of a file
+         * too large.
+         */
+        public readonly int $at;
 
         /** The limit passed, in bytes, rows or cells: for each reason but NotText and Unclosed. */
         public readonly ?int $most;

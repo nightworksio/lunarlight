@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "template/check/the-rest-alone",
+  "input": {
+    "template": "/{+path}"
+  },
+  "expect": {
+    "ok": {
+      "parameters": [
+        "path"
+      ]
+    }
+  }
+}

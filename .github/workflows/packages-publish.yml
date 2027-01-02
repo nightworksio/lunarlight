@@ -1,0 +1,103 @@
+# TypeScript packages on GitHub Packages (npm.pkg.github.com) as pre-releases
+# of main, for a project of ours that takes them before a release does: the
+# packages pre_release.py names and every one they depend on, at the version
+# given, X.Y.Z-pre.N, under the dist-tag `next`. npm gets nothing from here.
+#
+# It is started by hand, and with `publish` off it is a dry run that packs
+# them and says what would go, with no secret and no approval.
+#
+# Whoever may start a workflow may start this one from any branch, with a
+# workflow of their own writing, so what is published is held by what such a
+# workflow cannot reach. The token that may write the packages is
+# PACKAGES_PUBLISH_TOKEN, a secret of the `publish` environment alone: its
+# reviewers and its limit to main are set in the repository's settings, and no
+# job here is given `packages: write`. Beside that, both jobs run from main
+# alone. The pack job runs the packages' build and its tools, so it is handed
+# no secret; the publish job builds nothing, and holds each tarball to the sum
+# the pack job wrote.
+#
+# Each tarball has an attestation of this run, which
+#   gh attestation verify <tarball> --repo nightworksio/lunarlight \
+#     --signer-workflow nightworksio/lunarlight/.github/workflows/packages-publish.yml \
+#     --source-ref refs/heads/main
+# checks against this workflow as main has it.
+name: packages-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The pre-release to publish, X.Y.Z-pre.N, which the registry takes once
+        required: true
+      publish:
+        description: Publish them; off, a dry run that publishes nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The packages' dependencies from their lockfile alone, with no store
+      # kept between runs.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: .github/scripts/install-tool.sh pnpm
+      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - run: .github/scripts/pre_release.py prepare "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+      - run: pnpm --dir packages/ts -r run build
+      - run: .github/scripts/pre_release.py pack "${RUNNER_TEMP}/packed"
+      - if: inputs.publish
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/packed/*.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed
+          path: ${{ runner.temp }}/packed
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: pack
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    environment: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packed
+          path: ${{ runner.temp }}/packed
+      - run: .github/scripts/pre_release.py publish "${RUNNER_TEMP}/packed"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN }}

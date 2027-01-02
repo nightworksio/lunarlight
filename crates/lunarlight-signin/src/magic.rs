@@ -75,7 +75,7 @@ use crate::link::Link;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::proven::{Proven, Proving};
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 use crate::session::{Sessions, Started};
 
 mod mail;
@@ -133,7 +133,7 @@ const CALLBACK: &str = "link's callback";
 const LASTS: &str = "link's lifetime";
 
 /// The refusal of a link that carries no token, or two.
-const UNREAD: SignInRefusal = SignInRefusal::Link {
+const UNREAD: SignInError = SignInError::Link {
     reason: Unusable::Refused(Kind::Malformed),
 };
 
@@ -237,7 +237,7 @@ impl MagicLinks {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `keys` holds no key of the id
+    /// [`SignInError::Setting`] where `keys` holds no key of the id
     /// `signing` signs under, so that no link made here would open; and
     /// where `callback` is no address of `https`, or of `http` at
     /// `localhost` or `127.0.0.1`, or holds a fragment, which would hold
@@ -247,12 +247,12 @@ impl MagicLinks {
         keys: Keys,
         callback: &str,
         mail: LinkMail,
-    ) -> Result<Self, SignInRefusal> {
+    ) -> Result<Self, SignInError> {
         if !keys.ids().any(|id| id == signing.id()) {
-            return Err(SignInRefusal::Setting { what: KEYS });
+            return Err(SignInError::Setting { what: KEYS });
         }
         if !addressed(callback) {
-            return Err(SignInRefusal::Setting { what: CALLBACK });
+            return Err(SignInError::Setting { what: CALLBACK });
         }
         Ok(Self {
             signing,
@@ -291,11 +291,11 @@ impl MagicLinks {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `lasts` is shorter than
+    /// [`SignInError::Setting`] where `lasts` is shorter than
     /// [`FEWEST_MAGIC_LASTS`] or longer than [`MOST_MAGIC_LASTS`].
-    pub fn lasts(self, lasts: Duration) -> Result<Self, SignInRefusal> {
+    pub fn lasts(self, lasts: Duration) -> Result<Self, SignInError> {
         if !(FEWEST_MAGIC_LASTS..=MOST_MAGIC_LASTS).contains(&lasts) {
-            return Err(SignInRefusal::Setting { what: LASTS });
+            return Err(SignInError::Setting { what: LASTS });
         }
         Ok(Self { lasts, ..self })
     }
@@ -348,11 +348,11 @@ impl MagicLinks {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Address`] where the address is none;
-    /// [`SignInRefusal::Throttled`] past the address's or the client's
-    /// limit; [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where
-    /// either did not answer; [`SignInRefusal::Unrandom`] where no nonce
-    /// could be drawn; and [`SignInRefusal::Setting`] where the token could
+    /// [`SignInError::Address`] where the address is none;
+    /// [`SignInError::Throttled`] past the address's or the client's
+    /// limit; [`SignInError::Accounts`] and [`SignInError::Store`] where
+    /// either did not answer; [`SignInError::Unrandom`] where no nonce
+    /// could be drawn; and [`SignInError::Setting`] where the token could
     /// not be signed, or the subject `addresses` answered is none a token
     /// carries, which is said of an address that signs somebody in alone.
     pub async fn ask<A, K, S, R, C>(
@@ -361,7 +361,7 @@ impl MagicLinks {
         outbox: &Outbox,
         address: &str,
         client: Option<&str>,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -369,7 +369,7 @@ impl MagicLinks {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let name = named(address).ok_or(SignInRefusal::Address)?;
+        let name = named(address).ok_or(SignInError::Address)?;
         let by_address = limited::by_address(&name);
         let by_client = client.map(limited::by_client);
         let mut chain = vec![(&self.mails, by_address.as_str())];
@@ -416,7 +416,7 @@ impl MagicLinks {
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<String, SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -458,19 +458,19 @@ impl MagicLinks {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Link`] where the link can no longer be used,
+    /// [`SignInError::Link`] where the link can no longer be used,
     /// whatever the reason, which its [`Unusable`] names for the log;
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
     /// did not answer, the link then as it was;
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn; and
-    /// [`SignInRefusal::Setting`] where the token could not be checked
+    /// [`SignInError::Unrandom`] where no id could be drawn; and
+    /// [`SignInError::Setting`] where the token could not be checked
     /// with its key, or the account has a second factor.
     pub async fn open<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -513,7 +513,7 @@ impl MagicLinks {
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<Proven, SignInRefusal>
+    ) -> Result<Proven, SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -533,7 +533,7 @@ impl MagicLinks {
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<(Vec<String>, String, Proven), SignInRefusal>
+    ) -> Result<(Vec<String>, String, Proven), SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -565,7 +565,7 @@ impl MagicLinks {
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<Standing, SignInRefusal>
+    ) -> Result<Standing, SignInError>
     where
         A: Addresses + ?Sized,
         K: Kv + Current + ?Sized,
@@ -580,14 +580,14 @@ impl MagicLinks {
             .read(ports.crypto, ports.clock, presented.expose(), &expect)
             .await
             .map_err(|error| unread(error.reason()))?;
-        let nobody = SignInRefusal::Link {
+        let nobody = SignInError::Link {
             reason: Unusable::Nobody,
         };
         let subject = claims.subject().ok_or(nobody)?;
         let proving = sessions.proving(ports.kv, subject).await?;
         let issued = whole_second(claims.issued());
         if proving.ended().is_some_and(|ended| issued <= ended) {
-            return Err(SignInRefusal::Link {
+            return Err(SignInError::Link {
                 reason: Unusable::Ended,
             });
         }
@@ -597,7 +597,7 @@ impl MagicLinks {
         let sent_to = addressee(&kept.value).ok_or(unread(Kind::AlreadyUsed))?;
         let signs_in = ports.addresses.subject(&sent_to).await.map_err(unkept)?;
         if signs_in.as_deref() != Some(proving.subject()) {
-            return Err(SignInRefusal::Link {
+            return Err(SignInError::Link {
                 reason: Unusable::Left,
             });
         }
@@ -640,24 +640,24 @@ fn addressed(callback: &str) -> bool {
 }
 
 /// A token `lunarlight-token` would not sign, as a refusal.
-const fn unsigned(reason: Kind) -> SignInRefusal {
+const fn unsigned(reason: Kind) -> SignInError {
     match reason {
-        Kind::Unrandom => SignInRefusal::Unrandom,
-        Kind::BadSubject => SignInRefusal::Setting { what: SUBJECT },
-        _ => SignInRefusal::Setting { what: SIGNING },
+        Kind::Unrandom => SignInError::Unrandom,
+        Kind::BadSubject => SignInError::Setting { what: SUBJECT },
+        _ => SignInError::Setting { what: SIGNING },
     }
 }
 
 /// A token `lunarlight-token` did not take, as a refusal: the link's own
 /// where the token is refused, and the application's where its key could
 /// not check one.
-const fn unread(reason: Kind) -> SignInRefusal {
+const fn unread(reason: Kind) -> SignInError {
     if reason.refused() {
-        SignInRefusal::Link {
+        SignInError::Link {
             reason: Unusable::Refused(reason),
         }
     } else {
-        SignInRefusal::Setting { what: KEYS }
+        SignInError::Setting { what: KEYS }
     }
 }
 

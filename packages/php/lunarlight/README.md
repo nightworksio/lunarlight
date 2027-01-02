@@ -13,38 +13,20 @@ composer require nightworksio/lunarlight
 
 ## What it declares
 
-`stubs/` holds a file for each component the extension carries, as
+`stubs/` holds a file for each component the extension carries,
+`<component>.stub.php`, such as `secret.stub.php`.
 [What the extension carries](../../../.docs/start/php.md#what-the-extension-carries)
 lists them.
 
 A component too large for one file, or with a part a build may leave out,
-has a file for each of its parts, `<component>-<part>.stub.php`:
-
-- `crypto`'s are `crypto-hashes`, `crypto-sealing`, `crypto-keys`,
-  `crypto-der`, `crypto-jose`, `crypto-x509`, `crypto-password`,
-  `crypto-vapid` and `crypto-pkcs12`, whose classes the extension
-  registers where its build carries `crypto-rustcrypto`;
-- `http`'s are `http-headers`, `http-structured`, `http-urls`,
-  `http-forms`, `http-templates`, `http-ranges`, `http-cookies`,
-  `http-messages`, `http-multipart`, `http-polls`, `http-security`,
-  `http-caching` and `http-sessions`;
-- `activitypub`'s are `activitypub`, `activitypub-delivery`,
-  `activitypub-webfinger` and `activitypub-nodeinfo`;
-- `gateway`'s are `gateway`, `gateway-discord` and `gateway-slack`;
-- `mail`'s are `mail`, `mail-message`, `mail-dialogue` and `mail-vendors`;
-- `ical`'s are `ical`, `ical-calendars`, `ical-events` and `ical-rules`;
-- `oauth`'s are `oauth`, `oauth-flows`, `oauth-discovery`,
-  `oauth-resource` and `oauth-vendors`;
-- `ident`'s are `ident-error`, `ident-codes`, `ident-vat`, `ident-phone`
-  and `ident-sums`;
-- `json`'s are `json`, `json-edits` and `json-rpc`;
-- `redact`'s values learned are `redact-learned`;
-- `webhook`'s signing is `webhook-sign`, whose classes it registers where
-  its build carries `webhook-sign`.
+has a file for each of its parts, `<component>-<part>.stub.php`, such as
+`http-cookies` or `redact-learned`. The head of each file names the build
+that registers its classes where one does: `crypto`'s parts where it
+carries `crypto-rustcrypto`, `webhook-sign` where it carries
+`webhook-sign`.
 
 Each declares the classes the extension registers for that component under
-their final names, `Lunarlight\<Component>\`, but for every class of
-`trace`, which are under `Lunarlight\Native\<Component>\`.
+`Lunarlight\<Component>\`.
 
 A plain value an object holds is a `readonly` property, which the extension
 serves by a getter. What may hold a credential is behind a method, and
@@ -72,11 +54,13 @@ extension that leaves a component out registers none of its classes, while
 its stub still declares them.
 
 The extension's suite holds every stub to what the extension registers:
-each class, what it extends and implements, an enum's cases, its public
-properties, and each method's parameters, which may be left out and which
-are a `SensitiveParameter`. A class the extension registers and no stub
-declares fails it, and so does a stub that declares a class of another
-component.
+each class, what it extends and implements, an enum's cases, its constants,
+its public properties, and each method's parameters, which may be left out
+and which are a `SensitiveParameter`. A stub's type may be narrower than
+the extension's, never wider.
+
+A class the extension registers and no stub declares fails the suite, and
+so does a stub that declares a class of another component.
 
 ## Adapters
 
@@ -96,6 +80,29 @@ loaded only where its class is named.
   delivery through once its `Verifier` has verified it, with its `Verified`
   as the request's attribute of that name, and answers every other request
   the same empty 401.
+
+`VerifyWebhook` is told what to do with a delivery that comes again, and is
+not made without:
+
+```php
+use Lunarlight\Webhook\Psr\Replays;
+use Lunarlight\Webhook\Psr\VerifyWebhook;
+use Lunarlight\Webhook\Vendor;
+use Lunarlight\Webhook\Verifier;
+
+$verifier = new Verifier(Vendor::GitHub, $secret);
+$webhook = new VerifyWebhook($verifier, $responses, $streams, Replays::refused($seen));
+```
+
+- `Replays::refused($seen)` remembers each delivery in your store, a
+  `Lunarlight\Webhook\Seen`, for a week or the seconds you give, and refuses
+  it the second time. Where the handler throws or answers a 5xx, the delivery
+  is forgotten, so its sender's next attempt is handled.
+- `Replays::accepted()` has each handled as often as it comes. It is for a
+  vendor that presents a token and signs nothing, whose deliveries cannot be
+  told apart, and for a handler that does no harm twice.
+- A body past `mostBodyBytes`, 1 MiB where you give none, is answered `413`
+  and not read whole.
 
 The adapters' tests run with the extension loaded and the frameworks the
 package's `composer.lock` names.

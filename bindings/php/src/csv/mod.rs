@@ -17,6 +17,8 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
+use crate::identity::Classes;
+
 pub(crate) use error::{CsvError, Reason};
 pub(crate) use read::{Limits, Reading, Row, Table};
 pub(crate) use write::Writer;
@@ -40,24 +42,12 @@ pub enum Delimiter {
     Pipe,
 }
 
-impl Delimiter {
-    /// The crate's delimiter this case is.
-    pub(crate) const fn read(self) -> lunarlight_csv::Delimiter {
-        match self {
-            Self::Comma => lunarlight_csv::Delimiter::Comma,
-            Self::Semicolon => lunarlight_csv::Delimiter::Semicolon,
-            Self::Tab => lunarlight_csv::Delimiter::Tab,
-            Self::Pipe => lunarlight_csv::Delimiter::Pipe,
-        }
-    }
-
-    /// The case the crate's delimiter is, by its character.
-    pub(crate) fn of(delimiter: lunarlight_csv::Delimiter) -> Self {
-        let mut character = [0; 4];
-        let character: &str = delimiter.char().encode_utf8(&mut character);
-        Self::try_from(character).unwrap_or(Self::Comma)
-    }
-}
+crate::mirrored::mirrored!(
+    Delimiter,
+    lunarlight_csv::Delimiter,
+    read and some of,
+    [Comma, Semicolon, Tab, Pipe]
+);
 
 /// The guard a written cell carries where a spreadsheet would run it as a
 /// formula, put on and taken off as the crate does.
@@ -88,11 +78,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Delimiter>()
         .enumeration::<Reason>()
-        .class::<CsvError>()
-        .class::<Limits>()
-        .class::<Row>()
-        .class::<Table>()
-        .class::<Reading>()
-        .class::<Writer>()
-        .class::<Guard>()
+        .identity_class::<CsvError>()
+        .identity_class::<Limits>()
+        .identity_class::<Row>()
+        .identity_class::<Table>()
+        .identity_class::<Reading>()
+        .identity_class::<Writer>()
+        .identity_class::<Guard>()
 }

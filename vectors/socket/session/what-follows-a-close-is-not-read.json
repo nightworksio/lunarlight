@@ -1,0 +1,43 @@
+{
+  "component": "socket",
+  "case": "session/what-follows-a-close-is-not-read",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "receives": "888237fa213d3412"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "receives": "818437fa213d5b9b5558"
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "880203e8"
+      },
+      null,
+      {
+        "closed": 1000
+      },
+      {
+        "closed": 1000
+      }
+    ]
+  }
+}

@@ -257,7 +257,13 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
             400,
             r#"{"__type":"AWS.SimpleQueueService.NonExistentQueue"}"#,
             SenderErrorKind::Refused,
-            "SQS answered 400 AWS.SimpleQueueService.NonExistentQueue",
+            "SQS answered 400",
+        ),
+        (
+            400,
+            r#"{"__type":"TooManyRequestsException"}"#,
+            SenderErrorKind::Unavailable,
+            "SQS answered 400 TooManyRequestsException",
         ),
         (
             400,
@@ -306,7 +312,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
         http.finish().unwrap();
         assert_eq!((error.reason(), error.said()), (kind, said), "{body}");
     }
-    let long = format!(r#"{{"__type":"{}"}}"#, "A".repeat(129));
+    let long = format!(r#"{{"__type":"{}"}}"#, "A".repeat(65));
     let http = ScriptedHttp::default().answering(
         Method::Post,
         SQS,
@@ -317,7 +323,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
         .unwrap_err();
     http.finish().unwrap();
     assert_eq!(error.said(), "SQS answered 400");
-    let named = format!(r#"{{"__type":"{}"}}"#, "A".repeat(128));
+    let named = format!(r#"{{"__type":"{}"}}"#, "A".repeat(64));
     let http = ScriptedHttp::default().answering(
         Method::Post,
         SQS,
@@ -327,10 +333,7 @@ fn an_error_of_sqs_is_told_by_its_name_alone() {
         .unwrap()
         .unwrap_err();
     http.finish().unwrap();
-    assert_eq!(
-        error.said(),
-        format!("SQS answered 400 {}", "A".repeat(128))
-    );
+    assert_eq!(error.said(), format!("SQS answered 400 {}", "A".repeat(64)));
 }
 
 #[test]

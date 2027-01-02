@@ -196,20 +196,20 @@ fn a_token_holds_from_its_beginning_to_its_end_give_or_take_the_leeway() {
     let minute = Duration::from_mins(1);
     for (at, leeway, held) in [
         (110, Duration::ZERO, Ok(())),
-        (109, Duration::ZERO, Err(Refused::NotYet)),
+        (109, Duration::ZERO, Err(AccessTokenError::NotYet)),
         (199, Duration::ZERO, Ok(())),
-        (200, Duration::ZERO, Err(Refused::Expired)),
+        (200, Duration::ZERO, Err(AccessTokenError::Expired)),
         (50, minute, Ok(())),
-        (49, minute, Err(Refused::NotYet)),
+        (49, minute, Err(AccessTokenError::NotYet)),
         (259, minute, Ok(())),
-        (260, minute, Err(Refused::Expired)),
+        (260, minute, Err(AccessTokenError::Expired)),
     ] {
         assert_eq!(token.timely(second(at), leeway), held, "{at} {leeway:?}");
     }
     let issued = read(r#"{"iat":100}"#).unwrap();
     assert_eq!(
         issued.timely(second(99), Duration::ZERO),
-        Err(Refused::NotYet)
+        Err(AccessTokenError::NotYet)
     );
     assert_eq!(issued.timely(second(100), Duration::ZERO), Ok(()));
     let endless = read("{}").unwrap();
@@ -223,7 +223,11 @@ fn every_scope_that_is_asked_for_has_to_be_granted() {
     assert_eq!(token.granted(&["notes:write"]), Ok(()));
     assert_eq!(token.granted(&["notes:write", "notes:read"]), Ok(()));
     for lacking in [&["notes"][..], &["notes:read", "admin"], &[""]] {
-        assert_eq!(token.granted(lacking), Err(Refused::Scope), "{lacking:?}");
+        assert_eq!(
+            token.granted(lacking),
+            Err(AccessTokenError::Scope),
+            "{lacking:?}"
+        );
     }
 }
 
@@ -232,9 +236,9 @@ fn a_token_bound_to_a_key_is_told_by_its_confirmation() {
     for (claims, answer) in [
         ("{}", Ok(())),
         (r#"{"cnf":null}"#, Ok(())),
-        (r#"{"cnf":{"jkt":"a"}}"#, Err(Refused::Bound)),
-        (r#"{"cnf":{}}"#, Err(Refused::Bound)),
-        (r#"{"cnf":"a"}"#, Err(Refused::Bound)),
+        (r#"{"cnf":{"jkt":"a"}}"#, Err(AccessTokenError::Bound)),
+        (r#"{"cnf":{}}"#, Err(AccessTokenError::Bound)),
+        (r#"{"cnf":"a"}"#, Err(AccessTokenError::Bound)),
     ] {
         let document = crate::answer::object(claims.as_bytes()).unwrap();
         assert_eq!(unbound(&document.root()), answer, "{claims}");

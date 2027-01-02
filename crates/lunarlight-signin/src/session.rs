@@ -50,7 +50,7 @@ use crate::cookie::{self, Jar, Presented};
 use crate::kept::{self, Place, Record};
 use crate::kind;
 use crate::proven::{Proven, Proving};
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 
 mod held;
 mod irrevocable;
@@ -64,8 +64,6 @@ pub use irrevocable::{IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_L
 /// TLS, for the path `/`, so that no other host of the same site can set
 /// it in the browser in its place.
 pub const SESSION_COOKIE: &str = "__Host-session";
-
-pub use lunarlight_session::{ABSOLUTE, IDLE};
 
 /// How long ago, at most, a person signed in who changes what their account
 /// is proven by, unless the application says.
@@ -88,7 +86,7 @@ const SUBJECT: &str = "session's subject";
 /// How many times a subject's epoch is read again to move it on, where
 /// another request moved it between the read and the write: two people
 /// ending one account's sessions in the same moment.
-const TURNS: usize = 8;
+const MOST_TURNS: usize = 8;
 
 /// How sessions are kept: the cookie that names one, how long one lasts
 /// unused and at all, as `session`'s [`Limits`] judge it, and where in the
@@ -111,7 +109,8 @@ impl Default for Sessions {
 
 impl Sessions {
     /// Sessions in the cookie [`SESSION_COOKIE`], `Secure`, `HttpOnly` and
-    /// `SameSite=Lax`, kept [`IDLE`] unused and [`ABSOLUTE`] at most, below
+    /// `SameSite=Lax`, kept [`IDLE`](lunarlight_session::IDLE) unused and
+    /// [`ABSOLUTE`](lunarlight_session::ABSOLUTE) at most, below
     /// [`PREFIX`](crate::PREFIX) in the store.
     #[must_use]
     pub fn new() -> Self {
@@ -130,8 +129,8 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn cookie(self, name: &str) -> Result<Self, SignInError> {
         Ok(Self {
             jar: Jar::named(name, WHAT)?,
             ..self
@@ -194,15 +193,15 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `subject` is empty, or what is kept of
-    /// their sessions cannot be read; and [`SignInRefusal::Store`] where the
+    /// [`SignInError::Setting`] where `subject` is empty, or what is kept of
+    /// their sessions cannot be read; and [`SignInError::Store`] where the
     /// store did not answer.
-    pub async fn proving<K>(&self, kv: &K, subject: &str) -> Result<Proving, SignInRefusal>
+    pub async fn proving<K>(&self, kv: &K, subject: &str) -> Result<Proving, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
         if subject.is_empty() {
-            return Err(SignInRefusal::Setting { what: SUBJECT });
+            return Err(SignInError::Setting { what: SUBJECT });
         }
         let (epoch, _) = self.epoch(kv, subject).await?;
         Ok(Proving::new(subject, epoch.number, epoch.ended))
@@ -223,9 +222,9 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the subject has a second factor,
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Setting`] where the subject has a second factor,
+    /// [`SignInError::Unrandom`] where no id could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn start<K, R, C>(
         &self,
         kv: &K,
@@ -233,14 +232,14 @@ impl Sessions {
         clock: &C,
         headers: &HeaderMap,
         proven: &Proven,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
         if self.factor(kv, proven.subject()).await?.is_some() {
-            return Err(SignInRefusal::Setting { what: UNASKED });
+            return Err(SignInError::Setting { what: UNASKED });
         }
         self.start_proven(kv, random, clock, headers, proven).await
     }
@@ -249,12 +248,12 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Store`] where the store did not answer.
     pub(crate) async fn factor<K>(
         &self,
         kv: &K,
         subject: &str,
-    ) -> Result<Option<Stamped>, SignInRefusal>
+    ) -> Result<Option<Stamped>, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -271,8 +270,8 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Unrandom`] where no id could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub(crate) async fn start_proven<K, R, C>(
         &self,
         kv: &K,
@@ -280,7 +279,7 @@ impl Sessions {
         clock: &C,
         headers: &HeaderMap,
         proven: &Proven,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -309,7 +308,7 @@ impl Sessions {
     /// # Errors
     ///
     /// As [`ended`](Self::ended) says.
-    pub(crate) async fn under<K>(&self, kv: &K, subject: &str) -> Result<i64, SignInRefusal>
+    pub(crate) async fn under<K>(&self, kv: &K, subject: &str) -> Result<i64, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -327,46 +326,44 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where the cookie is there twice, names
+    /// [`SignInError::NoSession`] where the cookie is there twice, names
     /// no session the store holds, or names one of a subject whose
     /// sessions were ended since it was begun;
-    /// [`SignInRefusal::SessionIdle`] and [`SignInRefusal::SessionExpired`]
-    /// where its time is up; [`SignInRefusal::Store`] where the store did
-    /// not answer; and [`SignInRefusal::Setting`] where the subject's epoch
+    /// [`SignInError::SessionIdle`] and [`SignInError::SessionExpired`]
+    /// where its time is up; [`SignInError::Store`] where the store did
+    /// not answer; and [`SignInError::Setting`] where the subject's epoch
     /// is kept as nothing that is one.
     pub async fn load<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Option<Session>, SignInRefusal>
+    ) -> Result<Option<Session>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let id = match self.jar.presented(headers) {
             Presented::Absent => return Ok(None),
-            Presented::Many => return Err(SignInRefusal::NoSession),
+            Presented::Many => return Err(SignInError::NoSession),
             Presented::One(id) => id,
         };
         let key = self.place.of_session(&SessionKey::of(id.expose()));
-        let stamped = kept::read(kv, &key)
-            .await?
-            .ok_or(SignInRefusal::NoSession)?;
+        let stamped = kept::read(kv, &key).await?.ok_or(SignInError::NoSession)?;
         let Some(found) = Kept::read(&stamped.value) else {
             // What marks a session begun again stays, for a sign-out that
             // carries the old id still.
             if !renewed::is_mark(&stamped.value) {
                 kept::removed_as(kv, &key, stamped.versionstamp).await?;
             }
-            return Err(SignInRefusal::NoSession);
+            return Err(SignInError::NoSession);
         };
         let (epoch, _) = self.epoch(kv, &found.subject).await?;
         if epoch.number != found.epoch {
             // Its record is left to the sweep: one that is gone says that
             // somebody signed out, which `end_others` asks of the record
             // once it has moved the number on.
-            return Err(SignInRefusal::NoSession);
+            return Err(SignInError::NoSession);
         }
         let now = whole_second(clock.now());
         let standing = self.limits.standing(found.created, found.seen, now);
@@ -375,9 +372,9 @@ impl Sessions {
             // a session used just now, or the mark of one begun again.
             kept::removed_as(kv, &key, stamped.versionstamp).await?;
             return Err(if standing == Standing::Expired {
-                SignInRefusal::SessionExpired
+                SignInError::SessionExpired
             } else {
-                SignInRefusal::SessionIdle
+                SignInError::SessionIdle
             });
         }
         let mut session = found.into_session(key);
@@ -410,9 +407,9 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where it does not, one begun again under
+    /// [`SignInError::NoSession`] where it does not, one begun again under
     /// another id among them; and as [`ended`](Self::ended) says.
-    pub async fn stands<K>(&self, kv: &K, session: &Session) -> Result<(), SignInRefusal>
+    pub async fn stands<K>(&self, kv: &K, session: &Session) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -421,12 +418,12 @@ impl Sessions {
         {
             Ok(())
         } else {
-            Err(SignInRefusal::NoSession)
+            Err(SignInError::NoSession)
         }
     }
 
     /// Whether the store keeps `session` as one, under the id it was found by.
-    async fn keeps<K>(&self, kv: &K, session: &Session) -> Result<bool, SignInRefusal>
+    async fn keeps<K>(&self, kv: &K, session: &Session) -> Result<bool, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -450,17 +447,17 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where it is kept no more, begun again by
+    /// [`SignInError::NoSession`] where it is kept no more, begun again by
     /// another request among them,
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Unrandom`] where no id could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub async fn rotate<K, R, C>(
         &self,
         kv: &K,
         random: &R,
         clock: &C,
         session: &Session,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -482,11 +479,11 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `subject` is empty, or its epoch is
-    /// kept as nothing that is one; and [`SignInRefusal::Store`] where the
+    /// [`SignInError::Setting`] where `subject` is empty, or its epoch is
+    /// kept as nothing that is one; and [`SignInError::Store`] where the
     /// store did not answer, or the epoch was moved by other requests
     /// each of the times it was read.
-    pub async fn end_all<K, C>(&self, kv: &K, clock: &C, subject: &str) -> Result<(), SignInRefusal>
+    pub async fn end_all<K, C>(&self, kv: &K, clock: &C, subject: &str) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -508,9 +505,9 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
+    /// [`SignInError::NoSession`] where `session` was ended since it was
     /// found; as [`end_all`](Self::end_all) says; and
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn.
+    /// [`SignInError::Unrandom`] where no id could be drawn.
     ///
     /// Whoever is refused is signed in still or not at all, and never under
     /// a new id: their next request says which. Where they are signed in,
@@ -523,7 +520,7 @@ impl Sessions {
         random: &R,
         clock: &C,
         session: &Session,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -531,7 +528,7 @@ impl Sessions {
     {
         // Asked first, so that one that was signed out of ends nothing.
         if !self.keeps(kv, session).await? {
-            return Err(SignInRefusal::NoSession);
+            return Err(SignInError::NoSession);
         }
         let held = Some(session.epoch);
         let epoch = self.moved(kv, clock, &session.subject, held).await?;
@@ -554,10 +551,10 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, and
-    /// [`SignInRefusal::Setting`] where the epoch is kept as nothing that
+    /// [`SignInError::Store`] where the store did not answer, and
+    /// [`SignInError::Setting`] where the epoch is kept as nothing that
     /// is one.
-    pub async fn ended<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
+    pub async fn ended<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -574,9 +571,9 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::BearerEnded`] where it is not, and as
+    /// [`SignInError::BearerEnded`] where it is not, and as
     /// [`ended`](Self::ended) says.
-    pub async fn still<K>(&self, kv: &K, bearer: &Bearer) -> Result<(), SignInRefusal>
+    pub async fn still<K>(&self, kv: &K, bearer: &Bearer) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -585,7 +582,7 @@ impl Sessions {
         };
         let issued = whole_second(bearer.claims().issued());
         match self.ended(kv, subject).await? {
-            Some(ended) if issued <= ended => Err(SignInRefusal::BearerEnded),
+            Some(ended) if issued <= ended => Err(SignInError::BearerEnded),
             _ => Ok(()),
         }
     }
@@ -596,14 +593,14 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, or other
+    /// [`SignInError::Store`] where the store did not answer, or other
     /// requests wrote the session each time it was read: it stands then, and
     /// nobody is told that they are signed out.
     pub async fn end<K: Kv + Current + ?Sized>(
         &self,
         kv: &K,
         session: &Session,
-    ) -> Result<SetCookie, SignInRefusal> {
+    ) -> Result<SetCookie, SignInError> {
         let key = session.kept_at()?.to_vec();
         self.ended_from(kv, key, None).await?;
         self.cleared()
@@ -624,22 +621,22 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoSession`] where the cookie is there twice, as which
+    /// [`SignInError::NoSession`] where the cookie is there twice, as which
     /// is the session's is not the request's to say; and
-    /// [`SignInRefusal::Store`] as [`end`](Self::end) says.
+    /// [`SignInError::Store`] as [`end`](Self::end) says.
     pub async fn sign_out<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<SetCookie, SignInRefusal>
+    ) -> Result<SetCookie, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         match self.jar.presented(headers) {
             Presented::Absent => {}
-            Presented::Many => return Err(SignInRefusal::NoSession),
+            Presented::Many => return Err(SignInError::NoSession),
             Presented::One(id) => {
                 let key = self.place.of_session(&SessionKey::of(id.expose()));
                 let now = whole_second(clock.now());
@@ -654,8 +651,8 @@ impl Sessions {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which an empty value never is.
-    pub fn cleared(&self) -> Result<SetCookie, SignInRefusal> {
+    /// [`SignInError::Setting`], which an empty value never is.
+    pub fn cleared(&self) -> Result<SetCookie, SignInError> {
         self.jar.cleared(WHAT)
     }
 
@@ -678,7 +675,7 @@ impl Sessions {
         &self,
         kv: &K,
         subject: &str,
-    ) -> Result<(Epoch, Option<Versionstamp>), SignInRefusal>
+    ) -> Result<(Epoch, Option<Versionstamp>), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -688,7 +685,7 @@ impl Sessions {
         };
         // One that cannot be read admits nobody: read as the first, it
         // would admit every session the subject's last ending ended.
-        let epoch = Epoch::read(&stamped.value).ok_or(SignInRefusal::Setting { what: EPOCH })?;
+        let epoch = Epoch::read(&stamped.value).ok_or(SignInError::Setting { what: EPOCH })?;
         Ok((epoch, Some(stamped.versionstamp)))
     }
 
@@ -705,23 +702,23 @@ impl Sessions {
         clock: &C,
         subject: &str,
         held: Option<i64>,
-    ) -> Result<i64, SignInRefusal>
+    ) -> Result<i64, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         if subject.is_empty() {
-            return Err(SignInRefusal::Setting { what: SUBJECT });
+            return Err(SignInError::Setting { what: SUBJECT });
         }
         let key = self.epochs.of_token(subject);
         let now = whole_second(clock.now());
-        for _ in 0..TURNS {
+        for _ in 0..MOST_TURNS {
             let (epoch, stamp) = self.epoch(kv, subject).await?;
             if held.is_some_and(|held| held != epoch.number) {
-                return Err(SignInRefusal::NoSession);
+                return Err(SignInError::NoSession);
             }
             let number = epoch.number.checked_add(1);
-            let number = number.ok_or(SignInRefusal::Setting { what: EPOCH })?;
+            let number = number.ok_or(SignInError::Setting { what: EPOCH })?;
             // Never earlier than it was ended before, whatever the clock
             // reads: a credential that was ended stays ended.
             let ended = epoch.ended.map_or(now, |before| before.max(now));
@@ -737,7 +734,7 @@ impl Sessions {
                 return Ok(number);
             }
         }
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: FailedKind::Unavailable,
         })
     }
@@ -753,13 +750,13 @@ impl Sessions {
         subject: &str,
         epoch: i64,
         (created, now): (i64, i64),
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
     {
-        let id = SessionId::draw(random).map_err(|_| SignInRefusal::Unrandom)?;
-        let csrf = FormToken::draw(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let id = SessionId::draw(random).map_err(|_| SignInError::Unrandom)?;
+        let csrf = FormToken::draw(random).map_err(|_| SignInError::Unrandom)?;
         let session = Session {
             key: self.place.of_session(&id.key()),
             subject: subject.to_owned(),
@@ -805,8 +802,8 @@ impl Started {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`], which no cookie this crate makes is.
-    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Setting`], which no cookie this crate makes is.
+    pub fn set<B>(&self, response: &mut Response<B>) -> Result<(), SignInError> {
         cookie::set(response, &self.cookie, WHAT)
     }
 }
@@ -841,11 +838,9 @@ impl Epoch {
 
     /// It, as the store keeps it once the sessions were ended.
     fn written(self) -> String {
-        let number = self.number.to_string();
-        let ended = self.ended.unwrap_or_default().to_string();
         New::Object(vec![
-            ("epoch", New::Number(&number)),
-            ("ended", New::Number(&ended)),
+            ("epoch", New::from(self.number)),
+            ("ended", New::from(self.ended.unwrap_or_default())),
         ])
         .compact()
     }
@@ -886,14 +881,12 @@ impl Kept {
 
     /// It, as the store keeps it.
     fn written(&self) -> String {
-        let (created, seen) = (self.created.to_string(), self.seen.to_string());
-        let epoch = self.epoch.to_string();
         New::Object(vec![
             ("subject", New::String(&self.subject)),
             ("csrf", New::String(self.csrf.expose())),
-            ("epoch", New::Number(&epoch)),
-            ("created", New::Number(&created)),
-            ("seen", New::Number(&seen)),
+            ("epoch", New::from(self.epoch)),
+            ("created", New::from(self.created)),
+            ("seen", New::from(self.seen)),
         ])
         .compact()
     }

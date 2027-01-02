@@ -9,12 +9,77 @@
 useDefault = true
 
 # The data every tool leaves out alike (test_data.py): each component's
-# vectors, hostile on purpose, every fixtures directory, which holds what a
-# test is handed as it was published, and the projects in examples/ci that
-# kit.yml holds the kit to, whose twins break its rules on purpose.
+# vectors, hostile on purpose, each fixtures directory there is, which holds
+# what a test is handed as it was published, and the projects in
+# examples/ci that kit.yml holds the kit to, whose twins break its rules on
+# purpose. Only the rules that hostile test data trips are off there: a
+# generic key, a JWT and a private key's PEM block. A rule for one
+# provider's token has a shape that can be checked, so it still runs over
+# all of it, and a vector that trips one on purpose is allowed below by its
+# rule, its path and its value. A new fixtures directory is a reviewed line
+# here and in test_data.py.
 [[allowlists]]
-description = "the vectors of each component, every fixtures directory, and the kit's projects"
-paths = ['''^vectors/[^/]+/''', '''(^|/)fixtures/''', '''^examples/ci/''']
+description = "the generic rules over the vectors of each component, each fixtures directory, and the kit's projects"
+condition = "AND"
+targetRules = ["generic-api-key", "jwt", "private-key"]
+paths = [
+    '''^vectors/[^/]+/''',
+    '''^crates/lunarlight-check/tests/fixtures/''',
+    '''^crates/lunarlight-codegen/tests/fixtures/''',
+    '''^crates/lunarlight-crypto-rustcrypto/fixtures/''',
+    '''^crates/lunarlight-crypto/fixtures/''',
+    '''^crates/lunarlight-doctor/tests/fixtures/''',
+    '''^crates/lunarlight-secret/fixtures/''',
+    '''^crates/lunarlight-shots/tests/fixtures/''',
+    '''^crates/lunarlight-sigstore/tests/fixtures/''',
+    '''^crates/lunarlight-testkit/fixtures/''',
+    '''^crates/lunarlight-testkit/tests/fixtures/''',
+    '''^crates/lunarlight-tuf/tests/fixtures/''',
+    '''^crates/lunarlight-withheld/fixtures/''',
+    '''^examples/ci/''',
+]
+
+# secret's drawn vectors: tokens drawn at random behind each provider's
+# published prefix, which the drawing is held to write in that provider's
+# shape. No provider issued any of them.
+[[allowlists]]
+description = "tokens drawn behind each provider's prefix in secret's drawn vectors"
+condition = "AND"
+targetRules = [
+    "gitlab-pat",
+    "gitlab-scim-token",
+    "huggingface-access-token",
+    "linear-api-key",
+    "npm-access-token",
+    "slack-legacy-workspace-token",
+    "stripe-access-token",
+]
+paths = ['''^vectors/secret/drawn/prefixes\.json$''']
+
+# chat's Slack vectors: a webhook's URL made up for each case, which a
+# post is sent to and an answer is read from.
+[[allowlists]]
+description = "made-up Slack webhook URLs in chat's Slack vectors"
+condition = "AND"
+targetRules = ["slack-webhook-url"]
+paths = ['''^vectors/chat/(post|answer)/slack/[a-z0-9-]+\.json$''']
+
+# redact's command vectors: a password made up for a `wget --user` the
+# redactor is held to withhold.
+[[allowlists]]
+description = "a made-up password after --user in redact's command vectors"
+condition = "AND"
+targetRules = ["curl-auth-user"]
+paths = ['''^vectors/redact/command/a-command-that-ends-the-line\.json$''']
+
+# webauthn's registration vectors from TPMs: the attestation a TPM signed,
+# published with the library the case is from, whose certificates read to
+# gitleaks as a JWT in Base64.
+[[allowlists]]
+description = "published TPM attestations in webauthn's registration vectors"
+condition = "AND"
+targetRules = ["jwt-base64"]
+paths = ['''^vectors/webauthn/registration/real/py_webauthn/tpm-[a-z0-9-]+\.json$''']
 
 # The redactor's own tests: a password made up for them, after a flag and
 # inside a tag, which the test asserts is found.
@@ -251,7 +316,7 @@ regexes = ['''^Tr0ub4dor-and-3$''']
 description = "a made-up interaction token in chat's inbox tests"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^crates/lunarlight-chat/src/inbox/(tests|tests/fields|callback/tests)\.rs$''']
+paths = ['''^crates/lunarlight-chat/src/inbox/(tests|tests/(fields|discord_read)|callback/tests)\.rs$''']
 regexes = ['''^aW50ZXJhY3Rpb24\.dG9rZW4$''']
 
 # cassette's scrub tests, in Rust and in TypeScript: a token of a password
@@ -352,3 +417,41 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^bindings/php/tests/CiClassesTest\.php$''']
 regexes = ['''^eyJhbGciOiJSUzI1NiJ9\.eyJhdWQiOiJhIn0\.cw$''']
+
+# A JWT made up for the tests of a withholder in each language: its claims
+# are {"sub":"x"}, or a run of one letter, and its signature is the word
+# "signature" in Base64.
+[[allowlists]]
+description = "a made-up JWT in the tests of secret's withholder"
+condition = "AND"
+targetRules = ["generic-api-key", "jwt"]
+paths = [
+    '''^packages/go/secret/(jwt|withheld)_test\.go$''',
+    '''^packages/jvm/secret/src/test/java/io/nightworks/lunarlight/secret/WithholderTest\.java$''',
+    '''^packages/python/secret/tests/test_withheld\.py$''',
+    '''^packages/swift/tests/SecretTests\.swift$''',
+    '''^packages/ts/secret/test/jwt\.test\.ts$''',
+]
+regexes = [
+    '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJ4In0\.c2lnbmF0dXJl$''',
+    '''^eyJhbGciOiJIUzI1NiJ9\.eyJ$''',
+]
+
+# The word a doctor's report is tested to find in Base64: "hunter2-hunter2".
+[[allowlists]]
+description = "a made-up password in Base64 in the tests of doctor's report"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+    '''^crates/lunarlight-doctor/src/report\.rs$''',
+    '''^packages/ts/doctor/test/report\.test\.ts$''',
+]
+regexes = ['''^aHVudGVyMi1odW50ZXIy$''']
+
+# The value of a job's variable that check's output is tested to withhold.
+[[allowlists]]
+description = "a made-up service token in the tests of check's output"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-check/src/output\.rs$''']
+regexes = ['''^n0t-a-r3al-s3rv1ce-t0ken$''']

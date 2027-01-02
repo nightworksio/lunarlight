@@ -55,10 +55,11 @@
 //! # A type's schema
 //!
 //! `lunarlight-moth-contract` holds a body to the JSON Schema its type
-//! says, a constant written beside the type:
+//! says through `lunarlight-typed`'s trait, a constant written beside the
+//! type:
 //!
 //! ```
-//! use lunarlight_moth_contract::Typed;
+//! use lunarlight_typed::Typed;
 //!
 //! struct NewNote {
 //!     text: String,
@@ -82,8 +83,8 @@
 //! `#[schema(…)]`, and the schema with no white space:
 //!
 //! ```
-//! use lunarlight_moth_contract::Typed;
 //! use lunarlight_moth_derive::Typed;
+//! use lunarlight_typed::Typed;
 //!
 //! #[derive(Typed)]
 //! struct NewNote {
@@ -127,13 +128,13 @@
 //! wasm32 build compiles it, and it is in no application that runs.
 //!
 //! The `impl` a derive writes names its trait by the crate's own name,
-//! `::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
-//! so the application names that crate in its manifest under the name it
-//! is published by.
+//! `::lunarlight_sql::Named` and `::lunarlight_typed::Typed`, so the
+//! application names that crate in its manifest under the name it is
+//! published by, whether it is an application of Moth's or not.
 //!
-//! `Typed` is `lunarlight-typed`'s, which the contract hands on. A program
-//! that is no application of Moth's says on each struct which crate it has
-//! the trait from:
+//! A program that has the trait under another path, such as
+//! `lunarlight::typed` through the umbrella, says on each struct which path
+//! that is, written as it is for any path:
 //!
 //! ```
 //! use lunarlight_moth_derive::Typed;
@@ -149,10 +150,14 @@
 //! ```
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 use proc_macro::TokenStream;
 
 mod input;
+mod mirror;
 mod row;
 mod schema;
 #[cfg(test)]
@@ -331,7 +336,7 @@ pub fn named(written: TokenStream) -> TokenStream {
     input::handed(row::derive(written.into())).into()
 }
 
-/// Writes `lunarlight_moth_contract::Typed` for a struct: its name, and
+/// Writes `lunarlight_typed::Typed` for a struct: its name, and
 /// the JSON Schema of an object with a member for each field.
 ///
 /// A field's type says its member's:
@@ -348,36 +353,56 @@ pub fn named(written: TokenStream) -> TokenStream {
 /// | `isize` | an integer of the `format` `int` |
 /// | `Vec<T>` | `{"type":"array","items":…}`, of `T`'s |
 /// | `Option<T>` | `T`'s, and the member is not `required` |
-/// | any other name | `{"$ref":"#/$defs/Name"}`, and `uses` adds the type |
+/// | any other name | `{"$ref":"#/$defs/Name"}`, `Name` the type's `Typed::NAME`, and `uses` adds the type |
 ///
 /// A type is read by the last name of its path as the field writes it,
 /// so an alias of `String` is taken for a type of the contract's, and the
-/// compiler says it is not `Typed`. A type named so is `Typed` under its
-/// own name, as one this derive writes is.
+/// compiler says it is not `Typed`. A type of the contract is referred to
+/// by the `NAME` it is held by, which the compiler reads from its `impl`:
+/// an alias of one, or one whose `NAME` is written by hand as another
+/// than its name in Rust, is referred to as the contract holds it.
 ///
 /// The words of a field's `#[schema(…)]`, parted by commas:
 ///
 /// | The word | What it says |
 /// |---|---|
-/// | `name = "…"` | the member's name, where it is not the field's |
-/// | `optional` | the member is not `required`, as one serde gives a default is not |
+/// | `name = "…"` | the member's name, the one serde reads it by |
+/// | `optional` | the member is not `required`, where serde says nothing of it |
 /// | `min_length = 1`, `max_length = 80` | `minLength` and `maxLength`, of a `String` |
 /// | `minimum = 1`, `maximum = 5` | `minimum` and `maximum`, of a number, each a whole number |
 /// | `format = "email"` | `format`, of a `String`: one a schema asserts, which `Valid` holds a body to |
 ///
-/// A member's name is the field's own unless `name` gives it, so a field
-/// serde renames is given the same name here.
+/// serde reads the body, so the derive reads serde's words where they
+/// change a member, and the schema says what serde reads:
+///
+/// | serde's word | What the member is |
+/// |---|---|
+/// | `rename = "…"` on a field | named so |
+/// | `rename_all = "…"` on the struct | each field's name written by the rule, unless `rename` names it |
+/// | `default` on a field or the struct | not `required` |
+/// | `skip_serializing_if = "…"` | not `required`, as an answer may leave it out |
+/// | `skip` | no member, and its type is not read |
+///
+/// A `name` that is not the one serde reads is a compile error at the
+/// `name`, and so is a `rename` that writes a field by one name and reads it
+/// by another. A word that shapes the body otherwise, `flatten`, `tag`,
+/// `untagged`, `with`, `transparent`, `skip_serializing` and the like, is
+/// refused with the advice to write `impl Typed` by hand. `alias`, `bound`,
+/// `borrow`, `crate`, `expecting`, `deny_unknown_fields` and a struct's own
+/// `rename` change no member, and are passed over.
 ///
 /// The struct itself carries one word, `crate = "…"`: the path of the crate
-/// it has `Typed` from, where that is not `lunarlight-moth-contract`.
+/// it has `Typed` from, where that is not `lunarlight-typed` under the name
+/// it is published by.
 ///
 /// ```
-/// use lunarlight_moth_contract::{Described, Typed, Types};
 /// use lunarlight_moth_derive::Typed;
+/// use lunarlight_typed::{Described, Typed, Types};
 ///
-/// #[derive(Typed)]
+/// #[derive(serde::Deserialize, Typed)]
 /// struct Owner {
-///     #[schema(name = "ownerEmail", format = "email")]
+///     #[serde(rename = "ownerEmail")]
+///     #[schema(format = "email")]
 ///     email: String,
 /// }
 ///
@@ -507,6 +532,17 @@ pub fn named(written: TokenStream) -> TokenStream {
 ///     text: String,
 ///     #[schema(name = "text")]
 ///     body: String,
+/// }
+/// ```
+///
+/// An alias of `String`, which is read as a type of the contract's:
+///
+/// ```compile_fail
+/// type Text = String;
+///
+/// #[derive(lunarlight_moth_derive::Typed)]
+/// struct Note {
+///     text: Text,
 /// }
 /// ```
 ///

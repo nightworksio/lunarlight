@@ -51,6 +51,7 @@
           "id": 13
         }
       ],
+      "requested_teams": null,
       "milestone": "1.0",
       "association": "CONTRIBUTOR",
       "mergeable": null,

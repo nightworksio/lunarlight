@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "seal-under/nothing-drawn",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "plain": "YWRhQGV4YW1wbGUuY29t",
+    "drawn": ""
+  },
+  "expect": {
+    "error": "unsealable"
+  }
+}

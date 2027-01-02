@@ -45,8 +45,9 @@ fn github_s_search_says_each_repository_by_its_url_and_counts_what_it_found() {
           {{"number": 6, "title": "an issue", "state": "open", "html_url": "u",
             "created_at": "2026-01-01T00:00:00Z", "repository_url": "x"}}]}}"#
     );
-    let (items, listed) = searched(Forge::GitHub, body.as_bytes()).unwrap();
-    assert_eq!((items.len(), listed), (4, 5));
+    let read = searched(Forge::GitHub, "acme", body.as_bytes()).unwrap();
+    let items = read.items;
+    assert_eq!((items.len(), read.listed), (4, 5));
     let owner = Api::github().organization("acme").unwrap();
     let (_, found) = asked(owner.open_pulls().unwrap(), &[(200, &body)]);
     let found = found.unwrap().unwrap();
@@ -62,12 +63,30 @@ fn github_s_search_says_each_repository_by_its_url_and_counts_what_it_found() {
         assert_eq!(unnamed.repository(), None);
     }
     assert_eq!(items[1].clone().into_item().number(), 5);
-    let unsaid = searched(Forge::GitHub, br#"{"items": []}"#).unwrap();
-    assert_eq!((unsaid.0.len(), unsaid.1), (0, 0));
+    let unsaid = searched(Forge::GitHub, "acme", br#"{"items": []}"#).unwrap();
+    assert_eq!((unsaid.items.len(), unsaid.listed), (0, 0));
     assert_eq!(
-        searched(Forge::GitHub, b"[]").err().map(|e| e.reason()),
+        searched(Forge::GitHub, "acme", b"[]")
+            .err()
+            .map(|e| e.reason()),
         Some(Kind::Malformed)
     );
+}
+
+#[test]
+fn a_pull_request_github_s_search_finds_in_another_owner_s_repository_is_left_out() {
+    let body = format!(
+        r#"{{"total_count": 3, "items": [
+          {FOUND}, "repository_url": "https://api.github.com/repos/Acme/app"}},
+          {FOUND}, "repository_url": "https://api.github.com/repos/victim/app"}},
+          {FOUND}, "repository_url": "https://api.github.com/repos/acme-labs/app"}}]}}"#
+    );
+    let owner = Api::github().organization("acme").unwrap();
+    let (_, found) = asked(owner.open_pulls().unwrap(), &[(200, &body)]);
+    let found = found.unwrap().unwrap();
+    let paths: Vec<_> = found.items().iter().map(Located::repository).collect();
+    assert_eq!(paths, [Some("Acme/app")]);
+    assert_eq!((found.total(), found.whole()), (Some(3), true));
 }
 
 #[test]

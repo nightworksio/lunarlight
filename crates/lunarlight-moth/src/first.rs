@@ -11,12 +11,12 @@ use lunarlight_http::PathTemplate;
 
 use crate::answer::{Answer, Answered};
 use crate::app::App;
-use crate::extract::Extract;
+use crate::extract::{Body, Extract};
 use crate::held::Hold;
 use crate::incoming::Incoming;
 use crate::log::Logger;
 use crate::router::RouteError;
-use crate::wiring::{Put, Unwired, Wiring};
+use crate::wiring::{Need, Put, Unwired, Wiring};
 
 /// Whether what is taken of a request, before its route is looked for, can
 /// be, and what answers it where it cannot.
@@ -33,6 +33,9 @@ pub(crate) struct First<C> {
     /// What it takes, which only an admission or the host can give, as
     /// nothing else has run.
     pub(crate) unwired: Vec<Unwired>,
+    /// What it needs of a route that changes something that it does not
+    /// meet itself, which the route's own extractors meet.
+    pub(crate) changing: Vec<Need>,
     /// The paths it is not asked of.
     open: Vec<PathTemplate>,
 }
@@ -60,7 +63,9 @@ impl<C: Send + Sync + 'static> First<C> {
         let (blank, ()) = Request::new(()).into_parts();
         let parts = std::mem::replace(request, blank);
         let (logger, limits) = (logger.clone(), app.pipeline.limits);
-        let mut incoming = Incoming::new(parts, Vec::new(), None, Vec::new(), logger, limits);
+        let shown = Arc::clone(&app.pipeline.shown);
+        let body = Body::default();
+        let mut incoming = Incoming::new(parts, body, None, Vec::new(), logger, limits, shown);
         for put in &self.kept {
             put(incoming.extensions_mut());
         }
@@ -163,6 +168,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .collect::<Result<Vec<_>, _>>()?;
         let wiring = E::wiring();
         let asks = wiring.asks();
+        let changing = wiring.unmet();
         let Wiring { needs, kept, .. } = wiring.bodiless();
         self.first = Some(First {
             takes: Box::new(|incoming, context| {
@@ -173,6 +179,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             kept,
             unwired: Unwired::of("what is taken before a route is looked for", None, needs)
                 .collect(),
+            changing,
             open,
         });
         Ok(self)
@@ -194,11 +201,25 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     pub fn admits_first(&self, template: &PathTemplate) -> bool {
         // No text of a template holds a `%`, so where one is matched it is by
         // a parameter, which takes whatever the route's own does.
+        let Some(first) = &self.first else {
+            return false;
+        };
         let mut path = template.as_str().to_owned();
         for name in template.parameters() {
             path = path.replace(&format!("{{{name}}}"), "%");
         }
-        self.first.as_ref().is_some_and(|first| first.holds(&path))
+        let Some(rest) = template.rest() else {
+            return first.holds(&path);
+        };
+        // The rest of a path is of any depth, and past the deepest of the open
+        // ones each depth is held alike.
+        let depth = |open: &PathTemplate| open.as_str().matches('/').count();
+        let deepest = first.open.iter().map(depth).max().unwrap_or_default();
+        (1..=deepest.saturating_add(1)).any(|depth| {
+            let segments = vec!["%"; depth].join("/");
+            let path = path.replace(&format!("{{+{rest}}}"), &segments);
+            first.holds(&path) || first.holds(&format!("{path}/"))
+        })
     }
 
     /// What it asks of `request` before it looks for a route, where it asks

@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "action/docker-image-pinned",
+  "input": {
+    "text": "runs:\n  using: docker\n  image: DOCKER://alpine@sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "using": "docker",
+      "image": {
+        "text": "DOCKER://alpine@sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a",
+        "line": 3,
+        "file": null,
+        "digest": "sha256:8e5e7e5ab8b370d6c329ec480221332a8e5e7e5ab8b370d6c329ec480221332a",
+        "pinned": true
+      },
+      "steps": []
+    }
+  }
+}

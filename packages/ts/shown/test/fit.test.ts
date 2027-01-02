@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { source, tables } from '../../tools/files.ts';
-import { WIDTH } from '../src/data.ts';
+import { tables } from '../../tools/files.ts';
 import {
     columns,
     ELLIPSIS,
@@ -14,8 +13,7 @@ import {
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-test('the table and the constants are the Rust crate’s', () => {
-    expect(WIDTH).toBe(source('crates/lunarlight-unicode/data/width.txt'));
+test('the constants are the Rust crate’s', () => {
     const rust = tables('shown');
     expect([rust['ELLIPSIS'], rust['LEAST_COLUMNS']]).toEqual([ELLIPSIS, LEAST_COLUMNS]);
 });
@@ -135,8 +133,17 @@ test('a word wider than a line is broken between its pieces', () => {
     }
 });
 
+test('a count of columns that is no whole number from 0 is refused', () => {
+    for (const most of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => shownWithin('value', most)).toThrow(RangeError);
+        expect(() => wrapped('value', most)).toThrow(RangeError);
+    }
+    expect(shownWithin('value', 0)).toBe('');
+    expect(wrapped('value', 0)).toEqual(wrapped('value', LEAST_COLUMNS));
+});
+
 test('a width no character fits is the fewest columns', () => {
-    for (const width of [-1, 0, 1, 2]) {
+    for (const width of [0, 1, 2]) {
         expect(wrapped('a\u540dbc', width)).toEqual(['a', '\u540d', 'bc']);
     }
     expect(wrapped('a\u540dbc', 3)).toEqual(['a\u540d', 'bc']);
@@ -156,4 +163,52 @@ test('the text’s own lines end as they are shown to', () => {
         expect(wrapped(utf8(text), 1000).join('\n')).toBe(shownLines(text));
     }
     expect(wrapped(Uint8Array.of(0x61, 0xff, 0x0a, 0x62), 9)).toEqual([String.raw`a\xff`, 'b']);
+});
+
+test('a value cut in the middle keeps its start and its end', () => {
+    for (const [value, most, held] of [
+        ['', 0, ''],
+        ['abcdefg', 7, 'abcdefg'],
+        ['abcdefg', 6, 'abc\u2026fg'],
+        ['abcdefg', 5, 'ab\u2026fg'],
+        ['abcdefg', 2, 'a\u2026'],
+        ['abcdefg', 1, '\u2026'],
+        ['abcdefg', 0, ''],
+        ['ab  cd  ef', 9, 'ab\u2026ef'],
+        ['\u540d\u524d\u540d\u524d', 7, '\u540d\u2026\u524d'],
+        ['abcdefe\u0301', 5, 'ab\u2026fe\u0301'],
+        ['\u001babcdefgh', 9, '\u2026efgh'],
+        ['abcdefgh\u001b', 9, 'abcd\u2026'],
+    ] as const) {
+        expect(shownWithin(value, most, { middle: true }), `${value} ${String(most)}`).toBe(held);
+    }
+});
+
+test('a cut is marked as the caller says', () => {
+    const mark = '...';
+    expect(shownWithin('abcdefg', 7, { mark })).toBe('abcdefg');
+    expect(shownWithin('abcdefg', 6, { mark })).toBe('abc...');
+    expect(shownWithin('abcdefg', 6, { mark, middle: true })).toBe('ab...g');
+    expect(shownWithin('abcdefg', 3, { mark })).toBe('...');
+    expect(shownWithin('abcdefg', 2, { mark })).toBe('..');
+    expect(shownWithin('abcdefg', 0, { mark })).toBe('');
+    expect(shownWithin('ab', 2, { mark })).toBe('ab');
+    expect(shownWithin('abcdefghij', 9, { mark: '\u001b' })).toBe(String.raw`abc\u{1b}`);
+    expect(shownWithin('abcdefg', 3, { mark: '' })).toBe('abc');
+});
+
+test('a word wider than a line is left whole where that is asked', () => {
+    for (const [text, width, lines] of [
+        ['', 8, ['']],
+        ['one two three', 8, ['one two', 'three']],
+        ['see a/long/path now', 6, ['see', 'a/long/path', 'now']],
+        ['a/long/path  now', 6, ['a/long/path', 'now']],
+        ['  a/long/path now', 6, ['  a/long/path', 'now']],
+        ['a b/long/path\nc', 6, ['a', 'b/long/path', 'c']],
+        ['abcdef gh', 6, ['abcdef', 'gh']],
+        ['\u001bb c', 4, [String.raw`\u{1b}b`, 'c']],
+        ['\u540d\u524d a', 0, ['\u540d\u524d', 'a']],
+    ] as const) {
+        expect(wrapped(text, width, { whole: true }), `${text} ${String(width)}`).toEqual(lines);
+    }
 });

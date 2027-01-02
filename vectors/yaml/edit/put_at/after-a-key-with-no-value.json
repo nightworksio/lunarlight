@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/after-a-key-with-no-value",
+  "input": {
+    "text": "a:\nb: 2\n",
+    "path": [
+      "x"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "ok": "a:\nx: 9\nb: 2\n"
+  }
+}

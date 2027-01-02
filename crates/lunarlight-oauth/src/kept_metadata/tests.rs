@@ -2,7 +2,8 @@ use std::pin::pin;
 use std::task::Poll;
 
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, poll_once, sendable};
+use lunarlight_port::poll_once;
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered, sendable};
 
 use super::*;
 
@@ -39,7 +40,7 @@ fn answering(answers: impl IntoIterator<Item = Response>) -> ScriptedHttp {
 fn asked(
     kept: &ProviderMetadata,
     http: &ScriptedHttp,
-    clock: &FakeClock,
+    clock: &StoppedClock,
 ) -> Result<String, Reason> {
     answered(sendable(kept.metadata(http, clock)))
         .unwrap()
@@ -79,7 +80,7 @@ fn it_is_fetched_from_where_the_issuer_publishes_it() {
 
 #[test]
 fn it_is_kept_as_long_as_its_answer_says() {
-    let (kept, clock) = (kept(), FakeClock::default());
+    let (kept, clock) = (kept(), StoppedClock::default());
     let http = answering([naming("one"), naming("two")]);
     assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
     clock.advance(seconds(599));
@@ -101,7 +102,7 @@ fn what_an_answer_says_is_held_within_a_least_and_a_most() {
         // The most holds where the least is longer.
         (kept().most(seconds(60)), 0, 60),
     ] {
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let http = answering([lasting(said, "one"), lasting(said, "two")]);
         assert_eq!(asked(&kept, &http, &clock), Ok(endpoint("one")));
         clock.advance(seconds(lasts - 1));
@@ -115,7 +116,7 @@ fn what_an_answer_says_is_held_within_a_least_and_a_most() {
 
 #[test]
 fn the_kept_one_is_used_while_none_can_be_fetched_until_its_last() {
-    let (kept, clock) = (kept().last(seconds(1000)), FakeClock::default());
+    let (kept, clock) = (kept().last(seconds(1000)), StoppedClock::default());
     asked(&kept, &answering([naming("one")]), &clock).unwrap();
     clock.advance(seconds(600));
     let down = ScriptedHttp::default().failing(Method::Get, URL, UnansweredKind::TimedOut);
@@ -139,7 +140,7 @@ fn the_kept_one_is_used_while_none_can_be_fetched_until_its_last() {
 
 #[test]
 fn an_issuer_down_from_the_start_has_its_failure_answered_until_it_may_be_asked() {
-    let (kept, clock) = (kept(), FakeClock::default());
+    let (kept, clock) = (kept(), StoppedClock::default());
     let down = ScriptedHttp::default().failing(Method::Get, URL, UnansweredKind::TimedOut);
     assert_eq!(asked(&kept, &down, &clock), Err(Reason::Unanswered));
     clock.advance(seconds(29));
@@ -155,7 +156,7 @@ fn an_issuer_down_from_the_start_has_its_failure_answered_until_it_may_be_asked(
 
 #[test]
 fn an_answer_is_read_for_the_issuer_it_was_asked_for() {
-    let (kept, clock) = (kept(), FakeClock::default());
+    let (kept, clock) = (kept(), StoppedClock::default());
     let other = r#"{"issuer":"https://other.example","token_endpoint":"https://other.example/t"}"#;
     let http = answering([Response::new(200, Headers::new(), other)]);
     assert_eq!(asked(&kept, &http, &clock), Err(Reason::Issuer));
@@ -164,7 +165,7 @@ fn an_answer_is_read_for_the_issuer_it_was_asked_for() {
 
 #[test]
 fn who_comes_while_the_issuer_is_asked_waits_and_asks_nothing() {
-    let (kept, clock) = (kept(), FakeClock::default());
+    let (kept, clock) = (kept(), StoppedClock::default());
     let slow = ScriptedHttp::default().silent(Method::Get, URL);
     let http = answering([naming("one")]);
     let mut first = Box::pin(kept.metadata(&slow, &clock));
@@ -198,7 +199,7 @@ fn who_comes_while_the_issuer_is_asked_waits_and_asks_nothing() {
 
 #[test]
 fn the_kept_one_is_given_while_the_issuer_is_asked_again() {
-    let (kept, clock) = (kept(), FakeClock::default());
+    let (kept, clock) = (kept(), StoppedClock::default());
     asked(&kept, &answering([naming("one")]), &clock).unwrap();
     clock.advance(seconds(600));
     let slow = ScriptedHttp::default().silent(Method::Get, URL);

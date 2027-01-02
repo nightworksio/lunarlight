@@ -3,8 +3,9 @@
 // the Rust crate's `event` module reads them; and what an owner's references, packages, repositories
 // and app installations came to, on the forges that say so.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-shared';
 import {
+    Account,
     Commit,
     type Forge,
     ForgeError,
@@ -49,13 +50,13 @@ import { WORKFLOW_RUN, WorkflowRun } from './run.ts';
  * The most bytes of a delivery's body read, where the caller sets no other: GitHub delivers no
  * payload larger than 25 MB, and the other forges send less.
  */
-export const MOST_EVENT_BYTES: number = 25 << 20;
+export const EVENT_BYTES: number = 25 << 20;
 
 /**
  * The most commits of a push read, where the caller sets no other: the most a GitHub push event
  * lists, which is the most any forge lists.
  */
-export const MOST_PUSHED = 2_048;
+export const PUSHED = 2_048;
 
 /**
  * The most commits GitHub lists in a push, where the caller sets no other: "The array includes a
@@ -87,23 +88,23 @@ const FORGEJO_RUNS = ['workflow_run_', 'action_run_'];
 
 /**
  * Which of the events read here a delivery is: a push (`push`), a release's (`release`), a pull
- * request's (`pull_request`), a workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and
- * GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue telling whether it is
- * confidential), a branch or a tag made (`create`, which GitHub and Forgejo say beside the push), a
- * package's version published, changed or deleted (`package`: GitHub's `package` and
- * `registry_package`, Forgejo's `package`), a repository made, deleted or changed (`repository`), an
- * app's installation given repositories or losing them (`installation_repositories`, GitHub's), a
- * milestone (`milestone`, GitHub's and GitLab's), a deployment made or come to stand elsewhere
- * (`deployment`: GitHub's `deployment` and `deployment_status`, GitLab's `Deployment Hook`), a
- * security alert (`alert`: GitHub's `code_scanning_alert`, `dependabot_alert` and
- * `secret_scanning_alert`, GitLab's `Vulnerability Hook`), a check run or a commit status (`check`:
- * GitHub's `check_run`, GitHub's and Gitea's `status`), a check suite (`check_suite`, GitHub's), a
- * pull request reviewed (`review`: GitHub's `pull_request_review`, Forgejo's and Gitea's
- * `pull_request_approved`, `pull_request_rejected` and `pull_request_comment`), a comment
- * (`comment`: `issue_comment`, GitHub's `pull_request_review_comment` and `commit_comment`, and
- * GitLab's `Note Hook` and `Confidential Note Hook` alike, the event telling whether it is
- * confidential), the checks of a merge queue's group asked for (`merge_group`, GitHub's), or any
- * other, which is not read (`other`).
+ * request's (`pull_request`, whose GitLab action `approved` is read as the review it is), a
+ * workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and GitLab's `Issue Hook` and
+ * `Confidential Issue Hook` alike, the issue telling whether it is confidential), a branch or a tag
+ * made (`create`, which GitHub and Forgejo say beside the push), a package's version published,
+ * changed or deleted (`package`: GitHub's `package` and `registry_package`, Forgejo's `package`), a
+ * repository made, deleted or changed (`repository`), an app's installation given repositories or
+ * losing them (`installation_repositories`, GitHub's), a milestone (`milestone`, GitHub's and
+ * GitLab's), a deployment made or come to stand elsewhere (`deployment`: GitHub's `deployment` and
+ * `deployment_status`, GitLab's `Deployment Hook`), a security alert (`alert`: GitHub's
+ * `code_scanning_alert`, `dependabot_alert` and `secret_scanning_alert`, GitLab's `Vulnerability
+ * Hook`), a check run or a commit status (`check`: GitHub's `check_run`, GitHub's and Gitea's
+ * `status`), a check suite (`check_suite`, GitHub's), a pull request reviewed (`review`: GitHub's
+ * `pull_request_review`, Forgejo's and Gitea's `pull_request_approved`, `pull_request_rejected` and
+ * `pull_request_comment`), a comment (`comment`: `issue_comment`, GitHub's
+ * `pull_request_review_comment` and `commit_comment`, and GitLab's `Note Hook` and `Confidential
+ * Note Hook` alike, the event telling whether it is confidential), the checks of a merge queue's
+ * group asked for (`merge_group`, GitHub's), or any other, which is not read (`other`).
  */
 export type EventKind =
     | 'push'
@@ -226,8 +227,8 @@ export class EventLimits {
      * of `githubPushed` commits, at least one, taken as cut short.
      */
     constructor(
-        bytes: number = MOST_EVENT_BYTES,
-        commits: number = MOST_PUSHED,
+        bytes: number = EVENT_BYTES,
+        commits: number = PUSHED,
         githubPushed: number = GITHUB_PUSHED,
     ) {
         this.#bytes = Math.max(bytes, 0);
@@ -613,6 +614,8 @@ export class PushedCommit {
             const said = members(held);
             return [text(said, 'name'), text(said, 'email'), maybeText(said, 'username')];
         };
+        const account = (login: string | undefined): Account | undefined =>
+            login === undefined ? undefined : Account.named(login);
         const author = who('author');
         const committer = who('committer');
         const paths = (name: string): string[] => {
@@ -630,7 +633,8 @@ export class PushedCommit {
                     committer === undefined
                         ? undefined
                         : new Person(committer[0], committer[1], undefined),
-                login: author?.[2],
+                authorAccount: account(author?.[2]),
+                committerAccount: account(committer?.[2]),
                 parents: [],
                 url,
             }),
@@ -642,8 +646,8 @@ export class PushedCommit {
 
     /**
      * The commit: its sha, message, author and web page, the time the forge gives it as its
-     * author's, the committer where the forge names one, and the login GitHub, Forgejo and Gitea
-     * matched its author to. A push names no parents.
+     * author's, the committer where the forge names one, and the logins GitHub, Forgejo and Gitea
+     * matched the two to. A push names no parents.
      */
     commit(): Commit {
         return this.#commit;

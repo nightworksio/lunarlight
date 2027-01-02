@@ -1,5 +1,7 @@
 // JSON as a message carries it, on one line, and a count as an id or a cursor writes one.
 
+import { isWhole } from '@nightworksio/lunarlight-shared';
+
 /**
  * `text`, which is JSON, without the space JSON allows between its values: every character of a
  * string kept, every space, tab and line end outside one left out.
@@ -43,7 +45,7 @@ export const MOST_COUNTED: number = Number.MAX_SAFE_INTEGER;
  * other number than the one it writes.
  */
 export function counted(text: string, most: number): number | undefined {
-    if (!/^(?:0|[1-9]\d*)$/.test(text)) {
+    if (!isWhole(text)) {
         return undefined;
     }
     const bound = String(most);

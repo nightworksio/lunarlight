@@ -1,6 +1,7 @@
 //! A playlist as it was read: its tags, its addresses, the lines it
 //! skipped, and its variables.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::ops::Range;
 
@@ -8,26 +9,32 @@ use crate::options::Limits;
 use crate::value::Value;
 use crate::variables::Variables;
 
-/// Which of the two kinds of playlist it is (RFC 8216 §4.1).
+/// Which of the two kinds of playlist it is (RFC 8216 §4.1), or that no
+/// line says which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PlaylistKind {
     /// A media playlist: segments, and the tags that describe them.
     Media,
     /// A multivariant playlist, which RFC 8216 calls a master playlist: the
-    /// variants and renditions a player chooses among. A playlist with
-    /// neither kind's tags is an empty one of these, as §4.1 of the second
-    /// edition says.
+    /// variants and renditions a player chooses among.
     Multivariant,
+    /// A playlist with no line that only one kind may have: its header and
+    /// the tags both kinds may have, such as `EXT-X-VERSION` and
+    /// `EXT-X-DEFINE`. It is an empty playlist of either kind, and naming
+    /// one would tell a caller what no line says, so a caller that needs a
+    /// kind decides. It may import variables, as a media playlist may.
+    Either,
 }
 
 impl PlaylistKind {
-    /// `media` or `multivariant`.
+    /// `media`, `multivariant` or `either`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Media => "media",
             Self::Multivariant => "multivariant",
+            Self::Either => "either",
         }
     }
 }
@@ -45,7 +52,7 @@ pub struct Playlist<'t> {
     pub(crate) text: &'t str,
     pub(crate) kind: PlaylistKind,
     pub(crate) version: Option<u64>,
-    pub(crate) tags: Vec<Tag>,
+    pub(crate) tags: Vec<Tag<'t>>,
     pub(crate) addresses: Vec<Address>,
     pub(crate) skipped: Vec<Skipped>,
     pub(crate) variables: Variables,
@@ -74,7 +81,7 @@ impl<'t> Playlist<'t> {
     /// Every tag read, `EXTM3U` first, in the order they are written. A tag
     /// that was skipped is not among them.
     #[must_use]
-    pub fn tags(&self) -> &[Tag] {
+    pub fn tags(&self) -> &[Tag<'t>] {
         &self.tags
     }
 
@@ -114,20 +121,21 @@ impl fmt::Debug for Playlist<'_> {
     }
 }
 
-/// One tag, as it was read.
+/// One tag, as it was read. Its value and its attributes' names are borrowed
+/// from the text, as the [`Playlist`] borrows it, and outlive it.
 ///
 /// Its `Debug` shows its name, its line and its attributes' names, and no
 /// value, since a value may be an address with a token in it.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Tag {
+pub struct Tag<'t> {
     pub(crate) line: usize,
     pub(crate) span: Range<usize>,
-    pub(crate) name: String,
-    pub(crate) value: Option<String>,
-    pub(crate) attributes: Vec<Attribute>,
+    pub(crate) name: &'static str,
+    pub(crate) value: Option<&'t str>,
+    pub(crate) attributes: Vec<Attribute<'t>>,
 }
 
-impl Tag {
+impl<'t> Tag<'t> {
     /// The line it is on, from 1.
     #[must_use]
     pub const fn line(&self) -> usize {
@@ -142,21 +150,21 @@ impl Tag {
 
     /// Its name, without the `#`: `EXT-X-KEY`.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn name(&self) -> &'static str {
+        self.name
     }
 
     /// Its value, all that follows the first `:`, as it is written:
     /// `6.006,` for an `EXTINF`. `None` for a tag with no `:`.
     #[must_use]
-    pub fn value(&self) -> Option<&str> {
-        self.value.as_deref()
+    pub const fn value(&self) -> Option<&'t str> {
+        self.value
     }
 
     /// Its attributes, in the order they are written, where its value is an
     /// attribute list; none otherwise.
     #[must_use]
-    pub fn attributes(&self) -> &[Attribute] {
+    pub fn attributes(&self) -> &[Attribute<'t>] {
         &self.attributes
     }
 
@@ -170,12 +178,12 @@ impl Tag {
     }
 }
 
-impl fmt::Debug for Tag {
+impl fmt::Debug for Tag<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names: Vec<&str> = self
             .attributes
             .iter()
-            .map(|attribute| attribute.name.as_str())
+            .map(|attribute| attribute.name)
             .collect();
         f.debug_struct("Tag")
             .field("line", &self.line)
@@ -188,16 +196,16 @@ impl fmt::Debug for Tag {
 /// One attribute of a tag: its name, and its value with its variables
 /// replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Attribute {
-    pub(crate) name: String,
+pub struct Attribute<'t> {
+    pub(crate) name: &'t str,
     pub(crate) value: Value,
 }
 
-impl Attribute {
+impl<'t> Attribute<'t> {
     /// Its name.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn name(&self) -> &'t str {
+        self.name
     }
 
     /// Its value.
@@ -242,8 +250,14 @@ pub struct Address {
     pub(crate) line: usize,
     pub(crate) span: Range<usize>,
     pub(crate) role: Role,
-    pub(crate) tag: Option<String>,
-    pub(crate) attribute: Option<String>,
+    /// The names of its tag and its attribute: of one [`read`](crate::read)
+    /// finds, the names this crate knows them by, which a playlist of many
+    /// addresses holds no copies of.
+    pub(crate) tag: Option<Cow<'static, str>>,
+    pub(crate) attribute: Option<Cow<'static, str>>,
+    /// Whether it is an attribute's value with no quotes of its own, which a
+    /// new one is written in the place of with them.
+    pub(crate) unquoted: bool,
     pub(crate) reference: String,
     pub(crate) resolved: Option<String>,
 }
@@ -256,8 +270,9 @@ impl Address {
     }
 
     /// Where it is written in the text, in bytes: a line's address without
-    /// the spaces around it, an attribute's within its quotes. This is what
-    /// [`Playlist::rewrite`] replaces.
+    /// the spaces around it, an attribute's within its quotes, or, of one
+    /// [`read_every`](crate::read_every) finds with no quotes around it, all
+    /// that is written. This is what [`Playlist::rewrite`] replaces.
     #[must_use]
     pub fn span(&self) -> Range<usize> {
         self.span.clone()
@@ -269,7 +284,7 @@ impl Address {
         self.role
     }
 
-    /// The tag it is an attribute of, without the `#`.
+    /// The tag it is an attribute of, or the whole value of, without the `#`.
     #[must_use]
     pub fn tag(&self) -> Option<&str> {
         self.tag.as_deref()
@@ -332,11 +347,17 @@ pub enum Skip {
     /// The line is the address of an `EXT-X-STREAM-INF` that was skipped,
     /// which a client ignores with it.
     SkippedVariant,
+    /// The line opens with spaces and then `#`. RFC 8216 allows no space
+    /// before a tag, and an address opens with no `#`, so it is neither. A
+    /// player that trims its lines reads it as a tag or a comment, and may
+    /// fetch an address in it that is not among [`Playlist::addresses`].
+    Indented,
 }
 
 impl Skip {
     /// The reason's name, in `snake_case`: `blank`, `comment`, `tag_case`,
-    /// `unknown_tag`, `required_attribute` or `skipped_variant`.
+    /// `unknown_tag`, `required_attribute`, `skipped_variant` or
+    /// `indented`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -346,6 +367,7 @@ impl Skip {
             Self::UnknownTag => "unknown_tag",
             Self::RequiredAttribute => "required_attribute",
             Self::SkippedVariant => "skipped_variant",
+            Self::Indented => "indented",
         }
     }
 }

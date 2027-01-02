@@ -1,0 +1,27 @@
+{
+  "component": "ical",
+  "case": "write/refused/an-exdate-of-a-day-on-an-event-of-times",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-24T09:00:00Z"
+        },
+        "rules": [
+          "FREQ=DAILY;COUNT=3"
+        ],
+        "exdates": [
+          {
+            "date": "2026-12-25"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}

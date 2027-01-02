@@ -22,7 +22,7 @@ import sys
 # The keys of a vector, all required, and no other.
 ENVELOPE = {"component", "case", "input", "expect"}
 # The components whose texts have a seam, `<>`, that is taken out first.
-SEAMED = {"oauth", "redact", "webhook"}
+SEAMED = {"oauth", "openid", "redact", "webhook"}
 # The outcomes of a case.
 OUTCOMES = {"pass", "fail"}
 
@@ -177,7 +177,8 @@ def wait(given) -> dict:
     waited = min(first << min(failures, cap.bit_length() + 1), cap)
     if jitter and draw is not None:
         half = waited // 2
-        waited = half + half * whole(draw) // DRAWS
+        # A wait of some time is at least a millisecond, however it is moved.
+        waited = max(half + half * whole(draw) // DRAWS, min(waited, 1))
     return {"wait_ms": waited}
 
 
@@ -265,12 +266,15 @@ class Stepping:
 
     def opened(self, now: int, pause_ms: int, trial_settled: bool) -> None:
         breaker = self.breaker
-        until = min(now + pause_ms, MOST_INSTANT)
         if trial_settled or breaker["open_until_ms"] is None:
             breaker["trial_until_ms"] = None
-        was = breaker["open_until_ms"]
-        breaker["open_until_ms"] = until if was is None else max(was, until)
+        self.extended(now, pause_ms)
         breaker["trips"] = min(breaker["trips"] + 1, MOST_COUNT)
+
+    def extended(self, now: int, pause_ms: int) -> None:
+        until = min(now + pause_ms, MOST_INSTANT)
+        was = self.breaker["open_until_ms"]
+        self.breaker["open_until_ms"] = until if was is None else max(was, until)
 
     def admit(self, now: int) -> tuple:
         """The kind of the admission at `now`, and until when it holds. An
@@ -299,17 +303,36 @@ class Stepping:
         if outcome == "answered":
             self.breaker = kept_breaker({"failures": 0, "trips": 0})
         elif outcome == "untold":
-            if is_trial:
-                self.breaker["trial_until_ms"] = None
+            self.untold(is_trial)
         elif outcome == "throttled":
-            named = step.get("after_ms")
-            limit = max(self.pause["first_ms"], self.pause["longest_ms"])
-            pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
-            self.opened(now, pause_ms, is_trial)
+            self.throttled(now, step, draw, is_trial)
         elif outcome == "failed":
             self.failed(now, step, draw, is_trial)
         else:
             raise Unrunnable(f"{outcome!r} is no outcome")
+
+    def untold(self, is_trial: bool) -> None:
+        """What says nothing of the target ends a trial, and no more."""
+        if is_trial:
+            self.breaker["trial_until_ms"] = None
+
+    def throttled(self, now: int, step: dict, draw, is_trial: bool) -> None:
+        """A target that asks for a pause opens the breaker for as long as
+        it names, up to the longest one, or for the breaker's own."""
+        named = step.get("after_ms")
+        if named is not None and whole(named) == 0:
+            # It names no time to wait, so it says nothing of when.
+            self.untold(is_trial)
+            return
+        limit = max(self.pause["first_ms"], self.pause["longest_ms"])
+        if self.breaker["open_until_ms"] is not None and not is_trial:
+            # A late one counts no opening, and extends the pause it
+            # is in where it names a later end.
+            if named is not None:
+                self.extended(now, min(whole(named), limit))
+            return
+        pause_ms = self.paused(self.breaker["trips"], draw) if named is None else min(whole(named), limit)
+        self.opened(now, pause_ms, is_trial)
 
     def failed(self, now: int, step: dict, draw, is_trial: bool) -> None:
         """A failure counts towards opening, but not while the breaker is
@@ -397,6 +420,15 @@ def peeked(every: int, burst: int, full_at: int, now: int, cost: int) -> tuple[d
     }, full_at
 
 
+def turned(every: int, burst: int, full_at: int, now: int) -> tuple[int, int]:
+    """How long the next turn from `now` waits, and the instant the bucket is
+    full at after it: a cost of one that is always taken."""
+    if every == 0:
+        return 0, full_at
+    following = min(max(full_at, now) + every, MOST_INSTANT)
+    return max(following - now - every * (burst or 1), 0), following
+
+
 def filling(given) -> tuple[int, int, int]:
     """The rate a bucket is paced by, as its interval and its burst, and the
     instant it is full at before its first step: 1970 where none is kept."""
@@ -410,10 +442,11 @@ def filling(given) -> tuple[int, int, int]:
 
 
 def taken_at(number: int, step: dict) -> int:
-    """The instant step `number`, a take or a peek, is at. An instant before
-    1970 is 1970 to the bucket."""
-    if step["event"] not in ("take", "peek") or set(step) != {"at_ms", "event", "cost"}:
-        raise Unrunnable(f"step {number} is not a take, a peek or a giving back")
+    """The instant step `number`, a take, a peek or a turn, is at. An instant
+    before 1970 is 1970 to the bucket."""
+    keys = {"take": {"cost"}, "peek": {"cost"}, "turn": set()}.get(step["event"])
+    if keys is None or set(step) != {"at_ms", "event", *keys}:
+        raise Unrunnable(f"step {number} is not a take, a peek, a turn or a giving back")
     at = step["at_ms"]
     if isinstance(at, bool) or not isinstance(at, int):
         raise Unrunnable(f"step {number}'s at_ms is no whole number")
@@ -421,12 +454,17 @@ def taken_at(number: int, step: dict) -> int:
 
 
 def filled(given) -> dict:
-    """A bucket taken from, peeked at and given back to, step by step."""
+    """A bucket taken from, peeked at, given back to and asked for turns,
+    step by step."""
     every, burst, full_at = filling(given)
     answers = []
     for number, step in enumerate(given["steps"]):
         if not isinstance(step, dict) or "event" not in step:
             raise Unrunnable(f"step {number} is not a step")
+        if step["event"] == "turn":
+            wait_ms, full_at = turned(every, burst, full_at, taken_at(number, step))
+            answers.append({"turn": {"wait_ms": wait_ms}, "bucket": {"full_at_ms": full_at}})
+            continue
         cost = whole(step.get("cost"))
         if step["event"] == "give_back":
             if set(step) != {"event", "cost"}:

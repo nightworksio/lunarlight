@@ -15,6 +15,7 @@ pub struct Item {
 }
 
 /// An item to write.
+#[non_exhaustive]
 pub struct Write {
     /// Its value.
     pub value: Vec<u8>,

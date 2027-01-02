@@ -55,11 +55,18 @@ final class ConfigVectorsTest extends VectorsTestCase
         try {
             $answer = self::answered($format, $how, $input);
         } catch (ConfigError $refused) {
-            $answer = ['error' => $refused->kind, 'at' => $refused->at, 'line' => $refused->fileLine];
-            $answer = $where ? [...$answer, 'column' => $refused->column, 'path' => $refused->path()] : $answer;
-            $answer = $refused->fix === null ? $answer : [...$answer, 'fix' => $refused->fix];
+            if (!$where) {
+                return self::refusedAt($refused->reason, $refused->at, $refused->fileLine);
+            }
+            $answer = [
+                'error' => $refused->reason,
+                'at' => $refused->at,
+                'line' => $refused->fileLine,
+                'column' => $refused->column,
+                'path' => $refused->path(),
+            ];
 
-            return ['ok' => $answer];
+            return ['ok' => $refused->fix === null ? $answer : [...$answer, 'fix' => $refused->fix]];
         }
         self::assertFalse($where, 'a case of where/ asks for a refusal');
 
@@ -101,6 +108,7 @@ final class ConfigVectorsTest extends VectorsTestCase
             'put' => $file->put($key, $input->text('value')),
             'insert' => $file->insert($key, $input->text('value')),
             'remove' => $file->remove($key),
+            'remove_last' => $file->removeLast($key),
             'rename' => $file->rename($key, $input->text('to')),
             default => throw new RuntimeException("{$how} is no kind of .env case"),
         };
@@ -111,11 +119,16 @@ final class ConfigVectorsTest extends VectorsTestCase
     /**
      * @param array{string, DotenvValue} $setting
      *
-     * @return array{key: string, value: string, refers: bool}
+     * @return array{key: string, value: string, refers: bool, inherits: bool}
      */
     private static function setting(array $setting): array
     {
-        return ['key' => $setting[0], 'value' => $setting[1]->text(), 'refers' => $setting[1]->refers];
+        return [
+            'key' => $setting[0],
+            'value' => $setting[1]->text(),
+            'refers' => $setting[1]->refers,
+            'inherits' => $setting[1]->inherits,
+        ];
     }
 
     private static function ini(string $how, Input $input): mixed

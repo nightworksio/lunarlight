@@ -41,23 +41,39 @@ process.exitCode = report.exitCode(FAILURES);
 - `Report.run` runs the checks one after another, so a check that changes what
   the next one sees behaves the same on every run. A doctor that wants them at
   once runs them itself and adds each finding with `push`.
+- `Report.runWithin` gives each check a time to answer within, by a `Timer`
+  such as the one of `@nightworksio/lunarlight-clock`; a check that has not
+  answered by then fails, saying so, and the next one runs.
 - `text()` is for a person, `json()` follows the report format of
   `schemas/doctor-report.schema.json`, and `github()` writes an annotation for
-  each check that did not simply hold. Nothing here prints: where the output
-  goes is the application's choice.
+  each check that did not simply hold, as `annotation` of
+  `@nightworksio/lunarlight-ci` writes one. Nothing here prints: where the
+  output goes is the application's choice.
+- `text(say)` and `markdown(within, say)` put the words around the findings,
+  such as the name of each part and the count, into a reader's language.
+  `say` is handed the id and the arguments of each, and one it answers
+  nothing for stays in English.
+- Each sentence of a `Finding`, and a check's title, is a text or a `Message`
+  of `@nightworksio/lunarlight-said`. `say` puts a message in the reader's
+  language too, `translated(say)` does so for every rendering, and `json()`
+  writes its id and its public arguments as `said`. A text stays as it was
+  written.
 - `markdown()` is the summary of a CI step, such as the file
   `$GITHUB_STEP_SUMMARY` names: failures first, and never more bytes than a
   step takes (`STEP_SUMMARY`, 1 MiB, or the limit it is given), with a last
-  line that says how many checks it left out. Every text in it is inert: what
-  Markdown or HTML reads as syntax is written as a character reference, so a
-  value adds no markup, HTML, link or mention.
+  line that says how many checks it left out, as `summary` of
+  `@nightworksio/lunarlight-ci` keeps one. Every text in it is quoted as that
+  package's `inline` quotes it: what Markdown or HTML reads as syntax is
+  written as a character reference, so a value adds no markup, HTML, link or
+  mention.
 - `sarif()` is a SARIF 2.1.0 log for code scanning, and `codeQuality()` is
   GitLab's Code Quality report. Each finding has the same fingerprint in
   both, made of the doctor's name, the check's id, its file and what it
   found, which stays while lines are added above it. A finding that points
   at no file is placed at the file `unplacedAt` names, since GitHub's code
-  scanning and GitLab take none without one. A log kept for an editor names
-  the directory its files are in with `rootedAt`.
+  scanning and GitLab take none without one; `codeQualityUnplaced()` names
+  each check the Code Quality report then has no issue for. A log kept for
+  an editor names the directory its files are in with `rootedAt`.
 - `annotated()` is the report as the annotations of a check run: each
   check that did not simply hold, on its line or on line 1 of its file, in
   the shape `updateCheckRun` of `@nightworksio/lunarlight-forge-ci` takes.
@@ -70,6 +86,9 @@ process.exitCode = report.exitCode(FAILURES);
   `extension` and `sarif()` as the run's `properties.extension`, as the
   application wrote it with the space between its tokens taken out. It is
   read with each key once, and refused otherwise.
+  Nothing in it is redacted, so `setExtensionChecked()` keeps it only once a
+  gate, such as the `Gate` of `@nightworksio/lunarlight-redact`, finds none
+  of the application's secrets in it.
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the
@@ -78,12 +97,11 @@ the ones that show as nothing are written as their escapes. In an annotation,
 line breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
 
 The rule is the one of `@nightworksio/lunarlight-shown`, whose `shown` and
-`shownLines` are handed out here as well, for a tool that prints text it did
-not write itself, such as the names of directories in a repository it
-scanned. An annotation drops the format characters of that package's list
+`shownLines` a tool that prints text it did not write itself, such as the
+names of directories in a repository it scanned, imports from there. An annotation drops the format characters of that package's list
 instead, as a CI's log does.
 
-It depends on `@nightworksio/lunarlight-secret` and
-`@nightworksio/lunarlight-shown`. A doctor that reports a `Problem` of
+It depends on `@nightworksio/lunarlight-secret`,
+`@nightworksio/lunarlight-shown` and `@nightworksio/lunarlight-ci`. A doctor that reports a `Problem` of
 `@nightworksio/lunarlight-problem` makes the finding from its `what`, `means`
 and `todo`.

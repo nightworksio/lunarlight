@@ -1,20 +1,19 @@
 //! A request that cannot be written, or a forge's answer that cannot be
 //! read, explained.
 
-use lunarlight_http::Credential;
+use lunarlight_http::{Credential, ServiceAnswer};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{AnnotateError, Error, Kind, WriteError};
-
-/// What it means that the caller's own input was refused: nothing was
-/// asked of the forge.
-const UNASKED: &str = "Nothing was asked of the forge.";
-
-/// What it means that the forge was asked and its answer refused.
-const REFUSED: &str = "Nothing the forge answered was used.";
+#[cfg(feature = "ci")]
+use crate::AnnotateError;
+#[cfg(feature = "contents")]
+use crate::WriteError;
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        let unasked = ServiceAnswer::explained_unasked();
+        let refused = ServiceAnswer::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::BadUrl
             | Kind::BadRepository
@@ -22,82 +21,75 @@ impl Explain for Error {
             | Kind::BadPath
             | Kind::Empty
             | Kind::TooMany => (
-                "The forge, the repository or what was asked of it is not written as the forge reads it.",
-                UNASKED,
-                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
+                messages::explained_written_what(),
+                unasked,
+                messages::explained_written_todo(),
             ),
             // A token is refused as every component refuses a credential.
-            Kind::BadToken => Credential::EXPLAINED,
+            Kind::BadToken => Credential::explained(),
             Kind::Conflict => (
-                "The branch holds other than the write expected.",
-                "Nothing was written.",
-                "Read what the branch holds now, then write again against it.",
+                messages::explained_conflict_what(),
+                messages::explained_unwritten(),
+                messages::explained_conflict_todo(),
             ),
             Kind::NotAFile => (
-                "What is at the path is not a file: a directory, a link or a submodule.",
-                REFUSED,
-                "Name the path of a file.",
+                messages::explained_file_what(),
+                refused,
+                messages::explained_file_todo(),
             ),
             Kind::Missing => (
-                "What the write or the listing names is not there: the repository, the branch, the commit, the run, the job, the variable or the pull request, or the project a listing's later page reads.",
-                "Nothing was written, and a listing cut short is not answered as if it were whole.",
-                "Make the branch, or name what is there, and read a listing again from its first page.",
+                messages::explained_missing_what(),
+                messages::explained_missing_means(),
+                messages::explained_missing_todo(),
             ),
             Kind::Declined => (
-                "The forge declined to do what was asked.",
-                "Nothing was done.",
-                "Read what the forge said of it, put that right, then ask again.",
+                messages::explained_declined_what(),
+                messages::explained_declined_means(),
+                messages::explained_declined_todo(),
             ),
             Kind::Unsupported => (
-                "The forge's API cannot do what was asked.",
-                UNASKED,
-                "Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on GitLab.",
+                messages::explained_unsupported_what(),
+                unasked,
+                messages::explained_unsupported_todo(),
             ),
             Kind::Unauthorized | Kind::Forbidden => (
-                "The forge refuses the token, or what it may do.",
-                REFUSED,
-                "Give a token that may read or write the repository, with the scopes the forge asks for.",
+                messages::explained_token_what(),
+                refused,
+                messages::explained_token_todo(),
             ),
             Kind::RateLimited => (
-                "The forge's rate limit was reached.",
-                REFUSED,
-                "Wait until it resets, then ask again; with a token the limit is higher.",
+                messages::explained_limited_what(),
+                refused,
+                messages::explained_limited_todo(),
             ),
             Kind::Elsewhere => (
-                "The forge led to a page outside the API it was asked of.",
-                REFUSED,
-                "Name the API at the address the forge writes its own links with.",
+                messages::explained_elsewhere_what(),
+                refused,
+                messages::explained_elsewhere_todo(),
             ),
             Kind::NotAnEvent => (
-                "The delivery's headers name no event of a forge this reads.",
-                "Nothing of the delivery was read.",
-                "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
+                messages::explained_event_what(),
+                messages::explained_event_means(),
+                messages::explained_event_todo(),
             ),
             Kind::NoToken => (
-                "The forge answered with no token a header can carry.",
-                REFUSED,
-                "Ask for the token again later, and report the forge if it answers the same.",
+                messages::explained_no_token_what(),
+                refused,
+                messages::explained_no_token_todo(),
             ),
             Kind::Unsigned => (
-                "The app's JWT could not be signed.",
-                UNASKED,
-                "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.",
+                messages::explained_unsigned_what(),
+                unasked,
+                messages::explained_unsigned_todo(),
             ),
-            Kind::Unanswered(_) => (
-                "The forge did not answer.",
-                "The request may or may not have reached it.",
-                "Check that the forge can be reached from here, then try again.",
-            ),
-            _ => (
-                "The forge's answer cannot be read.",
-                REFUSED,
-                "Try again later, and report the forge if it answers the same.",
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
+#[cfg(feature = "contents")]
 impl<E> Explain for WriteError<E> {
     /// A refusal explains itself as the [`Error`] it holds. What the
     /// caller's function failed with is the caller's to explain: the
@@ -105,29 +97,36 @@ impl<E> Explain for WriteError<E> {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::Refused { error, .. } => error.explain(code),
-            Self::Wanted { path, .. } => Problem::new(
+            Self::Wanted { path, .. } => Problem::saying(
                 code,
-                "What a file should hold could not be told.",
-                "Nothing was written.",
-                "Read why the function that says what each file holds failed, put that right, then write again.",
+                &messages::explained_wanted_what(),
+                &messages::explained_unwritten(),
+                &messages::explained_wanted_todo(),
             )
-            .with_detail(&format!("the file at `{path}`")),
+            .detailed(&messages::wanted_file(path)),
         }
     }
 }
 
+#[cfg(feature = "ci")]
 impl Explain for AnnotateError {
     /// A change of a check run explains itself as the [`Error`] it holds,
     /// with how many annotations were sent before it as its detail says.
     fn explain(&self, code: Code) -> Problem {
-        self.error().explain(code).with_detail(&self.to_string())
+        self.error().explain(code).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lunarlight_http::{HttpError, UnansweredKind};
+    #[cfg(feature = "ci")]
+    use lunarlight_http::HttpError;
+    use lunarlight_http::UnansweredKind;
+    #[cfg(feature = "ci")]
+    use lunarlight_said::Said;
+    use lunarlight_said::Says;
+    #[cfg(feature = "ci")]
     use lunarlight_secret::SecretText;
 
     lunarlight_problem::codes! {
@@ -135,6 +134,7 @@ mod tests {
         FORGE = "ACME-8" { status: 502, title: "Forge", docs: "Look at the forge." }
     }
 
+    #[cfg(feature = "contents")]
     #[test]
     fn a_set_of_files_not_written_explains_its_refusal_or_names_the_file() {
         let refused: WriteError<String> = WriteError::Refused {
@@ -151,8 +151,11 @@ mod tests {
         assert_eq!(problem.code(), FORGE);
         assert_eq!(problem.what(), "What a file should hold could not be told.");
         assert_eq!(problem.detail(), Some("the file at `a/b`"));
+        let said = problem.detail_said().map(Said::id);
+        assert_eq!(said, Some("forge.wanted.file"));
     }
 
+    #[cfg(feature = "ci")]
     #[test]
     fn a_check_run_not_changed_explains_its_refusal_and_counts_what_was_sent() {
         let http = HttpError::new(
@@ -163,8 +166,9 @@ mod tests {
         let failed = AnnotateError::from(http);
         let problem = failed.explain(FORGE);
         assert_eq!(problem.code(), FORGE);
-        assert!(problem.what().starts_with("The forge did not answer"));
+        assert!(problem.what().starts_with("The service did not answer"));
         assert_eq!(problem.detail(), Some(failed.to_string().as_str()));
+        assert_eq!(problem.detail_said(), Some(&failed.said()));
         assert!(
             failed
                 .to_string()
@@ -194,15 +198,17 @@ mod tests {
             (Kind::NoToken, "The forge answered with no token"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
-                "The forge did not answer",
+                "The service did not answer",
             ),
-            (Kind::Malformed, "The forge's answer cannot be read"),
+            (Kind::Malformed, "The service's answer cannot be read"),
         ] {
             let error = Error::answered(kind, 500, None);
             let problem = error.explain(FORGE);
             assert_eq!(problem.code(), FORGE);
             assert!(problem.what().starts_with(what), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(problem.detail_said(), Some(&Says::said(&error)));
+            assert!(problem.said().is_some(), "{kind:?}");
         }
     }
 }

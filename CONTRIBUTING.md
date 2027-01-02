@@ -24,10 +24,12 @@ we do not help with. It is a request, and no term of a contribution.
   rustfmt, clippy, `llvm-tools-preview` and the `wasm32-unknown-unknown` and
   `wasm32-wasip2` targets, and rustup installs it on the first `cargo`
   command. The oldest supported toolchain, `rust-version` in `Cargo.toml`, is
-  installed with `rustup toolchain install 1.98 --profile minimal`.
+  installed with `rustup toolchain install 1.98 --profile minimal`. A commit
+  that raises it is `build(msrv)!:` while the version is 0.x, and `feat(msrv):`
+  after, so that it goes out in a minor release and never in a patch.
 - **[just](https://just.systems)** runs the gates.
 - **cargo-nextest** runs the suite and **cargo-llvm-cov** measures it.
-  **cargo-deny**, **cargo-audit**, **typos**, **lychee**,
+  **cargo-deny**, **cargo-audit**, **osv-scanner**, **typos**, **lychee**,
   **markdownlint-cli2**, **gitleaks**, **actionlint**, **zizmor** and
   **shellcheck** run the checks beside it, and **cargo-mutants** the
   mutants. A recipe whose tool is missing fails; none is skipped.
@@ -84,7 +86,7 @@ backend. Their tests are ignored unless they are asked for:
 | Recipe | What it holds | What it needs |
 |--------|---------------|---------------|
 | `just postgres` | the Postgres adapter against a real server | a server the tests may do anything to: `docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine` |
-| `just workerd` | the adapters for Cloudflare Workers inside workerd | node, and the `wasm-bindgen` of the version in `Cargo.lock`, which `just workerd --install` builds |
+| `just workerd` | the adapters for Cloudflare Workers inside workerd | node, Deno, Bun, `openssl`, and the `wasm-bindgen` of the version in `Cargo.lock`, which `just workerd --install` builds |
 
 [`.cargo/mutants-wasm.toml`](.cargo/mutants-wasm.toml) lists the crates that
 are glue to a host, workerd among them, and what each is tested in; a new one
@@ -101,8 +103,9 @@ Two of the gates count in a way worth knowing before you meet them:
   `coverage.txt`.
 - **A mutant no test notices fails, and so does one whose tests time out.**
   Kill a survivor with a test. A mutant that cannot be noticed (it loops
-  for ever, or it is the same program) is skipped in
-  [`.cargo/mutants.toml`](.cargo/mutants.toml), with the reason beside it.
+  for ever, or it is the same program) is written out of the code: a loop
+  gets a bound its tests reach, disjoint bits are joined with `+`. No
+  mutant is skipped, in Rust or in TypeScript.
 
 Beside CI's gate:
 
@@ -135,7 +138,7 @@ to notice:
 | No runtime in a core crate | `lunarlight-arch`, and the wasm32 builds |
 | Nothing can print a secret | `lunarlight-arch`, over every derive in `src/` |
 | Same answer in every language | `just vectors`, the vector format and schema tests, and the `vectors-touched` step on a pull request and on a push to `main` |
-| No `unsafe`, no `unwrap`, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
+| No `unsafe`, no `unwrap`, `panic!` or `assert!` outside tests, no `#[allow]` | the workspace lints, and `lunarlight-arch` over every `src/` |
 
 More rules of the workspace's shape are held the same way, over every
 Cargo workspace the table lists as well as the root's:
@@ -144,18 +147,19 @@ Cargo workspace the table lists as well as the root's:
 |------|---------|
 | Every dependency is declared in its workspace's `[workspace.dependencies]`, and a crate names it with `workspace = true` | `lunarlight-arch`, over every manifest |
 | A core crate names an outside crate only where its layer's list in the table has it | `lunarlight-arch`, over `cargo metadata` |
-| Only a crate the table allows carries a `clippy.toml` of its own, and a core crate's is the workspace's file less the bans the table lifts for it | `lunarlight-arch`, over every `clippy.toml` |
+| Only a crate the table allows carries a `clippy.toml` of its own, and it is the workspace's file less the bans the table lifts for it, under the crate's own reason | `lunarlight-arch`, over every `clippy.toml`; `cargo run -p lunarlight-arch -- clippy --write` writes them |
 | A core crate's `js` feature builds for `wasm32-unknown-unknown` without a warning | `just wasm`, which asks `lunarlight-arch` which crates declare one |
 | A component's Rust runner answers every vector in its directory, one that was just added among them | `lunarlight-arch`, over each `tests/vectors.rs` and the `build.rs` beside it |
 | Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests, every `package.json` and `composer.json`, a `composer.json`'s requirement of the extension, and every engine-version constant of a TypeScript package |
 | A crate's README is its crate doc, unless its row says it is written by hand, and every Composer and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
-| The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root |
+| The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, has a part `<component>-<part>` on by default for each feature a component's crate makes optional, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root; `cargo run -p lunarlight-arch -- umbrella --write` writes the `lunarlight` crate's features, dependencies and re-exports |
 | A TypeScript package keeps its own code where the module was built without its component | `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
-before it builds, and a new component is named in
-[`crates/lunarlight`](crates/lunarlight) in the same commit.
+before it builds, and in the same commit
+`cargo run -p lunarlight-arch -- umbrella --write` names a new component,
+and a new feature of one, in [`crates/lunarlight`](crates/lunarlight).
 
 That table is the one place that says which layer a crate is in, whether it
 is a core crate or a runtime adapter, and which of the workspace's bans on
@@ -186,8 +190,9 @@ ambient I/O it lifts.
   [Developer Certificate of Origin](https://developercertificate.org/) for
   the change. `git commit -s` writes it, and `just signed-off` and CI
   refuse a commit without it.
-- **An engine change brings its vectors.** A change to an engine's `src/`
-  changes `vectors/<component>/` too, in the same push. A
+- **An engine change brings its vectors.** A change to an engine's `src/`,
+  or to its TypeScript package's, changes `vectors/<component>/` too, in
+  the same push. A
   change that cannot alter an answer says so with a
   `Vectors: unchanged (<component>[, <component>...]), <why>` line in a
   commit message, which waives the components it names and no other.

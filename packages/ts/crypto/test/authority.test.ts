@@ -1,4 +1,4 @@
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeEach, expect, test } from 'vitest';
 
@@ -6,19 +6,11 @@ import { BIT_STRING, NULL, OCTET_STRING, SEQUENCE, explicit, implicit, write } f
 import { digestBy } from '../src/hash.ts';
 import { type Algorithm, CryptoError, Jwk, type PublicKey, x509 } from '../src/index.ts';
 import { AUTHORITY, certificate, extension, fake, key, verify } from './certificates.ts';
-import { SEED, okp } from './keys.ts';
+import { SEED, okp, there } from './keys.ts';
 
 const { Authority, Certificate, Check, MOST_NAMES, MadeError, Named, SelfSigned, X509Error } = x509;
 
 const JWK = Jwk.readSecret(Secret.of(okp({ d: SEED })));
-
-/** What `half` is, which the fixture holds. */
-function there<T>(half: T | undefined): T {
-    if (half === undefined) {
-        throw new TypeError('the fixture is a private key');
-    }
-    return half;
-}
 
 const KEY = there(JWK.private());
 const PUBLIC = there(JWK.public());

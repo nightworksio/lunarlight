@@ -20,14 +20,9 @@
 //! through `use std::process;`. Imported inside braces, as
 //! `use std::process::{id}`, it is not seen.
 
-use std::path::PathBuf;
-
 use proc_macro2::{TokenStream, TokenTree};
 
-use crate::source::{
-    Attribute, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
-};
-use crate::twice;
+use crate::source::{Attribute, all, is_ident, is_punct, line, trees};
 use crate::workspace::{ReadError, Workspace};
 
 /// Every place a test of the workspace names something by its process's
@@ -39,16 +34,13 @@ use crate::workspace::{ReadError, Workspace};
 pub fn findings(workspace: &Workspace) -> Result<Vec<String>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
-        let shipped: Vec<PathBuf> = shipped(package)?
-            .into_iter()
-            .map(|(path, _)| path)
-            .collect();
-        for path in twice::files(package)? {
-            let test = !shipped.contains(&path);
-            for at in lines(&read(&path)?, test) {
+        for file in all(package)? {
+            let mut lines = Vec::new();
+            walk(&file.tokens, !file.shipped, &mut lines);
+            for at in lines {
                 found.push(format!(
                     "{}:{at}: a test names something by `process::id`, which a fresh runner hands out again, so it may find what an earlier run left; draw the name, as testkit's `Scratch` does",
-                    workspace.label(&path)
+                    workspace.label(&file.path)
                 ));
             }
         }
@@ -77,15 +69,8 @@ fn walk(tokens: &[TokenTree], in_test: bool, found: &mut Vec<usize>) {
     while let Some(tree) = tokens.get(at) {
         if let Some(attribute) = Attribute::at(tokens, at) {
             at = attribute.next;
-            if !is_cfg_test(&attribute.body) {
-                continue;
-            }
-            if attribute.inner {
-                walk(tokens.get(at..).unwrap_or_default(), true, found);
-                return;
-            }
-            if let Some(end) = item_end(tokens, at) {
-                walk(tokens.get(at..end).unwrap_or_default(), true, found);
+            if let Some((code, end)) = attribute.tested(tokens) {
+                walk(code, true, found);
                 at = end;
             }
             continue;

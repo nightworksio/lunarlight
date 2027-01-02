@@ -12,9 +12,33 @@ use serde::de::value::MapAccessDeserializer;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
+#[cfg(any(
+    test,
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "egress",
+    feature = "hls",
+    feature = "http",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "session"
+))]
 use crate::failure::{Failure, read};
 
 /// The request `json` holds, read as `T` from a JSON object alone.
+#[cfg(any(
+    test,
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "egress",
+    feature = "hls",
+    feature = "http",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "session"
+))]
 pub(crate) fn read_object<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
     read(json).map(|Object(held)| held)
 }

@@ -55,4 +55,4 @@ fi
 
 # Two browsers at a time, so that none waits long for a runner's few cores.
 LUNARLIGHT_PAGE="http://127.0.0.1:${BASH_REMATCH[1]}/" LUNARLIGHT_PAGE_FILES="$PWD/target/page" \
-  cargo test --locked -p lunarlight-shots --test page --test texts -- --ignored --test-threads=2
+  cargo test --locked --no-fail-fast -p lunarlight-shots --test page --test texts -- --ignored --test-threads=2

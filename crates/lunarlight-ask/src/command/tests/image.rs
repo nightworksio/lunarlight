@@ -77,6 +77,39 @@ fn more_tags_than_are_read_are_refused_and_never_cut() {
     }
 }
 
+/// More tags than any other listing holds may be asked for, and a page of
+/// fewer where a registry's own is too long to read.
+#[test]
+fn as_many_tags_are_read_as_are_asked_for_by_pages_of_the_size_asked_for() {
+    let tags = "https://ghcr.io/v2/acme/app/tags/list?n=50";
+    let http = answering(tags, r#"{"tags":["1.0"]}"#);
+    let question = |most, page| {
+        [
+            "oci",
+            "tags",
+            "ghcr.io/acme/app",
+            "--most",
+            most,
+            "--page",
+            page,
+        ]
+    };
+    assert_eq!(ran(&http, &question("1000000", "50")).code, ANSWERED);
+    http.finish().unwrap();
+    for (most, page, what) in [
+        ("1000001", "50", "`--most` is a number from 1 to 1000000."),
+        ("1", "1001", "`--page` is a number from 1 to 1000."),
+    ] {
+        let none = ScriptedHttp::default();
+        let problem = ran(&none, &question(most, page)).problem("ASK_USAGE");
+        assert_eq!(problem["detail"], what);
+    }
+    let none = ScriptedHttp::default();
+    let referrers = ["oci", "referrers", "ghcr.io/acme/app", "--most", "10001"];
+    let problem = ran(&none, &referrers).problem("ASK_USAGE");
+    assert_eq!(problem["detail"], "`--most` is a number from 1 to 10000.");
+}
+
 #[test]
 fn a_manifest_says_its_digest_and_what_it_lists() {
     let (image, index) = listed();
@@ -216,17 +249,23 @@ fn what_is_not_there_is_missing() {
 
 #[test]
 fn a_registry_that_does_not_answer_what_was_asked_is_told_by_its_status() {
-    for (status, code) in [
-        (401, "ASK_REFUSED"),
-        (403, "ASK_REFUSED"),
-        (429, "ASK_LIMITED"),
-        (500, "ASK_UNREACHED"),
-        (503, "ASK_UNREACHED"),
-        (418, "ASK_UNREADABLE"),
+    for (status, wait, code) in [
+        (401, None, "ASK_REFUSED"),
+        (403, None, "ASK_REFUSED"),
+        (429, None, "ASK_LIMITED"),
+        (429, Some("30"), "ASK_LIMITED"),
+        (500, None, "ASK_UNREACHED"),
+        (503, Some("5"), "ASK_UNREACHED"),
+        (418, None, "ASK_UNREADABLE"),
     ] {
-        let http = ScriptedHttp::default().answering(Method::Get, TAGS, response(status, &[], ""));
+        let headers: Vec<(&str, &str)> =
+            wait.map(|wait| ("Retry-After", wait)).into_iter().collect();
+        let refused = response(status, &headers, "");
+        let http = ScriptedHttp::default().answering(Method::Get, TAGS, refused);
         let problem = ran(&http, &["oci", "tags", "ghcr.io/acme/app"]).problem(code);
         assert_eq!(problem["answered"], status);
+        let told = problem.get("retry_after").and_then(Value::as_u64);
+        assert_eq!(told, wait.map(|wait| wait.parse().unwrap()));
         http.finish().unwrap();
     }
     let http = answering(TAGS, "[]");

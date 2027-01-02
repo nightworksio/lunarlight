@@ -6,7 +6,7 @@
 mod runner {
     use lunarlight_encoding::decode_base64;
     use lunarlight_llm::{
-        Api, Ask, ChatFormat, Decision, Error, Image, ImageType, Judgement, Limits, Message,
+        Api, Ask, ChatFormat, Decision, Image, ImageType, InferError, Judgement, Limits, Message,
         Provider, Question, QuestionType, Questions, Schema, Usage,
     };
     use lunarlight_secret::Secret;
@@ -139,7 +139,7 @@ mod runner {
         }
     }
 
-    fn schema(value: Json, name: Option<&str>) -> Result<Schema, Error> {
+    fn schema(value: Json, name: Option<&str>) -> Result<Schema, InferError> {
         let schema = Schema::new(value)?;
         match name {
             Some(name) => schema.named(name),
@@ -256,7 +256,7 @@ mod runner {
         }
     }
 
-    fn ask(asked: Asked) -> Result<Ask, Error> {
+    fn ask(asked: Asked) -> Result<Ask, InferError> {
         let mut ask = Ask::new(
             asked.model,
             schema(asked.schema, asked.name.as_deref())?,
@@ -282,7 +282,7 @@ mod runner {
         Ok(ask)
     }
 
-    fn api(input: &Input) -> Result<Api, Error> {
+    fn api(input: &Input) -> Result<Api, InferError> {
         let provider = input.provider.as_deref().unwrap();
         let provider = Provider::named(provider).unwrap();
         let mut api = match provider {
@@ -355,7 +355,7 @@ mod runner {
         matches!(input.provider.as_deref(), Some("workers-ai" | "spin"))
     }
 
-    fn answer(case: &str, mut input: Input) -> Result<Json, Error> {
+    fn answer(case: &str, mut input: Input) -> Result<Json, InferError> {
         match case.split('/').next() {
             Some("request") if input.questions.is_some() => {
                 let questions = questions(input.questions.take().unwrap());
@@ -431,7 +431,7 @@ mod runner {
     /// An error as a vector expects it: its kind, the places it names,
     /// the root's pointer, which is empty, left out, as a place is never
     /// empty, and the most bytes that were read of an answer too long.
-    fn refused(error: &Error) -> Json {
+    fn refused(error: &InferError) -> Json {
         let mut expected = json!({ "error": error.kind() });
         if let Some(wait) = error.retry_after() {
             expected["wait_ms"] = json!(u64::try_from(wait.as_millis()).unwrap());

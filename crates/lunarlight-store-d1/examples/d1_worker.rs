@@ -1,11 +1,11 @@
 //! The suites of every SQL database and of a key-value store kept in a
 //! table of one, as a module for a Worker, which `workerd.rs` runs inside
-//! workerd.
+//! workerd, and `node.rs` runs in Node over a fake of D1.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_store::Sql as _;
-    use lunarlight_store_d1::D1;
+    use lunarlight_store_d1::D1Sql;
     use lunarlight_testkit::conformance::{sql_conformance, sql_kv_conformance};
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
@@ -15,9 +15,9 @@ mod worker {
     /// session of the database's, is taken for it.
     #[wasm_bindgen]
     pub async fn conformance(database: JsValue, session: JsValue) -> String {
-        let sql = D1::new(database);
-        let shown = kind_alone(&sql, "D1");
-        let taken = match D1::new(session).transaction(Vec::new()).await {
+        let sql = D1Sql::new(database);
+        let shown = kind_alone(&sql, "D1Sql");
+        let taken = match D1Sql::new(session).transaction(Vec::new()).await {
             Err(refused) if refused.reason().contains("a session of D1's") => Ok(()),
             other => Err(format!("a session is no database: {other:?}")),
         };

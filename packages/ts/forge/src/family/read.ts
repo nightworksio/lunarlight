@@ -11,10 +11,11 @@
  * its own. `byBytes` orders names as the Rust crate orders them, by their UTF-8.
  */
 
-export { byBytes } from '@nightworksio/lunarlight-bytes';
+export { byBytes } from '@nightworksio/lunarlight-shared';
 
 export * from '../read.ts';
-export { hubInfo, labInfo, propertiesOf } from '../info.ts';
+export { hubInfo, labInfo } from '../info.ts';
+export { propertiesOf } from '../properties.ts';
 export { permissions } from '../permissions.ts';
 export { day } from '../milestone.ts';
 export { flagged as visibilityFlagged, named as visibilityNamed } from '../owned.ts';

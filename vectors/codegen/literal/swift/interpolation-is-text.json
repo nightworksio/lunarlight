@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/swift/interpolation-is-text",
+  "input": {
+    "language": "swift",
+    "text": "${x} \\(y) $z %s"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"${x} \\\\(y) $z %s\""
+    }
+  }
+}

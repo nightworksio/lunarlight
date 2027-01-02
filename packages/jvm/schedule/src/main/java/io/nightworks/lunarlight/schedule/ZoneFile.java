@@ -1,9 +1,6 @@
 package io.nightworks.lunarlight.schedule;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -103,50 +100,60 @@ final class ZoneFile {
      * the block of 64-bit times and the footer.
      */
     private byte[] written(String footer, @Nullable ZoneOffset summer) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream out = new DataOutputStream(bytes)) {
-            header(out, 0, 1, UTC.length);
-            out.writeInt(0);
-            out.writeShort(0);
-            out.write(UTC);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        header(out, 0, 1, UTC.length);
+        number(out, 0, 4);
+        number(out, 0, 2);
+        bytes(out, UTC);
 
-            ByteArrayOutputStream names = new ByteArrayOutputStream();
-            List<Integer> starts = new ArrayList<>();
-            for (int offset : offsets) {
-                starts.add(names.size());
-                names.write(abbreviation(offset).getBytes(StandardCharsets.US_ASCII));
-                names.write(0);
-            }
-            header(out, instants.size(), offsets.size(), names.size());
-            for (long instant : instants) {
-                out.writeLong(instant);
-            }
-            for (int place : places) {
-                out.writeByte(place);
-            }
-            for (int place = 0; place < offsets.size(); place++) {
-                int offset = offsets.get(place);
-                out.writeInt(offset);
-                out.writeBoolean(summer != null && summer.getTotalSeconds() == offset);
-                out.writeByte(starts.get(place));
-            }
-            names.writeTo(out);
-            out.write(("\n" + footer + "\n").getBytes(StandardCharsets.US_ASCII));
-        } catch (IOException impossible) {
-            // Nothing written to memory fails.
-            throw new UncheckedIOException(impossible);
+        ByteArrayOutputStream names = new ByteArrayOutputStream();
+        List<Integer> starts = new ArrayList<>();
+        for (int offset : offsets) {
+            starts.add(names.size());
+            text(names, abbreviation(offset));
+            names.write(0);
         }
-        return bytes.toByteArray();
+        header(out, instants.size(), offsets.size(), names.size());
+        for (long instant : instants) {
+            number(out, instant, 8);
+        }
+        for (int place : places) {
+            out.write(place);
+        }
+        for (int place = 0; place < offsets.size(); place++) {
+            int offset = offsets.get(place);
+            number(out, offset, 4);
+            out.write(summer != null && summer.getTotalSeconds() == offset ? 1 : 0);
+            out.write(starts.get(place));
+        }
+        bytes(out, names.toByteArray());
+        text(out, "\n" + footer + "\n");
+        return out.toByteArray();
     }
 
-    private static void header(DataOutputStream out, int changes, int offsets, int names)
-            throws IOException {
+    private static void header(ByteArrayOutputStream out, int changes, int offsets, int names) {
         // The third version is the one whose footer's times may be before a day or past it.
-        out.write("TZif3".getBytes(StandardCharsets.US_ASCII));
-        out.write(new byte[15]);
+        text(out, "TZif3");
+        bytes(out, new byte[15]);
         for (int count : new int[] {0, 0, 0, changes, offsets, names}) {
-            out.writeInt(count);
+            number(out, count, 4);
         }
+    }
+
+    /** {@code number} in {@code length} bytes, the greatest first. */
+    private static void number(ByteArrayOutputStream out, long number, int length) {
+        for (int place = length - 1; place >= 0; place--) {
+            out.write((int) (number >> 8 * place));
+        }
+    }
+
+    private static void text(ByteArrayOutputStream out, String text) {
+        bytes(out, text.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    // What writes a whole array by itself says it may fail, which writing to memory does not.
+    private static void bytes(ByteArrayOutputStream out, byte[] bytes) {
+        out.write(bytes, 0, bytes.length);
     }
 
     /** What an offset is called, `+0530`: the database calls those with no name of their own so. */
@@ -195,7 +202,8 @@ final class ZoneFile {
     }
 
     private static boolean forward(ZoneOffsetTransitionRule rule) {
-        return rule.getOffsetAfter().getTotalSeconds() > rule.getOffsetBefore().getTotalSeconds();
+        int before = rule.getOffsetBefore().getTotalSeconds();
+        return Integer.signum(rule.getOffsetAfter().getTotalSeconds() - before) == 1;
     }
 
     /**

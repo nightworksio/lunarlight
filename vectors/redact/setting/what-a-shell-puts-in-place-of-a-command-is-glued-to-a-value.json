@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-a-shell-puts-in-place-of-a-command-is-glued-to-a-value",
+  "input": {
+    "text": "password=\"one\"$(echo two) shown\npassword=\"one\"two\\ three shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED]\npassword=\"[REDACTED]\"[REDACTED]",
+      "report": {
+        "key:password": 4
+      }
+    }
+  }
+}

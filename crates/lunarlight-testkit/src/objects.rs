@@ -17,7 +17,10 @@ use crate::held::Held;
 /// kept in a real bucket do, those staged in it
 /// [`staged_conformance`](crate::conformance::staged_conformance), and those
 /// opened in it
-/// [`opened_conformance`](crate::conformance::opened_conformance).
+/// [`opened_conformance`](crate::conformance::opened_conformance). It passes
+/// [`objects_conformance`](crate::conformance::objects_conformance),
+/// [`ranged_conformance`](crate::conformance::ranged_conformance) and
+/// [`parted_conformance`](crate::conformance::parted_conformance) itself.
 ///
 /// What it keeps of the port's contract:
 ///

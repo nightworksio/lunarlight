@@ -8,7 +8,7 @@ use crate::testing::finished;
 /// Holds that `ran`, a suite's run over what is `flawed`, failed exactly the
 /// cases of `fails`, and each for the reason it is named with.
 #[cfg(feature = "files")]
-pub(super) fn fails_exactly(ran: Result<(), Failures>, flawed: &str, fails: &[(&str, &str)]) {
+pub(super) fn fails_exactly(ran: Result<(), FailedCases>, flawed: &str, fails: &[(&str, &str)]) {
     let failures = ran.unwrap_err();
     let cases: Vec<&str> = fails.iter().map(|(case, _)| *case).collect();
     assert_eq!(
@@ -93,6 +93,35 @@ fn every_case_that_fails_is_named_with_why() {
         ["zero stays zero", "one becomes two"],
         "a case that fails does not keep the next from running"
     );
+}
+
+/// Panics where it is asked to double one, after a turn.
+struct Panics;
+
+impl Doubles for Panics {
+    async fn double(&self, number: i32) -> Result<i32, NoAnswer> {
+        a_turn().await;
+        assert_ne!(number, 1, "it cannot double one");
+        Ok(number.saturating_mul(2))
+    }
+}
+
+#[test]
+fn a_case_that_panics_has_failed_and_the_next_still_runs() {
+    crate::suite! {
+        /// What doubles a number does, the case that panics first.
+        fn panicking<D: Doubles>:
+            one_becomes_two,
+            zero_stays_zero,
+    }
+    let failures = finished(panicking().run(&Panics)).unwrap_err();
+    assert_eq!(failures.cases().collect::<Vec<_>>(), ["one becomes two"]);
+    let told = failures.to_string();
+    assert!(
+        told.starts_with("panicking: 1 of 2 cases failed\n- one becomes two: panicked: "),
+        "{told}"
+    );
+    assert!(told.contains("it cannot double one"), "{told}");
 }
 
 #[test]

@@ -17,7 +17,7 @@
 // An API that is handed access tokens names the tenant it takes them of by that id too: `tokenForm` is
 // how the platform writes them.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { Failure } from '../failure.ts';
 import { TokenForm } from '../token-form.ts';

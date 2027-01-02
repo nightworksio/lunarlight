@@ -8,7 +8,7 @@ use lunarlight_moth::{Fired, Runs, Unheld};
 use lunarlight_moth_hyper::testing::{Errand, Kept, errand_queue, kept, redacted, said};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{
-    AsideKind, Consumer, DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, Failure, Received, UNREAD,
+    AsideKind, Consumer, DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, Received, UNREAD, WorkError,
 };
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
@@ -34,11 +34,11 @@ async fn stuck(_: Arc<Fires>, _: Fired) -> Result<(), io::Error> {
 
 /// Each errand's work: 1 is done, 2 may pass if tried again, and any other
 /// never will.
-async fn work(received: Received<Errand>) -> Result<(), Failure> {
+async fn work(received: Received<Errand>) -> Result<(), WorkError> {
     match received.message().0 {
         1 => Ok(()),
-        2 => Err(Failure::again("the service is down")),
-        _ => Err(Failure::never("there is no such errand")),
+        2 => Err(WorkError::again("the service is down")),
+        _ => Err(WorkError::never("there is no such errand")),
     }
 }
 
@@ -64,7 +64,7 @@ fn invocations(fires: &Fires, notes: Notes) -> Invocations<Fires, Unheld> {
     let runs = Runs::nothing().jobs().afterwards().feature::<Consumers>();
     let mut app = answered(app.start(runs)).unwrap().unwrap();
     let queues = app.take_queues();
-    Invocations::new(Arc::new(app), queues, notes)
+    Invocations::new(Arc::new(app), queues, Wakes::none(), notes)
 }
 
 /// The invocations of the tests' application, and the lines it says.
@@ -191,7 +191,7 @@ fn a_timer_is_run_for_its_own_job_s_instant_and_not_another_s() {
     let app = answered(app.start(Runs::nothing().jobs()))
         .unwrap()
         .unwrap();
-    let invocations = Invocations::new(Arc::new(app), None, kept(None).0);
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), kept(None).0);
     // Half past three, the other job's instant, which is not this one's.
     invoked(&invocations, "/tidy", &timer("2026-12-14T03:30:00.5Z"));
     assert_eq!(*fires.lock().unwrap(), [instant("2026-12-14T03:00:00Z")]);
@@ -280,7 +280,7 @@ fn an_application_with_no_queue_takes_only_its_jobs() {
     let app = answered(app.start(Runs::nothing().jobs()))
         .unwrap()
         .unwrap();
-    let invocations = Invocations::new(Arc::new(app), None, kept(None).0);
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), kept(None).0);
     assert!(invocations.takes(&Method::POST, "/tidy"));
     assert!(!invocations.takes(&Method::POST, "/errands"));
     assert!(format!("{invocations:?}").starts_with("Invocations { queues: None"));
@@ -401,4 +401,45 @@ fn an_answer_is_written_as_the_functions_host_reads_one() {
 fn the_bindings_have_the_names_a_function_s_json_gives_them() {
     assert_eq!(MESSAGE, "message");
     assert_eq!(ASIDE, "aside");
+}
+
+#[test]
+fn a_timer_looks_at_a_job_of_a_moment_and_runs_it_once_that_has_come() {
+    let moment = instant("2026-12-14T03:00:00Z");
+    let held = Arc::new(Mutex::new(Some(moment)));
+    let (asked, posted) = (Arc::clone(&held), Arc::clone(&held));
+    let runs = Arc::new(Mutex::new(Vec::new()));
+    let noted = Arc::clone(&runs);
+    let app = App::new(())
+        .schedule_at(
+            "post",
+            move |_| {
+                let earliest = *asked.lock().unwrap();
+                async move { Ok::<_, io::Error>(earliest) }
+            },
+            move |_, fired: Fired| {
+                noted.lock().unwrap().push(fired.due());
+                *posted.lock().unwrap() = None;
+                async { Ok::<(), io::Error>(()) }
+            },
+        )
+        .unwrap();
+    let app = answered(app.start(Runs::nothing().jobs()))
+        .unwrap()
+        .unwrap();
+    let (lines, _) = redacted();
+    let invocations = Invocations::new(Arc::new(app), None, Wakes::none(), lines);
+    for (now, ran) in [
+        ("2026-12-14T02:59:59Z", 0),
+        ("2026-12-14T03:00:30Z", 1),
+        ("2026-12-14T03:01:30Z", 1),
+    ] {
+        let request = Request::post("/post").body(timer(now).into_bytes());
+        let request = request.unwrap();
+        assert!(invocations.takes(request.method(), request.uri().path()));
+        let answer = answered(invocations.answer(request)).unwrap();
+        assert_eq!(answer.status(), StatusCode::OK, "{now}");
+        assert_eq!(runs.lock().unwrap().len(), ran, "{now}");
+    }
+    assert_eq!(*runs.lock().unwrap(), [moment]);
 }

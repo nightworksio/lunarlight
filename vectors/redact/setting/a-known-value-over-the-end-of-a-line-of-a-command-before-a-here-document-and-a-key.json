@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-of-a-command-before-a-here-document-and-a-key",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "token=$(a two\ncat <<EOT =\"\"\"password=\"b\nhunter2\nEOT\nnext: a"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED]\n[REDACTED]\nEOT\nnext: a",
+      "report": {
+        "key:token": 3
+      }
+    }
+  }
+}

@@ -14,6 +14,7 @@ writes into its ``tables.json``.
 from __future__ import annotations
 
 import bisect
+import re
 from typing import Final
 
 from ._tables import ALPHABETIC, LOWERCASE, NUMERIC, UNICODE_VERSION, WHITE_SPACE
@@ -26,6 +27,7 @@ __all__ = [
     "is_lowercase",
     "is_numeric",
     "is_white",
+    "lines",
     "trimmed",
     "words",
 ]
@@ -36,6 +38,9 @@ _NUMERIC_STARTS: Final = tuple(first for first, _ in NUMERIC)
 
 WHITE: Final = frozenset(chr(point) for first, last in WHITE_SPACE for point in range(first, last + 1))
 """Every character of White_Space."""
+
+_ANY_WHITE: Final = "".join(sorted(WHITE))
+"""The same as one text, none of which means more in a pattern's class."""
 
 
 def _within(ranges: tuple[tuple[int, int], ...], starts: tuple[int, ...], character: str) -> bool:
@@ -73,6 +78,16 @@ def is_alphanumeric(character: str) -> bool:
     return is_alphabetic(character) or is_numeric(character)
 
 
+def lines(text: str) -> list[str]:
+    """The lines of ``text`` as Rust reads them: cut at each line feed,
+    without a carriage return before it, and with no line after a last line
+    feed. A carriage return that ends the text is kept."""
+    every = text.split("\n")
+    last = every.pop()
+    ended = [line.removesuffix("\r") for line in every]
+    return [*ended, last] if last else ended
+
+
 def words(text: str) -> list[str]:
     """The words of ``text``, between runs of white space as Unicode says."""
     spaced = "".join(" " if character in WHITE else character for character in text)
@@ -81,12 +96,14 @@ def words(text: str) -> list[str]:
     return [word for word in spaced.split(" ") if word]
 
 
+def words_around(text: str, kept: str) -> list[str]:
+    """The words of ``text``, where ``kept`` is part of one word, white space
+    and all. It is a marker, and begins and ends with no white space: read
+    word by word, one of several words is withheld in half, and grows on
+    every pass."""
+    return re.findall(f"(?:{re.escape(kept)}|[^{_ANY_WHITE}])++", text)
+
+
 def trimmed(text: str) -> str:
     """``text`` without the white space at either end, as Unicode says."""
-    start = 0
-    end = len(text)
-    while start < end and text[start] in WHITE:
-        start += 1
-    while end > start and text[end - 1] in WHITE:
-        end -= 1
-    return text[start:end]
+    return text.strip(_ANY_WHITE)

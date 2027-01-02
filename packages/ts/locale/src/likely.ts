@@ -4,7 +4,7 @@
 // That canonical form is not the one of RFC 5646 that `Tag.canonical` gives. CLDR also replaces a
 // code of three letters where one of two exists (`eng` is `en`), an individual language by its
 // macrolanguage (`cmn` is `zh`), and a legacy one by what it meant (`sh` is `sr-Latn`).
-import { byUnits, lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { append, byUnits, lower as lowered } from '@nightworksio/lunarlight-shared';
 
 import { legacy, likely, rule } from './cldr.ts';
 import { TagError } from './error.ts';
@@ -15,7 +15,7 @@ import { Tag } from './tag.ts';
  * The most times rules are applied to one tag. CLDR's rules end well before it, and a test holds
  * that: it is there so that no data can make a tag loop.
  */
-const ROUNDS = 16;
+const MOST_ROUNDS = 16;
 
 /** Which part of a languageId a subtag is. */
 type Field = 'language' | 'script' | 'region' | 'variant';
@@ -76,7 +76,10 @@ export function canonical(tag: Tag): Id {
         read = Tag.parse(`und-${read.text}`);
     }
     // A tag no rule matches stays as it is, so the rounds after the last rule change nothing.
-    return Array.from({ length: ROUNDS }).reduce<Id>((id) => replaced(id) ?? id, partsOf(read));
+    return Array.from({ length: MOST_ROUNDS }).reduce<Id>(
+        (id) => replaced(id) ?? id,
+        partsOf(read),
+    );
 }
 
 /**
@@ -225,10 +228,16 @@ function first(id: Id): [[Field, string | undefined][], string] | undefined {
             chosen.push([one, other]);
         }
     }
-    chosen.push(...subtags.map((one) => [one]));
+    append(
+        chosen,
+        subtags.map((one) => [one]),
+    );
     for (const typed of chosen) {
         const key: (string | undefined)[] = typed[0]?.[0] === 'language' ? [] : ['und'];
-        key.push(...typed.map(([, subtag]) => subtag));
+        append(
+            key,
+            typed.map(([, subtag]) => subtag),
+        );
         const replacement = rule(lowered(key.join('-')));
         if (replacement !== undefined) {
             return [typed, replacement];

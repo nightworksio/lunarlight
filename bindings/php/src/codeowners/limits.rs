@@ -22,36 +22,36 @@ pub struct Limits(lunarlight_codeowners::Limits);
 impl Limits {
     /// The most bytes of a file that are read, unless the limits say
     /// otherwise: 3 MiB, as GitHub reads.
-    const MOST_BYTES: i64 = 3 << 20;
+    const BYTES: i64 = 3 << 20;
 
     /// The most lines of a file that are read, unless the limits say
     /// otherwise.
-    const MOST_LINES: i64 = 4000;
+    const LINES: i64 = 4000;
 
     /// The most bytes of a line that are read, unless the limits say
     /// otherwise.
-    const MOST_LINE_BYTES: i64 = 4096;
+    const LINE_BYTES: i64 = 4096;
 
     /// The most bytes of a line's pattern that are read, unless the limits
     /// say otherwise.
-    const MOST_PATTERN_BYTES: i64 = 4096;
+    const PATTERN_BYTES: i64 = 4096;
 
     /// The most owners a line names, unless the limits say otherwise.
-    const MOST_OWNERS: i64 = 100;
+    const OWNERS: i64 = 100;
 
     /// The most bytes of a path whose owners are asked for, unless the
     /// limits say otherwise.
-    const MOST_PATH_BYTES: i64 = 4096;
+    const PATH_BYTES: i64 = 4096;
 
     /// The most bytes one Forgejo line's expression compiles to, unless the
     /// limits say otherwise: 256 KiB.
-    const MOST_COMPILED_LINE: i64 = 256 << 10;
+    const COMPILED_LINE: i64 = 256 << 10;
 
     /// The most bytes a Forgejo file's expressions compile to together,
     /// unless the limits say otherwise: 16 MiB.
-    const MOST_COMPILED: i64 = 16 << 20;
+    const COMPILED: i64 = 16 << 20;
 
-    /// The reader's own limits, each its `MOST_` constant.
+    /// The reader's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_codeowners::Limits::new())
     }

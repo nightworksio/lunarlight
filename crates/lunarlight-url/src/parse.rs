@@ -24,6 +24,16 @@ pub const SPECIAL_SCHEMES: [(&str, Option<u16>); 6] = [
     ("wss", Some(443)),
 ];
 
+/// The most bytes of a text read as a URL, counted as it is given, before
+/// the spaces at its ends and the breaks within are taken out. A text
+/// longer is refused before it is read, as a URL a stranger chose may be
+/// any length and each character read costs a few times its bytes.
+///
+/// 64 KiB is many times what a server takes in a request's line, from 8
+/// to 16 KiB in the common ones, so a URL a request could be sent to is
+/// not refused by it.
+pub const MOST_URL_BYTES: usize = 65_536;
+
 /// Whether `scheme` is special.
 pub(crate) fn is_special(scheme: &str) -> bool {
     SPECIAL_SCHEMES
@@ -160,6 +170,9 @@ fn prepared(input: &str) -> Vec<char> {
 
 /// The record `input` writes, against `base` where one is given.
 pub(crate) fn parse(input: &str, base: Option<&Record>) -> Result<Record, Error> {
+    if input.len() > MOST_URL_BYTES {
+        return Err(Error::TooLong);
+    }
     let mut parser = Parser {
         input: prepared(input),
         base,
@@ -169,6 +182,7 @@ pub(crate) fn parse(input: &str, base: Option<&Record>) -> Result<Record, Error>
         at_sign_seen: false,
         inside_brackets: false,
         password_token_seen: false,
+        password: String::new(),
         pointer: 0,
     };
     loop {
@@ -198,6 +212,12 @@ struct Parser<'b> {
     at_sign_seen: bool,
     inside_brackets: bool,
     password_token_seen: bool,
+    /// The password as the authority state writes it, each `@` adding to
+    /// it in place. It goes into the record's `Secret` once, where the
+    /// authority ends: taken out of the secret and put back at each `@`,
+    /// it would be copied whole each time, and a run of `@` would cost the
+    /// square of its length.
+    password: String,
     pointer: usize,
 }
 
@@ -417,24 +437,25 @@ impl Parser<'_> {
                 self.buffer.insert_str(0, "%40");
             }
             self.at_sign_seen = true;
-            // The password is written out of the secret and back, as a
-            // second `@` adds to it.
-            let mut password = self.url.password.expose().clone();
             for character in self.buffer.chars() {
                 if character == ':' && !self.password_token_seen {
                     self.password_token_seen = true;
                     continue;
                 }
                 let part = if self.password_token_seen {
-                    &mut password
+                    &mut self.password
                 } else {
                     &mut self.url.username
                 };
                 percent::encode(part, character, Set::Userinfo);
             }
-            self.url.password = Secret::new(password);
             self.buffer.clear();
         } else if ends {
+            // The authority state is the only one that writes a password,
+            // and a URL's is empty until it does, so the one written is the
+            // URL's. It is moved, not copied, and moved before a refusal
+            // too, so that the secret wipes it wherever the parse ends.
+            self.url.password = Secret::new(std::mem::take(&mut self.password));
             if self.at_sign_seen && self.buffer.is_empty() {
                 return Err(Error::HostMissing);
             }

@@ -13,6 +13,8 @@
 //! let delivery = Delivery::from_headers(&headers)?;
 //! let scheme = match delivery.forge() {
 //!     Forge::GitHub => &vendors::GITHUB,
+//!     // A hook made with GitLab's older secret token, not a signing token.
+//!     Forge::GitLab if secret_token => &vendors::GITLAB_TOKEN,
 //!     Forge::GitLab => &vendors::GITLAB,
 //!     _ => &vendors::FORGEJO_GITEA,
 //! };
@@ -22,8 +24,11 @@
 //!
 //! The forge a header names is only a claim until the signature under that
 //! forge's key holds, which is why the scheme is chosen by it and the body
-//! read after. A caller that takes deliveries of one forge alone names it
-//! with [`Delivery::from_forge`], and reads no other forge's headers.
+//! read after. Which of GitLab's two schemes a hook has is the caller's own
+//! setting and never told from a header: the secret token signs nothing, so
+//! a sender that could choose it would choose the weaker. A caller that
+//! takes deliveries of one forge alone names it with
+//! [`Delivery::from_forge`], and reads no other forge's headers.
 
 mod alert;
 mod check;
@@ -49,7 +54,7 @@ use crate::api::Forge;
 use crate::error::{Error, Kind};
 
 pub use alert::{AlertAction, AlertEvent};
-pub use check::{CheckEvent, CheckSuiteEvent};
+pub use check::{CheckEvent, CheckSuiteEvent, MOST_GITHUB_STATUS_BRANCHES};
 pub use comment::{CommentAction, CommentEvent, CommentOn};
 pub use deployment::DeploymentEvent;
 pub use issue::{IssueAction, IssueEvent};
@@ -65,11 +70,11 @@ pub use run::WorkflowRun;
 /// The most bytes of a delivery's body read, where the caller sets no
 /// other: GitHub delivers no payload larger than 25 MB, and the other
 /// forges send less.
-pub const MOST_EVENT_BYTES: usize = 25 << 20;
+pub const EVENT_BYTES: usize = 25 << 20;
 
 /// The most commits of a push read, where the caller sets no other: the
 /// most a GitHub push event lists, which is the most any forge lists.
-pub const MOST_PUSHED: usize = 2_048;
+pub const PUSHED: usize = 2_048;
 
 /// The most commits GitHub lists in a push, where the caller sets no
 /// other: "The array includes a maximum of 2048 commits", as GitHub's
@@ -118,7 +123,9 @@ pub enum EventKind {
     /// `Release Hook`.
     Release,
     /// A pull request opened, pushed to, closed or merged: `pull_request`,
-    /// and GitLab's `Merge Request Hook`.
+    /// and GitLab's `Merge Request Hook`. GitLab tells an approval as one of
+    /// a merge request's actions, `approved`, and that one is read as the
+    /// [`Event::Review`] it is.
     PullRequest,
     /// A CI run requested, started or ended: GitHub's and Gitea's
     /// `workflow_run`, Forgejo's `workflow_run_*` and `action_run_*`, and
@@ -287,7 +294,7 @@ pub struct EventLimits {
     github_pushed: usize,
 }
 
-/// [`MOST_EVENT_BYTES`], [`MOST_PUSHED`] and [`GITHUB_PUSHED`].
+/// [`EVENT_BYTES`], [`PUSHED`] and [`GITHUB_PUSHED`].
 impl Default for EventLimits {
     fn default() -> Self {
         Self::new()
@@ -295,14 +302,14 @@ impl Default for EventLimits {
 }
 
 impl EventLimits {
-    /// The reader's own limits: [`MOST_EVENT_BYTES`] of a body, and
-    /// [`MOST_PUSHED`] of a push's commits, a GitHub push of
+    /// The reader's own limits: [`EVENT_BYTES`] of a body, and
+    /// [`PUSHED`] of a push's commits, a GitHub push of
     /// [`GITHUB_PUSHED`] commits taken as cut short.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            bytes: MOST_EVENT_BYTES,
-            commits: MOST_PUSHED,
+            bytes: EVENT_BYTES,
+            commits: PUSHED,
             github_pushed: GITHUB_PUSHED,
         }
     }
@@ -452,7 +459,7 @@ impl Delivery {
         match self.kind {
             EventKind::Push => Ok(Event::Push(push::read(forge, within()?, limits)?)),
             EventKind::Release => Ok(Event::Release(release::read(forge, within()?)?)),
-            EventKind::PullRequest => Ok(Event::PullRequest(pull::read(forge, within()?)?)),
+            EventKind::PullRequest => pull::read(forge, within()?),
             EventKind::WorkflowRun => {
                 Ok(Event::WorkflowRun(run::read(forge, &self.name, within()?)?))
             }

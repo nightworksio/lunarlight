@@ -5,8 +5,10 @@
 //! is accepted once through the question loop, of a store this test keeps.
 //! In a build without `webhook-id-token` the vectors of an ID token and of
 //! the Bot Framework's are passed over, as a package then checks a token
-//! with its own code. A token whose vector says `screen` is screened first,
-//! with no keys, and refused by the screen where it would be. The Bot
+//! with its own code. An ID token is checked through the surface's `openid`
+//! module and taken once as the delivery its `verified` makes; one whose
+//! vector says `screen` is screened first, with no keys, and refused by the
+//! screen where it would be. The Bot
 //! Framework's key set of an `endorsement` vector is sorted by the channel
 //! its keys are endorsed for, and answers the ids of each kind.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
@@ -25,13 +27,14 @@
 
 use std::collections::BTreeSet;
 
+#[cfg(feature = "webhook-id-token")]
+use crate::surface::openid;
 use crate::surface::secret::Secret;
 use crate::surface::webhook::{Verified, verify, verify_token};
 #[cfg(feature = "webhook-id-token")]
-use crate::surface::webhook::{
-    bot_framework_endorsement, check_bot_framework, check_id_token, screen_id_token,
-};
+use crate::surface::webhook::{bot_framework_endorsement, check_bot_framework};
 use crate::surface::{Failure, Step};
+use crate::time;
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
 
@@ -98,7 +101,6 @@ fn delivery(input: &Value, lent: &mut Lent) -> String {
     let fields = [
         "vendor",
         "scheme",
-        "now",
         "tolerance",
         "most_signatures",
         "method",
@@ -108,6 +110,9 @@ fn delivery(input: &Value, lent: &mut Lent) -> String {
         .iter()
         .filter_map(|field| Some(((*field).to_owned(), input.get(*field)?.clone())))
         .collect();
+    if let Some(now) = input.get("now") {
+        kept.insert("now".to_owned(), time::json(time::instant(now)));
+    }
     if let Some(headers) = input.get("headers") {
         kept.insert("headers".to_owned(), lent.headers(headers));
     }
@@ -143,7 +148,7 @@ fn once(input: &Value, verified: Verified) -> Result<Verified, Failure> {
     };
     let ids = listed.as_array().unwrap().iter();
     let mut store = Store(ids.map(|id| id.as_str().unwrap().to_owned()).collect());
-    let mut step = verified.once(input["now"].as_str().unwrap());
+    let mut step = verified.once(time::instant(&input["now"]));
     loop {
         match step {
             Step::Done(done) => return done,
@@ -163,14 +168,14 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
             "jwks": given["jwks"],
             "audience": given["audience"],
             "email": given["email"],
-            "now": input["now"],
+            "now": time::json(time::instant(&input["now"])),
         });
         return verify_token(&pushed.to_string(), &lent.handles());
     }
     #[cfg(feature = "webhook-id-token")]
     if let Some(given) = input.get("id_token") {
         let mut presented = given.clone();
-        presented["now"] = input["now"].clone();
+        presented["now"] = time::json(time::instant(&input["now"]));
         for field in ["token", "nonce", "access_token", "code"] {
             lent.field(&mut presented, field);
         }
@@ -178,16 +183,16 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
         if fields.remove("screen") == Some(json!(true)) {
             let mut keyless = fields.clone();
             keyless.remove("jwks");
-            screen_id_token(&Value::Object(keyless).to_string(), &lent.handles())?;
+            openid::screen(&Value::Object(keyless).to_string(), &lent.handles())?;
         }
-        let token = check_id_token(&presented.to_string(), &lent.handles())?;
+        let token = openid::check(&presented.to_string(), &lent.handles())?;
         return once(input, token.verified());
     }
     #[cfg(feature = "webhook-id-token")]
     if let Some(given) = input.get("bot_framework") {
         let mut framed = given.clone();
         framed["headers"] = lent.headers(&input["headers"]);
-        framed["now"] = input["now"].clone();
+        framed["now"] = time::json(time::instant(&input["now"]));
         let token = check_bot_framework(&framed.to_string(), &lent.handles())?;
         return once(input, token.verified());
     }
@@ -210,7 +215,12 @@ fn endorsement(given: &Value) -> Value {
 
 fn proven(verified: &Verified) -> Value {
     let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
-    json!({ "proof": proven["proof"], "id": proven["id"] })
+    json!({
+        "proof": proven["proof"],
+        "id": proven["id"],
+        "key": proven["key"],
+        "digest": proven["digest"],
+    })
 }
 
 /// Every vector the build answers: without `webhook-id-token`, none of an
@@ -263,6 +273,7 @@ fn every_webhook_vector_is_answered_through_the_bridge() {
 mod signed {
     use std::collections::BTreeMap;
 
+    use crate::surface::Instant;
     use crate::surface::webhook::{sign, vendors};
     use lunarlight_encoding::{decode_hex_lower, encode_base64};
 
@@ -282,8 +293,8 @@ mod signed {
 
     /// The time a delivery's headers carry, as Unix seconds or, where it is
     /// too large to be seconds, milliseconds: in a header of its own, as a
-    /// `t=` entry, or before a `;`. In RFC 3339, as the bridge reads it.
-    fn signed_at(headers: &[(String, String)]) -> Option<String> {
+    /// `t=` entry, or before a `;`.
+    fn signed_at(headers: &[(String, String)]) -> Option<Instant> {
         let digits = |text: &str| -> Option<i64> {
             (!text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
                 .then(|| text.parse().ok())
@@ -298,12 +309,12 @@ mod signed {
                 .find_map(|entry| entry.trim().strip_prefix("t=").and_then(digits))
                 .or_else(|| value.split_once(';').and_then(|(time, _)| digits(time)))
         })?;
-        let at = if found > 100_000_000_000 {
-            jiff::Timestamp::from_millisecond(found).ok()?
+        let milliseconds = if found > 100_000_000_000 {
+            found
         } else {
-            jiff::Timestamp::from_second(found).ok()?
+            found * 1000
         };
-        Some(at.to_string())
+        Instant::of(milliseconds).ok()
     }
 
     fn headers(input: &Value) -> Vec<(String, String)> {
@@ -328,7 +339,7 @@ mod signed {
     fn signed_again(case: &str, input: &Value) -> Vec<(Value, Value)> {
         let carried = headers(input);
         let mut signing = json!({
-            "at": signed_at(&carried).unwrap_or_else(|| input["now"].as_str().unwrap().to_owned()),
+            "at": time::json(signed_at(&carried).unwrap_or_else(|| time::instant(&input["now"]))),
         });
         for field in ["vendor", "scheme", "method", "url"] {
             if let Some(given) = input.get(field) {
@@ -378,6 +389,7 @@ mod signed {
     pub(super) fn signing(given: &Value) -> Result<String, Failure> {
         let body = described::bytes(given, "body").unwrap();
         let mut request = given.clone();
+        time::placed(&mut request, "at");
         let fields = request.as_object_mut().unwrap();
         fields.remove("body");
         fields.remove("body_base64");
@@ -413,11 +425,13 @@ mod signed {
                 sent["headers"] = written.clone();
                 sent["keys"] = keys;
                 let verified = answer(&sent).unwrap_or_else(|failure| panic!("{case}: {failure}"));
-                assert_eq!(
-                    json!({ "ok": proven(&verified) }),
-                    vector["expect"],
-                    "{case}"
-                );
+                // The keys it is signed again with are this test's own, so
+                // the key that held is not the vector's to say.
+                let mut answered = proven(&verified);
+                answered.as_object_mut().unwrap().remove("key");
+                let mut expected = vector["expect"].clone();
+                expected["ok"].as_object_mut().unwrap().remove("key");
+                assert_eq!(json!({ "ok": answered }), expected, "{case}");
                 *signed.entry(name.clone()).or_default() += 1;
                 let written: Vec<(String, String)> = serde_json::from_value(written).unwrap();
                 let same = written.iter().all(|(name, value)| {
@@ -433,7 +447,7 @@ mod signed {
         let names: Vec<String> = serde_json::from_str(&vendors()).unwrap();
         for name in names {
             let presented =
-                json!({ "vendor": name, "key": { "secret": 0 }, "at": "1970-01-01T00:00:00Z" });
+                json!({ "vendor": name, "key": { "secret": 0 }, "at": { "milliseconds": 0 } });
             let key = Secret::new(b"x", None);
             let refused = sign(&presented.to_string(), b"", &[&key]);
             if refused.is_err_and(|failure| failure.kind == "presented") {

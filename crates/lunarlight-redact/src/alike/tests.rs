@@ -141,6 +141,30 @@ fn a_number_in_a_document_is_read_to_its_last_bit() {
 }
 
 #[test]
+fn a_string_whose_json_names_a_key_twice_is_no_document() {
+    let documents = |held: &str, taken: &str| at(&json!({ "doc": held }), &json!({ "doc": taken }));
+    // Read as a document, the two would be alike, the second `a` winning.
+    assert_eq!(documents(r#"{"a":1,"a":2}"#, r#"{"a":2}"#), ["/doc"]);
+    assert_eq!(
+        documents(r#"[{"a":1}]"#, r#"[{"a":1,"\u0061":1}]"#),
+        ["/doc"]
+    );
+    // As strings, the same text is alike all the same.
+    assert_eq!(
+        documents(r#"{"a":1,"a":2}"#, r#"{"a":1,"a":2}"#),
+        Vec::<String>::new()
+    );
+    // A moment in it is held to itself, as it is in any string.
+    assert_eq!(
+        documents(
+            r#"{"at":"2026-10-24T05:12:33Z","at":1}"#,
+            r#"{"at":"2026-10-25T05:12:33Z","at":1}"#
+        ),
+        ["/doc"]
+    );
+}
+
+#[test]
 fn exact_holds_every_value_to_itself() {
     let exact = Alike::exact();
     for (held, taken) in [

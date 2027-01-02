@@ -11,16 +11,22 @@ use lunarlight_queue::{Envelope, Message, MessageId, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::Schedule;
 use lunarlight_secret::Secret;
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeResolver, FakeSubscribers, ScriptedHttp};
+use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, StoppedClock};
 use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId};
 
 use super::*;
 
 /// The webhooks of the application the tests start.
-type Hooks =
-    Webhooks<FakeSubscribers, Arc<ScriptedHttp>, FakeResolver, Arc<Sqlite>, FakeClock, Undrawn>;
+type Hooks = Webhooks<
+    FakeSubscribers,
+    Arc<ScriptedHttp>,
+    FakeResolver,
+    Arc<SqliteSql>,
+    StoppedClock,
+    Undrawn,
+>;
 
 const HOOK: &str = "https://billing.out-there/hooks";
 
@@ -42,18 +48,25 @@ fn billing() -> SubscriberId {
 }
 
 /// The webhooks in `sql`, sent through `http`.
-fn hooks(sql: &Arc<Sqlite>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
+fn hooks(sql: &Arc<SqliteSql>, http: &Arc<ScriptedHttp>) -> Arc<Hooks> {
     let subscriber = Subscriber::new(HOOK, Secret::new("whsec_AAAA"));
     let subscribers = FakeSubscribers::default().with(billing(), subscriber);
     let resolver = FakeResolver::default().with("billing.out-there", [[192, 88, 99, 10]]);
     let client = Egress::new(Arc::clone(http), resolver, Policy::STANDARD);
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     Arc::new(Webhooks::new(subscribers, client, Arc::clone(sql), clock, Undrawn).unwrap())
 }
 
 /// What the application holds.
 struct Shop {
-    sql: Arc<Sqlite>,
+    sql: Arc<SqliteSql>,
+    hooks: Arc<Hooks>,
+}
+
+impl Holds<Arc<Hooks>> for Shop {
+    fn part(&self) -> Arc<Hooks> {
+        Arc::clone(&self.hooks)
+    }
 }
 
 /// Places an order, and writes the webhook that tells of it.
@@ -71,22 +84,31 @@ fn minute() -> Schedule {
 }
 
 #[tokio::test]
+async fn webhooks_chosen_as_a_program_starts_are_asked_as_any_are() {
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
+    let http = Arc::new(ScriptedHttp::default());
+    let chosen: Box<dyn DynSends + Send> = Box::new(hooks(&sql, &http));
+    assert!(chosen.lay_out().await.unwrap() > 0);
+    assert_eq!(chosen.lay_out().await.unwrap(), 0, "its tables are made");
+    // Nothing is due, so the client is asked nothing.
+    chosen.run().await.unwrap();
+    http.finish().unwrap();
+}
+
+#[tokio::test]
 async fn a_webhook_a_handler_writes_is_sent_from_the_job() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let answer = Response::new(200, Headers::new(), "");
     let http = Arc::new(ScriptedHttp::default().answering(Method::Post, HOOK, answer));
     let hooks = hooks(&sql, &http);
-    let app = App::new(Shop { sql }).post("/orders", place).unwrap();
-    let app = app.run_webhooks(Arc::clone(&hooks), minute()).unwrap();
+    let shop = Shop {
+        sql,
+        hooks: Arc::clone(&hooks),
+    };
+    let app = App::new(shop).post("/orders", place).unwrap();
+    let app = app.run_webhooks::<Hooks>(minute()).unwrap();
     let host = TestHost::start(app).await.unwrap();
-    let mut parts = http::Request::post("/orders")
-        .body(())
-        .unwrap()
-        .into_parts()
-        .0;
-    let beside = Beside(Arc::clone(&hooks));
-    assert!(beside.before(&mut parts).await.is_ok());
-    let held = parts.extensions.get::<Sending<Hooks>>().unwrap();
+    let held = Sending(Arc::clone(&hooks)).clone();
     assert_eq!(format!("{held:?}"), "Sending { .. }");
     let request = http::Request::post("/orders")
         .body(Vec::<u8>::new())
@@ -106,8 +128,12 @@ async fn a_webhook_a_handler_writes_is_sent_from_the_job() {
 
 #[tokio::test]
 async fn an_application_that_writes_webhooks_and_sends_none_does_not_start() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
-    let app = App::new(Shop { sql }).post("/orders", place).unwrap();
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
+    let http = Arc::new(ScriptedHttp::default());
+    let hooks = hooks(&sql, &http);
+    let app = App::new(Shop { sql, hooks })
+        .post("/orders", place)
+        .unwrap();
     let refused = app.start(Runs::everything()).await.err().unwrap();
     assert_eq!(refused.kind(), "unwired");
     assert_eq!(
@@ -115,29 +141,25 @@ async fn an_application_that_writes_webhooks_and_sends_none_does_not_start() {
         "the application lacks what its routes take: POST /orders takes \
          the webhooks it sends, which `AppWebhooks::run_webhooks` gives"
     );
-}
-
-#[tokio::test]
-async fn a_request_that_was_not_wired_is_refused_and_sends_nothing() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
-    let app = App::new(Shop { sql }).post("/orders", place).unwrap();
-    let request = http::Request::post("/orders")
-        .body(Vec::<u8>::new())
-        .unwrap();
-    assert_eq!(app.answer(request).await.status(), 500);
+    http.finish().unwrap();
 }
 
 #[tokio::test]
 async fn a_host_that_runs_no_job_and_a_second_job_are_refused() {
-    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let sql = Arc::new(SqliteSql::in_memory().unwrap());
     let http = Arc::new(ScriptedHttp::default());
     let app = || {
-        let app = App::new(()).run_webhooks(hooks(&sql, &http), minute());
-        app.unwrap()
+        let shop = Shop {
+            sql: Arc::clone(&sql),
+            hooks: hooks(&sql, &http),
+        };
+        App::new(shop).run_webhooks::<Hooks>(minute()).unwrap()
     };
     let unrun = app().start(Runs::nothing()).await.err().unwrap();
     assert_eq!(unrun.kind(), "unrun");
-    let twice = app().run_webhooks(hooks(&sql, &http), minute());
+    // Its job is all a host is left with.
+    assert!(app().start(Runs::nothing().jobs()).await.is_ok());
+    let twice = app().run_webhooks::<Hooks>(minute());
     assert!(matches!(twice.err(), Some(JobError::Repeated { name }) if name == JOB));
     http.finish().unwrap();
 }

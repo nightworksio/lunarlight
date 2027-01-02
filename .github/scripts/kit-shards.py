@@ -6,10 +6,24 @@ of all of them:
       $GITHUB_OUTPUT, or prints it where there is none: those <plan> lists,
       what the tier's `mutants-plan` command printed, or every one of
       <shards> where there is no plan
+      With LEDGER, the directory kit-ledger.sh fetched the proofs of earlier
+      runs of the same pull request into, the shards that passed there are
+      left out
   python3 kit-shards.py verdict <shards> <reported>
       how each shard of <shards>, a JSON list, ended, and whether all
       passed: each wrote `success` or `failure` to the file of its index in
       <reported>
+  python3 kit-shards.py passed <shards> <reported> <count> <base>
+      what the run keeps for the pull request's next ones, as JSON: the
+      shards of <shards> that passed in it, of <count>, over the change since
+      <base>
+
+A shard that passed is not run again only where its answer must be the same:
+the proof was made over as many shards and from the same base (BASE), and
+what changed since reaches no mutant (an empty `reached.txt`, kit-reached.sh).
+Any other proof, or one that is not what `passed` writes, holds no shard.
+Where every shard a plan lists is held, none runs, `[]`, and `verdict` of none
+passes.
 
 A plan lists at least one shard, each once and below <shards>: a matrix
 of none fails the run before any job starts, and one past the count would
@@ -17,9 +31,10 @@ mutate nothing. A shard that left no file, as one cancelled, timed out or
 failed before its verdict leaves none, failed: what it would have tested
 went untested. <reported> is a directory below the working directory,
 where the job downloaded the shards' files: a path that leads out of it,
-by `..`, a symlink or from the root, is refused, so `verdict` reads no file
-it was not run beside. `verdict` exits 1 where a shard did not pass, and
-both exit 2 when they are given what they cannot read."""
+by `..`, a symlink or from the root, is refused where a shard's file is
+opened, so no command reads a file it was not run beside. `verdict` exits 1
+where a shard did not pass, and each exits 2 when it is given what it cannot
+read."""
 import json
 import os
 import pathlib
@@ -46,30 +61,74 @@ def indices(given: str, below: int | None = None) -> list[int]:
     return listed
 
 
+def passed_before(ledger: pathlib.Path, shards: int, base: str) -> set[int]:
+    """The shards that passed in the earlier runs whose proofs are in `ledger`,
+    each where it was of as many `shards` from the same `base` and nothing
+    since reaches a mutant; none where any of that is not so, or not said."""
+    found: set[int] = set()
+    for directory in sorted(ledger.glob("proven-*")):
+        reached = directory / "reached.txt"
+        if not base or not reached.is_file() or reached.read_text(encoding="utf-8").strip():
+            continue
+        try:
+            proof = json.loads((directory / "passed.json").read_text(encoding="utf-8"))
+            if proof["shards"] == shards and proof["base"] == base and proof["passed"]:
+                found |= set(indices(json.dumps(proof["passed"]), shards))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"kit: the proof in {directory.name} cannot be read, so it holds no shard: {error!r}")
+    return found
+
+
 def plan(argv: list[str]) -> int:
     shards = count(argv[0])
-    taken = indices(argv[1], shards) if len(argv) > 1 else list(range(shards))
+    planned = indices(argv[1], shards) if len(argv) > 1 else list(range(shards))
+    ledger = os.environ.get("LEDGER")
+    before = passed_before(pathlib.Path(ledger), shards, os.environ.get("BASE", "")) if ledger else set()
+    taken = [shard for shard in planned if shard not in before]
     line = f"shards={json.dumps(taken, separators=(',', ':'))}"
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
             file.write(line + "\n")
-    print(f"kit: {len(taken)} of {shards} shards run, {line}")
+    print(f"kit: {len(taken)} of {shards} shards run, {line}; {len(planned) - len(taken)} passed in an earlier run")
+    return 0
+
+
+def said(reported: str, shard: int) -> str:
+    """How `shard` ended, by the file it left in the directory `reported`, or
+    nothing."""
+    here = os.path.realpath(os.getcwd())
+    path = os.path.realpath(os.path.join(here, reported, str(shard)))
+    if not path.startswith(here.rstrip(os.sep) + os.sep):
+        raise ValueError(f"{reported} is not below the working directory {here}")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding="utf-8") as file:
+        return file.read().strip()
+
+
+def listed(given: str) -> list[int]:
+    """The shards a JSON list names, where none is a list too."""
+    return [] if given.strip() == "[]" else indices(given)
+
+
+def passed(argv: list[str]) -> int:
+    reported, shards = argv[1], count(argv[2])
+    found = [shard for shard in listed(argv[0]) if said(reported, shard) == "success"]
+    print(json.dumps({"base": argv[3], "passed": found, "shards": shards}))
     return 0
 
 
 def verdict(argv: list[str]) -> int:
-    here = os.path.realpath(os.getcwd())
-    found = os.path.realpath(os.path.join(here, argv[1]))
-    if os.path.commonpath([here, found]) != here:
-        raise ValueError(f"{argv[1]} is not below the working directory {here}")
-    reported = pathlib.Path(found)
+    reported = argv[1]
     failed = []
-    for shard in indices(argv[0]):
-        path = reported / str(shard)
-        said = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
-        print(f"kit: shard {shard} {'ended ' + said if said else 'reported nothing'}")
-        if said != "success":
+    shards = listed(argv[0])
+    if not shards:
+        print("kit: every shard of the change passed in an earlier run of the pull request")
+    for shard in shards:
+        ended = said(reported, shard)
+        print(f"kit: shard {shard} {'ended ' + ended if ended else 'reported nothing'}")
+        if ended != "success":
             failed.append(shard)
     if failed:
         print(f"::error::kit: of the shards, {', '.join(map(str, failed))} did not pass")
@@ -84,7 +143,10 @@ def main(argv: list[str]) -> int:
                 return plan(argv[1:])
             case ["verdict", _, _]:
                 return verdict(argv[1:])
-        raise ValueError("usage: kit-shards.py plan <shards> [<plan>] | verdict <shards> <reported>")
+            case ["passed", _, _, _, _]:
+                return passed(argv[1:])
+        raise ValueError("usage: kit-shards.py plan <shards> [<plan>] | verdict <shards> <reported>"
+                         " | passed <shards> <reported> <count> <base>")
     except (OSError, ValueError) as error:
         print(f"kit-shards: {error}", file=sys.stderr)
         return 2

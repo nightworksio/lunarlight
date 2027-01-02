@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Headers;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 use serde_json::json;
 
 use super::*;
@@ -31,8 +31,11 @@ fn a_body_is_read_in_any_of_the_services_shapes() {
     assert_eq!(google.message.as_deref(), Some("Billing"));
     assert_eq!(google.code, Some(403));
     assert_eq!(google.named, [Kind::Unauthorized, Kind::Quota]);
-    let basic = told(&json!({ "error": { "errors": [{ "reason": "keyInvalid" }] } }));
+    let basic = told(&json!({ "error": { "errors": [
+        { "reason": "keyInvalid", "location": "key" }, { "location": 1 }, {}
+    ] } }));
     assert_eq!(basic.named, [Kind::Unauthorized]);
+    assert_eq!(basic.located, ["key"]);
     let unknown =
         told(&json!({ "error": { "status": "INTERNAL", "errors": [{ "reason": "x" }] } }));
     assert!(unknown.named.is_empty(), "{unknown:?}");
@@ -65,7 +68,15 @@ fn each_word_google_writes_names_its_kind_and_no_other_word_names_one() {
     for (written, kind) in words {
         assert_eq!(word(written), Some(kind), "{written}");
     }
-    for written in ["", "INTERNAL", "quotaexceeded", "KEYINVALID", "NOT_FOUND"] {
+    for written in [
+        "",
+        "INTERNAL",
+        "UNAVAILABLE",
+        "backendError",
+        "quotaexceeded",
+        "KEYINVALID",
+        "NOT_FOUND",
+    ] {
         assert_eq!(word(written), None, "{written}");
     }
 }
@@ -137,6 +148,12 @@ fn the_words_are_read_before_the_status() {
     let rate = json!({ "error": { "status": "RESOURCE_EXHAUSTED" } });
     assert_eq!(kind(Service::Google, 403, &rate), Kind::RateLimited);
     assert_eq!(kind(Service::DeepL, 529, &json!({})), Kind::RateLimited);
+    // DeepL's own statuses are DeepL's alone.
+    assert_eq!(
+        kind(Service::LibreTranslate, 456, &json!({})),
+        Kind::Rejected
+    );
+    assert_eq!(kind(Service::Azure, 529, &json!({})), Kind::ServerError);
     // Azure's code is Azure's alone.
     let coded = json!({ "error": { "code": 403_001, "message": "Spent" } });
     assert_eq!(kind(Service::Azure, 403, &coded), Kind::Quota);
@@ -170,6 +187,75 @@ fn a_language_not_translated_is_told_by_the_sentence_each_service_writes() {
         kind(Service::LibreTranslate, 499, &unavailable),
         Kind::UnsupportedLanguage
     );
+}
+
+#[test]
+fn a_language_google_does_not_translate_is_told_by_its_sentence() {
+    for message in [
+        "Target language is invalid.",
+        "Source language is invalid.",
+        "Request failed: TARGET LANGUAGE IS INVALID",
+    ] {
+        let google = json!({ "error": {
+            "code": 400, "message": message, "status": "INVALID_ARGUMENT"
+        }});
+        assert_eq!(
+            kind(Service::Google, 400, &google),
+            Kind::UnsupportedLanguage,
+            "{message}"
+        );
+        assert_eq!(kind(Service::Google, 500, &google), Kind::ServerError);
+        assert_eq!(kind(Service::GoogleBasic, 400, &google), Kind::Rejected);
+    }
+    let other =
+        json!({ "error": { "message": "Target language can't be equal to source language." } });
+    assert_eq!(kind(Service::Google, 400, &other), Kind::Rejected);
+    // A refused key is told before the language its sentence names.
+    let key = json!({ "error": {
+        "message": "Target language is invalid.",
+        "details": [{ "reason": "API_KEY_INVALID" }]
+    }});
+    assert_eq!(kind(Service::Google, 400, &key), Kind::Unauthorized);
+}
+
+#[test]
+fn a_language_google_basic_does_not_translate_is_an_invalid_target_or_source() {
+    let invalid = |located: &[&str]| {
+        let errors: Vec<_> = located
+            .iter()
+            .map(|location| json!({ "reason": "invalid", "location": location }))
+            .collect();
+        json!({ "error": { "code": 400, "message": "Invalid Value", "errors": errors } })
+    };
+    let languages: [&[&str]; 4] = [&[], &["target"], &["source"], &["target", "source"]];
+    for located in languages {
+        assert_eq!(
+            kind(Service::GoogleBasic, 400, &invalid(located)),
+            Kind::UnsupportedLanguage,
+            "{located:?}"
+        );
+    }
+    let others: [&[&str]; 4] = [&["q"], &["format"], &["target", "q"], &["Target"]];
+    for located in others {
+        assert_eq!(
+            kind(Service::GoogleBasic, 400, &invalid(located)),
+            Kind::Rejected,
+            "{located:?}"
+        );
+    }
+    let unlocated =
+        json!({ "error": { "message": "INVALID VALUE", "errors": [{ "reason": "invalid" }] } });
+    assert_eq!(
+        kind(Service::GoogleBasic, 400, &unlocated),
+        Kind::UnsupportedLanguage
+    );
+    let worded = json!({ "error": { "message": "Invalid Value given" } });
+    assert_eq!(kind(Service::GoogleBasic, 400, &worded), Kind::Rejected);
+    assert_eq!(
+        kind(Service::GoogleBasic, 500, &invalid(&[])),
+        Kind::ServerError
+    );
+    assert_eq!(kind(Service::Google, 400, &invalid(&[])), Kind::Rejected);
 }
 
 #[test]

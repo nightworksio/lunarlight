@@ -1,8 +1,6 @@
 use super::*;
 use crate::table::TABLE;
 
-const FILE: &str = "crates/lunarlight-arch/src/table.rs";
-
 fn outside(manifest: &str) -> Vec<(usize, String)> {
     outside_the_table(manifest)
         .into_iter()
@@ -134,8 +132,6 @@ serde = { workspace = true, features = [
     \"derive\",
 ] }
 jiff.workspace = true # outside = \"1\"
-\"quoted\" = \"1\"
- = \"1\"
 ";
     assert_eq!(outside(manifest), []);
 }
@@ -160,38 +156,34 @@ fn an_inline_table_inherits_only_by_a_workspace_key_of_its_own() {
     );
 }
 
+/// A manifest may be written in any way TOML has: a name in quotes, a
+/// table in braces over several lines, a header with a space or a comment.
 #[test]
-fn a_header_names_a_dependency_table_only_by_its_last_keys() {
-    assert!(dependency_table("dependencies"));
-    assert!(dependency_table("dev-dependencies"));
-    assert!(dependency_table("target.x.build-dependencies"));
-    assert!(dependency_table("target.'cfg(unix)'.dependencies"));
-    assert!(!dependency_table("dependencies.serde"));
-    assert!(!dependency_table("workspace.dependencies"));
-    assert!(!dependency_table("target.dependencies"));
-    assert!(!dependency_table("targets.x.dependencies"));
-    assert!(!dependency_table("target.xdependencies"));
-    assert!(!dependency_table("xdependencies"));
-    assert!(matches!(placed("dependencies"), Place::Table));
-    assert!(matches!(placed("build-dependencies.cc"), Place::One("cc")));
-    assert!(matches!(placed("package"), Place::Elsewhere));
-    assert!(matches!(placed("dependencies.'quoted'"), Place::Elsewhere));
-    assert!(matches!(
-        placed("target.x.dependencies.serde"),
-        Place::One("serde")
-    ));
-    assert!(matches!(placed("dependencies.x.y"), Place::Elsewhere));
-    assert!(matches!(placed("workspace.dependencies"), Place::Elsewhere));
+fn a_dependency_is_read_however_its_author_wrote_it() {
+    let manifest = "\
+dependencies.dotted = \"1\"
+
+[ dev-dependencies ] # why
+\"quoted\" = \"1\"
+spread = { features = [
+    \"derive\",
+], workspace = true }
+fragment = { git = \"https://example.com/a#b\" }
+";
+    assert_eq!(
+        outside(manifest),
+        [named(1, "dotted"), named(4, "quoted"), named(8, "fragment")]
+    );
+    assert_eq!(outside("[dependencies\nserde = \"1\"\n"), []);
 }
 
 #[test]
-fn a_bare_key_is_letters_digits_and_the_three_marks() {
-    assert!(bare("serde_json"));
-    assert!(bare("js-sys.workspace"));
-    assert!(bare("a1"));
-    assert!(!bare(""));
-    assert!(!bare("\"quoted\""));
-    assert!(!bare("with space"));
+fn a_workspace_has_a_table_of_its_own_by_any_way_it_is_written() {
+    assert!(declares_dependencies("[workspace.dependencies] # why\n"));
+    assert!(declares_dependencies(
+        "[workspace]\ndependencies.a = \"1\"\n"
+    ));
+    assert!(!declares_dependencies("[workspace]\n[dependencies]\n"));
 }
 
 const SHARED: &str = "\
@@ -211,34 +203,17 @@ disallowed-types = [
 ]
 ";
 
+/// The file of a crate whose row says `bans`, as it is written.
+fn own(bans: Bans) -> String {
+    crate::clippy::written(SHARED, "# Why the crate lifts what it lifts.\n", bans)
+        .expect("a crate that lifts a ban carries a file")
+}
+
 /// The workspace's file with the ban on starting a process left out, which
 /// the crate that may hold `unsafe` carries for the test that starts PHP.
-const STARTS: &str = "\
-allow-unwrap-in-tests = true
-doc-valid-idents = [\"NightWorks\", \"..\"]
-disallowed-methods = [
-  { path = \"std::env::var\", reason = \"the environment is read through Secrets\" },
-  { path = \"std::time::SystemTime::now\", reason = \"time is read through Clock\" },
-]
-disallowed-types = [
-  { path = \"std::fs::File\", reason = \"the filesystem belongs to the caller\" },
-]
-";
-
-/// The workspace's file with the clock's ban left out, and a reason of the
-/// crate's own on another.
-const LIFTED: &str = "\
-# The workspace's clippy.toml, less one ban.
-allow-unwrap-in-tests = true
-doc-valid-idents = [\"NightWorks\", \"..\"]
-disallowed-methods = [
-  { path = \"std::env::var\", reason = \"a reason of this crate's own\" },
-]
-disallowed-types = [
-  { path=\"std::fs::File\", reason = \"the filesystem belongs to the caller\" },
-  { path = \"std::process::Command\", reason = \"a component spawns no process\" },
-]
-";
+fn starts() -> String {
+    own(Bans::Lifts(&["std::process::Command"]))
+}
 
 const NOW: &str = "std::time::SystemTime::now";
 
@@ -256,111 +231,6 @@ fn the_bans_of_a_clippy_toml_are_its_paths_outside_comments() {
     );
     assert_eq!(banned("allow-unwrap-in-tests = true\n").len(), 0);
     assert_eq!(banned("{ path }\n{ path = 1 }\n{ path = \"open\n").len(), 0);
-}
-
-#[test]
-fn the_settings_of_a_clippy_toml_are_its_lines_that_are_no_ban() {
-    let lines: Vec<&str> = settings(SHARED).into_iter().collect();
-    assert_eq!(
-        lines,
-        [
-            "allow-unwrap-in-tests = true",
-            "doc-valid-idents = [\"NightWorks\", \"..\"]"
-        ]
-    );
-}
-
-#[test]
-fn a_copy_less_exactly_the_lifted_bans_has_not_drifted() {
-    assert_eq!(drift(SHARED, LIFTED, &[NOW], FILE), [] as [String; 0]);
-    assert_eq!(drift(SHARED, SHARED, &[], FILE), [] as [String; 0]);
-    let stricter = format!("{LIFTED}disallowed-macros = [\n  {{ path = \"std::dbg\" }},\n]\n");
-    assert_eq!(
-        drift(SHARED, &stricter, &[NOW], FILE),
-        [] as [String; 0],
-        "a crate may ban more than the workspace does"
-    );
-}
-
-#[test]
-fn a_ban_the_copy_leaves_out_unlifted_is_named() {
-    assert_eq!(
-        drift(SHARED, LIFTED, &[], FILE),
-        [
-            "does not ban std::time::SystemTime::now, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in crates/lunarlight-arch/src/table.rs with the reason"
-        ]
-    );
-}
-
-#[test]
-fn a_lifted_ban_the_copy_still_holds_or_the_workspace_never_had_is_named() {
-    assert_eq!(
-        drift(SHARED, SHARED, &[NOW], FILE),
-        [
-            "still bans std::time::SystemTime::now, which the table lifts for this crate; drop it from the row in crates/lunarlight-arch/src/table.rs"
-        ]
-    );
-    assert_eq!(
-        drift(SHARED, LIFTED, &[NOW, "std::fs::read"], FILE),
-        [
-            "is allowed std::fs::read by the table, which the workspace's clippy.toml does not ban; drop it from the row in crates/lunarlight-arch/src/table.rs"
-        ]
-    );
-}
-
-#[test]
-fn a_setting_the_copy_does_not_repeat_is_named() {
-    let without = LIFTED.replace("allow-unwrap-in-tests = true\n", "");
-    assert_eq!(
-        drift(SHARED, &without, &[NOW], FILE),
-        ["does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml"]
-    );
-}
-
-#[test]
-fn a_list_is_repeated_when_it_holds_every_item_and_may_hold_more() {
-    let none: [String; 0] = [];
-    let more = SHARED.replace(
-        "[\"NightWorks\", \"..\"]",
-        "[ \"DynamoDB\",\"NightWorks\" , \"..\", ]",
-    );
-    assert_ne!(more, SHARED);
-    assert_eq!(unrepeated(SHARED, &more), none);
-    let fewer = SHARED.replace("[\"NightWorks\", \"..\"]", "[\"DynamoDB\", \"..\"]");
-    assert_eq!(
-        unrepeated(SHARED, &fewer),
-        ["does not repeat \"NightWorks\" of `doc-valid-idents` from the workspace's clippy.toml"]
-    );
-    let empty = SHARED.replace("[\"NightWorks\", \"..\"]", "[]");
-    assert_eq!(unrepeated(SHARED, &empty).len(), 2);
-    let gone = SHARED.replace("doc-valid-idents = [\"NightWorks\", \"..\"]\n", "");
-    assert_eq!(
-        unrepeated(SHARED, &gone),
-        [
-            "does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml"
-        ]
-    );
-    let other = SHARED.replace(
-        "doc-valid-idents = [\"NightWorks\", \"..\"]",
-        "other-list = [\"NightWorks\", \"..\"]",
-    );
-    assert_eq!(unrepeated(SHARED, &other).len(), 1);
-    let changed = SHARED.replace(
-        "allow-unwrap-in-tests = true",
-        "allow-unwrap-in-tests = false",
-    );
-    assert_eq!(
-        unrepeated(SHARED, &changed),
-        ["does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml"]
-    );
-    assert_eq!(
-        unrepeated(SHARED, ""),
-        [
-            "does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml",
-            "does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml",
-        ]
-    );
-    assert_eq!(unrepeated("", SHARED), none, "a crate may set more");
 }
 
 /// A directory of this test's own, removed when the test ends however it
@@ -442,56 +312,65 @@ fn a_crate_under_every_ban_carries_no_clippy_toml() {
 }
 
 #[test]
-fn an_adapter_and_the_tooling_carry_whatever_clippy_toml_they_need() {
+fn an_adapter_and_the_tooling_carry_the_workspace_s_settings_and_no_ban() {
     let scratch = Scratch::new("own");
+    let written = own(Bans::Own);
     let packages = vec![
-        scratch.member("arch", "lunarlight-arch", MANIFEST, Some(OWN)),
-        scratch.member("fetch", "lunarlight-egress-fetch", MANIFEST, Some(OWN)),
-        scratch.member("spin", "lunarlight-egress-wasi", MANIFEST, None),
-    ];
-    assert_eq!(scratch.findings(packages), Ok(Vec::new()));
-}
-
-/// The settings of the workspace's file, one more name, and no ban.
-const OWN: &str =
-    "allow-unwrap-in-tests = true\ndoc-valid-idents = [\"DynamoDB\", \"NightWorks\", \"..\"]\n";
-
-#[test]
-fn a_clippy_toml_with_bans_of_its_own_still_repeats_every_other_setting() {
-    let scratch = Scratch::new("settings");
-    let packages = vec![
-        scratch.member("arch", "lunarlight-arch", MANIFEST, Some("")),
+        scratch.member("arch", "lunarlight-arch", MANIFEST, Some(written.as_str())),
         scratch.member(
             "fetch",
             "lunarlight-egress-fetch",
             MANIFEST,
-            Some("allow-unwrap-in-tests = true\ndoc-valid-idents = [\"..\"]\n"),
+            Some(written.as_str()),
         ),
+        scratch.member("spin", "lunarlight-egress-wasi", MANIFEST, None),
     ];
+    assert_eq!(scratch.findings(packages), Ok(Vec::new()));
+
+    let banning = own(Bans::Lifts(&[]));
+    let packages =
+        vec![scratch.member("arch", "lunarlight-arch", MANIFEST, Some(banning.as_str()))];
     assert_eq!(
         scratch.findings(packages),
-        Ok(vec![
-            "crates/arch/clippy.toml:1: does not repeat `allow-unwrap-in-tests = true` from the workspace's clippy.toml".to_owned(),
-            "crates/arch/clippy.toml:1: does not repeat `doc-valid-idents = [\"NightWorks\", \"..\"]` from the workspace's clippy.toml".to_owned(),
-            "crates/fetch/clippy.toml:1: does not repeat \"NightWorks\" of `doc-valid-idents` from the workspace's clippy.toml".to_owned(),
-        ])
+        Ok(vec![STALE.replace("{crate}", "arch")]),
+        "a file of its own holds no ban"
     );
 }
+
+/// What the rule says of a file that is not what is written.
+const STALE: &str = "crates/{crate}/clippy.toml:1: is not what the workspace's clippy.toml and the crate's row in crates/lunarlight-arch/src/table.rs write; write it again with `cargo run -p lunarlight-arch -- clippy --write`";
 
 #[test]
 fn a_crate_with_lifted_bans_carries_the_workspace_s_file_less_exactly_those() {
     let scratch = Scratch::new("lifted");
-    let kept = scratch.member("clock", "lunarlight-clock", MANIFEST, Some(LIFTED));
+    let written = own(Bans::Lifts(&[NOW]));
+    let kept = scratch.member(
+        "clock",
+        "lunarlight-clock",
+        MANIFEST,
+        Some(written.as_str()),
+    );
     assert_eq!(scratch.findings(vec![kept]), Ok(Vec::new()));
 
-    let drifted = scratch.member("clock", "lunarlight-clock", MANIFEST, Some(""));
-    let found = scratch.findings(vec![drifted]).expect("the files are read");
-    assert_eq!(found.len(), 5, "three bans and two settings are gone");
+    let by_hand = written.replace("allow-unwrap-in-tests = true\n", "");
+    let drifted = scratch.member(
+        "clock",
+        "lunarlight-clock",
+        MANIFEST,
+        Some(by_hand.as_str()),
+    );
     assert_eq!(
-        found.first().map(String::as_str),
-        Some(
-            "crates/clock/clippy.toml:1: does not ban std::env::var, which the workspace's clippy.toml bans; repeat the ban, or lift it for this crate in crates/lunarlight-arch/src/table.rs with the reason"
-        )
+        scratch.findings(vec![drifted]),
+        Ok(vec![STALE.replace("{crate}", "clock")])
+    );
+
+    let unsaid = written.replace("# Why the crate lifts what it lifts.\n", "");
+    let unsaid = scratch.member("clock", "lunarlight-clock", MANIFEST, Some(unsaid.as_str()));
+    assert_eq!(
+        scratch.findings(vec![unsaid]),
+        Ok(vec![
+            "crates/clock/clippy.toml:1: says not why the crate lifts the bans its row in crates/lunarlight-arch/src/table.rs lifts; say it in a comment at its top".to_owned()
+        ])
     );
 }
 
@@ -502,7 +381,7 @@ fn a_crate_with_lifted_bans_and_no_clippy_toml_is_named() {
     assert_eq!(
         scratch.findings(vec![bare]),
         Ok(vec![
-            "crates/clock/clippy.toml:1: is missing: the table lifts bans for lunarlight-clock, which carries no clippy.toml of its own; drop the lift from its row".to_owned()
+            "crates/clock/clippy.toml:1: is missing: the table lifts bans for lunarlight-clock, which carries no clippy.toml of its own; drop the lift from its row, or say why it lifts them in a comment in its own clippy.toml and run `cargo run -p lunarlight-arch -- clippy --write`".to_owned()
         ])
     );
 }
@@ -548,13 +427,13 @@ fn the_crate_that_may_hold_unsafe_sets_every_lint_of_the_root_as_strictly() {
     let scratch = Scratch::new("copied");
     std::fs::write(scratch.0.join("Cargo.toml"), LINTED).expect("the manifest is written");
     let copy = "[package]\nname = \"member\"\n\n[lints.rust]\nmissing_docs = \"forbid\"\n\n[lints.clippy]\ntodo = \"deny\"\nundocumented_unsafe_blocks = \"deny\"\n";
-    let kept = scratch.member("php", "lunarlight-php", copy, Some(STARTS));
+    let kept = scratch.member("php", "lunarlight-php", copy, Some(starts().as_str()));
     assert_eq!(scratch.findings(vec![kept]), Ok(Vec::new()));
 
     let behind = copy
         .replace("todo = \"deny\"\n", "")
         .replace("missing_docs = \"forbid\"", "missing_docs = \"warn\"");
-    let behind = scratch.member("php", "lunarlight-php", &behind, Some(STARTS));
+    let behind = scratch.member("php", "lunarlight-php", &behind, Some(starts().as_str()));
     assert_eq!(
         scratch.findings(vec![behind]),
         Ok(vec![
@@ -577,7 +456,7 @@ fn a_crate_that_inherits_or_may_stop_the_process_copies_no_lints() {
         scratch.member("fuzz", "lunarlight-fuzz", bare, None),
         // The crate that may hold `unsafe` would inherit the lint that
         // forbids it, which the compiler then holds it to.
-        scratch.member("php", "lunarlight-php", INHERITS, Some(STARTS)),
+        scratch.member("php", "lunarlight-php", INHERITS, Some(starts().as_str())),
     ];
     assert_eq!(scratch.findings(packages), Ok(Vec::new()));
 }
@@ -593,7 +472,12 @@ fn a_crate_of_another_workspace_inherits_lints_as_strict_as_the_root_s() {
     };
     let php = |manifest: &str| Package {
         workspace: apart.clone(),
-        ..scratch.member("apart/more", "lunarlight-php", manifest, Some(STARTS))
+        ..scratch.member(
+            "apart/more",
+            "lunarlight-php",
+            manifest,
+            Some(starts().as_str()),
+        )
     };
     std::fs::create_dir_all(&apart).expect("the directory is made");
     std::fs::write(apart.join("Cargo.lock"), "").expect("the lockfile is written");

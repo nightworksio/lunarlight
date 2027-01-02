@@ -15,7 +15,7 @@ impl Explain for RuleError {
         let (what, todo) = match self {
             Self::Marker { .. } => (
                 "The marker cannot stand in place of a credential.".to_owned(),
-                "Use one line of text that does not end the way it or another marker begins, such as [REDACTED].",
+                "Use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED].",
             ),
             Self::Pattern { name, .. } => (
                 format!("The pattern of the shape {name} cannot be read."),
@@ -24,6 +24,10 @@ impl Explain for RuleError {
             Self::Known => (
                 "The known values are too many or too long to be looked for at once.".to_owned(),
                 "Hand over fewer values, and credentials alone.",
+            ),
+            Self::Replacement => (
+                "A text that replaces a known value cannot stand in its place.".to_owned(),
+                "Use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE].",
             ),
             Self::MarkerKey => (
                 "The key markers are drawn with is too short.".to_owned(),
@@ -77,8 +81,8 @@ mod tests {
                     marker: "a\nb".to_owned(),
                 },
                 "The marker cannot stand in place of a credential.",
-                "Use one line of text that does not end the way it or another marker begins, such as [REDACTED].",
-                "\"a\\nb\" cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]",
+                "Use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED].",
+                "\"a\\nb\" cannot stand in place of a credential; use one line of text, 3 bytes or more, that does not end the way it or another marker begins, such as [REDACTED]",
             ),
             (
                 RuleError::Pattern {
@@ -94,6 +98,12 @@ mod tests {
                 "The known values are too many or too long to be looked for at once.",
                 "Hand over fewer values, and credentials alone.",
                 "the known values are too many or too long to be looked for at once",
+            ),
+            (
+                RuleError::Replacement,
+                "A text that replaces a known value cannot stand in its place.",
+                "Use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE].",
+                "a text that replaces a known value cannot stand in its place; use one line of text, 3 bytes or more, that holds no known value and neither begins nor ends as it or another marker does, such as [GONE]",
             ),
             (
                 RuleError::MarkerKey,

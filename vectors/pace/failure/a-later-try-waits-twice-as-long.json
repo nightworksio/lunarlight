@@ -1,0 +1,23 @@
+{
+  "component": "pace",
+  "case": "failure/a-later-try-waits-twice-as-long",
+  "input": {
+    "failure": {
+      "made": "again",
+      "reason": "down"
+    },
+    "attempt": 2,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 2000
+      }
+    }
+  }
+}

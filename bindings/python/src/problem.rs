@@ -5,10 +5,10 @@
 use lunarlight_bridge::problem as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::guarded;
+use crate::failure::{Result, guarded, guarded_over};
 
 /// Adds the functions of `problem` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_function(wrap_pyfunction!(problem_document, module)?)?;
     module.add_function(wrap_pyfunction!(problem_folded, module)?)?;
     module.add_function(wrap_pyfunction!(problem_explained, module)?)?;
@@ -19,27 +19,27 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
 /// The document of the problem the JSON `problem` writes, and what a
 /// process that ends on it exits with, as JSON.
 #[pyfunction]
-fn problem_document(problem: &str) -> PyResult<String> {
-    guarded(|| bridge::document(problem))
+fn problem_document(problem: &str) -> Result<String> {
+    guarded_over(problem.len(), || bridge::document(problem))
 }
 
 /// The problems of the JSON list `problems`, each said once, with how often
 /// it came, as JSON.
 #[pyfunction]
-fn problem_folded(problems: &str) -> PyResult<String> {
-    guarded(|| bridge::folded(problems))
+fn problem_folded(problems: &str) -> Result<String> {
+    guarded_over(problems.len(), || bridge::folded(problems))
 }
 
 /// Whether what the JSON `declared` declares about a code explains it, and
 /// its exit is a failure's.
 #[pyfunction]
-fn problem_explained(declared: &str) -> PyResult<bool> {
+fn problem_explained(declared: &str) -> Result<bool> {
     guarded(|| bridge::explained(declared))
 }
 
 /// What the retry the JSON `retry` writes comes to after its attempt, as
 /// JSON.
 #[pyfunction]
-fn problem_retry(retry: &str) -> PyResult<String> {
+fn problem_retry(retry: &str) -> Result<String> {
     guarded(|| bridge::retry(retry))
 }

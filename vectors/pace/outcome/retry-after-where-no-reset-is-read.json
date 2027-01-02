@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "outcome/retry-after-where-no-reset-is-read",
+  "input": {
+    "reset": false,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "3"
+        ],
+        [
+          "RateLimit-Reset",
+          "45"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 3000
+    }
+  }
+}

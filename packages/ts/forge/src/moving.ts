@@ -9,6 +9,7 @@
 // to a request the server behind it finished. So the branch is read after it, and where it is says
 // what became of the move.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 
 import { HEADS } from './branch.ts';
@@ -38,11 +39,7 @@ interface Standing {
     readonly at: string | undefined;
 }
 
-/**
- * The read of `repository`'s node id and of where `branch` is.
- *
- * @internal
- */
+/** The read of `repository`'s node id and of where `branch` is. */
 export function readStanding(repository: Repository, branch: string): HttpRequest {
     const path = repository.path();
     const variables = {
@@ -56,7 +53,6 @@ export function readStanding(repository: Repository, branch: string): HttpReques
 /**
  * What `response` answers {@link readStanding} with.
  *
- * @internal
  * @throws {ForgeError} `missing` where GitHub shows the token no such repository, and as a query of
  *   the GraphQL API is refused
  */
@@ -85,8 +81,6 @@ export function standing(response: HttpResponse): Standing {
  * The move of `branch` of `repository`, whose node id is `id`, from `head` alone to `commit`, which
  * follows on from it unless `force` says it may be any commit: `beforeOid` keeps the move to a
  * branch still at `head` either way.
- *
- * @internal
  */
 export function moveFrom(
     repository: Repository,
@@ -101,11 +95,7 @@ export function moveFrom(
     return graphqlRequest(repository.api(), MOVE, { input });
 }
 
-/**
- * Why `response` does not say that {@link moveFrom} moved the branch, or nothing where it does.
- *
- * @internal
- */
+/** Why `response` does not say that {@link moveFrom} moved the branch, or nothing where it does. */
 export function moveUnsaid(response: HttpResponse): ForgeError | undefined {
     try {
         const moved = data('github', response, (node) => {
@@ -115,7 +105,7 @@ export function moveUnsaid(response: HttpResponse): ForgeError | undefined {
         return moved === undefined ? malformed() : undefined;
     } catch (error) {
         // All that reading an answer throws.
-        return error as ForgeError;
+        return thrownAs(error, ForgeError);
     }
 }
 
@@ -123,7 +113,6 @@ export function moveUnsaid(response: HttpResponse): ForgeError | undefined {
  * The commit where the move from `head` to it, which GitHub answered with `unsaid`, was made, as
  * `response` to {@link readStanding} says where the branch is.
  *
- * @internal
  * @throws {ForgeError} `conflict` where the branch is at another commit than these two, `missing`
  *   where it is not there, and `unsaid` where it is still at `head`, or was not read either
  */

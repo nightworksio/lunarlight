@@ -83,10 +83,8 @@ impl Address {
     /// An `IpError` where it is empty, longer than `MOST_BYTES` (refused
     /// before it is read), an IPv6 address with a zone, or no address.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        lunarlight_ip::read(&String::from_utf8_lossy(text.into()))
-            .map(Self)
-            .map_err(IpError::thrown)
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        lunarlight_ip::read(text).map(Self).map_err(IpError::thrown)
     }
 
     /// The address of these 4 or 16 bytes, in the order a network sends
@@ -103,7 +101,8 @@ impl Address {
         }
         <[u8; 16]>::try_from(bytes)
             .map(|sixteen| Self(IpAddr::V6(Ipv6Addr::from(sixteen))))
-            .or(Err(IpError::thrown(lunarlight_ip::Error::Address)))
+            .or(Err(lunarlight_ip::Error::Address))
+            .map_err(IpError::thrown)
     }
 
     /// 4 or 6.
@@ -219,8 +218,9 @@ impl Carried {
     ///
     /// As `Address::carried()`.
     fn of(carried: lunarlight_ip::Carried) -> Result<Self, PhpException> {
-        let unknown = failure::failed("the crate named a form PHP has no case for", carried.name());
-        let form = Form::try_from(carried.name()).or(Err(unknown))?;
+        let form = Form::try_from(carried.name()).ok();
+        let unknown = ("the crate named a form PHP has no case for", carried.name());
+        let form = form.ok_or(unknown).map_err(failure::unmet)?;
         Ok(Self {
             form,
             ipv4: carried.ipv4(),

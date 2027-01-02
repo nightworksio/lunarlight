@@ -10,22 +10,22 @@ import (
 	"github.com/nightworksio/lunarlight-go/secret"
 )
 
-redactor, err := redact.New(redact.WithKnown(secret.NewNamed("DATABASE", "hunter2")))
+redactor, err := redact.New(ctx, redact.WithKnown(secret.NewNamed("DATABASE", "hunter2")))
 report := redact.Report{}
-text, err := redactor.Text("password=hunter2 sent", report) // "password=[REDACTED] sent"
-value, err := redactor.Value(map[string]any{"token": "abc"}, nil)
+text, err := redactor.Text(ctx, "password=hunter2 sent", report) // "password=[REDACTED] sent"
+value, err := redactor.Value(ctx, map[string]any{"token": "abc"}, nil)
 // value is map[token:[REDACTED]]; report counts what each rule took out
 ```
 
 Three kinds of rule work together in a `Redactor`: by key (`Keys`), by
-shape (`Shape`, with the shapes that ship in `Standard()`) and by known
+shape (`Shape`, with the shapes that ship in `Standard(ctx)`) and by known
 value (`WithKnown`, of `secret.Secret`s, each written as `[REDACTED:NAME]`
 by its name with `WithNamedKnown(true)`). Whatever is left out is what
 ships: the marker `[REDACTED]`, the keys of the credential and
 private-content sets, and every standard shape.
 
 Four promises hold for every rule: the rules read the text as it arrived;
-redacting twice is redacting once; a `Stream`, from `redactor.Stream()`,
+redacting twice is redacting once; a `Stream`, from `redactor.Stream(ctx)`,
 answers as `Text` does wherever its bytes were cut; and twice the text is
 twice the work, whatever is in it.
 
@@ -33,6 +33,11 @@ The engine is built with `fast-patterns`: the patterns are searched by a
 machine drawn up as a text is read. On Linux, on x86-64, 1 MB of a log takes
 474 ms with it and 1,671 without, and a line of 188 bytes 59 us and 172. It
 costs 106 KB of the module and about 0.3 MB of memory.
+
+`WithKnownAs("<user>", name)` writes a text of its own in place of a known
+value. With `WithShortestKnown(4)`, no known value of fewer characters is looked
+for, as a short one stands in every text: it is shown, and
+`redactor.LeftOut(ctx)` names each.
 
 With `WithReferences(keys)`, a secret's name under one of those keys
 (`secret = "API_TOKEN"`) is left, and so is a marker
@@ -55,20 +60,24 @@ nothing of the secret.
 
 Beside the redactor:
 
-- `NewGate(secrets)` checks a text once more, for the secrets you hold,
+- `NewGate(ctx, secrets)` checks a text once more, for the secrets you hold,
   before it is written, and hands back a `Checked` text or `ErrLeak`. It
   shares no code with the redactor.
-- `Spellings(secret)` is a known value as a URL, a form, a JSON string and
-  Base64 write it, each a secret to hand a redactor.
-- `Keys.Holds(name)` answers whether a name alone says that what is under it
-  is to be removed, before there is a value: `Credentials().Holds("DB_PASSWORD")`.
-- `IsReference(name)` answers whether a name is one a redactor leaves as a
+- `Spellings(ctx, secret)` is a known value as written and as Base64 writes it,
+  each a secret to hand a redactor. A redactor finds a value a URL, a form
+  or JSON escaped by itself.
+- `Keys.Holds(ctx, name)` answers whether a name alone says that what is
+  under it is to be removed, before there is a value:
+  `Credentials().Holds(ctx, "DB_PASSWORD")`.
+- `IsReference(ctx, name)` answers whether a name is one a redactor leaves as a
   reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
-- `NewLearned(shortest)` holds the values learned while the process runs,
-  each until it can no longer be valid by the clock `Timed` gives it: a
-  value whose expiry is known, however often it is sent, the margin past it.
-- `NewAlike(StandardFresh())` tells whether a recorded value holds what is
-  taken again, where a service makes UUIDs, hexadecimal and moments afresh
+- `NewLearned(ctx, shortest)` holds the values learned while the process runs,
+  each until it can no longer be valid by the system's clock, or the one
+  `Timed` gives it: a value whose expiry is known, however often it is
+  sent, the margin past it. `ForGood(ctx)` turns the clock off. The clock is
+  read to the millisecond, cut down, and an expiry to the millisecond, cut up.
+- `NewAlike(ctx, StandardFresh())` tells whether a recorded value holds
+  what is taken again, where a service makes UUIDs, hexadecimal and moments afresh
   on every run.
 
 Rules that cannot be made are a `*RuleError`, with its `Kind`; a value with

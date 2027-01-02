@@ -148,7 +148,7 @@ namespace Lunarlight\OAuth {
         }
 
         /** The same assertion, naming the key it is signed by as `keyId`, its header's `kid`. */
-        public function keyId(string $key_id): self
+        public function keyId(string $keyId): self
         {
         }
 
@@ -339,11 +339,11 @@ namespace Lunarlight\OAuth {
         public const int MOST_CALLBACK_FIELDS = 64;
 
         /**
-         * A request for a code for the client `client_id`, sending `state` and the challenge of
+         * A request for a code for the client `clientId`, sending `state` and the challenge of
          * `verifier`. Each is what keeps the code to the browser that asked for it, so neither is
          * left out.
          */
-        public function __construct(string $client_id, State $state, Verifier $verifier)
+        public function __construct(string $clientId, State $state, Verifier $verifier)
         {
         }
 

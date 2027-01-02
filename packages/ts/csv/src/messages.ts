@@ -5,11 +5,6 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/** CSV is a table written as text: a row on each line, its cells split by commas. */
-export function kindTooLarge(): said.Message {
-    return new said.Message('csv.kind.too_large', 'the file is larger than is read');
-}
-
 /** CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes. */
 export function kindNotText(): said.Message {
     return new said.Message('csv.kind.not_text', 'a byte is not text in an encoding that is read');
@@ -43,14 +38,6 @@ export function kindTooManyFileCells(): said.Message {
 /** CSV is a table written as text: a row on each line, its cells split by commas. */
 export function kindCellTooLong(): said.Message {
     return new said.Message('csv.kind.cell_too_long', 'a cell is longer than is read');
-}
-
-/** What is one of the messages under `kind`. The bytes are those of the file, counted from 0. */
-export function partAt(what: said.Message, at: number | bigint): said.Message {
-    return new said.Message('csv.part.at', `${what.english}, at byte ${at}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
 }
 
 /** What is one of the messages under `kind`. The number is the most that is read. */

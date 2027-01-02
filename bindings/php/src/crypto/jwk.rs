@@ -20,7 +20,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 
 use super::{Algorithm, KeyError, KeyKind, PrivateKey, PublicKey, SharedKey};
 use crate::secret::Secret;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// One JSON Web Key: an RSA key, an EC key on P-256 or P-384, an Ed25519
 /// key, or a shared secret, public or private, with its `kid`, `alg` and
@@ -263,6 +263,6 @@ impl Jwk {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn jwk(&self) -> Result<&lunarlight_crypto::Jwk, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }

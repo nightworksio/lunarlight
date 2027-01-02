@@ -11,7 +11,8 @@
 //! row is not answered: it says whether more follow, so no page needs a
 //! count of all rows to know it is the last.
 
-use lunarlight_crypto::{Hash, SharedKey, decode_base64url, encode_base64url, hmac, hmac_holds};
+use lunarlight_crypto::{Hash, SharedKey, hmac, hmac_holds};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_said::Message;
 use lunarlight_store::Value;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
@@ -145,6 +146,7 @@ impl Offset {
 /// "total": 75, "more": true}`, with no `total` where none was counted;
 /// [`page_schema!`](crate::page_schema) is its JSON Schema.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Page<T> {
     /// The page's rows, in the statement's order.
     pub items: Vec<T>,
@@ -472,6 +474,7 @@ fn counted(body: &[u8]) -> Option<(&[u8], &[u8])> {
 /// on the last page; [`slice_schema!`](crate::slice_schema) is its JSON
 /// Schema.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Slice<T> {
     /// The page's rows, in the statement's order.
     pub items: Vec<T>,

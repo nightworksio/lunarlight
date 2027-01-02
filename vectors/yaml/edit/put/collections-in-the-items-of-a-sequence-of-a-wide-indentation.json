@@ -1,0 +1,32 @@
+{
+  "component": "yaml",
+  "case": "edit/put/collections-in-the-items-of-a-sequence-of-a-wide-indentation",
+  "input": {
+    "text": "a:\n    b: 1\n",
+    "path": [
+      "a",
+      "c"
+    ],
+    "value": [
+      {
+        "$mapping": [
+          [
+            "d",
+            1
+          ],
+          [
+            "e",
+            2
+          ]
+        ]
+      },
+      [
+        "f",
+        "g"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "a:\n    b: 1\n    c:\n        - d: 1\n          e: 2\n        - - f\n          - g\n"
+  }
+}

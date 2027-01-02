@@ -5,7 +5,7 @@
 // `crates/lunarlight-http/data/special-use.txt`, whose README says what its lines hold, and a test
 // holds this copy to it. Take a newer registry there, and copy the file in here whole.
 
-import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 /** The sets of special-use names, a set to a line: its name, then its names. */
 export const SPECIAL_USE: string =
@@ -14,11 +14,33 @@ export const SPECIAL_USE: string =
     'private internal\n' +
     'customary lan localdomain\n';
 
-/** The sets `specialUse` reads: IANA's registry, and the names set aside for a network's own. */
-const SPECIAL = ['registry', 'private'];
+/**
+ * The names of the sets `sets` of `registry`, a set to a line as {@link SPECIAL_USE} writes them,
+ * the longest first.
+ *
+ * @internal
+ */
+export function namesOf(
+    sets: readonly string[],
+    registry: string = SPECIAL_USE,
+): readonly string[] {
+    // A text split holds one part at least.
+    return registry
+        .split('\n')
+        .map((line) => line.split(' ') as [string, ...string[]])
+        .filter(([set]) => sets.includes(set))
+        .flatMap(([, ...names]) => names)
+        .sort((one, other) => other.length - one.length);
+}
 
-/** The set `customary` reads. */
-const CUSTOMARY = ['customary'];
+/**
+ * The names `specialUse` reads: IANA's registry, and the names set aside for a network's own. They
+ * are read from the registry once, since an egress check asks for every host.
+ */
+const SPECIAL = namesOf(['registry', 'private']);
+
+/** The names `customary` reads. */
+const CUSTOMARY = namesOf(['customary']);
 
 /**
  * The special-use name `name` is or is under, by IANA's registry and `internal`, in lower case, or
@@ -44,24 +66,11 @@ export function customary(name: string): string | undefined {
 }
 
 /**
- * The longest name of the sets `sets` of `registry`, a set to a line as {@link SPECIAL_USE} writes
- * them, that `name` is or is under.
+ * The longest of `names`, the longest first, that `name` is or is under.
  *
  * @internal
  */
-export function listed(
-    name: string,
-    sets: readonly string[],
-    registry: string = SPECIAL_USE,
-): string | undefined {
+export function listed(name: string, names: readonly string[]): string | undefined {
     const unrooted = lower(trimmedEnd(name, '.'));
-    // A text split holds one part at least.
-    const [longest] = registry
-        .split('\n')
-        .map((line) => line.split(' ') as [string, ...string[]])
-        .filter(([set]) => sets.includes(set))
-        .flatMap(([, ...names]) => names)
-        .filter((one) => unrooted === one || unrooted.endsWith(`.${one}`))
-        .sort((one, other) => other.length - one.length);
-    return longest;
+    return names.find((one) => unrooted === one || unrooted.endsWith(`.${one}`));
 }

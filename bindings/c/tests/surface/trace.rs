@@ -1,6 +1,8 @@
 //! The bridge's `trace` module, through the C ABI. An export's body is
 //! read once, as it is handed over, so the runner reads it as the bridge's.
 
+use std::time::Duration;
+
 use lunarlight_c::trace::logger::{
     LunarlightLogger, lunarlight_trace_logger_counts, lunarlight_trace_logger_due,
     lunarlight_trace_logger_emit, lunarlight_trace_logger_free, lunarlight_trace_logger_new,
@@ -21,7 +23,7 @@ use lunarlight_c::trace::{
     lunarlight_trace_export_host, lunarlight_trace_export_records, lunarlight_trace_export_request,
     lunarlight_trace_export_secret, lunarlight_trace_export_secrets,
     lunarlight_trace_export_signal, lunarlight_trace_received, lunarlight_trace_span_context,
-    lunarlight_trace_span_end, lunarlight_trace_span_free, lunarlight_trace_span_name,
+    lunarlight_trace_span_end_ns, lunarlight_trace_span_free, lunarlight_trace_span_name,
     lunarlight_trace_span_recording, lunarlight_trace_span_set, lunarlight_trace_span_status,
     lunarlight_trace_traceparent, lunarlight_trace_tracer_begin,
     lunarlight_trace_tracer_carried_on, lunarlight_trace_tracer_counts,
@@ -31,8 +33,8 @@ use lunarlight_c::trace::{
 };
 
 use super::redact::Redactor;
-use super::secret::{Secret, handles, lent};
-use super::{Failure, Owned, bytes, called, checked, kept, text};
+use super::secret::{Secret, handles};
+use super::{Failure, Instant, Owned, bytes, called, checked, kept, text};
 
 /// What `call`, lent the text `given`, answers.
 fn read(
@@ -79,7 +81,8 @@ impl Endpoint {
                 lunarlight_trace_endpoint_new(
                     given.as_ptr(),
                     given.len(),
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     failure,
                 )
@@ -184,7 +187,7 @@ impl Tracer {
         .map(|made| Self(Owned::new(made, lunarlight_trace_tracer_free)))
     }
 
-    pub fn begin(&self, begun: &str, random: &[u8], now: f64) -> Result<Option<Span>, Failure> {
+    pub fn begin(&self, begun: &str, random: &[u8], now: Instant) -> Result<Option<Span>, Failure> {
         let begun = called(|out, failure| {
             // SAFETY: the span and the random bytes are lent for the call.
             unsafe {
@@ -194,7 +197,7 @@ impl Tracer {
                     begun.len(),
                     random.as_ptr(),
                     random.len(),
-                    now,
+                    now.milliseconds(),
                     out,
                     failure,
                 )
@@ -230,9 +233,11 @@ impl Tracer {
         called(|out, failure| lunarlight_trace_tracer_pending(self.0.lent(), out, failure)).unwrap()
     }
 
-    pub fn due(&self, now: f64) -> bool {
-        called(|out, failure| lunarlight_trace_tracer_due(self.0.lent(), now, out, failure))
-            .unwrap()
+    pub fn due(&self, now: Instant) -> bool {
+        called(|out, failure| {
+            lunarlight_trace_tracer_due(self.0.lent(), now.milliseconds(), out, failure)
+        })
+        .unwrap()
     }
 
     pub fn take(&self) -> Option<Export> {
@@ -307,8 +312,10 @@ impl Span {
         })
     }
 
-    pub fn end(&self, now: f64) {
-        checked(|failure| lunarlight_trace_span_end(self.0.lent(), now, failure)).unwrap();
+    pub fn end(&self, lasted: Duration) {
+        let nanoseconds = u64::try_from(lasted.as_nanos()).unwrap();
+        checked(|failure| lunarlight_trace_span_end_ns(self.0.lent(), nanoseconds, failure))
+            .unwrap();
     }
 }
 
@@ -316,7 +323,7 @@ impl Span {
 pub struct Meter(pub Owned<LunarlightMeter>);
 
 impl Meter {
-    pub fn new(described: &str, redactor: &Redactor, now: f64) -> Result<Self, Failure> {
+    pub fn new(described: &str, redactor: &Redactor, now: Instant) -> Result<Self, Failure> {
         called(|out, failure| {
             // SAFETY: the configuration is lent for the call.
             unsafe {
@@ -324,7 +331,7 @@ impl Meter {
                     described.as_ptr(),
                     described.len(),
                     redactor.0.lent(),
-                    now,
+                    now.milliseconds(),
                     out,
                     failure,
                 )
@@ -381,10 +388,16 @@ impl Meter {
         .map(|made| Histogram(Owned::new(made, lunarlight_trace_histogram_free)))
     }
 
-    pub fn take(&self, endpoint: &Endpoint, now: f64) -> Option<Export> {
+    pub fn take(&self, endpoint: &Endpoint, now: Instant) -> Option<Export> {
         Export::taken(
             called(|out, failure| {
-                lunarlight_trace_meter_take(self.0.lent(), endpoint.0.lent(), now, out, failure)
+                lunarlight_trace_meter_take(
+                    self.0.lent(),
+                    endpoint.0.lent(),
+                    now.milliseconds(),
+                    out,
+                    failure,
+                )
             })
             .unwrap(),
         )
@@ -415,10 +428,10 @@ impl Meter {
         )
     }
 
-    pub fn prometheus(&self, now: f64) -> String {
+    pub fn prometheus(&self, now: Instant) -> String {
         text(
             called(|out, failure| {
-                lunarlight_trace_meter_prometheus(self.0.lent(), now, out, failure)
+                lunarlight_trace_meter_prometheus(self.0.lent(), now.milliseconds(), out, failure)
             })
             .unwrap(),
         )
@@ -486,7 +499,7 @@ impl Logger {
         .map(|made| Self(Owned::new(made, lunarlight_trace_logger_free)))
     }
 
-    pub fn emit(&self, emitted: &str, now: f64) -> Result<(), Failure> {
+    pub fn emit(&self, emitted: &str, now: Instant) -> Result<(), Failure> {
         checked(|failure| {
             // SAFETY: the record is lent for the call.
             unsafe {
@@ -494,7 +507,7 @@ impl Logger {
                     self.0.lent(),
                     emitted.as_ptr(),
                     emitted.len(),
-                    now,
+                    now.milliseconds(),
                     failure,
                 )
             }
@@ -512,9 +525,11 @@ impl Logger {
         called(|out, failure| lunarlight_trace_logger_pending(self.0.lent(), out, failure)).unwrap()
     }
 
-    pub fn due(&self, now: f64) -> bool {
-        called(|out, failure| lunarlight_trace_logger_due(self.0.lent(), now, out, failure))
-            .unwrap()
+    pub fn due(&self, now: Instant) -> bool {
+        called(|out, failure| {
+            lunarlight_trace_logger_due(self.0.lent(), now.milliseconds(), out, failure)
+        })
+        .unwrap()
     }
 
     pub fn take(&self) -> Option<Export> {

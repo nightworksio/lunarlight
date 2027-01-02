@@ -5,6 +5,8 @@
     "text": "<!DOCTYPE html>\n<html><head><title>Home</title></head><body></body></html>"
   },
   "expect": {
-    "error": "not_a_feed"
+    "error": "not_a_feed",
+    "at": 16,
+    "line": 2
   }
 }

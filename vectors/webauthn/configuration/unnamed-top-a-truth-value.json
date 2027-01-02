@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/unnamed-top-a-truth-value",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"unnamed_top\":true}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

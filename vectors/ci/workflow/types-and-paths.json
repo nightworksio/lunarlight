@@ -29,7 +29,9 @@
       ],
       "permissions": null,
       "env": null,
-      "jobs": []
+      "defaults": null,
+      "jobs": [],
+      "images": []
     }
   }
 }

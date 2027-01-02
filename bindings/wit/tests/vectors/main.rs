@@ -2,9 +2,9 @@
 //! component by the bridge's own runners.
 //!
 //! This is built into a component of its own, which imports the world that
-//! `lunarlight_component` exports. `tests/wasmtime.mjs` composes the two and
-//! runs them under wasmtime, so each vector crosses the boundary between two
-//! components as an application's call does: its request a value of the
+//! `lunarlight-wit-component` exports. `tests/wasmtime.mjs` composes the two
+//! and runs them under wasmtime, so each vector crosses the boundary between
+//! two components as an application's call does: its request a value of the
 //! world's types, its answer one too, and every secret a handle.
 //!
 //! The runners are the bridge's files, which reach the surface through
@@ -51,11 +51,13 @@ mod caller {
                 import nightworksio:lunarlight/http@0.1.0;
                 import nightworksio:lunarlight/locale@0.1.0;
                 import nightworksio:lunarlight/messageformat@0.1.0;
+                import nightworksio:lunarlight/openid@0.1.0;
                 import nightworksio:lunarlight/problem@0.1.0;
                 import nightworksio:lunarlight/redact@0.1.0;
                 import nightworksio:lunarlight/schedule@0.1.0;
                 import nightworksio:lunarlight/session@0.1.0;
                 import nightworksio:lunarlight/statement@0.1.0;
+                import nightworksio:lunarlight/time@0.1.0;
                 import nightworksio:lunarlight/token@0.1.0;
                 import nightworksio:lunarlight/trace@0.1.0;
                 import nightworksio:lunarlight/webauthn@0.1.0;
@@ -97,6 +99,9 @@ mod locale;
 #[path = "../../../bridge/tests/vectors/messageformat.rs"]
 mod messageformat;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/openid.rs"]
+mod openid;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/problem.rs"]
 mod problem;
 #[cfg(test)]
@@ -111,6 +116,9 @@ mod session;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/time.rs"]
+mod time;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/token.rs"]
 mod token;

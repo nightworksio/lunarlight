@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use lunarlight_http::{Headers, Response};
 use lunarlight_mail::vendors;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered, sendable};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered, sendable};
 
 use crate::error::{MailError, MailErrorKind};
 use crate::mailer::Mailer;
@@ -69,13 +69,13 @@ impl Transport for Kept {
 }
 
 /// The clock every test's mailer reads, standing at [`NOW`].
-pub(crate) fn clock() -> FakeClock {
-    FakeClock::at(NOW.parse().unwrap())
+pub(crate) fn clock() -> StoppedClock {
+    StoppedClock::at(NOW.parse().unwrap())
 }
 
 /// A mailer of [`FROM`] at [`DOMAIN`] over `transport`, with the random
 /// bytes of one message's id, [`ID`].
-pub(crate) fn mailer<T>(transport: T) -> Mailer<T, FakeClock, FakeRandom> {
+pub(crate) fn mailer<T>(transport: T) -> Mailer<T, StoppedClock, FakeRandom> {
     let from = Mailbox::parse(FROM).unwrap();
     Mailer::new(from, DOMAIN, transport, clock(), FakeRandom::of([0xab; 16])).unwrap()
 }

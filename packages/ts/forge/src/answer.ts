@@ -1,6 +1,6 @@
 // What a forge answered: a body to read, or a refusal told by its kind.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type HttpResponse,
     rateLimitWait,
@@ -73,7 +73,7 @@ export function written(forge: Forge, response: HttpResponse): string {
     if (kind === undefined) {
         return checked(forge, response);
     }
-    throw new ForgeError(kind, { status, said: saidIn(response) });
+    throw new ForgeError(kind, { status, answered: saidIn(response) });
 }
 
 /**
@@ -88,7 +88,7 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
         return new ForgeError('rate_limited', {
             status,
             retryAfter: rateLimitWait(response),
-            said,
+            answered: said,
         });
     }
     let kind: Kind = 'answered';
@@ -97,7 +97,7 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
     } else if (status === 403) {
         kind = 'forbidden';
     }
-    return new ForgeError(kind, { status, said });
+    return new ForgeError(kind, { status, answered: said });
 }
 
 /**
@@ -132,7 +132,7 @@ export function limitedInBody(response: HttpResponse, text: string): ForgeError 
     return new ForgeError('rate_limited', {
         status: response.status,
         retryAfter: rateLimitWait(response),
-        said: kept(text),
+        answered: kept(text),
     });
 }
 
@@ -141,8 +141,6 @@ export function limitedInBody(response: HttpResponse, text: string): ForgeError 
  * `error`, as GitLab names an OAuth refusal; a message that is not a text, such as GitLab's fields
  * and what is wrong with each, written as its JSON. At most {@link MOST_SAID} characters of it are
  * kept, withheld before they are cut.
- *
- * @internal
  */
 export function saidIn(response: HttpResponse): string | undefined {
     if (response.body === null) {
@@ -170,8 +168,6 @@ function wordsOf(value: Node): string {
 /**
  * At most {@link MOST_SAID} characters of `text`, withheld before they are cut, where it says
  * anything.
- *
- * @internal
  */
 export function kept(text: string): string | undefined {
     const cut = excerpt(text, MOST_SAID);
@@ -183,5 +179,5 @@ export function kept(text: string): string | undefined {
  * `declined`, what it said kept as a refusal's is.
  */
 export function declined(status: number, text: string): ForgeError {
-    return new ForgeError('declined', { status, said: kept(text) });
+    return new ForgeError('declined', { status, answered: kept(text) });
 }

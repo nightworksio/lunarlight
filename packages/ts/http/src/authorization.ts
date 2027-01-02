@@ -3,7 +3,7 @@
 // parameters it carries, each held as a secret; and the one value of the `Basic` scheme a client
 // sends, written as `Authorization::basic_header` writes it.
 
-import { cut, longerThan, lower, textOf, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { cut, longerThan, lower, textOf, trimmed, utf8 } from '@nightworksio/lunarlight-shared';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 

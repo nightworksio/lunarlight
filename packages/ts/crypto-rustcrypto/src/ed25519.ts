@@ -7,7 +7,7 @@
 // refused here before it is asked, from the list `@nightworksio/lunarlight-crypto`'s `ed25519Weak`
 // holds for every implementation of the ports.
 
-import { type Bytes, joined } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined } from '@nightworksio/lunarlight-shared';
 import {
     ED25519_PKCS8_PREFIX,
     Ed25519Pkcs8,

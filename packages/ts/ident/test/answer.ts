@@ -2,7 +2,7 @@
 // of `crates/lunarlight-ident/tests/vectors.rs`. The kind of a case is its first directory, which
 // `cases.ts` hands over as `kind`.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
 import {

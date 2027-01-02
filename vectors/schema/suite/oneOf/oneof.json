@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/oneOf/oneof",
+  "input": {
+    "description": "oneOf",
+    "schema": "{\"oneOf\": [{\"type\": \"integer\"}, {\"minimum\": 2}]}",
+    "tests": [
+      {
+        "description": "first oneOf valid",
+        "data": "1"
+      },
+      {
+        "description": "second oneOf valid",
+        "data": "2.5"
+      },
+      {
+        "description": "both oneOf valid",
+        "data": "3"
+      },
+      {
+        "description": "neither oneOf valid",
+        "data": "1.5"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      false
+    ]
+  }
+}

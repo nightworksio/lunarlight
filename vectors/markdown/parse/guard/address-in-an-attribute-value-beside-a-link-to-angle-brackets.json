@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/address-in-an-attribute-value-beside-a-link-to-angle-brackets",
+  "input": {
+    "text": "<Y c=\"https://a\">[b](<c d>)</Y>\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

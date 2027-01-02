@@ -23,8 +23,8 @@ The other engines that speak to a service are in
 - `Api` is a forge's API at its public instance or at the base a
   self-hosted one answers at, with the token its requests carry, each
   forge's own way, and the `Limits` its answers are read within. The
-  forge is `gitconfig`'s `Forge`, re-exported, so every component names a
-  forge by the one value; `public_api(forge)` and `page_of(forge)` say
+  forge is the `forges` crate's `Forge`, re-exported, so every component
+  names a forge by the one value; `public_api(forge)` and `page_of(forge)` say
   where each forge's public API is and how many items its page asks for. A base is
   `https` unless the caller allows plain `http` with
   `Api::at_allowing_http`. A `Repository` is named by its path, and a
@@ -91,13 +91,15 @@ The other engines that speak to a service are in
   Forgejo's and a GitLab group's each version as one, as a GitLab project
   lists its own; and its activity, GitHub's events, Forgejo's activity
   feed and a GitLab user's events, each an `Activity` with the forge's
-  word for what happened. GitLab lists no user's packages and no group's
+  word for what happened. A login holds only the characters its forge names
+  accounts by, or it is `bad_name`, as a space or a `:` would add a term to
+  a search. GitLab lists no user's packages and no group's
   events, and refuses them as `unsupported`. It lists the repositories it
   owns, each an `OwnedRepository` of one `Visibility`, a name this does not
   know read as `Private`: GitHub's by name, those it owns alone,
   and a GitLab group's or user's projects, each page in one GraphQL query
   with each repository's default branch and topics, a group's subgroups
-  left out unless `List::with_subgroups` asks for them; Forgejo's through
+  left out unless `List::subgroups` asks for them; Forgejo's through
   its REST API, which offers no GraphQL. `vectors/forge/request/`,
   `pages/`.
 - GraphQL is asked beside the REST API, with the same headers and token,
@@ -119,8 +121,9 @@ The other engines that speak to a service are in
   more than its pages listed: by GitHub's `total_count`, GitLab's `X-Total`,
   and Forgejo's `X-Total-Count` or `total_count`. A page with no `Link` is
   full by the size its own URL asks for, which the listing reads back from
-  it. GitHub lists at most `GITHUB_MOST_FILES` of a pull request's files, so
-  as many are never whole. A poll that ends short of the count is `cut`.
+  it. GitHub lists at most `MOST_GITHUB_FILES` of a pull request's files, so
+  as many are never whole, nor as many as `MOST_GITHUB_PULL_COMMITS` of its
+  commits. A poll that ends short of the count is `cut`.
 - A listing of issues, pull requests, commits, releases, an owner's
   activity or a repository's alerts is read back by a poll with
   `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
@@ -158,11 +161,11 @@ The other engines that speak to a service are in
   with no validators, unless the caller says they are the `newest_first`,
   and GitLab, asked so, and Forgejo list them newest
   first, so a poll reads back only to the one it read before. A run is
-  weighed by its id and when it last changed, or was made: GitLab is
-  asked by when each last changed, so a poll stops at a pipeline already
-  read, and GitHub and Forgejo list runs newest made first, so a run made
-  before a poll and changed since is found only on the pages the poll
-  reads. GitHub's check suites are read whole at every poll; a commit's
+  weighed by its id and when it last changed, or was made. Every forge
+  lists runs newest made first, so a run made before a poll and changed
+  since is found only on the pages the poll reads; GitLab asked for them
+  `last_changed_first` leaves out none, as the poll stops at a pipeline
+  already read. GitHub's check suites are read whole at every poll; a commit's
   statuses are read by when each last changed on Forgejo, whole on
   GitLab, and as listed on GitHub.
   It finds http's `Polled`: the items the poll before had not read, each once,
@@ -237,6 +240,15 @@ The other engines that speak to a service are in
   alone, so its account is named where they acted.
 - `ready` and `drafted` are a pull request made ready to review and made a
   draft again, on GitHub and GitLab. Forgejo tells a draft by its title.
+- A pull request's event names who acted, which for GitLab is how an
+  approval's giver is told, and GitHub's `reason` of `dequeued`. Its
+  reviewers, and on GitHub the teams asked by their slugs, are none of them
+  where nobody is asked and nothing where the forge did not say: GitLab's
+  hook leaves `reviewers` out where `reviewer_ids` is empty.
+- A commit status's event names the branches its commit is on. GitHub names
+  at most `MOST_GITHUB_STATUS_BRANCHES`, and as many may not be all.
+- A GitLab deployment names its tier, and its hook the commit's title and
+  the start of its sha, which is all there is where no page is named.
 - A GitHub App's installation token: `App` signs the app's JWT through
   `crypto`'s `Signer` under RS256, its `iat` 60 seconds back for clocks
   that drift and its `exp` nine minutes on, or as long as the caller says
@@ -254,6 +266,17 @@ The other engines that speak to a service are in
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
   Forgejo refuse each as `unsupported`. An installation is on an account
   or on an `Enterprise`, which has a slug and no login.
+- `InstallationTokens` is the `Tokens` source of an app: each token is made
+  by a JWT signed then, of the installation looked up once, and again where
+  GitHub has none of that id. A token that reaches more than it was narrowed
+  to is revoked and is `no_token`. The JWT and each token are bound to the
+  API's host, so neither follows a redirect to another.
+  `vectors/forge/app/minted/`.
+- A `Renewing` client asks its source once however many requests need a
+  token. A request answered `401` is sent once more with a token asked for
+  anew, and never a third time; a token asked for so that the forge never
+  took is not replaced in turn, so a refusal that is not the token's makes
+  no tokens without end.
 - `container_registry_of` names the host of the container registry beside
   an API: `ghcr.io`, the `containers.` host of a GHE.com tenant or of a
   GitHub Enterprise Server, `registry.gitlab.com`, and a Forgejo's own. A
@@ -270,7 +293,8 @@ The other engines that speak to a service are in
   request waits in GitHub's merge queue and whether a GraphQL API takes a
   mutation are asked; a queue's listing says how many wait. An owner's
   open pull requests are listed across its repositories, each with its
-  repository, every item a search lists read as a pull request is.
+  repository, every item a search lists read as a pull request is, and one
+  GitHub's search finds in another owner's repository left out.
 - The pull requests from one head are those of the repository's own
   branch: asked of GitHub as `owner:branch` and of GitLab by its
   `source_branch`, every page of Forgejo's read, and on every forge a
@@ -284,8 +308,9 @@ The other engines that speak to a service are in
   checks are asked again by the validators of each of their two listings.
   Two references are compared by the commits each holds past the other;
   a pull request's changed files are read into one `FileStatus`. What a
-  branch requires names its head, whether it is protected, and its merge
-  queue and the queue's merge method; a `required_status_checks` rule with
+  branch requires names its head, whether it is protected, its merge
+  queue and the queue's merge method, and whether its rules were read
+  `whole`; a `required_status_checks` rule with
   no parameters requires no check.
 - A repository is read whole: who may see it, its topics and custom
   properties, its default branch, and how it may be merged (merge,
@@ -366,13 +391,20 @@ The other engines that speak to a service are in
   make it again. A move that is not forward is `conflict`.
   `vectors/forge/request/`, `answer/`.
 - Administration of repositories and owners: an app's installations and
-  an app by slug, a GitLab namespace's kind, an account's access as one
+  an app by slug, a GitLab namespace's kind, a GitLab group by its path, an account's access as one
   `AccessLevel`, a GitLab token's scopes, granular ones among them, whose
   it is and whether it is active, GitHub's workflow and Actions
   settings, teams and members (a GitLab group's subgroups as its teams),
   ordered owner repositories and custom properties, webhooks and
   integrations, and CI secrets; every hook URL, hook secret and secret
   value is a `Secret`, sent in a sealed body.
+- A listing asked again by its pages' validators asks one page past them, as
+  one may have been added. Told it `ended` with them, as a whole one did, it
+  asks none, so one that did not change costs only answers that say so.
+- A hook listed to be made again elsewhere says what its listing cannot: the
+  parts of its URL GitLab masks, by name alone, as GitLab never says their
+  values; and on Forgejo its kind and a Matrix hook's homeserver and room.
+  The token Forgejo lists beside one is not read.
 - `Api::identity` answers whose account a user's token is, for a sign-in
   that handed back a token and named no subject, as GitHub's OAuth does:
   the account's number, which is the subject and outlives a rename, its
@@ -389,6 +421,24 @@ The other engines that speak to a service are in
   (`read:user`), and `identity_scopes(forge)` answers a forge's. Where a
   sign-in asks for them is `oauth`'s `vendors::forge`. The token is a secret
   the caller binds to the forge's hosts.
+- `Api::login` asks GitHub's `/user`, and its GraphQL API's `viewer` once
+  where that refuses the token with `403`, as it does an app installation's:
+  a job's `GITHUB_TOKEN` is `github-actions[bot]`. Refused by both, it is
+  the first refusal.
+- `Api::account` reads an account by its login and `Api::account_by_id` by
+  its number, as a `Login`. GitLab by a login and Forgejo by a number
+  answer a search, so the account found is the one asked for among those
+  listed, or none.
+- `Api::token_scopes` reads a token's scopes: `Told`, none of them among
+  that, or `Untold`. GitHub's are its `X-OAuth-Scopes`, and an answer
+  without it tells none, as to an app's token or a fine-grained one.
+  GitLab's are its token's own; one with granular scopes, or that is no
+  access token, is untold. Forgejo is `unsupported`. A header that is no
+  list of scopes is `malformed`.
+- `Repository::pull_commits` lists a pull request's commits. A commit names
+  the accounts its forge tied its author and its committer to, an empty
+  object among GitHub's read as none. Each name and address is what the
+  commit's maker typed.
 - A hostile answer is a refusal of a named kind. A login past
   `MOST_LOGIN`, a name past `MOST_DISPLAY_NAME`, an address taken past
   `MOST_EMAIL` and a list past `MOST_EMAILS` are `too_long`. A number
@@ -423,7 +473,7 @@ The other engines that speak to a service are in
   a text of no more bytes has no more characters: a summary and a text
   to 65535, an annotation's message and raw details to 64000 (GitHub's
   64 KB), its title to 255, and on GitLab a description and a page's
-  address to `GITLAB_MOST_STATUS_TEXT` (255). A text no forge documents
+  address to `MOST_GITLAB_STATUS_TEXT` (255). A text no forge documents
   a limit of is held to `MOST_NAME`. One past its limit is `too_long`.
 - A blank name, title, summary or message is `empty`, a page that is no
   `https` or `http` URL is `bad_url`, and a `404` is `missing`, with
@@ -449,7 +499,7 @@ The other engines that speak to a service are in
   limit, a connection paged by its cursor, and `Api::batch` asks several
   repositories' newest releases and tags in one GraphQL query (GitHub by
   path under aliases, GitLab by project id, releases only), within
-  `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members. A
+  `MOST_GRAPHQL_FIRST`, `MOST_GRAPHQL_NODES` and 100 GitLab members. A
   tag's target is read through one tag object.
 - A batch finds each member by itself: the repository, `None` where the
   forge does not show it, or the first error GitHub lists at its alias or
@@ -487,9 +537,11 @@ The other engines that speak to a service are in
   pages answer `304` to the validators a poll kept, in the same orders
   and with a GitLab group's subgroups. `repositories` asks GraphQL where
   that says more.
-- `found_branch` makes a GitHub branch with no history of `Files`, however
-  many: the bytes that are no text as blobs, the tree, a commit with no
-  parent, and the branch last, so a refusal leaves none half made.
+- `found_branch` makes a branch with no history of `Files`, however many, in
+  one commit. On GitHub: the bytes that are no text as blobs, the tree, a
+  commit with no parent, and the branch last, so a refusal leaves none half
+  made. On GitLab and Forgejo it is the first commit of a repository that
+  holds none, and in any other `unsupported`.
 - `commit_at` and `replace_tree` write `Files` on a GitHub branch from the
   full sha of the head the caller knows, no revision of each named and no
   bound on how many. `commit_at` writes some in one `createCommitOnBranch`.
@@ -524,6 +576,16 @@ The other engines that speak to a service are in
 - Every answer and delivery is read through `json`'s strict reader, so a
   struct is read from an object alone, as the TypeScript package reads
   one, and an array where an object is read is `malformed`.
+- The crate's families are features of their own, named as the
+  TypeScript packages are: `pulls`, `ci`, `contents`, `admin`, `graphql`
+  and `events`, every one in its default. The core, `Api`, `Repository`,
+  `Owner`, the tokens and what the TypeScript core holds, is always there.
+  A module the core and a family share is the core's, and one two families
+  share is behind either.
+- A crate that takes `forge` leaves the default out and names the families
+  it asks of: `files-forge` takes `contents`; `store-forge` `contents`,
+  `graphql` and `ci`; `ask` and `doctor`'s `forge` feature `ci`. The
+  vectors are run with every family.
 - The TypeScript package is pure, and asks and reads as the crate does,
   a GitHub App's token among it, on the `http` and `json` packages. Its
   families are packages of their own, each a set of free functions over
@@ -536,6 +598,10 @@ The other engines that speak to a service are in
   own GraphQL queries and batches) and `forge-events` (webhook
   deliveries). Vectors under `vectors/forge/`, where a token or a JWT has
   a seam; each case is answered by the package its call is of.
+- What an error says is a message of the crate's catalog, in Rust and in
+  TypeScript, and `Says::said(&error)`, or `error.said` in TypeScript, is its
+  id with its arguments. What the forge said, and what a signer said of a
+  key, are private in it.
 
 ## L2 `lunarlight-ci` (Rust + TS, ext)
 
@@ -571,7 +637,10 @@ The other engines that speak to a service are in
   character in a string as its `\uXXXX` escape, so no runner reads a
   command in it and every JSON reader reads back the same value; every
   other token, each number among them, is kept as it is written, so the
-  TypeScript package, which carries it, writes the same line. Nothing here prints.
+  TypeScript package, which carries it, writes the same line. The package
+  carries the rest of these too, each a string worked out for each line,
+  and its doctor writes its annotations and its summary with them.
+  Nothing here prints.
 - `id_token` gives the run's own OIDC ID token from the job's variables:
   held on GitLab CI, in the variable its `id_tokens` names, which the
   caller names, on CircleCI, its second version first, and on Bitbucket
@@ -621,8 +690,13 @@ The other engines that speak to a service are in
   `run` gives each of its lines with the line of the file it is on, a
   literal block's each on its own, beside its `shell` and
   `working-directory`. `ActionFile` reads an action's `action.yml` the
-  same way: its name, its `runs.using`, and a composite action's steps,
-  which a pin check reads beside a workflow's.
+  same way: its name, its `runs.using`, a container action's image, and a
+  composite action's steps, which a pin check reads beside a workflow's.
+- A job's `container` and each of its `services` give their image with its
+  line, and `images()` every one of a workflow: pinned by its `sha256:`
+  digest, and where an action builds its own from a file, by the action. A
+  job's `runs-on`, its `environment`, its `defaults.run` and the
+  workflow's, and the `with` and `secrets` of a call are read too.
 - Every token, request token and signed address is a `Secret`, which no
   `Debug`, `Display` or error shows. Vectors under `vectors/ci/`. `doctor`
   writes its annotations and its summary through it.

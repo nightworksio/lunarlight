@@ -1,0 +1,124 @@
+[tls.roots]
+message = "de certificaatautoriteiten in {$origin} konden niet worden gelezen: {$reason}"
+state = "reviewed"
+source = "df8eb6e2d097e2aa"
+
+[tls.identity]
+message = "het certificaat van de client kon niet worden gelezen: {$reason}"
+state = "reviewed"
+source = "5789d2552cd5abd2"
+
+[tls.certificate]
+message = "het certificaat van de server kon niet worden gelezen: {$reason}"
+state = "reviewed"
+source = "0a8b6889e98ac68c"
+
+[tls.unmade]
+message = "TLS kon niet worden opgezet: {$reason}"
+state = "reviewed"
+source = "e0740dc511ad5c37"
+
+[build.unchecked]
+message = "namen kunnen hier worden gecontroleerd, dus een beleid mag ze niet ongecontroleerd laten"
+state = "reviewed"
+source = "4c89aad5e6052eb7"
+
+[build.proxied]
+message = "een proxy die om een naam wordt gevraagd zoekt die zelf op, dus een beleid dat er een noemt moet interne adressen toestaan"
+state = "reviewed"
+source = "604d2a289c1bab33"
+
+[build.proxy]
+message = "de proxy kan niet worden gebruikt: {$reason}"
+state = "reviewed"
+source = "bbad6ad327acec29"
+
+[build.unmade]
+message = "de client kon niet worden opgezet: {$reason}"
+state = "reviewed"
+source = "5cd7769321d62dd5"
+
+[explained.means]
+message = "Er kan niets worden verzonden en geen verbinding worden gemaakt totdat dit is rechtgezet."
+state = "reviewed"
+source = "5cfe3787bfcba93a"
+
+[explained.unchecked.what]
+message = "Het beleid laat namen ongecontroleerd, en ze kunnen hier worden gecontroleerd."
+state = "reviewed"
+source = "ebde4aeedfc70bb4"
+
+[explained.unchecked.todo]
+message = "Gebruik het standaardbeleid, of sta interne adressen toe als dit voor je eigen diensten is."
+state = "reviewed"
+source = "c31b7fb0816db287"
+
+[explained.proxied.what]
+message = "De proxy kan niet worden gebruikt zolang verzoeken buiten interne adressen worden gehouden."
+state = "reviewed"
+source = "2dee07021548e1c3"
+
+[explained.proxied.todo]
+message = "Haal de proxy weg, of sta interne adressen toe en laat de proxy ze weigeren."
+state = "reviewed"
+source = "ff18ca0ae47a3a4b"
+
+[explained.proxy.what]
+message = "De proxy kon niet worden gebruikt."
+state = "reviewed"
+source = "95822538356f0aa4"
+
+[explained.proxy.todo]
+message = "Controleer dat de URL van de proxy een http- of https-URL met een host is, en geef een gebruiker en een wachtwoord alleen aan een https-proxy, tenzij het beleid ze onversleuteld verstuurt."
+state = "reviewed"
+source = "c118c4f5a9f84102"
+
+[explained.roots.what]
+message = "De certificaatautoriteiten konden niet worden gelezen."
+state = "reviewed"
+source = "547e1a938e260912"
+
+[explained.roots.todo]
+message = "Controleer dat het bestand certificaten in PEM bevat."
+state = "reviewed"
+source = "1ef070644ddbee5a"
+
+[explained.identity.what]
+message = "Het certificaat van de client of de sleutel ervan kon niet worden gelezen."
+state = "reviewed"
+source = "0886abd1de891db6"
+
+[explained.identity.todo]
+message = "Controleer dat de keten certificaten bevat en de sleutel een privésleutel, elk in PEM."
+state = "reviewed"
+source = "8bcae0bc86c55159"
+
+[explained.certificate.what]
+message = "Het certificaat van de server of de sleutel ervan kon niet worden gelezen."
+state = "reviewed"
+source = "0915ddb2b8fd582d"
+
+[explained.certificate.todo]
+message = "Controleer dat de keten certificaten bevat en dat de sleutel de privésleutel van het eerste is, elk in PEM."
+state = "reviewed"
+source = "34a69c52f54e4423"
+
+[explained.unmade.what]
+message = "De client kon niet worden opgezet."
+state = "reviewed"
+source = "384f55df2e32e54e"
+
+[explained.unmade.todo]
+message = "Controleer de TLS-instellingen van het beleid en het adres van de proxy."
+state = "reviewed"
+source = "860b6765a7daa063"
+
+[explained.tls.what]
+message = "TLS kon niet worden opgezet."
+state = "reviewed"
+source = "8c6b5cb23cb4b26c"
+
+[explained.tls.todo]
+message = "Controleer de certificaatautoriteiten en de certificaten die TLS krijgt, zoals het detail zegt."
+state = "reviewed"
+source = "5e08e6a40eddb32b"

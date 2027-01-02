@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas/reference-of-a-root-arbitrary-keyword",
+  "input": {
+    "description": "reference of a root arbitrary keyword",
+    "schema": "{\"unknown-keyword\": {\"type\": \"integer\"}, \"properties\": {\"bar\": {\"$ref\": \"#/unknown-keyword\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "{\"bar\": 3}"
+      },
+      {
+        "description": "mismatch",
+        "data": "{\"bar\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unknown-keyword",
+    "keyword": "unknown-keyword"
+  }
+}

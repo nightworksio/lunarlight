@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-after-a-backslash",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "x\n"
+        }
+      ]
+    },
+    "text": "TOKEN:$\\x\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "TOKEN:[REDACTED]",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

@@ -40,6 +40,54 @@ class Targets(unittest.TestCase):
                     self.assertRegex(source, r"lunarlight_[a-z]")
 
 
+# A public function that reads a text or bytes it is handed, by its name, with
+# what it takes.
+READS = re.compile(r"(?m)^\s*pub (?:const )?fn ((?:read|parse|decode|from_json)(?:_\w+)?)(?:<[^(]*>)?\(([^)]*)\)")
+TEXT = re.compile(r":\s*(?:&\s*(?:'\w+ )?(?:str|\[u8\])|impl AsRef)")
+# The crates whose readers take nothing a stranger sends, each with whose it is.
+UNFUZZED = {
+    "lunarlight-arch": "this workspace's own table and sources",
+    "lunarlight-bundle": "the project's own pins and what its own build wrote",
+    "lunarlight-check": "the project's own manifest",
+    "lunarlight-shots": "the line a browser the project started says its address on",
+    "lunarlight-store-js": "a value the host's JavaScript hands over, under wasm alone",
+    "lunarlight-wrangler": "the project's own deployment file",
+}
+
+
+def readers(crate: pathlib.Path) -> list[str]:
+    """The public functions of a crate that read a text or bytes, its tests
+    left out."""
+    found = []
+    for source in sorted((crate / "src").rglob("*.rs")):
+        if "tests" in source.relative_to(crate).parts or source.name in {"tests.rs", "testing.rs"}:
+            continue
+        text = source.read_text().split("\n#[cfg(test)]\nmod tests {")[0]
+        found += [name for name, takes in READS.findall(text) if TEXT.search(takes)]
+    return found
+
+
+class Readers(unittest.TestCase):
+    def test_every_crate_that_reads_what_it_is_handed_has_a_target(self):
+        sources = "".join(path.read_text() for path in (ROOT / "fuzz/fuzz_targets").glob("*.rs"))
+        named = {name.replace("_", "-") for name in re.findall(r"\blunarlight_[a-z0-9_]+", sources)}
+        reading = {crate.name for crate in (ROOT / "crates").iterdir() if readers(crate)}
+        self.assertIn("lunarlight-json", reading)
+        self.assertEqual(reading - named, set(UNFUZZED),
+                         "a crate with a public reader has a target in fuzz/, or UNFUZZED says whose text it reads")
+
+    def test_a_reader_is_told_by_its_name_and_what_it_takes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            crate = pathlib.Path(directory)
+            (crate / "src/a").mkdir(parents=True)
+            (crate / "src/lib.rs").write_text(
+                "pub fn read(text: &str) -> A {}\n    pub fn parse_any<T: B>(\n        &self,\n        bytes: &'a [u8],\n    ) {}\n"
+                "pub fn readable(text: &str) {}\npub fn read_node(node: Node) {}\nfn decode(text: &str) {}\n"
+                "#[cfg(test)]\nmod tests {\n    pub fn read_own(text: &str) {}\n}\n")
+            (crate / "src/a/tests.rs").write_text("pub fn read_other(text: &str) {}\n")
+            self.assertEqual(readers(crate), ["read", "parse_any"])
+
+
 class Changed(unittest.TestCase):
     def test_a_crate_s_source_reaches_the_targets_of_its_prefix(self):
         self.assertEqual(fuzz("--changed", ["crates/lunarlight-yaml/src/read.rs"]), ["yaml_read", "yaml_edit"])
@@ -200,16 +248,16 @@ class Deadline(unittest.TestCase):
         """Each run taking the most it can, which its outer limit holds it
         to: its last input as slow as libFuzzer lets one be."""
         targets = len(fuzz("--targets"))
-        for build in (0, 300, 1200, 2400, 2990):
+        for build in (0, 300, 1200, 2400, 3590):
             with self.subTest(build=build):
-                self.assertGreaterEqual(self.ran(3000, build, targets, most)[1], 0)
+                self.assertGreaterEqual(self.ran(3600, build, targets, most)[1], 0)
 
     def test_every_target_runs_where_each_starts_as_quickly_as_it_is_planned_to(self):
         targets = len(fuzz("--targets"))
         start = 10  # fuzz.sh's `startup`, what it plans a start to take
         for build in (0, 300, 900):
             with self.subTest(build=build):
-                ran, left = self.ran(3000, build, targets, lambda each: each + start)
+                ran, left = self.ran(3600, build, targets, lambda each: each + start)
                 self.assertEqual(ran, targets)
                 self.assertGreaterEqual(left, 0)
 
@@ -412,6 +460,43 @@ echo "Done 5 runs in 1 second(s)"
         self.assertIn("::warning::fuzz: a's corpus could not be sampled, so it is given whole\n", said)
         self.assertNotIn("seeds", said)
         self.assertEqual(held, 401)
+
+
+class Hour(unittest.TestCase):
+    """fuzz-hour.yml, which a release's box in TODO.md asks a green run of."""
+
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/fuzz-hour.yml").read_text()
+        self.shards = len(re.search(r"shard: \[([0-9, ]+)\]", self.workflow).group(1).split(","))
+        self.seconds, self.within = map(int, re.search(
+            r'fuzz\.sh (\d+) --shard "\$\{SHARD\}/\$\{SHARDS\}" --within (\d+) --whole\n', self.workflow).groups())
+
+    def test_every_target_runs_for_an_hour_within_its_shard(self):
+        self.assertEqual(self.seconds, 60 * 60)
+        most = int(asked("--most", str(self.seconds)).stdout)
+        dealt = [asked("--shard", f"{shard}/{self.shards}", "--list").stdout.split() for shard in range(self.shards)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(fuzz("--targets")))
+        for shard, targets in enumerate(dealt):
+            self.assertLessEqual(Night.BUILD + most * len(targets), self.within,
+                                 f"shard {shard} has no time for its targets: add a shard to fuzz-hour.yml")
+
+    def test_it_ends_within_a_job_and_each_step_within_it(self):
+        job, steps = self.workflow.split("\n    steps:\n", 1)
+        limit = int(re.search(r"(?m)^    timeout-minutes: (\d+)$", job).group(1))
+        given = [int(each) for each in re.findall(r"timeout-minutes: (\d+)", steps)]
+        self.assertEqual(len(given), len(re.findall(r"(?m)^      - ", steps)))
+        self.assertLess(sum(given), limit)
+        self.assertLessEqual(limit, 360)
+        self.assertIn(self.within / 60 + 10, given)
+
+    def test_a_find_fails_it_and_it_is_started_by_hand_alone(self):
+        self.assertNotIn("--finds", self.workflow)
+        self.assertRegex(self.workflow, r"(?m)^on:\n  workflow_dispatch:\n\n")
+
+    def test_it_starts_from_every_night_s_corpus_and_never_writes_one(self):
+        night = re.search(r"shard: \[([0-9, ]+)\]", (ROOT / ".github/workflows/fuzz.yml").read_text()).group(1)
+        self.assertIn(f'NIGHT: "{len(night.split(","))}"\n', self.workflow)
+        self.assertNotIn("name: fuzz-corpus-", self.workflow)
 
 
 class Night(unittest.TestCase):

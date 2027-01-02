@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/id/order-of-evaluation-id-and-ref",
+  "input": {
+    "description": "order of evaluation: $id and $ref",
+    "schema": "{\"$comment\": \"$id must be evaluated before $ref to get the proper $ref destination\", \"$id\": \"https://example.com/ref-and-id1/base.json\", \"$ref\": \"int.json\", \"$defs\": {\"bigint\": {\"$comment\": \"canonical uri: https://example.com/ref-and-id1/int.json\", \"$id\": \"int.json\", \"maximum\": 10}, \"smallint\": {\"$comment\": \"canonical uri: https://example.com/ref-and-id1-int.json\", \"$id\": \"/ref-and-id1-int.json\", \"maximum\": 2}}}",
+    "tests": [
+      {
+        "description": "data is valid against first definition",
+        "data": "5"
+      },
+      {
+        "description": "data is invalid against first definition",
+        "data": "50"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

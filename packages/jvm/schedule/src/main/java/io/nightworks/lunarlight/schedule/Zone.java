@@ -6,7 +6,7 @@ import io.nightworks.lunarlight.internal.Frame;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
-import io.nightworks.lunarlight.internal.PhoneEngine;
+import io.nightworks.lunarlight.internal.Moments;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -36,7 +36,7 @@ public final class Zone implements AutoCloseable {
 
     private Zone(byte[] file) {
         kept =
-                PhoneEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_zone_tzif")
                                         .bytes(file)
@@ -71,9 +71,9 @@ public final class Zone implements AutoCloseable {
         Given.here(after, "after");
         Map<String, Object> firing = new LinkedHashMap<>();
         firing.put("cron", cron);
-        firing.put("after", written(after));
+        firing.put("after", Moments.written(after));
         firing.put("count", count);
-        return Json.each(asked("lunarlight_schedule_fires", firing), Json::instant);
+        return Json.each(asked("lunarlight_schedule_fires", firing), Moments::read);
     }
 
     /**
@@ -88,8 +88,6 @@ public final class Zone implements AutoCloseable {
 
     /** Whether {@code at} is in the window of every day {@code window}. */
     public boolean isQuiet(String window, Instant at) {
-        Given.here(window, WINDOW);
-        Given.here(at, "at");
         return quiet(window, Collections.singletonList(at)).get(0).holds();
     }
 
@@ -105,23 +103,24 @@ public final class Zone implements AutoCloseable {
 
     /**
      * The instant a time on this zone's wall clock stands for, the first of two where the clocks go
-     * back over it, or none past the last instant there is. A fraction of a second is left out.
+     * back over it, or none past the last instant there is. A fraction of a second is left out. A
+     * year is one of four digits: one before the common era or past the year 9999 is refused.
      */
     public @Nullable Instant instant(LocalDateTime wall, Gap gap) {
         Given.here(wall, "wall");
         Given.here(gap, "gap");
         Map<String, Object> placed = new LinkedHashMap<>();
-        String second = written(wall.withNano(0));
+        String second = wall.withNano(0).toString();
         // Java leaves the seconds out where there are none.
         placed.put("wall", wall.getSecond() == 0 ? second + ":00" : second);
         placed.put("gap", gap == Gap.JUMP ? "jump" : "shift");
         String at =
-                PhoneEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 call(frame, "lunarlight_schedule_instant")
                                         .json(placed)
                                         .answeredOrNone());
-        return at == null ? null : Json.instant(at);
+        return at == null ? null : Moments.read(Json.read(at));
     }
 
     private Frame.Call call(Frame frame, String function) {
@@ -129,13 +128,13 @@ public final class Zone implements AutoCloseable {
     }
 
     private @Nullable Object asked(String function, Object request) {
-        return PhoneEngine.run(frame -> call(frame, function).json(request).read());
+        return PackageEngine.ENGINE.run(frame -> call(frame, function).json(request).read());
     }
 
     private static Map<String, Object> windowed(String window, Collection<Instant> at) {
         List<Object> instants = new ArrayList<>();
         for (Instant one : at) {
-            instants.add(written(one));
+            instants.add(Moments.written(one));
         }
         Map<String, Object> asked = new LinkedHashMap<>();
         asked.put(WINDOW, window);
@@ -143,21 +142,8 @@ public final class Zone implements AutoCloseable {
         return asked;
     }
 
-    /**
-     * {@code moment} as the engine reads one. A year before the common era has six digits there,
-     * and as many as it needs in Java.
-     */
-    static String written(Object moment) {
-        String text = moment.toString();
-        return text.startsWith("-") && text.indexOf('-', 1) == 5 ? "-00" + text.substring(1) : text;
-    }
-
     private static List<Stretch> stretches(@Nullable Object read, int asked) {
-        List<Stretch> stretches = Json.each(read, Stretch::new);
-        if (stretches.size() != asked) {
-            throw Json.unread();
-        }
-        return stretches;
+        return Json.sized(Json.each(read, Stretch::new), asked);
     }
 
     /** Frees what the engine holds of it. A zone that is closed answers nothing more. */

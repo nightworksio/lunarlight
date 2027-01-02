@@ -1,0 +1,8 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "moth_webhook"
+# What an answer says to whoever sent the request, in English.
+sentences = ["explained", "refused", "undone"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

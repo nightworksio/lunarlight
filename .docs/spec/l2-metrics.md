@@ -75,7 +75,12 @@ The others are in [L2 engines](l2.md) and the pages it names.
   `target_full` for it alone, until `forget` has let go of enough of them.
 - `testkit`'s `FakeSamples` holds a test's series, fails, and answers late or
   never.
-- An error is a `Kind`, a place in the query and no part of it. `Debug`
+- `Answer`, `Reply` and `Metadata` are `#[non_exhaustive]`, open to fields
+  to come; a store builds `Metadata` with `Metadata::new`, `help` and
+  `unit`. `Sample` and `Series` are plain data.
+- An error is a `Kind`, the byte of the query it is about with its line and
+  column, `1:5`, as Prometheus' API words one (the exception ADR-0008
+  names), counted through `lunarlight-lines`, and no part of it. `Debug`
   shows a label's name and never its value. Each error explains itself
   behind the `problem` feature. Vectors under `vectors/promql/`.
 - Rust only (ADR-0007): who answers PromQL is a server that keeps metrics,

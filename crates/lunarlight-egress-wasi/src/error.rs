@@ -1,6 +1,6 @@
 //! What an error of the host says of a request.
 
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
 use wasip2::http::types::ErrorCode;
 
 /// How far a request got that failed with `error`.
@@ -30,11 +30,34 @@ pub(crate) fn unanswered(error: &ErrorCode) -> UnansweredKind {
     }
 }
 
+/// Why no connection was made, where `error` says none was. A name not
+/// looked up in time is a connection not opened in time.
+pub(crate) const fn unconnected(error: &ErrorCode) -> UnconnectedKind {
+    match error {
+        ErrorCode::DnsTimeout | ErrorCode::ConnectionTimeout => UnconnectedKind::TimedOut,
+        ErrorCode::TlsCertificateError => UnconnectedKind::Untrusted,
+        _ => UnconnectedKind::Other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use wasip2::http::types::DnsErrorPayload;
 
     use super::*;
+
+    #[test]
+    fn an_error_says_why_no_connection_was_made() {
+        for (error, why) in [
+            (ErrorCode::DnsTimeout, UnconnectedKind::TimedOut),
+            (ErrorCode::ConnectionTimeout, UnconnectedKind::TimedOut),
+            (ErrorCode::TlsCertificateError, UnconnectedKind::Untrusted),
+            (ErrorCode::ConnectionRefused, UnconnectedKind::Other),
+            (ErrorCode::DestinationNotFound, UnconnectedKind::Other),
+        ] {
+            assert_eq!(unconnected(&error), why, "{error}");
+        }
+    }
 
     #[test]
     fn an_error_says_how_far_the_request_got() {

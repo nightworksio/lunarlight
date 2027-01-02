@@ -458,8 +458,9 @@ fn lead<'t, T: Tree>(tree: &'t T, style: &Style<'t>, path: &[Step<'_>], at: T::A
     }
 }
 
-/// Refuses `value` where it is no JSON, or would nest deeper than the
-/// limits allow with `around` arrays and objects around it.
+/// Refuses `value` where a raw value in it is no JSON, or where it would
+/// nest deeper than the limits allow with `around` arrays and objects
+/// around it. Its numbers were read as they were made.
 ///
 /// A raw value is read as a document of its own, with the room in depth its
 /// place leaves, and must be one value with nothing around it, not even
@@ -468,12 +469,9 @@ fn lead<'t, T: Tree>(tree: &'t T, style: &Style<'t>, path: &[Step<'_>], at: T::A
 fn check<T: Tree>(tree: &T, value: &New<'_>, around: usize, at: T::At) -> Result<(), Error> {
     let measure = value.measure();
     let refuse = |kind| Err(tree.refuse(kind, Spot::Value(at)));
-    if !measure.spelled {
-        return refuse(Kind::Spelling);
-    }
     let limit = tree.limits().most_depth();
     if around.saturating_add(measure.depth) > limit {
-        return refuse(Kind::TooDeep { limit });
+        return refuse(Kind::TooDeep { most: limit });
     }
     for (text, depth) in measure.raw {
         // The check above holds `around + depth` within the limit, since a
@@ -487,8 +485,8 @@ fn check<T: Tree>(tree: &T, value: &New<'_>, around: usize, at: T::At) -> Result
             Ok(read) if read.root().span() == (0..text.len()) => continue,
             Ok(_) => Kind::Spelling,
             Err(error) => match error.reason() {
-                Kind::TooDeep { .. } => Kind::TooDeep { limit },
-                Kind::TooLarge { limit } => Kind::TooLarge { limit },
+                Kind::TooDeep { .. } => Kind::TooDeep { most: limit },
+                Kind::TooLarge { most: limit } => Kind::TooLarge { most: limit },
                 _ => Kind::Spelling,
             },
         };
@@ -502,7 +500,7 @@ fn check<T: Tree>(tree: &T, value: &New<'_>, around: usize, at: T::At) -> Result
 fn bounded<T: Tree>(tree: &T, spot: Spot<T::At>, old: usize, new: usize) -> Result<(), Error> {
     let limit = tree.limits().most_bytes();
     if tree.size().saturating_sub(old).saturating_add(new) > limit {
-        return Err(tree.refuse(Kind::TooLarge { limit }, spot));
+        return Err(tree.refuse(Kind::TooLarge { most: limit }, spot));
     }
     Ok(())
 }

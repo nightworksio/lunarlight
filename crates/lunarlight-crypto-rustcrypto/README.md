@@ -24,7 +24,8 @@ method beside it, for the caller that is not asynchronous:
 
 - `RustCrypto::signed`, `RustCrypto::public_half` and
   `RustCrypto::verified`;
-- `RustCrypto::sealed` and `RustCrypto::opened`;
+- `RustCrypto::sealed`, `RustCrypto::opened` and
+  `RustCrypto::opened_earlier`;
 - `RustCrypto::sealed_box`, `RustCrypto::opened_box` and
   `RustCrypto::box_public_half`;
 - `RustCrypto::agreed` and `RustCrypto::agreement_public_half`;
@@ -68,7 +69,9 @@ and draws RSA with `lunarlight-crypto-native` where it can.
 
 ## What it takes, and what it refuses
 
-- RSA keys from `FEWEST_RSA_BITS` to `MOST_RSA_BITS` bits, with an odd
+- RSA keys from `lunarlight-crypto`'s
+  `FEWEST_RSA_BITS` to
+  `MOST_RSA_BITS` bits, with an odd
   modulus and an odd public exponent from 3 to 2^33 - 1. A key outside
   that is `CryptoError::Refused`
   rather than a signature that does not hold. The floor is the caller's
@@ -128,6 +131,9 @@ HMAC, which `lunarlight-crypto` computes, is always there. `sha1`,
 which checks RSA over SHA-1, is off unless a build opts in: SHA-1's
 collisions are within reach, and what still needs it is a TPM's
 attestation.
+
+`problem`, off by default too, has each error explain itself as a
+`lunarlight_problem::Problem`.
 
 ## Lunarlight
 

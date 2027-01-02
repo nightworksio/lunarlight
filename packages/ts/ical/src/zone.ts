@@ -2,14 +2,23 @@
 // caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
 // if they were UTC's, and instants seconds from 1970.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, upper } from '@nightworksio/lunarlight-bytes';
+import {
+    itemAt,
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    append,
+    largest,
+    search,
+    smallest,
+    upper,
+} from '@nightworksio/lunarlight-shared';
 import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import type { Component, Property } from './tree.ts';
-import { Period, held, readValue, readWhen, wallSeconds } from './value.ts';
-import { type Budget, DAY, walk } from './walk.ts';
+import { DAY, Period, held, readValue, readWhen, wallSeconds } from './value.ts';
+import { type Budget, walk } from './walk.ts';
 
 /** The name of a zone's component. */
 export const TIME_ZONE = 'VTIMEZONE';
@@ -47,9 +56,9 @@ export interface Zone {
     offsets(at: number): readonly [number, number];
 }
 
-/** The least and the greatest of `offsets`, of which there is at least one. */
+/** The least and the greatest of `offsets`, of which there is at least one, however many there are. */
 function bounds(offsets: readonly number[]): readonly [number, number] {
-    return [Math.min(...offsets), Math.max(...offsets)];
+    return [smallest(offsets), largest(offsets)];
 }
 
 /** A zone of the IANA database, by its name, read through `Intl` with `schedule`'s arithmetic. */
@@ -109,52 +118,162 @@ export function database(name: string): Zone {
     return name === 'UTC' ? UTC : new Database(name);
 }
 
-/** A zone a `VTIMEZONE` defines: each change of offset, sorted, of which there is at least one. */
+/**
+ * A heap of `T`, the one of the smallest `rank` on top, the first put in of two of one: the
+ * stretches of clocks a defined zone is read by are passed in order with those in force on one.
+ * @internal
+ */
+export class Heap<T> {
+    readonly #all: T[] = [];
+    readonly #rank: (each: T) => number;
+
+    constructor(rank: (each: T) => number) {
+        this.#rank = rank;
+    }
+
+    #first(a: T, b: T): boolean {
+        return this.#rank(a) < this.#rank(b);
+    }
+
+    /** The one on top, or nothing where it is empty. */
+    peek(): T | undefined {
+        return this.#all[0];
+    }
+
+    /** Puts `each` in, on top where its rank is smaller than that of the one there. */
+    push(each: T): void {
+        const all = this.#all;
+        all.push(each);
+        let place = all.length - 1;
+        while (place > 0) {
+            const parent = Math.floor((place - 1) / 2);
+            if (!this.#first(all[place] as T, all[parent] as T)) {
+                return;
+            }
+            [all[place], all[parent]] = [all[parent] as T, all[place] as T];
+            place = parent;
+        }
+    }
+
+    /** Lets the one on top go. */
+    pop(): void {
+        const all = this.#all;
+        const last = all.pop();
+        if (last === undefined || all.length === 0) {
+            return;
+        }
+        all[0] = last;
+        let place = 0;
+        for (;;) {
+            let top = place;
+            for (const child of [2 * place + 1, 2 * place + 2]) {
+                if (child < all.length && this.#first(all[child] as T, all[top] as T)) {
+                    top = child;
+                }
+            }
+            if (top === place) {
+                return;
+            }
+            [all[place], all[top]] = [all[top] as T, all[place] as T];
+            place = top;
+        }
+    }
+}
+
+/** A stretch of wall clocks, from `start` up to `end`, read with `offset`. */
+interface Held {
+    readonly start: number;
+    readonly end: number;
+    readonly offset: number;
+}
+
+/** The gap of the change `rank` makes, from `start` up to `end`, read with the offset it is from. */
+interface Skipped extends Held {
+    readonly rank: number;
+}
+
+/**
+ * A zone a `VTIMEZONE` defines: each change of offset, sorted, of which there is at least one, and
+ * the offset each wall clock is read with, worked out once so that a clock is placed by a search.
+ */
 class Defined implements Zone {
     readonly #transitions: readonly [Transition, ...Transition[]];
+    /** Each wall clock from which on to the next one the clocks are read with one offset, and that offset. */
+    readonly #reads: (readonly [number, number | undefined])[] = [];
 
+    /**
+     * Each change's offset is in force from it to the next change, and the first one's offset before
+     * it until it. A wall clock is read with each offset, and holds for an instant in the time that
+     * offset is in force; of those that hold, the first instant is taken, which is the one of the
+     * greatest offset. One that holds for none is in a gap, where one change's clocks before and
+     * after it both pass it by, and is read with the offset from before the first such change.
+     *
+     * The clocks each offset holds for, and each gap, are a stretch of wall clocks, so the offset a
+     * clock is read with changes only where one of them starts or ends. Those are passed in order,
+     * each stretch taken in where it starts and let go where it ends, so a zone of `n` changes is
+     * worked out in `n log n` steps and a clock read by a search, however many changes a file names.
+     */
     constructor(transitions: readonly [Transition, ...Transition[]]) {
         this.#transitions = transitions;
+        const held: Held[] = [];
+        let [start, offset] = [Number.NEGATIVE_INFINITY, transitions[0].from];
+        for (const change of transitions) {
+            held.push({ start, end: change.at + offset, offset });
+            [start, offset] = [change.at + change.to, change.to];
+        }
+        held.push({ start, end: Number.POSITIVE_INFINITY, offset });
+        const gaps: Skipped[] = [];
+        // One that goes back ends before it starts, so it is let go as it is taken in.
+        for (const [rank, change] of transitions.entries()) {
+            gaps.push({
+                start: change.at + change.from,
+                end: change.at + change.to,
+                offset: change.from,
+                rank,
+            });
+        }
+        // Where a stretch starts or ends, in order.
+        const edges = new Float64Array(2 * (held.length + gaps.length));
+        for (const [place, each] of [...held, ...gaps].entries()) {
+            edges.set([each.start, each.end], 2 * place);
+        }
+        const points = edges.sort().filter((edge) => edge !== Number.POSITIVE_INFINITY);
+        const byStart = (a: Held, b: Held): number => a.start - b.start;
+        held.sort(byStart);
+        gaps.sort(byStart);
+        // The offsets in force, the greatest on top, and the gaps, the first on top: one that has
+        // ended is let go once it is on top.
+        const holding = new Heap<Held>(({ offset }) => -offset);
+        const skipping = new Heap<Skipped>(({ rank }) => rank);
+        let [nextHeld, nextGap] = [0, 0];
+        for (const point of points) {
+            for (; nextHeld < held.length && itemAt(held, nextHeld).start <= point; nextHeld += 1) {
+                holding.push(itemAt(held, nextHeld));
+            }
+            for (; nextGap < gaps.length && itemAt(gaps, nextGap).start <= point; nextGap += 1) {
+                skipping.push(itemAt(gaps, nextGap));
+            }
+            for (const heap of [holding, skipping]) {
+                while ((heap.peek()?.end ?? Number.POSITIVE_INFINITY) <= point) {
+                    heap.pop();
+                }
+            }
+            this.#reads.push([point, holding.peek()?.offset ?? skipping.peek()?.offset]);
+        }
     }
 
     /** The offset at the instant `at`; before the first change, the offset it is from. */
     #offset(at: number): number {
-        let offset = this.#transitions[0].from;
-        for (const transition of this.#transitions) {
-            if (transition.at > at) {
-                break;
-            }
-            offset = transition.to;
-        }
-        return offset;
+        const transitions = this.#transitions;
+        const after = search(transitions.length, (place) => Number(transitions[place]?.at) <= at);
+        return transitions[after - 1]?.to ?? transitions[0].from;
     }
 
     instant(wall: number): number | undefined {
-        // Each change's offset is in force from it to the next change, and the first one's offset
-        // before it until it. The clock is read with each offset, and holds for an instant in the
-        // time that offset is in force; one that holds for none is in a gap, where one change's
-        // clocks before and after it both pass it by. Each change is looked at once.
-        const [first] = this.#transitions;
-        const spans: readonly Transition[] = [
-            { at: Number.NEGATIVE_INFINITY, from: first.from, to: first.from },
-            ...this.#transitions,
-        ];
-        const found: number[] = [];
-        let gap: Transition | undefined;
-        for (const [index, change] of spans.entries()) {
-            const at = wall - change.to;
-            const after = at >= change.at;
-            if (after && at < (spans[index + 1]?.at ?? Number.POSITIVE_INFINITY)) {
-                found.push(at);
-            }
-            if (!after && wall - change.from >= change.at) {
-                gap ??= change;
-            }
-        }
-        if (found.length > 0) {
-            return held(Math.min(...found));
-        }
-        return gap === undefined ? undefined : held(wall - gap.from);
+        const reads = this.#reads;
+        const after = search(reads.length, (place) => Number(reads[place]?.[0]) <= wall);
+        const offset = reads[after - 1]?.[1];
+        return offset === undefined ? undefined : held(wall - offset);
     }
 
     wall(at: number): number {
@@ -163,8 +282,14 @@ class Defined implements Zone {
 
     offsets(at: number): readonly [number, number] {
         const [early, late] = [at - THREE_DAYS, at + THREE_DAYS];
-        const near = this.#transitions
-            .filter((transition) => transition.at > early && transition.at <= late)
+        const transitions = this.#transitions;
+        const first = search(
+            transitions.length,
+            (place) => Number(transitions[place]?.at) <= early,
+        );
+        const last = search(transitions.length, (place) => Number(transitions[place]?.at) <= late);
+        const near = transitions
+            .slice(first, last)
             .flatMap((transition) => [transition.from, transition.to]);
         return bounds([this.#offset(early), ...near]);
     }
@@ -247,11 +372,11 @@ export class Zones {
         const transitions: Transition[] = [];
         for (const observance of component.components()) {
             if (observance.name() === 'STANDARD' || observance.name() === 'DAYLIGHT') {
-                transitions.push(...this.#observed(observance, budget));
+                this.#observed(observance, budget, transitions);
             }
         }
         if (transitions.length === 0) {
-            throw new IcalError('value', component.line());
+            throw new IcalError('value', component.place());
         }
         transitions.sort((a, b) => a.at - b.at || a.from - b.from || a.to - b.to);
         // The first has none before it, and is kept.
@@ -262,12 +387,13 @@ export class Zones {
     }
 
     /**
-     * The changes the observance `observance` names: at its `DTSTART`, at each of its `RDATE`s, and
-     * at each time its `RRULE`s walk to within the years asked for.
+     * Adds to `transitions` the changes the observance `observance` names: at its `DTSTART`, at each
+     * of its `RDATE`s, each a time named from `budget`, and at each time its `RRULE`s walk to within
+     * the years asked for.
      */
-    #observed(observance: Component, budget: Budget): Transition[] {
+    #observed(observance: Component, budget: Budget, transitions: Transition[]): void {
         const refused = (property?: Property): never => {
-            throw new IcalError('value', property?.line() ?? observance.line());
+            throw new IcalError('value', property?.place() ?? observance.place());
         };
         const start = observance.find('DTSTART') ?? refused();
         const fromProperty = observance.find('TZOFFSETFROM') ?? refused();
@@ -277,7 +403,9 @@ export class Zones {
         const begins = readWhen(start);
         const first = begins?.form === 'floating' ? wallSeconds(begins) : refused(start);
         const onset = (wall: number): Transition => ({ at: wall - from, from, to });
-        const transitions = [onset(first), ...rdated(observance, from, to, refused)];
+        transitions.push(onset(first));
+        const cut = rdated(observance, [from, to], budget, refused, transitions);
+        this.cutShort ||= cut;
         for (const property of observance.findAll('RRULE')) {
             let rule: Rule;
             try {
@@ -299,26 +427,30 @@ export class Zones {
             };
             const walked = walk(rule, first, ends, budget);
             this.cutShort ||= walked.cutShort;
-            transitions.push(...walked.times.map(onset));
+            append(transitions, walked.times.map(onset));
         }
-        return transitions;
     }
 }
 
 /**
- * The changes from `from` to `to` that the `RDATE`s of `observance` name: a time on the wall clock
- * before the change, or one in UTC, each refused by `refused` where it is neither.
+ * Adds to `transitions` the changes from `from` to `to` that the `RDATE`s of `observance` name: a
+ * time on the wall clock before the change, or one in UTC, each refused by `refused` where it is
+ * neither. Each is a time named from `budget`, as an event's `RDATE` is: past what the expansion may
+ * name, the rest are not, and it says it was cut short.
  */
 function rdated(
     observance: Component,
-    from: number,
-    to: number,
+    [from, to]: readonly [number, number],
+    budget: Budget,
     refused: (property: Property) => never,
-): Transition[] {
-    const transitions: Transition[] = [];
+    transitions: Transition[],
+): boolean {
     for (const property of observance.findAll('RDATE')) {
         const kind = property.findParam('VALUE')?.value();
         for (const value of property.value().split(',')) {
+            if (!budget.names()) {
+                return true;
+            }
             const when =
                 kind !== undefined && upper(kind) === 'PERIOD'
                     ? Period.read(value)?.start
@@ -332,5 +464,5 @@ function rdated(
             }
         }
     }
-    return transitions;
+    return false;
 }

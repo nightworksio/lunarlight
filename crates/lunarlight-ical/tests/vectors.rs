@@ -42,7 +42,10 @@
 //!   RFC 5545 writes, in lower case, such as `display`), `trigger`
 //!   (`{ "offset" }`, a length, with `"related": "end"` where it is set from
 //!   the end, or `{ "at" }`, an instant), `repeat` and `duration`,
-//!   `summary`, `description`, `extra` and `components`.
+//!   `summary`, `description`, `extra` and `components`. Where an event
+//!   cannot be read, it is `{ "ok": { "events", "unread" } }`, those that
+//!   can, and why each other cannot, an error as below; or, with `"strict":
+//!   true` in `input`, the first of those errors.
 //! - `write/…`: `input` is `{ "product", "properties", "events",
 //!   "components" }`, the last three lists that may be left out: the
 //!   calendar's own properties after `VERSION` and `PRODID`, its events, and
@@ -66,7 +69,9 @@
 //!   `{ "ok": { "occurrences", "cut_short" } }`, each occurrence
 //!   `{ "start", "end", "recurrence_id", "summary" }`, the last two where it
 //!   has them; with `"tally": true` in `input`, `{ "ok": { "count",
-//!   "first", "last", "cut_short" } }` instead.
+//!   "first", "last", "cut_short" } }` instead. Where an event is passed
+//!   over, `"unread"` is beside them, why each cannot be read, an error as
+//!   below; or, with `"strict": true` in `input`, the first of those errors.
 //! - `freebusy/…`: `input` is as for `read/`, and `expect` is
 //!   `{ "ok": [ … ] }`, every free/busy answer of every calendar, in order,
 //!   each an object of the parts it has: `uid`, `stamp`, `start` and `end`
@@ -78,22 +83,27 @@
 //!   "repeat", "start", "summary" }`: the instant, which of its event's
 //!   alarms it is and which repeat, the start of the time it is set from
 //!   where it is set from one, and its event's summary where it has one;
-//!   with `"tally": true` as for `expand/`.
+//!   with `"tally": true`, `"unread"` and `"strict": true` as for
+//!   `expand/`.
 //! - `busy/…`: `input` is as for `expand/`, and `expect` is
 //!   `{ "ok": { "periods", "cut_short" } }`, each period as `freebusy/`
-//!   writes one.
+//!   writes one, with `"unread"` as for `expand/`: what is taken at least.
+//!   With `"strict": true`, it is what is taken and no less, so an event that
+//!   cannot be read is refused, and then an answer cut short, `cut_short`.
 //! - `vtimezone/…`: `input` is `{ "zone", "years" }`, a zone of the IANA
 //!   database and the first and last year, and `expect` is `{ "ok": <a
 //!   calendar of the product -//Example//Test//EN holding the zone's
 //!   VTIMEZONE> }`.
 //!
-//! An error is its kind, with the line it is on where it is on one:
-//! `{ "error": "syntax", "line": 3 }`. The kinds are `too_large`,
+//! An error is its kind, with where it is where it is anywhere: the first
+//! byte from 0 of the content line it is about, a byte order mark counted,
+//! and the line from 1 that content line starts on:
+//! `{ "error": "syntax", "at": 40, "line": 3 }`. The kinds are `too_large`,
 //! `line_too_long`, `too_many_components`, `too_many_properties`,
 //! `too_many_params`, `too_deep`, `not_text`, `syntax`, `unclosed`,
 //! `mismatched`, `outside`, `empty`, `not_calendar`, `value`,
-//! `end_and_duration` and `zone` for a file read, and `year`, `name`,
-//! `control` and `zone` for a calendar written.
+//! `end_and_duration`, `zone` and `cut_short` for a file read, and `year`, `name`,
+//! `control`, `recurrence` and `zone` for a calendar written.
 //!
 //! # Where the cases come from
 //!
@@ -129,7 +139,7 @@ mod expand;
 #[cfg(test)]
 mod runner {
     use lunarlight_ical::{Error, escaped, fold, unescaped};
-    use lunarlight_testkit::vectors::{Vector, error_on_line};
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -155,10 +165,15 @@ mod runner {
         value: String,
     }
 
-    /// A refusal as a vector expects it: its kind, and its line where it
-    /// is on one.
+    /// A refusal as a vector expects it: its kind, and its byte and its
+    /// line where it is anywhere.
     pub(crate) fn refused(error: Error) -> Json {
-        error_on_line(error.kind(), error.line())
+        match error.place() {
+            Some(place) => {
+                json!({ "error": error.kind(), "at": place.offset(), "line": place.line() })
+            }
+            None => json!({ "error": error.kind() }),
+        }
     }
 
     fn answer(case: &str, input: Json) -> Json {

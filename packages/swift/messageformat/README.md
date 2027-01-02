@@ -17,8 +17,8 @@ An application's own functions are `MessageFunction`s, handed to the
 formatter by name. What one throws gives the writing up, unless it is a
 `FunctionError`, which the message is written with.
 
-A message that cannot be read is an `UnreadableMessage`, with every problem
-and its place in bytes of UTF-8.
+A message that cannot be read is an `UnreadableMessage`, with every problem,
+the line it starts on and its place in bytes of UTF-8.
 
 Every answer is the engine's, the Rust crate `lunarlight-messageformat`, and `swift
 test` holds the module to the vectors of `vectors/messageformat/`.

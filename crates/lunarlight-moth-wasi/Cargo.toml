@@ -8,8 +8,12 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["wasi", "wasi-http", "wasm", "web", "framework"]
+categories = ["web-programming::http-server", "wasm"]
 
 [dependencies]
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application, and what a host runs of it.
 lunarlight-moth.workspace = true
 
@@ -54,6 +58,12 @@ lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for a WebAssembly component alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-wasip2"]
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

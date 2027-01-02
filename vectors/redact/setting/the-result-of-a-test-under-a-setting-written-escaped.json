@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "setting/the-result-of-a-test-under-a-setting-written-escaped",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "settings"
+        ]
+      }
+    },
+    "text": "BACKUP_PASS%3Dok"
+  },
+  "expect": {
+    "ok": {
+      "text": "BACKUP_PASS%3D[REDACTED]",
+      "report": {
+        "key:pass": 1
+      }
+    }
+  }
+}

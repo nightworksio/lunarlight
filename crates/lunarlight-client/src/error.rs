@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, Response, UnansweredKind};
+use lunarlight_http::{HttpError, Response, ServiceAnswer, UnansweredKind};
 use lunarlight_said::Message;
 
 use crate::document::Problem;
@@ -138,11 +138,17 @@ impl ClientError {
     /// application's own.
     #[must_use]
     pub fn unreadable(status: u16, error: &serde_json::Error) -> Self {
+        Self::placed(status, error.line(), error.column())
+    }
+
+    /// The error of an answer of `status` that is not JSON of its type, off
+    /// at `line` and `column`, each counted from 1.
+    pub(crate) const fn placed(status: u16, line: usize, column: usize) -> Self {
         Self {
             reason: Kind::Unreadable,
             status: Some(status),
             retry_after: None,
-            cause: Cause::At(error.line(), error.column()),
+            cause: Cause::At(line, column),
         }
     }
 
@@ -249,7 +255,7 @@ impl From<HttpError> for ClientError {
 impl ClientError {
     fn message(&self) -> Message<'_> {
         let what = match self.status {
-            Some(status) => messages::part_status(&self.reason, status),
+            Some(status) => ServiceAnswer::of(status).around(&self.reason),
             None => self.reason.message(),
         };
         match &self.cause {
@@ -257,9 +263,9 @@ impl ClientError {
                 Some(name) => messages::part_code(&what, name).into_owned(),
                 None => what,
             },
-            Cause::Http(error) => messages::part_because(&what, &**error).into_owned(),
+            Cause::Http(error) => lunarlight_said::joined::because(&what, &**error).into_owned(),
             Cause::At(line, column) => messages::part_place(&what, *line, *column).into_owned(),
-            Cause::Why(why) => messages::part_because(&what, why).into_owned(),
+            Cause::Why(why) => lunarlight_said::joined::because(&what, why).into_owned(),
             Cause::Nothing => what,
         }
     }
@@ -348,13 +354,13 @@ mod tests {
         assert!(error.may_be_done());
         assert_eq!(
             error.to_string(),
-            "the answer is not of its type, with 200: line 1, column 8"
+            "the answer is not of its type (200): line 1, column 8"
         );
         assert!(!format!("{error:?}").contains("s3cret"));
         let long = ClientError::too_long(&Response::new(200, Headers::new(), ""));
         assert_eq!(
             long.to_string(),
-            "the answer is not of its type, with 200: it is longer than is read"
+            "the answer is not of its type (200): it is longer than is read"
         );
         assert!(std::error::Error::source(&long).is_none());
     }
@@ -402,27 +408,24 @@ mod tests {
         assert!(!coded.may_be_done());
         assert_eq!(
             coded.to_string(),
-            "the service refused the request, with 429: \"NOTES-4\""
+            "the service refused the request (429): \"NOTES-4\""
         );
         // The code is the service's word, which no reader of the message is owed.
         assert_eq!(
             coded.said().json(),
-            r#"{"id":"client.part.code","arguments":{"what":{"id":"client.part.status","arguments":{"what":{"id":"client.kind.refused","arguments":{}},"status":429}},"code":null}}"#
+            r#"{"id":"client.part.code","arguments":{"what":{"id":"http.answer.status","arguments":{"fault":{"id":"client.kind.refused","arguments":{}},"status":429}},"code":null}}"#
         );
         let ended = refused(r#"{"kind": "session_idle"}"#, true);
         assert_eq!(
             ended.to_string(),
-            "the session ended, with 429: \"session_idle\""
+            "the session ended (429): \"session_idle\""
         );
         assert_eq!(
             ended.problem().and_then(Problem::kind),
             Some("session_idle")
         );
         for bare in [refused("{}", false), refused("", false)] {
-            assert_eq!(
-                bare.to_string(),
-                "the service refused the request, with 429"
-            );
+            assert_eq!(bare.to_string(), "the service refused the request (429)");
             assert_eq!(bare.http(), None);
         }
     }

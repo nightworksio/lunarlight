@@ -13,12 +13,12 @@ mod migrator {
 
     use lunarlight_clock::Timer;
     use lunarlight_sql::{
-        Applied, Database, Ddl, Migrated, Migration, MigrationError, Migrations, Migrator, Repair,
-        SetError, Sql, migrations,
+        Applied, Database, Ddl, Kept, Migrated, Migration, MigrationError, Migrations, Migrator,
+        Repair, SetError, Sql, migrations,
     };
     use lunarlight_store::{Kv as _, Leases, SqlKv, Statement, StoreError, Taken};
-    use lunarlight_store_sqlite::Sqlite;
-    use lunarlight_testkit::{FakeClock, FakeKv, sendable};
+    use lunarlight_store_sqlite::SqliteSql;
+    use lunarlight_testkit::{FakeKv, StoppedClock, sendable};
 
     mod faults;
 
@@ -59,7 +59,7 @@ mod migrator {
     /// and lets the other runner go on, with every wait it was asked for.
     #[derive(Default)]
     struct Passing {
-        clock: FakeClock,
+        clock: StoppedClock,
         waits: Mutex<Vec<Duration>>,
     }
 
@@ -78,27 +78,27 @@ mod migrator {
     }
 
     /// A database in memory, with the table its leases are kept in.
-    async fn database() -> Sqlite {
-        let sqlite = Sqlite::in_memory().unwrap();
+    async fn database() -> SqliteSql {
+        let sqlite = SqliteSql::in_memory().unwrap();
         SqlKv::new(&sqlite, LEASES).lay_out().await.unwrap();
         sqlite
     }
 
     /// The leases kept in `sqlite`, on the timer's clock.
     fn leases<'a>(
-        sqlite: &'a Sqlite,
+        sqlite: &'a SqliteSql,
         timer: &'a Passing,
-    ) -> Leases<SqlKv<&'a Sqlite>, &'a FakeClock> {
+    ) -> Leases<SqlKv<&'a SqliteSql>, &'a StoppedClock> {
         let kv = SqlKv::new(sqlite, LEASES);
         Leases::new(kv, &timer.clock, vec!["migrations".to_owned()], LIFETIME).unwrap()
     }
 
-    type Runner<'a, S> = Migrator<S, SqlKv<&'a Sqlite>, &'a FakeClock, &'a Passing>;
+    type Runner<'a, S> = Migrator<S, SqlKv<&'a SqliteSql>, &'a StoppedClock, &'a Passing>;
 
     /// The runner `holder` of `sql`, whose leases are kept in `sqlite`.
     fn migrator<'a, S: Sql>(
         sql: S,
-        sqlite: &'a Sqlite,
+        sqlite: &'a SqliteSql,
         timer: &'a Passing,
         holder: &str,
     ) -> Runner<'a, S> {
@@ -118,15 +118,12 @@ mod migrator {
     fn applied(migrations: &[(i64, &str)]) -> Vec<Applied> {
         migrations
             .iter()
-            .map(|(version, name)| Applied {
-                version: *version,
-                name: (*name).to_owned(),
-            })
+            .map(|(version, name)| Applied::new(*version, *name))
             .collect()
     }
 
     /// Which of the application's tables `sqlite` has.
-    async fn tables(sqlite: &Sqlite) -> Vec<String> {
+    async fn tables(sqlite: &SqliteSql) -> Vec<String> {
         let rows: Vec<(String,)> = Database::new(sqlite)
             .rows(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('notes', 'tags', 'links') ORDER BY name",
@@ -138,7 +135,7 @@ mod migrator {
     }
 
     /// What the record holds of the list `app`: each version and its state.
-    async fn recorded(sqlite: &Sqlite) -> Vec<(i64, String)> {
+    async fn recorded(sqlite: &SqliteSql) -> Vec<(i64, String)> {
         Database::new(sqlite)
             .rows(
                 "SELECT version, state FROM lunarlight_sql_migrations WHERE history = $1 ORDER BY version",
@@ -158,7 +155,7 @@ mod migrator {
 
     /// Whether a runner that asks for the lease of `app` now is given it,
     /// which it then lets go.
-    async fn free(sqlite: &Sqlite, timer: &Passing) -> bool {
+    async fn free(sqlite: &SqliteSql, timer: &Passing) -> bool {
         let leases = leases(sqlite, timer);
         let lease = leases.lease("app");
         match lease.take("another").await.unwrap() {
@@ -173,10 +170,7 @@ mod migrator {
         let runner = migrator(&sqlite, &sqlite, &timer, "web-1");
         assert_eq!(
             runner.run(&list(&[NOTES])).await,
-            Ok(Migrated {
-                ran: applied(&[(1, "notes")]),
-                lapses: 0
-            })
+            Ok(Migrated::new(applied(&[(1, "notes")]), 0))
         );
         assert_eq!(tables(&sqlite).await, ["notes"]);
         let all = list(&[NOTES, TAGS, LINKS]);
@@ -509,7 +503,7 @@ mod migrator {
         let MigrationError::Failed {
             version: 2,
             ref name,
-            rolled_back: true,
+            kept: Kept::Nothing,
             ..
         } = failed
         else {
@@ -541,7 +535,7 @@ mod migrator {
                 failed,
                 MigrationError::Failed {
                     version: 2,
-                    rolled_back: false,
+                    kept: Kept::Begun,
                     ..
                 }
             ),
@@ -717,7 +711,7 @@ mod migrator {
 
     #[test]
     fn a_runner_shows_its_settings_and_none_of_its_ports() {
-        let sqlite = Sqlite::in_memory().unwrap();
+        let sqlite = SqliteSql::in_memory().unwrap();
         let timer = Passing::default();
         let shown = format!("{:?}", migrator(&sqlite, &sqlite, &timer, "web-1"));
         for setting in [

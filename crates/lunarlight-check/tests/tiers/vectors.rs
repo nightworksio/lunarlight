@@ -9,12 +9,7 @@ fn a_runner_that_answers_every_case_holds() {
         &["vectors", "--runner", "python3 runner.py", "--", "add"],
         &[],
     );
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer
             .out

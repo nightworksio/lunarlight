@@ -5,8 +5,10 @@ use std::task::Poll;
 
 use http::header::{CONTENT_TYPE, HOST};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
-use lunarlight_http::percent::encode;
-use lunarlight_http::{Kept, media};
+#[cfg(feature = "socket")]
+use lunarlight_encoding::encode_base64;
+use lunarlight_encoding::percent::{Kept, encode};
+use lunarlight_http::media;
 use serde::Serialize;
 
 use super::{TestAnswer, TestHost};
@@ -38,7 +40,7 @@ struct Field {
 ///
 /// It is sent to `localhost` unless it is given a `Host` of its own. A
 /// part that cannot be written, such as a header's name that is no token,
-/// is told when the request is sent, as the [`Unasked`] that names it.
+/// is told when the request is sent, as the [`AskError`] that names it.
 ///
 /// ```
 /// use lunarlight_moth::{App, Form, TestHost};
@@ -71,7 +73,7 @@ pub struct TestRequest<'h, C, K: Hold> {
     headers: HeaderMap,
     body: Vec<u8>,
     fields: Vec<Field>,
-    fault: Option<Unasked>,
+    fault: Option<AskError>,
 }
 
 impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
@@ -107,7 +109,7 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
             (Ok(name), Ok(value)) => {
                 self.headers.append(name, value);
             }
-            _ => self.fault(Unasked::Header),
+            _ => self.fault(AskError::Header),
         }
         self
     }
@@ -118,7 +120,7 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
             Ok(media) => {
                 self.headers.insert(CONTENT_TYPE, media);
             }
-            Err(_) => self.fault(Unasked::Header),
+            Err(_) => self.fault(AskError::Header),
         }
         self.body = body.into();
         self.fields.clear();
@@ -130,7 +132,7 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
         if let Ok(body) = serde_json::to_vec(value) {
             return self.body(media::JSON, body);
         }
-        self.fault(Unasked::Json);
+        self.fault(AskError::Json);
         self
     }
 
@@ -166,7 +168,7 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
         content: impl Into<Vec<u8>>,
     ) -> Self {
         if media.chars().any(char::is_control) {
-            self.fault(Unasked::Part);
+            self.fault(AskError::Part);
         }
         self.fields.push(Field {
             name: name.to_owned(),
@@ -182,13 +184,44 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
         self
     }
 
+    /// The same, asking to be upgraded to a WebSocket, as RFC 6455 has a
+    /// client ask it: what a route of [`App::socket`](crate::App::socket)
+    /// answers `101`, whose socket [`TestAnswer::socket`] hands the test.
+    #[cfg(feature = "socket")]
+    pub fn upgrading(self) -> Self {
+        // A client draws its key, which tells its answer from another's: a
+        // test has one answer.
+        let key = encode_base64(&[0; 16]);
+        self.header("upgrade", "websocket")
+            .header("connection", "upgrade")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-key", &key)
+    }
+
+    /// The answer to it, of an application that answers when it is first
+    /// polled, with a stream of events it holds left open, as
+    /// [`TestHost::opened`] says.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer`](Self::answer) says.
+    #[cfg(feature = "sse")]
+    pub fn opened(self) -> Result<TestAnswer, AskError> {
+        let host = self.host;
+        let answering = host.opened(self.written()?);
+        match lunarlight_port::poll_once(answering) {
+            Poll::Ready(answer) => Ok(TestAnswer::new(answer)),
+            Poll::Pending => Err(AskError::Waits),
+        }
+    }
+
     /// The answer to it, once the application gives one: for an
     /// application whose ports wait, which the test's runtime drives.
     ///
     /// # Errors
     ///
-    /// [`Unasked`], which names the part of it that cannot be written.
-    pub fn send(self) -> impl Future<Output = Result<TestAnswer, Unasked>> + Send + 'h {
+    /// [`AskError`], which names the part of it that cannot be written.
+    pub fn send(self) -> impl Future<Output = Result<TestAnswer, AskError>> + Send + 'h {
         let host = self.host;
         let written = self.written();
         async move { Ok(TestAnswer::new(Box::pin(host.answer(written?)).await)) }
@@ -199,37 +232,37 @@ impl<'h, C: Send + Sync + 'static, K: Hold> TestRequest<'h, C, K> {
     ///
     /// # Errors
     ///
-    /// [`Unasked`], which names the part of it that cannot be written, or
-    /// [`Unasked::Waits`] where the application did not answer at once.
-    pub fn answer(self) -> Result<TestAnswer, Unasked> {
+    /// [`AskError`], which names the part of it that cannot be written, or
+    /// [`AskError::Waits`] where the application did not answer at once.
+    pub fn answer(self) -> Result<TestAnswer, AskError> {
         match lunarlight_port::poll_once(self.send()) {
             Poll::Ready(answer) => answer,
-            Poll::Pending => Err(Unasked::Waits),
+            Poll::Pending => Err(AskError::Waits),
         }
     }
 
     /// Keeps `fault` as why the request is not sent, unless an earlier
     /// part already is.
-    fn fault(&mut self, fault: Unasked) {
+    fn fault(&mut self, fault: AskError) {
         if self.fault.is_none() {
             self.fault = Some(fault);
         }
     }
 
     /// The request, as a host is handed one.
-    fn written(mut self) -> Result<Request<Vec<u8>>, Unasked> {
+    fn written(mut self) -> Result<Request<Vec<u8>>, AskError> {
         if let Some(fault) = self.fault {
             return Err(fault);
         }
         if !self.path.starts_with('/') {
-            return Err(Unasked::Target);
+            return Err(AskError::Target);
         }
         let target = if self.query.is_empty() {
             self.path
         } else {
             format!("{}?{}", self.path, self.query)
         };
-        let target = Uri::try_from(target).map_err(|_| Unasked::Target)?;
+        let target = Uri::try_from(target).map_err(|_| AskError::Target)?;
         if !self.fields.is_empty() {
             let boundary = boundary(&self.fields);
             let media = format!("multipart/form-data; boundary={boundary}");
@@ -259,7 +292,7 @@ impl<C, K: Hold> fmt::Debug for TestRequest<'_, C, K> {
             .field("method", &self.method)
             .field(
                 "path",
-                &lunarlight_secret::withheld::path_without_credentials(&self.path),
+                &lunarlight_withheld::path_without_credentials(&self.path),
             )
             .finish_non_exhaustive()
     }
@@ -326,7 +359,7 @@ fn parts(fields: &[Field], boundary: &str) -> Vec<u8> {
 /// written, or an application that did not answer at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unasked {
+pub enum AskError {
     /// Its path does not start with `/`, or is with its query no target
     /// of a request.
     Target,
@@ -342,7 +375,7 @@ pub enum Unasked {
     Waits,
 }
 
-impl Unasked {
+impl AskError {
     /// Its name, as a log and a test write it.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -356,7 +389,7 @@ impl Unasked {
     }
 }
 
-impl fmt::Display for Unasked {
+impl fmt::Display for AskError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Target => "a test's request is for a path that is no target of a request",
@@ -368,7 +401,7 @@ impl fmt::Display for Unasked {
     }
 }
 
-impl std::error::Error for Unasked {}
+impl std::error::Error for AskError {}
 
 #[cfg(test)]
 mod tests;

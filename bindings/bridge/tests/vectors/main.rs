@@ -28,8 +28,10 @@
         feature = "http",
         feature = "locale",
         feature = "messageformat",
+        feature = "openid",
         feature = "problem",
         feature = "redact",
+        feature = "secret",
         feature = "session",
         feature = "statement",
         feature = "token",
@@ -60,15 +62,21 @@ mod locale;
 #[cfg(test)]
 mod messageformat;
 #[cfg(test)]
+mod openid;
+#[cfg(test)]
 mod problem;
 #[cfg(test)]
 mod redact;
 #[cfg(test)]
 mod schedule;
 #[cfg(test)]
+mod secret;
+#[cfg(test)]
 mod session;
 #[cfg(test)]
 mod statement;
+#[cfg(test)]
+mod time;
 #[cfg(test)]
 mod token;
 #[cfg(test)]

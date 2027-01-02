@@ -1,15 +1,15 @@
 // How much of a playlist is read, and a rewrite gives back.
 
-import { counts } from '@nightworksio/lunarlight-bytes';
+import { counts } from '@nightworksio/lunarlight-shared';
 
 /** 16 MiB of a playlist, read or written. */
-export const MOST_BYTES: number = 16 * 1024 * 1024;
+export const BYTES: number = 16 * 1024 * 1024;
 
 /** 262,144 lines of a playlist. */
-export const MOST_LINES = 262_144;
+export const LINES = 262_144;
 
 /** 16 MiB added to a playlist by replacing its variable references. */
-export const MOST_EXPANDED: number = 16 * 1024 * 1024;
+export const EXPANDED: number = 16 * 1024 * 1024;
 
 /** The bounds of `Limits`, in the order of the methods that set them. */
 type Bounds = [bytes: number, lines: number, expanded: number];
@@ -26,7 +26,7 @@ type Bounds = [bytes: number, lines: number, expanded: number];
  * `new Limits()` gives the defaults, and each method that sets a bound answers new limits.
  */
 export class Limits {
-    #bounds: Readonly<Bounds> = [MOST_BYTES, MOST_LINES, MOST_EXPANDED];
+    #bounds: Readonly<Bounds> = [BYTES, LINES, EXPANDED];
 
     /**
      * The same limits, reading and writing at most `bytes` bytes.

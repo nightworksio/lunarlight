@@ -17,6 +17,7 @@ pub struct Programs {
     path: Vec<PathBuf>,
     kept: PathBuf,
     system: String,
+    only_downloaded: bool,
 }
 
 impl Programs {
@@ -28,7 +29,17 @@ impl Programs {
             path: std::env::split_paths(path).collect(),
             kept: kept.into(),
             system: system(std::env::consts::OS, std::env::consts::ARCH),
+            only_downloaded: false,
         }
+    }
+
+    /// These programs, with each tool taken only as downloaded and held to
+    /// its pin's SHA-256: one on the PATH is taken on what it says its
+    /// version is, which the pin's digest does not hold.
+    #[must_use]
+    pub const fn only_downloaded(mut self) -> Self {
+        self.only_downloaded = true;
+        self
     }
 
     /// The file `program` is on the PATH, from the root: it is started in
@@ -49,9 +60,11 @@ impl Programs {
 
     /// The file of the tool `name` at `pin`: the one on the PATH where that
     /// says it is of the pin's version, or else the one downloaded and kept.
+    /// With [`Programs::only_downloaded`], the one downloaded and kept alone.
     ///
     /// What is kept was held to its SHA-256 before it was unpacked, below a
-    /// name of that digest, so it is not downloaded again.
+    /// name of that digest, so it is not downloaded again. One on the PATH is
+    /// the user's own, and is not held to the pin's digest.
     ///
     /// # Errors
     ///
@@ -59,15 +72,21 @@ impl Programs {
     /// it names cannot be downloaded, is another file, or cannot be unpacked.
     pub(crate) fn tool(&self, name: &str, pin: &Pin) -> Result<PathBuf, Failed> {
         let failed = |why: String| Failed::at(Step::Tools, why);
-        if let Ok(file) = self.find(Step::Tools, name)
+        if !self.only_downloaded
+            && let Ok(file) = self.find(Step::Tools, name)
             && says(&file, &pin.version)
         {
             return Ok(file);
         }
         let build = pin.builds.get(&self.system).ok_or_else(|| {
+            let (version, system) = (&pin.version, &self.system);
+            let passed = if self.only_downloaded {
+                "is taken only as downloaded"
+            } else {
+                "is not on the PATH"
+            };
             failed(format!(
-                "`{name}` {} is not on the PATH, and its pin has no build for {}",
-                pin.version, self.system
+                "`{name}` {version} {passed}, and its pin has no build for {system}"
             ))
         })?;
         let digest = build.sha256.get(..16).unwrap_or(&build.sha256);

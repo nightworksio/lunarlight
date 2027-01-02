@@ -109,7 +109,10 @@ public final class Options {
         return limit("bytes", bytes);
     }
 
-    /** With the clock the time is read from. */
+    /**
+     * With the clock the time is read from. What reads it is refused, of kind {@code request},
+     * where it tells an instant before the year -9999 or past the year 9999.
+     */
     public Options clock(Clock clock) {
         Given.here(clock, "clock");
         return new Options(described, limits, clock, random);

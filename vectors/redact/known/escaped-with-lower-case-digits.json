@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "known/escaped-with-lower-case-digits",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "name": "API_TOKEN",
+          "value": "aB3/xY+z=Q"
+        }
+      ],
+      "named_known": true
+    },
+    "text": "token=aB3%2fxY%2bz%3dQ; again aB3%2FxY%2Bz%3DQ"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED:API_TOKEN]; again [REDACTED:API_TOKEN]",
+      "report": {
+        "known:API_TOKEN": 2
+      }
+    }
+  }
+}

@@ -1,7 +1,6 @@
 // A tree of a repository: every entry below a path, however deep, or those of one directory alone.
 
-import { percentForm } from '@nightworksio/lunarlight-http';
-
+import { percentForm } from '@nightworksio/lunarlight-encoding';
 import { checkedPath, pathSegments } from './files.ts';
 import type { Forge } from './forge.ts';
 import { type End, Listing } from './listing.ts';
@@ -174,7 +173,6 @@ export class Entry {
      * none, at `reference`, a branch, a tag or a commit: however deep where `deep` says, and of that
      * directory alone where not.
      *
-     * @internal
      * @throws {ForgeError} `bad_name` where `reference` is empty, `.` or `..`, or longer than is
      *   read, and `bad_path` where `path` is not a path
      */

@@ -21,13 +21,26 @@
 //! that id, or planted it, holds nothing. Every cookie that then rides as
 //! the session is one the new sign-in set.
 //!
+//! A token a session rides in goes where its cookies go, and no further.
+//! It is bound as it is read ([`Secret::bound_to`]) to the host it was read
+//! from: the sign-in's, or the host whose answer first handed it, or the
+//! hosts the caller names for a service that spans several
+//! ([`Session::for_hosts`]). A request a flow asks for at another host
+//! carries it all the same, so [`Request::misdirected`] names the token and
+//! no client sends the request: a flow that follows a URL a service gave
+//! it fails loudly, where one sent bare would read as a session expired. A
+//! handed token is taken from those hosts alone: an answer from another
+//! that refuses a request, as one handing a session does, is the flow's.
+//!
 //! [`signed`]: Session::signed
+//! [`Secret::bound_to`]: lunarlight_secret::Secret::bound_to
 
 use std::fmt;
 
 use lunarlight_clock::Clock;
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Bound, SecretText};
 
+use crate::base::agreed;
 use crate::cookie::SetCookie;
 use crate::error::HttpError;
 use crate::flow::{Flow, Step};
@@ -93,6 +106,10 @@ struct Held {
     /// The cookies the sign-in that opened it set, which the jar kept: the
     /// session's id, let go when it is signed in to again.
     signed: Vec<SetCookie>,
+    /// The host whose answer opened the session: where it is handed and the
+    /// caller named no hosts, the one its token is taken from and carried
+    /// to, forgotten or not, as a token is taken from it alone once it is.
+    home: Option<String>,
 }
 
 /// A session with one service, kept for every request sent to it: the
@@ -110,6 +127,9 @@ pub struct Session<C> {
     /// The header the session rides in, where it rides in one.
     header: String,
     refused: u16,
+    /// The hosts its token is carried to and taken from, where the caller
+    /// names them.
+    hosts: Option<Bound>,
     held: Shared<Held>,
 }
 
@@ -148,6 +168,7 @@ impl<C: Clock> Session<C> {
             carrying: Carrying::Cookies,
             header: String::new(),
             refused: SIGNED_OUT,
+            hosts: None,
             held: Shared::default(),
         }
     }
@@ -165,6 +186,7 @@ impl<C: Clock> Session<C> {
             carrying: Carrying::Header,
             header: header.to_owned(),
             refused: HANDED,
+            hosts: None,
             held: Shared::default(),
         }
     }
@@ -198,6 +220,22 @@ impl<C: Clock> Session<C> {
         self
     }
 
+    /// The session's token carried to the hosts of `hosts` alone, and a
+    /// handed one taken from them alone, in place of the host it was signed
+    /// in to at or first handed by: for a service that answers at several,
+    /// such as an API and the host it uploads to.
+    ///
+    /// The hosts are matched exactly, as `hosts` holds them. A token read
+    /// over plain `http` is carried over it to them too, as it came in the
+    /// clear already; one read over `https` goes over `https` alone where
+    /// `hosts` does not say otherwise. The jar's cookies go where the jar
+    /// sends them, whatever the hosts.
+    #[must_use]
+    pub fn for_hosts(mut self, hosts: Bound) -> Self {
+        self.hosts = Some(hosts);
+        self
+    }
+
     /// The jar that keeps the cookies the service sets: a client that
     /// reads one, or signs out by clearing it, reaches it here.
     #[must_use]
@@ -218,7 +256,8 @@ impl<C: Clock> Session<C> {
     /// Its token goes, and the cookies its sign-in set are let go from the
     /// jar, whatever value a later answer gave them: neither the next
     /// sign-in nor any request after it carries the session it replaces.
-    /// Every other cookie is the jar's to clear.
+    /// Every other cookie is the jar's to clear. The host a handed session
+    /// is taken from stays: it is a session with one service.
     pub fn forget(&self) {
         let signed = {
             let mut held = self.held.lock();
@@ -270,11 +309,18 @@ impl<C: Clock> Session<C> {
         request
     }
 
-    /// The session `answer` opens, kept: the token it holds, read as the
-    /// session is carried, or a cookie the jar kept where it rides in
-    /// cookies. `kept` are the cookies of it the jar kept: those a sign-in
-    /// set, and none where a refusal hands the session.
-    fn open(&self, answer: &Response, kept: Vec<SetCookie>) -> Result<(), SessionError> {
+    /// The session `answer`, to a request sent to `from`, opens, kept: the
+    /// token it holds, read as the session is carried and bound to the
+    /// session's hosts, or a cookie the jar kept where it rides in cookies.
+    /// `kept` are the cookies of it the jar kept: those a sign-in set, and
+    /// none where a refusal hands the session.
+    fn open(
+        &self,
+        answer: &Response,
+        kept: Vec<SetCookie>,
+        from: &SecretText,
+    ) -> Result<(), SessionError> {
+        let unopened = || SessionError::new(SessionKind::Unopened, answer);
         let token = match self.carrying {
             Carrying::Cookies => None,
             Carrying::Header => answer.headers.get(&self.header).cloned(),
@@ -285,14 +331,71 @@ impl<C: Clock> Session<C> {
             Carrying::Header | Carrying::Read(_) => token.is_some(),
         };
         if !opened {
-            return Err(SessionError::new(SessionKind::Unopened, answer));
+            return Err(unopened());
         }
+        let url = from.expose();
+        let place = agreed(&url).map(|(scheme, host, _)| (host.to_owned(), scheme == "https"));
+        let token = token
+            .map(|token| self.bind(&token, place.as_ref()).ok_or_else(unopened))
+            .transpose()?;
         let mut held = self.held.lock();
+        held.home = place.map(|(host, _)| host);
         held.token = token;
         held.open = true;
         held.opened = held.opened.wrapping_add(1);
         held.signed = kept;
         Ok(())
+    }
+
+    /// `token` bound to the session's hosts, read from an answer from
+    /// `place`, its host and whether it is `https`: carried over plain
+    /// `http` too where it came over it. Nothing where the session has no
+    /// hosts yet and `place` is none every reader finds, as a token bound
+    /// to nothing could go nowhere.
+    fn bind(&self, token: &SecretText, place: Option<&(String, bool)>) -> Option<SecretText> {
+        let home = match self.home() {
+            Some(home) => home,
+            None => Bound::new([place?.0.as_str()]).ok()?,
+        };
+        let home = if place.is_some_and(|(_, secure)| !secure) {
+            home.over_plain()
+        } else {
+            home
+        };
+        Some(SecretText::secret(token.whole().bound_to(home)))
+    }
+
+    /// The hosts the session's token goes to and is taken from: those the
+    /// caller named, or the host of the sign-in, or the host whose answer
+    /// handed it; nothing where a handed session was never opened, or the
+    /// sign-in's URL has no host every reader finds.
+    fn home(&self) -> Option<Bound> {
+        if let Some(hosts) = &self.hosts {
+            return Some(hosts.clone());
+        }
+        let host = match &self.opening {
+            Opening::SignIn(sign_in) => {
+                let url = sign_in.url.expose();
+                agreed(&url).map(|(_, host, _)| host.to_owned())
+            }
+            Opening::Handed => self.held.lock().home.clone(),
+        }?;
+        Bound::new([host]).ok()
+    }
+
+    /// Whether the session is taken from an answer to a request sent to
+    /// `url`: always where it rides in cookies, which the jar holds to
+    /// where they go, and otherwise where `url`'s host is one of the
+    /// session's, or a handed session was never opened.
+    fn takes_from(&self, url: &SecretText) -> bool {
+        if matches!(self.carrying, Carrying::Cookies) {
+            return true;
+        }
+        let Some(home) = self.home() else {
+            return true;
+        };
+        let url = url.expose();
+        agreed(&url).is_some_and(|(_, host, _)| home.admits(Some(host), true))
     }
 
     /// Every cookie `answer` sets kept for `url`, and those the jar kept.
@@ -403,7 +506,7 @@ where
                 if !response.succeeded() {
                     return Err(SessionError::new(SessionKind::Refused, &response).into());
                 }
-                session.open(&response, kept)?;
+                session.open(&response, kept, &url)?;
                 Ok(Step::Send(self.sending(pending, again)))
             }
             State::Sending {
@@ -412,7 +515,10 @@ where
                 again,
             } => {
                 session.keep(&request.url, &response);
-                if response.status != session.refused || again {
+                // A refusal from a host the session's token is not for says
+                // nothing of the session: it is the flow's.
+                if response.status != session.refused || again || !session.takes_from(&request.url)
+                {
                     return self.passed(response);
                 }
                 if session.held.lock().opened != opened {
@@ -426,7 +532,7 @@ where
                         Ok(Step::Send(self.begin(request, true)))
                     }
                     Opening::Handed => {
-                        session.open(&response, Vec::new())?;
+                        session.open(&response, Vec::new(), &request.url)?;
                         Ok(Step::Send(self.sending(request, true)))
                     }
                 }

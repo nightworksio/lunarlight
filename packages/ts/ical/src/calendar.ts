@@ -1,19 +1,49 @@
 // A `VCALENDAR`: the component a calendar file is, read and written whole.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes } from '@nightworksio/lunarlight-shared';
 
 import { type Busy, busy } from './busy.ts';
-import { IcalError } from './error.ts';
-import { EVENT, Event } from './event.ts';
+import { IcalError, whole } from './error.ts';
+import type { Event } from './event.ts';
 import { type Alarms, fired } from './fired.ts';
 import { FREE_BUSY, FreeBusy } from './freebusy.ts';
 import { Limits } from './limits.ts';
 import { CALENDAR, bytesOf, components } from './read.ts';
 import { Component, Property } from './tree.ts';
-import { type Expansion, type Window, expand } from './expand.ts';
+import { type Expansion, Held, type Window, expand } from './expand.ts';
 import { timeZone, yearsNamed } from './vtimezone.ts';
 import { written } from './write.ts';
 import { TIME_ZONE } from './zone.ts';
+
+/**
+ * The events of a calendar: each that can be read, in order, and why each other cannot.
+ *
+ * A calendar holds the invitations of strangers, and is read again and again, so one event that
+ * cannot be read hides no other. A caller that would rather have none than a gap reads them with
+ * {@link Events.strict}.
+ */
+export class Events {
+    /** Each event that can be read, in the order of the file. */
+    readonly events: readonly Event[];
+    /** Why each event that is passed over cannot be read, and on which line, in the order of the file. */
+    readonly unread: readonly IcalError[];
+
+    /** @internal */
+    constructor(events: readonly Event[], unread: readonly IcalError[]) {
+        this.events = events;
+        this.unread = unread;
+    }
+
+    /**
+     * Every event, read strictly: refused where one is passed over.
+     *
+     * @throws {IcalError} why the first event of the file that cannot be read is not
+     */
+    strict(): readonly Event[] {
+        whole(this.unread);
+        return this.events;
+    }
+}
 
 /** A calendar: its own properties, such as who made it, and the events and other components it holds. */
 export class Calendar {
@@ -46,7 +76,7 @@ export class Calendar {
     static read(file: Uint8Array | string, limits: Limits = new Limits()): Calendar {
         const [first, second] = Calendar.readAll(file, limits);
         if (second !== undefined || first === undefined) {
-            throw new IcalError('several', second?.component().line());
+            throw new IcalError('several', second?.component().place());
         }
         return first;
     }
@@ -96,15 +126,12 @@ export class Calendar {
     }
 
     /**
-     * Each event it holds, in order.
-     *
-     * @throws {IcalError} as {@link Event.read}, for the first event that cannot be read
+     * The events it holds, each that can be read and why each other, as {@link Event.read} refuses
+     * it, is passed over. A `TZID` nobody knows passes none over here, as no time is worked out.
      */
-    events(): Event[] {
-        return this.#component
-            .components()
-            .filter((component) => component.name() === EVENT)
-            .map((component) => Event.read(component));
+    events(): Events {
+        const held = new Held(this.#component);
+        return new Events(held.events(), held.unread());
     }
 
     /**
@@ -124,12 +151,11 @@ export class Calendar {
      * for each time the event happens, as {@link Calendar.occurrences} expands them with `lookup`,
      * and one set at a moment once; each with its repeats. An alarm may fire in the window for a
      * time outside it, and is answered all the same. A cancelled event's alarms do not fire. The
-     * work is bounded whatever the file says, and the answer says where a bound cut it short.
-     *
-     * @throws {IcalError} as {@link Calendar.occurrences}
+     * work is bounded whatever the file says, and the answer says where a bound cut it short. An
+     * event is passed over as {@link Calendar.occurrences} passes one over.
      */
     alarms(window: Window, lookup: (name: string) => string | undefined): Alarms {
-        return fired(this.#component, this.events(), window, lookup);
+        return fired(this.#component, window, lookup);
     }
 
     /**
@@ -138,11 +164,12 @@ export class Calendar {
      * the window, `BUSY-TENTATIVE` where it is `TENTATIVE` and `BUSY` otherwise, those of one type
      * that overlap or touch merged into one.
      *
-     * @throws {IcalError} as {@link Calendar.occurrences}
+     * An event is passed over as {@link Calendar.occurrences} passes one over. Nobody knows what
+     * time it takes, so {@link Busy.periods} then refuses rather than call it free, and
+     * {@link Busy.atLeast} is what is known to be taken.
      */
     busy(window: Window, lookup: (name: string) => string | undefined): Busy {
-        const expansion = this.occurrences(window, lookup);
-        return { periods: busy(expansion.occurrences, window), cutShort: expansion.cutShort };
+        return busy(this.occurrences(window, lookup), window);
     }
 
     /**
@@ -152,9 +179,10 @@ export class Calendar {
      * `lookup` answers for the name. The work is bounded whatever the file says, and the answer
      * says where a bound cut it short.
      *
-     * @throws {IcalError} as {@link Calendar.events}; `zone` where a `TZID` names a zone neither
-     *   the calendar nor `lookup` has, on the line that names it; `value` where a `VTIMEZONE` an
-     *   event uses cannot be read
+     * An event is passed over, and {@link Expansion.unread} says why, where it cannot be read, as
+     * {@link Calendar.events} says; as `zone` where a `TZID` in it names a zone neither the calendar
+     * nor `lookup` has, on the line that names it; and as `value` where a `VTIMEZONE` it uses cannot
+     * be read.
      */
     occurrences(window: Window, lookup: (name: string) => string | undefined): Expansion {
         return expand(this.#component, window, lookup);
@@ -196,7 +224,7 @@ export class Calendar {
                 this.#component.name(),
                 this.#component.properties(),
                 [...held.slice(0, before), ...zones, ...held.slice(before)],
-                this.#component.line(),
+                this.#component.place(),
             ),
         );
     }

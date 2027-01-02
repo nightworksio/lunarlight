@@ -13,8 +13,9 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, added, failed, found, larger};
+use crate::{MOST_ATTEMPTS, StdFiles, added, failed, found, larger, overwritten, unready};
 
+pub(crate) mod aside;
 mod more;
 
 // On Unix this module is built for its tests alone, which reach each call
@@ -31,9 +32,9 @@ const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 /// The calls of the file system that a test cannot bring a moment between
 /// to on every platform, or have refused: looking at what stands at a
 /// path, opening a file to read, making a directory, making the hidden
-/// file a write starts with, and giving a file a second name. A run makes
-/// them as [`SYSTEM`] does, and a test through calls that answer as it
-/// asks.
+/// file a write starts with, giving a file a second name, and moving what
+/// stands at a path. A run makes them as [`SYSTEM`] does, and a test
+/// through calls that answer as it asks.
 struct Calls<'a> {
     /// What stands at a path, a link as itself.
     look: &'a dyn Fn(&Path) -> std::io::Result<Metadata>,
@@ -47,6 +48,10 @@ struct Calls<'a> {
     /// Gives the file at the first path the second as a name too, refusing
     /// where something stands at it.
     link: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    /// Moves what stands at the first path to the second, over an empty
+    /// directory there where it is a directory, and over a file where it is
+    /// a file.
+    rename: &'a dyn Fn(&Path, &Path) -> std::io::Result<()>,
     /// Whether a name is one step down and nothing else, as [`plain`]
     /// says the platform reads it. Unix reads every name a path may hold
     /// so, and a test there answers as Windows would.
@@ -60,6 +65,7 @@ const SYSTEM: Calls<'static> = Calls {
     make: &|at| std::fs::create_dir(at),
     create: &|at| unfollowed(OpenOptions::new().write(true).create_new(true)).open(at),
     link: &|from, to| std::fs::hard_link(from, to),
+    rename: &|from, to| std::fs::rename(from, to),
     plain: &plain,
 };
 
@@ -67,7 +73,7 @@ const SYSTEM: Calls<'static> = Calls {
 /// `Files::read` reaches one, with `meanwhile` run between reaching its
 /// directory and opening it.
 pub(crate) fn open(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<Option<File>, FilesError> {
@@ -77,7 +83,7 @@ pub(crate) fn open(
 /// What `path` holds below `directory`, as `Files::read` says, with
 /// `meanwhile` run between reaching its directory and opening it.
 pub(crate) fn read(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     most: u64,
     meanwhile: &dyn Fn(),
@@ -88,7 +94,7 @@ pub(crate) fn read(
 /// The plain file at `path` below `directory`, opened to be read through
 /// `calls`.
 fn opening(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
@@ -108,16 +114,14 @@ fn opening(
         }
         Ok(_) => {}
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => return Err(unready(path, error)),
     }
     let file = match (calls.open)(&at) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => return Err(unready(path, error)),
     };
-    let opened = file
-        .metadata()
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+    let opened = file.metadata().map_err(|error| unready(path, error))?;
     if !opened.is_file() || opened.file_type().is_symlink() {
         return Err(failed(
             FilesErrorKind::Escaped,
@@ -130,7 +134,7 @@ fn opening(
 
 /// [`read`], through `calls`.
 fn reading(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     most: u64,
     meanwhile: &dyn Fn(),
@@ -144,11 +148,31 @@ fn reading(
     let mut held = Vec::new();
     file.take(most.saturating_add(1))
         .read_to_end(&mut held)
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+        .map_err(|error| unready(path, error))?;
     if larger(held.len(), most) {
         return Err(FilesError::too_large(path, most));
     }
     Ok(Some(held))
+}
+
+/// `contents` written over the plain file at `path` below `directory`, as
+/// `StdFiles::overwrite_blocking` says, with `meanwhile` run between
+/// reaching its directory and opening it.
+pub(crate) fn overwrite(
+    directory: &StdFiles,
+    path: &Below,
+    contents: &[u8],
+    meanwhile: &dyn Fn(),
+) -> Result<bool, FilesError> {
+    // Opened as a read opens it, but to be written, and held to the same.
+    let calls = Calls {
+        open: &|at| unfollowed(OpenOptions::new().write(true)).open(at),
+        ..SYSTEM
+    };
+    let Some(file) = opening(directory, path, meanwhile, &calls)? else {
+        return Ok(false);
+    };
+    overwritten(file, path, contents)
 }
 
 /// `options`, opening a name as the link itself where one stands at it,
@@ -168,7 +192,7 @@ fn unfollowed(options: &mut OpenOptions) -> &mut OpenOptions {
 /// `contents` put at `path` below `directory`, as `Files::write` says, with
 /// `meanwhile` run between reaching its directory and making the new file.
 pub(crate) fn write(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -179,7 +203,7 @@ pub(crate) fn write(
 
 /// [`write`], through `calls`.
 fn written(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     contents: &[u8],
     kept: Kept,
@@ -214,7 +238,7 @@ pub(crate) struct Stage {
 /// `StagedFiles::stage` says, with `meanwhile` run between reaching its
 /// directory and making it.
 pub(crate) fn stage(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -224,7 +248,7 @@ pub(crate) fn stage(
 
 /// [`stage`], through `calls`.
 fn staged(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     kept: Kept,
     meanwhile: &dyn Fn(),
@@ -261,7 +285,7 @@ impl Stage {
             .and_then(|()| std::fs::rename(&staged, target))
             .map_err(|error| {
                 let _ = std::fs::remove_file(&staged);
-                failed(FilesErrorKind::Refused, path, error)
+                unready(path, error)
             })
     }
 
@@ -269,9 +293,7 @@ impl Stage {
     pub(crate) fn take_away(self, path: &Below) -> Result<(), FilesError> {
         drop(self.file);
         match std::fs::remove_file(&self.staged) {
-            Err(error) if error.kind() != ErrorKind::NotFound => {
-                Err(failed(FilesErrorKind::Refused, path, error))
-            }
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(unready(path, error)),
             _ => Ok(()),
         }
     }
@@ -279,20 +301,20 @@ impl Stage {
 
 /// The file `path` is written to first, made new under a hidden name in
 /// `here`, and where it is. A name something stands at is passed over for
-/// the next, [`ATTEMPTS`] times at most.
+/// the next, [`MOST_ATTEMPTS`] times at most.
 fn created(
-    directory: &Directory,
+    directory: &StdFiles,
     here: &Path,
     path: &Below,
     calls: &Calls<'_>,
 ) -> Result<(PathBuf, File), FilesError> {
     let mut taken = std::io::Error::from(ErrorKind::AlreadyExists);
-    for _ in 0..=ATTEMPTS {
+    for _ in 0..=MOST_ATTEMPTS {
         let staged = here.join(directory.staging(path.name()));
         match (calls.create)(&staged) {
             Ok(file) => return Ok((staged, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => taken = error,
-            Err(error) => return Err(failed(FilesErrorKind::Refused, path, error)),
+            Err(error) => return Err(unready(path, error)),
         }
     }
     Err(failed(FilesErrorKind::Refused, path, taken))
@@ -300,7 +322,7 @@ fn created(
 
 /// Takes away the file `path` below `directory`, as `Files::remove` says.
 pub(crate) fn remove(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -311,7 +333,7 @@ pub(crate) fn remove(
     match std::fs::remove_file(here.join(path.name())) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(failed(FilesErrorKind::Refused, path, error)),
+        Err(error) => Err(unready(path, error)),
     }
 }
 
@@ -319,7 +341,7 @@ pub(crate) fn remove(
 /// nothing, as `Files::remove_directory` says, with `meanwhile` run between
 /// reaching the directory it is in and looking at its name.
 pub(crate) fn remove_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
 ) -> Result<bool, FilesError> {
@@ -328,7 +350,7 @@ pub(crate) fn remove_directory(
 
 /// [`remove_directory`], through `calls`.
 fn removed_directory(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
@@ -366,7 +388,7 @@ fn removed_directory(
 /// it is missing and `making` says so. Modes and whose a directory is are
 /// not asked here.
 fn walked(
-    directory: &Directory,
+    directory: &StdFiles,
     path: &Below,
     making: Option<Kept>,
     calls: &Calls<'_>,
@@ -398,7 +420,7 @@ fn named(name: &str) -> bool {
 /// The directory `names` lead to from the root, as [`walked`] reaches one,
 /// a refusal said of `place`.
 fn stepped(
-    directory: &Directory,
+    directory: &StdFiles,
     place: Place<'_>,
     names: &[String],
     making: Option<Kept>,

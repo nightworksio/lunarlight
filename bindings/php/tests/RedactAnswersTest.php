@@ -19,6 +19,7 @@ use Lunarlight\Redact\Spelling;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\Moving;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
@@ -125,13 +126,29 @@ final class RedactAnswersTest extends TestCase
         new Learned(4)->retained(NAN);
     }
 
+    public function testALearnedValueHeldForLessThanNoTimeIsAValueError(): void
+    {
+        foreach ([
+            'margin' => static fn(): Learned => new Learned(4)->margin(-0.5),
+            'retained' => static fn(): Learned => new Learned(4)->retained(-0.5),
+        ] as $setting => $set) {
+            try {
+                $set();
+            } catch (ValueError $refused) {
+                self::assertStringStartsWith('the seconds are no duration', $refused->getMessage(), $setting);
+                continue;
+            }
+            self::fail("{$setting} takes a length of time below none");
+        }
+    }
+
     public function testAnUnmadeRuleSaysWhichKind(): void
     {
         try {
             new Redactor(new Rules(shapes: [new Shape('broken', '(')]));
             self::fail('the rule was made');
         } catch (InvalidRule $refused) {
-            self::assertSame('pattern', $refused->kind);
+            self::assertSame('pattern', $refused->reason);
         }
     }
 
@@ -139,6 +156,17 @@ final class RedactAnswersTest extends TestCase
     {
         self::assertSame('c2VzYW1l', Spelling::of('base64', 'sesame'));
         self::assertContains('SESAME', Spelling::spellings('sesame', true));
+    }
+
+    public function testASpellingThereIsNotIsRefusedWithTheOneItMostLikelyMeant(): void
+    {
+        foreach (['base46' => '; did you mean base64?', 'nothing like one' => ''] as $name => $meant) {
+            $refused = Printing::thrown(static fn(): mixed => Spelling::of($name, 'sesame'));
+            self::assertSame(
+                [ValueError::class, "there is no spelling {$name}{$meant}"],
+                [$refused::class, $refused->getMessage()],
+            );
+        }
     }
 
     public function testANameOfASecretIsWordsOfCapitalsAndDigitsWithinTheCratesBounds(): void
@@ -229,7 +257,7 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['marker' => '<gone>'], $learned->redactor()->__debugInfo());
         $gate = $learned->gate();
         self::assertSame([true, false], [$gate->finds('it is hunter22'), $gate->finds('it is short')]);
-        self::assertSame(['shortest' => 8, 'many' => 4096, 'timed' => false], $learned->__debugInfo());
+        self::assertSame(['shortest' => 8, 'many' => 4096, 'timed' => true], $learned->__debugInfo());
     }
 
     public function testEachSettingAnswersTheSameValues(): void
@@ -244,6 +272,34 @@ final class RedactAnswersTest extends TestCase
         self::assertSame(['shortest' => 4, 'many' => 2, 'timed' => true], $learned->__debugInfo());
         $learned->keep(Secret::of('a b c'));
         self::assertSame('[REDACTED] [REDACTED]', $learned->redactor()->text('a b c a%20b%20c'));
+    }
+
+    public function testASettingIsRefusedOnceAValueIsLearned(): void
+    {
+        foreach ([
+            static fn(Learned $learned): mixed => $learned->timed(Moving::at('2026-01-01T00:00:00Z')),
+            static fn(Learned $learned): mixed => $learned->forGood(),
+            static fn(Learned $learned): mixed => $learned->margin(60),
+            static fn(Learned $learned): mixed => $learned->retained(60),
+            static fn(Learned $learned): mixed => $learned->crowdedPast(2),
+            static fn(Learned $learned): mixed => $learned->spelled(),
+        ] as $at => $set) {
+            $learned = new Learned(4);
+            // What only says how it is made settles nothing.
+            self::assertSame(4096, $learned->many());
+            $learned->__debugInfo();
+            self::assertSame($learned, $set($learned));
+            $before = $learned->__debugInfo();
+            $learned->keep(Secret::of('hunter2'));
+            try {
+                $set($learned);
+                self::fail("setting {$at} was taken");
+            } catch (ValueError $error) {
+                self::assertSame('how the values are held is set before the first is learned', $error->getMessage());
+            }
+            self::assertSame($before, $learned->__debugInfo());
+            self::assertSame('[REDACTED]', $learned->redactor()->text('hunter2'));
+        }
     }
 
     public function testPastManyItIsSaidOnce(): void
@@ -276,19 +332,41 @@ final class RedactAnswersTest extends TestCase
         self::assertSame($line, $learned->redactor()->text($line));
     }
 
-    public function testWithoutAClockNothingIsLetGo(): void
+    public function testHeldForGoodNothingIsLetGo(): void
+    {
+        $learned = new Learned(4);
+        self::assertSame($learned, $learned->forGood());
+        $learned->keepUntil(Secret::of('long-gone'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
+
+        self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
+        self::assertSame(['shortest' => 4, 'many' => 4096, 'timed' => false], $learned->__debugInfo());
+    }
+
+    public function testAValueIsLetGoByPhpsClockByDefault(): void
     {
         $learned = new Learned(4);
         $learned->keepUntil(Secret::of('long-gone'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
 
-        self::assertSame('[REDACTED]', $learned->redactor()->text('long-gone'));
+        self::assertSame('long-gone', $learned->redactor()->text('long-gone'));
     }
 
-    public function testWhatIsNoSettingIsRefusedInTheBridgesWords(): void
+    public function testAClockGivenAfterItWasHeldForGoodTellsTheTimeAgain(): void
+    {
+        $clock = Moving::at('1970-01-01T00:00:00Z');
+        $learned = new Learned(4)->margin(0)->forGood()->timed($clock);
+        $learned->keepUntil(Secret::of('until-then'), new DateTimeImmutable('1970-01-01T00:00:00Z'));
+        $clock->move('1970-01-01T00:00:01Z');
+
+        self::assertSame('until-then', $learned->redactor()->text('until-then'));
+    }
+
+    public function testWhatIsNoSettingIsRefusedInTheEnginesWords(): void
     {
         foreach ([
             'the shortest value is 0' => static fn(): mixed => new Learned(0),
             'how many are many is 0' => static fn(): mixed => new Learned(8)->crowdedPast(-1),
+            'the key markers are drawn with is shorter than 32 bytes'
+                => static fn(): mixed => new Learned(8, new Rules()->withMarkerKey('short')),
         ] as $message => $refused) {
             try {
                 $refused();
@@ -307,6 +385,17 @@ final class RedactAnswersTest extends TestCase
         $this->expectExceptionMessage('a Lunarlight\Clock\Clock or a Psr\Clock\ClockInterface was expected');
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
         new Learned(8)->timed(new stdClass());
+    }
+
+    public function testAValueAnsweredSharesNoReferenceWithTheOneHanded(): void
+    {
+        $held = json_decode('{"n": 1, "flag": true}', flags: JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(stdClass::class, $held);
+        $answered = new Redactor()->value(['n' => &$held->n, 'flag' => &$held->flag]);
+        self::assertSame(['n' => 1, 'flag' => true], $answered);
+        $answered['n'] = 2;
+        $answered['flag'] = false;
+        self::assertSame(['n' => 1, 'flag' => true], get_object_vars($held));
     }
 
     public function testASecretThatIsNoTextIsRefused(): void

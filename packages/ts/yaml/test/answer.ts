@@ -3,20 +3,17 @@
 
 import { type Fields, fields, number, text } from '../../tools/vectors.ts';
 import {
-    insertAt,
     Limits,
     type MergeKeys,
     type Node,
     Options,
-    push,
-    put,
     type Quoting,
     read,
     readAll,
-    removeAt,
-    type Scalar,
     Sequence,
-    set,
+    Tagged,
+    type Tree,
+    Yaml,
     YamlError,
 } from '../src/index.ts';
 import { float } from './float.ts';
@@ -102,38 +99,67 @@ export function answer(input: Fields): unknown {
         }
         case 'edit': {
             const steps = Array.isArray(path) ? path.map((step) => text(step)) : [];
+            const file = Yaml.read(yaml, options);
             switch (how) {
                 case 'put':
-                    return put(yaml, steps, scalarOf(given), options);
+                    file.put(steps, treeOf(given));
+                    break;
+                case 'put_at':
+                    file.putAt(steps, number(index), treeOf(given));
+                    break;
                 case 'set':
-                    return set(yaml, steps, scalarOf(given), options);
+                    file.set(steps, treeOf(given));
+                    break;
                 case 'push':
-                    return push(yaml, steps, scalarOf(given), options);
+                    file.push(steps, treeOf(given));
+                    break;
                 case 'insert_at':
-                    return insertAt(yaml, steps, number(index), scalarOf(given), options);
+                    file.insertAt(steps, number(index), treeOf(given));
+                    break;
                 case 'remove_at':
-                    return removeAt(yaml, steps, number(index), options);
+                    file.removeAt(steps, number(index));
+                    break;
                 default:
                     throw new TypeError(`edit/${String(how)} is no kind of edit this runner knows`);
             }
+            return file.text;
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
 }
 
-/** The value an edit writes, as a vector writes one: an integer past a double's as `$integer`. */
-function scalarOf(given: unknown): Scalar {
+/**
+ * The value an edit writes, as a vector writes one: an integer past a double's as `$integer`, a text
+ * with its tag as `$tagged`, and a mapping as its members in `$mapping`.
+ */
+function treeOf(given: unknown): Tree {
     if (typeof given === 'number') {
         return BigInt(given);
-    }
-    if (typeof given === 'object' && given !== null) {
-        return BigInt(text((given as Record<string, unknown>)['$integer']));
     }
     if (given === null || typeof given === 'boolean' || typeof given === 'string') {
         return given;
     }
-    throw new TypeError('a value is a scalar');
+    if (Array.isArray(given)) {
+        return given.map(treeOf);
+    }
+    const {
+        $integer: integer,
+        $tagged: tagged,
+        $mapping: mapping,
+    } = given as Record<string, unknown>;
+    if (Array.isArray(mapping)) {
+        return new Map(
+            mapping.map((member: readonly unknown[]): readonly [string, Tree] => [
+                text(member[0]),
+                treeOf(member[1]),
+            ]),
+        );
+    }
+    if (Array.isArray(tagged)) {
+        return new Tagged(text(tagged[0]), text(tagged[1]));
+    }
+    return BigInt(text(integer));
 }
 
 /**

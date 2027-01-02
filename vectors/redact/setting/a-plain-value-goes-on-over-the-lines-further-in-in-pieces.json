@@ -1,0 +1,55 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-value-goes-on-over-the-lines-further-in-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "hunt",
+      "er2",
+      "\n  on",
+      "e\n",
+      "\n  t",
+      "wo:",
+      " thre",
+      "e\n",
+      "next",
+      ": s",
+      "hown\n",
+      "  ",
+      "toke",
+      "n: ",
+      "abc\n ",
+      "  ",
+      "one\n",
+      "  n",
+      "ext: ",
+      "sh",
+      "own\n",
+      "Aut",
+      "horiz",
+      "at",
+      "ion:",
+      " Be",
+      "arer ",
+      "ab",
+      "c\r\n\t",
+      "def",
+      "\r\nHos",
+      "t:",
+      " sho",
+      "wn"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\n  [REDACTED]\n\n  [REDACTED]\nnext: shown\n  token: [REDACTED]\n   [REDACTED]\n  next: shown\nAuthorization: [REDACTED]\r\n\t[REDACTED]\r\nHost: shown",
+      "report": {
+        "key:authorization": 2,
+        "key:password": 3,
+        "key:token": 2
+      }
+    }
+  }
+}

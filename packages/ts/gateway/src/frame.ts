@@ -1,7 +1,13 @@
 // A frame read as one JSON object, as the Rust crate reads one through `lunarlight-json`, and the
 // JSON a frame is written in.
 
-import { Limits as BytesLimits, lossy, trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    Limits as BytesLimits,
+    lossy,
+    thrownAs,
+    trimmed,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
 import {
     type Document,
     JsonError,
@@ -70,7 +76,7 @@ export function read(text: string, limits: Limits): Node {
 /** Why the JSON reader refused a frame, as the gateway names it, at the byte where it is wrong. */
 function refusal(error: unknown): GatewayError {
     // Nothing else is thrown: the depth is bounded before it could reach the stack's.
-    const { kind, at } = error as JsonError;
+    const { kind, at } = thrownAs(error, JsonError);
     const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
     return new GatewayError(named ? kind : 'unreadable', { offset: at });
 }

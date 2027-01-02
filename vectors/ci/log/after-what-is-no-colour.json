@@ -1,0 +1,22 @@
+{
+  "component": "ci",
+  "case": "log/after-what-is-no-colour",
+  "input": {
+    "writes": [
+      [
+        "\u001b[K1",
+        false
+      ],
+      [
+        "m::x",
+        false
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "\u001b[K1",
+      "m::x"
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "component": "codegen",
+  "case": "generate/python/rust-alone",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"both\":{\"type\":[\"string\",\"null\"]},\"shape\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"a\"},\"x\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"b\"}},\"additionalProperties\":false,\"required\":[\"kind\"]}]}}}"
+      ]
+    ],
+    "single_option": true,
+    "fields_in_place": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom ._unset import _UNSET as _UNSET\nfrom ._unset import _Unset as _Unset\nfrom .root import Root as Root\nfrom .root_shape import RootShape as RootShape\nfrom .root_shape_a import RootShapeA as RootShapeA\nfrom .root_shape_b import RootShapeB as RootShapeB\n"
+        },
+        {
+          "path": "_unset.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nimport enum as _enum\nimport typing as _typing\n\n\nclass _Unset(_enum.Enum):\n    \"\"\"The value of a field that is left out, which no JSON value is.\"\"\"\n\n    UNSET = _enum.auto()\n\n\n_UNSET: _typing.Final = _Unset.UNSET\n\"\"\"A field that is left out.\"\"\"\n"
+        },
+        {
+          "path": "root.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\nif _typing.TYPE_CHECKING:\n    from .root_shape import RootShape\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass Root:\n    both: str | None | _Unset = _UNSET\n    shape: RootShape | _Unset = _UNSET\n"
+        },
+        {
+          "path": "root_shape.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\nif _typing.TYPE_CHECKING:\n    from .root_shape_a import RootShapeA\n    from .root_shape_b import RootShapeB\n\n\ntype RootShape = RootShapeA | RootShapeB\n"
+        },
+        {
+          "path": "root_shape_a.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\nfrom ._unset import _UNSET, _Unset\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass RootShapeA:\n    kind: _typing.Literal[\"a\"] = \"a\"\n    x: str | _Unset = _UNSET\n"
+        },
+        {
+          "path": "root_shape_b.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport dataclasses as _dataclasses\nimport typing as _typing\n\n\n@_dataclasses.dataclass(kw_only=True)\nclass RootShapeB:\n    kind: _typing.Literal[\"b\"] = \"b\"\n"
+        }
+      ]
+    }
+  }
+}

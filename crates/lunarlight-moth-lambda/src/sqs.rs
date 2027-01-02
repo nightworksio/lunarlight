@@ -13,12 +13,12 @@ use std::fmt;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use lunarlight_aws::protocol::{JsonVersion, error_name, json_request, throttled};
 use lunarlight_aws::{Credentials, Endpoint, Signer};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_http::{Http, Response};
 use lunarlight_json::{New, Options, Step, Value, parse};
 use lunarlight_queue::{DeadLetter, Outgoing, QueueName, Sender, SenderError};
-use lunarlight_secret::SecretText;
 
 use crate::event::{FIFO, Source};
 
@@ -29,9 +29,6 @@ const SERVICE: &str = "sqs";
 /// SQS's identifier, which the variable naming its own endpoint is made
 /// from: `AWS_ENDPOINT_URL_SQS`.
 pub(crate) const SERVICE_ID: &str = "SQS";
-
-/// The media type of SQS's JSON protocol.
-const JSON_1_0: &str = "application/x-amz-json-1.0";
 
 /// The most messages one `SendMessageBatch` takes.
 const MOST_IN_A_BATCH: usize = 10;
@@ -44,22 +41,18 @@ pub const MOST_DELAY: Duration = Duration::from_mins(15);
 pub const MOST_HIDDEN: Duration = Duration::from_hours(12);
 
 /// The longest a run of a Lambda function takes: fifteen minutes.
-const LONGEST_RUN: Duration = Duration::from_mins(15);
+const MOST_RUN: Duration = Duration::from_mins(15);
 
 /// The longest a message tried again is kept out of sight for: twelve
 /// hours, less the longest run. SQS counts its twelve hours from the
 /// moment the message was received, and refuses a timeout past what is
 /// left of them, so a wait held to this is taken however long the run
 /// that received it has taken.
-const MOST_WAIT: Duration = MOST_HIDDEN.saturating_sub(LONGEST_RUN);
+const MOST_WAIT: Duration = MOST_HIDDEN.saturating_sub(MOST_RUN);
 
 /// The suffix a queue's dead-letter queue is named with, unless it is told
 /// another.
 pub const DEAD_LETTERS: &str = "-dead-letters";
-
-/// The errors SQS answers that say it was too busy, which have the status
-/// of one that says the request is wrong: the message may pass later.
-const TOO_BUSY: [&str; 3] = ["RequestThrottled", "ThrottlingException", "KmsThrottled"];
 
 /// SQS in one region, through `http`, each request signed at `clock`'s
 /// time: the [`Sender`] a Moth application sends with on Lambda, and what
@@ -271,11 +264,11 @@ impl<H: Http, K: Clock> Sqs<H, K> {
         receipt: &str,
         after: Duration,
     ) -> Result<(), SenderError> {
-        let hidden = seconds(after.min(MOST_WAIT)).to_string();
+        let hidden = seconds(after.min(MOST_WAIT));
         let asked = New::Object(vec![
             ("QueueUrl", New::String(url)),
             ("ReceiptHandle", New::String(receipt)),
-            ("VisibilityTimeout", New::Number(&hidden)),
+            ("VisibilityTimeout", New::from(hidden)),
         ]);
         self.call("ChangeMessageVisibility", asked.compact())
             .await
@@ -392,15 +385,10 @@ impl<H: Http, K: Clock> Sqs<H, K> {
     /// [`SenderError`] where the request could not be signed or sent, or SQS
     /// answered with an error, told by its name alone.
     async fn call(&self, action: &str, asked: String) -> Result<String, SenderError> {
-        // A message is the application's, so its body is in no log of
-        // requests.
-        let request = Request::new(Method::Post, SecretText::plain(self.endpoint.at("/")))
-            .header("Content-Type", SecretText::plain(JSON_1_0))
-            .header(
-                "X-Amz-Target",
-                SecretText::plain(format!("AmazonSQS.{action}")),
-            )
-            .sealed_body(asked);
+        // A message is the application's, and the protocol's body is in no
+        // log of requests.
+        let target = format!("AmazonSQS.{action}");
+        let request = json_request(&self.endpoint, JsonVersion::V1_0, &target, asked);
         let signed = self.signer.sign(request, self.clock.now());
         let response = match self.http.send(signed.map_err(SenderError::refused)?).await {
             Ok(response) => response,
@@ -425,12 +413,10 @@ impl<H: Http, K: Clock> Sqs<H, K> {
 /// delay.
 fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
     let numbers: Vec<String> = (0..puts.len()).map(|at| at.to_string()).collect();
-    let delays: Vec<String> = puts.iter().map(|put| put.delay.to_string()).collect();
     let entries = puts
         .iter()
         .zip(&numbers)
-        .zip(&delays)
-        .map(|((put, number), delay)| {
+        .map(|(put, number)| {
             let mut entry = vec![
                 ("Id", New::String(number)),
                 ("MessageBody", New::String(&put.body)),
@@ -439,7 +425,7 @@ fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
                 entry.push(("MessageDeduplicationId", New::String(put.id)));
                 entry.push(("MessageGroupId", New::String(put.id)));
             } else {
-                entry.push(("DelaySeconds", New::Number(delay)));
+                entry.push(("DelaySeconds", New::from(put.delay)));
             }
             New::Object(entry)
         })
@@ -452,29 +438,17 @@ fn batched(url: &str, fifo: bool, puts: &[Put<'_>]) -> String {
 }
 
 /// Why SQS answered `response`, an error, told by its status and the name
-/// of its error alone: its message may quote the request.
+/// of its error alone, as `aws`'s protocol reads it: its message may quote
+/// the request. A name that says SQS was too busy is one of `aws`'s
+/// throttled ones, so the message may pass later.
 fn refusal(response: &Response) -> SenderError {
-    let body = response.body.as_deref().unwrap_or_default();
-    let named = std::str::from_utf8(body).ok().and_then(|body| {
-        let document = parse(body, &Options::new()).ok()?;
-        let kind = document
-            .root()
-            .get(Step::Key("__type"))?
-            .as_str()?
-            .to_owned();
-        // `com.amazonaws.sqs#QueueDoesNotExist`
-        let name = kind.rsplit('#').next().unwrap_or_default().to_owned();
-        let shown = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'.';
-        (!name.is_empty() && name.len() <= 128 && name.bytes().all(shown)).then_some(name)
-    });
+    let named = error_name(response);
     let status = response.status;
     let said = match &named {
         Some(name) => format!("SQS answered {status} {name}"),
         None => format!("SQS answered {status}"),
     };
-    let busy = named
-        .as_deref()
-        .is_some_and(|name| TOO_BUSY.contains(&name));
+    let busy = named.as_deref().is_some_and(throttled);
     if busy || status >= 500 {
         SenderError::unavailable(said)
     } else {

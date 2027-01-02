@@ -46,7 +46,7 @@ an application, and a program takes each with no crate of Moth, as
   `deadreason` among its extensions, so that moved back it is the message
   it was. A body that is no event is the data of one of the type
   `io.nightworks.lunarlight.queue.unread`, from its queue's name.
-- The handler answers that the work was done, or a `Failure` of `pace`'s:
+- The handler answers that the work was done, or a `WorkError` of `pace`'s:
   that it failed in a way that may pass, naming its wait or not, or that it
   never will. A handler whose work was a request answers as `pace` decides
   whether that request would be sent again.
@@ -70,7 +70,7 @@ an application, and a program takes each with no crate of Moth, as
   marks older than a queue keeps a message are let go of a day at a time,
   and never read all at once. A mark dated by a clock that is behind moves
   back the first day not yet let go of, so every mark is let go of in the
-  end.
+  end. One call walks 400 days at most, and says whether more are left.
 - `SqlQueue` is a queue in the table `lunarlight_queue` of a store's `Sql`.
   A consumer claims a batch of the messages that are due, each for a while,
   in one statement that holds it to messages still due, so that two
@@ -101,14 +101,38 @@ an application, and a program takes each with no crate of Moth, as
   `false`: a stop loses what it holds. `queue_conformance` of `testkit` holds
   each to the same promises.
 - **In a key-value store.** A message is one value under its queue and its
-  id, moved on by conditional writes alone. A store has no index by time, so a claim reads every message that
-  waits, a page of keys at a time: it is a queue for hundreds of them. A
+  id, moved on by conditional writes alone. Each message that waits has an
+  entry beside it, a key that starts with the instant it is due, so a claim
+  reads the entries up to the first that is not due and the messages it
+  claims: it costs what it claims, however long the queue. The message is
+  written first and its entry after; an entry that leads to no message
+  waiting under it is let go of by the claim that reads it, and each claim
+  looks over a batch of messages and writes an entry that is missing. A
   sending of several writes them one by one, and is safe to make again.
+- **A value that is no message.** One another program wrote among a queue's
+  messages, or one cut short, stops no claim: it is listed among those set
+  aside as `unreadable`, with no body, until it is discarded.
+- **Room in a value.** A store bounds a value, so a message is refused as it is
+  sent where it leaves less than 512 bytes of the largest, and the reason it is
+  set aside for is cut to what is left. A store that refuses to have a try
+  counted stops no claim: the others are handed over, and the message is set
+  aside as `lapsed`, with its body. Spin's store and Fastly's name no largest
+  value, so there the host refuses a sending, and a reason it refuses is left
+  out.
+- **A poll goes on.** A verdict that was refused, or a queue that could not be
+  claimed from, holds up no other. Where the store went away, the rest of the
+  batch is not handled, and is due again with a try spent; the next queue is
+  polled. The first failure is answered once every queue was.
 - **What is done is let go of.** A message that is done leaves a mark there,
   for a day, an hour in memory, or what `KvQueue::remembering` says. A claim
   that finds messages due looks at twice as many marks as it hands messages
   over, from a place the store keeps, and deletes the old ones. So the marks
   stay within about twice those of that while; `forget` clears the rest.
+- **A partition for each queue.** Each key of a `KvQueue` begins with its
+  queue's name, so a store that makes a key's first part its partition, as
+  DynamoDB's does, keeps each queue in one of its own. `KvQueue::names` reads
+  every queue's name from a small index under `lunarlight-queue`, written
+  before a queue's first message and never let go of.
 - **One consumer.** That holds where of several writers one wins, which
   `Kv::one_wins` says. `KvQueue::new` refuses a store that does not say it,
   as `unproven`. `KvQueue::shared` takes one all the same: two consumers may
@@ -255,11 +279,73 @@ over every database a host has one for, and builds no query of its own.
   and runs none until an operator has repaired it as undone or as done.
   A write whose answer is lost is read back from the record: a migration
   done as it is written is done, and one recorded as begun stops the run
-  as begun, since its statements are not known to have run. A run that
+  as begun, since its statements are not known to have run. A record
+  that cannot be read back after a migration failed tells neither: the
+  error says whether it was kept is not known (`Kept::Unknown`, with the
+  read's error), never that nothing was, and the next run reads the
+  record again. A run that
   stops, at a migration that fails or at a fault of its database or its
   lease, names in its error those it ran before, which are kept.
 - What each refusal says is a message of the crate's catalog, and
   `Field::wanted` answers one: what a column was to hold.
+
+## L3 `lunarlight-ledger` (Rust only)
+
+Which run of a scheduled job is due, and which of the processes that
+share one SQL database runs it. A host reads it on a trigger of its own,
+a platform's cron or a timer, and runs what it claims.
+
+- **The table.** `lunarlight_cron` holds, by the job's name, the instant
+  its schedule was read up to, in milliseconds since the Unix epoch. It is
+  laid out by `store`'s `migrate` under the history `lunarlight-cron`.
+- **Due.** A job is due for the last instant its `When` fires at after
+  that instant and no later than now. A job that fell behind runs once,
+  for the last instant it missed, which is found by halves and not by stepping
+  through each. An instant held that is after now, from
+  a clock that is ahead, is not due until now reaches it.
+- **Claimed once.** A take moves the job's instant to now in one `UPDATE`
+  whose `WHERE` holds it to the instant it read. The caller that moved it
+  runs the job; any other that read the same instant changes nothing.
+- **Met.** A job the table does not know is written in as read up to now,
+  with `ON CONFLICT DO NOTHING`, and runs from its next instant on. A
+  host that starts writes its jobs in, so the first instant after a start
+  is not lost.
+- **A moment.** A job of a moment its program names is due once it came,
+  where no run began since. Its row holds the instant it last ran at, or an
+  instant before every other where it never ran, and a run is claimed as
+  above. A moment a run left where it was is due again after the pause the
+  caller names.
+- **A wake.** A job asked to run at an instant beside its own trigger's is a
+  row of `lunarlight_wakes`, its name and the instant in whole milliseconds,
+  rounded up, until a caller claims the run by deleting it. One run does what
+  every wake that has come by it asked for, and is handed the last of their
+  instants. A claim of a schedule's run or a moment's deletes those wakes in
+  its own transaction, so a job that is due both ways runs once.
+  Only the wakes due by the instant a caller names are read.
+- **Wakes do not gather.** A job has at most `MOST_WAKES` of them, 1,024, and
+  one more is refused as `full`. `forget` takes away those of a job its caller
+  has not that came a day ago or longer: another version of the program that has
+  the job may run beside it until then.
+- **At most once.** A run is claimed before it begins, so one cut as its process
+  ends is not run again for its instant or its wake. A moment it left where it
+  was is due again.
+- **Every instant written reads back.** The last part of a millisecond a
+  `Timestamp` holds is a wake's last whole one. A job whose row holds an
+  instant no `Timestamp` holds is met anew where it has a schedule, and never
+  ran where it has a moment, as now would never reach it.
+- **An unreadable row holds no other back.** A row that names no job, and a wake of no
+  instant, are passed over and counted. A job whose own row holds no instant
+  is refused as `row`, and it alone.
+- **A fault.** A table that cannot be made is refused as `layout`, and a read
+  or write that fails as `store`. A run whose claim failed is not run, and is
+  due at the next take.
+- A `LedgerError` is `layout`, `store`, `row` or `full`. Behind the
+  `problem` feature it explains itself as a `Problem`: what became of the
+  job, and what whoever runs the program does about it. What it says is a
+  message of the crate's catalog, with the database's fault withheld, and
+  `sentence()` is the same without the fault.
+- `vectors/ledger/` holds which instant is due and what takes in turn come
+  to, of a schedule, of a moment and of wakes.
 
 ## L3 `lunarlight-workflow` (Rust only)
 
@@ -280,7 +366,7 @@ started first.
 - **Tries.** A step's work that failed in a way that may pass is tried
   again after `backoff`'s doubling wait, spread at random, or after the
   wait it named, five times unless the step says otherwise, by the rule
-  `pace`'s `Failure::decide` holds for a queue's message as well. Each
+  `pace`'s `Tries::decide` holds for a queue's message as well. Each
   try is a step of its own, and so is each wait, so a restart between
   two tries waits the rest of the wait. A step that fails for good, at
   its last try, or naming a wait past twelve hours, the longest a
@@ -340,9 +426,18 @@ Any other runs `Engine`, over the store's `Kv`.
 
 The engine keeps each open instance in the store's `Kv` with the
 instant it is due at, and each step's record at a key of its own,
-written once. A pass lists each workflow's open instances and runs each
-that is due under its lease (P9.97), so that of the runners that pass
-together one runs an instance.
+written once. Beside it is an entry in an index by that instant, which
+the store's `due` keeps for a queue's messages as well.
+
+A pass reads the entries that are due, and no record of an instance that
+sleeps but for a few it looks over, to write an entry its writer stopped
+before. It runs each instance that is due under its lease (P9.97), so that
+of the runners that pass together one runs an instance. `Engine::most_runs`
+bounds how many of each workflow one pass runs, and the others stay due.
+
+A start, and an instance's end, is one write of its record, its entry and
+its mark where the store makes several together, and is made in an order the
+next run can finish where it does not.
 
 Each run takes the lease under a name of its own, the runner's and a
 random draw, so that two runs of one runner never both hold an instance.
@@ -371,6 +466,16 @@ is not started again, and lets go of its steps. One that failed is kept
 apart from the open ones, with its steps, and its id taken, until it is
 forgotten.
 
+The record of one that failed holds its input and why, in one value of the
+store. So a start whose input leaves less than 512 bytes of the largest is
+refused, a stop keeps 2048 characters of its words, and the reason is cut to
+what the store has left.
+
+A step whose record is more than the store holds,
+or is refused, is recorded as failed for good, so that its work is not done
+again. An end that is refused is written shorter: a failure without its input,
+and then without its reason, and a mark without the steps it names.
+
 A runner whose record of its own start moved on as it wrote that end
 takes the mark or the failure back. One whose record is gone, let go of
 by a runner that took the instance over and found that end, or is a
@@ -387,6 +492,10 @@ A start writes its record before it reads whether the instance came to
 its end, so that a start racing an instance's end does not run it
 again. Forgetting deletes the mark first, at the stamp it read, and the
 steps of its start after, so that a start made meanwhile is its own.
+
+Before an instance's record, mark or failure goes, a note is made of the
+steps that go after it, and the note goes last. A pass looks a few notes
+over, and lets go of the steps a runner that stopped left behind.
 
 A record names the version of its layout, and one of another version is
 refused, by its run, by every pass and by its status, rather than read
@@ -439,7 +548,7 @@ bounds, the SMTP dialogue and each provider's request and answer are
   and never an address, a link or a server's words. It says whether the
   same mail may pass later, the wait a provider asked for, and whether
   the mail may have arrived all the same. `MailError::failure` answers it
-  as `pace`'s `Failure`.
+  as `pace`'s `WorkError`.
 - `testkit`'s `FakeTransport` keeps each mail it is handed.
 - What each refusal says is a message of the crate's catalog, with what
   `mail` said of it, or each provider, as a message within it.
@@ -507,6 +616,13 @@ those that come in, and signs these.
   `OnFailure` unless told. A manager that has no way to do one of them has
   it refused `unsaid`: a task takes no variable, no output, no
   `Restart::Always` and no account but Windows' two service accounts.
+- **Every so long.** `Daemon::every` runs the program at once and then again
+  after a whole number of seconds, a minute to 31 days: by a unit and the
+  timer `systemd::timer` writes, by launchd's `StartInterval`, and by a task's
+  repeated trigger. A turn that comes while the last still runs is left out.
+  It and a `Restart` are two answers to one question, so the last said holds.
+- **Time to stop.** `Daemon::stops_within` gives the program 1 to 90 seconds
+  to end before it is killed. A task has no such time and refuses it `unsaid`.
 - **Written.** `systemd::unit`, `launchd::property_list` and `task::task`
   are functions that reach nothing. Each argument reaches the program as it
   is: a unit quotes it and doubles `%` and `$`, a property list escapes XML,
@@ -520,6 +636,9 @@ those that come in, and signs these.
   link, a package's unit in another directory, a job launchd read from
   another file. A file changed by hand is refused `changed` unless
   `replacing_changes` says otherwise.
+- **Adopted.** `Installer::adopting` names a definition without a mark as the
+  caller's, by its name and a line it holds. That one alone is replaced and
+  removed as the owner's; the same name without that line stays `foreign`.
 - **Installed.** The definition is made only where nothing stands, or
   written over the owner's own; the manager reads it and starts the program.
   One that is there as it is said is left running, and started where it does
@@ -547,3 +666,79 @@ those that come in, and signs these.
   systemd and launchd do so in `daemon-std`'s `tests/live.rs` where a person
   asks for it. That a program comes back with a machine or a sign-in takes
   one.
+
+## L3 `lunarlight-claim` (+ `lunarlight-claim-std`) (Rust only)
+
+- A lock between processes, kept in files through `files`' port. `lock` is
+  the one inside a process, and `store`'s `Lease` the one between processes
+  that share a store.
+- **One file for each holder.** A claim has a directory of its own, and each
+  time it is taken a file named by a number one higher is made, only where
+  nothing stands. Of the holders that try at once one has it, and no file is
+  written by two of them, so nothing asks a file system for a write that
+  compares first. A name that is no number is not looked at.
+- **What the file says.** `Record` is text of six lines: `lunarlight-claim
+  1`, `state`, `beat`, `lifetime-ms`, `presence` and `holder`. It is read
+  within 1024 bytes, to the byte as it is written. Any other file at a
+  number is refused `foreign`, and neither written nor removed. What
+  is left of a claim's file is not foreign: nothing, or its beginning, with
+  the NULs a disk fills a file with after it.
+- **Somebody unknown.** What is left of a claim's file, at the highest number,
+  is held: `Taken::Unread` says under which number, and `standing` answers
+  that with no record. No look, wait, lifetime or `seize` gets past it, only
+  `seize_unread` with its number, for a person who says that nobody is at it.
+  Below a higher number it is nobody's, and is cleared away.
+- **Who is gone.** The host is asked first, through `Presence`: a holder
+  that lives keeps its claim however silent it is, and one that is gone
+  loses it at once. Where the host cannot say, `Watch` judges by silence: a
+  claim a waiter saw unchanged for the whole lifetime written in it is over.
+- **No clock.** A waiter counts the time it slept and nothing else, so a
+  clock set back or forward changes nothing. A waiter whose machine slept
+  reads the claim again before it judges, and finds it renewed.
+- **Two that overlap.** A holder writes and then looks; whoever takes over
+  makes its file and then looks. At least one sees the other. A new holder
+  that finds the old one renewed takes its file away and answers `Lost`. A
+  holder that finds itself overtaken as it renews leaves its file as `free`,
+  so the numbers go on where both give way.
+- **Waiting.** `take` looks once and waits for nothing, so it never judges
+  by silence. `wait` looks every quarter of the lifetime, a second at most
+  unless the caller says otherwise, within its bound. Who waited longest
+  does not go first.
+- **Keeping it.** `renew` counts the beat up and answers whether the claim
+  is held still. `during` does so before a piece of work and three times in a
+  lifetime beside it, drops the work where the claim is lost, and stops
+  after two renewals in a row that fail. The timer counts a lifetime from
+  each renewal, and the work ends with it as `late` where none is heard, a
+  write that never answers and one that holds the thread among them.
+- **Taken from the living.** `seize` takes a claim from a holder that lives,
+  for a person who says so, and only under the `Fence` they saw it held by:
+  where another holds it since, it answers `Busy`. The holder finds out as it
+  renews, looks or lets go, and `during` drops its work.
+- **Letting go.** `release` takes the `Held` only the holder has, and leaves
+  its file as `free`, which keeps the number. A `Held` that is dropped is
+  gone without a word.
+- **The fence.** `Held::fence` is the file's number. A holder whose machine
+  slept past its lifetime writes before it looks, and only what it writes to
+  can refuse it: `Fence::follows` is that rule.
+- `claim-std`'s `StdPresence` ties a presence to a lock on a file of its own, which
+  the system lets go of as the process ends. A process id is never asked
+  after, since the system hands it out again. A mark holds the machine's
+  name, and one of another machine, one that is not there and one on a file
+  system whose locks hold nobody off are unknown.
+- On a network disk the claim is as good as the step that makes a file only
+  where none is. On NFS under Linux `files-std` makes it by a hard link, which
+  the server decides, and sees by the file itself whether a link whose answer
+  was lost was made. Where a file system has neither that rename nor hard
+  links, as exFAT on a Mac, a claim is refused as unsupported: its name is
+  taken by an empty file first, and a crash then would hold everybody off.
+- `Claim::reserving` takes that file for a reserved number, by the caller's
+  choice. Every claimant reads it as held, with the choice or without, so the
+  two never both hold. One who was let past finds a maker that was slow and
+  not gone give way, as its number is the lower. A renewal and a release are
+  a rename over the file, which exFAT and FAT32 both have.
+- What each refusal says is a message of the crate's catalog. A file's path
+  and a host's words are private in it.
+- Vectors under `vectors/claim/`, fuzz target `claim_read`. `testkit`'s
+  `FakePresence` stands in for a host. `claim-std` runs processes against
+  each other on Linux and on Windows, and kills one that holds the claim.
+  `disks.sh` runs claims on images of exFAT and FAT32 on macOS.

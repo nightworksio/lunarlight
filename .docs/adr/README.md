@@ -35,3 +35,8 @@ shaped that way.
 | [0014](0014-the-release-train-is-a-kit-workflow.md) | The release train is a workflow of the kit, its owner's answers the defaults of its inputs | Accepted |
 | [0015](0015-auth-in-the-module.md) | Sign-in runs through the module, and a package can refuse to answer without it | Accepted |
 | [0016](0016-the-jvm-runs-the-engines-as-bytecode.md) | The JVM and Android run the engines as bytecode, and load nothing native | Accepted |
+| [0017](0017-an-extension-calls-the-typed-crate.md) | An extension whose classes are the language's API calls each crate's typed API, and the bridge is for hosts that cannot | Accepted |
+| [0018](0018-an-error-is-a-kind-and-a-message-with-an-id.md) | An error is a kind and a message with an id, and quotes no system's words unwithheld | Accepted |
+| [0019](0019-a-bound-has-one-name-and-one-shape.md) | What a stranger sends is read within a bound, and a bound has one name and one shape | Accepted |
+| [0020](0020-crypto-is-ports-and-the-library-is-the-hosts.md) | What needs a cryptographic library is a port, and what has one answer is computed in the core | Accepted |
+| [0021](0021-the-bridge-is-json-bytes-and-handles.md) | Hosts that cannot call Rust share one surface of JSON, bytes and handles | Accepted |

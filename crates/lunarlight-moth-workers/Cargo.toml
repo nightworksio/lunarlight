@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["cloudflare", "workers", "wasm", "web", "framework"]
+categories = ["web-programming::http-server", "wasm"]
 
 # What the test serves inside workerd: a small application, as a Worker.
 [[example]]
@@ -17,6 +19,20 @@ crate-type = ["cdylib"]
 [[example]]
 name = "conformance_worker"
 crate-type = ["cdylib"]
+
+# The project `moth new --host workers` writes, `tests/starter/`, built
+# into the Worker's module it is.
+[[example]]
+name = "starter"
+path = "tests/starter/field-notes/src/lib.rs"
+crate-type = ["cdylib"]
+
+# The Durable Object that holds a bot's session and an app's beside it, which
+# tests/slack.mjs runs against a Slack of its own.
+[[example]]
+name = "slack_probe"
+crate-type = ["cdylib"]
+required-features = ["gateway"]
 
 # A Durable Object that holds a bot's session, which the guide quotes.
 [[example]]
@@ -31,8 +47,16 @@ crate-type = ["cdylib"]
 required-features = ["gateway"]
 
 [features]
-# `DiscordGateway`, a Discord bot's session held by a Durable Object and
-# taken up again by its alarm. Off by default, so that a Worker that holds
+# The errors of this host convert into a `lunarlight_problem::Problem`, and
+# what they hold as the crate it is of has it. Off by default, so that
+# taking this crate never brings in the error model.
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-moth-fetch-handler/problem",
+  "lunarlight-queue/problem",
+]
+# `DiscordGateway` and `SlackGateway`, a bot's or an app's session held by a
+# Durable Object and taken up again by its alarm. Off by default, so that a Worker that holds
 # no bot's session builds none.
 gateway = ["dep:lunarlight-gateway", "dep:lunarlight-socket"]
 
@@ -46,6 +70,7 @@ lunarlight-http.workspace = true
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on a Worker each reaches the JavaScript host.
 lunarlight-clock.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, features = ["system"] }
 # The driver of a bot's session, and the sockets it is carried over, with
 # the `gateway` feature.
@@ -64,6 +89,8 @@ lunarlight-moth-queue.workspace = true
 lunarlight-moth-workflow.workspace = true
 # A double written as ECMAScript writes it, in a data point's blob.
 lunarlight-json.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The future of a job's run and of a mark's delivery, boxed.
 lunarlight-port.workspace = true
 # The delivery of a batch's messages, the marks that have a message done
@@ -77,11 +104,15 @@ lunarlight-store.workspace = true
 # A meter's metrics, each point written to Analytics Engine as a data
 # point.
 lunarlight-trace.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The steps of a workflow recorded in the platform's, and the instances of
 # them a Workflow binding starts.
 lunarlight-workflow.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# A future of an event run by its own request.
+lunarlight-apart.workspace = true
 # The kit's adapters for a Worker: egress through `fetch` and through
 # `cloudflare:sockets`, the server's end of a WebSocket a request is
 # upgraded to, and SQL in D1 and in a Durable Object.
@@ -116,6 +147,8 @@ jiff.workspace = true
 # and the rate limit and the `Idempotency-Key` of the application every host
 # is held to.
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
+# The checks of doctor's report, the example's own among them.
+lunarlight-doctor.workspace = true
 # The example's bearer tokens and sessions: doctor's report and a private
 # room past an operator's token, checked in HMAC, and a session kept in D1.
 lunarlight-crypto.workspace = true
@@ -132,6 +165,8 @@ lunarlight-webhook-sender.workspace = true
 # The tests' messages, written as JSON and read back.
 lunarlight-json.workspace = true
 lunarlight-schedule.workspace = true
+# A gate of one turn, which the requests of an example wait for one another at.
+lunarlight-pace.workspace = true
 # The example's WebSocket, and the events its stream is handed.
 lunarlight-socket.workspace = true
 lunarlight-sse.workspace = true
@@ -140,12 +175,31 @@ lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway"
 # redactor of the rules that ship.
 lunarlight-redact = { workspace = true, features = ["trace"] }
 # The shared vectors' cases, read into the runner's own types, and the
-# answers it writes.
-serde = { workspace = true, features = ["derive"] }
+# answers it writes; and the types the starter project reads a body into
+# and answers with, and the JSON its tests send and expect.
+serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
+# The contract of the starter project, `tests/starter/`, and the body it
+# holds to a type.
+lunarlight-contract.workspace = true
+lunarlight-moth-contract.workspace = true
+lunarlight-typed.workspace = true
+
+# The runtime the starter project's tests run on, natively.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# The database a serving of Slack's marks its envelopes in, as the SQLite a
+# Durable Object has.
+lunarlight-store-sqlite.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for a JavaScript host alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-unknown-unknown"]
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

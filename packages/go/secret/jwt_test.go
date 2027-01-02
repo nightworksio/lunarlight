@@ -42,8 +42,38 @@ func TestTheJWTPatternFindsWhatTheWithholderFinds(t *testing.T) {
 			}
 			found.WriteString(text[at:])
 			if shown := withholder.withoutTokens(text); shown != found.String() {
-				t.Errorf("%q: the withholder shows %q, and the pattern finds %q", text, shown, found.String())
+				t.Fatalf("%q: the withholder shows %q, and the pattern finds %q", text, shown, found.String())
 			}
 		})
+	}
+}
+
+// A token behind a name glued to it, or after JSON's escape, is withheld, and
+// a run of starts glued one to the next is read once.
+func TestAJWTBehindAGluedNameIsWithheldAndItsRunReadOnce(t *testing.T) {
+	const token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
+	withholder, _ := NewWithholder("#")
+	for _, pair := range [][2]string{
+		{"cookie session-" + token, "cookie session-#"},
+		{"my_app-session_" + token, "my_app-session_#"},
+		{"a_b-c_d-" + token, "a_b-c_d-" + token},
+		{"_b-c_d-" + token, "_b-c_d-" + token},
+		{"b--d-" + token, "b--d-#"},
+		{"a_b-c_d é-" + token, "a_b-c_d é-#"},
+		{`{\u0022jwt\u0022:\u0022` + token + `\u0022}`, `{\u0022jwt\u0022:\u0022#\u0022}`},
+		{`\u002` + token, `\u002` + token},
+		{"x1234" + token, "x1234" + token},
+	} {
+		if got := withholder.withoutTokens(pair[0]); got != pair[1] {
+			t.Errorf("%q: %q, not %q", pair[0], got, pair[1])
+		}
+	}
+	for _, text := range []string{
+		strings.Repeat("-eyJ_eyJ", 100_000),
+		strings.Repeat("a-eyJhbGciOiIifQ", 50_000) + ".eyJ",
+	} {
+		if withholder.withoutTokens(text) != text {
+			t.Errorf("a run of %d bytes is not kept", len(text))
+		}
 	}
 }

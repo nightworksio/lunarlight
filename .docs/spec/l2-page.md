@@ -188,7 +188,10 @@ read. Vectors under `vectors/shortcuts/`.
   taken to be as high as was guessed. They are kept with the sums of every
   two, and of every two of those, twenty levels in every list, so drawing,
   walking and measuring pass twenty numbers whatever the length. A list has
-  at most 1,048,576 rows. `new` and `change` pass over them all.
+  at most 1,048,576 rows.
+- `new`, `change` and `chosen` pass over every row. Rows that were walked with
+  Shift are held by their places until the rows change or `toggle` is called,
+  so the step after a walk over all of them takes as long as any other.
 - `change` gives a list other rows. What was seen stays where it was, and an
   active row that is gone hands it to the next after it that stays, or else
   to the nearest before it, or else to the first there is. `emptied` says
@@ -280,6 +283,9 @@ out. What a browser lets a page do differs:
   hidden (`visibilitychange`), and the question is a courtesy over that.
 - A page listens for `beforeunload` only while something is unsaved, since a
   browser may keep a page that listens out of its back-forward cache.
+- A question stays asked until it is `answered`, though all is saved while the
+  dialog is open: whoever answers it goes the way they were going. To leave
+  without being asked ends it.
 
 ### Copying a text
 

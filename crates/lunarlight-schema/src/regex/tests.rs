@@ -241,6 +241,41 @@ fn a_pattern_compiles_to_no_more_instructions_than_the_limit() {
     assert_eq!(Regex::new("a", 1), Err(Refused::TooLarge));
 }
 
+/// A class of `count` ranges, each one character, none touching the next,
+/// written `{repeated}` times.
+fn wide(count: u32, repeated: u32) -> String {
+    let class: String = (0x4e00..)
+        .step_by(2)
+        .zip(0..count)
+        .filter_map(|(point, _)| char::from_u32(point))
+        .collect();
+    format!("[{class}]{{{repeated}}}")
+}
+
+#[test]
+fn a_repeated_class_is_shared_by_each_repetition_and_not_copied() {
+    let compiled = regex(&wide(10_000, 1_999));
+    assert_eq!(compiled.program.len(), 2_000);
+    assert_eq!(compiled.classes.len(), 1_999);
+    let first = compiled.classes.first().unwrap();
+    assert_eq!(first.ranges().count(), 10_000);
+    assert!(
+        compiled
+            .classes
+            .iter()
+            .all(|class| Arc::ptr_eq(class, first))
+    );
+    // A search still costs each repetition's ranges.
+    assert_eq!(compiled.cost(), 1_999 * 10_000 + 1);
+    assert!(compiled.search(&"\u{4e00}".repeat(1_999)));
+    assert!(!compiled.search(&"\u{4e01}".repeat(1_999)));
+    // Each class written is its own, even where two say the same.
+    let twice = regex("[ab][ab]");
+    assert_eq!(twice.classes.len(), 2);
+    assert!(!Arc::ptr_eq(&twice.classes[0], &twice.classes[1]));
+    assert_eq!(twice.classes[0], twice.classes[1]);
+}
+
 #[test]
 fn a_long_text_against_a_pattern_that_backtracks_is_searched_in_linear_time() {
     let text = "a".repeat(10_000);

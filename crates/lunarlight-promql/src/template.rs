@@ -1,6 +1,6 @@
 //! What `label_replace` puts in a label, as Go expands it.
 
-use regex::Captures;
+use crate::matcher::Matched;
 
 /// A part of a replacement.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,25 +41,25 @@ impl<'t> Template<'t> {
     }
 
     /// What each part is for a match, one that matched nothing being empty.
-    fn texts<'a>(&'a self, matched: &'a Captures<'_>) -> impl Iterator<Item = &'a str> {
+    fn texts<'a>(&'a self, matched: &'a Matched<'_, 'a>) -> impl Iterator<Item = &'a str> {
         self.0.iter().map(|part| {
             let group = match part {
                 Part::Plain(text) => return *text,
-                Part::Numbered(number) => matched.get(*number),
-                Part::Named(name) => matched.name(name),
+                Part::Numbered(number) => matched.numbered(*number),
+                Part::Named(name) => matched.named(name),
             };
-            group.map_or("", |group| group.as_str())
+            group.unwrap_or_default()
         })
     }
 
     /// How many bytes the replacement is for `matched`.
-    pub(crate) fn length(&self, matched: &Captures<'_>) -> usize {
+    pub(crate) fn length(&self, matched: &Matched<'_, '_>) -> usize {
         self.texts(matched)
             .fold(0, |sum, text| sum.saturating_add(text.len()))
     }
 
     /// The replacement for `matched`.
-    pub(crate) fn filled(&self, matched: &Captures<'_>) -> String {
+    pub(crate) fn filled(&self, matched: &Matched<'_, '_>) -> String {
         self.texts(matched).collect()
     }
 }
@@ -96,13 +96,14 @@ fn numbered(name: &str) -> Part<'_> {
 
 #[cfg(test)]
 mod tests {
-    use regex::Regex;
-
     use super::*;
+    use crate::matcher::Expression;
+
+    const MOST: usize = 1024 * 1024;
 
     #[test]
     fn a_replacement_is_filled_as_go_fills_it() {
-        let expression = Regex::new("(?P<first>a+)(b)?(?P<last>c+)").unwrap();
+        let expression = Expression::whole("(?P<first>a+)(b)?(?P<last>c+)", MOST).unwrap();
         let matched = expression.captures("aacc").unwrap();
         for (template, filled) in [
             ("", ""),
@@ -127,6 +128,26 @@ mod tests {
             let template = Template::new(template);
             assert_eq!(template.filled(&matched), filled, "{template:?}");
             assert_eq!(template.length(&matched), filled.len(), "{template:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_is_found_as_go_finds_it_among_the_groups() {
+        // A name given twice is the first of its groups that took part, and
+        // a name Rust refuses, as `01`, is one Go takes.
+        let expression = Expression::whole("(?P<n>a)|(?P<n>b)(?P<01>c)", MOST).unwrap();
+        for (text, template, filled) in [
+            ("a", "$n", "a"),
+            ("bc", "$n", "b"),
+            ("bc", "${01}", "c"),
+            ("bc", "$01", "c"),
+            ("a", "$01", ""),
+            ("bc", "$1-$2", "-b"),
+        ] {
+            let matched = expression.captures(text).unwrap();
+            let template = Template::new(template);
+            assert_eq!(template.filled(&matched), filled, "{text} {template:?}");
+            assert_eq!(template.length(&matched), filled.len());
         }
     }
 }

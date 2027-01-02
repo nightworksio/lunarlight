@@ -76,10 +76,15 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
    nothing else.
 
    It re-exports none of its engine, so each type has one name and an
-   application names both crates. A type that several engines share goes
-   to the component below them that decides it: the failure of a piece
-   of work, and whether it is tried again, is `pace`'s. Which crate
-   holds what is in [Moth's engines](../spec/moth-engines.md).
+   application names both crates. No crate of Moth re-exports a component.
+   A host is the one exception, for what it is built on: an adapter, a
+   backend, or the host crate the hosts of its runtime share. An
+   application on that host then names one crate for its host.
+
+   A type that several engines share goes to the component below them that
+   decides it: the failure of a piece of work, and whether it is tried
+   again, is `pace`'s. Which crate holds what is in [Moth's
+   engines](../spec/moth-engines.md).
 
    Sign-in is one component, `signin`, whose passwords, providers and
    passkeys are features a program leaves out. What each way of signing in

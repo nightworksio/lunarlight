@@ -25,6 +25,11 @@ every test Unicode publishes of those rules, which the crate's tests run.
 `width.txt` holds how many columns of a terminal a character takes, where that is not one: none
 for a mark over another, and two for an ideograph, as UAX #11's East_Asian_Width says.
 
+`escaped.txt` holds the characters Rust's `{:?}` writes a text's character as its escape for:
+those that extend the grapheme before them, and those it does not print, a control, a format
+character, a private one, an unassigned one, a separator of lines or of paragraphs and every space
+but U+0020. The crates write `{:?}` by the Unicode of their toolchain, and a twin by this table.
+
 `idna.txt` and `uts46.txt` hold what IDNA asks of each character of a label. A host name in
 another script is valid where each of its labels is a U-label (RFC 5890, section 2.3.2.1): every
 character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label in Normalization
@@ -39,8 +44,8 @@ which this reads:
 
 - `extracted/DerivedGeneralCategory.txt`: the general category, by which a mark and a number are
   told, and which RFC 5892 reads;
-- `DerivedCoreProperties.txt`: Alphabetic, Lowercase, Default_Ignorable_Code_Point and
-  Indic_Conjunct_Break;
+- `DerivedCoreProperties.txt`: Alphabetic, Lowercase, Default_Ignorable_Code_Point,
+  Grapheme_Extend and Indic_Conjunct_Break;
 - `PropList.txt`: White_Space, Noncharacter_Code_Point and Join_Control;
 - `EastAsianWidth.txt`: East_Asian_Width;
 - `extracted/DerivedBidiClass.txt`: the bidirectional class;
@@ -142,6 +147,11 @@ NO_COLUMN = {"Mn", "Me", "Cf"}
 SOFT_HYPHEN = 0x00AD
 # The values of East_Asian_Width whose characters take two columns: Wide and Fullwidth.
 TWO_COLUMNS = {"W", "F"}
+# The general categories of a character Rust's `{:?}` does not print, and so writes as its escape:
+# a control, a format character, a private one, an unassigned one, a separator of lines, of
+# paragraphs or a space, but for the space U+0020 itself. A surrogate is no character of a text.
+UNPRINTED = {"Cc", "Cf", "Co", "Cn", "Zl", "Zp", "Zs"}
+SPACE = 0x0020
 # What a word is made of: the first letter of the general category of a letter, a mark and a
 # number, and the categories of a connector, as `_`, and of a format character, as a soft hyphen.
 WORD_KINDS = "LMN"
@@ -283,11 +293,12 @@ class Characters:
         }
         self.joinings = values(ucd, "extracted/DerivedJoiningType.txt", "U")
         self.scripts = values(ucd, "Scripts.txt", "Unknown")
-        core = properties(ucd, CORE, ["Alphabetic", "Lowercase", "Default_Ignorable_Code_Point"])
+        core = properties(ucd, CORE, ["Alphabetic", "Lowercase", "Default_Ignorable_Code_Point", "Grapheme_Extend"])
         listed = properties(ucd, "PropList.txt", ["White_Space", "Noncharacter_Code_Point", "Join_Control"])
         self.alphabetic = core["Alphabetic"]
         self.lowercase = core["Lowercase"]
         self.ignorable = core["Default_Ignorable_Code_Point"]
+        self.extending = core["Grapheme_Extend"]
         self.white = listed["White_Space"]
         self.noncharacters = listed["Noncharacter_Code_Point"]
         self.join_controls = listed["Join_Control"]
@@ -534,6 +545,12 @@ def width_lines(categories, breaks, widths):
     return [f"width unicode {UNICODE}", f"none {ranges(none)}", f"wide {ranges(wide)}"]
 
 
+def escaped(unicode, point):
+    """Whether Rust's `{:?}` writes `point` as its escape: it extends the grapheme before it, or is
+    not printed."""
+    return point in unicode.extending or (unicode.category(point) in UNPRINTED and point != SPACE)
+
+
 def small_lines(small):
     """The lines of small-letters.txt: each run of capitals, `first-last` or one alone, and
     after a `=` the small letter of the first, the others' following it in order."""
@@ -614,78 +631,11 @@ class Copy(NamedTuple):
 
 COPIES = [
     Copy(
-        "packages/ts/idna/src/data.ts",
-        "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-idna` reads it\n"
-        "// through `lunarlight-unicode`: the file `idna.txt` of `crates/lunarlight-unicode/data`, and of\n"
-        "// its `uts46.txt` every line but `mapped`, which only a name that is mapped reads. Its README\n"
-        "// says what their lines hold. Its `regenerate.py` writes the files and these copies of them, and\n"
-        "// a test holds each copy to its file.\n",
-        [
-            (
-                "idna.txt",
-                "IDNA",
-                "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
-            ),
-            (
-                "uts46.txt",
-                "UTS46",
-                "/**\n"
-                " * What UTS #46's mapping keeps, takes out and reads two ways, a table to a line, without the\n"
-                " * characters it writes as others.\n"
-                " */\n",
-                "mapped",
-            ),
-        ],
-    ),
-    Copy(
-        "packages/ts/codegen/src/data.ts",
-        "// What a name cannot leave out, as the Rust crate `lunarlight-codegen` reads it through\n"
-        "// `lunarlight-unicode`: the files `marks.txt`, `alphabetic.txt` and `numeric.txt` of\n"
-        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
-        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
-        [
-            (
-                "marks.txt",
-                "MARKS",
-                "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
-            ),
-            (
-                ALPHABETIC,
-                "ALPHABETIC",
-                "/** Unicode's Alphabetic: the version it is of, then its runs of code points in hexadecimal. */\n",
-            ),
-            (
-                NUMERIC,
-                "NUMERIC",
-                "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
-            ),
-        ],
-    ),
-    Copy(
-        "packages/ts/locale/src/unicode.ts",
-        "// What a word is made of and a capital's small letter, as the Rust crate `lunarlight-locale`\n"
-        "// reads them through `lunarlight-unicode`: the files `word.txt` and `small-letters.txt` of\n"
-        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
-        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
-        [
-            (
-                "word.txt",
-                "WORD",
-                "/** The characters of a word: the version they are of, then their runs of code points in hex. */\n",
-            ),
-            (
-                "small-letters.txt",
-                "SMALL_LETTERS",
-                "/** The small letters: their version, then each run of capitals and its first small letter. */\n",
-            ),
-        ],
-    ),
-    Copy(
-        "packages/ts/secret/src/data.ts",
-        "// The classes a word is read by, as the Rust crate `lunarlight-secret` reads them through\n"
-        "// `lunarlight-unicode`: the files `alphabetic.txt`, `lowercase.txt` and `numeric.txt` of\n"
-        "// `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its `regenerate.py`\n"
-        "// writes the files and these copies of them, and a test holds each copy to its file.\n",
+        "packages/ts/unicode/src/data.ts",
+        "// Every table of Unicode's a package reads, as the Rust crate `lunarlight-unicode` reads them: the\n"
+        "// files of `crates/lunarlight-unicode/data`, whose README says what their lines hold. Its\n"
+        "// `regenerate.py` writes the files and these copies of them, a file to a constant, so that a\n"
+        "// bundle carries the tables its readers ask alone, and a test holds each copy to its file.\n",
         [
             (
                 ALPHABETIC,
@@ -702,19 +652,60 @@ COPIES = [
                 "NUMERIC",
                 "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
             ),
-        ],
-    ),
-    Copy(
-        "packages/ts/shown/src/data.ts",
-        "// How many columns of a terminal a character takes, as the Rust crate `lunarlight-shown` reads it\n"
-        "// through `lunarlight-unicode`: the file `width.txt` of `crates/lunarlight-unicode/data`, whose\n"
-        "// README says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a\n"
-        "// test holds the copy to its file.\n",
-        [
+            (
+                "marks.txt",
+                "MARKS",
+                "/** The marks: the version of Unicode they are of, then their runs of code points in hex. */\n",
+            ),
+            (
+                "word.txt",
+                "WORD",
+                "/** The characters of a word: the version they are of, then their runs of code points in hex. */\n",
+            ),
+            (
+                "small-letters.txt",
+                "SMALL_LETTERS",
+                "/** The small letters: their version, then each run of capitals and its first small letter. */\n",
+            ),
+            (
+                "graphemes.txt",
+                "GRAPHEMES",
+                "/**\n"
+                " * What says where a grapheme cluster ends: the version it is of, then the characters of each\n"
+                " * kind UAX #29's rules read, a kind to a line.\n"
+                " */\n",
+            ),
             (
                 "width.txt",
                 "WIDTH",
                 "/** The characters of no column and of two: their version, then the runs of each in hex. */\n",
+            ),
+            (
+                "idna.txt",
+                "IDNA",
+                "/** What IDNA2008 reads of a character, a table to a line: its name, then its runs in hex. */\n",
+            ),
+            (
+                "uts46.txt",
+                "UTS46",
+                "/**\n"
+                " * What UTS #46's mapping keeps, takes out, reads two ways and writes as other characters, a\n"
+                " * table to a line.\n"
+                " */\n",
+            ),
+        ],
+    ),
+    Copy(
+        "packages/ts/shared/src/escaped.ts",
+        "// The characters Rust's `{:?}` writes a text's character as its escape for, a copy of\n"
+        "// `crates/lunarlight-unicode/data/escaped.txt`, whose README says what its lines hold. `shared` is\n"
+        "// below every package and reads no other, so it holds this table itself, which the crate's\n"
+        "// `regenerate.py` writes, and a test holds the copy to its file.\n",
+        [
+            (
+                "escaped.txt",
+                "ESCAPED",
+                "/** The characters `{:?}` escapes: the version of Unicode they are of, then their runs in hex. */\n",
             ),
         ],
     ),
@@ -971,6 +962,7 @@ def tables(ucd, table, data):
         "small-letters.txt": small_lines(unicode.small),
         "graphemes.txt": grapheme_lines(unicode),
         "width.txt": width_lines(unicode.categories, unicode.breaks, unicode.widths),
+        "escaped.txt": set_lines("escaped", "escaped", (point for point in points if escaped(unicode, point))),
         "grapheme-break-test.txt": break_test_lines(ucd),
         "idna.txt": idna_lines(unicode, points, pvalid, held),
         "uts46.txt": uts46_lines(status),

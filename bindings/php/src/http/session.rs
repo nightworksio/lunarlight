@@ -5,12 +5,17 @@
 //! it rides in is held as a secret; a dump shows how it is opened and
 //! carried and whether it is open, and nothing it holds. Its jar is told
 //! the time by the jar's own clock before each step of a flow.
+//!
+//! A token it rides in is bound to the host it was read from, or to the
+//! hosts a `Bound` names, so a flow that asks for another host is refused
+//! as unsendable rather than sent with it.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
+use ext_php_rs::gc::{GcRoots, GcTrace};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_http::jar::Jar as Kept;
@@ -18,6 +23,7 @@ use lunarlight_http::jar::Jar as Kept;
 use super::flow::{self, Asked, Flow};
 use super::jar::{Told, tell};
 use super::{Jar, Request, held, status_of};
+use crate::secret::Bound;
 use crate::thrown::made_by_factories;
 
 /// A session, opened by signing in, a `POST` whose answer sets it, or
@@ -42,6 +48,17 @@ struct Opened {
     refused: u16,
 }
 
+// SAFETY: an opened session owns its clock, the one value of PHP's it
+// keeps, and reports it once, without interior mutability: it is set as the
+// session is opened and never changed. So PHP's cycle collector sees a
+// clock that keeps the session, as it sees the jar's.
+unsafe impl GcTrace for Opened {
+    unsafe fn gc_trace(&self, roots: &mut GcRoots) {
+        // SAFETY: the clock is this session's own, reported this once.
+        unsafe { self.clock.gc_trace(roots) };
+    }
+}
+
 #[php_impl]
 impl Session {
     /// The status that ends a session signed in to, unless it is told
@@ -52,46 +69,55 @@ impl Session {
     /// told otherwise.
     const HANDED: i64 = 409;
 
-    /// A session opened by sending `sign_in`, whose answer sets it, over
+    /// A session opened by sending `signIn`, whose answer sets it, over
     /// `jar`, which keeps its cookies from then on; carried in cookies, or
-    /// in the header `carried_in`, which the answer that signs in names it
-    /// in, and ended by an answer of `refused_with`, 401 where it is left
-    /// out.
+    /// in the header `carriedIn`, which the answer that signs in names it
+    /// in, and ended by an answer of `refusedWith`, 401 where it is left
+    /// out. A token in `carried_in` goes to the host of `sign_in` alone, or
+    /// to those of `hosts` where it is given, for a service that answers at
+    /// several.
     ///
     /// # Errors
     ///
     /// A `ValueError` where `jar` keeps another session's cookies or
-    /// `refused_with` is no status, and an `Error` where PHP made `jar` or
-    /// `sign_in` with no constructor, which it never does.
+    /// `refusedWith` is no status, and an `Error` where PHP made `jar` or
+    /// `signIn` with no constructor, which it never does.
     pub fn signing_in(
         jar: &Jar,
-        sign_in: &Request,
-        carried_in: Option<&str>,
-        refused_with: Option<i64>,
+        signIn: &Request,
+        carriedIn: Option<&str>,
+        refusedWith: Option<i64>,
+        hosts: Option<&Bound>,
     ) -> Result<Self, PhpException> {
-        let sign_in = held(sign_in.0.as_ref())?.clone();
-        let refused = refused_with.map(status_of).transpose()?;
+        let signIn = held(signIn.0.as_ref())?.clone();
+        let refused = refusedWith.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::SIGNED_OUT);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
-            let session = lunarlight_http::Session::signing_in(jar, sign_in);
-            let session = match carried_in {
+            let session = lunarlight_http::Session::signing_in(jar, signIn);
+            let session = match carriedIn {
                 Some(header) => session.carried_in(header),
                 None => session,
             };
-            session.refused_with(refused)
+            let session = session.refused_with(refused);
+            match hosts {
+                Some(hosts) => session.for_hosts(hosts.0.clone()),
+                None => session,
+            }
         })?;
         Ok(Self(Some(Opened {
             session,
             clock,
             opening: "sign_in",
-            carried: carried_in.map(str::to_owned),
+            carried: carriedIn.map(str::to_owned),
             refused,
         })))
     }
 
     /// A session handed over in the header `header` of the answer that
-    /// refuses a request, by the status `refused_with`, 409 where it is left
-    /// out, and carried back in that header, over `jar`.
+    /// refuses a request, by the status `refusedWith`, 409 where it is left
+    /// out, and carried back in that header, over `jar`. It is taken from,
+    /// and carried to, the host that first handed it alone, or those of
+    /// `hosts` where it is given.
     ///
     /// # Errors
     ///
@@ -99,12 +125,17 @@ impl Session {
     pub fn handed(
         jar: &Jar,
         header: &str,
-        refused_with: Option<i64>,
+        refusedWith: Option<i64>,
+        hosts: Option<&Bound>,
     ) -> Result<Self, PhpException> {
-        let refused = refused_with.map(status_of).transpose()?;
+        let refused = refusedWith.map(status_of).transpose()?;
         let refused = refused.unwrap_or(lunarlight_http::session::HANDED);
         let (session, clock) = jar.opened(|jar: Kept<Told>| {
-            lunarlight_http::Session::handed(jar, header).refused_with(refused)
+            let session = lunarlight_http::Session::handed(jar, header).refused_with(refused);
+            match hosts {
+                Some(hosts) => session.for_hosts(hosts.0.clone()),
+                None => session,
+            }
         })?;
         Ok(Self(Some(Opened {
             session,

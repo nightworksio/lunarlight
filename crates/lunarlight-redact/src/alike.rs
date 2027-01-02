@@ -13,9 +13,11 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::LazyLock;
 
+use lunarlight_bytes::decimal;
 use lunarlight_http::idempotency::is_uuid;
 use lunarlight_ident::real_date;
-use lunarlight_json::Pointer;
+use lunarlight_json::strict::{Mark, unique};
+use lunarlight_json::{Limits, Pointer};
 use lunarlight_secret::REDACTED;
 use serde_json::{Map, Number, Value};
 
@@ -317,8 +319,14 @@ fn same_number(held: &Number, taken: &Number) -> bool {
 }
 
 /// The JSON list or object `text` holds, where it holds one.
+///
+/// A service wrote it, so it is read as the json crate reads a stranger's
+/// text: with each key of an object once. Of two members with one key some
+/// readers keep the first and others the last, so a text that has one says
+/// two things, and is held to be no document. Its bytes are what the
+/// recording already holds, so no more of them are bounded.
 fn documented(text: &str) -> Option<Value> {
-    serde_json::from_str::<Value>(text)
+    unique::<Value>(text, Limits::new().bytes(usize::MAX), Mark::Refused)
         .ok()
         .filter(|value| value.is_array() || value.is_object())
 }
@@ -352,13 +360,7 @@ fn moment(text: &[u8]) -> bool {
         return false;
     };
     let number = |digits: &[u8]| -> Option<u32> {
-        digits.iter().try_fold(0_u32, |number, digit| {
-            Some(
-                number
-                    .saturating_mul(10)
-                    .saturating_add(char::from(*digit).to_digit(10)?),
-            )
-        })
+        decimal(digits, u32::MAX.into()).and_then(|number| u32::try_from(number).ok())
     };
     let date = (
         number(&[*y1, *y2, *y3, *y4]),

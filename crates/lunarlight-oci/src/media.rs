@@ -23,6 +23,12 @@ pub const OCI_EMPTY: &str = "application/vnd.oci.empty.v1+json";
 /// What the empty descriptor addresses: `{}`.
 pub const EMPTY_JSON: &[u8] = b"{}";
 
+/// The config of an image, which says how it runs.
+pub const OCI_IMAGE_CONFIG: &str = "application/vnd.oci.image.config.v1+json";
+
+/// The config of an image of Docker's second schema.
+pub const DOCKER_IMAGE_CONFIG: &str = "application/vnd.docker.container.image.v1+json";
+
 /// The artifact type cosign gives a signature it keeps as a referrer, and
 /// the one the manifest under its `sha256-<hex>.sig` tag is read as, so
 /// that a signature reads alike wherever it is kept.

@@ -26,9 +26,9 @@ another number of digits are `bad_key`.
 
 ## Its limits
 
-Times are whole seconds since the Unix epoch. A session is kept 7 200
-seconds unused and 86 400 seconds at all unless the case names `idle` or
-`absolute`. At `now`, a session signed in to at `created` and last
+`created`, `seen` and `now` are instants in RFC 3339, each read to its
+whole second. A session is kept 7 200 seconds unused and 86 400 seconds at
+all unless the case names `idle` or `absolute`. At `now`, a session signed in to at `created` and last
 written as used at `seen` is:
 
 1. `expired` where `now` is `created` and its absolute lifetime or later,

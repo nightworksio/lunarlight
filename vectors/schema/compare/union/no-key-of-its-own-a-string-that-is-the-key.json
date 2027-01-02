@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/no-key-of-its-own-a-string-that-is-the-key",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"enum\": [\"a\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"enum\": [\"a\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

@@ -11,6 +11,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -28,6 +31,7 @@
     "vectors": "vitest run --root .. shown/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^"
+    "@nightworksio/lunarlight-shared": "workspace:^",
+    "@nightworksio/lunarlight-unicode": "workspace:^"
   }
 }

@@ -1,6 +1,7 @@
 package redact_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -28,6 +29,11 @@ func refused(err error) (string, bool) {
 	if errors.Is(err, redact.ErrTooMany) || errors.Is(err, redact.ErrLeak) {
 		var said *lunarlight.Error
 		errors.As(err, &said)
+		return said.Kind(), true
+	}
+	// A setting of the values learned that the engine cannot take.
+	var said *lunarlight.Error
+	if errors.As(err, &said) && said.Kind() == lunarlight.Request {
 		return said.Kind(), true
 	}
 	return "", false
@@ -75,12 +81,21 @@ func keys(given map[string]any) (redact.Keys, error) {
 func shape(given map[string]any) (redact.Shape, error) {
 	name, _ := given["name"].(string)
 	if after, ok := given["after"].(string); ok {
-		return redact.SegmentAfter(name, after)
+		return redact.SegmentAfter(context.Background(), name, after)
 	}
 	pattern, _ := given["pattern"].(string)
-	proof, _ := given["proof"].(string)
 	checksum, _ := given["checksum"].(string)
-	return redact.NewShape(name, pattern, proof, redact.Checksum(checksum))
+	var proofs []string
+	switch proof := given["proof"].(type) {
+	case string:
+		proofs = []string{proof}
+	case []any:
+		var err error
+		if proofs, err = texts(proof); err != nil {
+			return redact.Shape{}, err
+		}
+	}
+	return redact.NewShape(context.Background(), name, pattern, proofs, redact.Checksum(checksum))
 }
 
 // known is a secret a vector writes, `{ "value", "name" }`.
@@ -138,7 +153,14 @@ func rules(given map[string]any) ([]redact.Option, error) {
 	}
 	listed, _ := held["known"].([]any)
 	for _, one := range listed {
-		made = append(made, redact.WithKnown(known(one)))
+		if replacement, ok := vectors.Object(one)["replacement"].(string); ok {
+			made = append(made, redact.WithKnownAs(replacement, known(one)))
+		} else {
+			made = append(made, redact.WithKnown(known(one)))
+		}
+	}
+	if shortest, ok := vectors.Int(held["shortest_known"]); ok {
+		made = append(made, redact.WithShortestKnown(uint32(shortest)))
 	}
 	if written, ok := held["references"]; ok {
 		references, err := keys(vectors.Object(written))
@@ -181,28 +203,28 @@ func gated(given map[string]any) (any, error) {
 	for _, one := range written {
 		secrets = append(secrets, secret.New(one))
 	}
-	gate, err := redact.NewGate(secrets)
+	gate, err := redact.NewGate(context.Background(), secrets)
 	if err != nil {
 		return nil, err
 	}
 	defer gate.Close()
 	if text, ok := given["finds"].(string); ok {
-		return gate.Finds([]byte(text))
+		return gate.Finds(context.Background(), []byte(text))
 	}
 	if text, ok := given["checked"].(string); ok {
-		checked, err := gate.Check(text)
+		checked, err := gate.Check(context.Background(), text)
 		return map[string]any{"text": checked.Text()}, err
 	}
 	options, err := rules(given)
 	if err != nil {
 		return nil, err
 	}
-	redactor, err := redact.New(options...)
+	redactor, err := redact.New(context.Background(), options...)
 	if err != nil {
 		return nil, err
 	}
 	text, _ := given["redacted"].(string)
-	checked, err := gate.Redacted(redactor, text)
+	checked, err := gate.Redacted(context.Background(), redactor, text)
 	return map[string]any{"text": checked.Text()}, err
 }
 
@@ -220,7 +242,7 @@ func compared(given map[string]any) (any, error) {
 			}
 		}
 	}
-	alike, err := redact.NewAlike(fresh)
+	alike, err := redact.NewAlike(context.Background(), fresh)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +252,7 @@ func compared(given map[string]any) (any, error) {
 	if err := errors.Join(errHeld, errTaken); err != nil {
 		return nil, err
 	}
-	difference, err := alike.DifferenceJSON(held, taken)
+	difference, err := alike.DifferenceJSON(context.Background(), held, taken)
 	if difference == nil {
 		return map[string]any{"difference": nil}, err
 	}
@@ -251,24 +273,30 @@ func learnedOf(given map[string]any, now *time.Time) (*redact.Learned, error) {
 	if err != nil {
 		return nil, err
 	}
-	learned, err := redact.NewLearned(uint32(shortest), options...)
-	if timed, ok := held["timed"]; ok && err == nil {
+	learned, err := redact.NewLearned(context.Background(), uint32(shortest), options...)
+	// A timed of system leaves the clock the values are made with.
+	timed, ok := held["timed"]
+	switch {
+	case err != nil:
+	case !ok:
+		learned, err = learned.ForGood(context.Background())
+	case timed != "system":
 		if *now, err = moment(timed); err == nil {
-			learned, err = learned.Timed(func() time.Time { return *now })
+			learned, err = learned.Timed(context.Background(), func() time.Time { return *now })
 		}
 	}
 	if many, ok := held["many"]; ok && err == nil {
 		count, _ := vectors.Int(many)
-		learned, err = learned.CrowdedPast(uint32(count))
+		learned, err = learned.CrowdedPast(context.Background(), uint32(count))
 	}
 	if margin, ok := held["margin"]; ok && err == nil {
-		learned, err = learned.Margin(seconds(margin))
+		learned, err = learned.Margin(context.Background(), seconds(margin))
 	}
 	if retained, ok := held["retained"]; ok && err == nil {
-		learned, err = learned.Retained(seconds(retained))
+		learned, err = learned.Retained(context.Background(), seconds(retained))
 	}
 	if held["spelled"] == true && err == nil {
-		learned, err = learned.Spelled()
+		learned, err = learned.Spelled(context.Background())
 	}
 	return learned, err
 }
@@ -281,13 +309,13 @@ func step(learned *redact.Learned, now *time.Time, what string, one any) (any, e
 		if err != nil {
 			return nil, err
 		}
-		return nil, learned.Keep(held)
+		return nil, learned.Keep(context.Background(), held)
 	case "keep_until":
 		expires, err := moment(vectors.Object(one)["expires"])
 		if err != nil {
 			return nil, err
 		}
-		return nil, learned.KeepUntil(known(one), expires)
+		return nil, learned.KeepUntil(context.Background(), known(one), expires)
 	case "sent":
 		pieces, _ := one.([]any)
 		var text secret.Text
@@ -304,28 +332,36 @@ func step(learned *redact.Learned, now *time.Time, what string, one any) (any, e
 				text = text.And(plain)
 			}
 		}
-		return nil, learned.Sent(text)
+		return nil, learned.Sent(context.Background(), text)
 	case "at":
+		if one == nil {
+			// Past the last instant the engine reads: what reads it is refused.
+			*now = time.Unix(1_000_000_000_000, 0)
+			if _, _, err := learned.Crowded(context.Background()); err == nil {
+				return nil, errors.New("a time past the last there is was told")
+			}
+			return nil, nil
+		}
 		at, err := moment(one)
 		*now = at
 		return nil, err
 	case "crowded":
-		count, crowded, err := learned.Crowded()
+		count, crowded, err := learned.Crowded(context.Background())
 		if !crowded {
 			return nil, err
 		}
 		return count, err
 	case "many":
-		return learned.Many()
+		return learned.Many(context.Background())
 	case "text":
-		redactor, err := learned.Redactor()
+		redactor, err := learned.Redactor(context.Background())
 		if err != nil {
 			return nil, err
 		}
 		defer redactor.Close()
 		given, _ := one.(string)
 		report := redact.Report{}
-		text, err := redactor.Text(given, report)
+		text, err := redactor.Text(context.Background(), given, report)
 		return map[string]any{"text": text, "report": report}, err
 	default:
 		return nil, fmt.Errorf("%s is no step", what)
@@ -359,17 +395,17 @@ func streamed(stream *redact.Stream, pieces [][]byte) (map[string]any, error) {
 	defer stream.Close()
 	var out []byte
 	for _, piece := range pieces {
-		pushed, err := stream.Push(piece)
+		pushed, err := stream.Push(context.Background(), piece)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, pushed...)
 	}
-	rest, err := stream.Finish()
+	rest, err := stream.Finish(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	report, err := stream.Report()
+	report, err := stream.Report(context.Background())
 	return map[string]any{"text": string(append(out, rest...)), "report": report}, err
 }
 
@@ -377,16 +413,16 @@ func streamed(stream *redact.Stream, pieces [][]byte) (map[string]any, error) {
 // and through a stream cut at every byte.
 func text(redactor *redact.Redactor, given string) (any, error) {
 	report := redact.Report{}
-	once, err := redactor.Text(given, report)
+	once, err := redactor.Text(context.Background(), given, report)
 	if err != nil {
 		return nil, err
 	}
 	answer := map[string]any{"text": once, "report": report}
 	again := redact.Report{}
-	if twice, err := redactor.Text(once, again); err != nil || twice != once || len(again) > 0 {
+	if twice, err := redactor.Text(context.Background(), once, again); err != nil || twice != once || len(again) > 0 {
 		return nil, fmt.Errorf("redacting twice is not redacting once: %q, %v, %v", twice, again, err)
 	}
-	if batch, err := redactor.Texts([]string{given}, nil); err != nil || len(batch) != 1 || batch[0] != once {
+	if batch, err := redactor.Texts(context.Background(), []string{given}, nil); err != nil || len(batch) != 1 || batch[0] != once {
 		return nil, fmt.Errorf("the batch answers otherwise: %q, %v", batch, err)
 	}
 	normal, err := vectors.Normal(answer)
@@ -394,8 +430,19 @@ func text(redactor *redact.Redactor, given string) (any, error) {
 		return nil, err
 	}
 	raw := []byte(given)
-	for at := 0; at <= len(raw); at++ {
-		stream, err := redactor.Stream()
+	// A stream removes a line past its bound, and a text has none. So one that is
+	// longer is read by a stream that holds all of it, cut at a few places. The
+	// engine's own runner cuts every other text at each byte, so here a long one is
+	// cut at some of them: what is asked is that the pieces reach the engine.
+	step := 1
+	switch {
+	case len(raw) > redact.LongestLine:
+		step = len(raw)/4 + 1
+	case len(raw) > 1024:
+		step = len(raw)/256 + 1
+	}
+	for at := 0; at <= len(raw); at += step {
+		stream, err := redactor.StreamWithLongestLine(context.Background(), uint32(max(len(raw), redact.LongestLine)))
 		if err != nil {
 			return nil, err
 		}
@@ -414,12 +461,12 @@ func text(redactor *redact.Redactor, given string) (any, error) {
 // the same twice.
 func value(redactor *redact.Redactor, given []byte) (map[string]any, error) {
 	report := redact.Report{}
-	once, err := redactor.ValueJSON(given, report)
+	once, err := redactor.ValueJSON(context.Background(), given, report)
 	if err != nil {
 		return nil, err
 	}
 	again := redact.Report{}
-	twice, err := redactor.ValueJSON(once, again)
+	twice, err := redactor.ValueJSON(context.Background(), once, again)
 	if err != nil {
 		return nil, err
 	}
@@ -441,11 +488,14 @@ func redacted(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	redactor, err := redact.New(options...)
+	redactor, err := redact.New(context.Background(), options...)
 	if err != nil {
 		return nil, err
 	}
 	defer redactor.Close()
+	if given["left_out"] == true {
+		return redactor.LeftOut(context.Background())
+	}
 	if held, ok := given["value"]; ok {
 		written, err := vectors.Marshal(held)
 		if err != nil {
@@ -466,7 +516,7 @@ func redacted(given map[string]any) (any, error) {
 		return redactedTaken(redactor, held)
 	}
 	if held, ok := given["scan"].(string); ok {
-		return redactor.Scan(held)
+		return redactor.Scan(context.Background(), held)
 	}
 	if _, ok := given["pieces"]; ok {
 		return redactedPieces(redactor, given)
@@ -513,11 +563,11 @@ func redactedRepeated(redactor *redact.Redactor, held map[string]any) (any, erro
 // redactedTaken is held redacted, and the values the redactor takes out of
 // it.
 func redactedTaken(redactor *redact.Redactor, held string) (any, error) {
-	once, err := redactor.Text(held, nil)
+	once, err := redactor.Text(context.Background(), held, nil)
 	if err != nil {
 		return nil, err
 	}
-	taken, err := redactor.Taken(held)
+	taken, err := redactor.Taken(context.Background(), held)
 	values := make([]string, 0, len(taken))
 	for _, one := range taken {
 		values = append(values, one.Expose())
@@ -534,9 +584,9 @@ func redactedPieces(redactor *redact.Redactor, given map[string]any) (any, error
 	}
 	var stream *redact.Stream
 	if longest, ok := vectors.Int(given["longest_line"]); ok {
-		stream, err = redactor.StreamWithLongestLine(uint32(longest))
+		stream, err = redactor.StreamWithLongestLine(context.Background(), uint32(longest))
 	} else {
-		stream, err = redactor.Stream()
+		stream, err = redactor.Stream(context.Background())
 	}
 	if err != nil {
 		return nil, err
@@ -556,7 +606,7 @@ func keptLines(redactor *redact.Redactor, listed any) (any, error) {
 	}
 	kept := []string{}
 	for _, line := range lines {
-		once, err := redactor.Text(line, nil)
+		once, err := redactor.Text(context.Background(), line, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -570,8 +620,8 @@ func keptLines(redactor *redact.Redactor, listed any) (any, error) {
 // spelled is every spelling of the text given, in either case and not.
 func spelled(given string) (any, error) {
 	held := secret.New(given)
-	plain, errPlain := redact.Spellings(held)
-	either, errEither := redact.SpellingsInEitherCase(held)
+	plain, errPlain := redact.Spellings(context.Background(), held)
+	either, errEither := redact.SpellingsInEitherCase(context.Background(), held)
 	exposed := func(secrets []secret.Secret) []string {
 		values := make([]string, 0, len(secrets))
 		for _, one := range secrets {
@@ -588,7 +638,7 @@ func answer(given map[string]any) (any, error) {
 		return spelled(held)
 	}
 	if name, ok := given["reference"].(string); ok {
-		is, err := redact.IsReference(name)
+		is, err := redact.IsReference(context.Background(), name)
 		return map[string]any{"is": is}, err
 	}
 	if name, ok := given["holds"].(string); ok {
@@ -596,7 +646,7 @@ func answer(given map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		is, err := held.Holds(name)
+		is, err := held.Holds(context.Background(), name)
 		return map[string]any{"is": is}, err
 	}
 	if _, ok := given["gate"]; ok {
@@ -630,8 +680,8 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 
 func TestTheConstantsAreTheCrates(t *testing.T) {
 	tables := vectors.Tables(t, "redact")
-	if longest, ok := vectors.Int(tables["LONGEST"]); !ok || longest != redact.LongestLine {
-		t.Fatalf("LongestLine is %d, and the crate's LONGEST %v", redact.LongestLine, tables["LONGEST"])
+	if longest, ok := vectors.Int(tables["LONGEST_LINE"]); !ok || longest != redact.LongestLine {
+		t.Fatalf("LongestLine is %d, and the crate's LONGEST_LINE %v", redact.LongestLine, tables["LONGEST_LINE"])
 	}
 	for name, ours := range map[string]int64{
 		"MOST_BYTES":      redact.ReferenceMostBytes,
@@ -644,7 +694,7 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 	if redact.Marker != secret.Redacted {
 		t.Fatal("the marker is not the secret's redaction")
 	}
-	shapes, err := redact.Standard()
+	shapes, err := redact.Standard(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -664,7 +714,7 @@ func TestTheConstantsAreTheCrates(t *testing.T) {
 // MostValues-1 items is read, with the list itself MostValues values, and
 // one more item is refused, naming the bound.
 func TestMostValuesIsTheEnginesBound(t *testing.T) {
-	redactor, err := redact.New()
+	redactor, err := redact.New(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -672,10 +722,10 @@ func TestMostValuesIsTheEnginesBound(t *testing.T) {
 	list := func(items int) []byte {
 		return []byte("[" + strings.TrimSuffix(strings.Repeat("0,", items), ",") + "]")
 	}
-	if _, err := redactor.ValueJSON(list(redact.MostValues-1), nil); err != nil {
+	if _, err := redactor.ValueJSON(t.Context(), list(redact.MostValues-1), nil); err != nil {
 		t.Fatalf("a value of MostValues values is refused: %v", err)
 	}
-	_, err = redactor.ValueJSON(list(redact.MostValues), nil)
+	_, err = redactor.ValueJSON(t.Context(), list(redact.MostValues), nil)
 	if !errors.Is(err, redact.ErrTooMany) || !strings.Contains(err.Error(), strconv.Itoa(redact.MostValues)) {
 		t.Fatalf("a value of one more is answered %v", err)
 	}

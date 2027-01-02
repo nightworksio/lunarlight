@@ -8,7 +8,7 @@ use lunarlight_crypto::jws::{self, signing_input};
 use lunarlight_crypto::{Algorithm, PrivateKey, PublicKey, SharedKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 
 use crate::{Claims, Error, Expect, Keys, Kind, Mint, Minted, Signing};
 
@@ -113,8 +113,8 @@ pub(crate) fn crypto() -> RustCrypto<FakeRandom> {
 }
 
 /// A clock at `second`.
-pub(crate) fn clock(second: i64) -> FakeClock {
-    FakeClock::at(Timestamp::from_second(second).unwrap())
+pub(crate) fn clock(second: i64) -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(second).unwrap())
 }
 
 /// What `signing` mints for `mint` at [`NOW`], with [`NONCE`].

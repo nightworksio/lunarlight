@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "pages/github-check-runs-of-no-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "check_runs": "c1"
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100"
+      ]
+    }
+  }
+}

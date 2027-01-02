@@ -32,7 +32,10 @@
           "typed": "lu",
           "place": "1566184281406177531",
           "user": "80351110224678912",
-          "reply": "discord"
+          "reply": "discord",
+          "workspace": "1566100000000000077",
+          "parent": null,
+          "roles": []
         }
       ],
       "acknowledgement": null

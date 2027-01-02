@@ -1,16 +1,19 @@
 """The night's share of whole.yml: python3 .github/scripts/whole.py <day>
 
-Every mutant of the workspace, of the extension and of the TypeScript
-packages is more jobs than the organisation's runners can hold at once and still take the pushes of the
-day, so each night of the week takes a seventh of them: the mutant shards
+Every mutant of the workspace, of the extensions and of the TypeScript,
+Python, Go and JVM packages is more jobs than the organisation's runners
+can hold at once and still take the pushes of the day, so each night of the week takes a seventh of them: the mutant shards
 whose index modulo 7 is the day of the week, Sunday 0 as cron counts.
 Seven nights cover every one exactly once.
 
 It writes `shards`, `total`, `wasm`, `wasm-total`, `extension`,
-`extension-total`, `ts` and `ts-total` to $GITHUB_OUTPUT, or prints them
-where there is none: the shard indices of `--shard <index>/<total>` of the
-workspace, of the glue .cargo/mutants-wasm.toml lists and of the extension,
-and those ts-mutants.sh takes as SHARD of SHARDS."""
+`extension-total`, `native`, `native-total`, `ts`, `ts-total`, `python`,
+`python-total`, `go`, `go-total`, `jvm` and `jvm-total` to
+$GITHUB_OUTPUT, or prints them where there is none: the shard indices of
+`--shard <index>/<total>` of the workspace, of the glue
+.cargo/mutants-wasm.toml lists and of the PHP and Python extensions, and
+those ts-mutants.sh and the mutants steps of python.sh, go.sh and jvm.sh
+take as SHARD of SHARDS."""
 import json
 import os
 import pathlib
@@ -40,7 +43,21 @@ EXTENSION_SHARDS = 28
 WASM_SHARDS = 7
 # As many as ci.yml's `mutants-shards`, whose costliest one test_ts_shards.py
 # holds to what a shard tests in its time.
-TS_SHARDS = 56
+TS_SHARDS = 70
+# Some four hundred mutants of lunarlight-native, each the library built
+# again and every package's tests run with it, about half a minute: some
+# three and a half hours, so a shard a night ends in about half of one.
+NATIVE_SHARDS = 7
+# Every file of the Python packages, nearly nine thousand lines, each mutant
+# made in place and its package's tests run with it, some seconds each:
+# a day and more in all, so four shards a night, each within three hours.
+PYTHON_SHARDS = 28
+# The Go module, some sixteen thousand lines in about ninety files,
+# each mutant built and tested with its package and those that import it.
+GO_SHARDS = 14
+# The JVM packages, some two hundred files, PIT finding first which tests
+# run each line, the vectors' among them, and then testing each mutant.
+JVM_SHARDS = 14
 
 
 def tonight(day: int, jobs: list) -> list:
@@ -55,7 +72,11 @@ def plan(day: int) -> dict[str, object]:
     return {"shards": tonight(day, list(range(SHARDS))), "total": SHARDS,
             "wasm": tonight(day, list(range(WASM_SHARDS))), "wasm-total": WASM_SHARDS,
             "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS,
-            "ts": tonight(day, list(range(TS_SHARDS))), "ts-total": TS_SHARDS}
+            "native": tonight(day, list(range(NATIVE_SHARDS))), "native-total": NATIVE_SHARDS,
+            "ts": tonight(day, list(range(TS_SHARDS))), "ts-total": TS_SHARDS,
+            "python": tonight(day, list(range(PYTHON_SHARDS))), "python-total": PYTHON_SHARDS,
+            "go": tonight(day, list(range(GO_SHARDS))), "go-total": GO_SHARDS,
+            "jvm": tonight(day, list(range(JVM_SHARDS))), "jvm-total": JVM_SHARDS}
 
 
 def main(argv: list[str]) -> int:

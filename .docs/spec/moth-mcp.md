@@ -6,9 +6,9 @@ is made of; this part says how an assistant calls its functions, by the
 
 `mcp` reads each message and writes each answer, as
 [its specification](l2.md) says. `moth-mcp` joins it to an application. What
-a tool is listed as, takes and gives is `mcp`'s own `typed` module, whose
-names the crate hands on, and the `typed` component's `Typed` gives a tool
-its schema.
+a tool is listed as, takes and gives is `mcp`'s own `typed` module, which
+an application names from `mcp`, and the `typed` component's `Typed` gives
+a tool its schema.
 
 ## A tool
 
@@ -30,7 +30,7 @@ or a name listed twice is refused as the application is built.
 
 ## The route
 
-`Mounted::mcp` mounts a server for `POST` at a path, `/mcp` by custom.
+`AppMcp::mcp` mounts a server for `POST` at a path, `/mcp` by custom.
 
 - **Where a post was sent.** `Mcp::new` takes `http`'s `Listening`, so no
   server is without it: a `Host` that names elsewhere is refused `421`, and
@@ -63,7 +63,7 @@ and no session to end.
 
 ## Progress
 
-`Mounted::mcp_streamed` mounts a server that may answer with a stream. Where
+`AppMcp::mcp_streamed` mounts a server that may answer with a stream. Where
 a client gives a progress token, its call is answered with events: what the
 tool tells through its `Progress`, and then the reply. Every other post is
 answered with JSON.

@@ -118,6 +118,65 @@ fn each_rule_names_its_kind_and_the_byte_it_is_broken_at() {
     }
 }
 
+/// `raw` read with its query as it was written.
+fn as_written(raw: &str) -> Result<Target, TargetError> {
+    Target::read_as(raw, MOST_BYTES, QueryReading::AsWritten)
+}
+
+#[test]
+fn a_query_read_as_written_holds_every_seen_byte_of_ascii_but_a_fragment() {
+    for byte in 0..=u8::MAX {
+        let raw = format!("/a?b={}", char::from(byte));
+        let passes = (0x21..=0x7e).contains(&byte) && byte != b'#';
+        match as_written(&raw) {
+            Ok(target) => {
+                assert!(passes, "{byte:#04x}");
+                assert_eq!(target.as_str(), raw);
+            }
+            Err(refused) => {
+                assert!(!passes, "{byte:#04x}");
+                let kind = if byte == b'#' {
+                    TargetKind::NotOrigin
+                } else {
+                    TargetKind::Character
+                };
+                assert_eq!((refused.reason(), refused.at()), (kind, 5), "{byte:#04x}");
+            }
+        }
+    }
+    let target = as_written("/a?x=a|b&ids[]=1&p=100%&q=%zz?").unwrap();
+    assert_eq!(
+        target.pairs(),
+        [
+            ("x", Some("a|b")),
+            ("ids[]", Some("1")),
+            ("p", Some("100%")),
+            ("q", Some("%zz?")),
+        ]
+    );
+}
+
+#[test]
+fn a_query_read_as_written_keeps_its_names_plain_and_its_path_held() {
+    for (raw, kind, at) in [
+        ("/a?x=1&api%5Fkey=1", TargetKind::EncodedName, 7),
+        ("/a?100%", TargetKind::EncodedName, 3),
+        ("/a?b=c\r\nHost: x", TargetKind::Character, 6),
+        ("/a?b=c HTTP/1.1", TargetKind::Character, 6),
+        ("/a|b?c=d", TargetKind::Character, 2),
+        ("/a[]?c=d", TargetKind::Character, 2),
+        ("/a%?c=d", TargetKind::Escape, 2),
+        ("/a/../b?c=|", TargetKind::Segment, 3),
+        ("/a%2e?c=|", TargetKind::NeedlessEscape, 2),
+    ] {
+        let refused = as_written(raw).unwrap_err();
+        assert_eq!((refused.reason(), refused.at()), (kind, at), "{raw}");
+    }
+    assert_eq!(QueryReading::default(), QueryReading::Strict);
+    assert_eq!(QueryReading::Strict.name(), "strict");
+    assert_eq!(QueryReading::AsWritten.name(), "as_written");
+}
+
 #[test]
 fn a_target_past_its_bound_is_refused_there() {
     let most = format!("/{}", "a".repeat(MOST_BYTES - 1));

@@ -1,0 +1,17 @@
+{
+  "name": "nightworksio/lunarlight-check-presets",
+  "description": "The configurations of the tools lunarlight-check runs, for a project that builds on Lunarlight to extend: gitleaks' rules, the nextest profiles the tiers ask for, and a Renovate preset",
+  "version": "0.0.0",
+  "type": "library",
+  "keywords": [
+    "lunarlight-check",
+    "gitleaks",
+    "nextest",
+    "renovate",
+    "ci"
+  ],
+  "license": [
+    "MIT",
+    "Apache-2.0"
+  ]
+}

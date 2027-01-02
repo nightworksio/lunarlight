@@ -6,13 +6,20 @@ use std::future::ready;
 use lunarlight_crypto::{Jwk, PrivateKey, PublicKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_json::Limits;
-use lunarlight_testkit::FakeRandom;
 use lunarlight_testkit::vectors::unhex;
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 use crate::proof::tests::{METHOD_ID, SIGNATURE_HEX, SIGNED, UNSIGNED, options};
-use crate::proof::{shown, unproved};
+use crate::proof::{Demands, Shown, shown, unproved};
 use crate::testing::now;
+
+/// The proof as it meets demands of nothing but its purpose, when the W3C
+/// made it.
+fn met(shown: &Shown) -> Met<'_> {
+    let made = StoppedClock::at("2023-02-24T23:36:38Z".parse().unwrap());
+    shown.meets(&Demands::new(shown.purpose()), &made).unwrap()
+}
 
 /// The key pair of the W3C's test vectors, which they write as Multikeys.
 fn pair() -> Jwk {
@@ -42,8 +49,8 @@ fn the_w3c_s_key_signs_the_w3c_s_document_as_the_w3c_does() {
     assert_eq!(proved, ready.proved(&unhex(SIGNATURE_HEX).unwrap()));
     let shown = shown(&proved, Limits::default()).unwrap();
     assert_eq!(
-        now(shown.verify(&RustCrypto::new(FakeRandom::seeded(7)), pair.verifying())),
-        Ok(true)
+        now(met(&shown).verify(&RustCrypto::new(FakeRandom::seeded(7)), pair.verifying())),
+        Ok(())
     );
 }
 
@@ -51,17 +58,26 @@ fn the_w3c_s_key_signs_the_w3c_s_document_as_the_w3c_does() {
 fn the_w3c_s_proof_holds_by_its_key_and_by_no_other() {
     let read = shown(SIGNED, Limits::default()).unwrap();
     let pure = RustCrypto::new(FakeRandom::seeded(7));
-    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(true));
-    assert_eq!(now(read.verify(&pure, other().verifying())), Ok(false));
+    assert_eq!(now(met(&read).verify(&pure, pair().verifying())), Ok(()));
+    assert_eq!(
+        now(met(&read).verify(&pure, other().verifying())),
+        Err(SignatureError::Forged)
+    );
     // A document changed after it was proved is not the one the key
     // signed.
     let changed = SIGNED.replace("Alumni Credential", "Alumna Credential");
     let read = shown(&changed, Limits::default()).unwrap();
-    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(false));
+    assert_eq!(
+        now(met(&read).verify(&pure, pair().verifying())),
+        Err(SignatureError::Forged)
+    );
     // And neither is a proof whose options changed.
     let changed = SIGNED.replace("assertionMethod", "authentication");
     let read = shown(&changed, Limits::default()).unwrap();
-    assert_eq!(now(read.verify(&pure, pair().verifying())), Ok(false));
+    assert_eq!(
+        now(met(&read).verify(&pure, pair().verifying())),
+        Err(SignatureError::Forged)
+    );
 }
 
 /// A signer that answers what it is told to, whatever it is asked.
@@ -129,10 +145,41 @@ fn a_key_of_another_kind_is_refused_by_the_verifier() {
     let shared = lunarlight_crypto::SharedKey::new(lunarlight_secret::Secret::new(vec![1; 32]));
     let shared = shared.unwrap();
     assert!(matches!(
-        now(read.verify(
+        now(met(&read).verify(
             &RustCrypto::new(FakeRandom::seeded(7)),
             VerifyingKey::Shared(&shared)
         )),
-        Err(CryptoError::WrongKey { .. })
+        Err(SignatureError::Crypto(CryptoError::WrongKey { .. }))
     ));
+}
+
+#[test]
+fn a_proof_that_meets_its_demands_is_verified_after_the_document_is_gone() {
+    let owned = {
+        let read = shown(SIGNED, Limits::default()).unwrap();
+        let met = met(&read);
+        assert_eq!(met.shown(), &read);
+        met.into_owned()
+    };
+    assert_eq!(owned.shown().purpose(), "assertionMethod");
+    assert_eq!(
+        now(owned.verify(&RustCrypto::new(FakeRandom::seeded(7)), pair().verifying())),
+        Ok(())
+    );
+}
+
+#[test]
+fn every_proof_error_has_a_kind_a_sentence_and_its_cause() {
+    use std::error::Error as _;
+    let refused = CryptoError::Refused { name: None };
+    let crypto = SignatureError::from(refused.clone());
+    let forged = SignatureError::Forged;
+    assert_eq!([crypto.kind(), forged.kind()], ["crypto", "forged"]);
+    assert_eq!(crypto.to_string(), refused.to_string());
+    assert_eq!(
+        forged.to_string(),
+        "the proof is not the key's signature of the document"
+    );
+    assert!(crypto.source().is_some());
+    assert!(forged.source().is_none());
 }

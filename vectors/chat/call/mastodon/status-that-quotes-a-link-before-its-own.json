@@ -1,0 +1,29 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-that-quotes-a-link-before-its-own",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "text": "“See https://a.example/#lunarlight-a.”\nhttps://own.example/2#lunarlight-k",
+    "vouched": true
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://mastodon.example/api/v1/statuses",
+      "headers": [
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "“See https://a.example/#lunarlight~a.”\nhttps://own.example/2#lunarlight-k",
+        "visibility": "public"
+      },
+      "repeatable": false
+    }
+  }
+}

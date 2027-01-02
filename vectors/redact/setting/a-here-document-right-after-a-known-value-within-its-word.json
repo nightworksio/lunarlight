@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-right-after-a-known-value-within-its-word",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "token=<<two\nab<<< EOT\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<[REDACTED][REDACTED] EOT\n",
+      "report": {
+        "key:token": 1,
+        "known:K": 1
+      }
+    }
+  }
+}

@@ -68,7 +68,32 @@ message = "er staat nog iets na het item"
 state = "reviewed"
 source = "4ae9b35ed7131d51"
 
-[at]
-message = "{$what}, op byte {$at :integer useGrouping=never}"
+[part.bytes]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, namelijk {$most :integer useGrouping=never} byte}}
+* {{{$what}, namelijk {$most :integer useGrouping=never} bytes}}
+"""
 state = "reviewed"
-source = "ca046a349a963f43"
+source = "15d8fbfb4626907e"
+
+[part.levels]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, namelijk {$most :integer useGrouping=never} niveau}}
+* {{{$what}, namelijk {$most :integer useGrouping=never} niveaus}}
+"""
+state = "reviewed"
+source = "a2a956e1ab340984"
+
+[part.items]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$what}, namelijk {$most :integer useGrouping=never} item}}
+* {{{$what}, namelijk {$most :integer useGrouping=never} items}}
+"""
+state = "reviewed"
+source = "6c83e5d572d3f67e"

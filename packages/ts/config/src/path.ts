@@ -1,18 +1,20 @@
 // A value at a dotted path, in whichever of the formats a file is in, as the Rust crate's `path`
 // reaches one.
 
-import { stepIndex, textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { bare, Toml, TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
-import { type Node, put, read, Sequence, YamlError, Mapping } from '@nightworksio/lunarlight-yaml';
+import { read, Yaml, YamlError } from '@nightworksio/lunarlight-yaml';
 
 import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
 import { gotJson, setJson } from './json.ts';
 import { Limits } from './limits.ts';
+import { within } from './lines.ts';
 import { Php } from './php.ts';
 import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
+import type { DotenvValue } from './value.ts';
 import { gotXml, setXml } from './xml.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
@@ -94,7 +96,7 @@ function got(
     checked(format, path);
     switch (format) {
         case 'dotenv':
-            return Dotenv.read(text, limits).get(only(path))?.text;
+            return dotenvText(Dotenv.read(text, limits).get(only(path)));
         case 'ini':
             return gotIni(text, path, limits);
         case 'toml':
@@ -151,21 +153,18 @@ function gotToml(text: string, path: readonly string[], limits: Limits): string 
     }
 }
 
+/** A `.env` value's text, but for a key alone, which holds none: Compose takes it from its environment. */
+function dotenvText(value: DotenvValue | undefined): string | undefined {
+    return value?.inherits === true ? undefined : value?.text;
+}
+
 /**
  * The YAML scalar at `path` as text: a string as it is, an integer or a boolean written; an empty
  * file holds none.
  */
 function gotYaml(text: string, path: readonly string[], limits: Limits): string | undefined {
-    let root: Node;
-    try {
-        root = read(text, limits.yamlOptions()).root();
-    } catch (error) {
-        if (error instanceof YamlError && error.kind === 'empty') {
-            return undefined;
-        }
-        throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
-    }
-    const value = at(root, path)?.value();
+    within(text, limits, 'all');
+    const value = yaml(text, limits).get(path)?.value();
     if (typeof value === 'string') {
         return value;
     }
@@ -210,6 +209,7 @@ const ABOUT_A_PATH: ReadonlySet<string> = new Set([
     'not_scalar',
     'shared',
     'flow',
+    'long_key',
 ]);
 
 /**
@@ -268,25 +268,38 @@ function written(
     if (format === 'xml') {
         return setXml(text, path, value, limits);
     }
+    within(text, limits, 'all');
+    let written: string;
     try {
-        return put(text, path, kept(text, path, value, limits), limits.yamlOptions());
+        const file = Yaml.read(text, limits.yamlOptions());
+        file.put(path, kept(file, path, value));
+        written = file.text;
+    } catch (error) {
+        throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
+    }
+    within(written, limits, 'all');
+    return written;
+}
+
+/**
+ * The YAML file `text`, read within `limits`.
+ *
+ * @throws {ConfigError} whatever the reader refuses the text for, but its holding no document
+ */
+function yaml(text: string, limits: Limits): Yaml {
+    try {
+        return Yaml.read(text, limits.yamlOptions());
     } catch (error) {
         throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
     }
 }
 
 /**
- * `value` as the scalar it is written as at `path` of the YAML `text`: an integer or a boolean where
+ * `value` as the scalar it is written as at `path` of the YAML `file`: an integer or a boolean where
  * the value there is one and `value`, read plainly, is one too, and text otherwise.
  */
-function kept(
-    text: string,
-    path: readonly string[],
-    value: string,
-    limits: Limits,
-): bigint | boolean | string {
-    // YAML that does not read is refused as the edit refuses it.
-    const old: unknown = at(read(text, limits.yamlOptions()).root(), path)?.value();
+function kept(file: Yaml, path: readonly string[], value: string): bigint | boolean | string {
+    const old: unknown = file.get(path)?.value();
     const fresh = plainly(value);
     return typeof old === typeof fresh ? fresh : value;
 }
@@ -299,23 +312,6 @@ function plainly(value: string): bigint | boolean | string {
     } catch {
         return value;
     }
-}
-
-/** The value at `path` from `node`: a key of a mapping, or an index of a sequence without a leading zero. */
-function at(node: Node, path: readonly string[]): Node | undefined {
-    let reached: Node | undefined = node;
-    for (const step of path) {
-        const value: unknown = reached?.value();
-        const index = stepIndex(step);
-        if (value instanceof Mapping) {
-            reached = value.get(step);
-        } else if (value instanceof Sequence && index !== undefined) {
-            reached = value.get(index);
-        } else {
-            return undefined;
-        }
-    }
-    return reached;
 }
 
 /** The formats that read the empty key as any other. */

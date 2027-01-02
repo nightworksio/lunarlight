@@ -14,8 +14,16 @@ mod held {
     const BRIDGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../bridge/src");
     const WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit");
 
+    /// Why an answer's parts have no function of their own.
+    const ANSWER: &str = "an answer is a record, whose fields are what it holds";
+
     /// The bridge's functions the world has no function of the same name for.
     const APART: &[(&str, &str, &str)] = &[
+        (
+            "cloudevents",
+            "judged",
+            "it is `each`, whose answer is a list and no JSON",
+        ),
         (
             "locale",
             "is_iso_639_1",
@@ -25,6 +33,18 @@ mod held {
             "messageformat",
             "is_function_error",
             "a function's errors are an enum",
+        ),
+        (
+            "openid",
+            "refused",
+            "a failure is a value, which a host builds itself",
+        ),
+        ("openid", "said", "it is `issuer` and `subject`"),
+        ("openid", "timing", "a timing is an enum"),
+        (
+            "openid",
+            "verified",
+            "it is webhook's `id-token-verified`: webhook uses openid, and not the other way",
         ),
         (
             "redact",
@@ -39,8 +59,12 @@ mod held {
         ("secret", "bound_to_listed", "it is `bound-to` over JSON"),
         ("secret", "bound_written", "it is `bound` over JSON"),
         ("secret", "held", "a list of handles is WIT's own"),
+        ("secret", "into_parts", ANSWER),
+        ("secret", "json", ANSWER),
         ("secret", "lent", "a list of handles is WIT's own"),
         ("secret", "listed", "it is `hosts` over JSON"),
+        ("secret", "owned", "it is the constructor"),
+        ("secret", "secrets", ANSWER),
         (
             "secret",
             "with_expires_if",
@@ -71,11 +95,6 @@ mod held {
             "webhook",
             "refused_to_sign",
             "a failure is a value, which a host builds itself",
-        ),
-        (
-            "webhook",
-            "said",
-            "it is `issuer`, `subject` and `verified`",
         ),
         ("webhook", "timing", "a timing is an enum"),
     ];
@@ -138,6 +157,53 @@ mod held {
             .collect()
     }
 
+    /// What `file` declares as the type `name`, up to the end of its body.
+    fn declaration<'a>(file: &'a str, name: &str) -> Option<&'a str> {
+        let kinds = ["record", "variant", "enum", "flags", "resource", "type"];
+        let start = kinds.iter().find_map(|kind| {
+            [format!("{kind} {name} "), format!("{kind} %{name} ")]
+                .iter()
+                .find_map(|opening| file.find(&format!("  {opening}")))
+        })?;
+        let rest = &file[start..];
+        Some(rest.split_once('}').map_or(rest, |(body, _)| body))
+    }
+
+    /// Whether `body` names `member`, a field or a case.
+    fn declares(body: &str, member: &str) -> bool {
+        body.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '%'))
+            .any(|word| word.trim_start_matches('%') == member)
+    }
+
+    /// A row of `src/bound.rs` that names a type or a member the world does
+    /// not have would never be read: a type the bridge writes another way
+    /// would read as the world's own shape, and answer `unanswered`.
+    #[test]
+    fn every_row_of_the_bindings_names_what_the_world_has() {
+        let world = texts(WORLD);
+        let rows = include_str!("../src/bound.rs");
+        let mut named = 0;
+        for row in rows.split("\"nightworksio:lunarlight/").skip(1) {
+            let (path, _) = row.split_once('"').unwrap();
+            let (interface, item) = path.split_once('@').unwrap();
+            let (_, item) = item.split_once('/').unwrap();
+            let (name, member) = item
+                .split_once('.')
+                .map_or((item, None), |(name, member)| (name, Some(member)));
+            let file = world.get(&format!("{interface}.wit")).unwrap();
+            let body =
+                declaration(file, name).unwrap_or_else(|| panic!("{interface} declares no {name}"));
+            if let Some(member) = member {
+                assert!(
+                    declares(body, member),
+                    "{interface}'s {name} has no {member}"
+                );
+            }
+            named += 1;
+        }
+        assert!(named > 100, "the rows are read");
+    }
+
     #[test]
     fn the_world_exports_an_interface_for_each_module_of_the_bridge() {
         let world = texts(WORLD);
@@ -149,9 +215,11 @@ mod held {
             .collect();
         let mut expected: BTreeSet<String> = bridge().into_keys().collect();
         // Which engines a component holds is the bridge's `versions`, and
-        // what an engine's error said is a type of every failure.
+        // what an engine's error said is a type of every failure, as an
+        // instant is one of what tells a time.
         expected.insert("carried".to_owned());
         expected.insert("said".to_owned());
+        expected.insert("time".to_owned());
         let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
         assert_eq!(exported, expected);
     }

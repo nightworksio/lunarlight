@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "itemised/the-text-s-own-list",
+  "input": {
+    "text": " [{\"a\":1},2,[3]] ",
+    "way": []
+  },
+  "expect": {
+    "ok": {
+      "outer": " [[0],2,[1]] ",
+      "items": [
+        "{\"a\":1}",
+        {
+          "error": "not_an_object",
+          "at": 0
+        }
+      ]
+    }
+  }
+}

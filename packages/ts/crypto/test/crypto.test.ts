@@ -1,7 +1,13 @@
 import { inspect } from 'node:util';
 
-import { type Bytes } from '@nightworksio/lunarlight-bytes';
-import { hex } from '@nightworksio/lunarlight-encoding';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
+import {
+    base64url,
+    fromBase64Into,
+    fromBase64url,
+    fromBase64urlInto,
+    hex,
+} from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -35,14 +41,11 @@ import {
     MOST_TEXT_BYTES,
     PrivateKey,
     PublicKey,
+    SealingKey,
     SharedKey,
-    base64url,
     curveLength,
     curveOf,
     fits,
-    fromBase64Into,
-    fromBase64url,
-    fromBase64urlInto,
     fromHttp,
     fromJws,
     hashOf,
@@ -85,11 +88,16 @@ describe('algorithms', () => {
             'MlDsa65',
             'MlDsa87',
         ]);
-        expect(ALGORITHMS.map(nameOf).slice(-6)).toEqual(
-            ['ES256', 'ES384 on P-256', 'ES256 on P-384', 'ES384', 'EdDSA', 'ML-DSA-44']
-                .concat(['ML-DSA-65', 'ML-DSA-87'])
-                .slice(-6),
-        );
+        expect(ALGORITHMS.map(nameOf).slice(-8)).toEqual([
+            'ES256',
+            'ES384 on P-256',
+            'ES256 on P-384',
+            'ES384',
+            'EdDSA',
+            'ML-DSA-44',
+            'ML-DSA-65',
+            'ML-DSA-87',
+        ]);
         expect(nameOf('RsaPkcs1Sha1')).toBe('RS1');
         for (const name of ['RS1', 'ML-DSA-44', 'ES384 on P-256']) {
             expect(fromJws(name)).toBeUndefined();
@@ -298,6 +306,23 @@ describe('secrets', () => {
         expect(() => SharedKey.fromText(Secret.named('EMPTY', ''))).toThrow(
             expect.objectContaining({ secretName: 'EMPTY' }),
         );
+    });
+
+    test('a sealing key is never shown and is 32 bytes', () => {
+        const key = SealingKey.of(SecretBytes.named('INVITE_KEY', utf8('k'.repeat(32))));
+        for (const shown of [String(key), JSON.stringify(key), inspect(key)]) {
+            expect(shown).toContain('[REDACTED:INVITE_KEY]');
+            expect(shown).not.toContain('kk');
+        }
+        expect(key.name()).toBe('INVITE_KEY');
+        expect(key.shared().name()).toBe('INVITE_KEY');
+        expect(key.shared().exposeBytes()).toEqual(utf8('k'.repeat(32)));
+        for (const length of [0, 31, 33, 64]) {
+            const secret = SecretBytes.named('SHORT', new Uint8Array(length));
+            expect(() => SealingKey.of(secret)).toThrow(
+                expect.objectContaining({ kind: 'invalid', secretName: 'SHORT' }),
+            );
+        }
     });
 
     test('a JWK with a private key shows its kind and never its key', () => {

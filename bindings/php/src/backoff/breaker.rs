@@ -9,7 +9,7 @@ use ext_php_rs::types::Zval;
 use jiff::Timestamp;
 
 use super::kept::{self, Members};
-use super::{MOST, MOST_COUNT, Target, Trip, UNREADABLE, drawn, millis};
+use super::{MOST_COUNT, MOST_MILLISECONDS, Target, Trip, UNREADABLE, drawn, millis};
 use crate::entries::{json_serializable, unexpected_value_exception};
 use crate::thrown::{Made, made_by_factories, thrown_by_factories};
 use crate::{failure, time};
@@ -34,34 +34,22 @@ pub enum AdmissionKind {
     Trying,
 }
 
+crate::mirrored::mirrored!(AdmissionKind, lunarlight_backoff::AdmissionKind, read and some of, [
+    Closed, Trial, Open, Trying,
+]);
+
 impl AdmissionKind {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 4] = [Self::Closed, Self::Trial, Self::Open, Self::Trying];
-
-    /// The crate's kind this case is.
-    const fn read(self) -> lunarlight_backoff::AdmissionKind {
-        match self {
-            Self::Closed => lunarlight_backoff::AdmissionKind::Closed,
-            Self::Trial => lunarlight_backoff::AdmissionKind::Trial,
-            Self::Open => lunarlight_backoff::AdmissionKind::Open,
-            Self::Trying => lunarlight_backoff::AdmissionKind::Trying,
-        }
-    }
-
-    /// The case the crate's kind is. The crate's kinds may grow, and one
-    /// PHP has no case for yet is an `Error` that names it, which no build
-    /// of the extension's own crate makes: no other case is said in its
-    /// place, as that would be right for another admission. It is made
-    /// before it is known to be needed, as a closure for it would be code
-    /// no admission runs.
+    /// The case the crate's kind is. The crate's kinds may grow, and one PHP
+    /// has no case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes: no other case is said in its place, as that
+    /// would be right for another admission.
     ///
     /// # Errors
     ///
     /// That `Error`.
-    fn of(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
-        let unknown = failure::failed("the crate named a kind PHP has no case for", kind.name());
-        let case = Self::ALL.into_iter().find(|case| case.read() == kind);
-        case.ok_or(unknown)
+    fn of_crate(kind: lunarlight_backoff::AdmissionKind) -> Result<Self, PhpException> {
+        let unknown = ("the crate named a kind PHP has no case for", kind.name());
+        Self::of(kind).ok_or(unknown).map_err(failure::unmet)
     }
 }
 
@@ -121,7 +109,7 @@ impl Admission {
     /// no build of the extension's own crate does.
     #[php(getter)]
     pub fn get_kind(&self) -> Result<AdmissionKind, PhpException> {
-        AdmissionKind::of(self.admission.kind())
+        AdmissionKind::of_crate(self.admission.kind())
     }
 
     /// When a trial stops holding the breaker, where it let one through,
@@ -260,8 +248,8 @@ impl Outcome {
 const KEPT: Members = Members(&[
     ("failures", MOST_COUNT, false),
     ("trips", MOST_COUNT, false),
-    ("open_until_ms", MOST, true),
-    ("trial_until_ms", MOST, true),
+    ("open_until_ms", MOST_MILLISECONDS, true),
+    ("trial_until_ms", MOST_MILLISECONDS, true),
     ("target", MOST_COUNT, true),
 ]);
 
@@ -300,7 +288,7 @@ impl Breaker {
     /// The latest instant a breaker holds, in milliseconds since 1970:
     /// 2^53 − 1, the most a TypeScript number holds exactly, so that every
     /// language keeps the same breaker.
-    const MOST_INSTANT: i64 = MOST;
+    const MOST_INSTANT: i64 = MOST_MILLISECONDS;
     /// The most a count of a breaker is: what 32 bits hold.
     const MOST_COUNT: i64 = MOST_COUNT;
 
@@ -422,6 +410,10 @@ impl Breaker {
 /// a number out of the range a breaker holds. Its kind is `unreadable` in
 /// every language.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Backoff\\UnreadableBreaker")]
 #[php(extends(ce = unexpected_value_exception, stub = "\\UnexpectedValueException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]

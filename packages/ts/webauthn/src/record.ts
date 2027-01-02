@@ -1,7 +1,7 @@
 // What a relying party keeps of a passkey once it is registered.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { type CoseKey, base64url, fromCose } from '@nightworksio/lunarlight-crypto';
+import { utf8 } from '@nightworksio/lunarlight-shared';
+import { type CoseKey, fromCose } from '@nightworksio/lunarlight-crypto';
 import { uuidText } from '@nightworksio/lunarlight-http';
 
 import {
@@ -15,25 +15,41 @@ import { I64, coseKey, fromUuid } from './encoding.ts';
 import { readOr } from './error.ts';
 import { JsonObject } from './object.ts';
 import { FORMATS, type Format } from './settings.ts';
+import { handed, recordOf } from './wasm.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * What the authenticator's attestation vouched for: nothing (`none`); that it holds the key, which
  * it signed with (`self`); that it is of a model one of the relying party's roots vouches for
- * (`certified`); or that a certificate was made for its key, by a chain that reaches none of the
+ * (`certified`); the same by a chain with a certificate past its end, of a key put into an Android
+ * phone in the factory, which Google has verifiers trust still (`certified_expired`); or that a
+ * certificate was made for its key, by a chain that reaches none of the
  * roots, which the relying party allowed (`uncertified`). With the format beside it, it is the
  * attestation type Web Authentication names. A `compound` attestation vouched for what the most of
- * its statements did, in the order none, self-signed, uncertified, certified.
+ * its statements did, in the order none, self-signed, uncertified, certified past its end, certified.
  */
-export type Attestation = 'none' | 'self' | 'certified' | 'uncertified';
+export type Attestation = 'none' | 'self' | 'certified' | 'certified_expired' | 'uncertified';
 
 /** Every attestation a record names. */
-const ATTESTATIONS: readonly Attestation[] = ['none', 'self', 'certified', 'uncertified'];
+const ATTESTATIONS: readonly Attestation[] = [
+    'none',
+    'self',
+    'certified',
+    'certified_expired',
+    'uncertified',
+];
 
 /**
  * Every attestation, from what vouches for least to what vouches for most: a chain that reaches no
  * root still says a certificate was made for the key, which a self-signed statement does not.
  */
-export const STRENGTH: readonly Attestation[] = ['none', 'self', 'uncertified', 'certified'];
+export const STRENGTH: readonly Attestation[] = [
+    'none',
+    'self',
+    'uncertified',
+    'certified_expired',
+    'certified',
+];
 
 /**
  * Whether `name` is written as a transport's name is: lower-case letters, digits and hyphens, at
@@ -180,6 +196,12 @@ export class CredentialRecord {
      * not a COSE key of its algorithm.
      */
     static fromJson(json: string | Uint8Array): CredentialRecord {
+        const asked = handed();
+        return CredentialRecord.read(asked === undefined ? json : recordOf(asked, json));
+    }
+
+    /** The same by the package's own code, which reads what the module answers. @internal */
+    static read(json: string | Uint8Array): CredentialRecord {
         const members = JsonObject.read(
             typeof json === 'string' ? utf8(json) : json,
             MOST_RECORD_BYTES,

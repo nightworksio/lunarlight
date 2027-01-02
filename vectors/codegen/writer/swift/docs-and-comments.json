@@ -1,0 +1,29 @@
+{
+  "component": "codegen",
+  "case": "writer/swift/docs-and-comments",
+  "input": {
+    "language": "swift",
+    "steps": [
+      {
+        "module_doc": "Of it."
+      },
+      {
+        "open": "x {"
+      },
+      {
+        "doc": "First */.\n\n\\u002a\\u002f\u202e <b>"
+      },
+      {
+        "comment": "C:\\users\u202e"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "/// Of it.\nx {\n    /// First */.\n    ///\n    /// \\u002a\\u002f\\u{202e} <b>\n    // C:\\users\\u{202e}\n}\n"
+    }
+  }
+}

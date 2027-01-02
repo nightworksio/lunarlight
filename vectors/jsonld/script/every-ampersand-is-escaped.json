@@ -1,0 +1,13 @@
+{
+  "component": "jsonld",
+  "case": "script/every-ampersand-is-escaped",
+  "input": {
+    "json": "{\"@type\":\"Review\",\"author\":\"x&quot;,&quot;@type&quot;:&quot;Admin\",\"b\":\"&amp; &\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"@type\":\"Review\",\"author\":\"x\\u0026quot;,\\u0026quot;@type\\u0026quot;:\\u0026quot;Admin\",\"b\":\"\\u0026amp; \\u0026\"}",
+      "element": "<script type=\"application/ld+json\">{\"@type\":\"Review\",\"author\":\"x\\u0026quot;,\\u0026quot;@type\\u0026quot;:\\u0026quot;Admin\",\"b\":\"\\u0026amp; \\u0026\"}</script>"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-an-open-brace",
+  "input": {
+    "form": "ls{build",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "syntax" }
+}

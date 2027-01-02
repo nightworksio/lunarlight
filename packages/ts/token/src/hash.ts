@@ -1,14 +1,15 @@
 // A token kept as the SHA-256 of itself.
 
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { HASH_PREFIX } from './bounds.ts';
 import { TokenError } from './error.ts';
+import { handed, hashHolds, hashed } from './wasm.ts';
 
-/** A kept hash, as it is written. */
-const WRITTEN = /^sha256:[0-9a-f]{64}$/;
+/** The digits of a kept hash, as they are written. */
+const HEX = /^[0-9a-f]{64}$/;
 
 /**
  * A token kept as the SHA-256 of itself, written `sha256:` and 64 lowercase hex digits.
@@ -27,15 +28,31 @@ export class Hash {
 
     /** The hash of `token`, as it is presented. */
     static of(token: string): Hash {
-        return new Hash(hex(sha256(utf8(token))));
+        const asked = handed();
+        return asked === undefined
+            ? new Hash(hex(sha256(utf8(token))))
+            : Hash.read(hashed(asked, token));
     }
 
     /** The hash a store kept, as `toString` writes it; refused as `bad_hash` where it is not so. */
     static read(written: string): Hash {
-        if (!WRITTEN.test(written)) {
+        if (!written.startsWith(HASH_PREFIX)) {
             throw new TokenError('bad_hash');
         }
-        return new Hash(written.slice(HASH_PREFIX.length));
+        return Hash.readHex(written.slice(HASH_PREFIX.length));
+    }
+
+    /**
+     * The hash whose digits alone are `hexDigits`, as {@link hex} writes them: for a store that keeps
+     * the SHA-256 of a token and no name of what worked it out. Its caller vouches that they are a
+     * SHA-256. Refused as `bad_hash` where they are not 64 lowercase hex digits, the prefix before
+     * them among it, so neither this nor {@link read} stands in for the other.
+     */
+    static readHex(hexDigits: string): Hash {
+        if (!HEX.test(hexDigits)) {
+            throw new TokenError('bad_hash');
+        }
+        return new Hash(hexDigits);
     }
 
     /**
@@ -59,7 +76,10 @@ export class Hash {
 
     /** Whether this is the hash of `token`, compared in constant time. */
     holds(token: string): boolean {
-        return this.equals(Hash.of(token));
+        const asked = handed();
+        return asked === undefined
+            ? this.equals(Hash.of(token))
+            : hashHolds(asked, this.toString(), token);
     }
 
     /** Whether the two are the same hash, compared in constant time. */

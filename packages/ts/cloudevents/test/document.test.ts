@@ -1,5 +1,5 @@
 // An event and a batch as JSON, for what the vectors do not ask and what every mutant is run past.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import {

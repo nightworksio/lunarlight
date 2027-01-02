@@ -1,7 +1,7 @@
 //! A tunnel asked for with `CONNECT`, judged by the policy as a dial is.
 
-use lunarlight_egress::outward::Inward;
-use lunarlight_egress::{Admits, Egress, Hosts, Outward, Policy, Refused, Tunnel, Tunnels};
+use lunarlight_egress::outward::InwardError;
+use lunarlight_egress::{Admits, Egress, Hosts, Outward, Policy, Tunnel, TunnelError, Tunnels};
 use lunarlight_socket::{Dial, Dialer as _};
 use lunarlight_testkit::{FakeResolver, ScriptedDialer, ScriptedStream, answered};
 
@@ -18,7 +18,7 @@ fn asked(target: &str) -> Tunnel {
 
 /// What `policy` makes of the tunnel to `target`, with names looked up
 /// through `resolver`.
-fn judged(policy: Policy, resolver: &FakeResolver, target: &str) -> Result<Tunnel, Refused> {
+fn judged(policy: Policy, resolver: &FakeResolver, target: &str) -> Result<Tunnel, TunnelError> {
     answered(Egress::new((), resolver, policy).tunnelling(asked(target))).unwrap()
 }
 
@@ -48,7 +48,7 @@ fn a_tunnel_to_a_host_that_stands_for_an_internal_address_is_refused() {
     ] {
         let refused = judged(Policy::STANDARD, &at(answer), "api.out-there:443").unwrap_err();
         assert!(
-            matches!(refused, Refused::Inward(Inward::Internal(_))),
+            matches!(refused, TunnelError::Inward(InwardError::Internal(_))),
             "{answer:?}"
         );
         assert_eq!(refused.status(), 403);
@@ -69,7 +69,7 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
     let local = judged(Policy::STANDARD, &resolver, "printer.local:443");
     assert_eq!(
         local.unwrap_err(),
-        Refused::Inward(Inward::SpecialUse("local"))
+        TunnelError::Inward(InwardError::SpecialUse("local"))
     );
     let listed = Policy::STANDARD.only(Hosts::new(["other.out-there"]).unwrap());
     let unlisted = judged(listed, &resolver, "api.out-there:443").unwrap_err();
@@ -78,14 +78,14 @@ fn a_tunnel_is_judged_by_every_rule_a_dial_is() {
     assert_eq!(resolver.asked(), Vec::<String>::new(), "nobody was asked");
     let unresolved = FakeResolver::default().failing("api.out-there", "no answer");
     let failed = judged(Policy::STANDARD, &unresolved, "api.out-there:443").unwrap_err();
-    assert_eq!((failed.kind(), failed.status()), ("unresolved", 502));
+    assert_eq!((failed.kind(), failed.status()), ("unresolved", 403));
     let nowhere = judged(
         Policy::STANDARD,
         &FakeResolver::default(),
         "api.out-there:443",
     );
     let nowhere = nowhere.unwrap_err();
-    assert_eq!((nowhere.kind(), nowhere.status()), ("nowhere", 502));
+    assert_eq!((nowhere.kind(), nowhere.status()), ("nowhere", 403));
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn a_tunnel_to_the_hosts_own_address_is_refused_unnamed() {
     let own = Policy::STANDARD.own([ip(OUT_V4)]);
     let resolver = at(&[OUT_V6, OUT_V4]);
     let refused = judged(own.clone(), &resolver, "api.out-there:443").unwrap_err();
-    assert_eq!(refused, Refused::Inward(Inward::Own(ip(OUT_V4))));
+    assert_eq!(refused, TunnelError::Inward(InwardError::Own(ip(OUT_V4))));
     assert_eq!(refused.status(), 403);
     let answer = String::from_utf8(refused.answer()).unwrap();
     assert!(!answer.contains(OUT_V4), "{answer}");

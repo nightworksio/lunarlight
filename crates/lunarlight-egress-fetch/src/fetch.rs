@@ -3,8 +3,12 @@
 use std::future::Future;
 
 use js_sys::{Array, Error, Function, Object, Promise, Reflect, Uint8Array};
-use lunarlight_egress::{Egress, Policy, Timed, Timeout, Unkept, as_judged, timer_millis};
-use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_egress::{Egress, HostedError, Policy, Timed, Timeout, as_judged, timer_millis};
+use lunarlight_http::{
+    BodyPieces, Headers, Http, HttpError, Request, Response, ShownHeaders, Streamed, StreamedHttp,
+    UnansweredKind,
+};
+use lunarlight_secret::SecretText;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -72,11 +76,10 @@ extern "C" {
     #[wasm_bindgen(js_name = ReadableStreamDefaultReader)]
     type Reader;
 
-    #[wasm_bindgen(method, catch)]
-    async fn read(this: &Reader) -> Result<Part, JsValue>;
-
-    #[wasm_bindgen(method, catch)]
-    async fn cancel(this: &Reader) -> Result<JsValue, JsValue>;
+    /// The next part, as the promise of it, which is kept where whoever
+    /// waited gives up: the part it comes to is out of the stream by then.
+    #[wasm_bindgen(method)]
+    fn read(this: &Reader) -> Promise;
 
     type Part;
 
@@ -84,7 +87,7 @@ extern "C" {
     fn value(this: &Part) -> Option<Uint8Array>;
 }
 
-/// [`Http`] over the `fetch` of the host this runs in, or over one it was
+/// [`Http`] and [`StreamedHttp`] over the `fetch` of the host this runs in, or over one it was
 /// handed.
 ///
 /// It is made by [`client`] and [`client_through`] alone, behind the policy:
@@ -98,6 +101,8 @@ pub struct FetchHttp {
     /// own otherwise. The host runs one thread, which the function is never
     /// sent from.
     through: Option<SendWrapper<Function>>,
+    /// The headers of an answer that are shown where it is printed.
+    shown: ShownHeaders,
 }
 
 /// A client that sends what `policy` allows, as far as `fetch` can keep it.
@@ -107,13 +112,14 @@ pub struct FetchHttp {
 ///
 /// # Errors
 ///
-/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says. The
+/// When the policy asks what `fetch` cannot keep, as [`HostedError`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, HostedError> {
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,
         through: None,
+        shown: policy.shown.clone(),
     };
     Egress::hosted_on(http, FetchTimer, policy)
 }
@@ -128,48 +134,60 @@ pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Un
 ///
 /// # Errors
 ///
-/// When the policy asks what `fetch` cannot keep, as [`Unkept`] says.
+/// When the policy asks what `fetch` cannot keep, as [`HostedError`] says.
 pub fn client_through(
     policy: Policy,
     fetch: Function,
-) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
+) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, HostedError> {
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,
         through: Some(SendWrapper::new(fetch)),
+        shown: policy.shown.clone(),
     };
     Egress::hosted_on(http, FetchTimer, policy)
 }
 
+/// The whole of what is streamed, so that one path sends both.
 impl Http for FetchHttp {
-    /// The future is made and awaited on one thread, which in a Worker is the
-    /// only one there is. That makes it `Send`, as the port asks, although the
-    /// JavaScript values in it are not.
-    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let (idle, total) = (self.idle, self.total);
-        let through = self.through.as_deref().cloned();
-        SendWrapper::new(async move { sent(&request, idle, total, through.as_ref()).await })
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.stream(request).await?.whole().await
     }
 }
 
-/// What `request` is answered with, where `fetch` can send it, within
-/// `total` where there is one, and with nothing coming back for no more than
-/// `idle`; sent through `through` where it is handed one, and through the
-/// host's own `fetch` otherwise.
+impl StreamedHttp for FetchHttp {
+    /// The future is made and awaited on one thread, which in a Worker is the
+    /// only one there is. That makes it `Send`, as the port asks, although the
+    /// JavaScript values in it are not.
+    fn stream(&self, request: Request) -> impl Future<Output = Result<Streamed, HttpError>> + Send {
+        let (idle, total) = (self.idle, self.total);
+        let through = self.through.as_deref().cloned();
+        let shown = self.shown.clone();
+        SendWrapper::new(async move { sent(request, idle, total, through.as_ref(), &shown).await })
+    }
+}
+
+/// What `request` is answered with, where `fetch` can send it, its body
+/// still to be read, within `total` where there is one, and with nothing
+/// coming back for no more than `idle`; sent through `through` where it is
+/// handed one, and through the host's own `fetch` otherwise. The headers of
+/// the answer that are shown are those of `shown`.
 pub(crate) async fn sent(
-    request: &Request,
+    request: Request,
     idle: Timeout,
     total: Option<Timeout>,
     through: Option<&Function>,
-) -> Result<Response, HttpError> {
-    if let Some(refused) = unsendable(request) {
+    shown: &ShownHeaders,
+) -> Result<Streamed, HttpError> {
+    if let Some(refused) = unsendable(&request) {
         return Err(refused);
     }
     exchange(
-        request,
+        &request,
         timer_millis(idle),
         total.map(timer_millis),
         through,
+        shown,
     )
     .await
     .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
@@ -214,10 +232,16 @@ impl Timers {
         })
     }
 
-    /// Sets the idle's timer again, as something came back.
-    fn heard(&mut self) {
+    /// Sets the idle's timer, from now.
+    fn listen(&mut self) {
         clear_timeout(&self.quiet);
         self.quiet = set_timeout(&self.abort, self.idle);
+    }
+
+    /// Lets the idle be while nothing is waited for: what reads a body may
+    /// take longer over a part than the next one takes to come.
+    fn rest(&self) {
+        clear_timeout(&self.quiet);
     }
 
     /// Why the request was given up on, where either timer went off: what
@@ -243,15 +267,51 @@ impl Drop for Timers {
     }
 }
 
+/// The idle's timer, set while this is held.
+struct Listening<'t>(&'t mut Timers);
+
+impl<'t> Listening<'t> {
+    fn to(timers: &'t mut Timers) -> Self {
+        timers.listen();
+        Self(timers)
+    }
+}
+
+impl Drop for Listening<'_> {
+    fn drop(&mut self) {
+        self.0.rest();
+    }
+}
+
+/// How far a request got, and why no further.
+type Failure = (UnansweredKind, String);
+
+/// Why a request whose answer, or a part of it, was `thrown` in place of
+/// went no further, without `url`, which the host may quote.
+///
+/// `fetch` does not say whether it connected, so a request it failed on may
+/// have been acted on.
+fn ended(thrown: &JsValue, timers: &Timers, url: &str) -> Failure {
+    if let Some(why) = timers.ran_out() {
+        return (UnansweredKind::TimedOut, why);
+    }
+    let said = thrown.dyn_ref::<Error>();
+    let said = said.map(|error| String::from(error.message()));
+    let said = without_url(&said.unwrap_or_default(), url);
+    (UnansweredKind::Broken, said)
+}
+
 /// What `request`, which may be sent, is answered with, within `total`
 /// milliseconds where there is a total, and with nothing coming back for no
-/// more than `idle`, through `through` where there is one.
+/// more than `idle`, through `through` where there is one, its headers held
+/// as `shown` shows them.
 async fn exchange(
     request: &Request,
     idle: i32,
     total: Option<i32>,
     through: Option<&Function>,
-) -> Result<Response, (UnansweredKind, String)> {
+    shown: &ShownHeaders,
+) -> Result<Streamed, Failure> {
     let unsent = |_| {
         let why = "its URL or one of its headers cannot be sent";
         (UnansweredKind::Refused, why.to_owned())
@@ -267,20 +327,42 @@ async fn exchange(
     // reads as leading elsewhere than the policy judged is not sent.
     as_judged(&request.url.expose(), asked.url())
         .map_err(|why| (UnansweredKind::Refused, why.to_owned()))?;
-    let answer = answered(&asked, request, &mut timers, through).await;
-    timers.ended = true;
-    answer.map_err(|thrown| {
-        let said = thrown
-            .dyn_ref::<Error>()
-            .map(|error| String::from(error.message()));
-        let said = without_url(&said.unwrap_or_default(), &asked.url());
-        // `fetch` does not say whether it connected, so a request it failed on
-        // may have been acted on.
-        match timers.ran_out() {
-            Some(why) => (UnansweredKind::TimedOut, why),
-            None => (UnansweredKind::Broken, said),
+    let url = asked.url();
+    let listening = Listening::to(&mut timers);
+    let answer = answered(&asked, through).await;
+    drop(listening);
+    let answer = answer.map_err(|thrown| {
+        timers.ended = true;
+        ended(&thrown, &timers, &url)
+    })?;
+    let headers = Array::from(&answer.headers());
+    let headers = headers.iter().filter_map(|pair| {
+        let pair = Array::from(&pair);
+        Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
+    });
+    let head = Response::new(
+        answer.status(),
+        Headers::received_showing(headers, shown),
+        Vec::new(),
+    )
+    .within(request.reads());
+    match answer.body() {
+        Some(body) if request.method.answered_with_body() => {
+            let arriving = Arriving {
+                reader: body.reader(),
+                reading: None,
+                part: None,
+                timers,
+                spelled: url,
+                url: request.url.clone(),
+            };
+            Ok(Streamed::new(head, Pieces(SendWrapper::new(arriving))))
         }
-    })
+        _ => {
+            timers.ended = true;
+            Ok(Streamed::bare(head))
+        }
+    }
 }
 
 /// `request` as `fetch` takes one. A redirect is the answer: whether it is
@@ -308,71 +390,85 @@ fn asked(request: &Request, limit: &Limit) -> Result<Asked, JsValue> {
     Asked::new(&request.url.expose(), &with)
 }
 
-/// What the host answers `asked` with, its body absent where it is longer
-/// than `request` reads. The answer to a `HEAD` has no body to read, and
-/// `fetch` gives it none. `timers` hear of the head and of each part.
-async fn answered(
-    asked: &Asked,
-    request: &Request,
-    timers: &mut Timers,
-    through: Option<&Function>,
-) -> Result<Response, JsValue> {
-    let answered = match through {
+/// What the host answers `asked` with, its head there and its body still to
+/// come.
+async fn answered(asked: &Asked, through: Option<&Function>) -> Result<Answered, JsValue> {
+    match through {
         // What a function answers is read as a promise of it, so a `fetch`
         // that answers at once is taken as one that answers later; and as a
         // `Response`, as the host's own is, whatever it was made by.
         Some(fetch) => {
             let answer = Promise::resolve(&fetch.call1(&JsValue::UNDEFINED, asked)?);
-            JsFuture::from(answer).await?.unchecked_into::<Answered>()
+            Ok(JsFuture::from(answer).await?.unchecked_into::<Answered>())
         }
-        None => fetch(asked).await?,
-    };
-    timers.heard();
-    let headers = Array::from(&answered.headers());
-    let mut response = Response::new(
-        answered.status(),
-        Headers::received(headers.iter().filter_map(|pair| {
-            let pair = Array::from(&pair);
-            Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
-        })),
-        Vec::new(),
-    )
-    .within(request.reads());
-    if let Some(body) = answered.body()
-        && request.method.answered_with_body()
-    {
-        let announced = response.announced_length();
-        response.body = read(&body.reader(), request.reads(), announced, timers).await?;
+        None => fetch(asked).await,
     }
-    Ok(response)
 }
 
-/// The body `reader` reads, or nothing where it is longer than `most`: not
-/// read at all where `announced` says so, and otherwise measured before it is
-/// copied, and given up as soon as it is too long. A length announced with a
-/// coding is none, as `fetch` hands over the body it decoded.
-async fn read(
-    reader: &Reader,
-    most: usize,
-    announced: Option<u64>,
-    timers: &mut Timers,
-) -> Result<Option<Vec<u8>>, JsValue> {
-    let mut body = Capped::new(most);
-    if body.announced(announced).is_err() {
-        // What comes of the body is no part of the answer, so neither is how
-        // giving it up went.
-        let _ = reader.cancel().await;
-        return Ok(None);
-    }
-    while let Some(part) = reader.read().await?.value() {
-        timers.heard();
-        let length = part.length() as usize;
-        if body.push_with(length, || part.to_vec()).is_err() {
-            // Nothing more is wanted of it, so how the giving up went is not
-            // either.
-            let _ = reader.cancel().await;
-            return Ok(None);
+/// The most of a part that is copied in at once. A host may hand a whole
+/// body over as one part, and what is past the most that is read is not
+/// copied.
+const MOST_PIECE: u32 = 65_536;
+
+/// A body as `fetch` hands it over. Its request is aborted where it is
+/// dropped before its end, so what is left of it is given up. A length
+/// announced with a coding is none, as `fetch` hands over the body it
+/// decoded.
+struct Arriving {
+    reader: Reader,
+    /// A part asked for and not yet handed over, kept where whoever waited
+    /// for it gave up.
+    reading: Option<JsFuture>,
+    /// What is left of the part that came last, and where it is left off.
+    part: Option<(Uint8Array, u32)>,
+    timers: Timers,
+    /// The URL as the host spells it, which a failure may quote.
+    spelled: String,
+    url: SecretText,
+}
+
+impl Arriving {
+    /// The next piece of the body.
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, JsValue> {
+        loop {
+            if let Some((part, at)) = self.part.take() {
+                let to = at.saturating_add(MOST_PIECE).min(part.length());
+                let piece = part.subarray(at, to).to_vec();
+                if to < part.length() {
+                    self.part = Some((part, to));
+                }
+                return Ok(Some(piece));
+            }
+            let _listening = Listening::to(&mut self.timers);
+            let reader = &self.reader;
+            let reading = self
+                .reading
+                .get_or_insert_with(|| JsFuture::from(reader.read()));
+            let read = reading.await;
+            self.reading = None;
+            match read?.unchecked_into::<Part>().value() {
+                Some(part) => self.part = Some((part, 0)),
+                None => return Ok(None),
+            }
         }
     }
-    Ok(body.finish())
+}
+
+/// An [`Arriving`] on the one thread its JavaScript values are of, as the
+/// future that asked for it is.
+struct Pieces(SendWrapper<Arriving>);
+
+impl BodyPieces for Pieces {
+    fn piece(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, HttpError>> + Send {
+        SendWrapper::new(async move {
+            let arriving = &mut *self.0;
+            let piece = arriving.piece().await;
+            // Ended or failed, the request has nothing left to abort.
+            arriving.timers.ended = !matches!(piece, Ok(Some(_)));
+            piece.map_err(|thrown| {
+                let (unanswered, why) = ended(&thrown, &arriving.timers, &arriving.spelled);
+                HttpError::new(unanswered, &arriving.url, why)
+            })
+        })
+    }
 }

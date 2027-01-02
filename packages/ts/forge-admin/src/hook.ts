@@ -6,7 +6,7 @@
 // events by their own names; GitLab writes a flag for each kind of event, which is read as the
 // name of each flag that is on.
 
-import { byUnits, utf8 } from '@nightworksio/lunarlight-bytes';
+import { append, byUnits, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     Create,
     type Forge,
@@ -26,6 +26,7 @@ import {
 import { type Page, pageSize, sizedBy } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     type Members,
+    given,
     items,
     malformed,
     maybe,
@@ -35,6 +36,7 @@ import {
     members,
     number,
     root,
+    text,
     texts,
 } from '@nightworksio/lunarlight-forge/family/read';
 import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
@@ -57,43 +59,78 @@ const CONTENT_TYPE = 'json';
  */
 const FORGEJO_KIND = 'gitea';
 
+/** The kind of a Forgejo hook that writes to a Matrix room. */
+const MATRIX = 'matrix';
+
+/**
+ * The room of a Matrix server a Forgejo hook writes to: the homeserver's URL, and the room's id as
+ * it was given. The token it writes with is a header Forgejo lists beside it, which is not read.
+ */
+export interface MatrixRoom {
+    readonly homeserver: string;
+    readonly room: string;
+}
+
+/** What a hook holds. */
+interface HookFields {
+    readonly id: number;
+    readonly url: Secret | undefined;
+    readonly events: readonly string[];
+    readonly active: boolean | undefined;
+    readonly masked: readonly string[];
+    readonly kind: string | undefined;
+    readonly matrix: MatrixRoom | undefined;
+}
+
 /** A webhook of a repository or an owner. */
 export class Hook {
-    readonly #id: number;
-    readonly #url: Secret | undefined;
-    readonly #events: readonly string[];
-    readonly #active: boolean | undefined;
+    readonly #of: HookFields;
 
-    private constructor(
-        id: number,
-        url: Secret | undefined,
-        events: readonly string[],
-        active: boolean | undefined,
-    ) {
-        this.#id = id;
-        this.#url = url;
-        this.#events = events;
-        this.#active = active;
+    private constructor(fields: HookFields) {
+        this.#of = fields;
     }
 
     /** @internal */
-    static of(
-        id: number,
-        url: Secret | undefined,
-        events: readonly string[],
-        active: boolean | undefined,
-    ): Hook {
-        return new Hook(id, url, events, active);
+    static of(fields: HookFields): Hook {
+        return new Hook(fields);
     }
 
     /** Its id. */
     id(): number {
-        return this.#id;
+        return this.#of.id;
     }
 
-    /** Where it delivers, held as a secret, where the forge says. */
+    /**
+     * Where it delivers, held as a secret, where the forge says. It is not whole where
+     * {@link Hook.masked} names any part of it.
+     */
     url(): Secret | undefined {
-        return this.#url;
+        return this.#of.url;
+    }
+
+    /**
+     * The names of the parts of its URL GitLab masks, its `url_variables`: each stands in the URL
+     * as its name in braces, such as `{token}`, and GitLab never says its value. A hook with any
+     * cannot be made again elsewhere by its URL, which has to be asked of whoever holds it.
+     */
+    masked(): readonly string[] {
+        return this.#of.masked;
+    }
+
+    /**
+     * What it writes to, by Forgejo's own name: `forgejo` or `gitea` for a webhook, or a service
+     * whose own form it writes, such as `slack` or `matrix`. The other forges name none.
+     */
+    kind(): string | undefined {
+        return this.#of.kind;
+    }
+
+    /**
+     * The Matrix room it writes to, where it is a Forgejo hook of that kind and Forgejo names both
+     * the homeserver and the room.
+     */
+    matrix(): MatrixRoom | undefined {
+        return this.#of.matrix;
     }
 
     /**
@@ -101,7 +138,7 @@ export class Hook {
      * and each of GitLab's flags that is on, such as `push_events`, in the order of their names.
      */
     events(): readonly string[] {
-        return this.#events;
+        return this.#of.events;
     }
 
     /**
@@ -109,7 +146,7 @@ export class Hook {
      * where it says whether it disabled the hook after its deliveries failed.
      */
     active(): boolean | undefined {
-        return this.#active;
+        return this.#of.active;
     }
 }
 
@@ -339,7 +376,10 @@ export class NewHook {
             if (words.length === 0) {
                 throw new ForgeError('unsupported');
             }
-            sent.push(...words.filter((word) => !sent.includes(word)));
+            append(
+                sent,
+                words.filter((word) => !sent.includes(word)),
+            );
         }
         const config = { url: this.#url, content_type: CONTENT_TYPE, secret };
         const kind = forge === 'forgejo' ? { type: FORGEJO_KIND } : { name: 'web' };
@@ -365,17 +405,40 @@ export class NewHook {
 
 inspectedAs(NewHook, 'NewHook', (one) => one.toJSON());
 
-/** A hook, as GitHub and Forgejo write one. */
-function hubHook(found: Members): Hook {
+/** The Matrix room `found`, a Forgejo hook of that kind, writes to, where it names one. */
+function matrixOf(found: Members): MatrixRoom | undefined {
+    const metadata = maybe(found, 'metadata');
+    if (metadata === undefined) {
+        return undefined;
+    }
+    const said = members(metadata);
+    const homeserver = given(maybeText(said, 'homeserver_url'));
+    const room = given(maybeText(said, 'room_id'));
+    return homeserver === undefined || room === undefined ? undefined : { homeserver, room };
+}
+
+/**
+ * The hook `found` is, as `forge`, GitHub or Forgejo, writes one: Forgejo names where it delivers
+ * beside its `config` too, which it deprecates, and the kind of hook; GitHub's `url` is the hook's
+ * own in its API, and its `type` whose it is.
+ */
+function hubHook(forge: Forge, found: Members): Hook {
     const config = maybe(found, 'config');
-    const configured = config === undefined ? undefined : members(config);
-    const url = configured === undefined ? undefined : maybeText(configured, 'url');
-    return Hook.of(
-        number(found, 'id'),
-        url === undefined ? undefined : Secret.of(url),
-        texts(found, 'events'),
-        maybeFlag(found, 'active'),
-    );
+    const configured = config === undefined ? undefined : maybeText(members(config), 'url');
+    const beside = maybeText(found, 'url');
+    const type = maybeText(found, 'type');
+    const forgejo = forge === 'forgejo';
+    const url = configured ?? (forgejo ? beside : undefined);
+    const kind = forgejo ? type : undefined;
+    return Hook.of({
+        id: number(found, 'id'),
+        url: url === undefined ? undefined : Secret.of(url),
+        events: texts(found, 'events'),
+        active: maybeFlag(found, 'active'),
+        masked: [],
+        kind,
+        matrix: kind === MATRIX ? matrixOf(found) : undefined,
+    });
 }
 
 /**
@@ -407,23 +470,31 @@ function labHook(node: Node): Hook {
     const events = flagged(node);
     const url = maybeText(found, 'url');
     const status = maybeText(found, 'alert_status');
+    const variables = maybe(found, 'url_variables');
+    const masked =
+        variables === undefined
+            ? []
+            : items(variables).map((variable) => text(members(variable), 'key'));
     const id = maybeNumber(found, 'id');
     if (id === undefined) {
         throw malformed();
     }
-    return Hook.of(
+    return Hook.of({
         id,
-        url === undefined ? undefined : Secret.of(url),
+        url: url === undefined ? undefined : Secret.of(url),
         events,
-        status === undefined ? undefined : status === EXECUTABLE,
-    );
+        active: status === undefined ? undefined : status === EXECUTABLE,
+        masked,
+        kind: undefined,
+        matrix: undefined,
+    });
 }
 
 /** The hooks one page of `forge`'s lists, and how many. */
 function hooksPage(forge: Forge, body: string): Page<Hook> {
     const listed = items(root(body));
     const read = listed.map((node) =>
-        forge === 'gitlab' ? labHook(node) : hubHook(members(node)),
+        forge === 'gitlab' ? labHook(node) : hubHook(forge, members(node)),
     );
     return [read, listed.length];
 }
@@ -431,7 +502,7 @@ function hooksPage(forge: Forge, body: string): Page<Hook> {
 /** The hook `forge` answered with. */
 function one(forge: Forge, body: string): Hook {
     const node = root(body);
-    return forge === 'gitlab' ? labHook(node) : hubHook(members(node));
+    return forge === 'gitlab' ? labHook(node) : hubHook(forge, members(node));
 }
 
 /** The integrations one page of GitLab's lists, and how many. */

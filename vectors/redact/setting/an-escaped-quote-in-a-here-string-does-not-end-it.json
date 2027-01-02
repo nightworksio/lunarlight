@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-in-a-here-string-does-not-end-it",
+  "input": {
+    "text": "--password-stdin <<<\"ab\\\" zqx\" end"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

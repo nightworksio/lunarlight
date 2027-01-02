@@ -1,0 +1,49 @@
+{
+  "case": "outbox/deliver/rfc9421/by-an-ed25519-key",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "Content-Type",
+          "application/activity+json"
+        ],
+        [
+          "User-Agent",
+          "vectors/1.0"
+        ],
+        [
+          "Content-Digest",
+          "sha-256=:6OGef/NZj+ziCmFg8nsJKgplGSLIMkIgtMmJrqntD9o=:"
+        ],
+        [
+          "Signature-Input",
+          "sig1=(\"@method\" \"@target-uri\" \"content-digest\" \"content-type\");created=1800000000;keyid=\"https://social.example/users/ana#main-key\""
+        ],
+        [
+          "Signature",
+          "sig1=:8TIvYHXvQeX2pf1OJ6FXEPIIu0Hbb6UV99UkyrZdsPIyLT7/5rOushRd7G0v5QT55/23Jeult9ogTRjZ4oJzDw==:"
+        ]
+      ],
+      "held": [
+        "Signature"
+      ],
+      "method": "POST",
+      "url": "https://inbox.example/inbox"
+    }
+  },
+  "input": {
+    "agent": "vectors/1.0",
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":\"https://social.example/users/ana#follows/1\",\"type\":\"Follow\",\"actor\":\"https://social.example/users/ana\",\"object\":\"https://inbox.example/users/bo\"}",
+    "inbox": "https://inbox.example/inbox",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key_id": "https://social.example/users/ana#main-key",
+    "now": "2027-01-15T08:00:00Z",
+    "message": true
+  }
+}

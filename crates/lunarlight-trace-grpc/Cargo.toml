@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["otlp", "grpc", "opentelemetry", "tracing", "tokio"]
+categories = ["development-tools::debugging", "network-programming"]
 
 [dependencies]
 # What a request's body is sent as, without a copy.
@@ -19,7 +21,7 @@ hyper-util = { workspace = true, features = ["tokio"] }
 # The port a request is sent through, and the request and the answer.
 lunarlight-http.workspace = true
 # The TLS every native adapter speaks.
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 lunarlight-secret.workspace = true
 # The configuration of TLS, told to offer HTTP/2 alone.
 rustls.workspace = true
@@ -40,6 +42,9 @@ tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

@@ -31,15 +31,15 @@
 mod runner {
     use std::sync::{Arc, Mutex};
 
+    use lunarlight_http::trace_context::SpanContext;
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
-        Aside, AsideKind, Consumer, DeadLetter, Envelope, Failure, Message, MessageId, Queue,
-        QueueName, Queues, Received, Tries, Unfit, Verdict,
+        Aside, AsideKind, Consumer, DeadLetter, Envelope, Message, MessageId, Queue, QueueName,
+        Queues, Received, STANDARD_TRIES, Unfit, Verdict, WorkError,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_trace::SpanContext;
     use serde_json::{Value as Json, json};
 
     /// A message that is whatever JSON it is written as.
@@ -68,7 +68,7 @@ mod runner {
         let envelope = also.fold(envelope, |envelope, named| {
             envelope.also(named.as_str().unwrap())
         });
-        Queue::new(QueueName::new("vectors").unwrap(), envelope).tries(Tries::ONCE)
+        Queue::new(QueueName::new("vectors").unwrap(), envelope).tries(STANDARD_TRIES.once())
     }
 
     fn sent(input: &Json) -> Json {
@@ -98,7 +98,7 @@ mod runner {
                 ok["trace"] = trace.traceparent().into();
             }
             *kept.lock().unwrap() = json!({ "ok": ok });
-            async { Ok::<(), Failure>(()) }
+            async { Ok::<(), WorkError>(()) }
         };
         let queue = queue(input);
         let name = queue.name().clone();

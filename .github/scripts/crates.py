@@ -32,8 +32,9 @@ create five crates at once and one more each ten minutes, and take thirty
 new versions at once and one more each minute
 (https://crates.io/docs/rate-limits). A refusal says when to try again,
 and the script waits for it, until DEADLINE minutes since it started
-(330 by default, below the job's limit); then it stops, and running the
-failed job again goes on.
+(330 by default, below the job's limit). Then it stops, says `left=yes` to
+GITHUB_OUTPUT and ends well, and release.yml's next job for crates.io goes on
+from there; a run that published the last says `left=`.
 
 Before a crate is packed, both licences and NOTICE.md are written beside
 its manifest (licences.py put), and the packed crate is held to them
@@ -49,13 +50,15 @@ alone.
 The token is CARGO_REGISTRY_TOKEN where it is set, which a crate that
 crates.io does not hold yet needs. Otherwise the run proves to crates.io
 which workflow of which repository it is (trusted publishing), and the
-token crates.io hands back for it is taken back when the script ends. No
-token is printed. CRATES_IO and CRATES_INDEX name another registry and
+token crates.io hands back for it is taken back when the script ends. Such a
+token holds for half an hour, so another is asked for once one is RENEWED
+seconds old, and the one before it is taken back. No token is printed. CRATES_IO and CRATES_INDEX name another registry and
 index, and CARGO another cargo, for the tests.
 
 It exits 0 when every crate is held at its version, 1 saying why where one
 is not, and 2 on a command it does not know."""
 import email.utils
+import hashlib
 import json
 import os
 import pathlib
@@ -80,8 +83,17 @@ DEV_TABLE = re.compile(r"^\[(?:target\..+\.)?dev-dependencies\]$")
 STANDALONE = "standalone"
 
 
+# How old a token of crates.io's for this run may be when it is used, well
+# within the thirty minutes one holds.
+RENEWED = 15 * 60
+
+
 class Stop(Exception):
     """A crate cannot be published."""
+
+
+class Later(Exception):
+    """crates.io takes the next crate past this run's time."""
 
 
 @dataclass
@@ -127,6 +139,10 @@ def linked(crate: Crate, package: dict, crates: dict) -> None:
     """What a crate depends on and is tested with, of the crates published."""
     for dependency in package["dependencies"]:
         name = dependency["name"]
+        # A dev-dependency by its path alone, with no version, is one cargo
+        # drops from what it publishes.
+        if dependency["kind"] == "dev" and dependency.get("path") and dependency.get("req") == "*":
+            continue
         if name in crates and name != crate.name:
             (crate.tested_with if dependency["kind"] == "dev" else crate.needs).add(name)
 
@@ -159,9 +175,9 @@ def index_path(name: str) -> str:
     return f"{name[:2]}/{name[2:4]}/{name}"
 
 
-def versions(name: str) -> set[str] | None:
-    """The versions the index holds of a crate, or None where it holds no
-    such crate."""
+def versions(name: str) -> dict[str, str] | None:
+    """The versions the index holds of a crate, each with the SHA-256 it says
+    of it, or None where it holds no such crate."""
     index = os.environ.get("CRATES_INDEX", "https://index.crates.io").rstrip("/")
     try:
         with urllib.request.urlopen(urllib.request.Request(f"{index}/{index_path(name)}", headers=AGENT),
@@ -176,7 +192,8 @@ def versions(name: str) -> set[str] | None:
         if isinstance(error.reason, FileNotFoundError):
             return None
         raise
-    return {json.loads(line)["vers"] for line in text.splitlines() if line.strip()}
+    said = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return {each["vers"]: each.get("cksum", "") for each in said}
 
 
 def without(manifest: str, names: list[str]) -> str:
@@ -308,6 +325,28 @@ def taken_back(token: str) -> None:
         print(f"::warning::crates: the trusted publishing token was not taken back: {error}")
 
 
+class Token:
+    """The token a crate is published with: CARGO_REGISTRY_TOKEN where it is
+    set, or one crates.io hands this run, renewed before it runs out."""
+
+    def __init__(self) -> None:
+        self.own = os.environ.get("CARGO_REGISTRY_TOKEN", "")
+        self.held, self.since = "", 0.0
+
+    def __call__(self) -> str:
+        if self.own:
+            return self.own
+        if not self.held or time.monotonic() - self.since > RENEWED:
+            self.close()
+            self.held, self.since = trusted(), time.monotonic()
+        return self.held
+
+    def close(self) -> None:
+        if self.held:
+            taken_back(self.held)
+        self.held = ""
+
+
 def licences(command: str, *paths: pathlib.Path) -> None:
     """licences.py's `put` beside a manifest, or its `check` of packed crates."""
     subprocess.run([sys.executable, str(LICENCES), command, *map(str, paths)], check=True)
@@ -339,12 +378,33 @@ def verify() -> int:
     return 0
 
 
-def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> None:
+def packed_as(crate: Crate, left: list[str], sha256: str) -> bool:
+    """Whether a version crates.io holds is this crate as it is packed here:
+    as its manifest is, or as it is published while crates.io holds none of
+    the dev-dependencies `left`."""
+    original = crate.manifest.read_text()
+    try:
+        for manifest in dict.fromkeys((original, without(original, left) if left else original)):
+            crate.manifest.write_text(manifest)
+            done = cargo("package", "-p", crate.name, "--allow-dirty", "--no-verify", cwd=crate.workspace)
+            if done.returncode != 0:
+                raise Stop(f"{crate.name} cannot be packed")
+            if hashlib.sha256(crate.archive().read_bytes()).hexdigest() == sha256:
+                return True
+        return False
+    finally:
+        crate.manifest.write_text(original)
+
+
+def publish_one(crate: Crate, left: list[str], token: Token, deadline: float) -> None:
+    licences("put", crate.manifest.parent)
     held = versions(crate.name)
     if held is not None and crate.version in held:
+        if not packed_as(crate, left, held[crate.version]):
+            raise Stop(f"crates.io holds another {crate.name} {crate.version} than the one packed here; where no run "
+                       "of this release published it, yank it, and find out who did")
         print(f"crates: crates.io holds {crate.name} {crate.version} already")
         return
-    licences("put", crate.manifest.parent)
     original = crate.manifest.read_text()
     # A dev-dependency crates.io holds is kept: it is the name it checks.
     absent = [name for name in left if versions(name) is None]
@@ -357,7 +417,7 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
             raise Stop(f"{crate.name} cannot be packed")
         licences("check", crate.archive())
         while True:
-            done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token,
+            done = cargo("publish", "-p", crate.name, "--allow-dirty", "--no-verify", token=token(),
                          cwd=crate.workspace)
             if done.returncode == 0:
                 return
@@ -366,8 +426,7 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
                 raise Stop(f"crates.io did not take {crate.name} {crate.version}")
             wait = max(0.0, (when - datetime.now(UTC)).total_seconds()) + 1
             if time.monotonic() + wait > deadline:
-                raise Stop(f"crates.io takes {crate.name} after {when:%H:%M} UTC, past this run's time; "
-                           "run the failed job again, and it goes on from here")
+                raise Later(f"crates.io takes {crate.name} after {when:%H:%M} UTC, past this run's time")
             print(f"crates: crates.io takes the next crate after {when:%H:%M:%S} UTC; waiting", flush=True)
             time.sleep(wait)
     finally:
@@ -377,15 +436,22 @@ def publish_one(crate: Crate, left: list[str], token: str, deadline: float) -> N
 def publish() -> int:
     deadline = time.monotonic() + float(os.environ.get("DEADLINE", "330")) * 60
     order = everything()
-    own = os.environ.get("CARGO_REGISTRY_TOKEN", "")
-    token = own or trusted()
+    token = Token()
+    left = ""
     try:
-        for crate, left in order:
-            publish_one(crate, left, token, deadline)
+        # A run that may not publish stops before it packs anything.
+        token()
+        for crate, without_ in order:
+            publish_one(crate, without_, token, deadline)
+        print(f"crates: crates.io holds all {len(order)} crates")
+    except Later as later:
+        left = "yes"
+        print(f"::notice::crates: {later}; the next job goes on from here")
     finally:
-        if not own:
-            taken_back(token)
-    print(f"crates: crates.io holds all {len(order)} crates")
+        token.close()
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        with open(path, "a", encoding="utf-8") as file:
+            file.write(f"left={left}\n")
     return 0
 
 

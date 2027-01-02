@@ -15,7 +15,7 @@ This is what each target holds:
   in order and within the text.
 - Every `statement` reader.
 - `webhook::verify` over every vendor of the catalogue in one target.
-- `webhook_id_token`: a token the target signed held by `openid`'s rules to
+- `openid_check`: a token the target signed held by `openid`'s rules to
   every rule, the screen with no key taking every token the check takes, and
   one checked against another key of the same name refused.
 - `egress::outward::literal`.
@@ -60,8 +60,9 @@ This is what each target holds:
   command line read back as its words with no line but its own, the others
   read as XML, and any bytes read as what a manager said.
 - `gzip_read`: any bytes read as gzip within its limits and small ones, no
-  more read out than a bound gives, and a member packed from any bytes, read
-  as them and, changed, as any bytes.
+  more read out than a bound gives, the same whole, a bit at a time and in
+  pieces cut anywhere, and a member packed from any bytes, read as them
+  and, changed, as any bytes.
 - `gzip_write`: any pieces, flushed anywhere, written as gzip and read again
   as what went in, the same however they were cut and no longer than the
   writer says.
@@ -81,7 +82,7 @@ This is what each target holds:
 - `backoff_breaker`: a breaker read from any JSON a store holds and taken
   through any run of admissions and settlings, written back as JSON that reads
   as itself, and no trial let through while another's hold has not run out.
-- `cbor_read`: any bytes read as CTAP2's canonical CBOR, a refusal at a byte
+- `cbor_read`: any bytes read as RFC 8949's deterministic CBOR, a refusal at a byte
   within them, and what is read written again as the input byte for byte.
 - `units_read`: any text read as a size, a length of time and a rate, each
   written back and read as itself, and each refusal by the kind its text calls
@@ -90,9 +91,13 @@ This is what each target holds:
   matter read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its four forms, the
   flattened text the text wherever that is not refused.
-- Three of `json`: `parse` against `serde_json`, every edit read again, and
-  any text read as JSON-RPC requests and answers, each refusal answered to its
-  id and each request written again reading as itself.
+- Six of `json`: `parse` and `strict::unique` against `serde_json`; every
+  edit read again; any text read as JSON-RPC requests and answers, each refusal
+  answered to its id and each request written again reading as itself;
+  `json_canonical`, the canonical text the same when it is read and written
+  again, and of the value that was read; `json_pointer`, any text read as a
+  pointer where RFC 6901 says so, and every value found by its own; and
+  `json_write`, a document's values made anew, written compact and laid out.
 - Two of `xml`: `xml_parse`, any text read with each of its options as XML and
   as HTML, every part where it says, a text and a value written again through
   `Escape` reading as they said, and any text escaped reading back as itself,
@@ -106,6 +111,40 @@ This is what each target holds:
 - Two of `locale`: `locale_read` over every reader and a name in any
   spelling read by the system told, and `locale_address`, each word of
   address in any text read back alone.
+- `catalog_read`: any files read as a catalog within its limits and small
+  ones, each refusal at a line of a file and quoting nothing of it, and a
+  catalog put into a language and written as code only where nothing is a fault.
+- `codegen_files`: the types of any schema written in every language, the same
+  each time, each file with a path of its own and nothing hidden in it; and any
+  text as a literal, a property, a name and a comment, the first two read back
+  as it.
+- `calendar_date`: any date and any count of days, each counted as the other,
+  the days after one another, and RFC 3339's texts by the same calendar.
+- `re2_rust`: any text read as an expression of Go's, what is written of it
+  compiled exactly where it is read, no longer than the text allows, and a
+  quoted text written as itself.
+- `encoding_decode`: any text read in each spelling of base64 and hexadecimal,
+  written back as itself, and any bytes percent-encoded and read back.
+- `bytes_read`: any bytes read from the front by any reads, none taking what
+  does not fit, and digits read as a number within any bound.
+- `session_read`: a session's id and key, and where a request says it was sent
+  from, another site's changing nothing whatever token it carries.
+- `signin_carried`: a bearer token and a request's site, read from any headers
+  and body before anyone is signed in.
+- `store_page`: any text read as a cursor, an item's name and an instant, each
+  of one spelling, and as SQL, every statement a part of it.
+- `sql_page`: any text refused as a page's cursor, and the cursor of any values
+  read back for its own query alone, and not with a character changed.
+- `moth_route`: any request through the router to a path's segments, a query, a
+  form and JSON, none of them answered with a failure of the application's.
+- `contract_openapi`: any text read as an OpenAPI document, this crate's own
+  and another writer's, and what was read written the same once read back.
+- `cassette_read`: any text read as a cassette, written the same once read back.
+- `pace_hint`: a wait and a refusal for a rate limit, read from any body.
+- `files_below`: any text read as a path below a directory, none climbing out
+  of it, and each read again as itself.
+- `spa_list`, `problem_index` and `shortcuts_read`: a build's list of files, a
+  project's index of its errors and a shortcut's keys, each the one written.
 - `prose_kind`: any text told what it is under any thresholds, the same
   however often it is asked and for the bytes it reads alone, with and without
   the white space around them, the thresholds deciding between prose and other

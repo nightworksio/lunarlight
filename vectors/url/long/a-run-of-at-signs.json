@@ -1,0 +1,33 @@
+{
+  "component": "url",
+  "case": "long/a-run-of-at-signs",
+  "input": {
+    "urls": [
+      {
+        "head": "http://:",
+        "run": "@",
+        "times": 3,
+        "tail": "h/"
+      },
+      {
+        "head": "http://u:",
+        "run": "@",
+        "times": 2,
+        "tail": "h/"
+      },
+      {
+        "head": "http://:",
+        "run": "@",
+        "times": 65526,
+        "tail": "h/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      17,
+      15,
+      196586
+    ]
+  }
+}

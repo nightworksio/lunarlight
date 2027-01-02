@@ -26,9 +26,9 @@ use Throwable;
  * of a Throwable can be made, and every handler reads the record after this, so an exception
  * logged and then shown elsewhere is shown redacted there too.
  *
- * A log call never throws for what it is handed: a value the redactor refuses, as one of more
- * values than it reads, is written as its marker, and a frame's arguments it refuses are left
- * out.
+ * A log call never throws for what it is handed: the redactor answers every text, a value it
+ * refuses, as one of more values than it reads, is written as its marker, and a frame's
+ * arguments it refuses are left out.
  */
 final readonly class RedactingProcessor implements ProcessorInterface
 {
@@ -132,14 +132,13 @@ final readonly class RedactingProcessor implements ProcessorInterface
         return $frame;
     }
 
-    /** `text` without what the rules match, or the marker where the redactor refuses it. */
+    /**
+     * `text` without what the rules match. The redactor answers every text, UTF-8 or not, so
+     * nothing here is refused.
+     */
     private function text(string $text): string
     {
-        try {
-            return $this->redactor->text($text);
-        } catch (Throwable) {
-            return $this->marker();
-        }
+        return $this->redactor->text($text);
     }
 
     /** What the redactor writes in place of what it removes. */

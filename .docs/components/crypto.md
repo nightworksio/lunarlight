@@ -74,12 +74,16 @@ What is here:
 - `PublicKey` and `PrivateKey`, read from SPKI, PKCS#8, PKCS#1, SEC1, PEM,
   JWK and COSE, and `SharedKey`. Neither private kind prints its key, and
   both are zeroed when dropped.
+- `SealingKey`, a 32-byte key of yours that values are sealed under with
+  associated data, in a form that carries its version.
 - `Signer`, `Verifier`, `Sealer`, `BoxSealer` and `KeyAgreement`, the ports.
 - JWS and JWT, DER and PEM, VAPID, and password hashes (Argon2id, bcrypt,
   PBKDF2).
 - X.509: a certificate and its names read, a chain checked to your roots
   and held to the name constraints of its authorities, and a certificate
-  signed by its own key or by an authority you hold (`x509::Authority`).
+  signed by its own key or by an authority you hold (`x509::Authority`),
+  which can be one you made for a few hosts and networks alone
+  (`x509::SelfSignedAuthority`).
   Hand over the issuers' revocation lists (`x509::RevocationList`,
   `Check::against`), and a certificate taken back, or one no list answers
   for, is refused.
@@ -127,7 +131,7 @@ each with an expiry. The issuer keeps a token's hash, never the token.
 // The host's signer and verifier, its random bytes and its clock.
 let crypto = RustCrypto::new(FakeRandom::seeded(1));
 let random = FakeRandom::seeded(2);
-let clock = FakeClock::at(Timestamp::from_second(1_800_000_000)?);
+let clock = StoppedClock::at(Timestamp::from_second(1_800_000_000)?);
 
 let key = SharedKey::new(Secret::named("TOKEN_KEY", vec![7; 32]))?;
 let signing = Signing::hmac("2026-12", key.clone())?;
@@ -348,7 +352,7 @@ const kept = id.key().toString(); // 'sha256:…'; never the id
 // On each request: the cookie's id is looked up by its key alone.
 const key = SessionKey.of(cookie);
 const limits = Limits.of().idle(3_600);
-const standing = limits.standing(record.created, record.seen, nowInSeconds);
+const standing = limits.standing(record.created, record.seen, new Date());
 // 'live', 'touch' (write `seen` again), 'idle' or 'expired' (end it)
 
 // And before anything is changed: the browser says where it was sent from.

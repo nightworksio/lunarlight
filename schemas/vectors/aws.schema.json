@@ -82,6 +82,41 @@
           "required": [
             "s3_form"
           ]
+        },
+        {
+          "required": [
+            "region"
+          ]
+        },
+        {
+          "required": [
+            "container_endpoint"
+          ]
+        },
+        {
+          "required": [
+            "container_request"
+          ]
+        },
+        {
+          "required": [
+            "container_answer"
+          ]
+        },
+        {
+          "required": [
+            "web_identity_request"
+          ]
+        },
+        {
+          "required": [
+            "web_identity_answer"
+          ]
+        },
+        {
+          "required": [
+            "error_name"
+          ]
         }
       ],
       "type": "object"

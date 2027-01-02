@@ -8,6 +8,7 @@ import {
     httpRequest,
 } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
+import { Asking, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import { MOST_ANSWER_BYTES } from './answer.ts';
 import { Metadata, type WellKnown } from './discovery.ts';
@@ -105,7 +106,7 @@ export class ProviderMetadata {
     #kept: Kept | undefined;
     #tried: Tried | undefined;
     /** The request under way, which settles once what it answered is kept. */
-    #asking: Promise<Metadata | Failure> | undefined;
+    readonly #asking = new Asking<Metadata | Failure>();
 
     /**
      * The metadata of `issuer`, published where `wellKnown` says, none fetched yet, kept as `keeping`
@@ -153,13 +154,13 @@ export class ProviderMetadata {
      * failure is answered again until the issuer may be asked again.
      */
     async metadata(send: Send, clock: Clock): Promise<Metadata> {
-        while (this.#asking !== undefined) {
+        while (this.#asking.under) {
             const held = this.#held(clock.now().getTime());
             if (held !== undefined) {
                 return held.metadata;
             }
             // Whoever asked may have fetched it.
-            await this.#asking;
+            await this.#asking.ended();
         }
         const now = clock.now().getTime();
         const answered = this.#answered(now);
@@ -167,10 +168,9 @@ export class ProviderMetadata {
             return unfailed(answered);
         }
         this.#tried = { at: now, failed: undefined };
-        this.#asking = this.#asked(send, clock);
         // Metadata that was read is kept, so it answers either way: as what is held, or as what was
         // read where it is past its last at once. A failure falls back on what was kept before.
-        const read = await this.#asking;
+        const read = await this.#asking.begin(() => this.#asked(send, clock));
         return this.#held(clock.now().getTime())?.metadata ?? unfailed<Metadata>(read);
     }
 
@@ -201,20 +201,16 @@ export class ProviderMetadata {
 
     /** What the issuer answers with `send`, kept, or why it gave none, as the last that was tried. */
     async #asked(send: Send, clock: Clock): Promise<Metadata | Failure> {
-        try {
-            const read = await this.#fetched(send);
-            const at = clock.now().getTime();
-            if (read instanceof Failure) {
-                this.#tried = { at, failed: read };
-                return read;
-            }
-            const [metadata, lasts] = read;
-            this.#kept = { metadata, at, lasts };
-            this.#tried = { at, failed: undefined };
-            return metadata;
-        } finally {
-            this.#asking = undefined;
+        const read = await this.#fetched(send);
+        const at = clock.now().getTime();
+        if (read instanceof Failure) {
+            this.#tried = { at, failed: read };
+            return read;
         }
+        const [metadata, lasts] = read;
+        this.#kept = { metadata, at, lasts };
+        this.#tried = { at, failed: undefined };
+        return metadata;
     }
 
     /** The metadata the issuer answers with `send`, and how many seconds it is kept, or why it gave none. */
@@ -231,7 +227,7 @@ export class ProviderMetadata {
             return [metadata, lasts];
         } catch (error) {
             // What refuses an answer is a `Failure`.
-            return error as Failure;
+            return thrownAs(error, Failure);
         }
     }
 }

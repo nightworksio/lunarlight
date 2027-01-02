@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "taken/a-known-value-after-the-sign-of-a-flag-and-what-is-glued",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "taken": "--password=two\nab>-"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password=[REDACTED]>-",
+      "taken": [
+        "two\nab"
+      ]
+    }
+  }
+}

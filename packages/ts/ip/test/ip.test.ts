@@ -22,7 +22,7 @@ test("the bounds, the kinds and the registries are the crate's own", () => {
         MOST_ADDRESS_BYTES,
         MOST_RANGE_BYTES,
     });
-    expect(kinds).toEqual(KINDS);
+    expect(kinds).toEqual(KINDS.map((kind) => [kind, says(kind)]));
     expect(SPECIAL).toBe(source('crates/lunarlight-ip/data/special.txt'));
 });
 

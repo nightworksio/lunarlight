@@ -1,0 +1,28 @@
+{
+  "component": "catalog",
+  "case": "dropped/listed-nowhere",
+  "input": {
+    "before": {
+      "catalog.toml": "prefix = \"acme\"\n\n[retired]\nc = { since = \"1\" }\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n\n[b]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    },
+    "now": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "dropped_id",
+        "file": "catalog.toml",
+        "id": "acme.b"
+      },
+      {
+        "kind": "dropped_id",
+        "file": "catalog.toml",
+        "id": "acme.c"
+      }
+    ]
+  }
+}

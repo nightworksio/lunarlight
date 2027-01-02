@@ -5,7 +5,7 @@ use std::time::Duration;
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Request, StatusCode};
 use lunarlight_port::poll_once;
-use lunarlight_testkit::{Counted, FakeTimer, poll_with};
+use lunarlight_testkit::{Counted, StoppedTimer, poll_with};
 
 use super::*;
 use crate::testing::{answered, kind, unwired};
@@ -46,7 +46,7 @@ fn streaming(kept: &Arc<Mutex<Vec<Publisher>>>) -> App<(), Held> {
 
 /// What `writing` writes next, as text, each wait the timer is asked for
 /// passed.
-fn next(timer: &FakeTimer, writing: &mut Writing) -> Option<String> {
+fn next(timer: &StoppedTimer, writing: &mut Writing) -> Option<String> {
     let piece = timer.ran(writing.piece()).unwrap();
     piece.map(|bytes| String::from_utf8(bytes).unwrap())
 }
@@ -67,7 +67,7 @@ fn a_stream_is_answered_200_as_text_event_stream_kept_by_no_cache() {
 #[test]
 fn each_event_published_is_written_in_order_and_the_stream_ends_once_its_publishers_go() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let mut writing = events(answered(&streaming(&kept), asked(&[]))).writing(timer.clone());
     let publisher = kept.lock().unwrap().pop().unwrap();
     let other = publisher.clone();
@@ -91,7 +91,7 @@ fn each_event_published_is_written_in_order_and_the_stream_ends_once_its_publish
 #[test]
 fn a_quiet_stream_is_kept_open_by_a_comment_each_heartbeat() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let events = events(answered(&streaming(&kept), asked(&[])));
     let mut writing = events
         .heartbeat(Duration::from_secs(5))
@@ -122,7 +122,7 @@ fn a_heartbeat_is_a_second_apart_at_least_and_fifteen_unless_it_is_set() {
 #[test]
 fn a_stream_that_asks_for_a_retry_writes_it_first() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let events = events(answered(&streaming(&kept), asked(&[])));
     let mut writing = events
         .retry(Duration::from_millis(2500))
@@ -136,7 +136,8 @@ fn a_stream_that_asks_for_a_retry_writes_it_first() {
     let too_long =
         Duration::from_millis(lunarlight_sse::MOST_RETRY).saturating_add(Duration::from_millis(1));
     let events = events_of(&kept);
-    assert!(events.retry(too_long).is_err());
+    let refused = events.retry(too_long).map(drop);
+    assert_eq!(refused.unwrap_err().kind(), "retry_too_long");
 }
 
 /// Another stream of the application of `kept`.
@@ -147,12 +148,15 @@ fn events_of(kept: &Arc<Mutex<Vec<Publisher>>>) -> Events {
 #[test]
 fn a_stream_keeps_no_more_than_its_capacity_and_holds_its_publisher_back() {
     let kept: Arc<Mutex<Vec<Publisher>>> = Arc::default();
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let mut writing = events_of(&kept).writing(timer.clone());
     let publisher = kept.lock().unwrap().pop().unwrap();
     publisher.try_send(&Frame::message("1")).unwrap();
     publisher.try_send(&Frame::message("2")).unwrap();
-    assert_eq!(publisher.try_send(&Frame::message("3")), Err(Unsent::Full));
+    assert_eq!(
+        publisher.try_send(&Frame::message("3")),
+        Err(EventError::Full)
+    );
     let third = Frame::message("3");
     let mut sending = Box::pin(publisher.send(&third));
     assert_eq!(poll_once(sending.as_mut()), Poll::Pending);
@@ -233,8 +237,14 @@ fn a_publisher_is_told_once_its_stream_s_client_went() {
     assert!(!publisher.is_gone());
     drop(events);
     assert!(publisher.is_gone());
-    assert_eq!(poll_once(sending.as_mut()), Poll::Ready(Err(Unsent::Gone)));
-    assert_eq!(publisher.try_send(&Frame::message("4")), Err(Unsent::Gone));
+    assert_eq!(
+        poll_once(sending.as_mut()),
+        Poll::Ready(Err(EventError::Gone))
+    );
+    assert_eq!(
+        publisher.try_send(&Frame::message("4")),
+        Err(EventError::Gone)
+    );
     assert_eq!(format!("{publisher:?}"), "Publisher { gone: true }");
 }
 
@@ -245,10 +255,10 @@ fn an_event_longer_than_a_stream_takes_is_refused() {
     let publisher = kept.lock().unwrap().pop().unwrap();
     let long = Frame::message(&"x".repeat(MOST_EVENT));
     let refused = publisher.try_send(&long);
-    assert_eq!(refused, Err(Unsent::TooLong { most: MOST_EVENT }));
+    assert_eq!(refused, Err(EventError::TooLong { most: MOST_EVENT }));
     assert_eq!(
         poll_once(publisher.send(&long)),
-        Poll::Ready(Err(Unsent::TooLong { most: MOST_EVENT }))
+        Poll::Ready(Err(EventError::TooLong { most: MOST_EVENT }))
     );
     let fits = Frame::message(&"x".repeat(MOST_EVENT.saturating_sub("data: \n\n".len())));
     assert_eq!(publisher.try_send(&fits), Ok(()));
@@ -256,7 +266,7 @@ fn an_event_longer_than_a_stream_takes_is_refused() {
 
 #[test]
 fn a_stream_produced_by_its_handler_writes_what_it_produced_and_ends() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let app = App::new(())
         .events("/events", |stream: EventStream| async move {
             stream.produced(1, |publisher| async move {
@@ -278,7 +288,7 @@ fn a_stream_produced_by_its_handler_writes_what_it_produced_and_ends() {
 
 #[test]
 fn another_publisher_of_a_stream_holds_it_open_until_it_is_dropped_too() {
-    let timer = FakeTimer::default();
+    let timer = StoppedTimer::default();
     let app = App::new(())
         .events("/events", |stream: EventStream| async move {
             stream.produced(1, |publisher| async move {
@@ -357,7 +367,7 @@ fn nothing_a_stream_carries_is_shown() {
     let shown = format!("{events:?}");
     assert!(!shown.contains("tok-4f9a"));
     assert!(shown.contains("waiting: 1"));
-    let writing = events.writing(FakeTimer::default());
+    let writing = events.writing(StoppedTimer::default());
     assert_eq!(
         format!("{writing:?}"),
         "Writing { events: Events { waiting: 1, heartbeat: 15s, produced: false, .. }, .. }"
@@ -372,13 +382,13 @@ fn nothing_a_stream_carries_is_shown() {
 fn each_reason_an_event_was_not_published_has_its_kind_and_sentence() {
     for (unsent, kind, said) in [
         (
-            Unsent::Full,
+            EventError::Full,
             "full",
             "the stream keeps as many unread events as it may",
         ),
-        (Unsent::Gone, "gone", "the stream's client went"),
+        (EventError::Gone, "gone", "the stream's client went"),
         (
-            Unsent::TooLong { most: 8 },
+            EventError::TooLong { most: 8 },
             "too_long",
             "the event is longer than the 8 bytes a stream takes",
         ),

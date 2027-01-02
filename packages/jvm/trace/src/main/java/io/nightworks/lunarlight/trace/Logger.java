@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.trace;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -36,7 +35,7 @@ public final class Logger implements AutoCloseable {
         records =
                 new Records(
                         "logger",
-                        FullEngine.keep(
+                        PackageEngine.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_logger_new")
                                                 .text(described)
@@ -64,7 +63,7 @@ public final class Logger implements AutoCloseable {
         emitted.put("attributes", attributes.written());
         emitted.put("context", context == null ? null : context.written());
         Instant now = options.clock().instant();
-        FullEngine.run(
+        PackageEngine.ENGINE.run(
                 frame -> {
                     records.call(frame, "emit").json(emitted).moment(now).done();
                     return null;
@@ -102,7 +101,7 @@ public final class Logger implements AutoCloseable {
     public void settle(Export export, IOException failure) {
         Given.here(export, "export");
         Given.here(failure, "failure");
-        records.settle(export, failure);
+        throw records.lost(export, failure);
     }
 
     /** Sends what is held now, as {@link Tracer#flush} does: how many the collector took. */

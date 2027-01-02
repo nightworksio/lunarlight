@@ -10,7 +10,7 @@
 // what is in a list or an object `MOST_DEPTH` deep. So this reading is bounded as the engine's is,
 // and a value of a few objects held in many places is refused here, before it is written out.
 
-import { wellFormed } from '@nightworksio/lunarlight-bytes';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { MOST_DEPTH, MOST_VALUES } from './engine.ts';
 import { TooMany } from './error.ts';

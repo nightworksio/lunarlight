@@ -4,14 +4,14 @@
 // and every member the crate's type names is read, the ones it keeps nothing of too. Whatever is
 // not as it is read is `malformed`.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { isWhole, textOf } from '@nightworksio/lunarlight-shared';
 import { Limits, type Node, parse } from '@nightworksio/lunarlight-json';
 
 import { ForgeError } from './error.ts';
 import { Moment } from './moment.ts';
 
 /** The arrays and objects open at once that the Rust crate's reader takes: it refuses the 128th. */
-const DEPTH = 127;
+const MOST_DEPTH = 127;
 
 /**
  * The name each node read was asked for by, which a refusal says it is of: a member's own, and that
@@ -91,7 +91,7 @@ export function bodyText(body: Uint8Array | string): string {
 /** The value `body` is, read whole, where it is JSON. */
 export function root(body: string): Node {
     try {
-        return parse(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH)).root();
+        return parse(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(MOST_DEPTH)).root();
     } catch {
         throw malformed();
     }
@@ -169,7 +169,7 @@ export function wholeIn(node: Node): number {
     const written = node.kind === 'number' ? node.said : undefined;
     if (
         typeof written !== 'string' ||
-        !/^(?:0|[1-9]\d*)$/.test(written) ||
+        !isWhole(written) ||
         Number(written) > Number.MAX_SAFE_INTEGER
     ) {
         throw malformed(node);

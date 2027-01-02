@@ -6,7 +6,6 @@ namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
 use Closure;
-use Error;
 use Lunarlight\Ident\Country;
 use Lunarlight\Ident\Dialling;
 use Lunarlight\Ident\Gtin;
@@ -281,36 +280,6 @@ final class IdentAnswersTest extends TestCase
             }
         }
         self::assertSame(['IBAN', 'GR'], [Scheme::Iban->called(), Country::Greece->iso()]);
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $scope = self::class;
-        foreach ([
-            IdentError::class,
-            Gtin::class,
-            Iban::class,
-            Kvk::class,
-            Postcode::class,
-            Vat::class,
-            Dialling::class,
-            Phone::class,
-            Reading::class,
-            Sums::class,
-        ] as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-        self::fail("{$class} was made");
     }
 
     /** How the country of calling code `code` dials, by ITU-T's prefixes. */

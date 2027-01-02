@@ -1,5 +1,5 @@
-use lunarlight_moth::Level;
-use lunarlight_queue::{Consumer, Failure, KvQueue, Received};
+use lunarlight_log::Level;
+use lunarlight_queue::{Consumer, KvQueue, Received, WorkError};
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 
@@ -43,7 +43,7 @@ fn what_a_server_says_of_itself_goes_where_and_through_what_it_is_told() {
 
 #[tokio::test]
 async fn an_application_that_consumes_a_queue_is_refused_before_it_starts() {
-    let handler = |_: Received<Errand>| async { Ok::<(), Failure>(()) };
+    let handler = |_: Received<Errand>| async { Ok::<(), WorkError>(()) };
     let app = App::new(())
         .starting("never", async {
             Err::<(), _>(std::io::Error::other("the application is not started"))
@@ -65,7 +65,7 @@ async fn a_queue_in_memory_is_polled_until_the_server_stops_and_said_to_be_lost_
     let (handing, mut handed) = tokio::sync::mpsc::unbounded_channel();
     let handler = move |received: Received<Errand>| {
         handing.send(received.message().0).ok();
-        async { Ok::<(), Failure>(()) }
+        async { Ok::<(), WorkError>(()) }
     };
     let app = App::new(())
         .queue(Consumer::new(errand_queue().unwrap(), handler, Undrawn))
@@ -97,7 +97,7 @@ async fn a_queue_in_memory_is_polled_until_the_server_stops_and_said_to_be_lost_
 
 #[tokio::test]
 async fn a_server_over_a_queue_that_lasts_says_nothing_of_a_stop() {
-    let clock = lunarlight_testkit::FakeClock::default();
+    let clock = lunarlight_testkit::StoppedClock::default();
     let queue = lunarlight_testkit::FakeBacklog::new(&clock, Duration::from_secs(60)).unwrap();
     let (notes, kept) = crate::testing::kept(None);
     let sink = Arc::clone(&notes.sink);

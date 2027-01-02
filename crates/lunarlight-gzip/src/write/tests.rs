@@ -87,9 +87,31 @@ fn a_whole_block_is_packed_as_it_is_made_whole_and_no_sooner() {
     assert_eq!(gzip.waiting().len(), BLOCK - 1);
     assert_ne!(gzip.push(b"a"), b"");
     assert_eq!(gzip.waiting(), b"");
-    // What a match may reach back to is kept, and nothing before it.
+    // What a match may reach back to is kept, and what is before it is
+    // forgotten once twice as much is there.
+    let _ = gzip.push(&mixed(BLOCK));
+    assert_eq!(gzip.window.len(), MOST_KEPT);
     let _ = gzip.push(&mixed(BLOCK));
     assert_eq!(gzip.window.len(), WINDOW);
+}
+
+#[test]
+fn a_stream_that_flushes_each_byte_is_read_again_and_kept_within_its_bound() {
+    // After two blocks, so that the window is full and the first flush cuts
+    // it.
+    let whole = TEXT.iter().copied().cycle().take(2 * BLOCK + 2_000);
+    let bytes: Vec<u8> = whole.collect();
+    let (blocks, rest) = bytes.split_at(2 * BLOCK);
+    let mut gzip = Packer::new();
+    let mut packed = gzip.push(blocks);
+    assert_eq!(gzip.window.len(), MOST_KEPT);
+    for byte in rest {
+        packed.extend(gzip.push(std::slice::from_ref(byte)));
+        packed.extend(gzip.flush());
+    }
+    assert_eq!(gzip.window.len(), WINDOW + 1_999);
+    packed.extend(gzip.finish());
+    assert_eq!(unpacked(&packed), bytes);
 }
 
 #[test]

@@ -47,7 +47,9 @@
           "allowed_to_fail": false
         },
         "sha": "6113728f27ae82c7b1a177c8d03f9e96e0adf246",
-        "changed": "2019-05-15T15:20:55Z"
+        "changed": "2019-05-15T15:20:55Z",
+        "branches": null,
+        "branches_cut_short": false
       }
     }
   }

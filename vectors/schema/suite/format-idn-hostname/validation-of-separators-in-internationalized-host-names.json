@@ -1,0 +1,115 @@
+{
+  "component": "schema",
+  "case": "suite/format-idn-hostname/validation-of-separators-in-internationalized-host-names",
+  "input": {
+    "description": "validation of separators in internationalized host names",
+    "schema": "{\"format\": \"idn-hostname\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "single dot",
+        "data": "\".\""
+      },
+      {
+        "description": "single ideographic full stop",
+        "data": "\"\\u3002\""
+      },
+      {
+        "description": "single fullwidth full stop",
+        "data": "\"\\uff0e\""
+      },
+      {
+        "description": "single halfwidth ideographic full stop",
+        "data": "\"\\uff61\""
+      },
+      {
+        "description": "dot as label separator",
+        "data": "\"a.b\""
+      },
+      {
+        "description": "ideographic full stop as label separator",
+        "data": "\"a\\u3002b\""
+      },
+      {
+        "description": "fullwidth full stop as label separator",
+        "data": "\"a\\uff0eb\""
+      },
+      {
+        "description": "halfwidth ideographic full stop as label separator",
+        "data": "\"a\\uff61b\""
+      },
+      {
+        "description": "leading dot",
+        "data": "\".example\""
+      },
+      {
+        "description": "leading ideographic full stop",
+        "data": "\"\\u3002example\""
+      },
+      {
+        "description": "leading fullwidth full stop",
+        "data": "\"\\uff0eexample\""
+      },
+      {
+        "description": "leading halfwidth ideographic full stop",
+        "data": "\"\\uff61example\""
+      },
+      {
+        "description": "trailing dot",
+        "data": "\"example.\""
+      },
+      {
+        "description": "trailing ideographic full stop",
+        "data": "\"example\\u3002\""
+      },
+      {
+        "description": "trailing fullwidth full stop",
+        "data": "\"example\\uff0e\""
+      },
+      {
+        "description": "trailing halfwidth ideographic full stop",
+        "data": "\"example\\uff61\""
+      },
+      {
+        "description": "label too long if separator ignored (full stop)",
+        "data": "\"\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1.com\""
+      },
+      {
+        "description": "label too long if separator ignored (ideographic full stop)",
+        "data": "\"\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u3002com\""
+      },
+      {
+        "description": "label too long if separator ignored (fullwidth full stop)",
+        "data": "\"\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\uff0ecom\""
+      },
+      {
+        "description": "label too long if separator ignored (halfwidth ideographic full stop)",
+        "data": "\"\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\u03c1\\u03ac\\u03b4\\u03b5\\u03b9\\u03b3\\u03bc\\u03b1\\u03c0\\u03b1\\uff61com\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

@@ -11,12 +11,15 @@
 //! The case's directory says what is asked of its input:
 //!
 //! - `endpoint/`: `{ "endpoint" }`, the text of an endpoint. `ok` is
-//!   `{ "origin", "host" }`.
+//!   `{ "origin", "host", "service" }`, the push service's name, or `null`
+//!   where it is at none that is known.
 //! - `topic/`: `{ "topic" }`. `ok` is the topic.
 //! - `subscription/`: `{ "json" }`, the text a browser's
 //!   `PushSubscription.toJSON()` writes, or
-//!   `{ "endpoint", "p256dh", "auth" }`. `ok` is `{ "endpoint", "p256dh" }`,
-//!   the key written again in base64url without padding.
+//!   `{ "endpoint", "p256dh", "auth" }`, with `"known": true` where it is
+//!   held to the push services that are known. `ok` is
+//!   `{ "endpoint", "p256dh" }`, the key written again in base64url without
+//!   padding.
 //! - `request/`: `{ "key", "subject", "now", "lifetime", "subscription",
 //!   "message", "drawn" }`. `key` is the application server's,
 //!   `{ "public", "private" }` in base64url; `now` is the time the clock
@@ -40,8 +43,8 @@
 //!   wait `null` where there is none.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`. The kinds are
-//! `endpoint`, `subscription`, `keys`, `topic`, `ttl`, `too_long`,
-//! `lifetime`, `sealing` and `signing`.
+//! `endpoint`, `service`, `subscription`, `keys`, `topic`, `ttl`,
+//! `too_long`, `lifetime`, `sealing` and `signing`.
 //!
 //! # Sources
 //!
@@ -64,9 +67,9 @@ mod runner {
     use lunarlight_secret::Secret;
     use lunarlight_testkit::exchange::response;
     use lunarlight_testkit::vectors::{Vector, unhex};
-    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
     use lunarlight_webpush::{
-        Answer, Endpoint, Error, Message, Sender, Subscription, Topic, Urgency,
+        Answer, Endpoint, Error, Message, PushService, Sender, Subscription, Topic, Urgency,
     };
     use serde_json::{Value as Json, json};
 
@@ -88,7 +91,11 @@ mod runner {
 
     fn endpoint(input: &Json) -> Result<Json, Error> {
         let read = Endpoint::new(text(&input["endpoint"]))?;
-        Ok(json!({ "origin": read.origin(), "host": read.host() }))
+        Ok(json!({
+            "origin": read.origin(),
+            "host": read.host(),
+            "service": read.service().map(PushService::name),
+        }))
     }
 
     fn topic(input: &Json) -> Result<Json, Error> {
@@ -107,7 +114,10 @@ mod runner {
     }
 
     fn subscription(input: &Json) -> Result<Json, Error> {
-        let read = read_subscription(input)?;
+        let mut read = read_subscription(input)?;
+        if input.get("known") == Some(&json!(true)) {
+            read = read.known()?;
+        }
         Ok(json!({
             "endpoint": read.endpoint().expose(),
             "p256dh": read.keys().public().to_base64url(),
@@ -145,7 +155,7 @@ mod runner {
         let mut sender = Sender::new(
             RustCrypto::new(FakeRandom::seeded(8291)),
             RustCrypto::new(FakeRandom::of(unhex(text(&input["drawn"])).unwrap())),
-            FakeClock::at(now),
+            StoppedClock::at(now),
             key.clone(),
             subject,
         );

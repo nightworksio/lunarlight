@@ -1,6 +1,6 @@
 // What names a session over HTTP, and what names an event of a stream.
 
-import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 

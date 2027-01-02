@@ -6,8 +6,8 @@ use std::fmt;
 
 use jiff::Timestamp;
 use lunarlight_http::MediaType;
+use lunarlight_http::trace_context::{SpanContext, TRACEPARENT, TRACESTATE};
 use lunarlight_json::parse_unique;
-use lunarlight_trace::{SpanContext, TRACEPARENT, TRACESTATE};
 
 use crate::value::{self, Value};
 use crate::{Error, Kind, Limits};
@@ -535,6 +535,8 @@ pub(crate) const fn unread(kind: lunarlight_json::Kind) -> Kind {
         lunarlight_json::Kind::TooLarge { .. } => Kind::TooLarge,
         lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
         lunarlight_json::Kind::Repeated => Kind::Repeated,
+        // Of an event read by itself: what is no object is none.
+        lunarlight_json::Kind::NotAnObject => Kind::NotAnEvent,
         _ => Kind::Json,
     }
 }

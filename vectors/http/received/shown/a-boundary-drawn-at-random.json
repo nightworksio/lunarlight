@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "received/shown/a-boundary-drawn-at-random",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=0123456789abcdef0123456789abcdef"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "Content-Type",
+        "multipart/form-data; boundary=[REDACTED]"
+      ]
+    ]
+  }
+}

@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
+use lunarlight_contract::{ERRORS, ERRORS_CUT};
 use lunarlight_json::Limits as JsonLimits;
 use lunarlight_moth::{App, Limits, Runs, Stage, StartError};
 use serde::Deserialize;
@@ -129,6 +130,36 @@ fn a_body_off_its_type_is_answered_with_every_place_at_once() {
         r#""errors_cut":false}"#,
     );
     assert_eq!(text, format!("{}{places}", blank("4 places")));
+}
+
+/// How often [`Costly`] was read from a body.
+static READ: AtomicUsize = AtomicUsize::new(0);
+
+/// A body that says how often it is read.
+struct Costly;
+
+impl<'de> Deserialize<'de> for Costly {
+    fn deserialize<D: serde::Deserializer<'de>>(read: D) -> Result<Self, D::Error> {
+        READ.fetch_add(1, Ordering::SeqCst);
+        let serde::de::IgnoredAny = Deserialize::deserialize(read)?;
+        Ok(Self)
+    }
+}
+
+impl Typed for Costly {
+    const NAME: &str = "Costly";
+    const SCHEMA: &str = r#"{"type": "object", "required": ["text"]}"#;
+}
+
+#[test]
+fn a_body_off_its_type_is_read_into_nothing() {
+    let take = |Valid(_): Valid<Costly>| async { "read" };
+    let app = App::new(()).post("/notes", take).unwrap();
+    assert_eq!(posted(&app, "{}").0, 422);
+    assert_eq!(posted(&app, "{").0, 400);
+    assert_eq!(READ.load(Ordering::SeqCst), 0);
+    assert_eq!(posted(&app, r#"{"text":1}"#), (200, "read".to_owned()));
+    assert_eq!(READ.load(Ordering::SeqCst), 1);
 }
 
 #[test]
@@ -421,7 +452,8 @@ fn an_application_whose_route_reads_a_type_of_a_format_no_one_knows_does_not_sta
          it names the format `emali` at `/properties/mail/format` of `Misnamed`; did you mean `email`?"
     );
     let app = App::new(()).post("/notes", called).unwrap();
-    assert!(started(app).is_err());
+    let refused = unstarted(app);
+    assert!(refused.contains("the format `phone`"), "{refused}");
     // The type named is the one a body was to be read as, and the format
     // is said of the one whose schema names it.
     let used = read::<Called>().err().map(|untyped| {
@@ -435,7 +467,7 @@ fn an_application_whose_route_reads_a_type_of_a_format_no_one_knows_does_not_sta
 }
 
 /// How many times the schema of [`Counted`] was read.
-static READ: AtomicUsize = AtomicUsize::new(0);
+static SCHEMA_READ: AtomicUsize = AtomicUsize::new(0);
 
 /// A type that counts each reading of its schema.
 #[derive(Deserialize)]
@@ -446,7 +478,7 @@ impl Typed for Counted {
     const SCHEMA: &str = r#"{"type": "object"}"#;
 
     fn uses(_: &mut Types) {
-        READ.fetch_add(1, Ordering::SeqCst);
+        SCHEMA_READ.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -456,12 +488,12 @@ fn a_type_s_schema_is_read_once_for_each_route_that_reads_it() {
         "read"
     }
     let app = App::new(()).post("/notes", counted).unwrap();
-    assert_eq!(READ.load(Ordering::SeqCst), 1);
+    assert_eq!(SCHEMA_READ.load(Ordering::SeqCst), 1);
     for _ in 0..2 {
         assert_eq!(posted(&app, "{}"), (200, "read".to_owned()));
         assert_eq!(posted(&app, "[]").0, 422);
     }
-    assert_eq!(READ.load(Ordering::SeqCst), 1);
+    assert_eq!(SCHEMA_READ.load(Ordering::SeqCst), 1);
 }
 
 /// A failure of the keyword `keyword` at `at` of a schema.
@@ -608,7 +640,7 @@ fn each_refusal_says_whose_fault_it_is() {
 /// What an application that names a code of its own answers.
 #[cfg(feature = "problem")]
 mod coded {
-    use lunarlight_moth::Line;
+    use lunarlight_log::Line;
     use lunarlight_problem::Explain;
 
     use super::*;

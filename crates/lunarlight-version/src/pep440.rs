@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use crate::number::{UNSIGNED, digits, number};
+use lunarlight_bytes::leading_digits;
+
+use crate::number::{MOST_UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// What may stand between the parts of a version, and is read as nothing.
@@ -72,6 +74,11 @@ enum Local {
 /// that folded the case of other letters would read some of them as
 /// letters of the pattern. A number is held up to 2⁶⁴ − 1, and one past it
 /// refused.
+///
+/// `==` and [`Hash`] compare the normalized form, trailing zeros of the
+/// release included, and [`against`](Self::against) compares order: `1.0`
+/// and `1.0.0` are unequal and the same version. A set of versions keeps
+/// both; one that should keep one of each order compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Pep440 {
     epoch: u64,
@@ -391,8 +398,8 @@ impl Reader<'_> {
             let start = self.at;
             let end = start.saturating_add(length);
             let segment = self.text.get(start..end).unwrap_or_default();
-            segments.push(if digits(segment) == length {
-                Local::Number(number(segment, self.place(start), UNSIGNED)?)
+            segments.push(if leading_digits(segment) == length {
+                Local::Number(number(segment, self.place(start), MOST_UNSIGNED)?)
             } else {
                 Local::Word(segment.to_owned())
             });
@@ -406,7 +413,7 @@ impl Reader<'_> {
 
     /// A number, where digits start here.
     fn number(&mut self) -> Result<Option<u64>, Error> {
-        let length = digits(self.rest());
+        let length = leading_digits(self.rest());
         if length == 0 {
             return Ok(None);
         }
@@ -415,7 +422,7 @@ impl Reader<'_> {
         let value = number(
             self.text.get(start..end).unwrap_or_default(),
             self.place(start),
-            UNSIGNED,
+            MOST_UNSIGNED,
         )?;
         self.at = end;
         Ok(Some(value))

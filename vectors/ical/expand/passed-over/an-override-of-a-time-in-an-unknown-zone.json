@@ -1,0 +1,38 @@
+{
+  "component": "ical",
+  "case": "expand/passed-over/an-override-of-a-time-in-an-unknown-zone",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:lost@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;TZID=Nowhere/Else:20261224T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:lost@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;TZID=Nowhere/Else:20261224T100000\r\nDTSTART:20261224T110000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:nine@example.com\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:nine\r\nDTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-26T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-12-24T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-12-24T10:00:00Z"
+          },
+          "summary": "nine"
+        }
+      ],
+      "cut_short": false,
+      "unread": [
+        {
+          "error": "zone",
+          "at": 121,
+          "line": 7
+        },
+        {
+          "error": "zone",
+          "at": 244,
+          "line": 12
+        }
+      ]
+    }
+  }
+}

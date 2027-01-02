@@ -65,7 +65,8 @@ Spin's `Config::read` does the same.
 ### Without a database
 
 `Server` serves an application and opens nothing for it. Scheduled jobs
-run; an application that consumes a queue does not start:
+run; a job an answer wakes is kept in memory, and lost where the process ends
+before its instant. An application that consumes a queue does not start:
 
 <!-- from: crates/lunarlight-moth-tokio/src/listen.rs -->
 
@@ -110,17 +111,20 @@ let server = Server::new().connections(connections);
 | Setting | Default | Change it when |
 |---|---|---|
 | `most` | 512 connections at a time | the process may open more than 1,024 files |
+| `full` | one that finds no place waits | whoever runs the process reaches it beside its clients |
 | `held` | 256 streams and WebSockets | the application is mostly these; raise `most` too |
 | `per_client` | no limit | clients reach the process with no proxy in front |
 | `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
 | `body` | 30 s for a whole body | you raise `Limits::body`; a body [read in pieces](large-bodies.md) has bounds of its own |
 | `stalled` | 30 s with nothing read | clients pause for longer |
+| `message` | 2 min to write one of a WebSocket's | you send more than a mebibyte at once to slow clients |
 | `life` | 5 min | a handler runs for longer |
 | `rest` | 100 ms after a failed accept | rarely |
 | `kept` | `true` | each connection should carry one request |
 | `protocols` | HTTP/1.1 alone | your proxy speaks HTTP/2 to the process |
 
-When every place is taken, the next connection waits. One stream or
+When every place is taken, the next connection waits, unless `full` says it is
+closed. One stream or
 WebSocket more than `held` is answered `503`. The host's log says both.
 
 Without `per_client`, one client that keeps connecting can take every
@@ -144,6 +148,24 @@ Behind a proxy, use the proxy's own limit, which costs the process nothing.
 request then counts for the client the proxy names, and one more is
 answered `429`. Leave it off behind a proxy you have not named, as every
 client would share one's places.
+
+Keep places for yourself where a few clients could take every one. What does
+not fit is then closed at once, so nobody waits behind them:
+
+<!-- from: crates/lunarlight-moth-hyper/src/connections.rs -->
+
+```rust
+connections.full = Full::Closes { loopback: 8 };
+```
+
+The eight are for connections from the machine itself, beside `most`, told by
+the address that connects and by no header. More than eight take places of
+anybody's while there is room. `per_client` and `held` do not hold
+these.
+
+A proxy on the same machine connects from it too. Name it with `App::trusting`
+and it has none of these places. One you do not name takes them for all its
+clients: keep none then.
 
 ### More than one listener
 
@@ -266,7 +288,8 @@ serve!(build);
 ```
 
 The crate's `fetch.js` is imported by the runtime's main module, and its
-`node.js` serves the module in Node:
+`node.js` serves the module in Node. `host(app, ports)` is one application:
+call it once for each set of ports, and keep what it answers:
 
 ```text
 import { readFileSync } from "node:fs";
@@ -281,11 +304,33 @@ await listen(served, { port: 8080 });
 every(served);
 ```
 
+In Node, Bun and Deno, `sockets.js` holds a `connect` to hand in, which a mail
+server or a database is spoken to through and which turns to TLS in place.
+Where anybody else may name the place, a webhook's or a feed's, hand in
+`outward(app)`'s: a `connect`, and a `fetch` for Node and Deno, that look a
+name up once and reach addresses out on the internet alone.
+
+Hand both in side by side, `{ fetch, connect, checked: outward(app).fetch }`,
+and take the second with `ports.http_named("checked", policy)`.
+
 Each request is handed in with `given`: `client`, who sent it,
 `waitUntil(promise)`, which the work after its answer is handed to, and
-`wake(job, at)`, which a job the answer wakes is handed to. Where no
-`waitUntil` is handed in, one that logs what the work threw is; where no
-`wake` is, the job runs at its instant within `waitUntil`.
+`wake(job, at)`, which a job the answer or a job wakes is handed to. Where no
+`waitUntil` is handed in, one that logs what the work threw is; where no `wake`
+is, the job runs at its instant within `waitUntil`.
+
+On a Worker, hand in `waitUntil` always: work that is `finishing` is kept going
+by it where its client hangs up.
+
+On a Worker, set a compatibility date of 2024-10-14 or later: several requests
+of an isolate wait for one another, at its start and at every lock they share,
+and the runtime lets them only from then on.
+
+On a Worker, `object.js` is the class of a Durable Object that keeps the
+jobs that were woken and runs each by its alarm, and `waker(env.WAKES)` the
+`wake` that leaves one with it. A job that fails is run again, six times at
+most, so it is one that may run twice. Your own class may extend it and share
+its one alarm: `super.alarm(info)` answers when the next wake is due.
 
 The runtime has no cron of the application's own: `jobs()` names each
 job with its period, `run(job, at)` runs one, and `every(served)` runs
@@ -306,12 +351,12 @@ context takes its bindings from `env`, each by its name:
 use std::error::Error;
 
 use lunarlight_moth::App;
-use lunarlight_moth_workers::d1::D1;
+use lunarlight_moth_workers::d1::D1Sql;
 use lunarlight_moth_workers::{Console, Env, Worker, serve};
 
 /// What the application's handlers use, as this host gives it.
 struct Context {
-    notes: D1,
+    notes: D1Sql,
 }
 
 async fn home() -> &'static str {
@@ -367,9 +412,9 @@ once: an alarm whose work failed fires again.
 
 While Cloudflare rolls a Worker out, a Worker and an object of two versions
 call each other. So deploy what reads a new call or a new reply first, and
-what writes it next. A reply the Worker cannot read is `Uncalled::Unread`: the
+what writes it next. A reply the Worker cannot read is `CallError::Unread`: the
 object did the work, so asking again may do it twice. A failure the Worker does
-not know is `Uncalled::Unknown`: the object did not do the work.
+not know is `CallError::Unknown`: the object did not do the work.
 
 ### A bot's session in an object
 
@@ -391,6 +436,39 @@ up from the place it kept where the object was let go of. Discord
 replays what it dispatched in between. Set the first alarm with
 `Object::wake_after` from a call or a request, and clear it with
 `wake_never` to stop it coming round.
+
+The session reads nothing while your bot works on a dispatch, so **one that
+takes longer than a minute may come twice**. After fifteen minutes,
+unless `work_within` says otherwise, the work is dropped, a line on the
+console says so, and the dispatch counts as handled. Hand longer work to a
+queue or a workflow.
+
+`SlackGateway` holds a Slack app's session in Socket Mode the same way:
+
+<!-- from: crates/lunarlight-moth-workers/examples/slack_probe.rs -->
+
+```rust
+let app = SlackGateway::new(token, http, sockets.clone(), Desk)?
+    .every(HALF)
+    .work_within(MOST);
+```
+
+Hand `Worker::alarm` the one, or both as `(bot, app)`: a pair of works is
+one alarm's, so one object may hold two sessions.
+
+Each envelope is acknowledged within Slack's three seconds, and your
+handler's work goes on beside the session where it takes longer. Each is
+handed over once, even after the object was let go of, by a mark in its
+SQLite database. So work that was cut off is not taken up again: write
+down what must be done before you begin it.
+
+Your handler has fifteen minutes for a piece of work, unless `work_within`
+says otherwise. Past it the work is dropped and a line on the console says
+so, as 32 pieces that never end would keep the session from reading on.
+
+A Worker cannot ping, so a connection that died without a word goes
+unnoticed until it is replaced: within the hour, or sooner with
+`Settings::lasts_at_most`.
 
 ## Any host of `wasi:http`
 
@@ -465,6 +543,9 @@ component = "app"
 cron_expression = "0 * * * * *"
 ```
 
+A job an answer wakes is kept in the database, and runs at the first tick at or
+after its instant.
+
 ## Fastly Compute
 
 [`lunarlight-moth-fastly`](../../standalone/lunarlight-moth-fastly/README.md)
@@ -498,7 +579,7 @@ costs first.
 
 Sessions fit in a DynamoDB table that every host reaches in one region, through
 [`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)
-and the client `egress` gives, made by `DynamoDb::one_region_or_mrsc`. A
+and the client `egress` gives, made by `DynamoDbKv::one_region_or_mrsc`. A
 Fastly KV store in its place does not compile. The adapter takes any client by
 its types, and no test runs it on Compute yet.
 
@@ -543,6 +624,9 @@ fn main() -> ExitCode {
 }
 ```
 
+An event of your own, such as work the function hands itself, goes to the
+function you give `Lambda::otherwise`.
+
 ## Azure Functions
 
 [`lunarlight-moth-azure`](../../crates/lunarlight-moth-azure/README.md)
@@ -573,8 +657,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 A timer's function fires the job of its name, and a queue's function
 hands its message to the consumer of the queue of its name. The crate's
 `deploy/` holds the `host.json` and a `function.json` of each kind.
+Give a job of `App::schedule_at` a timer of every minute, which looks whether
+its moment has come.
+
 Keep the route prefix, `api` by default: it keeps a client's request off
-the path of an invocation.
+the path of an invocation. An application with a job or a queue is not served
+without one, and the error says what to change. Where no `host.json` is beside
+the handler, name the prefix with `Azure::route_prefix`.
 
 ## When a handler panics
 
@@ -587,7 +676,9 @@ and the platform answers a `500` of its own. On all but Workers each request
 has an instance to itself. A Workers isolate may go on with what the panic left
 in its memory.
 
-On each host, what the panic said is written through your redactor. To
+On each host, what the panic said is written through your redactor. Where a
+process serves several applications, it passes through the rules of each, and is
+withheld where they differ on it. To
 keep a panic hook of your own, build the application with
 `App::keeping_panic_hook`.
 
@@ -597,4 +688,5 @@ Each host passes the same suite, `vectors/moth/hosts/`, run against one
 application, `lunarlight_moth::conformance`, in `TestHost` and in each
 real host. [Testing](testing.md) says how.
 
-The specification is [moth-hosts.md](../spec/moth-hosts.md).
+The specification is [moth-hosts.md](../spec/moth-hosts.md), and
+[moth-functions.md](../spec/moth-functions.md) that of Lambda and Azure.

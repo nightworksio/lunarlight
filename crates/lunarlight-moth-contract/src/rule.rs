@@ -6,20 +6,16 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use lunarlight_contract::{Error, Ruling, rule_kinds};
 use lunarlight_json::Pointer;
 use lunarlight_moth::{
     Answer, Answered, Answering, Extract, Handler, Holds, Incoming, Refusal, Wiring,
 };
 use lunarlight_port::Boxed;
-use lunarlight_schema::KEYWORDS;
+use lunarlight_typed::Typed;
 
-use crate::error::{Error, Kind};
 use crate::places::{By, Places};
 use crate::valid::{Passed, Valid};
-
-/// The reason of a place whose schema is `false`, which is no keyword and
-/// names no rule either.
-const NEVER: &str = "false";
 
 /// The places a rule finds a body off at, each named for the rule's own
 /// kind.
@@ -225,8 +221,10 @@ type Held<T> = Box<dyn Fn(&T, &mut Faults) + Send + Sync>;
 /// use std::sync::Arc;
 ///
 /// use http::StatusCode;
+/// use lunarlight_json::Pointer;
 /// use lunarlight_moth::{App, Holds};
-/// use lunarlight_moth_contract::{Ask, Asking, Faults, Pointer, Rules, Typed, Valid};
+/// use lunarlight_moth_contract::{Ask, Asking, Faults, Rules, Valid};
+/// use lunarlight_typed::Typed;
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]
@@ -312,7 +310,7 @@ type Held<T> = Box<dyn Fn(&T, &mut Faults) + Send + Sync>;
 /// ```
 ///
 /// A route is described with the kinds of its rules by
-/// [`Operation::ruled`](crate::Operation::ruled), so its document names
+/// [`Operation::ruled`](lunarlight_contract::Operation::ruled), so its document names
 /// each reason a client can match on.
 pub struct Rules<C, T> {
     held: Vec<(&'static str, Held<T>)>,
@@ -367,11 +365,12 @@ impl<C, T> Rules<C, T> {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Rule`] where the kind of a rule is not
-    /// a word in `snake_case`, or is one a schema's own reason is named
-    /// by, `type` or `required`: a client could not tell the two apart.
+    /// [`Error`] of the kind [`Kind::Rule`](lunarlight_contract::Kind::Rule)
+    /// where the kind of a rule is not a word in `snake_case`, or is one a
+    /// schema's own reason is named by, `type` or `required`: a client could
+    /// not tell the two apart.
     pub fn before<H>(self, handler: H) -> Result<Ruled<C, T, H>, Error> {
-        kinds(self.kinds())?;
+        rule_kinds(self.kinds())?;
         Ok(Ruled {
             rules: Arc::new(self),
             handler: Arc::new(handler),
@@ -416,20 +415,14 @@ impl<C, T> fmt::Debug for Rules<C, T> {
     }
 }
 
-/// Whether `kind` names a rule: a small letter, then small letters,
-/// digits and `_`, and no reason a schema's own place is named for.
-pub(crate) fn named(kind: &str) -> bool {
-    let mut bytes = kind.bytes();
-    bytes.next().is_some_and(|first| first.is_ascii_lowercase())
-        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        && kind != NEVER
-        && !KEYWORDS.contains(&kind)
-}
+/// What a route's rules say of themselves in its contract: the kind of each,
+/// in the order they run, beside the type of its body.
+impl<C, T: Typed> Ruling for Rules<C, T> {
+    type Body = T;
 
-/// Refuses `kinds` where one names no rule.
-pub(crate) fn kinds<'k>(mut kinds: impl Iterator<Item = &'k str>) -> Result<(), Error> {
-    let misnamed = kinds.find(|kind| !named(kind));
-    misnamed.map_or(Ok(()), |kind| Err(Error::new(Kind::Rule, kind)))
+    fn kinds(&self) -> impl Iterator<Item = &'static str> {
+        Self::kinds(self)
+    }
 }
 
 /// A handler behind the [`Rules`] of its route, as [`Rules::before`]

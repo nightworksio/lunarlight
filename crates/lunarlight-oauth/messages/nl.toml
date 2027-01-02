@@ -13,6 +13,11 @@ message = "de service weigerde"
 state = "reviewed"
 source = "2ea952913daa9443"
 
+[reason.rate_limited]
+message = "het maximale aantal verzoeken aan de service is bereikt"
+state = "reviewed"
+source = "2a7a7f5bcb80da79"
+
 [reason.busy]
 message = "de service vroeg om het later opnieuw te vragen"
 state = "reviewed"
@@ -44,7 +49,7 @@ state = "reviewed"
 source = "ac3c7b4b70603871"
 
 [reason.wrong_state]
-message = "de browser kwam terug met een andere state dan waarmee die is weggestuurd"
+message = "de browser kwam terug met een andere state dan waarmee die was weggestuurd"
 state = "reviewed"
 source = "505af263800518d6"
 
@@ -52,11 +57,6 @@ source = "505af263800518d6"
 message = "de assertion kon niet worden ondertekend"
 state = "reviewed"
 source = "91dba488315b41df"
-
-[reason.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken"
-state = "reviewed"
-source = "b8ef58eaf4c1476e"
 
 [reason.unanswered]
 message = "niets beantwoordde het verzoek"
@@ -73,16 +73,6 @@ message = "de provider publiceert geen sleutel die past bij hoe het token is ond
 state = "reviewed"
 source = "9edab2349b6fcd06"
 
-[part.limit]
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-one {{{$what}, namelijk {$most} byte}}
-* {{{$what}, namelijk {$most} bytes}}
-"""
-state = "reviewed"
-source = "479b6db626448b3d"
-
 [part.code]
 message = "{$what}: {$code}"
 state = "reviewed"
@@ -98,30 +88,15 @@ message = "{$what}: {$number :integer useGrouping=never}"
 state = "reviewed"
 source = "63ecbdfb06c80c3b"
 
-[part.status]
-message = "{$what}, status {$status :integer useGrouping=never}"
-state = "reviewed"
-source = "7dc2690e2a483296"
-
 [part.wait]
 message = "{$what}, na {$seconds :integer useGrouping=never} s"
 state = "reviewed"
 source = "f1fc06d0e8ea6eaf"
 
-[part.signer]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [part.endpoint]
 message = "{$what}, {$endpoint}"
 state = "reviewed"
 source = "2ce99d06c56766a0"
-
-[part.fault]
-message = "{$what}: {$fault}"
-state = "reviewed"
-source = "e6f9d3564fe3ea37"
 
 [named.fault]
 message = "{$what}: {$fault}"
@@ -257,6 +232,11 @@ source = "e2b8d9178e12f04f"
 message = "Controleer de inloggegevens van de client, de grant en de scope aan de hand van de foutcode van de service."
 state = "reviewed"
 source = "3d1e14a97556d9a7"
+
+[explained.rate_limited.what]
+message = "Het maximale aantal verzoeken aan de OAuth-service is bereikt."
+state = "reviewed"
+source = "66da6214b96128fb"
 
 [explained.busy.what]
 message = "De OAuth-service vroeg om het later opnieuw te vragen."

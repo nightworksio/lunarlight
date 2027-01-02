@@ -269,6 +269,17 @@ impl HubRepository {
     }
 }
 
+/// A team asked to review a pull request, as GitHub names one.
+#[derive(Deserialize)]
+struct HubTeam {
+    slug: String,
+}
+
+/// The accounts a list names, where it is there.
+fn accounts<T: Into<Account>>(listed: Option<Vec<T>>) -> Option<Vec<Account>> {
+    listed.map(|accounts| accounts.into_iter().map(Into::into).collect())
+}
+
 /// Whether a field the answer may leave out is there, `null` or not: so
 /// that a forge that names it and says `null` is told from one that does
 /// not name it.
@@ -301,6 +312,7 @@ pub(crate) struct HubPull {
     labels: Vec<HubLabel>,
     node_id: Option<String>,
     requested_reviewers: Option<Vec<HubUser>>,
+    requested_teams: Option<Vec<HubTeam>>,
     milestone: Option<Titled>,
     author_association: Option<String>,
     mergeable: Option<bool>,
@@ -338,12 +350,10 @@ impl HubPull {
                 .zip(base_path)
                 .map(|(head, base)| !head.eq_ignore_ascii_case(base)),
             head_repository,
-            reviewers: self
-                .requested_reviewers
-                .unwrap_or_default()
-                .into_iter()
-                .map(Account::from)
-                .collect(),
+            reviewers: accounts(self.requested_reviewers),
+            requested_teams: self
+                .requested_teams
+                .map(|teams| teams.into_iter().map(|team| team.slug).collect()),
             milestone: self.milestone.map(|milestone| milestone.title),
             association: self.author_association,
             mergeable: self.mergeable,
@@ -423,12 +433,7 @@ impl LabPull {
             source_project: source,
             target_project: target,
             fork: source.zip(target).map(|(source, target)| source != target),
-            reviewers: self
-                .reviewers
-                .unwrap_or_default()
-                .into_iter()
-                .map(Account::from)
-                .collect(),
+            reviewers: accounts(self.reviewers),
             milestone: self.milestone.map(|milestone| milestone.title),
             merge_state: self.detailed_merge_status,
             conflicts: self.has_conflicts,
@@ -626,7 +631,7 @@ impl Repository {
         let tail = match forge {
             Forge::GitHub => {
                 let owner = self.path().split('/').next().unwrap_or_default();
-                let owner = lunarlight_http::percent::form(owner.as_bytes());
+                let owner = lunarlight_encoding::percent::form(owner.as_bytes());
                 format!(
                     "/pulls?state={state}&head={owner}:{named}&sort=updated&direction=desc&per_page={size}"
                 )
@@ -644,6 +649,20 @@ impl Repository {
         ))
     }
 
+    /// Where its pull request `number` is, below it: on GitLab its merge
+    /// request.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
+    pub(crate) fn pull_at(&self, number: u64) -> Result<String, Error> {
+        let number = numbered(number)?;
+        Ok(match self.forge() {
+            Forge::GitLab => format!("/merge_requests/{number}"),
+            Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
+        })
+    }
+
     /// The flow that reads the pull request `number`: it, or nothing where
     /// there is none.
     ///
@@ -651,11 +670,7 @@ impl Repository {
     ///
     /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn pull(&self, number: u64) -> Result<Get<PullRequest>, Error> {
-        let number = numbered(number)?;
-        let tail = match self.forge() {
-            Forge::GitLab => format!("/merge_requests/{number}"),
-            Forge::GitHub | Forge::Forgejo => format!("/pulls/{number}"),
-        };
+        let tail = self.pull_at(number)?;
         Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 
@@ -747,14 +762,13 @@ impl Repository {
     /// GitLab's `PUT` of a merge request, and GitHub's and Forgejo's
     /// `PATCH` of a pull request.
     fn pull_changed(&self, number: u64, body: &Value) -> Result<Create<PullRequest>, Error> {
-        let number = numbered(number)?;
+        let tail = self.pull_at(number)?;
         let forge = self.forge();
-        let request = match forge {
-            Forge::GitLab => self.send(Method::Put, &format!("/merge_requests/{number}"), body),
-            Forge::GitHub | Forge::Forgejo => {
-                self.send(Method::Patch, &format!("/pulls/{number}"), body)
-            }
+        let method = match forge {
+            Forge::GitLab => Method::Put,
+            Forge::GitHub | Forge::Forgejo => Method::Patch,
         };
+        let request = self.send(method, &tail, body);
         Ok(Create::new(forge, request, one))
     }
 }

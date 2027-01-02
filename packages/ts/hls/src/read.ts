@@ -8,7 +8,7 @@ import {
     upper,
     utf8,
     validUpTo,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { resolve, split as parts } from '@nightworksio/lunarlight-http';
 import { type Range, linesIn } from '@nightworksio/lunarlight-lines';
 
@@ -16,19 +16,28 @@ import { type Pair, pairsIn } from './attributes.ts';
 import { type Kind, PlaylistError } from './error.ts';
 import type { Limits } from './limits.ts';
 import { Options } from './options.ts';
-import { Address, Attribute, Playlist, type Role, type Skip, Skipped, Tag } from './playlist.ts';
+import {
+    Address,
+    Attribute,
+    Playlist,
+    type PlaylistKind,
+    type Role,
+    type Skip,
+    Skipped,
+    Tag,
+} from './playlist.ts';
 import { type Group, type Known, addressesOf, known, knowsRequired } from './tags.ts';
 import { Value, float, integer } from './value.ts';
-import { Variables, isName, queryParameter, substituted } from './variables.ts';
+import { type Growing, Variables, isName, queryParameter, substituted } from './variables.ts';
 
 /** What the first line of every playlist is (RFC 8216 §4.3.1.1). */
 const HEADER = '#EXTM3U';
 
 /** The tag a variant is, whose address is the line after it. */
-const VARIANT = 'EXT-X-STREAM-INF';
+export const VARIANT = 'EXT-X-STREAM-INF';
 
 /** The tag a variable is defined with. */
-const DEFINE = 'EXT-X-DEFINE';
+export const DEFINE = 'EXT-X-DEFINE';
 
 /** The attributes of `EXT-X-DEFINE` that name its variable. They are names, which no reference is replaced in. */
 const NAMING = ['NAME', 'IMPORT', 'QUERYPARAM'];
@@ -64,12 +73,11 @@ function controlAt(bytes: Uint8Array): number {
 }
 
 /**
- * The text of `bytes`, before a line of it is read: within the limits' bytes, UTF-8 with no byte
- * order mark, and no control character but where a line may hold one.
+ * The text of `bytes`, within the bytes `limits` allow.
  *
- * @throws {PlaylistError} where it is not, as its kind says
+ * @throws {PlaylistError} where there are more, or they are not UTF-8
  */
-function opened(bytes: Uint8Array, limits: Limits): string {
+export function decoded(bytes: Uint8Array, limits: Limits): string {
     const most = limits.mostBytes();
     if (bytes.length > most) {
         throw new PlaylistError('too_large', bytes, most, most);
@@ -78,6 +86,30 @@ function opened(bytes: Uint8Array, limits: Limits): string {
     if (text === undefined) {
         throw new PlaylistError('encoding', bytes, validUpTo(bytes));
     }
+    return text;
+}
+
+/**
+ * The address `bytes` were fetched from, where `options` have one.
+ *
+ * @throws {PlaylistError} where nothing can be resolved against it
+ */
+function based(options: Options, bytes: Uint8Array): string | undefined {
+    const base = options.address()?.expose();
+    if (base !== undefined && parts(base).scheme === undefined) {
+        throw new PlaylistError('relative_base', bytes, 0);
+    }
+    return base;
+}
+
+/**
+ * The text of `bytes`, before a line of it is read: within the limits' bytes, UTF-8 with no byte
+ * order mark, and no control character but where a line may hold one.
+ *
+ * @throws {PlaylistError} where it is not, as its kind says
+ */
+function opened(bytes: Uint8Array, limits: Limits): string {
+    const text = decoded(bytes, limits);
     if (text.startsWith('\uFEFF')) {
         throw new PlaylistError('byte_order_mark', bytes, 0);
     }
@@ -103,11 +135,7 @@ export function read(playlist: Uint8Array | string, options: Options = new Optio
     const bytes = typeof playlist === 'string' ? utf8(playlist) : playlist;
     const limits = options.limits();
     const text = opened(bytes, limits);
-    const base = options.address()?.expose();
-    if (base !== undefined && parts(base).scheme === undefined) {
-        throw new PlaylistError('relative_base', bytes, 0);
-    }
-    const reader = new Reader(bytes, options, base);
+    const reader = new Reader(bytes, options);
     // The lines are walked in the bytes held, so that a text given as a string is encoded once.
     for (const line of linesIn(bytes, 'newline')) {
         // The empty line after the last line end is no line of the playlist: RFC 8216 ends lines,
@@ -132,14 +160,31 @@ interface Variant {
     readonly skipped: boolean;
 }
 
-/** What a reader holds between one line and the next. */
-class Reader {
-    readonly #bytes: Uint8Array;
-    readonly #options: Options;
-    readonly #base: string | undefined;
+/** What every reader of a text holds: its bytes, what it is read with, and its variables so far. */
+export class Reading {
+    protected readonly bytes: Uint8Array;
+    protected readonly options: Options;
+    /** The address the text was fetched from, where there is one. */
+    protected readonly base: string | undefined;
     /** The bytes references may still add. */
-    readonly #budget: { left: number };
-    readonly #variables = Variables.growing();
+    protected readonly budget: { left: number };
+    protected readonly variables: Growing = Variables.growing();
+
+    constructor(bytes: Uint8Array, options: Options) {
+        this.bytes = bytes;
+        this.options = options;
+        this.base = based(options, bytes);
+        this.budget = { left: options.limits().mostExpanded() };
+    }
+
+    /** The text of the bytes in `range`, which starts and ends beside ASCII. */
+    slice([start, end]: Range): string {
+        return lossy(this.bytes.subarray(start, end));
+    }
+}
+
+/** What a reader holds between one line and the next. */
+class Reader extends Reading {
     readonly #tags: Tag[] = [];
     readonly #addresses: Address[] = [];
     readonly #skipped: Skipped[] = [];
@@ -154,20 +199,8 @@ class Reader {
     /** Where the first `IMPORT` is. */
     #import: number | undefined;
 
-    constructor(bytes: Uint8Array, options: Options, base: string | undefined) {
-        this.#bytes = bytes;
-        this.#options = options;
-        this.#base = base;
-        this.#budget = { left: options.limits().mostExpanded() };
-    }
-
-    /** The text of the bytes in `range`, which starts and ends beside ASCII. */
-    slice([start, end]: Range): string {
-        return lossy(this.#bytes.subarray(start, end));
-    }
-
     #error(kind: Kind, at: number, limit?: number): PlaylistError {
-        return new PlaylistError(kind, this.#bytes, at, limit);
+        return new PlaylistError(kind, this.bytes, at, limit);
     }
 
     #skip(line: number, span: Range, reason: Skip): void {
@@ -176,11 +209,17 @@ class Reader {
 
     /** One line, as its content `span` holds it. */
     line(line: number, span: Range): void {
-        const content = this.#bytes.subarray(...span);
-        if (content.every((byte) => byte === SPACE)) {
+        const content = this.bytes.subarray(...span);
+        const first = content.find((byte) => byte !== SPACE);
+        if (first === undefined) {
             this.#skip(line, span, 'blank');
         } else if (content[0] === HASH) {
             this.#hashed(line, span, content);
+        } else if (first === HASH) {
+            // Neither a tag nor an address: a player that trims the line reads a tag or a comment
+            // where one that does not reads an address, so it is skipped with a reason a caller
+            // can refuse.
+            this.#skip(line, span, 'indented');
         } else {
             this.#addressLine(line, span, content);
         }
@@ -240,19 +279,19 @@ class Reader {
         }
         // Without a base, an absolute reference is its own: resolving it against itself takes its
         // dot segments out as any base would.
-        const resolved = resolve(this.#base ?? reference, reference);
+        const resolved = resolve(this.base ?? reference, reference);
         this.#addresses.push(new Address(line, span, role, named, reference, resolved));
     }
 
     /** `text`, at byte `at`, with its references replaced. */
     #substituted(text: string, at: number): string {
-        const replaced = substituted(text, this.#variables.variables, this.#budget);
+        const replaced = substituted(text, this.variables.variables, this.budget);
         if ('text' in replaced) {
             return replaced.text;
         }
         const { unreplaced } = replaced;
         if (unreplaced === 'expanded') {
-            throw this.#error('too_expanded', at, this.#options.limits().mostExpanded());
+            throw this.#error('too_expanded', at, this.options.limits().mostExpanded());
         }
         throw this.#error('undefined_variable', at + unreplaced);
     }
@@ -352,7 +391,7 @@ class Reader {
         value: string | undefined,
     ): Pair[] {
         if (tag.form === 'attributes' && valued !== undefined) {
-            const pairs = pairsIn(this.#bytes, valued, end);
+            const pairs = pairsIn(this.bytes, valued, end);
             if (typeof pairs === 'number') {
                 throw this.#error('bad_attributes', pairs);
             }
@@ -408,21 +447,21 @@ class Reader {
             }
         } else if (how === 'IMPORT') {
             this.#import ??= at;
-            value = this.#options.imported()?.get(name);
+            value = this.options.imported()?.get(name);
             if (value === undefined) {
                 throw this.#error('unimported_variable', at);
             }
         } else {
             value = this.#queried(name, at);
         }
-        if (!this.#variables.define(name, value)) {
+        if (!this.variables.define(name, value)) {
             throw this.#error('repeated_variable', at);
         }
     }
 
     /** The value of the variable `name` a `QUERYPARAM` at `at` defines from the playlist's address. */
     #queried(name: string, at: number): string {
-        const queried = this.#base === undefined ? 'missing' : queryParameter(this.#base, name);
+        const queried = this.base === undefined ? 'missing' : queryParameter(this.base, name);
         if (queried === 'missing') {
             throw this.#error('missing_query_parameter', at);
         }
@@ -444,6 +483,14 @@ class Reader {
         }
     }
 
+    /** Which kind the lines read make it, where any does. */
+    #kind(): PlaylistKind {
+        if (this.#media) {
+            return 'media';
+        }
+        return this.#multivariant ? 'multivariant' : 'either';
+    }
+
     /** The playlist of `text`, once every line is read. */
     finish(text: string, limits: Limits): Playlist {
         if (this.#variant?.skipped === false) {
@@ -455,14 +502,14 @@ class Reader {
         return new Playlist(
             {
                 text,
-                kind: this.#media ? 'media' : 'multivariant',
+                kind: this.#kind(),
                 version: this.#version,
                 tags: this.#tags,
                 addresses: this.#addresses,
                 skipped: this.#skipped,
-                variables: this.#variables.variables,
+                variables: this.variables.variables,
             },
-            this.#bytes,
+            this.bytes,
             limits,
         );
     }

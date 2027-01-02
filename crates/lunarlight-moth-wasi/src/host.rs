@@ -3,12 +3,12 @@
 //! randomness. This file compiles only for a component.
 
 use lunarlight_clock::SystemClock;
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
+use lunarlight_egress::{Egress, HostedError, NoResolver, Policy};
 use lunarlight_egress_wasi::WasiHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files};
 use lunarlight_http::Http;
-use lunarlight_moth::{Log, LogForm, LogLines};
+use lunarlight_log::{Log, LogForm, LogLines};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::EnvSecrets;
 use wasip2::cli::environment::get_environment;
@@ -52,8 +52,8 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// When `policy` asks what the host cannot keep, as [`Unkept`] says.
-    pub fn egress(&self, policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, Unkept> {
+    /// When `policy` asks what the host cannot keep, as [`HostedError`] says.
+    pub fn egress(&self, policy: Policy) -> Result<Egress<WasiHttp, NoResolver>, HostedError> {
         lunarlight_egress_wasi::client(policy)
     }
 

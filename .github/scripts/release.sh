@@ -8,16 +8,30 @@
 #                     PIE downloads for this PHP, machine, C library and
 #                     thread safety:
 #                     php_lunarlight-<tag>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip
-#   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz
+#   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz,
+#                     and as the package npm takes (bindings/wasm/npm.sh)
+#   release.sh auth   @nightworksio/lunarlight-auth and
+#   release.sh web    @nightworksio/lunarlight-web, the packages an
+#                     application installs whole (bindings/wasm/bundle.sh),
+#                     at the tag's version, as the tarball npm packs:
+#                     nightworksio-lunarlight-<auth|web>-<version>.tgz.
+#                     An application installs it by its address on the
+#                     release, and its lockfile keeps its integrity.
+#
+# Each is attached once and never replaced (attach.sh --once): what a release
+# holds is what it was first given, whichever run is started again.
 #
 # It needs TAG, the release's tag, and GH_TOKEN, a token that may write to
-# the release, what bindings/php/build.sh or bindings/wasm/build.sh needs,
-# and the cargo-about .github/scripts/install-tool.sh installs. With DRY_RUN=1 it builds and packs, and says what it would attach.
+# the release, what bindings/php/build.sh or bindings/wasm/bundle.sh needs,
+# and the cargo-about .github/scripts/install-tool.sh installs; for an archive
+# of the extension on Linux, docker too (bindings/php/oldest.sh). With
+# DRY_RUN=1 it builds and packs, and says what it would attach; a bundle
+# of a run that is no release's keeps the version its package.json says.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-what="${1:?usage: release.sh <ext|wasm>}"
+what="${1:?usage: release.sh <ext|wasm|auth|web>}"
 tag="${TAG:?TAG names the release to attach to}"
 out="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/lunarlight-release"
 rm -rf "$out"
@@ -25,6 +39,10 @@ mkdir -p "$out"
 
 case "$what" in
   ext)
+    # An archive for Linux loads on an older glibc than the runner's.
+    if [[ "$(uname -s)" == Linux ]]; then
+      export LUNARLIGHT_OLDEST_GLIBC=1
+    fi
     built="$(bindings/php/build.sh default)"
     php_version="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
     case "$(uname -m)" in
@@ -72,14 +90,43 @@ case "$what" in
     .github/scripts/licences.py put "$built"
     .github/scripts/third_party.py bindings/wasm/Cargo.toml wasm32-unknown-unknown > "${built}/NOTICE-THIRD-PARTY.txt"
     tar -czf "$archive" -C "$built" .
+    # The same build as the package npm takes, at the release's version.
+    version=()
+    if [[ "${DRY_RUN:-}" != "1" ]]; then
+      version=("${tag#v}")
+    fi
+    written="$(bindings/wasm/npm.sh "$built" ${version[@]+"${version[@]}"})"
+    package="$(bindings/wasm/bundle-pack.sh wasm "$written" ${version[@]+"${version[@]}"})"
+    .github/scripts/licences.py check "$package"
+    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+      echo "package=${package}" >> "$GITHUB_OUTPUT"
+    fi
+    ;;
+  auth | web)
+    # The release's version, from its tag, as the train makes it; a run
+    # that is no release's builds the package as its package.json says.
+    version=()
+    if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then
+      version=("${BASH_REMATCH[1]}")
+    elif [[ "${DRY_RUN:-}" != 1 ]]; then
+      echo "release: ${tag} is no v<version> tag, so it names no version of @nightworksio/lunarlight-${what}" >&2
+      exit 1
+    fi
+    built="$(bindings/wasm/bundle.sh "$what" ${version[@]+"${version[@]}"})"
+    archive="$(bindings/wasm/bundle-pack.sh "$what" "$built" ${version[@]+"${version[@]}"})"
     ;;
   *)
-    echo "release: there is nothing called ${what} to release; name ext or wasm" >&2
+    echo "release: there is nothing called ${what} to release; name ext, wasm, auth or web" >&2
     exit 2
     ;;
 esac
 
 .github/scripts/licences.py check "$archive"
+# What does not load on the oldest glibc an archive is promised on is attached
+# nowhere.
+if [[ "${LUNARLIGHT_OLDEST_GLIBC:-}" == 1 ]]; then
+  bindings/php/oldest.sh "$archive"
+fi
 
 # The archive, for the step that attests where it was built.
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
@@ -89,5 +136,4 @@ if [[ "${DRY_RUN:-}" == 1 ]]; then
   echo "release: would attach ${archive} to ${tag}"
   exit 0
 fi
-gh release upload "$tag" "$archive" --clobber
-echo "release: attached $(basename "$archive") to ${tag}"
+.github/scripts/attach.sh --once "$archive"

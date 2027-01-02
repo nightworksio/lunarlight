@@ -18,15 +18,38 @@ final class HLSTests: XCTestCase {
         }
     }
 
-    private static func playlist(_ input: JSON, _ bytes: [UInt8]) throws -> Playlist {
+    /// What a case is read with.
+    private struct Given {
+        let address: SecretText?
+        let imported: [Playlist.Variable]?
+        let limits: PlaylistLimits
+    }
+
+    private static func given(_ input: JSON) throws -> Given {
         let bounds = input.at("limits")
         let imported = try input["imported"].map { try $0.headers().map { Playlist.Variable($0.name, $0.value) } }
         // The address is lent as a secret whole, as one that is signed is.
         let address = input["address"]?.asText.map { SecretText(Secret($0)) }
-        return try Playlist(
-            bytes, from: address, importing: imported,
-            limits: PlaylistLimits(
-                bytes: bounds["bytes"]?.asInt, lines: bounds["lines"]?.asInt, expanded: bounds["expanded"]?.asInt))
+        let limits = PlaylistLimits(
+            bytes: bounds["bytes"]?.asInt, lines: bounds["lines"]?.asInt, expanded: bounds["expanded"]?.asInt)
+        return Given(address: address, imported: imported, limits: limits)
+    }
+
+    private static func playlist(_ input: JSON, _ bytes: [UInt8]) throws -> Playlist {
+        let with = try given(input)
+        return try Playlist(bytes, from: with.address, importing: with.imported, limits: with.limits)
+    }
+
+    private static func written(_ addresses: [Playlist.Address]) -> JSON {
+        .list(
+            addresses.map { address -> JSON in
+                [
+                    "line": .whole(address.line), "role": .text(address.role.rawValue),
+                    "tag": .optional(address.tag), "attribute": .optional(address.attribute),
+                    "written": .text(address.written), "reference": .text(address.reference),
+                    "resolved": .optional(address.resolved),
+                ]
+            })
     }
 
     private static func written(_ playlist: Playlist) -> JSON {
@@ -37,20 +60,13 @@ final class HLSTests: XCTestCase {
                 "attributes": .list(attributes),
             ]
         }
-        let addresses = playlist.addresses.map { address -> JSON in
-            [
-                "line": .whole(address.line), "role": .text(address.role.rawValue), "tag": .optional(address.tag),
-                "attribute": .optional(address.attribute), "written": .text(address.written),
-                "reference": .text(address.reference), "resolved": .optional(address.resolved),
-            ]
-        }
         let skipped = playlist.skipped.map { line -> JSON in
             ["line": .whole(line.line), "reason": .text(line.reason.rawValue)]
         }
         let variables: [JSON] = playlist.variables.map { [.text($0.name), .text($0.value)] }
         return [
             "kind": .text(playlist.kind.rawValue), "version": .optional(playlist.version.map { String($0) }),
-            "tags": .list(tags), "addresses": .list(addresses), "skipped": .list(skipped),
+            "tags": .list(tags), "addresses": written(playlist.addresses), "skipped": .list(skipped),
             "variables": .list(variables),
         ]
     }
@@ -73,6 +89,12 @@ final class HLSTests: XCTestCase {
             XCTAssertEqual(after.addresses.map(\.role), before.addresses.map(\.role), vector.name)
             XCTAssertEqual(after.skipped, before.skipped, vector.name)
             return .text(text)
+        case "every":
+            let with = try given(input)
+            let every = try EveryAddress(
+                try input.body("playlist"), from: with.address, importing: with.imported, limits: with.limits)
+            let text = try every.rewritten { input["replace"]?[$0.reference]?.asText.map { SecretText($0) } }
+            return ["addresses": written(every.addresses), "written": .text(text)]
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
     }
@@ -116,6 +138,8 @@ final class HLSTests: XCTestCase {
         }
         let kept = try playlist.rewritten { _ in nil }
         XCTAssertEqual(kept, text)
+        let every = try EveryAddress(Array("seg.ts?token=hush".utf8))
+        XCTAssertEqual("\(every)", "EveryAddress(1 addresses)")
     }
 }
 
@@ -207,7 +231,7 @@ final class ScheduleTests: XCTestCase {
         }
     }
 
-    private static func instants(_ dates: [Date]) -> JSON { .texts(dates.map(Instant.written)) }
+    private static func instants(_ dates: [Date]) -> JSON { .texts(dates.map(Moment.written)) }
 
     private static func stretches(_ hours: QuietHours, _ input: JSON) throws -> JSON {
         let moments = try input.strings("at").map(moment)
@@ -217,8 +241,8 @@ final class ScheduleTests: XCTestCase {
                 XCTAssertEqual(try hours.end(at: moments[place]), stretch.flatMap { $0.isHeld ? $0.end : nil })
                 return [
                     "holds": .bool(stretch?.isHeld ?? false),
-                    "start": .optional(stretch.map { Instant.written($0.start) }),
-                    "end": .optional(stretch.map { Instant.written($0.end) }),
+                    "start": .optional(stretch.map { Moment.written($0.start) }),
+                    "end": .optional(stretch.map { Moment.written($0.end) }),
                 ]
             })
     }
@@ -256,7 +280,7 @@ final class ScheduleTests: XCTestCase {
             return ["written": .text(hours.description), "stretches": try stretches(hours, input)]
         case "instant":
             guard let gap = Zone.Gap(rawValue: try input.string("gap")) else { throw Unanswerable("no gap") }
-            return .optional(try zone.instant(at: try input.string("wall"), gap).map(Instant.written))
+            return .optional(try zone.instant(at: try input.string("wall"), gap).map(Moment.written))
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
     }

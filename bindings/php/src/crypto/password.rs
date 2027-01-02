@@ -28,7 +28,7 @@ use crate::number::count;
 #[cfg(feature = "problem")]
 use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// How a password is hashed and what each hash costs, held to the floor of
 /// cost unless `belowFloor()` says otherwise. It is made by its factories
@@ -361,24 +361,20 @@ impl PasswordHash {
 
     /// The hash `text` writes, in any of the three forms, held to `limits`,
     /// `PasswordLimits`' defaults where they are left out, with a Qt hash
-    /// read at `qt_iterations`, `QT_ITERATIONS` where it is left out.
+    /// read at `qtIterations`, `QT_ITERATIONS` where it is left out.
     ///
     /// # Errors
     ///
     /// A `PasswordError` of `PasswordReason::Malformed`, `Unsupported`,
     /// `Invalid` or `TooCostly`, asked in that order; a `ValueError` where
-    /// `qt_iterations` is below zero or past 32 bits.
+    /// `qtIterations` is below zero or past 32 bits.
     #[php(sensitive(text))]
     pub fn read(
         text: &str,
         limits: Option<&PasswordLimits>,
-        qt_iterations: Option<i64>,
+        qtIterations: Option<i64>,
     ) -> Result<Self, PhpException> {
-        let iterations = given(
-            qt_iterations,
-            Some(password::QT_ITERATIONS),
-            "qt_iterations",
-        )?;
+        let iterations = given(qtIterations, Some(password::QT_ITERATIONS), "qtIterations")?;
         let limits = limits.map_or_else(password::Limits::new, |limits| limits.0);
         let read = password::PasswordHash::read_within(text, &limits, iterations);
         read.map(|read| Self(Some(read)))
@@ -490,7 +486,7 @@ impl PasswordHash {
 impl PasswordHash {
     /// The hash it holds.
     fn held(&self) -> Result<&password::PasswordHash, PhpException> {
-        self.0.as_ref().ok_or(crate::thrown::unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -532,6 +528,10 @@ pub enum PasswordReason {
 /// A hash that is not read or made: why. It names what is wrong and never
 /// the password or the hash, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\PasswordError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -573,13 +573,12 @@ impl PasswordError {
 }
 
 impl PasswordError {
-    /// The crate's refusal, to be thrown, with `previous` before it: what
-    /// the source of random bytes threw. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, with `previous` before it: what the
+    /// source of random bytes threw. One of a kind PHP has no case for yet is
+    /// an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     fn thrown(error: password::PasswordError, previous: Option<Zval>) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let made = PasswordReason::try_from(error.kind())
             .ok()
             .map(|reason| Made {
@@ -591,7 +590,9 @@ impl PasswordError {
                 said: Some(error.said().into_owned()),
                 previous,
             });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

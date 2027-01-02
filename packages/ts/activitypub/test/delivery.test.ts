@@ -87,7 +87,7 @@ test('a delivery signed by the outbox is taken by the inbox as its sender’s', 
     const inbox = new Inbox('inbox.example');
     const signed = await inbox.check(received(await delivered()), clock);
     expect(signed.keyId()).toBe(KEY);
-    expect(signed.presented.covered).toEqual([...COVERED, 'digest', 'content-type']);
+    expect(signed.presented).toHaveProperty('covered', [...COVERED, 'digest', 'content-type']);
     const verified = await signed.verify(owned, rules());
     expect([verified.actor, verified.activity.kind]).toEqual([ACTOR, 'Follow']);
     expect(inbox.host()).toBe('inbox.example');
@@ -106,6 +106,11 @@ test('an inbox demands what it is told, within the window it is told', async () 
     const later = new StoppedClock(new Date(NOW.getTime() + 600_000));
     await expect(inbox.check(delivery, later)).rejects.toMatchObject({ kind: 'stale' });
     await expect(inbox.within(-900_000).check(delivery, later)).resolves.toBeDefined();
+    for (const endless of [Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => inbox.within(endless)).toThrow(
+            new RangeError('a window is a length of time, which has an end'),
+        );
+    }
     await expect(
         inbox.bounded({ most: 64, covered: 16 }).check(delivery, clock),
     ).rejects.toMatchObject({
@@ -211,6 +216,19 @@ test('a key of a kind no delivery is signed with is refused before its id is wri
     await expect(outbox.sign(asked('POST', 'not a url'), KEY, key, clock)).rejects.toMatchObject({
         kind: 'bad_id',
     });
+});
+
+test('a request is dated as HTTP writes a date, and a moment no HTTP date names is refused', async () => {
+    const key = await signingJwk(Secret.of(JWK));
+    const get = asked('GET', 'https://social.example/users/bo');
+    expect(headerIn(await outbox.sign(get, KEY, key, clock), 'date')?.expose()).toBe(
+        'Fri, 15 Jan 2027 08:00:00 GMT',
+    );
+    for (const at of [Date.UTC(10_000, 0, 1), Date.UTC(-1, 11, 31, 23, 59, 59)]) {
+        await expect(
+            outbox.sign(get, KEY, key, new StoppedClock(new Date(at))),
+        ).rejects.toMatchObject({ kind: 'malformed' });
+    }
 });
 
 test('a fetch is signed with no digest, and a request that names no id is not signed', async () => {
@@ -416,7 +434,7 @@ test('a delivery with no body is checked with no digest', async () => {
     const get = asked('GET', 'https://inbox.example/inbox');
     const signed = await outbox.sign(get, KEY, await signingJwk(Secret.of(JWK)), clock);
     const checked = await new Inbox('inbox.example').check(received(signed), clock);
-    expect(checked.presented.covered).toEqual([...COVERED]);
+    expect(checked.presented).toHaveProperty('covered', [...COVERED]);
 });
 
 test('a digest is read within its bounds and in its form', async () => {

@@ -7,26 +7,26 @@
 use lunarlight_bridge::egress as bridge;
 use pyo3::prelude::*;
 
-use crate::failure::{answered, guarded};
-use crate::secrets::{Bounds, bound, lent};
+use crate::failure::{Result, answered, guarded};
+use crate::secrets::{Bounds, Lent, bound, lent};
 use crate::task::written;
 
 /// Adds the class and the function of `egress` to `module`.
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(crate) fn register(module: &Bound<'_, PyModule>) -> Result<()> {
     module.add_class::<Egress>()?;
     module.add_function(wrap_pyfunction!(egress_internal_ranges, module)?)?;
     Ok(())
 }
 
 /// A policy of where a connection may be made.
-#[pyclass(frozen, module = "lunarlight_native")]
+#[pyclass(frozen, module = "lunarlight_native._native")]
 pub(crate) struct Egress(bridge::Egress);
 
 #[pymethods]
 impl Egress {
     /// The policy the JSON `policy` writes.
     #[new]
-    fn new(policy: &str) -> PyResult<Self> {
+    fn new(policy: &str) -> Result<Self> {
         guarded(|| bridge::Egress::new(policy).map(Self))
     }
 
@@ -38,10 +38,10 @@ impl Egress {
         &self,
         py: Python<'_>,
         dial: &str,
-        values: Vec<String>,
+        values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
-    ) -> PyResult<Py<PyAny>> {
+    ) -> Result<Py<PyAny>> {
         let secrets = guarded(|| bound(values, names, bounds))?;
         written(py, answered(|| self.0.dialing(dial, &lent(&secrets)))?)
     }
@@ -54,10 +54,10 @@ impl Egress {
         &self,
         py: Python<'_>,
         handshake: &str,
-        values: Vec<String>,
+        values: Vec<Lent>,
         names: Vec<Option<String>>,
         bounds: Bounds,
-    ) -> PyResult<Py<PyAny>> {
+    ) -> Result<Py<PyAny>> {
         let secrets = guarded(|| bound(values, names, bounds))?;
         written(py, answered(|| self.0.opening(handshake, &lent(&secrets)))?)
     }
@@ -65,6 +65,6 @@ impl Egress {
 
 /// The ranges a policy refuses as internal, as a JSON list.
 #[pyfunction]
-fn egress_internal_ranges() -> PyResult<String> {
+fn egress_internal_ranges() -> Result<String> {
     answered(bridge::internal_ranges)
 }

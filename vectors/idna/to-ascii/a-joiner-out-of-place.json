@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/a-joiner-out-of-place",
+  "input": {
+    "name": "a\u200db",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "joiner"
+  }
+}

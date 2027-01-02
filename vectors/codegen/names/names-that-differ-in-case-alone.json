@@ -1,0 +1,27 @@
+{
+  "component": "codegen",
+  "case": "names/names-that-differ-in-case-alone",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"userId\": {\"type\": \"string\"}, \"userid\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "names": [
+        [
+          "userId",
+          "UserId"
+        ],
+        [
+          "userid",
+          "Userid2"
+        ]
+      ]
+    }
+  }
+}

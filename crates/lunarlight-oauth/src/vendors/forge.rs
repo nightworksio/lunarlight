@@ -61,7 +61,7 @@ mod info;
 
 pub use info::TokenInfo;
 
-use lunarlight_gitconfig::Forge;
+use lunarlight_forges::Forge;
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{Error, Reason};
@@ -88,7 +88,7 @@ const fn paths(forge: Forge) -> (&'static str, &'static str) {
 /// A forge at a host, where a person signs in to it.
 ///
 /// ```
-/// use lunarlight_gitconfig::Forge;
+/// use lunarlight_forges::Forge;
 /// use lunarlight_oauth::vendors::forge::Instance;
 ///
 /// let github = Instance::public(Forge::GitHub);

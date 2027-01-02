@@ -174,6 +174,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+ "lunarlight-said",
 ]
 
 [[package]]
@@ -187,6 +188,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-idna",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-said",
@@ -210,22 +212,27 @@ name = "lunarlight-http"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-encoding",
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
+ "lunarlight-withheld",
 ]
 
 [[package]]
 name = "lunarlight-ident"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-calendar",
+ "lunarlight-named",
  "lunarlight-said",
 ]
 
@@ -248,9 +255,12 @@ dependencies = [
 name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-lines",
  "lunarlight-said",
  "lunarlight-units",
+ "serde",
+ "serde_json",
  "zeroize",
 ]
 
@@ -259,7 +269,7 @@ name = "lunarlight-lines"
 version = "0.0.0"
 dependencies = [
  "lunarlight-said",
- "unicode-segmentation",
+ "lunarlight-unicode",
 ]
 
 [[package]]
@@ -276,6 +286,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-port",
  "lunarlight-said",
+ "lunarlight-withheld",
 ]
 
 [[package]]
@@ -284,6 +295,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jiff",
+ "lunarlight-bytes",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",
@@ -294,6 +306,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-withheld",
  "regex",
  "serde",
  "serde_json",
@@ -321,8 +334,9 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-said",
- "lunarlight-unicode",
+ "lunarlight-withheld",
  "serde",
+ "subtle",
  "zeroize",
 ]
 
@@ -334,8 +348,17 @@ version = "0.0.0"
 name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-named",
  "lunarlight-said",
+]
+
+[[package]]
+name = "lunarlight-withheld"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+ "lunarlight-unicode",
 ]
 
 [[package]]
@@ -471,6 +494,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "subtle"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -492,12 +521,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unicode-segmentation"
-version = "1.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "zeroize"

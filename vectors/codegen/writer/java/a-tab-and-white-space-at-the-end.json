@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/java/a-tab-and-white-space-at-the-end",
+  "input": {
+    "language": "java",
+    "steps": [
+      {
+        "doc": "Café\tbar \t\nnext  "
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "/**\n * Café\tbar\n * next\n */\n"
+    }
+  }
+}

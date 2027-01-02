@@ -4,7 +4,7 @@
 use serde_json::{Value as Json, json};
 
 use super::{SERVICE, activity, bot, command, public, secret};
-use crate::inbox::{Seen, matrix, teams};
+use crate::inbox::{CommandRules, Seen, matrix, teams};
 use crate::testing::bodies;
 use crate::{Button, Cloud, Kind, Limits, MOST_BUTTONS, Style, Target};
 
@@ -16,10 +16,15 @@ fn matrix_answer(content: &Json, seen: Seen) -> Json {
         "sender": "@ann:example.org", "content": content
     }]});
     let asked = command(
-        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
-            .unwrap()
-            .into_iter()
-            .next(),
+        matrix::read(
+            "!deploy",
+            &bot(),
+            CommandRules::new(),
+            body.to_string().as_bytes(),
+        )
+        .unwrap()
+        .into_iter()
+        .next(),
     );
     let target =
         Target::matrix("https://m.example", secret("hidden"), "!room:example.org").unwrap();
@@ -65,10 +70,15 @@ fn matrix_command() -> crate::Command {
         "sender": "@ann:example.org", "content": { "msgtype": "m.text", "body": "!deploy" }
     }]});
     command(
-        matrix::read("!deploy", &bot(), body.to_string().as_bytes())
-            .unwrap()
-            .into_iter()
-            .next(),
+        matrix::read(
+            "!deploy",
+            &bot(),
+            CommandRules::new(),
+            body.to_string().as_bytes(),
+        )
+        .unwrap()
+        .into_iter()
+        .next(),
     )
 }
 

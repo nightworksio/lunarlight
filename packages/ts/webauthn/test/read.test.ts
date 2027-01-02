@@ -1,8 +1,7 @@
 // Each reader refuses at the check that does not hold, and at nothing else: the authenticator data
 // at the read that runs out, and the JSON of the client data, a response, a record and a ceremony
 // at the member that is missing or not of its type, each beside the one that is taken.
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
-import { base64url } from '@nightworksio/lunarlight-crypto';
+import { sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test } from 'vitest';
 
 import { checkClientData } from '../src/clientData.ts';
@@ -19,9 +18,11 @@ import {
     RegistrationResponse,
     RelyingParty,
 } from '../src/index.ts';
+import { JsonObject } from '../src/object.ts';
 import { type Configuration, built } from '../src/settings.ts';
 import { KEY, cborMap, cborText } from './make.ts';
 import { answered, thrown } from './thrown.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 
@@ -196,7 +197,20 @@ describe('the client data', () => {
         );
         const top = { topOrigins: ['https://top.example'] };
         expect(checked(changed(base, { crossOrigin: true }))).toBe('cross_origin');
-        expect(checked(changed(base, { crossOrigin: true }), top)).toBe('taken');
+        // A browser that does not name the page it ran on is refused, unless the relying party
+        // takes one; one not framed need name none.
+        expect(checked(changed(base, { crossOrigin: true }), top)).toBe('top_origin');
+        expect(checked(changed(base, { crossOrigin: false }), top)).toBe('taken');
+        const unnamed = { ...top, unnamedTop: 'allowed' } as const;
+        expect(checked(changed(base, { crossOrigin: true }), unnamed)).toBe('taken');
+        const elsewhere = changed(base, { crossOrigin: true, topOrigin: 'https://else.example' });
+        expect(checked(elsewhere, unnamed)).toBe('top_origin');
+        expect(checked(changed(base, { crossOrigin: true }), { unnamedTop: 'allowed' })).toBe(
+            'cross_origin',
+        );
+        expect(
+            checked(changed(base, { crossOrigin: true, topOrigin: 'https://top.example' }), top),
+        ).toBe('taken');
         expect(checked(changed(base, { topOrigin: 'https://top.example' }))).toBe('top_origin');
         expect(checked(changed(base, { topOrigin: 'https://top.example' }), top)).toBe('taken');
         expect(checked(changed(base, { topOrigin: 'https://else.example' }), top)).toBe(
@@ -519,4 +533,16 @@ test('a configuration is read within its bound, of the members a configuration h
     expect(read(changed(PARTY, { lifetime: 601 }))).toBe('lifetime');
     expect(read(changed(PARTY, { algorithms: [-7, 2 ** 63] }))).toBe('configuration');
     expect(read(changed(PARTY, { roots: { packed: [] }, top_origins: [] }))).toBe('taken');
+});
+
+test('a member is read where the object holds it as its own, and never one it inherits', () => {
+    const object = JsonObject.of({ own: 'x' }, 'configuration');
+    expect([object.value('own'), object.value('constructor'), object.value('toString')]).toEqual([
+        'x',
+        undefined,
+        undefined,
+    ]);
+    expect(() => object.text('toString')).toThrow(
+        expect.objectContaining({ kind: 'configuration' }),
+    );
 });

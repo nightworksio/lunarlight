@@ -68,6 +68,13 @@ fn ss_and_final_sigma_are_kept_unless_processing_is_transitional() {
         to_ascii("fa\u{df}.de", transitional).as_deref(),
         Ok("fass.de")
     );
+    // The capital is written as the small letter is, whichever that is.
+    let capital = "FA\u{1e9e}.de";
+    assert_eq!(to_ascii(capital, transitional).as_deref(), Ok("fass.de"));
+    assert_eq!(
+        to_ascii(capital, Options::new()).as_deref(),
+        Ok("xn--fa-hia.de")
+    );
     assert_eq!(to_ascii("a\u{200c}b", transitional).as_deref(), Ok("ab"));
     // An A-label is read as it was registered, whatever the processing.
     assert_eq!(
@@ -134,10 +141,8 @@ fn each_option_turns_its_check_on_and_off() {
     assert_eq!(to_ascii(&"a".repeat(64), strict), Err(Error::Length));
     assert_eq!(to_ascii("a..b", strict), Err(Error::Length));
     assert_eq!(to_ascii("", strict), Err(Error::Length));
-    assert_eq!(
-        to_ascii("example.com.", strict).as_deref(),
-        Ok("example.com.")
-    );
+    assert_eq!(ascii("example.com.").as_deref(), Ok("example.com."));
+    assert_eq!(to_ascii("example.com.", strict), Err(Error::Length));
     let name = [
         "a".repeat(63),
         "b".repeat(63),
@@ -203,4 +208,9 @@ fn each_refusal_says_its_id_and_a_sentence_of_its_own() {
         assert!(!said.contains(&error.to_string()), "{error}");
         said.push(error.to_string());
     }
+}
+
+#[test]
+fn the_ace_characters_spell_the_ace() {
+    assert!(ACE_CHARACTERS.iter().copied().eq(ACE.chars()));
 }

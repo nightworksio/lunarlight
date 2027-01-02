@@ -6,7 +6,7 @@
 //! What each speaks is a component's of its own, which a program takes
 //! without this one: a password's hash is `crypto`'s, a session's id and
 //! its time `session`'s, a signed token `token`'s, OAuth `oauth`'s, an ID
-//! token `webhook`'s and a passkey's ceremony `webauthn`'s.
+//! token `openid`'s and a passkey's ceremony `webauthn`'s.
 //!
 //! This crate keeps what they need between two requests, in the program's
 //! store, and ends together what one person holds: a password reset ends
@@ -18,9 +18,9 @@
 //! ```
 //! use http::{HeaderMap, HeaderValue, Response};
 //! use lunarlight_signin::Sessions;
-//! use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+//! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 //!
-//! let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(7));
+//! let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(7));
 //! let sessions = Sessions::new();
 //!
 //! // Whoever is about to sign in is named before anything of them is judged.
@@ -71,8 +71,9 @@
 //!   application's own [`Accounts`]; a password is reset, and an address
 //!   verified, by a link whose token is kept as its SHA-256, lasts for a
 //!   time and is taken once; and what a person is sent is put in an
-//!   [`Outbox`]. A guess is held to a limit for each
-//!   address, and no answer says whether an address has an account. A
+//!   [`Outbox`]. A guess, an account asked for and a
+//!   reset are held to a limit for each address and each client,
+//!   and no answer says whether an address has an account. A
 //!   reset ends every session of the account, and a change every one but
 //!   the session it was made in.
 //! - [`MagicLinks`]: sign-in by a link sent to an address, with no
@@ -101,7 +102,7 @@
 //!   given.
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
-//!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
+//!   ID token checked by `lunarlight-openid`'s rules, with the provider's
 //!   keys handed over or kept by `lunarlight-oauth`; the claims an ID token
 //!   lacks asked of its `UserInfo` endpoint, as a [`UserInfo`] of the ID
 //!   token's subject alone; a device's sign-in (RFC 8628); and a token
@@ -126,7 +127,7 @@
 //! - [`AccessKey::granted`]: the scopes a route asks of a key. One that
 //!   lacks a scope is `403`, with the challenge of RFC 6750 that names what
 //!   is asked for.
-//! - [`SignInRefusal`]: every refusal, its own kind with its own status,
+//! - [`SignInError`]: every refusal, its own kind with its own status,
 //!   its sentence, the component's reason for the log, its challenge where
 //!   a bearer token was asked for, its `Retry-After` where waiting helps,
 //!   and what to tell the person.
@@ -273,8 +274,8 @@
 //! mail of a link in another.
 //!
 //! A refusal is a message of this crate's catalog, [`MESSAGES`], by its
-//! [`sentence`](SignInRefusal::sentence) and what it
-//! [`explained`](SignInRefusal::explained).
+//! [`sentence`](SignInError::sentence) and what it
+//! [`explained`](SignInError::explained).
 //!
 //! # The store it asks for
 //!
@@ -290,10 +291,10 @@
 //! ```compile_fail,E0277
 //! use http::HeaderMap;
 //! use lunarlight_signin::Sessions;
-//! use lunarlight_testkit::{FakeClock, LaggingKv};
+//! use lunarlight_testkit::{LaggingKv, StoppedClock};
 //!
 //! async fn admitted(headers: &HeaderMap) {
-//!     let (kv, clock) = (LaggingKv::new(1), FakeClock::default());
+//!     let (kv, clock) = (LaggingKv::new(1), StoppedClock::default());
 //!     drop(Sessions::new().load(&kv, &clock, headers).await);
 //! }
 //! ```
@@ -329,7 +330,7 @@
 //!
 //! A cookie holds 4,096 bytes with its name and its attributes, and a browser
 //! lets go of a longer one with no word of it. One that would be longer is
-//! refused as [`SignInRefusal::Overfull`], and nobody is told that they are
+//! refused as [`SignInError::Overfull`], and nobody is told that they are
 //! signed in.
 //!
 //! To replace the key, name the old one with [`CookieKeys::sealed_before`] for
@@ -437,7 +438,7 @@ pub use access_key::{
     KeyPorts, ListedKey, MOST_KEY_LASTS, MOST_KEY_NAME, MOST_KEYS, MOST_MARK, MadeKey, Maker,
     NewKey, Unmade,
 };
-pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, NewHash, Unkept};
+pub use account::{Account, Accounts, AccountsError, DynAccounts, MOST_ADDRESS, NewHash};
 pub use bearer::{Bearer, Bearers};
 pub use contacts::{AccountContacts, Contact, Contacts, DynContacts};
 pub use cookie::set_cookie;
@@ -445,14 +446,11 @@ pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};
 pub use flow::FLOW_LASTS;
-/// What a page of [`Sessions::sweep`] came to: the store's, as every sweep
-/// of a store answers. A record of no kind this crate keeps is foreign.
-pub use lunarlight_store::Swept;
 pub use magic::{
     Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
     MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
 };
-pub use notice::{DynNotices, Notice, Notices, Unsent};
+pub use notice::{DynNotices, Notice, Notices, NoticesError};
 pub use outbox::{Lost, MOST_NOTICES_WAITING, Outbox, WhyLost};
 #[cfg(feature = "passkey")]
 pub use passkey::{
@@ -464,7 +462,7 @@ pub use policy::{Allowed, Policy, Ruling};
 pub use proven::{Proven, Proving};
 #[cfg(feature = "oauth")]
 pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn, UserInfo};
-pub use refused::SignInRefusal;
+pub use refused::SignInError;
 #[cfg(feature = "oauth")]
 pub use replayable::{ReplayablePolled, ReplayableProvider};
 #[cfg(feature = "access-key")]
@@ -476,10 +474,16 @@ pub use second_factor::{
     SecondFactor, SignInStep,
 };
 pub use session::{
-    ABSOLUTE, FRESH, IDLE, IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS,
-    SESSION_COOKIE, Session, Sessions, Started,
+    FRESH, IRREVOCABLE_LASTS, IrrevocableSessions, MOST_IRREVOCABLE_LASTS, SESSION_COOKIE, Session,
+    Sessions, Started,
 };
 pub use sweep::{KEY_SWEPT_AFTER, SWEPT_AFTER};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// What a page of [`Sessions::sweep`] came to: the store's, as every sweep
+/// of a store answers. A record of no kind this crate keeps is foreign.
+pub use lunarlight_store::Swept;
 
 /// The first part of the key of every record this crate keeps in the
 /// store, unless the application names another.

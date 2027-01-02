@@ -1,0 +1,88 @@
+{
+  "component": "http",
+  "case": "session/signed/handed/taken-from-the-hosts-named",
+  "input": {
+    "session": {
+      "opening": "handed",
+      "sign_in": null,
+      "header": "X-Session-Id",
+      "refused_with": null,
+      "hosts": [
+        "rpc.example",
+        "rpc2.example"
+      ]
+    },
+    "runs": [
+      [
+        "https://rpc2.example/rpc",
+        "https://rpc.example/rpc"
+      ]
+    ],
+    "answers": [
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id1"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      },
+      {
+        "status": 409,
+        "headers": [
+          [
+            "X-Session-Id",
+            "id2"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "headers": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "request": "GET https://rpc2.example/rpc",
+          "cookie": null,
+          "header": null,
+          "misdirected": null
+        },
+        {
+          "request": "GET https://rpc2.example/rpc",
+          "cookie": null,
+          "header": "id1",
+          "misdirected": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id1",
+          "misdirected": null
+        },
+        {
+          "request": "GET https://rpc.example/rpc",
+          "cookie": null,
+          "header": "id2",
+          "misdirected": null
+        }
+      ],
+      "runs": [
+        {
+          "found": [
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  }
+}

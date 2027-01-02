@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -57,11 +58,14 @@ const (
 	HostUnreached HostFault = "unreached"
 )
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // BoundError is an entry of the hosts a secret is bound to that is not a
-// host on its own. Neither it nor its message says the entry, which may be
-// a URL that carries a credential.
+// host on its own, of kind [NotAHost]. Neither it nor its message says the
+// entry, which may be a URL that carries a credential.
 type BoundError struct {
-	said string
+	refusal
 	// Place is where the entry stands in the list, the first being 1.
 	Place int
 	// Reason is what is wrong with the entry.
@@ -69,12 +73,6 @@ type BoundError struct {
 	// At is the byte of the entry the fault is at.
 	At int
 }
-
-// Kind is [NotAHost], the engine's name for the refusal.
-func (e *BoundError) Kind() string { return NotAHost }
-
-// Error is the message, which says the place, the fault and the byte.
-func (e *BoundError) Error() string { return e.said }
 
 // counted is the whole number detail holds under name, as the engine
 // writes one.
@@ -94,26 +92,19 @@ func unlisted(err error) error {
 	detail := said.Detail()
 	reason, _ := detail["reason"].(string)
 	return &BoundError{
-		said:   said.Error(),
-		Place:  counted(detail, "place"),
-		Reason: HostFault(reason),
-		At:     counted(detail, "at"),
+		refusal: native.Refused(said),
+		Place:   counted(detail, "place"),
+		Reason:  HostFault(reason),
+		At:      counted(detail, "at"),
 	}
 }
 
 // listed is hosts as the engine reads a list of them: each once in the
 // form it is matched in, the names and then the addresses.
-func listed(hosts []string) ([]string, error) {
+func listed(ctx context.Context, hosts []string) ([]string, error) {
 	written := append([]string{}, hosts...)
-	read, err := native.Run(component, func(f *native.Frame) ([]string, error) {
-		if _, err := f.Call("lunarlight_secret_hosts", f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		read := []string{}
-		if err := f.TakeJSON(&read); err != nil {
-			return nil, err
-		}
-		return read, nil
+	read, err := native.Run(ctx, component, func(f *native.Frame) ([]string, error) {
+		return native.JSONOf[[]string](f, "lunarlight_secret_hosts", f.JSON(written))
 	})
 	if err != nil {
 		return nil, unlisted(err)
@@ -124,7 +115,7 @@ func listed(hosts []string) ([]string, error) {
 // hostOf is the host text names, in the form it is matched in, and whether
 // it names one: a text that is not UTF-8 names none, as the engine reads
 // text alone.
-func hostOf(text string) (string, bool, error) {
+func hostOf(ctx context.Context, text string) (string, bool, error) {
 	if !utf8.ValidString(text) {
 		return "", false, nil
 	}
@@ -132,11 +123,8 @@ func hostOf(text string) (string, bool, error) {
 		host string
 		ok   bool
 	}
-	read, err := native.Run(component, func(f *native.Frame) (found, error) {
-		if _, err := f.Call("lunarlight_secret_host", f.Text(text), f.OutBuffer()); err != nil {
-			return found{}, err
-		}
-		host, ok, err := f.TakeOptional()
+	read, err := native.Run(ctx, component, func(f *native.Frame) (found, error) {
+		host, ok, err := f.OptionalOf("lunarlight_secret_host", f.Text(text))
 		return found{host: host, ok: ok}, err
 	})
 	if err != nil {
@@ -163,8 +151,8 @@ type Bound struct {
 // [*BoundError]: one that is empty, or carries a scheme, a port, a path, a
 // user or a `*`, or is neither a host name nor an address written as one
 // is.
-func NewBound(hosts ...string) (Bound, error) {
-	read, err := listed(hosts)
+func NewBound(ctx context.Context, hosts ...string) (Bound, error) {
+	read, err := listed(ctx, hosts)
 	if err != nil {
 		return Bound{}, err
 	}
@@ -211,8 +199,8 @@ func (b Bound) Narrowed(other Bound) Bound {
 // says so and over plain `http` otherwise. An empty host is a URL with no
 // host that every reader of it finds. Where the engine cannot be asked, it
 // admits nothing.
-func (b Bound) Admits(host string, secure bool) bool {
-	return misdirected(b, "", false, host, secure) == nil
+func (b Bound) Admits(ctx context.Context, host string, secure bool) bool {
+	return misdirected(ctx, b, "", false, host, secure) == nil
 }
 
 // Equal answers whether other is the same hosts, over plain `http` where b
@@ -293,14 +281,34 @@ func (m *Misdirected) Error() string {
 	return said
 }
 
+// refusedAsMisdirected is the kind the engine refuses a connection by that
+// would take a secret it is lent where the secret is not bound to.
+const refusedAsMisdirected = "misdirected"
+
+// MisdirectedIn is the refusal of the engine's in err's chain to take a
+// secret it was lent where the secret may not go, as [Secret.Misdirected]
+// says of one, and false where err is none. What the egress and the trace
+// package refuse so holds it in its chain, where errors.As finds it.
+func MisdirectedIn(err error) (*Misdirected, bool) {
+	var said *lunarlight.Error
+	if !errors.As(err, &said) || said.Kind() != refusedAsMisdirected {
+		return nil, false
+	}
+	detail := said.Detail()
+	reason, _ := detail["reason"].(string)
+	name, named := detail["secret"].(string)
+	host, hosted := detail["host"].(string)
+	return &Misdirected{reason: MisdirectedKind(reason), secret: name, named: named, host: host, hosted: hosted}, true
+}
+
 // misdirected is why the secret named name, where named says it has a name,
 // and bound to bound may not be sent to host, or nil where it may: the one
 // judgement every check of a bound secret makes. The host is read first, so
 // a request over plain `http` to a host that is not listed is refused for
 // the host. A failure of the engine to read the host is answered as it is,
 // so the secret is not sent then either.
-func misdirected(bound Bound, name string, named bool, host string, secure bool) error {
-	read, hosted, err := hostOf(host)
+func misdirected(ctx context.Context, bound Bound, name string, named bool, host string, secure bool) error {
+	read, hosted, err := hostOf(ctx, host)
 	if err != nil {
 		return err
 	}
@@ -336,8 +344,8 @@ func (c Carried) Bound() Bound { return c.bound }
 // Misdirected is why the secret may not be sent to host over `https`, where
 // secure says so, or plain `http`, or nil where it may, as
 // [Secret.Misdirected] answers for the secret itself.
-func (c Carried) Misdirected(host string, secure bool) error {
-	return misdirected(c.bound, c.name, c.named, host, secure)
+func (c Carried) Misdirected(ctx context.Context, host string, secure bool) error {
+	return misdirected(ctx, c.bound, c.name, c.named, host, secure)
 }
 
 // OnlyTo is the same secret, sent only to hosts, each a host name or an
@@ -346,8 +354,8 @@ func (c Carried) Misdirected(host string, secure bool) error {
 // cannot take the secret elsewhere. A secret bound before is narrowed, as
 // [Secret.BoundTo] narrows it. An entry that is not a host on its own is
 // refused with a [*BoundError], which names its place and never the entry.
-func (s Secret) OnlyTo(hosts ...string) (Secret, error) {
-	bound, err := NewBound(hosts...)
+func (s Secret) OnlyTo(ctx context.Context, hosts ...string) (Secret, error) {
+	bound, err := NewBound(ctx, hosts...)
 	if err != nil {
 		return Secret{}, err
 	}
@@ -406,11 +414,11 @@ func (s Secret) Carried() (Carried, bool) {
 // A refusal is a [*Misdirected], which names the secret and the host, and
 // never the value. Any other error is the engine failing to read the host,
 // and the secret is not sent then either.
-func (s Secret) Misdirected(host string, secure bool) error {
+func (s Secret) Misdirected(ctx context.Context, host string, secure bool) error {
 	if s.bound == nil {
 		return nil
 	}
-	return misdirected(*s.bound, s.name, s.named, host, secure)
+	return misdirected(ctx, *s.bound, s.name, s.named, host, secure)
 }
 
 // Carried is the bound secrets of the text, each by its name and its hosts

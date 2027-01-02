@@ -1,7 +1,7 @@
 // An event made of its parts, for what the vectors do not ask.
 import { inspect } from 'node:util';
 
-import { SpanContext, SpanId, TraceId, TraceState } from '@nightworksio/lunarlight-trace';
+import { SpanContext, SpanId, TraceId, TraceState } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
 import {
@@ -242,7 +242,7 @@ test('an error says which event and which attribute', () => {
         },
     });
     expect(new CloudEventError('json').message).toBe('the document is not JSON');
-    expect(KINDS.map(([kind]) => new CloudEventError(kind).said.id)).toEqual(
-        KINDS.map(([kind]) => `cloudevents.kind.${kind}`),
+    expect(KINDS.map((kind) => new CloudEventError(kind).said.id)).toEqual(
+        KINDS.map((kind) => `cloudevents.kind.${kind}`),
     );
 });

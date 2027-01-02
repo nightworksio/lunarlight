@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { put, set } from '../src/index.ts';
+import { put, set } from './edits.ts';
 import { outcome } from './outcome.ts';
 
 describe('a block scalar', () => {

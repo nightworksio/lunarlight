@@ -1,0 +1,22 @@
+{
+  "component": "ical",
+  "case": "write/refused/a-rule-of-hours-on-an-event-of-days",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "2026-12-24"
+        },
+        "rules": [
+          "FREQ=DAILY;BYHOUR=9;COUNT=3"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "recurrence"
+  }
+}

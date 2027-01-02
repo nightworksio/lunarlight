@@ -120,27 +120,19 @@ fn an_application_whose_start_waits_for_nothing_that_wakes_has_waited() {
     assert!(line.starts_with(&said), "{line}");
 }
 
-#[test]
-fn an_application_that_started_is_answered_and_notes_nothing() {
-    let mut notes = Vec::new();
-    // Its own hook, so that the test's panics are written as they are.
-    let app = App::new(()).keeping_panic_hook();
-    let built = Ok::<_, Infallible>(app);
-    let begun = started(built, Runs::nothing(), &mut notes, |_: &Line| {});
-    assert!(begun.is_ok());
-    assert_eq!(notes, Vec::<Line>::new());
-}
-
 /// The lines a panic was written as, by the hook of an application that
 /// started.
 static PANICS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// The hook is the process's, and an application that keeps its own leaves it
+/// alone for every other from then on, so both are of one test.
 #[test]
-fn a_panic_of_an_application_that_started_is_handed_over_as_a_line() {
+fn a_panic_of_an_application_that_started_is_a_line_unless_it_keeps_its_own_hook() {
     let mut notes = Vec::new();
     let built = Ok::<_, Infallible>(App::new(()));
     let hooked = |line: &Line| PANICS.lock().unwrap().push(line.to_string());
     assert!(started(built, Runs::nothing(), &mut notes, hooked).is_ok());
+    assert_eq!(notes, Vec::<Line>::new());
     let unwound =
         std::panic::catch_unwind(|| panic!("postgres://app:hunter2@db.example/app refused"));
     // The standard library's own hook again, for every other test.
@@ -150,6 +142,11 @@ fn a_panic_of_an_application_that_started_is_handed_over_as_a_line() {
     let [line] = written.try_into().unwrap();
     assert!(line.starts_with("error a panic at "), "{line}");
     assert!(!line.contains("hunter2"), "{line}");
+
+    let built = Ok::<_, Infallible>(App::new(()).keeping_panic_hook());
+    let begun = started(built, Runs::nothing(), &mut notes, |_: &Line| {});
+    assert!(begun.is_ok());
+    assert_eq!(notes, Vec::<Line>::new());
 }
 
 /// Work an application does after it has answered: none, some that ends,
@@ -210,15 +207,19 @@ impl BodySource for Nothing {
 async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", std::future::pending(), |_| async {});
+        .leave("stuck", std::future::pending::<()>(), |_| async {});
     Ok("left")
 }
 
 #[test]
 fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
-    let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
-    let app = app.post("/", stuck).unwrap();
-    assert_eq!(unfinished(&app), Vec::<Line>::new());
+    let app = || {
+        let app = App::new(()).later(Later::new(NonZeroUsize::MIN));
+        app.post("/", stuck).unwrap()
+    };
+    // What is asked at the end takes no work after it.
+    assert_eq!(unfinished(&app()), Vec::<Line>::new());
+    let app = app();
     let request = http::Request::post("/").header("host", "localhost");
     let (head, ()) = request.body(()).unwrap().into_parts();
     let timer = PolledTimer(SystemClock);
@@ -237,7 +238,9 @@ fn the_work_a_handler_left_that_the_end_leaves_undone_is_named_once() {
 async fn deaf(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("deaf", std::future::pending(), |_| std::future::pending());
+        .leave("deaf", std::future::pending::<()>(), |_| {
+            std::future::pending()
+        });
     Ok("left")
 }
 

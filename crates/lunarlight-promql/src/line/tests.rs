@@ -1,5 +1,5 @@
 use lunarlight_clock::Timestamp;
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::limits::Limits;
@@ -40,7 +40,7 @@ fn lines_of_the_same_labels_are_one_where_they_do_not_meet() {
 
 #[test]
 fn values_are_gathered_by_their_labels_and_paid_for_once() {
-    let clock = FakeClock::at(Timestamp::UNIX_EPOCH);
+    let clock = StoppedClock::at(Timestamp::UNIX_EPOCH);
     let mut meter = Meter::new(&clock, Limits::new().samples(4));
     let mut gathered = Gathered::default();
     let labels = |job| Labels::new([("job", job)]);

@@ -1,5 +1,7 @@
 // Two texts merged by their lines, over the text both started from.
 
+import { smallest } from '@nightworksio/lunarlight-shared';
+
 import { type Change, type Run, changes } from './diff.ts';
 import { MergeError, type Version } from './error.ts';
 import { Limits } from './limits.ts';
@@ -258,7 +260,7 @@ function woven(
         if (starts.length === 0) {
             break;
         }
-        const start = Math.min(...starts);
+        const start = smallest(starts);
         settle(hunks, linesOf(ours, oursAt, oursAt + start - at));
         [oursAt, theirsAt] = [oursAt + start - at, theirsAt + start - at];
         const { run, oursLast, theirsLast } = grown(start, oursChanges, theirsChanges, behind);

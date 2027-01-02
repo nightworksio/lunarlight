@@ -9,9 +9,9 @@ use lunarlight_cloudevents as crated;
 
 use super::{CloudEventError, DataKind, Limits};
 use crate::failure;
-use crate::http::refusal::Refusal;
 use crate::number::whole;
 use crate::php::string;
+use crate::refusal::{self, Refusal};
 
 /// What an event is about: a value of JSON, a text or bytes, shown by its
 /// kind and its length alone. Only an event hands one over.
@@ -115,6 +115,34 @@ impl Event {
         crated::Event::batch_from_json(document.into(), &Limits::or_own(limits))
             .map(|events| events.into_iter().map(Self).collect())
             .map_err(CloudEventError::thrown)
+    }
+
+    /// What is answered for each event of the batch `document` writes in
+    /// JSON, in their order: the `Event`, or the `CloudEventError` that says
+    /// why it is none, which is answered and not thrown. One that is none
+    /// costs no other.
+    ///
+    /// # Errors
+    ///
+    /// A `CloudEventError` where there is no batch to read events from: the
+    /// document is too large, no JSON around its events or no array, or has
+    /// more events than the limits allow.
+    #[php(sensitive(document))]
+    pub fn each_of_batch(
+        document: BinarySlice<u8>,
+        limits: Option<&Limits>,
+    ) -> Result<Zval, PhpException> {
+        let read = crated::Event::each_of_batch(document.into(), &Limits::or_own(limits))
+            .map_err(CloudEventError::thrown)?;
+        let mut answered = ZendHashTable::new();
+        for event in read {
+            let event = match event {
+                Ok(event) => Self(event).into_zval(false)?,
+                Err(error) => refusal::object::<CloudEventError>(Some(error))?,
+            };
+            answered.push(event)?;
+        }
+        Ok(answered.into_zval(false)?)
     }
 
     /// The event as a JSON document, compact.

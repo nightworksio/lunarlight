@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/no-key-of-its-own-an-object-of-two-members",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {}, \"d\": {}}, \"required\": [\"b\", \"d\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {}, \"d\": {}}, \"required\": [\"b\", \"d\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

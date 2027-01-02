@@ -231,7 +231,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let refused = found.unwrap_err();
     assert_eq!(refused.kind(), "too_large");
     assert!(
-        matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 64 })
+        matches!(refused, PollError::Unread(error) if error.reason() == Kind::TooLarge { most: 64 })
     );
     // A page cut shorter than the request asked, as an egress policy cuts
     // it, names the limit that held.
@@ -239,7 +239,7 @@ fn a_page_refused_too_long_or_no_feed_is_refused() {
     let cut = Response::new(200, Headers::new(), " ".repeat(40)).within(32);
     let (found, _) = polled(poll, vec![cut]);
     assert!(
-        matches!(found.unwrap_err(), PollError::Unread(error) if error.reason() == Kind::TooLarge { limit: 32 })
+        matches!(found.unwrap_err(), PollError::Unread(error) if error.reason() == Kind::TooLarge { most: 32 })
     );
     let poll = Poll::new(ADDRESS, Cursor::default(), 4);
     let (found, _) = polled(poll, vec![ok("<html/>")]);
@@ -408,4 +408,23 @@ fn neither_a_poll_nor_what_it_found_shows_an_address_or_an_id() {
         shown.contains("Head { format: Rss, title: Some(Text"),
         "{shown}"
     );
+}
+
+#[test]
+fn a_poll_counts_the_entries_of_its_pages_that_are_passed_over() {
+    let deep = "<entry><id>deep</id><content><p><b/></p></content></entry></feed>";
+    let page = |ids: &[&str], next: Option<&str>| atom(ids, next).replace("</feed>", deep);
+    let options = Options::new().limits(Limits::default().depth(4));
+    // Only a poll that has read something before reads past the first page.
+    let mut poll = Poll::new(ADDRESS, seen(&["x"]), 5).options(options);
+    for _ in 0..2 {
+        drop(poll.start());
+        let next = poll.answer(ok(&page(&["a"], Some("https://notes.example/2"))));
+        assert!(matches!(next, Ok(Step::Send(_))));
+        let Ok(Step::Done(found)) = poll.answer(ok(&page(&["b"], None))) else {
+            panic!("the last page ends the poll");
+        };
+        assert_eq!(found.unreadable(), 2);
+        assert_eq!(ids(found.polled()), ["a", "b"]);
+    }
 }

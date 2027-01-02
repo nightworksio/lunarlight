@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-escape-with-a-blank-in-it",
+  "input": {
+    "gate": [
+      "password!"
+    ],
+    "finds": "password%2 1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

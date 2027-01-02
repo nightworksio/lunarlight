@@ -2,9 +2,9 @@
 //! calls a C function.
 //!
 //! Every engine is reached through `lunarlight-bridge`, the surface of JSON
-//! and bytes that every binding is a layer over, and this crate is the glue
-//! between it and C: what crosses is pointers and lengths, and what the
-//! bridge answers.
+//! and bytes that every binding to a host that cannot call a crate is a
+//! layer over, and this crate is the glue between it and C: what crosses is
+//! pointers and lengths, and what the bridge answers.
 //!
 //! Its header, `lunarlight.h`, is what cbindgen writes from this crate, and
 //! is committed beside it. The same crate is built as a native library, and
@@ -39,6 +39,9 @@
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
 //!   `messageformat-dates`, `messageformat-lists` and
 //!   `messageformat-numbers`, how a locale writes each;
+//! - `openid`: an `OpenID` Connect ID token, or a bearer token, checked
+//!   against the rules a caller states, or screened against them with no
+//!   key, and what a token that was checked says;
 //! - `problem`: a problem's document and exit code, problems said once
 //!   with how often they came, whether a code's declaration explains it,
 //!   and how long a retry waits;
@@ -50,22 +53,34 @@
 //!   quiet window of every day or of chosen days holds, in a zone read from
 //!   its file; with `zones`, a zone by its name, from a time zone database
 //!   a build may leave out;
+//! - `session`: a cookie session's id drawn from random bytes the host
+//!   hands, the key it is kept under, where it stands against its limits,
+//!   and the check that a request which changes something came from the
+//!   application's own pages;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check;
+//! - `token`: short signed tokens for a purpose minted and read under a
+//!   ring of keys, a token of random bytes alone and its hash, one-time
+//!   codes minted and held to their kept form, and TOTP codes;
 //! - `trace`: a span's context read from a request and carried on, and a
 //!   tracer, a meter and a logger that keep what they are told, each text
 //!   through a redactor, until the host sends it to its collector as OTLP,
 //!   with a meter's metrics written as Prometheus' text beside;
+//! - `webauthn`: a passkey's registration and authentication, each begun
+//!   with a challenge drawn from random bytes the host hands and finished
+//!   against the ceremony it began, and a configuration, a credential
+//!   record and a ceremony read;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
-//!   once; with `webhook-id-token`, checking an ID token against the rules a
-//!   caller states, and with `webhook-sign`, signing a delivery as its vendor
+//!   once; with `webhook-id-token`, which carries `openid`, the token
+//!   Microsoft's Bot Framework sends, and an ID token taken once as a
+//!   delivery is, and with `webhook-sign`, signing a delivery as its vendor
 //!   would.
 //!
 //! A library carries every component, or those `LUNARLIGHT_C_FEATURES` names
-//! to `.github/scripts/c.sh`. Go's module leaves out `hls`, `http`,
-//! `schedule` and `zones`, as it has no package of them: whoever adds one
-//! names its feature in `carried` in `.github/scripts/go.sh`. With
-//! `fast-patterns`, a module for WebAssembly redacts some three times faster.
+//! to `.github/scripts/c.sh`. Go's module carries each component it has a
+//! package of, every one this library carries, as `carried` in
+//! `.github/scripts/go.sh` names them. With `fast-patterns`, a module for
+//! WebAssembly redacts some three times faster.
 //!
 //! # Calls
 //!
@@ -78,6 +93,18 @@
 //! a length, where a length of 0 is nothing whatever the pointer and one no
 //! memory holds, such as a -1 without its sign, is refused; a text is UTF-8,
 //! and JSON is written as the bridge's module of the component says.
+//!
+//! An instant is an `int64_t` of milliseconds after the Unix epoch, and in
+//! JSON `{ "milliseconds": n }`; one before the year -9999 or past the year
+//! 9999 is refused. A length of time is a `uint64_t`, of the unit its name or
+//! its docs say. C turns a `double` into either without a word, so a function
+//! of the clock, of a value kept, of a secret's expiry or of how long a span
+//! lasted has the unit in its name.
+//!
+//! A text that may be absent, such as a secret's name, is the exception:
+//! null is its absence, and a pointer that is not null with a length of 0
+//! is an empty text.
+//!
 //! What it answers is written through out-parameters, over what they hold
 //! without reading it:
 //!
@@ -113,18 +140,34 @@
 //! panic traps instead, and the host reports the trap as it would that
 //! fault.
 //!
+//! The hook is put in place at the first call, once. A program that links
+//! the static library beside Rust of its own shares one panic hook with it,
+//! so a hook that program sets after that call wraps the one in place
+//! (`take_hook` first), or a panic's payload reaches it.
+//!
+//! A `_free` function has no failure to write and catches nothing: it drops
+//! what it is handed, and no `Drop` of the library panics.
+//!
+//! A call that breaks off may leave a handle it was lent half-written: a
+//! stream that lost its place among the bytes of a secret it was holding
+//! back. Such a handle is marked broken, and every later call it is lent to
+//! is a `fault` too, so the host frees it and makes another.
+//!
 //! A handle is used by one call at a time, from any thread. One that a call
 //! changes, a stream, is lent as `LunarlightStream *`; one it only reads as
 //! a `const` pointer.
 //!
 //! Every call that takes a credential is lent it as a `LunarlightSecret`
-//! handle in a `LunarlightSecrets`, a list of handles its JSON names by
-//! their places, so no credential crosses as text. That holds for:
+//! handle, one of a list lent as a pointer and a count, which its JSON names
+//! by its place, the first being 0, so no credential crosses as text. That
+//! holds for:
 //!
 //! - a doctor's evidence;
 //! - a handshake's URL and headers;
 //! - a cassette's requests and scrubs;
 //! - a playlist's address, and those it is rewritten with;
+//! - a session's id and a form's tokens;
+//! - a token's keys, a token and a one-time code;
 //! - the values a redactor's rules know, a gate looks for and the values
 //!   learned were sent;
 //! - a webhook's keys and the headers it is verified by, and the key a
@@ -135,6 +178,19 @@
 //! A value the values learned keep is lent as its own handle, and each
 //! secret an export's request names is handed back as one, which the host
 //! exposes as it sends the request.
+//!
+//! A credential the library makes is handed back the same way: a value a
+//! redactor takes out of a text and each spelling of a value, the value
+//! itself lent as a handle, come back in a `LunarlightSecretList`, whose
+//! secrets the host takes by their place with
+//! `lunarlight_secret_list_secret` and frees with
+//! `lunarlight_secret_list_free`.
+//!
+//! A call whose answer names a credential it made, such as a session's id
+//! drawn or a token minted, writes its JSON to one out-parameter and the
+//! list to the next, and the JSON names each secret by its place in the
+//! list. A TOTP code, which is the whole answer, is handed back as a
+//! `LunarlightSecret` alone.
 //!
 //! # The question loop
 //!
@@ -166,12 +222,27 @@
 //! A pointer a function is handed is null or valid for what it is: lent
 //! bytes are readable for their length and not written while the call
 //! reads them, an out-parameter is writable, and a handle is one the
-//! library handed over and has not freed. A buffer, a failure and a handle
-//! are freed once, and used no more.
+//! library handed over and has not freed.
+//!
+//! The library reads an out-parameter, the failure and a handle as Rust
+//! references, so each is aligned for its type, none of them points into
+//! another or into what the call is lent, and no other call uses one while
+//! this one runs. A buffer, a failure and a handle are freed once, and
+//! used no more.
 //!
 //! A null pointer where an answer is needed is a failure of kind `request`,
 //! and never read: the call refuses it before it reads or does anything
 //! else, so a stream, a replay or a handle it was lent is as it was.
+//!
+//! Every function checks what it is handed in one order: the places its
+//! answers are written to, then the handles it is lent, then the bytes it
+//! reads.
+//!
+//! `boundary!` in `src/abi.rs` writes that from one line, with the
+//! `SAFETY` of each read, so a new function writes its signature, its doc
+//! and what it does, and nothing of the boundary itself. The signature and
+//! its doc stay written out, as cbindgen reads the source and not what a
+//! macro writes.
 //!
 //! # Vectors
 //!
@@ -189,6 +260,9 @@
 //! `tests/panic_hook` holds the library's panic hook in a binary of its
 //! own, whose one test is all that sets the process's hook. Miri runs it
 //! too.
+//!
+//! `tests/names` holds the library to what the bridge has: a function of the
+//! bridge's that no function here calls is listed there, with why.
 
 #![deny(clippy::arithmetic_side_effects)]
 
@@ -209,6 +283,8 @@ pub mod http;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "openid")]
+pub mod openid;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]
@@ -217,6 +293,8 @@ pub mod redact;
 pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
+#[cfg(feature = "session")]
+pub mod session;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(
@@ -226,9 +304,13 @@ pub mod statement;
     feature = "webhook"
 ))]
 pub mod task;
+#[cfg(feature = "token")]
+pub mod token;
 #[cfg(feature = "trace")]
 pub mod trace;
 mod versions;
+#[cfg(feature = "webauthn")]
+pub mod webauthn;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -236,7 +318,7 @@ use std::mem::MaybeUninit;
 
 pub use abi::{FAULT, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
 
-use abi::{answered, called, place};
+use abi::{answered, boundary};
 pub use versions::versions;
 
 /// The components this build carries, each with its version, as JSON.
@@ -245,8 +327,7 @@ pub extern "C" fn lunarlight_versions(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, versions()))
     })
 }

@@ -8,12 +8,11 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_clock::Clock;
+use lunarlight_http::trace_context::{SpanContext, SpanId, TraceId};
 use lunarlight_http::{Http, HttpError, Response};
 
 use crate::attribute::{Attribute, Scrub, Value, scrubbed_all, scrubbed_text, weight};
-use crate::context::SpanContext;
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
-use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
 use crate::otlp::{Described, Resource, Scope, json, proto};
 use crate::queue::{Queue, Queued};
@@ -104,6 +103,7 @@ pub struct LogRecord {
 /// What a log record is told, before it passes through a redactor: what
 /// [`LogRecord::of`] keeps.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct LogParts {
     /// When it was written, in nanoseconds since the Unix epoch.
     pub time: u64,

@@ -19,6 +19,9 @@
 //!   is. [`parse_frame`] reads a text so within its reader's own limits,
 //!   and refuses it as one of the reader's own reasons, a [`Refusal`],
 //!   which is how a message of a connection is read.
+//! - [`Itemised`] reads a list of many people's things item by item, so
+//!   that one nested too deep, or that is no JSON inside, costs no other: a
+//!   batch of events, or what every member of every room wrote.
 //! - [`Document::set`], [`put`](Document::put), [`insert`](Document::insert),
 //!   [`remove`](Document::remove) and [`rename`](Document::rename) plan an
 //!   edit by path as [`Edits`], which a caller applies with
@@ -27,10 +30,12 @@
 //!   line of its own where the members are, with their indentation, colon
 //!   and comma style, and with `\u` escapes, `\/` or upper-case hex where
 //!   the document uses them.
-//! - A [`Session`] makes several edits on one text, each planned on the
-//!   text as the ones before it left it: a key set after it was added, or
-//!   an object made and then filled. [`Session::edits`] answers them all as
-//!   byte ranges of the text it was given, every byte no edit touched kept.
+//! - A [`Session`] makes several edits on one text, each planned on the text as
+//!   the ones before it left it: a key set after it was added, or an object
+//!   made and then filled. [`Session::edits`] answers them all as byte ranges
+//!   of the text it was given, every byte no edit touched kept. It holds about
+//!   what the text is: past four times as many bytes, it reads its text again
+//!   and wipes the rest, unless `Options::compaction(false)` says not to.
 //!
 //! - [`Document::canonical`] and [`Node::canonical`] write a value as RFC
 //!   8785, the JSON Canonicalization Scheme, writes it, for a hash or a
@@ -81,6 +86,7 @@
 //! - With the same feature, [`strict::unique`] reads a stranger's text in
 //!   one call: within [`Limits`] and with each key of an object once, as
 //!   [`parse_unique`] reads it, and then through serde as [`strict`] does.
+//!   [`strict::unique_bounded`] reads bytes the caller has bounded so.
 //! - With the same feature, [`strict::unread_member`] names the member of the
 //!   caller's type a text was not read for, by the type's own name and never
 //!   by what the text holds, for an error that says which part is wrong.
@@ -132,6 +138,7 @@ mod error;
 mod frame;
 #[cfg(feature = "serde")]
 mod held;
+mod itemised;
 mod live;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
@@ -161,14 +168,18 @@ pub use error::{Error, Kind};
 pub use frame::{Refusal, Refused, parse_frame};
 #[cfg(feature = "serde")]
 pub use held::canonical;
+pub use itemised::{Item, Itemised, Toward};
+pub use new::{New, Number};
+pub use options::{Indent, Limits, LineEnd, MOST_INDENT, Options};
+pub use parse::{parse, parse_object, parse_unique};
+pub use pointer::{Pointer, PointerError, PointerKind};
+pub use session::{COMPACTS_PAST, Session};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// The unit a number of time counts, which [`Node::duration`] takes: `units`'
 /// own, so that a caller names a second as every crate that reads one does.
 pub use lunarlight_units::time::Unit;
-pub use new::New;
-pub use options::{Indent, Limits, LineEnd, Options};
-pub use parse::{parse, parse_object, parse_unique};
-pub use pointer::{Pointer, PointerError, PointerKind};
-pub use session::Session;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

@@ -1,0 +1,134 @@
+//! Layer 2, engines: an `OpenID` Connect ID token, or a bearer token of
+//! RFC 7519, checked against the [`Rules`] a caller states: who may issue
+//! it, who it is for, when it holds, and what its claims have to say.
+//!
+//! A sign-in with a provider, a CI run or a service presents one to say who
+//! it is, and it proves that and nothing of the request it came with. Its
+//! signature is checked before anything it says is believed, so a forged
+//! token is never told apart from another by what it claims. The checks
+//! are in [`Rules::check`], and [`Rules::screen`] holds a token to what
+//! needs no key before keys are fetched for it.
+//!
+//! ```
+//! use lunarlight_openid::Rules;
+//! use lunarlight_secret::Secret;
+//!
+//! let rules = Rules::new("https://accounts.example", "my-client")
+//!     .nonce(Secret::new("n-0S6_WzA2Mj".to_owned()))
+//!     .claim("hd", "example.org");
+//! # let _ = rules;
+//! ```
+//!
+//! The issuer's keys are the caller's to fetch and keep. They change every
+//! few weeks, so [`TokenError::UnknownKey`] is the sign to fetch them again, and
+//! not more than once in a while: anyone can name a key that does not exist.
+//!
+//! The keys are a [`JwkSet`](lunarlight_crypto::JwkSet) of `crypto`, which passes over a key it cannot
+//! read, as RFC 7517 allows, so an issuer that publishes one of a new kind
+//! still has its others found; a token that names such a key is refused as
+//! [`TokenError::UnusableKey`]. A token is read, its algorithm checked and its
+//! key looked up by `crypto::jws`.
+//!
+//! A token is signed with RS256, RS384, RS512 or RSASSA-PSS, by an RSA key
+//! whose modulus is from [`FEWEST_RSA_BITS`] to 8192 bits, counted without
+//! leading zero bytes, and whose exponent is at most 2^33 - 1; with ES256 and
+//! ES384, by a key of type `EC` on the curve `P-256` or `P-384`; or with
+//! Ed25519, by a key of type `OKP` on the curve `Ed25519`: [`ALGORITHMS`].
+//!
+//! Every implementation refuses a key outside those bounds, as
+//! [`TokenError::UnusableKey`], and a key of another type than the algorithm the
+//! token names, or one that says it is for another algorithm or use, as
+//! [`TokenError::UnfitKey`].
+//!
+//! A header that marks a member as critical is [`TokenError::Critical`]: each
+//! refusal of `crypto::jws` is one of its own here.
+//!
+//! A time a token says is a whole number of seconds from 1970, read by its
+//! value, so `1.0` and `1e9` are times and `-1` is not: a token issued
+//! before 1970 is one nobody issued. Each time that is not accepted is
+//! [`TokenError::OutsideTolerance`] with the [`Timing`] that says which.
+//!
+//! A signature is checked through the `Verifier` of `crypto` the caller
+//! hands over, which takes RSA keys from [`FEWEST_RSA_BITS`] up, as
+//! `RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)` of
+//! `lunarlight-crypto-rustcrypto` does. A verifier that takes fewer bits
+//! takes no key here that would be refused, and one that takes more refuses
+//! the keys between as [`TokenError::UnusableKey`].
+//!
+//! A token's claims are read as one JSON document none of whose objects
+//! names a key twice: of two members with one key, some readers keep the
+//! first and others the last, so such a token is [`TokenError::Malformed`].
+//!
+//! The token and its claims are credentials: [`IdToken`] shows neither, and
+//! no refusal quotes a claim.
+//!
+//! A delivery that carries a token, such as a bot's activity, is
+//! `lunarlight-webhook`'s, which checks it under these rules; a sign-in
+//! with a provider is `lunarlight-signin`'s.
+//!
+//! With the `problem` feature, which is off by default, a [`TokenError`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! The answers are shared with any other implementation in
+//! `vectors/openid/`.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
+
+use lunarlight_crypto::jws::JwsError;
+
+pub use refused::{Timing, TokenError};
+pub use rules::{ALGORITHMS, IdToken, LEEWAY, Rules, Screened};
+
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
+mod pattern;
+#[cfg(feature = "problem")]
+mod problem;
+mod refused;
+mod rules;
+#[cfg(test)]
+mod tables;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts a
+/// refused token into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
+
+/// The fewest bits of an RSA key a token is checked with: a modulus of 256
+/// bytes without its leading zeros, which is what every implementation
+/// measures.
+pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
+
+/// The most bytes a token is read from: sixteen KiB, which no issuer's
+/// token comes near.
+pub const MOST_TOKEN_BYTES: usize = 16 * 1024;
+
+/// What the id of a token starts with.
+const ID: &str = "openid";
+
+/// The refusal of a token `crypto::jws` refused, its form named `what`:
+/// each of its refusals is one of its own here. A refusal `crypto` adds
+/// later is a token not in its form until it is named here.
+fn refused(error: JwsError, what: &str) -> TokenError {
+    let malformed = || TokenError::Malformed {
+        what: what.to_owned(),
+    };
+    match error {
+        JwsError::Algorithm => TokenError::Algorithm,
+        JwsError::Critical => TokenError::Critical,
+        JwsError::UnknownKey => TokenError::UnknownKey,
+        JwsError::UnfitKey => TokenError::UnfitKey,
+        JwsError::UnusableKey | JwsError::Chain(_) => TokenError::UnusableKey,
+        JwsError::WrongSignature => TokenError::WrongSignature,
+        // `JwsError::Malformed`, and any refusal `crypto` adds.
+        _ => malformed(),
+    }
+}

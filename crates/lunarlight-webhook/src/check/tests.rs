@@ -1,43 +1,34 @@
-use std::future::ready;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
-use lunarlight_crypto::CryptoError;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::{encode_base64url, encode_hex};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{FakeCrypto, StoppedClock, answered};
 use serde_json::json;
+use sha2::Sha256;
 
 use super::*;
 use crate::scheme::Encoding;
 use crate::{openid, vendors};
 
-/// A verifier that refuses every key, as one does that does not check the
-/// algorithm at all, or takes no key of the size it is handed.
-struct Refusing;
-
-impl Verifier for Refusing {
-    fn verify(
-        &self,
-        algorithm: lunarlight_crypto::Algorithm,
-        _key: VerifyingKey<'_>,
-        _message: &[u8],
-        _signature: &[u8],
-    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
+fn at() -> StoppedClock {
+    StoppedClock::at(Timestamp::from_second(1_800_000_000).unwrap())
 }
 
-fn at() -> FakeClock {
-    FakeClock::at(Timestamp::from_second(1_800_000_000).unwrap())
-}
-
-fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<Refused> {
+fn refused(scheme: &Scheme<'_>, headers: &[(&str, &str)], keys: &Keys) -> Option<VerifyError> {
     let headers = Headers::received(headers.iter().copied());
-    answered(verify(&Refusing, scheme, &headers, b"{}", keys, &at()))
-        .unwrap()
-        .err()
+    answered(verify(
+        &FakeCrypto::refusing(),
+        scheme,
+        &headers,
+        b"{}",
+        keys,
+        &at(),
+    ))
+    .unwrap()
+    .err()
 }
 
 #[test]
@@ -49,7 +40,7 @@ fn a_key_the_verifier_refuses_cannot_be_used() {
         &[("x-hub-signature-256", &signature)],
         &keys,
     );
-    assert_eq!(hmac, Some(Refused::UnusableKey));
+    assert_eq!(hmac, Some(VerifyError::UnusableKey));
     // The public key of RFC 8032's first example.
     let public = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
     let keys = Keys::from(Secret::new(public));
@@ -58,7 +49,7 @@ fn a_key_the_verifier_refuses_cannot_be_used() {
         ("x-signature-timestamp", "1800000000"),
     ];
     let ed25519 = refused(&vendors::DISCORD, &headers, &keys);
-    assert_eq!(ed25519, Some(Refused::UnusableKey));
+    assert_eq!(ed25519, Some(VerifyError::UnusableKey));
 }
 
 #[test]
@@ -70,7 +61,7 @@ fn a_key_that_is_no_ed25519_key_signed_nothing_and_the_verifier_is_not_asked() {
     ];
     assert_eq!(
         refused(&vendors::DISCORD, &headers, &keys),
-        Some(Refused::WrongSignature)
+        Some(VerifyError::WrongSignature)
     );
 }
 
@@ -89,10 +80,11 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
     let expected = openid::Expected::google("https://hooks.example", "push@example.com");
     let clock = Counting::default();
-    let verified = openid::verify(&Refusing, &headers, &keys, &expected, &clock);
+    let refusing = FakeCrypto::refusing();
+    let verified = openid::verify(&refusing, &headers, &keys, &expected, &clock);
     assert_eq!(
         answered(verified).unwrap().err(),
-        Some(Refused::UnusableKey)
+        Some(VerifyError::UnusableKey)
     );
     // The time is read once the signature holds, and it did not.
     assert_eq!(clock.0.load(Ordering::Relaxed), 0);
@@ -155,4 +147,35 @@ fn a_delivery_names_the_scheme_it_was_checked_under() {
     assert_eq!(matrix.scheme(), "matrix_appservice");
     assert_eq!(gitlab.scheme(), "gitlab_token");
     assert_ne!(matrix, gitlab);
+}
+
+#[test]
+fn a_delivery_names_the_body_it_was_checked_with_and_the_key_that_held() {
+    let keys: Keys = [
+        Key::new(Secret::new("another app's token")).id("app-a"),
+        Key::new(Secret::new("hs-token")).id("app-b"),
+    ]
+    .into_iter()
+    .collect();
+    let headers = Headers::received([("authorization", "Bearer hs-token")]);
+    let crypto = RustCrypto::verifying();
+    let checked = |keys: &Keys| {
+        let scheme = &vendors::MATRIX_APPSERVICE;
+        answered(verify(&crypto, scheme, &headers, b"{}", keys, &at()))
+            .unwrap()
+            .unwrap()
+    };
+    let verified = checked(&keys);
+    assert_eq!(verified.key(), Some("app-b"));
+    // The SHA-256 of `{}`.
+    let digest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+    assert_eq!(verified.digest(), Some(digest));
+    assert!(verified.vouches_for(b"{}"));
+    for other in [&b"{} "[..], b"", b"{\"a\":1}"] {
+        assert!(!verified.vouches_for(other), "{other:?}");
+    }
+    // A key the caller gave no id names none.
+    let unnamed = checked(&Keys::from(Secret::new("hs-token")));
+    assert_eq!(unnamed.key(), None);
+    assert_eq!(unnamed.digest(), Some(digest));
 }

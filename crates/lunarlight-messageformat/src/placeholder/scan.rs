@@ -1,15 +1,23 @@
 //! What reading a message in any of the syntaxes needs: its bounds, the
 //! placeholders found so far, and the places it is read at.
 
-use super::{MOST_BYTES, MOST_PLACEHOLDERS, Placeholder, PlaceholderError, PlaceholderErrorKind};
+use super::{MOST_BYTES, MOST_PLACEHOLDERS, Placeholder, PlaceholderErrorKind};
 use crate::Span;
 
-/// What the reading of a message gives.
-pub(super) type Read<T> = Result<T, PlaceholderError>;
+/// What the reading of a message gives: what it found, or why it is
+/// refused, which the function a caller called places on its line.
+pub(super) type Read<T> = Result<T, Refused>;
+
+/// Why a message is refused, and the bytes that is about.
+#[derive(Debug)]
+pub(super) struct Refused {
+    pub(super) reason: PlaceholderErrorKind,
+    pub(super) span: Span,
+}
 
 /// The error `reason` at `span`.
 pub(super) fn refused<T>(reason: PlaceholderErrorKind, span: Span) -> Read<T> {
-    Err(PlaceholderError { reason, span })
+    Err(Refused { reason, span })
 }
 
 /// Refuses a message longer than [`MOST_BYTES`] before any of it is read.

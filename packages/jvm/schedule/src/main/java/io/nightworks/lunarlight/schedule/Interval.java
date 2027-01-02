@@ -3,7 +3,7 @@ package io.nightworks.lunarlight.schedule;
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
-import io.nightworks.lunarlight.internal.PhoneEngine;
+import io.nightworks.lunarlight.internal.Moments;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +48,6 @@ public final class Interval {
 
     /** The first instant after {@code after}, or none where there is none before the year 10000. */
     public @Nullable Instant next(Instant after) {
-        Given.here(after, AFTER);
         List<Instant> fires = fires(after, 1);
         return fires.isEmpty() ? null : fires.get(0);
     }
@@ -61,12 +60,12 @@ public final class Interval {
         Given.here(after, AFTER);
         Map<String, Object> asked = new LinkedHashMap<>();
         asked.put("minutes", minutes);
-        asked.put(AFTER, Zone.written(after));
+        asked.put(AFTER, Moments.written(after));
         asked.put("count", count);
         return Json.each(
-                PhoneEngine.run(
+                PackageEngine.ENGINE.run(
                         frame -> frame.call("lunarlight_schedule_interval").json(asked).read()),
-                Json::instant);
+                Moments::read);
     }
 
     @Override

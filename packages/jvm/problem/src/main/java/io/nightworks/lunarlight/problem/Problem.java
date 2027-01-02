@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.problem;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Word;
@@ -122,7 +121,7 @@ public final class Problem {
     public Documented document() {
         Map<String, String> answer =
                 Json.members(
-                        FullEngine.run(
+                        PackageEngine.ENGINE.run(
                                 frame ->
                                         frame.call("lunarlight_problem_document")
                                                 .json(written)
@@ -143,7 +142,8 @@ public final class Problem {
         List<Object> all =
                 problems.stream().map(problem -> problem.written).collect(Collectors.toList());
         Object said =
-                FullEngine.run(frame -> frame.call("lunarlight_problem_folded").json(all).read());
+                PackageEngine.ENGINE.run(
+                        frame -> frame.call("lunarlight_problem_folded").json(all).read());
         return Json.each(said, one -> new Said(Answer.of(one)));
     }
 

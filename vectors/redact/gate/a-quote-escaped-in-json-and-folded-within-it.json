@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-quote-escaped-in-json-and-folded-within-it",
+  "input": {
+    "gate": [
+      "pass\"word"
+    ],
+    "finds": "pass\\\r\n\t\"word"
+  },
+  "expect": {
+    "ok": true
+  }
+}

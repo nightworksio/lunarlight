@@ -1,8 +1,9 @@
 // How a WebSocket is opened, as the Rust crate's `Handshake` writes it: where, with which headers
 // and sub-protocols, and how long a message it reads.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, thrownAs } from '@nightworksio/lunarlight-shared';
 import {
+    HeaderError,
     MOST_RESPONSE,
     httpRequest,
     isToken,
@@ -44,7 +45,7 @@ const OWN: ReadonlySet<string> = new Set([
  */
 const METHOD = 'GET' satisfies 'GET';
 
-/** The parts a handshake is made of. @internal */
+/** The parts a handshake is made of, which a handshake changed is made of again. */
 export interface Parts {
     readonly url: SecretText;
     readonly headers: readonly (readonly [string, SecretText])[];
@@ -123,7 +124,7 @@ export class Handshake {
                 mostBytes: MOST_RESPONSE,
             });
         } catch (error) {
-            return this.#with({ refused: this.#refused ?? (error as Error).message });
+            return this.#with({ refused: this.#refused ?? thrownAs(error, HeaderError).message });
         }
         return this.#with({ headers: [...this.headers, [name, text]] });
     }

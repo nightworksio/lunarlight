@@ -49,13 +49,13 @@ mod poll;
 mod proxy;
 mod range;
 mod reference;
-pub(crate) mod refusal;
 mod refused;
 mod request;
 mod response;
 mod retirement;
 mod security;
 mod session;
+mod shown;
 mod structured;
 mod target;
 mod template;
@@ -66,6 +66,8 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
+#[cfg(http_kind)]
+pub(crate) use crate::refusal::Kind;
 pub(crate) use authorization::{Authorization, HeaderCredential};
 pub(crate) use base::{Base, Plain};
 pub(crate) use caching::{CacheControl, CacheControlError, CacheControlFault, CacheDirective};
@@ -104,110 +106,117 @@ pub(crate) use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub(crate) use proxy::{Client, Forwarding, Proxy};
 pub(crate) use range::{ByteRange, ByteRanges, ContentRange, Part, RangeAnswer};
 pub(crate) use reference::Reference;
-#[cfg(any(feature = "cassette", feature = "ci", feature = "oauth"))]
-pub(crate) use refusal::Kind;
 pub(crate) use refused::ServiceRefusal;
 pub(crate) use request::Request;
 pub(crate) use response::Response;
 pub(crate) use retirement::{Retirement, RetirementError, RetirementFault};
-pub(crate) use security::{Quota, ReferrerPolicy, SecurityHeaders, SecurityPart};
+pub(crate) use security::{
+    OpenerPolicy, Quota, ReferrerPolicy, ResourcePolicy, SecurityHeaders, SecurityPart,
+};
 pub(crate) use session::Session;
+pub(crate) use shown::{ShownHeaders, ShownHeadersError, ShownHeadersFault};
 pub(crate) use structured::{Bare, InnerList, Item, Structured};
-pub(crate) use target::Target;
+pub(crate) use target::{QueryReading, Target};
 pub(crate) use template::PathTemplate;
 pub(crate) use unanswered::HttpError;
 #[cfg(feature = "cassette")]
 pub(crate) use unanswered::UnansweredKind;
+pub(crate) use unanswered::UnconnectedKind;
+
+pub(crate) use crate::thrown::held;
 
 use crate::cases;
-use crate::failure;
+use crate::identity::Classes;
 use crate::secret::{Handed, Secret, SecretText};
+use crate::{calling, failure};
 
 /// The classes of the component. Its enums are registered when PHP starts
 /// the extension, as `startup` says.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
-        .class::<HeaderError>()
-        .class::<HostNameError>()
-        .class::<CredentialError>()
-        .class::<PercentError>()
-        .class::<CookieError>()
-        .class::<JarError>()
-        .class::<StructuredError>()
-        .class::<LinkError>()
-        .class::<TargetError>()
-        .class::<BaseError>()
-        .class::<AuthorityError>()
-        .class::<IdempotencyKeyError>()
-        .class::<FormError>()
-        .class::<MultipartError>()
-        .class::<TemplateError>()
-        .class::<FillError>()
-        .class::<ByteRangeError>()
-        .class::<NotHere>()
-        .class::<Headers>()
-        .class::<HostName>()
-        .class::<HttpDate>()
-        .class::<Authorization>()
-        .class::<HeaderCredential>()
-        .class::<Percent>()
-        .class::<MediaType>()
-        .class::<ContentCoding>()
-        .class::<Structured>()
-        .class::<Bare>()
-        .class::<Item>()
-        .class::<InnerList>()
-        .class::<Link>()
-        .class::<WrittenLink>()
-        .class::<Reference>()
-        .class::<Target>()
-        .class::<Base>()
-        .class::<IdempotencyKey>()
-        .class::<FormLimits>()
-        .class::<Form>()
-        .class::<MultipartLimits>()
-        .class::<Boundary>()
-        .class::<FormPart>()
-        .class::<Multipart>()
-        .class::<PathTemplate>()
-        .class::<ByteRange>()
-        .class::<ByteRanges>()
-        .class::<Part>()
-        .class::<ContentRange>()
-        .class::<RangeAnswer>()
-        .class::<Client>()
-        .class::<Proxy>()
-        .class::<Listening>()
-        .class::<SetCookie>()
-        .class::<Cookies>()
-        .class::<Jar>()
-        .class::<HttpError>()
-        .class::<CallError>()
-        .class::<NextPageError>()
-        .class::<PartError>()
-        .class::<SessionError>()
-        .class::<Request>()
-        .class::<Response>()
-        .class::<NextPage>()
-        .class::<Validators>()
-        .class::<Stamped>()
-        .class::<Cursor>()
-        .class::<ReadBack>()
-        .class::<Step>()
-        .class::<Session>()
-        .class::<CspSource>()
-        .class::<Nonce>()
-        .class::<Csp>()
-        .class::<SecurityHeaders>()
-        .class::<Quota>()
-        .class::<RetirementError>()
-        .class::<Retirement>()
-        .class::<CacheControlError>()
-        .class::<CacheDirective>()
-        .class::<CacheControl>()
-        .class::<EntityTag>()
-        .class::<Revision>()
-        .class::<Conditions>()
+        .identity_class::<HeaderError>()
+        .identity_class::<HostNameError>()
+        .identity_class::<CredentialError>()
+        .identity_class::<PercentError>()
+        .identity_class::<CookieError>()
+        .identity_class::<JarError>()
+        .identity_class::<StructuredError>()
+        .identity_class::<LinkError>()
+        .identity_class::<TargetError>()
+        .identity_class::<BaseError>()
+        .identity_class::<AuthorityError>()
+        .identity_class::<IdempotencyKeyError>()
+        .identity_class::<FormError>()
+        .identity_class::<MultipartError>()
+        .identity_class::<TemplateError>()
+        .identity_class::<FillError>()
+        .identity_class::<ByteRangeError>()
+        .identity_class::<NotHere>()
+        .identity_class::<ShownHeadersError>()
+        .identity_class::<ShownHeaders>()
+        .identity_class::<Headers>()
+        .identity_class::<HostName>()
+        .identity_class::<HttpDate>()
+        .identity_class::<Authorization>()
+        .identity_class::<HeaderCredential>()
+        .identity_class::<Percent>()
+        .identity_class::<MediaType>()
+        .identity_class::<ContentCoding>()
+        .identity_class::<Structured>()
+        .identity_class::<Bare>()
+        .identity_class::<Item>()
+        .identity_class::<InnerList>()
+        .identity_class::<Link>()
+        .identity_class::<WrittenLink>()
+        .identity_class::<Reference>()
+        .identity_class::<Target>()
+        .identity_class::<Base>()
+        .identity_class::<IdempotencyKey>()
+        .identity_class::<FormLimits>()
+        .identity_class::<Form>()
+        .identity_class::<MultipartLimits>()
+        .identity_class::<Boundary>()
+        .identity_class::<FormPart>()
+        .identity_class::<Multipart>()
+        .identity_class::<PathTemplate>()
+        .identity_class::<ByteRange>()
+        .identity_class::<ByteRanges>()
+        .identity_class::<Part>()
+        .identity_class::<ContentRange>()
+        .identity_class::<RangeAnswer>()
+        .identity_class::<Client>()
+        .identity_class::<Proxy>()
+        .identity_class::<Listening>()
+        .identity_class::<SetCookie>()
+        .identity_class::<Cookies>()
+        .identity_class::<Jar>()
+        .identity_class::<HttpError>()
+        .identity_class::<CallError>()
+        .identity_class::<NextPageError>()
+        .identity_class::<PartError>()
+        .identity_class::<SessionError>()
+        .identity_class::<Request>()
+        .identity_class::<Response>()
+        .identity_class::<NextPage>()
+        .identity_class::<Validators>()
+        .identity_class::<Stamped>()
+        .identity_class::<Cursor>()
+        .identity_class::<ReadBack>()
+        .identity_class::<Step>()
+        .identity_class::<Session>()
+        .identity_class::<CspSource>()
+        .identity_class::<Nonce>()
+        .identity_class::<Csp>()
+        .identity_class::<SecurityHeaders>()
+        .identity_class::<Quota>()
+        .identity_class::<RetirementError>()
+        .identity_class::<Retirement>()
+        .identity_class::<CacheControlError>()
+        .identity_class::<CacheDirective>()
+        .identity_class::<CacheControl>()
+        .identity_class::<EntityTag>()
+        .identity_class::<Revision>()
+        .identity_class::<Conditions>()
 }
 
 /// Registers the component's enums, whose cases are named as every
@@ -221,6 +230,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
         cases::plain::<HeaderKind>,
+        cases::plain::<ShownHeadersFault>,
         cases::plain::<HostNameFault>,
         cases::plain::<CredentialKind>,
         cases::plain::<PercentKind>,
@@ -239,6 +249,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<ByteRangeKind>,
         cases::plain::<NotHereKind>,
         cases::plain::<MediaReading>,
+        cases::plain::<QueryReading>,
+        cases::plain::<UnconnectedKind>,
         cases::plain::<SameSite>,
         cases::plain::<Scope>,
         cases::plain::<Plain>,
@@ -253,6 +265,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<CspDirective>,
         cases::plain::<SecurityPart>,
         cases::plain::<ReferrerPolicy>,
+        cases::plain::<OpenerPolicy>,
+        cases::plain::<ResourcePolicy>,
         cases::plain::<RetirementFault>,
         cases::plain::<CacheControlFault>,
         cases::plain::<Weighed>,
@@ -261,16 +275,6 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         flow::startup,
     ];
     steps.iter().try_for_each(|step| step())
-}
-
-/// The value an object PHP made with no constructor would hold, which
-/// PHP never makes of a final class of an extension.
-///
-/// # Errors
-///
-/// An `Error` where it holds none.
-pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
-    value.ok_or_else(crate::thrown::unmade_object)
 }
 
 /// A copy of `value` that `change` made, for an object each of whose
@@ -371,24 +375,31 @@ pub(crate) const fn secret_text(text: lunarlight_secret::SecretText) -> SecretTe
     SecretText(text)
 }
 
-/// Each member of `given`, a list of pairs PHP handed over, as its two
-/// members.
+/// What `read` answers for each member of `given`, a list of pairs PHP
+/// handed over, from its two members. A pair is held for as long as it is
+/// read, as reading one may have PHP run code of the application's.
 ///
 /// # Errors
 ///
-/// A `TypeError` where a member is not a list of two.
-pub(crate) fn pairs_of(given: &ZendHashTable) -> Result<Vec<(&Zval, &Zval)>, PhpException> {
+/// A `TypeError` where a member is not a list of two, and what `read` fails
+/// with.
+pub(crate) fn pairs_of<T>(
+    given: &ZendHashTable,
+    read: impl Fn(&Zval, &Zval) -> Result<T, PhpException>,
+) -> Result<Vec<T>, PhpException> {
     given
         .values()
         .map(|pair| {
-            // A pair is an array of two members, so it has a first and a
-            // second, and anything else has none to give.
-            let pair = pair.array().filter(|pair| pair.len() == 2);
-            let mut members = pair.into_iter().flat_map(ZendHashTable::values);
-            members
-                .next()
-                .zip(members.next())
-                .ok_or_else(|| failure::type_error("each is a pair of a name and a value"))
+            let answer = calling::array(pair, |pair| {
+                let mut members = pair.values();
+                match (members.next(), members.next(), members.next()) {
+                    (Some(name), Some(value), None) => Some(read(name, value)),
+                    _ => None,
+                }
+            });
+            answer
+                .flatten()
+                .ok_or_else(|| failure::type_error("each is a pair of a name and a value"))?
         })
         .collect()
 }
@@ -408,7 +419,7 @@ pub(crate) fn text_of(value: &Zval) -> Result<String, PhpException> {
 
 /// `value` as the value of the header `name`: itself where it is a
 /// `Secret` or a `SecretText`, and a text as a received one is held, a
-/// secret but where `name` is a header known to carry none, such as
+/// secret but where `name` is a header that is shown, such as
 /// `Content-Type`. A token handed over as a plain text is then never shown
 /// by a dump of the headers it is in, which says nothing of which header it
 /// rides in.
@@ -466,13 +477,7 @@ pub(crate) fn status_of(given: i64) -> Result<u16, PhpException> {
         .ok_or_else(|| failure::value_error("a status is three digits, from 100"))
 }
 
-#[cfg(any(
-    feature = "activitypub",
-    feature = "ci",
-    feature = "gateway",
-    feature = "mail",
-    feature = "oauth"
-))]
+#[cfg(http_answered_number)]
 /// A number a service answered a component's request with, its status or
 /// its code, as PHP's integer, where it answered one. Each component's
 /// refusal says it as the crate's number, the same way for every service.
@@ -490,6 +495,6 @@ pub(crate) fn answered_text(answered: Option<impl Into<String>>) -> Option<Strin
 #[cfg(any(feature = "ci", feature = "mail"))]
 /// What a service said of its refusal, with anything that reads as a
 /// credential withheld, where it said anything.
-pub(crate) fn answered_said(said: Option<&lunarlight_secret::withheld::Quoted>) -> Option<String> {
+pub(crate) fn answered_said(said: Option<&lunarlight_withheld::Quoted>) -> Option<String> {
     said.map(|said| said.as_str().to_owned())
 }

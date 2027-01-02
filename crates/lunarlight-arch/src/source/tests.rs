@@ -91,6 +91,200 @@ fn the_words_in_comments_strings_and_longer_names_are_not() {
 }
 
 #[test]
+fn every_other_way_of_stopping_the_process_is_named_too() {
+    let text = "\
+fn a(b: Result<u8, u8>) {
+    unreachable!(\"c\");
+    unimplemented!();
+    assert!(true);
+    assert_eq!(1, 1);
+    assert_ne!(1, 2);
+    debug_assert!(true);
+    debug_assert_eq!(1, 1);
+    debug_assert_ne!(1, 2);
+    b.unwrap_err();
+    b.expect_err(\"d\");
+    b.unwrap_unchecked();
+    std::process::exit(1);
+    process::abort();
+}
+";
+    let found: Vec<(usize, Rule)> = (2..=14).map(|line| (line, Rule::Stops)).collect();
+    assert_eq!(rules(text), found);
+}
+
+#[test]
+fn one_named_as_a_path_imported_or_written_raw_is_named() {
+    let text = "\
+fn a(b: Vec<Option<u8>>) {
+    b.into_iter().map(Option::unwrap);
+    b.into_iter().map(Result::expect_err);
+    b.r#unwrap();
+    b.r#expect(\"c\");
+}
+use std::process::exit;
+use std::process::{self, abort};
+";
+    assert_eq!(
+        rules(text),
+        [
+            (2, Rule::Stops),
+            (3, Rule::Stops),
+            (4, Rule::Stops),
+            (5, Rule::Stops),
+            (7, Rule::Stops),
+            (8, Rule::Stops)
+        ]
+    );
+}
+
+#[test]
+fn each_finding_names_what_stops_and_how_it_is_written() {
+    let what = |text: &str| -> Vec<String> {
+        scan("src/lib.rs", text, false)
+            .findings
+            .into_iter()
+            .map(|finding| finding.what)
+            .collect()
+    };
+    assert_eq!(
+        what("fn a() { b.unwrap_err(); c.map(Option::expect); assert_ne!(1, 2); }\n"),
+        [
+            "`unwrap_err(` outside #[cfg(test)]; answer an error value instead",
+            "`::expect` outside #[cfg(test)]; answer an error value instead",
+            "`assert_ne!` outside #[cfg(test)]; answer an error value instead",
+        ]
+    );
+    assert_eq!(
+        what("use std::process::exit;\n"),
+        [
+            "`process::exit` or `process::abort` outside #[cfg(test)]; return an `ExitCode` from `main`, or answer an error value"
+        ]
+    );
+}
+
+#[test]
+fn what_only_looks_like_a_way_of_stopping_is_not_one() {
+    let text = "\
+fn unwrap_err(self) -> u8 { 1 }
+fn r#expect_err(self) -> u8 { 1 }
+fn a(b: Wrapped) -> u8 {
+    let unwrap = b.unwrap_or(1);
+    let process = b.exit();
+    let assert = b.assert;
+    let run = Run { process: &exit, thread: &abort };
+    std::process::id();
+    process::Command::new(\"c\");
+    process::{id, Command};
+    let code: process::ExitCode = d;
+    use core::assert_eq;
+    let e: expect = f;
+    match g {
+        process => exit(),
+    }
+    unwrap + expect
+}
+";
+    assert_eq!(rules(text), []);
+}
+
+#[test]
+fn an_assertion_the_compiler_evaluates_stops_no_process() {
+    let text = "\
+const _: () = assert!(A == B, \"c\");
+pub(crate) const D: () = { assert!(true); };
+#[doc = \"e\"]
+const F: bool = { debug_assert_eq!(1, 1); true };
+fn g<T, const N: usize>() -> usize {
+    const { assert!(N > 0) };
+    assert!(N > 1);
+    N
+}
+const fn h<T: Iterator<Item = u8>>() { assert!(true) }
+macro_rules! i {
+    ($j:literal) => { $( const _: () = assert!($j); )+ };
+}
+const K: u8 = 1; fn l() { assert!(true); }
+static M: () = assert!(true);
+impl<const N: usize> O<N> { fn p() { assert!(N > 0); } }
+fn q() -> &'static str: R { assert!(true); }
+const S: u8 = 1; const fn t() { assert!(true); }
+";
+    assert_eq!(
+        rules(text),
+        [
+            (7, Rule::Stops),
+            (10, Rule::Stops),
+            (14, Rule::Stops),
+            (16, Rule::Stops),
+            (17, Rule::Stops),
+            (18, Rule::Stops)
+        ]
+    );
+}
+
+#[test]
+fn a_constant_does_not_hand_on_a_panic_or_an_unwrap() {
+    let text = "const A: u8 = { panic!(\"b\") };\nconst C: u8 = D.unwrap();\n";
+    assert_eq!(rules(text), [(1, Rule::Stops), (2, Rule::Stops)]);
+}
+
+#[test]
+fn a_raw_identifier_is_the_plain_one_unless_it_spells_a_keyword() {
+    let tokens = trees("r#unwrap r#type type unwrap".parse().unwrap());
+    assert!(is_ident(tokens.first(), "unwrap"));
+    assert!(!is_ident(tokens.get(1), "type"));
+    assert!(is_ident(tokens.get(2), "type"));
+    assert!(is_ident(tokens.get(3), "unwrap"));
+    assert!(!is_ident(tokens.first(), "expect"));
+    assert_eq!(identifier("r#unwrap"), "unwrap");
+    assert_eq!(identifier("r#type"), "r#type");
+    assert_eq!(identifier("unwrap"), "unwrap");
+}
+
+#[test]
+fn a_file_a_row_lists_may_stop_the_process_and_must() {
+    let finding = |file: &str, rule: Rule| Finding {
+        file: file.to_owned(),
+        line: 2,
+        rule,
+        what: "w".to_owned(),
+    };
+    let judged = vec![
+        finding("a/listed.rs", Rule::Stops),
+        finding("a/listed.rs", Rule::Leak),
+        finding("a/leaky.rs", Rule::Leak),
+        finding("a/other.rs", Rule::Stops),
+    ];
+    let listed = ["a/listed.rs", "a/leaky.rs", "a/idle.rs"].map(str::to_owned);
+    let idle = |file: &str| {
+        Finding {
+        file: file.to_owned(),
+        line: 1,
+        rule: Rule::Stops,
+        what: "stops nothing, and its crate's row lets it stop the process; take it out of `stops_in` in table.rs".to_owned(),
+    }
+    };
+    assert_eq!(
+        allowed_stops(judged.clone(), false, &listed, "table.rs"),
+        [
+            finding("a/listed.rs", Rule::Leak),
+            finding("a/leaky.rs", Rule::Leak),
+            finding("a/other.rs", Rule::Stops),
+            idle("a/leaky.rs"),
+            idle("a/idle.rs"),
+        ]
+    );
+    assert_eq!(
+        allowed_stops(judged, true, &[], "table.rs"),
+        [
+            finding("a/listed.rs", Rule::Leak),
+            finding("a/leaky.rs", Rule::Leak),
+        ]
+    );
+}
+
+#[test]
 fn they_are_allowed_in_an_item_under_cfg_test() {
     let text = "fn a() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn b() {\n        Some(1).unwrap();\n        panic!(\"c\");\n    }\n}\n\n#[cfg(test)]\nfn fake() -> u8 { Some(1).expect(\"d\") }\n\n#[cfg(test)]\npub(crate) const E: u8 = Some(1).unwrap();\n";
     assert_eq!(rules(text), []);
@@ -116,6 +310,29 @@ fn a_cfg_that_is_also_built_without_test_marks_no_test_code() {
     assert_eq!(rules(text), [(2, Rule::Stops)]);
     let text = "#[cfg(not(test))]\nfn a() { Some(1).unwrap(); }\n";
     assert_eq!(rules(text), [(2, Rule::Stops)]);
+}
+
+#[test]
+fn a_cfg_that_asks_for_test_among_others_marks_test_code() {
+    let text = "\
+#[cfg(all(test, feature = \"ci\"))]
+mod tests {
+    fn a() { Some(1).unwrap(); }
+}
+#[cfg(all(feature = \"x\", all(unix, test)))]
+fn b() { Some(1).unwrap(); }
+#[cfg(all(feature = \"x\", unix))]
+fn c() { Some(1).unwrap(); }
+#[cfg(unix)]
+fn d() { Some(1).unwrap(); }
+";
+    assert_eq!(rules(text), [(8, Rule::Stops), (10, Rule::Stops)]);
+    let declared = scan(
+        "src/lib.rs",
+        "#[cfg(all(test, feature = \"x\"))]\nmod tests;\n",
+        false,
+    );
+    assert_eq!(declared.test_modules, ["tests"]);
 }
 
 #[test]
@@ -401,7 +618,7 @@ fn a_name_that_is_not_invoked_as_a_macro_stops_nothing() {
 }
 
 #[test]
-fn only_cfg_test_itself_marks_test_code() {
+fn a_cfg_that_does_not_ask_for_test_marks_no_test_code() {
     assert_eq!(
         rules("#[cfg(unix)]\nfn a() { Some(1).unwrap(); }\n"),
         [(2, Rule::Stops)]
@@ -456,7 +673,7 @@ fn a_variant_named_like_a_credential_carries_it_in_a_redacting_type() {
     assert_eq!(
         said.findings.first().map(|finding| finding.what.as_str()),
         Some(
-            "`Token` may carry a credential and its type derives Debug or Serialize; carry it in a Secret or a SecretText"
+            "`Token` may carry a credential and its type derives Debug, Display or Serialize; carry it in a Secret or a SecretText"
         )
     );
     let held = "#[derive(Debug, Serialize)]\nenum Auth {\n    Token(Secret<String>),\n    ApiKey(Option<SecretText>, u8),\n    Password { value: lunarlight_secret::Secret<String>, hint: String },\n}\n";
@@ -499,6 +716,18 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "SigningKeys",
         "secret_name_token",
         "TokenTyped",
+        "jwt",
+        "otp_code",
+        "Pin",
+        "passcode",
+        "pwd",
+        "database_dsn",
+        "code_verifier",
+        "SessionId",
+        "MasterKey",
+        "shared_keys",
+        "HmacKey",
+        "encryption_key",
     ] {
         assert!(credential(name), "{name}");
     }
@@ -513,6 +742,11 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "TokenType",
         "issued_token_type",
         "ApiKeyName",
+        "Spinner",
+        "pinned_to",
+        "Session",
+        "SessionIdName",
+        "MasterKeyType",
     ] {
         assert!(!credential(name), "{name}");
     }
@@ -554,6 +788,12 @@ fn a_bool_holds_no_credential_under_any_name() {
     let carried =
         "#[derive(Debug)]\nenum Sent {\n    Token(bool),\n    Password(Option<bool>),\n}\n";
     assert_eq!(rules(carried), []);
+}
+
+#[test]
+fn what_a_schema_says_of_a_credential_holds_none() {
+    let text = "#[derive(Debug)]\nenum Kept {\n    Secret(Box<Type>),\n    Token(Type),\n    Password(Box<Text>),\n    ApiKey(Vec<Type>),\n}\n";
+    assert_eq!(rules(text), [(5, Rule::Leak), (6, Rule::Leak)]);
 }
 
 #[test]
@@ -602,7 +842,7 @@ fn a_derive_over_a_url_held_as_a_text_is_a_leak() {
     assert_eq!(
         said.findings.first().map(|finding| finding.what.as_str()),
         Some(
-            "`url` holds a URL as a SecretText and its type derives Debug or Serialize, which prints its plain text; show it by SecretText::without_credentials"
+            "`url` holds a URL as a SecretText and its type derives Debug, Display or Serialize, which prints its plain text; show it by SecretText::without_credentials"
         )
     );
     let variant =
@@ -636,4 +876,92 @@ fn an_alias_of_a_text_that_may_be_a_url_is_a_leak() {
     ] {
         assert_eq!(rules(other), [], "{other}");
     }
+}
+
+#[test]
+fn serde_json_s_readers_are_named_called_or_imported() {
+    let text = "fn a(b: &[u8]) -> bool {\n    serde_json::from_slice::<u8>(b).is_ok()\n}\nuse serde_json::{Value, from_str};\nuse ::serde_json::from_reader;\n";
+    assert_eq!(
+        rules(text),
+        [
+            (2, Rule::Strangers),
+            (4, Rule::Strangers),
+            (5, Rule::Strangers)
+        ]
+    );
+}
+
+#[test]
+fn serde_json_s_other_paths_and_the_words_in_prose_are_not_readers() {
+    let text = "use serde_json;\nuse serde_json::{Map, Value};\nfn a() -> String {\n    let from_str = serde_json::to_string(&1);\n    serde_json::Deserializer::from_slice(b\"\");\n    // serde_json::from_str\n    \"serde_json::from_str\".to_owned()\n}\n";
+    assert_eq!(rules(text), []);
+    // A path needs both colons, and a reader in braces alone, not in
+    // another group.
+    assert_eq!(rules("m!(serde_json: a from_str);\n"), []);
+    assert_eq!(rules("m!(serde_json::(from_str));\n"), []);
+}
+
+#[test]
+fn serde_json_s_readers_are_allowed_in_test_code() {
+    let text = "#[cfg(test)]\nmod tests {\n    fn a() -> bool {\n        serde_json::from_str::<u8>(\"1\").is_ok()\n    }\n}\n";
+    assert_eq!(rules(text), []);
+    let reads = "fn a() -> bool {\n    serde_json::from_str::<u8>(\"1\").is_ok()\n}\n".to_owned();
+    let files = [
+        (
+            "src/lib.rs".into(),
+            "#[cfg(test)]\nmod tests;\nmod b;\n".to_owned(),
+        ),
+        ("src/tests.rs".into(), reads.clone()),
+        ("src/b.rs".into(), reads),
+    ];
+    let found: Vec<(String, Rule)> = judge(&files, false, &|path| path.display().to_string())
+        .into_iter()
+        .map(|finding| (finding.file, finding.rule))
+        .collect();
+    assert_eq!(found, [("src/b.rs".to_owned(), Rule::Strangers)]);
+}
+
+/// Every crate the list lets read past `json` says why, and is named once.
+#[test]
+fn each_crate_that_reads_past_json_says_why_once() {
+    for (at, entry) in READ_PAST_JSON.iter().enumerate() {
+        assert!(entry.name.starts_with("lunarlight-"), "{}", entry.name);
+        assert!(!entry.why.is_empty(), "{}", entry.name);
+        assert!(
+            READ_PAST_JSON
+                .iter()
+                .skip(at + 1)
+                .all(|other| other.name != entry.name),
+            "{}",
+            entry.name
+        );
+    }
+}
+
+/// What each rule reads a type, an `impl` or a list of inputs with: a
+/// bracket is a part of what it opens, and an arrow closes none.
+#[test]
+fn a_token_is_outside_the_angle_brackets_it_is_in_none_of() {
+    let outside = |text: &str| -> String {
+        let mut angles = Angles::default();
+        trees(text.parse().expect("the fixture is Rust"))
+            .iter()
+            .filter(|tree| angles.outside(tree))
+            .map(ToString::to_string)
+            .collect()
+    };
+    assert_eq!(outside("a<b, c<d>, e> f"), "af");
+    assert_eq!(outside("a<fn() -> b, c> d"), "ad");
+    assert_eq!(outside("-> a > b"), "->a>b");
+}
+
+#[test]
+fn a_group_s_tokens_stand_in_its_place() {
+    let flat: Vec<String> = flat(&trees(
+        "a { b(c), 1 } d".parse().expect("the fixture is Rust"),
+    ))
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(flat, ["a", "b", "c", ",", "1", "d"]);
 }

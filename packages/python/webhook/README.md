@@ -1,7 +1,8 @@
 # lunarlight-webhook
 
-Verifying a webhook's delivery and accepting it once, checking an OpenID
-Connect ID token, and signing a delivery as its vendor would, in Python,
+Verifying a webhook's delivery and accepting it once, checking the token
+Microsoft's Bot Framework sends, and signing a delivery as its vendor
+would, in Python,
 with the engine of the Rust crate `lunarlight-webhook`, reached through
 `lunarlight-native`.
 
@@ -22,15 +23,19 @@ except Refused as refused:
 ```
 
 `verify` holds a delivery to its vendor's scheme, one of `VENDORS`, or a
-`Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`),
-with the `Key`s it may be signed with. It answers what is `Verified`: the
-`scheme` it was checked under, what proved it, the delivery's `id` and
-`until` when its signed time is accepted.
+`Scheme` of your own (`Scheme.body`, `Scheme.stamped`, `Scheme.token`), with
+the `Key`s it may be signed with.
+
+It answers what is `Verified`: the `scheme` it was checked under, what proved
+it, the delivery's `id`, `until` when its signed time is accepted, the `key`
+that held, by its id, and the `digest` of the body it was checked with. Hold
+what you read to that digest, and to your own key.
 
 Every check reads the time through its `clock`, a `Clock`: a function of
-nothing that answers a `datetime` with its offset from UTC, or the RFC
-3339 text of one. It is asked once, and it is the host's clock where none
-is given, so a test or a queue judges a delivery at the time it chooses.
+nothing that answers a `datetime` with its offset from UTC, of which a part
+of a millisecond is cut toward the past. It is asked once, and it is the
+host's clock where none is given, so a test or a queue judges a delivery at
+the time it chooses.
 
 - `tolerance` narrows or widens how many seconds its signed time is
   accepted from what the clock tells, to at most `MOST_TOLERANCE` (1200).
@@ -51,18 +56,16 @@ Beside `verify`:
 
 - `verify_token` checks a token pushed to you, such as Google's, with the
   issuer's published keys.
-- `check_id_token` checks an ID token against the `IdTokenRules` you
-  state, issuers, audiences, nonce, hashes, algorithms and claims, with the
-  access token and the code issued with it held as `Secret`s, and
-  `screen_id_token` holds it to them with no key, for a caller that fetches
-  the issuer's keys for each token. A rule is left out or has a value: a
-  nonce that is `None` raises, and is never one that is not asked for.
 - `check_bot_framework` checks the token Microsoft's Bot Framework sends
   with an activity to your bot, under the rules of its cloud, with the keys
   of the framework's set endorsed for the channel, such as `msteams`, and
+  answers the `IdToken` of `lunarlight-openid`.
   `bot_framework_endorsement` names those keys and the ones passed over, so
   `passes_over(key_id)` tells a token signed by a key published for another
   channel from one signed by a key not published at all.
+- `Verified.of_token(token)` makes what a token proved, one
+  `lunarlight-openid` checked against your rules or the Bot Framework's, a
+  delivery under the scheme `openid`, so `once` takes each token once.
 - `sign` writes the headers that sign a delivery as its vendor would, with
   a `Key` or a `PrivateKey`.
 

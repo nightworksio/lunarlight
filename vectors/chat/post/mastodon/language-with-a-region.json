@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/language-with-a-region",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "zh-TW"
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "status": "t",
+            "visibility": "public",
+            "language": "zh-TW"
+          },
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://mastodon.example/api/v1/statuses"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}

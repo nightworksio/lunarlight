@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-between-the-quotes-of-a-value-takes-what-is-after-them",
+  "input": {
+    "text": "password=\"--token \"&&zq9xw end"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

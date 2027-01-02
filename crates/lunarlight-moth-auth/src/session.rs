@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use http::Extensions;
 use lunarlight_moth::{Extract, Incoming, Need, Wiring};
-use lunarlight_signin::SignInRefusal;
+use lunarlight_signin::SignInError;
 
 use crate::app::SessionAdmission;
+use crate::csrf::Checked;
 use crate::refused::AuthRefusal;
 
 /// What setting the refusal of a session nothing admitted names.
@@ -23,6 +24,13 @@ const UNADMITTED: &str = "admission of sessions";
 /// A handler takes it as an argument; a request that carries none, or one
 /// whose cookie was refused, is answered with the refusal in the handler's
 /// place, as one of an application that admits no session is.
+///
+/// A browser sends its cookie with a request another site's page makes, so
+/// a route whose method changes something takes
+/// [`SameOrigin`](crate::SameOrigin),
+/// [`SameOriginHeader`](crate::SameOriginHeader) or
+/// [`Unchecked`](crate::Unchecked) beside it: an application one of whose
+/// routes takes none of them does not start.
 ///
 /// [`AppAuth::sessions`]: crate::AppAuth::sessions
 /// [`AppAuth::irrevocable_sessions`]: crate::AppAuth::irrevocable_sessions
@@ -46,7 +54,7 @@ impl Session {
     /// application that admits no session.
     pub fn admitted(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         let Some(Admitted(found)) = extensions.get::<Admitted>() else {
-            return Err(AuthRefusal(SignInRefusal::Setting { what: UNADMITTED }));
+            return Err(AuthRefusal(SignInError::Setting { what: UNADMITTED }));
         };
         found.clone().map(Self).map_err(AuthRefusal)
     }
@@ -72,7 +80,7 @@ impl<C> Extract<C> for Session {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::of(Self::need())
+        Wiring::of(Self::need()).and(Wiring::changing(Checked::need()))
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
@@ -108,7 +116,7 @@ impl<C> Extract<C> for MaybeSession {
 /// nothing beside it was never admitted, which is the application's
 /// setting and not the request's fault.
 #[derive(Debug, Clone)]
-pub(crate) struct Admitted(pub(crate) Result<lunarlight_signin::Session, SignInRefusal>);
+pub(crate) struct Admitted(pub(crate) Result<lunarlight_signin::Session, SignInError>);
 
 #[cfg(test)]
 mod tests;

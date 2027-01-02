@@ -2,10 +2,12 @@
 //! from and the checks hold what they run to.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
-use lunarlight_crypto::is_lower_hex;
+use lunarlight_bytes::is_lower_hex;
+use lunarlight_said::Message;
 use serde_json::Value;
+
+use crate::refusals;
 
 /// A tool's pin: the version it is held to, and the SHA-256 of the release
 /// asset it is installed from, which is what makes the version one that was
@@ -65,18 +67,20 @@ impl Manifest {
         let mut pins = BTreeMap::new();
         for (tool, pin) in tools {
             let field = |key: &str| pin.get(key).and_then(Value::as_str);
-            let lacks = |lacks| ManifestError::Pin {
+            let lacks = |lacks| ManifestError::Incomplete {
                 tool: tool.clone(),
                 lacks,
             };
             let version = field("version")
                 .filter(|version| !version.is_empty())
-                .ok_or_else(|| lacks(VERSION))?;
+                .ok_or_else(|| lacks(Lacks::Version))?;
             let sha256 = field("sha256")
                 .filter(|sha256| is_digest(sha256))
-                .ok_or_else(|| lacks(SHA256))?;
+                .ok_or_else(|| lacks(Lacks::Digest))?;
             if let Some(platforms) = pin.get("platforms") {
-                let platforms = platforms.as_object().ok_or_else(|| lacks(PLATFORMS))?;
+                let platforms = platforms
+                    .as_object()
+                    .ok_or_else(|| lacks(Lacks::Platforms))?;
                 for (platform, build) in platforms {
                     build
                         .get("sha256")
@@ -106,15 +110,6 @@ impl Manifest {
     }
 }
 
-/// What a pin lacks when it has no version.
-const VERSION: &str = "version";
-
-/// What a pin lacks when its digest is missing or malformed.
-const SHA256: &str = "SHA-256 of 64 lower-case hexadecimal digits";
-
-/// What a pin lacks when its `platforms` is no object of builds.
-const PLATFORMS: &str = "object of each other system's build as its `platforms`";
-
 /// Whether `text` is a SHA-256 as the manifest writes one.
 fn is_digest(text: &str) -> bool {
     text.len() == 64 && is_lower_hex(text)
@@ -122,17 +117,18 @@ fn is_digest(text: &str) -> bool {
 
 /// Why a manifest could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ManifestError {
     /// It is not JSON; the parser's reason.
     Json(String),
     /// It has no `tools` object.
     NoTools,
     /// A tool's pin lacks what it must hold.
-    Pin {
+    Incomplete {
         /// The tool.
         tool: String,
         /// What the pin lacks.
-        lacks: &'static str,
+        lacks: Lacks,
     },
     /// A build of a tool for another system lacks its SHA-256.
     Build {
@@ -143,18 +139,58 @@ pub enum ManifestError {
     },
 }
 
-impl fmt::Display for ManifestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+/// What a pin lacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Lacks {
+    /// It has no version.
+    Version,
+    /// Its digest is missing or malformed.
+    Digest,
+    /// Its `platforms` is no object of builds.
+    Platforms,
+}
+
+impl Lacks {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Json(reason) => write!(f, "the manifest is not JSON: {reason}"),
-            Self::NoTools => f.write_str("the manifest has no `tools` object"),
-            Self::Pin { tool, lacks } => write!(f, "the pin of {tool} has no {lacks}"),
+            Self::Version => refusals::lacks_version(),
+            Self::Digest => refusals::lacks_digest(),
+            Self::Platforms => refusals::lacks_platforms(),
+        }
+    }
+}
+
+impl ManifestError {
+    /// The reason's name, in `snake_case`, whatever the sentence is worded
+    /// as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Json(_) => "json",
+            Self::NoTools => "no_tools",
+            Self::Incomplete { .. } => "incomplete",
+            Self::Build { .. } => "build",
+        }
+    }
+}
+
+impl ManifestError {
+    fn message(&self) -> Message<'_> {
+        match self {
+            Self::Json(reason) => refusals::manifest_json(reason),
+            Self::NoTools => refusals::manifest_no_tools(),
+            Self::Incomplete { tool, lacks } => {
+                refusals::manifest_incomplete(tool, &lacks.message()).into_owned()
+            }
             Self::Build { tool, platform } => {
-                write!(f, "the build of {tool} for {platform} has no {SHA256}")
+                refusals::manifest_build(tool, platform, &refusals::lacks_digest()).into_owned()
             }
         }
     }
 }
+
+lunarlight_said::says!(ManifestError);
 
 impl std::error::Error for ManifestError {}
 

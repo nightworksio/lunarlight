@@ -5,7 +5,6 @@ import io.nightworks.lunarlight.Unanswered;
 import io.nightworks.lunarlight.UnansweredException;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -45,12 +44,12 @@ public final class Recorder implements Client, AutoCloseable {
         Lent lent = new Lent();
         Map<String, Object> written = recording.written(lent);
         kept =
-                FullEngine.held(
-                        FullEngine.run(
+                PackageEngine.ENGINE.held(
+                        PackageEngine.ENGINE.run(
                                 frame ->
                                         frame.call("lunarlight_recorder_new")
                                                 .json(written)
-                                                .pointers(lent.handles(frame))
+                                                .numbers(lent.handles(frame))
                                                 .handle(told.in(frame))
                                                 .made("lunarlight_recorder_free")));
     }
@@ -71,7 +70,7 @@ public final class Recorder implements Client, AutoCloseable {
         String answered;
         try {
             answered =
-                    FullEngine.run(
+                    PackageEngine.ENGINE.run(
                             told.telling(
                                     frame ->
                                             sending(frame, written, lent)
@@ -89,7 +88,7 @@ public final class Recorder implements Client, AutoCloseable {
         return frame.call("lunarlight_recorder_send")
                 .handle(kept.in(frame))
                 .json(written)
-                .pointers(lent.handles(frame));
+                .numbers(lent.handles(frame));
     }
 
     /** What the client answers, as the engine reads it, with the time it was answered told. */
@@ -102,7 +101,7 @@ public final class Recorder implements Client, AutoCloseable {
             failed.set(failure);
             answer = Collections.singletonMap("error", Word.of(Unanswered.of(failure)));
         }
-        FullEngine.run(told.telling(frame -> null));
+        PackageEngine.ENGINE.run(told.telling(frame -> null));
         return Json.write(answer);
     }
 
@@ -123,7 +122,7 @@ public final class Recorder implements Client, AutoCloseable {
      *     {@code places} it is at
      */
     public Cassette cassette() {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 told.telling(
                         frame ->
                                 new Cassette(

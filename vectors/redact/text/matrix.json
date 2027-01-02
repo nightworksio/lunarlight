@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/matrix",
+  "input": {
+    "text": "access sy<>t_YWxpY2U_HzbBmYpT<>fMQkJZaEuWkI_1mR3yW and a format_specification_for_numbers"
+  },
+  "expect": {
+    "ok": {
+      "text": "access [REDACTED] and a format_specification_for_numbers",
+      "report": {
+        "shape:matrix": 1
+      }
+    }
+  }
+}

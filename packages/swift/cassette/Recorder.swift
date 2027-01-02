@@ -48,8 +48,9 @@ public struct Recorder: Sendable, CustomStringConvertible {
             lunarlight_told_new(&frame.handle, &frame.failure)
         }
         self.handle = try engine.made(told, freedBy: lunarlight_recorder_free) { frame in
-            lunarlight_recorder_new(
-                given, given.count, try frame.lend(credentials), frame.lend(told), &frame.handle,
+            let listed = try frame.lend(credentials)
+            return lunarlight_recorder_new(
+                given, given.count, listed.start, listed.count, frame.lend(told), &frame.handle,
                 &frame.failure)
         }
         self.told = told
@@ -65,12 +66,13 @@ public struct Recorder: Sendable, CustomStringConvertible {
         var secrets: [Secret] = []
         let given = request.written(into: &secrets).bytes
         let credentials = secrets.credentials
-        let now = Instant.millis(clock())
+        let now = try Instant.asked(at: clock())
         let first = try sending {
             try engine.step(handle, told) { frame in
-                try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure))
+                try frame.done(lunarlight_told_set_ms(frame.lend(told), now, &frame.failure))
+                let listed = try frame.lend(credentials)
                 return lunarlight_recorder_send(
-                    frame.lend(handle), given, given.count, try frame.lend(credentials), &frame.buffer,
+                    frame.lend(handle), given, given.count, listed.start, listed.count, &frame.buffer,
                     &frame.task, &frame.failure)
             }
         }
@@ -82,9 +84,9 @@ public struct Recorder: Sendable, CustomStringConvertible {
                 }
                 let answer = try await answered(request)
                 // How long the answer took is told from the time it came.
-                let came = Instant.millis(clock())
+                let came = try Instant.asked(at: clock())
                 try engine.told(told) { frame in
-                    lunarlight_told_set(frame.lend(told), came, &frame.failure)
+                    lunarlight_told_set_ms(frame.lend(told), came, &frame.failure)
                 }
                 return answer
             }
@@ -106,14 +108,15 @@ public struct Recorder: Sendable, CustomStringConvertible {
     /// What was recorded, scrubbed: what a test writes to its file with
     /// ``Cassette/written()``.
     ///
-    /// - Throws: ``EngineError`` of kind `leak`, whose detail names the
-    ///   places, where a credential is still in it.
+    /// - Throws: ``Leak`` where a credential is still in it.
     public func cassette() throws -> Cassette {
-        let now = Instant.millis(clock())
+        let now = try Instant.asked(at: clock())
         return Cassette(
-            try engine.made(handle, told, freedBy: lunarlight_cassette_free) { frame in
-                try frame.done(lunarlight_told_set(frame.lend(told), now, &frame.failure))
-                return lunarlight_recorder_cassette(frame.lend(handle), &frame.handle, &frame.failure)
+            try scrubbing {
+                try engine.made(handle, told, freedBy: lunarlight_cassette_free) { frame in
+                    try frame.done(lunarlight_told_set_ms(frame.lend(told), now, &frame.failure))
+                    return lunarlight_recorder_cassette(frame.lend(handle), &frame.handle, &frame.failure)
+                }
             })
     }
 

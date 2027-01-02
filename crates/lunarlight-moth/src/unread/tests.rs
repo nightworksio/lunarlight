@@ -6,9 +6,10 @@ use http::request::Parts;
 use http::{Method, Request, StatusCode};
 
 use super::*;
-use crate::log::{Line, kept};
+use crate::log::kept;
 use crate::testing::{answered, kind, listening};
 use crate::{App, Cors, Hold, Limits, Response, before_fn};
+use lunarlight_log::Line;
 
 /// The head of a request of `method` for `/notes/7`, with `headers`.
 fn head(method: Method, headers: &[(&str, &str)]) -> Request<()> {
@@ -148,13 +149,13 @@ fn a_body_not_read_is_refused_before_the_rate_limits_and_takes_nothing_from_them
     use std::time::Duration;
 
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::{Fails, RateLimits};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let one = Limit::new("all", Rate::every(Duration::from_secs(60)).burst(1));

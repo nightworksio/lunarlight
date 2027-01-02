@@ -94,9 +94,9 @@ state = "reviewed"
 source = "43d761993230fa5e"
 
 [unmade.bad_hash]
-message = "een bewaarde hash is niet `sha256:` en 64 hexadecimale cijfers in kleine letters"
+message = "een bewaarde hash is niet `sha256:` en 64 hexadecimale cijfers in kleine letters, en ook niet die cijfers alleen waar hij zo wordt gelezen"
 state = "reviewed"
-source = "4f2d80b9e66004b2"
+source = "d48bb14822c41bd3"
 
 [unmade.bad_digits]
 message = "een code heeft {$fewest :integer useGrouping=never} tot {$most :integer useGrouping=never} cijfers, en een TOTP-code {$totp_fewest :integer useGrouping=never} tot {$totp_most :integer useGrouping=never}"
@@ -133,20 +133,10 @@ message = "de sleutel kon het token niet ondertekenen of controleren"
 state = "reviewed"
 source = "4609977aa3cdeb59"
 
-[unmade.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken"
-state = "reviewed"
-source = "b8ef58eaf4c1476e"
-
 [because.crypto]
 message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
 state = "reviewed"
 source = "80825c39d75b0fe8"
-
-[because.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "reviewed"
-source = "cc7e016934844df5"
 
 [thrown.crypto]
 message = "de sleutel kon het token niet ondertekenen of controleren: {$reason}"
@@ -157,11 +147,6 @@ source = "80825c39d75b0fe8"
 message = "de sleutel kon het token niet ondertekenen of controleren: {$error}: {$reason}"
 state = "reviewed"
 source = "a183c3d4c69fa030"
-
-[thrown.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "reviewed"
-source = "cc7e016934844df5"
 
 [explained.refused.what]
 message = "Het token wordt niet geaccepteerd."
@@ -272,11 +257,6 @@ source = "ec3c18c14983c471"
 message = "Geef een ondertekenaar en een controleur die HMAC-SHA-256 en Ed25519 aannemen, en een sleutel die zij aannemen."
 state = "reviewed"
 source = "4ec2821e24010a2c"
-
-[explained.unrandom.what]
-message = "Er konden geen willekeurige bytes worden getrokken."
-state = "reviewed"
-source = "309841df84b30683"
 
 [explained.unrandom.todo]
 message = "Controleer of de host een bron van willekeurige bytes heeft; van een zwakkere wordt geen token gemaakt."

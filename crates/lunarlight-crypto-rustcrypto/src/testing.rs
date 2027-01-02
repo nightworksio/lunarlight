@@ -1,7 +1,8 @@
 //! The published keys and signatures the tests are held to, read from
 //! `lunarlight-crypto`'s fixtures, and the helpers that read them.
 
-use lunarlight_crypto::{Jwk, decode_base64url, encode_base64url};
+use lunarlight_crypto::Jwk;
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_testkit::FakeRandom;
 #[cfg(feature = "ecdsa")]
 use lunarlight_testkit::vectors::unhex;

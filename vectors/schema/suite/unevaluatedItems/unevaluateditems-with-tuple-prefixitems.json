@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-tuple-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with tuple (prefixItems)",
+    "schema": "{\"prefixItems\": [{\"type\": \"string\"}], \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[\"foo\"]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\", \"bar\"]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

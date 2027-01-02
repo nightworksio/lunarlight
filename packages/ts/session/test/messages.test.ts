@@ -29,13 +29,6 @@ test.each([
         'session.unmade.bad_origin',
         {},
     ],
-    [messages.unmadeUnrandom(), 'no random bytes could be drawn', 'session.unmade.unrandom', {}],
-    [
-        messages.thrownUnrandom('r1'),
-        'no random bytes could be drawn: r1',
-        'session.thrown.unrandom',
-        { reason: null },
-    ],
     [
         messages.explainedRefused(),
         'Nothing the request asked for was done.',
@@ -94,12 +87,6 @@ test.each([
         messages.explainedBadOriginTodo(),
         'Name each origin as a browser does, such as `https://notes.example`.',
         'session.explained.bad_origin.todo',
-        {},
-    ],
-    [
-        messages.explainedUnrandomWhat(),
-        'No random bytes could be drawn.',
-        'session.explained.unrandom.what',
         {},
     ],
     [

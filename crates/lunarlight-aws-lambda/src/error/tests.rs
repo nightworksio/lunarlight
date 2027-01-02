@@ -50,20 +50,20 @@ fn each_runtime_error_names_its_kind_and_reads_as_a_sentence() {
 fn each_reason_to_stop_names_its_kind_and_what_the_runtime_api_did() {
     let url = SecretText::plain("http://127.0.0.1:9001/2018-06-01/runtime/invocation/next");
     let error = HttpError::new(UnansweredKind::Unconnected, &url, "nothing listens");
-    let unreachable = Stopped::Unreachable(error.clone());
+    let unreachable = RunError::Unreachable(error.clone());
     assert_eq!(unreachable.kind(), "unreachable");
     assert_eq!(
         unreachable.to_string(),
         format!("the runtime API could not be reached: {error}")
     );
-    assert_eq!(Stopped::Refused(500).kind(), "refused");
+    assert_eq!(RunError::Refused(500).kind(), "refused");
     assert_eq!(
-        Stopped::Refused(500).to_string(),
+        RunError::Refused(500).to_string(),
         "the runtime API answered 500"
     );
-    assert_eq!(Stopped::Unidentified.kind(), "unidentified");
+    assert_eq!(RunError::Unidentified.kind(), "unidentified");
     assert_eq!(
-        Stopped::Unidentified.to_string(),
+        RunError::Unidentified.to_string(),
         "the runtime API handed over an invocation without an id"
     );
 }
@@ -87,9 +87,9 @@ fn each_error_says_which_message_it_is() {
     );
     let url = SecretText::plain("http://127.0.0.1:9001/2018-06-01/runtime/invocation/next");
     for stopped in [
-        Stopped::Unreachable(HttpError::new(UnansweredKind::Broken, &url, "cut")),
-        Stopped::Refused(500),
-        Stopped::Unidentified,
+        RunError::Unreachable(HttpError::new(UnansweredKind::Broken, &url, "cut")),
+        RunError::Refused(500),
+        RunError::Unidentified,
     ] {
         assert_eq!(
             stopped.said().id(),

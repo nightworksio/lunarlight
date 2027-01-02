@@ -1,0 +1,15 @@
+{
+  "component": "hls",
+  "case": "every/lines/nothing",
+  "input": {
+    "playlist": "",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "written": ""
+    }
+  }
+}

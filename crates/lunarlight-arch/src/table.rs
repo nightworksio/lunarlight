@@ -1,18 +1,19 @@
 //! The one table that places every crate of Lunarlight's workspace.
 //!
 //! The rules read their facts about this workspace from [`TABLE`]: which
-//! layer a crate is in and its rank within it, whether it is a core crate
-//! or a runtime adapter, which crates of its own layer it may name whatever
-//! their rank, which adapters a core crate may name for more than its
-//! tests, whether it may hold `unsafe`,
-//! which of the workspace's bans on ambient I/O it is under, what no core
-//! crate may reach, and what the core crates of a layer may name from
-//! outside. A package that adds or moves a crate changes a row
-//! of [`COMPONENTS`] and nothing else. SPEC 2.2 is the prose form of this
-//! table, and the two change together.
+//! layer a crate is in and its rank within it, whether it is a core crate,
+//! a backend or a runtime adapter, which crates of its own layer it may
+//! name whatever their rank, which adapters and backends a core crate may
+//! name for more than its tests, whether it may hold `unsafe`, which of the
+//! workspace's bans on ambient I/O it is under, what no core crate may
+//! reach, and what the core crates of a layer may name from outside. A
+//! package that adds or moves a crate changes a row of [`COMPONENTS`] and
+//! nothing else. SPEC 2.2 is the prose form of this table, and the two
+//! change together.
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 use crate::spec::{Binding, Language, Overview, Part, Says, Spec};
+use crate::twins::Packages;
 use crate::umbrella::{Carrier, Carriers};
 
 mod lifted;
@@ -27,49 +28,57 @@ mod rows;
 /// the packages and the bindings, and is said there alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `glob`, `port`, `backoff`, `named`, `ip`, `cbor`, `bytes`,
-    /// `calendar`, `unicode`, `encoding`, `lock`, `said` and `textmark`,
-    /// which name nothing; a rank above them `clock`, `rand`, `lines`, `units`, `idna`
-    /// and `places`; and above those `secret` and `shown`.
+    /// L0: `glob`, `port`, `backoff`, `named`, `number`, `ip`, `cbor`,
+    /// `bytes`, `calendar`, `unicode`, `encoding`, `lock`, `said` and
+    /// `textmark`, which name nothing; a rank above them `withheld`, `clock`,
+    /// `lines`, `units`, `idna` and `forges`; and above those
+    /// `secret`, `rand` and `shown`.
     Base,
-    /// L1: `problem` and `directive`, which name none of the layer; a rank
-    /// above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `crypto`,
+    /// L1: `problem`, `directive` and `vendors`, which name none of the
+    /// layer; a rank above them `http`, `locale`, `xml`, `json`, `yaml`, `toml`,
     /// `version`, `schedule`, `csv`, `ident`, `gitconfig`, `re2`, `tar`,
-    /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`, `schema`,
-    /// `exposition`, `wrangler` and `crypto-rustcrypto`, the adapter of `crypto`; above
-    /// those `codegen`, `trace` and the adapters `crypto-native` and
-    /// `crypto-webcrypto`; and above those `cloudevents`, `typed` and `log`.
+    /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`,
+    /// `schema`, `exposition`, `wrangler`, `cloudevents` and `crypto`, which
+    /// reads JSON through `json`; above those `codegen`, `trace` and
+    /// `crypto-rustcrypto`, the adapter of `crypto`; and above those `typed`,
+    /// `log` and the adapters `crypto-native` and `crypto-webcrypto`.
     Values,
-    /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
+    /// L2: `slack`, `redact`, `openid`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
-    /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `mail`, `forge`,
-    /// `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
+    /// `codeowners`, `hls`, `ci`, `oci`, `sigstore`, `forge`,
+    /// `config`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client`, `shortcuts`, `parts` and `promql`, which name no
-    /// engine; a rank above them `gateway`, `activitypub`, `catalog`, `aws-lambda`,
-    /// the adapter of `aws`, `llm-workers` and `llm-spin`, the adapters of `llm`, and `dom`, the
-    /// adapter of `shortcuts`; and above those `chat`, and `leptos`, the
-    /// adapter of `dom`. These are the engines, and they answer the shared
-    /// vectors.
+    /// engine; a rank above them `webhook`, over `openid`, `gateway`,
+    /// `activitypub`, `catalog`, `contract`, `mail` and `llm`, which name
+    /// `aws`, `aws-lambda`, the backend of `aws`, and `dom`, the adapter of
+    /// `shortcuts`; and above those `chat`, `llm-workers` and `llm-spin`, the
+    /// adapters of `llm`, and `leptos`, the adapter of `dom`. These are the
+    /// engines, and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, and two that name none of
     /// them, `open`, which opens a page in the person's browser, and
     /// `stop-tokio`, the signals a process stops by; a rank above them
     /// `mcp-tokio`, a server of `mcp`'s on a program's own streams, over
     /// `stop-tokio`, `cache`, which keeps its values through `store`,
+    /// `audit`, which keeps its log through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
-    /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over `files`, the
-    /// runtime adapters of `egress`, `store`
-    /// and `files`, the two crates of what the backends over one database
-    /// share, and `native`, what the native adapters share; above those the
-    /// adapters that name `native` or a database's crate, `store-js`, the
-    /// glue of the backends behind a JavaScript binding, `trace-grpc`, the
-    /// native client `trace` sends gRPC through, and `signin-mailer`, over
-    /// `signin` and `mailer`; and above those the three backends written
-    /// with `store-js`, and `queue` and `sql`, which are tested over
-    /// SQLite; and above all of them `webhook-sender`, over `queue`.
+    /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over
+    /// `files`, `queue`, over `pace` and `store`, `sql` and `ledger`, over `store`,
+    /// the runtime adapters of `egress`, `store` and `files`, the two crates of
+    /// what the backends over one database share, and `native`, what the
+    /// native adapters share; above those the adapters that name `native`
+    /// or a database's crate, `store-js`, the glue of the backends behind a
+    /// JavaScript binding, `trace-grpc`, the native client `trace` sends
+    /// gRPC through, `apart`, a future run by its own request in an isolate
+    /// of Workers, `signin-mailer`, over `signin` and `mailer`, and
+    /// `webhook-sender`, over `queue`; and above those the three backends
+    /// written with `store-js`. The tests of `queue`, `sql`,
+    /// `ledger` and `webhook-sender` run over SQLite, which their ranks are
+    /// not counted from.
     Edges,
-    /// L4: `testkit`, `cassette`, `doctor`.
+    /// L4: `cassette` and `doctor`, which name none of the layer; and a
+    /// rank above them `testkit`, which fakes `doctor`'s check.
     Proof,
     /// Above the five layers, Moth's core, `moth`: the router, an
     /// application's context and its extractors, the pipeline and the entry
@@ -82,8 +91,9 @@ pub enum Layer {
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`,
     /// `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`,
-    /// `moth-locale`, `moth-mcp`. Each names `moth` and the components, and
-    /// none names another.
+    /// `moth-locale`, `moth-mcp`; and a rank above them `moth-testkit`,
+    /// Moth's test doubles, whose tests sign in through `moth-auth`. Each
+    /// names `moth` and the components.
     MothFeatures,
     /// What the hosts of one runtime share, below them so that each stands
     /// on it and none names another: `moth-wasi-http`, what every host of
@@ -149,13 +159,20 @@ const fn core(name: &'static str, layer: Layer) -> Component {
 
 /// A core crate whose purpose includes a reach into the host that the
 /// workspace's `clippy.toml` bans everywhere else. It carries a
-/// `clippy.toml` of its own that repeats every ban but `lifted`, and the
-/// comment at the top of that file says why each is needed.
+/// `clippy.toml` of its own that repeats every ban but `lifted`: the
+/// comment at the top of that file says why each is needed, and
+/// `lunarlight-arch clippy --write` writes the rest.
 const fn ambient(name: &'static str, layer: Layer, lifted: &'static [&'static str]) -> Component {
     Component {
         bans: Bans::Lifts(lifted),
         ..core(name, layer)
     }
+}
+
+/// A backend of `of`: a port of it carried out over other ports, held to
+/// every rule of a core crate.
+const fn backend(name: &'static str, layer: Layer, of: &'static str) -> Component {
+    Row::new(name, layer, Role::Backend { of })
 }
 
 const fn adapter(name: &'static str, layer: Layer, of: &'static str) -> Component {
@@ -180,6 +197,10 @@ const fn harness(name: &'static str) -> Component {
 /// that is not listed here fails the placement rule, and so does a row
 /// whose crate no longer exists. The rows are written under `rows/`.
 pub const COMPONENTS: &[Component] = rows::ROWS;
+
+/// Moth's test doubles, which are only ever a dev-dependency, as
+/// [`TESTKIT`] is.
+pub const MOTH_TESTKIT: &str = "lunarlight-moth-testkit";
 
 /// Moth's layers: the framework built over the components (ADR-0012). No
 /// crate of the kit, binding, harness or tool names a crate of them, and
@@ -287,6 +308,20 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
     // `system` gives each that has it the host's own source behind its
     // port.
     across: &["js", PROBLEM_FEATURE, "system"],
+    // Each reaches a runtime, or a C library that no wasm32 target has.
+    native: &[
+        "lunarlight-crypto-native",
+        "lunarlight-egress-reqwest",
+        "lunarlight-egress-tokio",
+        "lunarlight-mcp-tokio",
+        "lunarlight-store-postgres",
+        "lunarlight-store-sqlite",
+        "lunarlight-trace-grpc",
+    ],
+    // SHA-1 is broken for anything that must resist a collision; the crypto
+    // crates keep it for the formats that still name it, behind a feature
+    // that is off unless a build asks for it, and so does the umbrella.
+    opt_in: &["sha1"],
 };
 
 /// The feature of a component that converts its errors into a `Problem`.
@@ -387,7 +422,8 @@ pub const RUNTIMES: &[Reach] = &[
 /// a build dependency. Whoever takes one component takes what it names, so a
 /// crate joins a layer's list when a component of that layer needs it, and
 /// the list is where that is read. A runtime adapter, a binding and the
-/// tooling reach the outside by their purpose, and are held to no list.
+/// tooling reach the outside by their purpose, and are held to no list; a
+/// backend is held to its layer's, as a core crate is.
 pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Base,
@@ -404,7 +440,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "jiff",
             "js-sys",
             "serde",
-            "unicode-segmentation",
+            // Two values compared in time no optimisation shortens, which
+            // `secret` does for every component above it.
+            "subtle",
             "zeroize",
         ],
     },
@@ -447,7 +485,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "aho-corasick",
             "ed25519-compact",
             "fixed_decimal",
-            "hmac",
             "icu_calendar",
             "icu_datetime",
             "icu_decimal",
@@ -469,10 +506,7 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "regex",
             "serde",
             "serde_json",
-            "sha1",
-            "sha2",
             "syn",
-            "unicode-segmentation",
             "zeroize",
         ],
     },
@@ -513,9 +547,10 @@ pub const TABLE: Table<Layer> = Table {
     allows: ALLOWS,
     framework: FRAMEWORK,
     refused: &[],
-    dev_only: &[TESTKIT],
+    dev_only: &[TESTKIT, MOTH_TESTKIT],
     // A fuzz target is a test run as a program, so the fuzz workspace takes
-    // testkit's fakes as a dependency of its own (SPEC 2.2, exception 1).
+    // testkit's fakes, `problem` and Moth, whose readers it runs, as
+    // dependencies of its own (SPEC 2.2, exception 1).
     runs_fakes: &["lunarlight-fuzz"],
     tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],
@@ -526,12 +561,76 @@ pub const TABLE: Table<Layer> = Table {
     // the crate's alone, as is what Laravel's translator does with a plain
     // message: no binding or twin carries them. Nor does any carry the
     // drivers that hold a protocol over a connection port, which are shapes
-    // of a Rust program.
+    // of a Rust program, nor what a CI job's variables, workflow and results
+    // service say. Reading, ordering and stepping versions are `version`'s,
+    // beside a dependency bot's titles. A tunnel's proxy head, and a request
+    // sent through `egress`'s policy to a client, are the crate's: every
+    // twin judges a connection its host dials itself.
+    // A WebSocket's session is for whoever writes its bytes, which no binding or
+    // twin does.
+    // The calendar's counts past the years a double counts exactly are the
+    // crate's alone too: the TypeScript package refuses them, and the crate
+    // counts them in an i64 until it saturates.
     crate_only: &[
+        "calendar/civil/past-a-double",
+        "calendar/days/past-a-double",
+        "ci/action",
+        "ci/job",
+        "ci/results",
+        "ci/uses",
+        "ci/workflow",
+        "egress/bound",
+        "egress/cookies",
+        "egress/deadline",
+        "egress/request",
+        "egress/tunnel",
         "gateway/driven",
         "mail/conversation",
         "messageformat/laravel",
         "messageformat/placeholder",
+        "socket/session",
+        "version/compare",
+        "version/form",
+        "version/mixed",
+        "version/read",
+    ],
+    // What one carrier has no form of, which every other one answers. The
+    // bridge's hosts dial and make their TLS themselves, its problem says no
+    // message, and it carries the passkey ceremonies alone. PHP's
+    // extension is asked a handshake where its own socket opens, holds no
+    // buffer a caller lends, nor the lenient reader of base64, nor a
+    // spelling of base64 or hexadecimal its `crypto` and `http` do not hand
+    // on, its problem takes texts and says no message, and it writes a job's
+    // log through `LogLine`, without the pieces of a line. No TypeScript
+    // package carries the sealed box or a router's templates.
+    passed_over: &[
+        ("egress/pins", "BRIDGE"),
+        ("egress/proxy", "BRIDGE"),
+        ("problem/told", "BRIDGE"),
+        ("webauthn/android-attest", "BRIDGE"),
+        ("webauthn/app-attest", "BRIDGE"),
+        ("webauthn/metadata", "BRIDGE"),
+        ("webauthn/models", "BRIDGE"),
+        ("ci/continuing", "PHP"),
+        ("ci/inert", "PHP"),
+        ("ci/inline", "PHP"),
+        ("egress/handshake", "PHP"),
+        ("encoding/base64/decode-into", "PHP"),
+        ("encoding/base64/decode/bcrypt", "PHP"),
+        ("encoding/base64/decode/unpadded", "PHP"),
+        ("encoding/base64/decode/url-padded", "PHP"),
+        ("encoding/base64/encode/bcrypt", "PHP"),
+        ("encoding/base64/encode/unpadded", "PHP"),
+        ("encoding/base64/encode/url-padded", "PHP"),
+        ("encoding/base64/lenient", "PHP"),
+        ("encoding/hex/decode/lower", "PHP"),
+        ("encoding/hex/encode/upper", "PHP"),
+        ("problem/told", "PHP"),
+        ("crypto/box-open", "TS"),
+        ("crypto/box-public", "TS"),
+        ("crypto/box-seal", "TS"),
+        ("http/template/fill", "TS"),
+        ("http/template/match", "TS"),
     ],
 };
 
@@ -543,6 +642,69 @@ pub const TABLE: Table<Layer> = Table {
 /// none of its own, `clock` takes every wait and every instant from its
 /// caller, and `said` holds what it is given.
 pub const WITHOUT_TABLES: &[&str] = &["bytes", "clock", "said"];
+
+/// Where each language has the packages that repeat a crate's constants,
+/// and what its sources end in. PHP has no package of its own: its classes
+/// are the extension's, which reads each constant from the crate.
+pub const TWINS: &[Packages] = &[
+    Packages {
+        directory: "packages/ts",
+        manifest: "package.json",
+        extension: "ts",
+    },
+    // A Go package is a directory of the module with its doc.go, which
+    // holds the package's comment.
+    Packages {
+        directory: "packages/go",
+        manifest: "doc.go",
+        extension: "go",
+    },
+    // A Swift module is a directory of the package with its Component.swift,
+    // which names the component to the engine.
+    Packages {
+        directory: "packages/swift",
+        manifest: "Component.swift",
+        extension: "swift",
+    },
+    Packages {
+        directory: "packages/jvm",
+        manifest: "build.gradle",
+        extension: "java",
+    },
+    Packages {
+        directory: "packages/python",
+        manifest: "pyproject.toml",
+        extension: "py",
+    },
+];
+
+/// The packages that are a layer over the engine and repeat no constant of
+/// their crate: every bound is the engine's to hold and every default its
+/// own to fill in, so there is nothing for a test to read from
+/// `tables.json`. One that comes to repeat one reads it there, and leaves
+/// this list.
+pub const REPEATS_NONE: &[&str] = &[
+    "packages/go/hls",
+    "packages/go/locale",
+    "packages/go/problem",
+    "packages/go/schedule",
+    "packages/go/session",
+    "packages/go/statement",
+    "packages/go/webauthn",
+    "packages/swift/locale",
+    "packages/swift/problem",
+    "packages/swift/statement",
+    "packages/jvm/http",
+    "packages/jvm/locale",
+    "packages/jvm/problem",
+    "packages/jvm/statement",
+    "packages/python/hls",
+    "packages/python/locale",
+    "packages/python/schedule",
+    "packages/python/session",
+    "packages/python/statement",
+    "packages/python/webauthn",
+];
 
 /// Where SPEC.md and the files of its layers name the components, and the
 /// words they say which have twins in. SPEC 2.2's diagram has a line for
@@ -566,6 +728,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l1.md",
                 ".docs/spec/l1-http.md",
                 ".docs/spec/l1-formats.md",
+                ".docs/spec/l1-schemas.md",
                 ".docs/spec/l1-names.md",
                 ".docs/spec/l1-archives.md",
                 ".docs/spec/l1-crypto.md",
@@ -586,6 +749,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l2-app.md",
                 ".docs/spec/l2-page.md",
                 ".docs/spec/l2-metrics.md",
+                ".docs/spec/l2-contract.md",
             ],
         },
         Part {
@@ -594,6 +758,7 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[
                 ".docs/spec/l3.md",
                 ".docs/spec/l3-storage.md",
+                ".docs/spec/l3-files.md",
                 ".docs/spec/l3-work.md",
                 ".docs/spec/l3-signin.md",
             ],
@@ -737,9 +902,10 @@ pub fn component(name: &str) -> Option<&'static Component> {
     TABLE.row(name)
 }
 
-/// The core crates, in the table's order. These are the crates the wasm32
-/// builds compile and the no-runtime rule reads: every component that is
-/// not an adapter, and Moth's core and feature crates.
+/// The core crates and the backends, in the table's order. These are the
+/// crates the wasm32 builds compile and the no-runtime rule reads: every
+/// component that is not a runtime adapter, and Moth's core and feature
+/// crates and `moth-cli`.
 pub fn core_crates() -> impl Iterator<Item = &'static str> {
     TABLE.core_crates()
 }

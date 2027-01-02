@@ -42,6 +42,8 @@ use std::{env, fmt, fs, io};
 use crate::difference::first_difference;
 use crate::round_trip::{RoundTrip, Trip, trip};
 
+pub use crate::failures::Failures;
+
 /// The variable of the environment that, set to `1`, writes the `.golden` files
 /// anew, and a crate's [`tables`](crate::tables) file where that is built. It
 /// is off unless it is set to exactly that.
@@ -56,10 +58,10 @@ pub const SUFFIX: &str = ".golden";
 
 /// How deep a directory of fixtures goes. A tree deeper than this is more
 /// likely a link that leads back up than fixtures.
-const DEEPEST: usize = 16;
+const MOST_DEPTH: usize = 16;
 
 /// How many files a directory of fixtures holds at most.
-const MOST: usize = 4096;
+const MOST_FILES: usize = 4096;
 
 /// How many failures are listed. A writer that breaks every file says so in the
 /// first few.
@@ -204,7 +206,10 @@ impl Golden {
     }
 
     fn failed(&self, why: &str) -> Failures {
-        Failures(format!("the fixtures in `{}`: {why}", self.root.display()))
+        Failures::new(
+            "fixtures_failed",
+            format!("the fixtures in `{}`: {why}", self.root.display()),
+        )
     }
 }
 
@@ -220,9 +225,9 @@ pub(crate) fn walk(
     depth: usize,
     files: &mut BTreeMap<String, PathBuf>,
 ) -> Result<(), String> {
-    if depth > DEEPEST {
+    if depth > MOST_DEPTH {
         return Err(format!(
-            "`{prefix}` is more than {DEEPEST} directories deep"
+            "`{prefix}` is more than {MOST_DEPTH} directories deep"
         ));
     }
     let entries = fs::read_dir(directory).map_err(|error| unreadable(directory, &error))?;
@@ -241,10 +246,10 @@ pub(crate) fn walk(
         let path = entry.path();
         if path.is_dir() {
             walk(&path, &name, depth.saturating_add(1), files)?;
-        } else if files.len() < MOST {
+        } else if files.len() < MOST_FILES {
             files.insert(name, path);
         } else {
-            return Err(format!("it holds more than {MOST} files"));
+            return Err(format!("it holds more than {MOST_FILES} files"));
         }
     }
     Ok(())
@@ -329,33 +334,6 @@ impl Checked {
     #[must_use]
     pub fn refreshed(&self) -> &[String] {
         &self.refreshed
-    }
-}
-
-/// Why the fixtures did not hold, as sentences, each failure on a line of its
-/// own.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Failures(String);
-
-impl Failures {
-    /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "fixtures_failed"
-    }
-}
-
-impl fmt::Display for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The sentences, so that a test that unwraps a failure shows them as they read.
-impl fmt::Debug for Failures {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
     }
 }
 

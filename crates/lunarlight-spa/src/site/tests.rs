@@ -2,7 +2,7 @@ use lunarlight_http::csp::{Directive, Source};
 use lunarlight_http::{EntityTag, HostName, SecurityHeaders, SecurityPart};
 
 use super::*;
-use crate::{Asset, Coding, Entry, Error, Keeping, Kind, List, Page, Spa};
+use crate::{Asset, Coding, Entry, Error, Keeping, Kept, Kind, List, Page, Spa};
 
 const PAGE: &str = "<script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>";
 
@@ -46,15 +46,13 @@ fn get<'s>(site: &'s Site, path: &str, headers: &[(&str, &str)]) -> Answer<'s> {
 
 /// The names of an answer's headers but the security ones, in order.
 fn names(answer: &Answer<'_>, site: &Site) -> Vec<&'static str> {
-    let own = answer
-        .headers()
-        .len()
-        .saturating_sub(site.security_headers().len());
-    assert_eq!(&answer.headers()[own..], site.security_headers());
-    answer.headers()[..own]
-        .iter()
-        .map(|(name, _)| *name)
-        .collect()
+    let security = site.security_headers().iter();
+    let security: Vec<_> = security
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let headers: Vec<_> = answer.headers().collect();
+    let own = headers.strip_suffix(security.as_slice()).unwrap();
+    own.iter().map(|(name, _)| *name).collect()
 }
 
 fn refused(spa: Spa) -> (Kind, String) {
@@ -137,14 +135,32 @@ fn each_coding_is_a_version_of_its_own() {
 }
 
 #[test]
+fn what_is_the_same_in_each_answer_is_lent_and_not_written_again() {
+    let site = site();
+    let answers = [get(&site, SCRIPT, &[]), get(&site, SCRIPT, &[])];
+    for name in [
+        "cache-control",
+        "content-security-policy",
+        "content-type",
+        "etag",
+        "vary",
+    ] {
+        let lent = answers
+            .each_ref()
+            .map(|answer| answer.header(name).unwrap().as_ptr());
+        assert_eq!(lent[0], lent[1], "{name}");
+    }
+}
+
+#[test]
 fn a_head_is_a_get_without_its_bytes_and_any_other_method_is_refused() {
     let site = site();
     let none = Headers::new();
     let get = site.answer("GET", SCRIPT, &none).unwrap();
     let head = site.answer("HEAD", SCRIPT, &none).unwrap();
     assert_eq!(
-        (head.status(), head.headers()),
-        (get.status(), get.headers())
+        (head.status(), head.headers().collect::<Vec<_>>()),
+        (get.status(), get.headers().collect::<Vec<_>>())
     );
     assert_eq!(head.body(), b"");
     let range = asked(&[("Range", "bytes=0-1")]);
@@ -188,6 +204,27 @@ fn a_part_is_answered_of_the_version_its_client_holds() {
         &[("Range", "bytes=2-4"), ("If-Range", "\"other\"")],
     );
     assert_eq!((other.status(), other.body().len()), (200, 10));
+}
+
+#[test]
+fn an_answer_keeps_its_bytes_where_the_site_does() {
+    let site = site();
+    let part = get(&site, SCRIPT, &[("Range", "bytes=2-4")]);
+    assert_eq!(part.kept(), Kept::Lasting(b"234"));
+    let head = site.answer("HEAD", SCRIPT, &Headers::new()).unwrap();
+    assert_eq!(head.kept(), Kept::Lasting(b""));
+    let gzip = get(&site, SCRIPT, &[("Accept-Encoding", "gzip")]);
+    let Kept::Shared { bytes, range } = gzip.kept() else {
+        panic!("bytes packed here are shared");
+    };
+    assert_eq!(bytes.get(range.clone()), Some(gzip.body()));
+    assert_eq!(range, 0..gzip.body().len());
+    let shown = format!("Kept {{ length: {}, .. }}", range.len());
+    assert_eq!(format!("{:?}", gzip.kept()), shown);
+    assert_eq!(
+        format!("{:?}", Kept::Lasting(b"abc")),
+        "Kept { length: 3, .. }"
+    );
 }
 
 #[test]

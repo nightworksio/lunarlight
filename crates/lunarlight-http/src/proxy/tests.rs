@@ -3,14 +3,14 @@ use core::net::IpAddr;
 use lunarlight_ip::Range;
 use lunarlight_secret::SecretText;
 
-use super::{Client, Forwarding, HOP_BY_HOP, client, end_to_end};
+use super::{Client, END_TO_END, Forwarding, HOP_BY_HOP, client, end_to_end};
 use crate::Headers;
 
 const PROXY: &str = "10.80.96.3";
 
 fn ip(text: &str) -> IpAddr {
     text.parse()
-        .unwrap_or_else(|_| unreachable!("{text} is an address"))
+        .unwrap_or_else(|_| panic!("{text} is an address"))
 }
 
 fn trusted(ranges: &[&str]) -> Vec<Range> {
@@ -291,6 +291,29 @@ fn the_headers_of_one_connection_are_dropped() {
     let names: Vec<&str> = kept.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["Host", "Accept"]);
     assert_eq!(HOP_BY_HOP.len(), 9);
+}
+
+#[test]
+fn what_the_server_behind_decides_by_is_passed_on_whatever_connection_lists() {
+    let mut sent = vec![(
+        "Connection".to_owned(),
+        END_TO_END.join(", ").to_uppercase(),
+    )];
+    sent.extend(
+        END_TO_END
+            .iter()
+            .map(|name| ((*name).to_owned(), "1".to_owned())),
+    );
+    sent.push(("X-Hop".to_owned(), "1".to_owned()));
+    sent.push(("Connection".to_owned(), "x-hop".to_owned()));
+    let kept = end_to_end(&Headers::received(sent));
+    let names: Vec<&str> = kept.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, END_TO_END);
+    assert!(
+        END_TO_END
+            .iter()
+            .all(|name| !HOP_BY_HOP.contains(name) && *name == name.to_ascii_lowercase())
+    );
 }
 
 #[test]

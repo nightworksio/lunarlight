@@ -31,7 +31,8 @@ meter.prometheus(); // '# TYPE http_server_requests_total counter\n...'
 - `SpanContext.received` reads a request's `traceparent` and `tracestate` as
   W3C Trace Context has them, and `carriedBy` writes them on a request it
   sends. `readTraceparent` and `TraceState.read` read each on its own, and
-  refuse by a kind.
+  refuse by a kind. They are `@nightworksio/lunarlight-http`'s values, which
+  this package carries as its own.
 - `Tracing` starts a `Tracer`, which begins each `Span` and keeps it, once it
   ends, in a queue of a bounded length: a span that ends while it is full, of
   records or of bytes, is dropped and counted, and what was held before it
@@ -56,5 +57,5 @@ meter.prometheus(); // '# TYPE http_server_requests_total counter\n...'
 An endpoint's whole address and its headers are secrets: the endpoint, an
 export and everything that holds one show the host alone, wherever they are
 shown. Its clock is a `Clock` of `@nightworksio/lunarlight-clock`, and its ids
-are drawn from a `Random` of `@nightworksio/lunarlight-bytes`, the host's own
+are drawn from a `Random` of `@nightworksio/lunarlight-shared`, the host's own
 where none is given. A time is a `bigint` of nanoseconds since the Unix epoch.

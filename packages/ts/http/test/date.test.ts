@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { fixdate } from '../src/date.ts';
 import { httpDate, mailDate, writeHttpDate } from '../src/index.ts';
 
 /** The seconds since 1970 of the moment `Date.UTC` names. */
@@ -15,6 +16,27 @@ test('a second is written as the HTTP date it is read back from', () => {
     for (const none of [-62_167_219_200.5, 253_402_207_201, Number.NaN]) {
         expect(writeHttpDate(none)).toBeUndefined();
     }
+});
+
+test('each day of a week and each month is written by its name, and a year before the year 0 with its sign', () => {
+    // The 1st of January 2001 was a Monday.
+    expect([0, 1, 2, 3, 4, 5, 6].map((day) => writeHttpDate(978_307_200 + day * 86_400))).toEqual([
+        'Mon, 01 Jan 2001 00:00:00 GMT',
+        'Tue, 02 Jan 2001 00:00:00 GMT',
+        'Wed, 03 Jan 2001 00:00:00 GMT',
+        'Thu, 04 Jan 2001 00:00:00 GMT',
+        'Fri, 05 Jan 2001 00:00:00 GMT',
+        'Sat, 06 Jan 2001 00:00:00 GMT',
+        'Sun, 07 Jan 2001 00:00:00 GMT',
+    ]);
+    expect(
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((month) =>
+            writeHttpDate(utc(2000, month, 28))?.slice(8, 11),
+        ),
+    ).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    expect(fixdate(-62_167_219_201)).toBe('Fri, 31 Dec -0001 23:59:59 GMT');
+    expect(fixdate(-62_198_755_200)).toBe('Fri, 01 Jan -0001 00:00:00 GMT');
+    expect(fixdate(1_000_000_000 + 3_723)).toBe('Sun, 09 Sep 2001 02:48:43 GMT');
 });
 
 test('every month is read by its name, in any case', () => {

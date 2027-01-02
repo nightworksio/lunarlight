@@ -1,8 +1,9 @@
 use std::time::Duration;
 
-use lunarlight_clock::{Clock as _, Timer as _};
+use lunarlight_clock::Timer as _;
 use lunarlight_egress::{Outward, Policy};
-use lunarlight_moth::{App, Level};
+use lunarlight_log::Level;
+use lunarlight_moth::App;
 use lunarlight_rand::Random as _;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Dialect, Kv as _, Sql as _};
@@ -12,8 +13,9 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::Beside;
-use crate::config::{Backend, DATABASE_URL};
+use crate::config::Backend;
 use lunarlight_moth_hyper::testing::{said, send};
+use lunarlight_store::address::DATABASE_URL;
 
 /// A process over a database in memory.
 async fn opened() -> Host {
@@ -89,7 +91,7 @@ async fn a_database_that_cannot_be_reached_is_refused_without_its_password() {
 #[tokio::test]
 async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
     let mut config = Config::new(Backend::Memory);
-    config.polling.visibility = Duration::from_micros(999);
+    config.polling.claims.visibility = Duration::from_micros(999);
     let refused = Host::open(config).await.unwrap_err();
     assert_eq!(refused.kind(), "visibility");
 }
@@ -97,8 +99,8 @@ async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
 #[tokio::test]
 async fn the_queue_is_made_as_the_polling_says() {
     let mut config = Config::new(Backend::Memory);
-    config.polling.batch = 3;
-    config.polling.remembered = Duration::from_secs(7);
+    config.polling.claims.batch = 3;
+    config.polling.claims.remembered = Duration::from_secs(7);
     let host = Host::open(config).await.unwrap();
     assert_eq!(
         format!("{:?}", host.queue()),
@@ -166,8 +168,8 @@ async fn a_process_with_a_database_serves_on_a_listener_beside_its_own() {
 #[cfg(feature = "tls")]
 #[tokio::test]
 async fn a_process_with_a_database_speaks_tls_too() {
-    use lunarlight_moth_hyper::{Identity, Roots, Tls};
-    use lunarlight_native::{Accepting, client};
+    use lunarlight_moth_hyper::Tls;
+    use lunarlight_native::{Accepting, Identity, Roots, client};
     use tokio_rustls::TlsConnector;
     use tokio_rustls::rustls::pki_types::ServerName;
 

@@ -10,21 +10,23 @@ use Error;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\Unevaluable;
+use Lunarlight\OpenId\Refused as TokenRefused;
+use Lunarlight\OpenId\Rules as TokenRules;
+use Lunarlight\OpenId\Timing;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Stopped;
+use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Tests\Support\Vector;
-use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\OpenId;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Scheme;
 use Lunarlight\Webhook\Seen;
 use Lunarlight\Webhook\Signer;
-use Lunarlight\Webhook\Timing;
 use Lunarlight\Webhook\Verifier;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
@@ -205,7 +207,7 @@ final class FailuresTest extends TestCase
         $refused = $callable();
         // @phpstan-ignore staticMethod.alreadyNarrowedType (the extension is held to what the stub declares)
         self::assertInstanceOf(InvalidRule::class, $refused);
-        self::assertSame('known', $refused->kind);
+        self::assertSame('known', $refused->reason);
         self::assertSame('the known values are too many or too long to be looked for at once', $refused->getMessage());
     }
 
@@ -252,7 +254,7 @@ final class FailuresTest extends TestCase
     public function testTheRulesOfATokenAreNotMadeOfWhatIsNoRule(): void
     {
         // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-        $rules = static fn(array $with = []): IdTokenRules => new IdTokenRules(...[
+        $rules = static fn(array $with = []): TokenRules => new TokenRules(...[
             'issuers' => ['https://issuer.example'],
             'audiences' => ['us'],
             'party' => null,
@@ -302,28 +304,37 @@ final class FailuresTest extends TestCase
         }
     }
 
-    public function testATokenThatIsNoTextIsMalformed(): void
+    public function testATokenThatIsNoTextIsMalformedInTheEnginesWords(): void
     {
-        $rules = new IdTokenRules(['https://issuer.example'], ['us'], null, null, ['EdDSA'], [], []);
-        try {
-            $rules->check("\xFF.\xFF.\xFF", Jwks::read('{"keys":[]}'));
-            self::fail('it was read');
-        } catch (Refused $refused) {
-            self::assertSame('malformed', $refused->reason->value);
-            self::assertSame('id_token', $refused->what);
+        $rules = new TokenRules(['https://issuer.example'], ['us'], null, null, ['EdDSA'], [], []);
+        $refusals = Tables::of('openid')['REFUSALS'] ?? null;
+        self::assertIsArray($refusals);
+        $said = array_column($refusals, 1, 0)['malformed'] ?? null;
+        self::assertIsString($said);
+        foreach ([
+            'check' => static fn(): object => $rules->check("\xFF.\xFF.\xFF", '{"keys":[]}'),
+            'screen' => static fn(): object => $rules->screen("\xFF.\xFF.\xFF"),
+        ] as $asked => $read) {
+            try {
+                $read();
+                self::fail("{$asked} read it");
+            } catch (TokenRefused $refused) {
+                self::assertSame('malformed', $refused->reason->value, $asked);
+                self::assertSame('id_token', $refused->what, $asked);
+                self::assertSame(strtr($said, ['{what}' => 'id_token']), $refused->getMessage(), $asked);
+            }
         }
     }
 
     public function testAnIdTokenIsToldTheTimeByTheExtensionsClockOrOneOfPsr20AndByNothingElse(): void
     {
         // A token that holds for the first 100 seconds of 1970, and at no moment PHP's clock tells.
-        $input = Vector::read(Files::repository('vectors/webhook/id-token/at-1970-the-token-is-issued.json'))->input;
-        $given = $input->object('id_token');
-        $within = ['leeway' => $given->number('leeway')];
-        [$issuers, $audiences] = [$given->texts('issuers'), $given->texts('audiences')];
-        $rules = new IdTokenRules($issuers, $audiences, null, null, ['EdDSA'], $within, []);
-        $token = $given->text('token');
-        $keys = Jwks::read(Vector::json($given->any('jwks')));
+        $input = Vector::read(Files::repository('vectors/openid/check/at-1970-the-token-is-issued.json'))->input;
+        $within = ['leeway' => $input->number('leeway')];
+        [$issuers, $audiences] = [$input->texts('issuers'), $input->texts('audiences')];
+        $rules = new TokenRules($issuers, $audiences, null, null, ['EdDSA'], $within, []);
+        $token = $input->text('token');
+        $keys = Vector::json($input->any('jwks'));
         $told = [
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             'check' => static fn(mixed $clock): object => $rules->check($token, $keys, $clock),
@@ -352,7 +363,7 @@ final class FailuresTest extends TestCase
             try {
                 $tell(null);
                 self::fail("{$asked} took the token at this moment");
-            } catch (Refused $refused) {
+            } catch (TokenRefused $refused) {
                 self::assertSame(Timing::Expired, $refused->timing, $asked);
             }
         }
@@ -429,7 +440,7 @@ final class FailuresTest extends TestCase
             $forms->evaluate('2');
             self::fail('it has a value');
         } catch (Unevaluable $none) {
-            self::assertSame('division_by_zero', $none->kind);
+            self::assertSame('division_by_zero', $none->reason);
         }
         try {
             $forms->categories('not a tag');

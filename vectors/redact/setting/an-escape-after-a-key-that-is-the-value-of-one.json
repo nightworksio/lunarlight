@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/an-escape-after-a-key-that-is-the-value-of-one",
+  "input": {
+    "text": "?a=token=\\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "?a=token=\\n",
+      "report": {}
+    }
+  }
+}

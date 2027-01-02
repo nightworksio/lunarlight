@@ -93,9 +93,11 @@ class Tools(unittest.TestCase):
         # machine, and the wac that `just wit` composes the component with.
         # The notices of a wheel for Windows are written on Windows.
         both = {"linux-aarch64", "darwin-aarch64"}
-        self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}} | {tool: both for tool in [
+        # The extension's archives for Linux are linked by cargo-zigbuild, on
+        # a runner of each processor.
+        self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}, "cargo-zigbuild": {"linux-aarch64"}} | {tool: both for tool in [
             "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
-            "wasm-bindgen", "wasm-bindgen-test-runner", "wac"]})
+            "wasm-bindgen", "wasm-bindgen-test-runner", "wac", "osv-scanner"]})
 
     def test_the_wasm_bindgen_pinned_is_the_library_s_in_cargo_lock(self):
         # The command writes glue for the library of one version and no
@@ -412,6 +414,7 @@ class DataFiles(unittest.TestCase):
     def test_the_crates_own_data_files_are_read(self):
         found = pins.data(pins.ROOT)
         self.assertEqual([(item.path, item.source) for item in found], [
+            ("crates/lunarlight-http/data/public-suffix-list.txt", "public-suffix-list"),
             ("crates/lunarlight-http/data/special-use.txt", "special-use-domain-names"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv4-special-registry"),
             ("crates/lunarlight-ip/data/special.txt", "iana-ipv6-special-registry"),
@@ -423,6 +426,7 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-messageformat/data/laravel.txt", "laravel-message-selector"),
             ("crates/lunarlight-messageformat/data/locales.txt", "cldr"),
             ("crates/lunarlight-unicode/data/alphabetic.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/escaped.txt", "unicode"),
             ("crates/lunarlight-unicode/data/grapheme-break-test.txt", "unicode"),
             ("crates/lunarlight-unicode/data/graphemes.txt", "unicode"),
             ("crates/lunarlight-unicode/data/idna.txt", "unicode"),
@@ -560,7 +564,7 @@ class ReadAt(unittest.TestCase):
         unicode = pins.read_at(pins.ROOT, found)
         self.assertEqual(sorted(unicode), ["crates/lunarlight-unicode/data/regenerate.py"])
         read = [item for item in found if item.source == "unicode"]
-        self.assertEqual(len(read), 12)
+        self.assertEqual(len(read), 13)
         self.assertEqual(pins.stale(read, {}, [], unicode), [])
 
 

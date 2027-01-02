@@ -28,18 +28,11 @@ test.each([
     ],
     [messages.kindTrailing(), 'something follows the value', 'json.kind.trailing', {}],
     [
-        messages.kindTooLarge(1),
-        'the text is longer than 1 byte',
-        'json.kind.too_large',
-        { limit: 1 },
+        messages.kindTooWide(16),
+        'an indent is wider than 16 spaces',
+        'json.kind.too_wide',
+        { most: 16 },
     ],
-    [
-        messages.kindTooLarge(2),
-        'the text is longer than 2 bytes',
-        'json.kind.too_large',
-        { limit: 2 },
-    ],
-    [messages.kindTooDeep(2), 'the text nests deeper than 2', 'json.kind.too_deep', { limit: 2 }],
     [messages.kindNoPath(), 'the path names no value', 'json.kind.no_path', {}],
     [
         messages.kindMismatch(),
@@ -78,12 +71,6 @@ test.each([
         'a `~` in a pointer is written `~0`, and a `/` in a token `~1`',
         'json.pointer.escape',
         {},
-    ],
-    [
-        messages.placedPointer(messages.pointerRooted(), 3),
-        'a pointer is empty or starts with `/`, at byte 3',
-        'json.placed.pointer',
-        { fault: { id: 'json.pointer.rooted', arguments: {} }, at: 3 },
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);

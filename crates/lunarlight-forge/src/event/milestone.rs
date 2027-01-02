@@ -110,7 +110,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<MilestoneEvent, Error> {
                 source: event.project.map(LabInfo::read),
                 action: action(forge, &said),
                 told: Told { said, actor: None },
-                milestone: event.object_attributes.read()?,
+                milestone: event.object_attributes.hooked()?,
             })
         },
     )

@@ -6,6 +6,7 @@ use lunarlight_crypto::Verifier;
 
 use crate::bundle::{Bundle, Content, IN_TOTO};
 use crate::cosign::signs;
+use crate::counted::{BundleVersion, EntryKind, TimeSource};
 use crate::error::{Error, Kind};
 use crate::identity::{Expected, Identity};
 use crate::root::{Log, TrustedRoot};
@@ -20,7 +21,8 @@ use crate::timestamp::stamped;
 /// A signature is taken where all of this holds:
 ///
 /// - an entry of it is in a transparency log of the trusted root's, and
-///   every entry and every timestamp it comes with is what it says;
+///   every entry and every timestamp it comes with is what it says, but
+///   for what [`timed_by`](Self::timed_by) leaves out;
 /// - at least one of them says when it was signed, and none says a moment
 ///   later than the one handed in;
 /// - at each of those moments an authority of the trusted root had issued
@@ -38,6 +40,9 @@ pub struct Check<'a> {
     now: Timestamp,
     logged: bool,
     listed: bool,
+    times: &'a [TimeSource],
+    entries: &'a [EntryKind],
+    versions: &'a [BundleVersion],
 }
 
 impl<'a> Check<'a> {
@@ -51,6 +56,9 @@ impl<'a> Check<'a> {
             now,
             logged: true,
             listed: true,
+            times: &TimeSource::ALL,
+            entries: &EntryKind::ALL,
+            versions: &BundleVersion::ALL,
         }
     }
 
@@ -76,6 +84,57 @@ impl<'a> Check<'a> {
         self
     }
 
+    /// The same check, where only the word of `sources` counts for when a
+    /// signature was made: at least one moment must be one of theirs, and
+    /// [`Verified::times`] holds no other. Every source read here counts
+    /// where this is not said, and none does where `sources` is empty.
+    ///
+    /// A source that does not count is not asked. Its moment judges neither
+    /// the certificate nor a log's key, and may be later than the one handed
+    /// in. Nobody signed a bundle as a whole, so whoever hands one on can add
+    /// a witness to it or take one away, and what that does is this:
+    ///
+    /// - Where both count, which is the default, each timestamp and each
+    ///   signed entry timestamp is checked and the certificate must have held
+    ///   at every moment. One added that does not hold refuses the bundle,
+    ///   and one taken away is not missed while another is left.
+    /// - Where [`TimeSource::Log`] alone counts, a timestamp is passed over
+    ///   unread, so adding or taking one away changes nothing. Each entry
+    ///   must then carry its signed entry timestamp, and a bundle with one
+    ///   that does not is refused as [`Kind::NoTime`]: who relies on the log
+    ///   alone relies on it for every entry, in whatever order they stand.
+    /// - Where [`TimeSource::Authority`] alone counts, each entry is still
+    ///   proved to be in its log, a signed entry timestamp that is there
+    ///   checked with it, and only its moment is left out. Taking that
+    ///   timestamp away, where the entry has its proof, changes nothing.
+    ///
+    /// So nothing holds by a witness that is left out: a bundle taken with
+    /// one is taken by the sources that count, as it would be without it.
+    #[must_use]
+    pub const fn timed_by(mut self, sources: &'a [TimeSource]) -> Self {
+        self.times = sources;
+        self
+    }
+
+    /// The same check, where an entry of a log's may be of `kinds` alone,
+    /// and another is refused as [`Kind::EntryKind`]. Every kind read here
+    /// counts where this is not said.
+    #[must_use]
+    pub const fn entered_as(mut self, kinds: &'a [EntryKind]) -> Self {
+        self.entries = kinds;
+        self
+    }
+
+    /// The same check, where a bundle may come as `versions` alone, and
+    /// another is refused as [`Kind::Version`]. Every version read here
+    /// counts where this is not said, what cosign keeps in annotations
+    /// ([`BundleVersion::Annotations`]) among them.
+    #[must_use]
+    pub const fn written_as(mut self, versions: &'a [BundleVersion]) -> Self {
+        self.versions = versions;
+        self
+    }
+
     /// Who signed `message`, and when, as `bundle` proves it.
     ///
     /// # Errors
@@ -90,16 +149,7 @@ impl<'a> Check<'a> {
         bundle: &Bundle,
         message: &[u8],
     ) -> Result<Verified, Error> {
-        let Content::Message { digest, .. } = &bundle.content else {
-            return Err(Kind::Content.into());
-        };
-        let proved = self.signed(verifier, bundle, message).await?;
-        if let Some((hash, digest)) = digest
-            && hash.digest(message) != *digest
-        {
-            return Err(Kind::Digest.into());
-        }
-        Ok(proved)
+        self.over(verifier, bundle, message, None).await
     }
 
     /// What `bundle` attests of `artifact`, by whom, and when.
@@ -121,17 +171,12 @@ impl<'a> Check<'a> {
             return Err(Kind::Content.into());
         };
         let signed = encoded(kind, payload);
-        let proved = self.signed(verifier, bundle, &signed).await?;
-        if kind != IN_TOTO {
-            return Err(Kind::PayloadType.into());
-        }
-        let statement = Statement::read(payload).ok_or(Kind::Statement)?;
-        if !statement.is_of(artifact) {
-            return Err(Kind::Artifact.into());
-        }
+        let statement = stated(kind, payload, artifact);
+        let amiss = statement.as_ref().err().copied();
+        let proven = self.signed(verifier, bundle, &signed, amiss).await?;
         Ok(Attested {
-            verified: proved,
-            statement,
+            verified: proven,
+            statement: statement?,
         })
     }
 
@@ -150,18 +195,42 @@ impl<'a> Check<'a> {
         payload: &[u8],
         image: &Artifact,
     ) -> Result<Verified, Error> {
-        let proved = self.message(verifier, bundle, payload).await?;
-        signs(payload, image)?;
-        Ok(proved)
+        let amiss = signs(payload, image).err();
+        self.over(verifier, bundle, payload, amiss).await
+    }
+
+    /// Who signed `message`, which `bundle` signs in no envelope, and when.
+    /// `amiss` is what is wrong with the message beside the digest the
+    /// bundle says it has.
+    async fn over<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        message: &[u8],
+        amiss: Option<Kind>,
+    ) -> Result<Verified, Error> {
+        let Content::Message { digest, .. } = &bundle.content else {
+            return Err(Kind::Content.into());
+        };
+        let another = digest
+            .as_ref()
+            .is_some_and(|(hash, digest)| hash.digest(message) != *digest);
+        let amiss = another.then_some(Kind::Digest).or(amiss);
+        self.signed(verifier, bundle, message, amiss).await
     }
 
     /// Who signed the bytes `message`, and when, as `bundle` proves it.
+    /// `amiss` is what is wrong with what they say, where something is.
     async fn signed<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
         bundle: &Bundle,
         message: &[u8],
+        amiss: Option<Kind>,
     ) -> Result<Verified, Error> {
+        if !self.versions.contains(&bundle.version) {
+            return Err(Kind::Version.into());
+        }
         let certificate = &bundle.certificate;
         let times = self.times(verifier, bundle).await?;
         let issuer = self.root.issuer(verifier, certificate, &times).await?;
@@ -169,11 +238,37 @@ impl<'a> Check<'a> {
             listed(verifier, self.root, certificate, issuer).await?;
         }
         let identity = Identity::of(certificate).ok_or(Kind::Identity)?;
-        self.expected.hold(&identity)?;
-        let content = &bundle.content;
+        let made = self.made(verifier, bundle, message).await;
+        let expected = self.expected.hold(&identity);
+        // Who signed in another's place is told only where they did sign.
+        if let (Err(kind), Err(_)) = (expected, &made) {
+            return Err(kind.into());
+        }
+        made?;
+        // What they signed comes before who they are: whoever did sign, of
+        // another artifact, is nobody to take for this one's signer.
+        if let Some(kind) = amiss {
+            return Err(kind.into());
+        }
+        match expected {
+            Ok(()) => Ok(Verified { identity, times }),
+            Err(kind) => Err(Error::unexpected(kind, identity)),
+        }
+    }
+
+    /// That the entries of `bundle` are of its signature, and its
+    /// certificate's key made that over `message`.
+    async fn made<V: Verifier + ?Sized>(
+        &self,
+        verifier: &V,
+        bundle: &Bundle,
+        message: &[u8],
+    ) -> Result<(), Error> {
+        let (certificate, content) = (&bundle.certificate, &bundle.content);
         for entry in &bundle.entries {
-            if !entry.is_of(content, certificate, message) {
-                return Err(Kind::Entry.into());
+            let kind = entry.of_signature(content, certificate, message);
+            if !self.entries.contains(&kind.ok_or(Kind::Entry)?) {
+                return Err(Kind::EntryKind.into());
             }
         }
         let key = certificate.key();
@@ -181,12 +276,13 @@ impl<'a> Check<'a> {
         if !holds(verifier, key, hash, message, content.signature()).await? {
             return Err(Kind::Signature.into());
         }
-        Ok(Verified { identity, times })
+        Ok(())
     }
 
-    /// The moments the signature of `bundle` was made by, as the logs and
-    /// the authorities of the trusted root say: at least one, none later
-    /// than now, and at each of them every log it is in trusted.
+    /// The moments the signature of `bundle` was made by, as those of the
+    /// trusted root's authorities and logs that count say, an authority's
+    /// first: at least one, none later than now, and at each of them every
+    /// log it is in trusted.
     async fn times<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
@@ -195,16 +291,26 @@ impl<'a> Check<'a> {
         if self.logged && bundle.entries.is_empty() {
             return Err(Kind::NoEntry.into());
         }
+        let by_authority = self.times.contains(&TimeSource::Authority);
+        let by_log = self.times.contains(&TimeSource::Log);
         let mut times = Vec::new();
-        for stamp in &bundle.stamps {
-            let signature = bundle.content.signature();
-            times.push(stamped(verifier, self.root, stamp, signature).await?);
+        if by_authority {
+            for stamp in &bundle.stamps {
+                let signature = bundle.content.signature();
+                times.push(stamped(verifier, self.root, stamp, signature).await?);
+            }
         }
         let mut logs: Vec<&Log> = Vec::new();
         for entry in &bundle.entries {
             let (log, at) = entry.held(verifier, self.root).await?;
             logs.push(log);
-            times.extend(at);
+            if by_log {
+                // Where nobody else says when, no entry may leave it open.
+                if at.is_none() && !by_authority {
+                    return Err(Kind::NoTime.into());
+                }
+                times.extend(at);
+            }
         }
         if times.is_empty() {
             return Err(Kind::NoTime.into());
@@ -217,6 +323,20 @@ impl<'a> Check<'a> {
             return Err(Kind::Log.into());
         }
         Ok(times)
+    }
+}
+
+/// The statement about `artifact` that an envelope's `payload` of the type
+/// `kind` holds, or what it is in place of one.
+fn stated(kind: &str, payload: &[u8], artifact: &Artifact) -> Result<Statement, Kind> {
+    if kind != IN_TOTO {
+        return Err(Kind::PayloadType);
+    }
+    let statement = Statement::read(payload).ok_or(Kind::Statement)?;
+    if statement.is_of(artifact) {
+        Ok(statement)
+    } else {
+        Err(Kind::Artifact)
     }
 }
 
@@ -243,7 +363,7 @@ impl Verified {
     }
 
     /// The moments by which it had signed, as each authority and each log
-    /// says, an authority's first: at least one.
+    /// the check counts says, an authority's first: at least one.
     #[must_use]
     pub fn times(&self) -> &[Timestamp] {
         &self.times

@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -14,11 +14,11 @@ import {
     MOST_SIGNATURE_BYTES,
     PublicKey,
     SharedKey,
-    base64url,
     compact,
     sign,
     signingInput,
 } from '../src/index.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /** The shared key of RFC 7515, appendix A.1. */
 const K = 'AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow';

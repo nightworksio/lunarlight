@@ -1,37 +1,41 @@
 import { inspect } from 'node:util';
 
-import { expect, test } from 'vitest';
+import { Place } from '@nightworksio/lunarlight-lines';
+import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
     Alarm,
+    BYTES,
     Calendar,
     Component,
+    COMPONENTS,
+    DEPTH,
     Duration,
     Event,
+    fold,
+    FreeBusy,
     IcalError,
     KINDS,
     Limits,
-    MOST_BYTES,
-    MOST_COMPONENTS,
+    LINE_BYTES,
     MOST_DAYS_EXAMINED,
-    MOST_DEPTH,
     MOST_FIRINGS,
     MOST_FIRINGS_TRIED,
-    MOST_LINE_BYTES,
     MOST_LINE_OCTETS,
     MOST_OCCURRENCES,
-    MOST_PARAMS,
-    MOST_PROPERTIES,
     MOST_STEPS_OF_AN_EXPANSION,
-    MOST_TIMES_OF_AN_EXPANSION,
     MOST_TIMES_OF_A_RULE,
+    MOST_TIMES_OF_AN_EXPANSION,
+    MOST_VALUES_OF_A_PROPERTY,
     MOST_ZONE_NAME_BYTES,
+    PARAMS,
     Period,
+    PROPERTIES,
     Property,
-    When,
-    fold,
+    Rule,
     says,
+    When,
 } from '../src/index.ts';
 
 const NOW = new Date('2026-12-03T10:00:00Z');
@@ -52,23 +56,26 @@ function refused(run: () => unknown): readonly [string, number | undefined] {
 test('the bounds and each kind are the crate tables', () => {
     const { KINDS: kinds, ...bounds } = tables('ical');
     expect(bounds).toEqual({
-        MOST_BYTES,
-        MOST_COMPONENTS,
+        LIMITS: {
+            bytes: BYTES,
+            components: COMPONENTS,
+            depth: DEPTH,
+            line_bytes: LINE_BYTES,
+            params: PARAMS,
+            properties: PROPERTIES,
+        },
         MOST_DAYS_EXAMINED,
-        MOST_DEPTH,
         MOST_FIRINGS,
         MOST_FIRINGS_TRIED,
-        MOST_LINE_BYTES,
         MOST_LINE_OCTETS,
         MOST_OCCURRENCES,
-        MOST_PARAMS,
-        MOST_PROPERTIES,
         MOST_STEPS_OF_AN_EXPANSION,
         MOST_TIMES_OF_AN_EXPANSION,
         MOST_TIMES_OF_A_RULE,
+        MOST_VALUES_OF_A_PROPERTY,
         MOST_ZONE_NAME_BYTES,
     });
-    expect(KINDS).toEqual(kinds);
+    expect(KINDS.map((kind) => [kind, says(kind)])).toEqual(kinds);
     expect(says('name')).toBe('a name is not letters, digits and -');
 });
 
@@ -126,7 +133,7 @@ test('a text typed by a person never starts a property of its own', () => {
     expect(names).not.toContain('ATTENDEE');
     expect(names).not.toContain('X-EVIL');
     expect(names.filter((name) => name === 'METHOD')).toHaveLength(1);
-    const back = Calendar.read(file).events()[0];
+    const back = Calendar.read(file).events().strict()[0];
     expect(back?.uid()).toBe('u\nATTENDEE:x');
     expect(back?.extra()[0]?.findParam('cn')?.value()).toBe('o\nX-EVIL:3');
     expect(
@@ -154,7 +161,7 @@ test('what is written reads back as it was, and an event ends by an end or by a 
     for (const line of file.split('\r\n')) {
         expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(MOST_LINE_OCTETS);
     }
-    const back = Calendar.read(file).events()[0];
+    const back = Calendar.read(file).events().strict()[0];
     expect(back?.start()).toEqual(event.start());
     expect(back?.start()?.zone()).toBe('Europe/Amsterdam');
     expect(back?.duration()?.toString()).toBe('PT30M');
@@ -210,10 +217,91 @@ test('a time past four digits of years is refused when written', () => {
         Event.new('u', new Date('+010000-01-01T00:00:00Z')),
         Event.new('u', NOW).withRecurrenceId(When.date(-1, 1, 1)),
         Event.new('u', NOW).withRdate(When.date(-1, 1, 1)),
-        Event.new('u', NOW).withRdate(Period.ending(When.date(-1, 1, 1), When.date(2026, 1, 1))),
+        Event.new('u', NOW)
+            .withStart(When.floating(2026, 1, 1, 0, 0, 0))
+            .withRdate(Period.ending(When.date(-1, 1, 1), When.date(2026, 1, 1))),
         Event.new('u', NOW).withExdate(When.date(-1, 1, 1)),
     ]) {
         expect(refused(() => event.toComponent())).toEqual(['year', undefined]);
+    }
+});
+
+test('what its reader refuses of a recurrence is refused when written', () => {
+    const day = When.date(2026, 1, 5);
+    const time = When.floating(2026, 1, 5, 9, 0, 0);
+    const hour = Period.lasting(time, new Duration(false, 0, 60));
+    const event = (): Event => Event.new('u', NOW);
+    const rule = (text: string): Rule => Rule.parse(text);
+    for (const unfit of [
+        event().withRule(rule('FREQ=DAILY')),
+        event().withStart(day).withRule(rule('FREQ=HOURLY')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYHOUR=9')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYMINUTE=9')),
+        event().withStart(day).withRule(rule('FREQ=DAILY;BYSECOND=9')),
+        event().withStart(day).withRdate(time),
+        event().withStart(time).withRdate(day),
+        event().withStart(day).withRdate(hour),
+        event().withRdate(hour),
+        event().withStart(day).withExdate(time),
+        event().withStart(time).withExdate(day),
+        event().withStart(day).withRecurrenceId(time),
+        event().withStart(time).withRecurrenceId(day),
+        event()
+            .withStart(When.date(-1, 1, 1))
+            .withRule(rule('FREQ=HOURLY')),
+    ]) {
+        expect(refused(() => unfit.toComponent())).toEqual(['recurrence', undefined]);
+        expect(refused(() => Calendar.new('p').withEvent(unfit))).toEqual([
+            'recurrence',
+            undefined,
+        ]);
+    }
+    for (const fits of [
+        event()
+            .withStart(day)
+            .withRule(rule('FREQ=DAILY'))
+            .withRdate(day)
+            .withExdate(day)
+            .withRecurrenceId(day),
+        event()
+            .withStart(time)
+            .withRule(rule('FREQ=HOURLY;BYHOUR=9;BYMINUTE=0;BYSECOND=0'))
+            .withRdate(time)
+            .withRdate(hour)
+            .withExdate(time)
+            .withRecurrenceId(time),
+        event().withRdate(day).withExdate(time),
+    ]) {
+        const read = Event.read(fits.toComponent());
+        expect([read.rules().length, read.rdates().length, read.exdates().length]).toEqual([
+            fits.rules().length,
+            fits.rdates().length,
+            fits.exdates().length,
+        ]);
+    }
+});
+
+test('a list of many values is written as several properties of a bounded number', () => {
+    const from = BigInt(NOW.getTime()) * 1_000_000n;
+    const hour = 3_600_000_000_000n;
+    const hours = (count: number): FreeBusy => {
+        let answer = FreeBusy.new('u', NOW);
+        for (let each = 0n; each < BigInt(count); each += 1n) {
+            const start = from + 2n * hour * each;
+            answer = answer.withPeriod({ kind: 'BUSY', from: start, until: start + hour });
+        }
+        return answer;
+    };
+    for (const [count, lists] of [
+        [MOST_VALUES_OF_A_PROPERTY, [MOST_VALUES_OF_A_PROPERTY]],
+        [MOST_VALUES_OF_A_PROPERTY + 1, [MOST_VALUES_OF_A_PROPERTY, 1]],
+    ] as const) {
+        const answer = hours(count);
+        const component = answer.toComponent();
+        expect(
+            component.findAll('FREEBUSY').map((property) => property.value().split(',').length),
+        ).toEqual(lists);
+        expect(FreeBusy.read(component).periods()).toEqual(answer.periods());
     }
 });
 
@@ -263,7 +351,9 @@ test('a moment in UTC is one of the instants the crate holds, to the second', ()
         '9999-12-30T22:00:00.000Z',
     ]);
     for (const past of ['-009999-01-02T01:59:58.999Z', '9999-12-30T22:00:01Z']) {
-        expect(() => When.utc(new Date(past))).toThrow(RangeError);
+        expect(() => When.utc(new Date(past))).toThrow(
+            new RangeError('the moment is past the instants there are'),
+        );
     }
 });
 
@@ -362,9 +452,13 @@ test('a refusal says its line, its reason and its limit', () => {
         expect(new IcalError(kind, undefined, 1).message).toBe(`${says(kind)}, which is 1 ${one}`);
     }
     // A reason that is no limit says no limit, and one about the whole file no line.
-    expect(new IcalError('syntax', 3).message).toBe(`line 3: ${says('syntax')}`);
-    expect(new IcalError('empty').message).toBe(says('empty'));
-    expect(JSON.parse(JSON.stringify(new IcalError('too_deep', 3, 6).said))).toEqual({
+    const placed = new IcalError('syntax', new Place(40, 3));
+    expect(placed.message).toBe(`line 3: ${says('syntax')}`);
+    expect([placed.place, placed.at, placed.line]).toEqual([new Place(40, 3), 40, 3]);
+    const whole = new IcalError('empty');
+    expect(whole.message).toBe(says('empty'));
+    expect([whole.place, whole.at, whole.line]).toEqual([undefined, undefined, undefined]);
+    expect(JSON.parse(JSON.stringify(new IcalError('too_deep', new Place(9, 3), 6).said))).toEqual({
         id: 'lines.on_line',
         arguments: {
             line: 3,
@@ -374,6 +468,37 @@ test('a refusal says its line, its reason and its limit', () => {
             },
         },
     });
+});
+
+test('a refusal is at the first byte of its content line, as is what was read', () => {
+    const place = (file: string): readonly [number, number] | undefined => {
+        try {
+            Calendar.readAll(file);
+        } catch (error) {
+            if (error instanceof IcalError) {
+                const at = error.place;
+                return at === undefined ? undefined : [at.offset, at.line];
+            }
+            throw error;
+        }
+        throw new Error('nothing was refused');
+    };
+    // A byte order mark is counted, and a fold is of the line before it.
+    expect(place('\uFEFFBEGIN:VCALENDAR\r\nX:1\r\n x\r\nY\r\nEND:VCALENDAR')).toEqual([29, 4]);
+    // Whatever ends a line, and a component left open is at its `BEGIN`.
+    expect(place('BEGIN:VCALENDAR\nX:1\rBEGIN:VEVENT\r\n')).toEqual([20, 3]);
+    expect(place('')).toBeUndefined();
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', ' x', 'BEGIN:VEVENT', 'SUMMARY:a'];
+    const [calendar] = Calendar.readAll([...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'));
+    const component = calendar?.component();
+    const event = component?.components()[0];
+    expect([component?.place(), event?.place(), event?.find('SUMMARY')?.place()]).toEqual([
+        new Place(0, 1),
+        new Place(34, 4),
+        new Place(48, 5),
+    ]);
+    expect(Property.raw('A', 'b').place()).toBeUndefined();
+    expect(new Component('A').place()).toBeUndefined();
 });
 
 test('one calendar is read, more are refused where the second begins, and text is bytes of UTF-8', () => {
@@ -441,7 +566,9 @@ test('the first of each property an event is typed by is read, and the rest are 
             ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join(
                 '\r\n',
             ),
-        ).events()[0];
+        )
+            .events()
+            .strict()[0];
     const twice = event(
         'DTSTAMP:20261203T100000Z',
         'DTSTAMP:20261204T100000Z',
@@ -570,11 +697,37 @@ test('a zone name is read up to its most bytes, counted in UTF-8', () => {
                 '',
             ].join('\r\n'),
         )
-            .events()[0]
+            .events()
+            .strict()[0]
             ?.start();
     // Four bytes a character, so the bound is counted in bytes.
     const most = '\u{1F30D}'.repeat(MOST_ZONE_NAME_BYTES / 4);
     expect(at(most)?.zone()).toBe(most);
     expect(refused(() => at(`${most}x`))).toEqual(['value', 4]);
     expect(MOST_ZONE_NAME_BYTES).toBe(256);
+});
+
+test('a line of many parameter values is read by place, and never copied for each', () => {
+    const many = 2_000;
+    const line = `X;A=${'a,'.repeat(many)};B=${'"b",'.repeat(many)}:v`;
+    const text = `BEGIN:VCALENDAR\r\n${line}\r\nEND:VCALENDAR`;
+    // The characters of every text taken from another while the line is read.
+    const taken = [
+        vi.spyOn(String.prototype, 'slice'),
+        vi.spyOn(String.prototype, 'substring'),
+        vi.spyOn(String.prototype, 'replace'),
+    ];
+    const read = Calendar.read(text);
+    const copied = taken
+        .flatMap((spy) => spy.mock.results)
+        .reduce((sum, { value }) => sum + String(value).length, 0);
+    for (const spy of taken) {
+        spy.mockRestore();
+    }
+    const [property] = read.component().properties();
+    expect(property?.params().map((param) => param.values().length)).toEqual([many + 1, many + 1]);
+    // A few times the line: to cut its front off for each value would copy it thousands of times.
+    expect(copied).toBeLessThan(10 * line.length);
+    // Each value is taken from the line once, so the copies are seen.
+    expect(copied).toBeGreaterThanOrEqual(2 * many);
 });

@@ -1,8 +1,3 @@
-[kind.json]
-message = "de tekst is geen JSON binnen de grenzen"
-state = "reviewed"
-source = "e975e15d2ea4f1e1"
-
 [kind.untaken]
 message = "het sleutelwoord wordt hier niet aangenomen"
 state = "reviewed"
@@ -44,19 +39,19 @@ state = "reviewed"
 source = "5a863623a47514ba"
 
 [kind.too_large]
-message = "het schema is groter dan de grenzen toelaten"
+message = "het schema of de tekst gaat voorbij zijn grens van {$most :integer useGrouping=never}"
 state = "reviewed"
-source = "fff5c099677f4235"
+source = "a96841e5e6e26080"
 
 [kind.too_deep]
-message = "de controle is dieper genest dan de grenzen toelaten"
+message = "het schema of de tekst is dieper genest dan zijn grens van {$most :integer useGrouping=never}"
 state = "reviewed"
-source = "e1c4e710960d3bd6"
+source = "10e2de6ff0bac4fc"
 
 [kind.too_much]
-message = "de controle doet meer werk dan de grenzen toelaten"
+message = "de controle doet meer werk dan zijn grens van {$most :integer useGrouping=never}"
 state = "reviewed"
-source = "4b0308bb9f317901"
+source = "67b42c8ec874e829"
 
 [kind.unmodelled]
 message = "het schema heeft geen plaats in een model van typen"
@@ -74,14 +69,14 @@ state = "reviewed"
 source = "3592df582a48ef09"
 
 [place.schema_byte]
-message = "{$what}, in {$document :lunarlight:quoted} bij byte {$byte :integer useGrouping=never}"
+message = "{$what}, in {$document :lunarlight:quoted} op regel {$line :integer useGrouping=never} bij byte {$byte :integer useGrouping=never}"
 state = "reviewed"
-source = "0d204408737c9bc8"
+source = "a4d1d8180e3fad8a"
 
 [place.value_byte]
-message = "{$what}, in de gecontroleerde waarde bij byte {$byte :integer useGrouping=never}"
+message = "{$what}, in de gecontroleerde waarde op regel {$line :integer useGrouping=never} bij byte {$byte :integer useGrouping=never}"
 state = "reviewed"
-source = "5720dfa0a7486f2c"
+source = "73b3c2a2bd54fdb7"
 
 [place.value]
 message = "{$what}, in de gecontroleerde waarde"

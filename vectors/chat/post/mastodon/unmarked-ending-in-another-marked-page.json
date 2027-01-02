@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/unmarked-ending-in-another-marked-page",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "post": {
+      "title": "Release 2",
+      "markdown": "After [release 1](https://example.org/r/1#lunarlight-release-1)",
+      "footer": "See <https://example.org/r/1#lunarlight-release-1>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "status": "Release 2\n\nAfter release 1 (https://example.org/r/1#lunarlight~release-1)\n\nSee https://example.org/r/1#lunarlight~release-1",
+            "visibility": "public"
+          },
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://mastodon.example/api/v1/statuses"
+        }
+      ],
+      "title": "Release 2"
+    }
+  }
+}

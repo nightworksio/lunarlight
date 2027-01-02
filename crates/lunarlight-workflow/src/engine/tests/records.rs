@@ -27,6 +27,7 @@ fn a_store_that_does_not_answer_fails_the_pass_and_runs_the_others() {
         .fail_next(StoreError::unavailable("the store went away"));
     let stopped = answered(engine.run_due(&workflows)).unwrap().unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Unreached);
+    assert_eq!(status(&engine, "o-1"), Some(Status::Done));
     shared
         .kv
         .fail_next(StoreError::unavailable("the store went away"));
@@ -40,11 +41,12 @@ fn a_store_that_does_not_answer_fails_the_pass_and_runs_the_others() {
             .unwrap()
             .is_err()
     );
+    started(&engine, "o-2");
     assert_eq!(
         answered(engine.run_due(&workflows)).unwrap().unwrap().done,
         1
     );
-    // With no workflow to list, the names are the first thing it asks for.
+    // With no workflow to pass over, the names are the first thing it asks for.
     shared
         .kv
         .fail_next(StoreError::unavailable("the store went away"));
@@ -180,7 +182,7 @@ fn what_came_of_a_run_has_its_name_and_the_engine_shows_no_store() {
     assert!(
         Engine::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             Undrawn,
             "a",
             Duration::ZERO

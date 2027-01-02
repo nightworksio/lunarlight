@@ -4,16 +4,17 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_egress::outward::Inward;
+use lunarlight_egress::outward::InwardError;
 use lunarlight_egress::{Egress, Hosts, Outward, Policy};
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
+use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{
     Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
 };
 use lunarlight_testkit::{
-    FakeClock, FakeResolver, FakeTimer, ScriptedDialer, ScriptedStream, ScriptedWebSocket,
-    ScriptedWebSockets, answered, poll_once,
+    FakeResolver, ScriptedDialer, ScriptedStream, ScriptedWebSocket, ScriptedWebSockets,
+    StoppedClock, StoppedTimer, answered,
 };
 
 use crate::shared::{OUT_V4, OUT_V6, at, ip};
@@ -37,7 +38,7 @@ fn password() -> SecretText {
 }
 
 /// What `policy` makes of `dial`, with names looked up through `resolver`.
-fn judged(policy: Policy, resolver: &FakeResolver, dial: Dial) -> Result<Dial, Inward> {
+fn judged(policy: Policy, resolver: &FakeResolver, dial: Dial) -> Result<Dial, InwardError> {
     answered(Egress::new((), resolver, policy).dialing(dial)).unwrap()
 }
 
@@ -56,15 +57,16 @@ fn a_dial_to_an_internal_address_is_refused_and_never_made() {
     let egress = Egress::new(&dialer, at(&[OUT_V4, "10.0.0.7"]), Policy::STANDARD);
     let refused = answered(egress.dial(plain())).unwrap().err().unwrap();
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
-    assert_eq!(refused.url(), "api.out-there:587");
+    assert_eq!(refused.place(), "api.out-there:587");
     assert_eq!(
         refused.reason(),
         "its host stands for an address that is not on the internet"
     );
     let literal = Dial::tls("127.0.0.1", 465).unwrap();
     let refused = answered(egress.dial(literal)).unwrap().err().unwrap();
-    assert_eq!(refused.url(), "127.0.0.1:465");
+    assert_eq!(refused.place(), "127.0.0.1:465");
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -73,18 +75,18 @@ fn a_dial_is_judged_by_the_rules_a_request_is() {
     let local = Dial::plain("printer.local", 25).unwrap();
     assert_eq!(
         judged(Policy::STANDARD, &resolver, local.clone()),
-        Err(Inward::SpecialUse("local"))
+        Err(InwardError::SpecialUse("local"))
     );
     let here = Dial::plain("localhost", 25).unwrap();
     let looked_up = Policy::STANDARD.special_use_looked_up();
     assert!(matches!(
         judged(looked_up, &resolver, here),
-        Err(Inward::Internal(_))
+        Err(InwardError::Internal(_))
     ));
     let listed = Policy::STANDARD.only(Hosts::new(["other.out-there"]).unwrap());
     assert_eq!(
         judged(listed, &resolver, plain()),
-        Err(Inward::Unlisted(MAIL.to_owned()))
+        Err(InwardError::Unlisted(MAIL.to_owned()))
     );
     assert_eq!(resolver.asked(), Vec::<String>::new(), "nobody was asked");
     let unresolved = FakeResolver::default().failing(MAIL, "no answer");
@@ -108,7 +110,7 @@ fn a_dial_of_a_special_use_name_is_refused_where_names_go_unchecked() {
     for dial in [printer(), held(printer(), &[OUT_V4])] {
         assert_eq!(
             judged(policy.clone(), &resolver, dial),
-            Err(Inward::SpecialUse("local"))
+            Err(InwardError::SpecialUse("local"))
         );
     }
     assert_eq!(resolver.asked(), Vec::<String>::new());
@@ -120,11 +122,11 @@ fn a_dial_held_to_addresses_already_is_judged_by_them() {
     let kept = judged(Policy::STANDARD, &resolver, held(plain(), &[OUT_V4]));
     assert_eq!(kept, Ok(held(plain(), &[OUT_V4])));
     let inward = judged(Policy::STANDARD, &resolver, held(plain(), &["192.168.0.1"]));
-    assert!(matches!(inward, Err(Inward::Internal(_))));
+    assert!(matches!(inward, Err(InwardError::Internal(_))));
     let other = held(Dial::plain(OUT_V4, 25).unwrap(), &[OUT_V6]);
     assert_eq!(
         judged(Policy::STANDARD, &resolver, other),
-        Err(Inward::Nowhere)
+        Err(InwardError::Nowhere)
     );
     let unchecked = Policy::STANDARD.outward(Outward::NamesUnchecked);
     let kept = judged(unchecked.clone(), &resolver, held(plain(), &[OUT_V4]));
@@ -185,7 +187,7 @@ fn opened(
     policy: Policy,
     resolver: &FakeResolver,
     handshake: Handshake,
-) -> Result<Handshake, Inward> {
+) -> Result<Handshake, InwardError> {
     answered(Egress::new((), resolver, policy).opening(handshake)).unwrap()
 }
 
@@ -214,19 +216,19 @@ fn a_handshake_is_judged_as_a_request_to_its_web_url_and_spelled_back() {
         "ws://api.out-there/"
     );
     for (url, why) in [
-        ("https://api.out-there/", Inward::Nameless),
-        ("wss://user@api.out-there/", Inward::Addressed),
-        ("wss://localhost./", Inward::SpecialUse("localhost")),
+        ("https://api.out-there/", InwardError::Nameless),
+        ("wss://user@api.out-there/", InwardError::Addressed),
+        ("wss://localhost./", InwardError::SpecialUse("localhost")),
         // A browser reads each of these as a URL of `api.out-there`, and
         // no adapter opens a socket to it: each is refused as the adapters
         // read it, so nothing is judged that is not opened.
         (
             "wss://api.out-there\\@elsewhere.example/",
-            Inward::Addressed,
+            InwardError::Addressed,
         ),
-        ("wss:///api.out-there/", Inward::Nameless),
-        ("wss://api.out-there/a b", Inward::Nameless),
-        ("wss://api.out-there:/", Inward::Nameless),
+        ("wss:///api.out-there/", InwardError::Nameless),
+        ("wss://api.out-there/a b", InwardError::Nameless),
+        ("wss://api.out-there:/", InwardError::Nameless),
     ] {
         let refused = opened(Policy::STANDARD, &resolver, Handshake::new(url));
         assert_eq!(refused, Err(why), "{url}");
@@ -240,7 +242,7 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
         .header("authorization", SecretText::secret(Secret::new("tok")));
     assert_eq!(
         opened(Policy::STANDARD, &resolver, signed.clone()),
-        Err(Inward::Cleartext)
+        Err(InwardError::Cleartext)
     );
     assert!(opened(Policy::STANDARD, &resolver, signed.cleartext_allowed()).is_ok());
     let secured = Handshake::new("wss://api.out-there/")
@@ -269,7 +271,7 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
         .unwrap()
         .err()
         .unwrap();
-    assert_eq!(refused.url(), "ws://10.0.0.1/");
+    assert_eq!(refused.place(), "ws://10.0.0.1/");
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 }
 
@@ -281,8 +283,8 @@ fn bound(hosts: &[&str]) -> Secret<String> {
 
 /// The kind, the secret and the host of a refusal for a bound secret, which
 /// shows no value.
-fn misdirected(refused: Option<Inward>) -> (&'static str, String, String) {
-    let Some(Inward::Misdirected(refused)) = refused else {
+fn misdirected(refused: Option<InwardError>) -> (&'static str, String, String) {
+    let Some(InwardError::Misdirected(refused)) = refused else {
         panic!("not refused for its secret: {refused:?}");
     };
     assert!(!format!("{refused} {refused:?}").contains("tok-4f9a"));
@@ -342,6 +344,7 @@ fn a_connection_refused_for_its_secret_is_never_made_and_says_which() {
     let why = refused.misdirected().unwrap();
     assert_eq!((why.kind(), why.host()), ("unlisted", Some(MAIL)));
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 
     let sockets = ScriptedWebSockets::default();
     let egress = Egress::new(&sockets, at(&[OUT_V4]), Policy::STANDARD);
@@ -352,6 +355,7 @@ fn a_connection_refused_for_its_secret_is_never_made_and_says_which() {
     let why = refused.misdirected().unwrap();
     assert_eq!(why.secret(), Some("GATEWAY_TOKEN"));
     assert_eq!(sockets.opened().len(), 0);
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -402,6 +406,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
         "its host stands for an address of this host's own"
     );
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
     let resolver = FakeResolver::default();
     let written = Dial::plain(OUT_V4, 25).unwrap();
     for policy in [
@@ -411,7 +416,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
     ] {
         assert_eq!(
             judged(policy, &resolver, written.clone()),
-            Err(Inward::Own(ip(OUT_V4)))
+            Err(InwardError::Own(ip(OUT_V4)))
         );
     }
     let kept = held(plain(), &[OUT_V4]);
@@ -421,7 +426,7 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
             &resolver,
             kept
         ),
-        Err(Inward::Own(ip(OUT_V4)))
+        Err(InwardError::Own(ip(OUT_V4)))
     );
     // Where nothing is looked up, a name is not known to lead here.
     assert_eq!(
@@ -432,8 +437,8 @@ fn a_dial_to_the_hosts_own_address_is_refused_and_never_made() {
 
 /// A resolver on `clock` where the host stands for an address once `after`
 /// has passed, timing each connection there.
-fn late(clock: &FakeClock, after: u64) -> (FakeResolver, FakeTimer) {
-    let timer = FakeTimer::new(clock);
+fn late(clock: &StoppedClock, after: u64) -> (FakeResolver, StoppedTimer) {
+    let timer = StoppedTimer::new(clock);
     let resolver = FakeResolver::default()
         .late(MAIL, [ip(OUT_V4)], Duration::from_secs(after), &timer)
         .timing(&timer);
@@ -442,7 +447,7 @@ fn late(clock: &FakeClock, after: u64) -> (FakeResolver, FakeTimer) {
 
 #[test]
 fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, timer) = late(&clock, 6);
     let dialer = ScriptedDialer::default().silent(&plain());
     let egress = Egress::new(&dialer, &resolver, Policy::STANDARD);
@@ -458,19 +463,20 @@ fn a_dial_is_held_to_one_connect_over_the_lookup_and_the_opening() {
     let Poll::Ready(Err(passed)) = poll_once(dialing.as_mut()) else {
         panic!("the dial is still waiting after the policy's connect");
     };
-    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.unconnected(), Some(UnconnectedKind::TimedOut));
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
-    assert_eq!(passed.url(), "api.out-there:587");
+    assert_eq!(passed.place(), "api.out-there:587");
     assert_eq!(
         timer.waits(),
         [Duration::from_secs(6), Policy::STANDARD.connect.get()]
     );
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
 fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     let url = "wss://api.out-there/";
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, _timer) = late(&clock, 7);
     let sockets = ScriptedWebSockets::default().silent(url);
     let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);
@@ -484,10 +490,11 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     };
     assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
     assert_eq!(passed.reason(), Policy::CONNECT_PASSED);
-    assert_eq!(passed.url(), url);
+    assert_eq!(passed.place(), url);
+    assert_eq!(sockets.finish(), Ok(()));
 
     // Looked up as the time passes, and opened at once: it is taken.
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let (resolver, _timer) = late(&clock, 10);
     let sockets = ScriptedWebSockets::default().opening(url, ScriptedWebSocket::default());
     let egress = Egress::new(&sockets, &resolver, Policy::STANDARD);
@@ -495,6 +502,7 @@ fn a_handshake_is_held_to_one_connect_and_one_done_as_it_passes_is_taken() {
     assert!(poll_once(opening.as_mut()).is_pending());
     clock.advance(Duration::from_secs(10));
     assert!(matches!(poll_once(opening.as_mut()), Poll::Ready(Ok(_))));
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -505,9 +513,11 @@ fn a_host_that_looks_nothing_up_holds_its_own_opening() {
     let mut dialing = pin!(egress.dial(plain()));
     assert!(poll_once(dialing.as_mut()).is_pending());
     assert_eq!(dialer.dialed(), [plain()]);
+    assert_eq!(dialer.finish(), Ok(()));
     let url = "wss://api.out-there/";
     let sockets = ScriptedWebSockets::default().silent(url);
     let egress = Egress::hosted(&sockets, names_unchecked).unwrap();
     let mut opening = pin!(egress.open(Handshake::new(url)));
     assert!(poll_once(opening.as_mut()).is_pending());
+    assert_eq!(sockets.finish(), Ok(()));
 }

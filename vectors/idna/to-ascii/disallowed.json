@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/disallowed",
+  "input": {
+    "name": "a\u0080b",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "disallowed"
+  }
+}

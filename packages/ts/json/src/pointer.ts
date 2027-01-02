@@ -1,8 +1,8 @@
 // JSON Pointer (RFC 6901), read, written and resolved as the Rust crate's `Pointer` is: the tokens
 // on the way to a value, each a key of an object or an index of an array.
 
-import { longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { isWhole, longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-shared';
+import { joined, type Message, type Said, type Says } from '@nightworksio/lunarlight-said';
 
 import type { Document, Node } from './document.ts';
 import * as messages from './messages.ts';
@@ -29,7 +29,7 @@ export class PointerError extends RefusedAt<PointerKind> implements Says {
     constructor(kind: PointerKind, at: number) {
         const fault = SAYS[kind]();
         super(kind, fault.english, at);
-        this.said = messages.placedPointer(fault, at).said;
+        this.said = joined.atByte(fault, at).said;
     }
 }
 
@@ -118,7 +118,7 @@ export function pointed(document: Document, pointer: Pointer): Node | undefined 
     for (const token of pointer.tokens()) {
         if (node?.kind === 'object') {
             node = node.children.findLast((member) => member.name() === token);
-        } else if (node?.kind === 'array' && /^(?:0|[1-9]\d*)$/.test(token)) {
+        } else if (node?.kind === 'array' && isWhole(token)) {
             node = node.children[Number(token)];
         } else {
             return undefined;

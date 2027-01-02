@@ -18,42 +18,45 @@
 //!   `Retrying` holds a [`NoClock`] in place of a clock where its host
 //!   sets no deadline, and then a deadline cannot be set on it.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
-//!   read, with [`Spent`] for the limit a refused request met.
-//! - [`Allowance`], what a run may spend in a [`Unit`] the caller names,
+//!   read, with [`BudgetError`] for the limit a refused request met.
+//! - [`Allowance`], what a run may spend in a [`Currency`] the caller names,
 //!   tokens, characters, requests or bytes, reserved at an estimate before
 //!   a piece of work starts and settled to what it came to, with
 //!   [`Overdrawn`] for a piece of work it cannot pay for. A text is
-//!   counted in the [`Measure`] its limit counts in.
+//!   counted in the `lunarlight-lines` `Measure` its limit counts in,
+//!   which a caller names from that crate.
 //! - [`Retry`], how many attempts in all and after how long a request is sent,
 //!   [`Hint`], where a service names in its answer's body how long to
 //!   wait or that it refused for its rate limit, and [`Jitter`], how far a
 //!   wait the sender chose is moved at random. A refusal for the rate limit
-//!   is waited for as long as it names, and where it names nothing, a
-//!   `429` is not sent again and a refusal in the body is backed off as a
-//!   failure of the server's own is. [`Heard`] is what a sending came to
-//!   for a caller whose client is not an `Http`: a status and headers, or
-//!   how nothing answered, which a `Retry` decides over as it does over a
-//!   `Response`. A [`Decision`] is what [`Retrying`] asks, `Retry` unless
-//!   the caller gives a rule of its own, which answers a [`Wait`] the
-//!   answer named or the sender chose.
+//!   is waited for as long as it names. Where it names nothing, a `429` is
+//!   not sent again, and a refusal in the body is backed off as a failure of
+//!   the server's own is.
+//! - [`Heard`], what a sending came to for a caller whose client is not an
+//!   `Http`: a status and headers, or how nothing answered, which a `Retry`
+//!   decides over as it does over a `Response`.
+//! - [`Decision`], what [`Retrying`] asks: a `Retry`, unless the caller gives
+//!   a rule of its own, which answers a [`Wait`] the answer named or the
+//!   sender chose.
 //! - [`Breaker`] and [`Trip`], `lunarlight-backoff`'s circuit breaker, which
 //!   [`Breaking`] keeps through a [`Kept`]: in memory with [`Held`], or in
 //!   whatever store the caller's processes share. [`outcome`] says what an
-//!   answer is to it, and [`Tripped`] why it refused a request; a breaker
+//!   answer is to it, and [`BreakingError`] why it refused a request; a breaker
 //!   whose store fails refuses every request.
 //! - [`Gate`], what [`AtOnce`] holds: so many through at once, the rest
 //!   waiting their turn in the order they came, and with room for one, a
 //!   lock held across an `await` for work that has no runtime to lend it
 //!   one. [`Entering`] waits for room, and [`Inside`] holds it.
-//! - [`Failure`], why a piece of work was not done and whether trying again
+//! - [`WorkError`], why a piece of work was not done and whether trying again
 //!   may do it: what a queue's handler and a workflow's step answer, made
-//!   of a reason or, by [`Failure::answered`], of the answer to a request
-//!   as a `Retry` would decide it. [`Failure::decide`] says how long the
-//!   work waits before it is tried again, or the [`GivenUp`] that says why
-//!   it is not, so that whatever tries work again does so by one rule.
+//!   of a reason or, by [`WorkError::answered`], of the answer to a request
+//!   as a `Retry` would decide it. [`Tries`], how many times work is tried
+//!   and how far apart, says how long it waits before it is tried again,
+//!   or the [`GivenUp`] that says why it is not, so that whatever tries
+//!   work again does so by one rule, each with its own standard tries.
 //!
-//! With the `problem` feature, which is off by default, a [`Spent`], an
-//! [`Overdrawn`], a [`Tripped`], a [`KeptError`] and a [`Failure`] explain
+//! With the `problem` feature, which is off by default, a [`BudgetError`], an
+//! [`Overdrawn`], a [`BreakingError`], a [`KeptError`] and a [`WorkError`] explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
 //! # With the egress policy
@@ -90,17 +93,17 @@
 //! use std::time::Duration;
 //!
 //! use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
-//! use lunarlight_pace::{Budget, Pace, Rate, Spent};
-//! use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+//! use lunarlight_pace::{Budget, BudgetError, Pace, Rate};
+//! use lunarlight_testkit::{ScriptedHttp, StoppedClock, StoppedTimer};
 //!
-//! # lunarlight_testkit::FakeTimer::default().ran(async {
+//! # lunarlight_testkit::StoppedTimer::default().ran(async {
 //! let notes = "https://api.example/notes";
 //! let answer = || Response::new(200, Headers::new(), "[]");
 //! let http = ScriptedHttp::default()
 //!     .answering(Method::Get, notes, answer())
 //!     .answering(Method::Get, notes, answer());
-//! let clock = FakeClock::default();
-//! let timer = FakeTimer::new(&clock);
+//! let clock = StoppedClock::default();
+//! let timer = StoppedTimer::new(&clock);
 //! // One request a second, and two in all.
 //! let rate = Rate::every(Duration::from_secs(1));
 //! let pace = Pace::new(&http, &clock, &timer, rate, Budget::UNLIMITED.requests(2));
@@ -115,7 +118,7 @@
 //! .await;
 //! // The second waited its turn; the third was never sent.
 //! assert_eq!(timer.waits(), [Duration::from_secs(1)]);
-//! assert_eq!(pace.spent(), Some(Spent::Requests(2)));
+//! assert_eq!(pace.spent(), Some(BudgetError::Requests(2)));
 //! assert!(http.finish().is_ok());
 //! # }).unwrap();
 //! ```
@@ -141,37 +144,26 @@ mod pace;
 mod problem;
 mod retry;
 mod retrying;
+mod said;
+mod tries;
 
 #[cfg(test)]
 mod tables;
 #[cfg(test)]
 mod testing;
 
-pub use allowance::{Allowance, Overdrawn, Reserved, Unit};
+pub use allowance::{Allowance, Currency, Overdrawn, Reserved};
 pub use at_once::AtOnce;
-pub use breaking::{Breaking, Tripped, outcome};
-pub use budget::{Budget, Spent};
-pub use failure::{Failure, GivenUp, GivenUpKind};
+pub use breaking::{Breaking, BreakingError, outcome};
+pub use budget::{Budget, BudgetError};
+pub use failure::{GivenUp, GivenUpKind, WorkError};
 pub use gate::{Entering, Gate, Inside};
 pub use hint::Hint;
-pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
-/// How far a wait the sender chose is moved, as [`Retrying::jittered`]
-/// takes it, so a caller names it from the crate it configures.
-pub use lunarlight_backoff::Jitter;
-/// The token bucket a [`Pace`] holds its requests to, as a caller names it
-/// from the crate it configures; it is `lunarlight-backoff`'s, where a
-/// store's bucket of requests coming in is kept by the same rate.
-pub use lunarlight_backoff::Rate;
-/// The breaker [`Breaking`] keeps, when it opens and the pause it waits,
-/// and what a request came to, as a caller names them from the crate it
-/// configures.
-pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome, Target, Trip};
-/// How a text is counted, as a limit counts it, for a run whose allowance
-/// is in characters, so a caller names it from the crate it configures.
-pub use lunarlight_lines::Measure;
+pub use kept::{DynKept, Held, Kept, KeptError};
 pub use pace::Pace;
 pub use retry::{Decision, Heard, Retry, Wait};
-pub use retrying::{NoClock, Retrying};
+pub use retrying::{MOST_SENDINGS, NoClock, Retrying};
+pub use tries::Tries;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts why a
@@ -182,3 +174,11 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("en.toml", include_str!("../messages/en.toml")),
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own: the jitter
+// `Retrying::jittered` takes, the token bucket a `Pace` holds its requests
+// to, and the breaker `Breaking` keeps, when it opens, the pause
+// it waits and what a request came to, each `lunarlight-backoff`'s, where a
+// store's bucket of requests coming in is kept by the same rate.
+pub use lunarlight_backoff::{Admission, Backoff, Breaker, Jitter, Outcome, Rate, Target, Trip};

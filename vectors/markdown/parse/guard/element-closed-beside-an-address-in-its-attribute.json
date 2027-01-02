@@ -1,0 +1,24 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/element-closed-beside-an-address-in-its-attribute",
+  "input": {
+    "text": "<a href=\"https://a.b\">c [d](e)</a>\n",
+    "syntax": [
+      "gfm",
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..35",
+        "  paragraph 0..34",
+        "    mdxJsxTextElement 0..34",
+        "      text 22..24",
+        "      link 24..30",
+        "        text 25..26"
+      ]
+    }
+  }
+}

@@ -10,65 +10,48 @@ use lunarlight_toml::MOST_DEPTH;
 use crate::thrown::never_made;
 use crate::{enumeration, failure};
 
-/// What a value is, by the name every language has for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValueKind {
-    /// A string.
-    Text,
-    /// An integer of 64 bits.
-    Integer,
-    /// `true` or `false`.
-    Bool,
-    /// An array.
-    List,
-    /// A table, written as a section where a header can open it.
-    Table,
-    /// A table written in braces wherever it is set.
-    Inline,
-}
-
 // `Bool` is a type of PHP's, which `#[php_enum]` refuses as the name of a
 // case.
-enumeration::enumeration!(ValueKind, "Lunarlight\\Toml\\ValueKind", [
-    Text = "Text": "text",
-    Integer = "Integer": "integer",
-    Bool = "Bool": "bool",
-    List = "List": "list",
-    Table = "Table": "table",
-    Inline = "Inline": "inline",
-]);
-
-/// What a word written without quotes is, where it is spelt as TOML spells
-/// one, by the name every language has for it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Spelt {
-    /// `true` or `false`.
-    Bool,
-    /// An integer, in any base TOML writes one in.
-    Integer,
-    /// A float, `inf` and `nan` among them.
-    Float,
-    /// A date and a time with its offset.
-    OffsetDateTime,
-    /// A date and a time of no offset.
-    LocalDateTime,
-    /// A date alone.
-    LocalDate,
-    /// A time alone.
-    LocalTime,
-}
+enumeration::enumeration!(
+    /// What a value is, by the name every language has for it.
+    ValueKind = "Lunarlight\\Toml\\ValueKind", [
+        /// A string.
+        Text = "Text": "text",
+        /// An integer of 64 bits.
+        Integer = "Integer": "integer",
+        /// `true` or `false`.
+        Bool = "Bool": "bool",
+        /// An array.
+        List = "List": "list",
+        /// A table, written as a section where a header can open it.
+        Table = "Table": "table",
+        /// A table written in braces wherever it is set.
+        Inline = "Inline": "inline",
+    ]
+);
 
 // `Bool` and `Float` are types of PHP's, which `#[php_enum]` refuses as the
 // name of a case.
-enumeration::enumeration!(Spelt, "Lunarlight\\Toml\\Spelt", [
-    Bool = "Bool": "bool",
-    Integer = "Integer": "integer",
-    Float = "Float": "float",
-    OffsetDateTime = "OffsetDateTime": "offset_date_time",
-    LocalDateTime = "LocalDateTime": "local_date_time",
-    LocalDate = "LocalDate": "local_date",
-    LocalTime = "LocalTime": "local_time",
-]);
+enumeration::enumeration!(
+    /// What a word written without quotes is, where it is spelt as TOML spells
+    /// one, by the name every language has for it.
+    Spelt = "Lunarlight\\Toml\\Spelt", [
+        /// `true` or `false`.
+        Bool = "Bool": "bool",
+        /// An integer, in any base TOML writes one in.
+        Integer = "Integer": "integer",
+        /// A float, `inf` and `nan` among them.
+        Float = "Float": "float",
+        /// A date and a time with its offset.
+        OffsetDateTime = "OffsetDateTime": "offset_date_time",
+        /// A date and a time of no offset.
+        LocalDateTime = "LocalDateTime": "local_date_time",
+        /// A date alone.
+        LocalDate = "LocalDate": "local_date",
+        /// A time alone.
+        LocalTime = "LocalTime": "local_time",
+    ]
+);
 
 impl Spelt {
     /// The case of the crate's spelling, or none for one PHP has no case
@@ -283,24 +266,24 @@ fn entry_of(entry: &ZendHashTable) -> Option<(String, lunarlight_toml::Value)> {
 ///
 /// A `ValueError` where it nests deeper.
 fn within(value: lunarlight_toml::Value) -> Result<Value, PhpException> {
-    let most = MOST_DEPTH + 1;
+    const MOST: usize = MOST_DEPTH + 1;
     let past = failure::value_error(format!(
-        "a value nests at most {most} lists and tables deep"
+        "a value nests at most {MOST} lists and tables deep"
     ));
-    (depth(&value) <= most).then_some(Value(value)).ok_or(past)
+    (depth(&value) <= MOST).then_some(Value(value)).ok_or(past)
 }
 
 /// How many lists and tables `value` nests: none for a value of neither, and
 /// one for a list or a table of no other one.
 fn depth(value: &lunarlight_toml::Value) -> usize {
     match value {
-        lunarlight_toml::Value::List(items) => 1 + items.iter().map(depth).max().unwrap_or(0),
+        lunarlight_toml::Value::List(items) => {
+            let within = items.iter().map(depth).max().unwrap_or(0);
+            within.saturating_add(1)
+        }
         lunarlight_toml::Value::Table(entries) | lunarlight_toml::Value::Inline(entries) => {
-            1 + entries
-                .iter()
-                .map(|(_, value)| depth(value))
-                .max()
-                .unwrap_or(0)
+            let within = entries.iter().map(|(_, value)| depth(value)).max();
+            within.unwrap_or(0).saturating_add(1)
         }
         lunarlight_toml::Value::Text(_)
         | lunarlight_toml::Value::Integer(_)

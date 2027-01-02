@@ -1,0 +1,37 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-key-alone-is-inherited",
+  "input": {
+    "text": "A\n  export B  \n#C\nexport\nD=1\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "",
+          "refers": false,
+          "inherits": true
+        },
+        {
+          "key": "B",
+          "value": "",
+          "refers": false,
+          "inherits": true
+        },
+        {
+          "key": "export",
+          "value": "",
+          "refers": false,
+          "inherits": true
+        },
+        {
+          "key": "D",
+          "value": "1",
+          "refers": false,
+          "inherits": false
+        }
+      ]
+    }
+  }
+}

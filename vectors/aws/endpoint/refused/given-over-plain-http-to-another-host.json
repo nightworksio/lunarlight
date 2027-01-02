@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-over-plain-http-to-another-host",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://localstack:4566"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

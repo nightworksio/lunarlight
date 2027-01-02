@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Which settings hold a credential, told by their names. */
@@ -64,16 +66,26 @@ public final class SettingNames {
                     "compare", "diff", "patch", "raw", "rev", "revision", "revisions", "statuses",
                     "tree", "trees");
 
-    /** What the name of a credential ends with, whatever it is for, without what parts it. */
-    private static final List<String> CREDENTIAL_ENDINGS =
+    /**
+     * What the name of a credential ends with, whatever it is for, without what parts it: {@code
+     * DB_PASSWORD}, {@code githubToken}, {@code RAILS_MASTER_KEY}. An ending and not a word within,
+     * so that {@code max_tokens} and {@code API_KEY_FILE} are none.
+     */
+    static final List<String> CREDENTIAL_ENDINGS =
             listed(
                     "PASSWORD", "PASSWD", "PWD", "WACHTWOORD", "PASSPHRASE", "SECRET", "TOKEN",
-                    "APIKEY", "ACCESSKEY", "AUTHKEY", "PRIVATEKEY", "SECRETKEY", "SIGNINGKEY");
+                    "APIKEY", "ACCESSKEY", "AUTHKEY", "PRIVATEKEY", "SECRETKEY", "SIGNINGKEY",
+                    "SESSIONID", "ENCRYPTIONKEY", "MASTERKEY", "HMACKEY", "LICENSEKEY");
 
     /** The headers whose whole value is a credential, whatever it is written in. */
     public static final List<String> SECRET_HEADERS =
             Collections.unmodifiableList(
                     Arrays.asList("AUTHORIZATION", "PROXY-AUTHORIZATION", "COOKIE", "SET-COOKIE"));
+
+    // The last capital of several opens the next word.
+    private static final Pattern WORD =
+            Pattern.compile(
+                    "[A-Z]+(?![a-z\\x{80}-\\x{10FFFF}])|[A-Z]?[a-z\\x{80}-\\x{10FFFF}]+");
 
     private SettingNames() {}
 
@@ -87,11 +99,15 @@ public final class SettingNames {
      * _}, {@code -} and spaces, or one of the whole words as a word of its own, whatever its case.
      */
     public static boolean isSecret(String name) {
-        Given.here(name, "name");
         String joined = upper(plain(name));
         return holdsOne(joined, CREDENTIAL_WORDS)
                 || holdsOne(joined, ACCOUNT_WORDS)
                 || holdsWhole(upper(name));
+    }
+
+    /** Whether {@code segment} holds one of the words that name a credential anywhere. */
+    static boolean holdsACredentialWord(String segment) {
+        return holdsOne(upper(plain(segment)), CREDENTIAL_WORDS);
     }
 
     private static boolean holdsOne(String name, List<String> words) {
@@ -167,7 +183,7 @@ public final class SettingNames {
      * word or ends in one. The placeholder of a route, {@code {key}}, is one too.
      */
     static boolean isAKeyName(String text) {
-        boolean placed = text.length() > 1 && text.startsWith("{") && text.endsWith("}");
+        boolean placed = text.startsWith("{") && text.endsWith("}");
         String name = plain(placed ? text.substring(1, text.length() - 1) : text);
         return PLAIN_KEY_NAMES.contains(name)
                 || name.endsWith("s")
@@ -198,30 +214,10 @@ public final class SettingNames {
      */
     static List<String> words(String segment) {
         List<String> words = new ArrayList<>();
-        int at = 0;
-        while (at < segment.length()) {
-            int raised = at;
-            while (raised < segment.length() && Drawn.isCapital(segment.charAt(raised))) {
-                raised++;
-            }
-            int ends = raised;
-            while (ends < segment.length() && isSmall(segment.charAt(ends))) {
-                ends++;
-            }
-            if (ends == at) {
-                at++;
-                continue;
-            }
-            // The last capital of several opens the next word.
-            int stops = raised - at > 1 && ends > raised ? raised - 1 : ends;
-            words.add(segment.substring(at, stops));
-            at = stops;
+        Matcher word = WORD.matcher(segment);
+        while (word.find()) {
+            words.add(word.group());
         }
         return words;
-    }
-
-    /** Whether a character of a segment's word is no capital. */
-    private static boolean isSmall(char one) {
-        return 'a' <= one && one <= 'z' || one >= 0x80;
     }
 }

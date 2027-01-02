@@ -75,6 +75,16 @@ class Nights(unittest.TestCase):
         self.assertIn("          SHARDS: ${{ needs.plan.outputs.ts-total }}\n        run: .github/scripts/ts-mutants.sh\n",
                       job("ts-whole"))
 
+    def test_a_week_covers_every_shard_of_the_python_extension_and_each_language_exactly_once(self):
+        for share, total, job_name in [("native", whole.NATIVE_SHARDS, "native-whole"),
+                                       ("python", whole.PYTHON_SHARDS, "python-whole"),
+                                       ("go", whole.GO_SHARDS, "go-whole"), ("jvm", whole.JVM_SHARDS, "jvm-whole")]:
+            with self.subTest(share=share):
+                shards = [shard for day in range(7) for shard in whole.plan(day)[share]]
+                self.assertEqual(sorted(shards), list(range(total)))
+                self.assertEqual(whole.plan(4)[f"{share}-total"], total)
+                self.assertIn(f"${{{{ needs.plan.outputs.{share}-total }}}}", job(job_name))
+
     def test_a_night_takes_the_indices_of_its_day(self):
         self.assertEqual(whole.plan(0)["shards"][:3], [0, 7, 14])
         self.assertEqual(whole.plan(6)["shards"][:3], [6, 13, 20])
@@ -93,6 +103,8 @@ class Nights(unittest.TestCase):
                 self.assertLessEqual(len(night["extension"]), parallel("extension-whole"))
                 self.assertLessEqual(len(night["wasm"]), parallel("wasm-whole"))
                 self.assertLessEqual(len(night["ts"]), parallel("ts-whole"))
+                for share in ("native", "python", "go", "jvm"):
+                    self.assertLessEqual(len(night[share]), parallel(f"{share}-whole"))
 
 
 class Shards(unittest.TestCase):
@@ -111,6 +123,14 @@ class Shards(unittest.TestCase):
                 self.assertRegex(job(proven), rf"needs: \[[^]]*\b{name}\b")
                 for repeated in ["free-disk", "install-tool.sh", "upload-artifact", "timeout "]:
                     self.assertNotIn(repeated, steps)
+
+    def test_the_python_extension_s_shard_is_the_mutants_action_in_its_own_workspace(self):
+        steps = job("native-whole")
+        self.assertEqual(steps.count("uses: ./.github/actions/mutants "), 1)
+        self.assertIn("          working-directory: bindings/python\n", steps)
+        self.assertIn("          artifact: native-mutants\n", steps)
+        self.assertIn("          pattern: native-mutants-*\n", job("native-proven"))
+        self.assertIn("          name: native-mutants-ledger-proven\n", job("native-proven"))
 
     def test_the_extension_s_shard_runs_in_its_own_workspace(self):
         steps = job("extension-whole")
@@ -142,7 +162,9 @@ class Main(unittest.TestCase):
                 code, printed, _ = self.run_main(["whole.py", "2"])
             written = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(code, 0)
-        self.assertEqual(sorted(written), ["extension", "extension-total", "shards", "total", "ts", "ts-total", "wasm", "wasm-total"])
+        self.assertEqual(sorted(written), ["extension", "extension-total", "go", "go-total", "jvm", "jvm-total",
+                                           "native", "native-total", "python", "python-total", "shards", "total",
+                                           "ts", "ts-total", "wasm", "wasm-total"])
         self.assertEqual(json.loads(written["wasm"]), [2])
         self.assertEqual(json.loads(written["extension"])[:2], [2, 9])
         self.assertEqual(json.loads(written["shards"])[:2], [2, 9])

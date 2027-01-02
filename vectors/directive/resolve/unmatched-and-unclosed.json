@@ -57,21 +57,35 @@
         "comment": 2,
         "form": "disable",
         "covers": {
-          "unclosed": 3
+          "unclosed": 3,
+          "rules": [
+            [
+              "a",
+              4
+            ]
+          ]
         }
       },
       {
         "comment": 3,
         "form": "enable",
         "covers": {
-          "nothing": "unmatched"
+          "narrows": [
+            2
+          ]
         }
       },
       {
         "comment": 4,
         "form": "disable",
         "covers": {
-          "unclosed": 5
+          "unclosed": 5,
+          "rules": [
+            [
+              "a",
+              null
+            ]
+          ]
         }
       }
     ]

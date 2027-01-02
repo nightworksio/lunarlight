@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-non-joiner-past-transparent-ones",
+  "input": {
+    "label": "\u0628\u064e\u200c\u064e\u0628"
+  },
+  "expect": {
+    "ok": true
+  }
+}

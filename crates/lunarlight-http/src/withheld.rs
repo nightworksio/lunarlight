@@ -5,8 +5,8 @@
 //! text, and that is shown nowhere either: by its header's name it is known
 //! for a credential. What says how it is sent, such as `Bearer `, stays.
 
-use lunarlight_secret::withheld::{is_a_key_name, names_a_key, path_without_credentials};
 use lunarlight_secret::{REDACTED, REDACTED_PREFIX, SecretText};
+use lunarlight_withheld::{is_a_key_name, names_a_key, path_without_credentials};
 
 use crate::field::tchar;
 use crate::percent::decode_text;
@@ -419,18 +419,26 @@ fn shown_after(name: &str, value: &SecretText, offered: &mut Offered) -> String 
 /// `value` of an `Authorization` with its credential withheld, and all of it
 /// where it opens with none of [`SCHEMES`]. A marker that stands there stays.
 fn authorization(value: &str) -> String {
-    let schemed = value.split_once(' ').is_some_and(|(scheme, _)| {
-        SCHEMES
-            .iter()
-            .any(|known| known.eq_ignore_ascii_case(scheme))
-    });
-    if schemed {
+    let scheme = value.split_once(' ').map(|(scheme, _)| scheme);
+    if scheme.is_some_and(is_a_scheme) {
         masked("authorization", value)
     } else if value.is_empty() || is_marker(value) {
         value.to_owned()
     } else {
         REDACTED.to_owned()
     }
+}
+
+/// Whether `word` is one of [`SCHEMES`].
+fn is_a_scheme(word: &str) -> bool {
+    SCHEMES.iter().any(|known| known.eq_ignore_ascii_case(word))
+}
+
+/// Whether `value`, of a header that is no `Authorization`, is written as one
+/// is: one of [`SCHEMES`], and white space and more after it.
+pub(crate) fn opens_with_a_scheme(value: &str) -> bool {
+    let mut words = value.split(BLANK).filter(|word| !word.is_empty());
+    words.next().is_some_and(is_a_scheme) && words.next().is_some()
 }
 
 /// Whether `value` is, whole, a URL, or a path with a query.
@@ -462,7 +470,7 @@ fn urls_within(value: &str) -> String {
 
 /// Whether `text`, a word with no `/` in it, would be withheld as the segment
 /// of a path.
-fn reads_as_key(text: &str) -> bool {
+pub(crate) fn reads_as_key(text: &str) -> bool {
     let path = format!("/{text}");
     path_without_credentials(&path) != path
 }

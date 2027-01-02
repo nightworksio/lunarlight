@@ -4,6 +4,8 @@
 //! where the two differ.
 
 use lunarlight_said::{Message, Sentence, Whole};
+#[cfg(feature = "clock")]
+use lunarlight_said::Lasting;
 
 /// The name is of an extension member of a problem document, and `_` is the character itself.
 pub(crate) const fn member_name() -> Message<'static> {
@@ -100,6 +102,30 @@ pub(crate) fn index_unexplained(code: &str) -> Message<'_> {
         .public("code", code)
 }
 
+/// The type is the URI that names the code, which a program that reads the problem keeps and matches.
+#[cfg(feature = "index")]
+pub(crate) fn index_moved(code: &str) -> Message<'_> {
+    let english = format!("{code} has another type than was published; keep the index where it was published, or give the problem a code of its own");
+    Message::new("problem.index.moved", english)
+        .public("code", code)
+}
+
+/// The status is the HTTP status the code is answered with, which a program that reads the problem acts on.
+#[cfg(feature = "index")]
+pub(crate) fn index_recast(code: &str) -> Message<'_> {
+    let english = format!("{code} is answered with another HTTP status than was published; give the problem a code of its own");
+    Message::new("problem.index.recast", english)
+        .public("code", code)
+}
+
+/// The type is the URI that names the code. It ends in # and the code in lower case, the heading of the code on the page of the index.
+#[cfg(feature = "index")]
+pub(crate) fn index_misplaced(code: &str) -> Message<'_> {
+    let english = format!("the type of {code:?} does not end in # and the code in lower case, where its heading is on the page");
+    Message::new("problem.index.misplaced", english)
+        .public("code", code)
+}
+
 /// The file is one a person keeps, such as JSON, XML or Markdown.
 pub(crate) const fn file_unread() -> Sentence<'static> {
     Sentence::plain("problem.file.unread", "Nothing in the file was read.")
@@ -169,18 +195,14 @@ pub(crate) const fn lines_bytes_todo_other() -> Sentence<'static> {
     Sentence::plain("problem.lines.bytes.todo.other", "Save the file as UTF-8, and send it again.")
 }
 
-/// The name is that of a secret, such as `SMTP_LOGIN`.
-pub(crate) fn secret_missing_what(name: &str) -> Sentence<'_> {
-    let english = format!("No secret is named {name}.");
-    Sentence::new("problem.secret.missing.what", english)
-        .public("name", name)
+/// The program needs a secret, such as a password or a key, that was given nowhere.
+pub(crate) const fn secret_missing_what() -> Sentence<'static> {
+    Sentence::plain("problem.secret.missing.what", "A secret this needs is not set.")
 }
 
-/// The platform is where the program runs.
-pub(crate) fn secret_missing_todo(name: &str) -> Sentence<'_> {
-    let english = format!("Set {name} where this platform keeps its secrets.");
-    Sentence::new("problem.secret.missing.todo", english)
-        .public("name", name)
+/// The detail is the technical detail beside this text; the platform is where the program runs.
+pub(crate) const fn secret_missing_todo() -> Sentence<'static> {
+    Sentence::plain("problem.secret.missing.todo", "Set the secret the detail names where this platform keeps its secrets.")
 }
 
 /// What was asked for needs the secret.
@@ -189,10 +211,8 @@ pub(crate) const fn secret_needed() -> Sentence<'static> {
 }
 
 /// The secret was found in more than one of the places it may be kept.
-pub(crate) fn secret_clashing_what(name: &str) -> Sentence<'_> {
-    let english = format!("The secret {name} is given more than one way.");
-    Sentence::new("problem.secret.clashing.what", english)
-        .public("name", name)
+pub(crate) const fn secret_clashing_what() -> Sentence<'static> {
+    Sentence::plain("problem.secret.clashing.what", "A secret this needs is given more than one way.")
 }
 
 /// The secret has several values, which may differ.
@@ -200,18 +220,14 @@ pub(crate) const fn secret_clashing_means() -> Sentence<'static> {
     Sentence::plain("problem.secret.clashing.means", "Which value is meant is unclear, so none of them is used.")
 }
 
-/// The four are the places a secret may be kept: two environment variables, a file and a store.
-pub(crate) fn secret_clashing_todo(name: &str) -> Sentence<'_> {
-    let english = format!("Keep one of {name}, {name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others.");
-    Sentence::new("problem.secret.clashing.todo", english)
-        .public("name", name)
+/// The detail is the technical detail beside this text, and names the places: two environment variables, a file and a store.
+pub(crate) const fn secret_clashing_todo() -> Sentence<'static> {
+    Sentence::plain("problem.secret.clashing.todo", "Keep the secret in one of the places the detail names, and remove it from the others.")
 }
 
 /// A secret may be kept in a file.
-pub(crate) fn secret_unreadable_what(name: &str) -> Sentence<'_> {
-    let english = format!("The file that holds the secret {name} could not be read.");
-    Sentence::new("problem.secret.unreadable.what", english)
-        .public("name", name)
+pub(crate) const fn secret_unreadable_what() -> Sentence<'static> {
+    Sentence::plain("problem.secret.unreadable.what", "The file that holds a secret this needs could not be read.")
 }
 
 /// The file holds the secret, and the detail is the technical detail beside this text; the process is the program that reads the file.
@@ -220,10 +236,8 @@ pub(crate) const fn secret_unreadable_todo() -> Sentence<'static> {
 }
 
 /// The secret store of the platform gave an error.
-pub(crate) fn secret_unavailable_what(name: &str) -> Sentence<'_> {
-    let english = format!("The secret {name} could not be read where this platform keeps its secrets.");
-    Sentence::new("problem.secret.unavailable.what", english)
-        .public("name", name)
+pub(crate) const fn secret_unavailable_what() -> Sentence<'static> {
+    Sentence::plain("problem.secret.unavailable.what", "A secret this needs could not be read where this platform keeps its secrets.")
 }
 
 /// No second store was tried.
@@ -231,11 +245,9 @@ pub(crate) const fn secret_unavailable_means() -> Sentence<'static> {
     Sentence::plain("problem.secret.unavailable.means", "What needs it cannot be done without it, and no other place was looked in for it.")
 }
 
-/// The process is the program that reads the secret.
-pub(crate) fn secret_unavailable_todo(name: &str) -> Sentence<'_> {
-    let english = format!("Check that the secret store answers, and that this process may read {name} from it.");
-    Sentence::new("problem.secret.unavailable.todo", english)
-        .public("name", name)
+/// The detail is the technical detail beside this text; the process is the program that reads the secret.
+pub(crate) const fn secret_unavailable_todo() -> Sentence<'static> {
+    Sentence::plain("problem.secret.unavailable.todo", "Check that the secret store answers, and that this process may read the secret the detail names from it.")
 }
 
 /// A secret can be bound to hosts, the only ones it may be sent to. One of the hosts is written wrong.
@@ -254,27 +266,13 @@ pub(crate) const fn secret_unbound_todo() -> Sentence<'static> {
 }
 
 /// A request with the secret was to go out unencrypted, and was held back.
-pub(crate) fn secret_misdirected_plain(name: &str) -> Sentence<'_> {
-    let english = format!("The secret {name} would have been sent over plain HTTP.");
-    Sentence::new("problem.secret.misdirected.plain", english)
-        .public("name", name)
-}
-
-/// As the one with a name, for a secret that has none.
-pub(crate) const fn secret_misdirected_plain_unnamed() -> Sentence<'static> {
-    Sentence::plain("problem.secret.misdirected.plain_unnamed", "A secret would have been sent over plain HTTP.")
+pub(crate) const fn secret_misdirected_plain() -> Sentence<'static> {
+    Sentence::plain("problem.secret.misdirected.plain", "A secret would have been sent over plain HTTP.")
 }
 
 /// A secret can be bound to hosts, the only ones it may be sent to.
-pub(crate) fn secret_misdirected_elsewhere(name: &str) -> Sentence<'_> {
-    let english = format!("The secret {name} would have been sent to a host it is not bound to.");
-    Sentence::new("problem.secret.misdirected.elsewhere", english)
-        .public("name", name)
-}
-
-/// As the one with a name, for a secret that has none.
-pub(crate) const fn secret_misdirected_elsewhere_unnamed() -> Sentence<'static> {
-    Sentence::plain("problem.secret.misdirected.elsewhere_unnamed", "A secret would have been sent to a host it is not bound to.")
+pub(crate) const fn secret_misdirected_elsewhere() -> Sentence<'static> {
+    Sentence::plain("problem.secret.misdirected.elsewhere", "A secret would have been sent to a host it is not bound to.")
 }
 
 /// The request was held back before it left.
@@ -309,6 +307,18 @@ pub(crate) const fn bytes_todo_trailing() -> Sentence<'static> {
 #[cfg(feature = "bytes")]
 pub(crate) const fn bytes_todo_other() -> Sentence<'static> {
     Sentence::plain("problem.bytes.todo.other", "Send the structure whole, as its writer wrote it; bytes cut short on their way are sent again.")
+}
+
+/// The bytes end before the structure does; a read names how many it takes.
+#[cfg(feature = "bytes")]
+pub(crate) const fn bytes_detail_short() -> Sentence<'static> {
+    Sentence::plain("problem.bytes.detail.short", "fewer bytes are left than a read names")
+}
+
+/// There are bytes after the end of the structure.
+#[cfg(feature = "bytes")]
+pub(crate) const fn bytes_detail_trailing() -> Sentence<'static> {
+    Sentence::plain("problem.bytes.detail.trailing", "bytes are left after the end of the structure")
 }
 
 /// CBOR is the name of a format and stays as it is.
@@ -357,6 +367,29 @@ pub(crate) const fn clock_means() -> Sentence<'static> {
 #[cfg(feature = "clock")]
 pub(crate) const fn clock_todo() -> Sentence<'static> {
     Sentence::plain("problem.clock.todo", "Give the timeout more than no time, and no more than the detail says where it names a ceiling.")
+}
+
+/// A timeout of no time was given.
+#[cfg(feature = "clock")]
+pub(crate) const fn clock_detail_untimed() -> Sentence<'static> {
+    Sentence::plain("problem.clock.detail.untimed", "a timeout is more than no time")
+}
+
+/// A timeout of more than the longest that is taken was given; ms stands for milliseconds.
+#[cfg(feature = "clock")]
+pub(crate) fn clock_detail_millis(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("a timeout is more than no time and at most {most} ms");
+    Sentence::new("problem.clock.detail.millis", english)
+        .public("most", most)
+}
+
+/// A timeout of more than the longest that is taken was given. The longest is a length of time, such as 0.0015 seconds.
+#[cfg(feature = "clock")]
+pub(crate) fn clock_detail_lasting(most: Lasting) -> Sentence<'static> {
+    let english = format!("a timeout is more than no time and at most {most}");
+    Sentence::new("problem.clock.detail.lasting", english)
+        .public("most", most)
 }
 
 /// A pattern or a path was refused.
@@ -507,6 +540,15 @@ pub(crate) const fn lock_means() -> Sentence<'static> {
 #[cfg(feature = "lock")]
 pub(crate) const fn lock_todo() -> Sentence<'static> {
     Sentence::plain("problem.lock.todo", "Try again once other work is done, or give the lock room for more keys than the detail says it keeps.")
+}
+
+/// More work asked for a lock at one moment than there is room for; the number is the most keys there is room for.
+#[cfg(feature = "lock")]
+pub(crate) fn lock_detail(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("no more keys are held or waited for at once than {most}");
+    Sentence::new("problem.lock.detail", english)
+        .public("most", most)
 }
 
 /// The host is the machine or the platform the program runs on.

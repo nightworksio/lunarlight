@@ -2,7 +2,7 @@
 // same bytes, and the buckets and rollouts read from one, as the Rust crate's `Parts`, `bucket` and
 // `rollout` take them.
 
-import { type Bytes, Sha256, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, Sha256, sha256, utf8 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 
 /**

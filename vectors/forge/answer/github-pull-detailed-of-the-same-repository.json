@@ -40,6 +40,7 @@
       "target_project": null,
       "fork": false,
       "reviewers": [],
+      "requested_teams": null,
       "milestone": null,
       "association": "MEMBER",
       "mergeable": true,

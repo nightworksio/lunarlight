@@ -25,7 +25,7 @@ fn record(text: &str) -> Secret<String> {
 
 const HOUR: Duration = Duration::from_hours(1);
 
-fn sealed(seal: &Seal<'_>, text: &str) -> Result<SetCookie, SignInRefusal> {
+fn sealed(seal: &Seal<'_>, text: &str) -> Result<SetCookie, SignInError> {
     run(seal.cookie(&sealer(1), &Jar::fixed("__Host-test"), &record(text), HOUR))
 }
 
@@ -92,9 +92,22 @@ fn a_key_that_was_replaced_opens_what_it_sealed_while_it_is_named() {
 }
 
 #[test]
+fn a_cookie_sealed_in_the_earlier_form_is_none() {
+    // `x` sealed under the key of ones for `a`, bound to `b`, by Node's
+    // OpenSSL.
+    let earlier = "AAECAwQFBgcICQoLKB8w1R0DESb81d3sLJRH25Y";
+    let bytes = decode_base64url(earlier).unwrap();
+    let sealing = Sealing::new("a", b"b");
+    let held = run(sealer(1).open_earlier(&shared(1), sealing, &bytes)).unwrap();
+    assert_eq!(held.expose().as_slice(), b"x");
+    let keys = CookieKeys::new(shared(1)).unwrap();
+    assert_eq!(opened(&seal(&keys, "a", "b"), &record(earlier)), None);
+}
+
+#[test]
 fn a_key_too_short_to_seal_under_is_refused_wherever_it_is_named() {
     let short = || SharedKey::new(Secret::new(vec![7; 31])).unwrap();
-    let refused = SignInRefusal::Setting { what: KEY };
+    let refused = SignInError::Setting { what: KEY };
     assert_eq!(CookieKeys::new(short()).unwrap_err(), refused);
     let keys = CookieKeys::new(shared(1)).unwrap();
     assert_eq!(keys.sealed_before(short()).unwrap_err(), refused);
@@ -121,7 +134,7 @@ fn a_cookie_is_as_long_as_a_browser_keeps_and_no_longer() {
         assert_eq!(opened(&seal, cookie.value()).unwrap().len(), most);
         let what = "test's cookie";
         let over = named(name, most + 1).unwrap_err();
-        assert_eq!(over, SignInRefusal::Overfull { what });
+        assert_eq!(over, SignInError::Overfull { what });
     }
     assert_eq!(longest, MOST_BYTES);
 }
@@ -130,14 +143,14 @@ fn a_cookie_is_as_long_as_a_browser_keeps_and_no_longer() {
 fn a_value_longer_than_any_cookie_is_not_opened() {
     let keys = CookieKeys::new(shared(1)).unwrap();
     let seal = seal(&keys, "a", "b");
-    // Sealed, 28 bytes more, and in base64 a third longer.
+    // Sealed, 44 bytes more, and in base64 a third longer.
     let value = |plain: usize| {
         let sealing = Sealing::new("a", b"b");
         let plain = "x".repeat(plain);
         let sealed = run(sealer(1).seal(&shared(1), sealing, plain.as_bytes())).unwrap();
         record(&encode_base64url(&sealed))
     };
-    let (most, over) = (value(3_044), value(3_045));
+    let (most, over) = (value(3_028), value(3_029));
     assert_eq!(most.expose().len(), MOST_BYTES);
     assert!(opened(&seal, &most).is_some());
     assert_eq!(opened(&seal, &over), None);
@@ -149,7 +162,7 @@ fn nothing_is_sealed_where_the_host_has_no_random_bytes() {
     let (seal, jar) = (seal(&keys, "a", "b"), Jar::fixed("__Host-test"));
     let sealer = RustCrypto::new(Undrawn);
     let refused = run(seal.cookie(&sealer, &jar, &record("x"), HOUR));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(refused.unwrap_err(), SignInError::Unrandom);
 }
 
 #[test]

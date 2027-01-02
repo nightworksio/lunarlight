@@ -11,6 +11,7 @@ namespace Lunarlight\Crawl {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use TypeError;
     use ValueError;
@@ -122,7 +123,7 @@ namespace Lunarlight\Crawl {
      * passed. It holds nothing of the sitemap. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class SitemapError extends RuntimeException implements Explain
+    final class SitemapError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -134,7 +135,7 @@ namespace Lunarlight\Crawl {
         public readonly int $sitemapLine;
 
         /** The limit passed, for a sitemap too large, too deep or with too many entries. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -174,7 +175,7 @@ namespace Lunarlight\Crawl {
      * limit passed. It holds nothing of the entry. Only the extension makes one. Where the extension
      * carries `problem`, it explains itself as the problem its reader sees.
      */
-    final class WriteError extends RuntimeException implements Explain
+    final class WriteError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly WriteReason $reason;
@@ -183,7 +184,7 @@ namespace Lunarlight\Crawl {
         public readonly ?int $entry;
 
         /** The most entries or bytes of a sitemap, for the other reasons. */
-        public readonly ?int $limit;
+        public readonly ?int $most;
 
         private function __construct()
         {
@@ -227,28 +228,28 @@ namespace Lunarlight\Crawl {
     final class Limits
     {
         /** The most bytes of a robots.txt that are read, unless the limits say otherwise. */
-        public const int MOST_BYTES = 512_000;
+        public const int BYTES = 512_000;
 
         /** The most rules of a robots.txt that are read, every group's together. */
-        public const int MOST_RULES = 10_000;
+        public const int RULES = 10_000;
 
         /** The most bytes of a rule's pattern, percent-encoded as it is matched. */
-        public const int MOST_RULE_BYTES = 2048;
+        public const int RULE_BYTES = 2048;
 
         /** The most wildcards of a rule. */
-        public const int MOST_WILDCARDS = 16;
+        public const int WILDCARDS = 16;
 
         /** The most bytes of a path asked about, percent-encoded as it is matched. */
-        public const int MOST_PATH_BYTES = 4096;
+        public const int PATH_BYTES = 4096;
 
         /** The most steps one question takes, every rule's together. */
-        public const int MOST_STEPS = 1_000_000;
+        public const int STEPS = 1_000_000;
 
         /** The most bytes of a sitemap, as the sitemap protocol has it. */
-        public const int MOST_SITEMAP_BYTES = 52_428_800;
+        public const int SITEMAP_BYTES = 52_428_800;
 
         /** The most entries of a sitemap, as the sitemap protocol has it. */
-        public const int MOST_ENTRIES = 50_000;
+        public const int ENTRIES = 50_000;
 
         /** The reader's own limits. */
         public function __construct()
@@ -537,6 +538,12 @@ namespace Lunarlight\Crawl {
      */
     final class Sitemap
     {
+        /** The most entries of a sitemap that is written, as the protocol has it. */
+        public const int MOST_ENTRIES = 50_000;
+
+        /** The most bytes of a sitemap that is written, as the protocol has it: 50 MiB. */
+        public const int MOST_SITEMAP_BYTES = 52_428_800;
+
         public readonly bool $isIndex;
 
         /** @var list<Entry> */
@@ -577,6 +584,17 @@ namespace Lunarlight\Crawl {
          * @throws TypeError where an entry is not an {@see Entry}
          */
         public static function index(array $entries): self
+        {
+        }
+
+        /**
+         * Whether `entry`'s address is within the site of this sitemap, read from `url`, as the
+         * sitemap protocol holds it: the same scheme, host and port, and for a page, a path under the
+         * directory the sitemap is in; an index lists sitemaps anywhere on its site. An address or a
+         * `url` that is no URL is within nothing. Reading keeps every entry, since a site's
+         * robots.txt may name another's sitemap, so whoever fetches what it lists asks this first.
+         */
+        public function within(string $url, Entry $entry): bool
         {
         }
 

@@ -1,22 +1,24 @@
 use http::Request;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::TestHost;
 
+mod suite;
+
 /// Its rate limit's store and its receipts', in memory.
 fn stores() -> (
-    Limiter<FakeKv, FakeClock>,
-    Once<FakeKv, FakeClock, FakeRandom>,
+    Limiter<FakeKv, StoppedClock>,
+    Once<FakeKv, StoppedClock, FakeRandom>,
 ) {
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let once = Once::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         vec!["receipts".to_owned()],
     );
@@ -56,6 +58,21 @@ fn got(host: &TestHost<()>, path: &str) -> (u16, String) {
 }
 
 #[test]
+fn a_piece_of_work_that_panics_is_told_so_and_its_one_place_takes_another() {
+    let app = later(kept()).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let post = |path: &str| {
+        let request = Request::post(path).header("host", "localhost");
+        let answer = answered(host.answer(request.body(Vec::new()).unwrap())).unwrap();
+        answer.status().as_u16()
+    };
+    assert_eq!(got(&host, "/later/told"), (200, "nothing".to_owned()));
+    assert_eq!(post("/later/panicked"), 200);
+    assert_eq!(got(&host, "/later/told"), (200, "panicked".to_owned()));
+    assert_eq!(post("/later"), 200);
+}
+
+#[test]
 fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
     let host = hosted().peer(None);
     assert_eq!(got(&host, "/peer"), (200, "unknown".to_owned()));
@@ -66,7 +83,7 @@ fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
 
 #[test]
 fn what_the_suite_asks_to_panic_answers_where_nothing_is_wrong() {
-    assert_eq!(panicking(true), "calm");
+    assert_eq!(panicking::panicking(true), "calm");
 }
 
 #[test]
@@ -115,4 +132,26 @@ fn an_answer_that_says_its_length_is_as_long_as_it_says() {
         assert_eq!(answer.headers()["content-length"], length.to_string());
         assert_eq!(u64::try_from(answer.body().len()), Ok(length), "{path}");
     }
+}
+
+#[cfg(all(feature = "sse", feature = "socket"))]
+#[test]
+fn a_host_that_holds_a_connection_is_told_ticks_and_talked_with() {
+    use lunarlight_secret::SecretText;
+    use lunarlight_socket::{Received, WebSocket as _};
+
+    let app = holding(kept()).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let ticks = host.get("/ticks").answer().unwrap();
+    let wrote = "data: one\n\ndata: two\n\ndata: three\n\n";
+    ticks.status(200).unwrap().text(wrote).unwrap();
+    let answer = host.get("/talk").upgrading().answer().unwrap();
+    answer.status(101).unwrap();
+    let mut socket = answer.socket().unwrap();
+    answered(socket.send(SecretText::plain("hi")))
+        .unwrap()
+        .unwrap();
+    let said = answered(socket.receive()).unwrap().unwrap();
+    assert_eq!(said, Received::Text("hi".to_owned()));
+    answered(socket.finished()).unwrap();
 }

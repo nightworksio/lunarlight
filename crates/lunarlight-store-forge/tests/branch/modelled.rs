@@ -3,14 +3,16 @@
 use std::error::Error as _;
 
 use lunarlight_forge::{
-    Api, Change, Forge, Limits, MOST_CHANGED, Repository, Revision, Token, public_api, run,
+    Api, Change, Forge, Limits, MOST_CHANGED, Repository, Revision, Token, public_api,
 };
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{UnansweredKind, run};
 use lunarlight_secret::Secret;
-use lunarlight_store::{FailedKind, Kv as _, Pair, StoreError, Versionstamp};
+use lunarlight_store::{FailedKind, Kv as _, MOST_KEY_BYTES, Pair, StoreError, Versionstamp};
 use lunarlight_store_forge::{BranchKv, Moving, NoBranch};
 use lunarlight_testkit::FakeRandom;
-use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
+use lunarlight_testkit::conformance::{
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key,
+};
 
 use crate::model::{BRANCH, Failing, Model};
 
@@ -73,6 +75,54 @@ async fn a_branch_on_each_forge_passes_the_suites() {
         limit_conformance().run(&kv).await.unwrap();
         assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
         assert!(model.asked().len() > 100, "{forge:?}");
+    }
+}
+
+/// The file of a longer key is laid as a store with no bound laid it.
+#[tokio::test]
+async fn a_file_under_a_longer_key_is_read_and_deleted() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        // Three parts, each in a directory of its own.
+        let part = "k".repeat(200);
+        let longer = vec![part.clone(), part.clone(), part.clone()];
+        let stamp = "0".repeat(32);
+        let directory = format!("state/kv/_{part}/_{part}/_{part}");
+        let content = format!("{stamp}\nleft").into_bytes();
+        let mut files = vec![(format!("{directory}/value"), Some(content))];
+        // The mark the store leaves beside a value on GitLab.
+        if forge == Forge::GitLab {
+            let mark = format!("{directory}/stamp-{stamp}");
+            files.push((mark, Some(stamp.clone().into_bytes())));
+        }
+        model.put_together(files);
+        reads_a_longer_key(&kv, &longer, b"left").await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_key_no_file_s_path_holds_is_absent_and_no_forge_is_asked_of_it() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let longer = vec![".".repeat(4096)];
+        let refused = kv.set_if(&longer, Vec::new(), None).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
+        assert_eq!(kv.get(&longer).await, Ok(None), "{forge:?}");
+        let gone = kv.delete_if(&longer, Versionstamp("0".repeat(32))).await;
+        assert_eq!(gone, Ok(false), "{forge:?}");
+        assert_eq!(kv.list(&longer).await, Ok(Vec::new()), "{forge:?}");
+        assert_eq!(kv.parts(&longer).await, Ok(Vec::new()), "{forge:?}");
+        for partless in [
+            kv.get(&[]).await.err(),
+            kv.delete_if(&[], Versionstamp(String::new())).await.err(),
+        ] {
+            assert_eq!(partless, Some(StoreError::partless()));
+        }
+        assert_eq!(model.asked(), Vec::<String>::new(), "{forge:?}");
     }
 }
 
@@ -336,47 +386,37 @@ async fn a_file_another_wrote_at_a_key_s_path_is_refused() {
 }
 
 #[tokio::test]
-async fn a_value_is_written_only_where_it_could_be_read_back() {
+async fn a_value_is_held_to_what_is_read_back_at_the_longest_path_a_key_has() {
     for forge in FORGES {
-        // 43 bytes of file are 60 of base64, a line end of GitHub's for each
-        // thirty, 32 times the 17 bytes of its path, and 4096 beside it.
-        let most = 60 + 2 + 32 * 17 + 4096;
-        let value = b"ten bytes.".to_vec();
         let whole = repository(forge, 100);
         let model = Model::new(&whole);
-        let short = store(&model, within(&whole, most - 1));
+        let kv = store(&model, within(&whole, 200_000));
+        // The longest path, state/kv/ and one part of 511 bytes each escaped
+        // in three, in seven names, is 1,561 bytes, 32 times; 4,096 beside
+        // them leave 145,952 bytes, of which 141,242 of base64 with their
+        // line ends, 105,930 bytes of file, 33 of them its stamp.
+        assert_eq!(kv.most_value(), 105_897, "{forge:?}");
+        let largest = vec![0xff; kv.most_value()];
+        let longest = vec![".".repeat(MOST_KEY_BYTES - 1)];
+        let made = kv.set_if(&longest, largest.clone(), None).await.unwrap();
+        assert!(made.is_some(), "{forge:?}");
+        assert_eq!(kv.get(&longest).await.unwrap().unwrap().value, largest);
+        let larger = vec![0xff; kv.most_value() + 1];
         let pair = |value: &[u8]| Pair {
             key: at("a"),
             value: value.to_vec(),
         };
+        let asked = model.asked().len();
+        let expected = lunarlight_store::value_held(&larger, kv.most_value()).err();
         for refused in [
-            short.set_if(&at("a"), value.clone(), None).await.err(),
-            short.import(vec![pair(&value)]).await.err(),
-            short.moving(vec![Moving::new(pair(&value))]).await.err(),
-            short.creating(Change::new("m"), &at("a"), &value).err(),
+            kv.set_if(&at("a"), larger.clone(), None).await.err(),
+            kv.import(vec![pair(&larger)]).await.err(),
+            kv.moving(vec![Moving::new(pair(&larger))]).await.err(),
+            kv.creating(Change::new("m"), &at("a"), &larger).err(),
         ] {
-            let refused = refused.unwrap();
-            assert_eq!(refused.failed(), FailedKind::Refused, "{forge:?}");
-            assert!(refused.reason().contains("read back"), "{forge:?}");
+            assert_eq!(refused, expected, "{forge:?}");
         }
-        assert_eq!(model.asked(), Vec::<String>::new(), "{forge:?}");
-        let kv = store(&model, within(&whole, most));
-        let made = kv.set_if(&at("a"), value.clone(), None).await.unwrap();
-        assert!(made.is_some(), "{forge:?}");
-        assert_eq!(kv.get(&at("a")).await.unwrap().unwrap().value, value);
-        // The longest there is room for is read back whole.
-        let kv = store(&model, within(&whole, 40_000));
-        let mut longest = 0;
-        for many in (20_000..40_000).step_by(100) {
-            let value = vec![0xff; many];
-            let key = at(&many.to_string());
-            if kv.set_if(&key, value.clone(), None).await.is_err() {
-                break;
-            }
-            assert_eq!(kv.get(&key).await.unwrap().unwrap().value, value);
-            longest = many;
-        }
-        assert!((25_000..30_000).contains(&longest), "{forge:?} {longest}");
+        assert_eq!(model.asked().len(), asked, "{forge:?}");
     }
 }
 
@@ -556,26 +596,6 @@ fn a_store_is_named_as_the_forge_takes_names() {
         r#"BranchKv { forge: GitHub, repository: "acme/app", branch: "state", root: "a/b", .. }"#
     );
     assert!(!shown.contains("the token"));
-}
-
-#[tokio::test]
-async fn a_key_no_path_holds_is_refused_before_anything_is_asked() {
-    let repository = repository(Forge::GitHub, 100);
-    let model = Model::new(&repository);
-    let kv = store(&model, repository);
-    let long = vec!["x".repeat(4096)];
-    for refused in [
-        kv.get(&[]).await.unwrap_err(),
-        kv.get(&long).await.unwrap_err(),
-        kv.set_if(&long, Vec::new(), None).await.unwrap_err(),
-        kv.delete_if(&long, Versionstamp("s".to_owned()))
-            .await
-            .unwrap_err(),
-        kv.list(&long).await.unwrap_err(),
-    ] {
-        assert_eq!(refused.failed(), FailedKind::Refused);
-    }
-    assert_eq!(model.asked(), Vec::<String>::new());
 }
 
 #[tokio::test]

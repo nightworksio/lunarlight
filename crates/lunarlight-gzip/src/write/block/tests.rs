@@ -78,7 +78,7 @@ fn a_code_costs_each_symbol_as_often_as_it_occurs() {
 /// is.
 fn made(bytes: &[u8]) -> (u8, usize) {
     let mut put = Put::after(&[]);
-    write(&mut put, bytes, 0, true);
+    write(&mut put, &mut Places::new(), bytes, 0, true);
     put.align();
     let made = put.ready();
     assert_eq!(made[0] & 1, 1);

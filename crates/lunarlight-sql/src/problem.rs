@@ -137,6 +137,10 @@ impl Explain for MigrationError {
                 messages::explained_unfinished_what(),
                 messages::explained_unfinished_todo(),
             ),
+            Self::Moved { .. } => (
+                messages::explained_moved_what(),
+                messages::explained_moved_todo(),
+            ),
             Self::Foreign { .. } => (
                 messages::explained_foreign_what(),
                 messages::explained_foreign_todo(),
@@ -166,6 +170,7 @@ mod tests {
 
     use super::*;
     use crate::Field as _;
+    use crate::migrator::Kept;
 
     const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
     const UNSEEDED: &str = "No row was made, and none was kept.";
@@ -250,9 +255,7 @@ mod tests {
         });
         assert_eq!(twice.means(), UNSEEDED);
         assert_eq!(unknown.what(), twice.what());
-        let unavailable = lunarlight_rand::RandomError::Unavailable {
-            detail: "no source".to_owned(),
-        };
+        let unavailable = lunarlight_rand::RandomError::unavailable("no source");
         let random = assert_explained(&SeedError::Random(unavailable));
         assert_eq!(random.means(), UNSEEDED);
         assert_ne!(random.what(), twice.what());
@@ -331,6 +334,11 @@ mod tests {
                 name: name.clone(),
                 ran: Box::default(),
             },
+            MigrationError::Moved {
+                version,
+                name: name.clone(),
+                ran: Box::default(),
+            },
             MigrationError::Control {
                 version,
                 name: name.clone(),
@@ -338,7 +346,7 @@ mod tests {
             MigrationError::Failed {
                 version,
                 name,
-                rolled_back: true,
+                kept: Kept::Nothing,
                 error: Box::new(StoreError::refused("no such table: nowhere")),
                 ran: Box::default(),
             },

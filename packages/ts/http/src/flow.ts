@@ -7,7 +7,7 @@
 // through the caller's function, and a caller that sends in its own way calls `start` and then
 // `answer` with each response until it is done.
 
-import { byteLength, lower, numbered } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower, numbered } from '@nightworksio/lunarlight-shared';
 import {
     type Carried,
     Secret,

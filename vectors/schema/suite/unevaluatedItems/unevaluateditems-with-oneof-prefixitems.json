@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-oneof-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with oneOf (prefixItems)",
+    "schema": "{\"prefixItems\": [{\"const\": \"foo\"}], \"oneOf\": [{\"prefixItems\": [true, {\"const\": \"bar\"}]}, {\"prefixItems\": [true, {\"const\": \"baz\"}]}], \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "with no unevaluated items",
+        "data": "[\"foo\", \"bar\"]"
+      },
+      {
+        "description": "with unevaluated items",
+        "data": "[\"foo\", \"bar\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

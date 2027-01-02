@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/patternproperties-with-non-ascii-digits",
+  "input": {
+    "description": "patternProperties with non-ASCII digits",
+    "schema": "{\"type\": \"object\", \"patternProperties\": {\"^\\\\p{digit}+$\": {}}, \"additionalProperties\": false}",
+    "tests": [
+      {
+        "description": "ascii digits",
+        "data": "{\"42\": \"life, the universe, and everything\"}"
+      },
+      {
+        "description": "ascii non-digits",
+        "data": "{\"-%#\": \"spending the year dead for tax reasons\"}"
+      },
+      {
+        "description": "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)",
+        "data": "{\"\\u09ea\\u09e8\": \"khajit has wares if you have coin\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "pattern",
+    "at": "/patternProperties/^\\p{digit}+$",
+    "keyword": "patternProperties"
+  }
+}

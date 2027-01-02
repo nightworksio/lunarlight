@@ -15,7 +15,8 @@ use std::future::{Future, ready};
 
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey, encode_base64};
+use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
+use lunarlight_encoding::encode_base64;
 use lunarlight_sigstore::{Artifact, Bundle, Check, Expected, Rule, TrustedRoot, Verified};
 use lunarlight_testkit::answered;
 use serde_json::{Value, json};

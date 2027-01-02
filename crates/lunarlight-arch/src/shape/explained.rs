@@ -1,23 +1,23 @@
-//! SPEC 2.1, principle 5: every public error of a core crate converts into
-//! a `Problem`, and nothing forces the crate of problems on a crate's user.
+//! SPEC 2.1, principle 5: every public error of a crate converts into a
+//! `Problem`, and nothing forces the crate of problems on a crate's user.
 //!
 //! A caller that maps each error it meets to a `Problem` meets an error
 //! with no conversion as a hole it fills by hand, in words of its own. So a
-//! core crate with a public error has a feature named `problem` that turns
-//! on the optional crate of problems, and each of its public errors
-//! implements `Explain`. A crate of a layer below the crate of problems
-//! cannot name it, so the crate of problems names the crate instead, either
-//! always or behind a feature of the crate's short name that turns on
-//! nothing else, and explains each of its public errors in a file of that
-//! name.
+//! crate with a public error, whether a core crate, a backend, an adapter or a
+//! host, has a feature named `problem` that turns on the optional crate of problems, and
+//! each of its public errors implements `Explain`.
+//!
+//! A crate of a layer below the crate of problems cannot name it, so the
+//! crate of problems names the crate instead, either always or behind a
+//! feature of the crate's short name that turns on nothing else, and explains
+//! each of its public errors in a file of that name.
 
 use std::path::Path;
 
-use crate::layout::{Facts, Role};
-use crate::source::{Finding, Rule, read, shipped};
+use crate::source::{Finding, Rule, read};
 use crate::workspace::{Kind, Package, ReadError, Workspace};
 
-use super::{Implemented, Item, crate_items, implemented, is_error};
+use super::{Implemented, Item, Surveyed, implemented, is_error};
 
 /// The crate of problems, by its name without the table's prefix: the crate
 /// that declares `Explain`, and the feature of a crate that converts its
@@ -27,7 +27,7 @@ const PROBLEM: &str = "problem";
 /// The trait that converts an error into a `Problem`.
 const EXPLAIN: &str = "Explain";
 
-/// The core crates whose errors need no conversion, each by its name
+/// The crates whose errors need no conversion, each by its name
 /// without the table's prefix, with the reason.
 pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
     (
@@ -38,13 +38,29 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
         PROBLEM,
         "it defines the model: `Explain` and `Problem` are its own, and an error of a problem's own making has nothing to convert into",
     ),
+    (
+        "bridge",
+        "what it answers a binding with is a failure of another crate's, which that crate explains",
+    ),
+    (
+        "php",
+        "its errors are classes of PHP's, whose users read what is explained from the class",
+    ),
+    (
+        "check",
+        "it is a command: whoever runs it reads its errors where it prints them, and no program maps one",
+    ),
+    (
+        "shots",
+        "it is a command: whoever runs it reads its errors where it prints them, and no program maps one",
+    ),
 ];
 
-/// Every place a core crate's public errors are not explained.
+/// Every place a crate's public errors are not explained.
 ///
 /// A crate of the table's prefix and [`PROBLEM`] is the crate of problems;
 /// a workspace without one has nothing to explain into, and nothing is
-/// found. A crate in [`UNEXPLAINED`] is passed over.
+/// found. A crate in [`UNEXPLAINED`] is passed over, and so is tooling.
 ///
 /// The `impl`s are matched to an error by the type's last name, so two
 /// public errors of one crate that share a name are explained by one
@@ -56,30 +72,28 @@ pub(super) const UNEXPLAINED: &[(&str, &str)] = &[
 /// # Errors
 ///
 /// When a crate's source or manifest cannot be read.
-pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
-    let problem = format!("{}{PROBLEM}", table.prefix);
-    let Some((explainer, rank)) = workspace
-        .packages
-        .iter()
-        .find(|package| package.name == problem)
-        .zip(table.row(&problem).map(|row| row.rank))
-    else {
+pub(super) fn findings(
+    workspace: &Workspace,
+    crates: &[Surveyed<'_>],
+    prefix: &str,
+) -> Result<Vec<Finding>, ReadError> {
+    let problem = format!("{prefix}{PROBLEM}");
+    let Some(explaining) = crates.iter().find(|read| read.package.name == problem) else {
         return Ok(Vec::new());
     };
-    let explaining = crate_items(workspace, &shipped(explainer)?);
+    let (explainer, rank) = (explaining.package, explaining.row.rank);
     let mut found = Vec::new();
-    for package in &workspace.packages {
-        let Some(row) = table.row(&package.name) else {
-            continue;
-        };
-        let short = package
-            .name
-            .strip_prefix(table.prefix)
-            .unwrap_or(&package.name);
-        if row.role != Role::Core || UNEXPLAINED.iter().any(|(name, _)| *name == short) {
+    for Surveyed {
+        package,
+        row,
+        items,
+        ..
+    } in crates
+    {
+        let short = package.name.strip_prefix(prefix).unwrap_or(&package.name);
+        if UNEXPLAINED.iter().any(|(name, _)| *name == short) {
             continue;
         }
-        let items = crate_items(workspace, &shipped(package)?);
         let impls: Vec<(&Item, Implemented)> = items
             .iter()
             .filter(|item| item.keyword == "impl")
@@ -102,7 +116,7 @@ pub(super) fn findings(table: &Facts, workspace: &Workspace) -> Result<Vec<Findi
                     .strip_prefix(workspace.label(&explainer.directory))
                     .is_ok_and(|inner| inner.with_extension("") == file || inner.starts_with(&file))
             };
-            let theirs: Vec<&Item> = explaining.iter().filter(own).collect();
+            let theirs: Vec<&Item> = explaining.items.iter().filter(own).collect();
             let place = format!("`{problem}`'s `src/{short}.rs`");
             found.extend(unexplained(&errors, &theirs, &place));
         } else {
@@ -140,7 +154,7 @@ fn unexplained(errors: &[&Item], items: &[&Item], place: &str) -> Vec<Finding> {
         .collect()
 }
 
-/// What is wrong with a core crate's `problem` feature: it is missing, it
+/// What is wrong with a crate's `problem` feature: it is missing, it
 /// does not turn on the crate of problems, or it turns on more than that
 /// and the same feature of the crate's dependencies.
 fn featured(

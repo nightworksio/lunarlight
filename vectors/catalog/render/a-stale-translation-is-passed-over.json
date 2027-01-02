@@ -1,0 +1,23 @@
+{
+  "component": "catalog",
+  "case": "render/a-stale-translation-is-passed-over",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed now'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"reviewed\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "closed now",
+      "language": "en"
+    }
+  }
+}

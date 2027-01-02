@@ -12,7 +12,8 @@ use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
 use crate::limits::Limits;
 use crate::marker::marked;
-use crate::scrub::{Refused, Scrub};
+use crate::scrub::{Scrub, ScrubError};
+use crate::write::writes;
 
 /// An [`Http`] that sends through another and records what was asked and
 /// answered.
@@ -82,25 +83,37 @@ impl<H: Http, C: Clock> Recorder<H, C> {
         self
     }
 
-    /// What was recorded, scrubbed.
+    /// What was recorded, scrubbed, and dated by when the first request was
+    /// made.
+    ///
+    /// A time the format does not write, one before the year 0, leaves it
+    /// undated: a clock that failed and tells the first instant there is
+    /// does not take the recording with it.
     ///
     /// # Errors
     ///
     /// When it still holds a credential, or cannot be written.
-    pub fn cassette(&self) -> Result<Cassette, Refused> {
-        let taken = self.taken();
-        let recorded = Cassette {
-            recorded_at: Some(taken.began.unwrap_or_else(|| self.clock.now())),
-            exchanges: taken.exchanges.iter().flatten().cloned().collect(),
+    pub fn cassette(&self) -> Result<Cassette, ScrubError> {
+        // What is scrubbed is taken out first, so that a request sent on
+        // another thread meanwhile is not held up for as long as a large
+        // recording takes to scrub.
+        let (began, exchanges, secrets) = {
+            let taken = self.taken();
+            let exchanges: Vec<Exchange> = taken.exchanges.iter().flatten().cloned().collect();
+            (taken.began, exchanges, taken.secrets.clone())
         };
-        let scrub = self.scrub.clone().knowing(taken.secrets.iter().cloned());
+        let recorded = Cassette {
+            recorded_at: Some(began.unwrap_or_else(|| self.clock.now())).filter(|&at| writes(at)),
+            exchanges,
+        };
+        let scrub = self.scrub.clone().knowing(secrets);
         let json = scrub
             .scrubbed(&recorded)?
             .to_json()
-            .map_err(Refused::Format)?;
+            .map_err(ScrubError::Format)?;
         // As its file holds it, so that the one read and this one are equal,
         // and within the default limits, so that every reader takes it.
-        Cassette::from_json(&json, Limits::new()).map_err(Refused::Format)
+        Cassette::from_json(&json, Limits::new()).map_err(ScrubError::Format)
     }
 
     fn taken(&self) -> MutexGuard<'_, Taken> {
@@ -143,7 +156,17 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
         let index = {
             let mut taken = self.taken();
             taken.began.get_or_insert(began);
-            taken.secrets.extend(secrets(&request));
+            for secret in secrets(&request) {
+                // Each is kept once, however many requests carry it: every
+                // one is spelled and searched for as the cassette is made.
+                let known = taken
+                    .secrets
+                    .iter()
+                    .any(|held| held.expose() == secret.expose());
+                if !known {
+                    taken.secrets.push(secret);
+                }
+            }
             taken.exchanges.push(None);
             taken.exchanges.len().saturating_sub(1)
         };
@@ -160,7 +183,12 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
         let exchange = Exchange {
             request: asked,
             answer: answer.as_ref().map(answered).map_err(HttpError::unanswered),
-            latency_ms: self.timing.then(|| u32::try_from(took).unwrap_or_default()),
+            unconnected: answer.as_ref().err().and_then(HttpError::unconnected),
+            // A clock that went back took no time, and one past what the
+            // field holds took the longest it holds.
+            latency_ms: self
+                .timing
+                .then(|| u32::try_from(took.max(0)).unwrap_or(u32::MAX)),
         };
         if let Some(place) = self.taken().exchanges.get_mut(index) {
             *place = Some(exchange);
@@ -210,3 +238,6 @@ fn recorded(name: &str, value: &str) -> Option<(String, String)> {
         .is_none()
         .then(|| (name.to_owned(), value.to_owned()))
 }
+
+#[cfg(test)]
+mod tests;

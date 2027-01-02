@@ -4,12 +4,22 @@
 //! A `target` and a `post` are read here as the head of `vectors.rs` says
 //! them, for every module that answers a kind or a call.
 //!
+//! An `apprise` target that names `webhook` in place of `base` and `place`
+//! is posted to at that address, and a `webhook` one that names `token`
+//! carries it as a bearer's.
+//!
 //! A Teams bot's `target` that has no `token` is one not signed in, whose
 //! requests carry no `Authorization`.
 //!
 //! A `target` may also have:
 //! - `unaddressed`: whether a Teams or a Slack webhook is made with no URL,
 //!   and then given its `webhook` where the case names one;
+//! - `unplaced`: whether a Slack, Discord, Matrix or Teams bot is made in no
+//!   place, and names none; a Slack or a Discord one that names no `token`
+//!   either is an app that holds none;
+//! - `allowing_http`: whether an ntfy, Gotify, Apprise or webhook target may
+//!   be reached over plain `http` on any host;
+//! - `plain_text`: whether a Gotify server's notices are plain text;
 //! - `sealed`: whether a webhook's requests show nothing of its URL;
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
@@ -21,8 +31,13 @@
 //!   its link;
 //! - `user` and `password`: what an ntfy or an Apprise target is logged in
 //!   with;
+//! - `gathering_sections`: whether its answers to Slack are gathered into as
+//!   few messages as hold their sections;
+//! - `client`: the client's token a Gotify server's notices are read back
+//!   with;
 //! - `tags`: what each ntfy notice is tagged with, or which services an
 //!   Apprise API notifies;
+//! - `urls`: the services an Apprise API at an address is told to notify;
 //! - `tone`: `info`, `success`, `warning` or `failure`, what each notice
 //!   through an Apprise API tells of;
 //! - `threaded`: whether a Teams bot posts each message after the first in
@@ -67,11 +82,13 @@ pub(crate) struct Aimed {
     priority: Option<u8>,
     user: Option<String>,
     password: Option<String>,
+    client: Option<String>,
+    urls: Option<Vec<String>>,
     tags: Option<Vec<String>>,
     tone: Option<String>,
     marking: Option<String>,
     team: Option<String>,
-    statuses: Option<Written>,
+    statuses: Option<Writing>,
     limits: Option<Bounds>,
     #[serde(default)]
     single: bool,
@@ -83,6 +100,10 @@ pub(crate) struct Aimed {
     #[serde(default)]
     replacing_fragments: bool,
     marking_links: Option<bool>,
+    gathering_sections: Option<bool>,
+    unplaced: Option<bool>,
+    allowing_http: Option<bool>,
+    plain_text: Option<bool>,
     threaded: Option<bool>,
 }
 
@@ -98,10 +119,12 @@ pub(crate) struct Named {
 /// How a Mastodon target writes each status.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Written {
+pub(crate) struct Writing {
     visibility: Option<String>,
     language: Option<String>,
+    language_unlisted: Option<String>,
     warning: Option<String>,
+    warning_written: Option<String>,
     url_length: Option<usize>,
 }
 
@@ -147,7 +170,7 @@ pub(crate) struct Said {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Pressed {
-    label: String,
+    label: Option<String>,
     url: Option<String>,
     id: Option<String>,
     style: Option<String>,
@@ -168,15 +191,17 @@ pub(crate) struct Confirming {
 
 /// The button `pressed` names.
 pub(crate) fn button(pressed: &Pressed) -> Result<Button, Error> {
+    let label = pressed.label.as_deref();
     let button = match (&pressed.url, &pressed.id) {
-        (Some(url), None) => Button::link(&pressed.label, url)?,
+        (Some(url), None) => Button::link(label.expect("a link has a label"), url)?,
+        (None, Some(id)) if label.is_none() => Button::unlabelled(id)?,
         (None, Some(id)) => {
             let name = pressed.style.as_deref().unwrap_or("secondary");
             let style = Style::ALL
                 .into_iter()
                 .find(|style| style.name() == name)
                 .unwrap_or_else(|| panic!("no style {name}"));
-            Button::action(&pressed.label, id, style)?
+            Button::action(label.unwrap_or_default(), id, style)?
         }
         _ => panic!("a button names a url or an id"),
     };
@@ -213,7 +238,7 @@ pub(crate) fn vendor(name: &str) -> Vendor {
     }
 }
 
-fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
+pub(crate) fn statuses(written: Option<Writing>) -> Result<Statuses, Error> {
     let Some(written) = written else {
         return Ok(Statuses::new());
     };
@@ -229,8 +254,14 @@ fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
     if let Some(language) = written.language {
         statuses = statuses.language(&language)?;
     }
+    if let Some(language) = written.language_unlisted {
+        statuses = statuses.language_unlisted(&language)?;
+    }
     if let Some(warning) = written.warning {
         statuses = statuses.warning(&warning);
+    }
+    if let Some(warning) = written.warning_written {
+        statuses = statuses.warning_written(&warning);
     }
     if let Some(length) = written.url_length {
         statuses = statuses.counting_urls_as(length);
@@ -271,6 +302,27 @@ fn limits(bounds: Option<Bounds>) -> Limits {
 /// The place at `vendor` that `aimed` names, whose credentials and whose way
 /// of writing a status are taken out of it.
 fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    if aimed.unplaced == Some(true) && aimed.token.is_none() {
+        return match vendor {
+            Vendor::Slack => Ok(Target::slack_unsigned()),
+            Vendor::Discord => Ok(Target::discord_unsigned()),
+            other => panic!("{other:?} has no app with no token"),
+        };
+    }
+    if aimed.unplaced == Some(true) {
+        let token = secret(aimed.token.take());
+        let base = aimed.base.as_deref().unwrap_or_default();
+        return match vendor {
+            Vendor::Slack => Target::slack_unplaced(token),
+            Vendor::Discord => Target::discord_unplaced(token),
+            Vendor::Matrix => Target::matrix_unplaced(base, token),
+            Vendor::Teams => Target::teams_bot_unplaced(base, token),
+            other => panic!("{other:?} has no bot in no place"),
+        };
+    }
+    if aimed.allowing_http == Some(true) {
+        return over_http(vendor, aimed);
+    }
     let target = match (vendor, aimed.webhook.take()) {
         (Vendor::Slack, Some(url)) if aimed.unaddressed == Some(true) => {
             Target::slack_webhook_unaddressed().addressed(secret(Some(url)))?
@@ -326,11 +378,30 @@ fn place(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
             aimed.base.as_deref().unwrap_or_default(),
             secret(aimed.place.take()),
         )?,
+        (Vendor::Apprise, Some(url)) => Target::apprise_at(secret(Some(url)))?,
         (Vendor::Webhook, Some(url)) => Target::json_webhook(secret(Some(url)))?,
         (other, None) => panic!("{other:?} is reached through a webhook alone"),
         (other, Some(_)) => panic!("{other:?} has no webhook"),
     };
     Ok(target)
+}
+
+/// The target of `vendor` that `aimed` names, reached over plain `http`
+/// wherever it is.
+fn over_http(vendor: Vendor, aimed: &mut Aimed) -> Result<Target, Error> {
+    let base = aimed.base.as_deref().unwrap_or_default();
+    match (vendor, aimed.webhook.take()) {
+        (Vendor::Ntfy, None) => Target::ntfy_allowing_http(
+            base,
+            secret(aimed.place.take()),
+            aimed.token.take().map(Secret::new),
+        ),
+        (Vendor::Gotify, None) => Target::gotify_allowing_http(base, secret(aimed.token.take())),
+        (Vendor::Apprise, None) => Target::apprise_allowing_http(base, secret(aimed.place.take())),
+        (Vendor::Apprise, Some(url)) => Target::apprise_at_allowing_http(secret(Some(url))),
+        (Vendor::Webhook, Some(url)) => Target::json_webhook_allowing_http(secret(Some(url))),
+        (other, _) => panic!("{other:?} is reached over https alone"),
+    }
 }
 
 /// The target `aimed` names.
@@ -353,11 +424,24 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     if let Some(tags) = &aimed.tags {
         target = target.tags(tags)?;
     }
+    if let (Vendor::Webhook, Some(token)) = (vendor, aimed.token.take()) {
+        target = target.signed(Secret::new(token))?;
+    }
+    if let Some(urls) = aimed.urls {
+        let urls: Vec<_> = urls.into_iter().map(Secret::new).collect();
+        target = target.to_services(&urls)?;
+    }
+    if let Some(client) = aimed.client {
+        target = target.reading_with(Secret::new(client))?;
+    }
     if let Some(name) = &aimed.marking {
         target = target.marking(name)?;
     }
     if aimed.single {
         target = target.single();
+    }
+    if aimed.plain_text == Some(true) {
+        target = target.plain_text()?;
     }
     if aimed.sealed == Some(true) {
         target = target.sealed()?;
@@ -370,6 +454,9 @@ pub(crate) fn target(mut aimed: Aimed) -> Result<Target, Error> {
     }
     if aimed.marking_links == Some(true) {
         target = target.marking_links()?;
+    }
+    if aimed.gathering_sections == Some(true) {
+        target = target.gathering_sections()?;
     }
     if aimed.threaded == Some(true) {
         target = target.threaded()?;

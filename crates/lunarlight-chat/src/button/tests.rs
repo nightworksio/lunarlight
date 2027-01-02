@@ -245,6 +245,28 @@ fn only_slack_discord_and_teams_show_buttons() {
 }
 
 #[test]
+fn an_action_without_a_label_is_shown_by_no_vendor_that_shows_labels() {
+    let bare = Button::unlabelled("deploy").unwrap();
+    assert_eq!((bare.label(), bare.id()), ("", Some("deploy")));
+    assert_eq!(bare.style(), Some(Style::Secondary));
+    for target in [slack(), discord()] {
+        let error = target
+            .held_buttons(std::slice::from_ref(&bare))
+            .unwrap_err();
+        assert_eq!(error.reason(), Kind::BadButton);
+    }
+    let most = "a".repeat(MOST_BUTTON_ID_CHARS);
+    assert!(Button::unlabelled(&most).is_ok());
+    for id in ["", "two words", "a\u{7}", &format!("{most}a")] {
+        assert_eq!(
+            Button::unlabelled(id).unwrap_err().reason(),
+            Kind::BadButton,
+            "{id:?}"
+        );
+    }
+}
+
+#[test]
 fn buttons_are_held_to_what_the_target_shows() {
     let go = Button::action("Go", "go", Style::Primary).unwrap();
     let valued = go.clone().value("{}").unwrap();

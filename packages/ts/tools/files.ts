@@ -36,30 +36,67 @@ export function entriesOf(component: string): [string, string][] {
 export const CRATE_ONLY = 'CRATE-ONLY.md';
 
 /**
- * The directories under `directory` marked {@link CRATE_ONLY}, each as the prefix of the paths of
- * the vectors below it: a marker at the top marks every vector, which the empty prefix names.
+ * The file that marks a directory of vectors the TypeScript packages carry no form of, which says
+ * why: they pass over every vector below it, and every other twin answers them.
  */
-export function crateOnlyIn(directory: string): string[] {
-    return globSync(`**/${CRATE_ONLY}`, { cwd: directory }).map((marker) =>
-        dirname(marker) === '.' ? '' : `${dirname(marker)}/`,
+export const PASSED_OVER = 'PASSED-OVER-BY-TS.md';
+
+/**
+ * The directories under `directory` marked by a file named `marker`, each as the prefix of the
+ * paths of the vectors below it: a marker at the top marks every vector, which the empty prefix
+ * names.
+ */
+export function crateOnlyIn(directory: string, marker: string = CRATE_ONLY): string[] {
+    return globSync(`**/${marker}`, { cwd: directory }).map((found) =>
+        dirname(found) === '.' ? '' : `${dirname(found)}/`,
     );
 }
 
 /**
- * Every vector of `component` a twin answers, by reading its directory, so that none is left off a
- * list, but for those below a directory marked {@link CRATE_ONLY}.
+ * Every vector of `component` the TypeScript packages answer, by reading its directory, so that
+ * none is left off a list, but for those below a directory marked {@link CRATE_ONLY} or
+ * {@link PASSED_OVER}. What a package passes over is marked where the vectors are, so none keeps a
+ * list of its own.
  */
 export function vectorsOf(component: string): Vector[] {
     const directory = join(repository, 'vectors', component);
-    const crateOnly = crateOnlyIn(directory);
+    const marked = [...crateOnlyIn(directory), ...crateOnlyIn(directory, PASSED_OVER)];
     const found = globSync('**/*.json', { cwd: directory })
-        .filter((path) => !crateOnly.some((below) => path.startsWith(below)))
+        .filter((path) => !marked.some((below) => path.startsWith(below)))
         .sort()
         .map((path) => vector(path, readFileSync(join(directory, path), 'utf8')));
     if (found.length === 0) {
         throw new Error(`${directory} holds no vector`);
     }
     return found;
+}
+
+/**
+ * The vectors of `component` that the package `part` answers, where packages split its directories
+ * between them: `parts` names the directories each answers. Every vector {@link vectorsOf} reads is
+ * below the directories of exactly one of them, so a directory none of them answers fails, rather
+ * than being passed over by each.
+ */
+export function partOf(
+    component: string,
+    parts: Readonly<Record<string, readonly string[]>>,
+    part: string,
+): Vector[] {
+    if (!Object.hasOwn(parts, part)) {
+        throw new Error(`${part} is not one of the packages ${component} is split between`);
+    }
+    const owners = (path: string): string[] =>
+        Object.entries(parts)
+            .filter(([, directories]) => directories.some((below) => path.startsWith(below)))
+            .map(([owner]) => owner);
+    const all = vectorsOf(component);
+    const unsplit = all.map(({ path }) => path).filter((path) => owners(path).length !== 1);
+    if (unsplit.length > 0) {
+        throw new Error(
+            `${unsplit.join(', ')} of ${component} is answered by no one or by more than one package`,
+        );
+    }
+    return all.filter(({ path }) => owners(path)[0] === part);
 }
 
 /** The text of a file of the repository. */

@@ -5,15 +5,16 @@
 //
 // Then what no vector asks of a build: of the one with webhook-id-token, the
 // names of the vendors, which are the TypeScript package's, and what an ID
-// token it checked says, which is the token's own, and that a store that
-// forgets it is answered; of the one with redact, the engines it names and
-// each spelling of a value, which are the TypeScript package's; of the one
-// with webhook-sign, the headers a signed vector expects; and of the one
-// with auth, what the TypeScript packages answer with their own code: a
-// token's hash, and a relying party's configuration, a record and a
-// ceremony, each as its vectors expect.
+// token openid checked says, which is the token's own, the instant until
+// which it is accepted, and that a store that forgets it as a delivery is
+// answered, which is asked to keep it no longer than there are instants; of
+// the one with redact, the engines it names and
+// each spelling of a value, which are the TypeScript package's, which known
+// values it looks for nowhere, that how values are held is not set once one
+// is learned, and that none is held until what is no time; and of the one with webhook-sign, the headers a signed vector
+// expects.
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -50,26 +51,34 @@ async function unvectored() {
   if (named !== expected) failures.push(`the vendors are ${named}, not ${expected}`);
 
   const vector = JSON.parse(
-    readFileSync(join(root, "vectors/webhook/id-token/accepted-with-ed25519.json"), "utf8").replaceAll("<>", ""),
+    readFileSync(join(root, "vectors/openid/check/accepted-with-ed25519.json"), "utf8").replaceAll("<>", ""),
   );
-  const { token, ...rules } = vector.input.id_token;
-  const request = JSON.stringify({ ...rules, token: 0, now: vector.input.now });
+  const { token, now, ...rules } = vector.input;
+  const request = JSON.stringify({ ...rules, now: instant(now), token: 0 });
   const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-  const checked = glue.checkIdToken(request, [token]);
+  const checked = glue.openidCheck(request, [token]);
   const claim = checked.claim("sub");
   if (claim !== payload.sub) failures.push(`the token's sub is ${JSON.stringify(claim)}, not ${payload.sub}`);
   const said = checked.said();
-  const { issuer, subject, proven } = JSON.parse(said);
-  if (issuer !== payload.iss || subject !== payload.sub || proven?.id !== vector.expect.ok.id) {
-    failures.push(`the token says ${said}`);
+  const { issuer, subject } = JSON.parse(said);
+  if (issuer !== payload.iss || subject !== payload.sub) failures.push(`the token says ${said}`);
+  if (checked.id() !== vector.expect.ok.id) failures.push(`the token is ${checked.id()}`);
+  // Its expiry with the leeway the rules leave at a minute.
+  const until = (payload.exp + 60) * 1000;
+  if (checked.until() !== until) failures.push(`the token is accepted until ${checked.until()}, not ${until}`);
+  const proven = JSON.parse(checked.verified().proven());
+  if (proven.scheme !== "openid" || proven.id !== checked.id() || proven.until?.milliseconds !== until) {
+    failures.push(`the token taken once proves ${JSON.stringify(proven)}`);
   }
+  const algorithms = ["ES256", "HS256", "none", ""].filter((name) => glue.openidIsAlgorithm(name));
+  if (algorithms.join() !== "ES256") failures.push(`a token may be signed with ${JSON.stringify(algorithms)}`);
   // A store forgets a delivery with no answer of its own, and the release is done.
-  const forgotten = await glue.release(checked.verified(), { release: () => Promise.resolve(undefined) }).then(
-    () => "",
-    String,
-  );
-  if (forgotten !== "") failures.push(`a release a store answered was refused: ${forgotten}`);
-  failures.push(...refusedBy(glue));
+  const question = glue.release(checked.verified());
+  const { call, id } = JSON.parse(question.asks());
+  if (call !== "release" || id !== checked.id()) failures.push(`a release asks the store for ${call} of ${id}`);
+  const next = question.answer(JSON.stringify({ ok: null }));
+  if (next !== undefined) failures.push(`a release a store answered asks for more: ${next.asks()}`);
+  failures.push(...keptBy(glue, checked.verified()), ...refusedBy(glue));
 
   const redacting = await loaded("redact");
   const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))?.[1];
@@ -77,18 +86,39 @@ async function unvectored() {
   if (versions !== JSON.stringify({ redact: version })) failures.push(`the build with redact names ${versions}`);
   const redact = await import(pathToFileURL(join(root, "packages/ts/redact/dist/index.js")).href);
   for (const spelling of redact.SPELLINGS) {
-    const spelled = redacting.spelled(spelling, "a b/c");
+    const spelled = redacting.spelled(spelling, "a b/c", undefined);
     const expected = redact.spelled("a b/c", spelling);
     if (spelled !== expected) failures.push(`"a b/c" spelled ${spelling} is ${spelled}, not ${expected}`);
   }
 
+  failures.push(...learnedBy(redacting));
+
   const signing = await loaded("webhook-sign");
   const signed = JSON.parse(readFileSync(join(root, "vectors/webhook/sign/accepted.json"), "utf8"));
-  const { key, body, ...asked } = signed.input.sign;
-  const headers = signing.sign(JSON.stringify({ ...asked, key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
+  const { key, body, at, ...asked } = signed.input.sign;
+  const headers = signing.sign(JSON.stringify({ ...asked, at: instant(at), key: { secret: 0 } }), new TextEncoder().encode(body), [key.secret]);
   if (headers !== JSON.stringify(signed.expect.ok)) failures.push(`a vector is signed with ${headers}`);
+  return failures;
+}
 
-  failures.push(...(await signIn()));
+/** The instant `text` writes in RFC 3339, as JSON hands one to the module. */
+function instant(text) {
+  return { milliseconds: new Date(text).getTime() };
+}
+
+/** Until when the build with webhook-id-token asks a store to keep the delivery `verified`, a line for each that is
+ * wrong: a time past the last instant there is is that one, and no time is refused. */
+function keptBy(glue, verified) {
+  const failures = [];
+  for (const [until, kept] of [
+    [8.64e15, 253402207200999],
+    [4102444800000.5, 4102444800001],
+  ]) {
+    const asked = JSON.parse(glue.once(verified, until).asks());
+    if (asked.until?.milliseconds !== kept) failures.push(`until ${until} is kept until ${JSON.stringify(asked.until)}`);
+  }
+  const refused = thrownBy(() => glue.once(verified, Number.NaN));
+  if (refused?.kind !== "request") failures.push(`a delivery kept until no time is ${JSON.stringify(refused?.kind)}`);
   return failures;
 }
 
@@ -97,18 +127,57 @@ async function unvectored() {
 function refusedBy(glue) {
   const failures = [];
   const vector = JSON.parse(
-    readFileSync(join(root, "vectors/webhook/id-token/another-issuer.json"), "utf8").replaceAll("<>", ""),
+    readFileSync(join(root, "vectors/openid/check/another-issuer.json"), "utf8").replaceAll("<>", ""),
   );
-  const { token, ...rules } = vector.input.id_token;
-  const request = JSON.stringify({ ...rules, token: 0, now: vector.input.now });
-  const refused = thrownBy(() => glue.checkIdToken(request, [token]));
+  const { token, now, ...rules } = vector.input;
+  const request = JSON.stringify({ ...rules, now: instant(now), token: 0 });
+  const refused = thrownBy(() => glue.openidCheck(request, [token]));
   const said = JSON.stringify(refused?.said);
-  if (said !== JSON.stringify({ id: "webhook.refused.wrong_issuer", arguments: {} })) {
+  if (said !== JSON.stringify({ id: "openid.refused.wrong_issuer", arguments: {} })) {
     failures.push(`a token of another issuer says ${said}`);
   }
-  const unread = thrownBy(() => glue.checkIdToken("{", [token]));
+  const unread = thrownBy(() => glue.openidCheck("{", [token]));
   if (unread?.kind !== "request" || unread.said !== null) {
     failures.push(`a request that cannot be read says ${JSON.stringify(unread?.said)}`);
+  }
+  return failures;
+}
+
+/** What the build with redact answers of the values it is given, a line for each that is wrong. */
+function learnedBy(glue) {
+  const failures = [];
+  const rules = JSON.stringify({ known: [0, 1], shortest_known: 4 });
+  const left = new glue.Redactor(rules, ["abc", "long enough"], ["SHORT", undefined]).leftOut();
+  if (left !== JSON.stringify(["SHORT"])) failures.push(`the redactor looks nowhere for ${left}`);
+
+  const setters = {
+    timed: (learned) => learned.timed({ now: () => new Date() }),
+    margin: (learned) => learned.margin(1),
+    retained: (learned) => learned.retained(1),
+    crowdedPast: (learned) => learned.crowdedPast(2),
+    spelled: (learned) => learned.spelled(),
+  };
+  for (const [name, set] of Object.entries(setters)) {
+    const learned = set(new glue.Learned("{}", 8, [], []));
+    learned.keep("held for a while", undefined, undefined);
+    const refused = thrownBy(() => set(learned));
+    if (refused?.kind !== "request") failures.push(`${name} after the first value is ${JSON.stringify(refused?.kind)}`);
+  }
+  const keeping = {
+    keep: (learned) => learned.keep("held for a while", undefined, Number.NaN),
+    keepUntil: (learned) => learned.keepUntil("held for a while", undefined, Number.NaN),
+    sent: (learned) => learned.sent('[{"secret":0}]', ["held for a while"], [undefined], [Number.NaN]),
+    "sent with a date": (learned) => learned.sent('[{"secret":0}]', ["held for a while"], [undefined], [new Date()]),
+  };
+  for (const [name, keep] of Object.entries(keeping)) {
+    const refused = thrownBy(() => keep(new glue.Learned("{}", 8, [], [])));
+    if (refused?.kind !== "request") failures.push(`${name} until no time is ${JSON.stringify(refused?.kind)}`);
+  }
+  for (const seconds of [-1, Number.NaN]) {
+    for (const name of ["margin", "retained"]) {
+      const refused = thrownBy(() => new glue.Learned("{}", 8, [], [])[name](seconds));
+      if (refused?.kind !== "request") failures.push(`${name} of ${seconds} is ${JSON.stringify(refused?.kind)}`);
+    }
   }
   return failures;
 }
@@ -121,47 +190,4 @@ function thrownBy(call) {
     return error;
   }
   return undefined;
-}
-
-/** What the build with `auth` answers to sign-in's vectors that no TS package asks it: the token hash and
- * webauthn's configuration, record and ceremony, a line for each that is wrong. */
-async function signIn() {
-  const failures = [];
-  const auth = await loaded("auth");
-  const engines = {
-    "token/hash": ({ token, ...written }) =>
-      JSON.parse(auth.tokenHash(JSON.stringify({ ...written, token: { secret: 0 } }), [token])),
-    "webauthn/configuration": ({ configuration }) => auth.webauthnConfiguration(configuration) ?? true,
-    "webauthn/record": ({ record }) => auth.webauthnRecord(record),
-    "webauthn/ceremony": ({ ceremony }) => auth.webauthnCeremony(ceremony),
-  };
-  for (const [directory, ask] of Object.entries(engines)) {
-    const vectors = vectorsIn(directory);
-    if (vectors.length === 0) failures.push(`vectors/${directory} holds no vector`);
-    for (const { case: named, input, expect } of vectors) {
-      const answered = outcome(() => ask(input));
-      if (JSON.stringify(answered) !== JSON.stringify(expect)) {
-        failures.push(`${named} is answered ${JSON.stringify(answered)}, not ${JSON.stringify(expect)}`);
-      }
-    }
-  }
-  return failures;
-}
-
-/** Every vector below `vectors/<directory>`, as it is written. */
-function vectorsIn(directory) {
-  const below = join(root, "vectors", directory);
-  return readdirSync(below, { recursive: true })
-    .filter((path) => path.endsWith(".json"))
-    .sort()
-    .map((path) => JSON.parse(readFileSync(join(below, path), "utf8")));
-}
-
-/** What `call` answers as a vector expects it: what it gives, or the kind of what it throws. */
-function outcome(call) {
-  try {
-    return { ok: call() };
-  } catch (error) {
-    return { error: error.kind };
-  }
 }

@@ -7,7 +7,7 @@
 //
 // A key begins at the line that says so, or at a body that begins as only a private key's does: one
 // split over files or put together from strings has no such line. An end with no beginning before it
-// runs back over the lines of a body right above it, as far as `RUN` of them.
+// runs back over the lines of a body right above it, as far as `MOST_RUN` of them.
 
 import { anyOf, has, noneOf } from './bytes.ts';
 import { Pattern, taken } from './pattern.ts';
@@ -26,7 +26,7 @@ export const PRIVATE_KEY = {
  * The most bytes an edge has, so the fewest that must be kept of a line for an edge that is still
  * arriving.
  */
-export const LONGEST_EDGE: number = '-----BEGIN PRIVATE KEY'.length + 2 * 17;
+export const MOST_EDGE_BYTES: number = '-----BEGIN PRIVATE KEY'.length + 2 * 17;
 
 /**
  * How far a key goes on in a line that it does not end in, as in a JSON string with its breaks
@@ -50,7 +50,7 @@ export const BODY_START =
  * The most lines an end with no beginning runs back over: the body of a key of 8192 bits is a
  * hundred.
  */
-export const RUN = 128;
+export const MOST_RUN = 128;
 
 /** The lines of a key that are not its body. */
 export const HEADER: string = String.raw`(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): `;

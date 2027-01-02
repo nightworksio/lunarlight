@@ -3,6 +3,8 @@
 
 use lunarlight_lines::{Ends, first_end};
 
+use crate::{Error, Kind};
+
 /// The most a reader takes on: how many bytes, and how deep.
 ///
 /// Reading is linear in the text, so the size bounds the time, and it
@@ -23,22 +25,69 @@ use lunarlight_lines::{Ends, first_end};
 /// it too.
 pub type Limits = lunarlight_lines::Limits<{ 1024 * 1024 }, 128>;
 
+/// The most spaces an [`Indent`] is: what a level of a file kept by hand
+/// is indented by is two, four or eight, and an indent read from a settings
+/// file or an editor's options is refused past it rather than built, before
+/// any limit of an edit is looked at.
+pub const MOST_INDENT: usize = 16;
+
 /// What an object or array added to a document is indented with, where the
-/// document shows no indentation of its own.
+/// document shows no indentation of its own: a number of spaces, at most
+/// [`MOST_INDENT`], or a tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Indent {
-    /// This many spaces for each level.
+pub struct Indent(Step);
+
+/// What one level of an [`Indent`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// This many spaces, at most [`MOST_INDENT`].
     Spaces(usize),
-    /// A tab for each level.
+    /// A tab.
     Tab,
 }
 
 impl Indent {
+    /// A tab for each level.
+    pub const TAB: Self = Self(Step::Tab);
+
+    /// `count` spaces for each level.
+    ///
+    /// ```
+    /// use lunarlight_json::{Indent, Kind, LineEnd, MOST_INDENT, New};
+    ///
+    /// let four = Indent::spaces(4)?;
+    /// assert_eq!(New::Array(vec![New::Null]).indented(four, LineEnd::Lf), "[\n    null\n]");
+    /// let wide = Indent::spaces(MOST_INDENT + 1).unwrap_err();
+    /// assert_eq!(wide.reason(), Kind::TooWide { most: MOST_INDENT });
+    /// # Ok::<(), lunarlight_json::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooWide`](crate::Kind::TooWide) where `count` is more than
+    /// [`MOST_INDENT`]: a wider one is a mistake, and the widest would ask
+    /// the allocator for more than any machine has.
+    pub fn spaces(count: usize) -> Result<Self, Error> {
+        if count > MOST_INDENT {
+            return Err(Error::new(Kind::TooWide { most: MOST_INDENT }, "", 0));
+        }
+        Ok(Self(Step::Spaces(count)))
+    }
+
+    /// How many spaces each level is, or None for a tab.
+    #[must_use]
+    pub const fn width(self) -> Option<usize> {
+        match self.0 {
+            Step::Spaces(count) => Some(count),
+            Step::Tab => None,
+        }
+    }
+
     /// What one level is.
     pub(crate) fn text(self) -> String {
-        match self {
-            Self::Spaces(count) => " ".repeat(count),
-            Self::Tab => "\t".to_owned(),
+        match self.0 {
+            Step::Spaces(count) => " ".repeat(count),
+            Step::Tab => "\t".to_owned(),
         }
     }
 }
@@ -46,7 +95,7 @@ impl Indent {
 /// Two spaces, as most tools write JSON.
 impl Default for Indent {
     fn default() -> Self {
-        Self::Spaces(2)
+        Self(Step::Spaces(2))
     }
 }
 
@@ -82,20 +131,35 @@ impl LineEnd {
     }
 }
 
-/// What a document is read within, and the layout of what is added to one
-/// that shows none.
+/// What a document is read within, the layout of what is added to one
+/// that shows none, and whether a [`Session`](crate::Session) compacts what
+/// it holds.
 ///
 /// A document's own layout always wins: these are used only where it has
 /// nothing to follow, such as an object added to a file that is `{}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
     pub(crate) limits: Limits,
     pub(crate) indent: Indent,
     pub(crate) line_end: LineEnd,
+    pub(crate) compacts: bool,
+}
+
+/// The default [`Limits`], two spaces, `\n`, and a session that compacts.
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            limits: Limits::default(),
+            indent: Indent::default(),
+            line_end: LineEnd::default(),
+            compacts: true,
+        }
+    }
 }
 
 impl Options {
-    /// The default [`Limits`], two spaces and `\n`.
+    /// The default [`Limits`], two spaces, `\n`, and a session that
+    /// compacts.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -117,6 +181,21 @@ impl Options {
     #[must_use]
     pub const fn line_end(self, line_end: LineEnd) -> Self {
         Self { line_end, ..self }
+    }
+
+    /// Whether a [`Session`](crate::Session) compacts what it holds, which
+    /// it does unless told not to.
+    ///
+    /// A session keeps the text it was given and each text an edit wrote.
+    /// One that compacts writes its text out once it holds more than
+    /// [`COMPACTS_PAST`](crate::COMPACTS_PAST) times as many bytes as the
+    /// text is, reads that again, and wipes the rest, so what it holds is
+    /// bounded by the text and not by how many edits were made. One that
+    /// does not keeps every byte any edit wrote until it is let go of, and
+    /// spends no time on reading its text again.
+    #[must_use]
+    pub const fn compaction(self, compacts: bool) -> Self {
+        Self { compacts, ..self }
     }
 }
 

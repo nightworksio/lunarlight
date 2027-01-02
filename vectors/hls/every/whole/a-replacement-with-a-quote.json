@@ -1,0 +1,26 @@
+{
+  "component": "hls",
+  "case": "every/whole/a-replacement-with-a-quote",
+  "input": {
+    "playlist": "#EXT-X-PREFETCH:a\n",
+    "replace": {
+      "a": "b\"c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-PREFETCH",
+          "attribute": null,
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-PREFETCH:b\"c\n"
+    }
+  }
+}

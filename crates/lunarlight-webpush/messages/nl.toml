@@ -3,6 +3,11 @@ message = "het endpoint is geen https-URL met een host, zonder inloggegevens en 
 state = "reviewed"
 source = "99068cd5f3b1a1a2"
 
+[kind.service]
+message = "het endpoint ligt niet bij een pushservice waarlangs een browser zich abonneert"
+state = "reviewed"
+source = "1fd1f86b012fbf8d"
+
 [kind.subscription]
 message = "het abonnement is geen JSON-object van ten hoogste {$most :integer useGrouping=never} bytes met een endpoint en de sleutels p256dh en auth als tekst"
 state = "reviewed"
@@ -43,11 +48,6 @@ message = "het VAPID-token kon niet met de sleutel worden ondertekend"
 state = "reviewed"
 source = "a8703b138c7a5663"
 
-[because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
-
 [explained.unsent]
 message = "Er is niets naar de pushservice gestuurd."
 state = "reviewed"
@@ -62,6 +62,16 @@ source = "fecc5f67705cd0d8"
 message = "Verwijder het abonnement en vraag de browser om zich opnieuw te abonneren: het endpoint van een pushservice is een https-URL met een host en zonder inloggegevens."
 state = "reviewed"
 source = "a9d637fe4022fba7"
+
+[explained.service.what]
+message = "Het endpoint van het abonnement ligt niet bij een bekende pushservice."
+state = "reviewed"
+source = "b44ba2b6015ad9de"
+
+[explained.service.todo]
+message = "Verwijder het abonnement: een browser abonneert zich via de pushservice van Google, Mozilla, Microsoft of Apple, en een endpoint elders is niet door een van hen geschreven."
+state = "reviewed"
+source = "3a5052ff8f876c46"
 
 [explained.subscription.what]
 message = "Het abonnement is er geen zoals een browser het schrijft."

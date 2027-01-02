@@ -1,5 +1,5 @@
-//! A crate for the browser made into the files that are served, as one
-//! command, `lunarlight-bundle`.
+//! Tools, host: a crate for the browser made into the files that are served,
+//! as one command, `lunarlight-bundle`.
 //!
 //! What stands between `cargo build` and a page that runs is the same for
 //! every app: the module bound and shrunk, each file named by what it holds
@@ -100,6 +100,11 @@
 //! `--tools`, which is `lunarlight-bundle` in cargo's home where nothing is
 //! said.
 //!
+//! One on the PATH is the user's own, and is taken on what it says its
+//! version is: the pin's digest holds only for a download. A build that has
+//! to be held to the pins, such as a release's, says `--only-downloaded`, and
+//! takes each tool only as downloaded and kept.
+//!
 //! The pins are the command's own, and `--pins` names others, as JSON of the
 //! same form as `src/pins.json` in this crate. `wasm-bindgen` writes glue for
 //! the library of its own version alone, so the crate's lock file and the pin
@@ -110,8 +115,15 @@
 //! `0` where the files were written, and `1` where a step failed: the command
 //! names the step, what went wrong and what to do about it. A module larger
 //! than `--budget`, as its smallest form is downloaded, is such a failure.
+//!
+//! With the `problem` feature, which is off by default, the `Failed` a program
+//! that builds through this crate is handed explains itself as a
+//! `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -125,6 +137,8 @@ mod options;
 mod output;
 mod pack;
 mod pins;
+#[cfg(feature = "problem")]
+mod problem;
 mod programs;
 mod sheet;
 
@@ -162,6 +176,11 @@ pub fn run(
     // from this one leads elsewhere.
     let kept = std::path::absolute(&kept).unwrap_or(kept);
     let programs = Programs::new(&variable("PATH").unwrap_or_default(), kept);
+    let programs = if options.only_downloaded {
+        programs.only_downloaded()
+    } else {
+        programs
+    };
     match build(&options, &programs, &home) {
         Ok(made) => {
             let text = format!(

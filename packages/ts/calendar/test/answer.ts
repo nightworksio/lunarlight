@@ -13,7 +13,7 @@ export function answer(input: Fields): unknown {
             const { dates } = fields(rest, ['dates']);
             return list(dates).map((date) => {
                 const [year, month, day] = numbers(date, 3);
-                return days(year, month, day);
+                return days(year, month, day) ?? null;
             });
         }
         case 'civil': {

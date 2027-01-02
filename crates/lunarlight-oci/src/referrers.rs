@@ -13,9 +13,19 @@
 //! [`COSIGN_SIGNATURE`](crate::media::COSIGN_SIGNATURE), so a signature is
 //! found alike wherever it is kept.
 //!
+//! A listing is to give each referrer its artifact type: the one its
+//! manifest says, or its config's media type. Some give none, and the index
+//! of the tag schema holds what whoever pushed it wrote. Where one type is
+//! asked for, the manifest of a referrer listed without one is read and its
+//! type taken from there, for [`MOST_UNTYPED`] at most: a list with more is
+//! refused, and never answered as if it held none of the type. Where every
+//! type is asked for, one listed without is handed over without.
+//!
 //! What a referrer is worth is the caller's to judge: nothing here reads a
-//! signature, and nothing is fetched but the listings and cosign's
-//! manifest. [`Session::signatures`] fetches the signatures themselves.
+//! signature, and nothing is fetched but the listings, those manifests and
+//! cosign's. [`Session::signatures`] fetches the signatures themselves.
+
+use std::collections::VecDeque;
 
 use lunarlight_http::{Flow, Request, Response, Step, encode_segment};
 use lunarlight_version::Tag;
@@ -24,7 +34,7 @@ use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
 use crate::listing::{Listed, Paging};
 use crate::manifest::{Descriptor, Manifest};
-use crate::media::{self, COSIGN_SIGNATURE};
+use crate::media::{self, COSIGN_SIGNATURE, Form};
 use crate::read::{Fetched, Reading};
 use crate::reference::tag_of;
 use crate::registry::Registry;
@@ -32,7 +42,11 @@ use crate::session::Session;
 
 /// The longest a digest's encoded part is written in the tag the
 /// referrers tag schema keeps an index under.
-const TAG_ENCODED: usize = 64;
+const MOST_TAG_ENCODED: usize = 64;
+
+/// The most manifests read for the type of a referrer that was listed
+/// without one: each is a request.
+pub const MOST_UNTYPED: usize = 64;
 
 impl Session {
     /// The flow that lists what refers to the manifest `subject`: through
@@ -44,7 +58,8 @@ impl Session {
     ///
     /// With `artifact_type`, only referrers of that type are listed: the
     /// registry is asked to filter, and what it answers is filtered again,
-    /// as a registry may not. Cosign's tag is asked only where its type is
+    /// as a registry may not. One listed without a type is asked for its
+    /// own, by its manifest. Cosign's tag is asked only where its type is
     /// the one asked for.
     #[must_use]
     pub fn referrers(&mut self, subject: &Digest, artifact_type: Option<&str>) -> Referrers<'_> {
@@ -71,6 +86,9 @@ pub(crate) struct Referring {
     artifact_type: Option<String>,
     stage: Stage,
     found: Vec<Descriptor>,
+    /// Those listed without a type, where one type is asked for: each to be
+    /// read.
+    untyped: VecDeque<Descriptor>,
 }
 
 /// Where the flow is.
@@ -80,6 +98,8 @@ enum Stage {
     Listed(Paging<Descriptor>),
     /// Reading the index the referrers tag schema keeps.
     Tagged(Reading),
+    /// Reading the manifest of a referrer listed without a type.
+    Untyped(Reading),
     /// Reading cosign's signature.
     Signed(Reading),
 }
@@ -118,23 +138,22 @@ pub(crate) fn cosign_tag(subject: &Digest, kind: &str) -> Option<Tag> {
 
 /// The tag the referrers tag schema keeps the index of `subject`'s
 /// referrers under: its algorithm, a `-`, and its encoded part, cut to
-/// [`TAG_ENCODED`] characters.
+/// [`MOST_TAG_ENCODED`] characters.
 fn schema_tag(subject: &Digest) -> String {
     let encoded = subject.encoded();
-    let cut = encoded.get(..TAG_ENCODED).unwrap_or(encoded);
+    let cut = encoded.get(..MOST_TAG_ENCODED).unwrap_or(encoded);
     format!("{}-{cut}", subject.algorithm().as_str())
 }
 
-/// `fetched`, cosign's signature, as the referrer cosign writes where it
-/// keeps one.
-fn signature(fetched: &Fetched) -> Descriptor {
+/// `fetched` as the referrer of the type `artifact_type` a listing names.
+fn referrer(fetched: &Fetched, artifact_type: &str) -> Descriptor {
     let manifest = fetched.manifest();
     Descriptor::addressed(
         manifest.media_type(),
         fetched.digest().clone(),
         fetched.bytes(),
     )
-    .referring(COSIGN_SIGNATURE, manifest.annotations().clone())
+    .referring(artifact_type, manifest.annotations().clone())
 }
 
 impl Referring {
@@ -153,6 +172,7 @@ impl Referring {
             artifact_type: artifact_type.map(str::to_owned),
             stage: Stage::Listed(paging),
             found: Vec::new(),
+            untyped: VecDeque::new(),
         }
     }
 
@@ -163,21 +183,35 @@ impl Referring {
             .is_none_or(|wanted| artifact_type == Some(wanted))
     }
 
-    /// `listed`, those asked for kept, beside what was found, and no more
-    /// than the registry's limits read.
+    /// Whether the type of `descriptor`, which its listing does not say, is
+    /// to be read from its manifest. An index that says none has none, as
+    /// the distribution specification has it.
+    fn unsaid(&self, descriptor: &Descriptor) -> bool {
+        self.artifact_type.is_some()
+            && descriptor.artifact_type().is_none()
+            && Form::of(descriptor.media_type()) != Some(Form::Index)
+    }
+
+    /// `listed`, those asked for kept, beside what was found, and those to
+    /// be read for their type, and no more of either than is read.
     fn keep(&mut self, session: &Session, listed: Vec<Descriptor>) -> Result<(), Error> {
         for descriptor in listed {
-            if !self.wanted(descriptor.artifact_type()) {
+            let unsaid = self.unsaid(&descriptor);
+            if !unsaid && !self.wanted(descriptor.artifact_type()) {
                 continue;
             }
-            if self
-                .found
-                .iter()
-                .any(|found| found.digest() == descriptor.digest())
-            {
+            let mut held = self.found.iter().chain(&self.untyped);
+            if held.any(|held| held.digest() == descriptor.digest()) {
                 return Err(Error::new(Kind::Repeated));
             }
-            self.found.push(descriptor);
+            if unsaid {
+                self.untyped.push_back(descriptor);
+            } else {
+                self.found.push(descriptor);
+            }
+        }
+        if self.untyped.len() > MOST_UNTYPED {
+            return Err(Error::new(Kind::TooMany));
         }
         if self.found.len() > session.registry().read_within().most_referrers() {
             return Err(Error::new(Kind::TooMany));
@@ -185,9 +219,17 @@ impl Referring {
         Ok(())
     }
 
-    /// Asks for cosign's signature where its type is asked for and it has a
-    /// tag of the subject.
-    fn signed(&mut self, session: &Session) -> Step<Vec<Descriptor>> {
+    /// Asks for the manifest of the next referrer listed without a type,
+    /// and, once there is none, for cosign's signature, where its type is
+    /// asked for and it has a tag of the subject.
+    fn go_on(&mut self, session: &Session) -> Step<Vec<Descriptor>> {
+        if let Some(untyped) = self.untyped.pop_front() {
+            let digest = Ok(untyped.digest().clone());
+            let reading = Reading::new(session, digest, Some(untyped.size()));
+            let first = reading.first();
+            self.stage = Stage::Untyped(reading);
+            return Step::Send(first);
+        }
         match cosign_tag(&self.subject, "sig") {
             Some(tag) if self.wanted(Some(COSIGN_SIGNATURE)) => {
                 let reading = Reading::new(session, Err(tag), None);
@@ -203,7 +245,9 @@ impl Referring {
     pub(crate) fn first(&self) -> Request {
         match &self.stage {
             Stage::Listed(paging) => paging.start(),
-            Stage::Tagged(reading) | Stage::Signed(reading) => reading.first(),
+            Stage::Tagged(reading) | Stage::Untyped(reading) | Stage::Signed(reading) => {
+                reading.first()
+            }
         }
     }
 
@@ -218,7 +262,7 @@ impl Referring {
                 Step::Send(request) => Ok(Step::Send(request)),
                 Step::Done(Some(listed)) => {
                     self.keep(session, listed.into_entries())?;
-                    Ok(self.signed(session))
+                    Ok(self.go_on(session))
                 }
                 Step::Done(None) => {
                     let tag = tag_of(&schema_tag(&self.subject))?;
@@ -230,17 +274,29 @@ impl Referring {
             },
             Stage::Tagged(reading) => match reading.answer(session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
-                Step::Done(None) => Ok(self.signed(session)),
+                Step::Done(None) => Ok(self.go_on(session)),
                 Step::Done(Some(fetched)) => {
                     self.keep(session, indexed(fetched.manifest().clone())?)?;
-                    Ok(self.signed(session))
+                    Ok(self.go_on(session))
+                }
+            },
+            Stage::Untyped(reading) => match reading.answer(session, response)? {
+                Step::Send(request) => Ok(Step::Send(request)),
+                // One the registry has not says no type, and is nothing.
+                Step::Done(None) => Ok(self.go_on(session)),
+                Step::Done(Some(fetched)) => {
+                    if let Manifest::Image(image) = fetched.manifest() {
+                        self.keep(session, vec![referrer(&fetched, image.listed_type())])?;
+                    }
+                    Ok(self.go_on(session))
                 }
             },
             Stage::Signed(reading) => match reading.answer(session, response)? {
                 Step::Send(request) => Ok(Step::Send(request)),
                 Step::Done(None) => Ok(Step::Done(std::mem::take(&mut self.found))),
                 Step::Done(Some(fetched)) => {
-                    let signature = signature(&fetched);
+                    // The referrer cosign writes where it keeps one.
+                    let signature = referrer(&fetched, COSIGN_SIGNATURE);
                     if !self
                         .found
                         .iter()
@@ -268,7 +324,9 @@ impl Flow for Referrers<'_> {
     /// Where the registry answers a status that is neither a listing nor
     /// `404`, a listing that is too long, not an index or pages to
     /// another origin, a referrer it listed before, more referrers than
-    /// are read, or a manifest under cosign's tag that cannot be read.
+    /// are read, more than [`MOST_UNTYPED`] without a type where one type is
+    /// asked for, or a manifest of one of those or under cosign's tag that
+    /// cannot be read.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         self.referring.answer(self.session, response)
     }

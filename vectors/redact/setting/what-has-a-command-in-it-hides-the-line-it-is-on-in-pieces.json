@@ -1,0 +1,48 @@
+{
+  "component": "redact",
+  "case": "setting/what-has-a-command-in-it-hides-the-line-it-is-on-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=$",
+      "(e",
+      "cho one two",
+      ") thr",
+      "ee\n",
+      "shown\nm",
+      "ys",
+      "ql -p$(echo",
+      " one)",
+      " tw",
+      "o\nshown",
+      "\nm",
+      "ysql -p\"$(e",
+      "cho o",
+      "ne ",
+      "two)\" t",
+      "hr",
+      "ee\nshown\nmy",
+      "sql -",
+      "pon",
+      "e\"two t",
+      "hr",
+      "ee\"four fiv",
+      "e\nsho",
+      "wn\n",
+      "sh -c \"",
+      "my",
+      "sql -pone\" ",
+      "two\ns",
+      "how",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nmysql -p[REDACTED]\nshown\nsh -c \"mysql -p[REDACTED]\nshown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

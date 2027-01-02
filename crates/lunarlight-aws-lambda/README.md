@@ -1,6 +1,6 @@
 # lunarlight-aws-lambda
 
-Layer 2, engines, adapter: a function run under AWS Lambda's runtime API,
+Layer 2, engines, backend: a function run under AWS Lambda's runtime API,
 each HTTP request it is handed read as `aws`'s payload 2.0.
 
 A function on a custom runtime, or on an OS-only one such as
@@ -36,7 +36,7 @@ What is here:
 use std::collections::BTreeMap;
 
 use lunarlight_aws::lambda::RequestPayload;
-use lunarlight_aws_lambda::{Context, Runtime, RuntimeError, Serve, Served, Stopped, run};
+use lunarlight_aws_lambda::{Context, RunError, Runtime, RuntimeError, Serve, Served, run};
 use lunarlight_http::{Headers, Http, Response};
 
 struct Hello;
@@ -53,11 +53,14 @@ impl Serve for Hello {
 async fn function(
     vars: &BTreeMap<String, String>,
     http: &impl Http,
-) -> Result<Stopped, RuntimeError> {
+) -> Result<RunError, RuntimeError> {
     let runtime = Runtime::from_vars(|name| vars.get(name).cloned())?;
     Ok(run(&runtime, http, &Served::new(Hello)).await)
 }
 ```
+
+With the `problem` feature, which is off by default, the errors explain
+themselves as a `lunarlight_problem::Problem`.
 
 ## The client
 

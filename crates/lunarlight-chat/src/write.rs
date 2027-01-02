@@ -6,19 +6,20 @@
 //! need.
 
 use lunarlight_json::New;
-use lunarlight_lines::graphemes_within;
-use lunarlight_markdown::chat::{Measure, Message};
+use lunarlight_lines::{Measure, graphemes_within};
+use lunarlight_markdown::chat::Message;
 
 use crate::button::{self, Button};
 use crate::mention::{Mention, Whom};
 
 use crate::answer::MOST_ID_BYTES;
-use crate::target::{Target, Way};
+use crate::status;
+use crate::target::{ArchiveAfter, Statuses, Target, Way};
 use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
 /// The content type of an Adaptive Card attachment.
-const CARD: &str = "application/vnd.microsoft.card.adaptive";
+pub(crate) const CARD: &str = "application/vnd.microsoft.card.adaptive";
 /// The schema an Adaptive Card names.
 const CARD_SCHEMA: &str = "http://adaptivecards.io/schemas/adaptive-card.json";
 /// The Adaptive Card version a card names: the lowest that holds a
@@ -40,6 +41,8 @@ const KEY_DIGITS: usize = 32;
 const NONCE: usize = crate::vendor::MOST_DISCORD_NONCE_CHARS;
 /// The content type Gotify shows a notice's message as Markdown by.
 const MARKDOWN: &str = "text/markdown";
+/// The content type of one that is plain text.
+const PLAIN: &str = "text/plain";
 /// What a message's text is parted from the title and the link by, where
 /// they share one text.
 pub(crate) const BREAK: &str = "\n\n";
@@ -124,7 +127,7 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
     let link = head.link.as_ref().map(|(_, written)| written);
     let place = match &target.way {
         Way::Api { place, .. } => Some(place.as_str()),
-        Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
+        Way::Unplaced { .. } | Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
     };
     match target.vendor {
         Vendor::Slack => {
@@ -202,15 +205,17 @@ fn written(target: &Target, head: &Head, part: &Text, first: bool, writing: Writ
             }
         }
         Vendor::Mastodon => {
-            let status = joined(
-                first,
-                title,
-                text,
-                head.link.as_ref().map(|(url, _)| url.as_str()),
-                BREAK,
-            );
+            let status = joined(first, title, text, None, BREAK);
             let status = parted(&[&status, footer(head, first)], BREAK);
-            mastodon(target, &status, writing)
+            // The link stands last, after all a caller wrote, as the last link
+            // is the one a status is known by.
+            let link = head
+                .link
+                .as_ref()
+                .filter(|_| first)
+                .map_or("", |(url, _)| url.as_str());
+            let status = parted(&[&target.unclaimed(&status), link], BREAK);
+            mastodon(&target.statuses, &status, writing)
         }
         Vendor::Ntfy => ntfy(target, head, &notice(head, part, first), first),
         Vendor::Gotify => gotify(target, head, &notice(head, part, first), first),
@@ -436,12 +441,12 @@ fn slack(
 fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, first: bool) -> String {
     let bot = matches!(target.way, Way::Api { .. });
     let text = part.body();
-    let color = head.color.map(|color| color.to_string());
+    let color = head.color;
     let time = head.time.map(|at| at.to_string());
     let mentions = part.mentions();
     let mentioned = mentioned(Vendor::Discord, mentions);
-    let content = parted(&[text, &mentioned], BREAK);
-    let leading = parted(&[&mentioned, footer(head, first)], BREAK);
+    let content = parted(&[&target.unclaimed(text), &mentioned], BREAK);
+    let leading = parted(&[&mentioned, &target.unclaimed(footer(head, first))], BREAK);
     let edit = matches!(writing, Writing::Edit(_));
     let mut members = Vec::new();
     if first && (edit || !leading.is_empty()) {
@@ -452,8 +457,8 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
         if !text.is_empty() {
             embed.push(("description", New::String(text)));
         }
-        if let Some(color) = &color {
-            embed.push(("color", New::Number(color)));
+        if let Some(color) = color {
+            embed.push(("color", New::from(color)));
         }
         if let Some(time) = &time {
             embed.push(("timestamp", New::String(time)));
@@ -483,10 +488,10 @@ fn discord(target: &Target, head: &Head, part: &Text, writing: Writing<'_>, firs
     }
     if let (Some(name), true) = (opening, bot) {
         let message = New::Object(members).compact();
-        let minutes = target.archive.map(|after| after.minutes().to_string());
+        let minutes = target.archive.map(ArchiveAfter::minutes);
         let mut thread = vec![("name", New::String(name))];
-        if let Some(minutes) = &minutes {
-            thread.push(("auto_archive_duration", New::Number(minutes)));
+        if let Some(minutes) = minutes {
+            thread.push(("auto_archive_duration", New::from(minutes)));
         }
         thread.push(("message", New::Raw(&message)));
         return New::Object(thread).compact();
@@ -592,6 +597,21 @@ pub(crate) fn card<'a>(
     entities: Vec<New<'a>>,
     version: &'a str,
 ) -> New<'a> {
+    New::Object(vec![
+        ("contentType", New::String(CARD)),
+        ("contentUrl", New::Null),
+        ("content", bare_card(body, actions, entities, version)),
+    ])
+}
+
+/// The Adaptive Card itself, as [`card`] attaches it, for what takes one
+/// that is attached to nothing: the answer to a press.
+pub(crate) fn bare_card<'a>(
+    body: Vec<New<'a>>,
+    actions: Option<New<'a>>,
+    entities: Vec<New<'a>>,
+    version: &'a str,
+) -> New<'a> {
     let mut card = vec![
         ("$schema", New::String(CARD_SCHEMA)),
         ("type", New::String("AdaptiveCard")),
@@ -607,11 +627,7 @@ pub(crate) fn card<'a>(
             New::Object(vec![("entities", New::Array(entities))]),
         ));
     }
-    New::Object(vec![
-        ("contentType", New::String(CARD)),
-        ("contentUrl", New::Null),
-        ("content", New::Object(card)),
-    ])
+    New::Object(card)
 }
 
 /// A Matrix message: its plain body and its HTML, the first's ending with
@@ -774,39 +790,21 @@ fn escaped_within(text: &str, most: usize) -> String {
     format!("{}{ending}", graphemes_within(text, room, escaped))
 }
 
-/// A Mastodon status: its text, its language and its warning where they
-/// are named, who sees it, and for a later one the status it replies to.
-///
-/// An edit says its text, its language and its warning, empty where there
-/// is none so that a warning taken away is gone; who sees a status and what
-/// it replies to are not edited
-/// (<https://docs.joinmastodon.org/methods/statuses/#edit>).
-fn mastodon(target: &Target, status: &str, writing: Writing<'_>) -> String {
-    let statuses = &target.statuses;
-    let edit = matches!(writing, Writing::Edit(_));
-    let mut members = vec![("status", New::String(status))];
-    if let Some(language) = statuses.language_code() {
-        members.push(("language", New::String(language)));
+/// A Mastodon status of a post: posted, a later one in reply to the one
+/// before it, or edited, with the empty warning that takes one away where
+/// the post has none.
+fn mastodon(statuses: &Statuses, text: &str, writing: Writing<'_>) -> String {
+    match writing {
+        Writing::Post(ids) => status::post_body(statuses, text, ids.before.as_deref()),
+        Writing::Edit(_) => status::edit_body(statuses, text, Some("")),
     }
-    match statuses.content_warning() {
-        Some(warning) => members.push(("spoiler_text", New::String(warning))),
-        None if edit => members.push(("spoiler_text", New::String(""))),
-        None => {}
-    }
-    if !edit {
-        members.push(("visibility", New::String(statuses.seen_by().name())));
-    }
-    if let Some(before) = &writing.ids().before {
-        members.push(("in_reply_to_id", New::String(before)));
-    }
-    New::Object(members).compact()
 }
 
 /// An ntfy notice: the topic, the title and the link it opens for the
 /// first, its message, its priority and its tags
 /// (<https://docs.ntfy.sh/publish/#publish-as-json>).
 fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
-    let priority = target.priority.map(|level| level.to_string());
+    let priority = target.priority;
     let mut members = Vec::new();
     if let Way::Topic { topic, .. } = &target.way {
         members.push(("topic", New::String(topic.expose())));
@@ -818,8 +816,8 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     if let (true, Some((url, _))) = (first, &head.link) {
         members.push(("click", New::String(url)));
     }
-    if let Some(priority) = &priority {
-        members.push(("priority", New::Number(priority)));
+    if let Some(priority) = priority {
+        members.push(("priority", New::from(priority)));
     }
     if !target.tags.is_empty() {
         let tags = target.tags.iter().map(|tag| New::String(tag)).collect();
@@ -828,22 +826,30 @@ fn ntfy(target: &Target, head: &Head, message: &str, first: bool) -> String {
     New::Object(members).compact()
 }
 
-/// A Gotify notice: its title for the first, its message in Markdown, its
-/// priority, and the extras that say it is Markdown and, for the first,
-/// the link it opens (<https://gotify.net/docs/msgextras>).
+/// A Gotify notice: its title for the first, its message, its priority, and
+/// the extras that say whether it is Markdown or plain text and, for the first,
+/// the link it opens and the marker it carries, with its route where it
+/// has one (<https://gotify.net/docs/msgextras>). The server gives each
+/// extra back with the notice, as it was sent.
 fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
-    let priority = target.priority.map(|level| level.to_string());
+    let key = target.notice_mark();
+    let priority = target.priority;
     let mut members = Vec::new();
     if first {
         members.push(("title", New::String(&head.plain)));
     }
     members.push(("message", New::String(message)));
-    if let Some(priority) = &priority {
-        members.push(("priority", New::Number(priority)));
+    if let Some(priority) = priority {
+        members.push(("priority", New::from(priority)));
     }
+    let shown = if target.is_plain_text() {
+        PLAIN
+    } else {
+        MARKDOWN
+    };
     let mut extras = vec![(
         "client::display",
-        New::Object(vec![("contentType", New::String(MARKDOWN))]),
+        New::Object(vec![("contentType", New::String(shown))]),
     )];
     if let (true, Some((url, _))) = (first, &head.link) {
         extras.push((
@@ -853,6 +859,13 @@ fn gotify(target: &Target, head: &Head, message: &str, first: bool) -> String {
                 New::Object(vec![("url", New::String(url))]),
             )]),
         ));
+    }
+    if let (true, Some(marker)) = (first, &head.marker) {
+        let mut mark = vec![("marker", New::String(marker))];
+        if let Some(route) = &head.route {
+            mark.push(("route", New::String(route)));
+        }
+        extras.push((key.as_str(), New::Object(mark)));
     }
     members.push(("extras", New::Object(extras)));
     New::Object(members).compact()
@@ -879,15 +892,14 @@ pub(crate) fn counted(target: &Target, head: &Head, part: &Text, first: bool) ->
             .count(BREAK)
             .saturating_add(Measure::Graphemes.count(link).max(url))
     });
-    status_counted(target, &text).saturating_add(link)
+    status_counted(&target.statuses, &text).saturating_add(link)
 }
 
 /// A Mastodon status of `text`, as [`counted`] counts one: the graphemes
-/// of the account's warning and of `text`, with
+/// of the warning of `statuses` and of `text`, with
 /// [`Statuses::url_length`](crate::Statuses::url_length) more for each web
 /// address in it, which is never less than Mastodon's count.
-pub(crate) fn status_counted(target: &Target, text: &str) -> usize {
-    let statuses = &target.statuses;
+pub(crate) fn status_counted(statuses: &Statuses, text: &str) -> usize {
     let lower = text.to_ascii_lowercase();
     let addresses = ["http://", "https://"]
         .iter()

@@ -209,9 +209,14 @@ state = "reviewed"
 source = "25b85c76ce3a176d"
 
 [migration.unfinished]
-message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begonnen en niet afgemaakt; bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan"
+message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is begonnen en staat niet als gedaan geregistreerd; misschien voert een ander proces hem nog uit, en als dat niet zo is: bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan"
 state = "reviewed"
-source = "f4e93ea4c580f146"
+source = "48873e1875c91f99"
+
+[migration.moved]
+message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is helemaal uitgevoerd terwijl de registratie ervan is verwijderd, zoals een herstel doet, dus nergens staat dat hij is uitgevoerd; draai terug wat hij heeft gewijzigd voordat de migraties opnieuw lopen"
+state = "reviewed"
+source = "ac99a0997118b165"
 
 [migration.control]
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", begint of beëindigt een transactie; elke migratie loopt in de transactie die ze krijgt"
@@ -227,6 +232,11 @@ source = "32c3b9892138eecf"
 message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is mislukt, en wat hij ervoor wijzigde, is misschien bewaard; hij is geregistreerd als begonnen: {$reason}"
 state = "reviewed"
 source = "9cc6e51539c73d9b"
+
+[migration.failed_unknown]
+message = "migratie {$version :integer useGrouping=never}, \"{$name}\", is mislukt: {$reason}; of hij is bewaard, is niet bekend, want de registratie van de migraties kon daarna niet worden gelezen: {$read}"
+state = "reviewed"
+source = "68e362f8006fcea5"
 
 [migration.missing]
 message = "de lijst heeft geen migratie {$version :integer useGrouping=never}"
@@ -409,14 +419,24 @@ state = "reviewed"
 source = "2cebb15ff2fa9d8d"
 
 [explained.unfinished.what]
-message = "Een migratie is begonnen en niet afgemaakt."
+message = "Een migratie is begonnen en staat niet als gedaan geregistreerd: hij is halverwege gestopt, of een ander proces voert hem nog uit."
 state = "reviewed"
-source = "66cc8db58f39a5aa"
+source = "5974bd8201893537"
 
 [explained.unfinished.todo]
-message = "Bekijk wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
+message = "Zorg dat geen proces hem nog uitvoert, bekijk dan wat hij heeft achtergelaten, en herstel hem als ongedaan of gedaan."
 state = "reviewed"
-source = "d83194c50b39fffb"
+source = "797e5ae10c6ab264"
+
+[explained.moved.what]
+message = "Een migratie is uitgevoerd, en de registratie ervan is intussen verwijderd."
+state = "reviewed"
+source = "7a47786ca983cf98"
+
+[explained.moved.todo]
+message = "Draai terug wat hij heeft gewijzigd voordat de migraties opnieuw lopen, en herstel een migratie pas als geen proces hem uitvoert."
+state = "reviewed"
+source = "65ddca0fbc63f4d1"
 
 [explained.foreign.what]
 message = "De registratie van uitgevoerde migraties bevat een rij die er geen is."

@@ -6,14 +6,14 @@ python3 .github/scripts/flags.py   (the scripts job runs it)
 A flag one of them refuses, or two it refuses together, fails every shard
 of a run only once the run has built for many minutes, so each flag set is
 asked here first. cargo-mutants is run on each set as a workflow passes it
-to mutants.sh, and as standalone.sh passes it in each workspace under
-standalone/, with `--list` and a diff that touches nothing: it reads its
+to mutants.sh, as standalone.sh passes it in each workspace under
+standalone/, and as vectors-waived.sh passes it for a crate, with `--list` and a diff that touches nothing: it reads its
 options and its configuration, and tests no mutant. A shard's command is
 asked too as kit-mutants.sh hands it its names, and has to list those
 names and no other.
 
-cargo-hack is asked to list the commands php-ext.sh's features step would
-run, and runs none.
+cargo-hack is asked to list the commands the features steps of php-ext.sh
+and python.sh would run, and runs none.
 
 It needs the cargo-mutants and cargo-hack install-tool.sh pins."""
 import os
@@ -27,6 +27,8 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # What a shard's arguments name, given a value for the question.
 SHARD = {"${SHARD}": "0", "${SHARDS}": "8"}
+# The scripts with a features step, and the manifest each names there.
+FEATURES = {"php-ext.sh": "bindings/php/Cargo.toml", "python.sh": "bindings/python/Cargo.toml"}
 
 
 def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
@@ -48,14 +50,23 @@ def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
     return found
 
 
+def waived_mutants(root: pathlib.Path) -> list[str]:
+    """The arguments vectors-waived.sh passes cargo mutants beside a crate's
+    package, diff and output."""
+    called = re.search(r"^flags=\((.*)\)$", (root / ".github/scripts/vectors-waived.sh").read_text(), re.M)
+    if called is None:
+        raise ValueError("vectors-waived.sh sets no `flags=(...)` for cargo mutants")
+    return shlex.split(called.group(1))
+
+
 def standalone_mutants(root: pathlib.Path) -> list[str]:
     """The arguments standalone.sh's mutants step passes cargo mutants, after
     the variables it sets for it, such as nextest's profile, and bounded.sh,
     which it runs cargo mutants under."""
     text = (root / ".github/scripts/standalone.sh").read_text()
-    called = re.search(r"^\s*mutants\) (?:[A-Z_]+=\S+ )*(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
+    called = re.search(r"^\s*mutants\) try mutants (?:env (?:[A-Z_]+=\S+ )+)?(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
     if called is None:
-        raise ValueError("standalone.sh has no `mutants) cargo mutants ... ;;` step")
+        raise ValueError("standalone.sh has no `mutants) try mutants cargo mutants ... ;;` step")
     return shlex.split(called.group(1))
 
 
@@ -67,16 +78,16 @@ def standalone(root: pathlib.Path) -> list[str]:
     return listed.stdout.split()
 
 
-def hack_features(root: pathlib.Path) -> list[str]:
-    """The arguments php-ext.sh's features step passes cargo hack, up to the
-    lints it hands clippy, with the manifest it names."""
-    for line in (root / ".github/scripts/php-ext.sh").read_text().splitlines():
+def hack_features(root: pathlib.Path, script: str) -> list[str]:
+    """The arguments the features step of `script` passes cargo hack, up to
+    the lints it hands clippy, with the manifest it names."""
+    for line in (root / ".github/scripts" / script).read_text().splitlines():
         step = line.strip()
-        given = step.removeprefix("features) cargo hack ")
+        given = step.removeprefix("features) try features cargo hack ")
         if given != step and " -- " in given and given.endswith(" ;;"):
             given = given.split(" -- ", 1)[0]
-            return shlex.split(given.replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
-    raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
+            return shlex.split(given.replace('"${manifest[@]}"', f"--manifest-path {FEATURES[script]}"))
+    raise ValueError(f"{script} has no `features) try features cargo hack ... -- ... ;;` step")
 
 
 def handed(every: list[str]) -> list[str]:
@@ -116,6 +127,19 @@ def sets_refused(mutants: str, env: dict, selected: pathlib.Path) -> list[str]:
     return problems
 
 
+def features_refused() -> list[str]:
+    """What cargo-hack refuses of each features step. It names the commands
+    it would run, and runs none."""
+    problems = []
+    for script in FEATURES:
+        argv = hack_features(ROOT, script)
+        said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
+        print(f"flags: cargo hack {' '.join(argv)} ({script}): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-hack refuses {script}'s {' '.join(argv)}: {said}")
+    return problems
+
+
 def main() -> int:
     problems = []
     with tempfile.TemporaryDirectory() as temp:
@@ -146,6 +170,13 @@ def main() -> int:
         if listed.returncode != 0 or sorted(listed.stdout.splitlines()) != sorted(handed(every)):
             problems.append(f"cargo-mutants lists {listed.stdout.splitlines()} where a shard is handed "
                             f"{handed(every)}: {listed.stderr.strip()}")
+        # A crate passed by its waiver, tested against its vectors alone.
+        argv = waived_mutants(ROOT)
+        said = ask_mutants(["cargo", "mutants", "--package", "lunarlight-clock", "--in-diff", str(empty), "--output",
+                            temp, *argv, "--list"], ROOT, dict(os.environ))
+        print(f"flags: cargo mutants {' '.join(argv)} (vectors-waived.sh): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-mutants refuses vectors-waived.sh's {' '.join(argv)}: {said}")
         argv = standalone_mutants(ROOT)
         names = standalone(ROOT)
         if not names:
@@ -156,12 +187,7 @@ def main() -> int:
             print(f"flags: cargo mutants {' '.join(argv)} (standalone.sh {name}): {said or 'taken'}")
             if said:
                 problems.append(f"cargo-mutants refuses standalone.sh's {' '.join(argv)} in {name}: {said}")
-    # cargo hack names the commands it would run, and runs none.
-    argv = hack_features(ROOT)
-    said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
-    print(f"flags: cargo hack {' '.join(argv)} (php-ext.sh): {said or 'taken'}")
-    if said:
-        problems.append(f"cargo-hack refuses php-ext.sh's {' '.join(argv)}: {said}")
+    problems += features_refused()
     for problem in problems:
         print(f"::error::{problem}")
     return 1 if problems else 0

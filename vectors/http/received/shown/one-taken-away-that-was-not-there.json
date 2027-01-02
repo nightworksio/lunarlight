@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "received/shown/one-taken-away-that-was-not-there",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Server",
+        "nginx"
+      ]
+    ],
+    "shown": {
+      "without": [
+        "Server"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "Server",
+        "[REDACTED]"
+      ]
+    ]
+  }
+}

@@ -113,10 +113,10 @@ fn runs(cell: &str) -> bool {
 
 /// Whether `cell` is a plain decimal number and nothing else, which a
 /// spreadsheet reads as a number: an optional sign, digits, and optionally
-/// a point and digits.
+/// one decimal sign, a point or a comma, and digits.
 fn plain_number(cell: &str) -> bool {
     let unsigned = cell.strip_prefix(['+', '-']).unwrap_or(cell);
-    let mut parts = unsigned.splitn(2, '.');
+    let mut parts = unsigned.splitn(2, ['.', ',']);
     let digits = |part: Option<&str>| {
         part.is_some_and(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
     };
@@ -131,7 +131,7 @@ fn refused(bytes: &[u8], limits: &Limits, error: &Error) {
             assert!(bytes.len() > most);
         }
         Kind::NotText => {
-            let at = error.at().expect("a byte that is not text has a place");
+            let at = error.at();
             assert!(at < bytes.len(), "{at} is past {} bytes", bytes.len());
         }
         Kind::TooManyRows { most } => assert_eq!(most, limits.most_rows()),
@@ -142,10 +142,19 @@ fn refused(bytes: &[u8], limits: &Limits, error: &Error) {
         Kind::Unclosed => {}
         kind => panic!("{} is no refusal of a reading", kind.name()),
     }
-    if !matches!(
-        error.reason(),
-        Kind::TooLarge { .. } | Kind::TooManyRows { .. } | Kind::TooManyFileCells { .. }
-    ) {
-        assert!(error.line().is_some_and(|line| line >= 1));
-    }
+    // Every refusal is at a byte of the file, on a line no further than
+    // its line ends: a row starts within the file, and a file too large is
+    // refused at the limit, which is within it.
+    assert!(
+        error.at() <= bytes.len(),
+        "{} is past {} bytes",
+        error.at(),
+        bytes.len()
+    );
+    let ends = bytes.iter().filter(|byte| **byte == b'\n').count();
+    assert!(
+        error.line() >= 1 && error.line() <= ends.saturating_add(1),
+        "line {}",
+        error.line()
+    );
 }

@@ -1,0 +1,29 @@
+{
+  "component": "hls",
+  "case": "every/limits/expanded-exact",
+  "input": {
+    "playlist": "#EXT-X-DEFINE:NAME=\"a\",VALUE=\"xy\"\n{$a}{$a}\n",
+    "limits": {
+      "bytes": 99,
+      "lines": 9,
+      "expanded": 4
+    },
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "{$a}{$a}",
+          "reference": "xyxy",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-DEFINE:NAME=\"a\",VALUE=\"xy\"\n{$a}{$a}\n"
+    }
+  }
+}

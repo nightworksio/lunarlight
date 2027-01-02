@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["spin", "key-value", "sqlite", "wasi", "store"]
+categories = ["database", "wasm"]
 
 # What the test runs in Spin: a component that serves the suite.
 [[example]]
@@ -17,11 +19,9 @@ crate-type = ["cdylib"]
 [dependencies]
 # The timeouts a Postgres address is given, held to what Postgres holds.
 lunarlight-clock.workspace = true
-# A versionstamp, written in lower-case hexadecimal.
+# A versionstamp, written in lower-case hexadecimal, and the percent-coding
+# that reads and writes a Postgres address's query as the host does.
 lunarlight-encoding.workspace = true
-# Percent-coding, which reads and writes a Postgres address's query as the
-# host does.
-lunarlight-http.workspace = true
 lunarlight-rand.workspace = true
 # The marker a value of the database shows in its place.
 lunarlight-secret.workspace = true
@@ -49,3 +49,9 @@ wasip2.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for a WebAssembly component alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-wasip2"]

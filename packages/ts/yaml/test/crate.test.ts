@@ -334,7 +334,7 @@ const EDIT: readonly Case[] = [
         { kind: 'edit', how: 'put', text: '?\r...', path: ['new'], value: 'v' },
         { ok: '?\rnew: v\r...' },
     ],
-    [{ kind: 'edit', how: 'put', text: '\r:', path: ['new'], value: 'v' }, { ok: '\rnew: v\r:' }],
+    [{ kind: 'edit', how: 'put', text: '\r:', path: ['new'], value: 'v' }, { ok: '\r:\rnew: v\r' }],
     [
         { kind: 'edit', how: 'put', text: ': []', path: ['new', 'deeper'], value: 'v w' },
         { ok: ': []\nnew:\n  deeper: v w\n' },
@@ -386,7 +386,7 @@ const EDIT: readonly Case[] = [
         { error: 'no_path', at: 4, line: 1 },
     ],
     [{ kind: 'edit', how: 'put', text: '\r', path: ['new'], value: 'v' }, { ok: '\rnew: v\r' }],
-    [{ kind: 'edit', how: 'put', text: ':', path: ['new'], value: 'v' }, { ok: 'new: v\n:' }],
+    [{ kind: 'edit', how: 'put', text: ':', path: ['new'], value: 'v' }, { ok: ':\nnew: v\n' }],
     [
         { kind: 'edit', how: 'put', text: '-  :', path: ['0', 'new', 'deeper'], value: 'v w' },
         { ok: '-  :\n   new:\n     deeper: v w\n' },
@@ -394,7 +394,7 @@ const EDIT: readonly Case[] = [
     [{ kind: 'edit', how: 'set', text: '- #-', path: ['0'], value: 'x' }, { ok: '- x #-' }],
     [
         { kind: 'edit', how: 'put', text: ': \n\r', path: ['new'], value: 'v' },
-        { ok: 'new: v\n: \n\r' },
+        { ok: ': \nnew: v\n\r' },
     ],
     [
         { kind: 'edit', how: 'put', text: 'a:\n : \r:', path: ['a', 'new'], value: 'v' },

@@ -1,7 +1,7 @@
 # lunarlight-gzip
 
-Layer 1, values: gzip read from bytes to bytes, within limits, and
-written, whole or in pieces.
+Layer 1, values: gzip read within limits and written, bytes to bytes,
+whole or in pieces.
 
 A release, a backup and an upload each arrive packed, and each is a
 stranger's bytes. A kilobyte of gzip says nothing of how much it holds:
@@ -34,11 +34,18 @@ So gzip is read here against bounds that hold before a byte is made:
 - Every checksum is held: the header's own where it has one, and each
   member's CRC-32 and size. What follows the last member must be a
   member.
+- An `Unpacker` reads a stream a piece at a time, and answers the bytes
+  each piece makes ready. It holds the 32 KiB a match may reach back to
+  and what came of a step that has not wholly come: a header's field,
+  a block's codes, a symbol, or a stored block of at most 64 KiB. Its
+  pieces are what `read` answers of the whole, and so is its refusal,
+  wherever the stream was cut: the bound on the ratio is held to the
+  bytes given so far, and what would pass it waits for more.
 
 And gzip is written here, one member of the crate's own deflate:
 
 - `write()` packs bytes that are there, and a `Packer` those of a
-  stream, a piece at a time, holding at most 64 KiB of them. The pieces
+  stream, a piece at a time, holding at most 96 KiB of them. The pieces
   are the gzip of the whole, wherever they were cut.
 - The same bytes are the same gzip on every host and at every time: the
   header says no time, no name and no system.
@@ -67,7 +74,8 @@ gzip, and are refused as no member.
 ## Nothing printed
 
 An `Error` holds a kind and a place in the input, and nothing of the
-bytes, and a `Packer` shows how many wait and none of them.
+bytes, and a `Packer` or an `Unpacker` shows how many bytes wait and none
+of them.
 
 With the `problem` feature, which is off by default, `Error`
 explains itself as a `lunarlight_problem::Problem`.
@@ -85,7 +93,7 @@ assert_eq!(read(&packed, Limits::new())?, b"hello");
 // A bound on what comes out is held before the bytes are made.
 let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
 assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
-assert_eq!((small.kind(), small.place()), ("too_large", 15));
+assert_eq!((small.kind(), small.at()), ("too_large", 15));
 
 // What is written is read again, and is the same each time.
 assert_eq!(read(&write(b"hello"), Limits::new())?, b"hello");

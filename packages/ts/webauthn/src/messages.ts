@@ -142,7 +142,7 @@ export function kindCrossOrigin(): said.Message {
 
 /** A frame is a page within another page. */
 export function kindTopOrigin(): said.Message {
-    return new said.Message('webauthn.kind.top_origin', 'the page the frame ran in is not one of the configured top origins');
+    return new said.Message('webauthn.kind.top_origin', 'the browser does not name the page the frame ran in, or it is not one of the configured top origins');
 }
 
 /** CBOR is the name of a binary format; the three names are those of its members and stay as they are. */
@@ -340,22 +340,6 @@ export function kindUnverifiable(): said.Message {
     return new said.Message('webauthn.kind.unverifiable', 'the verifier would not check the signature');
 }
 
-/** What is one of the messages under `kind` or `metadata`. The reason is a message of its own, which says why a key or a certificate is refused. */
-export function because(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('webauthn.because', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('reason', said.nested(reason.said)),
-    ]);
-}
-
-/** What is one of the messages under `metadata`. The reason is the words of the HTTP client that asked, in English. */
-export function becauseUnanswered(what: said.Message, reason: string): said.Message {
-    return new said.Message('webauthn.because_unanswered', `${what.english}: ${reason}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.privately('reason', said.text(reason)),
-    ]);
-}
-
 /** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. */
 export function metadataUnanswered(): said.Message {
     return new said.Message('webauthn.metadata.unanswered', 'the metadata service did not answer');
@@ -409,24 +393,4 @@ export function metadataOlder(): said.Message {
 /** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It names the day its next issue is due. */
 export function metadataExpired(): said.Message {
     return new said.Message('webauthn.metadata.expired', "the metadata's next issue is overdue");
-}
-
-/** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The answer was longer than this many bytes. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('webauthn.part.limit', `${what.english}, which is ${most} byte`, given);
-    }
-    return new said.Message('webauthn.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
-/** The metadata is a list of the models of authenticators, which the FIDO Alliance signs and publishes. It follows one of the messages under `metadata`. The status is the number of an HTTP answer, such as 404. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('webauthn.part.status', `${what.english} (${status})`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
 }

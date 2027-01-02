@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use JsonSerializable;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
+use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
 use TypeError;
+use ValueError;
 
 /**
  * The extension's redact classes beyond what the vectors ask: the sets of keys and shapes that
@@ -61,9 +63,50 @@ final class RedactClassesTest extends TestCase
         $text = 'hunter2 swordfish opensesame';
         self::assertSame(
             '[REDACTED:DB] [REDACTED:VAULT] [REDACTED]',
-            new Redactor(new Rules(known: $known, named_known: true))->text($text),
+            new Redactor(new Rules(known: $known, namedKnown: true))->text($text),
         );
         self::assertSame('[REDACTED] [REDACTED] [REDACTED]', new Redactor(new Rules(known: $known))->text($text));
+    }
+
+    public function testAKnownValueIsReplacedByATextOfItsOwn(): void
+    {
+        $rules = new Rules(known: ['DB' => 'hunter2'])->withKnownAs('<user>', ['ANA' => ['ana', 'anna'], 'bob']);
+
+        $redactor = new Redactor($rules);
+        self::assertSame('<user> <user> <user> [REDACTED]', $redactor->text('ana anna bob hunter2'));
+        self::assertSame(['marker' => '[REDACTED]', 'known' => 4, 'handed' => 0], $rules->__debugInfo());
+        try {
+            new Redactor($rules->withKnownAs('', ['x']));
+            self::fail('an empty text was taken');
+        } catch (InvalidRule $refused) {
+            self::assertSame('replacement', $refused->reason);
+            self::assertSame($refused->getMessage(), InvalidRule::replacement()->getMessage());
+        }
+    }
+
+    public function testAKnownValueTooShortIsShownAndNamed(): void
+    {
+        $rules = new Rules(known: ['PIN' => '123', 'DB' => 'hunter2', 'abc', '']);
+
+        $redactor = new Redactor($rules->withShortestKnown(4));
+        self::assertSame('123 abc [REDACTED]', $redactor->text('123 abc hunter2'));
+        self::assertEqualsCanonicalizing(['PIN', null], $redactor->leftOut());
+        self::assertSame([], new Redactor($rules)->leftOut());
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('the shortest known value is of 1 character or more');
+        $rules->withShortestKnown(0);
+    }
+
+    public function testEachProofOfAShapeIsAskedFor(): void
+    {
+        $both = new Shape('id', 'id ([0-9a-z]+)', ['[0-9]', '[a-z]']);
+
+        $redactor = new Redactor(new Rules(shapes: [$both]));
+        self::assertSame('id 12 id ab id [REDACTED]', $redactor->text('id 12 id ab id a1'));
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('a proof is a pattern, or a list of patterns');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        new Shape('id', 'id', [1]);
     }
 
     public function testANameUnderAReferenceAndAValueHandedAreLeft(): void
@@ -216,7 +259,7 @@ final class RedactClassesTest extends TestCase
 
     public function testTheLongestLineReadWholeIsTheCrates(): void
     {
-        self::assertSame(Tables::of('redact')['LONGEST'], Redactor::LONGEST_LINE);
+        self::assertSame(Tables::of('redact')['LONGEST_LINE'], Redactor::LONGEST_LINE);
     }
 
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void
@@ -240,6 +283,26 @@ final class RedactClassesTest extends TestCase
         self::assertStringNotContainsString('hunter', print_r($described, true));
         self::assertIsArray($described['previous']);
         self::assertSame(['class', 'message', 'at', 'trace'], array_keys($described['previous']));
+    }
+
+    /**
+     * A list, a date and bytes that are no text are no result of a test and no name of a secret, so a
+     * key removes them as the engine removes a list, and a name that is no text is counted once.
+     */
+    public function testAKeyRemovesWhatIsNoScalarAsTheEngineRemovesAList(): void
+    {
+        $redactor = new Redactor(new Rules('[X]', known: ['hunter2']));
+        $report = new Report();
+        self::assertSame(
+            ['pass' => '[X]', 'password' => '[X]', 'token' => '[X]', "\xFF [X]" => [['said' => '[X]'], 1.5]],
+            $redactor->value([
+                'pass' => [12],
+                'password' => "\xFF",
+                'token' => new DateTimeImmutable(),
+                "\xFF hunter2" => [['said' => 'hunter2'], 1.5],
+            ], $report),
+        );
+        self::assertSame(['key:pass' => 1, 'key:password' => 1, 'key:token' => 1, 'known' => 2], $report->toArray());
     }
 
     public function testBytesThatAreNoTextAreRedactedAsBytesAndCounted(): void

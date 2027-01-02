@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/an-escaped-quote-in-the-word-of-a-here-document-does-not-end-it",
+  "input": {
+    "text": "password: <<<\"ab\\\" zqx\"\nzqx"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: <<<[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

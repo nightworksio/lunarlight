@@ -27,7 +27,7 @@ set an output or stop every command after it. Here both are values:
   names a variable it cannot go on without. Nothing here reads the
   environment or a file: the caller hands over the variables, its own
   text lent or given, and the event a GitHub-style runner names
-  (`Job::with_event`).
+  (`Job::event`).
 - Workflow commands written as the runner reads them: an
   `Annotation`, the `masks` of a secret, and an `output` between
   delimiters, each of which nothing it holds can end early.
@@ -39,7 +39,7 @@ set an output or stop every command after it. Here both are values:
   (`inert_json_within`).
 - `Inline` and `Summary`: text quoted in a step's summary that is no
   Markdown, and a summary that keeps within the size a runner takes
-  (`STEP_SUMMARY`), saying what it left out.
+  (`MOST_STEP_SUMMARY_BYTES`), saying what it left out.
 - `id_token`, the run's own OIDC ID token from what its CI hands the
   job: held in a variable on GitLab CI, which a job's `id_tokens`
   names, on `CircleCI` and on Bitbucket Pipelines, or the `Asking`
@@ -55,8 +55,10 @@ set an output or stop every command after it. Here both are values:
   within its bounds: its triggers, its permissions, its jobs, and each
   `uses:` with what it names by the runner's grammar, whether it is
   pinned to a full commit, and the line it is on, for a check to name;
-  each `env` and step's `with` as the text the runner reads, and each
-  line of a `run` with the line it is on, its shell and its directory.
+  each container image a job runs in or beside it, and whether that is
+  pinned to a digest; each `env` and `with` as the text the runner
+  reads, and each line of a `run` with the line it is on, its shell and
+  its directory.
   An expression is kept as text and never evaluated. A composite
   action's `action.yml` runs steps as a job does, and is read the same
   way.

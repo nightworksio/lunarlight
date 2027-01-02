@@ -3,17 +3,13 @@
 
 use std::time::Duration;
 
+use lunarlight_queue::Claims;
 use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
-use lunarlight_store::address::Address;
+use lunarlight_store::address::{Address, BUSY, DATABASE_URL, Unaddressed};
 
 use crate::messages;
-pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
-
-/// How long a transaction waits for another component to let go of a
-/// SQLite database, unless the configuration says otherwise.
-const BUSY: Duration = Duration::from_secs(5);
 
 /// How a Spin component is run.
 ///
@@ -155,18 +151,9 @@ impl Setting for Backend {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Polling {
-    /// How long a message is claimed for: five minutes unless it is set,
-    /// well beyond a handler's longest run and the difference between two
-    /// machines' clocks. A message whose consumer stopped is due again once
-    /// it is over.
-    pub visibility: Duration,
-    /// How long the id of a message that is done is remembered, so that one
-    /// sent again under it is not done again: a day unless it is set. The
-    /// queue lets go of older ones as it is polled.
-    pub remembered: Duration,
-    /// How many messages of a queue one poll claims at most: ten unless it
-    /// is set.
-    pub batch: u32,
+    /// How its messages are claimed, as every host's queue claims them unless
+    /// it is set.
+    pub claims: Claims,
     /// How many times a tick polls while a queue had a whole batch due,
     /// one at least: five unless it is set, so that a tick ends while Spin
     /// still lets it run, and the next takes up what is left.
@@ -178,9 +165,7 @@ impl Polling {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            visibility: Duration::from_secs(300),
-            remembered: Duration::from_hours(24),
-            batch: 10,
+            claims: Claims::new(),
             rounds: 5,
         }
     }

@@ -1,16 +1,25 @@
-//! The rows of the engines, and of the adapters that stand among them.
+//! The rows of the engines, and of the adapters and backends that stand
+//! among them.
 
-use crate::layout::{Bans, Role, Row};
-use crate::table::{Component, Layer, adapter, at, core};
+use crate::layout::{Role, Row};
+use crate::table::{Component, Layer, adapter, at, backend, core};
 
-/// Every engine, and each adapter of one.
+/// Every engine, and each adapter and backend of one.
 pub(super) const ENGINES: &[Component] = &[
     // What Slack's Web API means by the error codes it answers with, which
     // `gateway` and `chat` both read from a rank above it. It names
     // nothing.
     core("lunarlight-slack", Layer::Engines),
     core("lunarlight-redact", Layer::Engines),
-    core("lunarlight-webhook", Layer::Engines),
+    // An `OpenID` Connect ID token, or a bearer token, held to the rules a
+    // caller states: its key set and its signature `crypto`'s, its times
+    // `clock`'s and its claims' patterns `glob`'s. It names nothing of its
+    // layer.
+    core("lunarlight-openid", Layer::Engines),
+    // The vendors' webhook schemes. Its `id-token` feature checks the
+    // token Microsoft's Bot Framework sends under the rules of `openid`, so
+    // it stands a rank above it.
+    at(1, core("lunarlight-webhook", Layer::Engines)),
     core("lunarlight-statement", Layer::Engines),
     core("lunarlight-messageformat", Layer::Engines),
     // A crate's messages, each one of `messageformat`'s, in a file for each
@@ -25,15 +34,13 @@ pub(super) const ENGINES: &[Component] = &[
     // AWS's signatures and endpoints, over `http`'s request.
     core("lunarlight-aws", Layer::Engines),
     // A function run under Lambda's runtime API over any `Http`, each HTTP
-    // request read as `aws`'s payload. It reaches nothing the workspace
-    // bans, so the bans hold it as they hold a core crate. It stands a
-    // rank above `aws`, which it adapts.
-    Component {
-        rank: 1,
-        bans: Bans::Workspace,
-        outside: Some(&["jiff"]),
-        ..adapter("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws")
-    },
+    // request read as `aws`'s payload. It reaches no runtime and nothing
+    // the workspace bans, so it is a backend, held to every rule of a core
+    // crate. It stands a rank above `aws`, whose payloads it carries.
+    at(
+        1,
+        backend("lunarlight-aws-lambda", Layer::Engines, "lunarlight-aws"),
+    ),
     core("lunarlight-feed", Layer::Engines),
     // Signatures that travel with a message, over `http`'s structured
     // fields and `json`'s canonical form.
@@ -57,8 +64,10 @@ pub(super) const ENGINES: &[Component] = &[
     // `json`.
     core("lunarlight-sigstore", Layer::Engines),
     // Mail as values: messages written as RFC 5322 writes them, and an
-    // SMTP dialogue that sends and reads bytes it is handed.
-    core("lunarlight-mail", Layer::Engines),
+    // SMTP dialogue that sends and reads bytes it is handed. A refusal of
+    // Amazon SES's is named as `aws`'s protocol names one, so it stands a
+    // rank above `aws`.
+    at(1, core("lunarlight-mail", Layer::Engines)),
     // Discord's Gateway and Slack's Socket Mode as sessions that do no I/O,
     // over `http`'s request and response and `json`'s reader, with
     // Slack's error codes read as `slack`, a rank below it, reads them.
@@ -73,17 +82,18 @@ pub(super) const ENGINES: &[Component] = &[
     core("lunarlight-config", Layer::Engines),
     // Requests to language models that answer within a JSON schema, and
     // their answers read, over `http`'s request and response, `json`'s
-    // bounded reader and `secret`'s keys.
-    core("lunarlight-llm", Layer::Engines),
+    // bounded reader and `secret`'s keys. A refusal of Bedrock's is named
+    // as `aws`'s protocol names one, so it stands a rank above `aws`.
+    at(1, core("lunarlight-llm", Layer::Engines)),
     // `llm`'s port over the models Workers AI runs, through a Worker's
     // binding. An adapter stands a rank above what it adapts.
     at(
-        1,
+        2,
         adapter("lunarlight-llm-workers", Layer::Engines, "lunarlight-llm"),
     ),
     // `llm`'s port over the models Spin runs, through its `llm` interface.
     at(
-        1,
+        2,
         adapter("lunarlight-llm-spin", Layer::Engines, "lunarlight-llm"),
     ),
     // Short signed tokens for a purpose, with an expiry, signed and checked
@@ -146,7 +156,7 @@ pub(super) const ENGINES: &[Component] = &[
     core("lunarlight-shortcuts", Layer::Engines),
     // The behaviour of a page's parts: a list, a dialog, tabs, a notice, a
     // field, a value kept. Its closed sets are found by their names through
-    // `named`, the way a text runs is `locale`'s, whether a name names a
+    // `named`, the way a text runs is `unicode`'s, whether a name names a
     // credential is `secret`'s, and it names nothing else.
     core("lunarlight-parts", Layer::Engines),
     // The page of a browser, read and told through `web-sys`: an adapter
@@ -179,12 +189,17 @@ pub(super) const ENGINES: &[Component] = &[
     // `exposition`'s, a matcher's expression `re2`'s, and a request's form
     // `http`'s.
     core("lunarlight-promql", Layer::Engines),
+    // An API's routes as a contract: its types read by `schema` through
+    // `typed`, its document by `json`, its clients written by `codegen`, a
+    // route's template, its day of going and its key `http`'s. Its tests
+    // send a client it writes through `client`, a rank below it.
+    at(1, core("lunarlight-contract", Layer::Engines)),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),
     // A post to a chat, written in its vendor's markup through `markdown`'s
-    // chat profiles. It names `oauth`, `webhook` and `slack` of its layer
-    // too, and `gateway`, which is a rank above them, so it stands a rank
-    // above `gateway`.
+    // chat profiles. It names `oauth`, `openid` and `slack` of its layer
+    // too, and `gateway` and `webhook`, which are a rank above them, so it
+    // stands a rank above those.
     at(2, core("lunarlight-chat", Layer::Engines)),
 ];

@@ -16,9 +16,9 @@ export interface Options {
      * written by its name, with {@link namedKnown}, is `[REDACTED:NAME]` whatever this is: the form a
      * secret is shown in and a reference is read in.
      *
-     * It is refused, as `marker`, where it is not one line, is blank, or ends the way it or another
-     * marker the redactor writes begins, as `x[` does before `[REDACTED:NAME]`: what is before such a
-     * one would be read as a marker of its own.
+     * It is refused, as `marker`, where it is not one line, is blank, is shorter than 3 bytes, or
+     * ends the way it or another marker the redactor writes begins, as `ab[` does before
+     * `[REDACTED:NAME]`: what is before such a one would be read as a marker of its own.
      */
     readonly marker?: string | undefined;
     /**
@@ -48,10 +48,20 @@ export interface Options {
      * secret, and looking for it takes an ordinary word out of every line. A blank value is left out.
      *
      * Each is a `Secret`, as the other languages take one, its name what a report calls it, or its
-     * value and name written out. Anything else is refused as `known`: a value that is no text would
+     * value and name written out, with the text that replaces it where the marker is not to. Anything else is refused as `known`: a value that is no text would
      * be looked for as nothing, and found between every two letters.
      */
     readonly known?: readonly KnownValue[] | undefined;
+    /**
+     * The fewest characters of a known value that is looked for, a whole number above 0: one letter
+     * stands for every such letter of a text. One character, unless it is given.
+     *
+     * A shorter value is **shown**, so a caller is told of each: {@link Redactor.leftOut} names them.
+     * It bounds every known value, those a {@link Learned} adds too. A `Learned` leaves its own out by
+     * the length it was made with, silently and before these rules see them, so the longer of the two
+     * lengths holds for what is learned.
+     */
+    readonly shortestKnown?: number | undefined;
     /**
      * The keys under which a secret's name is left, written as {@link keys} is, and with them a
      * marker `[REDACTED:NAME]` that names a secret. None, unless it is given; with no keys, markers
@@ -197,8 +207,9 @@ export interface Engine {
  *
  * **What it holds back.**
  *
- * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
- *   marker have together.
+ * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them
+ *   escaped, six for each of its own, the longest escape and the marker have together. It lets go
+ *   between two escapes, so that what is after reads alone as it does in the whole.
  * - With keys or shapes as well: the line that has not ended. Where a known value itself spans lines,
  *   the lines within its length of the end are held back too.
  * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
@@ -207,7 +218,9 @@ export interface Engine {
  * - Lines that each end as a line of a key's body does, as many as an end with no beginning above it
  *   runs back over: 128. One that does not ends them, and so does one whose word has more before it:
  *   the end of a word begins a body once what is before it is removed, and nothing above it is of
- *   that body then.
+ *   that body then. No more than 64 KiB of them are held: of a line of a body above that, the word
+ *   is let go of as the marker, since an end may still run back over it. The marker stands for what
+ *   the readings leave of it, as a later one may find a key that begins in it.
  * - The lines an end that is itself held may run back over, 128 more at most. Where still more wait,
  *   each for the end on the next line, the first are answered as they stand, but for what the ends
  *   that are held take of them in the first reading.

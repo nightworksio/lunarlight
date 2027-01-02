@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/zero-of-none",
+  "input": {
+    "decimal": "0",
+    "most": "0"
+  },
+  "expect": {
+    "ok": {
+      "digits": true,
+      "leading": 1,
+      "value": "0"
+    }
+  }
+}

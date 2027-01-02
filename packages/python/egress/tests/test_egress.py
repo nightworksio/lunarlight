@@ -9,8 +9,9 @@ from ipaddress import ip_address
 
 import pytest
 
-from lunarlight.egress import Address, Dialed, Egress, NotAHost, Outward, Refused, SpecialUse
+from lunarlight.egress import Address, Dialed, Egress, NotAHost, Outward, Refused, SpecialUse, _looked_up
 from lunarlight.secret import HostFault, Misdirected, MisdirectedKind, Secret, SecretText
+from lunarlight_native import Fault, _native
 from lunarlight_testing import tables
 
 VALUE = "tok-not-a-real-token"
@@ -76,6 +77,26 @@ def test_what_a_resolver_raises_is_the_cause_and_is_not_quoted() -> None:
     assert VALUE not in str(refused.value)
 
 
+def test_an_interrupt_of_a_resolver_ends_the_dial_and_is_no_refusal() -> None:
+    def resolve(host: str) -> Iterable[Address]:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        Egress().dialing("api.out-there", 443, resolve, tls=True)
+
+
+def test_a_dial_writes_a_secret_in_the_clear_only_where_it_says_so() -> None:
+    token = Secret.named("API_TOKEN", VALUE).only_to(["api.out-there"])
+
+    def resolve(host: str) -> Iterable[Address]:
+        return ["192.88.99.10"]
+
+    assert Egress().dialing("api.out-there", 25, resolve, tls=False, writes=[token]).host == "api.out-there"
+    with pytest.raises(Refused) as refused:
+        Egress().dialing("api.out-there", 25, resolve, tls=False, writes=[token], cleartext=True)
+    assert refused.value.misdirected == Misdirected(MisdirectedKind.PLAIN, "API_TOKEN", "api.out-there")
+
+
 def test_a_resolver_that_answers_no_address_is_a_value_error() -> None:
     with pytest.raises(ValueError, match="a resolver answers a list of addresses"):
         Egress().dialing("api.out-there", 443, lambda host: ["here"], tls=True)
@@ -125,3 +146,20 @@ def test_a_url_is_shown_without_what_may_be_a_credential() -> None:
     opened = Egress().opening(url, lambda host: ["192.88.99.10"])
     assert opened.url.expose() == url
     assert repr(opened) == "Opened(wss://api.out-there/live?[REDACTED], addresses=('192.88.99.10',))"
+
+
+class _Asking:
+    """An engine that asks the host ``question``, which no resolver answers."""
+
+    def __init__(self, question: str) -> None:
+        self.question = question
+
+    def answer(self, _: str) -> object:
+        raise AssertionError("it was answered")
+
+
+@pytest.mark.parametrize("question", ['{"port": "clock", "call": "now"}', '{"port": "resolver", "call": "names"}'])
+def test_a_question_that_is_none_of_a_resolver_is_a_fault(question: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_native, "Task", _Asking)
+    with pytest.raises(Fault, match="does not answer"):
+        _looked_up(lambda: _Asking(question), nobody)

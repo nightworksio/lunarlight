@@ -32,13 +32,13 @@ impl Limits {
     /// The most bytes of JSON read, unless the limits say otherwise: 256
     /// KiB, room for every key a provider publishes at once, several times
     /// over.
-    const MOST_BYTES: usize = lunarlight_crypto::Limits::new().most_bytes();
+    const BYTES: usize = lunarlight_crypto::Limits::new().most_bytes();
 
     /// The most keys in a set, those passed over among them, unless the
     /// limits say otherwise.
-    const MOST_KEYS: usize = lunarlight_crypto::Limits::new().most_keys();
+    const KEYS: usize = lunarlight_crypto::Limits::new().most_keys();
 
-    /// The reader's own limits, each its `MOST_` constant.
+    /// The reader's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_crypto::Limits::new())
     }

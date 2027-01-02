@@ -1,4 +1,6 @@
-use super::walk::{index, merged};
+use lunarlight_lines::merged;
+
+use super::walk::index;
 use super::*;
 use crate::value::Value;
 
@@ -342,16 +344,6 @@ fn an_index_is_decimal_digits_without_a_leading_zero() {
     ] {
         assert_eq!(index(step), expected, "{step:?}");
     }
-}
-
-#[test]
-fn ranges_that_overlap_or_touch_are_one() {
-    assert_eq!(
-        merged(vec![5..7, 0..2, 2..3, 6..9, 10..11]),
-        [0..3, 5..9, 10..11]
-    );
-    assert_eq!(merged(vec![3..4, 0..10]), vec![0..10]);
-    assert_eq!(merged(Vec::new()), Vec::<Range<usize>>::new());
 }
 
 #[test]

@@ -3,7 +3,7 @@
 
 use crate::php::read;
 use crate::testing::shape;
-use crate::{Argument, CallKind, Kind, Position, Value};
+use crate::{Argument, CallKind, ErrorKind, Kind, Position, Value};
 
 /// The text of `value`, where it is text.
 fn said(value: &Value) -> Option<&str> {
@@ -190,7 +190,7 @@ fn a_script_or_a_style_sheet_holds_no_text() {
 fn what_is_never_closed_runs_to_the_end() {
     let facts = read("a <p class=\"b");
     assert_eq!(facts.errors.len(), 1);
-    assert_eq!(facts.errors[0].code, "syntax");
+    assert_eq!(facts.errors[0].kind, ErrorKind::Syntax);
     let p = &facts.calls[0];
     assert_eq!(said(&p.arguments[0].value), Some("b"));
     let closing = read("a</p");

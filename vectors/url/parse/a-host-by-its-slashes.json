@@ -1,0 +1,420 @@
+{
+  "component": "url",
+  "case": "parse/a-host-by-its-slashes",
+  "input": {
+    "cases": [
+      {
+        "input": "http:x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:x//y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:/x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http://x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:///x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:\\x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:\\\\x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:/\\x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "https:x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "https:/x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "https:x/y",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "https:////x/y",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "https:\\/\\x/y",
+        "base": null,
+        "origin": false
+      },
+      {
+        "input": "//x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "///x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "/\\x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "\\\\x/y",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "//x/y",
+        "base": "sc://h/a",
+        "origin": false
+      },
+      {
+        "input": "///x/y",
+        "base": "sc://h/a",
+        "origin": false
+      },
+      {
+        "input": "/\\x/y",
+        "base": "sc://h/a",
+        "origin": false
+      },
+      {
+        "input": "\\\\x/y",
+        "base": "sc://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:?q",
+        "base": "http://h/a",
+        "origin": false
+      },
+      {
+        "input": "http:#f",
+        "base": "http://h/a",
+        "origin": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "href": "http://h/x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/x//y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x//y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "https://x/y",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "https://x/y",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "https://x/y",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "https://x/y",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "https://x/y",
+        "protocol": "https:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://x/y",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "sc://x/y",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "x",
+        "hostname": "x",
+        "port": "",
+        "pathname": "/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "sc:///x/y",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "",
+        "hostname": "",
+        "port": "",
+        "pathname": "/x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "sc://h/\\x/y",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/\\x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "sc://h/\\\\x/y",
+        "protocol": "sc:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/\\\\x/y",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/a",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/a",
+        "search": "",
+        "hash": ""
+      },
+      {
+        "href": "http://h/a?q",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/a",
+        "search": "?q",
+        "hash": ""
+      },
+      {
+        "href": "http://h/a#f",
+        "protocol": "http:",
+        "username": "",
+        "password": "",
+        "host": "h",
+        "hostname": "h",
+        "port": "",
+        "pathname": "/a",
+        "search": "",
+        "hash": "#f"
+      }
+    ]
+  }
+}

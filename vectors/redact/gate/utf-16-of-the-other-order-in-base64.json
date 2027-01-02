@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/utf-16-of-the-other-order-in-base64",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "AGwAbwBnAGkAbgAgAC0AcAAgAGgAdQBuAHQAZQByADIAaAB1AG4AdABlAHIAMg=="
+  },
+  "expect": {
+    "ok": true
+  }
+}

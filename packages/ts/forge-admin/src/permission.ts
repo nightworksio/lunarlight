@@ -7,7 +7,7 @@
 //
 // What a GitLab token itself may do is its scopes, which `tokenSelf` reads with the day it expires.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import {
     type Api,
     type Forge,
@@ -218,7 +218,7 @@ function userIdIn(forge: Forge, body: string): number | undefined {
  * `login` as one segment of a path, read as a user's login is.
  *
  * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, longer than is read, or holds a
- *   `/`
+ *   character no login of the forge has, as `Api.user` says
  */
 function loginSegment(api: Api, login: string): string {
     api.user(login);
@@ -240,7 +240,8 @@ export function ownAccess(repository: Repository): Get<AccessLevel> {
  * team or as its owner's: it, or nothing where there is no such account.
  *
  * @throws {ForgeError} `unsupported` on GitLab, which reads a member by its id, as `memberAccess`
- *   asks; and `bad_name` where `login` is empty, `.` or `..`, longer than is read, or holds a `/`
+ *   asks; and `bad_name` where `login` is empty, `.` or `..`, longer than is read, or holds a
+ *   character no login of the forge has, as `Api.user` says
  */
 export function permission(repository: Repository, login: string): Get<Permission> {
     if (repository.forge() === 'gitlab') {
@@ -272,7 +273,7 @@ export function memberAccess(repository: Repository, id: number): Get<Permission
  * organization of that login. Nothing where there is none.
  *
  * @throws {ForgeError} `bad_name` where `login` is empty, `.` or `..`, longer than is read, or
- *   holds a `/`
+ *   holds a character no login of the forge has, as `Api.user` says
  */
 export function userId(api: Api, login: string): Get<number> {
     const named = loginSegment(api, login);
@@ -381,12 +382,18 @@ function granular(found: Members): GranularScope {
     };
 }
 
+/** The token `body` holds, as a {@link Get} reads one. */
+function token(_: Forge, body: string): TokenInfo {
+    return tokenIn(body);
+}
+
 /**
  * The token `body` holds.
  *
  * @throws {ForgeError} `malformed` where it is no token, or the day it expires is not one
+ * @internal
  */
-function token(_: Forge, body: string): TokenInfo {
+export function tokenIn(body: string): TokenInfo {
     const found = members(root(body));
     const expires = maybeText(found, 'expires_at');
     const scoped = maybe(found, 'granular_scopes');

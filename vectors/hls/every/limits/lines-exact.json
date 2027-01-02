@@ -1,0 +1,47 @@
+{
+  "component": "hls",
+  "case": "every/limits/lines-exact",
+  "input": {
+    "playlist": "a\rb\rc\r",
+    "limits": {
+      "bytes": 99,
+      "lines": 3,
+      "expanded": 9
+    },
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "a",
+          "reference": "a",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "b",
+          "reference": "b",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "c",
+          "reference": "c",
+          "resolved": null
+        }
+      ],
+      "written": "a\rb\rc\r"
+    }
+  }
+}

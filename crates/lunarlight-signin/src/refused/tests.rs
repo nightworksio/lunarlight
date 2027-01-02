@@ -13,88 +13,88 @@ pub(crate) const SIGNED_OUT: &str = "The person is not signed in.";
 pub(crate) const FAULTED: &str = "The request was not acted on: the fault is the application's.";
 
 /// One refusal of every kind.
-pub(crate) fn every() -> Vec<SignInRefusal> {
+pub(crate) fn every() -> Vec<SignInError> {
     vec![
-        SignInRefusal::NoBearer { needs: &[] },
-        SignInRefusal::Unread,
-        SignInRefusal::Bearer {
+        SignInError::NoBearer { needs: &[] },
+        SignInError::Unread,
+        SignInError::Bearer {
             reason: lunarlight_token::Kind::Expired,
         },
-        SignInRefusal::BearerEnded,
-        SignInRefusal::AccessKey {
+        SignInError::BearerEnded,
+        SignInError::AccessKey {
             reason: crate::KeyFault::Expired,
         },
-        SignInRefusal::Unmade {
+        SignInError::Unmade {
             reason: crate::Unmade::Beyond,
         },
-        SignInRefusal::Scope {
+        SignInError::Scope {
             needs: &["notes:read", "notes:write"],
         },
-        SignInRefusal::NoSession,
-        SignInRefusal::SessionIdle,
-        SignInRefusal::SessionExpired,
-        SignInRefusal::CrossOrigin,
-        SignInRefusal::CsrfToken,
-        SignInRefusal::NoFlow,
-        SignInRefusal::FlowExpired,
-        SignInRefusal::State,
-        SignInRefusal::Callback {
+        SignInError::NoSession,
+        SignInError::SessionIdle,
+        SignInError::SessionExpired,
+        SignInError::CrossOrigin,
+        SignInError::CsrfToken,
+        SignInError::NoFlow,
+        SignInError::FlowExpired,
+        SignInError::State,
+        SignInError::Callback {
             reason: lunarlight_oauth::Reason::Malformed,
         },
-        SignInRefusal::Denied {
+        SignInError::Denied {
             code: Some("access_denied".to_owned()),
         },
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
             code: Some("invalid_grant".to_owned()),
         },
-        SignInRefusal::Keys {
+        SignInError::Keys {
             reason: lunarlight_oauth::Reason::Busy,
             code: None,
         },
-        SignInRefusal::UserInfo {
+        SignInError::UserInfo {
             reason: lunarlight_oauth::Reason::Malformed,
         },
-        SignInRefusal::UserInfoSubject,
-        SignInRefusal::Unreachable,
-        SignInRefusal::NoIdToken,
-        SignInRefusal::IdToken {
-            refused: lunarlight_webhook::Refused::WrongNonce,
+        SignInError::UserInfoSubject,
+        SignInError::Unreachable,
+        SignInError::NoIdToken,
+        SignInError::IdToken {
+            refused: lunarlight_openid::TokenError::WrongNonce,
         },
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: lunarlight_webauthn::Kind::Challenge,
         },
-        SignInRefusal::Credentials,
-        SignInRefusal::SecondFactor,
-        SignInRefusal::NoFactor,
-        SignInRefusal::NotFresh,
-        SignInRefusal::Throttled {
+        SignInError::Credentials,
+        SignInError::SecondFactor,
+        SignInError::NoFactor,
+        SignInError::NotFresh,
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(30)),
         },
-        SignInRefusal::Unverified,
-        SignInRefusal::PasswordShort,
-        SignInRefusal::PasswordLong,
-        SignInRefusal::Address,
-        SignInRefusal::NoToken,
-        SignInRefusal::TokenExpired,
-        SignInRefusal::Link {
+        SignInError::Unverified,
+        SignInError::PasswordShort,
+        SignInError::PasswordLong,
+        SignInError::Address,
+        SignInError::NoToken,
+        SignInError::TokenExpired,
+        SignInError::Link {
             reason: crate::Unusable::Refused(lunarlight_token::Kind::AlreadyUsed),
         },
-        SignInRefusal::Accounts,
-        SignInRefusal::Forbidden {
+        SignInError::Accounts,
+        SignInError::Forbidden {
             ability: "note.edit",
         },
-        SignInRefusal::NotFound {
+        SignInError::NotFound {
             hidden: Some("note.read"),
         },
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Unavailable,
         },
-        SignInRefusal::Unrandom,
-        SignInRefusal::Overfull {
+        SignInError::Unrandom,
+        SignInError::Overfull {
             what: "session's cookie",
         },
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "session's cookie",
         },
     ]
@@ -349,15 +349,15 @@ fn a_refusal_of_a_bearer_credential_alone_challenges() {
     );
     // Whoever sends nothing learns which scopes to ask for.
     let needs = &["notes:read", "notes:write"];
-    let none = SignInRefusal::NoBearer { needs }.challenge();
+    let none = SignInError::NoBearer { needs }.challenge();
     let scoped = "Bearer scope=\"notes:read notes:write\"";
     assert_eq!(none.as_deref(), Some(scoped));
-    let bare = SignInRefusal::NoBearer { needs: &[] }.challenge();
+    let bare = SignInError::NoBearer { needs: &[] }.challenge();
     assert_eq!(bare.as_deref(), Some("Bearer"));
     // A scope no challenge can name is asked for by no route that is wired.
-    let odd = SignInRefusal::Scope { needs: &["a b"] };
+    let odd = SignInError::Scope { needs: &["a b"] };
     assert_eq!(odd.challenge(), None);
-    assert_eq!(SignInRefusal::BearerEnded.cause(), None);
+    assert_eq!(SignInError::BearerEnded.cause(), None);
 }
 
 #[test]
@@ -366,7 +366,7 @@ fn a_store_that_failed_is_named_by_its_side_and_nothing_it_said() {
     let refusal = stored(&error);
     assert_eq!(
         refusal,
-        SignInRefusal::Store {
+        SignInError::Store {
             failed: FailedKind::Refused
         }
     );
@@ -376,19 +376,19 @@ fn a_store_that_failed_is_named_by_its_side_and_nothing_it_said() {
 
 #[test]
 fn a_refusal_shows_its_kind_and_its_cause_alone() {
-    let denied = SignInRefusal::Denied {
+    let denied = SignInError::Denied {
         code: Some("access_denied".to_owned()),
     };
     assert_eq!(
         format!("{denied:?}"),
-        "SignInRefusal { kind: \"denied\", cause: None, .. }"
+        "SignInError { kind: \"denied\", cause: None, .. }"
     );
-    let bearer = SignInRefusal::Bearer {
+    let bearer = SignInError::Bearer {
         reason: lunarlight_token::Kind::Expired,
     };
     let shown = format!("{bearer:?}");
     assert!(
-        shown.starts_with("SignInRefusal { kind: \"bearer\", cause: Some("),
+        shown.starts_with("SignInError { kind: \"bearer\", cause: Some("),
         "{shown}"
     );
 }
@@ -396,14 +396,14 @@ fn a_refusal_shows_its_kind_and_its_cause_alone() {
 #[test]
 fn a_code_a_provider_wrote_is_in_neither_a_refusals_sentence_nor_its_debug() {
     let coded = [
-        SignInRefusal::Denied {
+        SignInError::Denied {
             code: Some("access_denied".to_owned()),
         },
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
             code: Some("incorrect_client_credentials".to_owned()),
         },
-        SignInRefusal::Keys {
+        SignInError::Keys {
             reason: lunarlight_oauth::Reason::Refused,
             code: Some("access_denied".to_owned()),
         },
@@ -422,7 +422,7 @@ fn a_refusal_of_a_token_endpoint_that_named_no_code_reads_as_none() {
     let refused = lunarlight_oauth::Error::from(lunarlight_oauth::Reason::Refused);
     assert_eq!(
         exchanged(&refused),
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
             code: None,
         }
@@ -440,7 +440,7 @@ fn a_throttled_refusal_names_its_wait_in_whole_seconds_rounded_up() {
         (None, None),
     ];
     for (wait, seconds) in waits {
-        let refusal = SignInRefusal::Throttled { wait };
+        let refusal = SignInError::Throttled { wait };
         assert_eq!(refusal.retry_after(), seconds, "{wait:?}");
     }
 }
@@ -495,23 +495,23 @@ fn a_refusal_of_a_password_or_a_link_says_what_it_means_for_who_asked() {
         ]
     );
     // Each says what happened and what to do in words of its own.
-    let mut said: Vec<[&str; 3]> = every().iter().map(SignInRefusal::explanation).collect();
+    let mut said: Vec<[&str; 3]> = every().iter().map(SignInError::explanation).collect();
     said.retain(|[what, _, todo]| !what.is_empty() && !todo.is_empty());
     assert_eq!(said.len(), every().len());
-    let short = SignInRefusal::PasswordShort.explanation();
-    let long = SignInRefusal::PasswordLong.explanation();
+    let short = SignInError::PasswordShort.explanation();
+    let long = SignInError::PasswordLong.explanation();
     assert_eq!(short[0], "The password chosen is too short.");
     assert_eq!(long[0], "The password chosen is too long.");
     assert_eq!(
-        SignInRefusal::Credentials.explanation()[0],
+        SignInError::Credentials.explanation()[0],
         "The address and the password sign nobody in."
     );
     assert_eq!(
-        SignInRefusal::NoToken.explanation()[2],
+        SignInError::NoToken.explanation()[2],
         "Ask for a new link, and follow that one."
     );
     assert_eq!(
-        SignInRefusal::TokenExpired.explanation()[2],
+        SignInError::TokenExpired.explanation()[2],
         "Ask for a new link, and follow it sooner."
     );
 }
@@ -525,7 +525,12 @@ fn a_refusal_is_a_message_in_its_sentence_and_its_explanation() {
         let sentence = refusal.sentence().map(|said| said.said().id().to_owned());
         // `state` is a key of a catalog, and no part of an id.
         let named = if kind == "state" { "other_state" } else { kind };
-        let expected = (kind != "setting").then(|| format!("signin.refused.{named}"));
+        // A host that gave no random bytes is said as every crate says it.
+        let expected = match kind {
+            "setting" => None,
+            "unrandom" => Some("said.refused.host_unrandom".to_owned()),
+            _ => Some(format!("signin.refused.{named}")),
+        };
         assert_eq!(sentence, expected);
         let explained = refusal.explained();
         let texts = explained.each_ref().map(Sentence::english);
@@ -541,10 +546,10 @@ fn a_refusal_is_a_message_in_its_sentence_and_its_explanation() {
 
 #[test]
 fn a_thing_hidden_says_what_a_thing_that_is_not_there_says() {
-    let hidden = SignInRefusal::NotFound {
+    let hidden = SignInError::NotFound {
         hidden: Some("note.read"),
     };
-    let missing = SignInRefusal::NotFound { hidden: None };
+    let missing = SignInError::NotFound { hidden: None };
     assert_ne!(hidden, missing);
     assert_eq!(hidden.cause(), None);
     assert_eq!(format!("{hidden:?}"), format!("{missing:?}"));
@@ -552,7 +557,7 @@ fn a_thing_hidden_says_what_a_thing_that_is_not_there_says() {
     assert_eq!(hidden.explanation(), missing.explanation());
     assert_eq!(hidden.status(), missing.status());
     // A thing denied names its ability for the log, and in nothing it says.
-    let denied = SignInRefusal::Forbidden {
+    let denied = SignInError::Forbidden {
         ability: "note.edit",
     };
     assert_eq!(denied.cause(), Some("note.edit"));

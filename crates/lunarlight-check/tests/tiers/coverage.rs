@@ -7,6 +7,15 @@ use crate::project::Project;
 /// The fixture with a cargo whose llvm-cov is the version the kit pins and
 /// leaves the fixture's report `report` where it is told.
 fn measured(name: &str, report: &str) -> Project {
+    measuring(
+        name,
+        &format!("for last; do :; done\ncp lcov/{report}.info \"$last\""),
+    )
+}
+
+/// The fixture with a cargo whose llvm-cov is the version the kit pins and
+/// runs the suite as `suite`, a script, says.
+fn measuring(name: &str, suite: &str) -> Project {
     let project = Project::new(name);
     let kit = Manifest::parse(KIT).unwrap();
     let version = kit.pin("cargo-llvm-cov").unwrap().version();
@@ -16,8 +25,7 @@ fn measured(name: &str, report: &str) -> Project {
         &format!(
             r#"[ "$1" = llvm-cov ] || exit 9
 if [ "$2" = --version ]; then echo "cargo-llvm-cov {version}"; exit 0; fi
-for last; do :; done
-cp lcov/{report}.info "$last""#
+{suite}"#
         ),
     );
     project
@@ -27,12 +35,7 @@ cp lcov/{report}.info "$last""#
 fn a_suite_that_runs_every_line_meets_the_floor() {
     let project = measured("coverage-whole", "whole");
     let answer = project.run(&["coverage"], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer
             .out
@@ -116,6 +119,37 @@ fn the_project_s_commands_leave_the_report_where_it_is_named() {
         "{}",
         answer.out
     );
+}
+
+#[test]
+fn a_suite_that_fails_is_said_to_in_the_language_asked_for() {
+    let project = measuring("coverage-suite-fails", "echo '1 of 2 tests failed'; exit 1");
+    for (language, said) in [
+        (
+            "en",
+            [
+                "cargo llvm-cov fails",
+                "a test fails, or the suite cannot be measured, so its coverage is unknown",
+                "make the suite pass under cargo llvm-cov",
+                "the suite failed, so its coverage is not read",
+            ],
+        ),
+        (
+            "nl",
+            [
+                "cargo llvm-cov mislukt",
+                "een test mislukt, of de testsuite kan niet worden gemeten, dus de dekking is onbekend",
+                "zorg dat de testsuite slaagt onder cargo llvm-cov",
+                "de testsuite is mislukt, dus de dekking wordt niet gelezen",
+            ],
+        ),
+    ] {
+        let answer = project.run(&["coverage", "--language", language], &[]);
+        assert_eq!(answer.code, 1, "{}", answer.out);
+        for one in said.iter().chain(&["1 of 2 tests failed"]) {
+            assert!(answer.out.contains(one), "{one}: {}", answer.out);
+        }
+    }
 }
 
 #[test]

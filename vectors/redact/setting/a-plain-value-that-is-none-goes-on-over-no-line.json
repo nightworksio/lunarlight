@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-value-that-is-none-goes-on-over-no-line",
+  "input": {
+    "text": "password: null\n  shown\npassword: $TOKEN\n  shown\npassword: the quick\n  shown\npass: the\n  shown\na password: hunter2\n  shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: null\n  shown\npassword: $TOKEN\n  shown\npassword: the quick\n  shown\npass: the\n  shown\na password: [REDACTED]\n  shown",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

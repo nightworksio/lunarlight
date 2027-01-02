@@ -1,18 +1,21 @@
-//! The suite every implementation of the files port passes, as a module
-//! for a Worker, which `workerd.rs` runs inside workerd over an R2 bucket,
-//! twice, the second time over what the first left. The suite passes an
-//! implementation that says it has no listing, so the module also holds
-//! the bucket to listing and walking what the suite left in it.
+//! The suites every store of objects and every implementation of the files
+//! port pass, as a module for a Worker, which `workerd.rs` runs inside
+//! workerd over an R2 bucket, and `node.rs` in Node over a fake of one,
+//! those of the store and of the files twice, the second time over what the
+//! first left. The suites pass an implementation that says it has no
+//! listing, so the module also holds the bucket to listing and walking what
+//! they left in it.
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod worker {
+pub(crate) mod worker {
     use lunarlight_files::{
         Below, Cursor, Files, FilesError, FilesErrorKind, Kept, OpenedFiles, Place, StagedFiles,
         Walk,
     };
     use lunarlight_files_r2::{R2Files, R2Objects};
     use lunarlight_testkit::conformance::{
-        files_conformance, opened_conformance, staged_conformance,
+        files_conformance, objects_conformance, opened_conformance, parted_conformance,
+        ranged_conformance, staged_conformance,
     };
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
@@ -88,20 +91,24 @@ mod worker {
         let other = R2Files::new(R2Objects::new(bucket.clone(), "other"));
         let objects = R2Objects::new(bucket, "suite");
         let shown = kind_alone(&objects, "R2Objects");
+        let mut stored = Vec::new();
+        for _ in 0..2 {
+            stored.push(objects_conformance().run(&objects).await);
+            stored.push(ranged_conformance().run(&objects).await);
+            stored.push(parted_conformance().run(&objects).await);
+        }
         let files = R2Files::new(objects);
         let first = files_conformance().run(&files).await;
         let again = files_conformance().run(&files).await;
         let staged = staged_conformance().run(&files).await;
         let opened = opened_conformance().run(&files).await;
         let lists = lists(&files, &other).await;
-        said([
-            first.map_err(|failed| failed.to_string()),
-            again.map_err(|failed| failed.to_string()),
-            staged.map_err(|failed| failed.to_string()),
-            opened.map_err(|failed| failed.to_string()),
-            in_parts(&files).await,
-            lists,
-            shown,
-        ])
+        stored.extend([first, again, staged, opened]);
+        let mut ran: Vec<Result<(), String>> = stored
+            .into_iter()
+            .map(|ran| ran.map_err(|failed| failed.to_string()))
+            .collect();
+        ran.extend([in_parts(&files).await, lists, shown]);
+        said(ran)
     }
 }

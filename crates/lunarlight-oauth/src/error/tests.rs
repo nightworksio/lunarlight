@@ -11,6 +11,7 @@ fn each_reason_has_its_name() {
         Reason::Setting,
         Reason::Url,
         Reason::Refused,
+        Reason::RateLimited,
         Reason::Busy,
         Reason::TooLarge,
         Reason::Malformed,
@@ -33,6 +34,7 @@ fn each_reason_has_its_name() {
             "bad_setting",
             "bad_url",
             "refused",
+            "rate_limited",
             "busy",
             "too_large",
             "malformed",
@@ -52,11 +54,28 @@ fn each_reason_has_its_name() {
 }
 
 #[test]
+fn a_service_is_waited_for_where_its_limit_is_reached_or_it_is_busy() {
+    for (reason, wait) in [
+        (Reason::RateLimited, true),
+        (Reason::Busy, true),
+        (Reason::Refused, false),
+        (Reason::Unanswered, false),
+    ] {
+        assert_eq!(reason.is_wait(), wait, "{reason:?}");
+    }
+    assert_eq!(Reason::waited(429), Some(Reason::RateLimited));
+    assert_eq!(Reason::waited(503), Some(Reason::Busy));
+    for status in [200, 428, 430, 500, 502, 504] {
+        assert_eq!(Reason::waited(status), None, "{status}");
+    }
+}
+
+#[test]
 fn a_refusal_says_its_code_its_number_and_its_status() {
     let refused = Error::refused(Some(400), Some("invalid_client"), Some(7_000_215));
     assert_eq!(
         refused.to_string(),
-        "the service refused: invalid_client (7000215), status 400"
+        "the service refused (400): invalid_client (7000215)"
     );
     assert_eq!(
         (refused.status(), refused.code(), refused.number()),
@@ -64,11 +83,11 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
     );
     assert_eq!(
         Error::refused(Some(401), Some("invalid_grant"), None).to_string(),
-        "the service refused: invalid_grant, status 401"
+        "the service refused (401): invalid_grant"
     );
     assert_eq!(
         Error::refused(Some(400), None, Some(50034)).to_string(),
-        "the service refused: 50034, status 400"
+        "the service refused (400): 50034"
     );
     assert_eq!(
         Error::refused(None, None, None).to_string(),
@@ -77,14 +96,19 @@ fn a_refusal_says_its_code_its_number_and_its_status() {
 }
 
 #[test]
-fn a_busy_service_says_how_long_to_wait() {
-    let busy = Error::busy(429, Some(Duration::from_secs(7)));
+fn a_service_that_asks_for_a_wait_says_how_long() {
+    let limited = Error::waiting(Reason::RateLimited, 429, Some(Duration::from_secs(7)));
+    assert_eq!(
+        limited.to_string(),
+        "the service's rate limit was reached (429), for 7s"
+    );
+    assert_eq!(limited.retry_after(), Some(Duration::from_secs(7)));
+    let busy = Error::waiting(Reason::Busy, 503, None);
     assert_eq!(
         busy.to_string(),
-        "the service asked to be asked again later, status 429, for 7s"
+        "the service asked to be asked again later (503)"
     );
-    assert_eq!(busy.retry_after(), Some(Duration::from_secs(7)));
-    assert_eq!(Error::busy(503, None).retry_after(), None);
+    assert_eq!(busy.retry_after(), None);
 }
 
 #[test]
@@ -149,10 +173,7 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
         assert_eq!(Error::from(reason).to_string(), says);
     }
     assert_eq!(
-        Error::from(lunarlight_rand::RandomError::Unavailable {
-            detail: "no source".into()
-        })
-        .reason(),
+        Error::from(lunarlight_rand::RandomError::unavailable("no source")).reason(),
         Reason::Unrandom
     );
 }
@@ -185,26 +206,38 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
         said(&Error::refused(None, None, Some(7))),
         part("number", &format!(r#"{refused},"number":7"#))
     );
-    let coded = part(
-        "code_and_number",
-        &format!(r#"{refused},"code":null,"number":7"#),
-    );
+    // The status is said around the reason, by http's message, before what
+    // the service named it by.
+    let answered = |name, status: u16| {
+        format!(
+            r#""what":{{"id":"http.answer.status","arguments":{{"fault":{{"id":"oauth.reason.{name}","arguments":{{}}}},"status":{status}}}}}"#
+        )
+    };
     assert_eq!(
         said(&Error::refused(Some(400), Some("invalid_grant"), Some(7))),
-        part("status", &format!(r#""what":{coded},"status":400"#))
+        part(
+            "code_and_number",
+            &format!(r#"{},"code":null,"number":7"#, answered("refused", 400))
+        )
     );
-    let status = part("status", &format!(r#"{},"status":429"#, reason("busy")));
     assert_eq!(
-        said(&Error::busy(429, Some(Duration::from_secs(7)))),
-        part("wait", &format!(r#""what":{status},"seconds":7"#))
+        said(&Error::waiting(
+            Reason::Busy,
+            503,
+            Some(Duration::from_secs(7))
+        )),
+        part("wait", &format!(r#"{},"seconds":7"#, answered("busy", 503)))
     );
     let crypto = CryptoError::Unsupported {
         algorithm: Algorithm::Ed25519,
     };
+    // A refusal is joined to its reason as every crate joins one.
+    let joined =
+        |name, given: &str| format!(r#"{{"id":"said.joined.{name}","arguments":{{{given}}}}}"#);
     assert_eq!(
         said(&Error::unsigned(crypto)),
-        part(
-            "signer",
+        joined(
+            "because_withheld",
             &format!(r#"{},"reason":null"#, reason("unsigned"))
         )
     );
@@ -220,9 +253,9 @@ fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
     let fault = Error::url(Fault::Plain).at_endpoint("jwks_uri");
     assert_eq!(
         said(&fault),
-        part(
-            "fault",
-            &format!(r#""what":{endpoint},"fault":{{"id":"http.base.plain","arguments":{{}}}}"#)
+        joined(
+            "because",
+            &format!(r#""what":{endpoint},"reason":{{"id":"http.base.plain","arguments":{{}}}}"#)
         )
     );
     assert_eq!(
@@ -245,7 +278,7 @@ fn an_answer_too_long_names_the_limit_that_held() {
         assert_eq!(
             said(&error),
             format!(
-                r#"{{"id":"oauth.part.limit","arguments":{{"what":{{"id":"oauth.reason.too_large","arguments":{{}}}},"most":{most}}}}}"#
+                r#"{{"id":"http.answer.limit","arguments":{{"fault":{{"id":"oauth.reason.too_large","arguments":{{}}}},"most":{most}}}}}"#
             )
         );
     }

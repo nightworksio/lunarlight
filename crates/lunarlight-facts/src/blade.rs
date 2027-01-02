@@ -76,7 +76,9 @@ use self::code::closing;
 use self::relocate::Origin;
 use self::template::Template;
 use crate::place::Place;
-use crate::{Argument, Call, CallKind, Error, Facts, Piece, Position, Quote, Reason, Text, php};
+use crate::{
+    Argument, Call, CallKind, Error, ErrorKind, Facts, Piece, Position, Quote, Reason, Text, php,
+};
 
 /// The facts of a Blade template.
 ///
@@ -118,17 +120,14 @@ pub fn read(source: &str) -> Facts {
     reader.facts
 }
 
-/// The code of something that is opened and never closed.
-const SYNTAX: &str = "syntax";
-
-/// The code of the error that a `break` has in a block by itself, where the
-/// loop around it is another block's or a directive's.
+/// The PHP parser's word for a `break` in a block by itself, where the loop
+/// around it is another block's or a directive's.
 const ELSEWHERE: &str = "break-out-of-loop";
 
 /// How far the arguments of a directive Blade does not know may reach. They
 /// are searched for the parenthesis that closes them, and one that is never
 /// closed is searched for again from each directive inside it.
-const FURTHEST: usize = 1024;
+const MOST_REACH: usize = 1024;
 
 /// The function a part of a template is the arguments of, in the PHP it is
 /// read as. Its call is taken out of the facts, and its arguments are those
@@ -278,7 +277,7 @@ impl<'template> Reader<'template> {
                 .retain(|binding| binding.at.start < binding.at.end);
             facts
                 .errors
-                .retain(|error| part.known && error.code != ELSEWHERE);
+                .retain(|error| part.known && error.parser != Some(ELSEWHERE));
             if !part.known {
                 halves::unnamed(&mut facts, start);
             }
@@ -347,11 +346,9 @@ impl<'template> Reader<'template> {
     /// Keeps that what `opening` opens is never closed, and answers the end
     /// of the template.
     fn unclosed(&mut self, opening: Range<usize>, reason: Reason) -> usize {
-        self.facts.errors.push(Error {
-            code: SYNTAX,
-            reason,
-            at: self.template.locate(opening),
-        });
+        let at = self.template.locate(opening);
+        let error = Error::new(ErrorKind::Syntax, reason, at);
+        self.facts.errors.push(error);
         self.source.len()
     }
 
@@ -432,7 +429,7 @@ impl<'template> Reader<'template> {
             self.source.len()
         } else {
             self.source
-                .floor_char_boundary(open.saturating_add(FURTHEST))
+                .floor_char_boundary(open.saturating_add(MOST_REACH))
         };
         let reached = self.source.get(..reach).unwrap_or_default();
         let close = opened.then(|| closing(reached, open));

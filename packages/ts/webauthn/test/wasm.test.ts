@@ -1,6 +1,7 @@
 // What the package hands a module and how it reads the answers, with a module of its own making that
 // answers with the package's own code: every ceremony of the vectors, the relying party's settings
 // written as the crate reads them, and the module's refusals read as the package's.
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { type Exports, counted, reaching } from '../../tools/module.ts';
@@ -22,8 +23,16 @@ import { cases } from './cases.ts';
 import { configured, fake } from './fake.ts';
 import { thrown } from './thrown.ts';
 
-/** The kinds of case whose answers a relying party asks the module for. */
-const HANDED = ['registration-options', 'authentication-options', 'registration', 'authentication'];
+/** The kinds of case the module answers, each of which reaches it. */
+const HANDED = [
+    'configuration',
+    'ceremony',
+    'record',
+    'registration-options',
+    'authentication-options',
+    'registration',
+    'authentication',
+];
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 const NOW = new Date(1_800_000_000_000);
@@ -95,7 +104,50 @@ describe('a relying party handed a module', () => {
         expect(await useWasm(module)).toBe(true);
         const json = JSON.stringify(PARTY);
         RelyingParty.fromJson(new TextEncoder().encode(json)).beginAuthentication(NOW);
-        expect(module.asked).toEqual([{ configuration: json, now: NOW.getTime(), allowed: [] }]);
+        expect(module.asked).toEqual([
+            { configuration: json, now: { milliseconds: NOW.getTime() }, allowed: [] },
+        ]);
+    });
+
+    test('is judged by it when it is built, and what is kept is read by it', async () => {
+        const refusing = (kind: string) => () => {
+            throw Object.assign(new Error(`refused: ${kind}`), { kind, detail: {} });
+        };
+        const ceremony = RelyingParty.of(PARTY).beginAuthentication(NOW).ceremony().toJson();
+        const kept = cases().find(
+            (vector) => vector.path.startsWith('record/') && 'ok' in (vector.expect as object),
+        );
+        const record = String(kept?.input['record']);
+        const module = {
+            ...fake(),
+            webauthnConfiguration: refusing('origins'),
+            webauthnCeremony: refusing('ceremony'),
+            webauthnRecord: refusing('record'),
+        };
+        // What the package's own code takes is refused, since the module refuses it.
+        expect(await useWasm(module)).toBe(true);
+        expect(thrown(() => RelyingParty.of(PARTY))).toBe('origins');
+        expect(thrown(() => RelyingParty.fromJson(JSON.stringify(PARTY)))).toBe('origins');
+        expect(thrown(() => Ceremony.fromJson(ceremony))).toBe('ceremony');
+        expect(thrown(() => CredentialRecord.fromJson(record))).toBe('record');
+    });
+
+    test('hands over the text bytes hold, and none where they are no UTF-8', async () => {
+        const module = fake();
+        const asked: string[] = [];
+        expect(
+            await useWasm({
+                ...module,
+                webauthnCeremony: (json: string) => {
+                    asked.push(json);
+                    return module.webauthnCeremony(json);
+                },
+            }),
+        ).toBe(true);
+        const written = RelyingParty.of(PARTY).beginAuthentication(NOW).ceremony().toJson();
+        expect(Ceremony.fromJson(new TextEncoder().encode(written)).toJson()).toBe(written);
+        expect(thrown(() => Ceremony.fromJson(Uint8Array.of(0xff)))).toBe('ceremony');
+        expect(asked).toEqual([written, '']);
     });
 
     test('draws the challenge itself, and hands over none where its random throws', async () => {
@@ -211,8 +263,30 @@ describe('a relying party handed a module', () => {
         expect(module.asked).toHaveLength(2);
     });
 
+    test('begins and checks nothing more once its module broke off', async () => {
+        const module = fake();
+        await useWasm({
+            ...module,
+            webauthnBeginAuthentication: () => {
+                throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+            },
+        });
+        const { configuration, ceremony, response, now } = registration(
+            'registration/real/py_webauthn/android-key-pixel-8a.json',
+        );
+        const party = RelyingParty.fromJson(configuration);
+        expect(() => party.beginAuthentication(NOW)).toThrow(Fault);
+        expect(() => party.beginRegistration(NOW, USER)).toThrow(Fault);
+        await expect(party.register(ceremony, response, now)).rejects.toThrow(Fault);
+        expect(module.asked).toEqual([]);
+        expect(whyNot()).toContain('the module broke off');
+    });
+
     test('is not handed a module without any one of the functions it asks for', async () => {
         for (const name of [
+            'webauthnConfiguration',
+            'webauthnCeremony',
+            'webauthnRecord',
             'webauthnBeginRegistration',
             'webauthnBeginAuthentication',
             'webauthnFinishRegistration',

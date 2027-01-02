@@ -1,5 +1,6 @@
 //! The suite of every host that connects by itself, as a Compute program that
-//! runs it against the service its argument names and writes what it says,
+//! runs it against the service its argument names, with whole bodies and with
+//! streamed ones, and writes what it says,
 //! and then asks that a backend found under the name of the service's
 //! origin but leading elsewhere, or sending another `Host`, is refused.
 //! `tests/viceroy.mjs` runs it in Viceroy.
@@ -28,6 +29,14 @@ fn run() {
     );
     let mut said =
         lunarlight_testkit::answered(suite).unwrap_or_else(|waiting| waiting.to_string());
+    if said == lunarlight_testkit::hosted::CONFORMS {
+        let streamed = lunarlight_testkit::hosted::streamed_conformance(
+            lunarlight_egress_fastly::client,
+            &service,
+            reads,
+        );
+        said = lunarlight_testkit::answered(streamed).unwrap_or_else(|waiting| waiting.to_string());
+    }
     if said == lunarlight_testkit::hosted::CONFORMS
         && let Err(why) = elsewhere_refused(&service)
     {

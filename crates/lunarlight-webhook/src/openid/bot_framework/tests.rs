@@ -1,11 +1,11 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::{FakeClock, answered, sendable};
+use lunarlight_testkit::{StoppedClock, answered, sendable};
 use serde_json::{Value, json};
 
 use super::*;
 use crate::openid::FEWEST_RSA_BITS;
-use crate::verified::ProofKind;
+use crate::verified::{ProofKind, Verified};
 
 /// The bot the vectors' tokens are issued for.
 const APP: &str = "b07f0000-1111-2222-3333-444455556666";
@@ -34,11 +34,11 @@ fn set(input: &Value) -> Vec<u8> {
     input["bot_framework"]["jwks"].to_string().into_bytes()
 }
 
-fn clock() -> FakeClock {
-    FakeClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap())
+fn clock() -> StoppedClock {
+    StoppedClock::at("2027-01-15T08:00:00Z".parse::<Timestamp>().unwrap())
 }
 
-fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdToken, Refused> {
+fn verified(cloud: BotFramework, headers: &Headers, keys: &JwkSet) -> Result<IdToken, VerifyError> {
     let verifier = RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS);
     answered(cloud.verify(&verifier, headers, APP, keys, &clock())).unwrap()
 }
@@ -105,24 +105,25 @@ fn a_token_is_held_to_its_cloud_s_rules_for_the_bot() {
     );
     // A claim's name is compared as it is written.
     assert_eq!(accepted.claim("serviceUrl"), None);
-    assert_eq!(accepted.verified().proof(), ProofKind::Presented);
+    assert_eq!(Verified::from(&accepted).proof(), ProofKind::Presented);
     assert_eq!(
         checked(BotFramework::UsGovernment, APP).unwrap_err(),
-        Refused::WrongIssuer
+        lunarlight_openid::TokenError::WrongIssuer
     );
     assert_eq!(
         checked(BotFramework::Public, "another-bot").unwrap_err(),
-        Refused::WrongAudience
+        lunarlight_openid::TokenError::WrongAudience
     );
     // Five minutes either way, and not a second more.
-    let at = |seconds: i64| FakeClock::at(Timestamp::from_second(seconds).unwrap());
+    let at = |seconds: i64| StoppedClock::at(Timestamp::from_second(seconds).unwrap());
     let rules = BotFramework::Public.rules(APP);
-    let held =
-        |clock: FakeClock| answered(rules.check(&verifier, &token(&input), &keys, &clock)).unwrap();
+    let held = |clock: StoppedClock| {
+        answered(rules.check(&verifier, &token(&input), &keys, &clock)).unwrap()
+    };
     assert!(held(at(1_800_003_600 + 299)).is_ok());
     assert!(matches!(
         held(at(1_800_003_600 + 300)),
-        Err(Refused::OutsideTolerance { .. })
+        Err(lunarlight_openid::TokenError::OutsideTolerance { .. })
     ));
     assert_eq!(BOT_FRAMEWORK_LEEWAY, Duration::from_secs(300));
 }
@@ -134,7 +135,12 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
     let written = token(&input);
     let headers = Headers::received([("Authorization", format!("Bearer {written}"))]);
     let accepted = verified(BotFramework::Public, &headers, &keys).unwrap();
-    assert!(accepted.verified().id().unwrap().starts_with("openid:"));
+    assert!(
+        Verified::from(&accepted)
+            .id()
+            .unwrap()
+            .starts_with("openid:")
+    );
     let gov = vector("in-us-government");
     let headers = Headers::received([("authorization", format!("bearer {}", token(&gov)))]);
     let gov_keys = BotFramework::endorsed(&set(&gov), "msteams").unwrap();
@@ -142,7 +148,7 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
     for (headers, refused) in [
         (
             Headers::received([("Content-Type", "application/json")]),
-            Refused::Missing {
+            VerifyError::Missing {
                 what: "authorization".to_owned(),
             },
         ),
@@ -151,19 +157,19 @@ fn a_delivery_carries_its_token_as_its_one_bearer_token() {
                 ("Authorization", format!("Bearer {written}")),
                 ("Authorization", format!("Bearer {written}")),
             ]),
-            Refused::Repeated {
+            VerifyError::Repeated {
                 what: "authorization".to_owned(),
             },
         ),
         (
             Headers::received([("Authorization", "Basic YWxhZGRpbjpvcGVuc2VzYW1l")]),
-            Refused::Malformed {
+            VerifyError::Malformed {
                 what: "authorization".to_owned(),
             },
         ),
         (
             Headers::received([("Authorization", "Bearer abc.def")]),
-            Refused::Malformed {
+            VerifyError::Malformed {
                 what: "id_token".to_owned(),
             },
         ),
@@ -257,7 +263,7 @@ fn the_keys_passed_over_are_named_once_and_never_beside_one_endorsed() {
     assert_eq!(held, ids);
     assert_eq!(
         BotFramework::endorsement(b"[]", "msteams").unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
 }
 
@@ -276,7 +282,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
     ] {
         assert_eq!(
             BotFramework::endorsed(refused, "msteams").unwrap_err(),
-            Refused::UnusableKey
+            VerifyError::UnusableKey
         );
     }
     let limits = Limits::new();
@@ -288,7 +294,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
     longest.push(b' ');
     assert_eq!(
         BotFramework::endorsed(&longest, "msteams").unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
     // Every key counts towards the limits, endorsed or not.
     let keys = |count: usize| {
@@ -302,7 +308,7 @@ fn a_key_set_is_read_within_crypto_s_limits() {
             "msteams"
         )
         .unwrap_err(),
-        Refused::UnusableKey
+        VerifyError::UnusableKey
     );
 }
 
@@ -314,4 +320,22 @@ fn a_check_is_a_future_that_can_be_sent() {
         BotFramework::Public.verify(&verifier, &headers, APP, &keys, &clock),
     ));
     assert!(checked.unwrap().is_err(), "there is no token to check");
+}
+
+#[test]
+fn a_bearer_token_is_read_of_one_authorization_alone() {
+    let read = |values: &[&str]| {
+        let headers = Headers::received(values.iter().map(|value| ("Authorization", *value)));
+        bearer(&headers).map(|token| token.expose().clone())
+    };
+    assert_eq!(read(&["bearer a.b.c "]).unwrap(), "a.b.c");
+    assert!(matches!(read(&[]), Err(VerifyError::Missing { .. })));
+    assert!(matches!(
+        read(&["Bearer a", "Bearer a"]),
+        Err(VerifyError::Repeated { .. })
+    ));
+    assert!(matches!(
+        read(&["Basic YTpi"]),
+        Err(VerifyError::Malformed { .. })
+    ));
 }

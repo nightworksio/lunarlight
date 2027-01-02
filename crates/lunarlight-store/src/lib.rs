@@ -12,27 +12,39 @@
 //!   on what was read, with [`DynKv`] for the caller that needs it as a trait
 //!   object.
 //! - [`Kv::write_together`], several [`Write`]s made together or none of
-//!   them, each held to the versionstamp it read, and answered as
-//!   [`Together`]: the versionstamp each set gave, or the write whose key
-//!   had moved. A store says by [`Kv::together`] how many it makes in one
-//!   step of its host's, and one whose host has none says none and refuses
-//!   every batch: none is made to seem written together by writes in turn.
+//!   them, each held to the versionstamp it read, a key that is only
+//!   checked as well, and answered as [`Together`]: the versionstamp each
+//!   set gave, or the write whose key had moved. A store says by [`Kv::together`] how
+//!   many it makes in one step of its host's, and one whose host has none
+//!   says none and refuses every batch: none is made to seem written
+//!   together by writes in turn.
 //! - [`Current`], which a store or a database has whose reads are never old,
 //!   and which a component asks for that acts on what it read, as a sign-in
 //!   does, with [`CurrentKv`] and [`CurrentSql`] for a caller that keeps such a
 //!   store or database as one type.
+//! - [`Fleeting`], which a store has that is gone with its process, and which a
+//!   component asks for that keeps what must not be written down.
 //! - [`Kv::page`], the keys under a prefix read a [`Page`] at a time: at
 //!   most a [`PageSize`] of them, and a [`Cursor`] the next page is asked
 //!   with, which crosses to another request as a text.
-//! - [`Sql`], a database that runs [`Statement`]s in one transaction and
-//!   gives an [`Answer`] to each, its rows with the names of their columns
-//!   as the database reports them, with [`DynSql`].
+//! - [`MOST_KEY_BYTES`], the longest key a store writes, and
+//!   [`Kv::most_key`] and [`Kv::most_value`], the longest key and the largest
+//!   value one writes, which it says, as [`Kv::keeps`] says of one key: a
+//!   write past them is refused before the store is asked, in the one sentence
+//!   of [`key_held`] and [`value_held`]. A record under a longer key is read,
+//!   listed and deleted.
+//! - [`Sql`], a database that runs [`Statement`]s in one transaction and gives
+//!   an [`Answer`] to each, its rows with the names of their columns as the
+//!   database reports them, with [`DynSql`]. Its statements may see what
+//!   another transaction kept between them, so a read that a write depends on
+//!   belongs in the write's own statement.
 //! - [`SqlKv`], a [`Kv`] kept in one table of a [`Sql`] database, so that
 //!   every host with a database has a key-value store, and what stands on
 //!   one with it.
 //! - [`Records`], which keeps values of a type of their own in a [`Kv`]: each
 //!   change is made at the versionstamp it read, and tried again where another
-//!   writer came first.
+//!   writer came first. [`Records::update_together`] does so for [`Several`]
+//!   records, each of a type of its own: all are changed or none.
 //! - [`migrate`], which brings a database to the layout a program knows, once,
 //!   however many copies of the program start together.
 //! - [`StoreError`], why either port did not do what it was asked, with
@@ -53,6 +65,8 @@
 //!   `DATABASE_URL`, read alike by every host that is told which it keeps
 //!   its state in: a Postgres server, a SQLite database by its path or its
 //!   label, or one in memory, and why an address names none.
+//! - [`due`], the index by which what is due is found by its instant, and not
+//!   by reading every record: a queue's messages and a workflow's instances.
 //! - [`names`], the name of the item at a key, for every backend whose
 //!   store names an item by one text, so that each reads and writes its
 //!   names alike, and a name another program wrote otherwise is no key.
@@ -67,6 +81,8 @@
 //! With the `seal` feature, off by default as well, [`Sealed`] is a [`Kv`] over
 //! another whose values are sealed through `lunarlight-crypto` before they
 //! reach it, each bound to the key it is kept under.
+//! [`Sealed::opening_earlier`] reads values kept in the earlier sealed form
+//! too.
 //!
 //! With the `lease` feature, off by default too, [`Lease`] is a lock held
 //! for a while at one key of a [`Kv`], for work that outlives a process.
@@ -150,7 +166,9 @@
 
 pub mod address;
 mod current;
+pub mod due;
 mod error;
+mod fleeting;
 mod kv;
 #[cfg(feature = "lease")]
 mod lease;
@@ -186,30 +204,37 @@ mod testing;
 
 pub use current::{Current, CurrentKv, CurrentSql};
 pub use error::{Closing, FailedKind, StoreError};
-pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
+pub use fleeting::Fleeting;
+pub use kv::{
+    DynKv, Kv, MOST_KEY_BYTES, Pair, Stamped, Versionstamp, key_bytes, key_held, value_held,
+};
 #[cfg(feature = "lease")]
 pub use lease::{Held, Lapsed, Lease, Leases, NoLifetime, Taken};
 #[cfg(feature = "limit")]
 pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
-/// The rate a [`Limit`] holds each subject to, as a caller names it from
-/// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
-#[cfg(feature = "limit")]
-pub use lunarlight_backoff::Rate;
-pub use lunarlight_port::Boxed;
 pub use memory::MemoryKv;
 pub use migrate::{MigrateError, Migration, migrate};
 #[cfg(feature = "once")]
-pub use once::{Begun, Claim, Done, Once};
+pub use once::{Begun, Claim, Done, Once, OnceBounds, Waited};
 pub use page::{Cursor, NoPage, Page, PageSize, Swept};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};
-pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
+pub use records::{
+    At, Attempts, Change, Listed, Record, RecordError, Records, Several, Unfit, Versioned,
+};
 pub use said::{Column, Said, Unreadable};
 #[cfg(feature = "seal")]
 pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};
 pub use sql_kv::SqlKv;
 pub use together::{Together, Write};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// The rate a [`Limit`] holds each subject to, as a caller names it from
+/// the crate it configures; it is `lunarlight-backoff`'s, as the bucket is.
+#[cfg(feature = "limit")]
+pub use lunarlight_backoff::Rate;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

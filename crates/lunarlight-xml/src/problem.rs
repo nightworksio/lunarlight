@@ -19,7 +19,7 @@ impl Explain for Kind {
                 messages::explained_read_refused(),
                 messages::explained_read_entity(),
             ),
-            Kind::TooDeep { .. } | Kind::TooLong { .. } => {
+            Kind::TooDeep { .. } | Kind::TooLong { .. } | Kind::TooMany { .. } => {
                 (said::larger(Held::Read), said::split())
             }
             Kind::Syntax
@@ -84,6 +84,18 @@ mod tests {
             assert_eq!(problem.means(), means, "{text}");
             assert!(problem.todo().starts_with(todo), "{text}");
         }
+    }
+
+    #[test]
+    fn too_many_nodes_is_a_file_larger_than_is_read() {
+        let error = crate::parse("<a/>", crate::Options::new(2).nodes(0));
+        let problem = error.expect_err("it is refused").explain(NO_XML);
+        assert_eq!(problem.means(), LARGER);
+        assert!(problem.todo().starts_with("Check that it is"));
+        assert_eq!(
+            problem.detail(),
+            Some("line 1: a document holds more than 0 nodes")
+        );
     }
 
     #[test]

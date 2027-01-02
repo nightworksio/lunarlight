@@ -81,8 +81,8 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_glob::{
-        Candidate, Captures, Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
-        Wildcard, kept_below, stays_below,
+        BYTES, Candidate, Captures, Error, Glob, Limits, Options, PRODUCT, SLOT, Wildcard,
+        kept_below, stays_below,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -146,9 +146,9 @@ mod runner {
             .slots(input.slots.unwrap_or(false))
             .limits(
                 Limits::new()
-                    .bytes(input.most_bytes.unwrap_or(MOST_BYTES))
-                    .product(input.most_product.unwrap_or(MOST_PRODUCT))
-                    .slot(input.most_slot.unwrap_or(MOST_SLOT)),
+                    .bytes(input.most_bytes.unwrap_or(BYTES))
+                    .product(input.most_product.unwrap_or(PRODUCT))
+                    .slot(input.most_slot.unwrap_or(SLOT)),
             )
     }
 

@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "setting/a-quote-right-after-a-flag-opens-a-string-whatever-follows-it-in-pieces",
+  "input": {
+    "pieces": [
+      "mys",
+      "ql -p\")",
+      "a ",
+      "one\" shown\n",
+      "mysql",
+      " -p",
+      "'&two' ",
+      "sh",
+      "own\ncurl -u",
+      "\"<n:a",
+      " th",
+      "ree\" ht",
+      "tp",
+      "s://shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p\"[REDACTED]\" shown\nmysql -p'[REDACTED]' shown\ncurl -u\"[REDACTED]\" https://shown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

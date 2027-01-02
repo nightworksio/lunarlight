@@ -17,7 +17,7 @@ and reads the answers, so any HTTP client sends them.
 
 It reads every answer as the Rust crate `lunarlight-forge` does, and the
 shared vectors in `vectors/forge` hold both to that. It needs
-`@nightworksio/lunarlight-bytes`, `-calendar`, `-crypto`, `-http`, `-json`,
+`@nightworksio/lunarlight-shared`, `-calendar`, `-crypto`, `-http`, `-json`,
 `-problem`, `-secret` and `-units`, and nothing of Node's: it runs in a Worker
 as it does in Node.
 
@@ -37,6 +37,9 @@ functions over this package's `Repository`, `Owner` or `Api`:
 Each reads as this package does, through its `./family/…` entries, each of
 which a family imports for what it needs, and which are theirs and no
 application's.
+What a family makes or calls of this package's own classes, such as a
+`ForgeError` or a `Listing`, is public too. Everything marked internal is
+left out of the published declarations.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
@@ -78,7 +81,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   keeps the path on every request. `api.renewing` sends through the
   caller's `Send` with a token of its `Tokens` on each request to the API,
   asking for a new one `RENEWED_BEFORE` the one it holds ends, as a GitHub
-  App's installation token, `Lent.installed`, does within the hour.
+  App's installation token, `Lent.installed`, does within the hour. It asks
+  once however many requests need one, and sends a request the forge
+  answered `401` once more with a token asked for anew.
 - A listing reads page after page by the `Link` each page names its next
   by, and by the page's number where a forge sends none, up to its `Limits`;
   `Listed.whole()` says whether it read every item. A next page outside the
@@ -219,11 +224,17 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   more than was asked, besides the `metadata: read` every token has; and
   `revokeInstallationToken` revokes the token the API carries. A signer that
   throws makes a `ForgeError` of `unsigned`, with what it threw as `crypto`.
+- `api.minting(app, key, installed).narrowed(narrowing).through(send, sign,
+clock)` is the same as a `Tokens` for `api.renewing`, which asks it for a
+  token shortly before the one it holds ends. The key, the JWT and each
+  token are shown by nothing and go to the API's own host alone.
 - A refusal is a `ForgeError` with the `kind` it has in every language: a
   rate limit reached is told from a token refused, with how long to wait
   where the forge says, by its `Retry-After`, its reset, or on GitHub its
-  message, and what the forge said is kept, a sentence or two, with anything
-  that reads as a credential withheld. `explain()` makes it a `Problem`.
+  message, and what the forge answered is kept as `answered`, a sentence or
+  two, with anything that reads as a credential withheld. `said` is what it
+  says in no language, a message's id with its arguments, and the forge's own
+  words are in none of them. `explain()` makes it a `Problem`.
 
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is

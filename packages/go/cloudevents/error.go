@@ -2,9 +2,9 @@ package cloudevents
 
 import (
 	"encoding/json"
-	"errors"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
+	"github.com/nightworksio/lunarlight-go/internal/native"
 )
 
 // The kinds of an [*Error], the names every language shares.
@@ -59,9 +59,12 @@ const (
 	KindCharset = "charset"
 )
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // Error is why something is no event of CloudEvents 1.0. It holds no value.
 type Error struct {
-	said *lunarlight.Error
+	refusal
 	// Attribute is the attribute it is about, or empty where it is about
 	// none whose name can be given.
 	Attribute string
@@ -70,24 +73,20 @@ type Error struct {
 	Event int
 }
 
-// Kind is the name of the kind in every language.
-func (e *Error) Kind() string { return e.said.Kind() }
-
-// Error is the engine's words, which quote no value.
-func (e *Error) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure.
-func (e *Error) Unwrap() error { return e.said }
-
 // raised is err as this package answers it: a refusal of the engine's as an
 // [*Error], and a request or a fault as it is.
 func raised(err error) error {
-	var said *lunarlight.Error
-	if !errors.As(err, &said) || errors.Is(err, lunarlight.ErrRequest) || errors.Is(err, lunarlight.ErrFault) {
+	said, own := native.Own(err)
+	if !own {
 		return err
 	}
+	return of(said)
+}
+
+// of is the refusal the engine said as said.
+func of(said *lunarlight.Error) *Error {
 	detail := said.Detail()
-	refused := &Error{said: said, Event: -1}
+	refused := &Error{refusal: native.Refused(said), Event: -1}
 	refused.Attribute, _ = detail["attribute"].(string)
 	if place, ok := detail["event"].(json.Number); ok {
 		if event, err := place.Int64(); err == nil {
@@ -101,5 +100,5 @@ func raised(err error) error {
 // the engine is handed anything: a text Go holds that is no UTF-8, which the
 // engine would be handed with other characters in place of its own.
 func refused(kind, attribute, said string) *Error {
-	return &Error{said: lunarlight.NewError(kind, partAttribute(attribute, said), nil), Attribute: attribute, Event: -1}
+	return &Error{refusal: native.Refused(lunarlight.NewError(kind, partAttribute(attribute, said), nil)), Attribute: attribute, Event: -1}
 }

@@ -2,14 +2,15 @@
 //! own.
 
 use std::ffi::OsString;
-use std::fmt;
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use lunarlight_files::{Below, Files, FilesError, Kept, Names};
 use lunarlight_redact::Redactor;
+use lunarlight_said::Message;
 
 use crate::cli::{failure, told};
+use crate::messages;
 use crate::outcome::Outcome;
 
 /// The most bytes a project's name holds: the longest name a registry of
@@ -19,7 +20,7 @@ pub const MOST_NAME_BYTES: usize = 64;
 /// The names no project takes, each as a crate is named in Rust, with `_`
 /// for `-`: a word of Rust's, which no crate is named by; a crate every
 /// program is built with; a directory cargo builds into; and each crate
-/// the project depends on, which it would hide from itself.
+/// the project of any host depends on, which it would hide from itself.
 const TAKEN: &[&str] = &[
     "abstract",
     "alloc",
@@ -53,13 +54,19 @@ const TAKEN: &[&str] = &[
     "incremental",
     "let",
     "loop",
-    "lunarlight_clock",
+    "lunarlight_contract",
+    "lunarlight_egress",
     "lunarlight_moth",
     "lunarlight_moth_contract",
-    "lunarlight_moth_sql",
+    "lunarlight_moth_fastly",
+    "lunarlight_moth_lambda",
+    "lunarlight_moth_spin",
     "lunarlight_moth_tokio",
-    "lunarlight_sql",
+    "lunarlight_moth_workers",
+    "lunarlight_rand",
+    "lunarlight_secret",
     "lunarlight_store",
+    "lunarlight_typed",
     "macro",
     "match",
     "mod",
@@ -102,6 +109,24 @@ const NAME: &str = "{{name}}";
 /// with `_` for `-`.
 const CRATE: &str = "{{crate}}";
 
+/// Where a template asks for the version of Lunarlight's crates.
+const VERSION: &str = "{{version}}";
+
+/// The version a project takes each crate of Lunarlight's at: this crate's
+/// own, as a release puts every crate out at one.
+const RELEASE: &str = env!("CARGO_PKG_VERSION");
+
+/// The application, which is the same file on every host: what a host
+/// gives it is `src/host.rs`, which differs.
+const LIBRARY: &str = include_str!("starter/shared/lib.rs.txt");
+
+/// The application's tests, which run it natively over a store in memory
+/// whatever its host.
+const TESTS: &str = include_str!("starter/shared/api.rs.txt");
+
+/// The contract the application is released with, the same on every host.
+const CONTRACT: &str = include_str!("starter/shared/openapi.json.txt");
+
 /// The project for a native process: each file, by its path below the
 /// project's directory, and its template. They are in the order of their
 /// paths, and a template is kept as text beside this module, none named as
@@ -110,38 +135,116 @@ const TOKIO: &[(&str, &str)] = &[
     (".gitignore", include_str!("starter/tokio/gitignore.txt")),
     ("Cargo.toml", include_str!("starter/tokio/Cargo.toml.txt")),
     ("README.md", include_str!("starter/tokio/README.md.txt")),
-    (
-        "migrations/0001_notes.sql",
-        include_str!("starter/tokio/0001_notes.sql.txt"),
-    ),
-    (
-        "openapi.json",
-        include_str!("starter/tokio/openapi.json.txt"),
-    ),
-    ("src/lib.rs", include_str!("starter/tokio/lib.rs.txt")),
+    ("openapi.json", CONTRACT),
+    ("src/host.rs", include_str!("starter/tokio/host.rs.txt")),
+    ("src/lib.rs", LIBRARY),
     ("src/main.rs", include_str!("starter/tokio/main.rs.txt")),
-    ("tests/api.rs", include_str!("starter/tokio/api.rs.txt")),
+    ("tests/api.rs", TESTS),
 ];
 
-/// The host a project is written for: what serves its application.
+/// The project for Cloudflare Workers, as [`TOKIO`] is laid out. Its
+/// `worker.js` is the main module `lunarlight-moth-workers` ships, as that
+/// crate holds it.
+const WORKERS: &[(&str, &str)] = &[
+    (".gitignore", include_str!("starter/workers/gitignore.txt")),
+    ("Cargo.toml", include_str!("starter/workers/Cargo.toml.txt")),
+    ("README.md", include_str!("starter/workers/README.md.txt")),
+    ("openapi.json", CONTRACT),
+    ("src/host.rs", include_str!("starter/workers/host.rs.txt")),
+    ("src/lib.rs", LIBRARY),
+    ("tests/api.rs", TESTS),
+    (
+        "worker.js",
+        include_str!("../../lunarlight-moth-workers/worker.js"),
+    ),
+    (
+        "wrangler.toml",
+        include_str!("starter/workers/wrangler.toml.txt"),
+    ),
+];
+
+/// The project for Spin, as [`TOKIO`] is laid out.
+const SPIN: &[(&str, &str)] = &[
+    (".gitignore", include_str!("starter/spin/gitignore.txt")),
+    ("Cargo.toml", include_str!("starter/spin/Cargo.toml.txt")),
+    ("README.md", include_str!("starter/spin/README.md.txt")),
+    ("openapi.json", CONTRACT),
+    ("spin.toml", include_str!("starter/spin/spin.toml.txt")),
+    ("src/host.rs", include_str!("starter/spin/host.rs.txt")),
+    ("src/lib.rs", LIBRARY),
+    ("tests/api.rs", TESTS),
+];
+
+/// The project for AWS Lambda, as [`TOKIO`] is laid out.
+const LAMBDA: &[(&str, &str)] = &[
+    (".gitignore", include_str!("starter/lambda/gitignore.txt")),
+    ("Cargo.toml", include_str!("starter/lambda/Cargo.toml.txt")),
+    ("README.md", include_str!("starter/lambda/README.md.txt")),
+    ("openapi.json", CONTRACT),
+    ("src/host.rs", include_str!("starter/lambda/host.rs.txt")),
+    ("src/lib.rs", LIBRARY),
+    ("src/main.rs", include_str!("starter/lambda/main.rs.txt")),
+    ("tests/api.rs", TESTS),
+];
+
+/// The project for Fastly Compute, as [`TOKIO`] is laid out.
+const FASTLY: &[(&str, &str)] = &[
+    (".gitignore", include_str!("starter/fastly/gitignore.txt")),
+    ("Cargo.toml", include_str!("starter/fastly/Cargo.toml.txt")),
+    ("README.md", include_str!("starter/fastly/README.md.txt")),
+    (
+        "fastly.toml",
+        include_str!("starter/fastly/fastly.toml.txt"),
+    ),
+    ("openapi.json", CONTRACT),
+    ("src/host.rs", include_str!("starter/fastly/host.rs.txt")),
+    ("src/lib.rs", LIBRARY),
+    ("src/main.rs", include_str!("starter/fastly/main.rs.txt")),
+    ("tests/api.rs", TESTS),
+];
+
+/// The host a project is written for: what serves its application. The
+/// application is the same on each, and what the host gives it beside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum StarterHost {
-    /// A native process, served by `lunarlight-moth-tokio`, over SQLite or
-    /// Postgres.
+    /// A native process, served by `lunarlight-moth-tokio`, its store in
+    /// SQLite or Postgres.
     #[default]
     Tokio,
+    /// Cloudflare Workers, served by `lunarlight-moth-workers`, its store
+    /// in D1.
+    Workers,
+    /// Spin, served by `lunarlight-moth-spin`, its store a key-value store
+    /// of Spin's.
+    Spin,
+    /// AWS Lambda, served by `lunarlight-moth-lambda`, its store in
+    /// `DynamoDB`.
+    Lambda,
+    /// Fastly Compute, served by `lunarlight-moth-fastly`, its store in a
+    /// Fastly KV store.
+    Fastly,
 }
 
 impl StarterHost {
     /// Every host a project is written for, the default first.
-    pub const ALL: &[Self] = &[Self::Tokio];
+    pub const ALL: &[Self] = &[
+        Self::Tokio,
+        Self::Workers,
+        Self::Spin,
+        Self::Lambda,
+        Self::Fastly,
+    ];
 
     /// The host's name, as `--host` takes it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Tokio => "tokio",
+            Self::Workers => "workers",
+            Self::Spin => "spin",
+            Self::Lambda => "lambda",
+            Self::Fastly => "fastly",
         }
     }
 
@@ -155,6 +258,10 @@ impl StarterHost {
     const fn templates(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Self::Tokio => TOKIO,
+            Self::Workers => WORKERS,
+            Self::Spin => SPIN,
+            Self::Lambda => LAMBDA,
+            Self::Fastly => FASTLY,
         }
     }
 }
@@ -192,7 +299,10 @@ impl Starter {
                     name: name.to_owned(),
                     why,
                 };
-                let text = template.replace(NAME, name).replace(CRATE, &package);
+                let text = template
+                    .replace(NAME, name)
+                    .replace(CRATE, &package)
+                    .replace(VERSION, RELEASE);
                 Below::with(&format!("{name}/{file}"), Names::Portable)
                     .map(|path| (path, text))
                     .map_err(unportable)
@@ -355,39 +465,24 @@ impl StarterError {
     }
 }
 
-/// A name is quoted as Rust writes a string, so that what it holds that a
-/// terminal would act on is written out and not acted on.
-impl fmt::Display for StarterError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl StarterError {
+    /// A name is quoted as Rust writes a string, so that what it holds that a
+    /// terminal would act on is written out and not acted on.
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Empty => f.write_str("a project is named, and the name is empty"),
-            Self::Long { bytes } => write!(
-                f,
-                "the name is {bytes} bytes long, and a crate's name holds {MOST_NAME_BYTES} at most"
-            ),
-            Self::Start { name } => write!(
-                f,
-                "the name {name:?} does not start with one of `a` to `z`, as a crate's name does"
-            ),
-            Self::Character { name, at } => write!(
-                f,
-                "the name {name:?} holds, at byte {at}, something other than `a` to `z`, `0` to `9`, `-` and `_`"
-            ),
-            Self::Reserved { name } => write!(
-                f,
-                "the name {name:?} is a word of Rust's or of cargo's, or a crate the project depends on"
-            ),
-            Self::Unportable { name, .. } => {
-                write!(f, "the name {name:?} names no directory on every platform")
-            }
-            Self::Occupied { name } => write!(
-                f,
-                "the directory {name:?} is there and holds something, and a project is written into a directory of its own"
-            ),
-            Self::Unwritten(_) => f.write_str("a file of the project is not written"),
+            Self::Empty => messages::starter_empty(),
+            Self::Long { bytes } => messages::starter_long(*bytes, MOST_NAME_BYTES),
+            Self::Start { name } => messages::starter_start(name),
+            Self::Character { name, at } => messages::starter_character(name, *at),
+            Self::Reserved { name } => messages::starter_reserved(name),
+            Self::Unportable { name, .. } => messages::starter_unportable(name),
+            Self::Occupied { name } => messages::starter_occupied(name),
+            Self::Unwritten(_) => messages::starter_unwritten(),
         }
     }
 }
+
+lunarlight_said::says!(StarterError);
 
 impl std::error::Error for StarterError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

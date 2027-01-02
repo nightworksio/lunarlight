@@ -1,0 +1,27 @@
+{
+  "component": "schema",
+  "case": "suite/optional/dependencies-compatibility/empty-dependents",
+  "input": {
+    "description": "empty dependents",
+    "schema": "{\"dependencies\": {\"bar\": []}}",
+    "tests": [
+      {
+        "description": "empty object",
+        "data": "{}"
+      },
+      {
+        "description": "object with one property",
+        "data": "{\"bar\": 2}"
+      },
+      {
+        "description": "non-object is valid",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/dependencies",
+    "keyword": "dependencies"
+  }
+}

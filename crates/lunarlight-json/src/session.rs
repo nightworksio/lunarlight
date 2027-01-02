@@ -21,7 +21,13 @@
 //!
 //! The session holds copies of the text, which may hold a credential, and
 //! wipes each when it is let go of. Text an edit added and a later one took
-//! out is held until then too.
+//! out is held too, until the session compacts: once it holds more than
+//! [`COMPACTS_PAST`] times as many bytes as the text is, it writes the text
+//! out, reads that again with where each byte of it was in the text as it
+//! was given, and wipes what it held. What it holds is then bounded by the
+//! text, and each byte is read again about once for each time as many
+//! bytes as it is that the edits wrote. [`Options::compaction`] turns it
+//! off.
 
 use std::fmt;
 use std::ops::Range;
@@ -35,6 +41,11 @@ use crate::new::New;
 use crate::plan::{self, Planned, Tree};
 use crate::{Edits, Error, Options, parse};
 
+/// How many times as many bytes as its text a session holds before it
+/// compacts: enough that it reads its text again seldom, and few enough
+/// that what it holds stays near what the text is.
+pub const COMPACTS_PAST: usize = 4;
+
 /// A text edited one edit after another, each planned on the text as the
 /// ones before it left it.
 ///
@@ -45,8 +56,49 @@ use crate::{Edits, Error, Options, parse};
 pub struct Session {
     /// The text as the edits have left it, as a tree.
     live: Live,
+    /// The text as it was given, and where each byte `live` was read from
+    /// was in it, once the session has compacted.
+    given: Option<Given>,
+    /// What the text is read and edited with.
+    options: Options,
     /// The same as text, from when it is asked for until the next edit.
     text: OnceLock<Zeroizing<String>>,
+}
+
+/// The text a session was given, kept beside a [`Live`] read from the text
+/// as the edits left it.
+struct Given {
+    /// The text as it was given.
+    text: Zeroizing<String>,
+    /// Each run of the text the [`Live`] was read from, by where it starts
+    /// there, and where it was in the text as it was given, or `None` for
+    /// one an edit wrote. The first starts at 0, and each goes on to where
+    /// the next starts.
+    runs: Vec<(usize, Option<usize>)>,
+}
+
+impl Given {
+    /// Hands `visit` the bytes `part`, which are at `at` in the text the
+    /// [`Live`] was read from, as runs, each with where it was in the text
+    /// as it was given, where it was in that.
+    fn split<'p>(&self, part: &'p str, at: usize, visit: &mut impl FnMut(&'p str, Option<usize>)) {
+        let end = at.saturating_add(part.len());
+        let first = self.runs.partition_point(|(start, _)| *start <= at);
+        let runs = self.runs.iter().skip(first.saturating_sub(1));
+        let mut next = self.runs.iter().skip(first).map(|(start, _)| *start);
+        for (start, was) in runs {
+            if *start >= end {
+                break;
+            }
+            let from = at.max(*start);
+            let to = next.next().map_or(end, |next| next.min(end));
+            let piece = part
+                .get(from.saturating_sub(at)..to.saturating_sub(at))
+                .unwrap_or_default();
+            let was = was.map(|was| was.saturating_add(from.saturating_sub(*start)));
+            visit(piece, was);
+        }
+    }
 }
 
 impl fmt::Debug for Session {
@@ -55,7 +107,7 @@ impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Session")
             .field("bytes", &self.live.size())
-            .field("changed", &(self.text() != self.original()))
+            .field("changed", &self.changed())
             .finish_non_exhaustive()
     }
 }
@@ -70,6 +122,8 @@ impl Session {
     pub fn new(text: &str, options: &Options) -> Result<Self, Error> {
         Ok(Self {
             live: Live::new(&parse(text, options)?, options),
+            given: None,
+            options: *options,
             text: OnceLock::new(),
         })
     }
@@ -93,7 +147,30 @@ impl Session {
     /// The text as it was given.
     #[must_use]
     pub fn original(&self) -> &str {
-        self.live.given()
+        self.given
+            .as_ref()
+            .map_or_else(|| self.live.given(), |given| given.text.as_str())
+    }
+
+    /// Each part of the text in order, as its bytes and, where it is of the
+    /// text as it was given, where it is in that.
+    fn parts<'s>(&'s self, mut visit: impl FnMut(&'s str, Option<usize>)) {
+        match &self.given {
+            None => self.live.parts(visit),
+            Some(given) => self.live.parts(|part, at| match at {
+                Some(at) => given.split(part, at, &mut visit),
+                None => visit(part, None),
+            }),
+        }
+    }
+
+    /// Whether the text is other than it was given, told from its parts, so
+    /// that a line of a log puts no text together.
+    fn changed(&self) -> bool {
+        let mut rest = Some(self.original());
+        self.live
+            .parts(|part, _| rest = rest.and_then(|rest| rest.strip_prefix(part)));
+        rest != Some("")
     }
 
     /// Every change the session has made, as the bytes each replaces of the
@@ -108,7 +185,7 @@ impl Session {
         let mut edits = Edits::new();
         let mut from = 0;
         let mut added: Vec<&str> = Vec::new();
-        self.live.parts(|part, at| {
+        self.parts(|part, at| {
             if let Some(at) = at {
                 self.change(&mut edits, from..at, &added);
                 added.clear();
@@ -204,6 +281,48 @@ impl Session {
         let change = plan(&self.live)?;
         self.live.make(change)?;
         self.text = OnceLock::new();
+        if self.options.compacts
+            && self.live.held() > self.live.size().saturating_mul(COMPACTS_PAST)
+        {
+            // What was edited is, whether or not it is held anew.
+            self.compact().ok();
+        }
+        Ok(())
+    }
+
+    /// Reads the text as the edits have left it again, with where each of
+    /// its bytes was in the text as it was given, and lets go of what was
+    /// held, which is wiped.
+    ///
+    /// # Errors
+    ///
+    /// As the text is read. Each edit was held to the limits, so the text is
+    /// within them; were it not, the session goes on as it was, holding what
+    /// it holds.
+    fn compact(&mut self) -> Result<(), Error> {
+        let mut text = Zeroizing::new(String::with_capacity(self.live.size()));
+        let mut runs: Vec<(usize, Option<usize>)> = Vec::new();
+        self.parts(|part, at| {
+            let start = text.len();
+            text.push_str(part);
+            // A run goes on where it is the same kind, and where what was
+            // given goes on there too.
+            let goes_on = runs.last().is_some_and(|(begun, was)| match (was, at) {
+                (None, None) => true,
+                (Some(was), Some(at)) => was.saturating_add(start.saturating_sub(*begun)) == at,
+                _ => false,
+            });
+            if !goes_on {
+                runs.push((start, at));
+            }
+        });
+        let live = Live::new(&parse(&text, &self.options)?, &self.options);
+        let given = match self.given.take() {
+            Some(given) => given.text,
+            None => Zeroizing::new(self.live.given().to_owned()),
+        };
+        self.live = live;
+        self.given = Some(Given { text: given, runs });
         Ok(())
     }
 }

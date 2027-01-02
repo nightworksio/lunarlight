@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { Options, read, set } from '../src/index.ts';
+import { Options, read } from '../src/index.ts';
+import { set } from './edits.ts';
 
 /**
  * `text` with the value at `path`, keys and indexes split at `.`, set to `value`, after checking

@@ -21,10 +21,11 @@ its keys. What is left out is what the component ships.
 
 | Key | What it holds |
 |-----|---------------|
-| `marker` | What is written in place of a credential. Refused as `marker` where it is not one line, is blank, or ends the way it or another marker that is written begins. |
+| `marker` | What is written in place of a credential. Refused as `marker` where it is not one line, is blank, is shorter than `SHORTEST_MARKER` bytes, or ends the way it or another marker that is written begins. |
 | `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
-| `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
-| `known` | A list of `value` and, for some, `name`. |
+| `shapes` | A list of `name`, `pattern` and, for some, `proof`, a pattern or a list of them that must all be found in what goes, and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
+| `known` | A list of `value` and, for some, `name` and `replacement`, the text the value is written as in place of the marker. |
+| `shortest_known` | The fewest characters of a known value that is looked for. Left out, one. |
 | `named_known` | `true` to write each known value whose name is shown as `[REDACTED:NAME]`, whatever the marker. |
 | `marker_key` | The key markers are drawn with, a text whose UTF-8 is its bytes: see below. Left out, no marker is drawn. |
 | `references` | An object of keys, as `keys` is, under which a name is left: see below. An empty object reads markers that name a secret and no key. Left out, no reference is read. |
@@ -42,18 +43,49 @@ Beside `rules` there is one of these, which says what is redacted:
 | `repeated` | A value too large to write out, described: see below. | `repeated`, the redacted value described the same way, and the `report`. |
 | `pieces` | A text in the pieces a stream receives. `longest_line` may stand beside it, in bytes. | `text`, all that the stream answers put together, and the `report`. |
 | `lines` | Ordinary lines, each a text of its own. | The lines that came out different: none. |
+| `left_out` | `true`. | The name of each known value that is shorter than `shortest_known`, `null` for one without, those with a `replacement` last. A blank value is none. |
 
 A name is shown where it is 1 to 64 bytes of ASCII letters, digits, `-`, `.`
-and `_`, which `tables.json` holds as `LONGEST_SHOWN_NAME` and
+and `_`, which `tables.json` holds as `MOST_SHOWN_NAME` and
 `SHOWN_NAME_SIGNS`. A known value of any other name, or of none, is written
 as the marker.
 
-Where matches overlap, their one marker names them only where every known
-value among them has the one name that is shown; what a key or a shape takes
-with them does not change that. A line left after the last reading is the
-marker, and so is a line too long to be read. A named marker already in the
-text is a wall, as the marker is, and where a marker of one's own shares text
-with one, the two are one wall.
+A `replacement` is a marker as the marker is. Where one marker stands for several
+matches, it is written where every known value among them has it, and the
+marker where they have different ones, or one has none. A value that is known
+with one and without one has it.
+
+It is refused as `replacement` where it could
+not be the marker, where it and another marker that is written begin or end as
+the other does, or where it holds a known value, escaped or not.
+
+A known value is found as it is written, and in each line as it reads decoded,
+three times: with each `%` and two hexadecimal digits, in either case, read as
+the byte they write, as a URL has it; the same with `+` as a space, as a form
+has it; and with JSON's `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\u`
+and four digits in either case read as what they say, a pair of `\u` for a
+character past U+FFFF, as a JSON string has it.
+
+A value found in a reading takes out the bytes it was read from. What says no
+byte or no character, as a `%` without two digits after it or half a pair
+alone, is read as it is.
+
+Where matches overlap, their one marker names them only where every known value
+among them has the one name that is shown; what a key or a shape takes with
+them does not change that. A line left after the last reading is the marker,
+and so is a line too long to be read. A named marker already in the text is a
+wall, as the marker is, and where a marker of one's own shares text with one,
+the two are one wall.
+
+A known value that holds each wall it shares text with whole, and is none of
+them, is removed with them, as one marker; one that holds a part of a wall is
+left.
+
+An end of a private key with no beginning above it runs back over the lines
+of its body however long they are. A stream holds no more than
+`MOST_HELD_BYTES` of them for an end still to come, and of a line of a body
+above that, writes the marker in place of what the readings leave of its
+word.
 
 A private key that goes on past its line is named by the known values that
 start on that line alone. What is in the lines after it changes nothing: a
@@ -138,6 +170,110 @@ The marker is quoted only where it stands for the value alone, and in
 up to `longest_line`, so a cut within a list changes nothing; a longer line
 is one marker, as any is.
 
+After `key=` with no space, a value in a query, where a `?` or an `&` is
+before the key on its line, ends at a space, `&`, `;`, a quote or an
+escape (`\n`, `\"`). Elsewhere it ends at a space, `&`, an escape, or a
+quote of a kind that is before the key on its line. A `;` ends it there
+only before a space, the line's end or the next `name=`.
+
+Under a key that is not a flag and is spelled as no word is (joined by `_`
+or `-`, or with a capital within it, and not `…pass`), or is the `pass` of
+an account, that value goes on past a space, to the line's end, `&`, that
+quote or the space before the next `name=`.
+
+A key behind an `=` written escaped, one of `ESCAPED_EQUALS` in any case,
+has its value read as in a query, and `ESCAPED_AMPERSAND` ends it too.
+
+After a flag named for a key, the next word is a value where a space or a comma
+is before it, it is not one of `BETWEEN`, it starts with none of `:`, `=` and
+`>`, it is no `name=` of its own, and the line has no word of `PROSE`.
+
+Elsewhere it is one where it reads as random or another flag follows it. A long
+flag of `LOGINS` takes any `name:password` where the line has a command of
+`LOGIN_COMMANDS`, and one of a single letter where it has `curl`.
+
+A value below its key, as after `token: |`, takes every line that is further
+from the margin than the key, however many they are, and each goes as the
+key's. A blank line within it is left, and ends nothing. The first line with
+something on it that is no further from the margin than the key ends the
+value, a nested key at the key's own indent among them.
+
+What opens one is held as `BELOW`: the header of a block in YAML, `|` or `>`
+with its indicators, with a tag and an anchor in either order before it or
+none, and blanks and a comment after it or none.
+
+`|x` and `|#note` are plain values, and `| note` opens none, and neither does
+a header that a marker follows outside a comment, as `|[REDACTED]` stands for
+a text that began with the sign. Before the key on its line stand only blanks, quotes and the `-`, `?` and `:` of a list or a
+mapping.
+
+A marker already on a line of the value is left, and ends nothing. What is
+before it and after it goes, each as a marker of its own, so
+`  a [REDACTED] c` is `  [REDACTED] [REDACTED] [REDACTED]`, and a line of a
+marker alone stays as it is. A marker stands where it is written: as the
+first thing on a line, no further from the margin than the key, it ends the
+value as any text there does.
+
+Where a known value or a private key takes the break before a line, that line
+is written on the one before it, and is of the value where that one is,
+wherever it began. So the same text redacted again is the same.
+
+A tag and an anchor are skipped before any value that YAML may have written,
+where a blank parts them from the key. A word of one goes too, without its
+sign, where the key is sure or quoted or the word reads as random, unless it
+is a tag of `KNOWN_TAG`. One with nothing after it but a comment is a value,
+and so is one that ends in `,`, `;`, `)`, `]` or `}`.
+
+Two readers of a text may not agree on it, as a shell, PHP and YAML do not. The
+reading that withholds more is taken.
+
+Four more ways of writing a value go on past its line, each line going as the
+key's, and a marker ends none of them:
+
+- a plain value, whose key is the first on its line, goes on as a block does,
+  after an `=` only where nothing follows it on its line. So does one with
+  nothing after its key but a comment or a tag, where the line below is no
+  `ENTRY`, an entry of a mapping. There a list goes too as far from the margin
+  as its key, each item but its dash;
+- a here-document goes up to the line that is its word. `<<`, `<<-` or `<<~`
+  begins one, then the word, in quotes, after a backslash or bare. Nothing is
+  before the word on that line but what `<<-` and `<<~` allow: blanks, and
+  after a flag, a name with no blank or `$(cat` only tabs for `<<-`. PHP's
+  `<<<` begins one after a key and a blank, and where the word ends its line
+  after a key alone; on the line that ends it, blanks may be before the word
+  and anything that is no letter, digit or `_` after it;
+- the word of a here-document is left where it is one of `DELIMITERS`, or
+  several joined by `_`. Any other goes, and so does everything after it.
+  Elsewhere `<<<` is a here-string: its word goes, and no line after it;
+- `$(cat <<EOT` is given a here-document too. What is between `$(` and `<<`
+  goes where it is more than a name. So is a flag that ends in `-stdin`, by
+  the name before that;
+- a string that its line does not close goes up to the quote that does: `"`,
+  `'`, three of either, or a backtick. An escaped quote is none, and neither
+  are two `'` in a row where no apostrophe before the string is open. One that
+  is closed, and holds a marker, goes whole as well;
+- a value with no blank in it whose line ends in an odd number of backslashes
+  goes on to the first line that does not. Those backslashes are left.
+
+Languages do not agree on four of these: a backslash before a `'` escapes it or
+not, `<<<` begins lines or is given a word, a line that ends in a backslash goes
+on or is a path, and plain text or an item of a list goes on over an `ENTRY` or
+ends before it. Each line is read both ways, each way with what it leaves to the
+next, and what either withholds goes. Where a value between single quotes holds
+a `'` with a backslash before it, keys are looked for after that as well.
+
+What is glued to a value goes with it, where the value or a part of it went: to a
+blank, `,`, `;`, `)`, `]`, `}`, `&`, `|`, `<`, `>`, or a backslash before a
+quote, `n`, `r`, `t` or a backslash. A quote in it that none of these follows
+begins a string, which goes whole where it closes on the line. What it ends with
+of `"`, `'`, `` ` ``, `.`, `:`, `!`, `?`, `/` and `\` is left.
+
+A string may have one of `PREFIXES` before its quote: as it is listed, or in
+capitals or both where that is in small letters.
+
+What never ends takes the rest of the text. A quote opens a string only where
+it starts the value of a key.
+
 A `report` is an object of the rules that fired and how often. Its rules are
 in the order of their names, by their bytes of UTF-8, and a vector writes them
 in that order.
@@ -201,7 +337,8 @@ is empty, holds a space, a control or a character past ASCII, or is too long
 to read as a pattern, is refused as `pattern`. The shapes that ship find the
 `/` of a URL's path the same three ways.
 
-The errors are the kinds a redactor is refused with, `marker`, `pattern` and
+The errors are the kinds a redactor is refused with, `marker`, `pattern`,
+`replacement` and
 `marker_key`, and the kind a value is refused with, `too_many`.
 A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
 engines read alike; the vectors in `pattern/` hold each implementation to the
@@ -221,20 +358,10 @@ A vector may instead hold one of these, beside `rules` where it says so.
 A value. `expect.ok` is `spellings`, the value in every spelling, and
 `either_case`, each of those followed by its lower case and its upper case.
 Each lists a text once, the first time it comes, in this order: as written,
-`url`, `form`, `form_spaced`, `json`, `base64`, `base64_unpadded`,
-`base64url`, `base64url_unpadded`. A blank value has none.
+`base64`, `base64_unpadded`, `base64url`, `base64url_unpadded`. A blank
+value has none. What a URL, a form and a JSON string escape is no spelling:
+a redactor reads it by itself (above).
 
-- `url` is RFC 3986's percent-encoding: every byte of the UTF-8 but a letter,
-  a digit, `-`, `.`, `_` and `~` as `%` and two upper-case digits.
-- `form` is `application/x-www-form-urlencoded`: a space as `+`, and every
-  byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case
-  digits.
-- `form_spaced` is `form` with a space as `%20` and not as `+`, as some
-  clients write one.
-- `json` is what is between the quotes of a JSON string: `"` and `\`
-  escaped, `\n`, `\r`, `\t`, `\b`, `\f`, every other character below U+0020
-  as `\u` and four lower-case digits, and nothing else escaped: not `/`, not
-  U+007F and not a letter past ASCII.
 - The case is changed for `A` to `Z` and `a` to `z` alone.
 
 ### `reference`
@@ -307,17 +434,32 @@ one the shorter lacks.
 Values learned while the process runs, for a redactor of `rules`. `learned`
 holds `shortest`, the fewest characters a value is removed at, and for some
 `timed`, the time a clock starts at, `margin` and `retained` in seconds,
-`many`, and `spelled`. `steps` is a list, each an object of one key:
+`many`, and `spelled`. A `timed` of `system` leaves the values the clock they
+are made with, the system's, which every language gives them unless a caller
+turns it off; `at` is not used with it.
+
+`steps` is a list, each an object of one key:
 
 | Step | What it does | Its answer |
 |------|--------------|------------|
 | `keep` | Holds a `value` (and `name`) for good, and each of its lines; where it carries `expires`, as `keep_until` holds it. | null |
 | `keep_until` | Holds it, and each of its lines, until `margin` past `expires`. | null |
 | `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now; one whose expiry is known, and each of its lines, as `keep_until` holds it. | null |
-| `at` | Sets the clock. | null |
+| `at` | Sets the clock, and where it is null sets it past the last instant a timestamp holds, and has the values read it once. | null |
 | `crowded` | How many are held where more than `many` are, said once each time it becomes so. | a number or null |
 | `many` | How many values are many: `many`, or 4096 where `learned` leaves it out, which `tables.json` holds as `MANY_VALUES`. | a number |
 | `text` | Redacts a text. | `text` and `report` |
+
+A clock past the last instant there is lets no value go. An engine that reads
+the host's clock itself takes such a time for none, and one that is told the
+time refuses it, which a runner checks at an `at` of null.
+
+A `margin` or a `retained` below 0 is no length of time, and is refused with
+`request`, before any step.
+
+What `learned` holds is how the values are held, and is said before the first
+step: no step changes it. A surface that sets it on the values themselves
+refuses it once a step is taken, which its own tests hold.
 
 A secret's `expires` is when it stops being good, as the secret itself carries
 it, which is no secret. `margin` past it is the same `margin` as `keep_until`'s:
@@ -329,7 +471,8 @@ was held with one before, by `keep`, `keep_until` or `sent`, and is then the
 latest it was held with. A sending does not make a value valid for longer:
 one whose expiry is known is held `margin` past it however often it is sent.
 
-Without a clock every value is held for good. A value is held through its
+Where `learned` leaves `timed` out, the clock is turned off, and every value
+is held for good. A value is held through its
 time, and let go at each step after it. Of two holds of one value the longer
 one is kept, with its name. `expect.ok` is the list of answers, one for
 each step, or the error the rules are refused with.

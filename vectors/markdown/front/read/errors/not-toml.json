@@ -5,6 +5,8 @@
     "text": "+++\ntitle = \n+++\n"
   },
   "expect": {
-    "error": "front_matter"
+    "error": "front_matter",
+    "at": 12,
+    "line": 2
   }
 }

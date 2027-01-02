@@ -24,6 +24,7 @@ final class ProseClassesTest extends TestCase
         'identifier' => 'user_id',
         'css_classes' => 'btn-a btn-b',
         'number' => '100%',
+        'color' => '#ff8800',
         'pattern' => 'yyyy-MM-dd',
         'mime' => 'image/logo.png',
         'regex' => '^.*$',
@@ -124,7 +125,7 @@ final class ProseClassesTest extends TestCase
 
     public function testOnlyTheFirstBytesAreRead(): void
     {
-        $ones = str_repeat('1', Prose::READ);
+        $ones = str_repeat('1', Prose::MOST_READ);
         self::assertSame('number', Prose::kind("{$ones}abcde"));
         self::assertSame('number', Prose::kind(substr($ones, 4) . 'abcde'));
         self::assertSame('other', Prose::kind(substr($ones, 5) . 'abcde'));
@@ -151,7 +152,7 @@ final class ProseClassesTest extends TestCase
     public function testTheConstantsAreTheRustCrates(): void
     {
         $tables = Tables::of('prose');
-        self::assertSame($tables['READ'] ?? null, Prose::READ);
+        self::assertSame($tables['MOST_READ'] ?? null, Prose::MOST_READ);
         self::assertSame($tables['THRESHOLDS'] ?? null, [
             'least_letter_share' => Prose::LEAST_LETTER_SHARE,
             'least_letters' => Prose::LEAST_LETTERS,

@@ -2,7 +2,7 @@
 // `SelfSigned` writes, but for the parts that say who signed it, as the Rust crate's
 // `x509::Authority` issues it, byte for byte.
 
-import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 
 import { OCTET_STRING, whole } from '../der.ts';
 import type { Sign } from '../jws.ts';
@@ -14,6 +14,7 @@ import {
     MadeError,
     type PublicOf,
     type SelfSigned,
+    algorithmOf,
     certificateOf,
     generalNames,
     keyIdentifier,
@@ -97,7 +98,7 @@ export class Authority {
         asked: SelfSigned,
         key: PublicKey,
     ): Promise<Certificate> {
-        const signed = under(asked, this.#key.kind());
+        const signed = under(algorithmOf(asked), this.#key.kind());
         if (!(await publicOf(this.#key)).equals(this.#certificate.key())) {
             throw new MadeError('unpaired');
         }

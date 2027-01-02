@@ -6,11 +6,11 @@ use std::error::Error as _;
 use lunarlight_crypto::Curve;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
-use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::{FakeRandom, StoppedClock};
 
 use super::*;
 use crate::cavage::tests::{DATE_SENT, DIGEST_SENT, request};
-use crate::cavage::{AlgorithmName, Bounds};
+use crate::cavage::{AlgorithmName, Bounds, Demands, Presented};
 use crate::testing::{ec, ed25519, now, rsa, shared};
 
 const COVERED: [&str; 4] = ["(request-target)", "host", "date", "digest"];
@@ -40,13 +40,22 @@ fn signed(
     Ok(headers)
 }
 
+/// The signature `headers` carry as it meets demands of nothing but when
+/// it was signed, at the time the request was sent.
+fn met<'p>(presented: &'p Presented, headers: &Headers) -> Met<'p> {
+    let sent = StoppedClock::at("2027-01-15T08:00:00Z".parse().unwrap());
+    presented
+        .meets(&Demands::new(&[]), &request(headers), &sent)
+        .unwrap()
+}
+
 fn verified(
     headers: &Headers,
     algorithm: Algorithm,
     key: VerifyingKey<'_>,
-) -> Result<bool, SignatureError> {
+) -> Result<(), SignatureError> {
     let presented = Presented::find(headers, Bounds::new()).unwrap();
-    now(presented.verify(
+    now(met(&presented, headers).verify(
         &RustCrypto::new(FakeRandom::seeded(7)),
         algorithm,
         key,
@@ -68,13 +77,13 @@ fn an_rsa_key_signs_as_rsa_sha256_says_and_the_signature_holds() {
     );
     assert_eq!(
         verified(&headers, Algorithm::RsaPkcs1Sha256, key.verifying()),
-        Ok(true)
+        Ok(())
     );
     let mut changed = headers.clone();
     changed.set("Digest", "SHA-256=AAAA".into());
     assert_eq!(
         verified(&changed, Algorithm::RsaPkcs1Sha256, key.verifying()),
-        Ok(false)
+        Err(SignatureError::Forged)
     );
 }
 
@@ -106,13 +115,13 @@ fn hs2019_and_no_name_leave_the_algorithm_to_the_key() {
             ),
         ] {
             let headers = signed(&input, algorithm, signing).unwrap();
-            assert_eq!(verified(&headers, algorithm, verifying), Ok(true));
+            assert_eq!(verified(&headers, algorithm, verifying), Ok(()));
         }
         // A signature made under one algorithm does not hold under another.
         let headers = signed(&input, Algorithm::RsaPkcs1Sha256, rsa.signing().unwrap()).unwrap();
         assert_eq!(
             verified(&headers, Algorithm::RsaPssSha512, rsa.verifying()),
-            Ok(false)
+            Err(SignatureError::Forged)
         );
     }
 }
@@ -131,14 +140,14 @@ fn a_name_that_says_the_algorithm_must_say_the_one_the_key_is_used_with() {
     );
     let headers = signed(&input, Algorithm::RsaPkcs1Sha256, rsa.signing().unwrap()).unwrap();
     assert_eq!(
-        verified(&headers, Algorithm::RsaPssSha512, rsa.verifying()).map(|_| ()),
+        verified(&headers, Algorithm::RsaPssSha512, rsa.verifying()),
         wrong
     );
     let input = Input::new("k", COVERED).with_algorithm(AlgorithmName::HmacSha256);
     let headers = signed(&input, Algorithm::HmacSha256, shared.signing().unwrap()).unwrap();
     assert_eq!(
         verified(&headers, Algorithm::HmacSha256, shared.verifying()),
-        Ok(true)
+        Ok(())
     );
     assert_eq!(
         verified(&headers, Algorithm::HmacSha512, shared.verifying()),
@@ -160,7 +169,7 @@ fn an_ecdsa_signature_travels_as_der() {
     assert_eq!(fixed.len(), 64);
     assert_eq!(
         verified(&headers, Algorithm::EcdsaP256Sha256, key.verifying()),
-        Ok(true)
+        Ok(())
     );
     // The same signature at its fixed length is not what a sender sends.
     let mut unconverted = unsigned();
@@ -168,7 +177,7 @@ fn an_ecdsa_signature_travels_as_der() {
     unconverted.add("Signature", header.as_str().into());
     assert_eq!(
         verified(&unconverted, Algorithm::EcdsaP256Sha256, key.verifying()),
-        Ok(false)
+        Err(SignatureError::Forged)
     );
     // Before it is called no signature, the request is held to its
     // signing string and the name to the algorithm.
@@ -182,7 +191,7 @@ fn an_ecdsa_signature_travels_as_der() {
     );
     assert_eq!(
         verified(&incomplete, Algorithm::EcdsaP256Sha256, key.verifying()),
-        Err(SignatureError::Refused(Refused::Broken {
+        Err(SignatureError::Refused(CheckError::Broken {
             name: "digest".to_owned()
         }))
     );
@@ -248,7 +257,7 @@ fn an_ecdsa_signature_of_another_length_is_no_signature_to_send() {
 fn a_request_without_a_signing_string_is_neither_signed_nor_checked() {
     let key = rsa();
     let input = Input::new("k", ["x-gone"]);
-    let missing = SignatureError::Refused(Refused::Missing {
+    let missing = SignatureError::Refused(CheckError::Missing {
         name: "x-gone".to_owned(),
     });
     assert_eq!(
@@ -258,7 +267,7 @@ fn a_request_without_a_signing_string_is_neither_signed_nor_checked() {
     let mut headers = unsigned();
     headers.add(
         "Signature",
-        r#"keyId="k",headers="x-gone",signature="AAE=""#.into(),
+        r#"keyId="k",headers="date x-gone",signature="AAE=""#.into(),
     );
     assert_eq!(
         verified(&headers, Algorithm::RsaPkcs1Sha256, key.verifying()),
@@ -273,7 +282,7 @@ fn a_request_without_a_signing_string_is_neither_signed_nor_checked() {
             key.signing().unwrap()
         )
         .map(|_| ()),
-        Err(SignatureError::Refused(Refused::KeyId))
+        Err(SignatureError::Refused(CheckError::KeyId))
     );
 }
 
@@ -295,16 +304,27 @@ fn a_key_the_library_refuses_is_a_crypto_error() {
 
 #[test]
 fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
-    let refused = SignatureError::from(Refused::Target);
+    let refused = SignatureError::from(CheckError::Target);
     let algorithm = SignatureError::Algorithm {
         used: Algorithm::Ed25519,
     };
     let crypto = SignatureError::from(CryptoError::Refused { name: None });
+    let forged = SignatureError::Forged;
     assert_eq!(
-        [refused.kind(), algorithm.kind(), crypto.kind()],
-        ["target", "algorithm", "crypto"]
+        [
+            refused.kind(),
+            algorithm.kind(),
+            crypto.kind(),
+            forged.kind()
+        ],
+        ["target", "algorithm", "crypto", "forged"]
     );
-    assert_eq!(refused.to_string(), Refused::Target.to_string());
+    assert_eq!(
+        forged.to_string(),
+        "the signature is not the key's signature of the message"
+    );
+    assert!(forged.source().is_none());
+    assert_eq!(refused.to_string(), CheckError::Target.to_string());
     assert_eq!(
         algorithm.to_string(),
         "the signature's algorithm does not name EdDSA, the algorithm its key is used with"
@@ -316,4 +336,29 @@ fn every_signature_error_has_a_kind_a_sentence_and_its_cause() {
     assert!(refused.source().is_some());
     assert!(algorithm.source().is_none());
     assert!(crypto.source().is_some());
+}
+
+#[test]
+fn a_signature_that_meets_its_demands_is_verified_after_the_request_is_gone() {
+    let key = rsa();
+    let input = Input::new("k", COVERED);
+    let headers = signed(&input, Algorithm::RsaPkcs1Sha256, key.signing().unwrap()).unwrap();
+    let presented = Presented::find(&headers, Bounds::new()).unwrap();
+    let sent = StoppedClock::at("2027-01-15T08:00:00Z".parse().unwrap());
+    let met = presented
+        .meets(&Demands::new(&[]), &request(&headers), &sent)
+        .unwrap();
+    assert_eq!(met.presented(), &presented);
+    let owned = met.into_owned();
+    drop(presented);
+    assert_eq!(owned.presented().input().key_id(), "k");
+    assert_eq!(
+        now(owned.verify(
+            &RustCrypto::new(FakeRandom::seeded(7)),
+            Algorithm::RsaPkcs1Sha256,
+            key.verifying(),
+            &request(&headers),
+        )),
+        Ok(())
+    );
 }

@@ -353,7 +353,7 @@ describe('a polling', () => {
         }
         expect(
             thrown(() => Polling.every(5).read(answered('', 429, [['Retry-After', '9']]))),
-        ).toMatchObject({ kind: 'busy', retryAfter: 9_000_000_000n });
+        ).toMatchObject({ kind: 'rate_limited', retryAfter: 9_000_000_000n });
         expect(kindOf(() => Polling.every(5).read(answered('{}')))).toBe('tokenless');
     });
 

@@ -1,9 +1,12 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { JwsError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
+import { PublicKey } from '@nightworksio/lunarlight-crypto';
+import * as openid from '@nightworksio/lunarlight-openid';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { Refused, type TokenDelivery, verifyToken } from '../src/index.ts';
-import { asked } from '../src/openid.ts';
+import { SKEW } from '../src/openid.ts';
+import { asDelivery, delivered } from '../src/refused.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const now = new Date('2027-01-15T08:00:00Z');
@@ -55,7 +58,14 @@ async function delivery(
 }
 
 test('a token proves who sent a delivery and not what it says', async () => {
-    const proven = { scheme: 'openid', proof: 'presented', id: null, until: null };
+    const proven = {
+        scheme: 'openid',
+        proof: 'presented',
+        id: null,
+        until: null,
+        key: null,
+        digest: null,
+    };
     expect(await verifyToken(await delivery())).toEqual(proven);
     const given = await delivery({ iss: 'ours' }, { issuers: ['ours'] });
     expect(await verifyToken(given)).toEqual(proven);
@@ -127,7 +137,7 @@ test('a setting that is missing is not a claim that is missing', async () => {
 });
 
 test('a clock that does not know the time accepts no token', async () => {
-    const given = await delivery({}, { clock: new StoppedClock(new Date('soon')) });
+    const given = await delivery({}, { clock: { now: () => new Date('soon') } });
     await expect(verifyToken(given)).rejects.toMatchObject({ kind: 'outside_tolerance' });
     for (const exp of [String(second + 60), second + 60.5, null]) {
         await expect(verifyToken(await delivery({ exp }))).rejects.toMatchObject({
@@ -145,7 +155,7 @@ test('a clock reads within the years there are, and in whole seconds', async () 
         verifyToken(await delivery(since, { clock: new StoppedClock(new Date(0)) })),
     ).resolves.toBeDefined();
     for (const at of [first, 569e15, Number.NaN]) {
-        const given = await delivery(since, { clock: new StoppedClock(new Date(at)) });
+        const given = await delivery(since, { clock: { now: () => new Date(at) } });
         await expect(verifyToken(given)).rejects.toMatchObject({ timing: 'issued_ahead' });
     }
     const before = await delivery(
@@ -233,15 +243,31 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
     await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
 });
 
-test('a chain crypto finds vouches for no key is a key that cannot be used', () => {
-    const chained = new JwsError(new x509.ChainError('empty'));
-    let thrown: unknown;
-    try {
-        asked(() => {
-            throw chained;
-        }, 'authorization');
-    } catch (error) {
-        thrown = error;
-    }
-    expect(thrown).toMatchObject({ kind: 'unusable_key' });
+test('a refusal of openid is the delivery’s of the same kind, and anything else stays', () => {
+    const late = asDelivery(new openid.Refused('outside_tolerance', undefined, 'not_whole'));
+    expect(late).toBeInstanceOf(Refused);
+    expect(late).toEqual(new Refused('outside_tolerance', undefined, 'not_whole'));
+    expect((late as Refused).message).toBe(
+        "the delivery's time is not accepted: it says a time that is not a whole number of seconds from 1970",
+    );
+    const claimed = asDelivery(new openid.Refused('wrong_claim', 'repository'));
+    expect(claimed).toEqual(new Refused('wrong_claim', 'repository'));
+    expect(asDelivery(new openid.Refused('unusable_key'))).toEqual(new Refused('unusable_key'));
+    const other = new TypeError('no rules');
+    expect(asDelivery(other)).toBe(other);
+    expect(() =>
+        delivered(() => {
+            throw new openid.Refused('malformed', 'authorization');
+        }),
+    ).toThrow(new Refused('malformed', 'authorization'));
+    expect(delivered(() => 7)).toBe(7);
+});
+
+test('the bounds of a pushed token are the Rust crate’s', () => {
+    const rust = tables('webhook');
+    expect([openid.MOST_TOKEN_BYTES, openid.FEWEST_RSA_BITS, SKEW]).toEqual([
+        rust['MOST_TOKEN_BYTES'],
+        rust['FEWEST_RSA_BITS'],
+        rust['TOKEN_SKEW'],
+    ]);
 });

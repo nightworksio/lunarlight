@@ -45,11 +45,12 @@
 //!   "policy", "names", "bound" }`, `signed` whether the handshake carries a
 //!   secret header, bound as `bound` says. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
 //!   is sent, and the addresses as a dial's.
-//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "logins", "policy",
-//!   "names" }`: the bytes a proxy received, as text, the ports a tunnel may
+//! - `tunnel/…`: `input` is `{ "head", "ports", "most", "logins",
+//!   "host_optional", "policy", "names" }`: the bytes a proxy received, as text, the ports a tunnel may
 //!   go to, the most bytes of a head read, which may be left out for 8192,
-//!   and the logins that are let in, each `{ "user", "password" }`, which may
-//!   be left out where nobody is asked who they are.
+//!   the logins that are let in, each `{ "user", "password" }`, which may
+//!   be left out where nobody is asked who they are, and whether a request
+//!   of HTTP/1.1 may have no `Host`, which may be left out for `false`.
 //!   `expect` is `{ "ok": { "host", "port", "head", "addresses" } }`: the
 //!   host and the port the tunnel goes to, the bytes of the head, and the
 //!   addresses as a dial's; or `{ "ok": null }` where the head has not
@@ -70,7 +71,7 @@
 //!   `connect` or the caller's where that is shorter. A request held to
 //!   no address is handed on with the caller's alone, or `null` where it
 //!   gave none, since its client looks its name up. A request with no
-//!   time left is not sent, and is `{ "error": "timed_out" }`; one the
+//!   time left is not sent, and is `{ "error": "unconnected" }`; one the
 //!   policy refuses is `{ "error": "refused" }`.
 //! - `deadline/…`: `input` is `{ "url", "deadline", "redirects", "lookup",
 //!   "answers", "names" }`: a `GET` of `url` sent through the standard
@@ -144,7 +145,7 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_clock::Timer as _;
-    use lunarlight_egress::outward::{Inward, internal_ranges};
+    use lunarlight_egress::outward::{InwardError, internal_ranges};
     use lunarlight_egress::{
         Admits, Egress, Hosts, Login, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout,
         Tunnels,
@@ -155,7 +156,7 @@ mod runner {
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, error_on_line};
-    use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, answered};
+    use lunarlight_testkit::{FakeResolver, StoppedClock, StoppedTimer, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -232,6 +233,8 @@ mod runner {
         most: Option<usize>,
         #[serde(default)]
         logins: Option<Vec<Known>>,
+        #[serde(default)]
+        host_optional: bool,
         policy: Judged,
         names: BTreeMap<String, Answer>,
     }
@@ -317,7 +320,7 @@ mod runner {
     /// A client that gives each answer in turn once its time has passed, and
     /// counts the requests it was handed.
     struct Slow {
-        timer: FakeTimer,
+        timer: StoppedTimer,
         answers: Mutex<VecDeque<Late>>,
         sent: AtomicUsize,
     }
@@ -448,10 +451,10 @@ mod runner {
 
     /// Why the policy refuses a connection, as a vector writes it, which
     /// shows no value and names the secret `bound` names.
-    fn refused(why: &Inward, bound: Option<&Binding>) -> Json {
+    fn refused(why: &InwardError, bound: Option<&Binding>) -> Json {
         assert!(!format!("{why} {why:?}").contains("tok-4f9a"), "{why}");
         match why {
-            Inward::Misdirected(refused) => {
+            InwardError::Misdirected(refused) => {
                 let named = bound.map(|bound| bound.name.as_str());
                 assert_eq!(refused.secret(), named, "{why}");
                 json!({ "error": why.kind(), "reason": refused.kind() })
@@ -487,7 +490,7 @@ mod runner {
                 json!({ "ok": { "host": dial.host(), "addresses": shown(dial.addresses) } })
             }
             Err(why) => {
-                let early = matches!(why, Inward::Misdirected(_));
+                let early = matches!(why, InwardError::Misdirected(_));
                 assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
                 refused(&why, given.bound.as_ref())
             }
@@ -514,7 +517,7 @@ mod runner {
                 "addresses": shown(sent.addresses),
             } }),
             Err(why) => {
-                let early = matches!(why, Inward::Misdirected(_));
+                let early = matches!(why, InwardError::Misdirected(_));
                 assert!(!early || names.asked().is_empty(), "{:?}", names.asked());
                 refused(&why, given.bound.as_ref())
             }
@@ -533,6 +536,9 @@ mod runner {
         let mut tunnels = Tunnels::to(given.ports, admits);
         if let Some(most) = given.most {
             tunnels = tunnels.within(most);
+        }
+        if given.host_optional {
+            tunnels = tunnels.without_host();
         }
         let egress = Egress::new((), resolver(given.names), policy(given.policy));
         let judged = match tunnels.read(given.head.as_bytes()) {
@@ -557,7 +563,7 @@ mod runner {
 
     /// The resolver `names` describe, each name `lookup` milliseconds in the
     /// looking up on `timer`.
-    fn slow(names: BTreeMap<String, Answer>, lookup: u64, timer: &FakeTimer) -> FakeResolver {
+    fn slow(names: BTreeMap<String, Answer>, lookup: u64, timer: &StoppedTimer) -> FakeResolver {
         let lookup = Duration::from_millis(lookup);
         names.into_iter().fold(
             FakeResolver::default().timing(timer),
@@ -570,7 +576,7 @@ mod runner {
 
     fn deadline(given: Json) -> Json {
         let given: Timed = serde_json::from_value(given).unwrap();
-        let timer = FakeTimer::new(&FakeClock::default());
+        let timer = StoppedTimer::new(&StoppedClock::default());
         let within = given.deadline.map(Duration::from_millis);
         let policy = Policy {
             redirects: given.redirects,
@@ -598,8 +604,8 @@ mod runner {
 
     fn request(given: Json) -> Json {
         let given: Sent = serde_json::from_value(given).unwrap();
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let resolver = slow(given.names, given.lookup, &timer);
         let kept = Kept::default();
         let egress = Egress::new(&kept, resolver, policy(given.policy));
@@ -626,7 +632,7 @@ mod runner {
             .into_iter()
             .find(|scope| scope.name() == given.scope)
             .unwrap_or_else(|| panic!("no jar keeps cookies by {:?}", given.scope));
-        let jar = Jar::new(FakeClock::default())
+        let jar = Jar::new(StoppedClock::default())
             .scope(scope)
             .public_suffixes(given.suffixes);
         let site = Site {

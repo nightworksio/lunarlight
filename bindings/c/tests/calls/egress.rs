@@ -11,11 +11,10 @@ use lunarlight_c::egress::{
     lunarlight_egress_dialing, lunarlight_egress_free, lunarlight_egress_new,
     lunarlight_egress_opening,
 };
-use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::json;
 
 use super::surface::egress::{Egress, internal_ranges};
-use super::surface::secret::{Secret, lent};
+use super::surface::secret::Secret;
 use super::surface::{Failure, Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, nowhere, said};
 
@@ -142,10 +141,6 @@ fn a_task_given_up_on_is_freed_and_one_answered_wrong_is_refused() {
 #[test]
 fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
     let dial = r#"{ "host": "api.out-there", "port": 443, "tls": true }"#;
-    let none = LunarlightSecrets {
-        ptr: ptr::null(),
-        len: 0,
-    };
     let (mut task, mut next) = (Out::uninit(), Out::uninit());
     let refused = [
         called(|out, failure| {
@@ -155,7 +150,8 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
                     None,
                     dial.as_ptr(),
                     dial.len(),
-                    none,
+                    ptr::null(),
+                    0,
                     out,
                     Some(&mut task),
                     failure,
@@ -169,7 +165,8 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
                     None,
                     b"{}".as_ptr(),
                     2,
-                    none,
+                    ptr::null(),
+                    0,
                     out,
                     Some(&mut next),
                     failure,
@@ -190,7 +187,8 @@ fn a_policy_a_task_or_an_answer_that_is_not_there_is_refused() {
                 egress.0.lent(),
                 dial.as_ptr(),
                 dial.len(),
-                none,
+                ptr::null(),
+                0,
                 None,
                 Some(&mut asks),
                 failure,
@@ -219,7 +217,8 @@ fn a_text_that_is_not_utf8_is_refused() {
                     egress.0.lent(),
                     NOT_UTF8.as_ptr(),
                     2,
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     Some(&mut dialed),
                     failure,
@@ -233,7 +232,8 @@ fn a_text_that_is_not_utf8_is_refused() {
                     egress.0.lent(),
                     NOT_UTF8.as_ptr(),
                     2,
-                    lent(&handles),
+                    handles.as_ptr(),
+                    handles.len(),
                     out,
                     Some(&mut opened),
                     failure,

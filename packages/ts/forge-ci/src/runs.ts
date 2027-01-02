@@ -86,6 +86,8 @@ export interface RunAsked {
     readonly event?: string;
     readonly branch?: string;
     readonly headSha?: string;
+    /** `true` where GitLab is asked for them by when each last changed, the latest first. */
+    readonly lastChangedFirst?: boolean;
 }
 
 /**
@@ -137,6 +139,16 @@ export class RunQuery {
     }
 
     /**
+     * The runs by when each last changed, the latest first, on GitLab, in place of the newest made
+     * first: for a poll, which so finds a pipeline that ended or was retried since however many were
+     * made after it. The first of them is no branch's latest run, as an old pipeline retried comes
+     * before a newer one. GitHub and Forgejo have no such order.
+     */
+    lastChangedFirst(): RunQuery {
+        return new RunQuery({ ...this.#asked, lastChangedFirst: true });
+    }
+
+    /**
      * What it asks of any forge, in the order it is asked: the status, the event, the branch and the
      * commit.
      *
@@ -154,6 +166,15 @@ export class RunQuery {
      */
     scoped(): string | undefined {
         return this.#asked.scope;
+    }
+
+    /**
+     * Whether it asks GitLab for the runs last changed first.
+     *
+     * @internal
+     */
+    changedFirst(): boolean {
+        return this.#asked.lastChangedFirst ?? false;
     }
 }
 
@@ -388,34 +409,38 @@ function tasksOf(_forge: Forge, body: string): readonly Run[] {
 }
 
 /**
- * The listing of the runs `query` asks for, the newest first: GitHub's workflow runs, GitLab's
- * pipelines by when each last changed, and Forgejo's runs. A Forgejo older than its runs' API has
- * no such listing, and it finds nothing there, as it does where the forge has no such repository.
+ * The listing of the runs `query` asks for, the newest made first: GitHub's workflow runs, GitLab's
+ * pipelines by their ids, which count up as they are made, and Forgejo's runs. A Forgejo older than
+ * its runs' API has no such listing, and it finds nothing there, as it does where the forge has no
+ * such repository.
  *
- * A run is weighed by its id and when it last changed. GitLab is asked for its pipelines by when
- * each last changed, newest first, so a poll stops at one the poll before had read. GitHub and
- * Forgejo list runs by when each was made, newest first, and a run made before a poll and changed
- * since, as one that ends after it is read, is found where it is listed on a page the read
- * reaches: one that runs while more runs were made than the pages read list is not, and nothing
- * says so.
+ * A run is weighed by its id and when it last changed. A run made before a poll and changed since,
+ * as one that ends after it is read, is found where it is listed on a page the read reaches: one
+ * that runs while more runs were made than the pages read list is not, and nothing says so. GitLab
+ * asked for those {@link RunQuery.lastChangedFirst} leaves out none: a poll stops at one the poll
+ * before had read.
  *
- * The latest run of a branch is the first this lists of a query of that branch, read within
- * limits of a page of 1.
+ * The latest run of a branch is the first this lists of a query of that branch, read within limits
+ * of a page of 1 and 1 item: the one made last, whatever older one was retried since. It is not
+ * where the query asks for the runs last changed first.
  *
  * @throws {ForgeError} `bad_name` where a value `query` names is empty or longer than
- *   `MOST_NAME`, and `unsupported` where it names a scope, and the forge is not GitLab
+ *   `MOST_NAME`, and `unsupported` where it names a scope or asks for the runs last changed first,
+ *   and the forge is not GitLab
  */
 export function runs(asked: Repository, query: RunQuery = new RunQuery()): Listing<Run> {
     const forge = asked.forge();
     const scope = query.scoped();
-    if (forge !== 'gitlab' && scope !== undefined) {
+    const changedFirst = query.changedFirst();
+    if (forge !== 'gitlab' && (scope !== undefined || changedFirst)) {
         throw new ForgeError('unsupported');
     }
     const size = String(pageSize(asked.api()));
     let tail = `/actions/runs?per_page=${size}`;
     let names = ['status', 'event', 'branch', 'head_sha'];
     if (forge === 'gitlab') {
-        tail = `/pipelines?per_page=${size}&order_by=updated_at&sort=desc`;
+        const order = changedFirst ? 'updated_at' : 'id';
+        tail = `/pipelines?per_page=${size}&order_by=${order}&sort=desc`;
         names = ['status', 'source', 'ref', 'sha'];
     } else if (forge === 'forgejo') {
         tail = `/actions/runs?limit=${size}`;
@@ -873,6 +898,24 @@ export function statuses(asked: Repository, reference: string): Listing<CommitSt
         return weighing(asked, tail, statusesOf, { byChange: 'sort=recentupdate' });
     }
     return weighing(asked, `/commits/${named}/statuses?per_page=${size}`, statusesOf);
+}
+
+/**
+ * The flow that lists GitHub's check runs of the commit `sha`, or of a branch or a tag, the most
+ * recent ones, in the order GitHub lists them, without the statuses `Repository.checks` asks for
+ * after them: for a caller that reads what GitHub Actions and other apps report alone, at one
+ * request less. What only a status says is not among them, so they do not say that a commit passed.
+ *
+ * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have statuses alone; and
+ *   `bad_name` where `sha` is empty, `.` or `..`, or longer than is read
+ */
+export function checkRuns(asked: Repository, sha: string): Listing<Check> {
+    if (asked.forge() !== 'github') {
+        throw new ForgeError('unsupported');
+    }
+    const size = String(pageSize(asked.api()));
+    const url = `${asked.url()}/commits/${segment(sha)}/check-runs?per_page=${size}`;
+    return new Listing(asked.api(), url, (_, body) => Check.runs(body));
 }
 
 /**

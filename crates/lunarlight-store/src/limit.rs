@@ -45,6 +45,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_backoff::{Bucket, Rate};
 use lunarlight_clock::Clock;
+use lunarlight_json::strict::{self, Mark};
 
 use crate::kv::Kv;
 use crate::records::{Attempts, Change, Record, RecordError, Records, Unfit};
@@ -62,9 +63,17 @@ impl Record for Bucket {
     }
 
     fn from_bytes(bytes: &[u8]) -> Result<Self, Unfit> {
-        // The parser's own words may quote what it read, which may be what
-        // another program keeps at the key; they are not passed on.
-        serde_json::from_slice(bytes).map_err(|_| Unfit::new(UNKEPT))
+        // Read by `json`'s reader of a stranger's text, as another program
+        // may have kept it, within as many bytes as were kept: of two
+        // members with one name `serde_json` keeps the later and other
+        // readers the first, and isolates in two languages would judge one
+        // subject by two buckets. The parser's own words may quote what it
+        // read, which may be what another program keeps at the key; they
+        // are not passed on.
+        let unkept = || Unfit::new(UNKEPT);
+        let text = std::str::from_utf8(bytes).map_err(|_| unkept())?;
+        let within = lunarlight_json::Limits::new().bytes(bytes.len());
+        strict::unique(text, within, Mark::Refused).map_err(|_| unkept())
     }
 }
 
@@ -277,9 +286,9 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Rate};
-/// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+/// use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 ///
-/// let (kv, clock) = (FakeKv::default(), FakeClock::default());
+/// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
 /// let per_address = Limit::new("per-address", Rate::every(Duration::from_secs(1)).burst(2));
 /// let everyone = Limit::new("everyone", Rate::every(Duration::from_millis(10)).burst(100));
@@ -302,9 +311,9 @@ impl Verdict {
 /// use std::time::Duration;
 ///
 /// use lunarlight_store::{Limit, Limiter, Window};
-/// use lunarlight_testkit::{FakeClock, FakeKv, answered};
+/// use lunarlight_testkit::{FakeKv, StoppedClock, answered};
 ///
-/// let (kv, clock) = (FakeKv::default(), FakeClock::default());
+/// let (kv, clock) = (FakeKv::default(), StoppedClock::default());
 /// let limiter = Limiter::new(&kv, &clock, vec!["limits".to_owned()]);
 /// let sign_in = Limit::new("sign-in", Window::of(Duration::from_secs(60)).holds(2));
 /// let chain = [(&sign_in, "account-7")];

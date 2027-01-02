@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/a-known-value-over-the-end-of-a-line-before-a-here-string-in-pieces",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "pieces": [
+      "token=t",
+      "wo\nassword=<<<\",two\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "token=[REDACTED][REDACTED]<<<\",[REDACTED]",
+      "report": {
+        "key:token": 1,
+        "known": 2
+      }
+    }
+  }
+}

@@ -5,7 +5,8 @@ bridge's own runner answers it, and the constants of the crate's
 A delivery is verified as the package is handed one, by a clock that tells
 the vector's ``now``. Where a vector lists
 what was seen, the delivery is accepted once, of a store this test keeps.
-A token whose vector says ``screen`` is screened first, with no keys, and
+An ID token is checked by ``lunarlight-openid``, screened first, with no
+keys, where its vector says ``screen``, and made the delivery it proved;
 the Bot Framework's key set of an ``endorsement`` vector is sorted by the
 channel its keys are endorsed for. The vectors under ``sign/`` are signed
 and answer their headers, or the kind of the refusal; and every delivery a
@@ -24,14 +25,15 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import lunarlight.openid
 import lunarlight.webhook
+from lunarlight.openid import Rules
 from lunarlight.secret import Secret
 from lunarlight.webhook import (
     MOST_SIGNATURES,
     MOST_TOLERANCE,
     VENDORS,
     Clock,
-    IdTokenRules,
     Key,
     PrivateKey,
     Reason,
@@ -42,13 +44,11 @@ from lunarlight.webhook import (
     Verified,
     bot_framework_endorsement,
     check_bot_framework,
-    check_id_token,
-    screen_id_token,
     sign,
     verify,
     verify_token,
 )
-from lunarlight_testing import ROOT, answer_every, body, read, tables, vector, without_seams
+from lunarlight_testing import ROOT, answer_every, body, shared, tables, vector, without_seams
 
 PEM = (
     "-----BEGIN PRIVATE KEY-----\n"
@@ -92,24 +92,28 @@ def jwks(given: Any) -> Any:
     return given if isinstance(given, dict) else json.dumps(given)
 
 
+def moment(written: str) -> datetime:
+    """The instant ``written`` is, which RFC 3339 writes in either case of its
+    letters."""
+    return datetime.fromisoformat(written.upper())
+
+
+def now(given: dict[str, Any]) -> datetime:
+    """The vector's ``now``."""
+    return moment(given["now"])
+
+
 def once(given: dict[str, Any], verified: Verified) -> Verified:
     """The delivery, accepted once where the input lists what was seen."""
     if "seen" not in given:
         return verified
-    return verified.once(Store(given["seen"]), given["now"])
+    return verified.once(Store(given["seen"]), now(given))
 
 
 def stopped(given: dict[str, Any]) -> Clock:
-    """A clock stopped at the vector's ``now``, as its text, which keeps a
-    precision past the microsecond."""
-    told: str = given["now"]
+    """A clock stopped at the vector's ``now``."""
+    told = now(given)
     return lambda: told
-
-
-def lent(rules: dict[str, Any]) -> dict[str, Any]:
-    """The rules a vector states, with what was issued with the token, the
-    access token and the code, held as secrets."""
-    return {name: Secret(value) if name in ("access_token", "code") else value for name, value in rules.items()}
 
 
 def delivered(given: dict[str, Any]) -> Verified:
@@ -127,11 +131,13 @@ def delivered(given: dict[str, Any]) -> Verified:
         screened = presented.pop("screen", None)
         token = presented.pop("token")
         keys = presented.pop("jwks", None)
-        rules = IdTokenRules(**lent(presented))
+        rules = Rules(**presented)
         if screened is True:
-            screen_id_token(token, rules=rules, clock=stopped(given))
-        checked = check_id_token(token, jwks=None if keys is None else jwks(keys), rules=rules, clock=stopped(given))
-        return once(given, checked.verified)
+            lunarlight.openid.screen(token, rules=rules, clock=stopped(given))
+        checked = lunarlight.openid.check(
+            token, jwks=None if keys is None else jwks(keys), rules=rules, clock=stopped(given)
+        )
+        return once(given, Verified.of_token(checked))
     if "bot_framework" in given:
         bot = given["bot_framework"]
         framed = check_bot_framework(
@@ -142,7 +148,7 @@ def delivered(given: dict[str, Any]) -> Verified:
             clock=stopped(given),
             cloud=bot.get("cloud"),
         )
-        return once(given, framed.verified)
+        return once(given, Verified.of_token(framed))
     data = body(given, "body")
     assert data is not None
     return once(
@@ -163,7 +169,7 @@ def delivered(given: dict[str, Any]) -> Verified:
 
 
 def proven(verified: Verified) -> dict[str, Any]:
-    return {"proof": verified.proof, "id": verified.id}
+    return {"proof": verified.proof, "id": verified.id, "key": verified.key, "digest": verified.digest}
 
 
 def key(given: dict[str, Any]) -> Key | PrivateKey:
@@ -179,7 +185,7 @@ def signing(given: dict[str, Any]) -> list[tuple[str, str]]:
     return sign(
         body=data,
         key=key(given["key"]),
-        at=given["at"],
+        at=moment(given["at"]),
         vendor=given.get("vendor"),
         scheme=scheme(given["scheme"]) if "scheme" in given else None,
         id=given.get("id"),
@@ -211,7 +217,7 @@ def answer(given: dict[str, Any]) -> Any:
             return {"error": refused.kind}
     try:
         verified = delivered(given)
-    except Refused as refused:
+    except (Refused, lunarlight.openid.Refused) as refused:
         if refused.timing is None:
             return {"error": refused.kind}
         return {"error": refused.kind, "timing": str(refused.timing)}
@@ -236,7 +242,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(without_seams(text), "webhook", case)
         return expected, answer(given)
 
-    assert answer_every(((case, (case, text)) for case, text in read("webhook")), one) > 0
+    assert answer_every(((case, (case, text)) for case, text in shared("webhook")), one) > 0
 
 
 def signed_at(headers: list[tuple[str, str]]) -> datetime | None:
@@ -274,7 +280,7 @@ def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]]
     """The delivery of ``given`` signed again, each time with a key it is to
     be verified with, and those keys."""
     carried = [(name, value) for name, value in given["headers"]]
-    at: datetime | str = signed_at(carried) or given["now"]
+    at = signed_at(carried) or now(given)
     named: dict[str, Any] = {field: given[field] for field in ("vendor", "method", "url") if field in given}
     if "scheme" in given:
         named["scheme"] = scheme(given["scheme"])
@@ -302,7 +308,7 @@ def signed_again(case: str, given: dict[str, Any]) -> list[tuple[list[list[str]]
 def test_every_signed_delivery_is_signed_again_to_the_same_answer() -> None:
     signed: Counter[str] = Counter()
     reproduced: Counter[str] = Counter()
-    for case, text in read("webhook"):
+    for case, text in shared("webhook"):
         given, expected = vector(without_seams(text), "webhook", case)
         if signs_again(given, expected):
             resigned(case, given, expected, signed, reproduced)
@@ -332,7 +338,10 @@ def resigned(
     assert again, f"{case}: no key signs it"
     for written, keys in again:
         sent = {**given, "headers": written, "keys": keys}
-        assert {"ok": proven(delivered(sent))} == expected, case
+        # The keys it is signed again with are this test's own, so the key
+        # that held is not the vector's to say.
+        answered = {field: value for field, value in proven(delivered(sent)).items() if field != "key"}
+        assert answered == {field: value for field, value in expected["ok"].items() if field != "key"}, case
         signed[name] += 1
         if carries(carried, written):
             reproduced[name] += 1
@@ -348,7 +357,7 @@ def signs_nothing(vendor: str) -> bool:
     """Whether the scheme of ``vendor`` signs nothing, which it tells by
     refusing a key as presented."""
     try:
-        sign(body=b"", key=Key(Secret("x")), at="1970-01-01T00:00:00Z", vendor=vendor)
+        sign(body=b"", key=Key(Secret("x")), at=datetime(1970, 1, 1, tzinfo=UTC), vendor=vendor)
     except Unsigned as refused:
         return refused.kind == "presented"
     return False

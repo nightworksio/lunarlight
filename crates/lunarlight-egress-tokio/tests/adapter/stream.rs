@@ -4,7 +4,7 @@
 
 use std::io;
 
-use lunarlight_egress_tokio::Native;
+use lunarlight_egress_tokio::TokioDialer;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use tokio::io::AsyncReadExt as _;
@@ -16,9 +16,9 @@ use crate::peer::{in_time, listening, served};
 /// What the other end read up to the connection's end, or why its reading
 /// ended otherwise: over TLS, a connection that ends without TLS's close is
 /// an error.
-fn heard_to_the_end(tls: bool) -> (Dial, JoinHandle<io::Result<Vec<u8>>>, Native) {
+fn heard_to_the_end(tls: bool) -> (Dial, JoinHandle<io::Result<Vec<u8>>>, TokioDialer) {
     let served = served();
-    let native = Native::new(&served.policy).unwrap();
+    let native = TokioDialer::new(&served.policy).unwrap();
     let (listener, dial) = listening(tls);
     let acceptor = served.acceptor;
     let task = tokio::spawn(async move {
@@ -42,7 +42,7 @@ fn heard_to_the_end(tls: bool) -> (Dial, JoinHandle<io::Result<Vec<u8>>>, Native
 /// A dial made without a policy in front of it is held to its secrets too.
 #[tokio::test]
 async fn a_dial_that_would_take_a_secret_elsewhere_is_never_made() {
-    let native = Native::new(&served().policy).unwrap();
+    let native = TokioDialer::new(&served().policy).unwrap();
     let (listener, dial) = listening(false);
     let password: Secret<String> = Secret::named("SMTP_PASSWORD", "pass-4f9a");
     let password = password.only_to(["mail.example"]).unwrap();

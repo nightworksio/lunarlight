@@ -4,8 +4,16 @@
 //! Each is a component's work, wired together here. A password is hashed
 //! and checked by `crypto`'s `password`, at the cost it names unless the
 //! application names another; a guess is held to a limit of `store`'s for
-//! each address; a session is begun by [`Sessions`]; and a link's token is
-//! `token`'s, kept in the store as its SHA-256 alone.
+//! each address and each client; a session is begun by [`Sessions`]; and a
+//! link's token is `token`'s, kept in the store as its SHA-256 alone.
+//!
+//! An address's guesses are counted before its password is checked, so
+//! whoever guesses at one address keeps its holder out for as long as they
+//! guess. Counting the failures alone would cost the hashing of a password
+//! for every throttled try, which is the very work a limit is there to
+//! spare. The way round a lockout aimed at one person is a way in that no
+//! guess at a password touches: a passkey, or a second factor whose code
+//! is counted by its account.
 //!
 //! What an answer says is held to what its asker may know. A sign-in
 //! refused says the same whether no account is kept by the address, the
@@ -39,7 +47,7 @@ use crate::link::Link;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::proven::Proven;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::session::{Session, Sessions, Started};
 
 /// How long a link that resets a password lasts, unless the application
@@ -78,6 +86,7 @@ const KEPT: &str = "account's kept password";
 /// limits are kept in, the source of salts and tokens, and the clock.
 ///
 /// Its `Debug` shows none of them.
+#[non_exhaustive]
 pub struct PasswordPorts<'p, A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> {
     /// The application's accounts.
     pub accounts: &'p A,
@@ -97,8 +106,9 @@ impl<A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> fmt::Debug for PasswordPorts<'_
 }
 
 /// How passwords are kept and checked: how a hash is made, how long a
-/// password is, how many guesses and mails an address is let, how long a
-/// link lasts, and where in the store its records are.
+/// password is, how many guesses and mails an address is let and how many
+/// tries a client, how long a link lasts, and where in the store its
+/// records are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passwords {
     making: Making,
@@ -106,6 +116,7 @@ pub struct Passwords {
     most: usize,
     guesses: Limit,
     mails: Limit,
+    clients: Limit,
     reset: Link,
     verify: Link,
     limits: Vec<String>,
@@ -123,7 +134,9 @@ impl Passwords {
     /// [`FEWEST_PASSWORD_CHARS`] characters to [`MOST_PASSWORD_BYTES`]
     /// bytes, the bounds it names beside its hashing. Each address is let five
     /// guesses at once and one more a minute, and three mails at once and
-    /// one more every ten minutes. A reset's link lasts [`RESET_LASTS`]
+    /// one more every ten minutes; each client ten tries at once and one
+    /// more a minute, guesses and mails together, as a client is let links
+    /// by [`MagicLinks`](crate::MagicLinks). A reset's link lasts [`RESET_LASTS`]
     /// and a verification's [`VERIFY_LASTS`], kept below
     /// [`PREFIX`](crate::PREFIX) in the store.
     #[must_use]
@@ -139,6 +152,10 @@ impl Passwords {
             mails: Limit::new(
                 "password-mail",
                 Rate::every(Duration::from_mins(10)).burst(3),
+            ),
+            clients: Limit::new(
+                "password-client",
+                Rate::every(Duration::from_mins(1)).burst(10),
             ),
             reset: Link::new(kind::RESET, RESET_LASTS),
             verify: Link::new(kind::VERIFY, VERIFY_LASTS),
@@ -187,6 +204,15 @@ impl Passwords {
         self
     }
 
+    /// Each client held to `rate` in what it tries, whichever addresses it
+    /// names: a password guessed at, an account asked for and a reset
+    /// asked for, counted together.
+    #[must_use]
+    pub fn clients(mut self, rate: Rate) -> Self {
+        self.clients = limited::rated(&self.clients, rate);
+        self
+    }
+
     /// A reset's link lasting `lasts`.
     #[must_use]
     pub fn reset_lasts(self, lasts: Duration) -> Self {
@@ -206,7 +232,7 @@ impl Passwords {
     }
 
     /// Only an account whose address is verified signed in: another that
-    /// proves its password is refused [`SignInRefusal::Unverified`].
+    /// proves its password is refused [`SignInError::Unverified`].
     #[must_use]
     pub const fn verified_only(mut self) -> Self {
         self.verified = true;
@@ -225,7 +251,9 @@ impl Passwords {
         }
     }
 
-    /// An account asked for by `address`, with `password`.
+    /// An account asked for by `address`, with `password`, from the client
+    /// `client` names, its address or the network it is in, where the host
+    /// names one.
     ///
     /// Where no account signs in by the address, one is made, its address
     /// not verified, and [`Notice::Verify`] is put in `outbox` for it.
@@ -242,12 +270,13 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Address`] and [`SignInRefusal::PasswordShort`] or
-    /// [`SignInRefusal::PasswordLong`] where either is not one that is
-    /// taken; [`SignInRefusal::Throttled`] past the address's mails;
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
-    /// did not answer; [`SignInRefusal::Unrandom`] where nothing could be
-    /// drawn; and [`SignInRefusal::Setting`] where no hash is made as the
+    /// [`SignInError::Address`] and [`SignInError::PasswordShort`] or
+    /// [`SignInError::PasswordLong`] where either is not one that is
+    /// taken; [`SignInError::Throttled`] past the address's mails or the
+    /// client's tries;
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
+    /// did not answer; [`SignInError::Unrandom`] where nothing could be
+    /// drawn; and [`SignInError::Setting`] where no hash is made as the
     /// application says.
     pub async fn register<A, K, R, C>(
         &self,
@@ -255,16 +284,17 @@ impl Passwords {
         outbox: &Outbox,
         address: &str,
         password: &Secret<String>,
-    ) -> Result<(), SignInRefusal>
+        client: Option<&str>,
+    ) -> Result<(), SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let name = named(address).ok_or(SignInRefusal::Address)?;
+        let name = named(address).ok_or(SignInError::Address)?;
         self.fits(password)?;
-        self.held(ports, &self.mails, &by_address(&name)).await?;
+        self.held_with(ports, &self.mails, &name, client).await?;
         let hash = self.made(ports.random, password)?;
         // Asked for either way, and before anything is made: whoever has the
         // address is told in their own language, not in that of who asked.
@@ -283,7 +313,8 @@ impl Passwords {
         Ok(())
     }
 
-    /// The account that signs in by `address` signed in with `password`:
+    /// The account that signs in by `address` signed in with `password`,
+    /// from the client `client` names, as [`prove`](Self::prove) takes it:
     /// a session begun for its subject under a new id, and the session
     /// the request's `headers` carried ended, as [`Sessions::start`]
     /// does.
@@ -304,31 +335,44 @@ impl Passwords {
         headers: &HeaderMap,
         address: &str,
         password: &Secret<String>,
-    ) -> Result<Started, SignInRefusal>
+        client: Option<&str>,
+    ) -> Result<Started, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let proven = self.prove(ports, sessions, address, password).await?;
+        let proven = self
+            .prove(ports, sessions, address, password, client)
+            .await?;
         sessions
             .start(ports.kv, ports.random, ports.clock, headers, &proven)
             .await
     }
 
-    /// Whoever signs in by `address`, where `password` is their password:
-    /// nobody is signed in by it, and no session is begun.
+    /// Whoever signs in by `address`, where `password` is their password,
+    /// tried from the client `client` names, its address or the network it
+    /// is in, where the host names one: nobody is signed in by it, and no
+    /// session is begun.
     ///
     /// The account is read, then the number of its sessions in `sessions`, and
     /// then the account again, whose password is the one that is judged. So a
     /// password reset after that has moved the number on, and ends whatever
     /// session is begun for what is answered here.
     ///
-    /// The password tried is counted against the address before it is
-    /// checked, right or wrong. An address with no account, and an
-    /// account with no password, cost the hashing of a password all the
-    /// same, so the time says no more than the answer.
+    /// The password tried is counted against the address and the client
+    /// before it is checked, right or wrong, so a client that tries one
+    /// password at many addresses is held as one that tries many at one,
+    /// and a client past its limit is counted against no address. A
+    /// request whose host names no client is held to its address alone.
+    /// An address with no account, and an account with no password, cost
+    /// the hashing of a password all the same, so the time says no more
+    /// than the answer.
+    ///
+    /// Whoever guesses at one address keeps its holder out while they
+    /// guess, as the module's documentation says: a passkey, or a second
+    /// factor, is the way in that no guess holds up.
     ///
     /// A password that checks against a hash made another way than
     /// [`hashing`](Self::hashing) says is hashed again and kept. A hash
@@ -336,11 +380,12 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Credentials`] where the two sign nobody in;
-    /// [`SignInRefusal::Throttled`] past the address's guesses;
-    /// [`SignInRefusal::Unverified`] as [`verified_only`](Self::verified_only)
-    /// says; [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where
-    /// either did not answer; and [`SignInRefusal::Setting`] where the
+    /// [`SignInError::Credentials`] where the two sign nobody in;
+    /// [`SignInError::Throttled`] past the address's guesses or the
+    /// client's tries;
+    /// [`SignInError::Unverified`] as [`verified_only`](Self::verified_only)
+    /// says; [`SignInError::Accounts`] and [`SignInError::Store`] where
+    /// either did not answer; and [`SignInError::Setting`] where the
     /// account's kept hash is none `crypto` reads, or what is kept of its
     /// sessions cannot be read.
     pub async fn prove<A, K, R, C>(
@@ -349,15 +394,16 @@ impl Passwords {
         sessions: &Sessions,
         address: &str,
         password: &Secret<String>,
-    ) -> Result<Proven, SignInRefusal>
+        client: Option<&str>,
+    ) -> Result<Proven, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let name = named(address).ok_or(SignInRefusal::Credentials)?;
-        self.held(ports, &self.guesses, &by_address(&name)).await?;
+        let name = named(address).ok_or(SignInError::Credentials)?;
+        self.held_with(ports, &self.guesses, &name, client).await?;
         let found = ports.accounts.find(&name).await.map_err(unkept)?;
         // For an address with no account as much is asked, by the address.
         let subject = found.map_or_else(|| name.clone(), |account| account.subject);
@@ -366,7 +412,7 @@ impl Passwords {
         let found = found.filter(|account| account.subject == subject);
         let (account, kept) = self.proven(ports.random, found, password)?;
         if self.verified && !account.verified {
-            return Err(SignInRefusal::Unverified);
+            return Err(SignInError::Unverified);
         }
         if kept.hashing() != self.making.hashing()
             && let Ok(hash) = PasswordHash::make(self.making, password, &ports.random)
@@ -403,12 +449,12 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::PasswordShort`] or [`SignInRefusal::PasswordLong`]
+    /// [`SignInError::PasswordShort`] or [`SignInError::PasswordLong`]
     /// where `new` is not one that is taken;
-    /// [`SignInRefusal::Throttled`] past the account's guesses;
-    /// [`SignInRefusal::Credentials`] where `current` is not the account's
+    /// [`SignInError::Throttled`] past the account's guesses;
+    /// [`SignInError::Credentials`] where `current` is not the account's
     /// password, one reset while it was judged among them, or the account is
-    /// gone; [`SignInRefusal::NoSession`] where `session` was ended since it
+    /// gone; [`SignInError::NoSession`] where `session` was ended since it
     /// was found;
     /// and otherwise as [`register`](Self::register) says.
     pub async fn change<A, K, R, C>(
@@ -419,7 +465,7 @@ impl Passwords {
         session: &Session,
         current: &Secret<String>,
         new: &Secret<String>,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Started, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -434,7 +480,7 @@ impl Passwords {
         let (account, _) = self.proven(ports.random, found, current)?;
         let hash = self.made(ports.random, new)?;
         if !written_over(ports.accounts, &account, &hash).await? {
-            return Err(SignInRefusal::Credentials);
+            return Err(SignInError::Credentials);
         }
         outbox.put(Notice::PasswordChanged {
             to: account.contact(),
@@ -442,13 +488,14 @@ impl Passwords {
         let begun = sessions
             .end_others(ports.kv, ports.random, ports.clock, session)
             .await;
-        if matches!(begun, Err(SignInRefusal::NoSession)) {
+        if matches!(begun, Err(SignInError::NoSession)) {
             sessions.end_all(ports.kv, ports.clock, subject).await?;
         }
         begun
     }
 
-    /// A reset asked for by `address`: where an account signs in by it,
+    /// A reset asked for by `address`, from the client `client` names, as
+    /// [`register`](Self::register) takes it: where an account signs in by it,
     /// a token is kept and [`Notice::Reset`] is put in `outbox`, to be sent
     /// to the address once this is answered. The answer is the same where
     /// none does, and where the notice could not be sent.
@@ -461,25 +508,27 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Address`] where the address is none;
-    /// [`SignInRefusal::Throttled`] past the address's mails;
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
-    /// did not answer; and [`SignInRefusal::Unrandom`] where no token could
+    /// [`SignInError::Address`] where the address is none;
+    /// [`SignInError::Throttled`] past the address's mails or the
+    /// client's tries;
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
+    /// did not answer; and [`SignInError::Unrandom`] where no token could
     /// be drawn.
     pub async fn forgot<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         outbox: &Outbox,
         address: &str,
-    ) -> Result<(), SignInRefusal>
+        client: Option<&str>,
+    ) -> Result<(), SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let name = named(address).ok_or(SignInRefusal::Address)?;
-        self.held(ports, &self.mails, &by_address(&name)).await?;
+        let name = named(address).ok_or(SignInError::Address)?;
+        self.held_with(ports, &self.mails, &name, client).await?;
         let found = ports.accounts.find(&name).await.map_err(unkept)?;
         let (subject, mark) = found.as_ref().map_or_else(
             || (NOBODY, NOBODY.to_owned()),
@@ -532,10 +581,10 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::PasswordShort`] or [`SignInRefusal::PasswordLong`]
+    /// [`SignInError::PasswordShort`] or [`SignInError::PasswordLong`]
     /// where `new` is not one that is taken, the token left as it was;
-    /// [`SignInRefusal::NoToken`] where the token opens nothing, and
-    /// [`SignInRefusal::TokenExpired`] where its time is up; and otherwise
+    /// [`SignInError::NoToken`] where the token opens nothing, and
+    /// [`SignInError::TokenExpired`] where its time is up; and otherwise
     /// as [`register`](Self::register) says. Where the sessions could not
     /// be ended once the password was kept, the password is the new one
     /// and the refusal says what did not answer.
@@ -546,7 +595,7 @@ impl Passwords {
         sessions: &Sessions,
         token: &str,
         new: &Secret<String>,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -564,7 +613,7 @@ impl Passwords {
                 sessions.end_all(ports.kv, ports.clock, &subject).await
             }
             // The token's own: it opens nothing, now or ever.
-            Err(SignInRefusal::NoToken) => Err(SignInRefusal::NoToken),
+            Err(SignInError::NoToken) => Err(SignInError::NoToken),
             Err(refused) => {
                 // Whether it went back or not, what is answered is why
                 // no password was set.
@@ -585,19 +634,19 @@ impl Passwords {
         sessions: &Sessions,
         taken: &str,
         new: &Secret<String>,
-    ) -> Result<Account, SignInRefusal>
+    ) -> Result<Account, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let (subject, mark) = pair(taken, SUBJECT, MARK).ok_or(SignInRefusal::NoToken)?;
-        let (_, sent_to) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInRefusal::NoToken)?;
+        let (subject, mark) = pair(taken, SUBJECT, MARK).ok_or(SignInError::NoToken)?;
+        let (_, sent_to) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInError::NoToken)?;
         let found = ports.accounts.of(&subject).await.map_err(unkept)?;
-        let account = found.ok_or(SignInRefusal::NoToken)?;
+        let account = found.ok_or(SignInError::NoToken)?;
         if marked(account.hash.as_ref()) != mark || account.address != sent_to {
-            return Err(SignInRefusal::NoToken);
+            return Err(SignInError::NoToken);
         }
         let hash = self.made(ports.random, new)?;
         sessions
@@ -605,7 +654,7 @@ impl Passwords {
             .await?;
         match written_over(ports.accounts, &account, &hash).await {
             Ok(true) => Ok(account),
-            Ok(false) => Err(SignInRefusal::NoToken),
+            Ok(false) => Err(SignInError::NoToken),
             Err(refused) => {
                 // Kept or not, what is answered is that nobody knows: a
                 // session begun beside this is of the old password.
@@ -625,16 +674,16 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Throttled`] past the address's mails;
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
-    /// did not answer; and [`SignInRefusal::Unrandom`] where no token could
+    /// [`SignInError::Throttled`] past the address's mails;
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
+    /// did not answer; and [`SignInError::Unrandom`] where no token could
     /// be drawn.
     pub async fn verification<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         outbox: &Outbox,
         subject: &str,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -681,19 +730,19 @@ impl Passwords {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoToken`] where the token opens nothing, and
-    /// [`SignInRefusal::TokenExpired`] where its time is up;
-    /// [`SignInRefusal::Credentials`] where the password is not the
-    /// account's; [`SignInRefusal::Throttled`] past the account's guesses;
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
-    /// did not answer; and [`SignInRefusal::Setting`] where the account's kept
+    /// [`SignInError::NoToken`] where the token opens nothing, and
+    /// [`SignInError::TokenExpired`] where its time is up;
+    /// [`SignInError::Credentials`] where the password is not the
+    /// account's; [`SignInError::Throttled`] past the account's guesses;
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
+    /// did not answer; and [`SignInError::Setting`] where the account's kept
     /// hash is none `crypto` reads.
     pub async fn verify<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         token: &str,
         password: &Secret<String>,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<String, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -704,7 +753,7 @@ impl Passwords {
         match self.vouched(ports, opened.expose(), password).await {
             Ok(subject) => Ok(subject),
             // The token's own: it opens nothing, now or ever.
-            Err(SignInRefusal::NoToken) => Err(SignInRefusal::NoToken),
+            Err(SignInError::NoToken) => Err(SignInError::NoToken),
             Err(refused) => {
                 // Whether it went back or not, what is answered is why the
                 // address is not verified.
@@ -723,18 +772,18 @@ impl Passwords {
         ports: &PasswordPorts<'_, A, K, R, C>,
         taken: &str,
         password: &Secret<String>,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<String, SignInError>
     where
         A: Accounts + ?Sized,
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let (subject, address) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInRefusal::NoToken)?;
+        let (subject, address) = pair(taken, SUBJECT, ADDRESS).ok_or(SignInError::NoToken)?;
         let found = ports.accounts.of(&subject).await.map_err(unkept)?;
-        let account = found.ok_or(SignInRefusal::NoToken)?;
+        let account = found.ok_or(SignInError::NoToken)?;
         if account.address != address {
-            return Err(SignInRefusal::NoToken);
+            return Err(SignInError::NoToken);
         }
         if account.has_password() {
             self.held(ports, &self.guesses, &by_subject(&subject))
@@ -754,7 +803,7 @@ impl Passwords {
         ports: &PasswordPorts<'_, A, K, R, C>,
         subject: &str,
         to: Contact,
-    ) -> Result<Notice, SignInRefusal>
+    ) -> Result<Notice, SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -782,7 +831,7 @@ impl Passwords {
         ports: &PasswordPorts<'_, A, K, R, C>,
         limit: &Limit,
         subject: &str,
-    ) -> Result<(), SignInRefusal>
+    ) -> Result<(), SignInError>
     where
         A: ?Sized,
         K: Kv + Current + ?Sized,
@@ -790,6 +839,32 @@ impl Passwords {
         C: Clock + ?Sized,
     {
         limited::held(ports.kv, ports.clock, &self.limits, &[(limit, subject)]).await
+    }
+
+    /// The address `name` counted once against `limit`, and the client
+    /// `client` names once against the clients' limit, in the store and by
+    /// the clock of `ports`, as [`limited::held`] counts a chain: a client
+    /// past its limit uses up nothing of the address's.
+    async fn held_with<A, K, R, C>(
+        &self,
+        ports: &PasswordPorts<'_, A, K, R, C>,
+        limit: &Limit,
+        name: &str,
+        client: Option<&str>,
+    ) -> Result<(), SignInError>
+    where
+        A: ?Sized,
+        K: Kv + Current + ?Sized,
+        R: ?Sized,
+        C: Clock + ?Sized,
+    {
+        let address = by_address(name);
+        let by_client = client.map(limited::by_client);
+        let mut chain = vec![(limit, address.as_str())];
+        if let Some(client) = &by_client {
+            chain.push((&self.clients, client.as_str()));
+        }
+        limited::held(ports.kv, ports.clock, &self.limits, &chain).await
     }
 
     /// The account `found`, and its kept hash, where `password` is its
@@ -805,31 +880,31 @@ impl Passwords {
         random: &R,
         found: Option<Account>,
         password: &Secret<String>,
-    ) -> Result<(Account, PasswordHash), SignInRefusal> {
+    ) -> Result<(Account, PasswordHash), SignInError> {
         if password.expose().len() > self.most {
-            return Err(SignInRefusal::Credentials);
+            return Err(SignInError::Credentials);
         }
         let Some((account, written)) = found.and_then(with_hash) else {
             let _ = PasswordHash::make(self.making, password, &random);
-            return Err(SignInRefusal::Credentials);
+            return Err(SignInError::Credentials);
         };
         let kept = PasswordHash::read(written.expose())
-            .map_err(|_| SignInRefusal::Setting { what: KEPT })?;
+            .map_err(|_| SignInError::Setting { what: KEPT })?;
         if kept.verifies(password) {
             Ok((account, kept))
         } else {
-            Err(SignInRefusal::Credentials)
+            Err(SignInError::Credentials)
         }
     }
 
     /// Whether `password` is one that is chosen here, by its length.
-    fn fits(&self, password: &Secret<String>) -> Result<(), SignInRefusal> {
+    fn fits(&self, password: &Secret<String>) -> Result<(), SignInError> {
         let password = password.expose();
         if password.len() > self.most {
-            return Err(SignInRefusal::PasswordLong);
+            return Err(SignInError::PasswordLong);
         }
         if password.chars().count() < self.fewest {
-            return Err(SignInRefusal::PasswordShort);
+            return Err(SignInError::PasswordShort);
         }
         Ok(())
     }
@@ -840,13 +915,13 @@ impl Passwords {
         &self,
         random: &R,
         password: &Secret<String>,
-    ) -> Result<PasswordHash, SignInRefusal> {
+    ) -> Result<PasswordHash, SignInError> {
         PasswordHash::make(self.making, password, &random).map_err(|error| match error {
-            PasswordError::Unsalted => SignInRefusal::Unrandom,
+            PasswordError::Unsalted => SignInError::Unrandom,
             // bcrypt reads 72 bytes, whatever the application lets a
             // password be.
-            PasswordError::TooLong => SignInRefusal::PasswordLong,
-            _ => SignInRefusal::Setting { what: HASHING },
+            PasswordError::TooLong => SignInError::PasswordLong,
+            _ => SignInError::Setting { what: HASHING },
         })
     }
 }
@@ -857,7 +932,7 @@ async fn written_over<A: Accounts + ?Sized>(
     accounts: &A,
     account: &Account,
     hash: &PasswordHash,
-) -> Result<bool, SignInRefusal> {
+) -> Result<bool, SignInError> {
     let hash = hash.written();
     let kept = accounts.keep(&account.subject, NewHash::over(account, &hash));
     kept.await.map_err(unkept)

@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "failure/a-server-failure-naming-no-wait-is-backed-off",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "broken",
+      "answer": {
+        "status": 500
+      }
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 1000
+      }
+    }
+  }
+}

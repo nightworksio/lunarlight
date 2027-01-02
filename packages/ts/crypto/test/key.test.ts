@@ -4,8 +4,9 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
-import { Key, KeyError, PrivateKey, PublicKey, SharedKey, fromBase64url } from '../src/index.ts';
+import { Key, KeyError, PrivateKey, PublicKey, SharedKey } from '../src/index.ts';
 import { PKCS8, X, bytes, decoded, refused, repeated } from './keys.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 /** RFC 8410's key in its armour, held as the secret `name`. */
 const armoured = (name: string): Secret =>

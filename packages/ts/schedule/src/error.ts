@@ -1,6 +1,6 @@
 // Why a text is not a schedule or a quiet window.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, refused } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -14,6 +14,19 @@ export const BOUNDS: Readonly<Record<Field, readonly [number, number]>> = {
     day: [1, 31],
     month: [1, 12],
     weekday: [0, 7],
+};
+
+/**
+ * The largest step each field takes: how many minutes an hour has and hours a day, and the most value
+ * of any other field. A step that long names the first value alone, as every cron reads it, so 60
+ * minutes are once an hour and 24 hours once a day; a longer one is meant to say something else.
+ */
+export const MOST_STEPS: Readonly<Record<Field, number>> = {
+    minute: 60,
+    hour: 24,
+    day: 31,
+    month: 12,
+    weekday: 7,
 };
 
 /**
@@ -56,13 +69,16 @@ const CALLED: Readonly<Record<Field, () => Message>> = {
 };
 
 /**
- * What each reason says, of what the field it is about is called, the field's bounds, and for
- * `fields` how many an expression has.
+ * What each reason says, of what the field it is about is called, the field's bounds, for `fields`
+ * how many an expression has, and the largest step the field takes.
  */
 const SAID: Readonly<
-    Record<Reason, (field: Message, low: number, high: number, found: number) => Message>
+    Record<
+        Reason,
+        (field: Message, low: number, high: number, found: number, step: number) => Message
+    >
 > = {
-    too_long: () => messages.kindTooLong(MOST_BYTES),
+    too_long: () => refused.textTooLong(MOST_BYTES),
     fields: (_, __, ___, found) => messages.kindFields(found),
     shortcut: messages.kindShortcut,
     name: messages.kindName,
@@ -70,7 +86,7 @@ const SAID: Readonly<
     value: messages.kindValue,
     out_of_bounds: messages.kindOutOfBounds,
     backwards: messages.kindBackwards,
-    step: (field, _, high) => messages.kindStep(field, high),
+    step: (field, _, __, ___, step) => messages.kindStep(field, step),
     never: messages.kindNever,
     window: messages.kindWindow,
     time: messages.kindTime,
@@ -84,12 +100,8 @@ const SAID: Readonly<
  * Why a text is not a schedule or a quiet window. It holds the reason and the field it is about,
  * and nothing of the text, so it may be printed.
  */
-export class ScheduleError extends Error implements Says {
+export class ScheduleError extends KindedError<Reason> {
     override readonly name = 'ScheduleError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** Its reason's name, the word a vector expects, the same in every language. */
-    readonly kind: Reason;
     /** The field it is about, where it is about one. */
     readonly field: Field | undefined;
 
@@ -98,10 +110,8 @@ export class ScheduleError extends Error implements Says {
         const about = field ?? 'minute';
         const [low, high] = BOUNDS[about];
         // A reason about no field names none, so the one it is given is never written.
-        const message = SAID[kind](CALLED[about](), low, high, found);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        const message = SAID[kind](CALLED[about](), low, high, found, MOST_STEPS[about]);
+        super(kind, message);
         this.field = field;
     }
 }

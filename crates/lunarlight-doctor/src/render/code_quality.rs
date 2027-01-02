@@ -40,8 +40,13 @@ use crate::status::Status;
 /// GitLab takes an issue only with a file and a line, so an issue is
 /// located at the line its finding points at, or at line 1 of the file
 /// where the finding is about the whole file. A finding that points at no
-/// file is no issue, unless [`unplaced_at`](Self::unplaced_at) names a file
-/// to put it at.
+/// file, or at one not written from the root
+/// ([`Location::is_within_root`](crate::Location::is_within_root)), is no
+/// issue, unless [`unplaced_at`](Self::unplaced_at) names a file
+/// to put it at; each such check is one of [`unplaced`](Self::unplaced),
+/// for the caller to say elsewhere, such as in the job's log, so that
+/// every check of the report either holds, is an issue or is named there,
+/// and none is left out unsaid.
 ///
 /// The report is a list of issues and nothing beside them, so the
 /// application's own object ([`Report::set_extension`]) has no place in it
@@ -72,6 +77,22 @@ impl<'a> CodeQuality<'a> {
             unplaced: Some(file),
             ..self
         }
+    }
+
+    /// The same, placed where a caller has a file to place it at:
+    /// `unplaced` as [`unplaced_at`](Self::unplaced_at).
+    #[must_use]
+    pub const fn located(self, unplaced: Option<&'a str>) -> Self {
+        Self { unplaced, ..self }
+    }
+
+    /// Each check that did not simply hold and that no issue is of, as it
+    /// points at no file and [`unplaced_at`](Self::unplaced_at) names
+    /// none, in the order of the report: the checks
+    /// [`Annotated::unplaced`](crate::Annotated::unplaced) names.
+    #[must_use]
+    pub fn unplaced(&self) -> Vec<&'a Checked> {
+        super::unplaced(self.report, self.unplaced)
     }
 }
 
@@ -145,7 +166,7 @@ const fn severity(status: Status) -> Option<&'static str> {
 /// Where the issue of `checked` is: the line its finding points at, line
 /// 1 of its file, or line 1 of `unplaced`.
 fn place<'a>(checked: &'a Checked, unplaced: Option<&'a str>) -> Option<Place<'a>> {
-    let location = checked.finding().location();
+    let location = super::placed(checked);
     Some(Place {
         path: location.map(crate::location::Location::file).or(unplaced)?,
         lines: Lines {
@@ -201,6 +222,8 @@ mod tests {
     fn a_finding_that_points_at_no_file_is_placed_where_the_caller_says() {
         let report = specimen();
         let issues = read(report.code_quality().unplaced_at("doctor.toml"));
+        let located = report.code_quality().located(Some("doctor.toml"));
+        assert_eq!(read(located), issues);
         assert_eq!(issues.as_array().unwrap().len(), 3);
         assert_eq!(
             issues[2],
@@ -212,6 +235,25 @@ mod tests {
                 "location": { "path": "doctor.toml", "lines": { "begin": 1 } },
             })
         );
+    }
+
+    #[test]
+    fn a_check_that_is_no_issue_is_named_apart_unless_a_file_is_named() {
+        let report = specimen();
+        let ids = |checks: Vec<&Checked>| {
+            checks
+                .iter()
+                .map(|checked| checked.id().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let issues = report.code_quality();
+        assert_eq!(ids(issues.unplaced()), ["cache.key"]);
+        assert_eq!(read(issues).as_array().unwrap().len(), 2);
+        assert_eq!(ids(issues.unplaced_at("doctor.toml").unplaced()), [""; 0]);
+        assert_eq!(ids(report.annotated().unplaced()), ids(issues.unplaced()));
+        let mut held = Report::new("doctor");
+        held.push("a", "A", Finding::ok("fine"));
+        assert_eq!(ids(held.code_quality().unplaced()), [""; 0]);
     }
 
     #[test]

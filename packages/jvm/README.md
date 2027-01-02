@@ -17,26 +17,33 @@ builds for no processor in particular.
 | `lunarlight-http` | Byte ranges: a `Range` written and read, a server's answer to one, and what came back held to what was asked. |
 | `lunarlight-locale` | Language tags, and which of those there are fits what is asked for. |
 | `lunarlight-messageformat` | Messages of ICU and MessageFormat 2, plural rules, and gettext's plural forms. |
+| `lunarlight-openid` | OpenID Connect ID tokens checked against the rules you state. |
 | `lunarlight-problem` | Problems of a declared code as RFC 9457 writes them, and how long to wait before a retry. |
 | `lunarlight-redact` | Credentials taken out of texts, values and streams. |
 | `lunarlight-schedule` | When a cron expression or an interval fires, and whether a quiet window holds, on the wall clock of a zone. |
 | `lunarlight-secret` | A credential that nothing prints, a text or a header that carries one, and where it may go. |
 | `lunarlight-statement` | Bank statements of CAMT, MT940, CODA, PayPal and CSV in one shape. |
 | `lunarlight-trace` | Spans, metrics and log records, written for an OpenTelemetry collector. |
-| `lunarlight-webhook` | Deliveries of webhooks verified and signed, and ID tokens checked. |
+| `lunarlight-webhook` | Deliveries of webhooks verified and signed, and the tokens of a push and of the Bot Framework checked. |
 
 Their group is `io.nightworks.lunarlight`. Take every package at one version,
-since they share an engine. There are two: `hls`, `http`, `schedule` and
-`secret` are over a small one, so a phone that takes those carries no more,
-and the others are over one that holds every component. They are on Maven
-Central from 0.1.0 on:
+since they share an engine: a package handed an engine of another version
+refuses each of its calls as a `fault`.
+
+There are two engines. `hls`, `http`, `schedule` and `secret` are over a
+small one, so a phone that takes those carries no more, and the others are
+over one that holds every component.
+
+They are not on Maven Central. `just jvm` writes them into `build/repository`, a
+Maven repository in a directory, which a build names as one of its own:
 
 ```kotlin
-implementation("io.nightworks.lunarlight:lunarlight-redact:0.1.0")
+implementation("io.nightworks.lunarlight:lunarlight-redact:0.0.0")
 ```
 
-`just jvm` writes them into `build/repository`, a Maven repository in a
-directory.
+Each takes `lunarlight-platform` at its own version, which holds every
+package and engine to that version, so Gradle moves them all to the newest
+one taken. A Maven build imports it as a BOM for the same.
 
 ## Playlists
 
@@ -115,12 +122,23 @@ what is held through the application's client.
 
 ## What holds everywhere
 
+- **Instants.** An instant is a `java.time.Instant`, of which the engine holds
+  whole milliseconds from the year -9999 to the year 9999. What is finer is
+  cut: an instant something is asked at toward the past, and one something is
+  kept until to the next millisecond. Asking at one past either end is refused
+  as `request`; what is kept until one is kept until that end.
 - **Errors.** What a component refuses is a `LunarlightException`, unchecked,
   whose `kind()` is the word every language has for it, and whose `said()`
   is what the engine's error said in no language: its message's `id` and
   its `arguments`, each private one `null`, or `null` where it is said in
   words alone. `fault` is the engine breaking off, which no input should
-  make it do: the next call starts another. A `Zone` is made again in it.
+  make it do: the next call starts another.
+
+  What is made of what the package holds, such as a `Zone`, a `Redactor` or
+  a `Gate`, is made again in it. What the engine changed since, such as a
+  `Learned`, a `RedactingStream`, a `Recorder`, a `Replay`, a `Cassette` or
+  a `Span`, is lost: each later call is a `fault`, and the application makes
+  it again.
 - **Null.** Nothing is null where it is not said to be, in JSpecify's
   annotations, which Kotlin reads as its own types. Every public method
   refuses one that is not allowed with a `NullPointerException` that names
@@ -132,9 +150,15 @@ what is held through the application's client.
   text that carries one is `Serializable`. `expose` and `exposeText` read the
   value. It crosses to the engine as bytes that are wiped after the call; the
   array a `Secret` holds, and any `String`, last until they are collected.
+- **Modules.** Each jar is an automatic module that its manifest names, and
+  no package is in two jars, so they start on the module path as on the class
+  path. CI starts them there and calls each engine.
 - **Memory.** The engine's memory grows to what its largest document takes
-  and does not shrink. A document the process has no room for is refused as
-  a `fault`, and that engine's memory is given back.
+  and does not shrink while it lasts. It keeps at most 256 MiB, as in Go: an
+  input longer than that leaves is refused as a `fault`, and an engine grown
+  past it is ended after its call once nothing made in it is still reached.
+  A document the process has no room for is refused as a `fault`, and that
+  engine's memory is given back.
 
 ## Android
 

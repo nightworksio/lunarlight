@@ -15,7 +15,8 @@
       "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESZ4utP4x0TQfrjwR_kls7YscUPN4Kz48oPzjzB90x2s1GR5KUlZL4SKy6Xw92J4tfjD3IfQr-spwul_ZbsDgLA",
       "package": "com.example.app",
       "version": "7",
-      "security_level": "trusted_environment"
+      "security_level": "trusted_environment",
+      "factory_expired": false
     }
   }
 }

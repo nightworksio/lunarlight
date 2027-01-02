@@ -33,7 +33,10 @@ arguments = sys.argv[1:]
 with open(os.environ["CALLS"], "a") as calls:
     calls.write(" ".join(arguments) + "\\n")
 if arguments[:2] == ["trust", "list"]:
-    print(json.dumps(json.loads(os.environ["TRUSTED"]).get(arguments[2], [])))
+    # A JSON document for each, one after another, as npm writes them.
+    for each in json.loads(os.environ["TRUSTED"]).get(arguments[2], []):
+        print(each if isinstance(each, str) else json.dumps(each, indent=2) + "\\n")
+    sys.exit(int(os.environ.get("UNSAID", "0")))
 """
 
 
@@ -47,12 +50,12 @@ class Trust(unittest.TestCase):
         (self.top / "metadata.json").write_text(json.dumps(METADATA))
         self.calls = self.top / "calls"
 
-    def trusted(self, command: str, **variables: str) -> subprocess.CompletedProcess:
+    def trusted(self, *command: str, **variables: str) -> subprocess.CompletedProcess:
         environment = {**os.environ, "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}",
                        "CARGO": str(self.top / "bin/cargo"), "METADATA": str(self.top / "metadata.json"),
                        "ROOT": str(HERE.parents[1]),
                        "CALLS": str(self.calls), **variables}
-        return subprocess.run([sys.executable, str(HERE / "trust.py"), command], env=environment,
+        return subprocess.run([sys.executable, str(HERE / "trust.py"), *command], env=environment,
                               capture_output=True, text=True, check=False)
 
     def test_each_crate_without_this_publisher_is_given_it(self):
@@ -98,7 +101,8 @@ class Trust(unittest.TestCase):
     def test_each_package_without_a_publisher_is_given_this_one_and_one_with_another_is_named(self):
         root = HERE.parents[1]
         names = [json.loads(path.read_text())["name"] for path in sorted(root.glob("packages/ts/*/package.json"))]
-        trusted = {names[0]: [{"file": "release.yml", "environment": "npm"}],
+        names.append("@nightworksio/lunarlight-wasm")
+        trusted = {names[0]: [self.STAGES],
                    names[1]: [{"file": "publish.yml", "environment": None}]}
         ran = self.trusted("npm", TRUSTED=json.dumps(trusted))
         self.assertEqual(ran.returncode, 1)
@@ -106,10 +110,52 @@ class Trust(unittest.TestCase):
         made = [line for line in self.calls.read_text().splitlines() if line.startswith("trust github")]
         self.assertEqual(len(made), len(names) - 2)
         self.assertEqual(made[0], f"trust github {names[2]} --repo nightworksio/lunarlight --file release.yml "
-                                  "--env npm --allow-publish --yes")
+                                  "--env npm --allow-stage-publish --yes")
+        self.assertIn("@nightworksio/lunarlight-wasm", made[-1])
+
+    STAGES = {"id": "7", "type": "github", "repository": "nightworksio/lunarlight", "file": "release.yml", "environment": "npm", "permissions": ["createStagedPackage"]}
+
+    def test_a_publisher_of_another_repository_or_of_none_named_is_not_ours(self):
+        root = HERE.parents[1]
+        name = json.loads(min(root.glob("packages/ts/*/package.json")).read_text())["name"]
+        unnamed = {key: value for key, value in self.STAGES.items() if key != "repository"}
+        for why, held in [("another's", [self.STAGES | {"repository": "someone/lunarlight"}]),
+                          ("another of the owner's", [self.STAGES | {"repository": "nightworksio/other"}]),
+                          ("no repository", [unnamed]),
+                          ("another beside ours", [self.STAGES, self.STAGES | {"repository": "someone/else"}]),
+                          ("what cannot be read", ["npm warn"])]:
+            for again in ([], ["again"]):
+                with self.subTest(why, again=again):
+                    self.calls.unlink(missing_ok=True)
+                    ran = self.trusted("npm", *again, TRUSTED=json.dumps({name: held}))
+                    self.assertEqual(ran.returncode, 1)
+                    self.assertIn(f"no trusted publisher was set for {name}\n", ran.stderr)
+                    made = [line for line in self.calls.read_text().splitlines() if line.startswith(f"trust github {name} ")]
+                    self.assertEqual(made, [])
+        self.assertEqual(self.trusted("npm", TRUSTED="{}", UNSAID="1").returncode, 1)
+
+    def test_a_publisher_that_may_do_more_than_stage_is_named_and_one_set_again_is_taken_off_first(self):
+        root = HERE.parents[1]
+        name = json.loads(min(root.glob("packages/ts/*/package.json")).read_text())["name"]
+        both = self.STAGES | {"permissions": ["createPackage", "createStagedPackage"]}
+        ran = self.trusted("npm", TRUSTED=json.dumps({name: [both]}))
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn(f"{name} has another trusted publisher", ran.stderr)
+        self.calls.unlink()
+        ran = self.trusted("npm", "again", TRUSTED=json.dumps({name: [both]}))
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        own = [line for line in self.calls.read_text().splitlines() if name in line.split()]
+        self.assertEqual([line.split()[1] for line in own], ["list", "revoke", "github"])
+        self.assertEqual(own[1], f"trust revoke {name} --id=7")
+        # One of another workflow is never taken off.
+        self.calls.unlink()
+        other = self.STAGES | {"file": "publish.yml"}
+        self.assertEqual(self.trusted("npm", "again", TRUSTED=json.dumps({name: [other]})).returncode, 1)
+        self.assertNotIn("revoke", self.calls.read_text())
 
     def test_a_command_it_does_not_know_is_refused(self):
-        self.assertEqual(self.trusted("pypi").returncode, 2)
+        for command in (["pypi"], ["crates", "again"], ["npm", "anew"], []):
+            self.assertEqual(self.trusted(*command).returncode, 2)
 
 
 if __name__ == "__main__":

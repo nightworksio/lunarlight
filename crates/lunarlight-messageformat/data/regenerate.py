@@ -9,6 +9,10 @@
     curl -sSf https://registry.npmjs.org/cldr-numbers-full/-/cldr-numbers-full-49.0.0.tgz | tar -xz -C "$cldr"
     python3 -I crates/lunarlight-messageformat/data/regenerate.py "$cldr"
 
+How a locale writes a number and a list is written by icu.py, from the data ICU4X compiles, which
+the crate writes them with; this keeps those lines as they are. Run icu.py after this once ICU4X's
+data is of the same release.
+
 CLDR is under the Unicode License V3, which is in LICENSE.txt. README.md says what the lines hold.
 """
 
@@ -18,6 +22,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
+# The kinds of the lines icu.py writes.
+ICU = ("digits", "number", "and", "or", "unit")
 VECTORS = HERE.parents[2] / "vectors/messageformat/plural"
 
 
@@ -169,7 +175,8 @@ def main():
         vector(kind, languages)
         sample_vector(kind, languages)
     lines += percents(directory / "package/main")
-    text = "\n".join([f"cldr;{data['version']['_cldrVersion']}", *lines])
+    kept = [line for line in (HERE / "locales.txt").read_text().splitlines() if line.split(";")[0] in ICU]
+    text = "\n".join([f"cldr;{data['version']['_cldrVersion']}", *lines, *kept])
     (HERE / "locales.txt").write_text(f"{text}\n")
 
 

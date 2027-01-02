@@ -2,21 +2,27 @@
 
 Layer 3, edges, runtime adapter: the SQL port over SQLite, for native hosts.
 
-`Sqlite` is a `Sql` over one file, or over memory. SQLite itself is built
+`SqliteSql` is a `Sql` over one file, or over memory. SQLite itself is built
 in, so nothing has to be installed and every machine has the same one. It
 waits by blocking a thread, so each transaction runs on one of tokio's
 blocking threads: this is where a runtime is allowed.
 
+A database file is its owner's alone. One that is made is made so, and on
+Unix one that is there, with the log and journal beside it, has group and
+others taken off as it is opened, as an SSH client holds a key to the same.
+One whose mode cannot be changed, such as another user's that others could
+read, is not opened.
+
 ## Filling the port
 
 A function that keeps something takes the port, and the application hands
-it a `Sqlite`:
+it a `SqliteSql`:
 
 ```rust
 use std::time::Duration;
 
 use lunarlight_store::{Sql, Statement, StoreError, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 
 /// Counts one more visit to `page`, and answers how many it has had.
 async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
@@ -41,7 +47,7 @@ async fn visit(sql: &impl Sql, page: &str) -> Result<Option<i64>, StoreError> {
 
 // A file of the application's own, which waits up to five seconds for
 // another process that holds it.
-let sql = Sqlite::open(&folder.join("visits.db"), Duration::from_secs(5))?;
+let sql = SqliteSql::open(&folder.join("visits.db"), Duration::from_secs(5))?;
 let table = "CREATE TABLE IF NOT EXISTS visits (page TEXT PRIMARY KEY, seen INTEGER NOT NULL)";
 sql.transaction(vec![Statement::change(table, vec![])]).await?;
 visit(&sql, "/").await?;

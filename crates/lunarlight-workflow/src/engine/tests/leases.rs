@@ -62,7 +62,11 @@ fn start_of(shared: &Shared, of: &str) -> String {
 
 /// The tests' workflow of one step, the charge, whose work logs its try's
 /// key, moves the clock past the lease, and does what `meanwhile` does.
-fn slow(log: &Log, clock: &FakeClock, meanwhile: impl Fn() + Send + Sync + 'static) -> Workflows {
+fn slow(
+    log: &Log,
+    clock: &StoppedClock,
+    meanwhile: impl Fn() + Send + Sync + 'static,
+) -> Workflows {
     let (log, clock, meanwhile) = (Arc::clone(log), clock.clone(), Arc::new(meanwhile));
     let body = move |steps: Steps, _: String| {
         let (log, clock, meanwhile) = (Arc::clone(&log), clock.clone(), Arc::clone(&meanwhile));
@@ -73,7 +77,7 @@ fn slow(log: &Log, clock: &FakeClock, meanwhile: impl Fn() + Send + Sync + 'stat
                     .push(format!("charge {}", attempt.key()));
                 clock.advance(LEASE);
                 meanwhile();
-                std::future::ready(Ok::<String, Failure>(String::new()))
+                std::future::ready(Ok::<String, WorkError>(String::new()))
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())
@@ -223,7 +227,7 @@ fn a_runner_that_finds_a_step_recorded_by_another_goes_on_with_that_record() {
                         answered(kv.set_if(&at, b"dtheirs".to_vec(), None))
                             .unwrap()
                             .unwrap();
-                        std::future::ready(Ok::<String, Failure>(String::from("ours")))
+                        std::future::ready(Ok::<String, WorkError>(String::from("ours")))
                     }
                 };
                 let charged: String = steps.run("charge", TRIES, charge).await?;
@@ -270,7 +274,7 @@ fn an_instance_whose_runners_kept_stopping_fails() {
 /// a run left under way, as by a runner still at work, or dropped, as by
 /// one that stopped half way.
 fn polled<T>(run: &mut std::pin::Pin<Box<impl Future<Output = T>>>) -> Option<T> {
-    match lunarlight_testkit::poll_once(run.as_mut()) {
+    match lunarlight_port::poll_once(run.as_mut()) {
         std::task::Poll::Ready(came) => Some(came),
         std::task::Poll::Pending => None,
     }
@@ -284,7 +288,7 @@ fn stuck(log: &Log) -> Workflows {
         async move {
             let charge = move |_: Attempt| {
                 log.lock().unwrap().push(String::from("charge"));
-                std::future::pending::<Result<String, Failure>>()
+                std::future::pending::<Result<String, WorkError>>()
             };
             steps.run("charge", TRIES, charge).await?;
             Ok(())
@@ -391,7 +395,7 @@ fn a_body_that_says_its_lease_was_lost_leaves_the_instance_to_another() {
     let shared = Shared::new();
     let engine = shared.engine("a");
     started(&engine, "o-1");
-    let lost = at_once(|| Err(Stop::lost()));
+    let lost = at_once(|| Err(StopError::lost()));
     let came = answered(engine.run(&lost, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Elsewhere));
     assert_eq!(status(&engine, "o-1"), Some(Status::Running));

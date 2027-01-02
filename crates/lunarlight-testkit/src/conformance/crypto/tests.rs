@@ -1,10 +1,14 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use lunarlight_crypto::{AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, BoxPublicKey, PublicKey};
+use lunarlight_crypto::{
+    AGREED_LENGTH, AGREEMENT_PUBLIC_LENGTH, Algorithm, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey,
+    PrivateKey, PublicKey, SigningKey, VerifyingKey,
+};
 
+use super::boxed::box_key;
 use super::*;
 use crate::FakeCrypto;
-use crate::conformance::Failures;
+use crate::conformance::FailedCases;
 use crate::testing::finished;
 
 /// One way an implementation of the ports is written wrong.
@@ -33,6 +37,12 @@ enum Flaw {
     SignsShort,
     /// It leaves the last byte off a signature by a private key.
     SignsPrivateShort,
+    /// It leaves the last byte off a signature on P-384.
+    SignsWideShort,
+    /// It leaves out RSA over SHA-256, which every one is asked for.
+    LeavesOutRs256,
+    /// It leaves out each algorithm an implementation may, as it may.
+    LeavesOutWhatItMay,
     /// It signs one message another way each time.
     SignsAtRandom,
     /// It signs over SHA-1, which is only ever checked.
@@ -43,9 +53,12 @@ enum Flaw {
     IgnoresTheCipher,
     /// It seals with the nonce it sealed with before.
     SealsAlike,
+    /// It seals each value with one salt, and a nonce of its own.
+    SaltsAlike,
     /// It writes a byte after a sealed value.
     SealsLonger,
-    /// It writes the value as it is between the nonce and the tag.
+    /// It writes the value as it is between the salt and the nonce, and
+    /// the tag.
     SealsInTheClear,
     /// It opens a sealed value with a byte after it.
     OpensLonger,
@@ -53,6 +66,12 @@ enum Flaw {
     OpensTheCut,
     /// It refuses to open without naming the key.
     NamesNoKey,
+    /// It opens a value of the earlier form without being asked for one.
+    OpensTheEarlier,
+    /// It opens a value of today's form as one of the earlier.
+    OpensEitherAsEarlier,
+    /// It opens a value of the earlier form too short to be one as nothing.
+    OpensTheCutEarlier,
     /// It boxes with the key pair it boxed with before.
     BoxesAlike,
     /// It writes a byte after a box.
@@ -133,6 +152,27 @@ impl Flawed {
     fn counted(&self) -> u8 {
         self.2.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
     }
+
+    /// Refuses `algorithm` where it leaves it out.
+    fn carries_out(&self, algorithm: Algorithm) -> Result<(), CryptoError> {
+        let out = match self.1 {
+            Flaw::LeavesOutRs256 => algorithm == Algorithm::RsaPkcs1Sha256,
+            Flaw::LeavesOutWhatItMay => matches!(
+                algorithm,
+                Algorithm::RsaPkcs1Sha384
+                    | Algorithm::RsaPkcs1Sha512
+                    | Algorithm::RsaPssSha384
+                    | Algorithm::RsaPssSha512
+                    | Algorithm::EcdsaP384Sha256
+                    | Algorithm::EcdsaP384Sha384
+            ),
+            _ => false,
+        };
+        if out {
+            return Err(CryptoError::Unsupported { algorithm });
+        }
+        Ok(())
+    }
 }
 
 impl Signer for Flawed {
@@ -142,6 +182,7 @@ impl Signer for Flawed {
         key: SigningKey<'_>,
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        self.carries_out(algorithm)?;
         let mut signed = match self.0.sign(algorithm, key, message).await {
             Err(CryptoError::WrongKey { .. }) if self.is(Flaw::SignsWithAnyKey) => vec![0; 32],
             Err(CryptoError::WrongKey { algorithm, .. }) if self.is(Flaw::RefusesAsUnsupported) => {
@@ -164,6 +205,7 @@ impl Signer for Flawed {
         };
         if self.is(Flaw::SignsShort)
             || (self.is(Flaw::SignsPrivateShort) && matches!(key, SigningKey::Private(_)))
+            || (self.is(Flaw::SignsWideShort) && signed.len() == 96)
         {
             signed.pop();
         }
@@ -186,6 +228,7 @@ impl Verifier for Flawed {
         message: &[u8],
         signature: &[u8],
     ) -> Result<bool, CryptoError> {
+        self.carries_out(algorithm)?;
         let own = shared("HMAC_KEY", b"lunarlight-conformance-key").unwrap();
         let key = match key {
             VerifyingKey::Shared(_) if self.is(Flaw::HoldsUnderAnyKey) => {
@@ -222,7 +265,7 @@ impl Sealer for Flawed {
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         let sealing = if self.is(Flaw::IgnoresTheCipher) {
-            sealing.with_cipher(Cipher::Aes256Gcm)
+            sealing.cipher(Cipher::Aes256Gcm)
         } else {
             sealing
         };
@@ -233,8 +276,12 @@ impl Sealer for Flawed {
         if self.is(Flaw::SealsLonger) {
             sealed.push(0);
         }
+        let drawn = sum(&[SEALED_SALT_LENGTH, NONCE_LENGTH]);
         if self.is(Flaw::SealsInTheClear) {
-            sealed[NONCE_LENGTH..sum(&[NONCE_LENGTH, plain.len()])].copy_from_slice(plain);
+            sealed[drawn..sum(&[drawn, plain.len()])].copy_from_slice(plain);
+        }
+        if self.is(Flaw::SaltsAlike) {
+            sealed[..SEALED_SALT_LENGTH].fill(0);
         }
         Ok(sealed)
     }
@@ -245,13 +292,17 @@ impl Sealer for Flawed {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        if self.is(Flaw::OpensTheCut) && sealed.len() == NONCE_LENGTH + TAG_LENGTH - 1 {
+        let cut = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH - 1;
+        if self.is(Flaw::OpensTheCut) && sealed.len() == cut {
             return Ok(Secret::new(vec![]));
+        }
+        if self.is(Flaw::OpensTheEarlier) && EARLIER.iter().any(|(_, one)| one == sealed) {
+            return Ok(Secret::new(b"ghs_minted".to_vec()));
         }
         let sealing = if self.is(Flaw::IgnoresTheSealing) {
             super::sealing(sealing.cipher)
         } else if self.is(Flaw::IgnoresTheCipher) {
-            sealing.with_cipher(Cipher::Aes256Gcm)
+            sealing.cipher(Cipher::Aes256Gcm)
         } else {
             sealing
         };
@@ -269,6 +320,21 @@ impl Sealer for Flawed {
             opened => opened,
         };
         longer(opened, self.is(Flaw::OpensLonger))
+    }
+
+    async fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        if self.is(Flaw::OpensEitherAsEarlier) {
+            return self.0.open(key, sealing, sealed).await;
+        }
+        if self.is(Flaw::OpensTheCutEarlier) && sealed.len() < NONCE_LENGTH + TAG_LENGTH {
+            return Ok(Secret::new(vec![]));
+        }
+        self.0.open_earlier(key, sealing, sealed).await
     }
 }
 
@@ -495,7 +561,7 @@ fn swapped(sealed: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// What every suite fails for `flawed`.
-fn failures(flawed: &Flawed) -> Vec<Failures> {
+fn failures(flawed: &Flawed) -> Vec<FailedCases> {
     [
         finished(signing_conformance().run(flawed)),
         finished(sealer_conformance().run(flawed)),
@@ -530,7 +596,15 @@ fn the_fake_passes_every_suite_again_and_again() {
     }
 }
 
+/// What the port lets an implementation leave out is no fault of it.
+#[test]
+fn an_implementation_passes_without_the_algorithms_it_may_leave_out() {
+    let crypto = Flawed::new(Flaw::LeavesOutWhatItMay);
+    assert_eq!(finished(signing_conformance().run(&crypto)), Ok(()));
+}
+
 const WRONG_KEY: &str = "a key of another kind than the algorithm takes is a wrong key";
+const OTHER_FORM: &str = "a value of one form does not open as one of the other";
 const CHANGED_VALUE: &str = "a changed or cut sealed value does not open";
 const CHANGED_BOX: &str = "a changed or cut box does not open";
 
@@ -577,6 +651,21 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a signature is as long as its algorithm writes it"],
     ),
     (
+        Flaw::SignsWideShort,
+        &[
+            "a signature by a private key holds under its public half alone",
+            "a signature is as long as its algorithm writes it",
+        ],
+    ),
+    (
+        Flaw::LeavesOutRs256,
+        &[
+            "a signature by a private key holds under its public half alone",
+            "a signature is as long as its algorithm writes it",
+            "a signature that cannot be read does not hold",
+        ],
+    ),
+    (
         Flaw::SignsAtRandom,
         &["a signature that draws nothing is the same each time"],
     ),
@@ -593,15 +682,22 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a value sealed twice is sealed two ways"],
     ),
     (
+        Flaw::SaltsAlike,
+        &[
+            "a sealed value opens under its key for its purpose and its data",
+            "a value sealed twice is sealed two ways",
+        ],
+    ),
+    (
         Flaw::SealsLonger,
         &[
-            "a sealed value is a nonce the value and a tag",
+            "a sealed value is a salt a nonce the value and a tag",
             CHANGED_VALUE,
         ],
     ),
     (
         Flaw::SealsInTheClear,
-        &["a sealed value is a nonce the value and a tag"],
+        &["a sealed value is a salt a nonce the value and a tag"],
     ),
     (
         Flaw::OpensLonger,
@@ -615,6 +711,9 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
             CHANGED_VALUE,
         ],
     ),
+    (Flaw::OpensTheEarlier, &[OTHER_FORM]),
+    (Flaw::OpensEitherAsEarlier, &[OTHER_FORM]),
+    (Flaw::OpensTheCutEarlier, &[OTHER_FORM]),
     (Flaw::BoxesAlike, &["a value boxed twice is boxed two ways"]),
     (
         Flaw::BoxesLonger,
@@ -767,6 +866,14 @@ const SAID: &[(Flaw, &str)] = &[
     (Flaw::SignsPrivateShort, "a signature is of another length"),
     (Flaw::SealsInTheClear, "a sealed value shows the value"),
     (Flaw::OpensLonger, "a sealed value opened as another"),
+    (
+        Flaw::OpensTheEarlier,
+        "a value of the earlier form opened without being asked for",
+    ),
+    (
+        Flaw::OpensTheCutEarlier,
+        "what is not of the earlier form opened as one that is",
+    ),
     (Flaw::BoxOpensLonger, "a box opened as another value"),
     (Flaw::OneHalf, "two keys have one public half"),
     (

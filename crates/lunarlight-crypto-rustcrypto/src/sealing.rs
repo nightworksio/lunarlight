@@ -12,7 +12,9 @@ use chacha20poly1305::aead::inout::InOutBuf;
 use chacha20poly1305::aead::{Nonce, Tag};
 use chacha20poly1305::{AeadInOut, ChaCha20Poly1305, KeyInit};
 use hkdf::Hkdf;
-use lunarlight_crypto::{Cipher, CryptoError, NONCE_LENGTH, Sealing, SharedKey, TAG_LENGTH};
+use lunarlight_crypto::{
+    Cipher, CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealing, SharedKey, TAG_LENGTH,
+};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use sha2::Sha256;
@@ -23,23 +25,30 @@ use crate::RustCrypto;
 /// The bytes of the key of either cipher.
 const KEY_LENGTH: usize = 32;
 
+/// The bytes drawn for a value: its salt, then its nonce.
+const DRAWN: usize = SEALED_SALT_LENGTH + NONCE_LENGTH;
+
 /// The cipher `C` under the key HKDF-SHA256 derives from `key` for
-/// `sealing`, with no salt and the sealing's info, which names the cipher
-/// where it is not AES-256-GCM. The derived bytes are zeroed once the
-/// cipher holds them, and the cipher zeroes its own when it is dropped.
-fn derived<C: KeyInit>(key: &SharedKey, sealing: Sealing<'_>) -> Option<C> {
+/// `sealing` with the value's `salt` and the sealing's info, which names
+/// the cipher where it is not AES-256-GCM. An empty salt is the salt of
+/// zeros RFC 5869 takes where none is given. The derived bytes are zeroed
+/// once the cipher holds them, and the cipher zeroes its own when it is
+/// dropped.
+fn derived<C: KeyInit>(key: &SharedKey, sealing: Sealing<'_>, salt: &[u8]) -> Option<C> {
     let mut bytes = Zeroizing::new([0; KEY_LENGTH]);
-    Hkdf::<Sha256>::new(None, key.secret().expose())
+    Hkdf::<Sha256>::new(Some(salt), key.secret().expose())
         .expand_multi_info(&sealing.info(), bytes.as_mut_slice())
         .ok()?;
     C::new_from_slice(bytes.as_slice()).ok()
 }
 
-/// What `sealed` holds, sealed with `C` under `key` as `sealing` says,
-/// opened in a buffer that is moved into the secret it is answered as.
+/// What `sealed`, a nonce, a ciphertext and a tag, holds, sealed with `C`
+/// under the key `key` derives with `salt` as `sealing` says, opened in a
+/// buffer that is moved into the secret it is answered as.
 fn opened_with<C: AeadInOut + KeyInit>(
     key: &SharedKey,
     sealing: Sealing<'_>,
+    salt: &[u8],
     sealed: &[u8],
 ) -> Option<Secret<Vec<u8>>> {
     let (nonce, rest) = sealed.split_at_checked(NONCE_LENGTH)?;
@@ -47,7 +56,7 @@ fn opened_with<C: AeadInOut + KeyInit>(
     let nonce: &Nonce<C> = nonce.try_into().ok()?;
     let tag: &Tag<C> = tag.try_into().ok()?;
     let mut held = Zeroizing::new(held.to_vec());
-    derived::<C>(key, sealing)?
+    derived::<C>(key, sealing, salt)?
         .decrypt_inout_detached(
             nonce,
             sealing.bound,
@@ -58,58 +67,63 @@ fn opened_with<C: AeadInOut + KeyInit>(
     Some(Secret::new(std::mem::take(&mut *held)))
 }
 
-/// What `sealed` holds, opened with the cipher `sealing` names: nothing
-/// sealed with AES-256-GCM in a build without `seal`.
-fn opened(key: &SharedKey, sealing: Sealing<'_>, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
+/// What `sealed` holds under the key derived with `salt`, opened with the
+/// cipher `sealing` names: nothing sealed with AES-256-GCM in a build
+/// without `seal`.
+fn opened(
+    key: &SharedKey,
+    sealing: Sealing<'_>,
+    salt: &[u8],
+    sealed: &[u8],
+) -> Option<Secret<Vec<u8>>> {
     match sealing.cipher {
         #[cfg(feature = "seal")]
-        Cipher::Aes256Gcm => opened_with::<Aes256Gcm>(key, sealing, sealed),
+        Cipher::Aes256Gcm => opened_with::<Aes256Gcm>(key, sealing, salt, sealed),
         #[cfg(not(feature = "seal"))]
         Cipher::Aes256Gcm => None,
-        Cipher::ChaCha20Poly1305 => opened_with::<ChaCha20Poly1305>(key, sealing, sealed),
+        Cipher::ChaCha20Poly1305 => opened_with::<ChaCha20Poly1305>(key, sealing, salt, sealed),
     }
 }
 
-/// `plain` sealed with `C` under `key` as `sealing` says, with `nonce`: the
-/// nonce, the ciphertext and the tag, in one buffer of their size, which
-/// holds the plain text only until it is encrypted in place.
+/// `plain` sealed with `C` under `key` as `sealing` says, with `drawn`, its
+/// salt and its nonce: the two, the ciphertext and the tag, in one buffer
+/// of their size, which holds the plain text only until it is encrypted in
+/// place.
 fn sealed_with<C: AeadInOut + KeyInit>(
     key: &SharedKey,
     sealing: Sealing<'_>,
-    nonce: &[u8; NONCE_LENGTH],
+    drawn: &[u8; DRAWN],
     plain: &[u8],
 ) -> Option<Vec<u8>> {
-    let cipher = derived::<C>(key, sealing)?;
-    let drawn: &Nonce<C> = nonce.as_slice().try_into().ok()?;
-    let mut out = Zeroizing::new(Vec::with_capacity(NONCE_LENGTH + plain.len() + TAG_LENGTH));
-    out.extend_from_slice(nonce);
+    let (salt, nonce) = drawn.split_at(SEALED_SALT_LENGTH);
+    let cipher = derived::<C>(key, sealing, salt)?;
+    let nonce: &Nonce<C> = nonce.try_into().ok()?;
+    let room = plain.len().saturating_add(DRAWN).saturating_add(TAG_LENGTH);
+    let mut out = Zeroizing::new(Vec::with_capacity(room));
+    out.extend_from_slice(drawn);
     out.extend_from_slice(plain);
     let tag = cipher
-        .encrypt_inout_detached(
-            drawn,
-            sealing.bound,
-            InOutBuf::from(out.get_mut(NONCE_LENGTH..)?),
-        )
+        .encrypt_inout_detached(nonce, sealing.bound, InOutBuf::from(out.get_mut(DRAWN..)?))
         .ok()?;
     out.extend_from_slice(&tag);
     Some(std::mem::take(&mut *out))
 }
 
 /// [`sealed_with`] of one cipher.
-type SealedWith = fn(&SharedKey, Sealing<'_>, &[u8; NONCE_LENGTH], &[u8]) -> Option<Vec<u8>>;
+type SealedWith = fn(&SharedKey, Sealing<'_>, &[u8; DRAWN], &[u8]) -> Option<Vec<u8>>;
 
 impl<R: Random> RustCrypto<R> {
-    /// `plain` sealed under `key` as `sealing` says, with a fresh nonce,
-    /// with the cipher it names: nothing with AES-256-GCM in a build
-    /// without `seal`, which draws no nonce for it.
+    /// `plain` sealed under `key` as `sealing` says, with a fresh salt and
+    /// nonce, with the cipher it names: nothing with AES-256-GCM in a build
+    /// without `seal`, which draws nothing for it.
     fn seal_in_place(
         &self,
         key: &SharedKey,
         sealing: Sealing<'_>,
         plain: &[u8],
     ) -> Option<Vec<u8>> {
-        // The cipher is chosen before the nonce is drawn, so that no nonce
-        // is drawn for one the build leaves out.
+        // The cipher is chosen before the salt and the nonce are drawn, so
+        // that nothing is drawn for one the build leaves out.
         let seal: SealedWith = match sealing.cipher {
             #[cfg(feature = "seal")]
             Cipher::Aes256Gcm => sealed_with::<Aes256Gcm>,
@@ -117,9 +131,9 @@ impl<R: Random> RustCrypto<R> {
             Cipher::Aes256Gcm => return None,
             Cipher::ChaCha20Poly1305 => sealed_with::<ChaCha20Poly1305>,
         };
-        let mut nonce = [0; NONCE_LENGTH];
-        self.random.fill(&mut nonce).ok()?;
-        seal(key, sealing, &nonce, plain)
+        let mut drawn = [0; DRAWN];
+        self.random.fill(&mut drawn).ok()?;
+        seal(key, sealing, &drawn, plain)
     }
 
     /// `plain` sealed under `key` as `sealing` says, as [`Sealer::seal`](lunarlight_crypto::Sealer::seal)
@@ -128,7 +142,7 @@ impl<R: Random> RustCrypto<R> {
     /// # Errors
     ///
     /// As [`Sealer::seal`](lunarlight_crypto::Sealer::seal): where the source of random bytes has none for
-    /// the nonce, and in a build without `seal`, where the cipher is
+    /// the salt and the nonce, and in a build without `seal`, where the cipher is
     /// AES-256-GCM.
     pub fn sealed(
         &self,
@@ -155,9 +169,28 @@ impl<R: Random> RustCrypto<R> {
         sealing: Sealing<'_>,
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
-        opened(key, sealing, sealed).ok_or_else(|| CryptoError::Unsealed {
-            name: key.name().map(str::to_owned),
-        })
+        sealed
+            .split_at_checked(SEALED_SALT_LENGTH)
+            .and_then(|(salt, rest)| opened(key, sealing, salt, rest))
+            .ok_or_else(|| CryptoError::unsealed(key.name()))
+    }
+
+    /// What `sealed` holds, sealed under `key` as `sealing` says in the
+    /// earlier form, which has no salt, as
+    /// [`Sealer::open_earlier`](lunarlight_crypto::Sealer::open_earlier) answers it, at once.
+    /// [`opened`](Self::opened) asks for none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Sealer::open_earlier`](lunarlight_crypto::Sealer::open_earlier), and in a build without
+    /// `seal`, where the cipher is AES-256-GCM.
+    pub fn opened_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        opened(key, sealing, &[], sealed).ok_or_else(|| CryptoError::unsealed(key.name()))
     }
 }
 
@@ -179,6 +212,15 @@ impl<R: Random> lunarlight_crypto::Sealer for RustCrypto<R> {
         sealed: &[u8],
     ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
         ready(self.opened(key, sealing, sealed))
+    }
+
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(self.opened_earlier(key, sealing, sealed))
     }
 }
 

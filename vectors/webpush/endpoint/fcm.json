@@ -7,7 +7,8 @@
   "expect": {
     "ok": {
       "origin": "https://fcm.googleapis.com",
-      "host": "fcm.googleapis.com"
+      "host": "fcm.googleapis.com",
+      "service": "fcm"
     }
   }
 }

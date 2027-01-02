@@ -8,6 +8,7 @@ import type {
     Enterprise,
     Moment,
     Person,
+    Properties,
     RepositoryInfo,
     Review,
     Which,
@@ -72,6 +73,11 @@ export function person(held: Person | undefined): unknown {
         : { name: held.name(), email: held.email(), at: time(held.at()) };
 }
 
+/** A repository's custom properties by name, or `null` where the forge did not say them. */
+export function propertiesWritten(set: Properties | undefined): unknown {
+    return set === undefined ? null : Object.fromEntries(set);
+}
+
 /** A repository a forge describes beside something else, as a vector writes it. */
 export function info(held: RepositoryInfo): unknown {
     const said = {
@@ -82,7 +88,7 @@ export function info(held: RepositoryInfo): unknown {
         url: held.url,
         visibility: held.visibility,
         topics: held.topics,
-        properties: held.properties === undefined ? undefined : Object.fromEntries(held.properties),
+        properties: propertiesWritten(held.properties),
         archived: held.archived,
         fork: held.fork,
         template: held.template,

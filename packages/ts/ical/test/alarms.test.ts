@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { type Alarms, Found, fired } from '../src/fired.ts';
 import {
@@ -57,7 +57,8 @@ test('an alarm is read strictly where it says when it fires', () => {
     const read = (...lines: string[]): unknown => {
         try {
             return alarmed('DTSTART:20261224T090000Z', ...lines)
-                .events()[0]
+                .events()
+                .strict()[0]
                 ?.alarms()[0];
         } catch (error) {
             return error;
@@ -131,7 +132,8 @@ test('an alarm keeps what it is not typed by and is written in one order', () =>
         'BEGIN:X-NOTE',
         'END:X-NOTE',
     )
-        .events()[0]
+        .events()
+        .strict()[0]
         ?.alarms()[0];
     expect([back?.summary(), back?.description()]).toEqual(['a', 'c']);
     expect(back?.extra().map((property) => property.name())).toEqual(['SUMMARY', 'DESCRIPTION']);
@@ -172,7 +174,7 @@ test('a day before is a day on the clock of the event, hours are exact', () => {
     expect(at('-P4294967295D')).toEqual([]);
     const utc = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO', 'TRIGGER:-P4294967295D');
     const span = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
-    expect(utc.alarms(span, () => undefined)).toEqual({ fired: [], cutShort: false });
+    expect(utc.alarms(span, () => undefined)).toEqual({ fired: [], unread: [], cutShort: false });
 });
 
 test('repeats before the window are counted past, and those at once fire at once', () => {
@@ -230,7 +232,29 @@ test('a cancelled event does not fire, and one that cannot be read is refused', 
     const span = window('2026-12-24T00:00:00Z', '2026-12-28T00:00:00Z');
     expect(cancelled.alarms(span, () => undefined).fired).toEqual([]);
     const unread = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO');
-    expect(() => unread.alarms(span, () => undefined)).toThrow(refusal('value', 5));
+    const alarms = unread.alarms(span, () => undefined);
+    expect([alarms.fired, alarms.unread]).toEqual([[], [refusal('value', 5)]]);
+    expect(() => alarms.strict()).toThrow(refusal('value', 5));
+});
+
+test('an alarm at a moment of an event that cannot be read does not fire', () => {
+    const at = (uid: string, start: string): string[] => [
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        start,
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261224T080000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    ];
+    const alarms = calendar(
+        ...at('zone', 'DTSTART;TZID=Nowhere:20261224T090000'),
+        ...at('read', 'DTSTART:20261224T090000Z'),
+        ...at('value', 'DTSTART:tomorrow'),
+    ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(alarms.fired.map((firing) => firing.event.uid())).toEqual(['read']);
+    expect(alarms.unread.map((error) => error.kind)).toEqual(['zone', 'value']);
 });
 
 test('a type of stretch is read in any case, and one it does not know is busy', () => {
@@ -260,7 +284,7 @@ test('busy times are merged by type, cut to the window, and say where a bound cu
         'END:VEVENT',
     ).busy(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
     expect(busy).toEqual({
-        periods: [
+        atLeast: [
             {
                 kind: 'BUSY',
                 from: nanos('2026-12-24T00:00:00Z'),
@@ -272,6 +296,7 @@ test('busy times are merged by type, cut to the window, and say where a bound cu
                 until: nanos('2026-12-24T03:00:00Z'),
             },
         ],
+        unread: [],
         cutShort: false,
     });
 });
@@ -500,6 +525,31 @@ function manyAlarms(before: number, more: number): Calendar {
     );
 }
 
+test('an alarm set at a moment is looked at once, however many times its event has', () => {
+    const daily = calendar(
+        'BEGIN:VEVENT',
+        'DTSTART:20260101T000000Z',
+        'RRULE:FREQ=DAILY',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20260101T120000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    );
+    const trigger = vi.spyOn(Alarm.prototype, 'trigger');
+    const alarms = daily.alarms(
+        window('2026-01-01T00:00:00Z', '2026-04-01T00:00:00Z'),
+        () => undefined,
+    );
+    const looked = trigger.mock.calls.length;
+    trigger.mockRestore();
+    expect(alarms.fired.map((firing) => firing.at.toISOString())).toEqual([
+        '2026-01-01T12:00:00.000Z',
+    ]);
+    // Once for how far the alarms reach, and once to take it from those set from a time.
+    expect(looked).toBe(2);
+});
+
 test('the instants worked out for alarms are bounded, in the window or not', () => {
     // The 5,003 times from the 2nd are expanded, and the one 5,000 days on is the one whose alarm
     // fires on the 1st: 51 alarms to each time, two instants each, are within the bound.
@@ -507,7 +557,7 @@ test('the instants worked out for alarms are bounded, in the window or not', () 
     const tried = (before: number, more: number): [Alarms, number] => {
         const many = manyAlarms(before, more);
         const found = new Found(on);
-        const alarms = fired(many.component(), many.events(), on, () => undefined, found);
+        const alarms = fired(many.component(), on, () => undefined, found);
         return [alarms, found.tried];
     };
     const [some, someTried] = tried(0, 50);
@@ -534,7 +584,7 @@ test('the instants worked out for alarms are bounded, in the window or not', () 
     expect([last.cutShort, lastTried]).toEqual([true, MOST_FIRINGS_TRIED + 2]);
 });
 
-test('once one past the most firings are found, no more is worked out', () => {
+test('once one past the most firings are held, a repeat no earlier ends its alarm', () => {
     // Its every repeat is at the same instant in the window, as many as a REPEAT may name.
     const once = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
     const events = alarmed(
@@ -543,7 +593,9 @@ test('once one past the most firings are found, no more is worked out', () => {
         'TRIGGER:-PT5M',
         'REPEAT:4294967295',
         'DURATION:PT0S',
-    ).events();
+    )
+        .events()
+        .strict();
     const found = new Found(once);
     for (const event of events) {
         for (const [index, alarm] of event.alarms().entries()) {
@@ -551,9 +603,106 @@ test('once one past the most firings are found, no more is worked out', () => {
             found.repeats(event, undefined, [index, alarm], first, UTC);
         }
     }
+    // Each repeat up to one past the most is held, and the next, at the latest of them, is let go
+    // and ends the repeats.
     expect([found.fired.length, found.tried, found.spent]).toEqual([
         MOST_FIRINGS + 1,
-        MOST_FIRINGS + 1,
+        MOST_FIRINGS + 2,
         false,
     ]);
+});
+
+test('the earliest firings are answered whenever they are found', () => {
+    // Four thousand times of three alarms each are found first, and twelve thousand firings in all;
+    // an alarm ten days before a later event, and one at a moment, fire before every one of them,
+    // and are answered.
+    const thrice = Array.from({ length: 3 }, () => [
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:PT0S',
+        'END:VALARM',
+    ]).flat();
+    const alarms = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20261224T000000Z',
+        'RRULE:FREQ=MINUTELY;COUNT=4000',
+        ...thrice,
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:b',
+        'DTSTART:20270101T000000Z',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:-P10D',
+        'END:VALARM',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:c',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261223T000000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    ).alarms(window('2026-12-20T00:00:00Z', '2027-01-10T00:00:00Z'), () => undefined);
+    expect([alarms.fired.length, alarms.cutShort]).toEqual([MOST_FIRINGS, true]);
+    expect(
+        alarms.fired
+            .slice(0, 3)
+            .map((firing) => [firing.at.toISOString(), firing.event.uid(), firing.index]),
+    ).toEqual([
+        ['2026-12-22T00:00:00.000Z', 'b', 0],
+        ['2026-12-23T00:00:00.000Z', 'c', 0],
+        ['2026-12-24T00:00:00.000Z', 'a', 0],
+    ]);
+    // The 9,998 earliest of the minutes' firings: 3,332 minutes of three, and two of the 3,333rd,
+    // those of its first two alarms.
+    const last = alarms.fired.at(-1);
+    expect([last?.at.toISOString(), last?.index]).toEqual(['2026-12-26T07:32:00.000Z', 1]);
+});
+
+test('no repeat is worked out past the most that are', () => {
+    const at = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    const found = new Found(at);
+    // One is left, which the alarm takes, and none for the first time it fires.
+    while (found.tried < MOST_FIRINGS_TRIED - 1) {
+        found.tries();
+    }
+    const one = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT1H',
+        'REPEAT:2',
+        'DURATION:PT5M',
+    );
+    const alarms = fired(one.component(), at, () => undefined, found);
+    expect([alarms.fired, alarms.cutShort]).toEqual([[], true]);
+    expect(found.tried).toBe(MOST_FIRINGS_TRIED + 1);
+});
+
+test('a time nobody knows is never called free', () => {
+    const on = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    const nine = ['BEGIN:VEVENT', 'DTSTART:20261224T090000Z', 'DURATION:PT1H', 'END:VEVENT'];
+    const taken = {
+        kind: 'BUSY',
+        from: nanos('2026-12-24T09:00:00Z'),
+        until: nanos('2026-12-24T10:00:00Z'),
+    };
+    const whole = calendar(...nine).busy(on, () => undefined);
+    expect(whole.periods()).toEqual([taken]);
+    const some = calendar(...nine, 'BEGIN:VEVENT', 'DTSTART:tomorrow', 'END:VEVENT').busy(
+        on,
+        () => undefined,
+    );
+    expect([some.atLeast, some.unread]).toEqual([[taken], [refusal('value', 7)]]);
+    expect(() => some.periods()).toThrow(refusal('value', 7));
+    const many = calendar(
+        'BEGIN:VEVENT',
+        'DTSTART:20261224T000000Z',
+        'DURATION:PT1S',
+        'RRULE:FREQ=SECONDLY',
+        'END:VEVENT',
+    ).busy(on, () => undefined);
+    expect([many.atLeast.length, many.unread, many.cutShort]).toEqual([1, [], true]);
+    expect(() => many.periods()).toThrow(refusal('cut_short'));
 });

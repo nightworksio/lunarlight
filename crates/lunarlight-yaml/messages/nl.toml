@@ -43,37 +43,27 @@ message = "een geheel getal is groter dan in 64 bits past"
 state = "reviewed"
 source = "d0580844a1fd5274"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan {$limit :integer useGrouping=never} byte}}
-* {{de tekst is langer dan {$limit :integer useGrouping=never} bytes}}
-"""
-state = "reviewed"
-source = "6a94150915c2220a"
-
 [kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
+message = "de tekst is dieper genest dan {$most :integer useGrouping=never} zodra de aliassen zijn uitgeschreven"
 state = "reviewed"
 source = "63c392e1fef9b8bd"
 
 [kind.too_many]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarde zodra de aliassen zijn uitgeschreven}}
-* {{de tekst bevat meer dan {$limit :integer useGrouping=never} waarden zodra de aliassen zijn uitgeschreven}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de tekst bevat meer dan {$most :integer useGrouping=never} waarde zodra de aliassen zijn uitgeschreven}}
+* {{de tekst bevat meer dan {$most :integer useGrouping=never} waarden zodra de aliassen zijn uitgeschreven}}
 """
 state = "reviewed"
 source = "d2e5b1d3c9ed2fec"
 
 [kind.too_long]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de waarden beslaan meer dan {$limit :integer useGrouping=never} byte zodra de aliassen zijn uitgeschreven}}
-* {{de waarden beslaan meer dan {$limit :integer useGrouping=never} bytes zodra de aliassen zijn uitgeschreven}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de waarden beslaan meer dan {$most :integer useGrouping=never} byte zodra de aliassen zijn uitgeschreven}}
+* {{de waarden beslaan meer dan {$most :integer useGrouping=never} bytes zodra de aliassen zijn uitgeschreven}}
 """
 state = "reviewed"
 source = "74e6ce6242d7327d"
@@ -107,6 +97,11 @@ source = "0540d72c34f232cf"
 message = "het item kan niet worden toegevoegd of weggehaald terwijl de rest blijft zoals die is"
 state = "reviewed"
 source = "2b109f547103cde8"
+
+[kind.long_key]
+message = "een sleutel om toe te voegen is te lang om als een sleutel teruggelezen te worden"
+state = "reviewed"
+source = "5ae7278fe86189eb"
 
 [explained.what.syntax]
 message = "De YAML kan niet worden gelezen."
@@ -147,6 +142,11 @@ source = "c1226049bdf39e5c"
 message = "De lijst kan niet worden gewijzigd terwijl de opmerkingen blijven zoals ze zijn."
 state = "reviewed"
 source = "a6564a01897403ea"
+
+[explained.what.long_key]
+message = "De naam van de instelling is te lang voor YAML om als sleutel te lezen."
+state = "reviewed"
+source = "e2bf1c0a3ba75b9b"
 
 [explained.todo.empty]
 message = "Controleer of het het bestand is dat je bedoelde: het is leeg, of bevat alleen opmerkingen."
@@ -207,3 +207,8 @@ source = "1dc2c4ac7403a9e6"
 message = "Zet de opmerking naast het item op een eigen regel, of wijzig de lijst met de hand."
 state = "reviewed"
 source = "3f82e8cd98322c81"
+
+[explained.todo.long_key]
+message = "Kies een kortere naam voor de instelling."
+state = "reviewed"
+source = "8a2c2b1a041f01c8"

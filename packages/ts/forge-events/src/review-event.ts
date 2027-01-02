@@ -1,6 +1,7 @@
 // A pull request reviewed, or a review of it edited or dismissed, as a webhook delivers it.
 
 import {
+    type Account,
     type Forge,
     PullRequest,
     Review,
@@ -14,7 +15,7 @@ import { type Told, HappenedIn, hubRepository, hubTold } from './delivered.ts';
 
 /**
  * What a review event did, as each forge's actions are read into one: sent it (`submitted`:
- * GitHub's `submitted`, and each of Forgejo's and Gitea's); edited what it says (`edited`, GitHub's);
+ * GitHub's `submitted`, each of Forgejo's and Gitea's, and GitLab's merge request `approved`); edited what it says (`edited`, GitHub's);
  * dismissed it (`dismissed`, GitHub's); or anything else (`other`), which the event's
  * {@link ReviewEvent.said} names.
  */
@@ -30,6 +31,12 @@ export const REVIEW_ACTIONS: readonly ReviewAction[] = [
 
 /** Forgejo's and Gitea's word for a review sent. */
 const REVIEWED = 'reviewed';
+
+/**
+ * The action of GitLab's `Merge Request Hook` that tells a merge request approved, which is read as
+ * a review sent that approves it.
+ */
+export const LAB_APPROVED = 'approved';
 
 /** The events Forgejo and Gitea name a review by, each with where the review stands. */
 export const REVIEWS: ReadonlyMap<string, ReviewState> = new Map<string, ReviewState>([
@@ -56,9 +63,9 @@ interface ReviewedFields {
 }
 
 /**
- * A review's event: GitHub's `pull_request_review`, and Forgejo's and Gitea's
- * `pull_request_approved`, `pull_request_rejected` and `pull_request_comment`. GitLab tells an
- * approval as a merge request's event.
+ * A review's event: GitHub's `pull_request_review`, Forgejo's and Gitea's `pull_request_approved`,
+ * `pull_request_rejected` and `pull_request_comment`, and GitLab's `Merge Request Hook` whose action
+ * is `approved`, which GitLab tells as an event of the merge request.
  */
 export class ReviewEvent extends HappenedIn {
     readonly #of: ReviewedFields;
@@ -89,20 +96,44 @@ export class ReviewEvent extends HappenedIn {
         });
     }
 
+    /**
+     * The review GitLab's merge request `approved` is: one sent by who acted, that approves `pull`,
+     * named as GitLab's approvals are listed.
+     *
+     * @internal
+     */
+    static labApproved(
+        source: RepositoryInfo,
+        actor: Account | undefined,
+        pull: PullRequest,
+    ): ReviewEvent {
+        return new ReviewEvent(
+            source,
+            { said: LAB_APPROVED, actor },
+            {
+                action: 'submitted',
+                review: Review.sent(actor, 'approved', LAB_APPROVED),
+                body: undefined,
+                url: undefined,
+                pull,
+            },
+        );
+    }
+
     /** What it did to the review. */
     action(): ReviewAction {
         return this.#of.action;
     }
 
     /**
-     * The review, as it is after the event. Forgejo's and Gitea's hook names no id of it, nor the
-     * commit it reviewed, and its author is who sent it.
+     * The review, as it is after the event. Forgejo's, Gitea's and GitLab's hooks name no id of it,
+     * nor the commit it reviewed, and its author is who sent it.
      */
     review(): Review {
         return this.#of.review;
     }
 
-    /** What it says, where it says anything. */
+    /** What it says, where it says anything: GitLab's approval says nothing. */
     body(): string | undefined {
         return this.#of.body;
     }

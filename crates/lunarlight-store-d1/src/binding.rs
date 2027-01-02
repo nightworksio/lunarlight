@@ -5,7 +5,8 @@ use std::future::Future;
 
 use js_sys::{Array, Object};
 use lunarlight_store::{Answer, Current, Dialect, Sql, Statement, StoreError, Value};
-use lunarlight_store_js::{bound, checked, failed, member, message, read};
+use lunarlight_store_js::{bound, failed, member, message, read};
+use lunarlight_store_sqlite_dialect::checked;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -44,11 +45,11 @@ extern "C" {
 /// Every transaction is run by the database's primary, so a read sees all that
 /// was written before it. D1 asks a read replica only through a session of its
 /// Sessions API, and what `withSession` answers is refused here.
-pub struct D1 {
+pub struct D1Sql {
     database: SendWrapper<Database>,
 }
 
-impl D1 {
+impl D1Sql {
     /// The database that `binding` reaches, as the Worker's `env` holds it.
     ///
     /// It is used on the thread it was made on, which in a Worker is the only one.
@@ -60,18 +61,23 @@ impl D1 {
     }
 }
 
-impl fmt::Debug for D1 {
+impl fmt::Debug for D1Sql {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("D1").finish_non_exhaustive()
+        f.debug_struct("D1Sql").finish_non_exhaustive()
     }
 }
 
 /// D1 runs what is asked outside a session on the primary alone.
-impl Current for D1 {}
+impl Current for D1Sql {}
 
-impl Sql for D1 {
+impl Sql for D1Sql {
     fn dialect(&self) -> Dialect {
         Dialect::Sqlite
+    }
+
+    /// D1's own: a row, a text or bytes of up to 2,000,000 bytes.
+    fn most_bytes(&self) -> usize {
+        crate::MOST_ROW
     }
 
     fn transaction(

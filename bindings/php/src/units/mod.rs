@@ -21,6 +21,7 @@ pub(crate) use error::{Reason, TimeError, TimeReason, UnitsError};
 pub(crate) use size::{Bare, Places, Size, System, Unit, Written};
 pub(crate) use time::{Duration, Rate, TimeUnit};
 
+use crate::identity::Classes;
 use crate::says::{self, Says};
 use crate::{cases, failure};
 
@@ -28,13 +29,13 @@ use crate::{cases, failure};
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Bare>()
-        .class::<UnitsError>()
-        .class::<TimeError>()
-        .class::<Size>()
-        .class::<Places>()
-        .class::<Written>()
-        .class::<Duration>()
-        .class::<Rate>()
+        .identity_class::<UnitsError>()
+        .identity_class::<TimeError>()
+        .identity_class::<Size>()
+        .identity_class::<Places>()
+        .identity_class::<Written>()
+        .identity_class::<Duration>()
+        .identity_class::<Rate>()
 }
 
 /// The enums whose cases have methods, which `#[php_impl]` cannot give a
@@ -65,13 +66,13 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 ///
 /// An `Error` past it, which the crate answers none of.
 fn whole(count: impl TryInto<i64>) -> Result<i64, PhpException> {
-    // Made before it is known to be needed, as no count is past it, and a
-    // closure for it would be code no call runs.
-    let past = failure::failed(
+    // No count is past it.
+    let held = count.try_into().ok();
+    held.ok_or((
         "a count PHP's integer holds",
         "the crate answered one past it",
-    );
-    count.try_into().or(Err(past))
+    ))
+    .map_err(failure::unmet)
 }
 
 /// `Reason::says()`: what the reason means, in the crate's words.

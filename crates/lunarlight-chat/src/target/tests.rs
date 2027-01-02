@@ -218,19 +218,26 @@ fn a_status_is_written_as_the_caller_says() {
     assert_eq!(statuses.url_length(), crate::MASTODON_URL_LENGTH);
     let statuses = statuses
         .visibility(Visibility::Private)
-        .language("nld")
+        .language("zh-TW")
         .unwrap()
         .warning("  spoilers\nahead ")
         .counting_urls_as(30);
     assert_eq!(statuses.seen_by().name(), "private");
-    assert_eq!(statuses.language_code(), Some("nld"));
+    assert_eq!(statuses.language_code(), Some("zh-TW"));
     assert_eq!(statuses.content_warning(), Some("spoilers ahead"));
     assert_eq!(statuses.url_length(), 30);
     assert_eq!(Statuses::new().warning(" \n").content_warning(), None);
-    for code in ["e", "engl", "EN", "e1", ""] {
+    for code in crate::MASTODON_LANGUAGES {
+        let statuses = Statuses::new().language(code).unwrap();
+        assert_eq!(statuses.language_code(), Some(code));
+    }
+    for code in [
+        "e", "engl", "EN", "e1", "", "nld", "zh-tw", "zh_TW", "en-GB",
+    ] {
         assert_eq!(
             Statuses::new().language(code).unwrap_err().reason(),
-            Kind::BadLanguage
+            Kind::BadLanguage,
+            "{code}"
         );
     }
     let names: Vec<&str> = [
@@ -242,6 +249,22 @@ fn a_status_is_written_as_the_caller_says() {
     .map(|visibility| visibility.name())
     .collect();
     assert_eq!(names, ["public", "unlisted", "private"]);
+}
+
+#[test]
+fn a_language_mastodon_does_not_list_is_taken_by_name_as_it_is_written() {
+    let longest = format!("nl-x-{}", ["abcdefgh"; 13].join("-"));
+    let longest = format!("{longest}-abcdef");
+    assert_eq!(longest.len(), lunarlight_locale::Tag::MOST_BYTES);
+    for code in ["nld", "zh-hant-TW", "en-GB", "tok", "x-ours", &longest] {
+        let statuses = Statuses::new().language_unlisted(code).unwrap();
+        assert_eq!(statuses.language_code(), Some(code));
+    }
+    let longer = format!("{longest}g");
+    for code in ["", "e", "zh_TW", "nl--be", "nl\n", "nl-", &longer] {
+        let refused = Statuses::new().language_unlisted(code).unwrap_err();
+        assert_eq!(refused.reason(), Kind::BadLanguage, "{code}");
+    }
 }
 
 #[test]

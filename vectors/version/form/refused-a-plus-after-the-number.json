@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-a-plus-after-the-number",
+  "input": {
+    "form": "ls{build}+1",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "syntax" }
+}

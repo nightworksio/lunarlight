@@ -72,6 +72,24 @@ fn a_fault_fails_and_names_each_place() {
 }
 
 #[test]
+fn several_faults_are_counted_in_the_language_asked_for() {
+    let project = Project::new("messages-faults");
+    project.write("shop/messages/catalog.toml", SETTINGS);
+    project.write("shop/messages/en.toml", ENGLISH);
+    let faults = DUTCH.replace("gesloten", "{$when} {$who}");
+    project.write("shop/messages/nl.toml", &faults);
+    for (language, counted) in [
+        ("en", "2 places of what the catalog says is wrong"),
+        ("nl", "2 plaatsen in de catalogus kloppen niet"),
+    ] {
+        let answer = project.run(&["messages", "--language", language], &[]);
+        let places =
+            ["when", "who"].map(|one| format!("nl.toml: acme.closed: unknown argument \"{one}\""));
+        says(&answer, 1, &[counted, &places[0], &places[1]]);
+    }
+}
+
+#[test]
 fn a_message_longer_in_a_language_than_its_most_fails() {
     let english = ENGLISH.replace(
         "message = \"it is closed\"\n",
@@ -122,6 +140,23 @@ fn a_file_that_cannot_be_read_fails_its_catalog() {
     std::fs::remove_file(project.root.join("shop/messages/nl.toml")).unwrap();
     let answer = project.run(&["messages"], &[]);
     says(&answer, 1, &["the catalog cannot be read", "nl.toml: "]);
+}
+
+/// The check shows a project its own catalog, so the key that is wrong is
+/// named.
+#[test]
+fn a_catalog_that_cannot_be_read_names_the_key() {
+    let project = project("messages-key", DUTCH);
+    project.write("shop/messages/nl.toml", &format!("{DUTCH}stat = 1\n"));
+    let answer = project.run(&["messages"], &[]);
+    says(
+        &answer,
+        1,
+        &[
+            "the catalog cannot be read",
+            "nl.toml:5: closed.stat: nothing reads this key here",
+        ],
+    );
 }
 
 #[test]
@@ -286,6 +321,16 @@ fn a_catalog_that_cannot_be_read_as_it_was_fails() {
         1,
         &["the catalog cannot be read as it was at", "en.toml:1"],
     );
+    project.write("shop/messages/en.toml", &format!("{ENGLISH}stat = 1\n"));
+    let keyed = project.commit("a key nothing reads");
+    project.write("shop/messages/en.toml", ENGLISH);
+    let answer = project.run(&["messages", "--since", keyed.trim()], &[]);
+    let named = "en.toml:4: closed.stat: nothing reads this key here";
+    says(
+        &answer,
+        1,
+        &["the catalog cannot be read as it was at", named],
+    );
     let answer = project.run(&["messages", "--since", "no-such-tag"], &[]);
     let unanswered = "git cannot read the catalog as it was";
     says(&answer, 1, &[unanswered, "no-such-tag"]);
@@ -337,4 +382,86 @@ fn a_file_that_is_no_text_is_not_read() {
         1,
         &["the catalog cannot be read", "en.toml: invalid utf-8"],
     );
+}
+
+/// `project` with a second catalog, of the door, whose settings end in
+/// `apart` and which says the shop's English in Dutch as `dutch`.
+fn door(project: &Project, apart: &str, dutch: &str) {
+    beside(project, "door", apart, dutch);
+}
+
+/// `project` with one more catalog, in a directory and under a prefix of
+/// `name`, whose settings end in `apart` and which says the shop's English in
+/// Dutch as `dutch`.
+fn beside(project: &Project, name: &str, apart: &str, dutch: &str) {
+    let settings = SETTINGS.replace("acme", name);
+    let messages = format!("{name}/messages");
+    project.write(
+        &format!("{messages}/catalog.toml"),
+        &format!("{settings}{apart}"),
+    );
+    project.write(&format!("{messages}/en.toml"), ENGLISH);
+    let translated = DUTCH.replace("het is gesloten", dutch);
+    project.write(&format!("{messages}/nl.toml"), &translated);
+    project.write(&format!("{name}/src/messages.rs"), "");
+    let written = project.run(&["messages", "--write"], &[]);
+    assert!(written.out.contains(&messages), "{}", written.out);
+}
+
+const TOGETHER: &str = "The catalogs together";
+
+#[test]
+fn one_english_said_two_ways_fails_by_each_place() {
+    let project = project("messages-differ", DUTCH);
+    door(&project, "", "het is dicht");
+    let answer = project.run(&["messages"], &[]);
+    let place = "nl.toml: acme.closed: door.closed says the same English";
+    says(
+        &answer,
+        1,
+        &[TOGETHER, "1 place of one English said two ways", place],
+    );
+    door(&project, "", "het is gesloten");
+    let answer = project.run(&["messages"], &[]);
+    let held = "each English text is said one way in each language";
+    says(&answer, 0, &[TOGETHER, held]);
+}
+
+#[test]
+fn several_places_said_otherwise_are_counted_in_the_language_asked_for() {
+    let project = project("messages-differ-twice", DUTCH);
+    door(&project, "", "het is dicht");
+    beside(&project, "gate", "", "het is op slot");
+    for (language, counted) in [
+        ("en", "2 places of one English said two ways"),
+        (
+            "nl",
+            "2 plaatsen waar hetzelfde Engels op twee manieren wordt gezegd",
+        ),
+    ] {
+        let answer = project.run(&["messages", "--language", language], &[]);
+        let places = ["acme", "gate"]
+            .map(|one| format!("nl.toml: {one}.closed: door.closed says the same English"));
+        says(&answer, 1, &[counted, &places[0], &places[1]]);
+    }
+}
+
+#[test]
+fn a_pair_kept_apart_holds_and_one_kept_apart_for_nothing_fails() {
+    let project = project("messages-apart", DUTCH);
+    let apart = "\n[apart.closed]\nfrom = \"acme.closed\"\nbecause = \"A door is shut.\"\n";
+    door(&project, apart, "het is dicht");
+    says(&project.run(&["messages"], &[]), 0, &[TOGETHER]);
+    door(&project, apart, "het is gesloten");
+    let answer = project.run(&["messages"], &[]);
+    let needless =
+        "catalog.toml: door.closed: acme.closed is said as this message is in every language";
+    says(&answer, 1, &[TOGETHER, needless]);
+}
+
+#[test]
+fn one_catalog_is_held_to_no_other() {
+    let project = project("messages-alone", DUTCH);
+    let answer = project.run(&["messages"], &[]);
+    assert!(!answer.out.contains(TOGETHER), "{}", answer.out);
 }

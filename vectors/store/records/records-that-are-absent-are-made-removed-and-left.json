@@ -1,0 +1,49 @@
+{
+  "component": "store",
+  "case": "records/records-that-are-absent-are-made-removed-and-left",
+  "input": {
+    "held": [],
+    "together": 100,
+    "attempts": 3,
+    "records": [
+      {
+        "key": [
+          "notes",
+          "a"
+        ],
+        "change": {
+          "keep": "a"
+        }
+      },
+      {
+        "key": [
+          "notes",
+          "b"
+        ],
+        "change": "remove"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "change": "leave"
+      }
+    ],
+    "raced": []
+  },
+  "expect": {
+    "ok": {
+      "asked": 1,
+      "held": [
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        }
+      ]
+    }
+  }
+}

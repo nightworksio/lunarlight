@@ -1,6 +1,7 @@
 //! What a relying party keeps of a passkey once it is registered.
 
-use lunarlight_crypto::{CoseKey, PublicKey, decode_base64url, encode_base64url};
+use lunarlight_crypto::{CoseKey, PublicKey};
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_http::idempotency::uuid_text;
 use serde_json::{Map, Value, json};
 
@@ -33,7 +34,8 @@ pub const MOST_RECORD_BYTES: usize = 16 * 1024;
 /// `tpm` certified is `AttCA`, `android-key` certified is Basic, and
 /// `apple` certified is Anonymization CA. A `compound` attestation
 /// vouched for what the most of its statements did, in the order
-/// none, self-signed, uncertified, certified, as each of them held.
+/// none, self-signed, uncertified, certified past its end, certified, as
+/// each of them held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Attestation {
@@ -45,6 +47,11 @@ pub enum Attestation {
     /// That the authenticator is of a model one of the relying party's
     /// roots vouches for, by a chain of certificates to it.
     Certified,
+    /// The same, by a chain with a certificate past its end: one of a key
+    /// put into an Android phone in the factory, which Google has verifiers
+    /// trust still where its status list does not name it. A relying party
+    /// that holds every chain to its dates refuses it.
+    CertifiedExpired,
     /// That a certificate was made for the authenticator's key, by a chain
     /// that reaches none of the relying party's roots, which it allowed.
     Uncertified,
@@ -52,10 +59,11 @@ pub enum Attestation {
 
 impl Attestation {
     /// Every attestation.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::None,
         Self::SelfSigned,
         Self::Certified,
+        Self::CertifiedExpired,
         Self::Uncertified,
     ];
 
@@ -66,6 +74,7 @@ impl Attestation {
             Self::None => "none",
             Self::SelfSigned => "self",
             Self::Certified => "certified",
+            Self::CertifiedExpired => "certified_expired",
             Self::Uncertified => "uncertified",
         }
     }
@@ -78,7 +87,8 @@ impl Attestation {
             Self::None => 0,
             Self::SelfSigned => 1,
             Self::Uncertified => 2,
-            Self::Certified => 3,
+            Self::CertifiedExpired => 3,
+            Self::Certified => 4,
         }
     }
 }
@@ -146,7 +156,7 @@ impl CredentialRecord {
         if json.len() > MOST_RECORD_BYTES {
             return Err(Kind::Record.into());
         }
-        let value: Value = serde_json::from_slice(json).map_err(|_| Error::new(Kind::Record))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::Record)?;
         let members = value.as_object().ok_or(Kind::Record)?;
         // Whether the passkey can be found with no id named is not always
         // known, and is written as `null` or left out then.

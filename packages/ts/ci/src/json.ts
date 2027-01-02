@@ -1,6 +1,6 @@
 // JSON on one line of a CI's log, which no runner reads as a command, as the Rust crate writes it.
 
-import { isControl } from '@nightworksio/lunarlight-bytes';
+import { isControl } from '@nightworksio/lunarlight-shared';
 import { Limits, parse } from '@nightworksio/lunarlight-json';
 import { isInvisible } from '@nightworksio/lunarlight-shown';
 
@@ -49,7 +49,9 @@ export function inertJson(text: string, limits: Limits = new Limits()): string |
     let inert = '';
     let quoted = false;
     let escaping = false;
-    for (const character of text) {
+    // A byte order mark the parser takes before the value is no part of it, and is a format
+    // character a line may not start with.
+    for (const character of text.startsWith('\uFEFF') ? text.slice(1) : text) {
         if (!quoted) {
             if (!SPACE.has(character)) {
                 quoted = character === '"';

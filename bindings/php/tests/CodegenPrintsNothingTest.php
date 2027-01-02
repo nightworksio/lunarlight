@@ -29,14 +29,14 @@ final class CodegenPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
         return [
             // What a writer wrote and what a file says are behind a method
-            Codegen\Style::class => [static fn(): object => new Codegen\Style(), self::SHOWN],
-            Codegen\Indent::class => [static fn(): object => Codegen\Indent::tab(), self::SHOWN],
+            Codegen\Style::class => [static fn(): object => new Codegen\Style()],
+            Codegen\Indent::class => [static fn(): object => Codegen\Indent::tab()],
             Codegen\Writer::class => [
                 static fn(): object => new Codegen\Writer(Codegen\Language::Php)
                     ->doc(self::SECRET)
@@ -47,8 +47,17 @@ final class CodegenPrintsNothingTest extends TestCase
                 static fn(): object => new Codegen\Generator(Codegen\Language::Php),
                 self::SHOWN,
             ],
+            Codegen\Model::class => [
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret'),
+                self::SHOWN,
+            ],
+            Codegen\Opened::class => [
+                static fn(): object => new Codegen\Model(self::schema(), secret: 'x-secret')->opened(),
+                self::SHOWN,
+            ],
             Codegen\File::class => [
-                static fn(): object => new Codegen\Generator(Codegen\Language::Php)->files(self::schema())[0],
+                static fn(): object => new Codegen\Generator(Codegen\Language::Php)
+                    ->files(self::schema(), secret: 'x-secret')[0],
                 self::SHOWN,
             ],
             Codegen\Collided::class => [
@@ -59,10 +68,18 @@ final class CodegenPrintsNothingTest extends TestCase
                 static fn(): object => self::collided()->collisions()[0],
                 self::SHOWN,
             ],
+            Codegen\Shown::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
+                        ->shapes()
+                        ->files(self::schema(), secret: 'x-secret'),
+                ),
+                self::SHOWN,
+            ],
             Codegen\Unread::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => new Codegen\Generator(Codegen\Language::Php)
-                        ->kept(self::schema(), static fn(): string => 'not read'),
+                        ->kept(self::schema(), static fn(): string => 'not read', secret: 'x-secret'),
                 ),
                 self::SHOWN,
             ],
@@ -87,9 +104,9 @@ final class CodegenPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /**
@@ -100,6 +117,7 @@ final class CodegenPrintsNothingTest extends TestCase
     private static function schema(): array
     {
         $schema = ['type' => 'object', 'description' => self::SECRET, 'properties' => ['a' => ['type' => 'string']]];
+        $schema['properties']['a']['x-secret'] = true;
 
         return ['' => json_encode([...$schema, 'required' => ['a']], JSON_THROW_ON_ERROR)];
     }

@@ -1,6 +1,7 @@
 use http::header::{LOCATION, SET_COOKIE};
-use lunarlight_crypto::{Algorithm, Jwk, PrivateKey, SigningKey, encode_base64url};
+use lunarlight_crypto::{Algorithm, Jwk, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_http::{Headers, Method, UnansweredKind};
 use lunarlight_store::Kv;
 use lunarlight_testkit::{FakeRandom, ScriptedHttp};
@@ -42,13 +43,12 @@ pub(crate) fn published() -> JwkSet {
 /// An ID token the provider signs for the person `person-1`, issued now
 /// for five minutes, carrying `nonce` where there is one.
 pub(crate) fn id_token(nonce: Option<&str>) -> String {
-    let (issued, expires) = (NOW.to_string(), (NOW + 300).to_string());
     let mut claims = vec![
         ("iss", New::String(ISSUER)),
         ("sub", New::String("person-1")),
         ("aud", New::String(CLIENT)),
-        ("iat", New::Number(&issued)),
-        ("exp", New::Number(&expires)),
+        ("iat", New::from(NOW)),
+        ("exp", New::from(NOW + 300)),
     ];
     if let Some(nonce) = nonce {
         claims.push(("nonce", New::String(nonce)));
@@ -162,7 +162,7 @@ pub(crate) fn finished(
     provider: &Provider,
     http: &ScriptedHttp,
     callback: &Callback,
-) -> Result<SignedIn, SignInRefusal> {
+) -> Result<SignedIn, SignInError> {
     let verifier = crypto();
     let keys = published();
     run(provider.finish(&ports.kv, http, &verifier, &ports.clock, callback, &keys))
@@ -176,7 +176,7 @@ fn finished_kept(
     http: &ScriptedHttp,
     callback: &Callback,
     keys: &oauth::ProviderKeys,
-) -> Result<SignedIn, SignInRefusal> {
+) -> Result<SignedIn, SignInError> {
     run(provider.finish_kept(&ports.kv, http, &crypto(), &ports.clock, callback, keys))
 }
 
@@ -257,6 +257,20 @@ fn a_sign_in_is_finished_once_with_its_verifier_and_its_nonce() {
 }
 
 #[test]
+fn a_sign_in_begun_at_one_provider_is_finished_at_another_made_anew() {
+    let ports = Ports::seeded(1);
+    let begun = begun(&ports, &provider());
+    let moved = "https://id.example/moved/token";
+    let client = oauth::Client::basic(CLIENT, Secret::new("client-secret".to_owned()));
+    let anew = Provider::new(client, AUTHORIZE, moved, REDIRECT).openid(Rules::new(ISSUER, CLIENT));
+    let token = id_token(begun.nonce.as_deref());
+    let http = ScriptedHttp::default().answering(Method::Post, moved, granted(Some(&token)));
+    let signed_in = finished(&ports, &anew, &http, &coded(&begun)).unwrap();
+    assert_eq!(signed_in.subject(), Some("person-1"));
+    http.finish().unwrap();
+}
+
+#[test]
 fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
     let ports = Ports::seeded(1);
     let (provider, keys) = (provider(), kept());
@@ -278,8 +292,8 @@ fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
     let http = granting(&id_token(Some("another-sign-ins-nonce")));
     assert_eq!(
         finished_kept(&ports, &provider, &http, &coded(&begun), &keys).unwrap_err(),
-        SignInRefusal::IdToken {
-            refused: Refused::WrongNonce
+        SignInError::IdToken {
+            refused: TokenError::WrongNonce
         }
     );
     http.finish().unwrap();
@@ -295,7 +309,7 @@ fn whoever_a_provider_signed_in_begins_no_session_that_outlives_a_reset() {
     // The account the application keeps for whom the provider names.
     assert_eq!(signed_in.subject(), Some("person-1"));
     let found = overtaken(&ports, "account-7");
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -316,38 +330,38 @@ fn a_sign_in_whose_keys_are_not_had_is_refused_for_what_kept_them() {
     let answers = [
         (
             Ok(answer(200, &elsewhere.to_json())),
-            SignInRefusal::IdToken {
-                refused: Refused::UnknownKey,
+            SignInError::IdToken {
+                refused: TokenError::UnknownKey,
             },
         ),
         (
             Ok(answer(200, &sealing.to_json())),
-            SignInRefusal::IdToken {
-                refused: Refused::UnfitKey,
+            SignInError::IdToken {
+                refused: TokenError::UnfitKey,
             },
         ),
         (
             Ok(answer(503, "")),
-            SignInRefusal::Keys {
+            SignInError::Keys {
                 reason: oauth::Reason::Busy,
                 code: None,
             },
         ),
         (
             Ok(answer(401, r#"{"error":"invalid_client"}"#)),
-            SignInRefusal::Keys {
+            SignInError::Keys {
                 reason: oauth::Reason::Refused,
                 code: Some("invalid_client".to_owned()),
             },
         ),
         (
             Ok(answer(200, "[]")),
-            SignInRefusal::Keys {
+            SignInError::Keys {
                 reason: oauth::Reason::Malformed,
                 code: None,
             },
         ),
-        (Err(UnansweredKind::TimedOut), SignInRefusal::Unreachable),
+        (Err(UnansweredKind::TimedOut), SignInError::Unreachable),
     ];
     for (answered, refusal) in answers {
         let begun = begun(&ports, &provider);
@@ -373,8 +387,8 @@ fn a_provider_is_asked_for_no_key_of_a_token_that_cannot_pass() {
     let http = granting(&id_token(begun.nonce.as_deref()));
     assert_eq!(
         finished_kept(&ports, &elsewhere, &http, &coded(&begun), &kept()).unwrap_err(),
-        SignInRefusal::IdToken {
-            refused: Refused::WrongAudience
+        SignInError::IdToken {
+            refused: TokenError::WrongAudience
         }
     );
     http.finish().unwrap();
@@ -383,7 +397,7 @@ fn a_provider_is_asked_for_no_key_of_a_token_that_cannot_pass() {
     let http = ScriptedHttp::default().answering(Method::Post, TOKEN, granted(None));
     assert_eq!(
         finished_kept(&ports, &provider(), &http, &coded(&begun), &kept()).unwrap_err(),
-        SignInRefusal::NoIdToken
+        SignInError::NoIdToken
     );
     http.finish().unwrap();
     // Nor by a provider of OAuth alone, whose ID token is not looked at.
@@ -407,7 +421,7 @@ fn a_replayed_answer_finds_its_sign_in_taken() {
     finished(&ports, &provider, &http, &callback).unwrap();
     assert_eq!(
         finished(&ports, &provider, &http, &callback).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     // The provider was asked once: a replayed code is never exchanged.
     http.finish().unwrap();
@@ -425,7 +439,7 @@ fn an_answer_taken_to_another_browser_finds_no_sign_in() {
     let elsewhere = Callback::new(&target, &HeaderMap::new());
     assert_eq!(
         finished(&ports, &provider, &http, &elsewhere).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     // An attacker's own sign-in, its cookie planted in another browser,
     // is the attacker's flow: the victim's answer is held to its state.
@@ -433,7 +447,7 @@ fn an_answer_taken_to_another_browser_finds_no_sign_in() {
     let planted = Callback::new(&target, &carrying(attackers.redirect.cookie()));
     assert_eq!(
         finished(&ports, &provider, &http, &planted).unwrap_err(),
-        SignInRefusal::State
+        SignInError::State
     );
     http.finish().unwrap();
 }
@@ -447,18 +461,18 @@ fn an_answer_with_another_state_is_refused_and_ends_the_sign_in() {
     let forged = back(&begun, "code=code-1&state=forged");
     assert_eq!(
         finished(&ports, &provider, &http, &forged).unwrap_err(),
-        SignInRefusal::State
+        SignInError::State
     );
     let stateless = back(&begun, "code=code-1");
     assert_eq!(
         finished(&ports, &provider, &http, &stateless).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     // The right answer after a forged one is too late: the flow was
     // taken by the first.
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     http.finish().unwrap();
 }
@@ -475,7 +489,7 @@ fn a_provider_that_would_not_sign_the_person_in_is_named_by_its_code() {
     );
     assert_eq!(
         finished(&ports, &provider, &http, &denied).unwrap_err(),
-        SignInRefusal::Denied {
+        SignInError::Denied {
             code: Some("access_denied".to_owned())
         }
     );
@@ -483,7 +497,7 @@ fn a_provider_that_would_not_sign_the_person_in_is_named_by_its_code() {
     let codeless = back(&begun, &format!("state={}", begun.state));
     assert_eq!(
         finished(&ports, &provider, &http, &codeless).unwrap_err(),
-        SignInRefusal::Callback {
+        SignInError::Callback {
             reason: oauth::Reason::Malformed
         }
     );
@@ -505,7 +519,7 @@ fn a_provider_that_names_itself_is_held_to_its_name() {
     );
     assert_eq!(
         finished(&ports, &provider, &http, &other).unwrap_err(),
-        SignInRefusal::Callback {
+        SignInError::Callback {
             reason: oauth::Reason::Issuer
         }
     );
@@ -531,19 +545,19 @@ fn a_token_endpoint_that_gives_no_token_is_refused_and_ends_the_sign_in() {
     let refusals = [
         (
             answer(400, r#"{"error":"invalid_grant"}"#),
-            SignInRefusal::Exchange {
+            SignInError::Exchange {
                 reason: oauth::Reason::Refused,
                 code: Some("invalid_grant".to_owned()),
             },
         ),
         (
             answer(200, r#"{"token_type":"Bearer"}"#),
-            SignInRefusal::Exchange {
+            SignInError::Exchange {
                 reason: oauth::Reason::Tokenless,
                 code: None,
             },
         ),
-        (granted(None), SignInRefusal::NoIdToken),
+        (granted(None), SignInError::NoIdToken),
     ];
     for (answered, refusal) in refusals {
         let begun = begun(&ports, &provider);
@@ -554,7 +568,7 @@ fn a_token_endpoint_that_gives_no_token_is_refused_and_ends_the_sign_in() {
         );
         assert_eq!(
             finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-            SignInRefusal::NoFlow
+            SignInError::NoFlow
         );
         http.finish().unwrap();
     }
@@ -562,7 +576,7 @@ fn a_token_endpoint_that_gives_no_token_is_refused_and_ends_the_sign_in() {
     let http = ScriptedHttp::default().failing(Method::Post, TOKEN, UnansweredKind::TimedOut);
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::Unreachable
+        SignInError::Unreachable
     );
     http.finish().unwrap();
 }
@@ -576,8 +590,8 @@ fn an_id_token_of_another_sign_in_is_refused() {
     let http = granting(&replayed);
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::IdToken {
-            refused: lunarlight_webhook::Refused::WrongNonce
+        SignInError::IdToken {
+            refused: lunarlight_openid::TokenError::WrongNonce
         }
     );
     http.finish().unwrap();
@@ -586,8 +600,8 @@ fn an_id_token_of_another_sign_in_is_refused() {
     let http = granting(&unnonced);
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::IdToken {
-            refused: lunarlight_webhook::Refused::WrongNonce
+        SignInError::IdToken {
+            refused: lunarlight_openid::TokenError::WrongNonce
         },
         "a token with no nonce"
     );
@@ -660,7 +674,7 @@ fn a_sign_in_whose_time_is_up_is_refused() {
     let http = ScriptedHttp::default();
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
     http.finish().unwrap();
 }
@@ -674,7 +688,7 @@ fn a_sign_in_is_named_and_kept_as_the_application_says() {
     assert_eq!(run(ports.kv.list(&["notes".to_owned()])).unwrap().len(), 1);
     assert_eq!(
         self::provider().cookie("no good").unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "flow's cookie"
         }
     );
@@ -686,7 +700,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
     let unnamed = Provider::new(oauth::Client::unnamed(), AUTHORIZE, TOKEN, REDIRECT);
     assert_eq!(
         run(unnamed.begin(&ports.kv, &ports.random, &ports.clock, None)).unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "provider's client"
         }
     );
@@ -697,7 +711,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
         let refused = Provider::new(client.clone(), endpoint, TOKEN, REDIRECT);
         assert_eq!(
             run(refused.begin(&ports.kv, &ports.random, &ports.clock, None)).unwrap_err(),
-            SignInRefusal::Setting {
+            SignInError::Setting {
                 what: "provider's authorization endpoint"
             },
             "{endpoint}"
@@ -707,7 +721,7 @@ fn no_sign_in_is_begun_without_a_client_an_endpoint_or_random_bytes() {
         let random = FakeRandom::of(vec![9; drawn]);
         assert_eq!(
             run(provider().begin(&ports.kv, &random, &ports.clock, None)).unwrap_err(),
-            SignInRefusal::Unrandom,
+            SignInError::Unrandom,
             "{drawn} bytes"
         );
     }
@@ -749,7 +763,7 @@ fn a_token_is_revoked_at_the_providers_endpoint() {
     );
     assert_eq!(
         run(provider.revoke(&http, &refresh, None)).unwrap_err(),
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: oauth::Reason::Refused,
             code: Some("unsupported_token_type".to_owned()),
         }
@@ -758,10 +772,10 @@ fn a_token_is_revoked_at_the_providers_endpoint() {
     let http = ScriptedHttp::default().failing(Method::Post, REVOKE, UnansweredKind::Refused);
     assert_eq!(
         run(provider.revoke(&http, &refresh, None)).unwrap_err(),
-        SignInRefusal::Unreachable
+        SignInError::Unreachable
     );
     http.finish().unwrap();
-    let setting = SignInRefusal::Setting {
+    let setting = SignInError::Setting {
         what: "provider's revocation endpoint",
     };
     let none = ScriptedHttp::default();
@@ -786,7 +800,7 @@ fn a_token_endpoint_no_credential_is_sent_to_is_the_applications_fault() {
     let http = ScriptedHttp::default();
     assert_eq!(
         finished(&ports, &provider, &http, &coded(&begun)).unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "provider's token endpoint"
         }
     );

@@ -108,7 +108,7 @@ fn a_cookie_is_named_by_a_token_alone() {
     for name in ["", "two words", "semi;colon", "é"] {
         assert_eq!(
             Jar::named(name, "the cookie"),
-            Err(SignInRefusal::Setting { what: "the cookie" }),
+            Err(SignInError::Setting { what: "the cookie" }),
             "{name}"
         );
     }
@@ -122,7 +122,7 @@ fn a_value_no_cookie_holds_is_refused_as_a_setting() {
         Duration::from_secs(1),
         "the value",
     );
-    assert_eq!(refused, Err(SignInRefusal::Setting { what: "the value" }));
+    assert_eq!(refused, Err(SignInError::Setting { what: "the value" }));
 }
 
 #[test]

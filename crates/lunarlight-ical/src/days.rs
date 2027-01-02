@@ -22,13 +22,21 @@ pub(crate) fn year_length(year: i64) -> i64 {
     if calendar::leap(year) { 366 } else { 365 }
 }
 
-/// The day `date` is, from 1970.
+/// The day `date` is, from 1970. A `jiff` date is one the calendar has,
+/// so it always counts.
 pub(crate) fn of_date(date: Date) -> i64 {
     calendar::days(
         i64::from(date.year()),
         i64::from(date.month()),
         i64::from(date.day()),
     )
+    .unwrap_or_default()
+}
+
+/// The first day of `month`, from 1 to 12, of `year`, from 1970: a day
+/// every year has, so it always counts.
+pub(crate) fn first_of(year: i64, month: i64) -> i64 {
+    calendar::days(year, month, 1).unwrap_or_default()
 }
 
 /// The wall clock `wall` as seconds from 1970, as if it were UTC's.

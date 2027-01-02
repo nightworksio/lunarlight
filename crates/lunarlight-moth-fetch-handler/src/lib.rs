@@ -79,16 +79,44 @@
 //!   `lunarlight-egress-fetch` of, and `connect`, a socket opener of the
 //!   shape `cloudflare:sockets`' `connect` has, which `Ports::sockets` makes
 //!   one of `lunarlight-egress-workers` of. Each is held to an egress policy.
+//!   `Ports::http_named` and `Ports::sockets_named` take one handed in under
+//!   another name, for an application that has two of a kind.
 //! - **Configuration**: `vars`, read by `Ports::var`, and `secret(name)`, by
-//!   `Ports::secret`, kept where it cannot be printed.
+//!   `Ports::secret`, which waits where it answers a promise, kept where it
+//!   cannot be printed.
 //! - **Stores**: `sql(kind)` and `kv(kind)`, the binding of the kind, which
 //!   the application makes the adapter of that kind of.
 //! - **The rest**: `ai` and `streams`, and any other member by
 //!   `Ports::port`.
 //!
+//! With the `problem` feature, which is off by default, a port that was not
+//! handed in, a client that was not made of one and a `Told` explain themselves
+//! as a `lunarlight_problem::Problem`.
+//!
 //! `Given` is what is handed in with each event: `waitUntil(promise)`,
 //! which the work after an answer goes to, `wake(job, at)`, which a job an
-//! answer woke goes to, and `client`, who sent the request.
+//! answer woke goes to, and `client`, who sent the request. `Given::lasting`
+//! is what a request is handed over with, so that work that goes on without
+//! its client is waited for from before it begins.
+//!
+//! # One request among others
+//!
+//! An isolate of Workers takes many requests at once, and one may wait for
+//! another: for the start of the application, for a turn at a lock or a gate
+//! the whole application shares, for a token another is asking for. The runtime
+//! cancels one that has nothing of its own under way, lets none use what
+//! belongs to another, and never drops what a request it cut still held.
+//!
+//! `apart`, which is `lunarlight-apart`'s, runs a future of an event so that none
+//! of that is felt: in the turn of its own request, with a beat of its own, and
+//! dropped by another's beat where its request is gone. The hosts over this crate
+//! run everything through it, and a Durable Object's calls through
+//! `apart_in_object`. A Worker that serves no application of Moth takes that crate
+//! alone.
+//!
+//! It needs a compatibility date of 2024-10-14 or later. A text, a token, a key
+//! or a row one request fetched may be kept for the others; a body, a socket, a
+//! stream or a response may not, as the runtime holds each to its request.
 //!
 //! # Its lines
 //!
@@ -117,8 +145,12 @@ mod incoming;
 mod outgoing;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod ports;
+#[cfg(feature = "problem")]
+mod problem;
 mod time;
 mod told;
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+mod unbound;
 mod unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod voice;
@@ -135,9 +167,11 @@ pub use crate::given::Given;
 pub use crate::incoming::{address, head};
 pub use crate::outgoing::{fetched, is_packed};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::ports::{Ports, Unbound, Unported};
+pub use crate::ports::Ports;
 pub use crate::time::{instant, millis, span_millis};
 pub use crate::told::{Told, told};
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+pub use crate::unbound::{PortError, UnboundPort};
 pub use crate::unserved::Unserved;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use crate::voice::{Console, Voice};

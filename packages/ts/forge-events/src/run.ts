@@ -41,7 +41,17 @@ interface RunFields {
     readonly url: string | undefined;
     readonly title: string | undefined;
     readonly changed: Moment | undefined;
+    readonly stopped: Moment | undefined;
     readonly actor: Account | undefined;
+}
+
+/**
+ * The time `said` names, of a run that stands as `state`: nothing while it is pending, as it has
+ * not stopped.
+ */
+function stoppedAt(state: CheckState, said: string | undefined): Moment | undefined {
+    const at = latest(said);
+    return state === 'pending' ? undefined : at;
 }
 
 /** A CI run, as any of the forges describes it: a GitHub Actions workflow run, a GitLab pipeline, a Forgejo Actions run. */
@@ -73,14 +83,16 @@ export class WorkflowRun {
                 actor: Account.maybe('gitlab', maybe(found, 'user')),
             };
             const times = [maybeText(pipeline, 'finished_at'), maybeText(pipeline, 'created_at')];
+            const state = Check.stateOfStatus('gitlab', status);
             return new WorkflowRun({
                 ...fields,
                 source: labProject(found),
                 attempt: undefined,
-                state: Check.stateOfStatus('gitlab', status),
+                state,
                 said: status,
                 title: undefined,
                 changed: latest(...times),
+                stopped: stoppedAt(state, times[0]),
             });
         }
         // Forgejo names its own run's event by the run's status; GitHub's and Gitea's are named
@@ -100,12 +112,15 @@ export class WorkflowRun {
                 actor: Account.maybe('forgejo', maybe(run, 'trigger_user')),
             };
             const updated = maybeText(run, 'updated');
+            const stopped = maybeText(run, 'stopped');
+            const state = Check.stateOfRan('forgejo', fields.said);
             return new WorkflowRun({
                 ...fields,
                 source: hubRepository('forgejo', run),
                 attempt: undefined,
-                state: Check.stateOfRan('forgejo', fields.said),
+                state,
                 changed: latest(updated),
+                stopped: stoppedAt(state, stopped),
             });
         }
         const found = members(node);
@@ -133,6 +148,7 @@ export class WorkflowRun {
         const workflow = maybe(found, 'workflow');
         const named = workflow === undefined ? undefined : maybeText(members(workflow), 'name');
         const source = hubRepository(forge, found);
+        const state = Check.stateOfRun(fields.status, fields.conclusion);
         return new WorkflowRun({
             source,
             id: fields.id,
@@ -142,11 +158,12 @@ export class WorkflowRun {
             event: fields.event,
             reference: fields.reference,
             sha: fields.sha,
-            state: Check.stateOfRun(fields.status, fields.conclusion),
+            state,
             said: fields.conclusion ?? fields.status,
             url: fields.url,
             title: fields.title,
             changed: latest(...times),
+            stopped: stoppedAt(state, times[1]),
             actor: attempt ?? trigger ?? actor,
         });
     }
@@ -228,6 +245,15 @@ export class WorkflowRun {
      */
     changed(): Moment | undefined {
         return this.#of.changed;
+    }
+
+    /**
+     * When it stopped, once it is not pending, where the forge says: a GitLab pipeline's
+     * `finished_at`, a Forgejo run's `stopped` and a Gitea run's `completed_at`. GitHub names no
+     * such time. A time written of a run that has not stopped is not read.
+     */
+    stopped(): Moment | undefined {
+        return this.#of.stopped;
     }
 
     /**

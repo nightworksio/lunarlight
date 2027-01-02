@@ -26,7 +26,8 @@
 //!   page anyone may see, a [`Bearer`], an [`AccessToken`] with the
 //!   [`Scopes`] its route needs, [`SameOrigin`] for a request that
 //!   changes something and [`SameOriginHeader`] for one whose body is read
-//!   piece by piece, an [`Allowed`] policy, a [`Callback`] for the
+//!   piece by piece, [`Unchecked`] for one that goes without either on
+//!   purpose, an [`Allowed`] policy, a [`Callback`] for the
 //!   browser that comes back from a provider, a [`Followed`] for the
 //!   browser that followed a sign-in link, and an [`Outbox`] for what a
 //!   password's work and a link's send.
@@ -41,14 +42,11 @@
 //!   with its challenge where a bearer token was asked for, and a line in
 //!   the log. Each refusal of the engine converts into one, so a handler
 //!   hands it on by `?`.
-//! - [`AccessRefused`], why an access token does not let a request past,
+//! - [`AccessError`], why an access token does not let a request past,
 //!   answered with the challenge that names the scopes the route needs and
 //!   where the API says who issues its tokens.
-//! - With the `testing` feature, which is off by default, `TestSession`: a
-//!   session begun for a test in the store the application admits sessions
-//!   from, and the actor a request of the core's `TestHost` is made as, so
-//!   that a test acts as whoever is signed in through the application's own
-//!   admission and guards.
+//! - A session begun for a test, through the application's own admission
+//!   and guards, is `lunarlight-moth-testkit`'s `TestSession`.
 //!
 //! Each argument stands for the engine's type of its name, and is read and
 //! handed to the engine as that is: a trait of the core's is written for a
@@ -68,6 +66,11 @@
 //! policy among them, and that admits none does not start: its start names the
 //! route and which call of [`AppAuth`] it lacks. Nor does one of whose routes
 //! needs a scope that no challenge can name.
+//!
+//! Nor does one with a route whose method changes something, a `POST` or a
+//! `DELETE`, that takes a [`Session`] or a [`MaybeSession`] and none of
+//! [`SameOrigin`], [`SameOriginHeader`] and [`Unchecked`]: a browser sends the
+//! session's cookie with a request another site's page makes.
 //!
 //! A connection a host holds past the router reads them from its request's
 //! extensions by [`Bearer::admitted`] and [`Session::admitted`].
@@ -103,7 +106,6 @@ mod bearer;
 mod csrf;
 mod magic;
 // Written by the generator, and laid out as it lays a file out.
-#[cfg(feature = "oauth")]
 #[rustfmt::skip]
 mod messages;
 mod outbox;
@@ -116,18 +118,16 @@ mod refused;
 #[cfg(any(feature = "access-key", feature = "oauth"))]
 mod scopes;
 mod session;
-#[cfg(any(test, feature = "testing"))]
-mod test_session;
 
 #[cfg(feature = "oauth")]
-pub use access::{AccessRefused, AccessToken, ApiAccess};
+pub use access::{AccessError, AccessToken, ApiAccess};
 #[cfg(feature = "access-key")]
 pub use access_key::AccessKey;
-pub use app::AppAuth;
 #[cfg(feature = "schedule")]
 pub use app::SWEEP_JOB;
+pub use app::{AdmitError, AppAuth};
 pub use bearer::Bearer;
-pub use csrf::{SameOrigin, SameOriginHeader};
+pub use csrf::{SameOrigin, SameOriginHeader, Unchecked};
 pub use magic::Followed;
 pub use outbox::Outbox;
 pub use policy::{Allowed, Asker};
@@ -137,12 +137,11 @@ pub use refused::AuthRefusal;
 #[cfg(any(feature = "access-key", feature = "oauth"))]
 pub use scopes::Scopes;
 pub use session::{MaybeSession, Session};
-#[cfg(feature = "testing")]
-pub use test_session::TestSession;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
-/// a refused access token into its reader's language.
+/// a refused access token into its reader's language, and why it does not
+/// admit a credential in a second way.
 pub const MESSAGES: [(&str, &str); 3] = [
     ("catalog.toml", include_str!("../messages/catalog.toml")),
     ("en.toml", include_str!("../messages/en.toml")),
@@ -150,14 +149,21 @@ pub const MESSAGES: [(&str, &str); 3] = [
 ];
 
 /// Every catalog a refusal of a sign-in or of an access token is told by, for
-/// an application to add each of.
+/// an application to add each of: `lunarlight-said`'s holds what several
+/// crates say alike, such as a host that gave no random bytes.
 #[cfg(feature = "oauth")]
-pub const CATALOGS: [[(&str, &str); 3]; 2] = [lunarlight_signin::MESSAGES, MESSAGES];
+pub const CATALOGS: [[(&str, &str); 3]; 3] = [
+    lunarlight_said::MESSAGES,
+    lunarlight_signin::MESSAGES,
+    MESSAGES,
+];
 
 /// Every catalog a refusal of a sign-in is told by, for an application to add
-/// each of.
+/// each of: `lunarlight-said`'s holds what several crates say alike, such as
+/// a host that gave no random bytes.
 #[cfg(not(feature = "oauth"))]
-pub const CATALOGS: [[(&str, &str); 3]; 1] = [lunarlight_signin::MESSAGES];
+pub const CATALOGS: [[(&str, &str); 3]; 2] =
+    [lunarlight_said::MESSAGES, lunarlight_signin::MESSAGES];
 
 #[cfg(test)]
 mod testing;

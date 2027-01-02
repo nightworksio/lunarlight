@@ -11,10 +11,12 @@
  *
  * - {@link read} reads a playlist of either kind into a {@link Playlist}: its {@link Tag}s with
  *   their {@link Attribute}s, its {@link Address}es, each line it skipped with the {@link Skip}
- *   that says why, and its {@link Variables}.
+ *   that says why, and its {@link Variables}. A playlist no line makes one kind or the other, such
+ *   as `#EXTM3U` alone, is of kind `either`, and the caller decides.
  * - Tags are matched in the exact case RFC 8216 §4.1 gives them. A line that would be a known tag
  *   in another case is a comment, and is skipped as `tag_case`, so a caller can refuse a playlist a
- *   lenient player might read otherwise.
+ *   lenient player might read otherwise. A line with spaces before its `#` is neither a tag nor an
+ *   address, and is skipped as `indented`, since a player that trims its lines reads a tag there.
  * - An attribute list is split at the commas outside its quoted strings and held to the grammar of
  *   §4.2. A {@link Value} is kept as written and read as the type the caller asks for.
  * - An address is a line, or an attribute that its tag's section makes one, and nothing else. It is
@@ -26,14 +28,18 @@
  *   quoted string or a hexadecimal sequence is replaced once.
  * - {@link Playlist.rewrite} writes the text again with the addresses a caller replaces, such as a
  *   proxy's, and every other byte as it was read.
+ * - {@link readEvery} finds every address a player might, in a text that need not be a playlist: each
+ *   line, and each `URI` of a tag, known or not, in quotes or not. {@link Every.rewrite} writes the
+ *   text again, for a proxy whose player takes what the RFC refuses.
  *
  * Every place is a range of bytes of the text's UTF-8, as in Rust, and its bytes, its lines and
  * what its variables add are bounded by {@link Limits}. A {@link PlaylistError} names its kind and
  * its line, and quotes nothing.
  */
 
-export { KINDS, type Kind, PlaylistError } from './error.ts';
-export { Limits, MOST_BYTES, MOST_EXPANDED, MOST_LINES } from './limits.ts';
+export { KINDS, type Kind, PlaylistError, says } from './error.ts';
+export { Every, readEvery } from './every.ts';
+export { BYTES, EXPANDED, Limits, LINES } from './limits.ts';
 export { Options } from './options.ts';
 export {
     Address,

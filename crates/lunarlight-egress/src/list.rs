@@ -29,7 +29,7 @@
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv6Addr};
 
-use lunarlight_http::host::Fault;
+use lunarlight_idna::host::Fault;
 use lunarlight_said::Message;
 use lunarlight_secret::{Host as Listed, HostFault};
 use lunarlight_url::Host;
@@ -101,7 +101,7 @@ lunarlight_said::says!(EntryFault);
 /// than the error's own sentence: an entry that is no origin on its own is
 /// all an error about an origin already says.
 pub(crate) fn detail(fault: EntryFault, at: usize) -> Option<Message<'static>> {
-    (fault != EntryFault::Origin).then(|| messages::entry_at_byte(&fault, at).into_owned())
+    (fault != EntryFault::Origin).then(|| lunarlight_said::joined::at_byte(&fault, at).into_owned())
 }
 
 /// An entry of a list that is refused: where it stands, what is wrong with
@@ -349,7 +349,7 @@ mod tests {
             assert_eq!(
                 lunarlight_said::Says::said(&detail).json(),
                 format!(
-                    r#"{{"id":"egress.entry.at_byte","arguments":{{"fault":{{"id":"{id}","arguments":{{}}}},"at":4}}}}"#
+                    r#"{{"id":"said.joined.at_byte","arguments":{{"what":{{"id":"{id}","arguments":{{}}}},"at":4}}}}"#
                 )
             );
         }

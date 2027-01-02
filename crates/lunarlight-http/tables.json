@@ -158,9 +158,36 @@
     "empty",
     "character"
   ],
+  "DATE": {
+    "MONTHS": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "WEEKDAYS": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ]
+  },
   "FORM": {
-    "MOST_BYTES": 1048576,
-    "MOST_FIELDS": 1000
+    "LIMITS": {
+      "bytes": 1048576,
+      "fields": 1000
+    }
   },
   "FORM_KINDS": [
     "too_long",
@@ -261,13 +288,15 @@
       "unclosed",
       "repeated"
     ],
+    "LIMITS": {
+      "bytes": 33554432,
+      "header_bytes": 8192,
+      "name_bytes": 256,
+      "part_bytes": 33554432,
+      "parts": 1000
+    },
     "MEDIA": "multipart/form-data",
-    "MOST_BOUNDARY_BYTES": 70,
-    "MOST_BYTES": 33554432,
-    "MOST_HEADER_BYTES": 8192,
-    "MOST_NAME_BYTES": 256,
-    "MOST_PARTS": 1000,
-    "MOST_PART_BYTES": 33554432
+    "MOST_BOUNDARY_BYTES": 70
   },
   "NEXT_PAGE": {
     "KINDS": [
@@ -289,6 +318,32 @@
     "escape",
     "text"
   ],
+  "PROXY": {
+    "END_TO_END": [
+      "authorization",
+      "content-encoding",
+      "content-length",
+      "content-type",
+      "cookie",
+      "forwarded",
+      "host",
+      "x-forwarded-for",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "x-real-ip"
+    ],
+    "HOP_BY_HOP": [
+      "connection",
+      "keep-alive",
+      "proxy-authenticate",
+      "proxy-authorization",
+      "proxy-connection",
+      "te",
+      "trailer",
+      "transfer-encoding",
+      "upgrade"
+    ]
+  },
   "QUOTA": {
     "DRAFT": "draft-ietf-httpapi-ratelimit-headers-12",
     "LIMIT": "ratelimit",
@@ -345,21 +400,37 @@
       "worker-src",
       "manifest-src",
       "base-uri",
-      "form-action"
+      "form-action",
+      "frame-ancestors"
     ],
     "HSTS_SECONDS": 31536000,
+    "OPENERS": [
+      "same-origin",
+      "same-origin-allow-popups",
+      "noopener-allow-popups",
+      "unsafe-none"
+    ],
     "PARTS": [
       "csp",
       "hsts",
       "nosniff",
       "referrer",
-      "framing"
+      "framing",
+      "opener",
+      "resource",
+      "permissions",
+      "reporting"
     ],
     "REFERRERS": [
       "no-referrer",
       "same-origin",
       "strict-origin",
       "strict-origin-when-cross-origin"
+    ],
+    "RESOURCES": [
+      "same-origin",
+      "same-site",
+      "cross-origin"
     ]
   },
   "SESSION": {
@@ -369,6 +440,26 @@
       "unopened"
     ],
     "SIGNED_OUT": 401
+  },
+  "SHOWN": {
+    "KINDS": [
+      "name",
+      "credential"
+    ],
+    "STANDARD": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "allow",
+      "content-encoding",
+      "content-length",
+      "content-type",
+      "date",
+      "deprecation",
+      "last-modified",
+      "retry-after",
+      "sunset"
+    ]
   },
   "STRUCTURED": {
     "KINDS": [
@@ -390,7 +481,11 @@
       "trimmed",
       "encoded_name"
     ],
-    "MOST_BYTES": 8000
+    "MOST_BYTES": 8000,
+    "QUERY_READINGS": [
+      "strict",
+      "as_written"
+    ]
   },
   "TEMPLATE": {
     "FILL_KINDS": [
@@ -412,7 +507,8 @@
       "nested",
       "name",
       "repeated",
-      "adjacent"
+      "adjacent",
+      "rest"
     ],
     "MOST_BYTES": 2048
   },
@@ -422,6 +518,11 @@
     "unconnected",
     "broken",
     "timed_out"
+  ],
+  "UNCONNECTED_KINDS": [
+    "timed_out",
+    "untrusted",
+    "other"
   ],
   "WITHHELD": {
     "ADDRESSES": [

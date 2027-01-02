@@ -1,11 +1,10 @@
 //! What a problem says, in no language.
 
 use lunarlight_said::{Said, Sentence};
+use lunarlight_withheld::QuotedSaid;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
-
-use crate::withheld::QuotedSaid;
 
 /// What a [`Problem`](crate::Problem)'s three sentences say, each the id of
 /// a message with its arguments.

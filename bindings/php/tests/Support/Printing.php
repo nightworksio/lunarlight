@@ -9,6 +9,7 @@ use Exception;
 use PHPUnit\Framework\Assert;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionNamedType;
 use RuntimeException;
 use Throwable;
 
@@ -19,13 +20,15 @@ use Throwable;
 final class Printing
 {
     /**
-     * That no printing shows any of `held` of what `made` makes, which is of `class`, and that a
-     * dump the class writes itself says something of it; or, where `made` is null, that every
-     * public method of `class` is static, so that no object of it is made.
+     * That no printing shows any of `held` of what `made` makes, which is of `class`, but what is
+     * `Shown`, which each printer of its properties does show, and that a dump the class writes
+     * itself says something of it. Where nothing is held, that no method of `class` takes a text,
+     * so that there is none to show; and where `made` is null, that every public method of `class`
+     * is static, so that no object of it is made.
      *
      * @param (Closure(): object)|null $made
      */
-    public static function showsNothing(string $class, ?Closure $made, string ...$held): void
+    public static function showsNothing(string $class, ?Closure $made, Shown|string ...$held): void
     {
         if ($made === null) {
             Assert::assertTrue(class_exists($class), $class);
@@ -49,11 +52,51 @@ final class Printing
         if (method_exists($holder, '__debugInfo')) {
             Assert::assertNotSame([], $holder->__debugInfo(), $class);
         }
+        if ($held === []) {
+            Assert::assertTrue(self::takesNoText($holder::class), "{$class} takes a text: hand it a credential");
+        }
         foreach (self::printed($holder) as $printer => $printed) {
             foreach ($held as $each) {
-                Assert::assertStringNotContainsString($each, $printed, $printer);
+                if (!$each instanceof Shown) {
+                    Assert::assertStringNotContainsString($each, $printed, $printer);
+                } elseif ($printer === 'print_r') {
+                    Assert::assertStringContainsString($each->text, $printed, $printer);
+                }
             }
         }
+    }
+
+    /**
+     * Whether a public method of `class` takes something, and none of them a text: each parameter
+     * is a number, a yes or no, an enum, or an object of a class that takes no text either. A class
+     * being `asked` takes its own kind, by itself or through another, and is answered as it is asked.
+     *
+     * @param class-string $class
+     * @param list<class-string> $asked
+     */
+    private static function takesNoText(string $class, array $asked = []): bool
+    {
+        if (\in_array($class, $asked, true)) {
+            return true;
+        }
+        $asked[] = $class;
+        $takes = false;
+        foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            foreach ($method->getParameters() as $parameter) {
+                $type = $parameter->getType();
+                if (!$type instanceof ReflectionNamedType) {
+                    return false;
+                }
+                $name = $type->getName();
+                $plain = \in_array($name, ['int', 'float', 'bool'], true) || enum_exists($name);
+                if (!$plain && !(class_exists($name) && self::takesNoText($name, $asked))) {
+                    return false;
+                }
+                $takes = true;
+            }
+        }
+
+        return $takes;
     }
 
     /**

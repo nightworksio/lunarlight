@@ -60,10 +60,16 @@ fn a_challenge_reads_back_as_it_was_written() {
 
 #[test]
 fn a_refused_token_is_challenged_with_its_fault() {
-    let of = |refused: &Refused| BearerChallenge::new().refused(refused).header().unwrap();
-    assert_eq!(of(&Refused::Expired), r#"Bearer error="invalid_token""#);
-    assert_eq!(of(&Refused::Scope), r#"Bearer error="insufficient_scope""#);
-    let unchecked = Refused::from(Error::from(Reason::Unanswered));
+    let of = |refused: &AccessTokenError| BearerChallenge::new().refused(refused).header().unwrap();
+    assert_eq!(
+        of(&AccessTokenError::Expired),
+        r#"Bearer error="invalid_token""#
+    );
+    assert_eq!(
+        of(&AccessTokenError::Scope),
+        r#"Bearer error="insufficient_scope""#
+    );
+    let unchecked = AccessTokenError::from(Error::from(Reason::Unanswered));
     assert_eq!(of(&unchecked), "Bearer");
 }
 

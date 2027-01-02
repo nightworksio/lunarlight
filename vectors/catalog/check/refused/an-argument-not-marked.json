@@ -10,6 +10,7 @@
   "expect": {
     "error": "missing_key",
     "file": "en.toml",
-    "line": 4
+    "line": 4,
+    "path": "a.arguments.n.shown"
   }
 }

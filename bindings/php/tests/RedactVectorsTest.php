@@ -28,6 +28,8 @@ use Lunarlight\Tests\Support\VectorsTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use stdClass;
+use TypeError;
+use ValueError;
 
 /**
  * Every vector under `vectors/redact/`, answered by the extension's classes as the crate's own
@@ -83,11 +85,11 @@ final class RedactVectorsTest extends VectorsTestCase
                 ]],
                 $input->has('gate') => self::gated($input),
                 $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
-                $input->has('learned') => ['ok' => self::learning($input)],
+                $input->has('learned') => self::learning($input),
                 default => self::redacted($input),
             };
         } catch (InvalidRule $refused) {
-            return ['error' => $refused->kind];
+            return ['error' => $refused->reason];
         }
     }
 
@@ -161,6 +163,7 @@ final class RedactVectorsTest extends VectorsTestCase
         $redactor = self::redactor($input->object('rules'));
         try {
             return ['ok' => match (true) {
+                $input->any('left_out') === true => $redactor->leftOut(),
                 $text !== null => self::text($redactor, $text),
                 $taken !== null => [
                     'text' => $redactor->text($taken),
@@ -216,8 +219,15 @@ final class RedactVectorsTest extends VectorsTestCase
         self::assertCount(0, $again);
 
         $answer = ['text' => $once, 'report' => $report];
-        for ($at = 0; $at <= \strlen($text); ++$at) {
-            $streamed = self::streamed($redactor->stream(), [substr($text, 0, $at), substr($text, $at)]);
+        // A stream removes a line past its bound, and a text has none. So one that is longer is read
+        // by a stream that holds all of it, cut at a few places.
+        $length = \strlen($text);
+        $isLong = $length > Redactor::LONGEST_LINE;
+        for ($at = 0; $at <= $length; $at += $isLong ? intdiv($length, 16) + 1 : 1) {
+            $streamed = self::streamed(
+                $redactor->stream(max($length, Redactor::LONGEST_LINE)),
+                [substr($text, 0, $at), substr($text, $at)],
+            );
             // A report shows what it counted as JSON alone.
             self::assertSame(Vector::json($answer), Vector::json($streamed), "cut at {$at}");
         }
@@ -359,8 +369,15 @@ final class RedactVectorsTest extends VectorsTestCase
         // rules give them: a name keeps the place of its first value, which its list fills.
         $known = [];
         $named = [];
+        $replaced = [];
         foreach ($rules->objects('known') as $each) {
             $name = $each->maybe('name');
+            $replacement = $each->maybe('replacement');
+            if ($replacement !== null) {
+                $value = $each->text('value');
+                $replaced[] = [$replacement, $name === null ? [$value] : [$name => $value]];
+                continue;
+            }
             if ($name === null) {
                 $known[] = $each->text('value');
             } else {
@@ -377,7 +394,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 : new Shape(
                     $shape->text('name'),
                     $shape->text('pattern'),
-                    $shape->maybe('proof'),
+                    self::proof($shape),
                     $shape->maybe('checksum'),
                 ),
             $rules->objects('shapes'),
@@ -388,20 +405,36 @@ final class RedactVectorsTest extends VectorsTestCase
             keys: $keys,
             shapes: $rules->has('shapes') ? $shapes : null,
             known: $known,
-            named_known: $rules->any('named_known') === true,
+            namedKnown: $rules->any('named_known') === true,
             references: $rules->has('references') ? self::keys($rules->object('references')) : null,
             handed: $rules->texts('handed'),
         );
+        foreach ($replaced as [$replacement, $values]) {
+            $made = $made->withKnownAs($replacement, $values);
+        }
+        if ($rules->has('shortest_known')) {
+            $made = $made->withShortestKnown($rules->number('shortest_known'));
+        }
         $key = $rules->maybe('marker_key');
 
         return $key === null ? $made : $made->withMarkerKey($key);
     }
 
     /**
-     * The answer of each step to values learned as `input` says, by a clock that each `at` step
-     * sets.
+     * What proves a shape: a pattern, several, or none.
      *
-     * @return list<mixed>
+     * @return string|list<string>|null
+     */
+    private static function proof(Input $shape): string|array|null
+    {
+        return \is_array($shape->any('proof')) ? $shape->texts('proof') : $shape->maybe('proof');
+    }
+
+    /**
+     * The answer of each step to values learned as `input` says, by a clock that each `at` step
+     * sets, or the refusal of how they are to be held.
+     *
+     * @return array<string, mixed>
      *
      * @throws InvalidRule
      */
@@ -410,27 +443,37 @@ final class RedactVectorsTest extends VectorsTestCase
         $given = $input->object('learned');
         $learned = new Learned($given->number('shortest'), self::rules($input->object('rules')));
         $clock = null;
-        if ($given->has('timed')) {
+        if (!$given->has('timed')) {
+            self::assertSame($learned, $learned->forGood());
+        } elseif ($given->text('timed') !== 'system') {
+            // A timed of system leaves the clock the values are made with.
             $clock = Moving::at($given->text('timed'));
             self::assertSame($learned, $learned->timed($clock));
         }
         if ($given->has('many')) {
             $learned->crowdedPast($given->number('many'));
         }
-        if ($given->has('margin')) {
-            $learned->margin($given->real('margin'));
-        }
-        if ($given->has('retained')) {
-            $learned->retained($given->real('retained'));
+        try {
+            if ($given->has('margin')) {
+                $learned->margin($given->real('margin'));
+            }
+            if ($given->has('retained')) {
+                $learned->retained($given->real('retained'));
+            }
+        } catch (ValueError) {
+            // A length of time the values cannot be held for, before any step is taken.
+            self::assertSame([], $input->any('steps'));
+
+            return ['error' => 'request'];
         }
         if ($given->any('spelled') === true) {
             $learned->spelled();
         }
 
-        return array_map(
+        return ['ok' => array_map(
             static fn(Input $step): mixed => self::step($learned, $clock, $step),
             $input->objects('steps'),
-        );
+        )];
     }
 
     /**
@@ -459,7 +502,7 @@ final class RedactVectorsTest extends VectorsTestCase
                 SecretText::empty(),
             ));
         } elseif ($step->has('at')) {
-            ($clock ?? self::fail('a clock is set where there is none'))->move($step->text('at'));
+            self::moved($learned, $clock ?? self::fail('a clock is set where there is none'), $step->maybe('at'));
         } else {
             return match (true) {
                 $asked['crowded'] => $learned->crowded(),
@@ -471,6 +514,26 @@ final class RedactVectorsTest extends VectorsTestCase
         }
 
         return null;
+    }
+
+    /**
+     * Sets `clock` to `at`, or past the last instant the engine reads where it is null: what reads
+     * that is refused, and lets no value go.
+     */
+    private static function moved(Learned $learned, Moving $clock, ?string $at): void
+    {
+        if ($at !== null) {
+            $clock->move($at);
+
+            return;
+        }
+        $clock->movePast();
+        try {
+            $learned->crowded();
+        } catch (TypeError) {
+            return;
+        }
+        self::fail('a time past the last there is was told');
     }
 
     /**

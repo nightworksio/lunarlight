@@ -2,7 +2,7 @@ use lunarlight_crypto::Jwk;
 use lunarlight_crypto::jws::{sign, signing_input};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
-use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered, sendable};
+use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, answered, sendable};
 
 use super::*;
 use crate::discovery::Metadata;
@@ -62,14 +62,14 @@ fn check(
     http: &ScriptedHttp,
     second: i64,
     token: &str,
-) -> Result<AccessToken, Refused> {
-    let clock = FakeClock::at(Timestamp::from_second(second).unwrap());
+) -> Result<AccessToken, AccessTokenError> {
+    let clock = StoppedClock::at(Timestamp::from_second(second).unwrap());
     let verifier = RustCrypto::verifying();
     answered(sendable(api.check(http, &clock, &verifier, token))).unwrap()
 }
 
 /// Why `api` refuses `token`, with its issuer asked for nothing.
-fn unasked(api: &AccessTokens, token: &str) -> Refused {
+fn unasked(api: &AccessTokens, token: &str) -> AccessTokenError {
     let http = ScriptedHttp::default();
     let refused = check(api, &http, 1_500, token).unwrap_err();
     http.finish().unwrap();
@@ -97,24 +97,30 @@ fn an_id_token_never_passes_for_an_access_token() {
         r#"{"alg":"EdDSA","kid":"one"}"#,
         r#"{"typ":1,"alg":"EdDSA","kid":"one"}"#,
     ] {
-        assert_eq!(unasked(&api, &token(header, CLAIMS)), Refused::Type);
+        assert_eq!(
+            unasked(&api, &token(header, CLAIMS)),
+            AccessTokenError::Type
+        );
     }
 }
 
 #[test]
 fn an_algorithm_is_the_apis_to_choose_and_never_a_shared_secrets() {
     let signed_by_another = token(r#"{"typ":"at+jwt","alg":"ES256","kid":"one"}"#, CLAIMS);
-    assert_eq!(unasked(&api(), &signed_by_another), Refused::Algorithm);
+    assert_eq!(
+        unasked(&api(), &signed_by_another),
+        AccessTokenError::Algorithm
+    );
     let none = token(r#"{"typ":"at+jwt","alg":"none"}"#, CLAIMS);
-    assert_eq!(unasked(&api(), &none), Refused::Algorithm);
+    assert_eq!(unasked(&api(), &none), AccessTokenError::Algorithm);
     let shared = AccessTokens::new(keys(ISSUER), API, &[Algorithm::HmacSha256]);
     let header = r#"{"typ":"at+jwt","alg":"HS256","kid":"one"}"#;
     let made = signed(SHARED, Algorithm::HmacSha256, header, CLAIMS);
-    assert_eq!(unasked(&shared, &made), Refused::Algorithm);
+    assert_eq!(unasked(&shared, &made), AccessTokenError::Algorithm);
     let no_algorithm = AccessTokens::new(keys(ISSUER), API, &[]);
     assert_eq!(
         unasked(&no_algorithm, &token(HEADER, CLAIMS)),
-        Refused::Algorithm
+        AccessTokenError::Algorithm
     );
 }
 
@@ -126,26 +132,35 @@ fn a_token_that_cannot_pass_has_no_key_asked_for() {
         token(HEADER, &CLAIMS.replace(was, is))
     };
     for (made, refused) in [
-        (claimed("id.example", "evil.example"), Refused::Issuer),
-        (claimed("api.example", "id.example"), Refused::Audience),
-        (claimed("2000", "1440"), Refused::Expired),
-        (claimed("1000", "1561"), Refused::NotYet),
+        (
+            claimed("id.example", "evil.example"),
+            AccessTokenError::Issuer,
+        ),
+        (
+            claimed("api.example", "id.example"),
+            AccessTokenError::Audience,
+        ),
+        (claimed("2000", "1440"), AccessTokenError::Expired),
+        (claimed("1000", "1561"), AccessTokenError::NotYet),
         (
             claimed(r#""scope":"read""#, r#""cnf":{"jkt":"a"}"#),
-            Refused::Bound,
+            AccessTokenError::Bound,
         ),
-        (claimed(r#""jti":"id-1","#, ""), Refused::Malformed),
-        (claimed(r#""sub":"u1""#, r#""sub":1"#), Refused::Malformed),
-        (claimed(r#""jti""#, r#""sub""#), Refused::Malformed),
-        (token(HEADER, "[]"), Refused::Malformed),
+        (claimed(r#""jti":"id-1","#, ""), AccessTokenError::Malformed),
+        (
+            claimed(r#""sub":"u1""#, r#""sub":1"#),
+            AccessTokenError::Malformed,
+        ),
+        (claimed(r#""jti""#, r#""sub""#), AccessTokenError::Malformed),
+        (token(HEADER, "[]"), AccessTokenError::Malformed),
         (
             token(r#"{"typ":"at+jwt","alg":"EdDSA","crit":["b64"]}"#, CLAIMS),
-            Refused::Malformed,
+            AccessTokenError::Malformed,
         ),
-        ("a.b".to_owned(), Refused::Malformed),
+        ("a.b".to_owned(), AccessTokenError::Malformed),
         (
             format!("{}.", signing_input(HEADER.as_bytes(), CLAIMS.as_bytes())),
-            Refused::Malformed,
+            AccessTokenError::Malformed,
         ),
     ] {
         assert_eq!(unasked(&api, &made), refused, "{refused:?}");
@@ -162,13 +177,13 @@ fn the_leeway_is_a_minute_unless_it_is_set() {
     http.finish().unwrap();
     assert_eq!(
         unasked(&api().leeway(Duration::from_secs(59)), &late),
-        Refused::Expired
+        AccessTokenError::Expired
     );
 }
 
 #[test]
 fn what_a_token_says_of_its_issuer_only_picks_among_those_named() {
-    let both = api().with_issuer(keys(OTHER)).with_audience("notes");
+    let both = api().issuer(keys(OTHER)).audience("notes");
     assert_eq!(both.issuers().collect::<Vec<_>>(), [ISSUER, OTHER]);
     // The keys are asked for at the issuer it names, and nowhere else.
     let http =
@@ -187,7 +202,7 @@ fn a_form_is_of_the_issuer_it_was_named_for_and_of_no_other() {
     let header = r#"{"typ":"JWT","alg":"EdDSA","kid":"one"}"#;
     let claims = CLAIMS.replace("client_id", "azp");
     let foreign = claims.replace("id.example", "other.example");
-    let api = api().with_form(keys(OTHER), form()).unwrap();
+    let api = api().form(keys(OTHER), form()).unwrap();
     assert_eq!(api.issuers().collect::<Vec<_>>(), [ISSUER, OTHER]);
     let http =
         ScriptedHttp::default().answering(Method::Get, "https://other.example/keys", published());
@@ -195,8 +210,14 @@ fn a_form_is_of_the_issuer_it_was_named_for_and_of_no_other() {
     assert_eq!(says.client_id(), Some("app"));
     http.finish().unwrap();
     // The first issuer writes as RFC 9068 has it, whatever the other does.
-    assert_eq!(unasked(&api, &token(header, &claims)), Refused::Type);
-    assert_eq!(unasked(&api, &token(HEADER, &claims)), Refused::Malformed);
+    assert_eq!(
+        unasked(&api, &token(header, &claims)),
+        AccessTokenError::Type
+    );
+    assert_eq!(
+        unasked(&api, &token(HEADER, &claims)),
+        AccessTokenError::Malformed
+    );
 
     let first = AccessTokens::of_form(keys(ISSUER), form(), API, &[Algorithm::Ed25519]).unwrap();
     let http =
@@ -211,19 +232,23 @@ fn a_form_is_of_the_issuer_it_was_named_for_and_of_no_other() {
         &[Algorithm::Ed25519],
     );
     let good = token(header, &claims);
-    assert_eq!(unasked(&apart.unwrap(), &good), Refused::Audience);
+    assert_eq!(unasked(&apart.unwrap(), &good), AccessTokenError::Audience);
     for (was, is, refused) in [
-        ("api.example", "x.example", Refused::Audience),
-        ("2000", "1440", Refused::Expired),
+        ("api.example", "x.example", AccessTokenError::Audience),
+        ("2000", "1440", AccessTokenError::Expired),
         (
             r#""aud":"https://api.example""#,
             r#""aud":["app","https://api.example"]"#,
-            Refused::Type,
+            AccessTokenError::Type,
         ),
-        (r#""azp":"app","#, "", Refused::Type),
-        (r#""sub":"u1","#, "", Refused::Malformed),
-        (r#""scope":"read""#, r#""cnf":{}"#, Refused::Bound),
-        (r#""scope":"read""#, r#""nonce":"n""#, Refused::Type),
+        (r#""azp":"app","#, "", AccessTokenError::Type),
+        (r#""sub":"u1","#, "", AccessTokenError::Malformed),
+        (r#""scope":"read""#, r#""cnf":{}"#, AccessTokenError::Bound),
+        (
+            r#""scope":"read""#,
+            r#""nonce":"n""#,
+            AccessTokenError::Type,
+        ),
     ] {
         assert!(claims.contains(was), "{was}");
         let made = token(header, &claims.replace(was, is));
@@ -236,7 +261,7 @@ fn a_form_that_cannot_tell_an_id_token_apart_is_refused_with_its_issuer() {
     let plain = || TokenForm::plain("azp");
     let made = AccessTokens::of_form(keys(ISSUER), plain(), API, &[Algorithm::Ed25519]);
     assert_eq!(made.unwrap_err().reason(), Reason::Setting);
-    let added = api().with_form(keys(OTHER), plain());
+    let added = api().form(keys(OTHER), plain());
     assert_eq!(added.unwrap_err().reason(), Reason::Setting);
 }
 
@@ -250,7 +275,10 @@ fn a_signature_is_checked_by_the_key_the_issuer_publishes() {
         signing_input(HEADER.as_bytes(), raised.as_bytes())
     );
     let unknown = token(r#"{"typ":"at+jwt","alg":"EdDSA","kid":"two"}"#, CLAIMS);
-    for (made, refused) in [(forged, Refused::Signature), (unknown, Refused::UnknownKey)] {
+    for (made, refused) in [
+        (forged, AccessTokenError::Signature),
+        (unknown, AccessTokenError::UnknownKey),
+    ] {
         let http =
             ScriptedHttp::default().answering(Method::Get, "https://id.example/keys", published());
         assert_eq!(check(&api(), &http, 1_500, &made), Err(refused));

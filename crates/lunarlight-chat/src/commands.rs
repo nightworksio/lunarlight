@@ -9,13 +9,14 @@
 
 use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Limits, New, Node, Options, parse_unique};
+use lunarlight_secret::SecretText;
 
-use crate::act::{segment, under};
+use crate::act::{escaped, segment, under};
 use crate::answer::{MOST_ANSWER_BYTES, object, signed};
 use crate::conversation::{Permissions, bits};
 use crate::error::{Error, Kind};
 use crate::history::{flag, items, text_at};
-use crate::target::{Target, Way, snowflake};
+use crate::target::{Target, snowflake};
 use crate::vendor::Vendor;
 
 /// The most characters of a command's or an option's name
@@ -30,6 +31,20 @@ pub const MOST_OPTIONS: usize = 25;
 /// as text, in every server or in one
 /// (<https://discord.com/developers/docs/interactions/application-commands#registering-a-command>).
 pub const MOST_COMMANDS: usize = 100;
+/// The most characters of the reason a server's audit log keeps for what a
+/// bot did, counted as the reason is written and not as it is encoded.
+///
+/// Discord gives the entry's `reason` 1 to 512 characters, and the header it
+/// is read from "1-512 URL-encoded UTF-8 characters"
+/// (<https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object>).
+/// It does not say outright whether the header is counted before its encoding
+/// or after. This is the first, which is the entry's own bound. A reason
+/// whose encoding is longer, as one in another script soon is, may therefore
+/// be refused by Discord, as [`Kind::Refused`], and the act with it: a caller
+/// that cannot have that keeps its reason short.
+pub const MOST_REASON_CHARS: usize = 512;
+/// The header Discord reads that reason from (same page).
+const AUDIT_REASON: &str = "X-Audit-Log-Reason";
 /// The most characters of a role's name
 /// (<https://discord.com/developers/docs/topics/permissions#role-object>).
 pub const MOST_ROLE_NAME_CHARS: usize = 100;
@@ -40,7 +55,7 @@ pub const MOST_ROLES_BYTES: usize = 512 * 1024;
 /// A command typed as text, `CHAT_INPUT`, and a subcommand: the types of a
 /// command and of an option that holds one
 /// (<https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-type>).
-const CHAT_INPUT: &str = "1";
+const CHAT_INPUT: u8 = 1;
 /// How deep the list of a server's roles is read: each role's members are
 /// at most two objects below the list.
 const MOST_ROLES_DEPTH: usize = 8;
@@ -72,11 +87,11 @@ impl Takes {
     }
 
     /// The option's type, as Discord numbers it.
-    const fn discord(self) -> &'static str {
+    const fn discord(self) -> u8 {
         match self {
-            Self::Text => "3",
-            Self::Integer => "4",
-            Self::Boolean => "5",
+            Self::Text => 3,
+            Self::Integer => 4,
+            Self::Boolean => 5,
         }
     }
 }
@@ -196,7 +211,7 @@ impl Choice {
     /// The option as Discord registers it.
     fn written(&self) -> New<'_> {
         let mut members = vec![
-            ("type", New::Number(self.takes.discord())),
+            ("type", New::from(self.takes.discord())),
             ("name", New::String(&self.name)),
             ("description", New::String(&self.description)),
             ("required", New::Bool(self.required)),
@@ -317,7 +332,7 @@ impl Registered {
                 .collect()
         };
         New::Object(vec![
-            ("type", New::Number(if sub { "1" } else { CHAT_INPUT })),
+            ("type", New::from(if sub { 1 } else { CHAT_INPUT })),
             ("name", New::String(&self.name)),
             ("description", New::String(&self.description)),
             ("options", New::Array(options)),
@@ -468,6 +483,49 @@ impl Target {
         self.member_role(Method::Delete, guild, user, role)
     }
 
+    /// `request`, one this target wrote, naming `reason` as why it is done,
+    /// which Discord keeps in the server's audit log beside who did it and
+    /// shows whoever reads the log
+    /// (<https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object>):
+    /// a role [given](Self::give_role), [taken](Self::take_role) or
+    /// [made](Self::create_role), a message pinned or deleted, a thread
+    /// opened or changed. A request that changes nothing the log keeps
+    /// carries it for nothing.
+    ///
+    /// It is percent-encoded, as Discord asks, so a reason of any script is
+    /// kept as it is written, and takes the place of one the request named.
+    /// One whose encoding is past [`MOST_REASON_CHARS`] may be refused by
+    /// Discord, as that says, and the act is then not done.
+    ///
+    /// ```
+    /// use lunarlight_chat::Target;
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let bot = Target::discord(Secret::new("token".to_owned()), "1")?;
+    /// let request = bot.reasoned(bot.give_role("2", "3", "4")?, "Asked with /follow")?;
+    /// let named = request.headers.get("X-Audit-Log-Reason");
+    /// assert_eq!(named.map(|value| value.expose().to_string()).as_deref(), Some("Asked%20with%20%2Ffollow"));
+    /// # Ok::<(), lunarlight_chat::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] for a target that is not a Discord bot;
+    /// [`Kind::BadReason`] where `reason` is blank or holds a control
+    /// character, or, with the [`sizes`](Error::sizes), is longer than
+    /// [`MOST_REASON_CHARS`].
+    pub fn reasoned(&self, request: Request, reason: &str) -> Result<Request, Error> {
+        self.discord_api()?;
+        let count = reason.chars().count();
+        if count > MOST_REASON_CHARS {
+            return Err(Error::of(Kind::BadReason, self.vendor).sized(count, MOST_REASON_CHARS));
+        }
+        if !shown(reason, MOST_REASON_CHARS) {
+            return Err(Error::of(Kind::BadReason, self.vendor));
+        }
+        Ok(request.replacing(AUDIT_REASON, SecretText::plain(escaped(reason))))
+    }
+
     /// The request that lists the roles of the server `guild`, read by
     /// [`read_roles`](Self::read_roles), reading at most
     /// [`MOST_ROLES_BYTES`] of its answer
@@ -593,19 +651,19 @@ impl Target {
         Ok(self.sent(under(method, base, &path), None))
     }
 
-    /// The base of the API of a Discord bot.
-    fn discord_api(&self) -> Result<&str, Error> {
-        match (&self.way, self.vendor) {
-            (Way::Api { base, .. }, Vendor::Discord) => Ok(base),
-            _ => Err(Error::of(Kind::Unsupported, self.vendor)),
-        }
+    /// The base of the API of a Discord bot, in a channel or in none.
+    pub(crate) fn discord_api(&self) -> Result<&str, Error> {
+        self.tokened()?;
+        self.api_base()
+            .filter(|_| self.vendor == Vendor::Discord)
+            .ok_or_else(|| Error::of(Kind::Unsupported, self.vendor))
     }
 
     /// `id`, as one segment of a path, where it is written as Discord
     /// writes an id.
     fn discord_id(&self, id: &str) -> Result<String, Error> {
         if snowflake(id) {
-            Ok(segment(id))
+            segment(self.vendor, id)
         } else {
             Err(Error::of(Kind::BadId, self.vendor))
         }

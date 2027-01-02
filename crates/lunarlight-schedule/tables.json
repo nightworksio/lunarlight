@@ -1,6 +1,28 @@
 {
   "MOST_BYTES": 1024,
   "MOST_MINUTES": 525600,
+  "MOST_STEPS": [
+    [
+      "minute",
+      60
+    ],
+    [
+      "hour",
+      24
+    ],
+    [
+      "day",
+      31
+    ],
+    [
+      "month",
+      12
+    ],
+    [
+      "weekday",
+      7
+    ]
+  ],
   "QUIET_DAYS_AHEAD": 2,
   "SHORTCUTS": [
     [
@@ -12,12 +34,24 @@
       "0 0 * * *"
     ],
     [
+      "@midnight",
+      "0 0 * * *"
+    ],
+    [
       "@weekly",
       "0 0 * * 0"
     ],
     [
       "@monthly",
       "0 0 1 * *"
+    ],
+    [
+      "@yearly",
+      "0 0 1 1 *"
+    ],
+    [
+      "@annually",
+      "0 0 1 1 *"
     ]
   ],
   "WEEKLY_DAYS_AFTER": 14,

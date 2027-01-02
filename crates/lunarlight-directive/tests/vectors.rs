@@ -14,9 +14,14 @@
 //!   "comments": [{ "text", "first", "last", "trailing" }, …] }`, the
 //!   comments of a file in their order, and the answer is a reach for each
 //!   comment that holds a directive, `{ "comment", "form", "covers" }`.
-//!   `covers` is `{ "lines": [<first>, <last>] }`, `{ "unclosed": <first> }`,
-//!   `"file"`, `{ "ends": [<reach>, …] }` or `{ "nothing": "past-the-end" }`
-//!   or `{ "nothing": "unmatched" }`.
+//!   `covers` is `{ "lines": [<first>, <last>], "rules" }`,
+//!   `{ "unclosed": <first>, "rules" }`, `"file"`,
+//!   `{ "ends": [[<reach>, <rule>], …] }`, `{ "narrows": [<reach>, …] }`,
+//!   `{ "nothing": "past-the-end" }` or `{ "nothing": "unmatched" }`.
+//!   `rules` is `[[<rule>, <last line>], …]`, each rule whose own span is
+//!   told with its last line, `null` for one of an unclosed region that no
+//!   enable ends, and left out where none is told; `<rule>` of `ends` is
+//!   `null` for a region of every rule.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`. No case is refused: every text
 //! holds a directive or none.
@@ -62,14 +67,25 @@ mod runner {
     /// `covers`, as a vector writes it.
     fn covers(covers: &Covers) -> Json {
         match covers {
-            Covers::Lines { first, last } => json!({ "lines": [first, last] }),
-            Covers::Unclosed { first } => json!({ "unclosed": first }),
+            Covers::Lines { first, last, rules } => {
+                told(json!({ "lines": [first, last] }), &json!(rules))
+            }
+            Covers::Unclosed { first, rules } => told(json!({ "unclosed": first }), &json!(rules)),
             Covers::File => json!("file"),
-            Covers::Ends(regions) => json!({ "ends": regions }),
+            Covers::Ends(ended) => json!({ "ends": ended }),
+            Covers::Narrows(regions) => json!({ "narrows": regions }),
             Covers::Nothing(Nothing::PastTheEnd) => json!({ "nothing": "past-the-end" }),
             Covers::Nothing(Nothing::Unmatched) => json!({ "nothing": "unmatched" }),
             _ => panic!("a reach the vectors do not name"),
         }
+    }
+
+    /// `written` with the rules a span tells, where it tells any.
+    fn told(mut written: Json, rules: &Json) -> Json {
+        if rules.as_array().is_some_and(|rules| !rules.is_empty()) {
+            written["rules"] = rules.clone();
+        }
+        written
     }
 
     fn answer_case(case: &str, input: &Json) -> Json {

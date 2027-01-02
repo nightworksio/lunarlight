@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Message, Says, Whole};
+use lunarlight_said::{Message, Says};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -114,6 +114,11 @@ pub(crate) const fn kind_forged() -> Message<'static> {
     Message::plain("activitypub.kind.forged", "the delivery's signature is not the key's")
 }
 
+/// A delivery is a request that brings an activity to an inbox, signed by its sender. The key is what the sender signs with.
+pub(crate) const fn kind_keyless() -> Message<'static> {
+    Message::plain("activitypub.kind.keyless", "the delivery's signature names no key")
+}
+
 /// An activity is what an actor, somebody with an account, did. An origin is the scheme, host and port of an address.
 pub(crate) const fn kind_impersonated() -> Message<'static> {
     Message::plain("activitypub.kind.impersonated", "the activity names an actor other than the owner of the key that signed it, or has its id on another origin")
@@ -137,36 +142,6 @@ pub(crate) const fn kind_no_actor() -> Message<'static> {
 /// `NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in.
 pub(crate) const fn kind_no_schema() -> Message<'static> {
     Message::plain("activitypub.kind.no_schema", "the NodeInfo discovery lists no schema that is read")
-}
-
-/// What is one of the messages under `kind`, and says that a document is longer than is read.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.get() == 1 {
-        format!("{what}, which is 1 byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("activitypub.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
-}
-
-/// What is one of the messages under `kind`. The status is the number a server answers with.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what} ({status})");
-    Message::new("activitypub.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
-}
-
-/// What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own.
-pub(crate) fn part_signature<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("activitypub.part.signature", english)
-        .public("what", what.said())
-        .public("reason", reason.said())
 }
 
 /// The activity is what somebody on another server did, brought by a request.

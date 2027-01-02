@@ -20,6 +20,11 @@ export function reasonRefused(): said.Message {
     return new said.Message('oauth.reason.refused', 'the service refused');
 }
 
+/** A rate limit is how many requests a service takes of one program in a time. */
+export function reasonRateLimited(): said.Message {
+    return new said.Message('oauth.reason.rate_limited', "the service's rate limit was reached");
+}
+
 /** The service is the one that gives out the tokens. */
 export function reasonBusy(): said.Message {
     return new said.Message('oauth.reason.busy', 'the service asked to be asked again later');
@@ -60,11 +65,6 @@ export function reasonUnsigned(): said.Message {
     return new said.Message('oauth.reason.unsigned', 'the assertion could not be signed');
 }
 
-/** A request holds random bytes, so that nobody can guess it. */
-export function reasonUnrandom(): said.Message {
-    return new said.Message('oauth.reason.unrandom', 'no random bytes could be drawn');
-}
-
 /** The request was for the keys of a provider, or about a token. */
 export function reasonUnanswered(): said.Message {
     return new said.Message('oauth.reason.unanswered', 'nothing answered the request');
@@ -78,18 +78,6 @@ export function reasonUnknownKey(): said.Message {
 /** The provider is the service people sign in at. */
 export function reasonUnfitKey(): said.Message {
     return new said.Message('oauth.reason.unfit_key', 'the provider publishes no key that fits how the token is signed');
-}
-
-/** It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (said.one(most)) {
-        return new said.Message('oauth.part.limit', `${what.english}, which is ${most} byte`, given);
-    }
-    return new said.Message('oauth.part.limit', `${what.english}, which is ${most} bytes`, given);
 }
 
 /** It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by. */
@@ -114,14 +102,6 @@ export function partNumber(what: said.Message, number: number | bigint): said.Me
     return new said.Message('oauth.part.number', `${what.english}: ${number}`, [
         said.publicly('what', said.nested(what.said)),
         said.publicly('number', said.whole(number)),
-    ]);
-}
-
-/** It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('oauth.part.status', `${what.english}, status ${status}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
     ]);
 }
 

@@ -15,7 +15,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".github/scripts/advisories.sh"
-LOCKFILE = re.compile(r"(\.lock|-lock\.json|-lock\.yaml|\.lockb)$")
+LOCKFILE = re.compile(r"(\.lock|-lock\.json|-lock\.yaml|\.lockb|\.lockfile|(^|/)go\.mod|/gradle/verification-metadata\.xml)$")
 
 
 def listed(root: pathlib.Path) -> subprocess.CompletedProcess:
@@ -28,7 +28,40 @@ def tracked() -> list[str]:
     return files.stdout.splitlines()
 
 
+# The ecosystem Dependabot moves a lockfile of each reader's kind in.
+ECOSYSTEMS = {"cargo": "cargo", "composer": "composer", "uv": "uv", "npm": "npm", "pnpm": "npm",
+              "osv": "gomod"}
+
+
+def watched() -> set[tuple[str, str]]:
+    """Each ecosystem and directory .github/dependabot.yml proposes updates
+    for."""
+    found = set()
+    text = (ROOT / ".github/dependabot.yml").read_text()
+    for entry in re.split(r"(?m)^  - package-ecosystem: ", text)[1:]:
+        ecosystem = entry.split()[0]
+        directories = re.findall(r"(?m)^    directory: (\S+)$", entry)
+        if "    directories:" in entry:
+            directories += re.findall(r"(?m)^      - (/\S*)$", entry.split("    directories:")[1])
+        found.update((ecosystem, directory) for directory in directories)
+    return found
+
+
 class Lockfiles(unittest.TestCase):
+    def test_every_lockfile_and_the_gradle_build_is_watched_by_dependabot(self):
+        run = listed(ROOT)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        seen = watched()
+        self.assertIn(("gradle", "/packages/jvm"), seen)
+        for reader, path, _ in (line.split(" ") for line in run.stdout.splitlines()):
+            parent = str(pathlib.PurePosixPath(path).parent)
+            directory = "/" if parent == "." else "/" + parent
+            with self.subTest(lockfile=path):
+                if path.endswith("/gradle/verification-metadata.xml"):
+                    self.assertIn(("gradle", directory.removesuffix("/gradle")), seen)
+                else:
+                    self.assertIn((ECOSYSTEMS[reader], directory), seen)
+
     def test_every_lockfile_git_tracks_has_a_reader(self):
         run = listed(ROOT)
         self.assertEqual(run.returncode, 0, run.stdout)
@@ -42,7 +75,8 @@ class Lockfiles(unittest.TestCase):
                      "standalone/lunarlight-moth-fastly/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
                      "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
-                     "packages/python/uv.lock",
+                     "packages/python/uv.lock", "packages/go/go.mod",
+                     "packages/jvm/gradle/verification-metadata.xml",
                      "bindings/php/tests/composer.lock",
                      ".github/workerd/package-lock.json"]:
             self.assertIn(path, read)
@@ -51,6 +85,8 @@ class Lockfiles(unittest.TestCase):
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")
         self.assertEqual(read["packages/ts/pnpm-lock.yaml"], "pnpm")
         self.assertEqual(read["packages/python/uv.lock"], "uv")
+        self.assertEqual(read["packages/go/go.mod"], "osv")
+        self.assertEqual(read["packages/jvm/gradle/verification-metadata.xml"], "osv")
         # The projects kit.yml holds the kit to are tooling, whatever their kind.
         for path in ["examples/ci/rust/Cargo.lock", "examples/ci/ts/pnpm-lock.yaml", "examples/ci/php/composer.lock"]:
             self.assertEqual(purposes[path], "tooling")
@@ -59,7 +95,8 @@ class Lockfiles(unittest.TestCase):
             "Cargo.lock", "bindings/php/Cargo.lock", "bindings/python/Cargo.lock",
             "standalone/lunarlight-egress-fastly/Cargo.lock", "standalone/lunarlight-moth-fastly/Cargo.lock",
             "standalone/lunarlight-store-fastly-kv/Cargo.lock",
-            "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock", "packages/php/lunarlight/composer.lock"})
+            "packages/ts/pnpm-lock.yaml", "packages/python/uv.lock", "packages/php/lunarlight/composer.lock",
+            "packages/go/go.mod", "packages/jvm/gradle/verification-metadata.xml"})
         self.assertEqual(read["packages/php/lunarlight/composer.lock"], "composer")
 
     def test_a_shipped_lockfile_is_read_for_what_it_ships_and_for_its_tools_and_a_tooling_one_once(self):
@@ -100,6 +137,30 @@ class Lockfiles(unittest.TestCase):
                 "or one that is yanked"
                 for lockfile in ["package/composer.lock", "examples/ci/php/composer.lock", "web/pnpm-lock.yaml",
                                  ".github/tool/pnpm-lock.yaml"]))
+
+    def test_go_s_and_gradle_s_are_read_by_osv_scanner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / ".github/scripts").mkdir(parents=True)
+            shutil.copy(SCRIPT, root / ".github/scripts/advisories.sh")
+            locked = ["go/go.mod", "jvm/gradle/verification-metadata.xml", "other/gradle.lockfile"]
+            for path in [*locked, "notes/verification-metadata.xml", "go/go.sum"]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            (root / "bin").mkdir()
+            (root / "bin/osv-scanner").write_text(
+                '#!/bin/sh\necho "$*" >> "$(dirname "$0")/ran"\n'
+                'case "$*" in *go.mod) echo "| https://osv.dev/GO-2026-4918 |"; exit 1 ;; esac\n')
+            (root / "bin/osv-scanner").chmod(0o755)
+            run = subprocess.run([root / ".github/scripts/advisories.sh"], cwd=root, capture_output=True, text=True,
+                                 env={**os.environ, "PATH": f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertEqual(sorted((root / "bin/ran").read_text().splitlines()),
+                             [f"scan source --no-call-analysis=go --lockfile {path}" for path in locked])
+            self.assertEqual([line.split("::")[1] for line in run.stdout.splitlines() if line.startswith("::error")],
+                             ["error file=go/go.mod"])
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -266,11 +327,12 @@ class Findings(unittest.TestCase):
                 "Crate:     foo\nVersion:   1.0.0\nWarning:   yanked\n\n"
                 "Crate:     bar\nVersion:   2.0.0\nWarning:   unmaintained\nID:        RUSTSEC-2024-0003\n"
                 "| PKSA-nd2j-dhbc-377c | sibling of CVE-2026-141398 / CVE-2026-140253 |\n"
-                "https://github.com/advisories/GHSA-5cvh-686p-h46c\nPYSEC-2024-1\n")
+                "https://github.com/advisories/GHSA-5cvh-686p-h46c\nPYSEC-2024-1\n"
+                "| https://osv.dev/GO-2026-4918 | 7.5 |\n")
         run = subprocess.run(["bash", "-c", f"{body}\nfindings"], input=said, capture_output=True, text=True,
                              check=True, env={**os.environ, "LC_ALL": "C"})
         self.assertEqual(run.stdout.splitlines(), [
-            "CVE-2026-140253", "CVE-2026-141398", "GHSA-5cvh-686p-h46c", "PKSA-nd2j-dhbc-377c", "PYSEC-2024-1",
+            "CVE-2026-140253", "CVE-2026-141398", "GHSA-5cvh-686p-h46c", "GO-2026-4918", "PKSA-nd2j-dhbc-377c", "PYSEC-2024-1",
             "RUSTSEC-2024-0002", "RUSTSEC-2024-0003", "yanked foo@1.0.0"])
 
 
@@ -288,6 +350,7 @@ class Workflows(unittest.TestCase):
                 self.assertIn("          ADVISORIES_TRIES: 3\n", job)
         gate = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn('        .github/scripts/advisories.sh --since "$BASE"\n', gate)
+        self.assertIn("      supply-chain-tools: cargo-deny cargo-audit uv osv-scanner\n", gate)
         self.assertRegex(gate, r"(?m)^  schedule:$")
         # The train takes no commit the nightly gate did not pass on.
         self.assertRegex((ROOT / ".github/workflows/train.yml").read_text(), r"(?m)^      sweeps: ci\.yml ")
@@ -301,7 +364,7 @@ class OnlyHere(unittest.TestCase):
                  *sorted((ROOT / ".github/scripts").glob("*.sh")), ROOT / "justfile"]
         return [(path.name, line.strip()) for path in files
                 for line in path.read_text().splitlines()
-                if re.search(r"\bcargo (deny|audit)\b|\b(pnpm|npm|composer)\b.* audit\b", line)
+                if re.search(r"\bcargo (deny|audit)\b|\bosv-scanner scan\b|\b(pnpm|npm|composer)\b.* audit\b", line)
                 and not line.strip().startswith("#")]
 
     def test_cargo_deny_elsewhere_checks_bans_licences_and_sources_only(self):

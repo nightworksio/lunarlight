@@ -14,7 +14,9 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from functools import wraps
+from types import TracebackType
 from typing import Any, Final, NamedTuple, TypeVar
 
 from lunarlight_native import _native
@@ -26,10 +28,17 @@ __all__ = [
     "Failure",
     "Fault",
     "Refusal",
+    "Refusing",
     "asked",
+    "asked_at",
     "carried",
     "error",
     "failed",
+    "instant",
+    "instant_read",
+    "instant_written",
+    "kept_until",
+    "moment_of",
     "require",
     "shown",
     "whole",
@@ -60,19 +69,33 @@ def failed(failure: Failure) -> Failed:
 
 
 class Refusal(Exception):
-    """What every exception a package raises for its engine's failure is:
-    it keeps what the engine's error said in no language, for a caller that
-    says it in a language of its own, as :attr:`Failure.said` has it. It is
+    """What every refusal of Lunarlight's packages is, whichever component
+    raised it: its ``kind`` is the name of what is wrong, the one
+    ``snake_case`` name every language shares, so that one handler catches
+    any of them and matches on it. One of the engine's failure keeps what
+    the engine's error said in no language too, for a caller that says it in
+    a language of its own."""
+
+    kind: str
+    """The name of what is wrong, the same in every language."""
+
+    said: dict[str, Any] | None = None
+    """What the engine's error said, as :attr:`Failure.said` has it, or
     ``None`` where the error is said in words alone, or the exception was
     raised by the caller's own code."""
 
-    said: dict[str, Any] | None = None
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class Fault(Refusal, RuntimeError):
     """The library broke off where it panicked: a fault of its own, which no
     input should cause, and which is reported rather than taken down with
-    the process."""
+    the process. Its kind is ``fault``."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__("fault", message)
 
 
 _Shown = TypeVar("_Shown")
@@ -129,6 +152,43 @@ def error(
     return refusal
 
 
+class Refusing:
+    """What a package makes each of its calls in, ``with refusing:``, so
+    that a failure of the engine's is raised as :func:`error` makes one, and
+    :class:`Failure` leaves no package. The call is made in the caller's own
+    frame: none of this one holds what it is handed, which may be a secret.
+
+    A number past what the engine counts, which Python refuses before the
+    engine is called, is a ``ValueError`` as well. An ``OverflowError`` of
+    the caller's own code, such as the client a request is sent with, is its
+    own and is let out as it is.
+    """
+
+    __slots__ = ("_default", "_kinds")
+
+    def __init__(
+        self,
+        kinds: Mapping[str, Callable[[Failed], Refusal]],
+        *,
+        default: Callable[[Failed], Refusal] | None = None,
+    ) -> None:
+        self._kinds = kinds
+        self._default = default
+
+    def __enter__(self) -> None:
+        """Nothing: it holds nothing of a call, so one serves every call."""
+
+    def __exit__(
+        self, kind: type[BaseException] | None, raised: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        if isinstance(raised, Failure):
+            raise error(raised, self._kinds, default=self._default) from None
+        # What Python refuses to hand the engine is raised where the call is
+        # made, and has no frame below it.
+        if isinstance(raised, OverflowError) and trace is not None and trace.tb_next is None:
+            raise ValueError("a number is negative or larger than the engine counts") from None
+
+
 def carried() -> dict[str, str]:
     """The components this build carries, and the parts of them that are
     features of their own, each with its version."""
@@ -149,6 +209,66 @@ def require(component: str, version: str) -> None:
         raise ImportError(f"lunarlight-native {VERSION} is built without {component}")
     if found != version:
         raise ImportError(f"lunarlight-native carries {component} {found}, and this package is {version}")
+
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+_MILLISECOND: Final = timedelta(milliseconds=1)
+
+_LAST: Final = 253_402_207_200_999
+"""The last instant the engine holds, in milliseconds since the Unix epoch:
+a ``datetime`` holds some hours past it, and none before the first."""
+
+
+def instant(moment: datetime) -> datetime:
+    """``moment``, refused with a ``ValueError`` where it has no offset from
+    UTC, as every package reads an instant: which instant it is cannot be
+    told. A zone that names no offset for it leaves it as naive as no zone
+    does, so the offset is what is asked, not the zone. What is no
+    ``datetime`` is refused with a ``TypeError``."""
+    if not isinstance(moment, datetime):
+        raise TypeError("an instant is a datetime")
+    if moment.utcoffset() is None:
+        raise ValueError("a moment without a time zone is no instant")
+    return moment
+
+
+def asked_at(moment: datetime) -> int:
+    """The instant ``moment``, which something is asked at, such as the one a
+    clock tells, as the engine is handed one: in whole milliseconds since the
+    Unix epoch, a part of one cut toward the past, as in every language. One
+    past the last the engine holds is the engine's to refuse, as a
+    ``request``."""
+    return (instant(moment) - _EPOCH) // _MILLISECOND
+
+
+def kept_until(moment: datetime) -> int:
+    """The same of an instant something is kept until, such as the one a
+    secret expires at: a part of a millisecond is cut to the next one, so
+    that nothing is forgotten early, and one past the last the engine holds
+    is the last."""
+    return min(-((_EPOCH - instant(moment)) // _MILLISECOND), _LAST)
+
+
+def moment_of(milliseconds: int) -> datetime:
+    """The instant ``milliseconds`` after the Unix epoch, in UTC.
+
+    :raises ValueError: for one before the year 1, which the engine holds and
+        no ``datetime`` does.
+    """
+    try:
+        return _EPOCH + timedelta(milliseconds=milliseconds)
+    except OverflowError:
+        raise ValueError("an instant before the year 1 is none a datetime holds") from None
+
+
+def instant_written(moment: datetime) -> dict[str, int]:
+    """:func:`asked_at` as a request writes it in JSON."""
+    return {"milliseconds": asked_at(moment)}
+
+
+def instant_read(written: Mapping[str, int]) -> datetime:
+    """:func:`moment_of` an instant as an answer writes it in JSON."""
+    return moment_of(written["milliseconds"])
 
 
 _HALVES: Final = re.compile("[\ud800-\udfff]")

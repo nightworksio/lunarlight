@@ -1,0 +1,22 @@
+{
+  "component": "json",
+  "case": "itemised/items-that-are-no-objects",
+  "input": {
+    "text": "{\"list\":[1,[2],null,\"[\",{}]}",
+    "way": [
+      "list"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "outer": "{\"list\":[1,[0],null,\"[\",[1]]}",
+      "items": [
+        {
+          "error": "not_an_object",
+          "at": 0
+        },
+        "{}"
+      ]
+    }
+  }
+}

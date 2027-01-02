@@ -8,6 +8,9 @@ import {
     ML_DSA_44_LENGTH,
     ML_DSA_65_LENGTH,
     ML_DSA_87_LENGTH,
+    SEALING_KEY_LENGTH,
+    SEALING_KEY_PURPOSE,
+    SEALING_KEY_VERSION,
     der,
     password,
     x509,
@@ -28,6 +31,14 @@ test('an ML-DSA key is as long, and a tag number as large, as the Rust crate rea
         ml_dsa_87: ML_DSA_87_LENGTH,
     });
     expect(tables('crypto')['MOST_TAG_NUMBER']).toBe(der.MOST_TAG_NUMBER);
+});
+
+test('a value is sealed under a key of its own length in the form the Rust crate seals in', () => {
+    expect(tables('crypto')['SEALING_KEY']).toEqual({
+        length: SEALING_KEY_LENGTH,
+        purpose: SEALING_KEY_PURPOSE,
+        version: SEALING_KEY_VERSION,
+    });
 });
 
 test('a password’s hash is made and read within the bounds the Rust crate holds it to', () => {

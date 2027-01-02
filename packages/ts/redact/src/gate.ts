@@ -3,9 +3,9 @@
 // A redactor removes what it knows, and what it does not know stays. So a text that must not hold a
 // secret is checked once more, for the secrets the caller holds, before it is written. The gate
 // shares no code with the redactor: a fault in what removes a secret must not also hide it. And it
-// reads a text in every way a secret may have been written into it.
+// reads a text in each of the ways {@link Gate} names, one within another.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { isBlank } from './bytes.ts';
@@ -21,9 +21,26 @@ const PASSED: unique symbol = Symbol('checked');
 /**
  * What looks for known secrets.
  *
- * It reads a text as it is, and as JSON, a URL, a form, XML and HTML, Base64 in either alphabet and
- * hexadecimal write one, each of them as many as {@link MOST_LAYERS} deep. A secret it was not
- * given, in a place nothing tells of, it does not find: it answers for the secrets it holds.
+ * It reads a text as it is, and as these write one, each of them as many as {@link MOST_LAYERS} deep:
+ *
+ * - JSON, a URL, a form, and XML and HTML;
+ * - Base64 in either alphabet and hexadecimal, broken in lines or not, and the lines indented or not;
+ * - quoted-printable, as a mail writes it;
+ * - UTF-16 in either order, as PowerShell's `-EncodedCommand` holds it in Base64, where three of its
+ *   characters in a row are of Latin.
+ *
+ * In each it looks for a secret broken over lines too, at a blank of its own or within a word, with or
+ * without blanks before and after each break, and an escape may be broken so as well.
+ *
+ * Another encoding, such as Base32, is not read, and a secret it was not given it does not find: it
+ * answers for the secrets it holds. And whether a break is a fold or of what is written is settled
+ * once for a whole reading, for a choice at each would cost twice as much for each: where one text
+ * needs both, a secret in it may be missed.
+ *
+ * A secret of fewer than six signs stands across the lines of a text by chance. So in a text of which
+ * no more than escapes were read it is looked for with a break at a blank of its own, and within a word
+ * only with each break taken alike: that a text passes proves less for such a secret, as it may be
+ * there folded.
  *
  * Nothing about it shows a secret: what it holds is in fields of its own, which no inspection and
  * no JSON reaches.
@@ -46,7 +63,16 @@ export class Gate {
         this.#reads = gateOf(values) ?? new Layers(values);
     }
 
-    /** Whether `text` holds a secret, however it is written in it. */
+    /**
+     * Whether `text` holds a secret, however it is written in it.
+     *
+     * That it holds none proves less for a secret of fewer than six signs, as {@link Gate} says.
+     *
+     * Its caller bounds the text: the time it takes grows with the length, and a text made for it has
+     * up to some nine hundred times its bytes read, where an ordinary one has a few times. That is some
+     * seconds for 32 KiB of it where no wasm module reads. Up to sixteen times its length is held
+     * meanwhile.
+     */
     finds(text: string | Uint8Array): boolean {
         return this.#reads.finds(typeof text === 'string' ? utf8(text) : text);
     }

@@ -13,7 +13,8 @@
       "url": "https://[REDACTED]@api.example/a",
       "reason": "reset by peer",
       "attempts": 1,
-      "connected": true
+      "connected": true,
+      "unconnected": null
     }
   }
 }

@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "failure/a-wait-under-a-second-too-long-is-said-in-milliseconds",
+  "input": {
+    "failure": {
+      "made": "after",
+      "reason": "busy",
+      "after_ms": 900
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 500
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 900,
+      "decided": {
+        "given_up": {
+          "kind": "too_long",
+          "said": "it asked to wait 900ms, longer than the 500ms it may wait: busy"
+        }
+      }
+    }
+  }
+}

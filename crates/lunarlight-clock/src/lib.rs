@@ -22,6 +22,8 @@
 //!   refuses it otherwise, and told in whole milliseconds rounded up, so a
 //!   timer or a setting is never told one of none. Each adapter that waits
 //!   holds its work to one; the wait itself is the adapter's.
+//! - [`MESSAGES`], the crate's catalog, in which `NoTimeout` says why a
+//!   timeout could not be made, its ceiling an argument.
 //! - [`SystemClock`], the host's own clock. It is the one thing in this crate
 //!   that reaches outside the process, which is why the crate carries a
 //!   `clippy.toml` of its own.
@@ -29,8 +31,10 @@
 //!   wheel, the host's `setTimeout` or `wasi:clocks`, and each of those
 //!   belongs to a runtime this crate does not name. The application's adapter
 //!   implements [`Timer`] over the one it runs on, in a few lines.
-//! - No fakes. A clock that stands still, `FakeClock`, and a timer that never
-//!   waits, `FakeTimer`, are in `lunarlight-testkit`.
+//! - No fakes. A clock that stands still, `StoppedClock`, and a timer that never
+//!   waits, `StoppedTimer`, are in `lunarlight-testkit`. The TypeScript
+//!   package carries its own of the same names, as there is no TypeScript
+//!   testkit.
 //!
 //! # `SystemClock` on wasm32
 //!
@@ -51,6 +55,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod clock;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod second;
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
@@ -66,7 +73,6 @@ mod until;
 pub use clock::Clock;
 // What a clock answers, so a clock is written without naming jiff.
 pub use jiff::Timestamp;
-pub use lunarlight_port::Boxed;
 pub use second::{whole_second, whole_seconds};
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
@@ -76,3 +82,12 @@ pub use system::SystemClock;
 pub use timeout::{NoTimeout, Timeout};
 pub use timer::{DynTimer, Timer};
 pub use until::{later, wait_until};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// timeout could not be made into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

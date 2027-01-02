@@ -63,6 +63,7 @@ final class JsonVectorsTest extends VectorsTestCase
                 'duration' => Json::parse($input->text('text'), self::limits($input))
                     ->root()
                     ->nanoseconds(TimeUnit::from($input->text('unit'))),
+                'itemised' => self::itemised($input),
                 'rpc' => self::rpc($case, $input),
                 'canonical' => Json::parse($input->text('text'), self::limits($input))
                     ->canonical(Integers::from($input->maybe('integers') ?? 'exact')),
@@ -71,6 +72,37 @@ final class JsonVectorsTest extends VectorsTestCase
         } catch (JsonError $refused) {
             return ['error' => $refused->kind()];
         }
+    }
+
+    /** @return array{outer: string, items: list<string|array{error: string, at: int}>} */
+    private static function itemised(Input $input): array
+    {
+        $encoded = $input->maybe('base64');
+        $bytes = $encoded === null ? $input->text('text') : base64_decode($encoded, true);
+        if ($bytes === false) {
+            throw new RuntimeException('the vector holds no base64');
+        }
+        $read = Json::itemised(
+            $bytes,
+            array_map(
+                static fn(mixed $step): ?string => $step === null || \is_string($step)
+                    ? $step
+                    : throw new RuntimeException('a step of a way is a name or null'),
+                $input->list('way'),
+            ),
+            $input->texts('beside'),
+            self::limits($input),
+        );
+        $items = [];
+        for ($place = 0; $place < $read->count(); ++$place) {
+            try {
+                $items[] = $read->item($place)->text();
+            } catch (JsonError $refused) {
+                $items[] = ['error' => $refused->kind(), 'at' => $refused->at];
+            }
+        }
+
+        return ['outer' => $read->outer()->text(), 'items' => $items];
     }
 
     /** The double whose 64 bits of IEEE 754 `bits` writes as sixteen hexadecimal digits. */
@@ -204,10 +236,12 @@ final class JsonVectorsTest extends VectorsTestCase
     /** The edit `edit` asks for, planned on `document`. */
     private static function planned(Input $edit, Document $document): Edits
     {
+        // Read before the value is made, as a number JSON does not spell so is refused there.
+        $op = $edit->text('op');
         $path = self::path($edit);
         $value = self::written($edit->any('value'));
 
-        return match ($edit->text('op')) {
+        return match ($op) {
             'set' => $document->set($path, $value),
             'put' => $document->put($path, $value),
             'insert' => $document->insert($path, $edit->text('key'), $value),

@@ -22,11 +22,15 @@
 //! A walk is asked for the times from a wall clock on, the earliest that
 //! can matter to its caller, and names none before it. A rule with no
 //! `COUNT` is walked from the period that holds that clock, found by
-//! arithmetic. One with a `COUNT` numbers its times from its start, so its
-//! periods are each taken from the start's, but the times before that clock
-//! are counted by how many there are, not one at a time. Within a period,
-//! the place of its first time at or after that clock, or after the start,
-//! is found by a search over its days and then over its times of day, so no
+//! arithmetic. One with a `COUNT` numbers its times from its start. Where
+//! each of its periods holds as many times, as a rule of days with no `BY`
+//! part about days does, or a monthly one of days of the month that every
+//! month has, the periods between the start's and that clock's are counted
+//! by division, as a rule with no `COUNT` jumps them. Else they are each
+//! taken from the start's, and the times of one before that clock are
+//! counted by how many there are, not one at a time. Within a period, the
+//! place of its first time at or after that clock, or after the start, is
+//! found by a search over its days and then over its times of day, so no
 //! time before it is reached.
 //!
 //! The work is bounded whatever the rule: a walk ends once it has named
@@ -42,16 +46,28 @@
 //! zones' among them, share a [`Budget`]: [`MOST_TIMES_OF_AN_EXPANSION`]
 //! times named and [`MOST_STEPS_OF_AN_EXPANSION`] steps taken, a step
 //! being a day examined or a time of day a rule lays out before its first
-//! day, as both cost about the same. A walk that would spend past what is
-//! left is cut short there, and each walk after it at once. An expansion
-//! takes a time for each `RDATE` and a step for each `EXDATE` from the same
-//! budget, as a file may name a million of either.
+//! day, as both cost about the same. A period wholly before the earliest
+//! time that matters names nothing and is only counted. A year whose first
+//! weekday and whose leap years around it, or a month whose number, first
+//! weekday and length, are those of one whose days were examined holds as
+//! many days as that one, so it is counted from it in one step: a calendar
+//! of hundreds of counted rules from decades ago examines a few dozen
+//! periods of each, and leaves the rest to the walks after them. A week or
+//! a day is examined, a step a day, being few. A walk that would spend past
+//! what is left is cut short there, and each walk after it at once. An expansion takes a time for
+//! each `RDATE` and a step for each `EXDATE` from the same budget, as a
+//! file may name a million of either.
+
+use std::collections::BTreeMap;
 
 use jiff::civil::DateTime;
 use lunarlight_calendar as calendar;
 
-use crate::days::{CYCLE, DAY, of_wall, to_wall, year_length};
+use crate::days::{CYCLE, DAY, first_of, of_wall, to_wall, year_length};
 use crate::rule::{Frequency, Rule};
+
+mod grid;
+use grid::{Grid, by_remainder};
 
 /// The most times one walk names before it is cut short.
 pub(crate) const MOST_TIMES: usize = 10_000;
@@ -125,6 +141,10 @@ pub(crate) struct Walked {
     /// walk, which the tests bound.
     #[cfg(test)]
     pub(crate) offered: usize,
+    /// How many days were looked at by the rule's parts about days, which
+    /// the tests hold to the steps taken for them.
+    #[cfg(test)]
+    pub(crate) checked: i64,
 }
 
 /// Where a walk starts and ends: the times it names are between the two.
@@ -176,11 +196,19 @@ struct Walk<'a> {
     examined: i64,
     /// The rule's days, its defaults set.
     filter: Filter,
+    /// How many days pass the rule in a period of each shape examined, so
+    /// that a later period of the shape before the earliest time that
+    /// matters is counted without its days being examined.
+    shapes: BTreeMap<Shape, usize>,
     /// What the walks of its expansion may still do, this one's work
     /// taken from it as it goes.
     budget: Budget,
     walked: Walked,
 }
+
+/// What decides which days of a period pass a rule: periods of one shape
+/// hold as many of them.
+type Shape = [i64; 4];
 
 /// The `BY` parts about days, with the defaults from the start.
 struct Filter {
@@ -243,10 +271,10 @@ impl Filter {
     /// Whether the day `day` passes every part.
     fn passes(&self, day: i64) -> bool {
         let (year, month, date) = calendar::civil(day);
-        let month_first = calendar::days(year, month, 1);
+        let month_first = first_of(year, month);
         let month_last =
             month_first.saturating_add(calendar::days_in(year, month).saturating_sub(1));
-        let year_first = calendar::days(year, 1, 1);
+        let year_first = first_of(year, 1);
         let year_day = day.saturating_sub(year_first).saturating_add(1);
         let from_end = |at: i64, length: i64| at.saturating_sub(length).saturating_sub(1);
         if !self.months.is_empty() && !self.months.contains(&month) {
@@ -297,7 +325,7 @@ impl Filter {
     /// the week that holds the 4th of January, so that it has at least four
     /// days of the year.
     fn week_one(&self, year: i64) -> i64 {
-        let fourth = calendar::days(year, 1, 4);
+        let fourth = first_of(year, 1).saturating_add(3);
         fourth.saturating_sub(
             calendar::weekday(fourth)
                 .saturating_sub(self.week_start)
@@ -325,6 +353,89 @@ impl Filter {
         let back = week.saturating_sub(weeks).saturating_sub(1);
         self.weeks.contains(&week) || self.weeks.contains(&back)
     }
+
+    /// How many days each period holds where every period of the rule holds
+    /// as many, known without looking at one: a day with no part, a week of
+    /// the weekdays named, a month of days of the month every month has, a
+    /// year of those in each month named, or of days of the year every year
+    /// has. `None` where the parts may pass more days in one period than in
+    /// another, as a month's Mondays, a 29th of February or a `BYMONTH`
+    /// that limits a monthly rule do. RFC 5545 allows no other part about
+    /// days on a rule of its frequency than those looked at, and a rule holds
+    /// each of its lists sorted and each value once, so a list's length is
+    /// how many it names.
+    fn days_of_each(&self) -> Option<usize> {
+        match self.frequency {
+            Frequency::Daily if none(&[&self.months, &self.month_days]) && self.days.is_empty() => {
+                Some(1)
+            }
+            Frequency::Weekly if self.months.is_empty() => Some(self.days.len()),
+            Frequency::Monthly if self.months.is_empty() && self.days.is_empty() => {
+                in_every(&self.month_days, SHORTEST_MONTH)
+            }
+            Frequency::Yearly if none(&[&self.weeks, &self.year_days]) && self.days.is_empty() => {
+                let months = if self.months.is_empty() {
+                    12
+                } else {
+                    self.months.len()
+                };
+                in_every(&self.month_days, SHORTEST_MONTH).map(|days| days.saturating_mul(months))
+            }
+            Frequency::Yearly
+                if none(&[&self.months, &self.weeks, &self.month_days]) && self.days.is_empty() =>
+            {
+                in_every(&self.year_days, SHORTEST_YEAR)
+            }
+            _ => None,
+        }
+    }
+
+    /// What decides which days of the period from `first_day`, `length`
+    /// days long, pass the rule, where that is known: of a year, its first
+    /// weekday and the lengths of it and the years either side, which place
+    /// its weeks; of a month, its number, its first weekday and its length.
+    /// `None` for a week or a day, which are examined, being a few days.
+    fn shape(&self, first_day: i64, length: i64) -> Option<Shape> {
+        let weekday = calendar::weekday(first_day);
+        let (year, month, _) = calendar::civil(first_day);
+        match self.frequency {
+            Frequency::Yearly => Some([
+                weekday,
+                year_length(year.saturating_sub(1)),
+                length,
+                year_length(year.saturating_add(1)),
+            ]),
+            // No rule of months names a week or a day of the year.
+            Frequency::Monthly => Some([weekday, month, length, 0]),
+            _ => None,
+        }
+    }
+}
+
+/// The days of the shortest month, February's of a common year.
+const SHORTEST_MONTH: i64 = 28;
+
+/// The days of a common year.
+const SHORTEST_YEAR: i64 = 365;
+
+/// Whether each of `parts` names nothing.
+fn none(parts: &[&[i64]]) -> bool {
+    parts.iter().all(|part| part.is_empty())
+}
+
+/// How many days `values`, at least one, names in every month, or year,
+/// of at least `least` days, where that is known: each counted from the
+/// start, or each from the end, and each within `least`, so that each names
+/// a day of its own in every one. Counted from both ends, the 28th and the
+/// last are one day in a February of 28 days and two in every other month.
+/// The defaults from the start name a day of the month where a rule names
+/// no day, so a list looked at here names one.
+fn in_every(values: &[i64], least: i64) -> Option<usize> {
+    let from_start = values.iter().all(|value| (1..=least).contains(value));
+    let from_end = values
+        .iter()
+        .all(|value| (least.saturating_neg()..=-1).contains(value));
+    (from_start || from_end).then_some(values.len())
 }
 
 /// The values of `named`, or `fallback` where it names none, as numbers. A
@@ -350,10 +461,12 @@ fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
         .iter()
         .filter_map(|position| {
             let position = i64::from(*position);
-            let place = if position > 0 {
-                position.saturating_sub(1)
-            } else {
-                count.saturating_add(position)
+            // One above 0 counts from the first, and one below from the
+            // last. 0 names no place: it is counted from the last, which
+            // puts it past the end, where nothing is.
+            let place = match position {
+                1.. => position.saturating_sub(1),
+                _ => count.saturating_add(position),
             };
             (0..count)
                 .contains(&place)
@@ -364,62 +477,6 @@ fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
     places.sort_unstable();
     places.dedup();
     places
-}
-
-/// The times of a period: each of its days at each time of day, or each of
-/// a day's hours, minutes or seconds at each time within one, in order. It
-/// is held as the two lists, so that the time at a place, and the place of
-/// the first time from a given one, are found without those before it.
-struct Grid<'g> {
-    /// The days, or the places of the hours, minutes or seconds in their
-    /// day, each sorted and once.
-    units: &'g [i64],
-    /// What a unit's place is counted from: 0 for a day, else the place of
-    /// its day's first unit, from 1970.
-    base: i64,
-    /// The seconds of a unit.
-    seconds: i64,
-    /// The times within a unit, as seconds from its start, each less than
-    /// a unit, sorted and once.
-    within: &'g [i64],
-}
-
-impl Grid<'_> {
-    /// How many times the period holds.
-    fn len(&self) -> usize {
-        self.units.len().saturating_mul(self.within.len())
-    }
-
-    /// The start of the unit `unit`, as seconds from 1970 on the wall clock.
-    fn start_of(&self, unit: i64) -> i64 {
-        self.base.saturating_add(unit).saturating_mul(self.seconds)
-    }
-
-    /// The time at `place`, as seconds from 1970 on the wall clock: the
-    /// unit `place / within`, at the time within it `place % within`.
-    fn at(&self, place: usize) -> Option<i64> {
-        let unit = self.units.get(place.checked_div(self.within.len())?)?;
-        let within = self.within.get(place.checked_rem(self.within.len())?)?;
-        Some(self.start_of(*unit).saturating_add(*within))
-    }
-
-    /// How many of its times are before `seconds`: those of each unit whose
-    /// last time is, and those of the next unit that are. The times rise
-    /// with their place, so each is a search.
-    fn before(&self, seconds: i64) -> usize {
-        let Some(last) = self.within.last() else {
-            return 0;
-        };
-        let whole = self
-            .units
-            .partition_point(|unit| self.start_of(*unit).saturating_add(*last) < seconds);
-        let part = self.units.get(whole).map_or(0, |unit| {
-            let start = self.start_of(*unit);
-            self.within
-                .partition_point(|within| start.saturating_add(*within) < seconds)
-        });
-        whole.saturating_mul(self.within.len()).saturating_add(part)
-    }
 }
 
 /// The places of a period a rule takes, in order: every one where it names
@@ -479,6 +536,7 @@ impl<'a> Walk<'a> {
             counted: 1,
             examined: 0,
             filter: Filter::new(rule, start_day),
+            shapes: BTreeMap::new(),
             budget,
             walked: Walked::default(),
         }
@@ -569,14 +627,16 @@ impl<'a> Walk<'a> {
     }
 
     /// Whether to stop before a period that starts on `first_day` and is
-    /// `length` days long, which are counted as examined where it is not;
-    /// a stop for the bound of work is written down.
-    fn stops_before(&mut self, first_day: i64, length: i64) -> bool {
+    /// `length` days long, which are counted as examined where it is not,
+    /// taking `steps` from the budget: one a day where its days are to be
+    /// examined, one where it is counted from a period of its shape. A stop
+    /// for the bound of work is written down.
+    fn stops_before(&mut self, first_day: i64, length: i64, steps: i64) -> bool {
         if first_day.saturating_mul(DAY) > self.ends.last {
             return true;
         }
         let examined = self.examined.saturating_add(length);
-        if examined > CYCLE || !self.budget.takes(length) {
+        if examined > CYCLE || !self.budget.takes(steps) {
             self.walked.cut_short = true;
             return true;
         }
@@ -625,28 +685,51 @@ impl<'a> Walk<'a> {
         Some(times)
     }
 
-    /// The first day of the `index`-th period from 1970's, how many days
-    /// it has, and those of them that pass the rule's parts about days.
-    fn period(&self, index: i64) -> (i64, i64, Vec<i64>) {
-        let (first, length) = match self.rule.frequency() {
-            Frequency::Yearly => (calendar::days(index, 1, 1), year_length(index)),
+    /// The first day of the `index`-th period from 1970's, and how many
+    /// days it has.
+    fn period(&self, index: i64) -> (i64, i64) {
+        match self.rule.frequency() {
+            Frequency::Yearly => (first_of(index, 1), year_length(index)),
             Frequency::Monthly => {
                 let (year, month) = (index.div_euclid(12), index.rem_euclid(12).saturating_add(1));
-                (
-                    calendar::days(year, month, 1),
-                    calendar::days_in(year, month),
-                )
+                (first_of(year, month), calendar::days_in(year, month))
             }
             Frequency::Weekly => (
                 index.saturating_mul(7).saturating_add(self.week_offset()),
                 7,
             ),
             _ => (index, 1),
-        };
-        let days = (first..first.saturating_add(length))
+        }
+    }
+
+    /// The days of the period from `first` of `length` days that pass the
+    /// rule's parts about days.
+    fn days(&mut self, first: i64, length: i64) -> Vec<i64> {
+        #[cfg(test)]
+        {
+            self.walked.checked = self.walked.checked.saturating_add(length);
+        }
+        (first..first.saturating_add(length))
             .filter(|day| self.filter.passes(*day))
-            .collect();
-        (first, length, days)
+            .collect()
+    }
+
+    /// The shape of the period from `first_day`, `length` days long, where
+    /// it is of a rule with a `COUNT` and wholly before the earliest time
+    /// that matters, so that it is only counted. `None` for every other,
+    /// whose days are examined. The start's is examined before any other,
+    /// so it is never counted from one of its shape and the times before
+    /// the start in it never counted.
+    fn passed_shape(&self, first_day: i64, length: i64) -> Option<Shape> {
+        let end = first_day.saturating_add(length).saturating_mul(DAY);
+        let passed = self.ends.from.is_some_and(|from| end <= from);
+        // Its last second is within the ends, and so is every time it
+        // names, which a walk would end at otherwise.
+        let within = self.within(end.saturating_sub(1)).is_some();
+        if !(passed && within && self.rule.count().is_some()) {
+            return None;
+        }
+        self.filter.shape(first_day, length)
     }
 
     /// The day of the week a week starts on, as the days from 1 January
@@ -674,6 +757,16 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// How many times each period of a rule of days, weeks, months or
+    /// years holds, of `times` times of day, where every one holds as many:
+    /// its days by its times of day, those `BYSETPOS` takes of them where it
+    /// names any.
+    fn each_period(&self, times: usize) -> Option<u64> {
+        let days = self.filter.days_of_each()?;
+        let places = Places::new(self.rule.positions(), days.saturating_mul(times));
+        u64::try_from(places.len()).ok()
+    }
+
     /// The walk of a rule of days, weeks, months or years: period by
     /// period, the days of each with its times of day, `BYSETPOS` picking
     /// out of them by place.
@@ -684,18 +777,47 @@ impl<'a> Walk<'a> {
         };
         let interval = i64::from(self.rule.interval());
         let first = self.index_of(self.start_day);
-        let mut index = first;
-        if let (None, Some(from)) = (self.rule.count(), self.ends.from) {
-            let ahead = self
-                .index_of(from.div_euclid(DAY))
+        // The periods the rule takes from the start's to the one at or
+        // before the earliest time that matters.
+        let ahead = self.ends.from.map_or(0, |from| {
+            self.index_of(from.div_euclid(DAY))
                 .saturating_sub(first)
-                .div_euclid(interval);
-            index = first.saturating_add(ahead.max(0).saturating_mul(interval));
-        }
+                .div_euclid(interval)
+                .max(0)
+        });
+        let mut index = if self.rule.count().is_some() {
+            first
+        } else {
+            first.saturating_add(ahead.saturating_mul(interval))
+        };
         loop {
-            let (first_day, length, days) = self.period(index);
-            if self.stops_before(first_day, length) {
+            let (first_day, length) = self.period(index);
+            let shape = self.passed_shape(first_day, length);
+            if let Some(days) = shape.and_then(|shape| self.shapes.get(&shape).copied()) {
+                // Counted as the period of its shape that was examined, in
+                // one step, as the last time it names is before the window.
+                if self.stops_before(first_day, length, 1) {
+                    return;
+                }
+                let held = Places::new(rule.positions(), days.saturating_mul(times.len())).len();
+                self.counted = self
+                    .counted
+                    .saturating_add(u64::try_from(held).unwrap_or(u64::MAX));
+                if rule
+                    .count()
+                    .is_some_and(|count| self.counted >= u64::from(count))
+                {
+                    return;
+                }
+                index = index.saturating_add(interval);
+                continue;
+            }
+            if self.stops_before(first_day, length, length) {
                 return;
+            }
+            let days = self.days(first_day, length);
+            if let Some(shape) = shape {
+                self.shapes.insert(shape, days.len());
             }
             let grid = Grid {
                 units: &days,
@@ -707,7 +829,26 @@ impl<'a> Walk<'a> {
             if self.offer_places(&grid, &places) {
                 return;
             }
-            index = index.saturating_add(interval);
+            if index == first
+                && ahead > 1
+                && let Some(each) = self.each_period(times.len())
+            {
+                // The periods between the start's and the one `ahead` on
+                // are after the start and before the earliest time that
+                // matters, and each holds `each` times: they are counted
+                // toward the `COUNT`, not taken.
+                let passed = u64::try_from(ahead.saturating_sub(1)).unwrap_or(u64::MAX);
+                self.counted = self.counted.saturating_add(passed.saturating_mul(each));
+                if rule
+                    .count()
+                    .is_some_and(|count| self.counted >= u64::from(count))
+                {
+                    return;
+                }
+                index = first.saturating_add(ahead.saturating_mul(interval));
+            } else {
+                index = index.saturating_add(interval);
+            }
         }
     }
 
@@ -780,21 +921,7 @@ impl<'a> Walk<'a> {
         };
         let interval = i64::from(self.rule.interval());
         let first_place = self.start.div_euclid(unit);
-        // The periods of a day by their remainder over the interval, so that
-        // a day's are found at once: a period counts a whole number of
-        // intervals from the start's where its remainder is the one the day
-        // asks for. An interval longer than a day leaves a day one place at
-        // most, which is looked for alone.
-        let buckets: Option<Vec<Vec<i64>>> = (interval <= per_day).then(|| {
-            let mut buckets = vec![Vec::new(); usize::try_from(interval).unwrap_or(0)];
-            for period in &periods {
-                let remainder = usize::try_from(period.rem_euclid(interval)).unwrap_or(0);
-                if let Some(bucket) = buckets.get_mut(remainder) {
-                    bucket.push(*period);
-                }
-            }
-            buckets
-        });
+        let aligned = by_remainder(&periods, interval);
         let mut day = self.start_day;
         if let (None, Some(from)) = (self.rule.count(), self.ends.from) {
             day = day.max(from.div_euclid(DAY));
@@ -808,20 +935,12 @@ impl<'a> Walk<'a> {
                 day = day_place.saturating_add(wanted).div_euclid(per_day);
                 continue;
             }
-            if self.stops_before(day, 1) {
+            if self.stops_before(day, 1, 1) {
                 return;
             }
             if self.filter.passes(day) {
-                let aligned: &[i64] = match &buckets {
-                    Some(buckets) => usize::try_from(wanted)
-                        .ok()
-                        .and_then(|wanted| buckets.get(wanted))
-                        .map_or(&[], Vec::as_slice),
-                    None if periods.binary_search(&wanted).is_ok() => std::slice::from_ref(&wanted),
-                    None => &[],
-                };
                 let grid = Grid {
-                    units: aligned,
+                    units: aligned.get(&wanted).map_or(&[], Vec::as_slice),
                     base: day_place,
                     seconds: unit,
                     within: &picked,

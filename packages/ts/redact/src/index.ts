@@ -10,7 +10,8 @@
  * - **The rules read the text as it arrived.** What any rule matched is removed, and where matches
  *   overlap the whole of them becomes one marker.
  * - **Redacting twice is redacting once.** A marker that is already in the text is a wall no rule reads
- *   into or across.
+ *   into or across. It ends no value that goes on past its line: what is beside it there, and on the
+ *   lines after it, goes.
  * - **A {@link Stream} answers as {@link Redactor.text} does**, wherever its input was cut.
  * - **Twice the text is twice the work**, whatever is in it. A log line is written by whoever sends the
  *   request.
@@ -28,9 +29,10 @@
  * - **The gate** ({@link Gate}) checks a text once more, for the secrets the caller holds, before it
  *   is written, and hands back a {@link Checked} text. It shares no code with the redactor, so a fault
  *   in one is not hidden by the other, and it reads a text as it is and as JSON, URLs, forms, XML,
- *   Base64 and hexadecimal write one, {@link MOST_LAYERS} deep.
- * - **Spellings** ({@link spellings}): a known value as a URL, a form, a JSON string and Base64 write
- *   it, each a value of its own to hand a redactor.
+ *   Base64, hexadecimal, quoted-printable and UTF-16 write one, broken over lines or not,
+ *   {@link MOST_LAYERS} deep. It reads no other encoding, such as Base32.
+ * - **Spellings** ({@link spellings}): a known value as Base64 writes it, each a value of its own to
+ *   hand a redactor. What a URL, a form and a JSON string escape a redactor reads by itself.
  * - **Values learned while the process runs** ({@link Learned}): a token minted at run time, a secret
  *   read when it is first needed, held until they can no longer be valid by a {@link Clock}, and none
  *   let go before its time, however many there are.
@@ -47,7 +49,8 @@
  * own, which shares nothing with its redactor either. The package's own code is for a host that
  * cannot afford the module, and answers the same. It also answers a spelling of a text that holds
  * half of a pair of surrogates, which the module reads as U+FFFD, and a comparison of values the
- * module cannot be handed as JSON.
+ * module cannot be handed as JSON. With {@link requireWasm} it answers nothing, and each of those is
+ * a `TypeError`.
  */
 
 export { Alike, Difference } from './alike.ts';
@@ -62,8 +65,9 @@ export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
 export * as reference from './reference.ts';
 export type { Report } from './report.ts';
-export type { KnownValue, SecretValue } from './known.ts';
+export type { KnownAs, KnownValue, SecretValue } from './known.ts';
 export type { Known } from './rules.ts';
 export { type Shape, segmentAfter, shapes } from './shape.ts';
 export { SPELLINGS, type Spelling, spelled, spellings, spellingsInEitherCase } from './spelling.ts';
-export { useWasm, whyNot } from './wasm.ts';
+export { VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';

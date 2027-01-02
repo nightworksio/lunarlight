@@ -21,12 +21,12 @@
 //! use std::error::Error;
 //!
 //! use lunarlight_moth::App;
-//! use lunarlight_moth_workers::d1::D1;
+//! use lunarlight_moth_workers::d1::D1Sql;
 //! use lunarlight_moth_workers::{Console, Env, Worker, serve};
 //!
 //! /// What the application's handlers use, as this host gives it.
 //! struct Context {
-//!     notes: D1,
+//!     notes: D1Sql,
 //! }
 //!
 //! async fn home() -> &'static str {
@@ -115,8 +115,10 @@
 //!   secret, kept where it cannot be printed.
 //! - **Metrics**: `Env::binding`, a dataset of Analytics Engine, which
 //!   `Analytics` writes a meter's points to.
-//! - **The time and random bytes**: [`SystemClock`] and [`SystemRandom`],
-//!   which `Worker::new` draws each request's id from as well.
+//! - **The time and random bytes**: `lunarlight-clock`'s
+//!   [`SystemClock`](lunarlight_clock::SystemClock) and `lunarlight-rand`'s
+//!   [`SystemRandom`](lunarlight_rand::SystemRandom), which `Worker::new`
+//!   draws each request's id from as well.
 //!
 //! The application's lines are written where it names a sink with
 //! [`App::log`](lunarlight_moth::App::log); `Console` writes them to the
@@ -124,6 +126,10 @@
 //! is an object, with its level, its message, its trace and its fields,
 //! since Workers Logs reads an object's fields into columns and a text's
 //! none.
+//!
+//! With the `problem` feature, which is off by default, a binding that is not
+//! there and every other error of this host explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! # Requests
 //!
@@ -210,16 +216,27 @@
 //! deadline, which is below the thirty seconds a Worker is let run once it
 //! answered. A Worker is told of no stop, so the deadline is what ends it.
 //!
+//! The work of a request that goes on where its client hangs up, as
+//! `Idempotent::finishing` has it, is handed to the event's `waitUntil` before it
+//! begins, as the platform cuts a request whose client is gone. It has the thirty
+//! seconds the platform gives work once the client left.
+//!
 //! # A job an answer wakes
 //!
 //! A handler that leaves a job to be run later puts a
-//! [`Wake`](lunarlight_moth::Wake) on its answer. The Worker waits for its
-//! instant within the request's `waitUntil` and then fires the job, and
-//! the work after it.
+//! [`Wake`](lunarlight_moth::Wake) on its answer, and a job answers one. The
+//! Worker waits for its instant within the event's `waitUntil` and then fires
+//! the job, and the work after it, and so the job that one wakes in its turn.
+//! One whose instant has passed is fired at once.
+//!
+//! Each wake is a run of its own, and one that fails is not run again. Work
+//! left through a `Leave` wakes one alike.
 //!
 //! The platform keeps an isolate for a bounded time after its answer, so a
 //! job whose instant is further off than that is cut with no word: one that
-//! must run then is set as a Durable Object's alarm by the handler itself.
+//! must run then is set as a Durable Object's alarm by the handler itself. An
+//! object has one alarm, and setting it moves it, so a handler that is to keep
+//! the sooner of two reads `Object::wakes_at` first.
 //!
 //! # Metrics in Analytics Engine
 //!
@@ -439,7 +456,7 @@
 //! answered and what the object does. `Env::calls` is the Worker's end and
 //! `Worker::calls` the object's, so both are held to the one type. A call and
 //! its reply cross as JSON, as a queue's messages do. One is made once, and
-//! `Uncalled` says on which side it stopped.
+//! `CallError` says on which side it stopped.
 //!
 //! While Cloudflare rolls a Worker out, a Worker and an object of two versions
 //! call each other: `Calls` says how a call, a reply and a failure change so
@@ -450,7 +467,7 @@
 //! instant or later, in an object that may have been let go of since, and its
 //! work is `Worker::alarm`'s, done at least once.
 //!
-//! Work that fails is done again as its `Failure` says: by the platform, two
+//! Work that fails is done again as its `WorkError` says: by the platform, two
 //! seconds later and then twice as long each time, six times at most; after
 //! the wait the failure names, by an alarm the host sets; or never. After the
 //! platform's last retry the object has no alarm, and a line on the console
@@ -477,94 +494,67 @@
 //! serving whose driver has not waited for a minute past its last wait is
 //! taken as cut off. The application sets the first alarm; clearing it
 //! stops the session being taken up again.
+//!
+//! **A dispatch that takes longer than a minute may come twice**, as
+//! its serving reads nothing meanwhile and is taken as cut off. The bot has
+//! fifteen minutes for it from the first time, `DISCORD_WORK_WITHIN`, or
+//! what `work_within` says. Past it the work is dropped, the console is
+//! told its name and sequence number, and it counts as handled.
+//!
+//! # An app's session in an object
+//!
+//! `SlackGateway`, behind the same feature, is a Slack app's session in
+//! Socket Mode, held so too. Slack keeps nothing of a connection, so each
+//! serving asks for one afresh, and what nobody acknowledged is delivered
+//! again. A connection Slack is about to end serves on until the next is
+//! greeted, and each is replaced within the hour: a Worker cannot ping, so
+//! nothing else finds one that died without a word.
+//!
+//! An envelope is acknowledged once, within the three seconds Slack gives
+//! it: at once, or after two at most where the acknowledgement may carry
+//! the app's answer. What takes the app longer goes on beside the session,
+//! 32 at most, in no order. One that cannot be read holds up no other.
+//!
+//! The app has fifteen minutes for each, `SLACK_WORK_WITHIN`, or what
+//! `work_within` says. Past it the work is **dropped where it stands**, the
+//! console is told, and its place is free. A serving counts as running only
+//! while it can read on: where the app's work keeps it from that, the next
+//! alarm begins another beside it.
+//!
+//! Each is handed over once. It is marked in the object's SQLite database
+//! before the app has it, an event by its `event_id`, and known for 25
+//! hours. So work that was cut off is not done twice, **and not taken up
+//! again**: an app whose work must be done writes it down first.
+//!
+//! An object has one alarm, and a pair of works is one of it:
+//! `Worker::alarm((discord, slack))` holds both sessions in one object.
+//! `Object::wake_within` sets the alarm unless it is set for sooner, so
+//! that neither puts off the other.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod alarm;
 pub mod analytics;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod application;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod called;
+mod pure;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod connections;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod console;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod dataset;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod entry;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod env;
-#[cfg(all(
-    feature = "gateway",
-    any(test, all(target_family = "wasm", target_os = "unknown"))
-))]
-mod gateway;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod host;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod incoming;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod instance;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod jobs;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod objects;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod passes;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod plan;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod polling;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod sender;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod settle;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod timer;
-#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
-mod unserved;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-mod workflows;
+mod wasm;
 
+#[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
+pub use crate::pure::{unbound::Unbound, unsent::Unsent};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::alarm::{ALARM_RETRIES, Unset, Woken};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::called::Uncalled;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::connections::{Connections, Handled, Object, Opened, Said, Socket, Unsent};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::dataset::{Analytics, Written};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::env::{Env, Unbound, http, sockets};
+pub use crate::wasm::{
+    ALARM_RETRIES, Alarm, AlarmError, Analytics, CallError, Calls, Connections, Console, Env,
+    Handled, Object, Objects, Opened, Said, Socket, Woken, Worker, WorkersQueues, WorkersTimer,
+    WorkersWorkflows, Working, Written, d1, durable_object, files_r2, http, sockets,
+};
 #[cfg(all(feature = "gateway", target_family = "wasm", target_os = "unknown"))]
-pub use crate::gateway::{DiscordGateway, GATEWAY_EVERY};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::host::Worker;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::objects::{Alarm, Calls, Objects, Working};
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::sender::WorkersQueues;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::timer::WorkersTimer;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use crate::workflows::WorkersWorkflows;
-pub use lunarlight_clock::SystemClock;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_files_r2 as files_r2;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_moth_fetch_handler::Console;
+pub use crate::wasm::{
+    DISCORD_WORK_WITHIN, DiscordGateway, GATEWAY_EVERY, SLACK_WORK_WITHIN, SlackGateway,
+};
 pub use lunarlight_moth_fetch_handler::Told;
-pub use lunarlight_rand::SystemRandom;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_store_d1 as d1;
-#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use lunarlight_store_durable_object as durable_object;
 
 /// The Worker's main module: the class of its Durable Object, the class of
 /// its Workflow and the handlers the runtime calls, each handing its event
@@ -582,7 +572,7 @@ pub const ENTRY: &str = include_str!("../worker.js");
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::entry::{Held, fetch, queue, scheduled, workflow};
+    pub use crate::wasm::entry::{Held, fetch, queue, scheduled, workflow};
     pub use worker::{web_sys, worker_sys};
     pub use {js_sys, wasm_bindgen, wasm_bindgen_futures};
 }

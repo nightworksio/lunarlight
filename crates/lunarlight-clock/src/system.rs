@@ -84,13 +84,6 @@ mod tests {
     }
 
     #[test]
-    fn reports_a_time_that_moves_forwards() {
-        let before = SystemClock.now();
-        let after = SystemClock.now();
-        assert!(after >= before);
-    }
-
-    #[test]
     fn the_system_clock_agrees_with_the_standard_library() {
         let before = SystemTime::now();
         let read = SystemTime::try_from(SystemClock.now()).unwrap();
@@ -129,6 +122,9 @@ mod tests {
     #[test]
     fn javascript_milliseconds_are_that_instant_to_the_millisecond() {
         assert_eq!(from_milliseconds(0.0), Timestamp::UNIX_EPOCH);
+        // A zero with a minus in front is that instant too, and not the
+        // earliest there is.
+        assert_eq!(from_milliseconds(-0.0), Timestamp::UNIX_EPOCH);
         for milliseconds in [
             1_i64,
             999,

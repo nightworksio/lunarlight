@@ -15,7 +15,8 @@
 //! write.
 
 use crate::error::{Error, Kind};
-use crate::playlist::{Address, Playlist, Role};
+use crate::options::Limits;
+use crate::playlist::{Address, Playlist};
 use crate::variables::first_reference;
 
 impl Playlist<'_> {
@@ -53,48 +54,64 @@ impl Playlist<'_> {
     /// ```
     pub fn rewrite(
         &self,
-        mut replace: impl FnMut(&Address) -> Option<String>,
+        replace: impl FnMut(&Address) -> Option<String>,
     ) -> Result<String, Error> {
-        let limit = self.limits.most_bytes();
-        let mut written = String::with_capacity(self.text.len());
-        let mut copied = 0;
-        for address in &self.addresses {
-            let Some(new) = replace(address) else {
-                continue;
-            };
-            let span = address.span();
-            if !readable(&new, address.role) {
-                return Err(Error::new(Kind::BadReplacement, self.text, span.start));
-            }
-            let length = written
-                .len()
-                .saturating_add(span.start.saturating_sub(copied))
-                .saturating_add(new.len());
-            if length > limit {
-                return Err(Error::new(Kind::TooLarge { limit }, self.text, span.start));
-            }
-            written.push_str(self.text.get(copied..span.start).unwrap_or_default());
-            written.push_str(&new);
-            copied = span.end;
-        }
-        let rest = self.text.get(copied..).unwrap_or_default();
-        if written.len().saturating_add(rest.len()) > limit {
-            return Err(Error::new(Kind::TooLarge { limit }, self.text, copied));
-        }
-        written.push_str(rest);
-        Ok(written)
+        written(self.text, &self.addresses, self.limits, replace)
     }
 }
 
-/// Whether `new`, written in the place of an address of `role`, reads back
-/// as itself.
-fn readable(new: &str, role: Role) -> bool {
+/// `text` with each of its `addresses` that `replace` gives a new one for
+/// written as that, within the bytes `limits` allow.
+pub(crate) fn written(
+    text: &str,
+    addresses: &[Address],
+    limits: Limits,
+    mut replace: impl FnMut(&Address) -> Option<String>,
+) -> Result<String, Error> {
+    let limit = limits.most_bytes();
+    let mut written = String::with_capacity(text.len());
+    let mut copied = 0;
+    for address in addresses {
+        let Some(new) = replace(address) else {
+            continue;
+        };
+        let span = address.span();
+        if !readable(&new, address.attribute.is_some()) {
+            return Err(Error::new(Kind::BadReplacement, text, span.start));
+        }
+        let quote = if address.unquoted { "\"" } else { "" };
+        let length = written
+            .len()
+            .saturating_add(span.start.saturating_sub(copied))
+            .saturating_add(new.len())
+            .saturating_add(quote.len().saturating_mul(2));
+        if length > limit {
+            return Err(Error::new(Kind::TooLarge { most: limit }, text, span.start));
+        }
+        written.push_str(text.get(copied..span.start).unwrap_or_default());
+        written.push_str(quote);
+        written.push_str(&new);
+        written.push_str(quote);
+        copied = span.end;
+    }
+    let rest = text.get(copied..).unwrap_or_default();
+    if written.len().saturating_add(rest.len()) > limit {
+        return Err(Error::new(Kind::TooLarge { most: limit }, text, copied));
+    }
+    written.push_str(rest);
+    Ok(written)
+}
+
+/// Whether `new` reads back as itself, written in the place of an attribute's
+/// value, in quotes, or of a line or the whole value of a tag, in none.
+fn readable(new: &str, quoted: bool) -> bool {
     let plain =
         !new.is_empty() && !new.chars().any(char::is_control) && first_reference(new).is_none();
     plain
-        && match role {
-            Role::Attribute => !new.contains('"'),
-            Role::Segment | Role::Variant => !new.starts_with(['#', ' ']) && !new.ends_with(' '),
+        && if quoted {
+            !new.contains('"')
+        } else {
+            !new.starts_with(['#', ' ']) && !new.ends_with(' ')
         }
 }
 

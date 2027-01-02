@@ -13,6 +13,7 @@ use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::{Http, HttpError, Jar, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
+use super::streamed::Sends;
 use super::{Egress, Following};
 use crate::origins::Origins;
 use crate::resolver::Resolver;
@@ -51,7 +52,7 @@ impl<H, R> Egress<H, R> {
     /// ```
     /// use lunarlight_egress::{Egress, Policy};
     /// use lunarlight_http::{Headers, Http, Jar, Method, Request, Response};
-    /// use lunarlight_testkit::{FakeClock, FakeResolver, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{FakeResolver, ScriptedHttp, StoppedClock, answered};
     ///
     /// let url = "https://shop.out-there/cart";
     /// let set = Headers::received([("Set-Cookie", "basket=7; Secure")]);
@@ -60,7 +61,7 @@ impl<H, R> Egress<H, R> {
     ///     .answering(Method::Get, url, Response::new(200, Headers::new(), ""));
     /// let names = FakeResolver::default().with("shop.out-there", [[192, 88, 99, 10]]);
     /// let client = Egress::new(&http, names, Policy::STANDARD)
-    ///     .keeping(Jar::new(FakeClock::default()));
+    ///     .keeping(Jar::new(StoppedClock::default()));
     ///
     /// for _ in 0..2 {
     ///     answered(client.send(Request::new(Method::Get, url.into())))??;
@@ -78,6 +79,11 @@ impl<H, R> Egress<H, R> {
 }
 
 impl<H, R, C> Keeping<H, R, C> {
+    /// The client whose cookies these are.
+    pub(super) const fn egress(&self) -> &Egress<H, R> {
+        &self.egress
+    }
+
     /// The jar, to let its cookies go, as at the end of a session, or to
     /// put one in it that no answer set.
     #[must_use]
@@ -105,24 +111,22 @@ impl<H: Http, R: Resolver + Timer + Clock, C: Clock> Http for Keeping<H, R, C> {
     }
 }
 
-impl<H: Http, R> Egress<H, R> {
-    /// What the client answers `request`, which the policy let through, with
-    /// the cookies `jar` holds for its URL on it, and those of the answer
-    /// kept for that URL.
-    pub(super) async fn exchanged<C: Clock>(
-        &self,
-        request: Request,
-        jar: Option<&Jar<C>>,
-    ) -> Result<Response, HttpError> {
-        let Some(jar) = jar else {
-            return self.client.send(request).await;
-        };
-        let url = request.url.clone();
-        let response = self.client.send(carrying(request, jar)).await?;
-        // A cookie the jar refuses is not kept, and the answer stands.
-        let _refused = jar.store(&url.expose(), &response);
-        Ok(response)
-    }
+/// What `client` answers `request`, which the policy let through, with the
+/// cookies `jar` holds for its URL on it, and those of the answer kept for
+/// that URL.
+pub(super) async fn exchanged<S: Sends, C: Clock>(
+    client: &S,
+    request: Request,
+    jar: Option<&Jar<C>>,
+) -> Result<S::Answer, HttpError> {
+    let Some(jar) = jar else {
+        return client.exchange(request).await;
+    };
+    let url = request.url.clone();
+    let response = client.exchange(carrying(request, jar)).await?;
+    // A cookie the jar refuses is not kept, and the answer stands.
+    let _refused = jar.store(&url.expose(), S::head(&response));
+    Ok(response)
 }
 
 /// `request` with the cookies `jar` holds for its URL, where it carries none

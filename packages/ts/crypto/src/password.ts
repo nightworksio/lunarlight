@@ -43,9 +43,11 @@ import {
     type Random,
     byteLength,
     counts,
+    isDigit,
+    isWhole,
     utf8,
     wholeWithin,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import {
     base64,
     base64Bcrypt,
@@ -462,7 +464,7 @@ async function derived(
 
 /** The number `text` writes in decimal, as the PHC string format writes one, or a refusal. */
 function decimal(text: string): number {
-    const value = /^(?:0|[1-9]\d*)$/.test(text) ? Number(text) : Number.NaN;
+    const value = isWhole(text) ? Number(text) : Number.NaN;
     if (Number.isNaN(value) || value > MOST_PARAMETER) {
         throw new PasswordError('malformed');
     }
@@ -542,10 +544,14 @@ function bcryptRead(rest: string): Read {
         throw new PasswordError('unsupported');
     }
     const after = rest.slice(1);
-    // The cost is two digits between two `$`. A `$` past the first four characters is in the salt
-    // or the hash, which refuse it, so the first such digits are the cost where any are.
-    const cost = /\$(\d{2})\$/.exec(after)?.[1];
-    if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || cost === undefined) {
+    // The cost is two digits between two `$`, the first four characters, as the format writes it.
+    const cost = after.slice(1, 3);
+    const costed =
+        after.startsWith('$') &&
+        after.charAt(3) === '$' &&
+        isDigit(cost.codePointAt(0)) &&
+        isDigit(cost.codePointAt(1));
+    if (!['a', 'b', 'y'].includes(letter) || after.length !== 57 || !costed) {
         throw new PasswordError('malformed');
     }
     return {

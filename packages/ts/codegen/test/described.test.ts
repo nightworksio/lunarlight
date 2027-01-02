@@ -4,7 +4,7 @@ import { Schema } from '@nightworksio/lunarlight-schema';
 import { expect, test } from 'vitest';
 
 import { blockless } from '../src/doc.ts';
-import { type File, Generator, type Language, LANGUAGES, type Options } from '../src/index.ts';
+import { type File, Generator, GENERATED, type Language, type Options } from '../src/index.ts';
 import { lines } from '../src/writer.ts';
 import { described, documented, HOSTILE, INFOS } from './hostile.ts';
 
@@ -80,7 +80,7 @@ test('a description keeps its Markdown where the generator is asked to', () => {
 
 test('a description is plain text unless the generator is asked for its Markdown', () => {
     const bare = JSON.stringify({ $defs: { Pet: { type: 'string' } } });
-    for (const language of LANGUAGES) {
+    for (const language of GENERATED) {
         const plain = files(language, DESCRIBED, {});
         expect(files(language, DESCRIBED, { liveMarkdown: false })).toEqual(plain);
         expect(files(language, DESCRIBED, { liveMarkdown: true })).not.toEqual(plain);

@@ -1,0 +1,20 @@
+# The application, one component that answers every request, with its
+# key-value store and the SQLite database its host keeps its own tables in.
+spin_manifest_version = 2
+
+[application]
+name = "field-notes"
+version = "0.1.0"
+
+[[trigger.http]]
+route = "/..."
+component = "notes"
+
+[component.notes]
+source = "target/wasm32-wasip2/release/field_notes.wasm"
+key_value_stores = ["default"]
+sqlite_databases = ["default"]
+
+[component.notes.build]
+command = "cargo build --release --target wasm32-wasip2"
+watch = ["src/**/*.rs", "Cargo.toml"]

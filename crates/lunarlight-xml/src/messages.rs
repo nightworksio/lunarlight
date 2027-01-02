@@ -58,23 +58,35 @@ pub(crate) const fn kind_outside_root() -> Message<'static> {
 }
 
 /// An element is a tag, what is in it, and the tag that ends it. One element may be in another.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("elements are nested deeper than {limit}");
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("elements are nested deeper than {most}");
     Message::new("xml.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An element is a tag, what is in it, and the tag that ends it.
-pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("an element holds more than {limit} byte of text")
+pub(crate) fn kind_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("an element holds more than {most} byte of text")
     } else {
-        format!("an element holds more than {limit} bytes of text")
+        format!("an element holds more than {most} bytes of text")
     };
     Message::new("xml.kind.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
+}
+
+/// A node is one part of a document: an element, a text, a comment or an instruction.
+pub(crate) fn kind_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("a document holds more than {most} node")
+    } else {
+        format!("a document holds more than {most} nodes")
+    };
+    Message::new("xml.kind.too_many", english)
+        .public("most", most)
 }
 
 /// The character is written as U+ and its number, such as U+0007. The bytes are those of the text, counted from 0.

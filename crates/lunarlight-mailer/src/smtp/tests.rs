@@ -4,7 +4,7 @@ use lunarlight_http::UnansweredKind;
 use lunarlight_mail::{Kind, Stage};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedStream, sendable,
+    FakeRandom, ScriptedDialer, ScriptedStream, StoppedClock, StoppedTimer, sendable,
 };
 
 use super::*;
@@ -65,7 +65,7 @@ fn taking(stream: ScriptedStream) -> ScriptedStream {
 fn sent(server: Smtp, dialer: &ScriptedDialer) -> (Result<Carried, MailError>, Duration) {
     let clock = clock();
     let began = clock.now();
-    let timer = FakeTimer::new(&clock);
+    let timer = StoppedTimer::new(&clock);
     let transport = server.over(dialer, clock.clone(), timer.clone());
     let from = Mailbox::parse(FROM).unwrap();
     let random = FakeRandom::of([0xab; 16]);
@@ -280,8 +280,8 @@ fn no_credential_is_written_over_a_plain_session() {
 
 #[test]
 fn the_transport_shows_its_server_and_none_of_its_ports() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let dialer = ScriptedDialer::default();
     let transport = server(Opening::Tls)
         .signing_in(auth())

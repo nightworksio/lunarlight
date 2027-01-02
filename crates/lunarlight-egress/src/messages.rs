@@ -32,15 +32,6 @@ pub(crate) const fn entry_origin() -> Message<'static> {
     Message::plain("egress.entry.origin", "the entry is not a scheme and a host, with any port, on their own")
 }
 
-/// A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`, and the byte where in the entry it is, counted from 0.
-pub(crate) fn entry_at_byte(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{fault}, at byte {at}");
-    Message::new("egress.entry.at_byte", english)
-        .public("fault", fault.said())
-        .public("at", at)
-}
-
 /// A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`.
 pub(crate) fn listed_labels(place: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
     let place: Whole = place.into();
@@ -211,11 +202,11 @@ pub(crate) const fn login_control() -> Sentence<'static> {
 }
 
 /// A pin is the hash of a certificate a service may show.
-pub(crate) fn pins_too_large(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the list of pins is longer than {limit} bytes");
+pub(crate) fn pins_too_large(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("the list of pins is longer than {most} bytes");
     Sentence::new("egress.pins.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A pin is the hash of a certificate a service may show.
@@ -229,11 +220,11 @@ pub(crate) const fn pins_duplicate() -> Sentence<'static> {
 }
 
 /// A pin is the hash of a certificate a service may show.
-pub(crate) fn pins_too_many(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the list holds more than {limit} pins");
+pub(crate) fn pins_too_many(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("the list holds more than {most} pins");
     Sentence::new("egress.pins.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A pin is the hash of a certificate a service may show.
@@ -308,9 +299,9 @@ pub(crate) const fn tunnel_unlisted_port() -> Message<'static> {
     Message::plain("egress.tunnel.unlisted_port", "no tunnel is opened to that port")
 }
 
-/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`.
-pub(crate) const fn tunnel_unresolved() -> Sentence<'static> {
-    Sentence::plain("egress.tunnel.unresolved", "the tunnel's host could not be looked up")
+/// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. It is said alike whatever the host stands for, so the client learns nothing of the network behind the proxy.
+pub(crate) const fn tunnel_refused() -> Sentence<'static> {
+    Sentence::plain("egress.tunnel.refused", "the tunnel may not be opened to that host")
 }
 
 /// A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The reason is one of the messages under `inward`, about the address.

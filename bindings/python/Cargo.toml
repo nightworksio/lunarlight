@@ -20,6 +20,7 @@ publish = false
 [workspace.dependencies]
 lunarlight-bridge = { path = "../bridge", default-features = false }
 pyo3 = { version = "0.30.1", default-features = false, features = ["abi3-py311", "macros"] }
+zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 
 # The main workspace's lints, repeated by hand, since a crate of another
 # workspace inherits that workspace's table: `unsafe` stays forbidden, as
@@ -39,6 +40,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 same_length_and_capacity = "allow"
 
 [package]
@@ -54,9 +57,11 @@ publish.workspace = true
 
 [lib]
 # What Python loads, which maturin names `lunarlight_native/_native` with
-# the suffix of the stable ABI.
+# the suffix of the stable ABI. The `rlib` is for `tests/suite.rs` alone:
+# cargo builds a library before the tests of its crate only where they could
+# link it, which a `cdylib` alone is not, and the one build writes both.
 name = "lunarlight_python"
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 # One feature per component, one per layer that turns on the components of
 # that layer it carries (SPEC 2.3, ADR-0011), and one per part of a
@@ -75,39 +80,74 @@ default = [
   "messageformat-numbers",
   "webhook-id-token",
   "webhook-sign",
+  "zones",
 ]
 base = ["secret"]
 proof = ["cassette", "doctor"]
 edges = ["egress"]
-values = ["cloudevents", "locale", "problem", "trace"]
-engines = ["messageformat", "redact", "statement", "webhook"]
+values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
+engines = [
+  "hls",
+  "messageformat",
+  "openid",
+  "redact",
+  "session",
+  "statement",
+  "token",
+  "webauthn",
+  "webhook",
+]
 # The rules of a scrub are those of `redact`.
 cassette = ["redact", "lunarlight-bridge/cassette"]
 cloudevents = ["lunarlight-bridge/cloudevents"]
 doctor = ["lunarlight-bridge/doctor"]
 egress = ["lunarlight-bridge/egress"]
+# A playlist's address, which carries a credential where it is signed, is
+# handed as secrets beside the request.
+hls = ["lunarlight-bridge/hls"]
+# The byte ranges alone, which read no credential.
+http = ["lunarlight-bridge/http"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+openid = ["lunarlight-bridge/openid"]
 problem = ["lunarlight-bridge/problem"]
 redact = ["lunarlight-bridge/redact"]
+schedule = ["lunarlight-bridge/schedule"]
 # The hosts a secret is bound to, read as the engine reads them: a secret
 # itself is a value of Python's own, which no feature carries.
 secret = ["lunarlight-bridge/secret"]
+# A cookie's id and a form's tokens are handed as secrets beside the
+# request, and an id drawn as a text beside its answer.
+session = ["lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
+# Every key, token and code is handed as a secret beside the request, and
+# one a call makes as a text beside its answer.
+token = ["lunarlight-bridge/token"]
 # Every text of a trace passes through a redactor of `redact`.
 trace = ["redact", "lunarlight-bridge/trace"]
+# Every ceremony, record and response crosses as JSON text, and no secret
+# crosses at all.
+webauthn = ["lunarlight-bridge/webauthn"]
 webhook = ["lunarlight-bridge/webhook"]
-webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+# The Bot Framework's token, and an ID token taken once, over openid.
+webhook-id-token = ["webhook", "openid", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
+# A zone by its name, from the time zone database the bridge bundles, about
+# 230 KB: a host that has the database hands a zone's file over, and leaves
+# this out.
+zones = ["schedule", "lunarlight-bridge/zones"]
 
 [dependencies]
 # The surface every engine is reached through, with the components each
 # feature turns on.
 lunarlight-bridge.workspace = true
 pyo3.workspace = true
+# What wipes each value read from Python wherever it is dropped, a call
+# that fails on the way included.
+zeroize.workspace = true
 
 [lints]
 workspace = true

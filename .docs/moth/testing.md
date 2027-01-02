@@ -57,7 +57,7 @@ answer.status(200)?.json_at("/tags", &json!(["a b", "c&d"]))?;
 - `answer()` polls the application once, as a test of fakes needs.
   `send()` is the future, for a test whose runtime drives a port.
 - A part that cannot be written is told when the request is sent, as an
-  `Unasked`: a path that is no target, a header that is none, a value
+  `AskError`: a path that is no target, a header that is none, a value
   that is no JSON, or an application that waits.
 
 A form's fields, sent to a handler that takes a `Form`:
@@ -115,14 +115,33 @@ hello
 The value of a `Set-Cookie` and of a challenge is withheld there. A body
 is shown by its first 2048 characters.
 
+## Events and sockets
+
+An answer that is a stream of events is read to its end, and its body is what
+was written. Where the test itself publishes, `opened()` in place of `answer()`
+leaves the stream open, and `events()` hands over its `Writing`: each `piece()`
+is an event.
+
+`upgrading()` asks for a WebSocket, and `socket()` is the client's end of it.
+It is `lunarlight-socket`'s `WebSocket`, and the route's work runs as the test
+uses it:
+
+<!-- from: crates/lunarlight-moth/src/test_host/socket.rs -->
+
+```rust
+let mut socket = host.get("/echo").upgrading().answer()?.socket()?;
+answered(socket.send(SecretText::plain("hi")))??;
+assert_eq!(answered(socket.receive())??, Received::Text("hi".to_owned()));
+answered(socket.finished())?;
+```
+
 ## Acting as someone signed in
 
 A request is made as someone by an `Actor`, which puts what says so on
-its headers. `lunarlight-moth-auth` gives one with its `testing`
-feature, a `TestSession`: a session begun in the store the application
-admits sessions from.
+its headers. `lunarlight-moth-testkit` gives one, a `TestSession`: a
+session begun in the store the application admits sessions from.
 
-<!-- from: crates/lunarlight-moth-auth/src/test_session.rs -->
+<!-- from: crates/lunarlight-moth-testkit/src/session.rs -->
 
 ```rust
 let (sessions, random) = (Sessions::new(), FakeRandom::seeded(7));
@@ -135,11 +154,10 @@ host.get("/me").answer()?.status(401)?;
 - The session is one as any other, so the request passes the
   application's own admission and guards, and the test proves them.
 - `account.session().csrf()` is the token a form sends back.
-- The feature is off by default. Take it among the dev-dependencies:
+- No build that ships takes it. Take it among the dev-dependencies:
 
-```toml
-[dev-dependencies]
-lunarlight-moth-auth = { version = "0.1", features = ["testing"] }
+```sh
+cargo add --dev lunarlight-moth-testkit
 ```
 
 An actor of your own is a type with one method, `signs`, such as one
@@ -152,7 +170,7 @@ fakes, each in memory and doing what its port says:
 
 | Fake | Stands in for |
 |---|---|
-| `FakeClock`, `FakeTimer` | the time, and a wait, moved by the test |
+| `StoppedClock`, `StoppedTimer` | the time, and a wait, moved by the test |
 | `FakeRandom` | random bytes, from a seed |
 | `FakeKv` | the key-value store |
 | `ScriptedSql`, or SQLite in memory | the SQL database |
@@ -167,10 +185,10 @@ Rows for a test are made by a `Factory` of
 
 The audit log in a test, over a fake store, clock and random bytes:
 
-<!-- from: crates/lunarlight-moth/src/audit.rs -->
+<!-- from: crates/lunarlight-audit/src/lib.rs -->
 
 ```rust
-let clock = FakeClock::at("2026-12-16T09:00:00Z".parse()?);
+let clock = StoppedClock::at("2026-12-16T09:00:00Z".parse()?);
 let audit = Audit::new("audit", FakeKv::default(), clock, FakeRandom::seeded(7));
 answered(audit.record("user:7", "note.delete", "note:12"))??;
 ```
@@ -221,9 +239,14 @@ by a path, as the cases are the repository's.
 | `unwinds: false` | ends with a panic |
 | `packs: false` | has a platform that packs its answers |
 | `streams: false` | hands over a request or an answer whole |
+| `holds: false` | lets go of each request once it is answered |
 | `files: false` | gives its application no files |
 | `clients: false` | is told no client's address, as `wasmtime serve` is not, which `moth-wasi`'s suite is asked under |
 | `leave: false` | cannot let go of a client that takes nothing; otherwise what `leaving` makes |
+
+A host that holds a connection serves `conformance::holding(app)`, added last,
+which has a stream of events and a socket. The suite asks for the stream with
+the rest, and `talking(port)` asks for the socket.
 
 A host told no address is asked what it answers without one. No `Peer` is
 there, a `Forwarded` is not believed, a rate limit by the client holds nobody,

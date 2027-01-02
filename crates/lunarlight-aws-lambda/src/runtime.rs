@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use lunarlight_http::{Headers, HttpError, Method, Request, Response, TooLong, UnansweredKind};
 use lunarlight_secret::SecretText;
 
-use crate::error::{RuntimeError, Stopped};
+use crate::error::{RunError, RuntimeError};
 use crate::failure::Failure;
 use crate::invocation::{Context, Invocation, RequestId};
 
@@ -111,13 +111,13 @@ impl Runtime {
         let response = match answered {
             Ok(response) => response,
             Err(error) if error.unanswered() == UnansweredKind::TimedOut => return Next::Again,
-            Err(error) => return Next::Stop(Stopped::Unreachable(error)),
+            Err(error) => return Next::Stop(RunError::Unreachable(error)),
         };
         if !response.succeeded() {
-            return Next::Stop(Stopped::Refused(response.status));
+            return Next::Stop(RunError::Refused(response.status));
         }
         let Some(id) = header(&response.headers, ID).and_then(|id| RequestId::new(&id)) else {
-            return Next::Stop(Stopped::Unidentified);
+            return Next::Stop(RunError::Unidentified);
         };
         let deadline = match header(&response.headers, DEADLINE).map(|text| moment(&text)) {
             None => None,
@@ -208,7 +208,7 @@ pub enum Next {
     /// Ask again: the wait ended with nothing.
     Again,
     /// Stop: the runtime API is gone, or broken.
-    Stop(Stopped),
+    Stop(RunError),
 }
 
 /// What the runtime API said to an answer or a failure given to it.
@@ -232,13 +232,13 @@ impl Given {
     ///
     /// # Errors
     ///
-    /// [`Stopped::Refused`] where the runtime API answered with an error of
+    /// [`RunError::Refused`] where the runtime API answered with an error of
     /// its own, which Lambda's documentation asks a runtime to exit on.
-    pub fn of(answered: Result<Response, HttpError>) -> Result<Self, Stopped> {
+    pub fn of(answered: Result<Response, HttpError>) -> Result<Self, RunError> {
         match answered {
             Err(error) => Ok(Self::Lost(error)),
             Ok(response) if response.succeeded() => Ok(Self::Accepted),
-            Ok(response) if response.status >= 500 => Err(Stopped::Refused(response.status)),
+            Ok(response) if response.status >= 500 => Err(RunError::Refused(response.status)),
             Ok(response) => Ok(Self::Refused(response.status)),
         }
     }

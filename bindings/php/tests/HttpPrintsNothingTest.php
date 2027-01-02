@@ -55,6 +55,16 @@ final class HttpPrintsNothingTest extends TestCase
                 static fn(): object => Http\Headers::unwritable('X-Token', self::SECRET . "\n") ?? self::none(),
                 self::SHOWN,
             ],
+            Http\ShownHeaders::class => [
+                static fn(): object => Http\ShownHeaders::none()->with('X-Served-By'),
+                self::SHOWN,
+            ],
+            Http\ShownHeadersError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => new Http\ShownHeaders()->with(self::SECRET . ' '),
+                ),
+                self::SHOWN,
+            ],
             // A host name, a date and a media type are no secret.
             Http\HostName::class => [static fn(): object => Http\HostName::of('api.example'), self::SHOWN],
             Http\HostNameError::class => [
@@ -160,7 +170,7 @@ final class HttpPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             // A form may carry a password, and shows its names alone.
-            Http\FormLimits::class => [static fn(): object => new Http\FormLimits(), self::SHOWN],
+            Http\FormLimits::class => [static fn(): object => new Http\FormLimits()],
             Http\Form::class => [static fn(): object => Http\Form::read('password=' . self::SECRET), self::SHOWN],
             Http\FormError::class => [
                 static fn(): object => Printing::thrown(
@@ -169,7 +179,7 @@ final class HttpPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             // A form in parts may carry a password or a file, and shows its names alone.
-            Http\MultipartLimits::class => [static fn(): object => new Http\MultipartLimits(), self::SHOWN],
+            Http\MultipartLimits::class => [static fn(): object => new Http\MultipartLimits()],
             Http\Boundary::class => [static fn(): object => Http\Boundary::read('b') ?? self::none(), self::SHOWN],
             Http\Multipart::class => [static fn(): object => self::parts(), self::SHOWN],
             Http\FormPart::class => [
@@ -307,7 +317,7 @@ final class HttpPrintsNothingTest extends TestCase
             ],
             // What an answer says of being kept, and the version a server has, hold no secret; a
             // request's conditions hold its own headers, which show nothing of the others.
-            Http\CacheDirective::class => [static fn(): object => Http\CacheDirective::public(), self::SHOWN],
+            Http\CacheDirective::class => [static fn(): object => Http\CacheDirective::public()],
             Http\CacheControl::class => [static fn(): object => Http\CacheControl::unkept(), self::SHOWN],
             Http\CacheControlError::class => [
                 static fn(): object => Printing::thrown(static fn(): mixed => Http\CacheControl::of([])),

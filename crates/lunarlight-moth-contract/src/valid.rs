@@ -12,6 +12,7 @@ use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wi
 use lunarlight_said::Sentence;
 use lunarlight_schema::{Every, Failure, Schema};
 use lunarlight_typed::{Typed, Types, Unknown};
+use serde::de::DeserializeOwned;
 
 use crate::messages;
 use crate::places::{By, Places, placed};
@@ -24,20 +25,6 @@ pub const MOST_PLACES: usize = 32;
 /// long as whoever sent it wrote them, so the places are bounded by their
 /// bytes as well as by their number.
 pub const MOST_PLACES_BYTES: usize = 16 * 1024;
-
-/// The member of a problem that holds each place a body is off its type.
-pub(crate) const ERRORS: &str = "errors";
-
-/// The member of a problem that says whether a body is off at more places
-/// than [`ERRORS`] holds.
-pub(crate) const ERRORS_CUT: &str = "errors_cut";
-
-/// The member of a place that holds its JSON Pointer in the body.
-pub(crate) const POINTER: &str = "pointer";
-
-/// The member of a place that holds the keyword it does not meet, or the
-/// kind of the rule it breaks.
-pub(crate) const REASON: &str = "reason";
 
 /// The kind of the refusal of a body that is off its type.
 pub const INVALID: &str = "invalid_body";
@@ -92,7 +79,7 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// the `int32` of a string. What a schema may name is a string's
 /// `FORMATS`, a whole number's width of `lunarlight-codegen`'s `WIDTHS`,
 /// which says how a client holds it and holds no value, and a number's
-/// `float` or `double`. [`Contract::with`](crate::Contract::with) refuses
+/// `float` or `double`. [`Contract::with`](lunarlight_contract::Contract::with) refuses
 /// such a type as the application is built, where the route is described.
 /// Where it is not, the application does not start: its start names the
 /// route, the format, where it is and the one it most likely meant.
@@ -118,7 +105,7 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// answered in the same document.
 ///
 /// A route that reads its body so is described with
-/// [`Operation::checked`](crate::Operation::checked), and the contract's
+/// [`Operation::checked`](lunarlight_contract::Operation::checked), and the contract's
 /// document then describes the `422` and its two members. Each client
 /// reads them from the answer it was refused with, by its `invalid`.
 ///
@@ -134,7 +121,8 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// use std::task::Poll;
 ///
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_contract::{Typed, Valid};
+/// use lunarlight_moth_contract::Valid;
+/// use lunarlight_typed::Typed;
 /// use serde::Deserialize;
 ///
 /// #[derive(Deserialize)]
@@ -206,7 +194,8 @@ impl Invalid {
     /// whichever of the two said it.
     ///
     /// ```
-    /// use lunarlight_moth_contract::{Invalid, Pointer};
+    /// use lunarlight_json::Pointer;
+    /// use lunarlight_moth_contract::Invalid;
     ///
     /// let place = Pointer::root().child("address");
     /// let refused = Invalid::by_rule("address_taken", &place);
@@ -285,8 +274,7 @@ impl fmt::Display for Untyped {
 
 impl<C, T> Extract<C> for Valid<T>
 where
-    T: Typed + Send + 'static,
-    Json<T>: Extract<C, Refused = Refusal>,
+    T: Typed + DeserializeOwned + Send + 'static,
 {
     type Refused = Refusal;
 
@@ -298,27 +286,22 @@ where
         <Json<T> as Extract<C>>::wiring().and(schema)
     }
 
-    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Refusal> {
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         // A route's rules read the body before its handler does, and hand
         // on the value they passed.
         let passed = incoming.extensions().get::<Passed<T>>();
         if let Some(value) = passed.and_then(Passed::take) {
             return Ok(Self(value));
         }
-        let read = Json::<T>::extract(incoming, context);
-        // A body `Json` refuses for anything but its fit to `T` is no JSON
-        // the application reads, and is held to nothing.
-        if !matches!(read, Ok(_) | Err(Refusal::Unfit { .. })) {
-            return read.map(|Json(value)| Self(value));
-        }
-        let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        // A body that is no JSON the application reads is held to nothing, and
+        // one that is off its type is read into nothing.
+        let text = incoming.json()?;
         let checked = incoming.extensions().get::<Checked<T>>();
         let checked = checked.ok_or_else(|| Refusal::Unwired {
             need: Need::fault("a body held to its type, whose schema its route does not hold"),
         })?;
         match checked.schema.check_every(text, MOST_PLACES) {
-            Ok(every) if every.holds() => read.map(|Json(value)| Self(value)),
+            Ok(every) if every.holds() => Json::of(text).map(|Json(value)| Self(value)),
             Ok(every) => Err(invalid(&every).into()),
             Err(_) => Err(unchecked().into()),
         }

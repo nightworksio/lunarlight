@@ -1,0 +1,71 @@
+{
+  "component": "socket",
+  "case": "session/a-server-sends-nothing-after-a-message-it-gave-up-sending",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "long"
+      },
+      {
+        "writes": 2
+      },
+      {
+        "text": "after"
+      },
+      {
+        "torn": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "close": 1000
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "ends": null
+      },
+      {
+        "torn": null
+      },
+      {
+        "text": "more"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "8104"
+      },
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      true,
+      {
+        "written": ""
+      },
+      null,
+      {
+        "written": ""
+      },
+      {
+        "closed": 1000
+      },
+      {
+        "error": "it ended without a close"
+      },
+      true,
+      {
+        "error": "a frame was cut off as it was sent"
+      }
+    ]
+  }
+}

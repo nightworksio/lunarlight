@@ -18,7 +18,7 @@
 export { NotADial, type NotADialKind, Dial } from './dial.ts';
 export {
     type Arrived,
-    CONTROL,
+    MOST_CONTROL_BYTES,
     type FaultKind,
     FrameError,
     Frames,

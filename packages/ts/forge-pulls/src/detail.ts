@@ -3,7 +3,7 @@
 // can merge, and the pipeline of its head, each where its forge says it. A merge queue weighs these
 // before it hands a pull request on, and a forge that says nothing of one leaves it none.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { Account, type Forge, PullRequest, type Visibility } from '@nightworksio/lunarlight-forge';
 import {
     type Members,
@@ -76,7 +76,8 @@ interface DetailFields {
     readonly sourceProject: number | undefined;
     readonly targetProject: number | undefined;
     readonly fork: boolean | undefined;
-    readonly reviewers: readonly Account[];
+    readonly reviewers: readonly Account[] | undefined;
+    readonly requestedTeams: readonly string[] | undefined;
     readonly milestone: string | undefined;
     readonly association: string | undefined;
     readonly mergeable: boolean | undefined;
@@ -199,11 +200,22 @@ export class Detailed {
     }
 
     /**
-     * Who is asked to review it and has not yet: GitHub's and Forgejo's requested reviewers, and
-     * GitLab's reviewers.
+     * Who is asked to review it: GitHub's and Forgejo's requested reviewers, who have not yet, and
+     * GitLab's reviewers, who may have. None of them where nobody is asked, and nothing where the
+     * forge did not say: a caller that acts where nobody is asked is not to take the one for the
+     * other.
      */
-    reviewers(): readonly Account[] {
+    reviewers(): readonly Account[] | undefined {
         return this.#of.reviewers;
+    }
+
+    /**
+     * The teams asked to review it, each by its slug, on GitHub: none of them where no team is
+     * asked, and nothing where the forge did not say. GitLab asks no group so, and Forgejo's teams
+     * have no slug.
+     */
+    requestedTeams(): readonly string[] | undefined {
+        return this.#of.requestedTeams;
     }
 
     /** The title of the milestone it is in, where it is in one. */
@@ -311,10 +323,20 @@ function repositoryOf(found: Members, name: string): Members | undefined {
     return repository === undefined ? undefined : members(repository);
 }
 
-/** The accounts the list `found` names `name` holds, none where it is not there. */
-function accounts(forge: Forge, found: Members, name: string): readonly Account[] {
+/** The accounts the list `found` names `name` holds, or nothing where it is not there. */
+function accounts(forge: Forge, found: Members, name: string): readonly Account[] | undefined {
     const listed = maybe(found, name);
-    return listed === undefined ? [] : items(listed).map((account) => Account.read(forge, account));
+    return listed === undefined
+        ? undefined
+        : items(listed).map((account) => Account.read(forge, account));
+}
+
+/** The slugs of the teams `found` says are asked to review it, or nothing where it does not say. */
+function teams(found: Members): readonly string[] | undefined {
+    const listed = maybe(found, 'requested_teams');
+    return listed === undefined
+        ? undefined
+        : items(listed).map((team) => text(members(team), 'slug'));
 }
 
 /** The title of the milestone `found` names, where it names one. */
@@ -350,6 +372,7 @@ function hub(forge: Forge, found: Members): DetailFields {
                 ? undefined
                 : lower(headRepository) !== lower(basePath),
         reviewers: accounts(forge, found, 'requested_reviewers'),
+        requestedTeams: teams(found),
         milestone: milestone(found),
         association: maybeText(found, 'author_association'),
         mergeable: maybeFlag(found, 'mergeable'),
@@ -383,6 +406,7 @@ function lab(found: Members): DetailFields {
         targetProject: target,
         fork: source === undefined || target === undefined ? undefined : source !== target,
         reviewers: accounts('gitlab', found, 'reviewers'),
+        requestedTeams: undefined,
         milestone: milestone(found),
         association: undefined,
         mergeable: undefined,

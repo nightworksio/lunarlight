@@ -1,9 +1,10 @@
 //! Which certificates a client accepts, and which it shows.
 
 use std::error::Error;
-use std::fmt;
 use std::sync::Arc;
 
+use lunarlight_crypto::der::{self, Reader, Tag};
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -12,6 +13,8 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
 };
+
+use crate::messages;
 
 /// The bytes of a pin: a SHA-256.
 pub const PIN: usize = aws_lc_rs::digest::SHA256_OUTPUT_LEN;
@@ -37,9 +40,16 @@ pub struct Accepting<'a> {
     pub roots: Option<Roots<'a>>,
     /// The certificates accepted, each by its [`pin`], in place of any an
     /// authority signed. A pin trusts no root, so where there are pins the
-    /// roots are not asked. An empty list accepts no certificate at all: a
-    /// list that came out empty is a mistake, and reading it as no pins
-    /// would trust every authority there is.
+    /// roots are not asked. A pinned certificate is taken whatever name it
+    /// is for and whatever its dates say, past its end too: the pin names
+    /// the one certificate, and its owner rotates it. An empty list accepts
+    /// no certificate at all: a list that came out empty is a mistake, and
+    /// reading it as no pins would trust every authority there is.
+    ///
+    /// A pinned certificate is still held to its dates: one whose end has
+    /// passed, or whose start has not come, is refused, so a pin left in
+    /// place past its certificate's life is found at once. The name it is
+    /// for is not asked, as a pin names the one certificate itself.
     pub pins: Option<Vec<[u8; PIN]>>,
     /// The certificate shown to a service that asks who connects.
     pub identity: Option<Identity<'a>>,
@@ -210,9 +220,10 @@ pub(crate) fn beside(
     Ok(trusted)
 }
 
-/// A verifier that accepts only a pinned certificate, and still checks every
-/// signature the handshake makes with it: the certificate is public, and only
-/// the signature shows that whoever presents it holds its key.
+/// A verifier that accepts only a pinned certificate within its dates, and
+/// still checks every signature the handshake makes with it: the certificate
+/// is public, and only the signature shows that whoever presents it holds its
+/// key.
 #[derive(Debug)]
 struct Pinned {
     pins: Vec<[u8; PIN]>,
@@ -226,12 +237,20 @@ impl ServerCertVerifier for Pinned {
         _intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
         _ocsp_response: &[u8],
-        _now: UnixTime,
+        now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        if self.pins.contains(&pin(end_entity)) {
-            Ok(ServerCertVerified::assertion())
+        if !self.pins.contains(&pin(end_entity)) {
+            return Err(CertificateError::ApplicationVerificationFailure.into());
+        }
+        let (first, last) = dates(end_entity).ok_or(CertificateError::BadEncoding)?;
+        // A moment past what a second count holds is past every end.
+        let now = i64::try_from(now.as_secs()).unwrap_or(i64::MAX);
+        if now < first {
+            Err(CertificateError::NotValidYet.into())
+        } else if now > last {
+            Err(CertificateError::Expired.into())
         } else {
-            Err(CertificateError::ApplicationVerificationFailure.into())
+            Ok(ServerCertVerified::assertion())
         }
     }
 
@@ -260,6 +279,65 @@ impl ServerCertVerifier for Pinned {
             .signature_verification_algorithms
             .supported_schemes()
     }
+}
+
+/// The first and the last second the certificate `shown` holds, both
+/// included, in seconds since the Unix epoch.
+///
+/// Only what comes before its dates is walked, so a certificate of any key
+/// is read: a pin is what trusts it, and its key is the handshake's to check.
+fn dates(shown: &[u8]) -> Option<(i64, i64)> {
+    let mut certificate = Reader::new(der::whole(shown, Tag::SEQUENCE)?);
+    let mut signed = Reader::new(certificate.element(Tag::SEQUENCE)?);
+    signed.optional(Tag::explicit(0));
+    // Its serial number, the algorithm it is signed with and its issuer.
+    signed.element(Tag::INTEGER)?;
+    signed.element(Tag::SEQUENCE)?;
+    signed.element(Tag::SEQUENCE)?;
+    let mut validity = Reader::new(signed.element(Tag::SEQUENCE)?);
+    let first = moment(&mut validity)?;
+    let last = moment(&mut validity)?;
+    validity.end()?;
+    Some((first, last))
+}
+
+/// The instant the seconds of a certificate's dates are counted from.
+const EPOCH: jiff::civil::DateTime = jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0);
+
+/// The moment the next element of `reader` writes, in seconds since the Unix
+/// epoch: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from 50 are of the
+/// 1900s, or a `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds
+/// of UTC, as RFC 5280 has a certificate write them.
+fn moment(reader: &mut Reader<'_>) -> Option<i64> {
+    let century = reader.peek()? == Tag::UTC_TIME;
+    let written = reader.element(if century {
+        Tag::UTC_TIME
+    } else {
+        Tag::GENERALIZED_TIME
+    })?;
+    let digits = written.strip_suffix(b"Z")?;
+    let text = std::str::from_utf8(digits).ok()?;
+    if !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let (year, rest) = if century {
+        let year: i16 = text.get(..2)?.parse().ok()?;
+        let first = if year >= 50 { 1900 } else { 2000 };
+        // Two digits are 99 at most.
+        (year.saturating_add(first), text.get(2..)?)
+    } else {
+        (text.get(..4)?.parse().ok()?, text.get(4..)?)
+    };
+    if rest.len() != 10 {
+        return None;
+    }
+    let part = |at: usize| rest.get(at..)?.get(..2)?.parse::<i8>().ok();
+    let written =
+        jiff::civil::DateTime::new(year, part(0)?, part(2)?, part(4)?, part(6)?, part(8)?, 0);
+    // Counted by the calendar: the last day of 9999, which a certificate
+    // writes for no end at all (RFC 5280, 4.1.2.5), is past the last instant
+    // a `Timestamp` holds.
+    Some(written.ok()?.duration_since(EPOCH).as_secs())
 }
 
 /// Why TLS could not be made.
@@ -305,25 +383,18 @@ impl TlsError {
     }
 }
 
-impl fmt::Display for TlsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl TlsError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Roots { origin, reason } => {
-                write!(
-                    f,
-                    "the certificate authorities in {origin} could not be read: {reason}"
-                )
-            }
-            Self::Identity { reason } => {
-                write!(f, "the client's certificate could not be read: {reason}")
-            }
-            Self::Certificate { reason } => {
-                write!(f, "the server's certificate could not be read: {reason}")
-            }
-            Self::Unmade { reason } => write!(f, "TLS could not be set up: {reason}"),
+            Self::Roots { origin, reason } => messages::tls_roots(origin, reason),
+            Self::Identity { reason } => messages::tls_identity(reason),
+            Self::Certificate { reason } => messages::tls_certificate(reason),
+            Self::Unmade { reason } => messages::tls_unmade(reason),
         }
     }
 }
+
+lunarlight_said::says!(TlsError);
 
 impl Error for TlsError {}
 

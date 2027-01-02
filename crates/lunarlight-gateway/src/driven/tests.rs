@@ -3,7 +3,7 @@ use std::future::{pending, ready};
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::WebSocket;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets, answered};
+use lunarlight_testkit::{FakeRandom, ScriptedWebSockets, StoppedClock, StoppedTimer, answered};
 
 use super::*;
 use crate::driven::testing::Held;
@@ -19,21 +19,21 @@ fn at(second: i64) -> Timestamp {
 struct Pinged(Option<bool>);
 
 impl WebSocket for Pinged {
-    async fn send(&mut self, _: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, _: SecretText) -> Result<(), SocketError> {
         ready(Ok(())).await
     }
 
-    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), SocketError> {
         ready(Ok(())).await
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         pending().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let place = SecretText::plain("wss://chat.example/");
-        let broken = HttpError::new(lunarlight_http::UnansweredKind::Broken, &place, "gone");
+        let broken = SocketError::new(lunarlight_http::UnansweredKind::Broken, &place, "gone");
         ready(self.0.ok_or(broken)).await
     }
 
@@ -100,8 +100,8 @@ fn a_driver_waits_for_the_soonest_of_the_session_and_its_sockets() {
 
 #[test]
 fn what_a_socket_received_comes_before_the_time_and_the_time_comes_where_none_did() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let mut links = [linked(Some(true))];
     let heard = timer
         .ran(first(&mut links, Some(at(7)), &clock, &timer))
@@ -151,6 +151,7 @@ fn a_wait_runs_to_the_deadline_and_a_deadline_come_is_ticked() {
     assert!(driver.effects.is_empty(), "ticked before the deadline");
     assert_eq!(held.ran(driver.waited()), Ok(None));
     assert_eq!(driver.effects.len(), 1, "the deadline come was not ticked");
+    assert_eq!(sockets.finish(), Ok(()));
 }
 
 #[test]
@@ -159,4 +160,5 @@ fn a_wait_for_nothing_is_not_ready() {
     let sockets = ScriptedWebSockets::default();
     let mut driver = Driver::new(slack(), &sockets, &held.clock, &held.timer);
     assert_eq!(held.ran(driver.waited()), Err(Error::new(Reason::NotReady)));
+    assert_eq!(sockets.finish(), Ok(()));
 }

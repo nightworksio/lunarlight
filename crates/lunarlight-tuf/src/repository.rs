@@ -1,13 +1,14 @@
 //! Where a repository is, and the root it is trusted from.
 
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_encoding::percent::{Kept, encode};
 use lunarlight_http::{Base, Plain};
 
 use crate::error::{Error, File, Kind};
 use crate::kept::named;
+use crate::key::Ids;
 use crate::limits::Limits;
 use crate::roles::{Root, Target};
-use crate::signed::Signed;
+use crate::signed::{Role, Signed};
 
 /// What a target's path keeps as it is in a URL.
 const PATH: Kept = Kept::UNRESERVED.with(b"/");
@@ -25,6 +26,8 @@ pub struct Repository {
     /// The first root, read.
     pub(crate) first: Signed<Root>,
     pub(crate) limits: Limits,
+    /// Which ids a file may list a key under.
+    pub(crate) ids: Ids,
 }
 
 impl Repository {
@@ -49,16 +52,49 @@ impl Repository {
     ///
     /// [`Kind::BadUrl`] where an address has a login, a query or a
     /// fragment, or is no HTTP address; and as the root is refused:
-    /// [`Kind::Malformed`], [`Kind::SpecVersion`] or [`Kind::KeyId`]. Its
-    /// signatures are checked as it is first used.
+    /// [`Kind::Malformed`] or [`Kind::SpecVersion`]. Its signatures are
+    /// checked as it is first used.
     pub fn new(metadata: &str, targets: &str, root: &[u8]) -> Result<Self, Error> {
         let base = |url: &str| Base::new(url, Plain::Allowed).map_err(|_| Kind::BadUrl);
         Ok(Self {
             metadata: base(metadata)?,
             targets: base(targets)?,
-            first: Signed::read(root).map_err(|kind| Error::new(kind).about(File::Root))?,
+            first: Signed::read(root, Ids::Any)
+                .map_err(|kind| Error::new(kind).about(File::Root))?,
             limits: Limits::new(),
+            ids: Ids::Any,
         })
+    }
+
+    /// The same repository, where a file that lists a key under an id that
+    /// is not the key's hash is refused: the SHA-256 of its canonical form,
+    /// in lower-case hexadecimal.
+    ///
+    /// The specification takes any id that is unique in its file (TAP 12),
+    /// and a key counts once whatever ids it is listed under, so the
+    /// repository is followed either way. This is for one that holds itself
+    /// to the older rule, where a file that breaks it is a sign of a tool
+    /// gone wrong. Sigstore's eleventh root and the ones before it break it.
+    ///
+    /// ```
+    /// use lunarlight_tuf::{Error, Repository};
+    ///
+    /// fn strict(at: &str, root: &[u8]) -> Result<Repository, Error> {
+    ///     Repository::new(at, &format!("{at}/targets"), root)?.only_hashed_key_ids()
+    /// }
+    /// # assert!(strict("https://tuf.example", b"{}").is_err());
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::KeyId`], about [`File::Root`], where the first root breaks
+    /// the rule. Each file after it that does is refused as that too.
+    pub fn only_hashed_key_ids(mut self) -> Result<Self, Error> {
+        if self.first.role.unhashed() {
+            return Err(Error::new(Kind::KeyId).about(File::Root));
+        }
+        self.ids = Ids::Hashed;
+        Ok(self)
     }
 
     /// The same repository, read within `limits`.

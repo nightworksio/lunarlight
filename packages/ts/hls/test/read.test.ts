@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -208,13 +208,39 @@ test('a playlist is of one kind', () => {
         3,
     ]);
     const empty = read('#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS');
-    expect(empty.kind).toBe('multivariant');
+    expect(empty.kind).toBe('either');
     expect(empty.version).toBe(7n);
     expect(read('#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-VERSION:3').kind).toBe('media');
     expect(
         read('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="b"\n#EXT-X-START:TIME-OFFSET=1')
             .kind,
     ).toBe('multivariant');
+    // A skipped tag says nothing of the kind.
+    expect(read('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,REQ-X=1\nv.m3u8\n').kind).toBe('either');
+});
+
+// A line with spaces before its `#` is a tag or a comment to a player that trims it and an address
+// to one that does not, so it is neither here.
+test('a line with spaces before its hash is skipped for them', () => {
+    const media = read(
+        '#EXTM3U\n #EXT-X-KEY:METHOD=AES-128,URI="https://elsewhere.example/k"\n  # a comment\n#EXTINF:1,\ns.ts\n',
+        options(),
+    );
+    expect(reasons(media)).toEqual([
+        [2, 'indented'],
+        [3, 'indented'],
+    ]);
+    expect(resolved(media)).toEqual(['https://door.home:8443/library/1/s.ts']);
+    expect(media.tags).toHaveLength(2);
+    // It is no address of the variant before it, whose address comes after.
+    const variant = read('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n #v.m3u8\nv.m3u8\n');
+    expect(reasons(variant)).toEqual([[3, 'indented']]);
+    expect(variant.addresses[0]?.line).toBe(4);
+    expect(variant.kind).toBe('multivariant');
+    // Nor does it make a playlist a media one, as an address would.
+    expect(read('#EXTM3U\n #s.ts\n').kind).toBe('either');
+    // A `#` inside an address is the address's.
+    expect(read('#EXTM3U\n#EXTINF:1,\n s.ts#t=1\n').addresses[0]?.reference).toBe('s.ts#t=1');
 });
 
 test("a known tag's value is in its form", () => {
@@ -372,7 +398,7 @@ test('a definition names one variable in one way', () => {
     ).toEqual(['repeated_variable', 3]);
     const other = read('#EXTM3U\n#EXT-X-DEFINE:NAME="a",VALUE="",X-OTHER=1');
     expect(other.variables.get('a')).toBe('');
-    expect(other.kind).toBe('multivariant');
+    expect(other.kind).toBe('either');
 });
 
 test("an import reads the multivariant playlist's variables", () => {
@@ -392,6 +418,12 @@ test("an import reads the multivariant playlist's variables", () => {
         'bad_define',
         2,
     ]);
+    // A playlist no line makes multivariant may import, and is of neither kind.
+    const header = read(
+        '#EXTM3U\n#EXT-X-DEFINE:IMPORT="token"\n',
+        options(imported === undefined ? {} : { imported }),
+    );
+    expect([header.kind, header.variables.get('token')]).toEqual(['either', 't1']);
     const twice = new Variables().with('a', '1')?.with('b', '2');
     const first = thrown(() =>
         read(
@@ -442,7 +474,7 @@ test('a playlist is read within its limits', () => {
     const short = thrown(() =>
         read(text, new Options({ limits: exact.bytes(utf8(text).length - 1) })),
     );
-    expect([short.kind, short.limit, short.at, short.message]).toEqual([
+    expect([short.kind, short.most, short.at, short.message]).toEqual([
         'too_large',
         23,
         23,
@@ -451,7 +483,7 @@ test('a playlist is read within its limits', () => {
     const few = thrown(() =>
         read(text, new Options({ limits: new Limits().bytes(100).lines(2).expanded(0) })),
     );
-    expect([few.kind, few.limit, few.line, few.at]).toEqual(['too_many_lines', 2, 3, 19]);
+    expect([few.kind, few.most, few.line, few.at]).toEqual(['too_many_lines', 2, 3, 19]);
     const large = new Uint8Array([...utf8('#EXTM3U\n# '), 0xff]);
     expect(refused(large, new Options({ limits: new Limits().bytes(5) }))).toEqual([
         'too_large',
@@ -466,7 +498,7 @@ test('what variables add is held to its limit', () => {
     const enough = new Options({ limits: new Limits().expanded(8) });
     expect(read(text, enough).addresses[0]?.reference).toBe('12341234');
     const error = thrown(() => read(text, new Options({ limits: new Limits().expanded(7) })));
-    expect([error.kind, error.limit, error.line, error.at]).toEqual(['too_expanded', 7, 4, 55]);
+    expect([error.kind, error.most, error.line, error.at]).toEqual(['too_expanded', 7, 4, 55]);
 });
 
 test('a playlist never shows what it says', () => {
@@ -489,7 +521,7 @@ test('a playlist never shows what it says', () => {
         "Address { line: 3, role: 'attribute', tag: 'EXT-X-KEY', attribute: 'URI' }",
     );
     expect(JSON.stringify(read('#EXTM3U\n#EXT-X-VERSION:9'))).toBe(
-        '{"kind":"multivariant","version":"9","tags":2,"addresses":0,"skipped":0,"variables":0}',
+        '{"kind":"either","version":"9","tags":2,"addresses":0,"skipped":0,"variables":0}',
     );
     expect(inspect(new Options({ address: AT }))).not.toContain('door');
 });

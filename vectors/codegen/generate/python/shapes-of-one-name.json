@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/python/shapes-of-one-name",
+  "input": {
+    "language": "python",
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"a-b\":{\"type\":\"string\"},\"a_b\":{\"type\":\"string\"}}}"
+      ]
+    ],
+    "shapes": true
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "__init__.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom .root import Root as Root\n"
+        },
+        {
+          "path": "root.py",
+          "text": "# Generated from a JSON Schema. Edit the schema, not this file.\n\nfrom __future__ import annotations\n\nimport typing as _typing\n\n\nRoot = _typing.TypedDict(\n    \"Root\",\n    {\n        \"a-b\": \"_typing.NotRequired[str]\",\n        \"a_b\": \"_typing.NotRequired[str]\",\n    },\n)\n"
+        }
+      ]
+    }
+  }
+}

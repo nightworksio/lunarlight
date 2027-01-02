@@ -20,22 +20,25 @@ use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\Name;
 use Lunarlight\Crypto\Named;
 use Lunarlight\Crypto\NameKind;
+use Lunarlight\Crypto\Network;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
 use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
+use Lunarlight\Crypto\SelfSignedAuthority;
 use Lunarlight\Crypto\Tag;
 use Lunarlight\Crypto\Verifier;
 use RuntimeException;
 
 /**
  * What the classes of `Lunarlight\Crypto\` answer the vectors of `x509/read/`, `x509/chain/`,
- * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/` and `x5c/`, as the
- * crate's own runner answers them: a certificate is read back as the DER it was read from, each
- * extension is found by its type, a certificate made reads back as it was made, and its signature
- * holds by the key that signed it over its signed part and no other message.
+ * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/`,
+ * `x509/authority/` and `x5c/`, as the crate's own runner answers them: a certificate is read back
+ * as the DER it was read from, each extension is found by its type, a certificate made reads back
+ * as it was made, and its signature holds by the key that signed it over its signed part and no
+ * other message.
  */
 final class X509Answers
 {
@@ -48,6 +51,7 @@ final class X509Answers
         'x509/names/',
         'x509/make/',
         'x509/issue/',
+        'x509/authority/',
         'x5c/',
     ];
 
@@ -62,6 +66,7 @@ final class X509Answers
             str_starts_with($case, 'x509/names/') => self::names($input),
             str_starts_with($case, 'x509/make/') => self::make($input),
             str_starts_with($case, 'x509/issue/') => self::issue($input),
+            str_starts_with($case, 'x509/authority/') => self::owned($input),
             str_starts_with($case, 'x5c/') => self::chained($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };
@@ -146,6 +151,12 @@ final class X509Answers
         if ($input->has('keys_dates') && $input->any('keys_dates') === false) {
             $check = $check->ignoringTheKeysDates();
         }
+        if ($input->has('roots_dates') && $input->any('roots_dates') === false) {
+            $check = $check->ignoringTheRootsDates();
+        }
+        if ($input->has('ends') && $input->any('ends') === false) {
+            $check = $check->ignoringExpiry();
+        }
         if ($input->has('lists')) {
             $check = $check->against(array_map(
                 static fn(string $der): RevocationList => RevocationList::read(Decoded::base64($der)),
@@ -217,9 +228,58 @@ final class X509Answers
         $wanted = $asked();
         $issued = Authority::of($holder, $key)->issue($wanted, $certified);
         \assert($issued->key()->equals($certified), 'the certificate is issued for the key');
-        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+        // It is checked at its own first second, which may be before the authority's.
+        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))
+            ->ignoringTheRootsDates()
+            ->verify([$issued]);
 
         return self::signed($issued, $holder->key());
+    }
+
+    /**
+     * What `x509/authority/` answers, as `x509/make/` does of a certificate for a key. It is an
+     * authority a certificate is issued under.
+     *
+     * @return array{signed: string, signature: ?string}
+     */
+    private static function owned(Input $input): array
+    {
+        // Every part is read before any is asked, so a refusal leaves nothing of the case unread.
+        $key = self::key($input, 'key');
+        $name = $input->text('common_name');
+        $networks = array_map(
+            static fn(Input $written): array => [
+                (string) inet_pton($written->text('address')),
+                $written->number('bits'),
+            ],
+            $input->has('networks') ? $input->objects('networks') : [],
+        );
+        $purposes = $input->has('purposes') ? array_map(Purpose::from(...), $input->texts('purposes')) : null;
+        $permitted = $input->any('permitted') === null ? null : $input->texts('permitted');
+        $longest = $input->has('path_length') ? $input->number('path_length') : null;
+        $dates = $input->has('not_before') ? [$input->number('not_before'), $input->number('not_after')] : null;
+        $algorithm = $input->has('algorithm') ? KeyAnswers::algorithm($input->text('algorithm')) : null;
+
+        $networks = array_map(static fn(array $network): Network => Network::of(...$network), $networks);
+        $asked = $permitted === null
+            ? SelfSignedAuthority::ofAnyName($name)
+            : SelfSignedAuthority::permitting($name, $permitted, $networks);
+        if ($longest !== null) {
+            $asked = $asked->withPathLength($longest);
+        }
+        if ($dates !== null) {
+            $asked = $asked->holding(...$dates);
+        }
+        if ($purposes !== null) {
+            $asked = $asked->forPurposes($purposes);
+        }
+        if ($algorithm !== null) {
+            $asked = $asked->signedUnder($algorithm);
+        }
+        $made = $asked->sign($key);
+        Authority::of($made, $key);
+
+        return self::signed($made, $key->public());
     }
 
     /**

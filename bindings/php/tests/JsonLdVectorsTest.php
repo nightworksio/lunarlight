@@ -104,7 +104,12 @@ final class JsonLdVectorsTest extends VectorsTestCase
                 ],
                 $page->skipped(),
             ),
-            'stop' => $stop === null ? null : ['error' => $stop->kind(), 'at' => $stop->at],
+            'stop' => $stop === null ? null : [
+                'error' => $stop->kind(),
+                'at' => $stop->at,
+                'line' => $stop->pageLine,
+                ...($stop->most === null ? [] : ['most' => $stop->most]),
+            ],
             'nodes' => array_map(
                 static fn(Node $node): array => [
                     'block' => $node->block,

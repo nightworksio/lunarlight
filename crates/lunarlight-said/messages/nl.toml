@@ -1,0 +1,84 @@
+[joined.because]
+message = "{$what}: {$reason}"
+state = "reviewed"
+source = "48b30790ef6a87d7"
+
+[joined.because_withheld]
+message = "{$what}: {$reason}"
+state = "reviewed"
+source = "48b30790ef6a87d7"
+
+[joined.because_words]
+message = "{$what}: {$reason}"
+state = "reviewed"
+source = "48b30790ef6a87d7"
+
+[joined.at_byte]
+message = "{$what}, op byte {$at :integer useGrouping=never}"
+state = "reviewed"
+source = "ca046a349a963f43"
+
+[joined.at_line]
+message = "regel {$line :integer useGrouping=never}, kolom {$column :integer useGrouping=never}: {$what}"
+state = "reviewed"
+source = "fbb1c031edaf6217"
+
+[refused.file_too_long]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{het bestand is langer dan {$most :integer useGrouping=never} byte}}
+* {{het bestand is langer dan {$most :integer useGrouping=never} bytes}}
+"""
+state = "reviewed"
+source = "694bfa7165256620"
+
+[refused.text_too_long]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de tekst is langer dan {$most :integer useGrouping=never} byte}}
+* {{de tekst is langer dan {$most :integer useGrouping=never} bytes}}
+"""
+state = "reviewed"
+source = "6a94150915c2220a"
+
+[refused.file_too_large]
+message = "het bestand is groter dan wordt gelezen"
+state = "reviewed"
+source = "9884e597e206f2cf"
+
+[refused.too_deep]
+message = "de tekst is dieper genest dan {$most :integer useGrouping=never}"
+state = "reviewed"
+source = "01d405580c80a477"
+
+[refused.not_utf8]
+message = "de tekst is geen UTF-8"
+state = "reviewed"
+source = "ca9d567d1a1af2ea"
+
+[refused.unrandom]
+message = "er konden geen willekeurige bytes worden getrokken"
+state = "reviewed"
+source = "b8ef58eaf4c1476e"
+
+[refused.host_unrandom]
+message = "de host gaf geen willekeurige bytes"
+state = "reviewed"
+source = "c74664ab82ad7885"
+
+[unrandom.because]
+message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
+state = "reviewed"
+source = "cc7e016934844df5"
+
+[unrandom.thrown]
+message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
+state = "reviewed"
+source = "cc7e016934844df5"
+
+[explained.unrandom]
+message = "Er konden geen willekeurige bytes worden getrokken."
+state = "reviewed"
+source = "309841df84b30683"

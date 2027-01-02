@@ -39,9 +39,10 @@ each extractor says what it needs.
   a host's connections name what they read, as the section below says, and an
   application that lacks it does not start.
 - **A need of the route's own.** `Need::parameter(name)` is met by the
-  route's whole template, a group's prefix among it. A verified delivery,
-  a stream of events and a WebSocket are given by `App::webhook`,
-  `App::events` and `App::socket`, each to the routes it adds.
+  route's whole template, a group's prefix among it. A stream of events
+  and a WebSocket are given by `App::events` and `App::socket`, and a
+  verified delivery by `moth-webhook`'s `app.webhook`, each to the routes
+  it adds.
 - **A fault.** `Need::fault(why)` is met by nothing: what is taken cannot
   be made, such as a body of a type that has no schema.
 - **When it is asked.** An extractor is asked once, as its route is added,
@@ -53,9 +54,11 @@ each extractor says what it needs.
   `Wiring::keeping` puts beside each request of its route. It is the
   route's, and no state of the process.
 
-What a feature crate's middleware gives is a need too. `Sending`, the
-webhooks a handler writes, needs `app.run_webhooks` of `moth-webhook`: the
-route builds without it, and what it wrote would wait for ever.
+A part a feature crate keeps meets a need too: `Need::kept::<F>` is met
+where the application keeps a part of the type `F`, and nothing is put
+beside a request for it. `Sending`, the webhooks a handler writes and the
+context holds, needs the mark `app.run_webhooks` of `moth-webhook` keeps:
+the route builds without it, and what it wrote would wait for ever.
 
 A parameter is taken by a type that names it, a `Param<P>` whose `P` says
 its name and what its value is read as. `Path` hands over whatever the
@@ -81,6 +84,26 @@ reaches names it, on every host alike:
 and asks nothing of the start. A check that is stricter for whoever is
 signed in says it, as `SameOrigin` of `moth-auth` does: a session nobody
 looked for would read as none.
+
+`Wiring::changing(need)` names what a route whose method is not safe needs,
+and the fallback, which answers every method; a route whose method is safe
+needs none of it. `Wiring::meeting::<T>()` meets each `Need::given` of `T`
+that another extractor of the same route names.
+
+`Session` of `moth-auth` needs a check that its request was not forged of
+such a route, and `SameOrigin`, `SameOriginHeader` and `Unchecked` meet it,
+so a changing route that reads a session and checks nothing is refused
+`unwired` at the start.
+
+What middleware of the application's, `App::before`, and what is taken
+first, `App::admitting_first`, need of a change is needed of every route
+that changes something and of the fallback, whenever either was added, and
+each route's own extractors meet it.
+
+A route that holds a connection, and a connection its host holds,
+`App::connecting`, are held to what a change needs whatever their method,
+and only the `Origin` check of `App::listening` meets it: a `GET` that opens
+a socket is a safe request that no token is asked of.
 
 What nothing names is not found, so a guard that asks for a session and does
 not say so refuses everyone. `Need::is_unasked` tells an extractor that does

@@ -1,0 +1,120 @@
+{
+  "component": "contract",
+  "case": "read/a-document-of-3-0",
+  "input": {
+    "document": "{\n  \"openapi\": \"3.0.3\",\n  \"info\": {\n    \"title\": \"Notes\",\n    \"version\": \"2.4.0\",\n    \"description\": \"Notes kept for a team.\",\n    \"license\": {\"name\": \"MIT\"}\n  },\n  \"servers\": [{\"url\": \"https://notes.example/v2\"}],\n  \"tags\": [{\"name\": \"notes\"}],\n  \"security\": [{\"token\": []}],\n  \"paths\": {\n    \"/notes\": {\n      \"get\": {\n        \"operationId\": \"listNotes\",\n        \"tags\": [\"notes\"],\n        \"summary\": \"Every note.\",\n        \"parameters\": [\n          {\"$ref\": \"#/components/parameters/Limit\"},\n          {\"name\": \"tag\", \"in\": \"query\", \"schema\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}},\n          {\"name\": \"X-Trace\", \"in\": \"header\", \"schema\": {\"type\": \"string\"}}\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"A page of notes.\",\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Page\"}},\n              \"application/xml\": {\"schema\": {\"$ref\": \"#/components/schemas/Page\"}}\n            }\n          },\n          \"default\": {\"$ref\": \"#/components/responses/Failed\"}\n        }\n      },\n      \"post\": {\n        \"operationId\": \"createNote\",\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/NewNote\"}}\n          }\n        },\n        \"responses\": {\n          \"201\": {\n            \"description\": \"The note made.\",\n            \"headers\": {\"Location\": {\"schema\": {\"type\": \"string\"}}},\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Note\"}}\n            }\n          },\n          \"422\": {\"description\": \"Refused.\"}\n        }\n      }\n    },\n    \"/notes/{id}\": {\n      \"parameters\": [\n        {\"name\": \"id\", \"in\": \"path\", \"required\": true, \"schema\": {\"type\": \"string\", \"format\": \"uuid\"}}\n      ],\n      \"get\": {\n        \"responses\": {\n          \"200\": {\n            \"description\": \"The note.\",\n            \"content\": {\n              \"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Note\"}}\n            }\n          }\n        }\n      },\n      \"delete\": {\n        \"security\": [],\n        \"responses\": {\"204\": {\"description\": \"Gone.\"}}\n      }\n    },\n    \"/notes/{id}/export\": {\n      \"get\": {\n        \"operationId\": \"exportNote\",\n        \"parameters\": [\n          {\"name\": \"id\", \"in\": \"path\", \"required\": true, \"schema\": {\"type\": \"string\"}}\n        ],\n        \"responses\": {\n          \"200\": {\n            \"description\": \"The note as a file.\",\n            \"content\": {\n              \"application/octet-stream\": {\"schema\": {\"type\": \"string\", \"format\": \"binary\"}}\n            }\n          }\n        }\n      }\n    },\n    \"/notes/import\": {\n      \"post\": {\n        \"operationId\": \"importNotes\",\n        \"requestBody\": {\n          \"required\": true,\n          \"content\": {\"multipart/form-data\": {\"schema\": {\"type\": \"object\"}}}\n        },\n        \"responses\": {\"202\": {\"description\": \"Taken.\"}}\n      }\n    }\n  },\n  \"components\": {\n    \"parameters\": {\n      \"Limit\": {\n        \"name\": \"limit\",\n        \"in\": \"query\",\n        \"description\": \"How many notes a page holds.\",\n        \"schema\": {\"type\": \"integer\", \"minimum\": 1}\n      }\n    },\n    \"responses\": {\n      \"Failed\": {\n        \"description\": \"Anything else.\",\n        \"content\": {\"application/json\": {\"schema\": {\"type\": \"object\"}}}\n      }\n    },\n    \"securitySchemes\": {\n      \"token\": {\"type\": \"http\", \"scheme\": \"bearer\", \"bearerFormat\": \"JWT\"}\n    },\n    \"schemas\": {\n      \"Note\": {\n        \"type\": \"object\",\n        \"required\": [\"id\", \"text\"],\n        \"properties\": {\n          \"id\": {\"type\": \"string\"},\n          \"text\": {\"type\": \"string\", \"example\": \"Buy milk\"},\n          \"pinned_by\": {\"type\": \"string\", \"nullable\": true},\n          \"weight\": {\"type\": \"number\", \"minimum\": 0, \"exclusiveMinimum\": true},\n          \"cover\": {\"type\": \"string\", \"format\": \"byte\"}\n        }\n      },\n      \"NewNote\": {\n        \"type\": \"object\",\n        \"required\": [\"text\"],\n        \"properties\": {\"text\": {\"type\": \"string\"}},\n        \"xml\": {\"name\": \"note\"}\n      },\n      \"Page\": {\n        \"type\": \"object\",\n        \"required\": [\"notes\"],\n        \"properties\": {\n          \"notes\": {\"type\": \"array\", \"items\": {\"$ref\": \"#/components/schemas/Note\"}},\n          \"next\": {\"type\": \"string\", \"nullable\": true}\n        }\n      }\n    }\n  }\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "operations": [
+        {
+          "name": "listNotes",
+          "public": false
+        },
+        {
+          "name": "createNote",
+          "public": false
+        },
+        {
+          "name": "get notes by id",
+          "public": false
+        },
+        {
+          "name": "delete notes by id",
+          "public": true
+        },
+        {
+          "name": "exportNote",
+          "public": false
+        }
+      ],
+      "types": [
+        "NewNote",
+        "Note",
+        "Page"
+      ],
+      "carrier": {
+        "header": "authorization",
+        "bearer": true
+      },
+      "skipped": [
+        {
+          "at": "/info/description",
+          "kind": "unheld"
+        },
+        {
+          "at": "/info/license",
+          "kind": "unheld"
+        },
+        {
+          "at": "/servers",
+          "kind": "unheld"
+        },
+        {
+          "at": "/tags",
+          "kind": "unheld"
+        },
+        {
+          "at": "/paths/~1notes/get/tags",
+          "kind": "unheld"
+        },
+        {
+          "at": "/paths/~1notes/get/summary",
+          "kind": "unheld"
+        },
+        {
+          "at": "/paths/~1notes/get/parameters/2",
+          "kind": "parameter"
+        },
+        {
+          "at": "/paths/~1notes/get/responses/200/content/application~1xml",
+          "kind": "media_type"
+        },
+        {
+          "at": "/paths/~1notes/get/responses/default",
+          "kind": "response"
+        },
+        {
+          "at": "/paths/~1notes/post/requestBody",
+          "kind": "optional_body"
+        },
+        {
+          "at": "/paths/~1notes/post/responses/201/headers",
+          "kind": "unheld"
+        },
+        {
+          "at": "/paths/~1notes/post/responses/422",
+          "kind": "response"
+        },
+        {
+          "at": "/paths/~1notes~1{id}/parameters/0/schema",
+          "kind": "parameter_schema"
+        },
+        {
+          "at": "/paths/~1notes~1import/post",
+          "kind": "operation"
+        },
+        {
+          "at": "/components/parameters/Limit/description",
+          "kind": "unheld"
+        },
+        {
+          "at": "/components/parameters/Limit/schema",
+          "kind": "parameter_schema"
+        },
+        {
+          "at": "/components/securitySchemes/token/bearerFormat",
+          "kind": "unheld"
+        },
+        {
+          "at": "/components/schemas/NewNote/xml",
+          "kind": "keyword"
+        }
+      ],
+      "refused": {
+        "kind": "unread",
+        "at": "/paths/~1notes~1import/post/requestBody/content"
+      }
+    }
+  }
+}

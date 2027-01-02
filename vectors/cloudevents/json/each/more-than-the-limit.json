@@ -1,0 +1,13 @@
+{
+  "component": "cloudevents",
+  "case": "json/each/more-than-the-limit",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/s\",\"type\":\"t\"}]",
+    "limits": {
+      "events": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_events"
+  }
+}

@@ -3,7 +3,7 @@
 A cookie session's core, with no store and no cookie, as the Rust crate
 `lunarlight-session` keeps one: the same ids, the same keys, the same
 standings and the same decisions of the cross-site check, by the same
-names. It hashes with the bytes package's SHA-256 and draws from the
+names. It hashes with the shared package's SHA-256 and draws from the
 platform's random bytes, and needs nothing of Node's: it runs in a
 Worker as it does in Node.
 
@@ -25,7 +25,7 @@ const kept = id.key().toString(); // 'sha256:…'; never the id
 // On each request: the cookie's id is looked up by its key alone.
 const key = SessionKey.of(cookie);
 const limits = Limits.of().idle(3_600);
-const standing = limits.standing(record.created, record.seen, nowInSeconds);
+const standing = limits.standing(record.created, record.seen, new Date());
 // 'live', 'touch' (write `seen` again), 'idle' or 'expired' (end it)
 
 // And before anything is changed: the browser says where it was sent from.
@@ -45,11 +45,13 @@ site.check(
 - A `SessionKey` is the SHA-256 of an id, `sha256:` and 64 lowercase hex
   digits, compared in constant time: a copy of the store names no
   session a browser could present.
-- `Limits` counts whole seconds since the Unix epoch, as a session's times
-  are kept: two hours unused and a day at all unless the caller says. A
-  session is `expired` from its absolute lifetime on, which is asked
-  first, `idle` from its idle time on, and else `touch` once a minute, or
-  at half a shorter idle time, and `live` between.
+- `Limits` takes each time as a `Date`, read to its whole second, and each
+  lifetime in seconds: two hours unused and a day at all unless the caller
+  says. A store that keeps a session's times in seconds hands each as
+  `new Date(seconds * 1000)`, and a bare number is refused. A session is
+  `expired` from its absolute lifetime on, which is asked first, `idle` from
+  its idle time on, and else `touch` once a minute, or at half a shorter
+  idle time, and `live` between.
 - `CrossSite.sent` lets a safe method, a `Sec-Fetch-Site` of
   `same-origin` or `none`, and an `Origin` of the application's through
   as `own`; another `Origin`, and a `Sec-Fetch-Site` with none, are
@@ -91,6 +93,9 @@ await requireWasm(import('@nightworksio/lunarlight-wasm'));
 - A module that is missing, not started, built without `session`, or of
   another version than this package is refused, and the package's own code
   answers: `whyNot()` says which of those it was, in words for a log.
+- A module that breaks off where it panicked is asked nothing more: that call
+  and every later one throws an error of the kind `fault`, until a module
+  started anew is handed over, and `whyNot()` says so.
 - `requireWasm(module)`, or `useWasm(module, { required: true })`, requires
   the module for as long as the package is loaded: a module that is refused
   rejects with a `ModuleRequired`, and so does every call that finds no

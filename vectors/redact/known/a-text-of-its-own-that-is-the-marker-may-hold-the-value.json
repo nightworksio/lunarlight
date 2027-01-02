@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "known/a-text-of-its-own-that-is-the-marker-may-hold-the-value",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "REDACTED",
+          "replacement": "[REDACTED]"
+        }
+      ]
+    },
+    "text": "a REDACTED b"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED] b",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

@@ -2,10 +2,42 @@
 
 The configurations of the tools `lunarlight-check` runs, for a project
 that builds on Lunarlight to extend, so its checks read as Lunarlight's
-own do. They are no package: npm and Composer install none from a
-directory of a repository, and no release publishes one. A project takes
-a file from the commit of Lunarlight it pins, and keeps it in its own
-tree:
+own do.
+
+From 0.1.0 each `check-v<version>` release carries them as two packages
+of the same files, `lunarlight-check-presets`, each with its SHA-256
+beside it and an attestation of the run that packed it. npm installs the
+one from the release's address:
+
+```sh
+npm install --save-dev --save-exact \
+  https://github.com/nightworksio/lunarlight/releases/download/check-v<version>/lunarlight-check-presets-check-v<version>.tgz
+```
+
+The files are then in `node_modules/@nightworksio/lunarlight-check-presets/`.
+Composer installs the other through a repository of its own, in the
+project's `composer.json`, and puts the files in
+`vendor/nightworksio/lunarlight-check-presets/`:
+
+```json
+{
+  "repositories": [{
+    "type": "package",
+    "package": {
+      "name": "nightworksio/lunarlight-check-presets",
+      "version": "<version>",
+      "dist": {
+        "type": "zip",
+        "url": "https://github.com/nightworksio/lunarlight/releases/download/check-v<version>/lunarlight-check-presets-check-v<version>.zip"
+      }
+    }
+  }],
+  "require-dev": { "nightworksio/lunarlight-check-presets": "<version>" }
+}
+```
+
+A project may instead take a file from the commit of Lunarlight it pins,
+and keep it in its own tree:
 
 ```sh
 curl -sSfL --proto '=https' -o .config/lunarlight/gitleaks.toml \

@@ -38,7 +38,7 @@ use lunarlight_rand::Random;
 
 use crate::current::Current;
 use crate::error::{FailedKind, StoreError};
-use crate::kv::{Kv, Pair, Stamped, Versionstamp};
+use crate::kv::{Kv, Pair, Stamped, Versionstamp, key_held, value_held};
 use crate::messages;
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
@@ -59,7 +59,13 @@ const SPLIT_HEAD: usize = 13;
 
 /// How often a value is read again because it was replaced between the read
 /// of its head and the read of its pieces.
-const READS: usize = 8;
+const MOST_READS: usize = 8;
+
+/// The most bytes the parts a piece's key adds to the key of its value
+/// take, as [`key_bytes`](crate::key_bytes) counts them: sixteen digits
+/// of its generation and up to ten of its number, and a byte for each.
+/// A head's key adds less, one part of one byte.
+const MOST_PIECE_KEY_BYTES: usize = 17 + 11;
 
 /// What a head says.
 enum Head<'a> {
@@ -206,7 +212,7 @@ impl<K: Kv, R: Random> Pieced<K, R> {
     async fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let at = head(key);
         let mut missed = None;
-        for _ in 0..READS {
+        for _ in 0..MOST_READS {
             let Some(held) = self.kv.get(&at).await? else {
                 return Ok(None);
             };
@@ -254,25 +260,17 @@ impl<K: Kv, R: Random> Pieced<K, R> {
             head.extend(value);
             return Ok((head, Vec::new()));
         }
-        let needed = value.len().div_ceil(self.piece);
-        let count = u32::try_from(needed)
-            .ok()
-            .filter(|count| *count <= self.most)
-            .ok_or_else(|| {
-                StoreError::refused(format!(
-                    "a value of {} bytes needs {needed} pieces, and this store keeps one in at most {} of {} bytes",
-                    value.len(),
-                    self.most,
-                    self.piece
-                ))
-            })?;
         let mut drawn = [0; 8];
         self.random
             .fill(&mut drawn)
             .map_err(StoreError::unavailable)?;
         let generation = u64::from_be_bytes(drawn);
         let mut pieces = Vec::new();
-        for (bytes, number) in value.chunks(self.piece).zip(1..=count) {
+        // The value was held to `most` pieces before its head was read, so
+        // every piece is numbered.
+        let mut count = 0;
+        for (bytes, number) in value.chunks(self.piece).zip(1..=self.most) {
+            count = number;
             let at = piece(key, generation, number);
             match self.kv.set_if(&at, bytes.to_vec(), None).await {
                 Ok(Some(versionstamp)) => pieces.push((at, versionstamp)),
@@ -322,8 +320,9 @@ impl<K: Kv, R: Random> Pieced<K, R> {
 type Written = (Vec<u8>, Vec<(Vec<String>, Versionstamp)>);
 
 impl<K: Kv, R: Random> Pieced<K, R> {
-    /// The heads of the keys of `writes`, each read and held to what its
-    /// write expects, or the write whose head is not.
+    /// What each of `writes` replaces: the head of its key, read and held to
+    /// what the write expects, and nothing for a check, which replaces none
+    /// of it. Or the write whose head is not at what it expects.
     async fn heads(
         &self,
         writes: &[Write],
@@ -335,7 +334,7 @@ impl<K: Kv, R: Random> Pieced<K, R> {
                 let key = write.key().to_vec();
                 return Ok(Err(Together::Moved { place, key }));
             }
-            heads.push(held);
+            heads.push(held.filter(|_| !matches!(write, Write::Check { .. })));
         }
         Ok(Ok(heads))
     }
@@ -371,6 +370,10 @@ impl<K: Kv, R: Random> Pieced<K, R> {
                     key: head(&key),
                     expected,
                 }),
+                Write::Check { key, expected } => swaps.push(Write::Check {
+                    key: head(&key),
+                    expected,
+                }),
             }
         }
         Ok((swaps, pieces))
@@ -386,6 +389,9 @@ impl<K: Current, R> Current for Pieced<K, R> {}
 
 impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
         self.value(key).await
     }
 
@@ -397,6 +403,11 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
+        key_held(key, self.most_key())?;
+        value_held(&value, self.most_value())?;
         let at = head(key);
         let held = self.kv.get(&at).await?;
         if held.as_ref().map(|held| &held.versionstamp) != expected.as_ref() {
@@ -434,6 +445,7 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     /// after.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, self.kv.together())?;
+        Write::held(&writes, self.most_key(), self.most_value())?;
         let held = match self.heads(&writes).await? {
             Ok(held) => held,
             Err(moved) => return Ok(moved),
@@ -465,7 +477,28 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
         Ok(Together::Written(written))
     }
 
+    /// Less than the store beneath keeps by the parts a piece's key adds,
+    /// so every piece of a key it keeps is kept there.
+    fn most_key(&self) -> usize {
+        self.kv.most_key().saturating_sub(MOST_PIECE_KEY_BYTES)
+    }
+
+    /// As many pieces as it keeps, each full; or, where the store beneath holds
+    /// no whole piece, what it holds of a value kept in its head alone, after
+    /// the byte that says it is.
+    fn most_value(&self) -> usize {
+        let beneath = self.kv.most_value();
+        if beneath < self.piece {
+            return beneath.saturating_sub(1);
+        }
+        self.piece
+            .saturating_mul(usize::try_from(self.most).unwrap_or(usize::MAX))
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        if key.is_empty() {
+            return Err(StoreError::partless());
+        }
         let at = head(key);
         let Some(held) = self.kv.get(&at).await? else {
             return Ok(false);
@@ -560,4 +593,21 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
 fn headed(prefix: &[String], mut at: Vec<String>) -> Option<Vec<String>> {
     let last = at.pop()?;
     (last == HEAD && at.len() > prefix.len()).then_some(at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kv::key_bytes;
+
+    #[test]
+    fn a_piece_s_key_adds_at_most_what_is_kept_back_for_it() {
+        let key = vec!["k".to_owned()];
+        let longest = piece(&key, u64::MAX, u32::MAX);
+        assert_eq!(
+            key_bytes(&longest),
+            key_bytes(&key).saturating_add(MOST_PIECE_KEY_BYTES)
+        );
+        assert!(key_bytes(&head(&key)) < key_bytes(&key).saturating_add(MOST_PIECE_KEY_BYTES));
+    }
 }

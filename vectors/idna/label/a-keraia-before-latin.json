@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "label/a-keraia-before-latin",
+  "input": {
+    "label": "\u0375a"
+  },
+  "expect": {
+    "ok": false
+  }
+}

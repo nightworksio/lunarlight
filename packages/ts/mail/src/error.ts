@@ -1,6 +1,6 @@
 // Why an address, a message or an SMTP dialogue was refused, the same kinds in every language.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -112,7 +112,10 @@ const SAID: Readonly<Record<Kind, () => Message>> = {
 };
 
 /** Every kind of error. */
-export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
+export const KINDS: readonly Kind[] = kindsOf(SAID);
+
+/** What `kind` says, without where in a dialogue or what a server answered. */
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** Where in a dialogue a server answered, as an error names it. */
 export type Stage =
@@ -149,20 +152,14 @@ export interface Context {
  * the recipient's place and the lengths that did not fit where they are part of the reason; never
  * the server's words, which may repeat what the client said.
  */
-export class MailError extends Error implements Says {
+export class MailError extends KindedError<Kind> {
     override readonly name = 'MailError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** What went wrong, by the name it has in every language. */
-    readonly kind: Kind;
     /** What of the dialogue is part of the reason. */
     readonly context: Context;
 
     constructor(kind: Kind, context: Context = {}) {
         const message = saying(kind, context);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.context = context;
     }
 

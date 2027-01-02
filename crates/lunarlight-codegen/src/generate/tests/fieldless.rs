@@ -19,6 +19,7 @@ fn typescript_writes_a_struct_of_no_field_as_its_index_or_as_nothing() {
     };
     let plan = Plan {
         collisions: Vec::new(),
+        secret: false,
         named: std::collections::BTreeMap::new(),
         items: vec![
             planned("Bag", of(typed)),

@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 namespace Lunarlight\Ip {
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -32,7 +33,7 @@ namespace Lunarlight\Ip {
      * Why a text is not an address or a range: the kind of fault and nothing else. It holds nothing
      * of the text, so it may be printed wherever the text may not. Only the extension makes one.
      */
-    final class IpError extends RuntimeException
+    final class IpError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -100,6 +101,10 @@ namespace Lunarlight\Ip {
      * `010` as octal and another as decimal. IPv6 is written as RFC 4291 writes it. Nothing else is
      * read: no older IPv4 form, no brackets, and no zone, which is refused by a reason of its own,
      * since it names one of this machine's links and means nothing to another.
+     *
+     * Two addresses are never `==`, nor found by `in_array` without its strict flag, whatever they
+     * are: an address is equal to itself alone. Whether two are the same is asked of
+     * {@see Address::same()}.
      */
     final class Address implements Stringable
     {

@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/base64url-folded-and-indented-with-a-short-last-line",
+  "input": {
+    "gate": [
+      ">>?h~unter2?>>"
+    ],
+    "finds": "  Pj4_aH51bnRlcjI_P\n  j4"
+  },
+  "expect": {
+    "ok": true
+  }
+}

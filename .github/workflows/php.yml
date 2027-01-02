@@ -2,22 +2,31 @@
 # the newest: its formatting, clippy, bans and the analysis of its PHP
 # tests, and its suite, which answers the vectors of each component it
 # carries (php-ext.sh), built on Linux, on macOS and against a thread-safe
-# PHP, its clippy with each feature alone, its coverage and its mutants.
+# PHP, under the address sanitizer, its clippy with each feature alone, its
+# coverage and its mutants.
 # `just php-ext` runs the same, but for the clippy with each feature alone,
 # which is a job of its own.
 name: php
 
 on:
   pull_request:
-  # A batch is pushed to main, and this runs on each push.
+  # A batch is pushed to main, and this runs on each push, and on a push to
+  # a preflight/* branch, held as a pull request against main (ci.yml).
   push:
-    branches: [main]
+    branches: [main, "preflight/**"]
   # Every suite, nightly, the mutants aside, which are whole.yml's: a pull
   # request runs those its change reaches, and the push that lands it asks
   # nothing again (landed.py).
   schedule:
     - cron: "43 2 * * *"
+  # A run started by hand runs every suite, or on a branch but main those it
+  # names. What main's runs answer for is read of them whole (red.py).
   workflow_dispatch:
+    inputs:
+      suites:
+        description: The suites run, space separated, of php, php-platforms and php-sanitized; every one where it is empty, and on main
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,7 +35,7 @@ permissions:
 # and a push to main the run of the push before it, whose commits the next
 # run's base reaches.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref != 'refs/heads/main' && github.event_name == 'push') && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -35,9 +44,10 @@ env:
 
 jobs:
   # Whether a pull request reaches this workflow's suites (affected.py). A
-  # push runs every one of them, as a run started by hand and a night do, but
-  # where it brings the very commit a pull request's run passed on: it
-  # reaches what main left red before it, and no other (landed.py).
+  # push runs every one of them, as a night and a run started by hand that
+  # names none do, but where it brings the very commit a pull request's run
+  # passed on: it reaches what main left red before it, and no other
+  # (landed.py).
   reach:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -46,26 +56,31 @@ jobs:
       actions: read
     outputs:
       suites: ${{ steps.reach.outputs.run-suites }}
+      preflight: ${{ steps.preflight.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - if: ${{ github.event_name == 'pull_request' }}
+      # A preflight branch's merge base with main, which it is held against.
+      - id: preflight
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/preflight/') }}
+        run: echo "base=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
+      - if: ${{ github.event_name == 'pull_request' || steps.preflight.outputs.base != '' }}
         uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: test
       - id: landed
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ steps.preflight.outputs.base && 'pull_request' || github.event_name }}
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/landed.py php.yml >> "$GITHUB_OUTPUT"
       - id: reach
         env:
-          AGAIN: ${{ steps.landed.outputs.again }}
-          BASE: ${{ github.event.pull_request.base.sha || steps.landed.outputs.commit }}
+          AGAIN: ${{ steps.landed.outputs.again || github.ref != 'refs/heads/main' && inputs.suites || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.preflight.outputs.base || steps.landed.outputs.commit || github.ref != 'refs/heads/main' && inputs.suites && github.sha || '' }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
       # What landed.py reads once this commit has landed on main. GitHub can
       # name a base older than the one it merged with, and then nothing is
@@ -198,6 +213,70 @@ jobs:
       - run: .github/scripts/php-ext.sh vectors
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
+  # The suite under the address sanitizer, against a PHP built with it, as the
+  # extension is, on the nightly toolchain nightly.sh pins (sanitized.sh says
+  # how). It is what sees memory read after a fatal error or a fiber let go of
+  # it. Every night asks it, and so does a change of the extension's own
+  # sources. What a build of PHP takes is kept between runs, saved from main
+  # alone; the extension is built anew, as no other job takes what it builds.
+  php-ext-sanitized:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php-sanitized') }}
+    name: php-ext ${{ matrix.php }} ${{ matrix.threads }} sanitized
+    # Its clang and libraries are of this image, and so is the PHP kept.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+        threads: [nts, zts]
+    env:
+      CLANG: clang-18
+      SANITIZED_PHP: ${{ github.workspace }}/sanitized-php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # The registry alone.
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      # The PHP that installs what the suite is run by.
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          php-version: ${{ matrix.php }}
+          extension: "true"
+          tools: bindings/php/tests
+      - run: |
+          sudo apt-get install --yes --no-install-recommends clang-18 libclang-rt-18-dev llvm-18 pkg-config \
+            libicu-dev libsodium-dev libssl-dev libxml2-dev zlib1g-dev
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sanitized-php
+          key: php-sanitized-${{ matrix.php }}-${{ matrix.threads }}-${{ hashFiles('bindings/php/sanitized.sh', 'bindings/php/toolchain.sh') }}
+      - if: ${{ steps.kept.outputs.cache-hit != 'true' }}
+        env:
+          MINOR: ${{ matrix.php }}
+          THREADS: ${{ matrix.threads }}
+        run: bindings/php/sanitized.sh --php "$MINOR" "$THREADS" "$SANITIZED_PHP"
+      - if: ${{ steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sanitized-php
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+      # A PHP of the other kind would prove nothing of this one.
+      - env:
+          THREADS: ${{ matrix.threads }}
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          test "$("${SANITIZED_PHP}/bin/php" -n -r 'echo PHP_ZTS ? "zts" : "nts";')" = "$THREADS"
+      - run: .github/scripts/nightly.sh --install
+      - run: bindings/php/sanitized.sh "$SANITIZED_PHP"
+
   # ext-lunarlight's clippy without its features and with each alone
   # (php-ext.sh's features step), so a build that takes one component or
   # part builds clean by itself. Its lints do not change with the PHP, so it
@@ -232,13 +311,20 @@ jobs:
   # suite run with it (tests/suite.rs), on the oldest PHP. A push's mutants
   # converge as the workspace's do, through the ledger
   # `extension-mutants-ledger`, and whole.yml mutates every one over a week
-  # and keeps what it proved for the next push. A mutant takes about
-  # thirty-five seconds, the library built again incrementally and the
-  # suite run, and a shard's baseline, a whole build, about six minutes, so
-  # a shard takes 60 of them and ends in about 41 minutes, with room for
-  # those that run to their timeout. Sixteen shards, the most, take 960 a
-  # push. A pull request takes its change whole, so its shards take more:
-  # 112 of them end in about 80 minutes, inside the 105 a shard is given.
+  # and keeps what it proved for the next push. A pull request takes its
+  # change whole, less what its own earlier runs proved, which count where
+  # nothing since reaches the extension's suite (affected.py --mutants).
+  #
+  # Run 52971812947 measured 1,794 mutants over sixteen shards, 112 each: a
+  # baseline of 6 minutes, then a median of 31 seconds to build a mutant and
+  # 17 to test one that is caught, and 8 for one that does not build, so 68
+  # minutes a shard, about 45 of them builds and 22 tests. Its mutants were
+  # built with debug information and each ran the whole suite; they are built
+  # without it (Cargo.toml's `mutants` profile) and tested up to the first
+  # failure, so these are the most a shard is estimated to take until a run
+  # shows less. By them a shard of 60 ends in about 40 minutes, with room for
+  # mutants that run to their timeout; 128 shards, the most, take 7,680 a
+  # push, and 112 a shard stay inside the 105 minutes it is given.
   # The skips are in bindings/php/.cargo/mutants.toml. Its jobs build the
   # extension with what kit-setup's `php-ext` installs, and keep no cache,
   # since the kit's caches are those of the main workspace's lockfile.
@@ -252,6 +338,7 @@ jobs:
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       caller: extension
+      pull-request-base: ${{ needs.reach.outputs.preflight }}
       tiers: coverage ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
       working-directory: bindings/php
       cache: false
@@ -259,5 +346,34 @@ jobs:
       coverage-setup: php-ext
       coverage: ../../.github/scripts/php-ext.sh coverage
       mutants-setup: php-ext
+      mutants-most: 128
       mutants-per-shard: 60
       mutants-minutes: 105
+      mutants-reached: .github/scripts/affected.py --mutants php "$BASE"
+      mutants-proven-by: .github/workflows/whole.yml
+
+  # nightworksio/lunarlight's adapters held to the bar of the rest, by the
+  # kit's PHP tiers (kit-php.yml), `package / <tier>` in a run: every line
+  # of its src run by its tests (PHPUnit's report, kit-coverage.py), and
+  # every mutant of it noticed by them (Infection, infection.json5), on the
+  # oldest PHP. Its tests run over ext-lunarlight, which each job builds
+  # and has every PHP it starts load (bindings/php/loads.sh), Infection's
+  # run for each mutant among them. The adapters are four classes, some
+  # hundred mutants of a second or two each, so every run mutates them all
+  # and no night need take a share.
+  package:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'php') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      caller: package
+      pull-request-base: ${{ needs.reach.outputs.preflight }}
+      tiers: coverage ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'mutants' || '' }}
+      working-directory: packages/php/lunarlight
+      php-tools: bindings/php/tests
+      coverage-setup: php-ext
+      everything: true
+      before: ../../../bindings/php/loads.sh "${RUNNER_TEMP}/lunarlight-ini"

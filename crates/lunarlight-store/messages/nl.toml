@@ -48,6 +48,11 @@ message = """
 state = "reviewed"
 source = "2c7f4e0bd28a21af"
 
+[record.unmatched]
+message = "de beantwoorde wijzigingen zijn een lijst van {$given :integer useGrouping=never}, voor een lijst van {$listed :integer useGrouping=never}"
+state = "reviewed"
+source = "0176fe87b2dd485d"
+
 [migrate.unread]
 message = "welke migraties zijn uitgevoerd, kon niet worden gelezen: {$reason}"
 state = "reviewed"

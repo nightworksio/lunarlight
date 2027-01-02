@@ -59,11 +59,13 @@
 //!   sent, which is every answer of the case, each wait taken in order, and
 //!   the answer it came to, `{ "status" }`, or `{ "unanswered", "attempts" }`
 //!   with how many times it was sent where the last went unanswered.
-//! - `outcome/…`: `input` is `{ "hints", "answer" }`. `expect` is
-//!   `{ "ok": { "outcome", "after_ms" } }`: what the answer is to a
-//!   breaker, one of `answered`, `failed`, `throttled` and `untold`, and
-//!   for `throttled` the wait it names, `null` where it names none and for
-//!   every other outcome.
+//! - `outcome/…`: `input` is `{ "hints", "reset", "answer" }`, `reset`,
+//!   `true` where absent, whether a refusal for the rate limit names the
+//!   wait until its rate-limit fields say it resets, as a `retry`'s does.
+//!   `expect` is `{ "ok": { "outcome", "after_ms" } }`: what the answer
+//!   is to a breaker, one of `answered`, `failed`, `throttled` and
+//!   `untold`, and for `throttled` the wait it names, `null` where it
+//!   names none and for every other outcome.
 //! - `allowance/…`: `input` is `{ "most", "steps" }`: an allowance of
 //!   `most`, and what is done with it in turn, each step one of
 //!   `{ "reserve": <estimate> }`, `{ "spend": <amount> }`,
@@ -86,6 +88,21 @@
 //!   the wait the request was given for its turn, 0 where it had none and
 //!   `null` where it was refused, and how many requests the pace counts as
 //!   sent after the step.
+//! - `failure/…`: `input` is `{ "failure", "attempt", "most", "backoff",
+//!   "longest_ms", "draw" }`: a failure of a piece of work, whose try
+//!   numbered `attempt`, the first being 1, failed so, the work being tried
+//!   `most` times in all. `failure` is `{ "made", "reason", "after_ms",
+//!   "retry", "hints", "answer" }`, `made` naming how it was made, one of
+//!   `again`, `after` (with `after_ms`), `never` and `answered` (with an
+//!   `answer` and a `retry` and `hints` as above). `backoff` is `{
+//!   "first_ms", "longest_ms", "jitter" }`, `jitter` `false` where absent,
+//!   and where the case has none, a first wait of 1000 and a longest of
+//!   60000, unjittered. `draw`, where there is one, moves a jittered wait.
+//!   `expect` is `{ "ok": { "kind", "passes", "named_ms", "decided" } }`:
+//!   the failure's kind, whether trying again may do it, the wait it names
+//!   or `null`, and `{ "wait_ms" }`, how long the work waits before its
+//!   next try, or `{ "given_up": { "kind", "said" } }`, why it is tried no
+//!   more, in words.
 
 #[cfg(test)]
 mod runner {
@@ -95,12 +112,13 @@ mod runner {
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{
-        Allowance, Budget, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved, Retry, Retrying,
-        Unit, outcome,
+        Allowance, Backoff, Budget, Currency, Heard, Hint, Jitter, Outcome, Pace, Rate, Reserved,
+        Retry, Retrying, Tries, WorkError, outcome,
     };
+    use lunarlight_port::poll_once;
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp, poll_once};
+    use lunarlight_testkit::{FakeRandom, ScriptedHttp, StoppedClock, StoppedTimer};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -267,8 +285,8 @@ mod runner {
                 }
             });
         let start = Timestamp::from_second(1_700_000_000).unwrap();
-        let clock = FakeClock::at(start);
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::at(start);
+        let timer = StoppedTimer::new(&clock);
         let mut retrying = match (input.untimed, input.retry) {
             (false, settings) => Retrying::new(&http, &clock, &timer, retry(settings)),
             (true, None) => Retrying::once(&http),
@@ -332,6 +350,7 @@ mod runner {
     struct Counted {
         #[serde(default)]
         hints: Vec<Hinted>,
+        reset: Option<bool>,
         answer: Answer,
     }
 
@@ -339,7 +358,7 @@ mod runner {
         let input: Counted = serde_json::from_value(input).unwrap();
         let answer = answer(input.answer)
             .map_err(|kind| HttpError::new(kind, &SecretText::plain(URL), "the vector says so"));
-        let counted = outcome(&answer, &hints(input.hints));
+        let counted = outcome(&answer, &hints(input.hints), input.reset.unwrap_or(true));
         let after = match counted {
             Outcome::Throttled(after) => after.map(millis),
             _ => None,
@@ -376,7 +395,7 @@ mod runner {
 
     fn allowed(input: Json) -> Json {
         let input: Allowed = serde_json::from_value(input).unwrap();
-        let allowance = Allowance::new(Unit::TOKENS, input.most);
+        let allowance = Allowance::new(Currency::TOKENS, input.most);
         let mut reserved: Vec<Option<Reserved<'_>>> = Vec::new();
         let mut answers = Vec::new();
         for step in input.steps {
@@ -468,8 +487,8 @@ mod runner {
         let http = (0..reaching).fold(ScriptedHttp::default(), |http, _| {
             http.answering(Method::Get, URL, Response::new(200, Headers::new(), ""))
         });
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
+        let clock = StoppedClock::default();
+        let timer = StoppedTimer::new(&clock);
         let pace = Pace::new(&http, &clock, &timer, rate, budget);
         let get = || Request::new(Method::Get, URL.into());
         let mut answers = Vec::new();
@@ -491,8 +510,86 @@ mod runner {
         json!({ "ok": answers })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Failed {
+        failure: Made,
+        attempt: u32,
+        most: u32,
+        backoff: Option<Waits>,
+        longest_ms: u64,
+        draw: Option<u16>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Made {
+        #[serde(rename = "made")]
+        how: String,
+        reason: String,
+        after_ms: Option<u64>,
+        retry: Option<Settings>,
+        #[serde(default)]
+        hints: Vec<Hinted>,
+        answer: Option<Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Waits {
+        first_ms: u64,
+        longest_ms: u64,
+        #[serde(default)]
+        jitter: bool,
+    }
+
+    /// The failure a case makes, as it says it was made.
+    fn made(made: Made) -> WorkError {
+        let reason = made.reason;
+        match (made.how.as_str(), made.after_ms, made.answer) {
+            ("again", None, None) => WorkError::again(reason),
+            ("after", Some(after), None) => WorkError::after(reason, Duration::from_millis(after)),
+            ("never", None, None) => WorkError::never(reason),
+            ("answered", None, Some(answered)) => {
+                let answered = answer(answered).map_err(|kind| {
+                    HttpError::new(kind, &SecretText::plain(URL), "the vector says so")
+                });
+                WorkError::answered(reason, &answered, &retry(made.retry), &hints(made.hints))
+            }
+            (made, ..) => panic!("no such failure: {made}"),
+        }
+    }
+
+    fn failed(input: Json) -> Json {
+        let input: Failed = serde_json::from_value(input).unwrap();
+        let backoff = input.backoff.map_or(
+            Backoff::new(Duration::from_secs(1), Duration::from_mins(1)),
+            |waits| Backoff {
+                first: Duration::from_millis(waits.first_ms),
+                longest: Duration::from_millis(waits.longest_ms),
+                jitter: waits.jitter,
+            },
+        );
+        let failure = made(input.failure);
+        let tries = Tries::new(input.most, backoff, Duration::from_millis(input.longest_ms));
+        let decided = match tries.decide(input.attempt, &failure, input.draw) {
+            Ok(wait) => json!({ "wait_ms": millis(wait) }),
+            Err(given_up) => json!({ "given_up": {
+                "kind": given_up.kind().name(),
+                "said": given_up.to_string(),
+            } }),
+        };
+        json!({ "ok": {
+            "kind": failure.kind(),
+            "passes": failure.passes(),
+            "named_ms": failure.named().map(millis),
+            "decided": decided,
+        } })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("failure") => failed(input),
             Some("allowance") => allowed(input),
             Some("paced") => paced(input),
             Some("again") => again(input),

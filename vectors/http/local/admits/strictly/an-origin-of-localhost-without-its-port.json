@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/an-origin-of-localhost-without-its-port",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "http://localhost"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

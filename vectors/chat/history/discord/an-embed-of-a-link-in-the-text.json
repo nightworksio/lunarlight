@@ -1,0 +1,45 @@
+{
+  "component": "chat",
+  "case": "history/discord/an-embed-of-a-link-in-the-text",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "account": "80351110224678912",
+    "status": 200,
+    "headers": [],
+    "body": "[{\"id\":\"1566200000000000023\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":false,\"content\":\"https://example.org/r/1#lunarlight-release-1\",\"embeds\":[{\"type\":\"link\",\"title\":\"Release 1\",\"url\":\"https://example.org/r/1#lunarlight-release-1\"}]},{\"id\":\"1566200000000000021\",\"channel_id\":\"1566184281406177531\",\"author\":{\"id\":\"80351110224678912\",\"bot\":true},\"pinned\":true,\"embeds\":[{\"type\":\"rich\",\"title\":\"Release 2\",\"url\":\"https://example.org/r/2#lunarlight-release-2\"}]}]"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1566200000000000023",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        },
+        {
+          "id": "1566200000000000021",
+          "permalink": null,
+          "marker": "release-2",
+          "route": null,
+          "pinned": true,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null
+        }
+      ],
+      "next": null
+    }
+  }
+}

@@ -201,22 +201,26 @@ impl Files for Lacking {
             return Ok(false);
         }
         if self.is(Lack::RefusesAMoveItCopied) {
-            let moved = self.0.read(from, u64::MAX).await?.unwrap_or_default();
-            self.0.write(to, moved, kept).await?;
+            // A directory holds no bytes to copy, and is refused alone.
+            if let Ok(Some(moved)) = self.0.read(from, u64::MAX).await {
+                self.0.write(to, moved, kept).await?;
+            }
             return Err(FilesError::new(FilesErrorKind::Unsupported, from, ""));
         }
         if self.is(Lack::RefusesAMoveAndLosesTheFile) {
-            self.0.remove(from).await?;
+            // A directory is not taken away as a file, and is refused alone.
+            let _ = self.0.remove(from).await;
             return Err(FilesError::new(FilesErrorKind::Unsupported, from, ""));
         }
+        let file = self.0.directory_mode(from).is_none();
         let over = self.is(Lack::MovesOverAFile) || self.is(Lack::MovesOverAFileUntold);
         match self.0.rename(from, to, kept).await {
-            Ok(true) if self.is(Lack::CopiesOnAMove) => {
+            Ok(true) if file && self.is(Lack::CopiesOnAMove) => {
                 let moved = self.0.read(to, u64::MAX).await?.unwrap_or_default();
                 self.0.write(from, moved, kept).await?;
                 Ok(true)
             }
-            Ok(true) if self.is(Lack::MovesAFileEmpty) => {
+            Ok(true) if file && self.is(Lack::MovesAFileEmpty) => {
                 self.0.write(to, Vec::new(), kept).await?;
                 Ok(true)
             }
@@ -362,6 +366,9 @@ const CREATED: &str = "a file is made only where nothing stands";
 const CREATED_APART: &str = "a file is made at no name that is taken or has no way";
 const AT_ONCE: &str = "of several making a file at once one makes it";
 const MOVED: &str = "a move takes a file only to a name nothing stands at";
+const MOVED_WHOLE: &str = "a move takes a directory with all it holds and never into itself";
+const MOVED_THROUGH: &str = "a move goes through no file and makes no way it is not told to";
+const MOVED_AT_ONCE: &str = "of several moving to one name at once one does";
 const LOOKED: &str = "what stands at a path is told and when it was changed";
 const DIRECTORY_MADE: &str = "a directory is made once and never where a file stands";
 const DIRECTORY_REMOVED: &str = "a directory is taken away only where it holds nothing";
@@ -374,6 +381,13 @@ const NOT_THE_MAKERS: &str =
 const STILL_STANDS: &str = "a file moved still stands at the name it had";
 const UNSUPPORTED_CHANGED: &str = "a move refused as unsupported changed what stands";
 const TAKEN_CHANGED: &str = "a move to a name one stood at changed what stands";
+const NOT_ONE_MOVED: &str =
+    "of several that moved to one name at once, not exactly one was answered that it did";
+const OTHER_MOVED: &str =
+    "a name several moved to at once holds other bytes than those of the one that did";
+const STILL_STANDS_AT_ONCE: &str =
+    "a file moved at once with others still stands at the name it had";
+const NOT_AS_IT_WAS: &str = "a file that was not moved is not as it was";
 const NOT_TOLD_MADE: &str = "a directory was not told made where none stood, or was where one did";
 const OUT_OF_ORDER: &str =
     "a listing names other than what its directory holds, each as what it is, in order";
@@ -435,35 +449,89 @@ const FAILS: &[(Lack, &[(&str, &str)])] = &[
     ),
     (
         Lack::MovesNothing,
-        &[(MOVED, "a file was not moved to a name nothing stood at")],
+        &[
+            (MOVED, "a file was not moved to a name nothing stood at"),
+            (
+                MOVED_WHOLE,
+                "a directory was not moved to a name nothing stood at",
+            ),
+            (
+                MOVED_THROUGH,
+                "a move from below a file was not refused as escaped",
+            ),
+            (MOVED_AT_ONCE, NOT_ONE_MOVED),
+        ],
     ),
-    (Lack::CopiesOnAMove, &[(MOVED, STILL_STANDS)]),
+    (
+        Lack::CopiesOnAMove,
+        &[(MOVED, STILL_STANDS), (MOVED_AT_ONCE, STILL_STANDS_AT_ONCE)],
+    ),
     (
         Lack::MovesAFileEmpty,
-        &[(MOVED, "a file moved holds other bytes than it had")],
+        &[
+            (MOVED, "a file moved holds other bytes than it had"),
+            (MOVED_AT_ONCE, OTHER_MOVED),
+        ],
     ),
     (
         Lack::MovesOverAFile,
-        &[(MOVED, "a file was moved to a name one stood at")],
+        &[
+            (MOVED, "a file was moved to a name one stood at"),
+            (MOVED_AT_ONCE, NOT_ONE_MOVED),
+        ],
     ),
-    (Lack::MovesOverAFileUntold, &[(MOVED, TAKEN_CHANGED)]),
+    (
+        Lack::MovesOverAFileUntold,
+        &[(MOVED, TAKEN_CHANGED), (MOVED_AT_ONCE, NOT_AS_IT_WAS)],
+    ),
     // Each alone changes one of the two names a move that was not made
     // leaves as they were: the case holds both.
-    (Lack::CopiesOverAFileUntold, &[(MOVED, TAKEN_CHANGED)]),
-    (Lack::LosesTheFileNotMoved, &[(MOVED, TAKEN_CHANGED)]),
+    (
+        Lack::CopiesOverAFileUntold,
+        &[(MOVED, TAKEN_CHANGED), (MOVED_AT_ONCE, OTHER_MOVED)],
+    ),
+    (
+        Lack::LosesTheFileNotMoved,
+        &[(MOVED, TAKEN_CHANGED), (MOVED_AT_ONCE, NOT_AS_IT_WAS)],
+    ),
     (
         Lack::MovesWhatIsNotThereAsNothing,
-        &[(
-            MOVED,
-            "a move of what is not there was not refused as absent",
-        )],
+        &[
+            (
+                MOVED,
+                "a move of what is not there was not refused as absent",
+            ),
+            (
+                MOVED_THROUGH,
+                "a move that makes no directory was not refused as absent where one is missing",
+            ),
+        ],
     ),
-    (Lack::RefusesAMoveItMade, &[(MOVED, UNSUPPORTED_CHANGED)]),
+    (
+        Lack::RefusesAMoveItMade,
+        &[
+            (MOVED, UNSUPPORTED_CHANGED),
+            (
+                MOVED_WHOLE,
+                "a directory whose move was refused as unsupported is not as it was",
+            ),
+            (MOVED_AT_ONCE, NOT_AS_IT_WAS),
+        ],
+    ),
     // And each of these changes one of the two a move refused leaves.
-    (Lack::RefusesAMoveItCopied, &[(MOVED, UNSUPPORTED_CHANGED)]),
+    (
+        Lack::RefusesAMoveItCopied,
+        &[
+            (MOVED, UNSUPPORTED_CHANGED),
+            (
+                MOVED_AT_ONCE,
+                "a move refused as unsupported put a file at the new name",
+            ),
+        ],
+    ),
     (
         Lack::RefusesAMoveAndLosesTheFile,
-        &[(MOVED, UNSUPPORTED_CHANGED)],
+        &[(MOVED, UNSUPPORTED_CHANGED), (MOVED_AT_ONCE, NOT_AS_IT_WAS)],
     ),
     (
         Lack::SeesNoDirectory,
@@ -477,6 +545,12 @@ const FAILS: &[(Lack, &[(&str, &str)])] = &[
         &[
             (CREATED_APART, "a file whose making was refused was kept"),
             (MOVED, STILL_STANDS),
+            (
+                MOVED_WHOLE,
+                "a directory moved still stands at the name it had",
+            ),
+            (MOVED_THROUGH, "a move that was refused changed what stands"),
+            (MOVED_AT_ONCE, STILL_STANDS_AT_ONCE),
             (LOOKED, "a file never written was told to stand"),
             (DIRECTORY_MADE, NOT_TOLD_MADE),
         ],

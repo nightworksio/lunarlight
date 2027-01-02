@@ -1,6 +1,6 @@
 // What outlives a connection: the last event id and the wait asked for.
 
-import { headerFault } from '@nightworksio/lunarlight-bytes';
+import { headerFault } from '@nightworksio/lunarlight-shared';
 
 import { SseError } from './error.ts';
 

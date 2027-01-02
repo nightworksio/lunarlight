@@ -1,12 +1,20 @@
 // The wasm module as this package's engine: what the package hands it, and how its answers are read.
 
-import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
+import {
+    type Exports,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
+    handoff,
+    through as handed,
+} from '@nightworksio/lunarlight-handoff';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
+import { isWellFormed } from '@nightworksio/lunarlight-shared';
 
 import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
 import type { Keys } from './keys.ts';
-import { handedValues, knownValues, markerKeyOf } from './known.ts';
+import { handedValues, knownValues, longEnough, markerKeyOf } from './known.ts';
 import type { Finds } from './layers.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
@@ -22,13 +30,12 @@ export const VERSION = '0.0.0';
  * beside the rules, which name it by its place there, with its name at the same place in `names`:
  * the module holds it as a secret from there, and no secret is written into JSON.
  */
-interface Module {
-    readonly versions: () => string;
+interface Module extends Exports {
     readonly Redactor: new (rules: string, values: string[], names: Named) => Made;
     readonly Gate: new (values: string[]) => Finds;
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
-    readonly spelled: (spelling: string, value: string) => string;
-    readonly spellings: (value: string, eitherCase: boolean) => string;
+    readonly spelled: (spelling: string, value: string, name: string | undefined) => string;
+    readonly spellings: (value: string, name: string | undefined, eitherCase: boolean) => string[];
     readonly holdsKey: (keys: string, name: string) => boolean;
     readonly isReference: (name: Uint8Array) => boolean;
 }
@@ -41,10 +48,13 @@ export interface Compares {
     difference(held: string, taken: string): string;
 }
 
-/** A redactor of the module, whose answers are JSON. */
+/**
+ * A redactor of the module, whose answers are JSON, but for what it takes out of a text: each is a
+ * credential, handed as a text of its own, never inside JSON.
+ */
 interface Made {
     text(text: string): string;
-    taken(text: string): string;
+    taken(text: string): string[];
     scan(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): Running;
@@ -81,17 +91,42 @@ const taken = handoff<Module>('redact', VERSION, [
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
- * the redactor or of another version is refused, and the package's own code is used, which answers
- * the same: {@link whyNot} says which of those it was. The call made last decides, whichever settles
- * first, and one that is refused puts the package's own code back.
+ * the redactor, of another version or broken off is refused, and the package's own code is used,
+ * which answers the same: {@link whyNot} says which of those it was. The call made last decides,
+ * whichever settles first, and one that is refused puts the package's own code back. With
+ * `required`, it is {@link requireWasm}.
  */
-export function useWasm(given: unknown): Promise<boolean> {
-    return taken.use(given);
+export const useWasm: UseWasm = taken.useWasm;
+
+/**
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
+ *
+ * What the module cannot be handed, a text to spell that holds half of a character or a value to
+ * compare that is no JSON, is then a `TypeError`.
+ */
+export const requireWasm: RequireWasm = taken.requireWasm;
+
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
+
+/**
+ * Whether the module is asked for what it can be handed where `can` says so. What it cannot, the
+ * package's own code answers, and nothing does where a module is required.
+ *
+ * @throws TypeError, which says that a module reads `what` alone, where one is required.
+ */
+export function handable(can: boolean, what: string): boolean {
+    if (!can && taken.required()) {
+        throw new TypeError(`a module that is required reads ${what} alone`);
+    }
+    return can;
 }
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
+/** Whether the module can be handed `value` to spell: it reads half of a character as U+FFFD. */
+function spellable(value: string): boolean {
+    return handable(isWellFormed(value), 'whole characters');
 }
 
 /** The engine of a redactor made now, from `options`. */
@@ -103,7 +138,11 @@ export function engine(options: Options): Engine {
 /** The module's gate for `values`, where a module is in use. */
 export function gateOf(values: readonly string[]): Finds | undefined {
     const module = taken.module();
-    return module === undefined ? undefined : through(() => new module.Gate([...values]));
+    if (module === undefined) {
+        return undefined;
+    }
+    const gate = through(module, () => new module.Gate([...values]));
+    return { finds: (text) => through(module, () => gate.finds(text)) };
 }
 
 /**
@@ -116,26 +155,44 @@ export function alikeOf(
     moments: boolean,
 ): Compares | undefined {
     const module = taken.module();
+    if (module === undefined) {
+        return undefined;
+    }
     const lengths = [...hex].filter(
         (digits) => Number.isInteger(digits) && digits >= 1 && digits < 2 ** 32,
     );
-    return module === undefined
-        ? undefined
-        : new module.Alike(uuids, Uint32Array.from(lengths), moments);
+    const alike = through(
+        module,
+        () => new module.Alike(uuids, Uint32Array.from(lengths), moments),
+    );
+    return { difference: (held, again) => through(module, () => alike.difference(held, again)) };
 }
 
-/** `value` as the module writes it in `spelling`, where a module is in use. */
+/**
+ * `value` as the module writes it in `spelling`, where a module is in use and can be handed it. The
+ * module holds the value as a secret while it spells it, and hands the spelling back as a text of
+ * its own.
+ */
 export function spelledBy(value: string, spelling: string): string | undefined {
     const module = taken.module();
-    return module === undefined ? undefined : through(() => module.spelled(spelling, value));
+    return module === undefined || !spellable(value)
+        ? undefined
+        : through(module, () => module.spelled(spelling, value, undefined));
 }
 
-/** Every spelling the module writes of `value`, where a module is in use. */
-export function spellingsBy(value: string, eitherCase: boolean): string[] | undefined {
+/**
+ * Every spelling the module writes of `value`, a secret under `name` where it has one, where a
+ * module is in use and can be handed it: each handed back as a text of its own, never inside JSON.
+ */
+export function spellingsBy(
+    value: string,
+    name: string | undefined,
+    eitherCase: boolean,
+): string[] | undefined {
     const module = taken.module();
-    return module === undefined
+    return module === undefined || !spellable(value)
         ? undefined
-        : (JSON.parse(module.spellings(value, eitherCase)) as string[]);
+        : through(module, () => module.spellings(value, name, eitherCase));
 }
 
 /** Whether the module holds one of `keys` to be `name`, where one is in use. */
@@ -143,17 +200,19 @@ export function holdsKeyBy(keys: Keys, name: string): boolean | undefined {
     const module = taken.module();
     return module === undefined
         ? undefined
-        : through(() => module.holdsKey(JSON.stringify(writtenKeys(keys)), name));
+        : through(module, () => module.holdsKey(JSON.stringify(writtenKeys(keys)), name));
 }
 
 /** Whether the module holds `name`, a text's UTF-8, to be the name of a secret, where one is in use. */
 export function isReferenceBy(name: Uint8Array): boolean | undefined {
-    return taken.module()?.isReference(name);
+    const module = taken.module();
+    return module === undefined ? undefined : through(module, () => module.isReference(name));
 }
 
 /** A redactor of the module. */
 class Wasm implements Engine {
     readonly marker: string;
+    readonly #module: Module;
     readonly #made: Made;
 
     constructor(module: Module, options: Options) {
@@ -161,27 +220,33 @@ class Wasm implements Engine {
         const values: string[] = [];
         const names: Named = [];
         const rules = JSON.stringify(written(options, values, names));
-        this.#made = through(() => new module.Redactor(rules, values, names));
+        this.#module = module;
+        this.#made = through(module, () => new module.Redactor(rules, values, names));
+    }
+
+    /** What `call` asks of the module's redactor. */
+    #ask<T>(call: (made: Made) => T): T {
+        return through(this.#module, () => call(this.#made));
     }
 
     text(given: string, report: Report): string {
-        const { text, report: fired } = read(this.#made.text(given));
+        const { text, report: fired } = read(this.#ask((made) => made.text(given)));
         // Where nothing fired, nothing changed: what was given is answered, halves of characters and
         // all, which the module reads as UTF-8 and so as U+FFFD.
         return added(report, fired) ? text : given;
     }
 
     taken(given: string): string[] {
-        return JSON.parse(this.#made.taken(given)) as string[];
+        return this.#ask((made) => made.taken(given));
     }
 
     scan(given: string): Sighting[] {
-        return JSON.parse(this.#made.scan(given)) as Sighting[];
+        return JSON.parse(this.#ask((made) => made.scan(given))) as Sighting[];
     }
 
     value(value: unknown, report: Report): unknown {
         const json = JSON.stringify(value);
-        const { value: out, report: fired } = read(through(() => this.#made.value(json)));
+        const { value: out, report: fired } = read(this.#ask((made) => made.value(json)));
         added(report, fired);
         return out;
     }
@@ -189,43 +254,53 @@ class Wasm implements Engine {
     keyed(name: string): boolean {
         // The module answers a value and not this, so it is asked for one: what is under the name
         // comes back as the marker, a text, only where a key's rule removed it.
-        const { value } = read(this.#made.value(JSON.stringify({ [name]: {} })));
+        const json = JSON.stringify({ [name]: {} });
+        const { value } = read(this.#ask((made) => made.value(json)));
         return typeof Object.values(value as object)[0] === 'string';
     }
 
     stream(longestLine: number | undefined): Stream {
-        return new Streamed(this.#made.stream(longestLine));
+        return new Streamed(
+            this.#module,
+            this.#ask((made) => made.stream(longestLine)),
+        );
     }
 }
 
 /** A stream of the module, whose report is kept as the package's own stream keeps its. */
 class Streamed implements Stream {
     readonly report: Report = new Map();
+    readonly #module: Module;
     readonly #running: Running;
 
-    constructor(running: Running) {
+    constructor(module: Module, running: Running) {
+        this.#module = module;
         this.#running = running;
     }
 
     push(piece: Uint8Array): Uint8Array {
-        const out = this.#running.push(piece);
-        this.#told();
-        return out;
+        return this.#told((running) => running.push(piece));
     }
 
     finish(): Uint8Array {
-        const out = this.#running.finish();
-        this.#told();
-        return out;
+        return this.#told((running) => running.finish());
     }
 
-    /** What the module's stream has removed so far, which is every count there is. */
-    #told(): void {
-        const fired = JSON.parse(this.#running.report()) as Record<string, number>;
+    /**
+     * What `call` asks of the module's stream, and its report after: what it has removed so far,
+     * which is every count there is.
+     */
+    #told(call: (running: Running) => Uint8Array): Uint8Array {
+        const out = through(this.#module, () => call(this.#running));
+        const fired = JSON.parse(through(this.#module, () => this.#running.report())) as Record<
+            string,
+            number
+        >;
         for (const [rule, times] of Object.entries(fired)) {
             this.report.set(rule, times);
         }
         inOrder(this.report);
+        return out;
     }
 }
 
@@ -235,7 +310,17 @@ class Streamed implements Stream {
  * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
 function written(
-    { marker, namedKnown, keys, shapes, known, references, handed, markerKey }: Options,
+    {
+        marker,
+        namedKnown,
+        keys,
+        shapes,
+        known,
+        shortestKnown,
+        references,
+        handed,
+        markerKey,
+    }: Options,
     values: string[],
     names: Named,
 ): object {
@@ -244,6 +329,10 @@ function written(
         names.push(name);
         return values.push(value) - 1;
     };
+    // What is too short is left out here, where the redactor tells of it.
+    const { long } = longEnough(knownValues(known), shortestKnown);
+    const plain = long.filter(({ replacement }) => replacement === undefined);
+    const replaced = long.filter(({ replacement }) => replacement !== undefined);
     return {
         marker,
         named_known: namedKnown,
@@ -255,10 +344,14 @@ function written(
             proof,
             checksum,
         })),
-        known:
-            known === undefined
+        known: known === undefined ? undefined : plain.map(({ value, name }) => lent(value, name)),
+        replaced:
+            replaced.length === 0
                 ? undefined
-                : knownValues(known).map(({ value, name }) => lent(value, name)),
+                : replaced.map(({ value, name, replacement }) => ({
+                      text: replacement,
+                      known: [lent(value, name)],
+                  })),
         handed: handed === undefined ? undefined : handedValues(handed).map((value) => lent(value)),
         marker_key: key === undefined ? undefined : lent(key),
     };
@@ -283,16 +376,17 @@ function added(report: Report, fired: Record<string, number>): boolean {
 }
 
 /**
- * What `call` answers, or what the package's own code throws for what the module threw: a
+ * What `call` asks of `module`, or what the package's own code throws for what the module threw: a
  * {@link RuleError} or {@link TooMany} of the same kind, or a `TypeError` where what was handed over could not be read,
  * which is the caller's mistake.
  */
-function through<T>(call: () => T): T {
-    return handed(call, (kind, said) => {
+function through<T>(module: Module, call: () => T): T {
+    return handed(module, call, (kind, said) => {
         switch (kind) {
             case 'marker':
             case 'pattern':
             case 'known':
+            case 'replacement':
             case 'marker_key':
                 return new RuleError(kind, said);
             case 'too_many':

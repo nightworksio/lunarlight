@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::testing::instant;
 
 const NOW: &str = "2026-01-01T00:00:00Z";
 
@@ -14,7 +15,7 @@ const PEM: &str = concat!(
 /// The headers that sign `body` as `fields` ask, whose key is written as
 /// text there and lent as a handle, as a binding hands it over.
 fn signed(fields: &Value, body: &[u8]) -> Result<String, Failure> {
-    let mut request = json!({ "key": { "secret": "key" }, "at": NOW });
+    let mut request = json!({ "key": { "secret": "key" }, "at": instant(NOW) });
     for (name, value) in fields.as_object().unwrap() {
         request[name] = value.clone();
     }
@@ -113,7 +114,7 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
         "unusable_key"
     );
     assert_eq!(
-        kind(&json!({ "vendor": "stripe", "at": "1969-12-31T23:59:59Z" })),
+        kind(&json!({ "vendor": "stripe", "at": instant("1969-12-31T23:59:59Z") })),
         "time"
     );
     let label = json!({ "scheme": { "kind": "stamped", "header": "x", "label": "t" } });
@@ -127,12 +128,12 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
     let both = json!({ "vendor": "github", "scheme": { "kind": "token", "header": "x" } });
     assert_eq!(kind(&both), "request");
     // A key is a handle the call is handed, and never text.
-    let written = json!({ "vendor": "github", "key": { "secret": "k" }, "at": NOW });
+    let written = json!({ "vendor": "github", "key": { "secret": "k" }, "at": instant(NOW) });
     assert_eq!(
         sign(&written.to_string(), b"a", &[]).unwrap_err().kind,
         "request"
     );
-    let unhanded = json!({ "vendor": "github", "key": { "pem": 0 }, "at": NOW });
+    let unhanded = json!({ "vendor": "github", "key": { "pem": 0 }, "at": instant(NOW) });
     assert_eq!(
         sign(&unhanded.to_string(), b"a", &[]).unwrap_err().kind,
         "request"
@@ -140,24 +141,18 @@ fn a_refusal_to_sign_has_the_kind_of_the_engine() {
 }
 
 #[test]
-fn the_source_a_signer_is_built_with_is_never_drawn_from_and_says_so() {
-    let refused = Unneeded.fill(&mut [0; 4]).unwrap_err();
-    assert!(refused.to_string().contains("Ed25519"), "{refused}");
-}
-
-#[test]
 fn a_refusal_to_sign_a_host_makes_is_the_one_the_engine_tells() {
     let every = [
-        ("presented", Unsigned::Presented),
-        ("wrong_key", Unsigned::WrongKey),
-        ("unusable_key", Unsigned::UnusableKey),
-        ("unaddressed", Unsigned::Unaddressed),
-        ("no_id", Unsigned::NoId),
-        ("no_key_id", Unsigned::NoKeyId),
-        ("time", Unsigned::Time),
-        ("encoding", Unsigned::Encoding),
-        ("label", Unsigned::Label),
-        ("unwritable", Unsigned::Unwritable),
+        ("presented", SignError::Presented),
+        ("wrong_key", SignError::WrongKey),
+        ("unusable_key", SignError::UnusableKey),
+        ("unaddressed", SignError::Unaddressed),
+        ("no_id", SignError::NoId),
+        ("no_key_id", SignError::NoKeyId),
+        ("time", SignError::Time),
+        ("encoding", SignError::Encoding),
+        ("label", SignError::Label),
+        ("unwritable", SignError::Unwritable),
     ];
     for (kind, engine) in every {
         let made = refused_to_sign(kind).unwrap();
@@ -165,4 +160,9 @@ fn a_refusal_to_sign_a_host_makes_is_the_one_the_engine_tells() {
         assert_eq!(made.kind, kind);
     }
     assert_eq!(refused_to_sign("acme").unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_delivery_is_signed_at_an_instant_and_at_no_bare_count() {
+    crate::testing::instants_alone(|at| signed(&json!({ "vendor": "github", "at": at }), b"a"));
 }

@@ -1,0 +1,44 @@
+{
+  "component": "feed",
+  "case": "limits/an-atom-entry-as-deep-as-allowed",
+  "input": {
+    "text": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>a</id><content type=\"xhtml\"><div><p>x</p></div></content></entry><entry><id>b</id></entry></feed>",
+    "limits": {
+      "bytes": 4096,
+      "depth": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "format": "atom",
+      "title": null,
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": {
+            "markup": "xhtml",
+            "value": "<p>x</p>"
+          },
+          "published": null,
+          "updated": null
+        },
+        {
+          "id": "b",
+          "link": null,
+          "written_link": null,
+          "title": null,
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

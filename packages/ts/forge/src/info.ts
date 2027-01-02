@@ -5,16 +5,14 @@
 // what it did not say is told from what it said is not so: a filter that asks whether a repository
 // is archived must not read silence as no.
 
-import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Forge } from './forge.ts';
 import { type Visibility, flagged, named } from './owned.ts';
+import { type Properties, propertiesOf } from './properties.ts';
 import {
-    type Members,
     given,
     items,
-    malformed,
     maybe,
     maybeFlag,
     maybeNumber,
@@ -22,11 +20,7 @@ import {
     members,
     text,
     textIn,
-    within,
 } from './read.ts';
-
-/** A repository's custom properties, each with its values, in the order of their names. */
-export type Properties = readonly (readonly [string, readonly string[]])[];
 
 /**
  * A repository, as a forge describes it beside a webhook delivery or a package: its full path, and of
@@ -95,39 +89,8 @@ export function infoAt(path: string, said: Said = {}): RepositoryInfo {
 }
 
 /**
- * Each custom property GitHub's `custom_properties` sets, with its values, by name: one text, or
- * several for a property of several choices; one GitHub leaves unset, `null`, is left out. Nothing
- * where GitHub names none of them at all.
- *
- * @internal
- */
-export function propertiesOf(found: Members): Properties | undefined {
-    const node = maybe(found, 'custom_properties');
-    if (node === undefined) {
-        return undefined;
-    }
-    if (node.kind !== 'object') {
-        throw malformed(node);
-    }
-    const set: (readonly [string, readonly string[]])[] = [];
-    for (const value of within(node)) {
-        if (value.kind === 'null') {
-            continue;
-        }
-        const values = value.kind === 'string' ? [textIn(value)] : items(value).map(textIn);
-        // A map of the crate's keeps the last of a name written twice, having read each.
-        if (!value.shadowed) {
-            set.push([value.name(), values]);
-        }
-    }
-    return set.sort(([a], [b]) => byBytes(a, b));
-}
-
-/**
  * The repository `node` is, as GitHub, Forgejo and Gitea describe one beside something else, read as
  * `forge` writes it.
- *
- * @internal
  */
 export function hubInfo(forge: Forge, node: Node): RepositoryInfo {
     const found = members(node);
@@ -171,8 +134,6 @@ const LEVELS: ReadonlyMap<number, Visibility> = new Map([
 /**
  * The project `node` is, as GitLab describes one in a delivery. A level GitLab adds is read as
  * private, so it is never read as more open than it is.
- *
- * @internal
  */
 export function labInfo(node: Node): RepositoryInfo {
     const found = members(node);

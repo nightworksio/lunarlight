@@ -43,13 +43,8 @@ final class CsvClassesTest extends TestCase
             [
                 'DELIMITERS' => $tables['DELIMITERS'],
                 'KINDS' => array_column(self::pairs($tables['KINDS']), 0),
+                'LIMITS' => $tables['LIMITS'],
                 'MARK' => $tables['MARK'],
-                'MOST_BYTES' => $tables['MOST_BYTES'],
-                'MOST_CELLS' => $tables['MOST_CELLS'],
-                'MOST_CELL_BYTES' => $tables['MOST_CELL_BYTES'],
-                'MOST_FILE_CELLS' => $tables['MOST_FILE_CELLS'],
-                'MOST_ROWS' => $tables['MOST_ROWS'],
-                'MOST_ROW_BYTES' => $tables['MOST_ROW_BYTES'],
             ],
             [
                 'DELIMITERS' => array_map(
@@ -57,13 +52,15 @@ final class CsvClassesTest extends TestCase
                     Delimiter::cases(),
                 ),
                 'KINDS' => array_map(static fn(Reason $reason): string => $reason->value, Reason::cases()),
+                'LIMITS' => [
+                    'bytes' => $limits->mostBytes(),
+                    'cell_bytes' => $limits->mostCellBytes(),
+                    'cells' => $limits->mostCells(),
+                    'file_cells' => $limits->mostFileCells(),
+                    'row_bytes' => $limits->mostRowBytes(),
+                    'rows' => $limits->mostRows(),
+                ],
                 'MARK' => Writer::MARK,
-                'MOST_BYTES' => $limits->mostBytes(),
-                'MOST_CELLS' => $limits->mostCells(),
-                'MOST_CELL_BYTES' => $limits->mostCellBytes(),
-                'MOST_FILE_CELLS' => $limits->mostFileCells(),
-                'MOST_ROWS' => $limits->mostRows(),
-                'MOST_ROW_BYTES' => $limits->mostRowBytes(),
             ],
         );
         foreach (self::pairs([$tables['SIGNS']])[0] as $sign) {
@@ -90,10 +87,14 @@ final class CsvClassesTest extends TestCase
             self::assertSame($kind, $said[$kind]->kind());
             self::assertSame(Reason::from($kind), $said[$kind]->reason());
             self::assertStringContainsString($message, $said[$kind]->getMessage());
-            self::assertContains('csv.kind.' . $kind, Said::ids($said[$kind]->said()));
+            // A file too large is refused in the words every reader shares.
+            $id = $kind === 'too_large' ? 'said.refused.file_too_large' : 'csv.kind.' . $kind;
+            self::assertContains($id, Said::ids($said[$kind]->said()));
         }
         $large = $said['too_large'];
-        self::assertSame([null, 1, null], [$large->fileLine, $large->most, $large->at]);
+        self::assertSame([1, 1, 1], [$large->fileLine, $large->most, $large->at]);
+        self::assertSame([2, 2], [$said['too_many_rows']->fileLine, $said['too_many_rows']->at]);
+        self::assertSame([1, 0], [$said['unclosed']->fileLine, $said['unclosed']->at]);
         foreach (['too_many_rows', 'row_too_long', 'too_many_cells', 'too_many_file_cells', 'cell_too_long'] as $kind) {
             self::assertSame(1, $said[$kind]->most, "{$kind} says the limit it passed");
         }

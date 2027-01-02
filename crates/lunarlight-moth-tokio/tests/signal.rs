@@ -6,7 +6,8 @@
 
 #[cfg(test)]
 mod signal {
-    use lunarlight_moth::{App, Line};
+    use lunarlight_log::Line;
+    use lunarlight_moth::App;
     use lunarlight_moth_tokio::{Backend, Config, Host, Server};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;

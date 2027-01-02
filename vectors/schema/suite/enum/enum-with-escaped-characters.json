@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/enum/enum-with-escaped-characters",
+  "input": {
+    "description": "enum with escaped characters",
+    "schema": "{\"enum\": [\"foo\\nbar\", \"foo\\rbar\"]}",
+    "tests": [
+      {
+        "description": "member 1 is valid",
+        "data": "\"foo\\nbar\""
+      },
+      {
+        "description": "member 2 is valid",
+        "data": "\"foo\\rbar\""
+      },
+      {
+        "description": "another string is invalid",
+        "data": "\"abc\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package native_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -10,8 +11,8 @@ import (
 
 // components is every component this module has a package for.
 var components = []string{
-	"cassette", "cloudevents", "doctor", "egress", "locale", "messageformat",
-	"problem", "redact", "secret", "statement", "trace", "webhook",
+	"cassette", "cloudevents", "doctor", "egress", "hls", "http", "locale", "messageformat",
+	"openid", "problem", "redact", "schedule", "secret", "session", "statement", "token", "trace", "webauthn", "webhook",
 }
 
 func TestTheEngineCarriesEveryComponentAtThisVersion(t *testing.T) {
@@ -24,14 +25,24 @@ func TestTheEngineCarriesEveryComponentAtThisVersion(t *testing.T) {
 }
 
 func TestAComponentTheEngineIsBuiltWithoutIsAFault(t *testing.T) {
-	_, err := native.Run("nothing", func(*native.Frame) (struct{}, error) { return struct{}{}, nil })
+	_, err := native.Run(context.Background(), "nothing", func(*native.Frame) (struct{}, error) { return struct{}{}, nil })
 	if !errors.Is(err, lunarlight.ErrFault) {
 		t.Fatalf("a component that is not carried answers %v", err)
 	}
 }
 
+func TestATokenIsNeitherLentNorTakenBeforeOpenIDIsLoaded(t *testing.T) {
+	if native.IDToken("a token") != nil {
+		t.Fatal("a token is lent before openid is loaded")
+	}
+	_, err := native.Run(context.Background(), "secret", func(f *native.Frame) (any, error) { return native.TakeIDToken(f) })
+	if !errors.Is(err, lunarlight.ErrFault) {
+		t.Fatalf("a token taken before openid is loaded answers %v", err)
+	}
+}
+
 func TestAFunctionOfAnotherShapeIsAFault(t *testing.T) {
-	_, err := native.Run("secret", func(f *native.Frame) (struct{}, error) {
+	_, err := native.Run(context.Background(), "secret", func(f *native.Frame) (struct{}, error) {
 		_, err := f.Call("lunarlight_secret_new")
 		return struct{}{}, err
 	})

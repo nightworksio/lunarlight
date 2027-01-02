@@ -6,7 +6,6 @@
  */
 
 export { Address, MOST_MESSAGE_ID, Mailbox, MessageId } from './address.ts';
-export { isHostName } from './characters.ts';
 export { Attachment, MIXED_BOUNDARY, MOST_BASE64_LINE, RELATED_BOUNDARY } from './attachment.ts';
 export { Auth, type Mechanism } from './auth.ts';
 export { Dialogue, NEXTS, type Opening, QUIT, type Step, port } from './dialogue.ts';
@@ -25,6 +24,7 @@ export {
     MOST_RECIPIENTS,
     MailError,
     type Stage,
+    says,
 } from './error.ts';
 export { MOST_ENCODED_LINE, MOST_ENCODED_WORD, MOST_FIELD_NAME, MOST_HEADER_LINE } from './head.ts';
 export {

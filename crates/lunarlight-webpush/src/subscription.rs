@@ -2,6 +2,7 @@
 //! push to it is sealed for.
 
 use lunarlight_crypto::{AgreementPublicKey, AuthSecret};
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value};
 
@@ -73,15 +74,23 @@ impl Subscription {
     /// # Errors
     ///
     /// [`Kind::Subscription`] where the JSON is longer than
-    /// [`MOST_SUBSCRIPTION_BYTES`], is not an object, or has no `endpoint`,
-    /// `keys.p256dh` or `keys.auth` as text, and then the errors of
-    /// [`from_base64url`](Self::from_base64url).
+    /// [`MOST_SUBSCRIPTION_BYTES`], is not an object, names a member twice
+    /// at any depth, or has no `endpoint`, `keys.p256dh` or `keys.auth` as
+    /// text, and then the errors of [`from_base64url`](Self::from_base64url).
+    ///
+    /// It is read by `json`'s reader of a stranger's text: of two members
+    /// with one name `serde_json` keeps the later and other readers the
+    /// first, so a subscription that has one would be sent to one endpoint
+    /// here and to another by a reader beside it.
     pub fn from_json(json: &[u8]) -> Result<Self, Error> {
         let refused = || Error::new(Kind::Subscription);
         if json.len() > MOST_SUBSCRIPTION_BYTES {
             return Err(refused());
         }
-        let Ok(Value::Object(mut object)) = serde_json::from_slice::<Value>(json) else {
+        let written = std::str::from_utf8(json).map_err(|_| refused())?;
+        let within = lunarlight_json::Limits::new().bytes(MOST_SUBSCRIPTION_BYTES);
+        let Ok(Value::Object(mut object)) = strict::unique::<Value>(written, within, Mark::Refused)
+        else {
             return Err(refused());
         };
         let endpoint = text(&mut object, "endpoint").ok_or_else(refused)?;
@@ -91,6 +100,23 @@ impl Subscription {
         let p256dh = text(&mut keys, "p256dh").ok_or_else(refused)?;
         let auth = text(&mut keys, AUTH).ok_or_else(refused)?;
         Self::from_base64url(&endpoint, &p256dh, &Secret::named(AUTH, auth))
+    }
+
+    /// The same subscription, where its endpoint is at one of the push
+    /// services browsers subscribe through, as
+    /// [`Endpoint::service`] says. An endpoint comes from a stranger, and
+    /// the application posts to it for as long as the subscription lives,
+    /// so one at any other host is refused before it is stored.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Service`] where the endpoint is at no push service that is
+    /// known.
+    pub fn known(self) -> Result<Self, Error> {
+        match self.endpoint.service() {
+            Some(_) => Ok(self),
+            None => Err(Error::new(Kind::Service)),
+        }
     }
 
     /// Where the browser takes its pushes.

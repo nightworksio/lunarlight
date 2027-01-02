@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "call/mastodon/status-reply-with-all-its-caller-says",
+  "input": {
+    "call": "status",
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "text": "Deze is uit",
+    "statuses": {
+      "visibility": "unlisted",
+      "language": "nl",
+      "warning_written": "two  spaces "
+    },
+    "replying_to": "109372843234",
+    "key": "Mine:1/a b"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://mastodon.example/api/v1/statuses",
+      "headers": [
+        "Idempotency-Key: Mine:1/a b",
+        "Authorization: Bearer test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "status": "Deze is uit",
+        "language": "nl",
+        "spoiler_text": "two  spaces ",
+        "visibility": "unlisted",
+        "in_reply_to_id": "109372843234"
+      },
+      "repeatable": true
+    }
+  }
+}

@@ -6,7 +6,7 @@ fn read_text(text: &str) -> Result<Vec<Entry>, Error> {
 }
 
 fn refused(text: &str) -> String {
-    read_text(text).unwrap_err().to_string()
+    read_text(text).unwrap_err().with_path().to_string()
 }
 
 #[test]

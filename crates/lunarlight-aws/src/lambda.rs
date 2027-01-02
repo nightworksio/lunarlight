@@ -31,11 +31,13 @@ use std::net::IpAddr;
 use lunarlight_encoding::{decode_base64, encode_base64_onto, encoded_base64_length};
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
 use lunarlight_json::{Kind, Node, Options, Value, parse_unique, quote_into, quoted};
-use lunarlight_secret::withheld::path_without_credentials;
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_withheld::path_without_credentials;
 use zeroize::Zeroizing;
 
 use crate::json::member;
+use crate::messages;
 
 /// The most of an event that is read: how many bytes, and how deep.
 ///
@@ -521,19 +523,21 @@ impl PayloadError {
     }
 }
 
-impl fmt::Display for PayloadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unreadable => "the event is not JSON",
-            Self::TooLarge => "the event is longer than is read",
-            Self::TooDeep => "the event nests deeper than is read",
-            Self::Repeated => "the event names a member twice",
-            Self::NotHttp => "the event is no HTTP request of payload 2.0",
-            Self::Malformed => "the event is not written as Lambda writes a request",
-            Self::Status => "a response's status is not from 100 to 599",
-        })
+impl PayloadError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Unreadable => messages::payload_unreadable(),
+            Self::TooLarge => messages::payload_too_large(),
+            Self::TooDeep => messages::payload_too_deep(),
+            Self::Repeated => messages::payload_repeated(),
+            Self::NotHttp => messages::payload_not_http(),
+            Self::Malformed => messages::payload_malformed(),
+            Self::Status => messages::payload_bad_status(),
+        }
     }
 }
+
+lunarlight_said::says!(PayloadError);
 
 impl std::error::Error for PayloadError {}
 

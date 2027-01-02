@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/items/additional-items-are-allowed-by-default",
+  "input": {
+    "description": "additional items are allowed by default",
+    "schema": "{\"prefixItems\": [{\"type\": \"integer\"}]}",
+    "tests": [
+      {
+        "description": "only the first item is validated",
+        "data": "[1, \"foo\", false]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true
+    ]
+  }
+}

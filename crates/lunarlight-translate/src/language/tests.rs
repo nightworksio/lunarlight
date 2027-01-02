@@ -30,6 +30,12 @@ fn deepl_parts_english_portuguese_chinese_and_spanish() {
         ("zh-MO", "ZH-HANT"),
         ("zh-Hans-HK", "ZH-HANS"),
         ("zh-SG", "ZH-HANS"),
+        ("zh-US", "ZH-HANT"),
+        ("cmn-Hant", "ZH-HANT"),
+        ("zh-cmn-TW", "ZH-HANT"),
+        ("zh-yue", "YUE"),
+        ("iw", "HE"),
+        ("in-ID", "ID"),
         ("es-AR", "ES-419"),
         ("es-US", "ES-419"),
         ("es", "ES"),
@@ -66,8 +72,14 @@ fn azure_parts_by_script_where_it_translates_them_apart() {
         ("pt-BR", "pt"),
         ("sr", "sr-Cyrl"),
         ("sr-Latn-RS", "sr-Latn"),
+        ("sr-ME", "sr-Latn"),
         ("mn", "mn-Cyrl"),
         ("mn-Mong", "mn-Mong"),
+        ("mn-CN", "mn-Mong"),
+        ("iw", "he"),
+        ("prs", "prs"),
+        ("kmr", "kmr"),
+        ("gom", "gom"),
         ("no", "nb"),
         ("fr-CA", "fr-ca"),
         ("fr-FR", "fr"),
@@ -78,13 +90,16 @@ fn azure_parts_by_script_where_it_translates_them_apart() {
 }
 
 #[test]
-fn libretranslate_parts_chinese_and_brazilian_portuguese() {
+fn libretranslate_parts_chinese_and_brazilian_portuguese_and_writes_norwegian_as_bokmal() {
     assert_eq!(to(Service::LibreTranslate, "zh-Hant"), "zh-Hant");
     assert_eq!(to(Service::LibreTranslate, "zh-CN"), "zh-Hans");
     assert_eq!(to(Service::LibreTranslate, "pt-BR"), "pt-BR");
     assert_eq!(to(Service::LibreTranslate, "pt"), "pt");
     assert_eq!(to(Service::LibreTranslate, "sr-Latn"), "sr");
-    assert_eq!(to(Service::LibreTranslate, "no"), "no");
+    assert_eq!(to(Service::LibreTranslate, "no"), "nb");
+    assert_eq!(from(Service::LibreTranslate, "no"), "nb");
+    assert_eq!(to(Service::LibreTranslate, "nb"), "nb");
+    assert_eq!(to(Service::LibreTranslate, "nn"), "nn");
     assert_eq!(to(Service::LibreTranslate, "fr-CA"), "fr");
 }
 
@@ -114,7 +129,6 @@ fn the_region_lists_are_upper_case_and_held_once() {
         &US_ENGLISH[..],
         &BRAZILIAN_PORTUGUESE[..],
         &LATIN_AMERICAN_SPANISH[..],
-        &TRADITIONAL_CHINESE[..],
     ] {
         let mut sorted = list.to_vec();
         sorted.sort_unstable();

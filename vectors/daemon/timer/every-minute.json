@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "timer/every-minute",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "every": 60
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 47cd0baa9384eb9ce918a010ef5e9fb7a9f6d37fb1a50e421d96f914667377a9\n[Unit]\nDescription=nl.acme.agent\n\n[Timer]\nOnActiveSec=0\nOnUnitActiveSec=60\nAccuracySec=1\n\n[Install]\nWantedBy=timers.target\n"
+  }
+}

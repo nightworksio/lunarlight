@@ -1,6 +1,7 @@
 // A repository on a forge, and the flows that read and write it.
 
-import { type HttpRequest, percentForm } from '@nightworksio/lunarlight-http';
+import { percentForm } from '@nightworksio/lunarlight-encoding';
+import { type HttpRequest } from '@nightworksio/lunarlight-http';
 
 import { type Alert, type AlertTool, githubAlerts } from './alert.ts';
 import type { Api, NewIssue, NewPull, NewRelease, PullEdit } from './api.ts';

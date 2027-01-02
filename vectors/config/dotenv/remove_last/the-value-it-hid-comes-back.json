@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove_last/the-value-it-hid-comes-back",
+  "input": {
+    "text": "A=1\n# over\nA=2\nB=3\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "A=1\n# over\nB=3\n"
+  }
+}

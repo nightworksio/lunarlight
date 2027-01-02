@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_mail::vendors;
-use lunarlight_pace::Failure;
+use lunarlight_pace::WorkError;
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -260,13 +260,13 @@ impl MailError {
     /// too, so it may arrive twice: the lesser harm for a notice, whose
     /// link is the same link.
     #[must_use]
-    pub fn failure(&self) -> Failure {
+    pub fn failure(&self) -> WorkError {
         if !self.transient() {
-            return Failure::never(self);
+            return WorkError::never(self);
         }
         match self.retry_after() {
-            Some(wait) => Failure::after(self, wait),
-            None => Failure::again(self),
+            Some(wait) => WorkError::after(self, wait),
+            None => WorkError::again(self),
         }
     }
 }

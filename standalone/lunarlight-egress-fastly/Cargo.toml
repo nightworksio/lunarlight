@@ -27,6 +27,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 # `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this lint
 # can fire only on what a macro of another crate writes; the main workspace
 # allows it for the code `wit_bindgen::generate!` writes.
@@ -44,6 +46,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["fastly", "ssrf", "http", "egress", "wasm"]
+categories = ["web-programming::http-client", "wasm", "security"]
 
 # Each crate of ours is asked for at the version a release writes too, as
 # crates.io holds a path dependency to the version it names.
@@ -59,6 +63,8 @@ url = { version = "2.5", default-features = false, features = ["std"] }
 # Exactly this one: what deny.toml skips is what it brings.
 [target.'cfg(all(target_arch = "wasm32", target_os = "wasi"))'.dependencies]
 fastly = { version = "=0.13.3", default-features = false }
+# The URL a request goes to, which a body that breaks off names as it fails.
+lunarlight-secret = { path = "../../crates/lunarlight-secret", version = "0.0.0" }
 
 # The secret for the tests of what a request is taken apart into, and testkit
 # for the example, which runs the suite of every host that connects by itself
@@ -73,3 +79,9 @@ fastly-shared = "=0.13.3"
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for Fastly Compute alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-wasip1"]

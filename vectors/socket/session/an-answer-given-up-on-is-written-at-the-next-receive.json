@@ -1,0 +1,44 @@
+{
+  "component": "socket",
+  "case": "session/an-answer-given-up-on-is-written-at-the-next-receive",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "890170"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": 3
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a8137"
+      },
+      "write",
+      {
+        "written": "fa213d47"
+      },
+      {
+        "heard": null
+      }
+    ]
+  }
+}

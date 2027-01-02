@@ -199,7 +199,7 @@ impl Flow for Tags<'_> {
 /// whole.
 pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
     if !response.succeeded() {
-        return Err(Error::answered(Kind::Answered, response.status));
+        return Err(Error::refused(Kind::Answered, response));
     }
     response
         .body
@@ -562,7 +562,7 @@ impl Following {
         let own = origin.as_deref() == Some(registry.origin());
         let stored = origin
             .as_ref()
-            .is_some_and(|origin| registry.redirects().contains(origin));
+            .is_some_and(|origin| registry.stores_at(origin));
         let (Some(led), true) = (unlogged, (own || stored) && self.hops < MOST_REDIRECTS) else {
             return Err(Error::at(Kind::Redirected, origin));
         };
@@ -698,7 +698,7 @@ impl Flow for Exists<'_> {
             return Ok(Step::Done(None));
         }
         if !response.succeeded() {
-            return Err(Error::answered(Kind::Answered, response.status));
+            return Err(Error::refused(Kind::Answered, &response));
         }
         // The registry's word for the digest is only checked: a storage
         // service a blob is redirected to says none.

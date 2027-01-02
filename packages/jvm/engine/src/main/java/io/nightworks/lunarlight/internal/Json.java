@@ -2,8 +2,6 @@ package io.nightworks.lunarlight.internal;
 
 import io.nightworks.lunarlight.LunarlightException;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -125,11 +123,31 @@ public final class Json {
 
     /** The two texts of the pair {@code value} is, such as a name and what it stands for. */
     public static List<String> pair(@Nullable Object value) {
-        List<String> pair = texts(value);
-        if (pair.size() != 2) {
+        return sized(texts(value), 2);
+    }
+
+    /** {@code value}, where the engine owes an answer and none is a fault. */
+    public static <T> T there(@Nullable T value) {
+        if (value == null) {
             throw unread();
         }
-        return pair;
+        return value;
+    }
+
+    /** {@code items}, where the engine owes {@code size} of them: one less would pair wrong. */
+    public static <T extends @Nullable Object> List<T> sized(List<T> items, int size) {
+        if (items.size() != size) {
+            throw unread();
+        }
+        return items;
+    }
+
+    /** {@code place}, where the engine owes one from {@code first} to {@code last}, both included. */
+    public static int within(int place, int first, int last) {
+        if (place < first || place > last) {
+            throw unread();
+        }
+        return place;
     }
 
     /** What {@code made} makes of each item of the list {@code value} is. */
@@ -156,15 +174,6 @@ public final class Json {
         try {
             return Base64.getDecoder().decode(text(value));
         } catch (IllegalArgumentException refused) {
-            throw unread();
-        }
-    }
-
-    /** The instant {@code value} writes. */
-    public static Instant instant(@Nullable Object value) {
-        try {
-            return Instant.parse(text(value));
-        } catch (DateTimeParseException refused) {
             throw unread();
         }
     }
@@ -256,12 +265,21 @@ public final class Json {
         }
     }
 
+    /** Whether what is listed ends here with {@code mark}, or goes on after a comma. */
+    private boolean ends(char mark) {
+        if (taken(mark)) {
+            return true;
+        }
+        if (!taken(',')) {
+            throw malformed();
+        }
+        return false;
+    }
+
     private Map<String, @Nullable Object> fields(int depth) {
         Map<String, @Nullable Object> fields = new LinkedHashMap<>();
-        if (taken('}')) {
-            return Collections.unmodifiableMap(fields);
-        }
-        do {
+        boolean ended = taken('}');
+        while (!ended) {
             blank();
             expect("\"");
             String name = string();
@@ -269,23 +287,17 @@ public final class Json {
                 throw malformed();
             }
             fields.put(name, value(depth + 1));
-        } while (taken(','));
-        if (!taken('}')) {
-            throw malformed();
+            ended = ends('}');
         }
         return Collections.unmodifiableMap(fields);
     }
 
     private List<@Nullable Object> items(int depth) {
         List<@Nullable Object> items = new ArrayList<>();
-        if (taken(']')) {
-            return Collections.unmodifiableList(items);
-        }
-        do {
+        boolean ended = taken(']');
+        while (!ended) {
             items.add(value(depth + 1));
-        } while (taken(','));
-        if (!taken(']')) {
-            throw malformed();
+            ended = ends(']');
         }
         return Collections.unmodifiableList(items);
     }
@@ -294,7 +306,6 @@ public final class Json {
     private void pass() {
         int open = 0;
         do {
-            blank();
             char mark = next();
             if (mark == '"') {
                 passText();
@@ -372,9 +383,8 @@ public final class Json {
                 // Neither of the others has a nothing with a sign, which a message writes.
                 return -0.0;
             }
-            // The digits are counted first, as a number such as 1e999999999 is written out whole.
-            boolean whole = number.scale() <= 0 && number.precision() - number.scale() <= 19;
-            return whole && number.abs().compareTo(MOST_WHOLE) <= 0
+            // Compared first, as a number such as 1e999999999 would be written out whole.
+            return number.scale() <= 0 && number.abs().compareTo(MOST_WHOLE) <= 0
                     ? (Object) number.longValueExact()
                     : number;
         } catch (NumberFormatException refused) {

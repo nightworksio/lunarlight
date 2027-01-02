@@ -2,7 +2,7 @@
 
 use std::future::{Future, ready};
 
-use lunarlight_llm::{Answer, Error, Infer, Inference, Kind, Usage};
+use lunarlight_llm::{Answer, Infer, InferError, Inference, Kind, Usage};
 
 use crate::sampling::Sampling;
 
@@ -42,9 +42,9 @@ impl SpinLlm {
     }
 
     /// What the model `inference` asks answers.
-    fn answer(&self, inference: &Inference) -> Result<Answer, Error> {
+    fn answer(&self, inference: &Inference) -> Result<Answer, InferError> {
         let Some(prompt) = inference.prompt() else {
-            return Err(Error::new(Kind::Unsupported));
+            return Err(InferError::new(Kind::Unsupported));
         };
         let (most, sampling) = self.sampling.of(inference);
         let params = llm::InferencingParams {
@@ -69,7 +69,10 @@ impl SpinLlm {
 }
 
 impl Infer for SpinLlm {
-    fn infer(&self, inference: &Inference) -> impl Future<Output = Result<Answer, Error>> + Send {
+    fn infer(
+        &self,
+        inference: &Inference,
+    ) -> impl Future<Output = Result<Answer, InferError>> + Send {
         ready(self.answer(inference))
     }
 }

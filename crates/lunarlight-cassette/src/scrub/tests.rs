@@ -7,7 +7,7 @@ use crate::testing::{answered, asked, cassette, exchange, headers};
 const URL: &str = "https://api.example/";
 
 /// The only exchange of what `scrub` makes of one with `body` as its response.
-fn scrubbed(scrub: &Scrub, body: &str) -> Result<String, Refused> {
+fn scrubbed(scrub: &Scrub, body: &str) -> Result<String, ScrubError> {
     let recorded = cassette(vec![exchange(asked(URL), answered(200, body))]);
     let made = scrub.scrubbed(&recorded)?;
     let response = made.exchanges[0].answer.as_ref().unwrap();
@@ -68,7 +68,7 @@ fn a_secret_written_otherwise_is_refused() {
         refused.to_string(),
         "the cassette would hold a credential:\n- exchange 0, in the body of the response"
     );
-    assert!(matches!(refused, Refused::Leak(_)));
+    assert!(matches!(refused, ScrubError::Leak(_)));
     assert_eq!(refused.kind(), "leak");
 }
 
@@ -79,7 +79,7 @@ fn a_secret_is_looked_for_before_ids_are_renumbered() {
     // A leak, in the body of the response, and no other refusal.
     let leaked = |scrub: &Scrub, body: &str| {
         let refused = scrubbed(scrub, body).unwrap_err();
-        assert!(matches!(refused, Refused::Leak(_)), "{refused}");
+        assert!(matches!(refused, ScrubError::Leak(_)), "{refused}");
         refused.to_string()
     };
     let in_the_body =
@@ -217,6 +217,77 @@ fn a_body_that_cannot_be_scrubbed_is_left_out() {
 }
 
 #[test]
+fn a_compressed_body_is_left_out_by_its_first_bytes_or_its_type() {
+    let made = |header: &str, body: &[u8]| {
+        let mut response = answered(200, "");
+        response.headers = headers(&[header]);
+        response.body = Body::new(body);
+        let mut made = Scrub::default()
+            .scrubbed(&cassette(vec![exchange(asked(URL), response)]))
+            .unwrap();
+        made.exchanges.remove(0).answer.unwrap().body
+    };
+    let secret = Body::Omitted(OmittedKind::Secret);
+    for magic in COMPRESSED_MAGIC {
+        let body = [*magic, &b"\xff"[..]].concat();
+        assert_eq!(
+            made("Content-Type: application/octet-stream", &body),
+            secret,
+            "{magic:?}"
+        );
+        // Too short to be the container, it is what it is.
+        let front = &magic[..magic.len() - 1];
+        let short = [front, &b"\xff"[..]].concat();
+        assert_eq!(
+            made("X-A: b", &short),
+            Body::new(short.clone()),
+            "{magic:?}"
+        );
+    }
+    // A text that opens as a container does is text, which the gate reads.
+    assert_eq!(made("X-A: b", b"BZh text"), Body::new("BZh text"));
+    for media in COMPRESSED_TYPES {
+        let header = format!("content-type: {} ; charset=x", media.to_ascii_uppercase());
+        assert_eq!(made(&header, b"a"), secret, "{media}");
+        assert_eq!(
+            made(&format!("X-Type: {media}"), b"a"),
+            Body::new("a"),
+            "{media}"
+        );
+    }
+    assert_eq!(made("Content-Type: text/plain", b"a"), Body::new("a"));
+    assert_eq!(made("Content-Type: application/gzip", b""), Body::new(""));
+}
+
+#[test]
+fn a_header_named_for_a_credential_is_withheld_unless_a_test_shows_it() {
+    let recorded = |value: &str| {
+        let mut request = asked(URL);
+        request.headers = headers(&[&format!("X-Hub-Signature: {value}")]);
+        cassette(vec![exchange(
+            request,
+            answered(200, "sha1=0123456789abcdef0"),
+        )])
+    };
+    let header = |made: &Cassette| made.exchanges[0].request.headers[0].1.clone();
+    let body = |made: &Cassette| {
+        let answer = made.exchanges[0].answer.as_ref().unwrap();
+        String::from_utf8(answer.body.bytes().unwrap().to_vec()).unwrap()
+    };
+    let withheld = Scrub::default()
+        .scrubbed(&recorded("sha1=0123456789abcdef0"))
+        .unwrap();
+    assert_eq!(header(&withheld), "[REDACTED]");
+    assert_eq!(body(&withheld), "[REDACTED]");
+    let shown = Scrub::default()
+        .showing("x-hub-signature")
+        .scrubbed(&recorded("sha1=0123456789abcdef0"))
+        .unwrap();
+    assert_eq!(header(&shown), "sha1=0123456789abcdef0");
+    assert_eq!(body(&shown), "sha1=0123456789abcdef0");
+}
+
+#[test]
 fn the_rules_are_the_caller_s() {
     let rules = Redactor::builder().keys(Keys::none().named(&["colour"]));
     let scrub = Scrub::default().redacting(rules.clone().marker("***"));
@@ -224,14 +295,31 @@ fn the_rules_are_the_caller_s() {
         scrubbed(&scrub, r#"{"colour":"red","token":"a"}"#).as_deref(),
         Ok(r#"{"colour":"[REDACTED]","token":"a"}"#)
     );
-    let formatted = Refused::Format(ReadError::NotJson).to_string();
+    // And a header of such a name is withheld whole, but where a test shows it.
+    let header = |scrub: &Scrub| {
+        let mut request = asked(URL);
+        request.headers = headers(&["colour: red", "shade: red"]);
+        let recorded = cassette(vec![exchange(request, answered(200, ""))]);
+        scrub.scrubbed(&recorded).unwrap().exchanges[0]
+            .request
+            .headers
+            .clone()
+    };
+    let scrub = Scrub::default().redacting(rules.clone());
+    assert_eq!(
+        header(&scrub),
+        headers(&["colour: [REDACTED]", "shade: red"])
+    );
+    let shown = scrub.showing("Colour");
+    assert_eq!(header(&shown), headers(&["colour: red", "shade: red"]));
+    let formatted = ScrubError::Format(ReadError::NotJson).to_string();
     assert_eq!(formatted, "the cassette is not JSON");
-    let message = Refused::Rules(RuleError::Known).to_string();
+    let message = ScrubError::Rules(RuleError::Known).to_string();
     assert_eq!(message, RuleError::Known.to_string());
     assert_eq!(
         [
-            Refused::Format(ReadError::NotJson).kind(),
-            Refused::Rules(RuleError::Known).kind()
+            ScrubError::Format(ReadError::NotJson).kind(),
+            ScrubError::Rules(RuleError::Known).kind()
         ],
         ["format", "rules"]
     );
@@ -242,6 +330,7 @@ fn a_value_too_large_to_read_goes_whole() {
     let none = Redactor::builder().keys(Keys::none()).build().unwrap();
     let redact = Redact {
         redactor: none,
+        shown: &[],
         texts: BTreeMap::new(),
         names: BTreeMap::new(),
     };

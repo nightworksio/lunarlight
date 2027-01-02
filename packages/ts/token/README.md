@@ -131,15 +131,20 @@ await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 await requireWasm(import('@nightworksio/lunarlight-wasm'));
 ```
 
-- From then on `Signing.mint`, `Keys.read`, `Token.random` and the
-  `Codes`' `mint`, `kept` and `holds` answer through the module, with the
-  same arguments, answers and refusals. Every key, token and code crosses
-  beside the request as a secret, named in its JSON by its place; the
-  random bytes are drawn here, from the caller's random or the host's, and
-  handed beside them. A `Hash` is worked out by the package's own code.
+- From then on `Signing.mint`, `Keys.read`, `Token.random`, `Hash.of` and
+  `holds`, and the `Codes`' `mint`, `kept` and `holds` answer through the
+  module, with the same arguments, answers and refusals. Every key, token and
+  code crosses beside the request as a secret, named in its JSON by its
+  place; the random bytes are drawn here, from the caller's random or the
+  host's, and handed beside them.
+- `Hash.read` checks how a hash is written, and `equals`
+  compares two, with the package's own code.
 - A module that is missing, not started, built without `token`, or of
   another version than this package is refused, and the package's own code
   answers: `whyNot()` says which of those it was, in words for a log.
+- A module that breaks off where it panicked is asked nothing more: that call
+  and every later one throws an error of the kind `fault`, until a module
+  started anew is handed over, and `whyNot()` says so.
 - `requireWasm(module)`, or `useWasm(module, { required: true })`, requires
   the module for as long as the package is loaded: a module that is refused
   rejects with a `ModuleRequired`, and so does every call that finds no

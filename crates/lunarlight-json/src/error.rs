@@ -34,13 +34,18 @@ pub enum Kind {
     /// so.
     TooLarge {
         /// The most bytes the caller allows.
-        limit: usize,
+        most: usize,
     },
     /// Arrays and objects nest deeper than the caller allows, or an edit
     /// would make them.
     TooDeep {
         /// The deepest the caller allows.
-        limit: usize,
+        most: usize,
+    },
+    /// An indent is wider than [`MOST_INDENT`](crate::MOST_INDENT) spaces.
+    TooWide {
+        /// The most spaces an indent is.
+        most: usize,
     },
     /// The path names no value: a key the object does not have, an index
     /// past the end of the array, or, for an edit that needs a member or an
@@ -93,6 +98,7 @@ impl Kind {
             Self::Trailing => "trailing",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
+            Self::TooWide { .. } => "too_wide",
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
             Self::KeyExists => "key_exists",
@@ -119,8 +125,9 @@ impl Kind {
             Self::Surrogate => messages::kind_surrogate(),
             Self::Control => messages::kind_control(),
             Self::Trailing => messages::kind_trailing(),
-            Self::TooLarge { limit } => messages::kind_too_large(limit),
-            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooLarge { most } => lunarlight_said::refused::text_too_long(most),
+            Self::TooDeep { most } => lunarlight_said::refused::too_deep(most),
+            Self::TooWide { most } => messages::kind_too_wide(most),
             Self::NoPath => messages::kind_no_path(),
             Self::Mismatch => messages::kind_mismatch(),
             Self::KeyExists => messages::kind_key_exists(),

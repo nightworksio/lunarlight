@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Glob {
     use Countable;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use Stringable;
     use TypeError;
@@ -59,7 +60,7 @@ namespace Lunarlight\Glob {
      * path back: the reason, and the numbers the crate says it with. It holds nothing of the glob or
      * the path. Only the extension makes one.
      */
-    final class GlobError extends RuntimeException
+    final class GlobError extends RuntimeException implements Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
@@ -107,13 +108,13 @@ namespace Lunarlight\Glob {
     final class Limits
     {
         /** The most bytes of a glob that are read, unless the limits say otherwise. */
-        public const int MOST_BYTES = 4096;
+        public const int BYTES = 4096;
 
         /** The largest product of two globs' lengths, each one more, that are compared. */
-        public const int MOST_PRODUCT = 16_785_409;
+        public const int PRODUCT = 16_785_409;
 
         /** The most bytes a named slot takes of a path. */
-        public const int MOST_SLOT = 255;
+        public const int SLOT = 255;
 
         /** The reader's own limits. */
         public function __construct()

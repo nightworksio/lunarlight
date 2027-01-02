@@ -1,13 +1,14 @@
 //! Why a request could not be written, or a model's answer is no answer.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{Credential, ServiceAnswer, TooLong, UnansweredKind};
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_said::Message;
+use lunarlight_withheld::Quoted;
 
 use crate::Limits;
 use crate::answer::{Usage, word};
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -153,45 +154,43 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadUrl => {
-                "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
-            }
-            Self::BadKey => Credential::REFUSED,
-            Self::BadModel => "the model's id is not one a provider names a model by",
-            Self::BadName => "the schema's name is not 1 to 64 letters, digits, `_` and `-`",
-            Self::BadSchema => "the schema is outside the subset every provider holds an answer to",
-            Self::BadMessages => {
-                "the messages do not take turns from the user's to the user's, each with something in it"
-            }
-            Self::BadSetting => "the most tokens or the temperature is out of its range",
-            Self::BadQuestions => "the questions are not what the provider takes",
-            Self::Unsupported => "the provider takes nothing of the kind asked for",
-            Self::Unauthorized => "the provider refused the key",
-            Self::RateLimited => "the provider's rate limit was reached",
-            Self::Quota => "the account has spent what it may",
-            Self::Overloaded => "the provider is overloaded",
-            Self::ContextTooLong => "the prompt is longer than the model takes",
-            Self::Rejected => "the provider refused the request as it is written",
-            Self::ServerError => "the provider failed on its side",
-            Self::TooLong => "the provider's answer is longer than is read",
-            Self::TooDeep => "the answer nests deeper than is read",
-            Self::Malformed => "the provider's answer is not the JSON its API writes",
-            Self::Refused => "the model declined to answer",
-            Self::CutOff => "the answer was cut off at its most tokens",
-            Self::NotJson => "what the model wrote is not one JSON value",
-            Self::OffSchema => "what the model wrote does not meet the schema",
-            Self::TooCostly => "what the model wrote takes longer to check than is taken",
-            Self::Unanswered(_) => "nothing answered",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadUrl => messages::kind_bad_url(),
+            Self::BadKey => Credential::refused(),
+            Self::BadModel => messages::kind_bad_model(),
+            Self::BadName => messages::kind_bad_name(),
+            Self::BadSchema => messages::kind_bad_schema(),
+            Self::BadMessages => messages::kind_bad_messages(),
+            Self::BadSetting => messages::kind_bad_setting(),
+            Self::BadQuestions => messages::kind_bad_questions(),
+            Self::Unsupported => messages::kind_unsupported(),
+            Self::Unauthorized => messages::kind_unauthorized(),
+            Self::RateLimited => messages::kind_rate_limited(),
+            Self::Quota => messages::kind_quota(),
+            Self::Overloaded => messages::kind_overloaded(),
+            Self::ContextTooLong => messages::kind_context_too_long(),
+            Self::Rejected => messages::kind_rejected(),
+            Self::ServerError => messages::kind_server_error(),
+            Self::TooLong => messages::kind_too_long(),
+            Self::TooDeep => messages::kind_too_deep(),
+            Self::Malformed => messages::kind_malformed(),
+            Self::Refused => messages::kind_refused(),
+            Self::CutOff => messages::kind_cut_off(),
+            Self::NotJson => messages::kind_not_json(),
+            Self::OffSchema => messages::kind_off_schema(),
+            Self::TooCostly => messages::kind_too_costly(),
+            Self::Unanswered(_) => messages::kind_unanswered(),
+        }
     }
 }
 
+lunarlight_said::says!(Kind);
+
 /// Why something was refused, with what is known of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
+pub struct InferError {
     kind: Kind,
     /// What the provider answered, or why nothing did: the status, the
     /// wait, what was said, the limit an answer too long was read within
@@ -217,7 +216,7 @@ struct Stopped {
     usage: Option<Usage>,
 }
 
-impl Error {
+impl InferError {
     /// An error of `kind` alone, which says nothing more: as an adapter of
     /// a host's binding refuses an [`Inference`](crate::Inference) its host
     /// does not run, with [`Kind::Unsupported`].
@@ -333,31 +332,30 @@ impl Error {
     }
 }
 
-/// The reason, then the status, the place, the provider's word, the wait
-/// and what was said, where there are any.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.answered.fmt_after(&self.kind, f)?;
+impl InferError {
+    /// The reason, then the status, the place, the provider's word, the
+    /// wait and what was said, where there are any.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.answered.around(&self.kind);
         if self.answered.unanswered_by().is_some() {
-            return Ok(());
+            return said;
         }
         if let (Some(at), Some(keyword)) = (self.at(), self.keyword()) {
-            write!(f, " at `{at}`, by `{keyword}`")?;
+            said = messages::part_place(&said, at, keyword).into_owned();
         }
         if let Some(stop) = self.stop() {
-            write!(f, ", stopping for `{stop}`")?;
+            said = messages::part_stop(&said, stop).into_owned();
         }
         if let Some(wait) = self.answered.retry_after() {
-            write!(f, "; wait {}s", wait.as_secs())?;
+            said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
-        if let Some(said) = self.answered.said() {
-            write!(f, ": {said}")?;
-        }
-        Ok(())
+        self.answered.quoted_after(&said)
     }
 }
 
-lunarlight_http::answers!(Error.answered:
+lunarlight_said::says!(InferError);
+
+lunarlight_http::answers!(InferError.answered:
     status,
     /// By the provider's `Retry-After`, the reset of its rate limit, or
     /// the delay Gemini writes in its answer.
@@ -380,12 +378,12 @@ lunarlight_http::answers!(Error.answered:
 
 // A flow hands a client's error on as its own, and an answer longer than
 // is read is named by the limit that held.
-lunarlight_http::answers!(Error.answered where
+lunarlight_http::answers!(InferError.answered where
     unanswered => Kind::Unanswered,
     too_long => Kind::TooLong,
 );
 
-impl std::error::Error for Error {}
+impl std::error::Error for InferError {}
 
 #[cfg(test)]
 mod tests;

@@ -37,6 +37,9 @@ mod messageformat;
 #[cfg(test)]
 mod nulls;
 #[cfg(test)]
+#[cfg(feature = "openid")]
+mod openid;
+#[cfg(test)]
 #[cfg(feature = "problem")]
 mod problem;
 #[cfg(test)]
@@ -49,6 +52,9 @@ mod schedule;
 #[cfg(feature = "secret")]
 mod secret;
 #[cfg(test)]
+#[cfg(feature = "session")]
+mod session;
+#[cfg(test)]
 #[cfg(feature = "statement")]
 mod statement;
 #[cfg(test)]
@@ -60,8 +66,14 @@ mod statement;
 ))]
 mod task;
 #[cfg(test)]
+#[cfg(feature = "token")]
+mod token;
+#[cfg(test)]
 #[cfg(feature = "trace")]
 mod trace;
+#[cfg(test)]
+#[cfg(feature = "webauthn")]
+mod webauthn;
 #[cfg(test)]
 #[cfg(feature = "webhook")]
 mod webhook;
@@ -85,6 +97,13 @@ fn said(failure: &Failure) -> (&str, &str) {
 #[cfg(test)]
 fn nowhere(call: impl FnOnce(Option<&mut Out<LunarlightFailure>>) -> LunarlightStatus) -> Failure {
     surface::checked(call).unwrap_err()
+}
+
+/// The instant `milliseconds` after the Unix epoch.
+#[cfg(test)]
+#[cfg(feature = "redact")]
+fn at(milliseconds: i64) -> surface::Instant {
+    surface::Instant::of(milliseconds).unwrap()
 }
 
 /// The message of a failure of a call whose answer has nowhere to go.
@@ -124,7 +143,10 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
     feature = "http",
     feature = "problem",
     feature = "schedule",
-    feature = "trace"
+    feature = "session",
+    feature = "token",
+    feature = "trace",
+    feature = "webauthn"
 ))]
 const UNREAD: (&str, &str) = ("request", "the text is not UTF-8");
 

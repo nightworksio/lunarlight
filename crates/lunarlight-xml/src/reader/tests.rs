@@ -254,11 +254,144 @@ fn a_document_that_is_not_well_formed_is_refused_where_it_goes_wrong() {
         ("<a></a x>", Kind::Mismatched, 1),
         ("<a x='1/>", Kind::Syntax, 1),
         ("<a>\r\n<b x='<'/></a>", Kind::Syntax, 2),
+        ("<a/>\n<!-- x -- y -->", Kind::Syntax, 2),
+        ("<a/>\n<?xml version=\"1.0\"?>", Kind::Syntax, 2),
+        ("<a>\n<??></a>", Kind::Syntax, 2),
     ];
     for (text, kind, line) in cases {
         let (found, _, on) = refused(text, options);
         assert_eq!((found, on), (kind, line), "{text:?}");
     }
+}
+
+#[test]
+fn a_comment_holds_no_two_dashes() {
+    for (text, at) in [
+        ("<a><!-- x -- y --></a>", 10),
+        ("<a><!--x---></a>", 8),
+        ("<a><!-- -----></a>", 8),
+        ("\u{feff}<!----x--><a/>", 7),
+    ] {
+        assert_eq!(
+            refused(text, Options::new(8)),
+            (Kind::Syntax, at, 1),
+            "{text}"
+        );
+    }
+    for (text, said) in [
+        ("<!----><a/>", "!"),
+        ("<!-- - - --><a/>", "! - - "),
+        ("<!---x--><a/>", "!-x"),
+    ] {
+        assert_eq!(steps(text).unwrap()[0], said, "{text}");
+    }
+}
+
+#[test]
+fn a_lenient_reader_takes_dashes_in_a_comment() {
+    let options = Options::new(8).lenient();
+    for (text, said) in [
+        ("<!-- x -- y --><a/>", " x -- y "),
+        ("<!--x---><a/>", "x-"),
+        ("<!-- a --><a/><!-- b -->", " a "),
+    ] {
+        let events = events_within(text, options).unwrap();
+        let Event::Comment(comment) = &events[0] else {
+            panic!("a comment")
+        };
+        assert_eq!(comment.as_str(), said, "{text}");
+    }
+    // One without an end is none.
+    assert_eq!(refused("<a/><!-- -- ", options), (Kind::Syntax, 4, 1));
+}
+
+#[test]
+fn a_lenient_reader_takes_white_space_before_the_declaration() {
+    let options = Options::new(8).lenient();
+    for text in [
+        "<?xml version='1.0'?><a/>",
+        " \t\r\n<?xml version='1.0'?><a/>",
+        "\u{feff}\n<?xml version='1.0'?><a/>",
+    ] {
+        let events = events_within(text, options).unwrap();
+        let declared = events.iter().any(|event| {
+            matches!(event, Event::Instruction(declaration)
+                if declaration.as_str() == "xml version='1.0'")
+        });
+        assert!(declared, "{text:?}");
+    }
+    // Nothing but white space may be before it, nor another name of it.
+    for (text, at) in [
+        ("<a/><?xml?>", 4),
+        ("<!-- --><?xml?><a/>", 8),
+        ("<?p?> <?xml?><a/>", 6),
+        (" <?XML?><a/>", 1),
+    ] {
+        assert_eq!(refused(text, options), (Kind::Syntax, at, 1), "{text}");
+    }
+}
+
+#[test]
+fn a_declaration_is_at_the_start_and_an_instruction_has_a_name() {
+    for (text, at) in [
+        ("<a><?xml version=\"1.0\"?></a>", 3),
+        ("<!-- c --><?xml version=\"1.0\"?><a/>", 10),
+        (" <?xml version=\"1.0\"?><a/>", 1),
+        ("<?XML version=\"1.0\"?><a/>", 0),
+        ("<a><?xMl x?></a>", 3),
+        ("<a><??></a>", 3),
+        ("<a><? x?></a>", 3),
+        ("<a><?1 x?></a>", 3),
+    ] {
+        assert_eq!(
+            refused(text, Options::new(8)),
+            (Kind::Syntax, at, 1),
+            "{text}"
+        );
+    }
+    for (text, said) in [
+        ("<?xml version=\"1.0\"?><a/>", "?xml version=\"1.0\""),
+        (
+            "\u{feff}<?xml\nversion=\"1.0\"?><a/>",
+            "?xml\nversion=\"1.0\"",
+        ),
+        (
+            "<?xml-stylesheet href=\"a\"?><a/>",
+            "?xml-stylesheet href=\"a\"",
+        ),
+        ("<?p?><a/>", "?p"),
+    ] {
+        assert_eq!(steps(text).unwrap()[0], said, "{text}");
+    }
+    // A name that only starts with `xml` is its own, wherever it is.
+    assert_eq!(steps("<a><?xmlish?></a>").unwrap()[1], "?xmlish");
+}
+
+#[test]
+fn a_document_type_is_spelled_as_xml_spells_it() {
+    let named = Options::new(8).doctype(Doctype::Named);
+    for (text, at) in [
+        ("\n<!doctype a><a/>", 1),
+        ("\n<!DocType a><a/>", 1),
+        ("\n<!DOCTYPEa><a/>", 1),
+        ("\n<!DOCTYPE 1><a/>", 1),
+        ("\n<!DOCTYPE \"a\"><a/>", 1),
+        // Where a name is missing, the tokens say where it belongs.
+        ("\n<!DOCTYPE><a/>", 10),
+        ("\n<!DOCTYPE ><a/>", 11),
+    ] {
+        assert_eq!(refused(text, named), (Kind::Syntax, at, 2), "{text:?}");
+    }
+    // Where none may be, the refusal is of the document type, however it is
+    // spelled.
+    assert_eq!(
+        refused("<!doctype a><a/>", Options::new(8)).0,
+        Kind::Doctype
+    );
+    assert_eq!(
+        steps_within("<!DOCTYPE\ta\n><a/>", named),
+        ["da\n", "<<a/>", ">", "eof"]
+    );
 }
 
 #[test]
@@ -333,23 +466,20 @@ fn elements_nest_no_deeper_than_the_options_allow() {
         Ok(2)
     );
     let error = tree_within("<a><b><c/></b></a>", options).unwrap_err();
-    assert_eq!(
-        (error.reason(), error.at()),
-        (Kind::TooDeep { limit: 2 }, 6)
-    );
+    assert_eq!((error.reason(), error.at()), (Kind::TooDeep { most: 2 }, 6));
     let nested = |depth: usize| format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
     assert!(tree_within(&nested(128), Options::new(128)).is_ok());
     assert_eq!(
         refused(&nested(129), Options::new(128)).0,
-        Kind::TooDeep { limit: 128 }
+        Kind::TooDeep { most: 128 }
     );
     assert_eq!(
         refused(&nested(1_000_000), Options::new(128)).0,
-        Kind::TooDeep { limit: 128 }
+        Kind::TooDeep { most: 128 }
     );
     assert_eq!(
         refused("<a/>", Options::new(0)).0,
-        Kind::TooDeep { limit: 0 }
+        Kind::TooDeep { most: 0 }
     );
 }
 
@@ -373,7 +503,7 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
     let error = tree_within("<a>\nabc&amp;c</a>", options).unwrap_err();
     assert_eq!(
         (error.reason(), error.line(), error.at()),
-        (Kind::TooLong { limit: 4 }, 1, 3)
+        (Kind::TooLong { most: 4 }, 1, 3)
     );
     // What it holds is counted, not what the elements in it hold.
     assert_eq!(
@@ -383,10 +513,55 @@ fn the_text_of_one_element_is_no_longer_than_the_options_allow() {
     let error = tree_within("<a>ab<b>cd</b>e<![CDATA[fg]]></a>", options).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLong { limit: 4 }, 15)
+        (Kind::TooLong { most: 4 }, 15)
     );
     // Space outside the root belongs to no element.
     assert!(tree_within("\n\n\n\n\n<a/>", options).is_ok());
+}
+
+#[test]
+fn a_document_holds_no_more_nodes_than_the_options_allow() {
+    // The declaration, the comment, `a`, `t`, `b`, the CDATA section and the
+    // instruction are seven nodes; no end is one.
+    let text = "<?xml version=\"1.0\"?><!--c--><a>t<b/><![CDATA[d]]><?p?></a>";
+    assert!(events_within(text, Options::new(8).nodes(7)).is_ok());
+    assert_eq!(
+        refused(text, Options::new(8).nodes(6)),
+        (Kind::TooMany { most: 6 }, 50, 1)
+    );
+    assert_eq!(
+        refused(text, Options::new(8).nodes(0)),
+        (Kind::TooMany { most: 0 }, 0, 1)
+    );
+    // A document type is one too.
+    let named = Options::new(8).doctype(Doctype::Named);
+    assert!(events_within("<!DOCTYPE a><a/>", named.nodes(2)).is_ok());
+    assert_eq!(
+        refused("<!DOCTYPE a><a/>", named.nodes(1)),
+        (Kind::TooMany { most: 1 }, 12, 1)
+    );
+    // Reading on after it gives the same error.
+    let mut reader = Reader::new("<a/>", Options::new(8).nodes(0));
+    let first = reader.read().unwrap_err();
+    assert_eq!(reader.read(), Err(first));
+    // A tree is held to the same count.
+    let error = tree_within("<a><b/>\n<c/></a>", Options::new(8).nodes(3)).unwrap_err();
+    assert_eq!(
+        (error.reason(), error.at(), error.line()),
+        (Kind::TooMany { most: 3 }, 8, 2)
+    );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn an_html_document_holds_no_more_nodes_than_the_options_allow() {
+    // `p`, `a`, `p` and `b`; the end of the first `p`, implied, is none.
+    let options = Options::new(8).html();
+    assert!(events_within("<p>a<p>b", options.nodes(4)).is_ok());
+    assert_eq!(
+        refused("<p>a<p>b", options.nodes(3)),
+        (Kind::TooMany { most: 3 }, 7, 1)
+    );
 }
 
 #[test]
@@ -540,4 +715,102 @@ fn what_is_wrong_before_a_character_xml_does_not_allow_is_refused_first() {
         let (found, place, _) = refused(text, options);
         assert_eq!((found, place), (kind, at), "{text:?}");
     }
+}
+
+/// A reader of `text` two deep, read to the refusal of its depth.
+fn stopped(text: &str) -> Reader<'_> {
+    let mut reader = Reader::new(text, Options::new(2));
+    let refused = loop {
+        if let Err(error) = reader.read() {
+            break error;
+        }
+    };
+    assert_eq!(refused.reason(), Kind::TooDeep { most: 2 });
+    reader
+}
+
+#[test]
+fn what_nests_too_deep_is_passed_over_and_the_rest_is_read() {
+    let deep = format!("{}{}", "<c>".repeat(1_000_000), "</c>".repeat(1_000_000));
+    for (held, depth) in [
+        ("<c/>", 1),
+        ("<c>x</c><d/>", 1),
+        ("<c><d/></c>", 1),
+        (deep.as_str(), 1),
+        // The element refused alone.
+        ("<c><d/></c>", 2),
+    ] {
+        let text = format!("<a><b>{held}</b><b>y</b></a>");
+        let mut reader = stopped(&text);
+        reader.pass_over(depth).unwrap();
+        assert_eq!(reader.depth(), depth);
+        // What follows is held to the depth again.
+        let mut texts = Vec::new();
+        loop {
+            match reader.read().unwrap() {
+                Event::Text(text) => texts.push(text.as_str().to_owned()),
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(texts, ["y"], "{depth}");
+    }
+    let mut again = stopped("<a><b><c/></b><b><c/></b></a>");
+    again.pass_over(1).unwrap();
+    assert!(matches!(again.read(), Ok(Event::Start(_))));
+    assert_eq!(
+        again.read().unwrap_err().reason(),
+        Kind::TooDeep { most: 2 }
+    );
+}
+
+#[test]
+fn an_element_that_is_open_is_passed_over_whole_however_deep_it_is() {
+    let mut reader = Reader::new("<a><b><c><d/></c></b>x</a>", Options::new(2));
+    reader.read().unwrap();
+    reader.read().unwrap();
+    reader.pass_over(1).unwrap();
+    assert!(matches!(reader.read(), Ok(Event::Text(_))));
+    // Nothing is passed over where no more than that are open.
+    reader.pass_over(1).unwrap();
+    assert!(matches!(reader.read(), Ok(Event::End(_))));
+}
+
+#[test]
+fn what_is_passed_over_is_held_to_everything_but_its_depth() {
+    for (text, kind) in [
+        ("<a><b><c></b></a>", Kind::Mismatched),
+        ("<a><b><c>", Kind::Unclosed),
+        ("<a><b><c>&no;</c></b></a>", Kind::Entity),
+    ] {
+        let mut reader = stopped(text);
+        let refused = reader.pass_over(1).unwrap_err();
+        assert_eq!(refused.reason(), kind, "{text}");
+        // And is then what every step answers.
+        assert_eq!(reader.read(), Err(refused));
+        assert_eq!(reader.pass_over(1), Err(refused));
+    }
+    let text = "<a><b><c/><c/></b></a>";
+    let mut counted = Reader::new(text, Options::new(2).nodes(3));
+    while counted.read().is_ok() {}
+    assert_eq!(
+        counted.pass_over(1).unwrap_err().reason(),
+        Kind::TooMany { most: 3 }
+    );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn html_refused_for_its_depth_is_not_read_on() {
+    let mut reader = Reader::new("<a><b><i>x</i></b></a>", Options::new(2).html());
+    while reader.read().is_ok() {}
+    assert_eq!(
+        reader.pass_over(1).unwrap_err().reason(),
+        Kind::TooDeep { most: 2 }
+    );
+    let mut open = Reader::new("<div><p>x</p>y</div>", Options::new(8).html());
+    open.read().unwrap();
+    open.read().unwrap();
+    open.pass_over(1).unwrap();
+    assert!(matches!(open.read(), Ok(Event::Text(_))));
 }

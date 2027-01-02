@@ -85,9 +85,17 @@ fn the_field_is_found_in_a_header_and_its_places_are_in_the_header() {
     let wrong = PluralForms::from_header("Language: fr\nPlural-Forms: nplurals=2; plural=n >;\n");
     let wrong = wrong.unwrap_err();
     assert_eq!((wrong.kind(), wrong.span()), ("syntax_error", 49..49));
+    assert_eq!(wrong.place(), crate::Place::at(49, 2));
+    assert_eq!(wrong.to_string(), "line 2: an operand should be here");
     let twice = "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;";
     let twice = PluralForms::from_header(twice).unwrap_err();
     assert_eq!((twice.kind(), twice.span()), ("duplicate_field", 38..50));
+    assert_eq!(twice.place().line(), 2);
+    // gettext ends a line of a header at `\n` alone, so a lone `\r` is
+    // on the line of what is around it.
+    let returned = PluralForms::from_header("Plural-Forms: plural=n;\rnplurals=0").unwrap_err();
+    assert_eq!(returned.kind(), "unknown_field");
+    assert_eq!(returned.place(), crate::Place::at(23, 1));
     let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::MOST_BYTES + 1));
     let long = PluralForms::from_header(&format!("A: b\n{long}")).unwrap_err();
     let end = 18 + PluralForms::MOST_BYTES + 1;
@@ -109,7 +117,7 @@ fn the_longest_value_has_room_for_the_largest_expression_as_it_is_written() {
         assert_eq!(least.to_string().len(), FRAME.len() + 1);
     }
     let largest = u64::MAX.to_string();
-    assert_eq!(largest.len(), Node::WIDEST);
+    assert_eq!(largest.len(), Node::MOST_WIDTH);
     let either = format!("{largest}||").repeat(127);
     let close = format!("nplurals=6;plural={either}{largest}");
     assert_eq!(close.len(), 2832);

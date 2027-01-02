@@ -8,6 +8,7 @@ import {
     type Owner,
     PullRequest,
 } from '@nightworksio/lunarlight-forge';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { queried } from '@nightworksio/lunarlight-forge/family/ask';
 import { pageSize } from '@nightworksio/lunarlight-forge/family/listing';
 import {
@@ -134,10 +135,25 @@ function foundAmong(forge: Forge, nodes: readonly Node[]): Located<Detailed>[] {
     return nodes.flatMap((node) => found(forge, node) ?? []);
 }
 
-/** The open pull requests one page of GitHub's search lists, and how many items it lists in all. */
-function searched(forge: Forge, body: string): readonly [readonly Located<Detailed>[], number] {
+/**
+ * The open pull requests one page of GitHub's search lists for the owner `login`, and how many items
+ * it lists in all.
+ *
+ * A search is a text GitHub reads, so what it lists is held to the owner too: a pull request said
+ * to be in another's repository is left out.
+ */
+function searched(
+    forge: Forge,
+    login: string,
+    body: string,
+): readonly [readonly Located<Detailed>[], number] {
     const nodes = listed(members(root(body)), 'items');
-    return [foundAmong(forge, nodes), nodes.length];
+    const owned = `${lower(login)}/`;
+    const pulls = foundAmong(forge, nodes).filter((one) => {
+        const path = one.repository();
+        return path === undefined || lower(path).startsWith(owned);
+    });
+    return [pulls, nodes.length];
 }
 
 /** The merge request `node`, as GitLab lists a group's, with the project its reference names. */
@@ -162,10 +178,10 @@ function page(forge: Forge, body: string): readonly [readonly Located<Detailed>[
 /**
  * The flow that lists the pull requests open across `owner`'s repositories, each with the
  * repository it is in: GitHub's search of them, the most recently changed first, whose `total`
- * says how many it found, of which it lists no more than the first thousand; GitLab's merge
- * requests of a group and every project below it, the most recently changed first, counted as
- * GitLab counts any listing; and Forgejo's issue search of the owner's pull requests, in the order
- * Forgejo lists them.
+ * says how many it found, of which it lists no more than the first thousand, and of which one it
+ * says is in another owner's repository is left out; GitLab's merge requests of a group and every
+ * project below it, the most recently changed first, counted as GitLab counts any listing; and
+ * Forgejo's issue search of the owner's pull requests, in the order Forgejo lists them.
  *
  * A pull request listed so says what its listing says of it: GitHub's search and Forgejo's names
  * neither its base nor its head, which `pullDetailed` reads.
@@ -182,7 +198,9 @@ export function openPulls(owner: Owner): Listing<Located<Detailed>> {
             const qualifier = owner.kind() === 'organization' ? 'org' : 'user';
             const query = queried(`is:pr is:open ${qualifier}:${owner.login()}`);
             const first = `${api.base()}/search/issues?q=${query}&sort=updated&order=desc&per_page=${size}`;
-            return new Listing(api, first, searched);
+            return new Listing(api, first, (forge: Forge, body: string) =>
+                searched(forge, owner.login(), body),
+            );
         }
         case 'gitlab': {
             if (owner.kind() !== 'organization') {

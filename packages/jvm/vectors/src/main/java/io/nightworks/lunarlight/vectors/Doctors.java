@@ -53,6 +53,9 @@ final class Doctors {
         if (given.get("todo") != null) {
             check = check.todo(Json.text(given.get("todo")));
         }
+        if (given.get("said") != null) {
+            check = check.said(Json.text(given.get("said")));
+        }
         if (given.get("location") != null) {
             Map<String, @Nullable Object> at = Json.object(given.get("location"));
             check = check.at(Json.text(at.get("file")), place(at, "line"), place(at, "column"));
@@ -85,7 +88,7 @@ final class Doctors {
             } else {
                 Secret secret = Secret.of(Json.text(piece.get("secret")));
                 Object name = piece.get("name");
-                text = text.and(name == null ? secret : secret.named(Json.text(name)));
+                text = text.and(name == null ? secret : secret.withName(Json.text(name)));
             }
         }
         return text;

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["browser", "cdp", "webdriver", "bidi", "screenshot"]
+categories = ["web-programming", "development-tools::testing"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -21,8 +23,6 @@ jiff.workspace = true
 lunarlight-clock.workspace = true
 # A screenshot arrives as base64 in a frame, and is read back strictly.
 lunarlight-encoding.workspace = true
-# What a socket that could not be opened or broke off came to.
-lunarlight-http.workspace = true
 # Every frame is read as JSON that knows where each value is written, and
 # every command is written as JSON every language writes alike.
 lunarlight-json.workspace = true
@@ -44,6 +44,8 @@ lunarlight-textmark.workspace = true
 lunarlight-url.workspace = true
 
 [dev-dependencies]
+# How far a socket got that was lost.
+lunarlight-http.workspace = true
 # Every vector answered, the tables the twins read, written, and the
 # scripted sockets and fake time a driven run is held over.
 lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
@@ -52,3 +54,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

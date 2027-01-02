@@ -1,0 +1,34 @@
+{
+  "component": "chat",
+  "case": "history/gotify/next-page-elsewhere-is-not-followed",
+  "input": {
+    "target": {
+      "vendor": "gotify",
+      "base": "https://gotify.example",
+      "token": "AbCdEf.123",
+      "client": "CbCdEf.456"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"paging\":{\"size\":1,\"since\":27,\"limit\":1,\"next\":\"https://elsewhere.example/message?limit=1&since=3\"},\"messages\":[{\"id\":27,\"appid\":5,\"message\":\"The build passed\\\\.\",\"title\":\"Deploy done\",\"priority\":5,\"date\":\"2026-02-27T19:36:10.5045044+01:00\",\"extras\":{\"client::display\":{\"contentType\":\"text/markdown\"},\"lunarlight::mark\":{\"marker\":\"run-1\",\"route\":\"ci\"}}}]}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "27",
+          "permalink": null,
+          "marker": "run-1",
+          "route": "ci",
+          "pinned": null,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null,
+          "app": "5"
+        }
+      ],
+      "next": "27"
+    }
+  }
+}

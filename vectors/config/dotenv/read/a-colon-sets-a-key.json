@@ -1,0 +1,37 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-colon-sets-a-key",
+  "input": {
+    "text": "URL: http://a:80 # where\nA:B=1\n  export  C : 3\nD=x:y\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "URL",
+          "value": "http://a:80",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "A",
+          "value": "B=1",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "C",
+          "value": "3",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "D",
+          "value": "x:y",
+          "refers": false,
+          "inherits": false
+        }
+      ]
+    }
+  }
+}

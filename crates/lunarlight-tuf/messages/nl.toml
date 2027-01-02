@@ -44,7 +44,7 @@ state = "reviewed"
 source = "b24c58c766dfe2f3"
 
 [kind.too_long]
-message = "het is langer dan er wordt gelezen"
+message = "het is langer dan wordt gelezen"
 state = "reviewed"
 source = "27fba79e70b29f3c"
 

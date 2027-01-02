@@ -9,13 +9,15 @@
 //!
 //! What is here:
 //!
-//! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
+//! - A fake of every port of the layers below. [`StoppedClock`], [`StoppedTimer`],
 //!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
 //!   [`FakeKv`], [`FakeBucket`], [`FakeFiles`], [`FakeObjects`] and
 //!   [`FakeKept`] do what their port says, in memory, and [`FakeKept`] can
 //!   be told to fail or to lose its writes to another process.
 //!   [`FakePresence`] says whether the holder of a claim lives, and
 //!   [`FakeCommands`] answers for a manager of programs.
+//!   [`MeddledKv`] puts a test in the way of a store's calls: it fails
+//!   them, lets another writer in, and keeps what was asked.
 //!   [`LaggingKv`] is a store that answers old reads for a while, and
 //!   [`FalselyCurrent`] one that says it does not.
 //!   [`FakeSender`] keeps each message a queue is sent, [`FakeBacklog`] is a
@@ -29,7 +31,9 @@
 //!   an application is told of them. [`FakeSamples`] selects from the series
 //!   a test gives it, fails, or answers late or never. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
-//!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
+//!   and keep what they were handed. [`FakeProvide`] answers what it is told
+//!   when credentials are asked of it, and [`FakePieces`] is a body that
+//!   arrives in the pieces it is given. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
 //!   stands around a signature, a sealed value or a push message.
 //!   [`FakeScrub`] takes a credential out of a trace's attributes as the
@@ -38,14 +42,15 @@
 //!   the tokens a test gives it, in turn, and [`FakeLog`] keeps each line a
 //!   program writes. [`FakeDiscordBot`] and [`FakeSlackApp`] keep what a
 //!   session of `lunarlight-gateway` hands them, and stop it where a test
-//!   says.
+//!   says. [`FakeCheck`] is a doctor's check that answers the finding it is
+//!   made with, or never answers, and counts how often it was asked.
 //!   [`ScriptedHttp`],
 //!   [`ScriptedSql`] and [`ScriptedInfer`] stand in for what cannot be done
 //!   there: each is told what it will be asked and what to answer, and its
 //!   `finish` says where the two differed. [`ScriptedDatabase`] and [`ScriptedServer`] answer each
 //!   statement as a test's script says, and keep each call they were
 //!   asked. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
-//!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
+//!   [`StoppedTimer`], or never, and [`ScriptedHttp`] can be a host that is never
 //!   reached: what a caller's deadline is tested against. [`ScriptedHttp`]
 //!   refuses a request that no client sends, as every adapter refuses it.
 //!   [`ScriptedDialer`] and [`ScriptedWebSockets`] make connections that
@@ -60,6 +65,11 @@
 //!   which makes damaged copies of good files from a seed, and asks that a
 //!   format refuses each or gives it back unchanged, and never panics. A format
 //!   is a [`RoundTrip`] to both.
+//! - [`inert`], the oracle that judges whether a message a chat profile of
+//!   `lunarlight-markdown` wrote could mention anyone or lead anywhere it
+//!   does not show, and the hostile texts a writer is judged over. It is
+//!   handed a message as text and its profile as plain values, and, with
+//!   the `markdown` feature, a `Message` and a `Profile` of the crate's.
 //! - [`tables`], which holds the file a crate writes its constants into for
 //!   its twins in other languages to read, and writes it anew when asked.
 //! - [`live`], the gate before a test that reaches a real service: it runs
@@ -71,23 +81,28 @@
 //!   answers scripted in turn ([`exchange::driven`]), and
 //!   [`exchange::Each`], a flow that asks for pages in turn, for the test of
 //!   what wraps a flow.
-//! - [`answered`] and [`poll_once`], which poll a future once with a waker
-//!   that does nothing: a future made of fakes answers at once, so a test needs
-//!   no runtime. [`poll_with`] polls one with a waker of the test's, such as
-//!   a [`Counted`] one, which says how often a wait woke it. [`a_turn`]
-//!   gives every other future a turn, so calls to a fake that waits one
-//!   before it answers take turns. And [`sendable`], which lets a future
-//!   through only where it may move to another thread, as a port's futures
-//!   may.
+//! - [`answered`], and `lunarlight-port`'s
+//!   [`poll_once`](lunarlight_port::poll_once), which poll a future once with a
+//!   waker that does nothing: a future made of fakes answers at once, so a test
+//!   needs no runtime. [`poll_with`] polls one with a waker of the test's, such
+//!   as a [`Counted`] one, which says how often a wait woke it. [`a_turn`]
+//!   gives every other future a turn, so calls to a fake that waits one before
+//!   it answers take turns. And [`sendable`], which lets a future through only
+//!   where it may move to another thread, as a port's futures may.
 //! - [`hosted`], a suite run inside a host such as workerd, wasmtime or
 //!   Spin: [`conforms_in_node!`] has `node` run a script of the crate's that
 //!   starts the host and runs the suite there, and answers whether it wrote
 //!   [`hosted::CONFORMS`]. A script that says nothing for two minutes, or
 //!   runs for four, is ended with all it started. Inside the host,
-//!   [`hosted::said`] is what the suite answers its script. `hosted::egress_conformance`, on a wasm
-//!   target, is the suite every egress adapter is held to inside its host,
-//!   told by `hosted::HeaderBytes` how the host reads a header's byte past
-//!   ASCII.
+//!   [`hosted::said`] is what the suite answers its script.
+//! - `conformance::http_conformance`, with the `egress` and `http` features, the
+//!   suite of every client that keeps an egress policy, over an `HttpPeer`: the
+//!   client, the service it asks, and by `HeaderBytes` how it reads a header's
+//!   byte past ASCII. A native adapter's test runs it against a service of its
+//!   own. Inside a host that connects by itself `hosted::egress_conformance`, on
+//!   a wasm target, runs it with what such a host cannot keep and refuses, and
+//!   `hosted::streamed_conformance` holds a client that reads each body as it
+//!   arrives to the same.
 //! - `SilentHost`, with the `silent` feature, a port on loopback that takes
 //!   connections and never answers one: what a client's time to open a
 //!   connection is tested against, past TCP.
@@ -115,7 +130,9 @@
 //! - [`schedule`], the schedule a test's jobs run on, on UTC's wall clock.
 //! - [`Scratch`], a directory of one test's own, under a name drawn for it
 //!   and made where nothing stood, so nothing an earlier run left is read
-//!   as this one's, and removed when the test ends.
+//!   as this one's, and removed when its last holder is dropped. It stands for
+//!   a path within it or for one where nothing exists yet, and sweeps what
+//!   processes that were killed left behind.
 //!
 //! Each component has a feature with its fakes. All of them are on by default, and
 //! a project that tests one port turns the others off.
@@ -131,8 +148,8 @@
 //!
 //! A port is a public trait that asks for `Sync`, or for `Send` where it is a
 //! connection (ADR-0002). One that is added to the layers below comes with
-//! its fake here, called `Fake…` or `Scripted…`: `tests/ports.rs` fails for
-//! each that has none.
+//! its fake here, called `Fake…`, `Scripted…` or `Stopped…`: `tests/ports.rs`
+//! fails for each that has none.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -140,6 +157,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(
+    feature = "aws",
+    feature = "aws-lambda",
     feature = "claim",
     feature = "crypto",
     feature = "daemon",
@@ -147,6 +166,7 @@
     feature = "files",
     feature = "forge",
     feature = "http",
+    feature = "llm",
     feature = "mailer",
     feature = "pace",
     feature = "promql",
@@ -161,6 +181,8 @@
 mod awaited;
 #[cfg(feature = "store-spin")]
 mod bucket;
+#[cfg(feature = "doctor")]
+mod check;
 #[cfg(feature = "daemon")]
 mod commands;
 pub mod conformance;
@@ -172,12 +194,14 @@ mod dialer;
 mod difference;
 #[cfg(feature = "http")]
 pub mod exchange;
+mod failures;
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "gateway")]
 pub mod gateway;
 pub mod golden;
 #[cfg(any(
+    feature = "aws",
     feature = "aws-lambda",
     feature = "claim",
     feature = "clock",
@@ -205,6 +229,9 @@ mod held;
 pub mod hosted;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(any(feature = "aws", feature = "forge"))]
+mod in_turn;
+pub mod inert;
 #[cfg(feature = "llm")]
 mod infer;
 #[cfg(feature = "pace")]
@@ -225,11 +252,15 @@ mod mix;
 pub mod mutate;
 #[cfg(feature = "files")]
 mod objects;
+#[cfg(feature = "http")]
+mod pieces;
 mod polled;
 #[cfg(feature = "claim")]
 mod presence;
 #[cfg(feature = "program")]
 mod program;
+#[cfg(feature = "aws")]
+mod provide;
 #[cfg(feature = "queue")]
 mod queue;
 #[cfg(feature = "rand")]
@@ -284,6 +315,8 @@ mod testing;
 
 #[cfg(feature = "store-spin")]
 pub use bucket::FakeBucket;
+#[cfg(feature = "doctor")]
+pub use check::FakeCheck;
 #[cfg(feature = "daemon")]
 pub use commands::FakeCommands;
 pub use crc::crc32;
@@ -303,7 +336,7 @@ pub use infer::ScriptedInfer;
 pub use kept::FakeKept;
 pub use key::{key, named, pairs};
 #[cfg(feature = "store")]
-pub use kv::{FakeKv, FalselyCurrent, LaggingKv};
+pub use kv::{FakeKv, FalselyCurrent, KvCall, LaggingKv, MeddledKv};
 #[cfg(feature = "aws-lambda")]
 pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "files")]
@@ -315,11 +348,15 @@ pub use mailer::FakeTransport;
 pub use mix::Seeded;
 #[cfg(feature = "files")]
 pub use objects::FakeObjects;
-pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with};
+#[cfg(feature = "http")]
+pub use pieces::FakePieces;
+pub use polled::{Counted, StillWaiting, a_turn, answered, poll_with, waited};
 #[cfg(feature = "claim")]
 pub use presence::FakePresence;
 #[cfg(feature = "program")]
 pub use program::Program;
+#[cfg(feature = "aws")]
+pub use provide::FakeProvide;
 #[cfg(feature = "queue")]
 pub use queue::{FakeBacklog, FakeSender};
 #[cfg(feature = "rand")]
@@ -332,7 +369,7 @@ pub use round_trip::{RoundTrip, round_trip};
 pub use samples::FakeSamples;
 pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "llm", feature = "store"))]
-pub use script::Strayed;
+pub use script::ScriptError;
 #[cfg(feature = "trace")]
 pub use scrub::FakeScrub;
 #[cfg(feature = "secret")]
@@ -352,7 +389,7 @@ pub use sql::ScriptedSql;
 pub use subscribers::FakeSubscribers;
 pub use texts::every_text;
 #[cfg(feature = "clock")]
-pub use time::{FakeClock, FakeTimer};
+pub use time::{StoppedClock, StoppedTimer};
 #[cfg(feature = "forge")]
 pub use tokens::FakeTokens;
 #[cfg(feature = "socket")]

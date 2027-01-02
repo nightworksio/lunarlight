@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-catalog`, and never by hand: a test fails
 //! where the two differ.
 
-use lunarlight_said::{Sentence, Whole};
+use lunarlight_said::{Message, Sentence, Whole};
 
 /// What the request asked for did not happen.
 pub(crate) const fn undone() -> Sentence<'static> {
@@ -41,7 +41,7 @@ pub(crate) fn refused_method_not_allowed(methods: &str) -> Sentence<'_> {
 
 /// The name is of a part of the path, as the application names it.
 pub(crate) fn refused_parameter(name: &str) -> Sentence<'_> {
-    let english = format!("the path's value of `{name}` does not decode to text");
+    let english = format!("the path's value of `{name}` does not decode to text, or holds a control character");
     Sentence::new("moth.refused.parameter", english)
         .public("name", name)
 }
@@ -126,12 +126,6 @@ pub(crate) const fn refused_unwritten() -> Sentence<'static> {
     Sentence::plain("moth.refused.unwritten", "the handler's answer cannot be written as JSON")
 }
 
-/// A webhook is where another service delivers its events, each signed.
-#[cfg(feature = "webhook")]
-pub(crate) const fn refused_unverified() -> Sentence<'static> {
-    Sentence::plain("moth.refused.unverified", "the request is not a delivery the route's webhook verifies")
-}
-
 /// WebSocket is the name of a protocol, and 13 its version.
 pub(crate) const fn refused_unupgraded() -> Sentence<'static> {
     Sentence::plain("moth.refused.unupgraded", "the request asks for no WebSocket of the version the route speaks, 13")
@@ -175,6 +169,11 @@ pub(crate) const fn refused_rate_limited_lost() -> Sentence<'static> {
 #[cfg(feature = "limit")]
 pub(crate) const fn refused_limit_unkept() -> Sentence<'static> {
     Sentence::plain("moth.refused.limit_unkept", "a rate limit that holds the request could not be kept")
+}
+
+/// The value is one a request names, such as a file's name, which is to stand between two slashes of a path.
+pub(crate) const fn segment_refused() -> Message<'static> {
+    Message::plain("moth.segment.refused", "the value cannot be one segment of a path")
 }
 
 /// The request is one a browser or a program sent to a web application.
@@ -560,6 +559,48 @@ pub(crate) const fn feature_idempotency_unkept_what() -> Sentence<'static> {
 #[cfg(feature = "idempotency")]
 pub(crate) const fn feature_idempotency_unkept_todo() -> Sentence<'static> {
     Sentence::plain("moth.feature.idempotency.unkept.todo", "Read what it made from where it is kept.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_detail() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.detail", "the request with this idempotency key broke off")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_what() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.what", "A request with this Idempotency-Key broke off before it was answered.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_means() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.means", "Part of what it asked for may have been done.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_broken_todo() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.broken.todo", "Send the same request again to have it carried out.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_detail() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.detail", "whoever sent the request has as many idempotency keys as it may")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_what() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.what", "Whoever sent the request has as many Idempotency-Keys in use as it may.")
+}
+
+/// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.
+#[cfg(feature = "idempotency")]
+pub(crate) const fn feature_idempotency_full_todo() -> Sentence<'static> {
+    Sentence::plain("moth.feature.idempotency.full.todo", "Wait until one of the requests under way is answered, and send it again.")
 }
 
 /// A key is a text sent with a request so that the request is carried out once, however often it is sent. Idempotency-Key is the name of a header, and stays as it is.

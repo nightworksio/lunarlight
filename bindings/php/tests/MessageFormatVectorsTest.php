@@ -194,7 +194,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                         try {
                             return [$forms->evaluate($count), $forms->form($count)];
                         } catch (Unevaluable $none) {
-                            return [$none->kind, $forms->form($count)];
+                            return [$none->reason, $forms->form($count)];
                         } catch (ValueError $refused) {
                             return $refused->getMessage();
                         }
@@ -261,14 +261,14 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         try {
             $pseudo = self::made($options);
         } catch (PseudoRefused $refused) {
-            return self::texts($texts, static fn(): array => [$refused->kind]);
+            return self::texts($texts, static fn(): array => [$refused->reason]);
         }
 
         return self::texts($texts, static function (string $text) use ($pseudo, $syntax): mixed {
             try {
                 return $syntax === 'laravel' ? $pseudo->laravel($text) : $pseudo->write($text, $syntax);
             } catch (PseudoRefused $refused) {
-                return [$refused->kind];
+                return [$refused->reason];
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
             }
@@ -302,7 +302,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     default => $pseudo->writeKeeping($text, $ranges, $syntax),
                 };
             } catch (PseudoRefused $refused) {
-                return [$refused->kind];
+                return [$refused->reason];
             } catch (Unreadable $unread) {
                 return self::errors($unread->errors)[0] ?? [];
             }
@@ -520,7 +520,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
 
     /**
      * Whether `error` is the extension's refusal of an answer of a function's in no shape an answer
-     * has, which the bridge refuses as a `request`. A refusal said otherwise, such as of a number
+     * has, which the vectors name a `request`. A refusal said otherwise, such as of a number
      * no message is given, is of another kind, and fails the vector.
      */
     private static function misanswered(TypeError|ValueError $error): bool
@@ -632,7 +632,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     }
 
     /**
-     * Each error as a vector writes it: its kind, where it starts and where it ends.
+     * Each error as a vector writes it: its kind, the line it starts on, where it starts and where it ends.
      *
      * @return list<list<mixed>>
      */
@@ -643,7 +643,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         return array_map(static function (mixed $error): array {
             self::assertIsArray($error);
 
-            return [$error['kind'] ?? null, $error['start'] ?? null, $error['end'] ?? null];
+            return [$error['kind'] ?? null, $error['line'] ?? null, $error['start'] ?? null, $error['end'] ?? null];
         }, $errors);
     }
 

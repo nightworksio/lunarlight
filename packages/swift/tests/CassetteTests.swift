@@ -15,9 +15,30 @@ final class CassetteTests: XCTestCase {
             } catch let refused as CassetteError {
                 guard let meant = refused.meant else { return .error(refused.kind) }
                 return ["error": .text(refused.kind), "meant": .text(meant)]
-            } catch let said as EngineError {
-                return .error(said.kind)
+            } catch let refused as any Refusal {
+                return .error(refused.kind)
             }
+        }
+    }
+
+    func testACassetteAScrubFindsACredentialInIsALeakByItsPlaces() throws {
+        let token = "not-a-real-" + "one-of-this-test"
+        let hex = token.utf8.map { String(format: "%02x", $0) }.joined()
+        let text =
+            #"{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/"#
+            + hex + #"","headers":[],"body":{"text":[]}},"failure":"broken"}]}"#
+        var scrub = Scrub()
+        scrub.knowing = [Secret(token)]
+        do {
+            _ = try Cassette(text).scrubbed(scrub)
+            XCTFail("a cassette a credential is in is scrubbed")
+        } catch let leak as Leak {
+            XCTAssertEqual(leak.kind, "leak")
+            XCTAssertEqual(leak.places, ["exchange 0, in the URL"])
+            XCTAssertEqual(leak.said?["id"]?.asText, "cassette.refused.leak")
+            XCTAssertFalse(leak.message.contains(token))
+            let refusal: any Refusal = leak
+            XCTAssertEqual(refusal.description, leak.message)
         }
     }
 
@@ -46,6 +67,19 @@ final class CassetteTests: XCTestCase {
         var scrub = Scrub()
         scrub.shapes = try Shape.standard() + (given["shapes"]?.items ?? []).map(RedactTests.shape)
         scrub.knowing = (given["knowing"]?.asTexts ?? []).map { Secret($0) }
+        scrub.replacing = (given["replacing"]?.items ?? []).compactMap { pair in
+            guard let names = pair.asTexts, names.count == 2 else { return nil }
+            return Scrub.Replacement(Secret(names[0]), with: names[1])
+        }
+        if let ids = given["renumbering"] {
+            let fewest = try ids.needed("fewest", \.asInt)
+            let most = try ids.needed("most", \.asInt)
+            let first = UInt64(try ids.needed("first", \.asInt))
+            scrub.renumbering = Scrub.Renumbering(digits: fewest...most, first: first)
+        }
+        scrub.keeping = given["keeping"]?.asTexts ?? []
+        scrub.showing = given["showing"]?.asTexts ?? []
+        scrub.atMost = given["at_most"]?.asInt.map { UInt64($0) }
         return scrub
     }
 

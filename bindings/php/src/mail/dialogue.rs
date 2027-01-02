@@ -34,16 +34,12 @@ pub enum Opening {
     Plain,
 }
 
-impl Opening {
-    /// The crate's opening.
-    const fn read(self) -> lunarlight_mail::Opening {
-        match self {
-            Self::Tls => lunarlight_mail::Opening::Tls,
-            Self::StartTls => lunarlight_mail::Opening::StartTls,
-            Self::Plain => lunarlight_mail::Opening::Plain,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Opening,
+    lunarlight_mail::Opening,
+    read,
+    [Tls, StartTls, Plain]
+);
 
 /// A SASL mechanism a dialogue signs in by, as `AUTH` and `EHLO` name it.
 #[php_enum]
@@ -136,15 +132,13 @@ impl Auth {
     ///
     /// # Errors
     ///
-    /// An `Error` where it was not made by the extension, or names a
-    /// mechanism PHP has no case for yet, which no build of the extension's
-    /// own crate does: it is made before it is known to be needed, as a
-    /// closure for it would be code no mechanism runs.
+    /// An `Error` where it was not made by the extension, or names a mechanism
+    /// PHP has no case for yet, which no build of the extension's own crate
+    /// does.
     #[php(getter)]
     pub fn get_mechanism(&self) -> Result<Mechanism, PhpException> {
         let name = held(self.0.as_ref())?.mechanism().name();
-        let unknown = failure::uncased(name);
-        Mechanism::try_from(name).or(Err(unknown))
+        failure::cased(name)
     }
 
     /// The user name.
@@ -236,12 +230,10 @@ impl Step {
     ///
     /// # Errors
     ///
-    /// An `Error` that names a step PHP has no case for yet, which no build
-    /// of the extension's own crate makes: it is made before it is known to
-    /// be needed, as a closure for it would be code no step runs.
+    /// An `Error` that names a step PHP has no case for yet, which no build of
+    /// the extension's own crate makes.
     fn of(step: lunarlight_mail::Step) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(step.next());
-        let next = Next::try_from(step.next()).or(Err(unknown))?;
+        let next = failure::cased(step.next())?;
         Ok(Self { next, step })
     }
 }

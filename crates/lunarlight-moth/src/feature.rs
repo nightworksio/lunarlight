@@ -69,6 +69,7 @@ struct Said {
     status: StatusCode,
     sentence: Worded,
     cause: Option<&'static str>,
+    reason: Option<String>,
     headers: HeaderMap,
     explained: Explained,
     members: Vec<(&'static str, String)>,
@@ -128,7 +129,7 @@ fn named(name: &str) -> bool {
 /// Why a feature crate's refusal does not take a member, by its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum MemberRefused {
+pub enum MemberError {
     /// It is not an ASCII letter and then ASCII letters, digits and `_`.
     Name,
     /// A problem document writes a member of the name itself.
@@ -137,7 +138,7 @@ pub enum MemberRefused {
     Repeated,
 }
 
-impl MemberRefused {
+impl MemberError {
     /// The error's kind, in `snake_case`: what a caller matches on.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -149,7 +150,7 @@ impl MemberRefused {
     }
 }
 
-impl fmt::Display for MemberRefused {
+impl fmt::Display for MemberError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Name => {
@@ -161,7 +162,7 @@ impl fmt::Display for MemberRefused {
     }
 }
 
-impl std::error::Error for MemberRefused {}
+impl std::error::Error for MemberError {}
 
 impl FeatureRefusal {
     /// The refusal `refused`, of the kind `kind`, in `snake_case`,
@@ -177,6 +178,7 @@ impl FeatureRefusal {
             status,
             sentence: Worded::Plain(refused.to_string()),
             cause: None,
+            reason: None,
             headers: HeaderMap::new(),
             explained: Explained::Said([
                 messages::feature_other_what(),
@@ -194,6 +196,18 @@ impl FeatureRefusal {
     #[must_use]
     pub fn because(mut self, cause: Option<&'static str>) -> Self {
         self.0.cause = cause;
+        self
+    }
+
+    /// The same, its log line saying `reason` after the cause it names: the
+    /// component's own sentence, which may say what its cause does not, such
+    /// as what a store it asked answered. Its answer and its `Debug` never
+    /// say it, and the line passes through the application's redactor.
+    ///
+    /// Where no cause is named, [`because`](Self::because), it is not said.
+    #[must_use]
+    pub fn reasoned(mut self, reason: impl fmt::Display) -> Self {
+        self.0.reason = Some(reason.to_string());
         self
     }
 
@@ -221,18 +235,18 @@ impl FeatureRefusal {
     ///
     /// # Errors
     ///
-    /// [`MemberRefused`] where the name is no ASCII letter and then letters,
+    /// [`MemberError`] where the name is no ASCII letter and then letters,
     /// digits and `_`, is one a problem document writes itself, or was given
     /// before.
-    pub fn member(mut self, name: &'static str, value: &New<'_>) -> Result<Self, MemberRefused> {
+    pub fn member(mut self, name: &'static str, value: &New<'_>) -> Result<Self, MemberError> {
         if !named(name) {
-            return Err(MemberRefused::Name);
+            return Err(MemberError::Name);
         }
         if RESERVED.contains(&name) {
-            return Err(MemberRefused::Reserved);
+            return Err(MemberError::Reserved);
         }
         if self.0.members.iter().any(|(held, _)| *held == name) {
-            return Err(MemberRefused::Repeated);
+            return Err(MemberError::Repeated);
         }
         self.0.members.push((name, value.compact()));
         Ok(self)
@@ -344,13 +358,14 @@ impl FeatureRefusal {
         &self.0.members
     }
 
-    /// Its sentence, and beside it the component's reason where its crate
-    /// names one: what the application's log holds of it, and a problem's
-    /// detail.
+    /// Its sentence, and beside it the component's cause where its crate
+    /// names one, with its own sentence where that was given: what the
+    /// application's log holds of it, and a problem's detail.
     pub(crate) fn detailed(&self) -> String {
-        match self.0.cause {
-            Some(cause) => format!("{} ({cause})", self.english()),
-            None => self.english().to_owned(),
+        match (self.0.cause, &self.0.reason) {
+            (Some(cause), Some(reason)) => format!("{} ({cause}: {reason})", self.english()),
+            (Some(cause), None) => format!("{} ({cause})", self.english()),
+            (None, _) => self.english().to_owned(),
         }
     }
 }
@@ -362,6 +377,7 @@ impl PartialEq for FeatureRefusal {
             && self.0.status == other.0.status
             && self.0.sentence == other.0.sentence
             && self.0.cause == other.0.cause
+            && self.0.reason == other.0.reason
             && self.0.headers == other.0.headers
             && self.0.explained == other.0.explained
             && self.0.members == other.0.members
@@ -450,6 +466,23 @@ mod tests {
     }
 
     #[test]
+    fn a_reason_is_said_in_the_log_beside_its_cause_and_nowhere_else() {
+        let refused = unseen().reasoned("the store said no");
+        assert_eq!(
+            refused.detailed(),
+            "the request carries no pass (expired: the store said no)"
+        );
+        assert_eq!(refused.to_string(), "the request carries no pass");
+        assert!(!format!("{refused:?}").contains("store"), "{refused:?}");
+        assert_ne!(refused, unseen());
+        let uncaused = FeatureRefusal::new(Unseen, "no_pass", StatusCode::FORBIDDEN);
+        assert_eq!(
+            uncaused.reasoned("the store said no").detailed(),
+            "the request carries no pass"
+        );
+    }
+
+    #[test]
     fn a_feature_refusal_with_nothing_more_is_its_sentence_and_a_plain_explanation() {
         let plain = FeatureRefusal::new(Unseen, "no_pass", StatusCode::FORBIDDEN);
         assert_eq!(plain.cause(), None);
@@ -507,13 +540,13 @@ mod tests {
 
     #[test]
     fn a_member_no_document_can_hold_is_refused_by_its_reason() {
-        let one = New::Number("1");
+        let one = New::from(1_u8);
         let refused = |name| unseen().member(name, &one).unwrap_err();
         for name in RESERVED {
-            assert_eq!(refused(name), MemberRefused::Reserved, "{name}");
+            assert_eq!(refused(name), MemberError::Reserved, "{name}");
         }
         for name in ["", "1st", "_a", "a-b", "a b", "é", "aé"] {
-            assert_eq!(refused(name), MemberRefused::Name, "{name}");
+            assert_eq!(refused(name), MemberError::Name, "{name}");
         }
         for name in ["a", "Z9", "field_errors", "kinds"] {
             let held = unseen().member(name, &one).unwrap();
@@ -521,18 +554,15 @@ mod tests {
         }
         let two = unseen().member("errors", &one).unwrap();
         let two = two.member("other", &one).unwrap();
-        assert_eq!(
-            two.member("errors", &New::Null),
-            Err(MemberRefused::Repeated)
-        );
+        assert_eq!(two.member("errors", &New::Null), Err(MemberError::Repeated));
         for (refused, kind, said) in [
-            (MemberRefused::Name, "name", "is not a letter"),
+            (MemberError::Name, "name", "is not a letter"),
             (
-                MemberRefused::Reserved,
+                MemberError::Reserved,
                 "reserved",
                 "the document writes itself",
             ),
-            (MemberRefused::Repeated, "repeated", "already"),
+            (MemberError::Repeated, "repeated", "already"),
         ] {
             assert_eq!(refused.kind(), kind);
             assert!(refused.to_string().contains(said), "{refused}");

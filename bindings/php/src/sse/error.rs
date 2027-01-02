@@ -54,6 +54,10 @@ pub enum Reason {
 /// the limit a stream passed. It holds nothing of the stream or the event,
 /// so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Sse\\SseError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -75,7 +79,7 @@ impl SseError {
     /// The limit the stream passed, in bytes: for `Reason::LineTooLong`,
     /// `Reason::EventTooLarge` and `Reason::HeldTooMuch` alone.
     #[php(getter)]
-    pub fn get_limit(&self) -> Option<i64> {
+    pub fn get_most(&self) -> Option<i64> {
         self.limit.map(whole)
     }
 
@@ -92,23 +96,24 @@ impl SseError {
 }
 
 impl SseError {
-    /// The crate's refusal, to be thrown. One of a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown. One of a kind PHP has no case for yet
+    /// is an `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let limit = match error {
-            Error::LineTooLong { limit }
-            | Error::EventTooLarge { limit }
-            | Error::HeldTooMuch { limit } => Some(limit),
+            Error::LineTooLong { most: limit }
+            | Error::EventTooLarge { most: limit }
+            | Error::HeldTooMuch { most: limit } => Some(limit),
             _ => None,
         };
         let made = Reason::try_from(error.kind()).ok().map(|reason| {
             let fields = Self { reason, limit };
             Made::of(fields, &error)
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 
@@ -122,9 +127,9 @@ impl SseError {
             None => 0,
         };
         match self.reason {
-            Reason::LineTooLong => Error::LineTooLong { limit },
-            Reason::EventTooLarge => Error::EventTooLarge { limit },
-            Reason::HeldTooMuch => Error::HeldTooMuch { limit },
+            Reason::LineTooLong => Error::LineTooLong { most: limit },
+            Reason::EventTooLarge => Error::EventTooLarge { most: limit },
+            Reason::HeldTooMuch => Error::HeldTooMuch { most: limit },
             Reason::IdBreaksLine => Error::IdBreaksLine,
             Reason::IdHoldsNull => Error::IdHoldsNull,
             Reason::IdUnsendable => Error::IdUnsendable,

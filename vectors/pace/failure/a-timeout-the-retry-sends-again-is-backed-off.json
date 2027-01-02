@@ -1,0 +1,32 @@
+{
+  "component": "pace",
+  "case": "failure/a-timeout-the-retry-sends-again-is-backed-off",
+  "input": {
+    "failure": {
+      "made": "answered",
+      "reason": "slow",
+      "retry": {
+        "attempts": 1,
+        "wait_ms": 1000,
+        "longest_ms": 60000,
+        "timed_out": true
+      },
+      "answer": {
+        "unanswered": "timed_out"
+      }
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 1000
+      }
+    }
+  }
+}

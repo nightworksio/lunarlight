@@ -37,6 +37,11 @@ A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and `_`;
 any other, or none, is written as the marker, and so is one marker for values
 of different names.
 
+A known value with a `replacement`, `{ value, name, replacement: '<host>' }`, is
+written as that text and not as the marker. One that is shorter than
+`shortestKnown` characters is not looked for, and is shown: `redactor.leftOut`
+names each of them, and never a value.
+
 With `references: { named: ['secret'] }`, a secret's name under one of those
 keys (`secret = "API_TOKEN"`) is left, and so is a marker `[REDACTED:API_TOKEN]`
 standing alone, a name being words of capitals and digits joined by `_`.
@@ -52,10 +57,10 @@ that holds to it: `iban`, an IBAN by its country's length and mod 97, and
 `bsn`, a Dutch BSN by the 11-test. Both ship among `shapes`, as `iban` and
 `bsn`.
 
-A secret in a URL's path is a shape too. Slack's, Discord's and Telegram's
-webhook and bot URLs ship, as `slack_webhook`, `discord_webhook` and
-`telegram_bot`, with `path_key`, a key after a segment named `key` or
-`token`. `segmentAfter` names the segment after a prefix the caller knows the
+A secret in a URL's path is a shape too. Slack's, Discord's, Teams' and
+Telegram's webhook and bot URLs ship, as `slack_webhook`, `discord_webhook`,
+`teams_webhook` and `telegram_bot`, with `path_key`, a key after a segment
+named `key` or `token`. `segmentAfter` names the segment after a prefix the caller knows the
 place of, such as the token of a link that resets a password:
 
 ```ts
@@ -137,9 +142,9 @@ const token = Secret.named('TOKEN', minted);
 const gate = new Gate([token]);
 const checked = gate.redacted(redactor, line); // a `Checked`, or throws `Leak`
 
-spellings(token); // as written, for a URL, a form, a JSON string and Base64
+spellings(token); // as written and in Base64; escapes are read by the redactor
 
-const learned = new Learned(8, { marker: '[REDACTED]' }).timed({ now: () => new Date() });
+const learned = new Learned(8, { marker: '[REDACTED]' });
 learned.keepUntil(token, expires);
 learned.sent(SecretText.of('Bearer ').andSecret(token));
 learned.redactor().text(line);
@@ -152,26 +157,34 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
 ```
 
 - `Gate` looks for the secrets it is given in a text as it is, and as JSON,
-  URLs, forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` (3) deep.
-  It shares no code with the redactor, so a fault in one is not hidden by the
+  URLs, forms, XML, Base64, hexadecimal, quoted-printable and UTF-16 write one,
+  broken over lines or not, `MOST_LAYERS` (3) deep. It reads no other encoding,
+  such as Base32. It shares no code with the redactor, so a fault in one is not hidden by the
   other. `check` and `redacted` hand back a `Checked` text, which nothing but a
   gate makes, or throw a `Leak` of kind `leak`, which says neither which secret
   nor where.
 - `spellings` and `spellingsInEitherCase` write a secret in every `Spelling`,
-  each a `Secret` of its own to hand a redactor's `known`, under the secret's
-  name.
-  The case is changed for `A` to `Z` alone.
+  as it is and in Base64, each a `Secret` of its own to hand a redactor's
+  `known`, under the secret's name. The case is changed for `A` to `Z` alone.
+  A redactor reads each line with its escapes decoded by itself, as a URL
+  (`%2f` or `%2F`), a form (`+`) and a JSON string (`\u00e9`, `\/`) write
+  them, so a known value is removed whichever encoder wrote it.
 - `Learned` holds values learned while the process runs: `keep` for good,
   `keepUntil` until `margin` (`Learned.MARGIN`, 600 seconds) past an expiry, and
   `sent` for `retained` (`Learned.RETAINED`, a day) after a text carried them,
   each with its lines. A secret that carries its expiry (`withExpires`), or
   whose value was learned with one, is held `margin` past it however often it
-  is sent. Through a `Clock` a value is let go once it can no longer
-  be valid, and never before; without one every value is held for good. Past
+  is sent. By the host's clock, or the `Clock` given to `timed`, a value is let
+  go once it can no longer be valid, and never before; after `forGood()` every
+  value is held for good. Past
   `crowdedPast` (`Learned.MANY_VALUES`, 4 096) values, `crowded()` says how many once,
   and `many()` says that count, for a caller to warn as it nears it.
   A time past the last one the Rust crate's clock holds, the year 9999, is for
-  good.
+  good, and a clock that tells one lets nothing go. A margin or a time retained
+  below none is a `RangeError`. `timed`, `margin`, `retained`, `crowdedPast` and `spelled` say how the
+  values are held before there are any: once one is learned, or anything but
+  `many()` is asked, each is a `TypeError`, as it would change what the values
+  already held are let go by.
 - `Alike` says whether a recorded JSON value holds what is taken again, holding
   a UUID, 32 hexadecimal digits and an RFC 3339 moment to their shapes, also in
   a string that holds JSON, and names the first `Difference` as JSON Pointers,
@@ -225,9 +238,12 @@ The Rust crate, built as `@nightworksio/lunarlight-wasm`, is the engine
 wherever it can be loaded. Hand it over once, started:
 
 ```ts
-import { useWasm } from '@nightworksio/lunarlight-redact';
+import { requireWasm, useWasm } from '@nightworksio/lunarlight-redact';
 
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
+
+// Or, where the package's own code must never answer in its place:
+await requireWasm(import('@nightworksio/lunarlight-wasm'));
 ```
 
 Every `Redactor`, `Gate` and `Alike` made after that, and every spelling asked
@@ -248,6 +264,20 @@ package's own code answers: `whyNot()` says which of those it was, in words for
 a log, so a version that slipped is seen. The call made last decides,
 whichever settles first, and a redactor, a gate or an `Alike` keeps the engine
 it was made with.
+
+A module that breaks off where it panicked is asked nothing more: that call and
+every later one throws an error of the kind `fault`, until a module started
+anew is handed over, and `whyNot()` says so.
+
+`requireWasm(module)`, or `useWasm(module, { required: true })`, requires the
+module from then on, for as long as the package is loaded. A module that is
+refused rejects with a `ModuleRequired`, whose `kind` is `module_required`, and
+so does everything made or asked for that finds no module in use.
+
+What the module cannot be handed, a value to spell with half of a pair of
+surrogates or one to compare that is no JSON, is then a `TypeError`. What was
+made before keeps its engine, so require the module before the first redactor
+is made.
 
 What JavaScript means beyond JSON is settled once, before either engine is
 asked, so the module and the package's own code are handed the same JSON:

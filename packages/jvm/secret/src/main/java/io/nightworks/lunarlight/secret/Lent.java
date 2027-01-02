@@ -7,11 +7,9 @@ import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,10 +65,7 @@ public final class Lent {
     }
 
     private Secret lent(int place) {
-        if (place < 0 || place >= secrets.size()) {
-            throw Json.unread();
-        }
-        return secrets.get(place);
+        return secrets.get(Json.within(place, 0, secrets.size() - 1));
     }
 
     /** The secrets as handles of {@code frame}, in the order they were named. */
@@ -83,27 +78,41 @@ public final class Lent {
         return handles;
     }
 
-    /** What {@code use} makes of the value of {@code secret}, a copy that is wiped after. */
-    public static <T> T value(Secret secret, Function<byte[], T> use) {
-        Given.here(secret, SECRET);
-        Given.here(use, "use");
-        return secret.lent(use);
-    }
-
     /** The secret the engine hands back as {@code handle}, under its name and with its hosts. */
     public static Secret back(Frame frame, Handle handle) {
         Given.here(frame, FRAME);
         Given.here(handle, "handle");
-        byte[] value = frame.call("lunarlight_secret_expose").handle(handle).answeredBytes();
-        if (value == null) {
-            throw Json.unread();
-        }
-        Secret secret = Secret.of(value);
-        Arrays.fill(value, (byte) 0);
+        Secret secret = Secret.holding(exposed(frame, handle));
         String name = frame.call("lunarlight_secret_name").handle(handle).answeredOrNone();
         String bound = frame.call("lunarlight_secret_bound").handle(handle).answeredOrNone();
-        secret = name == null ? secret : secret.named(name);
+        secret = name == null ? secret : secret.withName(name);
         return bound == null ? secret : secret.boundTo(Bound.read(Answer.of(Json.read(bound))));
+    }
+
+    private static byte[] exposed(Frame frame, Handle handle) {
+        return Json.there(frame.call("lunarlight_secret_expose").handle(handle).answeredBytes());
+    }
+
+    /**
+     * The value of each secret of the list the engine hands back as {@code list}, in its order,
+     * each a copy the caller holds as a secret and wipes: a credential the engine makes, such as
+     * what a redactor takes out of a text or a value's spellings, crosses as a handle, never as
+     * JSON.
+     */
+    public static List<byte[]> values(Frame frame, Handle list) {
+        Given.here(frame, FRAME);
+        Given.here(list, "list");
+        int count = frame.call("lunarlight_secret_list_len").handle(list).counted();
+        List<byte[]> values = new ArrayList<>(count);
+        for (int place = 0; place < count; place++) {
+            Handle one = frame.call("lunarlight_secret_list_secret").handle(list).number(place).made(FREE);
+            try {
+                values.add(exposed(frame, one));
+            } finally {
+                one.close();
+            }
+        }
+        return values;
     }
 
     /**
@@ -135,9 +144,9 @@ public final class Lent {
         return expires == null
                 ? handle
                 : frame.owned(
-                        frame.call("lunarlight_secret_with_expires")
+                        frame.call("lunarlight_secret_with_expires_ms")
                                 .owned(handle)
-                                .moment(expires),
+                                .until(expires),
                         FREE);
     }
 }

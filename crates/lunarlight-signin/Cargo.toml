@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["signin", "passkey", "session", "2fa", "auth"]
+categories = ["authentication", "web-programming"]
 
 [features]
 # Every way of signing in, as a component's parts are. A program that signs
@@ -18,7 +20,7 @@ default = ["access-key", "oauth", "passkey", "password"]
 access-key = ["dep:lunarlight-oauth"]
 # Sign-in at a provider of OAuth or `OpenID` Connect, and on a device with
 # no browser.
-oauth = ["dep:lunarlight-oauth", "dep:lunarlight-webhook"]
+oauth = ["dep:lunarlight-oauth", "dep:lunarlight-openid"]
 # Sign-in by passkey, and its registration.
 passkey = ["dep:lunarlight-webauthn"]
 # Sign-in by an address and a password, hashed by Argon2id.
@@ -49,6 +51,8 @@ lunarlight-json.workspace = true
 # device's sign-in, a token's revocation and a provider's keys kept; and
 # the challenge that names the scopes a credential lacks.
 lunarlight-oauth = { workspace = true, optional = true }
+# An `OpenID` provider's ID token, checked against the rules it is held to.
+lunarlight-openid = { workspace = true, optional = true }
 # The language a notice is worded in, by its tag.
 lunarlight-locale.workspace = true
 # What declares the ports a program's accounts and its notices are reached
@@ -75,8 +79,6 @@ lunarlight-store = { workspace = true, features = ["limit"] }
 lunarlight-token.workspace = true
 # Passkeys: their registration and sign-in ceremonies.
 lunarlight-webauthn = { workspace = true, optional = true }
-# An `OpenID` provider's ID token, checked against the rules it is held to.
-lunarlight-webhook = { workspace = true, optional = true, features = ["id-token"] }
 
 [dev-dependencies]
 # The moment the tests' clock starts at.
@@ -88,7 +90,10 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, a provider that answers as scripted, and
 # the check that a future may move to another thread.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "store"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "store"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

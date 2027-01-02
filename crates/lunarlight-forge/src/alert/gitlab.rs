@@ -7,13 +7,17 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{Alert, AlertState, AlertTool, Severity, weighed};
-use crate::answer::{at, at_any, hook_at, hook_at_any};
+use crate::answer::{at, at_any};
+#[cfg(feature = "events")]
+use crate::answer::{hook_at, hook_at_any};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::graphql::{self, Connection, global_number};
 use crate::list::{Graphed, List};
 use crate::owner::Owner;
-use crate::repository::{MOST_NUMBER, Repository};
+#[cfg(feature = "events")]
+use crate::repository::MOST_NUMBER;
+use crate::repository::Repository;
 use crate::state::Which;
 
 /// The query of one page of the vulnerabilities of what `$holder` is,
@@ -81,6 +85,7 @@ impl AlertTool {
 
     /// The tool of the report GitLab's hook names `said`, as its REST API
     /// writes a type, in lower case.
+    #[cfg(feature = "events")]
     fn hooked(said: &str) -> Self {
         Self::reported(&said.to_ascii_uppercase())
     }
@@ -192,6 +197,7 @@ impl Node {
 
 /// A vulnerability, as GitLab's hook describes it, its id in its page's
 /// URL alone.
+#[cfg(feature = "events")]
 #[derive(Deserialize)]
 pub(crate) struct LabHooked {
     url: String,
@@ -209,6 +215,7 @@ pub(crate) struct LabHooked {
     location: Option<Location>,
 }
 
+#[cfg(feature = "events")]
 impl LabHooked {
     /// The alert it describes.
     ///

@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nightworks.lunarlight.LunarlightException;
+import io.nightworks.lunarlight.internal.phone.PhoneEngine;
 import java.lang.ref.PhantomReference;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
@@ -29,6 +31,11 @@ import run.endive.runtime.Memory;
 
 /** What the engine does where a call does not go well, and what is left in its memory. */
 class EngineTest {
+    /** The version every package of the build is at, which the build hands the test. */
+    private static final String VERSION = System.getProperty("lunarlight.version");
+
+    private static final Component HLS = PhoneEngine.component("hls", VERSION);
+
     private static final byte[] LENT =
             "hunter2 is lent for a call".getBytes(StandardCharsets.UTF_8);
 
@@ -40,7 +47,7 @@ class EngineTest {
     };
 
     private static Handle zone() {
-        return PhoneEngine.run(
+        return HLS.run(
                 frame ->
                         frame.call("lunarlight_zone_tzif")
                                 .bytes(UTC)
@@ -48,7 +55,7 @@ class EngineTest {
     }
 
     private static String quiet(Handle zone) {
-        return PhoneEngine.run(
+        return HLS.run(
                 frame ->
                         frame.call("lunarlight_schedule_quiet")
                                 .handle(zone)
@@ -57,34 +64,34 @@ class EngineTest {
     }
 
     private static Object value(String written) {
-        return PhoneEngine.run(frame -> frame.call("lunarlight_hls_value").text(written).read());
+        return HLS.run(frame -> frame.call("lunarlight_hls_value").text(written).read());
     }
 
     /** Wipes what is past the end of the module's memory, which traps as a panic of it does. */
     private static long pastTheEnd() {
-        return PhoneEngine.ENGINE.invoke("lunarlight_buffer_free", 0xffff0000L, 64);
+        return HLS.engine.invoke("lunarlight_buffer_free", 0xffff0000L, 64);
     }
 
     private static LunarlightException trapped() {
         return assertThrows(
                 LunarlightException.class,
                 () ->
-                        PhoneEngine.run(frame -> pastTheEnd()));
+                        HLS.run(frame -> pastTheEnd()));
     }
 
     /** How many handles are not freed. */
     private static int held() {
-        Engine engine = PhoneEngine.ENGINE;
+        Engine engine = HLS.engine;
         return engine.locked(engine.handles::count);
     }
 
     private static int pages() {
-        return PhoneEngine.run(frame -> frame.memory().pages());
+        return HLS.run(frame -> frame.memory().pages());
     }
 
     /** Whether {@code sought} is anywhere in the module's memory. */
     private static boolean held(byte[] sought) {
-        return PhoneEngine.run(frame -> held(frame.memory(), sought));
+        return HLS.run(frame -> held(frame.memory(), sought));
     }
 
     private static boolean held(Memory memory, byte[] sought) {
@@ -98,12 +105,91 @@ class EngineTest {
     }
 
     @Test
+    void aPackageOfAnotherVersionIsRefusedAndTheEngineIsNotBroken() {
+        Component older = PhoneEngine.component("hls", "0.0.1");
+        LunarlightException refused =
+                assertThrows(LunarlightException.class, () -> older.run(frame -> "answered"));
+        assertEquals(LunarlightException.FAULT, refused.kind());
+        assertEquals(
+                "the engine carries hls " + VERSION + ", and this package is 0.0.1",
+                refused.getMessage());
+        assertThrows(
+                LunarlightException.class,
+                () ->
+                        older.keep(
+                                frame ->
+                                        frame.call("lunarlight_zone_tzif")
+                                                .bytes(UTC)
+                                                .made("lunarlight_zone_free")));
+        assertEquals("YES", Json.object(value("YES")).get("enumerated"));
+    }
+
+    @Test
+    void aComponentTheEngineIsBuiltWithoutIsRefused() {
+        Component redact = PhoneEngine.component("redact", VERSION);
+        LunarlightException refused =
+                assertThrows(LunarlightException.class, () -> redact.run(frame -> null));
+        assertEquals(LunarlightException.FAULT, refused.kind());
+        assertEquals("the engine is built without redact", refused.getMessage());
+        Handle zone = zone();
+        Kept held = redact.held(zone);
+        assertThrows(LunarlightException.class, held::close);
+        // What was refused is not closed: the package it is of asks it still.
+        assertEquals("[]", quiet(zone));
+        zone.close();
+    }
+
+    @Test
     void aTrapIsAFaultAndTheNextCallStartsAnother() {
         assertEquals("YES", Json.object(value("YES")).get("enumerated"));
         LunarlightException broken = trapped();
         assertEquals(LunarlightException.FAULT, broken.kind());
         assertNull(broken.getCause());
         assertEquals("NO", Json.object(value("NO")).get("enumerated"));
+    }
+
+    @Test
+    void aNameTheModuleLacksIsAFaultThatLosesNothing() {
+        Handle zone = zone();
+        LunarlightException missing =
+                assertThrows(
+                        LunarlightException.class,
+                        () -> HLS.run(frame -> HLS.engine.invoke("lunarlight_none")));
+        assertEquals(LunarlightException.FAULT, missing.kind());
+        assertNull(missing.getCause());
+        assertEquals("[]", quiet(zone));
+        zone.close();
+    }
+
+    @Test
+    void whatCannotBeFreedIsLeftAndLosesNothing() {
+        Handle zone = zone();
+        HLS.run(
+                frame -> {
+                    HLS.engine.release("lunarlight_none");
+                    return null;
+                });
+        assertEquals("[]", quiet(zone));
+        zone.close();
+    }
+
+    @Test
+    void anEngineThatDoesNotStartIsAFaultEachTimeItIsAsked() {
+        int[] asked = {0};
+        Component none =
+                new Engine(
+                                () -> {
+                                    asked[0]++;
+                                    throw new IllegalStateException("no module");
+                                })
+                        .component("hls", VERSION);
+        for (int time = 1; time <= 2; time++) {
+            LunarlightException refused =
+                    assertThrows(LunarlightException.class, () -> none.run(frame -> null));
+            assertEquals(LunarlightException.FAULT, refused.kind());
+            assertEquals("the engine does not start", refused.getMessage());
+            assertEquals(time, asked[0]);
+        }
     }
 
     @Test
@@ -125,7 +211,7 @@ class EngineTest {
     void whatIsKeptIsMadeAgainToBeAskedAndNotToBeClosed() {
         int[] made = {0};
         Kept kept =
-                PhoneEngine.keep(
+                HLS.keep(
                         frame -> {
                             made[0]++;
                             return frame.call("lunarlight_zone_tzif")
@@ -133,7 +219,7 @@ class EngineTest {
                                     .made("lunarlight_zone_free");
                         });
         trapped();
-        PhoneEngine.run(frame -> kept.in(frame));
+        HLS.run(frame -> kept.in(frame));
         assertEquals(2, made[0]);
         trapped();
         kept.close();
@@ -142,7 +228,7 @@ class EngineTest {
                 assertThrows(
                         LunarlightException.class,
                         () ->
-                                PhoneEngine.run(
+                                HLS.run(
                                         frame ->
                                                 frame.call("lunarlight_schedule_quiet")
                                                         .handle(kept.in(frame))
@@ -158,7 +244,7 @@ class EngineTest {
         assertThrows(
                 LunarlightException.class,
                 () ->
-                        PhoneEngine.run(
+                        HLS.run(
                                 frame -> {
                                     broken[0] = frame.memory();
                                     frame.owned(
@@ -180,7 +266,7 @@ class EngineTest {
                 assertThrows(
                         LunarlightException.class,
                         () ->
-                                PhoneEngine.run(
+                                HLS.run(
                                         frame -> {
                                             full[0] = frame.memory();
                                             frame.call("lunarlight_hls_value").bytes(LENT);
@@ -191,12 +277,91 @@ class EngineTest {
         assertTrue(refused.getMessage().contains("no room"), refused.getMessage());
         assertFalse(held(full[0], LENT));
         // Its memory is let go of, so what grew does not stay.
-        Memory next = PhoneEngine.run(Frame::memory);
+        Memory next = HLS.run(Frame::memory);
         assertNotSame(full[0], next);
         assertEquals("YES", Json.object(value("YES")).get("enumerated"));
         assertEquals(
                 LunarlightException.FAULT,
                 assertThrows(LunarlightException.class, () -> quiet(before)).kind());
+    }
+
+    /** The pages an instance of the engine holds once it is started and has told its versions. */
+    private static int started() {
+        return HLS.engine
+                .within(Integer.MAX_VALUE)
+                .component("hls", VERSION)
+                .run(frame -> frame.memory().pages());
+    }
+
+    @Test
+    void anInputPastTheMemorysCeilingIsAFaultAndTheNextCallIsAnswered() {
+        int start = started();
+        Component small = HLS.engine.within(start + 1).component("hls", VERSION);
+        // Longer than the whole ceiling, whatever the instance starts with.
+        String past = "x".repeat((start + 2) * Memory.PAGE_SIZE);
+        LunarlightException refused =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                small.run(
+                                        frame ->
+                                                frame.call("lunarlight_hls_value")
+                                                        .text(past)
+                                                        .read()));
+        assertEquals(LunarlightException.FAULT, refused.kind());
+        assertTrue(refused.getMessage().contains("does not fit"), refused.getMessage());
+        Object answered =
+                small.run(frame -> frame.call("lunarlight_hls_value").text("YES").read());
+        assertEquals("YES", Json.object(answered).get("enumerated"));
+    }
+
+    @Test
+    void anInputAsLongAsTheRoomThatIsLeftIsTaken() {
+        assertEquals(256, HLS.engine.within(4096).ceilingMiB());
+        Engine engine = HLS.engine.within(started() + 1);
+        engine.component("hls", VERSION)
+                .run(
+                        frame -> {
+                            String whole = "A".repeat(Math.toIntExact(engine.room()));
+                            Object read = frame.call("lunarlight_hls_value").text(whole).read();
+                            assertEquals(whole, Json.object(read).get("enumerated"));
+                            return null;
+                        });
+    }
+
+    @Test
+    void anInstanceGrownToTheCeilingAndNoFurtherIsKept() {
+        Component small = HLS.engine.within(started() + 1).component("hls", VERSION);
+        Memory held =
+                small.run(
+                        frame -> {
+                            Memory memory = frame.memory();
+                            assertTrue(memory.grow(1) >= 0);
+                            return memory;
+                        });
+        assertSame(held, small.run(Frame::memory));
+    }
+
+    @Test
+    void anInstanceGrownPastTheCeilingEndsWhereNothingMadeInItIsReached() {
+        Component small = HLS.engine.within(started() + 1).component("hls", VERSION);
+        Memory grown = small.run(frame -> grown(frame.memory()));
+        assertNotSame(grown, small.run(Frame::memory));
+        Handle zone =
+                small.run(
+                        frame ->
+                                frame.call("lunarlight_zone_tzif")
+                                        .bytes(UTC)
+                                        .made("lunarlight_zone_free"));
+        Memory held = small.run(frame -> grown(frame.memory()));
+        assertSame(held, small.run(Frame::memory));
+        Reference.reachabilityFence(zone);
+    }
+
+    /** {@code memory}, grown by two pages. */
+    private static Memory grown(Memory memory) {
+        assertTrue(memory.grow(2) >= 0);
+        return memory;
     }
 
     @Test
@@ -258,14 +423,64 @@ class EngineTest {
         LunarlightException refused =
                 assertThrows(
                         LunarlightException.class,
-                        () -> PhoneEngine.run(frame -> frame.call("a_size").number(-1)));
+                        () -> HLS.run(frame -> frame.call("a_size").number(-1)));
         assertEquals(LunarlightException.REQUEST, refused.kind());
         assertEquals("YES", Json.object(value("YES")).get("enumerated"));
     }
 
     @Test
+    void anOperationWhoseEngineBrokeOffIsAnsweredNothingMore() {
+        LunarlightException after =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                HLS.run(
+                                        frame -> {
+                                            brokenOff();
+                                            return frame.call("lunarlight_hls_value")
+                                                    .text("YES")
+                                                    .read();
+                                        }));
+        assertEquals(LunarlightException.FAULT, after.kind());
+        // One the process has no room for then has no engine left to end.
+        LunarlightException full =
+                assertThrows(
+                        LunarlightException.class,
+                        () ->
+                                HLS.run(
+                                        frame -> {
+                                            brokenOff();
+                                            throw new OutOfMemoryError("no room");
+                                        }));
+        assertTrue(full.getMessage().contains("no room"), full.getMessage());
+        assertEquals("YES", Json.object(value("YES")).get("enumerated"));
+    }
+
+    /** Breaks the engine off within an operation, which goes on. */
+    private static void brokenOff() {
+        assertThrows(LunarlightException.class, EngineTest::pastTheEnd);
+    }
+
+    @Test
+    void aTextThatIsEmptyIsLentAndIsNotNone() {
+        HLS.run(
+                frame -> {
+                    for (String name : new String[] {null, "", "a name"}) {
+                        int pointer =
+                                frame.owned(
+                                        frame.call("lunarlight_secret_new")
+                                                .bytes(LENT)
+                                                .optional(name),
+                                        "lunarlight_secret_free");
+                        assertTrue(pointer != 0);
+                    }
+                    return null;
+                });
+    }
+
+    @Test
     void whatACallLendsIsWipedWhenItEnds() {
-        PhoneEngine.run(
+        HLS.run(
                 frame -> {
                     int pointer =
                             frame.owned(
@@ -278,21 +493,36 @@ class EngineTest {
         assertFalse(held(LENT));
     }
 
+    private static LunarlightException refused() {
+        return assertThrows(
+                LunarlightException.class,
+                () ->
+                        HLS.run(
+                                frame ->
+                                        frame.call("lunarlight_hls_read")
+                                                .bytes(LENT)
+                                                .text("{}")
+                                                .numbers(new int[0])
+                                                .read()));
+    }
+
     @Test
     void whatARefusedCallLendsIsWipedToo() {
-        LunarlightException refused =
-                assertThrows(
-                        LunarlightException.class,
-                        () ->
-                                PhoneEngine.run(
-                                        frame ->
-                                                frame.call("lunarlight_hls_read")
-                                                        .bytes(LENT)
-                                                        .text("{}")
-                                                        .pointers(new int[0])
-                                                        .read()));
-        assertEquals("not_a_playlist", refused.kind());
+        assertEquals("not_a_playlist", refused().kind());
         assertFalse(held(LENT));
+    }
+
+    @Test
+    void whatARefusalSaysIsFreed() {
+        for (int warm = 0; warm < 64; warm++) {
+            refused();
+        }
+        int pages = pages();
+        for (int call = 0; call < 4096; call++) {
+            refused();
+        }
+        // What as many say would have taken pages, had it stayed.
+        assertEquals(pages, pages());
     }
 
     @Test

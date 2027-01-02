@@ -1,4 +1,11 @@
+//go:build !race
+
 package secret_test
+
+// How long a text takes is asked where no race detector watches: one makes each
+// byte read cost many times what it does, and by how much is a matter of what
+// else the machine does. The vector repeated/pieces has the same texts read
+// under it.
 
 import (
 	"strings"
@@ -14,10 +21,10 @@ import (
 const long = 200_000
 
 // longest is the longest one text may take.
-const longest = 5 * time.Second
+const longest = 2 * time.Second
 
-// readOnce reads piece, many times over behind as much of front, in every way
-// a text is read.
+// readOnce fails where a text of piece, many times over behind as much of front
+// and each long, is read again for each: it is read in every way a text is.
 func readOnce(t *testing.T, front, piece string) {
 	t.Helper()
 	text := strings.Repeat(front, long) + strings.Repeat(piece, long/len(piece))

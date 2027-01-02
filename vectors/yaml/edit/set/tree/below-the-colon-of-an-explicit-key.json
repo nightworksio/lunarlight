@@ -1,0 +1,21 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/below-the-colon-of-an-explicit-key",
+  "input": {
+    "text": "? a\n: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          1
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "? a\n:\n  k: 1\n"
+  }
+}

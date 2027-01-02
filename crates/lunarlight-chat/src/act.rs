@@ -9,9 +9,10 @@
 //! again after its answer was lost then finds its work done.
 
 use lunarlight_crypto::{Framing, Parts};
-use lunarlight_http::percent::{Kept, encode};
 use lunarlight_http::status::GONE;
-use lunarlight_http::{IdempotencyKey, Method, Request, Response};
+use lunarlight_http::{
+    IdempotencyKey, Method, Request, Response, encode_segment, is_segment_value,
+};
 use lunarlight_json::{Document, New};
 use lunarlight_secret::{Secret, SecretText};
 
@@ -19,7 +20,7 @@ use crate::answer::{MOST_ANSWER_BYTES, Posted, member, names_thread, object};
 use crate::error::{Error, Kind};
 use crate::forum::{DISCORD_CROSSPOSTED, DISCORD_OPENED};
 use crate::history::items;
-use crate::request::{JSON, MATRIX_MESSAGE, activities_url, room_url};
+use crate::request::{JSON, MATRIX_MESSAGE, activity_url, room_url};
 use crate::target::{Target, Way};
 use crate::thread::{Thread, narrow};
 use crate::vendor::Vendor;
@@ -259,6 +260,7 @@ impl Target {
         message: &Posted,
         keyed: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if thread.vendor() != vendor {
             return Err(Error::of(Kind::Unsupported, vendor));
@@ -276,18 +278,18 @@ impl Target {
                 let buttons = index == 0 && !thread.head.buttons.is_empty();
                 Request::new(
                     Method::Patch,
-                    self.message_url(url, id, self.thread_of(message), buttons),
+                    self.message_url(url, id, self.thread_of(message), buttons)?,
                 )
             }
             (Way::Api { base, .. }, Vendor::Slack) => under(Method::Post, base, "chat.update"),
             (Way::Api { base, place, .. }, Vendor::Discord) => under(
                 Method::Patch,
                 base,
-                &discord_message(self.thread_of(message).unwrap_or(place), id),
+                &discord_message(self.thread_of(message).unwrap_or(place), id)?,
             ),
             (Way::Api { base, place, .. }, Vendor::Teams) => Request::new(
                 Method::Put,
-                SecretText::plain(format!("{}/{}", activities_url(base, place), segment(id))),
+                SecretText::plain(activity_url(base, place, id)?),
             ),
             (Way::Api { base, place, .. }, Vendor::Matrix) => {
                 let most = self
@@ -299,7 +301,7 @@ impl Target {
                     return Err(narrow(vendor, body.len(), most));
                 }
                 let txn = if let Some(key) = keyed {
-                    segment(key.as_str())
+                    segment(vendor, key.as_str())?
                 } else {
                     let key = thread
                         .key
@@ -318,16 +320,14 @@ impl Target {
                     Method::Put,
                     SecretText::plain(format!(
                         "{}/send/{MATRIX_MESSAGE}/{txn}",
-                        room_url(base, place)
+                        room_url(base, place)?
                     )),
                 )
                 .repeatable()
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => under(
-                Method::Put,
-                base,
-                &format!("api/v1/statuses/{}", segment(id)),
-            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                under(Method::Put, base, &mastodon_status(id)?)
+            }
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         Ok(self.sent(request, Some(body)))
@@ -347,13 +347,14 @@ impl Target {
     /// Teams webhook, ntfy, Gotify, Apprise, whose application may post and not
     /// delete; [`Kind::BadId`] as [`edit`](Self::edit).
     pub fn delete(&self, message: &Posted) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let id = self.aimed(message)?;
         let (request, body) = match (&self.way, vendor) {
             (Way::Webhook { url: Some(url) }, Vendor::Discord) => (
                 Request::new(
                     Method::Delete,
-                    self.message_url(url, id, self.thread_of(message), false),
+                    self.message_url(url, id, self.thread_of(message), false)?,
                 ),
                 None,
             ),
@@ -365,14 +366,14 @@ impl Target {
                 under(
                     Method::Delete,
                     base,
-                    &discord_message(self.thread_of(message).unwrap_or(place), id),
+                    &discord_message(self.thread_of(message).unwrap_or(place), id)?,
                 ),
                 None,
             ),
             (Way::Api { base, place, .. }, Vendor::Teams) => (
                 Request::new(
                     Method::Delete,
-                    SecretText::plain(format!("{}/{}", activities_url(base, place), segment(id))),
+                    SecretText::plain(activity_url(base, place, id)?),
                 ),
                 None,
             ),
@@ -381,17 +382,12 @@ impl Target {
                     .part(id)
                     .digest()
                     .half_hex();
-                let room = room_url(base, place);
-                (redaction(&room, id, &txn), Some("{}".to_owned()))
+                let room = room_url(base, place)?;
+                (redaction(&room, id, &txn)?, Some("{}".to_owned()))
             }
-            (Way::Server { base, .. }, Vendor::Mastodon) => (
-                under(
-                    Method::Delete,
-                    base,
-                    &format!("api/v1/statuses/{}", segment(id)),
-                ),
-                None,
-            ),
+            (Way::Server { base, .. }, Vendor::Mastodon) => {
+                (under(Method::Delete, base, &mastodon_status(id)?), None)
+            }
             _ => return Err(Error::of(Kind::Unsupported, vendor)),
         };
         Ok(self.sent(request, body))
@@ -414,7 +410,8 @@ impl Target {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         let id = self.aimed(message)?;
-        let request = redaction(&room_url(base, place), id, &segment(key.as_str()));
+        let txn = segment(self.vendor, key.as_str())?;
+        let request = redaction(&room_url(base, place)?, id, &txn)?;
         Ok(self.sent(request, Some("{}".to_owned())))
     }
 
@@ -448,6 +445,7 @@ impl Target {
     /// The request that pins `message`, or unpins it where `act` is
     /// [`Act::Unpin`].
     fn pinned(&self, message: &Posted, act: Act) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         if self.forum && matches!(self.way, Way::Api { .. }) {
             return self.forum_pinned(message, act);
@@ -471,7 +469,7 @@ impl Target {
                 under(
                     if pin { Method::Put } else { Method::Delete },
                     base,
-                    &format!("channels/{place}/messages/pins/{}", segment(id)),
+                    &format!("channels/{place}/messages/pins/{}", segment(vendor, id)?),
                 ),
                 None,
             ),
@@ -480,8 +478,8 @@ impl Target {
                     Method::Post,
                     base,
                     &format!(
-                        "api/v1/statuses/{}/{}",
-                        segment(id),
+                        "{}/{}",
+                        mastodon_status(id)?,
                         if pin { "pin" } else { "unpin" }
                     ),
                 ),
@@ -636,7 +634,7 @@ impl Target {
     fn pins_url(&self) -> Result<String, Error> {
         match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Matrix) => {
-                Ok(format!("{}/state/{PINNED_EVENTS}", room_url(base, place)))
+                Ok(format!("{}/state/{PINNED_EVENTS}", room_url(base, place)?))
             }
             _ => Err(Error::of(Kind::Unsupported, self.vendor)),
         }
@@ -677,7 +675,8 @@ impl Target {
         id: &str,
         thread: Option<&str>,
         buttons: bool,
-    ) -> SecretText {
+    ) -> Result<SecretText, Error> {
+        let id = segment(self.vendor, id)?;
         let whole = url.expose();
         let (path, query) = whole
             .split_once('?')
@@ -685,7 +684,7 @@ impl Target {
         let path = path.trim_end_matches('/');
         let named = thread
             .filter(|_| !names_thread(whole))
-            .map(|thread| format!("thread_id={}", segment(thread)));
+            .map(|thread| format!("thread_id={}", escaped(thread)));
         let shown = buttons.then_some(WITH_COMPONENTS);
         let query: Vec<&str> = query
             .into_iter()
@@ -693,29 +692,49 @@ impl Target {
             .chain(shown)
             .collect();
         let built = if query.is_empty() {
-            format!("{path}/messages/{}", segment(id))
+            format!("{path}/messages/{id}")
         } else {
-            format!("{path}/messages/{}?{}", segment(id), query.join("&"))
+            format!("{path}/messages/{id}?{}", query.join("&"))
         };
-        self.hooked(url, &built)
+        Ok(self.hooked(url, &built))
     }
 }
 
 /// The request that redacts the event `id` of the Matrix room at the URL
 /// `room`, under the transaction id `txn`, written as a segment of a path
 /// (<https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid>).
-fn redaction(room: &str, id: &str, txn: &str) -> Request {
-    Request::new(
-        Method::Put,
-        SecretText::plain(format!("{room}/redact/{}/{txn}", segment(id))),
-    )
-    .repeatable()
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+fn redaction(room: &str, id: &str, txn: &str) -> Result<Request, Error> {
+    let id = segment(Vendor::Matrix, id)?;
+    let url = SecretText::plain(format!("{room}/redact/{id}/{txn}"));
+    Ok(Request::new(Method::Put, url).repeatable())
 }
 
 /// The path of the Discord message `id` in the channel or thread
 /// `channel`.
-fn discord_message(channel: &str, id: &str) -> String {
-    format!("channels/{}/messages/{}", segment(channel), segment(id))
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+fn discord_message(channel: &str, id: &str) -> Result<String, Error> {
+    let channel = segment(Vendor::Discord, channel)?;
+    let id = segment(Vendor::Discord, id)?;
+    Ok(format!("channels/{channel}/messages/{id}"))
+}
+
+/// The path of the Mastodon status `id`.
+///
+/// # Errors
+///
+/// [`Kind::BadId`] as [`segment`].
+pub(crate) fn mastodon_status(id: &str) -> Result<String, Error> {
+    Ok(format!(
+        "api/v1/statuses/{}",
+        segment(Vendor::Mastodon, id)?
+    ))
 }
 
 /// A request of `method` to `path` under the API at `base`.
@@ -734,9 +753,26 @@ fn slack_message((channel, team): (&str, Option<&str>), name: &str, ts: &str) ->
     New::Object(members).compact()
 }
 
-/// `id` as one segment of a path.
-pub(crate) fn segment(id: &str) -> String {
-    encode(id.as_bytes(), Kept::UNRESERVED)
+/// `id`, a name `vendor` gave or a key of the caller's, as one segment of a
+/// path. Every id is checked where it is taken, and here once more, as this
+/// is where one that names nothing would lead to another path.
+///
+/// # Errors
+///
+/// [`Kind::BadId`] where it is empty, `.` or `..`, which a URL's path reads
+/// as a step however they are escaped.
+pub(crate) fn segment(vendor: Vendor, id: &str) -> Result<String, Error> {
+    if is_segment_value(id) {
+        Ok(encode_segment(id))
+    } else {
+        Err(Error::of(Kind::BadId, vendor))
+    }
+}
+
+/// `text` as a value of a query, of a header or of a link's fragment, none
+/// of which reads a dot as a step.
+pub(crate) fn escaped(text: &str) -> String {
+    encode_segment(text)
 }
 
 #[cfg(test)]

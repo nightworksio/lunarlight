@@ -52,6 +52,12 @@ impl Category {
             Self::Other => "other",
         }
     }
+
+    /// The name of each of `categories`, in their order.
+    #[must_use]
+    pub fn names(categories: &[Self]) -> Vec<&'static str> {
+        categories.iter().map(|category| category.name()).collect()
+    }
 }
 
 /// The rules of a language for which form goes with a number.
@@ -206,6 +212,7 @@ impl PluralRules {
 
 /// CLDR's samples of the numbers a plural category is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Samples {
     /// Whole numbers, at most 8.
     pub integers: Vec<Sample>,
@@ -221,6 +228,7 @@ pub struct Samples {
 /// A number, or a range of them, as CLDR writes a sample: `2~4` is 2, 3 and
 /// 4, and `0.0~1.5` every number with one digit after the point between.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Sample {
     /// The first number, as CLDR writes it: `1.0` is not `1`.
     pub first: &'static str,

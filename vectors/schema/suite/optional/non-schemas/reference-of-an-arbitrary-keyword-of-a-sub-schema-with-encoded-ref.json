@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas/reference-of-an-arbitrary-keyword-of-a-sub-schema-with-encoded-ref",
+  "input": {
+    "description": "reference of an arbitrary keyword of a sub-schema with encoded ref",
+    "schema": "{\"properties\": {\"foo\": {\"unknown/keyword\": {\"type\": \"integer\"}}, \"bar\": {\"$ref\": \"#/properties/foo/unknown~1keyword\"}}}",
+    "tests": [
+      {
+        "description": "match",
+        "data": "{\"bar\": 3}"
+      },
+      {
+        "description": "mismatch",
+        "data": "{\"bar\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/properties/foo/unknown~1keyword",
+    "keyword": "unknown/keyword"
+  }
+}

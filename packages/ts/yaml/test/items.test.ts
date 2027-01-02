@@ -1,15 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-    insertAt,
-    Limits,
-    Options,
-    push,
-    read,
-    type Reason,
-    removeAt,
-    YamlError,
-} from '../src/index.ts';
+import { Limits, Options, read, type Reason, YamlError } from '../src/index.ts';
+import { insertAt, push, removeAt } from './edits.ts';
 
 const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
 
@@ -730,8 +722,8 @@ test('an item is read within the options, and written within them', () => {
     const within = (bytes: number): Options =>
         new Options({ limits: new Limits().bytes(bytes).depth(4) });
     expect(push('- a\n', [], 'b', within(8))).toBe('- a\n- b\n');
-    expect(refused(() => push('- a\n', [], 'b', within(7))).limit).toBe(7);
-    expect(refused(() => push('- a\n', [], 'b', within(3))).limit).toBe(3);
+    expect(refused(() => push('- a\n', [], 'b', within(7))).most).toBe(7);
+    expect(refused(() => push('- a\n', [], 'b', within(3))).most).toBe(3);
     expect(removeAt('a:\n-', ['a'], 0, within(6))).toBe('a: []\n');
     expect(refused(() => removeAt('a:\n-', ['a'], 0, within(5))).kind).toBe('too_large');
     expect(push('- a\n', [], 'no', new Options({ quoting: 'yaml_1_1' }))).toBe("- a\n- 'no'\n");

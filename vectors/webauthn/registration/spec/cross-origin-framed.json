@@ -8,10 +8,6 @@
     "now": 1800000000
   },
   "expect": {
-    "ok": {
-      "record": "{\"aaguid\":\"883f4f60-14f1-9c09-d87a-a38123be48d0\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":false,\"backup_state\":false,\"discoverable\":null,\"format\":\"none\",\"id\":\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\",\"key\":\"pQECAyYgASFYICIgCkc_kLEQeIUVUNA7TkSiJ5-MTsonsxU97f4D5Ol9Ilggy9C-ledGrW9agZG-EXVuTAQg5y9ltGbTm8VrixI6nG4\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}",
-      "user_verified": true,
-      "extensions": null
-    }
+    "error": "top_origin"
   }
 }

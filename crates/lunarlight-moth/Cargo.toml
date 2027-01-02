@@ -8,14 +8,15 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["web", "framework", "router", "serverless", "wasm"]
+categories = ["web-programming::http-server", "wasm"]
 
 [features]
-default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse", "webhook"]
-# An audit log: who did what to what, and when, each entry kept once in
-# `lunarlight-store`'s key-value store every instance shares, at the
-# instant the host's clock reads. On by default, as every part of an
-# application is; an application that keeps no log leaves out the store.
-audit = ["dep:lunarlight-store"]
+default = ["audit", "caching", "compression", "health", "idempotency", "limit", "problem", "schedule", "socket", "sse"]
+# An `AuditError` of `lunarlight-audit`, the audit log, answered as a
+# problem document. On by default, as every part of an application is; an
+# application that keeps no log leaves out the log's crate.
+audit = ["dep:lunarlight-audit", "lunarlight-audit/problem"]
 # An answer that says how long it is kept and which version it is, and a
 # request answered only where its client holds another (RFC 9111, RFC 9110).
 # On by default, as every part of an application is; an application that
@@ -47,11 +48,6 @@ problem = ["dep:lunarlight-problem"]
 # `lunarlight-schedule`'s, which its host runs from a trigger of its own.
 # On by default, as every part of an application is.
 schedule = ["dep:lunarlight-schedule"]
-# Inbound webhooks: a route whose request `lunarlight-webhook` verifies by
-# its vendor's scheme before its handler runs. On by default, as every part
-# of an application is; an application that takes no webhook leaves out
-# the verifier and its schemes.
-webhook = ["dep:lunarlight-crypto", "dep:lunarlight-webhook"]
 # Rate limits on the requests an application is sent, kept through
 # `lunarlight-store`'s `Limiter` in a store every instance shares. On by
 # default, as every part of an application is; an application that limits
@@ -64,33 +60,35 @@ sse = ["dep:lunarlight-sse"]
 # WebSockets: a route whose request is upgraded to a socket of
 # `lunarlight-socket`'s port, which a host that holds a connection runs.
 # On by default, as every part of an application is.
-socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
+socket = ["dep:lunarlight-crypto", "dep:lunarlight-secret", "dep:lunarlight-socket"]
 
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
-# The clock each line of the log is timed by, a webhook's signed time is
-# judged by, a delivery remembered until, a rate limit's buckets judged by,
-# an idempotency key ended by and an audit entry written at; and the timer a
-# stream of events is kept open by.
+# The clock each line of the log is timed by, a rate limit's buckets judged
+# by and an idempotency key ended by; and the timer a stream of events is kept
+# open by.
 lunarlight-clock.workspace = true
-# The port a webhook's signature is checked through, the digest and base64
-# a WebSocket's handshake is answered with, and the digest an answer's
-# entity tag is made of.
+# The audit log's error, which the core answers as a problem document.
+lunarlight-audit = { workspace = true, optional = true }
+# The digest and base64 a WebSocket's handshake is answered with, and the
+# digest an answer's entity tag is made of.
 lunarlight-crypto = { workspace = true, optional = true }
 # The checks readiness asks and doctor's report runs, and the report
 # written as JSON, every credential in its evidence withheld. Without its
 # default features: its renderers for a CI, and what they are written
 # with, are no part of an application.
 lunarlight-doctor = { workspace = true, optional = true, default-features = false }
-# The hexadecimal a drawn id is written in, and the suffix an audit
-# entry's key ends in.
+# The hexadecimal a drawn id is written in.
+# And percent-encoding, as every part of a URL is written and read.
 lunarlight-encoding.workspace = true
 # What an answer is packed with on its way out.
 lunarlight-gzip = { workspace = true, optional = true }
 # The path templates routes are written as, the strict decoder of a path's
 # values and a query's, and the headers received a verifier reads.
 lunarlight-http = { workspace = true, features = ["http"] }
+# The ranges of addresses an application trusts proxies of.
+lunarlight-ip.workspace = true
 # The one way a string is quoted in JSON, which a problem document is
 # written with; and a JSON body read as a stranger's text is, within bounds
 # and each member named once, before serde reads it, a struct from an
@@ -100,12 +98,14 @@ lunarlight-json = { workspace = true, features = ["serde"] }
 # a line passed through the redactor, held to its bounds, and written as
 # words or as JSON lines.
 lunarlight-log.workspace = true
+# The turns of the pieces of work a handler left, as many at once as the
+# application says.
+lunarlight-lock.workspace = true
 # The future a handler's answer is boxed as, which every port's twin
 # answers.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The host's source of random bytes a request's id is drawn from, and an
-# audit entry's key ends in.
+# The host's source of random bytes a request's id is drawn from.
 lunarlight-rand.workspace = true
 # What every line a request logs, and each field of one, passes through
 # before it is written: a redactor is `trace`'s scrubber.
@@ -113,29 +113,24 @@ lunarlight-redact = { workspace = true, features = ["trace"] }
 # What a refusal says, an id with its arguments beside its English, so that
 # whoever reads it is told in a language of theirs.
 lunarlight-said.workspace = true
-# The reason a piece of work failed, what a panic said, and an audit entry's
-# actor and target, kept with every credential withheld.
-lunarlight-secret.workspace = true
-# The characters an audit entry refuses besides the control characters:
-# the ones that show as nothing, such as a bidi override, and the line and
-# paragraph separators, so that a field reads as one line, in its order.
-lunarlight-shown.workspace = true
+# What a WebSocket sends, which may hold a secret.
+lunarlight-secret = { workspace = true, optional = true }
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
 # and the last event a reconnecting client read.
 lunarlight-sse = { workspace = true, optional = true }
-# The token buckets of the rate limits, the idempotency keys and the audit
-# log, kept in a store every instance of the application shares.
+# The token buckets of the rate limits and the idempotency keys, kept in a
+# store every instance of the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
 # The span a watch follows a request or a job in, which each line it logs
 # belongs to.
 lunarlight-trace.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
-# A webhook's delivery verified by its vendor's scheme, and a replay
-# refused.
-lunarlight-webhook = { workspace = true, optional = true }
+# The reason a piece of work failed and what a panic said, kept with every
+# credential withheld.
+lunarlight-withheld.workspace = true
 # The types a JSON body is read into and an answer written from, which are
 # the application's own.
 serde.workspace = true
@@ -143,27 +138,23 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The checks the health routes' tests mount: one that answers what it is
-# made with and counts how often it was asked, and one that never answers.
-lunarlight-doctor = { workspace = true, default-features = false, features = ["testing"] }
-# The time the tests' deliveries are judged at, and the zone their jobs'
-# schedules are read in.
-jiff.workspace = true
-# The verifier of the tests' webhooks, which answers at once.
-lunarlight-crypto-rustcrypto.workspace = true
 # A secret an application's own redactor knows, in the tests of its logs.
 lunarlight-secret.workspace = true
 # The recording of a service the test host's application is answered over.
 lunarlight-cassette.workspace = true
 # The types the tests read a JSON body into and write an answer from.
 serde = { workspace = true, features = ["derive", "std"] }
-# A clock the tests move, a store of deliveries that remembers them on it,
-# a store of the rate limits and of an audit log that fails when a test
-# says, random bytes a test chooses, and the reader of the shared vectors.
-lunarlight-testkit = { workspace = true, features = ["clock", "limit", "rand", "schedule", "vectors", "webhook"] }
+# A clock the tests move, a store of the rate limits that fails when a test
+# says, random bytes a test chooses, the reader of the shared vectors, and
+# the checks the health routes' tests mount: one that answers what it is
+# made with and counts how often it was asked, and one that never answers.
+lunarlight-testkit = { workspace = true, features = ["clock", "doctor", "limit", "rand", "schedule", "vectors"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

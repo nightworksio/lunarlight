@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-word-with-an-apostrophe-is-no-string-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword: ",
+      "it",
+      "'s shown\nan",
+      "d so ",
+      "is ",
+      "this"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED] shown\nand so is this",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

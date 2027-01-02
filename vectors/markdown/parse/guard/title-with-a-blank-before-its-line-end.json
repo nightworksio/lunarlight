@@ -1,0 +1,19 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-with-a-blank-before-its-line-end",
+  "input": {
+    "text": "[a](b \"c \nd\") e\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..16",
+        "  paragraph 0..15",
+        "    link 0..13",
+        "      text 1..2",
+        "    text 13..15"
+      ]
+    }
+  }
+}

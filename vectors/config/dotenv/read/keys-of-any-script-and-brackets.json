@@ -1,0 +1,37 @@
+{
+  "component": "config",
+  "case": "dotenv/read/keys-of-any-script-and-brackets",
+  "input": {
+    "text": "KÉ=1\nключ=2\nA[0]=3\n٣=4\nA B=5\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "KÉ",
+          "value": "1",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "ключ",
+          "value": "2",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "A[0]",
+          "value": "3",
+          "refers": false,
+          "inherits": false
+        },
+        {
+          "key": "٣",
+          "value": "4",
+          "refers": false,
+          "inherits": false
+        }
+      ]
+    }
+  }
+}

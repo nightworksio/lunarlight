@@ -39,6 +39,9 @@ mod locale;
 #[path = "../../../bridge/tests/vectors/messageformat.rs"]
 mod messageformat;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/openid.rs"]
+mod openid;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/problem.rs"]
 mod problem;
 #[cfg(test)]
@@ -48,11 +51,26 @@ mod redact;
 #[path = "../../../bridge/tests/vectors/schedule.rs"]
 mod schedule;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/secret.rs"]
+mod secret;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/session.rs"]
+mod session;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/statement.rs"]
 mod statement;
 #[cfg(test)]
+#[path = "../../../bridge/tests/vectors/time.rs"]
+mod time;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/token.rs"]
+mod token;
+#[cfg(test)]
 #[path = "../../../bridge/tests/vectors/trace.rs"]
 mod trace;
+#[cfg(test)]
+#[path = "../../../bridge/tests/vectors/webauthn.rs"]
+mod webauthn;
 #[cfg(test)]
 #[path = "../../../bridge/tests/vectors/webhook.rs"]
 mod webhook;

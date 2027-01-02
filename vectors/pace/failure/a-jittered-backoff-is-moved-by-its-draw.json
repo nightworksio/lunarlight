@@ -1,0 +1,29 @@
+{
+  "component": "pace",
+  "case": "failure/a-jittered-backoff-is-moved-by-its-draw",
+  "input": {
+    "failure": {
+      "made": "again",
+      "reason": "down"
+    },
+    "attempt": 1,
+    "most": 3,
+    "backoff": {
+      "first_ms": 1000,
+      "longest_ms": 60000,
+      "jitter": true
+    },
+    "longest_ms": 60000,
+    "draw": 32768
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 750
+      }
+    }
+  }
+}

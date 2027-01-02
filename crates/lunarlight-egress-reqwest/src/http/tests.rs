@@ -3,8 +3,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use lunarlight_egress::Timeout;
-use lunarlight_http::{Credential, Method};
+use lunarlight_http::{Credential, Method, UnconnectedKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::SilentHost;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -12,6 +11,8 @@ use tokio::net::TcpListener;
 
 use super::*;
 use crate::testing::{answer, get, serve};
+
+mod kept;
 
 const HERE: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
@@ -80,6 +81,23 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
     let sent = ["authorization: Bearer hunter", "2\r\n"].concat();
     assert!(asked.contains(&sent), "{asked}");
     assert!(asked.ends_with("\r\n\r\n{}"), "{asked}");
+}
+
+#[tokio::test]
+async fn an_answer_s_headers_are_shown_as_the_policy_says() {
+    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+    let named = ShownHeaders::NONE.with("X-Test").unwrap();
+    for (policy, shown) in [
+        (policy.clone(), "[REDACTED]"),
+        (policy.showing(named), "yes"),
+    ] {
+        let (port, server) = serve(vec![answer("200 OK", "X-Test: yes\r\n", "")]).await;
+        let asked = get(&format!("http://127.0.0.1:{port}/"));
+        let answered = http(policy).send(asked).await.unwrap();
+        let header = answered.headers.get("x-test").unwrap();
+        assert_eq!(header.to_string(), shown);
+        server.await.unwrap();
+    }
 }
 
 /// A value past ASCII is read a character for each byte, as Fetch reads
@@ -321,6 +339,78 @@ async fn a_body_is_measured_whole_and_not_by_its_parts() {
     assert_eq!(in_parts(11, parts(), pause).await.0, None);
 }
 
+/// A body is handed over as it arrives: each part while the server still
+/// holds the next, which it sends once it is told the one before was read.
+#[tokio::test]
+async fn a_streamed_body_is_handed_over_before_it_has_ended() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (next, mut told) = tokio::sync::mpsc::channel::<()>(1);
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream.read_buf(&mut Vec::new()).await.unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+        for part in [b"ab", b"cd", b"ef"] {
+            told.recv().await.unwrap();
+            stream.write_all(part).await.unwrap();
+        }
+    });
+    let url = format!("http://127.0.0.1:{port}/");
+    let mut streamed = internal().stream(get(&url)).await.unwrap();
+    assert_eq!(streamed.head().status, 200);
+    for part in [b"ab", b"cd", b"ef"] {
+        // A piece given up on before it comes is the next one's.
+        let early = tokio::time::timeout(Duration::from_millis(20), streamed.piece()).await;
+        assert!(early.is_err(), "nothing was sent yet");
+        next.send(()).await.unwrap();
+        assert_eq!(streamed.piece().await, Ok(Some(part.to_vec())));
+    }
+    server.await.unwrap();
+    assert_eq!(streamed.piece().await, Ok(None));
+    assert_eq!(streamed.read(), 6);
+}
+
+/// A streamed body held to its request's most is given up on, and the server
+/// hears of it.
+#[tokio::test]
+async fn a_streamed_body_past_the_most_that_is_read_is_given_up_on() {
+    let unsaid = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nabcd".to_owned();
+    let (port, server) = serve(vec![answer("200 OK", "", "abcd"), unsaid]).await;
+    for _ in 0..2 {
+        let request = get(&format!("http://127.0.0.1:{port}/")).at_most(3);
+        let mut streamed = internal().stream(request).await.unwrap();
+        assert_eq!(streamed.piece().await.unwrap_err().kind(), "too_long");
+    }
+    server.await.unwrap();
+}
+
+/// A tunnel's request has its total to the end of its body, and a body that
+/// always has more ready is no exception.
+#[tokio::test]
+async fn a_part_ready_past_a_tunnel_s_total_is_not_read() {
+    let now = Instant::now();
+    let later = now + Duration::from_secs(3600);
+    for (until, read) in [(None, true), (Some(later), true), (Some(now), false)] {
+        let mut arriving = Arriving {
+            response: reqwest::Response::from(hyper::Response::new("abcd")),
+            idle: Duration::from_secs(5),
+            until,
+            url: SecretText::plain("https://service.example/"),
+        };
+        match arriving.piece().await {
+            Ok(piece) => {
+                assert!(read, "{until:?}");
+                assert_eq!(piece, Some(b"abcd".to_vec()));
+            }
+            Err(passed) => {
+                assert!(!read, "{passed}");
+                assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+                assert_eq!(passed.reason(), Policy::TOTAL_PASSED);
+            }
+        }
+    }
+}
+
 /// 64 MiB, far more than the buffers between the two hold, so the server can
 /// send it all only to a client that goes on reading.
 #[tokio::test]
@@ -407,7 +497,7 @@ async fn a_held_request_s_connection_is_given_the_time_its_lookup_left() {
     };
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(left)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
     // An answer that takes longer than that, once connected, is read whole.
     let pause = Duration::from_millis(150);
     let url = format!(
@@ -437,7 +527,7 @@ async fn a_held_request_s_connection_is_given_no_more_than_the_policy_s_connect(
     };
     let sent = tokio::time::timeout(Duration::from_secs(5), client.send(longer)).await;
     let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
+    assert_eq!(unopened.unconnected(), Some(UnconnectedKind::TimedOut));
 }
 
 /// A host that answers with a head that says no length, then with `parts`
@@ -749,212 +839,4 @@ async fn a_proxy_in_the_clear_is_reached_where_native_read_it() {
     // An address of IPv6 is handed on in its brackets.
     let six = [("http_proxy", "http://[0:0::1]:3128")];
     assert!(made(through(Proxy::Environment), &six).is_ok());
-}
-
-/// A host on loopback that keeps each connection open and answers every
-/// `GET` on it, and how many connections it accepted.
-async fn keeping() -> (u16, Arc<AtomicUsize>) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let accepted = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&accepted);
-    tokio::spawn(async move {
-        loop {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            counted.fetch_add(1, Ordering::SeqCst);
-            tokio::spawn(async move {
-                let mut seen = Vec::new();
-                while stream.read_buf(&mut seen).await.unwrap_or(0) > 0 {
-                    while let Some(end) = seen.windows(4).position(|four| four == b"\r\n\r\n") {
-                        seen.drain(..end + 4);
-                        let kept = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
-                        stream.write_all(kept.as_bytes()).await.unwrap();
-                    }
-                }
-            });
-        }
-    });
-    (port, accepted)
-}
-
-#[tokio::test]
-async fn an_unheld_request_is_sent_on_the_kept_connections_unless_its_connect_is_shorter() {
-    let client = internal();
-    let (port, accepted) = keeping().await;
-    let url = format!("http://127.0.0.1:{port}/");
-    let policy = Policy::STANDARD.connect.get();
-    let asking = |connect: Option<Duration>| Request {
-        connect,
-        ..get(&url)
-    };
-    // None of its own, the policy's, or longer: the one kept connection.
-    for connect in [None, Some(policy), Some(policy * 2)] {
-        assert_eq!(body_of(&client, asking(connect)).await, "ok");
-    }
-    assert_eq!(accepted.load(Ordering::SeqCst), 1);
-    // Shorter: a client of that time, and a connection of its own, which
-    // the same time asked again keeps.
-    for _ in 0..3 {
-        assert_eq!(body_of(&client, asking(Some(policy / 2))).await, "ok");
-    }
-    assert_eq!(accepted.load(Ordering::SeqCst), 2);
-    assert_eq!(client.shorter_kept(), [step(policy / 2)]);
-    // Another shorter time is another client.
-    assert_eq!(body_of(&client, asking(Some(policy / 4))).await, "ok");
-    assert_eq!(accepted.load(Ordering::SeqCst), 3);
-}
-
-#[tokio::test]
-async fn no_more_clients_of_a_shorter_connect_are_kept_than_a_few_and_the_one_used_longest_ago_goes()
- {
-    let client = internal();
-    let (port, accepted) = keeping().await;
-    let url = format!("http://127.0.0.1:{port}/");
-    let asking = |millis: u64| Request {
-        connect: Some(Duration::from_millis(millis)),
-        ..get(&url)
-    };
-    // Steps of 896, 1792, 2560, 3584 and 4096 ms.
-    for millis in [1_000, 2_000, 3_000, 4_000, 1_000, 5_000] {
-        assert_eq!(body_of(&client, asking(millis)).await, "ok");
-    }
-    // 1 s was used again before 5 s came, so 2 s went.
-    let kept = [2_560, 3_584, 896, 4_096].map(Duration::from_millis);
-    assert_eq!(client.shorter_kept(), kept);
-    assert_eq!(accepted.load(Ordering::SeqCst), 5);
-    assert_eq!(body_of(&client, asking(2_000)).await, "ok");
-    assert_eq!(accepted.load(Ordering::SeqCst), 6);
-}
-
-#[tokio::test]
-async fn through_an_egress_a_steady_connect_of_the_caller_s_keeps_one_connection() {
-    let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
-    let resolver = lunarlight_native::SystemResolver::within(policy.connect.get());
-    let egress = lunarlight_egress::Egress::new(internal(), resolver, policy.clone());
-    let (port, accepted) = keeping().await;
-    let url = format!("http://127.0.0.1:{port}/");
-    for connect in [policy.connect.get(), policy.connect.get() * 2] {
-        for _ in 0..3 {
-            let asking = Request {
-                connect: Some(connect),
-                ..get(&url)
-            };
-            let answered = egress.send(asking).await.unwrap();
-            assert_eq!(answered.body.as_deref(), Some(&b"ok"[..]));
-        }
-    }
-    assert_eq!(accepted.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn an_unheld_request_s_shorter_connect_holds() {
-    let hour = Duration::from_secs(3600);
-    let client = http(Policy {
-        connect: Timeout::new(hour).unwrap(),
-        ..Policy::STANDARD.outward(Outward::InternalAllowed)
-    });
-    // It takes the connection and never answers the TLS handshake.
-    let silent = SilentHost::bound().unwrap();
-    let url = format!("https://127.0.0.1:{}/", silent.port());
-    let brief = Request {
-        connect: Some(Duration::from_millis(200)),
-        ..get(&url)
-    };
-    let sent = tokio::time::timeout(Duration::from_secs(5), client.send(brief)).await;
-    let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
-}
-
-#[tokio::test]
-async fn a_connect_that_drifts_as_a_deadline_s_does_keeps_one_client() {
-    let client = internal();
-    let (port, accepted) = keeping().await;
-    let url = format!("http://127.0.0.1:{port}/");
-    let asking = |micros: u64| Request {
-        connect: Some(Duration::from_micros(micros)),
-        ..get(&url)
-    };
-    // What a deadline leaves, less each request: all in the step of 3584 ms.
-    for micros in [3_987_400, 3_941_000, 3_902_900, 3_700_000, 3_584_000] {
-        assert_eq!(body_of(&client, asking(micros)).await, "ok");
-    }
-    assert_eq!(client.shorter_kept(), [Duration::from_millis(3_584)]);
-    assert_eq!(accepted.load(Ordering::SeqCst), 1);
-    // Rounded down, never up: just short of it is the step below.
-    assert_eq!(body_of(&client, asking(3_583_999)).await, "ok");
-    let kept = [3_584, 3_072].map(Duration::from_millis);
-    assert_eq!(client.shorter_kept(), kept);
-    assert_eq!(accepted.load(Ordering::SeqCst), 2);
-}
-
-#[test]
-fn a_connect_rounds_down_to_one_of_four_steps_in_each_doubling() {
-    let steps = [
-        (0, 0),
-        (999, 0),
-        (1_000, 1),
-        (2_000, 2),
-        (3_999, 3),
-        (4_000, 4),
-        (7_999, 7),
-        (8_000, 8),
-        (9_999, 8),
-        (10_000, 10),
-        (2_559_999, 2_048),
-        (2_560_000, 2_560),
-        (3_987_000, 3_584),
-        (4_096_000, 4_096),
-    ];
-    for (micros, millis) in steps {
-        let given = Duration::from_micros(micros);
-        assert_eq!(step(given), Duration::from_millis(millis), "{given:?}");
-        assert!(step(given) <= given, "{given:?}");
-    }
-    // The longest time is read as the most milliseconds there are, 7 × 2⁶¹ its step.
-    assert_eq!(step(Duration::MAX), Duration::from_millis(7 << 61));
-}
-
-#[tokio::test]
-async fn a_connect_under_a_millisecond_is_given_up_on_at_once() {
-    let hour = Duration::from_secs(3600);
-    let client = http(Policy {
-        connect: Timeout::new(hour).unwrap(),
-        ..Policy::STANDARD.outward(Outward::InternalAllowed)
-    });
-    // It takes the connection and never answers the TLS handshake.
-    let silent = SilentHost::bound().unwrap();
-    let url = format!("https://127.0.0.1:{}/", silent.port());
-    let under = Request {
-        connect: Some(Duration::from_micros(500)),
-        ..get(&url)
-    };
-    let began = std::time::Instant::now();
-    let sent = tokio::time::timeout(Duration::from_secs(5), client.send(under)).await;
-    let unopened = sent.unwrap().unwrap_err();
-    assert_eq!(unopened.unanswered(), UnansweredKind::Unconnected);
-    assert!(
-        began.elapsed() < Duration::from_secs(1),
-        "{:?}",
-        began.elapsed()
-    );
-    assert_eq!(client.shorter_kept(), [Duration::ZERO]);
-}
-
-#[tokio::test]
-async fn a_client_built_while_another_call_kept_one_for_the_same_time_gives_way() {
-    let client = internal();
-    let (port, accepted) = keeping().await;
-    let url = format!("http://127.0.0.1:{port}/");
-    let connect = Duration::from_millis(3_584);
-    let first = client.unheld(connect).unwrap();
-    let response = first.get(&url).send().await.unwrap();
-    assert_eq!(response.text().await.unwrap(), "ok");
-    // Built by a call that raced the first, and kept by none.
-    let raced = builder(&client.policy, &client.tls).build().unwrap();
-    let given = client.keep(connect, raced);
-    let response = given.get(&url).send().await.unwrap();
-    assert_eq!(response.text().await.unwrap(), "ok");
-    // The first call's client, and its connection.
-    assert_eq!(client.shorter_kept(), [connect]);
-    assert_eq!(accepted.load(Ordering::SeqCst), 1);
 }

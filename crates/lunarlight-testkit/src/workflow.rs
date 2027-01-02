@@ -5,7 +5,7 @@ use std::collections::btree_map::Entry;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_workflow::{
-    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work,
+    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, StopError, Work,
     WorkflowName,
 };
 
@@ -129,13 +129,13 @@ struct Written {
     slept: Vec<(String, Duration)>,
     noted: Vec<(String, String)>,
     until: Option<SystemTime>,
-    stops: Option<Stop>,
+    stops: Option<StopError>,
 }
 
 impl FakeJournal {
     /// Stops the next step or sleep with `stop`, with nothing done or
     /// recorded.
-    pub fn stop_next(&self, stop: Stop) {
+    pub fn stop_next(&self, stop: StopError) {
         self.held.lock().stops = Some(stop);
     }
 
@@ -165,7 +165,7 @@ impl FakeJournal {
         self.held.lock().noted.clone()
     }
 
-    fn note_now(&self, step: &str, said: &str) -> Result<(), Stop> {
+    fn note_now(&self, step: &str, said: &str) -> Result<(), StopError> {
         let mut held = self.held.lock();
         if let Some(stop) = held.stops.take() {
             return Err(stop);
@@ -175,7 +175,7 @@ impl FakeJournal {
     }
 
     /// The record of `step`, where it has one.
-    fn read_now(&self, step: &str) -> Result<Option<Vec<u8>>, Stop> {
+    fn read_now(&self, step: &str) -> Result<Option<Vec<u8>>, StopError> {
         let mut held = self.held.lock();
         match held.stops.take() {
             Some(stopped) => Err(stopped),
@@ -183,19 +183,20 @@ impl FakeJournal {
         }
     }
 
-    fn sleep_now(&self, step: &str, wait: Duration) -> Result<(), Stop> {
+    fn sleep_now(&self, step: &str, wait: Duration) -> Result<(), StopError> {
         let mut held = self.held.lock();
         if let Some(stopped) = held.stops.take() {
             return Err(stopped);
         }
         held.slept.push((step.to_owned(), wait));
-        held.until.map_or(Ok(()), |until| Err(Stop::asleep(until)))
+        held.until
+            .map_or(Ok(()), |until| Err(StopError::asleep(until)))
     }
 }
 
 impl FakeJournal {
     /// The first pass over what is kept at `step`, noted and slept after.
-    fn unread_now(&self, step: &str, said: &str, waits: &Backoff) -> Stop {
+    fn unread_now(&self, step: &str, said: &str, waits: &Backoff) -> StopError {
         let pass = format!("{step}/unread/1");
         let mut held = self.held.lock();
         if let Some(stopped) = held.stops.take() {
@@ -204,7 +205,7 @@ impl FakeJournal {
         held.slept
             .push((format!("{pass}/wait"), waits.wait(0, None)));
         held.noted.push((pass, format!("{said}, after pass 1")));
-        Stop::asleep(held.until.unwrap_or(SystemTime::UNIX_EPOCH))
+        StopError::asleep(held.until.unwrap_or(SystemTime::UNIX_EPOCH))
     }
 }
 
@@ -213,7 +214,7 @@ impl Journal for FakeJournal {
         "start"
     }
 
-    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, Stop> {
+    async fn record(&self, step: &str, work: Work) -> Result<Vec<u8>, StopError> {
         if let Some(record) = awaited(|| self.read_now(step)).await? {
             return Ok(record);
         }
@@ -223,15 +224,15 @@ impl Journal for FakeJournal {
         Ok(record)
     }
 
-    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), Stop> {
+    async fn sleep(&self, step: &str, wait: Duration) -> Result<(), StopError> {
         awaited(|| self.sleep_now(step, wait)).await
     }
 
-    async fn note(&self, step: &str, said: &str) -> Result<(), Stop> {
+    async fn note(&self, step: &str, said: &str) -> Result<(), StopError> {
         awaited(|| self.note_now(step, said)).await
     }
 
-    async fn unread(&self, step: &str, said: &str, waits: Backoff) -> Stop {
+    async fn unread(&self, step: &str, said: &str, waits: Backoff) -> StopError {
         awaited(|| self.unread_now(step, said, &waits)).await
     }
 }
@@ -242,7 +243,7 @@ mod tests {
 
     use lunarlight_rand::Undrawn;
     use lunarlight_workflow::{
-        Attempt, Failure, Flow, Steps, StopKind, Tries, Workflow, Workflows,
+        Attempt, Flow, STANDARD_TRIES, Steps, StopKind, WorkError, Workflow, Workflows,
     };
 
     use super::*;
@@ -292,17 +293,17 @@ mod tests {
 
     /// A run of the instance `o-1` over `journal`, whose one step keeps the
     /// key of each try it works on in `worked`.
-    fn ran(journal: &Arc<FakeJournal>, worked: &Arc<Mutex<Vec<String>>>) -> Result<(), Stop> {
+    fn ran(journal: &Arc<FakeJournal>, worked: &Arc<Mutex<Vec<String>>>) -> Result<(), StopError> {
         let worked = Arc::clone(worked);
         let body = move |steps: Steps, _: String| {
             let worked = Arc::clone(&worked);
             async move {
                 let charge = move |attempt: Attempt| {
                     worked.lock().unwrap().push(attempt.key().to_owned());
-                    async { Ok::<String, Failure>("charged".to_owned()) }
+                    async { Ok::<String, WorkError>("charged".to_owned()) }
                 };
-                steps.run("charge", Tries::ONCE, charge).await?;
-                Ok::<(), Stop>(())
+                steps.run("charge", STANDARD_TRIES.once(), charge).await?;
+                Ok::<(), StopError>(())
             }
         };
         let workflow = Workflow::new(Flow::new(orders()), body);
@@ -323,8 +324,8 @@ mod tests {
     #[test]
     fn a_step_told_to_stop_does_no_work_and_the_next_does() {
         let (journal, worked) = (Arc::new(FakeJournal::default()), Arc::default());
-        journal.stop_next(Stop::lost());
-        assert_eq!(ran(&journal, &worked), Err(Stop::lost()));
+        journal.stop_next(StopError::lost());
+        assert_eq!(ran(&journal, &worked), Err(StopError::lost()));
         assert_eq!(*worked.lock().unwrap(), Vec::<String>::new());
         assert_eq!(journal.steps(), Vec::<String>::new());
         assert_eq!(ran(&journal, &worked), Ok(()));
@@ -336,8 +337,8 @@ mod tests {
         let journal = FakeJournal::default();
         let note = |said: &str| finished(Journal::note(&journal, "stopped", said));
         assert_eq!(note("it ended"), Ok(()));
-        journal.stop_next(Stop::lost());
-        assert_eq!(note("it ended again"), Err(Stop::lost()));
+        journal.stop_next(StopError::lost());
+        assert_eq!(note("it ended again"), Err(StopError::lost()));
         let told = ("stopped".to_owned(), "it ended".to_owned());
         assert_eq!(journal.noted(), [told]);
     }
@@ -347,12 +348,12 @@ mod tests {
         let journal = FakeJournal::default();
         let waits = Workflows::UNREAD;
         let unread = || finished(Journal::unread(&journal, "input", "it waits", waits));
-        journal.stop_next(Stop::lost());
-        assert_eq!(unread(), Stop::lost());
-        assert_eq!(unread(), Stop::asleep(SystemTime::UNIX_EPOCH));
+        journal.stop_next(StopError::lost());
+        assert_eq!(unread(), StopError::lost());
+        assert_eq!(unread(), StopError::asleep(SystemTime::UNIX_EPOCH));
         let morning = SystemTime::UNIX_EPOCH + Duration::from_hours(6);
         journal.sleep_until(Some(morning));
-        assert_eq!(unread(), Stop::asleep(morning));
+        assert_eq!(unread(), StopError::asleep(morning));
         let noted = (
             "input/unread/1".to_owned(),
             "it waits, after pass 1".to_owned(),
@@ -375,8 +376,8 @@ mod tests {
             (StopKind::Asleep, Some(morning))
         );
         journal.sleep_until(None);
-        journal.stop_next(Stop::lost());
-        assert_eq!(sleep("gone"), Err(Stop::lost()));
+        journal.stop_next(StopError::lost());
+        assert_eq!(sleep("gone"), Err(StopError::lost()));
         assert_eq!(sleep("done"), Ok(()));
         let slept = ["cool", "rest", "done"].map(|step| (step.to_owned(), second));
         assert_eq!(journal.slept(), slept);

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["secret", "redact", "zeroize", "security", "credentials"]
+categories = ["security", "rust-patterns"]
 
 [dependencies]
 # When a secret issued for a time expires, an instant as the clock's port
@@ -21,23 +23,28 @@ lunarlight-ip.workspace = true
 lunarlight-port.workspace = true
 # What a refusal says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# The classes a word is read by, of one version of Unicode in every
-# toolchain and in every twin.
-lunarlight-unicode.workspace = true
+# The rules that take a credential out of a text, which a store's own
+# words in an error are held to.
+lunarlight-withheld.workspace = true
 serde.workspace = true
+# Each byte of two values compared in time that no optimisation shortens.
+subtle.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
 base16ct.workspace = true
 # The vectors answered, and the tables the twins read written.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
-# The JWT rule compiled, which the withholder's own scanner is held to.
-regex.workspace = true
+# The classes a word is read by, which the tables hand the twins.
+lunarlight-unicode.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # What the site says the crate does, in a sentence for someone new to it.

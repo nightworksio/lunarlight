@@ -1,10 +1,11 @@
-//! A delivery signed as every inbox checks one.
+//! A delivery signed as every inbox checks one, by the draft or by RFC
+//! 9421.
 
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_testkit::exchange::header;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 
 use super::*;
 use crate::testing::{ed25519, rsa};
@@ -21,7 +22,7 @@ fn signed(request: Request, key_id: &str, key: &PrivateKey) -> Result<Request, E
         key_id,
         &RustCrypto::new(FakeRandom::seeded(7)),
         key,
-        &FakeClock::at(now()),
+        &StoppedClock::at(now()),
     ))
     .unwrap()
 }
@@ -146,6 +147,90 @@ fn a_delivery_that_cannot_be_signed_is_refused() {
         named(KeyKind::Ec(Curve::P256)),
         Ok((Algorithm::EcdsaP256Sha256, AlgorithmName::Hs2019))
     );
+}
+
+fn signed_by_message(request: Request, key_id: &str, key: &PrivateKey) -> Result<Request, Error> {
+    answered(sign_message(
+        request,
+        key_id,
+        &RustCrypto::new(FakeRandom::seeded(7)),
+        key,
+        &StoppedClock::at(now()),
+    ))
+    .unwrap()
+}
+
+#[test]
+fn a_delivery_signed_by_rfc_9421_covers_its_method_target_digest_and_type() {
+    let request = delivery("https://inbox.example/inbox", b"{}", Ids::new(), "a").unwrap();
+    let signed = signed_by_message(request, KEY, ed25519().private().unwrap()).unwrap();
+    assert_eq!(
+        header(&signed, "content-digest").as_deref(),
+        Some("sha-256=:RBNvo1WzZ4oRRq0W9+hknpT7T8If536DEMBg9hyq/4o=:")
+    );
+    assert_eq!(
+        header(&signed, "signature-input").as_deref(),
+        Some(
+            r#"sig1=("@method" "@target-uri" "content-digest" "content-type");created=1800000000;keyid="https://social.example/users/ana#main-key""#
+        )
+    );
+    let signature = header(&signed, "signature").unwrap();
+    assert!(signature.starts_with("sig1=:"), "{signature}");
+    // The signature is a secret, and what it covers is not.
+    let held: Vec<&str> = signed
+        .headers
+        .iter()
+        .filter(|(_, value)| value.to_string() != value.expose().as_str())
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(held, ["Signature"]);
+    for unsent in ["date", "digest", "host"] {
+        assert_eq!(header(&signed, unsent), None, "{unsent}");
+    }
+}
+
+#[test]
+fn a_fetch_signed_by_rfc_9421_covers_its_method_and_target() {
+    let request = Request::new(Method::Get, "https://social.example:8443/users/bo".into());
+    let signed = signed_by_message(request, KEY, rsa().private().unwrap()).unwrap();
+    assert_eq!(
+        header(&signed, "signature-input").as_deref(),
+        Some(&*format!(
+            r#"sig1=("@method" "@target-uri");created=1800000000;keyid="{KEY}""#
+        ))
+    );
+    assert_eq!(header(&signed, "content-digest"), None);
+    // A body with no type is signed over its digest alone.
+    let untyped = Request::new(Method::Post, "https://inbox.example/inbox".into()).body(b"{}");
+    let signed = signed_by_message(untyped, KEY, rsa().private().unwrap()).unwrap();
+    assert_eq!(
+        header(&signed, "signature-input").as_deref(),
+        Some(&*format!(
+            r#"sig1=("@method" "@target-uri" "content-digest");created=1800000000;keyid="{KEY}""#
+        ))
+    );
+}
+
+#[test]
+fn a_delivery_that_cannot_be_signed_by_rfc_9421_is_refused() {
+    let request = || delivery("https://inbox.example/inbox", b"{}", Ids::new(), "a").unwrap();
+    let key = ed25519();
+    let key = key.private().unwrap();
+    // A quote is written in a structured field's string; a character past
+    // printable ASCII is not.
+    assert!(signed_by_message(request(), "https://social.example/\"#k", key).is_ok());
+    assert_eq!(
+        signed_by_message(request(), "https://social.example/é", key).map_err(|e| e.kind()),
+        Err("unwritable")
+    );
+    for nowhere in ["mailto:ana@social.example", "foo:///inbox", "not a url"] {
+        let request = Request::new(Method::Post, nowhere.into());
+        assert_eq!(
+            signed_by_message(request, KEY, key).map_err(|e| e.kind()),
+            Err("bad_id"),
+            "{nowhere}"
+        );
+    }
 }
 
 #[test]

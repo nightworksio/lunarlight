@@ -3,17 +3,15 @@
 
 use lunarlight_http::{Base, Credential, Plain, is_segment_value};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_slack::API as SLACK_API;
 
-use crate::act::segment;
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::marked::Marked;
 use crate::mention::slack_id;
 use crate::vendor::Vendor;
 
-/// Slack's Web API, where `chat.postMessage` is: `slack`'s one spelling
-/// of it, with no `/` at its end, as every base here is written.
-pub use lunarlight_slack::API as SLACK_API;
 /// Discord's API at the version this crate writes for
 /// (<https://discord.com/developers/docs/reference#api-versioning>).
 pub const DISCORD_API: &str = "https://discord.com/api/v10";
@@ -24,7 +22,7 @@ pub const MOST_PLACE_BYTES: usize = 255;
 pub const MOST_NTFY_TOPIC_BYTES: usize = 64;
 /// The most digits of a Discord id, a snowflake: a 64-bit number
 /// (<https://discord.com/developers/docs/reference#snowflakes>).
-pub(crate) const SNOWFLAKE_DIGITS: usize = 20;
+pub(crate) const MOST_SNOWFLAKE_DIGITS: usize = 20;
 /// What a Teams channel's conversation names a thread in it by, before the
 /// id of the thread's first message
 /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/conversations/send-proactive-messages>).
@@ -43,7 +41,9 @@ const DISCORD_AGENT: &str = concat!(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Way {
     /// An incoming webhook, whose URL is the credential: Slack's,
-    /// Discord's, or a Teams Workflows webhook.
+    /// Discord's, or a Teams Workflows webhook; or a whole URL the caller
+    /// gave, of whatever takes JSON or of an Apprise API, which may be
+    /// guarded beside it, by the target's `guard`.
     Webhook {
         /// The webhook's URL; none for one that is not addressed, which
         /// no request is written to.
@@ -61,6 +61,18 @@ pub(crate) enum Way {
         token: Option<Credential>,
         /// The channel or the room.
         place: String,
+    },
+    /// An API at `base`, reached with `token`, in no place of it: what a
+    /// bot does for its app, its server or its account, and the answer to
+    /// what it was sent, need none. Every act in a place asks for
+    /// [`Api`](Self::Api), so none is ever written to an empty one.
+    Unplaced {
+        /// The API's base, with no `/` at its end.
+        base: String,
+        /// The token every request but an answer carries, checked when it
+        /// was given; none for an app that holds none, of which nothing but
+        /// answers is asked.
+        token: Option<Credential>,
     },
     /// A server at `base`, reached with `token`: Mastodon's, posting as
     /// the account the token is, or Gotify's, posting as the application
@@ -86,7 +98,7 @@ pub(crate) enum Way {
     },
 }
 
-/// What a guarded topic is reached with.
+/// What a guarded topic or receiver is reached with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Access {
     /// An access token, checked when it was given.
@@ -143,96 +155,6 @@ pub struct Statuses {
     url_length: usize,
 }
 
-impl Statuses {
-    /// Public statuses in no language named, behind no warning, on a server
-    /// that counts a web address as [`MASTODON_URL_LENGTH`](crate::MASTODON_URL_LENGTH).
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            visibility: Visibility::Public,
-            language: None,
-            warning: None,
-            url_length: crate::vendor::MASTODON_URL_LENGTH,
-        }
-    }
-
-    /// The same, seen by those `visibility` says.
-    #[must_use]
-    pub fn visibility(self, visibility: Visibility) -> Self {
-        Self { visibility, ..self }
-    }
-
-    /// The same, in the language `code` names.
-    ///
-    /// # Errors
-    ///
-    /// [`Kind::BadLanguage`] where `code` is not two or three lower-case
-    /// ASCII letters, as ISO 639 writes a language.
-    pub fn language(self, code: &str) -> Result<Self, Error> {
-        let written =
-            (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase());
-        if !written {
-            return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
-        }
-        Ok(Self {
-            language: Some(code.to_owned()),
-            ..self
-        })
-    }
-
-    /// The same, each status shown behind the content warning `warning`,
-    /// which Mastodon counts with the status. A warning of nothing but
-    /// white space is none.
-    #[must_use]
-    pub fn warning(self, warning: &str) -> Self {
-        let warning = warning.split_whitespace().collect::<Vec<_>>().join(" ");
-        Self {
-            warning: (!warning.is_empty()).then_some(warning),
-            ..self
-        }
-    }
-
-    /// The same, on a server that counts a web address as `characters`,
-    /// its `characters_reserved_per_url`.
-    #[must_use]
-    pub fn counting_urls_as(self, characters: usize) -> Self {
-        Self {
-            url_length: characters,
-            ..self
-        }
-    }
-
-    /// Who sees each status.
-    #[must_use]
-    pub const fn seen_by(&self) -> Visibility {
-        self.visibility
-    }
-
-    /// The language each status is in, where one is named.
-    #[must_use]
-    pub fn language_code(&self) -> Option<&str> {
-        self.language.as_deref()
-    }
-
-    /// The warning each status is shown behind, where there is one.
-    #[must_use]
-    pub fn content_warning(&self) -> Option<&str> {
-        self.warning.as_deref()
-    }
-
-    /// What the server counts a web address as.
-    #[must_use]
-    pub const fn url_length(&self) -> usize {
-        self.url_length
-    }
-}
-
-impl Default for Statuses {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 /// How long a Discord thread is left without a message before Discord
 /// archives it, out of sight in the channel's list until someone writes in
 /// it again: one of the four durations Discord takes
@@ -287,6 +209,24 @@ pub(crate) enum Later {
     InThread,
 }
 
+/// What each section of an answer to Slack is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sections {
+    /// A message of its own.
+    Messages,
+    /// A block of one message, which holds as many as it may.
+    Blocks,
+}
+
+/// What a Gotify notice is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Notices {
+    /// Markdown.
+    Markdown,
+    /// Plain text.
+    Plain,
+}
+
 /// How much of a webhook's URL a request made from it shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shown {
@@ -337,6 +277,21 @@ pub struct Target {
     pub(crate) team: Option<String>,
     /// How much of a webhook's URL a request shows.
     pub(crate) shown: Shown,
+    /// The client token a Gotify server's notices are read back with,
+    /// which its application's token does not do.
+    pub(crate) reader: Option<Credential>,
+    /// What each section of an answer to Slack is.
+    pub(crate) sections: Sections,
+    /// Where it may be reached over plain `http`: this machine alone, but
+    /// for a server the caller runs and says may be anywhere.
+    pub(crate) http: Plain,
+    /// What a Gotify notice is written in.
+    pub(crate) notices: Notices,
+    /// What a whole URL the caller gave is guarded by, where it is.
+    pub(crate) guard: Option<Access>,
+    /// The services an Apprise API at an address is told to notify, each a
+    /// URL that holds its credential.
+    pub(crate) services: Vec<Secret<String>>,
 }
 
 impl Target {
@@ -360,14 +315,27 @@ impl Target {
             later: Later::InChannel,
             team: None,
             shown: Shown::Origin,
+            reader: None,
+            sections: Sections::Messages,
+            http: Plain::Loopback,
+            notices: Notices::Markdown,
+            guard: None,
+            services: Vec::new(),
         }
     }
 
     /// The incoming webhook of `vendor` at `url`.
     fn webhook(vendor: Vendor, url: Secret<String>) -> Result<Self, Error> {
-        Base::endpoint(url.expose(), Plain::Loopback)
-            .map_err(|_| Error::of(Kind::BadUrl, vendor))?;
-        Ok(Self::reached(vendor, Way::Webhook { url: Some(url) }))
+        Self::webhook_over(vendor, url, Plain::Loopback)
+    }
+
+    /// The same, over plain `http` where `http` lets it be.
+    fn webhook_over(vendor: Vendor, url: Secret<String>, http: Plain) -> Result<Self, Error> {
+        Base::endpoint(url.expose(), http).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+        Ok(Self {
+            http,
+            ..Self::reached(vendor, Way::Webhook { url: Some(url) })
+        })
     }
 
     /// The API of `vendor` at `base`, reached with `token`, or unsigned
@@ -405,8 +373,10 @@ impl Target {
         Self::webhook(Vendor::Slack, url)
     }
 
-    /// Slack's Web API at [`SLACK_API`], posting to `channel` with the bot
-    /// token `token`, granted `chat:write`, through `chat.postMessage`
+    /// Slack's Web API at `lunarlight-slack`'s [`API`](lunarlight_slack::API),
+    /// with no `/` at its end as every base here is written, posting to
+    /// `channel` with the bot token `token`, granted `chat:write`, through
+    /// `chat.postMessage`
     /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>). A
     /// message after the first is a reply in its thread.
     ///
@@ -553,27 +523,34 @@ impl Target {
 
     /// The same target, its API at `base`: Slack's or Discord's somewhere
     /// else, such as a server on this machine that stands in for it in a
-    /// test, or another homeserver or server.
+    /// test, or another homeserver or server. One made to be reached over
+    /// plain `http` anywhere, as
+    /// [`ntfy_allowing_http`](Self::ntfy_allowing_http) is, may be at such a
+    /// base too, where any other is refused one.
     ///
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `base` is no base, as [`matrix`](Self::matrix)
     /// refuses one; [`Kind::Unsupported`] for a webhook, whose URL is whole.
     pub fn at(self, base_url: &str) -> Result<Self, Error> {
-        let vendor = self.vendor;
+        let (vendor, http) = (self.vendor, self.http);
         let way = match self.way {
             Way::Webhook { .. } => return Err(Error::of(Kind::Unsupported, vendor)),
             Way::Api { token, place, .. } => Way::Api {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 token,
                 place,
             },
+            Way::Unplaced { token, .. } => Way::Unplaced {
+                base: base_over(base_url, vendor, http)?,
+                token,
+            },
             Way::Server { token, .. } => Way::Server {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 token,
             },
             Way::Topic { topic, access, .. } => Way::Topic {
-                base: base(base_url, vendor)?,
+                base: base_over(base_url, vendor, http)?,
                 topic,
                 access,
             },
@@ -584,7 +561,8 @@ impl Target {
     /// The same Matrix target in the room `room`, on the same homeserver
     /// and with the same token: another room its user is in, such as one
     /// whose members a [restricted](crate::JoinRules::rooms) room lets in.
-    /// Everything else the target was told is kept.
+    /// Everything else the target was told is kept. One in no room
+    /// ([`matrix_unplaced`](Self::matrix_unplaced)) is given one.
     ///
     /// # Errors
     ///
@@ -593,7 +571,9 @@ impl Target {
     /// [`matrix`](Self::matrix) refuses one.
     pub fn in_room(self, room: &str) -> Result<Self, Error> {
         let vendor = self.vendor;
-        let (Way::Api { base, token, .. }, Vendor::Matrix) = (self.way, vendor) else {
+        let (Way::Api { base, token, .. } | Way::Unplaced { base, token }, Vendor::Matrix) =
+            (self.way, vendor)
+        else {
             return Err(Error::of(Kind::Unsupported, vendor));
         };
         let way = Way::Api {
@@ -619,13 +599,13 @@ impl Target {
     ///
     /// [`Kind::Unsupported`] for a target that is not Discord's, and for a
     /// Discord webhook whose URL names a thread as `thread_id`, which posts
-    /// into that thread and opens none.
+    /// into that thread and opens none, or a bot in no channel.
     pub fn forum(self) -> Result<Self, Error> {
         let threaded = matches!(
             &self.way,
             Way::Webhook { url: Some(url) } if crate::answer::names_thread(url.expose())
         );
-        if self.vendor != Vendor::Discord || threaded {
+        if self.vendor != Vendor::Discord || threaded || !self.is_placed() {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }
         Ok(Self {
@@ -712,7 +692,7 @@ impl Target {
     /// `team` is not written as a workspace's id: `T`, then at least two
     /// upper-case ASCII letters or digits, at most [`MOST_PLACE_BYTES`].
     pub fn in_team(self, team: &str) -> Result<Self, Error> {
-        if self.vendor != Vendor::Slack || !matches!(self.way, Way::Api { .. }) {
+        if self.vendor != Vendor::Slack || self.api_base().is_none() {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         }
         if team.len() > MOST_PLACE_BYTES || !slack_id(team, &['T']) {
@@ -736,7 +716,7 @@ impl Target {
     pub(crate) fn team_query(&self, joint: char) -> String {
         self.team
             .as_deref()
-            .map(|team| format!("{joint}team_id={}", segment(team)))
+            .map(|team| format!("{joint}team_id={}", escaped(team)))
             .unwrap_or_default()
     }
 
@@ -779,9 +759,12 @@ impl Target {
     /// The same target, marking each post under `name` in place of
     /// [`MARKING`](crate::MARKING): the name Slack's metadata is typed by,
     /// with `_` for each `.`, the member of a Matrix event's content,
-    /// `name` and `.marker`, and a link's fragment, `name`, `-` and the
+    /// `name` and `.marker`, a Gotify notice's extra, `name` and `::mark`,
+    /// and a link's fragment, `name`, `-` and the
     /// marker. An application gives a name of its own, so that it finds
-    /// its posts and no other's.
+    /// its posts and no other's. Gotify keeps the extras of `client`,
+    /// `android`, `ios` and `server` for itself
+    /// (<https://gotify.net/docs/msgextras>).
     ///
     /// # Errors
     ///
@@ -836,7 +819,8 @@ impl Target {
         self.vendor
     }
 
-    /// Whether it is reached through an incoming webhook.
+    /// Whether it is reached through an incoming webhook, or at another
+    /// whole URL the caller gave.
     #[must_use]
     pub const fn is_webhook(&self) -> bool {
         matches!(self.way, Way::Webhook { .. })
@@ -866,6 +850,15 @@ impl Target {
         }
     }
 
+    /// The base of its vendor's API, in a place of it or in none; nothing
+    /// for a target reached another way.
+    pub(crate) fn api_base(&self) -> Option<&str> {
+        match &self.way {
+            Way::Api { base, .. } | Way::Unplaced { base, .. } => Some(base),
+            Way::Webhook { .. } | Way::Server { .. } | Way::Topic { .. } => None,
+        }
+    }
+
     /// The limits each message is held to.
     #[must_use]
     pub const fn held_to(&self) -> Limits {
@@ -876,7 +869,7 @@ impl Target {
     pub(crate) fn agent(&self) -> Option<&str> {
         match (&self.agent, self.vendor, &self.way) {
             (Some(agent), _, _) => Some(agent),
-            (None, Vendor::Discord, Way::Api { .. }) => Some(DISCORD_AGENT),
+            (None, Vendor::Discord, Way::Api { .. } | Way::Unplaced { .. }) => Some(DISCORD_AGENT),
             _ => None,
         }
     }
@@ -903,13 +896,18 @@ fn placed(vendor: Vendor, place: &str, named: fn(&str) -> bool) -> Result<String
 /// # Errors
 ///
 /// [`Kind::BadToken`] where it is not.
-fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
+pub(crate) fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
     Credential::new(token).map_err(|_| Error::of(Kind::BadToken, vendor))
 }
 
 /// `text` as the base of an API of `vendor`, with no `/` at its end.
 pub(crate) fn base(text: &str, vendor: Vendor) -> Result<String, Error> {
-    let base = Base::new(text, Plain::Loopback).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+    base_over(text, vendor, Plain::Loopback)
+}
+
+/// The same, over plain `http` where `http` lets it be.
+fn base_over(text: &str, vendor: Vendor, http: Plain) -> Result<String, Error> {
+    let base = Base::new(text, http).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
     Ok(base.as_str().trim_end_matches('/').to_owned())
 }
 
@@ -921,7 +919,9 @@ fn printable(place: &str) -> bool {
 /// Whether `id` is written as a Discord id: digits alone, no more than a
 /// snowflake has.
 pub(crate) fn snowflake(id: &str) -> bool {
-    !id.is_empty() && id.len() <= SNOWFLAKE_DIGITS && id.bytes().all(|byte| byte.is_ascii_digit())
+    !id.is_empty()
+        && id.len() <= MOST_SNOWFLAKE_DIGITS
+        && id.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `room` is written as a Matrix room's id: `!`, then printable
@@ -932,8 +932,12 @@ pub(crate) fn room_id(room: &str) -> bool {
 }
 
 mod credential;
+mod languages;
 mod notice;
+mod statuses;
+mod unplaced;
 
+pub use languages::MASTODON_LANGUAGES;
 pub use notice::Tone;
 
 #[cfg(test)]

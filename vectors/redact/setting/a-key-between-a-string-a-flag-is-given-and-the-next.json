@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-between-a-string-a-flag-is-given-and-the-next",
+  "input": {
+    "text": "password=\"--token \"&&api_key: \"-u a:zq9xw "
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED] ",
+      "report": {
+        "key:password": 1,
+        "key:token": 1
+      }
+    }
+  }
+}

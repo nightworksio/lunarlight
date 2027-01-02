@@ -37,6 +37,11 @@
 //! written with each address once and every text escaped, so that nothing
 //! an address holds can close its element.
 //!
+//! Reading keeps every address a sitemap lists, and [`Sitemap::within`] says
+//! whether one is within the sitemap's own site, as the sitemap protocol
+//! holds it: a site may list another's pages where that site's robots.txt
+//! names the sitemap, so whoever fetches what it lists decides.
+//!
 //! Nothing is fetched: the caller fetches each file and hands over what it
 //! answered. An [`Error`] says why a sitemap was refused and on which line,
 //! and never quotes it. With the `problem` feature, which is off by default,
@@ -82,7 +87,7 @@ mod sitemap;
 mod tables;
 
 pub use error::{Error, Kind, WriteError};
-pub use limits::Limits;
+pub use limits::{ENTRIES, Limits, SITEMAP_BYTES};
 pub use robots::{Agent, Availability, Grouping, MOST_CRAWL_DELAY_SECONDS, Robots, Rule, Verdict};
 pub use sitemap::{
     Entry, IMAGE_NAMESPACE, MOST_DEPTH, MOST_ENTRIES, MOST_IMAGES, MOST_SITEMAP_BYTES, NAMESPACE,

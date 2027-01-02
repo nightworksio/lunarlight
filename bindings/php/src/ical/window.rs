@@ -5,11 +5,30 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
+use jiff::Timestamp;
 
-use super::{Alarm, Event, When, never_made};
+use super::{Alarm, Event, IcalError, When, never_made};
 use crate::number::whole;
 use crate::time;
 use crate::zone::zoned;
+
+/// The instant `at` names: a date, or a whole number of nanoseconds from
+/// 1970 in UTC. A bound a part of a microsecond past a time decides what is
+/// in a window, and a date of PHP's holds no part of a microsecond, so the
+/// nanoseconds name what no date can.
+///
+/// # Errors
+///
+/// A `TypeError` where `at` is neither, or is a date outside the years the
+/// engine reads.
+fn bound(at: &Zval) -> Result<Timestamp, PhpException> {
+    // Every whole number of PHP's is within the years the engine reads.
+    let counted = at.long().map(i128::from);
+    match counted.and_then(|nanoseconds| Timestamp::from_nanosecond(nanoseconds).ok()) {
+        Some(instant) => Ok(instant),
+        None => time::given(at),
+    }
+}
 
 /// The stretch of time a calendar is asked about, from its first instant to
 /// the first after it.
@@ -20,13 +39,15 @@ pub struct Window(pub(super) lunarlight_ical::Window);
 
 #[php_impl]
 impl Window {
-    /// The window from `from` to `until`. A time with no zone of its own is
-    /// read on the clock of `floating`, a name of the time zone database, and
-    /// of UTC where it is left out.
+    /// The window from `from` to `until`, each a date or a whole number of
+    /// nanoseconds from 1970 in UTC, which holds a part of a microsecond no
+    /// date does. A time with no zone of its own is read on the clock of
+    /// `floating`, a name of the time zone database, and of UTC where it is
+    /// left out.
     ///
     /// # Errors
     ///
-    /// A `TypeError` where either is no date, or is outside the years the
+    /// A `TypeError` where either is neither, or is outside the years the
     /// engine reads, and a `ValueError` where the time zone database names no
     /// zone `floating`.
     pub fn __construct(
@@ -34,7 +55,7 @@ impl Window {
         until: &Zval,
         floating: Option<&str>,
     ) -> Result<Self, PhpException> {
-        let window = lunarlight_ical::Window::new(time::given(from)?, time::given(until)?);
+        let window = lunarlight_ical::Window::new(bound(from)?, bound(until)?);
         let zone = floating.map(zoned).transpose()?;
         Ok(Self(match zone {
             Some(zone) => window.floating(zone),
@@ -153,6 +174,28 @@ impl Expansion {
         occurrences.cloned().map(Occurrence).collect()
     }
 
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
+    }
+
+    /// The same, read strictly: refused where an event is passed over.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError`, why the first event of the file that cannot be read is
+    /// not.
+    pub fn strict(&self) -> Result<Self, PhpException> {
+        let strict = self.0.clone().strict();
+        strict.map(Self).map_err(IcalError::thrown)
+    }
+
     /// Whether the bound of the work was met, so that times are missing.
     #[php(getter)]
     pub fn get_cut_short(&self) -> bool {
@@ -225,8 +268,13 @@ pub struct Alarms(pub(super) lunarlight_ical::Alarms);
 
 #[php_impl]
 impl Alarms {
-    /// The most firings one answer lists; past them it is cut short.
+    /// The most firings one answer lists, the earliest; past them it is cut
+    /// short.
     const MOST_FIRINGS: i64 = 10_000;
+
+    /// The most instants one answer works out for its alarms, in the window
+    /// or not, before it is cut short.
+    const MOST_FIRINGS_TRIED: i64 = 1_000_000;
 
     /// Refuses to make one: only the extension does (see `never_made`).
     ///
@@ -241,6 +289,28 @@ impl Alarms {
     /// The firings, in order.
     pub fn fired(&self) -> Vec<Firing> {
         self.0.fired().iter().cloned().map(Firing).collect()
+    }
+
+    /// Why each event that is passed over cannot be read, an `IcalError`
+    /// each, with its line, in the order of the file.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the list.
+    #[php(getter)]
+    pub fn get_unread(&self) -> Result<Zval, PhpException> {
+        IcalError::listed(self.0.unread())
+    }
+
+    /// The same, read strictly: refused where an event is passed over.
+    ///
+    /// # Errors
+    ///
+    /// An `IcalError`, why the first event of the file that cannot be read is
+    /// not.
+    pub fn strict(&self) -> Result<Self, PhpException> {
+        let strict = self.0.clone().strict();
+        strict.map(Self).map_err(IcalError::thrown)
     }
 
     /// Whether the bound of the work was met, so that firings are missing.

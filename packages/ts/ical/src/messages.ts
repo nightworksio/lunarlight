@@ -6,11 +6,6 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /** A calendar file holds a calendar and its events, a property on each line. */
-export function kindTooLarge(): said.Message {
-    return new said.Message('ical.kind.too_large', 'the file is larger than is read');
-}
-
-/** A calendar file holds a calendar and its events, a property on each line. */
 export function kindLineTooLong(): said.Message {
     return new said.Message('ical.kind.line_too_long', 'a line is longer than is read');
 }
@@ -103,6 +98,16 @@ export function kindName(): said.Message {
 /** A control character is one that is not shown. */
 export function kindControl(): said.Message {
     return new said.Message('ical.kind.control', 'a value holds a control character');
+}
+
+/** It is said of an event in a calendar that happens more than once. */
+export function kindRecurrence(): said.Message {
+    return new said.Message('ical.kind.recurrence', 'the times an event recurs at do not fit its start');
+}
+
+/** It is said of a calendar asked when it is busy. A time is one that an event in it happens at. */
+export function kindCutShort(): said.Message {
+    return new said.Message('ical.kind.cut_short', 'the calendar has more times than are worked out');
 }
 
 /** What is one of the messages under `kind`. The number is the most that is read. */

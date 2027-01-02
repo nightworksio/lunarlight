@@ -1,7 +1,7 @@
 //! Where each marker a redactor writes stands in the text it was given.
 //!
 //! A text is read again after what a reading removed, up to
-//! [`READINGS`](crate::rules::READINGS) times, and a later reading may take a
+//! [`MOST_READINGS`](crate::rules::MOST_READINGS) times, and a later reading may take a
 //! marker of an earlier one into one of its own. So what a marker stands for
 //! is followed back through every reading to the text as it was given.
 
@@ -83,6 +83,24 @@ impl Places {
             given: 0..length,
             taken: None,
         }])
+    }
+
+    /// The places once what reads before `from` now is let go of, with no
+    /// marker in its place.
+    pub(crate) fn after(&mut self, from: usize) {
+        let end = self.0.last().map_or(0, |piece| piece.now.end);
+        let mut pieces = Vec::with_capacity(self.0.len());
+        self.copied(from..end, 0, &mut pieces);
+        self.0 = pieces;
+    }
+
+    /// Each run of the text as it reads now that is the same bytes as it was
+    /// given, with where it was given.
+    pub(crate) fn kept(&self) -> impl Iterator<Item = (&Range<usize>, &Range<usize>)> {
+        self.0
+            .iter()
+            .filter(|piece| piece.taken.is_none())
+            .map(|piece| (&piece.now, &piece.given))
     }
 
     /// The places after a reading of the text as it reads now, `length`

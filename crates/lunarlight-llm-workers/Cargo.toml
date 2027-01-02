@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["llm", "cloudflare", "workers-ai", "inference", "wasm"]
+categories = ["wasm", "artificial-intelligence"]
 
 # What the test runs inside workerd: a module of its own, with the checks in
 # it.
@@ -39,3 +41,9 @@ ignored = ["wasm-bindgen-futures"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for a JavaScript host alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-unknown-unknown"]

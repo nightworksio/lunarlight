@@ -1,5 +1,5 @@
-import type { BaseFault } from '@nightworksio/lunarlight-http';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type BaseFault, aroundAnswer } from '@nightworksio/lunarlight-http';
+import { type Message, refused, type Said, type Says } from '@nightworksio/lunarlight-said';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 import * as messages from './messages.ts';
@@ -9,6 +9,7 @@ const SAID = {
     bad_setting: (): Message => messages.reasonBadSetting(),
     bad_url: (): Message => messages.reasonBadUrl(),
     refused: (): Message => messages.reasonRefused(),
+    rate_limited: (): Message => messages.reasonRateLimited(),
     busy: (): Message => messages.reasonBusy(),
     too_large: (): Message => messages.reasonTooLarge(),
     malformed: (): Message => messages.reasonMalformed(),
@@ -17,7 +18,7 @@ const SAID = {
     wrong_resource: (): Message => messages.reasonWrongResource(),
     wrong_state: (): Message => messages.reasonWrongState(),
     unsigned: (): Message => messages.reasonUnsigned(),
-    unrandom: (): Message => messages.reasonUnrandom(),
+    unrandom: (): Message => refused.unrandom(),
     unanswered: (): Message => messages.reasonUnanswered(),
     unknown_key: (): Message => messages.reasonUnknownKey(),
     unfit_key: (): Message => messages.reasonUnfitKey(),
@@ -33,7 +34,9 @@ const SAID = {
  *   host than this machine's own, with a login, a fragment, or a query where none may be.
  * - `refused`: the service answered that it would not: a status that is no success, or a success
  *   that holds an error and no token.
- * - `busy`: the service asked to be asked again later: `429` or `503`.
+ * - `rate_limited`: the service's rate limit was reached, and it takes no more requests for a
+ *   while: `429`.
+ * - `busy`: the service cannot answer now, and asked to be asked again later: `503`.
  * - `too_large`: the answer is longer than is read, or was dropped for being so.
  * - `malformed`: the answer is not a JSON object read once, member by member, of the types its
  *   specification gives them; or the parameters a browser was sent back with are more than are
@@ -60,8 +63,8 @@ export interface Details {
     /** The first number of the `error_codes` some services add to a refusal, where there is one. */
     readonly number?: number;
     /**
-     * How long a busy service asked to be left alone, in nanoseconds, as http's `retryAfterOf`
-     * reads it, where it said.
+     * How long a service that is busy, or whose rate limit was reached, asked to be left alone, in
+     * nanoseconds, as http's `retryAfterOf` reads it, where it said.
      */
     readonly retryAfter?: bigint;
     /**
@@ -152,14 +155,7 @@ function messageOf(
     kind: Reason,
     { status, code, number, retryAfter, mostBytes, fault, endpoint }: Details,
 ): Message {
-    let said = SAID[kind]();
-    if (mostBytes !== undefined) {
-        said = messages.partLimit(said, mostBytes);
-    }
-    said = named(said, code, number);
-    if (status !== undefined) {
-        said = messages.partStatus(said, status);
-    }
+    let said = named(aroundAnswer(SAID[kind](), { status, mostBytes }), code, number);
     if (retryAfter !== undefined) {
         said = messages.partWait(said, wholeSeconds(retryAfter));
     }

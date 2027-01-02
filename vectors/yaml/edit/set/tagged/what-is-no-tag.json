@@ -1,0 +1,20 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tagged/what-is-no-tag",
+  "input": {
+    "text": "p: a\n",
+    "path": [
+      "p"
+    ],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!a b",
+        "c"
+      ]
+    }
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

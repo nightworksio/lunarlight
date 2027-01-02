@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "failure/a-backoff-is-held-to-its-longest",
+  "input": {
+    "failure": {
+      "made": "again",
+      "reason": "down"
+    },
+    "attempt": 5,
+    "most": 10,
+    "backoff": {
+      "first_ms": 1000,
+      "longest_ms": 5000
+    },
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "wait_ms": 5000
+      }
+    }
+  }
+}

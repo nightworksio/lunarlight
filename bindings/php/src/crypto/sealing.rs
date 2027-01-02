@@ -13,8 +13,8 @@ use crate::thrown::made_by_factories;
 /// The cipher a value is sealed with, by the name its standard gives it,
 /// which `Cipher::tryFrom()` finds in that case alone. Either takes a
 /// 32-byte key, a 12-byte nonce and a 16-byte tag, so a value sealed with
-/// either is laid out the same, and a value opens with the one it was
-/// sealed with alone.
+/// either is laid out the same, after the 16-byte salt its own key is
+/// derived with, and a value opens with the one it was sealed with alone.
 #[php_enum]
 #[php(name = "Lunarlight\\Crypto\\Cipher")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -31,15 +31,12 @@ pub enum Cipher {
     ChaCha20Poly1305,
 }
 
-impl Cipher {
-    /// The crate's cipher this case is.
-    const fn read(self) -> lunarlight_crypto::Cipher {
-        match self {
-            Self::Aes256Gcm => lunarlight_crypto::Cipher::Aes256Gcm,
-            Self::ChaCha20Poly1305 => lunarlight_crypto::Cipher::ChaCha20Poly1305,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    Cipher,
+    lunarlight_crypto::Cipher,
+    read,
+    [Aes256Gcm, ChaCha20Poly1305]
+);
 
 /// What a value is sealed for: the purpose the key it is sealed under is
 /// derived for, the data it is bound to, both of which must be the same
@@ -112,7 +109,7 @@ impl Sealing {
 impl Sealing {
     /// The crate's sealing this is.
     pub(crate) fn read(&self) -> lunarlight_crypto::Sealing<'_> {
-        lunarlight_crypto::Sealing::new(&self.purpose, &self.bound).with_cipher(self.cipher.read())
+        lunarlight_crypto::Sealing::new(&self.purpose, &self.bound).cipher(self.cipher.read())
     }
 }
 
@@ -146,12 +143,12 @@ impl Coding {
     /// section 4).
     const MOST_PUSH_BYTES: usize = MOST_PUSH_BYTES;
 
-    /// Records of `record_size` bytes, under the key id `key_id`, empty where
+    /// Records of `recordSize` bytes, under the key id `keyId`, empty where
     /// it is left out. Each is asked when a body is coded.
-    pub fn __construct(record_size: i64, key_id: Option<BinarySlice<u8>>) -> Self {
+    pub fn __construct(recordSize: i64, keyId: Option<BinarySlice<u8>>) -> Self {
         Self {
-            record_size,
-            key_id: key_id.map(<&[u8]>::from).unwrap_or_default().to_vec(),
+            record_size: recordSize,
+            key_id: keyId.map(<&[u8]>::from).unwrap_or_default().to_vec(),
         }
     }
 

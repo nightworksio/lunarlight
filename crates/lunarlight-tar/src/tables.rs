@@ -21,6 +21,7 @@ fn the_tables_are_the_constants() {
                 "depth": Limits::DEPTH,
                 "entries": Limits::ENTRIES,
                 "entry_bytes": Limits::ENTRY_BYTES,
+                "header_bytes": Limits::HEADER_BYTES,
                 "path_bytes": Limits::PATH_BYTES,
                 "total_bytes": Limits::TOTAL_BYTES,
             },

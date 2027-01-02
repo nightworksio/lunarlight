@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-group-by-its-path-not-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "group": "acme/ops"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 Group Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

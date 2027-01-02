@@ -20,15 +20,20 @@
 //! A case may have `thread_name`, the name the forum post the thread
 //! opens is given with `Thread::named`, in place of the post's title.
 //!
-//! No call is answered here yet: [`call`] answers none, and a call this
-//! module answers has its `input` and what it expects written here.
+//! The call answered here:
+//!
+//! - `json`: `input` is `{ "call", "target", "json" }`, `json` the text of a
+//!   body the caller wrote, and `expect` the request that sends it, as a
+//!   `post/` case writes one, but its `body` the text as it is sent, byte
+//!   for byte, and no JSON value.
 
-use lunarlight_chat::{Error, Posted, Thread, Vendor};
+use lunarlight_chat::{Error, Payload, Posted, Thread, Vendor};
 use lunarlight_http::IdempotencyKey;
 use lunarlight_markdown::chat::{Escape, Fences, Links, Profile};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
+use crate::acting::outcome;
 use crate::common::{Aimed, Said, post, target, written};
 
 #[derive(Deserialize)]
@@ -208,8 +213,27 @@ pub(crate) fn posting(input: Json) -> Result<Json, Error> {
     Ok(answer)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    json: String,
+}
+
+/// A `json` call's answer.
+fn json_body(input: &Json) -> Result<Json, Error> {
+    let input = Written::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let request = target.request_json(&Payload::written(input.json)?)?;
+    let mut shown = written(&request);
+    shown["body"] = json!(String::from_utf8(request.body).unwrap());
+    Ok(shown)
+}
+
 /// The answer to the call `name` asked with `input`, where it is one this
 /// module answers.
-pub(crate) fn call(_name: &str, _input: &Json) -> Option<Json> {
-    None
+pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
+    (name == "json").then(|| outcome(json_body(input)))
 }

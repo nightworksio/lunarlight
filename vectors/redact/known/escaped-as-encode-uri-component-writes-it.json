@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "known/escaped-as-encode-uri-component-writes-it",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "value": "pa$$w!rd*'(1)"
+        }
+      ]
+    },
+    "text": "login?user=ada&pass=pa%24%24w!rd*'(1)&next=%2F"
+  },
+  "expect": {
+    "ok": {
+      "text": "login?user=ada&pass=[REDACTED]&next=%2F",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

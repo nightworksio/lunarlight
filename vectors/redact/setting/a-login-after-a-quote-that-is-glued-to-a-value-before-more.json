@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-login-after-a-quote-that-is-glued-to-a-value-before-more",
+  "input": {
+    "text": "<<<--password=one\"-u a:zq9xw curl two !x=&a= "
+  },
+  "expect": {
+    "ok": {
+      "text": "<<<--password=[REDACTED] [REDACTED] curl two !x=&a= ",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

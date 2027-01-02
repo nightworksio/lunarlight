@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/services-a-word",
+  "input": {
+    "text": "jobs:\n  a:\n    services: redis\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

@@ -9,7 +9,7 @@ use crate::format::{MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES};
 use crate::keys::FEWEST_KEY_BYTES;
 use crate::messages;
 use crate::totp::{
-    TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_DIGITS, TOTP_MOST_SECRET_BYTES, TOTP_MOST_STEP,
+    MOST_TOTP_DIGITS, MOST_TOTP_SECRET_BYTES, MOST_TOTP_STEP, TOTP_DIGITS, TOTP_FEWEST_SECRET_BYTES,
 };
 
 /// What went wrong.
@@ -79,13 +79,14 @@ pub enum Kind {
     /// late that the token would expire past
     /// [`MOST_SECOND`](crate::MOST_SECOND).
     BadTime,
-    /// A kept hash is not `sha256:` and 64 lowercase hex digits.
+    /// A kept hash is not `sha256:` and 64 lowercase hex digits, or, read by
+    /// [`Hash::read_hex`](crate::Hash::read_hex), not those digits alone.
     BadHash,
     /// A code is asked to have fewer than
     /// [`FEWEST_DIGITS`](crate::FEWEST_DIGITS) or more than
     /// [`MOST_DIGITS`](crate::MOST_DIGITS) digits, or a TOTP code fewer than
     /// [`TOTP_DIGITS`](crate::TOTP_DIGITS) or more than
-    /// [`TOTP_MOST_DIGITS`](crate::TOTP_MOST_DIGITS).
+    /// [`MOST_TOTP_DIGITS`](crate::MOST_TOTP_DIGITS).
     BadDigits,
     /// A code to be kept is not as many ASCII digits as the codes have.
     BadCode,
@@ -93,10 +94,10 @@ pub enum Kind {
     BadKept,
     /// A TOTP secret is not base32 of whole bytes, or is fewer than
     /// [`TOTP_FEWEST_SECRET_BYTES`](crate::TOTP_FEWEST_SECRET_BYTES) or more
-    /// than [`TOTP_MOST_SECRET_BYTES`](crate::TOTP_MOST_SECRET_BYTES) bytes.
+    /// than [`MOST_TOTP_SECRET_BYTES`](crate::MOST_TOTP_SECRET_BYTES) bytes.
     BadSecret,
     /// A TOTP step, one to work a code out at or one taken before, is not a
-    /// whole number from 0 to [`TOTP_MOST_STEP`](crate::TOTP_MOST_STEP).
+    /// whole number from 0 to [`MOST_TOTP_STEP`](crate::MOST_TOTP_STEP).
     BadStep,
     /// The issuer or the account an authenticator app lists a code under is
     /// empty, longer than [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES),
@@ -195,17 +196,17 @@ impl Kind {
                 FEWEST_DIGITS,
                 MOST_DIGITS,
                 TOTP_DIGITS,
-                TOTP_MOST_DIGITS,
+                MOST_TOTP_DIGITS,
             ),
             Self::BadCode => messages::unmade_bad_code(),
             Self::BadKept => messages::unmade_bad_kept(),
             Self::BadSecret => {
-                messages::unmade_bad_secret(TOTP_FEWEST_SECRET_BYTES, TOTP_MOST_SECRET_BYTES)
+                messages::unmade_bad_secret(TOTP_FEWEST_SECRET_BYTES, MOST_TOTP_SECRET_BYTES)
             }
-            Self::BadStep => messages::unmade_bad_step(TOTP_MOST_STEP),
+            Self::BadStep => messages::unmade_bad_step(MOST_TOTP_STEP),
             Self::BadLabel => messages::unmade_bad_label(MOST_SUBJECT_BYTES),
             Self::Crypto => messages::unmade_crypto(),
-            Self::Unrandom => messages::unmade_unrandom(),
+            Self::Unrandom => lunarlight_said::refused::unrandom().into(),
         }
     }
 }
@@ -285,7 +286,9 @@ impl Error {
     fn message(&self) -> Message<'_> {
         match &self.cause {
             Some(Cause::Crypto(error)) => messages::because_crypto(error).into_owned(),
-            Some(Cause::Random(error)) => messages::because_unrandom(error).into_owned(),
+            Some(Cause::Random(error)) => {
+                lunarlight_said::refused::unrandom_because(error).into_owned()
+            }
             None => self.reason.message(),
         }
     }

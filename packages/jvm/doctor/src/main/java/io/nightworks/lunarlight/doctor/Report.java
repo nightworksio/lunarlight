@@ -2,7 +2,6 @@ package io.nightworks.lunarlight.doctor;
 
 import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -26,7 +25,12 @@ public final class Report implements AutoCloseable {
         this.kept = kept;
     }
 
-    /** The report of the doctor {@code name}, of {@code checks}. */
+    /**
+     * The report of the doctor {@code name}, of {@code checks}.
+     *
+     * @throws LunarlightException of kind {@code request} where what a check is said by is no
+     *     message for a sentence it has
+     */
     public static Report of(String name, List<Check> checks) {
         return of(name, checks, null);
     }
@@ -36,7 +40,8 @@ public final class Report implements AutoCloseable {
      * the JSON and the SARIF renderings write as it is.
      *
      * @throws LunarlightException of kind {@code request} where it is not
-     *     one JSON object with each key once
+     *     one JSON object with each key once, or what a check is said by is no message for a
+     *     sentence it has
      */
     public static Report of(String name, List<Check> checks, @Nullable String extension) {
         Given.here(name, "name");
@@ -54,11 +59,11 @@ public final class Report implements AutoCloseable {
         }
         String written = Json.write(report);
         return new Report(
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call("lunarlight_report_new")
                                         .text(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made("lunarlight_report_free")));
     }
 
@@ -67,7 +72,7 @@ public final class Report implements AutoCloseable {
     }
 
     private String rendered(String rendering, UnaryOperator<Frame.Call> given) {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> given.apply(call(frame, "lunarlight_report_" + rendering)).answered());
     }
 
@@ -75,7 +80,7 @@ public final class Report implements AutoCloseable {
     public Status status() {
         return Word.read(
                 Status.values(),
-                FullEngine.run(frame -> call(frame, "lunarlight_report_status").word()));
+                PackageEngine.ENGINE.run(frame -> call(frame, "lunarlight_report_status").word()));
     }
 
     /**
@@ -89,7 +94,7 @@ public final class Report implements AutoCloseable {
             throw new LunarlightException(
                     LunarlightException.REQUEST, "an exit code is from 0 to 255");
         }
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         call(frame, "lunarlight_report_exit_code")
                                 .number(warn)

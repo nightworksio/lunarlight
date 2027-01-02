@@ -6,14 +6,16 @@ import {
     type CallError,
     Credential,
     HttpError,
+    aroundAnswer,
+    quotedAfter,
 } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import {
+    KindedError,
     type Message,
-    messageOf,
-    type Said,
-    type Says,
     type Sentence,
+    joined,
+    messageOf,
 } from '@nightworksio/lunarlight-said';
 
 import {
@@ -65,13 +67,8 @@ export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
  * refusal the status and what the CI said, withheld, as the Rust crate's `IdTokenError` says it. It
  * quotes no token, no request token and no URL.
  */
-export class IdTokenError extends Error implements Explain, Says {
+export class IdTokenError extends KindedError<IdTokenKind> implements Explain {
     override readonly name = 'IdTokenError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    readonly #message: Message;
-    /** Why, the same in every language. */
-    readonly kind: IdTokenKind;
     /** The CI the job runs in, where one runs it. */
     readonly ci: Ci | undefined;
     /**
@@ -92,29 +89,25 @@ export class IdTokenError extends Error implements Explain, Says {
     /** @internal */
     constructor(kind: IdTokenKind, ci?: Ci, cause?: BaseError | CallError | HttpError) {
         const call = cause !== undefined && 'status' in cause ? cause : undefined;
-        const message = says(kind, ci, call, cause);
-        super(message.english, { cause });
-        this.said = message.said;
-        this.#message = message;
-        this.kind = kind;
+        super(kind, says(kind, ci, call, cause), { cause });
         this.ci = ci;
         this.fault = cause instanceof BaseError ? cause.kind : undefined;
         this.status = call?.status;
-        this.answered = call?.said;
+        this.answered = call?.answered;
         this.mostBytes = call?.mostBytes;
     }
 
     explain(code: Code): Problem {
         if (this.kind === 'bad_token') {
             // A request token is refused as every package refuses a credential.
-            return Problem.saying(code, ...Credential.explained()).withDetail(this.#message);
+            return Problem.saying(code, ...Credential.explained()).withDetail(this.told);
         }
         return Problem.saying(
             code,
             messages.explainedIdTokenWhat(),
             messages.explainedIdTokenMeans(),
             todo(this.kind),
-        ).withDetail(this.#message);
+        ).withDetail(this.told);
     }
 }
 
@@ -165,15 +158,12 @@ function says(
             return messages.idTokenBadToken(Credential.refused(), named);
         case 'address': {
             const what = messages.idTokenAddress(named);
-            return cause instanceof BaseError ? messages.partFault(what, messageOf(cause)) : what;
+            return cause instanceof BaseError ? joined.because(what, messageOf(cause)) : what;
         }
         case 'refused':
             return answeredWith(messages.idTokenRefused(named), call);
-        case 'too_long': {
-            const what = messages.idTokenTooLong(named);
-            const most = call?.mostBytes;
-            return most === undefined ? what : messages.partLimit(what, most);
-        }
+        case 'too_long':
+            return answeredWith(messages.idTokenTooLong(named), call);
         case 'unanswered':
             return messages.idTokenUnanswered(named);
         case 'unreadable':
@@ -182,20 +172,15 @@ function says(
             return messages.idTokenAudience(named);
         case 'unreachable': {
             const what = messages.idTokenUnreachable();
-            return cause instanceof HttpError
-                ? messages.partUnanswered(what, messageOf(cause))
-                : what;
+            return cause instanceof HttpError ? joined.because(what, messageOf(cause)) : what;
         }
     }
 }
 
-/** `what`, with the status the CI answered with after it, and what it said where it said anything. */
+/**
+ * `what`, with what the CI answered around it: the limit an answer too long was read within, the
+ * status, and what it said where it said anything.
+ */
 function answeredWith(what: Message, call: CallError | undefined): Message {
-    if (call === undefined) {
-        return what;
-    }
-    const status = messages.partStatus(what, call.status);
-    return call.said === undefined || call.said === ''
-        ? status
-        : messages.partSaid(status, call.said);
+    return call === undefined ? what : quotedAfter(aroundAnswer(what, call), call.answered);
 }

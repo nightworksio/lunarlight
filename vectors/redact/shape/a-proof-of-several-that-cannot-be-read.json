@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "shape/a-proof-of-several-that-cannot-be-read",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "id",
+          "pattern": "id",
+          "proof": [
+            "[0-9]",
+            "["
+          ]
+        }
+      ]
+    },
+    "text": "id"
+  },
+  "expect": {
+    "error": "pattern"
+  }
+}

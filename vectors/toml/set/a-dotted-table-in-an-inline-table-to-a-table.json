@@ -1,0 +1,37 @@
+{
+  "component": "toml",
+  "case": "set/a-dotted-table-in-an-inline-table-to-a-table",
+  "input": {
+    "text": "t = { a.b = 1, c = 2 } # d\n",
+    "path": [
+      "t",
+      "a"
+    ],
+    "typed": {
+      "table": [
+        {
+          "key": "k",
+          "value": {
+            "integer": 1
+          }
+        },
+        {
+          "key": "s",
+          "value": {
+            "table": [
+              {
+                "key": "x",
+                "value": {
+                  "text": "y"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "t = { c = 2, a = { k = 1, s = { x = \"y\" } } } # d\n"
+  }
+}

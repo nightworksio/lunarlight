@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-before-a-key-with-a-known-value-below-which-a-list-is",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2"
+        },
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "hunter2token:two\n \n -more"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]token:[REDACTED] \n [REDACTED]",
+      "report": {
+        "key:_token": 1,
+        "known": 2
+      }
+    }
+  }
+}

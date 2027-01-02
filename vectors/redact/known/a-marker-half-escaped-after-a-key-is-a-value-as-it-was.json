@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "known/a-marker-half-escaped-after-a-key-is-a-value-as-it-was",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "DB",
+          "value": "one"
+        }
+      ],
+      "named_known": true
+    },
+    "text": "token:\\u005bREDACTED]"
+  },
+  "expect": {
+    "ok": {
+      "text": "token:\\u005bREDACTED]",
+      "report": {}
+    }
+  }
+}

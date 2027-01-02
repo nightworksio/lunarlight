@@ -845,6 +845,39 @@ fn a_matrix_room_has_no_pins_only_where_matrix_says_its_list_is_not_found() {
 }
 
 #[test]
+fn a_step_of_a_path_is_no_segment_of_one() {
+    for dots in ["", ".", ".."] {
+        let error = segment(Vendor::Mastodon, dots).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.vendor()),
+            (Kind::BadId, Some(Vendor::Mastodon)),
+            "{dots:?}"
+        );
+    }
+    let written = ["...", ".a", "a/../b"].map(|id| segment(Vendor::Slack, id).unwrap());
+    assert_eq!(written, ["...", ".a", "a%2F..%2Fb"]);
+}
+
+#[test]
+fn a_key_that_is_a_step_of_a_path_names_no_matrix_transaction() {
+    let target = matrix();
+    let message = posted(Vendor::Matrix, "$a:m.example");
+    let thread = target.cut(&Post::new("Release 2", "x").unwrap()).unwrap();
+    for dots in [".", ".."] {
+        let key = IdempotencyKey::new(dots).unwrap();
+        let refused = [
+            target.delete_keyed(&message, &key).unwrap_err(),
+            target.edit_keyed(&thread, 0, &message, &key).unwrap_err(),
+        ];
+        assert_eq!(
+            refused.map(|error| error.reason()),
+            [Kind::BadId; 2],
+            "{dots}"
+        );
+    }
+}
+
+#[test]
 fn a_matrix_redaction_is_sent_under_the_caller_s_key_where_one_is_given() {
     let target = matrix();
     let message = posted(Vendor::Matrix, "$a:m.example");

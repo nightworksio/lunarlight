@@ -130,8 +130,8 @@ namespace Lunarlight\Http {
         {
         }
 
-        /** The same cookie, sent from another site as `same_site` says. */
-        public function sameSite(SameSite $same_site): SetCookie
+        /** The same cookie, sent from another site as `sameSite` says. */
+        public function sameSite(SameSite $sameSite): SetCookie
         {
         }
 
@@ -212,7 +212,7 @@ namespace Lunarlight\Http {
     }
 
     /** A cookie that is not written, as it would not read back. */
-    final class CookieError extends InvalidArgumentException implements Problem\Explain
+    final class CookieError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly CookieKind $reason;
@@ -284,20 +284,24 @@ namespace Lunarlight\Http {
 
         /**
          * A jar told the time by `clock`, a `Lunarlight\Clock\Clock` or a PSR-20 `ClockInterface`,
-         * or PHP's own where it is left out, keeping cookies by `scope`, at most `per_key` for one
-         * origin and `total` in all, and refusing a `Domain` that is one of `public_suffixes` or
-         * has one label.
+         * or PHP's own where it is left out, keeping cookies by `scope`, at most `perKey` for one
+         * origin and `total` in all, and refusing a `Domain` that has one label or that the rules
+         * make a public suffix: those of the Public Suffix List the extension carries where
+         * `publicSuffixList` is true, and `publicSuffixes`, each a line of the list as its file
+         * writes it. A jar that keeps cookies by host takes the list: without it a `Domain` of
+         * `co.uk` is sent to every site under `co.uk`.
          *
-         * @param list<string>|null $public_suffixes
+         * @param list<string>|null $publicSuffixes
          * @throws TypeError where `clock` is no clock or a suffix no text, and a ValueError where a
          *                   count is below 1
          */
         public function __construct(
             Clock|ClockInterface|null $clock = null,
             Scope $scope = Scope::Origin,
-            int $per_key = Jar::PER_KEY,
+            int $perKey = Jar::PER_KEY,
             int $total = Jar::TOTAL,
-            ?array $public_suffixes = null,
+            ?array $publicSuffixes = null,
+            bool $publicSuffixList = false,
         ) {
         }
 
@@ -370,7 +374,7 @@ namespace Lunarlight\Http {
     }
 
     /** A cookie a jar does not keep: why. It names nothing of the cookie. */
-    final class JarError extends RuntimeException implements Problem\Explain
+    final class JarError extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly JarKind $reason;

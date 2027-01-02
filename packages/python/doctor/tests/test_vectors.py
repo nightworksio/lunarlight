@@ -31,6 +31,7 @@ def check(given: dict[str, Any]) -> Check:
         given.get("todo"),
         None if place is None else Location(place["file"], place.get("line"), place.get("column")),
         [Evidence(seen["name"], value(seen["value"])) for seen in given.get("evidence", [])],
+        given.get("said"),
     )
 
 
@@ -56,4 +57,4 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(texts[case], "doctor", case)
         return expected, {"ok": answer(given)}
 
-    assert answer_every(((case, case) for case in texts), one) == 22
+    assert answer_every(((case, case) for case in texts), one) == 25

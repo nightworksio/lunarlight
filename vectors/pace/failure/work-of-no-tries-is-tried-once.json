@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "failure/work-of-no-tries-is-tried-once",
+  "input": {
+    "failure": {
+      "made": "again",
+      "reason": "down"
+    },
+    "attempt": 1,
+    "most": 0,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "again",
+      "passes": true,
+      "named_ms": null,
+      "decided": {
+        "given_up": {
+          "kind": "spent",
+          "said": "its last try, 1 of 1, failed: down"
+        }
+      }
+    }
+  }
+}

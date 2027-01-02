@@ -4,22 +4,23 @@
 //! came from the application's own pages.
 //!
 //! ```text
-//! draw      random                                         → { "id", "key" }
+//! draw      random                                         → { "id": { "secret": 0 }, "key" }
 //! key       { "presented": { "secret": n } } | { "written" } → { "key" }
 //! standing  { "created", "seen", "now", "idle"?, "absolute"? } → { "standing", "left" }
 //! check     { "origins", "method", "site", "origin", "form"? } → { "sent" }
 //! ```
 //!
-//! Times are whole seconds since the Unix epoch, and `idle`, `absolute`
-//! and `left` are seconds. A header the check reads is `null` where the
+//! `created`, `seen` and `now` are each an [`Instant`], read to its whole
+//! second, and `idle`, `absolute` and `left` are seconds. A header the check reads is `null` where the
 //! request carries none, its text where it carries one, and a list of its
 //! values where it may carry more. `form` is the session's form token,
 //! `expected`, and the one the request carried back, `presented` or
 //! `null`, each a secret by its place: `{ "secret": n }`. A cookie's id
 //! is a secret too, so neither crosses into the JSON.
 //!
-//! The id a draw answers is the cookie's value: the host writes it into
-//! the cookie and keeps the key. Each refusal is a [`Failure`] of the kind
+//! The id a draw answers is the cookie's value, a secret beside the
+//! answer's JSON, which names it by its place, as [`Answer`] says: the host
+//! writes it into the cookie and keeps the key. Each refusal is a [`Failure`] of the kind
 //! of `lunarlight_session::Kind`, `cross_origin`, `form_token`, `bad_key`,
 //! `bad_origin` or `unrandom`, and a request that cannot be read is one of
 //! kind `request`.
@@ -33,8 +34,9 @@ use serde_json::json;
 use crate::failure::{Failure, Kinded, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
+use crate::instant::Instant;
 use crate::object::read_object;
-use crate::secret::{Secret, whole};
+use crate::secret::{Answer, Secret, whole};
 
 /// A place among the secrets a call is handed.
 #[derive(Deserialize)]
@@ -57,9 +59,9 @@ struct Keyed {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Judged {
-    created: i64,
-    seen: i64,
-    now: i64,
+    created: Instant,
+    seen: Instant,
+    now: Instant,
     #[serde(default, deserialize_with = "never_null")]
     idle: Option<u64>,
     #[serde(default, deserialize_with = "never_null")]
@@ -119,10 +121,11 @@ fn carried(header: Option<&Header>) -> Carried<'_> {
 ///
 /// A [`Failure`] of kind `unrandom` where the host handed fewer than 32
 /// bytes.
-pub fn draw(random: &[u8]) -> Result<String, Failure> {
+pub fn draw(random: &[u8]) -> Result<Answer, Failure> {
     let id = SessionId::draw(&Handed::new(random)).map_err(|error| Failure::of(&error))?;
-    Ok(written(
-        &json!({ "id": id.expose(), "key": id.key().to_string() }),
+    Ok(Answer::of(
+        &json!({ "id": { "secret": 0 }, "key": id.key().to_string() }),
+        vec![Secret::new(id.expose().as_bytes(), None)],
     ))
 }
 
@@ -163,8 +166,9 @@ pub fn standing(request: &str) -> Result<String, Failure> {
     if let Some(absolute) = judged.absolute {
         limits = limits.absolute(Duration::from_secs(absolute));
     }
-    let standing = limits.standing(judged.created, judged.seen, judged.now);
-    let left = limits.left(judged.created, judged.now);
+    let [created, seen, now] = [judged.created, judged.seen, judged.now].map(Instant::whole_second);
+    let standing = limits.standing(created, seen, now);
+    let left = limits.left(created, now);
     Ok(written(
         &json!({ "standing": standing.name(), "left": left.as_secs() }),
     ))

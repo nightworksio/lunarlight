@@ -1,16 +1,19 @@
 """crates.py, which publishes the workspace's crates to crates.io in order and
 goes on where a run stopped, over a cargo, an index and a registry made here:
 python3 -m unittest discover .github/scripts"""
+import hashlib
 import http.server
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import tomllib
 import unittest
+from unittest import mock
 from datetime import UTC, datetime, timedelta
 
 import crates
@@ -124,6 +127,15 @@ class Order(unittest.TestCase):
         with self.assertRaisesRegex(crates.Stop, "/r/standalone/a, /r/standalone/b take each other's crates"):
             crates.packs(order)
 
+    def test_a_dev_dependency_by_its_path_alone_is_no_crate_to_wait_for(self):
+        a, b = package("lunarlight-a", tested_with=["lunarlight-b"]), package("lunarlight-b", needs=["lunarlight-a"])
+        a["dependencies"][0] |= {"path": "/r/crates/lunarlight-b", "req": "*"}
+        order = crates.ordered(crates.published(workspace([a, b])))
+        self.assertEqual([(crate.name, left) for crate, left in order], [("lunarlight-a", []), ("lunarlight-b", [])])
+        a["dependencies"][0]["req"] = "^0.1.0"
+        order = crates.ordered(crates.published(workspace([a, b])))
+        self.assertEqual(order[0][1], ["lunarlight-b"])
+
     def test_the_index_keeps_a_crate_where_cargo_looks(self):
         self.assertEqual([crates.index_path(name) for name in ("a", "ab", "abc", "Lunarlight-x")],
                          ["1/a", "2/ab", "3/a/abc", "lu/na/lunarlight-x"])
@@ -162,7 +174,8 @@ class Workspace(unittest.TestCase):
 
         out = {name for name, (_, manifest) in manifests.items() if says(manifest, "publish") is False}
         self.assertEqual(sorted(out), ["lunarlight-arch", "lunarlight-bridge", "lunarlight-c", "lunarlight-check",
-                                       "lunarlight-testkit", "lunarlight-wasm", "lunarlight-wit"])
+                                       "lunarlight-wasm", "lunarlight-wit",
+                                       "lunarlight-wit-component"])
         for name, (path, manifest) in manifests.items():
             if name in out:
                 continue
@@ -188,10 +201,30 @@ class Workspace(unittest.TestCase):
         for where, key, value in asked:
             if isinstance(value, dict) and "path" in value:
                 with self.subTest(asked=where):
-                    if key in out:
-                        self.assertNotIn("version", value, "a crate never published is a dev-dependency cargo drops")
+                    if key in out or key == "lunarlight-testkit":
+                        self.assertNotIn("version", value, "a dev-dependency cargo drops from what it publishes")
                     else:
                         self.assertEqual(value.get("version"), inherited["version"])
+
+
+class Testkit(unittest.TestCase):
+    TESTKIT = ROOT / "crates/lunarlight-testkit"
+
+    def test_every_file_it_is_built_of_is_in_its_directory(self):
+        for path in sorted(self.TESTKIT.rglob("*.rs")):
+            for named in re.findall(r'include_(?:str|bytes)!\(\s*"([^"]+)"', path.read_text()):
+                with self.subTest(path=path.name, named=named):
+                    file = (path.parent / named).resolve()
+                    self.assertTrue(file.is_relative_to(self.TESTKIT), "a package holds nothing from outside it")
+                    self.assertTrue(file.is_file())
+
+    def test_each_key_it_carries_is_crypto_s(self):
+        carried = sorted((self.TESTKIT / "fixtures").iterdir())
+        self.assertEqual(len(carried), 4)
+        for path in carried:
+            with self.subTest(path=path.name):
+                self.assertEqual(path.read_bytes(),
+                                 (ROOT / "crates/lunarlight-crypto/fixtures" / path.name).read_bytes())
 
 
 class Publish(unittest.TestCase):
@@ -223,10 +256,11 @@ class Publish(unittest.TestCase):
             for name in ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md"):
                 archive.add(self.root / name, arcname=f"a/{name}")
 
-    def held(self, name: str, *versions: str):
+    def held(self, name: str, *versions: str, sha256: str = ""):
+        sha256 = sha256 or hashlib.sha256(self.licensed.read_bytes()).hexdigest()
         path = self.index / crates.index_path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(json.dumps({"name": name, "vers": v}) + "\n" for v in versions))
+        path.write_text("".join(json.dumps({"name": name, "vers": v, "cksum": sha256}) + "\n" for v in versions))
 
     def published(self, **variables) -> subprocess.CompletedProcess:
         return self.published_by("publish", **variables)
@@ -248,6 +282,7 @@ class Publish(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertIn("crates.io holds lunarlight-a 0.1.0 already", ran.stdout)
         self.assertEqual(self.called(), [
+            "package -p lunarlight-a --allow-dirty --no-verify token=",
             "package -p lunarlight-b --allow-dirty --no-verify token=",
             "publish -p lunarlight-b --allow-dirty --no-verify token=a-token-of-its-own",
             "package -p lunarlight-c --allow-dirty --no-verify token=",
@@ -259,6 +294,28 @@ class Publish(unittest.TestCase):
             manifest = self.root / f"crates/{name}/Cargo.toml"
             self.assertIn("lunarlight-c.workspace = true", manifest.read_text())
             self.assertEqual((manifest.parent / "LICENSE-MIT").read_text(), "LICENSE-MIT\n")
+
+    def test_a_crate_of_other_bytes_at_the_version_is_not_taken_for_this_one(self):
+        for sha256 in ("0" * 64, "none"):
+            with self.subTest(sha256=sha256):
+                self.held("lunarlight-a", "0.1.0", sha256=sha256)
+                ran = self.published()
+                self.assertEqual(ran.returncode, 1)
+                self.assertIn("crates.io holds another lunarlight-a 0.1.0 than the one packed here", ran.stdout)
+                self.assertFalse(any(line.startswith("publish") for line in self.called()))
+
+    def test_a_crate_published_without_its_dev_dependencies_is_known_by_that_package(self):
+        cargo = self.top / "bin/cargo"
+        cargo.write_text(CARGO.replace("target.read_bytes())",
+                                       'target.read_bytes() + (b"with" if "lunarlight-c.workspace" in '
+                                       '(root / f"crates/{each}/Cargo.toml").read_text() else b""))'))
+        self.held("lunarlight-a", "0.1.0", sha256=hashlib.sha256(self.licensed.read_bytes() + b"with").hexdigest())
+        # Published before lunarlight-c was there, and seen again after.
+        self.held("lunarlight-b", "0.1.0")
+        self.held("lunarlight-c", "0.1.0", sha256=hashlib.sha256(self.licensed.read_bytes() + b"with").hexdigest())
+        ran = self.published()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("lunarlight-c.workspace = true", (self.root / "crates/lunarlight-b/Cargo.toml").read_text())
 
     def test_a_dev_dependency_crates_io_holds_is_kept(self):
         self.held("lunarlight-c", "0.0.9")
@@ -280,11 +337,36 @@ class Publish(unittest.TestCase):
 
     def test_a_run_whose_time_is_up_stops_and_the_next_goes_on(self):
         after = (datetime.now(UTC) + timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
-        ran = self.published(REFUSE="lunarlight-b", AFTER=after, DEADLINE="1")
-        self.assertEqual(ran.returncode, 1)
-        self.assertIn("run the failed job again", ran.stdout)
+        output = self.top / "output"
+        ran = self.published(REFUSE="lunarlight-b", AFTER=after, DEADLINE="1", GITHUB_OUTPUT=str(output))
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("the next job goes on from here", ran.stdout)
+        self.assertEqual(output.read_text(), "left=yes\n")
         self.assertFalse(any(line.startswith("publish -p lunarlight-c") for line in self.called()))
         self.assertIn("lunarlight-c.workspace = true", (self.root / "crates/lunarlight-b/Cargo.toml").read_text())
+        output.unlink()
+        self.held("lunarlight-a", "0.1.0")
+        ran = self.published(GITHUB_OUTPUT=str(output))
+        self.assertEqual((ran.returncode, output.read_text()), (0, "left=\n"), ran.stdout + ran.stderr)
+
+    def test_a_token_crates_io_hands_out_is_renewed_before_it_runs_out_and_each_is_given_back(self):
+        back = []
+        with mock.patch.dict(os.environ, {"CARGO_REGISTRY_TOKEN": ""}), \
+                mock.patch.object(crates, "trusted", side_effect=["one", "two"]), \
+                mock.patch.object(crates, "taken_back", back.append), \
+                mock.patch.object(crates.time, "monotonic") as clock:
+            token = crates.Token()
+            clock.return_value = 0
+            self.assertEqual(token(), "one")
+            clock.return_value = crates.RENEWED
+            self.assertEqual((token(), back), ("one", []))
+            clock.return_value = crates.RENEWED + 1
+            self.assertEqual((token(), back), ("two", ["one"]))
+            token.close()
+            token.close()
+        self.assertEqual(back, ["one", "two"])
+        # crates.io's token holds for thirty minutes.
+        self.assertLess(crates.RENEWED, 30 * 60)
 
     def test_a_crate_crates_io_refuses_or_packed_without_its_licences_stops_the_run(self):
         ran = self.published(FAIL_lunarlight_a="101")

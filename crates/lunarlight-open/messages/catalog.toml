@@ -1,5 +1,10 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "open"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+explained = ["problem"]
 
 [[written]]
 language = "rust"

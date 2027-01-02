@@ -1,8 +1,8 @@
 // The values a message is given, and the application's own functions.
-import { byBytes } from '@nightworksio/lunarlight-bytes';
+import { byBytes, wellFormed } from '@nightworksio/lunarlight-shared';
 import type { Direction, Tag } from '@nightworksio/lunarlight-locale';
 
-import { nfc, whole } from './chars.ts';
+import { nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { FunctionError, type FunctionErrorKind, isFunctionKind } from './error.ts';
 import { MessageNumber } from './number.ts';
@@ -149,11 +149,6 @@ export interface Chosen {
     readonly bad: readonly string[] | undefined;
 }
 
-/** A list, as it is written where nothing says how: with commas, as no locale's data is here. */
-export function listed(items: readonly string[]): string {
-    return items.join(', ');
-}
-
 /** The text of a value that can be read as one: text itself, or a number as MF2 writes it. */
 export function textOf(taken: Taken | undefined): string | undefined {
     const value = taken?.value;
@@ -190,7 +185,7 @@ export function given(value: unknown): Held {
         return number;
     }
     if (typeof value === 'string') {
-        return whole(value);
+        return wellFormed(value);
     }
     if (value instanceof MessageNumber) {
         return value.own();
@@ -200,7 +195,7 @@ export function given(value: unknown): Held {
             if (typeof text !== 'string') {
                 throw new TypeError('a list of strings was expected');
             }
-            return whole(text);
+            return wellFormed(text);
         });
     }
     throw new TypeError(
@@ -232,7 +227,7 @@ function kind(name: string): FunctionErrorKind {
 
 /** The text `value` is, where it is text. */
 function text(value: unknown): string | undefined {
-    return typeof value === 'string' ? whole(value) : undefined;
+    return typeof value === 'string' ? wellFormed(value) : undefined;
 }
 
 /** Whether `value` is an object of fields, and no list. */
@@ -293,7 +288,7 @@ function options(answered: unknown): Map<string, Taken> {
         // The value is read last, as every implementation reads it, so that each refuses the same
         // fault of an option with two.
         const own = options(option['options']);
-        read.set(whole(name), { value: given(option['value']), options: own });
+        read.set(wellFormed(name), { value: given(option['value']), options: own });
     }
     return new Map([...read].sort(([one], [other]) => byBytes(one, other)));
 }
@@ -392,7 +387,7 @@ export function named(functions: Functions): ReadonlyMap<string, MessageFunction
         if (typeof given !== 'function' && !selects) {
             throw new TypeError('a function is a function, or an object with format and select');
         }
-        table.set(nfc(whole(name)), function_);
+        table.set(nfc(wellFormed(name)), function_);
     }
     return table;
 }

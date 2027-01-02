@@ -1,0 +1,46 @@
+{
+  "component": "hls",
+  "case": "every/lines/no-playlist",
+  "input": {
+    "playlist": "seg.ts\n\n  two.ts\t\n# a comment\nlast.ts",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "two.ts": "https://proxy.example/fetch?u=2",
+      "last.ts": "https://proxy.example/fetch?u=3"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "seg.ts",
+          "reference": "seg.ts",
+          "resolved": "https://origin.example/a/seg.ts"
+        },
+        {
+          "line": 3,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "two.ts",
+          "reference": "two.ts",
+          "resolved": "https://origin.example/a/two.ts"
+        },
+        {
+          "line": 5,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "last.ts",
+          "reference": "last.ts",
+          "resolved": "https://origin.example/a/last.ts"
+        }
+      ],
+      "written": "seg.ts\n\n  https://proxy.example/fetch?u=2\t\n# a comment\nhttps://proxy.example/fetch?u=3"
+    }
+  }
+}

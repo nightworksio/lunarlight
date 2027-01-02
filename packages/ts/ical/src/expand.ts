@@ -2,14 +2,22 @@
 // recurrence on the wall clock of its start, its exceptions and overrides applied, within a bound
 // of work. Instants are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
-import { asSecond, epochNanos, nanosAt, secondBefore } from '@nightworksio/lunarlight-bytes';
+import {
+    asSecond,
+    epochNanos,
+    largest,
+    nanosAt,
+    search,
+    secondBefore,
+    smallest,
+} from '@nightworksio/lunarlight-shared';
 
-import { IcalError } from './error.ts';
+import { IcalError, whole } from './error.ts';
 import { EVENT, Event, type Range, type Rdate } from './event.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
-import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
-import { Budget, DAY, search, walk } from './walk.ts';
+import { DAY, Duration, When, held, wallParts, wallSeconds } from './value.ts';
+import { Budget, walk } from './walk.ts';
 import { UTC, type Zone, Zones, database } from './zone.ts';
 
 /**
@@ -97,17 +105,103 @@ export class Occurrence {
     }
 }
 
-/** The occurrences within a window, in the order they start, and whether a bound cut them short. */
-export interface Expansion {
+/**
+ * The occurrences within a window, in the order they start, and whether a bound cut them short.
+ *
+ * An event that cannot be read is passed over, and {@link Expansion.unread} says why: a calendar
+ * holds the invitations of strangers, and is read again and again, so one of them may not hide every
+ * other event.
+ */
+export class Expansion {
     readonly occurrences: readonly Occurrence[];
+    /**
+     * Why each event that is passed over cannot be read, and on which line, in the order of the
+     * file: a time of it cannot be, or a `TZID` names a zone nobody knows. None of its times is
+     * answered. Where it is an override, the time it replaces is answered as its event has it.
+     */
+    readonly unread: readonly IcalError[];
     readonly cutShort: boolean;
+
+    /** @internal */
+    constructor(
+        occurrences: readonly Occurrence[],
+        unread: readonly IcalError[],
+        cutShort: boolean,
+    ) {
+        this.occurrences = occurrences;
+        this.unread = unread;
+        this.cutShort = cutShort;
+    }
+
+    /**
+     * The same, read strictly: refused where an event is passed over, for a caller that would
+     * rather have no answer than one with a gap.
+     *
+     * @throws {IcalError} why the first event of the file that cannot be read is not
+     */
+    strict(): this {
+        whole(this.unread);
+        return this;
+    }
+}
+
+/**
+ * The events a calendar holds, as they are read: each that can be, with its component, and why each
+ * other cannot, either by its place among them.
+ */
+export class Held {
+    #read: (readonly [number, Component, Event])[] = [];
+    readonly #unread: [number, IcalError][] = [];
+
+    /** The events `calendar` holds. */
+    constructor(calendar: Component) {
+        const events = calendar.components().filter((component) => component.name() === EVENT);
+        for (const [place, component] of events.entries()) {
+            this.#trying(place, () => {
+                this.#read.push([place, component, Event.read(component)]);
+            });
+        }
+    }
+
+    /** Whether `work` on the event at `place` is done, or refused, which passes the event over. */
+    #trying(place: number, work: () => void): boolean {
+        try {
+            work();
+            return true;
+        } catch (error) {
+            if (!(error instanceof IcalError)) {
+                throw error;
+            }
+            this.#unread.push([place, error]);
+            return false;
+        }
+    }
+
+    /** Passes over each event `check` refuses. */
+    keep(check: (component: Component, event: Event) => void): void {
+        this.#read = this.#read.filter(([place, component, event]) =>
+            this.#trying(place, () => {
+                check(component, event);
+            }),
+        );
+    }
+
+    /** Those that can be read, in order. */
+    events(): Event[] {
+        return this.#read.map(([, , event]) => event);
+    }
+
+    /** Why each other cannot, in the order of the file. */
+    unread(): IcalError[] {
+        return this.#unread.toSorted(([one], [other]) => one - other).map(([, error]) => error);
+    }
 }
 
 /** How long each time of an event lasts: days on the wall clock then seconds, or exact seconds. */
 type Length = { readonly days: number; readonly seconds: number } | { readonly exact: number };
 
 /** The most two offsets from UTC differ by, in seconds: each is within 26 hours of it, as `jiff` holds them. */
-const OFFSETS_APART = 187_198;
+const MOST_OFFSETS_APART = 187_198;
 
 /**
  * The most seconds a length may take. A length of days ends on the wall clock that many days on,
@@ -117,13 +211,57 @@ function longest(length: Length): number {
     if ('exact' in length) {
         return length.exact;
     }
-    return length.days === 0 ? length.seconds : length.days * DAY + length.seconds + OFFSETS_APART;
+    return length.days === 0
+        ? length.seconds
+        : length.days * DAY + length.seconds + MOST_OFFSETS_APART;
 }
 
 /** A length as `duration` writes it, either way. */
 function nominal(duration: Duration): Length {
     const sign = duration.negative ? -1 : 1;
     return { days: sign * duration.days, seconds: sign * duration.seconds };
+}
+
+/**
+ * The furthest past its window a zone is read, in seconds: a hundred years. Programs write an event
+ * without an end as one that ends in the year 9999, and a walk of a zone's rules that far is cut
+ * short, which would say that the whole answer is. The end of such an event is read with the last
+ * offset found.
+ */
+const MOST_REACH = 36_525 * DAY;
+
+/** The seconds from `start` to `end` on their wall clocks, or those of `duration` where there is no end. */
+function lasting(start?: When, end?: When, duration?: Duration): number {
+    if (start !== undefined && end !== undefined) {
+        return wallSeconds(end) - wallSeconds(start);
+    }
+    return duration === undefined ? 0 : longest(nominal(duration));
+}
+
+/** The seconds of its own an `RDATE` gives a time: none, unless it is a period. */
+function stretch(rdate: Rdate): number {
+    return rdate instanceof When ? 0 : lasting(rdate.start, rdate.end, rdate.duration);
+}
+
+/**
+ * The seconds past a window that the times of `events` within it may reach: the longest any of them
+ * lasts, or the furthest an override moves a time and every later one earlier, as the wall clocks
+ * they are written in say.
+ *
+ * A zone's changes are found before any time is placed by it, and no further than asked for, while a
+ * time within the window may end long after it, and one long after it may be moved into it. Each is
+ * placed by the offset in force at its own instant, so the zone is read that far.
+ */
+function pastWindow(events: readonly Event[]): number {
+    const reaches = events.flatMap((event) => {
+        const id = event.recurrenceId();
+        return [
+            lasting(event.start(), event.end(), event.duration()),
+            id?.[1] === 'THISANDFUTURE' ? lasting(event.start(), id[0]) : 0,
+            ...event.rdates().map((rdate) => stretch(rdate)),
+        ];
+    });
+    return Math.min(largest(reaches, 0), MOST_REACH);
 }
 
 /** The zone a time is read by, and the form it is written in. */
@@ -154,8 +292,8 @@ function form(frame: Frame, at: number): When {
 /** An override of a time and every later one: the time, how far it moves them, for how long, how, as which event. */
 type Future = readonly [number, number, Length, Frame, Event];
 
-/** An override of a recurring event: its component, the event it is, the time it replaces, and which times from there. */
-type Override = readonly [Component, Event, When, Range];
+/** An override of a recurring event: the event it is, the time it replaces, and which times from there. */
+type Override = readonly [Event, When, Range];
 
 /**
  * The earliest occurrences found, at most one past {@link MOST_OCCURRENCES}, by the instant each
@@ -213,25 +351,49 @@ class Expanding {
         this.#floating = database(window.floating);
     }
 
-    /** The zone `name` names, refused on the line of `component` that names it. */
-    #zone(component: Component, name: string): Zone {
-        const zone = this.#zones.get(name, this.#budget);
-        if (zone === undefined) {
-            const line = component
-                .properties()
-                .find((property) => property.findParam('TZID')?.value() === name)
-                ?.line();
-            throw new IcalError('zone', line);
+    /**
+     * Reads each zone `event` names, in the order its times are worked out. One with no start, and
+     * no time it overrides, happens at none, so what it names is not read.
+     *
+     * @throws {IcalError} `zone` where nobody knows a name, at the property of `component` that
+     *   names it, and `value` where the calendar defines it and the definition cannot be read
+     */
+    zonesOf(component: Component, event: Event): void {
+        const overridden = event.recurrenceId()?.[0];
+        if ((event.start() ?? overridden) === undefined) {
+            return;
         }
+        const named = [
+            event.start(),
+            event.end(),
+            overridden,
+            // A stretch is one value of its property, so its end is in the zone its start is in.
+            ...event.rdates().map((rdate) => (rdate instanceof When ? rdate : rdate.start)),
+            ...event.exdates(),
+        ];
+        for (const name of named.map((when) => when?.zone())) {
+            if (name !== undefined && this.#zones.get(name, this.#budget) === undefined) {
+                const place = component
+                    .properties()
+                    .find((property) => property.findParam('TZID')?.value() === name)
+                    ?.place();
+                throw new IcalError('zone', place);
+            }
+        }
+    }
+
+    /** The zone `name` names, which was read, as that of each event that is expanded was. */
+    #zone(name: string): Zone {
+        const { zone } = { zone: this.#zones.get(name, this.#budget) } as { readonly zone: Zone };
         return zone;
     }
 
     /** The frame `start` is read in. */
-    frame(component: Component, start: When): Frame {
+    frame(start: When): Frame {
         // Only a time of a zone names one.
         const name = start.zone();
         if (name !== undefined) {
-            return { zone: this.#zone(component, name), name, date: false, utc: false };
+            return { zone: this.#zone(name), name, date: false, utc: false };
         }
         const utc = start.form === 'utc';
         return {
@@ -243,19 +405,19 @@ class Expanding {
     }
 
     /** The instant `when` stands for, a time with no zone read by `frame`. */
-    place(component: Component, when: When, frame: Frame): number | undefined {
+    place(when: When, frame: Frame): number | undefined {
         const name = when.zone();
         if (when.form === 'utc') {
             return wallSeconds(when);
         }
         if (name !== undefined) {
-            return this.#zone(component, name).instant(wallSeconds(when));
+            return this.#zone(name).instant(wallSeconds(when));
         }
         return frame.zone.instant(wallSeconds(when));
     }
 
     /** How long each time of `event` lasts, never less than nothing. */
-    length(component: Component, event: Event, frame: Frame): Length {
+    length(event: Event, frame: Frame): Length {
         const start = event.start();
         if (start === undefined) {
             return { exact: 0 };
@@ -269,10 +431,7 @@ class Expanding {
                 seconds: 0,
             };
         } else if (end !== undefined) {
-            const [starts, ends] = [
-                this.place(component, start, frame),
-                this.place(component, end, frame),
-            ];
+            const [starts, ends] = [this.place(start, frame), this.place(end, frame)];
             length = { exact: starts === undefined || ends === undefined ? 0 : ends - starts };
         } else if (duration !== undefined) {
             length = nominal(duration);
@@ -327,16 +486,16 @@ class Expanding {
      * The one time of an event that does not recur, or of an override, from `start`: its `DTSTART`,
      * or an override's `RECURRENCE-ID` where it has none.
      */
-    single(component: Component, event: Event, start: When, master?: Frame): void {
+    single(event: Event, start: When, master?: Frame): void {
         const id = event.recurrenceId()?.[0];
-        const frame = this.frame(component, start);
-        const length = this.length(component, event, frame);
+        const frame = this.frame(start);
+        const length = this.length(event, frame);
         const readBy = master ?? frame;
-        const starts = this.place(component, start, readBy);
+        const starts = this.place(start, readBy);
         if (starts === undefined) {
             return;
         }
-        const idAt = id === undefined ? undefined : this.place(component, id, readBy);
+        const idAt = id === undefined ? undefined : this.place(id, readBy);
         const idForm = idAt === undefined ? undefined : form(readBy, idAt);
         this.keep(Expanding.occurrence(event, frame, starts, length, idForm));
     }
@@ -348,8 +507,8 @@ class Expanding {
     #overrides(overrides: readonly Override[], frame: Frame): [Set<number>, Future[]] {
         const replaced = new Set<number>();
         const futures: Future[] = [];
-        for (const [component, each, id, range] of overrides) {
-            const at = this.place(component, id, frame);
+        for (const [each, id, range] of overrides) {
+            const at = this.place(id, frame);
             if (at === undefined) {
                 continue;
             }
@@ -357,42 +516,51 @@ class Expanding {
             if (range !== 'THISANDFUTURE') {
                 replaced.add(at);
             } else {
-                const own = this.frame(component, start);
-                const starts = this.place(component, start, own);
+                const own = this.frame(start);
+                const starts = this.place(start, own);
                 futures.push([
                     at,
                     starts === undefined ? 0 : starts - at,
-                    this.length(component, each, own),
+                    this.length(each, own),
                     own,
                     each,
                 ]);
             }
-            this.single(component, each, start, frame);
+            this.single(each, start, frame);
         }
         return [replaced, futures];
     }
 
     /** Every time of a recurring `event` in the window, less its exceptions, its overrides applied. */
-    recurring(component: Component, event: Event, overrides: readonly Override[]): void {
+    recurring(event: Event, overrides: readonly Override[]): void {
         const start = event.start();
         if (start === undefined) {
             return;
         }
         if (event.rules().length === 0 && event.rdates().length === 0) {
-            for (const [each, override, id] of overrides) {
-                this.single(each, override, override.start() ?? id);
+            for (const [override, id] of overrides) {
+                this.single(override, override.start() ?? id);
             }
-            this.single(component, event, start);
+            this.single(event, start);
             return;
         }
-        const frame = this.frame(component, start);
-        const length = this.length(component, event, frame);
+        const frame = this.frame(start);
+        const length = this.length(event, frame);
         const [replaced, futures] = this.#overrides(overrides, frame);
         // The sort is stable: overrides of one time stay in the order of the file.
         futures.sort((a, b) => a[0] - b[0]);
-        const lasts = Math.max(longest(length), ...futures.map((future) => longest(future[2])));
-        const later = Math.max(0, ...futures.map((future) => future[1]));
-        const earlier = Math.min(0, ...futures.map((future) => future[1]));
+        const lasts = largest(
+            futures.map((future) => longest(future[2])),
+            longest(length),
+        );
+        const later = largest(
+            futures.map((future) => future[1]),
+            0,
+        );
+        const earlier = smallest(
+            futures.map((future) => future[1]),
+            0,
+        );
         // A time matters where it starts before the window ends and ends after it starts: it starts
         // at an instant from the window's start less the longest a time lasts and the furthest an
         // override moves one later, to the last whole second before the window's end less the
@@ -409,8 +577,8 @@ class Expanding {
             from: earliest + frame.zone.offsets(earliest)[0],
             last: latest + frame.zone.offsets(latest)[1],
         };
-        const times = this.#times(component, event, start, frame, ends);
-        const excluded = this.#excluded(component, event, frame);
+        const times = this.#times(event, start, frame, ends);
+        const excluded = this.#excluded(event, frame);
         if (excluded === undefined) {
             return;
         }
@@ -443,18 +611,14 @@ class Expanding {
      * short: each is a step, and past what the expansion may take, a time one excludes would be
      * answered, so none of this recurrence is.
      */
-    #excluded(
-        component: Component,
-        event: Event,
-        frame: Frame,
-    ): Set<number | undefined> | undefined {
+    #excluded(event: Event, frame: Frame): Set<number | undefined> | undefined {
         const excluded = new Set<number | undefined>();
         for (const exdate of event.exdates()) {
             if (!this.#budget.takes(1)) {
                 this.cutShort = true;
                 return undefined;
             }
-            excluded.add(this.place(component, exdate, frame));
+            excluded.add(this.place(exdate, frame));
         }
         return excluded;
     }
@@ -465,19 +629,18 @@ class Expanding {
      * order they are found.
      */
     #times(
-        component: Component,
         event: Event,
         start: When,
         frame: Frame,
         ends: { readonly from: number; readonly last: number },
     ): [number, Length | undefined][] {
         const times: [number, Length | undefined][] = [];
-        const first = this.place(component, start, frame);
+        const first = this.place(start, frame);
         if (first !== undefined) {
             times.push([first, undefined]);
         }
         for (const rule of event.rules()) {
-            for (const wall of this.#walk(component, rule, wallSeconds(start), frame, ends)) {
+            for (const wall of this.#walk(rule, wallSeconds(start), frame, ends)) {
                 const at = frame.zone.instant(wall);
                 if (at !== undefined) {
                     times.push([at, undefined]);
@@ -491,21 +654,21 @@ class Expanding {
                 this.cutShort = true;
                 break;
             }
-            const at = this.place(component, rdate instanceof When ? rdate : rdate.start, frame);
+            const at = this.place(rdate instanceof When ? rdate : rdate.start, frame);
             if (at !== undefined) {
-                times.push([at, this.#own(component, rdate, at, frame)]);
+                times.push([at, this.#own(rdate, at, frame)]);
             }
         }
         return times;
     }
 
     /** The length of its own an `RDATE` period gives the time at `at`. */
-    #own(component: Component, rdate: Rdate, at: number, frame: Frame): Length | undefined {
+    #own(rdate: Rdate, at: number, frame: Frame): Length | undefined {
         if (rdate instanceof When) {
             return undefined;
         }
         if (rdate.end !== undefined) {
-            const end = this.place(component, rdate.end, frame);
+            const end = this.place(rdate.end, frame);
             return end === undefined ? undefined : { exact: Math.max(0, end - at) };
         }
         // A period has its end or its length, and never both.
@@ -515,14 +678,13 @@ class Expanding {
 
     /** The wall clocks `rule` names from `start`, from `ends.from` to `ends.last`. */
     #walk(
-        component: Component,
         rule: Rule,
         start: number,
         frame: Frame,
         ends: { readonly from: number; readonly last: number },
     ): number[] {
         const until = rule.until;
-        const untilAt = until?.form === 'utc' ? this.place(component, until, frame) : undefined;
+        const untilAt = until?.form === 'utc' ? this.place(until, frame) : undefined;
         const untilWall = until === undefined ? undefined : wallSeconds(until);
         const pastUntil = (wall: number): boolean => {
             if (untilAt !== undefined) {
@@ -542,52 +704,87 @@ class Expanding {
     }
 }
 
-/** The occurrences of the events `calendar` holds within `window`. */
+/** What the events of a file are to each other, by the `UID` they share. */
+interface Related {
+    /** Each override, in the order of the file. */
+    readonly overridesOf: Map<string, Override[]>;
+    /** Each `UID` of an event that is no override. */
+    readonly masters: ReadonlySet<string>;
+}
+
+/**
+ * What `events` are to each other, so that each is found at once and not by a pass over every event.
+ * An event with no `UID` shares it with none: it overrides nothing and nothing overrides it.
+ */
+function related(events: readonly Event[]): Related {
+    const overridesOf = new Map<string, Override[]>();
+    const masters = new Set<string>();
+    for (const event of events) {
+        const uid = event.uid();
+        const id = event.recurrenceId();
+        if (uid === undefined) {
+            continue;
+        }
+        if (id === undefined) {
+            masters.add(uid);
+        } else {
+            const all = overridesOf.get(uid) ?? [];
+            all.push([event, ...id]);
+            overridesOf.set(uid, all);
+        }
+    }
+    return { overridesOf, masters };
+}
+
+/**
+ * The occurrences of the events `calendar` holds within `window`. What it holds is read into `held`,
+ * which is left with the events whose times were answered: those every `TZID` of which is known.
+ */
 export function expand(
     calendar: Component,
     window: Window,
     lookup: (name: string) => string | undefined,
+    held: Held = new Held(calendar),
 ): Expansion {
-    const events: [Component, Event][] = calendar
-        .components()
-        .filter((component) => component.name() === EVENT)
-        .map((component) => [component, Event.read(component)]);
     const byDays = (at: bigint): number => Math.floor(asSecond(at) / DAY);
-    const starts = events.flatMap(([, event]) => {
+    const starts = held.events().flatMap((event) => {
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];
     });
-    const earliest = Math.min(byDays(window.from), ...starts) - 2;
-    const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
+    const earliest = smallest(starts, byDays(window.from)) - 2;
+    // Three days past the last instant a time in the window ends at or is moved from, which is more
+    // than a wall clock is from its instant.
+    const reached = asSecond(window.until) + pastWindow(held.events());
+    const zones = new Zones(calendar, lookup, earliest, Math.floor(reached / DAY) + 3);
     const expanding = new Expanding(window, zones);
-    // Each override by the `UID` it shares with its event, in the order of the file, and each `UID`
-    // of an event that is none, so that each is found at once and not by a pass over every event.
-    const overridesOf = new Map<string | undefined, Override[]>();
-    const masters = new Set<string | undefined>();
-    for (const [component, event] of events) {
-        const id = event.recurrenceId();
-        if (id === undefined) {
-            masters.add(event.uid());
-        } else {
-            const all = overridesOf.get(event.uid()) ?? [];
-            all.push([component, event, ...id]);
-            overridesOf.set(event.uid(), all);
-        }
-    }
-    for (const [component, event] of events) {
+    // An event is answered whole or not at all, so each zone it names is read before any of its
+    // times is, and before another event is told that it is there to override.
+    held.keep((component, event) => {
+        expanding.zonesOf(component, event);
+    });
+    const events = held.events();
+    const { overridesOf, masters } = related(events);
+    for (const event of events) {
+        const uid = event.uid();
         const id = event.recurrenceId();
         if (id !== undefined) {
             // An override is answered with the event it overrides, or on its own where the file
             // has no such event.
-            if (!masters.has(event.uid())) {
-                expanding.single(component, event, event.start() ?? id[0]);
+            if (uid === undefined || !masters.has(uid)) {
+                expanding.single(event, event.start() ?? id[0]);
             }
             continue;
         }
-        // The event itself, which has no `RECURRENCE-ID`, is none of its overrides.
-        expanding.recurring(component, event, overridesOf.get(event.uid()) ?? []);
+        // The event itself, which has no `RECURRENCE-ID`, is none of its overrides. They are
+        // answered once, with the first event of their `UID`, so that a file of many events of one
+        // `UID` costs each override once and answers none twice.
+        const overrides = uid === undefined ? undefined : overridesOf.get(uid);
+        if (uid !== undefined) {
+            overridesOf.delete(uid);
+        }
+        expanding.recurring(event, overrides ?? []);
     }
     const found = expanding.kept.occurrences();
     const cutShort = expanding.cutShort || zones.cutShort || found.length > MOST_OCCURRENCES;
-    return { occurrences: found.slice(0, MOST_OCCURRENCES), cutShort };
+    return new Expansion(found.slice(0, MOST_OCCURRENCES), held.unread(), cutShort);
 }

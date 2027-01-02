@@ -1,57 +1,50 @@
 # Lunarlight in TypeScript
 
 Each component with a twin is a package, `@nightworksio/lunarlight-<name>`,
-with the crate's API and the crate's answers. They are ES modules, and
-run in Node, in a browser and in a Cloudflare Worker.
+with the crate's API and the crate's answers.
+
+They are ES modules alone, with no CommonJS build, and need Node 24 or
+later. They use no Node built-in, so they also run in a browser and in a
+Cloudflare Worker.
 
 ## Install
 
-Nothing is published yet. Until 0.1.0, build them from a clone, which
-writes each package's `dist/`, and depend on the package's directory by
-path:
-
 ```sh
-pnpm --dir packages/ts install --frozen-lockfile
-pnpm --dir packages/ts run types
-```
-
-Once 0.1.0 is released, they come from npm:
-
-```sh
-npm install @nightworksio/lunarlight-redact @nightworksio/lunarlight-webhook
+npm install @nightworksio/lunarlight-redact @nightworksio/lunarlight-secret
 ```
 
 ## A first module
 
-A redactor, with every rule that ships on unless the options replace it:
+It knows a password, and takes it out of a line before the line is
+written:
 
-<!-- from: packages/ts/redact/test/redactor.test.ts -->
-
-```ts
-const text = joined('Authorization: Bearer ab<>c, db://u:p@h');
-expect(standard.text(text)).toBe('Authorization: [REDACTED] db://[REDACTED]@h');
-```
-
-A webhook's delivery verified on WebCrypto, from the headers a runtime
-hands over:
-
-<!-- from: packages/ts/webhook/test/verify.test.ts -->
+<!-- from: packages/ts/redact/test/first.ts -->
 
 ```ts
-const headers = new Headers({ 'x-sig': await signature(body) });
-expect(await verify(github, await delivery({ headers }))).toEqual({
-    scheme: 'X-Sig',
-    proof: 'signed',
-    id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
-    until: null,
-});
+import { Redactor } from '@nightworksio/lunarlight-redact';
+import { Secret } from '@nightworksio/lunarlight-secret';
+
+const password = Secret.named('DATABASE_PASSWORD', 'hunter2');
+const redactor = new Redactor({ known: [password], namedKnown: true });
+
+/** A line as it may be written to a log. */
+export function cleaned(line: string): string {
+    // 'login failed for hunter2' is 'login failed for [REDACTED:DATABASE_PASSWORD]'
+    return redactor.text(line);
+}
 ```
+
+Every other rule that ships is on beside it: credentials by the key they are
+under, and by their shape.
+
+[Verifying a webhook](../../packages/ts/webhook/README.md) takes a package
+more, `@nightworksio/lunarlight-webhook`, and runs on WebCrypto.
 
 ## The package, or the module
 
-`redact`, `webhook` and `statement` are engines the WebAssembly module
-`@nightworksio/lunarlight-wasm` carries too. Each package answers with
-its own TypeScript, and with `useWasm` hands its work to the module
+`redact`, `webhook`, `openid` and `statement` are engines the WebAssembly
+module `@nightworksio/lunarlight-wasm` carries too. Each package answers
+with its own TypeScript, and with `useWasm` hands its work to the module
 where one is loaded that carries its component at the package's version.
 Both give the same answers; the module is faster, the package smaller.
 
@@ -65,11 +58,12 @@ and sized.
 
 - Secrets and crypto: `secret`, `redact`, `shown`, `crypto`, `token`,
   `webauthn`, `session`, `webpush`.
-- Webhooks and HTTP: `webhook`, `cloudevents`, `http`, `url`, `ip`, `sse`,
-  `socket`, `oauth`.
+- Webhooks and HTTP: `webhook`, `openid`, `cloudevents`, `http`, `url`,
+  `idna`, `ip`, `sse`, `socket`, `oauth`.
 - Formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `schema`, `codegen`,
-  `config`, `units`, `bytes`.
-- Text: `locale`, `textmark`, `messageformat`, `prose`, `lines`, `merge`, `glob`, `named`.
+  `config`, `units`, `bytes`, `encoding`, and the HTML reader of `xml`.
+- Text: `locale`, `said`, `textmark`, `messageformat`, `prose`, `lines`,
+  `merge`, `glob`, `named`, `unicode`.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
   `activitypub`, `browser`.

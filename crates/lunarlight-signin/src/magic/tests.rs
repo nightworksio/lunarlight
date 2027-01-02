@@ -2,15 +2,19 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, SigningKey, VerifyingKey};
+use lunarlight_crypto::{CryptoError, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
+use lunarlight_testkit::{
+    FakeCrypto, FakeKv, FakeRandom, KvCall, StoppedClock, answered as polled,
+};
 use lunarlight_token::Hash;
 
 use super::*;
-use crate::account::Unkept;
-use crate::testing::{Counting, Failing, NOW, Ports, Recorded, carrying, key, keys, loaded, run};
+use crate::account::AccountsError;
+use crate::testing::{
+    NOW, Ports, Recorded, carrying, counted_kv, failing_kv, key, keys, kinds, loaded, run,
+};
 
 mod opening;
 
@@ -47,10 +51,14 @@ impl Addresses for Listed {
     fn subject(
         &self,
         address: &str,
-    ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         let known = self.known.iter().find(|(known, _)| *known == address);
         let found = known.map(|(_, subject)| subject.clone());
-        ready(if self.down { Err(Unkept) } else { Ok(found) })
+        ready(if self.down {
+            Err(AccountsError)
+        } else {
+            Ok(found)
+        })
     }
 }
 
@@ -65,39 +73,6 @@ fn listing(subject: &str) -> Listed {
 /// [`ADA`] signing in as [`ACCOUNT`], and nobody else.
 fn listed() -> Listed {
     listing(ACCOUNT)
-}
-
-/// What signs and checks nothing, as a host whose key is refused.
-struct Broken;
-
-impl Signer for Broken {
-    fn sign(
-        &self,
-        algorithm: Algorithm,
-        _: SigningKey<'_>,
-        _: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
-
-    fn public(
-        &self,
-        _: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused { name: None }))
-    }
-}
-
-impl Verifier for Broken {
-    fn verify(
-        &self,
-        algorithm: Algorithm,
-        _: VerifyingKey<'_>,
-        _: &[u8],
-        _: &[u8],
-    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
-        ready(Err(CryptoError::Unsupported { algorithm }))
-    }
 }
 
 fn crypto() -> RustCrypto<FakeRandom> {
@@ -123,7 +98,7 @@ fn mail() -> LinkMail {
 }
 
 /// Links addressed at `callback`.
-fn addressed_at(callback: &str) -> Result<MagicLinks, SignInRefusal> {
+fn addressed_at(callback: &str) -> Result<MagicLinks, SignInError> {
     MagicLinks::new(signing("link-1"), verifying(), callback, mail())
 }
 
@@ -139,7 +114,7 @@ fn over<'p, K: ?Sized, S>(
     kv: &'p K,
     crypto: &'p S,
     held: &'p Ports,
-) -> LinkPorts<'p, Listed, K, S, FakeRandom, FakeClock> {
+) -> LinkPorts<'p, Listed, K, S, FakeRandom, StoppedClock> {
     LinkPorts {
         addresses: who,
         kv,
@@ -162,7 +137,7 @@ fn asked(
     held: &Ports,
     address: &str,
     client: Option<&str>,
-) -> (Result<(), SignInRefusal>, Vec<Notice>) {
+) -> (Result<(), SignInError>, Vec<Notice>) {
     let (crypto, sender) = (crypto(), Recorded::new());
     let kv: &FakeKv = &held.kv;
     let answer = run(links.ask(&over(who, kv, &crypto, held), &sender, address, client));
@@ -171,7 +146,7 @@ fn asked(
 
 /// What asking for a link by `address` answers, from no client the host
 /// names.
-fn answer(links: &MagicLinks, held: &Ports, address: &str) -> Result<(), SignInRefusal> {
+fn answer(links: &MagicLinks, held: &Ports, address: &str) -> Result<(), SignInError> {
     asked(links, &listed(), held, address, None).0
 }
 
@@ -203,7 +178,7 @@ fn following(token: &str) -> Followed {
 }
 
 /// The session that opening what was `followed` begins.
-fn begun(links: &MagicLinks, held: &Ports, followed: &Followed) -> Result<Started, SignInRefusal> {
+fn begun(links: &MagicLinks, held: &Ports, followed: &Followed) -> Result<Started, SignInError> {
     begun_by(links, &listed(), held, followed)
 }
 
@@ -213,20 +188,20 @@ fn begun_by(
     who: &Listed,
     held: &Ports,
     followed: &Followed,
-) -> Result<Started, SignInRefusal> {
+) -> Result<Started, SignInError> {
     let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
     run(links.open(&over(who, kv, &crypto, held), &sessions, followed))
 }
 
 /// Whom opening the link of `token` signs in.
-fn opened(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInRefusal> {
+fn opened(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInError> {
     let started = begun(links, held, &following(token))?;
     Ok(started.session().subject().to_owned())
 }
 
 /// Whom the link of `token` would sign in, with nothing spent.
-fn checked(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInRefusal> {
+fn checked(links: &MagicLinks, held: &Ports, token: &str) -> Result<String, SignInError> {
     checked_by(links, &listed(), held, token)
 }
 
@@ -236,7 +211,7 @@ fn checked_by(
     who: &Listed,
     held: &Ports,
     token: &str,
-) -> Result<String, SignInRefusal> {
+) -> Result<String, SignInError> {
     let (crypto, sessions) = (crypto(), Sessions::new());
     let kv: &FakeKv = &held.kv;
     let followed = following(token);
@@ -244,12 +219,12 @@ fn checked_by(
 }
 
 /// The refusal of a link that can no longer be used because of `reason`.
-fn unusable<T>(reason: Unusable) -> Result<T, SignInRefusal> {
-    Err(SignInRefusal::Link { reason })
+fn unusable<T>(reason: Unusable) -> Result<T, SignInError> {
+    Err(SignInError::Link { reason })
 }
 
 /// The refusal of a link whose token is refused as `kind`.
-fn refused<T>(kind: Kind) -> Result<T, SignInRefusal> {
+fn refused<T>(kind: Kind) -> Result<T, SignInError> {
     unusable(Unusable::Refused(kind))
 }
 
@@ -346,47 +321,21 @@ fn an_address_nobody_signs_in_by_is_answered_the_same_after_the_same_work() {
 }
 
 #[test]
-fn a_store_that_counts_does_what_the_store_it_counts_for_does() {
-    let kv = FakeKv::default();
-    let counted = Counting::over(&kv);
-    let key = ["auth".to_owned(), "sign-in".to_owned()];
-    let kept = run(counted.set_if(&key, b"held".to_vec(), None)).unwrap();
-    assert_eq!(run(counted.list(&key[..1])).unwrap().len(), 1);
-    assert!(run(counted.get(&key)).unwrap().is_some());
-    assert!(run(counted.delete_if(&key, kept.unwrap())).unwrap());
-    assert!(run(kv.get(&key)).unwrap().is_none());
-    let calls = counted.calls();
-    let calls: Vec<(&str, &str)> = calls
-        .iter()
-        .map(|(call, of)| (*call, of.as_str()))
-        .collect();
-    assert_eq!(
-        calls,
-        [
-            ("set_if", "sign-in"),
-            ("list", ""),
-            ("get", "sign-in"),
-            ("delete_if", "sign-in")
-        ]
-    );
-}
-
-#[test]
 fn a_link_asks_the_store_the_same_whether_its_address_signs_somebody_in_or_not() {
     let (who, crypto) = (listed(), crypto());
     let asked = |address: &str| {
         let (held, sender) = (fresh(), Recorded::new());
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let ports = over(&who, &counted, &crypto, &held);
         let answer = run(links().ask(&ports, &sender, address, Some(CLIENTS[1])));
         assert_eq!(answer, Ok(()), "{address}");
-        (counted.calls(), sender.sent().len())
+        (kinds(&counted), sender.sent().len())
     };
     let (known, unknown) = (asked(ADA), asked(EVE));
     assert_eq!(known.0, unknown.0);
     // Its two limits are counted, and then what is kept of the link.
     let (kept, limits) = known.0.split_last().unwrap();
-    assert_eq!(kept, &("set_if", "magic-link".to_owned()));
+    assert_eq!(kept, &(KvCall::SetIf, "magic-link".to_owned()));
     assert!(limits.iter().all(|(_, kind)| kind == "limit"), "{known:?}");
     assert_eq!((known.1, unknown.1), (1, 0));
 }
@@ -465,7 +414,7 @@ fn an_address_that_is_none_is_refused_before_anything_is_counted() {
     for address in ["", "   ", long.as_str()] {
         assert_eq!(
             answer(&links(), &held, address),
-            Err(SignInRefusal::Address),
+            Err(SignInError::Address),
             "{address}"
         );
     }
@@ -478,7 +427,7 @@ fn an_address_that_is_none_is_refused_before_anything_is_counted() {
 
 #[test]
 fn an_address_is_let_three_links_at_once_and_one_more_every_ten_minutes() {
-    let throttled = Err(SignInRefusal::Throttled {
+    let throttled = Err(SignInError::Throttled {
         wait: Some(Duration::from_mins(10)),
     });
     // Whether the address signs anybody in or not, it is counted alike.
@@ -500,7 +449,7 @@ fn an_address_is_let_three_links_at_once_and_one_more_every_ten_minutes() {
     assert_eq!(answer(&one, &held, ADA), Ok(()));
     assert_eq!(
         answer(&one, &held, ADA),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_secs(5))
         })
     );
@@ -522,7 +471,7 @@ fn a_client_is_let_ten_links_at_once_and_one_more_a_minute() {
     }
     assert_eq!(
         from(Some(CLIENTS[1]), 10),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_mins(1))
         })
     );
@@ -541,7 +490,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_links() {
         |client: Option<&str>, address: &str| asked(&two, &listed(), &held, address, client).0;
     assert_eq!(from(Some(CLIENTS[1]), "a@example.test"), Ok(()));
     assert_eq!(from(Some(CLIENTS[1]), "b@example.test"), Ok(()));
-    let throttled = Err(SignInRefusal::Throttled {
+    let throttled = Err(SignInError::Throttled {
         wait: Some(Duration::from_secs(30)),
     });
     // Refused for its client, the address is not counted: its three are
@@ -554,7 +503,7 @@ fn a_client_past_its_limit_uses_up_no_address_s_links() {
     }
     assert_eq!(
         from(Some(CLIENTS[5]), ADA),
-        Err(SignInRefusal::Throttled {
+        Err(SignInError::Throttled {
             wait: Some(Duration::from_mins(10))
         })
     );
@@ -612,7 +561,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     let (answer, notices) = asked(&links(), &listed(), &held, ADA, None);
     assert_eq!(
         answer,
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: FailedKind::Unavailable
         })
     );
@@ -620,7 +569,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     // Nor is a link sent that could not be kept, whoever it was asked for.
     let (who, crypto, sender) = (listed(), crypto(), Recorded::new());
     for address in [ADA, EVE] {
-        let failing = Failing::after(&held.kv, "magic-link", 0);
+        let failing = failing_kv(&held.kv, "magic-link", 0);
         let ports = over(&who, &failing, &crypto, &held);
         let unkept = run(links().ask(&ports, &sender, address, None));
         assert_eq!(unkept, answer, "{address}");
@@ -633,7 +582,7 @@ fn a_store_or_accounts_that_do_not_answer_send_nothing() {
     };
     for address in [ADA, EVE] {
         let (answer, notices) = asked(&links(), &down, &held, address, None);
-        assert_eq!(answer, Err(SignInRefusal::Accounts), "{address}");
+        assert_eq!(answer, Err(SignInError::Accounts), "{address}");
         assert_eq!(notices, Vec::<Notice>::new());
     }
 }
@@ -643,24 +592,24 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     // No random bytes: nothing guessable is made in their place.
     let dry = Ports {
         kv: Arc::default(),
-        clock: FakeClock::at(Timestamp::from_second(NOW).unwrap()),
+        clock: StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
         random: FakeRandom::of(Vec::new()),
     };
     for address in [ADA, EVE] {
         assert_eq!(
             answer(&links(), &dry, address),
-            Err(SignInRefusal::Unrandom),
+            Err(SignInError::Unrandom),
             "{address}"
         );
     }
     // A signer that refuses the key is the application's to mend.
     let held = fresh();
-    let (who, sender) = (listed(), Recorded::new());
+    let (who, sender, refusing) = (listed(), Recorded::new(), FakeCrypto::refusing());
     let kv: &FakeKv = &held.kv;
-    let ports = over(&who, kv, &Broken, &held);
+    let ports = over(&who, kv, &refusing, &held);
     assert_eq!(
         run(links().ask(&ports, &sender, ADA, None)),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "link's signing"
         })
     );
@@ -668,7 +617,7 @@ fn a_token_that_cannot_be_signed_is_refused_as_what_was_missing() {
     // It gives no public half of a key either.
     let seed = PrivateKey::from_ed25519(&Secret::new(vec![7; 32])).unwrap();
     assert_eq!(
-        polled(Broken.public(&seed)).unwrap(),
+        polled(refusing.public(&seed)).unwrap(),
         Err(CryptoError::Refused { name: None })
     );
 }
@@ -678,7 +627,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
     for (length, expected) in [
         (
             0,
-            Err(SignInRefusal::Setting {
+            Err(SignInError::Setting {
                 what: "link's subject",
             }),
         ),
@@ -686,7 +635,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
         (128, Ok(())),
         (
             129,
-            Err(SignInRefusal::Setting {
+            Err(SignInError::Setting {
                 what: "link's subject",
             }),
         ),
@@ -706,7 +655,7 @@ fn a_subject_is_one_to_128_bytes_as_a_token_carries_it() {
 
 #[test]
 fn links_no_key_reads_or_no_callback_carries_are_the_applications_fault() {
-    let unread = Err(SignInRefusal::Setting {
+    let unread = Err(SignInError::Setting {
         what: "link's keys",
     });
     let made = |signing: Signing, keys: Keys| MagicLinks::new(signing, keys, ROUTE, mail());
@@ -714,7 +663,7 @@ fn links_no_key_reads_or_no_callback_carries_are_the_applications_fault() {
     assert_eq!(made(signing("link-1"), Keys::new()).map(|_| ()), unread);
     let both = verifying().hmac("link-2", key()).unwrap();
     assert_eq!(made(signing("link-2"), both).map(|_| ()), Ok(()));
-    let unaddressed = Err(SignInRefusal::Setting {
+    let unaddressed = Err(SignInError::Setting {
         what: "link's callback",
     });
     for callback in [
@@ -777,7 +726,7 @@ fn nothing_shows_a_link_or_its_token() {
 fn who_signs_in_handed_over_as_a_trait_object_or_owned_is_the_port() {
     /// Whom `who` says signs in by `address`, as a component generic
     /// over the port asks it.
-    fn asked_of(who: &impl Addresses, address: &str) -> Result<Option<String>, Unkept> {
+    fn asked_of(who: &impl Addresses, address: &str) -> Result<Option<String>, AccountsError> {
         polled(who.subject(address)).unwrap()
     }
     let who = Arc::new(listed());
@@ -794,5 +743,5 @@ fn who_signs_in_handed_over_as_a_trait_object_or_owned_is_the_port() {
         down: true,
         ..listed()
     };
-    assert_eq!(asked_of(&down, ADA), Err(Unkept));
+    assert_eq!(asked_of(&down, ADA), Err(AccountsError));
 }

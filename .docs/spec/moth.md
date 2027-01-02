@@ -43,6 +43,7 @@ What Moth is not:
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
 | `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`, `moth-locale`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
+| `moth-testkit` | Moth's test doubles: a session begun for a test; only ever a dev-dependency | `moth`, kit components, `moth-auth` for its tests, and the outside crates its row lists |
 | `moth-<runtime>-…` | what the hosts of one runtime share, below them: `moth-wasi-http`, `moth-fetch-handler`, `moth-hyper` | `moth`, the feature crates, kit components, and the outside crates its row lists; no host |
 | `moth-<host>` | a host: `moth-tokio`, `moth-fetch`, `moth-workers`, `moth-wasi`, `moth-spin`, `moth-fastly`, `moth-lambda`, `moth-azure` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
@@ -89,7 +90,8 @@ as `egress-workers` does.
 ## Hosts
 
 The hosts Moth runs on, what each gives an application and how, are in
-[Moth's hosts](moth-hosts.md).
+[Moth's hosts](moth-hosts.md) and [its hosts of
+functions](moth-functions.md).
 
 ## An application
 
@@ -112,7 +114,8 @@ An application is built with `App::new(context)` and its builders:
   set aside after its last try.
 - **Inbound webhooks.** A route whose request is verified by `webhook`'s
   scheme before its handler sees it; one that fails answers as a problem
-  and reaches no handler.
+  and reaches no handler. `moth-webhook` adds it, beside the webhooks an
+  application sends.
 - **Commands.** The same application built as a command-line program, for
   migrations, administration and a tool's own commands, with `clap` in
   `moth-cli`.
@@ -152,8 +155,11 @@ the application.
 - The router is a tree of segments in which each node is the child of
   one alone, so a search visits each node once at most: it takes no more
   steps than twice the nodes of the table, whatever the path, and none
-  for a path with more segments than the deepest route. Its tests count
-  the steps.
+  for a path with more segments than the deepest route, where no route
+  takes the rest of one. Its tests count the steps.
+- A route of `/files/{+path}` takes the rest of a path and is tried last:
+  after the text and the parameters of its segment, and where those lead to
+  no route of the method.
 - A handler is an `async fn` or a closure whose arguments, up to eight,
   are extractors, and whose future is `Send`. Its arguments are taken in
   their order, and the first that cannot be is answered in its place.
@@ -245,7 +251,7 @@ on for each part below):
   requests](moth-requests.md#an-answer-that-is-packed) say.
 - **Auth.** Bearer tokens checked by `token`; sign-in by a password
   hashed by `crypto`, by a link whose token `token` signs, by OAuth and
-  OpenID Connect through `oauth` and `webhook`'s ID tokens, and by
+  OpenID Connect through `oauth` and `openid`, and by
   passkeys through `webauthn`; sessions in a cookie of `http`'s, with a
   CSRF check on every request that changes something; and policies of
   who may do what.
@@ -370,7 +376,13 @@ on for each part below):
   carries its id and what its CORS says. A page of another site that
   opens a socket is refused `cross_origin` before the upgrade, as a
   browser sends the page's `Origin` with a WebSocket's handshake and no
-  preflight. A host that hands a request past the router, to a Durable
+  preflight. That check is `App::listening`'s, so an application that
+  holds a connection, by a route or past the router with `App::connecting`,
+  and says no `listening` does not start, refused `unlistened`, unless
+  `App::any_origin` says that a page of any site may open one. A
+  connection that reads what a change needs, a session, is held to the
+  `Origin` alone, as its `GET` is a safe request no token is asked of:
+  under `any_origin` it is refused `unwired`. A host that hands a request past the router, to a Durable
   Object, runs the guards first with `App::admit`, which answers the
   headers its answer carries or the refusal in its place; where the
   guards let the request past, it runs the admissions too that
@@ -446,6 +458,9 @@ on for each part below):
   where a run lasts longer than the time to the next instant, where it slept
   and where two processes run is [each host's](moth-hosts.md#when-a-job-is-missed).
   A job whose work is to be done once claims it by its name and its instant.
+- **A job may leave another to be run later**, as an answer may: it answers a
+  `Wake`, a job's name and an instant, or nothing. A job that failed leaves
+  none. [Each host](moth-hosts.md#a-job-an-answer-wakes) says what it does.
 - A run is logged as run or as failed. A job the application does not
   have is `unknown`, and one whose work failed is `failed`, its error
   kept as the source; the error's own words name the job and not the
@@ -454,6 +469,9 @@ on for each part below):
 
 ### Inbound webhooks
 
+`moth-webhook` holds both halves of an application's webhooks: the route
+below, `app.webhook`, and [those it sends](#webhooks-that-go-out).
+
 - A webhook route is a `POST` whose request is checked by `webhook`
   before any extractor reads it: the vendor's scheme, the keys that are
   active, the `crypto` port that checks a signature and the clock a
@@ -461,15 +479,17 @@ on for each part below):
   is checked against the origin it was given, never one the request's
   `Host` names. The body is checked as it was received, byte for byte,
   and the handler then reads it as any other does, with what was proven
-  as an argument; an application whose handler of another route takes one
-  does not start, and what was proven is carried under a type of the
-  core's own, so that no host can put one beside a request.
+  as an argument, a `Delivery`; an application whose handler of another
+  route takes one does not start, and what was proven is carried under a
+  type of the crate's own, so that no host can put one beside a request.
 - A delivery that fails reaches no handler and is refused as
-  `unverified`: `403`, `500` where the application's keys or its
+  `unverified`, a refusal of the feature crate's in the words of its
+  catalog: `403`, `500` where the application's keys or its
   address can verify none, and `503` where the store of deliveries did
   not answer, so that the vendor sends it again. Its answer says that it
   was refused and never why, which would help whoever forged it; its log
-  line and its problem's detail, withheld as every problem's is, say why.
+  line and its problem's detail, withheld as every problem's is, name why
+  by `webhook`'s kind of it.
 - A webhook that remembers what it verified refuses a delivery sent
   again: each delivery verified is kept in a `Seen` store, under the id
   its vendor signed or a digest of all it signed, for as long as the
@@ -489,6 +509,10 @@ It reads the arguments it is handed, as no crate of Moth reads a
 process's own, runs the command they name, and answers what the command
 came to as text and a code, which `main` writes and ends with. So it
 reaches no runtime, and builds for both wasm32 targets.
+
+Why a command is not added and why a project is not written are messages of
+the crate's catalog, and `said()` is each one's id with its arguments. What
+a command prints is English.
 
 - **Its commands.** Each is offered where it has something to act on:
   `serve`, where the program was given a host's serving, which it hands
@@ -547,8 +571,12 @@ reaches no runtime, and builds for both wasm32 targets.
   named for it below the one it is handed. The project is an API with a
   group of routes behind a middleware, a body held to its type, a table
   with its migration and its row, a test over `TestHost`, and its
-  released contract. `--host` names what serves it: `tokio`, the default
-  and the one host a project is written for.
+  released contract. `--host` names what serves it: `tokio`, the default,
+  `workers`, `spin`, `lambda` or `fastly`. The application's `src/lib.rs`
+  is the same file for each, and only what its host needs beside it
+  differs: the program or the entry, the manifest and the host's own
+  files. The manifest takes each crate at the version of the program that
+  wrote it, as one release puts all of them out.
 - **Its name.** It is the project's directory and its crate at once, so
   it is one both take on every platform: `a` to `z` first, then `a` to
   `z`, `0` to `9`, `-` and `_`, 64 bytes at most, no word of Rust's or
@@ -561,10 +589,10 @@ reaches no runtime, and builds for both wasm32 targets.
   there and holds something, as the port lists none: one that does is
   left as it is, and the command fails as `occupied`. A file the port
   refuses fails it as `unwritten`.
-- **The project builds.** Its files are kept as the tokio host's test
-  `tests/starter/field-notes`, built and run there against the host as
-  it is, and a test holds each file `new field-notes` writes to the file
-  there.
+- **The project builds.** The files of each host's project are kept as
+  that host's test `tests/starter/field-notes`, built and run there
+  against the host as it is, and a test holds each file `new field-notes`
+  writes to the file there.
 
 Its tests drive a program over the core's application and the kit's
 fakes, its migrations over SQLite in memory, and `new` over the kit's
@@ -666,8 +694,7 @@ instance is known there by its workflow's name and its id joined by
 
 `moth-files` has an application serve files with `app.serve_files(prefix,
 Served::new(files, grants))`, to a client that holds a link of the kit's
-`GrantedLinks`: a `GET` and a `PUT` of each path up to 16 segments below the
-prefix. A bucket checks its own links; this is for files that have no server.
+`GrantedLinks`: a `GET` and a `PUT` of each path below the prefix. A bucket checks its own links; this is for files that have no server.
 
 - **A grant is the whole of who may.** It is checked before anything else, and
   a request without one that holds is `403`, `file_ungranted`. Which reason it
@@ -696,17 +723,20 @@ does not start on another.
 
 ## Webhooks that go out
 
-`moth-webhook` runs an application's webhooks with `app.run_webhooks`: their
-tables are made as it starts, what is due is sent from the scheduled job
-`webhooks`, and a handler that writes one takes them as `Sending`.
+`moth-webhook` runs the webhooks an application's context holds with
+`app.run_webhooks::<Hooks>`: their tables are made as it starts, what is due
+is sent from the scheduled job `webhooks`, and a handler that writes one
+takes them as `Sending`, a part of the context, so nothing is put beside a
+request for them. The start and the job ask them through the port `Sends`,
+whose `DynSends` is for an application that chooses them as it starts.
 
 How each is signed, where it may be sent, how often it is tried and when a
 subscriber is switched off is [`webhook-sender`](l3-work.md)'s, a component
-of the kit. A webhook that comes in is the core's, `app.webhook`.
+of the kit. A webhook that comes in is the same crate's, `app.webhook`.
 
-`Sending` says its need: an application that takes it in a handler and runs
-no webhooks is refused `unwired` as it starts, since what the handler wrote
-would never be sent.
+`Sending` says its need, `Need::kept` of the mark `run_webhooks` keeps: an
+application that takes it in a handler and runs no webhooks is refused
+`unwired` as it starts, since what the handler wrote would never be sent.
 
 | Host | Where they are kept | A name that leads inside |
 |------|---------------------|--------------------------|
@@ -760,11 +790,13 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   OTLP where the host lets it, each attribute through `redact`. The core
   tells each `Watch` an application is given of a request as it is read
   and as it is answered, and of a job as it is due and as it ends; the
-  tracer is one, beginning a server span named by its route. It trusts the
-  trace a request carries on by default, as W3C Trace Context means it to
-  be carried, and the span is a child of the request's `traceparent`; a
-  service at the edge of what it trusts is traced with `restarting`, and
-  begins a trace of its own for each request. A `tracestate` of more than
+  tracer is one, beginning a server span named by its route. A request's
+  trace begins at the application by default, whatever `traceparent` it
+  carries, since a client would choose its own trace id or say it is not
+  sampled. `traced_trusting` names the networks of the application's own
+  callers, whose traces it carries on: the span is then a child of the
+  request's `traceparent`, as W3C Trace Context means it to be carried. A
+  tracer made `restarting` carries on none. A `tracestate` of more than
   32 members, the most W3C Trace Context allows, is refused whole, and the
   trace goes on without it, rather than cut to members its sender did not
   choose. A span that ends waits in a queue of bounded length, which
@@ -779,10 +811,10 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   that waits holds up no other. Where the host goes on, what is due is sent; where it may
   stop once it is done, all that is held.
 - **Metrics.** Counters and histograms of `trace`'s `Meter`, each
-  attribute through `redact`. `moth-otel`'s `Metered` measures how long
+  attribute through `redact`. `moth-otel`'s `AppOtel::metered` measures how long
   each request took in the histogram `http.server.request.duration`, in
   seconds, told by its method, its route's template and its status, and
-  never by its path. `Scraped::prometheus` mounts a `GET` route, usually
+  never by its path. `AppOtel::prometheus` mounts a `GET` route, usually
   `/metrics`, that answers the meter as Prometheus' text, version 0.0.4,
   which no cache keeps, to a request a guard the application chooses
   lets past, as `App::doctor` is: the text names the routes and how much
@@ -800,29 +832,15 @@ A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
   doubles: whole, with a line of the console, rather than cut. At most
   250 points are written in an invocation, and the rest are counted as
   refused.
-- **An audit log.** Who did what to what, and when: the core's `Audit`,
-  behind its `audit` feature, over the store's `Kv`, the host's clock and
-  its random bytes. Each entry is written once, with `set_if` and no
-  version, under the log's prefix, its instant as twenty decimal digits of
-  nanoseconds since the Unix epoch and a suffix of eight random bytes in
-  hexadecimal, so entries of one instant from two instances each keep
-  theirs and none writes over another. Its bytes are the JSON object of
-  its actor, its action, its target and its instant, in that order, each
-  a string quoted as `JSON.stringify` quotes it, which
-  `vectors/moth/audit/` holds every language to. The log is read back
-  whole with `list`, sorted by key, which is the order it was written in,
-  and an entry the log did not write, under its prefix, fails the read
-  rather than being passed over; `forget_before` deletes what an
-  application need not keep. The actor is at most 256 bytes, the action
-  at most 64, and the target at most 512, and an entry with a field past
-  its bound, an empty actor or action, or a control character is refused
-  whole. An actor and a target may be a credential, so an entry holds each
-  as a `secret` `Secret`, which prints as redacted.
+- **An audit log.** The log is the kit's [`audit`](l3-storage.md), which
+  names no request and no application; behind the core's `audit` feature an
+  `AuditError` a handler answers with is a problem document.
 
 ## The contract
 
-The contract of an application's routes, its OpenAPI document, its diff
-and its clients are in [Moth's contract](moth-contract.md).
+The contract of an application's routes is in [Moth's
+contract](moth-contract.md), and its OpenAPI document, its diff and its
+clients in [`contract`](l2-contract.md)'s.
 
 ## Testing
 
@@ -868,8 +886,8 @@ by the client holds nobody, and a key kept by the client is refused.
 
 Moth is held to the kit's whole bar (SPEC 4): every line covered, no
 mutant surviving and none passed over, the architecture tests, nothing
-that can print a secret, and no `unwrap`, `panic!` or `#[allow]` outside
-tests.
+that can print a secret, and no `unwrap`, `panic!`, `assert!` or
+`#[allow]` outside tests.
 
 ## Versions
 

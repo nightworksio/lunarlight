@@ -175,7 +175,7 @@ namespace Lunarlight\Http {
     }
 
     /** Links that are not read: why, and nothing of them. */
-    final class LinkError extends InvalidArgumentException implements Problem\Explain
+    final class LinkError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly LinkFault $reason;
@@ -262,7 +262,7 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * `raw` read as a request's target, within `most` bytes.
+         * `raw` read as a request's target, within `most` bytes, its query as `query` says.
          *
          * @throws TargetError naming the first rule of the normal form it breaks, and the first
          *                     byte that breaks it, and a ValueError where `most` is below zero
@@ -271,6 +271,7 @@ namespace Lunarlight\Http {
             #[SensitiveParameter]
             string $raw,
             int $most = Target::MOST_BYTES,
+            QueryReading $query = QueryReading::Strict,
         ): Target {
         }
 
@@ -321,6 +322,19 @@ namespace Lunarlight\Http {
         }
     }
 
+    /** How the query of a request's target is read. Its path is read one way. */
+    enum QueryReading: string
+    {
+        /** As RFC 3986 writes a query. */
+        case Strict = 'strict';
+
+        /**
+         * As its client wrote it, such as `?x=a|b` or `?ids[]=1`: every byte of ASCII that is
+         * seen but `#`, and no name that holds a `%`.
+         */
+        case AsWritten = 'as_written';
+    }
+
     /** The first rule of the normal form a request's target breaks, in the order they are asked. */
     enum TargetKind: string
     {
@@ -359,7 +373,7 @@ namespace Lunarlight\Http {
      * A request's target not in the normal form: the first rule it breaks and the byte that breaks
      * it.
      */
-    final class TargetError extends InvalidArgumentException implements Problem\Explain
+    final class TargetError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly TargetKind $reason;
@@ -439,7 +453,7 @@ namespace Lunarlight\Http {
         public static function new(
             #[SensitiveParameter]
             string $text,
-            Plain $plain = \lunarlight\http\plain::refused,
+            Plain $plain = Plain::Refused,
         ): Base {
         }
 
@@ -593,7 +607,7 @@ namespace Lunarlight\Http {
     }
 
     /** A URL that is no base: its fault, and never the URL. */
-    final class BaseError extends InvalidArgumentException implements Problem\Explain
+    final class BaseError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly BaseFault $reason;
@@ -638,7 +652,7 @@ namespace Lunarlight\Http {
     }
 
     /** An authority that is no host and port: its fault, and never the authority. */
-    final class AuthorityError extends InvalidArgumentException implements Problem\Explain
+    final class AuthorityError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly AuthorityFault $reason;
@@ -733,7 +747,7 @@ namespace Lunarlight\Http {
     }
 
     /** A text that is no idempotency key: why, and the byte of the fault. */
-    final class IdempotencyKeyError extends InvalidArgumentException implements Problem\Explain
+    final class IdempotencyKeyError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly IdempotencyKeyKind $reason;

@@ -74,13 +74,18 @@ mod validate;
 
 pub use accept::AcceptLanguage;
 pub use address::{Address, AddressMark, AddressWord, AddressWords, Addressing};
-pub use direction::Direction;
 pub use error::TagError;
 pub use fallback::{fallbacks, shortened};
 pub use range::{Range, filter, lookup};
 pub use registry::is_iso_639_1;
 pub use spelling::Spelling;
 pub use tag::Tag;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+/// Which way a text is read, `lunarlight-unicode`'s, which [`Tag::direction`]
+/// answers for a language.
+pub use lunarlight_unicode::Direction;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

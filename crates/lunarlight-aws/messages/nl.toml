@@ -1,0 +1,534 @@
+[error.bad_name]
+message = "een regio heeft geen naam in kleine letters die met een letter begint, met alleen letters, cijfers en `-`, of een dienst geen naam met alleen ASCII-letters, cijfers en `-`"
+state = "reviewed"
+source = "7c747775cb32ffa8"
+
+[error.bad_url]
+message = "de URL is niet het adres van een host via HTTP of HTTPS, of een basis-URL heeft een query of een fragment"
+state = "reviewed"
+source = "4b538b2ede8afb7d"
+
+[error.bad_expires]
+message = "een vooraf ondertekende URL geldt ten minste een seconde en ten hoogste zeven dagen"
+state = "reviewed"
+source = "a5ad8eabeda050e1"
+
+[error.misdirected]
+message = "een sleutel die aan hosts gebonden is ondertekent geen verzoek aan een andere host, en geen via gewone http tenzij zijn binding dat toestaat"
+state = "reviewed"
+source = "1b3217ee5222e880"
+
+[region.unset]
+message = "{$region} en {$fallback} zijn geen van beide ingesteld"
+state = "reviewed"
+source = "c89d179da519db4a"
+
+[payload.unreadable]
+message = "de gebeurtenis is geen JSON"
+state = "reviewed"
+source = "1328d963e00f5bd5"
+
+[payload.too_large]
+message = "de gebeurtenis is langer dan wordt gelezen"
+state = "reviewed"
+source = "5e8f0bc8477e1747"
+
+[payload.too_deep]
+message = "de gebeurtenis is dieper genest dan wordt gelezen"
+state = "reviewed"
+source = "a4bd1bccd2651510"
+
+[payload.repeated]
+message = "de gebeurtenis noemt een lid twee keer"
+state = "reviewed"
+source = "394f9ca6db2af356"
+
+[payload.not_http]
+message = "de gebeurtenis is geen HTTP-verzoek van payload 2.0"
+state = "reviewed"
+source = "1f453fb79373fcca"
+
+[payload.malformed]
+message = "de gebeurtenis is niet geschreven zoals Lambda een verzoek schrijft"
+state = "reviewed"
+source = "be2c0e2025bb281c"
+
+[payload.bad_status]
+message = "de status van een antwoord ligt niet tussen 100 en 599"
+state = "reviewed"
+source = "9f04c85b78e8d86c"
+
+[s3.bad_bucket]
+message = "de naam van de bucket is er geen die S3 een bucket geeft: 3 tot 63 kleine letters, cijfers, `.` en `-`"
+state = "reviewed"
+source = "c02022587b5c6ead"
+
+[s3.bad_key]
+message = "de sleutel is leeg, langer dan 1024 bytes, of heeft een segment dat `.` of `..` is, of een lijst begint met of gaat verder na meer dan een sleutel bevat, of een sleutel om naar te uploaden bevat `$\\{`"
+state = "reviewed"
+source = "39d1ab6797512dee"
+
+[s3.bad_media_type]
+message = "het mediatype waaraan een upload gehouden wordt is er geen in afdrukbare ASCII, zoals `image/png`"
+state = "reviewed"
+source = "c8cdfb2f569f97a0"
+
+[s3.refused]
+message = "S3 antwoordde"
+state = "reviewed"
+source = "d59a934ccc9abaaa"
+
+[s3.too_large]
+message = "het object bevat meer dan de leesactie aanneemt"
+state = "reviewed"
+source = "f00472e813e8fdb5"
+
+[s3.undated]
+message = "S3 gaf een object terug, en niet wanneer het voor het laatst is geplaatst"
+state = "reviewed"
+source = "c205dc0dcbca3853"
+
+[s3.bad_listing]
+message = "S3 gaf een lijst van sleutels terug die geen lijst is, of niet volledig is"
+state = "reviewed"
+source = "c2cc417e0c79b59a"
+
+[s3.bad_part]
+message = "een upload heeft 1 tot 10000 delen, en S3 noemt elke upload en voorziet elk deel van een tag"
+state = "reviewed"
+source = "2fd4ef3bfd40ce4c"
+
+[s3.changed]
+message = "er staat een ander object, of geen, onder de sleutel dan het object dat gelezen wordt"
+state = "reviewed"
+source = "a3e602fb3cfc94bf"
+
+[s3.unversioned]
+message = "S3 gaf een object terug zonder lengte of zonder sterke entity tag"
+state = "reviewed"
+source = "2b258b0a10b4fadf"
+
+[s3.bad_piece]
+message = "S3 gaf andere bytes van het object terug dan gevraagd"
+state = "reviewed"
+source = "84139bcc8c9e6aa4"
+
+[secrets.bad_request]
+message = "het geheim wordt gevraagd met een id, een versie of een fase van een lengte die Secrets Manager niet aanneemt"
+state = "reviewed"
+source = "0d72b9faa10c2c95"
+
+[secrets.refused]
+message = "Secrets Manager antwoordde"
+state = "reviewed"
+source = "f44f4b8e7f4290f1"
+
+[secrets.too_long]
+message = "het antwoord van Secrets Manager is langer dan wordt gelezen"
+state = "reviewed"
+source = "ac4f129a26b1f9cd"
+
+[secrets.malformed]
+message = "het antwoord van Secrets Manager is niet de waarde van een geheim zoals het die schrijft"
+state = "reviewed"
+source = "c8bf5e3c72872482"
+
+[secrets.not_an_object]
+message = "het geheim bevat geen JSON-object van namen en hun waarden, elk één keer genoemd"
+state = "reviewed"
+source = "0b284654c88f9c84"
+
+[secrets.not_text]
+message = "het geheim bevat {$name} als iets anders dan tekst, een getal, true of false"
+state = "reviewed"
+source = "32fdfad3ce4d8344"
+
+[part.status]
+message = "{$what} {$status :integer useGrouping=never}"
+state = "reviewed"
+source = "a01c0e86976ba4b5"
+
+[part.code]
+message = "{$what}, {$code}"
+state = "reviewed"
+source = "61246bdb7532c736"
+
+[explained.unsent]
+message = "Er is niets naar AWS gestuurd, dus daar is niets veranderd."
+state = "reviewed"
+source = "808bac653152ab81"
+
+[explained.unasked]
+message = "Er is niets naar AWS gestuurd."
+state = "reviewed"
+source = "d913e4570ad38074"
+
+[explained.name.what]
+message = "De AWS-regio of -dienst heet niet zoals AWS er een noemt."
+state = "reviewed"
+source = "4ae8c88b565792cb"
+
+[explained.name.todo]
+message = "Stel de regio in zoals AWS die schrijft, zoals eu-west-1, en de dienst zoals hij ondertekent, zoals dynamodb."
+state = "reviewed"
+source = "e966b3414f638bd9"
+
+[explained.url.what]
+message = "Het AWS-endpoint is geen URL die dit kan bereiken."
+state = "reviewed"
+source = "1fd3ec5b25b34bce"
+
+[explained.url.todo]
+message = "Stel het endpoint in op een http- of https-URL van een host, zonder login, query of fragment."
+state = "reviewed"
+source = "317b590b428b6fc8"
+
+[explained.expires.what]
+message = "Een vooraf ondertekende AWS-URL moet gelden voor een tijd die AWS niet honoreert."
+state = "reviewed"
+source = "cfb16a7a2da6e0e5"
+
+[explained.expires.todo]
+message = "Vraag om een URL die ten minste een seconde en ten hoogste zeven dagen geldt."
+state = "reviewed"
+source = "68577692dc79c7f6"
+
+[explained.misdirected.what]
+message = "Een AWS-sleutel is aan hosts gebonden, en het verzoek is aan een andere."
+state = "reviewed"
+source = "666fdab1a11310a5"
+
+[explained.misdirected.todo]
+message = "Stel het endpoint in op een host waaraan de sleutel gebonden is, via https, of bind de sleutel aan de host van het endpoint waar hij wordt gelezen."
+state = "reviewed"
+source = "05d6580fac7db3ef"
+
+[explained.region.what]
+message = "Er is geen AWS-regio ingesteld."
+state = "reviewed"
+source = "3b14e6b69af9b1ed"
+
+[explained.region.todo]
+message = "Stel `AWS_REGION` of `AWS_DEFAULT_REGION` in op de regio die bereikt moet worden, zoals `eu-west-1`."
+state = "reviewed"
+source = "1c499a1a2221bfd2"
+
+[explained.credentials.means]
+message = "Het verzoek is niet ondertekend, dus er is niets gestuurd naar de AWS-dienst waarvoor het was."
+state = "reviewed"
+source = "7c3ce3d9cec39834"
+
+[explained.credentials.unset.what]
+message = "Een instelling waarmee de AWS-credentials worden gevonden ontbreekt."
+state = "reviewed"
+source = "c88d956b1495863d"
+
+[explained.credentials.unset.todo]
+message = "Stel in wat het detail noemt, of voer het programma uit waar zijn platform het de credentials van een rol geeft."
+state = "reviewed"
+source = "b3de2f764b10d22f"
+
+[explained.credentials.unreadable.what]
+message = "Een geheim waaruit de AWS-credentials worden gelezen, of waarmee ze worden gevraagd, is niet bruikbaar."
+state = "reviewed"
+source = "ac67672936e18837"
+
+[explained.credentials.unreadable.todo]
+message = "Schrijf het geheim opnieuw zoals het is uitgegeven, en laat het programma het bestand lezen waarin het staat."
+state = "reviewed"
+source = "38edc8c94e9b799c"
+
+[explained.credentials.not_allowed.what]
+message = "Het adres waaraan de AWS-credentials worden gevraagd is er geen waaraan dat mag."
+state = "reviewed"
+source = "1fd5b14d37e054fa"
+
+[explained.credentials.not_allowed.todo]
+message = "Geef het adres zoals het platform het instelde: via HTTPS, of via HTTP naar deze machine of het eigen endpoint van een container."
+state = "reviewed"
+source = "b6107230d6f4fe40"
+
+[explained.credentials.unavailable.what]
+message = "De bron van de AWS-credentials geeft er op dit moment geen."
+state = "reviewed"
+source = "78d9ae658a9b892e"
+
+[explained.credentials.unavailable.todo]
+message = "Probeer het zo opnieuw; blijft het zo, controleer dan dat het programma de bron kan bereiken."
+state = "reviewed"
+source = "d059aa8f34eb6cd7"
+
+[explained.credentials.refused.what]
+message = "De bron van de AWS-credentials gaf ze niet aan dit programma."
+state = "reviewed"
+source = "b5411291aada3e2f"
+
+[explained.credentials.refused.todo]
+message = "Controleer dat de rol bestaat en dit programma vertrouwt, dat het token dat het toont nog geldig is, en dat het programma de bron mag bereiken."
+state = "reviewed"
+source = "ed36058e5c6a3185"
+
+[explained.credentials.malformed.what]
+message = "Wat de bron antwoordde zijn geen AWS-credentials."
+state = "reviewed"
+source = "2ce3ba44e4112342"
+
+[explained.credentials.malformed.todo]
+message = "Controleer dat het adres dat van de bron zelf is: misschien antwoordde een proxy of een andere dienst in zijn plaats."
+state = "reviewed"
+source = "2e3e6b375349f1a2"
+
+[explained.secrets.asked.what]
+message = "Het geheim wordt gevraagd op een manier die Secrets Manager niet aanneemt."
+state = "reviewed"
+source = "c6cb7551937d3abc"
+
+[explained.secrets.asked.todo]
+message = "Noem het geheim bij zijn ARN of zijn naam, en een versie of een fase zoals Secrets Manager ze schrijft."
+state = "reviewed"
+source = "2f314881b45145bf"
+
+[explained.secrets.refused.what]
+message = "Secrets Manager weigerde de waarde van het geheim te geven."
+state = "reviewed"
+source = "bd203ed9e1f9eae5"
+
+[explained.secrets.refused.means]
+message = "Er is geen geheim gelezen."
+state = "reviewed"
+source = "d6ebd12a3c190bab"
+
+[explained.secrets.refused.todo]
+message = "Controleer dat het geheim bestaat in de gevraagde regio, en dat de rol het mag lezen en met zijn sleutel mag ontsleutelen."
+state = "reviewed"
+source = "9a37a06893081496"
+
+[explained.secrets.too_long.what]
+message = "Het antwoord van Secrets Manager is langer dan de waarde van een geheim kan zijn."
+state = "reviewed"
+source = "49fcae26be2bba11"
+
+[explained.secrets.too_long.means]
+message = "Het antwoord is niet gelezen, dus er is geen geheim uit gehaald."
+state = "reviewed"
+source = "e196e3869a5a3fb5"
+
+[explained.secrets.malformed.what]
+message = "Het antwoord van Secrets Manager is niet de waarde van een geheim."
+state = "reviewed"
+source = "5bb8e7142a7b4077"
+
+[explained.secrets.malformed.means]
+message = "Er is niets uit overgenomen."
+state = "reviewed"
+source = "63c2f298d94e5235"
+
+[explained.secrets.endpoint]
+message = "Controleer dat het endpoint dat van Secrets Manager is."
+state = "reviewed"
+source = "140b875f0633f255"
+
+[explained.secrets.not_an_object.what]
+message = "Het geheim bevat geen JSON-object van namen en hun waarden."
+state = "reviewed"
+source = "195850dcc89a1e93"
+
+[explained.secrets.untaken]
+message = "Er is geen waarde uit gehaald."
+state = "reviewed"
+source = "360a898469124528"
+
+[explained.secrets.not_an_object.todo]
+message = "Schrijf het geheim als één JSON-object van elke naam en zijn waarde, elke naam één keer, zoals de console sleutel-waardeparen schrijft."
+state = "reviewed"
+source = "ba05930a3c979e83"
+
+[explained.secrets.not_text.what]
+message = "Het geheim bevat een waarde die geen tekst, getal, true of false is."
+state = "reviewed"
+source = "c607afb9873751b1"
+
+[explained.secrets.not_text.todo]
+message = "Schrijf elke waarde van het geheim als tekst; een lijst of een object wordt als eigen tekst bewaard."
+state = "reviewed"
+source = "14c6ca013eb8293d"
+
+[explained.s3.named.what]
+message = "Het S3-object heeft een naam die S3 niet aanneemt."
+state = "reviewed"
+source = "9df5f48addffaec5"
+
+[explained.s3.named.todo]
+message = "Noem de bucket zoals S3 er een noemt, en het object bij een sleutel van ten hoogste 1024 bytes zonder segment dat . of .. is"
+state = "reviewed"
+source = "026f13cf6944b114"
+
+[explained.s3.media_type.what]
+message = "Het mediatype waaraan een upload wordt gehouden, is er geen."
+state = "reviewed"
+source = "be8584071c5568cb"
+
+[explained.s3.media_type.means]
+message = "Er is niets ondertekend, en niets naar AWS gestuurd."
+state = "reviewed"
+source = "1616175aa0e53793"
+
+[explained.s3.media_type.todo]
+message = "Noem er een zoals een Content-Type het schrijft, zoals image/png."
+state = "reviewed"
+source = "c6f1482f7f21d15f"
+
+[explained.s3.refused.what]
+message = "S3 weigerde het verzoek om een object."
+state = "reviewed"
+source = "ab757aec6820688b"
+
+[explained.s3.refused.failed]
+message = "S3, of wat ervoor staat, faalde: een schrijfactie of een verwijdering kan toch zijn uitgevoerd, al is er niets gelezen."
+state = "reviewed"
+source = "101517220105438d"
+
+[explained.s3.refused.unchanged]
+message = "Daardoor is niets gelezen of veranderd."
+state = "reviewed"
+source = "bb5049080617c647"
+
+[explained.s3.refused.todo]
+message = "Controleer dat de bucket bestaat op het gevraagde endpoint, en dat de rol hem mag lezen, schrijven en opsommen."
+state = "reviewed"
+source = "76588214c423bd13"
+
+[explained.s3.too_large.what]
+message = "Het S3-object bevat meer dan de leesactie aanneemt."
+state = "reviewed"
+source = "fb2c5cd3a131cc4d"
+
+[explained.s3.too_large.means]
+message = "Het is niet gelezen."
+state = "reviewed"
+source = "e4c9fb5d5e449003"
+
+[explained.s3.too_large.todo]
+message = "Lees het met een grotere grens, waar het object er een is om heel te lezen."
+state = "reviewed"
+source = "6eae5cee5055886b"
+
+[explained.s3.undated.what]
+message = "S3 antwoordde dat het object er is, en niet wanneer het voor het laatst is geschreven."
+state = "reviewed"
+source = "2db1091d54da5579"
+
+[explained.s3.undated.means]
+message = "Het object is er, en er is niets veranderd."
+state = "reviewed"
+source = "3aff3d45fcee3034"
+
+[explained.s3.undated.todo]
+message = "Controleer dat het endpoint dat van S3 is of een dat zijn API volledig spreekt: het laat Last-Modified weg."
+state = "reviewed"
+source = "15bc0afac596f386"
+
+[explained.s3.listing.what]
+message = "S3 gaf een lijst van sleutels terug die geen lijst is, of niet volledig is."
+state = "reviewed"
+source = "5e58e4a25401611c"
+
+[explained.s3.listing.means]
+message = "Er is geen sleutel uit gelezen, en er is niets veranderd."
+state = "reviewed"
+source = "4f9ce8702b1d6078"
+
+[explained.s3.listing.todo]
+message = "Controleer dat het endpoint dat van S3 is of een dat zijn API volledig spreekt: het beantwoordt ListObjectsV2 met een ListBucketResult."
+state = "reviewed"
+source = "6821ccec8b6950b7"
+
+[explained.s3.part.what]
+message = "Een S3-object is niet in delen geplaatst."
+state = "reviewed"
+source = "d82d3323e395a08f"
+
+[explained.s3.part.means]
+message = "Er is geen object geplaatst, en wat er was is er nog."
+state = "reviewed"
+source = "bfdb5150955d5255"
+
+[explained.s3.part.todo]
+message = "Plaats 1 tot 10000 delen, op een endpoint dat van S3 is of zijn API volledig spreekt: het noemt elke upload en voorziet elk deel van een tag."
+state = "reviewed"
+source = "95877c0b7518d850"
+
+[explained.s3.changed.what]
+message = "Het S3-object is vervangen of weggehaald terwijl het werd gelezen."
+state = "reviewed"
+source = "fbfa26f2fd2c2e0c"
+
+[explained.s3.changed.means]
+message = "Wat ervan is gelezen is het begin van het oude, en van het nieuwe is niets gelezen."
+state = "reviewed"
+source = "ad36caced7241ff6"
+
+[explained.s3.changed.todo]
+message = "Lees het opnieuw vanaf het begin."
+state = "reviewed"
+source = "4550f85532d4d4dd"
+
+[explained.s3.piece.what]
+message = "Het S3-object kan niet stuk voor stuk worden gelezen."
+state = "reviewed"
+source = "77989360aad68fd6"
+
+[explained.s3.piece.means]
+message = "Er is niets uit het antwoord gelezen, en er is niets veranderd."
+state = "reviewed"
+source = "631c30a6a6f744cd"
+
+[explained.s3.piece.todo]
+message = "Controleer dat het endpoint dat van S3 is of een dat zijn API volledig spreekt: het beantwoordt een HEAD met een Content-Length en een ETag, en een Range met die bytes."
+state = "reviewed"
+source = "2ed7f5d819b2b995"
+
+[explained.payload.not_http.what]
+message = "De Lambda-gebeurtenis is geen HTTP-verzoek van payload 2.0."
+state = "reviewed"
+source = "96a2d1a6bf6f06b6"
+
+[explained.payload.unanswered]
+message = "Er is niet op geantwoord als op een verzoek."
+state = "reviewed"
+source = "1034ac1b263ab85a"
+
+[explained.payload.not_http.todo]
+message = "Roep de functie aan via haar function URL, of een HTTP API waarvan de integratie payload format 2.0 stuurt."
+state = "reviewed"
+source = "05fce295d8e8f85c"
+
+[explained.payload.status.what]
+message = "De status van het antwoord is er een waarmee Lambda niet antwoordt."
+state = "reviewed"
+source = "afc01d710535d518"
+
+[explained.payload.status.means]
+message = "Er is geen antwoord geschreven."
+state = "reviewed"
+source = "f1b98d1fc45e8842"
+
+[explained.payload.status.todo]
+message = "Antwoord met een status van 100 tot 599."
+state = "reviewed"
+source = "7eb23c1e4b5ae3ba"
+
+[explained.payload.event.what]
+message = "De Lambda-gebeurtenis is geen verzoek zoals Lambda er een schrijft."
+state = "reviewed"
+source = "fd4e31da25a68917"
+
+[explained.payload.event.todo]
+message = "Controleer wat de functie aanriep: Lambda schrijft zo'n gebeurtenis niet, en een grotere wordt gelezen waar de limieten zijn verhoogd."
+state = "reviewed"
+source = "a4208a51d7a26aba"
+
+[detail.secrets.not_text]
+message = "De waarde van {$name} is geen tekst."
+state = "reviewed"
+source = "f29abe01c2388ff4"

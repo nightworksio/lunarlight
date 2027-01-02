@@ -26,6 +26,7 @@ default = [
   "messageformat-dates",
   "messageformat-lists",
   "messageformat-numbers",
+  "openid",
   "problem",
   "redact",
   "schedule",
@@ -50,6 +51,7 @@ messageformat = []
 messageformat-dates = ["messageformat"]
 messageformat-lists = ["messageformat"]
 messageformat-numbers = ["messageformat"]
+openid = []
 problem = []
 redact = []
 schedule = []
@@ -59,15 +61,9 @@ token = []
 trace = []
 webauthn = []
 webhook = []
-webhook-id-token = ["webhook"]
+webhook-id-token = ["webhook", "openid"]
 webhook-sign = ["webhook"]
 zones = ["schedule"]
-
-# The component itself, for a host to run. wit-bindgen's code for an export
-# holds `unsafe`, which is the crate's that exports it.
-[[example]]
-name = "lunarlight_component"
-crate-type = ["cdylib"]
 
 # What only a component is built of: anywhere else the crate is empty.
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
@@ -87,8 +83,10 @@ lunarlight-said.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# What the bridge's runners read a time with, and the URI of a TOTP secret.
+# What the bridge's runners read a time with, the host's clock among it, and
+# the URI of a TOTP secret.
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
 lunarlight-token.workspace = true
@@ -97,7 +95,7 @@ serde_json.workspace = true
 # The bridge's runners, which cargo-machete does not read as this crate's,
 # name these.
 [package.metadata.cargo-machete]
-ignored = ["jiff", "lunarlight-token"]
+ignored = ["jiff", "lunarlight-clock", "lunarlight-token"]
 
 [lints]
 workspace = true

@@ -15,14 +15,17 @@ from __future__ import annotations
 import base64
 import binascii
 import faulthandler
+import inspect
 import json
 import sys
 import traceback
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import FrozenInstanceError, fields
 from datetime import datetime, timedelta, tzinfo
+from enum import Enum
 from pathlib import Path
-from types import FrameType, TracebackType
+from types import FrameType, ModuleType, TracebackType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +37,10 @@ invented credential as a real one, in the components whose README says so."""
 
 CRATE_ONLY = "CRATE-ONLY.md"
 """The file that marks a directory of vectors the crate alone answers."""
+
+PASSED_OVER = "PASSED-OVER-BY-BRIDGE.md"
+"""The file that marks a directory of vectors the bridge carries no form of,
+which every package here is a layer over."""
 
 DEEPEST = 16
 """How deep the directories of one component's vectors go at the most."""
@@ -74,12 +81,15 @@ def read(component: str) -> list[tuple[str, str]]:
 
 
 def shared(component: str) -> list[tuple[str, str]]:
-    """The vectors of ``component`` a binding answers: those :func:`read`
-    reads, but for each below a directory that holds a ``CRATE-ONLY.md``."""
+    """The vectors of ``component`` a package here answers: those :func:`read`
+    reads, but for each below a directory that holds a ``CRATE-ONLY.md`` or
+    a ``PASSED-OVER-BY-BRIDGE.md``. What it passes over is marked where the
+    vectors are, so no runner keeps a list of its own."""
     below = [
-        name.removesuffix(CRATE_ONLY)
+        name.removesuffix(marker)
         for name, _ in files(component)
-        if name == CRATE_ONLY or name.endswith(f"/{CRATE_ONLY}")
+        for marker in (CRATE_ONLY, PASSED_OVER)
+        if name == marker or name.endswith(f"/{marker}")
     ]
     return [(case, text) for case, text in read(component) if not any(case.startswith(one) for one in below)]
 
@@ -292,6 +302,41 @@ def held_in_frames(call: Callable[[], object], value: str, makers: frozenset[str
     finally:
         sys.settrace(before)
     return found
+
+
+def _shows_itself(made: type) -> bool:
+    """Whether ``made`` writes a ``repr`` of its own: not one a dataclass or a
+    named tuple is given, nor an enum's, whose members are whole."""
+    if "__repr__" not in vars(made) or issubclass(made, tuple | Enum):
+        return False
+    written: Any = inspect.unwrap(vars(made)["__repr__"])
+    # What a dataclass is given is compiled from a text, of no file.
+    return bool(written.__code__.co_filename != "<string>")
+
+
+def unmade(package: ModuleType) -> dict[str, str]:
+    """What each class of ``package`` that shows itself shows before it is
+    made, by its name: what a reporter asks where a constructor refused."""
+    public = [(name, getattr(package, name)) for name in package.__all__]
+    return {name: repr(one.__new__(one)) for name, one in public if inspect.isclass(one) and _shows_itself(one)}
+
+
+def unchanging(held: Any) -> bool:
+    """Whether ``held``, a dataclass, is a value: no field of it is given
+    another, and it holds no dictionary of names beside them."""
+    for one in fields(held):
+        try:
+            setattr(held, one.name, getattr(held, one.name))
+        except FrozenInstanceError:
+            continue
+        return False
+    return not hasattr(held, "__dict__")
+
+
+def by_name(call: Callable[..., object]) -> set[str]:
+    """What ``call`` takes by its name alone, never by its place."""
+    given = inspect.signature(call).parameters
+    return {name for name, one in given.items() if one.kind is inspect.Parameter.KEYWORD_ONLY}
 
 
 class Offsetless(tzinfo):

@@ -1,6 +1,6 @@
 # lunarlight-store-forge
 
-Layer 3, edges, adapter: the key-value port kept in a branch on GitHub,
+Layer 3, edges, backend: the key-value port kept in a branch on GitHub,
 GitLab or Forgejo.
 
 `BranchKv` is a `Kv` whose every value is a file
@@ -71,8 +71,9 @@ keys it passed over.
 
 A file longer than an answer is read within is one of those, so none that
 is planted at a key's path keeps the rest from being listed; and a value
-that could not be read back for its length is refused before it is
-written.
+that could not be read back for its length at the longest path a key has
+is refused before it is written, whatever its own key: `most_value` says
+how long that is under the API's limits, about 5.9 MB at their default.
 
 A write on a branch that is not there is refused, and `NoBranch` tells
 it from every other refusal: also where the store makes its branch, and
@@ -122,6 +123,9 @@ A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or
 two and a commit, a forge limits how often a token may ask, and a branch
 that every write runs CI on runs it for each.
+
+With the `problem` feature, which is off by default, `NoBranch`
+explains itself as a `lunarlight_problem::Problem`.
 
 ## Lunarlight
 

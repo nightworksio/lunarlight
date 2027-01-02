@@ -43,12 +43,12 @@
 //! `"-Infinity"`. Every text passes through the
 //! [`Redactor`](crate::redact::Redactor) each is made with.
 //!
-//! A host that cannot be called back tells each the time, `now`, in
-//! milliseconds since the Unix epoch, as a host's date gives them, wherever
-//! it reads its clock; and hands the random bytes a span's ids are drawn
-//! from with each span it begins, twenty-four of them, of which a span
-//! with a parent draws eight. A span begun with too few is not begun, and
-//! counted as `undrawn`.
+//! A host that cannot be called back tells each the time, `now`, an
+//! [`Instant`], wherever it reads its clock, and how long a span lasted
+//! as it ends it, which is finer than an instant; and hands the random
+//! bytes a span's ids are drawn from with each span it begins,
+//! twenty-four of them, of which a span with a parent draws eight. A span
+//! begun with too few is not begun, and counted as `undrawn`.
 //!
 //! # Exports
 //!
@@ -86,19 +86,20 @@ mod tracer;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use jiff::Timestamp;
+use lunarlight_clock::Clock;
+use lunarlight_http::trace_context::{TRACEPARENT, TRACESTATE, TraceState, read_traceparent};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::SecretText;
-use lunarlight_trace::{
-    Counts, ExportError, Limits, Scope, SpanContext, TraceState, Value, read_traceparent,
-};
+use lunarlight_trace::{Counts, ExportError, Limits, Scope, SpanContext, Value};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::given::never_null;
+use crate::instant::Instant;
 use crate::object::Object;
-use crate::redact::{Read, Told};
 
 pub use export::{Endpoint, Export};
 pub use logger::Logger;
@@ -116,11 +117,8 @@ pub const MOST_DRAWN: usize = 24;
 /// A [`Failure`] of its kind, `malformed`, `forbidden_version`,
 /// `trailing`, `zero_trace_id` or `zero_parent_id`.
 pub fn traceparent(text: &str) -> Result<String, Failure> {
-    let read = read_traceparent(text).map_err(|error| {
-        Failure::new(error.kind(), error)
-            .explained_by(&error)
-            .said_by(&error)
-    })?;
+    let read = read_traceparent(text)
+        .map_err(|error| Failure::new(error.kind(), error).said_by(&error))?;
     Ok(written(&json!({
         "trace_id": read.trace_id().to_string(),
         "parent_id": read.span_id().to_string(),
@@ -168,26 +166,17 @@ pub fn received(headers: &str) -> Result<String, Failure> {
 /// above, or of the kind its `traceparent` or `tracestate` is refused for.
 pub fn carried(context: &str) -> Result<String, Failure> {
     let context = self::context(read(context)?)?;
-    let mut headers = vec![[
-        lunarlight_trace::TRACEPARENT.to_owned(),
-        context.traceparent(),
-    ]];
+    let mut headers = vec![[TRACEPARENT.to_owned(), context.traceparent()]];
     if !context.state().is_empty() {
-        headers.push([
-            lunarlight_trace::TRACESTATE.to_owned(),
-            context.state().to_string(),
-        ]);
+        headers.push([TRACESTATE.to_owned(), context.state().to_string()]);
     }
     Ok(written(&headers))
 }
 
 /// The state the header's values `values` say.
 fn state(values: &[String]) -> Result<TraceState, Failure> {
-    TraceState::read(values.iter().map(String::as_str)).map_err(|error| {
-        Failure::new(error.kind(), error)
-            .explained_by(&error)
-            .said_by(&error)
-    })
+    TraceState::read(values.iter().map(String::as_str))
+        .map_err(|error| Failure::new(error.kind(), error).said_by(&error))
 }
 
 /// Each member of `state`, `[key, value]`, in order.
@@ -226,11 +215,8 @@ const fn remote() -> bool {
 
 /// The context `handed` stands for.
 fn context(handed: Handed) -> Result<SpanContext, Failure> {
-    let read = read_traceparent(&handed.traceparent).map_err(|error| {
-        Failure::new(error.kind(), error)
-            .explained_by(&error)
-            .said_by(&error)
-    })?;
+    let read = read_traceparent(&handed.traceparent)
+        .map_err(|error| Failure::new(error.kind(), error).said_by(&error))?;
     let state = state(&[handed.tracestate])?;
     let context = if handed.remote {
         read
@@ -487,11 +473,18 @@ impl Settles for lunarlight_trace::Logger {
 /// a time.
 trait Queued {
     fn taken(&self) -> Option<lunarlight_trace::Export>;
+
+    /// Whether what is held is due to be sent, by the clock it reads.
+    fn is_due(&self) -> bool;
 }
 
 impl Queued for lunarlight_trace::Tracer {
     fn taken(&self) -> Option<lunarlight_trace::Export> {
         self.take()
+    }
+
+    fn is_due(&self) -> bool {
+        self.due()
     }
 }
 
@@ -499,12 +492,22 @@ impl Queued for lunarlight_trace::Logger {
     fn taken(&self) -> Option<lunarlight_trace::Export> {
         self.take()
     }
+
+    fn is_due(&self) -> bool {
+        self.due()
+    }
 }
 
 /// The oldest records `queue` holds, a batch of them, written as the
 /// request that sends them to the host `sent_to`; none where none is held.
 fn take(queue: &impl Queued, sent_to: &str) -> Option<Export> {
     queue.taken().map(|export| Export::of(export, sent_to))
+}
+
+/// Whether what `queue` holds is due to be sent at `now`, which `host` tells
+/// the clock it reads.
+fn due(queue: &impl Queued, host: &Host, now: Instant) -> bool {
+    host.at(now.timestamp(), || queue.is_due())
 }
 
 /// Counts what the collector answered of the `records` records an export
@@ -566,7 +569,6 @@ fn answer(answer: &str, body: &[u8]) -> Result<Result<Response, HttpError>, Fail
 /// An export's refusal, as the host is told it.
 fn refused(error: &ExportError) -> Failure {
     let failure = Failure::new(error.kind(), error)
-        .explained_by(error)
         .said_by(error)
         .with("records", error.records())
         .with("may_pass", error.may_pass());
@@ -594,30 +596,33 @@ fn counted(counts: Counts) -> String {
 /// time.
 #[derive(Default)]
 struct Host {
-    told: Told,
+    told: Mutex<Timestamp>,
     drawn: Mutex<Vec<u8>>,
     turn: Mutex<()>,
 }
 
 impl Host {
     /// What `work` answers, the clock told `now` while it works.
-    fn at<T>(&self, now: f64, work: impl FnOnce() -> T) -> T {
+    fn at<T>(&self, now: Timestamp, work: impl FnOnce() -> T) -> T {
         // Nothing that holds the lock can panic, so a poisoned lock holds
         // what it held.
         let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        self.told.set(now);
+        *self.told.lock().unwrap_or_else(PoisonError::into_inner) = now;
         work()
-    }
-
-    /// The clock it is told.
-    fn clock(&self) -> Read<impl Fn() -> f64 + Send + Sync + 'static> {
-        let told = self.told.clone();
-        Read(move || told.now())
     }
 
     /// The bytes the host handed, as many as were asked for.
     fn drawn(&self) -> std::sync::MutexGuard<'_, Vec<u8>> {
         self.drawn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The clock the host tells.
+struct Telling(Arc<Host>);
+
+impl Clock for Telling {
+    fn now(&self) -> Timestamp {
+        *self.0.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -628,9 +633,7 @@ impl Random for Drawn {
     fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
         let mut drawn = self.0.drawn();
         if drawn.len() < bytes.len() {
-            return Err(RandomError::Unavailable {
-                detail: "the host handed too few random bytes".to_owned(),
-            });
+            return Err(RandomError::TooFew);
         }
         let taken: Vec<u8> = drawn.drain(..bytes.len()).collect();
         bytes.copy_from_slice(&taken);

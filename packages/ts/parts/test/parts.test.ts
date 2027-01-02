@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { KINDS } from '../src/error.ts';
+import { KINDS, says } from '../src/error.ts';
 import { Heights, LEVELS } from '../src/heights.ts';
 import {
     ACTIVATIONS,
@@ -47,6 +47,7 @@ import {
 } from '../src/index.ts';
 import { MOST_NUMBER } from '../src/mark.ts';
 import { AGAIN } from '../src/notice.ts';
+import { joined, within } from '../src/walks.ts';
 
 /** The rows `a`, `b`, `c` and so on, as many as `text` has letters, each ten high. */
 function listed(text: string): List {
@@ -83,7 +84,7 @@ test('each table is the crate’s', () => {
         EDGES,
         FOCUSES,
         KEYS,
-        KINDS,
+        KINDS: KINDS.map((kind) => [kind, says(kind)]),
         LEVELS,
         MOST_DRAWN,
         MOST_HEIGHT,
@@ -104,7 +105,12 @@ test('each table is the crate’s', () => {
 test('a refusal says what is wrong and where', () => {
     const twice = new PartsError('twice', 2);
     expect([twice.name, twice.message]).toEqual(['PartsError', 'a key is in the list twice, at 2']);
-    expect(new PartsError('empty').message).toBe('the list has nothing in it');
+    expect(twice.said.id).toBe('parts.placed');
+    const empty = new PartsError('empty');
+    expect([empty.message, empty.said.id]).toEqual([
+        'the list has nothing in it',
+        'parts.kind.empty',
+    ]);
 });
 
 test('heights are summed and found again', () => {
@@ -120,6 +126,19 @@ test('heights are summed and found again', () => {
     expect([heights.of(1), heights.of(4), heights.of(5)]).toEqual([5, 60, 0]);
     const none = new Heights([]);
     expect([none.total(), none.at(5), none.before(0)]).toEqual([0, 0, 0]);
+});
+
+test('walks that touch are one', () => {
+    const near = { from: 0, end: 2 };
+    const next = { from: 2, end: 5 };
+    const far = { from: 3, end: 5 };
+    expect(joined([near], far)).toEqual([near, far]);
+    expect(joined([far], near)).toEqual([far, near]);
+    expect(joined([near], next)).toEqual([{ from: 0, end: 5 }]);
+    expect(joined([next], near)).toEqual([{ from: 0, end: 5 }]);
+    expect(joined([{ from: 0, end: 9 }], next)).toEqual([{ from: 0, end: 9 }]);
+    expect(joined([next], { from: 0, end: 9 })).toEqual([{ from: 0, end: 9 }]);
+    expect([1, 2, 4, 5].map((at) => within(next, at))).toEqual([false, true, true, false]);
 });
 
 test('a list holds the most rows and no more', () => {

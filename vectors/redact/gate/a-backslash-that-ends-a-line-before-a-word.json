@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/a-backslash-that-ends-a-line-before-a-word",
+  "input": {
+    "gate": [
+      "npass!"
+    ],
+    "finds": "a \\\nnpass\\u0021"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-too-long-before-no-version",
+  "input": {
+    "form": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "too_long" }
+}

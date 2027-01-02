@@ -1,13 +1,10 @@
 // Each message this package says, its English, its id and what of it leaves as JSON: the text of a
 // failure is held where it fails, and the id and the arguments are what a client reads instead.
-import { Message } from '@nightworksio/lunarlight-said';
+import type * as said from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
 import { CborError } from '../src/error.ts';
 import * as messages from '../src/messages.ts';
-
-/** A message within another. */
-const within = new Message('acme.within', 'within');
 
 test.each([
     [messages.tooLong(), 'the CBOR is longer than is read', 'cbor.too_long', {}],
@@ -39,12 +36,18 @@ test.each([
     [messages.unsorted(), "a map's key is written before the key it follows", 'cbor.unsorted', {}],
     [messages.duplicateKey(), "a map's key is written twice", 'cbor.duplicate_key', {}],
     [messages.trailing(), 'something follows the item', 'cbor.trailing', {}],
-    [
-        messages.at(within, 3),
-        'within, at byte 3',
-        'cbor.at',
-        { what: { id: 'acme.within', arguments: {} }, at: 3 },
-    ],
+    ...[
+        ['bytes', messages.partBytes, 'byte'] as const,
+        ['levels', messages.partLevels, 'level'] as const,
+        ['items', messages.partItems, 'item'] as const,
+    ].flatMap(([name, part, one]) =>
+        [1, 2].map((most): [said.Message, string, string, unknown] => [
+            part(messages.depth(), most),
+            `a map or an array is nested deeper than is read, which is ${most} ${most === 1 ? one : `${one}s`}`,
+            `cbor.part.${name}`,
+            { what: { id: 'cbor.depth', arguments: {} }, most },
+        ]),
+    ),
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));
@@ -52,6 +55,6 @@ test.each([
 
 test('an error carries the id and the arguments of what it says', () => {
     expect(JSON.stringify(new CborError('unsorted', 3).said)).toBe(
-        '{"id":"cbor.at","arguments":{"what":{"id":"cbor.unsorted","arguments":{}},"at":3}}',
+        '{"id":"said.joined.at_byte","arguments":{"what":{"id":"cbor.unsorted","arguments":{}},"at":3}}',
     );
 });

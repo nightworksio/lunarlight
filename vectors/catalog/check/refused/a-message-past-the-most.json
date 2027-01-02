@@ -1,0 +1,19 @@
+{
+  "component": "catalog",
+  "case": "check/refused/a-message-past-the-most",
+  "input": {
+    "files": {
+      "catalog.toml": "prefix = \"acme\"\n",
+      "en.toml": "[a]\nnote = \"Said.\"\nmessage = \"one\"\n\n[b]\nnote = \"Said.\"\nmessage = \"one\"\n"
+    },
+    "limits": {
+      "messages": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_messages",
+    "file": "en.toml",
+    "line": 5,
+    "path": "b"
+  }
+}

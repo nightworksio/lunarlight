@@ -7,6 +7,7 @@ use lunarlight_crypto::Hash;
 use lunarlight_crypto::x509::Certificate;
 use serde::Deserialize;
 
+use crate::counted::BundleVersion;
 use crate::entry::{Entry, WrittenEntry};
 use crate::error::{Error, Kind};
 use crate::read::{self, bytes, hash_of};
@@ -22,30 +23,6 @@ pub const MOST_WITNESSES: usize = 16;
 
 /// The payload type of an in-toto statement in an envelope.
 pub(crate) const IN_TOTO: &str = "application/vnd.in-toto+json";
-
-/// A version of the format, which says what a bundle must hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Version {
-    /// An entry may come with a promise alone.
-    First,
-    /// Each entry comes with a proof.
-    Second,
-    /// And the certificate comes alone, without those above it.
-    Third,
-}
-
-impl Version {
-    /// The version the media type `media_type` names.
-    fn of(media_type: &str) -> Option<Self> {
-        match media_type {
-            "application/vnd.dev.sigstore.bundle+json;version=0.1" => Some(Self::First),
-            "application/vnd.dev.sigstore.bundle+json;version=0.2" => Some(Self::Second),
-            "application/vnd.dev.sigstore.bundle+json;version=0.3"
-            | "application/vnd.dev.sigstore.bundle.v0.3+json" => Some(Self::Third),
-            _ => None,
-        }
-    }
-}
 
 /// What a bundle signs.
 #[derive(Clone, PartialEq, Eq)]
@@ -81,6 +58,7 @@ impl Content {
 /// it says can be asked of it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Bundle {
+    pub(crate) version: BundleVersion,
     pub(crate) certificate: Certificate,
     pub(crate) content: Content,
     pub(crate) entries: Vec<Entry>,
@@ -101,13 +79,13 @@ impl Bundle {
     /// [`Kind::Certificate`] where its certificate cannot be read.
     pub fn from_json(json: &[u8]) -> Result<Self, Error> {
         let written: Written = read::json(json, MOST_BUNDLE_BYTES).ok_or(Kind::Bundle)?;
-        let version = Version::of(&written.media_type).ok_or(Kind::MediaType)?;
+        let version = BundleVersion::of(&written.media_type).ok_or(Kind::MediaType)?;
         let material = written.verification_material;
         let certificate = match (material.certificate, material.x509_certificate_chain) {
             (Some(certificate), None) => certificate,
             // The certificates above the first are for finding a way to an
             // authority, and the trusted root holds the way.
-            (None, Some(chain)) if version != Version::Third => {
+            (None, Some(chain)) if version != BundleVersion::V0_3 => {
                 chain.certificates.into_iter().next().ok_or(Kind::Bundle)?
             }
             (None, None) => return Err(Kind::NoCertificate.into()),
@@ -123,7 +101,7 @@ impl Bundle {
         if material.tlog_entries.len() > MOST_WITNESSES || stamps.len() > MOST_WITNESSES {
             return Err(Kind::Bundle.into());
         }
-        let unproven = version == Version::First;
+        let unproven = version == BundleVersion::V0_1;
         let entries = material.tlog_entries.into_iter();
         let entries: Option<Vec<Entry>> = entries.map(|entry| Entry::of(entry, unproven)).collect();
         let stamps: Option<Vec<Vec<u8>>> = stamps
@@ -131,6 +109,7 @@ impl Bundle {
             .map(|stamp| bytes(&stamp.signed_timestamp))
             .collect();
         Self::with(
+            version,
             &bytes(&certificate.raw_bytes).ok_or(Kind::Bundle)?,
             content.ok_or(Kind::Bundle)?,
             entries.ok_or(Kind::Bundle)?,
@@ -138,15 +117,17 @@ impl Bundle {
         )
     }
 
-    /// The bundle of these parts, whose certificate is `certificate`, in
-    /// DER.
+    /// The bundle of these parts, that came as `version` and whose
+    /// certificate is `certificate`, in DER.
     pub(crate) fn with(
+        version: BundleVersion,
         certificate: &[u8],
         content: Content,
         entries: Vec<Entry>,
         stamps: Vec<Vec<u8>>,
     ) -> Result<Self, Error> {
         Ok(Self {
+            version,
             certificate: Certificate::read(certificate).map_err(|_| Kind::Certificate)?,
             content,
             entries,

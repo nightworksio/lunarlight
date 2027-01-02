@@ -1,10 +1,10 @@
 //! The secrets a client keeps while a browser is away: the PKCE verifier
 //! and the state.
 
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::Digest;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use sha2::{Digest as _, Sha256};
 use zeroize::Zeroize as _;
 
 use crate::error::{Error, Reason};
@@ -78,7 +78,7 @@ impl Verifier {
     /// does not.
     #[must_use]
     pub fn challenge(&self) -> String {
-        encode_base64url(&Sha256::digest(self.0.expose().as_bytes()))
+        encode_base64url(Digest::of(self.0.expose().as_bytes()).as_bytes())
     }
 
     /// The verifier, for the token request that exchanges the code.

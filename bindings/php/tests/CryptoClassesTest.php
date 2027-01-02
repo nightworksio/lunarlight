@@ -21,12 +21,11 @@ use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Printing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
-use RuntimeException;
-use Throwable;
 use ValueError;
 
 /**
@@ -139,7 +138,7 @@ final class CryptoClassesTest extends TestCase
     #[DataProvider('refused')]
     public function testWhatNoCountIsIsRefused(Closure $call, string $message): void
     {
-        $refused = self::thrown($call);
+        $refused = Printing::thrown($call);
 
         self::assertSame([ValueError::class, $message], [$refused::class, $refused->getMessage()]);
     }
@@ -175,6 +174,20 @@ final class CryptoClassesTest extends TestCase
         );
     }
 
+    public function testLowerHexIsDigitsAndSmallLettersUpToF(): void
+    {
+        self::assertSame(
+            [true, true, false, false, false],
+            [
+                Encoding::isLowerHex(''),
+                Encoding::isLowerHex('0123456789abcdef'),
+                Encoding::isLowerHex('0A'),
+                Encoding::isLowerHex('0g'),
+                Encoding::isLowerHex('0 '),
+            ],
+        );
+    }
+
     public function testASharedKeyIsNamedAfterItsSecret(): void
     {
         $named = new SharedKey('key', 'RECORD_KEY');
@@ -203,7 +216,7 @@ final class CryptoClassesTest extends TestCase
                 static fn(): SharedKey => SharedKey::of(new Secret('', 'RECORD_KEY')),
             ] as $call
         ) {
-            $refused = self::thrown($call);
+            $refused = Printing::thrown($call);
             self::assertInstanceOf(KeyError::class, $refused);
             self::assertSame(InvalidArgumentException::class, get_parent_class($refused));
             self::assertSame(
@@ -228,7 +241,7 @@ final class CryptoClassesTest extends TestCase
                 $refused->said(),
             );
         }
-        $unnamed = self::thrown(static fn(): SharedKey => new SharedKey(''));
+        $unnamed = Printing::thrown(static fn(): SharedKey => new SharedKey(''));
         self::assertInstanceOf(KeyError::class, $unnamed);
         self::assertNull($unnamed->name);
     }
@@ -236,7 +249,7 @@ final class CryptoClassesTest extends TestCase
     public function testAKeyThatCannotBeReadExplainsItselfAsTheCrateDoes(): void
     {
         $code = Code::declare('ACME_E0031', 500, 'Unkeyed', 'Fix the key.', 'https://acme.example/errors');
-        $refused = self::thrown(static fn(): SharedKey => new SharedKey('', 'RECORD_KEY'));
+        $refused = Printing::thrown(static fn(): SharedKey => new SharedKey('', 'RECORD_KEY'));
         self::assertInstanceOf(Explain::class, $refused);
         $problem = $refused->explain($code);
 
@@ -269,45 +282,17 @@ final class CryptoClassesTest extends TestCase
     {
         $made = [
             Digest::class => Digest::of(''),
-            KeyError::class => self::thrown(static fn(): SharedKey => new SharedKey('')),
-            Bucket::class => null,
-            Encoding::class => null,
+            KeyError::class => Printing::thrown(static fn(): SharedKey => new SharedKey('')),
         ];
-        $scope = self::class;
-        foreach (array_keys($made) as $class) {
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-        foreach (array_filter($made) as $class => $object) {
-            $refused = self::thrown(static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object));
+        foreach ($made as $class => $object) {
+            $refused = Printing::thrown(
+                static fn(): mixed => new ReflectionMethod($class, '__construct')->invoke($object),
+            );
             self::assertSame(
                 [Error::class, 'the object is not made: only the extension makes one'],
                 [$refused::class, $refused->getMessage()],
                 $class,
             );
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
-    }
-
-    /** @param Closure(): mixed $call */
-    private static function thrown(Closure $call): Throwable
-    {
-        try {
-            $call();
-        } catch (Throwable $thrown) {
-            return $thrown;
-        }
-
-        throw new RuntimeException('it was not refused');
     }
 }

@@ -6,7 +6,7 @@
 // by single commas with none after the last. Two readers that loosen it differently read one
 // playlist differently, and one of them is the player.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import type { Range } from '@nightworksio/lunarlight-lines';
 
 /** One pair of a list, as places in the bytes the list was read from. */

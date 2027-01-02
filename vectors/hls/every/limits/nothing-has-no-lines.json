@@ -1,0 +1,19 @@
+{
+  "component": "hls",
+  "case": "every/limits/nothing-has-no-lines",
+  "input": {
+    "playlist": "",
+    "limits": {
+      "bytes": 0,
+      "lines": 0,
+      "expanded": 0
+    },
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [],
+      "written": ""
+    }
+  }
+}

@@ -294,7 +294,7 @@ impl Managed for () {
 /// One request about DeepL's glossaries, held as values: the request to
 /// send, and the reading of its answer as `T`.
 ///
-/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// It is a [`Flow`] of one request, so [`run`](lunarlight_http::run) sends it
 /// through any client.
 #[derive(Debug, Clone)]
 pub struct Manage<T> {

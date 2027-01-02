@@ -28,7 +28,7 @@ final class JsonPrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -44,16 +44,20 @@ final class JsonPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Json\Pointer::parse(self::SECRET)),
                 self::SHOWN,
             ],
-            Json\Limits::class => [static fn(): object => new Json\Limits(), self::SHOWN],
+            Json\Limits::class => [static fn(): object => new Json\Limits()],
             Json\Layout::class => [static fn(): object => new Json\Layout(), self::SHOWN],
             Json\Json::class => [null, self::SHOWN],
             Json\Document::class => [static fn(): object => self::json(), self::SHOWN],
+            Json\Itemised::class => [
+                static fn(): object => Json\Json::itemised('[{"a":"' . self::SECRET . '"}]', []),
+                self::SHOWN,
+            ],
             Json\Node::class => [static fn(): object => self::json()->values()[1], self::SHOWN],
             Json\Key::class => [
                 static fn(): object => Printing::present(self::json()->values()[1]->key()),
                 self::SHOWN,
             ],
-            Json\JsonNumber::class => [static fn(): object => new Json\JsonNumber(self::SECRET), self::SHOWN],
+            Json\JsonNumber::class => [static fn(): object => new Json\JsonNumber('12'), self::SHOWN],
             Json\JsonObject::class => [
                 static function (): object {
                     $value = self::json()->value();
@@ -117,9 +121,9 @@ final class JsonPrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 
     /** A document whose member holds a credential, as its key and as its value. */

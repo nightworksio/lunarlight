@@ -67,10 +67,9 @@ pub(crate) fn compact(text: &str, scheme: Scheme, takes: Takes) -> Result<String
     }
 }
 
-/// Whether `bytes` are all ASCII digits, and at least one.
-pub(crate) fn digits(bytes: &[u8]) -> bool {
-    !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit)
-}
+/// Whether bytes are all ASCII digits, and at least one, as `bytes` reads
+/// every number.
+pub(crate) use lunarlight_bytes::digits;
 
 /// The value of each byte read as a digit, a byte that is none read as
 /// nothing: each caller has held its bytes to digits first.
@@ -80,11 +79,14 @@ pub(crate) fn values(bytes: &[u8]) -> impl DoubleEndedIterator<Item = u32> + '_ 
         .map(|byte| char::from(*byte).to_digit(10).unwrap_or_default())
 }
 
-/// The value of `bytes`, digits, as a decimal number. Each caller reads a
-/// few of them, a month or an office's code, so no sum comes near the
-/// bound; each saturates even so.
+/// The value of `bytes`, digits, as a decimal number, as `bytes` reads
+/// every number. Each caller has held its bytes to digits first and reads
+/// a few of them, a month or an office's code, so no sum comes near the
+/// bound; anything else reads as none.
 pub(crate) fn decimal(bytes: &[u8]) -> u32 {
-    values(bytes).fold(0, |sum, digit| sum.saturating_mul(10).saturating_add(digit))
+    lunarlight_bytes::decimal(bytes, u32::MAX.into())
+        .and_then(|value| u32::try_from(value).ok())
+        .unwrap_or_default()
 }
 
 /// What is left of the decimal number `bytes` write, divided by `modulus`,

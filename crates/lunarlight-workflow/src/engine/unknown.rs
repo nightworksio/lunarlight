@@ -13,7 +13,7 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Current, Kv, StoreError};
 
 use super::ledger::millis_text;
-use super::{Engine, Kept, ROOT};
+use super::{Engine, ROOT};
 use crate::name::WorkflowName;
 use crate::workflow::Workflows;
 
@@ -101,7 +101,8 @@ where
     }
 
     /// Counts into `due` the instances that are due of each name none of
-    /// `workflows` has.
+    /// `workflows` has, by their entries, so that none of their records is
+    /// read.
     async fn counted(
         &self,
         workflows: &Workflows,
@@ -116,12 +117,7 @@ where
                 continue;
             }
             let kept = self.kv.get(&pair.key).await?;
-            let open = [ROOT, name, "instances"].map(str::to_owned);
-            let open = self.kv.list(&open).await?;
-            let number = open
-                .iter()
-                .filter(|one| Kept::read(&one.value).is_none_or(|kept| kept.due(now)))
-                .count();
+            let number = self.due(name, now).await?;
             // Of the runners that counted at once, the one that writes tells.
             let next = millis_text(now.saturating_add(LEFT_ALONE));
             let expected = kept.map(|kept| kept.versionstamp);

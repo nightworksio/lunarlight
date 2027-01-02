@@ -6,8 +6,10 @@
   },
   "expect": {
     "ok": {
-      "text": "see -ey<>JhbGciOiJIUzI1<>NiJ9.ey<>JzdWIiOiJub2Jv<>ZHkifQ.c2lnbmF0<>dXJlLWZvci1u<>b2JvZHk then",
-      "report": {}
+      "text": "see -[REDACTED] then",
+      "report": {
+        "shape:jwt": 1
+      }
     }
   }
 }

@@ -63,10 +63,16 @@ final class TomlVectorsTest extends VectorsTestCase
         try {
             $answer = self::asking($how, $asked);
         } catch (TomlError $refused) {
-            $fields = ['error' => $refused->kind(), 'at' => $refused->at, 'line' => $refused->fileLine];
-            if ($where) {
-                $fields += ['column' => $refused->column, 'path' => $refused->path()];
+            if (!$where) {
+                return self::refusedAt($refused->kind(), $refused->at, $refused->fileLine);
             }
+            $fields = [
+                'error' => $refused->kind(),
+                'at' => $refused->at,
+                'line' => $refused->fileLine,
+                'column' => $refused->column,
+                'path' => $refused->path(),
+            ];
 
             return ['ok' => $refused->fix === null ? $fields : $fields + ['fix' => $refused->fix]];
         }

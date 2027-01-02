@@ -1,7 +1,5 @@
 //! The port a request is sent through, and the same port as a trait object.
 
-pub use lunarlight_port::Boxed;
-
 use crate::error::HttpError;
 use crate::request::Request;
 use crate::response::Response;

@@ -3,7 +3,16 @@
 import { expect, test } from 'vitest';
 
 import { RULES, find, line } from '../src/cldr.ts';
-import { AcceptLanguage, Range, Spelling, Tag, TagError, isIso6391 } from '../src/index.ts';
+import {
+    AcceptLanguage,
+    Range,
+    Spelling,
+    Tag,
+    TagError,
+    isIso6391,
+    shortened,
+} from '../src/index.ts';
+import { quick } from '../../tools/quick.ts';
 
 /** What `answer` gives, or the kind and subtag of the error it throws. */
 const said = (answer: () => unknown): unknown => {
@@ -135,4 +144,11 @@ test('a long text is too long whichever system it is told to be', () => {
             said(() => Spelling.readAny(text)),
         ),
     ).toEqual(Array.from({ length: 5 }, () => ['too_long', '']));
+});
+
+test('a text of many subtags is not copied once for each of them', () => {
+    const many = quick(100_000, 1000);
+    const left = shortened('ab-'.repeat(many));
+    expect([left.length, left[1]?.length, left.at(-1)]).toEqual([many + 1, 3 * many - 1, 'ab']);
+    expect(shortened('-a')).toEqual(['-a', '']);
 });

@@ -24,6 +24,7 @@ pub(crate) use php::{Php, PhpKind, PhpValue};
 pub(crate) use region::{Checked, Marker, Regions, Standing};
 
 use crate::cases;
+use crate::identity::Classes;
 use crate::thrown::never_made;
 
 /// The classes of the component.
@@ -31,18 +32,18 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Format>()
         .enumeration::<Standing>()
-        .class::<ConfigError>()
-        .class::<Limits>()
-        .class::<DotenvValue>()
-        .class::<Dotenv>()
-        .class::<IniValue>()
-        .class::<Ini>()
-        .class::<PhpValue>()
-        .class::<Php>()
-        .class::<Path>()
-        .class::<Regions>()
-        .class::<Checked>()
-        .class::<Marker>()
+        .identity_class::<ConfigError>()
+        .identity_class::<Limits>()
+        .identity_class::<DotenvValue>()
+        .identity_class::<Dotenv>()
+        .identity_class::<IniValue>()
+        .identity_class::<Ini>()
+        .identity_class::<PhpValue>()
+        .identity_class::<Php>()
+        .identity_class::<Path>()
+        .identity_class::<Regions>()
+        .identity_class::<Checked>()
+        .identity_class::<Marker>()
 }
 
 /// Registers the enums with a case named as a word or a type of PHP's.

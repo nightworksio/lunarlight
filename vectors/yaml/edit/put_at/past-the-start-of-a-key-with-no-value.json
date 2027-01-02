@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/past-the-start-of-a-key-with-no-value",
+  "input": {
+    "text": "a:\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "index": 1,
+    "value": 9
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

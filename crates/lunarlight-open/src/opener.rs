@@ -3,10 +3,10 @@
 
 use std::ffi::{OsStr, OsString};
 use std::io;
-use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lunarlight_said::Message;
 
@@ -16,6 +16,9 @@ use crate::page::Page;
 /// How long an opener is waited for. One that hands the page to a browser
 /// that runs is done in a moment, and one that starts a browser in a few.
 const WAITS: Duration = Duration::from_secs(5);
+
+/// How often an opener is looked at where no thread of its own waits for it.
+const LOOKS: Duration = Duration::from_millis(10);
 
 /// What SSH sets for a command it runs, one of which every version does.
 const REMOTE: [&str; 3] = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"];
@@ -62,9 +65,9 @@ type Opener = (OsString, &'static [&'static str]);
 ///
 /// # Errors
 ///
-/// [`NoBrowser`], where there is none to open it in, or it was not opened:
+/// [`OpenError`], where there is none to open it in, or it was not opened:
 /// whoever asked shows [`Page::address`] in its place.
-pub fn open(page: &Page) -> Result<(), NoBrowser> {
+pub fn open(page: &Page) -> Result<(), OpenError> {
     opener(HERE, variable).and_then(|(program, before)| ran(&program, before, page, WAITS))
 }
 
@@ -80,10 +83,10 @@ fn variable(name: &str) -> Option<OsString> {
 fn opener(
     platform: Platform,
     read: impl Fn(&str) -> Option<OsString>,
-) -> Result<Opener, NoBrowser> {
+) -> Result<Opener, OpenError> {
     let set = |name: &&str| read(name).is_some_and(|value| !value.is_empty());
     if REMOTE.iter().any(set) {
-        return Err(NoBrowser::Remote);
+        return Err(OpenError::Remote);
     }
     match platform {
         Platform::Mac => Ok(("/usr/bin/open".into(), &[])),
@@ -96,15 +99,15 @@ fn opener(
             Ok((program, &["url.dll,FileProtocolHandler"]))
         }
         Platform::Desktop if DISPLAYS.iter().any(set) => Ok(("xdg-open".into(), &[])),
-        Platform::Desktop => Err(NoBrowser::NoDisplay),
+        Platform::Desktop => Err(OpenError::NoDisplay),
     }
 }
 
 /// How `program` went, run with `before` and the address of `page` as its
 /// arguments, and with nothing to read or write; one still running once
 /// `waits` is over opened it.
-fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result<(), NoBrowser> {
-    let mut opening = Command::new(program)
+fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result<(), OpenError> {
+    let opening = Command::new(program)
         .args(before)
         .arg(page.address())
         .stdin(Stdio::null())
@@ -112,28 +115,74 @@ fn ran(program: &OsStr, before: &[&str], page: &Page, waits: Duration) -> Result
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => NoBrowser::NoOpener,
-            _ => NoBrowser::Failed,
+            io::ErrorKind::NotFound => OpenError::NoOpener,
+            _ => OpenError::Failed,
         })?;
     let (tell, told) = mpsc::channel();
+    let (hand, handed) = mpsc::channel::<Child>();
     // A thread of its own waits, for as long as the opener runs, so that a
     // browser that outlives the wait leaves nothing unread when it ends.
-    let waiting = thread::Builder::new().spawn(move || tell.send(opening.wait()).ok());
-    drop(waiting);
-    let Ok(ended) = told.recv_timeout(waits) else {
-        return Ok(());
-    };
-    match ended.map(|status| status.code()) {
-        Ok(Some(0)) => Ok(()),
-        Ok(Some(NOTHING_OPENS)) => Err(NoBrowser::NoOpener),
-        _ => Err(NoBrowser::Failed),
+    drop(thread::Builder::new().spawn(move || {
+        if let Ok(mut opening) = handed.recv() {
+            tell.send(opening.wait()).ok();
+        }
+    }));
+    settled(waited(&hand, &told, opening, waits))
+}
+
+/// How `opening` ended, handed to the thread that waits for it through `hand`
+/// and told by it through `told`, until `waits` is over. Where that thread
+/// could not be started, or is gone, nobody takes it, and it is looked at from
+/// here.
+fn waited(
+    hand: &Sender<Child>,
+    told: &Receiver<io::Result<ExitStatus>>,
+    opening: Child,
+    waits: Duration,
+) -> Result<io::Result<ExitStatus>, RecvTimeoutError> {
+    match hand.send(opening) {
+        Ok(()) => told.recv_timeout(waits),
+        Err(mpsc::SendError(mut opening)) => looked_at(&mut opening, waits),
+    }
+}
+
+/// How an opener went: still running once the wait was over is opened, and
+/// one nobody could wait for is failed.
+fn settled(ended: Result<io::Result<ExitStatus>, RecvTimeoutError>) -> Result<(), OpenError> {
+    match ended {
+        Err(RecvTimeoutError::Timeout) => Ok(()),
+        Err(RecvTimeoutError::Disconnected) => Err(OpenError::Failed),
+        Ok(ended) => match ended.map(|status| status.code()) {
+            Ok(Some(0)) => Ok(()),
+            Ok(Some(NOTHING_OPENS)) => Err(OpenError::NoOpener),
+            _ => Err(OpenError::Failed),
+        },
+    }
+}
+
+/// How `opening` ended, looked at every few milliseconds on this thread
+/// until `waits` is over.
+fn looked_at(
+    opening: &mut Child,
+    waits: Duration,
+) -> Result<io::Result<ExitStatus>, RecvTimeoutError> {
+    let began = Instant::now();
+    loop {
+        if let Some(ended) = opening.try_wait().transpose() {
+            return Ok(ended);
+        }
+        let waited = began.elapsed();
+        if waited >= waits {
+            return Err(RecvTimeoutError::Timeout);
+        }
+        thread::sleep(LOOKS.min(waits.saturating_sub(waited)));
     }
 }
 
 /// Why no page was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NoBrowser {
+pub enum OpenError {
     /// The command runs over SSH, so its person is at another machine, whose
     /// browser it cannot reach.
     Remote,
@@ -145,7 +194,7 @@ pub enum NoBrowser {
     Failed,
 }
 
-impl NoBrowser {
+impl OpenError {
     /// Its kind, in `snake_case`: `remote`, `no_display`, `no_opener` or
     /// `failed`.
     #[must_use]
@@ -159,7 +208,7 @@ impl NoBrowser {
     }
 }
 
-impl NoBrowser {
+impl OpenError {
     const fn message(self) -> Message<'static> {
         match self {
             Self::Remote => messages::browser_remote(),
@@ -170,9 +219,9 @@ impl NoBrowser {
     }
 }
 
-lunarlight_said::says!(NoBrowser);
+lunarlight_said::says!(OpenError);
 
-impl std::error::Error for NoBrowser {}
+impl std::error::Error for OpenError {}
 
 #[cfg(test)]
 mod tests;

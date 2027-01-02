@@ -19,8 +19,8 @@ use crate::testing::{Broken, received, yielded};
 const NONE: &[u8] = b"";
 
 /// The body it was handed.
-async fn echo(Body(body): Body) -> Vec<u8> {
-    body
+async fn echo(body: Body) -> Vec<u8> {
+    body.into_vec()
 }
 
 /// An answer that waits for what never comes.
@@ -379,7 +379,7 @@ fn work_after_an_answer_that_waits_is_cut_and_said() {
 async fn stuck(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", future::pending(), |_| async {});
+        .leave("stuck", future::pending::<()>(), |_| async {});
     Ok("left")
 }
 
@@ -408,7 +408,7 @@ fn the_work_a_handler_left_that_the_run_s_end_leaves_undone_is_named_once() {
 async fn stuck_twice(leave: Leave) -> Result<&'static str, Refusal> {
     leave
         .place()?
-        .leave("stuck", future::pending(), |_| future::pending());
+        .leave("stuck", future::pending::<()>(), |_| future::pending());
     Ok("left")
 }
 
@@ -481,4 +481,26 @@ fn an_answer_its_handler_writes_piece_by_piece_is_handed_over_to_be_written() {
     let mut client = Vec::new();
     assert!(body::wrote(answered.pieces.take().unwrap(), &mut client));
     assert_eq!(client, b"onetwothree");
+}
+
+#[test]
+fn a_job_an_answer_wakes_is_not_run_and_the_application_says_so() {
+    let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let written = Arc::clone(&lines);
+    let app = app().and_then(|app| {
+        app.get("/wake", || async {
+            let mut answer = Response::new(b"woken".to_vec());
+            Wake::at("tidy", std::time::UNIX_EPOCH).on(&mut answer);
+            answer
+        })
+    });
+    let app = app.map(|app| {
+        app.log(move |line: &Line| written.lock().unwrap().push(line.text().to_owned()))
+    });
+    let response = answered(app, &Method::GET, "/wake", &[], NONE).unwrap();
+    assert_eq!(response.body(), b"woken");
+    assert!(response.extensions().get::<Wake>().is_none());
+    let unwoken = "the job `tidy` was to be woken, and is not: its host waits for no instant";
+    let lines = lines.lock().unwrap();
+    assert!(lines.iter().any(|line| line == unwoken), "{lines:?}");
 }

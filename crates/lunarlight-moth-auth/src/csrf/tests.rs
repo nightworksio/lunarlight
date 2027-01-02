@@ -1,12 +1,13 @@
 use std::sync::Mutex;
 
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use lunarlight_moth::{App, BodyStream, Line};
+use lunarlight_log::Line;
+use lunarlight_moth::{App, BodyStream};
 use lunarlight_signin::Sessions;
 
 use super::*;
-use crate::AppAuth;
 use crate::testing::{Ports, browser, run};
+use crate::{AppAuth, MaybeSession};
 
 /// The application of the tests, which holds the check of its pages.
 struct Context {
@@ -25,6 +26,7 @@ fn app(ports: &Ports) -> App<Context> {
     let csrf = Csrf::new(["https://notes.example"]).unwrap();
     App::new(Context { csrf })
         .sessions(Sessions::new(), Arc::clone(&ports.kv), ports.clock.clone())
+        .unwrap()
         .post("/notes", |_: SameOrigin, session: Session| async move {
             (StatusCode::CREATED, session.subject().to_owned())
         })
@@ -202,13 +204,13 @@ fn a_page_s_client_knows_the_token_s_header_and_the_end_of_a_session_by_their_na
         lunarlight_signin::CSRF_HEADER
     );
     let ended = [
-        SignInRefusal::NoSession,
-        SignInRefusal::SessionIdle,
-        SignInRefusal::SessionExpired,
+        SignInError::NoSession,
+        SignInError::SessionIdle,
+        SignInError::SessionExpired,
     ];
     assert_eq!(
         lunarlight_client::ENDED,
-        ended.each_ref().map(SignInRefusal::kind)
+        ended.each_ref().map(SignInError::kind)
     );
 }
 
@@ -265,4 +267,55 @@ fn an_upload_is_let_in_by_its_head_alone() {
     // The application starts where its host streams.
     let runs = lunarlight_moth::Runs::nothing().streams();
     assert!(run(app.start(runs)).is_ok());
+}
+
+#[test]
+fn a_route_that_changes_something_with_a_session_and_checks_nothing_never_starts() {
+    let ports = Ports::seeded(1);
+    let started = |app: App<Context>| run(app.start(lunarlight_moth::Runs::nothing()));
+    let mine = |session: Session| async move { session.subject().to_owned() };
+    let maybe = |_: MaybeSession| async {};
+    let unchecked = app(&ports)
+        .post("/naked", mine)
+        .unwrap()
+        .route(http::Method::DELETE, "/maybe", maybe)
+        .unwrap()
+        .get("/naked", mine)
+        .unwrap();
+    let refused = started(unchecked).err().unwrap();
+    assert_eq!(refused.kind(), "unwired");
+    let takes = "takes a check that its request was not forged, \
+                 which `SameOrigin`, `SameOriginHeader` or `Unchecked` gives";
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "the application lacks what its routes take: \
+             POST /naked {takes}; DELETE /maybe {takes}"
+        )
+    );
+    let checked = app(&ports)
+        .post("/header", |_: SameOriginHeader, _: Session| async {})
+        .unwrap()
+        .post("/unchecked", |_: Unchecked, session: Session| async move {
+            session.subject().to_owned()
+        })
+        .unwrap();
+    assert!(started(checked).is_ok());
+}
+
+#[test]
+fn a_route_that_goes_without_the_check_on_purpose_is_answered_as_it_is() {
+    let ports = Ports::seeded(1);
+    let app = app(&ports)
+        .post("/unchecked", |_: Unchecked, session: Session| async move {
+            session.subject().to_owned()
+        })
+        .unwrap();
+    let started = ports.started(&Sessions::new(), "a");
+    let cross = [("sec-fetch-site", "cross-site")];
+    assert_eq!(
+        posted(&app, "/unchecked", browser(&started), &cross),
+        StatusCode::OK
+    );
+    assert_eq!(format!("{Unchecked:?}"), "Unchecked");
 }

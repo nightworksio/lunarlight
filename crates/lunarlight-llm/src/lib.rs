@@ -6,10 +6,12 @@
 //!
 //! Nothing here sends a request. A [`Call`] is the request a provider's API
 //! reads and the reading of what it answers, so the same code runs on any
-//! client, in any runtime and against a recording: [`run`] sends it
-//! through an [`Http`](lunarlight_http::Http), and a caller that sends in
-//! its own way, or signs a Bedrock request first, takes its
-//! [`request`](Call::request) and hands the answer to [`read`](Call::read).
+//! client, in any runtime and against a recording.
+//!
+//! `lunarlight-http`'s [`run`](lunarlight_http::run) sends it through an
+//! [`Http`](lunarlight_http::Http), and a caller that sends in its own way,
+//! or signs a Bedrock request first, takes its [`request`](Call::request)
+//! and hands the answer to [`read`](Call::read).
 //!
 //! ```
 //! use lunarlight_llm::{Api, Ask, Message, Schema};
@@ -32,8 +34,8 @@
 //!     call.request().url.expose().as_str(),
 //!     "https://api.anthropic.com/v1/messages"
 //! );
-//! // `lunarlight_llm::run(call, &client).await?.value()` is the answer.
-//! # Ok::<(), lunarlight_llm::Error>(())
+//! // `lunarlight_http::run(call, &client).await?.value()` is the answer.
+//! # Ok::<(), lunarlight_llm::InferError>(())
 //! ```
 //!
 //! A model a host runs beside its caller, Workers AI's through a Worker's
@@ -67,7 +69,7 @@
 //!   to find in an image, which [`Api::decide`] asks of `TypeSafe`'s System
 //!   One API and whose [`Decision`] holds a [`Judgement`] of each, with
 //!   the probability of every option.
-//! - [`Error`], whose [`Kind`] tells a refused key, a rate limit with the
+//! - [`InferError`], whose [`Kind`] tells a refused key, a rate limit with the
 //!   wait the provider asked for, a spent budget, an overloaded provider, a
 //!   prompt longer than the model's context, a refusal by the model or its
 //!   safety layer, an answer cut off, an answer that is not JSON or does
@@ -99,7 +101,7 @@
 //! `lunarlight_aws`, for the service [`BEDROCK_SERVICE`]; this crate reads
 //! no clock and holds no AWS keys.
 //!
-//! With the `problem` feature, which is off by default, an [`Error`]
+//! With the `problem` feature, which is off by default, an [`InferError`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
 //! The answers are shared with any other implementation in `vectors/llm/`.
@@ -120,6 +122,9 @@ mod chat;
 mod error;
 mod gemini;
 mod infer;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod openai;
 #[cfg(feature = "problem")]
 mod problem;
@@ -135,22 +140,35 @@ mod write;
 
 pub use answer::{Answer, MOST_STOP, Usage};
 pub use api::{
-    ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE, ChatFormat,
-    GEMINI_API, Limits, MOST_ANSWER_BYTES, MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, OPENAI_API,
-    Provider, SCHEMA_TOLD, TYPESAFE_API,
+    ANSWER_BYTES, ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE,
+    ChatFormat, DEPTH, EXCERPT, GEMINI_API, Limits, MOST_DEPTH_SET, OPENAI_API, Provider,
+    SCHEMA_TOLD, TYPESAFE_API,
 };
 pub use ask::{Ask, Image, ImageType, MOST_MODEL, MOST_TEMPERATURE, Message, Part, Role};
 pub use bound::{DynInfer, Infer};
 pub use call::Call;
-pub use error::{Error, Kind};
+pub use error::{InferError, Kind};
 pub use infer::Inference;
-pub use lunarlight_http::{Flow, Step, run};
 pub use questions::{
     MOST_LEVELS, MOST_OPTIONS, MOST_REFERENCE, MOST_REFERENCES, MOST_STATE_DEPTH, Question,
     QuestionType, Questions,
 };
 pub use schema::{
     DEFAULT_NAME, MOST_ENUM, MOST_NAME, MOST_NESTING, MOST_PROPERTIES, MOST_SCHEMA_DEPTH,
-    MOST_STEPS, MOST_TRIALS, MOST_UNIONS, Schema,
+    MOST_TRIALS, MOST_UNIONS, STEPS, Schema,
 };
 pub use typesafe::{Chosen, Decide, Decision, Judgement};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_http::{Flow, Step};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts why a
+/// language model was not asked, or its answer is no answer, into its reader's
+/// language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

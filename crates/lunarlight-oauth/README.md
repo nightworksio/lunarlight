@@ -74,7 +74,7 @@ What is here:
   ones, each asked after at its issuer (RFC 7662), and the answer, a
   refusal among them, kept for a short time under the token's hash.
   Either answers an `AccessToken`, whom it is about and what it may
-  do, or a `Refused`, why it is not taken; one bound to a key is no
+  do, or an `AccessTokenError`, why it is not taken; one bound to a key is no
   bearer token, and is refused as that.
 - `ProtectedResource`, what an API says of itself (RFC 9728): the
   document it serves, which names the issuers of its tokens, and that
@@ -99,8 +99,8 @@ with:
   `ProtectedResource::new_allowing_http` and
   `ProtectedResource::read_allowing_http`.
 
-With the `problem` feature, which is off by default, an `Error` and a
-`Refused` each explain themselves as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, an `Error` and an
+`AccessTokenError` each explain themselves as a `lunarlight_problem::Problem`.
 
 With the `vendors` feature, which is off by default, `vendors` names the
 addresses of the services most callers ask: the Microsoft identity

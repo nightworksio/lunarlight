@@ -132,7 +132,7 @@ final class MessageFormatClassesTest extends TestCase
         self::assertSame('{$x} {$x}', (string) $formatted);
         self::assertSame(['bad_option', 'unknown_function'], array_column($formatted->errors(), 'kind'));
         $refused = new FunctionError('bad_operand');
-        self::assertSame('bad_operand', $refused->kind);
+        self::assertSame('bad_operand', $refused->reason);
         self::assertSame('bad_operand', $refused->getMessage());
         self::assertThrows(
             ValueError::class,

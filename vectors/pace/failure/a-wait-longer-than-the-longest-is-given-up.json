@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "failure/a-wait-longer-than-the-longest-is-given-up",
+  "input": {
+    "failure": {
+      "made": "after",
+      "reason": "busy",
+      "after_ms": 3600000
+    },
+    "attempt": 1,
+    "most": 3,
+    "longest_ms": 60000
+  },
+  "expect": {
+    "ok": {
+      "kind": "after",
+      "passes": true,
+      "named_ms": 3600000,
+      "decided": {
+        "given_up": {
+          "kind": "too_long",
+          "said": "it asked to wait 3600s, longer than the 60s it may wait: busy"
+        }
+      }
+    }
+  }
+}

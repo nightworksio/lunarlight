@@ -3,6 +3,7 @@ import Lunarlight
 import LunarlightCloudEvents
 import LunarlightDoctor
 import LunarlightEgress
+import LunarlightOpenID
 import LunarlightProblem
 import LunarlightRedact
 import LunarlightTrace
@@ -50,6 +51,9 @@ final class SecretVectorTests: XCTestCase {
         case "withheld":
             try only(["lines"], input)
             return .ok(.list(try input.strings("lines").map(withheld)))
+        case "strict":
+            try only(["strict"], input)
+            return .ok(.list(try input.strings("strict").map(strictly)))
         case "excerpt":
             try only(["said", "most"], input)
             guard let most = input["most"]?.asInt else { throw Unanswerable("no most") }
@@ -81,6 +85,10 @@ final class SecretVectorTests: XCTestCase {
             var secret = Secret("hunter2", named: "TOKEN")
             if let expires = input["expires"]?.asText { secret = secret.expiring(at: try moment(expires)) }
             return .ok(["expired": .bool(secret.hasExpired(at: try moment(try input.string("at"))))])
+        case "same":
+            try only(["held", "presented"], input)
+            let held = Secret(try input.string("held"))
+            return .ok(["matches": .bool(held.matches(try input.string("presented").utf8))])
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
     }
@@ -119,6 +127,18 @@ final class SecretVectorTests: XCTestCase {
             "all": .text(standard.withheld(line, vouchedFor: { _ in true })),
             "secret": .bool(Secret.isNamed(by: line)), "login": login,
             "worded": .text(worded.withheld(everyLineOf: line)), "marker": .bool(Withholder(marker: line) != nil),
+        ]
+    }
+
+    private static func strictly(_ line: String) throws -> JSON {
+        let strict = Withholder.standard.strict()
+        guard let worded = Withholder(marker: "(set, not shown)") else { throw Unanswerable("a marker is refused") }
+        return [
+            "withheld": .text(strict.withheld(line)),
+            "all": .text(strict.withheld(line, vouchedFor: { _ in true })),
+            "credentials": .text(strict.withoutCredentials(line)),
+            "path": .text(strict.pathWithoutCredentials(line)),
+            "worded": .text(worded.strict().withheld(everyLineOf: line)),
         ]
     }
 
@@ -288,6 +308,25 @@ final class SecretVectorTests: XCTestCase {
             XCTAssertEqual(wrong.prefix(5), [], "the withholder and the pattern find other tokens")
         }
     }
+
+    func testAJWTBehindAGluedNameOrAJSONEscapeIsWithheldAndItsRunReadOnce() {
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
+        let marker = Secret.redacted
+        let standard = Withholder.standard
+        XCTAssertEqual(standard.withheld("cookie session-\(token)"), "cookie session-\(marker)")
+        XCTAssertEqual(standard.withheld("my_app-session_\(token)"), "my_app-session_\(marker)")
+        XCTAssertEqual(
+            standard.withheld(#"{\u0022jwt\u0022:\u0022"# + token + #"\u0022}"#),
+            #"{\u0022jwt\u0022:\u0022"# + marker + #"\u0022}"#)
+        for kept in ["a_b-c_d-\(token)", #"\u002"# + token, "x1234\(token)"] {
+            XCTAssertEqual(standard.withheld(kept), kept, "a token glued to a word was taken")
+        }
+        let runs = [
+            String(repeating: "-eyJ_eyJ", count: 25_000),
+            String(repeating: "a-eyJhbGciOiIifQ", count: 12_500) + ".eyJ",
+        ]
+        for run in runs { XCTAssertEqual(standard.withheld(run), run) }
+    }
 }
 
 /// What the vectors do not ask of the rules: how long they take.
@@ -420,6 +459,73 @@ final class SecretHeaderTests: XCTestCase {
         for taken in ["[REDACTED:]", "[REDACTED:a b]", "[REDACTED:a]b]", "[REDACTED:a", "[REDACTED]a", longer] {
             XCTAssertEqual("\(SecretHeader("x-api-key", SecretText(taken)))", "x-api-key: [REDACTED]")
         }
+    }
+}
+
+/// What the vectors leave out of how a line and an excerpt are withheld.
+final class WithholderTests: XCTestCase {
+    private let redacted = Secret.redacted
+
+    func testAPassphraseUnderACredentialsNameInSmallLettersIsWithheldWhole() {
+        XCTAssertEqual(Withholder.standard.withheld("password: correct horse battery staple"), "password: \(redacted)")
+        XCTAssertEqual(Withholder.standard.withheld("passphrase=correct horse battery"), "passphrase= \(redacted)")
+        XCTAssertEqual(Withholder.standard.withheld("tokens: two words"), "tokens: \(redacted)")
+        for line in [
+            "Password: the account is locked until tomorrow", "Secret: the vault answered nothing",
+            "session: the cookie had expired", "passwordless: the link was sent",
+        ] {
+            XCTAssertEqual(Withholder.standard.withheld(line), line, "a sentence lost its words")
+        }
+    }
+
+    func testAWordThatRunsPastWhatIsReadIsWithheldWhereTheExcerptReachesIt() throws {
+        // A JWT is known by the `.` after its claims, which is past what is read.
+        let token = "eyJhbGciOiJIUzI1NiJ9.eyJ\(String(repeating: "x", count: 1100)).c2lnbmF0dXJl"
+        XCTAssertEqual(Withholder.standard.excerpt("refused \(token)", most: 256), "refused \(redacted)")
+        XCTAssertEqual(Withholder.standard.excerpt("refused \(token)", most: 5), "refus")
+        let word = String(repeating: "z", count: 2000)
+        XCTAssertEqual(Withholder.standard.excerpt(word, most: 300), redacted)
+        let worded = try XCTUnwrap(Withholder(marker: "(set, not shown)"))
+        XCTAssertEqual(worded.excerpt(word, most: 300), "(set, not shown)")
+    }
+
+    func testAFrontOfAProjectsOwnMarkerIsAValue() throws {
+        let hidden = try XCTUnwrap(Withholder(marker: "hidden"))
+        XCTAssertEqual(hidden.withheld("password: hid"), "password: hidden")
+        XCTAssertEqual(hidden.withheld("refused: api_key=h"), "refused: api_key=hidden")
+        XCTAssertEqual(hidden.withheld("password: hidden"), "password: hidden")
+    }
+
+    func testWhatTheRulesWithholdAStrictReadingWithholdsToo() {
+        let plain = Withholder.standard
+        let strict = plain.strict()
+        XCTAssertEqual([plain.isStrict, strict.isStrict, strict.strict().isStrict], [false, true, true])
+        XCTAssertEqual(plain.pathWithoutCredentials("/rsskey/x"), "/rsskey/x")
+        XCTAssertEqual(strict.pathWithoutCredentials("/rsskey/x"), "/rsskey/\(redacted)")
+        let parts = ["monkey", "deploy-token", "token", "x", "commit", "", "4f3c2b1a4f3c2b1a4f3c"]
+        for one in parts {
+            for two in parts {
+                for three in parts {
+                    let path = "/\(one)/\(two)/\(three)/y"
+                    let shown = plain.pathWithoutCredentials(path).components(separatedBy: "/")
+                    let more = strict.pathWithoutCredentials(path).components(separatedBy: "/")
+                    XCTAssertEqual(shown.count, more.count, path)
+                    XCTAssertTrue(zip(shown, more).allSatisfy { $0 == $1 || $1 == redacted }, path)
+                }
+            }
+        }
+    }
+
+    func testATextWhoseReadEndsInWhiteSpaceOrThatEndsThereKeepsItsLastWord() {
+        for space in [" ", "\u{3000}"] {
+            let read = "refused https://ana:\(String(repeating: "x", count: 986))@host.example and\(space)"
+            XCTAssertEqual(read.unicodeScalars.count, 1024)
+            // A line with a credential in it is written again without the space at its end.
+            let shown = "refused https://\(redacted)@host.example and"
+            XCTAssertEqual(Withholder.standard.excerpt("\(read)tail", most: 256), shown)
+        }
+        let ended = "refused https://ana:\(String(repeating: "x", count: 900))@host.example tail"
+        XCTAssertEqual(Withholder.standard.excerpt(ended, most: 256), "refused https://\(redacted)@host.example tail")
     }
 }
 

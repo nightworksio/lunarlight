@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/under-an-anchored-null",
+  "input": {
+    "text": "a: &x\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

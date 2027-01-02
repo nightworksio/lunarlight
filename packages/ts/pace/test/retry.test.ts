@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { HttpError, type HttpResponse, type Unanswered } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
@@ -237,6 +237,12 @@ test('a request that timed out is backed off where the caller asks and not sent 
     expect(alike(Retry.STANDARD, 0, unanswered('broken'))).toBe(
         alike(asked, 0, unanswered('broken')),
     );
+});
+
+test("a request timeout is sent again as a failure of the server's own is", () => {
+    expect(alike(Retry.STANDARD, 0, answer(408))).toBe(SECOND);
+    expect(alike(Retry.STANDARD, 1, answer(408))).toBe(2 * SECOND);
+    expect(alike(Retry.STANDARD, 0, answer(408, [['Retry-After', '5']]))).toBe(5 * SECOND);
 });
 
 test('a success or a lasting failure is not sent again', () => {

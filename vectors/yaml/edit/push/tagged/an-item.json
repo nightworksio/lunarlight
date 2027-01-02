@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "edit/push/tagged/an-item",
+  "input": {
+    "text": "- !secret a\n",
+    "path": [],
+    "tags": true,
+    "value": {
+      "$tagged": [
+        "!secret",
+        "b"
+      ]
+    }
+  },
+  "expect": {
+    "ok": "- !secret a\n- !secret b\n"
+  }
+}

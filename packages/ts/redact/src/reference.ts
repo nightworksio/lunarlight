@@ -11,7 +11,7 @@
 // small letters, of a digit before a capital, or of a word longer than `MOST_WORD_BYTES`, reads as a
 // random one, and is none.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { isReferenceName } from './referenced.ts';
 import { isReferenceBy } from './wasm.ts';

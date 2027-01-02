@@ -11,6 +11,7 @@ use lunarlight_secret::Secret;
 /// policy shows it; an adapter reads it once, as it builds its TLS, and
 /// keeps it in the form its TLS library holds a key in.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Identity {
     /// The client's certificate, and after it any between it and the
     /// authority that signed it, in PEM.

@@ -18,9 +18,8 @@ import {
     type Repository,
     type Send,
     type Step,
-    run,
 } from '@nightworksio/lunarlight-forge';
-import { checked, saidIn } from '@nightworksio/lunarlight-forge/family/answer';
+import { checked, reasonUnanswered, saidIn } from '@nightworksio/lunarlight-forge/family/answer';
 import {
     type Sent,
     type SentMembers,
@@ -40,7 +39,10 @@ import {
     root,
     text,
 } from '@nightworksio/lunarlight-forge/family/read';
+import { KindedError, messageOf } from '@nightworksio/lunarlight-said';
+import { run } from '@nightworksio/lunarlight-http';
 
+import * as messages from './messages.ts';
 import { CommitStatus } from './runs.ts';
 
 /**
@@ -74,7 +76,7 @@ export const MOST_ANNOTATION_TITLE = 255;
  * The most bytes of a status's description, and of the address of its page, that GitLab takes: it
  * documents 255 characters of each, and a text of no more bytes than that has no more characters.
  */
-export const GITLAB_MOST_STATUS_TEXT = 255;
+export const MOST_GITLAB_STATUS_TEXT = 255;
 
 /** The last line or column an annotation names: the largest the Rust crate's 32 bits hold. */
 const MOST_LINE = 4_294_967_295;
@@ -149,11 +151,11 @@ export function statusSaidOn(state: StatusState, forge: Forge): string | undefin
 
 /**
  * The most bytes of a status's description, and of the address of its page, that are sent to
- * `forge`: {@link GITLAB_MOST_STATUS_TEXT} on GitLab, which documents its limit, and `MOST_NAME` on
+ * `forge`: {@link MOST_GITLAB_STATUS_TEXT} on GitLab, which documents its limit, and `MOST_NAME` on
  * GitHub and Forgejo, which document none.
  */
 export function mostStatusText(forge: Forge): number {
-    return forge === 'gitlab' ? GITLAB_MOST_STATUS_TEXT : MOST_NAME;
+    return forge === 'gitlab' ? MOST_GITLAB_STATUS_TEXT : MOST_NAME;
 }
 
 /**
@@ -208,7 +210,10 @@ function page(url: string, most: number): string {
  */
 function reported(forge: Forge, response: HttpResponse): string {
     if (response.status === 404) {
-        throw new ForgeError('missing', { status: response.status, said: saidIn(response) });
+        throw new ForgeError('missing', {
+            status: response.status,
+            answered: saidIn(response),
+        });
     }
     return checked(forge, response);
 }
@@ -619,11 +624,11 @@ export function createCheckRun(repository: Repository, made: NewCheckRun): Repor
  * Why a check run was not changed, or not all of it, and how many of its annotations GitHub had
  * taken by then. Its `cause` is the refusal, a `ForgeError`.
  */
-export class AnnotateError extends Error {
+export class AnnotateError extends KindedError<Kind> {
     override readonly name = 'AnnotateError';
 
     /** The kind of the refusal, as a `ForgeError` names it, or `unanswered` where it is none. */
-    readonly kind: Kind;
+    declare readonly kind: Kind;
 
     /**
      * How many annotations the requests answered before it carried, the first of the change's:
@@ -637,9 +642,8 @@ export class AnnotateError extends Error {
      */
     constructor(cause: unknown, sent: number) {
         const refusal = cause instanceof ForgeError ? cause : undefined;
-        const why = refusal?.message ?? 'nothing answered';
-        super(`${why}, after ${String(sent)} annotations were sent`, { cause });
-        this.kind = refusal?.kind ?? 'unanswered';
+        const why = refusal === undefined ? reasonUnanswered() : messageOf(refusal);
+        super(refusal?.kind ?? 'unanswered', messages.annotatedRefused(why, sent), { cause });
         this.sent = sent;
     }
 }

@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "field/a-key-behind-an-escaped-equals-sign",
+  "input": {
+    "text": "redirect=%2Fcb%3Ftoken%3Dabc123%26next%3D1\n{\"next\":\"/cb\\u003ftoken\\u003dabc123\\u0026x=1\"}\nnext=%2Fcb%3Fapi_key%3dabc%3D%3D other\ntoken%3D\ncode%3Dabc"
+  },
+  "expect": {
+    "ok": {
+      "text": "redirect=%2Fcb%3Ftoken%3D[REDACTED]%26next%3D1\n{\"next\":\"/cb\\u003ftoken\\u003d[REDACTED]\\u0026x=1\"}\nnext=%2Fcb%3Fapi_key%3d[REDACTED] other\ntoken%3D\ncode%3Dabc",
+      "report": {
+        "key:api_key": 1,
+        "key:token": 2
+      }
+    }
+  }
+}

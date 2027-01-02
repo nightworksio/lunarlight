@@ -1,7 +1,7 @@
 // Why a certificate is not read, and why a chain of them does not vouch for its key, as the Rust
 // crate names each.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from '../messages.ts';
 
@@ -36,18 +36,11 @@ const X509_SAID: Readonly<Record<X509Reason, () => Message>> = {
  * written as its kind is, and `unreadable_constraints` where the constraints are not written as RFC
  * 5280 writes them. A revocation list that is not read is `unreadable_list`.
  */
-export class X509Error extends Error implements Says {
+export class X509Error extends KindedError<X509Reason> {
     override readonly name = 'X509Error';
-    /** Why, by the name a vector expects. */
-    readonly kind: X509Reason;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     constructor(kind: X509Reason) {
-        const message = X509_SAID[kind]();
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
+        super(kind, X509_SAID[kind]());
     }
 }
 
@@ -61,8 +54,10 @@ export type ChainReason =
     | 'not_an_authority'
     | 'path_too_long'
     | 'unaccepted_algorithm'
+    | 'unsupported_algorithm'
     | 'unsigned'
     | 'no_root'
+    | 'root_out_of_date'
     | 'unreadable_constraints'
     | 'uncompared_name'
     | 'outside_constraints'
@@ -79,8 +74,10 @@ const CHAIN_SAID: Readonly<Record<ChainReason, () => Message>> = {
     not_an_authority: () => messages.chainNotAnAuthority(),
     path_too_long: () => messages.chainPathTooLong(),
     unaccepted_algorithm: () => messages.chainUnacceptedAlgorithm(),
+    unsupported_algorithm: () => messages.chainUnsupportedAlgorithm(),
     unsigned: () => messages.chainUnsigned(),
     no_root: () => messages.chainNoRoot(),
+    root_out_of_date: () => messages.chainRootOutOfDate(),
     unreadable_constraints: () => messages.chainUnreadableConstraints(),
     uncompared_name: () => messages.chainUncomparedName(),
     outside_constraints: () => messages.chainOutsideConstraints(),
@@ -89,17 +86,10 @@ const CHAIN_SAID: Readonly<Record<ChainReason, () => Message>> = {
 };
 
 /** Why a chain does not vouch for its key, by the first rule it breaks. */
-export class ChainError extends Error implements Says {
+export class ChainError extends KindedError<ChainReason> {
     override readonly name = 'ChainError';
-    /** Why, by the name a vector expects. */
-    readonly kind: ChainReason;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     constructor(kind: ChainReason) {
-        const message = CHAIN_SAID[kind]();
-        super(message.english);
-        this.kind = kind;
-        this.said = message.said;
+        super(kind, CHAIN_SAID[kind]());
     }
 }

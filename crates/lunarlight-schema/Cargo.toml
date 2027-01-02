@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["json-schema", "validation", "json", "diff", "types"]
+categories = ["encoding", "web-programming"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -15,24 +17,31 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# A date of the `date` and `date-time` formats is held to the days of its
-# month, a leap year's February among them.
+# The `date`, `time` and `date-time` formats, read by RFC 3339's grammar,
+# a date held to the days of its month.
 lunarlight-calendar.workspace = true
 # A reference resolved against its base as RFC 3986 resolves one, and the
 # percent-escapes of its fragment read; and, for the formats asserted, a
-# reference split into its parts, a host name and a UUID read.
+# reference, an IRI and a URI Template held to their grammar, and a host
+# name and a UUID read.
 lunarlight-http.workspace = true
+# The dot-atom of a mailbox's local part, and the characters past ASCII it
+# may hold, as every component reads an address.
+lunarlight-ident.workspace = true
 # A U-label, an A-label and the Bidi rule of the `hostname`, `idn-hostname`
 # and `idn-email` formats, read as IDNA2008 reads them.
 lunarlight-idna.workspace = true
-# The addresses of the `ipv4` and `ipv6` formats, and of a URI's host and
-# a mailbox's literal, read one way.
+# The addresses of the `ipv4` and `ipv6` formats, and of a mailbox's
+# literal, read one way.
 lunarlight-ip.workspace = true
 # Every document and every value read, with the bytes of each value.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# The parts of a `duration`, walked as every reader of an ISO 8601
+# duration walks them.
+lunarlight-units.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the constants
@@ -42,3 +51,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

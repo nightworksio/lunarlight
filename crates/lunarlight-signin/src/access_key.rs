@@ -35,7 +35,7 @@ use crate::kept::{self, Place, Record};
 use crate::kind;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 use crate::scope::{granted, is_scope};
 use crate::session::{FRESH, Session, Sessions};
 
@@ -161,13 +161,13 @@ impl Unmade {
 }
 
 /// `reason`, as a refusal.
-const fn unmade(reason: Unmade) -> SignInRefusal {
-    SignInRefusal::Unmade { reason }
+const fn unmade(reason: Unmade) -> SignInError {
+    SignInError::Unmade { reason }
 }
 
 /// `reason`, as a refusal.
-const fn faulty(reason: KeyFault) -> SignInRefusal {
-    SignInRefusal::AccessKey { reason }
+const fn faulty(reason: KeyFault) -> SignInError {
+    SignInError::AccessKey { reason }
 }
 
 /// How an application's access keys are written, how long they last, how
@@ -198,14 +198,14 @@ impl AccessKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `mark` is none.
-    pub fn new(mark: &str, sessions: Sessions) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `mark` is none.
+    pub fn new(mark: &str, sessions: Sessions) -> Result<Self, SignInError> {
         let plain = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
         if !(FEWEST_MARK..=MOST_MARK).contains(&mark.len())
             || !mark.starts_with(|first: char| first.is_ascii_lowercase())
             || !mark.bytes().all(plain)
         {
-            return Err(SignInRefusal::Setting { what: MARK });
+            return Err(SignInError::Setting { what: MARK });
         }
         Ok(Self {
             mark: mark.to_owned(),
@@ -287,18 +287,18 @@ impl AccessKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unmade`] where it is not made as it was asked for,
+    /// [`SignInError::Unmade`] where it is not made as it was asked for,
     /// a scope its maker does not have among the reasons;
-    /// [`SignInRefusal::NotFresh`] where the person who makes it signed in too
-    /// long ago; [`SignInRefusal::Unrandom`] where nothing could be drawn; and
-    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// [`SignInError::NotFresh`] where the person who makes it signed in too
+    /// long ago; [`SignInError::Unrandom`] where nothing could be drawn; and
+    /// [`SignInError::Accounts`] and [`SignInError::Store`] where either
     /// did not answer.
     pub async fn make<A, K, R, C>(
         &self,
         ports: &KeyPorts<'_, A, K, R, C>,
         maker: &Maker,
         asked: &NewKey,
-    ) -> Result<MadeKey, SignInRefusal>
+    ) -> Result<MadeKey, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -362,18 +362,18 @@ impl AccessKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoBearer`] where they carry no bearer credential;
-    /// [`SignInRefusal::Unread`] where their `Authorization` cannot be read;
-    /// [`SignInRefusal::AccessKey`] where it is none that is taken, whose
-    /// [`KeyFault`] says why to the log alone; [`SignInRefusal::Store`]
-    /// where the store did not answer; and [`SignInRefusal::Setting`] where
+    /// [`SignInError::NoBearer`] where they carry no bearer credential;
+    /// [`SignInError::Unread`] where their `Authorization` cannot be read;
+    /// [`SignInError::AccessKey`] where it is none that is taken, whose
+    /// [`KeyFault`] says why to the log alone; [`SignInError::Store`]
+    /// where the store did not answer; and [`SignInError::Setting`] where
     /// what is kept of the holder's sessions cannot be read.
     pub async fn check<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<AccessKey, SignInRefusal>
+    ) -> Result<AccessKey, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -415,15 +415,15 @@ impl AccessKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, and
-    /// [`SignInRefusal::Setting`] where what is kept of the holder's sessions
+    /// [`SignInError::Store`] where the store did not answer, and
+    /// [`SignInError::Setting`] where what is kept of the holder's sessions
     /// cannot be read.
     pub async fn list<K, C>(
         &self,
         kv: &K,
         clock: &C,
         subject: &str,
-    ) -> Result<Vec<ListedKey>, SignInRefusal>
+    ) -> Result<Vec<ListedKey>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -460,22 +460,22 @@ impl AccessKeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFound`] where `subject` has no such key, which
+    /// [`SignInError::NotFound`] where `subject` has no such key, which
     /// says the same, for the same read of the store, of a key that is
-    /// somebody else's; and [`SignInRefusal::Store`] where the store did
+    /// somebody else's; and [`SignInError::Store`] where the store did
     /// not answer, the key then revoked or not.
-    pub async fn revoke<K>(&self, kv: &K, subject: &str, id: &str) -> Result<(), SignInRefusal>
+    pub async fn revoke<K>(&self, kv: &K, subject: &str, id: &str) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
-        const MISSING: SignInRefusal = SignInRefusal::NotFound { hidden: None };
+        const MISSING: SignInError = SignInError::NotFound { hidden: None };
         let hash = identified(id).ok_or(MISSING)?;
         let key = self.found(kv, subject, &hash).await?.ok_or(MISSING)?;
         self.forget(kv, subject, &key).await
     }
 
     /// `key` of `subject` removed, and its place in their list after it.
-    async fn forget<K>(&self, kv: &K, subject: &str, key: &AccessKey) -> Result<(), SignInRefusal>
+    async fn forget<K>(&self, kv: &K, subject: &str, key: &AccessKey) -> Result<(), SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -487,7 +487,7 @@ impl AccessKeys {
 
     /// The number `subject`'s keys stand under; none where theirs outlive
     /// their sessions.
-    async fn under<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
+    async fn under<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -503,7 +503,7 @@ impl AccessKeys {
         kv: &K,
         subject: &str,
         hash: &Hash,
-    ) -> Result<Option<AccessKey>, SignInRefusal>
+    ) -> Result<Option<AccessKey>, SignInError>
     where
         K: Kv + Current + ?Sized,
     {
@@ -782,8 +782,8 @@ impl AccessKey {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Scope`] where it lacks one.
-    pub fn granted(&self, needs: &'static [&'static str]) -> Result<(), SignInRefusal> {
+    /// [`SignInError::Scope`] where it lacks one.
+    pub fn granted(&self, needs: &'static [&'static str]) -> Result<(), SignInError> {
         granted(&self.scopes, needs)
     }
 
@@ -819,18 +819,15 @@ impl AccessKey {
     /// It, as the store keeps it.
     fn written(&self) -> String {
         let scopes = self.scopes.join(" ");
-        let epoch = self.epoch.to_string();
-        let (created, expires) = (self.created.to_string(), self.expires.to_string());
-        let used = self.used.map(|used| used.to_string());
         let mut members = vec![
             ("subject", New::String(&self.subject)),
             ("name", New::String(&self.name)),
             ("scopes", New::String(&scopes)),
-            ("epoch", New::Number(&epoch)),
-            ("created", New::Number(&created)),
-            ("expires", New::Number(&expires)),
+            ("epoch", New::from(self.epoch)),
+            ("created", New::from(self.created)),
+            ("expires", New::from(self.expires)),
         ];
-        members.extend(used.as_deref().map(|used| ("used", New::Number(used))));
+        members.extend(self.used.map(|used| ("used", New::from(used))));
         New::Object(members).compact()
     }
 }

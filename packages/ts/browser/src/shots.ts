@@ -1,12 +1,12 @@
 // The run: for each page of a plan a tab of its own, the page loaded, measured and captured, as the
 // Rust crate's `shots` module does, over the seam both protocols answer.
 
-import { millisLater, millisOf } from '@nightworksio/lunarlight-bytes';
+import { append, millisLater, millisOf, thrownAs } from '@nightworksio/lunarlight-shared';
 
 import type { Address } from './address.ts';
 import { BidiWire } from './bidi.ts';
 import { CdpWire } from './cdp.ts';
-import type { BrowserError, Reason } from './error.ts';
+import { BrowserError, type Reason } from './error.ts';
 import { read } from './frame.ts';
 import { type Element, type Page, measured, png } from './page.ts';
 import type { Plan, Rect, Texts, Wait } from './plan.ts';
@@ -180,9 +180,12 @@ export class Shots {
             heard = this.#wire.heard(read(frame, this.plan.limits), frames);
         } catch (error) {
             // Nothing else is thrown: a frame that is not read is refused as a `BrowserError`.
-            heard = { heard: 'refused', reason: (error as BrowserError).kind };
+            heard = { heard: 'refused', reason: thrownAs(error, BrowserError).kind };
         }
-        out.push(...frames.map((sent): Effect => ({ act: 'send', frame: sent })));
+        append(
+            out,
+            frames.map((sent): Effect => ({ act: 'send', frame: sent })),
+        );
         switch (heard.heard) {
             case 'nothing':
                 break;
@@ -251,7 +254,10 @@ export class Shots {
     #ask(ask: Ask, out: Effect[]): void {
         const frames: string[] = [];
         this.#wire.ask(ask, frames);
-        out.push(...frames.map((frame): Effect => ({ act: 'send', frame })));
+        append(
+            out,
+            frames.map((frame): Effect => ({ act: 'send', frame })),
+        );
     }
 
     /** The run over. */

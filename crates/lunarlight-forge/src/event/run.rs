@@ -32,6 +32,7 @@ pub struct WorkflowRun {
     url: Option<String>,
     title: Option<String>,
     changed: Option<Timestamp>,
+    stopped: Option<Timestamp>,
     actor: Option<Account>,
 }
 
@@ -132,6 +133,15 @@ impl WorkflowRun {
         self.changed
     }
 
+    /// When it stopped, once it is not pending, where the forge says: a
+    /// GitLab pipeline's `finished_at`, a Forgejo run's `stopped` and a
+    /// Gitea run's `completed_at`. GitHub names no such time. A time written
+    /// of a run that has not stopped is not read.
+    #[must_use]
+    pub const fn stopped(&self) -> Option<Timestamp> {
+        self.stopped
+    }
+
     /// Who started it, where the forge names them: on GitHub who started
     /// this attempt, who may not be who started the first.
     #[must_use]
@@ -180,10 +190,22 @@ struct HubEvent {
     repository: HubInfo,
 }
 
+/// The time `said` names, of a run that stands as `state`: nothing while it
+/// is pending, as it has not stopped.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`](crate::Kind::Malformed) where it is no time.
+fn stopped(state: CheckState, said: Option<String>) -> Result<Option<Timestamp>, Error> {
+    Ok(latest([said])?.filter(|_| state != CheckState::Pending))
+}
+
 impl HubEvent {
     fn read(self, forge: Forge) -> Result<WorkflowRun, Error> {
         let run = self.workflow_run;
+        let state = run_state(&run.status, run.conclusion.as_deref());
         Ok(WorkflowRun {
+            stopped: stopped(state, run.completed_at.clone())?,
             changed: latest([
                 run.updated_at,
                 run.completed_at,
@@ -205,7 +227,7 @@ impl HubEvent {
             event: run.event,
             reference: run.head_branch,
             sha: run.head_sha,
-            state: run_state(&run.status, run.conclusion.as_deref()),
+            state,
             said: run.conclusion.unwrap_or(run.status),
             url: run.html_url,
             title: run.display_title,
@@ -241,7 +263,9 @@ struct LabEvent {
 impl LabEvent {
     fn read(self) -> Result<WorkflowRun, Error> {
         let pipeline = self.object_attributes;
+        let state = status_state(Forge::GitLab, &pipeline.status, false);
         Ok(WorkflowRun {
+            stopped: stopped(state, pipeline.finished_at.clone())?,
             changed: latest([pipeline.finished_at, pipeline.created_at])?,
             actor: self.user.map(Account::from),
             source: self.project.read(),
@@ -252,7 +276,7 @@ impl LabEvent {
             event: pipeline.source,
             reference: pipeline.reference,
             sha: pipeline.sha,
-            state: status_state(Forge::GitLab, &pipeline.status, false),
+            state,
             said: pipeline.status,
             url: pipeline.url,
             title: None,
@@ -274,6 +298,7 @@ struct ForgejoRun {
     commit_sha: Option<String>,
     html_url: Option<String>,
     updated: Option<String>,
+    stopped: Option<String>,
     trigger_user: Option<HubUser>,
     repository: HubInfo,
 }
@@ -287,7 +312,9 @@ struct ForgejoEvent {
 impl ForgejoEvent {
     fn read(self) -> Result<WorkflowRun, Error> {
         let run = self.run;
+        let state = ran_state(Forge::Forgejo, &run.status, false);
         Ok(WorkflowRun {
+            stopped: stopped(state, run.stopped)?,
             changed: latest([run.updated])?,
             actor: run.trigger_user.map(Account::from),
             source: run.repository.read(Forge::Forgejo),
@@ -298,7 +325,7 @@ impl ForgejoEvent {
             event: run.event,
             reference: run.prettyref,
             sha: run.commit_sha,
-            state: ran_state(Forge::Forgejo, &run.status, false),
+            state,
             said: run.status,
             url: run.html_url,
             title: run.title,

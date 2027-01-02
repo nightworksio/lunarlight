@@ -89,7 +89,25 @@ impl Sealer for Echo {
                 }),
         )
     }
+
+    /// What is after the name of the form, opened as `open` opens it, so
+    /// that neither answers for the other.
+    fn open_earlier(
+        &self,
+        key: &SharedKey,
+        sealing: Sealing<'_>,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        self.open(
+            key,
+            sealing,
+            sealed.strip_prefix(EARLIER).unwrap_or_default(),
+        )
+    }
 }
+
+/// What `Echo` has before a value in the earlier form.
+const EARLIER: &[u8] = b"earlier|";
 
 fn shared() -> SharedKey {
     SharedKey::from_text(&Secret::named("HOOK", "Jefe".to_owned())).unwrap()
@@ -113,12 +131,19 @@ fn verified(verifier: &impl Verifier) -> Result<bool, CryptoError> {
     testing::ready(verifier.verify(Algorithm::HmacSha384, (&shared).into(), b"same", b"same"))
 }
 
-fn sealed(sealer: &impl Sealer) -> (Vec<u8>, Vec<u8>) {
+fn sealed(sealer: &impl Sealer) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     let key = shared();
     let sealing = Sealing::new("token", b"record");
     let closed = testing::ready(sealer.seal(&key, sealing, b"ghs_minted")).unwrap();
     let opened = testing::ready(sealer.open(&key, sealing, &closed)).unwrap();
-    (closed, opened.expose().clone())
+    let earlier = [EARLIER, &closed].concat();
+    let read = testing::ready(sealer.open_earlier(&key, sealing, &earlier)).unwrap();
+    assert!(
+        testing::ready(sealer.open(&key, sealing, &earlier)).is_err(),
+        "the earlier form is opened by name alone"
+    );
+    assert!(testing::ready(sealer.open_earlier(&key, sealing, &closed)).is_err());
+    (closed, opened.expose().clone(), read.expose().clone())
 }
 
 #[test]
@@ -131,6 +156,7 @@ fn an_implementation_answers_with_what_it_was_handed() {
         sealed(&Echo),
         (
             b"HOOK|token|record|ghs_minted".to_vec(),
+            b"ghs_minted".to_vec(),
             b"ghs_minted".to_vec()
         )
     );
@@ -143,7 +169,7 @@ fn an_implementation_answers_with_what_it_was_handed() {
         })
     );
     let other = Sealing::new("other", b"record");
-    let (sealed, _) = sealed(&Echo);
+    let (sealed, ..) = sealed(&Echo);
     assert_eq!(
         testing::ready(Echo.open(&shared(), other, &sealed)).unwrap_err(),
         CryptoError::Unsealed {
@@ -221,6 +247,14 @@ fn a_boxed_port_answers_as_the_port_does() {
             .as_slice(),
         b"x"
     );
+    let earlier = [EARLIER, &sealed].concat();
+    assert_eq!(
+        testing::ready(Echo.open_earlier_boxed(&shared, sealing, &earlier))
+            .unwrap()
+            .expose()
+            .as_slice(),
+        b"x"
+    );
 }
 
 #[test]
@@ -235,11 +269,11 @@ fn what_a_value_is_sealed_for_is_its_purpose_and_its_bound_data() {
         }
     );
     assert_eq!(
-        sealing.with_cipher(Cipher::ChaCha20Poly1305).cipher,
+        sealing.cipher(Cipher::ChaCha20Poly1305).cipher,
         Cipher::ChaCha20Poly1305
     );
     assert_eq!(Cipher::default(), Cipher::Aes256Gcm);
-    assert_eq!((NONCE_LENGTH, TAG_LENGTH), (12, 16));
+    assert_eq!((SEALED_SALT_LENGTH, NONCE_LENGTH, TAG_LENGTH), (16, 12, 16));
 }
 
 #[test]
@@ -247,10 +281,7 @@ fn each_cipher_derives_a_key_of_its_own() {
     let sealing = Sealing::new("token", b"bound");
     assert_eq!(sealing.info().concat(), b"token");
     assert_eq!(
-        sealing
-            .with_cipher(Cipher::ChaCha20Poly1305)
-            .info()
-            .concat(),
+        sealing.cipher(Cipher::ChaCha20Poly1305).info().concat(),
         b"token\0ChaCha20-Poly1305"
     );
     assert_eq!(Sealing::new("", b"").info().concat(), b"");

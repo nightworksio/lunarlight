@@ -23,10 +23,15 @@
 //! ```
 //!
 //! The options of `conform` say what a host has not: `unwinds`, `packs`,
-//! `streams`, `files`, `clients`, for one that is told no address of a
+//! `streams`, `holds`, `files`, `clients`, for one that is told no address of a
 //! request's client, and `leave`. A case that needs what a host has not is
 //! not asked of it. It is asked instead what a host without it answers, where
 //! the suite says.
+//!
+//! A host that runs a job an answer wakes serves [`waking`] too, and asks
+//! `waking(send, log)` of the suite, which answers what of it did not run at
+//! its instant. One that waits for no instant says so in its documentation,
+//! and logs so through [`App::unwoken`].
 //!
 //! What it answers:
 //!
@@ -67,7 +72,8 @@
 //! - Where [`waking`] added them, for a host that fires a job an answer
 //!   wakes: `POST /wake`, `woken`, which wakes the job `tick` at the instant
 //!   its query's `at` names, in whole milliseconds since the epoch, as
-//!   JavaScript counts one. `tick` writes `ticked` as it runs, and the work
+//!   JavaScript counts one; and `POST /wake/chime`, the same of the job
+//!   `chime`, which writes `chimed` and wakes `tick` in its turn. `tick` writes `ticked` as it runs, and the work
 //!   after the answer it ran beside writes `after the tick`: before it ran
 //!   there is no work after an answer, so a host that does the work after a
 //!   job an answer woke is told apart from one that leaves it.
@@ -75,6 +81,12 @@
 //!   `left`, which leaves a piece of work to be done once it is answered;
 //!   and `POST /later/twice`, which asks for two places where [`PLACES`]
 //!   holds one, and is answered `503` as `busy`, with a `Retry-After`.
+//!   `POST /later/panicked` leaves a piece that panics, and
+//!   `GET /later/told` answers why it was told it is not done, `panicked`,
+//!   or `nothing` until it is: a host whose process unwinds is asked both.
+//! - Where [`holding`] added them, for a host that holds a connection open:
+//!   `GET /ticks`, a stream of the events `one`, `two` and `three`; and `GET
+//!   /talk`, a WebSocket that says back each text it is told.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -105,7 +117,7 @@
 
 use std::hint::black_box;
 use std::num::NonZeroUsize;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use http::header::{CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE};
@@ -118,10 +130,10 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
-    Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors,
+    Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyError, BodyStream, Cors,
     Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Later, Leave, Limits, Need,
     Packed, Path, Peer, Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds,
-    TrustedProxies, Wiring, before_fn,
+    TrustedProxies, Undone, Wiring, before_fn,
 };
 
 /// The path of the script that asks a host the shared suite, in the checkout
@@ -248,7 +260,9 @@ where
         .get("/long", long)?
         .get("/own", own)?
         .get("/greeting", greeting)?
-        .get("/panicking", || async { panicking(black_box(false)) })?
+        .get("/panicking", || async {
+            panicking::panicking(black_box(false))
+        })?
         .get("/limited", counted)?
         .get("/noted", noted)?
         .fallback(elsewhere)?
@@ -275,6 +289,19 @@ pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
         .get("/large", large)
 }
 
+/// `app`, with a stream of events and a socket: for a host that holds a
+/// connection open past its answer. It is added last, as what it answers is
+/// an application that holds one.
+///
+/// # Errors
+///
+/// [`RouteError`] where one cannot be added, which none of them is.
+#[cfg(all(feature = "sse", feature = "socket"))]
+pub fn holding<K: crate::Hold>(app: App<(), K>) -> Result<App<(), crate::Held>, RouteError> {
+    app.events("/ticks", held::ticks)?
+        .socket("/talk", held::talk)
+}
+
 /// `app`, its handlers' work after their answers held to [`PLACES`], with
 /// the route that leaves a piece of it and the one that finds no place.
 /// Every host does the work after an answer, so every host's test adds
@@ -284,9 +311,35 @@ pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
 ///
 /// [`RouteError`] where one cannot be added, which none of them is.
 pub fn later(app: App<()>) -> Result<App<()>, RouteError> {
+    let told = Told::default();
+    let telling = Arc::clone(&told);
     app.later(Later::new(PLACES))
         .post("/later", left)?
-        .post("/later/twice", twice)
+        .post("/later/twice", twice)?
+        .post("/later/panicked", move |leave: Leave| {
+            std::future::ready(failing(&leave, Arc::clone(&telling)))
+        })?
+        .get("/later/told", move || {
+            let why = *told.lock().unwrap_or_else(PoisonError::into_inner);
+            std::future::ready(why.map_or("nothing", Undone::kind))
+        })
+}
+
+/// Why the piece of work that panics was told it is not done, once it was.
+type Told = Arc<Mutex<Option<Undone>>>;
+
+/// Leaves a piece of work that panics, and writes into `told` why it was not
+/// done.
+fn failing(leave: &Leave, told: Told) -> Result<&'static str, Refusal> {
+    let work = async {
+        panicking::panicking(black_box(false));
+    };
+    leave
+        .place()?
+        .leave("conformance", work, move |why| async move {
+            *told.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+        });
+    Ok("left")
 }
 
 /// Leaves a piece of work, which is done at once.
@@ -304,7 +357,7 @@ async fn twice(leave: Leave) -> Result<&'static str, Refusal> {
 }
 
 /// How many bytes its body has, none of them kept.
-async fn measured(mut body: BodyStream) -> Result<String, BodyFault> {
+async fn measured(mut body: BodyStream) -> Result<String, BodyError> {
     while body.piece().await?.is_some() {}
     Ok(format!("{} bytes", body.read()))
 }
@@ -443,8 +496,8 @@ async fn item(path: Path) -> String {
     path.get("id").unwrap_or_default().to_owned()
 }
 
-async fn echo(Body(body): Body) -> Vec<u8> {
-    body
+async fn echo(body: Body) -> Vec<u8> {
+    body.into_vec()
 }
 
 async fn peer(peer: Option<Peer>) -> &'static str {
@@ -502,9 +555,9 @@ async fn greeting() -> Response {
 
 /// The receipt of what it was sent, and a cookie, which is left out of the
 /// answer to the same request sent again.
-async fn receipt(Body(body): Body) -> Response {
+async fn receipt(body: Body) -> Response {
     let mut said = b"receipt for ".to_vec();
-    said.extend(body);
+    said.extend_from_slice(&body);
     let mut receipt = Response::new(said);
     *receipt.status_mut() = StatusCode::CREATED;
     let headers = receipt.headers_mut();
@@ -512,13 +565,6 @@ async fn receipt(Body(body): Body) -> Response {
     let text = HeaderValue::from_static("text/plain; charset=utf-8");
     headers.insert(CONTENT_TYPE, text);
     receipt
-}
-
-/// Panics unless `holds`, which is what the suite asks of it, saying a
-/// password that neither the answer nor the log may show.
-fn panicking(holds: bool) -> &'static str {
-    assert!(holds, "the suite asks for a panic, password=hunter2");
-    "calm"
 }
 
 async fn counted() -> &'static str {
@@ -531,7 +577,7 @@ async fn noted(query: Query) -> Result<String, Refusal> {
 
 /// The application's own answer to a request of `/noted` that names no
 /// `note`, and none to any other refusal.
-fn written(refusal: &Refusal, _: Option<&dyn crate::Reader>) -> Option<Response> {
+fn written(refusal: &Refusal, _: &Parts, _: Option<&dyn crate::Reader>) -> Option<Response> {
     if !matches!(refusal, Refusal::Missing { .. }) {
         return None;
     }
@@ -543,7 +589,7 @@ fn written(refusal: &Refusal, _: Option<&dyn crate::Reader>) -> Option<Response>
 }
 
 /// What answers each path no route matches.
-async fn elsewhere(request: Request<Vec<u8>>) -> Result<String, Refusal> {
+async fn elsewhere(request: Request<Body>) -> Result<String, Refusal> {
     let rest = request.uri().path().strip_prefix("/elsewhere/");
     let rest = rest.ok_or(Refusal::NotFound)?;
     let (method, length) = (request.method(), request.body().len());
@@ -557,6 +603,10 @@ async fn desk() -> &'static str {
 async fn member(path: Path) -> String {
     path.get("name").unwrap_or_default().to_owned()
 }
+
+#[cfg(all(feature = "sse", feature = "socket"))]
+mod held;
+mod panicking;
 
 #[cfg(test)]
 mod tests;

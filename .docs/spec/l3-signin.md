@@ -277,7 +277,7 @@ nothing prints one.
   answer, or one taken to another browser, is `no_flow`. Its state is
   held to the one kept, and its issuer to the provider's where the
   application names it (RFC 9207); its code is exchanged with the
-  verifier; and an `OpenID` provider's ID token is checked by `webhook`'s
+  verifier; and an `OpenID` provider's ID token is checked by `openid`'s
   rules, held to the nonce kept and to the access token and the code its
   hashes name. A sign-in at an `OpenID` provider asks for the scope
   `openid` beside the application's.
@@ -389,7 +389,11 @@ nothing prints one.
   subject, under a key of 32 bytes or more: one copied into another
   account's record opens there for nobody. A key that was replaced is
   named with `sealed_before`, and a secret it sealed is sealed under the
-  new one as its next code holds.
+  new one as its next code holds. A secret in `crypto`'s earlier form is
+  opened too, unasked, under each of these keys once none opened it in the
+  form secrets are sealed in, and is sealed anew with its next code. A
+  factor lasts as long as its account, and nobody else could have sealed
+  it. A cookie of that form is none, and its holder signs in again.
 - **Enrolment.** The secret is shown once, as base32 and as the
   `otpauth://` address, and waits ten minutes for a first code. Until one
   holds the account's sign-in is as it was, and an app enrolled before
@@ -481,7 +485,7 @@ that sends what a sign-in says as mail.
 
 - A link that verifies or resets is written into the program's `Wording`. A
   sign-in link's mail is sent as `signin` wrote it.
-- The port answers `Unsent` for any failure. Why is told to what the
+- The port answers `NoticesError` for any failure. Why is told to what the
   program names, by the notice's kind and an error that holds neither an
   address nor a link.
 - A wording that leaves a notice out is refused as the notifier is made,

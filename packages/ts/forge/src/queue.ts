@@ -131,7 +131,10 @@ export class Queueing implements Flow<undefined> {
             return { act: 'send', request: this.#cancel(OLDER_CANCEL) };
         }
         if (status === 404) {
-            throw new ForgeError('missing', { status, said: refused(forge, response).said });
+            throw new ForgeError('missing', {
+                status,
+                answered: refused(forge, response).answered,
+            });
         }
         switch (this.#stage) {
             case 'node': {

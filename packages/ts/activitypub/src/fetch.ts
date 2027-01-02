@@ -21,7 +21,7 @@ import { identified } from './request.ts';
  * ActivityPub JSON, saying it is sent by `agent`, and reading no more of the answer than `rules`
  * read of a document. An `agent` that cannot be written as one header is http's `HeaderError`.
  */
-export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
+export function fetching(id: string, rules: Rules, agent: string): HttpRequest {
     if (rules.ids.origin(id) === undefined) {
         throw refused('bad_id');
     }
@@ -35,7 +35,7 @@ export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
 }
 
 /**
- * The body of `response`, the answer to a {@link fetch}, where it is a document: its media type is
+ * The body of `response`, the answer to a {@link fetching}, where it is a document: its media type is
  * read as `given` says, strictly unless a caller asks otherwise.
  */
 export function answered(response: HttpResponse, given: Rules = rules()): Uint8Array {

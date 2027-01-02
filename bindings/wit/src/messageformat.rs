@@ -11,37 +11,42 @@ use crate::bindings::exports::nightworksio::lunarlight::messageformat::{
     Answer as Answered, Argument, Call, Category, Failure, Fault, Finding, FormatCall, Formatted,
     Formatting, Guest, GuestMessage, GuestPluralForms, GuestPluralRules, GuestQuestion, Input,
     Mapping, Markup, Message, MessageBorrow, Part, PluralForms, PluralRules, PseudoOptions,
-    Question, Refusal, Resolved, Sample, SelectCall, Syntax, ValueOption, Writing, WrittenValue,
+    Question, Refusal, Resolved, Sample, SelectCall, Syntax, Unreadable, ValueOption, Writing,
+    WrittenValue,
 };
-use crate::crossing::{Answer, DEEPEST, Request, answered, counted, kind, length, quiet};
+use crate::crossing::{
+    Answer, MOST_DEPTH, Request, answered, counted, kind, length, quiet, unread,
+};
 
 impl From<Failed> for Failure {
     fn from(failure: Failed) -> Self {
-        let faults = failure.detail.get("errors").cloned().unwrap_or_default();
-        let faults: Vec<Fault> = read(faults).unwrap_or_default();
+        // The kinds of an error of a message are the message's, each beside
+        // its place in `faults`. Errors that cannot be read are a fault of
+        // the component's.
+        let faults = failure
+            .detail
+            .get("errors")
+            .cloned()
+            .map(read::<Vec<Fault>>);
+        let kind = match faults {
+            Some(Ok(faults)) if !faults.is_empty() => Refusal::Unreadable(Unreadable {
+                kind: failure.kind.to_owned(),
+                faults,
+            }),
+            Some(Err(_)) => Refusal::Unanswered,
+            None | Some(Ok(_)) => kind(&failure, None, Refusal::Other),
+        };
         Self {
-            // The kinds of an error of a message are the message's, each
-            // beside its place in `faults`.
-            kind: if faults.is_empty() {
-                kind(&failure, None, Refusal::Other)
-            } else {
-                Refusal::Unreadable(failure.kind.to_owned())
-            },
+            kind,
             said: crate::said::of(&failure),
             message: failure.message,
-            faults,
         }
     }
 }
 
 /// `value` as a type of the world.
 fn read<T: DeserializeOwned>(value: Json) -> Result<T, Failed> {
-    serde_json::from_value(value).map_err(|_| {
-        Failed::new(
-            Failed::UNANSWERED,
-            "the engine answered what the world has no type for",
-        )
-    })
+    serde_json::from_value(value).map_err(|_| unread())
 }
 
 /// The name of `syntax`, as the bridge takes it.
@@ -92,7 +97,7 @@ fn nested(options: &[ValueOption]) -> Result<Json, Failed> {
                 holder.saturating_add(1)
             }
         };
-        if depth > DEEPEST {
+        if depth > MOST_DEPTH {
             return Err(refused("the options are deeper than they are read"));
         }
         depths.push(depth);
@@ -268,18 +273,17 @@ impl GuestMessage for Written {
         Ok(Message::new(Self(message)))
     }
 
-    fn arguments(&self) -> Vec<(String, Argument)> {
-        let arguments: BTreeMap<String, Argument> =
-            answered(&self.0.arguments()).unwrap_or_default();
-        arguments.into_iter().collect()
+    fn arguments(&self) -> Result<Vec<(String, Argument)>, Failure> {
+        let arguments: BTreeMap<String, Argument> = answered(&self.0.arguments())?;
+        Ok(arguments.into_iter().collect())
     }
 
     fn check(&self, locale: String) -> Result<Vec<Finding>, Failure> {
         Ok(answered(&self.0.check(&locale)?)?)
     }
 
-    fn compare(&self, source: MessageBorrow<'_>) -> Vec<Finding> {
-        answered(&self.0.compare(&source.get::<Self>().0)).unwrap_or_default()
+    fn compare(&self, source: MessageBorrow<'_>) -> Result<Vec<Finding>, Failure> {
+        Ok(answered(&self.0.compare(&source.get::<Self>().0))?)
     }
 
     fn format(&self, writing: Writing) -> Formatting {
@@ -294,11 +298,16 @@ impl GuestMessage for Written {
 pub struct Counted(messageformat::PluralRules);
 
 /// What `written`, an object by the name of a category, says of each.
-fn by_category<T: DeserializeOwned>(written: &str) -> Vec<(Category, T)> {
-    let named: BTreeMap<String, T> = answered(written).unwrap_or_default();
+///
+/// # Errors
+///
+/// A [`Failed`] of kind `unanswered` where it is of another shape, or
+/// names a category the world has no case for.
+fn by_category<T: DeserializeOwned>(written: &str) -> Result<Vec<(Category, T)>, Failed> {
+    let named: BTreeMap<String, T> = answered(written)?;
     named
         .into_iter()
-        .filter_map(|(name, value)| Some((serde_json::from_value(name.into()).ok()?, value)))
+        .map(|(name, value)| Ok((read(name.into())?, value)))
         .collect()
 }
 
@@ -319,12 +328,12 @@ impl GuestPluralRules for Counted {
         Ok(read(self.0.category(&number)?.into())?)
     }
 
-    fn categories(&self) -> Vec<(Category, String)> {
-        by_category(&self.0.categories())
+    fn categories(&self) -> Result<Vec<(Category, String)>, Failure> {
+        Ok(by_category(&self.0.categories())?)
     }
 
-    fn samples(&self) -> Vec<(Category, Sample)> {
-        by_category(&self.0.samples())
+    fn samples(&self) -> Result<Vec<(Category, Sample)>, Failure> {
+        Ok(by_category(&self.0.samples())?)
     }
 }
 

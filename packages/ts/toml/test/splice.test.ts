@@ -154,11 +154,17 @@ describe('a TOML section spliced in', () => {
     });
 
     test('is a section alone', () => {
-        expect(refused('', ['t'], 'x = 1\n', ['x'])).toEqual(['mismatch', 0, ['x']]);
-        expect(refused('', ['t'], '[a.b]\n', ['a'])).toEqual(['mismatch', 1, ['a']]);
-        expect(refused('', ['t'], 't = { k = 1 }\n', ['t'])).toEqual(['mismatch', 0, ['t']]);
-        expect(refused('', ['t'], '[[p]]\n', ['p'])).toEqual(['mismatch', 2, ['p']]);
-        expect(refused('', ['t'], '[t]\n', ['u'])).toEqual(['no_path', 0, ['u']]);
+        // About the file spliced from, by kinds of its own.
+        expect(refused('', ['t'], 'x = 1\n', ['x'])).toEqual(['source_mismatch', 0, ['x']]);
+        expect(refused('', ['t'], 'x = 1\n', ['x', 'y'])).toEqual([
+            'source_mismatch',
+            0,
+            ['x', 'y'],
+        ]);
+        expect(refused('', ['t'], '[a.b]\n', ['a'])).toEqual(['source_mismatch', 1, ['a']]);
+        expect(refused('', ['t'], 't = { k = 1 }\n', ['t'])).toEqual(['source_mismatch', 0, ['t']]);
+        expect(refused('', ['t'], '[[p]]\n', ['p'])).toEqual(['source_mismatch', 2, ['p']]);
+        expect(refused('', ['t'], '[t]\n', ['u'])).toEqual(['no_source', 0, ['u']]);
         expect(refused('a = 1\n', [], '[t]\n', ['t'])).toEqual(['no_path', 0, []]);
         expect(refused('t = { k = 1 }\n', ['t', 'u'], '[t]\n', ['t'])).toEqual([
             'mismatch',

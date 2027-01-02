@@ -126,17 +126,15 @@ message = "the URL has a fragment"
 
 # Why a text is no name of a host, and where.
 
-[host.at_byte]
-note = "It is said of a text that is no name of a host. The fault is a message of its own that says what is wrong with it, and the byte where in the text it is, counted from 0."
-message = "{$fault}, at byte {$at :integer useGrouping=never}"
-arguments.fault = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 # Why no request carries a credential.
 
 [credential.refused]
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "the credential is empty, or holds a character its header cannot carry as it is written"
+
+[name.refused]
+note = "The name is one a security header holds, such as the name of a group a browser reports to. A header is a line at the head of an answer."
+message = "the name is empty or holds a character its header has no place for"
 
 [explained.credential.what]
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
@@ -149,6 +147,54 @@ message = "No request carries it, so it is sent nowhere."
 [explained.credential.todo]
 note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
 message = "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says."
+
+[explained.service.unasked]
+note = "A service is what a request was sent to."
+message = "Nothing was asked of the service."
+
+[explained.service.unused]
+note = "A service is what a request was sent to."
+message = "Nothing the service answered was used."
+
+[explained.service.unanswered.what]
+note = "A service is what a request was sent to."
+message = "The service did not answer."
+
+[explained.service.unanswered.means]
+note = "The request is the one sent to a service."
+message = "The request may or may not have reached it."
+
+[explained.service.unanswered.todo]
+note = "A service is what a request was sent to."
+message = "Check that the service can be reached from here, then try again."
+
+[explained.service.waiting.what]
+note = "A service is what a request was sent to."
+message = "The service asks to be left alone for a while."
+
+[explained.service.waiting.todo]
+note = "It is the service that asked to be left alone."
+message = "Wait as long as it asked, then ask again."
+
+[explained.service.unread.what]
+note = "The answer is the service's."
+message = "The service's answer cannot be read."
+
+[explained.service.unread.todo]
+note = "A service is what a request was sent to."
+message = "Try again later, and report the service if it answers the same."
+
+[explained.name.what]
+note = "The name is one a security header holds, such as the name of a group a browser reports to."
+message = "A name for a security header is not written as the header takes one."
+
+[explained.name.means]
+note = "The header is a line at the head of an answer, which tells a browser what a page may do."
+message = "No header holds it, and nothing was set by it."
+
+[explained.name.todo]
+note = "`csp-endpoint` is an example, and stays as it is."
+message = "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature."
 
 # That nothing answered a request.
 
@@ -206,3 +252,79 @@ note = "A service is what a request was sent to. The fault is a message of its o
 message = "{$fault} ({$status :integer useGrouping=never})"
 arguments.fault = { kind = "message", shown = "public" }
 arguments.status = { kind = "whole", shown = "public" }
+
+[answer.said]
+note = "The fault is a message of its own. What is said is what the service answered of it, in its own words."
+message = "{$fault}: {$said}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.said = { kind = "text", shown = "private", holds = "words" }
+
+# Why a traceparent was not read.
+
+[traceparent.malformed]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
+message = "the traceparent is not of the form W3C Trace Context writes"
+
+[traceparent.forbidden_version]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
+message = "the traceparent is of the version ff, which is none"
+
+[traceparent.trailing]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The flags are its last field."
+message = "the traceparent of version 00 has more after its flags"
+
+[traceparent.zero_trace_id]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
+message = "the traceparent names a trace that is all zero"
+
+[traceparent.zero_parent_id]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it. The parent is the part of the trace the request was made in."
+message = "the traceparent names a parent that is all zero"
+
+# Why a tracestate was not read.
+
+[tracestate.member]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "a member of the tracestate has no `=`"
+
+[tracestate.key]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "a key of the tracestate is not of the form W3C Trace Context writes"
+
+[tracestate.value]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "a value of the tracestate is not of the form W3C Trace Context writes"
+
+[tracestate.repeated]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "a key of the tracestate is given twice"
+
+[tracestate.too_many]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "the tracestate holds more than 32 members"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.traceparent.what]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
+message = "A traceparent could not be read."
+
+[explained.traceparent.means]
+note = "A span is one step of a trace, which follows a request through several services."
+message = "The request is traced as the first span of a trace of its own."
+
+[explained.traceparent.todo]
+note = "A traceparent is a header that says which trace a request belongs to, as the standard W3C Trace Context writes it."
+message = "Send a traceparent as W3C Trace Context writes one."
+
+[explained.tracestate.what]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "A tracestate could not be read."
+
+[explained.tracestate.means]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "The trace is carried on without what the services before kept of their own."
+
+[explained.tracestate.todo]
+note = "A tracestate is a header in which the services of a trace keep something of their own, in members such as key=value, as the standard W3C Trace Context writes it."
+message = "Send a tracestate as W3C Trace Context writes one."

@@ -1,11 +1,9 @@
 //! The ports a connection is made through, and each as a trait object.
 
-pub use lunarlight_port::Boxed;
-
-use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 
 use crate::dial::Dial;
+use crate::error::SocketError;
 use crate::handshake::Handshake;
 use crate::received::Received;
 
@@ -35,7 +33,7 @@ lunarlight_port::port! {
         ///
         /// Where it may not be made, could not be, or broke off while TLS
         /// was agreed, as the error's kind says.
-        fn dial(&self, dial: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> + Send => dial_boxed;
+        fn dial(&self, dial: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, SocketError>> + Send => dial_boxed;
     }
 
     /// [`Dialer`] as a trait object: every `Dialer` is one.
@@ -63,7 +61,7 @@ lunarlight_port::port! {
     ///   exposed there and nowhere else, and where the connection is not yet
     ///   secured a policy may refuse it, as [`Guarded`](crate::Guarded) does.
     /// - **Its words hold no secret.** A reason it fails with passes through
-    ///   [`HttpError::new`], which takes out what reads as a credential.
+    ///   [`SocketError::new`], which takes out what reads as a credential.
     pub trait Stream: Send {
         /// The next bytes received, into `buffer`, and how many; 0 where the
         /// other side closed the connection, or `buffer` is empty.
@@ -71,7 +69,7 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// Where the connection broke off.
-        fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> + Send => read_boxed;
+        fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, SocketError>> + Send => read_boxed;
 
         /// Sends `text`, each secret in it as its value.
         ///
@@ -79,7 +77,7 @@ lunarlight_port::port! {
         ///
         /// Where the connection broke off, or what stands in front of it
         /// refused to write a secret over it before it is secured.
-        fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send => write_boxed;
+        fn write(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send => write_boxed;
 
         /// TLS in place, the certificate checked for the dial's host.
         ///
@@ -87,7 +85,7 @@ lunarlight_port::port! {
         ///
         /// Where it is secured already, more was received than was read,
         /// or TLS could not be agreed.
-        fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> + Send => start_tls_boxed;
+        fn start_tls(&mut self) -> impl Future<Output = Result<(), SocketError>> + Send => start_tls_boxed;
 
         /// Whether it is secured with TLS now.
         fn secured(&self) -> bool => secured_erased;
@@ -124,7 +122,7 @@ lunarlight_port::port! {
         /// Where it may not be opened, could not be, or the other side
         /// answered the handshake with anything but its acceptance; a
         /// redirect is refused, with its status in the reason.
-        fn open(&self, handshake: Handshake) -> impl Future<Output = Result<Box<dyn DynWebSocket>, HttpError>> + Send => open_boxed;
+        fn open(&self, handshake: Handshake) -> impl Future<Output = Result<Box<dyn DynWebSocket>, SocketError>> + Send => open_boxed;
     }
 
     /// [`WebSockets`] as a trait object: every `WebSockets` is one.
@@ -140,27 +138,33 @@ lunarlight_port::port! {
     /// [`Received::Heard`], as a pong is, so a protocol judges silence by its
     /// own clock. A message longer than the handshake allowed closes it with
     /// `1009`, and is received as that close.
+    ///
+    /// Once it is over, every receive answers a close: with the code it
+    /// closed with first, whichever side closed it, or none where it broke off.
     pub trait WebSocket: Send {
         /// Sends `text` as a text message, each secret in it as its value.
+        ///
+        /// A send given up on before it is done may still arrive, so the same
+        /// message sent again may come twice.
         ///
         /// # Errors
         ///
         /// Where the socket is closed or broke off.
-        fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), HttpError>> + Send => send_boxed;
+        fn send(&mut self, text: SecretText) -> impl Future<Output = Result<(), SocketError>> + Send => send_boxed;
 
         /// Sends `bytes` as a binary message.
         ///
         /// # Errors
         ///
         /// Where the socket is closed or broke off.
-        fn send_binary(&mut self, bytes: Vec<u8>) -> impl Future<Output = Result<(), HttpError>> + Send => send_binary_boxed;
+        fn send_binary(&mut self, bytes: Vec<u8>) -> impl Future<Output = Result<(), SocketError>> + Send => send_binary_boxed;
 
         /// What arrived next.
         ///
         /// # Errors
         ///
         /// Where the socket broke off without a close.
-        fn receive(&mut self) -> impl Future<Output = Result<Received, HttpError>> + Send => receive_boxed;
+        fn receive(&mut self) -> impl Future<Output = Result<Received, SocketError>> + Send => receive_boxed;
 
         /// Sends a ping, and answers whether it could: a host whose sockets
         /// have no pings to send, as a Worker's have not, answers `false`,
@@ -169,7 +173,7 @@ lunarlight_port::port! {
         /// # Errors
         ///
         /// Where the socket is closed or broke off.
-        fn ping(&mut self) -> impl Future<Output = Result<bool, HttpError>> + Send => ping_boxed;
+        fn ping(&mut self) -> impl Future<Output = Result<bool, SocketError>> + Send => ping_boxed;
 
         /// Closes it with `code`, as RFC 6455 numbers a close: `1000` where
         /// all is done, or one the protocol gives a meaning of its own.

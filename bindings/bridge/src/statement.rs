@@ -142,9 +142,7 @@ pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
 /// by its name there, such as `line`, each as a text: a package that says it
 /// in another language makes the message of them anew.
 fn refused(error: &Error) -> Failure {
-    let mut failure = Failure::new(error.kind(), error)
-        .explained_by(error)
-        .said_by(error);
+    let mut failure = Failure::new(error.kind(), error).said_by(error);
     for given in error.said().arguments() {
         if let Argument::Whole(number) = given.argument() {
             failure = failure.with(given.name(), number.to_string());
@@ -209,7 +207,7 @@ mod tests {
         let short = r#"{ "year": 2026, "format": "mt940", "limits": { "line": 20 } }"#;
         assert_eq!(
             refused(MT940, short),
-            ("line_too_long", json!({ "line": "1", "limit": "20" }))
+            ("line_too_long", json!({ "line": "1", "most": "20" }))
         );
         let lacking =
             include_bytes!("../../../vectors/statement/csv/ing-nl/without-mededelingen.csv");

@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "call/webhook/json-with-a-key-twice",
+  "input": {
+    "call": "json",
+    "target": {
+      "vendor": "webhook",
+      "webhook": "https://hooks.example/in/abc"
+    },
+    "json": "{\"a\":1,\"a\":2}"
+  },
+  "expect": {
+    "error": "bad_payload"
+  }
+}

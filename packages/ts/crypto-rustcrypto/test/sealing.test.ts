@@ -1,11 +1,10 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Cipher,
     CryptoError,
     type Sealing,
+    SealingKey,
     SharedKey,
-    fromHex,
-    hex,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
@@ -16,9 +15,11 @@ import {
     chacha20Poly1305Sealed,
     poly1305,
 } from '../src/chacha.ts';
-import { open, seal } from '../src/index.ts';
+import { open, openEarlier, openUnder, seal, sealUnder } from '../src/index.ts';
+import { tables } from '../../tools/files.ts';
 import { leftovers } from '../../tools/leftovers.ts';
 import { handed, wiped } from './handed.ts';
+import { fromHex, hex } from '@nightworksio/lunarlight-encoding';
 
 function bytes(text: string): Uint8Array<ArrayBuffer> {
     const read = fromHex(text);
@@ -146,29 +147,29 @@ describe('ChaCha20-Poly1305 of RFC 8439', () => {
 
 /** The key the Rust adapter's tests seal under, and what they seal. */
 const key = (): SharedKey => SharedKey.fromText(Secret.named('APP', "the App's key"));
-const NONCE = (bytes: Uint8Array<ArrayBuffer>): void => {
+/** The bytes 0 to 27 drawn: a salt and a nonce. */
+const DRAWN = (bytes: Uint8Array<ArrayBuffer>): void => {
     bytes.set(Uint8Array.from({ length: bytes.length }, (_, at) => at));
 };
 
+/** How long a sealed value's salt, nonce and tag are, as the crate's tables say. */
+const {
+    salt_length: SALT,
+    nonce_length: NONCE,
+    tag_length: TAG,
+} = tables('crypto')['SEALED'] as { salt_length: number; nonce_length: number; tag_length: number };
+
 describe('the Sealer port', () => {
-    test('a value is sealed with either cipher as the Rust adapter, OpenSSL and libsodium seal it', async () => {
+    test('a value is sealed with either cipher as the Rust adapter and OpenSSL seal it', async () => {
+        const drawn = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b';
         const sealedBy: readonly (readonly [Cipher | undefined, string])[] = [
-            [
-                undefined,
-                '000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1',
-            ],
-            [
-                'AES-256-GCM',
-                '000102030405060708090a0b47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1',
-            ],
-            [
-                'ChaCha20-Poly1305',
-                '000102030405060708090a0b2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f',
-            ],
+            [undefined, `${drawn}c8da09ea83282817026746170c400bff0e69fd635f06def3014a`],
+            ['AES-256-GCM', `${drawn}c8da09ea83282817026746170c400bff0e69fd635f06def3014a`],
+            ['ChaCha20-Poly1305', `${drawn}667bd85be5782fecb45b7838a00ce6cb699e103f5f6daa3a4554`],
         ];
         for (const [cipher, expected] of sealedBy) {
             const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
-            const sealed = await seal(key(), token, utf8('ghs_minted'), NONCE);
+            const sealed = await seal(key(), token, utf8('ghs_minted'), DRAWN);
             expect(hex(sealed)).toBe(expected);
             const opened = await open(key(), token, sealed);
             expect(opened).toBeInstanceOf(SecretBytes);
@@ -182,8 +183,13 @@ describe('the Sealer port', () => {
             const other: Cipher = cipher === 'AES-256-GCM' ? 'ChaCha20-Poly1305' : 'AES-256-GCM';
             const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
             const sealed = await seal(key(), token, utf8('ghs_minted'));
-            expect(sealed).toHaveLength(12 + 10 + 16);
-            expect(await seal(key(), token, utf8('ghs_minted'))).not.toEqual(sealed);
+            expect([SALT, NONCE, TAG]).toEqual([16, 12, 16]);
+            expect(sealed).toHaveLength(SALT + NONCE + 10 + TAG);
+            const again = await seal(key(), token, utf8('ghs_minted'));
+            expect(again.subarray(0, SALT)).not.toEqual(sealed.subarray(0, SALT));
+            expect(again.subarray(SALT, SALT + NONCE)).not.toEqual(
+                sealed.subarray(SALT, SALT + NONCE),
+            );
             const refused = async (
                 sealing: Sealing,
                 value: Uint8Array<ArrayBuffer>,
@@ -200,21 +206,44 @@ describe('the Sealer port', () => {
             await refused({ ...token, bound: utf8('other') }, sealed);
             await refused({ ...token, cipher: other }, sealed);
             await refused(token, sealed, SharedKey.fromText(Secret.named('OTHER', 'another key')));
-            for (const at of [0, 12, sealed.length - 1]) {
+            for (const at of [0, SALT - 1, SALT, SALT + NONCE, sealed.length - 1]) {
                 const changed = sealed.slice();
                 changed[at] = (changed[at] ?? 0) ^ 1;
                 await refused(token, changed);
             }
-            await refused(token, sealed.slice(0, 27));
-            await refused(token, sealed.slice(0, 11));
+            await refused(token, sealed.slice(0, SALT + NONCE + TAG - 1));
+            await refused(token, sealed.slice(0, SALT + NONCE - 1));
+            await refused(token, sealed.slice(0, SALT - 1));
             await refused(token, new Uint8Array());
             const empty = await seal(key(), token, new Uint8Array());
-            expect(empty).toHaveLength(28);
+            expect(empty).toHaveLength(SALT + NONCE + TAG);
             expect((await open(key(), token, empty)).expose()).toEqual(new Uint8Array());
         }
     });
 
-    test('nothing is sealed without a nonce, and a cipher of no name is refused', async () => {
+    test('a value of the earlier form opens by name alone and as it was sealed', async () => {
+        const nonce = '000102030405060708090a0b';
+        for (const [cipher, text] of [
+            ['AES-256-GCM', '47ec349fd84f0dda1c482d086372fa4ec7df8ddeac7f830d93c1'],
+            ['ChaCha20-Poly1305', '2331508903256f5fb85b5c636dc3de7b469c366cbebcb3b0f60f'],
+        ] as const) {
+            const token: Sealing = { purpose: 'token', bound: utf8('bound'), cipher };
+            const earlier = bytes(nonce + text);
+            const opened = await openEarlier(key(), token, earlier);
+            expect(opened.expose()).toEqual(utf8('ghs_minted'));
+            const unsealed = { name: 'CryptoError', kind: 'unsealed', secretName: 'APP' };
+            await expect(open(key(), token, earlier)).rejects.toMatchObject(unsealed);
+            const sealed = await seal(key(), token, utf8('ghs_minted'));
+            const short = earlier.slice(0, NONCE + TAG - 1);
+            for (const other of [sealed, earlier.slice(0, -1), short, new Uint8Array()]) {
+                await expect(openEarlier(key(), token, other)).rejects.toMatchObject(unsealed);
+            }
+            const empty = { ...token, purpose: 'other' };
+            await expect(openEarlier(key(), empty, earlier)).rejects.toMatchObject(unsealed);
+        }
+    });
+
+    test('nothing is sealed without a salt and a nonce, and a cipher of no name is refused', async () => {
         const token: Sealing = { purpose: 'token', bound: new Uint8Array() };
         const refusal = seal(key(), token, utf8('x'), () => {
             throw new RangeError('no bytes');
@@ -248,5 +277,37 @@ describe('the Sealer port', () => {
                 expect(derived.map((bits) => [bits.length, wiped(bits)])).toEqual([[64, true]]);
             }
         }
+    });
+});
+
+describe('a sealing key', () => {
+    const held = SealingKey.of(SecretBytes.named('INVITE_KEY', COUNTING));
+    const [bound, plain] = [utf8('invitation 42'), utf8('ada@example.com')];
+
+    test('a value is sealed with a nonce of its own, and refused by the name of its key', async () => {
+        const sealed = await sealUnder(held, bound, plain);
+        const again = await sealUnder(held, bound, plain);
+        expect(sealed).toHaveLength(1 + SALT + NONCE + plain.length + TAG);
+        expect([sealed[0], again[0]]).toEqual([1, 1]);
+        expect(again.subarray(1, 1 + SALT)).not.toEqual(sealed.subarray(1, 1 + SALT));
+        expect((await openUnder(held, bound, sealed)).expose()).toEqual(plain);
+        const unsealed = { kind: 'unsealed', secretName: 'INVITE_KEY' };
+        for (const [data, value] of [
+            [utf8('invitation 43'), sealed],
+            [bound, sealed.subarray(1)],
+            [bound, new Uint8Array()],
+        ] as const) {
+            await expect(openUnder(held, data, value)).rejects.toMatchObject(unsealed);
+        }
+    });
+
+    test('nothing is sealed where no bytes are drawn', async () => {
+        const undrawn = (): void => {
+            throw new RangeError('no bytes');
+        };
+        await expect(sealUnder(held, bound, plain, undrawn)).rejects.toMatchObject({
+            kind: 'unsealable',
+            secretName: 'INVITE_KEY',
+        });
     });
 });

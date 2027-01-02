@@ -1,20 +1,27 @@
 // `email` and `idn-email`: a mailbox as SMTP writes one (RFC 5321, section 4.1.2), and as
 // SMTPUTF8 widens it to any script (RFC 6531), as the Rust crate reads each.
+//
+// The dot-atom of a local part and the characters past ASCII it may hold are the ident package's,
+// which `mail` sends to and `prose` finds an address by, so that an address a form takes is one the
+// mailer takes too: no character that hides or reorders text is one. The quoted form and the address
+// literal are this format's own, as JSON Schema asks for them.
 
 import { MOST_LABEL_BYTES } from '@nightworksio/lunarlight-http';
-import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower } from '@nightworksio/lunarlight-shared';
 import { ascii } from '@nightworksio/lunarlight-idna';
+import { beyondAscii, dotAtom } from '@nightworksio/lunarlight-ident';
 
 import { idnDomain } from './idna.ts';
-import { ipv6 } from './uri.ts';
+import { ipv6 } from './ip.ts';
 
 /** The most bytes of a local part and of a domain (RFC 5321, section 4.5.3.1). */
-const LOCAL = 64;
-const DOMAIN = 255;
+const MOST_LOCAL_BYTES = 64;
+const MOST_DOMAIN_BYTES = 255;
 
 /**
  * `Mailbox`: a local part, `@` and a domain or an address in brackets. With `international`, a
- * character past ASCII is taken in the local part, and a label of the domain may be a U-label.
+ * character past ASCII that hides nothing is taken in the local part, and a label of the domain
+ * may be a U-label.
  */
 export function email(text: string, international: boolean): boolean {
     if (!text.includes('@')) {
@@ -24,8 +31,8 @@ export function email(text: string, international: boolean): boolean {
     const local = text.slice(0, at);
     const domain = text.slice(at + 1);
     return (
-        byteLength(local) <= LOCAL &&
-        byteLength(domain) <= DOMAIN &&
+        byteLength(local) <= MOST_LOCAL_BYTES &&
+        byteLength(domain) <= MOST_DOMAIN_BYTES &&
         localPart(local, international) &&
         (literal(domain) || named(domain, international))
     );
@@ -36,28 +43,12 @@ function localPart(local: string, international: boolean): boolean {
     if (local.length >= 2 && local.startsWith('"') && local.endsWith('"')) {
         return quotedContent(local.slice(1, -1), international);
     }
-    return local
-        .split('.')
-        .every(
-            (atom) =>
-                atom !== '' &&
-                Array.from(atom).every((character) => atext(character, international)),
-        );
-}
-
-/**
- * `atext` (RFC 5322, section 3.2.3), and past ASCII with SMTPUTF8. `character` is one character, so
- * the class needs no anchors.
- */
-function atext(character: string, international: boolean): boolean {
-    return (
-        /[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~]/u.test(character) || (international && !ascii(character))
-    );
+    return dotAtom(local, international ? 'utf8' : 'ascii');
 }
 
 /**
  * What a `Quoted-string` holds: printable ASCII but `"` and `\`, a space, and a `\` before any of
- * them, and past ASCII with SMTPUTF8.
+ * them, and with SMTPUTF8 past ASCII what a dot-atom takes there.
  */
 function quotedContent(quoted: string, international: boolean): boolean {
     // Whether the character before was a `\` that quotes this one.
@@ -71,7 +62,7 @@ function quotedContent(quoted: string, international: boolean): boolean {
             }
         } else if (character === '\\') {
             quoting = true;
-        } else if (character === '"' || !(printable || (international && !ascii(character)))) {
+        } else if (character === '"' || !(printable || (international && beyondAscii(character)))) {
             return false;
         }
     }

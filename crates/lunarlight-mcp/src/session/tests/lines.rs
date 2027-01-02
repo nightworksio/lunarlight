@@ -48,7 +48,7 @@ fn a_request_that_states_its_revision_is_answered_with_no_session() {
     );
     let discovered = session.receive(&server(), &alone("3", "server/discover", ""));
     let [Step::Reply(discovered)] = discovered.as_slice() else {
-        unreachable!("{discovered:?}")
+        panic!("{discovered:?}")
     };
     assert!(discovered.contains(r#""supportedVersions":["2026-07-28","2025-11-25""#));
     assert_eq!(session.phase(), Phase::New);

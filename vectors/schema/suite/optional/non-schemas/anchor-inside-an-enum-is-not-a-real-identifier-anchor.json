@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-schemas/anchor-inside-an-enum-is-not-a-real-identifier-anchor",
+  "input": {
+    "description": "anchor inside an enum is not a real identifier ($anchor)",
+    "schema": "{\"$defs\": {\"anchor_in_enum\": {\"enum\": [{\"$anchor\": \"my_anchor\", \"type\": \"null\"}]}, \"real_identifier_in_schema\": {\"$anchor\": \"my_anchor\", \"type\": \"string\"}, \"zzz_anchor_in_const\": {\"const\": {\"$anchor\": \"my_anchor\", \"type\": \"null\"}}}, \"anyOf\": [{\"$ref\": \"#/$defs/anchor_in_enum\"}, {\"$ref\": \"#my_anchor\"}]}",
+    "tests": [
+      {
+        "description": "exact match to enum, and type matches",
+        "data": "{\"$anchor\": \"my_anchor\", \"type\": \"null\"}"
+      },
+      {
+        "description": "implementations that strip $anchor may match either definition",
+        "data": "{\"type\": \"null\"}"
+      },
+      {
+        "description": "match $ref to $anchor",
+        "data": "\"a string to match #/$defs/anchor_in_enum\""
+      },
+      {
+        "description": "no match on enum or $ref to $anchor",
+        "data": "1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      false
+    ]
+  }
+}

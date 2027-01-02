@@ -1,18 +1,29 @@
 //! The port a delivery is remembered through.
 
 use jiff::Timestamp;
-pub use lunarlight_port::Boxed;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
 /// Why a store could not say whether a delivery was seen.
 ///
 /// It holds the store's own words as a [`Quoted`], with every credential in
-/// them withheld, so neither it nor a refusal that carries it can print one.
+/// them withheld, so neither it nor a refusal that carries it can print one,
+/// or it says in words of this crate's that there are none to hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeenError(Quoted);
+pub struct SeenError(Why);
+
+/// What is known of why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Why {
+    /// What the store said.
+    Said(Quoted),
+    /// It did not answer, and what it said of that is not handed on.
+    Unanswered,
+    /// Its answer is none a store of this kind gives.
+    Unreadable,
+}
 
 impl SeenError {
     /// A store that failed for `reason`. A store's own error can quote what
@@ -20,12 +31,29 @@ impl SeenError {
     /// what reads as a credential is withheld here, before anything keeps it.
     #[must_use]
     pub fn new(reason: impl Into<String>) -> Self {
-        Self(Quoted::new(reason.into()))
+        Self(Why::Said(Quoted::new(reason.into())))
+    }
+
+    /// A store that did not answer, for a caller that hands on nothing of
+    /// what it said of its failure.
+    ///
+    /// It quotes nobody, so a program whose every failure of a store is one
+    /// of these two carries no rules by which another system's words are
+    /// withheld.
+    #[must_use]
+    pub const fn unanswered() -> Self {
+        Self(Why::Unanswered)
+    }
+
+    /// A store whose answer is none a store of deliveries gives.
+    #[must_use]
+    pub const fn unreadable() -> Self {
+        Self(Why::Unreadable)
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one, the
-    /// same as the [`Refused`](crate::Refused) that carries it.
+    /// same as the [`VerifyError`](crate::VerifyError) that carries it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "unkept"
@@ -34,7 +62,11 @@ impl SeenError {
 
 impl SeenError {
     fn message(&self) -> Message<'_> {
-        messages::seen_failed(self.0.as_str())
+        match &self.0 {
+            Why::Said(said) => messages::seen_failed(said.as_str()),
+            Why::Unanswered => messages::seen_unanswered(),
+            Why::Unreadable => messages::seen_unreadable(),
+        }
     }
 }
 

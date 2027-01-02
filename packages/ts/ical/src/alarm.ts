@@ -1,7 +1,7 @@
 // A `VALARM`: a reminder an event holds, read into its parts and written from them, as the Rust
 // crate reads and writes it.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { upper } from '@nightworksio/lunarlight-shared';
 
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
@@ -40,7 +40,7 @@ interface Parts {
 function everyOf(property: Property): Duration {
     const length = Duration.parse(property.value());
     if (length === undefined || length.negative) {
-        throw new IcalError('value', property.line());
+        throw new IcalError('value', property.place());
     }
     return length;
 }
@@ -62,7 +62,7 @@ function repeated(
     }
     throw new IcalError(
         'value',
-        component.find(repeat === undefined ? 'DURATION' : 'REPEAT')?.line(),
+        component.find(repeat === undefined ? 'DURATION' : 'REPEAT')?.place(),
     );
 }
 
@@ -165,7 +165,7 @@ export class Alarm {
         const extra: Property[] = [];
         for (const property of component.properties()) {
             const refused = (): never => {
-                throw new IcalError('value', property.line());
+                throw new IcalError('value', property.place());
             };
             const once = (slot: unknown): void => {
                 if (slot !== undefined) {
@@ -194,7 +194,7 @@ export class Alarm {
             }
         }
         if (action === undefined || trigger === undefined) {
-            throw new IcalError('value', component.line());
+            throw new IcalError('value', component.place());
         }
         return new Alarm({
             action,

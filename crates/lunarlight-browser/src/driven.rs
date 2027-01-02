@@ -5,10 +5,11 @@ use std::collections::VecDeque;
 use std::fmt;
 
 use lunarlight_clock::{Clock, Timer, wait_until};
-use lunarlight_http::HttpError;
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::{
+    DynWebSocket, Handshake, Received, SocketError, WebSocket as _, WebSockets,
+};
 
 use crate::page::Page;
 use crate::shots::{Effect, Failed, Shots, Unprepared};
@@ -50,7 +51,7 @@ pub struct Driven<W, C, T> {
     cleartext: bool,
     socket: Option<Box<dyn DynWebSocket>>,
     effects: VecDeque<Effect>,
-    lost: Option<HttpError>,
+    lost: Option<SocketError>,
 }
 
 impl<W, C, T> Driven<W, C, T> {
@@ -92,7 +93,7 @@ impl<W, C, T> Driven<W, C, T> {
     /// off. None for a run that goes on or ended as it should, and for a
     /// socket the browser closed.
     #[must_use]
-    pub const fn lost(&self) -> Option<&HttpError> {
+    pub const fn lost(&self) -> Option<&SocketError> {
         self.lost.as_ref()
     }
 }
@@ -182,7 +183,7 @@ where
 
     /// The connection ended, as `error` says where it broke: the run is
     /// told, and what it sends from here on goes nowhere.
-    fn broke(&mut self, error: Option<HttpError>) {
+    fn broke(&mut self, error: Option<SocketError>) {
         // With no socket, what is still to be sent goes nowhere.
         self.socket = None;
         self.lost = self.lost.take().or(error);

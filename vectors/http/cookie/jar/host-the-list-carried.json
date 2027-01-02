@@ -1,0 +1,54 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-the-list-carried",
+  "input": {
+    "scope": "host",
+    "public_suffix_list": true,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://evil.co.uk/",
+        "set": [
+          "a=1; Domain=co.uk"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://evil.co.ck/",
+        "set": [
+          "b=1; Domain=co.ck"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.www.ck/",
+        "set": [
+          "c=1; Domain=www.ck"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://evil.xn--55qx5d.cn/",
+        "set": [
+          "d=1; Domain=xn--55qx5d.cn"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "public_suffix"
+      ],
+      [
+        "public_suffix"
+      ],
+      [
+        "kept"
+      ],
+      [
+        "public_suffix"
+      ]
+    ]
+  }
+}

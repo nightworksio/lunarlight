@@ -1,0 +1,37 @@
+{
+  "component": "chat",
+  "case": "post/apprise/at-an-address-over-plain-http-where-allowed",
+  "input": {
+    "target": {
+      "vendor": "apprise",
+      "webhook": "http://apprise.lan:8000/notify",
+      "allowing_http": true
+    },
+    "post": {
+      "title": "Disk 2 * 3",
+      "markdown": "**91%** of /var_log\n\n<b>@all</b>",
+      "link": "https://ci.example/a_b",
+      "footer": "_end_"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Disk 2 * 3",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://apprise.lan:8000/notify",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8",
+            "Accept: application/json"
+          ],
+          "body": {
+            "title": "Disk 2 * 3",
+            "body": "**91%** of /var_log\n\n<b>@all</b>\n\nhttps://ci.example/a_b\n\n_end_"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

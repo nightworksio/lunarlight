@@ -1,7 +1,7 @@
 // The one rule for a setting's name that holds a credential, which the withholder reads a settings
 // line by and the redact package reads an application's settings by.
 
-import { lower, upper } from '@nightworksio/lunarlight-bytes';
+import { lower, upper } from '@nightworksio/lunarlight-shared';
 
 /**
  * The words that name a credential itself: a setting called by one is secret, and a path segment
@@ -26,8 +26,9 @@ export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COO
 
 /**
  * What the name of a credential ends with, whatever it is for: `DB_PASSWORD`, `githubToken`,
- * `PGPASSWORD`. An ending and not a word within, so that `max_tokens`, `csrf_token_name` and
- * `API_KEY_FILE` are none.
+ * `PGPASSWORD`, `RAILS_MASTER_KEY`. An ending and not a word within, so that `max_tokens`,
+ * `csrf_token_name` and `API_KEY_FILE` are none. Each is read without its `_`, so `_master_key` is
+ * also `MASTER_KEY` whole.
  */
 export const CREDENTIAL_ENDINGS: readonly string[] = [
     '_password',
@@ -43,6 +44,11 @@ export const CREDENTIAL_ENDINGS: readonly string[] = [
     '_private_key',
     '_secret_key',
     '_signing_key',
+    '_session_id',
+    '_encryption_key',
+    '_master_key',
+    '_hmac_key',
+    '_license_key',
 ];
 
 /**
@@ -178,6 +184,15 @@ export function namesAKey(segment: string): boolean {
         /(?<![A-Z])[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g,
     );
     return words?.some((word) => CREDENTIAL.test(word)) === true;
+}
+
+/**
+ * Whether a path segment holds one of {@link CREDENTIAL_WORDS} anywhere, read as {@link isSecret}
+ * reads a name: `rsskey` and `tokenauth` do, and `keyboard` does too.
+ */
+export function holdsACredentialWord(segment: string): boolean {
+    const joined = plainName(segment);
+    return CREDENTIAL_WORDS.some((word) => joined.includes(lower(word)));
 }
 
 /**

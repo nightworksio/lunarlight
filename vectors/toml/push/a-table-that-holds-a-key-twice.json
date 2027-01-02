@@ -24,11 +24,8 @@
     }
   },
   "expect": {
-    "ok": {
-      "error": "duplicate_key",
-      "at": 2,
-      "line": 1,
-      "fix": "Keep one of the two, or move one into the table it belongs in."
-    }
+    "error": "duplicate_key",
+    "at": 2,
+    "line": 1
   }
 }

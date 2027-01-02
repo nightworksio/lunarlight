@@ -1,6 +1,6 @@
 //! The rows of Moth: its core, its features, its hosts and its derives.
 
-use crate::layout::{Role, Row};
+use crate::layout::{Bans, Role, Row};
 use crate::table::{Component, Layer, core};
 
 /// Every crate of Moth.
@@ -13,6 +13,8 @@ pub(super) const MOTH: &[Component] = &[
     // from them through `serde` and `serde_json`.
     Component {
         outside: Some(&["http", "serde", "serde_json"]),
+        // The handler the conformance suite asks to panic.
+        stops_in: &["src/conformance/panicking.rs"],
         ..core("lunarlight-moth", Layer::Moth)
     },
     // Its feature crates, each a part an application may leave out, built
@@ -48,7 +50,9 @@ pub(super) const MOTH: &[Component] = &[
         ..core("lunarlight-moth-otel", Layer::MothFeatures)
     },
     Component {
-        outside: Some(&["http"]),
+        // `serde`'s bound is on the type a body is read as, which an
+        // application derives it for.
+        outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
     Component {
@@ -72,6 +76,15 @@ pub(super) const MOTH: &[Component] = &[
     Component {
         outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-mcp", Layer::MothFeatures)
+    },
+    // Moth's test doubles, as testkit's are the kit's: a session begun for
+    // a test, the cookie of which it puts on a request in the `http`
+    // crate's types. Only ever a dev-dependency. Its tests sign in through
+    // `moth-auth`'s admission, a rank below it.
+    Component {
+        outside: Some(&["http"]),
+        rank: 1,
+        ..core("lunarlight-moth-testkit", Layer::MothFeatures)
     },
     // What every host of `wasi:http` does alike, below each of them so that
     // none names another: the incoming handler through `wasip2`, on
@@ -190,8 +203,11 @@ pub(super) const MOTH: &[Component] = &[
     // The custom handler of an Azure Function app, a native process over
     // `moth-hyper` that the Functions host forwards to: `http` the
     // invocations it takes ahead of the application, `jiff` the instant a
-    // timer was invoked at, `tokio` its listener.
+    // timer was invoked at, `tokio` its listener. The route prefix that keeps
+    // a client off its invocations may be a variable of the process, which it
+    // reads, the ban it lifts.
     Component {
+        bans: Bans::Lifts(&["std::env::vars_os"]),
         outside: Some(&["http", "jiff", "tokio"]),
         ..Row::new("lunarlight-moth-azure", Layer::MothHosts, Role::Host)
     },

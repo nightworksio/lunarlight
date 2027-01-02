@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "target/read/as-written/brackets-in-a-name",
+  "input": {
+    "target": "/items?ids[]=1&ids[]=2",
+    "query_reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "path": "/items",
+      "query": "ids[]=1&ids[]=2",
+      "segments": [
+        "items"
+      ],
+      "pairs": [
+        [
+          "ids[]",
+          "1"
+        ],
+        [
+          "ids[]",
+          "2"
+        ]
+      ]
+    }
+  }
+}

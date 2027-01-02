@@ -19,7 +19,7 @@ state = "reviewed"
 source = "0e729267cf296bb7"
 
 [refused.unread_authorization]
-message = "de inloggegevens van het verzoek zijn niet te lezen"
+message = "de inloggegevens van het verzoek kunnen niet worden gelezen"
 state = "reviewed"
 source = "8931c4d6cea00c22"
 
@@ -168,11 +168,6 @@ message = "de opslag waarin de applicatie inlogpogingen bewaart, gaf geen antwoo
 state = "reviewed"
 source = "0205c8ab97015055"
 
-[refused.unrandom]
-message = "de host gaf geen willekeurige bytes"
-state = "reviewed"
-source = "c74664ab82ad7885"
-
 [refused.overfull]
 message = "wat een cookie moet bevatten is langer dan een browser bewaart"
 state = "reviewed"
@@ -239,7 +234,7 @@ state = "reviewed"
 source = "89342d4b297cf8a7"
 
 [explained.unread_authorization.what]
-message = "De inloggegevens van het verzoek zijn niet te lezen."
+message = "De inloggegevens van het verzoek kunnen niet worden gelezen."
 state = "reviewed"
 source = "11a362df99c2717a"
 

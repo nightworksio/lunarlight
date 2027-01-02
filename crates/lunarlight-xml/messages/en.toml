@@ -45,18 +45,28 @@ message = "there is text outside the root element"
 
 [kind.too_deep]
 note = "An element is a tag, what is in it, and the tag that ends it. One element may be in another."
-message = "elements are nested deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "elements are nested deeper than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_long]
 note = "An element is a tag, what is in it, and the tag that ends it."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{an element holds more than {$limit :integer useGrouping=never} byte of text}}
-* {{an element holds more than {$limit :integer useGrouping=never} bytes of text}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{an element holds more than {$most :integer useGrouping=never} byte of text}}
+* {{an element holds more than {$most :integer useGrouping=never} bytes of text}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many]
+note = "A node is one part of a document: an element, a text, a comment or an instruction."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{a document holds more than {$most :integer useGrouping=never} node}}
+* {{a document holds more than {$most :integer useGrouping=never} nodes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
 
 # A character that cannot be written, in one sentence.
 

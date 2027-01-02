@@ -1,0 +1,10 @@
+{
+  "component": "crawl",
+  "case": "sitemap/read/refused/a-declaration-after-a-comment",
+  "input": {
+    "text": "<!-- a -->\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset><url><loc>https://e.example/</loc></url></urlset>\n"
+  },
+  "expect": {
+    "error": "xml"
+  }
+}

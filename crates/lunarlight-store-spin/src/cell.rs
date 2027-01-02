@@ -16,9 +16,8 @@ pub(crate) const EMPTY: Stamp = [0; 8];
 
 /// The versionstamp of the value a cell names, or `None` where the key has none.
 ///
-/// A row of another length was written by something else, and the host would stop
-/// at it if it were asked to count there, so it is refused before anything is
-/// asked.
+/// A row of another length was written by something else, and the host would fail
+/// a count there in words of its own, so it is refused before anything is asked.
 pub(crate) fn read(cell: &[u8]) -> Result<Option<Stamp>, StoreError> {
     let stamp = Stamp::try_from(cell).map_err(|_| {
         StoreError::refused("the row of a key there was not written through this store")

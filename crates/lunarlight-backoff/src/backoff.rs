@@ -23,7 +23,9 @@ use crate::draw::{millis, share_millis};
 /// moved = half + half × draw ÷ 65,536, rounded down
 /// ```
 ///
-/// Where no draw can be made, the wait is not moved.
+/// Where no draw can be made, the wait is not moved. A wait of any time at
+/// all is at least a millisecond, moved or not, so rounding never has a
+/// client try again at once: only a first wait of no time does.
 ///
 /// ```
 /// use std::time::Duration;
@@ -87,14 +89,16 @@ impl Backoff {
             .checked_pow(failures)
             .and_then(|times| self.first.checked_mul(times))
             .map_or(longest, |doubled| doubled.min(longest));
-        match (self.jitter, draw) {
+        let least = u64::from(!wait.is_zero());
+        let wait = millis(wait).max(least);
+        Duration::from_millis(match (self.jitter, draw) {
             (true, Some(draw)) => {
                 // Halving cannot overflow; the sum is no more than the wait.
-                let half = millis(wait).checked_div(2).unwrap_or_default();
-                Duration::from_millis(half.saturating_add(share_millis(half, draw)))
+                let half = wait.checked_div(2).unwrap_or_default();
+                half.saturating_add(share_millis(half, draw)).max(least)
             }
             _ => wait,
-        }
+        })
     }
 }
 

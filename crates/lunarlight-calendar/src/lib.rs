@@ -5,8 +5,8 @@
 //! A date is checked, compared and stepped through as a count of days:
 //!
 //! - [`days`] counts the days from 1 January 1970 to a date, negative before
-//!   it, and [`civil`] is the date a count is, both by Howard Hinnant's
-//!   algorithms.
+//!   it, or answers `None` for a month or a day the year does not have, and
+//!   [`civil`] is the date a count is, both by Howard Hinnant's algorithms.
 //! - [`leap`] is whether a year has a 29 February, and [`days_in`] the days
 //!   of a month in a year, and 0 for a month there is not: the one leap-year
 //!   rule every component that holds a date to the calendar asks, `ident` a
@@ -15,16 +15,21 @@
 //! - [`weekday`] is the day of the week a count is, Monday as 0, the one rule
 //!   `ical` walks a week by, and [`ERA`] the days of 400 years, after which
 //!   every date and weekday repeats.
+//! - [`is_date`], [`is_time`] and [`is_date_time`] are whether a text is a
+//!   date, a time or a moment as RFC 3339 writes one, its day held to
+//!   [`days_in`]: the one grammar `schema`'s formats and `cloudevents`'
+//!   `time` read a moment by.
 //!
 //! ```rust
 //! use lunarlight_calendar::{civil, days, days_in, leap, weekday};
 //!
-//! assert_eq!(days(2000, 3, 1), 11_017);
+//! assert_eq!(days(2000, 3, 1), Some(11_017));
+//! assert_eq!(days(2100, 2, 29), None);
 //! assert_eq!(civil(11_017), (2000, 3, 1));
 //! assert_eq!(days_in(2100, 2), 28);
 //! assert_eq!(days_in(2000, 2), 29);
 //! assert!(leap(2000) && !leap(2100));
-//! assert_eq!(weekday(days(2000, 3, 1)), 2);
+//! assert_eq!(weekday(11_017), 2);
 //! ```
 //!
 //! The days are counted in eras of 400 years, each of the same length, from
@@ -34,15 +39,29 @@
 //! Each count takes any year, the year 0 and those before it among them, and
 //! works in whole numbers, so a date far from 1970 is counted as exactly as
 //! one near it. A date within the years a calendar holds comes nowhere near
-//! the bounds of an `i64`; each sum saturates rather than wraps all the same.
+//! the bounds of an `i64`; each sum saturates rather than wraps all the same,
+//! so a year past about 2.5 × 10¹⁶ counts to the bound and not past it.
 //!
-//! Each is a `const fn` and names nothing. The answers are in
+//! A month or a day the year does not have, such as month 13 or 31
+//! February, is no date, and [`days`] answers `None` for it rather than the
+//! count of the date the formula would roll it into, so a caller cannot
+//! take a date that is not there for the one after it.
+//!
+//! The TypeScript package counts in doubles, so it answers the years
+//! within 24 trillion of the year 0, whose days are all counted below
+//! 2⁵³, and refuses the rest; the vectors past them are this crate's alone.
+//!
+//! Each count is a `const fn`, and the crate names nothing. The answers are in
 //! `vectors/calendar/`, for every implementation that reads them.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
 // sum is saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
+
+mod rfc3339;
+
+pub use rfc3339::{is_date, is_date_time, is_time};
 
 /// The days of a 400-year era, after which the calendar's dates and
 /// weekdays repeat: a walk through dates that has met no day it looks
@@ -52,24 +71,34 @@
 /// ```rust
 /// use lunarlight_calendar::{ERA, days};
 ///
-/// assert_eq!(days(2400, 1, 1) - days(2000, 1, 1), ERA);
+/// assert_eq!(days(2400, 1, 1), days(2000, 1, 1).map(|day| day + ERA));
 /// ```
 pub const ERA: i64 = 146_097;
 
 /// The days from 1 March of the year 0 to 1 January 1970.
 const EPOCH: i64 = 719_468;
 
-/// The days from 1 January 1970 to `year`-`month`-`day`, negative before it.
+/// The days from 1 January 1970 to `year`-`month`-`day`, negative before it,
+/// or `None` where the year has no such month or the month no such day.
+///
+/// The formula alone would count month 13 as the next year's January and 31
+/// February as a day of March, a date [`civil`] never gives back, so the
+/// date is held to [`days_in`] first and a caller is told it is not there.
 ///
 /// ```rust
 /// use lunarlight_calendar::days;
 ///
-/// assert_eq!(days(1970, 1, 1), 0);
-/// assert_eq!(days(2000, 3, 1), 11_017);
-/// assert_eq!(days(1969, 12, 31), -1);
+/// assert_eq!(days(1970, 1, 1), Some(0));
+/// assert_eq!(days(2000, 3, 1), Some(11_017));
+/// assert_eq!(days(1969, 12, 31), Some(-1));
+/// assert_eq!(days(2024, 2, 31), None);
+/// assert_eq!(days(2024, 13, 1), None);
 /// ```
 #[must_use]
-pub const fn days(year: i64, month: i64, day: i64) -> i64 {
+pub const fn days(year: i64, month: i64, day: i64) -> Option<i64> {
+    if day < 1 || day > days_in(year, month) {
+        return None;
+    }
     let year = if month <= 2 {
         year.saturating_sub(1)
     } else {
@@ -93,9 +122,11 @@ pub const fn days(year: i64, month: i64, day: i64) -> i64 {
         .saturating_add(of_era.div_euclid(4))
         .saturating_sub(of_era.div_euclid(100))
         .saturating_add(of_year);
-    era.saturating_mul(ERA)
-        .saturating_add(of_cycle)
-        .saturating_sub(EPOCH)
+    Some(
+        era.saturating_mul(ERA)
+            .saturating_add(of_cycle)
+            .saturating_sub(EPOCH),
+    )
 }
 
 /// The year, the month and the day `days` from 1 January 1970.

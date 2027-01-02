@@ -8,8 +8,14 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["tokio", "hyper", "web", "framework", "server"]
+categories = ["web-programming::http-server", "asynchronous"]
 
 [features]
+# `HostError`, `lunarlight-moth-hyper`'s, converts into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in more of the error model than the application does.
+problem = ["lunarlight-moth-hyper/problem"]
 default = ["host"]
 # `Host` and what it opens: the database, the clients an application asks
 # out through, the files below a directory, and the queues. On by default,
@@ -22,6 +28,8 @@ host = [
   "dep:lunarlight-egress-tokio",
   "dep:lunarlight-files",
   "dep:lunarlight-files-std",
+  "dep:lunarlight-ledger",
+  "dep:lunarlight-schedule",
   "dep:lunarlight-store-postgres",
   "dep:lunarlight-store-sqlite",
   "lunarlight-moth-hyper/host",
@@ -55,6 +63,13 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 # The header the proxies in front of a process name its client in.
 lunarlight-http.workspace = true
+# The ranges of addresses a server trusts proxies of.
+lunarlight-ip.workspace = true
+# Which of the scheduled jobs is due, and which of the processes that share
+# a database runs it, kept in a table of that database.
+lunarlight-ledger = { workspace = true, optional = true }
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
@@ -74,6 +89,8 @@ lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-redact.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# When a job runs, which the ledger is asked by.
+lunarlight-schedule = { workspace = true, optional = true }
 # A database's address, which may hold a password.
 lunarlight-secret.workspace = true
 # The reader a process's settings are asked of, beside its application's.
@@ -101,7 +118,7 @@ jiff.workspace = true
 # Where the guards' test listens.
 lunarlight-http.workspace = true
 # The certificate a test makes, and the client that checks it.
-lunarlight-native.workspace = true
+lunarlight-native = { workspace = true, features = ["tls"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true
 # The lines a host says, kept, and the errands the tests' queues carry,
@@ -120,6 +137,8 @@ lunarlight-stop-tokio.workspace = true
 # the application every host is held to, which carries a request out once
 # for its `Idempotency-Key`.
 lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
+# The checks of doctor's report, the test's own among them.
+lunarlight-doctor.workspace = true
 # Doctor's report behind an operator's bearer token, admitted as the
 # application admits any: the token made and checked in HMAC under a key
 # of the test's.
@@ -129,13 +148,16 @@ lunarlight-moth-auth.workspace = true
 lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The contract of the starter project, `tests/starter/`, and the body it
-# holds to a type.
+# holds to a type, which says its schema through `lunarlight-typed`.
+lunarlight-contract.workspace = true
 lunarlight-moth-contract.workspace = true
+lunarlight-typed.workspace = true
 # The directory the application every host is held to serves by its grants.
 lunarlight-moth-files.workspace = true
 # A meter of how long each request took, scraped past the same token as
 # Prometheus' text.
 lunarlight-moth-otel.workspace = true
+lunarlight-trace.workspace = true
 # The files of an app a browser runs, which an example serves.
 lunarlight-moth-spa.workspace = true
 lunarlight-spa.workspace = true
@@ -144,19 +166,19 @@ lunarlight-spa.workspace = true
 lunarlight-mcp.workspace = true
 lunarlight-moth-mcp.workspace = true
 lunarlight-oauth.workspace = true
-# The statements and the migrations of the starter project.
-lunarlight-moth-sql.workspace = true
+# The statements a test runs over the database the host opened.
 lunarlight-sql.workspace = true
 # The rate limits' buckets and the keys of requests, kept in the database
-# the host opened, and the lease the starter project's migrations run under.
-lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
+# the host opened.
+lunarlight-store = { workspace = true, features = ["limit", "once"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
 # The fakes: a clock and its timer, the answers of a server, scripted
 # sockets and random bytes, a queue that keeps what it is sent, who
-# is sent webhooks, a directory of a test's own, and the suite every
-# implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "http", "queue", "rand", "schedule", "socket", "webhook-sender"] }
+# is sent webhooks, a directory of a test's own, a database that answers
+# what a test scripted, and the suite every implementation of the files
+# port passes.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "gateway", "http", "queue", "rand", "schedule", "socket", "store", "webhook-sender"] }
 # The webhooks the host's client sends, kept in its database.
 lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and
@@ -201,6 +223,9 @@ workspace = true
 # doc example.
 [package.metadata.cargo-machete]
 ignored = ["lunarlight-stop-tokio"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

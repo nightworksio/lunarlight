@@ -18,7 +18,7 @@ use lunarlight_store::{Current, Kv};
 use lunarlight_token::Token;
 
 use crate::kept::{self, Place, Record};
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 
 /// The member of a record that holds the second it ends at.
 const EXPIRES: &str = "expires";
@@ -30,28 +30,28 @@ pub(crate) struct Link {
     place: Place,
     lasts: Duration,
     /// What a token that nothing is kept by is refused as.
-    missing: SignInRefusal,
+    missing: SignInError,
     /// What a token whose time is up is refused as.
-    expired: SignInRefusal,
+    expired: SignInError,
 }
 
 impl Link {
     /// Tokens kept as `kind` below [`PREFIX`](crate::PREFIX), each lasting
-    /// `lasts`, and refused as [`SignInRefusal::NoToken`] or
-    /// [`SignInRefusal::TokenExpired`].
+    /// `lasts`, and refused as [`SignInError::NoToken`] or
+    /// [`SignInError::TokenExpired`].
     pub(crate) fn new(kind: &'static str, lasts: Duration) -> Self {
         Self {
             place: Place::new(crate::PREFIX, kind),
             lasts,
-            missing: SignInRefusal::NoToken,
-            expired: SignInRefusal::TokenExpired,
+            missing: SignInError::NoToken,
+            expired: SignInError::TokenExpired,
         }
     }
 
     /// The same, a token that nothing is kept by refused as `missing`,
     /// and one whose time is up as `expired`: what carries the token
     /// names the refusal its holder reads.
-    pub(crate) fn refusing(self, missing: SignInRefusal, expired: SignInRefusal) -> Self {
+    pub(crate) fn refusing(self, missing: SignInError, expired: SignInError) -> Self {
         Self {
             missing,
             expired,
@@ -95,7 +95,7 @@ impl Link {
         random: &R,
         clock: &C,
         members: Vec<(&str, New<'_>)>,
-    ) -> Result<Token, SignInRefusal>
+    ) -> Result<Token, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -110,8 +110,8 @@ impl Link {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Unrandom`] where no token could be drawn, and
-    /// [`SignInRefusal::Store`] where the store did not answer.
+    /// [`SignInError::Unrandom`] where no token could be drawn, and
+    /// [`SignInError::Store`] where the store did not answer.
     pub(crate) async fn issue_for<K, R, C>(
         &self,
         kv: &K,
@@ -119,13 +119,13 @@ impl Link {
         clock: &C,
         members: Vec<(&str, New<'_>)>,
         lasts: Duration,
-    ) -> Result<Token, SignInRefusal>
+    ) -> Result<Token, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let token = Token::random(random).map_err(|_| SignInRefusal::Unrandom)?;
+        let token = Token::random(random).map_err(|_| SignInError::Unrandom)?;
         let expires = whole_second(clock.now()).saturating_add(whole_seconds(lasts));
         let record = Self::ending(members, expires);
         kept::put(kv, &self.key(token.expose()), record).await?;
@@ -144,7 +144,7 @@ impl Link {
         kv: &K,
         clock: &C,
         presented: &str,
-    ) -> Result<Secret<String>, SignInRefusal>
+    ) -> Result<Secret<String>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -159,7 +159,7 @@ impl Link {
     ///
     /// The refusal of a missing token where nothing of this kind is kept
     /// there, taken already among them; that of an expired one where its
-    /// time is up; and [`SignInRefusal::Store`] where the store did not
+    /// time is up; and [`SignInError::Store`] where the store did not
     /// answer.
     #[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
     pub(crate) async fn take_at<K, C>(
@@ -167,7 +167,7 @@ impl Link {
         kv: &K,
         clock: &C,
         key: &[String],
-    ) -> Result<Secret<String>, SignInRefusal>
+    ) -> Result<Secret<String>, SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
@@ -187,8 +187,8 @@ impl Link {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Store`] where the store did not answer, and
-    /// [`SignInRefusal::Unrandom`] where something is kept by the token
+    /// [`SignInError::Store`] where the store did not answer, and
+    /// [`SignInError::Unrandom`] where something is kept by the token
     /// already.
     #[cfg(feature = "password")]
     pub(crate) async fn put_back<K: Kv + Current + ?Sized>(
@@ -196,7 +196,7 @@ impl Link {
         kv: &K,
         presented: &str,
         record: &str,
-    ) -> Result<(), SignInRefusal> {
+    ) -> Result<(), SignInError> {
         kept::put(kv, &self.key(presented), record.to_owned()).await?;
         Ok(())
     }
@@ -206,7 +206,7 @@ impl Link {
     /// # Errors
     ///
     /// The refusal of a missing token where they are no text.
-    pub(crate) fn read(&self, kept: Vec<u8>) -> Result<Secret<String>, SignInRefusal> {
+    pub(crate) fn read(&self, kept: Vec<u8>) -> Result<Secret<String>, SignInError> {
         let text = String::from_utf8(kept).map_err(|_| self.missing())?;
         Ok(Secret::new(text))
     }
@@ -218,7 +218,7 @@ impl Link {
     ///
     /// The refusal of a missing token where the record holds no second
     /// it ends at, and that of an expired one from that second on.
-    pub(crate) fn standing<C>(&self, record: &str, clock: &C) -> Result<(), SignInRefusal>
+    pub(crate) fn standing<C>(&self, record: &str, clock: &C) -> Result<(), SignInError>
     where
         C: Clock + ?Sized,
     {
@@ -236,14 +236,13 @@ impl Link {
 
     /// The record of `members` and the second `expires` they end at.
     pub(crate) fn ending(members: Vec<(&str, New<'_>)>, expires: i64) -> String {
-        let expires = expires.to_string();
         let mut members: Vec<(&str, New<'_>)> = members;
-        members.push((EXPIRES, New::Number(&expires)));
+        members.push((EXPIRES, New::from(expires)));
         New::Object(members).compact()
     }
 
     /// What a token that nothing is kept by is refused as.
-    pub(crate) fn missing(&self) -> SignInRefusal {
+    pub(crate) fn missing(&self) -> SignInError {
         self.missing.clone()
     }
 }

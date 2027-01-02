@@ -15,6 +15,7 @@ namespace Lunarlight\Ical {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use Stringable;
@@ -83,16 +84,35 @@ namespace Lunarlight\Ical {
 
         /** A value to be written as it is holds a control character. */
         case Control = 'control';
+
+        /**
+         * An event to be written has a rule but no start, or a time it recurs at that is not of its
+         * start's kind.
+         */
+        case Recurrence = 'recurrence';
+
+        /**
+         * The calendar has more times than are worked out, so what is known of when it is busy may
+         * not be all.
+         */
+        case CutShort = 'cut_short';
     }
 
     /**
-     * Why a calendar is not read or not written: the reason, the line it is on and the limit it
-     * passed. It holds nothing of the calendar, as a value in one may be anything its author wrote.
+     * Why a calendar is not read or not written: the reason, where it is and the limit it passed.
+     * It holds nothing of the calendar, as a value in one may be anything its author wrote.
      */
-    final class IcalError extends RuntimeException implements Explain
+    final class IcalError extends RuntimeException implements Explain, Refusal
     {
         /** What is wrong. */
         public readonly Reason $reason;
+
+        /**
+         * Where it is, in bytes from the start of the file, a byte order mark counted: the first
+         * byte of the content line that is refused. Nothing for what is about the whole file, and
+         * for a refusal to write.
+         */
+        public readonly ?int $at;
 
         /**
          * The line of the file it is on, counted from 1: where the content line that is refused
@@ -141,39 +161,39 @@ namespace Lunarlight\Ical {
     final class Limits
     {
         /** The most bytes of a file, that are read unless the limits say otherwise: 16 MiB. */
-        public const int MOST_BYTES = 16 << 20;
+        public const int BYTES = 16 << 20;
 
         /**
          * The most bytes of one line once its folds are joined, that are read unless the limits say
          * otherwise: 256 KiB.
          */
-        public const int MOST_LINE_BYTES = 256 << 10;
+        public const int LINE_BYTES = 256 << 10;
 
         /**
          * The most components, each calendar among them, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_COMPONENTS = 50_000;
+        public const int COMPONENTS = 50_000;
 
         /**
          * The most properties, `BEGIN` and `END` not counted, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_PROPERTIES = 200_000;
+        public const int PROPERTIES = 200_000;
 
         /**
          * The most parameter values, all the properties' together, that are read unless the limits
          * say otherwise.
          */
-        public const int MOST_PARAMS = 1_000_000;
+        public const int PARAMS = 1_000_000;
 
         /**
          * The most levels of components, a calendar being one, that are read unless the limits say
          * otherwise.
          */
-        public const int MOST_DEPTH = 8;
+        public const int DEPTH = 8;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }
@@ -188,12 +208,12 @@ namespace Lunarlight\Ical {
         }
 
         /**
-         * The same limits, reading at most `line_bytes` bytes of one line once its folds are
+         * The same limits, reading at most `lineBytes` bytes of one line once its folds are
          * joined.
          *
-         * @throws ValueError where `line_bytes` is below 0
+         * @throws ValueError where `lineBytes` is below 0
          */
-        public function lineBytes(int $line_bytes): self
+        public function lineBytes(int $lineBytes): self
         {
         }
 
@@ -468,6 +488,12 @@ namespace Lunarlight\Ical {
         /** The line it was read from, or nothing for one that was made. */
         public readonly ?int $line;
 
+        /**
+         * The byte its content line starts at, from the start of the file, or nothing for one that
+         * was made.
+         */
+        public readonly ?int $at;
+
         private function __construct()
         {
         }
@@ -548,6 +574,12 @@ namespace Lunarlight\Ical {
 
         /** The line its `BEGIN` was read from, or nothing for one that was made. */
         public readonly ?int $line;
+
+        /**
+         * The byte its `BEGIN` starts at, from the start of the file, or nothing for one that was
+         * made.
+         */
+        public readonly ?int $at;
 
         /** The component `name`, such as `VTODO`, with nothing in it. */
         public function __construct(string $name)

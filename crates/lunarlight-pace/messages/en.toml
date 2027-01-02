@@ -81,6 +81,13 @@ arguments.after = { kind = "whole", shown = "public" }
 arguments.longest = { kind = "whole", shown = "public" }
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
 
+[work.too_long_millis]
+note = "The work is one a program tries again where it fails. The numbers are milliseconds. The reason is what the application or a service said, in English."
+message = "it asked to wait {$after :integer useGrouping=never}ms, longer than the {$longest :integer useGrouping=never}ms it may wait: {$reason}"
+arguments.after = { kind = "whole", shown = "public" }
+arguments.longest = { kind = "whole", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
 # In three sentences: what happened, what it means and what to do.
 
 [explained.budget.what]

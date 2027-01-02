@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["spa", "static-files", "csp", "web", "framework"]
+categories = ["web-programming::http-server"]
 
 [features]
 default = ["problem"]
@@ -21,8 +23,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-spa/
 [dependencies]
 # The status and the headers of an answer, as Moth holds them.
 http.workspace = true
-# A request's headers, as the engine reads them.
-lunarlight-http = { workspace = true, features = ["http"] }
 # The application the routes are added to, and what answers one.
 lunarlight-moth.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -37,6 +37,9 @@ lunarlight-testkit.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

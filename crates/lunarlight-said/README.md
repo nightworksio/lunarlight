@@ -64,6 +64,14 @@ hand. What they write a value with is here, so that it is written the
 same in each: `Whole::grouped` with a comma between each three digits,
 and the `Display` of `List`, `Lasting` and `ByteSize`.
 
+## What several crates say alike
+
+A sentence many crates say is said by this crate's own catalog, once, so
+that it is put into each language one way whichever crate said it:
+`joined` joins what a crate said to why, or to where; `refused` holds
+the refusals every reader of a text gives; `explained` what a problem
+says of them. `MESSAGES` is the catalog, for an application to add.
+
 The crate names nothing. The TypeScript package answers the same cases,
 in `vectors/said/`.
 

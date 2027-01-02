@@ -7,6 +7,7 @@ import { tables } from '../../tools/files.ts';
 import { textsOf } from '../../tools/texts.ts';
 import { blockless, ESCAPED, NAMED, START } from '../src/doc.ts';
 import { HalfCharacter, inert, type Language, span, Writer } from '../src/index.ts';
+import { quick } from '../../tools/quick.ts';
 
 /** `text` as `language` writes it in a doc comment. */
 function written(language: Language, text: string): string {
@@ -345,4 +346,8 @@ test('nothing of a text made blockless opens a block of code', () => {
         );
     });
     expect(wrong).toEqual([]);
+});
+
+test('a line of ten million spaces is written as three without running out of stack', () => {
+    expect(blockless(`a${' '.repeat(quick(10_000_000, 100_000))}b`)).toBe('a   b');
 });

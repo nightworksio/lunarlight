@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 
-const KINDS: [Kind; 31] = [
+const KINDS: [Kind; 34] = [
     Kind::NoTitle,
     Kind::BadLink,
     Kind::BadUrl,
@@ -21,6 +21,7 @@ const KINDS: [Kind; 31] = [
     Kind::NoPart,
     Kind::Unthreaded,
     Kind::NoKey,
+    Kind::NoToken,
     Kind::RateLimited,
     Kind::AuthFailed,
     Kind::Gone,
@@ -34,6 +35,8 @@ const KINDS: [Kind; 31] = [
     Kind::BadName,
     Kind::TooManyChoices,
     Kind::BadProfile,
+    Kind::BadPayload,
+    Kind::BadReason,
 ];
 
 #[test]
@@ -60,6 +63,7 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "no_part",
             "unthreaded",
             "no_key",
+            "no_token",
             "rate_limited",
             "auth_failed",
             "gone",
@@ -73,8 +77,19 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "bad_name",
             "too_many_choices",
             "bad_profile",
+            "bad_payload",
+            "bad_reason",
         ]
     );
+    for kind in KINDS {
+        let id = kind.said().id().to_owned();
+        if kind == Kind::BadToken {
+            assert_eq!(id, Credential::refused().said().id());
+        } else {
+            assert_eq!(id, format!("chat.reason.{}", kind.name()));
+        }
+        assert_eq!(Says::said(&Error::new(kind)), kind.said());
+    }
     let said: std::collections::BTreeSet<String> = KINDS.iter().map(ToString::to_string).collect();
     assert_eq!(said.len(), KINDS.len());
 }
@@ -98,7 +113,7 @@ fn an_error_names_its_vendor_its_answer_and_its_sizes_and_never_what_was_said() 
     assert!(error.transient());
     assert_eq!(
         error.to_string(),
-        "Discord: the vendor refused for its rate limit (429 0), and asked to wait 1.5 s"
+        "Discord: the vendor refused for its rate limit (429): 0, and asked to wait 1.5 s"
     );
     let bare = Error::of(Kind::Refused, Vendor::Teams).answered(400, None, None, None);
     assert_eq!(
@@ -154,7 +169,8 @@ fn an_error_of_no_vendor_or_of_sizes_says_so() {
 
 #[test]
 fn markdown_that_cannot_be_read_is_named_by_its_own_kind() {
-    use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+    use lunarlight_lines::Measure;
+    use lunarlight_markdown::chat::{Escape, Links, Profile};
 
     let narrow = Profile::new(Escape::Neutral, Links::Spelled)
         .length(Measure::Chars, 1)
@@ -192,9 +208,53 @@ fn an_error_keeps_the_vendor_s_sentence_apart_and_names_the_scopes_it_needs() {
     assert_eq!(error.needed(), Some("chat:write"));
     assert_eq!(
         error.to_string(),
-        "Slack: the vendor did not take the credential, or it may not post there (200 missing_scope), needing chat:write"
+        "Slack: the vendor did not take the credential, or it may not post there (200): missing_scope, needing chat:write"
     );
     let bare = Error::of(Kind::Refused, Vendor::Discord);
     assert_eq!(bare.message(), None);
     assert_eq!(bare.needed(), None);
+}
+
+#[test]
+fn an_error_is_a_message_whose_parts_hold_the_vendor_s_code_apart() {
+    let error = Error::of(Kind::RateLimited, Vendor::Discord).answered(
+        429,
+        Some("slow_down"),
+        Some(Duration::from_millis(1_500)),
+        Some(Quoted::new("a stranger's words")),
+    );
+    assert_eq!(
+        Says::said(&error).json(),
+        concat!(
+            r#"{"id":"chat.part.wait","arguments":{"what":{"id":"chat.part.code","#,
+            r#""arguments":{"what":{"id":"http.answer.status","arguments":{"fault":"#,
+            r#"{"id":"chat.part.vendor","arguments":{"vendor":"Discord","#,
+            r#""what":{"id":"chat.reason.rate_limited","arguments":{}}}},"status":429}},"#,
+            r#""code":null}},"seconds":"1.5"}}"#
+        )
+    );
+    let whole = Error::new(Kind::Down).answered(503, None, Some(Duration::from_secs(30)), None);
+    assert_eq!(
+        whole.to_string(),
+        "the vendor failed on its side (503), and asked to wait 30 s"
+    );
+    let id = |error: &Error| Says::said(error).id().to_owned();
+    for (kind, part) in [
+        (Kind::TooManyMentions, "chat.part.mentions"),
+        (Kind::TooManyParts, "chat.part.messages"),
+        (Kind::TooManyButtons, "chat.part.buttons"),
+        (Kind::BadReason, "chat.part.sizes"),
+    ] {
+        assert_eq!(id(&Error::new(kind).sized(2, 1)), part);
+    }
+    // A receiver of the reader's own has no name to be shown as it is.
+    let hook = Error::of(Kind::Gone, Vendor::Webhook);
+    assert_eq!(id(&hook), "chat.part.webhook");
+    assert_eq!(
+        hook.to_string(),
+        "a webhook: the webhook or the channel is gone"
+    );
+    let needing = Error::new(Kind::AuthFailed).worded(None, Some("chat:write".to_owned()));
+    assert_eq!(id(&needing), "chat.part.needed");
+    assert!(needing.to_string().ends_with(", needing chat:write"));
 }

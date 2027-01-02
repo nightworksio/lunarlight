@@ -6,6 +6,7 @@
 // the REST API, whose answer says which it is. GitLab's says no commit a file was last changed by,
 // which is what its writes compare, and Forgejo has no such API: on both each file is one request.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     File,
     type Flow,
@@ -17,10 +18,10 @@ import {
     Revision,
     type Send,
     type Step,
-    run,
 } from '@nightworksio/lunarlight-forge';
 import type { SentMembers } from '@nightworksio/lunarlight-forge/family/ask';
 import { graphqlRequest } from '@nightworksio/lunarlight-forge/family/graphql';
+import { run } from '@nightworksio/lunarlight-http';
 import { type Json, JsonNumber } from '@nightworksio/lunarlight-json';
 
 import { LINK } from './commit.ts';
@@ -93,7 +94,7 @@ export class ReadingFiles implements Flow<FileRead[]> {
             read = step.found ?? 'nothing';
         } catch (error) {
             // All that reading an answer throws.
-            const { kind } = error as ForgeError;
+            const { kind } = thrownAs(error, ForgeError);
             if (kind !== 'not_a_file' && kind !== 'too_long') {
                 throw error;
             }
@@ -120,7 +121,7 @@ export class ReadingFiles implements Flow<FileRead[]> {
             found = answered('github', response);
         } catch (error) {
             // All that reading an answer throws.
-            if ((error as ForgeError).transient()) {
+            if (thrownAs(error, ForgeError).transient()) {
                 throw error;
             }
             return;

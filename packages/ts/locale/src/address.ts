@@ -5,25 +5,17 @@
 // words that tell them apart are a closed class of each grammar, its pronouns of address and their
 // possessives. A verb's ending tells it too, and is not looked at: that takes a grammar, and this
 // is a list.
-import { classOf, widthOf } from '@nightworksio/lunarlight-bytes';
+import { widthOf } from '@nightworksio/lunarlight-shared';
+import { isWordCharacter, smallLetter } from '@nightworksio/lunarlight-unicode';
 
 import { likely, line } from './cldr.ts';
 import { ADDRESS } from './data.ts';
-import { SMALL_LETTERS, WORD } from './unicode.ts';
 
 /** Each language that addresses every reader one way. */
 const ONE_WAY: ReadonlySet<string> = new Set(line(ADDRESS, 'one-way').split(' '));
 
 /** The characters after which a sentence starts, besides a line feed. */
 const ENDS: string = line(ADDRESS, 'ends');
-
-/**
- * What is made of Unicode's tables, each the first time it is asked for: the pattern a character
- * of a word is told by, and each capital's small letter. They are the crate's tables, in
- * `unicode.ts`: the engine's own `\p{L}` and `toLowerCase` answer by the Unicode it was built
- * with, and a word has to be found as the Rust crate finds it in every runtime.
- */
-const MADE: { word?: RegExp; small?: ReadonlyMap<string, string> } = {};
 
 /** Which way a word addresses its reader: with distance, as German `Sie`, or as a friend. */
 export type Address = 'formal' | 'informal';
@@ -241,34 +233,18 @@ function lengthOf(
  * The small letter of `character`, where it is a capital that has one of a single character: `a`
  * for `A`, and none for `a`, for `1` and for no character. The capital `İ` of Turkish is small as
  * two characters, and has none.
+ *
+ * What a word is made of and a capital's small letter are `unicode`'s, the Rust crate's tables:
+ * the engine's own `\p{L}` and `toLowerCase` answer by the Unicode it was built with, and a word
+ * has to be found as the Rust crate finds it in every runtime.
  */
 export function lower(character: string): string | undefined {
-    MADE.small ??= smallLetters();
-    return MADE.small.get(character);
-}
-
-/**
- * Each capital of the table with its small letter. A word of its line is a run of capitals,
- * `first-last` or one alone, and after a `=` the small letter of the first: the others' follow it
- * in order. All are written in hexadecimal.
- */
-function smallLetters(): Map<string, string> {
-    const letters = new Map<string, string>();
-    const line = String(SMALL_LETTERS.split('\n')[1]);
-    for (const word of line.split(' ').slice(1)) {
-        const [capitals, small] = word.split('=');
-        const [first, last = first] = String(capitals).split('-');
-        const end = Number.parseInt(String(last), 16);
-        let capital = Number.parseInt(String(first), 16);
-        let letter = Number.parseInt(String(small), 16);
-        // A run holds one capital at least, so what is no run is refused as no character.
-        do {
-            letters.set(String.fromCodePoint(capital), String.fromCodePoint(letter));
-            capital += 1;
-            letter += 1;
-        } while (capital <= end);
+    const code = character.codePointAt(0);
+    if (code === undefined || String.fromCodePoint(code) !== character) {
+        return undefined;
     }
-    return letters;
+    const small = smallLetter(code);
+    return small === undefined ? undefined : String.fromCodePoint(small);
 }
 
 /**
@@ -277,6 +253,6 @@ function smallLetters(): Map<string, string> {
  * text of no characters starts with none, and half of a surrogate pair is of no word.
  */
 export function isWord(text: string): boolean {
-    MADE.word ??= new RegExp(`^[${classOf(WORD)}]`, 'u');
-    return MADE.word.test(text);
+    const code = text.codePointAt(0);
+    return code !== undefined && isWordCharacter(code);
 }

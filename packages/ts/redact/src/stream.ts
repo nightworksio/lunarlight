@@ -1,18 +1,21 @@
-import { joined, same } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-shared';
 
+import { Looked } from './above.ts';
 import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import { type Carried, type Span, OVERLONG, READINGS, Rules, meets } from './rules.ts';
-import type { Range } from './scan.ts';
-import type { LeftOpen } from './taken.ts';
+import { type Carried, MOST_READINGS, Rules } from './rules.ts';
+import { type Range, firstOf } from './scan.ts';
+import { OVERLONG, type Span } from './span.ts';
+import type { LeftOpen, Places } from './taken.ts';
+import { meets } from './whole.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
-export const LONGEST: number = 64 * 1024;
+export const LONGEST_LINE: number = 64 * 1024;
 
 /** What each reading after the first starts a text with. */
 function afresh(): Carried[] {
-    return Array.from({ length: READINGS }, () => ({ again: true }));
+    return Array.from({ length: MOST_READINGS }, () => ({}));
 }
 
 /**
@@ -56,11 +59,21 @@ export class Stream implements Public {
      * back once for each line and not for each piece.
      */
     #holding: { readonly from: number; readonly to: number } | undefined;
+    /**
+     * The words of the lines of a body that are let go of while an end may still run back over
+     * them, as too many bytes of them would be held: the marker is written in their place.
+     */
+    #standIn: Range[] = [];
     /** What the last line each reading after the first read left to the next, in turn. */
     #again: Carried[] = afresh();
+    /**
+     * What has been looked for in what is held, so that each piece is looked through once and not
+     * again for each line let go of after it.
+     */
+    readonly #looked = new Looked();
 
     /** @internal */
-    constructor(rules: Rules, longest: number = LONGEST) {
+    constructor(rules: Rules, longest: number = LONGEST_LINE) {
         this.#rules = rules;
         this.#longest = longest;
     }
@@ -103,9 +116,10 @@ export class Stream implements Public {
         if (this.#holding?.from !== until) {
             // A line too long to read is not read for a key either.
             const carried = this.#overlong ? undefined : this.#carried;
+            this.#standIn = [];
             this.#holding = {
                 from: until,
-                to: this.#rules.heldBack(this.#held, until, carried),
+                to: this.#rules.heldBack(this.#held, until, carried, this.#looked, this.#standIn),
             };
         }
         return this.#holding.to;
@@ -135,6 +149,7 @@ export class Stream implements Public {
     #forget(length: number): void {
         this.#buffer.copyWithin(0, length, this.#length);
         this.#length -= length;
+        this.#looked.forget(length);
         this.#unbroken = Math.max(this.#unbroken - length, 0);
         // Looked for again in what is left, which reads back no further than its last line.
         this.#broken = lastLine(this.#held);
@@ -154,12 +169,15 @@ export class Stream implements Public {
             if (line <= this.#longest) {
                 return;
             }
+            const marker: Uint8Array[] = [];
             if (this.#open !== undefined) {
-                this.#rules.close(this.#open, out, this.report);
+                this.#rules.close(this.#open, marker, this.report);
                 this.#open = undefined;
             } else if (this.#covered === 0) {
-                this.#rules.mark(OVERLONG, out, this.report);
+                this.#rules.mark(OVERLONG, marker, this.report);
             }
+            // The readings after the first read it too: a value that goes on goes on past it.
+            out.push(this.#readAgain(joined(marker)));
         }
         this.#overlong = true;
         this.#covered = Math.max(this.#covered, line);
@@ -172,13 +190,36 @@ export class Stream implements Public {
         }
     }
 
-    /** The lines that are held and too long to be read. */
+    /**
+     * The lines that are held and too long to be read: the first where it is, each that has ended
+     * and is longer than the longest, and the last where it is so far. Those that have ended are
+     * looked through for it once.
+     */
     #unread(): Range[] {
-        return this.#rules.byLine
-            ? Array.from(lines(this.#held, 0, this.#length)).filter(
-                  ([start, end]) => end - start > this.#longest || (this.#overlong && start === 0),
-              )
-            : [];
+        if (!this.#rules.byLine) {
+            return [];
+        }
+        let last: Range = [this.#length, this.#length];
+        for (const [start, end] of lines(
+            this.#held,
+            Math.min(this.#looked.measured, this.#length),
+            this.#length,
+        )) {
+            if (end < this.#length) {
+                if (end - start > this.#longest) {
+                    this.#looked.long.push([start, end]);
+                }
+            } else {
+                last = [start, end];
+            }
+        }
+        this.#looked.measured = last[0];
+        const unread = [...this.#looked.long];
+        if (last[1] - last[0] > this.#longest) {
+            unread.push(last);
+        }
+        // The first line may be one of the others, and says nothing more then.
+        return this.#overlong ? [[0, lineEnd(this.#held, 0)], ...unread] : unread;
     }
 
     /**
@@ -190,20 +231,38 @@ export class Stream implements Public {
      */
     #release(most: number, out: Uint8Array[]): void {
         const unread = this.#unread();
+        this.#carried.covered = this.#covered;
         const overlong = unread
             .filter(([start]) => meets([[0, most]], start, start + 1))
             .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
-        const found = this.#rules.spans(this.#held, most, this.#carried, unread, this.#cut);
+        const found = this.#rules.spans(
+            this.#held,
+            most,
+            this.#carried,
+            unread,
+            this.#cut,
+            this.#looked,
+        );
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
         this.#cut = false;
+        const words = this.#standIn;
+        this.#standIn = [];
+        const spans = [...found, ...overlong];
+        // A word that stands in for itself is written as the marker once every reading has read it: a
+        // later reading may find a key that begins in it once what is before it is removed, which
+        // goes on into the lines after it, or take the word into a marker of its own. So the readings
+        // read the text as it is, and of what they leave of the word, the marker is written.
+        const part: Range = [this.#covered, until];
+        const places =
+            words.length > 0 ? this.#rules.places(this.#held, part, spans, this.#open) : undefined;
         const written: Uint8Array[] = [];
         const { covered, open } = this.#rules.write(
             this.#held,
-            [this.#covered, until],
-            [...found, ...overlong],
+            part,
+            spans,
             this.#open,
             written,
             this.report,
@@ -213,7 +272,35 @@ export class Stream implements Public {
         const wall = open?.shown ?? new Uint8Array();
         const once = joined([...written, wall]);
         this.#forget(until);
-        out.push(this.#readBefore(once, wall));
+        const read = this.#readBefore(once, wall, places);
+        out.push(places === undefined ? read : this.#stoodIn(read, places, words));
+    }
+
+    /**
+     * `read` with the marker in place of what is left in it of `words`, each a range of the text as
+     * it was held, in order, which `places` says where each part of `read` came from in.
+     */
+    #stoodIn(read: Uint8Array, places: Places, words: readonly Range[]): Uint8Array {
+        const out: Uint8Array[] = [];
+        // How far `read` is written.
+        let written = 0;
+        for (const { now, given } of places.kept()) {
+            let at = firstOf(words, ([, end]) => end > given[0]);
+            for (let word = words[at]; word; word = words[++at]) {
+                const [wordStart, wordEnd] = word;
+                if (wordStart >= given[1]) {
+                    break;
+                }
+                // Where the word and the run meet, in what is read.
+                const start = Math.max(wordStart, given[0]) - given[0];
+                const end = Math.min(wordEnd, given[1]) - given[0];
+                out.push(read.subarray(written, now[0] + start));
+                this.#rules.mark(OVERLONG, out, this.report);
+                written = now[0] + end;
+            }
+        }
+        out.push(read.subarray(written));
+        return joined(out);
     }
 
     /**
@@ -225,8 +312,8 @@ export class Stream implements Public {
      * line ends with. So it is read with a marker behind it, and that marker is left off again. A
      * line that went whole took the marker with it, and leaves none.
      */
-    #readBefore(written: Uint8Array, wall: Uint8Array): Uint8Array {
-        const read = this.#readAgain(written);
+    #readBefore(written: Uint8Array, wall: Uint8Array, places?: Places): Uint8Array {
+        const read = this.#readAgain(written, places);
         const end = read.length - wall.length;
         return same(read.subarray(end), wall) ? read.subarray(0, end) : read;
     }
@@ -235,9 +322,9 @@ export class Stream implements Public {
      * What the first reading `written` comes to once it is read again as often as the whole text is.
      *
      * Each reading after the first goes on from what the last line it read left, as reading the whole
-     * text does, which is a private key that is open: nothing else goes past a line when a text is
-     * read again. A reading that is handed nothing new, as the one before it changed nothing, and
-     * that has no key open, would read nothing either, and is passed over.
+     * text does: a private key or a value that is open. A reading that is handed nothing new, as the
+     * one before it changed nothing, and that goes on from what that one went on from, would read and
+     * leave the same, and is not made.
      *
      * Nothing written is held for it. Where lines are read, what is let go of ends where a line of the
      * text does, and what a reading writes of it ends with a break or a marker, as a break that a
@@ -245,16 +332,22 @@ export class Stream implements Public {
      * marker is a wall that nothing after it changes how what is before it reads. Where known values
      * alone are looked for, nothing is read by its line.
      */
-    #readAgain(written: Uint8Array): Uint8Array {
-        // What the first reading wrote is new to the second.
-        let changed = true;
+    #readAgain(written: Uint8Array, places?: Places): Uint8Array {
         let text = written;
+        // What the last reading went on from, where it changed nothing. What the first reading wrote
+        // is new to the second.
+        let before: string | undefined;
+        let after: Carried = {};
         for (const [index, carried] of this.#again.entries()) {
-            if (changed || carried.open !== undefined) {
-                const read = this.#rules.reading(text, index + 1, carried, this.report);
-                changed = read !== undefined;
-                text = read ?? text;
+            const from = JSON.stringify(carried);
+            if (from === before) {
+                this.#again[index] = { ...after };
+                continue;
             }
+            const read = this.#rules.reading(text, index + 1, carried, this.report, places);
+            before = read === undefined ? from : undefined;
+            text = read ?? text;
+            after = carried;
         }
         return text;
     }

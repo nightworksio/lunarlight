@@ -75,11 +75,41 @@ pub(crate) const fn trailing() -> Message<'static> {
     Message::plain("cbor.trailing", "something follows the item")
 }
 
-/// What is one of the messages above, and the byte where in what was read it is, counted from 0.
-pub(crate) fn at(what: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{what}, at byte {at}");
-    Message::new("cbor.at", english)
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_bytes(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} byte")
+    } else {
+        format!("{what}, which is {most} bytes")
+    };
+    Message::new("cbor.part.bytes", english)
         .public("what", what.said())
-        .public("at", at)
+        .public("most", most)
+}
+
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_levels(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} level")
+    } else {
+        format!("{what}, which is {most} levels")
+    };
+    Message::new("cbor.part.levels", english)
+        .public("what", what.said())
+        .public("most", most)
+}
+
+/// What is one of the messages above. The number is the most that is read.
+pub(crate) fn part_items(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{what}, which is {most} item")
+    } else {
+        format!("{what}, which is {most} items")
+    };
+    Message::new("cbor.part.items", english)
+        .public("what", what.said())
+        .public("most", most)
 }

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use super::*;
-use crate::{Limits, MOST_SLOT, Options};
+use crate::{Limits, Options, SLOT};
 use lunarlight_testkit::every_text;
 
 fn glob(text: &str, options: Options) -> Glob {
@@ -110,7 +110,7 @@ fn a_word_takes_the_whole_run_up_to_white_space_a_slash_or_the_end() {
     assert_eq!(taken(&name, "a/b"), Some(took(&[("{w}", "a/b")])));
     assert_eq!(taken(&glob("{w:word}", slots()), "a/b"), None);
     // It is a slot to what is captured, never asked, and of any length.
-    let long = "x".repeat(MOST_SLOT * 4);
+    let long = "x".repeat(SLOT * 4);
     let word = glob("{w:word}", slots());
     let captured = word.captures_with(&long, |_| false).unwrap();
     assert_eq!(captured.named("w"), Some(long.as_str()));
@@ -135,7 +135,7 @@ fn a_word_takes_the_whole_run_up_to_white_space_a_slash_or_the_end() {
 fn a_word_is_walked_in_time_in_proportion_to_the_path() {
     let options = slots()
         .segments(false)
-        .limits(Limits::new().slot(MOST_SLOT * 64));
+        .limits(Limits::new().slot(SLOT * 64));
     let words = glob("*{a:word}*{b:word}*{c:word}", options);
     let slots = glob("*{a}*{b}*{c}", options);
     for (short, long) in [("x", "x".repeat(4096)), ("x y", "x y ".repeat(1024))] {
@@ -356,10 +356,10 @@ fn a_slot_takes_no_more_than_its_bound() {
     );
     assert_eq!(bounded.captures("aéb"), None);
     let longest = glob("{s}.txt", slots());
-    let name = "a".repeat(MOST_SLOT);
+    let name = "a".repeat(SLOT);
     assert!(longest.matches(&format!("{name}.txt")));
     assert!(!longest.matches(&format!("{name}a.txt")));
-    assert_eq!(Limits::new().most_slot(), MOST_SLOT);
+    assert_eq!(Limits::new().most_slot(), SLOT);
     let shorter = glob("a{s}", slots().limits(Limits::new().slot(0)));
     assert!(shorter.matches("a"));
     assert!(!shorter.matches("ab"));
@@ -538,7 +538,7 @@ fn reference(
             Token::Star => "*".to_owned(),
             Token::Rest | Token::Skip(_) => "**".to_owned(),
             Token::Slot(slot) | Token::Word(slot) => format!("{{{}}}", glob.slots[slot]),
-            Token::Char(_) => unreachable!(),
+            Token::Char(_) => panic!(),
         };
         texts.into_iter().find_map(|text| {
             let mut found = walk(glob, past, &rest[text.len()..], accepts)?;

@@ -7,16 +7,17 @@
 //! them where there is none. `limits` sets any of `bytes`, `depth`,
 //! `documents`, `schemas`, `pattern`, `nesting` and `work` on the defaults.
 //!
-//! - `suite/`: the official JSON Schema Test Suite's cases of one of its
-//!   files, at the commit `suite/convert.py` names and under the licence in
-//!   `suite/LICENSE.txt`. `input` is `{ "cases": [{ "description", "schema",
-//!   "external"?: [[uri, text]], "formats"?, "tests": [{ "description",
-//!   "data" }] }] }`, the schema named `""` and each external one by its
-//!   URI, and `formats` `true` where `format` asserts, as in the suite's
-//!   cases tagged `format-assertion`; `expect` is `{ "ok": [ { "valid":
-//!   [bool] } | error ] }`, a case at a time.
-//! - `read/`: `input` is `{ "documents", "entry"?, "limits"? }`; `expect`
-//!   is `{ "ok": null }`, or the error reading them gives.
+//! - `suite/`: a case of the official JSON Schema Test Suite, in a
+//!   directory named as its file, at the commit `suite/convert.py` names
+//!   and under the licence in `suite/LICENSE.txt`. `input` is `{
+//!   "description", "schema", "external"?: [[uri, text]], "formats"?,
+//!   "tests": [{ "description", "data" }] }`, the schema named `""` and
+//!   each external one by its URI, and `formats` `true` where `format`
+//!   asserts, as in the suite's cases tagged `format-assertion`; `expect` is
+//!   `{ "ok": [bool] }`, whether each test is valid, or the error reading
+//!   the schema, or checking a test, gives.
+//! - `read/`: `input` is `{ "documents", "entry"?, "limits"?, "secret"? }`,
+//!   `secret` the keyword a secret is marked by; `expect` is `{ "ok": null }`, or the error reading them gives.
 //! - `check/`: `input` adds `"value"`, the text checked, and `"formats"`,
 //!   `true` where `format` asserts; `expect` is `{ "ok": null }` where it
 //!   meets the schema, `{ "ok": { "keyword", "document", "at", "span":
@@ -35,26 +36,33 @@
 //!   "entry": type }`. A type is `"any"`, `"null"`, `"boolean"`, `{
 //!   "integer" | "number" | "string": format }`, `{ "enum": [constant] }`
 //!   (a constant as JSON writes it, and a number as `{ "number": text }`),
-//!   `{ "list" | "map" | "nullable": type }`, `{ "tuple": [type] }`, `{
+//!   `{ "list" | "map" | "nullable" | "secret": type }`, `{ "tuple": [type] }`, `{
 //!   "named": name }` or `{ "inline": shape }`. A shape is `{ "struct": {
-//!   "fields": [{ "name", "type", "required", "doc" }], "rest": "closed" |
+//!   "fields": [{ "name", "type", "required", "doc", "default"? }], "rest": "closed" |
 //!   "open" | { "typed": type } } }`, `{ "tagged": { "tag", "variants": [{
 //!   "value", "doc", "fields": struct }] } }`, `{ "untagged": [type] }` or
-//!   `{ "alias": type }`.
-//! - `compare/`: `input` is `{ "before": documents, "after": documents }`;
-//!   `expect` is `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader`
-//!   and `writer` whether the change breaks a client that reads or writes
-//!   values of that type.
+//!   `{ "alias": type }`. A default is `{ "constant": constant }`,
+//!   `"empty_list"`, `"empty_map"` or `"other"`.
+//! - `compare/`: `input` is `{ "before": documents, "after": documents,
+//!   "secret"? }`, `secret` the keyword both mark a secret by; `expect` is
+//!   `{ "ok": [{ "at", "what", "reader", "writer" }] }`, `reader` and
+//!   `writer` whether the change breaks a client that reads or writes values
+//!   of that type.
 //!
-//! An error is `{ "error": kind, "document"?, "at"?, "keyword"? }`, each
-//! place it names that is not empty: no `document` where it is about the
-//! value checked or the document named `""`, no `at` where it is about a
-//! document's own value, and no `keyword` where it is about a whole schema.
+//! An error is `{ "error": kind, "document"?, "at"?, "keyword"?, "line"?,
+//! "offset"?, "what"?, "most"? }`, each place it names that is not empty:
+//! no `document` where it is about the value checked or the document named
+//! `""`, no `at` where it is about a document's own value, and no `keyword`
+//! where it is about a whole schema. A text the JSON reader refuses names
+//! the `line` and the byte, `offset`, it is refused at, and its `kind` is
+//! the reader's own name but for its bounds; a limit passed names `what`
+//! limit it is, but for the work, and the `limit` it is set to.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_schema::{
-        Constant, Error, Failure, Field, Limits, Model, Rest, Schema, Shape, Struct, Type, compare,
+        Constant, Error, Failure, Field, Kind, Limits, Model, Preset, Rest, Schema, Shape, Struct,
+        Type, compare,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
@@ -74,7 +82,7 @@ mod runner {
 
     fn answered(case: &str, input: &Json) -> Json {
         match case.split('/').next().unwrap_or_default() {
-            "suite" => suite(input),
+            "suite" => outcome(suite(input)),
             "read" => outcome(read(input).map(|_| Json::Null)),
             "check" => outcome(asserting(input).and_then(|schema| {
                 let failure = schema.check(text(&input["value"]))?;
@@ -104,10 +112,11 @@ mod runner {
                     .map(|model| written(&model)),
             ),
             "compare" => {
-                let before = read(&json!({ "documents": input["before"].clone() }))
-                    .and_then(|schema| schema.model());
-                let after = read(&json!({ "documents": input["after"].clone() }))
-                    .and_then(|schema| schema.model());
+                let model = |documents: &Json| {
+                    read(&json!({ "documents": documents, "secret": input["secret"] }))
+                        .and_then(|schema| schema.model())
+                };
+                let (before, after) = (model(&input["before"]), model(&input["after"]));
                 outcome(before.and_then(|before| {
                     let after = after?;
                     Ok(compare(&before, &after)
@@ -165,7 +174,11 @@ mod runner {
         let entry = input["entry"]
             .as_str()
             .unwrap_or_else(|| documents.first().map_or("", |(name, _)| *name));
-        Schema::read_all(entry, &documents, &limits(&input["limits"]))
+        let limits = limits(&input["limits"]);
+        match input["secret"].as_str() {
+            Some(secret) => Schema::read_marking(entry, &documents, limits, secret),
+            None => Schema::read_all(entry, &documents, limits),
+        }
     }
 
     /// The defaults, with what `given` sets set.
@@ -210,6 +223,20 @@ mod runner {
                 written.insert(key.to_owned(), json!(place));
             }
         }
+        if let (Some(line), Some(offset)) = (error.line(), error.offset()) {
+            written.insert("line".to_owned(), json!(line));
+            written.insert("offset".to_owned(), json!(offset));
+        }
+        match error.reason() {
+            Kind::TooLarge { what, most: limit } | Kind::TooDeep { what, most: limit } => {
+                written.insert("what".to_owned(), json!(what.name()));
+                written.insert("most".to_owned(), json!(limit));
+            }
+            Kind::TooMuch { most } => {
+                written.insert("most".to_owned(), json!(most));
+            }
+            _ => {}
+        }
         Json::Object(written)
     }
 
@@ -229,40 +256,26 @@ mod runner {
         json!({ "ok": valid })
     }
 
-    /// Each case of a file of the suite, answered.
-    fn suite(input: &Json) -> Json {
-        let answers: Vec<Json> = input["cases"]
+    /// A case of the suite, answered: whether each test is valid, or the
+    /// first refusal.
+    fn suite(case: &Json) -> Result<Json, Error> {
+        let mut documents = vec![("", text(&case["schema"]))];
+        if let Some(external) = case["external"].as_array() {
+            documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
+        }
+        let schema = Schema::read_all("", &documents, Limits::new())?;
+        let schema = if case["formats"] == json!(true) {
+            schema.asserting_formats()
+        } else {
+            schema
+        };
+        let valid = case["tests"]
             .as_array()
-            .expect("cases")
+            .expect("tests")
             .iter()
-            .map(|case| {
-                let mut documents = vec![("", text(&case["schema"]))];
-                if let Some(external) = case["external"].as_array() {
-                    documents.extend(external.iter().map(|pair| (text(&pair[0]), text(&pair[1]))));
-                }
-                match Schema::read_all("", &documents, &Limits::new()) {
-                    Err(error) => refused(&error),
-                    Ok(schema) => {
-                        let schema = if case["formats"] == json!(true) {
-                            schema.asserting_formats()
-                        } else {
-                            schema
-                        };
-                        let valid: Vec<Json> = case["tests"]
-                            .as_array()
-                            .expect("tests")
-                            .iter()
-                            .map(|test| match schema.check(text(&test["data"])) {
-                                Ok(failure) => json!(failure.is_none()),
-                                Err(error) => refused(&error),
-                            })
-                            .collect();
-                        json!({ "valid": valid })
-                    }
-                }
-            })
-            .collect();
-        json!({ "ok": answers })
+            .map(|test| Ok(json!(schema.check(text(&test["data"]))?.is_none())))
+            .collect::<Result<Vec<Json>, Error>>()?;
+        Ok(json!(valid))
     }
 
     /// A model as a vector writes it.
@@ -292,8 +305,10 @@ mod runner {
             Type::Tuple(items) => json!({ "tuple": items.iter().map(ty).collect::<Vec<_>>() }),
             Type::Map(value) => json!({ "map": ty(value) }),
             Type::Nullable(inner) => json!({ "nullable": ty(inner) }),
+            Type::Secret(inner) => json!({ "secret": ty(inner) }),
             Type::Named(name) => json!({ "named": name }),
             Type::Inline(inner) => json!({ "inline": shape(inner) }),
+            other => panic!("no vector writes the type {other:?}"),
         }
     }
 
@@ -321,6 +336,7 @@ mod runner {
                 json!({ "untagged": options.iter().map(ty).collect::<Vec<_>>() })
             }
             Shape::Alias(alias) => json!({ "alias": ty(alias) }),
+            other => panic!("no vector writes the shape {other:?}"),
         }
     }
 
@@ -331,16 +347,26 @@ mod runner {
                 Rest::Closed => json!("closed"),
                 Rest::Open => json!("open"),
                 Rest::Typed(rest) => json!({ "typed": ty(rest) }),
+                other => panic!("no vector writes the rest {other:?}"),
             },
         })
     }
 
     fn field(field: &Field) -> Json {
-        json!({
+        let mut written = json!({
             "name": field.name,
             "type": ty(&field.ty),
             "required": field.required,
             "doc": field.doc,
-        })
+        });
+        if let Some(preset) = &field.preset {
+            written["default"] = match preset {
+                Preset::Constant(value) => json!({ "constant": constant(value) }),
+                Preset::EmptyList => json!("empty_list"),
+                Preset::EmptyMap => json!("empty_map"),
+                _ => json!("other"),
+            };
+        }
+        written
     }
 }

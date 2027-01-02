@@ -1,0 +1,49 @@
+{
+  "component": "schema",
+  "case": "suite/type/object-type-matches-objects",
+  "input": {
+    "description": "object type matches objects",
+    "schema": "{\"type\": \"object\"}",
+    "tests": [
+      {
+        "description": "an integer is not an object",
+        "data": "1"
+      },
+      {
+        "description": "a float is not an object",
+        "data": "1.1"
+      },
+      {
+        "description": "a string is not an object",
+        "data": "\"foo\""
+      },
+      {
+        "description": "an object is an object",
+        "data": "{}"
+      },
+      {
+        "description": "an array is not an object",
+        "data": "[]"
+      },
+      {
+        "description": "a boolean is not an object",
+        "data": "true"
+      },
+      {
+        "description": "null is not an object",
+        "data": "null"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  }
+}

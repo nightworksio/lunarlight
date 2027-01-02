@@ -1,0 +1,36 @@
+{
+  "component": "ledger",
+  "case": "takes/met-then-runs-from-its-next-instant",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "UTC",
+    "at": [
+      "2026-01-01T00:00:30Z",
+      "2026-01-01T00:00:50Z",
+      "2026-01-01T00:01:10Z",
+      "2026-01-01T00:01:10Z",
+      "2026-01-01T00:10:05Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "met"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T00:01:00Z"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T00:10:00Z"
+      }
+    ]
+  }
+}

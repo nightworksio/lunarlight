@@ -17,7 +17,6 @@
 //!   words of what it has, in the column's order.
 
 use super::{Crate, Known, cells, section, spans};
-use crate::layout::Role;
 
 /// A page that sums the components up, and how it says what each has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,10 +172,10 @@ fn by_layer<L>(
     found
 }
 
-/// Whether `placed` is an adapter, which the table of layers describes
-/// beside its component rather than names.
+/// Whether `placed` is an adapter or a backend, which the table of layers
+/// describes beside its component rather than names.
 const fn is_adapter(placed: &Crate) -> bool {
-    matches!(placed.role, Role::Adapter { .. })
+    placed.role.of().is_some()
 }
 
 /// Every way the table of languages in `lines` says otherwise than the

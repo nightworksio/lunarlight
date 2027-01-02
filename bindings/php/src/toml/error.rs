@@ -43,6 +43,13 @@ pub enum Reason {
     /// The table has the key already.
     #[php(value = "key_exists")]
     KeyExists,
+    /// The path names no value of the file a section is taken from.
+    #[php(value = "no_source")]
+    NoSource,
+    /// The path names no section of the file one is taken from: it steps
+    /// into a value of another kind there, or names one.
+    #[php(value = "source_mismatch")]
+    SourceMismatch,
     /// The file is no TOML.
     #[php(value = "toml")]
     Toml,
@@ -82,6 +89,10 @@ pub enum Reason {
 /// about, which is behind a method: neither its message nor a dump says it,
 /// and `withPath()` says both to the file's author.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Toml\\TomlError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -126,7 +137,8 @@ impl TomlError {
     /// TOML reader or of a program says how.
     #[php(getter)]
     pub fn get_fix(&self) -> Option<&'static str> {
-        self.refusal.as_ref()?.fix()
+        // A fix takes no argument, so its English is fixed.
+        self.refusal.as_ref()?.fix()?.fixed()
     }
 
     /// What is wrong.
@@ -197,13 +209,11 @@ impl TomlError {
         Self::made(refusal).map_or_else(std::convert::identity, Made::thrown)
     }
 
-    /// The crate's refusal as an exception. One of a kind PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal as an exception. One of a kind PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's own
+    /// crate makes.
     fn made(refusal: Error) -> Result<Made<Self>, PhpException> {
-        let unknown = failure::uncased(refusal.kind());
-        let reason = Reason::try_from(refusal.kind()).or(Err(unknown))?;
+        let reason = failure::cased(refusal.kind())?;
         let mut made = Made::of(
             Self {
                 reason,

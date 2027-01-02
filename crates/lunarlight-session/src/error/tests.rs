@@ -37,9 +37,7 @@ fn an_error_is_its_kind_and_says_what_the_source_said() {
         "the request was sent by another site's page"
     );
     assert!(error.source().is_none());
-    let unavailable = RandomError::Unavailable {
-        detail: "no entropy".to_owned(),
-    };
+    let unavailable = RandomError::unavailable("no entropy");
     let error = Error::random(unavailable.clone());
     assert_eq!(error.kind(), "unrandom");
     assert_eq!(
@@ -53,12 +51,10 @@ fn an_error_is_its_kind_and_says_what_the_source_said() {
 /// and in nothing that leaves for whoever sent the request.
 #[test]
 fn what_an_error_says_is_an_id_and_the_sources_words_are_private() {
-    let error = Error::random(RandomError::Unavailable {
-        detail: "no entropy".to_owned(),
-    });
+    let error = Error::random(RandomError::unavailable("no entropy"));
     assert_eq!(
         error.said().json(),
-        r#"{"id":"session.because.unrandom","arguments":{"reason":null}}"#
+        r#"{"id":"said.unrandom.because","arguments":{"reason":null}}"#
     );
     assert!(matches!(
         error.said().arguments()[0].argument(),
@@ -66,7 +62,11 @@ fn what_an_error_says_is_an_id_and_the_sources_words_are_private() {
     ));
     for kind in KINDS {
         let group = if kind.refused() { "refused" } else { "unmade" };
-        let id = format!("session.{group}.{}", kind.name());
+        // Missing random bytes are said as every crate says them.
+        let id = match kind {
+            Kind::Unrandom => "said.refused.unrandom".to_owned(),
+            _ => format!("session.{group}.{}", kind.name()),
+        };
         assert_eq!(kind.said().id(), id);
         assert_eq!(Error::new(kind).said().id(), id);
     }

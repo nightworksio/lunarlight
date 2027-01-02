@@ -1,0 +1,46 @@
+{
+  "component": "schema",
+  "case": "compare/union/named-options-compared-once",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, \"W\": {\"enum\": [\"x\", \"w\"]}, \"U\": {\"oneOf\": [{\"$ref\": \"#/$defs/A\"}, {\"$ref\": \"#/$defs/W\"}]}}, \"$ref\": \"#/$defs/U\"}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"properties\": {\"a\": {\"type\": \"integer\"}}, \"required\": [\"a\"]}, \"W\": {\"enum\": [\"z\", \"w\"]}, \"U\": {\"oneOf\": [{\"$ref\": \"#/$defs/W\"}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"$ref\": \"#/$defs/A\"}]}}, \"$ref\": \"#/$defs/U\"}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "A.a",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "U|b",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      },
+      {
+        "at": "W = \"x\"",
+        "what": "value_removed",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "W = \"z\"",
+        "what": "value_added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

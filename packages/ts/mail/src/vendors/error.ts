@@ -8,7 +8,7 @@ import {
     connected,
     refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf } from '@nightworksio/lunarlight-said';
 import { writeSeconds } from '@nightworksio/lunarlight-units';
 
 import * as messages from '../messages.ts';
@@ -81,10 +81,10 @@ const SAID: Readonly<Record<VendorKind, () => Message>> = {
 };
 
 /** Every kind of a provider's error. */
-export const VENDOR_KINDS: readonly VendorKind[] = Object.keys(SAID) as VendorKind[];
+export const VENDOR_KINDS: readonly VendorKind[] = kindsOf(SAID);
 
 /** What of a provider's answer, or of the message, is part of an error's reason. */
-export interface Answered {
+export interface ServiceAnswer {
     /** The status the provider answered with. */
     readonly status?: number;
     /** The provider's own code for the refusal, a word of ASCII letters, digits and `_`. */
@@ -94,8 +94,11 @@ export interface Answered {
      * where the refusal is one to send again.
      */
     readonly retryAfter?: bigint;
-    /** What its answer said, withheld and cut short; never part of the message. */
-    readonly said?: string;
+    /**
+     * What its answer said, withheld and cut short; never part of the message. It is `answered` in
+     * every client, as `said` is what an error says.
+     */
+    readonly answered?: string;
     /** How many recipients or bytes the message is, and how many it may be. */
     readonly sizes?: readonly [number, number] | undefined;
     /**
@@ -116,32 +119,26 @@ export interface Answered {
  * provider, the status, the provider's own code, the wait it asked for and the sizes that did not
  * fit; and what it said as an excerpt with every credential withheld, which the message leaves out.
  */
-export class VendorError extends Error implements Says {
+export class VendorError extends KindedError<VendorKind> {
     override readonly name = 'VendorError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** What went wrong, by the name it has in every language. */
-    readonly kind: VendorKind;
     /** The provider it was written for, or that answered. */
     readonly provider: Provider;
     /** What of the answer, or of the message, is part of the reason. */
-    readonly answered: Answered;
+    readonly answer: ServiceAnswer;
 
-    constructor(kind: VendorKind, provider: Provider, answered: Answered = {}) {
-        const message = saying(kind, provider, answered);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+    constructor(kind: VendorKind, provider: Provider, answer: ServiceAnswer = {}) {
+        const message = saying(kind, provider, answer);
+        super(kind, message);
         this.provider = provider;
-        this.answered = answered;
+        this.answer = answer;
     }
 
     /**
      * How far the request got where it went unanswered, as the caller's client said: the kind of
-     * `answered.unansweredBy`.
+     * `answer.unansweredBy`.
      */
     get unanswered(): Unanswered | undefined {
-        return this.answered.unansweredBy?.kind;
+        return this.answer.unansweredBy?.kind;
     }
 
     /**
@@ -149,7 +146,7 @@ export class VendorError extends Error implements Says {
      * went out all the same, and only its field is unknown.
      */
     get readBack(): boolean {
-        return this.answered.readBack === true;
+        return this.answer.readBack === true;
     }
 
     /**
@@ -192,7 +189,7 @@ export class VendorError extends Error implements Says {
 function saying(
     kind: VendorKind,
     provider: Provider,
-    { status, code, retryAfter, sizes, unansweredBy }: Answered,
+    { status, code, retryAfter, sizes, unansweredBy }: ServiceAnswer,
 ): Message {
     let said = messages.vendorsOf(PROVIDERS[provider], SAID[kind]());
     if (status !== undefined) {

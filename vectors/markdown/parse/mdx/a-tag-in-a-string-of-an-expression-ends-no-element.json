@@ -1,0 +1,21 @@
+{
+  "component": "markdown",
+  "case": "parse/mdx/a-tag-in-a-string-of-an-expression-ends-no-element",
+  "input": {
+    "text": "export const T = <p>{\"</p>\"}\n\ntext</p>\n\nText.\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..46",
+        "  mdxjsEsm 0..38",
+        "  paragraph 40..45",
+        "    text 40..45"
+      ]
+    }
+  }
+}

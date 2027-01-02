@@ -1,16 +1,16 @@
 // Quiet hours kept on chosen days of the week, joined into one window.
 //
 // A window is the union of parts, each on a set of days: the hours of a day, or the whole of it.
-// Each part's run on each of its days, as minutes of a week from Monday's midnight, is placed in the
-// zone day by day as a `Quiet` places its stretch, and the stretches of runs that touch or overlap
-// are one, as are those of two runs that the clocks bring together, where the minutes between them
-// are skipped.
+// Each part's run on each of its days is minutes of a week from Monday's midnight, and the runs that
+// touch or overlap are one. Each joined run is placed in the zone day by day as a `Quiet` places its
+// stretch, and the stretches of two runs that the clocks bring together, where the minutes between
+// them are skipped, are one too.
 
-import { byteLength, cut, lower, trimmed } from '@nightworksio/lunarlight-bytes';
-import { days, weekday } from '@nightworksio/lunarlight-calendar';
+import { cut, itemAt, longerThan, lower, trimmed } from '@nightworksio/lunarlight-shared';
+import { weekday } from '@nightworksio/lunarlight-calendar';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 
-import { type Wall, at, fromSeconds, seconds } from './calendar.ts';
+import { type Wall, at, dayOf, fromSeconds, seconds } from './calendar.ts';
 import { MOST_BYTES, ScheduleError } from './error.ts';
 import { DAY, Stretch, clock, hours } from './quiet.ts';
 import { formatter, instant, wallOf } from './zone.ts';
@@ -53,7 +53,7 @@ function offset(name: string): number {
 
 /** The day of the week of `wall`, from Monday as 0. */
 function fromMonday(wall: Wall): number {
-    return weekday(days(wall.year, wall.month, wall.day));
+    return weekday(dayOf(wall.year, wall.month, wall.day));
 }
 
 /** The bit of `day`, a day of the week with Sunday as 0. */
@@ -175,7 +175,7 @@ export class Part {
      * @throws {ScheduleError} why it is no part.
      */
     static parse(text: string): Part {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         const part = trimmed(text, ' \t');
@@ -272,7 +272,7 @@ export class Weekly {
      * says, and `too_long` past {@link MOST_BYTES}.
      */
     static parse(text: string, zone: string): Weekly {
-        if (byteLength(text) > MOST_BYTES) {
+        if (longerThan(text, MOST_BYTES)) {
             throw new ScheduleError('too_long');
         }
         return Weekly.of(
@@ -377,23 +377,36 @@ function endsAfter(stretch: Stretch, after: Date): boolean {
 }
 
 /**
- * The runs of `parts` on the wall clock, from the first start of the week on. Runs that touch or
- * overlap are left apart, as their stretches are joined where they are placed.
+ * The runs of `parts` on the wall clock, from the first start of the week on, those that touch or
+ * overlap joined, as the crate joins them: a text may name one run hundreds of times, and each is
+ * placed through `Intl` on each day it starts on.
  *
  * @throws {ScheduleError} `always` where they hold every minute of the week.
  */
 function runs(parts: readonly Part[]): Run[] {
     const sorted = parts.flatMap(spans).sort(([one], [other]) => one - other);
-    // The week is a circle: a run that goes on past Sunday's midnight holds the minutes it reaches
-    // at the start of the next week.
-    const held = new Uint8Array(WEEK);
+    const joined: [number, number][] = [];
     for (const [start, end] of sorted) {
-        for (let minute = start; minute < end; minute += 1) {
-            held[minute % WEEK] = 1;
+        const last = joined.at(-1);
+        if (last !== undefined && start <= last[1]) {
+            last[1] = Math.max(last[1], end);
+        } else {
+            joined.push([start, end]);
         }
     }
-    if (held.every((minute) => minute === 1)) {
+    // The week is a circle: a run that goes on past Sunday's midnight takes in the runs it reaches
+    // at the start of the next week.
+    const last = joined.at(-1);
+    while (last !== undefined && joined.length > 1) {
+        const first = itemAt(joined, 0);
+        if (last[1] < first[0] + WEEK) {
+            break;
+        }
+        last[1] = Math.max(last[1], first[1] + WEEK);
+        joined.shift();
+    }
+    if (joined.some(([start, end]) => end - start >= WEEK)) {
         throw new ScheduleError('always');
     }
-    return sorted.map(([start, end]) => ({ start, length: end - start }));
+    return joined.map(([start, end]) => ({ start, length: end - start }));
 }

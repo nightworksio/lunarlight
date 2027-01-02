@@ -4,16 +4,21 @@
 use lunarlight_bridge::session;
 use wasm_bindgen::prelude::*;
 
-use super::{held, lent, thrown};
+use super::{Secret, answered, held, lent, thrown};
 
-/// A new session's id drawn from `random`, and its key, as JSON.
+/// A new session's id drawn from `random`, and its key, as
+/// `{ json, secrets }`: its JSON, the id named by its place among the
+/// secrets beside it. The bytes are the id, so they are held as a secret,
+/// which wipes the module's copy.
 ///
 /// # Errors
 ///
 /// An `Error` of kind `unrandom` where `random` holds fewer than 32 bytes.
 #[wasm_bindgen(js_name = sessionDraw)]
-pub fn session_draw(random: &[u8]) -> Result<String, JsValue> {
-    session::draw(random).map_err(thrown)
+pub fn session_draw(random: Vec<u8>) -> Result<JsValue, JsValue> {
+    let random = Secret::owned(random, None);
+    let drawn = session::draw(random.expose()).map_err(thrown)?;
+    Ok(answered(&drawn))
 }
 
 /// The key of the id `request` names, or of the key it writes, as JSON,

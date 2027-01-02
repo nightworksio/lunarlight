@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/label-with-a-blank-before-its-line-end",
+  "input": {
+    "text": "[x][a \nb] c\n\n[a b]: u\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..22",
+        "  paragraph 0..11",
+        "    linkReference 0..9",
+        "      text 1..2",
+        "    text 9..11",
+        "  definition 13..21"
+      ]
+    }
+  }
+}

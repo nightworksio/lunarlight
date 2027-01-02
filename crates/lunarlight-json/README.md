@@ -21,6 +21,9 @@ an edit is a list of byte ranges to replace.
   is. `parse_frame` reads a text so within its reader's own limits,
   and refuses it as one of the reader's own reasons, a `Refusal`,
   which is how a message of a connection is read.
+- `Itemised` reads a list of many people's things item by item, so
+  that one nested too deep, or that is no JSON inside, costs no other: a
+  batch of events, or what every member of every room wrote.
 - `Document::set`, `put`, `insert`,
   `remove` and `rename` plan an
   edit by path as `Edits`, which a caller applies with
@@ -29,10 +32,12 @@ an edit is a list of byte ranges to replace.
   line of its own where the members are, with their indentation, colon
   and comma style, and with `\u` escapes, `\/` or upper-case hex where
   the document uses them.
-- A `Session` makes several edits on one text, each planned on the
-  text as the ones before it left it: a key set after it was added, or
-  an object made and then filled. `Session::edits` answers them all as
-  byte ranges of the text it was given, every byte no edit touched kept.
+- A `Session` makes several edits on one text, each planned on the text as
+  the ones before it left it: a key set after it was added, or an object
+  made and then filled. `Session::edits` answers them all as byte ranges
+  of the text it was given, every byte no edit touched kept. It holds about
+  what the text is: past four times as many bytes, it reads its text again
+  and wipes the rest, unless `Options::compaction(false)` says not to.
 
 - `Document::canonical` and `Node::canonical` write a value as RFC
   8785, the JSON Canonicalization Scheme, writes it, for a hash or a
@@ -83,6 +88,7 @@ no copy of it left behind here.
 - With the same feature, `strict::unique` reads a stranger's text in
   one call: within `Limits` and with each key of an object once, as
   `parse_unique` reads it, and then through serde as `strict` does.
+  `strict::unique_bounded` reads bytes the caller has bounded so.
 - With the same feature, `strict::unread_member` names the member of the
   caller's type a text was not read for, by the type's own name and never
   by what the text holds, for an error that says which part is wrong.

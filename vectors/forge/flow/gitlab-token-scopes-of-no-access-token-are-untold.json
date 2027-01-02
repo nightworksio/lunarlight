@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-token-scopes-of-no-access-token-are-untold",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_scopes": {}
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"404 Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/personal_access_tokens/self",
+          "body": null
+        }
+      ]
+    }
+  }
+}

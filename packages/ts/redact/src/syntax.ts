@@ -4,7 +4,7 @@
 // look-around, and classes that are ASCII. Anything else is refused rather than read as
 // something near it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 
 import { type Like, anyOf, members, noneOf } from './bytes.ts';
 
@@ -46,9 +46,9 @@ type Part = (next: Step) => Step;
  * The most steps and copies there are. It keeps each engine quick, as `(a{1000}){1000}` is a
  * million, and the compiled pattern within the 64 KiB PCRE holds, where a class of bytes is 33.
  */
-const MOST = 1_800;
+const MOST_STEPS = 1_800;
 /** The deepest that groups go. */
-const DEEPEST = 100;
+const MOST_GROUP_DEPTH = 100;
 
 const CLASSES: Readonly<Record<string, Like>> = {
     d: anyOf('0123456789'),
@@ -68,7 +68,7 @@ export function read(source: string): Step {
     };
     const count = () => {
         made++;
-        if (made > MOST) {
+        if (made > MOST_STEPS) {
             refuse('it is too long');
         }
     };
@@ -146,7 +146,7 @@ export function read(source: string): Step {
         const first = !eat(/\?:/y) && !grouped;
         grouped ||= first;
         depth++;
-        if (depth > DEEPEST) {
+        if (depth > MOST_GROUP_DEPTH) {
             refuse('it is too deep');
         }
         const part = alternatives();
@@ -248,7 +248,7 @@ export function read(source: string): Step {
  * steps whatever it counts, and a number too long for a double would otherwise be no count at all.
  */
 function capped(digits: string | undefined): number {
-    return Math.min(Number(digits), MOST);
+    return Math.min(Number(digits), MOST_STEPS);
 }
 
 /**

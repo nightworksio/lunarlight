@@ -76,7 +76,7 @@ function held(engine: Engine): Vector[] {
  */
 function carried(all: Vector[]): Vector[] {
     const apart: readonly (readonly [string, string])[] = [
-        ...(glue.checkIdToken === undefined
+        ...(glue.checkBotFramework === undefined
             ? ([
                   ['id_token', 'webhook-id-token, which the build leaves out'],
                   ['bot_framework', 'webhook-id-token, which the build leaves out'],
@@ -151,10 +151,13 @@ interface Package {
 
 /**
  * A variant of the module carries some engines, and the package of an engine it was built without
- * has to see that and keep its own code, rather than call into a module that cannot answer it.
+ * has to see that and keep its own code, rather than call into a module that cannot answer it. An
+ * engine the build carries beside this one, as one with `webhook-id-token` carries openid, is the
+ * build's too, and its package takes it.
  */
 async function refusedByTheOthers(): Promise<void> {
-    for (const other of ENGINES.filter((engine) => engine !== name)) {
+    const carries = Object.keys(JSON.parse(glue.versions?.() ?? '{}') as object);
+    for (const other of ENGINES.filter((engine) => !carries.includes(engine))) {
         const entry = join(import.meta.dirname, '..', other, 'src/index.ts');
         const given = (await import(pathToFileURL(entry).href)) as Package;
         const taken = await given.useWasm(glue);

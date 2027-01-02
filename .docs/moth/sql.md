@@ -28,7 +28,7 @@ rows are read back as a type you name:
 <!-- from: crates/lunarlight-sql/tests/database.rs -->
 
 ```rust
-let database = Database::new(Sqlite::in_memory().unwrap());
+let database = Database::new(SqliteSql::in_memory().unwrap());
 database.change(NOTES, ()).await.unwrap();
 for (id, owner, pinned) in [(1_i64, "ada", true), (2, "ada", false), (3, "bo", false)] {
     let changed = database
@@ -250,8 +250,8 @@ after the steps `app.before_migrations` names:
 <!-- from: crates/lunarlight-moth-sql/tests/support/migrations.rs -->
 
 ```rust
-pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
-    let clock = FakeClock::default();
+pub fn runner(sqlite: &Arc<SqliteSql>) -> Runner {
+    let clock = StoppedClock::default();
     let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
     let leases = Leases::new(
         kv,
@@ -260,7 +260,12 @@ pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
         Duration::from_secs(300),
     )
     .unwrap();
-    Migrator::new(Arc::clone(sqlite), leases, FakeTimer::new(&clock), "web-1")
+    Migrator::new(
+        Arc::clone(sqlite),
+        leases,
+        StoppedTimer::new(&clock),
+        "web-1",
+    )
 }
 ```
 

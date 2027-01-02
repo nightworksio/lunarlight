@@ -7,7 +7,8 @@ mod suite {
     use lunarlight_store::{Cursor, Kv as _, PageSize, StoreError, Together, Versionstamp, Write};
     use lunarlight_store_deno_kv::DenoKv;
     use lunarlight_testkit::conformance::{
-        kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+        kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key,
+        reads_a_page_alone,
     };
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
@@ -31,6 +32,29 @@ mod suite {
             }
         }
         said(ran)
+    }
+
+    /// Whether the record `left`, which the script laid in `opened` under `a`
+    /// and a part of `longer` characters, is read, moved and deleted, and
+    /// whether nothing is at a key Deno refuses to be asked of: `held`, or why
+    /// not.
+    #[wasm_bindgen]
+    pub async fn longer_keys(opened: JsValue, longer: usize) -> String {
+        let kv = DenoKv::new(opened);
+        let key = ["a".to_owned(), "k".repeat(longer)];
+        if let Err(failed) = reads_a_longer_key(&kv, &key, b"left").await {
+            return failed.to_string();
+        }
+        let past = ["a".to_owned(), "k".repeat(4096)];
+        let absent = kv.get(&past).await == Ok(None);
+        let stamp = Versionstamp("0".repeat(20));
+        let kept = kv.delete_if(&past, stamp).await == Ok(false);
+        let listed = kv.list(&past).await == Ok(Vec::new());
+        if absent && kept && listed {
+            "held".to_owned()
+        } else {
+            format!("past what Deno takes: {absent} {kept} {listed}")
+        }
     }
 
     /// Whether a page of `opened` reads no more than itself, by `handed`,

@@ -135,17 +135,17 @@ fn a_wait_that_timed_out_is_asked_again_and_any_other_failure_stops() {
         UnansweredKind::Broken,
     ] {
         let Err(error) = unanswered(kind) else {
-            unreachable!()
+            panic!()
         };
         assert_eq!(
             runtime().invoked(Err(error.clone())),
-            Next::Stop(Stopped::Unreachable(error))
+            Next::Stop(RunError::Unreachable(error))
         );
     }
     for status in [403, 404, 500, 302] {
         assert_eq!(
             runtime().invoked(Ok(answered(status, &[], ""))),
-            Next::Stop(Stopped::Refused(status))
+            Next::Stop(RunError::Refused(status))
         );
     }
 }
@@ -159,7 +159,7 @@ fn an_invocation_without_an_id_a_path_can_carry_stops_the_runtime() {
     ] {
         assert_eq!(
             runtime().invoked(Ok(answered(200, &headers, "{}"))),
-            Next::Stop(Stopped::Unidentified)
+            Next::Stop(RunError::Unidentified)
         );
     }
 }
@@ -279,10 +279,10 @@ fn what_is_said_to_an_answer_is_taken_refused_lost_or_a_reason_to_stop() {
         assert_eq!(given(status), Ok(Given::Refused(status)));
     }
     for status in [500, 502, 599] {
-        assert_eq!(given(status), Err(Stopped::Refused(status)));
+        assert_eq!(given(status), Err(RunError::Refused(status)));
     }
     let Err(error) = unanswered(UnansweredKind::Broken) else {
-        unreachable!()
+        panic!()
     };
     assert_eq!(Given::of(Err(error.clone())), Ok(Given::Lost(error)));
 }

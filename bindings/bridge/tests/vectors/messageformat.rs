@@ -43,10 +43,11 @@ fn listed(object: &Value, fields: &[&str]) -> Value {
     fields.iter().map(|field| object[*field].clone()).collect()
 }
 
+/// Each error as a vector writes it: its kind, its line and its bytes.
 fn errors(errors: &Value) -> Value {
     let errors = errors.as_array().unwrap().iter();
     errors
-        .map(|error| listed(error, &["kind", "start", "end"]))
+        .map(|error| listed(error, &["kind", "line", "start", "end"]))
         .collect()
 }
 

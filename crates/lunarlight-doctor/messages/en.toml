@@ -1,0 +1,88 @@
+# What a doctor's report says around its checks: how many came out each way,
+# the name of each part of a finding, and what was left out. A doctor runs
+# checks of an application and reports each as ok, warned, failed or skipped.
+
+[counted]
+note = "The name is the report's, such as acme doctor; each number is of the checks that came out that way."
+message = "{$name}: {$failed :integer useGrouping=never} failed, {$warned :integer useGrouping=never} warned, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} skipped"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.failed = { kind = "whole", shown = "public" }
+arguments.warned = { kind = "whole", shown = "public" }
+arguments.ok = { kind = "whole", shown = "public" }
+arguments.skipped = { kind = "whole", shown = "public" }
+
+[tally]
+note = "Each number is of the checks that came out that way."
+message = "{$failed :integer useGrouping=never} failed, {$warned :integer useGrouping=never} warned, {$ok :integer useGrouping=never} ok, {$skipped :integer useGrouping=never} skipped"
+arguments.failed = { kind = "whole", shown = "public" }
+arguments.warned = { kind = "whole", shown = "public" }
+arguments.ok = { kind = "whole", shown = "public" }
+arguments.skipped = { kind = "whole", shown = "public" }
+
+[left_out]
+note = "A report written within a number of bytes leaves out the checks that do not fit."
+message = "Left out to fit in {$most :integer useGrouping=never} bytes: {$left :integer useGrouping=never} of {$total :integer useGrouping=never} checks."
+arguments.most = { kind = "whole", shown = "public" }
+arguments.left = { kind = "whole", shown = "public" }
+arguments.total = { kind = "whole", shown = "public" }
+
+[late.what]
+note = "It is said of a check that was given a time to answer within. ms is milliseconds, and stays as it is."
+message = "The check gave no answer within {$millis :integer useGrouping=never} ms."
+arguments.millis = { kind = "whole", shown = "public" }
+
+[late.means]
+note = "It is what it means that a check did not answer in time."
+message = "What it looks at may wait on a service that does not answer, so what it would have found is not known."
+
+[late.todo]
+note = "It is what to do about a check that did not answer in time."
+message = "Find out what it waits on, or give it more time."
+
+[field.what]
+note = "It names a part of a finding, before what it says. What is what the check saw."
+message = "what"
+
+[field.means]
+note = "It names a part of a finding, before what it says. Means is what it means."
+message = "means"
+
+[field.todo]
+note = "It names a part of a finding, before what it says. Todo is what to do about it."
+message = "todo"
+
+[field.at]
+note = "It names a part of a finding, before what it says. At is where in a file it points."
+message = "at"
+
+[field.id]
+note = "It names a part of a finding, before what it says. The id is the check's own name."
+message = "id"
+
+[field.evidence]
+note = "It names a part of a finding, before what it says. Evidence is what the check saw that led to its finding."
+message = "evidence"
+
+[root]
+note = "It describes, in a SARIF report, the folder the doctor looks at. SARIF is a format for the findings of a tool."
+message = "The root of what the doctor looks at, which every file is written from."
+
+[explained.unkept]
+note = "The object is JSON of the application's own, which a report holds beside its checks."
+message = "The object was not kept, and the report stays as it was."
+
+[explained.leak.what]
+note = "The object is JSON of the application's own, which a report holds beside its checks. A known secret is one the application handed over to be looked for."
+message = "The application's object holds a known secret."
+
+[explained.leak.todo]
+note = "The object is JSON of the application's own, which a report holds beside its checks."
+message = "Take the secret out of the object, and say that one is set in place of what it is."
+
+[explained.json.what]
+note = "The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and stays as it is."
+message = "The application's object is not JSON a report keeps."
+
+[explained.json.todo]
+note = "The object is JSON of the application's own, which a report holds beside its checks. JSON is the name of a format, and a key the name of a value in it."
+message = "Hand over one JSON object with each key once, as the detail says where it is not."

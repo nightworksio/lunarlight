@@ -6,7 +6,7 @@ import { answer } from './answer.ts';
 
 test('every vector is answered', async () => {
     const vectors = vectorsOf('shown');
-    expect(vectors.length).toBeGreaterThanOrEqual(23);
+    expect(vectors.length).toBeGreaterThanOrEqual(25);
     expect(await failures(vectors, answer)).toEqual([]);
 });
 

@@ -6,7 +6,7 @@ import {
     nanosPast,
     secondIn,
     trimmedEnd,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import { civil } from '@nightworksio/lunarlight-calendar';
 import { timestamp } from '@nightworksio/lunarlight-http';
 

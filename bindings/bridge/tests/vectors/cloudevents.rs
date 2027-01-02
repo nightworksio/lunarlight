@@ -3,7 +3,7 @@
 #![cfg(feature = "cloudevents")]
 
 use crate::surface::Failure;
-use crate::surface::cloudevents::{message, received};
+use crate::surface::cloudevents::{each, message, received};
 use lunarlight_bridge::cloudevents::{BATCH_JSON, EVENT_JSON};
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_testkit::vectors::{Vector, answer_vectors};
@@ -46,6 +46,25 @@ fn document(input: &Value, media: &str) -> Result<Value, Failure> {
     Ok(read["events"].take())
 }
 
+/// What is answered for each event of a batch, as the vectors write it.
+fn judged(input: &Value) -> Result<Value, Failure> {
+    let limits = input.get("limits").cloned().unwrap_or_else(|| json!({}));
+    let mut read = json(&each(&bytes(input, "document"), &limits.to_string())?);
+    Ok(read["events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .map(|event| match event.get_mut("refused") {
+            Some(refused) => {
+                let mut told = refused["detail"].take();
+                told["error"] = refused["kind"].take();
+                told
+            }
+            None => json!({ "ok": event["event"].take() }),
+        })
+        .collect())
+}
+
 /// The headers and the body of a message, as the vectors write them.
 fn sent(mode: &str, events: &Value) -> Result<Value, Failure> {
     let mut sent = json(&message(mode, &events.to_string())?);
@@ -63,6 +82,8 @@ fn answer(case: &str, input: &Value) -> Value {
         document(input, EVENT_JSON).map(|mut events| events[0].take())
     } else if case.starts_with("json/batch/") {
         document(input, BATCH_JSON)
+    } else if case.starts_with("json/each/") {
+        judged(input)
     } else if case.starts_with("json/write/") {
         sent("structured", &json!([input["event"]])).map(|mut sent| sent["body"].take())
     } else if case.starts_with("http/read/") {
@@ -89,5 +110,5 @@ fn every_cloudevents_vector_is_answered_through_the_bridge() {
         (vector.expect, answer)
     })
     .unwrap();
-    assert_eq!(ran, 176);
+    assert_eq!(ran, 190);
 }

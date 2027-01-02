@@ -35,8 +35,8 @@ the call.
    (`Frames`, by a client or by a server, each answering what `Arrived`)
    and written (`Frame::masked` and `Frame::unmasked` in PHP, `frame` and
    `unmasked` in TypeScript), the close codes (`Close::sendable` and
-   `Close::payload`, `sendable` and `closing`), and the errors `NotADial`,
-   `NotASocket` and `FrameError`, each of a kind named as in Rust. The
+   `Close::payload`, `sendable` and `closing`), and the errors `DialError`,
+   `PlaceError` and `FrameError`, each of a kind named as in Rust. The
    extension carries `Received`, what its socket answers, besides. What
    `egress` writes onto a dial or a handshake, the addresses it is held to,
    is not carried: no PHP or TypeScript code connects to them.
@@ -56,9 +56,10 @@ the call.
    program takes, so a URL is judged, a name looked up once, a private
    address refused, a proxy reached and TLS checked as they are in Rust,
    by the same code. The extension's PHP runner answers `egress`'s
-   `pins/` and `proxy/` vectors; its `dial/`, `handshake/` and `tunnel/`
-   ask for a resolver the policy calls, which the socket holds, and are
-   passed over by name.
+   `dial/`, `pins/`, `proxy/` and `ranges/` vectors, a dial being judged
+   with the caller's lookup by `Policy::dialing()`; its `handshake/` asks
+   for a resolver the policy calls, which the socket holds, and is passed
+   over by name.
 
 3. **A WebSocket owns a runtime of its own, driven only in its calls.**
    Each `WebSocket` builds a current-thread tokio runtime as it opens,
@@ -75,7 +76,11 @@ the call.
    that passes it fails as `timed_out`. A receive waits for as long as its
    caller says, or the policy's `idle` where it says nothing, and answers
    `null` where nothing arrived: a receive given up on loses nothing, as
-   every receive of the port is cancel-safe, so the socket stays open.
+   every receive of the port is cancel-safe, so the socket stays open. It
+   waits in slices of 100 ms and looks between them whether PHP is asked
+   to interrupt the script (`EG(vm_interrupt)`), as its time limit and a
+   signal's handler ask it; where it is, the receive answers `null` at
+   once, so neither waits for a socket that stays quiet.
 
 5. **What the socket reads and sends is bounded.** A message is read up
    to the handshake's `most`, 16 MiB unless it says otherwise, and never

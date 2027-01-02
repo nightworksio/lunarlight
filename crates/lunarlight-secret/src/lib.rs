@@ -9,7 +9,7 @@
 //! Every other component that carries a credential carries it in one of
 //! these types, which is why this crate is in the lowest layer. It names
 //! the components that read a host's name and an address, which name none
-//! themselves, and the one that writes its port.
+//! themselves, the one that writes its port, and the one that withholds.
 //!
 //! A secret shows its name wherever it is printed, and its value only to
 //! a caller that asks for it by name:
@@ -91,8 +91,10 @@
 //! - [`EnvSecrets`], the port over a process's environment and the files it
 //!   names. It is the one part of this crate that reads anything it is not
 //!   handed, and `environment.rs` says what, and what that means on wasm32.
-//! - [`withheld`], which takes credentials out of text that was never held
-//!   in one of these types: a service's own words, quoted in an error.
+//!
+//! Text that was never held in one of these types, as a service's own words
+//! quoted in an error, has its credentials taken out by
+//! `lunarlight-withheld`, which stands below this crate.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -108,7 +110,6 @@ mod messages;
 mod port;
 mod secret;
 mod text;
-pub mod withheld;
 
 #[cfg(test)]
 mod leak;
@@ -120,7 +121,6 @@ mod testing;
 pub use bound::{Bound, BoundError, Carried, Host, HostFault, Misdirected, MisdirectedKind};
 pub use environment::EnvSecrets;
 pub use error::SecretError;
-pub use lunarlight_port::Boxed;
 pub use port::{DynSecrets, Secrets};
 pub use secret::{REDACTED, REDACTED_PREFIX, STAND_IN, Secret, redaction, same};
 pub use text::{SecretText, Segment, without_secrets};

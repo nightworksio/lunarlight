@@ -1,13 +1,15 @@
-//! The cases of `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`,
-//! `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
+//! The cases of `seal/`, `open/`, `open-earlier/`, `seal-under/`, `open-under/`,
+//! `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
 //! `coded-open/` and `coded-read/`.
 
 use lunarlight_crypto::{
     AgreementPrivateKey, AgreementPublicKey, AuthSecret, BoxPrivateKey, BoxPublicKey, Cipher,
-    Coded, Coding, Sealing, SharedKey, Subscription, encode_base64,
+    Coded, Coding, Sealing, SealingKey, SharedKey, Subscription,
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64;
 use lunarlight_secret::Secret;
+use lunarlight_testkit::answered;
 use serde_json::{Value, json};
 
 use super::{bytes, pure, text, unhex};
@@ -25,8 +27,8 @@ fn cipher(input: &Value) -> Cipher {
 
 pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
-    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
-    pure(unhex(&input["nonce"]))
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
+    pure(unhex(&input["drawn"]))
         .sealed(&shared(input), sealing, &bytes(&input["plain"]))
         .map(|sealed| json!(encode_base64(&sealed)))
         .map_err(|error| error.kind())
@@ -34,9 +36,41 @@ pub(super) fn seal(input: &Value) -> Result<Value, &'static str> {
 
 pub(super) fn open(input: &Value) -> Result<Value, &'static str> {
     let bound = bytes(&input["bound"]);
-    let sealing = Sealing::new(text(&input["purpose"]), &bound).with_cipher(cipher(input));
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
     pure(Vec::new())
         .opened(&shared(input), sealing, &bytes(&input["sealed"]))
+        .map(|plain| json!(encode_base64(plain.expose())))
+        .map_err(|error| error.kind())
+}
+
+pub(super) fn open_earlier(input: &Value) -> Result<Value, &'static str> {
+    let bound = bytes(&input["bound"]);
+    let sealing = Sealing::new(text(&input["purpose"]), &bound).cipher(cipher(input));
+    pure(Vec::new())
+        .opened_earlier(&shared(input), sealing, &bytes(&input["sealed"]))
+        .map(|plain| json!(encode_base64(plain.expose())))
+        .map_err(|error| error.kind())
+}
+
+fn sealing_key(input: &Value) -> Result<SealingKey, &'static str> {
+    SealingKey::new(Secret::new(bytes(&input["key"]))).map_err(|error| error.kind())
+}
+
+pub(super) fn seal_under(input: &Value) -> Result<Value, &'static str> {
+    let key = sealing_key(input)?;
+    let (bound, plain) = (bytes(&input["bound"]), bytes(&input["plain"]));
+    let crypto = pure(unhex(&input["drawn"]));
+    answered(key.seal(&crypto, &bound, &plain))
+        .unwrap()
+        .map(|sealed| json!(encode_base64(&sealed)))
+        .map_err(|error| error.kind())
+}
+
+pub(super) fn open_under(input: &Value) -> Result<Value, &'static str> {
+    let key = sealing_key(input)?;
+    let (bound, sealed) = (bytes(&input["bound"]), bytes(&input["sealed"]));
+    answered(key.open(&pure(Vec::new()), &bound, &sealed))
+        .unwrap()
         .map(|plain| json!(encode_base64(plain.expose())))
         .map_err(|error| error.kind())
 }

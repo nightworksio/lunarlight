@@ -9,20 +9,20 @@ use std::fmt;
 
 /// The longest name HTML treats apart, `annotation-xml`, with room to
 /// spare. A longer name is no name of these sets.
-const LONGEST: usize = 16;
+const MOST_NAME_BYTES: usize = 16;
 
 /// A name folded to ASCII lower case, or the empty name, which no set holds,
 /// for one too long to be any of them.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Name {
-    folded: [u8; LONGEST],
+    folded: [u8; MOST_NAME_BYTES],
     length: usize,
 }
 
 impl Name {
     /// The name `written` stands for, whatever its case.
     pub(super) fn of(written: &str) -> Self {
-        let mut folded = [0; LONGEST];
+        let mut folded = [0; MOST_NAME_BYTES];
         let Some(room) = folded.get_mut(..written.len()) else {
             return Self { folded, length: 0 };
         };
@@ -51,7 +51,7 @@ impl fmt::Debug for Name {
 /// The namespace an element is in. HTML's parser puts the elements of an
 /// `<svg>` or a `<math>` in a namespace of their own, where a tag can close
 /// itself and none holds raw text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Space {
     Html,
     Svg,
@@ -327,11 +327,6 @@ pub(super) fn is_table_part(name: Name) -> bool {
         name.as_str(),
         "caption" | "col" | "colgroup" | "tbody" | "td" | "tfoot" | "th" | "thead" | "tr"
     )
-}
-
-/// `tbody`, `thead` and `tfoot`.
-pub(super) fn is_section(name: Name) -> bool {
-    matches!(name.as_str(), "tbody" | "thead" | "tfoot")
 }
 
 /// An HTML element that ends the SVG or `MathML` it is written in, and

@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/an-object-becomes-a-string",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"properties\": {\"a\": {}}, \"required\": [\"a\"]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"enum\": [\"x\"]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

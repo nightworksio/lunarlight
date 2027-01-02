@@ -1,0 +1,31 @@
+{
+  "component": "oauth",
+  "case": "keys/failing/rate-limited",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 429,
+          "headers": [
+            [
+              "Retry-After",
+              "5"
+            ]
+          ],
+          "body": ""
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "rate_limited"
+      }
+    ]
+  }
+}

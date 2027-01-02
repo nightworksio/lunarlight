@@ -33,6 +33,11 @@ message = "de bundle ondertekent een andere vorm van inhoud dan is gevraagd"
 state = "reviewed"
 source = "0dc4ae71e34a7aba"
 
+[kind.version]
+message = "de bundle heeft een versie die hier niet meetelt"
+state = "reviewed"
+source = "bf3923582c468b06"
+
 [kind.no_entry]
 message = "de handtekening staat in geen enkel transparantielogboek"
 state = "reviewed"
@@ -113,6 +118,11 @@ message = "de vermelding in het logboek is niet van deze handtekening"
 state = "reviewed"
 source = "aff10429f8a8508e"
 
+[kind.entry_kind]
+message = "de vermelding in het logboek is van een soort die hier niet meetelt"
+state = "reviewed"
+source = "4a719b23e8fc34f0"
+
 [kind.signature]
 message = "de handtekening klopt niet"
 state = "reviewed"
@@ -142,11 +152,6 @@ source = "73f394f158df5cae"
 message = "de handtekening kon niet worden gecontroleerd"
 state = "reviewed"
 source = "39958bd8b4a2dcf6"
-
-[because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
 
 [explained.untrusted]
 message = "Wat is ondertekend, is niet te vertrouwen."
@@ -247,6 +252,16 @@ source = "ef403c0211e957fd"
 message = "Vraag om de handtekening van het bestand of om de attestatie, naargelang wat het is."
 state = "reviewed"
 source = "426e55b5773f2982"
+
+[explained.uncounted.what]
+message = "De handtekening heeft een vorm die hier niet meetelt."
+state = "reviewed"
+source = "d21a4ecddf6d0bc3"
+
+[explained.uncounted.todo]
+message = "Laat het opnieuw ondertekenen in een vorm die meetelt, of laat deze ook meetellen."
+state = "reviewed"
+source = "c95bc7947fe23e93"
 
 [explained.unverifiable.what]
 message = "De handtekening kon niet worden gecontroleerd."

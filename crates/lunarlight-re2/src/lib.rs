@@ -18,6 +18,9 @@
 //! - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
 //!   Go refuses, so they are refused here too, as is `(a{40}){40}`, whose
 //!   repetitions within one another make more than a thousand;
+//! - Go takes a group's name that starts with a digit, and one name given
+//!   to two groups, which Rust refuses, so every group is written as a
+//!   plain `(`, its name answered beside the text by [`written`];
 //! - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
 //!   repeats nothing after them, so such flags are written after the
 //!   repetition that follows them.
@@ -28,7 +31,8 @@
 //!
 //! The answer is a text, and what compiles it is the caller's: the bounds
 //! on the compiled expression are set where it is built. Writing one takes
-//! time linear in its length.
+//! time linear in its length. The answers of Go's own tests are in
+//! `vectors/re2/`, for every implementation that reads them.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -90,16 +94,31 @@ enum Last {
 
 /// The Rust expression that matches what Go's `expression` matches.
 ///
+/// Every group that captures is written as a plain `(`, a named one too, so
+/// the groups are numbered as Go numbers them; [`written`] also answers the
+/// names Go gives them.
+///
 /// # Errors
 ///
 /// What Go says is wrong with it, in Go's words, where Go refuses it, and
 /// where it holds a Unicode class, which is not read.
 pub fn rust(expression: &str) -> Result<String, Error> {
+    written(expression).map(Written::into_text)
+}
+
+/// The Rust expression that matches what Go's `expression` matches, with the
+/// name Go gives each of its groups.
+///
+/// # Errors
+///
+/// As [`rust`]'s.
+pub fn written(expression: &str) -> Result<Written, Error> {
     let characters: Vec<char> = expression.chars().collect();
     let mut parser = Parser {
         characters: &characters,
         at: 0,
         out: String::with_capacity(expression.len().saturating_mul(2)),
+        names: vec![None],
         open: Vec::new(),
         last: Last::Nothing,
         times: 1,
@@ -108,7 +127,45 @@ pub fn rust(expression: &str) -> Result<String, Error> {
         held: String::new(),
     };
     parser.parse()?;
-    Ok(parser.out)
+    Ok(Written {
+        text: parser.out,
+        names: parser.names,
+    })
+}
+
+/// A Rust expression written from one of Go's, and the names of its groups.
+///
+/// A name changes nothing about what matches, and Go takes names the `regex`
+/// crate refuses: one that starts with a digit, and one name given to two
+/// groups. So no name is written into the text, and a caller that fills in
+/// `$name`, as Go's `Expand` does, looks it up here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    text: String,
+    names: Vec<Option<String>>,
+}
+
+impl Written {
+    /// The Rust expression.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The Rust expression, taken out.
+    #[must_use]
+    pub fn into_text(self) -> String {
+        self.text
+    }
+
+    /// The name of each group, in the order the groups open, as Go's
+    /// `SubexpNames` lists them: the first is the whole match's, which has
+    /// none, so a group's number is its place here. A group with no name
+    /// has `None`.
+    #[must_use]
+    pub fn names(&self) -> &[Option<String>] {
+        &self.names
+    }
 }
 
 /// Why an expression is not RE2's, in Go's words, or is not read here.
@@ -159,7 +216,7 @@ impl Error {
         let written = self.written.as_str();
         match self.why {
             Why::Group => messages::group(written),
-            Why::Opened => messages::opened(),
+            Why::Opened => messages::opened(written),
             Why::Nested => messages::nested(written),
             Why::Argument => messages::argument(written),
             Why::Count => messages::count(written),
@@ -189,6 +246,8 @@ struct Parser<'text> {
     characters: &'text [char],
     at: usize,
     out: String,
+    /// The name of each group that captures, the whole match's first.
+    names: Vec<Option<String>>,
     /// The groups that are open, each with what `most` was before it.
     open: Vec<u32>,
     last: Last,
@@ -237,10 +296,11 @@ impl Parser<'_> {
                     self.at = self.at.saturating_add(1);
                 }
                 ')' => {
-                    let before = self
-                        .open
-                        .pop()
-                        .ok_or_else(|| Error::of(Why::Opened, String::new()))?;
+                    let Some(before) = self.open.pop() else {
+                        // Go quotes the whole expression, and not the `)`.
+                        let whole = self.quoted(0, self.characters.len());
+                        return Err(Error::of(Why::Opened, whole));
+                    };
                     self.out.push(')');
                     self.times = self.times.max(self.most);
                     self.most = before;
@@ -407,6 +467,7 @@ impl Parser<'_> {
         let from = self.at;
         if self.get(from.saturating_add(1)) != Some('?') {
             self.out.push('(');
+            self.names.push(None);
             self.enter();
             self.at = from.saturating_add(1);
             return Ok(());
@@ -419,7 +480,9 @@ impl Parser<'_> {
             (Some('<'), _) => Some(from.saturating_add(3)),
             _ => None,
         };
-        if let Some(begin) = named {
+        // Go reads a name only where something is after the `<`, and takes one
+        // that ends the expression for a flag it does not know.
+        if let Some(begin) = named.filter(|begin| self.get(*begin).is_some()) {
             return self.named(begin);
         }
         self.flags()
@@ -443,7 +506,8 @@ impl Parser<'_> {
         {
             return Err(Error::of(Why::Capture, self.quoted(self.at, end)));
         }
-        let _ = write!(self.out, "(?P<{name}>");
+        self.out.push('(');
+        self.names.push(Some(name));
         self.enter();
         self.at = end;
         Ok(())
@@ -583,7 +647,7 @@ impl Parser<'_> {
                 value
             }
             'x' => {
-                let (value, end) = self.hex(at).ok_or_else(|| invalid(at.saturating_add(1)))?;
+                let (value, end) = self.hex(at).map_err(invalid)?;
                 at = end;
                 value
             }
@@ -603,32 +667,34 @@ impl Parser<'_> {
     }
 
     /// The hexadecimal escape after `\x` at `at`: two digits, or any number
-    /// of them in braces, at least one, at most `10FFFF`.
-    fn hex(&self, at: usize) -> Option<(u32, usize)> {
-        if self.get(at)? != '{' {
-            let high = self.get(at)?.to_digit(16)?;
-            let low = self.get(at.saturating_add(1))?.to_digit(16)?;
-            return Some((
-                high.saturating_mul(16).saturating_add(low),
-                at.saturating_add(2),
-            ));
+    /// of them in braces, at least one, at most `10FFFF`; and where it ends.
+    ///
+    /// # Errors
+    ///
+    /// Where it is none, with how far Go reads it, which its words quote:
+    /// two characters whatever they are, and in braces to the first that is
+    /// no digit or takes the number past the most.
+    fn hex(&self, at: usize) -> Result<(u32, usize), usize> {
+        let digit = |at: usize| self.get(at).and_then(|digit| digit.to_digit(16));
+        let mut at = at;
+        if self.get(at) != Some('{') {
+            let end = at.saturating_add(2);
+            let (high, low) = digit(at).zip(digit(at.saturating_add(1))).ok_or(end)?;
+            return Ok((high.saturating_mul(16).saturating_add(low), end));
         }
-        let mut value = 0_u32;
-        let mut digits = 0_usize;
-        let mut at = at.saturating_add(1);
+        let mut value = None;
         loop {
-            let character = self.get(at)?;
             at = at.saturating_add(1);
-            if character == '}' {
-                return (digits > 0).then_some((value, at));
+            let end = at.saturating_add(1);
+            if self.get(at) == Some('}') {
+                return value.map(|value| (value, end)).ok_or(end);
             }
-            value = value
-                .saturating_mul(16)
-                .saturating_add(character.to_digit(16)?);
-            if value > u32::from(char::MAX) {
-                return None;
+            let read = value.unwrap_or(0_u32).saturating_mul(16);
+            let read = read.saturating_add(digit(at).ok_or(end)?);
+            if read > u32::from(char::MAX) {
+                return Err(end);
             }
-            digits = digits.saturating_add(1);
+            value = Some(read);
         }
     }
 
@@ -671,6 +737,7 @@ impl Parser<'_> {
                     continue;
                 }
             }
+            let begin = at;
             let (low, after) = self.member(at).ok_or_else(|| missing(self))??;
             at = after;
             let mut high = low;
@@ -680,10 +747,7 @@ impl Parser<'_> {
                     .member(at.saturating_add(1))
                     .ok_or_else(|| missing(self))??;
                 if end < low {
-                    return Err(Error::of(
-                        Why::Class,
-                        self.quoted(at.saturating_sub(1), after),
-                    ));
+                    return Err(Error::of(Why::Class, self.quoted(begin, after)));
                 }
                 high = end;
                 at = after;

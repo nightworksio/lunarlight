@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-quoted-printable-broken-within-a-line",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "hunter2= hunter2"
+  },
+  "expect": {
+    "ok": false
+  }
+}

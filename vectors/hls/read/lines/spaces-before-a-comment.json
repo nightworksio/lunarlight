@@ -1,0 +1,51 @@
+{
+  "component": "hls",
+  "case": "read/lines/spaces-before-a-comment",
+  "input": {
+    "playlist": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n   # the low one\nlow.m3u8\n",
+    "address": "https://door.example:8443/library/1/main.m3u8"
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "attribute": null,
+          "line": 4,
+          "reference": "low.m3u8",
+          "resolved": "https://door.example:8443/library/1/low.m3u8",
+          "role": "variant",
+          "tag": null,
+          "written": "low.m3u8"
+        }
+      ],
+      "kind": "multivariant",
+      "skipped": [
+        {
+          "line": 3,
+          "reason": "indented"
+        }
+      ],
+      "tags": [
+        {
+          "attributes": [],
+          "line": 1,
+          "name": "EXTM3U",
+          "value": null
+        },
+        {
+          "attributes": [
+            [
+              "BANDWIDTH",
+              "1"
+            ]
+          ],
+          "line": 2,
+          "name": "EXT-X-STREAM-INF",
+          "value": "BANDWIDTH=1"
+        }
+      ],
+      "variables": [],
+      "version": null
+    }
+  }
+}

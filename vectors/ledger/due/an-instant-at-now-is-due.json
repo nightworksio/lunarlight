@@ -1,0 +1,13 @@
+{
+  "component": "ledger",
+  "case": "due/an-instant-at-now-is-due",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "UTC",
+    "ran_to": 1767225630000,
+    "now": "2026-01-01T00:01:00Z"
+  },
+  "expect": {
+    "ok": "2026-01-01T00:01:00Z"
+  }
+}

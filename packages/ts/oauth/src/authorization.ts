@@ -1,7 +1,7 @@
 // The authorization code: the URL a browser is sent to, and the code it comes back with (RFC 6749,
 // section 4.1; RFC 7636).
 
-import { cut } from '@nightworksio/lunarlight-bytes';
+import { cut, thrownAs } from '@nightworksio/lunarlight-shared';
 import { Form as Query, FormLimits } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -126,7 +126,7 @@ export class Authorization {
         try {
             return change(this.#parts);
         } catch (error) {
-            return { ...this.#parts, failed: error as Failure };
+            return { ...this.#parts, failed: thrownAs(error, Failure) };
         }
     }
 

@@ -1,14 +1,17 @@
 //! A dial no connection can be made to, a URL no WebSocket can be opened
-//! to, and a WebSocket's frame that cannot be read, explained.
+//! to, a connection that failed, and a WebSocket's frame that cannot be read,
+//! explained.
 
+use lunarlight_http::HttpError;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::dial::NotADial;
-use crate::frame::Fault;
+use crate::dial::DialError;
+use crate::error::SocketError;
+use crate::frame::FrameError;
 use crate::messages;
-use crate::place::NotASocket;
+use crate::place::PlaceError;
 
-impl Explain for NotADial {
+impl Explain for DialError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Host(_) => (
@@ -24,7 +27,7 @@ impl Explain for NotADial {
     }
 }
 
-impl Explain for NotASocket {
+impl Explain for PlaceError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Scheme => (
@@ -52,7 +55,15 @@ impl Explain for NotASocket {
     }
 }
 
-impl Explain for Fault {
+/// What it means and what to do follow from how far the connection got, as
+/// they do for a request.
+impl Explain for SocketError {
+    fn explain(&self, code: Code) -> Problem {
+        HttpError::from(self.clone()).explain(code)
+    }
+}
+
+impl Explain for FrameError {
     fn explain(&self, code: Code) -> Problem {
         let what = match self {
             Self::Protocol { .. } => messages::explained_fault_protocol_what(),
@@ -70,6 +81,7 @@ impl Explain for Fault {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_http::UnansweredKind;
     use lunarlight_said::{Said, Says as _};
 
     use super::*;
@@ -118,23 +130,23 @@ mod tests {
     fn each_url_that_is_no_socket_s_says_what_to_do() {
         for (error, what) in [
             (
-                NotASocket::Scheme,
+                PlaceError::Scheme,
                 "The address of the WebSocket is no ws: or wss: URL.",
             ),
             (
-                NotASocket::User,
+                PlaceError::User,
                 "The address of the WebSocket names a user.",
             ),
             (
-                NotASocket::Host,
+                PlaceError::Host,
                 "The address of the WebSocket names no host that can be read.",
             ),
             (
-                NotASocket::Port,
+                PlaceError::Port,
                 "The port in the address of the WebSocket cannot be read.",
             ),
             (
-                NotASocket::Target,
+                PlaceError::Target,
                 "The path or query of the WebSocket's address cannot be sent as it is written.",
             ),
         ] {
@@ -155,24 +167,37 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_that_failed_says_what_to_do() {
+        let place = "mail.example:587".into();
+        let error = SocketError::new(UnansweredKind::Unconnected, &place, "refused");
+        let problem = error.explain(UNDIALED);
+        assert_eq!(problem.what(), "mail.example:587 could not be reached.");
+        assert_eq!(
+            problem.todo(),
+            "Check that the service is running and that its address is right, then try again."
+        );
+        assert_eq!(problem.detail(), Some("refused"));
+    }
+
+    #[test]
     fn each_fault_says_what_to_do() {
         let other =
             "Check that the address is the service's WebSocket, and tell its owner if it is.";
         for (fault, what, todo) in [
             (
-                Fault::Protocol {
+                FrameError::Protocol {
                     why: Broken::Masked,
                 },
                 "The service sent a WebSocket frame the protocol does not allow.",
                 other,
             ),
             (
-                Fault::NotText,
+                FrameError::NotText,
                 "The service sent text that is not UTF-8 over a WebSocket.",
                 other,
             ),
             (
-                Fault::TooLong,
+                FrameError::TooLong,
                 "The service sent a WebSocket message longer than is taken.",
                 "Allow longer messages in the handshake if the service sends them, or ask it for less.",
             ),

@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Ip\Address;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
-use Lunarlight\Socket\Arrived;
 use Lunarlight\Socket\Close;
 use Lunarlight\Socket\Dial;
 use Lunarlight\Socket\Frame;
@@ -22,7 +20,6 @@ use Lunarlight\Socket\NotADialKind;
 use Lunarlight\Socket\NotASocket;
 use Lunarlight\Socket\NotASocketKind;
 use Lunarlight\Socket\Opcode;
-use Lunarlight\Socket\Place;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +39,8 @@ final class SocketClassesTest extends TestCase
     {
         $tables = Tables::of('socket');
 
-        self::assertSame([$tables['CONTROL'], $tables['MESSAGE']], [Frame::CONTROL, Handshake::MESSAGE]);
+        self::assertSame($tables['MOST_CONTROL_BYTES'], Frame::MOST_CONTROL_BYTES);
+        self::assertSame($tables['MESSAGE'], Handshake::MESSAGE);
         self::assertSame(Handshake::MESSAGE, new Handshake('wss://example.com/')->most);
     }
 
@@ -139,7 +137,7 @@ final class SocketClassesTest extends TestCase
 
     public function testAControlFrameLongerThanItCarriesIsWrittenAsNothing(): void
     {
-        $long = str_repeat('a', Frame::CONTROL + 1);
+        $long = str_repeat('a', Frame::MOST_CONTROL_BYTES + 1);
 
         self::assertNull(Frame::unmasked(Opcode::Ping, $long));
         self::assertNull(Frame::masked(Opcode::Close, $long, 'abcd'));
@@ -405,17 +403,6 @@ final class SocketClassesTest extends TestCase
         self::assertSame('port 0 is no port a connection is made to', $dial->explain($code)->detail());
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach (
-            [Arrived::class, Place::class, Dial::class, Frame::class, Close::class, FrameError::class,
-                NotASocket::class, NotADial::class] as $class
-        ) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     /** The kind of the refusal of a dial to port 0. */
     private static function port(): NotADialKind
     {
@@ -440,18 +427,6 @@ final class SocketClassesTest extends TestCase
             return [$refused->reason(), $refused->kind()];
         }
         self::fail('the URL was taken');
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
     }
 
     /** The refusal `call` throws. */

@@ -28,6 +28,9 @@ pub enum Error {
     Domain(lunarlight_idna::Error),
     /// A port holds something other than digits, or is past 65535.
     Port,
+    /// The text is longer than [`MOST_URL_BYTES`](crate::MOST_URL_BYTES),
+    /// and is not read.
+    TooLong,
 }
 
 impl Error {
@@ -43,6 +46,7 @@ impl Error {
             Self::Ipv6 => "ipv6",
             Self::Domain(_) => "domain",
             Self::Port => "port",
+            Self::TooLong => "too_long",
         }
     }
 }
@@ -58,6 +62,7 @@ impl Error {
             Self::Ipv6 => messages::kind_ipv6(),
             Self::Domain(error) => messages::kind_domain(error),
             Self::Port => messages::kind_port(),
+            Self::TooLong => messages::kind_too_long(),
         }
     }
 }
@@ -117,6 +122,11 @@ mod tests {
                 Error::Port,
                 "port",
                 "the port is not a number from 0 to 65535",
+            ),
+            (
+                Error::TooLong,
+                "too_long",
+                "the text is too long to be read as a URL",
             ),
         ] {
             assert_eq!(error.kind(), kind, "{error:?}");

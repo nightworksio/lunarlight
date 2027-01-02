@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/tasks",
+  "input": {
+    "profile": {
+      "tasks": {
+        "done": "[x] ",
+        "todo": "- "
+      }
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "tasks"
+  }
+}

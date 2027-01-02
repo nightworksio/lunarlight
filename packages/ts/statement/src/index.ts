@@ -8,15 +8,7 @@
  * the PHP extension answer the same cases, in `vectors/statement/`.
  */
 
-export {
-    type Limits,
-    type Options,
-    StatementError,
-    detect,
-    read,
-    useWasm,
-    whyNot,
-} from './read.ts';
+export { type Limits, type Options, StatementError, detect, read } from './read.ts';
 export type {
     Account,
     Balance,
@@ -30,3 +22,5 @@ export type {
     Remark,
     Statement,
 } from './statement.ts';
+export { VERSION, requireWasm, useWasm, whyNot } from './wasm.ts';
+export { ModuleRequired } from '@nightworksio/lunarlight-handoff';

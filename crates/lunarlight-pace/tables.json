@@ -1,22 +1,5 @@
 {
-  "RETRY": {
-    "NEVER": {
-      "attempts": 1,
-      "longest_ms": 60000,
-      "reset": true,
-      "timed_out": false,
-      "wait_ms": 1000
-    },
-    "STANDARD": {
-      "attempts": 3,
-      "longest_ms": 60000,
-      "reset": true,
-      "timed_out": false,
-      "wait_ms": 1000
-    }
-  },
-  "TRIES": 8,
-  "UNITS": {
+  "CURRENCIES": {
     "BYTES": [
       "byte",
       "bytes"
@@ -33,5 +16,23 @@
       "token",
       "tokens"
     ]
+  },
+  "MOST_SENDINGS": 100,
+  "MOST_TRIES": 8,
+  "RETRY": {
+    "NEVER": {
+      "attempts": 1,
+      "longest_ms": 60000,
+      "reset": true,
+      "timed_out": false,
+      "wait_ms": 1000
+    },
+    "STANDARD": {
+      "attempts": 3,
+      "longest_ms": 60000,
+      "reset": true,
+      "timed_out": false,
+      "wait_ms": 1000
+    }
   }
 }

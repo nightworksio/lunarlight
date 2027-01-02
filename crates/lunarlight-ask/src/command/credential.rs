@@ -10,6 +10,8 @@ use serde_json::Value;
 use super::call::{Call, JOB_TOKEN, TOKEN_ENV, TOKEN_STDIN, USER};
 use super::explain::{failed, usage};
 
+use crate::messages;
+
 /// The most bytes of a credential read from the standard input.
 pub(super) const MOST_CREDENTIAL_BYTES: usize = 64 << 10;
 
@@ -39,9 +41,7 @@ pub(super) async fn read(
 ) -> Result<Option<Secret<String>>, Problem> {
     let secret = match (call.one(TOKEN_ENV), call.has(TOKEN_STDIN)) {
         (Some(_), true) => {
-            return Err(usage(format!(
-                "A credential comes from one place, `{TOKEN_ENV}` or `{TOKEN_STDIN}`."
-            )));
+            return Err(usage(&messages::explained_credential_one_place()));
         }
         (Some(name), false) => Some(variable(name, secrets).await?),
         (None, true) => Some(handed(input)?),
@@ -49,14 +49,12 @@ pub(super) async fn read(
     };
     let short = |secret: &Secret<String>| secret.expose().len() < LEAST_CREDENTIAL_BYTES;
     if secret.as_ref().is_some_and(short) {
-        return Err(usage(format!(
-            "A credential has {LEAST_CREDENTIAL_BYTES} bytes at least, as a shorter one cannot be told from an answer it is kept out of."
+        return Err(usage(&messages::explained_credential_short(
+            LEAST_CREDENTIAL_BYTES,
         )));
     }
     if secret.is_none() && (call.has(USER) || call.has(JOB_TOKEN)) {
-        return Err(usage(format!(
-            "`{USER}` and `{JOB_TOKEN}` say whose or what a credential is, and none was given."
-        )));
+        return Err(usage(&messages::explained_credential_unneeded()));
     }
     Ok(secret)
 }
@@ -72,19 +70,13 @@ async fn variable(name: &str, secrets: &impl Secrets) -> Result<Secret<String>, 
             .bytes()
             .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_');
     if !written {
-        return Err(usage(format!(
-            "`{TOKEN_ENV}` takes the name of a variable, in capitals, and never the credential."
-        )));
+        return Err(usage(&messages::explained_credential_variable()));
     }
     secrets.get(name).await.map_err(|error| {
-        usage(match error {
-            SecretError::Missing { .. } => {
-                format!("The variable `{TOKEN_ENV}` names is not set.")
-            }
-            SecretError::Clashing { .. } => {
-                format!("The credential `{TOKEN_ENV}` names is given more than one way.")
-            }
-            _ => format!("The file with the credential `{TOKEN_ENV}` names cannot be read."),
+        usage(&match error {
+            SecretError::Missing { .. } => messages::explained_credential_unset(),
+            SecretError::Clashing { .. } => messages::explained_credential_clashing(),
+            _ => messages::explained_credential_unreadable(),
         })
     })
 }
@@ -96,9 +88,7 @@ fn handed(input: &mut impl Read) -> Result<Secret<String>, Problem> {
     let line = held.strip_suffix('\n').unwrap_or(held);
     let line = line.strip_suffix('\r').unwrap_or(line);
     if line.is_empty() {
-        return Err(usage(format!(
-            "`{TOKEN_STDIN}` found no credential on the standard input."
-        )));
+        return Err(usage(&messages::explained_credential_empty()));
     }
     Ok(Secret::new(line))
 }
@@ -117,13 +107,11 @@ pub(super) fn text(input: &mut impl Read, most: usize) -> Result<String, Problem
     input
         .take(u64::try_from(past).unwrap_or(u64::MAX))
         .read_to_end(&mut read)
-        .map_err(|why| failed("The standard input cannot be read.", &why))?;
+        .map_err(|why| failed(&messages::explained_failed_input(), &why))?;
     if read.len() > most {
-        return Err(usage(format!(
-            "The standard input holds more than the {most} bytes that are read."
-        )));
+        return Err(usage(&messages::explained_input_long(most)));
     }
-    String::from_utf8(read).map_err(|_| usage("The standard input is not text."))
+    String::from_utf8(read).map_err(|_| usage(&messages::explained_input_text()))
 }
 
 /// `text` with `secret` taken out, wherever it stands.

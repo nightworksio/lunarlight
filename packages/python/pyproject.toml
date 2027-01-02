@@ -4,7 +4,7 @@
 # `uv run pytest` runs every package's tests.
 
 [tool.uv.workspace]
-members = ["secret", "redact", "statement", "locale", "messageformat", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem"]
+members = ["secret", "redact", "statement", "locale", "messageformat", "openid", "webhook", "trace", "cloudevents", "doctor", "egress", "cassette", "problem", "http", "schedule", "hls", "session", "token", "webauthn"]
 
 [tool.uv.sources]
 lunarlight-native = { path = "../../bindings/python" }
@@ -13,6 +13,7 @@ lunarlight-redact = { workspace = true }
 lunarlight-statement = { workspace = true }
 lunarlight-locale = { workspace = true }
 lunarlight-messageformat = { workspace = true }
+lunarlight-openid = { workspace = true }
 lunarlight-webhook = { workspace = true }
 lunarlight-trace = { workspace = true }
 lunarlight-cloudevents = { workspace = true }
@@ -20,25 +21,50 @@ lunarlight-doctor = { workspace = true }
 lunarlight-egress = { workspace = true }
 lunarlight-cassette = { workspace = true }
 lunarlight-problem = { workspace = true }
+lunarlight-http = { workspace = true }
+lunarlight-schedule = { workspace = true }
+lunarlight-hls = { workspace = true }
+lunarlight-session = { workspace = true }
+lunarlight-token = { workspace = true }
+lunarlight-webauthn = { workspace = true }
 
 [dependency-groups]
-test = ["pytest==9.2.0"]
+test = ["pytest==9.2.0", "pytest-cov==7.1.0", "coverage==7.18.0"]
 lint = ["mypy==2.5.0", "ruff==0.17.8"]
+# What python.sh's mutants step mutates the packages with, in place, which
+# no other step installs.
+mutants = ["cosmic-ray==8.9.0"]
 
 [tool.uv]
 default-groups = ["test", "lint"]
+# Cosmic Ray names yattag for its report in HTML, cr-html, which nothing here
+# runs, and yattag comes as source alone, which python.sh builds none of. So
+# it is taken for no Python there is.
+override-dependencies = ["yattag ; python_version < '0'"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "testing"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "openid/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "doctor/tests", "egress/tests", "cassette/tests", "problem/tests", "http/tests", "schedule/tests", "hls/tests", "session/tests", "token/tests", "webauthn/tests", "testing"]
 xfail_strict = true
+
+# Every line of each package run by the tests (python.sh coverage), and of
+# the extension's own Python glue, which every package is over: a module of
+# a package no test imports counts as a line not run.
+[tool.coverage.run]
+source_pkgs = ["lunarlight", "lunarlight_native"]
+include_namespace_packages = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 explicit_package_bases = true
-mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "testing"]
+mypy_path = ["secret/src", "redact/src", "statement/src", "locale/src", "messageformat/src", "openid/src", "webhook/src", "trace/src", "cloudevents/src", "doctor/src", "egress/src", "cassette/src", "problem/src", "http/src", "schedule/src", "hls/src", "session/src", "token/src", "webauthn/src", "testing"]
 
 [tool.ruff]
 line-length = 120

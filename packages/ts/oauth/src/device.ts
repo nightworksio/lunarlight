@@ -2,6 +2,7 @@
 // into one, asks for a code its user enters on another device, and asks for its token until the
 // user has.
 
+import { thrownAs } from '@nightworksio/lunarlight-shared';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import type { JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
@@ -190,8 +191,8 @@ export class Device {
      * member whose value is `null` is read as absent. A `verification_url` is read where there is no
      * `verification_uri`, as some services name it so.
      *
-     * It throws `busy`, `refused` and `too_large` as {@link Token.read} throws them, since the
-     * endpoint refuses as a token endpoint does (section 3.2); `tokenless` where it holds no
+     * It throws `rate_limited`, `busy`, `refused` and `too_large` as {@link Token.read} throws them,
+     * since the endpoint refuses as a token endpoint does (section 3.2); `tokenless` where it holds no
      * `device_code`, or an empty one; `malformed` where it is not one JSON object, each member once,
      * with an empty or no `user_code`, no verification URI or no `expires_in`, or with a member of
      * another type than RFC 8628 gives it; and `bad_url` where a verification URI is not one a user
@@ -315,14 +316,14 @@ export class Polling {
      * again.
      *
      * It throws what {@link Token.read} throws, but for a refusal named `authorization_pending` or
-     * `slow_down`, which are waits. `busy` is a wait the caller chooses, by its `retryAfter` where
-     * the service said.
+     * `slow_down`, which are waits. `rate_limited` and `busy` are waits the caller chooses, by its
+     * `retryAfter` where the service said.
      */
     read(response: HttpResponse): Token | undefined {
         try {
             return Token.read(response);
         } catch (error) {
-            const code = (error as Failure).code;
+            const code = thrownAs(error, Failure).code;
             if (code === SLOW_DOWN) {
                 const slower = Math.min(this.#interval + SLOWER, Number.MAX_SAFE_INTEGER);
                 this.#interval = Math.max(slower, stated(response) ?? 0);

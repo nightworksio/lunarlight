@@ -46,10 +46,13 @@ use Lunarlight\Http\Percent;
 use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Proxy;
+use Lunarlight\Http\QueryReading;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\SameSite;
 use Lunarlight\Http\Scope;
 use Lunarlight\Http\SetCookie;
+use Lunarlight\Http\ShownHeaders;
+use Lunarlight\Http\ShownHeadersError;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use Lunarlight\Http\Target;
@@ -67,6 +70,7 @@ use Lunarlight\Tests\Support\HttpMultipart;
 use Lunarlight\Tests\Support\HttpWritten;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
+use Override;
 use RuntimeException;
 use stdClass;
 
@@ -83,6 +87,12 @@ use stdClass;
 final class HttpVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
+
+    #[Override]
+    protected function wanted(mixed $expected): mixed
+    {
+        return HttpFlows::expected((string) $this->dataName(), $expected);
+    }
 
     protected function answer(Input $input): array
     {
@@ -127,10 +137,14 @@ final class HttpVectorsTest extends VectorsTestCase
                 'percent' => self::percent($path, $input),
                 'proxy' => self::proxy($path, $input),
                 'range' => self::range($path, $input),
+                'received' => self::received($input),
                 'resolve' => Reference::resolve($input->text('base'), $input->text('reference')),
                 'segment' => PathTemplate::isSegmentValue($input->text('text')),
                 'structured' => self::dictionary($input->text('field')),
-                'target' => self::target($input->text('target')),
+                'target' => self::target(
+                    $input->text('target'),
+                    QueryReading::from($input->maybe('query_reading') ?? 'strict'),
+                ),
                 'template' => self::template($path, $input),
                 'token' => Headers::isToken($input->text('text')),
                 default => throw new RuntimeException("no kind of case {$kind}"),
@@ -145,6 +159,7 @@ final class HttpVectorsTest extends VectorsTestCase
             |FormError
             |HostNameError
             |NotHere
+            |ShownHeadersError
             |TemplateError $refused
         ) {
             return ['error' => $refused->kind()];
@@ -234,6 +249,30 @@ final class HttpVectorsTest extends VectorsTestCase
         $value = $scheme === null ? $credential->value() : $credential->under($scheme);
 
         return ['value' => $value->expose(), 'shown' => $value->redacted()];
+    }
+
+    /**
+     * The headers of a message from elsewhere as a dump shows them, by the set of shown ones the case
+     * makes where it makes one.
+     *
+     * @return list<array{string, string}>
+     */
+    private static function received(Input $input): array
+    {
+        $headers = self::textPairs($input->list('headers'));
+        $made = $input->has('shown') ? $input->object('shown') : null;
+        if ($made === null) {
+            return Headers::received($headers)->__debugInfo()['headers'];
+        }
+        $shown = $made->any('none') === true ? ShownHeaders::none() : new ShownHeaders();
+        foreach ($made->has('with') ? $made->texts('with') : [] as $name) {
+            $shown = $shown->with($name);
+        }
+        foreach ($made->has('without') ? $made->texts('without') : [] as $name) {
+            $shown = $shown->without($name);
+        }
+
+        return Headers::received($headers, $shown)->__debugInfo()['headers'];
     }
 
     /** `value` as a secret, under `name` where it has one. */
@@ -372,6 +411,7 @@ final class HttpVectorsTest extends VectorsTestCase
             $input->has('per_key') ? $input->number('per_key') : Jar::PER_KEY,
             $input->has('total') ? $input->number('total') : Jar::TOTAL,
             $input->texts('public_suffixes'),
+            $input->any('public_suffix_list') === true,
         );
 
         return array_map(static function (Input $step) use ($clock, $jar): mixed {
@@ -470,6 +510,9 @@ final class HttpVectorsTest extends VectorsTestCase
         }
         if ($place->any('beyond') === true) {
             $listening = $listening->beyond();
+        }
+        if ($place->any('strictly') === true) {
+            $listening = $listening->strictly();
         }
         foreach ($place->texts('names') as $name) {
             $listening = $listening->named(HostName::of($name));
@@ -671,10 +714,10 @@ final class HttpVectorsTest extends VectorsTestCase
     }
 
     /** @return array<string, mixed> */
-    private static function target(string $text): array
+    private static function target(string $text, QueryReading $query): array
     {
         try {
-            $target = Target::read($text);
+            $target = Target::read($text, query: $query);
         } catch (TargetError $refused) {
             return ['kind' => $refused->kind(), 'at' => $refused->at];
         }

@@ -2,7 +2,8 @@
 // here, as the Rust crate reads it beside `Coding`, so that every implementation of the ports reads
 // the same header the same way.
 
-import { ByteReader, type Bytes } from '@nightworksio/lunarlight-bytes';
+import { ByteReader } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-shared';
 
 import { FEWEST_RECORD_BYTES, SALT_LENGTH } from './agreement.ts';
 

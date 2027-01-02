@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use lunarlight_http::{Kept, percent};
+use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_secret::{Carried, Secret};
 
 use crate::error::{Error, Reason};

@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/d-in-pattern-matches-0-9-not-unicode-digits",
+  "input": {
+    "description": "\\d in pattern matches [0-9], not unicode digits",
+    "schema": "{\"pattern\": \"^\\\\d+$\"}",
+    "tests": [
+      {
+        "description": "ascii digits",
+        "data": "\"42\""
+      },
+      {
+        "description": "ascii non-digits",
+        "data": "\"-%#\""
+      },
+      {
+        "description": "non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)",
+        "data": "\"\\u09ea\\u09e8\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

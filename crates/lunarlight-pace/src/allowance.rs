@@ -13,26 +13,26 @@ use crate::messages;
 /// refusal names it, so whoever reads it knows which limit was met.
 ///
 /// ```
-/// use lunarlight_pace::Unit;
+/// use lunarlight_pace::Currency;
 ///
-/// let credits = Unit::new("credit", "credits");
+/// let credits = Currency::new("credit", "credits");
 /// assert_eq!(credits.of(1), "credit");
 /// assert_eq!(credits.of(2), "credits");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Unit {
+pub struct Currency {
     one: &'static str,
     many: &'static str,
 }
 
-impl Unit {
+impl Currency {
     /// Requests sent.
     pub const REQUESTS: Self = Self::new("request", "requests");
     /// Bytes sent or read.
     pub const BYTES: Self = Self::new("byte", "bytes");
     /// The tokens a language model counts.
     pub const TOKENS: Self = Self::new("token", "tokens");
-    /// Characters, counted as a [`Measure`](crate::Measure) the caller
+    /// Characters, counted as a `lunarlight-lines` `Measure` the caller
     /// chooses counts them.
     pub const CHARACTERS: Self = Self::new("character", "characters");
 
@@ -61,7 +61,7 @@ impl Unit {
     }
 }
 
-/// What a run may spend in all, in a [`Unit`] the caller names, and what
+/// What a run may spend in all, in a [`Currency`] the caller names, and what
 /// it has spent.
 ///
 /// A run that pays for what it asks reserves what a piece of work will
@@ -82,9 +82,9 @@ impl Unit {
 /// one allowance is spent across all of them.
 ///
 /// ```
-/// use lunarlight_pace::{Allowance, Unit};
+/// use lunarlight_pace::{Allowance, Currency};
 ///
-/// let allowance = Allowance::new(Unit::TOKENS, 1_000);
+/// let allowance = Allowance::new(Currency::TOKENS, 1_000);
 /// let reserved = allowance.reserve(600).unwrap();
 /// // Another 600 cannot be paid for while the first is out.
 /// assert_eq!(allowance.reserve(600).unwrap_err().left(), 400);
@@ -94,7 +94,7 @@ impl Unit {
 /// ```
 #[derive(Debug)]
 pub struct Allowance {
-    unit: Unit,
+    unit: Currency,
     most: u64,
     tally: Mutex<Tally>,
 }
@@ -109,7 +109,7 @@ struct Tally {
 impl Allowance {
     /// An allowance of `most` of `unit`, of which nothing is spent.
     #[must_use]
-    pub const fn new(unit: Unit, most: u64) -> Self {
+    pub const fn new(unit: Currency, most: u64) -> Self {
         Self {
             unit,
             most,
@@ -119,7 +119,7 @@ impl Allowance {
 
     /// What it counts.
     #[must_use]
-    pub const fn unit(&self) -> Unit {
+    pub const fn unit(&self) -> Currency {
         self.unit
     }
 
@@ -267,7 +267,7 @@ impl Drop for Reserved<'_> {
 /// as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Overdrawn {
-    unit: Unit,
+    unit: Currency,
     most: u64,
     asked: u64,
     left: u64,
@@ -276,7 +276,7 @@ pub struct Overdrawn {
 impl Overdrawn {
     /// What the allowance counts.
     #[must_use]
-    pub const fn unit(&self) -> Unit {
+    pub const fn unit(&self) -> Currency {
         self.unit
     }
 

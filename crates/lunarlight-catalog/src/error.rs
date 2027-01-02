@@ -1,6 +1,9 @@
 //! Why a catalog is not read, and where.
 
-use lunarlight_said::{Message, Name};
+use std::fmt;
+
+use lunarlight_said::{Message, Name, Says};
+use lunarlight_toml::dotted_path;
 
 use crate::messages;
 
@@ -34,7 +37,7 @@ pub enum ErrorKind {
     /// More messages than are read.
     TooManyMessages {
         /// The most messages that are read.
-        limit: usize,
+        most: usize,
     },
 }
 
@@ -71,7 +74,7 @@ impl ErrorKind {
             Self::BadName => messages::kind_bad_name(),
             Self::UnknownWord => messages::kind_unknown_word(),
             Self::RepeatedFile => messages::kind_repeated_file(),
-            Self::TooManyMessages { limit } => messages::kind_too_many_messages(limit),
+            Self::TooManyMessages { most } => messages::kind_too_many_messages(most),
         }
     }
 }
@@ -80,11 +83,16 @@ lunarlight_said::says!(ErrorKind);
 
 /// Why a catalog is not read: what is wrong, in which file, and at which
 /// key.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// A translation is a stranger's text as often as not, and the key path is
+/// keys its author wrote. So neither the message nor `Debug` writes it: the
+/// tool that shows the author their own file asks for it, as its steps or,
+/// with [`with_path`](Self::with_path), in the message.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Error {
     reason: ErrorKind,
     file: String,
-    path: String,
+    path: Vec<String>,
     line: Option<usize>,
 }
 
@@ -93,7 +101,7 @@ impl Error {
         Self {
             reason,
             file: file.to_owned(),
-            path: path.join("."),
+            path: path.to_vec(),
             line,
         }
     }
@@ -117,10 +125,11 @@ impl Error {
         &self.file
     }
 
-    /// The key path it is about, its steps joined by `.`, and nothing where
-    /// it is about the whole file.
+    /// The key path it is about, as its steps, and none where it is about
+    /// the whole file. It holds the index of an item of an array, from `0`,
+    /// as a step.
     #[must_use]
-    pub fn path(&self) -> &str {
+    pub fn path(&self) -> &[String] {
         &self.path
     }
 
@@ -132,20 +141,53 @@ impl Error {
 }
 
 impl Error {
-    /// `en.toml:7: tag.too_long.note: this key is needed and not there`.
-    fn message(&self) -> Message<'static> {
-        let mut what = self.reason.message();
-        if !self.path.is_empty() {
-            what = messages::placed_path(&self.path, &what).into_owned();
+    /// The message with the key path it is about, for the tool that shows
+    /// the file's author their own file: `en.toml:7: tag.too_long.note:
+    /// this key is needed and not there`. The steps are parted by `.`, a
+    /// `.` or a `\` within a step behind a `\`, as `lunarlight-toml` writes a
+    /// key path. An error about the whole file says what its own message
+    /// says.
+    #[must_use]
+    pub fn with_path(&self) -> Message<'static> {
+        let what = self.reason.message();
+        if self.path.is_empty() {
+            return self.placed(&what);
         }
+        let path = dotted_path(&self.path);
+        self.placed(&messages::placed_path(&path, &what))
+    }
+
+    /// `en.toml:7: this key is needed and not there`. The key path is not
+    /// written: it is keys the file's author wrote, and
+    /// [`with_path`](Self::with_path) writes it.
+    fn message(&self) -> Message<'static> {
+        self.placed(&self.reason.message())
+    }
+
+    /// `what`, after the file and the line it is on where there is one.
+    fn placed(&self, what: &dyn Says) -> Message<'static> {
         match self.line {
-            Some(line) => messages::placed_line(&self.file, line, &what).into_owned(),
-            None => messages::placed_file(&self.file, &what).into_owned(),
+            Some(line) => messages::placed_line(&self.file, line, what).into_owned(),
+            None => messages::placed_file(&self.file, what).into_owned(),
         }
     }
 }
 
 lunarlight_said::says!(Error);
+
+/// The kind, the file, the line and how many steps the key path has, each a
+/// field of its own, as a log reads them: the steps themselves are keys the
+/// file's author wrote.
+impl fmt::Debug for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Error")
+            .field("kind", &self.reason)
+            .field("file", &self.file)
+            .field("line", &self.line)
+            .field("steps", &self.path.len())
+            .finish()
+    }
+}
 
 impl std::error::Error for Error {}
 

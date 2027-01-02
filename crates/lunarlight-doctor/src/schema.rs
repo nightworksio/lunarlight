@@ -51,6 +51,28 @@ pub(crate) fn every_key(schema: &mut schemars::Schema) {
     every_key_but(schema, "");
 }
 
+/// Makes every key of a check's schema required but `said`, the messages
+/// its sentences are said by, which a check said in words alone leaves out.
+pub(crate) fn every_key_but_said(schema: &mut schemars::Schema) {
+    every_key_but(schema, "said");
+}
+
+/// Makes no key of an object's schema required.
+pub(crate) fn no_key(schema: &mut schemars::Schema) {
+    schema.remove("required");
+}
+
+/// A message a sentence is said by, for a reader that has its catalog.
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[schemars(transform = every_key)]
+pub(crate) struct Message {
+    /// Its id in the catalog of the application that wrote the report.
+    id: String,
+    /// Each of its arguments by its name: a text, a number, a list of texts
+    /// or another message, and null for one the report keeps back.
+    arguments: serde_json::Map<String, Value>,
+}
+
 /// Makes every key of the report's schema required but `extension`, the
 /// application's own object, which a report without one leaves out.
 pub(crate) fn every_key_but_the_extension(schema: &mut schemars::Schema) {
@@ -173,12 +195,25 @@ fn every_report_this_crate_writes_is_valid() {
     extended
         .set_extension(r#"{"zone":"eu-west","peers":[{"name":"b","up":true}],"since":null}"#)
         .unwrap();
+    let mut said = Report::new("doctor");
+    said.push(
+        "l",
+        lunarlight_said::Message::plain("acme.title", "L"),
+        Finding::fail(
+            lunarlight_said::Message::new("acme.what", "7 of a".to_owned())
+                .public("count", lunarlight_said::Whole::from(7_u64))
+                .private("path", "a"),
+            lunarlight_said::Message::plain("acme.means", "means"),
+            lunarlight_said::Message::plain("acme.todo", "todo"),
+        ),
+    );
     for report in [
         Report::new("doctor"),
         Report::new(""),
         specimen(),
         each,
         extended,
+        said,
     ] {
         let line: Value = serde_json::from_str(&report.json().to_string()).unwrap();
         assert_eq!(refused(&line), None, "{line}");
@@ -187,6 +222,21 @@ fn every_report_this_crate_writes_is_valid() {
         assert_eq!(serde_json::to_value(&report).unwrap(), line);
     }
     assert_eq!(refused(&valid()), None);
+}
+
+#[test]
+fn a_message_is_written_as_its_schema_says() {
+    let mut report = Report::new("doctor");
+    let what = lunarlight_said::Message::new("acme.what", "7".to_owned())
+        .public("count", lunarlight_said::Whole::from(7_u64));
+    report.push("a", "A", Finding::ok(what));
+    let mut document: Value = serde_json::from_str(&report.json().to_string()).unwrap();
+    let written = document["checks"][0]["said"]["what"].clone();
+    let message: Message = serde_json::from_value(written).unwrap();
+    assert_eq!(message.id, "acme.what");
+    assert_eq!(Value::Object(message.arguments), json!({ "count": 7 }));
+    document["checks"][0]["said"]["what"] = json!("7");
+    assert_eq!(refused(&document), Some(off("type", "/$defs/Message/type")));
 }
 
 #[test]
@@ -247,9 +297,9 @@ fn a_report_without_one_of_its_keys_is_refused() {
 #[test]
 fn a_status_that_is_not_one_of_the_four_is_refused() {
     for status in Status::ALL {
-        assert_eq!(refused(&with("/status", json!(status.as_str()))), None);
+        assert_eq!(refused(&with("/status", json!(status.name()))), None);
         assert_eq!(
-            refused(&with("/checks/0/status", json!(status.as_str()))),
+            refused(&with("/checks/0/status", json!(status.name()))),
             None
         );
     }
@@ -318,7 +368,7 @@ fn the_schema_names_the_statuses_and_the_version_the_code_does() {
         .filter_map(|alternative| alternative["const"].as_str())
         .collect();
     assert_eq!(named, ["ok", "warn", "fail", "skip"]);
-    let mut spelled: Vec<&str> = Status::ALL.iter().map(|status| status.as_str()).collect();
+    let mut spelled: Vec<&str> = Status::ALL.iter().map(|status| status.name()).collect();
     spelled.sort_unstable();
     assert_eq!(spelled, ["fail", "ok", "skip", "warn"]);
     assert_eq!(schema["properties"]["version"]["const"], json!(VERSION));

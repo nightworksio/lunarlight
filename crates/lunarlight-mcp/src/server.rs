@@ -584,7 +584,7 @@ impl Server {
     /// protocol lists an object.
     fn schema(&self, text: &str) -> Result<(String, Schema), Error> {
         let limits = lunarlight_schema::Limits::default();
-        let schema = Schema::read_all("", &[("", text)], &limits)
+        let schema = Schema::read_all("", &[("", text)], limits)
             .map_err(|error| Error::because(Reason::Schema, error.kind()))?;
         let options = Options::new().limits(self.limits.json());
         let object = parse(text, &options)

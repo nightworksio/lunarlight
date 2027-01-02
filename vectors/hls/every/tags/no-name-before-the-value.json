@@ -1,0 +1,24 @@
+{
+  "component": "hls",
+  "case": "every/tags/no-name-before-the-value",
+  "input": {
+    "playlist": "#EXT-X-FOO-URI =\"https://a.example/k\"\n#EXT-X-FOO =\"a,URI=k ,b\"\n",
+    "replace": {}
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-FOO",
+          "attribute": "URI",
+          "written": "k",
+          "reference": "k",
+          "resolved": null
+        }
+      ],
+      "written": "#EXT-X-FOO-URI =\"https://a.example/k\"\n#EXT-X-FOO =\"a,URI=k ,b\"\n"
+    }
+  }
+}

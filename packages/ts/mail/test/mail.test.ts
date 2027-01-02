@@ -1,11 +1,11 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { isHostName, utf8 } from '@nightworksio/lunarlight-shared';
+import { ATEXT } from '@nightworksio/lunarlight-ident';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { ATEXT } from '../src/characters.ts';
 import * as mail from '../src/index.ts';
 import {
     Address,
@@ -27,7 +27,6 @@ import {
     type Step,
     addressField,
     date,
-    isHostName,
     oneLine,
     port,
     quotedPrintable,
@@ -56,6 +55,7 @@ test('every bound, every word and every sentence is the Rust crate’s', () => {
     expect(Object.fromEntries(KINDS.map((kind) => [kind, new MailError(kind).message]))).toEqual(
         said,
     );
+    expect(Object.fromEntries(KINDS.map((kind) => [kind, mail.says(kind)]))).toEqual(said);
 });
 
 test('an error says its stage, its recipient, its codes and its sizes, and no words of the server', () => {

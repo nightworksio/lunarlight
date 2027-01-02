@@ -15,8 +15,8 @@ test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'reserved', language: 'rust', place: 'type', more: 1 })).toThrow(
         'does not know how to answer more',
     );
-    expect(() => answer({ kind: 'reserved', language: 'go', place: 'type' })).toThrow(
-        'no language go',
+    expect(() => answer({ kind: 'reserved', language: 'kotlin', place: 'type' })).toThrow(
+        'no language kotlin',
     );
     expect(() => answer({ kind: 'reserved', language: 'rust', place: 'module' })).toThrow(
         'no place module',
@@ -53,4 +53,10 @@ test('an input this runner does not know is refused', () => {
         'does not know how to answer taken',
     );
     expect(() => answer({ ...scope, names: -1, steps: [] })).toThrow(RangeError);
+    expect(() => answer({ kind: 'opened', documents: [], language: 'rust' })).toThrow(
+        'does not know how to answer language',
+    );
+    expect(() => answer({ kind: 'names', language: 'perl', documents: [['', '{}']] })).toThrow(
+        'no language perl',
+    );
 });

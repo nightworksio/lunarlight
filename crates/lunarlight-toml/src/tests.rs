@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use ::toml::de::{DeTable, DeValue};
 use serde::Deserialize;
@@ -318,7 +319,10 @@ fn every_reason_says_how_to_put_it_right_and_its_error_carries_it() {
         ),
     ];
     for (reason, fix) in fixes {
-        assert_eq!(reason.fix(), fix, "{reason:?}");
+        assert_eq!(reason.fix().english(), fix, "{reason:?}");
+        let fix = reason.fix();
+        let said = lunarlight_said::Says::said(&fix);
+        assert_eq!(said.id(), format!("toml.fix.{}", reason.name()));
     }
     // Each error carries its reason's, placed or not, and a program's
     // refusal of a setting its own.
@@ -540,9 +544,10 @@ fn a_quoted_key_is_its_text_with_its_escapes_read() {
 #[test]
 fn each_byte_a_reader_s_lexer_turns_on_is_read_as_it_reads_it() {
     // Each text with the needle whose last place is asked about: spaces,
-    // tabs and line ends between keys and items, a float's dot, a date's
-    // space, the quotes that open and close a string, a comment or a line
-    // with no end at the end of the text, and a line with no value.
+    // tabs and line ends, a lone `\r` among them, between keys and items,
+    // a float's dot, a date's space, the quotes that open and close a
+    // string, a comment or a line with no end at the end of the text, and a
+    // line with no value.
     let cases = [
         ("a = [1 'x']", "x", "a.1"),
         ("a = [1 \"x\"]", "x", "a.1"),
@@ -552,6 +557,7 @@ fn each_byte_a_reader_s_lexer_turns_on_is_read_as_it_reads_it() {
         ("[a\t.\tb]\nc = 1", "c", "a.b.c"),
         ("  [t]\na = 1", "a", "t.a"),
         ("a = [1,\r\n2]", "2", "a.1"),
+        ("a = [\r1, 2]", "2", "a.1"),
         ("a = [1\t, 2]", "2", "a.1"),
         ("a = [1.5, 2]", "2", "a.1"),
         ("a = [1\tx, 2]", "x", "a.0"),

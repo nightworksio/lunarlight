@@ -8,7 +8,7 @@ the application's own pages, and who may do what.
 What each speaks is a component's of its own, which a program takes
 without this one: a password's hash is `crypto`'s, a session's id and
 its time `session`'s, a signed token `token`'s, OAuth `oauth`'s, an ID
-token `webhook`'s and a passkey's ceremony `webauthn`'s.
+token `openid`'s and a passkey's ceremony `webauthn`'s.
 
 This crate keeps what they need between two requests, in the program's
 store, and ends together what one person holds: a password reset ends
@@ -20,9 +20,9 @@ its `SetCookie`s, so it stands behind any server that speaks those.
 ```rust
 use http::{HeaderMap, HeaderValue, Response};
 use lunarlight_signin::Sessions;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 
-let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(7));
+let (kv, clock, random) = (FakeKv::default(), StoppedClock::default(), FakeRandom::seeded(7));
 let sessions = Sessions::new();
 
 // Whoever is about to sign in is named before anything of them is judged.
@@ -72,8 +72,9 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   application's own `Accounts`; a password is reset, and an address
   verified, by a link whose token is kept as its SHA-256, lasts for a
   time and is taken once; and what a person is sent is put in an
-  `Outbox`. A guess is held to a limit for each
-  address, and no answer says whether an address has an account. A
+  `Outbox`. A guess, an account asked for and a
+  reset are held to a limit for each address and each client,
+  and no answer says whether an address has an account. A
   reset ends every session of the account, and a change every one but
   the session it was made in.
 - `MagicLinks`: sign-in by a link sent to an address, with no
@@ -102,7 +103,7 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   given.
 - `Provider`: sign-in by OAuth and `OpenID` Connect, its state, its
   PKCE verifier and its nonce kept in the store and answered once, its
-  ID token checked by `lunarlight-webhook`'s rules, with the provider's
+  ID token checked by `lunarlight-openid`'s rules, with the provider's
   keys handed over or kept by `lunarlight-oauth`; the claims an ID token
   lacks asked of its `UserInfo` endpoint, as a `UserInfo` of the ID
   token's subject alone; a device's sign-in (RFC 8628); and a token
@@ -127,7 +128,7 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
 - `AccessKey::granted`: the scopes a route asks of a key. One that
   lacks a scope is `403`, with the challenge of RFC 6750 that names what
   is asked for.
-- `SignInRefusal`: every refusal, its own kind with its own status,
+- `SignInError`: every refusal, its own kind with its own status,
   its sentence, the component's reason for the log, its challenge where
   a bearer token was asked for, its `Retry-After` where waiting helps,
   and what to tell the person.
@@ -291,10 +292,10 @@ one that lags, a Fastly KV store or a branch on GitHub, does not compile:
 ```compile_fail,E0277
 use http::HeaderMap;
 use lunarlight_signin::Sessions;
-use lunarlight_testkit::{FakeClock, LaggingKv};
+use lunarlight_testkit::{LaggingKv, StoppedClock};
 
 async fn admitted(headers: &HeaderMap) {
-    let (kv, clock) = (LaggingKv::new(1), FakeClock::default());
+    let (kv, clock) = (LaggingKv::new(1), StoppedClock::default());
     drop(Sessions::new().load(&kv, &clock, headers).await);
 }
 ```
@@ -330,7 +331,7 @@ form without.
 
 A cookie holds 4,096 bytes with its name and its attributes, and a browser
 lets go of a longer one with no word of it. One that would be longer is
-refused as `SignInRefusal::Overfull`, and nobody is told that they are
+refused as `SignInError::Overfull`, and nobody is told that they are
 signed in.
 
 To replace the key, name the old one with `CookieKeys::sealed_before` for

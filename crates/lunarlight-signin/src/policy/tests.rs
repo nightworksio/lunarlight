@@ -80,13 +80,13 @@ fn session(subject: &str) -> Session {
 }
 
 /// The refusal of a thing denied.
-const fn forbidden(ability: &'static str) -> SignInRefusal {
-    SignInRefusal::Forbidden { ability }
+const fn forbidden(ability: &'static str) -> SignInError {
+    SignInError::Forbidden { ability }
 }
 
 /// The refusal of a thing hidden by the policy of `ability`.
-const fn hidden(ability: &'static str) -> SignInRefusal {
-    SignInRefusal::NotFound {
+const fn hidden(ability: &'static str) -> SignInError {
+    SignInError::NotFound {
         hidden: Some(ability),
     }
 }
@@ -137,7 +137,7 @@ fn what_a_lookup_found_is_handed_on_or_refused_as_a_thing_not_there() {
     let (ada, bo) = (session("ada"), session("bo"));
     let reads = |session: &Session| Allowed::<ReadNote>::of(session.clone()).unwrap();
     assert_eq!(reads(&ada).found(Some(ADAS)), Ok(ADAS));
-    let missing = SignInRefusal::NotFound { hidden: None };
+    let missing = SignInError::NotFound { hidden: None };
     assert_eq!(reads(&ada).found(None), Err(missing));
     assert_eq!(reads(&bo).found(Some(ADAS)), Err(hidden("note.read")));
     // A thing denied is not handed on either.
@@ -154,7 +154,7 @@ fn what_is_ruled_of_the_subject_alone_is_ruled_before_the_thing_is_found() {
     // A thing that is not there is not there for an administrator either.
     assert_eq!(
         admin.found(None),
-        Err(SignInRefusal::NotFound { hidden: None })
+        Err(SignInError::NotFound { hidden: None })
     );
     // One ruled out is refused with nothing looked up.
     let suspended = Allowed::<EditNote>::of(session("suspended"));

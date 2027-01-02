@@ -1,0 +1,22 @@
+{
+  "component": "shown",
+  "case": "within/marked",
+  "input": {
+    "within": {
+      "columns": 9,
+      "mark": "...",
+      "texts": [
+        "feature/x",
+        "feature/login",
+        "ab cd    efgh"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "feature/x": "feature/x",
+      "feature/login": "featur...",
+      "ab cd    efgh": "ab cd..."
+    }
+  }
+}

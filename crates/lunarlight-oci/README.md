@@ -4,11 +4,11 @@ Layer 2, engines: the OCI Distribution API as requests and answers, for
 pulling images and artifacts from a container registry and pushing them
 to one.
 
-Nothing here sends a request. A `Flow` asks for each request it needs
-sent and reads each answer, so the same code runs on any client, in any
-runtime and against a recording: `run` sends each request through an
-`Http`, and a caller that sends in its own way
-answers the flow itself.
+Nothing here sends a request. A `Flow` asks for each request it needs sent
+and reads each answer, so the same code runs on any client, in any runtime
+and against a recording: `lunarlight-http`'s `run`
+sends each request through an `Http`, and a caller
+that sends in its own way answers the flow itself.
 
 ```rust
 use lunarlight_oci::{Platform, Reference, Registry, Session};
@@ -18,7 +18,7 @@ assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
 let registry = Registry::of(&reference);
 let mut session = Session::pull(&registry, reference.repository())?;
 let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-// `lunarlight_oci::run(image, &client).await` reads the image of the
+// `lunarlight_http::run(image, &client).await` reads the image of the
 // platform: the index the tag names, then the manifest it lists.
 ```
 
@@ -62,7 +62,9 @@ What is here:
   fetched: Sigstore's bundles, cosign's signatures and in-toto
   attestations, of its referrers and under cosign's `.sig` and `.att`
   tags. Each is a `Signed`, whose `SignedForm` says how
-  `lunarlight-sigstore` reads it. None is checked here.
+  `lunarlight-sigstore` reads it. None is checked here. One listed
+  without its type is read to be told for what it is, and is never
+  passed over unseen.
 - `Catalog`, which `Registry::catalog` starts: every repository the
   registry's catalog names, page by page as `Tags` reads them, or its
   first page alone, with a token of the scope `registry:catalog:*`. A
@@ -85,12 +87,21 @@ is done by the client, such as `egress`'s `Egress::following` with its
 no credential along, or by the flow, where the client hands the redirect
 back. A blob redirected anywhere else is refused as `Kind::Redirected`.
 
+`Registry::of` knows where Docker Hub, GitHub's registry, Quay, Microsoft's
+and Amazon's public one redirect a blob to, each from its vendor's own
+documentation. `Registry::redirecting` adds an origin to those, and
+`Registry::redirecting_below` every host below a domain that is all the
+registry's own. Amazon documents one host, and a blob it serves from another
+is refused with that host's name, for the caller to add.
+
 ## Too many signatures
 
 `Signatures` refuses an image with more than `MOST_SIGNATURES`
-signatures and attestations, or more than `MOST_SIGNATURES_BYTES` of
-them, as `Kind::TooMany` and `Kind::TooLong`. It never judges by the
-first of them, since the one that counts may be the last.
+signatures and attestations, or as many manifests to read for them, or
+more than `MOST_SIGNATURES_BYTES` of them, as `Kind::TooMany` and
+`Kind::TooLong`. It never judges by the first of them, since the one that
+counts may be the last. A referrer listed without its type is one of the
+manifests read.
 
 So whoever may push to the repository can keep an image from being
 verified, by adding signatures to it. They cannot have one verified that

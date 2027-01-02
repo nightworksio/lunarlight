@@ -6,6 +6,9 @@ use crate::testing::{ROOT, hex, root};
 /// The serial number of section 16.1's root, as Google writes one.
 const ROOT_SERIAL: &str = "ed7f905d8bd0b414d1784913170a90b6";
 
+/// The same serial number in decimal.
+const ROOT_DECIMAL: &str = "315689384780531747999792590852910125238";
+
 fn listing(entries: &str) -> Vec<u8> {
     format!(r#"{{"entries":{{{entries}}}}}"#).into_bytes()
 }
@@ -55,6 +58,44 @@ fn a_negative_serial_number_is_named_with_its_sign() {
     let list = list(r#""-12806fa2742f4beb2e87b6ece8f56f4a":{}"#);
     assert!(list.revokes(&negative()));
     assert!(!list.revokes(&root()));
+}
+
+#[test]
+fn an_entry_of_digits_alone_is_read_in_decimal_too() {
+    for written in [ROOT_DECIMAL.to_owned(), format!("000{ROOT_DECIMAL}")] {
+        let list = list(&format!(r#""{written}":{{"status":"REVOKED"}}"#));
+        assert!(list.revokes(&root()), "{written}");
+        assert!(!list.revokes(&negative()), "{written}");
+        assert_eq!(list.len(), 1);
+    }
+    let signed = list(r#""-24592982140406715463582016578858086218":{}"#);
+    assert!(signed.revokes(&negative()));
+    assert!(!signed.revokes(&root()));
+    // One less, and the same digits with a letter among them, are others.
+    let others = list(&format!(
+        r#""315689384780531747999792590852910125237":{{}},"{ROOT_DECIMAL}a":{{}}"#
+    ));
+    assert!(!others.revokes(&root()));
+}
+
+#[test]
+fn a_number_is_written_in_decimal_however_many_bytes_it_has() {
+    for (magnitude, written) in [
+        (&[][..], "0"),
+        (&[0], "0"),
+        (&[9], "9"),
+        (&[10], "10"),
+        (&[0xff], "255"),
+        (&[1, 0], "256"),
+        (&[0x10, 0x2e], "4142"),
+        (&[0xff; 8], "18446744073709551615"),
+        (
+            &[0xff; 20],
+            "1461501637330902918203684832716283019655932542975",
+        ),
+    ] {
+        assert_eq!(decimal(magnitude), written);
+    }
 }
 
 #[test]

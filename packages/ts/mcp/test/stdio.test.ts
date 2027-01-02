@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { fromHex } from '@nightworksio/lunarlight-encoding';
 
 import { Limits, McpError, stdio } from '../src/index.ts';

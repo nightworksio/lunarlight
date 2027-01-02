@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-gives-what-begins-with-two-dashes-and-is-no-flag",
+  "input": {
+    "text": "[\"--password\", \"--user=zq9\"]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[\"--password\", \"[REDACTED]\"]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

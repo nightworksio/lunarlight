@@ -110,8 +110,14 @@ impl Leaving {
     }
 
     /// The person is leaving by `way`.
+    ///
+    /// A question that was asked stays so until it is [answered](Self::answered),
+    /// though all is saved meanwhile: the dialog is still open, and whoever
+    /// answers it goes the way they were going. To leave without being asked
+    /// ends it, as the page the dialog was on is gone.
     pub fn leave(&mut self, way: Way) -> Leave {
         if self.unsaved.is_empty() {
+            self.asked = None;
             return Leave::Go;
         }
         let ask = self.asked.is_none();

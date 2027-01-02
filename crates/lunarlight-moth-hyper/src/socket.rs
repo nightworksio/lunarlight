@@ -1,5 +1,6 @@
 //! A WebSocket a request was upgraded to, served over the connection
-//! `hyper` hands back once the `101` is sent.
+//! `hyper` hands back once the `101` is sent: the loop around
+//! `lunarlight_socket`'s [`Session`], which holds the protocol.
 //!
 //! It is read as its work asks for a message, and at no other time: a
 //! client that sends faster than the work reads is held back by the
@@ -10,33 +11,41 @@
 //! [`close::GOING_AWAY`], which the work hears as its next receive.
 
 use std::convert::Infallible;
-use std::fmt;
 use std::future::pending;
 use std::sync::Arc;
+use std::time::Duration;
 
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
-use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_moth::{Accepted, CLOSING, Level, PING, close};
+use lunarlight_log::Level;
+use lunarlight_moth::{Accepted, CLOSING, PING, close};
 use lunarlight_port::{Raced, first};
 use lunarlight_secret::SecretText;
-use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, unmasked};
-use lunarlight_socket::{Received, WebSocket};
+use lunarlight_socket::{Received, Session, SocketError, Step, WebSocket};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{Mutex, oneshot, watch};
+use tokio::time::Instant;
 
 use crate::notes::Notes;
 use crate::task::stopped;
 
+/// Why a socket breaks off whose client read a message too slowly.
+const SLOW: &str = "it took too long to read what it was sent";
+
+/// Why one breaks off whose client was still reading once the process stopped.
+const STOPPED: &str = "the process stopped before it read what it was sent";
+
 /// Runs `accepted` over the connection `upgrade` hands back once the `101`
 /// is sent, until its work is done; then closes the socket as RFC 6455
 /// has a server close one, waiting [`CLOSING`] at most for the client's
-/// close. `told` says when the process stops, and `place` is the path the
+/// close. `told` says when the process stops, `message` how long each message
+/// may take to be written, and `place` is the path the
 /// socket was opened at, which its errors name.
 pub(crate) async fn served(
     upgrade: OnUpgrade,
     accepted: Accepted,
     told: watch::Receiver<bool>,
+    message: Duration,
     place: SecretText,
     notes: Notes,
 ) {
@@ -50,24 +59,28 @@ pub(crate) async fn served(
             return;
         }
     };
-    run(TokioIo::new(upgraded), accepted, told, place).await;
+    run(TokioIo::new(upgraded), accepted, told, message, place).await;
 }
 
 /// Runs `accepted` over `io`, the connection of a socket whose `101` was
 /// sent, until its work is done and the socket is closed.
-async fn run<S>(io: S, accepted: Accepted, told: watch::Receiver<bool>, place: SecretText)
-where
+async fn run<S>(
+    io: S,
+    accepted: Accepted,
+    told: watch::Receiver<bool>,
+    message: Duration,
+    place: SecretText,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let socket = ServedSocket {
         io,
-        frames: Frames::from_client(accepted.most()),
-        torn: false,
+        session: Session::server(accepted.most(), place),
         told,
-        place,
-        sent_close: false,
-        heard_close: false,
-        over: None,
+        message,
+        began: None,
+        stopped: None,
+        heard: Instant::now(),
     };
     let socket = Arc::new(Mutex::new(socket));
     let (held, let_go) = oneshot::channel();
@@ -83,194 +96,160 @@ where
     socket.lock().await.finished().await;
 }
 
-/// The connection a socket is served over, and where it is in its close.
-struct ServedSocket<S> {
-    io: S,
-    frames: Frames,
-    /// Whether a frame was cut off as it was sent, its send given up on:
-    /// the client would read what follows as the rest of it, so nothing
-    /// more is sent.
-    torn: bool,
-    /// Whether the process stops.
-    told: watch::Receiver<bool>,
-    place: SecretText,
-    sent_close: bool,
-    /// Whether the client closed, or its connection ended.
-    heard_close: bool,
-    /// What each receive answers once the socket is closed.
-    over: Option<Over>,
+/// Done once `left` passed, and what the connection has for whoever waits beside
+/// it was seen first: a time that passed while nobody waited is no reason to pass
+/// over bytes that came meanwhile.
+async fn passed(left: Duration) {
+    tokio::time::sleep(left).await;
+    tokio::task::yield_now().await;
 }
 
-/// The code each receive answers with once a socket is closed: the one it
-/// closed with, or none where it closed with none or its connection broke.
-#[derive(Clone, Copy)]
-struct Over(Option<u16>);
-
-/// What a socket read next: a frame, or why it read none.
-enum Next {
-    Arrived(Arrived),
-    Fault(Fault),
-    /// The process stops.
-    Stopped,
+/// The connection a socket is served over: the loop around a server's session.
+///
+/// Its work may give up on any call and make it again, so no time a client has
+/// is counted by the call: when each began is kept here.
+struct ServedSocket<S> {
+    io: S,
+    session: Session,
+    /// Whether the process stops.
+    told: watch::Receiver<bool>,
+    /// How long what it writes may take, all of it.
+    message: Duration,
+    /// When it began to write what it has not written yet.
+    began: Option<Instant>,
+    /// When a write first saw the process stop.
+    stopped: Option<Instant>,
+    /// When its client was last heard, or pinged for its silence.
+    heard: Instant,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> ServedSocket<S> {
-    /// `why`, as the error of a socket that broke off.
-    fn broken(&self, why: impl fmt::Display) -> HttpError {
-        HttpError::new(UnansweredKind::Broken, &self.place, why)
-    }
-
-    /// Whether the socket is open for the work to send on: closed with
-    /// [`close::GOING_AWAY`] once the process stops.
-    async fn open(&mut self) -> Result<(), HttpError> {
+    /// Closes the socket as the process stops, so the work sends nothing more
+    /// on it.
+    async fn stopping(&mut self) {
         if *self.told.borrow() {
-            self.going(Some(close::GOING_AWAY)).await;
-        }
-        if self.sent_close || self.heard_close {
-            Err(self.broken("the socket is closed"))
-        } else {
-            Ok(())
+            self.closing(close::GOING_AWAY).await;
         }
     }
 
-    /// Sends `payload` as a frame of `opcode`.
-    async fn sent(&mut self, opcode: Opcode, payload: &[u8]) -> Result<(), HttpError> {
-        if self.torn {
-            return Err(self.broken("a frame was cut off as it was sent"));
+    /// Writes what the session holds, in the time a message has from its first
+    /// byte, however often the write is given up on and gone on with. Once a
+    /// write saw the process stop, each has until [`CLOSING`] after that and no
+    /// longer. What is not written by then is cut off, and the socket with it.
+    async fn drain(&mut self) -> Result<(), SocketError> {
+        let began = *self.began.get_or_insert_with(Instant::now);
+        loop {
+            let left = self.message.saturating_sub(began.elapsed());
+            let left = self.stopped.map_or(left, |stopped| {
+                left.min(CLOSING.saturating_sub(stopped.elapsed()))
+            });
+            let (told, heard) = (self.told.clone(), self.stopped.is_some());
+            let stop = async {
+                if heard {
+                    pending::<()>().await;
+                }
+                stopped(told).await;
+            };
+            let waited = first(self.write(), first(stop, passed(left))).await;
+            match waited {
+                Raced::One(written) => {
+                    self.began = None;
+                    return written;
+                }
+                Raced::Other(Raced::One(())) => self.stopped = Some(Instant::now()),
+                Raced::Other(Raced::Other(())) => {
+                    self.began = None;
+                    let slow = began.elapsed() >= self.message;
+                    return Err(self.session.unwritable(if slow { SLOW } else { STOPPED }));
+                }
+            }
         }
-        let framed = unmasked(opcode, payload)
-            .ok_or_else(|| self.broken("a control frame is longer than 125 bytes"))?;
-        self.torn = true;
-        let io = &mut self.io;
-        let written = async {
-            io.write_all(&framed).await?;
-            io.flush().await
-        };
-        written.await.map_err(|error| self.broken(error))?;
-        self.torn = false;
+    }
+
+    /// Writes what the session holds, however long it takes.
+    async fn write(&mut self) -> Result<(), SocketError> {
+        while let Some(rest) = self.session.unwritten() {
+            let written = self.io.write(rest).await;
+            let count = written.map_err(|error| self.session.unwritable(error))?;
+            self.session.written(count)?;
+        }
+        let flushed = self.io.flush().await;
+        flushed.map_err(|error| self.session.unwritable(error))?;
+        self.session.flushed();
         Ok(())
     }
 
-    /// Closes the socket with `code`, where it has not closed it already,
-    /// and answers each receive from then on with it.
-    async fn going(&mut self, code: Option<u16>) {
-        self.over.get_or_insert(Over(code));
-        if !self.sent_close {
-            self.sent_close = true;
-            // Nothing is left to do where the close cannot be sent.
-            let _ = self
-                .sent(Opcode::Close, &code.map(closing).unwrap_or_default())
-                .await;
+    /// Closes the socket with `code`, where it has not closed already. Nothing
+    /// is left to do where the close cannot be sent.
+    async fn closing(&mut self, code: u16) {
+        self.session.close(code);
+        let _ = self.drain().await;
+    }
+
+    /// Reads what the client sent next, once there is anything.
+    async fn read(&mut self) -> Result<(), SocketError> {
+        let read = self.io.read(self.session.space()).await;
+        match read.map_err(|error| self.session.failed(error))? {
+            0 => Err(self.session.ended()),
+            count => {
+                self.session.filled(count);
+                self.heard = Instant::now();
+                Ok(())
+            }
         }
     }
 
-    /// The next frame the client sent, read once there is one: a client
-    /// silent for [`PING`] is pinged, and one silent as long again is
-    /// taken for gone. Where `watching`, the process's stop ends the wait.
-    async fn next(&mut self, watching: bool) -> Result<Next, HttpError> {
-        let mut pinged = false;
+    /// What the work receives next. A client silent for [`PING`] is pinged,
+    /// and one silent as long again is taken for gone; the process's stop
+    /// closes the socket with [`close::GOING_AWAY`].
+    async fn received(&mut self) -> Result<Received, SocketError> {
         loop {
-            match self.frames.arrived() {
-                Some(Ok(arrived)) => return Ok(Next::Arrived(arrived)),
-                Some(Err(fault)) => return Ok(Next::Fault(fault)),
-                None => {}
-            }
-            let Self {
-                io, frames, told, ..
-            } = self;
-            let reading = io.read(frames.space());
-            let stop = async {
-                if watching {
-                    stopped(told.clone()).await;
-                } else {
-                    pending::<()>().await;
+            match self.session.step() {
+                Step::Done(received) => return received,
+                // What a write that failed means for the receive is the
+                // session's to say, at the next step.
+                Step::Write => {
+                    let _ = self.drain().await;
                 }
-            };
-            let waited = first(stop, first(reading, tokio::time::sleep(PING)));
-            match waited.await {
-                Raced::One(()) => return Ok(Next::Stopped),
-                Raced::Other(Raced::One(Ok(0))) => {
-                    self.heard_close = true;
-                    return Err(self.broken("the client ended its connection without a close"));
+                Step::Read => {
+                    let stop = stopped(self.told.clone());
+                    let silence = passed(PING.saturating_sub(self.heard.elapsed()));
+                    let heard = first(self.read(), silence);
+                    let waited = first(stop, heard).await;
+                    match waited {
+                        Raced::One(()) => self.closing(close::GOING_AWAY).await,
+                        Raced::Other(Raced::One(read)) => read?,
+                        Raced::Other(Raced::Other(())) => {
+                            self.session.silent()?;
+                            self.heard = Instant::now();
+                            self.drain().await?;
+                        }
+                    }
                 }
-                Raced::Other(Raced::One(Ok(read))) => {
-                    self.frames.filled(read);
-                    pinged = false;
-                }
-                Raced::Other(Raced::One(Err(error))) => {
-                    self.heard_close = true;
-                    return Err(self.broken(error));
-                }
-                Raced::Other(Raced::Other(())) if pinged => {
-                    self.heard_close = true;
-                    return Err(self.broken("the client answered no ping"));
-                }
-                Raced::Other(Raced::Other(())) => {
-                    self.sent(Opcode::Ping, &[]).await?;
-                    pinged = true;
-                }
-            }
-        }
-    }
-
-    /// What the work receives next.
-    async fn received(&mut self) -> Result<Received, HttpError> {
-        if let Some(Over(code)) = self.over {
-            return Ok(Received::Closed(code));
-        }
-        let next = self.next(true).await;
-        match next {
-            Ok(Next::Arrived(Arrived::Text(text))) => Ok(Received::Text(text)),
-            Ok(Next::Arrived(Arrived::Binary(bytes))) => Ok(Received::Binary(bytes)),
-            Ok(Next::Arrived(Arrived::Ping(payload))) => {
-                self.sent(Opcode::Pong, &payload).await?;
-                Ok(Received::Heard)
-            }
-            Ok(Next::Arrived(Arrived::Close(code))) => {
-                self.heard_close = true;
-                self.going(code).await;
-                Ok(Received::Closed(code))
-            }
-            Ok(Next::Arrived(_)) => Ok(Received::Heard),
-            Ok(Next::Fault(Fault::TooLong)) => {
-                let code = Fault::TooLong.code();
-                self.going(Some(code)).await;
-                Ok(Received::Closed(Some(code)))
-            }
-            Ok(Next::Fault(fault)) => {
-                self.going(Some(fault.code())).await;
-                Err(self.broken(fault))
-            }
-            Ok(Next::Stopped) => {
-                self.going(Some(close::GOING_AWAY)).await;
-                Ok(Received::Closed(Some(close::GOING_AWAY)))
-            }
-            Err(error) => {
-                self.over = Some(Over(None));
-                Err(error)
             }
         }
     }
 
     /// Ends the socket once its work let it go: closes it with
-    /// [`close::DONE`] where the work did not, and waits [`CLOSING`] at
-    /// most for the client to close it in turn, before the connection is
+    /// [`close::DONE`] where the work did not, and waits for the client to
+    /// close it in turn, [`CLOSING`] at most for both, before the connection is
     /// let go of.
     async fn finished(&mut self) {
-        self.going(Some(close::DONE)).await;
-        if self.torn {
-            return;
-        }
-        let heard = async {
-            while !self.heard_close {
-                match self.next(false).await {
-                    Ok(Next::Arrived(Arrived::Close(_)) | Next::Fault(_)) | Err(_) => return,
-                    Ok(Next::Arrived(_) | Next::Stopped) => {}
+        let ending = async {
+            self.closing(close::DONE).await;
+            while !self.session.torn() && !self.session.settled() {
+                // A ping that came meanwhile is answered before more is read.
+                if self.drain().await.is_err() || self.read().await.is_err() {
+                    return;
                 }
             }
         };
-        let _ = tokio::time::timeout(CLOSING, heard).await;
-        let _ = self.io.shutdown().await;
+        let _ = tokio::time::timeout(CLOSING, ending).await;
+        // A client that took no more would hold what ends the connection as
+        // well.
+        if !self.session.torn() && self.session.unwritten().is_none() {
+            let _ = self.io.shutdown().await;
+        }
     }
 }
 
@@ -284,32 +263,33 @@ struct Lent<S> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> WebSocket for Lent<S> {
-    async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, text: SecretText) -> Result<(), SocketError> {
         let mut socket = self.socket.lock().await;
-        socket.open().await?;
-        let exposed = text.expose();
-        socket.sent(Opcode::Text, exposed.as_bytes()).await
+        socket.stopping().await;
+        socket.session.send(&text)?;
+        socket.drain().await
     }
 
-    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), SocketError> {
         let mut socket = self.socket.lock().await;
-        socket.open().await?;
-        socket.sent(Opcode::Binary, &bytes).await
+        socket.stopping().await;
+        socket.session.send_binary(bytes)?;
+        socket.drain().await
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         self.socket.lock().await.received().await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         let mut socket = self.socket.lock().await;
-        socket.open().await?;
-        socket.sent(Opcode::Ping, &[]).await?;
-        Ok(true)
+        socket.stopping().await;
+        socket.session.ping()?;
+        socket.drain().await.map(|()| true)
     }
 
     async fn close(&mut self, code: u16) {
-        self.socket.lock().await.going(Some(code)).await;
+        self.socket.lock().await.closing(code).await;
     }
 }
 

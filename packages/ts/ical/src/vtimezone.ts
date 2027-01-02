@@ -7,14 +7,14 @@
 // `Intl` answers offsets and not the instants they change at, so each change is found by reading
 // the offset every six hours and halving the stretch it changed in down to the second.
 
-import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-shared';
 import { days } from '@nightworksio/lunarlight-calendar';
 
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
-import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
+import { listed } from './write.ts';
 import { Database, STEP, TIME_ZONE } from './zone.ts';
 
 /** The offset of the zone `zone` names at the second `at`. */
@@ -43,16 +43,18 @@ function written(wall: number): string {
     return String(writtenBare(When.floating(year, month, day, hour, minute, second)));
 }
 
-/** An observance from the offset `from` to `to`, first at `onset` and again at each of `again`. */
+/**
+ * An observance from the offset `from` to `to`, first at `onset` and again at each of `again`, the
+ * times again written at most `MOST_VALUES_OF_A_PROPERTY` to an `RDATE`, so that no line
+ * passes the one a reader reads.
+ */
 function observance(onset: number, from: number, to: number, again: readonly number[]): Component {
     const properties = [
         Property.raw('DTSTART', written(onset)),
         Property.raw('TZOFFSETFROM', offsetWritten(from)),
         Property.raw('TZOFFSETTO', offsetWritten(to)),
+        ...listed(again.map(written)).map((list) => Property.raw('RDATE', list)),
     ];
-    if (again.length > 0) {
-        properties.push(Property.raw('RDATE', again.map(written).join(',')));
-    }
     return new Component(to > from ? 'DAYLIGHT' : 'STANDARD', properties, []);
 }
 
@@ -68,8 +70,9 @@ export function timeZone(name: string, zone: string, first: number, last: number
         throw new IcalError('year');
     }
     const [from, to] = [Math.min(first, last), Math.max(first, last)];
-    const begins = days(from, 1, 1) * DAY;
-    const ends = to === 9999 ? LATEST_TIMESTAMP : days(to + 1, 1, 1) * DAY;
+    // 1 January is a date of every year, so each counts.
+    const begins = Number(days(from, 1, 1)) * DAY;
+    const ends = to === 9999 ? LATEST_TIMESTAMP : Number(days(to + 1, 1, 1)) * DAY;
     const initial = offsetAt(zone, begins);
     // Each change by the offsets it is from and to: those, its first onset and the rest.
     const changes = new Map<string, [number, number, number, number[]]>();

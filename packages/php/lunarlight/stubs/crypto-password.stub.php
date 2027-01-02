@@ -15,6 +15,7 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use SensitiveParameter;
@@ -211,16 +212,16 @@ namespace Lunarlight\Crypto {
 
         /**
          * The hash `text` writes, in any of the three forms, held to `limits`, and a Qt hash read at
-         * `qt_iterations`, {@see self::QT_ITERATIONS} where it is left out.
+         * `qtIterations`, {@see self::QT_ITERATIONS} where it is left out.
          *
          * @throws PasswordError of `malformed`, `unsupported`, `invalid` or `too_costly`, asked in that order
-         * @throws ValueError where `qt_iterations` is below zero or past 32 bits
+         * @throws ValueError where `qtIterations` is below zero or past 32 bits
          */
         public static function read(
             #[SensitiveParameter]
             string $text,
             ?PasswordLimits $limits = null,
-            ?int $qt_iterations = null,
+            ?int $qtIterations = null,
         ): self {
         }
 
@@ -322,7 +323,7 @@ namespace Lunarlight\Crypto {
      * hash. Only the extension makes one. Where the extension carries `problem`, it explains itself as
      * the problem its caller sees.
      */
-    final class PasswordError extends InvalidArgumentException implements Explain
+    final class PasswordError extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the hash is not read or made. */
         public readonly PasswordReason $reason;

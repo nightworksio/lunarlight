@@ -1,0 +1,56 @@
+{
+  "component": "hls",
+  "case": "every/lines/every-line-end",
+  "input": {
+    "playlist": "a.ts\r\nb.ts\rc.ts\n\r\rd.ts\r",
+    "replace": {
+      "a.ts": "/a",
+      "b.ts": "/b",
+      "c.ts": "/c",
+      "d.ts": "/d"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "a.ts",
+          "reference": "a.ts",
+          "resolved": null
+        },
+        {
+          "line": 2,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "b.ts",
+          "reference": "b.ts",
+          "resolved": null
+        },
+        {
+          "line": 3,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "c.ts",
+          "reference": "c.ts",
+          "resolved": null
+        },
+        {
+          "line": 6,
+          "role": "segment",
+          "tag": null,
+          "attribute": null,
+          "written": "d.ts",
+          "reference": "d.ts",
+          "resolved": null
+        }
+      ],
+      "written": "/a\r\n/b\r/c\n\r\r/d\r"
+    }
+  }
+}

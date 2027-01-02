@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "chat/held/fences-where-the-own-profile-fences",
+  "input": {
+    "profile": {
+      "fences": "labelled"
+    },
+    "own": {
+      "fences": "bare"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

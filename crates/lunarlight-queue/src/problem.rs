@@ -7,10 +7,10 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::kept::Unkept;
+use crate::kept::KeptQueueError;
 use crate::message::{Unfit, Unreadable};
 use crate::messages;
-use crate::name::Misnamed;
+use crate::name::QueueNameError;
 use crate::queues::{Doubled, Unconsumed};
 use crate::sender::{SenderError, SenderErrorKind};
 use crate::table::NoVisibility;
@@ -99,7 +99,7 @@ impl Explain for NoVisibility {
 }
 
 /// A queue that cannot be kept in a key-value store as it was asked for.
-impl Explain for Unkept {
+impl Explain for KeptQueueError {
     fn explain(&self, code: Code) -> Problem {
         match self {
             Self::NoVisibility => NoVisibility.explain(code),
@@ -115,7 +115,7 @@ impl Explain for Unkept {
 }
 
 /// A queue's name or a message's id that is not one.
-impl Explain for Misnamed {
+impl Explain for QueueNameError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -153,12 +153,12 @@ mod tests {
             (unconsumed.explain(FAILED), unconsumed.to_string()),
             (NoVisibility.explain(FAILED), NoVisibility.to_string()),
             (
-                Unkept::NoVisibility.explain(FAILED),
+                KeptQueueError::NoVisibility.explain(FAILED),
                 NoVisibility.to_string(),
             ),
             (
-                Unkept::Unproven.explain(FAILED),
-                Unkept::Unproven.to_string(),
+                KeptQueueError::Unproven.explain(FAILED),
+                KeptQueueError::Unproven.to_string(),
             ),
             (misnamed.explain(FAILED), misnamed.to_string()),
         ];

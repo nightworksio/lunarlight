@@ -6,8 +6,8 @@
 //! this says it is.
 
 use super::element::quoted;
-use crate::location::next;
-use crate::markup::{Attribute, opening};
+use super::parts::{Component, Part, Top};
+use crate::markup::Attribute;
 use crate::{Lines, Location, Text};
 
 /// One block at the top of a component of Vue: `<template>`, `<script>`,
@@ -58,93 +58,23 @@ impl Block {
 #[must_use]
 pub fn blocks(source: &str) -> Vec<Block> {
     let lines = Lines::new(source);
-    let mut found = Vec::new();
-    let mut at = 0;
-    while let Some(open) = next(source, at, "<") {
-        at = if follows(source, open, "<!--") {
-            after(source, open, "-->")
-        } else if let Some(tag) = opening(source, open) {
-            let start = tag.end;
-            let language = tag
-                .attributes
-                .iter()
-                .find(|held| held.name(source) == "lang");
-            let language = language.and_then(|held| held.value.clone());
-            let language = language.map(|value| quoted(source.get(value).unwrap_or_default()));
-            let html = language
-                .as_ref()
-                .is_none_or(|language| language.value() == Some("html"));
-            let stop = if tag.empty {
-                start
-            } else if tag.name == "template" && html {
-                template_end(source, start)
-            } else {
-                next(source, start, &format!("</{}", tag.name)).unwrap_or(source.len())
-            };
-            let end = if tag.empty {
-                start
-            } else {
-                after(source, stop, ">")
-            };
-            let attribute = |held: &Attribute| {
-                let value = held.value.clone();
-                let value = value.map(|value| quoted(source.get(value).unwrap_or_default()));
-                (held.name(source).to_owned(), value)
-            };
-            found.push(Block {
-                name: tag.name.to_owned(),
-                attributes: tag.attributes.iter().map(attribute).collect(),
-                at: lines.locate(open..end),
-                inside: lines.locate(start..stop),
-            });
-            end
-        } else {
-            open.saturating_add(1)
+    let block = |part: Part<Top<'_>>| {
+        let Top::Block { tag, inside, .. } = part.what else {
+            return None;
         };
-    }
-    found
-}
-
-/// Where the `</template>` is that closes the template whose inside starts
-/// at `start`, or the end. Its text and expressions are passed over as the
-/// reader passes over them, so that a tag in a text is none.
-fn template_end(source: &str, start: usize) -> usize {
-    let mut at = start;
-    let mut inner = 0_usize;
-    while let Some(mark) = source.get(at..).and_then(|rest| rest.find(['<', '{'])) {
-        let mark = at.saturating_add(mark);
-        at = if follows(source, mark, "{{") {
-            after(source, mark.saturating_add(2), "}}")
-        } else if follows(source, mark, "<!--") {
-            after(source, mark, "-->")
-        } else if follows(source, mark, "</") {
-            if follows(source, mark, "</template") {
-                if inner == 0 {
-                    return mark;
-                }
-                inner = inner.saturating_sub(1);
-            }
-            after(source, mark, ">")
-        } else if let Some(tag) = opening(source, mark) {
-            if tag.name == "template" && !tag.empty {
-                inner = inner.saturating_add(1);
-            }
-            tag.end
-        } else {
-            mark.saturating_add(1)
+        let attribute = |held: &Attribute| {
+            let value = held.value.clone();
+            let value = value.map(|value| quoted(source.get(value).unwrap_or_default()));
+            (held.name(source).to_owned(), value)
         };
-    }
-    source.len()
-}
-
-/// Whether `text` is at `at`.
-fn follows(source: &str, at: usize, text: &str) -> bool {
-    source.get(at..).is_some_and(|rest| rest.starts_with(text))
-}
-
-/// The byte after the next `text` from `at`, or the end.
-fn after(source: &str, at: usize, text: &str) -> usize {
-    next(source, at, text).map_or(source.len(), |found| found.saturating_add(text.len()))
+        Some(Block {
+            name: tag.name.to_owned(),
+            attributes: tag.attributes.iter().map(attribute).collect(),
+            at: lines.locate(part.bytes),
+            inside: lines.locate(inside),
+        })
+    };
+    Component { source, at: 0 }.filter_map(block).collect()
 }
 
 #[cfg(test)]

@@ -166,6 +166,11 @@ final class CryptoAnswersTest extends TestCase
             null,
             ChainReason::OutOfDate,
         ];
+        yield 'root-given-out-of-date-its-dates-set-aside' => [
+            static fn(Check $check): Check => $check->ignoringTheRootsDates(),
+            null,
+            ChainReason::RootOutOfDate,
+        ];
     }
 
     /** @param Closure(Check): Check $rule */

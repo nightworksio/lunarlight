@@ -1,8 +1,9 @@
-use lunarlight_http::{Headers, Method, Response, UnansweredKind};
+use lunarlight_http::{Headers, HttpError, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
-use lunarlight_socket::Received;
+use lunarlight_socket::{Received, SocketError};
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, sendable,
+    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
+    sendable,
 };
 
 use super::*;
@@ -33,8 +34,13 @@ fn opening(http: ScriptedHttp, url: &str) -> ScriptedHttp {
     http.answering(Method::Post, OPEN, answer(url))
 }
 
-type Under<'a> =
-    Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>;
+type Under<'a> = Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a ScriptedHttp,
+    &'a StoppedClock,
+    &'a StoppedTimer,
+>;
 
 /// The session, asking through `http` and carried over `sockets` on
 /// `held`'s time.
@@ -70,9 +76,8 @@ fn lost(event: Result<Event, Error>) -> (Option<u64>, Lost, Duration) {
 
 /// The kind of what went unanswered, where `cause` holds it.
 fn unanswered(cause: &Lost) -> Option<UnansweredKind> {
-    cause
-        .unanswered()
-        .map(lunarlight_http::HttpError::unanswered)
+    let request = cause.unanswered().map(HttpError::unanswered);
+    request.or_else(|| cause.connection().map(SocketError::unanswered))
 }
 
 fn envelope(event: Result<Event, Error>) -> Envelope {
@@ -173,14 +178,15 @@ fn a_connection_about_to_end_is_taken_over_by_the_next_once_slack_greets_it() {
 }
 
 #[test]
-fn a_disconnect_closes_the_connection_and_asks_for_another() {
+fn a_connection_slack_is_about_to_end_is_closed_once_another_is_greeted() {
     let held = Held::new();
     let http = opening(opening(ScriptedHttp::default(), ADDRESS), NEXT);
     let old = ScriptedWebSocket::default()
         .receives(text(HELLO))
         .receives(text(
             r#"{"type":"disconnect","reason":"refresh_requested"}"#,
-        ));
+        ))
+        .silent();
     let new = ScriptedWebSocket::default().receives(text(HELLO));
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, old)
@@ -192,7 +198,7 @@ fn a_disconnect_closes_the_connection_and_asks_for_another() {
         (Some(1), Lost::Asked, SECOND)
     );
     assert_eq!(hello(held.ran(driven.next())), Some(1));
-    assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000", OPENED]);
+    assert_eq!(sockets.transcript(), [OPENED, OPENED, "CLOSE 1000"]);
     assert_eq!(held.seconds(), 1);
     assert_eq!(sockets.finish(), Ok(()));
 }
@@ -230,7 +236,9 @@ fn a_silence_of_zero_pings_no_connection_and_keeps_each() {
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
     let mut driven = carried(&held, &sockets, &http).silence(Duration::ZERO);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
-    assert_eq!(held.within(driven.next(), Duration::from_hours(1)), None);
+    // Nothing is done until the session renews it, five minutes before the
+    // hour is over.
+    assert_eq!(held.within(driven.next(), Duration::from_mins(54)), None);
     assert_eq!(sockets.transcript(), [OPENED]);
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(sockets.finish(), Ok(()));

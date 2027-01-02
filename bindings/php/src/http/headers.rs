@@ -8,7 +8,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use ext_php_rs::zend::ce;
 
-use super::{HeaderError, header_value_of, listed, pairs_of, refusal, secret_text, text_of};
+use super::{HeaderError, ShownHeaders, header_value_of, listed, pairs_of, secret_text, text_of};
 use crate::secret::SecretText;
 
 /// Headers in the order they were given: each name as written and its
@@ -35,9 +35,13 @@ impl Headers {
     #[php(sensitive(headers))]
     pub fn __construct(headers: Option<&ZendHashTable>) -> Result<Self, PhpException> {
         let mut held = lunarlight_http::Headers::new();
-        for (name, value) in headers.map(pairs_of).transpose()?.unwrap_or_default() {
+        let pair = |name: &Zval, value: &Zval| {
             let name = text_of(name)?;
             let value = header_value_of(&name, value)?;
+            Ok((name, value))
+        };
+        let pairs = headers.map(|headers| pairs_of(headers, pair)).transpose()?;
+        for (name, value) in pairs.unwrap_or_default() {
             held.add(name, value);
         }
         Ok(Self(held))
@@ -46,18 +50,22 @@ impl Headers {
     /// The headers of a message that came from elsewhere, as a client or a
     /// framework read them, each a pair of a name and a text. Nobody here
     /// knows which values are credentials, so each is held as one, but for
-    /// those of a header known to carry none, such as `Content-Type`.
+    /// those of `shown`, such as `Content-Type`, where the value reads as
+    /// none: the set a new `ShownHeaders` is, where it is left out.
     ///
     /// # Errors
     ///
     /// A `TypeError` where a member is not a pair of texts of UTF-8.
     #[php(sensitive(headers))]
-    pub fn received(headers: &ZendHashTable) -> Result<Self, PhpException> {
-        let pairs = pairs_of(headers)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, text_of(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
-        Ok(Self(lunarlight_http::Headers::received(pairs)))
+    pub fn received(
+        headers: &ZendHashTable,
+        shown: Option<&ShownHeaders>,
+    ) -> Result<Self, PhpException> {
+        let pairs = pairs_of(headers, |name, value| Ok((text_of(name)?, text_of(value)?)))?;
+        let shown = shown_of(shown);
+        Ok(Self(lunarlight_http::Headers::received_showing(
+            pairs, &shown,
+        )))
     }
 
     /// As `received()`, each value the bytes it arrived as, each byte read
@@ -68,18 +76,22 @@ impl Headers {
     ///
     /// A `TypeError` where a member is not a pair of a text and a string.
     #[php(sensitive(headers))]
-    pub fn received_bytes(headers: &ZendHashTable) -> Result<Self, PhpException> {
-        let pairs = pairs_of(headers)?
-            .into_iter()
-            .map(|(name, value)| Ok((text_of(name)?, crate::php::text(value)?)))
-            .collect::<Result<Vec<_>, PhpException>>()?;
-        Ok(Self(lunarlight_http::Headers::received_bytes(pairs)))
+    pub fn received_bytes(
+        headers: &ZendHashTable,
+        shown: Option<&ShownHeaders>,
+    ) -> Result<Self, PhpException> {
+        let pairs = pairs_of(headers, |name, value| {
+            Ok((text_of(name)?, crate::php::text(value)?))
+        })?;
+        let shown = shown_of(shown);
+        Ok(Self(lunarlight_http::Headers::received_bytes_showing(
+            pairs, &shown,
+        )))
     }
 
     /// The same headers, with `name` after any of that name, where it can
     /// be written as one header. A text is held as `received()` holds one:
-    /// a secret but in a header known to carry none, such as
-    /// `Content-Type`. Where it cannot, it is not held, and
+    /// a secret but in a header that is shown, such as `Content-Type`. Where it cannot, it is not held, and
     /// `unsendable()` names the fault.
     ///
     /// # Errors
@@ -144,7 +156,7 @@ impl Headers {
     ///
     /// An `Error` where the crate names a kind PHP has no case for.
     pub fn unsendable(&self) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(self.0.unsendable())
+        crate::refusal::object::<HeaderError>(self.0.unsendable())
     }
 
     /// Why `name: value` cannot be written as one header, as a
@@ -158,7 +170,7 @@ impl Headers {
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
     pub fn unwritable(name: &str, value: &str) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(lunarlight_http::Headers::unwritable(name, value))
+        crate::refusal::object::<HeaderError>(lunarlight_http::Headers::unwritable(name, value))
     }
 
     /// Why a header received, `name: value`, is not a header of RFC 9110,
@@ -170,7 +182,7 @@ impl Headers {
     /// As `unsendable()`.
     #[php(sensitive(name, value))]
     pub fn malformed(name: &str, value: &str) -> Result<Zval, PhpException> {
-        refusal::object::<HeaderError>(lunarlight_http::Headers::malformed(name, value))
+        crate::refusal::object::<HeaderError>(lunarlight_http::Headers::malformed(name, value))
     }
 
     /// Whether `text` is a token of RFC 9110, whole: what a header's name,
@@ -193,4 +205,9 @@ impl Headers {
         shown.insert("headers", listed(headers)?)?;
         Ok(shown)
     }
+}
+
+/// The set of `shown`, and the standard one where it was left out.
+fn shown_of(shown: Option<&ShownHeaders>) -> lunarlight_http::ShownHeaders {
+    shown.map(|shown| shown.0.clone()).unwrap_or_default()
 }

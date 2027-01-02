@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["http-signature", "rfc9421", "digest", "data-integrity", "signing"]
+categories = ["cryptography", "web-programming"]
 
 [features]
 # Each error converts into a `lunarlight_problem::Problem`, and a key the
@@ -44,6 +46,8 @@ lunarlight-secret.workspace = true
 serde_json = { workspace = true, optional = true }
 # A target's host read as a client reads it, and refused where it names none.
 lunarlight-url.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 
 [dev-dependencies]
 # RFC 9421's published signatures, checked over the bases built here by
@@ -62,3 +66,6 @@ sha2.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

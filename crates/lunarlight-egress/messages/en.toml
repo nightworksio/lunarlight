@@ -24,12 +24,6 @@ message = "the host is not a name of one label"
 note = "A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`."
 message = "the entry is not a scheme and a host, with any port, on their own"
 
-[entry.at_byte]
-note = "A list names the hosts or the origins a policy allows. An origin is a scheme and a host, such as `https://cdn.example`. The fault is one of the messages under `entry`, and the byte where in the entry it is, counted from 0."
-message = "{$fault}, at byte {$at :integer useGrouping=never}"
-arguments.fault = { kind = "message", shown = "public" }
-arguments.at = { kind = "whole", shown = "public" }
-
 # Which entry of a list is refused. The first is number 1.
 
 [listed.labels]
@@ -173,8 +167,8 @@ message = "its user or its password holds a control character"
 
 [pins.too_large]
 note = "A pin is the hash of a certificate a service may show."
-message = "the list of pins is longer than {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the list of pins is longer than {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
 
 [pins.not_a_pin]
 note = "A pin is the hash of a certificate a service may show."
@@ -186,8 +180,8 @@ message = "the pin is listed on an earlier line already"
 
 [pins.too_many]
 note = "A pin is the hash of a certificate a service may show."
-message = "the list holds more than {$limit :integer useGrouping=never} pins"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "the list holds more than {$most :integer useGrouping=never} pins"
+arguments.most = { kind = "whole", shown = "public" }
 
 [pins.empty]
 note = "A pin is the hash of a certificate a service may show."
@@ -248,9 +242,9 @@ message = "a CONNECT carries no content"
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
 message = "no tunnel is opened to that port"
 
-[tunnel.unresolved]
-note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
-message = "the tunnel's host could not be looked up"
+[tunnel.refused]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. It is said alike whatever the host stands for, so the client learns nothing of the network behind the proxy."
+message = "the tunnel may not be opened to that host"
 
 [tunnel.inward]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The reason is one of the messages under `inward`, about the address."
@@ -504,6 +498,10 @@ message = "Send the CONNECT without content, and without a Content-Length or a T
 [explained.tunnel.unlisted_port]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
 message = "Ask for a port the policy lists, or list the port if it is meant to be reached."
+
+[explained.tunnel.refused]
+note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`."
+message = "Ask for a host on the internet that the policy lets a tunnel reach."
 
 [explained.tunnel.misdirected]
 note = "A tunnel is a connection a proxy opens for a client that asks with `CONNECT`. The code is the program's own, which says where a secret may go."

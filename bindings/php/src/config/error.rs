@@ -21,6 +21,10 @@ use crate::thrown::{Made, thrown_by_factories};
 /// which is behind a method: neither its message nor a dump says it, and
 /// `with_path()` says both to the file's author.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Config\\ConfigError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -36,9 +40,17 @@ pub struct ConfigError {
 impl ConfigError {
     /// What is wrong, such as `no_path`, `key_exists` or `too_large`: a name
     /// of this component's, or the one the reader of the file's own format,
-    /// YAML's, TOML's or JSON's, has for its refusal.
+    /// YAML's, TOML's or JSON's, has for its refusal. A file of any format
+    /// past its bytes, its lines or its depth is `too_large`,
+    /// `too_many_lines` or `too_deep`.
     #[php(getter)]
-    pub fn get_kind(&self) -> &'static str {
+    pub fn get_reason(&self) -> &'static str {
+        self.kind()
+    }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, which every refusal answers.
+    pub fn kind(&self) -> &'static str {
         self.refusal.as_ref().map_or("", Error::kind)
     }
 
@@ -66,7 +78,18 @@ impl ConfigError {
     /// TOML says how.
     #[php(getter)]
     pub fn get_fix(&self) -> Option<&'static str> {
-        self.refusal.as_ref()?.fix()
+        // A fix takes no argument, so its English is fixed.
+        self.refusal.as_ref()?.fix()?.fixed()
+    }
+
+    /// Whether the file, or what was to be written into it, passed a bound
+    /// the caller may raise, rather than being wrong: `too_large`,
+    /// `too_many_lines` or `too_deep` in any format, or a bound of YAML's
+    /// own on how many values it holds and how long they say it is.
+    pub fn is_bound(&self) -> bool {
+        self.refusal
+            .as_ref()
+            .is_some_and(|refusal| refusal.reason().is_bound())
     }
 
     /// The key path of the setting it is about, as the steps `Path::get()`

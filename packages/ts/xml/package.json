@@ -1,0 +1,38 @@
+{
+  "name": "@nightworksio/lunarlight-xml",
+  "description": "HTML read as WHATWG's HTML Living Standard reads it, an event at a time with the bytes of every part, and text and values written for HTML, as the Rust crate's HTML reader reads and writes them",
+  "version": "0.0.0",
+  "license": "MIT OR Apache-2.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/xml"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. xml/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-lines": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^",
+    "@nightworksio/lunarlight-shared": "workspace:^"
+  }
+}

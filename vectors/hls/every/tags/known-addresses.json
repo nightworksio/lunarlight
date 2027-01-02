@@ -1,0 +1,54 @@
+{
+  "component": "hls",
+  "case": "every/tags/known-addresses",
+  "input": {
+    "playlist": "#EXT-X-CONTENT-STEERING:SERVER-URI=\"steer.json\"\n#EXT-X-DATERANGE:CLASS=\"com.apple.hls.interstitial\",X-ASSET-URI=\"ad.m3u8\",X-ASSET-LIST=\"ads.json\"\n#EXT-X-DATERANGE:X-URI=\"next.m3u8\"\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "ads.json": "https://proxy.example/fetch?u=ads"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-CONTENT-STEERING",
+          "attribute": "SERVER-URI",
+          "written": "steer.json",
+          "reference": "steer.json",
+          "resolved": "https://origin.example/a/steer.json"
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "attribute": "X-ASSET-URI",
+          "written": "ad.m3u8",
+          "reference": "ad.m3u8",
+          "resolved": "https://origin.example/a/ad.m3u8"
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "attribute": "X-ASSET-LIST",
+          "written": "ads.json",
+          "reference": "ads.json",
+          "resolved": "https://origin.example/a/ads.json"
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-DATERANGE",
+          "attribute": "X-URI",
+          "written": "next.m3u8",
+          "reference": "next.m3u8",
+          "resolved": "https://origin.example/a/next.m3u8"
+        }
+      ],
+      "written": "#EXT-X-CONTENT-STEERING:SERVER-URI=\"steer.json\"\n#EXT-X-DATERANGE:CLASS=\"com.apple.hls.interstitial\",X-ASSET-URI=\"ad.m3u8\",X-ASSET-LIST=\"https://proxy.example/fetch?u=ads\"\n#EXT-X-DATERANGE:X-URI=\"next.m3u8\"\n"
+    }
+  }
+}

@@ -2,23 +2,44 @@
 // matches this package, and the package's own code otherwise. The two answer the same.
 //
 // Every key, token and code crosses beside the request as a secret, named in its JSON by its place,
-// so no credential is written into JSON. The random bytes a `jti`, a token or a code is drawn from
+// and every token and code the module makes comes back beside its answer the same way, so no
+// credential is written into JSON either way. The random bytes a `jti`, a token or a code is drawn from
 // are drawn here, from the caller's random or the host's, and handed beside the request, so the
 // module draws nothing of its own. A draw that fails hands nothing, and the module refuses as
 // `unrandom` at the step the package's own code would.
 
-import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    HOST_RANDOM,
+    LATEST_TIMESTAMP_MILLIS,
+    type Random,
+    secondsOf,
+    wellFormed,
+} from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
-import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
-import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
+import { type PrivateKey, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
+import {
+    type Exports,
+    type Holding,
+    type Instant,
+    type RequireWasm,
+    type UseWasm,
+    type WhyNot,
+    dateOf,
+    handoff,
+    instantOf,
+    opened,
+    settled,
+    through,
+} from '@nightworksio/lunarlight-handoff';
 
 import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
 import { DRAWN_BYTES, MOST_DRAWS } from './code.ts';
 import { KINDS, type Kind, TokenError } from './error.ts';
-import { at } from './format.ts';
 import { Hash } from './hash.ts';
 import { Token } from './token.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 /**
  * The version of this package. A module is used only where it carries the tokens at this version,
@@ -29,17 +50,21 @@ export const VERSION = '0.0.0';
 /** An answer of the module: at once, as the module gives it, or awaited all the same. */
 type Answer = string | Promise<string>;
 
+/** An answer that holds credentials, at once or awaited all the same. */
+type Held = Holding | Promise<Holding>;
+
 /**
- * What this package asks of the module. Each request and each answer is JSON, and every key, token
- * and code is handed beside the request in `secrets`. A signature is made and checked by the
- * module's own code, which answers at once, and is awaited all the same.
+ * What this package asks of the module. Each request and each answer is JSON, every key, token
+ * and code is handed beside the request in `secrets`, and every token and code minted beside the
+ * answer, as a `Holding`; a TOTP code is answered as its digits alone. A signature is made and
+ * checked by the module's own code, which answers at once, and is awaited all the same.
  */
-export interface Module {
-    readonly versions: () => string;
-    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Answer;
+export interface Module extends Exports {
+    readonly tokenMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly tokenRead: (request: string, secrets: string[]) => Answer;
-    readonly tokenRandom: (random: Uint8Array) => string;
-    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Answer;
+    readonly tokenRandom: (random: Uint8Array) => Holding;
+    readonly tokenHash: (request: string, secrets: string[]) => string;
+    readonly codeMint: (request: string, random: Uint8Array, secrets: string[]) => Held;
     readonly codeKept: (request: string, secrets: string[]) => Answer;
     readonly codeHolds: (request: string, secrets: string[]) => Answer;
     readonly totpCode: (request: string, secrets: string[]) => Answer;
@@ -50,6 +75,7 @@ const taken = handoff<Module>('token', VERSION, [
     'tokenMint',
     'tokenRead',
     'tokenRandom',
+    'tokenHash',
     'codeMint',
     'codeKept',
     'codeHolds',
@@ -58,42 +84,26 @@ const taken = handoff<Module>('token', VERSION, [
 ]);
 
 /**
- * Makes every token and code be minted and read through the wasm module from now on, where it
- * carries the tokens at this package's version, and answers whether it does.
+ * Makes every token and code be minted, hashed and read through the wasm module from now on, where
+ * it carries the tokens at this package's version, and answers whether it does.
  *
  * Give it the module's exports once the module is started, or a promise of them. A module that is
- * missing, not started, built without `token` or of another version is refused, and the package's
- * own code is used, which answers the same: {@link whyNot} says which of those it was. The call made
- * last decides, whichever settles first, and one that is refused puts the package's own code back.
- *
- * With `required`, it is {@link requireWasm}: a module that is refused rejects with a
- * `ModuleRequired`, and the package's own code never answers from then on.
+ * missing, not started, built without `token`, of another version or broken off is refused, and the
+ * package's own code is used, which answers the same: {@link whyNot} says which of those it was. The
+ * call made last decides, whichever settles first, and one that is refused puts the package's own
+ * code back. With `required`, it is {@link requireWasm}.
  */
-export async function useWasm(
-    given: unknown,
-    options?: { readonly required?: boolean },
-): Promise<boolean> {
-    if (options?.required === true) {
-        await taken.require(given);
-        return true;
-    }
-    return taken.use(given);
-}
+export const useWasm: UseWasm = taken.useWasm;
 
 /**
- * Takes `given` as {@link useWasm} does, and from now on requires a module: where it is refused,
- * this rejects with a `ModuleRequired`, and so does every later call that finds none in use, so
- * that the package's own code never answers in the module's place. The requirement stays for as
- * long as the package is loaded, whatever is given after.
+ * Takes a module as {@link useWasm} does, and from now on requires one: where it is refused, this
+ * rejects with a `ModuleRequired`, and so does every later call that finds none in use, so that the
+ * package's own code never answers in the module's place, for as long as the package is loaded.
  */
-export async function requireWasm(given: unknown): Promise<void> {
-    await taken.require(given);
-}
+export const requireWasm: RequireWasm = taken.requireWasm;
 
-/** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
-export function whyNot(): string | undefined {
-    return taken.whyNot();
-}
+/** Why no module answers, in words for a log, or nothing where one does. */
+export const whyNot: WhyNot = taken.whyNot;
 
 /**
  * The module tokens and codes are handed to, or nothing where the package's own code answers.
@@ -101,22 +111,16 @@ export function whyNot(): string | undefined {
  *
  * @throws `ModuleRequired` where a module is required and none is in use.
  */
-export function handed(): Module | undefined {
-    return taken.module();
-}
+export const handed: () => Module | undefined = taken.module;
 
 /** The package's refusal for the module's of `kind`, or nothing where the kind is none of its own. */
 function refusal(kind: string): TokenError | undefined {
     return KINDS.includes(kind as Kind) ? new TokenError(kind as Kind) : undefined;
 }
 
-/** What `call` answers, read as JSON, or the package's own refusal for what the module threw. */
-async function asking<T>(call: () => Answer): Promise<T> {
-    try {
-        return JSON.parse(await call()) as T;
-    } catch (error) {
-        throw translated(error, refusal);
-    }
+/** What `call` asks of `asked` answers, read as JSON, or the package's own refusal. */
+async function asking<T>(asked: Module, call: () => Answer): Promise<T> {
+    return JSON.parse(await settled(asked, call, refusal)) as T;
 }
 
 /** `count` bytes from `random`, or none where it has none to give. */
@@ -168,10 +172,16 @@ function handable(text: string): string {
     return wellFormed(text) === text ? text : '';
 }
 
-/** The moment `clock` reads in milliseconds, one before 1970 where it reads no time. */
-function millis(clock: Clock): number {
+/**
+ * The moment `clock` reads, as the module is handed one. A date past either end of what a timestamp
+ * of the Rust crate holds is that end, and one that is no time the last: a token is minted at
+ * neither end, and one read at the last has expired, as the package's own code answers.
+ */
+function told(clock: Clock): Instant {
     const now = clock.now().getTime();
-    return Number.isFinite(now) ? now : -1000;
+    const at = Number.isNaN(now) ? LATEST_TIMESTAMP_MILLIS : now;
+    const last = Math.min(at, LATEST_TIMESTAMP_MILLIS);
+    return instantOf(new Date(Math.max(last, EARLIEST_TIMESTAMP_MILLIS)));
 }
 
 /** Mints a token through the module, as `Signing.mint` says. @internal */
@@ -202,34 +212,31 @@ export async function minted(
         subject: mint.subject === undefined ? undefined : handable(mint.subject),
         issuer: mint.issuer === undefined ? undefined : handable(mint.issuer),
         audience: mint.audience === undefined ? undefined : handable(mint.audience),
-        now: millis(clock),
+        now: told(clock),
     };
     const jti = drawn(random, JTI_BYTES);
-    // The token is read from the answer straight into its `Token`, and held nowhere else.
-    const answer = await asking<Answered>(() =>
-        asked.tokenMint(JSON.stringify(request), jti, secrets),
+    // The token is read from beside the answer straight into its `Token`, and held nowhere else.
+    const answer = opened(
+        await settled(asked, () => asked.tokenMint(JSON.stringify(request), jti, secrets), refusal),
     );
     return {
         token: new Token(String(answer['token'])),
         hash: Hash.read(String(answer['hash'])),
-        issued: at(Number(answer['issued'])),
-        expires: at(Number(answer['expires'])),
+        issued: dateOf(answer['issued'] as Instant),
+        expires: dateOf(answer['expires'] as Instant),
     };
 }
-
-/** What the module answers of a token it made: the token, its hash and its times, by name. */
-type Answered = Readonly<Record<string, unknown>>;
 
 /** What a token read through the module says. @internal */
 export interface Read {
     readonly key_id: string;
     readonly purpose: string;
-    readonly issued: number;
-    readonly expires: number;
+    readonly issued: Instant;
+    readonly expires: Instant;
     readonly subject: string | null;
     readonly issuer: string | null;
     readonly hash: string;
-    readonly until: number;
+    readonly until: Instant;
 }
 
 /** Reads a token through the module, as `Keys.read` says. @internal */
@@ -256,18 +263,30 @@ export function read(
         leeway: expect.leeway,
         issuer: expect.issuer === undefined ? undefined : handable(expect.issuer),
         audience: expect.audience === undefined ? undefined : handable(expect.audience),
-        now: millis(clock),
+        now: told(clock),
         token: lent(presented, secrets),
     };
-    return asking(() => asked.tokenRead(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.tokenRead(JSON.stringify(request), secrets));
 }
 
 /** A token of random bytes alone, through the module, as `Token.random` says. @internal */
 export function randomToken(asked: Module, random: Random = HOST_RANDOM): Token {
     const bytes = drawn(random, RANDOM_BYTES);
-    const written = through(() => asked.tokenRandom(bytes), refusal);
+    const holding = through(asked, () => asked.tokenRandom(bytes), refusal);
     bytes.fill(0);
-    return new Token(String((JSON.parse(written) as Answered)['token']));
+    return new Token(String(opened(holding)['token']));
+}
+
+/** The hash of `token`, as the module writes it, as `Hash.of` says. @internal */
+export function hashed(asked: Module, token: string): string {
+    const request = JSON.stringify({ token: { secret: 0 } });
+    return JSON.parse(through(asked, () => asked.tokenHash(request, [token]), refusal)) as string;
+}
+
+/** Whether `token` is the one the hash `written` was kept of, as `Hash.holds` says. @internal */
+export function hashHolds(asked: Module, written: string, token: string): boolean {
+    const request = JSON.stringify({ token: { secret: 0 }, written });
+    return JSON.parse(through(asked, () => asked.tokenHash(request, [token]), refusal)) as boolean;
 }
 
 /** The request of codes under `key` of `digits` digits, for `purpose` and `subject`. */
@@ -299,7 +318,14 @@ export async function codeMinted(
     const request = coding(key, digits, purpose, subject, secrets);
     const bytes = draws(random);
     try {
-        return await asking(() => asked.codeMint(JSON.stringify(request), bytes, secrets));
+        const answer = opened(
+            await settled(
+                asked,
+                () => asked.codeMint(JSON.stringify(request), bytes, secrets),
+                refusal,
+            ),
+        );
+        return { code: String(answer['code']), kept: String(answer['kept']) };
     } finally {
         bytes.fill(0);
     }
@@ -319,7 +345,7 @@ export function codeKept(
         ...coding(key, digits, purpose, subject, secrets),
         code: lent(code, secrets),
     };
-    return asking(() => asked.codeKept(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.codeKept(JSON.stringify(request), secrets));
 }
 
 /** Whether a code holds, through the module, as `Codes.holds` says. @internal */
@@ -338,7 +364,7 @@ export function codeHolds(
         kept,
         presented: lent(presented, secrets),
     };
-    return asking(() => asked.codeHolds(JSON.stringify(request), secrets));
+    return asking(asked, () => asked.codeHolds(JSON.stringify(request), secrets));
 }
 
 /** The request of a TOTP secret of `digits` digits, the secret lent as its base32. */
@@ -354,9 +380,9 @@ export function totpCoded(
     step: number,
 ): Promise<string> {
     const secrets: string[] = [];
-    // `Totp.code` refused any step that is no whole number up to `TOTP_MOST_STEP` before asking.
+    // `Totp.code` refused any step that is no whole number up to `MOST_TOTP_STEP` before asking.
     const request = { ...totping(secret, digits, secrets), step };
-    return asking(() => asked.totpCode(JSON.stringify(request), secrets));
+    return settled(asked, () => asked.totpCode(JSON.stringify(request), secrets), refusal);
 }
 
 /** The step a presented TOTP code holds at, through the module, as `Totp.check` says. @internal */
@@ -369,16 +395,18 @@ export async function totpChecked(
     after: number | undefined,
 ): Promise<number | undefined> {
     const secrets: string[] = [];
-    // `Totp.check` refused any `after` that is no whole number up to `TOTP_MOST_STEP` before
+    const now = clock.now();
+    // `Totp.check` refused any `after` that is no whole number up to `MOST_TOTP_STEP` before
     // asking, so no step taken is left out of the request, which would take every code again:
     // only one never taken is, as JSON writes nothing of what is undefined.
     const request = {
         ...totping(secret, digits, secrets),
-        now: millis(clock),
+        // A clock that reads no moment there is has the module hold no code, as before 1970.
+        now: instantOf(secondsOf(now) === undefined ? new Date(-1000) : now),
         presented: lent(presented, secrets),
         after,
     };
-    const held = await asking<number | null>(() =>
+    const held = await asking<number | null>(asked, () =>
         asked.totpCheck(JSON.stringify(request), secrets),
     );
     return held ?? undefined;

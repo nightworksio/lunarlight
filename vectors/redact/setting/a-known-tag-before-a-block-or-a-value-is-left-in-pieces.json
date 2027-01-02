@@ -1,0 +1,61 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-tag-before-a-block-or-a-value-is-left-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword",
+      ": ",
+      "!!st",
+      "r |",
+      "\n  on",
+      "e\n",
+      "pass",
+      "wor",
+      "d: !<",
+      "ta",
+      "g:ya",
+      "ml.",
+      "org,2",
+      "00",
+      "2:st",
+      "r> ",
+      "|\n  t",
+      "wo",
+      "\npas",
+      "swo",
+      "rd: !",
+      "<!",
+      "loca",
+      "l> ",
+      "hunte",
+      "r2",
+      "\npas",
+      "swo",
+      "rd: !",
+      " h",
+      "unte",
+      "r2\n",
+      "api_k",
+      "ey",
+      ": !!",
+      "bin",
+      "ary a",
+      "GV",
+      "sbG8",
+      "=\nn",
+      "ext: ",
+      "sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: !!str |\n  [REDACTED]\npassword: !<tag:yaml.org,2002:str> |\n  [REDACTED]\npassword: !<!local> [REDACTED]\npassword: ! [REDACTED]\napi_key: !!binary [REDACTED]\nnext: shown",
+      "report": {
+        "key:api_key": 1,
+        "key:password": 4
+      }
+    }
+  }
+}

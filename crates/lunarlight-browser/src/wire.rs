@@ -116,13 +116,9 @@ impl fmt::Debug for Argument<'_> {
 /// nothing of what it holds.
 pub(crate) fn written(arguments: &[Argument<'_>], typed: bool) -> Frame {
     let each = arguments.iter().map(|argument| {
-        let digits;
         let (kind, value) = match argument {
             Argument::Text(text) => ("string", New::String(text)),
-            Argument::Number(number) => {
-                digits = number.to_string();
-                ("number", New::Number(&digits))
-            }
+            Argument::Number(number) => ("number", New::from(*number)),
         };
         let kind = typed.then_some(("type", New::String(kind)));
         let members = kind.into_iter().chain([("value", value)]);

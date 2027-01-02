@@ -3,7 +3,7 @@
 // it. A text is a stranger's, so where each stands is kept from one address to the next, and no
 // character is looked at once for every address in front of it.
 
-import { isWhite } from '@nightworksio/lunarlight-bytes';
+import { isWhite } from '@nightworksio/lunarlight-shared';
 
 /** Where in a text the next of what is looked for is, asked for places that only grow. */
 class Ahead {

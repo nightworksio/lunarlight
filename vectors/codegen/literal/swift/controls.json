@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/swift/controls",
+  "input": {
+    "language": "swift",
+    "text": "\u0000\u001b\u007f\u0085\n\r\t"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{0}\\u{1b}\\u{7f}\\u{85}\\n\\r\\t\""
+    }
+  }
+}

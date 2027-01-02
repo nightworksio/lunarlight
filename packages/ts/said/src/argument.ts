@@ -1,7 +1,7 @@
 // The values a message is given, of a closed set, and how English writes each in a sentence, as
 // the Rust crate `lunarlight-said` does.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
+import { numbered } from '@nightworksio/lunarlight-shared';
 
 import type { Said } from './said.ts';
 

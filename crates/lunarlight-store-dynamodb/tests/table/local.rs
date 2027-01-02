@@ -5,7 +5,7 @@ use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKin
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_store::{Kv as _, PageSize};
-use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
+use lunarlight_store_dynamodb::{Credentials, DynamoDbKv, Table};
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance, limit_conformance};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
@@ -44,7 +44,7 @@ impl Http for Plain {
     }
 }
 
-/// Makes the table, as the documentation of `DynamoDb` says to.
+/// Makes the table, as the documentation of `DynamoDbKv` says to.
 async fn made(host: &str) {
     let attribute = |name: &str| serde_json::json!({"AttributeName": name, "AttributeType": "S"});
     let keyed =
@@ -92,8 +92,8 @@ async fn a_table_passes_the_suite() {
         session_token: None,
     };
     let http = Plain(host.as_str().into());
-    let kv =
-        DynamoDb::one_region_or_mrsc(table, credentials, http, SystemClock, SystemRandom).unwrap();
+    let kv = DynamoDbKv::one_region_or_mrsc(table, credentials, http, SystemClock, SystemRandom)
+        .unwrap();
     kv_conformance().run(&kv).await.unwrap();
     lease_conformance().run(&kv).await.unwrap();
     limit_conformance().run(&kv).await.unwrap();

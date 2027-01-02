@@ -1,6 +1,7 @@
 // Where a connection goes, and how it is secured as it opens, as the Rust crate's `Dial` writes it.
 
-import { HostName, type HostNameError } from '@nightworksio/lunarlight-http';
+import { thrownAs } from '@nightworksio/lunarlight-shared';
+import { HostName, HostNameError } from '@nightworksio/lunarlight-http';
 import { Address } from '@nightworksio/lunarlight-ip';
 import { type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 import type { Carried, Misdirected, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
@@ -98,7 +99,7 @@ export class Dial {
             try {
                 HostName.of(host);
             } catch (error) {
-                throw new NotADial('host', error as HostNameError);
+                throw new NotADial('host', thrownAs(error, HostNameError));
             }
         }
         return new Dial(address?.toString() ?? host, address, port, tls, false, []);

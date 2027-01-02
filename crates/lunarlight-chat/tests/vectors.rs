@@ -17,7 +17,8 @@
 //!   the name each post is marked under; `team`, the workspace a Slack
 //!   app installed across an organization names on every Web API call;
 //!   `statuses`, Mastodon's `{ "visibility", "language",
-//!   "warning", "url_length" }`, each of which may be left out;
+//!   "language_unlisted", "warning", "url_length" }`, each of which may be
+//!   left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
 //!   "markdown_bytes" }`, each of which may be left out, and is then the
 //!   vendor's own; and `single`, whether each post is cut to one message.
@@ -65,12 +66,14 @@
 //!   }`, the account's id, with `scopes` and `enterprise_install` as
 //!   `vectors/reading.rs` says.
 //! - `history/<vendor>/…`: `input` is `{ "target", "account" }`, the
-//!   account's id, which an ntfy topic has none of, with `cursor` where the page is a later one, and
-//!   `expect` the request for the page; or `{ "target", "account",
+//!   account's id, which an ntfy topic has none of and a whole Gotify
+//!   server neither, a number being one of its applications, with `cursor`
+//!   where the page is a later one, and `expect` the request for the page; or `{ "target", "account",
 //!   "status", "headers", "body" }`, its answer, and `expect` `{ "ok": {
 //!   "found", "next" } }`, each message found as `{ "id", "permalink",
 //!   "marker", "pinned", "replies_to" }`, each `null` where there is none,
-//!   with `truncated` where the vendor held older messages back, and
+//!   with `truncated` where the vendor held older messages back,
+//!   `unreadable` where messages could not be read, how many, and
 //!   `route`, `crossposted`, `system` and `thread` as
 //!   `vectors/reading.rs` says.
 //! - `pins/<vendor>/…`: `input` is `{ "target" }` and `expect` the request
@@ -83,7 +86,8 @@
 //!   with, or for Teams `key_set`, the Bot Framework's key set, and
 //!   perhaps `seen`, `asker` or `everyone`, and `said`. `inbox` is `{
 //!   "vendor" }` with Discord's `application`, Matrix's `prefix` and
-//!   `own`, or Teams' `app` and perhaps `cloud`, and perhaps `at`. The
+//!   `own`, or Teams' `app` and perhaps `cloud` and `issuer`, who issues its
+//!   tokens in place of the cloud, and perhaps `at`. The
 //!   delivery is checked as `lunarlight-webhook` checks one, at `now`, and
 //!   `expect` is `{ "error" }`, its refusal's name, or `{ "ok": {
 //!   "read", "acknowledgement" } }`: each interaction read, `{ "kind" }`,

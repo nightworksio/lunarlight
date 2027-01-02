@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-line-too-long-of-a-body-before-a-key",
+  "input": {
+    "longest_line": 24,
+    "pieces": [
+      "QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD",
+      "\ntoken=one\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\ntoken=[REDACTED]\n",
+      "report": {
+        "key:token": 1,
+        "overlong": 1
+      }
+    }
+  }
+}

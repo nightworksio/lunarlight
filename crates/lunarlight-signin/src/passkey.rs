@@ -29,7 +29,7 @@ use crate::kind;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::proven::{Proven, Proving};
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::session::{FRESH, Session, Sessions};
 
 /// The cookie that names a passkey ceremony in the browser unless the
@@ -52,6 +52,7 @@ const HANDLE: &str = "added passkey's user, who is not the one of the account's 
 /// check of a signature, and the clock.
 ///
 /// Its `Debug` shows none of them.
+#[non_exhaustive]
 pub struct PasskeyPorts<'p, A: ?Sized, K: ?Sized, V: ?Sized, C: ?Sized> {
     /// Where the person of an account is reached.
     pub contacts: &'p A,
@@ -94,8 +95,8 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `name` is not a token.
-    pub fn cookie(mut self, name: &str) -> Result<Self, SignInRefusal> {
+    /// [`SignInError::Setting`] where `name` is not a token.
+    pub fn cookie(mut self, name: &str) -> Result<Self, SignInError> {
         self.flow = self.flow.cookie(name)?;
         Ok(self)
     }
@@ -144,9 +145,9 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the user is not one
-    /// `lunarlight-webauthn` takes, [`SignInRefusal::Unrandom`] where nothing
-    /// could be drawn, and [`SignInRefusal::Store`] where the store did not
+    /// [`SignInError::Setting`] where the user is not one
+    /// `lunarlight-webauthn` takes, [`SignInError::Unrandom`] where nothing
+    /// could be drawn, and [`SignInError::Store`] where the store did not
     /// answer.
     pub async fn begin_sign_up<K, R, C>(
         &self,
@@ -154,7 +155,7 @@ impl Passkeys {
         random: &R,
         clock: &C,
         user: &User<'_>,
-    ) -> Result<Asked, SignInRefusal>
+    ) -> Result<Asked, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -186,8 +187,8 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where they signed in too long ago;
-    /// [`SignInRefusal::Setting`] where `user` is not whom each of `excluded`
+    /// [`SignInError::NotFresh`] where they signed in too long ago;
+    /// [`SignInError::Setting`] where `user` is not whom each of `excluded`
     /// was registered for; and as [`begin_sign_up`](Self::begin_sign_up) says,
     /// of the list too.
     pub async fn begin_adding<K, R, C>(
@@ -198,7 +199,7 @@ impl Passkeys {
         session: &Session,
         user: &User<'_>,
         excluded: &[CredentialRecord],
-    ) -> Result<Asked, SignInRefusal>
+    ) -> Result<Asked, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -206,7 +207,7 @@ impl Passkeys {
     {
         session.signed_in_within(clock, self.fresh)?;
         if excluded.iter().any(|held| held.user() != user.id()) {
-            return Err(SignInRefusal::Setting { what: HANDLE });
+            return Err(SignInError::Setting { what: HANDLE });
         }
         let asked = (excluded, Some(session.subject()));
         self.registering(kv, random, clock, user, asked).await
@@ -230,19 +231,19 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] and [`SignInRefusal::FlowExpired`] where the
+    /// [`SignInError::NoFlow`] and [`SignInError::FlowExpired`] where the
     /// browser names no ceremony that stands, answered already and begun by
     /// [`begin_adding`](Self::begin_adding) among them;
-    /// [`SignInRefusal::Passkey`] where the answer does not hold, or names a
-    /// ceremony that signs in; and [`SignInRefusal::Accounts`] and
-    /// [`SignInRefusal::Store`] where either did not answer.
+    /// [`SignInError::Passkey`] where the answer does not hold, or names a
+    /// ceremony that signs in; and [`SignInError::Accounts`] and
+    /// [`SignInError::Store`] where either did not answer.
     pub async fn finish_sign_up<A, K, V, C>(
         &self,
         ports: &PasskeyPorts<'_, A, K, V, C>,
         headers: &HeaderMap,
         subject: &str,
         response: &[u8],
-    ) -> Result<PasskeyRegistered, SignInRefusal>
+    ) -> Result<PasskeyRegistered, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -274,9 +275,9 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NotFresh`] where they signed in too long ago;
-    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
-    /// found; [`SignInRefusal::NoFlow`] where the ceremony is of another
+    /// [`SignInError::NotFresh`] where they signed in too long ago;
+    /// [`SignInError::NoSession`] where `session` was ended since it was
+    /// found; [`SignInError::NoFlow`] where the ceremony is of another
     /// account or of a sign-up; and as [`finish_sign_up`](Self::finish_sign_up) says.
     pub async fn finish_adding<A, K, V, C>(
         &self,
@@ -285,7 +286,7 @@ impl Passkeys {
         headers: &HeaderMap,
         session: &Session,
         response: &[u8],
-    ) -> Result<PasskeyRegistered, SignInRefusal>
+    ) -> Result<PasskeyRegistered, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -318,7 +319,7 @@ impl Passkeys {
         random: &R,
         clock: &C,
         allowed: &[CredentialRecord],
-    ) -> Result<Asked, SignInRefusal>
+    ) -> Result<Asked, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -339,8 +340,8 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Passkey`] where it is not an answer.
-    pub fn answer(response: &[u8]) -> Result<AuthenticationResponse, SignInRefusal> {
+    /// [`SignInError::Passkey`] where it is not an answer.
+    pub fn answer(response: &[u8]) -> Result<AuthenticationResponse, SignInError> {
         AuthenticationResponse::from_json(response).map_err(|error| refused(&error))
     }
 
@@ -366,7 +367,7 @@ impl Passkeys {
         headers: &HeaderMap,
         response: &AuthenticationResponse,
         (proving, record): (Proving, &CredentialRecord),
-    ) -> Result<PasskeySignedIn, SignInRefusal>
+    ) -> Result<PasskeySignedIn, SignInError>
     where
         K: Kv + Current + ?Sized,
         V: Verifier + ?Sized,
@@ -394,7 +395,7 @@ impl Passkeys {
         clock: &C,
         user: &User<'_>,
         (excluded, adding): (&[CredentialRecord], Option<&str>),
-    ) -> Result<Asked, SignInRefusal>
+    ) -> Result<Asked, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -418,7 +419,7 @@ impl Passkeys {
         headers: &HeaderMap,
         (subject, adding): (&str, Option<(&Sessions, &Session)>),
         response: &[u8],
-    ) -> Result<PasskeyRegistered, SignInRefusal>
+    ) -> Result<PasskeyRegistered, SignInError>
     where
         A: Contacts + ?Sized,
         K: Kv + Current + ?Sized,
@@ -428,7 +429,7 @@ impl Passkeys {
         let told = reached(ports.contacts, subject).await?;
         let (ceremony, begun_for) = self.taken(ports.kv, ports.clock, headers).await?;
         if begun_for.as_deref() != adding.map(|(_, session)| session.subject()) {
-            return Err(SignInRefusal::NoFlow);
+            return Err(SignInError::NoFlow);
         }
         let response =
             RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
@@ -457,7 +458,7 @@ impl Passkeys {
         clock: &C,
         (options, ceremony): (String, Ceremony),
         adding: Option<&str>,
-    ) -> Result<Asked, SignInRefusal>
+    ) -> Result<Asked, SignInError>
     where
         K: Kv + Current + ?Sized,
         R: Random + ?Sized,
@@ -477,32 +478,32 @@ impl Passkeys {
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<(Ceremony, Option<String>), SignInRefusal>
+    ) -> Result<(Ceremony, Option<String>), SignInError>
     where
         K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let taken = self.flow.take(kv, clock, headers).await?;
-        let record = Record::read(taken.expose()).ok_or(SignInRefusal::NoFlow)?;
-        let kept = record.raw(CEREMONY).ok_or(SignInRefusal::NoFlow)?;
-        let ceremony = Ceremony::from_json(kept.as_bytes()).map_err(|_| SignInRefusal::NoFlow)?;
+        let record = Record::read(taken.expose()).ok_or(SignInError::NoFlow)?;
+        let kept = record.raw(CEREMONY).ok_or(SignInError::NoFlow)?;
+        let ceremony = Ceremony::from_json(kept.as_bytes()).map_err(|_| SignInError::NoFlow)?;
         Ok((ceremony, record.text(SUBJECT).map(str::to_owned)))
     }
 }
 
 /// The refusal of a ceremony `lunarlight-webauthn` would not begin.
-fn begun(reason: Kind) -> SignInRefusal {
+fn begun(reason: Kind) -> SignInError {
     match reason {
-        Kind::Random => SignInRefusal::Unrandom,
-        _ => SignInRefusal::Setting {
+        Kind::Random => SignInError::Unrandom,
+        _ => SignInError::Setting {
             what: "passkey ceremony's user or list",
         },
     }
 }
 
 /// The refusal of a browser's answer `lunarlight-webauthn` refused.
-fn refused(error: &lunarlight_webauthn::Error) -> SignInRefusal {
-    SignInRefusal::Passkey {
+fn refused(error: &lunarlight_webauthn::Error) -> SignInError {
+    SignInError::Passkey {
         reason: error.reason(),
     }
 }

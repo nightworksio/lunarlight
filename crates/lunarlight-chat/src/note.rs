@@ -9,13 +9,15 @@
 use lunarlight_crypto::{Framing, Parts};
 use lunarlight_http::{IdempotencyKey, Method, Request};
 use lunarlight_json::New;
-use lunarlight_markdown::chat::{Measure, Message, Part};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Message, Part};
 use lunarlight_secret::SecretText;
 
 use crate::act::{segment, under};
 use crate::answer::Posted;
 use crate::error::{Error, Kind};
 use crate::request::{MATRIX_MESSAGE, nonce, room_url};
+use crate::status::post_body;
 use crate::target::{Target, Way};
 use crate::thread::{Text, narrow, past};
 use crate::vendor::Vendor;
@@ -105,6 +107,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> Result<Request, Error> {
+        self.tokened()?;
         let vendor = self.vendor;
         let unsupported = || Error::of(Kind::Unsupported, vendor);
         let id = self.aimed(message)?;
@@ -155,7 +158,7 @@ impl Target {
             NotedAt::Slack { base } => under(Method::Post, base, "chat.postMessage"),
             NotedAt::Discord { base, place } => {
                 let channel = thread.or_else(|| self.thread_of(message)).unwrap_or(place);
-                let path = format!("channels/{}/messages", segment(channel));
+                let path = format!("channels/{}/messages", segment(vendor, channel)?);
                 let request = under(Method::Post, base, &path);
                 if key.is_some() {
                     request.repeatable()
@@ -165,21 +168,21 @@ impl Target {
             }
             NotedAt::Matrix { base, place } => {
                 let txn = match key {
-                    Some(key) => segment(key.as_str()),
+                    Some(key) => segment(vendor, key.as_str())?,
                     None => Parts::new(Framing::BigEndian, NOTE_TXN)
                         .part(id)
                         .part(body.as_bytes())
                         .digest()
                         .half_hex(),
                 };
-                let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, place));
+                let url = format!("{}/send/{MATRIX_MESSAGE}/{txn}", room_url(base, place)?);
                 Request::new(Method::Put, SecretText::plain(url)).repeatable()
             }
             NotedAt::Teams { base, place } => {
                 let path = format!(
                     "v3/conversations/{}/replyChains/{}",
-                    segment(place),
-                    segment(id)
+                    segment(vendor, place)?,
+                    segment(vendor, id)?
                 );
                 under(Method::Post, base, &path)
             }
@@ -230,7 +233,7 @@ impl Target {
     /// one.
     fn counted_note(&self, text: &Text, sent: impl Fn(&Text) -> String) -> usize {
         match self.vendor {
-            Vendor::Mastodon => status_counted(self, text.body()),
+            Vendor::Mastodon => status_counted(&self.statuses, text.body()),
             Vendor::Teams => Measure::Utf16.count(&sent(text)).saturating_mul(2),
             _ => sent(text).len(),
         }
@@ -245,7 +248,7 @@ impl Target {
         noting: Noting,
         key: Option<&IdempotencyKey>,
     ) -> String {
-        let body = text.body();
+        let body: &str = &self.unclaimed(text.body());
         match (&self.way, self.vendor) {
             (Way::Api { place, .. }, Vendor::Slack) => {
                 let mut members = vec![("channel", New::String(place))];
@@ -307,19 +310,7 @@ impl Target {
                 ),
             ])
             .compact(),
-            _ => {
-                let statuses = &self.statuses;
-                let mut members = vec![("status", New::String(body))];
-                if let Some(language) = statuses.language_code() {
-                    members.push(("language", New::String(language)));
-                }
-                if let Some(warning) = statuses.content_warning() {
-                    members.push(("spoiler_text", New::String(warning)));
-                }
-                members.push(("visibility", New::String(statuses.seen_by().name())));
-                members.push(("in_reply_to_id", New::String(id)));
-                New::Object(members).compact()
-            }
+            _ => post_body(&self.statuses, body, Some(id)),
         }
     }
 }

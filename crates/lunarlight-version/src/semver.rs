@@ -3,7 +3,9 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use crate::number::{UNSIGNED, number};
+use lunarlight_bytes::digits;
+
+use crate::number::{MOST_UNSIGNED, number};
 use crate::{Error, Limits, Standing, Step};
 
 /// A version as Semantic Versioning 2.0.0 writes one: three numbers, an
@@ -20,6 +22,11 @@ use crate::{Error, Limits, Standing, Step};
 /// ASCII order, and more identifiers after fewer. Build metadata takes no
 /// part, so two versions that differ only there are the [`Standing::Same`],
 /// a [`Step::Build`] apart.
+///
+/// `==` and [`Hash`] compare what is written, build metadata included, and
+/// [`against`](Self::against) compares precedence: `1.0.0+a` and `1.0.0+b`
+/// are unequal and the same version. A set of versions keeps both; one
+/// that should keep one of each precedence compares by `against`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SemVer {
     major: u64,
@@ -180,7 +187,7 @@ impl fmt::Display for SemVer {
 /// A numeric identifier of the version core: `0`, or digits that do not
 /// start with `0`.
 fn numeric(part: &str, at: usize) -> Result<u64, Error> {
-    if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+    if !digits(part) {
         let wrong = part
             .bytes()
             .position(|byte| !byte.is_ascii_digit())
@@ -192,7 +199,7 @@ fn numeric(part: &str, at: usize) -> Result<u64, Error> {
     if part.len() > 1 && part.starts_with('0') {
         return Err(Error::LeadingZero { at });
     }
-    number(part, at, UNSIGNED)
+    number(part, at, MOST_UNSIGNED)
 }
 
 /// The dot-separated identifiers of a pre-release, which may not have a
@@ -209,8 +216,7 @@ fn identifiers(text: &str, start: usize, pre: bool) -> Result<Vec<String>, Error
                 at: at.saturating_add(wrong.unwrap_or_default()),
             });
         }
-        let digits = identifier.bytes().all(|byte| byte.is_ascii_digit());
-        if pre && digits && identifier.len() > 1 && identifier.starts_with('0') {
+        if pre && digits(identifier) && identifier.len() > 1 && identifier.starts_with('0') {
             return Err(Error::LeadingZero { at });
         }
         found.push(identifier.to_owned());
@@ -223,8 +229,7 @@ fn identifiers(text: &str, start: usize, pre: bool) -> Result<Vec<String>, Error
 /// leading zero is by length and then by digit, below words, which are in
 /// ASCII order.
 fn identifier(one: &str, two: &str) -> Ordering {
-    let number = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    match (number(one), number(two)) {
+    match (digits(one), digits(two)) {
         (true, true) => one.len().cmp(&two.len()).then_with(|| one.cmp(two)),
         (true, false) => Ordering::Less,
         (false, true) => Ordering::Greater,

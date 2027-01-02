@@ -3,19 +3,22 @@
 import { CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { ENTRY } from '../src/beyond.ts';
 import * as block from '../src/block.ts';
 import { DRAWN, DRAWN_BYTES, SHORTEST_MARKER_KEY } from '../src/drawn.ts';
 import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
 import { Learned } from '../src/learned.ts';
-import { LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS } from '../src/named.ts';
+import { SHORTEST_MARKER } from '../src/marker.ts';
+import { MOST_SHOWN_NAME, SHOWN_NAME_SIGNS } from '../src/named.ts';
+import { DELIMITERS, KNOWN_TAG } from '../src/opener.ts';
 import * as reference from '../src/reference.ts';
-import { READINGS } from '../src/rules.ts';
-import { LOOK } from '../src/scan.ts';
+import { MOST_HELD_BYTES, MOST_READINGS } from '../src/rules.ts';
+import { MOST_LOOK, PREFIXES } from '../src/scan.ts';
 import * as spared from '../src/spared.ts';
 import { ESCAPED, RANDOM, SEGMENT, SLASH, shapes } from '../src/shape.ts';
-import { LONGEST } from '../src/stream.ts';
+import { LONGEST_LINE } from '../src/stream.ts';
 import * as values from '../src/values.ts';
 import { tables } from '../../tools/files.ts';
 import { rust } from './rust.ts';
@@ -52,6 +55,10 @@ test.each([
     ['PLACE', values.PLACE],
     ['NEXT', fields.NEXT],
     ['BELOW', fields.BELOW],
+    ['ENTRY', ENTRY],
+    ['KNOWN_TAG', KNOWN_TAG],
+    ['DELIMITERS', DELIMITERS],
+    ['PREFIXES', PREFIXES],
     ['NUMBER', fields.NUMBER],
     ['LITERALS', fields.LITERALS],
     ['SOURCE_ENDS', fields.SOURCE_ENDS],
@@ -61,6 +68,10 @@ test.each([
     ['WORDS', fields.WORDS],
     ['DATABASES', flags.DATABASES],
     ['BETWEEN', flags.BETWEEN],
+    ['LOGIN_COMMANDS', flags.LOGIN_COMMANDS],
+    ['PROSE', flags.PROSE],
+    ['ESCAPED_EQUALS', fields.ESCAPED_EQUALS],
+    ['ESCAPED_AMPERSAND', fields.ESCAPED_AMPERSAND],
     ['CREDENTIALS', keys.CREDENTIALS],
     ['CREDENTIAL_ENDINGS', CREDENTIAL_ENDINGS],
     ['CREDENTIAL_LAST_WORDS', CREDENTIAL_LAST_WORDS],
@@ -68,20 +79,22 @@ test.each([
     ['UNITS', keys.UNITS],
     ['ACCOUNTS', keys.ACCOUNTS],
     ['PRIVATE_CONTENT', keys.PRIVATE_CONTENT],
-    ['LOOK', LOOK],
+    ['MOST_LOOK', MOST_LOOK],
     ['SHORTEST_KEY', fields.SHORTEST_KEY],
     ['SHORTEST_PASSWORD', values.SHORTEST_PASSWORD],
-    ['LONGEST_NAME', values.LONGEST_NAME],
+    ['MOST_KEY_BYTES', values.MOST_KEY_BYTES],
     ['FULL', block.FULL],
-    ['RUN', block.RUN],
-    ['READINGS', READINGS],
-    ['LONGEST_SHOWN_NAME', LONGEST_SHOWN_NAME],
+    ['MOST_RUN', block.MOST_RUN],
+    ['MOST_READINGS', MOST_READINGS],
+    ['MOST_SHOWN_NAME', MOST_SHOWN_NAME],
     ['SHOWN_NAME_SIGNS', SHOWN_NAME_SIGNS],
-    ['LONGEST', LONGEST],
+    ['LONGEST_LINE', LONGEST_LINE],
     ['DRAWN', DRAWN],
     ['DRAWN_BYTES', DRAWN_BYTES],
     ['SHORTEST_MARKER_KEY', SHORTEST_MARKER_KEY],
-    ['LONGEST_EDGE', block.LONGEST_EDGE],
+    ['SHORTEST_MARKER', SHORTEST_MARKER],
+    ['MOST_HELD_BYTES', MOST_HELD_BYTES],
+    ['MOST_EDGE_BYTES', block.MOST_EDGE_BYTES],
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],
     ['MANY_VALUES', Learned.MANY_VALUES],

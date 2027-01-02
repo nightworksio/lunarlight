@@ -107,7 +107,7 @@
     ],
     [
       "bad_hash",
-      "a kept hash is not `sha256:` and 64 lowercase hex digits",
+      "a kept hash is not `sha256:` and 64 lowercase hex digits, nor those digits alone where it is read so",
       false
     ],
     [
@@ -159,6 +159,9 @@
   "MOST_SECOND": 99999999999,
   "MOST_SUBJECT_BYTES": 128,
   "MOST_TOKEN_BYTES": 4096,
+  "MOST_TOTP_DIGITS": 8,
+  "MOST_TOTP_SECRET_BYTES": 64,
+  "MOST_TOTP_STEP": 9007199254740991,
   "RANDOM_BYTES": 32,
   "STANDARD_TYPES": [
     "at",
@@ -184,9 +187,6 @@
   ],
   "TOTP_DIGITS": 6,
   "TOTP_FEWEST_SECRET_BYTES": 16,
-  "TOTP_MOST_DIGITS": 8,
-  "TOTP_MOST_SECRET_BYTES": 64,
-  "TOTP_MOST_STEP": 9007199254740991,
   "TOTP_SECRET_BYTES": 20,
   "TOTP_STEP": 30,
   "TOTP_WINDOW": 1,

@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "drawn/a-text-of-its-own-that-is-the-marker",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one",
+          "replacement": "[REDACTED]"
+        }
+      ],
+      "marker_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    "text": "one"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED:~db5821a8]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

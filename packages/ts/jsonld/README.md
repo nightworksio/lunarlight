@@ -31,9 +31,11 @@ out.
   the Rust crate's `xml` reads it. A block ends where a browser ends it,
   at its first `</script`, so one with `</script` inside a string is
   broken there and skipped. A script in a comment, a `textarea` or any
-  other element whose text is raw is no block. A block's text has its
-  references read, and a carriage return, a line feed or a tab written
-  as it is inside a string is taken as its escape. The options'
+  other element whose text is raw is no block. A block's text is read
+  as a browser reads it, and has its references read only where it is
+  not JSON as written, so a `&quot;` in a string stays in it. A carriage
+  return, a line feed or a tab written as it is inside a string is taken
+  as its escape. The options'
   `Limits` bound the page: one of more than 10 MiB of UTF-8 by default
   is not read and stops as `too_large`, and one nested deeper than 512
   elements by default, or one that ends inside a tag, stops there, and
@@ -52,8 +54,9 @@ out.
   refused as `calendar`. `writeDuration` writes hours, minutes and
   seconds. A `DurationError` says why by its `kind`.
 - `script` and `scriptText` write JSON into a script element with every
-  `<` written as `\u003c`, which JSON reads back as `<`, so that no value
-  can end the element or open a comment in it. A text that is not JSON
+  `<` written as `\u003c` and every `&` as `\u0026`, which JSON reads
+  back as themselves, so that no value can end the element, open a
+  comment in it or read as a reference. A text that is not JSON
   is refused with a `JsonError`.
 
 What a node of a given type holds is the caller's to read: this reads

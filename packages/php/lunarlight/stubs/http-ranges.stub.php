@@ -275,7 +275,7 @@ namespace Lunarlight\Http {
      * A `Range` or a `Content-Range` that is not read: why, and the byte of the field the fault is
      * at.
      */
-    final class ByteRangeError extends InvalidArgumentException implements Problem\Explain
+    final class ByteRangeError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly ByteRangeKind $reason;
@@ -352,7 +352,9 @@ namespace Lunarlight\Http {
 
         /**
          * `headers` without those of one connection: each hop-by-hop header, and each that
-         * `Connection` lists, whatever the case of its name.
+         * `Connection` lists, whatever the case of its name, but those the server behind a proxy
+         * decides by (`Authorization`, `Cookie`, `Host`, `Forwarded`, the `X-Forwarded-` headers,
+         * `X-Real-IP` and the `Content-` headers of the body), which no `Connection` strips.
          */
         public static function endToEnd(Headers $headers): Headers
         {
@@ -387,8 +389,8 @@ namespace Lunarlight\Http {
 
     /**
      * Where a local API listens: its port, whether it is served over TLS, whether it is offered
-     * past this machine, and the names it answers to besides loopback's. Only the extension makes
-     * one.
+     * past this machine, the names it answers to besides loopback's, and how strictly it reads
+     * those. Only the extension makes one.
      */
     final class Listening
     {
@@ -421,6 +423,17 @@ namespace Lunarlight\Http {
         }
 
         /**
+         * The same, answering to `127.0.0.1` and `[::1]` alone of the loopback addresses, as they are
+         * written: not to another of them or another spelling. And a `Host` or an `Origin` that names
+         * no port is refused, whatever its scheme's is. A browser leaves out port 80 or 443, so one
+         * reaches an API held strictly at another port alone. `localhost`, a name under it and what
+         * `beyond` and `named` add answer still, with the port.
+         */
+        public function strictly(): Listening
+        {
+        }
+
+        /**
          * The same, answering to `name` too, compared without regard to case or the dot of the
          * root.
          */
@@ -440,7 +453,8 @@ namespace Lunarlight\Http {
         /**
          * That a request with `headers` came to where this listens: one `Host`, naming a name it
          * answers to at its port, and at most one `Origin`, `http` or `https` and nothing but the
-         * scheme and the authority, naming the same.
+         * scheme and the authority, naming the same. A request with no `Origin` is refused where
+         * its `Sec-Fetch-Site` says `cross-site`.
          *
          * @throws NotHere of `host` or `origin` where it did not
          */
@@ -463,7 +477,9 @@ namespace Lunarlight\Http {
          * That the `Origin` of `headers`, where it has one, names an origin this listens at,
          * whatever the `Host` says: for a server behind a proxy that writes the `Host` itself. On
          * its own it stops no name rebound to this machine, so what stands before the server has
-         * to hold the `Host`.
+         * to hold the `Host`. A request with no `Origin` is held to its `Sec-Fetch-Site`, where it
+         * has one: a browser that sends it for a navigation or an image of a page of another site
+         * says `cross-site`, which is refused. A request with neither is let through.
          *
          * @throws NotHere of `origin` where it does not
          */
@@ -478,12 +494,15 @@ namespace Lunarlight\Http {
         /** Its `Host` is not a name the API answers to at its port. */
         case Host = 'host';
 
-        /** Its `Origin` is not one the API answers. */
+        /**
+         * Its `Origin` is not one the API answers, or it has none and its `Sec-Fetch-Site` says
+         * `cross-site`.
+         */
         case Origin = 'origin';
     }
 
     /** A request a local API does not answer: why. */
-    final class NotHere extends RuntimeException implements Problem\Explain
+    final class NotHere extends RuntimeException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly NotHereKind $reason;

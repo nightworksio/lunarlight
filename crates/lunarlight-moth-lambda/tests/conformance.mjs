@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { ANSWERED, conform, heard, hello, panicked, said, started, text } from "../../lunarlight-moth/tests/hosts.mjs";
+import { ANSWERED, conform, heard, hello, panicked, panickedLater, said, started, told } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const dynamodb = process.env.LUNARLIGHT_TEST_DYNAMODB;
 if (!dynamodb) throw new Error("LUNARLIGHT_TEST_DYNAMODB is not set");
@@ -103,8 +103,9 @@ const event = ({ method, path, headers, body }) => {
       stage: "$default",
       timeEpoch: Date.now(),
     },
-    body,
-    isBase64Encoded: false,
+    // A body that is no text is in base64, as the gateway writes one.
+    body: Buffer.isBuffer(body) ? body.toString("base64") : body,
+    isBase64Encoded: Buffer.isBuffer(body),
   };
 };
 
@@ -119,24 +120,24 @@ const through = (port) => async (request) => {
   const answer = JSON.parse(await invoked.text());
   if (typeof answer.statusCode !== "number") throw new Error(`the function answered ${JSON.stringify(answer)}`);
   const coding = answer.headers?.["content-encoding"];
-  const body = text(coding, Buffer.from(answer.body ?? "", answer.isBase64Encoded ? "base64" : "utf8"));
+  const body = told(coding, Buffer.from(answer.body ?? "", answer.isBase64Encoded ? "base64" : "utf8"));
   // Each cookie an answer sets is beside its headers in the payload, and a header
   // of its own to a client.
   const cookies = (answer.cookies ?? []).map((cookie) => ["set-cookie", cookie]);
-  return { status: answer.statusCode, headers: [...Object.entries(answer.headers ?? {}), ...cookies], body };
+  return { status: answer.statusCode, headers: [...Object.entries(answer.headers ?? {}), ...cookies], ...body };
 };
 
 // The shared suite, and after it a panic, whose line Lambda keeps with the function's log.
 const asked = async (port, held) => {
   const send = through(port);
-  return [...(await conform(send, held)), ...(await panicked(send, log))];
+  return [...(await conform(send, held)), ...(await panicked(send, log)), ...(await panickedLater(send))];
 };
 
 // The emulator on a free port, started again on another where it ends before the
 // function answers.
 try {
   const { port, gone } = await started(emulated, (port) => hello(through(port)));
-  said(await Promise.race([asked(port, { streams: false, files: false, leave: false }), gone]));
+  said(await Promise.race([asked(port, { streams: false, holds: false, files: false, leave: false }), gone]));
 } finally {
   emulator?.kill();
 }

@@ -8,10 +8,12 @@ answer read as its translations or a refusal of a known kind.
 
 Nothing here sends a request. A `Call` is the request a service's API
 reads and the reading of what it answers, so the same code runs on any
-client, in any runtime and against a recording: `run` sends it
-through an `Http`, and a caller that sends in
-its own way takes its `request` and hands the answer
-to `read`.
+client, in any runtime and against a recording.
+
+`lunarlight-http`'s `run` sends it through an
+`Http`, and a caller that sends in its own way
+takes its `request` and hands the answer to
+`read`.
 
 ```rust
 use lunarlight_locale::Tag;
@@ -26,7 +28,7 @@ let api = Api::azure().key(Secret::new("test-key".to_owned()))?.region("westeuro
 for batch in api.batches(&translate)? {
     let call = api.call(&batch)?;
     assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
-    // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
 }
 ```
 
@@ -40,10 +42,10 @@ What is here:
   `Piece`s to translate and to keep, the language to translate them
   to and the one they are in, a `Formality`, a glossary and a
   context. A language is a `Tag`, written as
-  each service names it.
+  each service names it, a deprecated one by its successor.
 - `Translated`, a `Translation` of each text, with the language the
   service detected and the characters it billed; a translation whose
-  kept parts could not be read back is `Lost`, on its own.
+  kept parts could not be read back is `MarkupError`, on its own.
 - `Api::batches`, texts too many for one request split into as few as
   hold them, in order.
 - DeepL's glossaries: a `Glossary` of `Dictionary`s created, the
@@ -70,7 +72,7 @@ whatever a service wrote: a tag is one of this crate's within
 `MOST_TAG` bytes, and each end tag is looked for once.
 
 With the `problem` feature, which is off by default, an `Error` and a
-`Lost` translation each explain themselves as a
+`MarkupError` translation each explain themselves as a
 `lunarlight_problem::Problem`.
 
 The answers are shared with any other implementation in

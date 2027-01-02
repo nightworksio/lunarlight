@@ -10,6 +10,7 @@ use lunarlight_locale::Tag;
 use crate::function::{self, Call, Direction, Input, MessageFunction, Options, Own, Selection};
 use crate::name::normal;
 use crate::number::is_number;
+use crate::place::Starts;
 use crate::tree::{Expression, Function, Key, Markup, Operand, Part, Setting, Span, Variant};
 use crate::{
     Arguments, Category, ErrorKind, FunctionErrorKind, MarkupKind, Message, MessageError, Syntax,
@@ -99,6 +100,7 @@ impl<'f> Formatter<'f> {
             rtl: self.locale.direction() == Direction::Rtl,
             used: 0,
             written: Formatted::default(),
+            starts: &message.starts,
         };
         for declaration in message.declarations() {
             let found = writing.resolve(&declaration.value);
@@ -268,6 +270,8 @@ struct Writing<'w> {
     /// How many bytes the values that were used have together.
     used: usize,
     written: Formatted,
+    /// Where the lines of the message start, for the place of an error.
+    starts: &'w Starts,
 }
 
 impl<'w> Writing<'w> {
@@ -336,10 +340,8 @@ impl<'w> Writing<'w> {
             if let Some(text) = text {
                 options.insert(setting.name.clone(), text);
             } else {
-                found.errors.push(MessageError {
-                    reason: ErrorKind::BadOption,
-                    span: setting.span.clone(),
-                });
+                let error = MessageError::new(ErrorKind::BadOption, &setting.span, self.starts);
+                found.errors.push(error);
             }
         }
         if options.remove("u:dir").is_some() {
@@ -426,11 +428,9 @@ impl<'w> Writing<'w> {
     }
 
     fn variable(&mut self, name: &'w str, span: &Span) -> Found<'w> {
+        let starts = self.starts;
         let failed = |kind| Found {
-            errors: vec![MessageError {
-                reason: kind,
-                span: span.clone(),
-            }],
+            errors: vec![MessageError::new(kind, span, starts)],
             ..Found::default()
         };
         if self.used > Formatter::MOST_BYTES {
@@ -552,12 +552,12 @@ impl<'w> Writing<'w> {
                 }
             }
         }
-        found
-            .errors
-            .extend(errors.into_iter().map(|kind| MessageError {
-                reason: kind,
-                span: span.clone(),
-            }));
+        let starts = self.starts;
+        found.errors.extend(
+            errors
+                .into_iter()
+                .map(|kind| MessageError::new(kind, span, starts)),
+        );
     }
 
     /// The options that have a value, each as a function is given an
@@ -578,10 +578,8 @@ impl<'w> Writing<'w> {
             if let Some(input) = self.option(setting, found) {
                 known.insert(setting.name.clone(), input);
             } else {
-                found.errors.push(MessageError {
-                    reason: ErrorKind::BadOption,
-                    span: setting.span.clone(),
-                });
+                let error = MessageError::new(ErrorKind::BadOption, &setting.span, self.starts);
+                found.errors.push(error);
             }
         }
         (known, variable)
@@ -617,10 +615,8 @@ impl<'w> Writing<'w> {
     }
 
     fn error(&mut self, kind: ErrorKind, span: &Span) {
-        let span = span.clone();
-        self.written
-            .errors
-            .push(MessageError { reason: kind, span });
+        let error = MessageError::new(kind, span, self.starts);
+        self.written.errors.push(error);
     }
 }
 

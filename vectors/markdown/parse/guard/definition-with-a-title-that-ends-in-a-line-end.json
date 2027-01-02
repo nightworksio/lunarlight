@@ -1,0 +1,16 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/definition-with-a-title-that-ends-in-a-line-end",
+  "input": {
+    "text": "[a]: f \"g \n\"\n"
+  },
+  "expect": {
+    "ok": {
+      "front_matter": null,
+      "tree": [
+        "root 0..13",
+        "  definition 0..12"
+      ]
+    }
+  }
+}

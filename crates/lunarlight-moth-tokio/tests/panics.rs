@@ -4,7 +4,8 @@
 
 #[cfg(test)]
 mod panics {
-    use lunarlight_moth::{App, Line};
+    use lunarlight_log::Line;
+    use lunarlight_moth::App;
     use lunarlight_moth_tokio::Server;
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};

@@ -3,16 +3,8 @@
 
 import { describe, expect, test } from 'vitest';
 
-import {
-    Jwk,
-    JwkSet,
-    ML_DSA_44_LENGTH,
-    PublicKey,
-    base64,
-    fromBase64,
-    fromHex,
-    hex,
-} from '../src/index.ts';
+import { Jwk, JwkSet, ML_DSA_44_LENGTH, PublicKey } from '../src/index.ts';
+import { base64, fromBase64, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 
 const EC = {
     kty: 'EC',

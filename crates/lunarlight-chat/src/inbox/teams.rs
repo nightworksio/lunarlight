@@ -10,7 +10,8 @@
 //! the activity does: its `channelData.tenant.id` and its sender's
 //! `aadObjectId`
 //! (<https://learn.microsoft.com/en-us/microsoftteams/platform/bots/build-conversational-capability>,
-//! "Teams channel data").
+//! "Teams channel data"), and each the activity's own `id`, by which one the
+//! Bot Connector sends again is told from a new one.
 
 use lunarlight_json::Node;
 
@@ -35,6 +36,10 @@ const EXECUTE: &str = "Action.Execute";
 const MANUAL: &str = "manual";
 /// The type of an entity that mentions an account.
 const MENTION: &str = "mention";
+/// The most mentions of the bot, each told once, a message is read for.
+/// Each is one pass over the text, and the body's own bound leaves room
+/// for thousands; Teams caps a message near 28 KB, which holds a handful.
+const MOST_MENTIONS: usize = 16;
 /// The type of a conversation between a member and the bot alone, where a
 /// message is to the bot without naming it.
 const PERSONAL: &str = "personal";
@@ -80,6 +85,7 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
             .and_then(|(channel, _)| given(Some(channel)))
             .map(ToOwned::to_owned),
         member: id_of(at(&root, "from").and_then(|from| text_at(&from, "aadObjectId"))),
+        activity: Some(id.to_owned()),
         ..Context::default()
     };
     let reply = |activity: &str| Reply {
@@ -137,23 +143,30 @@ pub(super) fn read(origin: &str, vouched: Option<&str>, body: &[u8]) -> Result<I
 fn spoken(root: &Node<'_>, bot: &str, personal: bool) -> Option<String> {
     let text = text_at(root, "text")?;
     let entities = optional_list_at(root, "entities")?;
-    let mentions: Vec<&str> = entities
+    let named = entities
         .iter()
         .filter(|entity| text_at(entity, "type") == Some(MENTION))
         .filter(|entity| {
             at(entity, "mentioned").and_then(|mentioned| text_at(&mentioned, "id")) == Some(bot)
         })
         .filter_map(|entity| text_at(entity, "text"))
-        .filter(|mention| !mention.is_empty() && text.contains(mention))
-        .collect();
-    if mentions.is_empty() && !personal {
+        .filter(|mention| !mention.is_empty());
+    let mut told: Vec<&str> = Vec::new();
+    for mention in named {
+        if told.len() == MOST_MENTIONS {
+            break;
+        }
+        if !told.contains(&mention) {
+            told.push(mention);
+        }
+    }
+    told.retain(|mention| text.contains(mention));
+    if told.is_empty() && !personal {
         return None;
     }
-    let spoken = mentions
-        .into_iter()
-        .fold(text.to_owned(), |spoken, mention| {
-            spoken.replace(mention, " ")
-        });
+    let spoken = told.into_iter().fold(text.to_owned(), |spoken, mention| {
+        spoken.replace(mention, " ")
+    });
     Some(spoken.trim().to_owned())
 }
 

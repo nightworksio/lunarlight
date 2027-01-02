@@ -18,7 +18,9 @@ pub(super) const PROOF: &[Component] = &[
     // function and fake server are what Lambda's runtime is handed, so it
     // names that adapter, behind its `aws-lambda` feature: a fake of what
     // an adapter is built on is written against the adapter's own trait.
+    // Its fake check is `doctor`'s port, a rank below it.
     Component {
+        rank: 1,
         adapters: &["lunarlight-aws-lambda", "lunarlight-store-spin"],
         ..ambient(
             TESTKIT,
@@ -32,6 +34,7 @@ pub(super) const PROOF: &[Component] = &[
                 "std::fs::create_dir",
                 "std::fs::create_dir_all",
                 "std::fs::remove_dir_all",
+                "std::fs::File",
                 "std::net::TcpListener",
                 "std::process::Command",
             ],

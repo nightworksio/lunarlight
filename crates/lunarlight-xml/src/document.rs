@@ -62,11 +62,17 @@ impl fmt::Debug for Document<'_> {
 /// out, or a part of a template with several elements at its top, is read
 /// with a [`Reader`] instead.
 ///
+/// The tree is held whole, and is far larger than its text: an empty
+/// element of four bytes is a node of up to 128 bytes on a 64-bit target,
+/// so a tree is up to 32 times its text, and twice that while a vector of
+/// nodes grows. [`Options::nodes`] bounds how many a document holds.
+///
 /// # Errors
 ///
 /// The first thing in the document that is not XML, or that XML allows
 /// and `options` do not. In HTML, [`Kind::NoRoot`] and [`Kind::SecondRoot`]
 /// where the document has no element or more than one at its top.
+/// [`Kind::TooMany`] where it holds more nodes than `options` allow.
 pub fn parse(text: &str, options: Options) -> Result<Document<'_>, Error> {
     let mut reader = Reader::new(text, options);
     let mut before = Vec::new();

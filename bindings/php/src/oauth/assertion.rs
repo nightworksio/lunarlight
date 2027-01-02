@@ -9,8 +9,9 @@ use ext_php_rs::types::Zval;
 use lunarlight_crypto_native::AwsLc;
 
 use super::OAuthError;
-use crate::crypto::{Algorithm, at_once, drawing_or, signing};
+use crate::crypto::{Algorithm, drawing_or, signing};
 use crate::number::count;
+use crate::polled::at_once;
 use crate::secret::Secret;
 use crate::steps::Steps;
 use crate::time::given;
@@ -63,8 +64,8 @@ impl Assertion {
 
     /// The same assertion, naming the key it is signed by as `keyId`, its
     /// header's `kid`.
-    pub fn key_id(&self, key_id: &str) -> Self {
-        Self(self.0.clone().key_id(key_id))
+    pub fn key_id(&self, keyId: &str) -> Self {
+        Self(self.0.clone().key_id(keyId))
     }
 
     /// The same assertion, with the claim `name` set to `value`, such as

@@ -10,6 +10,7 @@ hold one anyway.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`secret`](#secret) | a value that prints as its name, never its value | yes | yes | yes |
+| [`withheld`](#withheld) | credentials taken out of another system's words | yes | | |
 | [`settings`](#settings) | an application's settings read once into its own type | yes | | |
 | [`redact`](#redact) | credentials taken out of text, JSON and streams | yes | yes | yes |
 | [`shown`](#shown) | text from elsewhere, written so a terminal shows what it is | yes | yes | yes |
@@ -110,7 +111,8 @@ What is here:
   `Misdirected`, the refusal that names the secret and the host.
 - `Secrets`, the port a component asks for a secret by name, and
   `EnvSecrets`, over the environment and the files it names.
-- `Secret::matches` and `same`, comparisons in constant time.
+- `Secret::matches` and `same`, comparisons whose time follows the
+  length presented alone: not where the two differ, nor the held length.
 - `Secret::with_expires` and `expired_at`, for a token issued for a time.
 - `withheld`, which takes credentials out of a service's own words
   quoted in an error.
@@ -120,6 +122,27 @@ missing, two sources clash, it is unreadable, or its store is
 unavailable. See the
 [crate README](../../crates/lunarlight-secret/README.md),
 [the spec](../spec/l0.md) and [`vectors/secret`](../../vectors/secret).
+
+## `withheld`
+
+An error that quotes a driver or a service can quote a credential with
+it. `withheld` reads another system's words and takes each credential out:
+
+<!-- from: crates/lunarlight-withheld/src/lib.rs -->
+
+```rust
+use lunarlight_withheld::{Quoted, withheld};
+
+let said = "upstream https://ana:not-a-real-one@indexer.example/api refused";
+let shown = "upstream https://[REDACTED]@indexer.example/api refused";
+assert_eq!(withheld(said), shown);
+// An error holds the words in a type only withholding makes.
+assert_eq!(Quoted::new(said).as_str(), shown);
+```
+
+The TypeScript package and the PHP class of `secret` hold the same rules.
+See the [crate README](../../crates/lunarlight-withheld/README.md) and
+[the spec](../spec/l0.md).
 
 ## `settings`
 
@@ -321,7 +344,8 @@ does nothing to the terminal.
 
 Bytes that are no text are shown as `\xff` is, by `ShownBytes`;
 `shown_within` cuts a value to a number of columns, and `wrapped` breaks
-text into lines of a width, both as a terminal counts columns.
+text into lines of a width, both as a terminal counts columns. `Cut` cuts a
+value in the middle, and `wrapped_whole` breaks no word.
 
 <!-- from: crates/lunarlight-shown/src/lib.rs -->
 
@@ -351,25 +375,29 @@ expect(shown('user\u202enimda zero\u200bwidth bom\ufeff tag\u{e0041} joined\u200
 
 `ShownLines` keeps a text's own line breaks and escapes what is in each
 line. `is_format` and `is_invisible` are the one list of characters that
-show as nothing. See the [crate README](../../crates/lunarlight-shown/README.md),
+show as nothing, and `is_default_ignorable` is Unicode's own of what a reader
+may pass over. See the [crate README](../../crates/lunarlight-shown/README.md),
 [the spec](../spec/l0.md) and [`vectors/shown`](../../vectors/shown).
 
 ## `prompt`
 
-A text, a yes or a no, a choice and a secret, asked on the standard error
-and answered on the standard input. A secret is typed with the terminal's
-echo off, set back once it is read, and comes back as a `Secret`:
+A text, one the caller checks, a yes or a no, a choice and a secret,
+asked on the standard error and answered on the standard input. A secret
+is typed with the terminal's echo off, set back once it is read, and comes
+back as a `Secret`:
 
 <!-- from: crates/lunarlight-prompt/src/lib.rs -->
 
 ```rust
-let answers = &b"notes\n\nyes\n2\nhunter2\n"[..];
+let answers = &b"notes\n\n80a\n8080\nyes\n\nhunter2\n"[..];
 let mut written = Vec::new();
 let mut prompt = Prompt::new(answers, &mut written).secrets_piped();
 assert_eq!(prompt.ask("Name")?, "notes");
 assert_eq!(prompt.ask_or("Region", "eu")?, "eu");
+let port = prompt.ask_checked("Port", Some("80"), |typed| typed.parse::<u16>())?;
+assert_eq!(port, 8080);
 assert!(prompt.confirm("Deploy now?", Some(false))?);
-assert_eq!(prompt.choose("Plan", &["free", "team"])?, 1);
+assert_eq!(prompt.choose("Plan", &["free", "team"], Some(1))?, 1);
 let token = prompt.secret("Token")?;
 assert_eq!(token.expose(), "hunter2");
 ```

@@ -10,10 +10,6 @@
     "body": "ok\n# <<< app: x\n"
   },
   "expect": {
-    "ok": {
-      "at": null,
-      "error": "body",
-      "line": null
-    }
+    "error": "body"
   }
 }

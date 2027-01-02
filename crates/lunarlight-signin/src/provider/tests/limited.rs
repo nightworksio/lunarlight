@@ -13,7 +13,7 @@ fn begun_for(
     ports: &Ports,
     provider: &Provider,
     client: Option<&str>,
-) -> Result<Redirect, SignInRefusal> {
+) -> Result<Redirect, SignInError> {
     run(provider.begin(&ports.kv, &ports.random, &ports.clock, client))
 }
 
@@ -34,7 +34,7 @@ fn a_client_is_let_twenty_sign_ins_at_once_and_one_more_every_six_seconds() {
     }
     assert_eq!(
         begun_for(&ports, &provider, Some(CLIENTS[0])).unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(6))
         }
     );
@@ -62,7 +62,7 @@ fn the_application_names_another_rate_and_another_place() {
     assert!(begun_for(&ports, &one, Some(CLIENTS[0])).is_ok());
     assert_eq!(
         begun_for(&ports, &one, Some(CLIENTS[0])).unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(30))
         }
     );
@@ -88,7 +88,7 @@ fn a_device_s_sign_in_is_counted_against_the_same_limit() {
     );
     assert_eq!(
         run(refused).unwrap_err(),
-        SignInRefusal::Throttled {
+        SignInError::Throttled {
             wait: Some(Duration::from_secs(30))
         }
     );
@@ -99,9 +99,9 @@ fn a_device_s_sign_in_is_counted_against_the_same_limit() {
 #[test]
 fn a_store_that_cannot_count_lets_no_sign_in_begin() {
     let ports = Ports::seeded(1);
-    let failing = crate::testing::Failing::after(&ports.kv, "limit", 0);
+    let failing = crate::testing::failing_kv(&ports.kv, "limit", 0);
     let provider = provider();
     let refused = provider.begin(&failing, &ports.random, &ports.clock, Some(CLIENTS[0]));
-    assert!(matches!(run(refused), Err(SignInRefusal::Store { .. })));
+    assert!(matches!(run(refused), Err(SignInError::Store { .. })));
     assert_eq!(kept(&ports), 0);
 }

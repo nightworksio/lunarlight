@@ -1,4 +1,4 @@
-use lunarlight_moth::{Group, RouteError, TestHost};
+use lunarlight_moth::{Group, Pieces, RouteError, Runs, TestHost};
 use lunarlight_spa::{Asset, Page, Spa};
 use lunarlight_testkit::answered;
 
@@ -128,25 +128,87 @@ fn an_app_is_whole_and_takes_no_prefix() {
 }
 
 #[test]
-fn a_304_says_the_tag_its_answer_was_packed_with_here_or_beforehand() {
+fn a_304_says_the_tag_its_answer_was_sent_with() {
     let text = "start();".repeat(400);
     let beforehand = lunarlight_spa::Coding::Brotli;
     let asset = Asset::hashed(SCRIPT, "text/javascript", text.into_bytes());
-    let tag = |asset: Asset| {
+    // The tag of the script, on a host that streams or on one that answers
+    // whole.
+    let tag = |asset: Asset, streams: bool| {
         let site = Spa::new(Page::new(PAGE.as_bytes())).asset(asset);
-        let host = host(App::new(()).spa(site.path("/").site().unwrap()).unwrap());
-        let asked = || host.get(SCRIPT).header("accept-encoding", "gzip, br");
-        let whole = asked().answer().unwrap().into_response();
+        let app = App::new(()).spa(site.path("/").site().unwrap()).unwrap();
+        let runs = if streams {
+            Runs::nothing().streams()
+        } else {
+            Runs::nothing()
+        };
+        let app = answered(app.start(runs)).unwrap().unwrap();
+        let asked = |tag: Option<&str>| {
+            let mut request = http::Request::get(SCRIPT).header("accept-encoding", "gzip, br");
+            if let Some(tag) = tag {
+                request = request.header("if-none-match", tag);
+            }
+            answered(app.answer(request.body(Vec::new()).unwrap())).unwrap()
+        };
+        let whole = asked(None);
+        assert_eq!(Pieces::held_by(&whole).is_some(), streams);
         let tag = whole.headers()["etag"].to_str().unwrap().to_owned();
-        let same = asked().header("if-none-match", &tag).answer().unwrap();
-        let same = same.into_response();
+        let same = asked(Some(&tag));
         assert_eq!(same.status(), StatusCode::NOT_MODIFIED);
+        assert!(Pieces::held_by(&same).is_none(), "it holds nothing to send");
         assert_eq!(same.headers()["etag"], tag);
-        assert_eq!(same.headers()["vary"], whole.headers()["vary"]);
+        assert_eq!(same.headers().get("vary"), whole.headers().get("vary"));
         tag
     };
-    let here = tag(asset.clone());
+    let here = tag(asset.clone(), false);
     assert!(here.starts_with("W/\""), "{here}");
-    let packed = tag(asset.packed(beforehand, "packed".repeat(400).into_bytes()));
-    assert!(packed.starts_with('"'), "{packed}");
+    let streamed = tag(asset.clone(), true);
+    assert!(streamed.starts_with('"'), "{streamed}");
+    for streams in [false, true] {
+        let packed = asset
+            .clone()
+            .packed(beforehand, "packed".repeat(400).into_bytes());
+        let packed = tag(packed, streams);
+        assert!(packed.starts_with('"'), "{packed}");
+    }
+}
+
+#[test]
+fn a_file_is_sent_from_where_the_site_keeps_it_where_its_host_streams() {
+    // Bytes of the program's own, and bytes the site was handed.
+    let lasting = site();
+    let own = Spa::new(Page::new(PAGE.as_bytes()))
+        .asset(Asset::hashed(
+            SCRIPT,
+            "text/javascript",
+            b"start()".to_vec(),
+        ))
+        .path("/")
+        .site()
+        .unwrap();
+    for site in [lasting, own] {
+        let host = host(App::new(()).spa(site.clone()).unwrap());
+        let part = host.get(SCRIPT).header("range", "bytes=0-4").answer();
+        let part = part.unwrap().into_response();
+        assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(part.headers()["content-length"], "5");
+        assert_eq!(part.headers()["content-type"], "text/javascript");
+        assert_eq!(part.body(), b"start");
+        let whole = host.get(SCRIPT).answer().unwrap();
+        whole.status(200).unwrap().text("start()").unwrap();
+        let started = |runs: Runs| {
+            let app = App::new(()).spa(site.clone()).unwrap();
+            let app = answered(app.start(runs)).unwrap().unwrap();
+            let request = http::Request::get(SCRIPT).header("range", "bytes=0-4");
+            answered(app.answer(request.body(Vec::new()).unwrap())).unwrap()
+        };
+        let streamed = started(Runs::nothing().streams());
+        assert_eq!(streamed.status(), StatusCode::PARTIAL_CONTENT);
+        assert!(Pieces::held_by(&streamed).is_some());
+        assert_eq!(streamed.body(), b"");
+        let answered_whole = started(Runs::nothing());
+        assert_eq!(answered_whole.status(), StatusCode::PARTIAL_CONTENT);
+        assert!(Pieces::held_by(&answered_whole).is_none());
+        assert_eq!(answered_whole.body(), b"start");
+    }
 }

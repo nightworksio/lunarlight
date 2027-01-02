@@ -4,27 +4,27 @@ use super::*;
 fn every_kind_has_its_name_and_says_what_it_means() {
     let kinds = [
         (
-            Kind::TooLarge { limit: 2 },
+            Kind::TooLarge { most: 2 },
             "too_large",
             "the file is longer than 2 bytes",
         ),
         (
-            Kind::TooManyLines { limit: 2 },
+            Kind::TooManyLines { most: 2 },
             "too_many_lines",
             "the file has more than 2 lines",
         ),
         (
-            Kind::TooLarge { limit: 1 },
+            Kind::TooLarge { most: 1 },
             "too_large",
             "the file is longer than 1 byte",
         ),
         (
-            Kind::TooManyLines { limit: 1 },
+            Kind::TooManyLines { most: 1 },
             "too_many_lines",
             "the file has more than 1 line",
         ),
         (
-            Kind::TooDeep { limit: 80 },
+            Kind::TooDeep { most: 80 },
             "too_deep",
             "lists and tables are nested deeper than 80",
         ),
@@ -38,6 +38,16 @@ fn every_kind_has_its_name_and_says_what_it_means() {
             Kind::KeyExists,
             "key_exists",
             "the table has that key already",
+        ),
+        (
+            Kind::NoSource,
+            "no_source",
+            "the path in the file to take from names no value",
+        ),
+        (
+            Kind::SourceMismatch,
+            "source_mismatch",
+            "the path in the file to take from steps into a value of another kind",
         ),
         (
             Kind::Refused(Reason::DuplicateKey),
@@ -54,12 +64,14 @@ fn every_kind_has_its_name_and_says_what_it_means() {
 #[test]
 fn only_a_refusal_of_a_reader_or_a_program_carries_a_fix() {
     for kind in [
-        Kind::TooLarge { limit: 1 },
-        Kind::TooManyLines { limit: 1 },
-        Kind::TooDeep { limit: 1 },
+        Kind::TooLarge { most: 1 },
+        Kind::TooManyLines { most: 1 },
+        Kind::TooDeep { most: 1 },
         Kind::NoPath,
         Kind::Mismatch,
         Kind::KeyExists,
+        Kind::NoSource,
+        Kind::SourceMismatch,
     ] {
         assert_eq!(kind.fix(), None, "{kind:?}");
         assert_eq!(Error::asked(kind).fix(), None, "{kind:?}");
@@ -71,7 +83,7 @@ fn only_a_refusal_of_a_reader_or_a_program_carries_a_fix() {
 
 #[test]
 fn an_error_says_where_the_file_is_the_reason_and_nothing_where_it_is_not() {
-    let placed = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
+    let placed = Error::new(Kind::TooManyLines { most: 1 }, "a\nb\n", 2);
     assert_eq!(
         (placed.at(), placed.line(), placed.column()),
         (Some(2), Some(2), Some(1))
@@ -80,10 +92,10 @@ fn an_error_says_where_the_file_is_the_reason_and_nothing_where_it_is_not() {
         placed.to_string(),
         "line 2, column 1: the file has more than 1 line"
     );
-    assert_eq!(placed.reason(), Kind::TooManyLines { limit: 1 });
+    assert_eq!(placed.reason(), Kind::TooManyLines { most: 1 });
     assert_eq!(
         format!("{placed:?}"),
-        "Error { kind: TooManyLines { limit: 1 }, at: Some(2), line: Some(2), column: Some(1), steps: None }"
+        "Error { kind: TooManyLines { most: 1 }, at: Some(2), line: Some(2), column: Some(1), steps: None }"
     );
     let asked = Error::asked(Kind::NoPath);
     assert_eq!(
@@ -154,9 +166,12 @@ fn a_message_with_its_path_names_the_setting_with_its_dots_escaped() {
         lunarlight_said::Says::said(&asked.with_path()).id(),
         "toml.setting"
     );
-    assert_eq!(lunarlight_said::Says::said(&placed).id(), "toml.placed");
+    assert_eq!(
+        lunarlight_said::Says::said(&placed).id(),
+        "said.joined.at_line"
+    );
     // About no one setting, it says what its message says.
-    let unplaced = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
+    let unplaced = Error::new(Kind::TooManyLines { most: 1 }, "a\nb\n", 2);
     assert_eq!(unplaced.with_path().to_string(), unplaced.to_string());
     assert_eq!(
         Error::asked(Kind::KeyExists).with_path().to_string(),

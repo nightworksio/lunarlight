@@ -2,11 +2,11 @@
 // exact: each instant a repeat is compared at is counted here.
 import { expect, test, vi } from 'vitest';
 
-import type * as bytes from '@nightworksio/lunarlight-bytes';
+import type * as bytes from '@nightworksio/lunarlight-shared';
 
 const compared = vi.hoisted(() => ({ times: 0 }));
 
-vi.mock(import('@nightworksio/lunarlight-bytes'), async (original): Promise<typeof bytes> => {
+vi.mock(import('@nightworksio/lunarlight-shared'), async (original): Promise<typeof bytes> => {
     const real = await original();
     return {
         ...real,
@@ -43,4 +43,6 @@ test('repeats of seconds before the window are counted past, not walked', () => 
     expect(fired).toEqual([8_607_600, 8_607_601]);
     // Three days of seconds walked past would be compared hundreds of thousands of times.
     expect(compared.times).toBeLessThan(100);
+    // Each that fired was compared.
+    expect(compared.times).toBeGreaterThanOrEqual(fired.length);
 });

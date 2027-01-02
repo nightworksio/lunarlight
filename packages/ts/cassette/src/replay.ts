@@ -1,12 +1,11 @@
-import { withoutCredentials } from '@nightworksio/lunarlight-problem';
-import type { Said, Says } from '@nightworksio/lunarlight-said';
-import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { inspectedAs, withoutCredentials } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
-import { type Answered, type Exchange, shown } from './cassette.ts';
+import { type Answered, type Exchange, shown, why } from './cassette.ts';
 import type { Cassette } from './file.ts';
 import { listed } from './leak.ts';
-import { Matching } from './matching.ts';
+import { Compared, Matching } from './matching.ts';
 import * as messages from './messages.ts';
 import { type FetchInput, type Sent, sent } from './sent.ts';
 import { Unanswered } from './unanswered.ts';
@@ -16,6 +15,11 @@ export class Strayed extends Error implements Says {
     override readonly name = 'Strayed';
     /** What it says, in no language. */
     readonly said: Said;
+    /**
+     * What {@link unmatched} and then {@link unused} hold, each as a message of its own, for a page
+     * that says them in the reader's language.
+     */
+    readonly lines: readonly Message[];
     /** Each request the cassette holds no answer to, in a line. */
     readonly unmatched: readonly string[];
     /** Each exchange nothing asked for, by its place in the cassette and in a line. */
@@ -23,14 +27,13 @@ export class Strayed extends Error implements Says {
 
     constructor(unmatched: readonly string[], unused: readonly (readonly [number, string])[]) {
         const lines = [
-            ...unmatched.map((request) => `asked, and not recorded: ${request}`),
-            ...unused.map(
-                ([index, request]) => `recorded, and not asked: ${request} (exchange ${index})`,
-            ),
+            ...unmatched.map((request) => messages.strayedUnmatched(request)),
+            ...unused.map(([index, request]) => messages.strayedUnused(request, index)),
         ];
         const message = messages.strayedDiffers(listed(lines));
         super(message.english);
         this.said = message.said;
+        this.lines = lines;
         this.unmatched = unmatched;
         this.unused = unused;
     }
@@ -124,7 +127,7 @@ export class Replay {
         }
         const { answer } = exchange;
         if (typeof answer === 'string') {
-            throw new Unanswered(answer, 'it was recorded as unanswered');
+            throw new Unanswered(answer, 'it was recorded as unanswered', why(exchange));
         }
         return played(answer);
     };
@@ -148,7 +151,8 @@ export class Replay {
 
     /** The exchange that answers `request`. */
     #answering(request: Sent): Exchange | undefined {
-        const found = this.#inOrder ? this.#next(request) : this.#any(request);
+        const compared = new Compared(request);
+        const found = this.#inOrder ? this.#next(compared) : this.#any(compared);
         if (found === undefined) {
             this.#unmatched.push(`${request.method} ${withoutCredentials(request.url)}`);
         }
@@ -157,34 +161,34 @@ export class Replay {
 
     /**
      * The first exchange that matches and has not answered, or the last that matches when
-     * exchanges repeat.
+     * exchanges repeat. One that answered is compared again only for that, so a request costs no
+     * more the later it is asked.
      */
-    #any(request: Sent): Exchange | undefined {
-        let last: Exchange | undefined;
-        for (const [index, exchange] of this.#cassette.exchanges.entries()) {
-            if (this.#matching.matches(exchange.request, request)) {
-                if (this.#answered[index] === false) {
-                    this.#answered[index] = true;
-                    return exchange;
-                }
-                last = this.#repeating ? exchange : undefined;
-            }
+    #any(request: Compared): Exchange | undefined {
+        const { exchanges } = this.#cassette;
+        const matches = (exchange: Exchange) => this.#matching.same(exchange.request, request);
+        const next = exchanges.findIndex(
+            (exchange, index) => this.#answered[index] === false && matches(exchange),
+        );
+        if (next !== -1) {
+            this.#answered[next] = true;
+            return exchanges[next];
         }
-        return last;
+        return this.#repeating ? exchanges.findLast(matches) : undefined;
     }
 
     /**
      * The next exchange, if it matches, or the one before it when exchanges repeat. Exchanges
      * answer in turn, so the next is the first that has not answered.
      */
-    #next(request: Sent): Exchange | undefined {
+    #next(request: Compared): Exchange | undefined {
         let before: Exchange | undefined;
         for (const [index, exchange] of this.#cassette.exchanges.entries()) {
             if (this.#answered[index] === true) {
                 before = exchange;
                 continue;
             }
-            if (this.#matching.matches(exchange.request, request)) {
+            if (this.#matching.same(exchange.request, request)) {
                 this.#answered[index] = true;
                 return exchange;
             }
@@ -192,7 +196,7 @@ export class Replay {
         }
         return this.#repeating &&
             before !== undefined &&
-            this.#matching.matches(before.request, request)
+            this.#matching.same(before.request, request)
             ? before
             : undefined;
     }

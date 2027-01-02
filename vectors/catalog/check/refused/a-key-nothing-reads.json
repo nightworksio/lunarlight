@@ -10,6 +10,7 @@
   "expect": {
     "error": "unknown_key",
     "file": "en.toml",
-    "line": 2
+    "line": 2,
+    "path": "a.notes"
   }
 }

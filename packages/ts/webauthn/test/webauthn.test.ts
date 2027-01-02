@@ -2,8 +2,8 @@
 // bounds each reader keeps.
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { CryptoError, KeyError, PublicKey, base64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { utf8 } from '@nightworksio/lunarlight-shared';
+import { CryptoError, KeyError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -23,6 +23,7 @@ import { coseKey, fromUuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
 import { input, refusal } from './make.ts';
 import { thrown } from './thrown.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 const NOW = new Date(1_800_000_000_000);
@@ -73,6 +74,8 @@ describe('a relying party', () => {
             { roots: { packed: 'root' } },
             { roots: { packed: ['root'] } },
             { unrooted: 'Allowed' },
+            { unnamedTop: 'Allowed' },
+            { unnamedTop: true },
             { keystore: 'cloud' },
             { counter: 'decreasing' },
             { backup: true },
@@ -569,7 +572,7 @@ test('an AAGUID is written as a UUID in lower case alone', () => {
 test('the refusal one passes on is private in what it says', () => {
     const error = new WebAuthnError('chain', new x509.ChainError('no_root'));
     expect(JSON.parse(JSON.stringify(error.said))).toEqual({
-        id: 'webauthn.because',
+        id: 'said.joined.because_withheld',
         arguments: { what: { id: 'webauthn.kind.chain', arguments: {} }, reason: null },
     });
     expect(error.said.given[1]?.argument).toMatchObject({

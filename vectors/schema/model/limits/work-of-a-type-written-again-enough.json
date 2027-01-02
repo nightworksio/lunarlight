@@ -1,0 +1,45 @@
+{
+  "component": "schema",
+  "case": "model/limits/work-of-a-type-written-again-enough",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"properties\": {\"a\": {\"$ref\": \"#/properties/b\"}, \"b\": {\"type\": \"string\"}}}"
+      ]
+    ],
+    "limits": {
+      "work": 17
+    }
+  },
+  "expect": {
+    "ok": {
+      "definitions": [],
+      "entry": {
+        "inline": {
+          "struct": {
+            "fields": [
+              {
+                "name": "a",
+                "type": {
+                  "string": null
+                },
+                "required": false,
+                "doc": null
+              },
+              {
+                "name": "b",
+                "type": {
+                  "string": null
+                },
+                "required": false,
+                "doc": null
+              }
+            ],
+            "rest": "open"
+          }
+        }
+      }
+    }
+  }
+}

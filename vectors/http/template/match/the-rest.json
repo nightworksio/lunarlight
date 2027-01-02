@@ -1,0 +1,53 @@
+{
+  "component": "http",
+  "case": "template/match/the-rest",
+  "input": {
+    "template": "/files/{owner}/{+path}",
+    "paths": [
+      "/files/ada/a",
+      "/files/ada/a/b/c",
+      "/files/ada/a%2Fb/%20",
+      "/files/ada/a/",
+      "/files/ada/",
+      "/files/ada",
+      "/files/ada//a",
+      "/files/ada/a//b",
+      "/files/ada/a//",
+      "/files/ada/a/../b",
+      "/files/ada/a/%2e",
+      "/files//a",
+      "/files/ada/a?b",
+      "/other/ada/a"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "owner": "ada",
+        "path": "a"
+      },
+      {
+        "owner": "ada",
+        "path": "a/b/c"
+      },
+      {
+        "owner": "ada",
+        "path": "a%2Fb/%20"
+      },
+      {
+        "owner": "ada",
+        "path": "a/"
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

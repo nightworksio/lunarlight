@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-after-a-plain-value-that-goes-on-is-none",
+  "input": {
+    "text": "token:\n\n  hunter2\n- more\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "token:\n\n  [REDACTED]\n- more\nnext",
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

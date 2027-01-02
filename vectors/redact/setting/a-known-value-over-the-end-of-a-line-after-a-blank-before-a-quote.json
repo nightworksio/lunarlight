@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-known-value-over-the-end-of-a-line-after-a-blank-before-a-quote",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "two\n"
+        }
+      ]
+    },
+    "text": "token:a two\n\" more"
+  },
+  "expect": {
+    "ok": {
+      "text": "token:[REDACTED] [REDACTED]\" more",
+      "report": {
+        "key:token": 1,
+        "known": 1
+      }
+    }
+  }
+}

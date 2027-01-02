@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["fetch", "deno", "bun", "cloudflare", "wasm"]
+categories = ["web-programming::http-server", "wasm"]
 
 # What the tests serve in Node and inside workerd: the application every host
 # is held to, as one module.
@@ -15,10 +17,18 @@ publish.workspace = true
 name = "conformance_fetch"
 crate-type = ["cdylib"]
 
+[features]
+# The errors of the ports, `lunarlight-moth-fetch-handler`'s, convert into a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in more of the error model than the application does.
+problem = ["lunarlight-moth-fetch-handler/problem"]
+
 [dependencies]
 # The time and random bytes the application is handed, which each request's
 # id is drawn from as well; on wasm each reaches the JavaScript host.
 lunarlight-clock.workspace = true
+# The lines the application and its host write.
+lunarlight-log.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
 # The application, its scheduled jobs and the job an answer wakes.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
@@ -27,8 +37,13 @@ lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 lunarlight-moth-fetch-handler.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+# A future of an event run by its own request.
+lunarlight-apart.workspace = true
 lunarlight-clock = { workspace = true, features = ["js"] }
 lunarlight-rand = { workspace = true, features = ["js"] }
+# The rules of which addresses are out on the internet, which the JavaScript
+# that connects to one asks.
+lunarlight-egress.workspace = true
 # The runtime's `setTimeout`, which a job an answer woke waits on.
 lunarlight-egress-fetch.workspace = true
 # The runtime's values, its request and its response, which the functions
@@ -40,18 +55,33 @@ wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["Request", "Response"] }
 
 [dev-dependencies]
-# The policy the example's `/ports` asks the sockets for.
+# The rules above, held to the vectors, and the policy the example's `/ports`
+# asks the sockets for.
 lunarlight-egress.workspace = true
 # The headers the tests trust.
 http.workspace = true
 # The example's application, the one every host is held to, with its rate
 # limit and its `Idempotency-Key`, kept in memory.
 lunarlight-moth = { workspace = true, features = ["compression", "idempotency", "limit"] }
+# A gate of one turn, which the requests of the example wait for one another at.
+lunarlight-pace.workspace = true
+# The rules a panic passes through, and a secret an application knows.
+lunarlight-redact.workspace = true
+lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
-lunarlight-testkit.workspace = true
+# A timer that stands still, which a request's limits are held to.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+# The shared vectors of which addresses are public, as they are written.
+serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+# Its code is for a JavaScript host alone, and docs.rs builds Linux's
+# documentation by itself, which would hold next to nothing.
+all-features = true
+targets = ["wasm32-unknown-unknown"]
 
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.

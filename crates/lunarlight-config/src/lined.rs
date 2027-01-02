@@ -20,30 +20,44 @@ pub(crate) struct Line {
 ///
 /// # Errors
 ///
-/// [`Kind::TooLarge`] for a text longer than `limits` allow, and
-/// [`Kind::TooManyLines`] at the first line past them.
+/// As [`within`] for these line ends.
 pub(crate) fn lines(text: &str, limits: Limits) -> Result<Vec<Line>, Error> {
-    if text.len() > limits.most_bytes() {
-        let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
-        };
-        return Err(Error::new(kind, text, limits.most_bytes()));
-    }
-    let mut lines = Vec::new();
-    for line in split(text, Ends::Newline).filter(|line| !line.whole.is_empty()) {
-        if lines.len() == limits.most_lines() {
-            let kind = Kind::TooManyLines {
-                limit: limits.most_lines(),
-            };
-            return Err(Error::new(kind, text, line.whole.start));
-        }
-        lines.push(Line {
+    within(text, limits, Ends::Newline)?;
+    Ok(split(text, Ends::Newline)
+        .filter(|line| !line.whole.is_empty())
+        .map(|line| Line {
             start: line.whole.start,
             content: line.content.end,
             end: line.whole.end,
-        });
+        })
+        .collect())
+}
+
+/// Holds `text` to `limits`, its lines counted as its format's `ends` end
+/// them, the ends its errors are placed on too: so a file's lines are one
+/// count to the bound and to every error about it.
+///
+/// # Errors
+///
+/// [`Kind::TooLarge`] for a text longer than `limits` allow, and
+/// [`Kind::TooManyLines`] at the first line past them.
+pub(crate) fn within(text: &str, limits: Limits, ends: Ends) -> Result<(), Error> {
+    if text.len() > limits.most_bytes() {
+        let kind = Kind::TooLarge {
+            most: limits.most_bytes(),
+        };
+        return Err(Error::placed(kind, text, ends, limits.most_bytes()));
     }
-    Ok(lines)
+    let past = split(text, ends)
+        .filter(|line| !line.whole.is_empty())
+        .nth(limits.most_lines());
+    if let Some(line) = past {
+        let kind = Kind::TooManyLines {
+            most: limits.most_lines(),
+        };
+        return Err(Error::placed(kind, text, ends, line.whole.start));
+    }
+    Ok(())
 }
 
 /// The line end the text's first line ends with, `\r\n` or `\n`, or `\n`
@@ -85,6 +99,28 @@ mod tests {
             ("too_many_lines", Some(4), Some(3))
         );
         assert!(lines("a\nb\n", Limits::new().lines(2)).is_ok());
+    }
+
+    #[test]
+    fn a_format_s_lines_are_one_count_to_the_bound_and_to_its_errors() {
+        // A lone `\r` ends a line where the format says so, and not where
+        // it does not.
+        let text = "a\rb\rc";
+        let refused = within(text, Limits::new().lines(2), Ends::All).unwrap_err();
+        assert_eq!(
+            (refused.kind(), refused.at(), refused.line()),
+            ("too_many_lines", Some(4), Some(3))
+        );
+        assert!(within(text, Limits::new().lines(3), Ends::All).is_ok());
+        assert!(within(text, Limits::new().lines(1), Ends::Newline).is_ok());
+        let refused = within("a\rbc", Limits::new().bytes(3), Ends::All).unwrap_err();
+        assert_eq!(
+            (refused.kind(), refused.at(), refused.line()),
+            ("too_large", Some(3), Some(2))
+        );
+        let refused = within("a\rbc", Limits::new().bytes(3), Ends::Newline).unwrap_err();
+        assert_eq!(refused.line(), Some(1));
+        assert!(within("abc", Limits::new().bytes(3), Ends::All).is_ok());
     }
 
     #[test]

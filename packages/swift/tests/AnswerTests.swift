@@ -10,6 +10,7 @@ import XCTest
 @testable import LunarlightHTTP
 @testable import LunarlightLocale
 @testable import LunarlightMessageFormat
+@testable import LunarlightOpenID
 @testable import LunarlightProblem
 @testable import LunarlightRedact
 @testable import LunarlightSchedule
@@ -127,16 +128,19 @@ final class AnswerTests: XCTestCase {
     }
 
     func testAStretchThatCannotBeReadIsNoHoursThatDoNotHold() throws {
-        let start = "2026-12-27T22:00:00Z"
-        let end = "2026-12-28T07:00:00Z"
-        try holds(#"[{"holds":true,"start":"\#(start)","end":"\#(end)"}]"#) {
+        // 22:00 on 2026-12-27 and 07:00 on the day after, in UTC.
+        let start: JSON = ["milliseconds": .whole(1_798_408_800_000)]
+        let end: JSON = ["milliseconds": .whole(1_798_441_200_000)]
+        try holds(#"[{"holds":true,"start":\#(start.written),"end":\#(end.written)}]"#) {
             _ = try QuietHours.Stretch.each($0, of: 1)
         }
         XCTAssertEqual(
             try QuietHours.Stretch.each([["holds": false, "start": .null, "end": .null]], of: 1), [nil])
         for one in [
-            ["holds": false, "start": .text(start), "end": .null], ["holds": false, "start": .null, "end": .text(end)],
-            ["holds": true, "start": .null, "end": .null], ["holds": true, "start": "noon", "end": .text(end)],
+            ["holds": false, "start": start, "end": .null], ["holds": false, "start": .null, "end": end],
+            ["holds": true, "start": .null, "end": .null],
+            ["holds": true, "start": "2026-12-27T22:00:00Z", "end": end],
+            ["holds": true, "start": .whole(1_798_408_800_000), "end": end],
         ] as [JSON] {
             fails([one], one.written) { _ = try QuietHours.Stretch.each($0, of: 1) }
         }
@@ -228,12 +232,9 @@ final class AnswerTests: XCTestCase {
     }
 
     func testAnAnswerOfAWebhookIsReadWholeOrNotAtAll() throws {
-        try holds(
-            #"{"scheme":"stripe","proof":"signed","id":"stripe:1","until":"2026-12-27T00:00:00Z"}"#,
-            Mild(nullable: ["id", "until"])
-        ) { _ = try Verified.Proven($0) }
-        try holds(#"{"issuer":"https://a.example","key_id":"1"}"#, Mild(nullable: ["key_id"])) {
-            _ = try IDTokenRules.Screened(read: $0)
+        let proven = #"{"scheme":"stripe","proof":"signed","id":"stripe:1","until":{"milliseconds":1798329600000},"#
+        try holds(proven + #""key":"1","digest":"00"}"#, Mild(nullable: ["id", "until", "key", "digest"])) {
+            _ = try Verified.Proven($0)
         }
         try holds(#"{"endorsed":["1"],"passed_over":["2"]}"#, Mild(nullable: ["endorsed[]"])) {
             _ = try Bot.Endorsement(read: $0)
@@ -241,6 +242,15 @@ final class AnswerTests: XCTestCase {
         try holds(#"[["a","b"]]"#) { _ = try $0.needed(\.asHeaders) }
         try holds(#"{"what":"exp","timing":"expired"}"#, Mild(omissible: ["what", "timing"])) {
             _ = try WebhookRefusal(EngineError(kind: "outside_tolerance", message: "", detail: $0))
+        }
+    }
+
+    func testAnAnswerOfAnIDTokenIsReadWholeOrNotAtAll() throws {
+        try holds(#"{"issuer":"https://a.example","key_id":"1"}"#, Mild(nullable: ["key_id"])) {
+            _ = try IDTokenRules.Screened(read: $0)
+        }
+        try holds(#"{"what":"exp","timing":"expired"}"#, Mild(omissible: ["what", "timing"])) {
+            _ = try OpenIDRefusal(EngineError(kind: "outside_tolerance", message: "", detail: $0))
         }
     }
 
@@ -275,7 +285,7 @@ final class AnswerTests: XCTestCase {
         try holds(#"[{"kind":"k","name":"n","meant":"one",\#(place)}]"#, Mild(nullable: ["meant"])) {
             _ = try Message.findings($0)
         }
-        try holds(#"{"text":"a","parts":["a"],"errors":[{"kind":"k",\#(place)}]}"#, Mild(any: ["parts[]"])) {
+        try holds(#"{"text":"a","parts":["a"],"errors":[{"kind":"k","line":1,\#(place)}]}"#, Mild(any: ["parts[]"])) {
             _ = try MessageFormatter.Formatted(read: $0)
         }
         try holds(#"{"one":"n = 1"}"#, Mild(omissible: ["one"])) { _ = try PluralRules.categories($0) }

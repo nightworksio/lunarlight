@@ -1,6 +1,6 @@
 //! Keys whose value is removed whatever it looks like.
 
-use lunarlight_secret::withheld::{
+use lunarlight_withheld::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
     plain_name,
 };
@@ -47,6 +47,15 @@ pub(crate) const CREDENTIALS: &[&str] = &[
     "x_goog_signature",
     "x_gotify_key",
     "openticket_identifier",
+    "session_id",
+    "sid",
+    "phpsessid",
+    "jsessionid",
+    "app_key",
+    "secret_key_base",
+    "code_verifier",
+    "passcode",
+    "credentials",
 ];
 
 /// What says how something went, and is no password.
@@ -92,21 +101,39 @@ struct Entry {
 }
 
 impl Entry {
+    /// Whether `compared` ends with it. Its last byte alone tells most names
+    /// apart.
+    fn ends(&self, compared: &str) -> bool {
+        let last = self.plain.as_bytes().last();
+        (last.is_none() || last == compared.as_bytes().last()) && compared.ends_with(&self.plain)
+    }
+
     /// Whether it holds `written`, which is `compared` as a key is compared.
     fn holds(&self, written: &str, compared: &str) -> bool {
         match self.how {
             How::Whole => compared == self.plain,
-            How::Holding => compared.contains(&self.plain),
-            How::Ending => compared.ends_with(&self.plain),
+            How::Holding => holds_word(compared, &self.plain),
+            How::Ending => self.ends(compared),
             How::LastWord => {
-                compared.ends_with(&self.plain)
+                self.ends(compared)
                     && (has_last_word(written, &self.plain) || is_account(written.as_bytes()))
             }
             How::Word => written
-                .split(|character: char| !character.is_ascii_alphanumeric())
-                .any(|word| word.eq_ignore_ascii_case(&self.plain)),
+                .as_bytes()
+                .split(|byte| !byte.is_ascii_alphanumeric())
+                .any(|word| word.eq_ignore_ascii_case(self.plain.as_bytes())),
         }
     }
+}
+
+/// Whether `word` is in `name`. A name is a few bytes long, where the search the
+/// standard library readies costs more than looking.
+fn holds_word(name: &str, word: &str) -> bool {
+    (0..name.len()).any(|at| {
+        name.as_bytes()
+            .get(at..)
+            .is_some_and(|rest| rest.starts_with(word.as_bytes()))
+    })
 }
 
 /// The keys whose value is removed whatever it contains.
@@ -126,8 +153,11 @@ impl Keys {
     }
 
     /// The keys whose value is a credential: `authorization`, `cookie`,
-    /// `password`, `access_token` and their kind, and every key that ends as
-    /// one of them does: `DB_PASSWORD`, `stripe_secret_key`.
+    /// `password`, `access_token` and their kind, a session's id, an
+    /// application's key (`APP_KEY`, `SECRET_KEY_BASE`) and a PKCE verifier,
+    /// and every key that ends as one of them does: `DB_PASSWORD`,
+    /// `stripe_secret_key`, `RAILS_MASTER_KEY`. A one-time code, a PIN, is
+    /// left: `pin` and `code` are ordinary words.
     #[must_use]
     pub fn credentials() -> Self {
         Self::none()

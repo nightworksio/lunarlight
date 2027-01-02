@@ -1,5 +1,6 @@
 use super::*;
-use crate::csp::{Directive, Source};
+use crate::base::Plain;
+use crate::csp::{Directive, ReportGroup, Source};
 
 /// The value of the header `name` that `headers` write over TLS, where they
 /// write one.
@@ -64,7 +65,7 @@ fn each_part_left_out_takes_its_header_alone() {
     assert_eq!(left(SecurityPart::Framing), but("x-frame-options"));
     let unframed = strict.clone().without(SecurityPart::Framing);
     let policy = value(&unframed, "content-security-policy").unwrap();
-    assert!(!policy.contains(ANCESTORS), "{policy}");
+    assert!(!policy.contains("frame-ancestors"), "{policy}");
     // Who may frame a page is said without the rest of the policy.
     let unheld = strict.clone().without(SecurityPart::Csp);
     assert_eq!(
@@ -126,4 +127,167 @@ fn hsts_and_the_referrer_are_written_as_they_are_set() {
         let headers = strict().referrer(policy);
         assert_eq!(value(&headers, "referrer-policy").as_deref(), Some(name));
     }
+}
+
+/// The feature `name`.
+fn feature(name: &str) -> Feature {
+    Feature::new(name).unwrap()
+}
+
+/// The report group `name`.
+fn group(name: &str) -> ReportGroup {
+    ReportGroup::new(name).unwrap()
+}
+
+/// The endpoint `url`.
+fn endpoint(url: &str) -> Base {
+    Base::endpoint(url, Plain::Refused).unwrap()
+}
+
+/// The set with a part of each kind the strict set leaves to the caller.
+fn full() -> SecurityHeaders {
+    SecurityHeaders::strict()
+        .opener(OpenerPolicy::SameOriginAllowPopups)
+        .resource(ResourcePolicy::SameSite)
+        .allowing_nobody(feature("camera"))
+        .allowing_own_origin(
+            feature("geolocation"),
+            [HostName::new("Maps.Example").unwrap()],
+        )
+        .allowing_anyone(feature("fullscreen"))
+        .allowing_own_origin(feature("payment"), [])
+        .reporting_to(group("csp"), endpoint("https://r.example/csp?a=b"))
+        .reporting_to(group("default"), endpoint("https://r.example/all"))
+}
+
+#[test]
+fn the_parts_the_strict_set_leaves_to_the_caller_follow_its_own() {
+    let written = full().write(None, true);
+    let names: Vec<&str> = written.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "content-security-policy",
+            "strict-transport-security",
+            "x-content-type-options",
+            "referrer-policy",
+            "x-frame-options",
+            "cross-origin-opener-policy",
+            "cross-origin-resource-policy",
+            "permissions-policy",
+            "reporting-endpoints",
+        ]
+    );
+    let value = |name| value(&full(), name).unwrap();
+    assert_eq!(
+        value("cross-origin-opener-policy"),
+        "same-origin-allow-popups"
+    );
+    assert_eq!(value("cross-origin-resource-policy"), "same-site");
+    assert_eq!(
+        value("permissions-policy"),
+        "camera=(), geolocation=(self \"https://maps.example\"), fullscreen=*, payment=(self)"
+    );
+    assert_eq!(
+        value("reporting-endpoints"),
+        "csp=\"https://r.example/csp?a=b\", default=\"https://r.example/all\""
+    );
+    assert_eq!(quoted(r#"a"b\c"#), r#""a\"b\\c""#);
+    for part in [
+        SecurityPart::Opener,
+        SecurityPart::Resource,
+        SecurityPart::Permissions,
+        SecurityPart::Reporting,
+    ] {
+        let every = full().write(None, true);
+        let left = full().without(part).write(None, true);
+        assert_eq!(left.len(), every.len() - 1, "{part:?}");
+    }
+    assert_eq!(
+        full()
+            .without(SecurityPart::Opener)
+            .without(SecurityPart::Resource)
+            .without(SecurityPart::Permissions)
+            .without(SecurityPart::Reporting),
+        SecurityHeaders::strict()
+    );
+}
+
+#[test]
+fn a_feature_or_a_group_said_again_keeps_its_place_and_takes_the_last() {
+    let headers = SecurityHeaders::strict()
+        .allowing_anyone(feature("camera"))
+        .allowing_nobody(feature("usb"))
+        .allowing_own_origin(feature("camera"), [])
+        .reporting_to(group("a"), endpoint("https://a.example/"))
+        .reporting_to(group("b"), endpoint("https://b.example/"))
+        .reporting_to(group("a"), endpoint("https://c.example/"));
+    assert_eq!(
+        value(&headers, "permissions-policy").as_deref(),
+        Some("camera=(self), usb=()")
+    );
+    assert_eq!(
+        value(&headers, "reporting-endpoints").as_deref(),
+        Some("a=\"https://c.example/\", b=\"https://b.example/\"")
+    );
+}
+
+#[test]
+fn each_opener_and_resource_policy_is_written_by_its_name() {
+    for (policy, name) in [
+        (OpenerPolicy::SameOrigin, "same-origin"),
+        (
+            OpenerPolicy::SameOriginAllowPopups,
+            "same-origin-allow-popups",
+        ),
+        (OpenerPolicy::NoopenerAllowPopups, "noopener-allow-popups"),
+        (OpenerPolicy::UnsafeNone, "unsafe-none"),
+    ] {
+        let headers = SecurityHeaders::strict().opener(policy);
+        assert_eq!(policy.name(), name);
+        assert_eq!(
+            value(&headers, "cross-origin-opener-policy").as_deref(),
+            Some(name)
+        );
+    }
+    for (policy, name) in [
+        (ResourcePolicy::SameOrigin, "same-origin"),
+        (ResourcePolicy::SameSite, "same-site"),
+        (ResourcePolicy::CrossOrigin, "cross-origin"),
+    ] {
+        let headers = SecurityHeaders::strict().resource(policy);
+        assert_eq!(policy.name(), name);
+        assert_eq!(
+            value(&headers, "cross-origin-resource-policy").as_deref(),
+            Some(name)
+        );
+    }
+}
+
+#[test]
+fn a_feature_is_held_to_the_grammar_of_a_key() {
+    for kept in ["camera", "*", "a.b_c-d*0"] {
+        assert_eq!(Feature::new(kept).unwrap().as_str(), kept);
+    }
+    for refused in ["", "Camera", "0a", "-a", "a b", "a=b", "a,b"] {
+        assert_eq!(Feature::new(refused), Err(NameError), "{refused:?}");
+    }
+}
+
+#[test]
+fn who_may_frame_a_page_stands_in_for_the_policy_s_own_where_it_is_said() {
+    let csp = Csp::new()
+        .set(Directive::FrameAncestors, [Source::SelfOnly])
+        .set(Directive::DefaultSrc, [Source::SelfOnly]);
+    let headers = SecurityHeaders::strict().csp(csp);
+    assert_eq!(
+        value(&headers, "content-security-policy").as_deref(),
+        Some("default-src 'self'; frame-ancestors 'none'")
+    );
+    let own = headers.without(SecurityPart::Framing);
+    assert_eq!(
+        value(&own, "content-security-policy").as_deref(),
+        Some("frame-ancestors 'self'; default-src 'self'")
+    );
+    assert_eq!(value(&own, "x-frame-options"), None);
 }

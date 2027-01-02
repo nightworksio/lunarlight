@@ -1,6 +1,6 @@
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { thrownAs, trimmedEnd } from '@nightworksio/lunarlight-shared';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
-import { malformed } from '@nightworksio/lunarlight-http';
+import { UNCONNECTED, type Unconnected, malformed } from '@nightworksio/lunarlight-http';
 import { messageOf } from '@nightworksio/lunarlight-said';
 import { type Secret, inspectedAs, withoutSecrets } from '@nightworksio/lunarlight-secret';
 
@@ -16,7 +16,7 @@ import {
 } from './cassette.ts';
 import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
-import type { ReadError } from './read.ts';
+import { ReadError, writes } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
 import { type Fetch, type FetchInput, type Sent, requested, sent } from './sent.ts';
 
@@ -123,7 +123,7 @@ export class Recorder {
             // empty.
             const failed = failure(error);
             if (failed !== undefined) {
-                this.#exchanges[index] = this.#exchange(asked, failed, began);
+                this.#exchanges[index] = this.#exchange(asked, failed, began, unmade(error));
             }
             throw error;
         }
@@ -131,25 +131,34 @@ export class Recorder {
         return response;
     };
 
-    #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
+    #exchange(
+        request: Asked,
+        answer: Answered | Failure,
+        began: Date,
+        unconnected?: Unconnected,
+    ): Exchange {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
-            // A clock that went back took no time.
-            latencyMs = took <= LONGEST ? Math.max(took, 0) : 0;
+            // A clock that went back or tells no time took no time, and one past what the field
+            // holds took the longest it holds.
+            latencyMs = Number.isNaN(took) ? 0 : Math.min(Math.max(took, 0), LONGEST);
         }
-        return { request, answer, latencyMs };
+        return { request, answer, unconnected, latencyMs };
     }
 
     /**
-     * What was recorded, scrubbed.
+     * What was recorded, scrubbed, and dated by when the first request was made. A time the format
+     * does not write, one before the year 0 or an invalid `Date`, leaves it undated: a clock that
+     * failed does not take the recording with it.
      *
      * @throws {@link Refused} where it still holds a credential, or cannot be written.
      */
     cassette(): Cassette {
+        const began = this.#began ?? this.#clock.now();
         const recorded = new Cassette(
             this.#exchanges.filter((exchange) => exchange !== undefined),
-            this.#began ?? this.#clock.now(),
+            writes(began) ? began : undefined,
         );
         const scrub = this.#scrub.knowing(this.#secrets.map((secret) => secret.expose()));
         try {
@@ -158,7 +167,7 @@ export class Recorder {
         } catch (error) {
             throw error instanceof Refused
                 ? error
-                : new Refused('format', messageOf(error as ReadError));
+                : new Refused('format', messageOf(thrownAs(error, ReadError)));
         }
     }
 
@@ -202,4 +211,10 @@ function failure(error: unknown): Failure | undefined {
     return (
         FAILURES.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
     );
+}
+
+/** Why no connection was made, where `error` says so, as the http package's `HttpError` does. */
+function unmade(error: unknown): Unconnected | undefined {
+    const { unconnected } = (error ?? {}) as { unconnected?: unknown };
+    return UNCONNECTED.find((one) => one === unconnected);
 }

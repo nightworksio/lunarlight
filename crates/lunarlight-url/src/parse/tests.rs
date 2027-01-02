@@ -107,3 +107,44 @@ fn an_opaque_path_ends_where_its_query_its_fragment_or_the_text_does() {
         assert_eq!(path(input), Ok(Path::Opaque(written.to_owned())), "{input}");
     }
 }
+
+#[test]
+fn each_at_sign_of_a_login_but_the_last_is_written_into_the_password() {
+    let input = format!("http://:{}h/", "@".repeat(4096));
+    let url = parse(&input, None).unwrap();
+    assert_eq!(url.password.expose(), &"%40".repeat(4095));
+    assert_eq!(url.username, "");
+    let url = parse("http://a@b:c@d:e@h/", None).unwrap();
+    assert_eq!(url.username, "a%40b");
+    assert_eq!(url.password.expose(), "c%40d%3Ae");
+}
+
+#[test]
+fn a_password_is_the_url_s_whether_its_host_follows_or_not() {
+    let url = parse("http://u:p@h/", None).unwrap();
+    assert_eq!(url.password.expose(), "p");
+    assert_eq!(parse("http://u:p@/", None), Err(Error::HostMissing));
+    let url = parse("http://h/", None).unwrap();
+    assert_eq!(url.password.expose(), "");
+}
+
+#[test]
+fn a_text_is_read_up_to_its_most_bytes_and_refused_past_them() {
+    let run = "a".repeat(65_527);
+    let at = format!("http://h/{run}");
+    assert_eq!((at.len(), MOST_URL_BYTES), (65_536, 65_536));
+    assert!(parse(&at, None).is_ok());
+    assert_eq!(parse(&format!("{at}b"), None), Err(Error::TooLong));
+    // The spaces at its ends count, though they are taken off before it is
+    // read, and so do the bytes of a character written in more than one.
+    assert_eq!(parse(&format!(" {at}"), None), Err(Error::TooLong));
+    let wide = format!("http://h/{}ab", "\u{e9}".repeat(32_763));
+    assert_eq!(wide.len(), 65_537);
+    assert_eq!(parse(&wide, None), Err(Error::TooLong));
+    // Read against a base, the text alone is held to it.
+    let base = parse("http://h/", None).unwrap();
+    let path = format!("/{run}aaaaaaaa");
+    assert_eq!(path.len(), 65_536);
+    assert!(parse(&path, Some(&base)).is_ok());
+    assert_eq!(parse(&format!("{path}b"), Some(&base)), Err(Error::TooLong));
+}

@@ -1,0 +1,83 @@
+{
+  "component": "facts",
+  "case": "php/errors/nested-without-brackets",
+  "input": {
+    "language": "php",
+    "source": "<?php f('before'); (int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)(int)$lost; f('lost too');"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  16,
+                  1,
+                  9
+                ],
+                "text": {
+                  "pieces": [
+                    "before"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            6,
+            17,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            659,
+            659,
+            1,
+            660
+          ],
+          "kind": "syntax",
+          "parser": "expected"
+        },
+        {
+          "at": [
+            659,
+            690,
+            1,
+            660
+          ],
+          "kind": "nesting_too_deep"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            8,
+            16,
+            1,
+            9
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "before"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

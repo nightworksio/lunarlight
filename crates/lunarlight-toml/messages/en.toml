@@ -3,30 +3,20 @@
 
 # What is wrong with a file or a change to it, in one sentence.
 
-[kind.too_large]
-note = "TOML is a way to write settings as text, a setting on each line."
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file is longer than {$limit :integer useGrouping=never} byte}}
-* {{the file is longer than {$limit :integer useGrouping=never} bytes}}
-"""
-arguments.limit = { kind = "whole", shown = "public" }
-
 [kind.too_many_lines]
 note = "TOML is a way to write settings as text, a setting on each line."
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{the file has more than {$limit :integer useGrouping=never} line}}
-* {{the file has more than {$limit :integer useGrouping=never} lines}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file has more than {$most :integer useGrouping=never} line}}
+* {{the file has more than {$most :integer useGrouping=never} lines}}
 """
-arguments.limit = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.too_deep]
 note = "A list holds values in order, and a table is a group of settings under one name."
-message = "lists and tables are nested deeper than {$limit :integer useGrouping=never}"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "lists and tables are nested deeper than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
 
 [kind.no_path]
 note = "The path names a setting in the file by the keys that lead to it."
@@ -39,6 +29,14 @@ message = "the path steps into a value of another kind"
 [kind.key_exists]
 note = "A table is a group of settings under one name. A key is the name of a setting."
 message = "the table has that key already"
+
+[kind.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "the path in the file to take from names no value"
+
+[kind.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "the path in the file to take from steps into a value of another kind"
 
 # Why a reader or the program refuses it, in one sentence.
 
@@ -82,14 +80,49 @@ message = "a value holds more or fewer items than its setting takes"
 note = "It is said of a setting that takes one of a few names."
 message = "a value is not one of the names its setting takes"
 
-# The whole of it: where it is, and then what is wrong, one of the messages above.
+# How whoever wrote the file puts it right, one sentence for each reason above.
 
-[placed]
-note = "The column is the place of the character on its line, counted from 1."
-message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}: {$fault}"
-arguments.line = { kind = "whole", shown = "public" }
-arguments.column = { kind = "whole", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
+[fix.toml]
+note = "It is shown beside what is wrong with the file."
+message = "Correct the file at that place, as TOML writes it."
+
+[fix.refused_setting]
+note = "It is shown beside what is wrong with the file."
+message = "Change the setting at that place to one this application takes."
+
+[fix.duplicate_key]
+note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
+message = "Keep one of the two, or move one into the table it belongs in."
+
+[fix.unknown_field]
+note = "It is shown beside what is wrong with the file."
+message = "Take the setting out, or correct its name."
+
+[fix.missing_field]
+note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
+message = "Add the setting to the table it belongs in."
+
+[fix.duplicate_field]
+note = "It is shown beside what is wrong with the file."
+message = "Keep one of the two."
+
+[fix.invalid_type]
+note = "It is shown beside what is wrong with the file."
+message = "Write the value as the type the setting takes, such as text in quotes."
+
+[fix.invalid_value]
+note = "It is shown beside what is wrong with the file."
+message = "Write a value the setting takes."
+
+[fix.invalid_length]
+note = "It is shown beside what is wrong with the file."
+message = "Give the setting as many items as it takes."
+
+[fix.unknown_variant]
+note = "It is shown beside what is wrong with the file."
+message = "Write one of the names the setting takes."
+
+# The whole of it: where it is, and then what is wrong, one of the messages above.
 
 [placed_setting]
 note = "The setting is named by the keys that lead to it, such as server.port."
@@ -122,6 +155,14 @@ message = "The path goes through a setting of another kind than it names."
 [explained.what.key_exists]
 note = "TOML is a way to write settings as text, a setting on each line."
 message = "The file has that setting already."
+
+[explained.what.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "The path names no setting the file to take from has."
+
+[explained.what.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "The path goes through a setting of the file to take from of another kind than it names, or names no section of it."
 
 [explained.what.duplicate_key]
 note = "A key is the name of a setting. A table is a group of settings under one name."
@@ -179,42 +220,10 @@ message = "Check each step of the path against what the file holds there."
 note = "TOML is a way to write settings as text, a setting on each line."
 message = "Set the setting that is there, or add one of another name."
 
-[explained.todo.refused]
-note = "It is shown beside what is wrong with the file."
-message = "Correct the file at that place, as TOML writes it."
+[explained.todo.no_source]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "Check the path against the file to take from."
 
-[explained.todo.refused_setting]
-note = "It is shown beside what is wrong with the file."
-message = "Change the setting at that place to one this application takes."
-
-[explained.todo.duplicate_key]
-note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
-message = "Keep one of the two, or move one into the table it belongs in."
-
-[explained.todo.unknown_field]
-note = "It is shown beside what is wrong with the file."
-message = "Take the setting out, or correct its name."
-
-[explained.todo.missing_field]
-note = "It is shown beside what is wrong with the file. A table is a group of settings under one name."
-message = "Add the setting to the table it belongs in."
-
-[explained.todo.duplicate_field]
-note = "It is shown beside what is wrong with the file."
-message = "Keep one of the two."
-
-[explained.todo.invalid_type]
-note = "It is shown beside what is wrong with the file."
-message = "Write the value as the type the setting takes, such as text in quotes."
-
-[explained.todo.invalid_value]
-note = "It is shown beside what is wrong with the file."
-message = "Write a value the setting takes."
-
-[explained.todo.invalid_length]
-note = "It is shown beside what is wrong with the file."
-message = "Give the setting as many items as it takes."
-
-[explained.todo.unknown_variant]
-note = "It is shown beside what is wrong with the file."
-message = "Write one of the names the setting takes."
+[explained.todo.source_mismatch]
+note = "A section of another file is taken into this one. The path names a setting in that file by the keys that lead to it."
+message = "Name a section of the file to take from: a table a header opens, or an item of an array of tables."

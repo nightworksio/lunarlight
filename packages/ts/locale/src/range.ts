@@ -1,4 +1,4 @@
-import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { lower as lowered } from '@nightworksio/lunarlight-shared';
 
 import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, cased, letters, singleton } from './tag.ts';
@@ -159,12 +159,15 @@ export function fallbacks(tags: readonly Tag[]): Tag[] {
  * of an extension, or in an `x`, is passed over, because that says nothing by itself.
  */
 export function shortened(text: string): string[] {
-    const subtags = text.split('-');
-    const shorter = subtags
-        .slice(1)
-        .map((_, dropped) => subtags.slice(0, subtags.length - 1 - dropped))
-        // Each keeps one subtag at least, so it has a last.
-        .filter((kept) => !singleton(String(kept.at(-1))))
-        .map((kept) => kept.join('-'));
-    return [text, ...shorter];
+    const found = [text];
+    // Each is a slice of the text and no text of its own, so a text of many subtags is not copied
+    // once for each of them.
+    for (let end = text.lastIndexOf('-'); end !== -1;) {
+        const before = end === 0 ? -1 : text.lastIndexOf('-', end - 1);
+        if (!singleton(text.slice(before + 1, end))) {
+            found.push(text.slice(0, end));
+        }
+        end = before;
+    }
+    return found;
 }

@@ -29,7 +29,7 @@ final class SchedulePrintsNothingTest extends TestCase
      * credential wherever it can hold one, with the text it holds that nothing may show; or `null`
      * for a class that has static methods alone, of which no object is made.
      *
-     * @return array<string, array{(Closure(): object)|null, string}>
+     * @return array<string, array{0: (Closure(): object)|null, 1?: string}>
      */
     public static function made(): array
     {
@@ -39,7 +39,7 @@ final class SchedulePrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Schedule\Cron::parse(self::SECRET)),
                 self::SHOWN,
             ],
-            Schedule\Wall::class => [static fn(): object => new Schedule\Wall(2026, 1, 1, 0, 0), self::SHOWN],
+            Schedule\Wall::class => [static fn(): object => new Schedule\Wall(2026, 1, 1, 0, 0)],
             Schedule\Cron::class => [static fn(): object => Schedule\Cron::parse('@daily'), self::SHOWN],
             Schedule\Schedule::class => [
                 static fn(): object => new Schedule\Schedule(Schedule\Cron::parse('@daily'), 'UTC'),
@@ -67,8 +67,8 @@ final class SchedulePrintsNothingTest extends TestCase
 
     /** @param (Closure(): object)|null $made */
     #[DataProvider('made')]
-    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string ...$held): void
     {
-        Printing::showsNothing((string) $this->dataName(), $made, $held);
+        Printing::showsNothing((string) $this->dataName(), $made, ...$held);
     }
 }

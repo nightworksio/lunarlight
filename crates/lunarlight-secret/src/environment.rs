@@ -2,10 +2,11 @@
 //!
 //! This is the one place in the component that reaches outside what it is
 //! handed, and it reaches two things. [`EnvSecrets::from_env`] reads the
-//! process's environment, once, with `std::env::vars_os`. A lookup reads the
-//! file a variable names, with `std::fs::read_to_string`. The crate's
-//! `clippy.toml` leaves those two bans of the workspace out and keeps the
-//! rest.
+//! process's environment, once, with `std::env::vars_os`. A lookup asks
+//! whether the secrets directory holds the secret, with
+//! `std::fs::metadata`, and reads the file a secret is in, with
+//! `std::fs::read_to_string`. The crate's `clippy.toml` leaves those three
+//! bans of the workspace out and keeps the rest.
 //!
 //! What that means on each target:
 //!
@@ -26,7 +27,8 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
 use std::future::{Future, ready};
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
 
 use zeroize::Zeroizing;
 
@@ -51,12 +53,15 @@ const NO_FILES: &str = "this target has no files";
 /// with [`EnvSecrets::holding`].
 ///
 /// The secrets directory is named by a variable the caller chooses with
-/// [`EnvSecrets::with_directory_variable`], because the variable's name
+/// [`EnvSecrets::directory_variable`], because the variable's name
 /// belongs to the application: `MYAPP_SECRETS_DIR`, not a name of this
 /// library's. Without one, no directory is looked in.
 ///
 /// A secret given more than one of these ways is refused rather than one
 /// of them being preferred, since which is meant is the operator's to say.
+/// A secrets directory that cannot be asked what it holds, one that is not
+/// there or may not be read, is why a secret given no other way is
+/// unreadable, and not missing: nobody can say that it is not set.
 /// A variable that is set to nothing is not set, and nor is a secret a
 /// store holds as nothing.
 ///
@@ -124,7 +129,7 @@ impl EnvSecrets {
     /// The same secrets, with `variable` naming the directory that holds a
     /// file per secret, each named as its secret is.
     #[must_use]
-    pub fn with_directory_variable(mut self, variable: impl Into<String>) -> Self {
+    pub fn directory_variable(mut self, variable: impl Into<String>) -> Self {
         self.directory_variable = Some(variable.into());
         self
     }
@@ -178,16 +183,15 @@ impl EnvSecrets {
         let given = self.set(name);
         let stored = self.stored(name);
         let named = self.set(&format!("{name}{FILE_SUFFIX}")).map(PathBuf::from);
-        // Where there are no files, a secrets directory cannot be asked
-        // whether it holds the secret. It is then where a secret given no
-        // other way is looked for, so that reading it says why it cannot
-        // be, and it clashes with nothing.
+        // Where there are no files, or the directory is not there or may not
+        // be read, it cannot be asked whether it holds the secret. It is then
+        // where a secret given no other way is looked for, so that reading
+        // it says why it cannot be, and it clashes with nothing.
         let held = self.in_directory(name).filter(|path| {
-            if self.files {
-                path.is_file()
-            } else {
-                given.is_none() && stored.is_none() && named.is_none()
-            }
+            self.files
+                .then(|| holds(path))
+                .flatten()
+                .unwrap_or(given.is_none() && stored.is_none() && named.is_none())
         });
         let ways = [
             given.is_some(),
@@ -215,17 +219,15 @@ impl EnvSecrets {
     /// The secret in the file at `path`, less one line ending, where it
     /// holds one.
     fn file(&self, name: &str, path: &Path) -> Result<Option<String>, SecretError> {
-        let unreadable = |reason: String| SecretError::Unreadable {
-            name: name.to_owned(),
-            path: path.display().to_string(),
-            reason,
+        let unreadable = |reason: &dyn fmt::Display| {
+            SecretError::unreadable(name, path.display().to_string(), reason)
         };
         if !self.files {
-            return Err(unreadable(NO_FILES.to_owned()));
+            return Err(unreadable(&NO_FILES));
         }
         let text = std::fs::read_to_string(path)
             .map(Zeroizing::new)
-            .map_err(|error| unreadable(error.kind().to_string()))?;
+            .map_err(|error| unreadable(&error.kind()))?;
         Ok(Some(line(&text).to_owned()).filter(|value| !value.is_empty()))
     }
 }
@@ -239,10 +241,34 @@ fn line(text: &str) -> &str {
         .map_or(text, |line| line.strip_suffix('\r').unwrap_or(line))
 }
 
+/// Whether the secrets directory holds a file at `path`, or nothing where
+/// it cannot be asked: it is not there, it is no directory, or this process
+/// may not look in it.
+///
+/// A file that is not there and a directory that is not are one error, so
+/// the directory is asked for itself.
+fn holds(path: &Path) -> Option<bool> {
+    match std::fs::metadata(path) {
+        Ok(found) => Some(found.is_file()),
+        Err(error) => (error.kind() == ErrorKind::NotFound
+            && path.parent().is_some_and(Path::is_dir))
+        .then_some(false),
+    }
+}
+
 /// Whether `name` names a file in the secrets directory itself, and not one
 /// under or above it.
+///
+/// It is one name and nothing else on every system. A `\` parts a path on
+/// Windows, and a `:` there ends a drive, which a path joined to the
+/// directory would leave it for, or begins another stream of a file.
 fn filed(name: &str) -> bool {
-    !name.contains(['/', '\\'])
+    let mut parts = Path::new(name).components();
+    let alone = match (parts.next(), parts.next()) {
+        (Some(Component::Normal(part)), None) => part == name,
+        _ => false,
+    };
+    alone && !name.contains(['\\', ':'])
 }
 
 /// The variables among `vars` whose name and value are both UTF-8.

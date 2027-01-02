@@ -4,7 +4,8 @@
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Command, value_parser};
-use lunarlight_moth::{Level, host_line};
+use lunarlight_log::Level;
+use lunarlight_moth::host_line;
 use lunarlight_moth_sql::{Listed, Migrating};
 use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;
@@ -256,10 +257,7 @@ fn status(lists: &[&Listed]) -> Boxed<'static, Said> {
 /// it does not is a command that failed, which changed nothing.
 fn repaired(list: &Listed, version: i64, repair: Repair) -> Boxed<'static, Said> {
     let history = list.history().to_owned();
-    let how = match repair {
-        Repair::Done => "done",
-        Repair::Undone => "undone",
-    };
+    let how = repair.name();
     let repairing = list.repair(version, repair);
     Box::pin(async move {
         let said = match repairing.await {

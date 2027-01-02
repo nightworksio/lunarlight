@@ -17,3 +17,29 @@ message = "the person's directory or name is no text"
 note = "The person is whoever runs the program, and the directory one of theirs. The reason is what the system said, in English."
 message = "the person's directory was not made: {$reason}"
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "The manager is what the machine starts programs with, and keeps them running with."
+message = "Nothing on this machine can install the program to run on its own."
+
+[explained.means]
+note = "It is said of a program that was to run on its own."
+message = "The program was not installed."
+
+[explained.unknown]
+note = "The manager is what the machine starts programs with, and keeps them running with. The names are those of three managers."
+message = "Install it on a machine that runs systemd, launchd or Task Scheduler, or have what starts programs here start it."
+
+[explained.unset]
+note = "The variable is one of the environment a program runs in, such as HOME. The detail is a sentence beside this one."
+message = "Set the variable the detail names, as the person's own session does."
+
+[explained.unwritable]
+note = "The person is whoever runs the program. A name that is no text holds bytes no letter is written with."
+message = "Install it for the whole machine, or as a person whose directory and name are text."
+
+[explained.refused]
+note = "The person is whoever runs the program, and the directory one of theirs. The detail is a sentence beside this one."
+message = "Let the person write the directory, as the detail says what was in the way."

@@ -1,9 +1,9 @@
 // Lengths of time and rates, read and written in words as the Rust crate's `time` module reads and
 // writes them: `250ms`, `45s`, `30m`, `12h`, `14d`, `2w` and `120/m`.
 
-import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedAscii } from '@nightworksio/lunarlight-shared';
 import { nearest } from '@nightworksio/lunarlight-named';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message, kindsOf, saysOf } from '@nightworksio/lunarlight-said';
 
 import { MOST_TEXT_BYTES } from './read.ts';
 import * as messages from './messages.ts';
@@ -42,7 +42,7 @@ export function millisecondsOf(unit: TimeUnit): number {
 export const MOST_MILLISECONDS: number = Number.MAX_SAFE_INTEGER;
 
 /** Why a text is not a length of time or a rate. */
-export type TimeReason =
+export type TimeKind =
     | 'empty'
     | 'too_long'
     | 'number'
@@ -53,8 +53,8 @@ export type TimeReason =
     | 'zero'
     | 'too_many';
 
-/** What each reason says, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<TimeReason, () => Message>> = {
+/** What each kind says, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<TimeKind, () => Message>> = {
     empty: messages.timeEmpty,
     too_long: messages.timeTooLong,
     number: messages.timeNumber,
@@ -66,21 +66,18 @@ const SAID: Readonly<Record<TimeReason, () => Message>> = {
     too_many: messages.timeTooMany,
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const TIME_KINDS: readonly (readonly [TimeReason, string])[] = (
-    Object.keys(SAID) as TimeReason[]
-).map((kind) => [kind, SAID[kind]().english]);
+/** Every kind, in the order the Rust crate declares them. */
+export const TIME_KINDS: readonly TimeKind[] = kindsOf(SAID);
+
+/** What `kind` says, without the symbol it may have meant. */
+export const timeSays: (kind: TimeKind) => string = saysOf(SAID);
 
 /**
  * Why a text is not a length of time or a rate: the kind of fault and nothing else, so it may be
  * printed wherever the text may not.
  */
-export class TimeError extends Error implements Says {
+export class TimeError extends KindedError<TimeKind> {
     override readonly name = 'TimeError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The reason's name, the same in every language. */
-    readonly kind: TimeReason;
     /**
      * Where a unit there is not is a slip of a symbol, as `hh` is of `h`, that symbol. It is one of
      * the units' own symbols, so the error still holds nothing of the text.
@@ -88,12 +85,10 @@ export class TimeError extends Error implements Says {
     readonly meant: TimeUnit | undefined;
 
     /** @internal */
-    constructor(kind: TimeReason, meant?: TimeUnit) {
+    constructor(kind: TimeKind, meant?: TimeUnit) {
         const what = SAID[kind]();
         const message = meant === undefined ? what : messages.meant(what, meant);
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, message);
         this.meant = meant;
     }
 }

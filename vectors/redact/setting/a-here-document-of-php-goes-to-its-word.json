@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-of-php-goes-to-its-word",
+  "input": {
+    "text": "$password = <<<EOT\n  one\n  EOTX\n  EOT;\nshown\n$token = <<<'END'\ntwo\nEND, 'shown'\n['password' => <<<\"SQL\"\n  three\n  SQL]\nshown"
+  },
+  "expect": {
+    "ok": {
+      "text": "$password = <<<EOT\n  [REDACTED]\n  [REDACTED]\n  EOT;\nshown\n$token = <<<'END'\n[REDACTED]\nEND, 'shown'\n['password' => <<<\"SQL\"\n  [REDACTED]\n  SQL]\nshown",
+      "report": {
+        "key:password": 3,
+        "key:token": 1
+      }
+    }
+  }
+}

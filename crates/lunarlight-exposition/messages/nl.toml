@@ -23,11 +23,6 @@ message = "een naam, een waarde van een label of een helptekst is langer dan de 
 state = "reviewed"
 source = "0af9d1b86280b17a"
 
-[kind.not_text]
-message = "de tekst is geen UTF-8"
-state = "reviewed"
-source = "ca9d567d1a1af2ea"
-
 [kind.syntax]
 message = "de regel is niet geschreven zoals het formaat er een schrijft"
 state = "reviewed"
@@ -98,6 +93,36 @@ message = "het mediatype is geen formaat voor metrieken"
 state = "reviewed"
 source = "1cec3e9557cb044a"
 
+[write_kind.empty_name]
+message = "de familie heeft geen naam"
+state = "reviewed"
+source = "333e39ee6059b7da"
+
+[write_kind.name_label]
+message = "een label wordt geschreven als __name__, dat de naam van de metriek bevat"
+state = "reviewed"
+source = "c0289925da422984"
+
+[write_kind.written_alike]
+message = "de naam van de familie wordt geschreven als die van een eerdere familie"
+state = "reviewed"
+source = "b4e786fc60942b44"
+
+[write_kind.empty_label]
+message = "een label heeft geen naam"
+state = "reviewed"
+source = "64fc0e4e11bf2e61"
+
+[write_kind.foreign_part]
+message = "een sample is een deel dat het type van de familie niet heeft"
+state = "reviewed"
+source = "b39e0728c00ab824"
+
+[in_family]
+message = "familie {$family :integer useGrouping=never}: {$fault}"
+state = "reviewed"
+source = "7748a3918d0c1f18"
+
 [explained.what]
 message = "De metrieken kunnen niet worden gelezen."
 state = "reviewed"
@@ -137,3 +162,18 @@ source = "cbaecccde6a6c534"
 message = "Controleer of het adres dat is waarop de metrieken worden aangeboden."
 state = "reviewed"
 source = "cbdb0a1f29049e6a"
+
+[explained.unwritten.what]
+message = "De metrieken kunnen niet worden geschreven."
+state = "reviewed"
+source = "806a0a777f34c4d2"
+
+[explained.unwritten.means]
+message = "Er is geen metriek aangeboden."
+state = "reviewed"
+source = "d10828d55ff28546"
+
+[explained.unwritten.todo]
+message = "Herstel de familie in het programma dat haar maakt."
+state = "reviewed"
+source = "77cde59de48761cc"

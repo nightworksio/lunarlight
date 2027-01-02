@@ -19,6 +19,11 @@ impl Explain for Error {
                 said::larger(Held::ReadAndWritten),
                 said::split(),
             ),
+            Kind::TooDeep { .. } => (
+                messages::explained_too_deep_what(),
+                said::larger(Held::ReadAndWritten),
+                messages::explained_too_deep_todo(),
+            ),
             Kind::LineBreak => (
                 messages::explained_line_break_what(),
                 said::unchanged(),
@@ -98,11 +103,6 @@ const fn php(
             said::unread(),
             messages::explained_php_no_array_todo(),
         ),
-        Php::TooDeep => (
-            messages::explained_php_too_deep_what(),
-            said::unread(),
-            messages::explained_php_too_deep_todo(),
-        ),
         Php::Refused => (
             messages::explained_php_refused_what(),
             said::unread(),
@@ -127,11 +127,6 @@ const fn xml(
             said::unread(),
             messages::explained_xml_entity_todo(),
         ),
-        Xml::TooDeep => (
-            messages::explained_xml_too_deep_what(),
-            said::unread(),
-            messages::explained_xml_too_deep_todo(),
-        ),
         Xml::NoRoot | Xml::Malformed => (
             messages::explained_xml_malformed_what(),
             said::unread(),
@@ -149,7 +144,8 @@ const fn xml(
 mod tests {
     use super::*;
     use crate::ini::Value;
-    use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path, toml};
+    use crate::{Dotenv, Format, Ini, Limits, Regions, Toml, path};
+    use lunarlight_toml as toml;
 
     const UNCHANGED: &str = "The file was left as it was.";
     const UNREAD: &str = "Nothing in the file was read.";
@@ -295,8 +291,8 @@ mod tests {
                 UNREAD,
             ),
             (
-                "The file's elements are nested deeper than this application reads.",
-                UNREAD,
+                "The file's settings are nested deeper than this application reads or writes.",
+                LARGER,
             ),
             ("The file is not XML.", UNREAD),
             ("The file is not XML.", UNREAD),
@@ -389,7 +385,7 @@ mod tests {
             assert_eq!(problem.means(), UNREAD);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
             // What to do is the fix the error carries.
-            assert_eq!(Some(problem.todo()), error.fix(), "{message}");
+            assert_eq!(problem.todo(), error.fix().unwrap().english(), "{message}");
             todos.insert(problem.todo().to_owned());
         }
         // Each says what to do of its own.
@@ -412,7 +408,7 @@ mod tests {
             problem.detail(),
             Some("line 2, column 1: the program refuses the setting")
         );
-        assert_eq!(error.fix(), Some(problem.todo()));
+        assert_eq!(error.fix().unwrap().english(), problem.todo());
     }
 
     #[test]
@@ -442,9 +438,9 @@ mod tests {
                     "Correct the file at that place, as PHP writes it.",
                 ],
                 [
-                    "The file's arrays are nested deeper than this application reads.",
-                    UNREAD,
-                    "Move the deepest settings into an array of their own.",
+                    "The file's settings are nested deeper than this application reads or writes.",
+                    LARGER,
+                    "Move the deepest settings nearer to the top of the file.",
                 ],
                 [
                     "The file returns no array that is written in it.",

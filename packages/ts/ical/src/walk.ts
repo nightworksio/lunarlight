@@ -11,18 +11,24 @@
 //
 // A walk is asked for the times from a wall clock on, the earliest that can matter to its caller,
 // and names none before it. A rule with no `COUNT` is walked from the period that holds that clock;
-// one with a `COUNT` numbers its times from its start, so its periods are each taken from the
-// start's, but the times before that clock are counted by how many there are. Within a period, the
-// place of its first time at or after that clock, or after the start, is found by halves, so no
-// time before it is reached. A walk ends once it has named `MOST_TIMES` times, or once the days of
-// the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
-// short.
+// one with a `COUNT` numbers its times from its start. Where each of its periods holds as many
+// times, as a rule of days with no `BY` part about days does, the periods between the start's and
+// that clock's are counted by division; else they are each taken from the start's, and the times of
+// one before that clock are counted by how many there are. Within a period, the place of its first
+// time at or after that clock, or after the start, is found by halves, so no time before it is
+// reached. A walk ends once it has named `MOST_TIMES` times, or once the days of the periods it
+// examined would pass a 400-year cycle of the calendar, and then says it was cut short.
 //
 // A file holds as many rules as it has properties, so the bounds of one walk are no bound of all of
 // them. The walks of one expansion, its zones' among them, share a `Budget`: times named and steps
-// taken, a step being a day examined or a time of day a rule lays out before its first day. A walk
-// that would spend past what is left is cut short there, and each walk after it at once. An
-// expansion takes a time for each `RDATE` and a step for each `EXDATE` from the same budget.
+// taken, a step being a day examined or a time of day a rule lays out before its first day. A
+// period wholly before the earliest time that matters names nothing and is only counted. A year
+// whose first weekday and whose leap years around it, or a month whose number, first weekday and
+// length, are those of one whose days were examined holds as many days as that one, so it is
+// counted from it in one step: a calendar of hundreds of counted rules from decades ago examines a
+// few dozen periods of each. A week or a day is examined, a step a day, being few. A walk that
+// would spend past what is left is cut short there, and each walk after it at once. An expansion
+// takes a time for each `RDATE` and a step for each `EXDATE` from the same budget.
 
 import {
     civil,
@@ -32,11 +38,10 @@ import {
     leap,
     weekday,
 } from '@nightworksio/lunarlight-calendar';
+import { search } from '@nightworksio/lunarlight-shared';
 
 import type { Frequency, Rule } from './rule.ts';
-
-/** The seconds of a day. */
-export const DAY = 86_400;
+import { DAY } from './value.ts';
 
 /** The days of a 400-year cycle of the calendar: the most days a walk examines. */
 export const CYCLE: number = ERA;
@@ -57,6 +62,11 @@ export const MOST_TIMES_OF_AN_EXPANSION = 200_000;
  * none of takes, of which a file may hold tens of thousands.
  */
 export const MOST_STEPS_OF_AN_EXPANSION: number = CYCLE * 32;
+
+/** Whether each of `parts` of a rule names nothing. */
+function none(...parts: readonly (readonly unknown[])[]): boolean {
+    return parts.every((part) => part.length === 0);
+}
 
 /** What the walks of one expansion may still do together: the times they name, and their steps. */
 export class Budget {
@@ -100,6 +110,8 @@ export interface Walked {
     cutShort: boolean;
     /** How many times were offered, the start among them: the work of the walk. */
     offered: number;
+    /** How many days were looked at by the rule's parts about days in periods of days or longer. */
+    checked: number;
 }
 
 /** Where a walk starts and ends, as wall clocks: the times it names are between the two. */
@@ -117,8 +129,14 @@ function yearLength(year: number): number {
     return leap(year) ? 366 : 365;
 }
 
+/** The first day of `month`, from 1 to 12, of `year`: a day every year has, so it always counts. */
+function firstOf(year: number, month: number): number {
+    return Number(fromCivil(year, month, 1));
+}
+
 /** The `BY` parts about days, with the defaults from the start. */
 class Filter {
+    readonly frequency: Frequency;
     readonly yearly: boolean;
     months: readonly number[];
     readonly weeks: readonly number[];
@@ -129,6 +147,7 @@ class Filter {
 
     constructor(rule: Rule, startDay: number) {
         const [, startMonth, startDate] = civil(startDay);
+        this.frequency = rule.frequency;
         this.yearly = rule.frequency === 'YEARLY';
         this.months = rule.months;
         this.weeks = rule.weeks;
@@ -151,9 +170,9 @@ class Filter {
     /** Whether the day `day` passes every part. */
     passes(day: number): boolean {
         const [year, month, date] = civil(day);
-        const monthFirst = fromCivil(year, month, 1);
+        const monthFirst = firstOf(year, month);
         const monthLast = monthFirst + daysIn(year, month) - 1;
-        const yearFirst = fromCivil(year, 1, 1);
+        const yearFirst = firstOf(year, 1);
         const yearDay = day - yearFirst + 1;
         if (this.months.length > 0 && !this.months.includes(month)) {
             return false;
@@ -184,6 +203,62 @@ class Filter {
         );
     }
 
+    /**
+     * How many days each period holds where every period of the rule holds as many, known
+     * without looking at one: a day with no part, a week of the weekdays named, a month of days
+     * of the month every month has, a year of those in each month named, or of days of the year
+     * every year has. Nothing where the parts may pass more days in one period than in another.
+     * RFC 5545 allows no other part about days on a rule of its frequency than those looked at,
+     * and a rule holds each of its lists sorted and each value once, so a list's length is how
+     * many it names.
+     */
+    daysOfEach(): number | undefined {
+        switch (this.frequency) {
+            case 'DAILY':
+                return none(this.months, this.monthDays, this.days) ? 1 : undefined;
+            case 'WEEKLY':
+                return none(this.months) ? this.days.length : undefined;
+            case 'MONTHLY':
+                return none(this.months, this.days)
+                    ? inEvery(this.monthDays, SHORTEST_MONTH)
+                    : undefined;
+            // A year: a rule of hours or less holds no days to count.
+            default:
+                return this.#daysOfEachYear();
+        }
+    }
+
+    /** What {@link daysOfEach} answers of a rule of years: days of months, or days of the year. */
+    #daysOfEachYear(): number | undefined {
+        if (none(this.weeks, this.yearDays, this.days)) {
+            const months = this.months.length === 0 ? 12 : this.months.length;
+            const days = inEvery(this.monthDays, SHORTEST_MONTH);
+            return days === undefined ? undefined : days * months;
+        }
+        return none(this.months, this.weeks, this.monthDays, this.days)
+            ? inEvery(this.yearDays, SHORTEST_YEAR)
+            : undefined;
+    }
+
+    /**
+     * What decides which days of the period from `firstDay`, `length` days long, pass the rule,
+     * where that is known: of a year, its first weekday and the lengths of it and the years either
+     * side, which place its weeks; of a month, its first weekday, its number and its length.
+     * Nothing for a week or a day, which are examined, being a few days.
+     */
+    shape(firstDay: number, length: number): string | undefined {
+        const [year, month] = civil(firstDay);
+        const first = weekday(firstDay);
+        if (this.frequency === 'YEARLY') {
+            return `${first} ${yearLength(year - 1)} ${length} ${yearLength(year + 1)}`;
+        }
+        // RFC 5545 allows such a rule neither a week of the year nor a day of it.
+        if (this.frequency === 'MONTHLY') {
+            return `${first} ${month} ${length}`;
+        }
+        return undefined;
+    }
+
     /** Whether `at`, of `length`, is named by `values` from the start or the end, or none are named. */
     static #named(values: readonly number[], at: number, length: number): boolean {
         return values.length === 0 || values.includes(at) || values.includes(at - length - 1);
@@ -191,7 +266,7 @@ class Filter {
 
     /** The first day of week 1 of `year`: the week, starting on the week's first day, that holds the 4th of January. */
     #weekOne(year: number): number {
-        const fourth = fromCivil(year, 1, 4);
+        const fourth = firstOf(year, 1) + 3;
         return fourth - ((weekday(fourth) - this.weekStart + 7) % 7);
     }
 
@@ -208,6 +283,25 @@ class Filter {
         const week = Math.floor((day - first) / 7) + 1;
         return this.weeks.includes(week) || this.weeks.includes(week - weeks - 1);
     }
+}
+
+/** The days of the shortest month, February's of a common year. */
+const SHORTEST_MONTH = 28;
+
+/** The days of a common year. */
+const SHORTEST_YEAR = 365;
+
+/**
+ * How many days `values`, at least one, names in every month, or year, of at least `least` days,
+ * where that is known: each counted from the start, or each from the end, and each within `least`,
+ * so that each names a day of its own in every one. Counted from both ends, the 28th and the last
+ * are one day in a February of 28 days and two in every other month. The defaults from the start
+ * name a day of the month where a rule names no day, so a list looked at here names one.
+ */
+function inEvery(values: readonly number[], least: number): number | undefined {
+    const fromStart = values.every((value) => value >= 1 && value <= least);
+    const fromEnd = values.every((value) => value >= -least && value <= -1);
+    return fromStart || fromEnd ? values.length : undefined;
 }
 
 /** The values of `named`, or `fallback` where it names none; a second of 60 is left out. */
@@ -262,20 +356,6 @@ function taken(positions: readonly number[], all: Placed): Placed {
     return { length: places.length, at: (place) => all.at(Number(places[place])) };
 }
 
-/** How many of the places from 0 to `length` `before` holds of, it holding of each up to one and none after. */
-export function search(length: number, before: (place: number) => boolean): number {
-    let [low, high] = [0, length];
-    while (low < high) {
-        const middle = Math.floor((low + high) / 2);
-        if (before(middle)) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    return low;
-}
-
 /** Every whole number from 0 up to `to`. */
 function upTo(to: number): number[] {
     return Array.from({ length: to }, (_, at) => at);
@@ -289,7 +369,7 @@ function upTo(to: number): number[] {
 export function walk(rule: Rule, start: number, ends: Ends, budget: Budget): Walked {
     const startDay = Math.floor(start / DAY);
     const filter = new Filter(rule, startDay);
-    const walked: Walked = { times: [], cutShort: false, offered: 0 };
+    const walked: Walked = { times: [], cutShort: false, offered: 0, checked: 0 };
     let counted = 1;
     let examined = 0;
     /** Whether the time `seconds` is within the ends: by the last, of the years held, by the `UNTIL`. */
@@ -322,12 +402,16 @@ export function walk(rule: Rule, start: number, ends: Ends, budget: Budget): Wal
         walked.cutShort = true;
         return false;
     };
-    /** Whether to stop before a period from `firstDay`, `length` days long. */
-    const stops = (firstDay: number, length: number): boolean => {
+    /**
+     * Whether to stop before a period from `firstDay`, `length` days long, taking `steps` from the
+     * budget: one a day where its days are to be examined, one where it is counted from a period of
+     * its shape.
+     */
+    const stops = (firstDay: number, length: number, steps: number): boolean => {
         if (firstDay * DAY > ends.last) {
             return true;
         }
-        if (examined + length > CYCLE || !budget.takes(length)) {
+        if (examined + length > CYCLE || !budget.takes(steps)) {
             walked.cutShort = true;
             return true;
         }
@@ -363,32 +447,48 @@ export function walk(rule: Rule, start: number, ends: Ends, budget: Budget): Wal
         }
         return false;
     };
-    const from = rule.count === undefined ? ends.from : undefined;
-    const steps = { stops, laysOut };
+    /** Counts `times` more of the rule's, passed over, and says whether its `COUNT` is reached. */
+    const counts = (times: number): boolean => {
+        counted += times;
+        return rule.count !== undefined && counted >= rule.count;
+    };
+    /** Counts the `length` days of a period as looked at by the rule's parts about days. */
+    const checks = (length: number): void => {
+        walked.checked += length;
+    };
+    const steps = { stops, laysOut, counts, within, checks };
     if (rule.withinADay()) {
+        const from = rule.count === undefined ? ends.from : undefined;
         withinDays(rule, start, filter, from, steps, offerAll);
     } else {
-        periods(rule, start, filter, from, steps, offerAll);
+        periods(rule, start, filter, ends.from, steps, offerAll);
     }
     return walked;
 }
 
 /**
- * Whether to stop before a period from `firstDay`, `length` days long, and whether the budget lays
- * out `count` times of day, each step taken where it is.
+ * Whether to stop before a period from `firstDay`, `length` days long, taking `steps`, whether the
+ * budget lays out `count` times of day, each step taken where it is, the times passed over counted,
+ * whether a time is within the ends, and the days looked at counted.
  */
 interface Steps {
-    readonly stops: (firstDay: number, length: number) => boolean;
+    readonly stops: (firstDay: number, length: number, steps: number) => boolean;
     readonly laysOut: (count: number) => boolean;
+    readonly counts: (times: number) => boolean;
+    readonly within: (seconds: number) => boolean;
+    readonly checks: (length: number) => void;
 }
 
-/** The walk of a rule of days, weeks, months or years. */
+/**
+ * The walk of a rule of days, weeks, months or years, from the period that holds `from` where it
+ * has no `COUNT`, else from the start's.
+ */
 function periods(
     rule: Rule,
     start: number,
     filter: Filter,
     from: number | undefined,
-    { stops, laysOut }: Steps,
+    { stops, laysOut, counts, within, checks }: Steps,
     offerAll: (times: Placed) => boolean,
 ): void {
     const startDay = Math.floor(start / DAY);
@@ -422,10 +522,10 @@ function periods(
     const period = (index: number): [number, number] => {
         switch (rule.frequency) {
             case 'YEARLY':
-                return [fromCivil(index, 1, 1), yearLength(index)];
+                return [firstOf(index, 1), yearLength(index)];
             case 'MONTHLY': {
                 const [year, month] = [Math.floor(index / 12), (((index % 12) + 12) % 12) + 1];
-                return [fromCivil(year, month, 1), daysIn(year, month)];
+                return [firstOf(year, month), daysIn(year, month)];
             }
             case 'WEEKLY':
                 return [index * 7 + weekOffset, 7];
@@ -434,25 +534,66 @@ function periods(
         }
     };
     const first = indexOf(startDay);
-    let index = first;
-    if (from !== undefined) {
-        index =
-            first +
-            Math.max(0, Math.floor((indexOf(Math.floor(from / DAY)) - first) / rule.interval)) *
-                rule.interval;
-    }
+    // The periods the rule takes from the start's to the one at or before the earliest time that
+    // matters.
+    const ahead =
+        from === undefined
+            ? 0
+            : Math.max(0, Math.floor((indexOf(Math.floor(from / DAY)) - first) / rule.interval));
+    let index = rule.count === undefined ? first + ahead * rule.interval : first;
+    // How many times each period holds, where every one holds as many: its days by its times of
+    // day, those `BYSETPOS` takes of them where it names any.
+    const daysOfEach = filter.daysOfEach();
+    const all = daysOfEach === undefined ? undefined : daysOfEach * times.length;
+    const each =
+        all === undefined || rule.positions.length === 0
+            ? all
+            : positioned(rule.positions, all).length;
+    // How many days pass the rule in a period of each shape examined, so that a later period of the
+    // shape before the earliest time that matters is counted without its days being examined.
+    const shapes = new Map<string, number>();
     for (;;) {
         const [firstDay, length] = period(index);
-        if (stops(firstDay, length)) {
+        const end = (firstDay + length) * DAY;
+        // A period wholly before the earliest time that matters, whose last second, and so every
+        // time it names, is within the ends. The start's is examined before any other, so it is
+        // never counted from one of its shape, and a rule without a `COUNT` passes one at the most.
+        const passed = from !== undefined && end <= from && within(end - 1);
+        const shape = passed ? filter.shape(firstDay, length) : undefined;
+        const known = shape === undefined ? undefined : shapes.get(shape);
+        // One counted as the period of its shape that was examined is one step.
+        if (stops(firstDay, length, known === undefined ? length : 1)) {
             return;
         }
+        if (known !== undefined) {
+            const all = known * times.length;
+            const held = rule.positions.length === 0 ? all : positioned(rule.positions, all).length;
+            if (counts(held)) {
+                return;
+            }
+            index += rule.interval;
+            continue;
+        }
+        checks(length);
         const days = upTo(length)
             .map((at) => firstDay + at)
             .filter((day) => filter.passes(day));
+        if (shape !== undefined) {
+            shapes.set(shape, days.length);
+        }
         if (offerAll(taken(rule.positions, grid(days, 0, DAY, times)))) {
             return;
         }
-        index += rule.interval;
+        if (index === first && ahead > 1 && each !== undefined) {
+            // The periods between the start's and the one `ahead` on are after the start and before
+            // the earliest time that matters, each of `each` times: counted, not taken.
+            if (counts((ahead - 1) * each)) {
+                return;
+            }
+            index = first + ahead * rule.interval;
+        } else {
+            index += rule.interval;
+        }
     }
 }
 
@@ -542,7 +683,7 @@ function withinDays(
             day = Math.floor(place / perDay);
             continue;
         }
-        if (stops(day, 1)) {
+        if (stops(day, 1, 1)) {
             return;
         }
         const aligned = buckets.get(place - dayPlace) ?? [];

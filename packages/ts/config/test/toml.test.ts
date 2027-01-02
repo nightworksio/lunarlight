@@ -1,9 +1,10 @@
 // What this package makes of the toml package's file: a value reached by a dotted path, and a
 // refusal of the TOML as this package's error.
+import { TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
 import { describe, expect, test } from 'vitest';
 
 import { thrown as raised } from '../../tools/thrown.ts';
-import { ConfigError, get, Limits, set, Toml, TomlError, TomlValue } from '../src/index.ts';
+import { ConfigError, get, Limits, set, Toml } from '../src/index.ts';
 
 /** What `run` throws, as the `ConfigError` it is. */
 function thrown(run: () => unknown): ConfigError {
@@ -70,14 +71,16 @@ describe('a refusal of the TOML', () => {
         ]);
         expect(error.message).toBe('line 2, column 1: a key is written twice');
         expect(JSON.parse(JSON.stringify(error.said))).toEqual({
-            id: 'config.placed',
+            id: 'said.joined.at_line',
             arguments: {
                 line: 2,
                 column: 1,
-                fault: { id: 'toml.reason.duplicate_key', arguments: {} },
+                what: { id: 'toml.reason.duplicate_key', arguments: {} },
             },
         });
-        expect(error.fix).toBe('Keep one of the two, or move one into the table it belongs in.');
+        expect(error.fix?.english).toBe(
+            'Keep one of the two, or move one into the table it belongs in.',
+        );
         expect(error.path).toEqual(['a']);
         expect(error.withPath().english).toBe(
             'line 2, column 1, setting a: a key is written twice',
@@ -90,22 +93,28 @@ describe('a refusal of the TOML', () => {
 
     test('carries the bound a file passed', () => {
         const error = thrown(() => get('toml', 'a = 1\n', ['a'], new Limits().bytes(5)));
-        expect([error.reason, error.kind, error.at, error.line, error.column, error.limit]).toEqual(
-            ['toml', 'too_large', 5, 1, 6, 5],
-        );
+        expect([error.reason, error.kind, error.at, error.line, error.column, error.most]).toEqual([
+            'too_large',
+            'too_large',
+            5,
+            1,
+            6,
+            5,
+        ]);
+        expect(error.isBound()).toBe(true);
         expect(error.message).toBe('line 1, column 6: the file is longer than 5 bytes');
         expect([error.fix, error.path]).toEqual([undefined, undefined]);
         expect(error.withPath().english).toBe(error.message);
         const lines = thrown(() =>
             set('toml', 'a = 1\nb = 2\n', ['a'], '3', new Limits().lines(1)),
         );
-        expect([lines.kind, lines.at, lines.limit]).toEqual(['too_many_lines', 6, 1]);
+        expect([lines.kind, lines.at, lines.most]).toEqual(['too_many_lines', 6, 1]);
     });
 
     test('with no place names its setting before what it says', () => {
         const refused = new TomlError('no_path', undefined, ['a', 'b']);
         const error = ConfigError.fromToml(refused);
-        expect([error.at, error.line, error.column, error.limit, error.fix]).toEqual([
+        expect([error.at, error.line, error.column, error.most, error.fix]).toEqual([
             undefined,
             undefined,
             undefined,
@@ -146,8 +155,8 @@ describe('a refusal of the TOML', () => {
             8,
             ['server', 'port'],
         ]);
-        expect([error.message, error.fix]).toEqual([read.message, read.fix]);
-        expect(error.fix).toBe(read.fix);
+        expect(error.message).toBe(read.message);
+        expect(error.fix?.english).toBe(read.fix?.english);
         expect(error.fix).not.toBeUndefined();
         const unplaced = ConfigError.toml(text, undefined, 'missing field `b`');
         expect([unplaced.kind, unplaced.at, unplaced.path]).toEqual([

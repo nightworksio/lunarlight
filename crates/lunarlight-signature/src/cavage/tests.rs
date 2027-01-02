@@ -1,6 +1,6 @@
 //! The signing string, and what a receiver demands of a signature.
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 
@@ -26,8 +26,8 @@ pub(crate) fn request(headers: &Headers) -> Request<'_> {
     }
 }
 
-fn at(text: &str) -> FakeClock {
-    FakeClock::at(text.parse().unwrap())
+fn at(text: &str) -> StoppedClock {
+    StoppedClock::at(text.parse().unwrap())
 }
 
 fn text(string: &Secret<Vec<u8>>) -> String {
@@ -35,7 +35,7 @@ fn text(string: &Secret<Vec<u8>>) -> String {
 }
 
 /// The signing string of the request `signature` is sent with.
-fn string(signature: &str) -> Result<String, Refused> {
+fn string(signature: &str) -> Result<String, CheckError> {
     let headers = sent(signature);
     Presented::find(&headers, Bounds::new())?
         .signing_string(&request(&headers))
@@ -105,7 +105,7 @@ fn the_target_is_the_method_in_lower_case_and_the_path_and_query_as_sent() {
         };
         assert_eq!(
             input.signing_string(&request),
-            Err(Refused::Target),
+            Err(CheckError::Target),
             "{target}"
         );
     }
@@ -116,7 +116,7 @@ fn the_target_is_the_method_in_lower_case_and_the_path_and_query_as_sent() {
     };
     assert_eq!(
         input.signing_string(&request),
-        Err(Refused::Broken {
+        Err(CheckError::Broken {
             name: REQUEST_TARGET.to_owned()
         })
     );
@@ -139,7 +139,7 @@ fn a_header_is_covered_by_its_name_in_lower_case_with_every_line_of_it() {
     );
     assert_eq!(
         Input::new("k", ["accept", "x-gone"]).signing_string(&request),
-        Err(Refused::Missing {
+        Err(CheckError::Missing {
             name: "x-gone".to_owned()
         })
     );
@@ -147,7 +147,7 @@ fn a_header_is_covered_by_its_name_in_lower_case_with_every_line_of_it() {
     let broken = Headers::received([("X-Broken", "a\r\nb: c")]);
     assert_eq!(
         Input::new("k", ["x-broken"]).signing_string(&self::request(&broken)),
-        Err(Refused::Broken {
+        Err(CheckError::Broken {
             name: "x-broken".to_owned()
         })
     );
@@ -169,7 +169,7 @@ fn a_signature_s_own_times_are_covered_as_they_are_written() {
     for (covered, name) in [([CREATED], CREATED), ([EXPIRES], EXPIRES)] {
         assert_eq!(
             Input::new("k", covered).signing_string(&request),
-            Err(Refused::Missing {
+            Err(CheckError::Missing {
                 name: name.to_owned()
             })
         );
@@ -194,11 +194,11 @@ fn a_signature_s_own_times_are_covered_as_they_are_written() {
                     .with_algorithm(named)
                     .signing_string(&request)
                     .map(|_| ()),
-                Err(Refused::Legacy),
+                Err(CheckError::Legacy),
                 "{named:?}"
             );
             let alone = Input::new("k", [covered]).with_algorithm(named);
-            assert_eq!(alone.signing_string(&request), Err(Refused::Legacy));
+            assert_eq!(alone.signing_string(&request), Err(CheckError::Legacy));
         }
     }
     assert!(
@@ -230,16 +230,16 @@ fn a_name_that_names_nothing_is_refused() {
     let request = request(&headers);
     assert_eq!(
         Input::new("k", [""; 0]).signing_string(&request),
-        Err(Refused::Nothing)
+        Err(CheckError::Nothing)
     );
     assert_eq!(
         Input::new("k", ["(algorithm)"]).signing_string(&request),
-        Err(Refused::Component)
+        Err(CheckError::Component)
     );
     for name in ["", "x y", "x:y", "x\ny", "h\u{e9}"] {
         assert_eq!(
             Input::new("k", [name]).signing_string(&request),
-            Err(Refused::Malformed { field: SIGNATURE }),
+            Err(CheckError::Malformed { field: SIGNATURE }),
             "{name:?}"
         );
     }
@@ -268,15 +268,17 @@ fn a_name_in_parentheses_the_sender_sends_as_a_header_is_never_read() {
     let created = created.replace(r#"algorithm="rsa-sha256","#, "");
     assert_eq!(
         string(&created),
-        Err(Refused::Missing {
+        Err(CheckError::Missing {
             name: CREATED.to_owned()
         })
     );
 }
 
-fn meets(signature: &str, demands: &Demands<'_>, now: &str) -> Result<(), Refused> {
+fn meets(signature: &str, demands: &Demands<'_>, now: &str) -> Result<(), CheckError> {
     let headers = sent(signature);
-    Presented::find(&headers, Bounds::new())?.meets(demands, &request(&headers), &at(now))
+    Presented::find(&headers, Bounds::new())?
+        .meets(demands, &request(&headers), &at(now))
+        .map(drop)
 }
 
 const WANTED: [&str; 4] = [REQUEST_TARGET, "host", "date", "digest"];
@@ -305,7 +307,7 @@ fn a_signature_must_cover_what_the_receiver_demands() {
                 &demands,
                 "2027-01-15T08:00:00Z"
             ),
-            Err(Refused::Uncovered {
+            Err(CheckError::Uncovered {
                 name: name.to_owned()
             })
         );
@@ -314,7 +316,7 @@ fn a_signature_must_cover_what_the_receiver_demands() {
     let defaulted = SIGNED.replace(r#"headers="(request-target) host date digest","#, "");
     assert_eq!(
         meets(&defaulted, &demands, "2027-01-15T08:00:00Z"),
-        Err(Refused::Uncovered {
+        Err(CheckError::Uncovered {
             name: "(request-target)".to_owned()
         })
     );
@@ -333,12 +335,12 @@ fn a_signature_dated_outside_the_window_is_refused() {
     let demands = Demands::new(&[]);
     for (now, met) in [
         // Dated a minute and a second ahead of now.
-        ("2027-01-15T07:58:59Z", Err(Refused::Early)),
+        ("2027-01-15T07:58:59Z", Err(CheckError::Early)),
         ("2027-01-15T07:59:00Z", Ok(())),
         ("2027-01-15T08:00:00Z", Ok(())),
         // Five minutes old, and the skew.
         ("2027-01-15T08:06:00Z", Ok(())),
-        ("2027-01-15T08:06:01Z", Err(Refused::Stale)),
+        ("2027-01-15T08:06:01Z", Err(CheckError::Stale)),
     ] {
         assert_eq!(meets(SIGNED, &demands, now), met, "{now}");
     }
@@ -348,10 +350,10 @@ fn a_signature_dated_outside_the_window_is_refused() {
         ..demands
     };
     for (now, met) in [
-        ("2027-01-15T07:59:59Z", Err(Refused::Early)),
+        ("2027-01-15T07:59:59Z", Err(CheckError::Early)),
         ("2027-01-15T08:00:00Z", Ok(())),
         ("2027-01-15T08:00:10Z", Ok(())),
-        ("2027-01-15T08:00:11Z", Err(Refused::Stale)),
+        ("2027-01-15T08:00:11Z", Err(CheckError::Stale)),
     ] {
         assert_eq!(meets(SIGNED, &exact, now), met, "{now}");
     }
@@ -366,7 +368,7 @@ fn a_date_that_is_none_or_is_not_there_is_refused() {
     let presented = Presented::find(&headers, Bounds::new()).unwrap();
     assert_eq!(
         presented.meets(&demands, &request(&headers), &now),
-        Err(Refused::Malformed { field: DATE })
+        Err(CheckError::Malformed { field: DATE })
     );
     // A date received with white space about it is read without it.
     let spaced = format!("  {DATE_SENT} ");
@@ -376,11 +378,16 @@ fn a_date_that_is_none_or_is_not_there_is_refused() {
         ("Digest", DIGEST_SENT),
         ("Signature", SIGNED),
     ]);
-    assert_eq!(presented.meets(&demands, &request(&padded), &now), Ok(()));
+    assert_eq!(
+        presented
+            .meets(&demands, &request(&padded), &now)
+            .map(|met| met.presented() == &presented),
+        Ok(true)
+    );
     let undated = Headers::received([("Signature", SIGNED)]);
     assert_eq!(
         presented.meets(&demands, &request(&undated), &now),
-        Err(Refused::Missing {
+        Err(CheckError::Missing {
             name: DATE.to_owned()
         })
     );
@@ -393,10 +400,10 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
     // and is not looked at.
     let created = r#"keyId="k",algorithm="hs2019",created=1800000000,expires=1800000120,headers="(created) (expires)",signature="AAE=""#;
     for (now, met) in [
-        ("2027-01-15T07:58:59Z", Err(Refused::Early)),
+        ("2027-01-15T07:58:59Z", Err(CheckError::Early)),
         ("2027-01-15T07:59:00Z", Ok(())),
         ("2027-01-15T08:03:00Z", Ok(())),
-        ("2027-01-15T08:03:01Z", Err(Refused::Expired)),
+        ("2027-01-15T08:03:01Z", Err(CheckError::Expired)),
     ] {
         assert_eq!(meets(created, &demands, now), met, "{now}");
     }
@@ -405,7 +412,7 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
     assert_eq!(meets(&lasting, &demands, "2027-01-15T08:06:00Z"), Ok(()));
     assert_eq!(
         meets(&lasting, &demands, "2027-01-15T08:06:01Z"),
-        Err(Refused::Stale)
+        Err(CheckError::Stale)
     );
     // A signature that names no headers and says when it was made covers
     // that.
@@ -413,7 +420,7 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
     assert_eq!(meets(unnamed, &demands, "2027-01-15T08:06:00Z"), Ok(()));
     assert_eq!(
         meets(unnamed, &demands, "2027-01-15T08:06:01Z"),
-        Err(Refused::Stale)
+        Err(CheckError::Stale)
     );
     assert_eq!(
         meets(unnamed, &Demands::new(&[CREATED]), "2027-01-15T08:00:00Z"),
@@ -425,15 +432,15 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
         r#"keyId="k",created=1800000000,expires=1800000120,headers="host",signature="AAE=""#;
     assert_eq!(
         meets(uncovered, &demands, "2027-01-15T08:00:00Z"),
-        Err(Refused::Undated)
+        Err(CheckError::Undated)
     );
     assert_eq!(
         meets(uncovered, &demands, "2027-01-15T07:58:59Z"),
-        Err(Refused::Early)
+        Err(CheckError::Early)
     );
     assert_eq!(
         meets(uncovered, &demands, "2027-01-15T08:03:01Z"),
-        Err(Refused::Expired)
+        Err(CheckError::Expired)
     );
     // The date is the time where both are there and only it is covered,
     // and a covered `(created)` wins over a covered date.
@@ -441,7 +448,7 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
     assert_eq!(meets(dated, &demands, "2027-01-15T08:03:20Z"), Ok(()));
     assert_eq!(
         meets(dated, &demands, "2027-01-15T08:06:01Z"),
-        Err(Refused::Stale)
+        Err(CheckError::Stale)
     );
     let both = r#"keyId="k",created=1800000200,headers="date (created)",signature="AAE=""#;
     assert_eq!(meets(both, &demands, "2027-01-15T08:09:20Z"), Ok(()));
@@ -453,7 +460,7 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
     let headers = sent(SIGNED);
     assert_eq!(
         built.meets(&demands, &request(&headers), &at("2027-01-15T08:00:00Z")),
-        Err(Refused::Undated)
+        Err(CheckError::Undated)
     );
 }
 
@@ -504,89 +511,93 @@ fn every_refusal_has_a_name_and_reads_as_a_sentence() {
     let name = || "host".to_owned();
     for (refused, named, text) in [
         (
-            Refused::Unsigned,
+            CheckError::Unsigned,
             "unsigned",
             "the request carries no Signature header",
         ),
         (
-            Refused::TooLong { most: 8 },
+            CheckError::TooLong { most: 8 },
             "too_long",
             "the Signature header holds more than the 8 bytes read",
         ),
         (
-            Refused::TooLong { most: 1 },
+            CheckError::TooLong { most: 1 },
             "too_long",
             "the Signature header holds more than the 1 byte read",
         ),
         (
-            Refused::Malformed { field: DATE },
+            CheckError::Malformed { field: DATE },
             "malformed",
             "the date header is not in its form",
         ),
         (
-            Refused::Algorithm,
+            CheckError::Algorithm,
             "algorithm",
             "the signature names an algorithm that is not read",
         ),
         (
-            Refused::TooMany { most: 4 },
+            CheckError::TooMany { most: 4 },
             "too_many",
             "the signature covers more than the 4 names read",
         ),
         (
-            Refused::TooMany { most: 1 },
+            CheckError::TooMany { most: 1 },
             "too_many",
             "the signature covers more than the 1 name read",
         ),
         (
-            Refused::Component,
+            CheckError::Component,
             "component",
             "the signature covers a name in parentheses that is not known",
         ),
-        (Refused::Nothing, "nothing", "the signature covers nothing"),
         (
-            Refused::KeyId,
+            CheckError::Nothing,
+            "nothing",
+            "the signature covers nothing",
+        ),
+        (
+            CheckError::KeyId,
             "key_id",
             "the key's id cannot be written in a header",
         ),
         (
-            Refused::Missing { name: name() },
+            CheckError::Missing { name: name() },
             "missing",
             "the request has no host, which the signature covers",
         ),
         (
-            Refused::Broken { name: name() },
+            CheckError::Broken { name: name() },
             "broken",
             "the request's host holds a line break, so it cannot be signed",
         ),
         (
-            Refused::Target,
+            CheckError::Target,
             "target",
             "the request's target is not an absolute URI with a host and no user information",
         ),
         (
-            Refused::Legacy,
+            CheckError::Legacy,
             "legacy",
             "the signature covers its own times under an algorithm name older than them",
         ),
         (
-            Refused::Uncovered { name: name() },
+            CheckError::Uncovered { name: name() },
             "uncovered",
             "the signature does not cover host",
         ),
         (
-            Refused::Undated,
+            CheckError::Undated,
             "undated",
             "the signature covers no time it was made at",
         ),
         (
-            Refused::Early,
+            CheckError::Early,
             "early",
             "the signature was made later than now",
         ),
-        (Refused::Expired, "expired", "the signature has expired"),
+        (CheckError::Expired, "expired", "the signature has expired"),
         (
-            Refused::Stale,
+            CheckError::Stale,
             "stale",
             "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right",
         ),

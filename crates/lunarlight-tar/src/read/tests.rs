@@ -1,10 +1,19 @@
 use super::*;
-use crate::testing::{FIRST, GNU, USTAR, archive, end, entry, header, put, record, summed};
+use crate::testing::{FIRST, GNU, USTAR, archive, end, entry, header, padded, put, record, summed};
+use crate::{EntryKind, Others, write};
 
 /// Each entry's path, kind and bytes.
 fn shown<'a>(entries: &'a [Entry<'_>]) -> Vec<(&'a str, EntryKind, Vec<u8>)> {
-    let shown = |entry: &'a Entry<'_>| (entry.path(), entry.kind(), entry.bytes().to_vec());
+    let shown = |entry: &'a Entry<'_>| {
+        let path = entry.path().unwrap();
+        (path, entry.kind(), entry.bytes().to_vec())
+    };
     entries.iter().map(shown).collect()
+}
+
+/// Limits that have an entry told whatever it is.
+fn told() -> Limits {
+    Limits::new().others(Others::Told)
 }
 
 /// The bytes of `text`, owned, as `shown` shows what an entry holds.
@@ -17,14 +26,14 @@ fn paths(archive: &[u8], limits: Limits) -> Result<Vec<String>, Error> {
     let entries = read(archive, limits)?;
     Ok(entries
         .iter()
-        .map(|entry| entry.path().to_owned())
+        .map(|entry| entry.path().unwrap().to_owned())
         .collect())
 }
 
 /// Why `archive` is refused within `limits`, and at which header.
 fn refused(archive: &[u8], limits: Limits) -> (Kind, usize) {
     let error = read(archive, limits).unwrap_err();
-    (error.reason(), error.header())
+    (error.reason(), error.at())
 }
 
 /// A pax header of `records`.
@@ -180,9 +189,8 @@ fn a_link_a_device_and_a_pipe_are_told_as_what_they_are_and_hold_nothing() {
         (b'6', EntryKind::Fifo),
     ];
     for (flag, kind) in kinds {
-        // A size such a header gives is of nothing that follows it.
-        let whole = archive(&[header(USTAR, b"it", flag, 9), entry(b"after", b'0', b"a")]);
-        let none = Limits::new().entry_bytes(1).total_bytes(1);
+        let whole = archive(&[header(USTAR, b"it", flag, 0), entry(b"after", b'0', b"a")]);
+        let none = told().entry_bytes(1).total_bytes(1);
         let entries = read(&whole, none).unwrap();
         assert_eq!(
             shown(&entries),
@@ -192,13 +200,37 @@ fn a_link_a_device_and_a_pipe_are_told_as_what_they_are_and_hold_nothing() {
             ]
         );
         assert_eq!(entries[0].size(), 0);
+        // Unless the caller asks, it refuses the archive.
+        if kind != EntryKind::Directory {
+            let refusal = refused(&whole, Limits::new());
+            assert_eq!(refusal, (Kind::Unsupported, 1), "{kind:?}");
+        }
+        // A size such a header says is refused, whether the header or a pax
+        // record says it: readers part over what follows it.
+        let sized = archive(&[header(USTAR, b"it", flag, 9), entry(b"after", b'0', b"a")]);
+        assert_eq!(refused(&sized, none), (Kind::Header, 1), "{kind:?}");
+        let recorded = archive(&[
+            pax(&[record("size", "1")]),
+            header(USTAR, b"it", flag, 0),
+            entry(b"after", b'0', b"a"),
+        ]);
+        assert_eq!(
+            refused(&recorded, Limits::new()),
+            (Kind::Header, 2),
+            "{kind:?}"
+        );
     }
 }
 
 #[test]
 fn a_file_named_with_a_slash_at_its_end_is_a_directory_and_nothing_else_is() {
-    // The first tar's directory, with a size that is of nothing.
-    let whole = archive(&[header(FIRST, b"old/", 0, 9), entry(b"old/file", 0, b"f")]);
+    // The first tar's directory. One that says a size is refused, as a
+    // file of that name is a file holding it to another reader.
+    let sized = archive(&[header(FIRST, b"old/", 0, 9), entry(b"old/file", 0, b"f")]);
+    assert_eq!(refused(&sized, Limits::new()), (Kind::Header, 1));
+    let sized = archive(&[header(USTAR, b"d/", b'0', 1), entry(b"x", b'0', b"x")]);
+    assert_eq!(refused(&sized, Limits::new()), (Kind::Header, 1));
+    let whole = archive(&[header(FIRST, b"old/", 0, 0), entry(b"old/file", 0, b"f")]);
     let entries = read(&whole, Limits::new()).unwrap();
     assert_eq!(
         shown(&entries),
@@ -208,7 +240,7 @@ fn a_file_named_with_a_slash_at_its_end_is_a_directory_and_nothing_else_is() {
         ]
     );
     let whole = archive(&[entry(b"link/", b'2', b""), entry(b"dir", b'5', b"")]);
-    let entries = read(&whole, Limits::new()).unwrap();
+    let entries = read(&whole, told()).unwrap();
     assert_eq!(
         shown(&entries),
         [
@@ -316,7 +348,8 @@ fn a_gnu_long_name_names_the_entry_after_it_and_pax_s_path_is_read_before_it() {
         entry(b"././@LongLink", b'K', b"/etc/passwd\0"),
         entry(b"link", b'2', b""),
     ]);
-    assert_eq!(paths(&linked, limits), Ok(vec!["link".to_owned()]));
+    let told = limits.others(Others::Told);
+    assert_eq!(paths(&linked, told), Ok(vec!["link".to_owned()]));
 }
 
 #[test]
@@ -379,7 +412,7 @@ fn an_archive_holds_as_many_entries_as_its_limit_and_no_more() {
     let whole = archive(&[
         entry(b"a", b'0', b""),
         entry(b"b", b'5', b""),
-        entry(b"c", b'2', b""),
+        entry(b"c", b'0', b""),
     ]);
     for most in [3, 4] {
         let read = read(&whole, Limits::new().entries(most)).unwrap();
@@ -425,7 +458,7 @@ fn an_entry_holds_as_many_bytes_as_its_limit_and_no_more() {
 fn the_entries_hold_as_many_bytes_together_as_their_limit_and_no_more() {
     let whole = archive(&[
         entry(b"a", b'0', b"abc"),
-        entry(b"l", b'2', b""),
+        entry(b"l", b'5', b""),
         entry(b"b", b'0', b"def"),
     ]);
     for most in [6, 7] {
@@ -519,4 +552,59 @@ fn an_entry_borrows_what_it_holds_from_the_archive() {
         entries[0].bytes().as_ptr_range(),
         whole[512..517].as_ptr_range()
     );
+}
+
+#[test]
+fn an_entry_of_any_other_type_is_told_where_it_is_asked_for_and_read_past() {
+    let data = [b'x'; 700];
+    // A sparse file whose header goes on in two blocks more, and then holds
+    // what it says.
+    let sparse = summed(put(header(GNU, b"sparse", b'S', 700), 482, b"\x01"));
+    let more = put(vec![0; 512], 504, b"\x01");
+    let long = [sparse, more, vec![0; 512], padded(&data)].concat();
+    let named = pax(&[
+        record("GNU.sparse.major", "1"),
+        record("GNU.sparse.name", "d/real"),
+        record("path", "d/GNUSparseFile.0/real"),
+    ]);
+    for (other, path, at) in [
+        (entry(b"own", b'Z', &data), "own", 1),
+        (entry(b"label", b'V', b""), "label", 1),
+        (entry(b"short", b'S', &data), "short", 1),
+        (long, "sparse", 1),
+        ([named, entry(b"x", b'0', &data)].concat(), "d/real", 2),
+    ] {
+        let whole = archive(&[other, entry(b"after", b'0', b"a")]);
+        let entries = read(&whole, told()).unwrap();
+        assert_eq!(
+            shown(&entries),
+            [
+                (path, EntryKind::Other, held("")),
+                ("after", EntryKind::File, held("a"))
+            ]
+        );
+        assert_eq!(entries[0].size(), 0);
+        assert_eq!(refused(&whole, Limits::new()), (Kind::Unsupported, at));
+        // It counts with what the others hold.
+        let less = told().total_bytes(400);
+        let counted = read(&whole, less);
+        assert_eq!(counted.is_ok(), path == "label", "{path}");
+        // None of it is written.
+        assert_eq!(write(&entries), write(&entries[1..]), "{path}");
+    }
+}
+
+#[test]
+fn an_entry_that_is_not_read_and_leaves_the_directory_is_refused_either_way() {
+    for flag in *b"1236SZV" {
+        let whole = archive(&[entry(b"../it", flag, b"")]);
+        for limits in [Limits::new(), told()] {
+            assert_eq!(refused(&whole, limits), (Kind::Parent, 1), "{flag}");
+        }
+    }
+    // What says more of the next entry in a way of its own hides its name.
+    for flag in *b"NX" {
+        let whole = archive(&[entry(b"it", flag, b"")]);
+        assert_eq!(refused(&whole, told()), (Kind::Unsupported, 1), "{flag}");
+    }
 }

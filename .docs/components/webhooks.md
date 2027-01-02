@@ -10,6 +10,7 @@ that travels with a message is made over.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
+| [`openid`](#openid) | an OpenID Connect ID token held to the rules you state | yes | yes | yes |
 | [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | yes | yes |
 | [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
 
@@ -29,8 +30,8 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::vectors::hex;
-use lunarlight_testkit::{FakeClock, answered};
-use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+use lunarlight_testkit::{StoppedClock, answered};
+use lunarlight_webhook::{Key, Keys, ProofKind, VerifyError, vendors, verify};
 use sha2::Sha256;
 
 const SIGNING: &str = "an invented signing secret";
@@ -45,14 +46,14 @@ let headers = Headers::received([("Stripe-Signature", signed)]);
 // The keys that are active now, the host's verifier, and its clock.
 let keys: Keys = [Key::new(Secret::new(SIGNING))].into_iter().collect();
 let verifier = RustCrypto::verifying();
-let clock = FakeClock::at(Timestamp::from_second(1_800_000_060)?);
+let clock = StoppedClock::at(Timestamp::from_second(1_800_000_060)?);
 
 let verified = answered(verify(&verifier, &vendors::STRIPE, &headers, body, &keys, &clock))??;
 assert_eq!(verified.scheme(), "stripe");
 assert_eq!(verified.proof(), ProofKind::Signed);
 
 let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
-assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+assert_eq!(other.unwrap_err(), VerifyError::WrongSignature);
 ```
 
 In PHP a `Verifier` takes a vendor and its key, and `verify` takes the
@@ -85,7 +86,9 @@ self::assertSame(Proof::Signed, $verified->proof);
 
 `nightworksio/lunarlight` carries `VerifyWebhook`, a PSR-15 middleware
 that lets a verified delivery through and answers every other request
-with the same empty `401`.
+with the same empty `401`. It is made with `Replays::refused($seen)`, which
+refuses a delivery the second time, or with `Replays::accepted()`, and a body
+past 1 MiB, or the most you give, is answered `413`.
 
 In TypeScript `verify` takes a scheme and a delivery, and runs on
 WebCrypto or on the WebAssembly module:
@@ -99,6 +102,9 @@ expect(await verify(github, await delivery({ headers }))).toEqual({
     proof: 'signed',
     id: expect.stringMatching(/^X-Sig:[0-9a-f]{64}$/) as string,
     until: null,
+    key: null,
+    // The SHA-256 of the body.
+    digest: '037c9214eef74cc3887f3a4f085b4e17d76280dafd273b0ee160c09c4ba1cfd4',
 });
 ```
 
@@ -112,14 +118,14 @@ What is here:
 - `Seen`, the port `Verified::once` refuses a replay through, and
   `Verified::release` for a delivery whose handling failed.
 - `openid`, for vendors that send a signed token; with the `id-token`
-  feature, any OpenID Connect ID token held to your rules, and the Bot
-  Framework's.
+  feature, the Bot Framework's, held to [`openid`](#openid)'s rules, and
+  `Verified::from` an ID token, so `once` takes each once.
 - With the `sign` feature, `sign`: a delivery signed as its vendor signs
   one.
 
 Limits and errors: `Scheme::tolerance` narrows the signed time's window
 within `MOST_TOLERANCE` (1200 s), and `Scheme::most_signatures` the
-signatures read within `MOST_SIGNATURES` (16). Each `Refused` is a kind:
+signatures read within `MOST_SIGNATURES` (16). Each `VerifyError` is a kind:
 `missing`, `malformed`, `wrong_signature`, `outside_tolerance`,
 `replayed` and the rest.
 
@@ -128,7 +134,43 @@ See the [crate README](../../crates/lunarlight-webhook/README.md),
 [the spec](../spec/l2.md) and [`vectors/webhook`](../../vectors/webhook).
 
 A Moth application verifies a delivery before its handler with
-`App::webhook`: [routing](../moth/routing.md#inbound-webhooks).
+`app.webhook` of `lunarlight-moth-webhook`: [webhooks](../moth/webhooks.md#webhooks-that-come-in).
+
+## `openid`
+
+An ID token is believed only once its signature holds under a key of
+the issuer's, and then its claims in the order OpenID Connect sets: the
+issuer, the audience, the times, the nonce and the hashes of what came
+with it. A refusal names a claim, never quotes one.
+
+<!-- from: crates/lunarlight-openid/src/lib.rs -->
+
+```rust
+use lunarlight_openid::Rules;
+use lunarlight_secret::Secret;
+
+let rules = Rules::new("https://accounts.example", "my-client")
+    .nonce(Secret::new("n-0S6_WzA2Mj".to_owned()))
+    .claim("hd", "example.org");
+```
+
+What is here:
+
+- `Rules`, checked by `Rules::check` against the issuer's keys, which
+  you fetch and keep; `Rules::screen` holds a token to what it can
+  without a key, before you fetch one.
+- `IdToken`, what was proven: its issuer, subject and claims, its `id`,
+  and `until`, when it stops being accepted.
+- `Rules::jwt` for a bearer token of RFC 7519 held the same way.
+
+Limits and errors: a token within `MOST_TOKEN_BYTES` (16 KiB), its RSA
+key at least `FEWEST_RSA_BITS` (2041) bits, its times within `LEEWAY`
+(60 s) unless you state another. Each `VerifyError` is a kind:
+`malformed`, `wrong_signature`, `outside_tolerance`, `unknown_key`,
+`wrong_nonce` and the rest.
+
+See the [crate README](../../crates/lunarlight-openid/README.md),
+[the spec](../spec/l2.md) and [`vectors/openid`](../../vectors/openid).
 
 ## `cloudevents`
 
@@ -187,7 +229,7 @@ expect(mode).toBe('binary');
 What is here:
 
 - `Event`, each attribute held to its rule as it is given, with
-  `from_json` and `to_json`, and a batch of them.
+  `from_json` and `to_json`, and a batch of them, whole or event by event.
 - `Message` and `Received`: an event over HTTP, in the binary, the
   structured and the batched mode.
 - `with_trace` and `trace`: the W3C Trace Context of the span an event was

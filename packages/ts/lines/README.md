@@ -8,7 +8,7 @@ Every reader that says where a text is wrong, an editor's protocol and a
 store's field limit count these, and each counts them a little
 differently. This package answers as the Rust crate `lunarlight-lines`
 does, and the shared vectors in `vectors/lines` hold both to that. Nothing
-of Node's, and of the other packages only `bytes`: it runs in a Worker as it
+of Node's, and of the other packages only `shared`: it runs in a Worker as it
 does in Node.
 
 ```ts
@@ -72,14 +72,16 @@ fits(name, 'utf16', 255);
 
 - A length is counted in `bytes` of UTF-8, `utf16` code units, `chars`
   (code points) or `graphemes`, Unicode's extended grapheme clusters,
-  which `Intl.Segmenter` finds. `fits` stops counting once a text is past
+  which `@nightworksio/lunarlight-unicode` finds by the tables of the
+  Rust crate `lunarlight-unicode`, never by the runtime's
+  `Intl.Segmenter`. `fits` stops counting once a text is past
   the limit. A half of a character, which a string may hold and UTF-8
   cannot, counts as the U+FFFD that UTF-8 holds in its place.
 - `shortened` holds a text to a limit, cut between graphemes with the
   ellipsis it is given counted in the limit, or `undefined` where not one
   grapheme fits beside the ellipsis.
 - `Limits` and `Refusal`, the bounds a reader works within and the error
-  it refuses with at a place, are the bytes package's, re-exported.
+  it refuses with at a place, are the shared package's, re-exported.
 
 This package is TypeScript alone: a text is indexed or measured once for
 each field, which a call into the wasm module would cost more than.

@@ -190,7 +190,7 @@ impl<R: Random> RustCrypto<R> {
             .is_none_or(|length| length > MOST_PUSH_BYTES)
         {
             return Err(CryptoError::TooLong {
-                limit: MOST_PUSH_BYTES,
+                most: MOST_PUSH_BYTES,
             });
         }
         let browser = point(to.public()).ok_or(CryptoError::Refused { name: None })?;

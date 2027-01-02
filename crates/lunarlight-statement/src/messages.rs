@@ -8,105 +8,105 @@ use lunarlight_said::{Message, Whole};
 use lunarlight_said::Sentence;
 
 /// The file is a bank's export of what came into and went out of an account.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is larger than {limit} byte")
+pub(crate) fn kind_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file is larger than {most} byte")
     } else {
-        format!("the file is larger than {limit} bytes")
+        format!("the file is larger than {most} bytes")
     };
     Message::new("statement.kind.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a bank's export of what came into and went out of an account.
-pub(crate) fn kind_line_too_long(line: impl Into<Whole>, limit: impl Into<Whole>) -> Message<'static> {
+pub(crate) fn kind_line_too_long(line: impl Into<Whole>, most: impl Into<Whole>) -> Message<'static> {
     let line: Whole = line.into();
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("line {line} is longer than {limit} byte")
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("line {line} is longer than {most} byte")
     } else {
-        format!("line {line} is longer than {limit} bytes")
+        format!("line {line} is longer than {most} bytes")
     };
     Message::new("statement.kind.line_too_long", english)
         .public("line", line)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a bank's export of what came into and went out of an account.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file has more than {limit} line")
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file has more than {most} line")
     } else {
-        format!("the file has more than {limit} lines")
+        format!("the file has more than {most} lines")
     };
     Message::new("statement.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a bank's export of what came into and went out of an account. A field is one value in it.
-pub(crate) fn kind_field_too_long(line: impl Into<Whole>, limit: impl Into<Whole>) -> Message<'static> {
+pub(crate) fn kind_field_too_long(line: impl Into<Whole>, most: impl Into<Whole>) -> Message<'static> {
     let line: Whole = line.into();
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the field ending on line {line} is longer than {limit} byte")
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the field ending on line {line} is longer than {most} byte")
     } else {
-        format!("the field ending on line {line} is longer than {limit} bytes")
+        format!("the field ending on line {line} is longer than {most} bytes")
     };
     Message::new("statement.kind.field_too_long", english)
         .public("line", line)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a table, a row on each line, and the header names its columns.
-pub(crate) fn kind_too_many_cells(line: impl Into<Whole>, limit: impl Into<Whole>) -> Message<'static> {
+pub(crate) fn kind_too_many_cells(line: impl Into<Whole>, most: impl Into<Whole>) -> Message<'static> {
     let line: Whole = line.into();
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the row on line {line} has more than {limit} cell")
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the row on line {line} has more than {most} cell")
     } else {
-        format!("the row on line {line} has more than {limit} cells")
+        format!("the row on line {line} has more than {most} cells")
     };
     Message::new("statement.kind.too_many_cells", english)
         .public("line", line)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a table, a row on each line, and the header names its columns.
-pub(crate) fn kind_too_many_file_cells(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file has more than {limit} cell")
+pub(crate) fn kind_too_many_file_cells(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file has more than {most} cell")
     } else {
-        format!("the file has more than {limit} cells")
+        format!("the file has more than {most} cells")
     };
     Message::new("statement.kind.too_many_file_cells", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An entry is one payment to or from the account.
-pub(crate) fn kind_too_many_entries(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file holds more than {limit} entry")
+pub(crate) fn kind_too_many_entries(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file holds more than {most} entry")
     } else {
-        format!("the file holds more than {limit} entries")
+        format!("the file holds more than {most} entries")
     };
     Message::new("statement.kind.too_many_entries", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// XML is a way to write a document with tags. One element may be in another.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the XML nests deeper than {limit} element")
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the XML nests deeper than {most} element")
     } else {
-        format!("the XML nests deeper than {limit} elements")
+        format!("the XML nests deeper than {most} elements")
     };
     Message::new("statement.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The file is a bank's export of what came into and went out of an account. The reason is what the system said, in English.

@@ -25,6 +25,9 @@ final class RedactTests: XCTestCase {
                 return .ok(try RedactTests.answer(vector.input))
             } catch let refused as RedactError {
                 return .error(refused.kind)
+            } catch let refused as EngineError where refused.kind == EngineError.request {
+                // A setting of the values learned that the engine cannot take.
+                return .error(refused.kind)
             }
         }
     }
@@ -48,8 +51,9 @@ final class RedactTests: XCTestCase {
     static func shape(_ given: JSON) throws -> Shape {
         let name = try given.string("name")
         if let after = given["after"]?.asText { return try Shape(name, segmentAfter: after) }
+        let proofs = given["proof"]?.asTexts ?? given["proof"]?.asText.map { [$0] } ?? []
         return try Shape(
-            name, pattern: try given.string("pattern"), proof: given["proof"]?.asText,
+            name, pattern: try given.string("pattern"), proofs: proofs,
             checksum: given["checksum"]?.asText.flatMap(Shape.Checksum.init(rawValue:)))
     }
 
@@ -66,7 +70,14 @@ final class RedactTests: XCTestCase {
         rules.namesKnown = given["named_known"]?.asBool ?? false
         rules.keys = try given["keys"].map(keys)
         rules.shapes = try given["shapes"]?.items?.map(shape)
-        rules.known = try (given["known"]?.items ?? []).map(secret)
+        for known in given["known"]?.items ?? [] {
+            if let text = known["replacement"]?.asText {
+                rules.replaced.append((text: text, known: [try secret(known)]))
+            } else {
+                rules.known.append(try secret(known))
+            }
+        }
+        rules.shortestKnown = given["shortest_known"]?.asInt
         rules.references = try given["references"].map(keys)
         rules.handed = (given["handed"]?.asTexts ?? []).map { Secret($0) }
         rules.markerKey = given["marker_key"]?.asText.map { Secret($0) }
@@ -114,6 +125,7 @@ final class RedactTests: XCTestCase {
 
     private static func redacted(_ input: JSON) throws -> JSON {
         let redactor = try Redactor(try rules(input))
+        if input["left_out"] != nil { return .list(try redactor.leftOut().map { $0.map { .text($0) } ?? .null }) }
         if let value = input["value"] {
             let (once, report) = try twice(redactor, value.bytes)
             return ["value": once, "report": report]
@@ -158,8 +170,14 @@ final class RedactTests: XCTestCase {
         }
         guard try redactor.redact([text]) == [once] else { throw Unanswerable("the batch answers otherwise") }
         let bytes = Array(text.utf8)
-        for at in 0...bytes.count {
-            let (cut, report) = try streamed(try redactor.stream(), [Array(bytes[..<at]), Array(bytes[at...])])
+        // A stream removes a line past its bound, and a text has none. So one
+        // that is longer is read by a stream that holds all of it, cut at a few
+        // places.
+        let longest = max(bytes.count, Redactor.longestLine)
+        let step = bytes.count > Redactor.longestLine ? bytes.count / 16 + 1 : 1
+        for at in stride(from: 0, through: bytes.count, by: step) {
+            let stream = try redactor.stream(longestLine: longest)
+            let (cut, report) = try streamed(stream, [Array(bytes[..<at]), Array(bytes[at...])])
             guard cut == Array(once.text.utf8), report == once.report else {
                 throw Unanswerable("cut at \(at), the stream answers otherwise")
             }
@@ -227,12 +245,18 @@ final class RedactTests: XCTestCase {
         if let many = given["many"]?.asInt { options.crowdedPast = UInt32(many) }
         options.isSpelled = given["spelled"]?.asBool ?? false
         let told = Told()
-        var clock: (@Sendable () -> Date)?
-        if let timed = given["timed"]?.asText {
-            told.now = try moment(timed)
-            clock = { told.now }
+        let learned: Learned
+        if let timed = given["timed"]?.asText, timed == "system" {
+            // A timed of system leaves the clock the values are made with.
+            learned = try Learned(try rules(input), options)
+        } else {
+            var clock: (@Sendable () -> Date)?
+            if let timed = given["timed"]?.asText {
+                told.now = try moment(timed)
+                clock = { told.now }
+            }
+            learned = try Learned(try rules(input), options, clock: clock)
         }
-        let learned = try Learned(try rules(input), options, clock: clock)
         var answers: [JSON] = []
         for step in input["steps"]?.items ?? [] {
             for member in step.members ?? [] {
@@ -258,7 +282,16 @@ final class RedactTests: XCTestCase {
                 }
             }
             try learned.sent(text)
-        case "at": told.now = try moment(given.asText ?? "")
+        case "at":
+            guard let written = given.asText else {
+                // Past the last instant the engine reads: what reads it is refused.
+                told.now = Date(timeIntervalSince1970: 1e12)
+                XCTAssertThrowsError(try learned.crowded()) {
+                    XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request)
+                }
+                break
+            }
+            told.now = try moment(written)
         case "crowded": return try learned.crowded().map { JSON.whole($0) } ?? JSON.null
         case "many": return .whole(try learned.many())
         case "text":
@@ -273,7 +306,7 @@ final class RedactTests: XCTestCase {
 
     func testTheConstantsAreTheCrates() throws {
         let tables = try Vectors.tables("redact")
-        XCTAssertEqual(tables["LONGEST"]?.asInt, Redactor.longestLine)
+        XCTAssertEqual(tables["LONGEST_LINE"]?.asInt, Redactor.longestLine)
         XCTAssertEqual(tables["MOST_BYTES"]?.asInt, Reference.mostBytes)
         XCTAssertEqual(tables["MOST_WORD_BYTES"]?.asInt, Reference.mostWordBytes)
         let names = (tables["SHAPES"]?.items ?? []).map { $0.items?.first?.asText }
@@ -318,9 +351,27 @@ final class RedactTests: XCTestCase {
         XCTAssertEqual(try learned.redactor().redact("a hunter2").text, "a hunter2")
     }
 
+    func testWhatIsKeptUntilAnInstantOutOfRangeIsKeptUntilTheEnd() throws {
+        let learned = try Learned(RedactRules(), Learned.Options(shortest: 4))
+        try learned.keep(Secret("hunter2"), until: Date(timeIntervalSince1970: 1e15))
+        try learned.keep(Secret("correct-horse"), until: Date(timeIntervalSince1970: 253_402_207_200))
+        XCTAssertEqual(
+            try learned.redactor().redact("a hunter2 and a correct-horse").text, "a [REDACTED] and a [REDACTED]")
+    }
+
     func testASecretIsSpelledAsOneSpellingAsked() throws {
-        XCTAssertEqual(try Secret("a b").spelled("url").expose(), "a%20b")
-        XCTAssertThrowsError(try Secret("a b").spelled("urls"))
+        XCTAssertEqual(try Secret("a b").spelled("base64").expose(), "YSBi")
+        XCTAssertThrowsError(try Secret("a b").spelled("url"))
+        // A spelling is made from the secret, so it goes where the secret
+        // may, for as long as it may.
+        let held = try Secret("a b", named: "PIN").only(to: "api.example.com")
+            .expiring(at: Date(timeIntervalSince1970: 1_800_000_000))
+        let spelled = try [held.spelled("base64")] + held.spellings(inEitherCase: true)
+        for spelling in spelled {
+            XCTAssertEqual(spelling.name, "PIN")
+            XCTAssertEqual(spelling.bound, held.bound)
+            XCTAssertEqual(spelling.expires, held.expires)
+        }
     }
 
     func testAValueKeepsItsShape() throws {

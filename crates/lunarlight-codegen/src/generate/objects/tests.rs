@@ -5,7 +5,18 @@ use super::*;
 /// The objects a value of `name` is one of in the schema `text`, in PHP.
 fn of(text: &str, name: &str) -> Option<Vec<String>> {
     let model = Schema::read(text).unwrap().model().unwrap();
-    objects(&model, Language::Php, name)
+    let objects = Objects::new(&model, Language::Php);
+    let named = named_objects(&model);
+    for definition in model.definitions() {
+        // What is an object is told alike, whether its names are asked or not.
+        let name = definition.name.as_str();
+        assert_eq!(
+            named.contains(name),
+            objects.named(name).is_some(),
+            "{name}"
+        );
+    }
+    objects.named(name)
 }
 
 /// An object written in place of the fields `fields`, each `required` or
@@ -13,14 +24,9 @@ fn of(text: &str, name: &str) -> Option<Vec<String>> {
 fn object(fields: &[(&str, bool)], rest: Rest) -> Type {
     let fields = fields
         .iter()
-        .map(|(name, required)| Field {
-            name: (*name).to_owned(),
-            ty: Type::String(None),
-            required: *required,
-            doc: None,
-        })
+        .map(|(name, required)| Field::new((*name).to_owned(), Type::String(None), *required))
         .collect();
-    Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+    Type::Inline(Box::new(Shape::Struct(Struct::new(fields, rest))))
 }
 
 #[test]
@@ -130,4 +136,39 @@ fn each_type_is_written_by_its_own_name_or_one_made_of_its_words() {
             pair("body-setup", "BodySetup2"),
         ]
     );
+}
+
+#[test]
+fn an_option_that_is_no_object_leads_nowhere_and_the_objects_show_their_number() {
+    let text = r##"{"$defs": {
+        "One": {"oneOf": [{"$ref": "#/$defs/Note"}]},
+        "Note": {"type": "object", "properties": {"text": {"type": "string"}}}
+    }}"##;
+    let mut options = vec![Type::Named("Note".to_owned())];
+    assert_eq!(leads(&Shape::Untagged(options.clone())), Some(vec!["Note"]));
+    options.push(Type::Any);
+    assert_eq!(leads(&Shape::Untagged(options)), None);
+    let model = Schema::read(text).unwrap().model().unwrap();
+    let shown = format!("{:?}", Objects::new(&model, Language::Php));
+    assert_eq!(shown, "Objects { types: 2, .. }");
+}
+
+/// A named object whose schema marks it is written in place, under a name of
+/// its own, and is the one object it was.
+#[test]
+fn an_object_marked_a_secret_is_one_and_a_text_marked_so_is_none() {
+    let text = r##"{"$defs": {
+        "Login": {"type": "object", "x-secret": true, "properties": {"word": {"type": "string"}}},
+        "Key": {"type": "string", "x-secret": true},
+        "Either": {"oneOf": [{"$ref": "#/$defs/Login"}]}
+    }}"##;
+    let limits = lunarlight_schema::Limits::new();
+    let schema = Schema::read_marking("", &[("", text)], limits, "x-secret").unwrap();
+    let model = schema.model().unwrap();
+    assert!(named_objects(&model).into_iter().eq(["Either", "Login"]));
+    let objects = Objects::new(&model, Language::Php);
+    let login = objects.named("Login").unwrap();
+    assert_eq!(login.len(), 1, "{login:?}");
+    assert_eq!(objects.named("Either"), Some(login));
+    assert_eq!(objects.named("Key"), None);
 }

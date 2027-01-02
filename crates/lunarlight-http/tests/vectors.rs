@@ -213,12 +213,14 @@
 //! - `cookie/jar/…`: a jar, keeping cookies by its `scope`, `origin` or
 //!   `host` (`origin` where absent), holding at most `per_key` for one
 //!   origin, or one domain by host, and `total` in all (50 and 3000 where
-//!   absent), and refusing a `Domain` that is one of `public_suffixes` or
-//!   has one label. `steps` are done in turn, each at `at`, in seconds
-//!   since 1970, for `url`: where it has `set`, a list of `Set-Cookie`
-//!   values each of which reads as a cookie, each is kept as the answer to
-//!   a request to the URL set it; where it has none, a request to the URL
-//!   is sent. `expect` is `{ "ok": [ … ] }`, one item for each step: for a
+//!   absent), and refusing a `Domain` that has one label or that the rules
+//!   make a public suffix: those of the Public Suffix List the `psl` feature
+//!   carries where `public_suffix_list` is `true`, and `public_suffixes`,
+//!   each a line of the list as its file writes it. `steps` are done in
+//!   turn, each at `at`, in seconds since 1970, for `url`: where it has
+//!   `set`, a list of `Set-Cookie` values each of which reads as a cookie,
+//!   each is kept as the answer to a request to the URL set it; where it
+//!   has none, a request to the URL is sent. `expect` is `{ "ok": [ … ] }`, one item for each step: for a
 //!   `set`, a list of `kept` or the kind of the refusal for each cookie
 //!   (`url`, `character`, `too_long`, `domain`, `public_suffix`, `secure`,
 //!   `overwrite`, `same_site` or `prefix`); for a request, its `Cookie`
@@ -241,9 +243,13 @@
 //!   "refused_before_sending", "connected" } }`, whether the request never
 //!   left, was refused before it left, and made a connection.
 //! - `unanswered/error/…`: `input` adds `url`, the URL as plain text,
-//!   `reason`, the client's words, and `attempts`. `expect` is
-//!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
-//!   URL and the reason with every credential withheld.
+//!   `reason`, the client's words, and `attempts`, and may add
+//!   `unconnected`, why no connection was made: `timed_out`, `untrusted` or
+//!   `other`. `expect` is `{ "ok": { "kind", "url", "reason", "attempts",
+//!   "connected", "unconnected" } }`: the URL and the reason with every
+//!   credential withheld, and why no connection was made, which is `other`
+//!   where a client that made none does not tell, and `null` for every
+//!   other kind.
 //!
 //! A case of `call/` is a call to a JSON API.
 //!
@@ -324,7 +330,8 @@
 //!   and `refused` is what `Request::misdirected_to` answers for it.
 //!
 //! A case of `target/read/` has `target` in its `input`, a request's
-//! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
+//! target as its bytes arrived, and may say `query_reading`, how its query
+//! is read: `strict`, as where it is left out, or `as_written`. `expect` is `{ "ok": { "path", "query",
 //! "segments", "pairs" } }` where it is in the normal form: its path and
 //! its query as they arrived, the query `null` where there is no `?`, each
 //! segment of the path decoded once, and each query parameter as its name
@@ -397,17 +404,21 @@
 //!
 //! A case of `session/signed/` is flows sent one after another through one
 //! session: `input` has `session`, `{ "opening", "sign_in", "header",
-//! "refused_with" }`, how it is opened, `sign_in` where a `POST` to the URL
-//! `sign_in` signs in and `handed` where the answer that refuses a request
-//! hands it in the header `header`, the header it rides in, or `null`
-//! where it rides in cookies, and the status that refuses it, or `null`
-//! for `401` where it is signed in to and `409` where it is handed;
+//! "refused_with", "hosts"? }`, how it is opened, `sign_in` where a `POST`
+//! to the URL `sign_in` signs in and `handed` where the answer that refuses
+//! a request hands it in the header `header`, the header it rides in, or
+//! `null` where it rides in cookies, the status that refuses it, or `null`
+//! for `401` where it is signed in to and `409` where it is handed, and,
+//! where it has them, the hosts its token goes to and is taken from, over
+//! `https` alone, in place of the sign-in's or the first that handed it;
 //! `runs`, the URLs each flow asks for in turn with `GET`; and `answers`,
 //! `{ "status", "headers" }`, which answer the requests sent in the order
 //! they are sent, each of them. `expect` is `{ "ok": { "sent", "runs" }
-//! }`: each request sent, `{ "request", "cookie", "header" }`, its method
-//! and URL, its `Cookie` and the header the session rides in, each `null`
-//! where it carries none, and what each flow came to, `{ "found" }`, the
+//! }`: each request sent, `{ "request", "cookie", "header", "misdirected"
+//! }`, its method and URL, its `Cookie` and the header the session rides
+//! in, each `null` where it carries none, and the kind of refusal of a
+//! token it carries where no client sends it, `unlisted` or `plain`, or
+//! `null`, and what each flow came to, `{ "found" }`, the
 //! status each of its URLs was answered with, or `{ "error", "status" }`,
 //! `refused` or `unopened` and the status of the answer that opened no
 //! session.
@@ -430,13 +441,21 @@
 //! a source is a word, `self`, `https`, `data`, `blob`, `nonce`,
 //! `strict-dynamic`, `wasm-unsafe-eval`, `unsafe-inline` or `unsafe-eval`,
 //! or an object of a `host`, with a `port` or none, of a name every host
-//! `under` it is let in by, or of a digest, `sha256`, in hexadecimal.
-//! `hsts` is `{ "max_age", "subdomains" }`, in seconds; `referrer` a
-//! policy; `framing` who may frame a page, nobody where it is empty,
-//! `self`, or hosts; and `without` the names of the parts left out, last.
-//! `nonce` is the 16 bytes of the answer's nonce in hexadecimal, and
-//! `encrypted` whether the client's connection is over TLS. `expect` is
-//! `{ "ok": [[name, value], …] }`, each header in order.
+//! `under` it is let in by, or of a digest, `sha256`, `sha384` or
+//! `sha512`, in hexadecimal. A directive may instead be
+//! `upgrade-insecure-requests` or `require-trusted-types-for`, of no
+//! sources, `trusted-types`, of the names of the policies a page may make,
+//! or `report-to`, of the one group it reports to. `hsts` is `{ "max_age",
+//! "subdomains" }`, in seconds; `referrer` a policy; `framing` who may
+//! frame a page, nobody where it is empty, `self`, or hosts; `opener` and
+//! `resource` a policy each; `permissions` each feature and who may use
+//! it, `*` for anyone or a list, empty for nobody and otherwise `self` and
+//! the hosts besides; `reporting` each group and the URL of its endpoint;
+//! and `without` the names of the parts left out, last. `nonce` is the 16
+//! bytes of the answer's nonce in hexadecimal, and `encrypted` whether the
+//! client's connection is over TLS. `expect` is `{ "ok": [[name, value],
+//! …] }`, each header in order, or `{ "error": "name" }` where a name it
+//! gives is held to a grammar it breaks.
 //!
 //! A case of `quota/policy/` or `quota/standing/` has `limits` in its
 //! `input`, each `{ "name", "count", "window" }`: its name, what it allows
@@ -480,12 +499,18 @@
 //! - `conditions/kept/…`: `input` has `names`, the headers of a `200`, and
 //!   `tagged`. `expect` is `{ "ok": [name, …] }`, those its `304` carries.
 //!
+//! A case of `received/shown/` is described in `vectors/received.rs`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
-//! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
+//! `nested`, `name`, `repeated`, `adjacent` or `rest`; it is not filled as
 //! `missing`, `unknown`, `repeated`, `empty`, `dot` or `base`. A host name
 //! is refused as `empty`, `too_long`, `empty_label`, `label_too_long`,
 //! `character`, `hyphen` or `numeric`.
+
+#[cfg(test)]
+#[path = "vectors/authorized.rs"]
+mod authorized;
 
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
@@ -544,6 +569,14 @@ mod call;
 mod bound;
 
 #[cfg(test)]
+#[path = "vectors/host.rs"]
+mod host;
+
+#[cfg(test)]
+#[path = "vectors/received.rs"]
+mod received;
+
+#[cfg(test)]
 #[path = "vectors/input.rs"]
 mod input;
 
@@ -553,14 +586,15 @@ mod runner {
         graphql_endpoint, has_login, host_and_port, origin_of, without_login,
     };
     use lunarlight_http::reference::resolve;
-    use lunarlight_http::{Authorization, HttpError, Target, UnansweredKind};
+    use lunarlight_http::target::MOST_BYTES;
     use lunarlight_http::{
-        Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
+        Base, Headers, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
         mail_date, write_http_date,
     };
-    use lunarlight_http::{Credential, IdempotencyKey, Refusal};
-    use lunarlight_http::{Form, form, host, percent};
-    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_http::{Form, form, percent};
+    use lunarlight_http::{HttpError, QueryReading, Target, UnansweredKind, UnconnectedKind};
+    use lunarlight_http::{IdempotencyKey, Refusal};
+    use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value as Json, json};
 
@@ -569,7 +603,7 @@ mod runner {
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         if case.starts_with("host/") {
-            return host(case, input);
+            return crate::host::answer(case, input);
         }
         if case.starts_with("date/") {
             let text = input.text.as_deref().expect("the vector names a text");
@@ -729,9 +763,12 @@ mod runner {
             "next" => crate::link::next_page(input),
             "unanswered" => unanswered(case, input),
             "call" => crate::call::answer(case, input),
-            "authorization" if case.starts_with("authorization/write/") => basic(input),
-            "authorization" => authorization(input),
-            "credential" => crate::bound::header(case, input).unwrap_or_else(|| credential(input)),
+            "authorization" if case.starts_with("authorization/write/") => {
+                crate::authorized::basic(input)
+            }
+            "authorization" => crate::authorized::authorization(input),
+            "credential" => crate::bound::header(case, input)
+                .unwrap_or_else(|| crate::authorized::credential(input)),
             "bound" => crate::bound::answer(case, input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
@@ -749,6 +786,7 @@ mod runner {
             "quota" | "retirement" | "security" => crate::security::answer(case, input),
             "cache-control" | "entity-tag" | "conditions" => crate::kept::answer(case, input),
             "range" => crate::range::answer(case, input),
+            "received" => crate::received::answer(input),
             "session" => crate::session::answer(input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
@@ -765,7 +803,12 @@ mod runner {
     /// The answer to a vector below `target/`.
     fn target(input: &Input) -> Json {
         let raw = input.target.as_deref().expect("the vector names a target");
-        match Target::read(raw) {
+        let query = match input.query_reading.as_deref() {
+            None | Some("strict") => QueryReading::Strict,
+            Some("as_written") => QueryReading::AsWritten,
+            Some(other) => panic!("no way to read a query: {other}"),
+        };
+        match Target::read_as(raw, MOST_BYTES, query) {
             Ok(target) => json!({ "ok": {
                 "path": target.path(),
                 "query": target.query(),
@@ -774,59 +817,6 @@ mod runner {
             } }),
             Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
-    }
-
-    /// The answer to a vector below `credential/`.
-    fn credential(input: &Input) -> Json {
-        let text = input
-            .credential
-            .clone()
-            .expect("the vector names a credential");
-        let held = Secret::named_if(input.named.as_deref(), text);
-        let credential = match Credential::new(held) {
-            Ok(credential) => credential,
-            Err(refused) => return json!({ "error": refused.kind(), "at": refused.at() }),
-        };
-        // A scheme is a word of the caller's code, so the vectors name the
-        // ones the crates write.
-        let value = match input.scheme.as_deref() {
-            None => credential.value(),
-            Some("Bearer") => credential.under("Bearer"),
-            Some("Bot") => credential.under("Bot"),
-            Some("token") => credential.under("token"),
-            Some(other) => panic!("{other} is no scheme the vectors write"),
-        };
-        json!({ "ok": { "value": value.expose().as_str(), "shown": value.redacted() } })
-    }
-
-    /// The answer to a vector below `authorization/write/`.
-    fn basic(input: &Input) -> Json {
-        let password = input.password.clone().expect("the vector names a password");
-        let password = Secret::named_if(input.named.as_deref(), password);
-        let user = input.user.as_deref().expect("the vector names a user");
-        let written = Authorization::basic_header(user, &password)
-            .map(|value| json!({ "value": value.expose().as_str(), "shown": value.redacted() }));
-        json!({ "ok": written })
-    }
-
-    /// The answer to a vector below `authorization/read/`.
-    fn authorization(input: &Input) -> Json {
-        let headers = input.headers.clone().expect("the vector names headers");
-        let read = Authorization::read(&Headers::received(headers)).map(|credentials| {
-            let parameters = credentials
-                .parameters()
-                .map(|(name, value)| json!([name, value.expose()]));
-            json!({
-                "scheme": credentials.scheme(),
-                "token68": credentials.token68().map(Secret::expose),
-                "parameters": parameters.collect::<Vec<_>>(),
-                "bearer": credentials.bearer().map(Secret::expose),
-                "basic": credentials
-                    .basic()
-                    .map(|(user, password)| json!([user.expose(), password.expose()])),
-            })
-        });
-        json!({ "ok": read })
     }
 
     /// The answer to a vector of `case` below `unanswered/`.
@@ -847,13 +837,23 @@ mod runner {
         let url = SecretText::plain(input.url.clone().expect("the vector names a URL"));
         let reason = input.reason.as_deref().expect("the vector names a reason");
         let attempts = input.attempts.expect("the vector names the attempts");
-        let error = HttpError::new(kind, &url, reason).after(attempts);
+        let why = input.unconnected.as_deref();
+        let why = why.map(|name| UnconnectedKind::named(name).expect("a known reason"));
+        let error = match why {
+            Some(why) => {
+                assert_eq!(kind, UnansweredKind::Unconnected, "{case}");
+                HttpError::unconnecting(&url, why, reason)
+            }
+            None => HttpError::new(kind, &url, reason),
+        };
+        let error = error.after(attempts);
         json!({ "ok": {
             "kind": error.kind(),
             "url": error.url(),
             "reason": error.reason(),
             "attempts": error.attempts(),
             "connected": error.connected(),
+            "unconnected": error.unconnected().map(UnconnectedKind::name),
         } })
     }
 
@@ -952,37 +952,6 @@ mod runner {
             .map(|(name, value)| json!([name, value.expose()]))
             .collect();
         json!({ "ok": { "fields": fields, "repeated": read.repeated() } })
-    }
-
-    /// The answer to a vector of `case` below `host/`.
-    fn host(case: &str, input: &Input) -> Json {
-        let text = input.name.as_deref().expect("the vector names a host name");
-        if case.starts_with("host/special/") {
-            return json!({ "ok": {
-                "special_use": host::special_use(text),
-                "customary": host::customary(text),
-            } });
-        }
-        let read = HostName::new(text);
-        if case.starts_with("host/read/") {
-            match read {
-                Ok(name) => json!({ "ok": {
-                    "folded": name.folded(),
-                    "rooted": name.is_rooted(),
-                    "labels": name.labels().collect::<Vec<_>>(),
-                } }),
-                Err(refused) => json!({ "error": refused.kind() }),
-            }
-        } else if case.starts_with("host/refused/") {
-            let refused = read.expect_err("the vector names a text that is refused");
-            json!({ "ok": { "kind": refused.kind(), "at": refused.at() } })
-        } else if case.starts_with("host/same/") {
-            let other = input.other.as_deref().expect("the vector names another");
-            let other = HostName::new(other).expect("the other is a host name");
-            json!({ "ok": read.expect("the name is a host name") == other })
-        } else {
-            panic!("{case} is no kind of case this runner knows");
-        }
     }
 
     #[test]

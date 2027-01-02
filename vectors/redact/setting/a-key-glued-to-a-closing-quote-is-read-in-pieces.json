@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-key-glued-to-a-closing-quote-is-read-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword=\"",
+      "on",
+      "e\"token=\"tw",
+      "o thr",
+      "ee\"",
+      " shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\"[REDACTED]\" shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

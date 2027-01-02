@@ -26,26 +26,14 @@ message = "the request cannot be sent"
 
 # What more is known, around what it says.
 
-[part.status]
-note = "What is one of the messages under `kind`. The status is the number the service answered with."
-message = "{$what}, with {$status :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
 [part.code]
-note = "What is one of the messages under `kind`, or that within `part.status`. The code is a word of the service's for why it refused."
+note = "What is one of the messages under `kind`, or one around it. The code is a word of the service's for why it refused."
 message = "{$what}: {$code :lunarlight:quoted}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.code = { kind = "text", shown = "private", holds = "words" }
 
-[part.because]
-note = "What is one of the messages under `kind`, or that within `part.status`. The reason is a message of its own."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
 [part.place]
-note = "What is one of the messages under `kind`, or that within `part.status`. The line and the column are where in the answer it is off."
+note = "What is one of the messages under `kind`, or one around it. The line and the column are where in the answer it is off."
 message = "{$what}: line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}"
 arguments.what = { kind = "message", shown = "public" }
 arguments.line = { kind = "whole", shown = "public" }

@@ -12,7 +12,8 @@
 //!   `[name, value]`; and `limits`, `{ "bytes", "lines", "expanded" }`,
 //!   without which the defaults hold (16 MiB, 262,144 lines, 16 MiB).
 //!   `expect` is `{ "ok": { "kind", "version", "tags", "addresses",
-//!   "skipped", "variables" } }`: `kind` is `media` or `multivariant`;
+//!   "skipped", "variables" } }`: `kind` is `media`, `multivariant` or
+//!   `either`;
 //!   `version` is `EXT-X-VERSION`'s or `null`; each tag is `{ "line",
 //!   "name", "value", "attributes" }`, `value` all after the first `:` as
 //!   written or `null`, and `attributes` a list of `[name, value]`, each
@@ -33,6 +34,11 @@
 //! - `rewrite/…`: `input` is that of `read/…` and `replace`, an object of
 //!   the new address by an address's `reference`. `expect` is
 //!   `{ "ok": <the text written> }`.
+//! - `every/…`: `input` is that of `rewrite/…`, a text that need not be a
+//!   playlist. `expect` is `{ "ok": { "addresses", "written" } }`: every
+//!   address [`read_every`] finds, each as `read/…` writes one, and the text
+//!   with those `replace` names replaced. The whole value of a tag is of the
+//!   role `attribute` with its `tag`, and `null` for its `attribute`.
 //!
 //! An error is its kind: `too_large`, `too_many_lines`, `too_expanded`,
 //! `encoding`, `byte_order_mark`, `control_character`, `not_a_playlist`,
@@ -47,6 +53,9 @@
 //! first does not have; each case names its section. An address is
 //! resolved as `vectors/http/resolve/` says.
 //!
+//! An implementation finds each address of a `read/` case among every one
+//! of its text.
+//!
 //! # Every rewrite reads back
 //!
 //! An implementation reads back every text a `rewrite/` case writes, and
@@ -57,7 +66,7 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_encoding::decode_base64;
-    use lunarlight_hls::{Limits, Options, Playlist, Value, Variables, read};
+    use lunarlight_hls::{Address, Limits, Options, Playlist, Value, Variables, read, read_every};
     use lunarlight_testkit::vectors::{Vector, hex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -128,6 +137,19 @@ mod runner {
         Json::Array(pairs.map(|(name, value)| json!([name, value])).collect())
     }
 
+    /// An address of `text`, in the vectors' shape.
+    fn found(address: &Address, text: &str) -> Json {
+        json!({
+            "line": address.line(),
+            "role": address.role().name(),
+            "tag": address.tag(),
+            "attribute": address.attribute(),
+            "written": &text[address.span()],
+            "reference": address.reference(),
+            "resolved": address.resolved(),
+        })
+    }
+
     /// A playlist read, in the vectors' shape.
     fn shown(playlist: &Playlist<'_>) -> Json {
         let tags: Vec<Json> = playlist
@@ -149,17 +171,7 @@ mod runner {
         let addresses: Vec<Json> = playlist
             .addresses()
             .iter()
-            .map(|address| {
-                json!({
-                    "line": address.line(),
-                    "role": address.role().name(),
-                    "tag": address.tag(),
-                    "attribute": address.attribute(),
-                    "written": &playlist.text()[address.span()],
-                    "reference": address.reference(),
-                    "resolved": address.resolved(),
-                })
-            })
+            .map(|address| found(address, playlist.text()))
             .collect();
         let skipped: Vec<Json> = playlist
             .skipped()
@@ -188,7 +200,32 @@ mod runner {
         );
         let bytes = reading.bytes(case);
         match read(&bytes, &reading.options()) {
-            Ok(playlist) => json!({ "ok": shown(&playlist) }),
+            Ok(playlist) => {
+                let every = read_every(&bytes, &reading.options()).unwrap();
+                for address in playlist.addresses() {
+                    assert!(every.addresses().contains(address), "{case}: {address:?}");
+                }
+                json!({ "ok": shown(&playlist) })
+            }
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn every_case(input: Json, case: &str) -> Json {
+        let reading: Reading = serde_json::from_value(input).unwrap();
+        let replace = reading.replace.clone().expect("the case names `replace`");
+        let bytes = reading.bytes(case);
+        let written = read_every(&bytes, &reading.options()).and_then(|every| {
+            let addresses: Vec<Json> = every
+                .addresses()
+                .iter()
+                .map(|address| found(address, every.text()))
+                .collect();
+            let written = every.rewrite(|address| replace.get(address.reference()).cloned())?;
+            Ok(json!({ "addresses": addresses, "written": written }))
+        });
+        match written {
+            Ok(answer) => json!({ "ok": answer }),
             Err(error) => json!({ "error": error.kind() }),
         }
     }
@@ -257,6 +294,7 @@ mod runner {
         match case.split('/').next() {
             Some("read") => read_case(input, case),
             Some("rewrite") => rewrite_case(input, case),
+            Some("every") => every_case(input, case),
             Some("value") => value_case(input),
             _ => panic!("{case}: no such kind of case"),
         }

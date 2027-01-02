@@ -1,5 +1,7 @@
 use std::error::Error as _;
 
+use lunarlight_store::MigrateError;
+
 use super::*;
 
 fn list() -> Migrations {
@@ -230,6 +232,20 @@ fn each_state_has_its_name() {
 }
 
 #[test]
+fn each_repair_has_its_name() {
+    assert_eq!(Repair::Undone.name(), "undone");
+    assert_eq!(Repair::Done.name(), "done");
+}
+
+#[test]
+fn what_a_run_answers_is_made_from_its_parts() {
+    let applied = Applied::new(2, "tags");
+    assert_eq!((applied.version, applied.name.as_str()), (2, "tags"));
+    let migrated = Migrated::new(vec![applied.clone()], 3);
+    assert_eq!((migrated.ran, migrated.lapses), (vec![applied], 3));
+}
+
+#[test]
 fn the_checksum_is_recorded_as_sixty_four_digits() {
     let migration = Migration::new(1, "a", "").unwrap();
     assert_eq!(
@@ -329,7 +345,16 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
                 ran: Box::default(),
             },
             "unfinished",
-            "migration 3, \"notes\", was begun and did not finish; look at what it left, and repair it as undone or done".to_owned(),
+            "migration 3, \"notes\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done".to_owned(),
+        ),
+        (
+            MigrationError::Moved {
+                version,
+                name: name.clone(),
+                ran: Box::default(),
+            },
+            "moved",
+            "migration 3, \"notes\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again".to_owned(),
         ),
         (
             MigrationError::Control {
@@ -372,7 +397,7 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
             MigrationError::Failed {
                 version,
                 name: name.clone(),
-                rolled_back: true,
+                kept: Kept::Nothing,
                 error: Box::new(away.clone()),
                 ran: Box::default(),
             },
@@ -382,14 +407,28 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
         (
             MigrationError::Failed {
                 version,
-                name,
-                rolled_back: false,
+                name: name.clone(),
+                kept: Kept::Begun,
                 error: Box::new(away.clone()),
                 ran: Box::default(),
             },
             "failed",
             format!(
                 "migration 3, \"notes\", failed, and what it changed before may be kept; it is recorded as begun: {away}"
+            ),
+        ),
+        (
+            MigrationError::Failed {
+                version,
+                name,
+                kept: Kept::Unknown(Box::new(StoreError::refused("no such table"))),
+                error: Box::new(away.clone()),
+                ran: Box::default(),
+            },
+            "failed",
+            format!(
+                "migration 3, \"notes\", failed: {away}; whether it was kept is not known, as the record of the migrations could not be read after: {}",
+                StoreError::refused("no such table")
             ),
         ),
     ] {
@@ -446,10 +485,15 @@ fn each_kind_that_stops_a_run_midway_names_what_ran_before_it() {
             name: name.clone(),
             ran: ran.clone(),
         },
+        MigrationError::Moved {
+            version,
+            name: name.clone(),
+            ran: ran.clone(),
+        },
         MigrationError::Failed {
             version,
             name: name.clone(),
-            rolled_back: true,
+            kept: Kept::Nothing,
             error: Box::new(away),
             ran,
         },

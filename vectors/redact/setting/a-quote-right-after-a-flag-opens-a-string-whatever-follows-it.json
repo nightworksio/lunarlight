@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-quote-right-after-a-flag-opens-a-string-whatever-follows-it",
+  "input": {
+    "text": "mysql -p\")a one\" shown\nmysql -p'&two' shown\ncurl -u\"<n:a three\" https://shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p\"[REDACTED]\" shown\nmysql -p'[REDACTED]' shown\ncurl -u\"[REDACTED]\" https://shown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

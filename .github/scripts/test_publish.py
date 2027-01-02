@@ -28,10 +28,13 @@ SAID = {"go": ("packages/go/version.go", 'const Version = "{}"\n', 0),
         "pypi": ("bindings/python/pyproject.toml",
                  '[tool.a]\nversion = "9.9.9"\n[project]\nversion = "{}"\n[tool.b]\nversion = "8.8.8"\n', 3)}
 # A gh whose release is the directory HELD: an upload copies a file there, and
-# SPOILED is a byte an upload adds to it.
+# SPOILED is a byte an upload adds to it. Each file is attested where
+# UNATTESTED is not set.
 GH = """#!/usr/bin/env bash
 set -euo pipefail
 echo "$*" >> "$HELD.called"
+if [[ "$1" == attestation ]]; then [[ -z "${UNATTESTED:-}" ]]; exit; fi
+if [[ "$2" == download ]]; then cp "$HELD/$5" "$7/"; exit 0; fi
 if [[ "$2" == upload ]]; then
   cp "$4" "$HELD/"
   printf '%s' "${SPOILED:-}" >> "$HELD/$(basename "$4")"
@@ -81,12 +84,28 @@ class Workflow(unittest.TestCase):
                 with self.subTest(path=path.name):
                     self.assertEqual({name for name in names if name in path.read_text()}, set())
 
-    def test_the_train_names_registries_there_is_a_job_for(self):
+    # Each text that says how the JVM packages are had.
+    JVM = (".docs/guides/publishing.md", ".docs/start/other-languages.md", "packages/jvm/README.md",
+           ".github/site/vocabulary.json")
+
+    def test_the_train_names_every_registry_there_is_a_job_for_but_one_that_is_held_and_said_to_be(self):
         named = re.search(r"(?m)^      registries: (.+)$", (ROOT / ".github/workflows/train.yml").read_text()).group(1)
         jobs = set(re.findall(r"inputs\.registries\), ' (\w+) '\)", RELEASE))
         self.assertEqual(jobs, {"crates", "npm", "packagist", "pypi", "go", "swift", "maven"})
-        # The owner's answer of 2026-12-31: a release publishes to every one.
-        self.assertEqual(sorted(named.split()), sorted(jobs))
+        # The owner's answers: a release publishes to every one (2026-12-31),
+        # and Maven Central is held until Sonatype has answered (2027-01-01).
+        held = jobs - set(named.split())
+        self.assertLessEqual(set(named.split()), jobs)
+        self.assertLessEqual(held, {"maven"})
+        for path in self.JVM:
+            with self.subTest(path=path):
+                said = "not on Maven Central" in " ".join((ROOT / path).read_text().split())
+                self.assertEqual(said, "maven" in held, "says otherwise than train.yml's registries")
+
+    def test_what_maven_central_would_take_is_built_every_night_all_the_same(self):
+        package = self.jobs()["maven-package"]
+        self.assertIn("    if: ${{ !startsWith(inputs.tag, 'check-v') }}\n", package)
+        self.assertRegex(RELEASE, r"(?m)^  schedule:$")
 
     def test_each_registry_s_job_publishes_only_past_its_gate_and_in_its_environment(self):
         jobs = dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
@@ -111,10 +130,103 @@ class Workflow(unittest.TestCase):
         self.assertIn("run: .github/scripts/crates.py verify\n", verify)
         for held in ("secrets.", "environment:", "id-token", "write"):
             self.assertNotIn(held, verify)
-        self.assertIn("needs: [ref, crates-verify]", publish)
-        runs = re.findall(r"(?m)^        run: (.+)$", publish)
-        self.assertEqual(runs, [".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
+        self.assertIn("needs: [ref, built, ", publish)
+        runs = re.findall(r"(?m)^      (?:- |  )run: (.+)$", publish)
+        self.assertEqual(runs, [".github/scripts/approved.py crates crates-publish",
+                                ".github/scripts/publishes.sh crates", ".github/scripts/crates.py publish"])
         self.assertNotIn("uses: ./", publish)
+
+    def jobs(self) -> dict[str, str]:
+        return dict(re.findall(r"(?m)^  ([a-z-]+):\n((?:    .*\n|\n)*)", RELEASE.split("\njobs:\n", 1)[1]))
+
+    def needs(self, name: str) -> set[str]:
+        return set(re.search(r"(?m)^    needs: (.+)$", self.jobs()[name]).group(1).strip("[]").split(", "))
+
+    LEGS = ("crates-publish", "crates-second", "crates-third", "crates-fourth", "crates-fifth", "crates-sixth")
+
+    def test_nothing_is_published_before_everything_is_built(self):
+        publishing = {"npm-publish", "packagist-publish", "swift-publish", "pypi", "go-publish", "maven-publish",
+                      *self.LEGS}
+        builds = set(self.jobs()) - publishing - {"ref", "built", "lasting", "site", "sbom", "swift-linux"}
+        self.assertEqual(self.needs("built"), {"ref", *builds})
+        # swift-linux by the package made of it.
+        self.assertIn("swift-linux", self.needs("swift-package"))
+        for name in ("npm-publish", "packagist-publish", "swift-publish", "pypi", "crates-publish"):
+            self.assertIn("built", self.needs(name))
+
+    def test_what_a_registry_keeps_for_good_is_published_last(self):
+        self.assertLessEqual({"npm-publish", "packagist-publish", "swift-publish"}, self.needs("crates-publish"))
+        self.assertEqual(self.needs("lasting"),
+                         {"ref", "built", "npm-publish", "packagist-publish", "swift-publish", "pypi", *self.LEGS})
+        for name in ("go-publish", "maven-publish"):
+            self.assertIn("lasting", self.needs(name))
+            self.assertIn("needs.lasting.result == 'success'", self.jobs()[name])
+        # One passed over, as its registry was not asked, stops none after
+        # it; one that failed does.
+        for name in ("lasting", "go-publish", "maven-publish", *self.LEGS):
+            self.assertIn("    if: ${{ !cancelled() && !failure() && ", self.jobs()[name])
+
+    def test_crates_io_is_gone_on_with_by_itself_while_a_job_left_some(self):
+        jobs = self.jobs()
+        for before, name in zip(self.LEGS, self.LEGS[1:], strict=False):
+            with self.subTest(job=name):
+                self.assertIn(f"needs.{before}.outputs.left == 'yes'", jobs[name])
+                for line in (f"needs: [ref, {before}]", "environment: crates-more", "steps: *crates-steps",
+                             "outputs: *crates-outputs"):
+                    self.assertIn(f"    {line}\n", jobs[name])
+                self.assertRegex(jobs[name], r"(?m)^    permissions: (\*crates-more-permissions$|"
+                                             r"&crates-more-permissions\n      contents: read\n      actions: read$)")
+        # Five crates at once and one each ten minutes, in the time the jobs
+        # have, with a job's worth to spare for a runner that is waited for.
+        minutes = int(re.search(r'DEADLINE: "(\d+)"', jobs[self.LEGS[0]]).group(1))
+        limit = int(re.search(r"timeout-minutes: (\d+)", jobs[self.LEGS[0]]).group(1))
+        self.assertLess(minutes, limit)
+        members = len(list((ROOT / "crates").glob("*/Cargo.toml")))
+        self.assertLess((members - 5) * 10, len(self.LEGS) * minutes)
+        self.assertIn("LEFT: ${{ needs.crates-sixth.outputs.left }}", jobs["lasting"])
+
+    def test_the_environment_that_asks_nobody_is_held_to_the_first_job_s_approval(self):
+        jobs = self.jobs()
+        self.assertEqual({name for name, body in jobs.items() if "environment: crates-more\n" in body},
+                         set(self.LEGS[1:]))
+        first = jobs[self.LEGS[0]]
+        self.assertIn("    environment: crates\n", first)
+        steps = first[first.index("    steps: &crates-steps\n"):]
+        self.assertLess(steps.index("run: .github/scripts/approved.py crates crates-publish\n"),
+                        steps.index("secrets."))
+        # It is a step that always runs, and its failure ends the job.
+        step = re.search(r"(?ms)^      - run: \.github/scripts/approved\.py.*?(?=^      - )", steps).group(0)
+        self.assertNotIn("if:", step)
+        self.assertNotIn("continue-on-error", first)
+
+    def test_a_release_goes_on_for_maven_alone(self):
+        # Asked for alone, every other registry is passed over, which stops
+        # neither the job before it nor it.
+        jobs = self.jobs()
+        for name in ("npm-publish", "packagist-publish", "swift-publish", "pypi", "crates-publish", "go-publish"):
+            self.assertIn("contains(format(' {0} ', inputs.registries), ' ", jobs[name])
+        for name, body in jobs.items():
+            if name != "maven-publish":
+                self.assertNotIn("maven-publish", re.search(r"(?m)^    needs: .+$|\Z", body).group(0))
+
+    def test_nothing_a_release_holds_is_ever_replaced(self):
+        for path in [ROOT / ".github/workflows/release.yml", *SCRIPTS.glob("*.sh")]:
+            with self.subTest(path=path.name):
+                text = re.sub(r"(?m)^ *#.*$", "", path.read_text())
+                self.assertNotIn("--clobber", text)
+
+    def test_a_version_pypi_holds_is_held_to_its_hash_by_uv(self):
+        # uv publish compares a file the index lists with its own by hash,
+        # and fails where they differ, only where it is told where to look.
+        self.assertIn("run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ ", RELEASE)
+
+    def test_each_file_attached_once_is_attested_by_the_job_that_attaches_it(self):
+        found = set()
+        for name, body in self.jobs().items():
+            if "attach.sh --once" in body or "release.sh" in body:
+                found.add(name)
+                self.assertIn("uses: actions/attest-build-provenance@", body, name)
+        self.assertEqual(found, {"ext", "wasm", "bundle", "sbom", "site"})
 
     def test_each_python_distribution_is_uploaded_by_a_job_and_none_says_it_may_not_be(self):
         listed = re.search(r"(?m)^        package: \[(.+)\]$", RELEASE).group(1).split(", ")
@@ -157,6 +269,15 @@ class Publishes(Scratch):
                 ran, output = self.asked(registry, "0.1.0", "v0.1.0")
                 self.assertEqual((ran.returncode, output), (0, "publish=yes\nversion=0.1.0\n"), ran.stderr)
 
+    def test_a_release_candidate_is_published_as_a_release_is(self):
+        for registry in SAID:
+            with self.subTest(registry=registry):
+                ran, output = self.asked(registry, "0.1.0-rc.1", "v0.1.0-rc.1")
+                self.assertEqual((ran.returncode, output), (0, "publish=yes\nversion=0.1.0-rc.1\n"), ran.stderr)
+                for version in ("0.1.0-rc.0", "0.1.0-rc1", "0.1.0-beta.1"):
+                    self.assertEqual(self.asked(registry, version, f"v{version}")[0].returncode, 1)
+                self.assertEqual(self.asked(registry, "0.1.0", "v0.1.0-rc.1")[0].returncode, 1)
+
     def test_nothing_is_published_before_0_1_0(self):
         for registry in SAID:
             with self.subTest(registry=registry):
@@ -180,7 +301,7 @@ class Publishes(Scratch):
     def test_the_files_the_versions_are_read_from_say_one(self):
         for registry, (path, text, said) in SAID.items():
             with self.subTest(registry=registry):
-                line = re.escape(text.splitlines()[said]).replace(r"\{\}", r"\d+\.\d+\.\d+")
+                line = re.escape(text.splitlines()[said]).replace(r"\{\}", r"\d+\.\d+\.\d+(-rc\.\d+)?")
                 self.assertRegex((ROOT / path).read_text(), f"(?m)^{line}$")
 
 
@@ -303,6 +424,20 @@ class Attach(Scratch):
         self.assertIn("serves a.zip as sha256:", ran.stderr)
         self.assertEqual((self.held / "a.zip").read_bytes(), b"another")
 
+    def test_a_file_attached_once_is_left_as_it_was_first_released(self):
+        self.assertEqual(self.attached("--once", self.file).returncode, 0)
+        self.file.write_bytes(b"built again")
+        ran = self.attached("--once", self.file)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("so it is left", ran.stdout)
+        self.assertIn(" --signer-workflow nightworksio/lunarlight/.github/workflows/release.yml --source-ref "
+                      "refs/tags/v0.1.0", (self.top / "held.called").read_text())
+        self.assertEqual((self.held / "a.zip").read_bytes(), b"one")
+        self.assertEqual(self.attached("--once").returncode, 2)
+        ran = self.attached("--once", self.file, UNATTESTED="1")
+        self.assertEqual(ran.returncode, 1)
+        self.assertIn("release.yml did not attest", ran.stderr)
+
     def test_a_file_that_is_served_otherwise_than_it_was_sent_is_refused(self):
         self.assertEqual(self.attached(self.file, SPOILED="x").returncode, 1)
         self.assertEqual(self.attached().returncode, 2)
@@ -342,12 +477,16 @@ class Pie(Scratch):
         self.held.mkdir()
         self.zips = self.top / "zips"
         self.zips.mkdir()
-        for name in built("v0.1.0"):
+        self.zipped("v0.1.0")
+
+    def zipped(self, tag: str):
+        for name in built(tag):
             (self.zips / name).write_bytes(name.encode())
 
     def pie(self, what, directory, **variables):
-        return self.ran(SCRIPTS / "pie.sh", what, directory, TAG="v0.1.0", HELD=str(self.held),
-                        PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
+        return self.ran(SCRIPTS / "pie.sh", what, directory,
+                        **{"TAG": "v0.1.0", "HELD": str(self.held),
+                           "PATH": f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables})
 
     def called(self) -> list[str]:
         return (self.top / "held.called").read_text().splitlines()
@@ -383,6 +522,17 @@ class Pie(Scratch):
         self.assertEqual(sum(" release create v0.1.0 --verify-tag " in line for line in called), 1)
         self.assertEqual(sum(" release upload v0.1.0 " in line for line in called), 10)
         self.assertEqual(sorted(path.name for path in self.held.iterdir() if path.suffix == ".zip"), built("v0.1.0"))
+
+    def test_a_candidate_s_release_is_a_pre_release_there_and_no_other_is(self):
+        self.assertEqual(self.pie("release", self.zips).returncode, 0)
+        self.assertFalse(any("--prerelease" in line for line in self.called()))
+        (self.held / "released").unlink()
+        for path in self.zips.iterdir():
+            path.unlink()
+        self.zipped("v0.1.0-rc.1")
+        ran = self.pie("release", self.zips, TAG="v0.1.0-rc.1")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertTrue(any(" release create v0.1.0-rc.1 --verify-tag --prerelease " in line for line in self.called()))
 
     def test_a_release_lacking_an_archive_is_not_made(self):
         (self.zips / built("v0.1.0")[0]).unlink()

@@ -3,7 +3,7 @@
 // of the readers is held to the one the Rust crate makes.
 import { expect, test } from 'vitest';
 
-import { points, punycode } from '@nightworksio/lunarlight-bytes';
+import { points, punycode } from '@nightworksio/lunarlight-shared';
 import { MOST_BYTES } from '@nightworksio/lunarlight-http';
 
 import { idnDomain, idnHostname } from '../src/format/idna.ts';

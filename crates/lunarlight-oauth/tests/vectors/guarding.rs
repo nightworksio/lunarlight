@@ -56,10 +56,10 @@ use lunarlight_crypto::Algorithm;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_oauth::{
-    AccessToken, AccessTokens, BearerChallenge, BearerFault, Introspector, Metadata,
-    ProtectedResource, ProviderKeys, Refused, TokenForm,
+    AccessToken, AccessTokenError, AccessTokens, BearerChallenge, BearerFault, Introspector,
+    Metadata, ProtectedResource, ProviderKeys, TokenForm,
 };
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 use serde_json::{Value, json};
 
 use crate::runner::{allowing_http, client, names, opt, refused, response, sent, text, time};
@@ -90,7 +90,7 @@ fn service(step: &Value, method: Method, url: &str) -> ScriptedHttp {
 }
 
 /// What came of a token, as a vector writes it.
-fn told(http: &ScriptedHttp, checked: &Result<AccessToken, Refused>) -> Value {
+fn told(http: &ScriptedHttp, checked: &Result<AccessToken, AccessTokenError>) -> Value {
     let asked = !http.sent().is_empty();
     match checked {
         Ok(token) => json!({ "asked": asked, "token": {
@@ -196,10 +196,10 @@ fn access(input: &Value, form: Option<TokenForm>) -> Result<Value, Value> {
             .map_err(|error| refused(&error))?,
     };
     for issuer in &issuers[1..] {
-        api = api.with_issuer(keys(issuer));
+        api = api.issuer(keys(issuer));
     }
     for audience in &audiences[1..] {
-        api = api.with_audience(audience);
+        api = api.audience(audience);
     }
     if let Some(leeway) = lasting(input, "leeway") {
         api = api.leeway(leeway);
@@ -208,7 +208,7 @@ fn access(input: &Value, form: Option<TokenForm>) -> Result<Value, Value> {
     // given at the last, which a case with several has its token name.
     let asked = issuers[issuers.len().saturating_sub(1)];
     let http = service(input, Method::Get, &keys_uri(asked));
-    let clock = FakeClock::at(time(&input["at"]));
+    let clock = StoppedClock::at(time(&input["at"]));
     let verifier = RustCrypto::verifying();
     let checked = answered(api.check(&http, &clock, &verifier, text(&input["token"]))).unwrap();
     Ok(told(&http, &checked))
@@ -225,8 +225,8 @@ fn introspection_request(input: &Value) -> Result<Value, Value> {
     let inactive =
         json!({ "answer": { "status": 200, "headers": [], "body": "{\"active\":false}" } });
     let http = service(&inactive, Method::Post, endpoint);
-    let checked = answered(api.check(&http, &FakeClock::default(), text(&input["token"])));
-    assert_eq!(checked.unwrap(), Err(Refused::Inactive));
+    let checked = answered(api.check(&http, &StoppedClock::default(), text(&input["token"])));
+    assert_eq!(checked.unwrap(), Err(AccessTokenError::Inactive));
     let mut requests = http.sent();
     assert_eq!(requests.len(), 1, "one request is sent");
     Ok(sent(requests.remove(0), input))
@@ -255,7 +255,7 @@ fn introspection_check(input: &Value) -> Value {
     }
     let steps = input["steps"].as_array().unwrap().iter().map(|step| {
         let http = service(step, Method::Post, ENDPOINT);
-        let clock = FakeClock::at(time(&step["at"]));
+        let clock = StoppedClock::at(time(&step["at"]));
         let checked = answered(api.check(&http, &clock, text(&step["token"]))).unwrap();
         told(&http, &checked)
     });
@@ -331,7 +331,7 @@ fn challenge(input: &Value) -> Result<Value, Value> {
         );
     }
     if let Some(kind) = opt(input, "refused") {
-        let refusals = [Refused::Expired, Refused::Scope];
+        let refusals = [AccessTokenError::Expired, AccessTokenError::Scope];
         made = made.refused(refusals.iter().find(|one| one.kind() == kind).unwrap());
     }
     let header = made.header().map_err(|error| refused(&error))?;

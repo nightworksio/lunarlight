@@ -3,15 +3,15 @@
 //! held to their kept form.
 //!
 //! ```text
-//! mint        { "signing", "purpose", "lasts", "subject"?, "issuer"?, "audience"?, "now" }, random → { "token", "hash", "issued", "expires" }
+//! mint        { "signing", "purpose", "lasts", "subject"?, "issuer"?, "audience"?, "now" }, random → { "token": { "secret": 0 }, "hash", "issued", "expires" }
 //! read        { "keys", "purpose", "leeway"?, "issuer"?, "audience"?, "now", "token", "written"? } → { "key_id", "purpose", "issued", "expires", "subject", "issuer", "hash", "until" }
-//! random      random                                                    → { "token", "hash" }
+//! random      random                                                    → { "token": { "secret": 0 }, "hash" }
 //! hash        { "token" }                                               → "sha256:…"
-//! holds       { "token", "written" }                                    → true | false
-//! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code", "kept" }
+//! holds       { "token", "written" | "hex" }                            → true | false
+//! code_mint   { "key", "digits"?, "purpose", "subject" }, random       → { "code": { "secret": 0 }, "kept" }
 //! code_kept   { "key", "digits"?, "purpose", "subject", "code" }        → "hmac-sha256:…"
 //! code_holds  { "key", "digits"?, "purpose", "subject", "kept", "presented" } → true | false
-//! totp_code   { "secret", "digits"?, "step" }                           → "digits"
+//! totp_code   { "secret", "digits"?, "step" }                           → a secret, its digits
 //! totp_check  { "secret", "digits"?, "now", "presented", "after"? }     → step | null
 //!
 //! A TOTP `step` or `after` that is no whole number, `null` among them,
@@ -25,12 +25,14 @@
 //! private key to sign with may be its PKCS #8 PEM instead, `{ "id",
 //! "pem": { "secret": n } }`.
 //! Every token and code presented or held is a secret by its place too, so
-//! no credential crosses into the JSON. A token or a code minted is in the
-//! answer, for the host to send; it never prints there.
+//! no credential crosses into the JSON. A token or a code minted is
+//! answered as a secret beside the answer's JSON, which names it by its
+//! place, as [`Answer`] says, and a TOTP code as a secret alone: the host
+//! sends it, and it never prints there.
 //!
-//! `now` is a moment in milliseconds since 1970, as a host's date gives
-//! it, read to its whole second; `lasts` and `leeway` are seconds, and
-//! `issued`, `expires` and `until` whole seconds since 1970. The random
+//! `now`, `issued`, `expires` and `until` are each an [`Instant`], the first
+//! read to its whole second and the others whole seconds; `lasts` and
+//! `leeway` are seconds. The random
 //! bytes a host hands are the `jti`'s 16, a token's 32, or a code's draws
 //! of 8 each, up to 4. A TOTP `step` and `after` are steps of 30 seconds
 //! since 1970. Each signature is made and checked by the pure
@@ -42,8 +44,6 @@
 
 use std::time::Duration;
 
-use jiff::Timestamp;
-use lunarlight_clock::Clock;
 use lunarlight_crypto::{Jwk, PrivateKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_token::{
@@ -56,7 +56,8 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, Kinded, at_once, read, written};
 use crate::given::never_null;
 use crate::handed::Handed;
-use crate::secret::{Secret, whole};
+use crate::instant::Instant;
+use crate::secret::{Answer, Secret, whole};
 
 /// A place among the secrets a call is handed.
 #[derive(Deserialize)]
@@ -89,7 +90,7 @@ struct Minting {
     issuer: Option<String>,
     #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
-    now: i64,
+    now: Instant,
 }
 
 /// A token to read.
@@ -104,7 +105,7 @@ struct Reading {
     issuer: Option<String>,
     #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
-    now: i64,
+    now: Instant,
     token: Place,
     #[serde(default, deserialize_with = "never_null")]
     written: Option<bool>,
@@ -117,6 +118,9 @@ struct Hashing {
     token: Place,
     #[serde(default, deserialize_with = "never_null")]
     written: Option<String>,
+    /// A kept hash's digits alone.
+    #[serde(default, deserialize_with = "never_null")]
+    hex: Option<String>,
 }
 
 /// One-time codes: their key, their digits, and what a code is for.
@@ -144,7 +148,7 @@ struct Totping {
     #[serde(default, deserialize_with = "never_null")]
     digits: Option<usize>,
     #[serde(default, deserialize_with = "never_null")]
-    now: Option<i64>,
+    now: Option<Instant>,
     #[serde(default, deserialize_with = "never_null")]
     presented: Option<Place>,
     /// Named here so no other field is taken; read by [`step`].
@@ -153,22 +157,6 @@ struct Totping {
     /// Named here so no other field is taken; read by [`step`].
     #[serde(rename = "after")]
     _after: Option<IgnoredAny>,
-}
-
-/// The instant a host told, as a clock reads it.
-struct Told(Timestamp);
-
-impl Clock for Told {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
-
-/// The instant `milliseconds` since 1970 names.
-fn told(milliseconds: i64) -> Result<Told, Failure> {
-    Timestamp::from_millisecond(milliseconds)
-        .map(Told)
-        .map_err(|_| Failure::new(Failure::REQUEST, "`now` is no moment a time holds"))
 }
 
 impl Kinded for Error {
@@ -202,18 +190,13 @@ fn unkeyed(id: &str, what: &str) -> Failure {
     )
 }
 
-/// `at` in whole seconds since 1970.
-fn seconds(at: Timestamp) -> i64 {
-    at.as_second()
-}
-
 /// Mints the token `request` asks for, its `jti` drawn from `random`.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let minting: Minting = read(request)?;
     let id = minting.signing.id.as_str();
     let signing = if let Some(place) = &minting.signing.pem {
@@ -240,18 +223,21 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String,
     if let Some(audience) = &minting.audience {
         asked = asked.audience(audience);
     }
-    let clock = told(minting.now)?;
+    let clock = minting.now;
     let crypto = RustCrypto::new(Handed::new(&[]));
     let minted = at_once(
         signing.mint(&crypto, &Handed::new(random), &clock, &asked),
         |error| Failure::of(&error),
     )?;
-    Ok(written(&json!({
-        "token": minted.token().expose(),
-        "hash": minted.hash().to_string(),
-        "issued": seconds(minted.issued()),
-        "expires": seconds(minted.expires()),
-    })))
+    Ok(Answer::of(
+        &json!({
+            "token": { "secret": 0 },
+            "hash": minted.hash().to_string(),
+            "issued": Instant::cut_up(minted.issued()),
+            "expires": Instant::cut_up(minted.expires()),
+        }),
+        vec![Secret::new(minted.token().expose().as_bytes(), None)],
+    ))
 }
 
 /// Reads the token `request` presents under the keys it names.
@@ -287,7 +273,7 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     if let Some(audience) = &reading.audience {
         expect = expect.audience(audience);
     }
-    let clock = told(reading.now)?;
+    let clock = reading.now;
     let token = whole(secrets, reading.token.secret)?;
     let crypto = RustCrypto::verifying();
     let mut claims = at_once(
@@ -300,12 +286,12 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     Ok(written(&json!({
         "key_id": claims.key_id(),
         "purpose": claims.purpose(),
-        "issued": seconds(claims.issued()),
-        "expires": seconds(claims.expires()),
+        "issued": Instant::cut_up(claims.issued()),
+        "expires": Instant::cut_up(claims.expires()),
         "subject": claims.subject(),
         "issuer": claims.issuer(),
         "hash": claims.hash().to_string(),
-        "until": seconds(claims.spend().until()),
+        "until": Instant::cut_up(claims.spend().until()),
     })))
 }
 
@@ -314,15 +300,16 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
 /// # Errors
 ///
 /// A [`Failure`] of kind `unrandom` where the host handed fewer than 32.
-pub fn random(random: &[u8]) -> Result<String, Failure> {
+pub fn random(random: &[u8]) -> Result<Answer, Failure> {
     let token = Token::random(&Handed::new(random)).map_err(|error| Failure::of(&error))?;
-    Ok(written(
-        &json!({ "token": token.expose(), "hash": token.hash().to_string() }),
+    Ok(Answer::of(
+        &json!({ "token": { "secret": 0 }, "hash": token.hash().to_string() }),
+        vec![Secret::new(token.expose().as_bytes(), None)],
     ))
 }
 
 /// The hash of the token `request` names, or whether it is the token a
-/// kept hash is of.
+/// kept hash is of, `written` with its prefix or `hex` without it.
 ///
 /// # Errors
 ///
@@ -331,14 +318,19 @@ pub fn random(random: &[u8]) -> Result<String, Failure> {
 pub fn hash(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
     let hashing: Hashing = read(request)?;
     let token = whole(secrets, hashing.token.secret)?;
-    let answer = match hashing.written {
-        None => Value::from(Hash::of(token.expose()).to_string()),
-        Some(written) => {
-            let kept = Hash::read(&written).map_err(|error| Failure::of(&error))?;
-            Value::from(kept.holds(token.expose()))
+    let kept = match (hashing.written, hashing.hex) {
+        (None, None) => return Ok(written(&Hash::of(token.expose()).to_string())),
+        (Some(kept), None) => Hash::read(&kept),
+        (None, Some(hex)) => Hash::read_hex(&hex),
+        (Some(_), Some(_)) => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "a kept hash is named as `written` or as `hex`",
+            ));
         }
     };
-    Ok(written(&answer))
+    let kept = kept.map_err(|error| Failure::of(&error))?;
+    Ok(written(&kept.holds(token.expose())))
 }
 
 /// The codes `coding` names.
@@ -377,16 +369,16 @@ fn named(
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn code_mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<Answer, Failure> {
     let coding: Coding = read(request)?;
     let codes = codes(&coding, secrets)?;
     let minted = codes
         .mint(&Handed::new(random), &coding.purpose, &coding.subject)
         .map_err(|error| Failure::of(&error))?;
-    Ok(written(&json!({
-        "code": minted.code().expose(),
-        "kept": minted.kept().to_string(),
-    })))
+    Ok(Answer::of(
+        &json!({ "code": { "secret": 0 }, "kept": minted.kept().to_string() }),
+        vec![Secret::new(minted.code().expose().as_bytes(), None)],
+    ))
 }
 
 /// The kept form of the code `request` names.
@@ -460,13 +452,13 @@ fn step(request: &str, name: &str) -> Result<Option<u64>, Failure> {
 ///
 /// A [`Failure`] of the kind the engine refuses with, or of kind
 /// `request`.
-pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
+pub fn totp_code(request: &str, secrets: &[&Secret]) -> Result<Secret, Failure> {
     let totping: Totping = read(request)?;
     let totp = totp(&totping, secrets)?;
     let step = step(request, "step")?
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `step`"))?;
     let code = totp.code(step).map_err(|error| Failure::of(&error))?;
-    Ok(written(&code.expose()))
+    Ok(Secret::new(code.expose().as_bytes(), None))
 }
 
 /// The step the TOTP code `request` presents holds at, or `null`.
@@ -479,10 +471,9 @@ pub fn totp_check(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     let totping: Totping = read(request)?;
     let after = step(request, "after")?;
     let totp = totp(&totping, secrets)?;
-    let now = totping
+    let clock = totping
         .now
         .ok_or_else(|| Failure::new(Failure::REQUEST, "the request names no `now`"))?;
-    let clock = told(now)?;
     let presented = named(totping.presented.as_ref(), "presented", secrets)?;
     let held = totp
         .check(&clock, presented.expose(), after)

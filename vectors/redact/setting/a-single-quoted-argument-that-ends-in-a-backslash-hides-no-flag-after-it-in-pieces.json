@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-single-quoted-argument-that-ends-in-a-backslash-hides-no-flag-after-it-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      " '",
+      "one\\' --tok",
+      "en 't",
+      "wo ",
+      "three' ",
+      "sh",
+      "own"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

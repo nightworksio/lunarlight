@@ -5,8 +5,9 @@ use lunarlight_clock::Timer as _;
 use lunarlight_secret::Secret;
 
 use super::*;
+use crate::StoppedClock;
 use crate::testing::finished;
-use crate::{FakeClock, poll_once};
+use lunarlight_port::poll_once;
 
 fn submission() -> Dial {
     Dial::plain("mail.example", 587).unwrap()
@@ -18,11 +19,28 @@ fn login() -> SecretText {
         .and("\r\n")
 }
 
-fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, HttpError> {
+fn read(stream: &mut dyn DynStream, most: usize) -> Result<Vec<u8>, SocketError> {
     let mut buffer = vec![0; most];
     let read = finished(stream.read(&mut buffer))?;
     buffer.truncate(read);
     Ok(buffer)
+}
+
+#[test]
+fn an_answer_of_nothing_is_no_step_and_reads_as_no_close() {
+    let timer = StoppedTimer::new(&StoppedClock::default());
+    let dialer = ScriptedDialer::default().opening(
+        &submission(),
+        ScriptedStream::default()
+            .answers("")
+            .answers_at("", Duration::from_secs(1), &timer)
+            .answers("220 mail.example\r\n")
+            .closes(),
+    );
+    let mut stream = finished(dialer.dial(submission())).unwrap();
+    assert_eq!(read(&mut *stream, 64).unwrap(), b"220 mail.example\r\n");
+    assert_eq!(read(&mut *stream, 64).unwrap(), b"", "closed");
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -135,7 +153,7 @@ fn tls_where_the_script_has_silence_or_a_break_strays_and_names_the_place_dialed
     let strayed = finished(silent.start_tls()).unwrap_err();
     assert_eq!(
         strayed.to_string(),
-        "mail.example:587 broke off before it answered: the test scripted something else"
+        "mail.example:587 broke off: the test scripted something else"
     );
     let mut broken = finished(dialer.dial(other)).unwrap();
     let strayed = finished(broken.start_tls()).unwrap_err();
@@ -174,8 +192,8 @@ fn tls_is_refused_while_bytes_wait_unread_and_once_it_is_on() {
 
 #[test]
 fn a_late_answer_lost_to_a_deadline_is_read_by_the_next_read() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let tls = Dial::tls("mail.example", 465).unwrap();
     let dialer = ScriptedDialer::default().opening(
         &tls,
@@ -212,7 +230,7 @@ fn a_place_can_fail_be_unreached_or_never_answer() {
         .silent(&silent);
     let failed = finished(dialer.dial(submission())).err().unwrap();
     assert_eq!(failed.unanswered(), UnansweredKind::TimedOut);
-    assert_eq!(failed.url(), "mail.example:587");
+    assert_eq!(failed.place(), "mail.example:587");
     let refused = finished(dialer.dial(held)).err().unwrap();
     assert_eq!(refused.reason(), "there is no address it may connect to");
     let mut never = pin!(dialer.dial(silent));

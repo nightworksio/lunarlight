@@ -12,6 +12,10 @@
         "kind": "file",
         "mode": 420,
         "size": 0,
+        "user": 0,
+        "group": 0,
+        "seconds": 0,
+        "nanos": 0,
         "hex": ""
       }
     ]

@@ -4,7 +4,7 @@ use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom, FalselyCurrent, LaggingKv};
 
 use super::*;
-use crate::testing::{Between, NOW, Ports, carrying, headers, proven, run, written};
+use crate::testing::{NOW, Ports, carrying, headers, proven, run, written};
 
 mod ended;
 mod renewed;
@@ -18,7 +18,7 @@ fn loaded(
     ports: &Ports,
     sessions: &Sessions,
     browser: &HeaderMap,
-) -> Result<Option<Session>, SignInRefusal> {
+) -> Result<Option<Session>, SignInError> {
     run(sessions.load(&ports.kv, &ports.clock, browser))
 }
 
@@ -90,13 +90,13 @@ fn a_planted_session_id_is_never_the_one_signed_in_under() {
     let planted = headers(&[("cookie", "__Host-session=chosen-by-an-attacker")]);
     assert_eq!(
         loaded(&ports, &sessions, &planted),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     let signed_in = started(&ports, &sessions, &planted, "victim");
     assert_ne!(signed_in.cookie().value().expose(), "chosen-by-an-attacker");
     assert_eq!(
         loaded(&ports, &sessions, &planted),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     // An attacker's own session, planted in the victim's browser, is ended
     // as the victim signs in, and the victim's is under an id of its own.
@@ -109,7 +109,7 @@ fn a_planted_session_id_is_never_the_one_signed_in_under() {
     );
     assert_eq!(
         loaded(&ports, &sessions, &fixed),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     let found = loaded(&ports, &sessions, &carrying(victims.cookie())).unwrap();
     assert_eq!(found.unwrap().subject(), "victim");
@@ -126,7 +126,7 @@ fn a_stolen_cookie_is_of_no_use_once_the_session_is_rotated() {
     let rotated = run(sessions.rotate(&ports.kv, &ports.random, &ports.clock, &session)).unwrap();
     assert_eq!(
         loaded(&ports, &sessions, &stolen),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert_ne!(rotated.session().csrf(), session.csrf());
     assert_eq!(rotated.session().subject(), "account-7");
@@ -139,7 +139,7 @@ fn a_stolen_cookie_is_of_no_use_once_the_session_is_rotated() {
     ports.later(86400 - 3600);
     assert_eq!(
         loaded(&ports, &sessions, &carrying(rotated.cookie())),
-        Err(SignInRefusal::SessionExpired)
+        Err(SignInError::SessionExpired)
     );
 }
 
@@ -157,11 +157,11 @@ fn a_session_left_unused_for_its_idle_time_is_ended() {
     ports.later(600);
     assert_eq!(
         loaded(&ports, &sessions, &browser),
-        Err(SignInRefusal::SessionIdle)
+        Err(SignInError::SessionIdle)
     );
     assert_eq!(
         loaded(&ports, &sessions, &browser),
-        Err(SignInRefusal::NoSession),
+        Err(SignInError::NoSession),
         "ended as it was found"
     );
 }
@@ -182,11 +182,11 @@ fn a_session_older_than_its_absolute_lifetime_is_ended_however_much_it_is_used()
     ports.later(1);
     assert_eq!(
         loaded(&ports, &sessions, &browser),
-        Err(SignInRefusal::SessionExpired)
+        Err(SignInError::SessionExpired)
     );
     assert_eq!(
         loaded(&ports, &sessions, &browser),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 
@@ -253,7 +253,7 @@ fn over_a_store_that_lags_whoever_signed_out_is_let_in() {
     let opens = || match run(sessions.load(&kv, clock, &browser)) {
         Ok(found) => found.is_some(),
         Err(refused) => {
-            assert_eq!(refused, SignInRefusal::NoSession);
+            assert_eq!(refused, SignInError::NoSession);
             false
         }
     };
@@ -276,7 +276,7 @@ fn an_ended_session_is_gone_and_its_cookie_cleared() {
     assert_eq!(cleared, sessions.cleared().unwrap());
     assert_eq!(
         loaded(&ports, &sessions, &carrying(started.cookie())),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert_eq!(
         run(ports.kv.list(&[])).unwrap(),
@@ -293,7 +293,7 @@ fn a_request_is_signed_out_by_the_cookie_it_carries_or_as_it_is() {
     let id = here.cookie().value().expose();
     let twice = format!("__Host-session={id}; __Host-session=other");
     let twice = headers(&[("cookie", twice.as_str())]);
-    assert_eq!(left(&twice), Err(SignInRefusal::NoSession));
+    assert_eq!(left(&twice), Err(SignInError::NoSession));
     let unknown = headers(&[("cookie", "__Host-session=nobody-s")]);
     for none in [HeaderMap::new(), unknown] {
         assert_eq!(left(&none), sessions.cleared());
@@ -303,7 +303,7 @@ fn a_request_is_signed_out_by_the_cookie_it_carries_or_as_it_is() {
     assert_eq!(found.as_ref(), Some(here.session()));
     assert_eq!(left(&browser), sessions.cleared());
     let gone = loaded(&ports, &sessions, &browser);
-    assert_eq!(gone, Err(SignInRefusal::NoSession));
+    assert_eq!(gone, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -316,14 +316,14 @@ fn a_cookie_twice_or_a_record_that_is_no_session_is_no_session() {
     let twice = headers(&[("cookie", twice.as_str())]);
     assert_eq!(
         loaded(&ports, &sessions, &twice),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     let key = Place::new("auth", "session").of_session(&SessionKey::of("garbled"));
     run(ports.kv.set_if(&key, b"{\"subject\":7}".to_vec(), None)).unwrap();
     let garbled = headers(&[("cookie", "__Host-session=garbled")]);
     assert_eq!(
         loaded(&ports, &sessions, &garbled),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
     assert!(
         run(ports.kv.get(&key)).unwrap().is_none(),
@@ -332,7 +332,7 @@ fn a_cookie_twice_or_a_record_that_is_no_session_is_no_session() {
     run(ports.kv.set_if(&key, vec![0xff], None)).unwrap();
     assert_eq!(
         loaded(&ports, &sessions, &garbled),
-        Err(SignInRefusal::NoSession)
+        Err(SignInError::NoSession)
     );
 }
 
@@ -351,7 +351,7 @@ fn sessions_are_named_timed_and_kept_as_the_application_says() {
     assert_eq!(run(ports.kv.list(&["notes".to_owned()])).unwrap().len(), 1);
     assert_eq!(
         Sessions::new().cookie("no good"),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "session's cookie"
         })
     );
@@ -364,7 +364,7 @@ fn no_session_is_begun_for_nobody_or_without_random_bytes() {
     let none = HeaderMap::new();
     assert_eq!(
         run(sessions.proving(&ports.kv, "")).unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "session's subject"
         }
     );
@@ -373,7 +373,7 @@ fn no_session_is_begun_for_nobody_or_without_random_bytes() {
         let random = FakeRandom::of(vec![7; drawn]);
         assert_eq!(
             run(sessions.start(&ports.kv, &random, &ports.clock, &none, &proven)).unwrap_err(),
-            SignInRefusal::Unrandom
+            SignInError::Unrandom
         );
     }
     assert_eq!(
@@ -390,7 +390,7 @@ fn a_store_that_does_not_answer_refuses_the_session() {
     ports.kv.fail_next(StoreError::unavailable("down"));
     assert_eq!(
         loaded(&ports, &sessions, &carrying(started.cookie())),
-        Err(SignInRefusal::Store {
+        Err(SignInError::Store {
             failed: lunarlight_store::FailedKind::Unavailable
         })
     );

@@ -6,9 +6,17 @@ import {
     lineAt,
     type Placed as Place,
     utf8,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 import type { JsonError } from '@nightworksio/lunarlight-json';
-import { Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
+import {
+    KindedError,
+    Message,
+    type Says,
+    type Sentence,
+    joined,
+    messageOf,
+    refused,
+} from '@nightworksio/lunarlight-said';
 import { TomlError } from '@nightworksio/lunarlight-toml';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
@@ -17,13 +25,14 @@ import type { PhpReason } from './php-scan.ts';
 import { XML_SAID, type XmlReason } from './xml-reason.ts';
 
 /**
- * Why a file is not read or not changed, by the name it has in every language: `too_large` and
- * `too_many_lines` for a file past its limits, `line_break`, `key`, `path`, `marks` and `body` for
- * what was asked, `nested` for a list within a list in an INI file, `unclosed` for a `.env` value a
- * quote left open would take, `yaml` for a YAML file the yaml package refuses, whose own kind the
- * error carries, and `toml` for a TOML file, or an edit of one, the toml package refuses, whose own
- * name the error carries: a file past its limits, a path that names nothing in it, or what a TOML
- * reader or the program refuses it for. In a PHP file, at the first byte of what is in the way,
+ * Why a file is not read or not changed, by the name it has in every language: `too_large`,
+ * `too_many_lines` and `too_deep` for a file of any format past its bytes, its lines or its depth,
+ * or an edit that would make one, whichever format's reader found it; `line_break`, `key`, `path`,
+ * `marks` and `body` for what was asked, `nested` for a list within a list in an INI file,
+ * `unclosed` for a `.env` value a quote left open would take, `yaml` for a YAML file the yaml
+ * package refuses, whose own kind the error carries, and `toml` for a TOML file, or an edit of one,
+ * the toml package refuses, whose own name the error carries: a path that names nothing in it, or
+ * what a TOML reader or the program refuses it for. In a PHP file, at the first byte of what is in the way,
  * `no_path` is a path that names no value, `mismatch` one that steps into a value that is no
  * array, and `key_exists` a key added to an array that has it; `no_path` and `key_exists` in a
  * `.env` and an INI file too; and `php` for a PHP file `Php` refuses, or a value it refuses to
@@ -36,6 +45,7 @@ import { XML_SAID, type XmlReason } from './xml-reason.ts';
 export type Reason =
     | 'too_large'
     | 'too_many_lines'
+    | 'too_deep'
     | 'line_break'
     | 'key'
     | 'path'
@@ -60,9 +70,10 @@ type Named = 'yaml' | 'toml' | 'php' | 'json' | 'xml';
  * What each reason means, with the limit it went past where it has one. A refusal of the YAML, the
  * TOML, the PHP, the JSON or the XML says what its own kind means.
  */
-const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>> = {
-    too_large: messages.kindTooLarge,
+const SAID: Readonly<Record<Exclude<Reason, Named>, (most: number) => Message>> = {
+    too_large: refused.fileTooLong,
     too_many_lines: messages.kindTooManyLines,
+    too_deep: messages.kindTooDeep,
     line_break: messages.kindLineBreak,
     key: messages.kindKey,
     path: messages.kindPath,
@@ -86,14 +97,14 @@ const SAID: Readonly<Record<Exclude<Reason, Named>, (limit: number) => Message>>
  * so the message does not write it: the caller that shows it to the file's author asks for it, as
  * its steps or, with `withPath`, in the message.
  */
-export class ConfigError extends Error implements Says {
+export class ConfigError extends KindedError<string> {
     override readonly name = 'ConfigError';
     readonly reason: Reason;
     /**
      * Its reason's name, the word a vector expects, the same in every language. A refusal of the
      * YAML is named as the yaml package names it, and one of the TOML or the JSON as its package does.
      */
-    readonly kind: string;
+    declare readonly kind: string;
     /** The byte it is at, where the file is the reason: where it passes a bound, or what YAML names. */
     readonly at: number | undefined;
     /** The line that byte is on, from 1. */
@@ -118,34 +129,64 @@ export class ConfigError extends Error implements Says {
         return this.#path;
     }
     #path: readonly string[] | undefined;
-    /** The bound the file passed, for `too_large` and `too_many_lines`. */
-    readonly limit: number | undefined;
+    /** The bound the file passed, for `too_large`, `too_many_lines` and `too_deep`. */
+    readonly most: number | undefined;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
-     * refusal and a program's of a setting carry their reason's. Nothing for any other error.
+     * refusal and a program's of a setting carry their reason's. Nothing for any other error. It is
+     * a sentence, whose `english` is its text and whose `said` is what another language says it by.
      */
-    readonly fix: string | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
+    readonly fix: Sentence | undefined;
     /** What is wrong, without its place. */
     readonly #fault: Message;
 
-    /** @internal `named` is what a refusal of a {@link Named} reason says, which the others hold. */
-    constructor(reason: Reason, place?: Place, path?: readonly string[], named?: Message) {
-        const fault = named ?? SAID[reason as Exclude<Reason, Named>](place?.limit ?? 0);
+    /**
+     * @internal `named` is what a refusal of a {@link Named} reason says, which the others hold, and
+     * `limit` the bound passed where the place does not hold it.
+     */
+    constructor(
+        reason: Reason,
+        place?: Place,
+        path?: readonly string[],
+        named?: Message,
+        most: number | undefined = place?.most,
+    ) {
+        const fault = named ?? SAID[reason as Exclude<Reason, Named>](most ?? 0);
         const message =
-            place === undefined ? fault : messages.placed(place.line, place.column, fault);
-        super(message.english);
-        this.said = message.said;
+            place === undefined ? fault : joined.atLine(place.line, place.column, fault);
+        super(reason, message);
         this.#fault = fault;
         this.reason = reason;
-        this.kind = reason;
         this.at = place?.at;
         this.line = place?.line;
         this.column = place?.column;
         this.#path = path === undefined ? undefined : [...path];
-        this.limit = place?.limit;
+        this.most = most;
         this.fix = undefined;
+    }
+
+    /**
+     * Whether the file, or what was to be written into it, passed a bound that the caller may
+     * raise, rather than being wrong: its bytes, its lines or its depth, or a bound of YAML's own on
+     * how many values it holds and how long they say it is.
+     */
+    isBound(): boolean {
+        // No other reason is of a kind of these names.
+        return BOUNDS.has(this.reason) || YAML_BOUNDS.has(this.kind);
+    }
+
+    /**
+     * @internal The refusal of a file of any format past `limit`, its bytes, its lines or its
+     * depth, at `place` where the file is the reason, about the setting at `path` where it is about
+     * one.
+     */
+    static bound(
+        reason: Bound,
+        most: number,
+        place?: Place,
+        path?: readonly string[],
+    ): ConfigError {
+        return new ConfigError(reason, place, path, undefined, most);
     }
 
     /**
@@ -155,6 +196,13 @@ export class ConfigError extends Error implements Says {
     static read(reason: 'yaml' | 'json', error: YamlError | JsonError, text: string): ConfigError {
         const column = columnOf(utf8(text), error.at, true);
         const place = { at: error.at, line: error.line, column };
+        // A YAML text past its bytes or its depth is past a bound every format has, as a JSON text
+        // is, which is refused for it before.
+        if (error.kind === 'too_large' || error.kind === 'too_deep') {
+            const refused = ConfigError.bound(error.kind, Number((error as YamlError).most), place);
+            Object.defineProperty(refused, 'cause', { value: error });
+            return refused;
+        }
         const refused = new ConfigError(reason, place, undefined, faultOf(error));
         Object.defineProperties(refused, { kind: { value: error.kind }, cause: { value: error } });
         return refused;
@@ -186,10 +234,15 @@ export class ConfigError extends Error implements Says {
         // Each is there where the others are.
         const place =
             line === undefined ? undefined : { at: Number(at), line, column: Number(column) };
+        if (BOUNDS.has(error.kind)) {
+            const bound = error.kind as Bound;
+            const refused = ConfigError.bound(bound, Number(error.most), place, error.path);
+            Object.defineProperty(refused, 'cause', { value: error });
+            return refused;
+        }
         const refused = new ConfigError('toml', place, error.path, faultOf(error));
         Object.defineProperties(refused, {
             kind: { value: error.kind },
-            limit: { value: error.limit },
             fix: { value: error.fix },
             cause: { value: error },
         });
@@ -273,17 +326,27 @@ export class ConfigError extends Error implements Says {
     }
 }
 
+/** The bounds of a file of any format, which a caller may raise. */
+type Bound = 'too_large' | 'too_many_lines' | 'too_deep';
+
+/** The reasons that are bounds, which the toml package names its own as. */
+const BOUNDS: ReadonlySet<string> = new Set<Bound>(['too_large', 'too_many_lines', 'too_deep']);
+
+/** The bounds YAML alone has, on how many values a text holds and how long they say it is. */
+const YAML_BOUNDS: ReadonlySet<string> = new Set(['too_many', 'too_long']);
+
 /** What each refusal of a PHP file says, as the Rust crate's `php::Reason` says it. */
 const PHP_SAID: Readonly<Record<PhpReason, () => Message>> = {
     php: messages.phpRefused,
-    php_too_deep: messages.phpTooDeep,
     php_no_array: messages.phpNoArray,
     php_expression: messages.phpExpression,
 };
 
 /** What is wrong, as the package of a format says it within the place it gives. */
 function faultOf(error: Error & Says): Message {
-    const within = error.said.given.find(({ name }) => name === 'fault')?.argument;
+    // A line and a column are said by said's sentence, which names what is wrong `what`.
+    const named = error.said.id === 'said.joined.at_line' ? 'what' : 'fault';
+    const within = error.said.given.find(({ name }) => name === named)?.argument;
     if (within?.kind !== 'said') {
         return messageOf(error);
     }

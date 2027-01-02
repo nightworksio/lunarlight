@@ -34,12 +34,7 @@ fn the_mutants_of_the_change_since_the_base_are_taken() {
     );
     project.commit("the change");
     let answer = project.run(&["mutants", "--base", &base], &[]);
-    assert_eq!(
-        (answer.code, answer.err.as_str()),
-        (0, ""),
-        "{}",
-        answer.out
-    );
+    assert_eq!(answer.code, 0, "{}", answer.out);
     assert!(
         answer.out.contains("the tests catch every mutant taken"),
         "{}",

@@ -1,0 +1,94 @@
+[command.reserved]
+message = "de naam `{$name}` is een van de eigen commando's van het programma: {$commands}"
+state = "reviewed"
+source = "dfe11838809f7899"
+
+[command.repeated]
+message = "het programma heeft al een commando `{$name}`"
+state = "reviewed"
+source = "8d835e252b5e1961"
+
+[starter.empty]
+message = "een project wordt genoemd, en de naam is leeg"
+state = "reviewed"
+source = "636b78df04bddb7e"
+
+[starter.long]
+message = "de naam is {$bytes :integer useGrouping=never} bytes lang, en de naam van een crate bevat er hoogstens {$most :integer useGrouping=never}"
+state = "reviewed"
+source = "8b15c5b61e8340d4"
+
+[starter.start]
+message = "de naam {$name :lunarlight:quoted} begint niet met een van `a` tot `z`, zoals de naam van een crate"
+state = "reviewed"
+source = "6ec6303f4a4614ca"
+
+[starter.character]
+message = "de naam {$name :lunarlight:quoted} bevat, bij byte {$at :integer useGrouping=never}, iets anders dan `a` tot `z`, `0` tot `9`, `-` en `_`"
+state = "reviewed"
+source = "45bd3190ad694456"
+
+[starter.reserved]
+message = "de naam {$name :lunarlight:quoted} is een woord van Rust of van cargo, of een crate waarvan het project afhangt"
+state = "reviewed"
+source = "96fdd9522878935e"
+
+[starter.unportable]
+message = "de naam {$name :lunarlight:quoted} noemt geen map op elk platform"
+state = "reviewed"
+source = "7b37f66a2b16aa55"
+
+[starter.occupied]
+message = "de map {$name :lunarlight:quoted} bestaat en bevat iets, en een project wordt in een eigen map geschreven"
+state = "reviewed"
+source = "9d4592e7863d8225"
+
+[starter.unwritten]
+message = "een bestand van het project is niet geschreven"
+state = "reviewed"
+source = "bfc616365c65998d"
+
+[explained.command.what]
+message = "Een commando van het programma kan niet worden toegevoegd."
+state = "reviewed"
+source = "ecd5a19dcdb145c1"
+
+[explained.command.means]
+message = "Het programma wordt niet gebouwd, en voert geen commando uit totdat het dat is."
+state = "reviewed"
+source = "579cb466914bcbe9"
+
+[explained.command.reserved_todo]
+message = "Noem het commando, en elk van zijn aliassen, anders dan de eigen commando's van het programma."
+state = "reviewed"
+source = "b0488545ea82c464"
+
+[explained.command.repeated_todo]
+message = "Geef elk commando van de applicatie, en elk van zijn aliassen, een eigen naam."
+state = "reviewed"
+source = "5e6b95fced3831ab"
+
+[explained.starter.what]
+message = "Een project is niet geschreven."
+state = "reviewed"
+source = "b8bf89024d0fa809"
+
+[explained.starter.means]
+message = "De map ervan bevat geen geheel project om te bouwen."
+state = "reviewed"
+source = "487e50d6e7a50cbc"
+
+[explained.starter.occupied_todo]
+message = "Noem een map die er niet is, of maak die er wel is leeg."
+state = "reviewed"
+source = "a1145c4badc063e4"
+
+[explained.starter.unwritten_todo]
+message = "Maak de map er een waarin het programma schrijft, haal weg wat het schreef, en voer het commando opnieuw uit."
+state = "reviewed"
+source = "ceddcf699eb341dd"
+
+[explained.starter.name_todo]
+message = "Noem het project zoals een crate en een map allebei genoemd worden: eerst `a` tot `z`, dan `a` tot `z`, `0` tot `9`, `-` en `_`."
+state = "reviewed"
+source = "fbea0e34436dcf52"

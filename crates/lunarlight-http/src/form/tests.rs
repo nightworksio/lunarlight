@@ -51,6 +51,9 @@ fn a_field_given_twice_is_kept_twice_and_no_one_value_is_read_of_it() {
         (FormKind::Repeated, "repeated")
     );
     assert_eq!(form.repeated(), Some("to"));
+    // The first written, and not the first that is given again.
+    let first = Form::read(b"a=1&b=2&c=3&c=4&b=5&a=6&a=7", Limits::new()).unwrap();
+    assert_eq!(first.repeated(), Some("a"));
     assert_eq!(form.get("bcc"), Ok(None));
     let once = Form::read(b"to=a&cc=b", Limits::new()).unwrap();
     assert_eq!(once.repeated(), None);

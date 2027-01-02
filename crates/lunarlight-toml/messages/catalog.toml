@@ -1,7 +1,7 @@
 # What the messages beside this file are of. The format is lunarlight-catalog's.
 prefix = "toml"
-# What a problem says to whoever called, in English.
-sentences = ["explained"]
+# What a problem, and what puts a file right, say to whoever called, in English.
+sentences = ["explained", "fix"]
 
 [features]
 explained = ["problem"]
@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/toml/src/messages.ts"
-groups = ["kind", "placed", "placed_setting", "reason", "setting"]
+groups = ["fix", "kind", "placed_setting", "reason", "setting"]

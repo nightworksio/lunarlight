@@ -11,7 +11,8 @@
 
 use std::fmt;
 
-use super::{EvaluationError, PluralFormsError, PluralFormsErrorKind, blank, leading, plus};
+use super::error::Fault;
+use super::{EvaluationError, PluralFormsErrorKind, blank, leading, plus};
 use crate::{PluralFormsExpected, Span};
 
 /// An expression of the count `n`.
@@ -129,7 +130,7 @@ impl Node {
     /// number. An operator is written in fewer, with the space on each side
     /// of it and the parentheses around it: `!` in 1, an operator between
     /// two operands in 6 at most, and the `?` and `:` of a choice in 8.
-    pub(crate) const WIDEST: usize = 20;
+    pub(crate) const MOST_WIDTH: usize = 20;
 
     /// How tightly it binds, which says where it needs parentheses.
     fn level(&self) -> u8 {
@@ -287,7 +288,7 @@ const MOST_DEPTH: usize = super::PluralForms::MOST_DEPTH;
 
 impl<'t> Parser<'t> {
     /// Reads all of `text`, which begins at `base` in what the caller gave.
-    pub(crate) fn read(text: &'t str, base: usize) -> Result<Node, PluralFormsError> {
+    pub(crate) fn read(text: &'t str, base: usize) -> Result<Node, Fault> {
         let mut parser = Self {
             text,
             at: 0,
@@ -324,8 +325,8 @@ impl<'t> Parser<'t> {
         next
     }
 
-    fn error(&self, kind: PluralFormsErrorKind, span: Span) -> PluralFormsError {
-        PluralFormsError {
+    fn error(&self, kind: PluralFormsErrorKind, span: Span) -> Fault {
+        Fault {
             reason: kind,
             span: plus(self.base, span.start)..plus(self.base, span.end),
         }
@@ -333,7 +334,7 @@ impl<'t> Parser<'t> {
 
     /// The error that something else should be next: at its next character,
     /// or at the end.
-    fn expected(&self, expected: PluralFormsExpected) -> PluralFormsError {
+    fn expected(&self, expected: PluralFormsExpected) -> Fault {
         let width = self.rest().chars().next().map_or(0, char::len_utf8);
         let kind = PluralFormsErrorKind::Syntax { expected };
         self.error(kind, self.at..plus(self.at, width))
@@ -341,7 +342,7 @@ impl<'t> Parser<'t> {
 
     /// Counts the node from `at` to where reading is. There is at most one
     /// to a byte, so the count never reaches its bound.
-    fn count(&mut self, at: usize) -> Result<(), PluralFormsError> {
+    fn count(&mut self, at: usize) -> Result<(), Fault> {
         self.nodes = self.nodes.saturating_add(1);
         if self.nodes > MOST_NODES {
             return Err(self.error(PluralFormsErrorKind::TooMany, at..self.at));
@@ -351,7 +352,7 @@ impl<'t> Parser<'t> {
 
     /// Opens the `(`, `!` or `?` at `at`. There is at most one open to a
     /// byte, so the count never reaches its bound.
-    fn enter(&mut self, at: usize) -> Result<(), PluralFormsError> {
+    fn enter(&mut self, at: usize) -> Result<(), Fault> {
         self.open = self.open.saturating_add(1);
         if self.open > MOST_DEPTH {
             return Err(self.error(PluralFormsErrorKind::TooDeep, at..plus(at, 1)));
@@ -366,7 +367,7 @@ impl<'t> Parser<'t> {
 
     /// `a ? b : c`, or what binds more tightly. A `?` is open until its last
     /// branch is read.
-    fn choice(&mut self) -> Result<Node, PluralFormsError> {
+    fn choice(&mut self) -> Result<Node, Fault> {
         let condition = self.binary(1)?;
         self.blank();
         let at = self.at;
@@ -391,7 +392,7 @@ impl<'t> Parser<'t> {
 
     /// The operators of `level` and those that bind more tightly, grouped from
     /// the left.
-    fn binary(&mut self, level: u8) -> Result<Node, PluralFormsError> {
+    fn binary(&mut self, level: u8) -> Result<Node, Fault> {
         let mut left = self.unary()?;
         loop {
             self.blank();
@@ -413,7 +414,7 @@ impl<'t> Parser<'t> {
 
     /// `!a`, `(a)`, `n` or a number. A `!` is open until its operand is read,
     /// and a `(` until its `)`.
-    fn unary(&mut self) -> Result<Node, PluralFormsError> {
+    fn unary(&mut self) -> Result<Node, Fault> {
         self.blank();
         let at = self.at;
         let rest = self.rest();

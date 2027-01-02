@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/go/string-as-a-variable",
+  "input": {
+    "language": "go",
+    "place": "variable",
+    "word": "string"
+  },
+  "expect": {
+    "ok": {
+      "reserved": false,
+      "name": "string"
+    }
+  }
+}

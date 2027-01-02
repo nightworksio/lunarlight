@@ -3,8 +3,8 @@ description = 'The shared vectors, answered through the packages'
 // Each component there is a package of, and vectors for.
 def components = [
     'cassette', 'cloudevents', 'doctor', 'egress', 'hls', 'http', 'locale',
-    'messageformat', 'problem', 'redact', 'schedule', 'secret', 'statement',
-    'trace', 'webhook',
+    'messageformat', 'openid', 'problem', 'redact', 'schedule', 'secret',
+    'statement', 'trace', 'webhook',
 ]
 
 configurations {
@@ -23,6 +23,8 @@ dependencies {
     for (component in components) {
         implementation project(":${component}")
     }
+    // Whose handles are counted, for what is left once an object is closed.
+    testImplementation project(':engine-full')
 }
 
 def vectors = rootProject.file('../../vectors')
@@ -97,6 +99,28 @@ def sniff = tasks.register('sniff') {
     }
 }
 
+// Starts every jar on the module path, each as the module its manifest names,
+// where a package in two of them is refused before anything runs.
+def modular = tasks.register('modular', Exec) {
+    description = 'Calls each engine with every jar on the module path'
+    group = 'verification'
+    def jars = files(tasks.named('jar'), configurations.runtimeClasspath)
+    def java = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(11)
+    }
+    inputs.files(jars)
+    doFirst {
+        executable = java.get().executablePath.asFile.path
+        args = [
+            '--module-path', jars.asPath,
+            // Each jar of ours is an automatic module, which says of no other
+            // that it needs it, so Endive's are asked for here.
+            '--add-modules', 'ALL-MODULE-PATH',
+            '--module', 'io.nightworks.lunarlight.vectors/io.nightworks.lunarlight.vectors.Modular',
+        ]
+    }
+}
+
 tasks.named('check') {
-    dependsOn sniff
+    dependsOn sniff, modular
 }

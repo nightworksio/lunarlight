@@ -230,7 +230,11 @@ fn gmail_names_its_refusal_by_the_reason_of_its_first_error() {
     for (status, reason, kind) in [
         (400, "badRequest", Kind::Refused),
         (401, "authError", Kind::AuthFailed),
-        (403, "dailyLimitExceeded", Kind::RateLimited),
+        (403, "dailyLimitExceeded", Kind::Refused),
+        (403, "PERMISSION_DENIED", Kind::AuthFailed),
+        (400, "keyInvalid", Kind::AuthFailed),
+        (400, "UNAVAILABLE", Kind::ProviderDown),
+        (400, "backendError", Kind::ProviderDown),
         (403, "domainPolicy", Kind::AuthFailed),
         (403, "rateLimitExceeded", Kind::RateLimited),
         (403, "userRateLimitExceeded", Kind::RateLimited),
@@ -364,6 +368,39 @@ fn ses_names_its_refusal_by_its_error_type_cut_to_its_name() {
             "{body}"
         );
     }
+}
+
+#[test]
+fn ses_keeps_a_name_as_aws_keeps_one_and_any_of_its_throttled_names_is_a_rate_limit() {
+    for name in lunarlight_aws::protocol::THROTTLED {
+        let body = format!(r#"{{"__type":"{name}"}}"#);
+        assert_eq!(
+            read(Provider::Ses, &json(400, &body)),
+            refusal(Kind::RateLimited, Some(name)),
+            "{name}"
+        );
+    }
+    for body in [
+        r#"{"__type":"Under_score"}"#,
+        r#"{"__type":"aws#"}"#,
+        r#"{"code":"a token"}"#,
+    ] {
+        assert_eq!(
+            read(Provider::Ses, &json(400, body)),
+            refusal(Kind::Refused, None),
+            "{body}"
+        );
+    }
+    let headed = answer(
+        400,
+        &[("X-Amzn-ErrorType", "Not_A_Name")],
+        r#"{"__type":"ThrottlingException"}"#,
+    );
+    assert_eq!(
+        read(Provider::Ses, &headed),
+        refusal(Kind::Refused, None),
+        "a header that names nothing is not passed over for the body"
+    );
 }
 
 #[test]

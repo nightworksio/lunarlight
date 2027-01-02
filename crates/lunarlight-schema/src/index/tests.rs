@@ -5,13 +5,13 @@ use crate::{Limits, Schema};
 /// The error reading `documents` gives, the first of them the entry.
 fn refused(documents: &[(&str, &str)]) -> Error {
     let entry = documents.first().map_or("", |(name, _)| *name);
-    Schema::read_all(entry, documents, &Limits::new()).unwrap_err()
+    Schema::read_all(entry, documents, Limits::new()).unwrap_err()
 }
 
 /// Where checking `value` against the schema the documents are fails.
 fn fails_at(documents: &[(&str, &str)], value: &str) -> Option<(String, String)> {
     let entry = documents.first().map_or("", |(name, _)| *name);
-    let schema = Schema::read_all(entry, documents, &Limits::new()).unwrap();
+    let schema = Schema::read_all(entry, documents, Limits::new()).unwrap();
     schema
         .check(value)
         .unwrap()
@@ -314,6 +314,6 @@ fn the_dialect_is_2020_12_with_or_without_an_empty_fragment() {
 #[test]
 fn more_schemas_than_the_limits_take_are_refused_at_the_first_past_them() {
     let limits = Limits::new().schemas(2);
-    let error = Schema::read_all("", &[("", r#"{"items": {"items": {}}}"#)], &limits).unwrap_err();
+    let error = Schema::read_all("", &[("", r#"{"items": {"items": {}}}"#)], limits).unwrap_err();
     assert_eq!(said(&error), ("too_large", Some(""), "/items/items", None));
 }

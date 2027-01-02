@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use super::*;
 use crate::FilesErrorKind;
 
@@ -426,6 +424,103 @@ fn a_cursor_is_taken_only_by_a_walk_that_passes_over_the_same_names() {
     assert_ne!(plain.next(), Some(&next));
 }
 
+#[test]
+fn a_rule_passes_over_directories_beside_the_names() {
+    let entries = || {
+        vec![
+            directory(".git"),
+            file(".git/HEAD"),
+            file(".env"),
+            directory("node_modules"),
+            file("node_modules/x"),
+            directory("src"),
+            directory("src/.cache"),
+            directory("src/.cache/deep"),
+            file("src/.cache/deep/y"),
+            file("src/.hidden"),
+            file("src/app"),
+        ]
+    };
+    let walk = Walk::deep().within_depth(3);
+    let dotted = walk.passing_over_by(PassingRule::DOTTED);
+    let named = dotted.passing_over(&["vendor"]);
+    assert_eq!(named.passing_over_none(), walk);
+    assert_eq!(walk.passed_over_by(), None);
+    assert_eq!(dotted.passed_over_by(), Some(PassingRule::DOTTED));
+    assert_eq!((dotted.depth(), dotted.passed_over().len()), (3, 0));
+    // A file that starts with a dot is named as any other.
+    let named = fresh(dotted).cut(entries()).unwrap();
+    assert_eq!(
+        paths(&named),
+        [".env", "node_modules/x", "src/.hidden", "src/app"]
+    );
+    for both in [
+        dotted.passing_over(PASSED),
+        walk.passing_over(PASSED)
+            .passing_over_by(PassingRule::DOTTED),
+    ] {
+        let named = fresh(both).cut(entries()).unwrap();
+        assert_eq!(paths(&named), [".env", "src/.hidden", "src/app"]);
+    }
+    assert_eq!(
+        fresh(walk).cut(entries()),
+        Err(FilesError::too_deep(&below("src/.cache/deep"), 3))
+    );
+    // The directory listed is gone into whatever its name.
+    let listed = below("src/.cache");
+    let inside = Listing::resumed("std", ROOT, Place::Below(&listed), dotted, &Cursor::start());
+    let inside = inside.unwrap().cut(entries()).unwrap();
+    assert_eq!(paths(&inside), ["src/.cache/deep/y"]);
+}
+
+#[test]
+fn a_rule_is_known_by_its_name() {
+    let long = PassingRule::new("long", &|name| name.len() > 3);
+    assert_eq!(long.name(), "long");
+    assert!(long.passes_over("long") && !long.passes_over("lon"));
+    assert!(PassingRule::DOTTED.passes_over(".a") && !PassingRule::DOTTED.passes_over("a."));
+    assert_eq!(long, PassingRule::new("long", &|_| false));
+    assert_ne!(long, PassingRule::new("short", &|name| name.len() > 3));
+    assert_eq!(format!("{long:?}"), "PassingRule(\"long\")");
+    let hashed = |rule: PassingRule<'_>| {
+        let mut state = std::hash::DefaultHasher::new();
+        rule.hash(&mut state);
+        state.finish()
+    };
+    assert_eq!(hashed(long), hashed(PassingRule::new("long", &|_| false)));
+    assert_ne!(hashed(long), hashed(PassingRule::DOTTED));
+}
+
+#[test]
+fn a_cursor_is_taken_only_by_a_walk_with_the_same_rule() {
+    let walk = Walk::deep().by(1).passing_over(PASSED);
+    let entries = || vec![file("a"), file("b")];
+    let ruled = walk.passing_over_by(PassingRule::DOTTED);
+    let first = fresh(ruled).cut(entries()).unwrap();
+    let next = first.next().unwrap().clone();
+    let taken = |walk: Walk<'_>| {
+        Listing::resumed("std", ROOT, Place::Root, walk, &next)
+            .map(|listing| listing.after().map(str::to_owned))
+            .map_err(|refused| refused.reason())
+    };
+    assert_eq!(taken(ruled), Ok(Some("a".to_owned())));
+    let other = PassingRule::new("other", &|name| name.starts_with('.'));
+    // A directory named as the rule is no rule.
+    let named = &["node_modules", ".git", "dotted"];
+    for refused in [
+        walk,
+        walk.passing_over_by(other),
+        walk.passing_over(named),
+        ruled.passing_over(&[]),
+    ] {
+        assert_eq!(
+            taken(refused),
+            Err(FilesErrorKind::BadCursor),
+            "{refused:?}"
+        );
+    }
+}
+
 /// A cursor a listing of `state` by `std` reads, deep within two levels.
 fn read(text: &str) -> Result<Option<String>, FilesErrorKind> {
     let state = below("state");
@@ -667,241 +762,19 @@ fn the_sum_of_a_text_is_fnv_1a_in_64_bits() {
     assert_eq!(summed(b"a"), 0xaf63_dc4c_8601_ec8c);
 }
 
-/// A tree of directories, each by its path with what it holds, and the
-/// directories a walk listed.
-struct Tree {
-    held: BTreeMap<&'static str, Vec<Entry>>,
-    listed: Vec<String>,
-}
-
-impl Tree {
-    fn new(held: &[(&'static str, &[Entry])]) -> Self {
-        Self {
-            held: held
-                .iter()
-                .map(|(at, holds)| (*at, holds.to_vec()))
-                .collect(),
-            listed: Vec::new(),
-        }
-    }
-
-    /// The page of a walk of `listing` through the tree.
-    fn walked(&mut self, listing: Listing<'_>) -> Result<Option<Walked>, FilesError> {
-        let mut descent = Descent::new(listing);
-        while let Some(asked) = descent.wanted() {
-            let place = asked.place().as_str().to_owned();
-            let entries = self.held.get(place.as_str()).cloned();
-            self.listed.push(place);
-            descent.listed(asked, entries)?;
-        }
-        Ok(descent.finish())
-    }
-}
-
-/// A tree whose paths sort apart from the names of its directories.
-fn tree() -> Tree {
-    Tree::new(&[
-        (
-            ".",
-            &[
-                directory("a"),
-                file("a.txt"),
-                file("a0"),
-                directory("empty"),
-                directory("gone"),
-                Entry::new("link", EntryKind::Other),
-                file("no\\path"),
-                directory("no\\way"),
-            ],
-        ),
-        ("a", &[file("c"), directory("d"), file("b")]),
-        ("a/d", &[file("e")]),
-        ("empty", &[]),
-        ("no\\way", &[file("never")]),
-    ])
-}
+mod descent;
 
 #[test]
-fn a_descent_names_the_files_in_the_order_of_their_paths() {
-    let mut tree = tree();
-    let walked = tree.walked(fresh(Walk::deep())).unwrap().unwrap();
-    assert_eq!(
-        named(&walked),
-        [
-            ("a.txt", true),
-            ("a/b", true),
-            ("a/c", true),
-            ("a/d/e", true),
-            ("a0", true),
-            ("link", false)
-        ]
-    );
-    assert_eq!(walked.next(), None);
-    // A directory taken away since it was named holds nothing, and one
-    // whose name no path holds is not asked for.
-    assert_eq!(tree.listed, [".", "a", "a/d", "empty", "gone"]);
-}
-
-#[test]
-fn a_descent_lists_no_directory_the_walk_passes_over() {
-    let mut tree = tree();
-    let walked = tree.walked(fresh(Walk::deep().passing_over(&["d", "empty"])));
-    let walked = walked.unwrap().unwrap();
-    assert_eq!(paths(&walked), ["a.txt", "a/b", "a/c", "a0", "link"]);
-    assert_eq!(tree.listed, [".", "a", "gone"]);
-}
-
-#[test]
-fn a_descent_of_the_directory_alone_lists_no_other() {
-    let mut tree = tree();
-    let walked = tree.walked(fresh(Walk::shallow())).unwrap().unwrap();
-    assert_eq!(paths(&walked), ["a.txt", "a0", "link"]);
-    assert_eq!(tree.listed, ["."]);
-}
-
-#[test]
-fn a_descent_goes_on_where_the_page_before_stopped() {
-    let walk = Walk::deep().by(2);
-    let mut tree = tree();
-    let first = tree.walked(fresh(walk)).unwrap().unwrap();
-    assert_eq!(paths(&first), ["a.txt", "a/b"]);
-    // The page was full before `a/d` was met, and nothing after is listed.
-    assert_eq!(tree.listed, [".", "a"]);
-    let mut pages = vec![first];
-    for _ in 0..3 {
-        let Some(next) = pages.last().and_then(Walked::next).cloned() else {
-            break;
-        };
-        let listing = Listing::resumed("std", ROOT, Place::Root, walk, &next).unwrap();
-        let mut tree = self::tree();
-        pages.push(tree.walked(listing).unwrap().unwrap());
-        if pages.len() == 3 {
-            // The place is below `a/d`, which may hold more after it.
-            assert_eq!(tree.listed, [".", "a", "a/d", "empty", "gone"]);
-        }
-    }
-    let all: Vec<Vec<&str>> = pages.iter().map(paths).collect();
-    assert_eq!(
-        all,
-        [
-            vec!["a.txt", "a/b"],
-            vec!["a/c", "a/d/e"],
-            vec!["a0", "link"]
-        ]
-    );
-    assert_eq!(pages.last().unwrap().next(), None);
-    // Every path below `a` sorts before `a0`, so `a` is not listed again.
-    let after = fresh(walk).sealed(4, "a0", "");
-    let listing = Listing::resumed("std", ROOT, Place::Root, walk, &after).unwrap();
-    let mut tree = self::tree();
-    let last = tree.walked(listing).unwrap().unwrap();
-    assert_eq!(paths(&last), ["link"]);
-    assert_eq!(tree.listed, [".", "empty", "gone"]);
-}
-
-#[test]
-fn a_descent_below_a_directory_names_each_path_from_the_root() {
-    let a = below("a");
-    let listing = Listing::resumed(
-        "std",
-        ROOT,
-        Place::Below(&a),
-        Walk::deep(),
-        &Cursor::start(),
-    )
-    .unwrap();
-    let mut tree = tree();
-    let walked = tree.walked(listing).unwrap().unwrap();
-    assert_eq!(paths(&walked), ["a/b", "a/c", "a/d/e"]);
-    assert_eq!(tree.listed, ["a", "a/d"]);
-}
-
-#[test]
-fn a_descent_of_a_directory_that_is_not_there_is_no_listing() {
-    let absent = below("absent");
-    let listing = Listing::resumed(
-        "std",
-        ROOT,
-        Place::Below(&absent),
-        Walk::deep(),
-        &Cursor::start(),
-    )
-    .unwrap();
-    assert_eq!(tree().walked(listing), Ok(None));
-    let empty = below("empty");
-    let listing = Listing::resumed(
-        "std",
-        ROOT,
-        Place::Below(&empty),
-        Walk::deep(),
-        &Cursor::start(),
-    )
-    .unwrap();
-    assert_eq!(
-        tree().walked(listing),
-        Ok(Some(Walked::new(Vec::new(), None)))
-    );
-}
-
-#[test]
-fn a_descent_refuses_a_directory_as_deep_as_it_goes() {
-    let mut tree = tree();
-    let refused = tree.walked(fresh(Walk::deep().within_depth(2)));
-    assert_eq!(refused, Err(FilesError::too_deep(&below("a/d"), 2)));
-    assert_eq!(tree.listed, [".", "a"]);
-    let whole = self::tree().walked(fresh(Walk::deep().within_depth(3)));
-    assert_eq!(whole.unwrap().unwrap().found().len(), 6);
-}
-
-#[test]
-fn a_descent_reads_no_more_names_than_the_listing_takes() {
-    // The root holds eight names, `a` three and `a/d` one: twelve, of
-    // which six are files a walk names. It reads twice as many names as
-    // it names files.
-    let walk = |most: usize| Walk::deep().at_most(most);
-    let mut tree = tree();
-    assert_eq!(
-        tree.walked(fresh(walk(3))),
-        Err(FilesError::too_many(Place::Root, 3))
-    );
-    assert_eq!(tree.listed, ["."]);
-    // The root's eight are as many as it reads, and leave no room.
-    let mut tree = self::tree();
-    assert_eq!(
-        tree.walked(fresh(walk(4))),
-        Err(FilesError::too_many(Place::Root, 4))
-    );
-    assert_eq!(tree.listed, [".", "a"]);
-    let mut tree = self::tree();
-    assert_eq!(
-        tree.walked(fresh(walk(5))),
-        Err(FilesError::too_many(Place::Root, 5))
-    );
-    assert_eq!(tree.listed, [".", "a"]);
-    // As many files as it names, and as many names as it reads.
-    let whole = self::tree().walked(fresh(walk(6))).unwrap().unwrap();
-    assert_eq!(whole.found().len(), 6);
-}
-
-#[test]
-fn a_descent_tells_the_room_left_and_asks_for_each_directory_once() {
+fn a_name_that_is_no_text_is_counted_and_neither_named_nor_gone_into() {
     let mut descent = Descent::new(fresh(Walk::deep().at_most(9)));
-    assert_eq!(descent.room(), 18);
     let top = descent.wanted().unwrap();
-    assert_eq!(top.place(), Place::Root);
-    assert!(descent.wanted().is_none());
-    descent
-        .listed(top, Some(vec![directory("a"), file("b")]))
-        .unwrap();
-    assert_eq!(descent.room(), 16);
-    let a = descent.wanted().unwrap();
-    assert_eq!(a.place().as_str(), "a");
-    assert!(descent.wanted().is_none());
-    descent.listed(a, Some(vec![file("c")])).unwrap();
+    let held = vec![
+        Entry::no_text("a\u{fffd}", EntryKind::File),
+        Entry::no_text("d\u{fffd}", EntryKind::Directory),
+        file("b"),
+    ];
+    descent.listed(top, Some(held)).unwrap();
     assert_eq!(descent.room(), 15);
-    let most = Descent::new(fresh(Walk::deep().at_most(usize::MAX)));
-    assert_eq!(most.room(), usize::MAX);
     assert!(descent.wanted().is_none());
-    let walked = descent.finish().unwrap();
-    assert_eq!(paths(&walked), ["a/c", "b"]);
+    assert_eq!(paths(&descent.finish().unwrap()), ["b"]);
 }

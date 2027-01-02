@@ -19,6 +19,7 @@ namespace Lunarlight\ActivityPub {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use ValueError;
 
     /** Why a document, a delivery or an answer was refused, by the name each has in every language. */
@@ -105,6 +106,9 @@ namespace Lunarlight\ActivityPub {
         /** A delivery's signature is not the key's. */
         case Forged = 'forged';
 
+        /** A delivery's signature names no key, so no key can be fetched to check it. */
+        case Keyless = 'keyless';
+
         /**
          * An activity names another actor than the owner of the key that signed it, or has its own id
          * on another origin than that actor.
@@ -112,8 +116,8 @@ namespace Lunarlight\ActivityPub {
         case Impersonated = 'impersonated';
 
         /**
-         * A delivery's signature is refused by the draft it is written by, or could not be made or
-         * checked, as `kind()` names it.
+         * A delivery's signature is refused by RFC 9421 or the draft it is written by, or could not
+         * be made or checked, as `kind()` names it.
          */
         case Signature = 'signature';
 
@@ -142,7 +146,7 @@ namespace Lunarlight\ActivityPub {
      * answered or the most bytes of an answer read, where either is the reason. It holds no part of
      * a document, a key, a signature or a header.
      */
-    final class ActivityPubError extends InvalidArgumentException implements Explain
+    final class ActivityPubError extends InvalidArgumentException implements Explain, Refusal
     {
         /** What went wrong. */
         public readonly Reason $reason;
@@ -230,12 +234,12 @@ namespace Lunarlight\ActivityPub {
     final class Limits
     {
         /** The most bytes of a document that are read unless the limits say otherwise: 256 KiB. */
-        public const int MOST_BYTES = 262144;
+        public const int BYTES = 262144;
 
         /** How deep a document is read unless the limits say otherwise. */
-        public const int MOST_DEPTH = 32;
+        public const int DEPTH = 32;
 
-        /** The reader's own limits, each its `MOST_` constant. */
+        /** The reader's own limits, each its constant. */
         public function __construct()
         {
         }
@@ -317,13 +321,13 @@ namespace Lunarlight\ActivityPub {
         }
 
         /**
-         * Whether a document answered with the `Content-Type` `content_type` is an ActivityPub
+         * Whether a document answered with the `Content-Type` `contentType` is an ActivityPub
          * document: `application/activity+json` with any parameters, or `application/ld+json` with a
          * `profile` that names the Activity Streams context among its URIs, read as `reading` says. A
          * field that is none is no document.
          */
         public static function isActivityJson(
-            ?string $content_type = null,
+            ?string $contentType = null,
             MediaReading $reading = MediaReading::Strict,
         ): bool {
         }
@@ -484,14 +488,14 @@ namespace Lunarlight\ActivityPub {
         }
 
         /**
-         * The key `key`, whose id is `key_id`, held by `actor`, as the caller kept it from an earlier
+         * The key `key`, whose id is `keyId`, held by `actor`, as the caller kept it from an earlier
          * delivery and vouches for it: no document is read. A delivery that does not hold under it is
          * checked with the key fetched again before it is refused.
          *
          * @throws ActivityPubError of `bad_id` where the key's id is no id `rules` take, and of
          *                          `misnamed` where the actor is not on the key's origin
          */
-        public static function kept(string $key_id, string $actor, PublicKey $key, ?Rules $rules = null): self
+        public static function kept(string $keyId, string $actor, PublicKey $key, ?Rules $rules = null): self
         {
         }
 
@@ -544,7 +548,7 @@ namespace Lunarlight\ActivityPub {
         }
 
         /**
-         * What `body`, the document `key_id` names, read within `rules`, says of that key: an
+         * What `body`, the document `keyId` names, read within `rules`, says of that key: an
          * {@see Owned} where the document is the actor's that holds it, and a {@see Claimed} where it
          * is the key's own and names its owner, whose document must list it.
          *
@@ -552,7 +556,7 @@ namespace Lunarlight\ActivityPub {
          *                          take, the document is not the one it names, it lists no such key,
          *                          or the key is no public key that is read
          */
-        public static function read(string $body, string $key_id, ?Rules $rules = null): Owned|Claimed
+        public static function read(string $body, string $keyId, ?Rules $rules = null): Owned|Claimed
         {
         }
     }

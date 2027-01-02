@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Hold, Level, Line, Runs};
+use lunarlight_log::{Level, Line};
+use lunarlight_moth::{App, Hold, Runs};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
 use lunarlight_queue::{Backlog, DynBacklog};
 use lunarlight_rand::SystemRandom;
@@ -18,7 +19,7 @@ use tokio::sync::watch;
 use crate::connections::{Connections, GRACE, Terms};
 use crate::doors::{Beside, Opening};
 use crate::error::HostError;
-use crate::jobs;
+use crate::jobs::{self, Jobs};
 use crate::notes::Notes;
 use crate::polling;
 use crate::serve::{self, Background};
@@ -201,13 +202,14 @@ impl Server {
     ///
     /// The application is given this machine's source of random bytes for
     /// its requests' ids and started, its start steps run; its scheduled
-    /// jobs are fired at the instants their schedules fire; the queue the
+    /// jobs are fired at the instants their schedules fire, and each job an
+    /// answer or a job wakes at its instant; the queue the
     /// server was handed is polled and each message handed to its consumer;
     /// and each connection is served as [`Connections`] says. Once `stop` is
     /// done, no connection is accepted, no job or poll begins, and what is under way
     /// is given its grace. The process's panics are written where the
-    /// server's lines are, through the application's redactor, once it
-    /// started.
+    /// server's lines are, once it started, through the application's redactor
+    /// and that of every other the process started.
     ///
     /// # Errors
     ///
@@ -245,7 +247,7 @@ impl Server {
         let queues = app.take_queues();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let mut tasks = jobs::spawned(&app, &told, &notes);
+        let Jobs { mut tasks, wakes } = jobs::spawned(&app, &told, &notes);
         if let (Some((queue, pause)), Some(queues)) = (queue, queues) {
             let (told, notes) = (told.clone(), notes.clone());
             tasks.spawn(async move {
@@ -253,7 +255,11 @@ impl Server {
                 polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
             });
         }
-        let background = Background { tasks, stopping };
+        let background = Background {
+            tasks,
+            stopping,
+            wakes,
+        };
         serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())
     }

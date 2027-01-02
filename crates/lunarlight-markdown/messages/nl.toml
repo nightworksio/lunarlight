@@ -23,6 +23,21 @@ message = "een regel die direct na een tabel een ander blok opent, kan als rij e
 state = "reviewed"
 source = "d187b820be0b2c13"
 
+[kind.unclear_title]
+message = "of een tekst na een link de titel of het label ervan is, valt hier niet te zeggen"
+state = "reviewed"
+source = "29ef6b0b62609bd2"
+
+[kind.unclear_link]
+message = "of in de beschrijving van een afbeelding een link staat die met een afbeelding begint, valt niet te zeggen"
+state = "reviewed"
+source = "e6ad4b98b73dfe30"
+
+[kind.unfinished]
+message = "het document begint een tekenverwijzing of een CDATA-sectie en maakt die niet af"
+state = "reviewed"
+source = "eeca37128b7fcac7"
+
 [kind.front_matter]
 message = "de front matter is niet in de eigen taal ervan geschreven"
 state = "reviewed"
@@ -38,18 +53,18 @@ message = "de waarde kan niet zo worden geschreven dat ze als zichzelf wordt ter
 state = "reviewed"
 source = "74d89274c02acb67"
 
-[kind.too_large]
-message = "de tekst is langer dan {$limit :integer useGrouping=never} bytes"
+[kind.too_many_lines]
+message = "de tekst heeft meer regels dan {$most :integer useGrouping=never}"
 state = "reviewed"
-source = "6603eaa91f651aed"
+source = "05700bb2406f175f"
 
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
+[kind.too_many_marks]
+message = "een alinea of een tabel heeft te veel opmaaktekens voor de lengte ervan"
 state = "reviewed"
-source = "01d405580c80a477"
+source = "55be04d91f4c1273"
 
 [kind.too_narrow]
-message = "een stuk dat niet kan worden geknipt is langer dan {$limit :integer useGrouping=never}"
+message = "een stuk dat niet kan worden geknipt is langer dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "588c7cca16a80448"
 
@@ -169,9 +184,9 @@ state = "reviewed"
 source = "3c13c37b42ae79c0"
 
 [explained.todo.crossing]
-message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het begint, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan."
+message = "Sluit het JSX-element aan dezelfde kant van het haakje van de link als waar het opent, of haal een haakje, backtick of accolade uit de attribuutwaarden ervan en uit het adres, de titel en het label van de link."
 state = "reviewed"
-source = "c18763d293bd107a"
+source = "d357dc0110c617fa"
 
 [explained.todo.open_block]
 message = "Sluit het codeblok of het HTML-blok vóór het lijstitem op die regel, of laat het item inspringen zodat het binnen het blok valt."
@@ -187,6 +202,21 @@ source = "61ce09c3d69c59f5"
 message = "Zet een lege regel tussen de tabel en het citaat, het lijstitem of de voetnoot op die regel."
 state = "reviewed"
 source = "72233f0ff8abdd0c"
+
+[explained.todo.unclear_title]
+message = "Schrijf de titel of het label na die plek op één regel, of haal de link uit de beschrijving van de afbeelding."
+state = "reviewed"
+source = "4a2fb4bd0f55d52d"
+
+[explained.todo.unclear_link]
+message = "Haal het teken `^` of de link uit de beschrijving van de afbeelding op die plek."
+state = "reviewed"
+source = "0845815856dc7276"
+
+[explained.todo.unfinished]
+message = "Sluit de tekenverwijzing op die plek af met een `;`, schrijf de `&` ervan als `&amp;`, of zet een backslash voor de `<` waarmee de sectie begint."
+state = "reviewed"
+source = "1dbca842aea26e19"
 
 [explained.todo.front_matter]
 message = "Controleer de front matter op die regel, of vraag om een exemplaar dat heel is."

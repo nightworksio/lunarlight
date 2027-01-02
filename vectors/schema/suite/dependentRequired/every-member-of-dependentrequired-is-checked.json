@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/dependentRequired/every-member-of-dependentrequired-is-checked",
+  "input": {
+    "description": "every member of dependentRequired is checked",
+    "schema": "{\"dependentRequired\": {\"foo\": [\"bar\"], \"baz\": [\"qux\"]}}",
+    "tests": [
+      {
+        "description": "both dependencies satisfied is valid",
+        "data": "{\"foo\": 1, \"bar\": 2, \"baz\": 3, \"qux\": 4}"
+      },
+      {
+        "description": "only the first dependency satisfied is invalid",
+        "data": "{\"foo\": 1, \"bar\": 2, \"baz\": 3}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

@@ -5,21 +5,79 @@
 //! or is set aside is one value, written only through the store's conditional
 //! write, and what is left of one whose work is done is a mark of its own.
 //!
+//! Each key begins with its queue's name, and then the prefix the queues are
+//! kept under, `lunarlight-queue` where none other is told. A store that makes
+//! a key's first part its partition, as `DynamoDB`'s does, so keeps each queue in
+//! a partition of its own, whose throughput no other queue's claims and
+//! sendings take. Nothing else in the store is to be kept under a first part
+//! that is a queue's name: a listing of it would answer the queue's keys too.
+//!
+//! What reaches every queue reads their names from an index under the prefix,
+//! as [`names`](KvQueue::names) does. A queue's name is written there before
+//! its first message is, where it is not there yet, and is never let go of. So
+//! every queue that holds anything is named in the index, and a name whose
+//! queue holds nothing any more is that of an empty queue: reading it finds
+//! nothing, as in a queue never sent to.
+//!
 //! A claim is a write that expects the version that was read: of the consumers
 //! that find a message due at once, one writes it, with its try and its claim
 //! counted and its instant moved to the end of the claim's while. A verdict is
 //! a write that expects the claim's number to be the message's still.
 //!
-//! A store keeps its keys in no order of time, so each claim reads every
-//! message of its queue that waits, a page of them at a time. That is what
-//! keeps the first due first, and what makes this a queue for hundreds of
-//! messages that wait, and not for many thousands: a database has an index.
+//! Each message that waits has an entry in an index beside it, a key whose
+//! parts are the instant it is due, the instant it was sent, its id and the
+//! number of its latest claim, each number as sixteen hexadecimal digits.
+//! Every store pages its keys in the order of their parts, or of their names,
+//! byte by byte, and either is the order of time here. So a claim reads the
+//! index from its first entry up to the first that is not yet due, and through
+//! no more than twice a batch of entries: it costs what it claims, however many
+//! messages wait or are set aside. A message set aside, or whose work is done,
+//! has no entry.
+//!
+//! The message is what is so, and its entry only points to it. An entry leads
+//! to its message where the message waits under the same four things, and one
+//! that does not was left behind: the claim that reads it lets go of it. A
+//! message is written first and its entry after, and no entry is written for
+//! another claim than its own, so one that does not lead to its message now
+//! never will.
+//!
+//! A store that makes several writes in one step, as [`Kv::together`] says, is
+//! handed a message sent or claimed with its entry, and the mark of one that is
+//! done with the letting go of its value. What follows is of the others, whose
+//! writes are made one after another, and of what was written by one of them.
+//!
+//! A consumer that stops between the two writes leaves a message without an
+//! entry, which no claim finds. So each claim also looks over as many of its
+//! queue's messages as it claims, from where the last look stopped, which is a
+//! value of the store, and writes the entry of one that waits and has none. A
+//! message without an entry is found once its queue was looked over, in as
+//! many claims as the queue holds batches. An entry let go of wrongly would be
+//! found the same way, so the index holds nothing the messages do not.
+//!
+//! A value among the messages that this crate did not write, or cannot read,
+//! as one cut short by its host, stops no claim. Its entry is let go of, and it
+//! is listed among those set aside, as
+//! [`AsideKind::Unreadable`](crate::AsideKind::Unreadable) and with no body,
+//! until it is let go of: nothing here can take it up, and only whoever
+//! reads it knows whether it may be. A key among the messages or their marks
+//! that is no message's is passed over, and one in the index that is no entry
+//! is let go of.
+//!
+//! A message is one value with all that is told of it, and a store holds a
+//! value of so many bytes. So one is sent only where it leaves 512 of them, and
+//! the reason it is set aside for is cut to what is left, or let go of where a
+//! store that names no largest value refuses it. Where a store refuses to have
+//! the next claim of a message written, the claim takes the others and sets that
+//! one aside, with its body, as
+//! [`AsideKind::Lapsed`](crate::AsideKind::Lapsed): its tries are over, as no
+//! more of them can be counted, until it is taken up again with none.
 //!
 //! A message whose work is done is written so first, which is the one write
 //! that says it, and its mark is made and its value deleted after. A consumer
-//! that stops between the three leaves the rest to the next claim, which finds
-//! a message that is done and tidies it away, or a mark beside one that was
-//! sent again and lets go of that.
+//! that stops between the three leaves the rest to a later claim, which finds a
+//! message that is done, by its entry or as it looks the messages over, and
+//! tidies it away, or a mark beside one that was sent again and lets go of
+//! that.
 //!
 //! A mark is let go of once it is as old as the queue remembers what is done.
 //! A claim that finds messages due looks at twice as many marks as it hands
@@ -39,26 +97,47 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
-use lunarlight_said::Message;
+use lunarlight_store::due::{self, Reading, Stretch};
 use lunarlight_store::{
-    Current, Cursor, Kv, MemoryKv, PageSize, Stamped, StoreError, Versionstamp,
+    Current, Kv, MemoryKv, PageSize, Stamped, StoreError, Together, Versionstamp, Write,
 };
 
 use crate::backlog::{Backlog, Claim};
+use crate::claims::Claims;
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
-use crate::messages;
 use crate::name::{MessageId, QueueName};
 use crate::sender::{Outgoing, Sender, SenderError};
 use crate::table::{NoVisibility, later, millis};
 use crate::tries::{Aside, AsideKind, Verdict};
 
+mod done;
+mod room;
+mod unkept;
+mod walk;
+mod written;
+
+use room::{UNCOUNTED, letter};
+pub use unkept::KeptQueueError;
+use walk::{Firsts, Walk};
+use written::{Due, Row, State, done_at, only_id};
+
 /// The first word of every value, which tells one of a queue's from anything
 /// else kept at its key, and its version from a later one.
 const MARK: &str = "lunarlight-queue-1";
 
+/// The part of the key the index of the queues' names is under. It holds an
+/// underscore, which no queue's name does, so that no key of a queue's own,
+/// which begins with the queue's name, is ever among the index's, nor an entry
+/// of the index among a queue's keys.
+const QUEUES: &str = "queue_names";
+
 /// The part of the key the messages that wait or are set aside are under.
 const HELD: &str = "held";
+
+/// The part of the key the entries of the messages that wait are under, by the
+/// instant each is due.
+const DUE: &str = "due";
 
 /// The part of the key the marks of the messages that are done are under.
 const DONE: &str = "done";
@@ -67,84 +146,12 @@ const DONE: &str = "done";
 /// next claim looks for old ones.
 const PLACE: &str = "place";
 
-/// How many times a claim looks for marks no other consumer is looking at.
-const TRIED: u32 = 3;
+/// The part of the key a queue's place among its messages is under, from which
+/// the next claim looks them over.
+const LOOKED: &str = "looked";
 
 /// How many keys are read at a time.
 const PAGE: usize = 100;
-
-/// Where a message stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum State {
-    /// It waits, and is due at the instant.
-    Waiting(i64),
-    /// Its work was done at the instant, and it is about to be let go of.
-    Done(i64),
-    /// It was set aside at the instant, for the reason.
-    Aside(i64, Aside),
-}
-
-/// A message as it is kept.
-#[derive(Clone, PartialEq, Eq)]
-struct Row {
-    state: State,
-    /// How many tries were claimed.
-    attempts: u32,
-    /// The number of its latest claim. The first is one more than the instant
-    /// it was sent at, so that a message let go of and sent again has none of
-    /// its earlier numbers.
-    claims: i64,
-    sent_at: i64,
-    body: String,
-}
-
-impl Row {
-    /// Its value: a line of what is told of it, the reason it was set aside
-    /// for where it was, by its length, and its body.
-    fn written(&self) -> Vec<u8> {
-        let (word, at, reason) = match &self.state {
-            State::Waiting(due) => ("waiting", due, ""),
-            State::Done(at) => ("done", at, ""),
-            State::Aside(at, aside) => (aside.kind().name(), at, aside.reason()),
-        };
-        let Self {
-            attempts,
-            claims,
-            sent_at,
-            body,
-            ..
-        } = self;
-        let length = reason.len();
-        format!("{MARK} {word} {at} {attempts} {claims} {sent_at} {length}\n{reason}{body}")
-            .into_bytes()
-    }
-
-    /// The message `value` keeps, or none where this crate wrote no such value.
-    fn read(value: &[u8]) -> Option<Self> {
-        let (line, rest) = std::str::from_utf8(value).ok()?.split_once('\n')?;
-        let words: Vec<&str> = line.split(' ').collect();
-        let [mark, word, at, attempts, claims, sent_at, length] = words.as_slice() else {
-            return None;
-        };
-        if *mark != MARK {
-            return None;
-        }
-        let at = at.parse().ok()?;
-        let (reason, body) = rest.split_at_checked(length.parse().ok()?)?;
-        let state = match *word {
-            "waiting" => State::Waiting(at),
-            "done" => State::Done(at),
-            kind => State::Aside(at, Aside::new(AsideKind::named(kind)?, reason)),
-        };
-        Some(Self {
-            state,
-            attempts: attempts.parse().ok()?,
-            claims: claims.parse().ok()?,
-            sent_at: sent_at.parse().ok()?,
-            body: body.to_owned(),
-        })
-    }
-}
 
 /// A message read from the store: its id, what is kept of it, and the version
 /// it was read at.
@@ -154,76 +161,32 @@ struct Found {
     at: Versionstamp,
 }
 
-/// The error of a value this queue did not write, which something else did.
-fn unlike(what: &str) -> StoreError {
-    StoreError::refused(format!("a value among a queue's messages is not {what}"))
-}
-
-/// Why a queue in a key-value store cannot be made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Unkept {
-    /// A message would be claimed for no time, as [`NoVisibility`] says.
-    NoVisibility,
-    /// It is not known that one of the consumers that claim a message at once
-    /// gets it: the store's host does not promise that of several writers that
-    /// expect the same, one wins.
-    Unproven,
-}
-
-impl Unkept {
-    /// The kind's name, in `snake_case`, the one a caller matches.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::NoVisibility => NoVisibility.kind(),
-            Self::Unproven => "unproven",
-        }
-    }
-}
-
-impl Unkept {
-    const fn message(self) -> Message<'static> {
-        match self {
-            Self::NoVisibility => messages::no_visibility(),
-            Self::Unproven => messages::unproven(),
-        }
-    }
-}
-
-lunarlight_said::says!(Unkept);
-
-impl std::error::Error for Unkept {}
-
-impl From<NoVisibility> for Unkept {
-    fn from(_: NoVisibility) -> Self {
-        Self::NoVisibility
-    }
-}
-
 /// A queue kept in a key-value store, its time read through a [`Clock`]: what
 /// sends to it, claims its messages, and settles each as its consumer's verdict
 /// says, as [`SqlQueue`](crate::SqlQueue) does in a table.
 ///
-/// Each claim reads every message of its queue that waits, so it is for a queue
-/// of hundreds of them. A sending of several messages is not one transaction:
-/// one that fails may have sent the first of them, and sending them all again
-/// under their ids sends each once.
+/// A claim reads the entries of the messages that are due, and looks over as
+/// many messages as it claims, whatever the length of its queue and however
+/// many messages are set aside in it. Listing those set aside, taking them all
+/// up again and forgetting what is done read every message, or every mark, of
+/// the queue. A sending of several messages is not one transaction: one that
+/// fails may have sent the first of them, and sending them all again under
+/// their ids sends each once.
 ///
 /// ```
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 ///
 /// let minute = Duration::from_secs(60);
-/// assert!(KvQueue::new(FakeKv::default(), FakeClock::default(), minute).is_ok());
+/// assert!(KvQueue::new(FakeKv::default(), StoppedClock::default(), minute).is_ok());
 ///
 /// // A store whose host does not promise a single winner is refused, unless the
 /// // program says that its handlers may do one message's work twice at once.
-/// let unproven = KvQueue::new(FakeKv::unproven(), FakeClock::default(), minute);
+/// let unproven = KvQueue::new(FakeKv::unproven(), StoppedClock::default(), minute);
 /// assert_eq!(unproven.err().map(|refused| refused.kind()), Some("unproven"));
-/// let shared = KvQueue::shared(FakeKv::unproven(), FakeClock::default(), minute)?;
+/// let shared = KvQueue::shared(FakeKv::unproven(), StoppedClock::default(), minute)?;
 /// assert!(!shared.is_one_consumer_s());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -235,10 +198,10 @@ impl From<NoVisibility> for Unkept {
 /// use std::time::Duration;
 ///
 /// use lunarlight_queue::KvQueue;
-/// use lunarlight_testkit::{FakeClock, LaggingKv};
+/// use lunarlight_testkit::{LaggingKv, StoppedClock};
 ///
 /// let minute = Duration::from_secs(60);
-/// let queue = KvQueue::new(LaggingKv::new(1), FakeClock::default(), minute);
+/// let queue = KvQueue::new(LaggingKv::new(1), StoppedClock::default(), minute);
 /// ```
 pub struct KvQueue<K, C> {
     kv: K,
@@ -294,11 +257,11 @@ impl<C: Clock> MemoryQueue<C> {
 }
 
 impl<K: Kv + Current, C: Clock> KvQueue<K, C> {
-    /// The queues kept in `kv`, under the key `lunarlight-queue`, their time
-    /// read from `clock`, each message claimed for `visibility` and ten in each
-    /// batch. Of the consumers that ask at once, one claims each message. The
-    /// id of one that is done is remembered for a day, so that one sent again
-    /// is known: see [`remembering`](Self::remembering).
+    /// The queues kept in `kv`, each under its name and `lunarlight-queue`,
+    /// their time read from `clock`, each message claimed for `visibility` and
+    /// ten in each batch. Of the consumers that ask at once, one claims each
+    /// message. The id of one that is done is remembered for a day, so that
+    /// one sent again is known: see [`remembering`](Self::remembering).
     ///
     /// The store is [`Current`]. A consumer that settles a message reads its own
     /// claim back, and over old reads would not find it: the verdict would be
@@ -307,13 +270,13 @@ impl<K: Kv + Current, C: Clock> KvQueue<K, C> {
     ///
     /// # Errors
     ///
-    /// [`Unkept::NoVisibility`] where `visibility` is less than a millisecond,
-    /// and [`Unkept::Unproven`] where the store does not say that one of
+    /// [`KeptQueueError::NoVisibility`] where `visibility` is less than a millisecond,
+    /// and [`KeptQueueError::Unproven`] where the store does not say that one of
     /// several writers wins, as [`Kv::one_wins`] tells: a program that can do
     /// without that promise makes its queue with [`shared`](Self::shared).
-    pub fn new(kv: K, clock: C, visibility: Duration) -> Result<Self, Unkept> {
+    pub fn new(kv: K, clock: C, visibility: Duration) -> Result<Self, KeptQueueError> {
         if !kv.one_wins() {
-            return Err(Unkept::Unproven);
+            return Err(KeptQueueError::Unproven);
         }
         Ok(Self::shared(kv, clock, visibility)?)
     }
@@ -343,8 +306,8 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
             clock,
             prefix: vec!["lunarlight-queue".to_owned()],
             visibility,
-            remembered: millis(Duration::from_hours(24)),
-            batch: 10,
+            remembered: millis(Claims::new().remembered),
+            batch: Claims::new().batch,
             lasts: true,
         })
     }
@@ -371,8 +334,9 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         self
     }
 
-    /// The same, kept under `prefix`: for a store that two applications share,
-    /// whose queues may have the same names.
+    /// The same, kept under `prefix`, which follows each queue's name in its
+    /// keys and begins those of the index of their names: for a store that two
+    /// applications share, whose queues may have the same names.
     #[must_use]
     pub fn under(mut self, prefix: Vec<String>) -> Self {
         self.prefix = prefix;
@@ -386,15 +350,77 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         self.kv.one_wins()
     }
 
+    /// The name of every queue it was sent to, read from the index of their
+    /// names in the order the store pages them: what reaches every queue, as
+    /// an operator's tool that reads what is set aside in each, and in those
+    /// the application no longer names.
+    ///
+    /// A name stays once its queue holds nothing, and reading that queue
+    /// finds nothing. A key in the index that is no queue's name is passed
+    /// over.
+    ///
+    /// # Errors
+    ///
+    /// When the store fails, as [`StoreError`] says.
+    pub async fn names(&self) -> Result<Vec<QueueName>, StoreError> {
+        let under = self.index();
+        let size = PageSize::new(PAGE).map_err(StoreError::refused)?;
+        let (mut names, mut after) = (Vec::new(), None);
+        loop {
+            let page = self.kv.page(&under, after, size).await?;
+            let read = page
+                .keys
+                .iter()
+                .filter_map(|key| match key.strip_prefix(&under[..]) {
+                    Some([name]) => QueueName::new(name).ok(),
+                    _ => None,
+                });
+            names.extend(read);
+            after = page.next;
+            if after.is_none() {
+                return Ok(names);
+            }
+        }
+    }
+
+    /// The prefix of the index of the queues' names.
+    fn index(&self) -> Vec<String> {
+        let mut key = self.prefix.clone();
+        key.push(QUEUES.to_owned());
+        key
+    }
+
+    /// Writes the name of `queue` in the index, where it is not there yet.
+    ///
+    /// It is read first, so that a sending to a queue that is named there
+    /// writes nothing more. Of several that write it at once one does, and
+    /// the others find it written, which is all any of them asks.
+    async fn listed(&self, queue: &QueueName) -> Result<(), StoreError> {
+        let mut key = self.index();
+        key.push(queue.as_str().to_owned());
+        if self.kv.get(&key).await?.is_none() {
+            self.kv.set_if(&key, MARK.as_bytes().to_vec(), None).await?;
+        }
+        Ok(())
+    }
+
     /// Now, in milliseconds since the Unix epoch.
     fn now(&self) -> i64 {
         self.clock.now().as_millisecond()
     }
 
-    /// The prefix of the messages of `queue` that are kept as `part`.
+    /// How many messages a claim hands over at most, as a length.
+    fn batched(&self) -> usize {
+        usize::try_from(self.batch).unwrap_or(usize::MAX)
+    }
+
+    /// The prefix of the messages of `queue` that are kept as `part`, the
+    /// queue's name first, so that each queue is a partition of its own in a
+    /// store that partitions by a key's first part.
     fn of(&self, part: &str, queue: &QueueName) -> Vec<String> {
-        let mut key = self.prefix.clone();
-        key.extend([part.to_owned(), queue.as_str().to_owned()]);
+        let mut key = vec![queue.as_str().to_owned()];
+        key.extend(self.prefix.iter().cloned());
+        key.push(part.to_owned());
         key
     }
 
@@ -402,6 +428,13 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     fn key(&self, part: &str, queue: &QueueName, id: &MessageId) -> Vec<String> {
         let mut key = self.of(part, queue);
         key.push(id.as_str().to_owned());
+        key
+    }
+
+    /// The key of `entry` in the index of `queue`.
+    fn entry(&self, queue: &QueueName, entry: &Due) -> Vec<String> {
+        let mut key = self.of(DUE, queue);
+        key.extend(entry.parts());
         key
     }
 
@@ -414,22 +447,15 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         }
     }
 
-    /// The message of `queue` that `stamped` keeps under `id`.
-    fn found(id: MessageId, stamped: &Stamped) -> Result<Found, StoreError> {
-        let row = Row::read(&stamped.value).ok_or_else(|| unlike("a message"))?;
-        Ok(Found {
-            id,
-            row,
-            at: stamped.versionstamp.clone(),
-        })
-    }
-
-    /// The message `id` of `queue`, where it waits, is done or is set aside.
-    async fn held(&self, queue: &QueueName, id: &MessageId) -> Result<Option<Found>, StoreError> {
+    /// What is kept as the message `id` of `queue`, and its version: the
+    /// message where it is one this crate wrote, and none where it is not.
+    async fn held(
+        &self,
+        queue: &QueueName,
+        id: &MessageId,
+    ) -> Result<Option<(Option<Row>, Versionstamp)>, StoreError> {
         let stamped = self.kv.get(&self.key(HELD, queue, id)).await?;
-        stamped
-            .map(|stamped| Self::found(id.clone(), &stamped))
-            .transpose()
+        Ok(stamped.map(|stamped| (Row::read(&stamped.value), stamped.versionstamp)))
     }
 
     /// Whether the message `id` of `queue` has the mark of one that was done.
@@ -439,7 +465,9 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
     }
 
     /// Writes `row` in place of the message `id` of `queue` as it was at `at`:
-    /// its new version, or none where another wrote it since.
+    /// its new version, or none where another wrote it since. A reason the store
+    /// refuses is left out, as where the store names no largest value to cut it
+    /// to.
     async fn wrote(
         &self,
         queue: &QueueName,
@@ -448,217 +476,262 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         at: Versionstamp,
     ) -> Result<Option<Versionstamp>, StoreError> {
         let key = self.key(HELD, queue, id);
-        self.kv.set_if(&key, row.written(), Some(at)).await
+        let value = row.fitted(self.kv.most_value());
+        let wrote = self.kv.set_if(&key, value, Some(at.clone())).await;
+        if wrote.as_ref().is_err_and(StoreError::is_refused) && !row.reason().is_empty() {
+            return self.kv.set_if(&key, row.saying(""), Some(at)).await;
+        }
+        wrote
     }
 
-    /// Makes the mark of the message `id` of `queue`, whose work was done at
-    /// `done_at`, and lets go of what `at` is the version of. A mark that is
-    /// there is left as it is. None is made of one done longer ago than is
-    /// remembered: it could stand beside a new message sent under the id.
-    async fn tidied(
+    /// Moves the entry of a message of `queue` from `old` to `new`, once the
+    /// message was written, as [`due::moved`] says: whatever the store answers
+    /// to it, the message is written.
+    async fn reindexed(&self, queue: &QueueName, old: Option<&Due>, new: Option<&Due>) {
+        let [old, new] = [old, new].map(|entry| entry.map(|entry| self.entry(queue, entry)));
+        due::moved(&self.kv, old.as_deref(), new.as_deref(), MARK.as_bytes()).await;
+    }
+
+    /// The messages of `queue` that are due, the first due first, a batch at
+    /// most: read from the index up to its first entry that is not due yet, and
+    /// through no more than twice a batch of entries, so that a claim that
+    /// finds many left behind lets go of some and claims after the next.
+    async fn due(&self, queue: &QueueName) -> Result<Vec<Found>, StoreError> {
+        let (under, most) = (self.of(DUE, queue), self.batched());
+        let looks = most.saturating_mul(2);
+        let mut reading = Reading::new(&self.kv, under.clone(), self.now(), looks);
+        let mut due = Vec::new();
+        while due.len() < most
+            && let Some(key) = reading.read().await?
+        {
+            let Some(entry) = Due::read(&under, &key) else {
+                // The index holds nothing the messages do not, so letting go
+                // of what is no entry loses nothing.
+                due::let_go(&self.kv, &key).await;
+                continue;
+            };
+            if let Some(found) = self.entered(queue, &key, entry).await? {
+                due.push(found);
+            }
+        }
+        Ok(due)
+    }
+
+    /// The message of `queue` that `entry`, kept at `key`, leads to, where it
+    /// waits under that entry. An entry that leads to none is let go of: to a
+    /// message that is not there, that is no message, or that was written
+    /// under another instant or claim since. A message whose work is done is
+    /// tidied away as it is found.
+    async fn entered(
         &self,
         queue: &QueueName,
-        id: &MessageId,
-        done_at: i64,
-        at: Versionstamp,
-    ) -> Result<(), StoreError> {
-        if done_at >= self.now().saturating_sub(self.remembered) {
-            let mark = format!("{MARK} {done_at}").into_bytes();
-            let key = self.key(DONE, queue, id);
-            self.kv.set_if(&key, mark, None).await?;
-        }
-        self.kv.delete_if(&self.key(HELD, queue, id), at).await?;
-        Ok(())
-    }
-
-    /// Lets go of the old ones among the next marks of `queue`, twice as many
-    /// marks as a claim hands messages over.
-    ///
-    /// Of the consumers that take the same stretch at once one moves the place
-    /// on, and another takes the stretch after it, or the same one where it has
-    /// tried [`TRIED`] times.
-    async fn cleared(&self, queue: &QueueName) -> Result<(), StoreError> {
-        let mut stretch = self.stretch(queue).await?;
-        for _ in 1..TRIED {
-            if stretch.is_ours {
-                break;
-            }
-            stretch = self.stretch(queue).await?;
-        }
-        let before = self.now().saturating_sub(self.remembered);
-        for key in stretch.marks {
-            let mark = self.kv.get(&key).await?;
-            let is_old = |mark: &Stamped| done_at(&mark.value).is_some_and(|done| done < before);
-            if let Some(mark) = mark.filter(is_old) {
-                self.kv.delete_if(&key, mark.versionstamp).await?;
-            }
-        }
-        Ok(())
-    }
-
-    /// The next marks of `queue`, the place moved on past them.
-    ///
-    /// A place that cannot be read from is let go of, and the next claim starts
-    /// at the first mark.
-    async fn stretch(&self, queue: &QueueName) -> Result<Stretch, StoreError> {
-        let (under, place) = (self.of(DONE, queue), self.of(PLACE, queue));
-        let stood = self.kv.get(&place).await?;
-        let mut goes_on = stood.as_ref().and_then(|stamped| {
-            let text = std::str::from_utf8(&stamped.value).ok()?;
-            Cursor::read(text).ok()
-        });
-        let stood = stood.map(|stamped| stamped.versionstamp);
-        let batch = usize::try_from(self.batch).unwrap_or(usize::MAX);
-        let mut left = batch.saturating_mul(2);
-        let mut marks = Vec::new();
-        while left > 0 {
-            let most = left.min(PAGE);
-            let size = PageSize::new(most).map_err(StoreError::refused)?;
-            let page = match self.kv.page(&under, goes_on, size).await {
-                Ok(page) => page,
-                Err(error) => {
-                    if let Some(stood) = stood {
-                        self.kv.delete_if(&place, stood).await?;
-                    }
-                    return Err(error);
+        key: &[String],
+        entry: Due,
+    ) -> Result<Option<Found>, StoreError> {
+        let held = self.kv.get(&self.key(HELD, queue, &entry.id)).await?;
+        if let Some(Stamped {
+            value,
+            versionstamp,
+        }) = held
+        {
+            match Row::read(&value) {
+                Some(row) if Due::of(&entry.id, &row).as_ref() == Some(&entry) => {
+                    let Due { id, .. } = entry;
+                    return Ok(Some(Found {
+                        id,
+                        row,
+                        at: versionstamp,
+                    }));
                 }
-            };
-            marks.extend(page.keys);
-            goes_on = page.next;
-            if goes_on.is_none() {
-                break;
+                // It is done whether or not its mark could be made, as in a
+                // store that is full, and keeps no other from being claimed.
+                Some(Row {
+                    state: State::Done(done_at),
+                    claims,
+                    ..
+                }) => {
+                    let done = (done_at, claims);
+                    let _ = self.tidied(queue, &entry.id, done, versionstamp).await;
+                }
+                // One that waits under another entry, or is set aside, and a
+                // value that is no message, which is listed as set aside.
+                Some(_) | None => {}
             }
-            left = left.saturating_sub(most);
         }
-        let moved = match (goes_on, stood) {
-            (Some(next), stood) => {
-                let text = next.expose().into_bytes();
-                let written = self.kv.set_if(&place, text, stood).await;
-                written.map(|written| written.is_some())
+        due::let_go(&self.kv, key).await;
+        Ok(None)
+    }
+
+    /// Looks over the next messages of `queue`, as many as a claim hands
+    /// over, from where the last look stopped: one that waits and has no entry
+    /// is given its entry, as where its writer stopped between the two, and one
+    /// whose work is done is tidied away.
+    ///
+    /// Consumers that look at once may look over the same messages, which does
+    /// no harm: an entry that is there is left as it is.
+    async fn looked_over(&self, queue: &QueueName) -> Result<(), StoreError> {
+        let under = self.of(HELD, queue);
+        let place = self.of(LOOKED, queue);
+        let stretch = Stretch::next(&self.kv, &under, &place, self.batched()).await?;
+        for key in stretch.keys {
+            let Some(id) = only_id(&under, &key) else {
+                continue;
+            };
+            let Some(Stamped {
+                value,
+                versionstamp,
+            }) = self.kv.get(&key).await?
+            else {
+                continue;
+            };
+            match Row::read(&value) {
+                Some(Row {
+                    state: State::Done(done_at),
+                    claims,
+                    ..
+                }) => {
+                    let done = (done_at, claims);
+                    self.tidied(queue, &id, done, versionstamp).await?;
+                }
+                Some(row) => {
+                    let entry = Due::of(&id, &row);
+                    self.reindexed(queue, None, entry.as_ref()).await;
+                }
+                // Listed among those set aside, until it is let go of.
+                None => {}
             }
-            (None, Some(stood)) => self.kv.delete_if(&place, stood).await,
-            (None, None) => Ok(true),
-        };
-        // Where the place could not be written, as in a store that takes few
-        // writes of one key, these are looked at all the same.
-        let is_ours = moved.unwrap_or(true);
-        Ok(Stretch { marks, is_ours })
+        }
+        Ok(())
     }
 
     /// Claims `found`, a message of `queue` that was due, for the visibility
     /// from this moment on, as the queue may have taken long to read: its
     /// delivery, or none where another claimed it first, or where it was sent
     /// again after its work was done, and is let go of.
+    ///
+    /// The message and its entry are one write where the store makes them
+    /// together, held to there being no mark. Where it does not, or something
+    /// of it was not as it was read, they are written one after another, which
+    /// tells what was not. A message the store refuses as it is counted is set
+    /// aside as it stood, and where that is refused too, its entry is let go of,
+    /// so that it is not the first of every claim.
     async fn claimed(
         &self,
         queue: &QueueName,
         found: Found,
     ) -> Result<Option<Delivery>, StoreError> {
         let Found { id, mut row, at } = found;
-        row.state = State::Waiting(later(self.now(), self.visibility));
-        row.attempts = row.attempts.saturating_add(1);
-        row.claims = row.claims.saturating_add(1);
-        let Some(at) = self.wrote(queue, &id, &row, at).await? else {
-            return Ok(None);
+        let old = Due::of(&id, &row);
+        let next = Row {
+            state: State::Waiting(later(self.now(), self.visibility)),
+            attempts: row.attempts.saturating_add(1),
+            claims: row.claims.saturating_add(1),
+            sent_at: row.sent_at,
+            body: std::mem::take(&mut row.body),
         };
-        if self.is_done(queue, &id).await? {
-            self.kv.delete_if(&self.key(HELD, queue, &id), at).await?;
-            return Ok(None);
+        let new = Due::of(&id, &next);
+        let writes = self.waiting(queue, &id, &next, Some(at.clone()));
+        if Together::made(&self.kv, writes).await? == Some(true) {
+            self.reindexed(queue, old.as_ref(), None).await;
+        } else {
+            let wrote = self.wrote(queue, &id, &next, at.clone()).await;
+            if wrote.as_ref().is_err_and(StoreError::is_refused) {
+                // Shorter by a letter than it stands, so that it is held.
+                row.body = next.body;
+                row.state = State::Aside(self.now(), Aside::new(AsideKind::Lapsed, UNCOUNTED));
+                let laid_by = self.wrote(queue, &id, &row, at).await;
+                self.reindexed(queue, old.as_ref(), None).await;
+                return laid_by.and(Ok(None));
+            }
+            let Some(at) = wrote? else {
+                return Ok(None);
+            };
+            self.reindexed(queue, old.as_ref(), new.as_ref()).await;
+            if self.is_done(queue, &id).await? {
+                self.kv.delete_if(&self.key(HELD, queue, &id), at).await?;
+                self.reindexed(queue, new.as_ref(), None).await;
+                return Ok(None);
+            }
         }
-        let delivery = Delivery::new(id, row.body, row.attempts);
-        Ok(Some(delivery.claimed(row.claims)))
+        let delivery = Delivery::new(id, next.body, next.attempts);
+        Ok(Some(delivery.claimed(next.claims)))
     }
 
-    /// Sends `message` to `queue`, once where its id was sent before.
+    /// What has the message `id` of `queue` wait as `row`, in one batch: the
+    /// message, where it is at `expected`, its entry, and that it has no mark
+    /// of one that was done.
+    fn waiting(
+        &self,
+        queue: &QueueName,
+        id: &MessageId,
+        row: &Row,
+        expected: Option<Versionstamp>,
+    ) -> Vec<Write> {
+        let message = Write::Set {
+            key: self.key(HELD, queue, id),
+            value: row.written(),
+            expected,
+        };
+        let entry = Due::of(id, row).map(|entry| Write::Set {
+            key: self.entry(queue, &entry),
+            value: MARK.as_bytes().to_vec(),
+            expected: None,
+        });
+        let unmarked = Write::Check {
+            key: self.key(DONE, queue, id),
+            expected: None,
+        };
+        [Some(message), entry, Some(unmarked)]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    /// Sends `message`, whose event is `body`, to `queue`, once where its id was
+    /// sent before: the message and its entry in one write, held to there being
+    /// no mark, where the store makes them together. Where it does not, or
+    /// something was there already, they are written one after another.
     ///
-    /// It is written before its mark is looked for: a consumer makes the mark
-    /// before it lets go of the message, so whoever finds the place free finds
-    /// the mark as well.
-    async fn sent(&self, queue: &QueueName, message: &Outgoing) -> Result<(), StoreError> {
+    /// The message is then written before its mark is looked for: a consumer
+    /// makes the mark before it lets go of the message, or with it, so whoever
+    /// finds the place free finds the mark as well. Its entry is written last,
+    /// as every entry is after its message.
+    async fn sent(
+        &self,
+        queue: &QueueName,
+        message: &Outgoing,
+        body: String,
+    ) -> Result<(), StoreError> {
         let now = self.now();
+        let due = later(now, millis(message.delay()));
         let row = Row {
-            state: State::Waiting(later(now, millis(message.delay()))),
+            state: State::Waiting(due),
             attempts: 0,
             claims: now,
             sent_at: now,
-            body: message.envelope(),
+            body,
         };
+        let writes = self.waiting(queue, message.id(), &row, None);
+        if Together::made(&self.kv, writes).await? == Some(true) {
+            return Ok(());
+        }
         let key = self.key(HELD, queue, message.id());
         let Some(at) = self.kv.set_if(&key, row.written(), None).await? else {
             return Ok(());
         };
         if self.is_done(queue, message.id()).await? {
             self.kv.delete_if(&key, at).await?;
+            return Ok(());
         }
+        let entry = Due {
+            at: due,
+            sent_at: now,
+            id: message.id().clone(),
+            claims: now,
+        };
+        let key = self.entry(queue, &entry);
+        self.kv.set_if(&key, MARK.as_bytes().to_vec(), None).await?;
         Ok(())
-    }
-}
-
-/// Some of the marks of a queue, for one claim to look at.
-struct Stretch {
-    /// Their keys.
-    marks: Vec<Vec<String>>,
-    /// Whether no other consumer that asked at once was handed them.
-    is_ours: bool,
-}
-
-/// The values under a prefix, read a page of keys at a time and each value by
-/// itself, so that a queue of any length is never held whole.
-struct Walk<'k, K> {
-    kv: &'k K,
-    under: Vec<String>,
-    after: Option<Cursor>,
-}
-
-impl<K: Kv> Walk<'_, K> {
-    /// The next page's messages, each its id and its value, and the walk from
-    /// there on, or none once every page was read. A message deleted since its
-    /// key was read is left out.
-    async fn read(self) -> Result<(Vec<(MessageId, Stamped)>, Option<Self>), StoreError> {
-        let Self { kv, under, after } = self;
-        let size = PageSize::new(PAGE).map_err(StoreError::refused)?;
-        let page = kv.page(&under, after, size).await?;
-        let mut read = Vec::with_capacity(page.keys.len());
-        for key in page.keys {
-            let id = key.last().and_then(|id| MessageId::new(id).ok());
-            let id = id.ok_or_else(|| unlike("under a message's id"))?;
-            if let Some(stamped) = kv.get(&key).await? {
-                read.push((id, stamped));
-            }
-        }
-        let after = page.next;
-        let next = after.is_some().then_some(Self { kv, under, after });
-        Ok((read, next))
-    }
-}
-
-/// The first `most` of what it is handed, in the order of their instants and
-/// then of their ids, and no more held than that.
-struct Firsts<T> {
-    most: usize,
-    id: fn(&T) -> &MessageId,
-    held: Vec<(i64, i64, T)>,
-}
-
-impl<T> Firsts<T> {
-    /// None yet, of at most `most`, each told from another by its `id`.
-    fn new(most: u32, id: fn(&T) -> &MessageId) -> Self {
-        Self {
-            id,
-            most: usize::try_from(most).unwrap_or(usize::MAX),
-            held: Vec::new(),
-        }
-    }
-
-    /// Takes `one`, whose instant is `at` and which was sent at `sent`.
-    fn take(&mut self, at: i64, sent: i64, one: T) {
-        let id = self.id;
-        let placed = self.held.binary_search_by(|(held_at, held_sent, held)| {
-            (*held_at, *held_sent, id(held).as_str()).cmp(&(at, sent, id(&one).as_str()))
-        });
-        let (Ok(place) | Err(place)) = placed;
-        self.held.insert(place, (at, sent, one));
-        self.held.truncate(self.most);
     }
 }
 
@@ -672,40 +745,33 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
     }
 
     async fn claim(&self, queue: &QueueName) -> Result<Vec<Delivery>, StoreError> {
-        let now = self.now();
-        let mut due = Firsts::new(self.batch, |found: &Found| &found.id);
-        let mut walk = Some(self.walk(self.of(HELD, queue)));
-        while let Some(page) = walk.take() {
-            let (read, next) = page.read().await?;
-            walk = next;
-            for (id, stamped) in read {
-                let found = Self::found(id, &stamped)?;
-                match found.row.state {
-                    State::Waiting(at) if at <= now => due.take(at, found.row.sent_at, found),
-                    // It is done whether or not its mark could be made, as in a
-                    // store that is full, and keeps no other from being claimed.
-                    State::Done(at) => {
-                        let _ = self.tidied(queue, &found.id, at, found.at).await;
-                    }
-                    State::Waiting(_) | State::Aside(..) => {}
-                }
-            }
-        }
-        if !due.held.is_empty() {
+        let due = self.due(queue).await?;
+        // A look that fails is the next one's to make again: what it mends
+        // keeps no message from being claimed now.
+        let _ = self.looked_over(queue).await;
+        if !due.is_empty() {
             // Before they are claimed, so that it takes none of their while. An
             // old mark that is still there keeps no message from being done.
             let _ = self.cleared(queue).await;
         }
-        let mut claimed = Vec::with_capacity(due.held.len());
-        for (_, sent, found) in due.held {
+        let (mut claimed, mut refused) = (Vec::with_capacity(due.len()), None);
+        for found in due {
+            let sent = found.row.sent_at;
             match self.claimed(queue, found).await {
                 Ok(Some(delivery)) => claimed.push((sent, delivery)),
                 Ok(None) => {}
+                // It is this message the store refuses, and none of the others.
+                Err(error) if error.is_refused() => {
+                    refused = refused.or(Some(error));
+                }
                 Err(error) if claimed.is_empty() => return Err(error),
                 // Those claimed already are handed over: their tries are
                 // counted, and nobody else is given them for a while.
                 Err(_) => break,
             }
+        }
+        if let Some(error) = refused.filter(|_| claimed.is_empty()) {
+            return Err(error);
         }
         claimed.sort_by(|(one, first), (other, second)| {
             one.cmp(other).then_with(|| first.id().cmp(second.id()))
@@ -719,13 +785,14 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         claim: &Claim,
         verdict: &Verdict,
     ) -> Result<bool, StoreError> {
-        let Some(Found { id, mut row, at }) = self.held(queue, claim.id()).await? else {
+        let id = claim.id();
+        let Some((Some(mut row), at)) = self.held(queue, id).await? else {
             return Ok(false);
         };
         if row.claims != claim.number() || !matches!(row.state, State::Waiting(_)) {
             return Ok(false);
         }
-        let now = self.now();
+        let (now, old) = (self.now(), Due::of(id, &row));
         row.state = match verdict {
             Verdict::Done => {
                 row.body = String::new();
@@ -736,13 +803,15 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         };
         // Whoever wrote it since it was read claimed it, as nothing else
         // changes a message that waits.
-        let Some(at) = self.wrote(queue, &id, &row, at).await? else {
+        let Some(at) = self.wrote(queue, id, &row, at).await? else {
             return Ok(false);
         };
+        let new = Due::of(id, &row);
+        self.reindexed(queue, old.as_ref(), new.as_ref()).await;
         if matches!(verdict, Verdict::Done) {
             // That it is done is written. What is left is the next claim's to
             // tidy where this fails, and no reason to call the work undone.
-            let _ = self.tidied(queue, &id, now, at).await;
+            let _ = self.tidied(queue, id, (now, row.claims), at).await;
         }
         Ok(true)
     }
@@ -754,11 +823,8 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
             let (read, next) = page.read().await?;
             walk = next;
             for (id, stamped) in read {
-                let Found { id, row, .. } = Self::found(id, &stamped)?;
-                if let State::Aside(at, aside) = row.state {
-                    let (body, attempts) = (Some(row.body), row.attempts);
-                    let letter = DeadLetter::new(queue.clone(), id, body, attempts, aside);
-                    // Those of one instant are in the order of their ids alone.
+                // Those of one instant are in the order of their ids alone.
+                if let Some((at, letter)) = letter(queue, id, &stamped.value) {
                     asides.take(at, at, letter);
                 }
             }
@@ -768,7 +834,7 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
     }
 
     async fn revive(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
-        let Some(Found { id, mut row, at }) = self.held(queue, id).await? else {
+        let Some((Some(mut row), at)) = self.held(queue, id).await? else {
             return Ok(false);
         };
         if !matches!(row.state, State::Aside(..)) {
@@ -776,7 +842,12 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
         }
         row.state = State::Waiting(self.now());
         row.attempts = 0;
-        Ok(self.wrote(queue, &id, &row, at).await?.is_some())
+        if self.wrote(queue, id, &row, at).await?.is_none() {
+            return Ok(false);
+        }
+        self.reindexed(queue, None, Due::of(id, &row).as_ref())
+            .await;
+        Ok(true)
     }
 
     async fn revive_all(&self, queue: &QueueName) -> Result<u64, StoreError> {
@@ -794,9 +865,16 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
 
     async fn discard(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
         match self.held(queue, id).await? {
-            Some(Found { row, at, .. }) if matches!(row.state, State::Aside(..)) => {
-                self.kv.delete_if(&self.key(HELD, queue, id), at).await
-            }
+            // One set aside, or a value that is no message, which is listed as
+            // one set aside.
+            Some((
+                None
+                | Some(Row {
+                    state: State::Aside(..),
+                    ..
+                }),
+                at,
+            )) => self.kv.delete_if(&self.key(HELD, queue, id), at).await,
             _ => Ok(false),
         }
     }
@@ -816,8 +894,8 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
                 },
             ) in read
             {
-                let done_at = done_at(&value).ok_or_else(|| unlike("the mark of one done"))?;
-                if done_at < before {
+                // A mark this crate did not write is passed over, as no mark.
+                if done_at(&value).is_some_and(|done_at| done_at < before) {
                     let key = self.key(DONE, queue, &id);
                     let let_go = self.kv.delete_if(&key, versionstamp).await?;
                     forgotten = forgotten.saturating_add(u64::from(let_go));
@@ -828,22 +906,35 @@ impl<K: Kv, C: Clock> Backlog for KvQueue<K, C> {
     }
 }
 
-/// The instant the mark `value` says the work was done at.
-fn done_at(value: &[u8]) -> Option<i64> {
-    let text = std::str::from_utf8(value).ok()?;
-    text.strip_prefix(MARK)?.strip_prefix(' ')?.parse().ok()
-}
-
 /// Each message is a value of the store, due once its delay is over; one whose
 /// id the queue holds already, or whose work is done and not let go of, is kept
 /// once, as it was first sent.
 ///
 /// They are written one after the other: where one fails, those before it were
-/// sent, and sending all of them again under their ids sends each once.
+/// sent, and sending all of them again under their ids sends each once. The
+/// queue's name is written in the index of their names before the first of
+/// them, so that no queue holds a message the index does not name.
+///
+/// None is sent where one of them leaves no room in a value of the store for
+/// what is told of it, 512 bytes of the largest it holds: the sending is
+/// [`Refused`](crate::SenderErrorKind::Refused). One whose id the queue holds
+/// or remembers was sent already, and is passed over whatever its size.
 impl<K: Kv, C: Clock> Sender for KvQueue<K, C> {
     async fn send(&self, queue: &QueueName, messages: Vec<Outgoing>) -> Result<(), SenderError> {
+        let mut fitting = Vec::with_capacity(messages.len());
         for message in &messages {
-            self.sent(queue, message).await?;
+            let body = message.envelope();
+            if self.has_room(&body) {
+                fitting.push((message, body));
+            } else if !self.is_known(queue, message.id()).await? {
+                return Err(self.roomless().into());
+            }
+        }
+        if !fitting.is_empty() {
+            self.listed(queue).await?;
+        }
+        for (message, body) in fitting {
+            self.sent(queue, message, body).await?;
         }
         Ok(())
     }

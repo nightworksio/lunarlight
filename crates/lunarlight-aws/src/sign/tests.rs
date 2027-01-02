@@ -14,7 +14,7 @@ fn documented(token: Option<&str>) -> Credentials {
     let credentials =
         Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new(documented_secret()));
     match token {
-        Some(token) => credentials.with_session_token(Secret::new(token)),
+        Some(token) => credentials.session_token(Secret::new(token)),
         None => credentials,
     }
 }
@@ -144,7 +144,7 @@ fn the_signature_is_a_secret_named_as_aws_names_it_in_a_query() {
         Secret::named("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
         Secret::new(documented_secret()),
     )
-    .with_session_token(Secret::named("AWS_SESSION_TOKEN", "the token"));
+    .session_token(Secret::named("AWS_SESSION_TOKEN", "the token"));
     let signer = Signer::new(named, "us-east-1", "service").unwrap();
     let sent = signer
         .sign(
@@ -354,7 +354,7 @@ fn an_id_or_a_session_token_a_header_cannot_carry_as_it_is_is_refused() {
         let id = Credentials::new(Secret::new(given), Secret::new("secret"));
         let refused = Signer::new(id, "us-east-1", "service");
         assert_eq!(refused, Err(Error::Credentials), "{given:?}");
-        let token = documented(None).with_session_token(Secret::new(given));
+        let token = documented(None).session_token(Secret::new(given));
         let refused = Signer::new(token, "us-east-1", "service");
         assert_eq!(refused, Err(Error::Credentials), "{given:?}");
     }
@@ -615,7 +615,7 @@ fn bound_keys(bound: &str, hosts: &[&str]) -> Credentials {
         made("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE".to_owned()),
         made("AWS_SECRET_ACCESS_KEY", documented_secret()),
     )
-    .with_session_token(made("AWS_SESSION_TOKEN", "a-token".to_owned()))
+    .session_token(made("AWS_SESSION_TOKEN", "a-token".to_owned()))
 }
 
 fn bound_signer(bound: &str) -> Signer {
@@ -688,7 +688,7 @@ fn the_key_is_named_before_its_id_and_the_token() {
 
     let id_and_token = Credentials {
         secret_access_key: Secret::new(documented_secret()),
-        ..credentials.with_session_token(all("AWS_SESSION_TOKEN", "a-token"))
+        ..credentials.session_token(all("AWS_SESSION_TOKEN", "a-token"))
     };
     let signer = Signer::new(id_and_token, "us-east-1", "service").unwrap();
     let refused = signer.misdirected(&there).unwrap();

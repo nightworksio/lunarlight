@@ -40,7 +40,17 @@ default = [
 ]
 base = ["secret"]
 values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
-engines = ["hls", "messageformat", "redact", "statement", "webhook"]
+engines = [
+  "hls",
+  "messageformat",
+  "openid",
+  "redact",
+  "session",
+  "statement",
+  "token",
+  "webauthn",
+  "webhook",
+]
 edges = ["egress"]
 proof = ["cassette", "doctor"]
 # A recorder reads the time from a clock the host tells it, which is
@@ -57,6 +67,8 @@ messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]
 messageformat-lists = ["messageformat", "lunarlight-bridge/messageformat-lists"]
 messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbers"]
+# A token, and what it is held to, are lent as secret handles.
+openid = ["secret", "lunarlight-bridge/openid"]
 problem = ["lunarlight-bridge/problem"]
 # A value the redactor is told of is lent as a secret handle.
 redact = ["secret", "lunarlight-bridge/redact"]
@@ -67,13 +79,23 @@ redact = ["secret", "lunarlight-bridge/redact"]
 fast-patterns = ["redact", "lunarlight-bridge/fast-patterns"]
 schedule = ["lunarlight-bridge/schedule"]
 secret = ["lunarlight-bridge/secret"]
+# A session's id and a form's tokens are lent as secret handles, and an id
+# drawn is handed back as one.
+session = ["secret", "lunarlight-bridge/session"]
 statement = ["lunarlight-bridge/statement"]
+# Every key, token and code is lent as a secret handle, and one a call
+# makes is handed back as one.
+token = ["secret", "lunarlight-bridge/token"]
 # Each text is told through a redactor's handle, and a collector's address
 # and headers are lent as secret handles.
 trace = ["redact", "secret", "lunarlight-bridge/trace"]
+# A passkey's ceremonies, whose records and responses hold no credential.
+webauthn = ["lunarlight-bridge/webauthn"]
 # A key and a token are lent as secret handles.
 webhook = ["secret", "lunarlight-bridge/webhook"]
-webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
+# The Bot Framework's token, which openid checks, and an ID token taken
+# once as a delivery is.
+webhook-id-token = ["webhook", "openid", "lunarlight-bridge/webhook-id-token"]
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 # A zone by its name, from a time zone database of about 230 KB.
 zones = ["schedule", "lunarlight-bridge/zones"]
@@ -92,12 +114,21 @@ zeroize.workspace = true
 # files, which cargo-machete does not read as this crate's.
 [dev-dependencies]
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-encoding.workspace = true
 lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
+lunarlight-token.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 
 [package.metadata.cargo-machete]
-ignored = ["jiff", "lunarlight-encoding", "lunarlight-testkit", "serde"]
+ignored = [
+  "jiff",
+  "lunarlight-clock",
+  "lunarlight-encoding",
+  "lunarlight-testkit",
+  "lunarlight-token",
+  "serde",
+]
 
 # The workspace's lints, but for `unsafe`: with `bindings/php`, this is the
 # crate that may hold it (SPEC 2.1, principle 6), and every block says why
@@ -123,3 +154,5 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"

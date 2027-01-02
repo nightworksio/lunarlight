@@ -1,0 +1,62 @@
+{
+  "component": "http",
+  "case": "security/write/without-opener",
+  "input": {
+    "security": {
+      "opener": "same-origin",
+      "resource": "same-site",
+      "permissions": [
+        [
+          "usb",
+          []
+        ]
+      ],
+      "reporting": [
+        [
+          "default",
+          "https://r.example/"
+        ]
+      ],
+      "encrypted": true,
+      "without": [
+        "opener"
+      ]
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      ],
+      [
+        "strict-transport-security",
+        "max-age=31536000"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "same-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ],
+      [
+        "cross-origin-resource-policy",
+        "same-site"
+      ],
+      [
+        "permissions-policy",
+        "usb=()"
+      ],
+      [
+        "reporting-endpoints",
+        "default=\"https://r.example/\""
+      ]
+    ]
+  }
+}

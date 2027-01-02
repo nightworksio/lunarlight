@@ -227,7 +227,7 @@ impl<'t> Table<'t> {
             }
             if into.len() >= limits.most_messages() {
                 let limit = limits.most_messages();
-                return Err(self.error(ErrorKind::TooManyMessages { limit }, key));
+                return Err(self.error(ErrorKind::TooManyMessages { most: limit }, key));
             }
             into.push(read(&table)?);
         }

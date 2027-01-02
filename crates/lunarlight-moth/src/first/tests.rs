@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use http::request::Builder;
 use http::{HeaderMap, Method, StatusCode};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::answer::Response;
@@ -96,7 +96,7 @@ fn app(counted: &Counted) -> App<()> {
         .unwrap()
         .get("/plain", || async { "plain" })
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
         .post("/pieces", |body: BodyStream| async move {
             body.read().to_string()
@@ -172,7 +172,7 @@ fn a_stranger_s_body_that_goes_by_in_pieces_is_never_asked_for() {
     let app = app(&Counted::default());
     for path in ["/pieces", "/echo"] {
         let request = Request::post(path).body(Unasked).unwrap();
-        let answer = answered(app.answer_pieces(request, FakeTimer::default(), None)).unwrap();
+        let answer = answered(app.answer_pieces(request, StoppedTimer::default(), None)).unwrap();
         assert_eq!(answer.status(), StatusCode::UNAUTHORIZED, "{path}");
     }
 }
@@ -244,13 +244,13 @@ fn an_open_path_is_open_as_it_is_written_and_no_other_way() {
 #[test]
 fn a_stranger_past_a_rate_limit_costs_the_store_nothing() {
     use lunarlight_store::{Limit, Limiter, Rate};
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeKv, StoppedClock};
 
     use crate::{Fails, RateLimits};
 
     let limiter = Limiter::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         vec!["limits".to_owned()],
     );
     let one = Limit::new("all", Rate::every(Duration::from_secs(60)).burst(1));
@@ -414,6 +414,68 @@ fn what_an_extractor_keeps_is_beside_the_request() {
     assert_eq!(asked(&app, Request::get("/"), b"").body(), b"in");
 }
 
+/// What has [`Senders`] asked before a route is looked for, and lets everybody in.
+struct Maybe;
+
+impl<C> Extract<C> for Maybe {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Senders>("who sent it", "`Senders`"))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+/// The words of a `405`, by who asks, and of every other refusal by its kind.
+fn worded(refusal: &Refusal, asked: &Parts) -> Response {
+    let whom = match asked.extensions.get::<Sender>() {
+        Some(_) => "sender",
+        None => "stranger",
+    };
+    let words = format!("{} by a {whom} at {}", refusal.kind(), asked.uri.path());
+    let mut answer = Response::new(words.into_bytes());
+    *answer.status_mut() = refusal.status();
+    answer
+}
+
+#[test]
+fn a_refusal_is_written_with_what_the_admissions_put_beside_the_request() {
+    let counted = Counted::default();
+    let app = App::new(())
+        .admitting(Senders(Arc::clone(&counted.senders)))
+        .admitting_first::<Maybe>(&[])
+        .unwrap()
+        .refusals(|refusal, asked, _| Some(worded(refusal, asked)))
+        .get("/plain", || async { "plain" })
+        .unwrap()
+        .post("/echo", || async { Err::<(), _>(Refusal::Text) })
+        .unwrap();
+    for (request, said) in [
+        (
+            Request::put("/plain"),
+            "method_not_allowed by a stranger at /plain",
+        ),
+        (
+            Request::put("/plain").header("x-sender", "1"),
+            "method_not_allowed by a sender at /plain",
+        ),
+        (
+            Request::get("/nowhere").header("x-sender", "1"),
+            "not_found by a sender at /nowhere",
+        ),
+        (
+            Request::post("/echo").header("x-sender", "1"),
+            "text by a sender at /echo",
+        ),
+    ] {
+        let answer = asked(&app, request, b"");
+        assert_eq!(String::from_utf8_lossy(answer.body()), said);
+    }
+}
+
 #[test]
 fn an_open_path_that_is_no_template_is_refused() {
     let refused = App::new(()).admitting_first::<Sender>(&["/open", "sign-in"]);
@@ -446,4 +508,68 @@ fn a_route_is_admitted_first_unless_each_of_its_paths_is_open() {
         assert!(!App::new(()).admits_first(&template));
     }
     assert!(!App::new(()).is_admitting_first());
+}
+
+#[test]
+fn a_route_of_the_rest_of_a_path_is_open_where_every_depth_of_it_is() {
+    let rest = PathTemplate::new("/files/{owner}/{+path}").unwrap();
+    for (open, held) in [
+        (&["/files/{+any}"][..], false),
+        (&["/files/{owner}/{+any}"], false),
+        (&["/{+any}"], false),
+        (&[], true),
+        (&["/files/{owner}/{name}"], true),
+        (&["/files/{owner}/{dir}/{+any}"], true),
+        (
+            &["/files/{owner}/{name}", "/files/{owner}/{dir}/{name}"],
+            true,
+        ),
+        // `/files/ada/a/` is neither's.
+        (
+            &["/files/{owner}/{name}", "/files/{owner}/{dir}/{+any}"],
+            true,
+        ),
+    ] {
+        let app = App::new(()).admitting_first::<Sender>(open).unwrap();
+        assert_eq!(app.admits_first(&rest), held, "{open:?}");
+    }
+}
+
+/// An admission that has each request ask for another path.
+struct Elsewhere;
+
+impl Admission for Elsewhere {
+    fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+        request.uri = http::Uri::from_static("/b/2");
+        std::future::ready(())
+    }
+}
+
+impl<C> Extract<C> for Elsewhere {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Self>("another path", "`Elsewhere`"))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Ok(Self)
+    }
+}
+
+#[test]
+fn a_route_is_found_once_whatever_an_admission_makes_of_the_path() {
+    let named = |route: &'static str| {
+        move |path: crate::Path| async move { format!("{route} {}", path.get("id").unwrap_or("")) }
+    };
+    let app = App::new(())
+        .admitting(Elsewhere)
+        .admitting_first::<Elsewhere>(&[])
+        .unwrap()
+        .get("/a/{id}", named("a"))
+        .unwrap()
+        .get("/b/{id}", named("b"))
+        .unwrap();
+    let answer = asked(&app, Request::get("/a/1"), b"");
+    assert_eq!(answer.body(), b"a 1");
 }

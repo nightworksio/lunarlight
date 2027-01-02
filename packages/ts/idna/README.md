@@ -1,17 +1,26 @@
 # @nightworksio/lunarlight-idna
 
-What a label of a domain name may hold, as the Rust crate `lunarlight-idna`
-reads it, over the tables it reads, at Unicode 17.0.0.
+A domain name in any script as IDNA reads it, as the Rust crate
+`lunarlight-idna` reads it, over the tables it reads, at Unicode 17.0.0.
 
 ```ts
-import { aLabel, bidiDomain, keptAsAscii, uLabel } from '@nightworksio/lunarlight-idna';
+import { STRICT, aLabel, keptAsAscii, toAscii, uLabel } from '@nightworksio/lunarlight-idna';
 
-keptAsAscii('xn--bcher-kva.example'); // true
+toAscii('Bücher.example'); // 'xn--bcher-kva.example'
+toAscii('ＥＸＡＭＰＬＥ。com'); // 'example.com'
+toAscii('a_b', STRICT); // throws an IdnaError whose kind is 'std3'
 keptAsAscii('xn--a.example'); // false: it writes a character no name holds
 uLabel(Array.from('bücher', (each) => Number(each.codePointAt(0)))); // true
 aLabel('xn--abc-'); // undefined: it writes ASCII alone
 ```
 
+- `toAscii(name, options)` and `toUnicode(name, options)` read a name a
+  person typed as UTS #46 does: mapped, in Normalization Form C, each label
+  checked, and written in ASCII or in Unicode. `OPTIONS` are those a
+  browser reads a URL's host with, and `STRICT` adds the rules of hyphens,
+  of STD3's characters and of DNS's lengths.
+- An `IdnaError` names the first rule a label breaks by its `kind`, as the
+  crate's `Error` does.
 - `uLabel(label)` is whether code points are a U-label as RFC 5891 takes
   one: PVALID or taken by its rule, in Normalization Form C, no mark first
   and no hyphen at an edge or in the third and fourth places.
@@ -20,20 +29,17 @@ aLabel('xn--abc-'); // undefined: it writes ASCII alone
 - `bidiDomain(labels)` is whether a name meets RFC 5893: where a label is
   written right to left, each label meets the Bidi rule.
 - `keptAsAscii(name)` is whether UTS #46 gives a host name of ASCII back as
-  it is written, as the crate's `to_ascii` reads one by `Options::new()`:
-  each `xn--` label writes a label UTS #46 takes, and the name meets the
-  Bidi rule. `secret` reads a host on a list by it.
+  it is written. `secret` reads a host on a list by it.
 - `UNICODE` is the version every table is read at.
 
-It holds the checks and no mapping. A name a person typed, with capitals,
-wide forms or a character UTS #46 writes as another, is not read here: the
-mapping's table is some 33 kB more, gzipped, which no caller needs yet.
-
 The tables are the files of the Rust crate `lunarlight-unicode`,
-`data/idna.txt` whole and every line of `data/uts46.txt` but `mapped`. Its
-`regenerate.py` writes the copies, and a test holds them to the files.
-Punycode and the grammar of a host's name in ASCII are `bytes`', and this
-package answers the grammar's vectors in `vectors/idna/host/` through it.
+`data/idna.txt` and `data/uts46.txt`, whole, which this package reads from
+`@nightworksio/lunarlight-unicode`, each set by its `Runs`.
+
+Punycode and the grammar of a host's name in ASCII are `shared`'. This
+package answers every vector of `vectors/idna/`, those of the grammar and of
+Punycode through it, and `url` answers the hosts of `vectors/url/wpt/host/`
+through `toAscii`.
 
 ## Lunarlight
 

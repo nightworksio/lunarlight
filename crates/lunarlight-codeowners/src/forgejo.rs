@@ -155,12 +155,18 @@ fn escape(line: &mut String, word: &str) {
     }
 }
 
-/// The words of `line`, as Forgejo's `TokenizeCodeOwnersLine` splits it.
+/// The words of `line`, as Forgejo's `TokenizeCodeOwnersLine` splits it:
+/// each tab is a space before the line is walked, so a tab after a `\` is
+/// an escaped space.
 fn words(line: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut escaped = false;
-    for character in line.trim().chars() {
+    let spaced = line.trim().chars().map(|character| match character {
+        '\t' => ' ',
+        other => other,
+    });
+    for character in spaced {
         if escaped {
             word.push(character);
             escaped = false;
@@ -168,7 +174,7 @@ fn words(line: &str) -> Vec<String> {
             escaped = true;
         } else if character == '#' {
             break;
-        } else if character == ' ' || character == '\t' {
+        } else if character == ' ' {
             if !word.is_empty() {
                 words.push(std::mem::take(&mut word));
             }

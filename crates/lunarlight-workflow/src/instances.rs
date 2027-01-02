@@ -4,7 +4,7 @@
 use std::fmt;
 
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 use crate::name::{InstanceId, WorkflowName};
@@ -68,7 +68,8 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`InstanceError`] where the instances could not be reached.
+        /// [`InstanceError`] where the instances could not be reached, or
+        /// the input is more than the host keeps of one.
         fn create(&self, workflow: &WorkflowName, id: &InstanceId, input: Vec<u8>) -> impl Future<Output = Result<Started, InstanceError>> + Send => create_boxed;
 
         /// Where the instance `id` of `workflow` stands: `None` where none
@@ -89,7 +90,8 @@ lunarlight_port::port! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum InstanceErrorKind {
-    /// The input cannot be written as its type writes it.
+    /// The input cannot be written as its type writes it, or is larger than
+    /// the store or the host keeps of one.
     Unfit,
     /// The store or the host the instances are kept in did not answer, or
     /// answered what it is not to.

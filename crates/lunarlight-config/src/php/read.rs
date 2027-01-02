@@ -86,7 +86,7 @@ impl Node {
 
 /// The keys PHP gives an array's elements that have none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Numbers {
+pub(super) struct Numbers {
     /// The highest integer key so far.
     highest: Option<i64>,
     /// Whether a key PHP works out when it runs came before, which may be
@@ -95,7 +95,7 @@ struct Numbers {
 }
 
 impl Numbers {
-    const NONE: Self = Self {
+    pub(super) const NONE: Self = Self {
         highest: None,
         unknown: false,
     };
@@ -104,20 +104,34 @@ impl Numbers {
     fn next(&mut self, key: Option<&Key>) -> Option<String> {
         let name = match key {
             Some(key) => key.name.clone(),
-            None if self.unknown => None,
-            None => self
-                .highest
-                .map_or(Some(0), |highest| highest.checked_add(1))
-                .map(|number| number.to_string()),
+            None => self.given(),
         };
-        match name.as_deref().map(integer) {
+        self.take(name.as_deref());
+        name
+    }
+
+    /// The key PHP gives the next element written with none: one past the
+    /// highest integer key, `0` where there is none, and nothing known
+    /// after a key PHP works out when it runs.
+    pub(super) fn given(&self) -> Option<String> {
+        if self.unknown {
+            return None;
+        }
+        self.highest
+            .map_or(Some(0), |highest| highest.checked_add(1))
+            .map(|number| number.to_string())
+    }
+
+    /// Counts an element PHP reads by `name`, nothing where it works the
+    /// name out when it runs.
+    pub(super) fn take(&mut self, name: Option<&str>) {
+        match name.map(integer) {
             Some(Some(number)) => {
                 self.highest = Some(self.highest.map_or(number, |highest| highest.max(number)));
             }
             Some(None) => {}
             None => self.unknown = true,
         }
-        name
     }
 }
 
@@ -187,11 +201,16 @@ impl Open {
     }
 }
 
+/// What opens the PHP of a file, in any case.
+const OPENS: &[u8] = b"<?php";
+
 /// The array `text` returns.
 pub(super) fn read(text: &str) -> Result<Array, Error> {
     let scan = Scan { text, depth: 0 };
-    let lower = text.to_ascii_lowercase();
-    let start = lower.find("<?php").map(|at| at.saturating_add(5));
+    let mut tags = text.as_bytes().windows(OPENS.len());
+    let start = tags
+        .position(|tag| tag.eq_ignore_ascii_case(OPENS))
+        .map(|at| at.saturating_add(OPENS.len()));
     let mut at = start.ok_or_else(|| scan.refused(Reason::NoArray, 0))?;
     let mut depth = 0_usize;
     // Each turn reads a byte or more, so there are no more turns than
@@ -208,9 +227,10 @@ pub(super) fn read(text: &str) -> Result<Array, Error> {
         }
         let end = scan.token(at)?;
         // `$return` and `->return` are names of PHP's own, and no statement.
-        let before = lower.get(..at).unwrap_or_default();
+        let before = text.get(..at).unwrap_or_default();
         let named = before.ends_with(['$', '>', ':']);
-        if depth == 0 && !named && lower.get(at..end) == Some("return") {
+        let word = text.get(at..end).unwrap_or_default();
+        if depth == 0 && !named && word.eq_ignore_ascii_case("return") {
             let value = scan.space(end)?;
             let Some((open, long)) = opening(scan, value)? else {
                 return Err(scan.refused(Reason::NoArray, value));
@@ -295,7 +315,7 @@ fn array(scan: Scan<'_>, at: usize, open: usize, long: bool) -> Result<Array, Er
         if let Some((open, long)) = opening(scan, value)? {
             // The arrays open are those within and the one on top.
             if within.len().saturating_add(2) > MOST_DEPTH {
-                return Err(scan.refused(Reason::TooDeep, value));
+                return Err(scan.too_deep(value));
             }
             let outer = std::mem::replace(&mut top, Open::new(value, open, long));
             within.push((outer, Pending { start, key }));

@@ -14,23 +14,28 @@
 //! known.
 
 use lunarlight_http::Request;
-use lunarlight_json::Node;
+use lunarlight_json::{Node, Toward};
 
-use super::matrix::{Own, command};
-use super::sync::{Synced, Syncing, sync_url, timeline_events};
-use super::{Inbox, Interaction, Taking, document, user_id};
+use super::matrix::{Own, itemised, said};
+use super::sync::{
+    MOST_BESIDE_BYTES, MOST_MESSAGE_BYTES, SYNC_MESSAGES, Synced, Syncing, sync_url, timeline,
+    timeline_events,
+};
+use super::{CommandRules, Inbox, Interaction, Taking, user_id};
 use crate::answer::MOST_ID_BYTES;
 use crate::error::{Error, Kind};
 use crate::history::{Account, Cursor, at, text_at};
-use crate::target::{Target, Way, room_id};
+use crate::target::{Target, room_id};
 use crate::vendor::Vendor;
 
 /// The most bytes of the answer to a sync of every room joined that is
-/// read: as a page of a room's history, which holds the latest messages
-/// of a room at their longest three times over. An answer to a sync that
-/// asks for more than [`SYNC_MESSAGES`](super::SYNC_MESSAGES) of each room
-/// is read to as many times more.
-pub const MOST_JOINED_BYTES: usize = 4 * 1024 * 1024;
+/// read, 31 MiB: the latest messages of four rooms at their longest, at 5 MiB
+/// each, or of many more at the length messages have, and the 11 MiB
+/// [`MOST_SYNC_BYTES`](super::MOST_SYNC_BYTES) keeps for what the filter
+/// cannot leave out. An answer to a sync that asks for more than
+/// [`SYNC_MESSAGES`] of each room is read to as many times more for its
+/// messages.
+pub const MOST_JOINED_BYTES: usize = MOST_BESIDE_BYTES + 4 * SYNC_MESSAGES * MOST_MESSAGE_BYTES;
 
 impl Target {
     /// The request for what was said in every room the target's user is
@@ -40,16 +45,17 @@ impl Target {
     /// The first sync asks for no message at all, as none of them is read:
     /// it answers where the next begins, however many rooms there are.
     ///
-    /// An answer longer than [`MOST_JOINED_BYTES`], or as many times that
-    /// as it asks for more messages, is not read, and the same sync asked
-    /// again is as long. One that asks for fewer messages is shorter; the
-    /// first one again passes over what was said meanwhile.
+    /// An answer longer than [`MOST_JOINED_BYTES`], or than what more
+    /// messages take, is not read, and the same sync asked again is as long,
+    /// so a caller whose syncs go unread asks for fewer messages: down to one
+    /// of each room, which is shorter by nineteen parts in twenty. The first
+    /// sync again passes over what was said meanwhile.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] where the target is not a Matrix room's.
     pub fn sync_joined(&self, asked: &Syncing) -> Result<Request, Error> {
-        let (Way::Api { base, .. }, Vendor::Matrix) = (&self.way, self.vendor) else {
+        let (Some(base), Vendor::Matrix) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         let url = sync_url(base, None, asked.begins().is_some(), asked);
@@ -71,7 +77,22 @@ impl Inbox {
     /// [`MOST_ID_BYTES`], or holds a `:` or a byte that is not printable
     /// ASCII.
     pub fn matrix_local(prefix: &str, localpart: &str) -> Result<Self, Error> {
-        let inbox = Self::matrix_of(prefix, Own::Local(localpart.to_owned()))?;
+        Self::matrix_local_with(prefix, localpart, CommandRules::new())
+    }
+
+    /// The same messages as [`matrix_local`](Self::matrix_local), read as
+    /// `rules` say.
+    ///
+    /// # Errors
+    ///
+    /// As [`matrix_local`](Self::matrix_local), a prefix held to the length
+    /// of `rules`.
+    pub fn matrix_local_with(
+        prefix: &str,
+        localpart: &str,
+        rules: CommandRules,
+    ) -> Result<Self, Error> {
+        let inbox = Self::matrix_of(prefix, Own::Local(localpart.to_owned()), rules)?;
         let named = (1..=MOST_ID_BYTES).contains(&localpart.len())
             && localpart
                 .bytes()
@@ -93,7 +114,7 @@ impl Inbox {
     /// Matrix user's id, or is not the user the inbox was made for.
     pub fn owned_by(self, account: &Account) -> Result<Self, Error> {
         let vendor = self.vendor();
-        let Taking::Matrix { prefix, own } = self.taking else {
+        let Taking::Matrix { prefix, own, rules } = self.taking else {
             return Err(Error::of(Kind::Unsupported, vendor));
         };
         let id = account
@@ -102,7 +123,8 @@ impl Inbox {
             .ok_or_else(|| Error::of(Kind::BadId, Vendor::Matrix))?;
         let own = Own::Id(id.to_owned());
         Ok(Self {
-            taking: Taking::Matrix { prefix, own },
+            taking: Taking::Matrix { prefix, own, rules },
+            key: self.key,
         })
     }
 
@@ -111,7 +133,8 @@ impl Inbox {
     /// [`read_sync`](Self::read_sync) reads one room's, with the room as
     /// its [`place`](super::Command::place), room by room in the order
     /// the answer names them; and where the next sync begins. The answer
-    /// to the first sync gives no command.
+    /// to the first sync gives no command, and an event that cannot be read
+    /// is [`Interaction::Unreadable`], as it is there.
     ///
     /// A room whose name is not a room's id gives none.
     ///
@@ -121,11 +144,14 @@ impl Inbox {
     /// [`Kind::Unread`] where `body` is longer than
     /// [`sync_joined`](Target::sync_joined) reads, or is no sync's answer.
     pub fn read_joined(&self, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
-        let Taking::Matrix { prefix, own } = &self.taking else {
+        let Taking::Matrix { prefix, own, rules } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
+        let word = rules.word(prefix);
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, asked.most_bytes(MOST_JOINED_BYTES)).ok_or_else(unread)?;
+        let most = asked.most_bytes(MOST_JOINED_BYTES);
+        let page = itemised(body, most, &timeline(Toward::Each)).ok_or_else(unread)?;
+        let read = page.outer().map_err(|_| unread())?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -139,7 +165,7 @@ impl Inbox {
                 interactions.extend(
                     given
                         .iter()
-                        .filter_map(|event| command(prefix, own, name, event)),
+                        .filter_map(|event| said(word, own, Some(name), &page, event)),
                 );
             }
         }

@@ -12,6 +12,7 @@
 //! looked at once, however the text is made.
 
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::fmt;
 
 use lunarlight_unicode::{columns, grapheme};
@@ -55,15 +56,21 @@ impl fmt::Display for ShownBytes<'_> {
 }
 
 impl fmt::Debug for ShownBytes<'_> {
-    /// As text, not as a list of numbers.
+    /// As text, not as a list of numbers, between quotes that a quote in the
+    /// text cannot close.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ShownBytes(\"{self}\")")
+        write!(
+            f,
+            "ShownBytes(\"{}\")",
+            self.to_string().replace('"', "\\\"")
+        )
     }
 }
 
 /// One value, such as a name or a path, written as [`ShownBytes`] writes it
 /// and held to `most` columns of a terminal: as it is where it fits, and
 /// otherwise cut, with [`ELLIPSIS`] after what is kept, counted in `most`.
+/// [`Cut`] cuts one in the middle, or marks the cut otherwise.
 ///
 /// The cut is never within a grapheme cluster or an escape, and white space
 /// before it is left out. Where nothing fits beside the ellipsis it stands
@@ -79,26 +86,127 @@ impl fmt::Debug for ShownBytes<'_> {
 /// ```
 #[must_use]
 pub fn shown_within(value: &(impl AsRef<[u8]> + ?Sized), most: usize) -> String {
-    let mut written = String::new();
-    let mut taken = 0_usize;
-    // Where what fits beside the ellipsis ends.
-    let mut kept = 0_usize;
-    for piece in pieces(value.as_ref()) {
-        taken = taken.saturating_add(columns(&piece));
-        if taken > most {
-            written.truncate(kept);
-            written.truncate(written.trim_end().len());
-            if most > 0 {
-                written.push(ELLIPSIS);
-            }
-            return written;
-        }
-        written.push_str(&piece);
-        if taken < most {
-            kept = written.len();
+    Cut::new(most).shown(value)
+}
+
+/// How a value too wide for its columns is cut: where, and what stands in
+/// the place of what is left out.
+///
+/// ```
+/// use lunarlight_shown::Cut;
+///
+/// let path = "/srv/media/library/film.mkv";
+/// assert_eq!(Cut::new(12).shown(path), "/srv/media/…");
+/// assert_eq!(Cut::new(12).middle().shown(path), "/srv/m…m.mkv");
+/// assert_eq!(Cut::new(13).middle().mark("...").shown(path), "/srv/...m.mkv");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cut<'m> {
+    most: usize,
+    middle: bool,
+    mark: Option<&'m str>,
+}
+
+impl<'m> Cut<'m> {
+    /// A cut to `most` columns of a terminal, at the end of the value, with
+    /// [`ELLIPSIS`] after what is kept: that of [`shown_within`].
+    #[must_use]
+    pub const fn new(most: usize) -> Self {
+        Self {
+            most,
+            middle: false,
+            mark: None,
         }
     }
-    written
+
+    /// The same, in the middle of the value: its start and its end are kept,
+    /// half of the columns each and the odd one the start's, as a path or an
+    /// address is told by both.
+    #[must_use]
+    pub const fn middle(mut self) -> Self {
+        self.middle = true;
+        self
+    }
+
+    /// The same, with `mark` in the place of what is left out, such as `...`
+    /// for a terminal that has no [`ELLIPSIS`]. It is written as the value
+    /// is, and counted in the columns; where they are fewer than its own, as
+    /// much of it is written as they hold.
+    #[must_use]
+    pub const fn mark(mut self, mark: &'m str) -> Self {
+        self.mark = Some(mark);
+        self
+    }
+
+    /// `value` written as [`ShownBytes`] writes it: as it is where it fits
+    /// the columns, and otherwise cut.
+    ///
+    /// The cut is never within a grapheme cluster or an escape, and white
+    /// space beside it is left out. A value cut at its end is read no
+    /// further than its columns, and one cut in the middle once.
+    #[must_use]
+    pub fn shown(self, value: &(impl AsRef<[u8]> + ?Sized)) -> String {
+        let (mark, marked) = self.marked();
+        let room = self.most.saturating_sub(marked);
+        let back = if self.middle { room.div_euclid(2) } else { 0 };
+        let front = room.saturating_sub(back);
+        let mut written = String::new();
+        let mut taken = 0_usize;
+        // Where what is kept of the start ends.
+        let mut kept = 0_usize;
+        // The last pieces that fit what is kept of the end, and the columns
+        // of each and of all.
+        let mut last = VecDeque::new();
+        let mut held = 0_usize;
+        for piece in pieces(value.as_ref()) {
+            let wide = columns(&piece);
+            taken = taken.saturating_add(wide);
+            if taken <= self.most {
+                written.push_str(&piece);
+            } else if !self.middle {
+                break;
+            }
+            if taken <= front {
+                kept = written.len();
+            }
+            if self.middle {
+                held = held.saturating_add(wide);
+                last.push_back((piece, wide));
+                while held > back
+                    && let Some((_, wide)) = last.pop_front()
+                {
+                    held = held.saturating_sub(wide);
+                }
+            }
+        }
+        if taken <= self.most {
+            return written;
+        }
+        written.truncate(kept);
+        written.truncate(written.trim_end().len());
+        written.push_str(&mark);
+        let end: String = last.iter().map(|(piece, _)| &**piece).collect();
+        written.push_str(end.trim_start());
+        written
+    }
+
+    /// The mark as it is written, held to the columns, and how many it takes.
+    fn marked(self) -> (String, usize) {
+        let mark = self
+            .mark
+            .map_or_else(|| ELLIPSIS.to_string(), str::to_owned);
+        let mut written = String::new();
+        let mut taken = 0_usize;
+        for piece in pieces(mark.as_bytes()) {
+            let wide = taken.saturating_add(columns(&piece));
+            if wide > self.most {
+                break;
+            }
+            written.push_str(&piece);
+            taken = wide;
+        }
+        (written, taken)
+    }
 }
 
 /// Text of several lines, such as the output of a command, as lines of at
@@ -126,13 +234,35 @@ pub fn shown_within(value: &(impl AsRef<[u8]> + ?Sized), most: usize) -> String 
 /// ```
 #[must_use]
 pub fn wrapped(text: &(impl AsRef<[u8]> + ?Sized), width: usize) -> Vec<String> {
+    lines_of(text.as_ref(), width, false)
+}
+
+/// Text of several lines, as [`wrapped`] breaks it, but for a word wider than
+/// a line, which is left whole on a line of its own: an address or a path
+/// broken in two is no longer one that can be opened or copied. Such a line
+/// is wider than `width`, and is the only kind that is.
+///
+/// ```
+/// use lunarlight_shown::wrapped_whole;
+///
+/// let text = "see https://example.com/guide for more";
+/// assert_eq!(wrapped_whole(text, 12), ["see", "https://example.com/guide", "for more"]);
+/// ```
+#[must_use]
+pub fn wrapped_whole(text: &(impl AsRef<[u8]> + ?Sized), width: usize) -> Vec<String> {
+    lines_of(text.as_ref(), width, true)
+}
+
+/// The lines `text` is broken into at `width` columns, a word wider than one
+/// of them left `whole` or broken.
+fn lines_of(text: &[u8], width: usize, whole: bool) -> Vec<String> {
     let width = width.max(LEAST_COLUMNS);
     let mut lines = Vec::new();
-    for line in text.as_ref().split(|byte| *byte == b'\n') {
+    for line in text.split(|byte| *byte == b'\n') {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let mut wrap = Wrap::new(width, &mut lines);
+        let mut wrap = Wrap::new(width, whole, &mut lines);
         for piece in pieces(line) {
-            if columns(&piece) > width {
+            if !whole && columns(&piece) > width {
                 for character in piece.chars() {
                     wrap.take(character.encode_utf8(&mut [0; 4]));
                 }
@@ -148,6 +278,8 @@ pub fn wrapped(text: &(impl AsRef<[u8]> + ?Sized), width: usize) -> Vec<String> 
 /// One line of a text being wrapped.
 struct Wrap<'l> {
     width: usize,
+    /// Whether a word wider than a line is left whole.
+    whole: bool,
     lines: &'l mut Vec<String>,
     /// The line as far as it is written, and its columns.
     line: String,
@@ -166,9 +298,10 @@ struct Wrap<'l> {
 }
 
 impl<'l> Wrap<'l> {
-    fn new(width: usize, lines: &'l mut Vec<String>) -> Self {
+    fn new(width: usize, whole: bool, lines: &'l mut Vec<String>) -> Self {
         Self {
             width,
+            whole,
             before: lines.len(),
             lines,
             line: String::new(),
@@ -179,7 +312,8 @@ impl<'l> Wrap<'l> {
         }
     }
 
-    /// Writes `piece`, no wider than a line, on this line or the next.
+    /// Writes `piece`, no wider than a line but where a word is left whole, on
+    /// this line or the next.
     fn take(&mut self, piece: &str) {
         let wide = columns(piece);
         let space = piece == " ";
@@ -192,16 +326,18 @@ impl<'l> Wrap<'l> {
                 return;
             }
             // The word goes to the next line whole, but where it does not fit
-            // there with this piece, which then goes alone.
+            // there with this piece, which then goes alone. A word left
+            // whole goes there all the same, and stays where it starts the
+            // line.
             let next = self.word.filter(|(_, before)| {
                 let carried = self.taken.saturating_sub(*before);
-                carried.saturating_add(wide) <= self.width
+                self.whole || carried.saturating_add(wide) <= self.width
             });
             if let Some((at, before)) = next {
                 let word = self.line.split_off(at);
                 self.next(self.taken.saturating_sub(before));
                 self.line = word;
-            } else {
+            } else if !self.whole {
                 self.next(0);
             }
         }

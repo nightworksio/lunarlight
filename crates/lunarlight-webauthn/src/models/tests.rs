@@ -11,9 +11,18 @@ fn another() -> Certificate {
     Certificate::read(&hex(&written)).unwrap()
 }
 
-/// `model`, reported as `status`.
-fn reported(mut model: Model, status: ModelStatus) -> Model {
-    model.statuses.push(status);
+/// `model`, reported as `status`, on no day.
+fn reported(model: Model, status: ModelStatus) -> Model {
+    dated(model, status, None)
+}
+
+/// `model`, reported as `status` on the day `effective`.
+fn dated(mut model: Model, status: ModelStatus, effective: Option<&str>) -> Model {
+    model.reports.push(Report {
+        status,
+        effective: effective.map(ToOwned::to_owned),
+    });
+    model.reports = in_order(model.reports);
     model
 }
 
@@ -48,7 +57,8 @@ fn a_model_says_what_names_it_and_what_it_was_reported_as() {
     assert_eq!(model.aaguid(), Some(&AAGUID));
     assert_eq!(model.keys(), &[] as &[[u8; 20]]);
     assert_eq!(model.roots().collect::<Vec<_>>(), [&root(), &another()]);
-    assert_eq!(model.statuses(), []);
+    assert_eq!(model.reports(), []);
+    assert_eq!(model.statuses_at(now()), []);
     assert_eq!(model.description(), None);
     let shown = format!("{:?}", reported(model, ModelStatus::Revoked));
     assert!(shown.contains(UUID), "{shown}");
@@ -58,9 +68,12 @@ fn a_model_says_what_names_it_and_what_it_was_reported_as() {
     assert_eq!((model.aaguid(), model.keys()), (None, &[[7; 20]][..]));
     let described = Model {
         description: Some("A key".to_owned()),
+        attachments: vec![Attachment::External],
         ..model
     };
     assert_eq!(described.description(), Some("A key"));
+    assert_eq!(described.attachments(), [Attachment::External]);
+    assert!(format!("{described:?}").contains("External"));
 }
 
 #[test]
@@ -87,7 +100,7 @@ fn models_named_alike_are_taken_together_and_refused_together() {
         .and(Model::of_aaguid(AAGUID, &[another()]));
     assert_eq!(roots(&models), Ok(vec![root(), another()]));
     let revoked = reported(Model::of_aaguid(AAGUID, &[]), ModelStatus::Revoked);
-    assert!(models.refuses(&revoked));
+    assert!(models.refuses(&revoked, now()));
     assert_eq!(roots(&models.and(revoked)), Err(Kind::ModelStatus));
 }
 
@@ -109,6 +122,165 @@ fn a_model_is_refused_for_what_the_list_refuses_and_for_being_revoked() {
 }
 
 #[test]
+fn a_model_is_judged_by_the_reports_in_force_at_the_moment() {
+    use ModelStatus::{
+        AttestationKeyCompromise, FidoCertified, FidoCertifiedL1, Fips140CertifiedL2, Revoked,
+        UpdateAvailable, UserKeyPhysicalCompromise, UserKeyRemoteCompromise,
+        UserVerificationBypass,
+    };
+    // The examples' moment is on 2027-01-15.
+    let of = |reports: &[(ModelStatus, Option<&str>)]| {
+        let model = Model::of_aaguid(AAGUID, &[root()]);
+        let model = reports
+            .iter()
+            .fold(model, |model, (status, day)| dated(model, *status, *day));
+        (
+            model.statuses_at(now()),
+            roots(&Models::new().and(model)).is_err(),
+        )
+    };
+    // A report of a later day is not in force yet; one of that day is.
+    assert_eq!(
+        of(&[(UserVerificationBypass, Some("2027-01-16"))]),
+        (vec![], false)
+    );
+    assert_eq!(
+        of(&[(UserVerificationBypass, Some("2027-01-15"))]),
+        (vec![UserVerificationBypass], true)
+    );
+    // Each compromise is cleared by a certification of a later day.
+    for compromise in [
+        UserVerificationBypass,
+        AttestationKeyCompromise,
+        UserKeyRemoteCompromise,
+        UserKeyPhysicalCompromise,
+    ] {
+        assert_eq!(
+            of(&[
+                (compromise, Some("2026-03-01")),
+                (UpdateAvailable, Some("2026-04-01")),
+                (FidoCertifiedL1, Some("2026-05-01")),
+            ]),
+            (vec![FidoCertifiedL1, UpdateAvailable], false),
+            "{compromise:?}"
+        );
+    }
+    let bypassed = (UserVerificationBypass, Some("2026-03-01"));
+    // Not by one of the same day, an earlier one, one not in force yet, one
+    // of no day, an update alone or a certification other than FIDO's.
+    for clearing in [
+        (FidoCertified, Some("2026-03-01")),
+        (FidoCertified, Some("2026-02-28")),
+        (FidoCertified, Some("2027-01-16")),
+        (FidoCertified, None),
+        (UpdateAvailable, Some("2026-04-01")),
+        (Fips140CertifiedL2, Some("2026-04-01")),
+    ] {
+        let (statuses, refused) = of(&[bypassed, clearing]);
+        assert!(statuses.contains(&UserVerificationBypass), "{clearing:?}");
+        assert!(refused, "{clearing:?}");
+    }
+    // By any of FIDO's certifications, at any level.
+    let certifications = ModelStatus::ALL
+        .into_iter()
+        .filter(|status| status.name().starts_with("FIDO_CERTIFIED"));
+    for certified in certifications {
+        assert_eq!(
+            of(&[bypassed, (certified, Some("2026-03-02"))]),
+            (vec![certified], false),
+            "{certified:?}"
+        );
+    }
+    // A compromise of no day is cleared by nothing, nor is one revoked.
+    assert!(
+        of(&[
+            (UserVerificationBypass, None),
+            (FidoCertified, Some("2026-03-02"))
+        ])
+        .1
+    );
+    assert!(
+        of(&[
+            (Revoked, Some("2026-03-01")),
+            (FidoCertified, Some("2026-03-02"))
+        ])
+        .1
+    );
+    // A compromise reported again after the certification holds again.
+    assert!(
+        of(&[
+            bypassed,
+            (FidoCertified, Some("2026-04-01")),
+            (UserVerificationBypass, Some("2026-05-01")),
+        ])
+        .1
+    );
+}
+
+#[test]
+fn reports_are_kept_by_day_and_status_each_once() {
+    let model = [
+        (ModelStatus::Revoked, Some("2026-02-01")),
+        (ModelStatus::FidoCertifiedL1, Some("2026-01-01")),
+        (ModelStatus::UpdateAvailable, None),
+        (ModelStatus::FidoCertified, Some("2026-01-01")),
+        (ModelStatus::FidoCertifiedL1, Some("2026-01-01")),
+    ]
+    .into_iter()
+    .fold(Model::of_aaguid(AAGUID, &[]), |model, (status, day)| {
+        dated(model, status, day)
+    });
+    let kept: Vec<(ModelStatus, Option<&str>)> = model
+        .reports()
+        .iter()
+        .map(|report| (report.status(), report.effective()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (ModelStatus::UpdateAvailable, None),
+            (ModelStatus::FidoCertified, Some("2026-01-01")),
+            (ModelStatus::FidoCertifiedL1, Some("2026-01-01")),
+            (ModelStatus::Revoked, Some("2026-02-01")),
+        ]
+    );
+    // They are written in that order, and read back in it however they are
+    // written.
+    let models = Models::new().and(model.clone());
+    let json = models.to_json();
+    assert!(
+        json.contains(r#""reports":[{"effective":null,"status":"UPDATE_AVAILABLE"},{"effective":"2026-01-01","status":"FIDO_CERTIFIED"}"#),
+        "{json}"
+    );
+    let reversed = json.replace(
+        r#"[{"effective":null,"status":"UPDATE_AVAILABLE"},{"effective":"2026-01-01","status":"FIDO_CERTIFIED"}"#,
+        r#"[{"effective":"2026-01-01","status":"FIDO_CERTIFIED"},{"effective":null,"status":"UPDATE_AVAILABLE"},{"status":"UPDATE_AVAILABLE","effective":null}"#,
+    );
+    assert_ne!(reversed, json);
+    assert_eq!(Models::from_json(reversed.as_bytes()), Ok(models));
+    let refused = |report: &str| {
+        let written = json.replace(r#"{"effective":null,"status":"UPDATE_AVAILABLE"}"#, report);
+        Models::from_json(written.as_bytes()).map(|_| ())
+    };
+    assert_eq!(
+        refused(r#"{"effective":null,"status":"UPDATE_AVAILABLE"}"#),
+        Ok(())
+    );
+    for report in [
+        r#""UPDATE_AVAILABLE""#,
+        r#"{"status":"UPDATE_AVAILABLE"}"#,
+        r#"{"effective":null}"#,
+        r#"{"effective":null,"status":"UPDATE_AVAILABLE","more":1}"#,
+        r#"{"effective":"2026-1-1","status":"UPDATE_AVAILABLE"}"#,
+        r#"{"effective":20260101,"status":"UPDATE_AVAILABLE"}"#,
+        r#"{"effective":null,"status":"update_available"}"#,
+        r#"{"effective":null,"status":13}"#,
+    ] {
+        assert_eq!(refused(report), Err(Error::new(Kind::Models)), "{report}");
+    }
+}
+
+#[test]
 fn a_list_is_cut_to_the_models_a_relying_party_takes() {
     let certified = reported(
         Model::of_aaguid(AAGUID, &[root()]),
@@ -117,7 +289,11 @@ fn a_list_is_cut_to_the_models_a_relying_party_takes() {
     let models = Models::new()
         .and(certified.clone())
         .and(Model::of_keys(&[[7; 20]], &[another()]))
-        .only(|model| model.statuses().contains(&ModelStatus::FidoCertifiedL2));
+        .only(|model| {
+            model
+                .statuses_at(now())
+                .contains(&ModelStatus::FidoCertifiedL2)
+        });
     assert_eq!(models.models(), [certified]);
 }
 
@@ -135,6 +311,68 @@ fn a_list_stands_until_the_day_its_next_is_due_is_over() {
     }
     models.next_update = Some("2027-01-14".to_owned());
     assert_eq!(roots(&models), Err(Kind::ModelsExpired));
+    // One that may be overdue vouches, and still says that it is.
+    let allowed = models.clone().overdue(Overdue::Allowed);
+    assert_eq!(roots(&allowed), Ok(vec![root()]));
+    assert!(!allowed.stands_at(now()));
+    let refused = allowed.overdue(Overdue::Refused);
+    assert_eq!(roots(&refused), Err(Kind::ModelsExpired));
+}
+
+#[test]
+fn a_model_is_judged_by_its_latest_report_where_the_list_says_so() {
+    use ModelStatus::{AttestationKeyCompromise, FidoCertified, Revoked, UpdateAvailable};
+
+    let model = || Model::of_aaguid(AAGUID, &[root()]);
+    let judged = |model: Model| {
+        let history = Models::new().and(model);
+        let latest = history.clone().judging(Judging::Latest);
+        (roots(&history).is_ok(), roots(&latest).is_ok())
+    };
+    let breached = || dated(model(), AttestationKeyCompromise, Some("2026-03-01"));
+    assert_eq!(judged(breached()), (false, false));
+    // An update reported later clears nothing, and is the latest word.
+    let updated = dated(breached(), UpdateAvailable, Some("2026-04-01"));
+    assert_eq!(updated.latest_at(now()), [UpdateAvailable]);
+    assert_eq!(judged(updated), (false, true));
+    let back = dated(model(), Revoked, Some("2026-03-01"));
+    let back = dated(back, FidoCertified, Some("2026-04-01"));
+    assert_eq!(judged(back), (false, true));
+    // Reports of one day are all the latest, one of no day always is, and
+    // one of a day to come is not yet.
+    let same = dated(breached(), UpdateAvailable, Some("2026-03-01"));
+    assert_eq!(
+        same.latest_at(now()),
+        [UpdateAvailable, AttestationKeyCompromise]
+    );
+    assert_eq!(judged(same), (false, false));
+    let always = dated(model(), AttestationKeyCompromise, None);
+    assert_eq!(always.latest_at(now()), [AttestationKeyCompromise]);
+    let always = dated(always, FidoCertified, Some("2026-04-01"));
+    assert_eq!(judged(always), (false, false));
+    let coming = dated(breached(), UpdateAvailable, Some("2027-01-16"));
+    assert_eq!(judged(coming), (false, false));
+    assert_eq!(model().latest_at(now()), []);
+}
+
+#[test]
+fn each_choice_and_hint_is_found_by_its_name() {
+    assert_eq!(Overdue::ALL.map(Overdue::name), ["refused", "allowed"]);
+    assert_eq!(Judging::ALL.map(Judging::name), ["history", "latest"]);
+    assert_eq!(
+        Attachment::ALL.map(Attachment::name),
+        [
+            "internal",
+            "external",
+            "wired",
+            "wireless",
+            "nfc",
+            "bluetooth",
+            "network",
+            "ready",
+            "wifi_direct"
+        ]
+    );
 }
 
 #[test]
@@ -145,7 +383,9 @@ fn a_list_is_kept_and_read_again() {
             ModelStatus::UpdateAvailable,
         ))
         .and(Model::of_keys(&[[7; 20]], &[another()]))
-        .refusing(&[ModelStatus::UpdateAvailable]);
+        .refusing(&[ModelStatus::UpdateAvailable])
+        .overdue(Overdue::Allowed)
+        .judging(Judging::Latest);
     models.number = Some(312);
     models.next_update = Some("2027-01-15".to_owned());
     let json = models.to_json();
@@ -157,6 +397,8 @@ fn a_list_is_kept_and_read_again() {
     assert!(shown.contains("models: 2"), "{shown}");
     assert!(shown.contains("312"), "{shown}");
     assert!(shown.contains("2027-01-15"), "{shown}");
+    assert!(shown.contains("overdue: Allowed"), "{shown}");
+    assert!(shown.contains("judging: Latest"), "{shown}");
     assert!(!shown.contains(UUID), "{shown}");
 }
 
@@ -170,7 +412,7 @@ fn a_list_is_read_within_its_bounds() {
     assert_eq!(refused(&format!("{longest} ")), Kind::Models);
     assert_eq!(refused("not json"), Kind::Models);
     let of = |count: usize| {
-        let model = r#"{"aaguid":null,"description":null,"keys":[],"roots":[],"statuses":[]}"#;
+        let model = r#"{"aaguid":null,"attachments":[],"description":null,"keys":[],"reports":[],"roots":[]}"#;
         json.replace(
             r#""models":[]"#,
             &format!(r#""models":[{}]"#, vec![model; count].join(",")),

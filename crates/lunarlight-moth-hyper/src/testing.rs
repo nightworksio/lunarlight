@@ -8,8 +8,10 @@ use std::error::Error;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth::Line;
-use lunarlight_queue::{Envelope, Message, MessageId, Misnamed, Queue, QueueName, Sender, Unfit};
+use lunarlight_log::Line;
+use lunarlight_queue::{
+    Envelope, Message, MessageId, Queue, QueueName, QueueNameError, Sender, Unfit,
+};
 use lunarlight_redact::Redactor;
 
 use crate::notes::Notes;
@@ -55,8 +57,7 @@ pub struct Errand(pub u64);
 
 impl Message for Errand {
     fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
-        let n = self.0.to_string();
-        write(&New::Array(vec![New::Number(&n)]))
+        write(&New::Array(vec![New::from(self.0)]))
     }
 
     fn read(node: Node<'_>) -> Result<Self, Unfit> {
@@ -72,7 +73,7 @@ impl Message for Errand {
 /// # Errors
 ///
 /// None: its name is one a queue may have.
-pub fn errands() -> Result<QueueName, Misnamed> {
+pub fn errands() -> Result<QueueName, QueueNameError> {
     QueueName::new("errands")
 }
 

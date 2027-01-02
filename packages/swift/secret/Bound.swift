@@ -268,3 +268,19 @@ extension Secret {
         self = made.bound(to: try Bound(read: read))
     }
 }
+
+extension Secret {
+    /// The value of each secret of the list the library handed over as
+    /// `held`, in its order: a credential the engine makes, such as what a
+    /// redactor takes out of a text or a value's spellings, crosses as a
+    /// handle, never as JSON, and is exposed here alone.
+    package static func values(handedOver held: Handle) throws -> [String] {
+        let count = try engine.count(of: held, lunarlight_secret_list_len)
+        return try (0..<count).map { place in
+            let one = try engine.made(held, freedBy: lunarlight_secret_free) { frame in
+                lunarlight_secret_list_secret(frame.lend(held), place, &frame.handle, &frame.failure)
+            }
+            return try engine.text(of: one, lunarlight_secret_expose)
+        }
+    }
+}

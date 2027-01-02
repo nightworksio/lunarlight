@@ -147,8 +147,12 @@ class Landed(unittest.TestCase):
     def test_the_jobs_of_the_other_workflows_are_theirs(self):
         for workflow, job, asked in [
             ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
-            ("php.yml", "extension / mutants", " php"), ("php.yml", "php-ext 8.5 zts", " php-platforms"),
-            ("python.yml", "python-features", " python"), ("python.yml", "wheel macos-arm64", " wheels"),
+            ("php.yml", "extension / mutants", " php"), ("php.yml", "package / mutants", " php"),
+            ("php.yml", "php-ext 8.5 zts", " php-platforms"),
+            ("php.yml", "php-ext 8.5 zts sanitized", " php-sanitized"),
+            ("python.yml", "python-features", " python"), ("python.yml", "native / mutants", " python"),
+            ("python.yml", "python-mutants 3", " python"), ("python.yml", "python-coverage", " python"),
+            ("python.yml", "wheel macos-arm64", " wheels"),
         ]:
             with self.subTest(job=job):
                 self.assertEqual(self.answer(main="failure", workflow=workflow, jobs=[(job, "failure")]),
@@ -190,10 +194,13 @@ class Table(unittest.TestCase):
     NAMES = {"standalone": "standalone lunarlight-moth-fastly",
              "standalone-mutants": "standalone-mutants lunarlight-moth-fastly", "alone": "alone on host",
              "php-ext": "php-ext 8.4", "php-ext-macos": "php-ext 8.4 macos", "php-ext-zts": "php-ext 8.4 zts",
-             "php-ext-features": "php-ext features", "wheels": "wheel windows-x64"}
+             "php-ext-sanitized": "php-ext 8.4 nts sanitized", "php-ext-features": "php-ext features", "wheels": "wheel windows-x64",
+             "python-mutants": "python-mutants 0"}
     CALLS = {"rust": ["smoke", "supply-chain", "test", "coverage", "mutants", "vectors"], "ts": ["test", "mutants"],
-             "extension": ["coverage", "mutants"], "adapters": sorted(affected.WORKFLOWS["adapters"])}
-    NONE = {"bases", "reach", "commits", "bench"}
+             "extension": ["coverage", "mutants"], "package": ["coverage", "mutants"],
+             "native": ["coverage", "mutants"],
+             "adapters": sorted(affected.WORKFLOWS["adapters"])}
+    NONE = {"bases", "reach", "commits", "bench", "compile"}
 
     def test_every_job_of_a_workflow_is_listed_with_the_suite_its_if_names(self):
         for workflow, listed in landed.JOBS.items():
@@ -259,7 +266,7 @@ class Workflows(unittest.TestCase):
             with self.subTest(workflow=name):
                 self.assertEqual(re.findall(r"scripts/landed\.py ([\w.-]+)", text), [f"{name}.yml"])
                 self.assertIn(f'run: python3 .github/scripts/landed.py {name}.yml >> "$GITHUB_OUTPUT"\n', text)
-                self.assertRegex(text, r"\n          AGAIN: \$\{\{ (steps\.landed|needs\.bases)\.outputs\.again \}\}\n"
+                self.assertRegex(text, r"\n          AGAIN: \$\{\{ (steps\.landed|needs\.bases)\.outputs\.again( \|\| [^}]+)? \}\}\n"
                                        r"          BASE: .*\n        run: \.github/scripts/affected\.py run ")
                 self.assertIn("name: checked-against-${{ steps.against.outputs.base }}\n", text)
                 self.assertIn('if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}"', text)

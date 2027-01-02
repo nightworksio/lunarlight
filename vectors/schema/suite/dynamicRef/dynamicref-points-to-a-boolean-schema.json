@@ -1,0 +1,23 @@
+{
+  "component": "schema",
+  "case": "suite/dynamicRef/dynamicref-points-to-a-boolean-schema",
+  "input": {
+    "description": "$dynamicRef points to a boolean schema",
+    "schema": "{\"$defs\": {\"true\": true, \"false\": false}, \"properties\": {\"true\": {\"$dynamicRef\": \"#/$defs/true\"}, \"false\": {\"$dynamicRef\": \"#/$defs/false\"}}}",
+    "tests": [
+      {
+        "description": "follow $dynamicRef to a true schema",
+        "data": "{\"true\": 1}"
+      },
+      {
+        "description": "follow $dynamicRef to a false schema",
+        "data": "{\"false\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/properties/true/$dynamicRef",
+    "keyword": "$dynamicRef"
+  }
+}

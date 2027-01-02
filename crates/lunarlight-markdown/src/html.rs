@@ -89,7 +89,12 @@ pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
 /// `html` as plain text: each block on lines of its own, a list's items
 /// behind their bullets or numbers, a quote behind `> `, and a link's
 /// target after its text in parentheses where the text is not the target
-/// itself. Nothing in it is escaped: it is shown as it is.
+/// itself. Nothing in it is escaped: it is shown as it is, but for the
+/// controls a terminal acts on, an escape or a bell, which are left out: of
+/// C0 and C1 it keeps a tab and a line feed alone. The controls of
+/// direction, such as U+202E, are kept, as a text in Arabic or Hebrew needs
+/// them, so a caller that shows a link's text beside its target to a
+/// person judges them there.
 ///
 /// # Errors
 ///
@@ -99,7 +104,8 @@ pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
 }
 
 /// `html` as one line of plain text, for a title or a name: its text alone,
-/// every run of white space one space, and no link's target.
+/// every run of white space one space, and no link's target. Controls are
+/// left out of it as [`text`] leaves them out.
 ///
 /// # Errors
 ///
@@ -143,16 +149,16 @@ const BLOCKS: [&str; 15] = [
 const FENCE: usize = 3;
 /// The most digits Markdown reads in a list item's number: a longer
 /// number and its dot are text.
-const DIGITS: usize = 9;
-/// The largest number a list item is written with, of [`DIGITS`] digits.
+const MOST_NUMBER_DIGITS: usize = 9;
+/// The largest number a list item is written with, of [`MOST_NUMBER_DIGITS`] digits.
 /// Markdown takes only a list's first number, and counts on from it, so a
 /// list numbered past it is still a list, though it shows other numbers.
-const LARGEST: u64 = 999_999_999;
+const MOST_NUMBER: u64 = 999_999_999;
 
 fn read(html: &str, limits: Limits, writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, html, limits.most_bytes()));
     }
@@ -171,8 +177,8 @@ fn walk(html: &str, options: lunarlight_xml::Options, mut writer: Writer) -> Res
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(error) => match error.reason() {
-                lunarlight_xml::Kind::TooDeep { limit } => {
-                    return Err(Error::new(Kind::TooDeep { limit }, html, error.at()));
+                lunarlight_xml::Kind::TooDeep { most: limit } => {
+                    return Err(Error::new(Kind::TooDeep { most: limit }, html, error.at()));
                 }
                 // A tag the text ends in, which a browser drops: nothing
                 // else in HTML is refused.
@@ -519,7 +525,7 @@ impl Writer {
         if self.dropped > 0 {
             return;
         }
-        let shown = shown(raw);
+        let shown = shown(raw, self.form != Form::Markdown);
         let raw = shown.as_ref();
         if self.preformatted > 0 {
             self.held.push_str(raw);
@@ -842,7 +848,7 @@ impl Writer {
         let mut marker = "- ".to_owned();
         let mut interrupts = false;
         if let Some(next) = list.next.as_mut() {
-            let number = (*next).min(LARGEST);
+            let number = (*next).min(MOST_NUMBER);
             marker = format!("{number}. ");
             // Only a list numbered from 1 may start on the line after a
             // paragraph's: any other number reads as more of it.

@@ -2,7 +2,7 @@
 // them asked in one query of GitHub's and GitLab's GraphQL APIs, and listed by Forgejo's REST API,
 // which has no GraphQL.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower } from '@nightworksio/lunarlight-shared';
 import { type HttpResponse, Stamped } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
 
@@ -19,6 +19,7 @@ import {
 import { type Graphed, Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import type { Owner } from './owner.ts';
+import { type Properties, propertiesOf } from './properties.ts';
 import {
     atAny,
     flag,
@@ -50,8 +51,6 @@ export const VISIBILITIES: readonly Visibility[] = ['public', 'internal', 'priva
  * The visibility a forge names `said`, in any ASCII case, as GitHub writes `PUBLIC` and GitLab
  * `public`: any name but public and internal is private, so one a forge adds is never read as more
  * open than it is.
- *
- * @internal
  */
 export function named(said: string): Visibility {
     const small = lower(said);
@@ -61,8 +60,6 @@ export function named(said: string): Visibility {
 /**
  * The visibility Forgejo's flags give: private unless it says it is not, and internal where it says
  * so.
- *
- * @internal
  */
 export function flagged(isPrivate: boolean | undefined, internal: boolean): Visibility {
     if (isPrivate !== false) {
@@ -83,6 +80,7 @@ interface OwnedFields {
     readonly fork: boolean;
     readonly defaultBranch: string | undefined;
     readonly topics: readonly string[];
+    readonly properties: Properties | undefined;
     readonly template: boolean;
     readonly language: string | undefined;
     readonly created: Moment | undefined;
@@ -163,6 +161,16 @@ export class OwnedRepository {
     /** Its topics, in the order the forge lists them. */
     topics(): readonly string[] {
         return this.#of.topics;
+    }
+
+    /**
+     * The custom properties GitHub sets on it, each with its values, by name: one GitHub leaves
+     * unset is left out. They are nothing where the listing does not say them, as GitHub's REST API
+     * alone does, in `Owner.repositoriesByRest`: a caller that needs them of every repository of an
+     * organization lists its custom properties.
+     */
+    properties(): Properties | undefined {
+        return this.#of.properties;
     }
 
     /**
@@ -314,6 +322,7 @@ function made(read: Written): OwnedRepository {
         fork: read.fork,
         defaultBranch: read.defaultBranch,
         topics: read.topics,
+        properties: undefined,
         template: read.template,
         language: read.language,
         created: atAny(read.created),
@@ -373,6 +382,7 @@ function restRepository(node: Node): OwnedRepository {
         fork: flag(found, 'fork'),
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: maybeTexts(found, 'topics'),
+        properties: propertiesOf(found),
         template: maybeFlag(found, 'is_template') ?? maybeFlag(found, 'template') ?? false,
         language: given(maybeText(found, 'language')),
         created: maybeText(found, 'created_at'),
@@ -402,6 +412,7 @@ function restProject(node: Node): OwnedRepository {
         fork: maybe(found, 'forked_from_project') !== undefined,
         defaultBranch: given(maybeText(found, 'default_branch')),
         topics: maybeTexts(found, 'topics'),
+        properties: undefined,
         template: false,
         language: undefined,
         created: maybeText(found, 'created_at'),

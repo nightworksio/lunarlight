@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.messageformat;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
@@ -16,7 +15,7 @@ public final class PluralRules implements AutoCloseable {
 
     private PluralRules(String function, String locale) {
         kept =
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 frame.call(function)
                                         .text(locale)
@@ -52,7 +51,7 @@ public final class PluralRules implements AutoCloseable {
      */
     public String category(String number) {
         Given.here(number, "number");
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> call(frame, "lunarlight_plural_rules_category").text(number).word());
     }
 
@@ -60,7 +59,7 @@ public final class PluralRules implements AutoCloseable {
     public Map<String, String> categories() {
         Map<String, String> categories = new LinkedHashMap<>();
         Json.object(
-                        FullEngine.run(
+                        PackageEngine.ENGINE.run(
                                 frame ->
                                         call(frame, "lunarlight_plural_rules_categories").read()))
                 .forEach((name, rule) -> categories.put(name, Json.text(rule)));
@@ -73,7 +72,8 @@ public final class PluralRules implements AutoCloseable {
      */
     public Map<String, @Nullable Object> samples() {
         return Json.object(
-                FullEngine.run(frame -> call(frame, "lunarlight_plural_rules_samples").read()));
+                PackageEngine.ENGINE.run(
+                        frame -> call(frame, "lunarlight_plural_rules_samples").read()));
     }
 
     /** Frees what the engine holds of it. */

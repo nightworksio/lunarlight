@@ -1,0 +1,28 @@
+{
+  "component": "schema",
+  "case": "compare/union/keyed-options-in-another-order",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"oneOf\": [{\"properties\": {\"b\": {\"type\": \"integer\"}}, \"required\": [\"b\"]}, {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|b.b",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      }
+    ]
+  }
+}

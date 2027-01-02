@@ -20,6 +20,14 @@
 //! and a control character are each refused. In origin scope a `Domain`
 //! the host is within widens nothing: the cookie is held to its origin.
 //!
+//! Which names are public suffixes is the Public Suffix List's to say. A
+//! jar knows only that a name of one label is one until it is handed the
+//! list's rules ([`Jar::public_suffixes`]), or takes the list the `psl`
+//! feature carries (`Jar::public_suffix_list`). In host scope, without
+//! them, a `Domain` of `co.uk` set from `evil.co.uk` is kept and sent to
+//! every site under `co.uk`; a client that keeps cookies by host takes the
+//! list.
+//!
 //! A cookie lives as its `Max-Age`, or else its `Expires`, says, read on a
 //! [`Clock`] and never past 400 days; one with neither lives as long as the
 //! jar. Every value is a [`Secret`], because a cookie is a session more
@@ -33,6 +41,7 @@ use lunarlight_clock::Clock;
 use lunarlight_idna::host::is_number;
 use lunarlight_secret::{Secret, SecretText};
 
+use self::suffixes::Suffixes;
 use crate::base::{agreed, origin_of};
 use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie, is_control};
 use crate::reference::split;
@@ -95,7 +104,7 @@ pub struct Jar<C> {
     scope: Scope,
     per_key: NonZeroUsize,
     total: NonZeroUsize,
-    suffixes: Vec<String>,
+    suffixes: Suffixes,
     held: Shared<Held>,
 }
 
@@ -175,7 +184,7 @@ impl<C: Clock> Jar<C> {
             scope: Scope::Origin,
             per_key: PER_KEY,
             total: TOTAL,
-            suffixes: Vec::new(),
+            suffixes: Suffixes::default(),
             held: Shared::default(),
         }
     }
@@ -196,32 +205,44 @@ impl<C: Clock> Jar<C> {
         self
     }
 
-    /// The same, refusing a `Domain` that is one of `suffixes`, such as
-    /// `co.uk`, unless it is the host itself, beside a domain of one label,
-    /// which is always one.
+    /// The same, refusing a `Domain` that `rules` make a public suffix,
+    /// such as `co.uk`, unless it is the host itself, beside a domain of
+    /// one label, which is always one. The rules are added to those it
+    /// holds.
     ///
     /// A cookie for a public suffix would go to every site under it, so RFC
     /// 6265bis refuses one (section 5.7). Which names are public is the
-    /// Public Suffix List's to say, and it changes, so the caller hands over
-    /// the list it keeps; in origin scope a `Domain` widens nothing, and the
-    /// list only refuses what it names.
+    /// Public Suffix List's to say, and it changes, so the caller may hand
+    /// over the list it keeps, a line to a rule, as the list's own file
+    /// writes them: a name, a `*.` wildcard of every name of one label under
+    /// one, or a `!` exception to a wildcard, read up to the first white
+    /// space, with comments (`//`) and blank lines skipped and a name in
+    /// Unicode matched by its A-label. In origin scope a `Domain` widens
+    /// nothing, and the list only refuses what it names.
     #[must_use]
-    pub fn public_suffixes<I, S>(mut self, suffixes: I) -> Self
+    pub fn public_suffixes<I, S>(mut self, rules: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
     {
-        self.suffixes = suffixes
-            .into_iter()
-            .map(|suffix| {
-                let suffix = suffix.as_ref();
-                suffix
-                    .strip_prefix('.')
-                    .unwrap_or(suffix)
-                    .to_ascii_lowercase()
-            })
-            .collect();
+        for rule in rules {
+            self.suffixes.add(rule.as_ref());
+        }
         self
+    }
+
+    /// The same, refusing a `Domain` that the Public Suffix List the crate
+    /// carries makes a public suffix, as
+    /// [`public_suffixes`](Self::public_suffixes) reads its rules: for a
+    /// client that keeps cookies by host and keeps no list of its own.
+    ///
+    /// The list is the one of the day [`public_suffix_list`] was taken on,
+    /// newer with each release of the crate; a caller that needs a newer one
+    /// hands it to [`public_suffixes`](Self::public_suffixes) instead.
+    #[cfg(feature = "psl")]
+    #[must_use]
+    pub fn public_suffix_list(self) -> Self {
+        self.public_suffixes(public_suffix_list())
     }
 
     /// How it keeps cookies.
@@ -438,11 +459,10 @@ impl<C: Clock> Jar<C> {
         })
     }
 
-    /// Whether `domain` is a public suffix: one label, or one the caller
-    /// named.
+    /// Whether `domain` is a public suffix: one label, or one the rules
+    /// it holds make one.
     fn public(&self, domain: &str) -> bool {
-        let bare = domain.strip_suffix('.').unwrap_or(domain);
-        !bare.contains('.') || self.suffixes.iter().any(|suffix| suffix == bare)
+        self.suffixes.public(domain)
     }
 
     /// Whether `kept` goes with a request to `place`.
@@ -562,6 +582,25 @@ fn is_address(host: &str) -> bool {
     host.starts_with('[') || bare.rsplit('.').next().is_some_and(is_number)
 }
 
+/// The Public Suffix List the `psl` feature carries, from
+/// `data/public-suffix-list.txt`, which Mozilla publishes under the MPL 2.0:
+/// its first line names the list and its day, and every other line is the
+/// list's own.
+#[cfg(feature = "psl")]
+const PUBLIC_SUFFIX_LIST: &str = include_str!("../data/public-suffix-list.txt");
+
+/// Every line of the Public Suffix List the `psl` feature carries, a rule or
+/// a comment, written as the list writes it, Unicode and all, for
+/// [`Jar::public_suffixes`] to read.
+///
+/// The crate carries the list of one day, which the first line of
+/// `data/public-suffix-list.txt` names, and takes a newer one with a
+/// release.
+#[cfg(feature = "psl")]
+pub fn public_suffix_list() -> impl Iterator<Item = &'static str> {
+    PUBLIC_SUFFIX_LIST.lines().skip(1)
+}
+
 /// Why a jar did not keep a cookie.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -646,6 +685,8 @@ impl fmt::Display for JarError {
 }
 
 impl std::error::Error for JarError {}
+
+mod suffixes;
 
 #[cfg(test)]
 mod tests;

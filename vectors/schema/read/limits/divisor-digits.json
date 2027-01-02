@@ -12,6 +12,8 @@
   "expect": {
     "error": "too_large",
     "at": "/multipleOf",
-    "keyword": "multipleOf"
+    "keyword": "multipleOf",
+    "what": "digits",
+    "most": 18
   }
 }

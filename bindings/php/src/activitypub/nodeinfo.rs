@@ -152,8 +152,8 @@ impl Usage {
     /// language reads alike.
     const MOST_COUNT: u64 = MOST_COUNT;
 
-    /// The usage of `users`, of `active_half_year` active in the last six
-    /// months and `active_month` in the last month, and of `local_posts`
+    /// The usage of `users`, of `activeHalfYear` active in the last six
+    /// months and `activeMonth` in the last month, and of `localPosts`
     /// made on the server, each where the server says.
     ///
     /// # Errors
@@ -161,16 +161,16 @@ impl Usage {
     /// A `ValueError` where a count is below zero.
     pub fn __construct(
         users: Option<i64>,
-        active_half_year: Option<i64>,
-        active_month: Option<i64>,
-        local_posts: Option<i64>,
+        activeHalfYear: Option<i64>,
+        activeMonth: Option<i64>,
+        localPosts: Option<i64>,
     ) -> Result<Self, PhpException> {
         let counted = |given: Option<i64>| given.map(|given| count(given, "a usage")).transpose();
         Ok(Self(nodeinfo::Usage {
             users: counted(users)?,
-            active_half_year: counted(active_half_year)?,
-            active_month: counted(active_month)?,
-            local_posts: counted(local_posts)?,
+            active_half_year: counted(activeHalfYear)?,
+            active_month: counted(activeMonth)?,
+            local_posts: counted(localPosts)?,
         }))
     }
 
@@ -216,17 +216,17 @@ impl NodeInfo {
         version: String,
         software: &Software,
         protocols: Vec<String>,
-        open_registrations: Option<bool>,
+        openRegistrations: Option<bool>,
         usage: Option<&Usage>,
-        node_name: Option<String>,
+        nodeName: Option<String>,
     ) -> Self {
         Self(nodeinfo::NodeInfo {
             version,
             software: software.0.clone(),
             protocols,
-            open_registrations,
+            open_registrations: openRegistrations,
             usage: usage.map(|usage| usage.0).unwrap_or_default(),
-            node_name,
+            node_name: nodeName,
         })
     }
 
@@ -321,11 +321,12 @@ impl NodeInfo {
 ///
 /// A `TypeError` where an entry is not a pair of texts.
 fn given(metadata: Option<&ZendHashTable>) -> Result<Vec<(String, String)>, PhpException> {
-    let pairs = metadata.map(pairs_of).transpose()?.unwrap_or_default();
-    pairs
-        .into_iter()
-        .map(|(name, value)| Ok((text_of(name)?, text_of(value)?)))
-        .collect()
+    let read = |metadata| {
+        pairs_of(metadata, |name, value| {
+            Ok((text_of(name)?, text_of(value)?))
+        })
+    };
+    metadata.map_or_else(|| Ok(Vec::new()), read)
 }
 
 /// `given` as the crate writes metadata: each value as the JSON text it is.

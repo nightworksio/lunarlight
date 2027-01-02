@@ -1,0 +1,77 @@
+{
+  "component": "cassette",
+  "case": "scrub/names-and-ids-are-replaced-outside-the-markers",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": [
+                "{\"a\":\"RED hunter2\",\"id\":5555,\"to\":[7777,\"5555\"],\"token\":\"a\"}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "scrub": {
+      "knowing": [
+        "hunter2"
+      ],
+      "replacing": [
+        [
+          "RED",
+          "BLUE"
+        ],
+        [
+          "7777",
+          "8888"
+        ]
+      ],
+      "renumbering": {
+        "fewest": 4,
+        "most": 4,
+        "first": 1001
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "text": "{\"a\":\"BLUE [REDACTED]\",\"id\":1001,\"to\":[8888,\"1001\"],\"token\":\"[REDACTED]\"}",
+              "scrubbed": true
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}

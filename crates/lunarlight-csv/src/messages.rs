@@ -7,11 +7,6 @@ use lunarlight_said::{Message, Says, Whole};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
-/// CSV is a table written as text: a row on each line, its cells split by commas.
-pub(crate) const fn kind_too_large() -> Message<'static> {
-    Message::plain("csv.kind.too_large", "the file is larger than is read")
-}
-
 /// CSV is a table written as text: a row on each line, its cells split by commas. An encoding is a way to write characters as bytes.
 pub(crate) const fn kind_not_text() -> Message<'static> {
     Message::plain("csv.kind.not_text", "a byte is not text in an encoding that is read")
@@ -45,15 +40,6 @@ pub(crate) const fn kind_too_many_file_cells() -> Message<'static> {
 /// CSV is a table written as text: a row on each line, its cells split by commas.
 pub(crate) const fn kind_cell_too_long() -> Message<'static> {
     Message::plain("csv.kind.cell_too_long", "a cell is longer than is read")
-}
-
-/// What is one of the messages under `kind`. The bytes are those of the file, counted from 0.
-pub(crate) fn part_at(what: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{what}, at byte {at}");
-    Message::new("csv.part.at", english)
-        .public("what", what.said())
-        .public("at", at)
 }
 
 /// What is one of the messages under `kind`. The number is the most that is read.

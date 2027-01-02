@@ -8,6 +8,7 @@
     }
   },
   "expect": {
-    "error": "too_long"
+    "error": "too_long",
+    "most": 1
   }
 }

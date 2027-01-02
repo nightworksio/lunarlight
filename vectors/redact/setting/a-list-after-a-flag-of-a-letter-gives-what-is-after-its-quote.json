@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-list-after-a-flag-of-a-letter-gives-what-is-after-its-quote",
+  "input": {
+    "text": "sshpass -p\", \"-u "
+  },
+  "expect": {
+    "ok": {
+      "text": "sshpass -p[REDACTED] ",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

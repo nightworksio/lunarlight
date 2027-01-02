@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArrayObject;
 use DateTimeImmutable;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\After;
@@ -21,6 +22,7 @@ use Lunarlight\Http\NextPageError;
 use Lunarlight\Http\NextPageFault;
 use Lunarlight\Http\PartError;
 use Lunarlight\Http\PartKind;
+use Lunarlight\Http\QueryReading;
 use Lunarlight\Http\ReadBack;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
@@ -31,14 +33,18 @@ use Lunarlight\Http\SessionKind;
 use Lunarlight\Http\Stamped;
 use Lunarlight\Http\Step;
 use Lunarlight\Http\Target;
+use Lunarlight\Http\TargetError;
 use Lunarlight\Http\UnansweredKind;
+use Lunarlight\Http\UnconnectedKind;
 use Lunarlight\Http\Untaken;
 use Lunarlight\Http\Validators;
 use Lunarlight\Http\WrittenLink;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Each;
 use Lunarlight\Tests\Support\Sending;
 use PHPUnit\Framework\TestCase;
+use SplQueue;
 use ValueError;
 
 /**
@@ -146,6 +152,35 @@ final class HttpAnswersTest extends TestCase
                 ],
             ],
         );
+    }
+
+    public function testAConnectionNotMadeSaysWhyAndNoOtherFailureDoes(): void
+    {
+        $error = HttpError::unconnecting(
+            'https://ana:hunter2@api.example/',
+            UnconnectedKind::Untrusted,
+            'invalid peer certificate: UnknownIssuer',
+            2,
+        );
+
+        self::assertSame(
+            [UnansweredKind::Unconnected, UnconnectedKind::Untrusted, 2, 'https://[REDACTED]@api.example/'],
+            [$error->unanswered, $error->unconnected(), $error->attempts, $error->url],
+        );
+        self::assertSame(UnconnectedKind::Untrusted, $error->after(3)->unconnected());
+        $untold = HttpError::of(UnansweredKind::Unconnected, 'https://api.example/', 'down');
+        self::assertSame(UnconnectedKind::Other, $untold->unconnected());
+        $late = HttpError::of(UnansweredKind::TimedOut, 'https://api.example/', 'late');
+        self::assertNull($late->unconnected());
+    }
+
+    public function testATargetsQueryIsLeftAsItWasWrittenWhereAskedSo(): void
+    {
+        $target = Target::read('/items?ids[]=1&sort=name|asc', query: QueryReading::AsWritten);
+
+        self::assertSame('ids[]=1&sort=name|asc', $target->query()?->expose());
+        $this->expectException(TargetError::class);
+        Target::read('/items?ids[]=1&sort=name|asc');
     }
 
     public function testAResponseSaysWhatAClientReadsOfIt(): void
@@ -431,6 +466,78 @@ final class HttpAnswersTest extends TestCase
         self::assertSame([null, 'tok-3141', 'tok-3141', 'tok-2718'], $sent);
         $session->forget();
         self::assertFalse($session->isOpen());
+    }
+
+    public function testASessionsTokenGoesToItsHostsAndARequestElsewhereIsRefusedLoudly(): void
+    {
+        /** @var SplQueue<Response> $answers */
+        $answers = new SplQueue();
+        $answers->enqueue(new Response(200, Headers::received([['X-Auth-Token', 'tok-1']])));
+        $answers->enqueue(new Response(200));
+        /** @var ArrayObject<int, array{string, ?string}> $sent */
+        $sent = new ArrayObject();
+        $send = static function (Request $request) use ($answers, $sent): Response {
+            $sent[] = [$request->url()->expose(), $request->headers()->get('X-Auth-Token')?->expose()];
+
+            return $answers->isEmpty() ? new Response(500) : $answers->dequeue();
+        };
+        $session = Session::signingIn(
+            new Jar(),
+            new Request(Method::Post, 'https://api.example/login'),
+            'X-Auth-Token',
+        );
+
+        try {
+            $session->run(new Each(['https://api.example/a', 'https://elsewhere.example/b']), $send);
+            self::fail('a token is sent to a host it is not bound to');
+        } catch (HttpError $refused) {
+            self::assertSame(UnansweredKind::Refused, $refused->unanswered);
+        }
+        self::assertSame(
+            [['https://api.example/login', null], ['https://api.example/a', 'tok-1']],
+            $sent->getArrayCopy(),
+        );
+
+        $answers->enqueue(new Response(200, Headers::received([['X-Auth-Token', 'tok-2']])));
+        $answers->enqueue(new Response(200));
+        $named = Session::signingIn(
+            new Jar(),
+            new Request(Method::Post, 'https://login.example/'),
+            'X-Auth-Token',
+            null,
+            new Bound(['uploads.example']),
+        );
+        self::assertSame([200], $named->run(new Each(['https://uploads.example/b']), $send));
+        self::assertSame(
+            [['https://login.example/', null], ['https://uploads.example/b', 'tok-2']],
+            \array_slice($sent->getArrayCopy(), 2),
+        );
+    }
+
+    public function testAHandedSessionIsTakenFromTheHostThatHandedItAlone(): void
+    {
+        /** @var SplQueue<Response> $answers */
+        $answers = new SplQueue();
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-1']])));
+        $answers->enqueue(new Response(200));
+        $send = static function () use ($answers): Response {
+            return $answers->isEmpty() ? new Response(500) : $answers->dequeue();
+        };
+        $session = Session::handed(new Jar(), 'X-Session-Id');
+
+        self::assertSame([200], $session->run(new Each(['https://rpc.example/a']), $send));
+        $session->forget();
+        // Another host's refusal hands nothing: it is the flow's.
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-2']])));
+        self::assertSame([409], $session->run(new Each(['https://other.example/a']), $send));
+        self::assertFalse($session->isOpen());
+        self::assertTrue($answers->isEmpty());
+
+        $named = Session::handed(new Jar(), 'X-Session-Id', null, new Bound(['rpc.example', 'rpc2.example']));
+        $answers->enqueue(new Response(409, Headers::received([['X-Session-Id', 'id-3']])));
+        $answers->enqueue(new Response(200));
+        self::assertSame([200], $named->run(new Each(['https://rpc2.example/a']), $send));
+        self::assertTrue($named->isOpen());
     }
 
     public function testASessionSignedInToIsRefusedWithTheStatusOfItsSignIn(): void

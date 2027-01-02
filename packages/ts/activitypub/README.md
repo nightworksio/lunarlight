@@ -26,6 +26,9 @@ const owned =
 const { actor, activity, name } = await signed.verify(owned, read);
 ```
 
+An inbox reads a delivery's RFC 9421 signature where it carries a
+`Signature-Input`, and the draft's `Signature` header where it does not.
+
 Act on each `name` once, and keep it for ten minutes: within the inbox's window
 a delivery overheard holds a second time. The name is made of what was signed.
 The bytes of a signature are no name, as whoever sees one by ECDSA writes a
@@ -47,9 +50,11 @@ media type it is answered as is read strictly, as by default, or leniently
 (`rules({ media: 'lenient' })`), taking what some servers write that RFC 9110
 does not.
 
-An activity is delivered with `outbox.delivery` and `outbox.sign`, signed by a
-private key read with `signing` (PEM) or `signingJwk`, both of which take a
-`Secret`; `outbox.outcome` says what the inbox's answer means.
+An activity is delivered with `outbox.delivery`, and signed by RFC 9421 with
+`outbox.signMessage` or by the draft with `outbox.sign`. Where an inbox refuses
+one, sign it anew with the other. Either takes a private key read with
+`signing` (PEM) or `signingJwk`, from a `Secret`; `outbox.outcome` says what
+the inbox's answer means. `message` reads and writes RFC 9421's fields.
 
 A key is read by `@nightworksio/lunarlight-crypto`, and every key signs and
 checks through `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust crate

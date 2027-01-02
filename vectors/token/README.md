@@ -117,7 +117,8 @@ its `until`.
 
 A token's hash is `sha256:` and the 64 lowercase hex digits of the SHA-256
 of its UTF-8. A kept hash in capitals, without the prefix or of another
-length is `bad_hash`.
+length is `bad_hash`. A store that keeps the digits alone is read by a call of
+its own, to which the prefix is `bad_hash`.
 
 ## One-time codes
 
@@ -219,6 +220,8 @@ private half where it signs and its public half where it reads.
 - `hash/read/…`: `input` is `{ "written", "token" }`, a kept hash and a
   presented token. `expect` is `{ "ok": true }` where the hash is the
   token's, `{ "ok": false }` where it is not, or `bad_hash`.
+- `hash/hex/…`: as `hash/read/`, with `hex` in the place of `written`: the
+  64 digits without the prefix.
 - `random/…`: `input` is `{ "drawn" }`, in hex the bytes the
   implementation draws, and `expect` is `{ "ok": { "token", "hash" } }`:
   32 of them in base64url and their hash, or `unrandom` where fewer are

@@ -1,11 +1,9 @@
-use std::sync::Arc;
-
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
 use super::{Transition, Zone, Zones, offset};
-use crate::walk::Budget;
+use crate::walk::{Budget, MOST_TIMES_OF_AN_EXPANSION};
 use crate::{Calendar, Limits};
 
 fn at(text: &str) -> Timestamp {
@@ -18,7 +16,7 @@ fn summer() -> Zone {
     let first = at("2025-01-01T00:00:00Z").as_second();
     let spring = at("2026-03-29T01:00:00Z").as_second();
     let autumn = at("2026-10-25T01:00:00Z").as_second();
-    Zone::Defined(Arc::from(vec![
+    Zone::defined(vec![
         Transition {
             at: first,
             from: 3600,
@@ -34,7 +32,7 @@ fn summer() -> Zone {
             from: 7200,
             to: 3600,
         },
-    ]))
+    ])
 }
 
 #[test]
@@ -124,7 +122,7 @@ fn a_defined_zone_reads_a_gap_shifted_and_a_fold_the_first_time() {
 /// A zone of the changes, each an instant, the offset it is from and the
 /// one it is to, in hours.
 fn changes(changes: &[(&str, i64, i64)]) -> Zone {
-    Zone::Defined(
+    Zone::defined(
         changes
             .iter()
             .map(|&(text, from, to)| Transition {
@@ -257,11 +255,11 @@ fn the_offsets_near_an_instant_are_those_in_force_three_days_either_side() {
         from,
         to,
     };
-    let twice = Zone::Defined(Arc::from(vec![
+    let twice = Zone::defined(vec![
         change("2025-01-01T00:00:00Z", 3600, 3600),
         change("2026-03-01T00:00:00Z", 3600, 7200),
         change("2026-03-02T00:00:00Z", 7200, 3600),
-    ]));
+    ]);
     assert_eq!(
         twice.offsets(at("2026-03-03T00:00:00Z").as_second()),
         (3600, 7200)
@@ -271,6 +269,12 @@ fn the_offsets_near_an_instant_are_those_in_force_three_days_either_side() {
     let far = Zone::Database(TimeZone::get("America/New_York").unwrap());
     assert_eq!(far.offsets(i64::MAX), (-18_000, -18_000));
     assert_eq!(far.offsets(i64::MIN).0, far.offsets(i64::MIN).1);
+}
+
+/// The zone `name` names, read.
+fn read(zones: &mut Zones<'_>, name: &str) -> Zone {
+    assert_eq!(zones.reads(name, &mut Budget::new()), Ok(true));
+    zones.get(name).unwrap().clone()
 }
 
 #[test]
@@ -283,20 +287,14 @@ fn a_zone_is_the_file_s_then_the_caller_s_then_none() {
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
     let lookup = |name: &str| (name == "There").then_some(TimeZone::UTC);
     let mut zones = Zones::new(calendar.component(), &lookup, 0, 30_000);
-    let here = zones
-        .get("Here", &mut Budget::new())
-        .unwrap()
-        .unwrap()
-        .clone();
+    let here = read(&mut zones, "Here");
     assert_eq!(
         here.instant(date(2026, 1, 1).at(3, 0, 0, 0)),
         Some(at("2026-01-01T00:00:00Z"))
     );
-    assert!(matches!(
-        zones.get("There", &mut Budget::new()),
-        Ok(Some(Zone::Database(_)))
-    ));
-    assert!(matches!(zones.get("Nowhere", &mut Budget::new()), Ok(None)));
+    assert!(matches!(read(&mut zones, "There"), Zone::Database(_)));
+    assert_eq!(zones.reads("Nowhere", &mut Budget::new()), Ok(false));
+    assert!(zones.get("Nowhere").is_none());
     assert!(!zones.cut_short);
 }
 
@@ -336,7 +334,7 @@ fn a_definition_that_cannot_be_read_is_refused_on_its_line() {
         let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
         let lookup = |_: &str| None;
         let mut zones = Zones::new(calendar.component(), &lookup, 0, 30_000);
-        let error = zones.get("Here", &mut Budget::new()).unwrap_err();
+        let error = zones.reads("Here", &mut Budget::new()).unwrap_err();
         assert_eq!(
             (error.kind(), error.line()),
             ("value", Some(line)),
@@ -355,18 +353,14 @@ fn a_rule_of_a_zone_walked_past_a_cycle_says_so() {
                 END:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
     let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
     let lookup = |_: &str| None;
-    let today = lunarlight_calendar::days(2026, 1, 1);
+    let today = lunarlight_calendar::days(2026, 1, 1).unwrap();
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
         today,
         today.saturating_add(30),
     );
-    let here = zones
-        .get("Here", &mut Budget::new())
-        .unwrap()
-        .unwrap()
-        .clone();
+    let here = read(&mut zones, "Here");
     assert!(zones.cut_short);
     // Its changes are those of the 400 years walked: the last in March 2000.
     assert_eq!(
@@ -388,14 +382,10 @@ fn a_rule_of_a_zone_ends_at_an_until_written_as_a_wall_clock() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
-    let here = zones
-        .get("Here", &mut Budget::new())
-        .unwrap()
-        .unwrap()
-        .clone();
+    let here = read(&mut zones, "Here");
     assert_eq!(
         here.instant(date(2009, 6, 1).at(0, 0, 0, 0)),
         Some(at("2009-05-31T22:00:00Z"))
@@ -422,14 +412,10 @@ fn a_rule_of_a_zone_ends_at_an_until_in_utc_and_makes_the_change_it_names() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
-    let here = zones
-        .get("Here", &mut Budget::new())
-        .unwrap()
-        .unwrap()
-        .clone();
+    let here = read(&mut zones, "Here");
     for (year, utc) in [
         (2008, "2008-05-31T22:00:00Z"),
         (2009, "2009-05-31T22:00:00Z"),
@@ -448,7 +434,7 @@ fn a_wall_clock_in_a_gap_is_read_with_the_offset_from_before_that_gap() {
     // The zone's first change is back from two hours ahead: a gap is read
     // with the offset its own change is from, an hour, and not with the
     // one the first change is from.
-    let zone = Zone::Defined(Arc::from(vec![
+    let zone = Zone::defined(vec![
         Transition {
             at: at("2025-10-26T01:00:00Z").as_second(),
             from: 7200,
@@ -459,7 +445,7 @@ fn a_wall_clock_in_a_gap_is_read_with_the_offset_from_before_that_gap() {
             from: 3600,
             to: 7200,
         },
-    ]));
+    ]);
     let gap = date(2026, 3, 29).at(2, 30, 0, 0);
     assert_eq!(zone.instant(gap), Some(at("2026-03-29T01:30:00Z")));
 }
@@ -479,14 +465,10 @@ fn a_rule_of_a_zone_makes_the_change_at_an_until_written_as_its_wall_clock() {
     let mut zones = Zones::new(
         calendar.component(),
         &lookup,
-        lunarlight_calendar::days(2004, 1, 1),
-        lunarlight_calendar::days(2016, 1, 1),
+        lunarlight_calendar::days(2004, 1, 1).unwrap(),
+        lunarlight_calendar::days(2016, 1, 1).unwrap(),
     );
-    let here = zones
-        .get("Here", &mut Budget::new())
-        .unwrap()
-        .unwrap()
-        .clone();
+    let here = read(&mut zones, "Here");
     for (year, utc) in [
         (2009, "2009-05-31T22:00:00Z"),
         (2010, "2010-05-31T23:00:00Z"),
@@ -497,4 +479,39 @@ fn a_rule_of_a_zone_makes_the_change_at_an_until_written_as_its_wall_clock() {
             "{year}"
         );
     }
+}
+
+#[test]
+fn each_rdate_of_a_zone_is_a_time_the_expansion_names() {
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:STANDARD\r\n\
+                DTSTART:19700101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0000\r\n\
+                RDATE:20200101T000000,20240101T000000\r\nEND:STANDARD\r\n\
+                BEGIN:DAYLIGHT\r\nDTSTART:19800101T000000\r\nTZOFFSETFROM:+0000\r\n\
+                TZOFFSETTO:+0100\r\nRDATE:20220101T000000\r\nEND:DAYLIGHT\r\n\
+                END:VTIMEZONE\r\nEND:VCALENDAR\r\n";
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let lookup = |_: &str| None;
+    let today = lunarlight_calendar::days(2026, 1, 1).unwrap();
+    let read = |budget: &mut Budget| {
+        let mut zones = Zones::new(calendar.component(), &lookup, today, today);
+        assert!(zones.reads("Here", budget).unwrap());
+        let here = zones.get("Here").unwrap().clone();
+        (here, zones.cut_short)
+    };
+    let june = |year| date(year, 6, 1).at(0, 0, 0, 0);
+    // With every time it may name, the zone changes in 2020, 2022 and 2024.
+    let (whole, cut_short) = read(&mut Budget::new());
+    assert!(!cut_short);
+    assert_eq!(whole.instant(june(2021)), Some(at("2021-06-01T00:00:00Z")));
+    assert_eq!(whole.instant(june(2023)), Some(at("2023-05-31T23:00:00Z")));
+    // With one time left, the first RDATE is named and the rest are not.
+    let mut budget = Budget::new();
+    for _ in 1..MOST_TIMES_OF_AN_EXPANSION {
+        assert!(budget.names());
+    }
+    let (cut, cut_short) = read(&mut budget);
+    assert!(cut_short);
+    assert_eq!(cut.instant(june(2021)), Some(at("2021-06-01T00:00:00Z")));
+    assert_eq!(cut.instant(june(2023)), Some(at("2023-06-01T00:00:00Z")));
+    assert!(!budget.names());
 }

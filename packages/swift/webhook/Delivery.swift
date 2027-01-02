@@ -1,6 +1,7 @@
 import CLunarlight
 import Foundation
 import Lunarlight
+import LunarlightOpenID
 import LunarlightSecret
 
 /// A delivery as it arrived.
@@ -63,7 +64,7 @@ public struct Delivery: Sendable, Redacting {
         let listed = keys.map { $0.written(into: &secrets) }
         var members: [JSON.Member] = [
             JSON.Member("headers", written(headers, into: &secrets)), JSON.Member("keys", .list(listed)),
-            JSON.Member("now", .text(Instant.written(clock()))), scheme.member,
+            JSON.Member("now", try Instant.written(at: clock())), scheme.member,
         ]
         if let method { members.append(JSON.Member("method", .text(method))) }
         if let url { members.append(JSON.Member("url", .text(url))) }
@@ -75,8 +76,9 @@ public struct Delivery: Sendable, Redacting {
         let credentials = secrets.credentials
         return try refusing {
             try Verified { frame in
-                lunarlight_webhook_verify(
-                    given, given.count, body, body.count, try frame.lend(credentials), &frame.handle,
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_verify(
+                    given, given.count, body, body.count, listed.start, listed.count, &frame.handle,
                     &frame.failure)
             }
         }
@@ -119,6 +121,26 @@ public struct Verified: Sendable, CustomStringConvertible {
     public let id: String?
     /// Until when its signed time is accepted, where something signed a time.
     public let until: Date?
+    /// The id of the key that held, where it has one. An application that
+    /// takes one service's deliveries for several of its accounts tells them
+    /// apart by it.
+    public let key: String?
+    /// The SHA-256 of the body it was checked with, in lower-case hex, and
+    /// none for a token, which covers no body. A reader holds the bytes it
+    /// reads to it, so that what it reads is what was checked.
+    public let digest: String?
+
+    /// What `token` proved, which ``once(_:until:)`` accepts once: a delivery
+    /// under the scheme `openid`, presented rather than signed, whose id is the
+    /// token's and whose signed time is accepted until the token is. It names
+    /// no key and no digest, as a token covers no body. A token is presented
+    /// again and again until it expires, so a caller that takes each once
+    /// refuses it a second time.
+    public init(_ token: IDToken) throws {
+        try self.init { frame in
+            lunarlight_id_token_verified(frame.lend(token.handle), &frame.handle, &frame.failure)
+        }
+    }
 
     /// The delivery `call` answers, with what proved it.
     init(_ call: (Frame) throws -> LunarlightStatus) throws {
@@ -133,21 +155,28 @@ public struct Verified: Sendable, CustomStringConvertible {
         self.proof = proven.proof
         self.id = proven.id
         self.until = proven.until
+        self.key = proven.key
+        self.digest = proven.digest
     }
 
     /// What the engine says was proven. Its id and its time are null where
-    /// nothing signed says them.
+    /// nothing signed says them, its key where the key has no id, and its
+    /// digest for a token.
     struct Proven {
         let scheme: String
         let proof: Proof
         let id: String?
         let until: Date?
+        let key: String?
+        let digest: String?
 
         init(_ read: JSON) throws {
             self.scheme = try read.needed("scheme", \.asText)
             self.proof = try read.needed("proof") { $0.asOne(of: Proof.self) }
             self.id = try read.nullable("id", \.asText)
             self.until = try read.nullable("until", \.asInstant)
+            self.key = try read.nullable("key", \.asText)
+            self.digest = try read.nullable("digest", \.asText)
         }
     }
 
@@ -159,10 +188,10 @@ public struct Verified: Sendable, CustomStringConvertible {
     ///   unidentified for one nothing says which delivery it is of, and
     ///   unkept, with its cause, for one the store failed to keep.
     public func once(_ seen: some Seen, until moment: Date) async throws -> Verified {
-        let written = Array(Instant.written(moment).utf8)
+        let until = Instant.kept(until: moment)
         let read = try await kept { frame in
             lunarlight_verified_once(
-                frame.lend(handle), written, written.count, &frame.buffer, &frame.task, &frame.failure)
+                frame.lend(handle), until, &frame.buffer, &frame.task, &frame.failure)
         } by: { question in
             let id = try question.needed("id", \.asText)
             return .bool(try await seen.insert(id, until: try question.needed("until", \.asInstant)))
@@ -237,7 +266,7 @@ extension Delivery {
     ) throws -> [HeaderField] {
         var secrets: [Secret] = []
         var members: [JSON.Member] = [
-            JSON.Member("key", key.written(into: &secrets)), JSON.Member("at", .text(Instant.written(moment))),
+            JSON.Member("key", key.written(into: &secrets)), JSON.Member("at", try Instant.written(at: moment)),
             scheme.member,
         ]
         for (name, text) in [("id", id), ("method", method), ("url", url)] {
@@ -248,8 +277,9 @@ extension Delivery {
         let read: JSON
         do {
             read = try engine.json { frame in
-                lunarlight_webhook_sign(
-                    given, given.count, body, body.count, try frame.lend(credentials), &frame.buffer,
+                let listed = try frame.lend(credentials)
+                return lunarlight_webhook_sign(
+                    given, given.count, body, body.count, listed.start, listed.count, &frame.buffer,
                     &frame.failure)
             }
         } catch let said as EngineError where !said.isEveryones {

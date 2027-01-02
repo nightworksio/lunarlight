@@ -1,9 +1,11 @@
-//! `vectors/problem/`, through the surface's `problem` module.
+//! `vectors/problem/`, through the surface's `problem` module. The surface
+//! takes texts and says no message, so `told/` is marked
+//! `PASSED-OVER-BY-BRIDGE.md`.
 
 #![cfg(feature = "problem")]
 
 use crate::surface::problem::{document, explained, folded, retry};
-use lunarlight_testkit::vectors::{Vector, answer_vectors};
+use lunarlight_testkit::vectors::{Vector, answer_vectors_with, carried};
 use serde_json::{Value, json};
 
 /// The directory of the vectors, read whole when the test runs.
@@ -53,14 +55,20 @@ fn document_text(answered: &str) -> &str {
 
 #[test]
 fn every_problem_vector_is_answered_through_the_bridge() {
-    let ran = answer_vectors(VECTORS, "problem", |vector: Vector| {
-        // The surface takes texts, and says no message.
-        if vector.case.starts_with("told/") {
-            return (vector.expect.clone(), vector.expect);
-        }
-        let answer = answer(&vector.case, &vector.input);
-        (vector.expect, answer)
-    })
+    let kept: Vec<String> = carried(VECTORS, "BRIDGE")
+        .unwrap()
+        .into_iter()
+        .map(|(case, _)| case)
+        .collect();
+    let ran = answer_vectors_with(
+        VECTORS,
+        "problem",
+        |case, text| kept.iter().any(|carried| carried == case).then_some(text),
+        |vector: Vector| {
+            let answer = answer(&vector.case, &vector.input);
+            (vector.expect, answer)
+        },
+    )
     .unwrap();
     assert!(ran > 0, "vectors/problem holds no vector");
 }

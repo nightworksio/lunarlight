@@ -17,7 +17,7 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self.reason() {
-            Reason::TooLong | Reason::Depth | Reason::Items => {
+            Reason::TooLong { .. } | Reason::Depth { .. } | Reason::Items { .. } => {
                 (messages::cbor_means_larger(), messages::cbor_todo_larger())
             }
             _ => (messages::cbor_means_other(), messages::cbor_todo_other()),

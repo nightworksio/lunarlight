@@ -1,7 +1,7 @@
 use std::future::pending;
 
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream, sendable};
+use lunarlight_testkit::{ScriptedDialer, ScriptedStream, StoppedClock, StoppedTimer, sendable};
 
 use super::*;
 use crate::address::Address;
@@ -60,8 +60,8 @@ fn delivered(
     dialogue: Dialogue,
     waits: Waits,
 ) -> (Result<Reply, Error>, Duration) {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let work = deliver(dialer, HOST, port, dialogue, waits, &clock, &timer);
     let outcome = timer.ran(work).unwrap();
     let took = clock.now().duration_since(Timestamp::UNIX_EPOCH);
@@ -179,12 +179,13 @@ fn the_greeting_waits_from_the_dial_so_a_dial_that_never_ends_ends_too() {
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
     assert_eq!(error.stage(), Some(Stage::Greeting));
     assert_eq!(took, SECOND * 30);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
 fn a_greeting_that_comes_late_but_in_time_is_taken() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers_at(GREETING, Duration::from_mins(4), &timer)
         .expects(EHLO)
@@ -205,15 +206,15 @@ fn a_greeting_that_comes_late_but_in_time_is_taken() {
 
 #[test]
 fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers(GREETING)
         .expects(EHLO)
         .answers("250 smtp.example.org\r\n")
         .expects("MAIL FROM:<releases@example.org>\r\n")
         .answers_at("250 2.1.0", MINUTE * 3, &timer)
-        .answers_at(" ok\r\n", MINUTE * 6, &timer);
+        .silent();
     let dialer = ScriptedDialer::default().opening(&tls(), stream);
     let work = deliver(
         &dialer,
@@ -231,6 +232,7 @@ fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
         clock.now().duration_since(Timestamp::UNIX_EPOCH),
         jiff::SignedDuration::from_mins(5)
     );
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -395,6 +397,7 @@ fn a_connection_closed_before_its_reply_is_broken() {
         "the server closed the connection before its reply"
     );
     assert_eq!(dialer.transcript().last().unwrap(), "CLOSE");
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -446,6 +449,11 @@ fn bytes_received_ahead_of_tls_in_a_read_of_their_own_are_refused_by_the_connect
     assert_eq!(error.unanswered(), Some(UnansweredKind::Broken));
     assert_eq!(error.stage(), Some(Stage::StartTls));
     assert_eq!(dialer.transcript().last().unwrap(), "CLOSE");
+    // What came ahead is refused unread, and is all that is left.
+    assert_eq!(
+        dialer.finish().unwrap_err().to_string(),
+        "what was asked is not what was scripted\n- scripted, and not asked: S: 250 injected"
+    );
 }
 
 #[test]
@@ -497,6 +505,7 @@ fn quit_and_the_close_are_given_up_on_together_after_the_wait_for_quit() {
     let (outcome, took) = delivered(&dialer, 465, sending(Opening::Tls), waits);
     assert!(outcome.unwrap_err().transient());
     assert_eq!(took, SECOND * 7);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -509,8 +518,8 @@ fn a_place_that_cannot_be_reached_or_is_no_place_is_unanswered_before_any_stage(
     assert_eq!(dialer.finish(), Ok(()));
 
     let dialer = ScriptedDialer::default();
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     for (host, port) in [("not a host", 25), (HOST, 0)] {
         let work = deliver(
             &dialer,
@@ -527,6 +536,7 @@ fn a_place_that_cannot_be_reached_or_is_no_place_is_unanswered_before_any_stage(
         assert!(!error.to_string().contains("not a host"));
     }
     assert_eq!(dialer.dialed(), []);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
@@ -574,11 +584,11 @@ struct Stalling {
 }
 
 impl Stream for Stalling {
-    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, HttpError> {
+    async fn read(&mut self, buffer: &mut [u8]) -> Result<usize, SocketError> {
         self.inner.read(buffer).await
     }
 
-    async fn write(&mut self, text: SecretText) -> Result<(), HttpError> {
+    async fn write(&mut self, text: SecretText) -> Result<(), SocketError> {
         if self.left == 0 {
             return pending().await;
         }
@@ -586,7 +596,7 @@ impl Stream for Stalling {
         self.inner.write(text).await
     }
 
-    async fn start_tls(&mut self) -> Result<(), HttpError> {
+    async fn start_tls(&mut self) -> Result<(), SocketError> {
         self.inner.start_tls().await
     }
 
@@ -600,7 +610,7 @@ impl Stream for Stalling {
 }
 
 impl Dialer for Held {
-    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+    async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, SocketError> {
         let inner = self.dialer.dial(dial).await?;
         Ok(Box::new(Stalling {
             inner,
@@ -619,7 +629,7 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
     assert!(
         parts
             .iter()
-            .all(|block| block.len() <= BLOCK && block.ends_with("\r\n"))
+            .all(|block| block.len() <= MOST_BLOCK_BYTES && block.ends_with("\r\n"))
     );
     assert_eq!(parts.concat(), data);
     let mut stream = ScriptedStream::default().answers(GREETING);
@@ -642,13 +652,14 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
     assert!(!error.perhaps_delivered());
     assert_eq!(took, SECOND * 9);
+    assert_eq!(dialer.dialer.finish(), Ok(()));
 }
 
 #[test]
 fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
     assert_eq!(blocks(""), Vec::<&str>::new());
     assert_eq!(blocks(".\r\n"), [".\r\n"]);
-    let long = "y".repeat(BLOCK + 1);
+    let long = "y".repeat(MOST_BLOCK_BYTES + 1);
     let data = format!("a\r\n{long}\r\nb\r\n");
     assert_eq!(
         blocks(&data),
@@ -658,10 +669,10 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
             "b\r\n".to_owned()
         ]
     );
-    let exact = format!("{}\r\n", "z".repeat(BLOCK - 2));
+    let exact = format!("{}\r\n", "z".repeat(MOST_BLOCK_BYTES - 2));
     assert_eq!(blocks(&format!("{exact}.\r\n")), [exact.as_str(), ".\r\n"]);
     // Lines that fill a block to its last byte are one block.
-    let filling = format!("a\r\n{}\r\n", "z".repeat(BLOCK - 5));
+    let filling = format!("a\r\n{}\r\n", "z".repeat(MOST_BLOCK_BYTES - 5));
     assert_eq!(
         blocks(&format!("{filling}.\r\n")),
         [filling.as_str(), ".\r\n"]
@@ -675,7 +686,7 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
 #[test]
 fn a_read_takes_8_kib_at_most_and_a_block_64() {
     assert_eq!(MOST_READ, 8_192);
-    assert_eq!(BLOCK, 65_536);
+    assert_eq!(MOST_BLOCK_BYTES, 65_536);
 }
 
 #[test]
@@ -705,8 +716,8 @@ fn the_waits_are_rfc_5321s_and_lowered_together() {
 
 #[test]
 fn a_delivery_can_be_handed_to_another_thread() {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let dialer = ScriptedDialer::default();
     drop(sendable(deliver(
         &dialer,
@@ -727,6 +738,7 @@ fn a_delivery_can_be_handed_to_another_thread() {
         &clock,
         &timer,
     )));
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 /// A dialogue that signs in with a password bound to `hosts`.
@@ -757,6 +769,7 @@ fn a_bound_credential_signs_in_to_no_other_host() {
         let (outcome, took) = delivered(&dialer, 465, dialogue, Waits::default());
         assert_eq!(took, Duration::ZERO);
         assert!(dialer.transcript().is_empty(), "{dialer:?}");
+        assert_eq!(dialer.finish(), Ok(()));
         let error = outcome.clone().unwrap_err();
         assert_eq!(error.unanswered(), Some(UnansweredKind::Refused));
         assert_eq!(
@@ -771,8 +784,8 @@ fn a_bound_credential_signs_in_to_no_other_host() {
 }
 
 /// A connection that stays plain is no place for a credential bound to
-/// TLS, though the dialogue allows cleartext; one whose binding takes a
-/// plain connection is dialed.
+/// TLS, though the dialogue allows cleartext, and nothing is dialed; one
+/// whose binding takes a plain connection is dialed.
 #[test]
 fn a_bound_credential_is_not_written_to_a_plain_connection() {
     let dialer = ScriptedDialer::default();
@@ -780,28 +793,32 @@ fn a_bound_credential_is_not_written_to_a_plain_connection() {
     let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
     let refused = misdirected(outcome).unwrap();
     assert_eq!(refused.0, "plain");
+    assert_eq!(dialer.finish(), Ok(()));
 
     let password: Secret<String> = Secret::named("PASSWORD", "secret".to_owned());
     let taking = lunarlight_secret::Bound::new([HOST]).unwrap().over_plain();
     let auth = Auth::plain("sender", password.bound_to(taking)).unwrap();
     let dialogue = sending(Opening::Plain).signing_in(auth).cleartext_allowed();
+    let dialer = ScriptedDialer::default().unreached(&plain(25));
     let (outcome, _) = delivered(&dialer, 25, dialogue, Waits::default());
     assert_eq!(misdirected(outcome), None);
+    assert_eq!(dialer.finish(), Ok(()));
 }
 
 /// To its own host the dial is made, by TLS or turned to it: the dialer
-/// here opens nothing, so what ends the delivery is the dialer's word.
+/// here reaches nothing, so what ends the delivery is the dialer's word.
 #[test]
 fn a_bound_credential_signs_in_to_its_host() {
-    for opening in [Opening::Tls, Opening::StartTls] {
-        let dialer = ScriptedDialer::default();
+    for (opening, dial) in [(Opening::Tls, tls()), (Opening::StartTls, plain(465))] {
+        let dialer = ScriptedDialer::default().unreached(&dial);
         let dialogue = bound_to(&[HOST, "mail.example.org"], opening);
         let (outcome, _) = delivered(&dialer, 465, dialogue, Waits::default());
-        assert_eq!(dialer.transcript().len(), 1, "{dialer:?}");
+        assert_eq!(dialer.finish(), Ok(()));
         assert_eq!(misdirected(outcome), None);
     }
     // And a credential bound to nothing goes where it is sent.
-    let dialer = ScriptedDialer::default();
+    let dialer = ScriptedDialer::default().unreached(&tls());
     let (outcome, _) = delivered(&dialer, 465, signing_in(Opening::Tls), Waits::default());
     assert_eq!(misdirected(outcome), None);
+    assert_eq!(dialer.finish(), Ok(()));
 }

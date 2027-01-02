@@ -8,13 +8,13 @@ batch in JSON and over HTTP, with the engine of the Rust crate
 ```go
 import "github.com/nightworksio/lunarlight-go/cloudevents"
 
-event, err := cloudevents.New("7f3a", "/orders", "com.example.order.placed",
+event, err := cloudevents.New(ctx, "7f3a", "/orders", "com.example.order.placed",
 	cloudevents.WithTime("2026-12-26T09:30:00Z"),
 	cloudevents.WithExtension("tenant", "acme"),
 	cloudevents.WithJSON([]byte(`{"total":1250}`)))
-message, err := cloudevents.Binary(event) // message.Header, message.Body
+message, err := cloudevents.Binary(ctx, event) // message.Header, message.Body
 
-received, err := cloudevents.Read(request.Header, body, cloudevents.DefaultLimits())
+received, err := cloudevents.Read(ctx, request.Header, body, cloudevents.DefaultLimits())
 received.Events[0].Data().Bytes() // {"total":1250}
 ```
 
@@ -28,8 +28,8 @@ writes it, which is passed on byte for byte: a number past what a float
 holds comes through a hop unchanged.
 
 `ReadJSON` and `WriteJSON` read and write one event in JSON, and `ReadBatch`
-and `WriteBatch` a batch. `Binary`, `Structured` and `Batched` write one over
-HTTP, and `Read` reads a request or a response in whichever mode it came. It
+and `WriteBatch` a batch. `ReadEachOfBatch` answers for each event of a batch
+by itself. `Binary`, `Structured` and `Batched` write one over HTTP, and `Read` reads a request or a response in whichever mode it came. It
 hands the engine the headers of the event alone, since any other may hold a
 credential.
 

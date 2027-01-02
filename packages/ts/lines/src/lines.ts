@@ -1,6 +1,6 @@
 // The lines of a text, indexed once and asked many times.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, counted as whole, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { LinesError } from './error.ts';
 import { Position, type Unit, continues, counted, weight } from './position.ts';
@@ -91,11 +91,14 @@ export class Lines {
      * A line end is on the line it ends. A byte inside a character is on the character's line. An
      * offset past the end of the text is on the last line, where the text ends, so every offset has
      * a line; ask {@link Lines.position} for an answer that refuses it.
+     *
+     * @throws {RangeError} where `offset` is no offset: not a whole number, or below 0
      */
     lineOf(offset: number): number {
+        whole(offset, 'an offset');
         let [low, high] = [0, this.#starts.length];
         while (low < high) {
-            const middle = (low + high) >>> 1;
+            const middle = Math.floor((low + high) / 2);
             if (Number(this.#starts[middle]) <= offset) {
                 low = middle + 1;
             } else {

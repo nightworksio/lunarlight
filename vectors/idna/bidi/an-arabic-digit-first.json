@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "bidi/an-arabic-digit-first",
+  "input": {
+    "labels": [
+      "\u0661"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

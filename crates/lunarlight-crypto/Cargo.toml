@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["crypto", "jwk", "pem", "der", "signature"]
+categories = ["cryptography", "encoding"]
 
 [features]
 # A password's hash made and checked, in the forms `password` reads and
@@ -31,18 +33,22 @@ hmac.workspace = true
 # The time a VAPID token is made at, which the caller's clock gives, and
 # the whole second it is in, which the token's expiry counts from.
 jiff.workspace = true
-# Whether a text is hexadecimal digits in lower case, which it hands on.
+# The numbers a kept password's hash names, read from their digits.
 lunarlight-bytes.workspace = true
 # A passkey's public key, which is a `COSE_Key` in CTAP2's canonical CBOR.
 lunarlight-cbor.workspace = true
 lunarlight-clock.workspace = true
 # Base64 and hexadecimal, each written in one spelling and read back as
 # strictly: how a PEM body, a JWK's members, a digest and the salt and the
-# hash of a password are written, and what it hands on.
+# hash of a password are written.
 lunarlight-encoding.workspace = true
 # The grammar a name a certificate is made out to in DNS is held to, which
 # every component holds a host's name to.
 lunarlight-idna.workspace = true
+# A JWK, a JWS's header and a token's claims read as a stranger's JSON is
+# read: within bounds, and with each key of an object once, so that no two
+# readers keep two keys of one text.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # A hash and a framing found again by their names, as every closed set is.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
@@ -56,8 +62,7 @@ lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 # PBKDF2 over HMAC-SHA512, behind `password`, for Qt's form.
 pbkdf2 = { workspace = true, optional = true }
-# Reading a JWK and a JWK set, which are JSON. The text is bounded before it
-# is read, and the parser bounds how deep it goes.
+# The JSON value a JWK, a JWK set and a token are read into.
 serde_json.workspace = true
 # The hashes a digest is taken with, the digest of parts and the buckets
 # read from it among them, and an HMAC over each: a hash has one answer, so
@@ -79,3 +84,6 @@ lunarlight-testkit = { workspace = true, features = ["described", "rand", "table
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

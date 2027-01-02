@@ -1,0 +1,10 @@
+{
+  "component": "ident",
+  "case": "vat/unissued/pl-all-zeros",
+  "input": {
+    "text": "PL0000000000"
+  },
+  "expect": {
+    "error": "unissued"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "markdown",
+  "case": "chat/held/errors/emphasis-that-is-a-sigil",
+  "input": {
+    "profile": {
+      "sigils": [
+        "@",
+        "\uff20",
+        "\ufe6b",
+        "#",
+        "*"
+      ],
+      "emphasis": "*"
+    },
+    "own": {}
+  },
+  "expect": {
+    "error": "emphasis"
+  }
+}

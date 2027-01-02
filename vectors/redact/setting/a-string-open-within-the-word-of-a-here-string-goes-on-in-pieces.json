@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-open-within-the-word-of-a-here-string-goes-on-in-pieces",
+  "input": {
+    "pieces": [
+      "--p",
+      "assword",
+      "-s",
+      "tdin <<<one",
+      "\"two\n",
+      "thr",
+      "ee four",
+      "\" ",
+      "shown"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "--password-stdin <<<[REDACTED]\n[REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

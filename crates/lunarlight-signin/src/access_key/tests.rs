@@ -1,13 +1,14 @@
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_store::{FailedKind, StoreError};
-use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::{FakeRandom, KvCall};
 
 use super::*;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::sealed::CookieKeys;
 use crate::session::IrrevocableSessions;
 use crate::testing::{
-    Counting, Crowded, NOW, Ports, Reached, Recorded, begun, headers, keys, run, session, shared,
+    NOW, Ports, Reached, Recorded, begun, counted_kv, crowded_kv, headers, keys, kinds, run,
+    session, shared,
 };
 
 /// The account most tests make keys for.
@@ -41,7 +42,7 @@ fn made(
     held: &Ports,
     maker: &Maker,
     asked: &NewKey,
-) -> Result<MadeKey, SignInRefusal> {
+) -> Result<MadeKey, SignInError> {
     telling(
         keys,
         held,
@@ -59,7 +60,7 @@ fn telling(
     contacts: &Reached,
     told: &Recorded,
     (maker, asked): (&Maker, &NewKey),
-) -> Result<MadeKey, SignInRefusal> {
+) -> Result<MadeKey, SignInError> {
     let ports = KeyPorts {
         contacts,
         outbox: told,
@@ -72,17 +73,13 @@ fn telling(
 }
 
 /// What a request that carries `authorization` is answered.
-fn carried(
-    keys: &AccessKeys,
-    held: &Ports,
-    authorization: &str,
-) -> Result<AccessKey, SignInRefusal> {
+fn carried(keys: &AccessKeys, held: &Ports, authorization: &str) -> Result<AccessKey, SignInError> {
     let headers = headers(&[("authorization", authorization)]);
     run(keys.check(&*held.kv, &held.clock, &headers))
 }
 
 /// What a request that carries the key `text` is answered.
-fn checked(keys: &AccessKeys, held: &Ports, text: &str) -> Result<AccessKey, SignInRefusal> {
+fn checked(keys: &AccessKeys, held: &Ports, text: &str) -> Result<AccessKey, SignInError> {
     carried(keys, held, &format!("Bearer {text}"))
 }
 
@@ -102,8 +99,8 @@ fn faults(keys: &AccessKeys, held: &Ports) -> Vec<Option<KeyFault>> {
 }
 
 /// The refusal of a key for `reason`.
-fn fault(reason: KeyFault) -> SignInRefusal {
-    SignInRefusal::AccessKey { reason }
+fn fault(reason: KeyFault) -> SignInError {
+    SignInError::AccessKey { reason }
 }
 
 #[test]
@@ -147,7 +144,7 @@ fn a_request_that_carries_a_key_is_from_whoever_made_it() {
     assert_eq!((key.id(), key.subject()), (made.entry().id(), ADA));
     assert_eq!(key.granted(&["notes:read"]), Ok(()));
     let needs: &'static [&'static str] = &["notes:read", "notes:write"];
-    assert_eq!(key.granted(needs), Err(SignInRefusal::Scope { needs }));
+    assert_eq!(key.granted(needs), Err(SignInError::Scope { needs }));
 }
 
 #[test]
@@ -155,11 +152,11 @@ fn a_request_with_no_key_is_asked_for_one() {
     let held = Ports::seeded(1);
     let access = access_keys();
     let none = run(access.check(&*held.kv, &held.clock, &HeaderMap::new()));
-    assert_eq!(none, Err(SignInRefusal::NoBearer { needs: &[] }));
+    assert_eq!(none, Err(SignInError::NoBearer { needs: &[] }));
     let basic = carried(&access, &held, "Basic YWxhZGRpbjpvcGVuc2VzYW1l");
-    assert_eq!(basic, Err(SignInRefusal::NoBearer { needs: &[] }));
+    assert_eq!(basic, Err(SignInError::NoBearer { needs: &[] }));
     let empty = carried(&access, &held, "Bearer");
-    assert_eq!(empty, Err(SignInRefusal::Unread));
+    assert_eq!(empty, Err(SignInError::Unread));
 }
 
 #[test]
@@ -172,7 +169,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let other = if &text[at..=at] == "0" { "1" } else { "0" };
         [&text[..at], other, &text[at + 1..]].concat()
     };
-    let counted = Counting::over(&held.kv);
+    let counted = counted_kv(&held.kv);
     for wrong in [
         swapped(5),
         swapped(44),
@@ -191,7 +188,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let refused = run(access.check(&counted, &held.clock, &headers));
         assert_eq!(refused, Err(fault(KeyFault::Mistyped)));
     }
-    assert_eq!(counted.calls(), [] as [(&str, String); 0]);
+    assert_eq!(counted.calls(), []);
 }
 
 #[test]
@@ -254,11 +251,14 @@ fn a_use_is_written_at_most_once_an_hour() {
     let made = made(&access, &held, &ada(), &reading()).unwrap();
     let used = || listed(&access, &held, ADA)[0].used();
     let ask = || {
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let bearer = format!("Bearer {}", made.secret().expose());
         let headers = headers(&[("authorization", bearer.as_str())]);
         let key = run(access.check(&counted, &held.clock, &headers)).unwrap();
-        let wrote = counted.calls().iter().any(|(call, _)| *call == "set_if");
+        let wrote = counted
+            .calls()
+            .iter()
+            .any(|(call, _)| *call == KvCall::SetIf);
         (key.used(), wrote)
     };
     assert_eq!(ask(), (Some(NOW), true));
@@ -279,7 +279,7 @@ fn a_use_another_request_wrote_first_is_let_be() {
     let held = Ports::seeded(1);
     let access = access_keys();
     let made = made(&access, &held, &ada(), &reading()).unwrap();
-    let crowded = Crowded::of(&held.kv, "access-key", 1);
+    let crowded = crowded_kv(&held.kv, "access-key", 1);
     let bearer = format!("Bearer {}", made.secret().expose());
     let headers = headers(&[("authorization", bearer.as_str())]);
     assert!(run(access.check(&crowded, &held.clock, &headers)).is_ok());
@@ -332,15 +332,18 @@ fn a_key_of_somebody_else_s_is_refused_as_one_that_is_not_there() {
     let access = access_keys();
     let adas = made(&access, &held, &ada(), &reading()).unwrap();
     let revoking = |id: &str| {
-        let counted = Counting::over(&held.kv);
+        let counted = counted_kv(&held.kv);
         let answered = run(access.revoke(&counted, "account-8", id));
-        (answered, counted.calls())
+        (answered, kinds(&counted))
     };
-    let missing = Err(SignInRefusal::NotFound { hidden: None });
+    let missing = Err(SignInError::NotFound { hidden: None });
     let theirs = revoking(adas.entry().id());
     assert_eq!(
         theirs,
-        (missing.clone(), vec![("get", "access-key".to_owned())])
+        (
+            missing.clone(),
+            vec![(KvCall::Get, "access-key".to_owned())]
+        )
     );
     assert_eq!(theirs, revoking(&"0".repeat(64)));
     for id in ["", "no-id", &adas.entry().id().to_uppercase()] {
@@ -356,9 +359,9 @@ fn a_key_that_could_not_be_revoked_is_not_said_to_be() {
         let access = access_keys();
         let made = made(&access, &held, &ada(), &reading()).unwrap();
         // The first read says whose it is, and those after it take it away.
-        let crowded = Crowded::of(&held.kv, "access-key", busy + 1);
+        let crowded = crowded_kv(&held.kv, "access-key", busy + 1);
         let answered = run(access.revoke(&crowded, ADA, made.entry().id()));
-        let refused = (!holds).then_some(SignInRefusal::Store {
+        let refused = (!holds).then_some(SignInError::Store {
             failed: FailedKind::Unavailable,
         });
         assert_eq!(answered.err(), refused, "{busy}");
@@ -390,7 +393,7 @@ fn a_key_has_no_scope_its_maker_does_not_have() {
         let asked = reading().scope(scope);
         made(&access, &held, maker, &asked).unwrap_err()
     };
-    let unmade = |reason| SignInRefusal::Unmade { reason };
+    let unmade = |reason| SignInError::Unmade { reason };
     assert_eq!(refused(&ada(), "notes:delete"), unmade(Unmade::Beyond));
     assert_eq!(refused(&ada(), "notes write"), unmade(Unmade::Scope));
     assert_eq!(refused(&ada(), ""), unmade(Unmade::Scope));
@@ -431,14 +434,14 @@ fn a_key_is_made_within_its_bounds() {
         (lasting(DAY * 366 + second), Some(Unmade::Lasts)),
     ];
     for (asked, reason) in answers {
-        let refused = reason.map(|reason| SignInRefusal::Unmade { reason });
+        let refused = reason.map(|reason| SignInError::Unmade { reason });
         assert_eq!(made(&access, &held, &ada(), &asked).err(), refused);
     }
     let short = access_keys().longest(DAY);
     assert!(made(&short, &held, &ada(), &lasting(DAY)).is_ok());
     let refused = made(&short, &held, &ada(), &lasting(DAY + second));
     let reason = Unmade::Lasts;
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Unmade { reason });
+    assert_eq!(refused.unwrap_err(), SignInError::Unmade { reason });
 }
 
 #[test]
@@ -462,7 +465,7 @@ fn a_person_holds_so_many_keys_and_no_more() {
     made(&access, &held, &ada(), &reading()).unwrap();
     let reason = Unmade::TooMany;
     let refused = made(&access, &held, &ada(), &reading()).unwrap_err();
-    assert_eq!(refused, SignInRefusal::Unmade { reason });
+    assert_eq!(refused, SignInError::Unmade { reason });
     assert!(made(&access, &held, &bo(), &reading()).is_ok());
     run(access.revoke(&*held.kv, ADA, first.entry().id())).unwrap();
     assert!(made(&access, &held, &ada(), &reading()).is_ok());
@@ -487,7 +490,7 @@ fn a_key_that_opens_nothing_is_listed_as_such_and_does_not_count() {
     assert_eq!(gone, Err(fault(KeyFault::Unknown)));
     let reason = Unmade::TooMany;
     let refused = made(&access, &held, &ada(), &reading()).unwrap_err();
-    assert_eq!(refused, SignInRefusal::Unmade { reason });
+    assert_eq!(refused, SignInError::Unmade { reason });
     // A reset ends both, and says so.
     run(Sessions::new().end_all(&*held.kv, &held.clock, ADA)).unwrap();
     assert_eq!(faults(&access, &held), [Some(KeyFault::Ended); 2]);
@@ -508,7 +511,7 @@ fn a_mark_is_one_a_scanner_can_look_for() {
     for mark in ["", "a", "abcdefghijklmnopq", "1a", "Ab", "aB", "a_b", "a.b"] {
         let refused = AccessKeys::new(mark, Sessions::new()).unwrap_err();
         let what = "access keys' mark";
-        assert_eq!(refused, SignInRefusal::Setting { what }, "{mark}");
+        assert_eq!(refused, SignInError::Setting { what }, "{mark}");
     }
 }
 
@@ -520,7 +523,7 @@ fn no_key_is_made_from_nothing() {
         ..Ports::seeded(1)
     };
     let refused = made(&access, &dry, &ada(), &reading()).unwrap_err();
-    assert_eq!(refused, SignInRefusal::Unrandom);
+    assert_eq!(refused, SignInError::Unrandom);
     assert_eq!(keys(&dry, &[]), Vec::<Vec<String>>::new());
 }
 
@@ -530,7 +533,7 @@ fn a_store_that_does_not_answer_admits_no_key() {
     let access = access_keys().prefix("notes");
     let made = made(&access, &held, &ada(), &reading()).unwrap();
     assert_eq!(keys(&held, &["notes"]).len(), 2);
-    let down = SignInRefusal::Store {
+    let down = SignInError::Store {
         failed: FailedKind::Unavailable,
     };
     held.kv.fail_next(StoreError::unavailable("down"));
@@ -580,8 +583,8 @@ fn a_person_is_told_of_a_key_made_for_them_by_the_name_it_has() {
     // Where the person cannot be looked up no key is made, and one that is
     // refused is no news.
     let before = keys(&held, &[]);
-    let unanswered = telling(&access, &held, &Reached(Err(Unkept)), &told, asked);
-    assert_eq!(unanswered.unwrap_err(), SignInRefusal::Accounts);
+    let unanswered = telling(&access, &held, &Reached(Err(AccountsError)), &told, asked);
+    assert_eq!(unanswered.unwrap_err(), SignInError::Accounts);
     let beyond = reading().scope("notes:delete");
     assert!(telling(&access, &held, &ada_at, &told, (&ada(), &beyond)).is_err());
     assert_eq!(keys(&held, &[]), before);
@@ -597,7 +600,7 @@ fn a_person_makes_a_key_soon_after_they_signed_in_and_a_key_whenever() {
     held.later(1);
     let before = keys(&held, &[]);
     let late = made(&access, &held, &ada(), &reading()).unwrap_err();
-    assert_eq!(late, SignInRefusal::NotFresh);
+    assert_eq!(late, SignInError::NotFresh);
     assert_eq!(keys(&held, &[]), before);
     let longer = access_keys().fresh(Duration::from_secs(601));
     assert!(made(&longer, &held, &ada(), &reading()).is_ok());

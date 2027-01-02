@@ -11,6 +11,11 @@
 //! `+Inf` last. A number is written as ECMAScript writes it, so that every
 //! language writes the same text, and one that is no number or is infinite
 //! as Prometheus spells it.
+//!
+//! A metric whose family Prometheus would refuse is left out, so that the
+//! rest are still scraped: one with no name, one whose name is written as an
+//! earlier metric's, or one with an attribute written `__name__` or with no
+//! name. Prometheus takes nothing of a text with one such family.
 
 use lunarlight_exposition::{Family, MetricType, Part, Sample, Writing, name, number};
 
@@ -23,11 +28,26 @@ pub const CONTENT_TYPE: &str = Writing::text().content_type();
 /// `metrics` as Prometheus' text, each metric's lines together, a line
 /// feed after each line. Prometheus reads every counter as counted from
 /// when the process started, so the points handed over are cumulative, as
-/// `Meter::cumulative` reads them whatever the meter's temporality.
+/// `Meter::cumulative` reads them whatever the meter's temporality. A
+/// metric Prometheus would refuse is left out.
 #[must_use]
 pub fn text(metrics: &[Metric]) -> String {
-    let families: Vec<Family> = metrics.iter().map(family).collect();
-    Writing::text().write(&families)
+    let mut families: Vec<Family> = metrics.iter().map(family).collect();
+    loop {
+        match Writing::text().write(&families) {
+            Ok(text) => return text,
+            // Each refusal names one of the families, which is left out, so
+            // each pass writes one fewer.
+            Err(refused) => {
+                let mut place = 0_usize;
+                families.retain(|_| {
+                    let kept = place != refused.family();
+                    place = place.saturating_add(1);
+                    kept
+                });
+            }
+        }
+    }
 }
 
 /// `metric` as the family it is to Prometheus.

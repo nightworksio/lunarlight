@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "setting/a-named-marker-between-backticks-ends-nothing",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "DB",
+          "value": "one"
+        }
+      ],
+      "named_known": true
+    },
+    "text": "password=`one```"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=`[REDACTED:DB]`[REDACTED]",
+      "report": {
+        "key:password": 1,
+        "known:DB": 1
+      }
+    }
+  }
+}

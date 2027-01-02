@@ -4,8 +4,8 @@ import io.nightworks.lunarlight.LunarlightException;
 import io.nightworks.lunarlight.Unanswered;
 import io.nightworks.lunarlight.internal.Answer;
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Handle;
+import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Kept;
 import io.nightworks.lunarlight.internal.Word;
 import java.io.IOException;
@@ -32,15 +32,16 @@ final class Records {
     }
 
     Counts counts() {
-        return new Counts(Answer.of(FullEngine.run(frame -> call(frame, "counts").read())));
+        return new Counts(Answer.of(PackageEngine.ENGINE.run(
+                frame -> call(frame, "counts").read())));
     }
 
     int pending() {
-        return FullEngine.run(frame -> call(frame, "pending").counted());
+        return PackageEngine.ENGINE.run(frame -> call(frame, "pending").counted());
     }
 
     boolean due(Instant now) {
-        return FullEngine.run(frame -> call(frame, "due").moment(now).holds());
+        return PackageEngine.ENGINE.run(frame -> call(frame, "due").moment(now).holds());
     }
 
     @Nullable Export take() {
@@ -49,7 +50,7 @@ final class Records {
 
     /** What is taken to be sent, by a call that {@code lends} what else it takes. */
     @Nullable Export take(BiFunction<Frame, Frame.Call, Frame.Call> lends) {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> {
                     Handle held =
                             lends.apply(frame, call(frame, "take"))
@@ -59,33 +60,51 @@ final class Records {
     }
 
     int settle(Export export, Sent sent) {
-        return settle(export, sent.written(), sent.body);
-    }
-
-    int settle(Export export, IOException failure) {
-        try {
-            return unanswered(export, Unanswered.of(failure));
-        } catch (LunarlightException lost) {
-            if (lost.getCause() == null) {
-                lost.initCause(failure);
-            }
-            throw lost;
+        Settled settled = new Settled(export, sent.written(), sent.body);
+        if (settled.lost != null) {
+            throw settled.lost;
         }
+        return settled.taken;
     }
 
-    private int unanswered(Export export, Unanswered why) {
-        return settle(
-                export, Collections.singletonMap("unanswered", Word.of(why)), new byte[0]);
+    /** What is thrown of {@code export}, which went unanswered as {@code failure} says. */
+    LunarlightException lost(Export export, IOException failure) {
+        LunarlightException lost = lost(export, Unanswered.of(failure));
+        if (lost.getCause() == null) {
+            lost.initCause(failure);
+        }
+        return lost;
     }
 
-    private int settle(Export export, Map<String, Object> answer, byte[] body) {
-        return FullEngine.run(
-                frame ->
-                        call(frame, "settle")
-                                .number(export.records())
-                                .json(answer)
-                                .bytes(body)
-                                .counted());
+    private LunarlightException lost(Export export, Unanswered why) {
+        Map<String, Object> answer = Collections.singletonMap("unanswered", Word.of(why));
+        // The engine refuses every export that went unanswered.
+        return Json.there(new Settled(export, answer, new byte[0]).lost);
+    }
+
+    /** What came of an export: how many the collector took, or the refusal that it took none. */
+    private final class Settled {
+        private final int taken;
+        private final @Nullable LunarlightException lost;
+
+        private Settled(Export export, Map<String, Object> answer, byte[] body) {
+            int counted = 0;
+            LunarlightException refused = null;
+            try {
+                counted =
+                        PackageEngine.ENGINE.run(
+                                frame ->
+                                        call(frame, "settle")
+                                                .number(export.records())
+                                                .json(answer)
+                                                .bytes(body)
+                                                .counted());
+            } catch (LunarlightException told) {
+                refused = told;
+            }
+            taken = counted;
+            lost = refused;
+        }
     }
 
     /** Sends what is held as this is asked, {@code batch} records at a time. */
@@ -113,14 +132,10 @@ final class Records {
         try {
             sent = sender.send(export);
         } catch (IOException failure) {
-            return settle(export, failure);
+            throw lost(export, failure);
         } catch (RuntimeException broken) {
             // What it was sending is counted as lost, and the sender's own failure is what is said.
-            try {
-                unanswered(export, Unanswered.BROKEN);
-            } catch (LunarlightException lost) {
-                broken.addSuppressed(lost);
-            }
+            broken.addSuppressed(lost(export, Unanswered.BROKEN));
             throw broken;
         }
         return settle(export, sent);

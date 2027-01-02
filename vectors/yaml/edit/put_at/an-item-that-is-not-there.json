@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put_at/an-item-that-is-not-there",
+  "input": {
+    "text": "- a\n",
+    "path": [
+      "1"
+    ],
+    "index": 0,
+    "value": 9
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

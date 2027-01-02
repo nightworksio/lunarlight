@@ -17,10 +17,10 @@ use ext_php_rs::types::{ClassRef, ZendHashTable};
 use lunarlight_crypto::x509;
 use lunarlight_crypto_native::AwsLc;
 
-use super::drawn::drawing_or;
-use super::jws::at_once;
+use super::drawn::{Drawn, drawing_or};
 use super::{Algorithm, Certificate, MadeError, PrivateKey};
 use crate::failure;
+use crate::polled::at_once;
 use crate::thrown::{made_by_factories, unmade_object};
 
 /// A purpose a certificate's key is for, which its extended key usage
@@ -68,16 +68,80 @@ impl Named {
     ///
     /// A `ValueError` where they are neither.
     pub fn address(octets: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let octets = <&[u8]>::from(octets);
-        let address = if let Ok(four) = <[u8; 4]>::try_from(octets) {
-            IpAddr::V4(Ipv4Addr::from(four))
-        } else {
-            let sixteen = <[u8; 16]>::try_from(octets)
-                .map_err(|_| failure::value_error("an address is of 4 or 16 bytes"))?;
-            IpAddr::V6(Ipv6Addr::from(sixteen))
-        };
+        let address = address_of(octets.into())?;
         Ok(Self(Some(x509::Named::Address(address))))
     }
+}
+
+/// The address whose bytes are `octets`: four of IPv4, or sixteen of IPv6.
+///
+/// # Errors
+///
+/// A `ValueError` where they are neither.
+pub(super) fn address_of(octets: &[u8]) -> Result<IpAddr, PhpException> {
+    if let Ok(four) = <[u8; 4]>::try_from(octets) {
+        return Ok(IpAddr::V4(Ipv4Addr::from(four)));
+    }
+    let sixteen = <[u8; 16]>::try_from(octets)
+        .map_err(|_| failure::value_error("an address is of 4 or 16 bytes"))?;
+    Ok(IpAddr::V6(Ipv6Addr::from(sixteen)))
+}
+
+/// The purposes `list` holds, in its order.
+///
+/// # Errors
+///
+/// A `TypeError` where one of them is no `Purpose`.
+pub(super) fn purposes_of(list: &ZendHashTable) -> Result<Vec<x509::Purpose>, PhpException> {
+    list.values()
+        .map(|purpose| match purpose.extract::<Purpose>() {
+            Some(Purpose::Server) => Ok(x509::Purpose::Server),
+            Some(Purpose::Client) => Ok(x509::Purpose::Client),
+            None => Err(failure::type_error(
+                "a purpose is a Lunarlight\\Crypto\\Purpose",
+            )),
+        })
+        .collect()
+}
+
+/// What `asked` asks for, or its refusal, to be thrown.
+///
+/// # Errors
+///
+/// The `MadeError` it answers.
+pub(super) fn or_thrown<T>(asked: Result<T, x509::MadeError>) -> Result<T, PhpException> {
+    asked.map_err(|error| MadeError::thrown(error, None))
+}
+
+/// The certificate `sign` makes with the signer it is handed and `key`, and
+/// the refusal of a future that waits, which a signer that answers at once
+/// never makes. An ECDSA signature draws from the system's source of random
+/// bytes.
+///
+/// # Errors
+///
+/// The `MadeError`, the `CryptoError` or the `X509Error` of what `sign`
+/// answers, and an `Error` where `key` was not made by the extension.
+pub(super) fn signed(
+    key: &PrivateKey,
+    sign: impl FnOnce(
+        &AwsLc<&Drawn>,
+        &lunarlight_crypto::PrivateKey,
+        x509::MadeError,
+    ) -> Result<x509::Certificate, x509::MadeError>,
+) -> Result<Certificate, PhpException> {
+    let key = key.key()?;
+    drawing_or(
+        None,
+        |drawn| {
+            let signer = AwsLc::new(drawn);
+            let waiting =
+                x509::MadeError::Signing(lunarlight_crypto::CryptoError::Refused { name: None });
+            sign(&signer, key, waiting)
+        },
+        MadeError::thrown,
+    )
+    .map(Certificate::of)
 }
 
 /// A certificate to be made, signed by its own key: the names and
@@ -117,7 +181,7 @@ impl SelfSigned {
                 let found = given.extract::<ClassRef<Named>>();
                 let found = found
                     .ok_or_else(|| failure::type_error("a name is a Lunarlight\\Crypto\\Named"));
-                found?.0.clone().ok_or(unmade_object())
+                found?.0.clone().ok_or_else(unmade_object)
             })
             .collect::<Result<Vec<_>, PhpException>>()?;
         Self::made(x509::SelfSigned::new(names))
@@ -130,19 +194,19 @@ impl SelfSigned {
     /// A `MadeError` of `MadeReason::CommonName` where it is empty, longer
     /// than `MOST_COMMON_NAME` characters, or holds a control character.
     pub fn with_common_name(&self, name: &str) -> Result<Self, PhpException> {
-        Self::made(self.asked()?.with_common_name(name))
+        Self::made(self.asked()?.common_name(name))
     }
 
-    /// The same certificate, holding from the second `not_before` to the
-    /// second `not_after`, both included, each in seconds since the Unix
+    /// The same certificate, holding from the second `notBefore` to the
+    /// second `notAfter`, both included, each in seconds since the Unix
     /// epoch.
     ///
     /// # Errors
     ///
     /// A `MadeError` of `MadeReason::Dates` where either is outside
     /// `FIRST_SECOND` to `LAST_SECOND`, or the first is after the last.
-    pub fn holding(&self, not_before: i64, not_after: i64) -> Result<Self, PhpException> {
-        Self::made(self.asked()?.holding(not_before, not_after))
+    pub fn holding(&self, notBefore: i64, notAfter: i64) -> Result<Self, PhpException> {
+        Self::made(self.asked()?.holding(notBefore, notAfter))
     }
 
     /// The same certificate, its key for `purposes`, a list of `Purpose`,
@@ -152,16 +216,7 @@ impl SelfSigned {
     ///
     /// A `TypeError` where one of them is no `Purpose`.
     pub fn for_purposes(&self, purposes: &ZendHashTable) -> Result<Self, PhpException> {
-        let purposes = purposes
-            .values()
-            .map(|purpose| match purpose.extract::<Purpose>() {
-                Some(Purpose::Server) => Ok(x509::Purpose::Server),
-                Some(Purpose::Client) => Ok(x509::Purpose::Client),
-                None => Err(failure::type_error(
-                    "a purpose is a Lunarlight\\Crypto\\Purpose",
-                )),
-            })
-            .collect::<Result<Vec<_>, PhpException>>()?;
+        let purposes = purposes_of(purposes)?;
         Ok(Self(Some(self.asked()?.for_purposes(&purposes))))
     }
 
@@ -189,19 +244,10 @@ impl SelfSigned {
     /// one is read.
     #[php(sensitive(key))]
     pub fn sign(&self, key: &PrivateKey) -> Result<Certificate, PhpException> {
-        let (asked, key) = (self.asked()?, key.key()?);
-        drawing_or(
-            None,
-            |drawn| {
-                let signer = AwsLc::new(drawn);
-                let refused = x509::MadeError::Signing(lunarlight_crypto::CryptoError::Refused {
-                    name: None,
-                });
-                at_once(asked.sign(&signer, key), refused)
-            },
-            MadeError::thrown,
-        )
-        .map(Certificate::of)
+        let asked = self.asked()?;
+        signed(key, |signer, key, waiting| {
+            at_once(asked.sign(signer, key), waiting)
+        })
     }
 }
 
@@ -212,9 +258,7 @@ impl SelfSigned {
     ///
     /// The `MadeError` it answers.
     fn made(asked: Result<x509::SelfSigned, x509::MadeError>) -> Result<Self, PhpException> {
-        asked
-            .map(|asked| Self(Some(asked)))
-            .map_err(|error| MadeError::thrown(error, None))
+        Ok(Self(Some(or_thrown(asked)?)))
     }
 
     /// What it asks for, to be asked anew.
@@ -223,6 +267,6 @@ impl SelfSigned {
     ///
     /// An `Error` where it was not made by the extension.
     pub(super) fn asked(&self) -> Result<x509::SelfSigned, PhpException> {
-        self.0.clone().ok_or(unmade_object())
+        self.0.clone().ok_or_else(unmade_object)
     }
 }

@@ -1,5 +1,5 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { Days, MOST_BYTES, Part, ScheduleError, Weekly } from '../src/index.ts';
@@ -27,6 +27,24 @@ function stretch(window: Weekly, at: string): [string, string] {
     }
     return [found.start.toISOString(), found.end.toISOString()];
 }
+
+test('a run named many times is placed as often as one named once', () => {
+    // How often a zone is read through `Intl` to answer the stretch of `text`.
+    const read = (text: string): number => {
+        const window = Weekly.parse(text, 'Europe/Amsterdam');
+        const parts = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+        const found = stretch(window, '2026-01-05T08:30:00Z');
+        const times = parts.mock.calls.length;
+        parts.mockRestore();
+        expect(found).toEqual(['2026-01-05T08:00:00.000Z', '2026-01-05T09:00:00.000Z']);
+        return times;
+    };
+    const once = 'Mon 09:00-10:00';
+    expect(read(Array.from({ length: 50 }, () => once).join(';'))).toBe(read(once));
+    // Two that overlap are one too, whichever ends last.
+    expect(read('Mon 09:00-09:40;Mon 09:20-10:00')).toBe(read(once));
+    expect(read('Mon 09:00-10:00;Mon 09:20-09:40')).toBe(read(once));
+});
 
 test("the days a stretch is looked for are the crate's", () => {
     const table = tables('schedule');
@@ -307,6 +325,17 @@ describe('Weekly', () => {
             '2026-04-04T20:00:00.000Z',
             '2026-04-05T00:10:00.000Z',
         ]);
+    });
+
+    test('runs that touch are one from the first, which has no end past the year 9999', () => {
+        // The last day there is is a Friday, so the run from Sunday to Friday ends past it: none of
+        // its days is a stretch of its own, whether they touch within the week or round its end.
+        const from = utc('9999-12-25T12:00:00Z');
+        for (const text of ['Mon-Fri', 'Sun-Fri; Sat 10:00-11:00']) {
+            expect(Weekly.parse(text, 'UTC').stretch(from), text).toBeUndefined();
+        }
+        const days = Weekly.parse('Sun-Wed; Sat 10:00-11:00', 'UTC').stretch(from);
+        expect(days?.start.toISOString()).toBe('9999-12-26T00:00:00.000Z');
     });
 
     test('there is no stretch past the year 9999', () => {

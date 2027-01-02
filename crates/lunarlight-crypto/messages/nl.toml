@@ -88,7 +88,7 @@ message = "wat onder {$key} is verzegeld, kan niet worden geopend: het is onder 
 state = "reviewed"
 source = "7b44988274320f96"
 [failure.too_long]
-message = "de waarde is langer dan de {$limit :integer useGrouping=never} bytes die ze mag hebben om te worden verzegeld"
+message = "de waarde is langer dan de {$most :integer useGrouping=never} bytes die ze mag hebben om te worden verzegeld"
 state = "reviewed"
 source = "f696351159fce498"
 [failure.uncodable]
@@ -114,7 +114,7 @@ message = "het token is geen JWS in de compacte vorm"
 state = "reviewed"
 source = "2d604977aab304b1"
 [jws.algorithm]
-message = "het token is ondertekend met een algoritme dat niet wordt aangenomen"
+message = "het token is ondertekend met een algoritme dat niet wordt geaccepteerd"
 state = "reviewed"
 source = "ee528fa8e84344d1"
 [jws.critical]
@@ -261,6 +261,10 @@ source = "e43ab7d05c7df25d"
 message = "een certificaat van de keten is ondertekend met een algoritme dat niet wordt aangenomen"
 state = "reviewed"
 source = "437fc01b36b0a896"
+[chain.unsupported_algorithm]
+message = "een certificaat van de keten is getekend onder een algoritme dat hier niet wordt gecontroleerd"
+state = "reviewed"
+source = "3e43708a8fff8f31"
 [chain.unsigned]
 message = "een certificaat van de keten is niet door zijn uitgever ondertekend"
 state = "reviewed"
@@ -269,6 +273,10 @@ source = "aea50bd0569a970a"
 message = "de keten eindigt niet in een certificaat dat een van de roots heeft ondertekend"
 state = "reviewed"
 source = "e4969a3cbbfaba4f"
+[chain.root_out_of_date]
+message = "de root die de keten heeft ondertekend is op dit moment niet geldig"
+state = "reviewed"
+source = "af8b24079133873d"
 [chain.unreadable_constraints]
 message = "de naambeperkingen van een autoriteit van de keten zijn er geen die hier worden gelezen"
 state = "reviewed"
@@ -298,6 +306,10 @@ source = "593b657d02edd748"
 message = "een naam waarop een certificaat staat, is de naam van een host in DNS, van labels van letters, cijfers en koppeltekens"
 state = "reviewed"
 source = "850469b2e1ce1c09"
+[made.network]
+message = "een netwerk is een adres en hoeveel van zijn eerste bits gelijk zijn, met de rest ervan nul"
+state = "reviewed"
+source = "3aadf147db6814a7"
 [made.common_name]
 message = "een common name heeft één tot {$most :integer useGrouping=never} tekens, waarvan geen enkel een stuurteken is"
 state = "reviewed"
@@ -730,6 +742,14 @@ source = "4a199dc589f59098"
 message = "Geef de roots van wie deze sleutels certificeert; een keten naar geen opgegeven root wordt nooit vertrouwd."
 state = "reviewed"
 source = "654023a20259d11c"
+[explained.chain.unsupported_algorithm]
+message = "Controleer de keten met een implementatie die het algoritme kent waaronder ze is getekend; aan de keten zelf is geen fout gevonden."
+state = "reviewed"
+source = "b6b45838e0b2e165"
+[explained.chain.root_out_of_date]
+message = "Geef de nieuwere uitgave van de root in plaats van de verlopen; een root buiten zijn data wordt alleen vertrouwd waar de aanroeper ze opzij zet."
+state = "reviewed"
+source = "99a0caf72d600418"
 [explained.chain.revoked]
 message = "Laat de sleutel opnieuw certificeren, en zoek uit waarom zijn certificaat of dat van zijn autoriteit is ingetrokken."
 state = "reviewed"
@@ -767,6 +787,14 @@ source = "b0d5844867ba4112"
 message = "Geef elke naam zoals de host wordt opgezocht, zoals example.org of *.example.org, zonder punt aan het eind, in letters, cijfers en koppeltekens; geef een adres als adres."
 state = "reviewed"
 source = "976feb5a3dbb8a4d"
+[explained.made.network_what]
+message = "Een netwerk waar een autoriteit voor mag instaan kan niet worden geschreven."
+state = "reviewed"
+source = "8f274ca593fbacef"
+[explained.made.network_todo]
+message = "Geef het eerste adres van het netwerk en hoogstens 32 bits van IPv4 of 128 van IPv6, zoals 192.168.1.0 en 24."
+state = "reviewed"
+source = "73f9de9da6b2d9e4"
 [explained.made.common_name_what]
 message = "De common name kan niet worden geschreven."
 state = "reviewed"

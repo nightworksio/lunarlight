@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/breaks-of-its-own-left-out-in-a-line",
+  "input": {
+    "gate": [
+      "line one\nline two\nline three\n"
+    ],
+    "finds": "line oneline two line three"
+  },
+  "expect": {
+    "ok": true
+  }
+}

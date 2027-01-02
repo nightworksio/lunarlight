@@ -102,12 +102,16 @@ pub enum Reason {
     /// A delivery's signature is not the key's.
     #[php(value = "forged")]
     Forged,
+    /// A delivery's signature names no key, so no key can be fetched to
+    /// check it.
+    #[php(value = "keyless")]
+    Keyless,
     /// An activity names another actor than the owner of the key that
     /// signed it, or has its own id on another origin than that actor.
     #[php(value = "impersonated")]
     Impersonated,
-    /// A delivery's signature is refused by the draft it is written by, or
-    /// could not be made or checked, as `kind()` names it.
+    /// A delivery's signature is refused by RFC 9421 or the draft it is
+    /// written by, or could not be made or checked, as `kind()` names it.
     #[php(value = "signature")]
     Signature,
     /// A `WebFinger` resource is neither an account nor a URL that is read.
@@ -125,6 +129,10 @@ pub enum Reason {
 /// the status a server answered or the most bytes of an answer read, where
 /// either is the reason.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\ActivityPub\\ActivityPubError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -176,11 +184,12 @@ impl ActivityPubError {
     /// The crate's refusal, to be thrown, with `previous` before it: what the
     /// source of random bytes threw. A future of the ports that waits is
     /// `None`: the native ports answer at once, so it is an `Error` no call
-    /// makes, made before it is known to be needed, as a closure for it
-    /// would be code no refusal runs.
+    /// makes.
     pub(super) fn after(refusal: Option<Error>, previous: Option<Zval>) -> PhpException {
-        let waited = failure::failed("it is not done", "a port did not answer at once");
-        refusal.map_or(waited, |refusal| Self::made(refusal, previous))
+        refusal
+            .map(|refusal| Self::made(refusal, previous))
+            .ok_or(("it is not done", "a port did not answer at once"))
+            .unwrap_or_else(failure::unmet)
     }
 
     /// The same, with nothing before it.
@@ -188,13 +197,11 @@ impl ActivityPubError {
         Self::made(refusal, None)
     }
 
-    /// The crate's refusal as an exception. One of a kind PHP has no case
-    /// for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no refusal runs.
+    /// The crate's refusal as an exception. One of a kind PHP has no case for
+    /// yet is an `Error` that names it, which no build of the extension's own
+    /// crate makes.
     fn made(refusal: Error, previous: Option<Zval>) -> PhpException {
         let name = refusal.reason().name();
-        let unknown = failure::uncased(name);
         let made = Reason::try_from(name).ok().map(|reason| Made {
             message: refusal.to_string(),
             said: Some(refusal.said().into_owned()),
@@ -205,7 +212,9 @@ impl ActivityPubError {
             },
             previous,
         });
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(name)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

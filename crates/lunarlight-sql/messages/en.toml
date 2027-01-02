@@ -216,7 +216,13 @@ arguments.name = { kind = "text", shown = "private", holds = "name" }
 
 [migration.unfinished]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."
-message = "migration {$version :integer useGrouping=never}, \"{$name}\", was begun and did not finish; look at what it left, and repair it as undone or done"
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", was begun and is not recorded as done; another runner may still be running it, and where none is, look at what it left, and repair it as undone or done"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.moved]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", ran to its end while its record was let go of, as a repair does, so nothing records that it ran; take back what it changed before the migrations run again"
 arguments.version = { kind = "whole", shown = "public" }
 arguments.name = { kind = "text", shown = "private", holds = "name" }
 
@@ -239,6 +245,14 @@ message = "migration {$version :integer useGrouping=never}, \"{$name}\", failed,
 arguments.version = { kind = "whole", shown = "public" }
 arguments.name = { kind = "text", shown = "private", holds = "name" }
 arguments.reason = { kind = "message", shown = "public" }
+
+[migration.failed_unknown]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The reason is the store's message of why it failed, and the read the store's message of why the record of the migrations could not be read after."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", failed: {$reason}; whether it was kept is not known, as the record of the migrations could not be read after: {$read}"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+arguments.read = { kind = "message", shown = "public" }
 
 [migration.missing]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."
@@ -389,11 +403,19 @@ message = "Mend it as the detail says, repair it where it is begun, and start ag
 
 [explained.unfinished.what]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."
-message = "A migration was begun and did not finish."
+message = "A migration was begun and is not recorded as done: it stopped halfway, or another runner is still running it."
 
 [explained.unfinished.todo]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."
-message = "Look at what it left, and repair it as undone or done."
+message = "Make sure no runner is still running it, then look at what it left, and repair it as undone or done."
+
+[explained.moved.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A migration ran, and its record was let go of while it did."
+
+[explained.moved.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Take back what it changed before the migrations run again, and repair a migration only once no runner runs it."
 
 [explained.foreign.what]
 note = "A migration is a change to how the database is laid out, and each runs once, in order."

@@ -33,7 +33,7 @@
 // GitLab (<https://docs.gitlab.com/integration/openid_connect_provider/>) and Forgejo are OpenID
 // providers, and `Instance.issuer` is what `WellKnown.OPENID_CONFIGURATION` is asked for.
 
-import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { trimmedEnd } from '@nightworksio/lunarlight-shared';
 
 import { based } from '../address.ts';
 import { Failure } from '../failure.ts';

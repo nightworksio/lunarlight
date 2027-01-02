@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/additionalProperties/additionalproperties-with-schema",
+  "input": {
+    "description": "additionalProperties with schema",
+    "schema": "{\"properties\": {\"foo\": {}, \"bar\": {}}, \"additionalProperties\": {\"type\": \"boolean\"}}",
+    "tests": [
+      {
+        "description": "no additional properties is valid",
+        "data": "{\"foo\": 1}"
+      },
+      {
+        "description": "an additional valid property is valid",
+        "data": "{\"foo\": 1, \"bar\": 2, \"quux\": true}"
+      },
+      {
+        "description": "an additional invalid property is invalid",
+        "data": "{\"foo\": 1, \"bar\": 2, \"quux\": 12}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
-import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     JwtClaims,

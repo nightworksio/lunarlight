@@ -28,8 +28,10 @@ await connect(url.expose()); // the one place the password is written out
   secrets and `holdsSecret()` says whether it has any.
 - `withoutSecrets` takes the values of known secrets out of a text that was
   never held in pieces, such as a client's account of a failure that quotes
-  the URL it failed on, the longest first, with what its caller writes for
-  each in its place.
+  the URL it failed on, with what its caller writes for each in its place.
+  Values that overlap are taken out as one run, named by the longest.
+- `Secrets` is the port a component asks for a secret by name through, an
+  interface alone: each host writes its own over what it has.
 - `secret.onlyTo(['api.example'])` binds a secret to the only hosts it may
   be sent to, and to `https`; `boundTo(Bound.of(hosts).overPlain())` lets it
   go over plain `http` too. A host is a name or an address, matched exactly:
@@ -80,11 +82,22 @@ await connect(url.expose()); // the one place the password is written out
   `withheld` module; `login` finds the login an address carries.
   `@nightworksio/lunarlight-problem` re-exports them. A word is read by
   Unicode's letters, small letters and numbers as the crate
-  `lunarlight-unicode` has them, which the package holds a copy of, so
-  it is read alike in every runtime.
+  `lunarlight-unicode` has them, read through
+  `@nightworksio/lunarlight-unicode`, so it is read alike in every
+  runtime.
+  `strict()` withholds what only may be a credential as well: what follows a
+  path segment that holds such a word anywhere (`/rsskey/x`), and every run of
+  20 letters and digits or more that holds both.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name, a
   secret's expiry, the hosts a `Secret` is bound to and every byte of their
   values, whatever the first difference. `matches(presented)` tells whether bytes a request presented
   are a secret's value, and `same(held, presented)` whether any two are, in
   time that follows the length presented alone and tells neither where they
   differ nor how long the held one is, as the Rust crate compares them.
+
+## What is the crate's alone
+
+- `EnvSecrets`, which finds the secrets an operator gave in the environment, a
+  file or a directory of them, and refuses one given in two ways. An
+  application here hands the values over by a `Secrets` of its own.
+- `SecretError`, why one was not found, which that reading answers.

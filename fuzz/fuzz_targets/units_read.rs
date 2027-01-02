@@ -47,7 +47,8 @@ fuzz_target!(|data: &[u8]| {
         Ok(length) => {
             let milliseconds = u64::try_from(length.as_millis()).expect("at most 2⁵³ − 1");
             assert!(milliseconds <= MOST_MILLISECONDS);
-            assert_eq!(time::read(&time::write(length)), Ok(length), "{text:?}");
+            let written = time::write(length).expect("a length read is within the most");
+            assert_eq!(time::read(&written), Ok(length), "{text:?}");
             assert_eq!(Duration::from_millis(milliseconds), length);
         }
         Err(error) => time_refused_for(text, error),

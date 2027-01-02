@@ -63,6 +63,7 @@
         "url": "https://gitlab.example.com/gitlab-org/gitlab-test/-/pipelines/31",
         "title": null,
         "changed": "2026-11-17T10:02:47Z",
+        "stopped": "2026-11-17T10:02:47Z",
         "actor": {
           "login": "root",
           "bot": false

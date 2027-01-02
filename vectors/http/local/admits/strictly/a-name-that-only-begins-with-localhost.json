@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/a-name-that-only-begins-with-localhost",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost.example:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

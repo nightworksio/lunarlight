@@ -16,7 +16,7 @@ import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import * as messages from './messages.ts';
 import { Said, type Message, type Sentence } from '@nightworksio/lunarlight-said';
-import { withheldSaid, withheldTold } from '@nightworksio/lunarlight-secret';
+import { withheldSaid, withheldText, withheldTold } from '@nightworksio/lunarlight-secret';
 
 /** The media type of a problem document (RFC 9457). */
 export const PROBLEM = 'application/problem+json';
@@ -130,7 +130,13 @@ export class Problem extends Error {
     /** What it says beyond its explanation. */
     #beyond: Beyond = NOTHING_MORE;
 
-    /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
+    /**
+     * Any credential in `what`, `means` and `todo` is withheld, as a step's name is: `what` is the
+     * message of the error and the document's `detail`, and a caller may have made it of what
+     * another system said.
+     *
+     * @throws TypeError where the wait is not a number of milliseconds of none or more.
+     */
     constructor(
         code: Code,
         what: string,
@@ -139,11 +145,12 @@ export class Problem extends Error {
         detail?: string,
         { retryAfterMs, cause }: Beside = {},
     ) {
-        super(`${code.toString()}: ${what}`, cause === undefined ? undefined : { cause });
+        const said = withheldText(what);
+        super(`${code.toString()}: ${said}`, cause === undefined ? undefined : { cause });
         this.code = code;
-        this.what = what;
-        this.means = means;
-        this.todo = todo;
+        this.what = said;
+        this.means = withheldText(means);
+        this.todo = withheldText(todo);
         this.detail = quoted(detail);
         if (retryAfterMs !== undefined && !(Number.isFinite(retryAfterMs) && retryAfterMs >= 0)) {
             throw new TypeError(`a wait of ${String(retryAfterMs)} ms is no wait`);
@@ -573,11 +580,12 @@ export class Repeated {
     }
 
     /**
-     * How the count is said, or nothing where there is nothing to say: once is just the problem,
-     * and "1 time" reads as a mistake in whatever shows it.
+     * How the count is said, a message, so that it is put into the language the problem beside it is
+     * read in; or nothing where there is nothing to say: once is just the problem, and "1 time"
+     * reads as a mistake in whatever shows it.
      */
-    said(): string | undefined {
-        return this.times > 1 ? messages.foldedTimes(this.times).english : undefined;
+    timesSaid(): Message | undefined {
+        return this.times > 1 ? messages.foldedTimes(this.times) : undefined;
     }
 }
 

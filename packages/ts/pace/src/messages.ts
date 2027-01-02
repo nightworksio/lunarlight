@@ -70,6 +70,40 @@ export function breakerStore(reason: string): said.Message {
     ]);
 }
 
+/** The work is one a program tries again where it fails. The reason is what the application or a service said, in English. */
+export function workFailed(reason: string): said.Message {
+    return new said.Message('pace.work.failed', reason, [
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
+/** The work is one a program tries again where it fails. The first number is that of the try and the second how many there are at most. The reason is what the application or a service said, in English. */
+export function workSpent(attempt: number | bigint, most: number | bigint, reason: string): said.Message {
+    return new said.Message('pace.work.spent', `its last try, ${attempt} of ${most}, failed: ${reason}`, [
+        said.publicly('attempt', said.whole(attempt)),
+        said.publicly('most', said.whole(most)),
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
+/** The work is one a program tries again where it fails. The numbers are seconds. The reason is what the application or a service said, in English. */
+export function workTooLong(after: number | bigint, longest: number | bigint, reason: string): said.Message {
+    return new said.Message('pace.work.too_long', `it asked to wait ${after}s, longer than the ${longest}s it may wait: ${reason}`, [
+        said.publicly('after', said.whole(after)),
+        said.publicly('longest', said.whole(longest)),
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
+/** The work is one a program tries again where it fails. The numbers are milliseconds. The reason is what the application or a service said, in English. */
+export function workTooLongMillis(after: number | bigint, longest: number | bigint, reason: string): said.Message {
+    return new said.Message('pace.work.too_long_millis', `it asked to wait ${after}ms, longer than the ${longest}ms it may wait: ${reason}`, [
+        said.publicly('after', said.whole(after)),
+        said.publicly('longest', said.whole(longest)),
+        said.privately('reason', said.text(reason)),
+    ]);
+}
+
 /** A run is a piece of work of a program that sends many requests. The reason is one of the messages under `budget`. */
 export function explainedBudgetWhat(reason: said.Sentence): said.Sentence {
     return new said.Sentence('pace.explained.budget.what', `The request was not sent: ${reason.english}.`, [
@@ -157,4 +191,24 @@ export function explainedStoreMeans(): said.Sentence {
 /** A breaker stops requests to a service that failed too often, and lets one through after a pause to try it. Its state is kept in a store. */
 export function explainedStoreTodo(): said.Sentence {
     return new said.Sentence('pace.explained.store.todo', 'Check the store the breaker is kept in.');
+}
+
+/** The work is one a program tries again where it fails. */
+export function explainedWorkWhat(): said.Sentence {
+    return new said.Sentence('pace.explained.work.what', 'A piece of work was not done.');
+}
+
+/** The work is one a program tries again where it fails. */
+export function explainedWorkAgain(): said.Sentence {
+    return new said.Sentence('pace.explained.work.again', 'It is tried again after its wait, and given up after its last try.');
+}
+
+/** The work is one a program tries again where it fails. */
+export function explainedWorkNever(): said.Sentence {
+    return new said.Sentence('pace.explained.work.never', 'It is given up at once, as trying again would only fail again.');
+}
+
+/** The detail is a sentence that is shown beside this one. */
+export function explainedWorkTodo(): said.Sentence {
+    return new said.Sentence('pace.explained.work.todo', 'Read why in the detail, and mend what the work needs.');
 }

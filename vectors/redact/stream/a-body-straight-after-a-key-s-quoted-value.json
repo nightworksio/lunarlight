@@ -10,10 +10,9 @@
   },
   "expect": {
     "ok": {
-      "text": "ok\npassword=\"[REDACTED][REDACTED]\nok",
+      "text": "ok\npassword=\"[REDACTED]\"[REDACTED]\n-----END PRIV<>ATE KEY-----\nok",
       "report": {
-        "key:password": 1,
-        "shape:private_key": 1
+        "key:password": 2
       }
     }
   }

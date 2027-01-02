@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-escape-of-one-digit-at-the-end",
+  "input": {
+    "gate": [
+      "password\u0002"
+    ],
+    "finds": "password%2"
+  },
+  "expect": {
+    "ok": false
+  }
+}

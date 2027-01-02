@@ -18,43 +18,6 @@ note = "The name is that of an environment variable."
 message = "{$name} is not set"
 arguments.name = { kind = "text", shown = "public", holds = "name" }
 
-# What stands around another message.
-
-[part.status]
-note = "What says that a request was refused. The status is the number a service answers with."
-message = "{$what} with {$status :integer useGrouping=never}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.status = { kind = "whole", shown = "public" }
-
-[part.said]
-note = "What says that a request was refused. The answer is what the service said of it, in its own words."
-message = "{$what}: {$answer}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.answer = { kind = "text", shown = "private", holds = "words" }
-
-[part.fault]
-note = "What says that an address is refused, and the fault why."
-message = "{$what}: {$fault}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.fault = { kind = "message", shown = "public" }
-
-[part.unanswered]
-note = "What says that nothing answered a request, and the reason how far it got."
-message = "{$what}: {$reason}"
-arguments.what = { kind = "message", shown = "public" }
-arguments.reason = { kind = "message", shown = "public" }
-
-[part.limit]
-note = "What says that an answer is longer than is read."
-message = """
-.input {$most :integer useGrouping=never}
-.match $most
-1 {{{$what}, which is 1 byte}}
-* {{{$what}, which is {$most} bytes}}
-"""
-arguments.what = { kind = "message", shown = "public" }
-arguments.most = { kind = "whole", shown = "public" }
-
 # Why the ID token of a run is not had: a text its CI signs, by which a job proves to
 # another service who it is.
 

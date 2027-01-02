@@ -83,30 +83,33 @@
 //!   written: where the file leaves it out, the deepest table or array on
 //!   its path the file writes, or the start of the file.
 //!
-//! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
-//! kind, the byte from 0 and the line from 1 it is at, in the text that was
-//! read or, for a change past the bounds or one the text it would make is
-//! refused for, in the text it would make, and `null` for both where a
-//! TOML reader named no place. The kinds are `too_large`,
-//! `too_many_lines`, `no_path`, `mismatch`, `key_exists`, for a TOML
+//! A refusal is expected as `{ "error", "at", "line" }`: its kind, the
+//! byte from 0 and the line from 1 it is at, in the text that was read or,
+//! for a change past the bounds or one the text it would make is refused
+//! for, in the text it would make. Both are left out where a TOML reader
+//! named no place. The kinds are `too_large`,
+//! `too_many_lines`, `no_path`, `mismatch`, `key_exists`, for a path of
+//! the file a section is spliced from `no_source` and `source_mismatch`,
+//! at a place in that file's text, for a TOML
 //! reader's refusal `toml`, `duplicate_key`, `unknown_field`,
 //! `missing_field`, `duplicate_field`, `invalid_type`, `invalid_value`,
 //! `invalid_length` and `unknown_variant`, and for a program's
-//! `refused_setting`. A refusal of a TOML reader, and a program's of a
-//! setting, answers `fix` too: the sentence that says how to put it right,
-//! one for each of those kinds.
+//! `refused_setting`.
 //!
 //! - `where/…`: a refusal, asked as the case named by the directory after
-//!   `where/` asks, `where/set/…` as `set/…`, and answered with where it
-//!   is in full: `{ "ok": { "error", "at", "line", "column", "path" } }`,
-//!   the column from 1 in characters on its line, and `path` the key path
+//!   `where/` asks, `where/set/…` as `set/…`. What is asked is where the
+//!   refusal is, so all of that is the answer, and a key path, which is a
+//!   list, may be in it: `{ "ok": { "error", "at", "line", "column", "path"
+//!   } }`, each `null` where there is none, the column from 1 in characters on its line, and `path` the key path
 //!   of the setting it is about, or `null` where it is about none; it
 //!   holds an item of an array as its index from `0`. A line ends at
-//!   `\n`, a `\r` before it part of the end.
+//!   `\n`, a `\r` before it part of the end. A refusal of a TOML reader,
+//!   and a program's of a setting, answers `fix` too: the sentence that says
+//!   how to put it right, one for each of those kinds.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, error_on_line};
     use lunarlight_toml::{Error, Limits, Spelt, Toml, Value, bare, quoted, spelt};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -185,23 +188,30 @@ mod runner {
         }
     }
 
-    /// The answer, or the refusal as its kind, the byte and the line it
-    /// is at, `null` where a TOML reader named no place.
+    /// The answer, or the refusal as its kind, and the byte and the line it
+    /// is at where it is at one.
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => refused(
-                &error,
-                json!({ "error": error.kind(), "at": error.at(), "line": error.line() }),
-            ),
+            Err(error) => {
+                let mut refusal = error_on_line(error.kind(), error.line());
+                if let Some(at) = error.at() {
+                    refusal["at"] = json!(at);
+                }
+                refusal
+            }
         }
     }
 
-    /// A refusal answered as `fields`, with the fix it carries where it
-    /// carries one.
-    fn refused(error: &Error, mut fields: Json) -> Json {
-        if let (Some(fix), Some(object)) = (error.fix(), fields.as_object_mut()) {
-            object.insert("fix".to_owned(), json!(fix));
+    /// The answer to a case of `where/`: all of where `error` is, with the
+    /// fix it carries where it carries one.
+    fn refused(error: &Error) -> Json {
+        let mut fields = json!({
+            "error": error.kind(), "at": error.at(), "line": error.line(),
+            "column": error.column(), "path": error.path(),
+        });
+        if let Some(fix) = error.fix() {
+            fields["fix"] = json!(fix.english());
         }
         json!({ "ok": fields })
     }
@@ -283,13 +293,7 @@ mod runner {
         };
         match asking(&kind(asked), input) {
             Ok(answer) => panic!("{case} asks for a refusal, and was answered {answer}"),
-            Err(error) => refused(
-                &error,
-                json!({
-                    "error": error.kind(), "at": error.at(), "line": error.line(),
-                    "column": error.column(), "path": error.path(),
-                }),
-            ),
+            Err(error) => refused(&error),
         }
     }
 

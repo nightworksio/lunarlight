@@ -12,11 +12,15 @@ mod error;
 mod keyed;
 mod text;
 
+#[cfg(debug_assertions)]
+pub(crate) use keyed::apart;
+
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 use lunarlight_merge::ConflictKind;
 
 use crate::failure;
+use crate::identity::Classes;
 
 pub(crate) use error::{MergeError, Reason};
 pub(crate) use keyed::{Conflict, Keyed, Merged};
@@ -36,15 +40,7 @@ pub enum Side {
     Theirs,
 }
 
-impl Side {
-    /// The case the crate's side is.
-    pub(crate) const fn of(side: lunarlight_merge::Side) -> Self {
-        match side {
-            lunarlight_merge::Side::Ours => Self::Ours,
-            lunarlight_merge::Side::Theirs => Self::Theirs,
-        }
-    }
-}
+crate::mirrored::mirrored!(Side, lunarlight_merge::Side, of, [Ours, Theirs]);
 
 /// One of the three texts of a merge, its value the name it has in every
 /// language.
@@ -63,16 +59,7 @@ pub enum Version {
     Theirs,
 }
 
-impl Version {
-    /// The case the crate's version is.
-    pub(crate) const fn of(version: lunarlight_merge::Version) -> Self {
-        match version {
-            lunarlight_merge::Version::Base => Self::Base,
-            lunarlight_merge::Version::Ours => Self::Ours,
-            lunarlight_merge::Version::Theirs => Self::Theirs,
-        }
-    }
-}
+crate::mirrored::mirrored!(Version, lunarlight_merge::Version, of, [Base, Ours, Theirs]);
 
 /// How two sides disagree about a key, its value the name the kind has in
 /// every language.
@@ -94,13 +81,15 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The case the crate's kind is, by the name both have. A kind PHP has
-    /// no case for yet is an `Error` that names it, which no build of the
-    /// extension's own crate makes: it is made before it is known to be
-    /// needed, as a closure for it would be code no conflict runs.
+    /// The case the crate's kind is, by the name both have. A kind PHP has no
+    /// case for yet is an `Error` that names it, which no build of the
+    /// extension's own crate makes.
     pub(crate) fn of(kind: ConflictKind) -> Result<Self, PhpException> {
-        let unknown = failure::uncased(kind.name());
-        Self::try_from(kind.name()).ok().ok_or(unknown)
+        let unknown = kind.name();
+        Self::try_from(kind.name())
+            .ok()
+            .ok_or(unknown)
+            .map_err(failure::uncased)
     }
 }
 
@@ -111,11 +100,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Version>()
         .enumeration::<Kind>()
         .enumeration::<Reason>()
-        .class::<MergeError>()
-        .class::<Limits>()
-        .class::<Conflict>()
-        .class::<Merged>()
-        .class::<Keyed>()
-        .class::<Hunk>()
-        .class::<TextMerge>()
+        .identity_class::<MergeError>()
+        .identity_class::<Limits>()
+        .identity_class::<Conflict>()
+        .identity_class::<Merged>()
+        .identity_class::<Keyed>()
+        .identity_class::<Hunk>()
+        .identity_class::<TextMerge>()
 }

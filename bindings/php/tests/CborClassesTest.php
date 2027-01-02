@@ -114,7 +114,7 @@ final class CborClassesTest extends TestCase
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth(), 'items' => $limits->mostItems()],
         );
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Limits::MOST_ITEMS],
+            [Limits::BYTES, Limits::DEPTH, Limits::ITEMS],
             [$limits->mostBytes(), $limits->mostDepth(), $limits->mostItems()],
         );
         $set = $limits->bytes(1)->depth(2)->items(3);
@@ -169,7 +169,10 @@ final class CborClassesTest extends TestCase
             self::assertSame(3, $refused->at);
             self::assertSame("a map's key is written before the key it follows, at byte 3", $refused->getMessage());
             self::assertSame(
-                ['id' => 'cbor.at', 'arguments' => ['what' => ['id' => 'cbor.unsorted', 'arguments' => []], 'at' => 3]],
+                [
+                    'id' => 'said.joined.at_byte',
+                    'arguments' => ['what' => ['id' => 'cbor.unsorted', 'arguments' => []], 'at' => 3],
+                ],
                 $refused->said(),
             );
             self::assertSame(InvalidArgumentException::class, get_parent_class($refused));
@@ -180,14 +183,21 @@ final class CborClassesTest extends TestCase
         } catch (CborError $refused) {
             self::assertNull($refused->at);
             self::assertSame(Reason::TooLong, $refused->reason);
-            self::assertSame('the CBOR is longer than is read', $refused->getMessage());
-            self::assertSame(['id' => 'cbor.too_long', 'arguments' => []], $refused->said());
+            self::assertSame(1, $refused->most);
+            self::assertSame('the CBOR is longer than is read, which is 1 byte', $refused->getMessage());
+            self::assertSame(
+                [
+                    'id' => 'cbor.part.bytes',
+                    'arguments' => ['what' => ['id' => 'cbor.too_long', 'arguments' => []], 'most' => 1],
+                ],
+                $refused->said(),
+            );
         }
         try {
             Document::read("\x00\x00");
             self::fail('read');
         } catch (CborError $refused) {
-            self::assertSame(['trailing', 1], [$refused->kind(), $refused->at]);
+            self::assertSame(['trailing', 1, null], [$refused->kind(), $refused->at, $refused->most]);
         }
     }
 

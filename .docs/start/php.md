@@ -1,18 +1,30 @@
 # Lunarlight in PHP
 
 PHP has Lunarlight through one extension, `ext-lunarlight`, whose classes
-are the API, under `Lunarlight\<Component>\` (`trace`'s under
-`Lunarlight\Native\Trace\`). The Composer package
+are the API, under `Lunarlight\<Component>\`. The Composer package
 `nightworksio/lunarlight` declares those classes for your editor and
 PHPStan, and holds the adapters for Monolog, Laravel and PSR-15.
 
-PHP 8.4 or later, on Linux or macOS.
+PHP 8.4 or 8.5, on Linux with glibc 2.17 or later, on x86_64 or arm64, or on
+macOS with Apple silicon.
 
 ## Install
 
-Nothing is published yet. Until 0.1.0, build the extension from a
-clone, with every component or the ones you name, and load what it
-prints:
+[PIE](https://github.com/php/pie) installs the extension, and Composer the
+package:
+
+```sh
+pie install nightworksio/ext-lunarlight
+composer require nightworksio/lunarlight
+```
+
+PIE takes an archive a release built, and builds nothing itself. So it fails
+on Alpine, on a Mac with an Intel processor, on Windows and on another PHP
+than these two. [Stability](../stability.md#phps-archives) has the whole
+matrix.
+
+On another Linux or Mac, build the extension from a clone, with every
+component or the ones you name, and load what it prints:
 
 ```sh
 just ext                    # every component
@@ -21,66 +33,72 @@ php -d extension=<printed directory>/lunarlight.so -m
 ```
 
 [bindings/php](../../bindings/php/README.md) says what the build needs,
-and lists every class. The Composer package is taken by path from the
-clone, `packages/php/lunarlight`, until then.
-
-Once 0.1.0 is released, [PIE](https://github.com/php/pie) installs the
-extension from the release's built archives, and Composer the package:
-
-```sh
-pie install nightworksio/ext-lunarlight
-composer require nightworksio/lunarlight
-```
+and lists every class.
 
 ## A first script
 
-A redactor takes credentials out of a line, and a `Report` counts what
-it took:
+It needs the extension alone. A `Secret` writes its name wherever it is
+printed, and a `Redactor` takes a value it knows out of any text:
 
-<!-- from: bindings/php/tests/RedactAnswersTest.php -->
+<!-- from: packages/php/lunarlight/examples/redact.php -->
 
 ```php
-$report = new Report();
-$redactor = new Redactor(new Rules(marker: '<gone>', known: ['DOOR' => self::KNOWN]));
+<?php
 
-self::assertSame('say <gone> twice: <gone>', $redactor->text('say opensesame twice: opensesame', $report));
+declare(strict_types=1);
+
+use Lunarlight\Redact\Redactor;
+use Lunarlight\Redact\Rules;
+use Lunarlight\Secret\Secret;
+
+// Written anywhere, a secret shows its name. Only expose() gives its value.
+$password = Secret::named('DATABASE_PASSWORD', 'hunter2');
+echo "connecting with {$password}", PHP_EOL;
+
+// A text that holds the value all the same is cleaned before it is written.
+$redactor = new Redactor(new Rules(
+    known: ['DATABASE_PASSWORD' => $password->expose()],
+    namedKnown: true,
+));
+echo $redactor->text('login failed for hunter2'), PHP_EOL;
 ```
 
-A `Secret` writes its name, never its value, wherever it is printed:
+It prints:
 
-<!-- from: bindings/php/tests/SecretClassesTest.php -->
-
-```php
-$secret = Secret::named('API_TOKEN', self::VALUE);
-self::assertSame('API_TOKEN', $secret->name);
-self::assertSame(self::VALUE, $secret->expose());
-self::assertSame('[REDACTED:API_TOKEN]', $secret->redacted());
-self::assertSame('[REDACTED:API_TOKEN]', (string) $secret);
-self::assertSame('"[REDACTED:API_TOKEN]"', json_encode($secret));
+```text
+connecting with [REDACTED:DATABASE_PASSWORD]
+login failed for [REDACTED:DATABASE_PASSWORD]
 ```
 
 ## Every log redacted
 
-`RedactingProcessor` redacts each record of a Monolog logger: its
-message, its context and what other processors added.
+`RedactingProcessor` redacts each record of a Monolog logger: its message,
+its context and what other processors added. Monolog is a package of its own:
 
-<!-- from: packages/php/lunarlight/tests/Redact/LoggingTest.php -->
+```sh
+composer require monolog/monolog
+```
+
+<!-- from: packages/php/lunarlight/examples/log.php -->
 
 ```php
-$handler = new TestHandler();
-$logger = new Logger('app', [$handler], [new RedactingProcessor()]);
-$logger->pushProcessor(static function (LogRecord $record): LogRecord {
-    $record->extra['url'] = 'https://h/?token=abc';
+<?php
 
-    return $record;
-});
-$logger->error('password=hunter2', ['token' => ['a'], 'user' => 7]);
+declare(strict_types=1);
 
-$record = $handler->getRecords()[0];
-self::assertSame('password=[REDACTED]', $record->message);
-self::assertSame(['token' => '[REDACTED]', 'user' => 7], $record->context);
-self::assertSame(['url' => 'https://h/?token=[REDACTED]'], $record->extra);
+use Lunarlight\Redact\Monolog\RedactingProcessor;
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$logger = new Logger('app', [new StreamHandler('php://output')], [new RedactingProcessor()]);
+
+$logger->error('password=hunter2', ['token' => 'abc', 'user' => 7]);
 ```
+
+The line reads `app.ERROR: password=[REDACTED] {"token":"[REDACTED]","user":7} []`,
+after its time.
 
 In Laravel, register `RedactServiceProvider`, which taps every log
 channel with the `Redactor` the application binds. It is not
@@ -91,7 +109,8 @@ discovered, so requiring the package changes no log on its own.
 Each [component page](../components/README.md) shows its PHP beside its
 Rust. The extension carries these:
 
-- secrets and keys: `secret`, `redact`, `crypto`, `token`, `webhook`;
+- secrets and keys: `secret`, `redact`, `crypto`, `token`,
+  `openid`, `webhook`;
 - formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `ical`, `jsonld`,
   `cloudevents`, `codeowners`, `statement`, `ident`;
 - the network: `http`, `egress`, `socket`, `ip`, `sse`, `crawl`, `webpush`,
@@ -100,6 +119,8 @@ Rust. The extension carries these:
 - time and quantities: `clock`, `schedule`, `units`, `backoff`;
 - an application and its build: `problem`, `trace`, `doctor`, `config`,
   `ci`, `codegen`, `cassette`, `merge`, `glob`.
+
+## Where next
 
 - [packages/php/lunarlight](../../packages/php/lunarlight/README.md): the
   stubs, the adapters and PHPStan.

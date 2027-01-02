@@ -7,12 +7,13 @@
 
 #![cfg(feature = "redact")]
 
-use crate::surface::Failure;
 use crate::surface::redact::{
     Alike, Gate, Learned, Redactor, Stream, Told, holds, is_reference, spellings,
 };
 use crate::surface::secret::Secret;
-use jiff::Timestamp;
+use crate::surface::{Failure, Instant};
+use crate::time;
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,6 +24,17 @@ const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact
 /// The vector `text` is, without its seams.
 fn vector(text: &str) -> Value {
     serde_json::from_str(&text.replace("<>", "")).unwrap()
+}
+
+/// The text of each of `secrets`, in their order, as a JSON list: what the
+/// vectors expect, where a binding hands each over as a handle.
+fn texts(secrets: &[Secret]) -> Value {
+    secrets.iter().map(|secret| utf8(secret.expose())).collect()
+}
+
+/// The text of `value`, a secret's bytes.
+fn utf8(value: impl AsRef<[u8]>) -> String {
+    String::from_utf8(value.as_ref().to_vec()).unwrap()
 }
 
 /// `text`, read however deep it nests.
@@ -41,12 +53,19 @@ fn rules(input: &Value) -> (String, Vec<Secret>) {
         given => given.clone(),
     };
     let mut secrets = Vec::new();
+    let mut replaced = Vec::new();
     if let Some(known) = rules.get_mut("known").and_then(Value::as_array_mut) {
-        for given in known {
+        for given in std::mem::take(known) {
             let place = secrets.len();
-            secrets.push(held(given));
-            *given = json!(place);
+            secrets.push(held(&given));
+            match given.get("replacement") {
+                Some(text) => replaced.push(json!({ "text": text, "known": [place] })),
+                None => known.push(json!(place)),
+            }
         }
+    }
+    if !replaced.is_empty() {
+        rules["replaced"] = json!(replaced);
     }
     if let Some(handed) = rules.get_mut("handed").and_then(Value::as_array_mut) {
         for given in handed {
@@ -73,7 +92,7 @@ fn held(given: &Value) -> Secret {
 fn carried(given: &Value) -> Secret {
     let secret = held(given);
     match given.get("expires") {
-        Some(expires) => secret.with_expires(millis(expires)),
+        Some(expires) => secret.with_expires(time::instant(expires)),
         None => secret,
     }
 }
@@ -87,14 +106,6 @@ fn lent(secrets: &[Secret]) -> Vec<&Secret> {
 fn redactor(input: &Value) -> Result<Redactor, Failure> {
     let (rules, secrets) = rules(input);
     Redactor::new(&rules, &lent(&secrets))
-}
-
-/// The milliseconds since the Unix epoch of the instant `text` writes, as
-/// a host's date gives them.
-fn millis(text: &Value) -> f64 {
-    let at: Timestamp = text.as_str().unwrap().parse().unwrap();
-    let seconds = f64::from(u32::try_from(at.as_second()).unwrap());
-    seconds * 1000.0 + f64::from(at.subsec_millisecond())
 }
 
 /// What a gate of the secrets `input` gives answers.
@@ -138,6 +149,11 @@ fn compared(given: &Value) -> Result<Value, Failure> {
     Ok(json!({ "difference": deep(&difference) }))
 }
 
+/// The time the host's clock tells.
+fn system() -> Instant {
+    Instant::of(SystemClock.now().as_millisecond()).unwrap()
+}
+
 /// The answer of each step to values learned as `input` says.
 fn learning(input: &Value) -> Result<Value, Failure> {
     let given = &input["learned"];
@@ -146,21 +162,32 @@ fn learning(input: &Value) -> Result<Value, Failure> {
     let mut learned = Learned::new(&rules, shortest, &lent(&secrets))?;
     let told = Told::new();
     if let Some(now) = given.get("timed") {
-        told.set(millis(now));
-        learned = learned.told(&told);
+        // A `timed` of `system` is told the host's clock, as each
+        // language's values are by default.
+        told.set(Some(if now.as_str() == Some("system") {
+            system()
+        } else {
+            time::instant(now)
+        }));
+        learned = learned.told(&told)?;
     }
     if let Some(many) = given.get("many") {
         learned = learned.crowded_past(u32::try_from(many.as_u64().unwrap()).unwrap())?;
     }
-    let seconds = |given: &Value| f64::from(i32::try_from(given.as_i64().unwrap()).unwrap());
+    // No binding can hand over a length below none, so each refuses one itself.
+    let seconds = |given: &Value| {
+        given
+            .as_u64()
+            .ok_or_else(|| Failure::new(Failure::REQUEST, "a length of time is below none"))
+    };
     if let Some(margin) = given.get("margin") {
-        learned = learned.margin(seconds(margin))?;
+        learned = learned.margin(seconds(margin)?)?;
     }
     if let Some(retained) = given.get("retained") {
-        learned = learned.retained(seconds(retained))?;
+        learned = learned.retained(seconds(retained)?)?;
     }
     if given["spelled"].as_bool() == Some(true) {
-        learned = learned.spelled();
+        learned = learned.spelled()?;
     }
     let mut answers = Vec::new();
     for step in input["steps"].as_array().unwrap() {
@@ -171,7 +198,7 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "keep_until" => {
-                learned.keep_until(&held(given), millis(&given["expires"]))?;
+                learned.keep_until(&held(given), time::instant(&given["expires"]))?;
                 Value::Null
             }
             "sent" => {
@@ -188,7 +215,8 @@ fn learning(input: &Value) -> Result<Value, Failure> {
                 Value::Null
             }
             "at" => {
-                told.set(millis(given));
+                // A time past those an instant holds is none a host can tell.
+                told.set((!given.is_null()).then(|| time::instant(given)));
                 Value::Null
             }
             "crowded" => json!(learned.crowded()),
@@ -214,11 +242,21 @@ fn text(redactor: &Redactor, text: &str) -> Value {
     let once = answer["text"].as_str().unwrap();
     let again = deep(&redactor.text(once));
     assert_eq!(again, json!({ "text": once, "report": {} }));
-    for at in 0..=text.len() {
+    // A stream removes a line past its bound, 64 KiB if nothing else is said, and a
+    // text has none. So one that is longer is read by a stream that holds all of
+    // it, cut at a few places. The engine's own runner cuts every other text at each
+    // byte, so here a long one is cut at some of them: what is asked is that the
+    // pieces reach the engine.
+    let longest = (text.len() > 64 * 1024).then_some(text.len());
+    let step = match text.len() {
+        0..=1024 => 1,
+        length => length.div_ceil(if longest.is_some() { 4 } else { 256 }),
+    };
+    for at in (0..=text.len()).step_by(step) {
         let (first, second) = text.as_bytes().split_at(at);
         let pieces = [first, second].into_iter();
         assert_eq!(
-            streamed(redactor.stream(None), pieces),
+            streamed(redactor.stream(longest), pieces),
             answer,
             "cut at {at}"
         );
@@ -265,12 +303,15 @@ fn nest(described: &Value) -> String {
 /// The answer to `input`, or the failure it is refused with.
 fn answer(input: &Value) -> Result<Value, Failure> {
     if let Some(value) = input["spell"].as_str() {
+        let held = Secret::new(value.as_bytes(), None);
         return Ok(json!({
-            "spellings": deep(&spellings(value, false)),
-            "either_case": deep(&spellings(value, true)),
+            "spellings": texts(&spellings(&held, false)?),
+            "either_case": texts(&spellings(&held, true)?),
         }));
     } else if let Some(name) = input["reference"].as_str() {
         return Ok(json!({ "is": is_reference(name.as_bytes()) }));
+    } else if input.get("left_out").is_some() {
+        return Ok(deep(&redactor(input)?.left_out()));
     } else if let Some(name) = input["holds"].as_str() {
         return Ok(json!({ "is": holds(&input["keys"].to_string(), name)? }));
     } else if input.get("gate").is_some() {
@@ -298,7 +339,7 @@ fn answer(input: &Value) -> Result<Value, Failure> {
     } else if let Some(given) = input["taken"].as_str() {
         json!({
             "text": deep(&redactor.text(given))["text"],
-            "taken": deep(&redactor.taken(given)),
+            "taken": texts(&redactor.taken(given)),
         })
     } else if let Some(given) = input["scan"].as_str() {
         deep(&redactor.scan(given))

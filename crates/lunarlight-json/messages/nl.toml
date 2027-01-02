@@ -33,20 +33,10 @@ message = "er volgt iets op de waarde"
 state = "reviewed"
 source = "e01aaa44b92bd6eb"
 
-[kind.too_large]
-message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de tekst is langer dan 1 byte}}
-* {{de tekst is langer dan {$limit} bytes}}
-"""
+[kind.too_wide]
+message = "een inspringing is breder dan {$most :integer useGrouping=never} spaties"
 state = "reviewed"
-source = "30b673c346f8f182"
-
-[kind.too_deep]
-message = "de tekst is dieper genest dan {$limit :integer useGrouping=never}"
-state = "reviewed"
-source = "01d405580c80a477"
+source = "429887deaf288126"
 
 [kind.no_path]
 message = "het pad noemt geen waarde"
@@ -54,7 +44,7 @@ state = "reviewed"
 source = "50e3bc9495b4731f"
 
 [kind.mismatch]
-message = "het pad stapt in een waarde van een andere soort"
+message = "het pad gaat door een waarde van een andere soort"
 state = "reviewed"
 source = "bd46482430b3098e"
 
@@ -163,11 +153,6 @@ message = "ze is een reeks van niets"
 state = "reviewed"
 source = "c33306aca3fa6e08"
 
-[placed.pointer]
-message = "{$fault}, op byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
-
 [placed.envelope]
 message = "de envelop is er geen van JSON-RPC: {$flaw}, op byte {$at :integer useGrouping=never}"
 state = "reviewed"
@@ -217,6 +202,11 @@ source = "694df3d66ff01194"
 message = "Pas de wijzigingen toe op de tekst waarvoor ze zijn gemaakt."
 state = "reviewed"
 source = "b784e4bdc8cb25ca"
+
+[explained.unchanged.todo.too_wide]
+message = "Spring elk niveau in met 16 spaties of minder, of met een tab."
+state = "reviewed"
+source = "cd0f89fbbc1e9e78"
 
 [explained.repeated.what]
 message = "Een object in de JSON heeft een sleutel meer dan eens."

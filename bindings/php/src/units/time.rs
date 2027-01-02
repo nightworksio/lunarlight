@@ -3,15 +3,14 @@
 
 use core::num::NonZeroU32;
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use lunarlight_units::time;
 
 use super::{TimeError, whole};
-use crate::enumeration;
 use crate::number::count;
 use crate::thrown::made_by_factories;
+use crate::{failure, mirrored};
 
 /// A unit of time, with one length and one symbol, its value. A month and
 /// a year have no one length, so neither is a unit.
@@ -39,6 +38,10 @@ pub enum TimeUnit {
     Week,
 }
 
+crate::mirrored::mirrored!(TimeUnit, time::Unit, read and of, [
+    Millisecond, Second, Minute, Hour, Day, Week,
+]);
+
 impl TimeUnit {
     /// Every case, in the order they are declared.
     const ALL: [Self; 6] = [
@@ -50,34 +53,10 @@ impl TimeUnit {
         Self::Week,
     ];
 
-    /// The crate's unit this case is.
-    pub(crate) const fn read(self) -> time::Unit {
-        match self {
-            Self::Millisecond => time::Unit::Millisecond,
-            Self::Second => time::Unit::Second,
-            Self::Minute => time::Unit::Minute,
-            Self::Hour => time::Unit::Hour,
-            Self::Day => time::Unit::Day,
-            Self::Week => time::Unit::Week,
-        }
-    }
-
-    /// The case the crate's unit is.
-    const fn of(unit: time::Unit) -> Self {
-        match unit {
-            time::Unit::Millisecond => Self::Millisecond,
-            time::Unit::Second => Self::Second,
-            time::Unit::Minute => Self::Minute,
-            time::Unit::Hour => Self::Hour,
-            time::Unit::Day => Self::Day,
-            time::Unit::Week => Self::Week,
-        }
-    }
-
     /// The case whose symbol is `symbol`, as the crate names the one a
     /// slip of a unit meant.
     pub(crate) fn named(symbol: &str) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::symbol, &symbol)
+        mirrored::case_of(&Self::ALL, Self::symbol, &symbol)
     }
 
     /// Its symbol, the crate's name for it.
@@ -102,6 +81,10 @@ impl Duration {
     /// JavaScript number holds whole, about 285,000 years.
     const MOST_MILLISECONDS: i64 = 9_007_199_254_740_991;
 
+    /// The longest text `decimal()` reads, in bytes: a number a service
+    /// names a wait with is a few dozen at most.
+    const MOST_DECIMAL_BYTES: i64 = 128;
+
     /// The milliseconds `text` writes: a whole number and a unit's symbol,
     /// `30m` or `30 m`, ASCII white space allowed around both and between
     /// them.
@@ -110,8 +93,8 @@ impl Duration {
     ///
     /// A `TimeError` that says why the text is no length of time.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<i64, PhpException> {
-        let length = time::read(&String::from_utf8_lossy(text.into()));
+    pub fn read(text: &str) -> Result<i64, PhpException> {
+        let length = time::read(text);
         whole(length.map_err(TimeError::thrown)?.as_millis())
     }
 
@@ -121,10 +104,12 @@ impl Duration {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where it is below zero.
+    /// A `ValueError` where it is below zero or past `MOST_MILLISECONDS`,
+    /// which `read()` refuses and no language writes.
     pub fn write(milliseconds: i64) -> Result<String, PhpException> {
         let length = count(milliseconds, "a length of time in milliseconds")?;
-        Ok(time::write(core::time::Duration::from_millis(length)))
+        let past = || failure::value_error(format!("{milliseconds} is no length this writes"));
+        time::write(core::time::Duration::from_millis(length)).ok_or_else(past)
     }
 
     /// The nanoseconds `number` counts in `unit`, read exactly as it is
@@ -132,11 +117,11 @@ impl Duration {
     /// writes a number, and a part of a nanosecond taken as a whole one:
     /// a wait a service names, `1.5` seconds or `2500.5` milliseconds. They
     /// are a decimal text, as more than PHP's integer holds may be asked
-    /// for, or `null` for a text that is no such number, one below nothing,
-    /// or one past 2⁶⁴ seconds.
+    /// for, or `null` for a text of more than `MOST_DECIMAL_BYTES`, one
+    /// that is no such number, one below nothing, or one past 2⁶⁴ seconds.
     #[php(sensitive(number))]
-    pub fn decimal(number: BinarySlice<u8>, unit: TimeUnit) -> Option<String> {
-        let length = time::decimal(&String::from_utf8_lossy(number.into()), unit.read());
+    pub fn decimal(number: &str, unit: TimeUnit) -> Option<String> {
+        let length = time::decimal(number, unit.read());
         length.map(|length| length.as_nanos().to_string())
     }
 }
@@ -167,22 +152,20 @@ impl Rate {
     ///
     /// A `TimeError` that says why the text is no rate.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        time::Rate::read(&String::from_utf8_lossy(text.into()))
-            .map(Self)
-            .map_err(TimeError::thrown)
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        time::Rate::read(text).map(Self).map_err(TimeError::thrown)
     }
 
     /// How many, at least one.
     #[php(getter)]
     pub fn get_count(&self) -> i64 {
-        i64::from(self.0.count.get())
+        i64::from(self.0.count().get())
     }
 
     /// In how long.
     #[php(getter)]
     pub fn get_per(&self) -> TimeUnit {
-        TimeUnit::of(self.0.per)
+        TimeUnit::of(self.0.per())
     }
 
     /// Whether it allows more than `other` over any length of time: `3/s`

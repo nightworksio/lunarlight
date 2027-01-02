@@ -1,6 +1,6 @@
 use super::*;
 use crate::random::Random;
-use crate::words;
+use lunarlight_named::words;
 
 #[test]
 fn each_list_is_written_in_order_and_names_a_word_once() {
@@ -16,6 +16,13 @@ fn each_list_is_written_in_order_and_names_a_word_once() {
         PHP_VARIABLES,
         PHP_MEMBERS,
         PYTHON,
+        GO,
+        GO_DECLARED,
+        JAVA,
+        JAVA_TYPES,
+        JAVA_INHERITED,
+        SWIFT,
+        SWIFT_TYPES,
     ];
     for list in lists {
         assert!(list.windows(2).all(|pair| pair[0] < pair[1]), "{list:?}");
@@ -41,6 +48,9 @@ fn each_language_keeps_as_many_words_from_each_place_as_its_sources_list() {
         (Language::TypeScript, [48, 3, 58, 48]),
         (Language::Php, [79, 1, 96, 1]),
         (Language::Python, [36, 36, 36, 36]),
+        (Language::Go, [72, 26, 72, 26]),
+        (Language::Java, [63, 63, 59, 54]),
+        (Language::Swift, [74, 74, 76, 74]),
     ];
     for (language, counts) in counts {
         for (place, count) in Place::ALL.into_iter().zip(counts) {
@@ -80,6 +90,21 @@ fn a_reserved_word_is_found_where_its_language_keeps_it() {
     assert!(Language::Python.is_reserved("class", Place::Member));
     assert!(!Language::Python.is_reserved("match", Place::Variable));
     assert!(!Language::Python.is_reserved("", Place::Variable));
+    assert!(Language::Go.is_reserved("func", Place::Member));
+    assert!(Language::Go.is_reserved("string", Place::Type));
+    assert!(Language::Go.is_reserved("main", Place::Function));
+    assert!(!Language::Go.is_reserved("string", Place::Variable));
+    assert!(!Language::Go.is_reserved("len", Place::Member));
+    assert!(Language::Java.is_reserved("record", Place::Type));
+    assert!(!Language::Java.is_reserved("record", Place::Function));
+    assert!(Language::Java.is_reserved("toString", Place::Function));
+    assert!(Language::Java.is_reserved("wait", Place::Member));
+    assert!(!Language::Java.is_reserved("wait", Place::Variable));
+    assert!(Language::Java.is_reserved("new", Place::Variable));
+    assert!(Language::Swift.is_reserved("Protocol", Place::Type));
+    assert!(!Language::Swift.is_reserved("Protocol", Place::Member));
+    assert!(Language::Swift.is_reserved("await", Place::Variable));
+    assert!(!Language::Swift.is_reserved("string", Place::Type));
 }
 
 #[test]
@@ -105,6 +130,9 @@ fn a_reserved_word_is_raw_in_rust_where_it_can_be_and_followed_by_an_underscore_
         (Language::Php, "this", Place::Variable, "this_"),
         (Language::Python, "from", Place::Member, "from_"),
         (Language::Python, "type", Place::Variable, "type"),
+        (Language::Go, "type", Place::Member, "type_"),
+        (Language::Java, "notify", Place::Function, "notify_"),
+        (Language::Swift, "default", Place::Function, "default_"),
     ];
     for (language, word, place, expected) in cases {
         assert_eq!(
@@ -292,7 +320,10 @@ fn a_place_and_a_language_are_named_as_the_vectors_name_them() {
         .iter()
         .map(|language| language.name())
         .collect();
-    assert_eq!(languages, ["php", "python", "rust", "typescript"]);
+    assert_eq!(
+        languages,
+        ["go", "java", "php", "python", "rust", "swift", "typescript"]
+    );
     for language in Language::ALL {
         assert_eq!(Language::named(language.name()), Some(language));
     }
@@ -307,4 +338,7 @@ fn each_language_indents_as_its_formatter_does() {
     assert_eq!(Language::TypeScript.indent(), Indent::Spaces(2));
     assert_eq!(Language::Php.indent(), Indent::Spaces(4));
     assert_eq!(Language::Python.indent(), Indent::Spaces(4));
+    assert_eq!(Language::Go.indent(), Indent::Tab);
+    assert_eq!(Language::Java.indent(), Indent::Spaces(4));
+    assert_eq!(Language::Swift.indent(), Indent::Spaces(4));
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
+fn the_default_is_a_mebibyte_128_deep_two_spaces_lf_and_compacting() {
     let options = Options::new();
     assert_eq!(options, Options::default());
     assert_eq!(
@@ -12,8 +12,10 @@ fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
         Limits::default(),
         Limits::default().bytes(1_048_576).depth(128)
     );
-    assert_eq!(options.indent, Indent::Spaces(2));
+    assert_eq!(options.indent, Indent::spaces(2).unwrap());
+    assert_eq!(options.indent.width(), Some(2));
     assert_eq!(options.line_end, LineEnd::Lf);
+    assert!(options.compacts);
 }
 
 #[test]
@@ -23,23 +25,51 @@ fn each_option_changes_its_own_and_keeps_the_rest() {
     assert_eq!((limits.most_bytes(), limits.most_depth()), (1, 2));
     assert_eq!(options.limits, limits);
     assert_eq!(options.indent, Indent::default());
-    let options = options.indent(Indent::Tab);
-    assert_eq!((options.limits, options.indent), (limits, Indent::Tab));
+    let options = options.indent(Indent::TAB);
+    assert_eq!((options.limits, options.indent), (limits, Indent::TAB));
     assert_eq!(options.line_end, LineEnd::Lf);
     let options = options.line_end(LineEnd::CrLf);
     assert_eq!(
         (options.limits, options.indent, options.line_end),
-        (limits, Indent::Tab, LineEnd::CrLf)
+        (limits, Indent::TAB, LineEnd::CrLf)
     );
+    assert!(options.compacts);
+    let options = options.compaction(false);
+    assert_eq!(
+        (options.limits, options.indent, options.line_end),
+        (limits, Indent::TAB, LineEnd::CrLf)
+    );
+    assert!(!options.compacts);
+    assert!(options.compaction(true).compacts);
 }
 
 #[test]
 fn an_indent_and_a_line_end_are_written_as_they_say() {
-    assert_eq!(Indent::Spaces(4).text(), "    ");
-    assert_eq!(Indent::Spaces(0).text(), "");
-    assert_eq!(Indent::Tab.text(), "\t");
+    assert_eq!(Indent::spaces(4).unwrap().text(), "    ");
+    assert_eq!(Indent::spaces(0).unwrap().text(), "");
+    assert_eq!(Indent::TAB.text(), "\t");
     assert_eq!(LineEnd::Lf.text(), "\n");
     assert_eq!(LineEnd::CrLf.text(), "\r\n");
+}
+
+#[test]
+fn an_indent_is_at_most_sixteen_spaces() {
+    assert_eq!(MOST_INDENT, 16);
+    let most = Indent::spaces(16).unwrap();
+    assert_eq!((most.width(), most.text().len()), (Some(16), 16));
+    assert_eq!(Indent::TAB.width(), None);
+    for wide in [17, 1 << 40, usize::MAX] {
+        let refused = Indent::spaces(wide).unwrap_err();
+        assert_eq!(refused.reason(), Kind::TooWide { most: 16 });
+        assert_eq!(
+            (refused.kind(), refused.at(), refused.line()),
+            ("too_wide", 0, 1)
+        );
+        assert_eq!(
+            refused.to_string(),
+            "line 1: an indent is wider than 16 spaces"
+        );
+    }
 }
 
 #[test]

@@ -28,15 +28,25 @@ use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
 mod author;
+#[cfg(any(feature = "contents", feature = "graphql"))]
+mod empty;
+#[cfg(feature = "graphql")]
 mod founding;
+#[cfg(feature = "graphql")]
 mod graphed;
+#[cfg(feature = "graphql")]
 mod known;
 mod ladder;
+#[cfg(feature = "graphql")]
 mod many;
 mod moving;
+#[cfg(feature = "contents")]
 mod orphan;
+mod revision;
+#[cfg(feature = "contents")]
 mod set;
 mod swap;
+#[cfg(feature = "graphql")]
 mod texts;
 
 use author::Signed;
@@ -44,15 +54,23 @@ pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use author::Author;
+#[cfg(feature = "graphql")]
 pub use founding::Founding;
+#[cfg(feature = "graphql")]
 pub use graphed::CommittingGraphed;
+#[cfg(feature = "graphql")]
 pub use known::{
     CommittingAt, Files, MOST_INLINE_TEXT, MOST_TREE_ENTRIES, MOST_TREE_TEXT, Replacing,
 };
+#[cfg(feature = "graphql")]
 pub use many::{FileRead, ReadingFiles};
+#[cfg(feature = "contents")]
 pub use orphan::{Ensured, Ensuring, Orphaning};
+pub use revision::Revision;
+#[cfg(feature = "contents")]
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use swap::MovingFrom;
+#[cfg(feature = "graphql")]
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
 
 /// The most bytes of a file's path read: as long a path as git and the
@@ -74,27 +92,6 @@ pub(crate) const HEAD: &str = "HEAD";
 
 /// The mode of a plain file, which a file GitHub's Git data API writes is.
 const PLAIN: &str = "100644";
-
-/// What a write names to replace or remove a file, as its forge compares
-/// it: the file's blob sha on GitHub and Forgejo; on GitLab the last
-/// commit that changed it, which GitLab's writes compare in place of a
-/// blob sha.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Revision(String);
-
-impl Revision {
-    /// The revision `text`, as a [`File`] read gave it or a caller kept it.
-    #[must_use]
-    pub fn new(text: impl Into<String>) -> Self {
-        Self(text.into())
-    }
-
-    /// Its text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
 
 /// A file on a branch, as the forge holds it.
 ///
@@ -451,7 +448,7 @@ fn hub(path: &str, body: &[u8]) -> Result<Read, Error> {
     }
     Ok(Read::Whole(File {
         path: path.to_owned(),
-        revision: Revision(content.sha.clone()),
+        revision: Revision::new(content.sha.clone()),
         sha: content.sha,
         content: sized(decoded(&text)?, content.size)?,
         etag: None,
@@ -467,7 +464,7 @@ fn lab(path: &str, body: &[u8]) -> Result<File, Error> {
     Ok(File {
         path: path.to_owned(),
         sha: file.blob_id,
-        revision: Revision(file.last_commit_id),
+        revision: Revision::new(file.last_commit_id),
         content: sized(decoded(&file.content)?, file.size)?,
         etag: None,
     })
@@ -509,7 +506,7 @@ impl Flow for ReadFile {
             let content = sized(checked(forge, &response)?.to_vec(), size)?;
             return Ok(Step::Done(Some(File {
                 path: self.path.clone(),
-                revision: Revision(sha.clone()),
+                revision: Revision::new(sha.clone()),
                 sha,
                 content,
                 etag,
@@ -976,7 +973,7 @@ fn checked_change<'c>(branch: &str, change: &'c Change) -> Result<&'c Changed, E
             return Err(Error::new(Kind::TooMany));
         }
         if let Some(revision) = file.revision()
-            && (revision.0.is_empty() || revision.0.len() > MOST_NAME)
+            && (revision.as_str().is_empty() || revision.as_str().len() > MOST_NAME)
         {
             return Err(Error::new(Kind::BadName));
         }

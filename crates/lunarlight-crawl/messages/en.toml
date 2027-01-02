@@ -36,13 +36,13 @@ arguments.entry = { kind = "whole", shown = "public" }
 
 [write.too_many]
 note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
-message = "a sitemap holds at most {$limit :integer useGrouping=never} entries"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "a sitemap holds at most {$most :integer useGrouping=never} entries"
+arguments.most = { kind = "whole", shown = "public" }
 
 [write.too_large]
 note = "A sitemap is a file in which a site lists the addresses of its pages, each an entry."
-message = "a sitemap is at most {$limit :integer useGrouping=never} bytes"
-arguments.limit = { kind = "whole", shown = "public" }
+message = "a sitemap is at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
 
 # In three sentences: what happened, what it means and what to do.
 

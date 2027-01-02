@@ -311,14 +311,6 @@ final class SecretBoundTest extends TestCase
         self::assertTrue(SecretText::of($second)->bound()->takesPlain);
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Carried::class, Misdirected::class, BoundError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     public function testAValueIsReadOnlyAndHoldsNothingElse(): void
     {
         $secret = Secret::named('API_KEY', self::VALUE)->onlyTo(['api.example']);
@@ -352,14 +344,6 @@ final class SecretBoundTest extends TestCase
         self::assertNotNull($object);
 
         return $object;
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        });
     }
 
     /** What writing `property` of `value` throws, by its message. */

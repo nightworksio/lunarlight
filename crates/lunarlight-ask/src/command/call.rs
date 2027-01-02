@@ -5,6 +5,8 @@ use lunarlight_problem::Problem;
 
 use super::explain::usage;
 
+use crate::messages;
+
 /// Where a service's API is.
 pub(super) const API: &str = "--api";
 /// A host of the caller's own a request may lead to.
@@ -21,6 +23,8 @@ pub(super) const USER: &str = "--user";
 pub(super) const AGENT: &str = "--agent";
 /// The most items of a listing.
 pub(super) const MOST: &str = "--most";
+/// How many items a page of a listing asks for.
+pub(super) const PAGE: &str = "--page";
 /// Another origin an image registry sends for a token to.
 pub(super) const TOKEN_SERVICE: &str = "--token-service";
 /// The platform an image is asked for.
@@ -29,8 +33,8 @@ pub(super) const PLATFORM: &str = "--platform";
 pub(super) const TYPE: &str = "--type";
 /// Whether the highest version may be a pre-release.
 pub(super) const PRE_RELEASES: &str = "--pre-releases";
-/// The form of a build's suffix.
-pub(super) const BUILD: &str = "--build";
+/// The form the tags are written in.
+pub(super) const FORM: &str = "--form";
 /// The scheme the versions of a bump are read in.
 pub(super) const SCHEME: &str = "--scheme";
 /// Whether the credential is a CI job's own.
@@ -43,6 +47,11 @@ pub(super) const STATE: &str = "--state";
 /// The most items of a listing a caller may ask for.
 pub(super) const MOST_ENTRIES: usize = 10_000;
 
+/// The most tags of an image a caller may ask for: one built for every
+/// commit has more than any other listing holds, and comes a thousand names
+/// to a page.
+pub(super) const MOST_TAGS: usize = 1_000_000;
+
 /// How the command is called.
 pub const USAGE: &str = "\
 usage: lunarlight-ask QUESTION WORD... [OPTION...]
@@ -53,7 +62,7 @@ usage: lunarlight-ask QUESTION WORD... [OPTION...]
   registry versions REGISTRY PACKAGE [--pre-releases]
   registry packages REGISTRY NAMESPACE
   version read SCHEME VERSION
-  version compare SCHEME ONE OTHER [--build FORM]
+  version compare SCHEME ONE OTHER [--form FORM]
   version bump MESSAGE [--scheme SCHEME]
   forge releases FORGE REPOSITORY
   forge release FORGE REPOSITORY TAG
@@ -87,7 +96,11 @@ every question but a version's:
   --agent TEXT        who asks, which crates.io wants told
 
 a listing's:
-  --most COUNT        the most items read (at most 10000)
+  --most COUNT        the most items read (at most 10000, and 1000000 of
+                      an image's tags)
+  --page COUNT        the items asked for at a time (at most 100, and 1000
+                      of an image's tags), where the service answers a
+                      listing in pages; fewer where a page is too long
 
 an image registry's:
   --token-service URL another origin it may send for a token to, given
@@ -138,9 +151,9 @@ const fn flag(name: &'static str) -> Given {
 }
 
 /// Every option there is.
-static OPTIONS: [Given; 17] = options();
+static OPTIONS: [Given; 18] = options();
 
-const fn options() -> [Given; 17] {
+const fn options() -> [Given; 18] {
     [
         valued(API),
         repeated(INSIDE),
@@ -150,11 +163,12 @@ const fn options() -> [Given; 17] {
         valued(AGENT),
         valued(USER),
         valued(MOST),
+        valued(PAGE),
         repeated(TOKEN_SERVICE),
         valued(PLATFORM),
         valued(TYPE),
         flag(PRE_RELEASES),
-        valued(BUILD),
+        valued(FORM),
         valued(SCHEME),
         flag(JOB_TOKEN),
         valued(REF),
@@ -257,7 +271,7 @@ const fn questions() -> [Question; 21] {
             Ask::Service(OfService::Image(OfImage::Tags)),
             ["oci", "tags"],
             1,
-            &[MOST, USER, TOKEN_SERVICE],
+            &[MOST, PAGE, USER, TOKEN_SERVICE],
         ),
         question(
             Ask::Service(OfService::Image(OfImage::Manifest)),
@@ -275,20 +289,20 @@ const fn questions() -> [Question; 21] {
             Ask::Service(OfService::Package(OfPackage::Versions)),
             ["registry", "versions"],
             2,
-            &[PRE_RELEASES, MOST, USER],
+            &[PRE_RELEASES, MOST, PAGE, USER],
         ),
         question(
             Ask::Service(OfService::Package(OfPackage::Packages)),
             ["registry", "packages"],
             2,
-            &[MOST, USER],
+            &[MOST, PAGE, USER],
         ),
         question(Ask::Version(OfVersion::Read), ["version", "read"], 2, &[]),
         question(
             Ask::Version(OfVersion::Compare),
             ["version", "compare"],
             3,
-            &[BUILD],
+            &[FORM],
         ),
         question(
             Ask::Version(OfVersion::Bump),
@@ -296,17 +310,27 @@ const fn questions() -> [Question; 21] {
             1,
             &[SCHEME],
         ),
-        of_forge(OfForge::Releases, "releases", 2, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Releases, "releases", 2, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Release, "release", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Tags, "tags", 2, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Tags, "tags", 2, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Tag, "tag", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Commits, "commits", 2, &[REF, MOST, JOB_TOKEN]),
+        of_forge(
+            OfForge::Commits,
+            "commits",
+            2,
+            &[REF, MOST, PAGE, JOB_TOKEN],
+        ),
         of_forge(OfForge::Commit, "commit", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Issues, "issues", 2, &[STATE, MOST, JOB_TOKEN]),
+        of_forge(
+            OfForge::Issues,
+            "issues",
+            2,
+            &[STATE, MOST, PAGE, JOB_TOKEN],
+        ),
         of_forge(OfForge::Issue, "issue", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Pulls, "pulls", 2, &[STATE, MOST, JOB_TOKEN]),
+        of_forge(OfForge::Pulls, "pulls", 2, &[STATE, MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::Pull, "pull", 3, &[JOB_TOKEN]),
-        of_forge(OfForge::Checks, "checks", 3, &[MOST, JOB_TOKEN]),
+        of_forge(OfForge::Checks, "checks", 3, &[MOST, PAGE, JOB_TOKEN]),
         of_forge(OfForge::File, "file", 3, &[REF, JOB_TOKEN]),
         of_forge(OfForge::Compare, "compare", 4, &[JOB_TOKEN]),
     ]
@@ -376,7 +400,7 @@ impl Call {
                 let option = option(argument, question)?;
                 let name = option.name;
                 if !option.repeats && options.iter().any(|(given, _)| *given == name) {
-                    return Err(usage(format!("`{name}` is given twice.")));
+                    return Err(usage(&messages::explained_call_twice(name)));
                 }
                 let value = if option.valued {
                     // One whose value was left out does not take the option
@@ -386,7 +410,7 @@ impl Call {
                         .filter(|value| !value.is_empty() && !value.starts_with("--"));
                     value
                         .cloned()
-                        .ok_or_else(|| usage(format!("`{name}` needs a value.")))?
+                        .ok_or_else(|| usage(&messages::explained_call_value(name)))?
                 } else {
                     String::new()
                 };
@@ -396,10 +420,9 @@ impl Call {
             }
         }
         if words.len() != question.words {
-            return Err(usage(format!(
-                "`{}` takes another number of words than it was given, which is {}.",
-                question.named(),
-                question.words
+            return Err(usage(&messages::explained_call_words(
+                &question.named(),
+                question.words,
             )));
         }
         Ok(Self {
@@ -451,7 +474,7 @@ impl Call {
         let count = number(value).and_then(|count| usize::try_from(count).ok());
         match count {
             Some(count) if (1..=most).contains(&count) => Ok(Some(count)),
-            _ => Err(usage(format!("`{name}` is a number from 1 to {most}."))),
+            _ => Err(usage(&messages::explained_call_count(name, most))),
         }
     }
 }
@@ -491,9 +514,9 @@ fn asked(engine: Option<&String>, name: Option<&String>) -> Result<&'static Ques
         )
         .map(str::to_owned),
     };
-    Err(usage(match meant {
-        Some(meant) => format!("There is no such question; `{meant}` is the nearest."),
-        None => "There is no such question.".to_owned(),
+    Err(usage(&match &meant {
+        Some(meant) => messages::explained_call_nearest(meant),
+        None => messages::explained_call_question(),
     }))
 }
 
@@ -503,25 +526,22 @@ fn option(argument: &str, question: &Question) -> Result<&'static Given, Problem
         return if question.takes(option.name) {
             Ok(option)
         } else {
-            Err(usage(format!(
-                "`{}` says nothing to `{}`.",
+            Err(usage(&messages::explained_call_unrelated(
                 option.name,
-                question.named()
+                &question.named(),
             )))
         };
     }
     if argument.starts_with("--token") || argument.starts_with("--password") {
-        return Err(usage(format!(
-            "A credential is never an argument, which every process here can read: name its variable with `{TOKEN_ENV}`, or hand it over with `{TOKEN_STDIN}`."
-        )));
+        return Err(usage(&messages::explained_call_credential()));
     }
     let known = OPTIONS
         .iter()
         .map(|option| option.name)
         .filter(|name| question.takes(name));
-    Err(usage(match nearest(argument, known, Budget::STANDARD) {
-        Some(meant) => format!("An option is none of this command's; `{meant}` is the nearest."),
-        None => "An option is none of this command's. Its value is an argument of its own, after a space.".to_owned(),
+    Err(usage(&match nearest(argument, known, Budget::STANDARD) {
+        Some(meant) => messages::explained_call_option_nearest(meant),
+        None => messages::explained_call_option(),
     }))
 }
 

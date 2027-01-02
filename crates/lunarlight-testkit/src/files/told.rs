@@ -23,6 +23,9 @@ type Between = Box<dyn FnOnce(&FakeFiles) + Send>;
 pub(super) struct Told {
     faults: Vec<Fault>,
     between: Vec<(Vec<String>, Between)>,
+    /// Whether a file made only where nothing stands takes its name empty.
+    empty_first: bool,
+    taken: Vec<(Vec<String>, Between)>,
 }
 
 /// Calls that fail.
@@ -90,7 +93,42 @@ impl Told {
     }
 }
 
+impl Told {
+    pub(super) const fn names_empty_first(&self) -> bool {
+        self.empty_first
+    }
+
+    /// What runs once the name `path` was taken by an empty file, where the
+    /// test had something follow. It is taken.
+    pub(super) fn taken(&mut self, path: &[String]) -> Option<Between> {
+        let mut taken = self.taken.iter();
+        let at = taken.position(|(of, _)| of.as_slice() == path)?;
+        Some(self.taken.remove(at).1)
+    }
+}
+
 impl FakeFiles {
+    /// Has each file that is made only where nothing stands take its name as an
+    /// empty file first, and then go over that, as on a file system with
+    /// neither a rename that refuses to replace nor hard links, such as exFAT
+    /// on a Mac. One that is to be [named whole](Kept::named_whole) is refused
+    /// as [`FilesErrorKind::Unsupported`](lunarlight_files::FilesErrorKind::Unsupported).
+    pub fn name_empty_first(&self) {
+        self.0.lock().told.empty_first = true;
+    }
+
+    /// Runs `between` once, when `path` is next made only where nothing stands
+    /// and its name was taken by an empty file, before that is filled: another
+    /// that comes in that moment. It follows nothing unless these files
+    /// [name a file empty first](Self::name_empty_first).
+    ///
+    /// The file goes over the name after it, whether the empty one stands there
+    /// still or was taken away, and is not made where that holds anything.
+    pub fn after_name_taken(&self, path: &Below, between: impl FnOnce(&Self) + Send + 'static) {
+        let path = path.segments().to_vec();
+        self.0.lock().told.taken.push((path, Box::new(between)));
+    }
+
     /// Fails the reads of `path` with `error`, the next one or each, and no
     /// other call.
     pub fn fail_reads(&self, path: &Below, fails: Fails, error: FilesError) {
@@ -99,7 +137,7 @@ impl FakeFiles {
 
     /// Fails the writes of `path` with `error`, the next one or each, and no
     /// other call. A file made only where nothing stands is written too.
-    /// Nothing is written.
+    /// Nothing is written, unless the error is that it was not flushed.
     pub fn fail_writes(&self, path: &Below, fails: Fails, error: FilesError) {
         self.fail(Kind::Write, Some(path), fails, error);
     }

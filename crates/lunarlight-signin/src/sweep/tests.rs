@@ -5,7 +5,7 @@ use lunarlight_store::{Current, FailedKind, Pair, StoreError, Versionstamp};
 
 use super::*;
 use crate::testing::{
-    Between, Crowded, Failing, NOW, Ports, begun, carrying, keys, loaded, proven, run,
+    NOW, Ports, begun, carrying, crowded_kv, failing_kv, keys, loaded, proven, run, signing_out,
 };
 
 /// The day a key is shown for after its time, thirty times.
@@ -123,7 +123,7 @@ fn a_key_s_place_in_a_list_goes_once_the_key_is_gone() {
 }
 
 /// A guess at Ada's password counted, one a minute allowed.
-async fn guessed(held: &Ports) -> Result<(), SignInRefusal> {
+async fn guessed(held: &Ports) -> Result<(), SignInError> {
     let limit = Limit::new("password-guess", Rate::every(Duration::from_mins(1)));
     let (below, counted) = (limited::below("auth"), [(&limit, "ada")]);
     limited::held(&*held.kv, &held.clock, &below, &counted).await
@@ -176,10 +176,10 @@ fn a_count_written_as_it_is_swept_stays() {
     let page = run(sweep.sweep(&Guessing(&held), &held.clock, None, size(9))).unwrap();
     assert_eq!(page.removed, 0);
     let wait = Some(Duration::from_mins(1));
-    assert_eq!(run(guessed(&held)), Err(SignInRefusal::Throttled { wait }));
+    assert_eq!(run(guessed(&held)), Err(SignInError::Throttled { wait }));
     // One that others write each time it is read is left to the next sweep.
     held.later(60);
-    let crowded = Crowded::of(&held.kv, kind::LIMIT, usize::MAX);
+    let crowded = crowded_kv(&held.kv, kind::LIMIT, usize::MAX);
     let page = run(sweep.sweep(&crowded, &held.clock, None, size(9))).unwrap();
     assert_eq!(page.removed, 0);
     assert_eq!(swept(&held), 1);
@@ -190,10 +190,10 @@ fn a_count_the_store_does_not_remove_is_said() {
     let held = Ports::seeded(1);
     run(guessed(&held)).unwrap();
     held.later(60);
-    let failing = Failing::after(&held.kv, kind::LIMIT, 0);
+    let failing = failing_kv(&held.kv, kind::LIMIT, 0);
     let refused = run(Sessions::new().sweep(&failing, &held.clock, None, size(9)));
     let failed = FailedKind::Unavailable;
-    assert_eq!(refused, Err(SignInRefusal::Store { failed }));
+    assert_eq!(refused, Err(SignInError::Store { failed }));
     assert_eq!(swept(&held), 1);
 }
 
@@ -239,7 +239,7 @@ fn a_record_that_is_gone_by_its_turn_is_not_counted() {
     let held = Ports::seeded(1);
     planted(&held, &[kind::RESET, "a"], r#"{"expires":1}"#);
     let session = begun(&held, "account-7");
-    let between = Between::signing_out(&held, kind::RESET, &session);
+    let between = signing_out(&held, kind::RESET, &session);
     let page = run(Sessions::new().sweep(&between, &held.clock, None, size(9))).unwrap();
     assert_eq!(page.removed, 1, "the reset");
     let left = keys(&held, &["auth", kind::SESSION]);
@@ -250,13 +250,13 @@ fn a_record_that_is_gone_by_its_turn_is_not_counted() {
 fn a_record_written_meanwhile_stays_and_a_store_that_fails_is_said() {
     let held = Ports::seeded(1);
     planted(&held, &[kind::RESET, "a"], r#"{"expires":1}"#);
-    let crowded = Crowded::of(&held.kv, kind::RESET, 1);
+    let crowded = crowded_kv(&held.kv, kind::RESET, 1);
     let page = run(Sessions::new().sweep(&crowded, &held.clock, None, size(9))).unwrap();
     assert_eq!(page.removed, 0);
     assert_eq!(keys(&held, &["auth", kind::RESET]).len(), 1);
     held.kv.fail_next(StoreError::unavailable("down"));
     let refused = run(Sessions::new().sweep(&*held.kv, &held.clock, None, size(9)));
     let failed = FailedKind::Unavailable;
-    assert_eq!(refused, Err(SignInRefusal::Store { failed }));
+    assert_eq!(refused, Err(SignInError::Store { failed }));
     assert_eq!(swept(&held), 1);
 }

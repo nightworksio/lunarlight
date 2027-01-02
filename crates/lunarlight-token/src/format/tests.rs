@@ -1,5 +1,5 @@
-use lunarlight_crypto::encode_base64url;
 use lunarlight_crypto::jws::{compact, signing_input};
+use lunarlight_encoding::encode_base64url;
 use serde_json::json;
 
 use super::*;

@@ -9,6 +9,13 @@ that goes wrong sends without end.
 - `AtOnce` holds them to so many under way at once.
 - `Retrying` sends one again where it failed in a way that may pass.
 - `Breaking` stops asking a service that keeps failing.
+- `Gate` is what `AtOnce` holds: so many through at once, for work other
+  than a request.
+- `Failure` says why a piece of work was not done and whether trying
+  again may do it.
+- `Tries` says how often work is tried, and `Tries.decide` how long it
+  waits before its next try after a `Failure`, or throws the `GivenUp`
+  that says why there is none.
 
 Each answers as the Rust crate `lunarlight-pace` does, and the shared
 vectors in `vectors/pace` hold both to that. It reads a request and an
@@ -79,16 +86,16 @@ holds no place.
   that cannot be read or written refuses every request. A request given
   up as it goes says nothing to it, so a trial it was is given back.
 
-`Allowance` is what a run may spend in a `Unit` the caller names:
+`Allowance` is what a run may spend in a `Currency` the caller names:
 tokens, characters, requests or bytes. A piece of work reserves its
 estimate before it starts and settles to what it came to; one the
 allowance cannot pay for is refused before it starts, as `Overdrawn`,
 which names the unit and the numbers and nothing of the work.
 
 ```ts
-import { Allowance, Overdrawn, Unit, measured } from '@nightworksio/lunarlight-pace';
+import { Allowance, Currency, Overdrawn } from '@nightworksio/lunarlight-pace';
 
-const allowance = new Allowance(Unit.TOKENS, 100_000);
+const allowance = new Allowance(Currency.TOKENS, 100_000);
 const reserved = allowance.reserve(estimate);
 try {
     reserved.settle(await work());
@@ -104,13 +111,13 @@ try {
   Where a reservation is let go of without either, `drop()` counts it at
   its estimate, since its work may have been done; the first of the
   three is the one that counts.
-- A text is counted in `lines`' `Measure`, which this package names too:
-  `measured(text, measure)`.
+- A text is counted in `lines`' `Measure`, which a caller names from that
+  package: `measured(text, measure)`.
 
-A `Spent`, an `Overdrawn`, a `Tripped` and a `KeptError` explain
-themselves as a `Problem` for the code the caller gives. None says
+A `Spent`, an `Overdrawn`, a `Tripped`, a `KeptError` and a `Failure`
+explain themselves as a `Problem` for the code the caller gives. None says
 anything of a request but its kind, and the reason a store gave is told
-with its secrets withheld.
+with its secrets withheld, as a failure's reason is.
 
 Every wait the sender chooses is in whole milliseconds, as `backoff`'s are,
 and a wait a service names keeps its fraction, read to the nanosecond as

@@ -1,10 +1,18 @@
 // What must be true of a whole message, however it was written.
-import { MessageError } from './error.ts';
+import { type MessageError, errorAt } from './error.ts';
+import type { Starts } from './place.ts';
 import type { Declaration, Expression, Pattern, Select, Setting } from './tree.ts';
 
-/** Everything the message breaks of the rules of MF2 for a whole message. */
-export function valid(declarations: readonly Declaration[], pattern: Pattern): MessageError[] {
-    const valid = new Valid();
+/**
+ * Everything the message breaks of the rules of MF2 for a whole message, each at its place in the
+ * message whose lines start at `starts`.
+ */
+export function valid(
+    declarations: readonly Declaration[],
+    pattern: Pattern,
+    starts: Starts,
+): MessageError[] {
+    const valid = new Valid(starts);
     for (const declaration of declarations) {
         valid.declaration(declaration);
     }
@@ -18,6 +26,12 @@ class Valid {
     readonly #seen = new Set<string>();
     /** The variables something can be chosen by. */
     readonly #annotated = new Set<string>();
+    /** Where the lines of the message start. */
+    readonly #starts: Starts;
+
+    constructor(starts: Starts) {
+        this.#starts = starts;
+    }
 
     declaration(declaration: Declaration): void {
         const value = declaration.value;
@@ -33,7 +47,7 @@ class Valid {
         }
         if (this.#seen.has(declaration.name)) {
             this.errors.push(
-                new MessageError('duplicate_declaration', declaration.start, declaration.end),
+                errorAt(this.#starts, 'duplicate_declaration', declaration.start, declaration.end),
             );
         }
         this.#seen.add(declaration.name);
@@ -71,7 +85,7 @@ class Valid {
         for (const option of options) {
             if (names.has(option.name)) {
                 this.errors.push(
-                    new MessageError('duplicate_option_name', option.start, option.end),
+                    errorAt(this.#starts, 'duplicate_option_name', option.start, option.end),
                 );
             }
             names.add(option.name);
@@ -82,7 +96,12 @@ class Valid {
         for (const selector of select.selectors) {
             if (!this.isAnnotated(selector)) {
                 this.errors.push(
-                    new MessageError('missing_selector_annotation', selector.start, selector.end),
+                    errorAt(
+                        this.#starts,
+                        'missing_selector_annotation',
+                        selector.start,
+                        selector.end,
+                    ),
                 );
             }
         }
@@ -92,12 +111,14 @@ class Valid {
         for (const variant of select.variants) {
             if (variant.keys.length !== select.selectors.length) {
                 this.errors.push(
-                    new MessageError('variant_key_mismatch', variant.start, variant.end),
+                    errorAt(this.#starts, 'variant_key_mismatch', variant.start, variant.end),
                 );
             }
             const keys = JSON.stringify(variant.keys.map((key) => key ?? null));
             if (known.has(keys)) {
-                this.errors.push(new MessageError('duplicate_variant', variant.start, variant.end));
+                this.errors.push(
+                    errorAt(this.#starts, 'duplicate_variant', variant.start, variant.end),
+                );
             }
             known.add(keys);
             fallback ||= variant.keys.every((key) => key === undefined);
@@ -105,7 +126,7 @@ class Valid {
         }
         if (!fallback) {
             this.errors.push(
-                new MessageError('missing_fallback_variant', select.start, select.end),
+                errorAt(this.#starts, 'missing_fallback_variant', select.start, select.end),
             );
         }
     }

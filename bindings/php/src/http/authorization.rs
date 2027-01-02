@@ -11,9 +11,9 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
-use super::refusal::Refusal as _;
 use super::{CredentialError, Headers, held, listed, secret, secret_text, text_from};
 use crate::failure;
+use crate::refusal::Refusal as _;
 use crate::secret::{Secret, SecretText};
 use crate::thrown::made_by_factories;
 

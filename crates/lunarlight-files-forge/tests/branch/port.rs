@@ -601,7 +601,7 @@ fn a_file_listed_and_then_answered_as_not_there_is_none_and_a_move_reads_again()
 }
 
 #[test]
-fn what_a_forge_refuses_or_does_not_answer_is_refused_and_not_tried_again() {
+fn what_a_forge_refuses_is_refused_and_what_it_does_not_answer_unavailable_neither_tried_again() {
     for forge in FORGES {
         let stand = Stand::new(forge);
         let files = files(&stand);
@@ -618,19 +618,19 @@ fn what_a_forge_refuses_or_does_not_answer_is_refused_and_not_tried_again() {
         stand.unanswered("ranches/state");
         assert_eq!(
             reason(driven(files.read(&at, 8))),
-            FilesErrorKind::Refused,
+            FilesErrorKind::Unavailable,
             "{forge:?}"
         );
         stand.answering("ranches/state", 500, "{}");
         assert_eq!(
             reason(driven(files.exists(&at))),
-            FilesErrorKind::Refused,
+            FilesErrorKind::Unavailable,
             "{forge:?}"
         );
         stand.answering("tree", 500, "{}");
         assert_eq!(
             reason(driven(files.list(Place::Root, 8))),
-            FilesErrorKind::Refused
+            FilesErrorKind::Unavailable
         );
         assert_eq!(stand.file("fresh"), None, "{forge:?}");
     }

@@ -12,22 +12,36 @@
 use std::time::Duration;
 
 use lunarlight_http::Request;
-use lunarlight_json::{New, Node};
+use lunarlight_json::{New, Node, Toward};
 
-use super::matrix::command;
-use super::{Inbox, Interaction, Taking, document};
-use crate::act::segment;
+use super::matrix::{MOST_EVENT_BYTES, itemised, said};
+use super::{Inbox, Interaction, Taking};
+use crate::act::escaped;
 use crate::error::{Error, Kind};
 use crate::history::{Cursor, at, optional_list_at, text_at};
 use crate::request::MATRIX_MESSAGE;
 use crate::target::{Target, Way, room_id};
 use crate::vendor::Vendor;
 
-/// The most bytes of a sync's answer that is read: the room's latest
-/// [`SYNC_MESSAGES`] messages, each within an event's 65,536 bytes, and
-/// what the filter cannot leave out of the rest. An answer to a sync that
-/// asks for more messages is read to as many times more.
-pub const MOST_SYNC_BYTES: usize = 2 * 1024 * 1024;
+/// The most bytes of a message as a sync gives it: its event, and up to
+/// three more that a homeserver writes beside it, its newest edit, and the
+/// latest event of the thread it opened with that one's newest edit
+/// (<https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events>).
+pub(super) const MOST_MESSAGE_BYTES: usize = 4 * MOST_EVENT_BYTES;
+/// The bytes of a sync's answer kept for what the filter cannot leave out
+/// of it, which is passed over unread: what was sent to the bot's device,
+/// which any user of any server may, a hundred messages of 64 KiB at a time
+/// from Synapse (`MAX_TO_DEVICE_CONTENT_SIZE` and the limit of
+/// `get_messages_for_device`), some 6.25 MiB, and invitations. Held to less,
+/// a stranger's messages would make each sync too long to read, and the same
+/// ones come again until one is read.
+pub(super) const MOST_BESIDE_BYTES: usize = 11 * 1024 * 1024;
+/// The most bytes of a sync's answer that is read, 16 MiB: the room's latest
+/// [`SYNC_MESSAGES`] messages, each as long as Matrix lets an event be, with
+/// its edit and its thread's latest beside it, which are 5 MiB, and 11 MiB
+/// for what the filter cannot leave out. An answer to a sync that asks for
+/// more messages is read to 256 KiB more for each.
+pub const MOST_SYNC_BYTES: usize = MOST_BESIDE_BYTES + SYNC_MESSAGES * MOST_MESSAGE_BYTES;
 /// How many of a room's messages one sync asks for at most, where the
 /// caller asks for no other number: more given between two syncs than this
 /// are passed over, as the timeline says it is limited.
@@ -37,7 +51,8 @@ pub const SYNC_MESSAGES: usize = 20;
 /// one unless its administrator sets another
 /// (<https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#filter_timeline_limit>).
 pub const MOST_SYNC_MESSAGES: usize = 100;
-/// The longest a sync waits for a message, in milliseconds: within the
+/// The longest a sync waits for a message, in milliseconds, unless its
+/// caller says otherwise by [`Syncing::wait_as_asked`]: within the
 /// minute a proxy commonly holds an idle connection open, so that a wait
 /// that finds nothing is answered, and not cut.
 pub const MOST_SYNC_WAIT_MS: u64 = 30_000;
@@ -105,6 +120,16 @@ impl Syncing {
         }
     }
 
+    /// The same, waiting up to `wait` for a message however long that is,
+    /// past [`MOST_SYNC_WAIT_MS`] too: for a caller who knows that nothing
+    /// between it and its homeserver cuts an idle connection sooner, and
+    /// whose client waits as long for an answer. A homeserver may answer
+    /// sooner by a bound of its own.
+    #[must_use]
+    pub fn wait_as_asked(self, wait: Duration) -> Self {
+        Self { wait, ..self }
+    }
+
     /// The same, for the latest `messages` messages of each room: one at
     /// least, as a filter asks for no fewer, and [`MOST_SYNC_MESSAGES`] at
     /// most. A bot that syncs seldom, or in a busy room, asks for more, so
@@ -140,14 +165,15 @@ impl Syncing {
     }
 
     /// The most bytes of its answer that are read, where an answer of
-    /// [`SYNC_MESSAGES`] messages is read to `bytes`: as many for fewer, as
-    /// what the filter cannot leave out is no shorter, and as many times
-    /// more for more.
+    /// [`SYNC_MESSAGES`] messages is read to `bytes`: as many for fewer, and
+    /// for more as many times more of what is for the messages, past the
+    /// [`MOST_BESIDE_BYTES`] for what lies beside them.
     pub(super) const fn most_bytes(&self, bytes: usize) -> usize {
         if self.messages <= SYNC_MESSAGES {
             return bytes;
         }
-        (bytes / SYNC_MESSAGES).saturating_mul(self.messages)
+        let messages = bytes.saturating_sub(MOST_BESIDE_BYTES) / SYNC_MESSAGES;
+        MOST_BESIDE_BYTES.saturating_add(messages.saturating_mul(self.messages))
     }
 }
 
@@ -166,7 +192,8 @@ pub struct Synced {
 }
 
 impl Synced {
-    /// The commands given, in the order they were given.
+    /// The commands given, in the order they were given, and
+    /// [`Interaction::Unreadable`] for each event among them that cannot be read.
     #[must_use]
     pub fn interactions(&self) -> &[Interaction] {
         &self.interactions
@@ -201,12 +228,11 @@ impl Target {
 /// each room's timeline its latest messages where `messages` says so and
 /// nothing at all where not, with no presence, state or account data.
 pub(super) fn sync_url(base: &str, room: Option<&str>, messages: bool, asked: &Syncing) -> String {
-    let limit = asked.messages.to_string();
     let none = || New::Object(vec![("types", New::Array(Vec::new()))]);
     let timeline = if messages {
         New::Object(vec![
             ("types", New::Array(vec![New::String(MATRIX_MESSAGE)])),
-            ("limit", New::Number(&limit)),
+            ("limit", New::from(asked.messages)),
         ])
     } else {
         none()
@@ -230,11 +256,11 @@ pub(super) fn sync_url(base: &str, room: Option<&str>, messages: bool, asked: &S
     let waited = asked.waits().as_millis();
     let mut url = format!(
         "{base}/_matrix/client/v3/sync?filter={}&timeout={waited}",
-        segment(&filter)
+        escaped(&filter)
     );
     if let Some(since) = asked.begins() {
         url.push_str("&since=");
-        url.push_str(&segment(since.as_str()));
+        url.push_str(&escaped(since.as_str()));
     }
     url
 }
@@ -245,23 +271,27 @@ impl Inbox {
     /// given in it, read as a transaction's are, those that start with the
     /// inbox's prefix, from anyone but its own user, an edit passed over;
     /// and where the next sync begins. The answer to the first sync gives
-    /// no command.
+    /// no command. An event that cannot be read is
+    /// [`Interaction::Unreadable`] in its place, and the next sync begins after
+    /// it as after any other.
     ///
     /// # Errors
     ///
     /// [`Kind::Unsupported`] for every service but Matrix; [`Kind::BadPlace`]
     /// where `room` is not a room's id; [`Kind::Unread`] where `body` is
-    /// longer than [`MOST_SYNC_BYTES`], or for a sync of more than
-    /// [`SYNC_MESSAGES`] as many times that, or is no sync's answer.
+    /// longer than [`sync`](Target::sync) reads, or is no sync's answer.
     pub fn read_sync(&self, room: &str, asked: &Syncing, body: &[u8]) -> Result<Synced, Error> {
-        let Taking::Matrix { prefix, own } = &self.taking else {
+        let Taking::Matrix { prefix, own, rules } = &self.taking else {
             return Err(Error::of(Kind::Unsupported, self.vendor()));
         };
+        let word = rules.word(prefix);
         if !room_id(room) {
             return Err(Error::of(Kind::BadPlace, Vendor::Matrix));
         }
         let unread = || Error::of(Kind::Unread, Vendor::Matrix);
-        let read = document(body, asked.most_bytes(MOST_SYNC_BYTES)).ok_or_else(unread)?;
+        let most = asked.most_bytes(MOST_SYNC_BYTES);
+        let page = itemised(body, most, &timeline(Toward::Named(room))).ok_or_else(unread)?;
+        let read = page.outer().map_err(|_| unread())?;
         let answer = read.root();
         let next = text_at(&answer, "next_batch")
             .filter(|next| !next.is_empty())
@@ -274,7 +304,7 @@ impl Inbox {
         let interactions = match asked.begins() {
             Some(_) => events
                 .iter()
-                .filter_map(|event| command(prefix, own, room, event))
+                .filter_map(|event| said(word, own, Some(room), &page, event))
                 .collect(),
             None => Vec::new(),
         };
@@ -283,6 +313,18 @@ impl Inbox {
             next: Cursor::new(next),
         })
     }
+}
+
+/// The way from a sync's answer to the events of the timeline of `room`, a
+/// room joined, or of each.
+pub(super) const fn timeline(room: Toward<'_>) -> [Toward<'_>; 5] {
+    [
+        Toward::Named("rooms"),
+        Toward::Named("join"),
+        room,
+        Toward::Named("timeline"),
+        Toward::Named("events"),
+    ]
 }
 
 /// The events of the timeline of `room`, a room a sync names as joined.

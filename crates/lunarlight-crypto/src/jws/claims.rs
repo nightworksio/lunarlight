@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use serde_json::Value;
+
 use crate::algorithm::Algorithm;
 use crate::jwk::quoted;
 
@@ -81,6 +83,34 @@ impl fmt::Debug for Claims {
             .field(&self.0.iter().map(|(name, _)| name).collect::<Vec<_>>())
             .finish()
     }
+}
+
+/// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
+/// that every language reads exactly.
+const MOST_SECONDS: u64 = (1 << 53) - 1;
+
+/// The whole number of seconds from 1970 the claim `value` says, as RFC
+/// 7519's `NumericDate` counts one and [`claimed_whole`] reads it: none
+/// before 1970, which is no time a token is issued at.
+#[must_use]
+pub fn claimed_instant(value: &Value) -> Option<i64> {
+    claimed_whole(value).filter(|seconds| *seconds >= 0)
+}
+
+/// The whole number the claim `value` is, judged by its value and not by
+/// how it is written: `1.0` and `1e9` are whole, and `-0` is zero. From
+/// 2^53 a number is none, either way of zero: below it each is read as the
+/// same one in every language.
+#[must_use]
+pub fn claimed_whole(value: &Value) -> Option<i64> {
+    value
+        .as_f64()?
+        // A whole number is written without a fraction, and those digits read
+        // as an integer; a fraction does not, and neither does one past i64.
+        .to_string()
+        .parse::<i64>()
+        .ok()
+        .filter(|seconds| seconds.unsigned_abs() <= MOST_SECONDS)
 }
 
 /// The header of a JWT signed under `algorithm`: `alg`, the algorithm's

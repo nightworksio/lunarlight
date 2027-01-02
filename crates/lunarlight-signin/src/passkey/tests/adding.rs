@@ -16,7 +16,7 @@ fn begun_adding(
     passkeys: &Passkeys,
     session: &Session,
     excluded: &[CredentialRecord],
-) -> Result<Asked, SignInRefusal> {
+) -> Result<Asked, SignInError> {
     let random = drawing(REGISTRATION_CHALLENGE);
     run(passkeys.begin_adding(&ports.kv, &random, &ports.clock, session, &user(), excluded))
 }
@@ -28,7 +28,7 @@ fn added(
     passkeys: &Passkeys,
     browser: &HeaderMap,
     session: &Session,
-) -> (Result<PasskeyRegistered, SignInRefusal>, Vec<Notice>) {
+) -> (Result<PasskeyRegistered, SignInError>, Vec<Notice>) {
     let outbox = Recorded::new();
     let with = PasskeyPorts {
         contacts: &Whose,
@@ -50,7 +50,7 @@ impl Contacts for Whose {
     fn contact(
         &self,
         subject: &str,
-    ) -> impl Future<Output = Result<Option<Contact>, Unkept>> + Send {
+    ) -> impl Future<Output = Result<Option<Contact>, AccountsError>> + Send {
         ready(Ok(Some(format!("{subject}@example.org").into())))
     }
 }
@@ -78,11 +78,11 @@ fn a_session_of_longer_ago_begins_no_passkey_and_finishes_none() {
     ports.later(1);
     let before = keys(&ports, &[]);
     let late = begun_adding(&ports, &passkeys, &session, &[]);
-    assert_eq!(late.unwrap_err(), SignInRefusal::NotFresh);
+    assert_eq!(late.unwrap_err(), SignInError::NotFresh);
     for ceremony in [&asked, &sign_up] {
         let browser = carrying(ceremony.cookie());
         let (late, sent) = added(&ports, &passkeys, &browser, &session);
-        assert_eq!(late.unwrap_err(), SignInRefusal::NotFresh);
+        assert_eq!(late.unwrap_err(), SignInError::NotFresh);
         assert_eq!(sent, Vec::<Notice>::new());
     }
     assert_eq!(keys(&ports, &[]), before);
@@ -97,7 +97,7 @@ fn a_session_of_longer_ago_begins_no_passkey_and_finishes_none() {
 fn a_passkey_is_added_to_no_account_but_the_one_it_was_asked_for_in() {
     let ports = Ports::seeded(1);
     let (passkeys, ada) = (passkeys(), begun(&ports, ADA));
-    let none = (Some(SignInRefusal::NoFlow), Vec::<Notice>::new());
+    let none = (Some(SignInError::NoFlow), Vec::<Notice>::new());
     // Bo signed in to the browser Ada asked in.
     let asked = begun_adding(&ports, &passkeys, &ada, &[]).unwrap();
     let browser = carrying(asked.cookie());
@@ -128,7 +128,7 @@ fn a_passkey_is_added_under_the_handle_the_account_s_others_have() {
         run(passkeys.begin_adding(kv, random, clock, &ada, &user, excluded)).err()
     };
     let before = keys(&ports, &[]);
-    let refused = Some(SignInRefusal::Setting { what: HANDLE });
+    let refused = Some(SignInError::Setting { what: HANDLE });
     assert_eq!(begin(b"bo", std::slice::from_ref(&held)), refused);
     // One of them that is another's is as wrong.
     let theirs = held.to_json().replace(
@@ -170,7 +170,7 @@ fn a_session_ended_meanwhile_adds_no_passkey() {
             run(sessions.end(&*ports.kv, &ada)).unwrap();
         }
         let (added, sent) = added(&ports, &passkeys, &carrying(asked.cookie()), &ada);
-        assert_eq!(added.unwrap_err(), SignInRefusal::NoSession, "{reset}");
+        assert_eq!(added.unwrap_err(), SignInError::NoSession, "{reset}");
         assert_eq!(sent, Vec::<Notice>::new(), "{reset}");
     }
 }

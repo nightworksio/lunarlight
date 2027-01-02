@@ -23,6 +23,16 @@ beside it take credentials out of another service's words before an
 operator is shown them, as the Rust crate ``lunarlight-secret`` does, with
 the answers ``vectors/secret/`` holds.
 
+:class:`SecretHeader` is a header whose value may carry a credential, shown
+as the crate ``lunarlight-http`` shows one: by its name, a credential's
+value is withheld even where it was given as plain text, and a URL is shown
+without its credentials, with the answers ``vectors/http/credential/``
+holds.
+
+A secret's value is a text or bytes, so a raw key that is no text is held
+as it is: :meth:`Secret.expose` answers a text and
+:meth:`Secret.expose_bytes` the bytes.
+
 A secret says which hosts it may be sent to (:meth:`Secret.only_to`), as
 a :class:`Bound`, and carries that with it: :meth:`Secret.misdirected`
 answers why a request to another host, or in the clear, is not sent, as a
@@ -45,8 +55,11 @@ from __future__ import annotations
 from typing import Final
 
 import lunarlight_native
+from lunarlight_native import instant
 
 from ._bound import Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind
+from ._headers import SecretHeader
+from ._jwt import JWT
 from ._lent import Lent
 from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
 from ._secret import (
@@ -58,12 +71,10 @@ from ._secret import (
     Secret,
     SecretText,
     Segment,
-    instant,
     redaction,
     without_secrets,
 )
 from ._withheld import (
-    JWT,
     KEY_LENGTH,
     Login,
     Withholder,
@@ -99,6 +110,7 @@ __all__ = [
     "Misdirected",
     "MisdirectedKind",
     "Secret",
+    "SecretHeader",
     "SecretText",
     "Segment",
     "Withholder",

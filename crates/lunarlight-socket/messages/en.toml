@@ -31,6 +31,38 @@ message = "its port cannot be read"
 note = "It is said of the address of a WebSocket, a connection that stays open. A query is what follows its question mark."
 message = "its path or query cannot be sent as it is written"
 
+# Why a connection failed.
+
+[connection.unsendable]
+note = "The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English."
+message = "{$place} cannot be opened as it is written: {$reason}"
+arguments.place = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[connection.refused]
+note = "The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English."
+message = "{$place} may not be reached: {$reason}"
+arguments.place = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[connection.unconnected]
+note = "The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English."
+message = "{$place} could not be reached: {$reason}"
+arguments.place = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[connection.broken]
+note = "The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English."
+message = "{$place} broke off: {$reason}"
+arguments.place = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[connection.timed_out]
+note = "The place is a host and a port, or the address of a WebSocket, a connection that stays open. The reason is the program's own words, in English."
+message = "{$place} did not answer in time: {$reason}"
+arguments.place = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
 # Why what the other side of a WebSocket sent cannot be read.
 
 [fault.protocol]

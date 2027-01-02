@@ -28,19 +28,23 @@ fn row() -> Vec<Value> {
     ]
 }
 
-/// What a row of the records is read as.
-fn read(row: Vec<Value>) -> Result<Record, StoreError> {
-    let answer = Answer::rows(vec![row]);
-    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, answer)]);
+/// What the rows `rows` of the records are read as.
+fn read_all(rows: Vec<Vec<Value>>) -> Vec<Record> {
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
     let listed = answered(Records(&sql).listed(&to(), 5)).unwrap();
     assert_eq!(sql.sent()[0][0].params, ["s-1".into(), Value::Integer(5)]);
     sql.finish().unwrap();
-    listed.map(|mut listed| listed.remove(0))
+    listed.unwrap()
+}
+
+/// What a row of the records is read as.
+fn read(row: Vec<Value>) -> Record {
+    read_all(vec![row]).remove(0)
 }
 
 #[test]
 fn a_record_is_read_as_it_was_written() {
-    let record = read(row()).unwrap();
+    let record = read(row());
     assert_eq!(
         (record.id().as_str(), record.state()),
         ("e-1", RecordState::Again)
@@ -57,11 +61,11 @@ fn a_record_is_read_as_it_was_written() {
     // A clock that went back meanwhile tells of no time.
     let mut back = row();
     back[6] = Value::Integer(-1);
-    assert_eq!(read(back).unwrap().took(), Duration::ZERO);
+    assert_eq!(read(back).took(), Duration::ZERO);
 }
 
 #[test]
-fn a_row_nothing_here_wrote_is_refused() {
+fn a_row_nothing_here_wrote_hides_no_other() {
     let wrong: [(usize, Value); 7] = [
         (0, "no id".into()),
         (0, Value::Null),
@@ -72,19 +76,18 @@ fn a_row_nothing_here_wrote_is_refused() {
         (7, Value::Null),
     ];
     for (place, value) in wrong {
-        let mut row = row();
-        row[place] = value;
-        let refused = read(row).unwrap_err();
-        assert_eq!(
-            refused.reason(),
-            "a row of lunarlight_webhook_delivery is not a record"
-        );
+        let mut odd = row();
+        odd[place] = value;
+        let read = read_all(vec![odd, row()]);
+        let ids: Vec<&str> = read.iter().map(|record| record.id().as_str()).collect();
+        assert_eq!(ids, ["e-1"], "{place}");
+        assert_eq!(read[0].state(), RecordState::Again);
     }
 }
 
 #[test]
 fn a_standing_nothing_here_wrote_is_refused() {
-    let record = read(row()).unwrap();
+    let record = read(row());
     let rows = [
         vec![],
         vec![vec![Value::Null, Value::Integer(1), Value::Null]],

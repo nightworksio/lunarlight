@@ -4,9 +4,9 @@
 use std::fmt;
 use std::sync::Arc;
 
+use lunarlight_http::trace_context::{SpanContext, SpanId};
+
 use crate::attribute::{Attribute, Scrub, Value, scrubbed_all, scrubbed_text, set};
-use crate::context::SpanContext;
-use crate::id::SpanId;
 use crate::limits::Limits;
 use crate::tracer::Inner;
 
@@ -132,6 +132,7 @@ pub struct SpanRecord {
 /// What a span is told, before it passes through a redactor: what
 /// [`SpanRecord::of`] keeps.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct SpanParts {
     /// What it is named.
     pub name: String,

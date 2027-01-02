@@ -27,4 +27,4 @@ export type Lost =
      * Slack answered the request for a connection with no address it could be had at: with this
      * status, and the error code Slack named, where it named one as a short word.
      */
-    | { readonly kind: 'unaddressed'; readonly status: number; readonly said?: string };
+    | { readonly kind: 'unaddressed'; readonly status: number; readonly answered?: string };

@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "open-under/with-its-tag-changed",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "sealed": "ARAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgvkIckcovEzawrENjnXnQ00JQKaj+1YIPmoCpvticQu"
+  },
+  "expect": {
+    "error": "unsealed"
+  }
+}

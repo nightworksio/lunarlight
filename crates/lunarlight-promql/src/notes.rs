@@ -6,7 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use lunarlight_clock::Timestamp;
 use lunarlight_exposition::number;
 
-use crate::error::place;
+use crate::error::position;
 
 /// The most warnings an answer carries, and the most infos, as many as
 /// Prometheus' API gives before it counts the rest.
@@ -78,9 +78,9 @@ impl Kept {
             .shown
             .into_iter()
             .map(|note| {
-                let (line, column) = place(query, note.at);
+                let at = position(query, note.at);
                 let more = note.changed.map(details).unwrap_or_default();
-                format!("PromQL {kind}: {}{more} ({line}:{column})", note.text)
+                format!("PromQL {kind}: {}{more} ({at})", note.text)
             })
             .collect();
         if !self.others.is_empty() {

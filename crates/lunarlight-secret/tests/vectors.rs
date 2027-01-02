@@ -11,6 +11,12 @@
 //!   words or the account words anywhere, or one of the whole words as a
 //!   word of its own, without regard to ASCII case. A word of a name is
 //!   what stands between characters that are no ASCII letter or digit.
+//! - `strict/…`: `input` is `{ "strict" }`, texts a strict reading is made of,
+//!   by `Withholder::strict`. `expect` is `{ "ok": [answer] }`, an answer for
+//!   each: `withheld`, `credentials` and `path` are what its `withheld`,
+//!   `without_credentials` and `path_without_credentials` make of it, `all`
+//!   what its `withheld_by` does with a rule that vouches for every name, and
+//!   `worded` what one whose marker is `(set, not shown)` does.
 //! - `withheld/…`: `input` is `{ "lines" }`, texts another service wrote.
 //!   `expect` is `{ "ok": [ … ] }`, one answer for each line, in order:
 //!   `withheld`, `text`, `query` and `credentials` are what `withheld`,
@@ -34,14 +40,17 @@
 //!   and the most characters kept of them. `expect` is `{ "ok": <text> }`,
 //!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
 //!   before they are cut, of `said` as far as four times `most`, and 1024
-//!   characters at the least, reaches, and the cut withheld again.
+//!   characters at the least, reaches, and the cut withheld again. Where
+//!   `said` goes on past that, the last word of what is read is the marker.
 //! - `without-secrets/…`: `input` is `{ "text", "secrets", "named" }`, a
 //!   text, the secrets known to be in it, each `{ "value", "name" }` with
 //!   its name left out where it has none, and whether each is written as it
 //!   redacts itself, by its name where it has one, or as the bare marker.
 //!   `expect` is `{ "ok": <text> }`, what `without_secrets` makes of it:
-//!   the longest value, counted in UTF-8 bytes, taken out first, of two as
-//!   long the first in the list, and an empty one passed over.
+//!   values that overlap taken out as one run, named by the longest of
+//!   them, counted in UTF-8 bytes, of two as long the first in the list,
+//!   values that only touch each on its own, a stand-in never read again,
+//!   and an empty value passed over.
 //! - `whole/…`: `input` is `{ "pieces" }`, the pieces of a text in their
 //!   order: `{ "plain" }`, or a secret as `{ "value", "name", "bound" }`, its
 //!   name left out where it has none, bound in turn to each of `bound` as
@@ -72,7 +81,8 @@
 //!   "behind" }`, each `{ "address", "path", "withheld" }`: how many bytes are
 //!   shown of the text as the path of a URL, `https://a/` in front of it, as a
 //!   path and as lines of prose. Each language reads these pieces for a test
-//!   of the time they take as well (`tests/repeated.rs`).
+//!   of the time they take as well (`lunarlight-withheld`'s
+//!   `tests/repeated.rs`).
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -83,6 +93,10 @@
 //!   `{ "ok": { "expired": <bool> } }`, what `Secret::expired_at` answers:
 //!   whether `at` is its expiry or later, and never for a secret issued for
 //!   no time.
+//! - `same/…`: `input` is `{ "held", "presented" }`, a secret's value and a
+//!   text that came with a request. `expect` is `{ "ok": { "matches":
+//!   <bool> } }`, what `Secret::matches` answers of the text's UTF-8:
+//!   whether the two are the same bytes.
 //! - `bound/read/…`: `input` is `{ "hosts" }`, the hosts a secret is bound
 //!   to, as they are written. `expect` is `{ "ok": [ … ] }`, each host once
 //!   in the form it is matched in, as `Bound::hosts` lists them: the names
@@ -111,12 +125,12 @@
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
-    use lunarlight_secret::withheld::{
+    use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_withheld::{
         Quoted, Withholder, is_secret, login, path_without_credentials, withheld, withheld_by,
         withheld_text, without_credentials, without_query,
     };
-    use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
-    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -211,6 +225,29 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Strict {
+        #[serde(rename = "strict")]
+        lines: Vec<String>,
+    }
+
+    fn strict(input: Json) -> Json {
+        let input: Strict = serde_json::from_value(input).unwrap();
+        let strict = Withholder::default().strict();
+        let worded = Withholder::new("(set, not shown)").unwrap().strict();
+        let shown = |line: &String| {
+            json!({
+                "withheld": strict.withheld(line),
+                "all": strict.withheld_by(line, &|_| true),
+                "credentials": strict.without_credentials(line),
+                "path": strict.path_without_credentials(line),
+                "worded": worded.withheld_text(line),
+            })
+        };
+        json!({ "ok": input.lines.iter().map(shown).collect::<Vec<_>>() })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Said {
         said: String,
         most: usize,
@@ -280,6 +317,19 @@ mod runner {
         };
         let at: Timestamp = input.at.parse().unwrap();
         json!({ "ok": { "expired": secret.expired_at(at) } })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Presented {
+        held: String,
+        presented: String,
+    }
+
+    fn matched(input: Json) -> Json {
+        let input: Presented = serde_json::from_value(input).unwrap();
+        let held = Secret::<String>::new(input.held);
+        json!({ "ok": { "matches": held.matches(input.presented.as_bytes()) } })
     }
 
     #[derive(Deserialize)]
@@ -453,6 +503,7 @@ mod runner {
         }
         match case.split('/').next() {
             Some("setting") => setting(input),
+            Some("strict") => strict(input),
             Some("withheld") => lines(input),
             Some("excerpt") => excerpt(input),
             Some("without-secrets") => taken_out(input),
@@ -463,6 +514,7 @@ mod runner {
             Some("repeated") => repeated(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
+            Some("same") => matched(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

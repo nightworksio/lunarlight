@@ -11,7 +11,11 @@ past what `@nightworksio/lunarlight-forge` reads:
   its number, login, name, and its primary address where the forge marks it
   verified;
 - the same by its login alone, `login`, in one request without the
-  account's addresses, a GitLab job's token by the job it is;
+  account's addresses, a GitLab job's token by the job it is and a GitHub
+  job's by the account its GraphQL API says it acts as;
+- any other account by its login or its number, `account` and `accountById`;
+- a token's scopes, `tokenScopes`, none of them told from a forge that tells
+  none;
 - GitHub's workflow and Actions permissions;
 - an owner's teams and their members, and an owner's repositories in an
   order and their custom properties;
@@ -25,5 +29,5 @@ here sends a request, so any HTTP client sends them.
 
 It reads every answer as the Rust crate `lunarlight-forge` does, and the
 shared vectors in `vectors/forge` whose calls are this family's hold both to
-that. It needs `@nightworksio/lunarlight-forge`, `-secret` and `-bytes`, and
+that. It needs `@nightworksio/lunarlight-forge`, `-http`, `-secret` and `-bytes`, and
 nothing of Node's: it runs in a Worker as it does in Node.

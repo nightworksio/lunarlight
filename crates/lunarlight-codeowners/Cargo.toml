@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["codeowners", "github", "gitlab", "forgejo", "owners"]
+categories = ["development-tools", "parser-implementations"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -15,8 +17,10 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # The forge a file is read for, as every component names a forge.
-lunarlight-gitconfig.workspace = true
+lunarlight-forges.workspace = true
 # GitHub's and GitLab's patterns, matched in bounded time: GitLab's with
 # classes and escapes, which `fnmatch` reads and GitHub does not.
 lunarlight-glob.workspace = true
@@ -40,3 +44,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

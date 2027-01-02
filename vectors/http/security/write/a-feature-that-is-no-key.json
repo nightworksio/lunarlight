@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "security/write/a-feature-that-is-no-key",
+  "input": {
+    "security": {
+      "permissions": [
+        [
+          "Camera",
+          []
+        ]
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

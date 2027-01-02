@@ -56,10 +56,11 @@ assert_eq!(note, Note { id: 7, owner: "ada".to_owned(), rank: None });
 ## A type's schema
 
 `lunarlight-moth-contract` holds a body to the JSON Schema its type
-says, a constant written beside the type:
+says through `lunarlight-typed`'s trait, a constant written beside the
+type:
 
 ```rust
-use lunarlight_moth_contract::Typed;
+use lunarlight_typed::Typed;
 
 struct NewNote {
     text: String,
@@ -83,8 +84,8 @@ impl Typed for NewNote {
 `#[schema(…)]`, and the schema with no white space:
 
 ```rust
-use lunarlight_moth_contract::Typed;
 use lunarlight_moth_derive::Typed;
+use lunarlight_typed::Typed;
 
 #[derive(Typed)]
 struct NewNote {
@@ -128,13 +129,13 @@ application and runs in the compiler, so this is no core crate: no
 wasm32 build compiles it, and it is in no application that runs.
 
 The `impl` a derive writes names its trait by the crate's own name,
-`::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
-so the application names that crate in its manifest under the name it
-is published by.
+`::lunarlight_sql::Named` and `::lunarlight_typed::Typed`, so the
+application names that crate in its manifest under the name it is
+published by, whether it is an application of Moth's or not.
 
-`Typed` is `lunarlight-typed`'s, which the contract hands on. A program
-that is no application of Moth's says on each struct which crate it has
-the trait from:
+A program that has the trait under another path, such as
+`lunarlight::typed` through the umbrella, says on each struct which path
+that is, written as it is for any path:
 
 ```rust
 use lunarlight_moth_derive::Typed;

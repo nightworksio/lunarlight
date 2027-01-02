@@ -11,6 +11,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -28,13 +31,12 @@
     "vectors": "vitest run --root .. cloudevents/test/vectors.test.ts"
   },
   "dependencies": {
-    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-encoding": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
     "@nightworksio/lunarlight-said": "workspace:^",
-    "@nightworksio/lunarlight-schema": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^",
-    "@nightworksio/lunarlight-trace": "workspace:^"
+    "@nightworksio/lunarlight-shared": "workspace:^"
   }
 }

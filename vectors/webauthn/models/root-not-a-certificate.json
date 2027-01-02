@@ -2,7 +2,7 @@
   "component": "webauthn",
   "case": "models/root-not-a-certificate",
   "input": {
-    "models": "{\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"description\":null,\"keys\":[],\"roots\":[0],\"statuses\":[]}],\"next_update\":null,\"number\":null,\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[\"AAAA\"]}"
+    "models": "{\"judging\":\"history\",\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"attachments\":[],\"description\":null,\"keys\":[],\"reports\":[],\"roots\":[0]}],\"next_update\":null,\"number\":null,\"overdue\":\"refused\",\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"],\"roots\":[\"AAAA\"]}"
   },
   "expect": {
     "error": "models"

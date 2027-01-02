@@ -1,4 +1,5 @@
 {
+  "LABEL": "sig1",
   "LIMITS": {
     "bytes": 262144,
     "depth": 32

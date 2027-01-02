@@ -118,11 +118,6 @@ message = "de wachttijd is langer dan een stream kan aangeven"
 state = "reviewed"
 source = "9ada1f3683db5822"
 
-[reason.unrandom]
-message = "de host gaf geen willekeurige bytes"
-state = "reviewed"
-source = "c74664ab82ad7885"
-
 [part.detail]
 message = "{$what}: {$detail}"
 state = "reviewed"
@@ -142,11 +137,6 @@ source = "7e557d32edbed246"
 message = "de tool `{$tool}` is niet opgenomen: de server neemt hem niet aan"
 state = "reviewed"
 source = "3ca94235095badf9"
-
-[typed.because]
-message = "{$what}: {$reason}"
-state = "reviewed"
-source = "48b30790ef6a87d7"
 
 [explained.unbuilt]
 message = "De server is niet opgebouwd, dus antwoordt hij niets."

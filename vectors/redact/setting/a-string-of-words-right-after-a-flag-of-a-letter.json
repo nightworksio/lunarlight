@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-string-of-words-right-after-a-flag-of-a-letter",
+  "input": {
+    "text": "mysql -p\"none at all\" more"
+  },
+  "expect": {
+    "ok": {
+      "text": "mysql -p\"[REDACTED]\" more",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

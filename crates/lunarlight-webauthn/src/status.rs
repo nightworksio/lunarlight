@@ -3,14 +3,32 @@
 //!
 //! Google publishes the list at
 //! `https://android.googleapis.com/attestation/status` as JSON, an object
-//! whose `entries` name each certificate by its serial number in
-//! lower-case hexadecimal, with no leading zeros, as Java's
-//! `BigInteger.toString(16)` writes it, each with its `status` and
-//! `reason`. A certificate it names, revoked or suspended, vouches for
-//! nothing: its key leaked, or the phones it was given to are not what
-//! they say. The list is the caller's to fetch, as often as it likes, and
-//! to hand to the relying party as it hands the roots; nothing here
-//! fetches it.
+//! whose `entries` name each certificate by its serial number, each with
+//! its `status` and `reason`. A certificate it names, revoked or suspended,
+//! vouches for nothing: its key leaked, or the phones it was given to are
+//! not what they say. The list is the caller's to fetch, as often as it
+//! likes, and to hand to the relying party as it hands the roots; nothing
+//! here fetches it.
+//!
+//! # A serial number in digits alone
+//!
+//! Google documents each serial number as lower-case hexadecimal with no
+//! leading zeros, as Java's `BigInteger.toString(16)` writes it, and one of
+//! digits alone as hexadecimal too ("Certificate revocation status list",
+//! <https://developer.android.com/privacy-and-security/security-key-attestation#certificate_status>).
+//! The list itself leaves room for doubt. Of the 1,827 entries served on
+//! 31 December 2026, 997 are digits alone, each of 17 to 20 digits and each
+//! below 2^64 read in decimal, while every entry with a letter in it has 30
+//! digits or more. Hexadecimal numbers of 17 to 20 digits would nearly all
+//! hold a letter, so these were drawn as decimal numbers of 64 bits, and
+//! the entry alone does not say which way its certificate writes one.
+//!
+//! So an entry of digits alone names the certificate of either reading. A
+//! revoked key taken for a good one is the worse fault of the two, and the
+//! other hardly happens: a serial number of 64 random bits is one of a
+//! thousand such entries by chance once in some 10^16 certificates, and a
+//! longer one never is. An authority that numbers its certificates from one
+//! up, as Google's does not, would meet it where an entry is as short.
 //!
 //! A serial number is read case-blind and with any leading zeros, so a list
 //! written otherwise names the same certificates. Members of the list and
@@ -46,8 +64,7 @@ impl StatusList {
         if json.len() > MOST_CONFIGURATION_BYTES {
             return Err(Kind::StatusList.into());
         }
-        let value: Value =
-            serde_json::from_slice(json).map_err(|_| Error::new(Kind::StatusList))?;
+        let value: Value = crate::encoding::json(json).ok_or(Kind::StatusList)?;
         Self::of(&value)
     }
 
@@ -67,18 +84,24 @@ impl StatusList {
         Ok(Self { serials })
     }
 
-    /// Whether it names `certificate`, which then vouches for nothing.
+    /// Whether it names `certificate`, which then vouches for nothing: by
+    /// its serial number in hexadecimal, or in decimal, as an entry of
+    /// digits alone may be either.
     #[must_use]
     pub fn revokes(&self, certificate: &Certificate) -> bool {
-        let mut serial = String::new();
-        if certificate.negative_serial() {
-            serial.push('-');
-        }
-        serial.push_str(&encode_hex(certificate.serial()));
-        written(&serial).is_some_and(|serial| self.serials.contains(&serial))
+        let sign = if certificate.negative_serial() {
+            "-"
+        } else {
+            ""
+        };
+        let serial = certificate.serial();
+        [encode_hex(serial), decimal(serial)]
+            .iter()
+            .filter_map(|digits| written(&format!("{sign}{digits}")))
+            .any(|serial| self.serials.contains(&serial))
     }
 
-    /// How many certificates it names.
+    /// How many entries it holds, each of which names a certificate.
     #[must_use]
     pub fn len(&self) -> usize {
         self.serials.len()
@@ -114,6 +137,31 @@ fn written(text: &str) -> Option<String> {
     let digits = digits.trim_start_matches('0');
     let digits = if digits.is_empty() { "0" } else { digits };
     Some(format!("{sign}{}", digits.to_ascii_lowercase()))
+}
+
+/// The number the bytes of `magnitude` write, the greatest first, in
+/// decimal.
+fn decimal(magnitude: &[u8]) -> String {
+    // Its digits, the least first. Each stays below 10 and each carry below
+    // 256, so no sum comes near the bound of its type.
+    let mut digits = vec![0_u32];
+    for byte in magnitude {
+        let mut carry = u32::from(*byte);
+        for digit in &mut digits {
+            carry = digit.saturating_mul(256).saturating_add(carry);
+            *digit = carry % 10;
+            carry /= 10;
+        }
+        while carry > 0 {
+            digits.push(carry % 10);
+            carry /= 10;
+        }
+    }
+    digits
+        .iter()
+        .rev()
+        .filter_map(|digit| char::from_digit(*digit, 10))
+        .collect()
 }
 
 #[cfg(test)]

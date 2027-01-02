@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.cloudevents;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Unshown;
@@ -41,7 +40,11 @@ public final class Event {
     }
 
     static List<Event> read(@Nullable Object events) {
-        return Json.each(events, event -> new Event(Answer.of(event)));
+        return Json.each(events, Event::one);
+    }
+
+    static Event one(@Nullable Object event) {
+        return new Event(Answer.of(event));
     }
 
     Map<String, @Nullable Object> parts() {
@@ -187,7 +190,7 @@ public final class Event {
                 written.put("extensions", extensions);
             }
             Object checked =
-                    FullEngine.run(
+                    PackageEngine.ENGINE.run(
                             frame ->
                                     frame.call("lunarlight_cloudevents_checked")
                                             .json(written)

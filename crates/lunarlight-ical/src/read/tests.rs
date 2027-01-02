@@ -29,6 +29,29 @@ fn a_calendar_is_read_into_its_components_and_properties() {
     assert_eq!(summary.find_param("LANGUAGE").map(Param::value), Some("nl"));
     assert_eq!(summary.value(), "Hallo");
     assert_eq!(summary.line(), Some(4));
+    assert_eq!(calendar.place(), Some(Place::at(0, 1)));
+    assert_eq!(event.place(), Some(Place::at(30, 3)));
+    assert_eq!(summary.place(), Some(Place::at(44, 4)));
+}
+
+#[test]
+fn a_refusal_is_at_the_first_byte_of_its_content_line() {
+    let place = |text: &str| {
+        components(text.as_bytes(), Limits::new())
+            .unwrap_err()
+            .place()
+    };
+    // A byte order mark is counted, and a fold is of the line before it.
+    assert_eq!(
+        place("\u{FEFF}BEGIN:VCALENDAR\r\nX:1\r\n x\r\nY\r\nEND:VCALENDAR"),
+        Some(Place::at(29, 4))
+    );
+    // A component left open is at its `BEGIN`.
+    assert_eq!(
+        place("BEGIN:VCALENDAR\nBEGIN:VEVENT\n"),
+        Some(Place::at(16, 2))
+    );
+    assert_eq!(place(""), None);
 }
 
 #[test]

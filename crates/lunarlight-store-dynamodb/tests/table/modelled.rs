@@ -2,18 +2,18 @@
 
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_secret::Secret;
-use lunarlight_store::{Cursor, FailedKind, Kv as _, PageSize, StoreError, Together, Write};
-use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
+use lunarlight_store::{Cursor, FailedKind, Kv as _, MOST_KEY_BYTES, PageSize, Together, Write};
+use lunarlight_store_dynamodb::{Credentials, DynamoDbKv, Table};
 use lunarlight_testkit::conformance::{
-    kv_conformance, lease_conformance, limit_conformance, reads_a_page_alone,
+    kv_conformance, lease_conformance, limit_conformance, reads_a_longer_key, reads_a_page_alone,
 };
-use lunarlight_testkit::{FakeClock, key};
+use lunarlight_testkit::{StoppedClock, key};
 
 use crate::model::Model;
 
 fn credentials(secret: &str) -> Credentials {
     Credentials::new(Secret::new("the id"), Secret::new(secret))
-        .with_session_token(Secret::new("the token"))
+        .session_token(Secret::new("the token"))
 }
 
 /// The model of the table `notes` in `region`, at `url`, which takes what the
@@ -24,7 +24,7 @@ fn model(url: &str, region: &str) -> Model {
         "notes",
         credentials("the secret"),
         region,
-        FakeClock::default(),
+        StoppedClock::default(),
     )
 }
 
@@ -35,14 +35,14 @@ fn store<'m>(
     region: &str,
     endpoint: Option<&str>,
     secret: &str,
-) -> DynamoDb<&'m Model, FakeClock, SystemRandom> {
+) -> DynamoDbKv<&'m Model, StoppedClock, SystemRandom> {
     let table = Table {
         name: "notes".to_owned(),
         region: region.to_owned(),
         endpoint: endpoint.map(str::to_owned),
     };
-    let clock = FakeClock::default();
-    DynamoDb::one_region_or_mrsc(table, credentials(secret), model, clock, SystemRandom).unwrap()
+    let clock = StoppedClock::default();
+    DynamoDbKv::one_region_or_mrsc(table, credentials(secret), model, clock, SystemRandom).unwrap()
 }
 
 #[tokio::test]
@@ -60,15 +60,15 @@ async fn a_table_passes_the_suite_with_every_request_signed() {
 
 /// The store of `notes` in `eu-west-1`, made with `nonce` and so drawing
 /// nothing.
-fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDb<&'m Model, FakeClock, Undrawn> {
+fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDbKv<&'m Model, StoppedClock, Undrawn> {
     let table = Table {
         name: "notes".to_owned(),
         region: "eu-west-1".to_owned(),
         endpoint: None,
     };
-    let (credentials, clock) = (credentials("the secret"), FakeClock::default());
-    DynamoDb::one_region_or_mrsc(table, credentials, model, clock, Undrawn)
-        .and_then(|kv| kv.with_nonce(nonce))
+    let (credentials, clock) = (credentials("the secret"), StoppedClock::default());
+    DynamoDbKv::one_region_or_mrsc(table, credentials, model, clock, Undrawn)
+        .and_then(|kv| kv.nonce(nonce))
         .unwrap()
 }
 
@@ -117,8 +117,8 @@ async fn a_table_whose_regions_lag_lets_a_writer_through_in_each() {
             region: region.to_owned(),
             endpoint: None,
         };
-        let (credentials, clock) = (credentials("the secret"), FakeClock::default());
-        let kv = DynamoDb::one_region_or_mrsc(table, credentials, &model, clock, SystemRandom);
+        let (credentials, clock) = (credentials("the secret"), StoppedClock::default());
+        let kv = DynamoDbKv::one_region_or_mrsc(table, credentials, &model, clock, SystemRandom);
         let taken = kv.unwrap().set_if(&key(&["lease"]), vec![1], None).await;
         assert!(taken.unwrap().is_some(), "{region}");
     }
@@ -300,14 +300,32 @@ async fn the_whole_table_is_paged_in_the_order_it_is_scanned_in() {
 }
 
 #[tokio::test]
+async fn an_item_under_a_longer_key_is_read_moved_and_deleted() {
+    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
+    let model = model(url, "eu-west-1");
+    let longer = vec!["notes".to_owned(), "k".repeat(MOST_KEY_BYTES)];
+    let kv = store(&model, "eu-west-1", None, "the secret");
+    for kv in [
+        kv.in_one_region(),
+        store(&model, "eu-west-1", None, "the secret"),
+    ] {
+        model.lay("notes/", &format!("/{}/", longer[1]), b"left");
+        reads_a_longer_key(&kv, &longer, b"left").await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn a_value_larger_than_an_item_holds_is_refused() {
     let url = "https://dynamodb.eu-west-1.amazonaws.com/";
     let model = model(url, "eu-west-1");
     let kv = store(&model, "eu-west-1", None, "the secret");
-    let large = kv.set_if(&key(&["a"]), vec![0; 400 * 1024], None).await;
-    let refused = StoreError::refused("DynamoDB answered 400 ValidationException");
-    assert_eq!(large, Err(refused));
-    let fits = kv.set_if(&key(&["a"]), vec![0; 399 * 1024], None).await;
+    let most = kv.most_value();
+    let large = kv.set_if(&key(&["a"]), vec![0; most + 1], None).await;
+    assert_eq!(large.unwrap_err().failed(), FailedKind::Refused);
+    // The longest key and the largest value fit in an item together.
+    let longest = vec!["~".repeat(255), "~".repeat(255)];
+    assert_eq!(lunarlight_store::key_bytes(&longest), MOST_KEY_BYTES);
+    let fits = kv.set_if(&longest, vec![0; most], None).await;
     assert!(fits.unwrap().is_some());
 }
 
@@ -400,7 +418,7 @@ async fn a_table_by_another_name_is_not_found() {
         "other",
         credentials("the secret"),
         "eu-west-1",
-        FakeClock::default(),
+        StoppedClock::default(),
     );
     let kv = store(&model, "eu-west-1", None, "the secret");
     let missing = kv.get(&key(&["a"])).await.unwrap_err();

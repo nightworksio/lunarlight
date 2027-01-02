@@ -1,0 +1,299 @@
+[reason.unreadable]
+message = "het frame is geen JSON"
+state = "reviewed"
+source = "61d791c6d4ac2c25"
+
+[reason.too_large]
+message = "het frame is langer dan de sessie leest"
+state = "reviewed"
+source = "a429ab722ace677d"
+
+[reason.too_deep]
+message = "het frame is dieper genest dan de sessie leest"
+state = "reviewed"
+source = "4b4c0fc8eb320c4f"
+
+[reason.repeated]
+message = "het frame noemt een veld twee keer"
+state = "reviewed"
+source = "c95d6d3c04c293c5"
+
+[reason.malformed]
+message = "het frame is niet geschreven zoals het platform er een schrijft"
+state = "reviewed"
+source = "f47df82db31074e7"
+
+[reason.closed]
+message = "het platform sloot de verbinding, en opnieuw verbinden helpt niet"
+state = "reviewed"
+source = "20194b0e41401388"
+
+[reason.disabled]
+message = "Socket Mode staat uit voor de app"
+state = "reviewed"
+source = "0914034d839fb307"
+
+[reason.refused]
+message = "het platform weigerde het token of het verzoek om een verbinding"
+state = "reviewed"
+source = "a02bc71d3e2a69e1"
+
+[reason.unreachable]
+message = "het verzoek om een verbinding mag zijn host niet bereiken"
+state = "reviewed"
+source = "2d6a7cafab34981c"
+
+[reason.outside]
+message = "het platform noemde een adres buiten de domeinen waarmee de sessie mag verbinden"
+state = "reviewed"
+source = "fd45710083ef9b87"
+
+[reason.bad_url]
+message = "de URL is geen wss-adres met een host"
+state = "reviewed"
+source = "c780cde249c78845"
+
+[reason.bad_agent]
+message = "de User-Agent is leeg, of bevat een byte die zijn header niet kan dragen"
+state = "reviewed"
+source = "1e5fabbefcb49a77"
+
+[reason.not_ready]
+message = "er is geen verbinding gereed om op te versturen"
+state = "reviewed"
+source = "6d12bcb2145ec30c"
+
+[reason.bad_payload]
+message = "wat verstuurd zou worden is geen JSON"
+state = "reviewed"
+source = "2436a452bd8c8ad5"
+
+[reason.oversized]
+message = "wat verstuurd zou worden is langer dan het platform aanneemt"
+state = "reviewed"
+source = "feca9b87609defb2"
+
+[reason.reserved]
+message = "de sessie verstuurt dat zelf"
+state = "reviewed"
+source = "38910f46b3280a38"
+
+[reason.limited]
+message = "nu meer versturen zou de limiet van het platform overschrijden"
+state = "reviewed"
+source = "327953aff3aeb286"
+
+[part.at]
+message = "{$what}, op byte {$at :integer useGrouping=never}"
+state = "reviewed"
+source = "ca046a349a963f43"
+
+[part.code]
+message = "{$what}, met sluitcode {$code :integer useGrouping=never}"
+state = "reviewed"
+source = "14d6aad165118d9b"
+
+[part.wait]
+message = "{$what}, nog {$millis :integer useGrouping=never} ms"
+state = "reviewed"
+source = "b15b102fc1828501"
+
+[lost.unopened]
+message = "de verbinding kon niet worden geopend: {$error}"
+state = "reviewed"
+source = "4f945190e0eeb1a4"
+
+[lost.broke_off]
+message = "de verbinding brak af: {$error}"
+state = "reviewed"
+source = "2971a6fa3d7acfde"
+
+[lost.closed]
+message = "de verbinding sloot met code {$code :integer useGrouping=never}"
+state = "reviewed"
+source = "bba4d8ab96e84596"
+
+[lost.ended]
+message = "de verbinding eindigde"
+state = "reviewed"
+source = "dfea82db86951106"
+
+[lost.silent]
+message = "de verbinding zei niets, zelfs niet na een ping"
+state = "reviewed"
+source = "3f5b1c51740212e0"
+
+[lost.ungreeted]
+message = "het platform begroette de verbinding niet op tijd"
+state = "reviewed"
+source = "7111ed45fb46862b"
+
+[lost.unacknowledged]
+message = "Discord bevestigde een hartslag niet"
+state = "reviewed"
+source = "507f627563c72863"
+
+[lost.asked]
+message = "het platform vroeg de sessie opnieuw te verbinden"
+state = "reviewed"
+source = "4d5316e99ad6009d"
+
+[lost.invalid]
+message = "Discord zei dat de sessie ongeldig is"
+state = "reviewed"
+source = "546c1311189a21d9"
+
+[lost.unanswered]
+message = "het verzoek om een verbinding bleef onbeantwoord: {$error}"
+state = "reviewed"
+source = "6c2f3d80c070ece9"
+
+[lost.unaddressed]
+message = "het verzoek om een verbinding werd beantwoord met status {$status :integer useGrouping=never} en zonder adres"
+state = "reviewed"
+source = "b36116f52d1f904e"
+
+[lost.unaddressed_saying]
+message = "het verzoek om een verbinding werd beantwoord met status {$status :integer useGrouping=never}, met de melding {$said}, en zonder adres"
+state = "reviewed"
+source = "49ae20bb1175c618"
+
+[explained.unread]
+message = "De sessie is zoals ze was voordat het frame kwam, en gaat door."
+state = "reviewed"
+source = "2100e00e097162a4"
+
+[explained.unsent]
+message = "Er is niets van verstuurd, en de sessie gaat door."
+state = "reviewed"
+source = "61b4019909ca489c"
+
+[explained.stopped]
+message = "De sessie is gestopt, en verbindt niet meer."
+state = "reviewed"
+source = "1162df7133f8a657"
+
+[explained.frame.what]
+message = "Een frame dat het platform stuurde kon niet worden gelezen."
+state = "reviewed"
+source = "02aa8b5740714d2b"
+
+[explained.frame.todo]
+message = "Controleer dat de verbinding is met het platform waarvoor de sessie is."
+state = "reviewed"
+source = "e4932f69091505fc"
+
+[explained.large.what]
+message = "Een frame dat het platform stuurde is groter dan de sessie leest."
+state = "reviewed"
+source = "7f7debfc5a06b5de"
+
+[explained.large.todo]
+message = "Verhoog de limieten van de sessie waar het platform zulke grote frames stuurt."
+state = "reviewed"
+source = "a64d3e12d1d29ab6"
+
+[explained.closed.what]
+message = "Discord sloot de verbinding voorgoed."
+state = "reviewed"
+source = "4b72b66c4bd672a7"
+
+[explained.closed.todo]
+message = "Controleer het token van de bot, zijn shard en de intents die de applicatie mag vragen."
+state = "reviewed"
+source = "60ed15e25673f631"
+
+[explained.disabled.what]
+message = "Slack zette Socket Mode uit voor de app."
+state = "reviewed"
+source = "71572ae2626f7d18"
+
+[explained.disabled.todo]
+message = "Zet Socket Mode aan in de instellingen van de app, en start de sessie dan opnieuw."
+state = "reviewed"
+source = "37a1cdc408ee91b7"
+
+[explained.refused.what]
+message = "Slack weigerde het token op app-niveau."
+state = "reviewed"
+source = "a4dc21499c72d846"
+
+[explained.refused.todo]
+message = "Controleer dat het token het token op app-niveau van de app is, met connections:write."
+state = "reviewed"
+source = "f7ae2709b2e6d567"
+
+[explained.unreachable.what]
+message = "Het verzoek om een verbinding mag zijn host niet bereiken."
+state = "reviewed"
+source = "84a99788f5fcba06"
+
+[explained.unreachable.todo]
+message = "Sta de Web API-host van de sessie toe in het egress-beleid."
+state = "reviewed"
+source = "3a1c46f5df1ae54d"
+
+[explained.outside.what]
+message = "Het platform noemde een adres buiten de domeinen die de sessie mag bereiken."
+state = "reviewed"
+source = "93bf8e773b9df3df"
+
+[explained.outside.todo]
+message = "Voeg het domein van het adres toe aan de domeinen van de sessie, waar het van het platform is."
+state = "reviewed"
+source = "d1bb5aff1fd616cc"
+
+[explained.url.what]
+message = "Het adres dat voor de sessie is gegeven is geen WebSocket-adres."
+state = "reviewed"
+source = "7a28bafea23a640e"
+
+[explained.url.todo]
+message = "Geef een wss-URL met een host en zonder login."
+state = "reviewed"
+source = "02cf15a6830f0658"
+
+[explained.agent.what]
+message = "De User-Agent die voor de sessie is gegeven kan niet als header worden verstuurd."
+state = "reviewed"
+source = "badf5ebffa1fb710"
+
+[explained.agent.means]
+message = "De sessie is niet gemaakt, dus er wordt niets verstuurd."
+state = "reviewed"
+source = "9d423594ea2d51d9"
+
+[explained.agent.todo]
+message = "Geef een User-Agent van afdrukbare ASCII, zoals de naam en versie van de app."
+state = "reviewed"
+source = "96a062285dd75a88"
+
+[explained.not_ready.what]
+message = "Er is geen verbinding gereed om op te versturen."
+state = "reviewed"
+source = "9f869e1f70a6fdac"
+
+[explained.not_ready.todo]
+message = "Verstuur zodra het platform de sessie heeft opgenomen."
+state = "reviewed"
+source = "e66632bf575fa4f9"
+
+[explained.payload.what]
+message = "Wat verstuurd zou worden kan niet worden verstuurd."
+state = "reviewed"
+source = "27504fe67e0130ee"
+
+[explained.payload.todo]
+message = "Verstuur een JSON-waarde binnen de grootte van het platform, van een opcode die de sessie niet zelf verstuurt."
+state = "reviewed"
+source = "f0ceb198b592f05b"
+
+[explained.limited.what]
+message = "Nu meer versturen zou de limiet van het platform overschrijden."
+state = "reviewed"
+source = "b7e1e76793f6283c"
+
+[explained.limited.todo]
+message = "Verstuur het opnieuw zodra de wachttijd die de fout noemt voorbij is."
+state = "reviewed"
+source = "25c5b2f3befcc742"

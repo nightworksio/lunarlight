@@ -18,4 +18,7 @@ test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'read', text: 'a', limits: { rows: '1' } })).toThrow(
         '"1" is no number',
     );
+    for (const neither of [{ kind: 'read' }, { kind: 'read', text: 'a', hex: '61' }]) {
+        expect(() => answer(neither)).toThrow('the vector holds its file as text or as hex');
+    }
 });

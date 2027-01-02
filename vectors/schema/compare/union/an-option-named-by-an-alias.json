@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "compare/union/an-option-named-by-an-alias",
+  "input": {
+    "before": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, \"B\": {\"$ref\": \"#/$defs/A\"}}, \"oneOf\": [{\"$ref\": \"#/$defs/B\"}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}]}"
+      ]
+    ],
+    "after": [
+      [
+        "",
+        "{\"$defs\": {\"A\": {\"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}, \"B\": {\"$ref\": \"#/$defs/A\"}}, \"oneOf\": [{\"$ref\": \"#/$defs/A\"}, {\"properties\": {\"b\": {\"type\": \"string\"}}, \"required\": [\"b\"]}, {\"properties\": {\"c\": {\"type\": \"string\"}}, \"required\": [\"c\"]}]}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "at": "#|a",
+        "what": "retyped",
+        "reader": true,
+        "writer": true
+      },
+      {
+        "at": "#|c",
+        "what": "added",
+        "reader": false,
+        "writer": false
+      }
+    ]
+  }
+}

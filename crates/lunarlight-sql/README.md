@@ -142,11 +142,14 @@ memory.
 
 ## Migrations
 
-A migration is a version, a name, and a text of statements, each ended
-by a `;`. A program carries them as files named for both, as
-`0001_notes.sql`, embedded as it is built. Each list has a history, its
-name, so that the application and each part of it with tables of its
-own keep their lists side by side in one database.
+A migration is a version, a name, and a text of statements, each ended by a
+`;`. A program carries them as files named for both, as `0001_notes.sql`,
+embedded as it is built. Each list has a history, its name, so that the
+application and each part of it with tables of its own keep their lists side
+by side in one database.
+
+`Histories` holds them, and refuses a second list of one history, which
+would be run over the same record.
 
 A run takes the list's lease, reads the record, and runs each migration
 that has not run, in the order of their versions, each in a
@@ -172,13 +175,26 @@ UPDATE lunarlight_migrations SET history = 'lunarlight-sql'
     WHERE history = '<the record's>';
 ```
 
-A migration that fails is rolled back with its record where the
-database rolls back a change of its layout, as Postgres and SQLite do.
+A migration that fails is rolled back with its record where the database
+rolls back a change of its layout, as Postgres and SQLite do. The error's
+`Kept` says what is known of it: nothing was kept, it is begun, or, where
+the record could not be read after, it is not known.
 
 A runner told that its database keeps such a change, by `Ddl::Kept`,
 records a migration as begun before it runs it, and one that fails
 stops every run until someone has looked at what it left and repaired
 it.
+
+Such a record says that a migration was begun, and not whether its runner
+stopped or is running it still. A runner renews its lease between two
+migrations and not while one runs, so the leases it is given live longer
+than the longest migration: past a lease that lapsed another runner finds
+the migration begun and says so, and it is repaired only once no runner
+runs it.
+
+One repaired as undone while its runner goes on runs to its end with no
+record of it, and that runner says so, as `MigrationError::Moved`: what it
+changed is taken back before the migrations run again.
 
 What runs migrations is the program: as it starts, before it serves,
 and from a command an operator types. Both call `Migrator::run`,

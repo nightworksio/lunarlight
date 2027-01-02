@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
-use Error;
 use Lunarlight\Sse\Event;
 use Lunarlight\Sse\Frame;
 use Lunarlight\Sse\Limits;
@@ -142,7 +141,7 @@ final class SseClassesTest extends TestCase
             array_map(
                 static fn(SseError $refused): array => [
                     $refused->reason(),
-                    $refused->limit,
+                    $refused->most,
                     $refused->kind(),
                     $refused->getMessage(),
                 ],
@@ -151,9 +150,9 @@ final class SseClassesTest extends TestCase
         );
         self::assertSame(
             [
-                ['id' => 'sse.stream.line_too_long', 'arguments' => ['limit' => 1]],
-                ['id' => 'sse.stream.event_too_large', 'arguments' => ['limit' => 1]],
-                ['id' => 'sse.stream.held_too_much', 'arguments' => ['limit' => 3]],
+                ['id' => 'sse.stream.line_too_long', 'arguments' => ['most' => 1]],
+                ['id' => 'sse.stream.event_too_large', 'arguments' => ['most' => 1]],
+                ['id' => 'sse.stream.held_too_much', 'arguments' => ['most' => 3]],
             ],
             array_map(static fn(SseError $refused): ?array => $refused->said(), [$line, $event, $held]),
         );
@@ -180,7 +179,7 @@ final class SseClassesTest extends TestCase
                 [Reason::RetryTooLong, null, 'the retry is longer than a reader takes'],
             ],
             array_map(
-                static fn(SseError $refused): array => [$refused->reason, $refused->limit, $refused->getMessage()],
+                static fn(SseError $refused): array => [$refused->reason, $refused->most, $refused->getMessage()],
                 $refusals,
             ),
         );
@@ -251,26 +250,6 @@ final class SseClassesTest extends TestCase
         self::assertSame(": still here\n\n", Frame::commentOnly('still here')->write());
         self::assertSame("data:\n\n", new Frame()->data('')->write());
         self::assertSame("\n", new Frame()->write());
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Event::class, SseError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
     }
 
     /** The refusal `call` throws. */

@@ -197,7 +197,8 @@ pub(crate) struct Marks<'a> {
 /// read from a configuration borrows the text it was read from.
 ///
 /// ```
-/// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
+/// use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Profile};
+/// use lunarlight_lines::Measure;
 ///
 /// let profile = Profile::new(Escape::Backslash, Links::Bracketed)
 ///     .heading(Heading::Hashes(3))
@@ -216,7 +217,8 @@ pub(crate) struct Marks<'a> {
 /// A profile as a constant:
 ///
 /// ```
-/// use lunarlight_markdown::chat::{Escape, Heading, Links, Measure, Profile};
+/// use lunarlight_markdown::chat::{Escape, Heading, Links, Profile};
+/// use lunarlight_lines::Measure;
 ///
 /// const PLAIN: Profile = Profile::new(Escape::Neutral, Links::Spelled)
 ///     .heading(Heading::Wrapped("*"))
@@ -369,6 +371,11 @@ impl<'a> Profile<'a> {
     /// text alone, in place of those set before: a target that reads such
     /// a link as a mention, rather than as a place to go, names its
     /// prefixes here. None unless set.
+    ///
+    /// A prefix is compared as a browser opens an address, which a target
+    /// does before it reads a mention in it: with the host in any case, its
+    /// port written or not, and a character percent-encoded or not. A link
+    /// no browser opens is its text alone too, where a prefix is set.
     #[must_use]
     pub const fn mentions(self, prefixes: &'a [&'a str]) -> Self {
         Self {
@@ -522,18 +529,18 @@ impl<'a> Profile<'a> {
     /// reference, code or an escape.
     ///
     /// ```
-    /// use lunarlight_markdown::chat::{Escape, Fault, Links, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Profile, ProfileError};
     ///
     /// let own = Profile::new(Escape::Backslash, Links::Bracketed);
     /// assert_eq!(own.bullet("* ").rule("* * *").held_to(&own), Ok(()));
-    /// assert_eq!(own.bullet("@everyone ").held_to(&own), Err(Fault::Bullet));
+    /// assert_eq!(own.bullet("@everyone ").held_to(&own), Err(ProfileError::Bullet));
     /// ```
     ///
     /// # Errors
     ///
-    /// The first [`Fault`](super::Fault), in the order they are
+    /// The first [`ProfileError`](super::ProfileError), in the order they are
     /// declared, that the profile has.
-    pub fn held_to(&self, own: &Profile) -> Result<(), super::Fault> {
+    pub fn held_to(&self, own: &Profile) -> Result<(), super::ProfileError> {
         super::held::held_to(self, own)
     }
 
@@ -541,11 +548,15 @@ impl<'a> Profile<'a> {
     ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`](crate::Kind::TooLarge) and
-    /// [`Kind::TooDeep`](crate::Kind::TooDeep) for Markdown past the
-    /// profile's [`Limits`], and [`Kind::OpenBlock`](crate::Kind::OpenBlock)
-    /// and [`Kind::LooseUnderline`](crate::Kind::LooseUnderline) for the
-    /// two shapes of Markdown that [`parse`](crate::parse) refuses.
+    /// [`Kind::TooLarge`](crate::Kind::TooLarge),
+    /// [`Kind::TooDeep`](crate::Kind::TooDeep),
+    /// [`Kind::TooManyLines`](crate::Kind::TooManyLines) and
+    /// [`Kind::TooManyMarks`](crate::Kind::TooManyMarks) for Markdown past the
+    /// profile's [`Limits`], and [`Kind::OpenBlock`](crate::Kind::OpenBlock),
+    /// [`Kind::LooseUnderline`](crate::Kind::LooseUnderline),
+    /// [`Kind::UnclearTitle`](crate::Kind::UnclearTitle) and
+    /// [`Kind::Unfinished`](crate::Kind::Unfinished) for the four shapes of
+    /// Markdown that [`parse`](crate::parse) refuses.
     pub fn convert(&self, markdown: &str) -> Result<Message, Error> {
         let blocks = super::events::read(markdown, self)?;
         Ok(super::write(
@@ -610,7 +621,8 @@ impl<'a> Profile<'a> {
     /// message only where it holds for each shorter one, as a bound does.
     ///
     /// ```
-    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Part, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Part, Profile};
+    /// use lunarlight_lines::Measure;
     ///
     /// let profile = Profile::new(Escape::Neutral, Links::Shown);
     /// // A part fits where the request it is sent in is at most 40 bytes.
@@ -660,7 +672,8 @@ impl<'a> Profile<'a> {
     ///
     /// ```
     /// use lunarlight_markdown::Limits;
-    /// use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+    /// use lunarlight_markdown::chat::{Escape, Links, Profile};
+    /// use lunarlight_lines::Measure;
     ///
     /// let profile = Profile::new(Escape::Neutral, Links::Spelled)
     ///     .length(Measure::Chars, 12)

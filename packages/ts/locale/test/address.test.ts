@@ -1,13 +1,13 @@
 // The words of address, each rule of finding them held on its own, as the Rust crate holds it: the
 // vectors hold the two implementations to each other, and these hold this one to its reasons.
-import { expect, test, vi } from 'vitest';
+import { SMALL_LETTERS, WORD } from '@nightworksio/lunarlight-unicode';
+import { expect, test } from 'vitest';
 
-import { runsOf, source, tables } from '../../tools/files.ts';
+import { runsOf, source } from '../../tools/files.ts';
 import { isWord, lower } from '../src/address.ts';
 import { line } from '../src/cldr.ts';
 import { ADDRESS } from '../src/data.ts';
 import { type Address, type AddressWord, AddressWords, Tag } from '../src/index.ts';
-import { SMALL_LETTERS, WORD } from '../src/unicode.ts';
 
 /** What a mark is told apart by: its word, its way, whether it is ambiguous, and its bytes. */
 type Found = [string, Address, boolean, number, number];
@@ -59,14 +59,6 @@ test('the words are the ones every implementation reads, and say they are writte
     expect(line(ADDRESS, 'one-way')).toBe('en');
     // Made from nothing but the generator's own tables, as the first thing the file says.
     expect(ADDRESS.split('\n')[0]).toBe('address hand-written');
-});
-
-test("each table of characters is the Unicode crate's file, of its one version", () => {
-    const version = String(tables('unicode')['UNICODE']);
-    expect(WORD).toBe(source('crates/lunarlight-unicode/data/word.txt'));
-    expect(SMALL_LETTERS).toBe(source('crates/lunarlight-unicode/data/small-letters.txt'));
-    expect(WORD.split('\n')[0]).toBe(`word unicode ${version}`);
-    expect(SMALL_LETTERS.split('\n')[0]).toBe(`small-letters unicode ${version}`);
 });
 
 test('a language has words, one way or nothing known', () => {
@@ -446,10 +438,7 @@ test('a capital has its small letter, and nothing else has one', () => {
     }
 });
 
-test('every capital of the table has the small letter written for it', async () => {
-    // The letters are made once, by whoever asks first, so a module of its own makes them here.
-    vi.resetModules();
-    const own = await import('../src/address.ts');
+test('every capital of the table has the small letter written for it', () => {
     // Each word of the table: a run of capitals, or one alone, and the small letter of the first.
     const written = [...SMALL_LETTERS.matchAll(/ ([0-9a-f]+)(?:-([0-9a-f]+))?=([0-9a-f]+)/gu)];
     expect(written).toHaveLength(677);
@@ -459,7 +448,7 @@ test('every capital of the table has the small letter written for it', async () 
         expect(last, start).toBeGreaterThanOrEqual(first);
         for (let capital = first; capital <= last; capital += 1) {
             const letter = Number.parseInt(small, 16) + capital - first;
-            expect(own.lower(String.fromCodePoint(capital)), capital.toString(16)).toBe(
+            expect(lower(String.fromCodePoint(capital)), capital.toString(16)).toBe(
                 String.fromCodePoint(letter),
             );
             capitals += 1;

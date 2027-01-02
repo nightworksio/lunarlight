@@ -22,6 +22,22 @@ type Refusal = fn(&Response) -> ResultsError;
 
 const RUN: &str = "Actions.GenericRead:00000000 Actions.Results:run-1:job-2";
 
+#[test]
+fn a_runtime_token_longer_than_an_id_token_names_no_run() {
+    let read = |scopes: &str| {
+        let token = token(scopes);
+        let results = Results::new("https://results.example", Secret::new(token.clone()));
+        (token.len(), results.unwrap().run)
+    };
+    let (length, run) = read(RUN);
+    assert!(length <= MOST_ID_TOKEN_BYTES);
+    assert_eq!(run, Some(("run-1".to_owned(), "job-2".to_owned())));
+    let long = format!("{RUN} {}", "x".repeat(MOST_ID_TOKEN_BYTES));
+    let (length, run) = read(&long);
+    assert!(length > MOST_ID_TOKEN_BYTES);
+    assert_eq!(run, None);
+}
+
 fn results() -> Results {
     Results::new("https://results.example/some/path", Secret::new(token(RUN))).unwrap()
 }
@@ -60,8 +76,8 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
     );
     assert_eq!(header(&request, "content-type"), "application/json");
     assert_eq!(header(&request, "accept"), "application/json");
-    assert_eq!(request.most, Some(MOST_ANSWER_BYTES));
-    assert_eq!(MOST_ANSWER_BYTES, 1_048_576, "a mebibyte");
+    assert_eq!(request.most, Some(MOST_RESULTS_ANSWER_BYTES));
+    assert_eq!(MOST_RESULTS_ANSWER_BYTES, 1_048_576, "a mebibyte");
     assert!(request.repeats());
     assert_eq!(
         body(&request),
@@ -220,6 +236,7 @@ fn the_service_is_named_by_the_job_s_variables() {
     .collect();
     let results = Results::from_variables(&variables).unwrap();
     assert_eq!(results.origin(), "https://results.example");
+    assert_eq!(results.token.secret().name(), Some(RUNTIME_TOKEN));
     let unset: Variables = [(RESULTS_URL, "https://results.example/")]
         .into_iter()
         .collect();
@@ -359,6 +376,8 @@ fn a_lookup_answers_the_entry_or_none() {
         r#"{"ok":true,"matched_key":"k","signed_download_url":""}"#,
         "[]",
         "not json",
+        // Of two values under one name another reader may keep the first.
+        r#"{"ok":true,"signed_download_url":"https://blob.example/x","matched_key":"k","matched_key":"j"}"#,
     ] {
         assert_eq!(
             read_lookup(&answer(200, unanswered)).unwrap_err().reason(),
@@ -632,7 +651,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     assert!(
         error
             .to_string()
-            .starts_with("the results service refused the request with 401: ")
+            .starts_with("the results service refused the request (401): ")
     );
     // The call's refusal is beneath, and no client's account of a silence.
     let beneath = std::error::Error::source(&error);
@@ -652,7 +671,7 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     );
     assert_eq!(
         refused.to_string(),
-        "the results service answered with more than is read, which is 4 bytes"
+        "the results service answered with more than is read, which is 4 bytes (200)"
     );
     let mut html = answer(200, "{}");
     html.headers

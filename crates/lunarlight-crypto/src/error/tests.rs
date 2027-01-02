@@ -99,7 +99,7 @@ fn each_crypto_error_reads_as_a_sentence() {
         "what was sealed under the key APP_KEY cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
     );
     assert_eq!(
-        CryptoError::TooLong { limit: 3993 }.to_string(),
+        CryptoError::TooLong { most: 3993 }.to_string(),
         "the value is longer than the 3993 bytes it may have to be sealed"
     );
     assert_eq!(
@@ -161,7 +161,7 @@ fn each_crypto_error_names_its_kind() {
             CryptoError::Unsupported { algorithm },
             CryptoError::Unsealable { name: name() },
             CryptoError::Unsealed { name: name() },
-            CryptoError::TooLong { limit: 1 },
+            CryptoError::TooLong { most: 1 },
             CryptoError::Uncodable,
             CryptoError::UnsupportedKey {
                 kind: KeyKind::Rsa,

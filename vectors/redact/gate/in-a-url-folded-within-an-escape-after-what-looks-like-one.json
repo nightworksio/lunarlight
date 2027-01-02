@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/in-a-url-folded-within-an-escape-after-what-looks-like-one",
+  "input": {
+    "gate": [
+      "a bass"
+    ],
+    "finds": "100%a\n%6\n2ass"
+  },
+  "expect": {
+    "ok": true
+  }
+}

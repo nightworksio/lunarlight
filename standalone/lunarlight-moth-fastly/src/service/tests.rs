@@ -6,7 +6,7 @@ use lunarlight_clock::SystemClock;
 use lunarlight_json::{New, Node};
 use lunarlight_port::poll_once;
 use lunarlight_queue::{
-    Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+    Consumer, Envelope, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit, WorkError,
 };
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
@@ -46,7 +46,7 @@ fn app() -> App<()> {
         if received.message().0 {
             std::future::pending::<()>().await;
         }
-        Ok::<(), Failure>(())
+        Ok::<(), WorkError>(())
     };
     App::new(())
         .queue(Consumer::new(nudges(), handler, Undrawn))

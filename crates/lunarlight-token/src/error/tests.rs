@@ -66,9 +66,7 @@ fn an_error_is_its_kind_and_says_what_a_port_said() {
     );
     assert_eq!(error.source().unwrap().to_string(), refused.to_string());
 
-    let unavailable = RandomError::Unavailable {
-        detail: "no entropy".to_owned(),
-    };
+    let unavailable = RandomError::unavailable("no entropy");
     let error = Error::random(unavailable.clone());
     assert_eq!(error.kind(), "unrandom");
     assert!(error.cause().is_none());
@@ -88,18 +86,16 @@ fn what_an_error_says_is_an_id_and_a_ports_words_are_private() {
             Error::crypto(CryptoError::Unsupported {
                 algorithm: Algorithm::Ed25519,
             }),
-            "crypto",
+            "token.because.crypto",
             "crypto.failure.unsupported",
         ),
         (
-            Error::random(RandomError::Unavailable {
-                detail: "no entropy".to_owned(),
-            }),
-            "unrandom",
+            Error::random(RandomError::unavailable("no entropy")),
+            "said.unrandom.because",
             "rand.unavailable",
         ),
     ] {
-        let said = format!(r#"{{"id":"token.because.{id}","arguments":{{"reason":null}}}}"#);
+        let said = format!(r#"{{"id":"{id}","arguments":{{"reason":null}}}}"#);
         assert_eq!(error.said().json(), said);
         assert!(
             matches!(
@@ -111,7 +107,11 @@ fn what_an_error_says_is_an_id_and_a_ports_words_are_private() {
     }
     for kind in KINDS {
         let group = if kind.refused() { "refused" } else { "unmade" };
-        let id = format!("token.{group}.{}", kind.name());
+        // Missing random bytes are said as every crate says them.
+        let id = match kind {
+            Kind::Unrandom => "said.refused.unrandom".to_owned(),
+            _ => format!("token.{group}.{}", kind.name()),
+        };
         assert_eq!(kind.said().id(), id);
         assert_eq!(Error::new(kind).said().id(), id);
     }

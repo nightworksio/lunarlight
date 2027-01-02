@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "bidi/a-mark-last",
+  "input": {
+    "labels": [
+      "\u05d0\u05b0"
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

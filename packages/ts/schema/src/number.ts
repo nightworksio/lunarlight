@@ -7,20 +7,20 @@
 // read as its digits and the power of ten they are scaled by, and every answer is worked out on
 // those.
 
-import { isDigit } from '@nightworksio/lunarlight-bytes';
+import { isDigit } from '@nightworksio/lunarlight-shared';
 
 /**
  * The furthest an exponent is read: an exponent past it is held there. Two numbers that both pass
  * it compare by their digits alone, which no schema written for a real value ever asks of them, and
  * every sum of an exponent and a count of digits stays within what a double holds exactly.
  */
-const FURTHEST = 1_000_000_000_000_000;
+const MOST_EXPONENT = 1_000_000_000_000_000;
 
 /**
  * The most significant digits a `multipleOf` is divided by: what the Rust crate works a remainder
  * out within, exactly, in 128 bits.
  */
-export const DIVISOR_DIGITS = 18;
+export const MOST_DIVISOR_DIGITS = 18;
 
 /**
  * A number: its digits times ten to its exponent, negative or not.
@@ -79,7 +79,7 @@ export class Decimal {
                 at += 1;
             }
             for (let digit = code(); isDigit(digit); digit = code()) {
-                exponent = Math.min(exponent * 10 + (digit - 0x30), FURTHEST);
+                exponent = Math.min(exponent * 10 + (digit - 0x30), MOST_EXPONENT);
                 at += 1;
             }
             if (below) {
@@ -110,7 +110,7 @@ export class Decimal {
         return new Decimal(
             negative,
             digits.slice(first, last),
-            Math.min(Math.max(scaled, -FURTHEST), FURTHEST),
+            Math.min(Math.max(scaled, -MOST_EXPONENT), MOST_EXPONENT),
         );
     }
 
@@ -150,6 +150,14 @@ export class Decimal {
     /** How many significant digits it has. */
     precision(): number {
         return this.#digits.length;
+    }
+
+    /**
+     * The work of comparing it or dividing it: its significant digits, each of which either reads,
+     * and one for zero, which has none.
+     */
+    cost(): number {
+        return Math.max(this.#digits.length, 1);
     }
 
     /**
@@ -197,7 +205,7 @@ export class Decimal {
 
     /**
      * Whether it is `divisor` times a whole number. `divisor` is above zero and has at most
-     * {@link DIVISOR_DIGITS} significant digits.
+     * {@link MOST_DIVISOR_DIGITS} significant digits.
      *
      * With this as `a` times ten to the `p`, and `divisor` as `b` times ten to the `q`, each with
      * no zero after its last digit: where `p` is below `q`, `a` would have to end in a zero to be

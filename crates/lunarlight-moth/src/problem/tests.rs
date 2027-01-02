@@ -22,53 +22,41 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
     };
     told(&NonceUndrawn, NonceUndrawn.into());
     told(&Panicked, Panicked.into());
-    told(&BodyFault::Shorter, BodyFault::Shorter.into());
+    told(&BodyError::Shorter, BodyError::Shorter.into());
     #[cfg(feature = "idempotency")]
-    told(
-        &IdempotencyRefused::Reused,
-        IdempotencyRefused::Reused.into(),
-    );
+    told(&IdempotencyError::Reused, IdempotencyError::Reused.into());
 }
 
 #[cfg(feature = "audit")]
 #[test]
-fn an_audit_error_says_whose_it_is_and_names_no_field_s_value() {
-    use crate::audit::{AuditError, Field};
-    use lunarlight_store::StoreError;
-    let what = |error: AuditError| error.explain(REFUSED).what().to_owned();
+fn an_audit_error_answers_as_a_problem() {
+    let problem = lunarlight_audit::AuditError::Taken.explain(REFUSED);
+    assert_eq!(problem.code(), REFUSED);
     assert_eq!(
-        what(AuditError::TooLong {
-            field: Field::Actor,
-            most: 256
-        }),
-        "An audit entry does not fit the log."
-    );
-    assert_eq!(
-        what(AuditError::Clock),
-        "An audit entry could not be given its key."
-    );
-    assert_eq!(
-        what(AuditError::Store {
-            fault: StoreError::unavailable("down")
-        }),
-        "The audit log's store failed."
-    );
-    assert_eq!(
-        what(AuditError::Taken),
+        problem.what(),
         "An audit entry's key holds an entry already."
     );
-    let unreadable = AuditError::Unreadable {
-        entry: "x".to_owned(),
-    }
-    .explain(REFUSED);
+}
+
+#[test]
+fn a_value_that_is_no_segment_says_what_to_give() {
+    let error = "../etc".parse::<crate::Segment>().unwrap_err();
+    let problem = error.explain(REFUSED);
+    assert_eq!(problem.code(), REFUSED);
     assert_eq!(
-        unreadable.what(),
-        "The audit log holds what it does not write."
+        [problem.what(), problem.means(), problem.todo()],
+        [
+            "A value cannot stand in a path as one name.",
+            "Nothing was looked up or written by it.",
+            "Give a name that is not empty, holds no slash, no backslash and no control character, and is more than dots.",
+        ]
     );
     assert_eq!(
-        unreadable.detail(),
-        Some("the audit log holds no entry it can read at `x`")
+        problem.detail(),
+        Some("the value cannot be one segment of a path")
     );
+    let said = problem.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("moth.segment.refused"));
 }
 
 #[test]
@@ -156,9 +144,9 @@ fn a_rate_limits_refusal_names_its_wait_and_a_store_that_failed_none() {
 #[test]
 fn an_event_not_published_says_what_its_publisher_does_next() {
     for (unsent, todo) in [
-        (Unsent::Full, "Wait for room"),
-        (Unsent::Gone, "Stop publishing"),
-        (Unsent::TooLong { most: 8 }, "Write the event"),
+        (EventError::Full, "Wait for room"),
+        (EventError::Gone, "Stop publishing"),
+        (EventError::TooLong { most: 8 }, "Write the event"),
     ] {
         let problem = unsent.explain(REFUSED);
         assert_eq!(problem.what(), "An event was not published to its stream.");
@@ -181,7 +169,7 @@ fn a_cors_that_cannot_be_set_says_what_to_name() {
 
 #[test]
 fn a_request_a_host_cannot_hand_over_says_what_was_wrong_with_it() {
-    let error = Unreceived::Field;
+    let error = HandoverError::Field;
     let problem = error.explain(REFUSED);
     assert!(problem.todo().starts_with("Send the request with a method"));
     assert_eq!(problem.detail(), Some(error.to_string().as_str()));
@@ -287,24 +275,6 @@ fn each_refusal_explains_itself_with_its_own_sentence_as_the_detail() {
     }
 }
 
-#[cfg(feature = "webhook")]
-#[test]
-fn a_delivery_not_verified_says_why_in_its_detail_and_not_in_its_document() {
-    let forged = Refusal::Unverified {
-        refused: lunarlight_webhook::Refused::WrongSignature,
-    }
-    .explain(REFUSED);
-    assert_eq!(forged.what(), "A webhook delivery was refused.");
-    assert_eq!(forged.means(), UNDONE);
-    assert!(!forged.todo().contains("signature"));
-    assert_eq!(
-        forged.detail(),
-        Some(
-            "the request is not a delivery the route's webhook verifies (wrong_signature: no key verifies the delivery)"
-        )
-    );
-}
-
 #[test]
 fn a_file_and_a_redirect_not_made_explain_themselves_as_their_refusals() {
     let file = FileError::Name.explain(REFUSED);
@@ -333,7 +303,7 @@ fn a_file_and_a_redirect_not_made_explain_themselves_as_their_refusals() {
 
 #[test]
 fn a_test_s_request_not_answered_says_what_to_write_again_or_what_waits() {
-    let header = Unasked::Header.explain(REFUSED);
+    let header = AskError::Header.explain(REFUSED);
     assert_eq!(header.what(), "A test's request was not answered.");
     assert_eq!(
         header.means(),
@@ -347,7 +317,7 @@ fn a_test_s_request_not_answered_says_what_to_write_again_or_what_waits() {
         header.detail(),
         Some("a test's request has a header that cannot be written")
     );
-    let waits = Unasked::Waits.explain(REFUSED);
+    let waits = AskError::Waits.explain(REFUSED);
     assert_eq!(
         waits.todo(),
         "Hand the application ports that answer at once, as a test's fakes do, or run it on a host that waits."
@@ -496,6 +466,22 @@ fn a_start_refused_names_what_is_not_wired_or_not_run() {
             "the application's contract does not name the refusal of whom it admits first: GET /notes"
         )
     );
+    let unlistened = StartError::Unlistened {
+        routes: vec!["GET /live".to_owned()],
+    }
+    .explain(REFUSED);
+    assert_eq!(unlistened.what(), "The application did not start.");
+    assert!(
+        unlistened
+            .todo()
+            .starts_with("Say where the application listens")
+    );
+    assert_eq!(
+        unlistened.detail(),
+        Some(
+            "the application holds connections a page of any site may open, and checks no origin: GET /live"
+        )
+    );
     let need = Need::parameter("id");
     let unwired = Unwired::of("GET /notes", None, vec![need]).collect();
     let refused = StartError::Unwired { unwired }.explain(REFUSED);
@@ -544,9 +530,9 @@ fn a_job_says_whose_fault_it_is_and_a_failed_one_its_fault_in_the_detail() {
 #[test]
 fn a_member_a_refusal_does_not_take_says_how_to_name_it() {
     for (refused, todo) in [
-        (MemberRefused::Name, "Name the member by a letter"),
-        (MemberRefused::Reserved, "Name the member by a word"),
-        (MemberRefused::Repeated, "Give the refusal each member once"),
+        (MemberError::Name, "Name the member by a letter"),
+        (MemberError::Reserved, "Name the member by a word"),
+        (MemberError::Repeated, "Give the refusal each member once"),
     ] {
         let problem = refused.explain(REFUSED);
         assert!(problem.todo().starts_with(todo), "{}", problem.todo());

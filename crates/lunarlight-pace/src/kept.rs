@@ -4,9 +4,8 @@ use std::future::{Future, ready};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lunarlight_backoff::Breaker;
-pub use lunarlight_port::Boxed;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
 
@@ -28,7 +27,7 @@ impl KeptError {
 
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one, the same
-    /// as the [`Tripped`](crate::Tripped) that carries it.
+    /// as the [`BreakingError`](crate::BreakingError) that carries it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "unkept"

@@ -67,6 +67,19 @@ impl<'t> Event<'t> {
             Self::Start(_) | Self::End(_) | Self::Stray(_) | Self::Eof => None,
         }
     }
+
+    /// Where the node this event gives starts, when it gives one: what
+    /// [`Options::nodes`] counts. An end and a stray tag are no node.
+    const fn node_at(&self) -> Option<usize> {
+        match self {
+            Self::Start(element) => Some(element.start.start),
+            Self::Text(text) | Self::CData(text) => Some(text.outer.start),
+            Self::Comment(markup) | Self::Instruction(markup) | Self::Doctype(markup) => {
+                Some(markup.outer.start)
+            }
+            Self::End(_) | Self::Stray(_) | Self::Eof => None,
+        }
+    }
 }
 
 /// A document being read.
@@ -121,6 +134,10 @@ pub struct Reader<'t> {
     text: &'t str,
     steps: Steps<'t>,
     failed: Option<Error>,
+    /// How many nodes have been given.
+    nodes: usize,
+    /// The most nodes the options allow.
+    most: usize,
 }
 
 /// What reads the steps: XML's or HTML's.
@@ -151,12 +168,16 @@ impl<'t> Reader<'t> {
                 text,
                 steps: Steps::Html(Box::new(Html::new(text, options))),
                 failed: None,
+                nodes: 0,
+                most: options.nodes,
             };
         }
         Self {
             text,
             steps: Steps::Xml(Box::new(xml::Xml::new(text, options))),
             failed: None,
+            nodes: 0,
+            most: options.nodes,
         }
     }
 
@@ -176,7 +197,9 @@ impl<'t> Reader<'t> {
     ///
     /// The first thing in the document that is not XML, or that XML allows
     /// and the options do not. [`Error::reason`] says which. In HTML, a tag
-    /// the text ends in, and what passes the options' limits.
+    /// the text ends in, and what passes the options' limits. In either,
+    /// [`Kind::TooMany`] at the start of the first node past
+    /// [`Options::nodes`].
     pub fn read(&mut self) -> Result<Event<'t>, Error> {
         if let Some(failed) = self.failed {
             return Err(failed);
@@ -186,10 +209,25 @@ impl<'t> Reader<'t> {
             #[cfg(feature = "html")]
             Steps::Html(html) => html.next(),
         };
+        let read = read.and_then(|event| self.count(event));
         if let Err(error) = read {
             self.failed = Some(error);
         }
         read
+    }
+
+    /// Counts the node `event` gives, if it gives one, and refuses the
+    /// first past the options' bound, where it starts. It is counted here,
+    /// over both XML's steps and HTML's, so the two are held alike.
+    fn count(&mut self, event: Event<'t>) -> Result<Event<'t>, Error> {
+        if let Some(at) = event.node_at() {
+            if self.nodes >= self.most {
+                let limit = self.most;
+                return Err(Error::new(Kind::TooMany { most: limit }, self.text, at));
+            }
+            self.nodes = self.nodes.saturating_add(1);
+        }
+        Ok(event)
     }
 
     /// The start of the document's root element, its first: each event
@@ -213,6 +251,55 @@ impl<'t> Reader<'t> {
                 Event::Eof => return Err(Error::new(Kind::NoRoot, self.text, self.text.len())),
                 other => before(other),
             }
+        }
+    }
+
+    /// Passes over what is open until `depth` elements are, each to its end
+    /// tag, however deep it nests, and builds nothing of it: what a reader
+    /// does with one entry of many that it cannot take, so that the others
+    /// are read all the same.
+    ///
+    /// It goes on from a refusal of [`Kind::TooDeep`], which no other step
+    /// does, from the element that was refused. What is passed over is held to
+    /// everything else: its tags match, and its nodes are counted. Only how
+    /// deep it is costs memory, a few bytes for each element open at once.
+    ///
+    /// # Errors
+    ///
+    /// What [`read`](Self::read) refuses on the way but for its depth, and a
+    /// refusal the reader stopped at that is not of its depth. In HTML, one
+    /// of its depth too, as `Options::flat` is how HTML is read past it.
+    pub fn pass_over(&mut self, depth: usize) -> Result<(), Error> {
+        // The element that was refused is not open yet, and is passed over
+        // from its start.
+        let mut refused = false;
+        let unbounded = self.unbounded(true);
+        if let Some(failed) = self.failed {
+            if !unbounded || !matches!(failed.reason(), Kind::TooDeep { .. }) {
+                return Err(failed);
+            }
+            self.failed = None;
+            refused = true;
+        }
+        let mut passed = Ok(());
+        while passed.is_ok() && (refused || self.depth() > depth) {
+            refused = false;
+            passed = self.read().map(drop);
+        }
+        self.unbounded(false);
+        passed
+    }
+
+    /// Has XML read however deep it nests, or not: whether it is XML, which
+    /// alone reads on after a refusal of its depth.
+    fn unbounded(&mut self, unbounded: bool) -> bool {
+        match &mut self.steps {
+            Steps::Xml(xml) => {
+                xml.unbounded(unbounded);
+                true
+            }
+            #[cfg(feature = "html")]
+            Steps::Html(_) => false,
         }
     }
 

@@ -11,15 +11,17 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::{Failure, Step, Task};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered, called, held,
-    place, text, told,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr, answered,
+    boundary, handle, held, text, told,
 };
 
 /// An operation that asks the host, waiting for its answer: writing a
 /// message with the application's own functions, accepting a delivery
 /// once, looking a name up for the address check, or sending a request a
 /// recorder records.
-pub struct LunarlightTask(Task<String>);
+pub struct LunarlightTask(Task<String>, Broken);
+
+handle!(LunarlightTask(Task<String>));
 
 /// What the step `step` makes comes to: the answer handed over where `out`
 /// points, or the task written where `task` points, each of which [`place`]
@@ -36,7 +38,7 @@ pub(crate) fn stepped(
     match step() {
         Step::Done(done) => Ok(answered(out, done?)),
         Step::Asks(asks) => {
-            task.write(Some(Box::new(LunarlightTask(asks))));
+            task.write(Some(Box::new(LunarlightTask::of(asks))));
             Ok(LunarlightStatus::Asks)
         }
     }
@@ -49,11 +51,10 @@ pub extern "C" fn lunarlight_task_question(
     out: Option<&mut MaybeUninit<LunarlightStr>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(told(
             out,
-            LunarlightStr::of(held(task, "the task")?.0.question()),
+            LunarlightStr::lent(held(task, "the task")?.0.question()),
         ))
     })
 }
@@ -77,19 +78,16 @@ pub unsafe extern "C" fn lunarlight_task_answer(
     next: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let next = place(next)?;
-        let LunarlightTask(task) = *held(task, "the task")?;
+    boundary!(failure, place[out, next] => {
+        let LunarlightTask(task, _) = *held(task, "the task")?;
         // SAFETY: the caller lends `answer_len` bytes at `answer`.
         let answer = unsafe { text(answer, answer_len) }?;
         stepped(out, next, || task.answer(answer))
     })
 }
 
-/// Frees `task`, which then asks nothing more. A null `task` is nothing to
+/// Frees `_task`, which then asks nothing more. A null `_task` is nothing to
 /// free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_task_free(task: Option<Box<LunarlightTask>>) {
-    drop(task);
-}
+pub extern "C" fn lunarlight_task_free(_task: Option<Box<LunarlightTask>>) {}

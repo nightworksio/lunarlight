@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/a-backtick-alone-after-a-colon",
+  "input": {
+    "text": "password: `"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: `",
+      "report": {}
+    }
+  }
+}

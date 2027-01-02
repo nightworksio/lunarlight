@@ -24,6 +24,8 @@
  * - {@link same}, whether a value presented is one held, and {@link Secret.matches} and
  *   {@link SecretBytes.matches}, whether it is a secret's: in time that follows the length presented
  *   alone, as the Rust crate's `same` compares them.
+ * - {@link Secrets}, the port a component asks for a secret by name through, as the Rust crate's
+ *   `Secrets` is: an interface alone, which each host writes over what it has.
  * - {@link SecretBytes}, a secret that is bytes, such as a key, as Rust's `Secret<Vec<u8>>` is, and
  *   {@link HoldsSecret}, which a value made from one, such as a key read from it, extends to be
  *   shown as that secret.
@@ -32,6 +34,8 @@
  * - {@link Withholder} and {@link withheld}, which take credentials out of another service's words
  *   before an operator is shown them, as the Rust crate's `withheld` module does, and {@link JWT},
  *   the one rule a JWT is told by, which the redact package takes as its shape too.
+ * - {@link keyPattern}, the pattern a vendor's keys are written in, by the prefixes a path is read
+ *   by: the redact package takes the vendor's keys out of a text by it.
  * - {@link withheldSaid}, what a message says kept for another language, a credential in its arguments
  *   withheld as it is from its English.
  * - {@link inspectedAs} and {@link inspectedAsRedacted}, how Node's inspector shows a type of any
@@ -51,6 +55,7 @@ export {
 } from './bound.ts';
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { JWT } from './jwt.ts';
+export { ESCAPED, type KeyPrefix, keyPattern } from './key.ts';
 export { login } from './login.ts';
 export {
     ACCOUNT_WORDS,
@@ -73,6 +78,7 @@ export {
     redaction,
     same,
 } from './secret.ts';
+export type { Secrets } from './secrets.ts';
 export { type Segment, SecretText, type SecretTextLike, withoutSecrets } from './text.ts';
 export {
     Withholder,

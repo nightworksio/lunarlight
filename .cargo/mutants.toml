@@ -3,7 +3,9 @@
 # mutated, the architecture tooling included, and a mutant no test notices
 # fails the run. So does one whose tests time out.
 #
-# Every skip is written here with its reason beside it.
+# No mutant is passed over, here or by an attribute: one no test can kill
+# is written out of the code, as TypeScript's are, and
+# test_mutants_wasm.py fails where a config holds an `exclude_re`.
 #
 # nextest runs the suite under its `mutants` profile, which mutants.sh asks
 # for and .config/nextest.toml describes.
@@ -16,63 +18,3 @@ all_features = true
 # run for the host would build empty, is in .cargo/mutants-wasm.toml:
 # mutants.sh mutates it in a run of its own, for its target and in its
 # host, and leaves it out of the host's run alone.
-
-# Each mutant skipped below is named by its file and its function. A `.`,
-# as in `Scanner<._>`, stands for the quote of a lifetime, which a literal
-# string cannot hold. cargo-mutants 27 applies neither `--re` nor these to
-# a mutant that deletes a field of a struct expression: such a mutant
-# cannot be skipped, and a field no test can see the loss of is set by a
-# statement instead.
-exclude_re = [
-    # The architecture tooling reads a source as tokens, by an index it
-    # moves forward itself. Each mutant below answers an index that is
-    # behind the one it was asked from, or stops one from moving, so the
-    # reading never ends and the tests time out rather than fail. No
-    # assertion can be made of a scan that does not return. A column is
-    # named where the function has another `+` that a test does judge, so
-    # that one is still mutated.
-    #
-    # `at += 1` as `at *= 1` leaves the reader on the token it just read.
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace \+= with \*= in Scanner<._>::level$',
-    # `at += 1` as `at -= 1` or `at *= 1` walks back over, or stays on, a
-    # token that is no field's name.
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace \+= with [-*]= in Scanner<._>::fields$',
-    # Where reading goes on after an attribute, after an item's attributes
-    # and visibility, after an item and after a field's type: the start of
-    # the tokens, or the token after it, is behind every attribute but the
-    # first.
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace Scanner<._>::attribute -> usize with [01]$',
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace after_prelude -> usize with 0$',
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace item_end -> Option<usize> with Some\([01]\)$',
-    'lunarlight-arch/src/source\.rs:\d+:\d+: replace type_end -> usize with [01]$',
-    # `bracket + 1`, the token after an attribute, as `bracket - 1`: the `#`
-    # the attribute began with.
-    'lunarlight-arch/src/source\.rs:\d+:27: replace \+ with - in Attribute::at$',
-    # `start + length`, the end of an item, as `start - length`: before the
-    # item began.
-    'lunarlight-arch/src/source\.rs:\d+:16: replace \+ with - in item_end$',
-    # Where the bits `|` joins are apart, as a group of seven or eight bits
-    # shifted past the next one, or a class's and a tag's bits of DER's
-    # first byte, `^` gives the same bits: no input tells the two apart.
-    # Each function named joins only such bits with `|`.
-    'lunarlight-crypto/src/der\.rs:\d+:\d+: replace \| with \^ in (Tag::identifier|tag|header|Reader<.a>::any)$',
-    'lunarlight-crypto/src/x509\.rs:\d+:\d+: replace \| with \^ in (basic_constraints|dotted)$',
-    'lunarlight-ip/src/carried\.rs:\d+:\d+: replace \| with \^ in Carried::of$',
-    # A time of a recurrence is moved by the latest override of it and
-    # those after it that starts before it. One that starts at it is an
-    # override of that time itself, which is passed over before: `<=`
-    # finds the same override as `<` for every time it is asked of.
-    'lunarlight-ical/src/expand\.rs:\d+:71: replace < with <= in Expanding<._>::recurring$',
-    # A wall clock at the end of a gap, the change's instant on its new
-    # offset, is that instant: the offsets near it read it first, so the
-    # search for the gap a wall clock is in is never asked of it.
-    'lunarlight-ical/src/zone\.rs:\d+:38: replace < with <= in Zone::instant$',
-    # A `BYSETPOS` of 0 names no place, and is never read: `0 - 1` is
-    # before the first and `count + 0` past the last, so `>=` drops it as
-    # `>` does.
-    'lunarlight-ical/src/walk\.rs:\d+:\d+: replace > with >= in positioned$',
-    # A handle's `_free` of the C ABI takes the handle and drops it, which a
-    # body of `()` does as well, since the handle is its argument: the two
-    # are the same code.
-    'bindings/c/src/.*\.rs:\d+:\d+: replace lunarlight_\w+_free with \(\)$',
-]

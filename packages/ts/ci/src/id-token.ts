@@ -1,10 +1,11 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { jsonObject } from '@nightworksio/lunarlight-bytes';
+import { jsonUnique, thrownAs } from '@nightworksio/lunarlight-shared';
 import { Compact } from '@nightworksio/lunarlight-crypto';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     Base,
-    type BaseError,
+    BaseError,
     CallError,
     Credential,
     type Flow,
@@ -15,7 +16,6 @@ import {
     type Step,
     httpRequest,
     jsonBodyOf,
-    percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -215,7 +215,7 @@ function endpoint(url: Secret, ci: Ci): Url {
         written = Base.endpoint(url.expose(), 'loopback').toString();
     } catch (error) {
         // `Base` refuses with a `BaseError` alone.
-        throw new IdTokenError('address', ci, error as BaseError);
+        throw new IdTokenError('address', ci, thrownAs(error, BaseError));
     }
     return { secret: url.derived(written), query: written.includes('?'), added: '' };
 }
@@ -278,17 +278,19 @@ export class Asking implements Flow<Secret> {
      *
      * @throws IdTokenError `refused` where the status is no success, quoting what the CI said
      *   withheld; `too_long` where the answer is longer than is read; `unanswered` where it is not
-     *   JSON with the token as text where the CI writes it; and `unreadable` or `audience` as the
-     *   token is checked
+     *   JSON with the token as text where the CI writes it, or names a member twice, as another
+     *   reader could keep the other of the two; and `unreadable` or `audience` as the token is
+     *   checked
      */
     read(response: HttpResponse): Secret {
         let body: Uint8Array | string;
         try {
             body = jsonBodyOf(response, 'lenient');
         } catch (error) {
-            throw new IdTokenError(called(error as CallError), this.ci, error as CallError);
+            const refused = thrownAs(error, CallError);
+            throw new IdTokenError(called(refused), this.ci, refused);
         }
-        const token = member(jsonObject(body), this.#field);
+        const token = member(jsonUnique(body), this.#field);
         if (typeof token !== 'string' || token === '') {
             throw new IdTokenError('unanswered', this.ci);
         }

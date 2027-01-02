@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/bridge", "bindings/c", "bindings/wasm", "bindings/wit"]
+members = [
+  "crates/*",
+  "bindings/bridge",
+  "bindings/c",
+  "bindings/wasm",
+  "bindings/wit",
+  "bindings/wit/component",
+]
 # Every workspace of its own that lunarlight-arch's table lists stands apart
 # from this one (ADR-0006). The fuzz harness builds on nightly with a
 # sanitizer and must not inherit the lints below, since reaching a panic is
@@ -30,6 +37,8 @@ publish = true
 # rather than drifts.
 [workspace.dependencies]
 lunarlight-activitypub = { path = "crates/lunarlight-activitypub", version = "0.0.0" }
+lunarlight-apart = { path = "crates/lunarlight-apart", version = "0.0.0" }
+lunarlight-audit = { path = "crates/lunarlight-audit", version = "0.0.0" }
 lunarlight-aws = { path = "crates/lunarlight-aws", version = "0.0.0" }
 lunarlight-aws-lambda = { path = "crates/lunarlight-aws-lambda", version = "0.0.0" }
 lunarlight-backoff = { path = "crates/lunarlight-backoff", version = "0.0.0" }
@@ -53,19 +62,20 @@ lunarlight-cloudevents = { path = "crates/lunarlight-cloudevents", version = "0.
 lunarlight-codegen = { path = "crates/lunarlight-codegen", version = "0.0.0" }
 lunarlight-codeowners = { path = "crates/lunarlight-codeowners", version = "0.0.0" }
 lunarlight-config = { path = "crates/lunarlight-config", version = "0.0.0" }
+lunarlight-contract = { path = "crates/lunarlight-contract", version = "0.0.0" }
 lunarlight-crawl = { path = "crates/lunarlight-crawl", version = "0.0.0" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto", version = "0.0.0" }
 lunarlight-crypto-native = { path = "crates/lunarlight-crypto-native", version = "0.0.0", default-features = false }
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", version = "0.0.0", default-features = false }
 lunarlight-crypto-webcrypto = { path = "crates/lunarlight-crypto-webcrypto", version = "0.0.0" }
 lunarlight-csv = { path = "crates/lunarlight-csv", version = "0.0.0" }
-# Without its default features: a crate that writes the renderers for a CI
-# names `ci`, and one that runs checks alone, as Moth's readiness does,
-# builds none of them.
 lunarlight-daemon = { path = "crates/lunarlight-daemon", version = "0.0.0" }
 lunarlight-daemon-std = { path = "crates/lunarlight-daemon-std", version = "0.0.0" }
 lunarlight-directive = { path = "crates/lunarlight-directive", version = "0.0.0" }
 lunarlight-dom = { path = "crates/lunarlight-dom", version = "0.0.0" }
+# Without its default features: a crate that writes the renderers for a CI
+# names `ci`, and one that runs checks alone, as Moth's readiness does,
+# builds none of them.
 lunarlight-doctor = { path = "crates/lunarlight-doctor", version = "0.0.0", default-features = false }
 lunarlight-egress = { path = "crates/lunarlight-egress", version = "0.0.0" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch", version = "0.0.0" }
@@ -75,14 +85,19 @@ lunarlight-egress-wasi = { path = "crates/lunarlight-egress-wasi", version = "0.
 lunarlight-egress-workers = { path = "crates/lunarlight-egress-workers", version = "0.0.0" }
 lunarlight-encoding = { path = "crates/lunarlight-encoding", version = "0.0.0" }
 lunarlight-exposition = { path = "crates/lunarlight-exposition", version = "0.0.0" }
-lunarlight-facts = { path = "crates/lunarlight-facts", version = "0.0.0" }
+# Without its default features: a crate names the languages it reads, and
+# builds no other parser.
+lunarlight-facts = { path = "crates/lunarlight-facts", version = "0.0.0", default-features = false }
 lunarlight-feed = { path = "crates/lunarlight-feed", version = "0.0.0" }
 lunarlight-files = { path = "crates/lunarlight-files", version = "0.0.0" }
 lunarlight-files-forge = { path = "crates/lunarlight-files-forge", version = "0.0.0" }
 lunarlight-files-r2 = { path = "crates/lunarlight-files-r2", version = "0.0.0" }
 lunarlight-files-s3 = { path = "crates/lunarlight-files-s3", version = "0.0.0" }
 lunarlight-files-std = { path = "crates/lunarlight-files-std", version = "0.0.0" }
-lunarlight-forge = { path = "crates/lunarlight-forge", version = "0.0.0" }
+# Without its default features: a crate names the families of calls it asks
+# of, and builds no other.
+lunarlight-forge = { path = "crates/lunarlight-forge", version = "0.0.0", default-features = false }
+lunarlight-forges = { path = "crates/lunarlight-forges", version = "0.0.0" }
 lunarlight-gateway = { path = "crates/lunarlight-gateway", version = "0.0.0" }
 lunarlight-gitconfig = { path = "crates/lunarlight-gitconfig", version = "0.0.0" }
 lunarlight-gzip = { path = "crates/lunarlight-gzip", version = "0.0.0" }
@@ -95,6 +110,7 @@ lunarlight-idna = { path = "crates/lunarlight-idna", version = "0.0.0" }
 lunarlight-ip = { path = "crates/lunarlight-ip", version = "0.0.0" }
 lunarlight-json = { path = "crates/lunarlight-json", version = "0.0.0" }
 lunarlight-jsonld = { path = "crates/lunarlight-jsonld", version = "0.0.0" }
+lunarlight-ledger = { path = "crates/lunarlight-ledger", version = "0.0.0" }
 lunarlight-leptos = { path = "crates/lunarlight-leptos", version = "0.0.0" }
 lunarlight-lines = { path = "crates/lunarlight-lines", version = "0.0.0" }
 lunarlight-llm = { path = "crates/lunarlight-llm", version = "0.0.0" }
@@ -105,7 +121,9 @@ lunarlight-lock = { path = "crates/lunarlight-lock", version = "0.0.0" }
 lunarlight-log = { path = "crates/lunarlight-log", version = "0.0.0" }
 lunarlight-mail = { path = "crates/lunarlight-mail", version = "0.0.0" }
 lunarlight-mailer = { path = "crates/lunarlight-mailer", version = "0.0.0" }
-lunarlight-markdown = { path = "crates/lunarlight-markdown", version = "0.0.0" }
+# Without its default features: a crate names whether it reads Markdown,
+# writes HTML or both, and builds nothing else.
+lunarlight-markdown = { path = "crates/lunarlight-markdown", version = "0.0.0", default-features = false }
 lunarlight-mcp = { path = "crates/lunarlight-mcp", version = "0.0.0" }
 lunarlight-mcp-tokio = { path = "crates/lunarlight-mcp-tokio", version = "0.0.0" }
 lunarlight-merge = { path = "crates/lunarlight-merge", version = "0.0.0" }
@@ -129,6 +147,7 @@ lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel", version = "0.0.0"
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", version = "0.0.0", default-features = false }
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", version = "0.0.0", default-features = false }
 lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa", version = "0.0.0" }
+lunarlight-moth-testkit = { path = "crates/lunarlight-moth-testkit", version = "0.0.0" }
 # What every host of `wasi:http` components does alike, which
 # `lunarlight-moth-wasi` and `lunarlight-moth-spin` stand on.
 lunarlight-moth-wasi-http = { path = "crates/lunarlight-moth-wasi-http", version = "0.0.0" }
@@ -138,13 +157,14 @@ lunarlight-moth-wasi = { path = "crates/lunarlight-moth-wasi", version = "0.0.0"
 lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook", version = "0.0.0" }
 lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow", version = "0.0.0" }
 lunarlight-named = { path = "crates/lunarlight-named", version = "0.0.0" }
-lunarlight-native = { path = "crates/lunarlight-native", version = "0.0.0" }
+lunarlight-native = { path = "crates/lunarlight-native", version = "0.0.0", default-features = false }
+lunarlight-number = { path = "crates/lunarlight-number", version = "0.0.0" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth", version = "0.0.0" }
 lunarlight-oci = { path = "crates/lunarlight-oci", version = "0.0.0" }
 lunarlight-open = { path = "crates/lunarlight-open", version = "0.0.0" }
+lunarlight-openid = { path = "crates/lunarlight-openid", version = "0.0.0" }
 lunarlight-pace = { path = "crates/lunarlight-pace", version = "0.0.0" }
 lunarlight-parts = { path = "crates/lunarlight-parts", version = "0.0.0" }
-lunarlight-places = { path = "crates/lunarlight-places", version = "0.0.0" }
 lunarlight-port = { path = "crates/lunarlight-port", version = "0.0.0" }
 lunarlight-problem = { path = "crates/lunarlight-problem", version = "0.0.0" }
 lunarlight-prompt = { path = "crates/lunarlight-prompt", version = "0.0.0" }
@@ -186,9 +206,11 @@ lunarlight-store-postgres-dialect = { path = "crates/lunarlight-store-postgres-d
 lunarlight-store-spin = { path = "crates/lunarlight-store-spin", version = "0.0.0" }
 lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite", version = "0.0.0" }
 lunarlight-store-sqlite-dialect = { path = "crates/lunarlight-store-sqlite-dialect", version = "0.0.0" }
-# With the fakes of stores alone. A component that tests with another fake adds
-# its feature.
 lunarlight-tar = { path = "crates/lunarlight-tar", version = "0.0.0" }
+# With the fakes of stores alone. A component that tests with another fake adds
+# its feature. It has no version, so cargo drops it from what each crate is
+# published with: testkit itself depends on the crates it tests, and could not
+# be there before them.
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-textmark = { path = "crates/lunarlight-textmark", version = "0.0.0" }
 lunarlight-token = { path = "crates/lunarlight-token", version = "0.0.0" }
@@ -201,11 +223,15 @@ lunarlight-typed = { path = "crates/lunarlight-typed", version = "0.0.0" }
 lunarlight-unicode = { path = "crates/lunarlight-unicode", version = "0.0.0" }
 lunarlight-units = { path = "crates/lunarlight-units", version = "0.0.0" }
 lunarlight-url = { path = "crates/lunarlight-url", version = "0.0.0" }
+lunarlight-vendors = { path = "crates/lunarlight-vendors", version = "0.0.0" }
 lunarlight-version = { path = "crates/lunarlight-version", version = "0.0.0" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook", version = "0.0.0" }
 lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender", version = "0.0.0" }
 lunarlight-webauthn = { path = "crates/lunarlight-webauthn", version = "0.0.0" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush", version = "0.0.0" }
+lunarlight-withheld = { path = "crates/lunarlight-withheld", version = "0.0.0" }
+# The engines as a WIT world, which `lunarlight-wit-component` exports.
+lunarlight-wit = { path = "bindings/wit" }
 lunarlight-workflow = { path = "crates/lunarlight-workflow", version = "0.0.0" }
 lunarlight-wrangler = { path = "crates/lunarlight-wrangler", version = "0.0.0" }
 lunarlight-xml = { path = "crates/lunarlight-xml", version = "0.0.0" }
@@ -358,10 +384,6 @@ quick-xml = { version = "0.43", default-features = false }
 # both wasm32 targets. Pinned exactly, because the component hands the tree
 # to its callers, so another version of it is another type to them.
 markdown = "=1.0.0"
-# Where one character, as a reader sees it, ends and the next begins, so
-# `lunarlight-markdown` cuts a message between two and never inside one.
-# Already in the tree beneath `oxc` and `convert_case`.
-unicode-segmentation = "1.13"
 # YAML's syntax, as events with where each is written, beneath
 # `lunarlight-yaml`. Pure Rust with no `unsafe`, and it builds for both
 # wasm32 targets.
@@ -514,6 +536,8 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
 # `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this
 # lint can fire only on what a macro of another crate writes. Clippy 1.99
 # reads `wit_bindgen::generate!`'s expansion as the calling crate's code, and
@@ -528,13 +552,23 @@ unsafe_derive_deserialize = "allow"
 [profile.dev]
 debug = "line-tables-only"
 
-# The regular expressions are built optimised in every build, tests and
-# mutants' included. Unoptimised, matching is much of what the redact
-# vectors cost, as each text is streamed cut at every byte, and each of
-# their runners, the engine's, the bridge's and the C ABI's, would come
-# near nextest's five minutes a test in the mutants' unmutated run.
+# The regular expressions and the redactor over them are built optimised in
+# every build, tests and mutants' included, with their checks of overflow.
+# Unoptimised, they are most of what the redact vectors cost, as each text
+# is streamed cut at every byte, and each of their runners, the engine's,
+# the bridge's and the C ABI's, would come near nextest's five minutes a
+# test in the mutants' unmutated run, and past them under coverage.
 [profile.dev.package.regex]
 opt-level = 3
 
 [profile.dev.package.regex-automata]
 opt-level = 3
+
+[profile.dev.package.aho-corasick]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
+
+[profile.dev.package.lunarlight-redact]
+opt-level = 2

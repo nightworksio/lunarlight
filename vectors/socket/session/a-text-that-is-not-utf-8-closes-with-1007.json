@@ -1,0 +1,46 @@
+{
+  "component": "socket",
+  "case": "session/a-text-that-is-not-utf-8-closes-with-1007",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "8102c328"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "late"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "888237fa213d3415"
+      },
+      {
+        "error": "the other side sent text that is not UTF-8"
+      },
+      {
+        "closed": 1007
+      },
+      {
+        "error": "it is closed"
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "ledger",
+  "case": "takes/an-interval",
+  "input": {
+    "minutes": 90,
+    "at": [
+      "2026-01-01T00:00:00Z",
+      "2026-01-01T05:00:00Z",
+      "2026-01-01T05:00:00Z",
+      "2026-01-01T06:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "met"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T04:30:00Z"
+      },
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T06:00:00Z"
+      }
+    ]
+  }
+}

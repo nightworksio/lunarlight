@@ -20,6 +20,7 @@ namespace Lunarlight\WebPush {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Psr\Clock\ClockInterface;
     use Random\Randomizer;
@@ -35,6 +36,9 @@ namespace Lunarlight\WebPush {
          * token names.
          */
         case Endpoint = 'endpoint';
+
+        /** The endpoint is at no push service browsers subscribe through. */
+        case Service = 'service';
 
         /**
          * The subscription's JSON is longer than {@see Subscription::MOST_BYTES}, is not an object,
@@ -101,10 +105,13 @@ namespace Lunarlight\WebPush {
         /** The message is larger than the push service takes, `413`. */
         case TooLarge = 'too_large';
 
-        /** The push service asks the sender to slow down, `429`. */
+        /**
+         * The push service asks the sender to slow down, `429` or a `403` that asks for a wait or says
+         * no push is left.
+         */
         case RateLimited = 'rate_limited';
 
-        /** The push service refused the VAPID authorization, `401` or `403`. */
+        /** The push service refused the VAPID authorization, `401` or any other `403`. */
         case Unauthorized = 'unauthorized';
 
         /** Any other status. */
@@ -112,10 +119,30 @@ namespace Lunarlight\WebPush {
     }
 
     /**
+     * A push service that browsers subscribe through, by the name each has in every language: each
+     * maker of a browser runs its own, and an endpoint at any other host was not handed out by a
+     * browser's.
+     */
+    enum PushService: string
+    {
+        /** Firebase Cloud Messaging, which Chrome and the browsers built on Chromium subscribe through. */
+        case Fcm = 'fcm';
+
+        /** Mozilla's autopush, which Firefox subscribes through. */
+        case Mozilla = 'mozilla';
+
+        /** The Windows Push Notification Services, which Edge subscribes through. */
+        case Windows = 'windows';
+
+        /** Apple's push service, which Safari subscribes through. */
+        case Apple = 'apple';
+    }
+
+    /**
      * Why a request to a push service was not written. It holds no part of a subscription, a payload
      * or a key. Where the source of random bytes threw, what it threw is the throwable before it.
      */
-    final class WebPushError extends InvalidArgumentException implements Explain
+    final class WebPushError extends InvalidArgumentException implements Explain, Refusal
     {
         /** What was wrong. */
         public readonly Reason $reason;
@@ -174,6 +201,12 @@ namespace Lunarlight\WebPush {
 
         /** The push service's host, in lower case, for the application that posts to the services it knows alone. */
         public readonly string $host;
+
+        /**
+         * The push service it is at, by its host, at the port of `https`, or `null` where it is at none
+         * that is known.
+         */
+        public readonly ?PushService $service;
 
         /** Refuses to make one: only the extension does (see `never_made`). */
         public function __construct()
@@ -241,6 +274,18 @@ namespace Lunarlight\WebPush {
          *                      `fromBase64url()`
          */
         public static function fromJson(#[SensitiveParameter] string $json): self
+        {
+        }
+
+        /**
+         * The same subscription, where its endpoint is at a push service browsers subscribe through, as
+         * {@see Endpoint::$service} says. An endpoint comes from a stranger, and the application posts to
+         * it for as long as the subscription lives, so one at any other host is refused before it is
+         * stored.
+         *
+         * @throws WebPushError of `service` where the endpoint is at no push service that is known
+         */
+        public function known(): self
         {
         }
 

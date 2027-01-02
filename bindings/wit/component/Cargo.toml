@@ -1,0 +1,54 @@
+[package]
+name = "lunarlight-wit-component"
+description = "The engines of Lunarlight as a WebAssembly component, built: the world lunarlight-wit implements, exported"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Never published: a release ships the component it builds, not the crate.
+publish = false
+
+# The component itself, for a host to run.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# What writes 0 over what `secret.expose` answered, once the host has read
+# it. Its tests run on any host.
+zeroize.workspace = true
+
+# What only a component is built of: anywhere else the crate is empty.
+[target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
+# The world, and what implements it.
+lunarlight-wit.workspace = true
+# What every export runs first: the component's static constructors.
+wit-bindgen.workspace = true
+
+# The workspace's lints, but for `unsafe`: the code wit-bindgen writes for
+# an export holds it, and this crate holds that code alone (SPEC 2.1,
+# principle 6).
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
+# As the workspace's table says: these fire only on what wit-bindgen's
+# macros write.
+same_length_and_capacity = "allow"
+unsafe_derive_deserialize = "allow"

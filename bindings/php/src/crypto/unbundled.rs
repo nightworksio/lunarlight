@@ -21,7 +21,7 @@ use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::{count, whole};
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// An algorithm older bundles are written under, which is read only where
 /// the caller allows it by its name.
@@ -42,16 +42,12 @@ pub enum OldAlgorithm {
     Rc2,
 }
 
-impl OldAlgorithm {
-    /// The crate's algorithm this is.
-    const fn read(self) -> rustcrypto::OldAlgorithm {
-        match self {
-            Self::Sha1 => rustcrypto::OldAlgorithm::Sha1,
-            Self::TripleDes => rustcrypto::OldAlgorithm::TripleDes,
-            Self::Rc2 => rustcrypto::OldAlgorithm::Rc2,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    OldAlgorithm,
+    rustcrypto::OldAlgorithm,
+    read,
+    [Sha1, TripleDes, Rc2]
+);
 
 /// How a bundle is read: by which password, which may be empty, within how
 /// many iterations in all, and under which old algorithms, none unless
@@ -143,7 +139,7 @@ impl Unbundling {
 impl Unbundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 
     /// What `bundle` holds, read as this says.
@@ -157,7 +153,7 @@ impl Unbundling {
             .within(held.iterations)
             .allowing(&held.allowed);
         // Reading draws nothing, so the source it is handed is never asked.
-        RustCrypto::new(Drawn)
+        RustCrypto::new(Drawn::default())
             .unbundled(&bundle.0, &asked)
             .map(|read| Unbundled(Some(read)))
             .map_err(UnbundleError::thrown)
@@ -214,7 +210,7 @@ impl Unbundled {
 impl Unbundled {
     /// What it holds.
     fn held(&self) -> Result<&rustcrypto::Unbundled, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -270,6 +266,10 @@ pub enum UnbundleReason {
 /// A bundle that is not read: why. It names what is wrong and never the
 /// password or the key, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\UnbundleError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -311,10 +311,12 @@ impl UnbundleError {
             }
             refused => refused,
         };
-        let unknown = failure::uncased(refused.kind());
+        let unknown = refused.kind();
         let made = UnbundleReason::try_from(refused.kind())
             .ok()
             .map(|reason| Made::new(Self { reason }, refused.to_string()));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

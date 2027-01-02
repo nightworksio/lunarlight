@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "setting/the-longest-word-that-ends-a-here-document-by-custom",
+  "input": {
+    "text": "token=<<EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_JSON\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "token=<<EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_EOT_JSON\n",
+      "report": {}
+    }
+  }
+}

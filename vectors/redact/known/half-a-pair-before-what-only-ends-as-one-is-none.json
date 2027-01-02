@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "known/half-a-pair-before-what-only-ends-as-one-is-none",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "🙂"
+        }
+      ]
+    },
+    "text": "\\ud83dxude42 \\ud83d\\xde42 \\ud83d\\ude42"
+  },
+  "expect": {
+    "ok": {
+      "text": "\\ud83dxude42 \\ud83d\\xde42 [REDACTED]",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

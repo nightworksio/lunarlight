@@ -29,7 +29,7 @@ from operator import itemgetter
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight_native import Failure, Fault, Refusal, whole
+from lunarlight_native import Refusal, Refusing, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -89,14 +89,15 @@ class MemberError(Refusal, ValueError):
     ``too_deep`` or ``json``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class OutOfRange(Refusal, ValueError):
-    """A draw past the 16 bits a jittered wait is spread by."""
+    """A draw past the 16 bits a jittered wait is spread by. Its kind is
+    ``out_of_range``."""
 
-    kind: Final = "out_of_range"
+    def __init__(self, message: str) -> None:
+        super().__init__("out_of_range", message)
 
 
 class Severity(StrEnum):
@@ -134,7 +135,7 @@ class Came(StrEnum):
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Declared:
     """A code as a registry declares it: the ``code``, the HTTP ``status`` it
     answers with, its ``title``, the ``docs`` that say what to do, and the
@@ -176,7 +177,7 @@ class Declared:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Remedy:
     """Something else to do about a problem: the ``action``, and the ``place``
     it is done, a command, a page or a setting, where it names one. It prints
@@ -197,7 +198,7 @@ class Remedy:
 
 
 @final
-@dataclass(frozen=True, slots=True, repr=False)
+@dataclass(frozen=True, slots=True)
 class Step:
     """One step of the work a problem ended: its ``name``, what it ``came``
     to, ``because`` of what, a word of the application's own, and whether
@@ -221,7 +222,7 @@ class Step:
 
 
 @final
-@dataclass(frozen=True, slots=True, kw_only=True, repr=False)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Problem:
     """A problem: its code as ``declared``, ``what`` happened, what it
     ``means``, and what there is ``todo`` about it, done at ``todo_at`` where
@@ -272,9 +273,8 @@ class Problem:
             what=whole(self.what),
             means=whole(self.means),
             todo=whole(self.todo),
+            state=State(self.state).value,
         )
-        if self.state is not State.ACTIONABLE:
-            written["state"] = State(self.state).value
         if self.remedies:
             written["remedies"] = [remedy._written() for remedy in self.remedies]
         if self.steps:
@@ -299,8 +299,7 @@ def _millis(wait: timedelta) -> int:
     return max(wait // timedelta(milliseconds=1), 0)
 
 
-def _raised(failure: Failure) -> MemberError | Fault | ValueError:
-    return lunarlight_native.error(failure, {}, default=lambda said: MemberError(said.kind, said.message))
+_refusing: Final = Refusing({}, default=lambda said: MemberError(said.kind, said.message))
 
 
 class Documented(NamedTuple):
@@ -328,10 +327,8 @@ def document(problem: Problem) -> Documented:
     :raises ValueError: where its code, or its cause's, does not explain
         itself or names no index, or the engine keeps no more codes.
     """
-    try:
+    with _refusing:
         answer = _Answer(native.problem_document(json.dumps(problem._written())))
-    except Failure as failure:
-        raise _raised(failure) from None
     # The document is the text the engine wrote, which reading it as JSON
     # and writing it again would change, and the exit code comes last.
     ends = answer.rindex(_BETWEEN)
@@ -359,10 +356,8 @@ def folded(problems: Iterable[Problem]) -> list[Said]:
     :raises MemberError: as :func:`document` does.
     :raises ValueError: as :func:`document` does.
     """
-    try:
+    with _refusing:
         answer = _Answer(native.problem_folded(json.dumps([problem._written() for problem in problems])))
-    except Failure as failure:
-        raise _raised(failure) from None
     said = json.loads(answer, object_hook=_Written)
     return [Said(one["code"], one["what"], one["times"], one["said"]) for one in said]
 
@@ -373,10 +368,8 @@ def explained(declared: Declared) -> bool:
     declares. The index is no part of the question."""
     written = declared._written()
     written.pop("index", None)
-    try:
+    with Refusing({}):
         return native.problem_explained(json.dumps(written))
-    except Failure as failure:
-        raise lunarlight_native.error(failure, {}) from None
 
 
 @final
@@ -426,10 +419,8 @@ class Retry:
                 "jitter": backoff.jitter,
             },
         }
-        try:
+        with Refusing({"out_of_range": lambda said: OutOfRange(said.message)}):
             answer = native.problem_retry(json.dumps({"retry": retry, "attempt": attempt, "draw": draw}))
-        except Failure as failure:
-            raise lunarlight_native.error(failure, {"out_of_range": lambda said: OutOfRange(said.message)}) from None
         said = json.loads(answer)
         wait = said["wait_ms"]
         return Wait(None if wait is None else timedelta(milliseconds=wait), said["said"])

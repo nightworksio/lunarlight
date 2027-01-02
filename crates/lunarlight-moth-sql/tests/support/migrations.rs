@@ -9,25 +9,25 @@ use lunarlight_moth::App;
 use lunarlight_moth_sql::AppSql;
 use lunarlight_sql::{Migration, Migrations, Migrator};
 use lunarlight_store::{Leases, SqlKv};
-use lunarlight_store_sqlite::Sqlite;
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_store_sqlite::SqliteSql;
+use lunarlight_testkit::{StoppedClock, StoppedTimer};
 
 /// The store of `lunarlight_kv` the leases are kept in.
 pub const LEASES: &str = "leases";
 
 /// A runner over SQLite in memory, whose leases are kept in its table.
-pub type Runner = Migrator<Arc<Sqlite>, SqlKv<Arc<Sqlite>>, FakeClock, FakeTimer>;
+pub type Runner = Migrator<Arc<SqliteSql>, SqlKv<Arc<SqliteSql>>, StoppedClock, StoppedTimer>;
 
 /// A database in memory.
-pub fn sqlite() -> Arc<Sqlite> {
-    Arc::new(Sqlite::in_memory().unwrap())
+pub fn sqlite() -> Arc<SqliteSql> {
+    Arc::new(SqliteSql::in_memory().unwrap())
 }
 
 /// A runner of `sqlite`, whose leases are kept in its table
 /// `lunarlight_kv`, which the application lays out before its
 /// migrations, and which nothing else does.
-pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
-    let clock = FakeClock::default();
+pub fn runner(sqlite: &Arc<SqliteSql>) -> Runner {
+    let clock = StoppedClock::default();
     let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
     let leases = Leases::new(
         kv,
@@ -36,12 +36,17 @@ pub fn runner(sqlite: &Arc<Sqlite>) -> Runner {
         Duration::from_secs(300),
     )
     .unwrap();
-    Migrator::new(Arc::clone(sqlite), leases, FakeTimer::new(&clock), "web-1")
+    Migrator::new(
+        Arc::clone(sqlite),
+        leases,
+        StoppedTimer::new(&clock),
+        "web-1",
+    )
 }
 
 /// The application, laying out the leases' table of `sqlite` before its
 /// migrations, as it starts and before each command.
-pub fn laid_out(sqlite: &Arc<Sqlite>) -> App<()> {
+pub fn laid_out(sqlite: &Arc<SqliteSql>) -> App<()> {
     let kv = SqlKv::new(Arc::clone(sqlite), LEASES);
     App::new(()).before_migrations(LEASES, move || {
         let kv = kv.clone();

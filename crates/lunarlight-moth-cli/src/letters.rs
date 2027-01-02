@@ -7,7 +7,8 @@ use std::future::ready;
 
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
-use lunarlight_moth::{Level, host_line};
+use lunarlight_log::Level;
+use lunarlight_moth::host_line;
 use lunarlight_port::Boxed;
 use lunarlight_queue::{DeadLetter, Letters, MessageId, QueueName, Shelf};
 use lunarlight_redact::Redactor;

@@ -16,8 +16,8 @@
 //! use lunarlight_http::Headers;
 //! use lunarlight_secret::Secret;
 //! use lunarlight_testkit::vectors::hex;
-//! use lunarlight_testkit::{FakeClock, answered};
-//! use lunarlight_webhook::{Key, Keys, ProofKind, Refused, vendors, verify};
+//! use lunarlight_testkit::{StoppedClock, answered};
+//! use lunarlight_webhook::{Key, Keys, ProofKind, VerifyError, vendors, verify};
 //! use sha2::Sha256;
 //!
 //! const SIGNING: &str = "an invented signing secret";
@@ -32,14 +32,14 @@
 //! // The keys that are active now, the host's verifier, and its clock.
 //! let keys: Keys = [Key::new(Secret::new(SIGNING))].into_iter().collect();
 //! let verifier = RustCrypto::verifying();
-//! let clock = FakeClock::at(Timestamp::from_second(1_800_000_060)?);
+//! let clock = StoppedClock::at(Timestamp::from_second(1_800_000_060)?);
 //!
 //! let verified = answered(verify(&verifier, &vendors::STRIPE, &headers, body, &keys, &clock))??;
 //! assert_eq!(verified.scheme(), "stripe");
 //! assert_eq!(verified.proof(), ProofKind::Signed);
 //!
 //! let other = answered(verify(&verifier, &vendors::STRIPE, &headers, b"{}", &keys, &clock))?;
-//! assert_eq!(other.unwrap_err(), Refused::WrongSignature);
+//! assert_eq!(other.unwrap_err(), VerifyError::WrongSignature);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
@@ -54,19 +54,23 @@
 //!   [`Scheme::most_signatures`] within [`MOST_SIGNATURES`].
 //! - [`Verified`], which says what was proven. Some vendors sign nothing and
 //!   send a token both sides know, and [`ProofKind`] tells the two apart.
+//!   It names the body it was checked with, by its SHA-256, and the key
+//!   that held, by its id: a reader holds it to the bytes it reads with
+//!   [`Verified::vouches_for`], and to its own key with [`Verified::key`].
 //! - [`Seen`], the port [`Verified::once`] refuses a replay through, and
 //!   [`Verified::release`] forgets a delivery whose handling failed
 //!   through, so that its sender's next attempt is accepted, with
 //!   [`DynSeen`] for the caller that needs it as a trait object.
 //! - [`openid`], for the vendors that send a signed token.
 //!
-//! - With the `id-token` feature, which is off by default, `openid::Rules`:
-//!   any `OpenID` Connect ID token, or a bearer token, held to the rules its
-//!   caller states, and `openid::BotFramework`: the token Microsoft's Bot
-//!   Framework sends with what a channel posts to a bot, held to the
-//!   framework's rules with the keys endorsed for the channel, and
+//! - With the `id-token` feature, which is off by default,
+//!   `openid::BotFramework`: the token Microsoft's Bot Framework sends with
+//!   what a channel posts to a bot, held to the framework's rules, which
+//!   are `lunarlight-openid`'s, with the keys endorsed for the channel, and
 //!   `openid::BotFramework::endorsement`, which names the keys the set
-//!   publishes for other channels alone too. A receiver of vendors'
+//!   publishes for other channels alone too. A token another issuer
+//!   issued, checked by `lunarlight-openid`, is taken once as a delivery is
+//!   through the `Verified` it is made into. A receiver of vendors'
 //!   deliveries never calls either, and leaves them out.
 //! - With the `sign` feature, which is off by default, [`sign`]: the
 //!   sending side, a delivery signed under a scheme as its vendor signs
@@ -120,18 +124,17 @@ mod seen;
 mod sign;
 #[cfg(test)]
 mod tables;
-mod unique;
 pub mod vendors;
 mod verified;
 
 pub use check::{verify, verify_sent};
 pub use delivery::Sent;
 pub use key::{Key, Keys};
-pub use refused::{Refused, Timing};
-pub use scheme::{Encoding, Hash, MOST_SIGNATURES, MOST_TOLERANCE, Scheme};
-pub use seen::{Boxed, DynSeen, Seen, SeenError};
+pub use refused::{Timing, VerifyError};
+pub use scheme::{Encoding, Hash, MOST_SIGNATURES, MOST_TOLERANCE, STAMP_LABEL, Scheme};
+pub use seen::{DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]
-pub use sign::{Outgoing, SendingKey, SharedOnly, SignedHeaders, Unsigned, sign};
+pub use sign::{Outgoing, SendingKey, SharedOnly, SignError, SignedHeaders, sign};
 pub use verified::{ProofKind, Verified};
 
 /// The files of this crate's catalog, each its name and its text, for

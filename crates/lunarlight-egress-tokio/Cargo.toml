@@ -8,24 +8,27 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["tokio", "ssrf", "tls", "websocket", "egress"]
+categories = ["network-programming", "security", "asynchronous"]
 
 [features]
 # `BuildError`, `lunarlight-native`'s, converts into a
-# `lunarlight_problem::Problem`, and so does `egress`'s `Inward`. Off by
+# `lunarlight_problem::Problem`, and so does `egress`'s `InwardError`. Off by
 # default, so that taking this crate never brings in the error model.
 problem = ["lunarlight-native/problem", "lunarlight-egress/problem"]
 
 [dependencies]
+# The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
+lunarlight-crypto.workspace = true
 lunarlight-egress.workspace = true
 # A WebSocket's handshake key, and its answer, as RFC 6455 writes them.
 lunarlight-encoding.workspace = true
 lunarlight-http.workspace = true
 # The TLS a policy asks for, its proxies, why it cannot be kept, and the
-# system resolver, which every native adapter shares.
+# system resolver, which every native adapter shares; and the places each
+# client of a proxy holds, and whether an accept failed as its own client
+# gave up on it.
 lunarlight-native = { workspace = true, features = ["policy"] }
-# The places each client of a proxy holds, and whether an accept failed as
-# its own client gave up on it.
-lunarlight-places.workspace = true
 # The race of an accept against the word to stop.
 lunarlight-port.workspace = true
 # The keys a WebSocket masks its frames with, from this machine's own
@@ -35,8 +38,6 @@ lunarlight-secret.workspace = true
 # The ports, and the WebSocket frames every adapter over bytes reads and
 # writes alike.
 lunarlight-socket.workspace = true
-# The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
-sha1.workspace = true
 # `rt` is the runtime a `Blocking` socket owns and what a tunnel's task is
 # spawned on, and `sync` the places a proxy's clients take.
 tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
@@ -60,3 +61,6 @@ tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

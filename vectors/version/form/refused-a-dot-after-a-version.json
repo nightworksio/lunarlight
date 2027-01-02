@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-a-dot-after-a-version",
+  "input": {
+    "form": "{version}.{build}",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "ambiguous" }
+}

@@ -92,6 +92,29 @@ fn inferred_and_finished() {
     infer(&host);
     host.finish().unwrap();
 }
+
+fn greeting() -> ScriptedStream {
+    ScriptedStream::default().answers("220 ok")
+}
+
+#[test]
+fn dialed_and_finished() {
+    let dialer = ScriptedDialer::default().opening(&dial(), greeting());
+    send(&dialer);
+    assert_eq!(dialer.finish(), Ok(()));
+}
+
+#[test]
+fn opened_and_finished() {
+    let sockets = ScriptedWebSockets::default().opening(URL, ScriptedWebSocket::default());
+    serve(&sockets);
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
+fn a_socket_what_opens_it_ends() {
+    held.serving(ScriptedWebSocket::default());
+}
 "#;
 
 const FAILING: &str = r#"
@@ -150,6 +173,24 @@ fn inferred() {
     let host = ScriptedInfer::default();
     infer(&host);
 }
+
+#[test]
+fn dialed() {
+    let dialer = ScriptedDialer::default();
+    send(&dialer);
+}
+
+#[test]
+fn read() {
+    let mut stream = ScriptedStream::default();
+    greet(&mut stream);
+}
+
+#[test]
+fn opened() {
+    let sockets = ScriptedWebSockets::default();
+    serve(&sockets);
+}
 "#;
 
 #[test]
@@ -170,7 +211,10 @@ fn a_test_that_does_not_end_what_it_makes_is_named() {
             "played",
             "ended_as_a_method_only",
             "stored",
-            "inferred"
+            "inferred",
+            "dialed",
+            "read",
+            "opened"
         ]
     );
     let sentence = unended(&[test_file("tests/flows.rs", FAILING)]).remove(0);
@@ -273,6 +317,20 @@ fn uses() { assert_eq!(Conversation::sent(), 1); drive(Client); }
         held(&[test_file("tests/a.rs", text)]),
         ["Conversation::sent", "drive"]
     );
+}
+
+/// A helper may hand a fake back beside what it counted, and its callers
+/// are held all the same.
+#[test]
+fn a_fake_in_a_tuple_is_handed_back_too() {
+    let text = "\
+fn counted() -> (Replay, Counter) { (Replay::new(cassette()), Counter::new()) }
+#[test]
+fn unended() { let (replay, _) = counted(); send(&replay); }
+#[test]
+fn ended() { let (replay, _) = counted(); send(&replay); replay.finish().unwrap(); }
+";
+    assert_eq!(held(&[test_file("tests/a.rs", text)]), ["unended"]);
 }
 
 #[test]

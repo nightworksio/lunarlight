@@ -9,6 +9,7 @@
   },
   "expect": {
     "error": "depth",
-    "at": 2
+    "at": 2,
+    "most": 2
   }
 }

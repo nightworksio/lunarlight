@@ -3,11 +3,10 @@ of its kind."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Final, TypeVar
+from typing import Final
 
-import lunarlight_native
-from lunarlight_native import Failed, Failure, Fault, Refusal
+from lunarlight.secret import Misdirected
+from lunarlight_native import Failed, Refusal, Refusing
 
 
 class TraceparentError(Refusal, ValueError):
@@ -16,8 +15,7 @@ class TraceparentError(Refusal, ValueError):
     ``zero_parent_id``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class TraceStateError(Refusal, ValueError):
@@ -25,8 +23,7 @@ class TraceStateError(Refusal, ValueError):
     ``key``, ``value``, ``repeated`` or ``too_many``."""
 
     def __init__(self, kind: str, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
 
 
 class ExportError(Refusal):
@@ -37,55 +34,63 @@ class ExportError(Refusal):
     collector's address."""
 
     def __init__(self, kind: str, message: str, records: int, may_pass: bool, status: int | None) -> None:
-        super().__init__(message)
-        self.kind = kind
+        super().__init__(kind, message)
         self.records = records
         self.may_pass = may_pass
         self.status = status
 
 
-class Unanswered(Exception):
+class Unanswered(Refusal):
     """What a sender raises where the collector did not answer, by the way
     it went unanswered: ``unsendable``, ``refused``, ``unconnected``,
     ``broken`` or ``timed_out``."""
 
     def __init__(self, kind: str) -> None:
-        super().__init__(f"the collector did not answer ({kind})")
-        self.kind = kind
+        super().__init__(kind, f"the collector did not answer ({kind})")
+
+
+class MisdirectedError(Refusal, ValueError):
+    """An :class:`Endpoint` that is not made, as its address or a header of
+    it is a secret bound to other hosts than the collector's, which
+    ``misdirected`` names. Its kind is ``misdirected``."""
+
+    def __init__(self, message: str, misdirected: Misdirected) -> None:
+        super().__init__("misdirected", message)
+        self.misdirected = misdirected
 
 
 _TRACEPARENT_KINDS: Final = ("malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id")
 _TRACESTATE_KINDS: Final = ("member", "key", "value", "repeated", "too_many")
 
 
-_Answer = TypeVar("_Answer")
+def _traceparent(said: Failed) -> TraceparentError:
+    return TraceparentError(said.kind, said.message)
 
 
-def called(call: Callable[[], _Answer]) -> _Answer:
-    """What ``call`` answers, its failure raised as the exception of its
-    kind."""
-    try:
-        return call()
-    except Failure as failure:
-        raise refused(failure) from None
+def _tracestate(said: Failed) -> TraceStateError:
+    return TraceStateError(said.kind, said.message)
 
 
-def refused(failure: Failure) -> TraceparentError | TraceStateError | ExportError | Fault | ValueError:
-    """The exception ``failure`` is, by its kind."""
-    kinds: dict[str, Callable[[Failed], TraceparentError | TraceStateError | ExportError]] = {
-        **{kind: (lambda said: TraceparentError(said.kind, said.message)) for kind in _TRACEPARENT_KINDS},
-        **{kind: (lambda said: TraceStateError(said.kind, said.message)) for kind in _TRACESTATE_KINDS},
-        **{
-            kind: (
-                lambda said: ExportError(
-                    said.kind,
-                    said.message,
-                    int(said.detail["records"]),
-                    bool(said.detail["may_pass"]),
-                    said.detail.get("status"),
-                )
-            )
-            for kind in ("unanswered", "refused", "failed")
-        },
+def _export(said: Failed) -> ExportError:
+    return ExportError(
+        said.kind,
+        said.message,
+        int(said.detail["records"]),
+        bool(said.detail["may_pass"]),
+        said.detail.get("status"),
+    )
+
+
+def _misdirected(said: Failed) -> MisdirectedError:
+    return MisdirectedError(said.message, Misdirected.read(said.detail))
+
+
+refusing: Final = Refusing(
+    {
+        "misdirected": _misdirected,
+        **dict.fromkeys(_TRACEPARENT_KINDS, _traceparent),
+        **dict.fromkeys(_TRACESTATE_KINDS, _tracestate),
+        **dict.fromkeys(("unanswered", "refused", "failed"), _export),
     }
-    return lunarlight_native.error(failure, kinds)
+)
+"""What each call of this package is made in."""

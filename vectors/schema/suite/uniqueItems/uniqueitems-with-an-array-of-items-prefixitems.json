@@ -1,0 +1,54 @@
+{
+  "component": "schema",
+  "case": "suite/uniqueItems/uniqueitems-with-an-array-of-items-prefixitems",
+  "input": {
+    "description": "uniqueItems with an array of items (prefixItems)",
+    "schema": "{\"prefixItems\": [{\"type\": \"boolean\"}, {\"type\": \"boolean\"}], \"uniqueItems\": true}",
+    "tests": [
+      {
+        "description": "[false, true] from items array is valid",
+        "data": "[false, true]"
+      },
+      {
+        "description": "[true, false] from items array is valid",
+        "data": "[true, false]"
+      },
+      {
+        "description": "[false, false] from items array is not valid",
+        "data": "[false, false]"
+      },
+      {
+        "description": "[true, true] from items array is not valid",
+        "data": "[true, true]"
+      },
+      {
+        "description": "unique array extended from [false, true] is valid",
+        "data": "[false, true, \"foo\", \"bar\"]"
+      },
+      {
+        "description": "unique array extended from [true, false] is valid",
+        "data": "[true, false, \"foo\", \"bar\"]"
+      },
+      {
+        "description": "non-unique array extended from [false, true] is not valid",
+        "data": "[false, true, \"foo\", \"foo\"]"
+      },
+      {
+        "description": "non-unique array extended from [true, false] is not valid",
+        "data": "[true, false, \"foo\", \"foo\"]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  }
+}

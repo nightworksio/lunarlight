@@ -1,0 +1,20 @@
+{
+  "component": "shown",
+  "case": "within/middle-of-an-even-width",
+  "input": {
+    "within": {
+      "columns": 8,
+      "middle": true,
+      "texts": [
+        "feature/login",
+        "abcdefgh"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "feature/login": "feat\u2026gin",
+      "abcdefgh": "abcdefgh"
+    }
+  }
+}

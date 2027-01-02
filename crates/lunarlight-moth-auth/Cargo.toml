@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["auth", "session", "passkey", "bearer", "web"]
+categories = ["authentication", "web-programming::http-server"]
 
 [features]
 default = ["access-key", "oauth", "problem", "schedule"]
@@ -17,7 +19,7 @@ access-key = ["lunarlight-signin/access-key"]
 # The arguments and the answer of a sign-in at a provider, and the access
 # tokens of an authorization server's. On by default, as every part of an
 # application is; one that takes neither turns it off and builds no OAuth.
-oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "dep:lunarlight-said", "lunarlight-signin/oauth"]
+oauth = ["dep:lunarlight-http", "dep:lunarlight-oauth", "lunarlight-signin/oauth"]
 # Every refusal explains itself as a `lunarlight_problem::Problem` under the
 # application's code. On by default, as Moth's core is, since an application
 # answers each error as a problem; the crate of problems stays an optional
@@ -27,10 +29,6 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-sign
 # as every part of an application is; one that sweeps from elsewhere leaves
 # out the schedule.
 schedule = ["dep:lunarlight-schedule", "lunarlight-moth/schedule"]
-# A session begun for a test, which a request of the core's test host is
-# made with, for a crate whose tests act as whoever is signed in. Off by
-# default, as no build that ships takes it; it brings in no crate.
-testing = []
 
 [dependencies]
 # The request an admission reads and puts what it found beside, and the
@@ -51,11 +49,9 @@ lunarlight-oauth = { workspace = true, optional = true }
 # The future the work after an answer is boxed as.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The random bytes a test's session is drawn from.
-lunarlight-rand.workspace = true
 # What a refused access token is told of as, a message's id and its English,
-# with the `oauth` feature.
-lunarlight-said = { workspace = true, optional = true }
+# and the catalog of what several crates say alike.
+lunarlight-said.workspace = true
 # When the job that sweeps what a sign-in keeps is due, with the `schedule`
 # feature.
 lunarlight-schedule = { workspace = true, optional = true }
@@ -74,11 +70,16 @@ lunarlight-client.workspace = true
 # The signature of a bearer token made in the tests, in HMAC, and what a
 # second factor's secret is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
+# The lines a test reads back.
+lunarlight-log.workspace = true
 # Doctor's report behind a bearer token, the guard its route is mounted
 # with.
 lunarlight-moth = { workspace = true, features = ["health"] }
 # The client a provider knows the application of a test as.
 lunarlight-oauth.workspace = true
+# A source of random bytes that draws none, which the examples' verifier
+# of tokens is made with.
+lunarlight-rand.workspace = true
 # The key the tests' tokens are signed with.
 lunarlight-secret.workspace = true
 # The accounts the guide of sign-in shows, in a table of SQLite in memory,
@@ -97,6 +98,13 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 [lints]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [package.metadata.lunarlight]
 # The page the site shows for this crate: no area page has a section of its name.
 docs = ".docs/moth/auth.md"
+
+# The examples alone name it, which cargo-machete does not read.
+[package.metadata.cargo-machete]
+ignored = ["lunarlight-rand"]

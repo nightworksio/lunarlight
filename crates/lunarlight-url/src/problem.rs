@@ -12,6 +12,7 @@ impl Explain for Error {
             Self::NoBase => messages::explained_todo_no_base(),
             Self::Port => messages::explained_todo_port(),
             Self::Ipv6 => messages::explained_todo_ipv6(),
+            Self::TooLong => messages::explained_todo_too_long(),
             _ => messages::explained_todo_host(),
         };
         Problem::saying(
@@ -56,6 +57,10 @@ mod tests {
             (Error::ForbiddenCodePoint, host),
             (Error::Ipv4, host),
             (Error::Domain(lunarlight_idna::Error::Bidi), host),
+            (
+                Error::TooLong,
+                "Shorten the URL: a long text belongs in the body of a request, not in its URL.",
+            ),
         ] {
             let problem = error.explain(NO_URL);
             assert_eq!(problem.code(), NO_URL);

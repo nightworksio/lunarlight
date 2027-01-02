@@ -3,19 +3,15 @@
 //! Each component is behind a feature of its own name (SPEC 2.3), and
 //! `Cargo.toml` says beside each feature what it carries.
 //!
-//! The classes of `redact`, `webhook`, `statement`, `locale`,
-//! `messageformat`, `cassette`, `doctor` and `trace` are glue over
-//! `lunarlight-bridge`, the surface of JSON and bytes every binding is a
-//! layer over: each turns PHP's values into what the bridge reads and what
-//! the bridge answers into PHP's, and names no engine. A port only PHP can
-//! answer, an application's functions or client or the store a delivery is
-//! accepted once by, is asked through the bridge's question loop, and
-//! answered by the callable or the object PHP handed over. Every other
-//! component is glue over its crate, which calls what PHP handed over as it
-//! calls its own port.
+//! Every component is glue over its crate (ADR-0017): its classes turn
+//! PHP's values into the crate's types, call the crate's typed API, and turn
+//! what it answers into PHP's values, with no JSON between them. A port only
+//! PHP can answer, an application's functions, a recorder's client, the
+//! store a delivery is accepted once by or a clock, is called as the crate
+//! calls its own port, and answered by the callable or the object PHP handed
+//! over.
 //!
-//! Every class of `trace` is under `Lunarlight\Native\<Component>\`; every
-//! other class is under `Lunarlight\<Component>\`, as an application names,
+//! Every class is under `Lunarlight\<Component>\`, as an application names,
 //! catches and implements it whichever build it runs, and the extension
 //! declares it itself: a refusal is a `Lunarlight\Webhook\Refused`, of the
 //! reason and in the words the engine gives it. Each takes and gives what the
@@ -31,53 +27,28 @@
 //! the extension's panic hook writes nothing of it; a panic not the
 //! extension's it hands to the hook before it (`fault`).
 //!
+//! Two objects of the extension are equal only where they are one object,
+//! since what their properties show is not all they hold (`identity`).
+//!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
 //! principle 6). It holds it only where PHP's memory is read or written
 //! without a safe wrapper, and every block says why that is sound.
 
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
 #[cfg(feature = "activitypub")]
 mod activitypub;
-#[cfg(any(
-    feature = "codegen",
-    feature = "glob",
-    feature = "ical",
-    feature = "secret"
-))]
+#[cfg(asked)]
 mod asked;
-#[cfg(any(
-    feature = "activitypub",
-    feature = "oauth",
-    feature = "token",
-    feature = "webpush"
-))]
+#[cfg(signed_at)]
 mod at;
 #[cfg(feature = "backoff")]
 mod backoff;
-#[cfg(any(
-    feature = "crypto",
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
-mod bridged;
-#[cfg(any(
-    feature = "cbor",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "schedule",
-    feature = "secret",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(any(debug_assertions, calling))]
+mod calling;
+#[cfg(cases)]
 mod cases;
 #[cfg(feature = "cassette")]
 mod cassette;
@@ -101,81 +72,17 @@ mod crawl;
 mod crypto;
 #[cfg(feature = "csv")]
 mod csv;
+#[cfg(decoded)]
+mod decoded;
 #[cfg(feature = "doctor")]
 mod doctor;
 #[cfg(feature = "egress")]
 mod egress;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(thrown)]
 mod entries;
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "schedule",
-    feature = "secret",
-    feature = "toml",
-    feature = "units",
-    feature = "yaml"
-))]
+#[cfg(enumeration)]
 mod enumeration;
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
-mod explanation;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "clock",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "named",
-    feature = "schedule",
-    feature = "secret",
-    feature = "shown",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(failure)]
 mod failure;
 mod fault;
 #[cfg(feature = "gateway")]
@@ -188,7 +95,9 @@ mod http;
 mod ical;
 #[cfg(feature = "ident")]
 mod ident;
-#[cfg(any(feature = "messageformat", feature = "secret", feature = "webhook"))]
+#[cfg(identity)]
+mod identity;
+#[cfg(interface)]
 mod interface;
 #[cfg(feature = "ip")]
 mod ip;
@@ -198,12 +107,7 @@ mod json;
 mod jsonld;
 #[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
-#[cfg(any(
-    feature = "cassette",
-    feature = "doctor",
-    feature = "trace",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "crypto", feature = "egress"))]
 mod lent;
 #[cfg(feature = "locale")]
 mod locale;
@@ -213,23 +117,20 @@ mod mail;
 mod merge;
 #[cfg(feature = "messageformat")]
 mod messageformat;
+#[cfg(any(mirrored, mirrored_case_of))]
+mod mirrored;
 mod module;
 #[cfg(feature = "named")]
 mod named;
 mod number;
 #[cfg(feature = "oauth")]
 mod oauth;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "named",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook",
-    feature = "webpush"
-))]
+#[cfg(feature = "openid")]
+mod openid;
+#[cfg(php)]
 mod php;
+#[cfg(any(feature = "crypto", feature = "egress"))]
+mod polled;
 #[cfg(feature = "problem")]
 mod problem;
 mod property;
@@ -237,15 +138,11 @@ mod property;
 mod prose;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(any(
-    feature = "codeowners",
-    feature = "csv",
-    feature = "ical",
-    feature = "merge",
-    feature = "webpush"
-))]
+#[cfg(feature = "http")]
+mod refusal;
+#[cfg(refused)]
 mod refused;
-#[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
+#[cfg(says)]
 mod says;
 #[cfg(feature = "schedule")]
 mod schedule;
@@ -259,40 +156,11 @@ mod socket;
 mod sse;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "config", feature = "oauth", feature = "toml"))]
+#[cfg(steps)]
 mod steps;
-#[cfg(any(
-    feature = "backoff",
-    feature = "cbor",
-    feature = "codegen",
-    feature = "codeowners",
-    feature = "crawl",
-    feature = "csv",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "merge",
-    feature = "messageformat",
-    feature = "schedule",
-    feature = "secret",
-    feature = "sse",
-    feature = "statement",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(thrown)]
 mod thrown;
-#[cfg(any(
-    feature = "backoff",
-    feature = "clock",
-    feature = "ical",
-    feature = "schedule",
-    feature = "secret",
-    feature = "webhook"
-))]
+#[cfg(failure_new)]
 mod time;
 #[cfg(feature = "token")]
 mod token;
@@ -302,6 +170,8 @@ mod toml;
 mod trace;
 #[cfg(feature = "units")]
 mod units;
+#[cfg(debug_assertions)]
+mod unmet;
 mod version;
 #[cfg(feature = "webhook")]
 mod webhook;

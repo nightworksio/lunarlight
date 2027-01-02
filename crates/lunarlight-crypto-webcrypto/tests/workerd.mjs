@@ -28,6 +28,7 @@ const PORTS = [
   "push-open",
   "coded-seal",
   "coded-open",
+  "open-earlier",
 ];
 
 const WORKER = `

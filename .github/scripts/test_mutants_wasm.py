@@ -2,6 +2,7 @@
 each mutated by one run of mutants.sh, as .cargo/mutants-wasm.toml lists
 them:
 python3 -m unittest discover .github/scripts"""
+import contextlib
 import fnmatch
 import io
 import os
@@ -37,7 +38,8 @@ def wasm_alone(root: pathlib.Path) -> set[str]:
     wasm32-unknown-unknown or wasm32-wasip2 alone is in: its own, and every
     one below its directory."""
     found: set[str] = set()
-    for source in sorted([*root.glob("crates/*/src/**/*.rs"), *root.glob("bindings/*/src/**/*.rs")]):
+    for source in sorted([*root.glob("crates/*/src/**/*.rs"), *root.glob("bindings/*/src/**/*.rs"),
+                          *root.glob("bindings/*/*/src/**/*.rs")]):
         lines = source.read_text().splitlines()
         for before, line in zip(lines, lines[1:]):
             if before.strip() not in ALONE or not (match := MODULE.match(line)):
@@ -111,6 +113,50 @@ class EachFileIsMutatedByOneRun(unittest.TestCase):
         self.assertEqual(len(IMAGE.findall(job)), 1)
 
 
+# The attribute that has cargo-mutants pass over a function.
+SKIPPED = re.compile(r"\bmutants::skip\b")
+
+
+def skips(root: pathlib.Path) -> list[str]:
+    """Every place a mutant of the Rust sources is passed over: a pattern
+    of a cargo-mutants config, or the attribute, each as where it is."""
+    found = []
+    configs = [*root.glob(".cargo/mutants*.toml"), *root.glob("*/*/.cargo/mutants*.toml")]
+    for config in sorted(configs):
+        for pattern in tomllib.loads(config.read_text()).get("exclude_re", []):
+            found.append(f"{config.relative_to(root).as_posix()}: {pattern}")
+    for top in ("crates", "bindings", "standalone"):
+        for source in sorted((root / top).glob("**/src/**/*.rs")):
+            for number, line in enumerate(source.read_text().splitlines(), 1):
+                if SKIPPED.search(line):
+                    found.append(f"{source.relative_to(root).as_posix()}:{number}: {line.strip()}")
+    return found
+
+
+class NoMutantIsPassedOver(unittest.TestCase):
+    """As packages/ts/tools/mutants.test.ts holds of TypeScript: a mutant
+    no test can kill is written out of the code, and none is skipped."""
+
+    def test_no_config_and_no_source_passes_a_mutant_over(self):
+        self.assertEqual(skips(ROOT), [])
+
+    def test_a_pattern_and_the_attribute_are_found(self):
+        with tempfile.TemporaryDirectory() as held:
+            root = pathlib.Path(held)
+            (root / ".cargo").mkdir()
+            (root / ".cargo/mutants.toml").write_text("exclude_re = ['replace \\| with \\^']\n")
+            (root / "bindings/c/.cargo").mkdir(parents=True)
+            (root / "bindings/c/.cargo/mutants.toml").write_text("test_tool = 'nextest'\n")
+            (root / "crates/a/src").mkdir(parents=True)
+            (root / "crates/a/src/lib.rs").write_text("fn a() {}\n#[mutants::skip]\nfn b() {}\n")
+            (root / "crates/a/tests").mkdir()
+            (root / "crates/a/tests/t.rs").write_text("// mutants::skip is named here alone\n")
+            self.assertEqual(skips(root), [
+                ".cargo/mutants.toml: replace \\| with \\^",
+                "crates/a/src/lib.rs:2: #[mutants::skip]",
+            ])
+
+
 class TheGate(unittest.TestCase):
     def test_a_push_s_shards_list_and_mutate_both_runs_and_have_node(self):
         # The kit's bases job lists with `mutants-list` and each shard runs
@@ -142,6 +188,8 @@ class TheList(unittest.TestCase):
         self.assertEqual(self.read(crate)[0]["package"], "a")
         self.assertEqual(self.read(crate.replace("crates/a", "bindings/b"))[0]["files"], ["bindings/b/src/x.rs"])
         self.assertEqual(self.read(crate + 'test-packages = ["b", "c"]\n')[0]["test-packages"], ["b", "c"])
+        said = 'unmutated = [{ why = "b", functions = ["crates/a/src/x.rs:f"] }]\n'
+        self.assertEqual(self.read(crate + said)[0]["unmutated"][0]["why"], "b")
         for tests in sorted(wasm.TESTS):
             with self.subTest(tests=tests):
                 self.assertEqual(self.read(crate.replace('"node"', f'"{tests}"'))[0]["tests"], tests)
@@ -151,6 +199,11 @@ class TheList(unittest.TestCase):
                      crate + "test-packages = []\n", crate + 'test-packages = ["A b"]\n',
                      crate + 'test-packages = "b"\n',
                      crate.replace("x.rs", "x.txt"), crate.replace('["crates/a/src/x.rs"]', "[]"),
+                     crate + 'unmutated = ["crates/a/src/x.rs:f"]\n',
+                     crate + 'unmutated = [{ why = " ", functions = ["crates/a/src/x.rs:f"] }]\n',
+                     crate + 'unmutated = [{ why = "b", functions = ["crates/a/src/y.rs:f"] }]\n',
+                     crate + 'unmutated = [{ why = "b", functions = [] }]\n',
+                     crate + 'unmutated = [{ functions = ["crates/a/src/x.rs:f"] }]\n',
                      crate + crate, crate + 'more = "x"\n', crate.replace('"a"', '"A b"'), "[[crate\n"]:
             with self.subTest(text=text), self.assertRaises(wasm.Unreadable):
                 self.read(text)
@@ -180,6 +233,100 @@ class TheList(unittest.TestCase):
         self.assertEqual(wasm.tested("spin", listed), ["a", "b"])
         self.assertEqual(wasm.tested("node", listed), ["d"])
         self.assertEqual(wasm.tested("deno", listed), [])
+
+
+class EachFunctionHasAMutant(unittest.TestCase):
+    """What no coverage measures is held by its mutants, so a function with
+    none is named."""
+
+    SOURCE = """use a::b;
+
+// fn said() { in a comment }
+trait Kept {
+    fn declared(&self) -> [u8; 2];
+    fn kept(&self) {}
+}
+
+const TEXT: &str = "fn quoted() { \\" }";
+const RAW: &str = r#"fn raw() { " }"#;
+
+pub async fn sent<'a>(of: &'a str, by: [u8; 2]) -> char
+where
+    Self: Sized,
+{
+    fn inner(one: u8) -> u8 {
+        one + 1
+    }
+    '{'
+}
+
+fn last() { sent("}", [0; 2]) }
+"""
+    FILE = "crates/a/src/x.rs"
+
+    def wrong(self, *mutants: str, **crate) -> list[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            file = pathlib.Path(directory) / self.FILE
+            file.parent.mkdir(parents=True)
+            file.write_text(self.SOURCE)
+            listed = [{"package": "a", "tests": "node", "files": [self.FILE], **crate}]
+            return wasm.unmutated(listed, "".join(f"{mutant}\n" for mutant in mutants), pathlib.Path(directory))
+
+    def test_a_function_is_found_with_its_body_and_none_in_a_comment_or_a_text(self):
+        self.assertEqual(wasm.functions(self.SOURCE), [("sent", 12, 20), ("inner", 16, 18), ("last", 22, 22)])
+
+    def test_every_listed_file_is_read_to_its_end(self):
+        for crate in wasm.crates():
+            for file in crate["files"]:
+                with self.subTest(file=file):
+                    code = wasm.code((ROOT / file).read_text())
+                    self.assertEqual(code.count("{"), code.count("}"))
+
+    def test_a_function_with_no_mutant_is_named(self):
+        sent, inner, last = (f"{self.FILE}:{line}:5: replace it" for line in (15, 17, 22))
+        self.assertEqual(self.wrong(sent, inner, last), [])
+        self.assertEqual(self.wrong(sent, inner), [
+            f"{self.FILE}:22: last has no mutant, so nothing shows that a test runs it"])
+        # One in a function within another is the inner one's alone.
+        self.assertEqual(self.wrong(inner, last), [
+            f"{self.FILE}:12: sent has no mutant, so nothing shows that a test runs it"])
+        self.assertEqual(len(self.wrong("crates/a/src/y.rs:22:1: replace last with ()")), 3)
+
+    def test_a_function_named_with_what_runs_it_is_known_and_a_name_for_nothing_is_not(self):
+        sent, inner, last = (f"{self.FILE}:{line}:5: replace it" for line in (15, 17, 22))
+        why = [{"why": "every vector calls it", "functions": [f"{self.FILE}:last"]}]
+        self.assertEqual(self.wrong(sent, inner, unmutated=why), [])
+        said = [f"a says why {self.FILE}:last has no mutant, and it has one or is not there"]
+        self.assertEqual(self.wrong(sent, inner, last, unmutated=why), said)
+        gone = [{"why": "every vector calls it", "functions": [f"{self.FILE}:gone"]}]
+        self.assertEqual(len(self.wrong(sent, inner, last, unmutated=gone)), 1)
+
+    def test_a_method_new_is_passed_over_where_its_file_has_a_mutant(self):
+        sent, inner = (f"{self.FILE}:{line}:5: replace it" for line in (15, 17))
+        with unittest.mock.patch.object(self, "SOURCE", self.SOURCE.replace("fn last", "fn new")):
+            self.assertEqual(self.wrong(sent, inner), [])
+            self.assertEqual(len(self.wrong("crates/a/src/y.rs:1:1: replace it")), 3)
+
+    def test_a_listing_of_nothing_is_no_answer(self):
+        self.assertEqual(len(self.wrong()), 1)
+        with unittest.mock.patch.object(wasm, "mutated", return_value=""), contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(wasm.main(["unmutated"]), 1)
+        self.assertTrue(said.getvalue().startswith("::error::no mutant was listed"))
+
+    def test_every_mutant_is_asked_of_mutants_sh_whatever_changed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = pathlib.Path(directory) / "mutants.sh"
+            script.write_text('#!/bin/sh\necho "$EVENT $*"\nexit "${FAILS:-0}"\n')
+            script.chmod(0o755)
+            with unittest.mock.patch.object(wasm, "HERE", pathlib.Path(directory)):
+                self.assertEqual(wasm.mutated(), "everything --wasm --list\n")
+                with unittest.mock.patch.dict(os.environ, FAILS="3"), self.assertRaises(wasm.Unreadable):
+                    wasm.mutated()
+
+    def test_the_scripts_job_asks_it_of_every_mutant(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        job = workflow.split("\n  scripts:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("        run: python3 .github/scripts/mutants-wasm.py unmutated", job)
 
 
 class Fakes(unittest.TestCase):
@@ -213,7 +360,8 @@ case " $* " in
 esac""")
         self.tool("wasm-bindgen", "echo 'wasm-bindgen 0.2.1'")
         self.tool("wasm-bindgen-test-runner", "echo 'wasm-bindgen-test-runner 0.2.1'")
-        self.tool("node", "exit 0")
+        for runtime in ["node", "deno", "bun"]:
+            self.tool(runtime, "exit 0")
 
     def tool(self, name: str, body: str):
         path = self.bin / name

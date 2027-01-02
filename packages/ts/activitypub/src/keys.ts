@@ -7,7 +7,7 @@
 // checks: an RSA key the crypto package's key says is taken, and an Ed25519 key or signature that
 // a strict check takes.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
 import {
     type Algorithm,
     type KeyKind as Kind,
@@ -61,16 +61,20 @@ export class PublicKey {
     }
 
     /**
-     * Whether `signature` is this key's of `message`, as a delivery is signed with a key of its
-     * kind. An RSA key that is not taken is refused as a signature's `crypto`, as the Rust crate's
-     * implementation refuses it.
+     * Whether `signature`, an ECDSA one `written` as DER or at the curve's length, is this key's
+     * of `message`, as a delivery is signed with a key of its kind. An RSA key that is not taken
+     * is refused as a signature's `crypto`, as the Rust crate's implementation refuses it.
      */
-    async verifies(message: Bytes, signature: Bytes): Promise<boolean> {
+    async verifies(message: Bytes, signature: Bytes, written: Written = 'der'): Promise<boolean> {
         const kind = this.kind();
         const algorithm = algorithmOf(kind);
         const curve = curveOf(kind);
-        // A delivery writes an ECDSA signature as DER, which the ports take at the curve's length.
-        const fixed = curve === undefined ? signature : signatureFromDer(curve, signature);
+        // The draft's header carries an ECDSA signature as DER, which the ports take at the
+        // curve's length, as RFC 9421's field carries it.
+        const fixed =
+            curve === undefined || written === 'fixed'
+                ? signature
+                : signatureFromDer(curve, signature);
         if (fixed === undefined) {
             return false;
         }
@@ -104,6 +108,12 @@ export function algorithmOf(kind: KeyKind): Algorithm {
     }
     return algorithm;
 }
+
+/**
+ * How an ECDSA signature is written: as DER, as the draft's `Signature` header carries it, or at
+ * the length of its curve, as RFC 9421's `Signature` field does.
+ */
+export type Written = 'der' | 'fixed';
 
 /** A private key a delivery is signed with: its kind, and the key, which prints its kind and never itself. */
 export interface Signing {
@@ -155,8 +165,12 @@ function unread(): never {
     throw refused('bad_key');
 }
 
-/** `key`'s signature of `message`, as the `Signature` header carries it: an ECDSA one as DER. */
-export async function sign(key: Signing, message: string): Promise<Bytes> {
+/** `key`'s signature of `message`, an ECDSA one `written` as DER or at the curve's length. */
+export async function sign(
+    key: Signing,
+    message: string,
+    written: Written = 'der',
+): Promise<Bytes> {
     const algorithm = algorithmOf(key.kind);
     let signature: Bytes;
     try {
@@ -165,10 +179,14 @@ export async function sign(key: Signing, message: string): Promise<Bytes> {
         throw unsupported();
     }
     const curve = curveOf(key.kind);
-    if (curve === undefined) {
+    if (curve === undefined || written === 'fixed') {
         return signature;
     }
-    // The ports make an ECDSA signature at the length of its curve, which is always written as DER.
-    const [der] = [signatureToDer(curve, signature)] as [Bytes];
+    // The ports make an ECDSA signature at the length of its curve, which the draft writes as DER; one
+    // of another length is the implementation's fault, and refused as it would be had it thrown.
+    const der = signatureToDer(curve, signature);
+    if (der === undefined) {
+        throw unsupported();
+    }
     return der;
 }

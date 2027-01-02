@@ -18,16 +18,12 @@ import {
     set,
 } from '../src/index.ts';
 import { refusal } from './refusal.ts';
+import { quick } from '../../tools/quick.ts';
 
 describe('an error', () => {
     test('says where the file is the reason, in bytes, and nothing where it is not', () => {
         const lines = refusal(() => Dotenv.read('é=1\nb=2\n', new Limits().lines(1)));
-        expect([lines.kind, lines.at, lines.line, lines.limit]).toEqual([
-            'too_many_lines',
-            5,
-            2,
-            1,
-        ]);
+        expect([lines.kind, lines.at, lines.line, lines.most]).toEqual(['too_many_lines', 5, 2, 1]);
         expect(lines.message).toBe('line 2, column 1: the file has more than 1 line');
         expect(refusal(() => Dotenv.read('a=1\nb=2\nc=3\n', new Limits().lines(2))).message).toBe(
             'line 3, column 1: the file has more than 2 lines',
@@ -57,7 +53,7 @@ describe('an error', () => {
         const open = refusal(() => {
             Dotenv.read('# a\nA="open\n').put('B', 'a b');
         });
-        expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
+        expect([open.kind, open.at, open.line, open.most]).toEqual(['unclosed', 4, 2, undefined]);
         expect([open.column, open.path]).toEqual([1, ['A']]);
         expect(open.message).not.toContain('A');
         // It names the setting that opens a quote nothing closes, and not one whose value, read,
@@ -93,6 +89,9 @@ describe('an error', () => {
         // YAML's lines end at a lone `\r` too, and `\r\n` is one end.
         const flow = refusal(() => set('yaml', 'n: \u00e9\rm: {k: 1}\r\n', ['m', 'y'], '2'));
         expect([flow.kind, flow.line, flow.column, flow.path]).toEqual(['flow', 2, 4, ['m', 'y']]);
+        // A key longer than a YAML reader takes on its line is refused, about the path.
+        const long = refusal(() => set('yaml', 'a: 1\n', ['k'.repeat(1025)], 'x'));
+        expect([long.kind, long.path?.length]).toEqual(['long_key', 1]);
         // The path names the setting at the place first, then what was asked.
         const named = refusal(() => set('dotenv', 'A="open\nB=1\n', ['B'], 'a b'));
         expect(named.path).toEqual(['A']);
@@ -277,6 +276,23 @@ describe('a file of settings', () => {
         expect(ini.text).toBe('[s]\n[t]\nk=0\n[s]\n');
     });
 
+    test('takes the last setting of a key out, which brings back the one it hid', () => {
+        const env = Dotenv.read('# é\nA=1\nB=2\nA="3\n4" # é\nC=5');
+        env.removeLast('A');
+        expect(env.text).toBe('# é\nA=1\nB=2\nC=5');
+        expect(env.get('A')?.text).toBe('1');
+        env.removeLast('A');
+        env.removeLast('C');
+        expect(env.text).toBe('# é\nB=2');
+        const missing = refusal(() => {
+            env.removeLast('A');
+        });
+        const unread = refusal(() => {
+            env.removeLast('A B');
+        });
+        expect([missing.kind, unread.kind, env.text]).toEqual(['no_path', 'key', '# é\nB=2']);
+    });
+
     test('takes lines out by their bytes, and the line end before the last with them', () => {
         const env = Dotenv.read('# é€😀\nA=1\nB=2 # é\nA=3');
         env.remove('A');
@@ -440,4 +456,10 @@ describe('a dotted path', () => {
         expect(() => set('yaml', 'a: 1\n', ['a'], 'b', limits)).toThrow(failure);
         expect(() => new YamlOptions({ values: -1 })).toThrow(RangeError);
     });
+});
+
+test('a key of a dotenv file is read whole, however long and in whichever script', () => {
+    const key = '\u4e00'.repeat(quick(10_000_000, 100_000));
+    const limits = new Limits().bytes(100_000_000);
+    expect(Dotenv.read(`${key}=1\nexport ${key}2=2\n`, limits).get(`${key}2`)?.text).toBe('2');
 });

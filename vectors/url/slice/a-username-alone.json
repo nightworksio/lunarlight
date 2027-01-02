@@ -1,0 +1,61 @@
+{
+  "component": "url",
+  "case": "slice/a-username-alone",
+  "input": {
+    "url": "https://token@example.com/",
+    "runs": [
+      {
+        "from": "before_scheme",
+        "to": "after_scheme"
+      },
+      {
+        "from": "before_username",
+        "to": "after_username"
+      },
+      {
+        "from": "before_password",
+        "to": "after_password"
+      },
+      {
+        "from": "before_host",
+        "to": "after_host"
+      },
+      {
+        "from": "before_scheme",
+        "to": "after_host"
+      },
+      {
+        "from": "after_username",
+        "to": "before_host"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "slice": "https",
+        "exposed": "https"
+      },
+      {
+        "slice": null,
+        "exposed": "token"
+      },
+      {
+        "slice": "",
+        "exposed": ""
+      },
+      {
+        "slice": "example.com",
+        "exposed": "example.com"
+      },
+      {
+        "slice": null,
+        "exposed": "https://token@example.com"
+      },
+      {
+        "slice": "@",
+        "exposed": "@"
+      }
+    ]
+  }
+}

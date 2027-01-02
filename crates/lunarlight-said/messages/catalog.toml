@@ -1,0 +1,12 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "said"
+# What a problem says to whoever called, in English.
+sentences = ["explained", "refused"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/said/src/messages.ts"

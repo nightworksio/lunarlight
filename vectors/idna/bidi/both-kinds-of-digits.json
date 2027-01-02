@@ -1,0 +1,12 @@
+{
+  "component": "idna",
+  "case": "bidi/both-kinds-of-digits",
+  "input": {
+    "labels": [
+      "\u06271\u0661"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

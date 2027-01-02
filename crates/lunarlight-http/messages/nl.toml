@@ -138,15 +138,15 @@ message = "de URL heeft een fragment"
 state = "reviewed"
 source = "48adf9e8b8750f30"
 
-[host.at_byte]
-message = "{$fault}, bij byte {$at :integer useGrouping=never}"
-state = "reviewed"
-source = "3f5ee63487c81bfc"
-
 [credential.refused]
 message = "de credential is leeg, of bevat een teken dat de header niet kan meenemen zoals het er staat"
 state = "reviewed"
 source = "cc0ef40281fcf4a0"
+
+[name.refused]
+message = "de naam is leeg of bevat een teken waarvoor zijn header geen plaats heeft"
+state = "reviewed"
+source = "638ac4856f4bc4da"
 
 [explained.credential.what]
 message = "Een credential kon niet ongewijzigd in een header worden meegenomen."
@@ -162,6 +162,66 @@ source = "6b69f56a831f94f2"
 message = "Geef hem zoals hij is uitgegeven, van afdrukbare ASCII en spaties, zonder spatie of regeleinde aan een van beide kanten, zoals het detail zegt."
 state = "reviewed"
 source = "e4660e2826a2445a"
+
+[explained.service.unasked]
+message = "Er is niets aan de dienst gevraagd."
+state = "reviewed"
+source = "a03b597393e2a598"
+
+[explained.service.unused]
+message = "Niets van wat de dienst antwoordde is gebruikt."
+state = "reviewed"
+source = "bb80abb3f3e1f7ab"
+
+[explained.service.unanswered.what]
+message = "De dienst antwoordde niet."
+state = "reviewed"
+source = "1de61317697b3ccf"
+
+[explained.service.unanswered.means]
+message = "Het verzoek is misschien wel, misschien niet aangekomen."
+state = "reviewed"
+source = "467b60642b39bd62"
+
+[explained.service.unanswered.todo]
+message = "Controleer dat de dienst van hieruit te bereiken is, en probeer het dan opnieuw."
+state = "reviewed"
+source = "5fae09d457ba82ce"
+
+[explained.service.waiting.what]
+message = "De dienst vraagt een tijdje met rust gelaten te worden."
+state = "reviewed"
+source = "8fac84937d6b0fde"
+
+[explained.service.waiting.todo]
+message = "Wacht zo lang als hij vroeg, en vraag het dan opnieuw."
+state = "reviewed"
+source = "cba9fbacfb266927"
+
+[explained.service.unread.what]
+message = "Het antwoord van de dienst kan niet worden gelezen."
+state = "reviewed"
+source = "b1ef1a7b7603ca88"
+
+[explained.service.unread.todo]
+message = "Probeer het later opnieuw, en meld de dienst als hij hetzelfde antwoordt."
+state = "reviewed"
+source = "7967aafb20a50e44"
+
+[explained.name.what]
+message = "Een naam voor een beveiligingsheader is niet geschreven zoals de header er een aanneemt."
+state = "reviewed"
+source = "a3498f6eac8657e5"
+
+[explained.name.means]
+message = "Geen header bevat hem, en er is niets mee ingesteld."
+state = "reviewed"
+source = "4ec2f9b19f6c800a"
+
+[explained.name.todo]
+message = "Noem hem met letters, cijfers en de paar tekens die zijn header aanneemt, zoals `csp-endpoint`, en in kleine letters voor een rapportgroep of een functie van een browser."
+state = "reviewed"
+source = "eef6ba40e83f3d49"
 
 [unanswered.unsendable]
 message = "{$url} kan niet worden verstuurd zoals het is geschreven: {$reason}"
@@ -207,3 +267,88 @@ source = "3546ae42425fe8b7"
 message = "{$fault} ({$status :integer useGrouping=never})"
 state = "reviewed"
 source = "bcf58cfe9e5159ef"
+
+[answer.said]
+message = "{$fault}: {$said}"
+state = "reviewed"
+source = "e18d57e46d008b35"
+
+[traceparent.malformed]
+message = "de traceparent heeft niet de vorm die W3C Trace Context schrijft"
+state = "reviewed"
+source = "dbd93157bd6d5003"
+
+[traceparent.forbidden_version]
+message = "de traceparent is van versie ff, en dat is er geen"
+state = "reviewed"
+source = "b684ec93da69690b"
+
+[traceparent.trailing]
+message = "de traceparent van versie 00 heeft nog iets na de vlaggen"
+state = "reviewed"
+source = "734bd6c316ab144c"
+
+[traceparent.zero_trace_id]
+message = "de traceparent noemt een trace van louter nullen"
+state = "reviewed"
+source = "00a2a8c698db3a71"
+
+[traceparent.zero_parent_id]
+message = "de traceparent noemt een parent van louter nullen"
+state = "reviewed"
+source = "33e4a7cbf2bda32c"
+
+[tracestate.member]
+message = "een onderdeel van de tracestate heeft geen `=`"
+state = "reviewed"
+source = "c3d245f8c301b21d"
+
+[tracestate.key]
+message = "een sleutel van de tracestate heeft niet de vorm die W3C Trace Context schrijft"
+state = "reviewed"
+source = "9d6efa1b7926bbd6"
+
+[tracestate.value]
+message = "een waarde van de tracestate heeft niet de vorm die W3C Trace Context schrijft"
+state = "reviewed"
+source = "25770eeb8b4453c1"
+
+[tracestate.repeated]
+message = "een sleutel van de tracestate staat er twee keer in"
+state = "reviewed"
+source = "90f97ed5dbca06d3"
+
+[tracestate.too_many]
+message = "de tracestate bevat meer dan 32 onderdelen"
+state = "reviewed"
+source = "bbde5eaae45dea0b"
+
+[explained.traceparent.what]
+message = "Een traceparent kon niet worden gelezen."
+state = "reviewed"
+source = "7b1dbaa603479b43"
+
+[explained.traceparent.means]
+message = "Het verzoek wordt gevolgd als de eerste span van een eigen trace."
+state = "reviewed"
+source = "aec0f50dd1c6a2f9"
+
+[explained.traceparent.todo]
+message = "Stuur een traceparent zoals W3C Trace Context die schrijft."
+state = "reviewed"
+source = "7986bc4d7a5d8d21"
+
+[explained.tracestate.what]
+message = "Een tracestate kon niet worden gelezen."
+state = "reviewed"
+source = "fa028257fe2c8dd8"
+
+[explained.tracestate.means]
+message = "De trace gaat verder zonder wat de eerdere services er zelf in bewaarden."
+state = "reviewed"
+source = "a37cd441fb5f813a"
+
+[explained.tracestate.todo]
+message = "Stuur een tracestate zoals W3C Trace Context die schrijft."
+state = "reviewed"
+source = "546230a2fa54f8ea"

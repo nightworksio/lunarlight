@@ -18,7 +18,7 @@
 // makes a large playlist of a small one, so the bytes every reference adds are counted together
 // against `Limits.mostExpanded`.
 
-import { byteLength } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-shared';
 import { percentDecoded, split } from '@nightworksio/lunarlight-http';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
@@ -30,6 +30,14 @@ const REFERENCE = /\{\$[A-Za-z0-9_-]+\}/u;
 /** Whether `name` is a variable's name: letters, digits, `-` and `_`, at least one. */
 export function isName(name: string): boolean {
     return /^[A-Za-z0-9_-]+$/u.test(name);
+}
+
+/** The variables a reader defines one at a time. */
+export interface Growing {
+    /** Those defined so far. */
+    readonly variables: Variables;
+    /** Defines `name` as `value`, and answers whether it may be: not a name twice. */
+    define(name: string, value: string): boolean;
 }
 
 /**
@@ -89,10 +97,7 @@ export class Variables {
     }
 
     /** @internal The variables a reader defines one at a time, each in place. */
-    static growing(): {
-        readonly variables: Variables;
-        define(name: string, value: string): boolean;
-    } {
+    static growing(): Growing {
         const variables = new Variables();
         return { variables, define: (name, value) => variables.#define(name, value) };
     }

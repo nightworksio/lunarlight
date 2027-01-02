@@ -3,8 +3,9 @@
 
 use std::error::Error as _;
 
-use lunarlight_http::UnansweredKind;
-use lunarlight_native::BuildError;
+use lunarlight_egress::Failed;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
+use lunarlight_native::{BuildError, unconnected};
 
 /// Why the client could not be built, as reqwest says it, without any URL.
 pub(crate) fn unmade(error: reqwest::Error) -> BuildError {
@@ -27,27 +28,27 @@ pub(crate) fn reason(error: reqwest::Error) -> String {
     reason
 }
 
-/// How far a request got that was not answered, and why.
-pub(crate) type Failure = (UnansweredKind, String);
-
-/// The failure `error` is, from reqwest's account of it.
-pub(crate) fn failure(error: reqwest::Error) -> Failure {
-    (unanswered(&error), reason(error))
-}
-
-/// How far a request got that failed with `error`. Whether it connected is
-/// asked before whether it ran out of time, because a connection that took
-/// too long to open carried nothing.
-fn unanswered(error: &reqwest::Error) -> UnansweredKind {
-    if error.is_builder() {
+/// The failure `error` is, from reqwest's account of it. Whether it
+/// connected is asked before whether it ran out of time, because a
+/// connection that took too long to open carried nothing.
+pub(crate) fn failure(error: reqwest::Error) -> Failed {
+    if error.is_connect() {
+        // reqwest's own clock over a connection is no error of the system's.
+        let why = if error.is_timeout() {
+            UnconnectedKind::TimedOut
+        } else {
+            unconnected(&error)
+        };
+        return Failed::Unconnected(why, reason(error));
+    }
+    let unanswered = if error.is_builder() {
         UnansweredKind::Refused
-    } else if error.is_connect() {
-        UnansweredKind::Unconnected
     } else if error.is_timeout() {
         UnansweredKind::TimedOut
     } else {
         UnansweredKind::Broken
-    }
+    };
+    Failed::Ended(unanswered, reason(error))
 }
 
 #[cfg(test)]

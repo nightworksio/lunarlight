@@ -5,13 +5,15 @@
  *
  * It sends nothing on its own and reaches for no host's built-in: what it holds leaves through the
  * caller's sender, its clock is a `Clock` of `@nightworksio/lunarlight-clock`, and its random bytes
- * a `Random` of `@nightworksio/lunarlight-bytes`, the host's own where none is given. So it runs in a
+ * a `Random` of `@nightworksio/lunarlight-shared`, the host's own where none is given. So it runs in a
  * Worker as in Node, and a Worker sends what it holds as its event ends, through `waitUntil`.
  *
  * - {@link SpanContext}: where a span stands in its trace, read from a request's `traceparent` and
  *   `tracestate` with {@link SpanContext.received} and carried on to a request it sends with
  *   {@link SpanContext.carriedBy}, as W3C Trace Context has it; each read on its own with
- *   {@link readTraceparent} and {@link TraceState.read}, which refuse by a kind.
+ *   {@link readTraceparent} and {@link TraceState.read}, which refuse by a kind. They are values of
+ *   `@nightworksio/lunarlight-http`'s, which a message that carries a trace without making one reads
+ *   too, and a span names them as its own.
  * - {@link Tracing} and {@link Limits}: what a service traces with, and how much it keeps; the
  *   {@link Tracer} it starts begins each {@link Span} and keeps it, once it ends, in a queue of a
  *   bounded length, a span that ends while it is full dropped and counted.
@@ -49,15 +51,17 @@ export {
     MOST_MEMBERS,
     type ReceivedHeader,
     SpanContext,
+    SpanId,
     TRACEPARENT,
     TRACESTATE,
+    TraceId,
     TraceState,
     TraceStateError,
     type TraceStateKind,
     TraceparentError,
     type TraceparentKind,
     readTraceparent,
-} from './context.ts';
+} from '@nightworksio/lunarlight-http';
 export {
     type Counts,
     Endpoint,
@@ -78,7 +82,6 @@ export {
     grpcStatus,
     unframed,
 } from './grpc.ts';
-export { SpanId, TraceId } from './id.ts';
 export { jsonLogs, jsonMetrics, jsonTraces } from './json.ts';
 export { Limits } from './limits.ts';
 export { type LogParts, LogRecord, Logger, Logging } from './log.ts';

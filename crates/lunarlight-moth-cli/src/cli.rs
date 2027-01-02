@@ -12,7 +12,8 @@ use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, Level, Runs, Unheld, host_line};
+use lunarlight_log::Level;
+use lunarlight_moth::{App, Hold, Runs, Then, Unheld, host_line};
 #[cfg(feature = "queue")]
 use lunarlight_moth_queue::AppQueues as _;
 #[cfg(feature = "sql")]
@@ -172,9 +173,9 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
     /// function is what is given here: on a native process, the one of an
     /// opened `lunarlight-moth-tokio` host, `move |app| host.serve(app)`. The
     /// host starts the application and says what it does itself, so the
-    /// program says only why it stopped where it failed, through a
-    /// redactor of the rules that ship, as a host does where it holds no
-    /// application.
+    /// program says only why it stopped where it failed, through the
+    /// redactor its other lines of failure pass through: the one given with
+    /// [`Cli::redactor`], or one of the rules that ship.
     #[must_use]
     pub fn serve<F, S, E>(mut self, serve: F) -> Self
     where
@@ -334,7 +335,7 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
         } = self;
         match name.as_str() {
             "" | "serve" => match serving {
-                Some(serving) => served(serving, app),
+                Some(serving) => served(serving, app, redactor),
                 None => unoffered("serve"),
             },
             "routes" => Box::pin(ready(routes(&app))),
@@ -404,9 +405,13 @@ pub(crate) fn failure(redactor: Option<&Redactor>, said: &str) -> Outcome {
 }
 
 /// `app` served by `serving` until it stops, and why it failed where it
-/// did, through a redactor of the rules that ship: the program holds the
-/// application no more.
-fn served<C, K>(serving: Serving<C, K>, app: App<C, K>) -> Boxed<'static, Outcome>
+/// did, through `redactor`: why a program could not serve is the line most
+/// likely to quote its configuration.
+fn served<C, K>(
+    serving: Serving<C, K>,
+    app: App<C, K>,
+    redactor: Option<Redactor>,
+) -> Boxed<'static, Outcome>
 where
     C: Send + Sync + 'static,
     K: Hold,
@@ -414,10 +419,7 @@ where
     Box::pin(async move {
         match serving(app).await {
             Ok(()) => Outcome::done(Vec::<String>::new()),
-            Err(fault) => {
-                let shipped = Redactor::builder().build().ok();
-                failure(shipped.as_ref(), &told(&*fault))
-            }
+            Err(fault) => failure(redactor.as_ref(), &told(&*fault)),
         }
     })
 }
@@ -450,8 +452,11 @@ fn jobs<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>, clock: &dyn Clock) -
 }
 
 /// `app` started, and the job `matches` name run once, for the instant
-/// they give or for `clock`'s now. Its queues and its workflows are the
-/// serving program's to run, so nothing is said of a command's leaving them.
+/// they give or for `clock`'s now, and then the work it keeps for after,
+/// as the process stops once it is done. Its queues and its workflows are
+/// the serving program's to run, so nothing is said of a command's leaving
+/// them. A job it wakes is not run, as the command waits for no instant, and
+/// its answer and the application's log say so.
 fn job<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     matches: &ArgMatches,
@@ -470,14 +475,22 @@ fn job<C: Send + Sync + 'static, K: Hold>(
     };
     let ran = async move {
         let app = app.start(Runs::everything()).await?;
-        app.fire(&name, due?).await?;
-        Ok::<_, Fault>(format!("the job `{name}` ran"))
+        let fired = app.fire(&name, due?).await;
+        afterwards(&app).await;
+        let woken = match fired? {
+            Some(wake) => {
+                app.unwoken(&wake);
+                format!(", and the job `{}` it was to wake is not run", wake.job())
+            }
+            None => String::new(),
+        };
+        Ok::<_, Fault>(format!("the job `{name}` ran{woken}"))
     };
     said(ran, redactor)
 }
 
 /// `app` started, and its command's `run` handed its context and
-/// `matches`.
+/// `matches`, and then the work it keeps for after.
 fn owned<C: Send + Sync + 'static, K: Hold>(
     app: App<C, K>,
     run: Running<C>,
@@ -486,9 +499,20 @@ fn owned<C: Send + Sync + 'static, K: Hold>(
 ) -> Boxed<'static, Outcome> {
     let ran = async move {
         let app = app.start(Runs::everything()).await?;
-        run(Arc::clone(app.context()), matches).await
+        let ran = run(Arc::clone(app.context()), matches).await;
+        afterwards(&app).await;
+        ran
     };
     said(ran, redactor)
+}
+
+/// The work `app` keeps for after it has answered, done now, whether what
+/// came before passed or failed: a span or a mail a command kept is sent
+/// before the process ends.
+async fn afterwards<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>) {
+    if let Some(after) = app.afterwards(Then::Stops) {
+        after.await;
+    }
 }
 
 /// What `work` came to: its answer on the standard output, or why it

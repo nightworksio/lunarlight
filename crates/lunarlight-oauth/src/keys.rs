@@ -63,17 +63,21 @@ const ACCEPTED: &str = "application/jwk-set+json, application/json";
 /// handed over with each call. A call that is dropped, as its request goes
 /// away, leaves the next to ask.
 ///
+/// One that several requests of a Cloudflare Worker share is waited for inside
+/// `apart` of `lunarlight-apart`: the runtime ends a request that waits for
+/// another alone, and never drops what one it cut still held.
+///
 /// ```
 /// use lunarlight_crypto::Algorithm;
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{Metadata, ProviderKeys, Reason};
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let document = r#"{"issuer":"https://id.example","jwks_uri":"https://id.example/keys"}"#;
 /// let document = Response::new(200, Headers::new(), document);
 /// let keys = ProviderKeys::new(&Metadata::read(&document, "https://id.example")?)?;
 ///
-/// let clock = FakeClock::default();
+/// let clock = StoppedClock::default();
 /// let http = ScriptedHttp::default().answering(
 ///     Method::Get,
 ///     "https://id.example/keys",
@@ -299,8 +303,8 @@ impl ProviderKeys {
     /// and there is not one alone; an algorithm of a shared secret fits no
     /// key a provider publishes. Where the set could not be fetched and none
     /// that is kept has the key: [`Reason::Unanswered`] where nothing
-    /// answered; [`Reason::Busy`] and [`Reason::Refused`] for a status that
-    /// is no success, a redirect not followed among them;
+    /// answered; [`Reason::RateLimited`], [`Reason::Busy`] and
+    /// [`Reason::Refused`] for a status that is no success, a redirect not followed among them;
     /// [`Reason::TooLarge`] for an answer past the limits; and
     /// [`Reason::Malformed`] for one that is no key set. The last failure is
     /// answered again until the provider may be asked again.

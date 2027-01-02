@@ -8,39 +8,39 @@ use lunarlight_said::{Message, Whole};
 use lunarlight_said::Sentence;
 
 /// A playlist is a text file in the form HLS that lists the parts of a stream of video or sound.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the playlist is longer than {limit} byte")
+pub(crate) fn kind_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the playlist is longer than {most} byte")
     } else {
-        format!("the playlist is longer than {limit} bytes")
+        format!("the playlist is longer than {most} bytes")
     };
     Message::new("hls.kind.too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A playlist is a text file in the form HLS that lists the parts of a stream of video or sound.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the playlist has more than {limit} line")
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the playlist has more than {most} line")
     } else {
-        format!("the playlist has more than {limit} lines")
+        format!("the playlist has more than {most} lines")
     };
     Message::new("hls.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. A variable is a name in the playlist that stands for a text.
-pub(crate) fn kind_too_expanded(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the playlist's variables add more than {limit} byte to it")
+pub(crate) fn kind_too_expanded(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the playlist's variables add more than {most} byte to it")
     } else {
-        format!("the playlist's variables add more than {limit} bytes to it")
+        format!("the playlist's variables add more than {most} bytes to it")
     };
     Message::new("hls.kind.too_expanded", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// A playlist is a text file in the form HLS that lists the parts of a stream of video or sound. UTF-8 is the name of an encoding.

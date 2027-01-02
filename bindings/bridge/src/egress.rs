@@ -71,8 +71,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use lunarlight_egress::{
-    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, SpecialUse, Unresolved,
-    outward::{self, Inward},
+    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, ResolverError, SpecialUse,
+    outward::{self, InwardError},
 };
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
@@ -273,9 +273,9 @@ impl Egress {
 }
 
 /// Why the policy lets no connection be made, as a host is told it.
-fn refused(why: &Inward) -> Failure {
+fn refused(why: &InwardError) -> Failure {
     match why {
-        Inward::Misdirected(refusal) => misdirected(refusal),
+        InwardError::Misdirected(refusal) => misdirected(refusal),
         _ => Failure::new(why.kind(), why).said_by(why),
     }
 }
@@ -345,7 +345,7 @@ impl Resolver for Asked {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         let question = json!({ "port": "resolver", "call": "addresses", "host": host });
         let asking = self
             .0
@@ -353,8 +353,8 @@ impl Resolver for Asked {
         async move {
             asking.await.map_err(|declined| {
                 declined.either(
-                    || Unresolved::new("the resolver's answer cannot be read"),
-                    |kind| Unresolved::new(format_args!("the host's resolver answered {kind}")),
+                    || ResolverError::new("the resolver's answer cannot be read"),
+                    |kind| ResolverError::new(format_args!("the host's resolver answered {kind}")),
                 )
             })
         }

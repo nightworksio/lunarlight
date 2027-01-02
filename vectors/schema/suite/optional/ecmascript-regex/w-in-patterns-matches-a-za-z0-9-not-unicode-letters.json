@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/w-in-patterns-matches-a-za-z0-9-not-unicode-letters",
+  "input": {
+    "description": "\\w in patterns matches [A-Za-z0-9_], not unicode letters",
+    "schema": "{\"pattern\": \"\\\\wcole\"}",
+    "tests": [
+      {
+        "description": "ascii character in json string",
+        "data": "\"Les hivers de mon enfance etaient des saisons longues, longues. Nous vivions en trois lieux: l'ecole, l'eglise et la patinoire; mais la vraie vie etait sur la patinoire.\""
+      },
+      {
+        "description": "literal unicode character in json string",
+        "data": "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""
+      },
+      {
+        "description": "unicode character in hex format in string",
+        "data": "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""
+      },
+      {
+        "description": "unicode matching is case-sensitive",
+        "data": "\"LES HIVERS DE MON ENFANCE \\u00c9TAIENT DES SAISONS LONGUES, LONGUES. NOUS VIVIONS EN TROIS LIEUX: L'\\u00c9COLE, L'\\u00c9GLISE ET LA PATINOIRE; MAIS LA VRAIE VIE \\u00c9TAIT SUR LA PATINOIRE.\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      false
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 
 /**
  * The most bytes of UTF-8 of a path template that are read, as `lunarlight-http` reads one. An
@@ -24,7 +24,8 @@ export type TemplateErrorKind =
     | 'nested'
     | 'name'
     | 'repeated'
-    | 'adjacent';
+    | 'adjacent'
+    | 'rest';
 
 /** What each refusal says, worded as the Rust crate words it. */
 const SAYS: Readonly<Record<TemplateErrorKind, string>> = {
@@ -40,6 +41,7 @@ const SAYS: Readonly<Record<TemplateErrorKind, string>> = {
     name: 'a parameter is named by an ASCII letter or `_`, then ASCII letters, digits and `_`',
     repeated: 'a parameter is named once',
     adjacent: 'two parameters are parted by text',
+    rest: 'a parameter that takes the rest of a path is the whole last segment',
 };
 
 /** Why a text is not a path template. It holds the kind alone, never the text. */
@@ -61,6 +63,8 @@ export class TemplateError extends Error {
 export interface Segment {
     readonly texts: readonly [...string[], string];
     readonly names: readonly string[];
+    /** Whether it is one parameter, `{+name}`, which takes the rest of a path. */
+    readonly rest: boolean;
 }
 
 /**
@@ -72,7 +76,8 @@ export interface Segment {
  * segment is `.` or `..`, and none is empty but the last. Each parameter is written `{name}`, its
  * name an ASCII letter or `_` followed by ASCII letters, digits and `_`. Braces do not nest and are
  * always closed, a name is there once, and two parameters are parted by text, since where one would
- * end and the next begin cannot be told.
+ * end and the next begin cannot be told. The last segment may be `{+name}`, one parameter that takes
+ * the rest of a path, however many segments it has.
  *
  * @throws {TemplateError} where `text` breaks that rule, of the kind the Rust crate names
  */
@@ -93,6 +98,9 @@ export function segments(text: string): Segment[] {
             throw new TemplateError('dot_segment');
         }
         const one = segmentOf(segment);
+        if (one.rest && at !== written.length - 1) {
+            throw new TemplateError('rest');
+        }
         if (one.names.some((name) => read.some(({ names }) => names.includes(name)))) {
             throw new TemplateError('repeated');
         }
@@ -118,6 +126,8 @@ class SegmentReading {
     #text = '';
     /** What is read of the name of the parameter a `{` opened, where one is open. */
     #parameter: string | undefined;
+    /** Whether a parameter of it is written `{+name}`. */
+    #rest = false;
 
     /** Reads the next character. */
     read(character: string): void {
@@ -133,7 +143,11 @@ class SegmentReading {
         if (this.#parameter !== undefined) {
             throw new TemplateError('unclosed');
         }
-        return { texts: [...this.#texts, this.#text], names: this.#names };
+        // Two parameters have text between them.
+        if (this.#rest && [...this.#texts, this.#text].some((text) => text !== '')) {
+            throw new TemplateError('rest');
+        }
+        return { texts: [...this.#texts, this.#text], names: this.#names, rest: this.#rest };
     }
 
     /**
@@ -169,13 +183,16 @@ class SegmentReading {
             this.#parameter = parameter + character;
             return;
         }
-        if (!NAME.test(parameter)) {
+        const rest = parameter.startsWith('+');
+        const name = rest ? parameter.slice(1) : parameter;
+        if (!NAME.test(name)) {
             throw new TemplateError('name');
         }
-        if (this.#names.includes(parameter)) {
+        if (this.#names.includes(name)) {
             throw new TemplateError('repeated');
         }
-        this.#names.push(parameter);
+        this.#rest ||= rest;
+        this.#names.push(name);
         this.#parameter = undefined;
     }
 }

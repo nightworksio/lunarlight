@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { added, afterLine, alike, lineEnd } from '../src/edit.ts';
-import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
+import { added, alike, but, checked, readsOf, writes } from '../src/edit.ts';
+import { Limits, Options, read, type Scalar, Tagged, YamlError } from '../src/index.ts';
+import { layoutOf } from '../src/layout.ts';
+import { afterLine, lineEnd } from '../src/places.ts';
 import { own, properties } from '../src/properties.ts';
+import { MOST_KEY_CHARS, pieces, type Tree } from '../src/tree.ts';
+import { put, set } from './edits.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
 const KEPT = `# Where each curator is reached.
@@ -191,7 +195,7 @@ describe('a value set', () => {
         expect(refusal('a: { b: 1 }\n', 'a.c', true)).toBe('flow');
         expect(refusal('a: {\n  b: 1\n}\n', 'a.c', true)).toBe('flow');
         expect(refusal('a: [1]\n', 'a.1', true)).toBe('no_path');
-        expect(refusal('a:\n', 'a.b', true)).toBe('mismatch');
+        expect(refusal('a: 1\n', 'a.b', true)).toBe('mismatch');
         expect(refusal(' \n', '', true)).toBe('empty');
         expect(refusal('[', 'a', true)).toBe('syntax');
     });
@@ -427,7 +431,10 @@ test('a refusal says its line, its reason and the limit it passed', () => {
     expect(error).toBeInstanceOf(YamlError);
     expect(JSON.parse(JSON.stringify((error as YamlError).said))).toEqual({
         id: 'lines.on_line',
-        arguments: { line: 1, fault: { id: 'yaml.kind.too_large', arguments: { limit: 2 } } },
+        arguments: {
+            line: 1,
+            fault: { id: 'said.refused.text_too_long', arguments: { most: 2 } },
+        },
     });
 });
 
@@ -439,7 +446,7 @@ describe('keys put past the depth', () => {
                 return put(text, path, 2n, options);
             } catch (error) {
                 if (error instanceof YamlError) {
-                    return [error.kind, error.limit];
+                    return [error.kind, error.most];
                 }
                 throw error;
             }
@@ -458,8 +465,50 @@ describe('keys put past the depth', () => {
         const limit = new Limits().mostDepth();
         for (const text of ['a: 1\n', '']) {
             const error = refused(text, far, true, null);
-            expect([error.kind, error.limit]).toEqual(['too_deep', limit]);
+            expect([error.kind, error.most]).toEqual(['too_deep', limit]);
         }
+    });
+
+    test('are refused before they are written where one is longer than a reader takes', () => {
+        const kind = (text: string, path: readonly string[], options = new Options()) => {
+            try {
+                return put(text, path, 1n, options);
+            } catch (error) {
+                if (error instanceof YamlError) {
+                    return [error.kind, error.at];
+                }
+                throw error;
+            }
+        };
+        const longest = 'k'.repeat(MOST_KEY_CHARS);
+        const longer = 'k'.repeat(MOST_KEY_CHARS + 1);
+        // As long as a reader takes on its line, the key is written and read back; one character
+        // more, and the edit is refused.
+        expect(kind('a: 1\n', [longest])).toBe(`a: 1\n${longest}: 1\n`);
+        expect(kind('a: 1\n', [longer])[0]).toBe('long_key');
+        // A key on the way is held to it as the last is.
+        expect(kind('a: 1\n', [longer, 'b'])[0]).toBe('long_key');
+        // Its quotes count: an indicator first makes the key quoted.
+        const quoted = `-${'k'.repeat(MOST_KEY_CHARS - 3)}`;
+        expect(kind('a: 1\n', [quoted])).toBe(`a: 1\n'${quoted}': 1\n`);
+        expect(kind('a: 1\n', [`-${'k'.repeat(MOST_KEY_CHARS - 2)}`])[0]).toBe('long_key');
+        // Characters are counted, not code units.
+        expect(kind('a: 1\n', ['😀'.repeat(MOST_KEY_CHARS)])).toBe(
+            `a: 1\n${'😀'.repeat(MOST_KEY_CHARS)}: 1\n`,
+        );
+        // So do the quotes a key is given for the readers the options name: a number to YAML 1.1
+        // is text to the core schema.
+        const number = `1${'_1'.repeat((MOST_KEY_CHARS - 2) / 2)}`;
+        expect(number).toHaveLength(MOST_KEY_CHARS - 1);
+        expect(kind('a: 1\n', [number])).toBe(`a: 1\n${number}: 1\n`);
+        const yaml11 = new Options({ quoting: 'yaml_1_1' });
+        expect(kind('a: 1\n', [number], yaml11)[0]).toBe('long_key');
+        // Only the keys added are written: one the text has, however long, is stepped through.
+        const explicit = `? ${longer}\n:\n  x: 1\n`;
+        expect(typeof kind(explicit, [longer, 'y'])).toBe('string');
+        // Into a text that holds no document, at its end.
+        expect(kind('# c\n', [longer])).toEqual(['long_key', 4]);
+        expect(kind('# c\n', [longest])).toBe(`# c\n${longest}: 1\n`);
     });
 
     test('under a wide indentation stop at the bytes', () => {
@@ -472,7 +521,7 @@ describe('keys put past the depth', () => {
         const limit = new Limits().mostBytes();
         // The text's two lines, and the first key's, end before that byte, and the second key's
         // indentation holds it.
-        expect([error.kind, error.limit, error.at, error.line]).toEqual([
+        expect([error.kind, error.most, error.at, error.line]).toEqual([
             'too_large',
             limit,
             limit,
@@ -485,15 +534,144 @@ test('keys added are written only until the text passes its bytes', () => {
     // What the text has before them counts: a line is written while the whole is no longer than
     // the bytes, as long as them included.
     const text = 'x: 1\n';
-    const place = { column: 0, step: 2, end: text.length };
+    const place = { column: 0, end: text.length };
+    const chars = Array.from(text);
     const written = (bytes: number): string =>
         added(
-            Array.from(text),
+            chars,
             place,
-            ['a', 'b', 'c'],
-            null,
+            pieces(['a', 'b', 'c'], null),
+            layoutOf(chars, readsOf(chars)),
             new Options({ limits: new Limits().bytes(bytes) }),
         );
-    expect(written(5)).toBe('x: 1\na:\n');
-    expect(written(8)).toBe('x: 1\na:\n  b:\n');
+    expect(written(6)).toBe('x: 1\na:\n');
+    expect(written(7)).toBe('x: 1\na:\n  b:\n');
+});
+
+describe('a written text is held to the old one event for event', () => {
+    const events = (text: string) => readsOf(Array.from(text));
+    /** Whether the events of `text` from `from` up to `to` are what `value` at `path` is written as. */
+    const says = (text: string, from: number, to: number, path: string[], value: Tree) =>
+        writes(events(text).slice(from, to), Array.from(text), pieces(path, value), 'core');
+
+    test('but for what an edit writes', () => {
+        const old = events('a: 1\nb: 2\n');
+        const one = (text: string, from: number, to: number, value: bigint) =>
+            but(old, events(text), from, to, (fresh) =>
+                writes(fresh, Array.from(text), pieces([], value), 'core'),
+            );
+        // Of `a`'s value, the fifth event.
+        expect(one('a: 3\nb: 2\n', 4, 5, 3n)).toBe(true);
+        expect(one('a: 3\nb: 2\n', 4, 5, 4n)).toBe(false);
+        expect(one('a: 3\nb: 4\n', 4, 5, 3n)).toBe(false);
+        expect(one('x: 3\nb: 2\n', 4, 5, 3n)).toBe(false);
+        expect(one('a: 3\n', 4, 5, 3n)).toBe(false);
+        expect(but(old, events(''), 4, 5, () => true)).toBe(false);
+        expect(but(old, events('a: 1\nb: 2\n'), 4, 4, (fresh) => fresh.length === 0)).toBe(true);
+    });
+
+    test('a scalar written says its value with no anchor and no tag', () => {
+        const value = (text: string) => says(text, 4, 5, [], 'x');
+        expect(value('a: x\n')).toBe(true);
+        expect(value("a: 'x'\n")).toBe(true);
+        expect(value('a: y\n')).toBe(false);
+        expect(value('a: &n x\n')).toBe(false);
+        expect(value('a: !t x\n')).toBe(false);
+        expect(value('a: [x]\n')).toBe(false);
+        expect(says('a: &n x\nb: *n\n', 6, 7, [], 'x')).toBe(false);
+        expect(says('[x, x]\n', 3, 5, [], 'x')).toBe(false);
+        expect(says('', 0, 0, [], 'x')).toBe(false);
+    });
+
+    test('a tagged scalar says its text with that tag', () => {
+        const tagged = (text: string) => says(text, 4, 5, [], new Tagged('!t', 'x'));
+        expect(tagged('a: !t x\n')).toBe(true);
+        expect(tagged("a: !t 'x'\n")).toBe(true);
+        expect(tagged('a: x\n')).toBe(false);
+        expect(tagged('a: !u x\n')).toBe(false);
+        expect(tagged('a: !t y\n')).toBe(false);
+        expect(tagged('a: &n !t x\n')).toBe(false);
+    });
+
+    test('keys added are each a mapping within the one before', () => {
+        const keys = (text: string, to: number, path: string[], value = 1n) =>
+            says(text, 2, to, path, value);
+        expect(keys('a: 1\n', 6, ['a'])).toBe(true);
+        expect(keys("'a': 1\n", 6, ['a'])).toBe(true);
+        expect(keys('x: 1\n', 6, ['a'])).toBe(false);
+        expect(keys('a: 2\n', 6, ['a'])).toBe(false);
+        expect(keys('a: &n 1\n', 6, ['a'])).toBe(false);
+        expect(keys('&n a: 1\n', 6, ['a'])).toBe(false);
+        expect(keys('!t a: 1\n', 6, ['a'])).toBe(false);
+        expect(keys('a: 1\nb: 2\n', 8, ['a'])).toBe(false);
+        expect(keys('a: 1\n', 5, ['a'])).toBe(false);
+        const nested = 'a:\n  b: 1\n';
+        expect(keys(nested, 9, ['a', 'b'])).toBe(true);
+        expect(keys(nested, 8, ['a', 'b'])).toBe(false);
+        expect(keys(nested, 9, ['a', 'c'])).toBe(false);
+        expect(keys('a: !m\n  b: 1\n', 9, ['a', 'b'])).toBe(false);
+        expect(keys('a: &m\n  b: 1\n', 9, ['a', 'b'])).toBe(false);
+    });
+
+    test('a sequence is told from a mapping by where each opens and closes', () => {
+        expect(says('[1]\n', 2, 5, [], [1n])).toBe(true);
+        expect(says('- 1\n', 2, 5, [], [1n])).toBe(true);
+        expect(says('&a [1]\n', 2, 5, [], [1n])).toBe(false);
+        expect(says('!t [1]\n', 2, 5, [], [1n])).toBe(false);
+        expect(says('{1: }\n', 2, 6, [], { 1: null })).toBe(true);
+        expect(says('{}\n', 2, 4, [], {})).toBe(true);
+        expect(says('[]\n', 2, 4, [], [])).toBe(true);
+        expect(says('[]\n', 2, 4, [], {})).toBe(false);
+        expect(says('{}\n', 2, 4, [], [])).toBe(false);
+        // Only where each closes tells these apart.
+        const closed = (mapping: boolean) =>
+            writes(events('[]\n').slice(3, 4), [], [{ kind: 'close', mapping }], 'core');
+        expect([closed(false), closed(true)]).toEqual([true, false]);
+    });
+
+    test('and refused as layout where the edit was asked', () => {
+        const where = (run: () => string): readonly [string, number] | string => {
+            try {
+                return run();
+            } catch (error) {
+                return error instanceof YamlError ? [error.kind, error.at] : String(error);
+            }
+        };
+        const text = Array.from('a: 1\nb: 2\n');
+        const scalar = {
+            from: 4,
+            to: 5,
+            at: 3,
+            fresh: (fresh: readonly unknown[]) => fresh.length === 1,
+        };
+        expect(where(() => checked(text, readsOf(text), 'a: 3\nb: 2\n', scalar))).toBe(
+            'a: 3\nb: 2\n',
+        );
+        expect(where(() => checked(text, readsOf(text), 'a: 3\nb: 4\n', scalar))).toEqual([
+            'layout',
+            3,
+        ]);
+        const none = Array.from('# none\n');
+        const document = {
+            from: 1,
+            to: 1,
+            at: 7,
+            fresh: (fresh: readonly unknown[]) => fresh.length > 0,
+        };
+        expect(where(() => checked(none, readsOf(none), '# none\nc: 3\n', document))).toBe(
+            '# none\nc: 3\n',
+        );
+        expect(where(() => checked(none, readsOf(none), '# none\n', document))).toEqual([
+            'layout',
+            7,
+        ]);
+    });
+});
+
+describe('set and put hand back no text that says more than the edit', () => {
+    test('a set and a put that write what they are asked are made', () => {
+        expect(set('a: 1 # one\nb: 2\n', ['a'], 3n)).toBe('a: 3 # one\nb: 2\n');
+        expect(put('a: 1\n', ['b', 'c'], 'x')).toBe('a: 1\nb:\n  c: x\n');
+        expect(put('# none\n', ['b'], 'x')).toBe('# none\nb: x\n');
+    });
 });

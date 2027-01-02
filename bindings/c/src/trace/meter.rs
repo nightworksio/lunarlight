@@ -4,26 +4,33 @@
 
 use std::mem::MaybeUninit;
 
+use lunarlight_bridge::Instant;
 use lunarlight_bridge::trace::{Counter, Histogram, Meter};
 
 use super::{LunarlightTraceEndpoint, LunarlightTraceExport, settled, taken};
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
+    handle, held,
 };
 use crate::redact::LunarlightRedactor;
 
 /// What counts and measures a service's work.
-pub struct LunarlightMeter(Meter);
+pub struct LunarlightMeter(Meter, Broken);
+
+handle!(LunarlightMeter(Meter));
 
 /// A sum that only ever grows, told by its attributes.
-pub struct LunarlightCounter(Counter);
+pub struct LunarlightCounter(Counter, Broken);
+
+handle!(LunarlightCounter(Counter));
 
 /// What is measured of each piece of work, in buckets.
-pub struct LunarlightHistogram(Histogram);
+pub struct LunarlightHistogram(Histogram, Broken);
 
-/// The meter the JSON at `described` configures, started at `now`, each
-/// text through `redactor`.
+handle!(LunarlightHistogram(Histogram));
+
+/// The meter the JSON at `described` configures, started at `now`, in
+/// milliseconds after the Unix epoch, each text through `redactor`.
 ///
 /// # Safety
 ///
@@ -33,17 +40,13 @@ pub unsafe extern "C" fn lunarlight_trace_meter_new(
     described: *const u8,
     described_len: usize,
     redactor: Option<&LunarlightRedactor>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightMeter>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let redactor = held(redactor, "the redactor")?;
-        // SAFETY: the caller lends `described_len` bytes at `described`.
-        let described = unsafe { text(described, described_len) }?;
-        let meter = Meter::new(described, &redactor.0, now)?;
-        Ok(handed(out, LunarlightMeter(meter)))
+    boundary!(failure, place[out], held[redactor "the redactor"], read[text(described, described_len)] => {
+        let meter = Meter::new(described, &redactor.0, Instant::of(now)?)?;
+        Ok(handed(out, LunarlightMeter::of(meter)))
     })
 }
 
@@ -66,17 +69,9 @@ pub unsafe extern "C" fn lunarlight_trace_meter_counter(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightCounter>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let meter = held(meter, "the meter")?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
-        // SAFETY: the caller lends `description_len` bytes at `description`.
-        let description = unsafe { text(description, description_len) }?;
-        // SAFETY: the caller lends `unit_len` bytes at `unit`.
-        let unit = unsafe { text(unit, unit_len) }?;
+    boundary!(failure, place[out], held[meter "the meter"], read[text(name, name_len), text(description, description_len), text(unit, unit_len)] => {
         let counter = meter.0.counter(name, description, unit);
-        Ok(handed(out, LunarlightCounter(counter)))
+        Ok(handed(out, LunarlightCounter::of(counter)))
     })
 }
 
@@ -103,39 +98,26 @@ pub unsafe extern "C" fn lunarlight_trace_meter_histogram(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightHistogram>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let meter = held(meter, "the meter")?;
-        // SAFETY: the caller lends `name_len` bytes at `name`.
-        let name = unsafe { text(name, name_len) }?;
-        // SAFETY: the caller lends `description_len` bytes at `description`.
-        let description = unsafe { text(description, description_len) }?;
-        // SAFETY: the caller lends `unit_len` bytes at `unit`.
-        let unit = unsafe { text(unit, unit_len) }?;
-        // SAFETY: the caller lends `bounds_len` bytes at `bounds`.
-        let bounds = unsafe { text(bounds, bounds_len) }?;
+    boundary!(failure, place[out], held[meter "the meter"], read[text(name, name_len), text(description, description_len), text(unit, unit_len), text(bounds, bounds_len)] => {
         let histogram = meter.0.histogram(name, description, unit, bounds)?;
-        Ok(handed(out, LunarlightHistogram(histogram)))
+        Ok(handed(out, LunarlightHistogram::of(histogram)))
     })
 }
 
-/// Every metric read at `now`, as an export written to `out` that sends it
-/// to `endpoint`; or null written there where there is no point to send.
-/// Of a meter whose temporality is delta, reading starts the next
-/// interval.
+/// Every metric read at `now`, in milliseconds after the Unix epoch, as an
+/// export written to `out` that sends it to `endpoint`; or null written there
+/// where there is no point to send. Of a meter whose temporality is delta,
+/// reading starts the next interval.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_meter_take(
     meter: Option<&LunarlightMeter>,
     endpoint: Option<&LunarlightTraceEndpoint>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<Option<Box<LunarlightTraceExport>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let meter = held(meter, "the meter")?;
-        let endpoint = held(endpoint, "the endpoint")?;
-        Ok(taken(out, meter.0.take(&endpoint.0, now)))
+    boundary!(failure, place[out], held[meter "the meter", endpoint "the endpoint"] => {
+        Ok(taken(out, meter.0.take(&endpoint.0, Instant::of(now)?)))
     })
 }
 
@@ -177,33 +159,30 @@ pub extern "C" fn lunarlight_trace_meter_counts(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, held(meter, "the meter")?.0.counts()))
     })
 }
 
-/// Every metric as Prometheus' text, read at `now`, counted from when the
-/// meter started.
+/// Every metric as Prometheus' text, read at `now`, in milliseconds after
+/// the Unix epoch, counted from when the meter started.
 #[unsafe(no_mangle)]
 pub extern "C" fn lunarlight_trace_meter_prometheus(
     meter: Option<&LunarlightMeter>,
-    now: f64,
+    now: i64,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        Ok(answered(out, held(meter, "the meter")?.0.prometheus(now)))
+    boundary!(failure, place[out] => {
+        Ok(answered(out, held(meter, "the meter")?.0.prometheus(Instant::of(now)?)))
     })
 }
 
-/// Frees `meter`. Its counters and histograms count on, for no one. A null
-/// `meter` is nothing to free.
+/// Frees `_meter`. Its counters and histograms count on, for no one. A null
+/// `_meter` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_meter_free(meter: Option<Box<LunarlightMeter>>) {
-    drop(meter);
-}
+pub extern "C" fn lunarlight_trace_meter_free(_meter: Option<Box<LunarlightMeter>>) {}
 
 /// Adds `value` to the sum of the set of attributes, the JSON list at
 /// `attributes`.
@@ -219,21 +198,17 @@ pub unsafe extern "C" fn lunarlight_trace_counter_add(
     attributes_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let counter = held(counter, "the counter")?;
-        // SAFETY: the caller lends `attributes_len` bytes at `attributes`.
-        let attributes = unsafe { text(attributes, attributes_len) }?;
+    boundary!(failure, held[counter "the counter"], read[text(attributes, attributes_len)] => {
         counter.0.add(value, attributes)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Frees `counter`. The meter keeps its sums. A null `counter` is nothing
+/// Frees `_counter`. The meter keeps its sums. A null `_counter` is nothing
 /// to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_counter_free(counter: Option<Box<LunarlightCounter>>) {
-    drop(counter);
-}
+pub extern "C" fn lunarlight_trace_counter_free(_counter: Option<Box<LunarlightCounter>>) {}
 
 /// Counts `value` in the buckets of the set of attributes, the JSON list
 /// at `attributes`. A value that is no number, or is infinite, is passed
@@ -250,18 +225,14 @@ pub unsafe extern "C" fn lunarlight_trace_histogram_record(
     attributes_len: usize,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let histogram = held(histogram, "the histogram")?;
-        // SAFETY: the caller lends `attributes_len` bytes at `attributes`.
-        let attributes = unsafe { text(attributes, attributes_len) }?;
+    boundary!(failure, held[histogram "the histogram"], read[text(attributes, attributes_len)] => {
         histogram.0.record(value, attributes)?;
         Ok(LunarlightStatus::Done)
     })
 }
 
-/// Frees `histogram`. The meter keeps its buckets. A null `histogram` is
+/// Frees `_histogram`. The meter keeps its buckets. A null `_histogram` is
 /// nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_trace_histogram_free(histogram: Option<Box<LunarlightHistogram>>) {
-    drop(histogram);
-}
+pub extern "C" fn lunarlight_trace_histogram_free(_histogram: Option<Box<LunarlightHistogram>>) {}

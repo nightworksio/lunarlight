@@ -54,7 +54,9 @@
 "\"\"\""
 # The shapes the parser stops the process on, which `parse` refuses: a list
 # item that ends an open block of an item of the other kind of list, and an
-# underline that underlines nothing before text with one of its own.
+# underline that underlines nothing before text with one of its own. And
+# those it is handed in another form: a title over more than one line, and a
+# link that starts with a `^` and an image.
 "1. ~~~\x0a-"
 "- ```\x0a1. "
 "1. <!--\x0a- "
@@ -72,6 +74,13 @@
 "-|"
 ":-:"
 "[^a b]: "
+# An import or export across blank lines, asked about at each of them,
+# with what opens and closes its strings and comments.
+"export const a = {\x0ax\x0a\x0a"
+"\x0a\x0a}"
+"/*"
+"*/"
+"//"
 # A JSX element open where a heading ends: a heading whose text starts
 # with a line of `-`, a `#` that opens a heading in an item after a tag
 # read across lines, a heading whose text ends in `#`s of its own, and a
@@ -96,3 +105,31 @@
 "&#0;"
 "<noembed>"
 "-->"
+# A quote in a regular expression or in JSX text, and a line comment ended
+# by a carriage return, in an import or export.
+"= /'/"
+"return /"
+"<p>don't</p>"
+"</>"
+"/>"
+"// \x0d"
+"](b \"c \x0ad\")"
+"](b (c \x0ad))"
+"[](f \"g \x0a\")"
+"![](f 'g\x09\x0a')"
+"[][a \x0a]"
+"\\](b \"c \x0ad\")"
+"[^!["
+"[^![a](b)](c)"
+"[^![a](b)]["
+"![^![a](b)](c)"
+# Many of what its time grows with the square of.
+"[[[[[[[[[[[[[[[["
+"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a"
+"_a_ _a_ _a_ _a_ "
+"<!--<!--<!--<!--"
+":-\x0a"
+"http://a!!!!!!!!"
+"&a;&a;&a;&a;"
+"_www._www._www."
+"!!!!!!!!&aaaaaaaa"

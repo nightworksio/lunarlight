@@ -2,8 +2,7 @@
 //! lead to them, as `lunarlight-yaml` reads them, and one of them set as it
 //! edits a file.
 
-use lunarlight_yaml::edit::{self, Scalar};
-use lunarlight_yaml::{Mapping, Options, Value};
+use lunarlight_yaml::{Mapping, Options, Scalar, Value, Yaml};
 
 use super::{Found, Layout, Style};
 use crate::Kind;
@@ -59,32 +58,34 @@ pub(super) fn fields(written: &str, options: &Options) -> Result<Vec<Found>, (Ki
 }
 
 /// `written` with the scalar at `path` holding `value`, as
-/// `lunarlight_yaml::edit::set` writes it, with every other byte as it was.
+/// `lunarlight_yaml::Yaml::set` writes it, with every other byte as it was.
 ///
-/// `edit::set` reads the text first, so what the reader refuses is refused
-/// here, and reads what it writes again. A bound that only the text it
-/// would write passes is [`Kind::Unwritable`], whose place is the caller's
-/// to say, so it comes back without one. A scalar written over another
-/// adds no value and no depth, so the bounds it can pass are the text's
-/// bytes and the bytes its values say.
+/// The text is read first, so what the reader refuses is refused here, and
+/// the edit reads what it writes again. A bound that only the text it would
+/// write passes is [`Kind::Unwritable`], whose place is the caller's to
+/// say, so it comes back without one. A scalar written over another adds no
+/// value and no depth, so the bounds it can pass are the text's bytes and
+/// the bytes its values say.
 pub(super) fn set(
     written: &str,
     path: &[&str],
     value: &str,
     options: &Options,
 ) -> Result<String, (Kind, Option<usize>)> {
-    edit::set(written, path, Scalar::Text(value), options).map_err(|error| {
-        let reason = error.reason();
+    let refused = |error: lunarlight_yaml::Error| (kind(error.reason()), Some(error.at()));
+    let mut file = Yaml::read(written, options).map_err(refused)?;
+    file.set(path, Scalar::Text(value)).map_err(|error| {
         let bound = matches!(
-            reason,
+            error.reason(),
             lunarlight_yaml::Kind::TooLarge { .. } | lunarlight_yaml::Kind::TooLong { .. }
         );
-        if bound && lunarlight_yaml::read(written, options).is_ok() {
+        if bound {
             (Kind::Unwritable, None)
         } else {
-            (kind(reason), Some(error.at()))
+            refused(error)
         }
-    })
+    })?;
+    Ok(file.text().to_owned())
 }
 
 /// What `lunarlight-yaml`'s refusal is named here.
@@ -96,8 +97,8 @@ pub(super) fn set(
 fn kind(reason: lunarlight_yaml::Kind) -> Kind {
     match reason {
         lunarlight_yaml::Kind::Syntax => Kind::FrontMatter,
-        lunarlight_yaml::Kind::TooLarge { limit } => Kind::TooLarge { limit },
-        lunarlight_yaml::Kind::TooDeep { limit } => Kind::TooDeep { limit },
+        lunarlight_yaml::Kind::TooLarge { most: limit } => Kind::TooLarge { most: limit },
+        lunarlight_yaml::Kind::TooDeep { most: limit } => Kind::TooDeep { most: limit },
         lunarlight_yaml::Kind::Empty
         | lunarlight_yaml::Kind::NoPath
         | lunarlight_yaml::Kind::Mismatch

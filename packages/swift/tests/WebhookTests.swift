@@ -1,5 +1,6 @@
 import Foundation
 import Lunarlight
+import LunarlightOpenID
 import LunarlightSecret
 import LunarlightWebhook
 import XCTest
@@ -50,8 +51,14 @@ final class WebhookTests: XCTestCase {
             guard verified.scheme == named else {
                 throw Unanswerable("the delivery is of \(named), and was checked under \(verified.scheme)")
             }
-            return .ok(["proof": .text(verified.proof.rawValue), "id": .optional(verified.id)])
+            return .ok([
+                "proof": .text(verified.proof.rawValue), "id": .optional(verified.id),
+                "key": .optional(verified.key), "digest": .optional(verified.digest),
+            ])
         } catch let refused as WebhookRefusal {
+            guard let timing = refused.timing else { return .error(refused.kind) }
+            return ["error": .text(refused.kind), "timing": .text(timing.rawValue)]
+        } catch let refused as OpenIDRefusal {
             guard let timing = refused.timing else { return .error(refused.kind) }
             return ["error": .text(refused.kind), "timing": .text(timing.rawValue)]
         }
@@ -91,8 +98,6 @@ final class WebhookTests: XCTestCase {
     /// The instant a vector writes, in small letters too.
     private static func now(_ input: JSON) throws -> Date { try moment(try input.string("now").uppercased()) }
 
-    private static func seconds(_ given: JSON?) -> Duration? { given?.asInt.map { .seconds($0) } }
-
     /// The whole number nearest zero from the one written, or the greatest an
     /// `Int64` holds.
     private static func clamped(_ given: JSON?) -> Int64? {
@@ -105,29 +110,6 @@ final class WebhookTests: XCTestCase {
         Delivery.Limits(
             tolerance: clamped(input["tolerance"]).map { .seconds($0) },
             signatures: clamped(input["most_signatures"]).map { Int($0) })
-    }
-
-    private static func rules(_ given: JSON) throws -> IDTokenRules {
-        var rules = IDTokenRules(issuers: try given.strings("issuers"), audiences: try given.strings("audiences"))
-        if let named = given["profile"]?.asText {
-            guard let profile = IDTokenRules.Profile(rawValue: named) else { throw Unanswerable("no \(named)") }
-            rules.profile = profile
-        }
-        if let party = given["party"]?.asText { rules = rules.held(toParty: party) }
-        if let nonce = given["nonce"]?.asText { rules = rules.held(toNonce: Secret(nonce)) }
-        if let token = given["access_token"]?.asText { rules = rules.held(toAccessToken: Secret(token)) }
-        if let code = given["code"]?.asText { rules = rules.held(toCode: Secret(code)) }
-        rules.requiresHashes = given["require_hashes"]?.asBool ?? false
-        rules.algorithms = given["algorithms"]?.asTexts
-        rules.leeway = seconds(given["leeway"])
-        if let age = seconds(given["max_age"]) { rules = rules.held(toMaxAge: age) }
-        if let lifetime = seconds(given["lifetime"]) { rules = rules.held(toLifetime: lifetime) }
-        rules.fewestRSABits = given["fewest_rsa_bits"]?.asInt.map { UInt64($0) }
-        for claim in given["claims"]?.members ?? [] {
-            guard let pattern = claim.value.asText else { throw Unanswerable("a claim is held to a pattern") }
-            rules = rules.held(toClaim: claim.name, pattern)
-        }
-        return rules
     }
 
     private static func once(_ input: JSON, _ verified: Verified) async throws -> Verified {
@@ -144,11 +126,8 @@ final class WebhookTests: XCTestCase {
             return try token.verified(headers, jwks: jwks(given) ?? Array("null".utf8), clock: clock)
         }
         if let given = input["id_token"] {
-            let rules = try WebhookTests.rules(given)
-            let token = Secret(try given.string("token"))
-            if given["screen"]?.asBool == true { _ = try rules.screen(token, clock: clock) }
-            let checked = try rules.check(token, jwks: jwks(given), clock: clock)
-            return try await once(input, try checked.verified())
+            let checked = try OpenIDTests.checked(given, clock: clock)
+            return try await once(input, try Verified(checked))
         }
         if let given = input["bot_framework"] {
             var bot = Bot(appID: try given.string("app_id"))
@@ -158,7 +137,7 @@ final class WebhookTests: XCTestCase {
             }
             let checked = try bot.check(
                 headers, channel: try given.string("channel"), jwks: jwks(given), clock: clock)
-            return try await once(input, try checked.verified())
+            return try await once(input, try Verified(checked))
         }
         let delivery = Delivery(
             body: try input.body("body"), headers: headers, method: input["method"]?.asText,
@@ -275,7 +254,12 @@ final class WebhookTests: XCTestCase {
                 sent.append(JSON.Member("headers", .headers(headers)))
                 sent.append(JSON.Member("keys", keys))
                 let answered = try await WebhookTests.answer(.object(sent))
-                XCTAssertTrue(Vectors.same(vector.expect, answered), "\(vector.name): \(answered.written)")
+                // The keys it is signed again with are the test's own, so the
+                // key that held is not the vector's to say.
+                XCTAssertTrue(
+                    Vectors.same(WebhookTests.keyless(vector.expect), WebhookTests.keyless(answered)),
+                    "\(vector.name): \(answered.written)"
+                )
                 signed.insert(vendor)
                 let isCarried = headers.allSatisfy { header in
                     carried.contains { $0.name.lowercased() == header.name.lowercased() && $0.value == header.value }
@@ -289,6 +273,17 @@ final class WebhookTests: XCTestCase {
                 XCTAssertTrue(reproduced.contains(vendor), "\(vendor) is signed as no vector carries it")
             }
         }
+    }
+
+    /// `answer` with no key named: a delivery signed again is signed with the
+    /// test's own keys, so the key that held is not the vector's to say.
+    private static func keyless(_ answer: JSON) -> JSON {
+        guard let members = answer.members else { return answer }
+        return .object(
+            members.map { member in
+                guard member.name == "ok", let proven = member.value.members else { return member }
+                return JSON.Member("ok", .object(proven.filter { $0.name != "key" }))
+            })
     }
 
     private static func isPresented(_ vendor: String) -> Bool {
@@ -433,17 +428,19 @@ final class DeliveryTests: XCTestCase {
         try await verified.release(from: Store(failing: Unanswerable("unreachable")))
     }
 
-    func testANonceThatIsEmptyIsStatedAllTheSame() throws {
-        let rules = IDTokenRules(issuers: ["https://issuer.example"], audiences: ["app"])
-        XCTAssertNil(rules.nonce)
-        XCTAssertEqual(rules.held(toNonce: Secret("")).nonce, Secret(""))
-        XCTAssertEqual(rules.held(toClaim: "a", "b").held(toClaim: "c", "d").claims, ["a": "b", "c": "d"])
-        XCTAssertNil(rules.nonce)
+    func testATokenProvesADeliveryOfItsIDAndItsUntil() throws {
+        let accepted = try Vectors.read("openid", hasSeams: true).first { $0.name == "check/accepted" }
+        let token = try OpenIDTests.checked(try XCTUnwrap(accepted).input, clock: { DeliveryTests.at })
+        let verified = try Verified(token)
+        XCTAssertEqual(verified.scheme, "openid")
+        XCTAssertEqual(verified.proof, .presented)
+        XCTAssertEqual(verified.id, token.id)
+        XCTAssertEqual(verified.until, token.until)
+        XCTAssertNil(verified.key)
+        XCTAssertNil(verified.digest)
     }
 
-    func testAnAlgorithmIsNamedAsJWSNamesIt() throws {
-        XCTAssertTrue(try IDTokenRules.isAlgorithm("RS256"))
-        XCTAssertFalse(try IDTokenRules.isAlgorithm("none"))
+    func testKeysThatAreNoSetAreRefusedWhereTheyAreRead() throws {
         XCTAssertThrowsError(try checkKeys(Array("[]".utf8)))
         XCTAssertNoThrow(try checkKeys(Array(#"{"keys":[]}"#.utf8)))
     }

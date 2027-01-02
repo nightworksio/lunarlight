@@ -6,11 +6,12 @@ use std::fmt;
 
 use lunarlight_json::{Node, Options, Pointer, Value, parse};
 
-use crate::error::{Error, Kind};
+use crate::error::{Bound, Error, Kind};
 use crate::index::{Index, Place, Text, uri_of};
 use crate::keyword::KEYWORDS;
 use crate::limits::Limits;
-use crate::number::{DIVISOR_DIGITS, Decimal};
+use crate::model::{Constant, Preset};
+use crate::number::{Decimal, MOST_DIVISOR_DIGITS};
 use crate::regex::{Refused, Regex};
 use crate::value::Json;
 
@@ -79,9 +80,16 @@ pub(crate) struct Keywords {
     pub(crate) then: Option<usize>,
     pub(crate) otherwise: Option<usize>,
     pub(crate) definitions: Vec<(String, usize)>,
+    /// `contentSchema`, what a text holds as it is read, which asserts
+    /// nothing.
+    pub(crate) content: Option<usize>,
     pub(crate) title: Option<String>,
     pub(crate) description: Option<String>,
     pub(crate) format: Option<String>,
+    /// What `default` says, as far as a type holds one.
+    pub(crate) preset: Option<Preset>,
+    /// Whether the keyword the caller marks a secret by says it is one.
+    pub(crate) secret: bool,
     /// Every keyword it has, in the order they are written.
     pub(crate) present: Vec<&'static str>,
     /// The schemas it applies to the same value, which a cycle runs
@@ -117,7 +125,7 @@ impl Schema {
     ///
     /// As [`Schema::read_all`] says.
     pub fn read(text: &str) -> Result<Self, Error> {
-        Self::read_all("", &[("", text)], &Limits::default())
+        Self::read_all("", &[("", text)], Limits::default())
     }
 
     /// The schema the document named `entry` is, read with every document
@@ -131,32 +139,83 @@ impl Schema {
     ///
     /// # Errors
     ///
-    /// [`Error`] of the kind [`Kind::Json`] where a document is not JSON
-    /// within the limits; [`Kind::Untaken`] where a schema anywhere in them
-    /// uses a keyword not taken; [`Kind::Dialect`], [`Kind::Invalid`] and
+    /// [`Error`] of the kind [`Kind::Json`] where a document is not JSON,
+    /// [`Kind::TooLarge`] where it is longer than its bytes and
+    /// [`Kind::TooDeep`] where it nests past its depth; [`Kind::Untaken`]
+    /// where a schema anywhere in them uses a keyword not taken;
+    /// [`Kind::Dialect`], [`Kind::Invalid`] and
     /// [`Kind::Pattern`] where one holds what it does not take;
     /// [`Kind::Remote`] where a `$ref` names a document not handed over, or
     /// `entry` is none of them; [`Kind::Unresolved`] where it names no
     /// schema within one; [`Kind::Duplicate`] where two documents or `$id`s
     /// name one URI, or an object has a key twice; [`Kind::Cycle`] where a
     /// schema reaches itself without reading into the value; and
-    /// [`Kind::TooLarge`] where there are more documents, schemas or
-    /// instructions of a pattern than the limits take. Each is the first
+    /// [`Kind::TooLarge`] where there are more documents, schemas,
+    /// instructions of a pattern or digits of a `multipleOf` than the limits
+    /// take, each bound naming which limit it passed. Each is the first
     /// found, in the order the documents are given and their text is
     /// written.
     pub fn read_all(
         entry: &str,
         documents: &[(&str, &str)],
-        limits: &Limits,
+        limits: Limits,
+    ) -> Result<Self, Error> {
+        Self::read_with(entry, documents, limits, None)
+    }
+
+    /// The schema the document named `entry` is, as
+    /// [`read_all`](Self::read_all) reads it, with `secret` the keyword its
+    /// caller marks a secret by, such as `x-secret`.
+    ///
+    /// The keyword is taken beside the others, says `true` or `false`, and
+    /// asserts nothing of a value. The [`model`](Self::model) of the schema
+    /// has what is so marked as a [`Type::Secret`](crate::Type::Secret), for a
+    /// generator to write so that nothing prints it.
+    ///
+    /// ```
+    /// use lunarlight_schema::{Limits, Schema, Type};
+    ///
+    /// let text = r#"{"type": "string", "x-secret": true}"#;
+    /// assert!(Schema::read(text).is_err());
+    /// let schema = Schema::read_marking("", &[("", text)], Limits::new(), "x-secret")?;
+    /// assert!(matches!(schema.model()?.entry(), Type::Secret(_)));
+    /// # Ok::<(), lunarlight_schema::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`read_all`](Self::read_all), and [`Kind::Invalid`] where `secret`
+    /// says neither `true` nor `false`: what is meant by another value is
+    /// not guessed, as a secret taken for none is printed.
+    pub fn read_marking(
+        entry: &str,
+        documents: &[(&str, &str)],
+        limits: Limits,
+        secret: &str,
+    ) -> Result<Self, Error> {
+        Self::read_with(entry, documents, limits, Some(secret))
+    }
+
+    /// The schema the document named `entry` is, a secret marked by
+    /// `secret` where it names a keyword.
+    fn read_with(
+        entry: &str,
+        documents: &[(&str, &str)],
+        limits: Limits,
+        secret: Option<&str>,
     ) -> Result<Self, Error> {
         if let Some((name, _)) = documents.get(limits.most_documents()) {
-            return Err(Error::new(Kind::TooLarge, name, "", None));
+            let past = Kind::TooLarge {
+                what: Bound::Documents,
+                most: limits.most_documents(),
+            };
+            return Err(Error::new(past, name, "", None));
         }
         let options = Options::new().limits(limits.json());
         let mut texts = Vec::with_capacity(documents.len());
         for (name, text) in documents {
             let document =
-                parse(text, &options).map_err(|error| Error::json(Some(*name), error.at()))?;
+                parse(text, &options).map_err(|error| Error::json(Some(*name), &error))?;
             texts.push(Text {
                 name,
                 uri: uri_of(name),
@@ -166,7 +225,7 @@ impl Schema {
         let Some(first) = documents.iter().position(|(name, _)| *name == entry) else {
             return Err(Error::new(Kind::Remote, entry, "", None));
         };
-        let index = Index::new(&texts, *limits)?;
+        let index = Index::new(&texts, limits, secret)?;
         let mut compiled = Vec::with_capacity(index.places.len());
         for place in &index.places {
             compiled.push(read_schema(&index, place)?);
@@ -185,7 +244,7 @@ impl Schema {
                 .collect(),
             entry: index.roots.get(first).copied().unwrap_or(0),
             roots: index.roots.clone(),
-            limits: *limits,
+            limits,
             formats: false,
         };
         schema.acyclic()?;
@@ -327,6 +386,19 @@ fn read_schema(index: &Index<'_, '_>, place: &Place<'_>) -> Result<Compiled, Err
     Ok(Compiled::Keywords(Box::new(reader.keywords)))
 }
 
+/// What the `default` `node` says, as far as a type holds one.
+fn preset(node: Node<'_>) -> Preset {
+    match node.value() {
+        Value::Null => Preset::Constant(Constant::Null),
+        Value::Bool(one) => Preset::Constant(Constant::Bool(one)),
+        Value::Number(written) => Preset::Constant(Constant::Number(written.to_owned())),
+        Value::String(text) => Preset::Constant(Constant::String(text.to_owned())),
+        Value::Array(array) if array.is_empty() => Preset::EmptyList,
+        Value::Object(_) if node.children().next().is_none() => Preset::EmptyMap,
+        Value::Array(_) | Value::Object(_) => Preset::Other,
+    }
+}
+
 /// What reads the keywords of one schema.
 struct Reader<'i, 'd, 't> {
     index: &'i Index<'d, 't>,
@@ -403,7 +475,10 @@ impl Reader<'_, '_, '_> {
         Regex::new(pattern, self.index.limits().most_pattern()).map_err(|refused| {
             let kind = match refused {
                 Refused::Pattern => Kind::Pattern,
-                Refused::TooLarge => Kind::TooLarge,
+                Refused::TooLarge => Kind::TooLarge {
+                    what: Bound::Pattern,
+                    most: self.index.limits().most_pattern(),
+                },
             };
             self.error(kind, key, name)
         })
@@ -413,6 +488,12 @@ impl Reader<'_, '_, '_> {
     /// something of a value, one that applies subschemas, or an annotation.
     fn member(&mut self, member: Node<'_>) -> Result<(), Error> {
         let key = member.name();
+        if self.index.secret() == Some(key) {
+            let Value::Bool(secret) = member.value() else {
+                return Err(self.error(Kind::Invalid, key, None));
+            };
+            self.keywords.secret = secret;
+        }
         if let Some(known) = KEYWORDS.iter().find(|known| **known == key) {
             self.keywords.present.push(*known);
         }
@@ -421,6 +502,7 @@ impl Reader<'_, '_, '_> {
             "title" => self.keywords.title = words(),
             "description" => self.keywords.description = words(),
             "format" => self.keywords.format = words(),
+            "default" => self.keywords.preset = Some(preset(member)),
             _ => {
                 self.assertion(key, member)?;
                 self.applicator(key, member)?;
@@ -451,8 +533,12 @@ impl Reader<'_, '_, '_> {
                 if divisor.is_zero() || divisor.is_negative() {
                     return Err(invalid());
                 }
-                if divisor.precision() > DIVISOR_DIGITS {
-                    return Err(self.error(Kind::TooLarge, key, None));
+                if divisor.precision() > MOST_DIVISOR_DIGITS {
+                    let past = Kind::TooLarge {
+                        what: Bound::Digits,
+                        most: MOST_DIVISOR_DIGITS,
+                    };
+                    return Err(self.error(past, key, None));
                 }
                 self.keywords.multiple_of = Some(divisor);
             }
@@ -571,6 +657,7 @@ impl Reader<'_, '_, '_> {
                 }
             }
             "$defs" => self.keywords.definitions = self.schemas(key, member)?,
+            "contentSchema" => self.keywords.content = Some(self.schema(key, member)?),
             _ => {}
         }
         Ok(())

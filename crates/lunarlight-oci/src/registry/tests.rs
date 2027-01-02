@@ -69,6 +69,79 @@ fn a_registry_and_its_origins_are_origins_on_their_own() {
 }
 
 #[test]
+fn each_registry_known_sends_a_blob_where_its_vendor_says() {
+    let of = |reference: &str| Registry::of(&Reference::parse(reference).unwrap());
+    let none = [] as [String; 0];
+    let quay = of("quay.io/org/app");
+    assert_eq!(quay.base(), "https://quay.io");
+    assert_eq!(quay.redirects(), QUAY_BLOBS);
+    assert_eq!(quay.redirects_below(), none);
+    assert!(quay.stores_at("https://cdn01.quay.io"));
+    assert!(!quay.stores_at("https://cdn07.quay.io"));
+    let microsoft = of("mcr.microsoft.com/dotnet/runtime");
+    assert_eq!(microsoft.redirects(), none);
+    assert_eq!(microsoft.redirects_below(), MCR_BLOBS_BELOW);
+    assert!(microsoft.stores_at("https://westeurope.data.mcr.microsoft.com"));
+    assert!(!microsoft.stores_at("https://mcr.microsoft.com"));
+    let amazon = of("public.ecr.aws/docker/library/alpine");
+    assert_eq!(amazon.redirects(), ECR_PUBLIC_BLOBS);
+    assert_eq!(amazon.redirects_below(), none);
+    assert!(amazon.stores_at("https://d2glxqk2uabbnd.cloudfront.net"));
+    // Anybody can have a host there.
+    assert!(!amazon.stores_at("https://d111111abcdef8.cloudfront.net"));
+    for known in [&quay, &microsoft, &amazon] {
+        assert_eq!(known.issuers(), none);
+        for listed in known.redirects().iter().chain(known.redirects_below()) {
+            assert_eq!(&bare_origin(listed).unwrap(), listed);
+        }
+    }
+    let other = of("registry.example/app");
+    assert_eq!(other.redirects_below(), none);
+}
+
+#[test]
+fn a_host_below_a_domain_is_let_through_by_its_scheme_and_its_port() {
+    let registry = Registry::at("https://registry.example")
+        .unwrap()
+        .redirecting_below(["https://Data.Example", "https://ports.example:8443"])
+        .unwrap();
+    for stored in [
+        "https://eu.data.example",
+        "https://a.b.data.example",
+        "https://eu.ports.example:8443",
+    ] {
+        assert!(registry.stores_at(stored), "{stored}");
+    }
+    for elsewhere in [
+        "https://data.example",
+        "https://.data.example",
+        "https://otherdata.example",
+        "https://data.example.evil.example",
+        "http://eu.data.example",
+        "https://eu.data.example:8443",
+        "https://eu.ports.example",
+        "not an origin",
+    ] {
+        assert!(!registry.stores_at(elsewhere), "{elsewhere}");
+    }
+    for refused in [
+        "https://localhost",
+        "https://com",
+        "https://192.0.2.1",
+        "https://[2001:db8::1]",
+        "https://data.example/path",
+        "data.example",
+    ] {
+        let named = registry.clone().redirecting_below([refused]);
+        assert_eq!(
+            named.map(|_| ()).map_err(|error| error.reason()),
+            Err(Kind::BadUrl),
+            "{refused}"
+        );
+    }
+}
+
+#[test]
 fn a_registry_under_a_path_is_asked_below_it_and_held_to_its_origin() {
     let under = Registry::under("https://Proxy.Example:443/registry/").unwrap();
     assert_eq!(under.base(), "https://proxy.example/registry");
@@ -157,7 +230,7 @@ fn what_it_is_asked_with_is_its_callers() {
     assert!(!format!("{registry:?}").contains("hunter2"));
     let timed = registry
         .clone()
-        .clock(lunarlight_testkit::FakeClock::default());
+        .clock(lunarlight_testkit::StoppedClock::default());
     assert!(format!("{timed:?}").contains("clock: Some(Clock)"));
     let read = registry.read_within();
     assert_eq!(read.most_manifest(), MOST_MANIFEST);
@@ -166,13 +239,13 @@ fn what_it_is_asked_with_is_its_callers() {
     assert_eq!(read.most_blob(), 9);
     assert_eq!(Limits::default().manifest(10).most_manifest(), 10);
     assert_eq!(Limits::default().page(7).most_page(), 7);
-    assert_eq!(Limits::default().most_blob(), MOST_BLOB);
-    assert_eq!(Limits::default().most_tags(), MOST_TAGS);
+    assert_eq!(Limits::default().most_blob(), BLOB);
+    assert_eq!(Limits::default().most_tags(), TAGS);
     assert_eq!(Limits::default().most_page(), PAGE_TAGS);
-    assert_eq!(Limits::default().most_referrers(), MOST_REFERRERS);
+    assert_eq!(Limits::default().most_referrers(), REFERRERS);
     assert_eq!(Limits::default().referrers(3).most_referrers(), 3);
     assert_eq!(Limits::new(), Limits::default());
-    assert_eq!(Limits::default().most_page_bytes(), MOST_PAGE_BYTES);
+    assert_eq!(Limits::default().most_page_bytes(), PAGE_BYTES);
     assert_eq!(Limits::default().page_bytes(5).most_page_bytes(), 5);
     // A manifest's bound is raised past the specification's only where
     // the caller lifts it, and to the number it names.

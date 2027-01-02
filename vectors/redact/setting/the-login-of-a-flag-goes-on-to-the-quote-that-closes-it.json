@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/the-login-of-a-flag-goes-on-to-the-quote-that-closes-it",
+  "input": {
+    "text": "curl -u \"name:one\n two\" https://shown\nmysql -p\"one\ntwo\" shown\nsshpass -p '\none' ssh shown\ncurl --user \"name\n:one\" https://shown\nsort -u \"shown\nshown\""
+  },
+  "expect": {
+    "ok": {
+      "text": "curl -u [REDACTED]\n [REDACTED]\nmysql -p[REDACTED]\n[REDACTED]\nsshpass -p [REDACTED]\n[REDACTED]\ncurl --user [REDACTED]\n[REDACTED]\nsort -u \"shown\nshown\"",
+      "report": {
+        "key:password": 8
+      }
+    }
+  }
+}

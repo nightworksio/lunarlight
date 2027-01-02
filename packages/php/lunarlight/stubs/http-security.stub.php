@@ -17,8 +17,9 @@ namespace Lunarlight\Http {
     use ValueError;
 
     /**
-     * What a directive of a policy says the sources of. Who may frame a page is none of them:
-     * `SecurityHeaders` says it.
+     * What a directive of a policy says the sources of. Who may frame a page, `frame-ancestors`,
+     * `SecurityHeaders` writes from its own choice in place of the policy's, where that choice is
+     * made.
      */
     enum CspDirective: string
     {
@@ -60,6 +61,9 @@ namespace Lunarlight\Http {
 
         /** Where a form may be sent. */
         case FormAction = 'form-action';
+
+        /** The pages that may frame this one. */
+        case FrameAncestors = 'frame-ancestors';
     }
 
     /** Where something a directive names may come from. Only the extension makes one. */
@@ -115,6 +119,24 @@ namespace Lunarlight\Http {
          * @throws ValueError where `digest` is not 32 bytes
          */
         public static function sha256(string $digest): CspSource
+        {
+        }
+
+        /**
+         * The same, by its SHA-384 `digest`, as `hash('sha384', $text, true)` answers it.
+         *
+         * @throws ValueError where `digest` is not 48 bytes
+         */
+        public static function sha384(string $digest): CspSource
+        {
+        }
+
+        /**
+         * The same, by its SHA-512 `digest`, as `hash('sha512', $text, true)` answers it.
+         *
+         * @throws ValueError where `digest` is not 64 bytes
+         */
+        public static function sha512(string $digest): CspSource
         {
         }
 
@@ -217,8 +239,49 @@ namespace Lunarlight\Http {
         }
 
         /**
+         * The same, a page asking for what it names over plain HTTP over TLS instead, as
+         * `upgrade-insecure-requests` says.
+         */
+        public function upgradingInsecureRequests(): Csp
+        {
+        }
+
+        /**
+         * The same, a script handing the DOM no text where it would run as HTML or as a script but
+         * through a Trusted Types policy, as `require-trusted-types-for 'script'` says.
+         */
+        public function requiringTrustedTypes(): Csp
+        {
+        }
+
+        /**
+         * The same, a page making the Trusted Types policies of `names` alone, as `trusted-types`
+         * says: none at all where there are none.
+         *
+         * @param array<array-key, string> $names
+         *
+         * @throws TypeError where a member of `names` is no string
+         * @throws ValueError where one is empty or holds a character other than letters, digits,
+         *                    `-`, `#`, `=`, `_`, `/`, `@`, `.` and `%`
+         */
+        public function trustedTypes(array $names): Csp
+        {
+        }
+
+        /**
+         * The same, a browser reporting what the policy refused to the group `group`, which
+         * `SecurityHeaders::reportingTo()` names the address of.
+         *
+         * @throws ValueError where `group` is no key of a structured field: a lower-case letter or
+         *                    `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
+         */
+        public function reportTo(string $group): Csp
+        {
+        }
+
+        /**
          * The policy as its header's value, with `nonce` where the answer has one: empty where the
-         * policy has no directive.
+         * policy says nothing.
          */
         public function write(?Nonce $nonce = null): string
         {
@@ -242,6 +305,56 @@ namespace Lunarlight\Http {
 
         /** Who may frame a page. */
         case Framing = 'framing';
+
+        /** `Cross-Origin-Opener-Policy`. */
+        case Opener = 'opener';
+
+        /** `Cross-Origin-Resource-Policy`. */
+        case Resource = 'resource';
+
+        /** `Permissions-Policy`. */
+        case Permissions = 'permissions';
+
+        /** `Reporting-Endpoints`. */
+        case Reporting = 'reporting';
+    }
+
+    /**
+     * Whether a page keeps a hold on a page of another origin it opens, or that opens it, as
+     * `Cross-Origin-Opener-Policy` says.
+     */
+    enum OpenerPolicy: string
+    {
+        /** No hold either way on a page of another origin. */
+        case SameOrigin = 'same-origin';
+
+        /**
+         * None but on the pages it opens itself, which keep theirs: a sign-in of another site in a
+         * window it opens.
+         */
+        case SameOriginAllowPopups = 'same-origin-allow-popups';
+
+        /** None on what opens it, even of its own origin, while the pages it opens keep theirs. */
+        case NoopenerAllowPopups = 'noopener-allow-popups';
+
+        /** Any hold, as a browser keeps where nothing is said. */
+        case UnsafeNone = 'unsafe-none';
+    }
+
+    /**
+     * Which pages may load an answer where they did not ask with CORS, as
+     * `Cross-Origin-Resource-Policy` says.
+     */
+    enum ResourcePolicy: string
+    {
+        /** Pages of its own origin alone. */
+        case SameOrigin = 'same-origin';
+
+        /** Pages of its own site. */
+        case SameSite = 'same-site';
+
+        /** Any page. */
+        case CrossOrigin = 'cross-origin';
     }
 
     /** What a page tells the site a link or a request of it goes to of its own address. */
@@ -285,13 +398,19 @@ namespace Lunarlight\Http {
         /**
          * Every part, as strict as a page that is all its own can be held: `Csp::strict()`, a year
          * of TLS alone for this host, `nosniff`, `Referrer::SameOrigin`, which tells another
-         * site nothing and leaves a page's own forms their `Origin`, and no framing.
+         * site nothing and leaves a page's own forms their `Origin`, and no framing. The opener
+         * and resource policies, the features a page uses and where it reports are the caller's to
+         * say.
          */
         public static function strict(): SecurityHeaders
         {
         }
 
-        /** The same, a page held to `policy`. */
+        /**
+         * The same, a page held to `policy`. Its `frame-ancestors`, where it has one, is written
+         * where who may frame a page is left out, and stands aside for that choice where it is
+         * made.
+         */
         public function csp(Csp $policy): SecurityHeaders
         {
         }
@@ -338,6 +457,59 @@ namespace Lunarlight\Http {
          * @throws TypeError where a member of `hosts` is no `HostName`
          */
         public function framedBy(array $hosts): SecurityHeaders
+        {
+        }
+
+        /** The same, a page keeping a hold on pages of other origins as `policy` says. */
+        public function opener(OpenerPolicy $policy): SecurityHeaders
+        {
+        }
+
+        /** The same, the answer loaded by the pages `policy` says. */
+        public function resource(ResourcePolicy $policy): SecurityHeaders
+        {
+        }
+
+        /**
+         * The same, `feature`, such as `camera`, used by no page, this one or one it frames.
+         *
+         * @throws ValueError where `feature` is no key of a structured field: a lower-case letter
+         *                    or `*`, then lower-case letters, digits, `_`, `-`, `.` and `*`
+         */
+        public function allowingNobody(string $feature): SecurityHeaders
+        {
+        }
+
+        /**
+         * The same, `feature` used by this page and the pages of its own origin it frames, and by
+         * the pages of `hosts`, over TLS, it frames that are let use it too.
+         *
+         * @param array<array-key, HostName>|null $hosts
+         *
+         * @throws ValueError as `allowingNobody()`
+         * @throws TypeError where a member of `hosts` is no `HostName`
+         */
+        public function allowingOwnOrigin(string $feature, ?array $hosts = null): SecurityHeaders
+        {
+        }
+
+        /**
+         * The same, `feature` used by this page and any page it frames that is let use it too.
+         *
+         * @throws ValueError as `allowingNobody()`
+         */
+        public function allowingAnyone(string $feature): SecurityHeaders
+        {
+        }
+
+        /**
+         * The same, a browser reporting to `endpoint` what is sent to the group `group`, such as
+         * what a policy that says `Csp::reportTo()` of it refused, in place of the endpoint it had.
+         * A browser sends no report to an endpoint over plain HTTP but to this machine.
+         *
+         * @throws ValueError where `group` is no key of a structured field
+         */
+        public function reportingTo(string $group, Base $endpoint): SecurityHeaders
         {
         }
 
@@ -422,7 +594,7 @@ namespace Lunarlight\Http {
     }
 
     /** A route's retirement that cannot be said: why. */
-    final class RetirementError extends InvalidArgumentException implements Problem\Explain
+    final class RetirementError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly RetirementFault $reason;

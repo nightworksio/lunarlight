@@ -3,7 +3,8 @@
 //! # The shape of a vector
 //!
 //! `input` is `{ "text", "address", "limits", "entries" }`, of which only
-//! `text` is required: the feed as it was fetched, the address it was
+//! `text` is required, or `text_base64` in its place where the feed's
+//! bytes are not UTF-8: the feed as it was fetched, the address it was
 //! fetched from, the limits as `{ "bytes", "depth" }`, and the most entries
 //! it may hold. Without them, there is no address and the default limits
 //! hold.
@@ -15,8 +16,11 @@
 //! it, trimmed, read against no base and whatever its scheme. A text is `{
 //! "markup", "value" }`, a time is RFC 3339 in UTC with a `Z` and with as
 //! many digits of a second as it has, and a field that is missing is
-//! `null`. An error is its kind, and for `too_large` `most_bytes` beside
-//! it, the most bytes that were read: the limit that held.
+//! `null`. `unreadable` beside the entries is how many nest too deep and
+//! are passed over, and is left out where none does. An error is its kind,
+//! beside it its place, `at` in the bytes given from 0 and `line` from 1,
+//! and for `too_large` `most_bytes`, the most bytes that were read: the
+//! limit that held.
 //!
 //! A case whose `input` holds `answers` in place of `text`, each below
 //! `poll/`, is a feed read back by a poll. `input` is `{
@@ -38,8 +42,9 @@
 //! where it answered that nothing changed, when the first page was
 //! answered by its `Date`, an RFC 3339 time as `Timestamp` writes it, or
 //! `null`, the URL of every page asked for, and the headers the address is
-//! asked only for a change with, `[name, value]` pairs. An error is the
-//! kind of a page that is no feed, as above, or `refused`. A page too long
+//! asked only for a change with, `[name, value]` pairs, with `unreadable`
+//! as a feed has it, of every page read. An error is the kind of a page
+//! that is no feed, without its place, or `refused`. A page too long
 //! names the least of the most bytes read of it and the limits' bytes.
 
 #[cfg(test)]
@@ -50,6 +55,7 @@ mod poll;
 mod runner {
     use jiff::Timestamp;
     use lunarlight_feed::{Entry, Feed, Kind, Limits, Options, Text, read};
+    use lunarlight_testkit::vectors::described::bytes;
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -61,13 +67,20 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
-        text: String,
+        text: Option<String>,
+        text_base64: Option<String>,
         address: Option<String>,
         limits: Option<Bounds>,
         entries: Option<usize>,
     }
 
     impl Input {
+        /// The feed's bytes: its text, or what its base64 says.
+        fn bytes(&self) -> Vec<u8> {
+            let written = json!({ "text": self.text, "text_base64": self.text_base64 });
+            bytes(&written, "text").unwrap()
+        }
+
         fn options(&self) -> Options {
             let mut options =
                 Options::new().limits(Bounds::set(self.limits, Limits::bytes, Limits::depth));
@@ -83,9 +96,14 @@ mod runner {
 
     /// The answer to `input`, as a vector holds it.
     fn answer(input: &Input) -> Json {
-        match read(input.text.as_bytes(), &input.options()) {
+        match read(&input.bytes(), &input.options()) {
             Ok(feed) => json!({ "ok": shown(&feed) }),
-            Err(error) => refused(error.reason()),
+            Err(error) => {
+                let mut answer = refused(error.reason());
+                answer["at"] = json!(error.at());
+                answer["line"] = json!(error.line());
+                answer
+            }
         }
     }
 
@@ -93,19 +111,28 @@ mod runner {
     /// the most bytes that were read.
     pub(crate) fn refused(kind: Kind) -> Json {
         match kind {
-            Kind::TooLarge { limit } => json!({ "error": kind.name(), "most_bytes": limit }),
+            Kind::TooLarge { most } => json!({ "error": kind.name(), "most_bytes": most }),
             kind => json!({ "error": kind.name() }),
         }
     }
 
     fn shown(feed: &Feed) -> Json {
-        json!({
+        let shown = json!({
             "format": feed.format().name(),
             "title": text(feed.title()),
             "link": feed.link(),
             "next": feed.next(),
             "entries": feed.entries().iter().map(entry).collect::<Vec<_>>(),
-        })
+        });
+        counted(shown, feed.unreadable())
+    }
+
+    /// `shown`, with how many entries are passed over where any is.
+    pub(crate) fn counted(mut shown: Json, unreadable: usize) -> Json {
+        if unreadable > 0 {
+            shown["unreadable"] = json!(unreadable);
+        }
+        shown
     }
 
     fn entry(entry: &Entry) -> Json {
@@ -133,15 +160,17 @@ mod runner {
         time.to_string()
     }
 
-    /// The input of a case that reads a feed, one that holds `text`, or
-    /// nothing for one that polls it, which holds `answers` in its place.
+    /// The input of a case that reads a feed, one that holds `text` or
+    /// `text_base64`, or nothing for one that polls it, which holds
+    /// `answers` in its place.
     fn reading(vector: &Vector) -> Option<Input> {
-        let read = vector.input.get("text").is_some() && vector.input.get("answers").is_none();
+        let given = vector.input.get("text").is_some() || vector.input.get("text_base64").is_some();
+        let read = given && vector.input.get("answers").is_none();
         read.then(|| serde_json::from_value(vector.input.clone()).unwrap())
     }
 
-    /// A feed cut short on its way, at any character, is read or refused
-    /// at a place within what arrived, and never stops the process.
+    /// A feed cut short on its way, at any byte, is read or refused at a
+    /// place within what arrived, and never stops the process.
     #[test]
     fn every_start_of_every_vector_is_read_or_refused_within_it() {
         lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector| {
@@ -149,11 +178,11 @@ mod runner {
                 return (json!([]), json!([]));
             };
             let options = input.options();
-            let whole = input.text.as_str();
+            let whole = input.bytes();
             let mut past = Vec::new();
-            for (at, _) in whole.char_indices() {
-                let start = whole.get(..at).unwrap();
-                if let Err(error) = read(start.as_bytes(), &options)
+            for at in 0..whole.len() {
+                let start = &whole[..at];
+                if let Err(error) = read(start, &options)
                     && error.at() > start.len()
                 {
                     past.push(json!({ "cut": at, "at": error.at() }));

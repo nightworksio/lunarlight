@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Measure, Profile};
+use lunarlight_lines::Measure;
+use lunarlight_markdown::chat::{Escape, Fences, Heading, Links, Profile};
 
 /// The most characters of a Slack header block's text, where the title is
 /// written (<https://docs.slack.dev/reference/block-kit/blocks/header-block/>).
@@ -95,10 +96,23 @@ pub const MOST_APPRISE_KEY_BYTES: usize = 128;
 /// The most tags one notice through an Apprise API picks services by
 /// (`apprise_api/api/views.py`, `TAG_SELECTION_MAX_ITEMS`).
 pub const MOST_APPRISE_TAGS: usize = 256;
+/// The most services one notice through an Apprise API names, as many as it
+/// picks by tags: Apprise documents no bound.
+pub const MOST_APPRISE_URLS: usize = 256;
+/// The most bytes of the URLs of those services together. A server takes
+/// 3 MB of JSON unless it is told otherwise
+/// (<https://github.com/caronc/apprise-api#environment-variables>,
+/// `APPRISE_UPLOAD_MAX_MEMORY_SIZE`), and the rest is the message's.
+pub const MOST_APPRISE_URLS_BYTES: usize = 64 * 1024;
 
-/// Where links to people and rooms point on Matrix, which a client shows
-/// as a mention, so that no link there is kept as one.
+/// Where links to people and rooms point on Matrix, as this crate writes
+/// one.
 pub(crate) const MATRIX_TO: &str = "https://matrix.to/";
+
+/// Every address whose links a Matrix client may show as a mention, so that
+/// no link there is kept as one: [`MATRIX_TO`], and the same without TLS,
+/// which a client that looks for the host alone takes too.
+pub(crate) const MATRIX_MENTIONS: [&str; 2] = [MATRIX_TO, "http://matrix.to/"];
 
 /// A chat a post goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -122,7 +136,8 @@ pub enum Vendor {
     /// An Apprise API, which passes each notice on to the services its
     /// configuration names.
     Apprise,
-    /// A plain webhook, whatever takes a post as this crate's own JSON.
+    /// A plain webhook, whatever takes a post as this crate's own JSON, or
+    /// a body the caller writes.
     Webhook,
 }
 
@@ -183,16 +198,20 @@ impl Vendor {
     ///   text and no code
     ///   (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format>).
     /// - Matrix: plain text with HTML beside it, a link to `matrix.to`,
-    ///   which a client shows as a mention, kept as its text alone.
+    ///   over HTTP too, which a client shows as a mention, kept as its text
+    ///   alone.
     /// - Mastodon, ntfy and a plain webhook: plain text, each link's target spelled out. An
     ///   ntfy notice is not marked as Markdown, which not every client of
     ///   ntfy shows as such.
     /// - Gotify's Markdown, which its web page and its Android app show
     ///   (<https://gotify.net/docs/msgextras>, `client::display`):
     ///   punctuation behind backslashes, a link's target after its text,
-    ///   headings of up to three `#`, code fenced with its language. An
+    ///   headings of up to three `#`, code fenced with its language. One in
+    ///   [plain text](crate::Target::plain_text) is written as ntfy's. An
     ///   Apprise API is sent the same, which it writes as each service
-    ///   shows it, or passes on to one that reads Markdown.
+    ///   shows it, or passes on to one that reads Markdown; at
+    ///   [an address](crate::Target::apprise_at) it is sent a text as it
+    ///   stands, in no markup of this crate's.
     ///
     /// Every sigil, `@` and `#` among them, is broken from what follows on
     /// each of them but Slack, so that no text names a person or a channel.
@@ -223,7 +242,7 @@ impl Vendor {
                 .targets_as_written(),
             Self::Matrix => Profile::new(Escape::Neutral, Links::Spelled)
                 .html()
-                .mentions(&[MATRIX_TO]),
+                .mentions(&MATRIX_MENTIONS),
             Self::Mastodon | Self::Ntfy | Self::Webhook => {
                 Profile::new(Escape::Neutral, Links::Spelled)
             }

@@ -117,12 +117,12 @@
 //! function [`export!`] names, before it opens anything, and a component
 //! whose function answers none is not run.
 //!
-//! [`Config::from_secrets`] reads [`DATABASE_URL`] from the secrets it is
-//! handed, a component's environment through `lunarlight-secret`'s
-//! `EnvSecrets` say: `postgres://…` or `postgresql://…` is a Postgres
-//! server, and `sqlite:` and a label one of Spin's SQLite databases, whose
-//! own is `sqlite:default`. An address that is not set is refused, by its
-//! name.
+//! [`Config::from_secrets`] reads `lunarlight-store`'s
+//! [`DATABASE_URL`](lunarlight_store::address::DATABASE_URL) from the secrets
+//! it is handed, a component's environment through `lunarlight-secret`'s
+//! `EnvSecrets` say: `postgres://…` or `postgresql://…` is a Postgres server,
+//! and `sqlite:` and a label one of Spin's SQLite databases, whose own is
+//! `sqlite:default`. An address that is not set is refused, by its name.
 //!
 //! [`Config::read`] asks for it through the `Reader` of `lunarlight-settings`
 //! that reads the application's own settings, so that one error tells of
@@ -156,7 +156,8 @@
 //! consumes, which `lunarlight-moth-queue`'s `queue` adds.
 //!
 //! Which job is due is kept in a table of the database, `lunarlight_cron`,
-//! so that of the instances that tick at once one runs each job.
+//! by `lunarlight-ledger`, so that of the instances that tick at once one
+//! runs each job.
 //!
 //! A job that fell behind runs once, for the last instant it missed; a job
 //! the table does not know yet runs from its next instant on.
@@ -165,9 +166,16 @@
 //! runs for its moment once the application names it as come, once a tick
 //! at most across the instances.
 //!
-//! A job an answer wakes, a [`Wake`](lunarlight_moth::Wake), is left on
-//! it: the component waits for no instant past its answer, so a job runs
-//! by the cron trigger alone.
+//! A job an answer or a job wakes, a [`Wake`](lunarlight_moth::Wake), is held
+//! in the database before the answer is sent, in `lunarlight-ledger`'s table
+//! `lunarlight_wakes`, and runs at the first tick at or after its instant, once
+//! however many instances tick. The component waits for no instant itself, so a
+//! wake is as late as the trigger is rare.
+//!
+//! Those that have come are one run, handed the last of their instants; one due
+//! with its schedule or its moment runs once, for that. A run that fails is not
+//! run again for its wake, and a wake of a component with no cron trigger is
+//! never run. Work left through a `Leave` wakes one alike.
 //!
 //! A queue is the table `lunarlight_queue`, which each tick polls a batch
 //! at a time, again while a whole batch was due, as many rounds as
@@ -189,7 +197,7 @@
 
 mod config;
 
-pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
+pub use config::{Backend, Config, Polling};
 
 // What the component's entries are made of, which compiles for a component
 // and for the tests, which run them off it.

@@ -58,19 +58,20 @@ final class IcalClassesTest extends TestCase
         $crate = Tables::of('ical');
         $own = new Limits();
         self::assertSame(
+            $crate['LIMITS'],
             [
-                $crate['MOST_BYTES'], $crate['MOST_LINE_BYTES'], $crate['MOST_COMPONENTS'],
-                $crate['MOST_PROPERTIES'], $crate['MOST_PARAMS'], $crate['MOST_DEPTH'],
-            ],
-            [
-                Limits::MOST_BYTES, Limits::MOST_LINE_BYTES, Limits::MOST_COMPONENTS,
-                Limits::MOST_PROPERTIES, Limits::MOST_PARAMS, Limits::MOST_DEPTH,
+                'bytes' => Limits::BYTES,
+                'components' => Limits::COMPONENTS,
+                'depth' => Limits::DEPTH,
+                'line_bytes' => Limits::LINE_BYTES,
+                'params' => Limits::PARAMS,
+                'properties' => Limits::PROPERTIES,
             ],
         );
         self::assertSame(
             [
-                Limits::MOST_BYTES, Limits::MOST_LINE_BYTES, Limits::MOST_COMPONENTS,
-                Limits::MOST_PROPERTIES, Limits::MOST_PARAMS, Limits::MOST_DEPTH,
+                Limits::BYTES, Limits::LINE_BYTES, Limits::COMPONENTS,
+                Limits::PROPERTIES, Limits::PARAMS, Limits::DEPTH,
             ],
             self::most($own),
         );
@@ -78,7 +79,9 @@ final class IcalClassesTest extends TestCase
         self::assertSame([1, 2, 3, 4, 5, 6], self::most($set));
         self::assertSame($crate['MOST_OCCURRENCES'], Expansion::MOST_OCCURRENCES);
         self::assertSame($crate['MOST_FIRINGS'], Alarms::MOST_FIRINGS);
+        self::assertSame($crate['MOST_FIRINGS_TRIED'], Alarms::MOST_FIRINGS_TRIED);
         self::assertSame($crate['MOST_LINE_OCTETS'], Text::MOST_LINE_OCTETS);
+        self::assertSame($crate['MOST_VALUES_OF_A_PROPERTY'], Text::MOST_VALUES_OF_A_PROPERTY);
         self::assertIsArray($crate['KINDS']);
         self::assertSame(array_column($crate['KINDS'], 0), array_column(Reason::cases(), 'value'));
     }
@@ -117,9 +120,35 @@ final class IcalClassesTest extends TestCase
         [$found] = $calendar->occurrences($window, $zones)->occurrences();
         self::assertSame('07:00', $found->starts->format('H:i'));
         self::assertStringContainsString("BEGIN:VTIMEZONE\r\n", $calendar->withTimeZones($zones)->write());
-        $unknown = Printing::thrown(static fn(): mixed => $calendar->occurrences($window));
+        $passed = $calendar->occurrences($window);
+        self::assertSame([], $passed->occurrences());
+        $unknown = Printing::thrown(static fn(): mixed => $passed->strict());
         self::assertInstanceOf(IcalError::class, $unknown);
         self::assertSame(Reason::Zone, $unknown->reason);
+    }
+
+    public function testAnEventThatCannotBeReadHidesNoOtherAndItsTimeIsNotCalledFree(): void
+    {
+        $file = implode("\r\n", [
+            'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:bad', 'DTSTART:tomorrow', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:read',
+            'DTSTART:20260701T090000Z', 'DTEND:20260701T100000Z', 'END:VEVENT', 'END:VCALENDAR', '',
+        ]);
+        $calendar = Calendar::read($file);
+        $window = new Window(new DateTimeImmutable('2026-07-01'), new DateTimeImmutable('2026-07-02'));
+        $events = $calendar->events();
+        self::assertSame(['read'], array_map(static fn(Event $event): ?string => $event->uid(), $events->events()));
+        $busy = $calendar->busy($window);
+        self::assertCount(1, $busy->atLeast());
+        foreach ([$events, $calendar->occurrences($window), $calendar->alarms($window), $busy] as $answer) {
+            [$why] = $answer->unread;
+            self::assertSame([Reason::Value, 4], [$why->reason, $why->fileLine]);
+            self::assertSame('line 4: a value cannot be read or written as its type', $why->getMessage());
+        }
+        foreach ([$events->strict(...), $busy->periods(...)] as $asked) {
+            $refused = Printing::thrown(static fn(): mixed => $asked());
+            self::assertInstanceOf(IcalError::class, $refused);
+            self::assertSame([Reason::Value, 4], [$refused->reason, $refused->fileLine]);
+        }
     }
 
     /** @return array<string, array{Closure(): mixed, class-string<Throwable>, string}> */
@@ -237,7 +266,7 @@ final class IcalClassesTest extends TestCase
             static fn(string $line): bool => str_starts_with($line, 'BEGIN:'),
         ));
         $read = Calendar::read($file);
-        [$event, $free] = [$read->events()[0], $read->freeBusy()[0]];
+        [$event, $free] = [$read->events()->strict()[0], $read->freeBusy()[0]];
         self::assertSame(
             [$event->line, $event->alarms()[0]->line, $free->line, $free->components()[0]->line],
             array_map(static fn(int $at): int => $at + 1, \array_slice($begins, 1)),
@@ -302,8 +331,23 @@ final class IcalClassesTest extends TestCase
         self::assertSame('CATEGORIES', $component->find('Categories')?->name);
         self::assertCount(2, $component->findAll('categories'));
         self::assertNull($component->find('SUMMARY'));
-        $read = Calendar::read(new Calendar(self::PRODUCT)->withComponent($component)->write())->component();
+        $written = new Calendar(self::PRODUCT)->withComponent($component)->write();
+        $read = Calendar::read($written)->component();
         self::assertSame([4, 5], [$read->components()[0]->line, $read->components()[0]->properties()[0]->line]);
+        // The bytes of the lines before the one each starts on, each with its end.
+        $before = static fn(int $line): int => array_sum(array_map(
+            static fn(string $each): int => \strlen($each) + 2,
+            \array_slice(explode("\r\n", $written), 0, $line - 1),
+        ));
+        self::assertSame(
+            [$before(4), $before(5), null, null],
+            [
+                $read->components()[0]->at,
+                $read->components()[0]->properties()[0]->at,
+                $component->at,
+                $property->at,
+            ],
+        );
         self::assertSame('1@x', Event::read(self::event(When::date(2026, 7, 1))->toComponent())->uid());
     }
 
@@ -314,8 +358,15 @@ final class IcalClassesTest extends TestCase
         self::assertInstanceOf(IcalError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(
-            [Reason::Syntax, Reason::Syntax, 'syntax', 3, null],
-            [$refused->reason, $refused->reason(), $refused->kind(), $refused->fileLine, $refused->most],
+            [Reason::Syntax, Reason::Syntax, 'syntax', 30, 3, null],
+            [
+                $refused->reason,
+                $refused->reason(),
+                $refused->kind(),
+                $refused->at,
+                $refused->fileLine,
+                $refused->most,
+            ],
         );
         self::assertStringNotContainsString('n0t-a-line', $refused->getMessage());
         self::assertContains('ical.kind.syntax', Said::ids($refused->said()));
@@ -324,7 +375,10 @@ final class IcalClassesTest extends TestCase
         self::assertSame($refused->getMessage(), $refused->explain($code)->detail());
         $large = Printing::thrown(static fn(): mixed => Calendar::readAll($file, new Limits()->bytes(9)));
         self::assertInstanceOf(IcalError::class, $large);
-        self::assertSame([Reason::TooLarge, null, 9], [$large->reason, $large->fileLine, $large->most]);
+        self::assertSame(
+            [Reason::TooLarge, null, null, 9],
+            [$large->reason, $large->at, $large->fileLine, $large->most],
+        );
     }
 
     public function testEachLimitAFileIsRefusedForIsTheOneItPassed(): void
@@ -419,6 +473,24 @@ final class IcalClassesTest extends TestCase
         $refused = Printing::thrown(static fn(): mixed => Component::timeZone('UTC', 2026, 70_000));
         self::assertInstanceOf(IcalError::class, $refused);
         self::assertSame(Reason::Year, $refused->reason);
+    }
+
+    public function testARecurrenceItsReaderRefusesIsRefusedWhenWritten(): void
+    {
+        $unstarted = new Event('1@x', new DateTimeImmutable('2026-01-01T00:00:00Z'))
+            ->withRule(new Rule('FREQ=DAILY;COUNT=3'));
+        $mixed = self::event(When::date(2026, 7, 1))->withRdate(When::floating(2026, 7, 2, 9, 0));
+        foreach ([$unstarted, $mixed] as $event) {
+            $refused = Printing::thrown(static fn(): mixed => $event->toComponent());
+            self::assertInstanceOf(IcalError::class, $refused);
+            self::assertSame(
+                [Reason::Recurrence, 'recurrence', null],
+                [$refused->reason, $refused->kind(), $refused->fileLine],
+            );
+            $written = Printing::thrown(static fn(): mixed => new Calendar(self::PRODUCT)->withEvent($event));
+            self::assertInstanceOf(IcalError::class, $written);
+            self::assertSame(Reason::Recurrence, $written->reason);
+        }
     }
 
     /** @return list<int> */

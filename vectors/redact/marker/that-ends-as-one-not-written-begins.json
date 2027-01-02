@@ -9,13 +9,13 @@
           "value": "hunter2"
         }
       ],
-      "marker": "x["
+      "marker": "xy["
     },
     "text": "hunter2 x"
   },
   "expect": {
     "ok": {
-      "text": "x[ x",
+      "text": "xy[ x",
       "report": {
         "known:DB": 1
       }

@@ -12,7 +12,8 @@ use crate::bindings::exports::nightworksio::lunarlight::redact::{
     Refusal, Report, Rules, Shape, Sighting, Spelling, ToldBorrow,
 };
 use crate::bindings::exports::nightworksio::lunarlight::secret::{Secret, SecretBorrow};
-use crate::crossing::{Request, answered, counted, exposed, held, kind, length, listed, quiet};
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
+use crate::crossing::{self, Request, answered, counted, handle, kind, length, listed, quiet};
 use crate::secret::Held;
 
 /// What the failure is about, as its case holds it: the marker, or the name
@@ -37,10 +38,6 @@ impl From<Failed> for Failure {
 const fn name(spelling: Spelling) -> &'static str {
     match spelling {
         Spelling::Written => "written",
-        Spelling::Url => "url",
-        Spelling::Form => "form",
-        Spelling::FormSpaced => "form_spaced",
-        Spelling::Json => "json",
         Spelling::Base64 => "base64",
         Spelling::Base64Unpadded => "base64_unpadded",
         Spelling::Base64url => "base64url",
@@ -49,10 +46,14 @@ const fn name(spelling: Spelling) -> &'static str {
 }
 
 /// What was removed, by the rule that did.
-fn report(written: &str) -> Report {
+///
+/// # Errors
+///
+/// As [`answered`].
+fn report(written: &str) -> Result<Report, Failed> {
     use std::collections::BTreeMap;
-    let counts: BTreeMap<String, u64> = answered(written).unwrap_or_default();
-    counts.into_iter().collect()
+    let counts: BTreeMap<String, u64> = answered(written)?;
+    Ok(counts.into_iter().collect())
 }
 
 /// A redactor.
@@ -65,12 +66,9 @@ impl GuestRedactor for Ruled {
         Ok(Redactor::new(Self(redactor)))
     }
 
-    fn text(&self, text: String) -> Redacted {
+    fn text(&self, text: String) -> Result<Redacted, Failure> {
         // Nothing of the text is handed on where the answer cannot be read.
-        answered(&self.0.text(&text)).unwrap_or_else(|_| Redacted {
-            text: String::new(),
-            report: Vec::new(),
-        })
+        Ok(answered(&self.0.text(&text))?)
     }
 
     fn texts(&self, texts: Vec<String>) -> Result<Vec<Redacted>, Failure> {
@@ -78,13 +76,15 @@ impl GuestRedactor for Ruled {
     }
 
     fn taken(&self, text: String) -> Vec<Secret> {
-        let taken = zeroize::Zeroizing::new(self.0.taken(&text));
-        let taken: Vec<String> = answered(&taken).unwrap_or_default();
-        taken.into_iter().map(held).collect()
+        self.0.taken(&text).into_iter().map(handle).collect()
     }
 
-    fn scan(&self, text: String) -> Vec<Sighting> {
-        answered(&self.0.scan(&text)).unwrap_or_default()
+    fn scan(&self, text: String) -> Result<Vec<Sighting>, Failure> {
+        Ok(answered(&self.0.scan(&text))?)
+    }
+
+    fn left_out(&self) -> Result<Vec<Option<String>>, Failure> {
+        Ok(answered(&self.0.left_out())?)
     }
 
     fn is_marker(&self, text: String) -> bool {
@@ -113,8 +113,8 @@ impl GuestChunks for Streamed {
         self.0.borrow_mut().finish()
     }
 
-    fn report(&self) -> Report {
-        report(&self.0.borrow().report())
+    fn report(&self) -> Result<Report, Failure> {
+        Ok(report(&self.0.borrow().report())?)
     }
 }
 
@@ -163,12 +163,15 @@ impl GuestTold for Clock {
         Self(redact::Told::new())
     }
 
-    fn set(&self, milliseconds: f64) {
-        self.0.set(milliseconds);
+    fn set(&self, now: Option<Instant>) -> Result<(), Failure> {
+        // Told none first, so that none is told where this one is refused.
+        self.0.set(None);
+        self.0.set(now.map(crossing::instant).transpose()?);
+        Ok(())
     }
 
-    fn now(&self) -> f64 {
-        self.0.now()
+    fn now(&self) -> Option<Instant> {
+        self.0.now().map(crossing::answered_instant)
     }
 }
 
@@ -187,15 +190,15 @@ impl GuestLearned for Kept {
         Ok(learned(made))
     }
 
-    fn told(&self, told: ToldBorrow<'_>) -> Learned {
-        learned(self.0.told(&told.get::<Clock>().0))
+    fn told(&self, told: ToldBorrow<'_>) -> Result<Learned, Failure> {
+        Ok(learned(self.0.told(&told.get::<Clock>().0)?))
     }
 
-    fn margin(&self, seconds: f64) -> Result<Learned, Failure> {
+    fn margin(&self, seconds: u64) -> Result<Learned, Failure> {
         Ok(learned(self.0.margin(seconds)?))
     }
 
-    fn retained(&self, seconds: f64) -> Result<Learned, Failure> {
+    fn retained(&self, seconds: u64) -> Result<Learned, Failure> {
         Ok(learned(self.0.retained(seconds)?))
     }
 
@@ -203,16 +206,17 @@ impl GuestLearned for Kept {
         Ok(learned(self.0.crowded_past(many)?))
     }
 
-    fn spelled(&self) -> Learned {
-        learned(self.0.spelled())
+    fn spelled(&self) -> Result<Learned, Failure> {
+        Ok(learned(self.0.spelled()?))
     }
 
     fn keep(&self, secret: SecretBorrow<'_>) -> Result<(), Failure> {
         Ok(self.0.keep(&secret.get::<Held>().0)?)
     }
 
-    fn keep_until(&self, secret: SecretBorrow<'_>, milliseconds: f64) -> Result<(), Failure> {
-        Ok(self.0.keep_until(&secret.get::<Held>().0, milliseconds)?)
+    fn keep_until(&self, secret: SecretBorrow<'_>, expires: Instant) -> Result<(), Failure> {
+        let expires = crossing::instant(expires)?;
+        Ok(self.0.keep_until(&secret.get::<Held>().0, expires)?)
     }
 
     fn sent(&self, text: HandedText<'_>) -> Result<(), Failure> {
@@ -264,12 +268,15 @@ impl Guest for Component {
     }
 
     fn spelled(spelling: Spelling, value: SecretBorrow<'_>) -> Result<Secret, Failure> {
-        Ok(held(redact::spelled(name(spelling), exposed(&value)?)?))
+        quiet();
+        let value = &value.get::<Held>().0;
+        Ok(handle(redact::spelled(name(spelling), value)?))
     }
 
     fn spellings(value: SecretBorrow<'_>, either_case: bool) -> Result<Vec<Secret>, Failure> {
-        let spelled = zeroize::Zeroizing::new(redact::spellings(exposed(&value)?, either_case));
-        let spelled: Vec<String> = answered(&spelled)?;
-        Ok(spelled.into_iter().map(held).collect())
+        quiet();
+        let value = &value.get::<Held>().0;
+        let spelled = redact::spellings(value, either_case)?;
+        Ok(spelled.into_iter().map(handle).collect())
     }
 }

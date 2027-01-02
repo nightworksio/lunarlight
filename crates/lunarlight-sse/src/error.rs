@@ -16,18 +16,18 @@ pub enum Error {
     /// its end has arrived.
     LineTooLong {
         /// The most bytes a line may have.
-        limit: usize,
+        most: usize,
     },
     /// An event's data, its lines joined, is longer than `limit` bytes.
     EventTooLarge {
         /// The most bytes an event's data may have.
-        limit: usize,
+        most: usize,
     },
     /// The line being read and the event being gathered hold more than
     /// `limit` bytes between them.
     HeldTooMuch {
         /// The most bytes held at once.
-        limit: usize,
+        most: usize,
     },
     /// An id to be written holds a line break, which would end its line and
     /// start another field.
@@ -69,9 +69,9 @@ impl Error {
 impl Error {
     fn message(self) -> Message<'static> {
         match self {
-            Self::LineTooLong { limit } => messages::stream_line_too_long(limit),
-            Self::EventTooLarge { limit } => messages::stream_event_too_large(limit),
-            Self::HeldTooMuch { limit } => messages::stream_held_too_much(limit),
+            Self::LineTooLong { most } => messages::stream_line_too_long(most),
+            Self::EventTooLarge { most } => messages::stream_event_too_large(most),
+            Self::HeldTooMuch { most } => messages::stream_held_too_much(most),
             Self::IdBreaksLine => messages::frame_id_breaks_line(),
             Self::IdHoldsNull => messages::frame_id_holds_null(),
             Self::IdUnsendable => messages::frame_id_unsendable(),
@@ -93,32 +93,32 @@ mod tests {
     fn each_error_has_a_kind_and_a_message_without_the_stream() {
         let errors = [
             (
-                Error::LineTooLong { limit: 4 },
+                Error::LineTooLong { most: 4 },
                 "line_too_long",
                 "the stream has a line longer than 4 bytes",
             ),
             (
-                Error::EventTooLarge { limit: 5 },
+                Error::EventTooLarge { most: 5 },
                 "event_too_large",
                 "the stream has an event larger than 5 bytes",
             ),
             (
-                Error::HeldTooMuch { limit: 6 },
+                Error::HeldTooMuch { most: 6 },
                 "held_too_much",
                 "the stream asks to hold more than 6 bytes",
             ),
             (
-                Error::LineTooLong { limit: 1 },
+                Error::LineTooLong { most: 1 },
                 "line_too_long",
                 "the stream has a line longer than 1 byte",
             ),
             (
-                Error::EventTooLarge { limit: 1 },
+                Error::EventTooLarge { most: 1 },
                 "event_too_large",
                 "the stream has an event larger than 1 byte",
             ),
             (
-                Error::HeldTooMuch { limit: 1 },
+                Error::HeldTooMuch { most: 1 },
                 "held_too_much",
                 "the stream asks to hold more than 1 byte",
             ),

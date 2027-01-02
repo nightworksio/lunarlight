@@ -39,7 +39,14 @@ final class Vectors {
     /** The file that marks a directory of vectors the crate alone answers. */
     private static final String CRATE_ONLY = "CRATE-ONLY.md";
 
-    private static final List<String> SEAMED = Arrays.asList("redact", "webhook");
+    /**
+     * The file that marks a directory of vectors the bridge carries no form of, which every
+     * package here is a layer over. What a package passes over is marked where the vectors are, so
+     * no answer keeps a list of its own.
+     */
+    private static final String PASSED_OVER = "PASSED-OVER-BY-BRIDGE.md";
+
+    private static final List<String> SEAMED = Arrays.asList("openid", "redact", "webhook");
 
     private final File root;
     private final Predicate<String> asked;
@@ -194,8 +201,7 @@ final class Vectors {
         }
         Map<String, @Nullable Object> given = Json.object(written);
         Bound bound = Bound.to(Json.texts(given.get("hosts")).toArray(new String[0]));
-        return Secret.of(value)
-                .named(Json.text(given.get("name")))
+        return Secret.named(Json.text(given.get("name")), value)
                 .boundTo(holds(given.get("plain")) ? bound.overPlain() : bound);
     }
 
@@ -239,7 +245,10 @@ final class Vectors {
         Arrays.sort(files);
         for (File file : files) {
             String name = below + file.getName();
-            if (new File(file, CRATE_ONLY).exists()) {
+            // A name that begins with a full stop is no vector, such as an editor's own file.
+            if (file.getName().startsWith(".")
+                    || new File(file, CRATE_ONLY).exists()
+                    || new File(file, PASSED_OVER).exists()) {
                 continue;
             }
             if (file.isDirectory()) {

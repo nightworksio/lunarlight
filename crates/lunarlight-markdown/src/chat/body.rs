@@ -24,14 +24,6 @@ pub(crate) fn write<'e>(profile: &Profile, events: impl Iterator<Item = &'e Even
     writer.root.trim().to_owned()
 }
 
-/// Text read but not yet written: the text or the inline code of steps in
-/// a row, written as one, so that a run cut into several steps is escaped
-/// as the run it is.
-enum Held {
-    Text(String),
-    Code(String),
-}
-
 struct Writer<'p> {
     profile: &'p Profile<'p>,
     root: String,
@@ -47,7 +39,9 @@ struct Writer<'p> {
     code: bool,
     /// Whether what is written next is kept apart from what was by a space.
     spaced: bool,
-    held: Option<Held>,
+    /// Text read but not yet written: that of steps in a row is written as
+    /// one, so that a run cut into several steps is escaped as the run it is.
+    held: Option<String>,
 }
 
 impl Writer<'_> {
@@ -84,30 +78,25 @@ impl Writer<'_> {
     }
 
     fn flush(&mut self) {
-        match self.held.take() {
-            Some(Held::Text(text)) => {
-                let text = self.escape(&text);
-                self.push(&text);
-            }
-            Some(Held::Code(code)) => self.inline_code(&code),
-            None => {}
+        if let Some(text) = self.held.take() {
+            let text = self.escape(&text);
+            self.push(&text);
         }
     }
 
     fn event(&mut self, event: &Event) {
-        match (event, &mut self.held) {
-            (Event::Text(text), Some(Held::Text(held)))
-            | (Event::Code(text), Some(Held::Code(held))) => {
-                held.push_str(text);
-                return;
-            }
-            _ => self.flush(),
+        if let (Event::Text(text), Some(held)) = (event, &mut self.held) {
+            held.push_str(text);
+            return;
         }
+        self.flush();
         match event {
             Event::Start(tag) => self.start(tag),
             Event::End(end) => self.end(*end),
-            Event::Text(text) => self.held = Some(Held::Text(text.clone())),
-            Event::Code(code) => self.held = Some(Held::Code(code.clone())),
+            Event::Text(text) => self.held = Some(text.clone()),
+            // Something stands between any two of these in a text, and the
+            // parts of one that was cut are joined again where they are.
+            Event::Code(code) => self.inline_code(code),
             Event::Break => self.push("\n"),
             Event::Rule => {
                 self.block();

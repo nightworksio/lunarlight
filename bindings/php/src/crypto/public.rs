@@ -15,7 +15,7 @@ use lunarlight_crypto::{
 
 use super::{CoseKey, Curve, KeyError, KeyKind};
 use crate::number::whole;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// A public key: what checks a signature, and what is published so that
 /// others can. It is read from a `SubjectPublicKeyInfo`, an RSA key's
@@ -195,15 +195,15 @@ impl PublicKey {
     }
 
     /// Whether the key is taken as `takes()` says, with an RSA modulus of
-    /// `fewest_bits` bits or more in place of `PublicKey::FEWEST_RSA_BITS`:
+    /// `fewestBits` bits or more in place of `PublicKey::FEWEST_RSA_BITS`:
     /// a rule about key sizes is the caller's, one that has promised to
     /// take what another verifier takes. A count below zero is none.
     ///
     /// # Errors
     ///
     /// As `kind()`.
-    pub fn takes_from(&self, fewest_bits: i64) -> Result<bool, PhpException> {
-        let fewest = usize::try_from(fewest_bits).unwrap_or(0);
+    pub fn takes_from(&self, fewestBits: i64) -> Result<bool, PhpException> {
+        let fewest = usize::try_from(fewestBits).unwrap_or(0);
         Ok(self.key()?.takes_from(fewest))
     }
 
@@ -278,7 +278,7 @@ impl PublicKey {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     pub(crate) fn key(&self) -> Result<&lunarlight_crypto::PublicKey, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 
     /// The object of `key`.

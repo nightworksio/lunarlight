@@ -96,15 +96,17 @@
       "the data is in a character encoding that is not written"
     ]
   ],
+  "LIMITS": {
+    "bytes": 1048576,
+    "depth": 128,
+    "events": 1000,
+    "extensions": 64
+  },
   "MODES": [
     "binary",
     "structured",
     "batched"
   ],
-  "MOST_BYTES": 1048576,
-  "MOST_DEPTH": 128,
-  "MOST_EVENTS": 1000,
-  "MOST_EXTENSIONS": 64,
   "MOST_NAME_BYTES": 64,
   "SPEC_VERSION": "1.0"
 }

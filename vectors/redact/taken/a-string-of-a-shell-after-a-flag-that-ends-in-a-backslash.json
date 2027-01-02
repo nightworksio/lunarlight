@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "taken/a-string-of-a-shell-after-a-flag-that-ends-in-a-backslash",
+  "input": {
+    "taken": "'--password '\n\\'token=<<<'"
+  },
+  "expect": {
+    "ok": {
+      "text": "'--password [REDACTED]\n[REDACTED][REDACTED]",
+      "taken": [
+        "'",
+        "\\'token=<<<",
+        "'"
+      ]
+    }
+  }
+}

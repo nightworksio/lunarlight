@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["http", "client", "api", "problem", "session"]
+categories = ["web-programming::http-client"]
 
 [features]
 # `ClientError` converts into a `lunarlight_problem::Problem`. Off by
@@ -17,11 +19,16 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The request, the answer and the port one is sent through.
 lunarlight-http.workspace = true
+# An answer and a problem read as a stranger's JSON is: within bounds, with
+# each key of an object once, and each struct from an object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
 # The address asked and each header, which may carry a credential.
 lunarlight-secret.workspace = true
+# Another system's words, held with every credential in them withheld.
+lunarlight-withheld.workspace = true
 # The application's own types, written and read as JSON.
 serde.workspace = true
 serde_json.workspace = true
@@ -34,3 +41,6 @@ lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

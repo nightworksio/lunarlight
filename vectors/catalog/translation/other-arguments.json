@@ -1,0 +1,26 @@
+{
+  "component": "catalog",
+  "case": "translation/other-arguments",
+  "input": {
+    "english": "[door.asked]\nnote = \"On the door.\"\nmessage = '{$n} at the door: {$who}'\nmost = 30\narguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\narguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 8 }\n",
+    "language": "nl",
+    "message": "{$n} voor de deur: {$wie}",
+    "state": "reviewed"
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "other_arguments",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "missing argument \"who\""
+      },
+      {
+        "kind": "other_arguments",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "unknown argument \"wie\""
+      }
+    ]
+  }
+}

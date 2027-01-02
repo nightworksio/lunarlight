@@ -2,7 +2,6 @@
 // request shows, the flow, and how each refusal is said and explained.
 import { inspect } from 'node:util';
 
-import { base64url } from '@nightworksio/lunarlight-crypto';
 import { type BaseFault, Credential, HttpError } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -20,6 +19,7 @@ import {
     unreachable,
     variable,
 } from '../src/index.ts';
+import { base64url } from '@nightworksio/lunarlight-encoding';
 
 const REQUEST_TOKEN = 'an-invented-request-token';
 
@@ -97,7 +97,9 @@ test('the flow asks once and is done with the token', () => {
 });
 
 test('an answer whose token is empty or no text holds no token', () => {
-    for (const body of ['{"value":""}', '{"value":1}', '{}']) {
+    // Of two tokens under one name another reader may hand on the first.
+    const twice = '{"value":"a.b.c","value":"a.b.c"}';
+    for (const body of ['{"value":""}', '{"value":1}', '{}', twice]) {
         let thrown: unknown;
         try {
             asked().read({ status: 200, headers: [], body });
@@ -126,11 +128,11 @@ test('an answer too long names the limit that held, and none where it names none
         kind: 'too_long',
         mostBytes: 1,
         message:
-            'GitHub Actions answered the request for an ID token with more than is read, which is 1 byte',
+            'GitHub Actions answered the request for an ID token with more than is read, which is 1 byte (200)',
     });
     expect(refused().mostBytes).toBeUndefined();
     expect(refused().message).toBe(
-        'GitHub Actions answered the request for an ID token with more than is read',
+        'GitHub Actions answered the request for an ID token with more than is read (200)',
     );
 });
 
@@ -144,7 +146,7 @@ test('a refusal that said nothing is said without a colon', () => {
     expect(thrown).toBeInstanceOf(IdTokenError);
     expect((thrown as IdTokenError).answered).toBe('');
     expect((thrown as IdTokenError).message).toBe(
-        'GitHub Actions refused the request for an ID token with 403',
+        'GitHub Actions refused the request for an ID token (403)',
     );
 });
 
@@ -166,7 +168,7 @@ test('a refusal keeps its status and what was said, withheld', () => {
     expect(thrown?.status).toBe(401);
     expect(thrown?.answered).not.toContain(token);
     expect(
-        thrown?.message.startsWith('GitHub Actions refused the request for an ID token with 401: '),
+        thrown?.message.startsWith('GitHub Actions refused the request for an ID token (401): '),
     ).toBe(true);
     expect(thrown?.cause).toBeDefined();
 });
@@ -418,7 +420,7 @@ test('github is asked with a URL and a token the caller holds', () => {
 test('a refusal carries the id and the arguments of what it says', () => {
     const down = new HttpError('unconnected', 'https://token.example/', 'down');
     expect(JSON.stringify(new IdTokenError('unreachable', undefined, down).said)).toBe(
-        '{"id":"ci.part.unanswered","arguments":{"what":{"id":"ci.id_token.unreachable","arguments":{}},"reason":{"id":"http.unanswered.unconnected","arguments":{"url":null,"reason":null}}}}',
+        '{"id":"said.joined.because","arguments":{"what":{"id":"ci.id_token.unreachable","arguments":{}},"reason":{"id":"http.unanswered.unconnected","arguments":{"url":null,"reason":null}}}}',
     );
     expect(JSON.stringify(new IdTokenError('address', 'gitlab_ci').said)).toBe(
         '{"id":"ci.id_token.address","arguments":{"ci":"GitLab CI"}}',

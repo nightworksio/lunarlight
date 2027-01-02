@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/localhost-where-it-is-offered-beyond",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": true,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

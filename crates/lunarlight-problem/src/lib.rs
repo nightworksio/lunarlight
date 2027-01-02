@@ -41,7 +41,8 @@
 //!   layer implement it here, because that layer is below this crate and
 //!   cannot name it: `SecretError`, `lunarlight_lines::Error`,
 //!   `DecodeError` and a reader's `Refusal`, the last as its kind explains
-//!   itself, always, `lunarlight_glob::Error` with the `glob` feature,
+//!   itself, and a reader's `ByteRefusal`, as its kind says in [`Unread`]
+//!   and whether it is a limit, always, `lunarlight_glob::Error` with the `glob` feature,
 //!   `lunarlight_rand::RandomError` with the `rand` feature,
 //!   `lunarlight_ip::Error` with the `ip` feature,
 //!   `lunarlight_idna::Error` with the `idna` feature,
@@ -52,15 +53,18 @@
 //!   `lunarlight_lock::TooManyKeys` with the `lock` feature and
 //!   `lunarlight_textmark::Error` with the `textmark` feature, each off by
 //!   default.
-//! - What every problem's wording passes through: [`withheld`], which keeps a
-//!   credential out of it, [`still_failing`], for a failure that survived
-//!   being tried again, and [`plural`], for a count in a sentence.
+//! - What every problem's wording passes through: `lunarlight-secret`'s
+//!   [`withheld`](lunarlight_withheld), which keeps a credential out
+//!   of it, and [`still_failing`], for a failure that survived being tried
+//!   again.
 //! - [`Retry`], how often to try and how long to wait in between, each wait
 //!   twice the one before as `lunarlight-backoff` works it out. Nothing here
 //!   waits: the caller does, and hands over how many attempts it made. [`file`](mod@file) has the
 //!   sentences every reader of a file says when it cannot read or change one.
 //! - `index`, behind the feature of that name: the error index, and the check
-//!   that no published code is removed or reused.
+//!   that no published code is removed, reused, moved to another `type` or
+//!   answered with another status, and that each `type` points at its code's
+//!   heading on the page.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -91,7 +95,6 @@ mod member;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
-pub mod plural;
 mod problem;
 #[cfg(feature = "rand")]
 mod rand;
@@ -113,7 +116,7 @@ mod wire;
 
 pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained, means_something};
 pub use folded::{Repeated, folded};
-pub use lunarlight_secret::withheld;
+pub use lines::Unread;
 pub use member::{
     MOST_MEMBER_BYTES, MOST_MEMBER_DEPTH, MOST_MEMBER_NAME, MOST_MEMBERS, MemberError,
 };

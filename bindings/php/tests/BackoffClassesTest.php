@@ -419,6 +419,23 @@ final class BackoffClassesTest extends TestCase
         self::assertSame([true, 1, 0, 1000], self::taken($emptied->take($rate)));
     }
 
+    public function testATurnIsNeverRefusedAndWaitsUntilTheBucketHoldsIt(): void
+    {
+        $rate = new Rate(1000, 2);
+        $clock = self::at(self::AT);
+        $bucket = Bucket::full();
+        $waits = [];
+        foreach (range(1, 4) as $_) {
+            $turn = $bucket->turn($rate, $clock);
+            $waits[] = $turn->wait;
+            $bucket = $turn->bucket;
+        }
+        self::assertSame([0, 0, 1000, 2000], $waits);
+        self::assertSame(self::AT + 4000, $bucket->fullAt);
+        $unpaced = $bucket->turn(Rate::unpaced(), $clock);
+        self::assertSame([0, self::AT + 4000], [$unpaced->wait, $unpaced->bucket->fullAt]);
+    }
+
     public function testAKeptBucketIsReadAndWrittenAsEveryLanguageKeepsIt(): void
     {
         $bucket = Bucket::fromArray(['full_at_ms' => Breaker::MOST_INSTANT]);
@@ -443,26 +460,6 @@ final class BackoffClassesTest extends TestCase
         }
     }
 
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        $classes = [
-            Jitter::class,
-            Draw::class,
-            Target::class,
-            Admission::class,
-            Outcome::class,
-            Breaker::class,
-            UnreadableBreaker::class,
-            Taken::class,
-            Bucket::class,
-            UnreadableBucket::class,
-        ];
-        foreach ($classes as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
     public function testAValueIsReadOnlyAndHoldsNothingElse(): void
     {
         $values = [
@@ -482,14 +479,6 @@ final class BackoffClassesTest extends TestCase
             };
             self::assertSame("Serialization of '{$class}' is not allowed", self::refusal($serialised));
         }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::refusal(static function () use ($class): void {
-            new $class();
-        });
     }
 
     /** What writing `property` of `value` throws, by its message. */

@@ -302,6 +302,8 @@ assert_eq!(kind("Save changes", &thresholds), Kind::Prose);
 assert_eq!(kind("https://example.com/a", &thresholds), Kind::Url);
 assert_eq!(kind("user_id", &thresholds), Kind::Identifier(Style::Snake));
 assert_eq!(kind("yyyy-MM-dd", &thresholds), Kind::Pattern(PatternKind::Date));
+assert_eq!(kind("#ff8800", &thresholds), Kind::Color);
+assert_eq!(kind("0xFF", &thresholds), Kind::Number);
 assert_eq!(kind("x", &thresholds), Kind::Other);
 ```
 
@@ -332,7 +334,7 @@ assert_eq!(lines.line(3).map(|line| line.content), Some(22..27));
 ```
 
 See the [crate README](../../crates/lunarlight-lines/README.md) and
-[the spec](../spec/l0.md).
+[the spec](../spec/l0-text.md).
 
 ## `merge`
 
@@ -441,7 +443,8 @@ to are set where you compile it. See the
 ## `named`
 
 A closed set of values written as one name each, the same in every
-language, and the known name a misspelt one most likely meant:
+language, the known name a misspelt one most likely meant, and a name
+held to an alphabet and a bound:
 
 <!-- from: crates/lunarlight-named/src/lib.rs -->
 

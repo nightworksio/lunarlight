@@ -4,6 +4,7 @@
 use std::fmt;
 
 use lunarlight_http::{HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_json::strict::{self, Mark};
 use lunarlight_said::Message;
 use lunarlight_secret::{Misdirected, Secret, SecretText};
 use serde_json::Value as Json;
@@ -524,8 +525,15 @@ pub(crate) fn settled(
 /// `partialSuccess`'s count of those rejected, a number or a number in a
 /// string as proto3's JSON writes one; none where it says nothing that can
 /// be read.
+///
+/// The answer is read by `json`'s reader of a stranger's text, within as
+/// many bytes as the answer was bounded to, so one that names a member
+/// twice says nothing: of two counts another reader may keep the other.
 fn json_rejected(signal: Signal, body: &[u8]) -> u64 {
-    let read: Option<Json> = serde_json::from_slice(body).ok();
+    let within = lunarlight_json::Limits::new().bytes(body.len());
+    let read: Option<Json> = std::str::from_utf8(body)
+        .ok()
+        .and_then(|text| strict::unique(text, within, Mark::Refused).ok());
     let rejected = read.as_ref().and_then(|read| {
         read.get("partialSuccess")
             .and_then(|partial| partial.get(signal.rejected()))

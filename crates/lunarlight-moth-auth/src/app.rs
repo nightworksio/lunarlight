@@ -18,11 +18,12 @@ use lunarlight_moth::JobError;
 #[cfg(feature = "oauth")]
 use lunarlight_moth::RouteError;
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
+use lunarlight_said::Message;
 #[cfg(feature = "schedule")]
 use lunarlight_schedule::Schedule;
 #[cfg(feature = "access-key")]
 use lunarlight_signin::AccessKeys;
-use lunarlight_signin::{Bearers, IrrevocableSessions, Outbox, Sessions, SignInRefusal};
+use lunarlight_signin::{Bearers, IrrevocableSessions, Outbox, Sessions, SignInError};
 #[cfg(feature = "schedule")]
 use lunarlight_store::PageSize;
 use lunarlight_store::{Current, CurrentKv, Kv};
@@ -32,6 +33,7 @@ use crate::access::ApiAccess;
 #[cfg(feature = "access-key")]
 use crate::access_key::KeyAdmission;
 use crate::bearer::Carried;
+use crate::messages;
 use crate::outbox::Posting;
 use crate::session::Admitted;
 
@@ -46,7 +48,9 @@ pub const SWEEP_JOB: &str = "sign-in-sweep";
 /// [`SameOrigin`](crate::SameOrigin) a handler takes.
 ///
 /// An application admits bearer tokens one way and sessions one way: a
-/// second call of either replaces the first. An application one of whose
+/// second call of either is refused, an [`AdmitError`], since it would put
+/// tokens that outlive a reset, or sessions nobody can end, in place of
+/// those the first call said. An application one of whose
 /// routes takes a [`Bearer`](crate::Bearer) or a
 /// [`Session`](crate::Session) and that admits none does not start, since
 /// nothing could ever let a request past the route: its start names the
@@ -63,11 +67,11 @@ pub const SWEEP_JOB: &str = "sign-in-sweep";
 /// use lunarlight_rand::Undrawn;
 /// use lunarlight_secret::Secret;
 /// use lunarlight_signin::{Bearers, Sessions};
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 /// use lunarlight_token::Keys;
 ///
 /// let key = SharedKey::new(Secret::named("API_KEY", vec![7; 32]))?;
-/// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+/// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
 /// let sessions = Sessions::new().idle(Duration::from_mins(10));
 /// let app = App::new(())
 ///     .bearers(
@@ -76,8 +80,8 @@ pub const SWEEP_JOB: &str = "sign-in-sweep";
 ///         clock.clone(),
 ///         sessions.clone(),
 ///         Arc::clone(&kv),
-///     )
-///     .sessions(sessions, kv, clock)
+///     )?
+///     .sessions(sessions, kv, clock)?
 ///     .get("/me", |bearer: Bearer| async move {
 ///         bearer.subject().unwrap_or_default().to_owned()
 ///     })?;
@@ -90,7 +94,7 @@ pub trait AppAuth: Sized {
     /// reads, and holding it to its subject's sessions as `sessions`
     /// keeps them in `kv`: a token issued in the second they were last
     /// all ended, or before it, is refused
-    /// [`SignInRefusal::BearerEnded`]. So a password reset ends the
+    /// [`SignInError::BearerEnded`]. So a password reset ends the
     /// account's bearer tokens with its sessions.
     ///
     /// `sessions` and `kv` are the ones the application's sessions are
@@ -107,7 +111,10 @@ pub trait AppAuth: Sized {
     /// whose clock is ahead by some seconds has a token minted that long
     /// before an ending taken, so the minter's clock is kept in step
     /// with the application's.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// [`AdmitError::Bearers`] where it admits bearer tokens already.
     fn bearers<V, T, K>(
         self,
         bearers: Bearers,
@@ -115,7 +122,7 @@ pub trait AppAuth: Sized {
         clock: T,
         sessions: Sessions,
         kv: K,
-    ) -> Self
+    ) -> Result<Self, AdmitError>
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
@@ -132,8 +139,16 @@ pub trait AppAuth: Sized {
     /// account with a password, an operator's or another service's,
     /// which no reset is meant to end, and for an application that
     /// keeps no store.
-    #[must_use]
-    fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    ///
+    /// # Errors
+    ///
+    /// [`AdmitError::Bearers`] where it admits bearer tokens already.
+    fn bearers_outliving_resets<V, T>(
+        self,
+        bearers: Bearers,
+        verifier: V,
+        clock: T,
+    ) -> Result<Self, AdmitError>
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static;
@@ -155,8 +170,11 @@ pub trait AppAuth: Sized {
 
     /// The application, finding the session of each request it routes as
     /// `sessions` says, in `kv`, at the time `clock` reads.
-    #[must_use]
-    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
+    ///
+    /// # Errors
+    ///
+    /// [`AdmitError::Sessions`] where it admits sessions already.
+    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Result<Self, AdmitError>
     where
         K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static;
@@ -175,7 +193,7 @@ pub trait AppAuth: Sized {
     /// [`MaybeSession`](crate::MaybeSession) and a
     /// [`SameOrigin`](crate::SameOrigin) as it does of sessions in a store,
     /// and the application admits sessions one way: of this and
-    /// [`AppAuth::sessions`], the later call replaces the first.
+    /// [`AppAuth::sessions`], the later call is refused.
     ///
     /// ```
     /// use lunarlight_crypto::SharedKey;
@@ -185,20 +203,28 @@ pub trait AppAuth: Sized {
     /// use lunarlight_rand::Undrawn;
     /// use lunarlight_secret::Secret;
     /// use lunarlight_signin::{CookieKeys, IrrevocableSessions};
-    /// use lunarlight_testkit::FakeClock;
+    /// use lunarlight_testkit::StoppedClock;
     ///
     /// let key = SharedKey::new(Secret::named("COOKIE_KEY", vec![7; 32]))?;
     /// let sessions = IrrevocableSessions::new(CookieKeys::new(key)?);
     /// let app = App::new(())
-    ///     .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), FakeClock::default())
+    ///     .irrevocable_sessions(sessions, RustCrypto::new(Undrawn), StoppedClock::default())?
     ///     .get("/me", |session: Session| async move {
     ///         session.subject().to_owned()
     ///     })?;
     /// # drop(app);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    #[must_use]
-    fn irrevocable_sessions<S, T>(self, sessions: IrrevocableSessions, sealer: S, clock: T) -> Self
+    ///
+    /// # Errors
+    ///
+    /// [`AdmitError::Sessions`] where it admits sessions already.
+    fn irrevocable_sessions<S, T>(
+        self,
+        sessions: IrrevocableSessions,
+        sealer: S,
+        clock: T,
+    ) -> Result<Self, AdmitError>
     where
         S: Sealer + Send + 'static,
         T: Clock + Send + 'static;
@@ -225,7 +251,7 @@ pub trait AppAuth: Sized {
     /// use lunarlight_moth_auth::{AccessToken, ApiAccess, AppAuth, Scopes};
     /// use lunarlight_oauth::{Client, Introspector, ProtectedResource};
     /// use lunarlight_secret::Secret;
-    /// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+    /// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
     ///
     /// /// What reading the notes needs.
     /// struct Reads;
@@ -251,7 +277,7 @@ pub trait AppAuth: Sized {
     ///     .scope("notes:read");
     /// let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
     /// let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
-    /// let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+    /// let access = ApiAccess::introspected(api, issuer, http, StoppedClock::default())?;
     /// let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
     ///
     /// let asked = http::Request::get("/notes").header("authorization", "Bearer 2YotnFZ");
@@ -308,9 +334,9 @@ pub trait AppAuth: Sized {
     /// use lunarlight_signin::Sessions;
     /// use lunarlight_store::PageSize;
     /// use lunarlight_testkit::schedule::utc;
-    /// use lunarlight_testkit::{FakeClock, FakeKv};
+    /// use lunarlight_testkit::{FakeKv, StoppedClock};
     ///
-    /// let (kv, clock) = (Arc::new(FakeKv::default()), FakeClock::default());
+    /// let (kv, clock) = (Arc::new(FakeKv::default()), StoppedClock::default());
     /// let (hourly, size) = (utc("7 * * * *")?, PageSize::new(200)?);
     /// let app = App::new(()).sweep_sign_ins(Sessions::new(), kv, clock, (hourly, size))?;
     /// assert_eq!(app.jobs().next().map(|(name, _)| name), Some(SWEEP_JOB));
@@ -342,7 +368,7 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         clock: T,
         sessions: Sessions,
         kv: K,
-    ) -> Self
+    ) -> Result<Self, AdmitError>
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
@@ -350,15 +376,21 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
     {
         let mut admission = BearerAdmission::unheld(bearers, verifier, clock);
         admission.held = Some((sessions, CurrentKv::new(kv)));
-        self.admitting(admission)
+        once(self, admission, AdmitError::Bearers)
     }
 
-    fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
+    fn bearers_outliving_resets<V, T>(
+        self,
+        bearers: Bearers,
+        verifier: V,
+        clock: T,
+    ) -> Result<Self, AdmitError>
     where
         V: Verifier + Send + 'static,
         T: Clock + Send + 'static,
     {
-        self.admitting(BearerAdmission::unheld(bearers, verifier, clock))
+        let admission = BearerAdmission::unheld(bearers, verifier, clock);
+        once(self, admission, AdmitError::Bearers)
     }
 
     #[cfg(feature = "access-key")]
@@ -370,20 +402,27 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         self.admitting(KeyAdmission::new(keys, kv, clock))
     }
 
-    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
+    fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Result<Self, AdmitError>
     where
         K: Kv + Current + Send + 'static,
         T: Clock + Send + 'static,
     {
-        self.admitting(SessionAdmission::new(sessions, kv, clock))
+        let admission = SessionAdmission::new(sessions, kv, clock);
+        once(self, admission, AdmitError::Sessions)
     }
 
-    fn irrevocable_sessions<S, T>(self, sessions: IrrevocableSessions, sealer: S, clock: T) -> Self
+    fn irrevocable_sessions<S, T>(
+        self,
+        sessions: IrrevocableSessions,
+        sealer: S,
+        clock: T,
+    ) -> Result<Self, AdmitError>
     where
         S: Sealer + Send + 'static,
         T: Clock + Send + 'static,
     {
-        self.admitting(SessionAdmission::irrevocable(sessions, sealer, clock))
+        let admission = SessionAdmission::irrevocable(sessions, sealer, clock);
+        once(self, admission, AdmitError::Sessions)
     }
 
     #[cfg(feature = "oauth")]
@@ -417,13 +456,67 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
                 loop {
                     after = sessions.sweep(kv, clock, after, size).await?.next;
                     if after.is_none() {
-                        return Ok::<(), SignInRefusal>(());
+                        return Ok::<(), SignInError>(());
                     }
                 }
             }
         })
     }
 }
+
+/// `app`, admitting through `admission`, which is the first of its type, or
+/// `twice` where one is held already.
+fn once<C, H, A>(app: App<C, H>, admission: A, twice: AdmitError) -> Result<App<C, H>, AdmitError>
+where
+    C: Send + Sync + 'static,
+    H: Hold,
+    A: Admission + Send + 'static,
+{
+    if app.admits::<A>() {
+        return Err(twice);
+    }
+    Ok(app.admitting(admission))
+}
+
+/// Why an application did not take a way of admitting a credential: it
+/// admits that kind one way, and has one already.
+///
+/// The core puts a second admission of a type in place of the first, and a
+/// second call here would leave tokens that outlive a password reset, or
+/// sessions nobody can end, where the first call said otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AdmitError {
+    /// It admits bearer tokens already, by [`AppAuth::bearers`] or
+    /// [`AppAuth::bearers_outliving_resets`].
+    Bearers,
+    /// It admits sessions already, by [`AppAuth::sessions`] or
+    /// [`AppAuth::irrevocable_sessions`].
+    Sessions,
+}
+
+impl AdmitError {
+    /// The kind of the error, in `snake_case`: `bearers` or `sessions`, the
+    /// credential the application admits already.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Bearers => "bearers",
+            Self::Sessions => "sessions",
+        }
+    }
+
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Bearers => messages::admit_bearers(),
+            Self::Sessions => messages::admit_sessions(),
+        }
+    }
+}
+
+lunarlight_said::says!(AdmitError);
+
+impl std::error::Error for AdmitError {}
 
 /// The admission of bearer tokens. Its ports are trait objects, so it is
 /// one type whatever they are, and the core keeps one of it per
@@ -538,7 +631,7 @@ impl Admission for SessionAdmission {
         };
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.
-        let found = found.and_then(|session| session.ok_or(SignInRefusal::NoSession));
+        let found = found.and_then(|session| session.ok_or(SignInError::NoSession));
         // What is answered to a session is of whoever holds it.
         if found.is_ok() {
             mark_admitted(request);

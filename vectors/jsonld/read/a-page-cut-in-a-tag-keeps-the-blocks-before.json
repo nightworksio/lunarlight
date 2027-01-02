@@ -18,7 +18,8 @@
       "skipped": [],
       "stop": {
         "error": "syntax",
-        "at": 155
+        "at": 155,
+        "line": 1
       },
       "nodes": [
         {

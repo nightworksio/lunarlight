@@ -31,11 +31,10 @@ use lunarlight_gateway::Limits;
 use lunarlight_gateway::discord::{
     Driven, ENDING_CLOSE, Effect, Identify, MOST_PAYLOAD_BYTES, RESUMING_CLOSE, Session, Settings,
 };
-use lunarlight_http::HttpError;
 use lunarlight_port::first;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, SocketError, WebSocket, WebSockets};
+use lunarlight_testkit::{FakeRandom, StoppedClock, StoppedTimer};
 use serde::de::IgnoredAny;
 
 /// What the sockets of a driven session receive, in turn across them.
@@ -43,14 +42,14 @@ use serde::de::IgnoredAny;
 struct Heard(Arc<Mutex<VecDeque<Received>>>);
 
 impl WebSockets for Heard {
-    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, SocketError> {
         assert!(connectable(&handshake.url.expose()));
         Ok(Box::new(self.clone()))
     }
 }
 
 impl WebSocket for Heard {
-    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
+    async fn send(&mut self, frame: SecretText) -> Result<(), SocketError> {
         assert!(!frame.to_string().contains("fuzz-token"));
         let value: serde_json::Value = serde_json::from_str(&frame.expose()).unwrap();
         assert!(value["op"].is_u64());
@@ -58,15 +57,15 @@ impl WebSocket for Heard {
         Ok(())
     }
 
-    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), SocketError> {
         panic!("a session sends text alone")
     }
 
-    async fn receive(&mut self) -> Result<Received, HttpError> {
+    async fn receive(&mut self) -> Result<Received, SocketError> {
         heard::next(&self.0).await
     }
 
-    async fn ping(&mut self) -> Result<bool, HttpError> {
+    async fn ping(&mut self) -> Result<bool, SocketError> {
         ready(Ok(true)).await
     }
 
@@ -87,8 +86,8 @@ fn driven(draws: Vec<u8>, limits: Limits, heard: VecDeque<Received>) {
         settings,
         FakeRandom::of(draws),
     );
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let sockets = Heard(Arc::new(Mutex::new(heard)));
     let mut driven = Driven::new(session, sockets, &clock, &timer);
     let run = async {

@@ -1,0 +1,138 @@
+{
+  "component": "store",
+  "case": "records/list/one-of-a-pair-moved-and-all-are-read-again",
+  "input": {
+    "held": [
+      {
+        "key": [
+          "names",
+          "a"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "names",
+          "b"
+        ],
+        "value": "0"
+      },
+      {
+        "key": [
+          "notes",
+          "c"
+        ],
+        "value": "0"
+      }
+    ],
+    "together": 100,
+    "attempts": 3,
+    "pairs": [
+      [
+        {
+          "key": [
+            "names",
+            "a"
+          ],
+          "change": {
+            "append": "1"
+          }
+        },
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "change": {
+            "keep": "a"
+          }
+        }
+      ],
+      [
+        {
+          "key": [
+            "names",
+            "b"
+          ],
+          "change": "remove"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "change": {
+            "keep": "b"
+          }
+        }
+      ],
+      [
+        {
+          "key": [
+            "names",
+            "c"
+          ],
+          "change": "leave"
+        },
+        {
+          "key": [
+            "notes",
+            "c"
+          ],
+          "change": "remove"
+        }
+      ]
+    ],
+    "raced": [
+      {
+        "key": [
+          "names",
+          "a"
+        ],
+        "value": "2"
+      },
+      {
+        "key": [
+          "names",
+          "c"
+        ],
+        "value": "made"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": 3,
+      "held": [
+        {
+          "key": [
+            "names",
+            "a"
+          ],
+          "value": "21"
+        },
+        {
+          "key": [
+            "names",
+            "c"
+          ],
+          "value": "made"
+        },
+        {
+          "key": [
+            "notes",
+            "a"
+          ],
+          "value": "a"
+        },
+        {
+          "key": [
+            "notes",
+            "b"
+          ],
+          "value": "b"
+        }
+      ]
+    }
+  }
+}

@@ -3,6 +3,7 @@
 use std::ops::Range;
 use std::sync::LazyLock;
 
+use lunarlight_withheld::key_pattern;
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::block;
@@ -25,8 +26,61 @@ macro_rules! slash {
 /// What parts two segments of a URL's path, as a pattern.
 pub(crate) const SLASH: &str = slash!();
 
-/// The shapes that ship: a name, a pattern, for some a proof, and for some a
+/// What stands before a token whose first characters may end a word: the
+/// start, an escape, `\n`, `\r`, `\t`, JSON's `\u0022` or a percent-encoded
+/// byte, or a character a token is not written with. The escapes are asked
+/// for first, as their last characters are a token's own, and it is the rule
+/// `lunarlight-secret` asks before a JWT, but for the name a JWT may have
+/// glued in front.
+macro_rules! before {
+    () => {
+        r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])"
+    };
+}
+
+/// How a shape that ships is written.
+#[derive(Clone, Copy)]
+pub(crate) enum Written {
+    /// As the pattern it holds.
+    As(&'static str),
+    /// As `lunarlight-secret`'s table of the prefixes vendors' keys open with
+    /// writes the keys of the vendor the shape is named for: each prefix, and
+    /// what follows it. A vendor is added there, once, for a path and a text.
+    Keys,
+    /// The same, as the group that is taken, after what `before!` asks before
+    /// a token, where a prefix of the vendor's may end a word.
+    KeysAfterAWord,
+}
+
+impl Written {
+    /// The pattern of the shape `name`, written so: none where it is a vendor's
+    /// keys and the table holds none of them.
+    fn pattern(self, name: &str) -> Option<String> {
+        match self {
+            Self::As(pattern) => Some(pattern.to_owned()),
+            Self::Keys => key_pattern(name),
+            Self::KeysAfterAWord => Some(format!("{}({})", before!(), key_pattern(name)?)),
+        }
+    }
+}
+
+/// A shape that ships: a name, a pattern, for some a proof, and for some a
 /// checksum.
+pub(crate) type Row = (&'static str, String, Option<&'static str>, Option<Checksum>);
+
+/// The shapes that ship, as [`WRITTEN`] writes them, each as a pattern. A shape
+/// of keys whose vendor has no row is none, and a test asks a row of each.
+pub(crate) static SHAPES: LazyLock<Vec<Row>> = LazyLock::new(|| {
+    WRITTEN
+        .iter()
+        .filter_map(|&(name, written, proof, checksum)| {
+            Some((name, written.pattern(name)?, proof, checksum))
+        })
+        .collect()
+});
+
+/// The shapes that ship, as they are written: a name, how its pattern is
+/// written, for some a proof, and for some a checksum.
 ///
 /// Each is anchored on a prefix that only a credential carries, so an ordinary
 /// line is never touched. Where the prefix is also written in prose or in a
@@ -55,15 +109,17 @@ pub(crate) const SLASH: &str = slash!();
 /// Where a vendor documents a checksum in its tokens, as npm and Cloudflare
 /// do, it is not checked: the prefix and the length are specific enough, and a
 /// sum whose alphabet is not published could only let a real token through.
-pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
+pub(crate) const WRITTEN: &[(&str, Written, Option<&str>, Option<Checksum>)] = &[
     // The one shape that goes on past its line. `block` reads it, and this is
     // where it begins.
-    (block::NAME, block::PATTERN, None, None),
+    (block::NAME, Written::As(block::PATTERN), None, None),
     // The header, as a line and as a pair in JSON or a dumped map. What
     // follows the scheme goes whatever it looks like.
     (
         "authorization",
-        r#"[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][\]\\"' \t]*[:=][>\[\\"' \t]*(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([^\x00-\x20"'\\]+)"#,
+        Written::As(
+            r#"[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn][\]\\"' \t]*[:=][>\[\\"' \t]*(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([^\x00-\x20"'\\]+)"#,
+        ),
         None,
         None,
     ),
@@ -71,7 +127,9 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // what follows is usually another one.
     (
         "scheme",
-        r"(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([A-Za-z0-9._~+/=|-]{8,})",
+        Written::As(
+            r"(?:[Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[ \t]+([A-Za-z0-9._~+/=|-]{8,})",
+        ),
         Some(RANDOM),
         None,
     ),
@@ -80,7 +138,7 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // one every client splits on.
     (
         "login",
-        r#"://([^\x00-\x20/?#:@"<>]*:[^\x00-\x20/?#"<>]+)@"#,
+        Written::As(r#"://([^\x00-\x20/?#:@"<>]*:[^\x00-\x20/?#"<>]+)@"#),
         None,
         None,
     ),
@@ -88,13 +146,13 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // ordinary words outside a query or a form, so one of its signs is asked for.
     (
         "query",
-        r"[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})",
+        Written::As(r"[?&](?:[Cc]ode|[Ss]ig(?:nature)?)=([A-Za-z0-9._~%+/=*-]{16,})"),
         Some(RANDOM),
         None,
     ),
     (
         "query",
-        r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&",
+        Written::As(r"(?:code|sig(?:nature)?)=([A-Za-z0-9._~%+/*-]{16,}=*)&"),
         Some(RANDOM),
         None,
     ),
@@ -109,7 +167,7 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // so a log still says which workspace and which app it posted to.
     (
         "slack_webhook",
-        concat!(
+        Written::As(concat!(
             r"hooks\.slack(?:-gov)?\.com",
             slash!(),
             "(?:services|workflows|triggers)",
@@ -117,29 +175,56 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
             "(?:[A-Za-z0-9]+",
             slash!(),
             "){1,3}([A-Za-z0-9]{20,})"
-        ),
+        )),
         None,
         None,
     ),
     // Discord's webhooks, `discord.com/api/webhooks/` and the webhook's id,
     // with or without a version of the API, end in its token, and so does
-    // the URL an interaction is answered at, with the application's id and
-    // the interaction's token. The id is left.
+    // the URL an interaction is followed up at, with the application's id and
+    // the interaction's token. The URL an interaction is answered at,
+    // `interactions/`, the interaction's id and its token, is written so too,
+    // with `/callback` after it. The id is left.
     (
         "discord_webhook",
-        concat!(
+        Written::As(concat!(
             r"discord(?:app)?\.com",
             slash!(),
             "api",
             slash!(),
             "(?:v[0-9]+",
             slash!(),
-            ")?webhooks",
+            ")?(?:webhooks|interactions)",
             slash!(),
             "[0-9]+",
             slash!(),
             "([A-Za-z0-9._-]{20,})"
-        ),
+        )),
+        None,
+        None,
+    ),
+    // Microsoft Teams' incoming webhooks, on a tenant's host of
+    // `webhook.office.com`: `webhookb2/`, the group's and the tenant's ids
+    // with an `@` between them, `IncomingWebhook/`, and then the webhook's
+    // own id, its owner's and, in those made later, a signature. What
+    // follows `IncomingWebhook/` goes; the group and the tenant are left.
+    (
+        "teams_webhook",
+        Written::As(concat!(
+            r"\.webhook\.office\.com",
+            slash!(),
+            "webhookb2",
+            slash!(),
+            "[0-9A-Fa-f-]{36}(?:@|%40)[0-9A-Fa-f-]{36}",
+            slash!(),
+            "IncomingWebhook",
+            slash!(),
+            "([0-9A-Fa-f]{32}",
+            slash!(),
+            "[0-9A-Fa-f-]{36}(?:",
+            slash!(),
+            "[A-Za-z0-9_-]{20,})?)"
+        )),
         None,
         None,
     ),
@@ -149,7 +234,10 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // `/bot` on any host. The id goes with it: the two are one token.
     (
         "telegram_bot",
-        concat!(slash!(), "bot([0-9]+(?::|%3[Aa])[A-Za-z0-9_-]{30,})"),
+        Written::As(concat!(
+            slash!(),
+            "bot([0-9]+(?::|%3[Aa])[A-Za-z0-9_-]{30,})"
+        )),
         None,
         None,
     ),
@@ -160,69 +248,70 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // asked to read as a random one.
     (
         "path_key",
-        concat!(
+        Written::As(concat!(
             slash!(),
             "(?:key|api[_-]?[Kk]ey|token|access[_-]?token)",
             slash!(),
             "([A-Za-z0-9._~-]{16,})"
-        ),
+        )),
         Some(RANDOM),
         None,
     ),
     (
         "netrc",
-        r#"machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"'\\]+)"#,
+        Written::As(
+            r#"machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"'\\]+)"#,
+        ),
         None,
         None,
     ),
     // A JWT, by the one rule every reader of one holds to, which the
     // withholder of `lunarlight-secret` keeps and says the reasons for. A
     // token of `lunarlight-token`'s is one.
-    ("jwt", lunarlight_secret::withheld::JWT, None, None),
+    ("jwt", Written::As(lunarlight_withheld::JWT), None, None),
+    ("github", Written::Keys, None, None),
+    // GitLab's tokens, by the prefixes its documentation of them names: of an
+    // agent, a CI/CD job (the `CI_JOB_TOKEN` a pipeline carries), a deploy
+    // token, a feed, an incoming mail, an OAuth application's secret, a
+    // personal or project access token, a pipeline trigger, a runner and a
+    // service account.
+    ("gitlab", Written::Keys, None, None),
+    // Atlassian's API tokens, `ATATT`, a digit and some 180 characters, and
+    // Bitbucket's app passwords, `ATBB` and 32 or more.
+    ("atlassian", Written::Keys, None, None),
+    ("google", Written::Keys, None, None),
+    // Slack's tokens, `xoxc-` and `xoxd-` of a browser's session among them, and
+    // `xapp-` for an app's, whose first piece is a version: without it, `xapp-` and a
+    // word are the name of a component.
+    ("slack", Written::Keys, None, None),
+    // A Discord bot's token: the bot's id in Base64, which opens with `M`, `N` or
+    // `O` as the id's first digit is written, a `.`, six characters of a time and
+    // a `.`, and the secret. It opens as words do, so what is before it is asked
+    // for as before an OpenAI key, and it is told from a dotted name by its proof.
     (
-        "github",
-        r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
-        None,
-        None,
-    ),
-    ("gitlab", r"glpat-[A-Za-z0-9._-]{20,}", None, None),
-    (
-        "google",
-        r"ya29\.[A-Za-z0-9._-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{30,}",
-        None,
-        None,
-    ),
-    // Slack's tokens, and `xapp-` for an app's, whose first piece is a version: without
-    // it, `xapp-` and a word are the name of a component.
-    (
-        "slack",
-        r"xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
-        None,
-        None,
-    ),
-    (
-        "stripe",
-        r"(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}",
+        "discord_bot",
+        Written::As(concat!(
+            before!(),
+            r"([MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})"
+        )),
         Some(RANDOM),
         None,
     ),
-    (
-        "aws",
-        r"A(?:KIA|SIA)[A-Z0-9]{16,}",
-        Some(r"^A(?:KIA|SIA)[A-Z]*[0-9]"),
-        None,
-    ),
+    // Matrix's access tokens: Synapse's `syt_`, and the Matrix Authentication
+    // Service's `mat_`, `mct_` and `mcr_` for an access, a compatibility and a
+    // refresh token. `mat_` ends `format_`, so what is before it is asked for,
+    // and a name of words is told from a token by its proof.
+    ("matrix", Written::KeysAfterAWord, Some(RANDOM), None),
+    ("stripe", Written::Keys, Some(RANDOM), None),
+    // AWS's access keys, of capitals and digits: a name in capitals holds no
+    // digit.
+    ("aws", Written::Keys, Some("[0-9]"), None),
     // Anthropic's keys: `sk-ant-`, the kind and version of the key (`api03`,
     // `admin01`, `oat01`), and the key. Its documentation writes those three,
     // at https://platform.claude.com/docs/en/manage-claude/admin-api-keys and
     // the pages of API keys and OAuth; the pattern takes any kind, so a new
     // one is taken too.
-    (
-        "anthropic",
-        r"sk-ant-[a-z]{2,8}[0-9]{2}-[A-Za-z0-9_-]{20,}",
-        None,
-        None,
-    ),
+    ("anthropic", Written::Keys, None, None),
     // OpenAI's keys: `sk-proj-` for a project, `sk-admin-` for the Admin API
     // and `sk-svcacct-` for a service account, as its API reference at
     // https://developers.openai.com/api/reference writes the first two, and
@@ -230,69 +319,52 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // other services issue in the same form. `sk-` ends `task-`, `desk-` and
     // `risk-`, so what is before it is asked for, and a name of words such
     // as `sk-admin-panel-component` is told from a key by its proof.
-    (
-        "openai",
-        r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(sk-(?:(?:proj|admin|svcacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,}))",
-        Some(RANDOM),
-        None,
-    ),
+    ("openai", Written::KeysAfterAWord, Some(RANDOM), None),
     // Linear's personal API keys, `lin_api_`, and its OAuth access tokens,
     // `lin_oauth_`, each followed by forty letters and digits or more: the
     // two kinds Linear has GitHub's secret scanning look for.
-    ("linear", r"lin_(?:api|oauth)_[A-Za-z0-9]{40,}", None, None),
+    ("linear", Written::Keys, None, None),
     // npm's access tokens: `npm_` and 36 letters and digits, of which the
     // last six are a CRC32 of the rest in Base62, as GitHub's changelog of
     // 2021-09-23 says.
-    ("npm", r"npm_[A-Za-z0-9]{36,}", None, None),
+    ("npm", Written::Keys, None, None),
     // Shopify's tokens: `shpat_` for an access token, `shppa_` for a
     // delegated one and `shprt_` for a refresh token, as
     // https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens
     // writes them, and `shpca_` and `shpss_` for a custom app's token and an
     // app's shared secret; each with 32 characters.
-    (
-        "shopify",
-        r"shp(?:at|ca|pa|rt|ss)_[A-Za-z0-9]{32,}",
-        None,
-        None,
-    ),
+    ("shopify", Written::Keys, None, None),
     // SendGrid's API keys: `SG.`, the key's id, `.` and its secret, 22 and 43
     // characters long. Twilio's documentation of them says a key may be
     // longer than its 69 characters, so the parts are as long as they come.
-    (
-        "sendgrid",
-        r"SG\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{40,}",
-        None,
-        None,
-    ),
+    ("sendgrid", Written::Keys, None, None),
     // Cloudflare's keys and tokens: `cfk_` for a global API key, `cfut_` for a
     // user's token and `cfat_` for an account's, each forty characters and a
     // checksum, and `cfoat_` for the OAuth token Wrangler is given, as
     // https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/
     // writes them. Those made before the prefixes are forty characters with
     // nothing to tell them by.
-    (
-        "cloudflare",
-        r"cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
-        None,
-        None,
-    ),
+    ("cloudflare", Written::Keys, None, None),
     // DigitalOcean's tokens: `doo_v1_` of an OAuth application, `dop_v1_` of a person
     // and `dor_v1_` that refreshes one, each with 64 digits, as gitleaks' rules at
     // 5f6ec56cfa have them.
-    ("digitalocean", r"do[opr]_v1_[A-Za-z0-9]{64,}", None, None),
+    ("digitalocean", Written::Keys, None, None),
     // Hugging Face's tokens: `hf_` and 34 letters, by the same rules. `hf_transfer` is a
     // package of theirs.
-    ("huggingface", r"hf_[A-Za-z0-9]{34,}", None, None),
+    ("huggingface", Written::Keys, None, None),
     // PyPI's tokens: `pypi-` and a macaroon in base64url, whose first bytes, `AgEI`, are
     // those of its version and of the length of the index's name.
-    ("pypi", r"pypi-AgEI[A-Za-z0-9_-]{61,}", None, None),
+    ("pypi", Written::Keys, None, None),
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one,
     // and what is glued to its end, so that its checksum can tell whether it
-    // goes on past its length. What is before it is asked for as before a JWT:
-    // a code inside a longer one is none.
+    // goes on past its length. What is before it is asked for as before a JWT,
+    // but that a `-` or a `_` may stand there: a code inside a longer one is
+    // none.
     (
         "iban",
-        r"(?:^|[^A-Za-z0-9]|\\[nrt]|%[0-9A-Fa-f]{2})([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
+        Written::As(
+            r"(?:^|\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9])([A-Z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?: [A-Za-z0-9]{4}){2,7}(?: [A-Za-z0-9]{1,4})?)[A-Za-z0-9]*)",
+        ),
         None,
         Some(Checksum::Iban),
     ),
@@ -303,7 +375,9 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     // is asked for first, as `%20` is followed by digits.
     (
         "bsn",
-        r"(?:^|%[0-9A-Fa-f]{2}|\\[nrt]|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
+        Written::As(
+            r"(?:^|%[0-9A-Fa-f]{2}|\\(?:[nrt]|u[0-9A-Fa-f]{4})|[^A-Za-z0-9.,_-])([0-9][A-Za-z0-9]*(?:[.,][A-Za-z0-9]+)*)",
+        ),
         None,
         Some(Checksum::Bsn),
     ),
@@ -318,9 +392,10 @@ pub(crate) const SEGMENT: &str =
     r"(?:[A-Za-z0-9._~!$*+=:@-]|%(?:[013-9A-Fa-f][0-9A-Fa-f]|2[0-9A-Ea-e]))+";
 
 /// The characters of a prefix that a pattern reads as signs, written with a
-/// `\` before them so that it reads each as itself. Every other character of
-/// a prefix means itself to every engine.
-pub(crate) const ESCAPED: &str = r"\.+*?()|[]{}^$";
+/// `\` before them so that it reads each as itself, as `lunarlight-secret`
+/// writes the prefixes of keys. Every other character of a prefix means itself
+/// to every engine.
+pub(crate) const ESCAPED: &str = lunarlight_withheld::ESCAPED;
 
 /// What a random value has and a word does not: a digit beside a letter, or
 /// capitals inside it more than once. Once is how a product is spelled.
@@ -380,7 +455,8 @@ static STANDARD: LazyLock<Result<Vec<Shape>, RuleError>> = LazyLock::new(|| {
 pub struct Shape {
     name: String,
     pattern: Regex,
-    proof: Option<Regex>,
+    /// What has to be found in what it would remove, all of them.
+    proofs: Vec<Regex>,
     checksum: Option<Checksum>,
     /// Whether what it finds may go on past its line.
     block: bool,
@@ -400,7 +476,7 @@ impl Shape {
         Ok(Self {
             name: name.to_owned(),
             pattern: read(name, pattern)?,
-            proof: None,
+            proofs: Vec::new(),
             checksum: None,
             block: pattern == block::PATTERN,
         })
@@ -411,14 +487,15 @@ impl Shape {
     ///
     /// The second look a pattern without look-ahead cannot take: `Basic` and
     /// eight letters is a header in one line and `Basic subscription` in the
-    /// next.
+    /// next. Asked for more than once, every proof has to be found, in any
+    /// order, as one pattern says it of none: a digit and a capital.
     ///
     /// # Errors
     ///
     /// [`RuleError::Pattern`] where `proof` cannot be read.
-    pub fn proven_by(self, proof: &str) -> Result<Self, RuleError> {
-        let proof = Some(read(&self.name, proof)?);
-        Ok(Self { proof, ..self })
+    pub fn proven_by(mut self, proof: &str) -> Result<Self, RuleError> {
+        self.proofs.push(read(&self.name, proof)?);
+        Ok(self)
     }
 
     /// The same shape, firing only where what it would remove starts with a
@@ -508,8 +585,11 @@ impl Shape {
     /// linear as long as none looks further than it removes. No shape that ships
     /// does, and their tests count it.
     pub(crate) fn found(&self, line: &[u8]) -> impl Iterator<Item = Range<usize>> {
-        self.pattern
-            .captures_iter(line)
+        // Most lines hold none, which is told without room for its groups.
+        let held = self.pattern.is_match(line);
+        held.then(|| self.pattern.captures_iter(line))
+            .into_iter()
+            .flatten()
             .filter_map(|found| found.get(1).or_else(|| found.get(0)))
             .filter_map(|found| {
                 let kept = match self.checksum {
@@ -523,9 +603,7 @@ impl Shape {
     }
 
     fn proves(&self, found: &[u8]) -> bool {
-        self.proof
-            .as_ref()
-            .is_none_or(|proof| proof.is_match(found))
+        self.proofs.iter().all(|proof| proof.is_match(found))
     }
 }
 

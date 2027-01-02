@@ -12,7 +12,7 @@ fn debug_names_the_variables_and_shows_no_value() {
         format!("{secrets:?}"),
         "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: None, files: true }"
     );
-    let named = secrets.with_directory_variable(SECRETS_DIR);
+    let named = secrets.directory_variable(SECRETS_DIR);
     assert_eq!(
         format!("{named:?}"),
         "EnvSecrets { names: [\"TOKEN\"], held: [], directory_variable: Some(\"MYAPP_SECRETS_DIR\"), files: true }"
@@ -71,7 +71,7 @@ fn fixture(path: &str) -> String {
 }
 
 fn vars(pairs: &[(&str, &str)]) -> EnvSecrets {
-    EnvSecrets::from_vars(lunarlight_testkit::pairs(pairs)).with_directory_variable(SECRETS_DIR)
+    EnvSecrets::from_vars(lunarlight_testkit::pairs(pairs)).directory_variable(SECRETS_DIR)
 }
 
 /// The same secrets as a target with no files reads them.
@@ -132,12 +132,31 @@ fn a_secret_file_that_cannot_be_read_is_named_with_why() {
     let secrets = vars(&[("TOKEN_FILE", &path)]);
     assert_eq!(
         read(&secrets, "TOKEN").unwrap_err(),
-        SecretError::Unreadable {
-            name: "TOKEN".to_owned(),
-            path,
-            reason: "entity not found".to_owned(),
-        }
+        SecretError::unreadable("TOKEN", path, "entity not found")
     );
+}
+
+#[test]
+fn a_secrets_directory_that_cannot_be_asked_makes_a_secret_unreadable_and_not_missing() {
+    // One that is not there, as a mistyped one is, and one that is a file.
+    for directory in [fixture("absent"), fixture("named/lf")] {
+        let secrets = vars(&[(SECRETS_DIR, &directory), ("OTHER", "c")]);
+        let path = format!("{directory}/TOKEN");
+        let refused = read(&secrets, "TOKEN").unwrap_err();
+        let reason = std::fs::read_to_string(&path).unwrap_err().kind();
+        assert_eq!(refused, SecretError::unreadable("TOKEN", path, reason));
+        // A secret given another way is read, as nothing is known to clash.
+        assert_eq!(read(&secrets, "OTHER").unwrap(), "c");
+        // A name no file of a directory has is looked for in none.
+        assert_eq!(read(&secrets, "../TOKEN").unwrap_err(), missing("../TOKEN"));
+    }
+    // A directory that is there and holds no such file does not have it, nor
+    // does one that holds a directory of that name.
+    let held = fixture("outside/held");
+    let secrets = vars(&[(SECRETS_DIR, &held)]);
+    for name in ["TOKEN", "sub"] {
+        assert_eq!(read(&secrets, name).unwrap_err(), missing(name));
+    }
 }
 
 #[test]
@@ -170,9 +189,9 @@ fn the_secrets_directory_is_named_by_the_variable_the_caller_chose_and_no_other(
     let unnamed = EnvSecrets::from_vars(pairs.clone());
     assert_eq!(read(&unnamed, "TOKEN").unwrap_err(), missing("TOKEN"));
     // Another variable was chosen than the one that is set.
-    let elsewhere = EnvSecrets::from_vars(pairs.clone()).with_directory_variable(SECRETS_DIR);
+    let elsewhere = EnvSecrets::from_vars(pairs.clone()).directory_variable(SECRETS_DIR);
     assert_eq!(read(&elsewhere, "TOKEN").unwrap_err(), missing("TOKEN"));
-    let chosen = EnvSecrets::from_vars(pairs).with_directory_variable("OTHER_SECRETS_DIR");
+    let chosen = EnvSecrets::from_vars(pairs).directory_variable("OTHER_SECRETS_DIR");
     assert_eq!(read(&chosen, "TOKEN").unwrap(), "hunter2");
     // The variable itself is an ordinary variable, read as any other.
     assert_eq!(read(&chosen, "OTHER_SECRETS_DIR").unwrap(), held);
@@ -194,8 +213,31 @@ fn a_secret_named_outside_the_secrets_directory_is_not_read() {
     for name in ["../TOKEN", "sub/TOKEN", "sub\\TOKEN"] {
         assert_eq!(read(&secrets, name).unwrap_err(), missing(name), "{name}");
     }
-    assert!(filed("TOKEN"));
-    assert!(!filed("../TOKEN") && !filed("sub/TOKEN") && !filed("sub\\TOKEN"));
+}
+
+#[test]
+fn a_name_is_a_file_of_the_directory_where_it_is_one_name_and_nothing_else() {
+    for name in ["TOKEN", "app.token", "..token", "a b", "é"] {
+        assert!(filed(name), "{name}");
+    }
+    for name in [
+        "",
+        ".",
+        "..",
+        "/",
+        "/TOKEN",
+        "TOKEN/",
+        "TOKEN/.",
+        "./TOKEN",
+        "../TOKEN",
+        "sub/TOKEN",
+        "sub\\TOKEN",
+        "C:TOKEN",
+        "C:\\TOKEN",
+        "TOKEN:stream",
+    ] {
+        assert!(!filed(name), "{name}");
+    }
 }
 
 #[test]
@@ -231,11 +273,8 @@ fn a_secret_given_two_ways_is_refused() {
 fn where_there_are_no_files_a_variable_is_read_and_a_file_is_refused_with_why() {
     let held = fixture("clash");
     let named = fixture("clash/named");
-    let no_files = |name: &str, path: String| SecretError::Unreadable {
-        name: name.to_owned(),
-        path,
-        reason: "this target has no files".to_owned(),
-    };
+    let no_files =
+        |name: &str, path: String| SecretError::unreadable(name, path, "this target has no files");
 
     // A variable is read, and a secrets directory that cannot be asked what
     // it holds clashes with nothing.

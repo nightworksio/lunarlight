@@ -1,6 +1,7 @@
 use lunarlight_testkit::vectors::unhex;
 
 use super::*;
+use crate::Kind;
 
 /// "hello" in one stored block, as zlib packs it at level 0.
 const STORED: &str = "1f8b0800000000000000010500faff68656c6c6f86a6103605000000";
@@ -45,7 +46,7 @@ fn read(input: &[u8], limits: Limits) -> Result<Vec<u8>, Error> {
 /// Why `input` is refused within `limits`, and where.
 fn refused(input: &[u8], limits: Limits) -> (Kind, usize) {
     let error = read(input, limits).unwrap_err();
-    (error.reason(), error.place())
+    (error.reason(), error.at())
 }
 
 /// A member that holds "hello" stored, after a header with `flags` and

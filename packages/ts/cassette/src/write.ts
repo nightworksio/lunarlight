@@ -1,8 +1,8 @@
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { textOf } from '@nightworksio/lunarlight-shared';
 import { base64 } from '@nightworksio/lunarlight-encoding';
 
 import { type Body, pieces } from './body.ts';
-import type { Exchange, Header, Recording } from './cassette.ts';
+import { type Exchange, type Header, type Recording, why } from './cassette.ts';
 import { VERSION, read, written } from './read.ts';
 
 /** A header as the file writes it, in one line. */
@@ -24,7 +24,8 @@ function form(body: Body): object {
 }
 
 /** An exchange, its fields in the order the file has them. */
-function exchange({ request, answer, latencyMs }: Exchange): object {
+function exchange(one: Exchange): object {
+    const { request, answer, latencyMs } = one;
     return {
         request: {
             method: request.method,
@@ -41,6 +42,7 @@ function exchange({ request, answer, latencyMs }: Exchange): object {
                       body: form(answer.body),
                   },
         failure: typeof answer === 'string' ? answer : undefined,
+        unconnected: why(one),
         latency_ms: latencyMs,
     };
 }

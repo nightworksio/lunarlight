@@ -22,7 +22,7 @@ fn minted(ports: &Ports, id: &str, purpose: &str, subject: &str) -> String {
     minted.token().expose().to_owned()
 }
 
-fn checked(ports: &Ports, authorization: &str) -> Result<Bearer, SignInRefusal> {
+fn checked(ports: &Ports, authorization: &str) -> Result<Bearer, SignInError> {
     let headers = headers(&[("authorization", authorization)]);
     run(bearers().check(&crypto(), &ports.clock, &headers))
 }
@@ -42,17 +42,17 @@ fn a_token_made_for_the_purpose_is_taken() {
 fn a_request_with_no_bearer_token_is_asked_for_one() {
     let ports = Ports::seeded(1);
     let none = run(bearers().check(&crypto(), &ports.clock, &HeaderMap::new()));
-    assert_eq!(none, Err(SignInRefusal::NoBearer { needs: &[] }));
+    assert_eq!(none, Err(SignInError::NoBearer { needs: &[] }));
     assert_eq!(
         checked(&ports, "Basic YWxhZGRpbjpvcGVuc2VzYW1l"),
-        Err(SignInRefusal::NoBearer { needs: &[] })
+        Err(SignInError::NoBearer { needs: &[] })
     );
 }
 
 #[test]
 fn a_token_that_is_refused_is_refused_by_its_kind() {
     let ports = Ports::seeded(1);
-    let refused = |reason| Err(SignInRefusal::Bearer { reason });
+    let refused = |reason| Err(SignInError::Bearer { reason });
     let other_purpose = minted(&ports, "api-1", "magic-link", "account-7");
     let other_purpose = format!("Bearer {other_purpose}");
     assert_eq!(checked(&ports, &other_purpose), refused(Kind::WrongPurpose));
@@ -76,7 +76,7 @@ fn a_token_that_is_refused_is_refused_by_its_kind() {
 fn an_authorization_that_cannot_be_read_or_is_there_twice_is_unread() {
     let ports = Ports::seeded(1);
     let token = minted(&ports, "api-1", "api", "account-7");
-    let unread = Err(SignInRefusal::Unread);
+    let unread = Err(SignInError::Unread);
     let bearer = format!("Bearer {token}");
     let twice = headers(&[
         ("authorization", bearer.as_str()),
@@ -105,7 +105,7 @@ fn the_leeway_is_the_applications_to_set() {
     let strict = bearers().leeway(Duration::ZERO);
     assert_eq!(
         run(strict.check(&crypto(), &ports.clock, &headers)),
-        Err(SignInRefusal::Bearer {
+        Err(SignInError::Bearer {
             reason: Kind::Expired
         })
     );
@@ -121,7 +121,7 @@ fn a_purpose_no_token_carries_is_the_applications_fault() {
     let keys = Keys::new().hmac("api-1", key()).unwrap();
     assert_eq!(
         run(Bearers::new(keys, "").check(&crypto(), &ports.clock, &headers)),
-        Err(SignInRefusal::Setting {
+        Err(SignInError::Setting {
             what: "bearer token's keys"
         })
     );
@@ -133,7 +133,7 @@ fn named(
     bearers: &Bearers,
     issuer: Option<&str>,
     audience: Option<&str>,
-) -> Result<(), SignInRefusal> {
+) -> Result<(), SignInError> {
     let ports = Ports::seeded(1);
     let signing = Signing::hmac("api-1", key()).unwrap();
     let mut mint = Mint::new("api", Duration::from_hours(1)).subject("account-7");
@@ -151,7 +151,7 @@ fn named(
 
 #[test]
 fn a_token_is_for_the_audience_the_application_names_and_for_no_other() {
-    let wrong = Err(SignInRefusal::Bearer {
+    let wrong = Err(SignInError::Bearer {
         reason: Kind::WrongAudience,
     });
     let (notes, mail) = (Some("https://notes.example"), Some("https://mail.example"));
@@ -166,7 +166,7 @@ fn a_token_is_for_the_audience_the_application_names_and_for_no_other() {
 
 #[test]
 fn a_token_is_of_the_issuer_the_application_names_and_of_no_other() {
-    let wrong = Err(SignInRefusal::Bearer {
+    let wrong = Err(SignInError::Bearer {
         reason: Kind::WrongIssuer,
     });
     let ours = bearers().issuer("https://id.example").unwrap();
@@ -190,9 +190,9 @@ fn an_issuer_and_an_audience_no_token_names_are_refused_as_they_are_set() {
     for name in [String::new(), format!("{long}a")] {
         let what = "bearer token's issuer";
         let refused = bearers().issuer(&name).unwrap_err();
-        assert_eq!(refused, SignInRefusal::Setting { what });
+        assert_eq!(refused, SignInError::Setting { what });
         let what = "bearer token's audience";
         let refused = bearers().audience(&name).unwrap_err();
-        assert_eq!(refused, SignInRefusal::Setting { what });
+        assert_eq!(refused, SignInError::Setting { what });
     }
 }

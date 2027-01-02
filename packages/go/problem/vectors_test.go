@@ -1,6 +1,7 @@
 package problem_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,8 @@ import (
 // answers its document as the exact text too, a member of it handed over
 // as the text the vector writes, folded/ the list of them, declared/ the
 // declaration and retry/ the retry, each written as this package's types.
+// The package takes texts and says no message, so told/ is marked as the
+// bridge's to pass over, and [vectors.Shared] does not read it.
 
 // text is what given holds under name, as a text.
 func text(given map[string]any, name string) string {
@@ -109,7 +112,7 @@ func retried(given map[string]any) (any, error) {
 		held := uint64(drawn)
 		draw = &held
 	}
-	wait, err := retry.After(uint32(attempt), draw)
+	wait, err := retry.After(context.Background(), uint32(attempt), draw)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +131,7 @@ func answer(name string, given map[string]any) (any, error) {
 	kind, _, _ := strings.Cut(name, "/")
 	switch kind {
 	case "document":
-		documented, err := problem.Document(written(vectors.Object(given["problem"])))
+		documented, err := problem.Document(context.Background(), written(vectors.Object(given["problem"])))
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +143,7 @@ func answer(name string, given map[string]any) (any, error) {
 		for _, one := range listed {
 			problems = append(problems, written(vectors.Object(one)))
 		}
-		said, err := problem.Folded(problems)
+		said, err := problem.Folded(context.Background(), problems)
 		answers := make([]any, 0, len(said))
 		for _, one := range said {
 			var words any
@@ -151,7 +154,7 @@ func answer(name string, given map[string]any) (any, error) {
 		}
 		return answers, err
 	case "declared":
-		return problem.Explained(declared(given))
+		return problem.Explained(context.Background(), declared(given))
 	case "retry":
 		return retried(given)
 	default:
@@ -160,14 +163,10 @@ func answer(name string, given map[string]any) (any, error) {
 }
 
 func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
-	vectors.AnswerEvery(t, vectors.Read(t, "problem"), func(one vectors.Case) (any, any, error) {
+	vectors.AnswerEvery(t, vectors.Shared(t, "problem"), func(one vectors.Case) (any, any, error) {
 		given, expected, err := vectors.Vector(one.Text, "problem", one.Name)
 		if err != nil {
 			return nil, nil, err
-		}
-		// The package takes texts, and says no message.
-		if strings.HasPrefix(one.Name, "told/") {
-			return expected, expected, nil
 		}
 		answered, err := answer(one.Name, given)
 		var said *lunarlight.Error

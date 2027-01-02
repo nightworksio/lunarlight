@@ -1,0 +1,32 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "forge"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+annotated = ["ci"]
+explained = ["problem"]
+"explained.wanted" = ["contents"]
+wanted = ["problem", "contents"]
+write = ["contents"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+groups = ["annotated", "explained", "part", "reason", "wanted", "write"]
+
+# A TypeScript client names why nothing answered, and holds no account of it.
+[[written]]
+language = "typescript"
+file = "../../packages/ts/forge/src/messages.ts"
+groups = ["explained.conflict", "explained.declined", "explained.elsewhere", "explained.event", "explained.file", "explained.limited", "explained.missing", "explained.no_token", "explained.token", "explained.unsigned", "explained.unsupported", "explained.unwritten", "explained.written", "part", "reason", "unanswered"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/forge-ci/src/messages.ts"
+groups = ["annotated"]
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/forge-contents/src/messages.ts"
+groups = ["write"]

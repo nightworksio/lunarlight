@@ -46,15 +46,8 @@ func newHandle(inst *instance, ptr uint32, free string) *Handle {
 func (h *held) release() {
 	ptr := h.ptr
 	h.ptr = 0
-	if ptr == 0 || h.inst != engine.current {
-		return
-	}
-	function := h.inst.function(h.free)
-	if function == nil {
-		return
-	}
-	if _, err := function.Call(background, uint64(ptr)); err != nil {
-		broke()
+	if ptr != 0 {
+		(&Frame{inst: h.inst}).release(h.free, uint64(ptr))
 	}
 }
 
@@ -62,21 +55,19 @@ func (h *held) release() {
 // to has not ended, once the last of them ends. A handle closed, or nil, is
 // nothing to free, and is refused by every call from then on.
 func (h *Handle) Close() {
-	if h == nil {
-		return
-	}
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
-	if h.held.lent > 0 {
-		h.held.closing = true
-		return
-	}
-	h.held.release()
+	h.letGo()
 }
 
 // Free frees h within the operation, as [Handle.Close] does outside one:
 // the engine's lock is the frame's.
 func (f *Frame) Free(h *Handle) {
+	h.letGo()
+}
+
+// letGo is Close, where the engine's lock is held.
+func (h *Handle) letGo() {
 	if h == nil {
 		return
 	}
@@ -115,3 +106,18 @@ func (h *Handle) in(inst *instance) (uint32, error) {
 // package calls anything. It is the module's alone: nothing outside the
 // module imports this package.
 var Redactor = func(any) *Handle { return nil }
+
+// IDToken is the handle a token of the module's openid package holds, nil
+// where it holds none, for a package that takes a token to lend to its
+// calls, such as webhook, which makes what it proved a delivery. openid
+// sets it as it is loaded, and a package that takes a token imports
+// openid to name its type, so it is set before that package calls
+// anything.
+var IDToken = func(any) *Handle { return nil }
+
+// TakeIDToken is the token of the module's openid package that the call
+// which wrote OutHandle answers, with what it says, for a package whose
+// own check answers one, such as webhook's of the Bot Framework. openid
+// sets it as it is loaded, as it sets [IDToken]; until then it is a
+// fault.
+var TakeIDToken = func(*Frame) (any, error) { return nil, fault("the openid package is not loaded") }

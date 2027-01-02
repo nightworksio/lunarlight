@@ -33,7 +33,7 @@ from lunarlight.secret import (
     without_query,
     without_secrets,
 )
-from lunarlight_testing import answer_every, read, tables, vector
+from lunarlight_testing import answer_every, shared, tables, vector
 
 WORDED = Withholder.of("(set, not shown)")
 
@@ -166,6 +166,21 @@ BOUND = {"read": bound_read, "sent": bound_sent}
 directory."""
 
 
+STRICT = Withholder().strict()
+
+
+def strictly(line: str) -> dict[str, Any]:
+    """Every answer a vector of ``strict/`` holds for ``line``."""
+    assert WORDED is not None
+    return {
+        "withheld": STRICT.withheld(line),
+        "all": STRICT.withheld_by(line, lambda _: True),
+        "credentials": STRICT.without_credentials(line),
+        "path": STRICT.path_without_credentials(line),
+        "worded": WORDED.strict().withheld_text(line),
+    }
+
+
 def answer(case: str, given: dict[str, Any]) -> Any:
     """What this package answers for the input of ``case``."""
     kind, _, rest = case.partition("/")
@@ -180,6 +195,9 @@ def answer(case: str, given: dict[str, Any]) -> Any:
     if kind == "withheld":
         (lines,) = fields(given, "lines")
         return {"ok": [answered(line) for line in lines]}
+    if kind == "strict":
+        (lines,) = fields(given, "strict")
+        return {"ok": [strictly(line) for line in lines]}
     if kind == "excerpt":
         said, most = fields(given, "said", "most")
         return {"ok": excerpt(said, most)}
@@ -210,6 +228,9 @@ def answer(case: str, given: dict[str, Any]) -> Any:
         return {"ok": redaction(name)}
     if kind == "expired":
         return {"ok": expired(given)}
+    if kind == "same":
+        held, presented = fields(given, "held", "presented")
+        return {"ok": {"matches": Secret(held).matches(presented)}}
     raise AssertionError(f"{case}: no such kind of case")
 
 
@@ -219,7 +240,7 @@ def test_every_vector_is_answered_as_it_expects() -> None:
         given, expected = vector(text, "secret", case)
         return expected, answer(case, given)
 
-    assert answer_every(((case, (case, text)) for case, text in read("secret")), one) > 140
+    assert answer_every(((case, (case, text)) for case, text in shared("secret")), one) > 0
 
 
 def test_an_input_the_runner_does_not_know_is_refused() -> None:

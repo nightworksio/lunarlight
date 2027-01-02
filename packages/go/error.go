@@ -1,6 +1,9 @@
 package lunarlight
 
-import "maps"
+import (
+	"errors"
+	"maps"
+)
 
 // The kinds of an [*Error], the names every language shares.
 const (
@@ -23,8 +26,10 @@ const (
 // in every language: it quotes nothing the panic said.
 const FaultSaid = "the library broke off where it panicked"
 
-// Error is a failure no component names as its own: of kind [Request],
-// [Unanswered] or [Fault]. Its message names no secret it was handed.
+// Error is a failure the engine names by its kind: [Request],
+// [Unanswered] or [Fault] where no component names it as its own, and a
+// component's own kind where a package hands the engine's refusal on as it
+// is. Its message names no secret it was handed.
 //
 // errors.Is matches an Error against [ErrRequest], [ErrUnanswered] and
 // [ErrFault] by its kind alone.
@@ -56,6 +61,25 @@ var (
 	ErrUnanswered = &Error{kind: Unanswered}
 	ErrFault      = &Error{kind: Fault}
 )
+
+// Refusal is what every error of this module's packages is, whichever
+// threw it: Kind is the name of what is wrong, the one `snake_case` name
+// every language has for it, so that one handler matches on it for any
+// component. [KindOf] finds it in a chain of wrapped errors.
+type Refusal interface {
+	error
+	Kind() string
+}
+
+// KindOf is the kind of the first [Refusal] in err's chain, as errors.As
+// finds it, and whether there is one.
+func KindOf(err error) (string, bool) {
+	var refusal Refusal
+	if !errors.As(err, &refusal) {
+		return "", false
+	}
+	return refusal.Kind(), true
+}
 
 // Kind is the name of the kind in every language.
 func (e *Error) Kind() string {

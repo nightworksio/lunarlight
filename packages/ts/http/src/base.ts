@@ -18,8 +18,8 @@
 // to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
 // given no origin and is below no base: what is judged here is where the request goes.
 
-import { lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-bytes';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { fromPoints, lower, trimmed, trimmedEnd } from '@nightworksio/lunarlight-shared';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import * as messages from './messages.ts';
@@ -36,8 +36,8 @@ export type Plain = 'refused' | 'loopback' | 'allowed';
  *
  * `host_not_ascii` is a host written past ASCII, as `bücher.example` is, which is not
  * percent-encoded: it is written in its ASCII form, here `xn--bcher-kva.example`. The Rust crate
- * `lunarlight-idna` writes that form, and so does the platform's own `URL`, in its `hostname`. It is
- * not written so for the caller, so that where a credential goes is what the caller wrote.
+ * `lunarlight-idna` writes that form, and so does `toAscii` of `@nightworksio/lunarlight-idna`. It
+ * is not written so for the caller, so that where a credential goes is what the caller wrote.
  */
 export type BaseFault =
     'character' | 'host_not_ascii' | 'scheme' | 'plain' | 'login' | 'host' | 'query' | 'fragment';
@@ -85,19 +85,12 @@ const OWN_PORTS: ReadonlyMap<string, number> = new Map([
  * Why a text is no base. It holds the fault and never the text: a text that is no base may hold a
  * login, and a login is a credential.
  */
-export class BaseError extends Error implements Says {
+export class BaseError extends KindedError<BaseFault> {
     override readonly name = 'BaseError';
-    /** What it says, in no language. */
-    readonly said: Said;
-    /** The fault's name, the same in every language. */
-    readonly kind: BaseFault;
 
     /** @internal */
     constructor(kind: BaseFault) {
-        const message = SAID[kind]();
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind]());
     }
 }
 
@@ -297,7 +290,7 @@ export function withoutLogin(url: string): string | undefined {
 const SPECIAL: ReadonlySet<string> = new Set(['http', 'https', 'ws', 'wss', 'ftp']);
 
 /** The C0 controls and the space, which a WHATWG reader drops at either end of a URL. */
-const C0_AND_SPACE = String.fromCodePoint(...Array.from({ length: 0x21 }, (_, unit) => unit));
+const C0_AND_SPACE = fromPoints(Array.from({ length: 0x21 }, (_, unit) => unit));
 
 /**
  * The authority a WHATWG reader of `url` finds in it, where it finds one, with a reference that

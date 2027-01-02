@@ -8,27 +8,27 @@ use lunarlight_said::{Message, Says, Whole};
 use lunarlight_said::Sentence;
 
 /// The file holds settings, as an application or a person writes them.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file is longer than {limit} byte")
+pub(crate) fn kind_too_many_lines(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file has more than {most} line")
     } else {
-        format!("the file is longer than {limit} bytes")
-    };
-    Message::new("config.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// The file holds settings, as an application or a person writes them.
-pub(crate) fn kind_too_many_lines(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the file has more than {limit} line")
-    } else {
-        format!("the file has more than {limit} lines")
+        format!("the file has more than {most} lines")
     };
     Message::new("config.kind.too_many_lines", english)
-        .public("limit", limit)
+        .public("most", most)
+}
+
+/// The file holds settings, as an application or a person writes them, some within others. A level is one setting within another.
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the file is nested more than {most} level deep")
+    } else {
+        format!("the file is nested more than {most} levels deep")
+    };
+    Message::new("config.kind.too_deep", english)
+        .public("most", most)
 }
 
 /// The file holds settings, as an application or a person writes them.
@@ -92,11 +92,6 @@ pub(crate) const fn php_refused() -> Message<'static> {
 }
 
 /// PHP is a language, and the file one of its programs that returns settings.
-pub(crate) const fn php_too_deep() -> Message<'static> {
-    Message::plain("config.php.too_deep", "arrays are nested too deep")
-}
-
-/// PHP is a language, and the file one of its programs that returns settings.
 pub(crate) const fn php_no_array() -> Message<'static> {
     Message::plain("config.php.no_array", "the file returns no array written in it")
 }
@@ -117,11 +112,6 @@ pub(crate) const fn xml_entity() -> Message<'static> {
 }
 
 /// XML is a way to write settings as text, in elements within each other.
-pub(crate) const fn xml_too_deep() -> Message<'static> {
-    Message::plain("config.xml.too_deep", "elements are nested too deep")
-}
-
-/// XML is a way to write settings as text, in elements within each other.
 pub(crate) const fn xml_no_root() -> Message<'static> {
     Message::plain("config.xml.no_root", "the file has no element")
 }
@@ -134,17 +124,6 @@ pub(crate) const fn xml_malformed() -> Message<'static> {
 /// XML is a way to write settings as text, in elements within each other.
 pub(crate) const fn xml_unwritable() -> Message<'static> {
     Message::plain("config.xml.unwritable", "the value holds a character XML cannot hold")
-}
-
-/// The column is the place of the character on its line, counted from 1.
-pub(crate) fn placed(line: impl Into<Whole>, column: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
-    let line: Whole = line.into();
-    let column: Whole = column.into();
-    let english = format!("line {line}, column {column}: {fault}");
-    Message::new("config.placed", english)
-        .public("line", line)
-        .public("column", column)
-        .public("fault", fault.said())
 }
 
 /// The setting is named by the keys that lead to it, such as server.port.
@@ -171,6 +150,18 @@ pub(crate) fn setting<'m>(setting: &'m str, fault: &'m dyn Says) -> Message<'m> 
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_larger() -> Sentence<'static> {
     Sentence::plain("config.explained.larger", "The file is larger than this application takes.")
+}
+
+/// The file holds settings, as an application or a person writes them, some within others.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_too_deep_what() -> Sentence<'static> {
+    Sentence::plain("config.explained.too_deep.what", "The file's settings are nested deeper than this application reads or writes.")
+}
+
+/// The file holds settings, as an application or a person writes them, some within others.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_too_deep_todo() -> Sentence<'static> {
+    Sentence::plain("config.explained.too_deep.todo", "Move the deepest settings nearer to the top of the file.")
 }
 
 /// The file holds settings, as an application or a person writes them.
@@ -331,18 +322,6 @@ pub(crate) const fn explained_php_no_array_todo() -> Sentence<'static> {
 
 /// PHP is a language, and the file one of its programs that returns settings.
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_php_too_deep_what() -> Sentence<'static> {
-    Sentence::plain("config.explained.php.too_deep.what", "The file's arrays are nested deeper than this application reads.")
-}
-
-/// PHP is a language, and the file one of its programs that returns settings.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_php_too_deep_todo() -> Sentence<'static> {
-    Sentence::plain("config.explained.php.too_deep.todo", "Move the deepest settings into an array of their own.")
-}
-
-/// PHP is a language, and the file one of its programs that returns settings.
-#[cfg(feature = "problem")]
 pub(crate) const fn explained_php_refused_what() -> Sentence<'static> {
     Sentence::plain("config.explained.php.refused.what", "The file is not PHP as this application reads it.")
 }
@@ -375,18 +354,6 @@ pub(crate) const fn explained_xml_entity_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_xml_entity_todo() -> Sentence<'static> {
     Sentence::plain("config.explained.xml.entity.todo", "Write the character itself, or as a number such as &#160;.")
-}
-
-/// XML is a way to write settings as text, in elements within each other.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_xml_too_deep_what() -> Sentence<'static> {
-    Sentence::plain("config.explained.xml.too_deep.what", "The file's elements are nested deeper than this application reads.")
-}
-
-/// The file holds settings, as an application or a person writes them.
-#[cfg(feature = "problem")]
-pub(crate) const fn explained_xml_too_deep_todo() -> Sentence<'static> {
-    Sentence::plain("config.explained.xml.too_deep.todo", "Move the deepest settings nearer to the top of the file.")
 }
 
 /// XML is a way to write settings as text, in elements within each other.

@@ -9,12 +9,12 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::instances::{InstanceError, InstanceErrorKind};
 use crate::messages;
-use crate::name::Misnamed;
-use crate::stop::{Stop, StopKind};
-use crate::workflow::Doubled;
+use crate::name::WorkflowNameError;
+use crate::stop::{StopError, StopKind};
+use crate::workflow::DoubledWorkflow;
 
 /// A workflow's name, an instance's id or a step's name that is not one.
-impl Explain for Misnamed {
+impl Explain for WorkflowNameError {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -27,7 +27,7 @@ impl Explain for Misnamed {
 }
 
 /// A workflow added twice.
-impl Explain for Doubled {
+impl Explain for DoubledWorkflow {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
@@ -59,7 +59,7 @@ impl Explain for InstanceError {
 }
 
 /// A run that stopped, by whether its instance goes on.
-impl Explain for Stop {
+impl Explain for StopError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             StopKind::Asleep => (
@@ -102,16 +102,16 @@ mod tests {
     #[test]
     fn each_error_explains_itself_with_its_own_sentence_as_the_detail() {
         let misnamed = InstanceId::new("").unwrap_err();
-        let doubled = Doubled(WorkflowName::new("orders").unwrap());
+        let doubled = DoubledWorkflow(WorkflowName::new("orders").unwrap());
         let (unfit, unreached) = (
             InstanceError::unfit("deep"),
             InstanceError::unreached("down"),
         );
         let stops = [
-            Stop::asleep(SystemTime::UNIX_EPOCH),
-            Stop::lost(),
-            Stop::unreached("down"),
-            Stop::failed("refused"),
+            StopError::asleep(SystemTime::UNIX_EPOCH),
+            StopError::lost(),
+            StopError::unreached("down"),
+            StopError::failed("refused"),
         ];
         let mut problems = vec![
             (misnamed.explain(FAILED), misnamed.to_string()),
@@ -133,13 +133,13 @@ mod tests {
 
     #[test]
     fn a_stop_that_ends_its_instance_is_told_from_one_that_goes_on() {
-        let failed = Stop::failed("refused").explain(FAILED);
-        let asleep = Stop::asleep(SystemTime::UNIX_EPOCH).explain(FAILED);
+        let failed = StopError::failed("refused").explain(FAILED);
+        let asleep = StopError::asleep(SystemTime::UNIX_EPOCH).explain(FAILED);
         assert_eq!(failed.what(), "An instance failed.");
         assert_eq!(asleep.what(), "An instance sleeps.");
-        let lost = Stop::lost().explain(FAILED);
+        let lost = StopError::lost().explain(FAILED);
         assert_eq!(lost.what(), "A runner lost an instance to another.");
-        let unreached = Stop::unreached("down").explain(FAILED);
+        let unreached = StopError::unreached("down").explain(FAILED);
         assert_eq!(
             unreached.what(),
             "The steps of an instance could not be recorded or read."

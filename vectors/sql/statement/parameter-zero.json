@@ -1,0 +1,17 @@
+{
+  "component": "sql",
+  "case": "statement/parameter-zero",
+  "input": {
+    "dialect": "postgres",
+    "sql": "SELECT $0, $1",
+    "params": [
+      {
+        "integer": "1"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unbound",
+    "number": 0
+  }
+}

@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lunarlight_egress::{
-    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Refused, Resolver, Timeout,
-    Tunnels, Unresolved,
+    Admits, Hosts, Login, OPENED, OneLabel, Outward, Policy, Proxy, Resolver, ResolverError,
+    Timeout, TunnelError, Tunnels,
 };
 use lunarlight_egress_tokio::{
     BuildError, PerClient, TunnelBounds, TunnelHow, TunnelNote, TunnelProxy,
@@ -31,11 +31,11 @@ impl Resolver for Loopback {
     fn addresses(
         &self,
         host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         self.0.fetch_add(1, Ordering::SeqCst);
         ready(match host {
             "nowhere.out-there" => Ok(Vec::new()),
-            "unknown.out-there" => Err(Unresolved::new("the server 10.0.0.53 said no")),
+            "unknown.out-there" => Err(ResolverError::new("the server 10.0.0.53 said no")),
             _ => Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
         })
     }
@@ -193,14 +193,17 @@ async fn a_tunnel_carries_what_came_with_its_head_and_hears_each_side_out() {
 async fn no_tunnel_leads_back_to_this_machine_unless_the_policy_names_the_host() {
     let (host, port) = bound().await;
     let internal = || Policy::STANDARD.outward(Outward::InternalAllowed);
+    // What a host stands for is told the proxy's log alone: the client is
+    // answered alike, and learns nothing of the network inside.
+    let mut alike = Vec::new();
     for (policy, target, status, kind) in [
         (internal(), "front.out-there", 403, "own"),
         (internal(), "127.0.0.1", 403, "own"),
         (internal(), "localhost", 403, "own"),
         (Policy::STANDARD, "front.out-there", 403, "internal"),
         (named(), "cache", 403, "one_label"),
-        (internal(), "nowhere.out-there", 502, "nowhere"),
-        (internal(), "unknown.out-there", 502, "unresolved"),
+        (internal(), "nowhere.out-there", 403, "nowhere"),
+        (internal(), "unknown.out-there", 403, "unresolved"),
         (
             internal().only(Hosts::new(["api.out-there"]).unwrap()),
             "front.out-there",
@@ -215,10 +218,16 @@ async fn no_tunnel_leads_back_to_this_machine_unless_the_policy_names_the_host()
             "{target}: {answer}"
         );
         assert!(!answer.contains("10.0.0.53"), "{answer}");
+        if ["own", "internal", "nowhere", "unresolved"].contains(&kind) {
+            alike.push(answer);
+        }
         let (_, lines) = proxy.stopped().await;
         let line = format!("tunnel from 127.0.0.1 to {target} port {port} refused: {kind}");
         assert_eq!(lines, [line]);
     }
+    assert_eq!(alike.len(), 6);
+    assert!(alike.iter().all(|answer| *answer == alike[0]), "{alike:?}");
+    assert!(alike[0].ends_with("\r\n\r\nthe tunnel may not be opened to that host"));
     // Named, the same address is reached, and by the first connection the host
     // is ever made: none of those above was dialled.
     let policy = internal().one_label(OneLabel::new(["localhost"]).unwrap());
@@ -241,6 +250,45 @@ async fn a_port_no_tunnel_goes_to_is_told_the_application_and_not_repeated() {
     let (_, lines) = proxy.stopped().await;
     let line = "tunnel from 127.0.0.1 to db port 25 refused: unlisted_port";
     assert_eq!(lines, [line]);
+}
+
+#[tokio::test]
+async fn a_refused_client_hears_what_the_application_writes_and_nothing_else() {
+    let (_host, port) = bound().await;
+    let tunnels = Tunnels::to([port], Admits::Anyone);
+    let proxy = TunnelProxy::resolving(Loopback::default(), named(), tunnels).unwrap();
+    let proxy = proxy.answering(|refused| match refused {
+        TunnelError::UnlistedPort { .. } => refused.answer_saying("ask for another port"),
+        other => format!("HTTP/1.1 418 No\r\n\r\n{}", other.kind()).into_bytes(),
+    });
+    let proxy = Running::serving(proxy).await;
+    let port_refused = proxy.answer(&connect("db", port.wrapping_add(1))).await;
+    assert!(
+        port_refused.starts_with("HTTP/1.1 403 Forbidden\r\n"),
+        "{port_refused}"
+    );
+    assert!(
+        port_refused.ends_with("\r\n\r\nask for another port"),
+        "{port_refused}"
+    );
+    assert!(!port_refused.contains("db"), "{port_refused}");
+    let hostless = format!("CONNECT db:{port} HTTP/1.1\r\n\r\n");
+    let refused = proxy.answer(&hostless).await;
+    assert_eq!(refused, "HTTP/1.1 418 No\r\n\r\nhost_header");
+}
+
+#[tokio::test]
+async fn a_client_that_names_no_host_is_served_where_the_application_lets_it() {
+    let (host, port) = bound().await;
+    let tunnels = Tunnels::to([port], Admits::Anyone).without_host();
+    let proxy = TunnelProxy::resolving(Loopback::default(), named(), tunnels).unwrap();
+    let proxy = Running::serving(proxy).await;
+    let head = format!("CONNECT db:{port} HTTP/1.1\r\n\r\nhello");
+    let mut client = proxy.asked(&head).await;
+    opened(&mut client).await;
+    client.shutdown().await.unwrap();
+    let (mut far, _) = in_time(host.accept()).await.unwrap();
+    assert_eq!(rest(&mut far).await, "hello");
 }
 
 #[tokio::test]
@@ -522,7 +570,7 @@ async fn a_client_that_is_not_let_in_holds_its_place_until_it_was_told() {
     assert!(answer.starts_with("HTTP/1.1 407 "), "{answer}");
     let (notes, lines) = proxy.stopped().await;
     assert!(matches!(notes[0], TunnelNote::Crowded(_)), "{lines:?}");
-    let refused = TunnelHow::Refused(Refused::Login);
+    let refused = TunnelHow::Refused(TunnelError::Login);
     assert_eq!([how(&notes[1]), how(&notes[2])], [&refused, &refused]);
     assert_eq!(notes.len(), 3, "{lines:?}");
 }

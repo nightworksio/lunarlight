@@ -1,4 +1,5 @@
-use lunarlight_crypto::encode_base64url;
+use lunarlight_crypto::Digest;
+use lunarlight_encoding::encode_base64url;
 
 use super::*;
 use crate::testing::{root, run, verifier};
@@ -93,6 +94,19 @@ fn a_check_is_built_where_its_configuration_holds() {
         .map(|written| root_of(written))
         .collect();
     assert_eq!(check.roots(), google);
+    // The SHA-256 of each, as its documentation notes it.
+    let prints: Vec<String> = google
+        .iter()
+        .map(|root| Digest::of(root.der()).to_string())
+        .collect();
+    assert_eq!(
+        prints,
+        [
+            "cedb1cb6dc896ae5ec797348bce9286753c2b38ee71ce0fbe34a9a1248800dfc",
+            "6d9db4ce6c5c0b293166d08986e05774a8776ceb525d9e4329520de12ba4bcc0",
+            "186b2e7eeb8d5b6a644fb6cf26d03ffed25c803da1fb7791d798dac390c4ae28",
+        ]
+    );
     assert_eq!(check.status_list(), None);
     let json = format!(r#"{{"apps":[{{"package":"com.example.app","signatures":["{SIGNER}"]}}]}}"#);
     assert_eq!(AndroidAttest::from_json(json.as_bytes()), Ok(check));

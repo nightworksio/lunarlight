@@ -1,15 +1,23 @@
-use http::header::{ALLOW, WWW_AUTHENTICATE};
+use http::header::{ALLOW, CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
 use http::{HeaderName, Request};
 
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 use lunarlight_trace::Value;
 
 use super::*;
 use crate::App;
 use crate::answer::Answer;
-use crate::log::{Line, kept};
+use crate::document;
+use crate::forms::level;
+use crate::log::kept;
 use crate::taken::tests::announcing;
 use crate::testing::answered;
+use lunarlight_log::Line;
+
+/// The head of a request, for what writes a refusal.
+fn head() -> Parts {
+    http::Request::new(()).into_parts().0
+}
 
 /// What `pipeline` answers `answer` to a `method` of `/notes/{id}` with the
 /// id `id`.
@@ -20,6 +28,7 @@ fn finished(
     id: Option<&str>,
 ) -> Response {
     let id = id.map(|id| RequestId(id.to_owned()));
+    let head = head();
     let said = Said {
         method,
         path: "/notes/7",
@@ -27,6 +36,7 @@ fn finished(
         logger: &pipeline.logger(id.as_ref(), None),
         began: None,
         reader: None,
+        head: Some(&head),
     };
     pipeline.finish(answer.answer(), &said)
 }
@@ -156,7 +166,7 @@ fn the_answer_carries_the_request_s_id_and_is_logged_with_it() {
 /// Each line a pipeline writes of `answer` to a `method` of `/notes/7`
 /// that `route` answered and that began at `began`.
 fn logged(
-    clock: Option<&FakeClock>,
+    clock: Option<&StoppedClock>,
     answer: impl Answer,
     method: &[u8],
     route: Option<&str>,
@@ -176,6 +186,7 @@ fn logged(
         logger: &pipeline.logger(None, None),
         began: began.map(|began| began.parse().unwrap()),
         reader: None,
+        head: None,
     };
     let _response = pipeline.finish(answer.answer(), &said);
     let lines = lines.lock().unwrap();
@@ -213,8 +224,8 @@ fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventio
 
 #[test]
 fn a_request_s_line_says_how_long_it_took_where_the_application_has_a_clock() {
-    let clock = FakeClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
-    let took = |clock: Option<&FakeClock>, began: Option<&str>| {
+    let clock = StoppedClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
+    let took = |clock: Option<&StoppedClock>, began: Option<&str>| {
         let lines = logged(clock, "made", b"GET", None, began);
         let line = lines.first().unwrap();
         line.field("moth.request.duration").cloned()
@@ -383,11 +394,13 @@ fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
     let (lines, sink) = kept();
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
-    pipeline.writer = Some(Box::new(|refusal: &Refusal, _: Option<&dyn Reader>| {
-        matches!(refusal, Refusal::MethodNotAllowed { .. })
-            .then(|| page(StatusCode::IM_A_TEAPOT))
-            .flatten()
-    }));
+    pipeline.writer = Some(Arc::new(
+        |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| {
+            matches!(refusal, Refusal::MethodNotAllowed { .. })
+                .then(|| page(StatusCode::IM_A_TEAPOT))
+                .flatten()
+        },
+    ));
     let refusal = || Refusal::MethodNotAllowed {
         allowed: vec![Method::GET],
     };
@@ -422,12 +435,31 @@ fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
 }
 
 #[test]
+fn a_refusal_of_a_request_nobody_kept_is_not_the_application_s_to_write() {
+    let mut pipeline = Pipeline::new();
+    pipeline.writer = Some(Arc::new(
+        |_: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(StatusCode::OK),
+    ));
+    let said = Said {
+        method: &Method::GET,
+        path: "/",
+        route: None,
+        logger: &pipeline.logger(None, None),
+        began: None,
+        reader: None,
+        head: None,
+    };
+    let response = pipeline.finish(Refusal::Text.answer(), &said);
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[test]
 fn a_refusal_is_written_by_the_application_with_problems_out_too() {
     let mut pipeline = Pipeline::new();
     pipeline.take_out(Stage::Problems);
-    pipeline.writer = Some(Box::new(|refusal: &Refusal, _: Option<&dyn Reader>| {
-        page(refusal.status())
-    }));
+    pipeline.writer = Some(Arc::new(
+        |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
+    ));
     let response = finished(&pipeline, Refusal::Text, &Method::PUT, None);
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert_eq!(response.body(), b"a page");
@@ -436,9 +468,9 @@ fn a_refusal_is_written_by_the_application_with_problems_out_too() {
 #[test]
 fn each_challenge_of_a_feature_crate_s_refusal_takes_the_place_of_the_page_s() {
     let mut pipeline = Pipeline::new();
-    pipeline.writer = Some(Box::new(|refusal: &Refusal, _: Option<&dyn Reader>| {
-        page(refusal.status())
-    }));
+    pipeline.writer = Some(Arc::new(
+        |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
+    ));
     let refused = crate::FeatureRefusal::new("no pass", "no_pass", StatusCode::UNAUTHORIZED)
         .header(WWW_AUTHENTICATE, HeaderValue::from_static("Pass"))
         .header(WWW_AUTHENTICATE, HeaderValue::from_static("Basic"));
@@ -452,9 +484,9 @@ fn each_challenge_of_a_feature_crate_s_refusal_takes_the_place_of_the_page_s() {
 #[test]
 fn the_wait_of_a_rate_limit_takes_the_place_of_the_page_s() {
     let mut pipeline = Pipeline::new();
-    pipeline.writer = Some(Box::new(|refusal: &Refusal, _: Option<&dyn Reader>| {
-        page(refusal.status())
-    }));
+    pipeline.writer = Some(Arc::new(
+        |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(refusal.status()),
+    ));
     let limited = Refusal::RateLimited {
         limit: None,
         wait: Some(std::time::Duration::from_secs(3)),
@@ -468,9 +500,9 @@ fn a_fault_of_the_application_s_is_logged_as_an_error_whatever_its_page_says() {
     let (lines, sink) = kept();
     let mut pipeline = Pipeline::new();
     pipeline.logs = Arc::new(Logs::new().to(sink));
-    pipeline.writer = Some(Box::new(|_: &Refusal, _: Option<&dyn Reader>| {
-        page(StatusCode::OK)
-    }));
+    pipeline.writer = Some(Arc::new(
+        |_: &Refusal, _: &Parts, _: Option<&dyn Reader>| page(StatusCode::OK),
+    ));
     let refusal = Refusal::Unwritten;
     let response = finished(&pipeline, refusal, &Method::GET, None);
     assert_eq!(response.status(), StatusCode::OK);
@@ -596,11 +628,13 @@ mod problems {
         pipeline.explainer = Some(Arc::new(|refusal: &Refusal| {
             Some(refusal.explain(GONE).answer())
         }));
-        pipeline.writer = Some(Box::new(|refusal: &Refusal, _: Option<&dyn Reader>| {
-            matches!(refusal, Refusal::Text)
-                .then(|| page(StatusCode::OK))
-                .flatten()
-        }));
+        pipeline.writer = Some(Arc::new(
+            |refusal: &Refusal, _: &Parts, _: Option<&dyn Reader>| {
+                matches!(refusal, Refusal::Text)
+                    .then(|| page(StatusCode::OK))
+                    .flatten()
+            },
+        ));
         let written = finished(&pipeline, Refusal::Text, &Method::PUT, None);
         assert_eq!(written.body(), b"a page");
         let explained = finished(&pipeline, Refusal::Query, &Method::PUT, None);

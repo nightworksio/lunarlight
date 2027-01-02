@@ -221,14 +221,6 @@ export function kindTooManyCalls(most: number | bigint): said.Message {
     ]);
 }
 
-/** What is one of the messages under `kind`, `placeholder` or `plural_forms`. The byte is where in the text it is, counted from 0. */
-export function at(what: said.Message, at: number | bigint): said.Message {
-    return new said.Message('messageformat.at', `${what.english} (at byte ${at})`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('at', said.whole(at)),
-    ]);
-}
-
 /** It is a part of a sentence, which `plural_forms.syntax_error` ends. A field is a name with a value. */
 export function pluralFormsExpectedFieldName(): said.Message {
     return new said.Message('messageformat.plural_forms.expected.field_name', 'a field name');
@@ -457,11 +449,6 @@ export function explainedPseudoLonger(): said.Sentence {
 /** The share is by how much a message is made longer. */
 export function explainedPseudoShorten(): said.Sentence {
     return new said.Sentence('messageformat.explained.pseudo.shorten', 'Lengthen it by a smaller share, or make several messages of it.');
-}
-
-/** The message is a text in which a program puts values. */
-export function explainedPseudoCorrect(): said.Sentence {
-    return new said.Sentence('messageformat.explained.pseudo.correct', 'Correct the message.');
 }
 
 /** The ranges are parts of the text that stay as they are, each from one byte to another. */

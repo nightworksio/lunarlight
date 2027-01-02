@@ -56,12 +56,12 @@
 use std::fmt;
 
 use lunarlight_encoding::{
-    decode_base64_bcrypt, decode_base64_unpadded, encode_base64_bcrypt, encode_base64_unpadded,
+    decode_base64, decode_base64_bcrypt, decode_base64_unpadded, encode_base64,
+    encode_base64_bcrypt, encode_base64_unpadded,
 };
 use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 
-use crate::encoding::{decode_base64, encode_base64};
 use crate::messages;
 
 #[cfg(feature = "password")]
@@ -659,14 +659,13 @@ fn bcrypt_read(rest: &str) -> Result<PasswordHash, PasswordError> {
     ) else {
         return Err(PasswordError::Malformed);
     };
-    let cost = match cost.as_bytes() {
-        [b'$', tens @ b'0'..=b'9', ones @ b'0'..=b'9', b'$'] => {
-            u32::from(tens.saturating_sub(b'0'))
-                .saturating_mul(10)
-                .saturating_add(u32::from(ones.saturating_sub(b'0')))
-        }
-        _ => return Err(PasswordError::Malformed),
-    };
+    // Two digits are left of the four characters, between two `$`.
+    let cost = cost
+        .strip_prefix('$')
+        .and_then(|cost| cost.strip_suffix('$'))
+        .and_then(|cost| lunarlight_bytes::decimal(cost.as_bytes(), 99))
+        .and_then(|cost| u32::try_from(cost).ok())
+        .ok_or(PasswordError::Malformed)?;
     Ok(PasswordHash {
         hashing: Hashing::Bcrypt { cost },
         letter,
@@ -703,11 +702,12 @@ fn named_decimal(text: &str, name: &str) -> Result<u32, PasswordError> {
 /// The number `text` writes in decimal, as the PHC string format writes
 /// one: digits alone, with no sign and no leading zero, within 32 bits.
 fn decimal(text: &str) -> Result<u32, PasswordError> {
-    let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    if !digits || (text.len() > 1 && text.starts_with('0')) {
+    if text.len() > 1 && text.starts_with('0') {
         return Err(PasswordError::Malformed);
     }
-    text.parse().map_err(|_| PasswordError::Malformed)
+    lunarlight_bytes::decimal(text, u32::MAX.into())
+        .and_then(|number| u32::try_from(number).ok())
+        .ok_or(PasswordError::Malformed)
 }
 
 #[cfg(test)]

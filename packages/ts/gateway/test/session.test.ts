@@ -466,6 +466,9 @@ describe('a Slack session', () => {
         expect(() => settings.renewBefore(-1)).toThrow(
             'the margin before a connection ends is a count',
         );
+        expect(() => settings.lastsAtMost(0.5)).toThrow(
+            'the longest a connection is held is a count',
+        );
         expect(() => settings.domains(['10.1'])).toThrow('"10.1" is not a host name');
     });
 
@@ -503,14 +506,14 @@ describe('a Slack session', () => {
             const effects = session.answered(at(0), answer);
             return [effects, session.deadline()?.getTime()];
         };
-        const unaddressed = (status: number, said?: string): slack.Effect[] => [
+        const unaddressed = (status: number, answered?: string): slack.Effect[] => [
             {
                 act: 'lost',
                 link: undefined,
                 cause:
-                    said === undefined
+                    answered === undefined
                         ? { kind: 'unaddressed', status }
-                        : { kind: 'unaddressed', status, said },
+                        : { kind: 'unaddressed', status, answered },
                 wait: 1000,
             },
         ];
@@ -663,20 +666,20 @@ describe('a Slack session', () => {
         );
     });
 
-    test('renews a connection only where Slack says it lasts long enough', () => {
+    test('renews a connection when Slack says it ends, and within the hour whatever it says', () => {
         const session = opened();
         session.received(
             at(10),
             1,
             '{"type":"hello","debug_info":{"approximate_connection_time":599}}',
         );
-        expect(session.deadline()).toBeUndefined();
+        expect(session.deadline()).toEqual(at(3_300_010));
         session.received(
             at(10),
             1,
             '{"type":"hello","debug_info":{"approximate_connection_time":"600"}}',
         );
-        expect(session.deadline()).toBeUndefined();
+        expect(session.deadline()).toEqual(at(3_300_010));
         session.received(
             at(10),
             1,
@@ -979,7 +982,7 @@ describe('a Slack session at each bound', () => {
         expect(session.deadline()).toEqual(at(1_700_001));
     });
 
-    test('goes on over the connection that took over, and waits for nothing', () => {
+    test('goes on over the connection that took over, and renews it', () => {
         const session = opened();
         session.received(
             at(10),
@@ -990,6 +993,6 @@ describe('a Slack session at each bound', () => {
         session.answered(at(300_020), { status: 200, headers: [], body: ok });
         expect(session.closed(at(300_030), 1)).toEqual([]);
         session.received(at(300_040), 2, '{"type":"hello"}');
-        expect(session.deadline()).toBeUndefined();
+        expect(session.deadline()).toEqual(at(3_600_040));
     });
 });

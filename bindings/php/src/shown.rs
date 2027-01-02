@@ -6,7 +6,7 @@
 //! sequence moves the cursor, and a right-to-left override shows it
 //! backwards. Every control character and every character that shows as
 //! nothing is written as its escape, as Rust's `char::escape_default`
-//! writes it. A piece of a text that is not UTF-8 is written as U+FFFD,
+//! writes it, and a backslash as two, so that no text reads as an escape. A piece of a text that is not UTF-8 is written as U+FFFD,
 //! and `bytes`, `within` and `wrapped` write each of its bytes as `\xff`
 //! is.
 
@@ -15,13 +15,16 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_shown::{ShownBytes, ShownLines, is_format, is_invisible};
+use lunarlight_shown::{
+    Cut, ShownBytes, ShownLines, is_default_ignorable, is_format, is_invisible,
+};
 
+use crate::identity::Classes;
 use crate::number::{count, whole};
 
 /// The class of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module.class::<Shown>()
+    module.identity_class::<Shown>()
 }
 
 /// Text from elsewhere, written so that a terminal or a log shows what it
@@ -41,10 +44,17 @@ impl Shown {
     /// The line and paragraph separators, which end a line without being a
     /// line feed, as the body of a PCRE character class.
     const LINE_SEPARATORS: &str = "\\x{2028}\\x{2029}";
+    /// The characters that show as nothing and are no format characters of
+    /// Unicode, such as the variation selectors but `U+FE0F` and the Hangul
+    /// fillers, as the body of a PCRE character class. With `FORMAT` and
+    /// `LINE_SEPARATORS` they are every character `value` escapes besides
+    /// the control characters and the backslash.
+    const BLANK: &str = "\\x{34f}\\x{115f}-\\x{1160}\\x{180b}-\\x{180d}\\x{180f}\\x{3164}\\x{fe00}-\\x{fe0e}\\x{ffa0}\\x{e0100}-\\x{e01ef}";
 
     /// One value, such as a name or a path, with every control character
     /// and every character that shows as nothing written as its escape,
-    /// line feed and carriage return among them.
+    /// line feed and carriage return among them, and a backslash as two,
+    /// so that no text reads as an escape.
     #[php(sensitive(value))]
     pub fn value(value: BinarySlice<u8>) -> String {
         lunarlight_shown::Shown(&String::from_utf8_lossy(value.into())).to_string()
@@ -72,29 +82,48 @@ impl Shown {
     /// one for any other. A piece that is not UTF-8 is read as U+FFFD.
     #[php(sensitive(text))]
     pub fn columns(text: BinarySlice<u8>) -> i64 {
-        whole(lunarlight_shown::columns(&String::from_utf8_lossy(
+        whole(lunarlight_unicode::columns(&String::from_utf8_lossy(
             text.into(),
         )))
     }
 
     /// One value, written as `bytes` writes it and held to `columns` of a
-    /// terminal: as it is where it fits, and otherwise cut, with `…` after
-    /// what is kept, counted in `columns`.
+    /// terminal: as it is where it fits, and otherwise cut, with `mark` after
+    /// what is kept, `…` where it is null, counted in `columns`. Where
+    /// `middle` is true, its start and its end are kept, with the mark
+    /// between them.
     #[php(sensitive(value))]
-    pub fn within(value: BinarySlice<u8>, columns: i64) -> Result<String, PhpException> {
+    #[php(defaults(middle = false))]
+    pub fn within(
+        value: BinarySlice<u8>,
+        columns: i64,
+        middle: bool,
+        mark: Option<&str>,
+    ) -> Result<String, PhpException> {
         let most = count(columns, "a width")?;
         let value: &[u8] = value.into();
-        Ok(lunarlight_shown::shown_within(value, most))
+        let cut = mark.map_or(Cut::new(most), |mark| Cut::new(most).mark(mark));
+        Ok(if middle { cut.middle() } else { cut }.shown(value))
     }
 
     /// Text of several lines as lines of at most `columns` of a terminal,
     /// two at the least, each written as `bytes` writes a value and broken
-    /// at a space where one leaves it within them.
+    /// at a space where one leaves it within them. Where `whole` is true, a
+    /// word wider than a line is left whole on a line of its own.
     #[php(sensitive(text))]
-    pub fn wrapped(text: BinarySlice<u8>, columns: i64) -> Result<Vec<String>, PhpException> {
+    #[php(defaults(whole = false))]
+    pub fn wrapped(
+        text: BinarySlice<u8>,
+        columns: i64,
+        whole: bool,
+    ) -> Result<Vec<String>, PhpException> {
         let width = count(columns, "a width")?;
         let text: &[u8] = text.into();
-        Ok(lunarlight_shown::wrapped(text, width))
+        Ok(if whole {
+            lunarlight_shown::wrapped_whole(text, width)
+        } else {
+            lunarlight_shown::wrapped(text, width)
+        })
     }
 
     /// Whether `character`, one character in UTF-8, is a format character
@@ -106,11 +135,20 @@ impl Shown {
     }
 
     /// Whether `character`, one character in UTF-8, changes what a reader
-    /// sees without a mark of its own: a format character, or a line or
-    /// paragraph separator.
+    /// sees without a mark of its own: a format character, a line or
+    /// paragraph separator, or a blank that is no format character.
     #[php(sensitive(character))]
     pub fn is_invisible(character: BinarySlice<u8>) -> bool {
         one(character.into()).is_some_and(is_invisible)
+    }
+
+    /// Whether Unicode lets a reader pass over `character`, one character
+    /// in UTF-8, as if it were not there, by its property
+    /// `Default_Ignorable_Code_Point`. Nothing here escapes by it: it holds
+    /// every variation selector, which is ordinary in an emoji.
+    #[php(sensitive(character))]
+    pub fn is_default_ignorable(character: BinarySlice<u8>) -> bool {
+        one(character.into()).is_some_and(is_default_ignorable)
     }
 }
 

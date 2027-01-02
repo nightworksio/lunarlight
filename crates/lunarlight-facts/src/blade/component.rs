@@ -43,7 +43,7 @@ use std::ops::Range;
 
 use super::code::{self, closing};
 use super::{Reader, Target, known};
-use crate::markup::blank;
+use crate::markup::{blank, until};
 use crate::place::Place;
 use crate::{Argument, Call, CallKind, Facts, Kind, Position, Quote, Reason, Text, Value};
 
@@ -77,7 +77,7 @@ impl Reader<'_> {
         let (named, echoed) = if component {
             // The `<` ends no name, so the name is read from it.
             let ends = |byte| blank(byte) || matches!(byte, b'>' | b'/');
-            (self.until(at, ends), false)
+            (until(self.source, at, ends), false)
         } else {
             self.tag_name(at.saturating_add(1))
         };
@@ -92,7 +92,7 @@ impl Reader<'_> {
         }
         let mut cursor = named;
         let end = loop {
-            cursor = self.until(cursor, |byte| !blank(byte));
+            cursor = until(self.source, cursor, |byte| !blank(byte));
             let rest = self.source.get(cursor..).unwrap_or_default();
             if rest.is_empty() {
                 break self.unclosed(at..named, Reason::UnclosedTag);
@@ -136,7 +136,9 @@ impl Reader<'_> {
         let mut at = start;
         let mut echoed = false;
         loop {
-            at = self.until(at, |byte| blank(byte) || matches!(byte, b'>' | b'/' | b'{'));
+            at = until(self.source, at, |byte| {
+                blank(byte) || matches!(byte, b'>' | b'/' | b'{')
+            });
             let rest = self.source.get(at..).unwrap_or_default();
             let marks = [("{{", "}}"), ("{!!", "!!}")].into_iter();
             let mut marks = marks.filter(|(open, _)| rest.starts_with(open));
@@ -198,13 +200,6 @@ impl Reader<'_> {
     fn next_index(&self, call: usize) -> usize {
         let element = self.facts.calls.get(call);
         element.map_or(0, |element| element.arguments.len())
-    }
-
-    /// The first byte from `at` for which `stop` answers yes, or the end.
-    fn until(&self, at: usize, stop: impl Fn(u8) -> bool) -> usize {
-        let rest = self.source.as_bytes().get(at..).unwrap_or_default();
-        let found = rest.iter().position(|byte| stop(*byte));
-        at.saturating_add(found.unwrap_or(rest.len()))
     }
 
     /// Reads an echo that `marks` open and close in a tag at `at`: what it
@@ -270,17 +265,17 @@ impl Reader<'_> {
     /// says so.
     fn attribute(&mut self, call: usize, start: usize, component: bool) -> (Argument, usize) {
         let ends = |byte| blank(byte) || matches!(byte, b'=' | b'>' | b'/');
-        let named = self.until(start.saturating_add(1), ends);
+        let named = until(self.source, start.saturating_add(1), ends);
         let written = self.source.get(start..named).unwrap_or_default();
         let unmarked = written.strip_prefix(':').filter(|_| component);
         let bound = unmarked.filter(|name| !name.starts_with(':'));
         let mut name = unmarked.unwrap_or(written);
-        let equals = self.until(named, |byte| !blank(byte));
+        let equals = until(self.source, named, |byte| !blank(byte));
         let (value, end) = if self.source.as_bytes().get(equals) == Some(&b'=') {
-            let first = self.until(equals.saturating_add(1), |byte| !blank(byte));
+            let first = until(self.source, equals.saturating_add(1), |byte| !blank(byte));
             if bound.is_some() {
                 let (start, ends) = self.opened(first);
-                let end = self.until(start, ends);
+                let end = until(self.source, start, ends);
                 let after = self.closed(first, end);
                 (self.bound(call, start..end, false), after)
             } else {
@@ -346,14 +341,16 @@ impl Reader<'_> {
         let rest = self.source.get(start..).unwrap_or_default();
         let component = component && (start > first || !code::opens(rest));
         let limit = if component {
-            self.until(start, ends)
+            until(self.source, start, ends)
         } else {
             self.source.len()
         };
         let mut parts = None;
         let (mut text, mut at) = (start, start);
         let end = loop {
-            at = self.until(at, |byte| ends(byte) || matches!(byte, b'{' | b'@' | b'<'));
+            at = until(self.source, at, |byte| {
+                ends(byte) || matches!(byte, b'{' | b'@' | b'<')
+            });
             let byte = self.source.as_bytes().get(at);
             if byte.is_none_or(|byte| ends(*byte)) {
                 break at;

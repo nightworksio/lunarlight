@@ -10,45 +10,6 @@ const within = new Message('acme.within', 'within');
 
 test.each([
     [
-        messages.partStatus(within, 3),
-        'within with 3',
-        'ci.part.status',
-        { what: { id: 'acme.within', arguments: {} }, status: 3 },
-    ],
-    [
-        messages.partSaid(within, 'x-answer'),
-        'within: x-answer',
-        'ci.part.said',
-        { what: { id: 'acme.within', arguments: {} }, answer: null },
-    ],
-    [
-        messages.partFault(within, within),
-        'within: within',
-        'ci.part.fault',
-        { what: { id: 'acme.within', arguments: {} }, fault: { id: 'acme.within', arguments: {} } },
-    ],
-    [
-        messages.partUnanswered(within, within),
-        'within: within',
-        'ci.part.unanswered',
-        {
-            what: { id: 'acme.within', arguments: {} },
-            reason: { id: 'acme.within', arguments: {} },
-        },
-    ],
-    [
-        messages.partLimit(within, 1),
-        'within, which is 1 byte',
-        'ci.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 1 },
-    ],
-    [
-        messages.partLimit(within, 2),
-        'within, which is 2 bytes',
-        'ci.part.limit',
-        { what: { id: 'acme.within', arguments: {} }, most: 2 },
-    ],
-    [
         messages.idTokenNoCi(),
         'no CI known here runs this job, so it has no ID token',
         'ci.id_token.no_ci',
@@ -178,6 +139,48 @@ test.each([
         messages.explainedIdTokenAgain(),
         'Ask again; if the CI answers the same, read what it said.',
         'ci.explained.id_token.again',
+        {},
+    ],
+    [
+        messages.outputName(),
+        'the name is empty, or holds a line break, `=` or `<`',
+        'ci.output.name',
+        {},
+    ],
+    [
+        messages.outputDelimiter(),
+        'the delimiter is empty, holds a line break, or is in the name',
+        'ci.output.delimiter',
+        {},
+    ],
+    [
+        messages.outputDelimiterInValue(),
+        'the delimiter is in the value',
+        'ci.output.delimiter_in_value',
+        {},
+    ],
+    [
+        messages.explainedOutputWhat(),
+        "A step's output could not be written.",
+        'ci.explained.output.what',
+        {},
+    ],
+    [
+        messages.explainedOutputMeans(),
+        'Nothing was written, so no later step reads it.',
+        'ci.explained.output.means',
+        {},
+    ],
+    [
+        messages.explainedOutputName(),
+        'Name the output with no line break, `=` or `<` in it.',
+        'ci.explained.output.name',
+        {},
+    ],
+    [
+        messages.explainedOutputDelimiter(),
+        "Draw a new delimiter at random, one line long, as the runner's toolkit does.",
+        'ci.explained.output.delimiter',
         {},
     ],
 ])('%s', (message, english, id, given) => {

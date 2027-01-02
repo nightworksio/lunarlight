@@ -21,6 +21,10 @@ interface doctor {
     todo: option<string>,
     location: option<location>,
     evidence: list<evidence>,
+    /// The JSON text of the messages its sentences are said by, each an `id`
+    /// and its `arguments` under `title`, `what`, `means` or `todo`. The JSON
+    /// report writes them, for a reader that has their catalog.
+    said: option<string>,
   }
 
   record findings {
@@ -33,6 +37,9 @@ interface doctor {
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     /// A kind this version has no case for, by its name.
     other(string),
   }

@@ -1,0 +1,19 @@
+[undone]
+message = "Er is niets met het verzoek gedaan."
+state = "reviewed"
+source = "84a237dfd732c507"
+
+[refused.unverified]
+message = "het verzoek is geen levering die de webhook van de route kan verifiëren"
+state = "reviewed"
+source = "000781916bd5da9f"
+
+[explained.unverified.what]
+message = "Een webhooklevering is geweigerd."
+state = "reviewed"
+source = "2f6eabcf3d2a8a42"
+
+[explained.unverified.todo]
+message = "Als de leverancier haar heeft gestuurd, laat wie de applicatie beheert dan de sleutels van de webhook en de opslag van leveringen controleren."
+state = "reviewed"
+source = "57c5bbf836795366"

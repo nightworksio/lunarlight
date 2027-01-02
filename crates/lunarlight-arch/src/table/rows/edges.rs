@@ -1,9 +1,10 @@
 //! The rows of the edges: the ports a component reaches the world by, and their
-//! adapters.
+//! adapters and backends.
 
 use crate::layout::{Bans, Role, Row};
 use crate::table::{
-    Component, Layer, STORE_JS, STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT, adapter, at, core,
+    Component, Layer, STORE_JS, STORE_POSTGRES_DIALECT, STORE_SQLITE_DIALECT, adapter, at, backend,
+    core,
 };
 
 /// Every crate of the edges.
@@ -59,12 +60,19 @@ pub(super) const EDGES: &[Component] = &[
     },
     // OTLP over gRPC for a native process: a client of `http`'s port in
     // HTTP/2, over tokio, that hands an answer's trailers back, through
-    // which `trace` sends what it writes for gRPC. It names no crate it
-    // adapts: `trace` sends through the port and is not named. Its TLS is
-    // `native`'s, which every native adapter shares, a rank below it.
+    // which `trace` sends what it writes for gRPC. It is the runtime adapter
+    // of `trace`, in a layer below, which sends through the port and is not
+    // named. Its TLS is `native`'s, which every native adapter shares, a
+    // rank below it.
     at(
         2,
-        Row::new("lunarlight-trace-grpc", Layer::Edges, Role::Host),
+        Row::new(
+            "lunarlight-trace-grpc",
+            Layer::Edges,
+            Role::Adapter {
+                of: "lunarlight-trace",
+            },
+        ),
     ),
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
@@ -75,15 +83,20 @@ pub(super) const EDGES: &[Component] = &[
     // the operating system's, so it is a host's and no core crate's, and it
     // adapts no component. Whatever serves on tokio waits for them by it.
     Row::new("lunarlight-stop-tokio", Layer::Edges, Role::Host),
+    // A future run by its own request among the others of an isolate of
+    // Workers, for whoever waits there on `lock`, `pace`, `cache` or
+    // `oauth`'s keys. It reaches the runtime's promises, and its timer by
+    // `egress-fetch`, a rank below it, so it is a host's and no core crate's,
+    // and it adapts no component.
+    at(2, Row::new("lunarlight-apart", Layer::Edges, Role::Host)),
     // A program that is a server of the Model Context Protocol: `mcp`'s
     // session, in a layer below, served on the program's own streams until
     // `stop-tokio`, a rank below, says to stop. It takes the streams for
-    // itself, so it is a host's and no core crate's.
-    Component {
-        rank: 1,
-        bans: Bans::Own,
-        ..Row::new("lunarlight-mcp-tokio", Layer::Edges, Role::Host)
-    },
+    // itself over tokio, so it is the runtime adapter of `mcp`.
+    at(
+        1,
+        adapter("lunarlight-mcp-tokio", Layer::Edges, "lunarlight-mcp"),
+    ),
     // A page of this machine's own opened in the person's browser by the
     // platform's opener. It starts a process, so it is a host's and no core
     // crate's, and adapts no component: it reads the page's address by
@@ -103,6 +116,9 @@ pub(super) const EDGES: &[Component] = &[
     // A value kept for a time over any store: it keeps its entries through
     // `store`'s `Kv` and takes turns by its lease, a rank below it.
     at(1, core("lunarlight-cache", Layer::Edges)),
+    // Who did what to what, and when: it keeps each entry through `store`'s
+    // `Kv`, a rank below it, and names no request and no application.
+    at(1, core("lunarlight-audit", Layer::Edges)),
     // What the backends behind a JavaScript binding share, out of the port
     // crate so that a change to it is no change to the ports. It reaches
     // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
@@ -121,27 +137,16 @@ pub(super) const EDGES: &[Component] = &[
     ),
     // What the backends over one database share, out of the port crate so
     // that the ports hold nothing of one database and a store that keeps
-    // neither builds neither. Each reaches nothing the workspace bans, and
-    // stands a rank above `store` as an adapter does.
+    // neither builds neither. Each reaches no runtime and nothing the
+    // workspace bans, so each is a backend, and stands a rank above
+    // `store`, whose port it reads for.
     at(
         1,
-        Row::new(
-            STORE_POSTGRES_DIALECT,
-            Layer::Edges,
-            Role::Adapter {
-                of: "lunarlight-store",
-            },
-        ),
+        backend(STORE_POSTGRES_DIALECT, Layer::Edges, "lunarlight-store"),
     ),
     at(
         1,
-        Row::new(
-            STORE_SQLITE_DIALECT,
-            Layer::Edges,
-            Role::Adapter {
-                of: "lunarlight-store",
-            },
-        ),
+        backend(STORE_SQLITE_DIALECT, Layer::Edges, "lunarlight-store"),
     ),
     // The three backends behind a JavaScript binding are written with it,
     // a rank above it, and the two that are a SQLite read its counts as
@@ -162,19 +167,25 @@ pub(super) const EDGES: &[Component] = &[
             "lunarlight-store",
         ),
     ),
-    at(
-        1,
-        adapter(
+    // A table of DynamoDB's, through `aws`'s signatures over any client: a
+    // backend, held to every rule of a core crate. Its test reaches a local
+    // DynamoDB that the environment names, so it carries a `clippy.toml` of
+    // its own.
+    Component {
+        rank: 1,
+        bans: Bans::Own,
+        ..backend(
             "lunarlight-store-dynamodb",
             Layer::Edges,
             "lunarlight-store",
-        ),
-    ),
+        )
+    },
     // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
-    // requests, each file stamped so its compare-and-set holds.
+    // requests, each file stamped so its compare-and-set holds: a backend
+    // over any client.
     at(
         1,
-        adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
+        backend("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
     ),
     // Its TLS is `native`'s, which every native adapter shares, and what
     // the server says is read as every backend over Postgres reads it,
@@ -223,10 +234,10 @@ pub(super) const EDGES: &[Component] = &[
         adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept in a bucket of S3's, or of any service that speaks
-    // its API, through `aws`'s requests over any client.
+    // its API, through `aws`'s requests over any client: a backend.
     at(
         1,
-        adapter("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
+        backend("lunarlight-files-s3", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept in a Cloudflare R2 bucket, through the binding a
     // Worker has to it.
@@ -235,10 +246,10 @@ pub(super) const EDGES: &[Component] = &[
         adapter("lunarlight-files-r2", Layer::Edges, "lunarlight-files"),
     ),
     // The files port kept on one branch of a repository on a forge, through
-    // `forge`'s requests over any client.
+    // `forge`'s requests over any client: a backend.
     at(
         1,
-        adapter("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
+        backend("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
     ),
     // A lock between processes, a claim that says who holds it kept through
     // `files`' port, a rank below it. A waiter counts time by `clock`'s
@@ -263,14 +274,32 @@ pub(super) const EDGES: &[Component] = &[
     ),
     // Messages of an application's own type, tried again by the rule `pace`
     // decides failed work by, and marked as done in `store`'s keys and
-    // values or kept in a table of its SQL. Its table is tested over SQLite,
-    // through `store-sqlite`, which it stands a rank above.
-    at(3, core("lunarlight-queue", Layer::Edges)),
+    // values or kept in a table of its SQL. Its tests run over SQLite and
+    // Spin's key-value store, through `store-sqlite` and `store-spin`, which
+    // its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite", "lunarlight-store-spin"],
+        ..core("lunarlight-queue", Layer::Edges)
+    },
     // Statements written by hand over `store`'s SQL port, with typed values
     // and rows, pages written through `serde`, and migrations run once under
-    // its lease. It is tested over SQLite, through `store-sqlite`, which it
-    // stands a rank above.
-    at(3, core("lunarlight-sql", Layer::Edges)),
+    // its lease. Its tests run over SQLite, through `store-sqlite`, which
+    // its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-sql", Layer::Edges)
+    },
+    // Which run of a scheduled job is due, and which of the processes that
+    // share a database runs it: a table of `store`'s SQL, read by the
+    // instants of `schedule`'s. Its tests run over SQLite, through
+    // `store-sqlite`, which its rank is not counted from.
+    Component {
+        rank: 1,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-ledger", Layer::Edges)
+    },
     // Work in steps that survives a restart, each record kept in `store`'s
     // keys and values under its lease, a try decided by the rule `pace`
     // decides failed work by.
@@ -291,6 +320,11 @@ pub(super) const EDGES: &[Component] = &[
     at(1, core("lunarlight-tuf", Layer::Edges)),
     // The webhooks an application sends: signed by `webhook`, sent through
     // `egress`, each subscriber's waiting in a queue of `queue`'s table,
-    // which it stands a rank above.
-    at(4, core("lunarlight-webhook-sender", Layer::Edges)),
+    // which it stands a rank above. Its tests run over SQLite, through
+    // `store-sqlite`, which its rank is not counted from.
+    Component {
+        rank: 2,
+        tested_over: &["lunarlight-store-sqlite"],
+        ..core("lunarlight-webhook-sender", Layer::Edges)
+    },
 ];

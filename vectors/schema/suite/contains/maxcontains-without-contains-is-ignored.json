@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/contains/maxcontains-without-contains-is-ignored",
+  "input": {
+    "description": "maxContains without contains is ignored",
+    "schema": "{\"maxContains\": 1}",
+    "tests": [
+      {
+        "description": "one item valid against lone maxContains",
+        "data": "[1]"
+      },
+      {
+        "description": "two items still valid against lone maxContains",
+        "data": "[1, 2]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true
+    ]
+  }
+}

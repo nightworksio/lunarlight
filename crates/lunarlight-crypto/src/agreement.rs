@@ -16,10 +16,10 @@
 
 use std::fmt;
 
+use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
-use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::{KeyError, Reason};
 
 /// The bytes of a public point on P-256 with both of its coordinates:

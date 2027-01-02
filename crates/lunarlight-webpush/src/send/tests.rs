@@ -7,7 +7,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_encoding::decode_base64url;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::exchange::header;
-use lunarlight_testkit::{FakeClock, FakeCrypto, FakeRandom};
+use lunarlight_testkit::{FakeCrypto, FakeRandom, StoppedClock};
 
 use super::*;
 use crate::message::{MOST_TTL, Topic, Urgency};
@@ -37,18 +37,18 @@ fn subscription(endpoint: &str) -> Subscription {
     Subscription::from_base64url(endpoint, P256DH, &Secret::new(AUTH.to_owned())).unwrap()
 }
 
-fn sender<S: Signer, P: PushSealer>(signer: S, sealer: P) -> Sender<S, P, FakeClock> {
+fn sender<S: Signer, P: PushSealer>(signer: S, sealer: P) -> Sender<S, P, StoppedClock> {
     Sender::new(
         signer,
         sealer,
-        FakeClock::at(Timestamp::from_second(NOW).unwrap()),
+        StoppedClock::at(Timestamp::from_second(NOW).unwrap()),
         key(),
         Subject::new("mailto:push@example.com").unwrap(),
     )
 }
 
 /// The ports that seal as RFC 8291 drew, and sign as the crate does.
-fn rfc8291() -> Sender<RustCrypto<FakeRandom>, RustCrypto<FakeRandom>, FakeClock> {
+fn rfc8291() -> Sender<RustCrypto<FakeRandom>, RustCrypto<FakeRandom>, StoppedClock> {
     sender(
         RustCrypto::new(FakeRandom::seeded(7)),
         RustCrypto::new(FakeRandom::of(decode_base64url(DRAWN).unwrap())),
@@ -56,11 +56,11 @@ fn rfc8291() -> Sender<RustCrypto<FakeRandom>, RustCrypto<FakeRandom>, FakeClock
 }
 
 fn written<S: Signer, P: PushSealer>(
-    sender: &Sender<S, P, FakeClock>,
+    sender: &Sender<S, P, StoppedClock>,
     to: &Subscription,
     message: &Message<'_>,
 ) -> Result<Request, Error> {
-    match lunarlight_testkit::poll_once(sender.request(to, message)) {
+    match lunarlight_port::poll_once(sender.request(to, message)) {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("the ports answer at once"),
     }

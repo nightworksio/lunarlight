@@ -16,10 +16,11 @@
 //! - `pull_detailed`: a number. A pull request is written as `pull` writes
 //!   one, its `author` and `merged_by` as accounts here, with `{
 //!   "node_id", "head_repository", "source_project", "target_project",
-//!   "fork", "reviewers", "milestone", "association", "mergeable",
+//!   "fork", "reviewers", "requested_teams", "milestone", "association", "mergeable",
 //!   "merge_state", "conflicts", "auto_merge", "head_pipeline",
 //!   "diverged", "merge_base", "repository_id", "base_visibility",
-//!   "locked" }` beside, `reviewers` accounts, `head_pipeline` `{ "id",
+//!   "locked" }` beside, `reviewers` accounts and `requested_teams`
+//!   slugs, each `null` where the forge did not say, `head_pipeline` `{ "id",
 //!   "sha", "status" }` or `null` and `base_visibility` a visibility's
 //!   name or `null`.
 //! - `pulls_into` `{ "which", "base" }` and `pulls_from` `{ "which",
@@ -28,6 +29,9 @@
 //!   "marker" }`, as `open_pull` and `keep_comment` take them; what it
 //!   finds is written `{ "kept", "pull" }`, `kept` as a kept comment's is
 //!   and `pull` as the core's `pull` writes one.
+//! - `pull_commits`: a pull request's number, its commits listed as
+//!   `counted_queue` lists a queue, each as `commit` writes one with `{
+//!   "author_account", "committer_account" }` beside.
 //! - `reviews`: a pull request's number. A review is written `{ "id",
 //!   "author", "state", "said", "commit", "association", "official",
 //!   "dismissed", "submitted" }`.
@@ -62,9 +66,9 @@
 //!   asks of is not there.
 
 use lunarlight_forge::{
-    Account, Approval, Comment, Error, Flow, Kept, LabelEvent, Located, Merge, MergeMethod, Merged,
-    NewPull, On, Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step, Update,
-    Visibility,
+    Account, Approval, Comment, Commit, Error, Flow, Kept, LabelEvent, Located, Merge, MergeMethod,
+    Merged, NewPull, On, Owner, PullRequest, PushRecord, QueueEntry, Repository, Review, Step,
+    Update, Visibility,
 };
 use lunarlight_testkit::exchange;
 use serde::Deserialize;
@@ -73,7 +77,7 @@ use serde_json::{Value as Json, json};
 
 use crate::call::{Made, acted, got, listed, made, polled};
 use crate::forge_core::counted;
-use crate::item::{pull, time};
+use crate::item::{commit, pull, time};
 use crate::rest::{owner_named, queue_entry, which_named};
 
 #[derive(Deserialize)]
@@ -220,6 +224,9 @@ pub(crate) fn flow(
                 .keep_pull(&pull, &asked.by, &asked.marker)
                 .map(|flow| got(flow, kept_pull))
         }
+        "pull_commits" => repository
+            .pull_commits(read(value))
+            .map(|list| counted(list, tied)),
         "reviews" => repository
             .reviews(read(value))
             .map(|list| listed(list, review)),
@@ -257,7 +264,7 @@ pub(crate) fn flow(
             let asked: Approving = read(value);
             repository.approve(asked.number, &asked.head).map(|flow| {
                 made(flow, |approval: &Approval| {
-                    json!({ "approved_by": accounts(approval.approved_by()) })
+                    json!({ "approved_by": accounts(Some(approval.approved_by())) })
                 })
             })
         }
@@ -274,13 +281,13 @@ fn queued(repository: &Repository, name: &str, value: &Json) -> Option<Result<Ma
             let head = asked.head.as_deref().unwrap_or_default();
             repository
                 .enqueue(asked.number, head)
-                .map(|flow| acted(flow.with_node(&asked.node)))
+                .map(|flow| acted(flow.node(&asked.node)))
         }
         "dequeue_with_node" => {
             let asked: Noded = read(value);
             repository
                 .dequeue(asked.number)
-                .map(|flow| acted(flow.with_node(&asked.node)))
+                .map(|flow| acted(flow.node(&asked.node)))
         }
         "merge_trains" => {
             let Nothing {} = read(value);
@@ -353,8 +360,19 @@ fn account(account: Option<&Account>) -> Json {
     )
 }
 
-fn accounts(accounts: &[Account]) -> Json {
-    accounts.iter().map(|one| account(Some(one))).collect()
+/// A commit, with the accounts its forge tied it to.
+fn tied(found: &Commit) -> Json {
+    let mut written = commit(found);
+    written["author_account"] = account(found.author_account());
+    written["committer_account"] = account(found.committer_account());
+    written
+}
+
+/// The accounts a list names, or `null` where the forge did not say.
+pub(crate) fn accounts(accounts: Option<&[Account]>) -> Json {
+    accounts.map_or(Json::Null, |accounts| {
+        accounts.iter().map(|one| account(Some(one))).collect()
+    })
 }
 
 fn detailed(found: &PullRequest) -> Json {
@@ -367,6 +385,7 @@ fn detailed(found: &PullRequest) -> Json {
         "node_id": found.node_id(), "head_repository": found.head_repository(),
         "source_project": found.source_project(), "target_project": found.target_project(),
         "fork": found.fork(), "reviewers": accounts(found.reviewers()),
+        "requested_teams": found.requested_teams(),
         "milestone": found.milestone(), "association": found.association(),
         "mergeable": found.mergeable(), "merge_state": found.merge_state(),
         "conflicts": found.conflicts(), "auto_merge": found.auto_merge(),

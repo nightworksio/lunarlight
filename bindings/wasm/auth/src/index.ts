@@ -10,9 +10,10 @@ import * as webhook from '@nightworksio/lunarlight-webhook';
 export { ModuleRequired } from '@nightworksio/lunarlight-handoff';
 export { session, token, webauthn, webhook };
 // What a key, a secret, a clock and random bytes are made of, which the packages of sign-in take.
-export * as bytes from '@nightworksio/lunarlight-bytes';
+export * as shared from '@nightworksio/lunarlight-shared';
 export * as clock from '@nightworksio/lunarlight-clock';
 export * as crypto from '@nightworksio/lunarlight-crypto';
+export * as encoding from '@nightworksio/lunarlight-encoding';
 export * as secret from '@nightworksio/lunarlight-secret';
 // The ports `crypto`'s `sign` and `verify` take, and a private key's public half (signing.ts).
 export * as signing from './signing.ts';
@@ -41,6 +42,7 @@ export function whyNot(): Readonly<Record<string, string>> | undefined {
         token: token.whyNot(),
         webauthn: webauthn.whyNot(),
         webhook: webhook.whyNot(),
+        'webhook-id-token': webhook.whyNotCheckingIdTokens(),
         'webhook-sign': webhook.whyNotSigning(),
     }).filter((entry): entry is [string, string] => entry[1] !== undefined);
     return why.length === 0 ? undefined : Object.fromEntries(why);

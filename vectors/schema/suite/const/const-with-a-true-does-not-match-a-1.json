@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/const/const-with-a-true-does-not-match-a-1",
+  "input": {
+    "description": "const with {\"a\": true} does not match {\"a\": 1}",
+    "schema": "{\"const\": {\"a\": true}}",
+    "tests": [
+      {
+        "description": "{\"a\": true} is valid",
+        "data": "{\"a\": true}"
+      },
+      {
+        "description": "{\"a\": 1} is invalid",
+        "data": "{\"a\": 1}"
+      },
+      {
+        "description": "{\"a\": 1.0} is invalid",
+        "data": "{\"a\": 1.0}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false
+    ]
+  }
+}

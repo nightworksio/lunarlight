@@ -26,6 +26,8 @@ pub mod http;
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
+#[cfg(feature = "openid")]
+pub mod openid;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]
@@ -34,6 +36,8 @@ pub mod redact;
 pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
+#[cfg(feature = "session")]
+pub mod session;
 #[cfg(feature = "statement")]
 pub mod statement;
 #[cfg(any(
@@ -43,8 +47,12 @@ pub mod statement;
     feature = "webhook"
 ))]
 pub mod task;
+#[cfg(feature = "token")]
+pub mod token;
 #[cfg(feature = "trace")]
 pub mod trace;
+#[cfg(feature = "webauthn")]
+pub mod webauthn;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
@@ -60,6 +68,8 @@ use std::mem::MaybeUninit;
 use std::{slice, str};
 
 pub use lunarlight_bridge::Failure;
+#[cfg(any(feature = "schedule", feature = "secret", feature = "webauthn"))]
+pub use lunarlight_bridge::Instant;
 use lunarlight_c::abi::{lunarlight_buffer_free, lunarlight_failure_free};
 use lunarlight_c::{LunarlightBuffer, LunarlightFailure, LunarlightStatus, LunarlightStr};
 

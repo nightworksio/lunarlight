@@ -1,4 +1,4 @@
-import { byUnits, lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
+import { byUnits, lower as lowered, upper as raised } from '@nightworksio/lunarlight-shared';
 
 import { type Addressing, addressingOf } from './address.ts';
 import { RTL } from './cldr.ts';
@@ -471,7 +471,7 @@ function replaced(tag: Tag): string {
 }
 
 /** What `subtag` is called now. */
-function current(kind: string, subtag: string): string {
+function current(kind: 'language' | 'region' | 'variant', subtag: string): string {
     return replacement(kind, subtag) ?? subtag;
 }
 

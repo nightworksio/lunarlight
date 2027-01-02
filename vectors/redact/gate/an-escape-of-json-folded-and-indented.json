@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/an-escape-of-json-folded-and-indented",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "  hunter2\\u00\n  68unter2"
+  },
+  "expect": {
+    "ok": true
+  }
+}

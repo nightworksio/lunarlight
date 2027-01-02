@@ -16,7 +16,7 @@ pub enum Error {
     /// The text is longer than `limit` bytes.
     TooLong {
         /// The most bytes a version may have.
-        limit: usize,
+        most: usize,
     },
     /// The text is not written as the scheme writes a version, from byte
     /// `at` on.
@@ -56,7 +56,7 @@ impl Error {
     fn message(self) -> Message<'static> {
         match self {
             Self::Empty => messages::version_empty(),
-            Self::TooLong { limit } => messages::version_too_long(limit),
+            Self::TooLong { most } => messages::version_too_long(most),
             Self::Syntax { at } => messages::version_syntax(at),
             Self::LeadingZero { at } => messages::version_leading_zero(at),
             Self::TooLarge { at } => messages::version_too_large(at),
@@ -77,12 +77,12 @@ mod tests {
         let errors = [
             (Error::Empty, "empty", "the version is empty"),
             (
-                Error::TooLong { limit: 9 },
+                Error::TooLong { most: 9 },
                 "too_long",
                 "the version is longer than 9 bytes",
             ),
             (
-                Error::TooLong { limit: 1 },
+                Error::TooLong { most: 1 },
                 "too_long",
                 "the version is longer than 1 byte",
             ),

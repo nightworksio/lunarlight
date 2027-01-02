@@ -1,11 +1,11 @@
-use lunarlight_crypto::{decode_hex, encode_base64url};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::{decode_hex, encode_base64url};
 use lunarlight_store::Kv;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::Sessions;
-use crate::account::Unkept;
+use crate::account::AccountsError;
 use crate::testing::{Ports, Reached, Recorded, carrying, headers, overtaken, run, written};
 
 mod adding;
@@ -97,7 +97,7 @@ fn registered(
     passkeys: &Passkeys,
     browser: &HeaderMap,
     response: &str,
-) -> Result<PasskeyRegistered, SignInRefusal> {
+) -> Result<PasskeyRegistered, SignInError> {
     told(ports, passkeys, browser, response, &Reached(Ok(None))).0
 }
 
@@ -109,7 +109,7 @@ fn told(
     browser: &HeaderMap,
     response: &str,
     contacts: &Reached,
-) -> (Result<PasskeyRegistered, SignInRefusal>, Vec<Notice>) {
+) -> (Result<PasskeyRegistered, SignInError>, Vec<Notice>) {
     let outbox = Recorded::new();
     let with = PasskeyPorts {
         contacts,
@@ -137,7 +137,7 @@ fn signed_in(
     passkeys: &Passkeys,
     browser: &HeaderMap,
     record: &CredentialRecord,
-) -> Result<PasskeySignedIn, SignInRefusal> {
+) -> Result<PasskeySignedIn, SignInError> {
     let verifier = RustCrypto::verifying();
     let response = Passkeys::answer(authentication().as_bytes())?;
     let proving = run(Sessions::new().proving(&*ports.kv, "account-7"))?;
@@ -187,9 +187,9 @@ fn a_person_is_told_of_a_passkey_registered_for_them() {
     let browser = carrying(asked.cookie());
     let answer = registration();
     // One whose person cannot be looked up leaves the ceremony as it was.
-    let down = Reached(Err(Unkept));
+    let down = Reached(Err(AccountsError));
     let (refused, none) = told(&ports, &passkeys, &browser, &answer, &down);
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Accounts);
+    assert_eq!(refused.unwrap_err(), SignInError::Accounts);
     assert_eq!(none, Vec::<Notice>::new());
     let ada = Reached(Ok(Some("ada@example.org")));
     let (registered, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
@@ -197,7 +197,7 @@ fn a_person_is_told_of_a_passkey_registered_for_them() {
     let to = "ada@example.org".into();
     assert_eq!(sent, [Notice::Passkey { to }]);
     let (again, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
-    assert_eq!(again.unwrap_err(), SignInRefusal::NoFlow);
+    assert_eq!(again.unwrap_err(), SignInError::NoFlow);
     assert_eq!(sent, Vec::<Notice>::new());
 }
 
@@ -207,7 +207,7 @@ fn whoever_signed_up_by_a_passkey_begins_no_session_that_outlives_a_reset() {
     let passkeys = passkeys();
     assert_eq!(record(&ports, &passkeys).user(), b"user");
     let found = overtaken(&ports, "account-7");
-    assert_eq!(found, Err(SignInRefusal::NoSession));
+    assert_eq!(found, Err(SignInError::NoSession));
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn a_replayed_registration_finds_its_ceremony_taken() {
     registered(&ports, &passkeys, &browser, &registration()).unwrap();
     assert_eq!(
         registered(&ports, &passkeys, &browser, &registration()).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
 }
 
@@ -231,13 +231,13 @@ fn an_answer_to_another_challenge_is_refused_and_ends_the_ceremony() {
     let browser = carrying(asked.cookie());
     assert_eq!(
         registered(&ports, &passkeys, &browser, &registration()).unwrap_err(),
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: Kind::Challenge
         }
     );
     assert_eq!(
         registered(&ports, &passkeys, &browser, &registration()).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
 }
 
@@ -249,13 +249,13 @@ fn an_answer_that_is_none_ends_the_ceremony_all_the_same() {
     let browser = carrying(asked.cookie());
     assert_eq!(
         registered(&ports, &passkeys, &browser, "{}").unwrap_err(),
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: Kind::Response
         }
     );
     assert_eq!(
         registered(&ports, &passkeys, &browser, &registration()).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
 }
 
@@ -268,7 +268,7 @@ fn a_browser_that_names_no_ceremony_or_one_too_old_registers_nothing() {
     let elsewhere = headers(&[("cookie", "__Host-passkey=forged")]);
     assert_eq!(
         registered(&ports, &passkeys, &elsewhere, &registration()).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     ports.later(60);
     assert_eq!(
@@ -279,7 +279,7 @@ fn a_browser_that_names_no_ceremony_or_one_too_old_registers_nothing() {
             &registration()
         )
         .unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
 }
 
@@ -319,7 +319,7 @@ fn a_person_signs_in_with_their_passkey_once() {
     assert_eq!(signed_in.into_record().id(), record.id());
     assert_eq!(
         self::signed_in(&ports, &passkeys, &browser, &record).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
 }
 
@@ -339,14 +339,14 @@ fn a_ceremony_answers_only_its_own_kind() {
             &registration()
         )
         .unwrap_err(),
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: Kind::Ceremony
         }
     );
     let registering = begun_registration(&ports, &passkeys, &drawing(AUTHENTICATION_CHALLENGE));
     assert_eq!(
         signed_in(&ports, &passkeys, &carrying(registering.cookie()), &record).unwrap_err(),
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: Kind::Ceremony
         }
     );
@@ -356,7 +356,7 @@ fn a_ceremony_answers_only_its_own_kind() {
 fn an_answer_that_is_no_sign_in_is_refused_as_it_is_read() {
     assert_eq!(
         Passkeys::answer(b"[]").unwrap_err(),
-        SignInRefusal::Passkey {
+        SignInError::Passkey {
             reason: Kind::Response
         }
     );
@@ -369,7 +369,7 @@ fn no_ceremony_is_begun_for_no_user_or_without_random_bytes() {
     let nobody = User::new(b"", "ada@example.org", "Ada");
     assert_eq!(
         run(passkeys.begin_sign_up(&ports.kv, &ports.random, &ports.clock, &nobody)).unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "passkey ceremony's user or list"
         }
     );
@@ -377,7 +377,7 @@ fn no_ceremony_is_begun_for_no_user_or_without_random_bytes() {
         let random = FakeRandom::of(vec![3; drawn]);
         assert_eq!(
             run(passkeys.begin_authentication(&ports.kv, &random, &ports.clock, &[])).unwrap_err(),
-            SignInRefusal::Unrandom,
+            SignInError::Unrandom,
             "{drawn} bytes"
         );
     }
@@ -398,7 +398,7 @@ fn ceremonies_are_named_and_kept_as_the_application_says_and_shown_by_neither() 
     assert_eq!(format!("{asked:?}"), "Asked { .. }");
     assert_eq!(
         self::passkeys().cookie("no good").unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "flow's cookie"
         }
     );

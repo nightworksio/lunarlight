@@ -1,21 +1,16 @@
-import { sameAscii, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import {
-    Gate,
-    type Options,
-    Redactor,
-    type RuleError,
-    spellings,
-} from '@nightworksio/lunarlight-redact';
+import { hex } from '@nightworksio/lunarlight-encoding';
+import { append, sameAscii, textOf, thrownAs, utf8 } from '@nightworksio/lunarlight-shared';
+import { Gate, type Options, Redactor, spellings } from '@nightworksio/lunarlight-redact';
 import type { Said, Says, Message as Told } from '@nightworksio/lunarlight-said';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Body, Held, bytesOf } from './body.ts';
 import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
-import { carries, held, masked } from './credentials.ts';
+import { carries, held, masked, withholds } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
-import { leaks, listed } from './leak.ts';
+import { type Place, leaks, listed } from './leak.ts';
 import { Marked, REDACTED, alone, outside } from './marker.ts';
 import * as messages from './messages.ts';
 import { parsed } from './parse.ts';
@@ -40,6 +35,44 @@ export const KEPT: readonly string[] = [
     'set-cookie',
     'sunset',
     'www-authenticate',
+];
+
+/**
+ * The first bytes of a compressed container, in hexadecimal: gzip, zlib at each level, zip (a file,
+ * an empty archive and a spanned one), zstd, xz, bzip2 and 7-Zip. The gate reads no compressed
+ * text, so a body that is no text and opens with one of them is left out whole, whatever its
+ * headers say.
+ */
+export const COMPRESSED_MAGIC: readonly string[] = [
+    '1f8b',
+    '7801',
+    '785e',
+    '789c',
+    '78da',
+    '504b0304',
+    '504b0506',
+    '504b0708',
+    '28b52ffd',
+    'fd377a585a00',
+    '425a68',
+    '377abcaf271c',
+];
+
+/**
+ * The media types of a compressed container, brotli's among them, which opens with no bytes of its
+ * own. A body sent as one of them is left out whole, as one with a `Content-Encoding` is.
+ */
+export const COMPRESSED_TYPES: readonly string[] = [
+    'application/gzip',
+    'application/x-gzip',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/zstd',
+    'application/x-xz',
+    'application/x-bzip2',
+    'application/x-brotli',
+    'application/x-compress',
+    'application/x-7z-compressed',
 ];
 
 /** The longest body that is kept, in bytes, unless a {@link Scrub} says otherwise. */
@@ -69,11 +102,11 @@ export class Refused extends Error implements Says {
     /** What it says, in no language. */
     readonly said: Said;
     readonly kind: RefusedKind;
-    /** Each place that still holds a credential, as a sentence. */
-    readonly places: readonly string[];
+    /** Each place that still holds a credential. */
+    readonly places: readonly Place[];
 
     /** @internal */
-    constructor(kind: RefusedKind, message: Told, places: readonly string[] = []) {
+    constructor(kind: RefusedKind, message: Told, places: readonly Place[] = []) {
         super(message.english);
         this.said = message.said;
         this.kind = kind;
@@ -81,7 +114,7 @@ export class Refused extends Error implements Says {
     }
 
     /** A refusal for the credentials still in each of `places`. */
-    static leak(places: readonly string[]): Refused {
+    static leak(places: readonly Place[]): Refused {
         return new Refused('leak', messages.refusedLeak(listed(places)), places);
     }
 }
@@ -114,6 +147,7 @@ export class Scrub {
     readonly #replace: readonly Replacement[];
     readonly #ids: Ids | undefined;
     readonly #headers: readonly string[];
+    readonly #shown: readonly string[];
     readonly #longest: number;
 
     constructor(
@@ -123,6 +157,7 @@ export class Scrub {
         ids?: Ids,
         headers: readonly string[] = KEPT,
         longest: number = MOST_BODY_BYTES,
+        shown: readonly string[] = [],
     ) {
         this.#redact = redact;
         this.#secrets = secrets;
@@ -130,6 +165,7 @@ export class Scrub {
         this.#ids = ids;
         this.#headers = headers;
         this.#longest = longest;
+        this.#shown = shown;
     }
 
     #with(change: {
@@ -139,6 +175,7 @@ export class Scrub {
         ids?: Ids;
         headers?: readonly string[];
         longest?: number;
+        shown?: readonly string[];
     }): Scrub {
         return new Scrub(
             change.redact ?? this.#redact,
@@ -147,6 +184,7 @@ export class Scrub {
             change.ids ?? this.#ids,
             change.headers ?? this.#headers,
             change.longest ?? this.#longest,
+            change.shown ?? this.#shown,
         );
     }
 
@@ -178,6 +216,15 @@ export class Scrub {
         return this.#with({ headers: [...this.#headers, name] });
     }
 
+    /**
+     * Keeps the value of the header `name` as it is, though its name says it carries a credential: a
+     * webhook's signature that a replay checks. Its value is then no secret the gate looks for
+     * elsewhere either.
+     */
+    showing(name: string): Scrub {
+        return this.#with({ shown: [...this.#shown, name] });
+    }
+
     /** Leaves out a body that is longer than `bytes`. */
     atMost(bytes: number): Scrub {
         return this.#with({ longest: bytes });
@@ -193,6 +240,7 @@ export class Scrub {
             shapes: this.#redact.shapes ?? null,
             ids: this.#ids ?? null,
             headers: this.#headers,
+            shown: this.#shown,
             longest: this.#longest,
         };
     }
@@ -207,15 +255,15 @@ export class Scrub {
      */
     scrubbed(recording: Recording): Cassette {
         // A blank one is in every text: it has no spellings, and the gate leaves it out.
-        const secrets = [...this.#secrets, ...credentialsIn(recording)];
+        const secrets = [...this.#secrets, ...credentialsIn(recording, this.#shown)];
         const rules: Options = { ...this.#redact, marker: REDACTED };
         // What the rules take out of a request's URL is looked for in every exchange: an answer
         // before it may have handed the URL out.
-        secrets.push(...fromUrls(knowing(rules, secrets), recording));
+        append(secrets, fromUrls(knowing(rules, secrets), recording));
         const gate = ruled(() => new Gate(secrets.map((secret) => new Secret(secret))));
-        const redact = new Redact(knowing(rules, secrets));
+        const redact = new Redact(knowing(rules, secrets), this.#shown);
         const redacted = each(recording, (exchange) => this.#redacted(exchange, redact, gate));
-        passes(gate, redacted);
+        passes(gate, redacted, this.#shown);
         const replace = new Replace(
             this.#replace,
             this.#ids === undefined
@@ -226,7 +274,7 @@ export class Scrub {
                   ),
         );
         const replaced = each(redacted, (exchange) => rewritten(exchange, replace));
-        passes(gate, replaced);
+        passes(gate, replaced, this.#shown);
         return replaced;
     }
 
@@ -255,17 +303,26 @@ export class Scrub {
         return new Answered(answer.status, headers, this.#keep(headers, answer.body, gate));
     }
 
-    /** `body`, or why it is left out: it is too long, or a secret in it cannot be taken out or seen. */
+    /**
+     * `body`, or why it is left out: it is too long, or a secret in it cannot be taken out or seen:
+     * it is compressed, as a header says or as its first bytes do.
+     */
     #keep(headers: readonly Header[], body: Body, gate: Gate): Body {
         const bytes = bytesOf(body);
         if (bytes === undefined) {
             return body;
         }
-        const compressed = headers.some(([name]) => sameAscii(name, 'content-encoding'));
         if (bytes.length > this.#longest) {
             return { omitted: 'too_long' };
         }
         const text = textOf(bytes) !== undefined;
+        const compressed =
+            headers.some(
+                ([name, value]) =>
+                    sameAscii(name, 'content-encoding') ||
+                    (sameAscii(name, 'content-type') && compressedType(value)),
+            ) ||
+            (!text && compressedBytes(bytes));
         return bytes.length > 0 && (compressed || (!text && gate.finds(bytes)))
             ? { omitted: 'secret' }
             : body;
@@ -274,9 +331,20 @@ export class Scrub {
 
 inspectedAs(Scrub, 'Scrub', (scrub) => scrub.toJSON());
 
-/** Throws where `gate` finds a credential in `recording`. */
-function passes(gate: Gate, recording: Recording): void {
-    const places = leaks(gate, recording);
+/** Whether the media type `value` of a `Content-Type` is that of a compressed container. */
+function compressedType(value: string): boolean {
+    const essence = String(value.split(';')[0]).trim();
+    return COMPRESSED_TYPES.some((one) => sameAscii(one, essence));
+}
+
+/** Whether `bytes` open with the first bytes of a compressed container. */
+function compressedBytes(bytes: Uint8Array): boolean {
+    return COMPRESSED_MAGIC.some((magic) => hex(bytes.subarray(0, magic.length / 2)) === magic);
+}
+
+/** Throws where `gate` finds a credential in `recording`, but in the headers `shown`. */
+function passes(gate: Gate, recording: Recording, shown: readonly string[]): void {
+    const places = leaks(gate, recording, shown);
     if (places.length > 0) {
         throw Refused.leak(places);
     }
@@ -287,13 +355,15 @@ function ruled<Made>(make: () => Made): Made {
     try {
         return make();
     } catch (error) {
-        throw new Refused('rules', messages.refusedRules((error as RuleError).message));
+        // A rule is refused with a `RuleError`, and a count that is none with a `RangeError`.
+        throw new Refused('rules', messages.refusedRules(thrownAs(error, Error).message));
     }
 }
 
 /**
- * A redactor of `rules` that also removes each of `secrets` as it may be written in a text, in each
- * of redact's spellings. What is written in another way is for the gate to find.
+ * A redactor of `rules` that also removes each of `secrets` as it may be written in a text: as it is,
+ * escaped as a URL, a form or JSON escapes it, and in each of redact's spellings. What is written in
+ * another way is for the gate to find.
  */
 function knowing(rules: Options, secrets: readonly string[]): Redactor {
     const known = secrets.flatMap(spelled).map((value) => ({ value }));
@@ -324,18 +394,21 @@ function ofTheWire([name, value]: Header): boolean {
 }
 
 /**
- * `secret` as it may be written in a text, in each of redact's spellings. What is written in another
- * way is for the gate to find.
+ * `secret` in each of redact's spellings, which a redactor looks for beside its escapes. What is
+ * written in another way is for the gate to find.
  */
 function spelled(secret: string): string[] {
     return spellings(new Secret(secret)).map((spelling) => spelling.expose());
 }
 
-/** The credentials the headers of `recording` carry, which may be in a body as well. */
-function credentialsIn(recording: Recording): string[] {
+/**
+ * The credentials the headers of `recording` carry, which may be in a body as well, but for those of
+ * the headers `shown`.
+ */
+function credentialsIn(recording: Recording, shown: readonly string[]): string[] {
     return recording.exchanges.flatMap(({ request, answer }) =>
         [...request.headers, ...(typeof answer === 'string' ? [] : answer.headers)]
-            .filter(([name]) => carries(name))
+            .filter(([name]) => carries(name, shown))
             .flatMap(([name, value]) => held(name, value)),
     );
 }
@@ -396,14 +469,25 @@ class Redact implements Message {
     readonly #texts = new Map<string, string>();
     /** Whether what is under a name is a credential, as far as the name says. */
     readonly #names = new Map<string, boolean>();
+    /** The headers a test keeps as they are. */
+    readonly #shown: readonly string[];
 
-    constructor(redactor: Redactor) {
+    constructor(redactor: Redactor, shown: readonly string[]) {
         this.#redactor = redactor;
+        this.#shown = shown;
     }
 
-    /** Whether `value` goes whole, for being under `name`. */
+    /**
+     * Whether `value` goes whole, for being under `name`, or for holding more values than a
+     * redactor reads: what was not read is not written.
+     */
     #under(name: string, value: unknown): boolean {
-        const member = this.#redactor.value({ [name]: value }) as Record<string, unknown>;
+        let member: Record<string, unknown>;
+        try {
+            member = this.#redactor.value({ [name]: value }) as Record<string, unknown>;
+        } catch {
+            return true;
+        }
         return Object.values(member).includes(REDACTED);
     }
 
@@ -412,9 +496,10 @@ class Redact implements Message {
      * in a stream of events.
      */
     #redacted(text: string): string {
+        // Without the `u` of an expression, which takes stack for each character past Latin-1.
         const lines = text
             .split(/(?<=\n)/u)
-            .map((line) => line.replace(/[{[][^]*/u, (from) => rewrittenJson(from, this) ?? from));
+            .map((line) => line.replace(/[{[][^]*/, (from) => rewrittenJson(from, this) ?? from));
         return this.#redactor.text(lines.join(''));
     }
 
@@ -442,8 +527,9 @@ class Redact implements Message {
         if (known !== undefined) {
             return known;
         }
-        // A value that says nothing of itself, so that the name alone is judged.
-        const announces = carries(name) || this.#under(name, {});
+        // A value that says nothing of itself, so that the name alone is judged: the same one
+        // the crate asks with.
+        const announces = withholds(name) || this.#under(name, 'a value');
         this.#names.set(name, announces);
         return announces;
     }
@@ -452,11 +538,13 @@ class Redact implements Message {
         return outside(text, (piece) => this.#redactor.text(piece));
     }
 
+    /** A header a test shows is kept but for the secrets known to be in it. */
     header(name: string, value: string): string {
-        if (carries(name)) {
+        if (carries(name, this.#shown)) {
             return masked(name, value);
         }
-        return !alone(value) && this.takes(name, JSON.stringify(value))
+        const shown = this.#shown.some((one) => sameAscii(one, name));
+        return !shown && !alone(value) && this.takes(name, JSON.stringify(value))
             ? REDACTED
             : this.line(value);
     }

@@ -31,7 +31,8 @@ What is here:
   `RelyingParty::from_json`, and refused then where it could not hold.
   Its defaults are the safe ones: the user verified
   (a `Requirement`), only `none` and `packed` self-attestation until
-  roots are given, a ceremony in a frame of another origin refused, a
+  roots are given, a ceremony in a frame of another origin refused
+  unless the browser names a top origin given (`UnnamedTop`), a
   signature counter that must go up where one counts (`Counter`), and
   synced passkeys taken (`Backup`), with the `ALGORITHMS` and a
   challenge that stands for `LIFETIME` seconds.
@@ -64,11 +65,17 @@ What is here:
 - `Models`, the authenticator models a relying party takes: each
   `Model` with its own roots, found by the AAGUID the authenticator
   names, so that an attestation is held to the model it names and not to
-  any root, and with each `ModelStatus` it was reported as, so that one
-  revoked or compromised is refused. `MetadataService` reads them from
+  any root, and with each `Report` of a `ModelStatus` and the day it
+  took effect, so that one revoked, or compromised and not certified
+  again since, is refused. `MetadataService` reads them from
   the FIDO Metadata Service, version 3: the metadata's certificates
   checked to FIDO's root and against their revocation lists, its
   signature, who signed it, its number and the day its next is due.
+  A relying party handed the metadata by hand names each check it does
+  without, and none is left out by itself: `Revocation::Unchecked`,
+  `Overdue::Allowed` and `Anchor::NameAndKey`. `Judging::Latest` has a model
+  judged by its latest report alone, and `Attachment` is how its vendor says it
+  is attached.
 - `RelyingParty::register`, which checks a registration and answers
   the passkey's `CredentialRecord`, and
   `RelyingParty::authenticate`, which checks an assertion against
@@ -91,6 +98,13 @@ What is here:
   refused unless the check is told to trust one, built by
   `AndroidAttest::builder` or read from JSON by
   `AndroidAttest::from_json`.
+  A factory's key whose certificates are past their end is taken as
+  Google says, where the list is handed over, and the answer says so.
+- `KeyDescription`, what an Android phone says of a key, read out of the
+  key's certificate by itself for a server that checks the chain its own
+  way: a claim, and no proof, until the chain, the status list, the
+  phone's boot and a signature of the key have been checked as its
+  documentation lists them. `AndroidAttest` checks all of it.
 - `AuthenticatorData`, the authenticator's data read within bounds:
   attested data and extensions only where the flags say, and nothing
   after them.

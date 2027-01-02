@@ -1,0 +1,38 @@
+{
+  "component": "socket",
+  "case": "session/a-ping-is-answered-before-it-is-received",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "8903616263"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "8a8337fa213d569842"
+      },
+      {
+        "heard": null
+      },
+      "read"
+    ]
+  }
+}

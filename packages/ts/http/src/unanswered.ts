@@ -2,7 +2,7 @@
 // is an answer. A client's account of a failure quotes the URL it failed on, so the URL and the
 // account are kept with every credential in them withheld, as they are made.
 
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 import {
     type Misdirected,
     REDACTED,
@@ -42,6 +42,21 @@ const SAID: Readonly<Record<Unanswered, (url: string, reason: string) => Message
 /** Every way a request goes unanswered, in the order Rust lists them, for a reader to hold a name to. */
 export const UNANSWERED: readonly Unanswered[] = Object.freeze(Object.keys(SAYS) as Unanswered[]);
 
+/**
+ * Why no connection to a host was made: the time one may take to open passed first, the lookup of
+ * the name included (`timed_out`); the certificate the host showed, or the one a proxy on the way
+ * showed, was refused (`untrusted`); or anything else, a client that does not tell why among it
+ * (`other`).
+ */
+export type Unconnected = 'timed_out' | 'untrusted' | 'other';
+
+/** Every reason no connection was made, in the order Rust lists them. */
+export const UNCONNECTED: readonly Unconnected[] = Object.freeze([
+    'timed_out',
+    'untrusted',
+    'other',
+] as const);
+
 /** What happened to a request that went `unanswered`, as the end of a sentence. */
 export function unansweredSays(unanswered: Unanswered): string {
     return SAYS[unanswered];
@@ -71,12 +86,10 @@ export function connected(unanswered: Unanswered): boolean {
 }
 
 /** Nothing answered a request: how far it got, the URL tried and the client's words, withheld. */
-export class HttpError extends Error implements Says {
+export class HttpError extends KindedError<Unanswered> {
     override readonly name = 'HttpError';
-    /** What it says, in no language. */
-    readonly said: Said;
     /** How far the request got, which is the error's kind in every language. */
-    readonly kind: Unanswered;
+    declare readonly kind: Unanswered;
     /** The URL that was tried, without its credentials. */
     readonly url: string;
     /** The client's own account of why, without any credential it quoted. */
@@ -89,13 +102,19 @@ export class HttpError extends Error implements Says {
      * Nothing for every other failure.
      */
     readonly misdirected: Misdirected | undefined;
+    /**
+     * Why no connection was made, where that is how far the request got: `other` where the client
+     * that made the error does not tell. Nothing for every other failure.
+     */
+    readonly unconnected: Unconnected | undefined;
 
     /**
      * The request to `url` went `unanswered`, for the `reason` the client gives, after `attempts`.
      * Each secret of a `SecretText` URL is taken out of the URL, and out of the reason as the URL
      * spells it, as a client's account quotes the URL it failed on; a plain one is held to the
      * withholder alone, which catches a credential only where it stands where one does. `refusal`
-     * is the bound secret it would have misdirected, which {@link HttpError.misdirecting} gives.
+     * is the bound secret it would have misdirected, which {@link HttpError.misdirecting} gives, and
+     * `why` why no connection was made, which {@link HttpError.unconnecting} gives.
      */
     constructor(
         unanswered: Unanswered,
@@ -103,18 +122,17 @@ export class HttpError extends Error implements Says {
         reason: string,
         attempts = 1,
         refusal?: Misdirected,
+        why: Unconnected = 'other',
     ) {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
         const shown = held.withoutCredentials();
         const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
-        const message = SAID[unanswered](shown, said);
-        super(message.english);
-        this.said = message.said;
-        this.kind = unanswered;
+        super(unanswered, SAID[unanswered](shown, said));
         this.url = shown;
         this.reason = said;
         this.attempts = attempts;
         this.misdirected = refusal;
+        this.unconnected = unanswered === 'unconnected' ? why : undefined;
     }
 
     /**
@@ -129,9 +147,24 @@ export class HttpError extends Error implements Says {
         return new HttpError('refused', url, refusal.toString(), 1, refusal);
     }
 
+    /**
+     * No connection to the host of `url` was made, as `why` tells the caller and for the `reason`
+     * the client gives: `unconnected`, with why kept, as {@link HttpError.unconnected}.
+     */
+    static unconnecting(url: SecretText | string, why: Unconnected, reason: string): HttpError {
+        return new HttpError('unconnected', url, reason, 1, undefined, why);
+    }
+
     /** The same failure, after `attempts` in all: for what asks again before it gives up. */
     after(attempts: number): HttpError {
-        return new HttpError(this.kind, this.url, this.reason, attempts, this.misdirected);
+        return new HttpError(
+            this.kind,
+            this.url,
+            this.reason,
+            attempts,
+            this.misdirected,
+            this.unconnected,
+        );
     }
 
     /** Whether a connection was made before it failed, as {@link connected} says. */

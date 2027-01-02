@@ -15,10 +15,59 @@ use ext_php_rs::flags::DataType;
 
 /// Makes `$enum` a PHP enum named `$class`, with each variant the case of
 /// the name given it, and of the value given it where the enum is backed,
-/// as `#[php_enum]` does. It is registered as any other, through
-/// `cases::register`.
+/// as `#[php_enum]` does: a backed enum is read from the name of a case's
+/// value, and turns into it. An object PHP makes with no constructor holds
+/// the `default`, where one is given. It is registered as any other,
+/// through `cases::register`.
 macro_rules! enumeration {
-    ($enum:ident, $class:literal, [$($variant:ident = $name:literal $(: $value:literal)?),+ $(,)?]) => {
+    (
+        $(#[$doc:meta])*
+        $enum:ident = $class:literal, $(default $default:ident,)?
+        [$($(#[$case:meta])* $variant:ident = $name:literal $(: $value:literal)?),+ $(,)?]
+    ) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum $enum {
+            $($(#[$case])* $variant,)+
+        }
+
+        $(
+            /// The case an object PHP makes with no constructor holds, which
+            /// PHP never makes of a final class of an extension.
+            impl Default for $enum {
+                fn default() -> Self {
+                    Self::$default
+                }
+            }
+        )?
+
+        $crate::enumeration::enumeration!(@class $enum, $class, [$($variant = $name $(: $value)?),+]);
+        $crate::enumeration::enumeration!(@values $enum, [$($variant $(: $value)?),+]);
+    };
+    // The case of a value, and the value of a case, where the enum is
+    // backed, as `#[php_enum]` writes them.
+    (@values $enum:ident, [$($variant:ident: $value:literal),+]) => {
+        impl TryFrom<&'static str> for $enum {
+            type Error = ();
+
+            fn try_from(value: &'static str) -> Result<Self, ()> {
+                [$(($value, Self::$variant)),+]
+                    .into_iter()
+                    .find_map(|(named, case)| (named == value).then_some(case))
+                    .ok_or(())
+            }
+        }
+
+        impl From<$enum> for &'static str {
+            fn from(case: $enum) -> Self {
+                match case {
+                    $($enum::$variant => $value,)+
+                }
+            }
+        }
+    };
+    (@values $enum:ident, [$($variant:ident),+]) => {};
+    (@class $enum:ident, $class:literal, [$($variant:ident = $name:literal $(: $value:literal)?),+]) => {
         impl ::ext_php_rs::class::RegisteredClass for $enum {
             const CLASS_NAME: &'static str = $class;
             const BUILDER_MODIFIER: Option<
@@ -103,34 +152,7 @@ pub(crate) fn named<T: Copy + RegisteredClass>(
         .ok_or(Error::ZvalConversion(DataType::object(T::CLASS_NAME)))
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "json",
-    feature = "schedule",
-    feature = "units",
-    feature = "yaml"
-))]
-/// The first of `cases` that `read` makes `reason` of, or none where the
-/// crate refuses for a reason PHP has no case for yet: a crate's reasons
-/// may grow.
-pub(crate) fn case_of<C: Copy, R: PartialEq<W>, W: ?Sized>(
-    cases: &[C],
-    read: impl Fn(C) -> R,
-    reason: &W,
-) -> Option<C> {
-    cases.iter().copied().find(|case| read(*case) == *reason)
-}
-
-#[cfg(all(
-    debug_assertions,
-    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
-))]
+#[cfg(all(debug_assertions, says))]
 mod declared;
-#[cfg(all(
-    debug_assertions,
-    any(feature = "cbor", feature = "ident", feature = "ip", feature = "units")
-))]
+#[cfg(all(debug_assertions, says))]
 pub(crate) use declared::tests;

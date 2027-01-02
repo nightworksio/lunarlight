@@ -3,6 +3,7 @@
 interface redact {
   use secret.{secret, text as handed-text};
   use said.{said};
+  use time.{instant, seconds};
 
   /// A set of keys that ships.
   enum key-set { credentials, private-content, settings }
@@ -27,12 +28,15 @@ interface redact {
 
   enum checksum { iban, bsn }
 
+  /// A pattern a find must also hold, or several that it must hold all of.
+  variant proof { one(string), every(list<string>) }
+
   /// A shape of one's own: its pattern, what a find must also hold, and the
   /// checksum it must hold to.
   record own-shape {
     name: string,
     pattern: string,
-    proof: option<string>,
+    proof: option<proof>,
     checksum: option<checksum>,
   }
 
@@ -44,6 +48,10 @@ interface redact {
 
   variant shape { %own(own-shape), after(segment-shape), shipped(shipped-shape) }
 
+  /// Values the process holds, and the text that is written in place of them and
+  /// not the marker.
+  record replacement { text: string, known: list<borrow<secret>> }
+
   /// The rules of a redactor, each what ships where it is none.
   record rules {
     marker: option<string>,
@@ -53,6 +61,11 @@ interface redact {
     shapes: option<list<shape>>,
     /// The values the process holds, removed wherever they are.
     known: list<borrow<secret>>,
+    /// More of them, each written as a text of its own.
+    replaced: list<replacement>,
+    /// The fewest characters of one that is looked for. Any shorter is shown,
+    /// and told of by `left-out`.
+    shortest-known: option<u32>,
     /// The keys under which a secret's name is left.
     references: option<keys>,
     /// The values the host shows a person on purpose.
@@ -85,7 +98,10 @@ interface redact {
 
   variant refusal {
     request,
-    marker(string), pattern(pattern-fault), known, marker-key, too-many, leak,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    marker(string), pattern(pattern-fault), known, replacement, marker-key, too-many, leak,
     /// A kind this version has no case for, by its name.
     other(string),
   }
@@ -95,13 +111,17 @@ interface redact {
   /// Made once from its rules and used for every text.
   resource redactor {
     new: static func(rules: rules) -> result<redactor, failure>;
-    text: func(text: string) -> redacted;
+    text: func(text: string) -> result<redacted, failure>;
     texts: func(texts: list<string>) -> result<list<redacted>, failure>;
 
     /// What each marker `text` writes stands for: secrets.
     taken: func(text: string) -> list<secret>;
 
-    scan: func(text: string) -> list<sighting>;
+    scan: func(text: string) -> result<list<sighting>, failure>;
+
+    /// The name of each known value that is shorter than `shortest-known`, and
+    /// so is shown: none for one without a name.
+    left-out: func() -> result<list<option<string>>, failure>;
     is-marker: func(text: string) -> bool;
 
     /// A value of JSON, as its text, without what the rules match.
@@ -116,7 +136,7 @@ interface redact {
     /// The redacted bytes no later piece can change.
     push: func(piece: list<u8>) -> list<u8>;
     finish: func() -> list<u8>;
-    report: func() -> report;
+    report: func() -> result<report, failure>;
   }
 
   /// Looks for known secrets, however a text writes them.
@@ -138,25 +158,26 @@ interface redact {
     difference: func(held: string, taken: string) -> result<option<list<string>>, failure>;
   }
 
-  /// A clock the host tells the time, in milliseconds since the Unix epoch.
-  /// Until it is told, no value is let go.
+  /// A clock the host tells the time, or that there is none to tell, as until
+  /// it is told. No value is let go while it tells none, as it does after a
+  /// time that is refused for being no instant.
   resource told {
     constructor();
-    set: func(milliseconds: f64);
-    now: func() -> f64;
+    set: func(now: option<instant>) -> result<_, failure>;
+    now: func() -> option<instant>;
   }
 
   /// Values learned while a process runs. What sets something answers the
-  /// same values, so calls chain.
+  /// same values, so calls chain, and is refused once one is learned.
   resource learned {
     new: static func(rules: rules, shortest: u32) -> result<learned, failure>;
-    told: func(told: borrow<told>) -> learned;
-    margin: func(seconds: f64) -> result<learned, failure>;
-    retained: func(seconds: f64) -> result<learned, failure>;
+    told: func(told: borrow<told>) -> result<learned, failure>;
+    margin: func(seconds: seconds) -> result<learned, failure>;
+    retained: func(seconds: seconds) -> result<learned, failure>;
     crowded-past: func(many: u32) -> result<learned, failure>;
-    spelled: func() -> learned;
+    spelled: func() -> result<learned, failure>;
     keep: func(secret: borrow<secret>) -> result<_, failure>;
-    keep-until: func(secret: borrow<secret>, milliseconds: f64) -> result<_, failure>;
+    keep-until: func(secret: borrow<secret>, expires: instant) -> result<_, failure>;
 
     /// Every secret of a text that was sent, held while it can be valid.
     sent: func(text: handed-text) -> result<_, failure>;
@@ -171,8 +192,7 @@ interface redact {
 
   /// A way a text carries a value.
   enum spelling {
-    written, url, form, form-spaced, json, base64, base64-unpadded, base64url,
-    base64url-unpadded,
+    written, base64, base64-unpadded, base64url, base64url-unpadded,
   }
 
   /// The names of the shapes that ship, in their order.

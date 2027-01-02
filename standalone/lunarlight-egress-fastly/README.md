@@ -16,6 +16,9 @@ The service has to be allowed dynamic backends, which Fastly turns on
 for it (<https://www.fastly.com/documentation/guides/integrations/backends/#dynamic-backends>):
 without them every request is refused, and says so.
 
+It is a `StreamedHttp` too: a body is read as it arrives under the same
+policy, and a whole body is a streamed one read to its end.
+
 ## What cannot be kept here
 
 Fastly looks names up, trusts certificates and connects by its own rules.

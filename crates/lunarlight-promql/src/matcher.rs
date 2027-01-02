@@ -142,6 +142,9 @@ impl fmt::Debug for Matcher {
 #[derive(Debug, Clone)]
 pub(crate) struct Expression {
     regex: Regex,
+    /// The name Go gives each group, the whole match's first, for
+    /// `label_replace`'s `$name`; none where the expression only matches.
+    names: Vec<Option<String>>,
     /// How many times [`LIGHT`] it takes compiled. An expression may be in
     /// each of its places at once, so a byte costs as much as it is large.
     weight: usize,
@@ -164,8 +167,12 @@ impl Expression {
     /// what is put around it. At most `most` bytes.
     pub(crate) fn whole(expression: &str, most: usize) -> Result<Self, Kind> {
         let read =
-            lunarlight_re2::rust(&format!("^(?s:{expression})$")).map_err(|_| Kind::Regex)?;
-        Self::compiled(&read, most)
+            lunarlight_re2::written(&format!("^(?s:{expression})$")).map_err(|_| Kind::Regex)?;
+        let compiled = Self::compiled(read.text(), most)?;
+        Ok(Self {
+            names: read.names().to_vec(),
+            ..compiled
+        })
     }
 
     /// `written`, an expression of Rust's, compiled to at most `most` bytes.
@@ -185,7 +192,12 @@ impl Expression {
             match built {
                 Ok(regex) => {
                     let weight = size.div_ceil(LIGHT);
-                    return Ok(Self { regex, weight });
+                    let names = Vec::new();
+                    return Ok(Self {
+                        regex,
+                        names,
+                        weight,
+                    });
                 }
                 Err(regex::Error::CompiledTooBig(_)) => {}
                 Err(_) => return Err(Kind::Regex),
@@ -201,8 +213,38 @@ impl Expression {
     }
 
     /// What its groups match of `text`, where it matches.
-    pub(crate) fn captures<'t>(&self, text: &'t str) -> Option<Captures<'t>> {
-        self.regex.captures(text)
+    pub(crate) fn captures<'t>(&self, text: &'t str) -> Option<Matched<'_, 't>> {
+        let groups = self.regex.captures(text)?;
+        Some(Matched {
+            groups,
+            names: &self.names,
+        })
+    }
+}
+
+/// What an expression's groups matched of a text, with the names Go gives
+/// them.
+#[derive(Debug)]
+pub(crate) struct Matched<'e, 't> {
+    groups: Captures<'t>,
+    names: &'e [Option<String>],
+}
+
+impl<'t> Matched<'_, 't> {
+    /// What the group of this number matched, where it took part.
+    pub(crate) fn numbered(&self, number: usize) -> Option<&'t str> {
+        self.groups.get(number).map(|group| group.as_str())
+    }
+
+    /// What the group of this name matched, as Go's `Expand` finds it: the
+    /// first group of the name that took part, as one name may be given to
+    /// several groups.
+    pub(crate) fn named(&self, name: &str) -> Option<&'t str> {
+        self.names
+            .iter()
+            .enumerate()
+            .filter(|(_, given)| given.as_deref() == Some(name))
+            .find_map(|(number, _)| self.numbered(number))
     }
 }
 

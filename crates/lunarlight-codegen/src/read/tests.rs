@@ -152,3 +152,74 @@ fn php_reads_double_quotes_and_refuses_what_it_works_out() {
         ],
     );
 }
+
+#[test]
+fn go_reads_its_escapes_and_refuses_what_ends_a_literal_early() {
+    reads(
+        Language::Go,
+        &[
+            (r#""it's $x {y}""#, Some("it's $x {y}")),
+            (r#""\n\r\t\\\"""#, Some("\n\r\t\\\"")),
+            (r#""\u0041\U0001F600b""#, Some("A\u{1f600}b")),
+            ("plain", None),
+            ("'a'", None),
+            (r#""a"b""#, None),
+            ("\"a\nb\"", None),
+            ("\"a\rb\"", None),
+            (r#""a\""#, None),
+            (r#""\u004""#, None),
+            (r#""\u00g1""#, None),
+            (r#""\U0001F60""#, None),
+            (r#""\U00110000""#, None),
+            (r#""\ud800""#, None),
+            (r#""\q""#, None),
+        ],
+    );
+}
+
+#[test]
+fn java_reads_its_unicode_escapes_before_all_else() {
+    reads(
+        Language::Java,
+        &[
+            (r#""\n\r\t\\\"""#, Some("\n\r\t\\\"")),
+            (r#""\u0041u\ud83d\ude00""#, Some("Au\u{1f600}")),
+            ("\"\u{1f600}\"", Some("\u{1f600}")),
+            // A backslash that is itself escaped opens no Unicode escape.
+            (r#""\\u0041""#, Some(r"\u0041")),
+            (r#""\\\u0041""#, Some(r"\A")),
+            // A quote or a line break written so ends the literal all the same.
+            (r#""a\u0022b""#, None),
+            (r#""a\u000ab""#, None),
+            (r#""a"b""#, None),
+            (r#""a\""#, None),
+            (r#""\u004""#, None),
+            (r#""\u00g1""#, None),
+            (r#""\ud83d""#, None),
+            (r#""\q""#, None),
+        ],
+    );
+}
+
+#[test]
+fn swift_reads_its_escapes_and_refuses_what_it_works_out() {
+    reads(
+        Language::Swift,
+        &[
+            (r#""it's (x)""#, Some("it's (x)")),
+            (r#""\n\r\t\\\"""#, Some("\n\r\t\\\"")),
+            (r#""\u{41}\u{0001F600}""#, Some("A\u{1f600}")),
+            (r#""\(x)""#, None),
+            (r#""a"b""#, None),
+            ("\"a\nb\"", None),
+            (r#""a\""#, None),
+            (r#""\u""#, None),
+            (r#""\u0041""#, None),
+            (r#""\u{41""#, None),
+            (r#""\u{}""#, None),
+            (r#""\u{000000041}""#, None),
+            (r#""\u{d800}""#, None),
+            (r#""\q""#, None),
+        ],
+    );
+}

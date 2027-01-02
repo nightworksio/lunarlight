@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use lunarlight_bytes::decimal;
 use lunarlight_encoding::decode_base64_lenient;
 
 use super::{
@@ -10,11 +11,11 @@ use super::{
 };
 
 /// The most digits of an integer.
-const INTEGER_DIGITS: usize = 15;
+const MOST_INTEGER_DIGITS: usize = 15;
 /// The most digits of a decimal before its point.
-const WHOLE_DIGITS: usize = 12;
+const MOST_WHOLE_DIGITS: usize = 12;
 /// The most digits of a decimal after its point.
-const FRACTION_DIGITS: usize = 3;
+const MOST_FRACTION_DIGITS: usize = 3;
 
 /// The field `text` as a list.
 ///
@@ -262,27 +263,28 @@ impl<'t> Reader<'t> {
         }
         let whole = self.take_while(|byte| byte.is_ascii_digit());
         let fraction = if self.eat(b'.') {
-            if whole.len() > WHOLE_DIGITS {
+            if whole.len() > MOST_WHOLE_DIGITS {
                 return Err(self.malformed());
             }
             Some(self.take_while(|byte| byte.is_ascii_digit()))
         } else {
             None
         };
+        // Each run is digits, one at least, and no longer than its bound, so
+        // no value comes near what an `i64` holds; one would be held to it.
         let digits = |bytes: &[u8]| {
-            bytes.iter().fold(0_i64, |sum, digit| {
-                sum.saturating_mul(10)
-                    .saturating_add(i64::from(digit.saturating_sub(b'0')))
-            })
+            decimal(bytes, i64::MAX.unsigned_abs())
+                .and_then(|value| i64::try_from(value).ok())
+                .unwrap_or(i64::MAX)
         };
         let sign: i64 = if negative { -1 } else { 1 };
         match fraction {
-            None if whole.len() <= INTEGER_DIGITS => {
+            None if whole.len() <= MOST_INTEGER_DIGITS => {
                 Ok(Bare::Integer(sign.saturating_mul(digits(whole))))
             }
-            Some(fraction) if !fraction.is_empty() && fraction.len() <= FRACTION_DIGITS => {
+            Some(fraction) if !fraction.is_empty() && fraction.len() <= MOST_FRACTION_DIGITS => {
                 let missing =
-                    u32::try_from(FRACTION_DIGITS.saturating_sub(fraction.len())).unwrap_or(0);
+                    u32::try_from(MOST_FRACTION_DIGITS.saturating_sub(fraction.len())).unwrap_or(0);
                 let thousandths = digits(whole)
                     .saturating_mul(1000)
                     .saturating_add(digits(fraction).saturating_mul(10_i64.pow(missing)));

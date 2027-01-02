@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-below-a-backslash-and-no-value",
+  "input": {
+    "text": "token= \\\ntoken=<<EOT\nEOTX\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "token= \\\n[REDACTED]\n[REDACTED]\n",
+      "report": {
+        "key:token": 2
+      }
+    }
+  }
+}

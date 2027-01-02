@@ -1,7 +1,7 @@
 // An owner of repositories on a forge: an organization, a GitLab group or a user, and the URLs
 // below it.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-shared';
 import { isSegmentValue } from '@nightworksio/lunarlight-http';
 
 import { type Activity, activity } from './activity.ts';
@@ -139,16 +139,34 @@ export class Owner {
 }
 
 /**
- * `login` as one segment of a path.
+ * What a login holds on each forge: only the characters the forge names an account by.
+ *
+ * GitHub's are letters, digits and dashes, an `_` before the short code of a managed user's
+ * enterprise, and an app's `[bot]` at the end
+ * (<https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication>).
+ * GitLab's add a `.` (<https://docs.gitlab.com/user/reserved_names/>), and so do Forgejo's and
+ * Gitea's, and Forgejo names an account of another server by its handle, whose letters may be of
+ * any script: nothing it is asked by a login reads one of them as more than a letter.
+ */
+const LOGINS: Readonly<Record<Forge, RegExp>> = {
+    github: /^[\w-]+(?:\[bot\])?$/u,
+    gitlab: /^[\w.-]+$/u,
+    forgejo: /^[\w.@:\u0080-\u{10ffff}-]+$/u,
+};
+
+/**
+ * `login`, an account's on `forge`, as one segment of a path.
  *
  * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, longer than is read, or holds a
- *   `/`
+ *   character no login of the forge has, a `/` among them
  */
-function loginSegment(login: string): string {
-    if (login.includes('/')) {
+function loginSegment(forge: Forge, login: string): string {
+    // The length is asked first, so a login of millions of characters is never read.
+    const written = segment(login);
+    if (!LOGINS[forge].test(login)) {
         throw new ForgeError('bad_name');
     }
-    return segment(login);
+    return written;
 }
 
 /**
@@ -158,7 +176,12 @@ function loginSegment(login: string): string {
  */
 export function organization(api: Api, login: string): Owner {
     if (api.forge() !== 'gitlab') {
-        return new Owner(api, login, 'organization', `${api.base()}/orgs/${loginSegment(login)}`);
+        return new Owner(
+            api,
+            login,
+            'organization',
+            `${api.base()}/orgs/${loginSegment(api.forge(), login)}`,
+        );
     }
     // The length is asked first, so a path of millions of slashes is never cut into its names. A
     // group's path holds one name fewer than a project's, the project's own.
@@ -166,7 +189,8 @@ export function organization(api: Api, login: string): Owner {
         throw new ForgeError('bad_name');
     }
     const names = login.split('/');
-    if (names.length >= MOST_GITLAB_NAMES || !names.every(isSegmentValue)) {
+    const named = names.every((name) => isSegmentValue(name) && LOGINS.gitlab.test(name));
+    if (names.length >= MOST_GITLAB_NAMES || !named) {
         throw new ForgeError('bad_name');
     }
     return new Owner(api, login, 'organization', `${api.base()}/groups/${escaped(login)}`);
@@ -178,5 +202,5 @@ export function organization(api: Api, login: string): Owner {
  * @internal
  */
 export function user(api: Api, login: string): Owner {
-    return new Owner(api, login, 'user', `${api.base()}/users/${loginSegment(login)}`);
+    return new Owner(api, login, 'user', `${api.base()}/users/${loginSegment(api.forge(), login)}`);
 }

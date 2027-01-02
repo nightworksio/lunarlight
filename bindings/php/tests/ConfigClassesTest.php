@@ -38,10 +38,10 @@ final class ConfigClassesTest extends TestCase
     public function testTheConstantsAreTheCrates(): void
     {
         $crate = Tables::of('config');
-        self::assertSame(['bytes' => Limits::MOST_BYTES, 'lines' => Limits::MOST_LINES], $crate['LIMITS']);
+        self::assertSame(['bytes' => Limits::BYTES, 'lines' => Limits::LINES], $crate['LIMITS']);
         self::assertSame(['depth' => Php::MOST_DEPTH], $crate['PHP']);
         $own = new Limits();
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_LINES], [$own->mostBytes(), $own->mostLines()]);
+        self::assertSame([Limits::BYTES, Limits::LINES], [$own->mostBytes(), $own->mostLines()]);
         $set = $own->bytes(1)->lines(2);
         self::assertSame([1, 2], [$set->mostBytes(), $set->mostLines()]);
     }
@@ -59,7 +59,9 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(['APP_ENV', 'APP_KEY', 'URL', 'MAIL_FROM'], $file->keys());
         self::assertSame(['a$b', false], [$file->get('APP_KEY')?->text(), $file->get('APP_KEY')?->refers]);
         self::assertTrue($file->get('URL')?->refers);
+        self::assertFalse($file->get('URL')->inherits);
         self::assertNull($file->get('NONE'));
+        self::assertTrue(Dotenv::read("TOKEN\n")->get('TOKEN')?->inherits);
         self::assertSame(['APP_ENV', 'production'], [$file->settings()[0][0], $file->settings()[0][1]->text()]);
     }
 
@@ -71,12 +73,15 @@ final class ConfigClassesTest extends TestCase
         });
         self::assertInstanceOf(ConfigError::class, $refused);
         self::assertSame(['key_exists', 4, 2, 1], [
-            $refused->kind, $refused->at, $refused->fileLine, $refused->column,
+            $refused->reason, $refused->at, $refused->fileLine, $refused->column,
         ]);
         self::assertSame("A=1\nB=2\n", $file->text());
         $file->remove('A');
         $file->insert('C', '3');
         self::assertSame("B=2\nC=3\n", $file->text());
+        $twice = Dotenv::read("A=1\nA=2\n");
+        $twice->removeLast('A');
+        self::assertSame(["A=1\n", '1'], [$twice->text(), $twice->get('A')?->text()]);
     }
 
     /** @return array<string, array{IniValue, IniKind, ?string, int, list<int>}> */
@@ -145,7 +150,7 @@ final class ConfigClassesTest extends TestCase
             $file->set(['locale'], PhpValue::expression());
         });
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame('php_expression', $refused->kind);
+        self::assertSame('php_expression', $refused->reason);
         self::assertSame(PhpKind::Array, PhpValue::array([[null, PhpValue::text('a')]])->kind);
     }
 
@@ -163,12 +168,13 @@ final class ConfigClassesTest extends TestCase
         self::assertSame(PhpKind::Array, $deepest->kind);
         $refused = Printing::thrown(static fn(): mixed => PhpValue::array([['k', $deepest]]));
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['php_too_deep', null, null], [$refused->kind, $refused->at, $refused->path()]);
+        self::assertSame(['too_deep', null, null], [$refused->reason, $refused->at, $refused->path()]);
+        self::assertTrue($refused->isBound());
         $refused = Printing::thrown(static function () use ($deepest): void {
             Php::read('<?php return [];')->insert([], 'k', $deepest);
         });
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame(['php_too_deep', ['k']], [$refused->kind, $refused->path()]);
+        self::assertSame(['too_deep', ['k']], [$refused->reason, $refused->path()]);
     }
 
     public function testAValueIsSetAtAPathInAnyFormat(): void
@@ -196,7 +202,7 @@ final class ConfigClassesTest extends TestCase
         );
         $refused = Printing::thrown(static fn(): mixed => new Regions('# app', '# app'));
         self::assertInstanceOf(ConfigError::class, $refused);
-        self::assertSame('marks', $refused->kind);
+        self::assertSame('marks', $refused->reason);
     }
 
     public function testAFileSomebodyChangedIsToldFromOneNobodyDid(): void
@@ -217,9 +223,10 @@ final class ConfigClassesTest extends TestCase
         self::assertInstanceOf(ConfigError::class, $refused);
         self::assertSame(RuntimeException::class, get_parent_class($refused));
         self::assertSame(['path', null, null, null, null], [
-            $refused->kind, $refused->at, $refused->fileLine, $refused->column, $refused->fix,
+            $refused->reason, $refused->at, $refused->fileLine, $refused->column, $refused->fix,
         ]);
         self::assertSame(['A', 'B'], $refused->path());
+        self::assertFalse($refused->isBound());
         self::assertSame('the format cannot name the path', $refused->getMessage());
         self::assertSame(['id' => 'config.kind.path', 'arguments' => []], $refused->said());
         self::assertSame('setting A.B: the format cannot name the path', $refused->withPath());

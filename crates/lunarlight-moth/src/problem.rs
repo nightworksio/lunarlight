@@ -9,30 +9,29 @@ use std::time::Duration;
 use lunarlight_problem::{Code, Explain, Problem};
 use lunarlight_said::Sentence;
 
-#[cfg(feature = "audit")]
-use crate::audit::AuditError;
 use crate::cors::CorsError;
 #[cfg(feature = "sse")]
-use crate::events::Unsent;
+use crate::events::EventError;
 use crate::explained;
-use crate::feature::{FeatureRefusal, MemberRefused};
+use crate::feature::{FeatureRefusal, MemberError};
 use crate::file::FileError;
-use crate::handover::Unreceived;
+use crate::handover::HandoverError;
 #[cfg(feature = "idempotency")]
-use crate::idempotency::IdempotencyRefused;
+use crate::idempotency::IdempotencyError;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::later::{BUSY, Busy};
 use crate::messages;
 use crate::nonce::NonceUndrawn;
 use crate::panics::Panicked;
+use crate::param::SegmentError;
 use crate::proxies::ProxiesError;
 use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
 use crate::start::StartError;
-use crate::stream::BodyFault;
-use crate::test_host::{Unasked, Unmet};
+use crate::stream::BodyError;
+use crate::test_host::{AskError, Unmet};
 
 /// Each refusal says what of the request was not as the application reads
 /// it, and how to send it so that it is; the refusal's own sentence is the
@@ -90,13 +89,6 @@ impl Explain for Refusal {
                 messages::faulted(),
                 explained::explained_unwritten_todo(),
             ],
-            // What it says to correct is read by whoever sent the
-            // delivery, so it names nothing that was wrong with it.
-            #[cfg(feature = "webhook")]
-            Self::Unverified { .. } => undone(
-                explained::explained_unverified_what(),
-                explained::explained_unverified_todo(),
-            ),
             Self::Unwired { .. } => [
                 explained::explained_unwired_what(),
                 messages::faulted(),
@@ -125,11 +117,12 @@ fn undone(what: Sentence<'static>, todo: Sentence<'static>) -> [Sentence<'static
 /// `problem`, its document holding each of `members` beside its own. A
 /// member the problem does not take, as one longer than it holds, is left
 /// out: the refusal is answered all the same.
-fn membered(problem: Problem, members: &[(&'static str, String)]) -> Problem {
-    members.iter().fold(problem, |problem, (name, value)| {
-        let with = problem.clone().with_member(name, value);
-        with.unwrap_or(problem)
-    })
+fn membered(mut problem: Problem, members: &[(&'static str, String)]) -> Problem {
+    for (name, value) in members {
+        // A member it does not take leaves it as it was.
+        let _ = problem.try_member(name, value);
+    }
+    problem
 }
 
 impl Refusal {
@@ -233,7 +226,7 @@ impl Explain for Busy {
 
 /// A member a refusal does not take is the feature crate's own fault, found
 /// as its refusal is written.
-impl Explain for MemberRefused {
+impl Explain for MemberError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Name => "Name the member by a letter, and then letters, digits and `_`.",
@@ -261,6 +254,20 @@ impl Explain for FeatureRefusal {
             Problem::new(code, what, means, todo)
         };
         membered(problem.with_detail(&self.detailed()), self.members())
+    }
+}
+
+/// A value that is no segment explains itself to whoever gave it, and holds
+/// nothing of it: a value of a path may be a token.
+impl Explain for SegmentError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::saying(
+            code,
+            &explained::explained_segment_what(),
+            &explained::explained_segment_means(),
+            &explained::explained_segment_todo(),
+        )
+        .detailed(self)
     }
 }
 
@@ -298,7 +305,7 @@ impl Explain for Panicked {
 
 /// A body that did not go by whole explains itself as the refusal a handler
 /// that reads one answers with.
-impl Explain for BodyFault {
+impl Explain for BodyError {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }
@@ -306,7 +313,7 @@ impl Explain for BodyFault {
 
 /// A request its key was refused for explains itself as the refusal it is.
 #[cfg(feature = "idempotency")]
-impl Explain for IdempotencyRefused {
+impl Explain for IdempotencyError {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }
@@ -314,7 +321,7 @@ impl Explain for IdempotencyRefused {
 
 /// A test's request that was not answered is the test's to write again,
 /// or the application's to answer at once.
-impl Explain for Unasked {
+impl Explain for AskError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
             Self::Waits => {
@@ -349,7 +356,7 @@ impl Explain for Unmet {
 
 /// A request its host cannot hand over is its sender's to write again; what
 /// was wrong is the detail, which quotes none of it.
-impl Explain for Unreceived {
+impl Explain for HandoverError {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
@@ -422,6 +429,10 @@ impl Explain for StartError {
                 "Name the refusal in the contract, once the application says whom it admits first.",
                 self.to_string(),
             ),
+            Self::Unlistened { .. } => (
+                "Say where the application listens, so that the origin of each connection is checked, or say that any origin may open them.",
+                self.to_string(),
+            ),
             Self::Failed { fault, .. } => (
                 "Mend what the step that failed needs, as the detail says, and start it again.",
                 format!("{self}: {fault}"),
@@ -434,45 +445,6 @@ impl Explain for StartError {
             todo,
         )
         .with_detail(&detail)
-    }
-}
-
-/// An entry that does not fit is the caller's to write within the log's
-/// bounds; one the host's clock or random bytes, or its store, kept from
-/// the log is theirs; and a log that holds what it does not write, its
-/// store's or another writer's. The detail names a field and a bound, and
-/// never what an entry held.
-#[cfg(feature = "audit")]
-impl Explain for AuditError {
-    fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self {
-            Self::Empty { .. } | Self::TooLong { .. } | Self::Control { .. } => (
-                "An audit entry does not fit the log.",
-                "Nothing was written to the log.",
-                "Write the entry within the log's bounds, as the detail says.",
-            ),
-            Self::Clock | Self::Undrawn { .. } => (
-                "An audit entry could not be given its key.",
-                "Nothing was written to the log.",
-                "Mend the host's clock or its source of random bytes, as the detail says.",
-            ),
-            Self::Store { .. } => (
-                "The audit log's store failed.",
-                "An entry being written may be kept or not; reading the log tells.",
-                "Mend the store, as the detail says, and try again.",
-            ),
-            Self::Taken => (
-                "An audit entry's key holds an entry already.",
-                "The entry kept there is kept as it is, and this one was not written.",
-                "Write the entry again, under a key of its own.",
-            ),
-            Self::Unreadable { .. } => (
-                "The audit log holds what it does not write.",
-                "The log was not read.",
-                "Find what wrote under the log's prefix, as the detail says, and move it.",
-            ),
-        };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
 }
 
@@ -510,7 +482,7 @@ impl Explain for JobError {
 /// write shorter, and one sent to a stream that is full or whose client
 /// went, its to send later or not at all.
 #[cfg(feature = "sse")]
-impl Explain for Unsent {
+impl Explain for EventError {
     fn explain(&self, code: Code) -> Problem {
         let (means, todo) = match self {
             Self::Full => (

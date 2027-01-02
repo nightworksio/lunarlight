@@ -796,7 +796,7 @@
     "CREDENTIAL",
     "BEARER"
   ],
-  "JWT": "(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{11,}\\.(?:[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*))",
+  "JWT": "(?:^|\\\\(?:[nrt]|u[0-9A-Fa-f]{4})|%[0-9A-Fa-f]{2}|[^A-Za-z0-9_-])(?:[A-Za-z0-9]*[_-]){0,3}?(eyJ[A-Za-z0-9_-]{11,}\\.(?:[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*))",
   "JWT_PIECES": [
     "eyJ",
     "eyJhbGciOiIifQ",
@@ -812,7 +812,12 @@
     "%0",
     "a",
     " ",
-    "-"
+    "-",
+    "_",
+    "\\u0022",
+    "\\u002",
+    "x_y-z",
+    "eyJhbGciOiIifQ.eyJ."
   ],
   "KEY_KINDED": [
     "sk-ant-"
@@ -853,6 +858,26 @@
     "wachtwoord",
     "webhook_secret"
   ],
+  "KEY_PATTERNS": {
+    "anthropic": "sk-ant-[a-z]{2,8}[0-9]{2}-[A-Za-z0-9_-]{20,}",
+    "atlassian": "ATATT[0-9][A-Za-z0-9_=-]{40,}|ATBB[A-Za-z0-9]{24,}",
+    "aws": "A(?:KIA|SIA)[A-Z0-9]{16,}",
+    "cloudflare": "cf(?:at_|k_|ut_)[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
+    "digitalocean": "do(?:o_v1_|p_v1_|r_v1_)[A-Za-z0-9]{64,}",
+    "github": "gh(?:o_|p_|r_|s_|u_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}",
+    "gitlab": "gl(?:agent-|cbt-|dt-|ft-|imt-|oas-|p(?:at-|tt-)|rt-|soat-)[A-Za-z0-9._-]{20,}",
+    "google": "AIza[A-Za-z0-9_-]{30,}|GOCSPX-[A-Za-z0-9_-]{10,}|ya29\\.[A-Za-z0-9._-]{10,}",
+    "huggingface": "hf_[A-Za-z0-9]{34,}",
+    "linear": "lin_(?:api_|oauth_)[A-Za-z0-9]{40,}",
+    "matrix": "(?:m(?:at_|c(?:r_|t_))|syt_)[A-Za-z0-9_]{20,}",
+    "npm": "npm_[A-Za-z0-9]{36,}",
+    "openai": "sk-[A-Za-z0-9]{32,}|sk-(?:admin-|proj-|svcacct-)[A-Za-z0-9_-]{20,}",
+    "pypi": "pypi-AgEI[A-Za-z0-9_-]{61,}",
+    "sendgrid": "SG\\.[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{40,}",
+    "shopify": "shp(?:at_|ca_|pa_|rt_|ss_)[A-Za-z0-9]{32,}",
+    "slack": "xapp-[0-9]-[A-Za-z0-9-]{8,}|xox(?:a-|b-|c-|d-|e-|o-|p-|r-|s-)[A-Za-z0-9-]{10,}",
+    "stripe": "(?:rk_(?:live_|test_)|sk_(?:live_|test_)|whsec_)[A-Za-z0-9+/=]{10,}"
+  },
   "KEY_PIECES": {
     "COMMIT": 40,
     "JOINTS": "_:.=+-",
@@ -871,6 +896,14 @@
     "ASIA": {
       "joints": "",
       "least": 16
+    },
+    "ATATT": {
+      "joints": "_=-",
+      "least": 41
+    },
+    "ATBB": {
+      "joints": "",
+      "least": 24
     },
     "GOCSPX-": {
       "joints": "_-",
@@ -932,7 +965,43 @@
       "joints": "_",
       "least": 20
     },
+    "glagent-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glcbt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "gldt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glft-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glimt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "gloas-": {
+      "joints": "._-",
+      "least": 20
+    },
     "glpat-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glptt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glrt-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "glsoat-": {
       "joints": "._-",
       "least": 20
     },
@@ -947,6 +1016,18 @@
     "lin_oauth_": {
       "joints": "",
       "least": 40
+    },
+    "mat_": {
+      "joints": "_",
+      "least": 20
+    },
+    "mcr_": {
+      "joints": "_",
+      "least": 20
+    },
+    "mct_": {
+      "joints": "_",
+      "least": 20
     },
     "npm_": {
       "joints": "",
@@ -1012,6 +1093,10 @@
       "joints": "",
       "least": 10
     },
+    "syt_": {
+      "joints": "_",
+      "least": 20
+    },
     "whsec_": {
       "joints": "+=",
       "least": 10
@@ -1025,6 +1110,14 @@
       "least": 10
     },
     "xoxb-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxc-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxd-": {
       "joints": "-",
       "least": 10
     },

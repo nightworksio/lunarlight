@@ -1,0 +1,198 @@
+# Why a reference, a manifest or a registry's answer was refused. A registry
+# keeps container images, which a reference such as ghcr.io/acme/app:1.0 names.
+
+[kind.empty]
+note = "A reference names an image, such as registry/repository:tag. It may be a reference, a digest or a platform."
+message = "it is empty"
+
+[kind.too_long]
+note = "It may be a text such as a reference, or an answer of the registry."
+message = "it is longer than is read"
+
+[kind.bad_registry]
+note = "A registry is where images are kept, named in a reference by its host, such as ghcr.io, with any port."
+message = "the registry is not a host name or an address, with any port"
+
+[kind.bad_repository]
+note = "A repository holds the versions of an image at a registry. The marks in backticks stay as they are."
+message = "the repository is not lower-case names joined by `/`, each of letters and digits parted by `.`, `_`, `__` or dashes"
+
+[kind.bad_tag]
+note = "A tag names a version of an image, such as latest."
+message = "the tag is not one a registry takes"
+
+[kind.bad_digest]
+note = "A digest is the hash that names content, such as sha256:ab12. The colon in backticks stays as it is."
+message = "the digest is not an algorithm, `:` and its encoded value"
+
+[kind.unsupported_algorithm]
+note = "A digest is the hash that names content. SHA-256 and SHA-512 are the names of algorithms, and stay as they are."
+message = "the digest is of an algorithm other than SHA-256 and SHA-512, so it cannot be checked"
+
+[kind.bad_platform]
+note = "A platform is what an image is built for, such as linux/amd64. `os/architecture` stays as it is."
+message = "the platform is not `os/architecture` with any variant"
+
+[kind.bad_url]
+note = "The URL is that of a registry."
+message = "the URL is not the address of a host over HTTP or HTTPS on its own"
+
+[kind.bad_credentials]
+note = "HTTP Basic is a way to send a username and a password, and stays as it is. The colon in backticks stays as it is."
+message = "the username holds a `:`, or the username or the password a control character, which HTTP Basic cannot carry"
+
+[kind.malformed]
+note = "The answer is the registry's, which should be JSON."
+message = "the registry's answer is not the JSON it should be"
+
+[kind.unknown_media_type]
+note = "A manifest says what an image is made of. Its media type says which kind of manifest it is."
+message = "the manifest is of a media type that is not read"
+
+[kind.wrong_form]
+note = "A manifest says what an image is made of. An index lists the images for several platforms."
+message = "the manifest is an index where an image was asked for, or an image where an index was"
+
+[kind.no_platform]
+note = "An index lists the images for several platforms, such as linux/amd64."
+message = "the index lists no image for the platform"
+
+[kind.wrong_digest]
+note = "A digest is the hash that names content, which it was asked for by."
+message = "the content's digest is not the one it was asked for by"
+
+[kind.wrong_size]
+note = "A descriptor names content and says how long it is."
+message = "the content is not as long as its descriptor says"
+
+[kind.too_many]
+note = "A tag names a version of an image, and a repository holds those versions."
+message = "the registry lists more tags or repositories than are read"
+
+[kind.repeated]
+note = "A tag names a version of an image, and a repository holds those versions."
+message = "the registry's listing names a tag or a repository twice"
+
+[kind.elsewhere]
+note = "An origin is a scheme, a host and a port, such as `https://ghcr.io`."
+message = "the registry leads to another origin than its own"
+
+[kind.no_location]
+note = "An upload sends content to the registry."
+message = "the registry began an upload without saying where to send it"
+
+[kind.redirected]
+note = "A blob is content an image is made of. An origin is a scheme, a host and a port."
+message = "the blob was redirected to an origin the registry was not given"
+
+[kind.bad_link]
+note = "The links of a listing lead to its next page. RFC 8288 is a standard, and stays as it is."
+message = "the listing's links are not written as RFC 8288 says"
+
+[kind.unauthorized]
+note = "A credential is what says who asks, such as a token."
+message = "the credential was refused, or is asked for in a way this does not answer"
+
+[kind.no_credentials]
+note = "HTTP Basic is a way to send a username and a password, and stays as it is."
+message = "the registry asks for credentials by HTTP Basic, and none were given"
+
+[kind.untrusted_realm]
+note = "A registry may send the tokens that say who asks from another place. An origin is a scheme, a host and a port."
+message = "the registry sends its tokens from an origin that is neither its own nor one it was given"
+
+[kind.bad_challenge]
+note = "A challenge is what a registry answers to say how it wants a credential."
+message = "the registry's challenge cannot be read"
+
+[kind.no_token]
+note = "The token service is where a registry sends its tokens from."
+message = "the token service answered without a token"
+
+[kind.answered]
+note = "A status is the number a registry answers a request with."
+message = "the registry answered with a status that is no answer to what was asked"
+
+[kind.unanswered]
+note = "It is said where a registry gave no answer, and a message of the client follows it."
+message = "nothing answered"
+
+# What more is known, after what it says.
+
+[part.origin]
+note = "What is one of the messages under `kind`, with the status after it. The origin is the scheme, the host and the port a registry led to, such as `https://cdn.example`."
+message = "{$what} at {$origin}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.origin = { kind = "text", shown = "private", holds = "name" }
+
+[part.wait]
+note = "What is one of the messages under `kind`, with the status and the origin after it. The seconds are how long the registry asked to be sent nothing."
+message = "{$what}; it asks to be left alone for {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.written.what]
+note = "An image is named by a reference, at a registry, for a platform."
+message = "The image, the registry or the platform is not written as a registry reads it."
+
+[explained.written.todo]
+note = "`registry/repository:tag@sha256:…` and `os/architecture` are the forms of a reference and a platform, and stay as they are. An origin is a scheme, a host and a port."
+message = "Write it as `registry/repository:tag@sha256:…`, the registry as a URL of its origin, and the platform as `os/architecture`."
+
+[explained.credentials.what]
+note = "HTTP Basic is a way to send a username and a password, and stays as it is."
+message = "The credential cannot be sent as HTTP Basic."
+
+[explained.credentials.todo]
+note = "The colon in backticks stays as it is."
+message = "Give a username without a `:`, and a username and a password without control characters."
+
+[explained.unauthorized.what]
+note = "A credential is what says who asks, such as a token."
+message = "The registry asks for a credential this cannot give."
+
+[explained.unauthorized.todo]
+note = "A repository holds the versions of an image. The token service is where a registry sends its tokens from."
+message = "Give a username and token that may read or push the repository, and name the registry's token service where it is at another origin."
+
+[explained.no_credentials.what]
+note = "A registry is where images are kept."
+message = "The registry asks for a username and a password, and none were given."
+
+[explained.no_credentials.todo]
+note = "A repository holds the versions of an image."
+message = "Give the registry credentials that may read or push the repository."
+
+[explained.elsewhere.what]
+note = "An origin is a scheme, a host and a port."
+message = "The registry leads to an origin it was not given."
+
+[explained.elsewhere.todo]
+note = "Storage is where a registry keeps the content of images."
+message = "Name that origin for the registry where it is the registry's own storage."
+
+[explained.content.what]
+note = "Content is what an image is made of."
+message = "The registry answered content other than what was asked for."
+
+[explained.content.todo]
+note = "A digest is the hash that names content."
+message = "Check the digest asked for, and report the registry if it is right."
+
+[explained.no_platform.what]
+note = "A platform is what an image is built for, such as linux/amd64."
+message = "The image is not built for the platform asked for."
+
+[explained.no_platform.todo]
+note = "A platform is what an image is built for, such as linux/amd64."
+message = "Choose a platform the image is built for, or an image built for it."
+
+[explained.too_many.what]
+note = "A tag names a version of an image, and a repository holds those versions."
+message = "The registry lists more tags or repositories than are read."
+
+[explained.too_many.todo]
+note = "A tag names a version of an image, and a repository holds those versions."
+message = "Raise the limit on tags or repositories, or name another repository."

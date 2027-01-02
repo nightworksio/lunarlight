@@ -8,6 +8,8 @@ use lunarlight_problem::{Explain, Problem};
 use super::call::{Call, INSIDE, TIMEOUT};
 use super::explain::{ASK_FAILED, late, unasked, usage};
 
+use crate::messages;
+
 /// The most seconds a question may be given.
 const MOST_SECONDS: usize = 600;
 
@@ -64,9 +66,7 @@ pub(super) fn secure(call: &Call, url: &str) -> Result<(), Problem> {
         .get(.."http:".len())
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("http:"));
     if plain && !call.has(INSIDE) {
-        return Err(usage(format!(
-            "A service is reached over HTTPS, but for a host `{INSIDE}` names."
-        )));
+        return Err(usage(&messages::explained_usage_https()));
     }
     Ok(())
 }

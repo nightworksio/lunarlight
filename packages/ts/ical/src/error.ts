@@ -1,13 +1,13 @@
-// Why a calendar is not read or not written, by the name each reason has in every language, and the
+// Why a calendar is not read or not written, by the name each kind has in every language, and the
 // words the Rust crate says it in.
 
-import { onLine } from '@nightworksio/lunarlight-lines';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type Place, onLine } from '@nightworksio/lunarlight-lines';
+import { KindedError, type Message, kindsOf, refused, saysOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
 /** Why a calendar is not read or not written. */
-export type Reason =
+export type Kind =
     | 'too_large'
     | 'line_too_long'
     | 'too_many_components'
@@ -27,11 +27,13 @@ export type Reason =
     | 'zone'
     | 'year'
     | 'name'
-    | 'control';
+    | 'control'
+    | 'recurrence'
+    | 'cut_short';
 
-/** What each reason says, without where or how much, in the order the Rust crate declares them. */
-const SAID: Readonly<Record<Reason, () => Message>> = {
-    too_large: () => messages.kindTooLarge(),
+/** What each kind says, without where or how much, in the order the Rust crate declares them. */
+const SAID: Readonly<Record<Kind, () => Message>> = {
+    too_large: () => refused.fileTooLarge(),
     line_too_long: () => messages.kindLineTooLong(),
     too_many_components: () => messages.kindTooManyComponents(),
     too_many_properties: () => messages.kindTooManyProperties(),
@@ -51,20 +53,18 @@ const SAID: Readonly<Record<Reason, () => Message>> = {
     year: () => messages.kindYear(),
     name: () => messages.kindName(),
     control: () => messages.kindControl(),
+    recurrence: () => messages.kindRecurrence(),
+    cut_short: () => messages.kindCutShort(),
 };
 
-/** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(SAID).map(
-    ([name, message]) => [name as Reason, message().english] as const,
-);
+/** Every kind, in the order the Rust crate declares them. */
+export const KINDS: readonly Kind[] = kindsOf(SAID);
 
-/** What `reason` says, without where or how much. */
-export function says(reason: Reason): string {
-    return SAID[reason]().english;
-}
+/** What `kind` says, without where or how much. */
+export const says: (kind: Kind) => string = saysOf(SAID);
 
 /** The message that says how many of what is read, where a limit counts no bytes. */
-const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => Message>>> = {
+const COUNTED: Readonly<Partial<Record<Kind, (what: Message, most: number) => Message>>> = {
     too_many_components: messages.partComponents,
     too_many_properties: messages.partProperties,
     too_many_params: messages.partValues,
@@ -72,37 +72,51 @@ const COUNTED: Readonly<Partial<Record<Reason, (what: Message, most: number) => 
 };
 
 /** `what`, and `, which is 1 level`: the limit `kind` names, where the file passed one. */
-function within(what: Message, kind: Reason, most: number | undefined): Message {
+function within(what: Message, kind: Kind, most: number | undefined): Message {
     return most === undefined ? what : (COUNTED[kind] ?? messages.partBytes)(what, most);
+}
+
+/**
+ * Refuses where an event is among the `unread`, for why the first is.
+ *
+ * @throws {IcalError} the first of them
+ */
+export function whole(unread: readonly IcalError[]): void {
+    const [first] = unread;
+    if (first !== undefined) {
+        throw first;
+    }
 }
 
 /**
  * Why a calendar was refused, and where. It holds nothing of the file: a value may be anything its
  * author wrote, a credential included, and an error is the thing most often printed.
  */
-export class IcalError extends Error implements Says {
+export class IcalError extends KindedError<Kind> {
     override readonly name = 'IcalError';
-    /** The reason's name, the same in every language. */
-    readonly kind: Reason;
     /**
-     * The line it is on, counted from one: the line the content line that is refused starts on,
-     * before its folds are joined. Nothing for what is about the whole file, and for every refusal
-     * to write.
+     * Where it is: the first byte of the content line that is refused, counted from the start of
+     * the file, a byte order mark among them, and the line that content line starts on, before its
+     * folds are joined. A content line is the unit a refusal is about, and its folds would make a
+     * byte within it a byte of one fold or another. Nothing for what is about the whole file, for a
+     * component or a property made rather than read, and for every refusal to write.
      */
+    readonly place: Place | undefined;
+    /** The byte of its {@link place}, counted from 0. */
+    readonly at: number | undefined;
+    /** The line of its {@link place}, counted from one. */
     readonly line: number | undefined;
-    /** The limit the file passed, for a reason that is one. */
+    /** The limit the file passed, for a kind that is one. */
     readonly most: number | undefined;
-    /** What it says, in no language. */
-    readonly said: Said;
 
     /** @internal */
-    constructor(kind: Reason, line?: number, most?: number) {
+    constructor(kind: Kind, place?: Place, most?: number) {
         const fault = within(SAID[kind](), kind, most);
-        const message = line === undefined ? fault : onLine(line, fault);
-        super(message.english);
-        this.kind = kind;
-        this.line = line;
+        const message = place === undefined ? fault : onLine(place.line, fault);
+        super(kind, message);
+        this.place = place;
+        this.at = place?.offset;
+        this.line = place?.line;
         this.most = most;
-        this.said = message.said;
     }
 }

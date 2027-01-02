@@ -30,6 +30,12 @@ fn a_success_takes_every_span_but_those_it_says_it_did_not() {
     assert_eq!(settled(Signal::Traces, 3, &Ok(answer(200, past))), Ok(0));
     let odd = r#"{"partialSuccess":{"rejectedSpans":"many"}}"#;
     assert_eq!(settled(Signal::Traces, 3, &Ok(answer(200, odd))), Ok(3));
+    // Of two counts another reader may keep the other, so neither is read.
+    let twice = r#"{"partialSuccess":{"rejectedSpans":1,"rejectedSpans":2}}"#;
+    assert_eq!(settled(Signal::Traces, 3, &Ok(answer(200, twice))), Ok(3));
+    let mut unreadable = answer(200, "");
+    unreadable.body = Some(b"{\"partialSuccess\":{\"rejectedSpans\":1},\"a\":\"\xff\"}".to_vec());
+    assert_eq!(settled(Signal::Traces, 3, &Ok(unreadable)), Ok(3));
     let mut unread = answer(200, "");
     unread.body = None;
     assert_eq!(settled(Signal::Traces, 3, &Ok(unread)), Ok(3));

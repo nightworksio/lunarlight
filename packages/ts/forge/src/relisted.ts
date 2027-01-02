@@ -38,7 +38,8 @@ interface Paged<T> {
  * Its pages are asked by their numbers, the first page asking only for a change since the first
  * validators, and while a page answers that it did not change, the next is asked with its own.
  * Past the last page the validators name, the next page is asked whatever it holds, as a page may
- * have been added: where it lists nothing, nothing changed. At the first page that changed, or was
+ * have been added: where it lists nothing, nothing changed. It is not asked where the listing
+ * {@link Relisting.ended} with that page. At the first page that changed, or was
  * added, the pages before it, which did not change, are asked again whatever they hold, as their
  * items are needed, and every page after it the same way, until a page that is not full on GitHub
  * and GitLab, or one that lists nothing on Forgejo, or the one at which the pages have listed as
@@ -49,6 +50,8 @@ interface Paged<T> {
 export class Relisting<T> implements Flow<Relisted<T> | undefined> {
     readonly #listing: Listing<T>;
     readonly #known: readonly Validators[];
+    /** Whether the last page the validators name was the listing's last. */
+    #ended = false;
     /**
      * Each page read whatever it holds, the first first: those before the one that changed, asked
      * again, then it, then those after it.
@@ -67,6 +70,22 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         this.#known = [...known];
     }
 
+    /**
+     * This relisting, told that the listing ended with the last page its validators name, as it did
+     * where what was listed with them was `whole`: where none of those pages changed, nothing was
+     * added either, and no page past them is asked, which has no validators and so counts against a
+     * rate limit every time.
+     *
+     * The last page of a listing is one that is not full, or lists nothing where the forge is read
+     * to such a page, so an item added changes it. Told so of a listing its limits stopped, it says
+     * nothing changed where a later page did; and told nothing by its validators, it is listed
+     * whole as it is without this.
+     */
+    ended(): this {
+        this.#ended = true;
+        return this;
+    }
+
     start(): HttpRequest {
         this.#read = [];
         this.#changed = undefined;
@@ -82,8 +101,10 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         const known = this.#known.length;
         const unchanging = this.#changed === undefined;
         if (this.#askedWith(number)?.unchanged(response) === true) {
-            if (number >= known && number >= this.#listing.limits().mostPages()) {
-                // The pages the limits read did not change, and none past them is read.
+            const most = this.#listing.limits().mostPages();
+            if (number >= known && (this.#ended || number >= most)) {
+                // No page the validators name changed, and none past them is read: the listing
+                // ended with them, or its limits do.
                 return { act: 'done', found: 'unchanged' };
             }
             return { act: 'send', request: this.#ask(number + 1) };

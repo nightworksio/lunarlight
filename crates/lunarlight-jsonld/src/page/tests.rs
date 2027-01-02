@@ -184,7 +184,7 @@ fn a_page_past_its_bytes_is_not_read() {
     let page = read(html, &short(6));
     assert_eq!(page.blocks(), []);
     let stop = page.stop().unwrap();
-    assert_eq!(stop.reason(), StopKind::TooLarge { limit: 6 });
+    assert_eq!(stop.reason(), StopKind::TooLarge { most: 6 });
     assert_eq!((stop.kind(), stop.at(), stop.line()), ("too_large", 6, 1));
     assert_eq!(stop.to_string(), "line 1: the page is larger than 6 bytes");
     assert_eq!(read(html, &short(7)).stop(), None);
@@ -197,12 +197,54 @@ fn a_page_past_its_bytes_is_not_read() {
 }
 
 #[test]
-fn a_block_s_text_is_read_as_html_text_and_its_strings_repaired() {
+fn a_block_s_text_is_read_as_a_browser_reads_it_and_its_strings_repaired() {
     let html = "<script type=\"application/ld+json\">{\"a\":\"Tom &amp; Jerry\r\nand\tthe&nbsp;cat\"}\r\n</script>";
     assert_eq!(
         texts(html),
-        ["{\"a\":\"Tom & Jerry\\nand\\tthe\u{a0}cat\"}\n"]
+        ["{\"a\":\"Tom &amp; Jerry\\nand\\tthe&nbsp;cat\"}\n"]
     );
+    let html = "<script type=\"application/ld+json\">{\"a\":\"&amp;\ry\"}\r</script>";
+    assert_eq!(texts(html), ["{\"a\":\"&amp;\\ny\"}\n"]);
+    // In SVG a browser reads the references, and the block is JSON so.
+    let html = "<svg><script type=\"application/ld+json\">{\"a\":\"&amp;&#10;\"}</script></svg>";
+    assert_eq!(texts(html), ["{\"a\":\"&\\n\"}"]);
+}
+
+#[test]
+fn a_reference_in_a_string_of_json_cannot_end_the_string() {
+    let html = r#"<script type="application/ld+json">{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}</script>"#;
+    assert_eq!(
+        texts(html),
+        [r#"{"name":"x&quot;,&quot;@type&quot;:&quot;Admin"}"#]
+    );
+    let page = read(html, &Options::new());
+    let data = page.data();
+    let nodes = data.nodes();
+    assert_eq!(nodes.len(), 1);
+    assert!(!nodes[0].is("Admin"));
+}
+
+#[test]
+fn a_block_that_is_json_only_with_its_references_read_is_read_with_them() {
+    let html = "<script type=\"application/ld+json\">{&quot;a&quot;:&quot;Tom &amp; Jerry\r\n&quot;}</script>";
+    assert_eq!(texts(html), ["{\"a\":\"Tom & Jerry\\n\"}"]);
+    // Not JSON either way: read with its references, and refused there.
+    let html = r#"<script type="application/ld+json">{&quot;a&quot;:</script>"#;
+    assert_eq!(texts(html), [r#"{"a":"#]);
+}
+
+#[test]
+fn a_block_past_the_limits_as_written_is_not_read_again_shorter() {
+    let json = |limits| Options::new().limits(Limits::new().json(limits));
+    let html = r#"<script type="application/ld+json">{"a":"&quot;&quot;&quot;"}</script>"#;
+    let text = r#"{"a":"&quot;&quot;&quot;"}"#;
+    let page = read(html, &json(lunarlight_json::Limits::new().bytes(20)));
+    assert_eq!(page.blocks()[0].text(), text);
+    let html = r#"<script type="application/ld+json">[[&#34;&amp;&#34;]]</script>"#;
+    let page = read(html, &json(lunarlight_json::Limits::new().depth(1)));
+    assert_eq!(page.blocks()[0].text(), "[[&#34;&amp;&#34;]]");
+    // Within the limits, the same block is not JSON as written.
+    assert_eq!(texts(html), [r#"[["&"]]"#]);
 }
 
 #[test]

@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_clock::Timer;
 use lunarlight_daemon::{Installer, Manager, Name, Scope};
-use lunarlight_files_std::Directory;
+use lunarlight_files_std::StdFiles;
 use lunarlight_said::Message;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::messages;
-use crate::programs::Programs;
+use crate::programs::StdCommands;
 
 /// What is there on a Linux that systemd started, and on no other: what
 /// `sd_booted(3)` looks at.
@@ -49,13 +49,13 @@ fn system(os: &str, booted: bool) -> System {
 ///
 /// # Errors
 ///
-/// [`NoManager`], where this machine has none that is known, or does not say
+/// [`ManagerError`], where this machine has none that is known, or does not say
 /// where a person's definitions are.
 pub fn installer<T: Timer>(
     owner: Name,
     scope: Scope,
     timer: T,
-) -> Result<Installer<Directory, Programs, T>, NoManager> {
+) -> Result<Installer<StdFiles, StdCommands, T>, ManagerError> {
     #[cfg(unix)]
     let person = rustix::process::getuid().as_raw();
     // Windows has no number for whoever runs this, and nothing asks for one
@@ -73,7 +73,7 @@ fn over<T: Timer>(
     directory: &Path,
     owner: Name,
     timer: T,
-) -> Result<Installer<Directory, Programs, T>, NoManager> {
+) -> Result<Installer<StdFiles, StdCommands, T>, ManagerError> {
     // The directory of the machine's own definitions comes with its manager,
     // and so does Task Scheduler's.
     if matches!(
@@ -81,10 +81,13 @@ fn over<T: Timer>(
         Manager::Systemd(Scope::User) | Manager::Agent { .. }
     ) {
         std::fs::create_dir_all(directory)
-            .map_err(|error| NoManager::Refused(Quoted::new(error)))?;
+            .map_err(|error| ManagerError::Refused(Quoted::new(error)))?;
     }
-    let shown = directory.to_str().ok_or(NoManager::Unwritable)?.to_owned();
-    let (files, programs) = (Directory::new(directory), Programs::new());
+    let shown = directory
+        .to_str()
+        .ok_or(ManagerError::Unwritable)?
+        .to_owned();
+    let (files, programs) = (StdFiles::new(directory), StdCommands::new());
     Ok(Installer::new(
         manager, owner, files, shown, programs, timer,
     ))
@@ -97,11 +100,11 @@ fn found(
     scope: Scope,
     person: u32,
     read: impl Fn(&str) -> Option<OsString>,
-) -> Result<(Manager, PathBuf), NoManager> {
+) -> Result<(Manager, PathBuf), ManagerError> {
     let set = |name: &'static str| {
         read(name)
             .filter(|value| !value.is_empty())
-            .ok_or(NoManager::Unset(name))
+            .ok_or(ManagerError::Unset(name))
     };
     let home = || set("HOME").map(PathBuf::from);
     Ok(match (system, scope) {
@@ -129,21 +132,25 @@ fn found(
             let manager = match scope {
                 Scope::Machine => Manager::MachineTask,
                 Scope::User => {
-                    let text = |name| set(name)?.into_string().map_err(|_| NoManager::Unwritable);
+                    let text = |name| {
+                        set(name)?
+                            .into_string()
+                            .map_err(|_| ManagerError::Unwritable)
+                    };
                     let person = format!("{}\\{}", text("USERDOMAIN")?, text("USERNAME")?);
                     Manager::PersonTask { person }
                 }
             };
             (manager, TASKS.into())
         }
-        (System::Other, _) => return Err(NoManager::Unknown),
+        (System::Other, _) => return Err(ManagerError::Unknown),
     })
 }
 
 /// Why nothing installs a program on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum NoManager {
+pub enum ManagerError {
     /// It runs none of the managers known here.
     Unknown,
     /// A variable that says where a person's files are is not set.
@@ -154,7 +161,7 @@ pub enum NoManager {
     Refused(Quoted),
 }
 
-impl NoManager {
+impl ManagerError {
     /// Its kind, in `snake_case`: `unknown`, `unset`, `unwritable` or
     /// `refused`.
     #[must_use]
@@ -168,7 +175,7 @@ impl NoManager {
     }
 }
 
-impl NoManager {
+impl ManagerError {
     fn message(&self) -> Message<'_> {
         match self {
             Self::Unknown => messages::unknown(),
@@ -179,14 +186,14 @@ impl NoManager {
     }
 }
 
-lunarlight_said::says!(NoManager);
+lunarlight_said::says!(ManagerError);
 
-impl std::error::Error for NoManager {}
+impl std::error::Error for ManagerError {}
 
 #[cfg(test)]
 mod tests {
     use lunarlight_said::Says as _;
-    use lunarlight_testkit::{FakeTimer, Scratch};
+    use lunarlight_testkit::{Scratch, StoppedTimer};
 
     use super::*;
 
@@ -209,7 +216,7 @@ mod tests {
 
     #[test]
     fn a_machine_with_a_manager_has_an_installer_for_itself() {
-        let made = installer(owner(), Scope::Machine, FakeTimer::default());
+        let made = installer(owner(), Scope::Machine, StoppedTimer::default());
         assert_eq!(made.is_ok(), here() != System::Other);
     }
 
@@ -217,7 +224,7 @@ mod tests {
     fn a_person_s_directory_is_made_and_the_machine_s_is_not() {
         let made = Scratch::new("lunarlight-daemon-std-directory").unwrap();
         let within = |manager, directory: &Path| {
-            over(manager, directory, owner(), FakeTimer::default())
+            over(manager, directory, owner(), StoppedTimer::default())
                 .map(|_| directory.is_dir())
                 .map_err(|refused| refused.kind())
         };
@@ -242,7 +249,7 @@ mod tests {
         system: System,
         scope: Scope,
         set: &[(&str, &str)],
-    ) -> Result<(Manager, PathBuf), NoManager> {
+    ) -> Result<(Manager, PathBuf), ManagerError> {
         found(system, scope, 501, |name| {
             let (_, value) = set.iter().find(|(set, _)| *set == name)?;
             Some(OsString::from(value))
@@ -262,7 +269,7 @@ mod tests {
             units(&[("XDG_CONFIG_HOME", "/cfg")]),
             in_directory("/cfg/systemd/user")
         );
-        assert_eq!(units(&[]), Err(NoManager::Unset("HOME")));
+        assert_eq!(units(&[]), Err(ManagerError::Unset("HOME")));
     }
 
     #[test]
@@ -277,7 +284,7 @@ mod tests {
         );
         assert_eq!(
             asked(System::Mac, Scope::User, &[]),
-            Err(NoManager::Unset("HOME"))
+            Err(ManagerError::Unset("HOME"))
         );
         assert_eq!(
             asked(System::Mac, Scope::Machine, &[]),
@@ -291,7 +298,10 @@ mod tests {
             ))
         );
         for scope in [Scope::User, Scope::Machine] {
-            assert_eq!(asked(System::Other, scope, &home), Err(NoManager::Unknown));
+            assert_eq!(
+                asked(System::Other, scope, &home),
+                Err(ManagerError::Unknown)
+            );
         }
     }
 
@@ -309,7 +319,7 @@ mod tests {
         );
         assert_eq!(
             asked(System::Windows, Scope::User, &named[..1]),
-            Err(NoManager::Unset("USERNAME"))
+            Err(ManagerError::Unset("USERNAME"))
         );
     }
 
@@ -317,22 +327,22 @@ mod tests {
     fn each_reason_says_what_is_missing() {
         for (none, kind, said) in [
             (
-                NoManager::Unknown,
+                ManagerError::Unknown,
                 "unknown",
                 "this machine runs no systemd, launchd or Task Scheduler",
             ),
             (
-                NoManager::Unset("HOME"),
+                ManagerError::Unset("HOME"),
                 "unset",
                 "the variable HOME is not set",
             ),
             (
-                NoManager::Unwritable,
+                ManagerError::Unwritable,
                 "unwritable",
                 "the person's directory or name is no text",
             ),
             (
-                NoManager::Refused(Quoted::new("read-only")),
+                ManagerError::Refused(Quoted::new("read-only")),
                 "refused",
                 "the person's directory was not made: read-only",
             ),

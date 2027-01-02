@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.nightworks.lunarlight.LunarlightException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -83,7 +84,7 @@ class AnswerTest {
         fault(() -> ANSWER.each("text", Json::text));
         fault(() -> ANSWER.object("text"));
         fault(() -> ANSWER.read("bad", Json::decoded));
-        fault(() -> ANSWER.read("text", Json::instant));
+        fault(() -> ANSWER.read("text", Moments::read));
         fault(() -> Json.pair(Json.read("[\"a\"]")));
         fault(() -> Answer.of(null));
     }
@@ -97,12 +98,94 @@ class AnswerTest {
         assertEquals(nested, Json.members("{\"a\":" + nested + " }", "a").get("a"));
         assertEquals("-0.0", Json.write(Json.read("-0.0")));
         assertTrue(Json.members("{}").isEmpty());
+        // What is passed over is not read, so it may be as deep as it likes.
+        String deep = "[".repeat(600) + "]".repeat(600);
+        Map<String, String> members =
+                Json.members(" { \"b\" : " + deep + " , \"a\" : 1 }", "a");
+        assertEquals(deep, members.get("b"));
+        assertEquals("1", members.get("a"));
         fault(() -> Json.members("{\"a\":[1}"));
         fault(() -> Json.members("{\"a\":]}"));
         fault(() -> Json.members("{\"a\":\"b"));
         fault(() -> Json.members("{\"a\":tru}"));
         fault(() -> Json.members(written, "document"));
         fault(() -> Json.members("[]"));
+    }
+
+    @Test
+    void whatTheEngineOwesIsThereAndAsManyAsItOwes() {
+        assertEquals("a", Json.there("a"));
+        fault(() -> Json.there(null));
+        List<String> two = Arrays.asList("a", "b");
+        assertEquals(two, Json.sized(two, 2));
+        fault(() -> Json.sized(two, 1));
+        fault(() -> Json.sized(two, 3));
+        for (int place = 3; place <= 5; place++) {
+            assertEquals(place, Json.within(place, 3, 5));
+        }
+        fault(() -> Json.within(2, 3, 5));
+        fault(() -> Json.within(6, 3, 5));
+        fault(() -> Json.within(0, 0, -1));
+    }
+
+    @Test
+    void aTextIsReadWithWhatItEscapes() {
+        assertEquals(
+                "\" \\ / \b \f \n \r \t \u00e9 \u00c9",
+                Json.read("\"\\\" \\\\ \\/ \\b \\f \\n \\r \\t \\u00e9 \\u00C9\""));
+        String written = Json.write("\"\\\n\u001f\u00e9");
+        assertEquals("\"\\\"\\\\\\u000a\\u001f\u00e9\"", written);
+        assertEquals("\"\\\n\u001f\u00e9", Json.read(written));
+        // What needs no escape is written as it is, a space the first of it.
+        assertEquals("\"a b\"", Json.write("a b"));
+    }
+
+    @Test
+    void aNumberIsReadWithEverySignItMayHave() {
+        assertEquals(150L, Json.read("1.5e+2"));
+        assertEquals(1200L, Json.read("12e+2"));
+        assertEquals(-7L, Json.read("-7"));
+        assertEquals(0L, Json.read("0"));
+    }
+
+    @Test
+    void whatIsNoJsonIsNoAnswer() {
+        for (String broken :
+                new String[] {
+                    "",
+                    " ",
+                    "{} {}",
+                    "{\"a\" 1}",
+                    "{\"a\":1",
+                    "{\"a\":1 \"b\":2}",
+                    "{a:1}",
+                    "[1",
+                    "[1 2]",
+                    "[1,]",
+                    "tru",
+                    "nul",
+                    "fruit",
+                    "1-",
+                    "--1",
+                    "a",
+                    "\"a",
+                    "\"\\",
+                    "\"\\x\"",
+                    "\"\\u00g0\"",
+                    "\"\\u00"
+                }) {
+            fault(() -> Json.read(broken));
+        }
+    }
+
+    @Test
+    void aValueIsReadAsDeepAsOneMayBeAndNoDeeper() {
+        String deepest = "[".repeat(513) + "]".repeat(513);
+        assertEquals(deepest, Json.write(Json.read(deepest)));
+        fault(() -> Json.read("[" + deepest + "]"));
+        String objects = "{\"a\":".repeat(512) + "{}" + "}".repeat(512);
+        assertEquals(objects, Json.write(Json.read(objects)));
+        fault(() -> Json.read("{\"a\":" + objects + "}"));
     }
 
     @Test

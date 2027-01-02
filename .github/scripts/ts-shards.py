@@ -3,12 +3,12 @@ mutates, as ts-mutants.sh asks it:
 
   python3 .github/scripts/ts-shards.py files <shard> <shards>
       the shard's files, comma separated, as Stryker's --mutate takes them
-  python3 .github/scripts/ts-shards.py ranges <shard> <shards> <ranges>
-      those of <ranges>, `<file>:<first>-<last>` comma separated as
+  python3 .github/scripts/ts-shards.py ranges <shard> <shards> < <ranges>
+      those of the ranges on stdin, `<file>:<first>-<last>` comma separated as
       ts-mutants.sh --ranges writes them, that are on the shard's files
-  python3 .github/scripts/ts-shards.py plan <shards> [<ranges>]
+  python3 .github/scripts/ts-shards.py plan <shards> [- < <ranges>]
       the shards that have a line to mutate, a JSON list: those with a line
-      of <ranges> where it is given, every shard with a file where it is
+      of the ranges on stdin where it is given `-`, every shard with a file where it is
       not, and shard 0, which says there is nothing, where none has one
   python3 .github/scripts/ts-shards.py rates <shards> <minutes>
       the minutes of each package's 1,000 weight, a JSON object to write
@@ -36,12 +36,16 @@ package's rate, the minutes a runner takes over each 1,000 of the weight,
 which RATE holds as `rates` measured them. Paths are relative to
 packages/ts.
 
+The ranges come on stdin, as they grow with the change: Linux hands a
+program no argument of 131,072 bytes or more.
+
 It exits 2 when it is given what it cannot read."""
 import json
 import math
 import pathlib
 import re
 import sys
+from typing import TextIO
 
 PACKAGES = pathlib.Path(__file__).resolve().parents[2] / "packages/ts"
 # stryker.config.js's `mutate`, which test_ts_shards.py holds to it.
@@ -56,17 +60,20 @@ TOKEN = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`
 # A shard that hit its job's limit is given the minutes its last progress
 # line foretold. They tell a package whose tests are slow, or reached by many
 # static mutants, from one whose tests are quick: a shard of redact's or
-# crypto's takes some six times one of the forge families'.
+# crypto's takes some six times one of the forge families'. Those of redact,
+# schema, secret, units and url are raised by the shards of a change that
+# touched most of their files and took up to twice what was foretold: mutants
+# that time out run a second time, alone.
 RATE = {
     "activitypub": 33, "backoff": 33, "browser": 10, "bytes": 40, "calendar": 40, "cassette": 30, "cbor": 8,
     "ci": 8, "clock": 8, "codegen": 20, "config": 18, "crawl": 23, "crypto": 51, "crypto-rustcrypto": 27,
     "csv": 22, "doctor": 22, "forge": 20, "forge-admin": 10, "forge-ci": 8, "forge-contents": 8,
     "forge-events": 7, "forge-graphql": 7, "forge-pulls": 7, "gateway": 10, "glob": 23, "handoff": 23,
     "hls": 23, "http": 25, "ical": 30, "ident": 40, "ip": 46, "json": 28, "jsonld": 20, "lines": 20,
-    "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "pace": 30, "problem": 30,
-    "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shown": 13, "sse": 13, "statement": 13,
-    "textmark": 12, "token": 13, "tools": 13, "trace": 29, "units": 15, "url": 12, "version": 12, "webauthn": 22, "webhook": 22,
-    "webpush": 23, "yaml": 28,
+    "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "openid": 22, "pace": 30,
+    "problem": 30, "redact": 65, "schedule": 20, "schema": 40, "secret": 28, "shared": 40, "shown": 13, "sse": 13,
+    "statement": 13, "textmark": 12, "token": 13, "tools": 13, "trace": 29, "unicode": 30, "units": 20,
+    "url": 18, "version": 12, "webauthn": 22, "webhook": 22, "webpush": 23, "xml": 20, "yaml": 28,
 }
 # The rate of a package `rates` has not measured, a new one: more than three
 # in four of those measured, so a new package is no shard's surprise.
@@ -185,26 +192,26 @@ def split(ranges: str) -> list[tuple[str, str]]:
     return found
 
 
-def answer(argv: list[str], root: pathlib.Path = PACKAGES) -> str:
+def answer(argv: list[str], root: pathlib.Path = PACKAGES, given: TextIO = sys.stdin) -> str:
     match argv:
         case ["files", shard, shards]:
             total = count(shards)
             own = index(shard, total)
             return ",".join(name for name, owner in owners(total, root).items() if owner == own)
-        case ["ranges", shard, shards, ranges]:
+        case ["ranges", shard, shards]:
             total = count(shards)
             own = index(shard, total)
             owned = owners(total, root)
-            return ",".join(entry for name, entry in split(ranges) if owned.get(name) == own)
-        case ["plan", shards, *ranges] if len(ranges) <= 1:
+            return ",".join(entry for name, entry in split(given.read()) if owned.get(name) == own)
+        case ["plan", shards, *changed] if changed in ([], ["-"]):
             owned = owners(count(shards), root)
-            taken = set(owned.values()) if not ranges else {owned[name] for name, _ in split(ranges[0])
-                                                            if name in owned}
+            taken = set(owned.values()) if not changed else {owned[name] for name, _ in split(given.read())
+                                                             if name in owned}
             return json.dumps(sorted(taken) or [0], separators=(",", ":"))
         case ["rates", shards, minutes]:
             return json.dumps(rates(count(shards), spent(minutes), root), indent=4)
-    raise ValueError("usage: ts-shards.py files <shard> <shards> | ranges <shard> <shards> <ranges>"
-                     " | plan <shards> [<ranges>] | rates <shards> <minutes>")
+    raise ValueError("usage: ts-shards.py files <shard> <shards> | ranges <shard> <shards> < <ranges>"
+                     " | plan <shards> [- < <ranges>] | rates <shards> <minutes>")
 
 
 def main(argv: list[str]) -> int:

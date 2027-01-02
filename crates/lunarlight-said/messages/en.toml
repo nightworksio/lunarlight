@@ -1,0 +1,99 @@
+# What several crates say alike, said here once, so that it is put into each
+# language one way: a sentence that joins what a crate said to why, or to the
+# place it is about, and the refusals every reader of a text gives.
+
+# A message of a crate's, joined to why it was said or to where.
+
+[joined.because]
+note = "What is a message of its own, such as that a key was refused, and the reason another, which says why."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[joined.because_withheld]
+note = "What is a message of its own, such as that a key was refused, and the reason another, which says why. The reason may name what the reader is not shown."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "private" }
+
+[joined.because_words]
+note = "What is a message of its own, such as that a document was not fetched. The reason is the words of another program, such as an HTTP client, in English."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[joined.at_byte]
+note = "What is a message of its own, which says what is wrong, and the byte where in what was read it is, counted from 0."
+message = "{$what}, at byte {$at :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[joined.at_line]
+note = "What is a message of its own, which says what is wrong. The line and the column are where in a file it is, each counted from 1; the column is the place of the character on its line."
+message = "line {$line :integer useGrouping=never}, column {$column :integer useGrouping=never}: {$what}"
+arguments.line = { kind = "whole", shown = "public" }
+arguments.column = { kind = "whole", shown = "public" }
+arguments.what = { kind = "message", shown = "public" }
+
+# Why a reader did not read a file or a text it was handed, and why nothing
+# random was made of the random bytes it was to be made of.
+
+[refused.file_too_long]
+note = "The file is one a program was handed to read, such as one of settings."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the file is longer than {$most :integer useGrouping=never} byte}}
+* {{the file is longer than {$most :integer useGrouping=never} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[refused.text_too_long]
+note = "The text is one a program was handed to read, such as a feed or a document."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{the text is longer than {$most :integer useGrouping=never} byte}}
+* {{the text is longer than {$most :integer useGrouping=never} bytes}}
+"""
+arguments.most = { kind = "whole", shown = "public" }
+
+[refused.file_too_large]
+note = "The file is one a program was handed to read, such as a table or a calendar, and the program holds it to a size."
+message = "the file is larger than is read"
+
+[refused.too_deep]
+note = "The text is one a program was handed to read, whose parts stand within each other, such as the lists and objects of JSON."
+message = "the text nests deeper than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[refused.not_utf8]
+note = "The text is one a program was handed to read. UTF-8 is the name of an encoding of text and stays as it is."
+message = "the text is not UTF-8"
+
+[refused.unrandom]
+note = "Something was to be made of random bytes, so that nobody can guess it."
+message = "no random bytes could be drawn"
+
+[refused.host_unrandom]
+note = "The host is the machine or the platform the program runs on."
+message = "the host gave no random bytes"
+
+# Why nothing random was made, and what the source of the random bytes said,
+# which the reader is not shown.
+
+[unrandom.because]
+note = "Something was to be made of random bytes. The reason is a message of its own, which says why the source of the random bytes gave none."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "message", shown = "private" }
+
+[unrandom.thrown]
+note = "Something was to be made of random bytes. The reason is what the source of the random bytes threw, in English."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# What a problem says to whoever called, in English.
+
+[explained.unrandom]
+note = "Something was to be made of random bytes, so that nobody can guess it."
+message = "No random bytes could be drawn."

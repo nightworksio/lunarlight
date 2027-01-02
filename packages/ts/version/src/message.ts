@@ -8,7 +8,7 @@ import {
     trimmedWhite,
     trimmedWhiteEnd,
     trimmedWhiteStart,
-} from '@nightworksio/lunarlight-bytes';
+} from '@nightworksio/lunarlight-shared';
 
 import {
     type Bump,

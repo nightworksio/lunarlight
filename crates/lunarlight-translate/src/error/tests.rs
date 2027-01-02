@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use lunarlight_http::{HttpError, TooLong};
+use lunarlight_said::Says;
 use lunarlight_secret::SecretText;
 
 use super::*;
@@ -45,6 +46,12 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
             sentences.insert(kind.to_string()),
             "{name} says what another says"
         );
+        assert_eq!(Says::said(&error), kind.said());
+        let id = Says::said(&kind).id();
+        match kind {
+            Kind::BadKey => assert_eq!(id, Credential::refused().said().id()),
+            _ => assert_eq!(id, format!("translate.kind.{name}")),
+        }
     }
 }
 
@@ -61,6 +68,15 @@ fn what_is_known_is_shown_after_the_reason() {
     assert_eq!(
         error.to_string(),
         "the service's rate limit was reached (429), text 3; wait 30s: slow down"
+    );
+    assert_eq!(
+        Says::said(&error).json(),
+        concat!(
+            r#"{"id":"http.answer.said","arguments":{"fault":{"id":"translate.part.wait","#,
+            r#""arguments":{"what":{"id":"translate.part.text","arguments":{"what":"#,
+            r#"{"id":"http.answer.status","arguments":{"fault":{"id":"translate.kind.rate_limited","#,
+            r#""arguments":{}},"status":429}},"index":3}},"seconds":30}},"said":null}}"#
+        )
     );
     let bare = Error::new(Kind::Quota);
     assert_eq!(bare.to_string(), "the account has spent what it may");
@@ -102,6 +118,7 @@ fn an_unanswered_request_keeps_the_client_s_account() {
     );
     assert_eq!(error.unanswered_by(), Some(&http));
     assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+    assert_eq!(Says::said(&error).id(), "http.answer.unanswered");
     assert_eq!(Error::new(Kind::Quota).unanswered_by(), None);
 }
 

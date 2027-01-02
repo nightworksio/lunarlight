@@ -47,6 +47,16 @@ pub(crate) fn place_no_column(line: impl Into<Whole>, column: impl Into<Whole>) 
         .public("column", column)
 }
 
+/// The text is one a program reads or shows, and a range of it is the bytes from one place to another, each range taken after the one before it.
+pub(crate) fn place_out_of_order(start: impl Into<Whole>, after: impl Into<Whole>) -> Sentence<'static> {
+    let start: Whole = start.into();
+    let after: Whole = after.into();
+    let english = format!("byte {start} comes before byte {after}, which it follows");
+    Sentence::new("lines.place.out_of_order", english)
+        .public("start", start)
+        .public("after", after)
+}
+
 /// The bytes are of a file or a message that is read as text.
 pub(crate) fn decode_too_large(most: impl Into<Whole>) -> Sentence<'static> {
     let most: Whole = most.into();

@@ -6,7 +6,12 @@
 // says. The conversion is left to the zone's rules as the time zone database writes them, never to
 // arithmetic on an offset, which would be an hour wrong for half of every year.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, secondInDate } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    secondInDate,
+    smallest,
+} from '@nightworksio/lunarlight-shared';
 
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
 
@@ -24,7 +29,12 @@ export type Gap = 'jump' | 'shift';
 /** A day, in seconds: past any zone's offset, and the reach either side the offsets are read at. */
 const DAY = 86_400;
 
-/** A formatter for each zone, as making one costs more than using it. */
+/**
+ * A formatter for each zone, as making one costs more than using it. It is kept under the zone's
+ * own name as `Intl` gives it, not as it was spelled: `Intl` takes a zone in any case, and a name
+ * from a request would otherwise keep a formatter for every spelling. So the map holds no more than
+ * the zones there are.
+ */
 const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
 
 /**
@@ -33,22 +43,25 @@ const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
  * @throws {RangeError} where `Intl` does not know the zone.
  */
 export function formatter(zone: string): Intl.DateTimeFormat {
-    let made = FORMATTERS.get(zone);
-    if (made === undefined) {
-        made = new Intl.DateTimeFormat('en-US', {
-            timeZone: zone,
-            hourCycle: 'h23',
-            era: 'short',
-            year: 'numeric',
-            month: 'numeric',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: 'numeric',
-            second: 'numeric',
-        });
-        FORMATTERS.set(zone, made);
+    const known = FORMATTERS.get(zone);
+    if (known !== undefined) {
+        return known;
     }
-    return made;
+    const made = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone,
+        hourCycle: 'h23',
+        era: 'short',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        second: 'numeric',
+    });
+    const named = made.resolvedOptions().timeZone;
+    const kept = FORMATTERS.get(named) ?? made;
+    FORMATTERS.set(named, kept);
+    return kept;
 }
 
 /** The wall clock of `zone` at the second `instant`, as seconds from 1970 as if it were UTC's. */
@@ -102,7 +115,7 @@ export function instant(zone: string, wall: Wall, gap: Gap): number | undefined 
     );
     const found =
         candidates.length > 0
-            ? Math.min(...candidates)
+            ? smallest(candidates)
             : skipped(zone, clock, jump(zone, clock - after, clock - before, after), gap);
     return found >= EARLIEST_TIMESTAMP && found <= LATEST_TIMESTAMP ? found : undefined;
 }

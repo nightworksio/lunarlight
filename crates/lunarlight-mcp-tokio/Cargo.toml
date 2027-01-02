@@ -8,8 +8,13 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["mcp", "tokio", "stdio", "server", "llm"]
+categories = ["artificial-intelligence", "asynchronous"]
 
 [features]
+# `ServeError` converts into a `lunarlight_problem::Problem`. Off by default,
+# so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-mcp/problem"]
 # `Tools`, which takes each tool as a function whose arguments and answer are
 # types of the application's. Off by default, so that taking this crate never
 # brings in serde.
@@ -20,6 +25,7 @@ typed = ["dep:lunarlight-port", "dep:lunarlight-typed", "dep:serde", "lunarlight
 lunarlight-mcp.workspace = true
 # The future a tool runs in, boxed.
 lunarlight-port = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
 # Why a tool failed, held as a secret until the program's log asks for it.
 lunarlight-secret.workspace = true
 # The signals a program served on its standard streams stops by.
@@ -31,9 +37,10 @@ serde = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
 
 # The program's standard streams taken for the protocol alone, by calls the
-# standard library has no safe form of.
+# standard library has no safe form of, and the input waited for beside the
+# pipe that stops its reader.
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["stdio"] }
+rustix = { workspace = true, features = ["event", "stdio"] }
 
 [dev-dependencies]
 # The runner of the shared vectors, and a program that a test starts.
@@ -54,3 +61,6 @@ required-features = ["typed"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

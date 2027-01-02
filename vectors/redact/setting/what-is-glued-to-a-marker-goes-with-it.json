@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-marker-goes-with-it",
+  "input": {
+    "text": "password=[REDACTED]one shown\npassword: [REDACTED]one, shown\n--password [REDACTED]one shown\n--password-stdin <<<[REDACTED]one shown\npassword=\"[REDACTED]\"one shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED][REDACTED] shown\npassword: [REDACTED][REDACTED], shown\n--password [REDACTED][REDACTED] shown\n--password-stdin <<<[REDACTED][REDACTED] shown\npassword=\"[REDACTED]\"[REDACTED] shown",
+      "report": {
+        "key:password": 5
+      }
+    }
+  }
+}

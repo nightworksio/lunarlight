@@ -43,14 +43,58 @@ pub(crate) fn scalar(
             _ if single_fits(text) => single(text),
             _ => double(text),
         },
+        Scalar::Tagged { tag, text } => {
+            format!("{tag} {}", scalar(Scalar::Text(text), old, flow, quoting))
+        }
     }
 }
 
-/// `name` as a key of a block mapping is written: plainly where it reads
-/// back as itself, to the readers `quoting` names, and is no merge key,
-/// quoted otherwise.
-pub(crate) fn key(name: &str, quoting: Quoting) -> String {
-    if name != "<<" && plain_fits(name, false, quoting) {
+/// Whether `tag` is a tag as YAML writes one: `!name`, `!!name` or
+/// `!handle!name`, `!` alone, or a verbatim `!<name>`. A name is characters
+/// of a URI, but for `!`, `,`, `[` and `]`, which a verbatim one alone may
+/// hold: they end any other, or part it.
+pub(super) fn is_tag(tag: &str) -> bool {
+    if let Some(name) = tag.strip_prefix("!<") {
+        let name = name.strip_suffix('>').unwrap_or_default();
+        return !name.is_empty() && uri(name, b"!,[]");
+    }
+    let Some(name) = tag.strip_prefix('!') else {
+        return false;
+    };
+    match name.split_once('!') {
+        Some((handle, name)) => {
+            let word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
+            handle.bytes().all(word) && !name.is_empty() && uri(name, b"")
+        }
+        None => uri(name, b""),
+    }
+}
+
+/// Whether `text` is characters of a URI, a `%` with two hexadecimal digits
+/// after it, and any of `more`.
+fn uri(text: &str, more: &[u8]) -> bool {
+    let mut bytes = text.bytes();
+    while let Some(byte) = bytes.next() {
+        let fits = if byte == b'%' {
+            let mut digit = || bytes.next().is_some_and(|byte| byte.is_ascii_hexdigit());
+            digit() && digit()
+        } else {
+            byte.is_ascii_alphanumeric()
+                || b"-#;/?:@&=+$_.~*'()".contains(&byte)
+                || more.contains(&byte)
+        };
+        if !fits {
+            return false;
+        }
+    }
+    true
+}
+
+/// `name` as a mapping's key is written, one in braces where `flow` says so:
+/// plainly where it reads back as itself, to the readers `quoting` names,
+/// and is no merge key, quoted otherwise.
+pub(crate) fn key(name: &str, flow: bool, quoting: Quoting) -> String {
+    if name != "<<" && plain_fits(name, flow, quoting) {
         name.to_owned()
     } else if single_fits(name) {
         single(name)

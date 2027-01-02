@@ -1,8 +1,8 @@
 // The members a problem's document holds beside its own: extension members, as RFC 9457 names them,
 // held to what the Rust crate holds them to and refused by the same reasons in the same order.
 
-import { trimmed, utf8 } from '@nightworksio/lunarlight-bytes';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { trimmed, utf8 } from '@nightworksio/lunarlight-shared';
+import { KindedError, type Message } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 
@@ -65,19 +65,12 @@ const SAID: Readonly<Record<MemberRefused, () => Message>> = {
  * A problem did not take an extension member. It names the reason alone, and holds nothing of the
  * member's value.
  */
-export class MemberError extends Error implements Says {
+export class MemberError extends KindedError<MemberRefused> {
     override readonly name = 'MemberError';
-    /** The reason, as one word. */
-    readonly kind: MemberRefused;
-    /** What it says in no language. */
-    readonly said: Said;
 
     /** @internal */
     constructor(kind: MemberRefused) {
-        const message = SAID[kind]();
-        super(message.english);
-        this.said = message.said;
-        this.kind = kind;
+        super(kind, SAID[kind]());
     }
 }
 

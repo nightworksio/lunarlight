@@ -13,6 +13,14 @@
 /// is asked for: the signed address of a playlist, or a playlist written
 /// again with one.
 ///
+/// A failure is a record of its kind and its message. Its kind is a case of
+/// the interface's `refusal`, which holds what the failure is about where
+/// it says anything. Every `refusal` has `unanswered`, a fault of the
+/// component's own, apart from `other`, a kind of a newer engine. A function
+/// that reads what an engine answered answers `unanswered` where it cannot
+/// read it, never an empty value: "no sightings" or "nothing is internal"
+/// would be a decision the engine did not make.
+///
 /// Every failure carries what its engine's error said in no language as a
 /// `said` of the interface of that name, for a caller that says it in a
 /// language of its own.
@@ -48,11 +56,13 @@ world lunarlight {
   export http;
   export locale;
   export messageformat;
+  export openid;
   export problem;
   export redact;
   export schedule;
   export session;
   export statement;
+  export time;
   export token;
   export trace;
   export webauthn;
@@ -61,6 +71,18 @@ world lunarlight {
 
 /// What the component carries.
 interface carried {
+  use said.{said};
+
+  variant refusal {
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
+    /// A kind this version has no case for, by its name.
+    other(string),
+  }
+
+  record failure { kind: refusal, message: string, said: option<said> }
+
   /// Each component, and each part of one, by its name, with its version.
-  versions: func() -> list<tuple<string, string>>;
+  versions: func() -> result<list<tuple<string, string>>, failure>;
 }

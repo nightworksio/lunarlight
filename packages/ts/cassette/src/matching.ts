@@ -1,4 +1,4 @@
-import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-bytes';
+import { cut, jsonMembers, same, sameAscii, textOf } from '@nightworksio/lunarlight-shared';
 import { Form } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
@@ -13,6 +13,27 @@ const NONE: readonly never[] = [];
 
 /** Whether a body that was sent is the one that was recorded, as a test decides it. */
 export type SameBody = (recorded: Body, sent: Uint8Array) => boolean;
+
+/**
+ * A request that was sent, whose body is read as JSON at most once, however many exchanges it is
+ * compared with.
+ *
+ * @internal
+ */
+export class Compared {
+    readonly request: Sent;
+    #json: { readonly read: ReturnType<typeof parsed> } | undefined;
+
+    constructor(request: Sent) {
+        this.request = request;
+    }
+
+    /** What `text`, which its body is, says as JSON. */
+    json(text: string): ReturnType<typeof parsed> {
+        this.#json ??= { read: parsed(text) };
+        return this.#json.read;
+    }
+}
 
 /**
  * When a request is the one that was recorded.
@@ -84,11 +105,19 @@ export class Matching {
 
     /** Whether `request` is the one `recorded` was. */
     matches(recorded: Asked, request: Sent): boolean {
+        return this.same(recorded, new Compared(request));
+    }
+
+    /** @internal The same of a request that is compared with one exchange after another. */
+    same(recorded: Asked, sent: Compared): boolean {
+        const { request } = sent;
         return (
             recorded.method === request.method &&
             this.#sameUrl(recorded.url, address(request.url)) &&
             this.#headers.every((name) => sameHeader(name, recorded, request)) &&
-            (this.#body ?? sameBody)(recorded.body, request.body)
+            (this.#body === undefined
+                ? sameBody(recorded.body, sent)
+                : this.#body(recorded.body, request.body))
         );
     }
 
@@ -116,19 +145,31 @@ function apart(url: string): [origin: string, path: string, query: string] {
     return [whole.slice(0, at), path === '' ? '/' : path, query];
 }
 
+/** What the rest of a path does not hold: an empty segment that is not its last. */
+const PARTED = /(?:^\/)|\/\//;
+
 /**
  * Whether `path` is one of `template`'s: as many segments, each text of the template in it as
  * written, and each parameter one character or more within its segment. Where a segment could be
  * read more than one way, `{a}-{b}` of `x-y-z`, each parameter takes as little as the rest lets it.
- * A path with a `.` or `..` segment, encoded or not, is none of the template's, as the template has
+ * A last segment `{+name}` takes one segment or more, none empty but the last. A path with a `.` or `..` segment, encoded or not, is none of the template's, as the template has
  * none.
  */
 function fits(template: readonly Segment[], path: string): boolean {
     const given = path.slice(1).split('/');
+    if (given.some(dot)) {
+        return false;
+    }
+    if (template.some(({ rest }) => rest)) {
+        // What is left after the segments before the last is its part.
+        given.push(given.splice(template.length - 1).join('/'));
+    }
     return (
         given.length === template.length &&
-        !given.some(dot) &&
-        template.every(({ texts }, at) => fitsSegment(texts, String(given[at])))
+        template.every(({ texts, rest }, at) => {
+            const part = String(given[at]);
+            return !(rest && PARTED.test(part)) && fitsSegment(texts, part);
+        })
     );
 }
 
@@ -205,20 +246,24 @@ function sameHeader(name: string, recorded: Asked, request: Sent): boolean {
 }
 
 /** Whether `sent` is the `recorded` body, which any is where that was left out. */
-function sameBody(recorded: Body, sent: Uint8Array): boolean {
+function sameBody(recorded: Body, sent: Compared): boolean {
     const bytes = bytesOf(recorded);
     if (bytes === undefined) {
         return true;
     }
-    const [held, asked] = [textOf(bytes), textOf(sent)];
+    const [held, asked] = [textOf(bytes), textOf(sent.request.body)];
     if (held === undefined || asked === undefined) {
-        return same(bytes, sent);
+        return same(bytes, sent.request.body);
     }
     if (covers(held, asked)) {
         return true;
     }
-    const [one, other] = [parsed(held), parsed(asked)];
-    return one !== undefined && other !== undefined && says(one.value, other.value);
+    const other = sent.json(asked);
+    if (other === undefined) {
+        return false;
+    }
+    const one = parsed(held);
+    return one !== undefined && says(one.value, other.value);
 }
 
 /** Whether `asked` says what `recorded` does. A marker that is a whole string also stands for what is no string. */

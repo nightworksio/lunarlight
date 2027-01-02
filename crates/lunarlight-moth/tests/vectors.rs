@@ -53,13 +53,15 @@
 //!   the requests sent in turn to one application, that of
 //!   `lunarlight_moth::conformance`, each `{ "method", "path", "headers",
 //!   "body", "reads" }`: its headers as `[name, value]`, in order, with a
-//!   `Host` of `localhost` where they name none, its body as text, and the
+//!   `Host` of `localhost` where they name none, its body as text, or as
+//!   `bytes` in base64 in its place, and the
 //!   names of the headers read of its answer beside the ones always read,
 //!   each of the three left out where it is empty. `needs` is left out but
 //!   for `unwinding`, a case asked only of a host whose process outlives a
 //!   panic, `packing`, one asked only of a host whose platform does not pack
 //!   answers itself, `streaming`, one asked only of a host that reads a body
-//!   and sends an answer piece by piece, `files`, one asked only of a
+//!   and sends an answer piece by piece, `holding`, one asked only of a host
+//!   that holds a stream of events open, `files`, one asked only of a
 //!   host whose application serves a directory below `/files`, which
 //!   `lunarlight-moth-files` adds and whose own runner answers,
 //!   `client`, one asked only of a host that is told the address a request
@@ -75,7 +77,8 @@
 //!   those the request `reads`, by its name, the values of one name joined
 //!   by `, `, and the nonce its `content-security-policy` names written
 //!   `drawn` there and in its body; the `kind` of the problem document it
-//!   holds or else its `body` as text, read out of gzip where it was
+//!   holds or else its `body` as text, or as `bytes` in base64 where it is
+//!   no UTF-8, read out of gzip where it was
 //!   packed; and `"waits": true` where it says how many whole seconds to
 //!   wait in a `Retry-After`, which is left out where it says none. The
 //!   client of each request is loopback's, and every request of one case
@@ -84,32 +87,15 @@
 //!   none does, and a host of an application's own, `tests/own/`, answers each
 //!   alike over plain values.
 //!
-//! - `audit/…`: `input` is `{ "actor", "action", "target", "at", "drawn"
-//!   }`: what `Audit::record` is handed, the instant the clock reads, in
-//!   RFC 3339, and the random bytes the key's suffix is drawn from, in
-//!   hexadecimal. The log's prefix is `audit`. `expect` is `{ "ok": {
-//!   "key", "value" } }`, the parts of the key the entry is kept under
-//!   below the prefix, its instant and its suffix, and the bytes it is kept
-//!   as, as text. An error is the kind of the entry that is not written:
-//!   `empty`, `too_long` or `control`, each with the `field` it is about,
-//!   and `clock`, an instant before the Unix epoch.
-//!
-//! An entry's instant is twenty decimal digits of nanoseconds since the
-//! Unix epoch, and its suffix the drawn bytes in lowercase hexadecimal.
-//! Its bytes are the JSON object `{"actor","action","target","at"}`, in
-//! that order, each a string quoted as `JSON.stringify` quotes it, `at`
-//! the instant, with no space.
-//!
-//! They run with the `socket` feature, which answers a handshake, and the
-//! `audit` feature, which keeps the log, on as the crate's tests build
-//! them.
+//! They run with the `socket` feature, which answers a handshake, and `sse`,
+//! which writes events, on as the crate's tests build them.
 
 #![cfg(all(
-    feature = "audit",
     feature = "compression",
     feature = "idempotency",
     feature = "limit",
-    feature = "socket"
+    feature = "socket",
+    feature = "sse"
 ))]
 
 #[cfg(test)]
@@ -119,19 +105,19 @@ mod own;
 mod runner {
     use std::collections::{BTreeMap, VecDeque};
     use std::net::{IpAddr, Ipv4Addr};
-    use std::sync::Arc;
     use std::task::{Context, Poll};
     use std::time::Duration;
 
     use http::{HeaderName, Method, Request, Response};
     use lunarlight_clock::Timer;
+    use lunarlight_encoding::{decode_base64, encode_base64};
     use lunarlight_moth::{
-        App, Audit, BodySource, Cors, CorsError, Hold, Peer, RouteError, TestHost, Then, Unread,
-        Upgrade, conformance,
+        App, BodySource, Cors, CorsError, Hold, Peer, RouteError, TestHost, Then, Unread, Upgrade,
+        conformance,
     };
-    use lunarlight_store::{Kv as _, Limiter, Once};
-    use lunarlight_testkit::vectors::{Vector, unhex};
-    use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
+    use lunarlight_store::{Limiter, Once};
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered as polled};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -297,6 +283,7 @@ mod runner {
         headers: Vec<(String, String)>,
         #[serde(default)]
         body: String,
+        bytes: Option<String>,
         #[serde(default)]
         reads: Vec<String>,
     }
@@ -329,7 +316,10 @@ mod runner {
             let document: Json = serde_json::from_slice(response.body()).unwrap();
             answer["kind"] = document["kind"].clone();
         } else {
-            answer["body"] = json!(String::from_utf8(unpacked(response)).unwrap());
+            match String::from_utf8(unpacked(response)) {
+                Ok(text) => answer["body"] = json!(text),
+                Err(other) => answer["bytes"] = json!(encode_base64(other.as_bytes())),
+            }
         }
         let waits = response
             .headers()
@@ -376,6 +366,11 @@ mod runner {
                 told
             }
             Some("no-client") => asked(&exchanges, None),
+            // A host of an application's own in `tests/own/` holds none.
+            Some("holding") => {
+                let app = conformance::holding(served().unwrap()).unwrap();
+                json!({ "ok": through(app, &exchanges, here) })
+            }
             needs => {
                 // The test host unwinds and packs, so it is asked these too.
                 let known = ["unwinding", "packing", "streaming"];
@@ -393,9 +388,17 @@ mod runner {
     /// What the test host answers the requests of `exchanges`, each from
     /// `peer`, once a host of an application's own answered them alike.
     fn asked(exchanges: &Exchanges, peer: Option<Peer>) -> Json {
-        let app = served().unwrap();
+        let answers = through(served().unwrap(), exchanges, peer);
+        let owned = owned(exchanges, peer);
+        assert_eq!(owned, answers, "a host of an application's own");
+        json!({ "ok": answers })
+    }
+
+    /// What the test host of `app` answers the requests of `exchanges`, each
+    /// from `peer`.
+    fn through<K: Hold>(app: App<(), K>, exchanges: &Exchanges, peer: Option<Peer>) -> Vec<Json> {
         let host = polled(TestHost::start(app)).unwrap().unwrap().peer(peer);
-        let answers: Vec<Json> = exchanges
+        exchanges
             .exchanges
             .iter()
             .map(|exchange| {
@@ -405,16 +408,21 @@ mod runner {
                 for (name, value) in &exchange.sent() {
                     request = request.header(name, value);
                 }
-                let request = request.body(exchange.body.clone().into_bytes()).unwrap();
+                let request = request.body(exchange.bytes()).unwrap();
                 read(&polled(host.answer(request)).unwrap(), &exchange.reads)
             })
-            .collect();
-        let owned = owned(exchanges, peer);
-        assert_eq!(owned, answers, "a host of an application's own");
-        json!({ "ok": answers })
+            .collect()
     }
 
     impl Exchange {
+        /// Its body, whichever way the case writes it.
+        fn bytes(&self) -> Vec<u8> {
+            self.bytes.as_deref().map_or_else(
+                || self.body.clone().into_bytes(),
+                |bytes| decode_base64(bytes).unwrap(),
+            )
+        }
+
         /// Its headers, a `Host` of `localhost` first where they name none.
         fn sent(&self) -> Vec<(String, String)> {
             let mut headers = self.headers.clone();
@@ -430,12 +438,12 @@ mod runner {
     fn served() -> Result<App<()>, RouteError> {
         let limiter = Limiter::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             vec!["limits".to_owned()],
         );
         let once = Once::new(
             FakeKv::default(),
-            FakeClock::default(),
+            StoppedClock::default(),
             FakeRandom::seeded(2),
             vec!["receipts".to_owned()],
         );
@@ -457,7 +465,8 @@ mod runner {
                     .iter()
                     .find(|(name, _)| name.eq_ignore_ascii_case("host"));
                 let (_, host) = host.unwrap();
-                let body = exchange.body.as_bytes().chunks(3).map(<[u8]>::to_vec);
+                let body = exchange.bytes();
+                let body = body.chunks(3).map(<[u8]>::to_vec);
                 let asked = own::Asked {
                     method: exchange.method.clone(),
                     url: format!("http://{host}{}", exchange.path),
@@ -586,45 +595,8 @@ mod runner {
         }
     }
 
-    /// An entry as a case writes it.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Recorded {
-        actor: String,
-        action: String,
-        target: String,
-        at: String,
-        drawn: String,
-    }
-
-    fn audited(input: Json) -> Json {
-        let recorded: Recorded = serde_json::from_value(input).unwrap();
-        let drawn = unhex(&recorded.drawn).unwrap();
-        let kv = Arc::new(FakeKv::default());
-        let clock = FakeClock::at(recorded.at.parse().unwrap());
-        let audit = Audit::new("audit", Arc::clone(&kv), clock, FakeRandom::of(drawn));
-        let entry = audit.record(&recorded.actor, &recorded.action, &recorded.target);
-        match polled(entry).unwrap() {
-            Ok(_) => {
-                let pairs = polled(kv.list(&[])).unwrap().unwrap();
-                let [pair] = pairs.as_slice() else {
-                    panic!("one entry is kept, and {} are", pairs.len());
-                };
-                json!({ "ok": {
-                    "key": pair.key[1..],
-                    "value": String::from_utf8(pair.value.clone()).unwrap(),
-                } })
-            }
-            Err(error) => match error.field() {
-                Some(field) => json!({ "error": error.kind(), "field": field.name() }),
-                None => json!({ "error": error.kind() }),
-            },
-        }
-    }
-
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
-            Some("audit") => audited(input),
             Some("cors") => crossed(input),
             Some("hosts") => hosted(input),
             Some("upgrade") => upgraded(input),

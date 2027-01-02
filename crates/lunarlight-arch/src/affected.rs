@@ -17,6 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use crate::walk;
 use crate::workspace::{Kind, ReadError, Workspace, entries};
 
 /// The directories every check reads a file of, the bindings, which carry
@@ -258,7 +259,7 @@ pub fn graph(root: &Path, workspace: &Workspace) -> Result<Graph, ReadError> {
         vectors: entries(&root.join("vectors"))?
             .into_iter()
             .filter(|path| path.is_dir())
-            .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+            .map(|path| walk::name(&path))
             .collect(),
     })
 }
@@ -293,10 +294,7 @@ fn requires(
             .filter_map(|name| name.strip_prefix(prefix))
             .map(str::to_owned)
             .collect();
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let name = walk::name(&path);
         found.insert(name, needs);
     }
     Ok(found)

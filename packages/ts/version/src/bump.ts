@@ -1,7 +1,7 @@
 // What a dependency bot's pull request proposes, read from its title as the Rust crate
 // `lunarlight-version` reads it, whose `title` module says why each rule is as it is.
 
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, smallest } from '@nightworksio/lunarlight-shared';
 
 import type { BumpPattern } from './pattern.ts';
 
@@ -197,7 +197,7 @@ function topicLeftOut(named: string): string {
 /** A version without the bot's suffix after it: the least of no place is infinity, which keeps all. */
 function suffixLeftOut(to: string): string {
     const at = SUFFIXES.map((suffix) => find(to, suffix)).filter((found) => found !== undefined);
-    return to.slice(0, Math.min(...at));
+    return to.slice(0, smallest(at));
 }
 
 /**

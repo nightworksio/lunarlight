@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
 use Closure;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
 use Lunarlight\Units\Bare;
 use Lunarlight\Units\Duration;
@@ -24,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use RuntimeException;
-use Throwable;
+use TypeError;
 use ValueError;
 
 /**
@@ -55,6 +56,7 @@ final class UnitsClassesTest extends TestCase
                         static fn(TimeReason $reason): array => [$reason->value, $reason->says()],
                         TimeReason::cases(),
                     ),
+                    'MOST_DECIMAL_BYTES' => Duration::MOST_DECIMAL_BYTES,
                     'MOST_MILLISECONDS' => Duration::MOST_MILLISECONDS,
                     'UNITS' => array_map(
                         static fn(TimeUnit $unit): array => [$unit->value, $unit->milliseconds()],
@@ -159,10 +161,17 @@ final class UnitsClassesTest extends TestCase
         self::assertSame('2d', Duration::write(172_800_000));
         self::assertSame('1500ms', Duration::write(1500));
         self::assertSame('0s', Duration::write(0));
+        self::assertSame('9007199254740991ms', Duration::write(Duration::MOST_MILLISECONDS));
+        $past = Printing::thrown(static fn(): string => Duration::write(Duration::MOST_MILLISECONDS + 1));
+        self::assertInstanceOf(ValueError::class, $past);
+        self::assertSame('9007199254740992 is no length this writes', $past->getMessage());
         self::assertSame('2500500000', Duration::decimal('2500.5', TimeUnit::Millisecond));
         self::assertSame('1', Duration::decimal('1e-10', TimeUnit::Second));
         self::assertSame('90000000000', Duration::decimal('1.5', TimeUnit::Minute));
         self::assertNull(Duration::decimal('-1', TimeUnit::Second));
+        $most = str_repeat('0', Duration::MOST_DECIMAL_BYTES - 1) . '1';
+        self::assertSame('1000000', Duration::decimal($most, TimeUnit::Millisecond));
+        self::assertNull(Duration::decimal('0' . $most, TimeUnit::Millisecond));
     }
 
     public function testARateIsReadAsItIsWrittenAndComparedByWhatItAllows(): void
@@ -194,7 +203,6 @@ final class UnitsClassesTest extends TestCase
             'a symbol in another case' => [static fn(): int => Size::read('1.5 KB'), Reason::Ambiguous, null],
             'a bare letter' => [static fn(): int => Size::read('10G'), Reason::Ambiguous, null],
             'more than the most' => [static fn(): int => Size::read('9223372036854775808'), Reason::TooLarge, null],
-            'a number that is no UTF-8' => [static fn(): int => Size::read("\xff GB"), Reason::Number, null],
         ];
     }
 
@@ -202,7 +210,7 @@ final class UnitsClassesTest extends TestCase
     #[DataProvider('sizeRefusals')]
     public function testARefusedSizeSaysItsReasonAndTheUnitItMeant(Closure $refused, Reason $reason, ?Unit $meant): void
     {
-        $error = self::thrown($refused);
+        $error = Printing::thrown($refused);
 
         self::assertInstanceOf(UnitsError::class, $error);
         self::assertSame($reason, $error->reason);
@@ -247,7 +255,7 @@ final class UnitsClassesTest extends TestCase
         TimeReason $reason,
         ?TimeUnit $meant,
     ): void {
-        $error = self::thrown($refused);
+        $error = Printing::thrown($refused);
 
         self::assertInstanceOf(TimeError::class, $error);
         self::assertSame($reason, $error->reason);
@@ -268,17 +276,9 @@ final class UnitsClassesTest extends TestCase
             'a length of time in milliseconds is a count from 0, not -3' => static fn(): string => Duration::write(-3),
         ];
         foreach ($refusals as $message => $refused) {
-            $error = self::thrown($refused);
+            $error = Printing::thrown($refused);
             self::assertInstanceOf(ValueError::class, $error);
             self::assertSame($message, $error->getMessage());
-        }
-    }
-
-    public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
-    {
-        foreach ([Places::class, Written::class, Rate::class, UnitsError::class, TimeError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
         }
     }
 
@@ -296,7 +296,7 @@ final class UnitsClassesTest extends TestCase
             $serialised = static function () use ($value): void {
                 serialize($value);
             };
-            self::assertSame("Serialization of '{$class}' is not allowed", self::thrown($serialised)->getMessage());
+            self::assertSame("Serialization of '{$class}' is not allowed", Printing::thrown($serialised)->getMessage());
         }
     }
 
@@ -311,32 +311,26 @@ final class UnitsClassesTest extends TestCase
         return array_map(static fn(Unit $unit): string => $unit->value, $units);
     }
 
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        return self::thrown(static function () use ($class): void {
-            new $class();
-        })->getMessage();
-    }
-
     /** What writing `property` of `value` throws, by its message. */
     private static function written(object $value, string $property): string
     {
-        return self::thrown(static function () use ($value, $property): void {
+        return Printing::thrown(static function () use ($value, $property): void {
             // @phpstan-ignore property.dynamicName (each value's own property, written on purpose, to be refused)
             $value->{$property} = 1;
         })->getMessage();
     }
 
-    /** What `call` throws. */
-    private static function thrown(Closure $call): Throwable
+    /** A text a parser reads that is no UTF-8 is refused before it is read, as no size or length is one. */
+    public function testATextThatIsNoUtf8IsNoSizeAndNoLength(): void
     {
-        try {
-            $call();
-        } catch (Throwable $refused) {
-            return $refused;
+        foreach ([
+            static fn(): mixed => Size::read("\xff GB"),
+            static fn(): mixed => Duration::read("\xff s"),
+            static fn(): mixed => Duration::decimal("\xff", TimeUnit::Second),
+            static fn(): mixed => Rate::read("1/\xff"),
+        ] as $read) {
+            self::assertInstanceOf(TypeError::class, Printing::thrown($read));
         }
-        self::fail('nothing was refused');
     }
 
     /**

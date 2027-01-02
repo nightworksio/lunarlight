@@ -1,0 +1,27 @@
+{
+  "component": "catalog",
+  "case": "translation/left-to-do",
+  "input": {
+    "english": "[door.asked]\nnote = \"On the door.\"\nmessage = '{$n} at the door: {$who}'\nmost = 30\narguments.n = { kind = \"whole\", shown = \"public\", most = 2 }\narguments.who = { kind = \"text\", holds = \"words\", shown = \"public\", most = 8 }\n",
+    "language": "nl",
+    "message": "{$n} voor de deur: {$who}",
+    "state": "draft",
+    "source": "0000000000000000"
+  },
+  "expect": {
+    "ok": [
+      {
+        "kind": "stale",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "the English was reworded after it was translated; its source is 0be7b166bb54c258"
+      },
+      {
+        "kind": "draft",
+        "file": "nl.toml",
+        "id": "door.asked",
+        "what": "no reader of the language has approved it"
+      }
+    ]
+  }
+}

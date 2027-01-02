@@ -4,33 +4,33 @@
 // and the coding;
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
-// certificates of `x509/make/` and `x509/issue/`, signed here; the bundles of `pkcs12/`, written
+// certificates of `x509/make/`, `x509/issue/` and `x509/authority/`, signed here; the bundles of `pkcs12/`, written
 // here, and of `pkcs12-read/`, read here; and the keys of `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
 // its shape; and the HMACs of `hmac/` and `hmac-holds/`, computed here.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
-import { base64, fromBase64, fromHex, hex } from '@nightworksio/lunarlight-encoding';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-shared';
+import { base64, fromBase64, fromBase64url, fromHex, hex } from '@nightworksio/lunarlight-encoding';
 import {
+    ALGORITHMS,
     AgreementPrivateKey,
     AgreementPublicKey,
+    type Algorithm,
     AuthSecret,
     Claims,
     Compact,
+    type DigestHash,
     Jwk,
+    type KeyKind,
     PrivateKey,
     PublicKey,
+    SealingKey,
+    type Sealing,
     SharedKey,
     Subject,
     Subscription,
     VAPID_LIFETIME,
-    type Sealing,
-    cipherNamed,
     VapidKey,
-    fromBase64url,
-    ALGORITHMS,
-    type Algorithm,
-    type DigestHash,
-    type KeyKind,
+    cipherNamed,
     curveOf,
     der,
     digestHashNamed,
@@ -55,11 +55,14 @@ import {
     hmacHolds,
     open,
     openCoded,
+    openEarlier,
     openPush,
+    openUnder,
     publicOf,
     seal,
     sealCoded,
     sealPush,
+    sealUnder,
     sign,
     unbundled,
     verify,
@@ -72,8 +75,11 @@ import {
 const READS: Readonly<Record<string, readonly string[]>> = {
     agree: ['private', 'public'],
     'agreement-public': ['private'],
-    seal: ['under', 'purpose', 'bound', 'plain', 'nonce', 'cipher'],
+    seal: ['under', 'purpose', 'bound', 'plain', 'drawn', 'cipher'],
     open: ['under', 'purpose', 'bound', 'sealed', 'cipher'],
+    'open-earlier': ['under', 'purpose', 'bound', 'sealed', 'cipher'],
+    'seal-under': ['key', 'bound', 'plain', 'drawn'],
+    'open-under': ['key', 'bound', 'sealed'],
     'push-seal': ['public', 'auth', 'plain', 'padding', 'drawn'],
     'push-open': ['private', 'auth', 'sealed'],
     'coded-seal': ['under', 'record_size', 'key_id', 'plain', 'drawn'],
@@ -108,7 +114,17 @@ export async function answer(input: Fields): Promise<unknown> {
     }
     if (path.startsWith('x509/chain/')) {
         return chained(
-            fields(input, ['case', 'chain', 'roots', 'now', 'accepted', 'keys_dates', 'lists']),
+            fields(input, [
+                'case',
+                'chain',
+                'roots',
+                'now',
+                'accepted',
+                'keys_dates',
+                'roots_dates',
+                'ends',
+                'lists',
+            ]),
         );
     }
     if (path.startsWith('x5c/')) {
@@ -144,6 +160,22 @@ export async function answer(input: Fields): Promise<unknown> {
                 'key',
                 'names',
                 'common_name',
+                'not_before',
+                'not_after',
+                'purposes',
+                'algorithm',
+            ]),
+        );
+    }
+    if (path.startsWith('x509/authority/')) {
+        return owned(
+            fields(input, [
+                'case',
+                'key',
+                'common_name',
+                'permitted',
+                'networks',
+                'path_length',
                 'not_before',
                 'not_after',
                 'purposes',
@@ -205,6 +237,7 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     const publicKey = (): AgreementPublicKey => AgreementPublicKey.of(bytes(input['public']));
     const auth = (): AuthSecret => AuthSecret.of(SecretBytes.of(bytes(input['auth'])));
     const shared = (): SharedKey => SharedKey.of(SecretBytes.of(bytes(input['under'])));
+    const sealingKey = (): SealingKey => SealingKey.of(SecretBytes.of(bytes(input['key'])));
     const sealing = (): Sealing => ({
         purpose: text(input['purpose']),
         bound: bytes(input['bound']),
@@ -212,9 +245,22 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
     });
     switch (kind) {
         case 'seal':
-            return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['nonce'])));
+            return seal(shared(), sealing(), bytes(input['plain']), drawing(text(input['drawn'])));
         case 'open':
             return (await open(shared(), sealing(), bytes(input['sealed']))).expose();
+        case 'open-earlier':
+            return (await openEarlier(shared(), sealing(), bytes(input['sealed']))).expose();
+        case 'seal-under':
+            return sealUnder(
+                sealingKey(),
+                bytes(input['bound']),
+                bytes(input['plain']),
+                drawing(text(input['drawn'])),
+            );
+        case 'open-under':
+            return (
+                await openUnder(sealingKey(), bytes(input['bound']), bytes(input['sealed']))
+            ).expose();
         case 'agree':
             return (await agreed(privateKey(), publicKey())).exposeBytes();
         case 'agreement-public':
@@ -332,6 +378,12 @@ async function chained(input: Fields): Promise<unknown> {
     if (input['keys_dates'] === false) {
         check = check.ignoringTheKeysDates();
     }
+    if (input['roots_dates'] === false) {
+        check = check.ignoringTheRootsDates();
+    }
+    if (input['ends'] === false) {
+        check = check.ignoringExpiry();
+    }
     if ('lists' in input) {
         const lists = list(input['lists']);
         check = check.against(lists.map((one) => x509.RevocationList.read(bytes(one))));
@@ -364,9 +416,69 @@ async function issued(input: Fields): Promise<unknown> {
     if (!certificate.key().equals(certified)) {
         throw new TypeError('a certificate issued is for the key it was asked for');
     }
-    const check = new x509.Check([holder], new Date(certificate.notBefore() * 1000));
+    // It is checked at its own first second, which may be before the authority's.
+    const check = new x509.Check(
+        [holder],
+        new Date(certificate.notBefore() * 1000),
+    ).ignoringTheRootsDates();
     await check.verify(verify, [certificate]);
     return signedPart(certificate, holder.key());
+}
+
+/**
+ * What `x509/authority/` answers, as `x509/make/` does of a certificate for a key. It is an
+ * authority a certificate is issued under.
+ */
+async function owned(input: Fields): Promise<unknown> {
+    const name = text(input['common_name']);
+    const networks = 'networks' in input ? list(input['networks']).map(network) : [];
+    let asked =
+        input['permitted'] === null
+            ? x509.SelfSignedAuthority.ofAnyName(name)
+            : x509.SelfSignedAuthority.permitting(
+                  name,
+                  list(input['permitted']).map(text),
+                  networks,
+              );
+    if ('path_length' in input) {
+        asked = asked.withPathLength(Number(input['path_length']));
+    }
+    if ('not_before' in input) {
+        asked = asked.holding(Number(input['not_before']), Number(input['not_after']));
+    }
+    if ('algorithm' in input) {
+        asked = asked.signedUnder(algorithmOf(text(input['algorithm'])));
+    }
+    if ('purposes' in input) {
+        asked = asked.forPurposes(list(input['purposes']).map((one) => purposeOf(text(one))));
+    }
+    const key = privateOf(input['key']);
+    const certificate = await asked.sign(sign, publicOf, key);
+    x509.Authority.of(certificate, key);
+    return signedPart(certificate, certificate.key());
+}
+
+/** The network a case names, its address by its text, and its first bits. */
+function network(value: unknown): x509.Network {
+    const { address, bits } = value as Fields;
+    return x509.Network.of(octets(text(address)), Number(bits));
+}
+
+/** The bytes of the address `written`, whose IPv6 groups may be left out at `::`. */
+function octets(written: string): Uint8Array {
+    if (!written.includes(':')) {
+        return Uint8Array.from(written.split('.'), Number);
+    }
+    const [head = [], tail = []] = written
+        .split('::')
+        .map((half) => half.split(':').filter((group) => group !== ''));
+    const left: string[] = Array.from({ length: 8 - head.length - tail.length }, () => '0');
+    return Uint8Array.from(
+        [...head, ...left, ...tail].flatMap((group) => {
+            const value = Number.parseInt(group, 16);
+            return [value >> 8, value & 0xff];
+        }),
+    );
 }
 
 /** The private key `value` is as a JWK. */

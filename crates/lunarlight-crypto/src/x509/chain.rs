@@ -4,8 +4,9 @@
 use jiff::Timestamp;
 
 use super::constraints::constrained;
-use super::{Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
+use super::{BasicConstraints, Certificate, ChainError, MOST_CHAIN, RevocationList, Signed};
 use crate::algorithm::{Algorithm, KeyKind};
+use crate::error::CryptoError;
 use crate::port::Verifier;
 use crate::public::PublicKey;
 
@@ -24,9 +25,10 @@ pub(super) struct Sealed {
 impl Sealed {
     /// Whether `key` signed it, as `verifier` checks it, under an
     /// algorithm among `accepted`: [`ChainError::UnacceptedAlgorithm`]
-    /// where it is signed under another, and [`ChainError::Unsigned`]
-    /// where the signature is not the key's or the verifier refuses the
-    /// key.
+    /// where it is signed under another, [`ChainError::UnsupportedAlgorithm`]
+    /// where the verifier does not check the one it is, and
+    /// [`ChainError::Unsigned`] where the signature is not the key's or the
+    /// verifier refuses the key.
     async fn by(
         &self,
         key: &PublicKey,
@@ -50,6 +52,7 @@ impl Sealed {
             .await
         {
             Ok(true) => Ok(()),
+            Err(CryptoError::Unsupported { .. }) => Err(ChainError::UnsupportedAlgorithm),
             _ => Err(ChainError::Unsigned),
         }
     }
@@ -63,14 +66,16 @@ enum Dated {
 }
 
 /// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, whether the key's own certificate is held to its dates, and
-/// against which revocation lists.
+/// algorithms, whether the key's own certificate and the root are held to
+/// their dates, and against which revocation lists.
 #[derive(Debug, Clone, Copy)]
 pub struct Check<'a> {
     roots: &'a [Certificate],
     now: Timestamp,
     accepted: &'a [Algorithm],
     dated: Dated,
+    roots_dated: bool,
+    ends: bool,
     lists: Option<&'a [RevocationList]>,
 }
 
@@ -93,7 +98,13 @@ pub const ACCEPTED: [Algorithm; 11] = [
 
 impl<'a> Check<'a> {
     /// A check to `roots` at `now`, under [`ACCEPTED`], with every
-    /// certificate held to its dates.
+    /// certificate held to its dates, the root that ends the chain too.
+    ///
+    /// RFC 5280 leaves a root's dates to whoever trusts it. They are read
+    /// here, since a root that was retired by letting it expire would
+    /// otherwise keep vouching for as long as a list of roots is not
+    /// changed by hand, and expiry is the one retirement that comes by
+    /// itself.
     #[must_use]
     pub const fn new(roots: &'a [Certificate], now: Timestamp) -> Self {
         Self {
@@ -101,6 +112,8 @@ impl<'a> Check<'a> {
             now,
             accepted: &ACCEPTED,
             dated: Dated::Every,
+            roots_dated: true,
+            ends: true,
             lists: None,
         }
     }
@@ -118,6 +131,35 @@ impl<'a> Check<'a> {
     pub const fn ignoring_the_keys_dates(self) -> Self {
         Self {
             dated: Dated::ButTheKeys,
+            ..self
+        }
+    }
+
+    /// The same check, with the dates of the roots set aside: for a caller
+    /// that holds each root to dates of its own, as one that keeps when an
+    /// authority was trusted does.
+    #[must_use]
+    pub const fn ignoring_the_roots_dates(self) -> Self {
+        Self {
+            roots_dated: false,
+            ..self
+        }
+    }
+
+    /// The same check, with the end of each certificate of the chain set
+    /// aside, and the start of none: one that is past its dates vouches
+    /// still, and one that is before them does not. The roots are held to
+    /// theirs all the same.
+    ///
+    /// An end is how a key that nobody takes back stops vouching, so this
+    /// is for an issuer that says its certificates hold past theirs, and
+    /// for the chains it says so of: Google says it of the keys put into
+    /// Android phones in the factory, which no one can replace. Such a
+    /// chain wants a list of what was taken back beside it.
+    #[must_use]
+    pub const fn ignoring_expiry(self) -> Self {
+        Self {
+            ends: false,
             ..self
         }
     }
@@ -174,9 +216,44 @@ impl<'a> Check<'a> {
             .iter()
             .enumerate()
             .filter(|(at, _)| self.dated == Dated::Every || *at > 0);
-        if !dated.all(|(_, certificate)| certificate.holds_at(self.now)) {
+        if !dated.all(|(_, certificate)| self.within(certificate)) {
             return Err(ChainError::OutOfDate);
         }
+        self.linked(verifier, chain).await?;
+        let own = chain.len() == 1;
+        let mut refused = ChainError::NoRoot;
+        for root in self.roots {
+            let itself = own && last.subject.der == root.subject.der && last.key == root.key;
+            let named = last.issuer.der == root.subject.der && !itself;
+            // A root of the issuer's name that did not sign it is no root of it.
+            if named {
+                let signed = last.sealed.by(&root.key, verifier, self.accepted).await;
+                if let Err(unsigned) = signed {
+                    // Nobody knows whether it did where its algorithm is not
+                    // checked, which is no chain to another root.
+                    if unsigned == ChainError::UnsupportedAlgorithm && refused == ChainError::NoRoot
+                    {
+                        refused = unsigned;
+                    }
+                    continue;
+                }
+                // Another issue of the root may hold where this one does not.
+                match self.anchored(verifier, chain, root).await {
+                    Ok(()) => return Ok(()),
+                    Err(because) => refused = because,
+                }
+            }
+        }
+        Err(refused)
+    }
+
+    /// Whether each certificate of `chain` is issued and signed by the one
+    /// after it, an authority whose path reaches that far.
+    async fn linked(
+        &self,
+        verifier: &impl Verifier,
+        chain: &[Certificate],
+    ) -> Result<(), ChainError> {
         let links = chain.iter().zip(chain.iter().skip(1)).enumerate();
         for (below, (lower, upper)) in links {
             if lower.issuer.der != upper.subject.der {
@@ -194,31 +271,34 @@ impl<'a> Check<'a> {
             }
             lower.sealed.by(&upper.key, verifier, self.accepted).await?;
         }
-        let own = chain.len() == 1;
-        let mut refused = ChainError::NoRoot;
-        for root in self.roots {
-            let itself = own && last.subject.der == root.subject.der && last.key == root.key;
-            let named = last.issuer.der == root.subject.der && !itself;
-            // A root of the issuer's name that did not sign it is no root of it.
-            if named
-                && last
-                    .sealed
-                    .by(&root.key, verifier, self.accepted)
-                    .await
-                    .is_ok()
-            {
-                // Another issue of the root may constrain nothing.
-                if let Err(outside) = constrained(chain, root) {
-                    refused = outside;
-                    continue;
-                }
-                match self.unrevoked(verifier, chain, root).await {
-                    Ok(()) => return Ok(()),
-                    Err(revoked) => refused = revoked,
-                }
-            }
+        Ok(())
+    }
+
+    /// Whether `root`, which signed the last of `chain`, vouches for it: it
+    /// holds at the moment of checking where the roots are held to their
+    /// dates, allows a path as long and the names in it, and no list takes a
+    /// certificate of the chain back.
+    async fn anchored(
+        &self,
+        verifier: &impl Verifier,
+        chain: &[Certificate],
+        root: &Certificate,
+    ) -> Result<(), ChainError> {
+        if self.roots_dated && !root.holds_at(self.now) {
+            return Err(ChainError::RootOutOfDate);
         }
-        Err(refused)
+        if !within_path(chain, root) {
+            return Err(ChainError::PathTooLong);
+        }
+        constrained(chain, root)?;
+        self.unrevoked(verifier, chain, root).await
+    }
+
+    /// Whether `certificate` holds at the moment of checking: from its first
+    /// second, and to its last where the ends are held to.
+    fn within(&self, certificate: &Certificate) -> bool {
+        let second = self.now.as_second();
+        certificate.not_before <= second && (!self.ends || certificate.holds_at(self.now))
     }
 
     /// Whether no certificate of `chain`, which `root` anchors, is taken
@@ -264,4 +344,18 @@ impl<'a> Check<'a> {
         }
         Ok(())
     }
+}
+
+/// Whether no more authorities stand between `root` and the key's own
+/// certificate, the first of `chain`, than the root allows, where it limits
+/// them. One issued under its own name, as an issue of the root itself is,
+/// does not count (RFC 5280, section 6.1.4).
+fn within_path(chain: &[Certificate], root: &Certificate) -> bool {
+    let longest = root.constraints.and_then(BasicConstraints::longest_path);
+    let between = chain
+        .iter()
+        .skip(1)
+        .filter(|held| held.issuer.der != held.subject.der)
+        .count();
+    longest.is_none_or(|longest| usize::try_from(longest).map_or(true, |most| between <= most))
 }

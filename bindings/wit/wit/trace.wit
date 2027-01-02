@@ -1,15 +1,19 @@
 /// Traces, metrics and logs as OpenTelemetry carries them, each text through
 /// a redactor.
 ///
-/// Every `now` is milliseconds since the Unix epoch, and the random bytes of
-/// a span are the host's: a component reads neither for itself.
+/// The time and the random bytes of a span are the host's: a component reads
+/// neither for itself.
 interface trace {
   use secret.{secret, text, answered-text, misdirected};
   use redact.{redactor};
-  use said.{said};
+  use said.{said, lasting};
+  use time.{instant};
 
   variant refusal {
     request,
+    /// The engine answered what the world has no type for: a fault of the
+    /// component's, not a kind of a newer engine.
+    unanswered,
     malformed, forbidden-version, trailing, zero-trace-id, zero-parent-id,
     member, key, value, repeated, too-many,
     /// A secret of an endpoint is bound to other hosts than its collector's.
@@ -134,7 +138,7 @@ interface trace {
   resource batch {
     signal: func() -> signal;
     records: func() -> u32;
-    request: func() -> request;
+    request: func() -> result<request, failure>;
     body: func() -> list<u8>;
     host: func() -> string;
   }
@@ -145,14 +149,14 @@ interface trace {
 
     /// A span begun, its ids drawn from `random`: 24 bytes, of which a span
     /// with a parent draws 8. None where they are too few, which is counted.
-    begin: func(begun: begun, random: list<u8>, now: f64) -> result<option<span>, failure>;
+    begin: func(begun: begun, random: list<u8>, now: instant) -> result<option<span>, failure>;
 
     /// The context of the trace a request carries on, of whose headers those
     /// that `received` reads are handed over, or none where it carries none.
     carried-on: func(headers: list<tuple<string, string>>) -> result<option<context>, failure>;
-    counts: func() -> counts;
+    counts: func() -> result<counts, failure>;
     pending: func() -> u32;
-    due: func(now: f64) -> bool;
+    due: func(now: instant) -> result<bool, failure>;
     take: func() -> option<batch>;
 
     /// Counts what the collector answered of `records`, and gives how many
@@ -161,26 +165,29 @@ interface trace {
   }
 
   resource span {
-    context: func() -> context;
+    context: func() -> result<context, failure>;
     is-recording: func() -> bool;
     name: func(name: string);
     set: func(attributes: list<attribute>) -> result<_, failure>;
     status: func(status: span-status) -> result<_, failure>;
-    end: func(now: f64);
+
+    /// Ends it, `lasted` after it was begun, by the clock it was begun by. A
+    /// span may last less than an instant tells, so it says how long.
+    end: func(lasted: lasting);
   }
 
   resource meter {
-    new: static func(service: service, temporality: temporality, redactor: borrow<redactor>, now: f64) -> result<meter, failure>;
+    new: static func(service: service, temporality: temporality, redactor: borrow<redactor>, now: instant) -> result<meter, failure>;
     counter: func(name: string, description: string, unit: string) -> counter;
 
     /// A histogram whose buckets are bounded by `bounds`, or by default.
     histogram: func(name: string, description: string, unit: string, bounds: option<list<f64>>) -> result<histogram, failure>;
-    take: func(endpoint: borrow<endpoint>, now: f64) -> option<batch>;
+    take: func(endpoint: borrow<endpoint>, now: instant) -> result<option<batch>, failure>;
     settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
-    counts: func() -> counts;
+    counts: func() -> result<counts, failure>;
 
     /// Every metric as Prometheus' text.
-    prometheus: func(now: f64) -> string;
+    prometheus: func(now: instant) -> result<string, failure>;
   }
 
   resource counter {
@@ -193,10 +200,10 @@ interface trace {
 
   resource logger {
     new: static func(service: service, endpoint: borrow<endpoint>, redactor: borrow<redactor>) -> result<logger, failure>;
-    emit: func(emitted: emitted, now: f64) -> result<_, failure>;
-    counts: func() -> counts;
+    emit: func(emitted: emitted, now: instant) -> result<_, failure>;
+    counts: func() -> result<counts, failure>;
     pending: func() -> u32;
-    due: func(now: f64) -> bool;
+    due: func(now: instant) -> result<bool, failure>;
     take: func() -> option<batch>;
     settle: func(records: u32, answer: result<response, unanswered>) -> result<u32, export-failure>;
   }

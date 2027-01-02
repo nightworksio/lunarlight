@@ -20,7 +20,7 @@ use crate::error::{Error, Reason};
 use crate::form::{Form, Secrets};
 use crate::granted::{AccessToken, unbound};
 use crate::keys::within;
-use crate::refused::Refused;
+use crate::refused::AccessTokenError;
 use crate::sending::Sending;
 use crate::token::sendable;
 use crate::token_form::TokenForm;
@@ -65,7 +65,7 @@ use crate::token_form::TokenForm;
 /// use lunarlight_http::{Headers, Method, Response};
 /// use lunarlight_oauth::{Client, Introspector};
 /// use lunarlight_secret::Secret;
-/// use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+/// use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 ///
 /// let endpoint = "https://id.example/introspect";
 /// let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
@@ -77,7 +77,7 @@ use crate::token_form::TokenForm;
 ///     endpoint,
 ///     Response::new(200, Headers::new(), answer),
 /// );
-/// let clock = FakeClock::default();
+/// let clock = StoppedClock::default();
 /// for _ in 0..2 {
 ///     let token = answered(api.check(&http, &clock, "2YotnFZ"))
 ///         .expect("the fakes answer at once")?;
@@ -102,7 +102,7 @@ pub struct Introspector {
     /// The answers that let a token through.
     kept: Answers<AccessToken>,
     /// Those that refused one.
-    refused: Answers<Refused>,
+    refused: Answers<AccessTokenError>,
 }
 
 /// What was answered, by the SHA-256 of the token, locked for a moment and
@@ -156,8 +156,11 @@ impl<T: Clone> Answers<T> {
 
 /// Whether `refused` says what it will say a moment later too. A token that
 /// is not valid yet soon is, and one that was not checked was not refused.
-const fn stays(refused: &Refused) -> bool {
-    !matches!(refused, Refused::NotYet | Refused::Unchecked(_))
+const fn stays(refused: &AccessTokenError) -> bool {
+    !matches!(
+        refused,
+        AccessTokenError::NotYet | AccessTokenError::Unchecked(_)
+    )
 }
 
 impl Introspector {
@@ -245,7 +248,7 @@ impl Introspector {
     /// It, taking a token only where it starts with `prefix`, or another
     /// that was named so: for an issuer that writes each of its tokens
     /// alike, as `nwt_` and what it drew. Any other is
-    /// [`Refused::Malformed`], and nobody is asked after it.
+    /// [`AccessTokenError::Malformed`], and nobody is asked after it.
     #[must_use]
     pub fn prefix(mut self, prefix: &str) -> Self {
         self.prefixes.push(prefix.to_owned());
@@ -288,14 +291,14 @@ impl Introspector {
     ///
     /// # Errors
     ///
-    /// Why it is refused: [`Refused::Malformed`] where it is no bearer
+    /// Why it is refused: [`AccessTokenError::Malformed`] where it is no bearer
     /// token, longer than 16 KiB, or starts as none of the issuer's does,
     /// and nobody is asked after it;
-    /// [`Refused::Inactive`]; [`Refused::Bound`] and [`Refused::Type`]
+    /// [`AccessTokenError::Inactive`]; [`AccessTokenError::Bound`] and [`AccessTokenError::Type`]
     /// where the answer's `token_type` is `DPoP` or any other than
-    /// `Bearer`; [`Refused::Issuer`], [`Refused::Audience`],
-    /// [`Refused::Expired`] and [`Refused::NotYet`]. It is
-    /// [`Refused::Unchecked`] where the issuer did not answer
+    /// `Bearer`; [`AccessTokenError::Issuer`], [`AccessTokenError::Audience`],
+    /// [`AccessTokenError::Expired`] and [`AccessTokenError::NotYet`]. It is
+    /// [`AccessTokenError::Unchecked`] where the issuer did not answer
     /// ([`Reason::Unanswered`]), refused the API's own credentials or
     /// answered with another status than success, or answered what RFC 7662
     /// does not write.
@@ -304,14 +307,14 @@ impl Introspector {
         http: &H,
         clock: &C,
         presented: &str,
-    ) -> Result<AccessToken, Refused>
+    ) -> Result<AccessToken, AccessTokenError>
     where
         H: Http + ?Sized,
         C: Clock + ?Sized,
     {
         let long = presented.len() > MOST_COMPACT_BYTES;
         if long || !sendable(presented) || !self.is_prefixed(presented) {
-            return Err(Refused::Malformed);
+            return Err(AccessTokenError::Malformed);
         }
         let (hash, asked) = (Digest::of(presented), clock.now());
         let says = self.kept.held(&hash, asked);
@@ -354,12 +357,12 @@ impl Introspector {
     }
 
     /// What `response` says of a token, where the API accepts it at `now`.
-    fn read(&self, response: &Response, now: Timestamp) -> Result<AccessToken, Refused> {
+    fn read(&self, response: &Response, now: Timestamp) -> Result<AccessToken, AccessTokenError> {
         let document = answer::object(answer::body(response)?)?;
         let root = document.root();
         match member(&root, "active").map(|active| active.value()) {
             Some(Value::Bool(true)) => {}
-            Some(Value::Bool(false)) => return Err(Refused::Inactive),
+            Some(Value::Bool(false)) => return Err(AccessTokenError::Inactive),
             _ => return Err(Error::new(Reason::Malformed).into()),
         }
         unbound(&root)?;
@@ -368,15 +371,15 @@ impl Introspector {
         match text(&root, "token_type")?.map(str::to_ascii_lowercase) {
             None => {}
             Some(kind) if kind == "bearer" => {}
-            Some(kind) if kind == "dpop" => return Err(Refused::Bound),
-            Some(_) => return Err(Refused::Type),
+            Some(kind) if kind == "dpop" => return Err(AccessTokenError::Bound),
+            Some(_) => return Err(AccessTokenError::Type),
         }
         let says = AccessToken::read(&root, &TokenForm::rfc9068())?;
         if self.issuer.is_some() && says.issuer() != self.issuer.as_deref() {
-            return Err(Refused::Issuer);
+            return Err(AccessTokenError::Issuer);
         }
         if !self.audiences.is_empty() && !says.is_for(&self.audiences) {
-            return Err(Refused::Audience);
+            return Err(AccessTokenError::Audience);
         }
         says.timely(now, self.leeway)?;
         Ok(says)
@@ -385,7 +388,7 @@ impl Introspector {
     /// Keeps what a token of `hash` was answered with at `now`: `says`, for
     /// as long as it is kept, and no longer than until the token expires,
     /// the leeway not counted; or its refusal, for a moment, where it stays.
-    fn hold(&self, hash: Digest, says: &Result<AccessToken, Refused>, now: Timestamp) {
+    fn hold(&self, hash: Digest, says: &Result<AccessToken, AccessTokenError>, now: Timestamp) {
         match says {
             Ok(says) => {
                 let left = says.expires().map_or(self.keep, |ends| {

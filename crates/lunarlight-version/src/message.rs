@@ -82,6 +82,8 @@
 use std::collections::BTreeSet;
 use std::iter::Peekable;
 
+use lunarlight_bytes::{decimal, digits};
+
 use crate::title::{find, named_package, opened, starts, version};
 use crate::{Bump, Step};
 
@@ -100,57 +102,34 @@ pub const MOST_UPDATES: usize = 256;
 /// as [`Bump::read`] holds it.
 pub const MOST_FIELD_BYTES: usize = 256;
 
-/// Which part of a message says a package moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Evidence {
-    /// The text names it, and the metadata block says no version of it:
-    /// the block does not name it, is not there, or names it without a
-    /// version that reads as one, and then the block's other fields stand.
-    /// Where its sentence does not read, it says no version either.
-    Text,
-    /// The metadata block names it and the text does not: no version it
-    /// goes from, and none it goes to where the block says none that reads.
-    Metadata,
-    /// Both name it, and to the same version.
-    Both,
-    /// Both name it, to different versions: the text's stand.
-    TextOverMetadata,
-}
-
-impl Evidence {
-    /// The name the vectors write it as.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Metadata => "metadata",
-            Self::Both => "both",
-            Self::TextOverMetadata => "text_over_metadata",
-        }
+lunarlight_named::set! {
+    /// Which part of a message says a package moves.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub enum Evidence {
+        /// The text names it, and the metadata block says no version of it:
+        /// the block does not name it, is not there, or names it without a
+        /// version that reads as one, and then the block's other fields stand.
+        /// Where its sentence does not read, it says no version either.
+        Text = "text",
+        /// The metadata block names it and the text does not: no version it
+        /// goes from, and none it goes to where the block says none that reads.
+        Metadata = "metadata",
+        /// Both name it, and to the same version.
+        Both = "both",
+        /// Both name it, to different versions: the text's stand.
+        TextOverMetadata = "text_over_metadata",
     }
 }
 
-/// One package a message bumps.
+/// One package a message bumps, answered by a method for each part.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Update {
-    /// The package and its versions, as [`Bump`] holds them. Where only
-    /// the metadata block names the package, `from` is `None`, and so is
-    /// `to` where the block says no version that reads; both are `None`
-    /// for a sentence of the text that does not read. The
-    /// package is kept rather than left out, so that a caller judging what
-    /// moves sees it, and refuses a move whose size it cannot tell.
-    pub bump: Bump,
-    /// The block's `dependency-type`: `direct:production`, `indirect`, …
-    pub dependency_type: Option<String>,
-    /// The block's `update-type`: `version-update:semver-minor`, …, as
-    /// the block writes it; [`Update::semver_step`] reads it.
-    pub update_type: Option<String>,
-    /// The block's `dependency-group`.
-    pub group: Option<String>,
-    /// Which part of the message says it.
-    pub evidence: Evidence,
+    pub(crate) bump: Bump,
+    pub(crate) dependency_type: Option<String>,
+    pub(crate) step_type: Option<String>,
+    pub(crate) group: Option<String>,
+    pub(crate) evidence: Evidence,
 }
 
 /// The `update-type` the metadata block writes for each step it names.
@@ -161,6 +140,42 @@ const SEMVER_STEPS: [(&str, Step); 3] = [
 ];
 
 impl Update {
+    /// The package and its versions, as [`Bump`] holds them. Where only
+    /// the metadata block names the package, [`Bump::from`] is `None`, and
+    /// so is [`Bump::to`] where the block says no version that reads; both
+    /// are `None` for a sentence of the text that does not read. The
+    /// package is kept rather than left out, so that a caller judging what
+    /// moves sees it, and refuses a move whose size it cannot tell.
+    #[must_use]
+    pub fn bump(&self) -> &Bump {
+        &self.bump
+    }
+
+    /// The block's `dependency-type`: `direct:production`, `indirect`, …
+    #[must_use]
+    pub fn dependency_type(&self) -> Option<&str> {
+        self.dependency_type.as_deref()
+    }
+
+    /// The block's `update-type`: `version-update:semver-minor`, …, as
+    /// the block writes it; [`Update::semver_step`] reads it.
+    #[must_use]
+    pub fn update_type(&self) -> Option<&str> {
+        self.step_type.as_deref()
+    }
+
+    /// The block's `dependency-group`.
+    #[must_use]
+    pub fn group(&self) -> Option<&str> {
+        self.group.as_deref()
+    }
+
+    /// Which part of the message says it.
+    #[must_use]
+    pub const fn evidence(&self) -> Evidence {
+        self.evidence
+    }
+
     /// The step the block's `update-type` names: [`Step::Major`],
     /// [`Step::Minor`] or [`Step::Patch`] for Dependabot's
     /// `version-update:semver-major`, `-minor` and `-patch`, and `None`
@@ -172,43 +187,21 @@ impl Update {
     /// the move from them, and a caller that trusts neither alone asks both.
     #[must_use]
     pub fn semver_step(&self) -> Option<Step> {
-        let written = self.update_type.as_deref()?;
+        let written = self.step_type.as_deref()?;
         SEMVER_STEPS
             .into_iter()
             .find_map(|(name, step)| (name == written).then_some(step))
     }
 }
 
-/// What a dependency bot's commit message proposes.
+/// What a dependency bot's commit message proposes, answered by a method
+/// for each part, so that what [`Bumps::complete`] tells of it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
 pub struct Bumps {
-    /// The group the subject names, `cargo` for `Bump the cargo group …`.
-    pub group: Option<String>,
-    /// The number of updates the message says there are, held to
-    /// `u32::MAX`: the greatest of the subject's and of each line of the
-    /// body that counts a group's (`Bumps the x group with 2 updates`), a
-    /// directory at a time where it moves in more than one. `None` where
-    /// neither says. A message cut short, or past [`MOST_UPDATES`], holds
-    /// fewer, which [`Bumps::complete`] tells.
-    pub declared: Option<u32>,
-    /// The packages, in the order the text names them, then the title's
-    /// where the text does not say it, those only the metadata block names,
-    /// and those of the text's sentences that do not read. A package may
-    /// be missing from it: ask
-    /// [`Bumps::complete`] before judging the message by it.
-    pub updates: Vec<Update>,
-    /// How many entries of the metadata block and sentences of the text
-    /// name a package that `updates` does not hold: an entry with no name,
-    /// an entry or a sentence whose name is no package's (empty, two words,
-    /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
-    /// name outside every entry or every block, and every entry, sentence
-    /// or title past [`MOST_UPDATES`]. Each entry and each line counts
-    /// once, so a package two of them name counts twice.
-    ///
-    /// A package only a line in no sentence's form names counts too, once
-    /// however many such lines name it.
-    pub left_out: usize,
+    pub(crate) group: Option<String>,
+    pub(crate) declared: Option<u32>,
+    pub(crate) updates: Vec<Update>,
+    pub(crate) left_out: usize,
 }
 
 /// What the block says of one package.
@@ -368,6 +361,48 @@ enum Subject {
 }
 
 impl Bumps {
+    /// The group the subject names, `cargo` for `Bump the cargo group …`.
+    #[must_use]
+    pub fn group(&self) -> Option<&str> {
+        self.group.as_deref()
+    }
+
+    /// The number of updates the message says there are, held to
+    /// `u32::MAX`: the greatest of the subject's and of each line of the
+    /// body that counts a group's (`Bumps the x group with 2 updates`), a
+    /// directory at a time where it moves in more than one. `None` where
+    /// neither says. A message cut short, or past [`MOST_UPDATES`], holds
+    /// fewer, which [`Bumps::complete`] tells.
+    #[must_use]
+    pub const fn declared(&self) -> Option<u32> {
+        self.declared
+    }
+
+    /// The packages, in the order the text names them, then the title's
+    /// where the text does not say it, those only the metadata block names,
+    /// and those of the text's sentences that do not read. A package may
+    /// be missing from it: ask
+    /// [`Bumps::complete`] before judging the message by it.
+    #[must_use]
+    pub fn updates(&self) -> &[Update] {
+        &self.updates
+    }
+
+    /// How many entries of the metadata block and sentences of the text
+    /// name a package that [`Bumps::updates`] does not hold: an entry with no name,
+    /// an entry or a sentence whose name is no package's (empty, two words,
+    /// a comma, past [`MOST_FIELD_BYTES`]), a second name in one entry, a
+    /// name outside every entry or every block, and every entry, sentence
+    /// or title past [`MOST_UPDATES`]. Each entry and each line counts
+    /// once, so a package two of them name counts twice.
+    ///
+    /// A package only a line in no sentence's form names counts too, once
+    /// however many such lines name it.
+    #[must_use]
+    pub const fn left_out(&self) -> usize {
+        self.left_out
+    }
+
     /// The packages `message` bumps, where it is a dependency bot's:
     /// `None` for any other message, one past [`MOST_MESSAGE_BYTES`], or
     /// one of which no package is kept, never an error.
@@ -411,7 +446,7 @@ impl Bumps {
                     to: entry.version.and_then(|to| version(&to, false)),
                 },
                 dependency_type: entry.dependency_type,
-                update_type: entry.update_type,
+                step_type: entry.update_type,
                 group: entry.group,
                 evidence: Evidence::Metadata,
             };
@@ -427,7 +462,7 @@ impl Bumps {
                     to: None,
                 },
                 dependency_type: None,
-                update_type: None,
+                step_type: None,
                 group: None,
                 evidence: Evidence::Text,
             };
@@ -547,7 +582,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
         return Update {
             bump,
             dependency_type: None,
-            update_type: None,
+            step_type: None,
             group: None,
             evidence: Evidence::Text,
         };
@@ -556,7 +591,7 @@ fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
     Update {
         bump,
         dependency_type: entry.dependency_type.take(),
-        update_type: entry.update_type.take(),
+        step_type: entry.update_type.take(),
         group: entry.group.take(),
         evidence,
     }
@@ -621,13 +656,8 @@ fn without_number(subject: &str) -> &str {
     subject
         .strip_suffix(')')
         .and_then(|subject| subject.rsplit_once(" (#"))
-        .filter(|(_, number)| is_number(number))
+        .filter(|(_, number)| digits(number))
         .map_or(subject, |(subject, _)| subject)
-}
-
-/// Whether `text` is one or more digits.
-fn is_number(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// Whether `tail`, what a subject says after the packages it names, is
@@ -652,7 +682,7 @@ fn is_tail(tail: &str) -> bool {
             "across",
             count,
             "directory" | "directories",
-        ] => is_number(count),
+        ] => digits(count),
         _ => false,
     }
 }
@@ -686,8 +716,12 @@ fn declared_by(line: &str) -> Option<u32> {
 /// one whose updates are not all kept, as [`Bumps::complete`] tells, rather
 /// than one that declares none.
 fn counted(count: &str) -> Option<u32> {
-    let digits = count.strip_prefix('+').unwrap_or(count);
-    is_number(digits).then(|| digits.parse().unwrap_or(u32::MAX))
+    let written = count.strip_prefix('+').unwrap_or(count);
+    digits(written).then(|| {
+        decimal(written, u32::MAX.into())
+            .and_then(|count| u32::try_from(count).ok())
+            .unwrap_or(u32::MAX)
+    })
 }
 
 /// What a line of the body says in the sentence of a single update or the

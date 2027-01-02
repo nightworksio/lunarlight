@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Pin, Policy, Timeout};
-use lunarlight_egress_tokio::Native;
-use lunarlight_socket::Boxed;
+use lunarlight_egress_tokio::TokioDialer;
+use lunarlight_port::Boxed;
 use lunarlight_socket::{Dial, Handshake, Received};
 use lunarlight_testkit::conformance::{
     Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
@@ -112,13 +112,13 @@ fn told(task: tokio::task::JoinHandle<Result<(), String>>) -> Boxed<'static, Res
 
 pub(crate) struct Peer {
     served: Served,
-    native: Native,
+    native: TokioDialer,
 }
 
 impl Peer {
     pub(crate) fn new() -> Self {
         let served = served();
-        let native = Native::new(&served.policy).unwrap();
+        let native = TokioDialer::new(&served.policy).unwrap();
         Self { served, native }
     }
 }
@@ -187,9 +187,9 @@ async fn kept(
 }
 
 impl StreamPeer for Peer {
-    type Dialer = Native;
+    type Dialer = TokioDialer;
 
-    fn dialer(&self) -> &Native {
+    fn dialer(&self) -> &TokioDialer {
         &self.native
     }
 
@@ -287,9 +287,9 @@ async fn acted(acceptor: TlsAcceptor, socket: TcpStream, script: Vec<Acts>) -> R
 }
 
 impl SocketPeer for Peer {
-    type Sockets = Native;
+    type Sockets = TokioDialer;
 
-    fn sockets(&self) -> &Native {
+    fn sockets(&self) -> &TokioDialer {
         &self.native
     }
 

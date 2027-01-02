@@ -39,7 +39,7 @@ final class CloudEventsPrintsNothingTest extends TestCase
                 ),
                 self::TICKET,
             ],
-            CloudEvents\Limits::class => [static fn(): object => new CloudEvents\Limits(), self::TICKET],
+            CloudEvents\Limits::class => [static fn(): object => new CloudEvents\Limits()],
             CloudEvents\Event::class => [static fn(): object => self::event(), self::TICKET],
             CloudEvents\Data::class => [static fn(): object => self::data(), self::TICKET],
             CloudEvents\Message::class => [

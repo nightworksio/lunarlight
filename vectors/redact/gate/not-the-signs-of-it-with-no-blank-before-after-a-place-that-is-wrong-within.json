@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/not-the-signs-of-it-with-no-blank-before-after-a-place-that-is-wrong-within",
+  "input": {
+    "gate": [
+      " aabbcc"
+    ],
+    "finds": " a abbccxaabbcc"
+  },
+  "expect": {
+    "ok": false
+  }
+}

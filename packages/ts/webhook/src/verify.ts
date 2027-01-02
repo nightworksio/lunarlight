@@ -1,8 +1,8 @@
-import { cut, lower, sha256 } from '@nightworksio/lunarlight-bytes';
+import { cut, lower, sha256 } from '@nightworksio/lunarlight-shared';
 import { hex } from '@nightworksio/lunarlight-encoding';
 import type { Clock } from '@nightworksio/lunarlight-clock';
+import { instant } from '@nightworksio/lunarlight-openid/token';
 
-import { instant } from './clock.ts';
 import { type Algorithm, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import {
     type Claim,
@@ -121,7 +121,14 @@ async function proven(
             // one signed with two keys has two signatures, and sending the other would make
             // it a new delivery.
             const id = claim.id ?? (proof === 'signed' ? hex(sha256(signed)) : undefined);
-            return { scheme: name, proof, id: id === undefined ? null : `${name}:${id}`, until };
+            return {
+                scheme: name,
+                proof,
+                id: id === undefined ? null : `${name}:${id}`,
+                until,
+                key: key.id ?? null,
+                digest: hex(sha256(delivery.body)),
+            };
         }
     }
     throw new Refused(usable ? 'wrong_signature' : 'unusable_key');

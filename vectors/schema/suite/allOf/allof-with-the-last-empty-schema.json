@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/allOf/allof-with-the-last-empty-schema",
+  "input": {
+    "description": "allOf with the last empty schema",
+    "schema": "{\"allOf\": [{\"type\": \"number\"}, {}]}",
+    "tests": [
+      {
+        "description": "number is valid",
+        "data": "1"
+      },
+      {
+        "description": "string is invalid",
+        "data": "\"foo\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

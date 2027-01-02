@@ -13,56 +13,14 @@ use ext_php_rs::builders::{EnumBuilder, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::enum_::RegisteredEnum;
 use ext_php_rs::flags::MethodFlags;
-#[cfg(any(
-    feature = "codegen",
-    feature = "crypto",
-    feature = "locale",
-    feature = "named",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(case_argument)]
 use ext_php_rs::{args::Arg, convert::FromZval};
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "units",
-    feature = "webhook"
-))]
+#[cfg(case_called_on)]
 use ext_php_rs::{convert::FromZendObject, zend::ExecuteData};
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "statement",
-    feature = "units",
-    feature = "webhook"
-))]
+#[cfg(case_answer)]
 use ext_php_rs::{convert::IntoZval, exception::PhpException, types::Zval};
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "glob",
-    feature = "ical",
-    feature = "ident",
-    feature = "ip",
-    feature = "schedule",
-    feature = "secret",
-    feature = "toml",
-    feature = "units",
-    feature = "webhook",
-    feature = "yaml"
-))]
+#[cfg(cases_with_methods)]
 /// Registers the enum `T`, with its cases and `methods`, each of a case.
 ///
 /// # Errors
@@ -74,16 +32,7 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
     register_with::<T>(methods, Vec::new())
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "glob",
-    feature = "http",
-    feature = "ical",
-    feature = "schedule",
-    feature = "secret",
-    feature = "toml",
-    feature = "yaml"
-))]
+#[cfg(cases_alone)]
 /// Registers the enum `T`, with its cases and no method: an enum whose
 /// case is named as one of PHP's types or words, which `#[php_enum]`
 /// refuses (`enumeration!`).
@@ -124,17 +73,7 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
         .register()
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "units",
-    feature = "webhook"
-))]
+#[cfg(case_called_on)]
 /// The case a method was called on.
 ///
 /// # Errors
@@ -142,13 +81,11 @@ pub(crate) fn register_with<T: RegisteredEnum + RegisteredClass>(
 /// An `Error` where `$this` is no case of `T`, which PHP never calls a
 /// method of a case with.
 pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> Result<T, PhpException> {
-    // Made before it is known to be needed, as PHP calls a method of a case
-    // on a case, and a closure for it would be code no call runs.
-    let none = crate::failure::failed("a method of a case", "it was called on none");
     let case = call
         .get_self()
         .and_then(|case| T::from_zend_object(case).ok());
-    case.ok_or(none)
+    case.ok_or(("a method of a case", "it was called on none"))
+        .map_err(crate::failure::unmet)
 }
 
 #[cfg(any(feature = "crypto", feature = "statement"))]
@@ -159,21 +96,14 @@ pub(crate) fn bytes() -> Arg<'static> {
     Arg::new("bytes", ext_php_rs::flags::DataType::String).sensitive()
 }
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "named"))]
+#[cfg(case_argument_of_text)]
 /// The parameter `text` of a method of a case: a string from someone
 /// else, a name or a description, which no trace shows.
 pub(crate) fn text() -> Arg<'static> {
     Arg::new("text", ext_php_rs::flags::DataType::String).sensitive()
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "crypto",
-    feature = "locale",
-    feature = "named",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(case_argument)]
 /// What `argument`, the parameter `name`, was given, as `T`.
 ///
 /// # Errors
@@ -189,7 +119,7 @@ pub(crate) fn given<'a, T: FromZval<'a>>(
         .ok_or_else(|| invalid(name))
 }
 
-#[cfg(any(feature = "codegen", feature = "locale", feature = "webhook"))]
+#[cfg(case_argument_or_none)]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///
@@ -208,14 +138,7 @@ pub(crate) fn maybe<'a, T: FromZval<'a>>(
     }
 }
 
-#[cfg(any(
-    feature = "codegen",
-    feature = "crypto",
-    feature = "locale",
-    feature = "named",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(case_argument)]
 /// The `TypeError` ext-php-rs throws for an argument of another type.
 pub(crate) fn invalid(name: &str) -> PhpException {
     PhpException::new(
@@ -225,18 +148,7 @@ pub(crate) fn invalid(name: &str) -> PhpException {
     )
 }
 
-#[cfg(any(
-    feature = "cbor",
-    feature = "codegen",
-    feature = "crypto",
-    feature = "ident",
-    feature = "ip",
-    feature = "locale",
-    feature = "named",
-    feature = "statement",
-    feature = "units",
-    feature = "webhook"
-))]
+#[cfg(case_answer)]
 /// Hands PHP what a method answered: its value, or the exception it threw.
 pub(crate) fn answer<T: IntoZval>(answered: &mut Zval, answer: Result<T, PhpException>) {
     let set = answer.and_then(|value| value.set_zval(answered, false).map_err(PhpException::from));

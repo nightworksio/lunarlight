@@ -22,9 +22,9 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use jiff::Timestamp;
 use lunarlight_http::jar;
 
-use super::refusal::Refusal as _;
-use super::refusal::{Kind, kinds};
 use super::{JarError, SetCookie, held, secret_text, text_of};
+use crate::refusal::Refusal as _;
+use crate::refusal::{Kind, kinds};
 use crate::secret::SecretText;
 use crate::{failure, number, time};
 
@@ -79,7 +79,7 @@ pub struct Jar {
 /// to, which keeps the crate's jar.
 enum Keeping {
     /// The jar's own.
-    Own(jar::Jar<Told>),
+    Own(Box<jar::Jar<Told>>),
     /// The session's.
     Session(Rc<lunarlight_http::Session<Told>>),
 }
@@ -105,21 +105,28 @@ impl Jar {
 
     /// A jar told the time by `clock`, a `Lunarlight\Clock\Clock` or a
     /// PSR-20 `ClockInterface`, or PHP's own where it is left out, keeping
-    /// cookies by `scope`, at most `per_key` for one origin and `total` in
-    /// all, and refusing a `Domain` that is one of `public_suffixes` or has
-    /// one label.
+    /// cookies by `scope`, at most `perKey` for one origin and `total` in
+    /// all, and refusing a `Domain` that has one label or that the rules
+    /// make a public suffix: those of the Public Suffix List the extension
+    /// carries where `publicSuffixList` is true, and `publicSuffixes`,
+    /// each a line of the list as its file writes it, a name, a `*.`
+    /// wildcard or a `!` exception, with comments and blank lines skipped
+    /// and a name in Unicode matched by its A-label. A jar that keeps
+    /// cookies by host takes the list: without it a `Domain` of `co.uk` is
+    /// sent to every site under `co.uk`.
     ///
     /// # Errors
     ///
     /// A `TypeError` where `clock` is no clock or a suffix no text, and a
     /// `ValueError` where a count is below 1.
-    #[php(defaults(scope = Scope::Origin, per_key = 50, total = 3000))]
+    #[php(defaults(scope = Scope::Origin, perKey = 50, total = 3000, publicSuffixList = false))]
     pub fn __construct(
         clock: Option<&Zval>,
         scope: Scope,
-        per_key: i64,
+        perKey: i64,
         total: i64,
-        public_suffixes: Option<&ZendHashTable>,
+        publicSuffixes: Option<&ZendHashTable>,
+        publicSuffixList: bool,
     ) -> Result<Self, PhpException> {
         let clock = clock.filter(|clock| !clock.is_null());
         if clock.is_some() {
@@ -127,17 +134,22 @@ impl Jar {
             // when it is first asked.
             time::told(clock)?;
         }
-        let suffixes = public_suffixes
+        let suffixes = publicSuffixes
             .into_iter()
             .flat_map(ZendHashTable::values)
             .map(text_of)
             .collect::<Result<Vec<_>, PhpException>>()?;
         let jar = jar::Jar::new(Told)
             .scope(scope.read())
-            .limits(at_least_one(per_key)?, at_least_one(total)?)
-            .public_suffixes(suffixes);
+            .limits(at_least_one(perKey)?, at_least_one(total)?);
+        let jar = if publicSuffixList {
+            jar.public_suffix_list()
+        } else {
+            jar
+        };
+        let jar = jar.public_suffixes(suffixes);
         Ok(Self {
-            kept: RefCell::new(Some(Keeping::Own(jar))),
+            kept: RefCell::new(Some(Keeping::Own(Box::new(jar)))),
             clock: clock.map(Zval::shallow_clone),
         })
     }
@@ -227,11 +239,10 @@ impl Jar {
     /// # Errors
     ///
     /// An `Error` where PHP made it with no constructor, which it never
-    /// does: it is made before it is known to be needed, as a closure for
-    /// it would be code nothing runs.
+    /// does.
     fn kept(&self) -> Result<Ref<'_, jar::Jar<Told>>, PhpException> {
-        let unmade = crate::thrown::unmade_object();
-        Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar)).or(Err(unmade))
+        let kept = Ref::filter_map(self.kept.borrow(), |kept| kept.as_ref().map(Keeping::jar));
+        kept.ok().ok_or_else(crate::thrown::unmade_object)
     }
 
     /// The session `open` opens over the crate's jar, which is the
@@ -241,17 +252,16 @@ impl Jar {
     ///
     /// A `ValueError` where the jar is a session's already, and an `Error`
     /// where PHP made it with no constructor. A jar is never read while
-    /// PHP runs, as its clock is told before it is borrowed, so the
-    /// refusal of one being read is made before it is known to be needed,
-    /// as a closure for it would be code nothing runs.
+    /// PHP runs, as its clock is told before it is borrowed.
     pub(crate) fn opened(
         &self,
         open: impl FnOnce(jar::Jar<Told>) -> lunarlight_http::Session<Told>,
     ) -> Result<(Rc<lunarlight_http::Session<Told>>, Option<Zval>), PhpException> {
-        let read = failure::value_error("a jar that is being read opens no session");
-        let mut kept = self.kept.try_borrow_mut().or(Err(read))?;
+        let kept = self.kept.try_borrow_mut().ok();
+        let read = "a jar that is being read opens no session";
+        let mut kept = kept.ok_or(read).map_err(failure::value_error)?;
         let session = match kept.take().ok_or_else(crate::thrown::unmade_object)? {
-            Keeping::Own(jar) => Rc::new(open(jar)),
+            Keeping::Own(jar) => Rc::new(open(*jar)),
             Keeping::Session(session) => {
                 *kept = Some(Keeping::Session(session));
                 return Err(failure::value_error(

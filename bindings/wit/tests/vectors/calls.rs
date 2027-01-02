@@ -5,16 +5,25 @@
 use serde_json::json;
 
 use crate::caller::nightworksio::lunarlight::{
-    carried, cassette, doctor, egress, hls, http, locale, messageformat, problem, redact, said,
-    schedule, secret, statement, trace, webhook,
+    carried, cassette, doctor, egress, hls, http, locale, messageformat, openid, problem, redact,
+    said, schedule, secret, statement, time, webhook,
 };
 use crate::surface;
 
+mod traced;
+
+/// When a delivery here is signed, and until when it is kept: 2026-03-01 and
+/// the day after, each at noon.
+const DELIVERED: i64 = 1_772_366_400_000;
+const KEPT: i64 = 1_772_452_800_000;
+
+/// The instant `milliseconds` after the Unix epoch.
+const fn at(milliseconds: i64) -> time::Instant {
+    time::Instant { milliseconds }
+}
+
 /// A credential no text the component writes may hold.
 const TOKEN: &str = "tok-4f9a-8c21";
-
-/// A collector no vector names.
-const COLLECTOR: &str = "https://collector.example/v1/traces";
 
 /// The rules that say nothing, which ship.
 fn rules() -> redact::Rules<'static> {
@@ -28,7 +37,7 @@ fn a_component_says_which_version_of_each_engine_it_holds() {
             .unwrap()
             .into_iter()
             .collect();
-    assert_eq!(carried::versions(), bridge);
+    assert_eq!(carried::versions().unwrap(), bridge);
 }
 
 #[test]
@@ -47,14 +56,42 @@ fn a_secret_leaves_through_expose_alone() {
     assert!(!text.same(&held), "its name is a part of it");
     assert!(!text.same(&secret::Secret::of_text("tok-4f9a-8c22", None)));
 
-    let expiring = held.with_expires(1_000.0);
+    let expiring = held.with_expires(at(1_000)).unwrap();
     assert!(!expiring.same(&held), "when it expires is a part of it");
-    assert!(expiring.same(&held.with_expires(1_000.0)));
+    assert!(expiring.same(&held.with_expires(at(1_000)).unwrap()));
     let expires = lunarlight_bridge::secret::Secret::new(TOKEN.as_bytes(), Some("api"));
     assert_eq!(
         expiring.redacted(),
-        expires.with_expires(1_000.0).redacted()
+        expires
+            .with_expires(surface::Instant::of(1_000).unwrap())
+            .redacted()
     );
+}
+
+#[test]
+fn a_count_past_every_instant_is_refused_and_tells_no_time() {
+    let held = secret::Secret::of_text(TOKEN, None);
+    let told = redact::Told::new();
+    assert!(told.now().is_none());
+    let learned = redact::Learned::new(&rules(), 4).unwrap();
+    let learned = learned.told(&told).unwrap();
+    for end in [-377_705_023_201_000, 253_402_207_200_999] {
+        held.with_expires(at(end)).unwrap();
+        told.set(Some(at(end))).unwrap();
+        assert_eq!(told.now().unwrap().milliseconds, end);
+        let past = at(end + end.signum());
+        let refused = held.with_expires(past).unwrap_err();
+        assert!(!refused.message.is_empty());
+        let refused = told.set(Some(past)).unwrap_err();
+        assert!(matches!(refused.kind, redact::Refusal::Request));
+        assert!(told.now().is_none());
+        let refused = learned.keep_until(&held, past).unwrap_err();
+        assert!(matches!(refused.kind, redact::Refusal::Request));
+        let webhook::Once::Done(Err(refused)) = signed().once(past) else {
+            panic!("the store is asked until an instant");
+        };
+        assert!(matches!(refused.kind, webhook::Refusal::Request));
+    }
 }
 
 #[test]
@@ -101,7 +138,7 @@ fn hosts_are_read_and_one_that_is_none_is_placed() {
 
 #[test]
 fn the_formats_and_the_options_of_a_statement_are_checked() {
-    let formats = surface::written(&statement::formats());
+    let formats = surface::written(&statement::formats().unwrap());
     assert_eq!(formats, lunarlight_bridge::statement::formats());
     let options = json!({ "year": 2026, "limits": {} }).to_string();
     let asked: statement::Options = surface::typed(&options, &[]).unwrap();
@@ -122,14 +159,14 @@ fn a_redactor_and_a_gate_share_a_secret_with_who_lends_it() {
     };
     let redactor = redact::Redactor::new(&known).unwrap();
     let text = format!("sent {TOKEN}");
-    let redacted = redactor.text(&text);
+    let redacted = redactor.text(&text).unwrap();
     assert!(!redacted.text.contains(TOKEN));
     let gate = redact::Gate::new(&[&held]).unwrap();
     assert!(gate.finds(text.as_bytes()));
     // Each holds the secret itself, so letting go of the handle leaves it.
     drop(held);
     assert!(gate.finds(text.as_bytes()));
-    assert_eq!(redactor.text(&text).text, redacted.text);
+    assert_eq!(redactor.text(&text).unwrap().text, redacted.text);
     let refused = gate.check(&text).unwrap_err();
     assert!(matches!(refused.kind, redact::Refusal::Leak));
     assert!(!format!("{refused:?}").contains(TOKEN));
@@ -151,6 +188,48 @@ fn a_shape_is_checked_alone() {
 }
 
 #[test]
+fn how_values_are_held_is_refused_once_one_is_learned() {
+    let learned = redact::Learned::new(&rules(), 4).unwrap();
+    let learned = learned.margin(1).unwrap().spelled().unwrap();
+    let told = redact::Told::new();
+    let learned = learned.told(&told).unwrap();
+    learned.keep(&secret::Secret::of_text(TOKEN, None)).unwrap();
+    for refused in [
+        learned.told(&told).err(),
+        learned.margin(1).err(),
+        learned.retained(1).err(),
+        learned.crowded_past(1).err(),
+        learned.spelled().err(),
+    ] {
+        assert!(matches!(refused.unwrap().kind, redact::Refusal::Request));
+    }
+}
+
+#[test]
+fn a_shape_is_proven_by_one_pattern_or_by_each_of_several() {
+    for proof in [
+        redact::Proof::One("[0-9]".to_owned()),
+        redact::Proof::Every(vec!["[0-9]".to_owned(), "[a-z]".to_owned()]),
+    ] {
+        let shape = redact::Shape::Own(redact::OwnShape {
+            name: "ticket".to_owned(),
+            pattern: "tic-[0-9a-z]{4}".to_owned(),
+            proof: Some(proof),
+            checksum: None,
+        });
+        let only = redact::Rules {
+            shapes: Some(vec![shape]),
+            ..rules()
+        };
+        let redactor = redact::Redactor::new(&only).unwrap();
+        assert_eq!(
+            redactor.text("tic-a1b2 tic-abcd").unwrap().text,
+            "[REDACTED] tic-abcd"
+        );
+    }
+}
+
+#[test]
 fn a_text_is_its_redactor_s_marker_or_is_not() {
     let redactor = redact::Redactor::new(&rules()).unwrap();
     assert!(redactor.is_marker("[REDACTED]"));
@@ -169,18 +248,28 @@ fn a_secret_is_spelled_as_it_is_asked() {
     let held = secret::Secret::of_text(value, None);
     for (spelling, name) in [
         (redact::Spelling::Written, "written"),
-        (redact::Spelling::Url, "url"),
-        (redact::Spelling::Form, "form"),
-        (redact::Spelling::FormSpaced, "form_spaced"),
-        (redact::Spelling::Json, "json"),
         (redact::Spelling::Base64, "base64"),
         (redact::Spelling::Base64Unpadded, "base64_unpadded"),
         (redact::Spelling::Base64url, "base64url"),
         (redact::Spelling::Base64urlUnpadded, "base64url_unpadded"),
     ] {
-        let here = lunarlight_bridge::redact::spelled(name, value).unwrap();
+        let here = lunarlight_bridge::secret::Secret::new(value.as_bytes(), None);
+        let here = lunarlight_bridge::redact::spelled(name, &here).unwrap();
         let spelled = redact::spelled(spelling, &held).unwrap();
-        assert_eq!(spelled.expose(), here.as_bytes(), "{name}");
+        assert_eq!(spelled.expose(), here.expose(), "{name}");
+    }
+    // A spelling is made from the value, so it goes where the value may.
+    let bound = held
+        .bound_to(&["api.example.com".to_owned()], false)
+        .unwrap()
+        .with_expires(at(1_800_000_000_000))
+        .unwrap();
+    let goes = |secret: &secret::Secret| secret.bound().map(|bound| (bound.hosts, bound.plain));
+    let spelled = redact::spelled(redact::Spelling::Base64, &bound).unwrap();
+    assert!(goes(&spelled).is_some());
+    assert_eq!(goes(&spelled), goes(&bound));
+    for spelled in redact::spellings(&bound, true).unwrap() {
+        assert_eq!(goes(&spelled), goes(&bound));
     }
 }
 
@@ -201,6 +290,7 @@ fn a_report_is_as_its_one_check_is() {
             todo: Some("t".to_owned()),
             location: None,
             evidence: Vec::new(),
+            said: None,
         };
         let findings = doctor::Findings {
             name: "doctor".to_owned(),
@@ -225,7 +315,7 @@ fn what_was_learned_makes_a_gate() {
 /// was answered.
 fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> cassette::Cassette {
     let told = redact::Told::new();
-    told.set(1_000.0);
+    told.set(Some(at(1_000))).unwrap();
     let scrub: cassette::Scrub<'_> = surface::typed(r#"{ "rules": {} }"#, &[]).unwrap();
     let recorder = cassette::Recorder::new(&scrub, false, false, &told).unwrap();
     let held = secret::Secret::of_text(TOKEN, None);
@@ -243,10 +333,10 @@ fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> casse
         sealed: false,
     };
     let cassette::Sending::Asks(sent) = recorder.send(&request) else {
-        unreachable!("a recorder asks the host's client");
+        panic!("a recorder asks the host's client");
     };
     let cassette::Sending::Done(done) = cassette::Sent::answer(sent, answer) else {
-        unreachable!("one answer settles a send");
+        panic!("one answer settles a send");
     };
     match (answer, done) {
         (Ok(given), Ok(response)) => assert_eq!(response.status, given.status),
@@ -254,7 +344,7 @@ fn recorded(answer: Result<&cassette::Response, &cassette::Unanswered>) -> casse
             matches!(failure.kind, cassette::SendRefusal::Unanswered(said) if said == *why),
             "{failure:?}"
         ),
-        (_, done) => unreachable!("{done:?} is no answer of the client's"),
+        (_, done) => panic!("{done:?} is no answer of the client's"),
     }
     recorder.cassette().unwrap()
 }
@@ -269,7 +359,7 @@ fn a_send_is_recorded_without_its_credential() {
     let cassette = recorded(Ok(&response));
     let written = cassette.written().unwrap();
     assert!(!written.contains(TOKEN));
-    let held = cassette.exchanges().exchanges;
+    let held = cassette.exchanges().unwrap().exchanges;
     assert_eq!(held.len(), 1);
     assert!(matches!(&held[0].outcome, cassette::Outcome::Response(kept) if kept.status == 200));
 }
@@ -317,7 +407,7 @@ fn a_credential_that_is_left_is_told_by_its_places() {
 #[test]
 fn a_send_that_fails_is_recorded_as_its_failure() {
     let cassette = recorded(Err(&cassette::Unanswered::Unconnected));
-    let held = cassette.exchanges().exchanges;
+    let held = cassette.exchanges().unwrap().exchanges;
     assert!(matches!(
         held[0].outcome,
         cassette::Outcome::Failure(cassette::Unanswered::Unconnected)
@@ -340,12 +430,12 @@ fn a_lookup_that_fails_refuses_a_dial() {
         held: None,
     };
     let egress::Dialing::Asks(lookup) = policy.dialing(&dial, &[]) else {
-        unreachable!("a name is looked up");
+        panic!("a name is looked up");
     };
     assert_eq!(lookup.host(), "api.out-there");
     let egress::Dialing::Done(done) = egress::DialingLookup::answer(lookup, Err("unresolved"))
     else {
-        unreachable!("one answer settles a dial");
+        panic!("one answer settles a dial");
     };
     assert!(matches!(
         done.unwrap_err().kind,
@@ -357,12 +447,12 @@ fn a_lookup_that_fails_refuses_a_dial() {
         .bound_to(&["cdn.example.org".to_owned()], false)
         .unwrap();
     let egress::Dialing::Done(done) = policy.dialing(&dial, &[&free, &elsewhere]) else {
-        unreachable!("no name is looked up for it");
+        panic!("no name is looked up for it");
     };
     let refused = done.unwrap_err();
     assert!(!refused.message.contains(TOKEN));
     let egress::Refusal::Misdirected(misdirected) = refused.kind else {
-        unreachable!("{} is no secret's refusal", refused.message);
+        panic!("{} is no secret's refusal", refused.message);
     };
     assert_eq!(misdirected.reason, "unlisted");
     assert_eq!(misdirected.secret.as_deref(), Some("api"));
@@ -384,7 +474,7 @@ fn delivered() -> webhook::Verified {
             secret: &held,
             id: None,
         }],
-        now: "2026-03-01T12:00:00Z".to_owned(),
+        now: at(DELIVERED),
         tolerance: None,
         most_signatures: None,
         target: None,
@@ -395,12 +485,15 @@ fn delivered() -> webhook::Verified {
 #[test]
 fn a_delivery_with_no_id_is_neither_kept_nor_released() {
     let verified = delivered();
-    let proven = verified.proven();
+    let proven = verified.proven().unwrap();
     assert!(matches!(proven.proof, webhook::Proof::Presented));
     assert_eq!(proven.id, None);
+    // The SHA-256 of `{}`, the body it was checked with.
+    let digest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+    assert_eq!(proven.digest.as_deref(), Some(digest));
     // Nothing tells one from the next, so neither asks the store.
-    let webhook::Once::Done(Err(refused)) = verified.once("2026-03-02T12:00:00Z") else {
-        unreachable!("there is no id to ask of");
+    let webhook::Once::Done(Err(refused)) = verified.once(at(KEPT)) else {
+        panic!("there is no id to ask of");
     };
     assert!(matches!(refused.kind, webhook::Refusal::Unidentified));
     assert!(matches!(verified.release(), webhook::Release::Done(_)));
@@ -411,12 +504,11 @@ fn a_delivery_with_no_id_is_neither_kept_nor_released() {
 fn signed() -> webhook::Verified {
     let vendor = || webhook::Sender::Vendor("standard_webhooks".to_owned());
     let held = secret::Secret::of_text(&format!("whsec_{}", "YWFh".repeat(8)), None);
-    let at = "2026-03-01T12:00:00Z".to_owned();
     let signing = webhook::Signing {
         sender: vendor(),
         key: webhook::SendingKey::Secret(&held),
         key_id: None,
-        at: at.clone(),
+        at: at(DELIVERED),
         id: Some("msg_1".to_owned()),
         target: None,
     };
@@ -431,7 +523,7 @@ fn signed() -> webhook::Verified {
             secret: &held,
             id: None,
         }],
-        now: at,
+        now: at(DELIVERED),
         tolerance: None,
         most_signatures: None,
         target: None,
@@ -444,21 +536,24 @@ fn kept(
     verified: &webhook::Verified,
     kept: Result<bool, &str>,
 ) -> Result<webhook::Verified, webhook::Failure> {
-    let webhook::Once::Asks(insertion) = verified.once("2026-03-02T12:00:00Z") else {
-        unreachable!("the store is asked of an id");
+    let webhook::Once::Asks(insertion) = verified.once(at(KEPT)) else {
+        panic!("the store is asked of an id");
     };
-    assert_eq!(Some(insertion.id()), verified.proven().id);
-    assert_eq!(insertion.until(), "2026-03-02T12:00:00Z");
+    assert_eq!(Some(insertion.id()), verified.proven().unwrap().id);
+    assert_eq!(insertion.until().milliseconds, KEPT);
     match webhook::Insertion::answer(insertion, kept) {
         webhook::Once::Done(done) => done,
-        webhook::Once::Asks(_) => unreachable!("one answer settles it"),
+        webhook::Once::Asks(_) => panic!("one answer settles it"),
     }
 }
 
 #[test]
 fn a_delivery_is_kept_once_and_forgotten() {
     let verified = signed();
-    assert!(matches!(verified.proven().proof, webhook::Proof::Signed));
+    assert!(matches!(
+        verified.proven().unwrap().proof,
+        webhook::Proof::Signed
+    ));
     let accepted = kept(&verified, Ok(true)).unwrap();
     let replayed = kept(&accepted, Ok(false)).unwrap_err();
     assert!(matches!(replayed.kind, webhook::Refusal::Replayed));
@@ -469,40 +564,60 @@ fn a_delivery_is_kept_once_and_forgotten() {
 
     for (answer, forgotten) in [(Ok(()), true), (Err("down"), false)] {
         let webhook::Release::Asks(removal) = accepted.release() else {
-            unreachable!("the store is asked to forget an id");
+            panic!("the store is asked to forget an id");
         };
-        assert_eq!(Some(removal.id()), accepted.proven().id);
+        assert_eq!(Some(removal.id()), accepted.proven().unwrap().id);
         let webhook::Release::Done(done) = webhook::Removal::answer(removal, answer) else {
-            unreachable!("one answer settles it");
+            panic!("one answer settles it");
         };
         assert_eq!(done.is_ok(), forgotten);
     }
 }
 
+/// The vector of a token signed with Ed25519, its seams removed. A vector
+/// writes no credential whole, so a scanner reads none in it.
+fn ed25519() -> serde_json::Value {
+    let vector = include_str!("../../../../vectors/openid/check/accepted-with-ed25519.json");
+    let vector: serde_json::Value = serde_json::from_str(&vector.replace("<>", "")).unwrap();
+    let mut input = vector["input"].clone();
+    crate::time::placed(&mut input, "now");
+    input
+}
+
 #[test]
 fn an_id_token_says_who_it_is_of() {
-    // A vector writes no credential whole, so a scanner reads none in it.
-    let vector = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(&vector.replace("<>", "")).unwrap();
-    let given = &vector["input"]["id_token"];
+    let given = ed25519();
     let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
     let mut rules = given.clone();
     rules["profile"] = json!("id_token");
-    rules["now"] = vector["input"]["now"].clone();
-    let rules: webhook::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
-    let token = webhook::check_id_token(&held, &given["jwks"].to_string(), &rules).unwrap();
-    assert_eq!(token.issuer(), given["issuers"][0].as_str().unwrap());
+    let rules: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let token = openid::check(&held, &given["jwks"].to_string(), &rules).unwrap();
     assert_eq!(
-        token.subject().as_deref(),
+        token.issuer().unwrap(),
+        given["issuers"][0].as_str().unwrap()
+    );
+    assert_eq!(
+        token.subject().unwrap().as_deref(),
         Some("repo:org/plugin:ref:refs/heads/main")
     );
     assert_eq!(token.claim("repository").as_deref(), Some("org/plugin"));
     assert_eq!(token.claim("nothing"), None);
+    assert_eq!(
+        token.id(),
+        "openid:77ab68480ce6190f65d4e5714515cd6e57822e537f22cf1daaa2927af0380458"
+    );
+    assert_eq!(token.until().milliseconds, 1_800_000_360_000);
+    // Taken once, it is a delivery presented under `openid`.
+    let proven = webhook::id_token_verified(&token).proven().unwrap();
+    assert!(matches!(proven.proof, webhook::Proof::Presented));
+    assert_eq!(proven.id, Some(token.id()));
+    let until = proven.until.map(|until| until.milliseconds);
+    assert_eq!(until, Some(token.until().milliseconds));
 
     // Keys nested past what JSON is read to are refused, and end no instance.
     for jwks in ["no JSON", "[".repeat(1_000_000).as_str()] {
-        let refused = webhook::check_id_token(&held, jwks, &rules).unwrap_err();
-        assert!(matches!(refused.kind, webhook::Refusal::Request));
+        let refused = openid::check(&held, jwks, &rules).unwrap_err();
+        assert!(matches!(refused.kind, openid::Refusal::Request));
     }
 
     // Of two patterns of one claim neither is passed over.
@@ -511,27 +626,47 @@ fn an_id_token_says_who_it_is_of() {
         let claim = ("repository".to_owned(), pattern.to_owned());
         twice.claims.push(claim);
     }
-    let refused = webhook::check_id_token(&held, &given["jwks"].to_string(), &twice).unwrap_err();
-    assert!(matches!(refused.kind, webhook::Refusal::Request));
+    let refused = openid::check(&held, &given["jwks"].to_string(), &twice).unwrap_err();
+    assert!(matches!(refused.kind, openid::Refusal::Request));
+}
+
+#[test]
+fn a_refusal_names_what_it_is_about_and_which_time() {
+    let given = ed25519();
+    let held = secret::Secret::of_text(given["token"].as_str().unwrap(), None);
+    let mut rules = given.clone();
+    rules["profile"] = json!("id_token");
+    rules["now"] = json!({ "milliseconds": 1_800_000_361_000_i64 });
+    let late: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let refused = openid::check(&held, &given["jwks"].to_string(), &late).unwrap_err();
+    assert!(matches!(
+        refused.kind,
+        openid::Refusal::OutsideTolerance(openid::Timing::Expired)
+    ));
+    let told = refused.said.unwrap();
+    assert_eq!(told.messages[0].id, "openid.refused.outside_tolerance");
+    rules["now"] = given["now"].clone();
+    rules["claims"] = json!({ "repository": "other/*" });
+    let claimed: openid::Rules<'_> = surface::typed(&rules.to_string(), &[]).unwrap();
+    let refused = openid::check(&held, &given["jwks"].to_string(), &claimed).unwrap_err();
+    assert!(matches!(refused.kind, openid::Refusal::WrongClaim(claim) if claim == "repository"));
 }
 
 #[test]
 fn the_algorithms_a_token_is_checked_with_are_told() {
-    assert!(webhook::is_token_algorithm("ES256"));
-    assert!(!webhook::is_token_algorithm("HS256"));
+    assert!(openid::is_algorithm("ES256"));
+    assert!(!openid::is_algorithm("HS256"));
 }
 
 #[test]
 fn the_vendors_there_is_a_scheme_for_are_told() {
-    let vendors = surface::written(&webhook::vendors());
+    let vendors = surface::written(&webhook::vendors().unwrap());
     assert_eq!(vendors, lunarlight_bridge::webhook::vendors());
 }
 
 #[test]
 fn an_issuer_s_keys_are_checked_before_they_are_kept() {
-    let vector = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
-    let vector: serde_json::Value = serde_json::from_str(vector).unwrap();
-    let jwks = vector["input"]["id_token"]["jwks"].to_string();
+    let jwks = ed25519()["jwks"].to_string();
     webhook::check_jwks(jwks.as_bytes()).unwrap();
     webhook::check_jwks(b"no JSON").unwrap_err();
 }
@@ -544,7 +679,7 @@ fn an_issuer_s_keys_reach_the_engine_as_they_are_published() {
         audience: "https://acme.example/push".to_owned(),
         email: "push@acme.example".to_owned(),
         issuers: None,
-        now: "2026-03-01T12:00:00Z".to_owned(),
+        now: at(DELIVERED),
     };
     let refused = webhook::verify_token(&pushed).unwrap_err();
     assert!(matches!(refused.kind, webhook::Refusal::UnusableKey));
@@ -559,7 +694,7 @@ fn a_bot_s_keys_are_read_as_an_issuer_s_are() {
             cloud: webhook::Cloud::Public,
             app_id: "b07f0000-1111-2222-3333-444455556666".to_owned(),
             channel: "msteams".to_owned(),
-            now: "2026-03-01T12:00:00Z".to_owned(),
+            now: at(DELIVERED),
         })
         .unwrap_err()
         .kind
@@ -574,19 +709,17 @@ fn a_bot_s_keys_are_read_as_an_issuer_s_are() {
 #[test]
 fn a_bound_that_is_no_finite_number_is_refused_and_not_left_out() {
     for bound in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        for (tolerance, most_signatures) in [(Some(bound), None), (None, Some(bound))] {
-            let delivery = webhook::Delivery {
-                sender: webhook::Sender::Vendor("standard_webhooks".to_owned()),
-                headers: Vec::new(),
-                keys: Vec::new(),
-                now: "2026-03-01T12:00:00Z".to_owned(),
-                tolerance,
-                most_signatures,
-                target: None,
-            };
-            let refused = webhook::verify(&delivery, b"{}").unwrap_err();
-            assert!(matches!(refused.kind, webhook::Refusal::Request));
-        }
+        let delivery = webhook::Delivery {
+            sender: webhook::Sender::Vendor("standard_webhooks".to_owned()),
+            headers: Vec::new(),
+            keys: Vec::new(),
+            now: at(DELIVERED),
+            tolerance: None,
+            most_signatures: Some(bound),
+            target: None,
+        };
+        let refused = webhook::verify(&delivery, b"{}").unwrap_err();
+        assert!(matches!(refused.kind, webhook::Refusal::Request));
     }
 }
 
@@ -603,7 +736,7 @@ fn resolved_with(
         functions: vec!["test:function".to_owned()],
     };
     let messageformat::Formatting::Asks(question) = message.format(&writing) else {
-        unreachable!("the function is the application's");
+        panic!("the function is the application's");
     };
     let answer = messageformat::Answer::Resolved(messageformat::Resolved {
         value: messageformat::Value::Text("a".to_owned()),
@@ -615,7 +748,7 @@ fn resolved_with(
     });
     match messageformat::Question::answer(question, &answer) {
         messageformat::Formatting::Done(done) => done,
-        messageformat::Formatting::Asks(_) => unreachable!("one answer writes it"),
+        messageformat::Formatting::Asks(_) => panic!("one answer writes it"),
     }
 }
 
@@ -691,151 +824,6 @@ fn a_chain_of_more_problems_than_are_read_is_refused() {
     assert!(matches!(refused.kind, problem::Refusal::Request));
 }
 
-/// A collector whose header is a secret.
-fn collector() -> trace::Endpoint {
-    let held = secret::Secret::of_text(TOKEN, None);
-    let endpoint = trace::Endpoint::new(
-        trace::Encoding::Json,
-        &secret::Text::Plain(COLLECTOR.to_owned()),
-        &[("authorization".to_owned(), &held)],
-    )
-    .unwrap();
-    assert_eq!(endpoint.host(), "collector.example");
-    endpoint
-}
-
-/// A service that says no more than its name.
-fn service() -> trace::Service {
-    surface::typed(r#"{ "service": "s", "resource": [], "limits": {} }"#, &[]).unwrap()
-}
-
-/// A tracer of the collector.
-fn tracer() -> trace::Tracer {
-    let redactor = redact::Redactor::new(&rules()).unwrap();
-    trace::Tracer::new(&service(), false, &collector(), &redactor).unwrap()
-}
-
-/// A span begun and ended, and taken as a batch.
-fn exported(tracer: &trace::Tracer) -> trace::Batch {
-    let begun = trace::Begun {
-        name: "work".to_owned(),
-        kind: trace::SpanKind::Internal,
-        parent: None,
-    };
-    assert_eq!(tracer.pending(), 0);
-    let span = tracer.begin(&begun, &[1; 24], 0.0).unwrap().unwrap();
-    assert!(span.is_recording());
-    span.name("worked");
-    span.end(1.0);
-    assert!(!span.is_recording());
-    assert_eq!(tracer.pending(), 1);
-    assert!(!tracer.due(1.0), "it has not waited");
-    assert!(tracer.due(1e12));
-    tracer.take().unwrap()
-}
-
-#[test]
-fn a_batch_lends_its_credential_as_a_handle() {
-    let batch = exported(&tracer());
-    assert!(matches!(batch.signal(), trace::Signal::Traces));
-    assert_eq!(batch.records(), 1);
-    assert_eq!(batch.host(), "collector.example");
-    let body = String::from_utf8(batch.body()).unwrap();
-    assert!(body.contains("worked"));
-    let request = batch.request();
-    assert_eq!(request.method, "POST");
-    // The whole address is a secret, however it was handed over.
-    let secret::AnsweredText::Pieces(address) = &request.url else {
-        unreachable!("the address is written plain");
-    };
-    assert!(
-        matches!(&address[..], [secret::AnsweredPiece::Secret(held)] if held.expose() == COLLECTOR.as_bytes())
-    );
-    assert!(!format!("{request:?}").contains(TOKEN));
-    let lent = request.headers.iter().find_map(|(name, text)| match text {
-        secret::AnsweredText::Pieces(pieces) if name == "authorization" => pieces.first(),
-        _ => None,
-    });
-    assert!(
-        matches!(lent, Some(secret::AnsweredPiece::Secret(held)) if held.expose() == TOKEN.as_bytes())
-    );
-}
-
-#[test]
-fn records_wait_until_they_are_due_and_are_taken_as_logs() {
-    let redactor = redact::Redactor::new(&rules()).unwrap();
-    let logger = trace::Logger::new(&service(), &collector(), &redactor).unwrap();
-    assert_eq!(logger.pending(), 0);
-    let emitted = trace::Emitted {
-        severity: trace::Severity::Info,
-        body: "sent".to_owned(),
-        attributes: Vec::new(),
-        context: None,
-    };
-    for _ in 0..2 {
-        logger.emit(&emitted, 0.0).unwrap();
-    }
-    assert_eq!(logger.pending(), 2);
-    assert!(!logger.due(0.0), "none of them has waited");
-    assert!(logger.due(1e12));
-    let batch = logger.take().unwrap();
-    assert!(matches!(batch.signal(), trace::Signal::Logs));
-    assert_eq!((batch.records(), logger.pending()), (2, 0));
-    assert_eq!(logger.counts().ended, 2);
-}
-
-#[test]
-fn what_was_counted_is_taken_as_metrics() {
-    let redactor = redact::Redactor::new(&rules()).unwrap();
-    let cumulative = trace::Temporality::Cumulative;
-    let meter = trace::Meter::new(&service(), cumulative, &redactor, 0.0).unwrap();
-    let counter = meter.counter("sent", "", "");
-    counter.add(1, &[]).unwrap();
-    let batch = meter.take(&collector(), 1.0).unwrap();
-    assert!(matches!(batch.signal(), trace::Signal::Metrics));
-}
-
-#[test]
-fn an_export_the_collector_refuses_says_what_was_lost() {
-    let tracer = tracer();
-    let batch = exported(&tracer);
-    let refused = trace::Response {
-        status: 400,
-        headers: Vec::new(),
-        body: Vec::new(),
-    };
-    let failure = tracer.settle(batch.records(), Ok(&refused)).unwrap_err();
-    let trace::ExportRefusal::Refused(lost) = failure.kind else {
-        unreachable!("{failure:?} is no refusal of the collector's");
-    };
-    assert_eq!(
-        (lost.records, lost.status, lost.may_pass),
-        (1, Some(400), false)
-    );
-    let batch = exported(&tracer);
-    let failure = tracer.settle(batch.records(), Err(&trace::Unanswered::TimedOut));
-    assert!(matches!(
-        failure.unwrap_err().kind,
-        trace::ExportRefusal::Unanswered(lost) if lost.may_pass
-    ));
-    let counts = tracer.counts();
-    assert_eq!((counts.ended, counts.failed), (2, 2));
-}
-
-#[test]
-fn a_context_is_carried_on() {
-    let context = trace::Handed {
-        traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01".to_owned(),
-        tracestate: "a=1".to_owned(),
-        remote: true,
-    };
-    let headers = trace::carried(&context).unwrap();
-    let read = trace::received(&headers).unwrap().unwrap();
-    assert_eq!(read.traceparent, context.traceparent);
-    let again = tracer().carried_on(&headers).unwrap().unwrap();
-    assert_eq!(again.span_id, "b7ad6b7169203331");
-}
-
 #[test]
 fn a_signed_address_is_lent_and_replaced() {
     let base = secret::Secret::of_text("https://media.example/show/main.m3u8?sig=4f9a", None);
@@ -892,8 +880,10 @@ fn a_zone_is_read_from_its_file() {
     utc.extend([0, 0, 0, 0, 0, 0]);
     utc.extend(*b"UTC\0");
     let zone = schedule::Zone::tzif(&utc).unwrap();
-    let fires = zone.fires("0 12 * * *", "2026-03-01T00:00:00Z", 1).unwrap();
-    assert_eq!(fires, ["2026-03-01T12:00:00Z"]);
+    let midnight = at(DELIVERED - 43_200_000);
+    let fires = zone.fires("0 12 * * *", midnight, 1).unwrap();
+    let fires: Vec<i64> = fires.iter().map(|one| one.milliseconds).collect();
+    assert_eq!(fires, [DELIVERED]);
 }
 
 #[test]
@@ -917,13 +907,13 @@ fn a_message_given_another_names_it_by_its_place_among_those_said() {
         messageformat::Message::parse("Hello {$name", messageformat::Syntax::Mf2).unwrap_err();
     let told = refused.said.unwrap();
     let at = &told.messages[0];
-    assert_eq!(at.id, "messageformat.at");
+    assert_eq!(at.id, "lines.on_line");
     let argument = |name: &str| {
         let given = at.arguments.iter().find(|given| given.name == name);
         given.and_then(|given| given.value.clone())
     };
-    assert!(matches!(argument("at"), Some(said::Value::Whole(12))));
-    let Some(said::Value::Message(place)) = argument("what") else {
+    assert!(matches!(argument("line"), Some(said::Value::Whole(1))));
+    let Some(said::Value::Message(place)) = argument("fault") else {
         panic!("what is wrong is a message of its own");
     };
     let place = usize::try_from(place).unwrap();

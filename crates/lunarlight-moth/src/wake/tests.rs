@@ -29,6 +29,35 @@ fn a_wake_names_its_job_and_its_instant() {
 }
 
 #[test]
+fn a_wake_fires_at_its_instant_or_at_once_where_that_has_passed() {
+    let wake = Wake::at("merge", minute());
+    assert_eq!(wake.fires_at(UNIX_EPOCH), minute());
+    assert_eq!(wake.fires_at(minute()), minute());
+    let later = minute() + Duration::from_secs(1);
+    assert_eq!(wake.fires_at(later), later);
+}
+
+#[test]
+fn a_host_that_waits_for_no_instant_names_the_job_it_does_not_run() {
+    let (lines, sink) = crate::log::kept();
+    let app = App::new(()).log(move |line: &lunarlight_log::Line| sink.write(line));
+    app.unwoken(&Wake::at("merge", minute()));
+    let lines = lines.lock().unwrap();
+    let [line] = lines.as_slice() else {
+        panic!("one line is logged: {lines:?}");
+    };
+    assert_eq!(line.level(), lunarlight_log::Level::Warning);
+    assert_eq!(
+        line.text(),
+        "the job `merge` was to be woken, and is not: its host waits for no instant"
+    );
+    assert_eq!(
+        line.attributes(),
+        [("moth.job.name", lunarlight_trace::Value::from("merge"))]
+    );
+}
+
+#[test]
 fn the_last_wake_put_on_an_answer_is_the_one_taken_off() {
     let mut response = Response::default();
     Wake::at("merge", minute()).on(&mut response);

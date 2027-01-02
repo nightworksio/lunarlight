@@ -13,7 +13,7 @@ use lunarlight_store::{FailedKind, Kv, Limit, Limiter, Rate, RecordError};
 use lunarlight_token::Hash;
 
 use crate::kind;
-use crate::refused::{SignInRefusal, stored};
+use crate::refused::{SignInError, stored};
 
 /// One more counted against each limit of `chain`, by the subject beside
 /// it, in `kv` below `below` and by `clock`.
@@ -24,14 +24,14 @@ use crate::refused::{SignInRefusal, stored};
 ///
 /// # Errors
 ///
-/// [`SignInRefusal::Throttled`] past a limit, and [`SignInRefusal::Store`]
+/// [`SignInError::Throttled`] past a limit, and [`SignInError::Store`]
 /// where the store did not answer or keeps no count at a limit's key.
 pub(crate) async fn held<K, C>(
     kv: &K,
     clock: &C,
     below: &[String],
     chain: &[(&Limit, &str)],
-) -> Result<(), SignInRefusal>
+) -> Result<(), SignInError>
 where
     K: Kv + ?Sized,
     C: Clock + ?Sized,
@@ -39,17 +39,17 @@ where
     let limiter = Limiter::new(kv, clock, below.to_vec());
     match limiter.admit(chain, 1).await {
         Ok(verdict) if verdict.admitted() => Ok(()),
-        Ok(verdict) => Err(SignInRefusal::Throttled {
+        Ok(verdict) => Err(SignInError::Throttled {
             wait: verdict.wait(),
         }),
         Err(RecordError::Store(error) | RecordError::Unsettled(error)) => Err(stored(&error)),
         // Every try lost to another request that counted first: those
         // are done within the second.
-        Err(RecordError::Contended { .. }) => Err(SignInRefusal::Throttled {
+        Err(RecordError::Contended { .. }) => Err(SignInError::Throttled {
             wait: Some(Duration::from_secs(1)),
         }),
         // What is kept at the limit's key is no count of it.
-        Err(_) => Err(SignInRefusal::Store {
+        Err(_) => Err(SignInError::Store {
             failed: FailedKind::Refused,
         }),
     }

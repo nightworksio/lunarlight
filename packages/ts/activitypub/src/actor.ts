@@ -16,7 +16,7 @@
 // server.
 
 import { refused } from './error.ts';
-import { fetch } from './fetch.ts';
+import { fetching } from './fetch.ts';
 import { documentOf } from './id.ts';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { type Json, type JsonObject } from '@nightworksio/lunarlight-json';
@@ -247,9 +247,9 @@ export class Claimed {
         this.key = key;
     }
 
-    /** The request for the owner's document, as {@link fetch} makes it. */
+    /** The request for the owner's document, as {@link fetching} makes it. */
     fetch(rules: Rules, agent: string): HttpRequest {
-        return fetch(this.owner, rules, agent);
+        return fetching(this.owner, rules, agent);
     }
 
     /** The key, held by its owner, where `body`, the owner's own document, lists it, with no other owner. */

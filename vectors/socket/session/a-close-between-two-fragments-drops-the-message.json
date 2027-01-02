@@ -1,0 +1,40 @@
+{
+  "component": "socket",
+  "case": "session/a-close-between-two-fragments-drops-the-message",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "010348656c880203e880026c6f"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "888237fa213d3412"
+      },
+      {
+        "closed": 1000
+      },
+      {
+        "closed": 1000
+      }
+    ]
+  }
+}

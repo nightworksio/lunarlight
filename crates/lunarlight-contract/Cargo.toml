@@ -1,0 +1,69 @@
+[package]
+name = "lunarlight-contract"
+description = "An API's routes as a contract: OpenAPI 3.1 and 3.2 written and read, a diff that fails a breaking change, and clients in Rust, TypeScript, PHP and Python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+keywords = ["openapi", "api", "contract", "client", "diff"]
+categories = ["web-programming", "development-tools"]
+
+[features]
+# An error and a breaking change explain themselves as a
+# `lunarlight_problem::Problem`. Off by default, so that taking this crate
+# never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# Each language a client is written in, a name cased for it and a literal
+# written in it, and the types of a client generated from the model.
+lunarlight-codegen.workspace = true
+# The path template each operation is the route of, the day one goes, and
+# whether each request names an `Idempotency-Key`.
+lunarlight-http.workspace = true
+# Each type's schema read, its references moved, and the OpenAPI document
+# written and read back.
+lunarlight-json.workspace = true
+# The words a name is told apart by.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
+# The types read as one schema, its model, and two models compared.
+lunarlight-schema.workspace = true
+# A name or a place of a document somebody else wrote, shown with nothing
+# hidden in it.
+lunarlight-shown.workspace = true
+# A type with its schema, which an operation reads and answers with, and the
+# formats it names held to the ones that are known.
+lunarlight-typed.workspace = true
+
+[dev-dependencies]
+# The grammars of TypeScript, PHP and Rust, which read back every file of
+# a client written in each.
+oxc_allocator.workspace = true
+oxc_parser.workspace = true
+oxc_span.workspace = true
+php-rs-parser.workspace = true
+syn.workspace = true
+# The run of a client in Python and in PHP by its own program, which
+# tests/clients.mjs drives, the server a client in Rust is sent to, and
+# every vector answered.
+lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+# The client of an application's own page, which a written client is sent
+# through, and the token it sends along.
+lunarlight-client.workspace = true
+lunarlight-secret.workspace = true
+# What the client in Rust that the tests compile is written with, and the
+# types a body is read into.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

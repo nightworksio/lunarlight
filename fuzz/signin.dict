@@ -1,0 +1,11 @@
+# What a request proves itself with.
+"Bearer "
+"bearer "
+"Basic "
+"same-origin"
+"cross-site"
+"https://notes.example"
+"null"
+"application/x-www-form-urlencoded"
+"_csrf="
+"POST"

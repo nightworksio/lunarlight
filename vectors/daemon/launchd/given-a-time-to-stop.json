@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "launchd/given-a-time-to-stop",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "stop": 30
+  },
+  "expect": {
+    "ok": "<!-- Written by acme; sha256 76e05c2241c13fd3c32729dfc79cd5cb5f8d8e4876c4f7dc032695b93f1dba1d\n-->\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>Label</key>\n\t<string>nl.acme.agent</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/acme/agent</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<true/>\n\t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\t<key>ExitTimeOut</key>\n\t<integer>30</integer>\n</dict>\n</plist>\n"
+  }
+}

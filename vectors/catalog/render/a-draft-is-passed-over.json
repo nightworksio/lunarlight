@@ -1,0 +1,23 @@
+{
+  "component": "catalog",
+  "case": "render/a-draft-is-passed-over",
+  "input": {
+    "catalogs": [
+      {
+        "catalog.toml": "prefix = \"acme\"\n",
+        "en.toml": "[a]\nnote = \"Said.\"\nmessage = 'closed'\n",
+        "nl.toml": "[a]\nmessage = 'gesloten'\nstate = \"draft\"\nsource = \"c3eefb58d7c42440\"\n"
+      }
+    ],
+    "said": {
+      "id": "acme.a"
+    },
+    "language": "nl"
+  },
+  "expect": {
+    "ok": {
+      "text": "closed",
+      "language": "en"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "component": "version",
+  "case": "form/refused-another-placeholder",
+  "input": {
+    "form": "ls{number}",
+    "versions": ["1.0-ls1"]
+  },
+  "expect": { "error": "syntax" }
+}

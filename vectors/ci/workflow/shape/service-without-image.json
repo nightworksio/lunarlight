@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/service-without-image",
+  "input": {
+    "text": "jobs:\n  a:\n    services:\n      b: {options: c}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 4
+  }
+}

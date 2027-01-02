@@ -4,14 +4,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { idnDomain } from '../src/format/idna.ts';
-import {
-    assertingFormats,
-    FORMATS,
-    holds,
-    isDateTime,
-    isUri,
-    isUriReference,
-} from '../src/formats.ts';
+import { assertingFormats, FORMATS, holds } from '../src/formats.ts';
 import { Limits, Schema } from '../src/index.ts';
 
 /** Whether `text` is of `format`, which is one of the formats asserted. */
@@ -114,6 +107,13 @@ test('a regex is one a pattern takes within its instructions', () => {
     expect(of('ipv6', 'x')).toBe(false);
 });
 
+test('no local part holds a character that hides or reorders text', () => {
+    for (const hidden of ['gpj\u202eexe', 'a\u200bb', '"a\ufeff"', 'a\u00a0b', '"a\u0085"']) {
+        expect(of('idn-email', `${hidden}@example.com`), hidden).toBe(false);
+    }
+    expect(of('idn-email', 'jos\u00e9.\u540d@example.com')).toBe(true);
+});
+
 test('a mailbox is one SMTP takes', () => {
     expect(of('email', '"a \\" b"@example.com')).toBe(true);
     expect(of('email', '"a \\"@example.com')).toBe(false);
@@ -193,14 +193,4 @@ test('a host name in any script holds U-labels alone, and is held to the Bidi ru
     expect(of('idn-hostname', 'a.'.repeat(200_000))).toBe(false);
     expect(of('idn-hostname', '\u00e9'.repeat(64))).toBe(false);
     expect(of('idn-email', `a@${'\u0660'.repeat(200_000)}`)).toBe(false);
-});
-
-test('a text is asked for its format without a schema', () => {
-    expect(isDateTime('2026-12-15T09:30:00Z')).toBe(true);
-    expect(isDateTime('2026-12-15')).toBe(false);
-    expect(isUri('https://example.com/a#b')).toBe(true);
-    expect(isUri('/a')).toBe(false);
-    expect(isUriReference('/a')).toBe(true);
-    expect(isUriReference('https://example.com')).toBe(true);
-    expect(isUriReference('a b')).toBe(false);
 });

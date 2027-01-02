@@ -6,17 +6,18 @@ import {
     EARLIEST_TIMESTAMP,
     LATEST_TIMESTAMP,
     nanosAt,
-} from '@nightworksio/lunarlight-bytes';
+    search,
+} from '@nightworksio/lunarlight-shared';
 
-import type { Alarm } from './alarm.ts';
+import type { Alarm, Related } from './alarm.ts';
+import { type IcalError, whole } from './error.ts';
 import type { Event } from './event.ts';
-import { type Occurrence, Window, expand } from './expand.ts';
+import { Held, type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
-import { Duration, held } from './value.ts';
-import { DAY } from './walk.ts';
+import { DAY, Duration, held } from './value.ts';
 import { UTC, type Zone } from './zone.ts';
 
-/** The most firings one answer lists; past them it is cut short. */
+/** The most firings one answer lists, the earliest; past them it is cut short. */
 export const MOST_FIRINGS = 10_000;
 
 /**
@@ -49,10 +50,35 @@ export interface Firing {
     readonly repeat: number;
 }
 
-/** The instants a calendar's alarms fire at within a window, in order, and whether a bound cut it. */
-export interface Alarms {
+/**
+ * The instants a calendar's alarms fire at within a window, in order, and whether a bound cut it.
+ * The alarms of an event that cannot be read are passed over, and {@link Alarms.unread} says why.
+ */
+export class Alarms {
     readonly fired: readonly Firing[];
+    /**
+     * Why each event that is passed over cannot be read, and on which line, in the order of the
+     * file. None of its alarms is answered, one set at a moment neither.
+     */
+    readonly unread: readonly IcalError[];
     readonly cutShort: boolean;
+
+    /** @internal */
+    constructor(fired: readonly Firing[], unread: readonly IcalError[], cutShort: boolean) {
+        this.fired = fired;
+        this.unread = unread;
+        this.cutShort = cutShort;
+    }
+
+    /**
+     * The same, read strictly: refused where an event is passed over.
+     *
+     * @throws {IcalError} why the first event of the file that cannot be read is not
+     */
+    strict(): this {
+        whole(this.unread);
+        return this;
+    }
 }
 
 /** A length's seconds, its days taken as 24 hours each, signed. */
@@ -73,12 +99,15 @@ function shifted(zone: Zone, base: number, length: Duration, times: number): num
 }
 
 /**
- * The firings found so far, at most one past {@link MOST_FIRINGS}: once that many are found, no more
- * is worked out. The package exports it to its tests alone.
+ * The earliest firings found so far, at most one past {@link MOST_FIRINGS}, by the instant each
+ * fires at and then the order each was found in, which is the order of those at one instant: the
+ * latest is let go once one past the most answered are held, as an expansion holds its
+ * occurrences. The package exports it to its tests alone.
  */
 export class Found {
     readonly #window: Window;
-    readonly fired: [number, Firing][] = [];
+    /** The firings held, earliest first, each with the instant it fires at. */
+    readonly #held: [number, Firing][] = [];
     /** How many instants were asked for: those worked out, and one past the most of them. */
     #tried = 0;
     /** Whether {@link MOST_FIRINGS_TRIED} were, after which none is. */
@@ -93,15 +122,17 @@ export class Found {
         return this.#tried;
     }
 
+    /** The firings held, earliest first. */
+    get fired(): Firing[] {
+        return this.#held.map(([, firing]) => firing);
+    }
+
     /**
-     * Counts one more instant to work out and says whether to: not once one past the most have been
-     * found, nor past the most that are worked out, which cuts the answer short. One asked for past
-     * them is counted too, so that the count says where the asking stopped.
+     * Counts one more instant to work out and says whether to: not past the most that are worked
+     * out, which cuts the answer short. One asked for past them is counted too, so that the count
+     * says where the asking stopped.
      */
     tries(): boolean {
-        if (this.fired.length > MOST_FIRINGS) {
-            return false;
-        }
         this.#tried += 1;
         if (this.#tried > MOST_FIRINGS_TRIED) {
             this.spent = true;
@@ -113,6 +144,9 @@ export class Found {
     /**
      * Each time `alarm`, the `index`th of `event`, fires within the window, from `first` on and
      * every repeat after it, on `zone`'s clock; the repeats before the window are counted past.
+     * Repeats a length of seconds apart, or none, are each no earlier than the one before, so once
+     * one is let go as no earlier than the latest held, so is every one after it, and none is
+     * worked out.
      */
     repeats(
         event: Event,
@@ -148,18 +182,22 @@ export class Found {
                 repeat: each,
             });
             // Where every repeat is at the same instant, one before the window is all of them.
-            if (where === 'past' || (where === 'before' && step === 0)) {
+            if (
+                where === 'past' ||
+                (where === 'before' && step === 0) ||
+                (where === 'after' && every.days === 0)
+            ) {
                 return;
             }
         }
     }
 
     /**
-     * Keeps the firing at `at` where it is in the window, and says where it is: `before` the window,
-     * `in` it, or `past` its end, which every later one is too. It is tried first, so no more than one
-     * past the most are kept.
+     * Holds the firing at `at` where it is in the window and among the earliest found, and says
+     * where it is: `before` the window, `in` it, `past` its end, which every later one is too, or
+     * `after` the latest held once one past the most are held, so that it is let go at once.
      */
-    #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' {
+    #keep(at: number | undefined, firing: Omit<Firing, 'at'>): 'before' | 'in' | 'past' | 'after' {
         if (at === undefined) {
             return 'past';
         }
@@ -170,7 +208,17 @@ export class Found {
         if (nanos < this.#window.from) {
             return 'before';
         }
-        this.fired.push([at, { ...firing, at: new Date(at * 1000) }]);
+        const held = this.#held;
+        if (held.length > MOST_FIRINGS && at >= Number(held.at(-1)?.[0])) {
+            return 'after';
+        }
+        // After every one held at or before it, so that those at one instant stay in the order
+        // they were found in.
+        const place = search(held.length, (each) => Number(held[each]?.[0]) <= at);
+        held.splice(place, 0, [at, { ...firing, at: new Date(at * 1000) }]);
+        if (held.length > MOST_FIRINGS + 1) {
+            held.pop();
+        }
         return 'in';
     }
 }
@@ -183,12 +231,12 @@ export class Found {
  */
 export function fired(
     calendar: Component,
-    events: readonly Event[],
     window: Window,
     lookup: (name: string) => string | undefined,
     found: Found = new Found(window),
 ): Alarms {
-    const [back, ahead] = reaches(events);
+    const events = new Held(calendar);
+    const [back, ahead] = reaches(events.events());
     // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
     const [from, until] = [asSecond(window.from), asSecond(window.until)];
     const widened = new Window(
@@ -196,23 +244,27 @@ export function fired(
         nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
         window.floating,
     );
-    const expansion = expand(calendar, widened, lookup);
+    const expansion = expand(calendar, widened, lookup, events);
+    const apart = new Apart();
     for (const occurrence of expansion.occurrences) {
-        if (occurrence.event.status() !== 'CANCELLED' && !relative(occurrence, found)) {
+        const { event } = occurrence;
+        if (event.status() !== 'CANCELLED' && !relative(occurrence, apart.of(event)[0], found)) {
             break;
         }
     }
     // An alarm at an instant fires from it alone, whatever the times of its event, so these are as
     // many as the alarms in the file, and only the repeats each looks at are tried.
-    for (const event of events.filter((each) => each.status() !== 'CANCELLED')) {
-        absolute(event, found);
+    for (const event of events.events().filter((each) => each.status() !== 'CANCELLED')) {
+        for (const [index, alarm, at] of apart.of(event)[1]) {
+            found.repeats(event, undefined, [index, alarm], at, UTC);
+        }
     }
-    // The sort is stable: firings at the same instant stay in the order they were found.
-    const all = found.fired.toSorted((a, b) => a[0] - b[0]).map(([, each]) => each);
-    return {
-        fired: all.slice(0, MOST_FIRINGS),
-        cutShort: expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
-    };
+    const all = found.fired;
+    return new Alarms(
+        all.slice(0, MOST_FIRINGS),
+        expansion.unread,
+        expansion.cutShort || all.length > MOST_FIRINGS || found.spent,
+    );
 }
 
 /**
@@ -235,36 +287,60 @@ function reaches(events: readonly Event[]): [back: number, ahead: number] {
     return [back, ahead];
 }
 
+/** An alarm set from a time of its event: which of the event's it is, how far, and from which end. */
+type FromTime = readonly [index: number, alarm: Alarm, offset: Duration, related: Related];
+
+/** An alarm set at an instant: which of its event's it is, and the instant, in seconds from 1970. */
+type AtMoment = readonly [index: number, alarm: Alarm, at: number];
+
 /**
- * Keeps in `found` the firings of the alarms relative to the start or the end of `occurrence`, and
- * says whether `found` may try more: once it may not, no later occurrence is tried either.
+ * Each event's alarms, those set from a time of it apart from those set at an instant, taken apart
+ * once for all the times of the event.
+ *
+ * An event may have ten thousand times and as many alarms as its file has components, and one set at
+ * an instant fires whatever the times are. So each time looks at the first alone: to pass the others
+ * over at each time would be work the instants tried do not count.
  */
-function relative(occurrence: Occurrence, found: Found): boolean {
-    const event = occurrence.event;
-    for (const [index, alarm] of event.alarms().entries()) {
-        const trigger = alarm.trigger();
-        if (!('offset' in trigger)) {
-            continue;
+class Apart {
+    readonly #of = new Map<Event, readonly [readonly FromTime[], readonly AtMoment[]]>();
+
+    /** The alarms of `event` set from a time of it, and those set at an instant. */
+    of(event: Event): readonly [readonly FromTime[], readonly AtMoment[]] {
+        let apart = this.#of.get(event);
+        if (apart === undefined) {
+            const fromTime: FromTime[] = [];
+            const atMoment: AtMoment[] = [];
+            for (const [index, alarm] of event.alarms().entries()) {
+                const trigger = alarm.trigger();
+                if ('offset' in trigger) {
+                    fromTime.push([index, alarm, trigger.offset, trigger.related]);
+                } else {
+                    atMoment.push([index, alarm, trigger.at.getTime() / 1000]);
+                }
+            }
+            apart = [fromTime, atMoment];
+            this.#of.set(event, apart);
         }
+        return apart;
+    }
+}
+
+/**
+ * Keeps in `found` the firings of `alarms`, those of the event of `occurrence` set from its start or
+ * its end, and says whether `found` may try more: once it may not, no later occurrence is tried
+ * either.
+ */
+function relative(occurrence: Occurrence, alarms: readonly FromTime[], found: Found): boolean {
+    for (const [index, alarm, offset, related] of alarms) {
         if (!found.tries()) {
             return false;
         }
-        const base = trigger.related === 'END' ? occurrence.ends : occurrence.starts;
+        const base = related === 'END' ? occurrence.ends : occurrence.starts;
         const zone = occurrence.zone();
-        const first = shifted(zone, base.getTime() / 1000, trigger.offset, 1);
+        const first = shifted(zone, base.getTime() / 1000, offset, 1);
         if (first !== undefined) {
-            found.repeats(event, occurrence, [index, alarm], first, zone);
+            found.repeats(occurrence.event, occurrence, [index, alarm], first, zone);
         }
     }
     return true;
-}
-
-/** Keeps in `found` the firings of the alarms of `event` at an instant. */
-function absolute(event: Event, found: Found): void {
-    for (const [index, alarm] of event.alarms().entries()) {
-        const trigger = alarm.trigger();
-        if ('at' in trigger) {
-            found.repeats(event, undefined, [index, alarm], trigger.at.getTime() / 1000, UTC);
-        }
-    }
 }

@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test } from 'vitest';
 
@@ -23,6 +24,8 @@ import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 import { fake } from './fake.ts';
+
+const EPOCH = new Date(0);
 
 afterEach(async () => {
     await useWasm(undefined);
@@ -66,6 +69,12 @@ test('the bytes an id is drawn from are wiped once the module drew it', async ()
     expect([...given]).toEqual(new Array<number>(32).fill(0));
 });
 
+test('an id the module names where it handed none is its fault, never an id', async () => {
+    const json = JSON.stringify({ id: { secret: 1 }, key: 'x' });
+    expect(await useWasm({ ...fake(), sessionDraw: () => ({ json, secrets: ['id'] }) })).toBe(true);
+    expect(() => SessionId.draw((into) => into.fill(3))).toThrow(Fault);
+});
+
 test('a module of another version is refused, and the own code answers', async () => {
     expect(await useWasm(fake('0.0.0-other'))).toBe(false);
     expect(whyNot()).toContain('0.0.0-other');
@@ -104,13 +113,13 @@ test('every part of a request is handed over, a form with its tokens and without
     expect(site.check('POST', ['same-origin'], 'https://elsewhere.example')).toBe('own');
     // What is handed beside a request is the form's tokens, each once, and nothing else.
     expect(lent).toEqual([['token', 'token'], ['token'], []]);
-    expect(Limits.of().left(0, 10)).toBe(86_390);
+    expect(Limits.of().left(EPOCH, new Date(10_999))).toBe(86_390);
     expect(module.asked.at(-1)).toEqual({
         idle: 7200,
         absolute: 86_400,
-        created: 0,
-        seen: 0,
-        now: 10,
+        created: { milliseconds: 0 },
+        seen: { milliseconds: 0 },
+        now: { milliseconds: 10_999 },
     });
     expect(SessionKey.read(SessionKey.of('id').toString()).equals(SessionKey.of('id'))).toBe(true);
     expect(() => SessionKey.read('sha256:no')).toThrow(new SessionError('bad_key'));
@@ -126,5 +135,20 @@ test("what is none of the module's kinds is not read as the package's", async ()
             },
         }),
     ).toBe(true);
-    expect(() => Limits.of().standing(0, 0, 0)).toThrow(other);
+    expect(() => Limits.of().standing(EPOCH, EPOCH, EPOCH)).toThrow(other);
+});
+
+test('a module that broke off draws and judges nothing more', async () => {
+    const module = fake();
+    await useWasm({
+        ...module,
+        sessionKey: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(() => SessionKey.of('id')).toThrow(Fault);
+    expect(() => SessionId.draw()).toThrow(Fault);
+    expect(() => Limits.of().standing(EPOCH, EPOCH, EPOCH)).toThrow(Fault);
+    expect(module.asked).toEqual([]);
+    expect(whyNot()).toContain('the module broke off');
 });

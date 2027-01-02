@@ -10,34 +10,22 @@ const within = new Message('acme.within', 'within');
 
 test.each([
     [
-        messages.kindTooLarge(1),
-        'the file is longer than 1 byte',
-        'toml.kind.too_large',
-        { limit: 1 },
-    ],
-    [
-        messages.kindTooLarge(2),
-        'the file is longer than 2 bytes',
-        'toml.kind.too_large',
-        { limit: 2 },
-    ],
-    [
         messages.kindTooManyLines(1),
         'the file has more than 1 line',
         'toml.kind.too_many_lines',
-        { limit: 1 },
+        { most: 1 },
     ],
     [
         messages.kindTooManyLines(2),
         'the file has more than 2 lines',
         'toml.kind.too_many_lines',
-        { limit: 2 },
+        { most: 2 },
     ],
     [
         messages.kindTooDeep(80),
         'lists and tables are nested deeper than 80',
         'toml.kind.too_deep',
-        { limit: 80 },
+        { most: 80 },
     ],
     [messages.kindNoPath(), 'the path names no value', 'toml.kind.no_path', {}],
     [
@@ -47,6 +35,18 @@ test.each([
         {},
     ],
     [messages.kindKeyExists(), 'the table has that key already', 'toml.kind.key_exists', {}],
+    [
+        messages.kindNoSource(),
+        'the path in the file to take from names no value',
+        'toml.kind.no_source',
+        {},
+    ],
+    [
+        messages.kindSourceMismatch(),
+        'the path in the file to take from steps into a value of another kind',
+        'toml.kind.source_mismatch',
+        {},
+    ],
     [messages.reasonToml(), 'the TOML reader refuses the file', 'toml.reason.toml', {}],
     [
         messages.reasonRefusedSetting(),
@@ -98,12 +98,6 @@ test.each([
         {},
     ],
     [
-        messages.placed(2, 3, within),
-        'line 2, column 3: within',
-        'toml.placed',
-        { line: 2, column: 3, fault: { id: 'acme.within', arguments: {} } },
-    ],
-    [
         messages.placedSetting(2, 3, 's1', within),
         'line 2, column 3, setting s1: within',
         'toml.placed_setting',
@@ -114,6 +108,51 @@ test.each([
         'setting s1: within',
         'toml.setting',
         { setting: null, fault: { id: 'acme.within', arguments: {} } },
+    ],
+    [messages.fixToml(), 'Correct the file at that place, as TOML writes it.', 'toml.fix.toml', {}],
+    [
+        messages.fixRefusedSetting(),
+        'Change the setting at that place to one this application takes.',
+        'toml.fix.refused_setting',
+        {},
+    ],
+    [
+        messages.fixDuplicateKey(),
+        'Keep one of the two, or move one into the table it belongs in.',
+        'toml.fix.duplicate_key',
+        {},
+    ],
+    [
+        messages.fixUnknownField(),
+        'Take the setting out, or correct its name.',
+        'toml.fix.unknown_field',
+        {},
+    ],
+    [
+        messages.fixMissingField(),
+        'Add the setting to the table it belongs in.',
+        'toml.fix.missing_field',
+        {},
+    ],
+    [messages.fixDuplicateField(), 'Keep one of the two.', 'toml.fix.duplicate_field', {}],
+    [
+        messages.fixInvalidType(),
+        'Write the value as the type the setting takes, such as text in quotes.',
+        'toml.fix.invalid_type',
+        {},
+    ],
+    [messages.fixInvalidValue(), 'Write a value the setting takes.', 'toml.fix.invalid_value', {}],
+    [
+        messages.fixInvalidLength(),
+        'Give the setting as many items as it takes.',
+        'toml.fix.invalid_length',
+        {},
+    ],
+    [
+        messages.fixUnknownVariant(),
+        'Write one of the names the setting takes.',
+        'toml.fix.unknown_variant',
+        {},
     ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);

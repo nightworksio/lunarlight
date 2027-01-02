@@ -5,10 +5,10 @@
 use std::task::{Context, Poll};
 
 use lunarlight_clock::SystemClock;
+use lunarlight_log::{Level, Line};
 use lunarlight_moth::handover::{HostBody, Received, Sent, Target, TrustedHeaders};
 use lunarlight_moth::{
-    App, BodySource, Level, Limits, Line, Pieces, PolledTimer, Stalled, Taken, Unread, Unserved,
-    run,
+    App, BodySource, Limits, Pieces, PolledTimer, Stalled, Taken, Unread, Unserved, Wake, run,
 };
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
@@ -16,7 +16,7 @@ use wasip2::io::poll::Pollable;
 use wasip2::io::streams::{InputStream, OutputStream, StreamError};
 
 use crate::notes::{self, unfinished, worked};
-use crate::reading::{PART, any, asked, went};
+use crate::reading::{MOST_PART, any, asked, went};
 use crate::until::Until;
 
 /// What is sent for a request, and the application that answered it, if
@@ -29,6 +29,8 @@ use crate::until::Until;
 pub struct Exchange<C: Send + Sync + 'static> {
     sent: Sent,
     answering: Option<(App<C>, Option<Pieces>)>,
+    /// The job the answer wakes, which nothing took yet.
+    wake: Option<Wake>,
 }
 
 impl<C: Send + Sync + 'static> Exchange<C> {
@@ -38,6 +40,19 @@ impl<C: Send + Sync + 'static> Exchange<C> {
         Self {
             sent: Sent::from(unserved),
             answering: None,
+            wake: None,
+        }
+    }
+
+    /// Hands the application and the job its answer wakes to `with`, where it
+    /// wakes one: for a host whose platform runs a job later, which keeps it
+    /// before the answer is sent. One that no host takes is not run, and
+    /// [`send`](Self::send) has the application say so.
+    pub fn woken(&mut self, with: impl FnOnce(&App<C>, &Wake)) {
+        if let Some((app, _)) = &self.answering
+            && let Some(wake) = self.wake.take()
+        {
+            with(app, &wake);
         }
     }
 
@@ -47,7 +62,8 @@ impl<C: Send + Sync + 'static> Exchange<C> {
     /// instance ends when the handler returns, so nothing is kept for the
     /// next. What broke off, and the work that was cut, are lines of the
     /// standard error.
-    pub fn send(self, out: ResponseOutparam) {
+    pub fn send(mut self, out: ResponseOutparam) {
+        self.woken(App::unwoken);
         let Some((app, pieces)) = self.answering else {
             let until = Until::after(Limits::new().most_written().within());
             send(out, &self.sent, None, &until).ok();
@@ -103,13 +119,15 @@ pub fn answer<C: Send + Sync + 'static>(
                 let line = format!("{}: its body {why}", Unserved::Unread);
                 notes.push(app.host_line(Level::Warning, &line));
             }
-            let response = handed.response;
+            let mut response = handed.response;
+            let wake = Wake::taken(&mut response);
             let pieces = Pieces::held_by(&response);
             // A host of `wasi:http` holds a body to its length, and fails an
             // answer whose body is shorter, as that of a `HEAD` is.
             Exchange {
                 sent: Sent::answering(&method, response),
                 answering: Some((app, pieces)),
+                wake,
             }
         }
         Err(stalled) => {
@@ -249,7 +267,7 @@ impl BodySource for Asked {
         let Some((ready, stream)) = &self.stream else {
             return Poll::Ready(Some(Err(Unread::Broken)));
         };
-        Poll::Ready(part(stream, ready, PART, &self.until).transpose())
+        Poll::Ready(part(stream, ready, MOST_PART, &self.until).transpose())
     }
 }
 

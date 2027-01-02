@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/optional/bignum/float-comparison-with-high-precision",
+  "input": {
+    "description": "float comparison with high precision",
+    "schema": "{\"exclusiveMaximum\": 972783798187987123879878123.18878137}",
+    "tests": [
+      {
+        "description": "below the exclusive maximum is valid",
+        "data": "972783798187987123879878123.188781369"
+      },
+      {
+        "description": "comparison works for high numbers",
+        "data": "972783798187987123879878123.188781371"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

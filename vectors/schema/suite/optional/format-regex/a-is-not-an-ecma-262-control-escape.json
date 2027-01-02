@@ -1,0 +1,20 @@
+{
+  "component": "schema",
+  "case": "suite/optional/format-regex/a-is-not-an-ecma-262-control-escape",
+  "input": {
+    "description": "\\a is not an ECMA 262 control escape",
+    "schema": "{\"format\": \"regex\"}",
+    "formats": true,
+    "tests": [
+      {
+        "description": "when used as a pattern",
+        "data": "\"\\\\a\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false
+    ]
+  }
+}

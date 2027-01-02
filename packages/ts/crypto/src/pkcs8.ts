@@ -8,7 +8,7 @@
 // scalar on P-256 alone is imported as `P256_UNPAIRED_PKCS8_PREFIX` and the scalar: RFC 5915's
 // structure with no point in it, which the runtime works out.
 
-import { type Bytes, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same } from '@nightworksio/lunarlight-shared';
 import { HoldsSecret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {

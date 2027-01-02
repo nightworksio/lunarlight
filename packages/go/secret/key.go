@@ -40,6 +40,8 @@ var keyPrefixes = map[string]keyBody{
 	"AIza":        {"_-", 30},
 	"AKIA":        {"", 16},
 	"ASIA":        {"", 16},
+	"ATATT":       {"_=-", 41},
+	"ATBB":        {"", 24},
 	"GOCSPX-":     {"_-", 10},
 	"SG.":         {"._-", 61},
 	"cfat_":       {"_-", 40},
@@ -55,10 +57,22 @@ var keyPrefixes = map[string]keyBody{
 	"ghs_":        {"", 20},
 	"ghu_":        {"", 20},
 	"github_pat_": {"_", 20},
+	"glagent-":    {"._-", 20},
+	"glcbt-":      {"._-", 20},
+	"gldt-":       {"._-", 20},
+	"glft-":       {"._-", 20},
+	"glimt-":      {"._-", 20},
+	"gloas-":      {"._-", 20},
 	"glpat-":      {"._-", 20},
+	"glptt-":      {"._-", 20},
+	"glrt-":       {"._-", 20},
+	"glsoat-":     {"._-", 20},
 	"hf_":         {"", 34},
 	"lin_api_":    {"", 40},
 	"lin_oauth_":  {"", 40},
+	"mat_":        {"_", 20},
+	"mcr_":        {"_", 20},
+	"mct_":        {"_", 20},
 	"npm_":        {"", 36},
 	"pypi-AgEI":   {"_-", 61},
 	"rk_live_":    {"", 10},
@@ -75,10 +89,13 @@ var keyPrefixes = map[string]keyBody{
 	"sk-svcacct-": {"_-", 20},
 	"sk_live_":    {"", 10},
 	"sk_test_":    {"", 10},
+	"syt_":        {"_", 20},
 	"whsec_":      {"+=", 10},
 	"xapp-":       {"-", 10},
 	"xoxa-":       {"-", 10},
 	"xoxb-":       {"-", 10},
+	"xoxc-":       {"-", 10},
+	"xoxd-":       {"-", 10},
 	"xoxe-":       {"-", 10},
 	"xoxo-":       {"-", 10},
 	"xoxp-":       {"-", 10},
@@ -112,7 +129,7 @@ func (k *kinds) add(text string) {
 		switch b := text[at]; {
 		case isDigit(b):
 			k.digit = true
-		case isCapital(b):
+		case isCapital(rune(b)):
 			k.capital = true
 		default:
 			k.small = true
@@ -202,7 +219,7 @@ func holdsADrawnRun(text string, afterACommitWord bool) bool {
 // isMixed answers whether text holds two kinds of characters or three, of
 // digits, capitals and small letters.
 func isMixed(text string) bool {
-	digit := strings.ContainsAny(text, "0123456789")
+	digit := strings.ContainsAny(text, asciiDigits)
 	capital := strings.ContainsFunc(text, func(r rune) bool { return 'A' <= r && r <= 'Z' })
 	small := strings.ContainsFunc(text, func(r rune) bool { return 'a' <= r && r <= 'z' })
 	return digit && (capital || small) || capital && small
@@ -215,7 +232,7 @@ func isACommit(text string) bool {
 
 // isSmallHex answers whether b is a hexadecimal digit as a digest is written in.
 func isSmallHex(b byte) bool {
-	return isHex(b) && !isCapital(b)
+	return isHex(b) && !isCapital(rune(b))
 }
 
 // opensAsAKey answers whether a word of text opens with one of keyPrefixes,
@@ -296,7 +313,7 @@ func namesAHash(piece string) bool {
 // letters long on the average at the least, and what is drawn at random
 // changes case sooner.
 func isWords(piece string) bool {
-	letters := strings.TrimRight(piece, "0123456789")
+	letters := strings.TrimRight(piece, asciiDigits)
 	if letters == "" {
 		return true
 	}

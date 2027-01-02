@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/what-is-glued-to-a-string-over-lines-goes-with-it",
+  "input": {
+    "text": "password=\"one\ntwo\"three shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=\"[REDACTED]\n[REDACTED]\"[REDACTED] shown",
+      "report": {
+        "key:password": 3
+      }
+    }
+  }
+}

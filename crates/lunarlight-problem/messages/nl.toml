@@ -73,6 +73,21 @@ message = "{$code :lunarlight:quoted} legt niets uit; een code bestaat uit lette
 state = "reviewed"
 source = "0f6e19aa11f74489"
 
+[index.moved]
+message = "het type van {$code} is anders dan gepubliceerd; houd de index waar die is gepubliceerd, of geef het probleem een eigen code"
+state = "reviewed"
+source = "e2c08d1f489ea014"
+
+[index.recast]
+message = "{$code} wordt met een andere HTTP-status beantwoord dan gepubliceerd; geef het probleem een eigen code"
+state = "reviewed"
+source = "65eeb4740b8de92d"
+
+[index.misplaced]
+message = "het type van {$code :lunarlight:quoted} eindigt niet op # en de code in kleine letters, waar de kop ervan op de pagina staat"
+state = "reviewed"
+source = "001dd827df7b6da4"
+
 [file.unread]
 message = "Er is niets in het bestand gelezen."
 state = "reviewed"
@@ -139,14 +154,14 @@ state = "reviewed"
 source = "c6930f15281e27f5"
 
 [secret.missing.what]
-message = "Er is geen geheim met de naam {$name}."
+message = "Een geheim dat dit nodig heeft, is niet ingesteld."
 state = "reviewed"
-source = "1155598f48872f01"
+source = "b010b76a2f78ba1e"
 
 [secret.missing.todo]
-message = "Stel {$name} in op de plek waar dit platform zijn geheimen bewaart."
+message = "Stel het geheim uit het detail in op de plek waar dit platform zijn geheimen bewaart."
 state = "reviewed"
-source = "9c19b4a21c76f80b"
+source = "4221f2c84e8f084e"
 
 [secret.needed]
 message = "Wat het nodig heeft, kan niet zonder."
@@ -154,9 +169,9 @@ state = "reviewed"
 source = "cad50f9434a75c3c"
 
 [secret.clashing.what]
-message = "Het geheim {$name} is op meer dan één manier opgegeven."
+message = "Een geheim dat dit nodig heeft, is op meer dan één manier opgegeven."
 state = "reviewed"
-source = "5389d0eb6ae60b73"
+source = "5c88823ca2a07850"
 
 [secret.clashing.means]
 message = "Het is onduidelijk welke waarde is bedoeld, dus wordt er geen gebruikt."
@@ -164,14 +179,14 @@ state = "reviewed"
 source = "6cfe30995e91aa24"
 
 [secret.clashing.todo]
-message = "Houd één over van {$name}, {$name}_FILE, het bestand in de map met geheimen en dat in de geheimenopslag, en verwijder de rest."
+message = "Bewaar het geheim op één van de plekken uit het detail, en verwijder het van de andere."
 state = "reviewed"
-source = "f98ec3da17a5c727"
+source = "a093563044f9ef87"
 
 [secret.unreadable.what]
-message = "Het bestand met het geheim {$name} kon niet worden gelezen."
+message = "Het bestand met een geheim dat dit nodig heeft, kon niet worden gelezen."
 state = "reviewed"
-source = "c95d5243b585209c"
+source = "4bc95cc3186990e7"
 
 [secret.unreadable.todo]
 message = "Controleer of het bestand uit het detail bestaat en of dit proces het mag lezen."
@@ -179,9 +194,9 @@ state = "reviewed"
 source = "fda0ee3ce158168e"
 
 [secret.unavailable.what]
-message = "Het geheim {$name} kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
+message = "Een geheim dat dit nodig heeft, kon niet worden gelezen op de plek waar dit platform zijn geheimen bewaart."
 state = "reviewed"
-source = "fde833496d3eb52c"
+source = "094d4da316dc6686"
 
 [secret.unavailable.means]
 message = "Wat het nodig heeft, kan niet zonder, en er is op geen andere plek naar gezocht."
@@ -189,9 +204,9 @@ state = "reviewed"
 source = "640c5a47b9b30e76"
 
 [secret.unavailable.todo]
-message = "Controleer of de geheimenopslag antwoordt, en of dit proces {$name} daaruit mag lezen."
+message = "Controleer of de geheimenopslag antwoordt, en of dit proces het geheim uit het detail daaruit mag lezen."
 state = "reviewed"
-source = "76361f8ad3cf6c09"
+source = "69af48286f8a7c1d"
 
 [secret.unbound.what]
 message = "Een geheim is gebonden aan een host die geen losse hostnaam of los adres is."
@@ -209,21 +224,11 @@ state = "reviewed"
 source = "4ffe2c474b956937"
 
 [secret.misdirected.plain]
-message = "Het geheim {$name} zou over onversleuteld HTTP zijn verstuurd."
-state = "reviewed"
-source = "22426d51d6134844"
-
-[secret.misdirected.plain_unnamed]
 message = "Een geheim zou over onversleuteld HTTP zijn verstuurd."
 state = "reviewed"
 source = "8612f403898b059f"
 
 [secret.misdirected.elsewhere]
-message = "Het geheim {$name} zou naar een host zijn verstuurd waaraan het niet is gebonden."
-state = "reviewed"
-source = "346bb15859b24cfd"
-
-[secret.misdirected.elsewhere_unnamed]
 message = "Een geheim zou naar een host zijn verstuurd waaraan het niet is gebonden."
 state = "reviewed"
 source = "ad97deb3cf995d9e"
@@ -257,6 +262,16 @@ source = "0ac83e9e2fc6b711"
 message = "Stuur de structuur in haar geheel, zoals die is geschreven; bytes die onderweg zijn afgekapt, moeten opnieuw worden gestuurd."
 state = "reviewed"
 source = "c0fb6513d747cafc"
+
+[bytes.detail.short]
+message = "er zijn minder bytes over dan een leesactie noemt"
+state = "reviewed"
+source = "45861acc5dd57382"
+
+[bytes.detail.trailing]
+message = "er zijn bytes over na het einde van de structuur"
+state = "reviewed"
+source = "ccca1b89b51853f9"
 
 [cbor.what]
 message = "De CBOR kon niet worden gelezen."
@@ -297,6 +312,21 @@ source = "a9da6a1c81fb051d"
 message = "Geef de time-out meer dan geen tijd, en niet meer dan het detail zegt als dat een maximum noemt."
 state = "reviewed"
 source = "8ca25cfaf6d61610"
+
+[clock.detail.untimed]
+message = "een time-out duurt langer dan geen tijd"
+state = "reviewed"
+source = "817471dff40f37c0"
+
+[clock.detail.millis]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most :integer useGrouping=never} ms"
+state = "reviewed"
+source = "21c7a8330a69dc67"
+
+[clock.detail.lasting]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most}"
+state = "reviewed"
+source = "bc5d2f70cff657d5"
 
 [glob.what]
 message = "Een glob of een pad kon niet worden gebruikt."
@@ -422,6 +452,11 @@ source = "ccd87292f6cf7d06"
 message = "Probeer het opnieuw als ander werk klaar is, of geef het slot ruimte voor meer sleutels dan het detail noemt."
 state = "reviewed"
 source = "30848174ab62745a"
+
+[lock.detail]
+message = "er worden niet meer sleutels tegelijk vastgehouden of afgewacht dan {$most :integer useGrouping=never}"
+state = "reviewed"
+source = "3e99d32cfd84d7af"
 
 [rand.what]
 message = "Deze host gaf geen willekeurige bytes."

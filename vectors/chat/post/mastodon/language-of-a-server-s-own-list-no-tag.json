@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/language-of-a-server-s-own-list-no-tag",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language_unlisted": "zh_TW"
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_language"
+  }
+}

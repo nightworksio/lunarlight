@@ -1,13 +1,14 @@
 // A path template is read as the Rust crate `lunarlight-http` reads one, held to its own vectors.
 import { expect, test } from 'vitest';
 
-import { vectorsOf } from '../../tools/files.ts';
+import { partOf } from '../../tools/files.ts';
+import { HTTP_PARTS } from '../../tools/parts.ts';
 import { failures, fields, text } from '../../tools/vectors.ts';
 import { Matching, TemplateError } from '../src/index.ts';
 import { segments } from '../src/template.ts';
 
 test('a template is checked as every vector of http’s template/check/ says', async () => {
-    const checks = vectorsOf('http').filter(({ path }) => path.startsWith('template/check/'));
+    const checks = partOf('http', HTTP_PARTS, 'cassette');
     expect(checks.length).toBeGreaterThan(25);
     const parameters = (input: Readonly<Record<string, unknown>>) => ({
         parameters: segments(text(fields(input, ['template'])['template'])).flatMap(
@@ -57,6 +58,11 @@ test('a template that is refused is refused by the rules, with the crate’s wor
         ['/{a}/{a}', 'repeated', 'a parameter is named once'],
         // Each segment is read in turn, so what is wrong first is told.
         ['/{a}/{a}/..', 'repeated', 'a parameter is named once'],
+        [
+            '/{+a}/{b}',
+            'rest',
+            'a parameter that takes the rest of a path is the whole last segment',
+        ],
         ['/{a}/../{a}', 'dot_segment', 'a path template holds no `.` or `..` segment'],
     ] as const) {
         const error = refused(template);
@@ -65,8 +71,12 @@ test('a template that is refused is refused by the rules, with the crate’s wor
     // The constructor reads the templates it is given as `path` does.
     expect(() => new Matching(['/{a}{b}'])).toThrow(TemplateError);
     expect(segments('/a/{x}-{y}.json/')).toEqual([
-        { texts: ['a'], names: [] },
-        { texts: ['', '-', '.json'], names: ['x', 'y'] },
-        { texts: [''], names: [] },
+        { texts: ['a'], names: [], rest: false },
+        { texts: ['', '-', '.json'], names: ['x', 'y'], rest: false },
+        { texts: [''], names: [], rest: false },
+    ]);
+    expect(segments('/a/{+x}')).toEqual([
+        { texts: ['a'], names: [], rest: false },
+        { texts: ['', ''], names: ['x'], rest: true },
     ]);
 });

@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["messageformat", "icu", "mf2", "plural", "i18n"]
+categories = ["internationalization", "localization"]
 
 [features]
 # How a locale writes numbers, lists and dates. Each is a feature of its own,
@@ -21,6 +23,8 @@ numbers = ["dep:icu_decimal", "dep:icu_locale_core"]
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Digits read as a number within a bound, as every component reads one.
+lunarlight-bytes.workspace = true
 # A plural category found by the name a message writes it as.
 lunarlight-named.workspace = true
 # Numbers without the rounding of a float, and the rounding a message asks for.
@@ -32,6 +36,8 @@ icu_list = { workspace = true, optional = true }
 icu_locale_core = { workspace = true, optional = true }
 # Names that are written in different ways and are the same name.
 icu_normalizer.workspace = true
+# Where an error is: the byte and its line, as every reader's error says it.
+lunarlight-lines.workspace = true
 lunarlight-locale.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
@@ -46,3 +52,6 @@ serde_json.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

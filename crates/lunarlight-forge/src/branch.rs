@@ -1,7 +1,7 @@
 //! A repository's branches: one read with the commit it is at, and one made
 //! from a commit.
 
-use lunarlight_crypto::is_lower_hex;
+use lunarlight_bytes::is_lower_hex;
 use lunarlight_http::{Method, encode_segment};
 use serde::Deserialize;
 use serde_json::json;
@@ -162,6 +162,20 @@ pub(crate) fn full_sha(sha: &str) -> bool {
 }
 
 impl Repository {
+    /// Where its branch `name` is, below it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `name` is empty, `.` or `..`, or longer than
+    /// is read.
+    pub(crate) fn branch_at(&self, name: &str) -> Result<String, Error> {
+        let name = segment(name)?;
+        Ok(match self.forge() {
+            Forge::GitLab => format!("/repository/branches/{name}"),
+            Forge::GitHub | Forge::Forgejo => format!("/branches/{name}"),
+        })
+    }
+
     /// The flow that reads the branch `name`: it, with the commit it is
     /// at, or nothing where there is none.
     ///
@@ -170,11 +184,7 @@ impl Repository {
     /// [`Kind::BadName`] where `name` is empty, `.` or `..`, or longer than
     /// is read.
     pub fn branch(&self, name: &str) -> Result<Get<Branch>, Error> {
-        let name = segment(name)?;
-        let tail = match self.forge() {
-            Forge::GitLab => format!("/repository/branches/{name}"),
-            Forge::GitHub | Forge::Forgejo => format!("/branches/{name}"),
-        };
+        let tail = self.branch_at(name)?;
         Ok(Get::new(self.forge(), self.get(&tail), one))
     }
 
@@ -231,8 +241,7 @@ impl Repository {
         branch_name(name)?;
         let tail = match self.forge() {
             Forge::GitHub => format!("/git/refs/heads/{}", path_segments(name)),
-            Forge::GitLab => format!("/repository/branches/{}", segment(name)?),
-            Forge::Forgejo => format!("/branches/{}", segment(name)?),
+            Forge::GitLab | Forge::Forgejo => self.branch_at(name)?,
         };
         let request = self.api().request(Method::Delete, self.below(&tail));
         Ok(Acting::new(self.forge(), request))

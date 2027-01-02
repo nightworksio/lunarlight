@@ -16,7 +16,10 @@
 // One instance runs one call at a time, so every call holds the engine's
 // lock from its first argument to its last answer, and lets go of it only
 // while the host answers a question of the question loop, which may call
-// the engine itself.
+// the engine itself. A call runs in its caller's context: one given up
+// while it waits for the lock is not made, and one given up while the
+// engine works breaks the instance off, as a trap does, since what it held
+// may be half changed; the next call starts another.
 package native
 
 import (
@@ -24,7 +27,7 @@ import (
 	"context"
 	_ "embed" // The engine is embedded, so nothing is loaded at run time.
 	"encoding/json"
-	"sync"
+	"fmt"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -79,12 +82,13 @@ const (
 	slotBool = slotTask + word
 	// slotSize is a usize, four bytes on wasm32.
 	slotSize = slotBool + word
-	// slotF64 is a double, at a multiple of eight.
-	slotF64 = slotSize + word
 	// slotStr is a LunarlightStr, text the library keeps.
-	slotStr = slotF64 + 8
+	slotStr = slotSize + word
 	// slotNumber is a usize the host lends by its address.
 	slotNumber = slotStr + sizeStr
+	// slotInstant is the milliseconds of an instant, eight bytes, which start
+	// at a multiple of eight: a word is left before them.
+	slotInstant = slotNumber + 2*word
 )
 
 // Status is what a call of the library comes to.
@@ -109,13 +113,38 @@ type instance struct {
 	functions map[string]api.Function
 }
 
-// engine is the process's engine: the module compiled once, the instance
+// lock is the engine's lock: a slot that one call holds at a time, which a
+// call may stop waiting for when its context is done.
+type lock chan struct{}
+
+// Lock takes the slot, waiting for as long as another call holds it.
+func (l lock) Lock() { l <- struct{}{} }
+
+// Unlock lets go of the slot.
+func (l lock) Unlock() { <-l }
+
+// LockIn takes the slot, or answers why ctx was done first: a context done
+// before the slot is free takes it in no case.
+func (l lock) LockIn(ctx context.Context) error {
+	select {
+	case l <- struct{}{}:
+	case <-ctx.Done():
+		return givenUp(ctx)
+	}
+	if ctx.Err() != nil {
+		l.Unlock()
+		return givenUp(ctx)
+	}
+	return nil
+}
+
+// state is the process's engine: the module compiled once, the instance
 // calls go to, the components it carries, and the directory its machine code
 // is kept in, empty where nobody named one, with the directory to judge
 // before that is read, empty where the caller vouched for it. Every field is
 // read and written under mu.
-var engine struct {
-	mu       sync.Mutex
+type state struct {
+	mu       lock
 	cache    string
 	judged   string
 	runtime  wazero.Runtime
@@ -125,9 +154,20 @@ var engine struct {
 	carried  map[string]string
 }
 
-// background is the context every call runs in: a call of the engine is
-// short, and is not cancelled halfway.
+// engine is the process's engine.
+var engine = state{mu: make(lock, 1)}
+
+// background is the context what is no caller's call runs in: starting an
+// instance, asking it what it carries, and freeing what it made, none of
+// which is given up halfway.
 var background = context.Background()
+
+// givenUp is a call ctx gave up before the engine answered: unanswered,
+// and ctx's own error as well, to errors.Is.
+func givenUp(ctx context.Context) error {
+	return fmt.Errorf("%w: %w", lunarlight.NewError(lunarlight.Unanswered,
+		"the call was given up before the engine answered", nil), context.Cause(ctx))
+}
 
 // gone is what a handle made in an instance that broke off is answered:
 // what it held went with the instance.
@@ -179,10 +219,6 @@ func started() (*instance, error) {
 		return nil, fault("the engine cannot be started: " + err.Error())
 	}
 	memory := module.Memory()
-	if memory == nil {
-		_ = module.Close(background)
-		return nil, fault("the engine exports no memory")
-	}
 	previous, grown := memory.Grow(1)
 	if !grown {
 		_ = module.Close(background)
@@ -217,27 +253,13 @@ var readVersions = versions
 // versions is what lunarlight_versions answers in made: the components the
 // engine carries, each with its version.
 func versions(made *instance) (map[string]string, error) {
-	frame := &Frame{inst: made}
-	if _, err := frame.Call("lunarlight_versions", frame.OutBuffer()); err != nil {
-		return nil, err
-	}
-	written, err := frame.TakeBuffer()
-	if err != nil {
-		return nil, err
-	}
-	carried := map[string]string{}
-	if err := json.Unmarshal(written, &carried); err != nil {
-		return nil, fault("the engine names what it carries in words that are not JSON")
-	}
-	return carried, nil
+	return JSONOf[map[string]string](&Frame{inst: made, ctx: background}, "lunarlight_versions")
 }
 
-// broke closes the instance calls go to, after a call of it trapped: what
-// it holds may be half changed, so the next call starts another.
+// broke closes the instance calls go to, which is there, after a call of it
+// trapped: what it holds may be half changed, so the next call starts
+// another.
 func broke() {
-	if engine.current == nil {
-		return
-	}
 	_ = engine.current.module.Close(background)
 	engine.current = nil
 }
@@ -252,11 +274,13 @@ func (i *instance) function(name string) api.Function {
 	return found
 }
 
-// Begin takes the engine for one operation of component: the engine's lock
-// is held until End. It refuses an engine that does not carry component at
-// this module's version.
-func Begin(component string) (*Frame, error) {
-	engine.mu.Lock()
+// Begin takes the engine for one operation of component, run in ctx: the
+// engine's lock is held until End. It refuses an engine that does not carry
+// component at this module's version.
+func Begin(ctx context.Context, component string) (*Frame, error) {
+	if err := engine.mu.LockIn(ctx); err != nil {
+		return nil, err
+	}
 	made, err := started()
 	if err == nil {
 		err = carries(component)
@@ -265,13 +289,13 @@ func Begin(component string) (*Frame, error) {
 		engine.mu.Unlock()
 		return nil, err
 	}
-	return &Frame{inst: made, locked: true}, nil
+	return &Frame{inst: made, ctx: ctx}, nil
 }
 
-// Run runs work as one operation of component, from Begin to End: what it
-// answers, or why it could not.
-func Run[T any](component string, work func(f *Frame) (T, error)) (T, error) {
-	frame, err := Begin(component)
+// Run runs work as one operation of component in ctx, from Begin to End:
+// what it answers, or why it could not.
+func Run[T any](ctx context.Context, component string, work func(f *Frame) (T, error)) (T, error) {
+	frame, err := Begin(ctx, component)
 	if err != nil {
 		var none T
 		return none, err

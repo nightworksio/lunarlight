@@ -4,15 +4,18 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use lunarlight_forge::MOST_FILE_PATH;
 use lunarlight_forge::{
     Change, Committed, Committing, CompareStatus, Error, Forge, Kind, Repository, Revision,
 };
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
-use lunarlight_store::{FailedKind, Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    FailedKind, Kv, MOST_KEY_BYTES, Pair, Stamped, StoreError, Versionstamp, key_held, value_held,
+};
 
 use crate::error::store_error;
-use crate::key::{mark, path, taken};
+use crate::key::{mark, path, path_kept, taken};
 use crate::no_branch::NoBranch;
 use crate::remembered::Remembered;
 use crate::stored::{STAMP, drawn, foreign, read, too_long, written};
@@ -426,30 +429,15 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         }
     }
 
-    /// Whether the store could read `value` back once it is written at
-    /// `path`.
+    /// Whether the store could read `value` back once it is written, at
+    /// the longest path a key it keeps may have.
     ///
     /// # Errors
     ///
-    /// Where the forge's answer that holds its file would be longer than the
-    /// API reads: the store would take the file for another's.
-    fn fits(&self, path: &str, value: &[u8]) -> Result<(), StoreError> {
-        let file = value.len().saturating_add(STAMP).saturating_add(1);
-        // Base64 is four bytes for three, and GitHub ends a line, in two
-        // bytes of JSON, after every sixty.
-        let encoded = file.div_ceil(3).saturating_mul(4);
-        let answer = encoded
-            .saturating_add(encoded.div_ceil(30))
-            .saturating_add(path.len().saturating_mul(PATHS))
-            .saturating_add(BESIDE);
-        let most = self.repository.api().read_within().most_answer();
-        if answer > most {
-            return Err(StoreError::refused(format_args!(
-                "the value is longer than could be read back within the {most} bytes of an \
-                 answer: raise the API's limits"
-            )));
-        }
-        Ok(())
+    /// Where it is larger than [`most_value`](Kv::most_value), in the
+    /// sentence every store gives.
+    fn fits(&self, value: &[u8]) -> Result<(), StoreError> {
+        value_held(value, self.most_value())
     }
 
     /// `change`, which writes the value at `path`, with the marks it
@@ -605,7 +593,9 @@ impl<H, R> fmt::Debug for BranchKv<H, R> {
 
 impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        let path = path(&self.root, key)?;
+        let Some(path) = path_kept(&self.root, key)? else {
+            return Ok(None);
+        };
         Ok(self.held(&path).await?.map(|(stamped, _)| stamped))
     }
 
@@ -615,8 +605,9 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let path = path(&self.root, key)?;
-        self.fits(&path, &value)?;
+        self.fits(&value)?;
         let message = self.message_of(key)?;
         self.tried(&path, false, |held| {
             let change = Change::new(&message);
@@ -647,8 +638,34 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         .await
     }
 
+    /// What an answer the API reads holds of a file at the longest path a
+    /// key of this store has: the answer, less what it holds beside the
+    /// file and the path in each of its places, in base64, which is four
+    /// bytes for three, with the two bytes of JSON that end a line after
+    /// every sixty, less the stamp the file starts with. A value of a
+    /// shorter key could be longer, and is held to this all the same, so a
+    /// value is kept at every key.
+    fn most_value(&self) -> usize {
+        // One part, each of whose bytes is escaped in three, is the longest
+        // path a key of the most bytes has.
+        let longest = [".".repeat(MOST_KEY_BYTES.saturating_sub(1))];
+        let path = path(&self.root, &longest).map_or(MOST_FILE_PATH, |path| path.len());
+        let most = self.repository.api().read_within().most_answer();
+        let budget = most
+            .saturating_sub(path.saturating_mul(PATHS))
+            .saturating_sub(BESIDE);
+        // The most bytes of base64 that take no more than the budget with
+        // the ends of their lines: e + ceil(e / 30) <= budget.
+        let encoded = budget.saturating_mul(30).saturating_sub(29) / 31;
+        (encoded / 4)
+            .saturating_mul(3)
+            .saturating_sub(STAMP.saturating_add(1))
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        let path = path(&self.root, key)?;
+        let Some(path) = path_kept(&self.root, key)? else {
+            return Ok(false);
+        };
         let message = self.message_of(key)?;
         let deleted = self
             .tried(&path, true, |held| {

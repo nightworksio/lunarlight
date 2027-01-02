@@ -1,0 +1,43 @@
+{
+  "component": "cbor",
+  "case": "read/keys/bytewise-not-length-first",
+  "input": {
+    "hex": "a2811903e80082010200"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "array": [
+                {
+                  "integer": "1000"
+                }
+              ]
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "array": [
+                {
+                  "integer": "1"
+                },
+                {
+                  "integer": "2"
+                }
+              ]
+            },
+            {
+              "integer": "0"
+            }
+          ]
+        ]
+      },
+      "length": 10
+    }
+  }
+}

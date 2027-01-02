@@ -49,8 +49,17 @@ fn runs_are_asked_for_as_each_forge_names_what_is_asked() {
     );
     assert_eq!(
         url(gitlab().runs(&query).unwrap()),
-        "https://gitlab.com/api/v4/projects/7/pipelines?per_page=100&order_by=updated_at&sort=desc&status=in_progress&source=push&ref=feature%2Fa&sha=c1"
+        "https://gitlab.com/api/v4/projects/7/pipelines?per_page=100&order_by=id&sort=desc&status=in_progress&source=push&ref=feature%2Fa&sha=c1"
     );
+    let changed = RunQuery::new().last_changed_first();
+    assert_eq!(
+        url(gitlab().runs(&changed).unwrap()),
+        "https://gitlab.com/api/v4/projects/7/pipelines?per_page=100&order_by=updated_at&sort=desc"
+    );
+    for elsewhere in [github(), forgejo()] {
+        let refused = elsewhere.runs(&changed).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Unsupported);
+    }
     assert_eq!(
         url(forgejo().runs(&query).unwrap()),
         "https://codeberg.org/api/v1/repos/a/b/actions/runs?limit=50&status=in_progress&event=push&ref=refs%2Fheads%2Ffeature%2Fa&head_sha=c1"

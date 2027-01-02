@@ -53,14 +53,14 @@ final class CrawlVectorsTest extends VectorsTestCase
         $bound = static fn(string $name, int $otherwise): int => $set->has($name) ? $set->number($name) : $otherwise;
 
         return new Limits()
-            ->bytes($bound('bytes', Limits::MOST_BYTES))
-            ->rules($bound('rules', Limits::MOST_RULES))
-            ->ruleBytes($bound('rule_bytes', Limits::MOST_RULE_BYTES))
-            ->wildcards($bound('wildcards', Limits::MOST_WILDCARDS))
-            ->pathBytes($bound('path_bytes', Limits::MOST_PATH_BYTES))
-            ->steps($bound('steps', Limits::MOST_STEPS))
-            ->sitemapBytes($bound('sitemap_bytes', Limits::MOST_SITEMAP_BYTES))
-            ->entries($bound('entries', Limits::MOST_ENTRIES));
+            ->bytes($bound('bytes', Limits::BYTES))
+            ->rules($bound('rules', Limits::RULES))
+            ->ruleBytes($bound('rule_bytes', Limits::RULE_BYTES))
+            ->wildcards($bound('wildcards', Limits::WILDCARDS))
+            ->pathBytes($bound('path_bytes', Limits::PATH_BYTES))
+            ->steps($bound('steps', Limits::STEPS))
+            ->sitemapBytes($bound('sitemap_bytes', Limits::SITEMAP_BYTES))
+            ->entries($bound('entries', Limits::ENTRIES));
     }
 
     /**
@@ -124,6 +124,7 @@ final class CrawlVectorsTest extends VectorsTestCase
             throw new RuntimeException((string) $base64 . ' is no base64');
         }
         $sitemap = Sitemap::read($bytes, self::limits($input));
+        $url = $input->maybe('url');
 
         return [
             'index' => $sitemap->isIndex,
@@ -135,6 +136,7 @@ final class CrawlVectorsTest extends VectorsTestCase
                     'changefreq' => $entry->changefreq,
                     'priority' => $entry->priority,
                     'images' => $entry->images,
+                    ...($url === null ? [] : ['within' => $sitemap->within($url, $entry)]),
                 ],
                 $sitemap->entries,
             ),

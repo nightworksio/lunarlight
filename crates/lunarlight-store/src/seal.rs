@@ -15,20 +15,32 @@
 //! since. What does not open is answered as a store that refused, with no
 //! value: a reader is never handed bytes nobody vouches for.
 //!
+//! A store whose values were sealed in the earlier form of the port, which
+//! has no salt, is read by a [`Sealed`] told so, by
+//! [`opening_earlier`](Sealed::opening_earlier), and by no other: a value it
+//! does not open is refused, never answered as one that is not there.
+//!
 //! Keys are not sealed. A store finds a value by its key and lists by
 //! prefix, so the key is kept as it is given, and nothing that must stay
 //! private belongs in one.
 
 use std::fmt;
 
-use lunarlight_crypto::{Sealer, Sealing, SharedKey};
+use lunarlight_crypto::{
+    CryptoError, NONCE_LENGTH, SEALED_SALT_LENGTH, Sealer, Sealing, SharedKey, TAG_LENGTH,
+};
 use lunarlight_secret::Secret;
 
 use crate::current::Current;
 use crate::error::StoreError;
+use crate::fleeting::Fleeting;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
 use crate::together::{Together, Write};
+
+/// How many bytes a sealed value is longer than the value: its salt, its nonce
+/// and its tag.
+const AROUND: usize = SEALED_SALT_LENGTH + NONCE_LENGTH + TAG_LENGTH;
 
 /// A [`Kv`] that keeps every value sealed in the store beneath it.
 ///
@@ -39,6 +51,8 @@ pub struct Sealed<K, S> {
     sealer: S,
     key: SharedKey,
     purpose: String,
+    /// Whether what does not open is read in the earlier form too.
+    earlier: bool,
 }
 
 impl<K, S> Sealed<K, S> {
@@ -54,7 +68,32 @@ impl<K, S> Sealed<K, S> {
             sealer,
             key,
             purpose: purpose.into(),
+            earlier: false,
         }
+    }
+
+    /// The same, opening values sealed in the earlier form too, as
+    /// [`Sealer::open_earlier`] reads it: for a store that holds values
+    /// written in it.
+    ///
+    /// Each value is asked for in the form of [`Sealer::seal`] first, and in
+    /// the earlier one where it did not open, under the same key, for the
+    /// same purpose and bound to the same place. So whoever could write one
+    /// that opens holds the key, and would write it in either form: a value
+    /// copied to another place opens there in neither.
+    ///
+    /// Every write seals in the form of [`Sealer::seal`], and a value only
+    /// read stays as it is. So a store is rid of the earlier form once each
+    /// value it held was written again, and this is then left out. A build
+    /// that reads the earlier form alone does not open what was written
+    /// since.
+    ///
+    /// Without it such a value is refused as any that does not open, and
+    /// stays in the store.
+    #[must_use]
+    pub fn opening_earlier(mut self) -> Self {
+        self.earlier = true;
+        self
     }
 }
 
@@ -101,11 +140,13 @@ impl<K: Kv, S: Sealer> Sealed<K, S> {
     async fn opened(&self, key: &[String], sealed: &[u8]) -> Result<Vec<u8>, StoreError> {
         let bound = bound(key);
         let sealing = Sealing::new(&self.purpose, &bound);
-        let plain = self
-            .sealer
-            .open(&self.key, sealing, sealed)
-            .await
-            .map_err(StoreError::refused)?;
+        let plain = match self.sealer.open(&self.key, sealing, sealed).await {
+            Err(CryptoError::Unsealed { .. }) if self.earlier => {
+                self.sealer.open_earlier(&self.key, sealing, sealed).await
+            }
+            opened => opened,
+        }
+        .map_err(StoreError::refused)?;
         // The copy the sealer made is zeroed when it is dropped here; the
         // one handed on is the caller's, as any value a store answers is.
         Ok(plain.expose().clone())
@@ -114,6 +155,9 @@ impl<K: Kv, S: Sealer> Sealed<K, S> {
 
 /// As current as the store beneath.
 impl<K: Current, S> Current for Sealed<K, S> {}
+
+/// What is sealed is where the store beneath is.
+impl<K: Fleeting, S> Fleeting for Sealed<K, S> {}
 
 impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
@@ -165,10 +209,29 @@ impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
                         expected,
                     }
                 }
-                deleted @ Write::Delete { .. } => deleted,
+                // Neither has a value to seal.
+                kept @ (Write::Delete { .. } | Write::Check { .. }) => kept,
             });
         }
         self.kv.write_together(sealed).await
+    }
+
+    /// The store beneath keeps the key as it is given.
+    fn most_key(&self) -> usize {
+        self.kv.most_key()
+    }
+
+    fn keeps(&self, key: &[String]) -> Result<(), StoreError> {
+        self.kv.keeps(key)
+    }
+
+    /// The store beneath's, less what the seal adds to a value, which that
+    /// store holds as well; and none where that store names none.
+    fn most_value(&self) -> usize {
+        match self.kv.most_value() {
+            usize::MAX => usize::MAX,
+            most => most.saturating_sub(AROUND),
+        }
     }
 
     /// A key is deleted without its value being opened, so one that does

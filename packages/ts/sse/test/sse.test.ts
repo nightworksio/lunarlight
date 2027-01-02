@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import { thrown } from '../../tools/thrown.ts';
@@ -66,7 +66,7 @@ test('what would start a field of its own is refused', () => {
     for (const [made, kind] of refusals) {
         const error = thrown(made);
         expect(error).toBeInstanceOf(SseError);
-        expect([(error as SseError).kind, (error as SseError).limit]).toEqual([kind, undefined]);
+        expect([(error as SseError).kind, (error as SseError).most]).toEqual([kind, undefined]);
     }
 });
 
@@ -134,14 +134,14 @@ test('a refused stream is read no further and says the same each time', () => {
         parser.feed(utf8('data: 12345\n\ndata\n\n'), events);
     });
     expect(refused).toBeInstanceOf(SseError);
-    expect([(refused as SseError).kind, (refused as SseError).limit]).toEqual(['line_too_long', 4]);
+    expect([(refused as SseError).kind, (refused as SseError).most]).toEqual(['line_too_long', 4]);
     expect((refused as SseError).message).toBe('the stream has a line longer than 4 bytes');
     expect((refused as SseError).name).toBe('SseError');
     expect(events).toHaveLength(1);
     const again = thrown(() => {
         parser.feed(utf8('data\n\n'), events);
     });
-    expect([(again as SseError).kind, (again as SseError).limit]).toEqual(['line_too_long', 4]);
+    expect([(again as SseError).kind, (again as SseError).most]).toEqual(['line_too_long', 4]);
     expect(events).toHaveLength(1);
 });
 

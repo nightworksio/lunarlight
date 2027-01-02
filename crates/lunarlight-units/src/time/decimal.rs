@@ -23,6 +23,12 @@ const NANOS_PER_SECOND: u128 = 1_000_000_000;
 /// [`Unit`] counts its length in.
 const PLACES_BELOW_A_MILLISECOND: i128 = 6;
 
+/// The longest text [`decimal`] reads, in bytes. A number a service names a
+/// wait with is a few dozen at most, and one of seventy-odd places below a
+/// nanosecond is still read whole; a longer text is no length of time, so
+/// a stranger's text costs no more than this to read.
+pub const MOST_DECIMAL_BYTES: usize = 128;
+
 /// The length of time `number` counts in `unit`, read in decimal exactly
 /// as it is written.
 ///
@@ -33,8 +39,8 @@ const PLACES_BELOW_A_MILLISECOND: i128 = 6;
 /// than the number asks. Zero, `-0` among its spellings, is no time at
 /// all. A caller whose text has a grammar of its own, such as a header's
 /// digits with no exponent, holds the text to it first. Nothing for a text
-/// that is no such number, a number below nothing, or one longer than a
-/// [`Duration`] holds.
+/// of more than [`MOST_DECIMAL_BYTES`], one that is no such number, a
+/// number below nothing, or one longer than a [`Duration`] holds.
 ///
 /// ```
 /// use core::time::Duration;
@@ -49,6 +55,9 @@ const PLACES_BELOW_A_MILLISECOND: i128 = 6;
 /// ```
 #[must_use]
 pub fn decimal(number: &str, unit: Unit) -> Option<Duration> {
+    if number.len() > MOST_DECIMAL_BYTES {
+        return None;
+    }
     let (negative, unsigned) = match number.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, number),

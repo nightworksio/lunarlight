@@ -39,9 +39,16 @@ final readonly class Vector
     public const string CRATE_ONLY = 'CRATE-ONLY.md';
 
     /**
-     * The path of every vector of `component` a twin answers, by its case. The whole directory
-     * is read, so a vector cannot be passed over for not being listed, but for those below a
-     * directory marked {@see self::CRATE_ONLY}.
+     * The file that marks a directory of vectors the extension carries no form of, which says
+     * why: the extension passes over every vector below it, and every other twin answers them.
+     */
+    public const string PASSED_OVER = 'PASSED-OVER-BY-PHP.md';
+
+    /**
+     * The path of every vector of `component` the extension answers, by its case. The whole
+     * directory is read, so a vector cannot be passed over for not being listed, but for those
+     * below a directory marked {@see self::CRATE_ONLY} or {@see self::PASSED_OVER}, which
+     * `lunarlight-arch`'s table names.
      *
      * @return array<string, array{string}>
      */
@@ -49,7 +56,7 @@ final readonly class Vector
     {
         $directory = Files::repository("vectors/{$component}");
         $paths = [];
-        $crateOnly = [];
+        $passedOver = [];
         // Its flags are a RecursiveDirectoryIterator's own, so it hands each file as an SplFileInfo.
         /** @var iterable<SplFileInfo> $files */
         $files = new RecursiveIteratorIterator(
@@ -57,14 +64,14 @@ final readonly class Vector
         );
         foreach ($files as $file) {
             $path = $file->getPathname();
-            if ($file->getFilename() === self::CRATE_ONLY) {
-                $crateOnly[] = \dirname($path) . '/';
+            if (\in_array($file->getFilename(), [self::CRATE_ONLY, self::PASSED_OVER], true)) {
+                $passedOver[] = \dirname($path) . '/';
             } elseif ($file->getExtension() === 'json') {
                 $paths[substr($path, \strlen($directory) + 1, -\strlen('.json'))] = [$path];
             }
         }
         foreach ($paths as $case => [$path]) {
-            foreach ($crateOnly as $below) {
+            foreach ($passedOver as $below) {
                 if (str_starts_with($path, $below)) {
                     unset($paths[$case]);
                 }
@@ -93,7 +100,7 @@ final readonly class Vector
      * The components whose vectors have a seam, `<>`, in a text that may hold a credential's
      * shape, as `vectors/README.md` names them. In every other component a `<>` is what it is.
      */
-    public const array SEAMED = ['forge', 'oauth', 'redact', 'webhook'];
+    public const array SEAMED = ['forge', 'oauth', 'openid', 'redact', 'webhook'];
 
     /**
      * The vector in `path`. Where its component is one of {@see Vector::SEAMED}, a `<>` in it

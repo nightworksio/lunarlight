@@ -23,8 +23,9 @@ use super::drawn::drawing;
 use super::private::signing;
 use super::{Algorithm, Certificate, Check, Jwk, JwkSet, JwsError};
 use crate::number::count;
+use crate::polled::at_once;
 use crate::secret::Secret;
-use crate::thrown::{made_by_factories, unmade_object};
+use crate::thrown::{held, made_by_factories};
 
 /// What a token signs, and how it is written and signed. Only its static
 /// methods are called.
@@ -192,7 +193,7 @@ impl Compact {
             .token()?
             .unverified_claims()
             .map_err(JwsError::thrown)?;
-        crate::bridged::php(&serde_json::Value::Object(claims))
+        crate::decoded::php(&serde_json::Value::Object(claims))
     }
 
     /// The algorithm the header names, where it is one of `accepted` and
@@ -308,26 +309,7 @@ impl Compact {
     /// no constructor does, and PHP makes none of a final class of the
     /// extension.
     fn token(&self) -> Result<jws::Compact<'_>, PhpException> {
-        let token = self.0.as_ref().ok_or(unmade_object())?;
+        let token = held(self.0.as_ref())?;
         jws::Compact::read_within(token.expose(), usize::MAX).map_err(JwsError::thrown)
     }
-}
-
-/// What `future` answers when it is polled once. The native backend
-/// answers every question at once, so a future that waits would wait for
-/// ever; it is answered as `waiting`, a refusal made before it is known to
-/// be needed, as a branch for it would be code nothing runs.
-///
-/// # Errors
-///
-/// The refusal the future answers.
-pub(crate) fn at_once<T, E>(
-    future: impl Future<Output = Result<T, E>>,
-    waiting: E,
-) -> Result<T, E> {
-    let mut answered = Err(waiting);
-    if let std::task::Poll::Ready(answer) = lunarlight_port::poll_once(future) {
-        answered = answer;
-    }
-    answered
 }

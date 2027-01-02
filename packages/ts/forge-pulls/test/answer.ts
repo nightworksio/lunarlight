@@ -4,6 +4,7 @@
 
 import {
     Comment,
+    type Commit,
     type Flow,
     type Listed,
     NewPull,
@@ -16,7 +17,14 @@ import {
 
 import { answerWith, written as coreWritten } from '../../forge/test/answer.ts';
 import { counted } from '../../forge/test/extra/core.ts';
-import { comment, identified as account, review, time, whichOf } from '../../forge/test/item.ts';
+import {
+    comment,
+    identified as account,
+    person,
+    review,
+    time,
+    whichOf,
+} from '../../forge/test/item.ts';
 import { restWritten } from '../../forge/test/rest.ts';
 import { type Answer, fields, number, text } from '../../tools/vectors.ts';
 import {
@@ -38,6 +46,7 @@ import {
     merge,
     mergeTrains,
     openPulls,
+    pullCommits,
     pullDetailed,
     pullsInto,
     pullsFrom,
@@ -71,6 +80,21 @@ function pull(found: PullRequest): Record<string, unknown> {
     };
 }
 
+/** A commit, with the accounts its forge tied it to. */
+function commit(found: Commit): unknown {
+    return {
+        sha: found.sha(),
+        message: found.message(),
+        author: person(found.author()),
+        committer: person(found.committer()),
+        login: found.login() ?? null,
+        parents: found.parents(),
+        url: found.url() ?? null,
+        author_account: account(found.authorAccount()),
+        committer_account: account(found.committerAccount()),
+    };
+}
+
 /** A pull request read in detail, as `pull_detailed` writes one. */
 function detailed(found: Detailed): unknown {
     const pipeline = found.headPipeline();
@@ -83,7 +107,8 @@ function detailed(found: Detailed): unknown {
         source_project: found.sourceProject() ?? null,
         target_project: found.targetProject() ?? null,
         fork: found.fork() ?? null,
-        reviewers: found.reviewers().map(account),
+        reviewers: found.reviewers()?.map(account) ?? null,
+        requested_teams: found.requestedTeams() ?? null,
         milestone: found.milestone() ?? null,
         association: found.association() ?? null,
         mergeable: found.mergeable() ?? null,
@@ -233,6 +258,8 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return writing(car(asked, number(value)), (found) =>
                 found === undefined ? null : entry(found),
             );
+        case 'pull_commits':
+            return counted(pullCommits(asked, number(value)), commit);
         case 'counted_queue':
             return counted(asked.queue(text(value)), entry);
         case 'in_merge_queue':

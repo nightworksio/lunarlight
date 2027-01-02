@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -9,6 +10,7 @@ import (
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/native"
+	"github.com/nightworksio/lunarlight-go/secret"
 )
 
 // component is the name the engine carries this package's engine by.
@@ -112,22 +114,6 @@ const (
 	Metrics Signal = "metrics"
 	Logs    Signal = "logs"
 )
-
-// Header is a header of a request, its name and its value.
-type Header struct {
-	Name  string
-	Value string
-}
-
-// writtenHeaders is headers as the engine reads them: each a name and
-// its value.
-func writtenHeaders(headers []Header) [][2]string {
-	written := make([][2]string, 0, len(headers))
-	for _, header := range headers {
-		written = append(written, [2]string{header.Name, header.Value})
-	}
-	return written
-}
 
 // Attribute is what is said of a span, a metric's point or a record under
 // a key: a text, a whole number of 64 bits, a flag or a double, or a list of
@@ -245,55 +231,46 @@ func writtenAttributes(attributes []Attribute) []map[string]any {
 	return written
 }
 
+// refusal is the engine's failure an error of this package is read from.
+type refusal = native.Refusal
+
 // TraceparentError is a traceparent that cannot be read, by its kind:
 // malformed, forbidden_version, trailing, zero_trace_id or zero_parent_id.
 type TraceparentError struct {
-	said *lunarlight.Error
+	refusal
 }
-
-// Kind is why, by the name every language shares.
-func (e *TraceparentError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *TraceparentError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *TraceparentError) Unwrap() error { return e.said }
 
 // TraceStateError is a tracestate that cannot be read, by its kind:
 // member, key, value, repeated or too_many.
 type TraceStateError struct {
-	said *lunarlight.Error
+	refusal
 }
 
-// Kind is why, by the name every language shares.
-func (e *TraceStateError) Kind() string { return e.said.Kind() }
+// MisdirectedError is an [Endpoint] that is not made, as its address or a
+// header of it is a secret bound to other hosts than the collector's. Its
+// kind is `misdirected`.
+type MisdirectedError struct {
+	refusal
+	misdirected *secret.Misdirected
+}
 
-// Error is the message.
-func (e *TraceStateError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *TraceStateError) Unwrap() error { return e.said }
+// Unwrap is the engine's failure the error is read from, and the
+// [*secret.Misdirected] that says which secret and which host, and never the
+// value.
+func (e *MisdirectedError) Unwrap() []error {
+	return []error{e.refusal.Unwrap(), e.misdirected}
+}
 
 // ExportError is records the collector did not take, which are counted as
 // failed and not sent again, by its kind: unanswered, refused or failed.
 // Its message never names the collector's address.
 type ExportError struct {
-	said     *lunarlight.Error
+	refusal
 	records  int
 	mayPass  bool
 	status   int
 	answered bool
 }
-
-// Kind is why, by the name every language shares.
-func (e *ExportError) Kind() string { return e.said.Kind() }
-
-// Error is the message.
-func (e *ExportError) Error() string { return e.said.Error() }
-
-// Unwrap is the engine's failure the error is read from.
-func (e *ExportError) Unwrap() error { return e.said }
 
 // Records is how many records were lost.
 func (e *ExportError) Records() int { return e.records }
@@ -314,16 +291,19 @@ func raised(err error) error {
 	}
 	switch said.Kind() {
 	case "malformed", "forbidden_version", "trailing", "zero_trace_id", "zero_parent_id":
-		return &TraceparentError{said: said}
+		return &TraceparentError{refusal: native.Refused(said)}
 	case "member", "key", "value", "repeated", "too_many":
-		return &TraceStateError{said: said}
+		return &TraceStateError{refusal: native.Refused(said)}
+	}
+	if misdirected, is := secret.MisdirectedIn(said); is {
+		return &MisdirectedError{refusal: native.Refused(said), misdirected: misdirected}
 	}
 	detail := said.Detail()
 	records, counted := whole(detail["records"])
 	if !counted {
 		return err
 	}
-	refused := &ExportError{said: said, records: records}
+	refused := &ExportError{refusal: native.Refused(said), records: records}
 	mayPass, ok := detail["may_pass"].(bool)
 	if !ok {
 		return native.Fault("the engine refused an export, and not whether the next may pass")
@@ -360,14 +340,10 @@ func NewTraceState(members ...[2]string) TraceState {
 // ReadTraceState is the state the values of each tracestate header say,
 // in order. It refuses with a [*TraceStateError] a member that cannot be
 // read, a key given twice, or more than [MostMembers].
-func ReadTraceState(values ...string) (TraceState, error) {
+func ReadTraceState(ctx context.Context, values ...string) (TraceState, error) {
 	listed := append([]string{}, values...)
-	read, err := native.Run(component, func(f *native.Frame) (stateRead, error) {
-		var read stateRead
-		if _, err := f.Call("lunarlight_trace_tracestate", f.JSON(listed), f.OutBuffer()); err != nil {
-			return read, err
-		}
-		return read, f.TakeJSON(&read)
+	read, err := native.Run(ctx, component, func(f *native.Frame) (stateRead, error) {
+		return native.JSONOf[stateRead](f, "lunarlight_trace_tracestate", f.JSON(listed))
 	})
 	if err != nil {
 		return TraceState{}, raised(err)
@@ -428,23 +404,15 @@ func (c SpanContext) handed() map[string]any {
 
 // Carried is the headers a request carries it on to the service it is
 // sent to in: its traceparent, and its tracestate where it holds a member.
-func (c SpanContext) Carried() ([]Header, error) {
+func (c SpanContext) Carried(ctx context.Context) ([]lunarlight.Header, error) {
 	handed := c.handed()
-	written, err := native.Run(component, func(f *native.Frame) ([][2]string, error) {
-		var written [][2]string
-		if _, err := f.Call("lunarlight_trace_carried", f.JSON(handed), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return written, f.TakeJSON(&written)
+	written, err := native.Run(ctx, component, func(f *native.Frame) ([][2]string, error) {
+		return native.JSONOf[[][2]string](f, "lunarlight_trace_carried", f.JSON(handed))
 	})
 	if err != nil {
 		return nil, raised(err)
 	}
-	headers := make([]Header, 0, len(written))
-	for _, header := range written {
-		headers = append(headers, Header{Name: header[0], Value: header[1]})
-	}
-	return headers, nil
+	return native.Headers(written), nil
 }
 
 // shown is a context as the engine writes one.
@@ -469,18 +437,14 @@ func (read shown) context() SpanContext {
 // [*TraceparentError] one not of the form W3C Trace Context writes it in,
 // of the version ff, of version 00 with more after its flags, or naming a
 // trace or a parent that is all zero.
-func ReadTraceparent(text string) (SpanContext, error) {
+func ReadTraceparent(ctx context.Context, text string) (SpanContext, error) {
 	type read struct {
 		TraceID  string `json:"trace_id"`
 		ParentID string `json:"parent_id"`
 		Sampled  bool   `json:"sampled"`
 	}
-	said, err := native.Run(component, func(f *native.Frame) (read, error) {
-		var said read
-		if _, err := f.Call("lunarlight_trace_traceparent", f.Text(text), f.OutBuffer()); err != nil {
-			return said, err
-		}
-		return said, f.TakeJSON(&said)
+	said, err := native.Run(ctx, component, func(f *native.Frame) (read, error) {
+		return native.JSONOf[read](f, "lunarlight_trace_traceparent", f.Text(text))
 	})
 	if err != nil {
 		return SpanContext{}, raised(err)
@@ -491,18 +455,14 @@ func ReadTraceparent(text string) (SpanContext, error) {
 // Received is the context a request was sent with, its headers in the order
 // they came: nil where it carries no traceparent, more than one, or one
 // that cannot be read.
-func Received(headers []Header) (*SpanContext, error) {
-	written := writtenHeaders(headers)
-	read, err := native.Run(component, func(f *native.Frame) (*shown, error) {
-		var read *shown
-		if _, err := f.Call("lunarlight_trace_received", f.JSON(written), f.OutBuffer()); err != nil {
-			return nil, err
-		}
-		return read, f.TakeJSON(&read)
+func Received(ctx context.Context, headers []lunarlight.Header) (*SpanContext, error) {
+	written := native.Pairs(headers)
+	read, err := native.Run(ctx, component, func(f *native.Frame) (*shown, error) {
+		return native.JSONOf[*shown](f, "lunarlight_trace_received", f.JSON(written))
 	})
 	if err != nil || read == nil {
 		return nil, raised(err)
 	}
-	context := read.context()
-	return &context, nil
+	carried := read.context()
+	return &carried, nil
 }

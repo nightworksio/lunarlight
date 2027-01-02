@@ -1,0 +1,11 @@
+{
+  "component": "encoding",
+  "case": "base64/decode/bcrypt/bcrypt-with-a-bit-set-past-two-bytes",
+  "input": {
+    "text": "Xk7",
+    "bcrypt": true
+  },
+  "expect": {
+    "ok": null
+  }
+}

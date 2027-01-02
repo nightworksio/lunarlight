@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-flag-with-a-blank-that-is-given-as-a-value-takes-the-next",
+  "input": {
+    "text": "--password \"--token \"&&zq9xw end"
+  },
+  "expect": {
+    "ok": {
+      "text": "--password [REDACTED][REDACTED][REDACTED][REDACTED]",
+      "report": {
+        "key:password": 3,
+        "key:token": 1
+      }
+    }
+  }
+}

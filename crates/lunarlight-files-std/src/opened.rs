@@ -12,7 +12,7 @@ use lunarlight_files::{
     Below, DynOpened, FilesError, FilesErrorKind, Opened, OpenedFiles, Version,
 };
 
-use crate::{Directory, failed, platform};
+use crate::{StdFiles, failed, platform, unready};
 
 /// How many bytes of a file are read at once: enough that a disk is asked
 /// seldom, and few enough that many files are read at once.
@@ -59,7 +59,7 @@ const NUMBER: fn(&Metadata) -> u64 = <Metadata as std::os::unix::fs::MetadataExt
 #[cfg(not(unix))]
 const NUMBER: fn(&Metadata) -> u64 = |_| 0;
 
-/// A file of a [`Directory`] being read, which [`Directory::open_blocking`]
+/// A file of a [`StdFiles`] being read, which [`StdFiles::open_blocking`]
 /// opened, held open until it is let go of.
 ///
 /// Another file moved in its place, as every write here moves one, changes
@@ -102,7 +102,7 @@ impl OpenedFile {
     ///
     /// As [`Opened::read`] says.
     pub fn read_blocking(&mut self, first: u64, most: u64) -> Result<Vec<u8>, FilesError> {
-        let refused = |error| failed(FilesErrorKind::Refused, &self.path, error);
+        let refused = |error| unready(&self.path, error);
         let length = self.version.holds(first, most).min(PIECE);
         let mut piece = Vec::new();
         self.file.seek(SeekFrom::Start(first)).map_err(refused)?;
@@ -132,7 +132,7 @@ impl Opened for OpenedFile {
     }
 }
 
-impl Directory {
+impl StdFiles {
     /// What [`OpenedFiles::open`] does, on this thread. The file is reached as
     /// [`Files::read`](lunarlight_files::Files::read) reaches it, so what that
     /// refuses, a link, a pipe or a file with more than one name, is not
@@ -147,7 +147,7 @@ impl Directory {
             return Ok(None);
         };
         let looked = file.metadata();
-        let looked = looked.map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
+        let looked = looked.map_err(|error| unready(path, error))?;
         Ok(Some(OpenedFile {
             path: path.clone(),
             version: version(path, &looked)?,
@@ -156,7 +156,7 @@ impl Directory {
     }
 }
 
-impl OpenedFiles for Directory {
+impl OpenedFiles for StdFiles {
     fn open(
         &self,
         path: &Below,

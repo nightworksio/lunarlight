@@ -3,8 +3,8 @@
 use super::*;
 
 /// The refusal of a setting of `what`.
-fn setting(what: &'static str) -> SignInRefusal {
-    SignInRefusal::Setting { what }
+fn setting(what: &'static str) -> SignInError {
+    SignInError::Setting { what }
 }
 
 /// `value` kept at `key` in place of what is there.
@@ -64,6 +64,85 @@ fn a_key_that_was_replaced_opens_what_it_sealed_until_it_is_sealed_anew() {
     assert!(desk.answer(&desk.half(), &desk.code(&totp, 0)).is_ok());
 }
 
+/// The secret of an app enrolled while secrets were sealed in the earlier
+/// form, and one recovery code kept beside it.
+const APP: &str = "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYU";
+const KEPT_CODE: &str = "0001-0203-0405-0607-0809-0a0b-0c0d";
+
+/// [`APP`] sealed for [`ADA`] in the earlier form by Node's OpenSSL, under
+/// the key of sevens, and under the key of sixes.
+const UNDER_SEVENS: &str =
+    "AAECAwQFBgcICQoLyj4F1OXYz0oZdTCFC0_dX4RmctRoYTb7DRkNlik2Ln2dBqYfWw2QVDn0efIB5Xgs";
+const UNDER_SIXES: &str =
+    "AAECAwQFBgcICQoLtXYdyXQQpLL6HVsVOGv2_YsmyAf3yFdBY_AplubF74TzWRSWfGeXUzXgWf1jcvle";
+
+/// The record of a factor whose secret is `sealed`, as the store holds one,
+/// its last code of the step before the tests start.
+fn recorded(sealed: &str) -> String {
+    let code = "sha256:1bf2d08e1410f3b767c1ac628630d3e92da7371832465854e77a4cf91599e847";
+    let step = STEP - 1;
+    format!(r#"{{"sealed":"{sealed}","step":{step},"wrong":0,"recovery":"{code}"}}"#)
+}
+
+/// One where [`ADA`]'s factor is the record of `sealed`; with the app.
+fn sealed_earlier(sealed: &str) -> (Desk, Totp) {
+    let desk = Desk::fresh();
+    kept_over(&desk, &desk.sessions.factor_key(ADA), &recorded(sealed));
+    (desk, Totp::from_base32(APP).unwrap())
+}
+
+#[test]
+fn a_factor_sealed_in_the_earlier_form_lets_its_owner_in_and_is_sealed_anew() {
+    let (desk, totp) = sealed_earlier(UNDER_SEVENS);
+    let kept = desk.kept().unwrap();
+    assert_eq!((kept.recovery_left, kept.app_off), (1, false));
+    assert!(desk.answer(&desk.half(), &typed("no")).is_err());
+    assert!(desk.record("second-factor").contains(UNDER_SEVENS));
+    desk.answer(&desk.half(), &desk.code(&totp, 0)).unwrap();
+    // In the form of today under the key of today, which opens it alone.
+    let factor = Factor::kept(desk.record("second-factor").as_bytes()).unwrap();
+    let sealing = Sealing::new(PURPOSE, ADA.as_bytes());
+    let opened = run(desk.sealer.open(&key(7), sealing, &factor.sealed)).unwrap();
+    assert_eq!(opened.expose().as_slice(), APP.as_bytes());
+    assert!(run(desk.sealer.open_earlier(&key(7), sealing, &factor.sealed)).is_err());
+    desk.held.later(30);
+    desk.answer(&desk.half(), &desk.code(&totp, 0)).unwrap();
+    let held = desk.recover(&desk.half(), KEPT_CODE).unwrap();
+    assert_eq!(held.recovery_left(), 0);
+}
+
+#[test]
+fn a_factor_sealed_earlier_under_a_replaced_key_is_sealed_under_the_new_one() {
+    let (mut desk, totp) = sealed_earlier(UNDER_SIXES);
+    let factor = || SecondFactor::new("Notes", key(7), Sessions::new()).unwrap();
+    desk.factor = factor().sealed_before(key(6)).unwrap();
+    desk.answer(&desk.half(), &desk.code(&totp, 0)).unwrap();
+    desk.held.later(30);
+    desk.factor = factor();
+    assert!(desk.answer(&desk.half(), &desk.code(&totp, 0)).is_ok());
+}
+
+#[test]
+fn a_factor_sealed_in_the_earlier_form_opens_under_its_key_for_its_account_alone() {
+    let (mut desk, totp) = sealed_earlier(UNDER_SIXES);
+    // The code is right, and the key is not the one it was sealed under.
+    let refused = desk.answer(&desk.half(), &desk.code(&totp, 0));
+    assert_eq!(refused.unwrap_err(), setting(SEALING));
+    desk.factor = desk.factor.sealed_before(key(8)).unwrap();
+    let refused = desk.answer(&desk.half(), &desk.code(&totp, 0));
+    assert_eq!(refused.unwrap_err(), setting(SEALING));
+    assert_eq!(desk.record("second-factor"), recorded(UNDER_SIXES));
+
+    let moved = Desk::fresh();
+    let bos = moved.sessions.factor_key("account-8");
+    kept_over(&moved, &bos, &recorded(UNDER_SEVENS));
+    let SignInStep::Half(half) = moved.begin(&HeaderMap::new(), "account-8").unwrap() else {
+        panic!("the account has a record");
+    };
+    let refused = moved.answer(&carrying(half.cookie()), &moved.code(&totp, 0));
+    assert_eq!(refused.unwrap_err(), setting(SEALING));
+}
+
 #[test]
 fn a_record_that_cannot_be_read_lets_nobody_in() {
     let (desk, totp, _) = Desk::enrolled();
@@ -111,7 +190,7 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
     let refused = run(desk
         .factor
         .confirm(&desk.ports(), started.session(), &desk.code(&totp, 0)));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::NoFactor);
+    assert_eq!(refused.unwrap_err(), SignInError::NoFactor);
     let browser = desk.half();
     let half = keys(&desk.held, &["auth", "half-sign-in"]).remove(0);
     let until = NOW + 3600;
@@ -120,7 +199,7 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
         &half,
         &format!(r#"{{"subject":"{ADA}","expires":{until}}}"#),
     );
-    assert_eq!(desk.waiting(&browser), Err(SignInRefusal::NoFlow));
+    assert_eq!(desk.waiting(&browser), Err(SignInError::NoFlow));
 }
 
 #[test]
@@ -190,13 +269,13 @@ fn nothing_is_made_where_nothing_can_be_drawn_or_sealed() {
         ..desk.ports()
     };
     let undrawn = run(desk.factor.enrol(&ports, started.session(), "ada"));
-    assert_eq!(undrawn.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(undrawn.unwrap_err(), SignInError::Unrandom);
     let ports = FactorPorts {
         sealer: &RustCrypto::new(FakeRandom::of(Vec::new())),
         ..desk.ports()
     };
     let unsealed = run(desk.factor.enrol(&ports, started.session(), "ada"));
-    assert_eq!(unsealed.unwrap_err(), SignInRefusal::Unrandom);
+    assert_eq!(unsealed.unwrap_err(), SignInError::Unrandom);
     assert_eq!(
         keys(&desk.held, &["auth", "second-factor-enrolment"]),
         Vec::<Vec<String>>::new()

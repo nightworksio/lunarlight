@@ -10,11 +10,7 @@
 
 use markdown::Constructs;
 
-use crate::line::{Mark, opener};
-
-/// The labels of footnotes' definitions are at most this many bytes, as
-/// the parser has them.
-const LABEL: usize = 999;
+use crate::line::{Mark, label, opener};
 
 /// What one line starts with.
 pub(super) struct Start<'t> {
@@ -113,22 +109,6 @@ pub(super) fn taken(rest: &[u8], length: usize, mark: Mark, constructs: &Constru
         // `[^`, the label, and `]:`.
         Mark::Note => rest.get(2..length.saturating_sub(2)).is_some_and(label),
     }
-}
-
-/// Whether the parser reads `label` as a footnote's: one byte or more, at
-/// most [`LABEL`], and no space, tab or `[` but one a backslash keeps.
-fn label(label: &[u8]) -> bool {
-    let mut at = 0_usize;
-    while let Some(&byte) = label.get(at) {
-        match byte {
-            b' ' | b'\t' | b'[' => return false,
-            b'\\' if matches!(label.get(at.saturating_add(1)), Some(b'[' | b'\\' | b']')) => {
-                at = at.saturating_add(2);
-            }
-            _ => at = at.saturating_add(1),
-        }
-    }
-    (1..=LABEL).contains(&label.len())
 }
 
 /// How many columns the spaces and tabs of `content` from `from` take, up

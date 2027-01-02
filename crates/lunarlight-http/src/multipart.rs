@@ -72,29 +72,30 @@ use crate::messages;
 use crate::capped::Capped;
 use crate::field::{self, Reading};
 use crate::media::MediaType;
+use crate::repeated;
 
 /// The media type of a form posted in parts, without its boundary.
 pub const MEDIA: &str = "multipart/form-data";
 
 /// The most bytes of a body that are read unless a caller says otherwise:
 /// 32 mebibytes, the most a request sends.
-pub const MOST_BYTES: usize = 32 << 20;
+pub const BYTES: usize = 32 << 20;
 
 /// The most parts that are read unless a caller says otherwise: a
 /// thousand, as a form's fields are bounded.
-pub const MOST_PARTS: usize = 1000;
+pub const PARTS: usize = 1000;
 
 /// The most bytes of one part's headers that are read unless a caller says
 /// otherwise: eight kibibytes, which holds any name a browser sends.
-pub const MOST_HEADER_BYTES: usize = 8 * 1024;
+pub const HEADER_BYTES: usize = 8 * 1024;
 
 /// The most bytes of one part's content that are read unless a caller says
 /// otherwise: as many as of the whole body.
-pub const MOST_PART_BYTES: usize = MOST_BYTES;
+pub const PART_BYTES: usize = BYTES;
 
 /// The most bytes of a part's name that are read unless a caller says
 /// otherwise.
-pub const MOST_NAME_BYTES: usize = 256;
+pub const NAME_BYTES: usize = 256;
 
 /// The most characters of a boundary (RFC 2046 §5.1.1).
 pub const MOST_BOUNDARY_BYTES: usize = 70;
@@ -128,16 +129,16 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The reader's own limits: [`MOST_BYTES`], [`MOST_PARTS`],
-    /// [`MOST_HEADER_BYTES`], [`MOST_PART_BYTES`] and [`MOST_NAME_BYTES`].
+    /// The reader's own limits: [`BYTES`], [`PARTS`],
+    /// [`HEADER_BYTES`], [`PART_BYTES`] and [`NAME_BYTES`].
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            bytes: MOST_BYTES,
-            parts: MOST_PARTS,
-            header_bytes: MOST_HEADER_BYTES,
-            part_bytes: MOST_PART_BYTES,
-            name_bytes: MOST_NAME_BYTES,
+            bytes: BYTES,
+            parts: PARTS,
+            header_bytes: HEADER_BYTES,
+            part_bytes: PART_BYTES,
+            name_bytes: NAME_BYTES,
         }
     }
 
@@ -370,13 +371,7 @@ impl Multipart {
     /// named, or nothing where each is named once.
     #[must_use]
     pub fn repeated(&self) -> Option<&str> {
-        self.parts.iter().enumerate().find_map(|(at, part)| {
-            let later = self.parts.get(at.saturating_add(1)..).unwrap_or_default();
-            later
-                .iter()
-                .any(|other| other.name == part.name)
-                .then_some(part.name.as_str())
-        })
+        repeated::first(self.parts.iter().map(|part| part.name.as_str()))
     }
 }
 

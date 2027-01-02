@@ -2,7 +2,7 @@
 //! one with one flaw at a time.
 
 use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
-use lunarlight_store_sqlite::Sqlite;
+use lunarlight_store_sqlite::SqliteSql;
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
 /// The write some flaws are about.
@@ -49,6 +49,9 @@ enum Flaw {
     LooksFirst,
     /// It loses the second of two writes.
     LosesWrites,
+    /// It reads a write's condition before the write, and so takes from a
+    /// count past nought.
+    TakesPastNought,
     /// It keeps nothing of what was said of a refusal.
     SaysNothing,
     /// It names no column.
@@ -81,7 +84,7 @@ enum Flaw {
 }
 
 /// SQLite with one flaw.
-struct Flawed(Sqlite, Flaw);
+struct Flawed(SqliteSql, Flaw);
 
 impl Flawed {
     fn is(&self, flaw: Flaw) -> bool {
@@ -124,6 +127,7 @@ impl Flawed {
                 statement.sql = sql.replace("n + 1", "max(n, 1)");
             }
             Flaw::ReadsPastWhere => statement.sql = sql.replace(" WHERE id > 8", ""),
+            Flaw::TakesPastNought => statement.sql = sql.replace(" AND n > 0", ""),
             _ => {}
         }
         vec![statement]
@@ -241,7 +245,7 @@ impl Sql for Flawed {
 /// migrations that are not the suite's.
 #[tokio::test]
 async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
-    let sql = Sqlite::in_memory().unwrap();
+    let sql = SqliteSql::in_memory().unwrap();
     sql_conformance().run(&sql).await.unwrap();
     let another = [lunarlight_store::Migration::new(
         "notes",
@@ -261,7 +265,7 @@ async fn a_database_passes_again_and_again_and_keeps_what_else_it_holds() {
 /// Holds the suite to failing each of `cases` over a database that has
 /// `flaw`.
 async fn failing(flaw: Flaw, cases: &[&str]) {
-    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let flawed = Flawed(SqliteSql::in_memory().unwrap(), flaw);
     let failures = sql_conformance().run(&flawed).await.unwrap_err();
     for case in cases {
         assert!(
@@ -312,7 +316,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
         (Flaw::ReadsText, &["a value is read back as it was bound"]),
         (
             Flaw::BindsBackwards,
-            &["a parameter is the one its number names"],
+            &[
+                "a parameter is the one its number names",
+                "a value cast as what it is goes where another type is",
+            ],
         ),
         (Flaw::CountsRows, &["a statement answers what it was asked"]),
         (
@@ -343,7 +350,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
         ),
         (
             Flaw::LooksFirst,
-            &["of writers replacing one version one wins"],
+            &[
+                "of writers replacing one version one wins",
+                "of racers taking from one count none takes what is not there",
+            ],
         ),
         (Flaw::LosesWrites, &["no write of a race is lost"]),
         (
@@ -358,7 +368,7 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
 /// Holds the suite to failing `case` over a database that has `flaw`, and for
 /// the reason `why`: a case is several claims, and a flaw is about one.
 async fn failing_as(flaw: Flaw, case: &str, why: &str) {
-    let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
+    let flawed = Flawed(SqliteSql::in_memory().unwrap(), flaw);
     let failures = sql_conformance()
         .run(&flawed)
         .await
@@ -427,11 +437,28 @@ async fn each_flaw_of_an_answer_s_names_fails_what_its_case_says_of_it() {
     }
 }
 
+/// A count taken past nought and racers counted as winners who took nothing
+/// are each told by their own claim of the case.
+#[tokio::test]
+async fn each_flaw_of_a_race_on_a_count_fails_what_its_case_says_of_it() {
+    const TAKEN: &str = "of racers taking from one count none takes what is not there";
+    failing_as(
+        Flaw::TakesPastNought,
+        TAKEN,
+        "the count was taken past nought",
+    )
+    .await;
+    failing_as(Flaw::LooksFirst, TAKEN, "other than the count's racers won").await;
+}
+
 /// Two databases in memory are not one, so the transactions are seen to take
 /// turns.
 #[tokio::test]
 async fn transactions_take_turns_on_the_connections_they_are_spread_over() {
-    let (one, other) = (Sqlite::in_memory().unwrap(), Sqlite::in_memory().unwrap());
+    let (one, other) = (
+        SqliteSql::in_memory().unwrap(),
+        SqliteSql::in_memory().unwrap(),
+    );
     let sql = Spread::new(one, other);
     assert_eq!(sql.dialect(), Dialect::Sqlite);
     let count = || {

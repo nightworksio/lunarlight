@@ -38,12 +38,19 @@
 #   `check`, the default, is engine fmt pointers vectors uncovered, and on a
 #   Mac ios and sizes, on Linux threads.
 #
+# A step that needs no other runs whatever another said, and the run ends red
+# with a list of those that failed (steps.sh). Without what
+# it needs, where `engine` or `vectors` failed, a step is left out, and a
+# package is written and laid out only where nothing before it failed.
+#
 # The Swift of Linux is SWIFT_IMAGE, which ci.yml pins by its digest. A
 # Mac's is its Xcode's, which the library does not depend on: rustc writes
 # every byte of it.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
+# shellcheck source=steps.sh
+. .github/scripts/steps.sh
 
 package=packages/swift
 framework="${package}/CLunarlight.xcframework"
@@ -126,11 +133,10 @@ uncovered() {
 
 ios() {
   mac ios
-  local platform
-  for platform in "iOS" "iOS Simulator"; do
-    (cd "$package" && xcodebuild build -quiet -scheme lunarlight-Package \
-      -destination "generic/platform=${platform}" -derivedDataPath ../../target/swift-ios)
-  done
+  local platform="$1"
+  cd "$package"
+  xcodebuild build -quiet -scheme lunarlight-Package \
+    -destination "generic/platform=${platform}" -derivedDataPath ../../target/swift-ios
 }
 
 sizes() {
@@ -235,6 +241,23 @@ contained() {
     --volume "$(pwd):$(pwd)" --workdir "$(pwd)" "$image" .github/scripts/swift.sh "$@"
 }
 
+# after <needed>... <step>: runs the step where none it needs failed.
+after() {
+  local name="${*: -1}" needed
+  for needed in "${@:1:$#-1}"; do
+    if ! passed "$needed"; then
+      echo "swift: ${name} is left out, as it needs ${needed}, which failed"
+      return
+    fi
+  done
+  if [[ "$name" == ios ]]; then
+    try "ios, on a device" ios "iOS"
+    try "ios, in the simulator" ios "iOS Simulator"
+  else
+    try "$name" "$name"
+  fi
+}
+
 if [[ "$#" -eq 0 ]]; then
   set -- check
 fi
@@ -248,23 +271,34 @@ while [[ "$#" -gt 0 ]]; do
       ;;
     container)
       shift
-      contained "$@"
+      try container contained "$@"
+      tried swift
       exit
       ;;
     package)
+      tried swift
       assembled "${2:-}"
       shift 2
       ;;
     pointers)
-      script pointers
+      try pointers script pointers
       shift
       ;;
     rehearse)
+      tried swift
       rehearse "${2:-}"
       shift 2
       ;;
-    engine | fmt | vectors | threads | uncovered | ios | sizes | linux | published)
-      "$1"
+    engine | fmt | linux | published)
+      after "$1"
+      shift
+      ;;
+    vectors | threads | ios | sizes)
+      after engine "$1"
+      shift
+      ;;
+    uncovered)
+      after engine vectors uncovered
       shift
       ;;
     *)
@@ -273,3 +307,4 @@ while [[ "$#" -gt 0 ]]; do
       ;;
   esac
 done
+tried swift

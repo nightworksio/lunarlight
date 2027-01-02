@@ -1,0 +1,354 @@
+# Why a post was not sent to a chat, or what came in from one was not taken. A
+# chat is a service such as Slack, Discord, Matrix or Mastodon; the vendor is
+# the one that runs it, and a post what is sent, cut into its messages.
+
+[reason.no_title]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the post has no title"
+
+[reason.bad_link]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the post's link is not https:// or http:// followed by printable ASCII with no angle bracket"
+
+[reason.bad_url]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the URL is not https, or plain http to this machine, or has a login or a fragment"
+
+[reason.bad_place]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the channel, the room or the topic is not one the vendor names"
+
+[reason.bad_language]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the language is not one Mastodon lists, or is no language tag"
+
+[reason.bad_priority]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the priority is not one the vendor takes"
+
+[reason.bad_tag]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "a tag is not one the vendor takes, or there are too many"
+
+[reason.bad_marker]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the marker or the name posts are marked under is not written as one is"
+
+[reason.bad_command]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the command's prefix is not one word"
+
+[reason.bad_id]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "an id is not one the vendor gives or writes"
+
+[reason.unsupported]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the target cannot do what is asked of it"
+
+[reason.bad_mention]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "a mention is not one the vendor writes"
+
+[reason.too_many_mentions]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the post names more mentions than a message takes"
+
+[reason.markdown]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the Markdown cannot be read"
+
+[reason.too_narrow]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "a piece of the post that is never cut is longer than a message may be"
+
+[reason.too_many_parts]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the post is cut into more messages than the limits allow"
+
+[reason.no_part]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the thread has no message of that index"
+
+[reason.unthreaded]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the id of the message it replies to, or of its thread, is not given"
+
+[reason.no_key]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "a Matrix message needs a key of its own, and has none"
+
+[reason.no_token]
+note = "It is said of what a chat is asked. The target is the chat, as the program reaches it, and a token what the chat knows the program by."
+message = "the request needs a token, and the target holds none"
+
+[reason.rate_limited]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the vendor refused for its rate limit"
+
+[reason.auth_failed]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the vendor did not take the credential, or it may not post there"
+
+[reason.gone]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the webhook or the channel is gone"
+
+[reason.too_large]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the vendor answered that the message is too large"
+
+[reason.down]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the vendor failed on its side"
+
+[reason.refused]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the vendor refused the request"
+
+[reason.unvouched]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the delivery is not vouched for as its service vouches for one"
+
+[reason.unread]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the delivery is not one its service sends in"
+
+[reason.bad_button]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "a button is not one the vendor shows"
+
+[reason.too_many_buttons]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the message carries more buttons than the vendor shows"
+
+[reason.bad_name]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the name is not one the vendor takes"
+
+[reason.too_many_choices]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "more choices, options or commands are given than the vendor takes"
+
+[reason.bad_profile]
+note = "It is said of a post to a chat, and the vendor is the one that runs the chat."
+message = "the profile does not keep what the vendor's own profile keeps"
+
+[reason.bad_payload]
+note = "The body is what is sent to a program that takes JSON. JSON is the name of a format, and stays as it is."
+message = "the body is not JSON that says one thing within its bounds"
+
+[reason.bad_reason]
+note = "The reason is why a bot did something, which a server's log keeps."
+message = "the reason is blank, too long or not written on one line"
+
+# What more is known, around what it says.
+
+[part.vendor]
+note = "What is one of the messages under `reason`, or one around it. The vendor is the chat's name, such as Slack, and stays as it is."
+message = "{$vendor}: {$what}"
+arguments.vendor = { kind = "text", shown = "public", holds = "name" }
+arguments.what = { kind = "message", shown = "public" }
+
+[part.webhook]
+note = "What is one of the messages under `reason`. The webhook is an address of the reader's own that takes posts, and not a chat with a name."
+message = "a webhook: {$what}"
+arguments.what = { kind = "message", shown = "public" }
+
+[part.markdown]
+note = "What is one of the messages under `reason`. The reason is the Markdown reader's name for what it could not read, and stays as it is."
+message = "{$what} ({$reason})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "text", shown = "public", holds = "name" }
+
+[part.code]
+note = "What is one of the messages under `reason`, or one around it. The code is the vendor's own word for its refusal, and stays as it is."
+message = "{$what}: {$code}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "name" }
+
+[part.needed]
+note = "What is one of the messages under `reason`, or one around it. Needed is the scopes the vendor said a token needs, as the vendor names them."
+message = "{$what}, needing {$needed}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.needed = { kind = "text", shown = "public", holds = "name" }
+
+[part.wait]
+note = "What is one of the messages under `reason`, or one around it. The seconds are how long the vendor asked to wait."
+message = "{$what}, and asked to wait {$seconds} s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "decimal", shown = "public" }
+
+[part.sizes]
+note = "What is one of the messages under `reason`, or one around it. The count is a length in what the vendor counts its bound in."
+message = "{$what}: it is {$count :integer useGrouping=never}, and may be {$most :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.mentions]
+note = "What is one of the messages under `reason`, or one around it."
+message = "{$what}: it is {$count :integer useGrouping=never} mentions, and may be {$most :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.messages]
+note = "What is one of the messages under `reason`, or one around it."
+message = "{$what}: it is {$count :integer useGrouping=never} messages, and may be {$most :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.buttons]
+note = "What is one of the messages under `reason`, or one around it."
+message = "{$what}: it is {$count :integer useGrouping=never} buttons, and may be {$most :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.count = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unposted]
+note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
+message = "The chat did not take the message, and no one reads it."
+
+[explained.unheard]
+note = "It is said of what came in from a chat, such as a command."
+message = "Nothing it asks is done, and no answer is sent."
+
+[explained.post.what]
+note = "A marker is what a post is marked with, to be found again."
+message = "The post's title, its link or its marker is not one a chat shows."
+
+[explained.post.todo]
+note = "https:// and http:// are written as they are."
+message = "Give the post a title, a link that is https:// or http:// with its address percent-encoded, and a marker, and a name to mark under, of lower-case letters and digits."
+
+[explained.mention.what]
+note = "A mention names a person or a group in a message."
+message = "The post mentions someone the chat cannot mention."
+
+[explained.mention.todo]
+note = "Slack, Discord and Mastodon are chats, and their names stay as they are."
+message = "Name each person or group by the chat's own id for them, a group only on Slack and Discord, no one on Mastodon, and at most 100 of them."
+
+[explained.request.what]
+note = "A webhook is an address a chat takes posts at."
+message = "The webhook, the API, the channel, the room, the language, the priority, the tag or the command is not one a request is written for."
+
+[explained.request.todo]
+note = "HTTPS is the secured form of HTTP."
+message = "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel, a room or a topic by its id, a language as two or three lower-case letters, a priority and tags the chat takes, and a command's prefix as one word."
+
+[explained.thread.what]
+note = "A thread is a message and the answers to it."
+message = "The message is asked for out of its thread."
+
+[explained.thread.todo]
+note = "Matrix and Discord are chats, and their names stay as they are."
+message = "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, give a Matrix post a key, and write each Discord id as Discord writes one."
+
+[explained.profile.what]
+note = "A profile is how a post is written in a chat's markup."
+message = "The post's profile does not write the chat's markup safely."
+
+[explained.profile.todo]
+note = "The signs between quotes are written as they are."
+message = "Start the profile from the vendor's own and change only how it looks: its marks to one or two of *, _ or ~, its bullet, tasks and rule to spaces, -, *, +, _, =, ., ,, ;, ?, ^, % and signs such as dashes, bullets, arrows, mathematical operators, box drawing, shapes, dingbats and emoji, and its fences only where the vendor's fences code."
+
+[explained.no_token.what]
+note = "A token is what a chat knows a program by, and the target the chat as the program reaches it."
+message = "The request needs a token, and the target holds none."
+
+[explained.no_token.todo]
+note = "A bot is a program that is a member of a chat. A press is one of a button."
+message = "Sign the target with the bot's token, or ask it only for the answers to commands and presses, which need none."
+
+[explained.payload.what]
+note = "The receiver is a program that takes JSON, which is the name of a format and stays as it is."
+message = "The body is not JSON a receiver is sent."
+
+[explained.payload.todo]
+note = "A byte order mark is an invisible character at the start of a text. MiB is a size, and stays as it is."
+message = "Write the body with a JSON writer, each key of an object once, with no byte order mark before it, nested at most 64 deep and at most 1 MiB long."
+
+[explained.reason.what]
+note = "The act is what a bot did, such as giving a role, and the audit log where a server keeps who did what."
+message = "The reason for the act is not one the server's audit log keeps."
+
+[explained.reason.todo]
+note = "It is the reason a server's audit log keeps."
+message = "Say why in one line of at most 512 characters."
+
+[explained.markdown.what]
+note = "Markdown is the markup the post is written in."
+message = "The post's Markdown cannot be read."
+
+[explained.markdown.todo]
+note = "The reason is the one the error names."
+message = "Write the text as Markdown the reader takes, by the reason the error names."
+
+[explained.fit.what]
+note = "A post is cut into the messages a chat takes."
+message = "The post does not fit the messages the chat takes."
+
+[explained.fit.todo]
+note = "The limits are how long a message may be."
+message = "Shorten the title, the link or the text, or raise the limits where the chat takes more."
+
+[explained.auth.what]
+note = "A credential is a token or a webhook the chat issued."
+message = "The chat did not take the credential, or it may not post there."
+
+[explained.auth.todo]
+note = "A token or a webhook is issued by the chat."
+message = "Give a token or a webhook the chat issued, allowed to post where the post goes."
+
+[explained.gone.what]
+note = "A webhook is an address a chat takes posts at."
+message = "The webhook or the channel is gone."
+
+[explained.gone.todo]
+note = "A webhook is an address a chat takes posts at."
+message = "Stop posting to it, and give the webhook or the channel that takes its place."
+
+[explained.large.what]
+note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
+message = "The chat answered that the message is larger than it takes."
+
+[explained.large.todo]
+note = "The limits are those a post is cut to."
+message = "Lower the limits the post is cut to, since the chat takes less than they say."
+
+[explained.refused.what]
+note = "A chat is a service such as Slack, Discord, Matrix or Mastodon."
+message = "The chat refused the request."
+
+[explained.refused.todo]
+note = "The code is the chat's own word for the refusal."
+message = "Read the chat's code for the refusal, and change the request or the target."
+
+[explained.button.what]
+note = "A button is one a message carries."
+message = "A button is not one the chat shows."
+
+[explained.button.todo]
+note = "A label is the text on a button."
+message = "Give each button a label and a link or an id the chat takes, and a message no more buttons than the chat shows."
+
+[explained.name.what]
+note = "A choice is one a command or an option offers."
+message = "A name or a list of choices is not one the chat takes."
+
+[explained.name.todo]
+note = "A role is a group of people in a chat."
+message = "Name each thread, command, option and role as the chat names one, each once, describe each command and option within the chat's bounds, and offer no more choices, options or commands than it takes."
+
+[explained.unvouched.what]
+note = "A press is one of a button. To vouch is to sign what is sent."
+message = "What came in is not a command or a press its chat vouched for."
+
+[explained.unvouched.todo]
+note = "A signing secret is what a chat signs with."
+message = "Answer it with a refusal, and check the key, the signing secret or the token it is checked with is the chat's own."

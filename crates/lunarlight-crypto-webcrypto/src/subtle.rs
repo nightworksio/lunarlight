@@ -12,7 +12,7 @@
 //! JavaScript strings, which nothing zeroes.
 
 use js_sys::{Array, Object, Promise, Reflect, Uint8Array};
-use lunarlight_crypto::decode_base64url;
+use lunarlight_encoding::decode_base64url;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use zeroize::Zeroizing;

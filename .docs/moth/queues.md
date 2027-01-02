@@ -79,7 +79,7 @@ the new one sends. So deploy first the reader, then the sender:
 Give a message an older consumer cannot read a type of its own, which the
 first deployment takes with `Envelope::also`. An older consumer then leaves it
 for a later one, for as long as its tries last: seven and a half minutes at
-most as `Tries::STANDARD` has it. The later one has the tries that are left. A
+most as `STANDARD_TRIES` has it. The later one has the tries that are left. A
 message of a type it takes and cannot read is set aside at once.
 
 A message set aside so is kept whole, with its type in the reason. Try it again
@@ -98,7 +98,7 @@ to it:
 
 ```rust
 let mail = QueueName::new("mail")?;
-let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
+let send = |_: Received<Refetch>| async { Ok::<(), WorkError>(()) };
 let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
 let queue = Queue::new(mail.clone(), refetch);
 let app = App::new(()).queue(Consumer::new(queue, send, Undrawn))?;
@@ -106,14 +106,14 @@ let queues = app.queues().ok_or("the application consumes its queue")?;
 assert_eq!(queues.names().collect::<Vec<_>>(), [&mail]);
 ```
 
-A handler answers how its try went with a `Failure`:
+A handler answers how its try went with a `WorkError`:
 
 | It answers | What happens |
 |---|---|
 | `Ok(())` | the message is done |
-| `Failure::again(error)` | tried again after a doubling wait, spread at random |
-| `Failure::after(why, wait)` | tried again after that wait, as a `Retry-After` says |
-| `Failure::never(why)` | set aside at once, with its reason |
+| `WorkError::again(error)` | tried again after a doubling wait, spread at random |
+| `WorkError::after(why, wait)` | tried again after that wait, as a `Retry-After` says |
+| `WorkError::never(why)` | set aside at once, with its reason |
 
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
@@ -124,15 +124,15 @@ move |received: Received<Word>| {
         let attempt = received.attempt();
         let word = received.into_message().0;
         match word.as_str() {
-            "never" => return Err(Failure::never("gone")),
+            "never" => return Err(WorkError::never("gone")),
             "again" if attempt == 1 => {
-                return Err(Failure::after("busy", Duration::from_secs(3)));
+                return Err(WorkError::after("busy", Duration::from_secs(3)));
             }
             _ => {}
         }
         kept_said(&db, format!("{word}:{attempt}"))
             .await
-            .map_err(Failure::again)
+            .map_err(WorkError::again)
     }
 }
 ```
@@ -249,25 +249,30 @@ tries, waits and messages set aside of `SqlQueue`:
 
 ```rust
 let minute = Duration::from_secs(60);
-assert!(KvQueue::new(FakeKv::default(), FakeClock::default(), minute).is_ok());
+assert!(KvQueue::new(FakeKv::default(), StoppedClock::default(), minute).is_ok());
 
 // A store whose host does not promise a single winner is refused, unless the
 // program says that its handlers may do one message's work twice at once.
-let unproven = KvQueue::new(FakeKv::unproven(), FakeClock::default(), minute);
+let unproven = KvQueue::new(FakeKv::unproven(), StoppedClock::default(), minute);
 assert_eq!(unproven.err().map(|refused| refused.kind()), Some("unproven"));
-let shared = KvQueue::shared(FakeKv::unproven(), FakeClock::default(), minute)?;
+let shared = KvQueue::shared(FakeKv::unproven(), StoppedClock::default(), minute)?;
 assert!(!shared.is_one_consumer_s());
 ```
 
 A store whose reads may be old, such as Fastly's, does not compile there: a
 message that is done could be handed over again. `KvQueue::shared` takes it.
 
-Each poll reads every message that waits, so it is a queue for hundreds of
-them. A database keeps thousands.
+Each poll reads the entries of the messages that are due and the messages it
+claims, however many wait or are set aside: a message that waits has an
+entry by the instant it is due.
 
 `KvQueue::in_memory` keeps one in the process's memory, for work that may be
 lost. **A stop loses every message it holds.** The host says so as it starts,
 and a host whose events may each reach another process refuses it.
+
+Each queue's keys begin with its name, so DynamoDB, which makes a key's first
+part its partition, keeps each queue in a partition of its own.
+`KvQueue::names` reads the name of every queue it was sent to.
 
 A message that is done leaves a mark, so that one sent again is known: for a
 day in a store, for an hour in memory, or as long as `remembering` says. The

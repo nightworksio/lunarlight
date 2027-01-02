@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "names/a-name-whose-file-is-the-languages-own",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Index\": {\"type\": \"object\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "names": [
+        [
+          "Index",
+          "Index2"
+        ]
+      ]
+    }
+  }
+}

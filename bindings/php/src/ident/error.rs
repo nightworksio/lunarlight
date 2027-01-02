@@ -10,81 +10,37 @@ use crate::problem::{Code, Explain, PhpInterfaceExplain, Problem, explained};
 use crate::thrown::{Made, thrown_by_factories};
 use crate::{enumeration, failure};
 
-/// What is wrong with a text, in the order the checks are made, by the
-/// name it has in every language. An object PHP makes with no constructor
-/// holds the first, which PHP never makes of a final class of an extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reason {
-    /// The text is longer than any identifier is written, and was not read.
-    #[default]
-    TooLong,
-    /// A character is neither a space, a separator nor one the identifier
-    /// is written with.
-    Character,
-    /// The text holds nothing but spaces and separators.
-    Empty,
-    /// Its country's code is not one that has such an identifier.
-    Country,
-    /// It has more or fewer characters than one of its kind, or of its
-    /// country, has.
-    Length,
-    /// A character is not of the kind its place takes.
-    Form,
-    /// A part of it is one that is never given out.
-    Unissued,
-    /// Its check digits do not hold.
-    Check,
-    /// A phone number is not written in international form, and is no
-    /// national number where it is read.
-    National,
-}
+enumeration::enumeration!(
+    /// What is wrong with a text, in the order the checks are made, by the
+    /// name it has in every language. An object PHP makes with no constructor
+    /// holds the first, which PHP never makes of a final class of an extension.
+    Reason = "Lunarlight\\Ident\\Reason", default TooLong, [
+        /// The text is longer than any identifier is written, and was not read.
+        TooLong = "TooLong": "too_long",
+        /// A character is neither a space, a separator nor one the identifier
+        /// is written with.
+        Character = "Character": "character",
+        /// The text holds nothing but spaces and separators.
+        Empty = "Empty": "empty",
+        /// Its country's code is not one that has such an identifier.
+        Country = "Country": "country",
+        /// It has more or fewer characters than one of its kind, or of its
+        /// country, has.
+        Length = "Length": "length",
+        /// A character is not of the kind its place takes.
+        Form = "Form": "form",
+        /// A part of it is one that is never given out.
+        Unissued = "Unissued": "unissued",
+        /// Its check digits do not hold.
+        Check = "Check": "check",
+        /// A phone number is not written in international form, and is no
+        /// national number where it is read.
+        National = "National": "national",
+    ]
+);
 
-impl Reason {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 9] = [
-        Self::TooLong,
-        Self::Character,
-        Self::Empty,
-        Self::Country,
-        Self::Length,
-        Self::Form,
-        Self::Unissued,
-        Self::Check,
-        Self::National,
-    ];
-
-    /// The crate's kind this case is.
-    pub(crate) const fn read(self) -> Kind {
-        match self {
-            Self::TooLong => Kind::TooLong,
-            Self::Character => Kind::Character,
-            Self::Empty => Kind::Empty,
-            Self::Country => Kind::Country,
-            Self::Length => Kind::Length,
-            Self::Form => Kind::Form,
-            Self::Unissued => Kind::Unissued,
-            Self::Check => Kind::Check,
-            Self::National => Kind::National,
-        }
-    }
-
-    /// The case the crate's kind is, or none where the crate refuses for a
-    /// kind PHP has no case for yet: the crate's kinds may grow.
-    fn of(kind: Kind) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::read, &kind)
-    }
-}
-
-enumeration::enumeration!(Reason, "Lunarlight\\Ident\\Reason", [
-    TooLong = "TooLong": "too_long",
-    Character = "Character": "character",
-    Empty = "Empty": "empty",
-    Country = "Country": "country",
-    Length = "Length": "length",
-    Form = "Form": "form",
-    Unissued = "Unissued": "unissued",
-    Check = "Check": "check",
-    National = "National": "national",
+crate::mirrored::mirrored!(Reason, Kind, read and some of, [
+    TooLong, Character, Empty, Country, Length, Form, Unissued, Check, National,
 ]);
 
 /// The identifiers the component reads, each by the name it has in every
@@ -115,40 +71,18 @@ pub enum Scheme {
     Phone,
 }
 
-impl Scheme {
-    /// Every case, in the order they are declared.
-    const ALL: [Self; 6] = [
-        Self::Gtin,
-        Self::Iban,
-        Self::Vat,
-        Self::Kvk,
-        Self::Postcode,
-        Self::Phone,
-    ];
-
-    /// The crate's scheme this case is.
-    pub(crate) const fn read(self) -> lunarlight_ident::Scheme {
-        match self {
-            Self::Gtin => lunarlight_ident::Scheme::Gtin,
-            Self::Iban => lunarlight_ident::Scheme::Iban,
-            Self::Vat => lunarlight_ident::Scheme::Vat,
-            Self::Kvk => lunarlight_ident::Scheme::Kvk,
-            Self::Postcode => lunarlight_ident::Scheme::Postcode,
-            Self::Phone => lunarlight_ident::Scheme::Phone,
-        }
-    }
-
-    /// The case the crate's scheme is, or none where PHP has no case for it
-    /// yet: the crate's schemes may grow.
-    fn of(scheme: lunarlight_ident::Scheme) -> Option<Self> {
-        enumeration::case_of(&Self::ALL, Self::read, &scheme)
-    }
-}
+crate::mirrored::mirrored!(Scheme, lunarlight_ident::Scheme, read and some of, [
+    Gtin, Iban, Vat, Kvk, Postcode, Phone,
+]);
 
 /// Why a text is not the identifier it was read as: the identifier and
 /// the kind of fault, and nothing else. It holds nothing of the text, so it
 /// may be printed wherever the text may not.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Ident\\IdentError")]
 #[php(extends(ce = runtime_exception, stub = "\\RuntimeException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -186,16 +120,17 @@ impl IdentError {
 }
 
 impl IdentError {
-    /// The crate's refusal, to be thrown, saying `not an IBAN: its check
-    /// digits do not hold`. One of a scheme or a kind PHP has no case for
-    /// yet is an `Error` that names it, which no build of the extension's
-    /// own crate makes: it is made before it is known to be needed, as a
-    /// closure for it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, saying `not an IBAN: its check digits
+    /// do not hold`. One of a scheme or a kind PHP has no case for yet is an
+    /// `Error` that names it, which no build of the extension's own crate
+    /// makes.
     pub(crate) fn thrown(error: Error) -> PhpException {
-        let unknown = failure::uncased(error.kind());
+        let unknown = error.kind();
         let cased = Scheme::of(error.scheme()).zip(Reason::of(error.reason()));
         let made = cased.map(|(scheme, reason)| Made::of(Self { scheme, reason }, &error));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }
 

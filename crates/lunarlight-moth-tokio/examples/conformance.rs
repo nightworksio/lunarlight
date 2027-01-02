@@ -10,8 +10,9 @@
 
 use std::error::Error;
 use std::future::pending;
-use std::io::stdin;
+use std::io::{stderr, stdin};
 
+use lunarlight_log::Line;
 use lunarlight_moth::conformance;
 use lunarlight_moth_files::conformance::serving;
 use lunarlight_moth_tokio::{Backend, Config, Host};
@@ -29,9 +30,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let once = Once::new(kv, host.clock(), SystemRandom, receipts);
     let root = stdin().lines().next().ok_or("no directory is named")??;
     let app = conformance::streaming(conformance::application(limiter, once)?)?;
-    let app = conformance::later(app)?;
+    let app = conformance::waking(conformance::later(app)?)?;
+    let app = app.log(|line: &Line| line.write_to(stderr()));
     let app = serving(app, host.files(root))?
         .starting("the store's table", async move { laid.lay_out().await });
+    let app = conformance::holding(app)?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     host.serve_on(app, listener, pending()).await?;
     Ok(())

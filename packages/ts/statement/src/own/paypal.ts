@@ -30,6 +30,7 @@ import { currency as named, directed, money } from './money.ts';
 import { notThisFormat, ok, raggedRow, unknownEvent, unsupportedLanguage } from './refused.ts';
 import { decode, stated, trim } from './text.ts';
 import type { Row } from '@nightworksio/lunarlight-csv';
+import { append } from '@nightworksio/lunarlight-shared';
 
 import { rows } from './csv/rows.ts';
 
@@ -305,7 +306,7 @@ class Rollup {
             charged.counterparty = made.counterparty;
             booking.push(charged);
         }
-        this.unreadable.push(...lost);
+        append(this.unreadable, lost);
         if (converted && made.settled === null) {
             this.unsettled.push(line.row.line());
         }
@@ -325,7 +326,7 @@ class Rollup {
                 this.unreadable.push(line.row.line());
             } else {
                 orphans += line.conversion ? 1 : 0;
-                read.entries.push(...entries);
+                append(read.entries, entries);
             }
         }
         this.unreadable.sort((one, other) => one - other);
@@ -342,7 +343,7 @@ class Rollup {
         if (this.unreadable.length > 0) {
             remarks.push({ unreadable: { lines: this.unreadable } });
         }
-        read.remarks.push(...remarks);
+        append(read.remarks, remarks);
         return read;
     }
 }

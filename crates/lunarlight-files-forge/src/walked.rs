@@ -5,8 +5,8 @@ use std::sync::Arc;
 use lunarlight_files::{
     Cursor, Descent, Entry, FilesError, FilesErrorKind, Listing, Place, Walk, Walked,
 };
-use lunarlight_forge::{Entry as Listed, run};
-use lunarlight_http::Http;
+use lunarlight_forge::Entry as Listed;
+use lunarlight_http::{Http, run};
 
 use crate::branch::{BranchFiles, Standing, failed};
 
@@ -28,7 +28,7 @@ pub(crate) enum Tree {
 /// Whether `text` is a commit's id as git writes one: forty hexadecimal
 /// digits, or sixty-four, in lower case. A cursor's pin is a stranger's
 /// text, and nothing else is asked of a forge as a commit.
-fn commit(text: &str) -> bool {
+pub(crate) fn commit(text: &str) -> bool {
     let digit = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
     matches!(text.len(), 40 | 64) && text.bytes().all(digit)
 }

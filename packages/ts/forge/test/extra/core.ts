@@ -166,7 +166,7 @@ function count(asked: Repository, value: unknown): Flow<unknown> {
 
 /** The listing `of` names, asked again by `validators`. */
 function relist(asked: Repository, value: unknown): Flow<unknown> {
-    const read = fields(value, ['of', 'validators']);
+    const read = fields(value, ['of', 'validators', 'ended']);
     const validators = list(read['validators']).map((one) => {
         const { etag, last_modified } = fields(one, ['etag', 'last_modified']);
         return new Validators(
@@ -174,8 +174,10 @@ function relist(asked: Repository, value: unknown): Flow<unknown> {
             last_modified === null ? undefined : text(last_modified),
         );
     });
-    const again = <T>(listing: Listing<T>, key: (item: T) => unknown): Flow<unknown> =>
-        relisted(listing.relisted(validators), key);
+    const again = <T>(listing: Listing<T>, key: (item: T) => unknown): Flow<unknown> => {
+        const relisting = listing.relisted(validators);
+        return relisted(read['ended'] === true ? relisting.ended() : relisting, key);
+    };
     switch (text(read['of'])) {
         case 'issues':
             return again(asked.issues('all'), (one: Issue) => one.number());

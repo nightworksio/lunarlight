@@ -2,20 +2,24 @@
 
 use std::str::Chars;
 
+use crate::place::Starts;
 use crate::{ErrorKind, Expected, MessageError, Span};
 
 pub(crate) struct Reader<'t> {
     length: usize,
     pub(crate) rest: Chars<'t>,
     pub(crate) errors: Vec<MessageError>,
+    /// Where the lines of the text start, for the place of an error.
+    starts: &'t Starts,
 }
 
 impl<'t> Reader<'t> {
-    pub(crate) fn new(text: &'t str) -> Self {
+    pub(crate) fn new(text: &'t str, starts: &'t Starts) -> Self {
         Self {
             length: text.len(),
             rest: text.chars(),
             errors: Vec::new(),
+            starts,
         }
     }
 
@@ -70,14 +74,17 @@ impl<'t> Reader<'t> {
         }
     }
 
+    /// The error `reason` about the bytes `span`.
+    pub(crate) fn error(&self, reason: ErrorKind, span: &Span) -> MessageError {
+        MessageError::new(reason, span, self.starts)
+    }
+
     /// The error that something else should be next.
     pub(crate) fn expected(&self, expected: Expected) -> MessageError {
         let mut after = self.rest.clone();
         after.next();
-        MessageError {
-            reason: ErrorKind::Syntax { expected },
-            span: self.at()..self.length.saturating_sub(after.as_str().len()),
-        }
+        let span = self.at()..self.length.saturating_sub(after.as_str().len());
+        self.error(ErrorKind::Syntax { expected }, &span)
     }
 
     /// Passes over `wanted`, which must be next.

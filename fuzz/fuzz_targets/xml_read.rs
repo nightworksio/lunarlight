@@ -14,6 +14,9 @@
 //! again when reading on, and so is an error, which is held to
 //! `xml_check::refused` and stands where the reader had come to.
 //!
+//! XML refused for its depth is read on past what nests too deep, and no
+//! other text is.
+//!
 //! The reader and `parse` agree: a document one reads whole the other does,
 //! with the same root, and what one refuses the other refuses as well. An
 //! element read whole is the one its events say, from its start tag to its
@@ -116,6 +119,7 @@ fuzz_target!(|data: &[u8]| {
         );
         assert!(error.at() >= at, "{error:?} is before {at}");
         assert_eq!(reader.read(), Err(error));
+        passed_over(reader, &error, chosen.html);
     }
 
     // `parse` reads the same events, and refuses beside them a document
@@ -197,5 +201,22 @@ fn span(event: &Event<'_>) -> Option<Range<usize>> {
             Some(part.outer())
         }
         Event::Eof => None,
+    }
+}
+
+/// A reader that stopped at `error` goes on past the root element where it
+/// was of the depth, in XML alone.
+fn passed_over(mut reader: Reader<'_>, error: &lunarlight_xml::Error, html: bool) {
+    let deep = !html && matches!(error.reason(), Kind::TooDeep { .. });
+    match reader.pass_over(0) {
+        Ok(()) => {
+            assert!(deep, "{error:?}");
+            assert_eq!(reader.depth(), 0);
+        }
+        Err(past) => {
+            assert!(deep || past == *error, "{past:?} past {error:?}");
+            assert!(!deep || !matches!(past.reason(), Kind::TooDeep { .. }));
+            assert_eq!(reader.read(), Err(past));
+        }
     }
 }

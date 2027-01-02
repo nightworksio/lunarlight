@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::StoppedClock;
 
 use super::*;
 use crate::MediaReading;
@@ -74,6 +74,22 @@ fn a_body_past_what_is_read_leaves_the_answer_used() {
 }
 
 #[test]
+fn a_name_a_header_does_not_take_says_how_one_is_written() {
+    let refused = crate::csp::ReportGroup::new("a;b").unwrap_err();
+    let explained = refused.explain(REFUSED);
+    assert_eq!(
+        parts(&explained, &refused),
+        [
+            "A name for a security header is not written as the header takes one.",
+            "No header holds it, and nothing was set by it.",
+            "Name it in letters, digits and the few signs its header takes, such as `csp-endpoint`, and in lower case for a report group or a browser's feature.",
+        ]
+    );
+    let said = explained.detail_said().map(lunarlight_said::Said::id);
+    assert_eq!(said, Some("http.name.refused"));
+}
+
+#[test]
 fn a_cookie_that_cannot_be_written_says_its_rule_and_not_its_value() {
     let refused = SetCookie::new("a", Secret::new("s3 cr3t".to_owned())).unwrap_err();
     let explained = refused.explain(REFUSED);
@@ -91,7 +107,7 @@ fn a_cookie_that_cannot_be_written_says_its_rule_and_not_its_value() {
 
 #[test]
 fn a_cookie_a_jar_did_not_keep_is_the_setter_s_to_correct() {
-    let jar = Jar::new(FakeClock::at(Timestamp::UNIX_EPOCH));
+    let jar = Jar::new(StoppedClock::at(Timestamp::UNIX_EPOCH));
     let refused = jar
         .set("ftp://files.example/", &SetCookie::parse("a=b").unwrap())
         .unwrap_err();
@@ -323,6 +339,20 @@ fn a_retirement_that_cannot_be_said_says_how_to_write_it() {
             "No answer of the route says that it is going.",
             "Give each moment as an RFC 3339 timestamp, the one it goes no earlier than the \
              one it is deprecated, and each target as a URL or a path.",
+        ]
+    );
+}
+
+#[test]
+fn a_header_that_is_not_shown_says_which_may_be() {
+    let refused = crate::ShownHeaders::STANDARD.with("Cookie").unwrap_err();
+    assert_eq!(
+        parts(&refused.explain(REFUSED), &refused),
+        [
+            "A header could not be added to those that are shown, or taken from them.",
+            "The headers that are shown stay as they were.",
+            "Name the header with a token of RFC 9110, and leave one that carries a credential \
+             withheld, as the detail says.",
         ]
     );
 }

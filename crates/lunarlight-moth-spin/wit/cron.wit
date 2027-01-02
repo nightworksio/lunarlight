@@ -1,4 +1,4 @@
-// The world of Spin's cron trigger, as its plugin 0.6.8 declares it: a
+// The world of Spin's cron trigger, as its plugin 0.6.9 declares it: a
 // component that exports `handle-cron-event` is called on each tick of the
 // schedules its manifest gives under `[[trigger.cron]]`.
 

@@ -2,7 +2,7 @@
   "component": "webauthn",
   "case": "models/without-roots",
   "input": {
-    "models": "{\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"description\":\"A key\",\"keys\":[],\"roots\":[0],\"statuses\":[\"FIDO_CERTIFIED_L1\"]},{\"aaguid\":null,\"description\":null,\"keys\":[\"2806df6c60b1656a78f97a28e168e5ec8d2937b4\"],\"roots\":[],\"statuses\":[]}],\"next_update\":\"2027-01-01\",\"number\":312,\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"]}"
+    "models": "{\"judging\":\"history\",\"models\":[{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"attachments\":[],\"description\":\"A key\",\"keys\":[],\"reports\":[{\"effective\":null,\"status\":\"FIDO_CERTIFIED_L1\"}],\"roots\":[0]},{\"aaguid\":null,\"attachments\":[],\"description\":null,\"keys\":[\"2806df6c60b1656a78f97a28e168e5ec8d2937b4\"],\"reports\":[],\"roots\":[]}],\"next_update\":\"2027-01-01\",\"number\":312,\"overdue\":\"refused\",\"refused\":[\"USER_VERIFICATION_BYPASS\",\"ATTESTATION_KEY_COMPROMISE\",\"USER_KEY_REMOTE_COMPROMISE\",\"USER_KEY_PHYSICAL_COMPROMISE\",\"REVOKED\"]}"
   },
   "expect": {
     "error": "models"

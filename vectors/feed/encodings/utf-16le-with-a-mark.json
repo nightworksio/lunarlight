@@ -1,0 +1,33 @@
+{
+  "component": "feed",
+  "case": "encodings/utf-16le-with-a-mark",
+  "input": {
+    "text_base64": "//48AD8AeABtAGwAIAB2AGUAcgBzAGkAbwBuAD0AIgAxAC4AMAAiACAAZQBuAGMAbwBkAGkAbgBnAD0AIgBVAFQARgAtADEANgAiAD8APgAKADwAcgBzAHMAIAB2AGUAcgBzAGkAbwBuAD0AIgAyAC4AMAAiAD4APABjAGgAYQBuAG4AZQBsAD4APAB0AGkAdABsAGUAPgBDAGEAZgDpADwALwB0AGkAdABsAGUAPgA8AGkAdABlAG0APgA8AGcAdQBpAGQAPgBhADwALwBnAHUAaQBkAD4APAB0AGkAdABsAGUAPgCsICAANQA8AC8AdABpAHQAbABlAD4APAAvAGkAdABlAG0APgA8AC8AYwBoAGEAbgBuAGUAbAA+ADwALwByAHMAcwA+AAoA"
+  },
+  "expect": {
+    "ok": {
+      "format": "rss",
+      "title": {
+        "markup": "plain",
+        "value": "Caf\u00e9"
+      },
+      "link": null,
+      "next": null,
+      "entries": [
+        {
+          "id": "a",
+          "link": null,
+          "written_link": null,
+          "title": {
+            "markup": "plain",
+            "value": "\u20ac 5"
+          },
+          "summary": null,
+          "content": null,
+          "published": null,
+          "updated": null
+        }
+      ]
+    }
+  }
+}

@@ -15,11 +15,14 @@
 // What is held is taken as an [Export], the request that sends it to the
 // [Endpoint], OTLP over HTTP in JSON or in binary protobuf, or over gRPC.
 // The caller's client sends it and hands what the collector answered to
-// Settle, or Flush does both through a [Send]. Nothing is sent on its own.
+// Settle, or Flush does both through a [Send], handed the flush's
+// context. Nothing is sent on its own.
 //
 // An endpoint's whole address and its headers are secrets: an endpoint and
 // an export show the host alone, and the address and each header that
 // holds a secret leave an export as a secret.Secret. Each reads the time
 // from its clock and draws a span's ids from its source of random bytes,
-// both the host's where none is given.
+// both the host's where none is given. The clock is read to the millisecond,
+// cut down, and a span ends as many nanoseconds after it began as its clock
+// counted.
 package trace

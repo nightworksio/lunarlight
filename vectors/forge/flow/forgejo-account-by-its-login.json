@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/forgejo-account-by-its-login",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "account": "ana"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 7, \"login\": \"ana\", \"full_name\": \"Ana Vidal\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 7,
+        "login": "ana",
+        "name": "Ana Vidal"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://codeberg.org/api/v1/users/ana",
+          "body": null
+        }
+      ]
+    }
+  }
+}

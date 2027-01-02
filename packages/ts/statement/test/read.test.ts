@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Fault } from '@nightworksio/lunarlight-handoff';
 import { afterEach, expect, test } from 'vitest';
 
 import { StatementError, detect, read, useWasm, whyNot } from '../src/index.ts';
-import { VERSION } from '../src/read.ts';
+import { VERSION } from '../src/wasm.ts';
 import { cases } from './workerd.ts';
 
 afterEach(async () => {
@@ -128,7 +129,7 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         throw new Error('nothing was thrown');
     };
     const refused = await thrown(
-        failed('too_large', 'the file is larger than 8 bytes', { limit: '8' }),
+        failed('too_large', 'the file is larger than 8 bytes', { most: '8' }),
     );
     expect(refused).toBeInstanceOf(StatementError);
     expect(refused).toMatchObject({
@@ -137,7 +138,7 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         message: 'the file is larger than 8 bytes',
     });
     expect(JSON.stringify((refused as StatementError).said)).toBe(
-        '{"id":"statement.kind.too_large","arguments":{"limit":8}}',
+        '{"id":"statement.kind.too_large","arguments":{"most":8}}',
     );
     const unknown = failed('torn', 'the file is torn');
     expect(await thrown(unknown)).toBe(unknown);
@@ -191,4 +192,19 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(await early).toBe(false);
     expect(whyNot()).toBeUndefined();
     expect(detect(new Uint8Array([1]))).toBe('mt940');
+});
+
+test('a module that broke off reads nothing more', async () => {
+    const { module, asked } = fake();
+    await useWasm({
+        ...module,
+        detect: () => {
+            throw Object.assign(new Error('unreachable'), { name: 'RuntimeError' });
+        },
+    });
+    expect(read(new Uint8Array([1]), { year: 2026 })).toEqual(answered);
+    expect(() => detect(new Uint8Array([1]))).toThrow(Fault);
+    expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow(Fault);
+    expect(asked).toHaveLength(1);
+    expect(whyNot()).toContain('the module broke off');
 });

@@ -69,6 +69,22 @@ authority hands its certificates to none, is checked by saying so:
 `Check::without_a_log` and
 `Check::without_certificate_transparency`.
 
+## Less than all that is read
+
+Everything read here counts unless the caller says less, by name:
+`Check::timed_by` whose word says when, as an authority's alone,
+and another's is then not asked;
+`Check::entered_as` which kinds of a log's entry; and
+`Check::written_as` which versions of the bundle.
+
+## Somebody else
+
+A signature that holds and is somebody else's is refused, and
+`Error::identity` then says whose it is, for a person to judge. Of one
+that does not hold, or that is of another artifact than the one asked
+about, it says nothing, since anybody can put another's certificate beside
+a signature, or hand over what another signed of something else.
+
 ## What was signed
 
 - `Check::message` checks a signature over bytes.

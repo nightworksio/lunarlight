@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of read/, rewrite/ and value/ is answered', async () => {
+test('every vector of read/, rewrite/, every/ and value/ is answered', async () => {
     const all = cases();
-    for (const kind of ['read', 'rewrite', 'value']) {
+    for (const kind of ['read', 'rewrite', 'every', 'value']) {
         expect(all.some(({ input }) => input['kind'] === kind)).toBe(true);
     }
     expect(await failures(all, answer)).toEqual([]);
@@ -27,6 +27,9 @@ test('an input this runner does not know is refused', () => {
     );
     expect(() => answer({ kind: 'rewrite', playlist: '#EXTM3U' })).toThrow(
         'a rewrite names `replace`',
+    );
+    expect(() => answer({ kind: 'every', playlist: '' })).toThrow(
+        'every address is replaced by `replace`',
     );
     expect(() =>
         answer({

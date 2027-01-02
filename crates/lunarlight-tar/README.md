@@ -19,8 +19,9 @@ runs out of memory.
 So an archive is read here whole, before anything is done with it:
 
 - `read` reads the bytes of an archive into its entries, in order.
-  Each `Entry` has its path, its `EntryKind`, its mode, and what it
-  holds, borrowed from the archive. ustar, GNU tar's format and the
+  Each `Entry` has its `Head`, its path, its `EntryKind`, its mode,
+  its `Owner` and its `Time`, and what it holds, borrowed from the
+  archive. ustar, GNU tar's format and the
   first tar's are read, with pax records for a path and a size and
   GNU's long names for a path longer than a header holds.
 - A path is relative, parted by `/`, with no `..`, no `\` and no NUL,
@@ -31,10 +32,13 @@ So an archive is read here whole, before anything is done with it:
 - The path that is told is held to that rule as well as the one that
   was written: `./C:x` is `C:x` without its `.`, a place on a drive, and
   is refused. So a path told here is told as itself when read again.
-- A link, a device and a pipe are told as what they are, and nothing
-  is read through one: no link is followed and none is made here, and
+- A link, a device and a pipe are told as what they are, where the
+  caller asks for them, and refuse the archive where not. Nothing is
+  read through one: no link is followed and none is made here, and
   a link's target is not read at all. What to do with one is the
-  caller's.
+  caller's. One that says a size, as a directory named with a `/` may,
+  is refused: GNU tar passes the bytes it says over and Python reads
+  some as a file's, so each reader would find other entries.
 - A header's checksum is held, and an archive ends at its two empty
   blocks: one cut short, in a header, in a file or between two
   entries, is refused as that and not read as the smaller archive it
@@ -42,10 +46,15 @@ So an archive is read here whole, before anything is done with it:
 - `write()` writes entries as a ustar archive, the same bytes for the
   same entries, which `read` reads as them again: for a program that
   packs what it made, and for a test that needs an archive.
+- An `Unpacker` reads an archive that comes in pieces and is held
+  nowhere whole, and a `Packer` writes one so. Their answers are those of
+  `read` and `write()`, the refusals among them, wherever the archive
+  was cut. What a stream cannot is to refuse an archive before its first
+  entry is answered, so what is made of one is kept aside until its end.
 - `Limits` bound how many entries an archive holds, how many bytes
-  one holds and all hold together, and how long and how deep a path
-  is, each refused by a kind of its own and before the bytes it speaks
-  of are looked for.
+  one holds and all hold together, how long and how deep a path is, and
+  how many bytes a header says more of an entry in, each refused by a
+  kind of its own and before the bytes it speaks of are looked for.
 
 Nothing here touches a disk: bytes go in and entries come out. Putting
 them below a directory is `lunarlight-files-std`'s, which writes each
@@ -53,14 +62,24 @@ through the files port's confined calls.
 
 ## What is not read
 
-A sparse file, a multi-volume archive and any type of entry this
-reader does not know the layout of are refused as
-`Kind::Unsupported`: a reader that guesses how many blocks such an
-entry takes reads the next header from the middle of a file.
+An archive that holds anything but files and directories is refused as
+`Kind::Unsupported`: a link, a device, a pipe, a sparse file, or a type of
+entry of the writer's own. Where `Limits::others` asks for
+`Others::Told` each is told instead, as an `Entry` with its path and its
+`EntryKind` and nothing it holds. So none is left out in silence, and one
+whose path leaves the directory refuses the archive either way.
+
+What an entry of a type this reader does not know holds is read past by the
+size it says, as POSIX asks. Another reader may know better, and find other
+entries after it.
 
 A checksum is the sum of the header's bytes as unsigned numbers, which
-is what POSIX says and every current writer writes. Times, owners and
-a link's target are read past.
+is what POSIX says and every current writer writes. A link's target is
+read past, and so is the name of a person or a group beside its number.
+
+A name is text unless `Limits::names` asks for `Names::Bytes`: a name
+on a Unix disk is any bytes, and an archive that gives one back holds them
+as they are. Every other rule of a path holds for such a name too.
 
 A path is held to the rule of paths, not to what a platform takes as a
 name. A `:` in a segment, a segment such as `C:` after the first, a

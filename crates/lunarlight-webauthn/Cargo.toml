@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["webauthn", "passkey", "fido2", "authentication", "sans-io"]
+categories = ["authentication", "cryptography"]
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
@@ -38,6 +40,10 @@ lunarlight-http.workspace = true
 # The grammar a relying party's id is held to, which every component holds a
 # host's name to.
 lunarlight-idna.workspace = true
+# Every text the crate reads as JSON, read as a stranger's text is: within
+# bounds, and with each key of an object once, so that the client data's
+# origin or a record's key is the one every other reader finds.
+lunarlight-json = { workspace = true, features = ["serde"] }
 # The settings and formats found again by the names they are written as.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -47,9 +53,8 @@ lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
-# The client data, the responses, the configuration, the ceremonies and the
-# records are JSON. Each text is bounded before it is read, and the parser
-# bounds how deep it goes.
+# The value the client data, the responses, the configuration, the
+# ceremonies and the records are read into, and written from.
 serde_json.workspace = true
 
 [dev-dependencies]
@@ -62,3 +67,6 @@ lunarlight-testkit = { workspace = true, features = ["crypto", "http", "rand", "
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

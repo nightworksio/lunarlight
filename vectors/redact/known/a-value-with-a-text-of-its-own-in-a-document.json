@@ -1,0 +1,47 @@
+{
+  "component": "redact",
+  "case": "known/a-value-with-a-text-of-its-own-in-a-document",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "A",
+          "value": "hunter2",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "B",
+          "value": "cdef",
+          "replacement": "<gone>"
+        },
+        {
+          "name": "C",
+          "value": "fghi",
+          "replacement": "<host>"
+        },
+        {
+          "name": "PLAIN",
+          "value": "abcd"
+        }
+      ]
+    },
+    "value": {
+      "password": "<gone>",
+      "token": "hunter2",
+      "note": "at hunter2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "password": "<gone>",
+        "token": "[REDACTED]",
+        "note": "at <gone>"
+      },
+      "report": {
+        "key:token": 1,
+        "known:A": 1
+      }
+    }
+  }
+}

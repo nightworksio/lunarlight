@@ -1,6 +1,7 @@
 //! `Lunarlight\Http\Csp`: a Content-Security-Policy written from typed
 //! parts, `CspDirective`, `CspSource` and the answer's `Nonce`, so that no
-//! text ends a directive.
+//! text ends a directive, with what a page asks over TLS, its Trusted Types
+//! and where it reports, each name held to its grammar.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
@@ -9,14 +10,15 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use lunarlight_http::csp;
 
-use super::refusal::kinds;
 use super::{HostName, held};
+use crate::refusal::kinds;
 use crate::thrown::made_by_factories;
 use crate::{failure, number};
 
 kinds!(
     /// What a directive of a policy says the sources of. Who may frame a
-    /// page is none of them: `SecurityHeaders` says it.
+    /// page, `frame-ancestors`, `SecurityHeaders` writes from its own
+    /// choice in place of the policy's, where that choice is made.
     CspDirective = "Lunarlight\\Http\\CspDirective", default DefaultSrc, into csp::Directive, [
         /// Each kind of thing loaded that no other directive names.
         DefaultSrc = "DefaultSrc": "default-src",
@@ -44,6 +46,8 @@ kinds!(
         BaseUri = "BaseUri": "base-uri",
         /// Where a form may be sent.
         FormAction = "FormAction": "form-action",
+        /// The pages that may frame this one.
+        FrameAncestors = "FrameAncestors": "frame-ancestors",
     ]
 );
 
@@ -118,6 +122,30 @@ impl CspSource {
         let digest = <[u8; 32]>::try_from(<&[u8]>::from(digest))
             .map_err(|_| failure::value_error("a SHA-256 digest is 32 bytes"))?;
         Ok(Self(Some(csp::Source::Sha256(digest))))
+    }
+
+    /// The same, by its SHA-384 `digest`, as `hash('sha384', $text, true)`
+    /// answers it.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `digest` is not 48 bytes.
+    pub fn sha384(digest: BinarySlice<u8>) -> Result<Self, PhpException> {
+        let digest = <[u8; 48]>::try_from(<&[u8]>::from(digest))
+            .map_err(|_| failure::value_error("a SHA-384 digest is 48 bytes"))?;
+        Ok(Self(Some(csp::Source::Sha384(digest))))
+    }
+
+    /// The same, by its SHA-512 `digest`, as `hash('sha512', $text, true)`
+    /// answers it.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `digest` is not 64 bytes.
+    pub fn sha512(digest: BinarySlice<u8>) -> Result<Self, PhpException> {
+        let digest = <[u8; 64]>::try_from(<&[u8]>::from(digest))
+            .map_err(|_| failure::value_error("a SHA-512 digest is 64 bytes"))?;
+        Ok(Self(Some(csp::Source::Sha512(digest))))
     }
 
     /// What a script that was let in loads itself.
@@ -249,8 +277,69 @@ impl Csp {
         Ok(Self(Some(policy.without(directive.read()))))
     }
 
+    /// The same, a page asking for what it names over plain HTTP over TLS
+    /// instead, as `upgrade-insecure-requests` says.
+    ///
+    /// # Errors
+    ///
+    /// As `without()`.
+    pub fn upgrading_insecure_requests(&self) -> Result<Self, PhpException> {
+        let policy = held(self.0.as_ref())?.clone();
+        Ok(Self(Some(policy.upgrading_insecure_requests())))
+    }
+
+    /// The same, a script handing the DOM no text where it would run as
+    /// HTML or as a script but through a Trusted Types policy, as
+    /// `require-trusted-types-for 'script'` says.
+    ///
+    /// # Errors
+    ///
+    /// As `without()`.
+    pub fn requiring_trusted_types(&self) -> Result<Self, PhpException> {
+        let policy = held(self.0.as_ref())?.clone();
+        Ok(Self(Some(policy.requiring_trusted_types())))
+    }
+
+    /// The same, a page making the Trusted Types policies of `names`, a
+    /// list of strings, alone, as `trusted-types` says: none at all where
+    /// there are none.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where a member of `names` is no string, and a
+    /// `ValueError` where one is empty or holds a character other than
+    /// letters, digits, `-`, `#`, `=`, `_`, `/`, `@`, `.` and `%`.
+    pub fn trusted_types(&self, names: &ZendHashTable) -> Result<Self, PhpException> {
+        let names = names
+            .values()
+            .map(|name| {
+                let name = name
+                    .str()
+                    .ok_or_else(|| failure::type_error("each name is a string"))?;
+                csp::PolicyName::new(name).map_err(named)
+            })
+            .collect::<Result<Vec<_>, PhpException>>()?;
+        let policy = held(self.0.as_ref())?.clone();
+        Ok(Self(Some(policy.trusted_types(names))))
+    }
+
+    /// The same, a browser reporting what the policy refused to the group
+    /// `group`, which `SecurityHeaders::reportingTo()` names the address
+    /// of.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `group` is no key of a structured field: a
+    /// lower-case letter or `*`, then lower-case letters, digits, `_`,
+    /// `-`, `.` and `*`.
+    pub fn report_to(&self, group: &str) -> Result<Self, PhpException> {
+        let group = csp::ReportGroup::new(group).map_err(named)?;
+        let policy = held(self.0.as_ref())?.clone();
+        Ok(Self(Some(policy.report_to(group))))
+    }
+
     /// The policy as its header's value, with `nonce` where the answer has
-    /// one: empty where the policy has no directive.
+    /// one: empty where the policy says nothing.
     ///
     /// # Errors
     ///
@@ -259,4 +348,10 @@ impl Csp {
         let nonce = nonce.and_then(|nonce| nonce.0.as_ref());
         Ok(held(self.0.as_ref())?.write(nonce))
     }
+}
+
+/// The refusal of a name its grammar does not hold, as PHP refuses an
+/// argument: a `ValueError` that says what the crate says.
+pub(super) fn named(refused: csp::NameError) -> PhpException {
+    failure::value_error(refused.to_string())
 }

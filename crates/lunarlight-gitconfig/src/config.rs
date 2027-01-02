@@ -1,76 +1,134 @@
 //! A config file's settings, and what a caller asks of them.
 
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use crate::read::settings;
 use crate::{Error, Limits, Remote};
 
-/// One setting, as the file writes it.
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub struct Entry {
+/// A section's header, held once for every setting under it: a header
+/// may be most of a file, as a subsection can be as long as the file
+/// allows, and a copy for each setting under it would cost its length
+/// that many times over.
+#[derive(Clone, Default)]
+pub(crate) struct Header {
     pub(crate) section: String,
     pub(crate) subsection: Option<String>,
+}
+
+/// What a setting holds of its own, its header named by where it is in
+/// its config's headers, or `None` for a setting written before any.
+#[derive(Clone)]
+pub(crate) struct Setting {
+    pub(crate) header: Option<usize>,
     pub(crate) key: String,
     pub(crate) value: Option<String>,
     pub(crate) line: usize,
 }
 
-impl Entry {
+/// The header of a setting written before any section: no name and no
+/// subsection.
+static NO_HEADER: Header = Header {
+    section: String::new(),
+    subsection: None,
+};
+
+/// One setting, as the file writes it, read in the config it is part of.
+#[derive(Clone, Copy)]
+pub struct Entry<'a> {
+    header: &'a Header,
+    setting: &'a Setting,
+}
+
+impl<'a> Entry<'a> {
+    /// `setting`, its header found in `headers`.
+    fn of(headers: &'a [Header], setting: &'a Setting) -> Self {
+        let header = setting
+            .header
+            .and_then(|at| headers.get(at))
+            .unwrap_or(&NO_HEADER);
+        Self { header, setting }
+    }
+
     /// Its section's name, in lower case: `remote`. Empty for a setting
     /// written before any section, which no name reaches.
     #[must_use]
-    pub fn section(&self) -> &str {
-        &self.section
+    pub fn section(self) -> &'a str {
+        &self.header.section
     }
 
     /// Its subsection, as written: `origin` in `[remote "origin"]`.
     #[must_use]
-    pub fn subsection(&self) -> Option<&str> {
-        self.subsection.as_deref()
+    pub fn subsection(self) -> Option<&'a str> {
+        self.header.subsection.as_deref()
     }
 
     /// Its name, in lower case: `url`.
     #[must_use]
-    pub fn key(&self) -> &str {
-        &self.key
+    pub fn key(self) -> &'a str {
+        &self.setting.key
     }
 
     /// Its value, its quotes and escapes read; `None` for a name written
     /// with no `=`, which git reads as true.
     #[must_use]
-    pub fn value(&self) -> Option<&str> {
-        self.value.as_deref()
+    pub fn value(self) -> Option<&'a str> {
+        self.setting.value.as_deref()
     }
 
     /// The line of its file it starts on, counted from 1.
     #[must_use]
-    pub const fn line(&self) -> usize {
-        self.line
+    pub const fn line(self) -> usize {
+        self.setting.line
+    }
+
+    /// What it says and where, which two entries are equal by.
+    fn said(self) -> (&'a str, Option<&'a str>, &'a str, Option<&'a str>, usize) {
+        (
+            self.section(),
+            self.subsection(),
+            self.key(),
+            self.value(),
+            self.line(),
+        )
     }
 
     /// Whether `name`, read as git reads one, names it.
-    fn named(&self, name: &Name) -> bool {
-        self.section.eq_ignore_ascii_case(&name.section)
-            && self.subsection == name.subsection
-            && self.key.eq_ignore_ascii_case(&name.key)
+    fn named(self, name: &Name) -> bool {
+        self.header.section.eq_ignore_ascii_case(&name.section)
+            && self.header.subsection == name.subsection
+            && self.setting.key.eq_ignore_ascii_case(&name.key)
     }
 }
 
-impl fmt::Debug for Entry {
+/// Two entries are equal where they say the same at the same line, of
+/// one config or of two.
+impl PartialEq for Entry<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.said() == other.said()
+    }
+}
+
+impl Eq for Entry<'_> {}
+
+impl Hash for Entry<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.said().hash(state);
+    }
+}
+
+impl fmt::Debug for Entry<'_> {
     /// Its section and key, and how long its subsection and value are, but
     /// not what they say: a URL may carry a credential, and so may a header
     /// a config adds. A subsection is often a URL, as in
     /// `[url "https://user:token@host/"]` or `[credential "https://…"]`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Entry")
-            .field("section", &self.section)
-            .field(
-                "subsection_bytes",
-                &self.subsection.as_ref().map(String::len),
-            )
-            .field("key", &self.key)
-            .field("value_bytes", &self.value.as_ref().map(String::len))
-            .field("line", &self.line)
+            .field("section", &self.section())
+            .field("subsection_bytes", &self.subsection().map(str::len))
+            .field("key", &self.key())
+            .field("value_bytes", &self.value().map(str::len))
+            .field("line", &self.line())
             .finish()
     }
 }
@@ -125,16 +183,39 @@ pub struct Identity {
 }
 
 /// A git config file's settings, in the order it writes them.
-#[derive(Clone, PartialEq, Eq, Hash)]
+///
+/// Each header is held once, and each setting names the one it is under,
+/// so what a file is read into is linear in the file however many
+/// settings share a long header.
+#[derive(Clone)]
 pub struct GitConfig {
-    entries: Vec<Entry>,
+    headers: Vec<Header>,
+    settings: Vec<Setting>,
+}
+
+/// Two configs are equal where they hold the same entries in the same
+/// order, however their headers are held.
+impl PartialEq for GitConfig {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries().eq(other.entries())
+    }
+}
+
+impl Eq for GitConfig {}
+
+impl Hash for GitConfig {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for entry in self.entries() {
+            entry.hash(state);
+        }
+    }
 }
 
 impl fmt::Debug for GitConfig {
     /// How many settings it has, and not what they say.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GitConfig")
-            .field("settings", &self.entries.len())
+            .field("settings", &self.settings.len())
             .finish_non_exhaustive()
     }
 }
@@ -147,29 +228,31 @@ impl GitConfig {
     /// [`Kind::TooLarge`](crate::Kind::TooLarge) past `limits`; otherwise
     /// the first line git refuses too, by what is wrong with it.
     pub fn read(text: &str, limits: Limits) -> Result<Self, Error> {
-        settings(text, limits).map(|entries| Self { entries })
+        settings(text, limits).map(|(headers, settings)| Self { headers, settings })
     }
 
     /// Every setting, in the order the file writes them.
-    #[must_use]
-    pub fn entries(&self) -> &[Entry] {
-        &self.entries
+    pub fn entries(
+        &self,
+    ) -> impl ExactSizeIterator<Item = Entry<'_>> + DoubleEndedIterator + Clone + '_ {
+        self.settings
+            .iter()
+            .map(|setting| Entry::of(&self.headers, setting))
     }
 
     /// Every setting `name` names, in order: `remote.origin.fetch`, the
     /// section and the key in any case, the subsection as written. A name
     /// with no dot names none.
-    pub fn all<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a Entry> + use<'a> {
+    pub fn all<'a>(&'a self, name: &str) -> impl Iterator<Item = Entry<'a>> + use<'a> {
         let name = Name::read(name);
-        self.entries
-            .iter()
+        self.entries()
             .filter(move |entry| name.as_ref().is_some_and(|name| entry.named(name)))
     }
 
     /// The setting `name` names that git reads: the last of them, as a
     /// later one overrides an earlier.
     #[must_use]
-    pub fn get(&self, name: &str) -> Option<&Entry> {
+    pub fn get(&self, name: &str) -> Option<Entry<'_>> {
         self.all(name).last()
     }
 
@@ -179,9 +262,9 @@ impl GitConfig {
     #[must_use]
     pub fn subsections(&self, section: &str) -> Vec<&str> {
         let mut found: Vec<&str> = Vec::new();
-        for entry in &self.entries {
-            if let Some(subsection) = entry.subsection.as_deref()
-                && entry.section.eq_ignore_ascii_case(section)
+        for entry in self.entries() {
+            if let Some(subsection) = entry.subsection()
+                && entry.section().eq_ignore_ascii_case(section)
                 && !found.contains(&subsection)
             {
                 found.push(subsection);
@@ -195,7 +278,7 @@ impl GitConfig {
     /// on the caller's machine, which this crate does not see.
     #[must_use]
     pub fn includes(&self) -> Vec<Include> {
-        self.entries.iter().filter_map(included).collect()
+        self.entries().filter_map(included).collect()
     }
 
     /// The config with the files it includes in their places, each where
@@ -210,15 +293,26 @@ impl GitConfig {
     /// this, and so holds the depth: git stops at ten.
     #[must_use]
     pub fn with_includes(self, mut read: impl FnMut(&Include) -> Option<Self>) -> Self {
-        let mut entries = Vec::with_capacity(self.entries.len());
-        for entry in self.entries {
-            let file = included(&entry).and_then(|include| read(&include));
-            entries.push(entry);
+        let Self {
+            mut headers,
+            settings: own,
+        } = self;
+        let mut settings = Vec::with_capacity(own.len());
+        for setting in own {
+            let file = included(Entry::of(&headers, &setting)).and_then(|include| read(&include));
+            settings.push(setting);
             if let Some(file) = file {
-                entries.extend(file.entries);
+                // The file's headers follow those held so far, and its
+                // settings name them where they now are.
+                let after = headers.len();
+                headers.extend(file.headers);
+                settings.extend(file.settings.into_iter().map(|setting| Setting {
+                    header: setting.header.map(|at| at.saturating_add(after)),
+                    ..setting
+                }));
             }
         }
-        Self { entries }
+        Self { headers, settings }
     }
 
     /// The URL the remote `name` fetches from: the first `url` of
@@ -231,21 +325,18 @@ impl GitConfig {
     #[must_use]
     pub fn remote_url(&self, name: &str) -> Option<String> {
         let url = self
-            .entries
-            .iter()
+            .entries()
             .find(|entry| {
-                entry.section == "remote"
-                    && entry.subsection.as_deref() == Some(name)
-                    && entry.key == "url"
+                entry.section() == "remote"
+                    && entry.subsection() == Some(name)
+                    && entry.key() == "url"
             })?
-            .value
-            .as_deref()?;
+            .value()?;
         let mut rewrite: Option<(&str, &str)> = None;
-        for entry in &self.entries {
-            if let (Some(base), Some(instead)) =
-                (entry.subsection.as_deref(), entry.value.as_deref())
-                && entry.section == "url"
-                && entry.key == "insteadof"
+        for entry in self.entries() {
+            if let (Some(base), Some(instead)) = (entry.subsection(), entry.value())
+                && entry.section() == "url"
+                && entry.key() == "insteadof"
                 && url.starts_with(instead)
                 && rewrite.is_none_or(|(_, longest)| instead.len() > longest.len())
             {
@@ -286,16 +377,16 @@ impl GitConfig {
     fn identity(&self, role: &str) -> Identity {
         let of = |field: &str| {
             [role, "user"].into_iter().find_map(|section| {
-                self.entries
-                    .iter()
+                self.entries()
                     .rev()
                     .find(|entry| {
-                        entry.section == section
-                            && entry.subsection.is_none()
-                            && entry.key == field
-                            && entry.value.is_some()
+                        entry.section() == section
+                            && entry.subsection().is_none()
+                            && entry.key() == field
+                            && entry.value().is_some()
                     })
-                    .and_then(|entry| entry.value.clone())
+                    .and_then(Entry::value)
+                    .map(str::to_owned)
             })
         };
         Identity {
@@ -306,17 +397,17 @@ impl GitConfig {
 }
 
 /// The file `entry` includes, where it is an include's `path` with a value.
-fn included(entry: &Entry) -> Option<Include> {
-    if entry.key != "path" {
+fn included(entry: Entry<'_>) -> Option<Include> {
+    if entry.key() != "path" {
         return None;
     }
-    let condition = match (entry.section.as_str(), &entry.subsection) {
+    let condition = match (entry.section(), entry.subsection()) {
         ("include", None) => None,
-        ("includeif", Some(condition)) => Some(condition.clone()),
+        ("includeif", Some(condition)) => Some(condition.to_owned()),
         _ => return None,
     };
     Some(Include {
-        path: entry.value.clone()?,
+        path: entry.value()?.to_owned(),
         condition,
     })
 }

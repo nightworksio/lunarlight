@@ -1,6 +1,5 @@
 package io.nightworks.lunarlight.webhook;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.util.LinkedHashMap;
@@ -29,7 +28,8 @@ public final class Scheme {
 
     /** The name of every vendor in the catalogue. */
     public static List<String> vendors() {
-        return Json.texts(FullEngine.run(frame -> frame.call("lunarlight_webhook_vendors").read()));
+        return Json.texts(PackageEngine.ENGINE.run(
+                frame -> frame.call("lunarlight_webhook_vendors").read()));
     }
 
     /**

@@ -4,6 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
+use lunarlight_lines::merged;
+
 use super::{Document, MOST_DEPTH, Node, Shape, Table, Walk, scalar};
 use crate::Value;
 
@@ -307,19 +309,6 @@ impl Node {
         }
         ranges
     }
-}
-
-/// `ranges` in order, those that overlap or touch made one.
-pub(super) fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
-    ranges.sort_by_key(|range| range.start);
-    let mut out: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
-    for range in ranges {
-        match out.last_mut() {
-            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
-            _ => out.push(range),
-        }
-    }
-    out
 }
 
 /// The index a step names: decimal digits, without a leading zero. A number

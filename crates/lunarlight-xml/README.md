@@ -12,6 +12,7 @@ goes in its place.
 - `parse` reads a whole `Document` into a tree of `Element`s.
 - `Reader` reads it an `Event` at a time, and reads into a tree only
   the elements a caller asks for, so a large file is never held whole.
+  `Reader::pass_over` goes on past one that nests too deep.
 - `Escape` writes text and attribute values, with the file's line ends,
   and refuses a character no spelling makes XML, which `is_char` names,
   rather than write what no reader accepts.
@@ -41,6 +42,12 @@ The depth of the elements is the caller's to set in `Options`, and
 nothing else grows faster than the text: what is read is a bounded
 multiple of the text, in time linear in it.
 
+That multiple is large for a tree. An empty element, `<a/>`, is four
+bytes of text and a node of up to 128 bytes on a 64-bit target, so a
+tree is up to 32 times its text, and twice that while a vector of nodes
+grows. `Options::nodes` bounds how many nodes a document holds, for a
+caller that holds the tree of a stranger's document.
+
 The tokens are found by `quick-xml`. Names, attributes, references and
 where text begins and ends are read here, byte by byte.
 
@@ -60,7 +67,7 @@ browser builds: `Reader` says what that leaves out.
 `Options::flat` has an element that would nest past the depth read
 beside the deepest, as a browser puts it, rather than refused, so a
 reader that wants every word of a page reads it however deep it nests,
-in time linear in the text times the depth.
+in time linear in the text.
 
 The tokenizer and the table of HTML's names are most of what the crate
 weighs, so a reader of XML alone carries neither.

@@ -52,48 +52,36 @@ pub(crate) const fn kind_overflow() -> Message<'static> {
     Message::plain("yaml.kind.overflow", "an integer is larger than 64 bits hold")
 }
 
-/// YAML is a way to write settings as text.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text is longer than {limit} byte")
-    } else {
-        format!("the text is longer than {limit} bytes")
-    };
-    Message::new("yaml.kind.too_large", english)
-        .public("limit", limit)
-}
-
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit} once its aliases are expanded");
+pub(crate) fn kind_too_deep(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = format!("the text nests deeper than {most} once its aliases are expanded");
     Message::new("yaml.kind.too_deep", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_many(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the text holds more than {limit} value once its aliases are expanded")
+pub(crate) fn kind_too_many(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the text holds more than {most} value once its aliases are expanded")
     } else {
-        format!("the text holds more than {limit} values once its aliases are expanded")
+        format!("the text holds more than {most} values once its aliases are expanded")
     };
     Message::new("yaml.kind.too_many", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// An anchor names a value, and an alias stands for the value so named.
-pub(crate) fn kind_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        format!("the values say more than {limit} byte once the aliases are expanded")
+pub(crate) fn kind_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("the values say more than {most} byte once the aliases are expanded")
     } else {
-        format!("the values say more than {limit} bytes once the aliases are expanded")
+        format!("the values say more than {most} bytes once the aliases are expanded")
     };
     Message::new("yaml.kind.too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The path names a setting in the file by the keys that lead to it.
@@ -124,6 +112,11 @@ pub(crate) const fn kind_flow() -> Message<'static> {
 /// An item is one of a list in the file.
 pub(crate) const fn kind_layout() -> Message<'static> {
     Message::plain("yaml.kind.layout", "the item cannot be added or taken out with the rest as it is")
+}
+
+/// A key is the name of a setting. A line holds a key of at most 1024 characters.
+pub(crate) const fn kind_long_key() -> Message<'static> {
+    Message::plain("yaml.kind.long_key", "a key to add is too long to be read back as one")
 }
 
 /// YAML is a way to write settings as text.
@@ -172,6 +165,12 @@ pub(crate) const fn explained_what_flow() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_what_layout() -> Sentence<'static> {
     Sentence::plain("yaml.explained.what.layout", "The list cannot be changed with its comments as they are.")
+}
+
+/// YAML is a way to write settings as text. A key is the name of a setting.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_what_long_key() -> Sentence<'static> {
+    Sentence::plain("yaml.explained.what.long_key", "The setting's name is too long for YAML to read it as a key.")
 }
 
 /// A comment is a note in the file that begins with #.
@@ -244,4 +243,10 @@ pub(crate) const fn explained_todo_flow() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_todo_layout() -> Sentence<'static> {
     Sentence::plain("yaml.explained.todo.layout", "Move the comment beside the item to a line of its own, or change the list by hand.")
+}
+
+/// A key is the name of a setting.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_todo_long_key() -> Sentence<'static> {
+    Sentence::plain("yaml.explained.todo.long_key", "Choose a shorter name for the setting.")
 }

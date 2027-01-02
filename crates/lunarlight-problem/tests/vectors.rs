@@ -33,7 +33,8 @@
 //!   texts are sentences, each `{ "id", "english" }` with its `arguments` by
 //!   their names, where it has them: a text, a list of texts, or a message
 //!   within it, `{ "id", "arguments" }`. An `action` and a step's `name` may
-//!   be one too, and `declared` may have the `title_id` of the code's title.
+//!   be one too, `declared` may have the `title_id` of the code's title, and
+//!   `cause` is a problem written so, which led to this one.
 //!   `words` is what the language of a reader has, a text by its id. In one,
 //!   `{name}` stands for the argument of that name as the sentence's JSON has
 //!   it: a list its texts with `, ` between them, a message its own words,
@@ -288,6 +289,7 @@ mod runner {
         remedies: Vec<Doing>,
         #[serde(default)]
         steps: Vec<Named>,
+        cause: Option<Box<Sayings>>,
     }
 
     #[derive(Deserialize)]
@@ -307,6 +309,18 @@ mod runner {
     /// What a problem says in English, and in the words of a language.
     fn told(telling: Telling) -> Json {
         let Telling { problem, words } = telling;
+        let made = said(problem);
+        let told =
+            made.translated(&|said| filled(&words, &serde_json::from_str(&said.json()).unwrap()));
+        json!({
+            "text": made.document(),
+            "told": told.map(|told| told.document()),
+            "whole": made.is_told_whole(),
+        })
+    }
+
+    /// The problem of sentences `problem`, with what led to it.
+    fn said(problem: Sayings) -> Problem {
         let [what, means, todo] =
             [problem.what, problem.means, problem.todo].map(Wording::sentence);
         let mut made = Problem::saying(problem.declared.code(), &what, &means, &todo);
@@ -324,13 +338,10 @@ mod runner {
             }
         });
         let made = made.with_steps(steps);
-        let told =
-            made.translated(&|said| filled(&words, &serde_json::from_str(&said.json()).unwrap()));
-        json!({
-            "text": made.document(),
-            "told": told.map(|told| told.document()),
-            "whole": made.is_told_whole(),
-        })
+        match problem.cause {
+            Some(cause) => made.caused_by(said(*cause)),
+            None => made,
+        }
     }
 
     /// A string that lives as long as the test, as a declared code's do.
@@ -439,7 +450,10 @@ mod runner {
         let wait = retry
             .again(input.attempt, draw)
             .map(|wait| u64::try_from(wait.as_millis()).unwrap());
-        Ok(json!({ "wait_ms": wait, "said": retry.said(input.attempt) }))
+        Ok(json!({
+            "wait_ms": wait,
+            "said": retry.still_failing(input.attempt).map(|said| said.to_string()),
+        }))
     }
 
     fn read<T: for<'a> Deserialize<'a>>(input: Json) -> T {
@@ -465,7 +479,7 @@ mod runner {
                     "code": one.problem().code().as_str(),
                     "what": one.problem().what(),
                     "times": one.times(),
-                    "said": one.said(),
+                    "said": one.times_said().map(|said| said.to_string()),
                 })
             });
             Json::from(said.collect::<Vec<_>>())

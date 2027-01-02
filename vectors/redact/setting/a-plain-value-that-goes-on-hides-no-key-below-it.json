@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "setting/a-plain-value-that-goes-on-hides-no-key-below-it",
+  "input": {
+    "text": "password: one\n  token: \"two\nthree four\" shown"
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]\n  [REDACTED]\n[REDACTED]\" shown",
+      "report": {
+        "key:password": 2,
+        "key:token": 1
+      }
+    }
+  }
+}

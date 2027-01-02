@@ -111,8 +111,8 @@ fn what_nests_for_ever_is_an_error() {
         let source = many(repeated, OFTEN);
         let facts = on_a_small_stack(|| read(&source, Dialect::Tsx));
         assert_eq!(
-            facts.errors.first().map(|error| error.code),
-            Some(DEPTH),
+            facts.errors.first().map(|error| error.kind),
+            Some(ErrorKind::NestingTooDeep),
             "{repeated}"
         );
     }
@@ -128,8 +128,8 @@ fn a_template_is_read_in_a_loop_and_bounds_its_expressions() {
         "<template><a :b=\"‹[›‹]›\" @c=\"‹!›d\" />{{ ‹(›e }}</template>",
         OFTEN,
     );
-    let codes: Vec<_> = read(deep).errors.iter().map(|error| error.code).collect();
-    assert_eq!(codes, [DEPTH, DEPTH, DEPTH]);
+    let kinds: Vec<_> = read(deep).errors.iter().map(|error| error.kind).collect();
+    assert_eq!(kinds, [ErrorKind::NestingTooDeep; 3]);
 }
 
 #[test]
@@ -145,6 +145,8 @@ fn the_name_of_a_file_says_its_language() {
         ("a.tsx", Some(Dialect::Tsx)),
         ("a.d.ts", Some(Dialect::Declarations)),
         ("a.d.mts", Some(Dialect::Declarations)),
+        ("d.ts", Some(Dialect::TypeScript)),
+        ("a/d.ts", Some(Dialect::TypeScript)),
         ("a/b.c/d.vue", Some(Dialect::Vue)),
         ("a.css", None),
         ("ts", None),

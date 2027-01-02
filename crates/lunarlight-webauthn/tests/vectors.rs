@@ -29,11 +29,14 @@
 //!   the text written again.
 //! - `models/`: `{ "models" }`, a list of authenticator models as it is
 //!   kept. `ok` is the text written again.
-//! - `metadata/`: `{ "signer", "roots", "metadata", "lists", "held", "now"
-//!   }`: the name the metadata service signs under and its roots, the
-//!   metadata as it is served, the revocation lists of its certificates and
-//!   the number of the metadata held, or `null`; each root and list DER in
-//!   base64 with padding. `ok` is the models it lists, as they are kept.
+//! - `metadata/`: `{ "signer", "roots", "metadata", "lists", "held", "now",
+//!   "anchor", "overdue" }`: the name the metadata service signs under and
+//!   its roots, the metadata as it is served, the revocation lists of its
+//!   certificates, or `null` where they are not asked of, and the number of
+//!   the metadata held, or `null`; each root and list DER in base64 with
+//!   padding. `anchor` is there, as `name_and_key`, where a root is trusted
+//!   for those alone, and `overdue`, as `allowed`, where overdue metadata is
+//!   taken. `ok` is the models it lists, as they are kept.
 //! - `app-attest/configuration/`: `{ "configuration" }`, App Attest's. `ok`
 //!   is `true`.
 //! - `app-attest/attestation/`: `{ "configuration", "key_id",
@@ -51,10 +54,18 @@
 //! - `android-attest/attestation/`: `{ "configuration", "chain",
 //!   "challenge", "now" }`, the chain a list of certificates' DER and the
 //!   challenge bytes, each in base64url. `ok` is `{ "key", "package",
-//!   "version", "security_level" }`: the key's DER `SubjectPublicKeyInfo`
+//!   "version", "security_level", "factory_expired" }`: the key's DER `SubjectPublicKeyInfo`
 //!   in base64url, the app's package name, its version code as a decimal
 //!   text, since a code of 64 bits is past what a double holds exactly,
-//!   and the name of the security level.
+//!   the name of the security level, and whether a factory's certificate
+//!   past its end was taken.
+//! - `android-attest/description/`: `{ "chain" }`, as above, whose key's
+//!   description is read and nothing of it checked. `ok` is `{ "challenge",
+//!   "attestation_level", "key_level", "hardware_origin",
+//!   "software_origin", "for_all_applications", "booted_verified",
+//!   "packages", "signers" }`: the challenge and each signer in base64url,
+//!   an origin by its name or `null`, and each package `{ "name",
+//!   "version" }`, its version code as a decimal text.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
 //! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in, and
@@ -109,7 +120,8 @@
 //!   resources): a key on P-256 and one of RSA in the trusted environment,
 //!   chained to Google's root, and one of RSA in `StrongBox` under a root
 //!   of its own, each made with the challenge `abc` for the system's apps,
-//!   answered at a moment their authorities hold and changed in what they
+//!   answered at a moment their authorities hold, or past their ends where
+//!   the case says so, and changed in what they
 //!   are checked with; its sample of a key on P-256 in `StrongBox` names an
 //!   issuer that is not the certificate after it. Each sample is of a phone
 //!   whose bootloader is unlocked and whose boot is unverified, so each is
@@ -118,7 +130,11 @@
 //!   vectors under a root of their own, each with the key's description,
 //!   and in it the root of trust, a case needs; those of the most
 //!   certificates and one past it are under a second root of their own,
-//!   through as many authorities as each needs.
+//!   through as many authorities as each needs, and those of a factory's
+//!   key under roots that bear the name of Google's and a key of their own.
+//!   `android-attest/description/` are the chains of both, and some of them
+//!   with a byte or more of the key's certificate changed, which leaves it
+//!   with a signature that is nobody's.
 //! - `app-attest/attestation/made/` and `app-attest/assertion/` are made
 //!   for these vectors: a chain under a root of their own, which each
 //!   configuration gives, and a key that signs each assertion.
@@ -137,8 +153,9 @@ mod runner {
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
-        AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord,
-        Error, MetadataError, MetadataService, Models, RegistrationResponse, RelyingParty, User,
+        Anchor, AndroidAttest, AndroidPackage, AppAttest, AppKey, AuthenticationResponse, Ceremony,
+        CredentialRecord, Error, KeyDescription, KeyOrigin, MetadataError, MetadataService, Models,
+        Overdue, RegistrationResponse, RelyingParty, Revocation, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -196,7 +213,7 @@ mod runner {
     }
 
     fn base64url(text: &str) -> Vec<u8> {
-        lunarlight_crypto::decode_base64url(text).unwrap_or_default()
+        lunarlight_encoding::decode_base64url(text).unwrap_or_default()
     }
 
     fn registration(input: &Json) -> Result<Json, Error> {
@@ -231,7 +248,7 @@ mod runner {
     }
 
     fn bytes(input: &Json, name: &str) -> Vec<u8> {
-        lunarlight_crypto::decode_base64url(text(&input[name])).unwrap()
+        lunarlight_encoding::decode_base64url(text(&input[name])).unwrap()
     }
 
     fn app_attest(input: &Json) -> Result<AppAttest, Error> {
@@ -252,7 +269,7 @@ mod runner {
         .unwrap()?;
         Ok(json!({
             "key": attested.key().to_json(),
-            "receipt": lunarlight_crypto::encode_base64url(attested.receipt()),
+            "receipt": lunarlight_encoding::encode_base64url(attested.receipt()),
             "validation_category": attested.validation_category(),
             "bundle_version": attested.bundle_version(),
         }))
@@ -282,17 +299,51 @@ mod runner {
             .as_array()
             .unwrap()
             .iter()
-            .map(|certificate| lunarlight_crypto::decode_base64url(text(certificate)).unwrap())
+            .map(|certificate| lunarlight_encoding::decode_base64url(text(certificate)).unwrap())
             .collect();
         let verifier = RustCrypto::verifying();
         let attested =
             answered(check.attest(&verifier, &chain, &bytes(input, "challenge"), now(input)))
                 .unwrap()?;
         Ok(json!({
-            "key": lunarlight_crypto::encode_base64url(&attested.key().to_spki()),
+            "key": lunarlight_encoding::encode_base64url(&attested.key().to_spki()),
             "package": attested.package(),
             "version": attested.version().to_string(),
             "security_level": attested.security_level().name(),
+            "factory_expired": attested.factory_expired(),
+        }))
+    }
+
+    fn android_description(input: &Json) -> Result<Json, Error> {
+        let chain: Vec<Certificate> = input["chain"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|der| {
+                let der = lunarlight_encoding::decode_base64url(text(der)).unwrap();
+                Certificate::read(&der).unwrap()
+            })
+            .collect();
+        let described = KeyDescription::unverified(&chain)?;
+        let package = |package: &AndroidPackage| json!({ "name": package.name(), "version": package.version().to_string() });
+        assert_eq!(
+            described.security_level(),
+            described.attestation_level().min(described.key_level())
+        );
+        Ok(json!({
+            "challenge": lunarlight_encoding::encode_base64url(described.challenge()),
+            "attestation_level": described.attestation_level().name(),
+            "key_level": described.key_level().name(),
+            "hardware_origin": described.hardware_origin().map(KeyOrigin::name),
+            "software_origin": described.software_origin().map(KeyOrigin::name),
+            "for_all_applications": described.for_all_applications(),
+            "booted_verified": described.booted_verified(),
+            "packages": described.packages().iter().map(package).collect::<Vec<_>>(),
+            "signers": described
+                .signers()
+                .iter()
+                .map(|signer| lunarlight_encoding::encode_base64url(signer))
+                .collect::<Vec<_>>(),
         }))
     }
 
@@ -303,6 +354,7 @@ mod runner {
                     .map(|_| json!(true))
             }
             Some("attestation") => android_attestation(input),
+            Some("description") => android_description(input),
             _ => panic!("a case the runner does not know: {case}"),
         }
     }
@@ -324,7 +376,7 @@ mod runner {
             .as_array()
             .unwrap()
             .iter()
-            .map(|der| lunarlight_crypto::decode_base64(text(der)).unwrap())
+            .map(|der| lunarlight_encoding::decode_base64(text(der)).unwrap())
             .collect()
     }
 
@@ -333,18 +385,30 @@ mod runner {
             .iter()
             .map(|der| Certificate::read(der).unwrap())
             .collect();
-        let lists: Vec<RevocationList> = ders(&input["lists"])
-            .iter()
-            .map(|der| RevocationList::read(der).unwrap())
-            .collect();
+        let lists: Option<Vec<RevocationList>> = input["lists"].is_array().then(|| {
+            ders(&input["lists"])
+                .iter()
+                .map(|der| RevocationList::read(der).unwrap())
+                .collect()
+        });
+        let revocation = lists
+            .as_deref()
+            .map_or(Revocation::Unchecked, Revocation::Lists);
         let held = input["held"].as_u64().map(|held| held.try_into().unwrap());
         let url = SecretText::plain("https://mds.example/");
-        let service = MetadataService::new(url, text(&input["signer"]), &roots).unwrap();
+        let mut service = MetadataService::new(url, text(&input["signer"]), &roots).unwrap();
+        if let Some(anchor) = input["anchor"].as_str() {
+            assert_eq!(anchor, "name_and_key");
+            service = service.anchored_at(Anchor::NameAndKey);
+        }
+        if let Some(overdue) = input["overdue"].as_str() {
+            service = service.overdue(Overdue::named(overdue).unwrap());
+        }
         let verifier = RustCrypto::verifying();
         let checked = service.check(
             &verifier,
             text(&input["metadata"]).as_bytes(),
-            &lists,
+            revocation,
             held,
             now(input),
         );

@@ -177,10 +177,15 @@ fn confused(one: &Told<'_>) -> Option<Finding> {
 }
 
 /// Whether `output` holds `entry`: it names a group the message is in, or
-/// no group.
+/// no group, and leaves out no group it is in.
 fn holds(output: &Written, entry: &Entry) -> bool {
     let groups = output.groups();
-    groups.is_empty() || groups.iter().any(|group| within(entry.id(), group))
+    let named = groups.is_empty() || groups.iter().any(|group| within(entry.id(), group));
+    named
+        && !output
+            .without()
+            .iter()
+            .any(|group| within(entry.id(), group))
 }
 
 /// Each message of `output` that its language cannot say, and the file itself

@@ -71,7 +71,7 @@ impl Hash {
 /// Why a digest field does not name a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unnamed {
+pub enum DigestError {
     /// The field is longer than the caller reads.
     TooLong {
         /// The most bytes read.
@@ -89,7 +89,7 @@ pub enum Unnamed {
     },
 }
 
-impl Unnamed {
+impl DigestError {
     /// The reason's kind, in `snake_case`, as a vector expects it.
     #[must_use]
     pub const fn kind(self) -> &'static str {
@@ -102,7 +102,7 @@ impl Unnamed {
     }
 }
 
-impl Unnamed {
+impl DigestError {
     fn message(self) -> Message<'static> {
         match self {
             Self::TooLong { most } => messages::digest_too_long(most),
@@ -113,9 +113,9 @@ impl Unnamed {
     }
 }
 
-lunarlight_said::says!(Unnamed);
+lunarlight_said::says!(DigestError);
 
-impl std::error::Error for Unnamed {}
+impl std::error::Error for DigestError {}
 
 /// Whether the digest field `field`, all its lines joined by `, `, names
 /// `body`: it holds at most `most` bytes, at least one digest by a
@@ -125,13 +125,13 @@ impl std::error::Error for Unnamed {}
 ///
 /// # Errors
 ///
-/// Why it does not, as [`Unnamed`] says: the first digest that differs is
+/// Why it does not, as [`DigestError`] says: the first digest that differs is
 /// named.
-pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, Unnamed> {
+pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, DigestError> {
     if field.len() > most {
-        return Err(Unnamed::TooLong { most });
+        return Err(DigestError::TooLong { most });
     }
-    let members = parse_dictionary(field).map_err(|_| Unnamed::Malformed)?;
+    let members = parse_dictionary(field).map_err(|_| DigestError::Malformed)?;
     let mut checked = None;
     for (key, member) in members {
         let Some(hash) = Hash::from_key(&key) else {
@@ -142,14 +142,14 @@ pub fn check(field: &str, body: &[u8], most: usize) -> Result<Hash, Unnamed> {
             ..
         }) = member
         else {
-            return Err(Unnamed::Malformed);
+            return Err(DigestError::Malformed);
         };
         if written != hash.digest(body) {
-            return Err(Unnamed::Mismatch { hash });
+            return Err(DigestError::Mismatch { hash });
         }
         checked = checked.or(Some(hash));
     }
-    checked.ok_or(Unnamed::Unknown)
+    checked.ok_or(DigestError::Unknown)
 }
 
 #[cfg(test)]

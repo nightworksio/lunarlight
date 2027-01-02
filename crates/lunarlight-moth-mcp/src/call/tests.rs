@@ -115,7 +115,7 @@ fn a_tool_is_wired_to_what_each_of_its_extractors_is() {
     }
     let progress = |_: Input<City>, _: crate::Progress| async {};
     let alone = |_: Logger, _: crate::Progress| async {};
-    let told = "a tool's progress to tell, which `Mounted::mcp_streamed` gives";
+    let told = "a tool's progress to tell, which `AppMcp::mcp_streamed` gives";
     assert!(needs::<(), _, _>(&progress).contains(told));
     assert!(needs::<(), _, _>(&alone).contains(told));
     assert!(!needs::<(), _, _>(&|| async {}).contains(told));

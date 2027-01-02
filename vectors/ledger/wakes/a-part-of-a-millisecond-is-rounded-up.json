@@ -1,0 +1,24 @@
+{
+  "component": "ledger",
+  "case": "wakes/a-part-of-a-millisecond-is-rounded-up",
+  "input": {
+    "woken": [
+      "2026-01-01T09:00:00.0001Z"
+    ],
+    "at": [
+      "2026-01-01T09:00:00.0005Z",
+      "2026-01-01T09:00:00.001Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "taken": "not_due"
+      },
+      {
+        "taken": "run",
+        "due": "2026-01-01T09:00:00.001Z"
+      }
+    ]
+  }
+}

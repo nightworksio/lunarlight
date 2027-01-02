@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "without/a-range-that-ends-inside-a-character",
+  "input": {
+    "text": "a😀b",
+    "ends": "all",
+    "ranges": [[0, 3]]
+  },
+  "expect": {
+    "error": "inside_character"
+  }
+}

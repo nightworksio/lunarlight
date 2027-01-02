@@ -1,0 +1,62 @@
+{
+  "component": "socket",
+  "case": "session/a-close-is-echoed-and-nothing-sent-after-it",
+  "input": {
+    "role": "client",
+    "key": "37fa213d",
+    "steps": [
+      {
+        "receives": "880203e8"
+      },
+      {
+        "step": null
+      },
+      {
+        "writes": null
+      },
+      {
+        "step": null
+      },
+      {
+        "step": null
+      },
+      {
+        "text": "late"
+      },
+      {
+        "ping": null
+      },
+      {
+        "close": 1001
+      },
+      {
+        "writes": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      "write",
+      {
+        "written": "888237fa213d3412"
+      },
+      {
+        "closed": 1000
+      },
+      {
+        "closed": 1000
+      },
+      {
+        "error": "it is closed"
+      },
+      {
+        "error": "it is closed"
+      },
+      null,
+      {
+        "written": ""
+      }
+    ]
+  }
+}

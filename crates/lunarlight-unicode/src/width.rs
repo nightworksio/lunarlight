@@ -26,9 +26,10 @@ const EMOJI: char = '\u{fe0f}';
 /// How many columns of a terminal `text` takes, on one line.
 ///
 /// An ideograph, a syllable of Hangul and an emoji take two, a combining
-/// mark and a format character none, and any other character one. A
-/// character of ambiguous width, such as `…`, takes one, as it does outside
-/// the old encodings of East Asia. The characters of one grapheme cluster
+/// mark and a format character none (but the soft hyphen, which a terminal
+/// draws), and any other character one. A character of ambiguous width,
+/// such as `…`, takes one, as it does outside the old encodings of East
+/// Asia. The characters of one grapheme cluster
 /// are counted each, so a family of emoji joined into one is as wide as its
 /// members, as a terminal that does not join them draws it.
 ///

@@ -50,10 +50,23 @@ public struct Redactor: Sendable, CustomStringConvertible {
         let credentials = secrets.credentials
         self.handle = try refusing {
             try engine.made(freedBy: lunarlight_redactor_free) { frame in
-                lunarlight_redactor_new(
-                    given, given.count, try frame.lend(credentials), &frame.handle, &frame.failure)
+                let listed = try frame.lend(credentials)
+                return lunarlight_redactor_new(
+                    given, given.count, listed.start, listed.count, &frame.handle, &frame.failure)
             }
         }
+    }
+
+    /// The name of each known value this looks for nowhere, as it is shorter than
+    /// ``RedactRules/shortestKnown`` says: `nil` for one without a name, and
+    /// never a value. Each is shown wherever it is written, so a caller that
+    /// finds any here warns of it, or refuses to go on.
+    public func leftOut() throws -> [String?] {
+        let read = try engine.json(handle) { frame in
+            lunarlight_redactor_left_out(frame.lend(handle), &frame.buffer, &frame.failure)
+        }
+        guard let names = read.items else { throw EngineError.broken("the engine answered no list of names") }
+        return names.map(\.asText)
     }
 
     /// `text` without what the rules match, and what each rule took.
@@ -113,11 +126,11 @@ public struct Redactor: Sendable, CustomStringConvertible {
     /// stands for, in their order.
     public func taken(from text: String) throws -> [Secret] {
         let given = Array(text.utf8)
-        let read = try engine.json(handle) { frame in
+        let list = try engine.made(handle, freedBy: lunarlight_secret_list_free) { frame in
             lunarlight_redactor_taken(
-                frame.lend(handle), given, given.count, &frame.buffer, &frame.failure)
+                frame.lend(handle), given, given.count, &frame.handle, &frame.failure)
         }
-        return try texts(read).map { Secret($0) }
+        return try Secret.values(handedOver: list).map { Secret($0) }
     }
 
     /// Every secret the rules find in `text`, in the order they stand, told

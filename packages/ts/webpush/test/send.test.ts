@@ -1,6 +1,6 @@
 // What the vectors cannot hold of a push: the order things are checked in, the ports that refuse,
 // and that a sender never shows its private key.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import {
     Compact,
@@ -10,7 +10,6 @@ import {
     type Subscription as Keys,
     VAPID_MOST_LIFETIME,
     VapidKey,
-    fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
@@ -29,6 +28,7 @@ import {
     Topic,
     WebPushError,
 } from '../src/index.ts';
+import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
 const ENDPOINT = 'https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV';
 /** RFC 8291's section 5: the receiver's key and secret, the message, what was drawn, and the body. */
@@ -224,7 +224,7 @@ test('a port that refuses is named with its reason, and what is no refusal is th
 
 test('a clock that reads no time is thrown as it is, as no refusal of the push', async () => {
     const lost = new Sender(
-        new StoppedClock(new Date(Number.NaN)),
+        { now: () => new Date(Number.NaN) },
         VapidKey.fromBase64url(POINT, Secret.named('vapid', SCALAR)),
         Subject.of('mailto:push@example.com'),
     );

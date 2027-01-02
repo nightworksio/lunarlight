@@ -1,6 +1,7 @@
 use jiff::SignedDuration;
-use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey, encode_base64url};
+use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeCrypto, FakeRandom};
 
@@ -203,7 +204,10 @@ fn a_self_attested_passkey_registers_verified_and_signs_in_where_verifying_is_pr
 
 #[test]
 fn a_ceremony_in_a_frame_is_taken_where_its_page_is_named() {
-    let framed = party(r#""top_origins":["https://example.com"],"user_verification":"preferred""#);
+    let named = party(r#""top_origins":["https://example.com"],"user_verification":"preferred""#);
+    let framed = party(
+        r#""top_origins":["https://example.com"],"unnamed_top":"allowed","user_verification":"preferred""#,
+    );
     for example in [&CROSS, &TOP] {
         assert_eq!(
             refused(
@@ -216,11 +220,15 @@ fn a_ceremony_in_a_frame_is_taken_where_its_page_is_named() {
         let record = example.record(&framed);
         signed_in(&framed, example, &example.authentication(), &record).unwrap();
     }
-    let elsewhere =
-        party(r#""top_origins":["https://example.net"],"user_verification":"preferred""#);
+    TOP.record(&named);
+    let elsewhere = party(
+        r#""top_origins":["https://example.net"],"unnamed_top":"allowed","user_verification":"preferred""#,
+    );
     assert_eq!(refused(&elsewhere, &TOP, &TOP.registration()), "top_origin");
-    // A browser that names no page is taken where some page is named.
+    // A browser that names no page is taken only where the relying party
+    // takes one that does not.
     CROSS.record(&elsewhere);
+    assert_eq!(refused(&named, &CROSS, &CROSS.registration()), "top_origin");
 }
 
 #[test]

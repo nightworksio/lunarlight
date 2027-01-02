@@ -36,18 +36,7 @@ extern "C" fn unmade(_: &mut ExecuteData, _: &mut Zval) {
     });
 }
 
-#[cfg(any(
-    feature = "activitypub",
-    feature = "config",
-    feature = "gateway",
-    feature = "ical",
-    feature = "mail",
-    feature = "oauth",
-    feature = "schedule",
-    feature = "token",
-    feature = "toml",
-    feature = "webpush"
-))]
+#[cfg(thrown_never_made)]
 /// What the private constructor of a class whose fields have no default
 /// answers, where reflection reaches it: the refusal PHP's `new` meets in
 /// every class only the extension makes.
@@ -62,6 +51,19 @@ pub(crate) fn never_made<T>() -> Result<T, PhpException> {
 /// That an object of a class only the extension makes was not made by
 /// it: what PHP's `new` meets, and what a private constructor answers
 /// where reflection reaches it.
+#[cold]
 pub(crate) fn unmade_object() -> PhpException {
     crate::failure::failed("the object is not made", "only the extension makes one")
+}
+
+#[cfg(feature = "secret")]
+/// The value an object PHP made with no constructor would not hold, which
+/// PHP never makes of a final class of an extension: each class keeps what
+/// it holds as an `Option`, none in such an object, and reads it here.
+///
+/// # Errors
+///
+/// An `Error` where it holds none.
+pub(crate) fn held<T>(value: Option<&T>) -> Result<&T, PhpException> {
+    value.ok_or_else(unmade_object)
 }

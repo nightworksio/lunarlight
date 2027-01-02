@@ -1,7 +1,7 @@
 // A module of the package's own making, which answers as the wasm module does, through the same
 // interface, with the package's own engine behind it. The suite tests what the package hands a
 // module with it, where no build of the module is.
-import { wellFormed } from '@nightworksio/lunarlight-bytes';
+import { wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { isBlank } from '../src/bytes.ts';
 import { Comparison } from '../src/comparison.ts';
@@ -33,6 +33,7 @@ class Redactor {
             'known' | 'namedKnown' | 'handed' | 'markerKey'
         > & {
             known?: number[];
+            replaced?: { text: string; known: number[] }[];
             named_known?: boolean;
             handed?: number[];
             marker_key?: number;
@@ -40,9 +41,15 @@ class Redactor {
         const options: Options = {
             ...written,
             namedKnown: written.named_known,
-            known: written.known?.map((place) => ({
+            known: [
+                ...(written.known ?? []).map((place): [number, undefined] => [place, undefined]),
+                ...(written.replaced ?? []).flatMap(({ text, known }) =>
+                    known.map((place): [number, string] => [place, text]),
+                ),
+            ].map(([place, replacement]) => ({
                 value: values[place] ?? '',
                 name: names[place],
+                replacement,
             })),
             handed: written.handed?.map((place) => values[place] ?? ''),
             markerKey: written.marker_key === undefined ? undefined : values[written.marker_key],
@@ -64,8 +71,8 @@ class Redactor {
         return answered('text', this.#own.text(wellFormed(text), report), report);
     }
 
-    taken(text: string): string {
-        return JSON.stringify(this.#own.taken(text));
+    taken(text: string): string[] {
+        return this.#own.taken(text);
     }
 
     scan(text: string): string {
@@ -125,8 +132,10 @@ function spelled(spelling: string, value: string): string {
     }
 }
 
-function spellings(value: string, eitherCase: boolean): string {
-    return JSON.stringify(isBlank(value) ? [] : texts(value, eitherCase));
+// The name a module is handed beside a value is the name of what it answers, which a text does not
+// carry: the package gives each spelling the secret's own name.
+function spellings(value: string, _name: string | undefined, eitherCase: boolean): string[] {
+    return isBlank(value) ? [] : texts(value, eitherCase);
 }
 
 function holdsKey(keys: string, name: string): boolean {

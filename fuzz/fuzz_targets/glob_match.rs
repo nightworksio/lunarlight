@@ -30,7 +30,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_glob::{Candidate, Glob, MOST_BYTES, Options, Wildcard, kept_below, stays_below};
+use lunarlight_glob::{BYTES, Candidate, Glob, Options, Wildcard, kept_below, stays_below};
 
 /// The slow matcher, which glob's own tests hold it to as well.
 #[path = "../../crates/lunarlight-glob/src/glob/reference.rs"]
@@ -71,7 +71,7 @@ fuzz_target!(|data: &[u8]| {
             return;
         }
     };
-    assert!(written.len() <= MOST_BYTES);
+    assert!(written.len() <= BYTES);
     assert_eq!(glob.as_str(), written);
     assert!(!confined || stays_below(written).is_ok());
     if plain {

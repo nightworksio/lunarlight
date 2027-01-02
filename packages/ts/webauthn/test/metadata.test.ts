@@ -1,6 +1,6 @@
 // The FIDO Metadata Service: its metadata fetched, checked against the revocation lists its
 // certificates name once it is the service's, and asked for again only where it is newer.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { x509 } from '@nightworksio/lunarlight-crypto';
 import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
@@ -137,6 +137,28 @@ test('metadata lists the most models and no more, a root of several read once', 
     expect(one?.roots[0]).toBe(other?.roots[0]);
 });
 
+test('each report keeps the day it took effect, where it is written as one', () => {
+    const entry = JSON.stringify({
+        aaguid: '30313233-3435-3637-3839-616263646566',
+        statusReports: [
+            { status: 'FIDO_CERTIFIED_L1', effectiveDate: '2026-03-01' },
+            { status: 'USER_VERIFICATION_BYPASS', effectiveDate: '2026-01-01' },
+            { status: 'UPDATE_AVAILABLE', effectiveDate: '2026-1-5' },
+            { status: 'REVOKED' },
+            { status: 'FIDO_CERTIFIED_L9', effectiveDate: '2026-01-01' },
+            { status: 'REVOKED', effectiveDate: 7 },
+        ],
+    });
+    const payload = utf8(`{"no":1,"nextUpdate":"2027-01-15","entries":[${entry}]}`);
+    const [model] = contents(payload, undefined, new Date(1_800_000_000_000)).models;
+    expect(model?.reports).toEqual([
+        { status: 'UPDATE_AVAILABLE', effective: undefined },
+        { status: 'REVOKED', effective: undefined },
+        { status: 'USER_VERIFICATION_BYPASS', effective: '2026-01-01' },
+        { status: 'FIDO_CERTIFIED_L1', effective: '2026-03-01' },
+    ]);
+});
+
 test('metadata held is asked for only where it is newer', async () => {
     const { service, metadata, root, own, now } = served('of-one-model');
     const unchanged = scripted({ [URL]: answer(304) });
@@ -166,7 +188,7 @@ test('a list that cannot be had refuses the metadata', async () => {
     expect([refused.kind, refused.chain?.kind]).toEqual(['chain', 'revocation_unknown']);
     expect(refused.message).toContain(refused.chain?.message);
     expect(refused.cause).toBe(refused.chain);
-    expect(refused.said.id).toBe('webauthn.because');
+    expect(refused.said.id).toBe('said.joined.because_withheld');
     expect(refused.name).toBe('MetadataError');
     const dropped = scripted({
         [URL]: answer(200, metadata),
@@ -234,6 +256,23 @@ test('FIDO’s own service is known, and a service is given a root and none twic
     }
 });
 
+test('metadata overdue is taken where the service says so, and its models vouch', async () => {
+    const { metadata, now } = served('of-one-model');
+    const given = input('metadata/of-one-model');
+    const roots = ders(given['roots']).map((der) => x509.Certificate.read(der));
+    const loose = new MetadataService(SecretText.of(URL), 'mds.example', roots, {
+        overdue: 'allowed',
+    });
+    // Its next issue is due on 1 July 2026, and its certificates hold on.
+    const late = new Date(1_785_000_000_000);
+    const strict = new MetadataService(SecretText.of(URL), 'mds.example', roots);
+    const refused = await rejected(strict.check(metadata, 'unchecked', undefined, late));
+    expect(refused.kind).toBe('expired');
+    const models = await loose.check(metadata, 'unchecked', undefined, late);
+    expect([models.overdue, models.standsAt(late)]).toEqual(['allowed', false]);
+    expect((await strict.check(metadata, 'unchecked', undefined, now)).overdue).toBe('refused');
+});
+
 test('each kind says what is wrong', () => {
     const said = METADATA_KINDS.map((kind) => new MetadataError(kind).message);
     expect(new Set(said).size).toBe(METADATA_KINDS.length);
@@ -241,19 +280,19 @@ test('each kind says what is wrong', () => {
     for (const kind of METADATA_KINDS) {
         expect(new MetadataError(kind).said.id).toBe(`webauthn.metadata.${kind}`);
     }
-    const what = { id: 'webauthn.metadata.answered', arguments: {} };
+    const fault = { id: 'webauthn.metadata.answered', arguments: {} };
     const answered = new MetadataError('answered', { status: 404 });
     expect(answered.message.endsWith(' (404)')).toBe(true);
     expect(JSON.parse(JSON.stringify(answered.said))).toEqual({
-        id: 'webauthn.part.status',
-        arguments: { what, status: 404 },
+        id: 'http.answer.status',
+        arguments: { fault, status: 404 },
     });
     const long = new MetadataError('too_long', { mostBytes: 4 });
     expect(long.message).toBe('the metadata is longer than is read, which is 4 bytes');
     // What the client said is for whoever runs it, and in no JSON.
     const silent = new MetadataError('unanswered', { cause: new Error('no route') });
     expect(silent.message).toBe('the metadata service did not answer: no route');
-    expect(silent.said.id).toBe('webauthn.because_unanswered');
+    expect(silent.said.id).toBe('said.joined.because_words');
     expect(JSON.stringify(silent.said)).not.toContain('no route');
 });
 

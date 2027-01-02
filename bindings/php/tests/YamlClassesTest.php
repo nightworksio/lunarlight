@@ -8,8 +8,8 @@ use Closure;
 use Error;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
+use Lunarlight\Tests\Support\Printing;
 use Lunarlight\Tests\Support\Tables;
-use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Key;
 use Lunarlight\Yaml\Limits;
@@ -21,10 +21,12 @@ use Lunarlight\Yaml\Quoting;
 use Lunarlight\Yaml\Reason;
 use Lunarlight\Yaml\Sequence;
 use Lunarlight\Yaml\Style;
+use Lunarlight\Yaml\Tree;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 use TypeError;
@@ -61,7 +63,7 @@ final class YamlClassesTest extends TestCase
                 'VALUES' => $options->values,
             ],
         );
-        self::assertSame([Limits::MOST_BYTES, Limits::MOST_DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
         self::assertSame(Options::VALUES, $options->values);
     }
 
@@ -72,7 +74,7 @@ final class YamlClassesTest extends TestCase
             ->mergeKeys(MergeKeys::Plain)->quoting(Quoting::Yaml11);
 
         self::assertSame(
-            [Limits::MOST_BYTES, Limits::MOST_DEPTH, Options::VALUES, false, MergeKeys::Refused, Quoting::Core],
+            [Limits::BYTES, Limits::DEPTH, Options::VALUES, false, MergeKeys::Refused, Quoting::Core],
             [
                 $default->limits->mostBytes(),
                 $default->limits->mostDepth(),
@@ -225,7 +227,7 @@ final class YamlClassesTest extends TestCase
             $refused->kind(),
             $refused->at,
             $refused->textLine,
-            $refused->limit,
+            $refused->most,
         ]);
         self::assertSame(Reason::Syntax, $refused->reason());
         self::assertSame('line 2: the text is not YAML', $refused->getMessage());
@@ -238,7 +240,7 @@ final class YamlClassesTest extends TestCase
         );
         self::assertSame(
             'syntax',
-            self::refused(static fn(): mixed => Edit::set("\xFF", ['a'], 1))->kind(),
+            self::refused(static fn(): mixed => Edit::read("\xFF"))->kind(),
         );
     }
 
@@ -247,7 +249,7 @@ final class YamlClassesTest extends TestCase
         $small = new Options()->limits(new Limits()->bytes(2));
         $refused = self::refused(static fn(): mixed => Yaml::read('a: 1', $small));
 
-        self::assertSame([Reason::TooLarge, 2, 1], [$refused->reason, $refused->limit, $refused->textLine]);
+        self::assertSame([Reason::TooLarge, 2, 1], [$refused->reason, $refused->most, $refused->textLine]);
         self::assertSame(
             [Reason::TooDeep, 1],
             (static function (): array {
@@ -255,11 +257,11 @@ final class YamlClassesTest extends TestCase
                     static fn(): mixed => Yaml::read('[[1]]', new Options()->limits(new Limits()->depth(1))),
                 );
 
-                return [$refused->reason, $refused->limit];
+                return [$refused->reason, $refused->most];
             })(),
         );
         $many = self::refused(static fn(): mixed => Yaml::read("a: [1, 2]\nb: 3\n", new Options()->values(6)));
-        self::assertSame([Reason::TooMany, 6], [$many->reason, $many->limit]);
+        self::assertSame([Reason::TooMany, 6], [$many->reason, $many->most]);
     }
 
     public function testARefusalExplainsItselfAsTheCrateDoes(): void
@@ -278,31 +280,141 @@ final class YamlClassesTest extends TestCase
     public function testAnEditWritesOneScalarOfEachKind(): void
     {
         $text = "# kept\na: 1 # here\n";
+        $written = [];
+        foreach ([null, true, 2, 'b'] as $value) {
+            $file = Edit::read($text);
+            $file->set(['a'], $value);
+            $written[] = $file->text();
+        }
 
         self::assertSame(
             ["# kept\na: null # here\n", "# kept\na: true # here\n", "# kept\na: 2 # here\n", "# kept\na: b # here\n"],
-            array_map(
-                static fn(bool|int|string|null $value): string => Edit::set($text, ['a'], $value),
-                [null, true, 2, 'b'],
-            ),
+            $written,
         );
-        self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", Edit::put($text, ['c', 'd'], 'e', new Options()));
+        $file = Edit::read($text, new Options());
+        $file->put(['c', 'd'], 'e');
+        self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", $file->text());
+        self::assertSame($text, $file->original());
+        self::assertSame('e', $file->get(['c', 'd'])?->asString());
+        self::assertCount(4, $file->document() ?? []);
+    }
+
+    public function testAFileIsEditedOneEditAfterAnother(): void
+    {
+        $file = Edit::read("# kept\nhosts:\n  - a\nport: 80\n");
+        $file->set(['port'], 81);
+        $file->push(['hosts'], 'b');
+        $file->insertAt(['hosts'], 0, 'z');
+        $file->removeAt(['hosts'], 1);
+        $file->put(['service', 'url'], 'http://b');
+
+        self::assertSame("# kept\nhosts:\n  - z\n  - b\nport: 81\nservice:\n  url: http://b\n", $file->text());
+        self::assertSame("# kept\nhosts:\n  - a\nport: 80\n", $file->original());
+        self::assertSame(['b', 81], [$file->get(['hosts', '1'])?->asString(), $file->get(['port'])?->asInt()]);
+        self::assertNull($file->get(['hosts', '2']));
+    }
+
+    public function testARefusedEditLeavesTheFileAsItWas(): void
+    {
+        $file = Edit::read("a: [1]\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->set(['b'], null);
+
+            return null;
+        });
+
+        self::assertSame([Reason::NoPath, "a: [1]\n"], [$refused->reason, $file->text()]);
+        self::assertSame(1, $file->get(['a', '0'])?->asInt());
+        $empty = Edit::read('# none');
+        self::assertNull($empty->document());
+        self::assertNull($empty->get([]));
+        $refused = self::refused(static function () use ($empty): mixed {
+            $empty->push(['a'], 1);
+
+            return null;
+        });
+        self::assertSame([Reason::Empty, 6], [$refused->reason, $refused->at]);
+        $empty->put(['a'], 1);
+        self::assertSame("# none\na: 1\n", $empty->text());
     }
 
     public function testAnItemIsAddedAndTakenOutWithTheCommentsAroundItKept(): void
     {
         $text = "a:\n  # one\n  - 1 # own\n  # two\n  - 2\n";
+        $pushed = Edit::read($text);
+        $pushed->push(['a'], 'x');
+        $inserted = Edit::read($text, new Options());
+        $inserted->insertAt(['a'], 1, null);
+        $removed = Edit::read($text);
+        $removed->removeAt(['a'], 0);
 
-        self::assertSame("{$text}  - x\n", Edit::push($text, ['a'], 'x'));
+        self::assertSame("{$text}  - x\n", $pushed->text());
+        self::assertSame("a:\n  # one\n  - 1 # own\n  - null\n  # two\n  - 2\n", $inserted->text());
+        self::assertSame("a:\n  # one\n  # two\n  - 2\n", $removed->text());
+        $refused = self::refused(static function (): mixed {
+            Edit::read("- |\n  x\n- y\n    # c\n")->removeAt([], 1);
+
+            return null;
+        });
+        self::assertSame(Reason::Layout, $refused->reason);
+    }
+
+    public function testAnEditWritesASequenceAMappingAndATextWithItsTag(): void
+    {
+        $file = Edit::read("keys: none # for now\nport: 80\n", new Options()->tags(true));
+        $token = Tree::tagged('!secret', 'b_token');
+        $file->set(['keys'], Tree::sequence(['a', Tree::mapping([['id', 2], ['token', $token], ['on', null]])]));
         self::assertSame(
-            "a:\n  # one\n  - 1 # own\n  - null\n  # two\n  - 2\n",
-            Edit::insertAt($text, ['a'], 1, null, new Options()),
+            "keys: # for now\n  - a\n  - id: 2\n    token: !secret b_token\n    on: null\nport: 80\n",
+            $file->text(),
         );
-        self::assertSame("a:\n  # one\n  # two\n  - 2\n", Edit::removeAt($text, ['a'], 0));
+        $file->push(['keys'], Tree::sequence([]));
+        $file->insertAt(['keys'], 0, Tree::mapping([]));
+        $file->putAt(['name'], 1, true);
+        self::assertSame('sequence', $file->get(['keys', '3'])?->kind);
         self::assertSame(
-            Reason::Layout,
-            self::refused(static fn(): mixed => Edit::removeAt("- |\n  x\n- y\n    # c\n", [], 1))->reason,
+            "keys: # for now\n  - {}\n  - a\n  - id: 2\n    token: !secret b_token\n    on: null\n"
+                . "  - []\nname: true\nport: 80\n",
+            $file->text(),
         );
+    }
+
+    public function testAValueIsBuiltAsDeepAsItSays(): void
+    {
+        $file = Edit::read("a: 1\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->set(['a'], self::nested(Tree::MOST_DEPTH));
+
+            return null;
+        });
+
+        self::assertSame(Reason::TooDeep, $refused->reason);
+    }
+
+    /** Sequences and mappings by turns, `depth` deep. */
+    private static function nested(int $depth): Tree
+    {
+        $nested = Tree::sequence([]);
+        for ($level = 1; $level < $depth; $level++) {
+            $nested = $level % 2 === 0 ? Tree::sequence([$nested, 1]) : Tree::mapping([['k', $nested], ['l', 1]]);
+        }
+
+        return $nested;
+    }
+
+    public function testAKeyLongerThanALineTakesIsRefusedBeforeItIsWritten(): void
+    {
+        $file = Edit::read("a: 1\n");
+        $refused = self::refused(static function () use ($file): mixed {
+            $file->put([str_repeat('k', 1025)], 1);
+
+            return null;
+        });
+
+        self::assertSame([Reason::LongKey, 'long_key'], [$refused->reason, $refused->kind()]);
+        self::assertSame("a: 1\n", $file->text());
+        $file->put([str_repeat('k', 1024)], 1);
+        self::assertSame("a: 1\n" . str_repeat('k', 1024) . ": 1\n", $file->text());
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -318,7 +430,10 @@ final class YamlClassesTest extends TestCase
     #[DataProvider('textsByTheirLineEnds')]
     public function testAKeyPutTakesTheLineEndOfTheTextsFirstLine(string $text, string $added): void
     {
-        self::assertSame($added, Edit::put($text, ['b'], 2));
+        $file = Edit::read($text);
+        $file->put(['b'], 2);
+
+        self::assertSame($added, $file->text());
     }
 
     /** @return array<string, array{Closure(): mixed, class-string, string}> */
@@ -327,39 +442,117 @@ final class YamlClassesTest extends TestCase
         return [
             'a step that is no string' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::set('a: 1', [1], 2),
+                static fn(): ?Node => Edit::read('a: 1')->get([1]),
                 TypeError::class,
                 'a step is a string',
             ],
             'a step that is not UTF-8' => [
-                static fn(): string => Edit::set('a: 1', ["\xFF"], 2),
+                static fn(): ?Node => Edit::read('a: 1')->get(["\xFF"]),
                 ValueError::class,
                 'a step is UTF-8',
             ],
-            'a value that is no scalar' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::put('a: 1', ['a'], 1.5),
+            'a step to set that is no string' => [
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: 1')->set([1], 2);
+
+                    return null;
+                },
                 TypeError::class,
-                'a value is null, a bool, an int or a string',
+                'a step is a string',
+            ],
+            'a value that is no scalar' => [
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: 1')->put(['a'], 1.5);
+
+                    return null;
+                },
+                TypeError::class,
+                'a value is null, a bool, an int, a string or a Lunarlight\Yaml\Tree',
             ],
             'a value that is not UTF-8' => [
-                static fn(): string => Edit::put('a: 1', ['a'], "\xFF"),
+                static function (): mixed {
+                    Edit::read('a: 1')->push(['a'], "\xFF");
+
+                    return null;
+                },
                 ValueError::class,
                 'a value is UTF-8',
             ],
+            'an item that is no value' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::sequence([1.5]),
+                TypeError::class,
+                'a value is null, a bool, an int, a string or a Lunarlight\Yaml\Tree',
+            ],
+            'an entry that is no list' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping(['k']),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry of a key alone' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping([['k']]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry of more than a key and a value' => [
+                static fn(): Tree => Tree::mapping([['k', 1, 2]]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'an entry whose key is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): Tree => Tree::mapping([[1, 1]]),
+                TypeError::class,
+                'an entry is a list of a key and its value',
+            ],
+            'a key that is not UTF-8' => [
+                static fn(): Tree => Tree::mapping([["\xFF", 1]]),
+                ValueError::class,
+                'a key is UTF-8',
+            ],
+            'a value that nests too deep' => [
+                static fn(): Tree => self::nested(257),
+                ValueError::class,
+                'a value nests at most 256 sequences and mappings deep',
+            ],
+            'an index below zero to put at' => [
+                static function (): mixed {
+                    Edit::read('a: 1')->putAt(['b'], -1, 1);
+
+                    return null;
+                },
+                ValueError::class,
+                'an index is a count from 0, not -1',
+            ],
             'an index below zero to add at' => [
-                static fn(): string => Edit::insertAt('[]', [], -1, 1),
+                static function (): mixed {
+                    Edit::read('[]')->insertAt([], -1, 1);
+
+                    return null;
+                },
                 ValueError::class,
                 'an index is a count from 0, not -1',
             ],
             'an index below zero to take out' => [
-                static fn(): string => Edit::removeAt('[1]', [], -1),
+                static function (): mixed {
+                    Edit::read('[1]')->removeAt([], -1);
+
+                    return null;
+                },
                 ValueError::class,
                 'an index is a count from 0, not -1',
             ],
             'a step to take out by that is no string' => [
-                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-                static fn(): string => Edit::removeAt('a: [1]', [1], 0),
+                static function (): mixed {
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    Edit::read('a: [1]')->removeAt([1], 0);
+
+                    return null;
+                },
                 TypeError::class,
                 'a step is a string',
             ],
@@ -383,23 +576,13 @@ final class YamlClassesTest extends TestCase
 
     public function testWhatOnlyTheExtensionMakesIsNotMadeElsewhere(): void
     {
-        $classes = [Yaml::class, Edit::class, Document::class, Node::class, Sequence::class, Mapping::class];
-        foreach ([...$classes, Key::class, YamlError::class] as $class) {
-            $scope = self::class;
-            self::assertSame("Call to private {$class}::__construct() from scope {$scope}", self::made($class));
-        }
-    }
-
-    /** What making an object of `class` from outside the extension throws, by its message. */
-    private static function made(string $class): string
-    {
-        try {
-            new $class();
-        } catch (Error $refused) {
-            return $refused->getMessage();
-        }
-
-        return 'made';
+        $refused = Printing::thrown(static fn(): mixed => new ReflectionMethod(Tree::class, '__construct')->invoke(
+            Tree::sequence([]),
+        ));
+        self::assertSame(
+            [Error::class, 'the object is not made: only the extension makes one'],
+            [$refused::class, $refused->getMessage()],
+        );
     }
 
     /** `error`, explained as the problem `code`, through the interface alone. */

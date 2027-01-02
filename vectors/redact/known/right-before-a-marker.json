@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "known/right-before-a-marker",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "one"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "text": "one[REDACTED]"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]",
+      "report": {
+        "known:K": 1
+      }
+    }
+  }
+}

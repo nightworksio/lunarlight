@@ -9,12 +9,13 @@
 # `std::fs::write`, the output directory, each PNG and the manifest
 # (`src/output.rs`). Clippy reads the nearest clippy.toml and no other, so
 # every other ban is repeated here and still holds.
+# What follows is written by `lunarlight-arch clippy --write` from the workspace's clippy.toml and this crate's row.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 # Names that are written in prose as their owners write them.
-doc-valid-idents = ["CloudEvents", "DeepL", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+doc-valid-idents = ["CloudEvents", "DeepL", "DynamoDB", "LibreTranslate", "MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
 
 disallowed-methods = [
   { path = "std::env::args", reason = "argv belongs to the application" },
@@ -31,8 +32,8 @@ disallowed-methods = [
   { path = "std::fs::metadata", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::read_dir", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::remove_dir", reason = "the filesystem belongs to the caller" },
-  { path = "std::fs::rename", reason = "the filesystem belongs to the caller" },
   { path = "std::fs::remove_file", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::rename", reason = "the filesystem belongs to the caller" },
   { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "names are resolved by an egress adapter" },
   { path = "std::process::exit", reason = "a component never ends the process" },
   { path = "std::process::abort", reason = "a component never ends the process" },

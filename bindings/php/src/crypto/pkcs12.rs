@@ -26,7 +26,7 @@ use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
 use crate::secret::Secret;
-use crate::thrown::{Made, made_by_factories, thrown_by_factories, unmade_object};
+use crate::thrown::{Made, held, made_by_factories, thrown_by_factories};
 
 /// What a bundle is written under: a password, which may be empty, a name
 /// it files the certificate and its key under, if any, and the iterations
@@ -156,7 +156,7 @@ impl Bundling {
 impl Bundling {
     /// What it holds.
     fn held(&self) -> Result<&Held, PhpException> {
-        self.0.as_ref().ok_or(unmade_object())
+        held(self.0.as_ref())
     }
 }
 
@@ -277,6 +277,10 @@ pub enum BundleReason {
 /// A bundle that is not written: why. It names what is wrong and never the
 /// password or the key, so it may be printed.
 #[php_class]
+#[cfg_attr(
+    feature = "problem",
+    php(implements(crate::problem::PhpInterfaceRefusal))
+)]
 #[php(name = "Lunarlight\\Crypto\\BundleError")]
 #[php(extends(ce = invalid_argument_exception, stub = "\\InvalidArgumentException"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -307,12 +311,10 @@ impl BundleError {
 }
 
 impl BundleError {
-    /// The crate's refusal, to be thrown, with `previous` before it: what
-    /// the source of random bytes threw. One of the key or of drawing is
-    /// the `CryptoError` it is. One of a kind PHP has no case for yet is an
-    /// `Error` that names it, which no build of the extension's own crate
-    /// makes: it is made before it is known to be needed, as a closure for
-    /// it would be code no refusal runs.
+    /// The crate's refusal, to be thrown, with `previous` before it: what the
+    /// source of random bytes threw. One of the key or of drawing is the
+    /// `CryptoError` it is. One of a kind PHP has no case for yet is an `Error`
+    /// that names it, which no build of the extension's own crate makes.
     fn thrown(error: rustcrypto::BundleError, previous: Option<Zval>) -> PhpException {
         let refused = match error {
             rustcrypto::BundleError::Crypto(refused) => {
@@ -320,10 +322,12 @@ impl BundleError {
             }
             refused => refused,
         };
-        let unknown = failure::uncased(refused.kind());
+        let unknown = refused.kind();
         let made = BundleReason::try_from(refused.kind())
             .ok()
             .map(|reason| Made::new(Self { reason }, refused.to_string()));
-        made.map_or(unknown, Made::thrown)
+        made.map(Made::thrown)
+            .ok_or(unknown)
+            .unwrap_or_else(failure::uncased)
     }
 }

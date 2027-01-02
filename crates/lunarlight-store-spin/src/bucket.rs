@@ -53,9 +53,9 @@ pub trait Bucket: Sync {
     /// by zero. It is the one call of the host that makes a row only where there is
     /// none.
     ///
-    /// Spin's built-in store keeps a count as eight bytes, and stops where the row
-    /// holds anything of another length. So this is asked only of a name that holds
-    /// eight bytes whenever it holds anything.
+    /// Spin's built-in store keeps a count as eight bytes, and fails a count where
+    /// the row holds anything of another length. So this is asked only of a name
+    /// that holds eight bytes whenever it holds anything.
     ///
     /// # Errors
     ///

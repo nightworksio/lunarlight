@@ -1,4 +1,4 @@
-import { cut, textOf, trimmed } from '@nightworksio/lunarlight-bytes';
+import { cut, largest, textOf, trimmed } from '@nightworksio/lunarlight-shared';
 
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';
@@ -77,9 +77,9 @@ export class AcceptLanguage {
 
 /** The length of the longest of `ranges` that matches `tag`, or 0 where none does, as no range is empty. */
 function longest(ranges: readonly Range[], tag: Tag): number {
-    return Math.max(
+    return largest(
+        ranges.filter((range) => range.matches(tag)).map(({ text }) => text.length),
         0,
-        ...ranges.filter((range) => range.matches(tag)).map(({ text }) => text.length),
     );
 }
 

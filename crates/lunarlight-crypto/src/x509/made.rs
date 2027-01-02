@@ -37,8 +37,9 @@ const IDENTIFIER_BYTES: usize = 20;
 
 /// The contents of the object identifiers written here.
 const COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
-const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
-const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
+pub(super) const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
+pub(super) const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
+pub(super) const NAME_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x1e];
 const EXTENDED_KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x25];
 const SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1d, 0x11];
 const SUBJECT_KEY_IDENTIFIER: &[u8] = &[0x55, 0x1d, 0x0e];
@@ -77,6 +78,9 @@ pub enum MadeError {
     NoName,
     /// A name is not one a certificate is made out to in DNS.
     Name,
+    /// A network is of more bits than its address has, or its address has a
+    /// bit set past them.
+    Network,
     /// The common name is empty, longer than [`MOST_COMMON_NAME`]
     /// characters, or holds a control character.
     CommonName,
@@ -112,6 +116,7 @@ impl MadeError {
         match self {
             Self::NoName => "no_name",
             Self::Name => "name",
+            Self::Network => "network",
             Self::CommonName => "common_name",
             Self::Dates => "dates",
             Self::Algorithm => "algorithm",
@@ -130,6 +135,7 @@ impl MadeError {
         match self {
             Self::NoName => messages::made_no_name(),
             Self::Name => messages::made_name(),
+            Self::Network => messages::made_network(),
             Self::CommonName => messages::made_common_name(MOST_COMMON_NAME),
             Self::Dates => messages::made_dates(),
             Self::Algorithm => messages::made_algorithm(),
@@ -229,6 +235,42 @@ pub enum Purpose {
     Client,
 }
 
+/// Which purposes a certificate names, each once whatever a caller lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct Purposes {
+    server: bool,
+    client: bool,
+}
+
+impl Purposes {
+    /// Those of `purposes`.
+    pub(super) fn of(purposes: &[Purpose]) -> Self {
+        Self {
+            server: purposes.contains(&Purpose::Server),
+            client: purposes.contains(&Purpose::Client),
+        }
+    }
+
+    /// The extended key usage that names them, and nothing where there are
+    /// none.
+    pub(super) fn extension(self) -> Option<Vec<u8>> {
+        let purposes: Vec<Vec<u8>> = [(self.server, SERVER_AUTH), (self.client, CLIENT_AUTH)]
+            .into_iter()
+            .filter(|(named, _)| *named)
+            .map(|(_, purpose)| oid(purpose))
+            .collect();
+        let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
+        let named = !purposes.is_empty();
+        named.then(|| {
+            extension(
+                EXTENDED_KEY_USAGE,
+                false,
+                &der::write(Tag::SEQUENCE, &purposes),
+            )
+        })
+    }
+}
+
 /// A certificate to be made, signed by its own key: the names and addresses
 /// it is made out to, its common name, the dates it holds between, the
 /// purposes of its key and the algorithm it is signed under.
@@ -281,10 +323,8 @@ pub enum Purpose {
 pub struct SelfSigned {
     names: Vec<Named>,
     common_name: Option<String>,
-    not_before: i64,
-    not_after: i64,
-    server: bool,
-    client: bool,
+    dates: Dates,
+    purposes: Purposes,
     algorithm: Option<Algorithm>,
 }
 
@@ -303,10 +343,8 @@ impl SelfSigned {
         Ok(Self {
             names,
             common_name: None,
-            not_before: 0,
-            not_after: LAST_SECOND,
-            server: true,
-            client: false,
+            dates: Dates::new(0, LAST_SECOND)?,
+            purposes: Purposes::of(&[Purpose::Server]),
             algorithm: None,
         })
     }
@@ -317,12 +355,8 @@ impl SelfSigned {
     ///
     /// [`MadeError::CommonName`] where it is empty, longer than
     /// [`MOST_COMMON_NAME`] characters, or holds a control character.
-    pub fn with_common_name(mut self, name: &str) -> Result<Self, MadeError> {
-        let count = name.chars().count();
-        if count == 0 || count > MOST_COMMON_NAME || name.chars().any(char::is_control) {
-            return Err(MadeError::CommonName);
-        }
-        self.common_name = Some(name.to_owned());
+    pub fn common_name(mut self, name: &str) -> Result<Self, MadeError> {
+        self.common_name = Some(common_name(name)?);
         Ok(self)
     }
 
@@ -336,13 +370,7 @@ impl SelfSigned {
     /// [`MadeError::Dates`] where either is before [`FIRST_SECOND`] or after
     /// [`LAST_SECOND`], or the first is after the last.
     pub fn holding(mut self, not_before: i64, not_after: i64) -> Result<Self, MadeError> {
-        let written = FIRST_SECOND..=LAST_SECOND;
-        if !written.contains(&not_before) || !written.contains(&not_after) || not_before > not_after
-        {
-            return Err(MadeError::Dates);
-        }
-        self.not_before = not_before;
-        self.not_after = not_after;
+        self.dates = Dates::new(not_before, not_after)?;
         Ok(self)
     }
 
@@ -350,8 +378,7 @@ impl SelfSigned {
     /// named where they are none, which leaves its extended key usage out.
     #[must_use]
     pub fn for_purposes(mut self, purposes: &[Purpose]) -> Self {
-        self.server = purposes.contains(&Purpose::Server);
-        self.client = purposes.contains(&Purpose::Client);
+        self.purposes = Purposes::of(purposes);
         self
     }
 
@@ -401,19 +428,7 @@ impl SelfSigned {
 
     /// The algorithm a key of the kind `kind` signs it under.
     pub(super) fn under(&self, kind: KeyKind) -> Result<Under, MadeError> {
-        let algorithm = self.algorithm.unwrap_or(match kind {
-            KeyKind::Ec(Curve::P384) => Algorithm::EcdsaP384Sha384,
-            KeyKind::Ec(_) => Algorithm::EcdsaP256Sha256,
-            KeyKind::Ed25519 => Algorithm::Ed25519,
-            _ => Algorithm::RsaPkcs1Sha256,
-        });
-        let identifier = identifier(algorithm)
-            .filter(|_| algorithm.fits(kind))
-            .ok_or(MadeError::Algorithm)?;
-        Ok(Under {
-            algorithm,
-            identifier,
-        })
+        under(self.algorithm, kind)
     }
 
     /// The common name it is given, or the first name in DNS that fits one.
@@ -428,19 +443,7 @@ impl SelfSigned {
 
     /// The name of its subject, as DER.
     pub(super) fn subject(&self) -> Vec<u8> {
-        match self.common() {
-            Some(name) => {
-                let pair = der::write(
-                    Tag::SEQUENCE,
-                    &[
-                        &oid(COMMON_NAME),
-                        &der::write(Tag::UTF8_STRING, &[name.as_bytes()]),
-                    ],
-                );
-                der::write(Tag::SEQUENCE, &[&der::write(Tag::SET, &[&pair])])
-            }
-            None => der::write(Tag::SEQUENCE, &[]),
-        }
+        subject(self.common())
     }
 
     /// The names it is made out to, as the `GeneralNames` its extension
@@ -461,30 +464,13 @@ impl SelfSigned {
         issuer: Option<&Issuer<'_>>,
     ) -> Result<Vec<u8>, MadeError> {
         let spki = key.to_spki();
-        let subject = self.subject();
-        let not_before = moment(self.not_before).ok_or(MadeError::Dates)?;
-        let not_after = moment(self.not_after).ok_or(MadeError::Dates)?;
-        let validity = der::write(Tag::SEQUENCE, &[&not_before, &not_after]);
-        let extensions = self.extensions(key, &spki, issuer);
-        let digest =
-            Hash::Sha256.digest(&[spki.as_slice(), &subject, &validity, &extensions].concat());
-        let mut serial = digest.get(..20).unwrap_or_default().to_vec();
-        if let Some(first) = serial.first_mut() {
-            *first = (*first & 0x7f) | 0x40;
-        }
-        Ok(der::write(
-            Tag::SEQUENCE,
-            &[
-                VERSION_3,
-                &der::write(Tag::INTEGER, &[&serial]),
-                identifier,
-                issuer.map_or(subject.as_slice(), |issuer| issuer.name),
-                &validity,
-                &subject,
-                &spki,
-                &der::write(Tag::explicit(3), &[&extensions]),
-            ],
-        ))
+        let part = Part {
+            subject: &self.subject(),
+            dates: self.dates,
+            extensions: &self.extensions(key, &spki, issuer),
+            issuer: issuer.map(|issuer| issuer.name),
+        };
+        part.to_be_signed(identifier, &spki)
     }
 
     /// The `SEQUENCE` of the extensions of a certificate of `key`, whose
@@ -501,29 +487,13 @@ impl SelfSigned {
             extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
             extension(KEY_USAGE, true, usage),
         ];
-        let purposes: Vec<Vec<u8>> = [(self.server, SERVER_AUTH), (self.client, CLIENT_AUTH)]
-            .into_iter()
-            .filter(|(named, _)| *named)
-            .map(|(_, purpose)| oid(purpose))
-            .collect();
-        if !purposes.is_empty() {
-            let purposes: Vec<&[u8]> = purposes.iter().map(Vec::as_slice).collect();
-            written.push(extension(
-                EXTENDED_KEY_USAGE,
-                false,
-                &der::write(Tag::SEQUENCE, &purposes),
-            ));
-        }
+        written.extend(self.purposes.extension());
         written.push(extension(
             SUBJECT_ALT_NAME,
             self.common().is_none(),
             &self.general_names(),
         ));
-        written.push(extension(
-            SUBJECT_KEY_IDENTIFIER,
-            false,
-            &der::write(Tag::OCTET_STRING, &[&key_identifier(spki)]),
-        ));
+        written.push(identified(spki));
         if let Some(issuer) = issuer {
             let named = der::write(Tag::implicit(0), &[&issuer.identifier]);
             written.push(extension(
@@ -535,6 +505,126 @@ impl SelfSigned {
         let written: Vec<&[u8]> = written.iter().map(Vec::as_slice).collect();
         der::write(Tag::SEQUENCE, &written)
     }
+}
+
+/// The seconds a certificate holds between, both included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Dates {
+    not_before: i64,
+    not_after: i64,
+}
+
+impl Dates {
+    /// From the second `not_before` to the second `not_after`:
+    /// [`MadeError::Dates`] where either is not one a date is written for,
+    /// or the first is after the last.
+    pub(super) fn new(not_before: i64, not_after: i64) -> Result<Self, MadeError> {
+        let written = FIRST_SECOND..=LAST_SECOND;
+        if !written.contains(&not_before) || !written.contains(&not_after) || not_before > not_after
+        {
+            return Err(MadeError::Dates);
+        }
+        Ok(Self {
+            not_before,
+            not_after,
+        })
+    }
+
+    /// The validity they are written as, as DER.
+    fn validity(self) -> Result<Vec<u8>, MadeError> {
+        let not_before = moment(self.not_before).ok_or(MadeError::Dates)?;
+        let not_after = moment(self.not_after).ok_or(MadeError::Dates)?;
+        Ok(der::write(Tag::SEQUENCE, &[&not_before, &not_after]))
+    }
+}
+
+/// What a certificate says beside its key, each but the dates as DER: its
+/// subject, its extensions, and the name it is issued under where that is
+/// not its own.
+pub(super) struct Part<'a> {
+    pub(super) subject: &'a [u8],
+    pub(super) dates: Dates,
+    pub(super) extensions: &'a [u8],
+    pub(super) issuer: Option<&'a [u8]>,
+}
+
+impl Part<'_> {
+    /// The signed part of the certificate of the key whose
+    /// `SubjectPublicKeyInfo` is `spki`, under the algorithm `identifier`
+    /// names.
+    pub(super) fn to_be_signed(
+        &self,
+        identifier: &[u8],
+        spki: &[u8],
+    ) -> Result<Vec<u8>, MadeError> {
+        let validity = self.dates.validity()?;
+        let digest =
+            Hash::Sha256.digest(&[spki, self.subject, &validity, self.extensions].concat());
+        let mut serial = digest.get(..20).unwrap_or_default().to_vec();
+        if let Some(first) = serial.first_mut() {
+            *first = (*first & 0x7f) | 0x40;
+        }
+        Ok(der::write(
+            Tag::SEQUENCE,
+            &[
+                VERSION_3,
+                &der::write(Tag::INTEGER, &[&serial]),
+                identifier,
+                self.issuer.unwrap_or(self.subject),
+                &validity,
+                self.subject,
+                spki,
+                &der::write(Tag::explicit(3), &[self.extensions]),
+            ],
+        ))
+    }
+}
+
+/// `name` as a common name: [`MadeError::CommonName`] where it is empty,
+/// longer than [`MOST_COMMON_NAME`] characters, or holds a control
+/// character.
+pub(super) fn common_name(name: &str) -> Result<String, MadeError> {
+    let count = name.chars().count();
+    if count == 0 || count > MOST_COMMON_NAME || name.chars().any(char::is_control) {
+        return Err(MadeError::CommonName);
+    }
+    Ok(name.to_owned())
+}
+
+/// The name of the common name `common` alone, as DER, or an empty one.
+pub(super) fn subject(common: Option<&str>) -> Vec<u8> {
+    match common {
+        Some(name) => {
+            let pair = der::write(
+                Tag::SEQUENCE,
+                &[
+                    &oid(COMMON_NAME),
+                    &der::write(Tag::UTF8_STRING, &[name.as_bytes()]),
+                ],
+            );
+            der::write(Tag::SEQUENCE, &[&der::write(Tag::SET, &[&pair])])
+        }
+        None => der::write(Tag::SEQUENCE, &[]),
+    }
+}
+
+/// The algorithm a key of the kind `kind` signs a certificate under:
+/// `asked`, where the caller names one, and [`MadeError::Algorithm`] where
+/// it does not fit the key or is not one a certificate is signed under here.
+pub(super) fn under(asked: Option<Algorithm>, kind: KeyKind) -> Result<Under, MadeError> {
+    let algorithm = asked.unwrap_or(match kind {
+        KeyKind::Ec(Curve::P384) => Algorithm::EcdsaP384Sha384,
+        KeyKind::Ec(_) => Algorithm::EcdsaP256Sha256,
+        KeyKind::Ed25519 => Algorithm::Ed25519,
+        _ => Algorithm::RsaPkcs1Sha256,
+    });
+    let identifier = identifier(algorithm)
+        .filter(|_| algorithm.fits(kind))
+        .ok_or(MadeError::Algorithm)?;
+    Ok(Under {
+        algorithm,
+        identifier,
+    })
 }
 
 /// Who issues a certificate, where that is not its own key: the name it
@@ -603,9 +693,16 @@ fn identifier(algorithm: Algorithm) -> Option<Vec<u8>> {
     Some(der::write(Tag::SEQUENCE, &[&oid(named), parameters]))
 }
 
+/// The extension that identifies the key whose `SubjectPublicKeyInfo` is
+/// `spki`.
+pub(super) fn identified(spki: &[u8]) -> Vec<u8> {
+    let identifier = der::write(Tag::OCTET_STRING, &[&key_identifier(spki)]);
+    extension(SUBJECT_KEY_IDENTIFIER, false, &identifier)
+}
+
 /// One extension of the type whose object identifier's content is `named`,
 /// marked critical where `critical` says so, whose value is `value`.
-fn extension(named: &[u8], critical: bool, value: &[u8]) -> Vec<u8> {
+pub(super) fn extension(named: &[u8], critical: bool, value: &[u8]) -> Vec<u8> {
     let critical: &[u8] = if critical { CRITICAL } else { &[] };
     der::write(
         Tag::SEQUENCE,

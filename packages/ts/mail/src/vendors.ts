@@ -25,7 +25,17 @@
  * {@link SES_SERVICE}, and a Microsoft Graph or a Gmail token is the caller's.
  */
 
-export { MOST_ANSWER_BYTES, MOST_CODE, MOST_ID, type Sent } from './vendors/answer.ts';
+export {
+    AWS_MOST_ERROR_BYTES,
+    AWS_MOST_ERROR_DEPTH,
+    AWS_MOST_ERROR_NAME,
+    AWS_THROTTLED,
+    MOST_ANSWER_BYTES,
+    MOST_CODE,
+    MOST_ID,
+    type Sent,
+    awsErrorName,
+} from './vendors/answer.ts';
 export {
     Api,
     type Extras,
@@ -60,10 +70,10 @@ export {
 } from './vendors/api.ts';
 export { type Next, Outcome, type TurnOptions, Waiting, inTurn } from './vendors/turn.ts';
 export {
-    type Answered,
     PROVIDERS,
     type Provider,
     VENDOR_KINDS,
+    type ServiceAnswer,
     VendorError,
     type VendorKind,
 } from './vendors/error.ts';

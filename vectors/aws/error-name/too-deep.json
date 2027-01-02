@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "error-name/too-deep",
+  "input": {
+    "error_name": {
+      "body": "{\"__type\":\"Deep\",\"x\":[[[[[[[[1]]]]]]]]}"
+    }
+  },
+  "expect": {
+    "ok": null
+  }
+}

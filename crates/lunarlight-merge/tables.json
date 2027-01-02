@@ -16,14 +16,16 @@
       "a side differs from the base by more lines than are merged"
     ]
   ],
+  "LIMITS": {
+    "edits": 2048,
+    "lines": 65536
+  },
   "MARKERS": [
     "<<<<<<<",
     "|||||||",
     "=======",
     ">>>>>>>"
   ],
-  "MOST_EDITS": 2048,
-  "MOST_LINES": 65536,
   "SIDES": [
     "ours",
     "theirs"

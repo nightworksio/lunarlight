@@ -57,14 +57,27 @@ pub enum Carried {
     Isatap(Ipv4Addr),
 }
 
+/// The IPv4 address an ISATAP interface identifier carries, whatever prefix
+/// it sits under, a prefix that carries one of its own too.
+pub(crate) fn isatap(address: Ipv6Addr) -> Option<Ipv4Addr> {
+    match address.segments() {
+        [_, _, _, _, ISATAP_LOCAL | ISATAP_GLOBAL, ISATAP, high, low] => Some(pair(high, low)),
+        _ => None,
+    }
+}
+
+/// The IPv4 address two segments hold, its high half in the first.
+fn pair(high: u16, low: u16) -> Ipv4Addr {
+    let ([first, second], [third, fourth]) = (high.to_be_bytes(), low.to_be_bytes());
+    Ipv4Addr::new(first, second, third, fourth)
+}
+
 impl Carried {
     /// The IPv4 address `address` carries, and the form it carries it in,
     /// or nothing where it carries none. The forms of a prefix are asked
     /// before ISATAP, whose identifier may sit under any of them.
     #[must_use]
     pub fn of(address: Ipv6Addr) -> Option<Self> {
-        let pair =
-            |high: u16, low: u16| Ipv4Addr::from_bits(u32::from(high) << 16 | u32::from(low));
         Some(match address.segments() {
             [0, 0, 0, 0, 0, 0xffff, high, low] => Self::Mapped(pair(high, low)),
             [0, 0, 0, 0, 0, 0, 0, 0 | 1] => return None,
@@ -76,10 +89,7 @@ impl Carried {
                 server: pair(high, low),
                 client: pair(!client_high, !client_low),
             },
-            [_, _, _, _, ISATAP_LOCAL | ISATAP_GLOBAL, ISATAP, high, low] => {
-                Self::Isatap(pair(high, low))
-            }
-            _ => return None,
+            _ => return isatap(address).map(Self::Isatap),
         })
     }
 

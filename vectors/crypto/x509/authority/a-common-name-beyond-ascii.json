@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/a-common-name-beyond-ascii",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "Thuis één",
+    "permitted": [
+      "home.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBO6ADAgECAhRU7h+iGgw6xA3dcvtEqbJIzV2+xjAFBgMrZXAwFjEUMBIGA1UEAwwLVGh1aXMgw6nDqW4wIBcNNzAwMTAxMDAwMDAwWhgPOTk5OTEyMzEyMzU5NTlaMBYxFDASBgNVBAMMC1RodWlzIMOpw6luMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjgZgwgZUwEgYDVR0TAQH/BAgwBgEB/wIBADAOBgNVHQ8BAf8EBAMCAQYwUAYDVR0eAQH/BEYwRKAQMA6CDGhvbWUuZXhhbXBsZaEwMAqHCAAAAAAAAAAAMCKHIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSw==",
+      "signature": "jSZj4WSsAu8cCuynwi+KskYeAYgzvzzwsmiTf5ofuJMXVATdIAra/sTNnyGT52TnU9iYzAGj6+8lz0mgObAIDw=="
+    }
+  }
+}

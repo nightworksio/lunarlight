@@ -35,15 +35,12 @@ pub enum WellKnown {
     OAuthAuthorizationServer,
 }
 
-impl WellKnown {
-    /// The crate's case this one is.
-    pub(super) const fn read(self) -> lunarlight_oauth::WellKnown {
-        match self {
-            Self::OpenIdConfiguration => lunarlight_oauth::WellKnown::OpenIdConfiguration,
-            Self::OAuthAuthorizationServer => lunarlight_oauth::WellKnown::OAuthAuthorizationServer,
-        }
-    }
-}
+crate::mirrored::mirrored!(
+    WellKnown,
+    lunarlight_oauth::WellKnown,
+    read,
+    [OpenIdConfiguration, OAuthAuthorizationServer]
+);
 
 /// Registers `WellKnown`, with the methods of its cases, each of which
 /// `#[php_impl]` cannot write (see `cases`).

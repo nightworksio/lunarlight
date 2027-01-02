@@ -15,7 +15,7 @@ use lunarlight_json::New;
 use crate::act::{Act, segment, under};
 use crate::answer::Posted;
 use crate::error::{Error, Kind};
-use crate::target::{Target, Way};
+use crate::target::{ArchiveAfter, Target, Way};
 use crate::thread::Thread;
 use crate::vendor::{MOST_DISCORD_THREAD_NAME_CHARS, Vendor};
 
@@ -30,9 +30,9 @@ pub(crate) const DISCORD_OPENED: &str = "160004";
 /// The flag of a forum post pinned to the top of its forum
 /// (<https://discord.com/developers/docs/resources/channel#channel-object-channel-flags>,
 /// `PINNED`, `1 << 1`).
-const PINNED_FLAG: &str = "2";
+const PINNED_FLAG: u8 = 2;
 /// A thread's flags with none set: a forum post unpinned.
-const NO_FLAG: &str = "0";
+const NO_FLAG: u8 = 0;
 
 impl Target {
     /// The request that crossposts `message`, posted by the bot to an
@@ -51,8 +51,8 @@ impl Target {
         let id = self.aimed(message)?;
         let path = format!(
             "channels/{}/messages/{}/crosspost",
-            segment(place),
-            segment(id)
+            segment(self.vendor, place)?,
+            segment(self.vendor, id)?
         );
         Ok(self.sent(under(Method::Post, base, &path), None))
     }
@@ -79,15 +79,15 @@ impl Target {
         }
         let id = self.aimed(message)?;
         let name = self.thread_name(name)?;
-        let minutes = self.archive.map(|after| after.minutes().to_string());
+        let minutes = self.archive.map(ArchiveAfter::minutes);
         let mut members = vec![("name", New::String(name))];
-        if let Some(minutes) = &minutes {
-            members.push(("auto_archive_duration", New::Number(minutes)));
+        if let Some(minutes) = minutes {
+            members.push(("auto_archive_duration", New::from(minutes)));
         }
         let path = format!(
             "channels/{}/messages/{}/threads",
-            segment(place),
-            segment(id)
+            segment(self.vendor, place)?,
+            segment(self.vendor, id)?
         );
         Ok(self.sent(
             under(Method::Post, base, &path),
@@ -130,11 +130,11 @@ impl Target {
     pub fn rename_thread(&self, message: &Posted, name: &str) -> Result<Request, Error> {
         let (base, thread) = self.thread_acted(message)?;
         let name = self.thread_name(name)?;
-        Ok(self.changed(
+        self.changed(
             base,
             thread,
             New::Object(vec![("name", New::String(name))]).compact(),
-        ))
+        )
     }
 
     /// The request that archives the thread `message` is in or opened: it
@@ -146,7 +146,7 @@ impl Target {
     /// As [`rename_thread`](Self::rename_thread), but for the name.
     pub fn archive_thread(&self, message: &Posted) -> Result<Request, Error> {
         let (base, thread) = self.thread_acted(message)?;
-        Ok(self.changed(base, thread, archiving()))
+        self.changed(base, thread, archiving())
     }
 
     /// The requests that lock the thread `message` is in or opened, in
@@ -165,8 +165,8 @@ impl Target {
         ])
         .compact();
         Ok(vec![
-            self.changed(base, thread, locked),
-            self.changed(base, thread, archiving()),
+            self.changed(base, thread, locked)?,
+            self.changed(base, thread, archiving())?,
         ])
     }
 
@@ -180,11 +180,11 @@ impl Target {
         } else {
             NO_FLAG
         };
-        Ok(self.changed(
+        self.changed(
             base,
             thread,
-            New::Object(vec![("flags", New::Number(flag))]).compact(),
-        ))
+            New::Object(vec![("flags", New::from(flag))]).compact(),
+        )
     }
 
     /// The thread `message` is in, where it is not the channel of this
@@ -205,7 +205,7 @@ impl Target {
     /// opened, by a Discord bot.
     /// The bot's API too, where the thread is reached.
     fn thread_acted<'t, 'm>(&'t self, message: &'m Posted) -> Result<(&'t str, &'m str), Error> {
-        let (base, _) = self.discord_bot()?;
+        let base = self.discord_api()?;
         let id = self.aimed(message)?;
         let thread = message
             .thread()
@@ -216,13 +216,14 @@ impl Target {
 
     /// The request to the API at `base` that changes the thread `thread`
     /// as `body` says.
-    fn changed(&self, base: &str, thread: &str, body: String) -> Request {
-        let path = format!("channels/{}", segment(thread));
-        self.sent(under(Method::Patch, base, &path), Some(body))
+    fn changed(&self, base: &str, thread: &str, body: String) -> Result<Request, Error> {
+        let path = format!("channels/{}", segment(self.vendor, thread)?);
+        Ok(self.sent(under(Method::Patch, base, &path), Some(body)))
     }
 
     /// The API's base and the channel of a Discord bot.
     pub(crate) fn discord_bot(&self) -> Result<(&str, &str), Error> {
+        self.tokened()?;
         match (&self.way, self.vendor) {
             (Way::Api { base, place, .. }, Vendor::Discord) => Ok((base, place)),
             _ => Err(Error::of(Kind::Unsupported, self.vendor)),

@@ -1,17 +1,18 @@
 //! What `x509/read/`, `x509/chain/`, `x509/list/`, `x509/points/`,
-//! `x509/names/`, `x509/make/`, `x509/issue/`, `pkcs12/`, `pkcs12-read/`
-//! and `x5c/` answer, as the head of the runner writes each.
+//! `x509/names/`, `x509/make/`, `x509/issue/`, `x509/authority/`, `pkcs12/`,
+//! `pkcs12-read/` and `x5c/` answer, as the head of the runner writes each.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lunarlight_crypto::der::{self, Reader, Tag};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::x509::{
-    AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Purpose,
-    Reading, RevocationList, SelfSigned, X509Error,
+    AlternativeName, Authority, Certificate, ChainError, Check, MadeError, Name, Named, Network,
+    Purpose, Reading, RevocationList, SelfSigned, SelfSignedAuthority, X509Error,
 };
-use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey, encode_base64};
+use lunarlight_crypto::{Algorithm, KeyKind, PrivateKey, PublicKey};
 use lunarlight_crypto_rustcrypto::{Bundling, OldAlgorithm, RustCrypto, Unbundling};
+use lunarlight_encoding::encode_base64;
 use lunarlight_secret::Secret;
 use serde_json::{Value, json};
 
@@ -125,6 +126,12 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
     if input.get("keys_dates") == Some(&Value::Bool(false)) {
         check = check.ignoring_the_keys_dates();
     }
+    if input.get("roots_dates") == Some(&Value::Bool(false)) {
+        check = check.ignoring_the_roots_dates();
+    }
+    if input.get("ends") == Some(&Value::Bool(false)) {
+        check = check.ignoring_expiry();
+    }
     let lists: Option<Vec<RevocationList>> = input.get("lists").map(|lists| {
         let lists = lists.as_array().unwrap().iter();
         lists
@@ -135,7 +142,7 @@ pub(super) fn chain(input: &Value) -> Result<Value, &'static str> {
         check = check.against(lists);
     }
     let verifier = RustCrypto::verifying();
-    match lunarlight_testkit::poll_once(check.verify(&verifier, &chain)) {
+    match lunarlight_port::poll_once(check.verify(&verifier, &chain)) {
         std::task::Poll::Ready(answer) => {
             answer.map(|()| Value::Bool(true)).map_err(ChainError::kind)
         }
@@ -168,7 +175,7 @@ pub(super) fn x5c(input: &Value) -> Result<Value, &'static str> {
     let check = Check::new(&roots, moment(input));
     let verifier = RustCrypto::verifying();
     let checked = token.verify_chained(&verifier, algorithm(&input["algorithm"]), &check);
-    match lunarlight_testkit::poll_once(checked) {
+    match lunarlight_port::poll_once(checked) {
         std::task::Poll::Ready(answer) => answer
             .map(|own| json!(encode_base64(own.der())))
             .map_err(JwsError::kind),
@@ -195,23 +202,14 @@ fn asked(input: &Value) -> Result<SelfSigned, MadeError> {
     let names = input["names"].as_array().unwrap().iter().map(named);
     let mut asked = SelfSigned::new(names.collect::<Result<Vec<_>, _>>()?)?;
     if let Some(name) = input.get("common_name") {
-        asked = asked.with_common_name(text(name))?;
+        asked = asked.common_name(text(name))?;
     }
     if let Some(from) = input.get("not_before") {
         let to = input["not_after"].as_i64().unwrap();
         asked = asked.holding(from.as_i64().unwrap(), to)?;
     }
     if let Some(purposes) = input.get("purposes") {
-        let purposes: Vec<Purpose> = purposes
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|purpose| match text(purpose) {
-                "server" => Purpose::Server,
-                "client" => Purpose::Client,
-                other => panic!("{other} is no purpose"),
-            })
-            .collect();
+        let purposes: Vec<Purpose> = purposes.as_array().unwrap().iter().map(purpose).collect();
         asked = asked.for_purposes(&purposes);
     }
     if let Some(named) = input.get("algorithm") {
@@ -228,13 +226,76 @@ pub(super) fn make(input: &Value, expected: &Value) -> Result<Value, &'static st
     let asked = asked(input).map_err(|error| error.kind())?;
     let key = jwk(&input["key"])?.private().unwrap().clone();
     let signer = seeded();
-    let made = match lunarlight_testkit::poll_once(asked.sign(&signer, &key)) {
+    let made = match lunarlight_port::poll_once(asked.sign(&signer, &key)) {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
     };
     let public = signer.public_half(&key).unwrap();
     assert_eq!(made.key(), &public);
     Ok(signed(&made, &public, expected))
+}
+
+/// What `x509/authority/` answers, as [`make`] does of a certificate for a
+/// key. It is an authority a certificate is issued under.
+pub(super) fn authority(input: &Value, expected: &Value) -> Result<Value, &'static str> {
+    let asked = authority_asked(input).map_err(|error| error.kind())?;
+    let key = jwk(&input["key"])?.private().unwrap().clone();
+    let signer = seeded();
+    let made = match lunarlight_port::poll_once(asked.sign(&signer, &key)) {
+        std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
+        std::task::Poll::Pending => panic!("the implementation answers at once"),
+    };
+    let public = signer.public_half(&key).unwrap();
+    assert_eq!(made.key(), &public);
+    assert!(Authority::new(&made, &key).is_ok());
+    Ok(signed(&made, &public, expected))
+}
+
+/// The authority a case of `x509/authority/` asks for, each part asked in
+/// the order the head of the runner names its refusals.
+fn authority_asked(input: &Value) -> Result<SelfSignedAuthority, MadeError> {
+    let name = text(&input["common_name"]);
+    let networks: Vec<Network> = input.get("networks").map_or_else(
+        || Ok(Vec::new()),
+        |networks| networks.as_array().unwrap().iter().map(network).collect(),
+    )?;
+    let mut asked = match input["permitted"].as_array() {
+        Some(names) => SelfSignedAuthority::permitting(name, names.iter().map(text), &networks)?,
+        None => SelfSignedAuthority::of_any_name(name)?,
+    };
+    if let Some(longest) = input.get("path_length") {
+        asked = asked.path_length(longest.as_u64().unwrap().try_into().unwrap());
+    }
+    if let Some(from) = input.get("not_before") {
+        let to = input["not_after"].as_i64().unwrap();
+        asked = asked.holding(from.as_i64().unwrap(), to)?;
+    }
+    if let Some(named) = input.get("purposes") {
+        let named: Vec<Purpose> = named.as_array().unwrap().iter().map(purpose).collect();
+        asked = asked.for_purposes(&named);
+    }
+    if let Some(named) = input.get("algorithm") {
+        asked = asked.signed_under(algorithm(named));
+    }
+    Ok(asked)
+}
+
+/// The purpose a case names.
+fn purpose(named: &Value) -> Purpose {
+    match text(named) {
+        "server" => Purpose::Server,
+        "client" => Purpose::Client,
+        other => panic!("{other} is no purpose"),
+    }
+}
+
+/// The network a case names, its address by its text, and its first bits.
+fn network(written: &Value) -> Result<Network, MadeError> {
+    let address = text(&written["address"]).parse().unwrap();
+    Network::new(
+        address,
+        written["bits"].as_u64().unwrap().try_into().unwrap(),
+    )
 }
 
 /// What `x509/issue/` answers, as [`make`] does of a certificate its own
@@ -246,7 +307,7 @@ pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static s
     let certified = PublicKey::from_spki(&bytes(&input["key"])).unwrap();
     let signer = seeded();
     let authority = Authority::new(&roots[0], &key).map_err(|error| error.kind())?;
-    let issued = lunarlight_testkit::poll_once(authority.issue(&signer, &asked, &certified));
+    let issued = lunarlight_port::poll_once(authority.issue(&signer, &asked, &certified));
     let made = match issued {
         std::task::Poll::Ready(made) => made.map_err(|error| error.kind())?,
         std::task::Poll::Pending => panic!("the implementation answers at once"),
@@ -254,9 +315,10 @@ pub(super) fn issue(input: &Value, expected: &Value) -> Result<Value, &'static s
     assert_eq!(made.key(), &certified);
     let now = jiff::Timestamp::from_second(made.not_before()).unwrap();
     let verifier = RustCrypto::verifying();
-    let check = Check::new(&roots, now);
-    let checked =
-        lunarlight_testkit::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
+    // It is checked at its own first second, which may be before the
+    // authority's.
+    let check = Check::new(&roots, now).ignoring_the_roots_dates();
+    let checked = lunarlight_port::poll_once(check.verify(&verifier, std::slice::from_ref(&made)));
     assert_eq!(checked, std::task::Poll::Ready(Ok(())));
     Ok(signed(&made, roots[0].key(), expected))
 }

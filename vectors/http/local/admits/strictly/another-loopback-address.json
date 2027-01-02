@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "local/admits/strictly/another-loopback-address",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "strictly": true,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "127.0.0.2:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}

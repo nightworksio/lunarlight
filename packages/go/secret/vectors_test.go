@@ -1,6 +1,7 @@
 package secret_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,6 +58,20 @@ func answered(line string) map[string]any {
 		"login":       login,
 		"worded":      worded.WithheldText(line),
 		"marker":      marker,
+	}
+}
+
+// strict is the strict rules, showing the marker and words.
+var strict, strictlyWorded = (*secret.Withholder)(nil).Strict(), worded.Strict()
+
+// strictly is every answer a vector of strict/ holds for line.
+func strictly(line string) map[string]any {
+	return map[string]any{
+		"withheld":    strict.Withheld(line),
+		"all":         strict.WithheldBy(line, func(string) bool { return true }),
+		"credentials": strict.WithoutCredentials(line),
+		"path":        strict.PathWithoutCredentials(line),
+		"worded":      strictlyWorded.WithheldText(line),
 	}
 }
 
@@ -146,7 +161,7 @@ func boundRead(given map[string]any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("hosts are no texts")
 	}
-	bound, err := secret.NewBound(hosts...)
+	bound, err := secret.NewBound(context.Background(), hosts...)
 	var refused *secret.BoundError
 	if errors.As(err, &refused) {
 		return map[string]any{"error": refused.Kind(), "place": refused.Place, "reason": string(refused.Reason), "at": refused.At}, nil
@@ -191,7 +206,7 @@ func binding(one any) (secret.Bound, error) {
 	if !ok {
 		return secret.Bound{}, fmt.Errorf("hosts are no texts")
 	}
-	bound, err := secret.NewBound(hosts...)
+	bound, err := secret.NewBound(context.Background(), hosts...)
 	if err != nil {
 		return secret.Bound{}, err
 	}
@@ -368,7 +383,7 @@ func boundSent(given map[string]any) (any, error) {
 	shown := renderings(held, &held, bound, carried)
 	var told any
 	var refused *secret.Misdirected
-	if err := held.Misdirected(host, secure); errors.As(err, &refused) {
+	if err := held.Misdirected(context.Background(), host, secure); errors.As(err, &refused) {
 		told = map[string]any{"kind": refused.Kind(), "secret": optional(refused.Secret()), "host": optional(refused.Host())}
 		shown = append(shown, renderings(refused, *refused)...)
 		shown = append(shown, refused.Error())
@@ -377,6 +392,36 @@ func boundSent(given map[string]any) (any, error) {
 	}
 	printed := slices.ContainsFunc(shown, func(one string) bool { return strings.Contains(one, value) })
 	return map[string]any{"ok": map[string]any{"refused": told, "printed": printed}}, nil
+}
+
+// pathOf is the path of a vector of path/ as it is shown.
+func pathOf(given map[string]any) (any, error) {
+	values, err := fields(given, "path")
+	if err != nil {
+		return nil, err
+	}
+	path, ok := values[0].(string)
+	if !ok {
+		return nil, fmt.Errorf("path is no text")
+	}
+	return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
+}
+
+// eachLine is what say answers of each line given holds under name.
+func eachLine(given map[string]any, name string, say func(line string) map[string]any) (any, error) {
+	values, err := fields(given, name)
+	if err != nil {
+		return nil, err
+	}
+	lines, ok := vectors.Texts(values[0])
+	if !ok {
+		return nil, fmt.Errorf("%s is no list of texts", name)
+	}
+	answers := make([]any, 0, len(lines))
+	for _, line := range lines {
+		answers = append(answers, say(line))
+	}
+	return map[string]any{"ok": answers}, nil
 }
 
 // answer is what this package answers for the input of name.
@@ -396,15 +441,7 @@ func answer(name string, given map[string]any) (any, error) {
 	case "address":
 		return shownOf(given)
 	case "path":
-		values, err := fields(given, "path")
-		if err != nil {
-			return nil, err
-		}
-		path, ok := values[0].(string)
-		if !ok {
-			return nil, fmt.Errorf("path is no text")
-		}
-		return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
+		return pathOf(given)
 	case "drawn":
 		return drawn(given)
 	case "repeated":
@@ -417,19 +454,9 @@ func answer(name string, given map[string]any) (any, error) {
 		setting, _ := values[0].(string)
 		return map[string]any{"ok": map[string]any{"secret": secret.IsSecret(setting)}}, nil
 	case "withheld":
-		values, err := fields(given, "lines")
-		if err != nil {
-			return nil, err
-		}
-		lines, ok := vectors.Texts(values[0])
-		if !ok {
-			return nil, fmt.Errorf("lines are no texts")
-		}
-		answers := make([]any, 0, len(lines))
-		for _, line := range lines {
-			answers = append(answers, answered(line))
-		}
-		return map[string]any{"ok": answers}, nil
+		return eachLine(given, "lines", answered)
+	case "strict":
+		return eachLine(given, "strict", strictly)
 	case "excerpt":
 		values, err := fields(given, "said", "most")
 		if err != nil {
@@ -453,6 +480,17 @@ func answer(name string, given map[string]any) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"ok": text}, nil
+	case "same":
+		values, err := fields(given, "held", "presented")
+		if err != nil {
+			return nil, err
+		}
+		held, isHeld := values[0].(string)
+		presented, isPresented := values[1].(string)
+		if !isHeld || !isPresented {
+			return nil, fmt.Errorf("held or presented is no text")
+		}
+		return map[string]any{"ok": map[string]any{"matches": secret.New(held).Matches([]byte(presented))}}, nil
 	case "expired":
 		got, err := expired(given)
 		if err != nil {

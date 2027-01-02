@@ -13,6 +13,10 @@
     }
   },
   "expect": {
-    "error": "json"
+    "error": "too_deep",
+    "line": 1,
+    "offset": 10,
+    "what": "depth",
+    "most": 1
   }
 }

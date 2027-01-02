@@ -44,7 +44,7 @@ use lunarlight_http::{Method, UnansweredKind};
 use lunarlight_port::{Raced, first};
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
+    ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -105,7 +105,7 @@ fn unanswered(name: &str) -> UnansweredKind {
 }
 
 /// The other side of a socket, as `acts` script it, on `timer`.
-fn script(acts: Vec<Act>, timer: &FakeTimer) -> ScriptedWebSocket {
+fn script(acts: Vec<Act>, timer: &StoppedTimer) -> ScriptedWebSocket {
     acts.into_iter()
         .fold(ScriptedWebSocket::default(), |socket, act| {
             let received = match &act {
@@ -157,7 +157,7 @@ fn script(acts: Vec<Act>, timer: &FakeTimer) -> ScriptedWebSocket {
         })
 }
 
-fn sockets(openings: Vec<Opening>, timer: &FakeTimer) -> ScriptedWebSockets {
+fn sockets(openings: Vec<Opening>, timer: &StoppedTimer) -> ScriptedWebSockets {
     openings
         .into_iter()
         .fold(ScriptedWebSockets::default(), |sockets, opening| {
@@ -172,8 +172,8 @@ fn sockets(openings: Vec<Opening>, timer: &FakeTimer) -> ScriptedWebSockets {
 /// What a driver was asked: each event, until it stopped or the time ran
 /// out.
 struct Run {
-    clock: FakeClock,
-    timer: FakeTimer,
+    clock: StoppedClock,
+    timer: StoppedTimer,
     until: Duration,
     events: Vec<Json>,
 }
@@ -210,8 +210,8 @@ impl Run {
 
 pub(crate) fn answer(platform: &str, input: Json) -> Json {
     let input: Driving = serde_json::from_value(input).unwrap();
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
+    let clock = StoppedClock::default();
+    let timer = StoppedTimer::new(&clock);
     let opened = sockets(input.sockets, &timer);
     let silence = input
         .silence_ms

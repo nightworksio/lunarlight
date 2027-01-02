@@ -43,6 +43,9 @@ pub(crate) struct Record {
     pub(crate) attempt: u32,
     /// The queue it came from.
     pub(crate) source: Source,
+    /// The group of a FIFO queue it was sent in, SQS's `MessageGroupId`:
+    /// what its order is kept within.
+    pub(crate) group: Option<String>,
 }
 
 /// The body is the application's, so it is shown by its length alone, and
@@ -127,10 +130,10 @@ pub(crate) struct Scheduled {
 /// A batch of SQS's messages is an object whose `Records` are each of the
 /// `eventSource` `aws:sqs`; a scheduled event one whose `detail-type` is
 /// `Scheduled Event` and whose `source` is `aws.events`, a rule's, or
-/// `aws.scheduler`, a schedule's of Scheduler. Anything else is [`Event::Other`]. An event that is no JSON, nests too deep or names a
-/// member twice is unreadable, as `lunarlight-aws` reads a request: a
-/// member named twice is read as the first by some readers and the last by
-/// others.
+/// `aws.scheduler`, a schedule's of Scheduler. Anything else is
+/// [`Event::Other`]. An event that is no JSON, nests too deep or names a
+/// member twice is unreadable, as `lunarlight-aws` reads a request: a member
+/// named twice is read as the first by some readers and the last by others.
 pub(crate) fn read(event: &[u8]) -> Event {
     let Ok(text) = std::str::from_utf8(event) else {
         return Event::Unreadable("the event is not UTF-8");
@@ -190,12 +193,17 @@ fn batch<'a>(root: &Node<'a>) -> Option<Vec<Node<'a>>> {
 /// The message `node` holds, where each part of it is as SQS writes it.
 fn record(node: &Node<'_>) -> Option<Record> {
     let text = |name: &str| node.get(Step::Key(name)).and_then(|found| found.as_str());
-    let attempt = match node
-        .get(Step::Key("attributes"))
-        .and_then(|attributes| attributes.get(Step::Key("ApproximateReceiveCount")))
-    {
+    let attribute = |name: &str| {
+        node.get(Step::Key("attributes"))
+            .and_then(|attributes| attributes.get(Step::Key(name)))
+    };
+    let attempt = match attribute("ApproximateReceiveCount") {
         None => 1,
         Some(count) => count.as_str()?.parse().ok()?,
+    };
+    let group = match attribute("MessageGroupId") {
+        None => None,
+        Some(group) => Some(group.as_str()?.to_owned()),
     };
     Some(Record {
         message_id: text("messageId")?.to_owned(),
@@ -203,14 +211,15 @@ fn record(node: &Node<'_>) -> Option<Record> {
         body: text("body")?.to_owned(),
         attempt,
         source: Source::read(text("eventSourceARN")?)?,
+        group,
     })
 }
 
 /// The scheduled event `root` holds: the name of its first resource, whose
 /// ARN holds `sender`, the kind of it, after the last `/`, as a rule on
 /// another bus than the default names its bus before it, and a schedule its
-/// group; and its `time`, as RFC 3339
-/// writes an instant, where the system's clock holds it.
+/// group; and its `time`, as RFC 3339 writes an instant, where the system's
+/// clock holds it.
 fn scheduled(root: &Node<'_>, sender: &str) -> Option<Scheduled> {
     let arn = root
         .get(Step::Key("resources"))?

@@ -12,7 +12,7 @@ const IN_TIME: Duration = Duration::from_secs(10);
 
 /// What `bytes` read as, handed over `chunk` bytes at a time, until the
 /// frames answer nothing with every byte handed over.
-fn read_in(bytes: &[u8], most: usize, chunk: usize) -> Vec<Result<Arrived, Fault>> {
+fn read_in(bytes: &[u8], most: usize, chunk: usize) -> Vec<Result<Arrived, FrameError>> {
     let bytes = bytes.to_vec();
     let (answer, answered) = mpsc::channel();
     let reading = move || {
@@ -41,7 +41,7 @@ fn read_in(bytes: &[u8], most: usize, chunk: usize) -> Vec<Result<Arrived, Fault
 }
 
 /// What `bytes` read as, whole and a byte at a time alike.
-fn read(bytes: &[u8], most: usize) -> Vec<Result<Arrived, Fault>> {
+fn read(bytes: &[u8], most: usize) -> Vec<Result<Arrived, FrameError>> {
     let whole = read_in(bytes, most, usize::MAX);
     assert_eq!(
         whole,
@@ -70,8 +70,8 @@ fn served(first: u8, payload: &[u8]) -> Vec<u8> {
     frame
 }
 
-fn protocol(why: Broken) -> Result<Arrived, Fault> {
-    let fault = Fault::Protocol { why };
+fn protocol(why: Broken) -> Result<Arrived, FrameError> {
+    let fault = FrameError::Protocol { why };
     Err(fault)
 }
 
@@ -184,7 +184,7 @@ fn a_close_that_cannot_be_read_is_a_fault() {
         (vec![0x03], protocol(Broken::CutCode)),
         (vec![0x03, 0xED], protocol(Broken::UnsentCode)),
         (vec![0x03, 0xE7], protocol(Broken::UnsentCode)),
-        (vec![0x03, 0xE8, 0xFF], Err(Fault::NotText)),
+        (vec![0x03, 0xE8, 0xFF], Err(FrameError::NotText)),
     ] {
         assert_eq!(read(&served(0x88, &payload), MOST), [fault], "{payload:?}");
     }
@@ -211,10 +211,13 @@ fn a_frame_a_client_may_not_take_is_a_fault_as_soon_as_it_is_seen() {
 
 #[test]
 fn a_control_frame_of_125_bytes_and_a_message_of_126_are_taken() {
-    let ping = served(0x89, &[b'p'; CONTROL]);
+    let ping = served(0x89, &[b'p'; MOST_CONTROL_BYTES]);
     assert_eq!(
         read(&ping, MOST),
-        [Ok(Arrived::Ping(Zeroizing::new(vec![b'p'; CONTROL])))]
+        [Ok(Arrived::Ping(Zeroizing::new(vec![
+            b'p';
+            MOST_CONTROL_BYTES
+        ])))]
     );
     // The shortest length written in two bytes.
     let medium = served(0x82, &[7; 126]);
@@ -279,8 +282,11 @@ fn a_length_is_written_in_as_few_bytes_as_hold_it_and_fits_63_bits() {
 fn a_message_longer_than_taken_is_refused_by_its_head_before_its_bytes() {
     // The head alone says 2^40 bytes follow: none need come.
     let head = [0x82, 127, 0, 0, 1, 0, 0, 0, 0, 0];
-    assert_eq!(read(&head, MOST), [Err(Fault::TooLong)]);
-    assert_eq!(read(&served(0x81, &[b'x'; 17]), 16), [Err(Fault::TooLong)]);
+    assert_eq!(read(&head, MOST), [Err(FrameError::TooLong)]);
+    assert_eq!(
+        read(&served(0x81, &[b'x'; 17]), 16),
+        [Err(FrameError::TooLong)]
+    );
     assert_eq!(
         read(&served(0x81, &[b'x'; 16]), 16),
         [Ok(text(&"x".repeat(16)))]
@@ -288,7 +294,7 @@ fn a_message_longer_than_taken_is_refused_by_its_head_before_its_bytes() {
     // Its fragments count together.
     let mut fragments = served(0x01, &[b'x'; 10]);
     fragments.extend(served(0x80, &[b'x'; 7]));
-    assert_eq!(read(&fragments, 16), [Err(Fault::TooLong)]);
+    assert_eq!(read(&fragments, 16), [Err(FrameError::TooLong)]);
     // A control frame is not a message, and counts for none.
     let mut between = served(0x01, &[b'x'; 10]);
     between.extend(served(0x89, &[b'p'; 20]));
@@ -310,12 +316,15 @@ fn text_is_utf8_however_its_fragments_cut_its_characters() {
     assert_eq!(read(&cut, MOST), [Ok(text("café!"))]);
     let mut short = served(0x01, b"caf");
     short.extend(served(0x80, &[0xC3]));
-    assert_eq!(read(&short, MOST), [Err(Fault::NotText)]);
-    assert_eq!(read(&served(0x81, &[0xC3]), MOST), [Err(Fault::NotText)]);
+    assert_eq!(read(&short, MOST), [Err(FrameError::NotText)]);
+    assert_eq!(
+        read(&served(0x81, &[0xC3]), MOST),
+        [Err(FrameError::NotText)]
+    );
     // A byte that begins no character fails with the fragment it is in,
     // before the message ends.
     let early = served(0x01, &[b'a', 0xFF]);
-    assert_eq!(read(&early, MOST), [Err(Fault::NotText)]);
+    assert_eq!(read(&early, MOST), [Err(FrameError::NotText)]);
     // Binary is bytes, whatever they are.
     assert_eq!(
         read(&served(0x82, &[0xFF]), MOST),
@@ -352,7 +361,7 @@ fn nothing_is_read_after_a_fault() {
     frames.filled(bytes.len());
     assert!(matches!(
         frames.arrived(),
-        Some(Err(Fault::Protocol { .. }))
+        Some(Err(FrameError::Protocol { .. }))
     ));
     assert_eq!(frames.arrived(), None);
     // What comes after is dropped, so there is always room for it.
@@ -397,7 +406,7 @@ fn space_is_never_claimed_past_its_end() {
     // Zeros are a continuation of nothing.
     assert!(matches!(
         frames.arrived(),
-        Some(Err(Fault::Protocol { .. }))
+        Some(Err(FrameError::Protocol { .. }))
     ));
 }
 
@@ -432,7 +441,7 @@ fn what_arrived_and_what_is_held_are_shown_by_length_alone() {
 fn each_fault_says_its_code_its_kind_and_why() {
     for (fault, code, kind, said) in [
         (
-            Fault::Protocol {
+            FrameError::Protocol {
                 why: Broken::Masked,
             },
             1002,
@@ -440,13 +449,13 @@ fn each_fault_says_its_code_its_kind_and_why() {
             "the other side broke the WebSocket protocol: a frame from the server is masked",
         ),
         (
-            Fault::NotText,
+            FrameError::NotText,
             1007,
             "not_text",
             "the other side sent text that is not UTF-8",
         ),
         (
-            Fault::TooLong,
+            FrameError::TooLong,
             1009,
             "too_long",
             "the other side sent a message longer than is taken",
@@ -475,7 +484,7 @@ fn what_was_received_is_wiped_as_soon_as_all_of_it_is_read() {
 
 /// What `bytes`, sent by a client, read as, whole and a byte at a time
 /// alike, as a server reads them.
-fn heard(bytes: &[u8], most: usize) -> Vec<Result<Arrived, Fault>> {
+fn heard(bytes: &[u8], most: usize) -> Vec<Result<Arrived, FrameError>> {
     let read_in = |chunk: usize| {
         let mut frames = Frames::from_client(most);
         let mut arrived = Vec::new();
@@ -545,11 +554,11 @@ fn a_server_refuses_a_frame_the_client_did_not_mask() {
 #[test]
 fn a_server_holds_a_client_to_the_same_rules_as_a_client_holds_a_server() {
     let long = frame(Opcode::Binary, &[0; 17], KEY).unwrap();
-    assert_eq!(heard(&long, 16), [Err(Fault::TooLong)]);
+    assert_eq!(heard(&long, 16), [Err(FrameError::TooLong)]);
     let close = frame(Opcode::Close, &1005_u16.to_be_bytes(), KEY).unwrap();
     assert_eq!(heard(&close, MOST), [protocol(Broken::UnsentCode)]);
     let broken = frame(Opcode::Text, &[0xFF], KEY).unwrap();
-    assert_eq!(heard(&broken, MOST), [Err(Fault::NotText)]);
+    assert_eq!(heard(&broken, MOST), [Err(FrameError::NotText)]);
     let closed = frame(Opcode::Close, &closing(1001), KEY).unwrap();
     assert_eq!(heard(&closed, MOST), [Ok(Arrived::Close(Some(1001)))]);
 }
@@ -562,7 +571,7 @@ fn a_client_reads_what_a_server_wrote_unmasked() {
         assert_eq!(&*written, &served(0x82, &payload), "{length}");
         assert_eq!(read(&written, MOST), [Ok(Arrived::Binary(payload))]);
     }
-    assert_eq!(unmasked(Opcode::Pong, &[0; CONTROL + 1]), None);
+    assert_eq!(unmasked(Opcode::Pong, &[0; MOST_CONTROL_BYTES + 1]), None);
     assert_eq!(
         &*unmasked(Opcode::Close, &closing(1000)).unwrap(),
         &[0x88, 0x02, 0x03, 0xE8]
@@ -633,7 +642,7 @@ fn each_broken_rule_has_a_kind_and_a_sentence_of_its_own() {
         assert_eq!(broken.to_string(), said);
         assert_eq!(broken.said().id(), format!("socket.broken.{kind}"));
         assert_eq!(
-            Fault::Protocol { why: broken }.said().json(),
+            FrameError::Protocol { why: broken }.said().json(),
             format!(
                 r#"{{"id":"socket.fault.protocol","arguments":{{"reason":{{"id":"socket.broken.{kind}","arguments":{{}}}}}}}}"#
             )

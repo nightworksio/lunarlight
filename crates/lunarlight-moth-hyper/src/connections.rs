@@ -5,19 +5,19 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use lunarlight_places::PerClient;
+use lunarlight_native::clients::PerClient;
 
 /// How many connections a process serves at a time, unless it is told: half
 /// of the 1,024 files a process may usually have open, which leaves the
 /// other half to its database, its files and the connections it makes.
-const MOST: NonZeroU32 = match NonZeroU32::new(512) {
+const MOST_CONNECTIONS: NonZeroU32 = match NonZeroU32::new(512) {
     Some(most) => most,
     None => NonZeroU32::MIN,
 };
 
 /// How many of those a stream or a WebSocket may hold, unless it is told:
 /// half of them.
-const HELD: u32 = MOST.get() / 2;
+const HELD: u32 = MOST_CONNECTIONS.get() / 2;
 
 /// How long a client has to send a request's head, unless it is told.
 const HEAD: Duration = Duration::from_secs(30);
@@ -28,6 +28,11 @@ const BODY: Duration = Duration::from_secs(30);
 /// How long a write may make no progress, unless it is told.
 const STALLED: Duration = Duration::from_secs(30);
 
+/// How long a message of a WebSocket may take to be written, unless it is told:
+/// a mebibyte in it asks for 9 kilobytes a second, which a phone on a poor
+/// connection reads.
+const MESSAGE: Duration = Duration::from_mins(2);
+
 /// How long a connection is kept, unless it is told.
 const LIFE: Duration = Duration::from_mins(5);
 
@@ -37,6 +42,9 @@ const REST: Duration = Duration::from_millis(100);
 /// Whether a connection carries one request after another, unless it is
 /// told.
 const KEPT: bool = true;
+
+/// What becomes of a connection that finds no place, unless it is told.
+const FULL: Full = Full::Waits;
 
 /// What a connection may speak, unless it is told.
 const PROTOCOLS: Protocols = Protocols::One;
@@ -65,7 +73,8 @@ pub const GRACE: Duration = Duration::from_secs(20);
 /// Together they let go of a client that is slow, silent or gone, and none of
 /// them stops one client that keeps connecting from taking every place. A
 /// process on the internet with no proxy in front sets
-/// [`per_client`](Self::per_client). One behind a proxy has the proxy limit
+/// [`per_client`](Self::per_client), and [`Full::Closes`] where whoever runs it
+/// asks it from the machine itself. One behind a proxy has the proxy limit
 /// each client, which refuses it before it costs this process anything.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -74,14 +83,18 @@ pub struct Connections {
     /// a process that may have 1,024 files open. A stream or a WebSocket is
     /// one of them for as long as it is open.
     ///
-    /// The next connection waits for a place and is not refused: its client
-    /// is connected by the operating system, and its answer is late. The
-    /// host says so, once a minute at most.
+    /// The next connection waits for a place and is not refused, unless
+    /// [`full`](Self::full) says otherwise: its client is connected by the
+    /// operating system, and its answer is late. The host says so, once a
+    /// minute at most.
     ///
     /// Each request may hold its body in memory, so the most the process
     /// holds for its clients is this many of `Limits::body`, times
     /// [`Protocols::OneAndTwo`]'s `streams` where HTTP/2 is spoken.
     pub most: NonZeroU32,
+    /// What becomes of a connection made while every place is taken: it waits,
+    /// [`Full::Waits`], unless it is set.
+    pub full: Full,
     /// How many may be open at a time, a stream of events or a WebSocket: 256
     /// unless it is set, half of `most`. One of them lasts for hours and a
     /// request for moments, so without a bound of their own they could fill
@@ -101,7 +114,8 @@ pub struct Connections {
     /// ```
     /// use std::num::NonZeroU32;
     ///
-    /// use lunarlight_moth_hyper::{Connections, PerClient, Server};
+    /// use lunarlight_moth_hyper::{Connections, Server};
+    /// use lunarlight_native::clients::PerClient;
     ///
     /// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
     /// let mut connections = Connections::new();
@@ -161,8 +175,22 @@ pub struct Connections {
     /// connection is closed: thirty seconds unless it is set. A client that
     /// stops reading its answer, a stream or a WebSocket would keep its
     /// place for ever otherwise; one that reads slowly is written to for as
-    /// long as it reads at all.
+    /// long as it reads at all, but for a WebSocket's
+    /// [`message`](Self::message).
     pub stalled: Duration,
+    /// How long a message of a WebSocket may take to be written, from its first
+    /// byte to its last, before the socket is broken off: two minutes unless it
+    /// is set. The work that sent it is told so.
+    ///
+    /// It is the whole message's time and not a write's, so a client that reads
+    /// a byte now and then, which [`stalled`](Self::stalled) lets go on, does
+    /// not hold the work and what it sends for as long as it likes. Two minutes
+    /// write a mebibyte to a phone that reads 9 kilobytes a second: an
+    /// application that sends more at once to such clients raises it.
+    ///
+    /// Once the process stops, what is being written has five seconds more,
+    /// `lunarlight_moth::CLOSING`.
+    pub message: Duration,
     /// How long a connection is kept: five minutes unless it is set, long
     /// enough for a slow handler and short enough that no client keeps a
     /// place for good. Then it is stopped as the process stops one: the
@@ -196,12 +224,14 @@ impl Connections {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            most: MOST,
+            most: MOST_CONNECTIONS,
+            full: FULL,
             held: HELD,
             per_client: None,
             head: HEAD,
             body: BODY,
             stalled: STALLED,
+            message: MESSAGE,
             life: LIFE,
             rest: REST,
             kept: KEPT,
@@ -214,6 +244,62 @@ impl Default for Connections {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// What a process does with a connection made while each of its places is taken.
+///
+/// ```
+/// use std::num::NonZeroU32;
+///
+/// use lunarlight_moth_hyper::{Connections, Full, Server};
+/// use lunarlight_native::clients::PerClient;
+///
+/// let twenty = NonZeroU32::new(20).ok_or("twenty is not zero")?;
+/// let mut connections = Connections::new();
+/// connections.per_client = Some(PerClient::new(twenty));
+/// connections.full = Full::Closes { loopback: 8 };
+/// let server = Server::new().connections(connections);
+/// # drop(server);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Full {
+    /// It is not accepted until a place is free, and every other waits behind it
+    /// in the order they came, whoever made them: a burst is answered late and not
+    /// refused.
+    Waits,
+    /// It is closed as soon as it is accepted, before a byte of it is read or TLS
+    /// begins, and the next is seen to at once. The host says so, once a minute
+    /// at most, with how many were.
+    ///
+    /// It is for a process whose clients reach it themselves, and that somebody is
+    /// to reach whatever those clients do: a few that hold every place would
+    /// otherwise have whoever runs it wait with the rest.
+    Closes {
+        /// How many places are kept for connections from the machine the process
+        /// runs on, beside [`Connections::most`]: none where it is 0. So a process
+        /// may have this many files more open.
+        ///
+        /// Such a connection takes a place kept for it, or one of the others where
+        /// each of those is taken: it may hold more than these while there is room for
+        /// anybody, and others then have as many fewer. It is held to neither
+        /// [`Connections::per_client`] nor [`Connections::held`], so its streams
+        /// and its `WebSocket`s are opened however many others are. An application
+        /// served beside the process's keeps as many of its own.
+        ///
+        /// It is told by the address that connects, as the socket says it: one of
+        /// `127.0.0.0/8` or `::1`. No header a client writes makes it one.
+        ///
+        /// # A proxy on the same machine
+        ///
+        /// Each of its connections comes from the machine, whoever it is for. One
+        /// that `App::trusting` names is a proxy and not whoever runs the process,
+        /// and has none of these places. One it does not name takes them for
+        /// every client it has, and is bounded for none of them: so name it, or keep
+        /// no places.
+        loopback: u32,
+    },
 }
 
 /// What a connection to a native process may speak, in plain text or over the
@@ -257,11 +343,13 @@ mod tests {
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
         assert_eq!(connections.most.get(), 512);
+        assert_eq!(connections.full, Full::Waits);
         assert_eq!(connections.held, 256);
         assert_eq!(connections.per_client, None);
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.stalled, Duration::from_secs(30));
+        assert_eq!(connections.message, Duration::from_secs(120));
         assert_eq!(connections.life, Duration::from_secs(300));
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);

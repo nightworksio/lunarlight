@@ -24,7 +24,7 @@ use std::net::{IpAddr, Ipv4Addr};
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::{
-    Admits, Egress, Login, Policy, Refused, Resolver, Tunnel, Tunnels, Unresolved,
+    Admits, Egress, Login, Policy, Resolver, ResolverError, Tunnel, TunnelError, Tunnels,
 };
 use lunarlight_secret::Secret;
 
@@ -42,13 +42,13 @@ impl Resolver for Outside {
     fn addresses(
         &self,
         _host: &str,
-    ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
+    ) -> impl Future<Output = Result<Vec<IpAddr>, ResolverError>> + Send {
         ready(Ok(vec![OUTSIDE]))
     }
 }
 
 /// Holds `refused`'s answer to what it says of itself.
-fn answered(refused: &Refused) {
+fn answered(refused: &TunnelError) {
     let answer = String::from_utf8(refused.answer()).expect("an answer is text");
     let status = format!("HTTP/1.1 {} ", refused.status());
     assert!(answer.starts_with(&status), "{answer:?}");
@@ -86,11 +86,11 @@ fn asked(data: &[u8]) {
             let anyone = anyone.expect("a tunnel").expect("a whole head");
             assert_eq!(place(tunnel), place(&anyone));
         }
-        Err(Refused::Login) => {
+        Err(TunnelError::Login) => {
             // Whatever is wrong with what comes after it is not told.
             let early = |kind| ["head", "too_long", "version", "method"].contains(&kind);
             assert!(!anyone.is_err_and(|refused| early(refused.kind())));
-            answered(&Refused::Login);
+            answered(&TunnelError::Login);
         }
         same => assert_eq!(*same, anyone),
     }
@@ -115,7 +115,7 @@ fuzz_target!(|data: &[u8]| {
                 let written = tunnel.dial().address().map(|one| one.to_canonical());
                 let egress = Egress::new((), Outside, Policy::STANDARD.own([OWN]));
                 let std::task::Poll::Ready(judged) =
-                    lunarlight_testkit::poll_once(egress.tunnelling(tunnel))
+                    lunarlight_port::poll_once(egress.tunnelling(tunnel))
                 else {
                     panic!("nothing here waits");
                 };
@@ -130,7 +130,7 @@ fuzz_target!(|data: &[u8]| {
                         assert_ne!(written, Some(OWN), "the host's own address is refused");
                     }
                     Err(refused) => {
-                        assert!(matches!(refused, Refused::Inward(_)), "{refused:?}");
+                        assert!(matches!(refused, TunnelError::Inward(_)), "{refused:?}");
                         if written == Some(OWN) {
                             assert_eq!(refused.kind(), "own", "{refused:?}");
                         }

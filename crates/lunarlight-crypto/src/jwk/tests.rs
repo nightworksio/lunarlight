@@ -1,7 +1,8 @@
 use std::fmt;
 
+use lunarlight_encoding::encode_base64url;
+
 use super::*;
-use crate::encode_base64url;
 use crate::testing::{
     EC_PKCS8, EC_SPKI, ED_PKCS8, ED_SPKI, RFC7515_A1, RFC7515_A2, RFC7515_A3, RFC7517_A1,
     RFC7517_A2, RFC7517_A3, RFC8037, RSA_PKCS8, RSA_SPKI, base64, base64url, jwk, member,
@@ -522,6 +523,15 @@ fn json_is_read_from_bytes_as_serde_json_reads_bytes() {
     }
     assert_eq!(read_json(br#"{"a":1}"#), Some(serde_json::json!({"a": 1})));
     assert_eq!(read_json(br#"{"a":1,"a":1}"#), None);
+    // A name written twice is one name however it is escaped, and at any
+    // depth.
+    assert_eq!(read_json(br#"{"a":1,"\u0061":2}"#), None);
+    assert_eq!(read_json(br#"[{"b":{"a":1,"a":2}}]"#), None);
+    // A colon in a string is no member.
+    assert_eq!(
+        read_json(br#"{"a":"b:c"}"#),
+        Some(serde_json::json!({"a": "b:c"}))
+    );
     assert_eq!(
         reason(Jwk::read(b"{\"kty\":\"oct\",\"k\":\"\xff\"}")),
         Reason::Json

@@ -129,7 +129,7 @@ test('a time the module cannot name is outside every tolerance, as without it', 
         const delivery = {
             ...(await stripe()),
             keys: [{ secret: Secret.of(secret) }],
-            clock: new StoppedClock(now),
+            clock: { now: () => now },
         };
         const [ours, theirs] = await both(() => verify('stripe', delivery));
         expect(theirs).toMatchObject({ kind: 'outside_tolerance' });

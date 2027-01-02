@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedItems/unevaluateditems-with-items-and-prefixitems",
+  "input": {
+    "description": "unevaluatedItems with items and prefixItems",
+    "schema": "{\"prefixItems\": [{\"type\": \"string\"}], \"items\": true, \"unevaluatedItems\": false}",
+    "tests": [
+      {
+        "description": "unevaluatedItems doesn't apply",
+        "data": "[\"foo\", 42]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/unevaluatedItems",
+    "keyword": "unevaluatedItems"
+  }
+}

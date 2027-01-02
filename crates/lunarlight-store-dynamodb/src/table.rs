@@ -5,19 +5,23 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured, shown_endpoint};
+use lunarlight_aws::protocol::{JsonVersion, json_request};
+use lunarlight_aws::{
+    Credentials, CredentialsError, CredentialsKind, Endpoint, Provide, Signer, configured,
+    configured_region, is_region, shown_endpoint,
+};
 use lunarlight_clock::Clock;
 use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
-use lunarlight_http::{Http, Method, Request, Response};
+use lunarlight_http::{Http, Response};
 use lunarlight_rand::{Random, Undrawn};
-use lunarlight_secret::SecretText;
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Together, Versionstamp, Write,
+    Current, Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Together,
+    Versionstamp, Write, key_held, value_held,
 };
 use serde_json::{Map, Value, json};
 
 use crate::answer::{answered, cancelled};
-use crate::key::{read, written};
+use crate::key::{named, read, written};
 
 /// The first label of `DynamoDB`'s host in every region, and the name it signs
 /// with.
@@ -28,7 +32,21 @@ const SERVICE: &str = "dynamodb";
 const SERVICE_ID: &str = "DynamoDB";
 
 /// The most actions DynamoDB takes in one `TransactWriteItems`.
-const TRANSACTED: usize = 100;
+const MOST_ACTIONS: usize = 100;
+
+/// The most bytes an item holds, its attributes' names and values together:
+/// DynamoDB's 400 KB.
+const MOST_ITEM: usize = 400 * 1024;
+
+/// The most bytes of an item that are not its value: the names of its four
+/// attributes, its key, which is written in up to two bytes for each of
+/// its own and one more, and its versionstamp, a nonce's included, with
+/// room to spare.
+const MOST_KEY_AND_STAMP: usize = 2048;
+
+/// The longest nonce a store is given, so its versionstamps fit beside the
+/// longest key in the 2 KB of an item that hold both.
+pub const MOST_NONCE: usize = 256;
 
 /// Where a table is.
 #[derive(Clone, PartialEq, Eq)]
@@ -58,8 +76,10 @@ impl fmt::Debug for Table {
 
 impl Table {
     /// The table `name`, in the region and at the endpoint the variables `var`
-    /// reads name, as the AWS SDKs read them: `AWS_REGION`, then
-    /// `AWS_ENDPOINT_URL_DYNAMODB` or `AWS_ENDPOINT_URL` where either is set.
+    /// reads name, as the AWS SDKs read them: the region as
+    /// [`configured_region`] reads it, `AWS_REGION` and then
+    /// `AWS_DEFAULT_REGION`, and the endpoint `AWS_ENDPOINT_URL_DYNAMODB` or
+    /// `AWS_ENDPOINT_URL` names where either is set.
     ///
     /// `var` is handed in, so this reads no environment of its own: pass
     /// `|name| std::env::var(name).ok()` for the process's.
@@ -71,11 +91,9 @@ impl Table {
         name: impl Into<String>,
         var: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, StoreError> {
-        let region = var(REGION).filter(|region| !region.is_empty());
-        let unset = || StoreError::refused(format_args!("{REGION} is not set"));
         Ok(Self {
             name: name.into(),
-            region: region.ok_or_else(unset)?,
+            region: configured_region(&var).map_err(StoreError::refused)?,
             endpoint: configured(SERVICE_ID, &var),
         })
     }
@@ -122,12 +140,20 @@ impl Table {
 /// was there before a write in another region, so whoever signed out is let in.
 ///
 /// Each write's versionstamp is drawn from the store's generator, or, for a
-/// store [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
+/// store [`nonce`](DynamoDbKv::nonce), made from the nonce it was
 /// given, so that it needs none.
-pub struct DynamoDb<H, C, R> {
+///
+/// Each request is signed with what `P` answers as it is sent, so
+/// credentials that expire are signed with until they do and the next ones
+/// after: long-lived keys are a provider of themselves, and temporary ones
+/// are held in a `lunarlight_aws::Kept` around the provider that answers
+/// them.
+pub struct DynamoDbKv<H, C, R, P = Credentials> {
     table: String,
-    url: String,
-    signer: Signer,
+    endpoint: Endpoint,
+    /// The region each request is signed for.
+    region: String,
+    provider: P,
     http: H,
     clock: C,
     random: R,
@@ -168,34 +194,79 @@ fn count_of(nonce: &str) -> Arc<AtomicU64> {
     Arc::clone(counts.entry(nonce.to_owned()).or_default())
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
-    /// The store in `table`, reached through `http`. `clock` tells the time a
-    /// request is signed at, and `random` makes the versionstamps.
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
+    /// The store in `table`, reached through `http` with the credentials
+    /// `provider` answers. `clock` tells the time a request is signed at, and
+    /// `random` makes the versionstamps. Long-lived [`Credentials`] are a
+    /// provider.
     ///
     /// The table is one that every host reaches in the one region `table` names,
     /// or a global table with multi-Region strong consistency (MRSC). Over any
     /// other, a write that is made once is made once in each region, as
-    /// [`DynamoDb`] says.
+    /// [`DynamoDbKv`] says.
+    ///
+    /// An endpoint the table names is reached over `https://`, or over plain
+    /// HTTP on this machine alone, as `lunarlight_aws::Endpoint` reads a given
+    /// one; one in a private network is
+    /// [`in_private_network`](Self::in_private_network).
     ///
     /// # Errors
     ///
-    /// When the region is not the name of one, or the endpoint is not a base
-    /// URL of a host.
+    /// When the endpoint is not such a base URL of a host, or the region is
+    /// not the name of one.
     pub fn one_region_or_mrsc(
         table: Table,
-        credentials: Credentials,
+        provider: P,
         http: H,
         clock: C,
         random: R,
     ) -> Result<Self, StoreError> {
         let given = table.endpoint.as_deref();
         let endpoint = Endpoint::resolved(SERVICE, &table.region, given);
+        Self::at(table, endpoint, provider, http, clock, random)
+    }
+
+    /// The same, with the endpoint the table names in a private network,
+    /// which may be reached over plain HTTP at any host: a stand-in another
+    /// container names, as `http://dynamodb-local:8000`. What a request
+    /// carries, its session token and the values written, crosses that
+    /// network in the clear, so this is the caller's own choice, and no
+    /// variable makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`one_region_or_mrsc`](Self::one_region_or_mrsc)'s, but for plain
+    /// HTTP to another host.
+    pub fn in_private_network(
+        table: Table,
+        provider: P,
+        http: H,
+        clock: C,
+        random: R,
+    ) -> Result<Self, StoreError> {
+        let given = table.endpoint.as_deref();
+        let endpoint = Endpoint::resolved_private(SERVICE, &table.region, given);
+        Self::at(table, endpoint, provider, http, clock, random)
+    }
+
+    /// The store in `table`, reached at `endpoint` where it is one.
+    fn at(
+        table: Table,
+        endpoint: Result<Endpoint, lunarlight_aws::Error>,
+        provider: P,
+        http: H,
+        clock: C,
+        random: R,
+    ) -> Result<Self, StoreError> {
         let endpoint = endpoint.map_err(StoreError::refused)?;
-        let signer = Signer::new(credentials, &table.region, SERVICE);
+        if !is_region(&table.region) {
+            return Err(StoreError::refused(lunarlight_aws::Error::Name));
+        }
         Ok(Self {
             table: table.name,
-            url: endpoint.at("/"),
-            signer: signer.map_err(StoreError::refused)?,
+            endpoint,
+            region: table.region,
+            provider,
             http,
             clock,
             random,
@@ -234,15 +305,14 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     /// of several items names the table in each.
     async fn sent(&self, action: &str, body: Value) -> Result<Response, StoreError> {
         let target = format!("DynamoDB_20120810.{action}");
-        // What is kept may be a credential, so it is in no log of requests.
-        let request = Request::new(Method::Post, SecretText::plain(self.url.as_str()))
-            .header(
-                "Content-Type",
-                SecretText::plain("application/x-amz-json-1.0"),
-            )
-            .header("X-Amz-Target", SecretText::plain(target))
-            .sealed_body(body.to_string());
-        let request = self.signer.sign(request, self.clock.now());
+        // What is kept may be a credential, and the protocol's body is in no log of
+        // requests.
+        let request = json_request(&self.endpoint, JsonVersion::V1_0, &target, body.to_string());
+        let provided = self.provider.credentials().await.map_err(unprovided)?;
+        let signer = Signer::new(provided.into_credentials(), &self.region, SERVICE);
+        let request = signer
+            .map_err(StoreError::refused)?
+            .sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => Ok(response),
             // Neither a request the policy refused nor one no client sends
@@ -255,7 +325,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
-impl<H, C> DynamoDb<H, C, Undrawn> {
+impl<H, C, P> DynamoDbKv<H, C, Undrawn, P> {
     /// The same store, its versionstamps made from `nonce`, so that it draws
     /// nothing and needs no generator: it is made with [`Undrawn`] for one.
     ///
@@ -273,11 +343,16 @@ impl<H, C> DynamoDb<H, C, Undrawn> {
     ///
     /// # Errors
     ///
-    /// When `nonce` is empty.
-    pub fn with_nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
+    /// When `nonce` is empty, or longer than [`MOST_NONCE`] bytes.
+    pub fn nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
         let nonce = nonce.into();
         if nonce.is_empty() {
             return Err(StoreError::refused("the nonce is empty"));
+        }
+        if nonce.len() > MOST_NONCE {
+            return Err(StoreError::refused(format_args!(
+                "the nonce is longer than {MOST_NONCE} bytes"
+            )));
         }
         let made = count_of(&nonce);
         let stamps = Stamps::Counted { nonce, made };
@@ -285,7 +360,7 @@ impl<H, C> DynamoDb<H, C, Undrawn> {
     }
 }
 
-impl<H, C, R> DynamoDb<H, C, R> {
+impl<H, C, R, P> DynamoDbKv<H, C, R, P> {
     /// The same store, over a table that every host reaches in one region,
     /// so that it writes keys [together](Kv::write_together).
     ///
@@ -302,23 +377,36 @@ impl<H, C, R> DynamoDb<H, C, R> {
     }
 }
 
-impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
+impl<H, C, R, P> fmt::Debug for DynamoDbKv<H, C, R, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DynamoDb")
+        f.debug_struct("DynamoDbKv")
             .field("table", &self.table)
-            .field("region", &self.signer.region())
+            .field("region", &self.region)
             .finish_non_exhaustive()
+    }
+}
+
+/// Credentials that could not be had, as the store's error: unavailable
+/// where asking again later may pass, and refused otherwise.
+fn unprovided(error: CredentialsError) -> StoreError {
+    if error.reason() == CredentialsKind::Unavailable {
+        StoreError::unavailable(error)
+    } else {
+        StoreError::refused(error)
     }
 }
 
 /// DynamoDB answers a read with `ConsistentRead`, which every one here asks for,
 /// from all that was written before it, in one region and with multi-Region
 /// strong consistency in any.
-impl<H, C, R> Current for DynamoDb<H, C, R> {}
+impl<H, C, R, P> Current for DynamoDbKv<H, C, R, P> {}
 
-impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> Kv for DynamoDbKv<H, C, R, P> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let asked = json!({"Key": item(key)?, "ConsistentRead": true});
+        if !named(key) {
+            return Ok(None);
+        }
         let found = self.call("GetItem", asked).await?.unwrap_or_default();
         found.get("Item").map(stamped).transpose()
     }
@@ -329,6 +417,8 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
+        value_held(&value, self.most_value())?;
         let stamp = self.stamp()?;
         let mut item = item(key)?;
         item.insert("value".to_owned(), json!({"B": encode_base64(&value)}));
@@ -339,41 +429,69 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
         Ok(set.map(|_| Versionstamp(stamp)))
     }
 
+    /// What an item holds less its key, its versionstamp and their names.
+    fn most_value(&self) -> usize {
+        MOST_ITEM - MOST_KEY_AND_STAMP
+    }
+
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let mut asked = holding(&expected);
         merge(&mut asked, json!({"Key": item(key)?}));
+        if !named(key) {
+            return Ok(false);
+        }
         Ok(self.call("DeleteItem", asked).await?.is_some())
     }
 
     /// As many as one `TransactWriteItems` takes, for a store
-    /// [`in_one_region`](DynamoDb::in_one_region), and none for one that may
+    /// [`in_one_region`](DynamoDbKv::in_one_region), and none for one that may
     /// be over a table of several regions.
     fn together(&self) -> usize {
-        if self.transacts { TRANSACTED } else { 0 }
+        if self.transacts { MOST_ACTIONS } else { 0 }
     }
 
     /// One `TransactWriteItems`, of a put or a delete for each write, each
-    /// with the condition its own `PutItem` or `DeleteItem` has. DynamoDB
+    /// with the condition its own `PutItem` or `DeleteItem` has, and a
+    /// `ConditionCheck` of the same condition for a key only read. DynamoDB
     /// cancels a transaction with a reason for each item, in the order they
     /// were sent, so the write whose condition did not hold is the one it
     /// names.
     async fn write_together(&self, writes: Vec<Write>) -> Result<Together, StoreError> {
         Write::checked(&writes, self.together())?;
+        Write::held(&writes, MOST_KEY_BYTES, self.most_value())?;
         if writes.is_empty() {
             return Ok(Together::Written(Vec::new()));
         }
         let mut items = Vec::with_capacity(writes.len());
+        let mut sent = Vec::with_capacity(writes.len());
         let mut stamps = Vec::with_capacity(writes.len());
-        for write in &writes {
+        for (place, write) in writes.iter().enumerate() {
+            // Nothing is at a key no item can have, so a write that expects
+            // something there is at odds with it, and a check that expects
+            // nothing holds: DynamoDB would refuse to be asked of either.
+            if !named(write.key()) {
+                if write.expected().is_some() {
+                    let key = write.key().to_vec();
+                    return Ok(Together::Moved { place, key });
+                }
+                stamps.push(None);
+                continue;
+            }
             let (action, stamp) = self.transacted(write)?;
             items.push(action);
+            sent.push(place);
             stamps.push(stamp);
+        }
+        if items.is_empty() {
+            return Ok(Together::Written(stamps));
         }
         let asked = json!({"TransactItems": items});
         let response = self.sent("TransactWriteItems", asked).await?;
         if let Some(place) = cancelled(&response)? {
             let unsent = || StoreError::unavailable("DynamoDB named a write it was not sent");
-            return Together::moved(&writes, place).ok_or_else(unsent);
+            let place = sent.get(place).copied();
+            let moved = place.and_then(|place| Together::moved(&writes, place));
+            return moved.ok_or_else(unsent);
         }
         // An answer of a condition that did not hold is one of a single item,
         // which this transaction is not.
@@ -418,6 +536,12 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
             // of one would stop at it, where no cursor stands.
             None => prefix,
         };
+        if !listed(prefix) {
+            return Ok(Page {
+                keys: Vec::new(),
+                next: None,
+            });
+        }
         let (action, mut asked) = listing(prefix, keys_alone())?;
         merge(&mut asked, json!({"Limit": size.get()}));
         if !from.is_empty() {
@@ -432,13 +556,16 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
     /// Every item under `prefix`, longer than it, with its key, in the order
     /// DynamoDB answers them: the [`listing`] of it, read to its end, each
     /// request asked with the members of `more` as well.
     async fn under(&self, prefix: &[String], more: Value) -> Result<Vec<Keyed>, StoreError> {
-        let (action, mut asked) = listing(prefix, more)?;
         let mut items = Vec::new();
+        if !listed(prefix) {
+            return Ok(items);
+        }
+        let (action, mut asked) = listing(prefix, more)?;
         loop {
             let (found, last) = self.read(action, asked.clone()).await?;
             // The key that the prefix is starts with itself.
@@ -468,7 +595,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
+impl<H: Http, C: Clock, R: Random, P: Provide> DynamoDbKv<H, C, R, P> {
     /// The action of a `TransactWriteItems` that makes `write`, and the
     /// versionstamp it gives its key, where it sets one.
     fn transacted(&self, write: &Write) -> Result<(Value, Option<Versionstamp>), StoreError> {
@@ -493,6 +620,12 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
                 merge(&mut deleted, table);
                 merge(&mut deleted, json!({"Key": item(key)?}));
                 Ok((json!({"Delete": deleted}), None))
+            }
+            Write::Check { key, expected } => {
+                let mut checked = expected.as_ref().map_or_else(absent, holding);
+                merge(&mut checked, table);
+                merge(&mut checked, json!({"Key": item(key)?}));
+                Ok((json!({"ConditionCheck": checked}), None))
             }
         }
     }
@@ -519,6 +652,12 @@ fn listing(prefix: &[String], more: Value) -> Result<(&'static str, Value), Stor
     merge(&mut asked, json!({"ConsistentRead": true}));
     merge(&mut asked, more);
     Ok((action, asked))
+}
+
+/// Whether there can be an item under `prefix`, the whole table where it has no
+/// parts.
+fn listed(prefix: &[String]) -> bool {
+    prefix.is_empty() || named(prefix)
 }
 
 /// What has a listing answer its items' keys and nothing else of them.

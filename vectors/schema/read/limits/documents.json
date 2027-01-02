@@ -18,6 +18,8 @@
   },
   "expect": {
     "error": "too_large",
-    "document": "b"
+    "document": "b",
+    "what": "documents",
+    "most": 1
   }
 }

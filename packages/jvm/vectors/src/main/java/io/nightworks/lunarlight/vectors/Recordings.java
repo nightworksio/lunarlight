@@ -74,13 +74,36 @@ final class Recordings {
                 String after = Vectors.textOrNone(shape.get("after"));
                 shapes.add(
                         after == null
-                                ? Shape.of(name, Json.text(shape.get("pattern")), null, null)
+                                ? Shape.of(
+                                        name,
+                                        Json.text(shape.get("pattern")),
+                                        Collections.emptyList(),
+                                        null)
                                 : Shape.segmentAfter(name, after));
             }
             scrub = scrub.shapes(shapes);
         }
         for (String secret : texts(given.get("knowing"))) {
             scrub = scrub.knowing(Secret.of(secret));
+        }
+        if (given.get("replacing") != null) {
+            for (Object item : Json.list(given.get("replacing"))) {
+                List<String> pair = Json.pair(item);
+                scrub = scrub.replacing(Secret.of(pair.get(0)), pair.get(1));
+            }
+        }
+        if (given.get("renumbering") != null) {
+            Map<String, @Nullable Object> ids = Json.object(given.get("renumbering"));
+            scrub =
+                    scrub.renumbering(
+                            Json.count(ids.get("fewest")),
+                            Json.count(ids.get("most")),
+                            Json.whole(ids.get("first")));
+        }
+        scrub = scrub.keeping(texts(given.get("keeping")).toArray(new String[0]));
+        scrub = scrub.showing(texts(given.get("showing")).toArray(new String[0]));
+        if (given.get("at_most") != null) {
+            scrub = scrub.longestBody(Json.count(given.get("at_most")));
         }
         return scrub;
     }

@@ -1,0 +1,20 @@
+[package]
+name = "field-notes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http = "1"
+lunarlight-contract = "0.0.0"
+lunarlight-moth = "0.0.0"
+lunarlight-moth-contract = "0.0.0"
+lunarlight-moth-fastly = "0.0.0"
+lunarlight-rand = { version = "0.0.0", features = ["system"] }
+lunarlight-store = "0.0.0"
+lunarlight-typed = "0.0.0"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }

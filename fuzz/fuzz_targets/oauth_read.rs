@@ -33,10 +33,10 @@ use lunarlight_crypto::jws::{compact, signing_input};
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_oauth::{
-    AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata, Polling,
-    ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token, TokenForm,
+    AccessTokenError, AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata,
+    Polling, ProtectedResource, ProviderKeys, Reason, Revocation, Token, TokenForm,
 };
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{StoppedClock, answered};
 
 /// The statuses the first byte picks from.
 const STATUSES: [u16; 6] = [200, 201, 400, 401, 429, 503];
@@ -137,7 +137,7 @@ fn keys(data: &[u8]) {
     let metadata = Response::new(200, Headers::new(), METADATA);
     let metadata = Metadata::read(&metadata, ISSUER).expect("the metadata is written as it is");
     let keys = ProviderKeys::new(&metadata).expect("it names where the keys are");
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
 
     let ask = |id, algorithm| {
         answered(keys.key(&provider, &clock, id, algorithm)).expect("the provider answers at once")
@@ -224,7 +224,7 @@ fn guarding(response: &Response) {
         }
     }
 
-    let clock = FakeClock::default();
+    let clock = StoppedClock::default();
     let issuer = Provider {
         answer: response.clone(),
         asked: AtomicUsize::new(0),
@@ -277,7 +277,7 @@ fn guarding(response: &Response) {
 
 /// That `refused` is written into a challenge, and is an answer of the
 /// issuer's that could not be read where it has no fault.
-fn told(refused: &Refused) {
+fn told(refused: &AccessTokenError) {
     let header = BearerChallenge::new().refused(refused).header();
     let header = header.expect("a fault is always written");
     assert_eq!(refused.unchecked().is_some(), header == "Bearer");

@@ -1,7 +1,7 @@
 //! The parts of a date, in UTC.
 
 use lunarlight_calendar::{civil, days, days_in, weekday};
-use lunarlight_exposition::number::double;
+use lunarlight_number::double;
 
 use crate::function::DatePart;
 
@@ -18,7 +18,10 @@ pub(crate) fn part(part: DatePart, seconds: i64) -> f64 {
         DatePart::DayOfMonth => of_month,
         // The calendar counts from Monday, and this from Sunday.
         DatePart::DayOfWeek => weekday(day).saturating_add(1).rem_euclid(7),
-        DatePart::DayOfYear => day.saturating_sub(days(year, 1, 1)).saturating_add(1),
+        // 1 January is a date of every year, so it always counts.
+        DatePart::DayOfYear => {
+            days(year, 1, 1).map_or(1, |first| day.saturating_sub(first).saturating_add(1))
+        }
         DatePart::Hour => seconds.rem_euclid(DAY).div_euclid(HOUR),
         DatePart::Minute => seconds.rem_euclid(HOUR).div_euclid(MINUTE),
         DatePart::Month => month,

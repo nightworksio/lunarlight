@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/a-single-quote-after-a-backslash-may-be-one-within-the-value-in-pieces",
+  "input": {
+    "pieces": [
+      "pas",
+      "sword='",
+      "on",
+      "e\\'\ntwo thr",
+      "ee' s",
+      "how",
+      "n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]\n[REDACTED]' shown",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

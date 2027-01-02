@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/a-here-document-whose-word-was-redacted-after-a-flag",
+  "input": {
+    "text": "\"password\": &x --password <<[REDACTED]"
+  },
+  "expect": {
+    "ok": {
+      "text": "\"password\": &[REDACTED] [REDACTED][REDACTED]",
+      "report": {
+        "key:password": 2
+      }
+    }
+  }
+}

@@ -7,9 +7,10 @@
 //! compiles an echo wherever it stands. In the text of a `@verbatim` the
 //! HTML is read as a browser reads it, and Blade's syntax is text.
 
+use std::ops::Range;
+
 use super::Reader;
-use crate::location::next;
-use crate::markup::{self, Tag};
+use crate::markup::{self, Starts, Tag};
 use crate::place::Place;
 use crate::{Argument, Call, CallKind, CommentKind, Kind, Position, Quote, Reason, Text, Value};
 
@@ -19,17 +20,19 @@ impl Reader<'_> {
     /// the template, as a browser reads it.
     pub(super) fn markup_comment(&mut self, at: usize) -> usize {
         self.shown(at);
-        // `<!-->` is one already.
-        let end = self
-            .find(at.saturating_add(2), "-->")
-            .map_or(self.source.len(), |close| close.saturating_add(3));
-        let place = self.template.locate(at..end);
-        let whole = place.text(self.template.original()).unwrap_or_default();
-        self.facts
-            .comment(CommentKind::Markup, whole, ("<!--", "-->"), place);
+        let end = markup::comment_end(self.source, at).unwrap_or(self.source.len());
+        self.kept_comment(at..end);
         self.hidden = at..end;
         self.resume(at);
         at.saturating_add(4)
+    }
+
+    /// Keeps the comment of HTML at `bytes`.
+    fn kept_comment(&mut self, bytes: Range<usize>) {
+        let place = self.template.locate(bytes);
+        let whole = place.text(self.template.original()).unwrap_or_default();
+        self.facts
+            .comment(CommentKind::Markup, whole, ("<!--", "-->"), place);
     }
 
     /// Reads `<!DOCTYPE …>` or another declaration at `at`, which is
@@ -61,39 +64,26 @@ impl Reader<'_> {
     /// sheet holds is gone over, as there is no syntax of Blade's in it
     /// either.
     pub(super) fn in_verbatim(&mut self, at: usize, stop: usize) -> usize {
-        let source = self.source.get(..stop).unwrap_or_default();
-        let rest = source.get(at..).unwrap_or_default();
-        // The byte after what `length` bytes from `found` end, or `stop`.
-        let past = |found: Option<usize>, length: usize| {
-            found.map_or(stop, |found| found.saturating_add(length))
-        };
         if self.hidden.contains(&at) {
             return at.saturating_add(1);
         }
-        let end = if rest.starts_with("<!--") {
-            self.shown(at);
-            // `<!-->` is one already.
-            let end = past(next(source, at.saturating_add(2), "-->"), 3);
-            let place = self.template.locate(at..end);
-            let whole = place.text(self.template.original()).unwrap_or_default();
-            self.facts
-                .comment(CommentKind::Markup, whole, ("<!--", "-->"), place);
-            end
-        } else if rest.starts_with("<!") || markup::opens(rest, "</") {
-            self.shown(at);
-            past(next(source, at, ">"), 1)
-        } else if let Some(tag) = markup::opening(source, at) {
-            self.shown(at);
-            self.verbatim_element(at, &tag);
-            if !tag.closed {
-                let named = at.saturating_add(1).saturating_add(tag.name.len());
-                self.unclosed(at..named, Reason::UnclosedTag);
-            }
-            markup::raw(source, tag.name, tag.end).unwrap_or(tag.end)
-        } else {
+        let source = self.source.get(..stop).unwrap_or_default();
+        let Some((starts, end)) = markup::starting(source, at) else {
             return at.saturating_add(1);
         };
-        self.resume(end)
+        self.shown(at);
+        match starts {
+            Starts::Comment => self.kept_comment(at..end.unwrap_or(stop)),
+            Starts::Element(tag) => {
+                self.verbatim_element(at, &tag);
+                if end.is_none() {
+                    let named = at.saturating_add(1).saturating_add(tag.name.len());
+                    self.unclosed(at..named, Reason::UnclosedTag);
+                }
+            }
+            Starts::Nothing => {}
+        }
+        self.resume(end.unwrap_or(stop))
     }
 
     /// Keeps the element whose opening tag `tag` is at `at`, in the text of

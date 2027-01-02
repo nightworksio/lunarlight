@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.trace;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import java.util.ArrayList;
@@ -50,7 +49,7 @@ public final class SpanContext {
     public static SpanContext parse(String traceparent) {
         Given.here(traceparent, TRACEPARENT);
         Object said =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_trace_traceparent")
                                         .text(traceparent)
@@ -74,7 +73,7 @@ public final class SpanContext {
         Given.headers(headers, "headers");
         List<Object> written = pairs(headers);
         Object read =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame -> frame.call("lunarlight_trace_received").json(written).read());
         return read == null ? null : read(read);
     }
@@ -102,7 +101,7 @@ public final class SpanContext {
     /** The headers a request carries it on in, to the service it is sent to. */
     public Map<String, String> carried() {
         Object read =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame -> frame.call("lunarlight_trace_carried").json(written()).read());
         Map<String, String> headers = new LinkedHashMap<>();
         for (List<String> header : Json.each(read, Json::pair)) {

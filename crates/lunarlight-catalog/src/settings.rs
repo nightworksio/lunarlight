@@ -65,6 +65,7 @@ pub struct Written {
     pub(crate) target: Target,
     pub(crate) file: String,
     pub(crate) groups: Vec<String>,
+    pub(crate) without: Vec<String>,
 }
 
 impl Written {
@@ -86,6 +87,14 @@ impl Written {
     pub fn groups(&self) -> &[String] {
         &self.groups
     }
+
+    /// The groups and messages it leaves out of those, by their ids without
+    /// the prefix: what the crate alone says, of something only the crate
+    /// does, which nobody who calls the code it is written for can be told.
+    #[must_use]
+    pub fn without(&self) -> &[String] {
+        &self.without
+    }
 }
 
 /// An id nothing is said under any more.
@@ -106,6 +115,28 @@ impl Retired {
     #[must_use]
     pub fn successor(&self) -> Option<&str> {
         self.successor.as_deref()
+    }
+}
+
+/// A message whose English another catalog says too, and which a language
+/// says otherwise on purpose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Apart {
+    from: String,
+    because: String,
+}
+
+impl Apart {
+    /// The whole id of the other catalog's message, its prefix before it.
+    #[must_use]
+    pub fn from(&self) -> &str {
+        &self.from
+    }
+
+    /// Why the two are said otherwise, for whoever would make them one.
+    #[must_use]
+    pub fn because(&self) -> &str {
+        &self.because
     }
 }
 
@@ -131,11 +162,19 @@ impl Retired {
 /// language = "typescript"
 /// file = "../../packages/ts/locale/src/messages.ts"
 /// groups = ["tag"]
+/// # What the crate alone says, which the file leaves out.
+/// without = ["tag.unread"]
 ///
 /// # An id nothing is said under, kept here for good.
 /// [retired."tag.too_big"]
 /// since = "0.2.0"
 /// successor = "tag.too_long"
+///
+/// # A message another catalog says in the same English, and a language
+/// # says otherwise on purpose.
+/// [apart."tag.empty"]
+/// from = "acme.name.empty"
+/// because = "A tag is a word of its own in Dutch, and takes no article."
 /// ```
 ///
 /// A message of a group in `sentences` has no private argument, and is
@@ -144,6 +183,10 @@ impl Retired {
 /// A retired id stays here for as long as the catalog does. A log, a stored
 /// document or a client of an older version may hold it, and an id given to
 /// another message would say something else there.
+///
+/// One English text is put into a language one way in every catalog, so a
+/// person reads one sentence for it whichever crate said it. A pair kept
+/// apart is the exception, and says why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     prefix: String,
@@ -151,6 +194,7 @@ pub struct Settings {
     features: Vec<(String, Vec<String>)>,
     written: Vec<Written>,
     retired: BTreeMap<String, Retired>,
+    apart: BTreeMap<String, Apart>,
 }
 
 impl Settings {
@@ -158,7 +202,14 @@ impl Settings {
     pub(crate) fn read(file: File<'_>, limits: Limits) -> Result<Self, Error> {
         let root = file.root(limits)?;
         let table = Table::of(file, Vec::new(), &root)?;
-        table.only(&["prefix", "sentences", "features", "written", "retired"])?;
+        table.only(&[
+            "prefix",
+            "sentences",
+            "features",
+            "written",
+            "retired",
+            "apart",
+        ])?;
         let prefix = table.needed("prefix")?;
         if !named(prefix) {
             return Err(table.error(ErrorKind::BadName, "prefix"));
@@ -181,6 +232,7 @@ impl Settings {
             written.push(output);
         }
         let retired = table.tables("retired")?;
+        let apart = table.tables("apart")?;
         Ok(Self {
             prefix: prefix.to_owned(),
             sentences: table.texts("sentences")?,
@@ -189,6 +241,10 @@ impl Settings {
             retired: retired
                 .iter()
                 .map(|(id, table)| Ok(((*id).to_owned(), gone(table)?)))
+                .collect::<Result<_, Error>>()?,
+            apart: apart
+                .iter()
+                .map(|(id, table)| Ok(((*id).to_owned(), kept_apart(table)?)))
                 .collect::<Result<_, Error>>()?,
         })
     }
@@ -219,9 +275,11 @@ impl Settings {
         let sentences = self.sentences.iter().map(|group| ("sentences", group));
         let features = self.features.iter().map(|(group, _)| ("features", group));
         let written = self.written.iter().flat_map(Written::groups);
+        let without = self.written.iter().flat_map(Written::without);
         let groups = sentences
             .chain(features)
-            .chain(written.map(|group| ("written.groups", group)));
+            .chain(written.map(|group| ("written.groups", group)))
+            .chain(without.map(|group| ("written.without", group)));
         groups.map(|(key, group)| (key, group.as_str()))
     }
 
@@ -236,6 +294,13 @@ impl Settings {
         self.retired
             .iter()
             .map(|(id, retired)| (id.as_str(), retired))
+    }
+
+    /// Each message, by its id without the prefix, that a language says
+    /// otherwise than another catalog's message of the same English, on
+    /// purpose.
+    pub fn apart(&self) -> impl Iterator<Item = (&str, &Apart)> {
+        self.apart.iter().map(|(id, apart)| (id.as_str(), apart))
     }
 
     /// The features of the crate the message `id`, without the prefix, is
@@ -301,12 +366,13 @@ fn place(file: &str) -> Vec<&str> {
 }
 
 fn output(table: &Table<'_>) -> Result<Written, Error> {
-    table.only(&["language", "file", "groups"])?;
+    table.only(&["language", "file", "groups", "without"])?;
     let target = Target::named(table.needed("language")?);
     Ok(Written {
         target: target.ok_or_else(|| table.error(ErrorKind::UnknownWord, "language"))?,
         file: table.needed("file")?.to_owned(),
         groups: table.texts("groups")?,
+        without: table.texts("without")?,
     })
 }
 
@@ -315,6 +381,14 @@ fn gone(table: &Table<'_>) -> Result<Retired, Error> {
     Ok(Retired {
         since: table.needed("since")?.to_owned(),
         successor: table.text("successor")?.map(str::to_owned),
+    })
+}
+
+fn kept_apart(table: &Table<'_>) -> Result<Apart, Error> {
+    table.only(&["from", "because"])?;
+    Ok(Apart {
+        from: table.needed("from")?.to_owned(),
+        because: table.needed("because")?.to_owned(),
     })
 }
 

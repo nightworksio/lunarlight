@@ -1,0 +1,15 @@
+{
+  "component": "bytes",
+  "case": "decimal/past-the-bound",
+  "input": {
+    "decimal": "101",
+    "most": "100"
+  },
+  "expect": {
+    "ok": {
+      "digits": true,
+      "leading": 3,
+      "value": null
+    }
+  }
+}

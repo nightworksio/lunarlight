@@ -3,12 +3,16 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
-    use js_sys::{Array, Function, Object, Promise, Reflect, global};
-    use lunarlight_egress::{Outward, Policy, Timeout};
-    use lunarlight_egress_fetch::{client_through, page, page_origin};
-    use lunarlight_http::{Http, Method, Request, UnansweredKind};
-    use lunarlight_secret::SecretText;
-    use lunarlight_testkit::hosted::{CONFORMS, HeaderBytes, Timers, egress_conformance, said};
+    use std::time::Duration;
+
+    use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array, global};
+    use lunarlight_egress::{Outward, Policy, Timeout, Timer as _};
+    use lunarlight_egress_fetch::{FetchTimer, client_through, page, page_origin};
+    use lunarlight_http::{Http, Method, Request, ShownHeaders, StreamedHttp as _, UnansweredKind};
+    use lunarlight_secret::{REDACTED, SecretText};
+    use lunarlight_testkit::hosted::{
+        CONFORMS, HeaderBytes, Timers, egress_conformance, said, streamed_conformance,
+    };
     use wasm_bindgen::prelude::*;
 
     /// What the suite does not ask of `fetch`: that a request leaves no
@@ -122,6 +126,17 @@ mod worker {
             .map_err(|error| (error.unanswered(), error.reason().to_owned()))
     }
 
+    /// How a page's client told to show one header of an answer shows that one
+    /// and another, where `service` answers.
+    async fn shown(service: &str) -> Option<[String; 2]> {
+        let named = ShownHeaders::NONE.with("X-Test").ok()?;
+        let client = page(Timeout::seconds::<30>(), Timeout::seconds::<1>()).showing(named);
+        let url = SecretText::plain(format!("{service}/echo"));
+        let answer = client.send(Request::new(Method::Get, url)).await.ok()?;
+        let header = |name| answer.headers.get(name).map(ToString::to_string);
+        Some(["x-test", "x-note"].map(|name| header(name).unwrap_or_default()))
+    }
+
     /// Each thing a page's client did otherwise than it does: it sends to the
     /// page's own origin alone, nothing but to this machine itself while the
     /// browser is offline, and gives up in time.
@@ -146,6 +161,10 @@ mod worker {
         held(
             "it is not answered",
             asked(service, "/said").await == Ok(200),
+        );
+        held(
+            "it shows other headers than it was told",
+            shown(service).await == Some(["yes", REDACTED].map(str::to_owned)),
         );
         let elsewhere = asked("https://other.example", "/").await;
         held(
@@ -229,6 +248,84 @@ mod worker {
         wrong
     }
 
+    /// How long a body is that comes in one part, several times what is copied
+    /// in at once.
+    const LONG: u32 = 150_000;
+
+    /// What a `fetch` answers that hands its whole body over as one part.
+    fn answered_whole() -> JsValue {
+        let mut left = Some(JsValue::from(Uint8Array::new_with_length(LONG)));
+        let read = Closure::<dyn FnMut() -> Promise>::new(move || {
+            let part = left.take().unwrap_or(JsValue::UNDEFINED);
+            Promise::resolve(&JsValue::from(object(&[("value", part)])))
+        });
+        let reader = object(&[("read", read.into_js_value())]);
+        let reads = Closure::<dyn FnMut() -> JsValue>::new(move || JsValue::from(reader.clone()));
+        let body = object(&[("getReader", reads.into_js_value())]);
+        JsValue::from(object(&[
+            ("status", 200.into()),
+            ("headers", Array::new().into()),
+            ("body", body.into()),
+        ]))
+    }
+
+    /// What was wrong with how a body that comes in one part is read: whole
+    /// where the method is answered with one, and not at all where it is not,
+    /// though the `fetch` it is handed answers a `HEAD` with a body as well.
+    async fn parted(service: &str) -> Vec<String> {
+        let fetch = Closure::<dyn FnMut() -> JsValue>::new(answered_whole);
+        let handed: Function = fetch.as_ref().clone().unchecked_into();
+        let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
+        let Ok(client) = client_through(policy, handed) else {
+            return vec!["no client is made to read one part through".to_owned()];
+        };
+        let mut wrong = Vec::new();
+        for (method, expected) in [(Method::Get, LONG), (Method::Head, 0)] {
+            let url = SecretText::plain(format!("{service}/said"));
+            let read = match client.send(Request::new(method, url)).await {
+                Ok(answer) => answer.body.unwrap_or_default().len().to_string(),
+                Err(error) => error.to_string(),
+            };
+            if read != expected.to_string() {
+                wrong.push(format!(
+                    "a body in one part, answered to {method}: {read}, not {expected}"
+                ));
+            }
+        }
+        wrong
+    }
+
+    /// What the suite does not ask of a body read as it arrives: that a
+    /// reader which rests longer than the policy's idle between two pieces is
+    /// not given up on for it, and that a piece it gives up waiting for is
+    /// the next one's. What is wrong where either is not so.
+    async fn rested(service: &str) -> Result<(), String> {
+        let idle = Duration::from_millis(200);
+        let policy = Policy::STANDARD
+            .outward(Outward::InternalAllowed)
+            .idle(Timeout::new(idle).map_err(|none| none.to_string())?);
+        let client =
+            lunarlight_egress_fetch::client(policy).map_err(|unkept| unkept.to_string())?;
+        let url = SecretText::plain(format!("{service}/trickling"));
+        let streamed = client.stream(Request::new(Method::Get, url)).await;
+        let mut streamed = streamed.map_err(|error| error.to_string())?;
+        let first = streamed.piece().await;
+        first.map_err(|error| error.to_string())?;
+        // Asked for and given up on at once, and then left alone.
+        let given_up = lunarlight_testkit::answered(streamed.piece());
+        drop(given_up);
+        FetchTimer.sleep(idle.saturating_mul(2)).await;
+        let read = streamed.read();
+        let whole = streamed.whole().await.map_err(|error| error.to_string())?;
+        let rest = whole.body.unwrap_or_default().len();
+        match read.saturating_add(rest) {
+            40 => Ok(()),
+            other => Err(format!(
+                "a body read with a rest came to {other} bytes, not 40"
+            )),
+        }
+    }
+
     /// Runs the suite against `service`, with `timers` counting the timers
     /// the Worker set that wait, and answers what failed.
     #[wasm_bindgen]
@@ -237,10 +334,16 @@ mod worker {
         // each as a character of its own.
         let reads = HeaderBytes::Utf8;
         let suite = egress_conformance(lunarlight_egress_fetch::client, &service, reads).await;
+        let streamed = streamed_conformance(lunarlight_egress_fetch::client, &service, reads).await;
         let mut failures = timed(&service, &timers).await;
         failures.extend(aborted(&service).await.err());
         failures.extend(paged(&service).await);
         failures.extend(through(&service).await);
+        failures.extend(parted(&service).await);
+        failures.extend(rested(&service).await.err());
+        if streamed != CONFORMS {
+            failures.insert(0, format!("streamed: {streamed}"));
+        }
         if suite != CONFORMS {
             failures.insert(0, suite);
         }

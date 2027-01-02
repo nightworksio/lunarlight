@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/what-is-glued-to-a-private-key-over-the-end-of-its-line",
+  "input": {
+    "pieces": [
+      "password: -----BEGIN PRIVATE KEY-----\n",
+      "-one shown",
+      "\ntoo"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "password: [REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

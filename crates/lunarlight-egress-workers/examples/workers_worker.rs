@@ -13,11 +13,12 @@ mod worker {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use js_sys::{Error, Function, Object, Promise, Reflect};
-    use lunarlight_egress::{Egress, NoResolver, Outward, Policy, Unkept};
+    use lunarlight_egress::{Egress, HostedError, NoResolver, Outward, Policy};
     use lunarlight_egress_workers::{Workers, client};
+    use lunarlight_port::Boxed;
     use lunarlight_port::poll_once;
     use lunarlight_socket::{
-        Boxed, Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
+        Dial, Dialer as _, Handshake, Received, Stream as _, WebSocket as _, WebSockets as _,
     };
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
@@ -223,7 +224,7 @@ mod worker {
     /// What a Worker's client refuses to be made for, and what it refuses to
     /// connect to, a line for each that is not as it should be.
     async fn refusals(connect: &Function, port: u16, failures: &mut Vec<String>) {
-        if client(Policy::STANDARD, connect.clone()).err() != Some(Unkept::Names) {
+        if client(Policy::STANDARD, connect.clone()).err() != Some(HostedError::Names) {
             failures.push("a policy that checks names was taken".to_owned());
         }
         let Ok(unchecked) = client(

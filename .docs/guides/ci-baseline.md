@@ -94,6 +94,9 @@ The inputs a project reaches for first:
 - `continue-on-error`, under which every job passes and the workflow's
   outputs say how each tier ended, `<tier>` its outcome and
   `<tier>-failed` the steps that failed in it.
+- `pull-request-base`, a commit a push's run is held against as a pull
+  request's is against its base: for a branch checked before its pull
+  request is opened, as Lunarlight's `preflight/*` branches are.
 
 The projects in [examples/ci](../../examples/ci) are each called with every
 tier in `kit.yml`, and are the smallest shape of a project that passes them:
@@ -147,7 +150,9 @@ advisories of its lockfiles.
 
 ## Mutants
 
-A pull request mutates the lines its diff adds, against its base.
+A pull request mutates the lines its diff adds, against its base. Pushed
+again, it tests what no earlier run of it proved, and what the push since can
+have altered; see [A pull request pushed again](#a-pull-request-pushed-again).
 
 A push's mutants converge, however big the push is. Each push takes:
 
@@ -155,8 +160,10 @@ A push's mutants converge, however big the push is. Each push takes:
 - the mutants that push left unproven and no run has proven since.
 
 It takes the change's first, up to what the shards test in their time (16
-shards of about 150, or of `mutants-per-shard` where a project's mutants
-each take longer to build and test); the rest is carried to the next push.
+shards of about 150); the rest is carried to the next push. A project whose
+mutants each take longer to build and test sets a smaller
+`mutants-per-shard`, and one whose runners take more jobs at once a larger
+`mutants-most`, up to the 256 jobs GitHub makes of one matrix.
 
 A mutant is proven when a test caught it or it does not build. One that
 was missed, that timed out, that a cancelled shard never reported, or that
@@ -164,25 +171,26 @@ was carried, stays in the ledger. The push keeps the ledger as the artifact
 `<caller>-mutants-ledger`, and it keeps the tier red, named in the job's
 summary, until a run proves it.
 
-A mutant on a line a later change touches is made anew from the change. A
-run that mutates elsewhere, as Lunarlight's nightly share of every mutant
-does, keeps what it proved as `<caller>-mutants-ledger-proven`, and the
-next push takes those off what is carried. A push with no ledger to read,
-such as a project's first, takes the change since the last commit where
-its mutants passed.
+The summary and the tier's first error say how many mutants are carried
+and how many the ledger holds, of what one push's shards test. A ledger
+that holds more than that is an error of its own: no one push can prove
+it, and it grows while pushes bring more than they prove. The `ci-red`
+issue lists that count first.
 
-A pull request's proof counts on the branch it lands on. Its run keeps what
-its shards caught, at its head, as `<caller>-mutants-ledger-checked`, and a
-push takes those off its own change before it counts what it can test. So a
-push that lands checked work tests what no run has proven, whatever the runs
-before it left red.
+A mutant on a line a later change touches is made anew from the change. A push
+with no ledger to read, such as a project's first, takes the change since the
+last commit where its mutants passed.
 
-Such a proof is taken only where it can be trusted: the run was of the
-repository's own branch and never a fork's, the pushed history holds the
-commit, and nothing changed the mutant since, which `kit-since.sh` asks of
-the tier's own `mutants-list`. What a pull request missed, or never
-reported, is proven by nothing. Only the head of a branch that stands on
-its base is kept, as the tree the run tested is then the head's own.
+A run that mutates elsewhere, as Lunarlight's nightly share of every mutant
+does, keeps what it proved as `<caller>-mutants-ledger-proven`. The next push
+takes those off what is carried, where `mutants-proven-by` names that run's
+workflow and nothing below `.github` changed since.
+
+What a pull request's runs proved counts on the branch it lands on: a push
+takes it off its own change before it counts what it can test, by the same
+rules as [a pull request pushed again](#a-pull-request-pushed-again). So a push
+that lands checked work tests what no run has proven, whatever the runs before
+it left red.
 
 The bases job deals the mutants a run takes round-robin over the shards,
 and each shard's command is handed its own names alone, in the file
@@ -221,7 +229,7 @@ mutated by one run, and its outcomes land below the shard's `mutants.out`,
 where the ledger reads them.
 
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
-the last commit where their mutants passed.
+the last commit where their mutants passed, or since a pull request's base.
 
 The TypeScript tier runs its commands in `mutants-shards` jobs at once, 1
 by default, `<caller> / mutants shard <index>`, each with `SHARD`, its
@@ -234,6 +242,99 @@ and `SHARDS`, prints the shards that have something to mutate as a JSON
 list, so a change starts only those; with none, every shard starts.
 `<caller> / mutants` is their one answer: it fails where a shard failed or
 reported nothing, as one cancelled or timed out reports nothing.
+
+### A pull request pushed again
+
+Each run of a pull request keeps what its own shards proved, as
+`<caller>-mutants-ledger-pull`, even when it is cancelled. The next run takes
+what no earlier one proved, which is what was missed, what timed out and what
+a shard never reported, and what the change since can have altered.
+
+An earlier run counts only where its code lands and its tree is known:
+
+- its commit is in the pull request's history, so a forced push that drops
+  the commit drops the proof, and a fork's run is never read;
+- it is a pull request's run of the workflow that calls the kit, as GitHub
+  and not the artifact says;
+- the merge it says it checked is its own: GitHub answers that its parents
+  are a commit of the base and the run's head, and git makes the same tree of
+  merging the two;
+- nothing below `.github` differs between that merge and this run's, and a
+  workflow both call from another repository is at the same commit, so a
+  proof that CI code since reverted wrote is never taken. This is the kit's
+  rule for every caller, whatever `mutants-reached` prints.
+
+What changed is the difference between that merge and this run's, so a base
+that moved counts as a change. Where the merge cannot be had, or what changed
+cannot be told, the run proves nothing. With no run that counts, the whole
+change is taken. The push that lands the change judges each earlier run by the
+same rules, and no run hands on what another proved.
+
+**What this does not hold off.** A shard builds and runs the code under test,
+so that code could write an outcome of its own. It can claim no mutant its run
+was not handed, as a proof keeps the names of the run's selection alone, but it
+could call one of those caught. The same code could fake the run it is in, so
+remembering a proof adds no way in: who may push a branch to the repository is
+trusted with what its tests say, and a fork's runs are never read.
+
+A proof of a mutant counts where both of these hold:
+
+- nothing changed the function it is in, which `kit-since.sh` asks as it does
+  for a push;
+- nothing that changed can make its tests answer otherwise, which the
+  project's own `mutants-reached` says.
+
+`mutants-reached` is a command run at the repository's root with `BASE`, the
+merge the earlier run checked, and with no token. It prints where the mutants are that are tested again,
+each line the start of a path as the mutants name their files, and `.` for all
+of them. With none given, any change at all takes the whole again.
+
+Lunarlight's is `affected.py --mutants <tier>`:
+
+- `rust` names each crate the change reaches through what it depends on;
+- `php` and `ts` take every mutant again where the change reaches their suite
+  at all, since any test of it may be the one that catches a mutant;
+- a new file of tests or a new vector takes none again, since every test there
+  was stays as it was. So a survivor is cheapest to kill in a test file of its
+  own: an edited one takes the crate's or the extension's mutants again.
+
+A push to the default branch is held to the first rule alone. What a later
+change to a test lets through there, the nightly share of every mutant finds.
+
+The TypeScript tier tests lines and not named mutants, so it keeps which
+shards passed. Such a shard is passed over where the base is the same commit
+and `mutants-reached` prints nothing. Where every shard is, none starts, and
+`<caller> / mutants` passes. The PHP tier is held to the same as one shard.
+
+### What a mutant of ext-lunarlight costs
+
+Run 52971812947 took 1,794 mutants over 16 shards of 112, 68 minutes each:
+
+| Part | Time |
+| --- | --- |
+| the unmutated baseline, once a shard | 6 minutes |
+| a caught mutant built, the median | 31 seconds |
+| a caught mutant tested, the median | 17 seconds |
+| a mutant that does not build | 8 seconds |
+
+About 45 of the 68 minutes were builds and 22 were tests. Three things hold
+that down, and until a run shows by how much, the measured times are the
+estimate the shards are sized by:
+
+- a mutant is built by the `mutants` profile of `bindings/php/Cargo.toml`,
+  without debug information, which each link would read and write;
+- its PHP suite ends at the first failure (`vectors.sh --first`), which
+  cargo-mutants asks for through `bindings/php/.cargo/mutants.toml`, and the
+  suite's own run still tells every failure;
+- one PHP answers for every version the extension registers.
+
+The linker is the toolchain's own `lld`, its default on
+`x86_64-unknown-linux-gnu` since Rust 1.90, as that version's
+[release notes](https://github.com/rust-lang/rust/blob/main/RELEASES.md#version-1900-2025-09-18)
+say ([rust-lang/rust#140525](https://github.com/rust-lang/rust/pull/140525)).
+
+The library is built as an `rlib` beside the `cdylib` because cargo builds it
+before its tests only then.
 
 ## lunarlight-check
 
@@ -286,6 +387,10 @@ It reads the job through `lunarlight-ci` and reports through
 - SARIF, where `--sarif` names a file;
 - GitLab's Code Quality report, where `--code-quality` names one.
 
+It says them in English, or in Dutch where `--language nl` or the variable
+`LUNARLIGHT_CHECK_LANGUAGE` asks for it. Ids, fingerprints and exit codes are
+the same in both.
+
 It exits 1 where a check failed, and 2 where it could not look or could
 not write what it found.
 
@@ -329,14 +434,20 @@ The configurations of the tools, for a project to extend, are in
   `.forgejo/workflows/` too, and raises `LUNARLIGHT_CHECK_VERSION` in a
   wrapper with each `check-v` release.
 
-They are no package, since npm and Composer install none from a
-directory of a repository: a project takes a file from the commit of
-Lunarlight it pins, as the presets' README shows.
+From 0.1.0 each `check-v` release carries them as an npm package and a
+Composer package, `lunarlight-check-presets`, which a project installs
+from the release's address. A project may instead take a file from the
+commit of Lunarlight it pins, as the presets' README shows.
 
 The `check-wrappers` workflow runs every job of both wrappers over the
 kit's Rust project in `examples/ci`, as a branch's first push, and the
 mutants job as a GitLab merge request and a Forgejo pull request too,
 with the command built from the commit in place of the release.
+
+It runs them over the project's twins too, each laid by `prepare.sh` as
+`kit.yml` lays it. The job of the tier a twin breaks must fail with the
+one check meant, read from the SARIF or Code Quality report it writes,
+and the jobs of the tiers it passes must pass.
 
 It runs wherever
 what the command is built from changes: the command and its wrappers,

@@ -1,0 +1,19 @@
+{
+  "component": "schema",
+  "case": "suite/unevaluatedProperties/unevaluatedproperties-can-t-see-inside-cousins-reverse-order",
+  "input": {
+    "description": "unevaluatedProperties can't see inside cousins (reverse order)",
+    "schema": "{\"allOf\": [{\"unevaluatedProperties\": false}, {\"properties\": {\"foo\": true}}]}",
+    "tests": [
+      {
+        "description": "always fails",
+        "data": "{\"foo\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "untaken",
+    "at": "/allOf/0/unevaluatedProperties",
+    "keyword": "unevaluatedProperties"
+  }
+}

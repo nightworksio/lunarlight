@@ -37,8 +37,15 @@ what it names and nothing else.
    optional, and that a build may want without, is a feature of its own,
    named `<component>-<part>` after the crate's feature: `webhook-sign`
    turns on `webhook` and `lunarlight-webhook/sign`, so a Worker that only
-   verifies carries no signer. A part is in the default like everything
-   else, and a layer's feature leaves it to the default. A variant is:
+   verifies carries no signer. A component's own feature turns on its
+   crate alone. The `lunarlight` crate has a part for every feature of a
+   component's crate but its default, its fakes under `testing` and the
+   features that reach across the components (decision 5). A part is in
+   the default like everything else, and a layer's feature leaves it to
+   the default. The SHA-1 parts of the crypto crates are the exception:
+   SHA-1 is broken for anything that must resist a collision, so a build
+   names them for a format that still asks for it, and the default leaves
+   them out. A variant is:
    - in Rust, `lunarlight = { default-features = false, features = ["redact"] }`;
    - for PHP, `just ext redact,webhook` or `just ext engines`;
    - for JavaScript, `just wasm redact`.
@@ -53,12 +60,14 @@ what it names and nothing else.
 
 4. **An adapter is a feature like a component, and the default carries
    every one.** It is compiled where its host can be: `egress-reqwest`,
-   `store-postgres` and `store-sqlite` reach a runtime or a C library that
-   no wasm32 target has, so the crate names them off wasm32 alone, and the
-   default builds on every target. The adapters of Workers and of Spin
+   `egress-tokio`, `trace-grpc`, `mcp-tokio`, `store-postgres` and
+   `store-sqlite` reach a runtime or a C library that no wasm32 target
+   has, so the crate names them off wasm32 alone, and the default builds
+   on every target. The adapters of Workers and of Spin
    build everywhere already, and are empty off their host. A layer's
-   feature takes the layer's core crates and none of its adapters, so that
-   `engines` or `edges` builds for both wasm32 targets as a core crate does.
+   feature takes the layer's core crates and backends, and none of its
+   runtime adapters, so that `engines` or `edges` builds for both wasm32
+   targets as a core crate does.
 
 5. **Two features reach into every component that is on.** `problem`
    turns on `lunarlight-problem` and the `problem` conversion of every other
@@ -82,11 +91,13 @@ what it names and nothing else.
    component that the `lunarlight` crate does not name, re-export and turn
    on by default; a dependency of that crate that is not a component; a
    component a binding carries that is not in its default or in its
-   layer's feature; a layer feature that turns on anything else; and a
+   layer's feature; a layer feature that turns on anything else; a
    feature named `<component>-<part>` whose part is no feature of the
    component's crate, that does not turn on the component and that part,
-   or that is not in the default. A new component cannot be left out of
-   any of them.
+   or that is not in the default, or is and is a SHA-1 part; and a
+   feature of a component's crate
+   that the `lunarlight` crate has no part for. A new component, or a new
+   feature of one, cannot be left out of any of them.
 
 ## Alternatives
 
@@ -117,8 +128,8 @@ who takes a dozen components writes a dozen lines and keeps their versions
 in step by hand, while the crate costs nothing: each component is still a
 crate of its own.
 
-**`testkit` in the `lunarlight` crate.** It lost because `testkit` is never
-shipped (ADR-0001, decision 4). A test names it as a dev-dependency.
+**`testkit` in the `lunarlight` crate.** It lost because `testkit` is for
+tests alone (ADR-0001, decision 4). A test names it as a dev-dependency.
 
 ## Consequences
 
@@ -131,10 +142,20 @@ for a host that does not count bytes. The budgets of SPEC 2.3 hold the
 builds of one engine and of `redact` with `webhook`, which a Worker builds
 with `just wasm`.
 
-**A new component is added in four places at once,** in the same commit
-as its crate: its row in the table, its feature and re-export in the
-`lunarlight` crate, and its layer's feature there. A binding that carries
-it adds it to its default and its layer's feature.
+**A new component is added in one place by hand,** its row in the table, in
+the same commit as its crate. Its feature, its parts, its layer's feature,
+its dependency and its re-export in the `lunarlight` crate are written from
+the table and its manifest by `lunarlight-arch umbrella --write`, and the
+architecture tests fail a file that is not as written.
+
+A binding that carries it adds it to its default and its layer's feature by
+hand.
+
+**What the `lunarlight` crate leaves out.** It carries every component of
+the root workspace but `testkit`, which is never shipped, and none of the
+host crates `native`, `stop-tokio`, `apart` and `open`. A host crate reaches its
+host for itself and carries out no component's port: the adapters that
+need one name it, and a program that wants one takes it alone.
 
 **`lunarlight-egress-fastly` and `lunarlight-store-fastly-kv` are not in the
 `lunarlight` crate.** Each is a workspace of its own

@@ -1,0 +1,17 @@
+{
+  "component": "feed",
+  "case": "limits/an-entry-that-is-passed-over-counts-among-the-most",
+  "input": {
+    "text": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>a</id><content type=\"xhtml\"><div><p><b>x</b></p></div></content></entry><entry><id>b</id></entry></feed>",
+    "limits": {
+      "bytes": 4096,
+      "depth": 5
+    },
+    "entries": 1
+  },
+  "expect": {
+    "error": "too_many",
+    "at": 125,
+    "line": 1
+  }
+}

@@ -1,6 +1,7 @@
 //! Reading PHP.
 
 mod binding;
+mod depth;
 mod expression;
 mod markup;
 mod parameters;
@@ -14,12 +15,13 @@ use std::ops::{ControlFlow, Range};
 
 use php_ast::visitor::{Visitor, walk_program};
 use php_ast::{Expr, Name, Span};
+use php_rs_parser::diagnostics::Phase;
 use php_rs_parser::{ArenaParseResult, ParseOptions, bumpalo::Bump};
 
 use self::tokens::Tokens;
 use crate::place::{ANYWHERE, Place};
 use crate::scope::Scopes;
-use crate::{DeclarationKind, Error, Facts, Lines, Location, Reason, Text, Value};
+use crate::{DeclarationKind, Error, ErrorKind, Facts, Lines, Location, Reason, Text, Value};
 
 /// The parser and its syntax tree, for a caller of [`read_with`] to name
 /// their types. Another version of them is a breaking change here.
@@ -111,19 +113,21 @@ impl Reader<'_> {
             let start = source.floor_char_boundary(span.start as usize);
             let end = source.ceil_char_boundary(span.end as usize);
             let at = self.lines.locate(start..end);
+            // What PHP reads and then refuses is no fault of the syntax.
+            let kind = match error.phase() {
+                Phase::Compile => ErrorKind::Refused,
+                Phase::Parse => ErrorKind::Syntax,
+            };
             self.facts.errors.push(Error {
-                code: error.code(),
-                reason: Reason::Parser(error.to_string()),
-                at,
+                parser: Some(error.code()),
+                ..Error::new(kind, Reason::parser(error), at)
             });
         }
         let read = self.tokens.readable.len();
         if read < whole {
-            self.facts.errors.push(Error {
-                code: "nesting-too-deep",
-                reason: Reason::TooDeepFromHere,
-                at: self.lines.locate(read..whole),
-            });
+            let at = self.lines.locate(read..whole);
+            let error = Error::new(ErrorKind::NestingTooDeep, Reason::TooDeepFromHere, at);
+            self.facts.errors.push(error);
         }
     }
 

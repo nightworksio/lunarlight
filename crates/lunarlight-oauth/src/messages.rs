@@ -22,6 +22,11 @@ pub(crate) const fn reason_refused() -> Message<'static> {
     Message::plain("oauth.reason.refused", "the service refused")
 }
 
+/// A rate limit is how many requests a service takes of one program in a time.
+pub(crate) const fn reason_rate_limited() -> Message<'static> {
+    Message::plain("oauth.reason.rate_limited", "the service's rate limit was reached")
+}
+
 /// The service is the one that gives out the tokens.
 pub(crate) const fn reason_busy() -> Message<'static> {
     Message::plain("oauth.reason.busy", "the service asked to be asked again later")
@@ -62,11 +67,6 @@ pub(crate) const fn reason_unsigned() -> Message<'static> {
     Message::plain("oauth.reason.unsigned", "the assertion could not be signed")
 }
 
-/// A request holds random bytes, so that nobody can guess it.
-pub(crate) const fn reason_unrandom() -> Message<'static> {
-    Message::plain("oauth.reason.unrandom", "no random bytes could be drawn")
-}
-
 /// The request was for the keys of a provider, or about a token.
 pub(crate) const fn reason_unanswered() -> Message<'static> {
     Message::plain("oauth.reason.unanswered", "nothing answered the request")
@@ -80,19 +80,6 @@ pub(crate) const fn reason_unknown_key() -> Message<'static> {
 /// The provider is the service people sign in at.
 pub(crate) const fn reason_unfit_key() -> Message<'static> {
     Message::plain("oauth.reason.unfit_key", "the provider publishes no key that fits how the token is signed")
-}
-
-/// It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes.
-pub(crate) fn part_limit(what: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
-    let most: Whole = most.into();
-    let english = if most.is_one() {
-        format!("{what}, which is {most} byte")
-    } else {
-        format!("{what}, which is {most} bytes")
-    };
-    Message::new("oauth.part.limit", english)
-        .public("what", what.said())
-        .public("most", most)
 }
 
 /// It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by.
@@ -122,15 +109,6 @@ pub(crate) fn part_number(what: &dyn Says, number: impl Into<Whole>) -> Message<
         .public("number", number)
 }
 
-/// It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400.
-pub(crate) fn part_status(what: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
-    let status: Whole = status.into();
-    let english = format!("{what}, status {status}");
-    Message::new("oauth.part.status", english)
-        .public("what", what.said())
-        .public("status", status)
-}
-
 /// It follows one of the messages under `reason`, or that with another part after it. The s stands for seconds.
 pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'_> {
     let seconds: Whole = seconds.into();
@@ -140,28 +118,12 @@ pub(crate) fn part_wait(what: &dyn Says, seconds: impl Into<Whole>) -> Message<'
         .public("seconds", seconds)
 }
 
-/// It follows one of the messages under `reason`, or that with another part after it. The reason is a message of its own, which says why nothing was signed.
-pub(crate) fn part_signer<'m>(what: &'m dyn Says, reason: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {reason}");
-    Message::new("oauth.part.signer", english)
-        .public("what", what.said())
-        .private("reason", reason.said())
-}
-
 /// It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`.
 pub(crate) fn part_endpoint<'m>(what: &'m dyn Says, endpoint: &'m str) -> Message<'m> {
     let english = format!("{what}, {endpoint}");
     Message::new("oauth.part.endpoint", english)
         .public("what", what.said())
         .public("endpoint", endpoint)
-}
-
-/// It follows one of the messages under `reason`, or that with another part after it. The fault is a message of its own that says what is wrong with the URL.
-pub(crate) fn part_fault<'m>(what: &'m dyn Says, fault: &'m dyn Says) -> Message<'m> {
-    let english = format!("{what}: {fault}");
-    Message::new("oauth.part.fault", english)
-        .public("what", what.said())
-        .public("fault", fault.said())
 }
 
 /// The access token is a text a program sends to show that it may use an API.
@@ -306,6 +268,12 @@ pub(crate) const fn explained_refused_what() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_refused_todo() -> Sentence<'static> {
     Sentence::plain("oauth.explained.refused.todo", "Check the client's credentials, the grant and the scope against the service's error code.")
+}
+
+/// OAuth is the name of the way a program is let in elsewhere. A rate limit is how many requests it takes of one program in a time.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_rate_limited_what() -> Sentence<'static> {
+    Sentence::plain("oauth.explained.rate_limited.what", "The rate limit of the OAuth service was reached.")
 }
 
 /// OAuth is the name of the way a program is let in elsewhere.

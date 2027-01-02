@@ -2,12 +2,14 @@
 //!
 //! [`violations`] names every edge the layers of a [`Table`] refuse, every
 //! crate of a framework that a crate outside it names, every adapter a core
-//! crate names for more than its tests, every runtime a core crate reaches,
+//! crate names for more than its tests, every host crate a core crate names
+//! for more than its tests, every runtime a core crate reaches,
 //! every outside crate a core crate names that its layer does not list,
 //! every outside crate a crate names that its own row does not list, every
 //! refused crate a crate names, every dev-only crate that is shipped, every
 //! optional-only crate that is required, and every crate cargo would
-//! publish where none may be. It
+//! publish where none may be. A backend is held to each rule of a core
+//! crate, and a core crate names it only where an adapter may be named. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
 //! graph built by hand as well as against the real one.
 //!
@@ -50,8 +52,8 @@ pub enum Violation {
         /// The crate of the same layer.
         to: String,
     },
-    /// A core crate naming an adapter as anything but a dev-dependency,
-    /// where its row does not list the adapter.
+    /// A core crate or a backend naming an adapter or a backend as anything
+    /// but a dev-dependency, where its row does not list it.
     Adapter {
         /// The core crate.
         from: String,
@@ -61,6 +63,15 @@ pub enum Violation {
         kind: Kind,
         /// The file the table is written in.
         table: &'static str,
+    },
+    /// A core crate naming a host crate as anything but a dev-dependency.
+    Host {
+        /// The core crate.
+        from: String,
+        /// The host crate.
+        to: String,
+        /// How it names it.
+        kind: Kind,
     },
     /// A crate outside the framework naming a crate of it, which no kind of
     /// dependency may.
@@ -77,8 +88,8 @@ pub enum Violation {
         /// The named crate.
         to: String,
     },
-    /// A core crate reaching a crate of [`Table::runtimes`] through its
-    /// normal dependencies.
+    /// A core crate or a backend reaching a crate of [`Table::runtimes`]
+    /// through its normal dependencies.
     Runtime {
         /// The core crate.
         from: String,
@@ -87,7 +98,7 @@ pub enum Violation {
         /// The dependencies that lead to it, ending with it.
         chain: Vec<String>,
     },
-    /// A core crate naming a crate from outside the table that
+    /// A core crate or a backend naming a crate from outside the table that
     /// [`Table::allows`] does not list for its layer, as anything but a
     /// dev-dependency.
     Outside {
@@ -185,13 +196,17 @@ impl fmt::Display for Violation {
                 f,
                 "{from} is a core crate and names {to}, an adapter, as {kind}; take the port and let the caller hand over the adapter, or list it in the row of {from} in {table}"
             ),
+            Self::Host { from, to, kind } => write!(
+                f,
+                "{from} is a core crate and names {to}, a host crate, as {kind}; leave the host to whoever runs {from}, and take what {from} needs of it as a port"
+            ),
             Self::Framework { from, to } => write!(
                 f,
                 "{from} depends on {to}, a crate of the framework above it; nothing outside the framework names one of its crates, so that what is below is whole without it"
             ),
             Self::Tooling { from, to } => write!(
                 f,
-                "{from} depends on {to}, and the tooling neither names nor is named by a component"
+                "{from} depends on {to}, and the tooling names no component its row does not list, and is named by none"
             ),
             Self::Runtime { from, what, chain } => write!(
                 f,
@@ -265,7 +280,7 @@ fn violations_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
                 found.extend(edge(table, from, to, dependency));
             }
         }
-        if from.role == Role::Core {
+        if from.role.is_core() {
             found.extend(runtimes(table, package));
         }
     }
@@ -337,9 +352,14 @@ fn ranks_by(table: &Facts, workspace: &Workspace) -> Vec<Violation> {
 
 /// Whether the rank of `from` is counted from `to`, which it names by
 /// `dependency`: a crate of its own layer that is not itself, not what its
-/// tests are written with, and not a sibling its row lists.
+/// tests are written with, not an adapter its row says its tests run over,
+/// and not a sibling its row lists. What its tests are written with and
+/// what they run over are counted where it is named as more than a
+/// dev-dependency.
 fn counted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> bool {
-    let tested = table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev;
+    let dev = dependency.kind == Kind::Dev;
+    let tested =
+        dev && (table.tested_with.contains(&to.name) || from.tested_over.contains(&to.name));
     to.rank == from.rank && to.name != from.name && !tested && !from.siblings.contains(&to.name)
 }
 
@@ -347,6 +367,11 @@ fn counted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> bo
 fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
     let named = || (from.name.to_owned(), to.name.to_owned());
     if from.name == to.name {
+        return None;
+    }
+    // A program of tests, as a fuzz harness is, runs whatever reads what it
+    // is handed, the framework's crates among them, and nobody takes it.
+    if runs(table, from.name, dependency) {
         return None;
     }
     // A framework is built over what is below it, and is taken by whoever
@@ -366,11 +391,15 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
-    // What the tooling's tests hold the workspace with, which its row lists.
-    if from.role == Role::Tooling
-        && from.siblings.contains(&to.name)
-        && dependency.kind == Kind::Dev
-    {
+    // What a crate's tests run over, which its row lists: an adapter stands
+    // a rank above what it adapts, so a crate beside that one is tested over
+    // it whatever the rank of each.
+    if from.rank == to.rank && from.tested_over.contains(&to.name) && dependency.kind == Kind::Dev {
+        return None;
+    }
+    // What the tooling reads and holds the workspace with, which its row
+    // lists. Nothing is built from the tooling, so none of it is shipped.
+    if from.role == Role::Tooling && from.siblings.contains(&to.name) {
         return None;
     }
     if from.role == Role::Tooling || to.role == Role::Tooling {
@@ -395,26 +424,47 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     })
 }
 
-/// The rule for an edge the layers allow from a core crate to an adapter.
+/// Whether `from` runs crates as a program of tests does
+/// ([`Table::runs_fakes`]), and names one as a dependency of its own.
+fn runs(table: &Facts, from: &str, dependency: &Dependency) -> bool {
+    table.runs_fakes.contains(&from) && dependency.kind == Kind::Normal
+}
+
+/// The rule for an edge the layers allow from a core crate or a backend to
+/// an adapter, a backend or a host crate.
 ///
 /// A core crate takes a port, and whoever calls it chooses what carries the
-/// port out and hands it over. One that names an adapter for more than its
-/// tests makes every caller carry that adapter, and the arithmetic or the
-/// runtime it is built on, whatever the caller chose. So it may only where
-/// its row lists the adapter. An adapter naming the crate it adapts, or the
-/// glue it shares with another, is no core crate's edge, and keeps to the
-/// layers alone.
+/// port out and hands it over. One that names an adapter or a backend for
+/// more than its tests makes every caller carry it, and the arithmetic or
+/// the runtime it is built on, whatever the caller chose. So it may only
+/// where its row lists it. A backend is held as a core crate is. An adapter
+/// naming the crate it adapts, or the glue it shares with another, is no
+/// core crate's edge, and keeps to the layers alone.
+///
+/// A host crate starts a process, binds a runtime or runs on one host, so a
+/// core crate that names one is no longer a crate every host can take, and
+/// for one like the opener no runtime rule would see it. No row may list
+/// one; only a core crate's tests may name it.
 fn adapted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
-    let named = from.role == Role::Core
-        && matches!(to.role, Role::Adapter { .. })
-        && dependency.kind != Kind::Dev
-        && !from.adapters.contains(&to.name);
-    named.then(|| Violation::Adapter {
-        from: from.name.to_owned(),
-        to: to.name.to_owned(),
-        kind: dependency.kind,
-        table: table.file,
-    })
+    if !from.role.is_core() || dependency.kind == Kind::Dev {
+        return None;
+    }
+    match to.role {
+        Role::Adapter { .. } | Role::Backend { .. } if !from.adapters.contains(&to.name) => {
+            Some(Violation::Adapter {
+                from: from.name.to_owned(),
+                to: to.name.to_owned(),
+                kind: dependency.kind,
+                table: table.file,
+            })
+        }
+        Role::Host => Some(Violation::Host {
+            from: from.name.to_owned(),
+            to: to.name.to_owned(),
+            kind: dependency.kind,
+        }),
+        Role::Core | Role::Adapter { .. } | Role::Backend { .. } | Role::Tooling => None,
+    }
 }
 
 /// Whether the table lists `to` as a crate of its own layer `from` may
@@ -423,15 +473,14 @@ fn listed(from: &Fact, to: &Fact) -> bool {
     if to.rank != from.rank {
         return false;
     }
-    let adapted = matches!(from.role, Role::Adapter { of } if of == to.name);
-    adapted || from.siblings.contains(&to.name)
+    from.role.of() == Some(to.name) || from.siblings.contains(&to.name)
 }
 
 /// What is wrong with one dependency by the name it names, whatever its
 /// layer: an outside crate the row of a crate does not list where it keeps
 /// a list of its own, or else the layer of a core crate does not, a refused
-/// crate, a dev-only crate that is shipped but by a crate that runs fakes
-/// as a normal dependency, and an optional-only crate that is required.
+/// crate, and, but where a program of tests names it, a dev-only crate that
+/// is shipped and an optional-only crate that is required.
 fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
     let shipped = dependency.kind != Kind::Dev;
@@ -442,7 +491,7 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
         Some(listed) => (leaves_out(listed), false),
         None => (
             false,
-            from.role == Role::Core && from.outside.is_some_and(leaves_out),
+            from.role.is_core() && from.outside.is_some_and(leaves_out),
         ),
     };
     let (from, to) = (from.name.to_owned(), dependency.name.clone());
@@ -469,8 +518,8 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
             what: reach.what,
         });
     }
-    let runs_fakes = table.runs_fakes.contains(&from.as_str()) && dependency.kind == Kind::Normal;
-    if table.dev_only.contains(&to.as_str()) && shipped && !runs_fakes {
+    let runs = runs(table, &from, dependency);
+    if table.dev_only.contains(&to.as_str()) && shipped && !runs {
         found.push(Violation::Shipped {
             from: from.clone(),
             to: to.clone(),
@@ -478,7 +527,7 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
         });
     }
     let required = dependency.kind == Kind::Normal && !dependency.optional;
-    if table.optional_only.contains(&to.as_str()) && required {
+    if table.optional_only.contains(&to.as_str()) && required && !runs {
         found.push(Violation::Required { from, to });
     }
     found

@@ -3,19 +3,20 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import { OPAQUE_SCHEMES, isEmail, isUrl } from '../src/address.ts';
 import { CLASS_MARKS, isCssClasses } from '../src/classes.ts';
+import { isColor } from '../src/color.ts';
 import { style } from '../src/identifier.ts';
 import {
     KINDS,
     PATTERN_KINDS,
-    READ,
+    MOST_READ,
     STYLES,
     THRESHOLDS,
     type Thresholds,
     kind,
 } from '../src/index.ts';
 import { MIME_TYPES, isMime, quoted } from '../src/mime.ts';
-import { UNIT_LETTERS, isNumber } from '../src/number.ts';
-import { EXTENSION, PATH_MARKS, isPath } from '../src/path.ts';
+import { MOST_UNIT_LETTERS, isNumber } from '../src/number.ts';
+import { MOST_EXTENSION, PATH_MARKS, isPath } from '../src/path.ts';
 import {
     ICU_CORE,
     ICU_LETTERS,
@@ -40,6 +41,7 @@ import {
     signals,
 } from '../src/regex.ts';
 import { written } from './answer.ts';
+import { quick } from '../../tools/quick.ts';
 
 /** What `text` is, as a vector writes it, by the thresholds a reader starts with or `thresholds`. */
 function of(text: string, thresholds?: Partial<Thresholds>): string {
@@ -63,7 +65,7 @@ function others(
 test("every table is the crate's", () => {
     expect({
         CLASS_MARKS,
-        EXTENSION,
+        MOST_EXTENSION,
         ICU_CORE,
         ICU_LETTERS,
         KINDS,
@@ -74,7 +76,7 @@ test("every table is the crate's", () => {
         PHP_CORE,
         PHP_LETTERS,
         PRINTF_CONVERSIONS,
-        READ,
+        MOST_READ,
         REGEX_FLAGS,
         REGEX_META,
         REGEX_SIGNALS,
@@ -85,14 +87,24 @@ test("every table is the crate's", () => {
             least_letters: THRESHOLDS.leastLetters,
             least_words: THRESHOLDS.leastWords,
         },
-        UNIT_LETTERS,
+        MOST_UNIT_LETTERS,
     }).toEqual(tables('prose'));
+});
+
+test('a colour is a hash and three, four, six or eight hex digits', () => {
+    const colours = ['#fff', '#FFFA', '#ff8800', '#Ff880080', '#000', '#1234'];
+    expect(others(isColor, true, colours)).toEqual([]);
+    const none = ['#', '#ff', '#fffff', '#fffffff', '#fffffffff', '#ggg', 'fff', '##fff', '#fff '];
+    expect(others(isColor, false, none)).toEqual([]);
 });
 
 test('the first kind that fits is the answer', () => {
     expect(of('')).toBe('blank');
     expect(of(' \t\r\n\u{a0}\u{3000}')).toBe('blank');
     expect(of('  Save  ')).toBe('prose');
+    expect(of('0xFF')).toBe('number');
+    expect(of('#ffffff')).toBe('color');
+    expect(of('#123')).toBe('color');
     expect(of('\thttps://example.com/a\n')).toBe('url');
     expect(of('mailto:someone@example.com')).toBe('url');
     expect(of('someone@example.com')).toBe('email');
@@ -167,7 +179,7 @@ test('prose is prose in any script', () => {
 });
 
 test('only the first bytes are read', () => {
-    const ones = '1'.repeat(READ);
+    const ones = '1'.repeat(MOST_READ);
     expect(of(`${ones}abcde`)).toBe('number');
     expect(of(`${ones.slice(4)}abcde`)).toBe('number');
     expect(of(`${ones.slice(5)}abcde`)).toBe('other');
@@ -405,6 +417,19 @@ test('a number is digits with a sign and a unit', () => {
         '1 m/s',
         '1 kilo/hour',
         '1\u{b5}m',
+        '1e10',
+        '1E10',
+        '-1.5e-3',
+        '6.02e+23',
+        '1e3 kg',
+        '2e',
+        '0xFF',
+        '0Xff',
+        '-0x1f',
+        '0b1010',
+        '0B1',
+        '0o755',
+        '0O7',
     ];
     expect(others(isNumber, true, numbers)).toEqual([]);
     const none = [
@@ -428,7 +453,14 @@ test('a number is digits with a sign and a unit', () => {
         '1 m/hours',
         '1\u{b0}/h',
         '1 m\u{b2}',
-        '1e10',
+        '1e+',
+        '1e-x',
+        'e10',
+        '0b2',
+        '0o8',
+        '0x1g',
+        '0x1.5',
+        '0b101 kg',
         '1/2',
         '\u{661}\u{662}',
         'a1',
@@ -860,4 +892,9 @@ test('an identifier is two words joined in one style', () => {
         '\u{e9}_a',
     ];
     expect(none.filter((text) => style(text) !== undefined)).toEqual([]);
+});
+
+test('a run of a million letters is read once', () => {
+    const run = 'y'.repeat(quick(1_000_000, 1000));
+    expect(runsOf(`${run}-`)).toEqual([run, '-']);
 });

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use http::header::CONTENT_LENGTH;
 use http::{Request, StatusCode};
-use lunarlight_testkit::{FakeTimer, answered};
+use lunarlight_testkit::{StoppedTimer, answered};
 
 use super::*;
 use crate::app::streaming::tests::measured;
@@ -68,7 +68,7 @@ fn app() -> App<()> {
         .limits(Limits::new().body(4).reading(bounds))
         .post("/measured", measured)
         .unwrap()
-        .post("/echo", |Body(body): Body| async move { body })
+        .post("/echo", |body: Body| async move { body.into_vec() })
         .unwrap()
 }
 
@@ -94,7 +94,7 @@ fn hand(
         unread,
         asked: Arc::clone(&asked),
     };
-    let answering = app.answer_from(head, body, FakeTimer::default(), admits);
+    let answering = app.answer_from(head, body, StoppedTimer::default(), admits);
     let handed = answered(answering).unwrap();
     let asked = asked.lock().unwrap().clone();
     (handed, asked)
@@ -172,4 +172,44 @@ fn a_body_that_could_not_be_read_is_refused_before_what_lets_it_in_is_asked() {
     assert_eq!(handed.response.status(), StatusCode::BAD_REQUEST);
     assert_eq!(handed.unread, unread);
     assert_eq!(*asked.lock().unwrap(), 0);
+}
+
+#[cfg(feature = "idempotency")]
+#[test]
+fn one_sent_again_waits_for_the_first_by_the_timer_its_host_hands_over() {
+    use lunarlight_store::Once;
+    use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock};
+
+    let keys = vec!["once".to_owned()];
+    let once = Once::new(
+        FakeKv::default(),
+        StoppedClock::default(),
+        FakeRandom::seeded(1),
+        keys,
+    );
+    let caller = |_: http::Method| Some("7".to_owned());
+    let idempotent = crate::Idempotent::new(once, caller).waiting(Duration::from_millis(60));
+    let group = crate::Group::new("/paid").idempotent(idempotent);
+    let never = std::future::pending::<&'static str>;
+    let app = App::new(())
+        .group(group, |app| app.post("", never))
+        .unwrap();
+    let timer = StoppedTimer::default();
+    let answering = || {
+        let request = Request::post("/paid").header("idempotency-key", "a");
+        let (head, ()) = request.body(()).unwrap().into_parts();
+        let body = Held {
+            bytes: Vec::new(),
+            unread: None,
+            asked: Arc::default(),
+        };
+        app.answer_from(head, body, timer.clone(), None)
+    };
+    assert!(lunarlight_port::poll_once(answering()).is_pending());
+    let handed = timer.ran(answering()).unwrap();
+    assert_eq!(kind(&handed.response), "idempotency_key_busy");
+    // The first is that of the key the first holds, to hold it for longer.
+    let held = Duration::from_hours(8);
+    let waits = [held, Duration::from_millis(50), Duration::from_millis(10)];
+    assert_eq!(timer.waits(), waits);
 }

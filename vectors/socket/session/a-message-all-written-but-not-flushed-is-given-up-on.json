@@ -1,0 +1,33 @@
+{
+  "component": "socket",
+  "case": "session/a-message-all-written-but-not-flushed-is-given-up-on",
+  "input": {
+    "role": "server",
+    "steps": [
+      {
+        "text": "hi"
+      },
+      {
+        "writes": 4
+      },
+      {
+        "ping": null
+      },
+      {
+        "torn": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "written": "81026869"
+      },
+      {
+        "error": "a frame was cut off as it was sent"
+      },
+      true
+    ]
+  }
+}

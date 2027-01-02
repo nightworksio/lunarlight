@@ -121,7 +121,7 @@
             5,
             6
           ],
-          "code": "syntax"
+          "kind": "syntax"
         }
       ],
       "strings": [

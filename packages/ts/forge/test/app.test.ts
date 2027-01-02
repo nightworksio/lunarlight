@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { secondIn } from '@nightworksio/lunarlight-bytes';
+import { secondIn } from '@nightworksio/lunarlight-shared';
 import { CryptoError, type Sign } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';

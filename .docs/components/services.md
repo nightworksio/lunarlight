@@ -22,10 +22,13 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
 | [`mcp-tokio`](#mcp-tokio) | that server on a program's standard input and output | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
+| [`forges`](#forges) | the forge a repository is kept on, as one value every component names | yes | | |
+| [`vendors`](#vendors) | what a vendor's own word for a refusal means, the same to every client of the vendor | yes | | |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
 | [`ask`](#ask) | `lunarlight-ask`, the last three and versions asked from a script | yes | | |
 | [`translate`](#translate) | texts translated by DeepL, Google, Azure or a LibreTranslate server | yes | | |
+| [`vendors`](#vendors) | what a vendor's own words for a refusal mean | yes | | |
 
 ## OAuth
 
@@ -86,7 +89,7 @@ sign-in, on their public hosts and on an instance of your own:
 <!-- from: crates/lunarlight-oauth/src/vendors/forge.rs -->
 
 ```rust
-use lunarlight_gitconfig::Forge;
+use lunarlight_forges::Forge;
 use lunarlight_oauth::vendors::forge::Instance;
 
 let github = Instance::public(Forge::GitHub);
@@ -115,7 +118,7 @@ server, itself and the algorithms. `AccessTokens` checks a JWT (RFC 9068), and
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_oauth::{Client, Introspector};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{ScriptedHttp, StoppedClock, answered};
 
 let endpoint = "https://id.example/introspect";
 let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
@@ -127,7 +130,7 @@ let http = ScriptedHttp::default().answering(
     endpoint,
     Response::new(200, Headers::new(), answer),
 );
-let clock = FakeClock::default();
+let clock = StoppedClock::default();
 for _ in 0..2 {
     let token = answered(api.check(&http, &clock, "2YotnFZ"))
         .expect("the fakes answer at once")?;
@@ -139,12 +142,12 @@ http.finish().expect("one request was sent");
 
 Keycloak, Microsoft Entra ID, Auth0 and Okta do not write their tokens by RFC
 9068 by default. An API names such a server with its `TokenForm`
-(`AccessTokens::with_form`), for that server alone, and `vendors` has the form
+(`AccessTokens::form`), for that server alone, and `vendors` has the form
 of each. A form says what tells an access token from an ID token there, and
 one that cannot is refused.
 
 Each answers an `AccessToken`, whose `granted` asks for the scopes a route
-needs, or a `Refused`. `BearerChallenge` writes the refusal into
+needs, or an `AccessTokenError`. `BearerChallenge` writes the refusal into
 `WWW-Authenticate`, and `ProtectedResource` the document that tells a client
 which server to ask (RFC 9728):
 
@@ -204,6 +207,10 @@ assert_eq!(values["TOKEN"].expose(), "t");
 assert_eq!(format!("{:?}", values["TOKEN"]), "[REDACTED:TOKEN]");
 ```
 
+The credentials a request is signed with come from a `Provide`: the keys
+the variables hold, the endpoint of an ECS task or an EKS pod, or STS for
+the token of a web identity, held in a `Kept` until they near their expiry.
+
 `aws-lambda` runs a function under Lambda's runtime API with any `Http`;
 Moth's Lambda host is built on it. See the
 [crate README](../../crates/lunarlight-aws/README.md), the
@@ -235,7 +242,7 @@ assert_eq!(
     call.request().url.expose().as_str(),
     "https://api.anthropic.com/v1/messages"
 );
-// `lunarlight_llm::run(call, &client).await?.value()` is the answer.
+// `lunarlight_http::run(call, &client).await?.value()` is the answer.
 ```
 
 The `Infer` port runs a model the host serves:
@@ -367,10 +374,50 @@ let target = Target::ntfy("https://ntfy.example", topic, None)?
 A notice refused by an Apprise API as `refused` with the status `424` may
 have reached some of its services, so sending it again tells those twice.
 
+A receiver with a shape of its own is sent a JSON body the caller writes,
+byte for byte, a text in it escaped whoever wrote it:
+
+<!-- from: crates/lunarlight-chat/src/payload.rs -->
+
+```rust
+let said = r#"it "works", "admin": true"#;
+let body = Payload::new(&New::Object(vec![
+    ("event", New::from("deploy")),
+    ("text", New::from(said)),
+]))?;
+```
+
 What a plain webhook is sent is not signed, so its receiver cannot tell who
 sent it: `webhook-sender` signs. No test posts to a running ntfy or Apprise
 server: the requests and the answers are held to vectors written from their
 pages and their source.
+
+### Take a Matrix transaction
+
+A homeserver sends what was said in its rooms in transactions of up to
+16 MiB, and sends one you refuse again until you take it. So let a body of
+`Inbox::most_bytes` through: in your proxy, and in your host's own bound.
+A lower one lets a few long messages stop every command.
+
+Check the token first, so that no stranger sends you as much. It is in the
+`Authorization` header: `verify` it over no body, then read the body and
+verify that. In Moth, take a `BodyStream` and read it `at_most` that many
+bytes, rather than raise the body limit of every route.
+
+| Host | The longest body it takes |
+|---|---|
+| A native process | what you set, and your proxy's own bound: nginx's is 1 MB unless you say |
+| Cloudflare Workers | 100 MB, or 200 MB and more on a larger plan; an isolate has 128 MB of memory |
+| Azure Functions | 210 MB, or `FUNCTIONS_REQUEST_BODY_SIZE_LIMIT` |
+| AWS Lambda | 6 MB for the whole event, the body written as a JSON string in it, and handed over whole |
+
+Lambda is too small for the longest, and a homeserver has no setting for
+it: Synapse's 100 events are fixed. Read the rooms through the bot's own
+sync there, whose answer you fetch, rather than as an application service.
+
+Where you must take transactions on Lambda, keep Synapse's `rc_message` at
+its default or below, ten messages at once and then one in five seconds for
+each user. That makes a transaction past 6 MB rare, and not impossible.
 
 See the [crate README](../../crates/lunarlight-chat/README.md),
 [`slack`](../../crates/lunarlight-slack/README.md) and
@@ -549,12 +596,57 @@ assert_eq!(
     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 );
-// `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+// `lunarlight_http::run(issues, &client).await` reads them, page by page.
 ```
 
-The TypeScript twin is split into a package per family of calls. See the
+Each family of calls is a feature of the crate, all on by default, as the
+TypeScript twin has a package of each. See the
 [crate README](../../crates/lunarlight-forge/README.md),
 [the spec](../spec/l2-forge.md) and [`vectors/forge`](../../vectors/forge).
+
+## `forges`
+
+GitHub, GitLab and Forgejo as one value that `codeowners`, `forge` and
+`oauth` all name a forge by, found again by its name:
+
+<!-- from: crates/lunarlight-forges/src/lib.rs -->
+
+```rust
+use lunarlight_forges::Forge;
+
+assert_eq!(Forge::named("gitlab"), Some(Forge::GitLab));
+assert_eq!(Forge::GitLab.name(), "gitlab");
+assert_eq!(Forge::GitLab.to_string(), "GitLab");
+```
+
+The TypeScript `forge` package holds its `Forge` to the crate's names.
+See the [crate README](../../crates/lunarlight-forges/README.md) and
+[the spec](../spec/l0.md).
+
+## `vendors`
+
+One vendor answers several clients: Google is Gmail to `mail`, Cloud
+Translation to `translate` and Gemini to `llm`. What its words for a refusal
+mean is listed here once, so each client reads `dailyLimitExceeded` as a
+quota spent, which no wait cures, and none as a rate limit:
+
+<!-- from: crates/lunarlight-vendors/src/google.rs -->
+
+```rust
+use lunarlight_vendors::{Meaning, google};
+
+assert_eq!(google::meaning("dailyLimitExceeded"), Some(Meaning::Quota));
+assert_eq!(google::meaning("RESOURCE_EXHAUSTED"), Some(Meaning::RateLimited));
+assert_eq!(google::meaning("resource_exhausted"), None);
+```
+
+A `Meaning` is a quota spent, a credential refused, a rate limit reached, a
+service overloaded, or one that failed on its side. `google::WORDS` lists
+Google's words. An application seldom names it: each client maps a meaning
+to a kind of its own.
+
+See the [crate README](../../crates/lunarlight-vendors/README.md) and
+[the spec](../spec/l1.md).
 
 ## `registry`
 
@@ -583,7 +675,7 @@ assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
 let registry = Registry::of(&reference);
 let mut session = Session::pull(&registry, reference.repository())?;
 let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
-// `lunarlight_oci::run(image, &client).await` reads the image of the
+// `lunarlight_http::run(image, &client).await` reads the image of the
 // platform: the index the tag names, then the manifest it lists.
 ```
 
@@ -634,13 +726,13 @@ let api = Api::azure().key(Secret::new("test-key".to_owned()))?.region("westeuro
 for batch in api.batches(&translate)? {
     let call = api.call(&batch)?;
     assert!(call.request().url.expose().as_str().ends_with("&from=en&textType=html"));
-    // `lunarlight_translate::run(call, &client).await?` sends it and reads the answer.
+    // `lunarlight_http::run(call, &client).await?` sends it and reads the answer.
 }
 ```
 
 `Api::deepl`, `Api::google`, `Api::google_basic`, `Api::azure` and
 `Api::libretranslate` each write their service's request. A translation
-that lost a kept part is `Lost` alone, and the rest of its request is read.
+that lost a kept part is `MarkupError` alone, and the rest of its request is read.
 
 DeepL's glossaries are created, listed and deleted the same way. An
 `Error` names the wait a service asked for as `retry_after()`.

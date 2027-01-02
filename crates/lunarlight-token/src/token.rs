@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_crypto::encode_base64url;
+use lunarlight_encoding::encode_base64url;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 

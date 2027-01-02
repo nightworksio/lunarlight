@@ -8,6 +8,8 @@
 
 use std::collections::HashMap;
 
+use lunarlight_said::Message;
+
 use crate::code::Code;
 use crate::messages;
 use crate::problem::Problem;
@@ -32,9 +34,10 @@ impl Repeated {
         self.times
     }
 
-    /// How the count is said, or nothing where there is nothing to say: once
-    /// is just the problem, and "1 time" reads as a mistake in whatever shows
-    /// it.
+    /// How the count is said, a message, so that it is put into the language
+    /// the problem beside it is read in; or nothing where there is nothing to
+    /// say: once is just the problem, and "1 time" reads as a mistake in
+    /// whatever shows it.
     ///
     /// ```
     /// lunarlight_problem::codes! {
@@ -45,13 +48,14 @@ impl Repeated {
     ///
     /// let closed = Problem::new(ACME_E0001, "The warehouse is closed.", "Nothing ships.", "Wait.");
     /// let once = folded([closed.clone()]);
-    /// assert_eq!(once[0].said(), None);
+    /// assert_eq!(once[0].times_said(), None);
     /// let twice = folded([closed.clone(), closed]);
-    /// assert_eq!(twice[0].said().as_deref(), Some("this happened 2 times"));
+    /// let said = twice[0].times_said().expect("it came twice");
+    /// assert_eq!(said.english(), "this happened 2 times");
     /// ```
     #[must_use]
-    pub fn said(&self) -> Option<String> {
-        (self.times > 1).then(|| messages::folded_times(self.times).to_string())
+    pub fn times_said(&self) -> Option<Message<'static>> {
+        (self.times > 1).then(|| messages::folded_times(self.times))
     }
 }
 

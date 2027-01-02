@@ -9,6 +9,7 @@ use super::*;
 fn each_kind_has_its_name_and_says_what_is_wrong() {
     let cases = [
         (Kind::Endpoint, "endpoint", "2048 bytes"),
+        (Kind::Service, "service", "push service"),
         (Kind::Subscription, "subscription", "4096 bytes"),
         (Kind::Keys, "keys", "p256dh or auth"),
         (Kind::Topic, "topic", "1 to 32"),
@@ -41,7 +42,7 @@ fn a_refusal_of_a_key_or_a_port_says_its_own_reason() {
     let refused = CryptoError::Refused { name: None };
     let error = Error::refused(Kind::Signing, refused.clone());
     assert_eq!(error.crypto(), Some(&refused));
-    assert_eq!(error.said().id(), "webpush.because");
+    assert_eq!(error.said().id(), "said.joined.because");
     assert_eq!(error.to_string(), format!("{}: {refused}", Kind::Signing));
     assert_eq!(error.source().unwrap().to_string(), refused.to_string());
 }

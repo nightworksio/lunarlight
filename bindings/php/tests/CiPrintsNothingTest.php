@@ -47,6 +47,24 @@ final class CiPrintsNothingTest extends TestCase
             ],
             Ci\IdToken::class => [null, self::TOKEN],
             Ci\Log::class => [null, self::TOKEN],
+            Ci\LogLine::class => [
+                static function (): object {
+                    $line = new Ci\LogLine();
+                    $line->written(self::TOKEN, false);
+
+                    return $line;
+                },
+                self::TOKEN,
+            ],
+            Ci\Annotation::class => [
+                static fn(): object => new Ci\Annotation(Ci\Level::Error, self::TOKEN)->title(self::PATH),
+                self::TOKEN,
+                self::PATH,
+            ],
+            Ci\OutputError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Ci\Log::output('n', self::TOKEN, 'n')),
+                self::TOKEN,
+            ],
         ];
     }
 

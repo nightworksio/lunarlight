@@ -1,7 +1,7 @@
 // An RFC 3339 timestamp, read to the nanosecond as the Rust crate reads one.
 import { expect, test } from 'vitest';
 
-import { LATEST_INSTANT } from '@nightworksio/lunarlight-bytes';
+import { LATEST_INSTANT } from '@nightworksio/lunarlight-shared';
 
 import { EARLIEST_TIMESTAMP, timestamp } from '../src/index.ts';
 

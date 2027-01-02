@@ -1,5 +1,6 @@
 //! Why bytes are not a tar archive this reader takes.
 
+use lunarlight_lines::{ByteReason, ByteRefusal};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -14,7 +15,7 @@ pub enum Kind {
         most: usize,
     },
     /// An entry, or a header that says more of the entry after it, holds
-    /// more than `most` bytes.
+    /// more than `most` bytes, each of its own bound.
     EntryTooLarge {
         /// The most bytes one entry may hold.
         most: u64,
@@ -53,8 +54,10 @@ pub enum Kind {
     /// A header's checksum is not the sum of its bytes.
     Checksum,
     /// A header is not written as tar writes one: a number is none, its
-    /// format is not one of ustar's, GNU's or the first tar's, or a pax
-    /// record is not `<length> <key>=<value>` and a line end.
+    /// format is not one of ustar's, GNU's or the first tar's, a pax
+    /// record is not `<length> <key>=<value>` and a line end, or an entry
+    /// that holds no bytes (a directory, a link, a device or a pipe) says
+    /// a size that is not 0.
     Header,
     /// The archive ends before the two empty blocks that mark its end, in
     /// a header, in what an entry holds, or after a header that says more
@@ -63,6 +66,10 @@ pub enum Kind {
     /// An entry is of a type this reader does not know the layout of, a
     /// sparse file among them.
     Unsupported,
+    /// An archive is written of an entry that was not given as many bytes as
+    /// it says it holds: fewer, before the next entry or the end, or more.
+    /// It is said at the entry's number, counted from 1.
+    WrongSize,
 }
 
 impl Kind {
@@ -86,6 +93,7 @@ impl Kind {
             Self::Header => "header",
             Self::Truncated => "truncated",
             Self::Unsupported => "unsupported",
+            Self::WrongSize => "wrong_size",
         }
     }
 }
@@ -108,59 +116,43 @@ impl Kind {
             Self::Header => messages::kind_header(),
             Self::Truncated => messages::kind_truncated(),
             Self::Unsupported => messages::kind_unsupported(),
+            Self::WrongSize => messages::kind_wrong_size(),
         }
     }
 }
 
 lunarlight_said::says!(Kind);
 
-/// Why bytes are not a tar archive this reader takes, and at which header.
+impl ByteReason for Kind {
+    fn name(self) -> &'static str {
+        Self::name(self)
+    }
+
+    fn is_limit(self) -> bool {
+        matches!(
+            self,
+            Self::TooManyEntries { .. }
+                | Self::EntryTooLarge { .. }
+                | Self::TooLarge { .. }
+                | Self::PathTooLong { .. }
+                | Self::TooDeep { .. }
+        )
+    }
+
+    fn placed(at: usize, fault: &Self) -> Message<'_> {
+        messages::at_header(at, fault)
+    }
+}
+
+/// Why bytes are not a tar archive this reader takes, and at which header:
+/// its [`Kind`] and the header [`at`](ByteRefusal::at), counted from 1 and
+/// counting every header, those that say more of the entry after them too.
+/// For an archive that ends early it is the last header read, which is 0
+/// where none was.
 ///
 /// It holds nothing of the archive: a path in one is a stranger's text,
 /// and an error is the thing most often printed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Error {
-    kind: Kind,
-    header: usize,
-}
-
-impl Error {
-    /// A refusal at the header numbered `header`.
-    pub(crate) const fn at(kind: Kind, header: usize) -> Self {
-        Self { kind, header }
-    }
-
-    /// What is wrong.
-    #[must_use]
-    pub const fn reason(&self) -> Kind {
-        self.kind
-    }
-
-    /// The name of what is wrong, as [`Kind::name`] gives it.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    /// The header it was found at, counted from 1 and counting every
-    /// header, those that say more of the entry after them too. For an
-    /// archive that ends early it is the last header read, which is 0
-    /// where none was.
-    #[must_use]
-    pub const fn header(&self) -> usize {
-        self.header
-    }
-}
-
-impl Error {
-    fn message(&self) -> Message<'_> {
-        messages::at_header(self.header, &self.kind)
-    }
-}
-
-lunarlight_said::says!(Error);
-
-impl std::error::Error for Error {}
+pub type Error = ByteRefusal<Kind>;
 
 #[cfg(test)]
 mod tests {
@@ -224,12 +216,17 @@ mod tests {
                 "unsupported",
                 "an entry is of a type that is not read",
             ),
+            (
+                Kind::WrongSize,
+                "wrong_size",
+                "an entry was not given as many bytes as it says it holds",
+            ),
         ];
         for (at, (kind, name, message)) in cases.into_iter().enumerate() {
-            let error = Error::at(kind, at);
+            let error = Error::new(kind, at);
             assert_eq!(error.kind(), name);
             assert_eq!(error.reason(), kind);
-            assert_eq!(error.header(), at);
+            assert_eq!(error.at(), at);
             assert_eq!(error.to_string(), format!("header {at}: {message}"));
         }
     }

@@ -27,11 +27,7 @@ export class CheckSuite {
         this.#of = fields;
     }
 
-    /**
-     * The check suite `node` describes, as GitHub writes one.
-     *
-     * @internal
-     */
+    /** The check suite `node` describes, as GitHub writes one. */
     static read(node: Node): CheckSuite {
         const found = members(node);
         const status = maybeText(found, 'status') ?? 'queued';

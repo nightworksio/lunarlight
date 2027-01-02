@@ -1,0 +1,29 @@
+{
+  "component": "schema",
+  "case": "suite/optional/ecmascript-regex/patternproperties-with-ascii-ranges",
+  "input": {
+    "description": "patternProperties with ASCII ranges",
+    "schema": "{\"type\": \"object\", \"patternProperties\": {\"[a-z]cole\": {}}, \"additionalProperties\": false}",
+    "tests": [
+      {
+        "description": "literal unicode character in json string",
+        "data": "{\"l'\\u00e9cole\": \"pas de vraie vie\"}"
+      },
+      {
+        "description": "unicode character in hex format in string",
+        "data": "{\"l'\\u00e9cole\": \"pas de vraie vie\"}"
+      },
+      {
+        "description": "ascii characters match",
+        "data": "{\"l'ecole\": \"pas de vraie vie\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false,
+      true
+    ]
+  }
+}

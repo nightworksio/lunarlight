@@ -9,7 +9,7 @@ use hyper::body::{Frame, Incoming};
 use hyper::server::conn::http2 as server;
 use hyper::service::service_fn;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub, SilentHost};
+use lunarlight_testkit::{FakeRandom, FakeScrub, SilentHost, StoppedClock};
 use lunarlight_trace::{Endpoint, Kind, Signal, Tracing, grpc};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -141,13 +141,13 @@ async fn answered(
         .unwrap()
 }
 
-fn client() -> Grpc {
-    Grpc::new(&Accepting::PUBLIC).unwrap()
+fn client() -> GrpcHttp {
+    GrpcHttp::new(&Accepting::PUBLIC).unwrap()
 }
 
 /// A tracer of the service `notes` sending to `endpoint`.
 fn tracer(endpoint: Endpoint) -> lunarlight_trace::Tracer {
-    let clock = FakeClock::at("2026-12-15T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-15T09:00:00Z".parse().unwrap());
     Tracing::new("notes", endpoint, FakeScrub::shipped()).start(clock, FakeRandom::seeded(3))
 }
 
@@ -266,7 +266,7 @@ async fn an_https_collector_that_does_not_answer_tls_is_not_reached() {
 
 /// What a request with `connect` to a collector that never answers TLS
 /// came to on `grpc`, given five seconds at most.
-async fn unanswered_with(grpc: &Grpc, connect: Duration) -> HttpError {
+async fn unanswered_with(grpc: &GrpcHttp, connect: Duration) -> HttpError {
     let silent = SilentHost::bound().unwrap();
     let url = format!("https://localhost:{}/x", silent.port());
     let request = Request {
@@ -307,8 +307,8 @@ fn certified(alpn: &[&[u8]]) -> (TlsAcceptor, [u8; lunarlight_native::PIN]) {
 }
 
 /// A client that accepts the certificate of `pin` alone.
-fn pinned(pin: [u8; lunarlight_native::PIN]) -> Grpc {
-    Grpc::new(&Accepting {
+fn pinned(pin: [u8; lunarlight_native::PIN]) -> GrpcHttp {
+    GrpcHttp::new(&Accepting {
         pins: Some(vec![pin]),
         ..Accepting::PUBLIC
     })
@@ -364,6 +364,20 @@ async fn a_connection_is_kept_per_origin_and_made_again_once_it_closed() {
     }
     grpc.send(to(&one.origin)).await.unwrap();
     assert_eq!(one.accepted.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn two_first_requests_to_one_origin_keep_one_connection() {
+    let one = serving(Vec::new(), "0", None).await;
+    let grpc = client();
+    let to = || Request::new(Method::Post, SecretText::plain(format!("{}/x", one.origin)));
+    let (first, second) = tokio::join!(grpc.send(to()), grpc.send(to()));
+    first.unwrap();
+    second.unwrap();
+    assert_eq!(grpc.connections().len(), 1);
+    grpc.send(to()).await.unwrap();
+    assert_eq!(grpc.connections().len(), 1);
+    assert_eq!(one.seen.lock().unwrap().len(), 3);
 }
 
 #[test]

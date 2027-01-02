@@ -1,0 +1,23 @@
+{
+  "component": "yaml",
+  "case": "edit/put/a-mapping-and-a-sequence",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "b"
+    ],
+    "value": {
+      "$mapping": [
+        [
+          "k",
+          [
+            "x"
+          ]
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "a: 1\nb:\n  k:\n    - x\n"
+  }
+}

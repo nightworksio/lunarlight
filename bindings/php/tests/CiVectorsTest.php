@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Lunarlight\Ci\Annotation;
 use Lunarlight\Ci\Ask;
 use Lunarlight\Ci\Asking;
 use Lunarlight\Ci\IdToken;
 use Lunarlight\Ci\IdTokenError;
+use Lunarlight\Ci\Level;
 use Lunarlight\Ci\Log;
+use Lunarlight\Ci\LogLine;
+use Lunarlight\Ci\OutputError;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
@@ -22,21 +26,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 /**
- * The vectors of `vectors/ci/` the extension carries, `id-token/` and `json/`, answered by its
- * classes. What each holds is at the head of `crates/lunarlight-ci/tests/vectors.rs`.
+ * The vectors of `vectors/ci/` the extension carries, answered by its classes: the run's ID token
+ * (`id-token/`), and what a job writes to its log (`json/`, `log/`, `mask/`, `annotation/`,
+ * `output/` and `summary/`). What each holds is at the head of `crates/lunarlight-ci/tests/vectors.rs`;
+ * the kinds the extension passes over each say why where they are, by a marker beside them.
  */
 final class CiVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ci';
-
-    /**
-     * What a job's variables say of its run, what it writes to its log and its summary, its
-     * workflow and its CI's results service, which are Rust's alone (SPEC.md 2.3).
-     */
-    protected const array PASSED_OVER = [
-        'action/', 'annotation/', 'continuing/', 'inert/', 'inline/', 'job/', 'log/', 'mask/', 'output/',
-        'results/', 'summary/', 'uses/', 'workflow/',
-    ];
 
     /** The kind of the vector being answered: the first directory of its case. */
     private string $kind = '';
@@ -59,12 +56,72 @@ final class CiVectorsTest extends VectorsTestCase
 
             return ['ok' => Log::inertJson($input->text('text'), $limits)];
         }
+        $written = match ($this->kind) {
+            'log' => self::log($input),
+            'mask' => array_map(
+                static fn(Secret $mask): string => $mask->expose(),
+                Log::masks(new Secret($input->text('secret'))),
+            ),
+            'annotation' => (string) self::annotation($input),
+            'summary' => Log::summary(
+                $input->text('head'),
+                $input->texts('sections'),
+                $input->text('left_out'),
+                $input->has('within') ? $input->number('within') : null,
+            ),
+            'output' => self::outputOf($input),
+            default => null,
+        };
+        if ($written !== null) {
+            return $written instanceof OutputError ? ['error' => $written->kind()] : ['ok' => $written];
+        }
         try {
             return ['ok' => self::token($input)];
         } catch (IdTokenError $refused) {
             $places = ['most_bytes' => $refused->most, 'fault' => $refused->fault?->value];
 
             return ['error' => $refused->kind(), ...array_filter($places, static fn(mixed $at): bool => $at !== null)];
+        }
+    }
+
+    /** @return list<string> what each write of the vector wrote to one line */
+    private static function log(Input $input): array
+    {
+        $line = new LogLine();
+        $written = [];
+        foreach ($input->list('writes') as $write) {
+            self::assertIsArray($write);
+            [$text, $ended] = $write;
+            self::assertIsString($text);
+            self::assertIsBool($ended);
+            $written[] = $line->written($text, $ended);
+        }
+
+        return $written;
+    }
+
+    /** The annotation the vector describes. */
+    private static function annotation(Input $input): Annotation
+    {
+        $annotation = new Annotation(Level::from($input->text('level')), $input->text('message'));
+        $title = $input->maybe('title');
+        $file = $input->maybe('file');
+        $annotation = $title === null ? $annotation : $annotation->title($title);
+        $annotation = $file === null ? $annotation : $annotation->file($file);
+        $annotation = $input->has('line') ? $annotation->line($input->number('line')) : $annotation;
+        $annotation = $input->has('end_line') ? $annotation->endLine($input->number('end_line')) : $annotation;
+        $annotation = $input->has('column') ? $annotation->column($input->number('column')) : $annotation;
+
+        return $input->has('end_column') ? $annotation->endColumn($input->number('end_column')) : $annotation;
+    }
+
+    /** What a step appends to its output file, or why it cannot. */
+    private static function outputOf(Input $input): string|OutputError
+    {
+        try {
+            return Log::output($input->text('name'), $input->text('value'), $input->text('delimiter'));
+        } catch (OutputError $refused) {
+            return $refused;
         }
     }
 

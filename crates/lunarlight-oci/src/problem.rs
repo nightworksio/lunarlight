@@ -1,19 +1,17 @@
 //! A reference that cannot be read, or a registry that cannot be read from
 //! or pushed to, explained.
 
+use lunarlight_http::ServiceAnswer;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What it means that the caller's own input was refused: nothing was
-/// asked of the registry.
-const UNASKED: &str = "Nothing was asked of the registry.";
-
-/// What it means that the registry was asked and its answer refused.
-const REFUSED: &str = "Nothing the registry answered was used.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
+        // Nothing was asked of the registry where the caller's own input was
+        // refused, and nothing it answered was used where it was asked.
+        let unasked = ServiceAnswer::explained_unasked();
+        let refused = ServiceAnswer::explained_unused();
         let (what, means, todo) = match self.reason() {
             Kind::Empty
             | Kind::TooLong
@@ -24,57 +22,49 @@ impl Explain for Error {
             | Kind::UnsupportedAlgorithm
             | Kind::BadPlatform
             | Kind::BadUrl => (
-                "The image, the registry or the platform is not written as a registry reads it.",
-                UNASKED,
-                "Write it as `registry/repository:tag@sha256:…`, the registry as a URL of its origin, and the platform as `os/architecture`.",
+                messages::explained_written_what(),
+                unasked,
+                messages::explained_written_todo(),
             ),
             Kind::BadCredentials => (
-                "The credential cannot be sent as HTTP Basic.",
-                UNASKED,
-                "Give a username without a `:`, and a username and a password without control characters.",
+                messages::explained_credentials_what(),
+                unasked,
+                messages::explained_credentials_todo(),
             ),
             Kind::Unauthorized | Kind::UntrustedRealm => (
-                "The registry asks for a credential this cannot give.",
-                REFUSED,
-                "Give a username and token that may read or push the repository, and name the registry's token service where it is at another origin.",
+                messages::explained_unauthorized_what(),
+                refused,
+                messages::explained_unauthorized_todo(),
             ),
             Kind::NoCredentials => (
-                "The registry asks for a username and a password, and none were given.",
-                REFUSED,
-                "Give the registry credentials that may read or push the repository.",
+                messages::explained_no_credentials_what(),
+                refused,
+                messages::explained_no_credentials_todo(),
             ),
             Kind::Redirected | Kind::Elsewhere => (
-                "The registry leads to an origin it was not given.",
-                REFUSED,
-                "Name that origin for the registry where it is the registry's own storage.",
+                messages::explained_elsewhere_what(),
+                refused,
+                messages::explained_elsewhere_todo(),
             ),
             Kind::WrongDigest | Kind::WrongSize => (
-                "The registry answered content other than what was asked for.",
-                REFUSED,
-                "Check the digest asked for, and report the registry if it is right.",
+                messages::explained_content_what(),
+                refused,
+                messages::explained_content_todo(),
             ),
             Kind::NoPlatform => (
-                "The image is not built for the platform asked for.",
-                REFUSED,
-                "Choose a platform the image is built for, or an image built for it.",
+                messages::explained_no_platform_what(),
+                refused,
+                messages::explained_no_platform_todo(),
             ),
             Kind::TooMany => (
-                "The registry lists more tags or repositories than are read.",
-                REFUSED,
-                "Raise the limit on tags or repositories, or name another repository.",
+                messages::explained_too_many_what(),
+                refused,
+                messages::explained_too_many_todo(),
             ),
-            Kind::Unanswered(_) => (
-                "The registry did not answer.",
-                "The request may or may not have reached it.",
-                "Check that the registry can be reached from here, then try again.",
-            ),
-            _ => (
-                "The registry's answer cannot be read.",
-                REFUSED,
-                "Try again later, and report the registry if it answers the same.",
-            ),
+            Kind::Unanswered(_) => ServiceAnswer::explained_unanswered(),
+            _ => ServiceAnswer::explained_unread(),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -82,6 +72,7 @@ impl Explain for Error {
 mod tests {
     use super::*;
     use lunarlight_http::UnansweredKind;
+    use lunarlight_said::{Said, Says as _};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -90,29 +81,60 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        for (kind, what) in [
-            (Kind::BadTag, "The image, the registry"),
-            (Kind::Unauthorized, "The registry asks for a credential"),
-            (Kind::BadCredentials, "The credential cannot be sent"),
-            (Kind::NoCredentials, "The registry asks for a username"),
-            (Kind::Redirected, "The registry leads to an origin"),
-            (Kind::WrongDigest, "The registry answered content other"),
-            (Kind::NoPlatform, "The image is not built"),
+        let unasked = "Nothing was asked of the service.";
+        let refused = "Nothing the service answered was used.";
+        let unanswered = "The request may or may not have reached it.";
+        for (kind, what, means) in [
+            (Kind::BadTag, "The image, the registry", unasked),
+            (
+                Kind::Unauthorized,
+                "The registry asks for a credential",
+                refused,
+            ),
+            (
+                Kind::BadCredentials,
+                "The credential cannot be sent",
+                unasked,
+            ),
+            (
+                Kind::NoCredentials,
+                "The registry asks for a username",
+                refused,
+            ),
+            (Kind::Redirected, "The registry leads to an origin", refused),
+            (
+                Kind::WrongDigest,
+                "The registry answered content other",
+                refused,
+            ),
+            (Kind::NoPlatform, "The image is not built", refused),
             (
                 Kind::TooMany,
                 "The registry lists more tags or repositories",
+                refused,
             ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
-                "The registry did not answer",
+                "The service did not answer",
+                unanswered,
             ),
-            (Kind::Malformed, "The registry's answer cannot be read"),
+            (
+                Kind::Malformed,
+                "The service's answer cannot be read",
+                refused,
+            ),
         ] {
             let error = Error::answered(kind, 500);
             let problem = error.explain(OCI);
             assert_eq!(problem.code(), OCI);
             assert!(problem.what().starts_with(what), "{kind:?}");
+            assert_eq!(problem.means(), means, "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(
+                problem.detail_said().map(Said::json),
+                Some(error.said().json())
+            );
+            assert!(problem.said().is_some(), "{kind:?}");
         }
     }
 }

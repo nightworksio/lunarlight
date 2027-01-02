@@ -34,9 +34,9 @@ repository (AGENTS.md).
 ## Before a push
 
 Pre-push checks: review the batch and fix every finding, then
-`just ci`, vectors-touched and `commits.sh` against origin/main, gitleaks
-over the range, the PHP width check where PHP changed, and no CI run in
-progress. Build only in Lunarlight's own targets, and nothing below
+`just before-push` (which runs vectors-touched, gitleaks over the range
+and the PHP width check in `smoke`, and builds each commit), and no CI run
+in progress. Build only in Lunarlight's own targets, and nothing below
 12 GiB free.
 
 Sonar: our check fails on any open issue and where SonarCloud's quality
@@ -48,6 +48,15 @@ the repository holds no list of them. CodeQL alerts 114–118 are false positive
 The owner's setup for the release train is under Release 0.1.0 below.
 It needs the release branch's ruleset, a GitHub App with `TRAIN_APP_ID` and
 `TRAIN_APP_KEY`, and a dry run before 0.1.0.
+
+---
+
+## P2 — Engines
+
+- [ ] **P2.8 `openid`** (agent: `lunarlight-webhook`). The rules an OpenID
+      Connect ID token is held to, a component of its own at rank 0 of the
+      engines that `webhook`'s Bot Framework, `signin` and `chat` read it
+      through, with its vectors, a fuzz target and every twin.
 
 ---
 
@@ -124,10 +133,10 @@ language at once.
       `packages/jvm/<component>`, for Java 11 and later, Kotlin and Android,
       over the core-wasm build compiled to JVM bytecode when the jar is
       built. The components Go has are there, with `hls`, `http`'s byte
-      ranges and `schedule`. `release.yml` publishes them to Maven Central from
-      0.1.0. Left: the namespace, the signing key and the environment `maven`,
-      which the owner sets up by `.docs/guides/release-train.md`, and the
-      first upload. A Panama FFM carrier for
+      ranges and `schedule`. `release.yml` publishes them to Maven Central where
+      `maven` is named. Left: Sonatype's answer, the namespace, the signing key
+      and the environment `maven`, which the owner sets up by
+      `.docs/guides/publishing.md`, and the first upload. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
 - [ ] **P6.9 Swift** (agent: `lunarlight-languages`). `lunarlight-c` as an
@@ -147,6 +156,20 @@ Not now, each with what would change that:
 - **UniFFI as the shared layer.** Its licence (MPL-2.0) is one `deny.toml`
   refuses, its async foreign traits need `async-trait`, and the records it
   generates print their fields.
+
+---
+
+## P7 — More components (agent: per item)
+
+- [ ] **P7.5.1 `yaml`: the edits `toml`'s file has.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A `Yaml` sets,
+      puts, pushes, inserts an item at an index and takes one out; `Toml`
+      also takes a key out of a table (`remove`), renames one (`rename`),
+      empties a table or an array (`clear`) and writes a comment above a
+      value (`comment`), and adds a key to a table by itself (`insert`).
+      Each on `Yaml` in the same form, held to the old text event for event
+      but for what it changes, in TypeScript and the extension's `Edit`
+      too, with vectors.
 
 ---
 
@@ -183,11 +206,20 @@ another language asks.
       tools' configs, a Renovate preset); fixture projects, with failing
       twins, that a workflow runs every wrapper over. The owner's choices:
       it is named `lunarlight-check` and versioned `check-vX` with the
-      releases, and it is built from what Q14 proves on Lunarlight first.
-      Every tier is a subcommand, and the GitHub, Forgejo and GitLab
-      wrappers and the presets are in the tree. Left: the first
-      `check-vX` tag, which publishes the command with its pins packed
-      inside it, and that release's version and SHA-256 in both wrappers.
+      releases, and it is built from what Q14 proves on Lunarlight first;
+      the cassettes tier looks for the secrets of the variables a job
+      names with `--secret-from`, beside the credential headers, in the
+      directories named after `--` (CHECK-A); the presets are an npm and
+      a Composer package of each release from 0.1.0 (CHECK-B); the text
+      report is made inert in `lunarlight-check`, and doctor's `Text` is
+      left as it is (TOOL-052). Every tier is a subcommand, and the GitHub,
+      Forgejo and GitLab wrappers, the presets and their packing are in
+      the tree. Left: the catalog of the command's own words (TOOL-100),
+      written with `lunarlight-check messages --write`; the leak gate over
+      a project's cassettes, a tier that waits for the owner's choice of
+      the secrets it looks for; the first `check-vX` tag, which publishes
+      the command with its pins packed inside it, and that release's
+      version and SHA-256 in both wrappers.
 
 ---
 
@@ -216,71 +248,73 @@ consumer's open work; the rest have a stand-in in the consumer until they
 land. Where a consumer ranks them, the order is O1, O2, O3, O4, O9, O5
 and O7.
 
-- [ ] **O1 `files-forge`: many files at one commit.** (S) A commit
+- [x] **O1 `files-forge`: many files at one commit.** (S) A commit
       written through `Files` takes every file it is handed, not one at a
       time.
-- [ ] **O2 `moth-workers`: a build that waits in `serve!`.** (M) The
+- [x] **O2 `moth-workers`: a build that waits in `serve!`.** (M) The
       Worker's entry waits for the application's build before the first
       request is answered.
-- [ ] **O3 `oauth`: OIDC userinfo and its `sub`.** (S) The userinfo
+- [x] **O3 `oauth`: OIDC userinfo and its `sub`.** (S) The userinfo
       endpoint read, and its `sub` held to the ID token's.
-- [ ] **O4 `forge`: an API below a path.** (S) A forge whose API is served
+- [x] **O4 `forge`: an API below a path.** (S) A forge whose API is served
       below a path of its host, not at its root.
-- [ ] **O5 `forge`: App installation tokens renewed.** (M) `Api` renews an
+- [x] **O5 `forge`: App installation tokens renewed.** (M) `Api` renews an
       App's installation token before it runs out.
-- [ ] **O6 `forge` and `files-forge`: a commit's author.** (S) The author
+- [x] **O6 `forge` and `files-forge`: a commit's author.** (S) The author
       of a commit named by the caller.
-- [ ] **O7 `store`: several `Kv` keys at once.** (M) A write of several
+- [x] **O7 `store`: several `Kv` keys at once.** (M) A write of several
       keys that lands whole or not at all, as a capability a backend
       declares.
-- [ ] **O8 `oauth`: metadata kept and read again.** (S) A provider's
+- [x] **O8 `oauth`: metadata kept and read again.** (S) A provider's
       metadata held, and read anew when it goes stale.
-- [ ] **O9 `signin`: a limit per client on `Provider::begin`.** (S)
-- [ ] **O10 `forge`: a login with no addresses.** (S) A user read whose
+- [x] **O9 `signin`: a limit per client on `Provider::begin`.** (S)
+- [x] **O10 `forge`: a login with no addresses.** (S) A user read whose
       account shows no email address.
-- [ ] **O11 `forge`: `move_branch` forced only from a named commit.** (S)
-- [ ] **O12 `files`: an empty directory removed.** (S)
-- [ ] **O13 `files`: a walk that skips named directories.** (S)
-- [ ] **O14 `messageformat`: `Pseudo` keeps its ranges.** (S) Pseudo text
+- [x] **O11 `forge`: `move_branch` forced only from a named commit.** (S)
+- [x] **O12 `files`: an empty directory removed.** (S)
+- [x] **O13 `files`: a walk that skips named directories.** (S)
+- [x] **O14 `messageformat`: `Pseudo` keeps its ranges.** (S) Pseudo text
       written in the write and Laravel forms keeps the ranges of its
       arguments.
-- [ ] **O15 `moth-workers`: why a build failed, on the console.** (S)
-- [ ] **O16 `shots`: browsers in `/Applications`.** (S) A browser found
+- [x] **O15 `moth-workers`: why a build failed, on the console.** (S)
+- [x] **O16 `shots`: browsers in `/Applications`.** (S) A browser found
       where macOS installs it.
-- [ ] **O17 `facts`: a JSX comment covers the next line.** (S)
-- [ ] **O18 `dom`: focus, the address bar, storage and names.** (M) Focus
+- [x] **O17 `facts`: a JSX comment covers the next line.** (S)
+- [x] **O18 `dom`: focus, the address bar, storage and names.** (M) Focus
       put back after a draw, the address bar replaced rather than pushed,
       the browser's storage, and names said in the reader's language.
-- [ ] **O19 `facts`: tags inside `@verbatim` and tags named by an
+- [x] **O19 `facts`: tags inside `@verbatim` and tags named by an
       echo.** (S)
-- [ ] **O20 `moth`: `serve!` with no `wasm-bindgen` named.** (S) An
+- [x] **O20 `moth`: `serve!` with no `wasm-bindgen` named.** (S) An
       application's manifest names no `wasm-bindgen` of its own.
 - [ ] **O21 The 0.1.0 notes list each breaking change of the API.** (S)
-      Among them `error.message()`, which is `to_string()`.
-- [ ] **O22 `moth`: `App::answer_from`, or what takes its place.** (S)
-- [ ] **O23 `chat`: the server's roles on `Standing` and `Viewers`.** (S)
-- [ ] **O24 `forge`: an orphan branch from `Files`, and more than 100
-      files.** (M)
-- [ ] **O25 `moth`: work tied to one answer.** (M) Bounded, a `503` when
+      Among them `error.message()`, which is `to_string()`. Missing: the
+      list in the text of the pull request that brings them, as the first
+      release has nothing before it.
+- [x] **O22 `moth`: `App::answer_from`, or what takes its place.** (S)
+- [x] **O23 `chat`: the server's roles on `Standing` and `Viewers`.** (S)
+- [x] **O24 `forge`: an orphan branch from `Files`, and more than 100
+      files.** (M) `forge` itself has both.
+- [x] **O25 `moth`: work tied to one answer.** (M) Bounded, a `503` when
       full, a deadline, and what a stop leaves undone said.
-- [ ] **O26 `moth` and `moth-tokio`: a job that wakes at a moment the
+- [x] **O26 `moth` and `moth-tokio`: a job that wakes at a moment the
       application names.** (M)
 - [ ] **O27 `gateway`: a driver over WebSockets, a timer and HTTP.** (L)
-      Native, and inside a Durable Object.
-- [ ] **O28 `store`: a SQL port over HTTP.** (M)
-- [ ] **O29 Scrubbed log lines outside Moth.** (M) A log line scrubbed of
+      Native, and inside a Durable Object, for Discord and for Slack.
+- [x] **O28 `store`: a SQL port over HTTP.** (M)
+- [x] **O29 Scrubbed log lines outside Moth.** (M) A log line scrubbed of
       credentials by an application that does not run on Moth.
-- [ ] **O30 `moth`: a host for Azure Functions' custom handlers.** (L)
-- [ ] **O31 Terminal prompts with a secret unechoed.** (S) A prompt that
+- [x] **O30 `moth`: a host for Azure Functions' custom handlers.** (L)
+- [x] **O31 Terminal prompts with a secret unechoed.** (S) A prompt that
       reads a secret without showing it, and hands it over as a `Secret`.
-- [ ] **O32 `wrangler.toml` read for its crons and bindings.** (S)
-- [ ] **O33 `forge`: a listing read until the caller's rule stops it.**
+- [x] **O32 `wrangler.toml` read for its crons and bindings.** (S)
+- [x] **O33 `forge`: a listing read until the caller's rule stops it.**
       (S) `List::until` hands each page's items to a closure that answers
       go on or stop, and `Sought` tells whole, stopped or cut.
-- [ ] **O34 `catalog`: the most characters a message is.** (M) A `most`
+- [x] **O34 `catalog`: the most characters a message is.** (M) A `most`
       in `en.toml` that `check` holds every language to, counted on the
       longest variant with each argument's own `most`.
-- [ ] **O35 `catalog` and `said`: a length of time in words.** (S) In its
+- [x] **O35 `catalog` and `said`: a length of time in words.** (S) In its
       largest whole unit, `an hour` or `3 days`, in English and Dutch,
       from the catalog's own messages.
 
@@ -293,10 +327,16 @@ The owner's answers of 2026-12-18 (Q-release):
 - **When:** 0.1.0 is cut at the first sha that is green in both the push
   runs and the nightly sweeps (`ci`, `whole`, `fuzz`). From then on, new
   work lands as PRs, never pushed to main.
+- **A candidate first:** `0.1.0-rc.1` goes to every registry, and 0.1.0
+  after it, as nothing of the publishing can be rehearsed otherwise.
+- **Languages:** every language has the release's version. Rust, PHP and
+  TypeScript are complete, and Python, Go, Swift and the JVM are marked
+  early, in one table of the README (`test_languages.py`).
 - **Where:** every release from 0.1.0 publishes to every registry
   (owner, 2026-12-31): crates.io, npm, Packagist with PIE, PyPI, the Go
   module, the Swift package and Maven Central, beside the GitHub release
-  with its attested artifacts and SBOM. `train.yml` names all seven;
+  with its attested artifacts and SBOM. `train.yml` names all seven but Maven
+  Central, held until Sonatype has answered (owner, 2027-01-01);
   [publishing](.docs/guides/publishing.md) says what goes where.
 - **Credentials:** crates.io, npm and PyPI take trusted publishing (OIDC).
   crates.io and npm set a trusted publisher only on what they hold, so a
@@ -305,11 +345,12 @@ The owner's answers of 2026-12-18 (Q-release):
   Go, Swift and the two PHP repositories take a deploy key each, the
   extension's release a token for that repository alone, and Maven
   Central its signing key and Portal token.
-- **The first release:** crates.io creates five new crates at once and
-  one more each ten minutes, so `crates-publish` is run again until all
-  are there; PyPI takes three pending publishers at a time, so the `pypi`
-  jobs go in rounds; then `trust.py crates` and `trust.py npm` set the
-  trusted publishers, and both tokens are revoked.
+- **The first release:** `0.1.0-rc.1` goes to every registry first, and
+  `0.1.0` after it (owner, 2027-01-01). crates.io creates five new crates at
+  once and one more each ten minutes, and `release.yml` goes on by itself;
+  PyPI takes three pending publishers at a time, so the `pypi` jobs go in
+  rounds; then `trust.py` sets the trusted publishers, and both tokens are
+  revoked. npm stages each version, which the owner approves.
 - **Cadence:** the train leaves on demand, when the owner starts it.
 - **Version:** lockstep during 0.x, worked out by git-cliff from the
   conventional commits since the last tag: a breaking change bumps the
@@ -339,27 +380,23 @@ The owner's answers of 2026-12-18 (Q-release):
 
 - [ ] The release branch's ruleset: the train's App alone pushes to it,
       as the `tag` job takes a release commit from the App's bot alone.
-      Left: all of it, with the App.
+      The App and the ruleset are there. Left: a train that runs on `main`,
+      which none has.
 - [ ] Vectors green in every implementation (Rust, the bridge and the
       C ABI, the PHP extension, the Python packages, the Go module, the
-      Swift package, the TS packages and the wasm build), and fuzzers run 1h each without a
-      finding.
+      Swift package, the JVM packages, the TS packages and the wasm build).
+- [ ] Each fuzz target run for an hour without a finding: a green run of
+      `fuzz-hour.yml`, started by hand.
 - [ ] The owner's setup of the registries, as
-      [publishing](.docs/guides/publishing.md) lists it: the environments
-      `crates`, `npm` and `packagist`, the npm organization, both tokens,
-      the repositories `nightworksio/lunarlight-php` and
-      `nightworksio/ext-lunarlight` with their deploy keys and release
-      token, and PyPI's pending publishers in rounds of three.
-- [ ] Cut `v0.1.0` with the train, to every registry. The release puts
-      both licences and `NOTICE.md` into each crate, Composer and npm
-      package before it is packaged, and fails a package that lacks one, or
-      a binary without the notices of its crates (`.github/scripts/licences.py`
-      and `third_party.py`).
-- [ ] After `v0.1.0`: `trust.py crates` and `trust.py npm`, then the two
-      tokens deleted from their environments and revoked.
-- [ ] `@nightworksio/lunarlight-wasm` on npm: a package over what
-      `bindings/wasm/build.sh default` writes, packed by `npm-package`.
-      Until then the module is the release's `lunarlight-wasm-<tag>.tar.gz`.
-- [ ] `lunarlight-testkit` on crates.io, so a port written outside the
-      repository runs the conformance suites: its suites read crypto's
-      fixtures from outside its directory, which a package cannot hold.
+      [publishing](.docs/guides/publishing.md) lists it. The environments,
+      the mirror repositories and the names of their secrets are there.
+      Left: the npm organization, the two tokens, PyPI's pending publishers
+      in rounds of three, and that each key works, which no run has shown.
+- [ ] Cut `v0.1.0-rc.1` with the train, to every registry, and install it from
+      each. The release puts both licences and `NOTICE.md` into each crate,
+      Composer and npm package before it is packaged, and fails a package that
+      lacks one, or a binary without the notices of its crates
+      (`.github/scripts/licences.py` and `third_party.py`).
+- [ ] `trust.py crates` and `trust.py npm` on the day `v0.1.0` is cut, and the
+      two tokens deleted from their environments and revoked.
+- [ ] Cut `v0.1.0` with the train.

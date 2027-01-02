@@ -2,7 +2,7 @@
 // are.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
-import { joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { joined, lossy, utf8 } from '@nightworksio/lunarlight-shared';
 
 import { JsonError } from './error.ts';
 
@@ -35,7 +35,7 @@ inspectedAs(Replacement, 'Replacement', (one) => one.toJSON());
  * own positions replays them, and {@link apply} makes them.
  */
 export class Edits {
-    readonly #replacements: Replacement[] = [];
+    #replacements: Replacement[] = [];
 
     /**
      * Replaces the bytes from `start` up to `end` with `text`. Two replacements of the same range,
@@ -51,9 +51,11 @@ export class Edits {
 
     /** Adds every replacement of `other`, each where its range belongs. */
     extend(other: Edits): void {
-        for (const { range, text } of other.#replacements) {
-            this.replace(range[0], range[1], text);
-        }
+        // Put in order once rather than each in its place, which moves those after it, and the sort
+        // keeps those of one range as they were given.
+        this.#replacements = [...this.#replacements, ...other.#replacements].sort(
+            ({ range: one }, { range: two }) => one[0] - two[0] || one[1] - two[1],
+        );
     }
 
     /** Each replacement, in the order of the bytes it replaces. */

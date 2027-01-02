@@ -2,7 +2,6 @@
 //! trade, `Iban`, `Kvk` and `Postcode`: identifiers each read whole, with
 //! their parts read once, when they are read.
 
-use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -11,11 +10,6 @@ use ext_php_rs::types::ZendHashTable;
 use super::IdentError;
 use crate::failure;
 use crate::thrown::made_by_factories;
-
-/// `text` as the crate reads it: UTF-8, each piece that is none U+FFFD.
-pub(super) fn text(text: BinarySlice<u8>) -> String {
-    String::from_utf8_lossy(text.into()).into_owned()
-}
 
 /// The kinds of number GS1 keeps out of open trade, for a store or a
 /// company to give its own items, which name no item outside it, by the
@@ -55,16 +49,14 @@ impl Gtin {
     /// An `IdentError` where it holds anything but digits and those, has
     /// none, is none of `lengths()` long, or its check digit does not hold.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let gtin = lunarlight_ident::Gtin::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let gtin = lunarlight_ident::Gtin::read(text).map_err(IdentError::thrown)?;
         let restricted = match gtin.restricted() {
             None => None,
-            // The refusal is made before it is known to be needed, as a
-            // closure for it would be code no read runs: the crate's
-            // numbers are each a case.
+            // The crate's numbers are each a case.
             Some(restricted) => {
-                let uncased = failure::uncased(restricted.name());
-                Some(Restricted::try_from(restricted.name()).or(Err(uncased))?)
+                let cased = Restricted::try_from(restricted.name()).ok();
+                Some(cased.ok_or(restricted.name()).map_err(failure::uncased)?)
             }
         };
         Ok(Self {
@@ -129,8 +121,8 @@ impl Iban {
     /// those, has none, names a country without IBANs, is not that
     /// country's length, or its check does not hold.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let iban = lunarlight_ident::Iban::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let iban = lunarlight_ident::Iban::read(text).map_err(IdentError::thrown)?;
         Ok(Self {
             text: iban.as_str().to_owned(),
             country: iban.country().to_owned(),
@@ -205,8 +197,8 @@ impl Kvk {
     /// An `IdentError` where it holds anything but digits and those, holds
     /// none, or is not eight digits.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let kvk = lunarlight_ident::Kvk::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let kvk = lunarlight_ident::Kvk::read(text).map_err(IdentError::thrown)?;
         Ok(Self {
             text: kvk.as_str().to_owned(),
         })
@@ -247,9 +239,8 @@ impl Postcode {
     /// An `IdentError` where it is not four digits and two letters, starts
     /// with a zero, or ends in letters never given out.
     #[php(sensitive(text))]
-    pub fn read(text: BinarySlice<u8>) -> Result<Self, PhpException> {
-        let postcode =
-            lunarlight_ident::Postcode::read(&self::text(text)).map_err(IdentError::thrown)?;
+    pub fn read(text: &str) -> Result<Self, PhpException> {
+        let postcode = lunarlight_ident::Postcode::read(text).map_err(IdentError::thrown)?;
         Ok(Self {
             text: postcode.as_str().to_owned(),
             digits: postcode.digits().to_owned(),

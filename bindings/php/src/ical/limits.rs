@@ -17,29 +17,29 @@ pub struct Limits(lunarlight_ical::Limits);
 impl Limits {
     /// The most bytes of a file, that are read unless the limits say
     /// otherwise: 16 MiB.
-    const MOST_BYTES: i64 = 16 << 20;
+    const BYTES: i64 = 16 << 20;
 
     /// The most bytes of one line once its folds are joined, that are read
     /// unless the limits say otherwise: 256 KiB.
-    const MOST_LINE_BYTES: i64 = 256 << 10;
+    const LINE_BYTES: i64 = 256 << 10;
 
     /// The most components, each calendar among them, that are read unless
     /// the limits say otherwise.
-    const MOST_COMPONENTS: i64 = 50_000;
+    const COMPONENTS: i64 = 50_000;
 
     /// The most properties, `BEGIN` and `END` not counted, that are read
     /// unless the limits say otherwise.
-    const MOST_PROPERTIES: i64 = 200_000;
+    const PROPERTIES: i64 = 200_000;
 
     /// The most parameter values, all the properties' together, that are read
     /// unless the limits say otherwise.
-    const MOST_PARAMS: i64 = 1_000_000;
+    const PARAMS: i64 = 1_000_000;
 
     /// The most levels of components, a calendar being one, that are read
     /// unless the limits say otherwise.
-    const MOST_DEPTH: i64 = 8;
+    const DEPTH: i64 = 8;
 
-    /// The reader's own limits, each its `MOST_` constant.
+    /// The reader's own limits, each its constant.
     pub fn __construct() -> Self {
         Self(lunarlight_ical::Limits::new())
     }
@@ -53,14 +53,14 @@ impl Limits {
         Ok(Self(self.0.bytes(limit(bytes)?)))
     }
 
-    /// The same limits, reading at most `line_bytes` bytes of one line once
+    /// The same limits, reading at most `lineBytes` bytes of one line once
     /// its folds are joined.
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `line_bytes` is below 0.
-    pub fn line_bytes(&self, line_bytes: i64) -> Result<Self, PhpException> {
-        Ok(Self(self.0.line_bytes(limit(line_bytes)?)))
+    /// A `ValueError` where `lineBytes` is below 0.
+    pub fn line_bytes(&self, lineBytes: i64) -> Result<Self, PhpException> {
+        Ok(Self(self.0.line_bytes(limit(lineBytes)?)))
     }
 
     /// The same limits, reading at most `components` components, each

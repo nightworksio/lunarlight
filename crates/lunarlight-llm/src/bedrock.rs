@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::answer::{Said, Usage};
 use crate::api::{Api, Limits};
 use crate::ask::{Ask, Part, Role};
-use crate::error::{Error, Kind};
+use crate::error::{InferError, Kind};
 use crate::write::{KeyIn, base64, post, shape, total};
 
 /// The request asking `ask` of Bedrock's runtime, left unsigned where the
@@ -127,7 +127,7 @@ struct Routed {
 /// quoting what the model said; [`Kind::CutOff`] at the most tokens;
 /// [`Kind::ContextTooLong`] where the model's context filled; and
 /// [`Kind::NotJson`] where Bedrock says the model's output is malformed.
-pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, Error> {
+pub(crate) fn said(envelope: Value, limits: &Limits) -> Result<Said, InferError> {
     let conversed: Conversed = shape(envelope)?;
     let text = conversed
         .output

@@ -6,7 +6,7 @@ use std::any::TypeId;
 use std::fmt;
 use std::sync::Arc;
 
-use http::Extensions;
+use http::{Extensions, Method};
 use lunarlight_http::PathTemplate;
 
 use crate::admission::{Admission, Unasked};
@@ -131,6 +131,19 @@ impl Need {
     #[must_use]
     pub fn fault(fault: impl Into<String>) -> Self {
         Self(Asked::Fault(fault.into()))
+    }
+
+    /// `what`, which the application has where it keeps a part of the type
+    /// `F`, as [`App::keep`](crate::App::keep) keeps one, and which `by`
+    /// names: what a feature crate's extractor needs of the part its
+    /// extension trait keeps, and finds elsewhere, in the context say.
+    ///
+    /// The part is the application's, and nothing is put beside a request
+    /// for it: a route that takes what it stands for costs the others
+    /// nothing.
+    #[must_use]
+    pub fn kept<F: crate::Feature>(what: &'static str, by: &'static str) -> Self {
+        Self::given::<F>(what, by)
     }
 
     /// `what`, which the type `T` stands for and the way its route was added,
@@ -356,6 +369,15 @@ pub struct Wiring {
     pub(crate) needs: Vec<Need>,
     /// What is read where the application has what gives it.
     pub(crate) reads: Vec<Need>,
+    /// What is needed of a route whose method changes something, and of no
+    /// other.
+    pub(crate) changing: Vec<Need>,
+    /// The type of each thing the route's own extractors give, whose
+    /// [`Need::given`] is met wherever it is said.
+    pub(crate) meets: Vec<TypeId>,
+    /// Whether it is the wiring of what holds a connection open, which a
+    /// page of another site opens with a `GET` and its cookies.
+    pub(crate) held: bool,
     pub(crate) kept: Vec<Put>,
 }
 
@@ -366,6 +388,9 @@ impl Wiring {
         Self {
             needs: Vec::new(),
             reads: Vec::new(),
+            changing: Vec::new(),
+            meets: Vec::new(),
+            held: false,
             kept: Vec::new(),
         }
     }
@@ -390,6 +415,69 @@ impl Wiring {
             reads: vec![need],
             ..Self::nothing()
         }
+    }
+
+    /// The wiring of an extractor that takes `need` of a route whose method
+    /// changes something, a `POST` or a `DELETE`, and nothing of one whose
+    /// method is safe, a `GET`: what a session read from a cookie asks of a
+    /// route that acts on it, as a page of another site can send such a
+    /// request with the cookie.
+    ///
+    /// The fallback answers every method, so it is held to it too. What
+    /// another extractor of the same route gives, as [`Wiring::meeting`]
+    /// says, meets it.
+    pub fn changing(need: Need) -> Self {
+        Self {
+            changing: vec![need],
+            ..Self::nothing()
+        }
+    }
+
+    /// The same, but meeting each [`Need::given`] of `T` that another
+    /// extractor of the same route says: what a check that a route of a kind
+    /// must take gives, and the marker that writes at the route that it
+    /// goes without one on purpose.
+    pub fn meeting<T: 'static>(mut self) -> Self {
+        add(&mut self.meets, [TypeId::of::<T>()]);
+        self
+    }
+
+    /// The same, of a route whose method changes something where `changes`:
+    /// what it needs as such a route joins what it needs, but for what its
+    /// own extractors meet. Of a route whose method is safe it is dropped.
+    pub(crate) fn changes(mut self, changes: bool) -> Self {
+        let changing = std::mem::take(&mut self.changing);
+        if changes {
+            let meets = &self.meets;
+            let unmet = changing
+                .into_iter()
+                .filter(|need| !meets.iter().any(|kind| need.is_given_by(*kind)));
+            add(&mut self.needs, unmet.collect::<Vec<_>>());
+        }
+        self
+    }
+
+    /// The same, of a route of `method`, which changes something where it is
+    /// not safe.
+    pub(crate) fn of_method(self, method: &Method) -> Self {
+        self.changes(!method.is_safe())
+    }
+
+    /// The same, of what holds a connection open.
+    pub(crate) const fn holding(mut self) -> Self {
+        self.held = true;
+        self
+    }
+
+    /// What it needs of a route that changes something that its own
+    /// extractors do not meet.
+    pub(crate) fn unmet(&self) -> Vec<Need> {
+        let meets = &self.meets;
+        let unmet = self.changing.iter();
+        unmet
+            .filter(|need| !meets.iter().any(|kind| need.is_given_by(*kind)))
+            .cloned()
+            .collect()
     }
 
     /// The wiring of an extractor that reads the request's whole body, as
@@ -482,6 +570,9 @@ impl Wiring {
     pub fn and(mut self, other: Self) -> Self {
         add(&mut self.needs, other.needs);
         add(&mut self.reads, other.reads);
+        add(&mut self.changing, other.changing);
+        add(&mut self.meets, other.meets);
+        self.held |= other.held;
         self.kept.extend(other.kept);
         self
     }
@@ -517,6 +608,7 @@ impl Wiring {
     /// the route.
     pub(crate) fn given(mut self, kind: TypeId) -> Self {
         self.needs.retain(|need| !need.is_given_by(kind));
+        self.changing.retain(|need| !need.is_given_by(kind));
         self
     }
 }
@@ -527,8 +619,103 @@ impl fmt::Debug for Wiring {
         f.debug_struct("Wiring")
             .field("needs", &self.needs)
             .field("reads", &self.reads)
+            .field("changing", &self.changing)
+            .field("meets", &self.meets.len())
+            .field("held", &self.held)
             .field("kept", &self.kept.len())
             .finish()
+    }
+}
+
+/// What the start holds each route of an application to that a page of
+/// another site could reach with the application's cookies: what the
+/// application asks of every request that a route which changes something
+/// needs, and whether a route that holds a connection is held to the check of
+/// where its request came from.
+#[derive(Default)]
+pub(crate) struct Changes {
+    /// What the application's middleware needs of a route that changes
+    /// something, which the route's own extractors meet.
+    asked: Vec<Need>,
+    /// Each route that changes something or holds a connection, in the
+    /// order they were added.
+    routes: Vec<Changing>,
+    /// Whether a page of any origin may open its connections, as
+    /// [`App::any_origin`] says.
+    pub(crate) any_origin: bool,
+}
+
+/// A route as [`Changes`] holds it.
+struct Changing {
+    /// The route, as [`Unwired`] names it.
+    route: String,
+    /// What its own extractors meet.
+    meets: Vec<TypeId>,
+    /// Of a route that holds a connection, what it needs of a change: what
+    /// the check of the `Origin` that [`App::listening`] makes meets alone, as
+    /// a `GET` that opens one is a safe request that no token is asked of.
+    held: Option<Vec<Need>>,
+}
+
+impl Changes {
+    /// Keeps what `wiring`, of what the application asks of every request,
+    /// needs of a route that changes something.
+    pub(crate) fn ask(&mut self, wiring: &Wiring) {
+        add(&mut self.asked, wiring.unmet());
+    }
+
+    /// Keeps the route `route`, wired to `wiring`, where it changes
+    /// something, as `changes` says, or holds a connection.
+    pub(crate) fn route(&mut self, route: &str, changes: bool, wiring: &Wiring) {
+        let held = wiring.held.then(|| wiring.changing.clone());
+        if changes || held.is_some() {
+            self.routes.push(Changing {
+                route: route.to_owned(),
+                meets: wiring.meets.clone(),
+                held,
+            });
+        }
+    }
+
+    /// Each need of a route that nothing meets: what `first`, taken before a
+    /// route is looked for, and the application's middleware ask of a route
+    /// that changes something, unless its own extractors meet it; and what a
+    /// route that holds a connection needs of a change, unless the
+    /// application checks the `Origin`, as `listened` says.
+    pub(crate) fn unmet(&self, first: &[Need], listened: bool) -> Vec<Unwired> {
+        let mut asked = self.asked.clone();
+        add(&mut asked, first.iter().cloned());
+        let mut unmet = Vec::new();
+        for changing in &self.routes {
+            let needs = match &changing.held {
+                Some(_) if listened => Vec::new(),
+                Some(own) => {
+                    let mut needs = own.clone();
+                    add(&mut needs, asked.iter().cloned());
+                    needs
+                }
+                None => asked
+                    .iter()
+                    .filter(|need| !changing.meets.iter().any(|kind| need.is_given_by(*kind)))
+                    .cloned()
+                    .collect(),
+            };
+            unmet.extend(Unwired::of(&changing.route, None, needs));
+        }
+        unmet
+    }
+
+    /// Each route that holds a connection, where the application checks no
+    /// `Origin`, as `listened` says, and did not say that any may open one.
+    pub(crate) fn unguarded(&self, listened: bool) -> Vec<String> {
+        if listened || self.any_origin {
+            return Vec::new();
+        }
+        let held = self
+            .routes
+            .iter()
+            .filter(|changing| changing.held.is_some());
+        held.map(|changing| changing.route.clone()).collect()
     }
 }
 
@@ -599,8 +786,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// # Errors
     ///
     /// [`StartError::Unwired`], with every need nothing meets, in the order
-    /// the routes were added.
+    /// the routes were added; and [`StartError::Unlistened`], with every
+    /// route that holds a connection, where the application checks no
+    /// `Origin` and did not say that a page of any may open one.
     pub(crate) fn wired(&self, runs: &Runs) -> Result<(), StartError> {
+        let first_changing = self.first.as_ref().map(|first| first.changing.as_slice());
+        let changed = self
+            .changes
+            .unmet(first_changing.unwrap_or_default(), self.listens());
         let source = (self.draws() || runs.is_everything()).then(TypeId::of::<Source>);
         let streams = runs
             .is_streaming()
@@ -609,6 +802,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let readers = self.pipeline.readers.as_ref().map(|(kind, _)| *kind);
         let leaves = self.later.is_some().then(TypeId::of::<Leave>);
         let later = self.middleware.kinds().chain(readers).chain(leaves);
+        let later = later.chain(self.features.kinds());
         let given: Vec<TypeId> = first
             .iter()
             .copied()
@@ -621,11 +815,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let before = self.first.iter().flat_map(|first| &first.unwired);
         let before = before.filter(|unwired| unmet(unwired, &first));
         let routes = self.unwired.iter().filter(|unwired| unmet(unwired, &given));
-        let unwired: Vec<Unwired> = before.chain(routes).cloned().collect();
-        if unwired.is_empty() {
+        let unwired: Vec<Unwired> = before.chain(routes).cloned().chain(changed).collect();
+        if !unwired.is_empty() {
+            return Err(StartError::Unwired { unwired });
+        }
+        let routes = self.changes.unguarded(self.listens());
+        if routes.is_empty() {
             Ok(())
         } else {
-            Err(StartError::Unwired { unwired })
+            Err(StartError::Unlistened { routes })
         }
     }
 }

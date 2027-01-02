@@ -1,6 +1,6 @@
 // A public key, read from the forms it is published in and written back.
 
-import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-shared';
 import { CborError, Document, type Entries, Limits } from '@nightworksio/lunarlight-cbor';
 import { base64url } from '@nightworksio/lunarlight-encoding';
 
@@ -77,7 +77,7 @@ export const FEWEST_RSA_BITS = 2048;
 export const MOST_RSA_BITS = 8192;
 
 /** The largest public exponent of an RSA key a signature is checked with: 2^33 - 1, as the libraries take it. */
-const LARGEST_EXPONENT = 2 ** 33 - 1;
+const MOST_EXPONENT = 2 ** 33 - 1;
 
 /** The most bytes of DER a key is read from. An RSA private key of the longest modulus fits several times over. */
 export const MOST_KEY_BYTES: number = 32 * 1024;
@@ -404,7 +404,7 @@ export class PublicKey {
             (last & 1) === 1 &&
             value % 2 === 1 &&
             value > 1 &&
-            value <= LARGEST_EXPONENT
+            value <= MOST_EXPONENT
         );
     }
 

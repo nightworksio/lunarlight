@@ -13,8 +13,9 @@ use crate::problem::{Explain, Problem};
 /// The keys held at one moment are the work in hand at that moment, so
 /// the refusal passes as that work is done, and the bound is the
 /// program's own to change. The key was not kept, so nothing was begun
-/// under it. The error's own sentence is the detail, and names the bound
-/// and never the key, which may name a person or carry a credential.
+/// under it. The error's own sentence, a message of this crate's catalog,
+/// is the detail, and names the bound and never the key, which may name a
+/// person or carry a credential.
 impl Explain for TooManyKeys {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
@@ -23,13 +24,14 @@ impl Explain for TooManyKeys {
             &messages::lock_means(),
             &messages::lock_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(&messages::lock_detail(self.most()))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_lock::{Keyed, Limits};
+    use lunarlight_said::Said;
 
     use super::*;
 
@@ -63,5 +65,7 @@ mod tests {
             problem.detail(),
             Some("no more keys are held or waited for at once than 1")
         );
+        let said = problem.detail_said().map(Said::id);
+        assert_eq!(said, Some("problem.lock.detail"));
     }
 }

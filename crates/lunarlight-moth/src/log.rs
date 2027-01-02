@@ -9,15 +9,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use lunarlight_clock::{Clock, Timestamp};
-use lunarlight_log::{Scribe, Told};
+use lunarlight_log::{Level, Line, Log, LogField, Scribe, Told};
 use lunarlight_redact::Redactor;
 use lunarlight_trace::SpanContext;
 
 use crate::ids::RequestId;
-
-pub use lunarlight_log::{
-    Level, Line, Log, LogField, LogForm, LogLines, MOST_LOG_FIELDS, MOST_LOG_TEXT, exception, field,
-};
 
 /// The namespace Moth writes its own fields under, and a line's notes of
 /// what was left out of it: no field an application hands a line may be
@@ -97,6 +93,11 @@ impl Logs {
         }
     }
 
+    /// What each line passes through, where one could be built.
+    pub(crate) fn rules(&self) -> Option<Redactor> {
+        self.redactor.clone()
+    }
+
     /// A host's line of `text` at `level`, through the same redactor, for
     /// the host to write where it writes its own.
     pub(crate) fn host_line(&self, level: Level, text: &str) -> Line {
@@ -166,7 +167,8 @@ fn redacted(redactor: Option<&Redactor>, time: Option<Timestamp>, said: &Said<'_
 /// a redactor of the rules that ship.
 ///
 /// ```
-/// use lunarlight_moth::{Level, host_line};
+/// use lunarlight_log::Level;
+/// use lunarlight_moth::host_line;
 /// use lunarlight_redact::Redactor;
 ///
 /// let redactor = Redactor::builder().build()?;
@@ -188,7 +190,8 @@ pub fn host_line(redactor: Option<&Redactor>, level: Level, text: &str) -> Line 
 /// [`Logger::with`] adds:
 ///
 /// ```
-/// use lunarlight_moth::{Logger, field};
+/// use lunarlight_log::field;
+/// use lunarlight_moth::Logger;
 ///
 /// async fn order(logger: Logger) -> &'static str {
 ///     logger.info("an order was placed");

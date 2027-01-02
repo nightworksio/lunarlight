@@ -4,7 +4,7 @@
 
 // By their sources, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools
 // are no package that could find bytes or http by its name.
-import { byUnits } from '../bytes/src/index.ts';
+import { byUnits } from '../shared/src/index.ts';
 import { fromBase64, fromHex } from '../encoding/src/index.ts';
 import { HeaderError } from '../http/src/index.ts';
 
@@ -65,7 +65,7 @@ export function placesNamed(...names: readonly string[]): Places {
  * keep a secret scanner from reading it, as `vectors/README.md` names them. In every other
  * component a `<>` is what it is.
  */
-const SEAMED: ReadonlySet<unknown> = new Set(['forge', 'oauth', 'redact', 'webhook']);
+const SEAMED: ReadonlySet<unknown> = new Set(['forge', 'oauth', 'openid', 'redact', 'webhook']);
 
 /** The vector `text` is, without its seams where its component has them. */
 export function vector(path: string, text: string): Vector {

@@ -7,11 +7,16 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_aws::lambda::{self, RequestPayload};
+    use lunarlight_aws::protocol::error_name;
+    use lunarlight_aws::provide::{
+        AssumeRoleWithWebIdentity, ContainerEndpoint, MOST_ANSWER_BYTES, STS, container_answer,
+        web_identity_answer,
+    };
     use lunarlight_aws::s3::{self, Bucket};
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue, SecretsError};
     use lunarlight_aws::{
-        Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
-        TokenPlace, Unkeyed, configured,
+        Credentials, CredentialsError, Dated, Endpoint, Error, Escaping, NoRegion, PathForm,
+        Payload, Presign, Rules, Signer, TokenPlace, Unkeyed, configured, configured_region,
     };
     use lunarlight_encoding::{decode_base64, decode_hex, encode_base64};
     use lunarlight_http::range::Part;
@@ -21,7 +26,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of fourteen things.
+    /// What a vector asks: one of twenty-one things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
@@ -39,6 +44,87 @@ mod runner {
         S3Request(AskedObject),
         S3Answer(AnsweredObject),
         S3Form(Box<AskedForm>),
+        ErrorName(Refusal),
+        Region(Variables),
+        ContainerEndpoint(Variables),
+        ContainerRequest(AskedContainer),
+        ContainerAnswer(AnsweredCredentials),
+        WebIdentityRequest(AskedRole),
+        WebIdentityAnswer(AnsweredCredentials),
+    }
+
+    /// A refusal of AWS's: the `X-Amzn-ErrorType` it answered with, where
+    /// it did, and its body, or none where it was longer than was read.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Refusal {
+        header: Option<String>,
+        body: Option<String>,
+    }
+
+    impl Refusal {
+        fn response(&self) -> Response {
+            let mut headers = Headers::new();
+            if let Some(value) = &self.header {
+                headers.add("X-Amzn-ErrorType", SecretText::plain(value.as_str()));
+            }
+            Response {
+                body: self.body.as_ref().map(|body| body.clone().into_bytes()),
+                ..Response::new(400, headers, "")
+            }
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Variables {
+        variables: BTreeMap<String, String>,
+    }
+
+    impl Variables {
+        /// What the variable `name` is set to, as an environment answers.
+        fn var(&self, name: &str) -> Option<String> {
+            self.variables.get(name).cloned()
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AskedContainer {
+        url: String,
+        token: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AnsweredCredentials {
+        status: u16,
+        body: Option<String>,
+    }
+
+    impl AnsweredCredentials {
+        /// The answer as a client hands it on: `body`, or none where it
+        /// was longer than was read.
+        fn response(&self) -> Response {
+            match &self.body {
+                Some(body) => Response::new(self.status, Headers::new(), body.as_str()),
+                None => Response {
+                    body: None,
+                    most: MOST_ANSWER_BYTES,
+                    ..Response::new(self.status, Headers::new(), "")
+                },
+            }
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AskedRole {
+        role_arn: String,
+        session_name: String,
+        token: String,
+        region: String,
+        given: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -243,6 +329,8 @@ mod runner {
         prefix: String,
         region: String,
         given: Option<String>,
+        #[serde(default)]
+        private: bool,
     }
 
     #[derive(Deserialize)]
@@ -302,7 +390,7 @@ mod runner {
             Secret::new(keys.secret_access_key.as_str()),
         );
         if let Some(token) = &keys.session_token {
-            credentials = credentials.with_session_token(Secret::new(token.as_str()));
+            credentials = credentials.session_token(Secret::new(token.as_str()));
         }
         if let Some(hosts) = &keys.only_to {
             credentials = credentials.only_to(hosts).unwrap();
@@ -707,6 +795,67 @@ mod runner {
         })
     }
 
+    /// Dated credentials as a vector expects them, each part exposed; and
+    /// nothing of them in their `Debug`.
+    fn dated(read: &Dated) -> Json {
+        let keys = read.credentials();
+        let shown = format!("{read:?}");
+        for secret in [&keys.access_key_id, &keys.secret_access_key] {
+            assert!(!shown.contains(secret.expose().as_str()), "{shown}");
+        }
+        json!({
+            "access_key_id": keys.access_key_id.expose(),
+            "secret_access_key": keys.secret_access_key.expose(),
+            "session_token": keys.session_token.as_ref().map(|token| token.expose().as_str()),
+            "until": read.until().map(|until| until.to_string()),
+        })
+    }
+
+    fn told(error: &CredentialsError) -> &'static str {
+        error.kind()
+    }
+
+    fn container_endpoint(set: &Variables) -> Result<Json, &'static str> {
+        let endpoint = ContainerEndpoint::configured(|name| set.var(name)).map_err(|e| told(&e))?;
+        let address = endpoint.address().map(|address| address.to_string());
+        Ok(json!({ "url": endpoint.url(), "address": address }))
+    }
+
+    fn container_request(asked: &AskedContainer) -> Result<Json, &'static str> {
+        let endpoint = ContainerEndpoint::new(&asked.url).map_err(|e| told(&e))?;
+        let token = asked.token.as_deref().map(Secret::<String>::new);
+        let request = endpoint.request(token.as_ref()).map_err(|e| told(&e))?;
+        let addresses = request.addresses.as_ref().map(|addresses| {
+            let written = addresses.iter().map(ToString::to_string);
+            written.collect::<Vec<_>>()
+        });
+        Ok(json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": exposed(&request.headers),
+            "addresses": addresses,
+            "most": request.most,
+        }))
+    }
+
+    fn web_identity_request(asked: &AskedRole) -> Result<Json, &'static str> {
+        let given = asked.given.as_deref();
+        let endpoint = Endpoint::resolved(STS, &asked.region, given).map_err(Error::kind)?;
+        let role = AssumeRoleWithWebIdentity::new(&asked.role_arn, &asked.session_name);
+        let token = Secret::new(asked.token.as_str());
+        let request = role.request(&endpoint, &token);
+        assert!(!format!("{request:?}").contains(asked.token.as_str()));
+        Ok(json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": exposed(&request.headers),
+            "body": String::from_utf8(request.body.clone()).unwrap(),
+            "sealed": request.sealed,
+            "repeatable": request.repeatable,
+            "most": request.most,
+        }))
+    }
+
     fn answer(input: &Input) -> Json {
         let refused = match input {
             Input::S3Answer(answered) => s3_answer(answered),
@@ -725,7 +874,12 @@ mod runner {
             Input::Preview(asked) => previewed(asked).map_err(Error::kind),
             Input::Endpoint(reached) => {
                 let given = reached.given.as_deref();
-                Endpoint::resolved(&reached.prefix, &reached.region, given)
+                let resolved = if reached.private {
+                    Endpoint::resolved_private
+                } else {
+                    Endpoint::resolved
+                };
+                resolved(&reached.prefix, &reached.region, given)
                     .map(|endpoint| json!(endpoint.url()))
                     .map_err(Error::kind)
             }
@@ -739,8 +893,21 @@ mod runner {
             Input::S3Request(asked) => s3_request(asked),
             Input::Policy(asked) => policy(asked).map_err(Error::kind),
             Input::S3Form(asked) => s3_form(asked),
+            Input::ErrorName(refusal) => Ok(json!(error_name(&refusal.response()))),
+            Input::Region(set) => configured_region(|name| set.var(name))
+                .map(|region| json!(region))
+                .map_err(NoRegion::kind),
+            Input::ContainerEndpoint(set) => container_endpoint(set),
+            Input::ContainerRequest(asked) => container_request(asked),
+            Input::ContainerAnswer(answered) => container_answer(answered.response())
+                .map(|read| dated(&read))
+                .map_err(|e| told(&e)),
+            Input::WebIdentityRequest(asked) => web_identity_request(asked),
+            Input::WebIdentityAnswer(answered) => web_identity_answer(answered.response())
+                .map(|read| dated(&read))
+                .map_err(|e| told(&e)),
             Input::S3Answer(_) | Input::SecretAnswer(_) | Input::SecretValues(_) => {
-                unreachable!("an answer that names more than its kind is answered in `answer`")
+                panic!("an answer that names more than its kind is answered in `answer`")
             }
         };
         match answered {

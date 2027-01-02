@@ -115,6 +115,35 @@ fn an_authority_whose_key_may_not_sign_certificates_signs_none() {
 }
 
 #[test]
+fn a_root_is_held_to_the_length_of_path_it_allows() {
+    let root = Authority::root("root", 1);
+    let limited = |longest| Authority {
+        certificate: Draft::new("root", &root.key, "root")
+            .with(vec![authority(longest)])
+            .certificate(&root.key),
+        ..Authority::root("root", 1)
+    };
+    let below = root.below("below", 2, vec![authority(None)]);
+    let chain = [below.certify(Vec::new()), below.certificate];
+    assert_eq!(
+        checked(&chain, &[&limited(Some(0))]),
+        Err(ChainError::PathTooLong)
+    );
+    assert_eq!(checked(&chain, &[&limited(Some(1))]), Ok(()));
+    assert_eq!(checked(&chain, &[&limited(None)]), Ok(()));
+    // Another issue of the root that allows it is enough, in either place.
+    for pair in [[Some(0), Some(1)], [Some(1), Some(0)]] {
+        let roots = pair.map(limited);
+        assert_eq!(checked(&chain, &[&roots[0], &roots[1]]), Ok(()));
+    }
+    // An issue of the root at the chain's end is the root, and no authority
+    // between.
+    let own = root.certify(Vec::new());
+    let ended = [own, limited(Some(0)).certificate];
+    assert_eq!(checked(&ended, &[&limited(Some(0))]), Ok(()));
+}
+
+#[test]
 fn an_authority_held_to_no_authorities_below_it_signs_no_authority() {
     let root = Authority::root("root", 1);
     let narrow = root.below("narrow", 2, vec![authority(Some(0))]);
@@ -173,6 +202,65 @@ fn certificates_out_of_date_are_refused_and_the_keys_own_dates_can_be_set_aside(
     assert_eq!(
         ready(before.verify(&Fake, &chain)),
         Err(ChainError::OutOfDate)
+    );
+}
+
+#[test]
+fn a_root_out_of_date_anchors_nothing_unless_its_dates_are_set_aside() {
+    let root = Authority::root("root", 1);
+    let own = root.certify(Vec::new());
+    let chain = [own.clone()];
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_after = utc("260101000000Z");
+    let expired = draft.certificate(&root.key);
+    let roots = [expired.clone()];
+    let check = Check::new(&roots, moment());
+    assert_eq!(
+        ready(check.verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    let lenient = check.ignoring_the_roots_dates();
+    assert_eq!(ready(lenient.verify(&Fake, &chain)), Ok(()));
+    // Its dates are its own: the keys' set aside, it is still held to them.
+    let keys = check.ignoring_the_keys_dates();
+    assert_eq!(
+        ready(keys.verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    // Another issue of the root that holds is enough, in either order.
+    let both = [expired.clone(), root.certificate.clone()];
+    assert_eq!(
+        ready(Check::new(&both, moment()).verify(&Fake, &chain)),
+        Ok(())
+    );
+    let both = [root.certificate.clone(), expired];
+    assert_eq!(
+        ready(Check::new(&both, moment()).verify(&Fake, &chain)),
+        Ok(())
+    );
+    // A root of the name that signed nothing is no root of it, whatever
+    // its dates.
+    let forged = Authority::root("root", 9).certify(Vec::new());
+    assert_eq!(
+        ready(check.verify(&Fake, &[forged])),
+        Err(ChainError::NoRoot)
+    );
+    // A root not yet in force is out of date too, and one in force from
+    // its first second to its last holds.
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_before = utc("260601000001Z");
+    let early = [draft.certificate(&root.key)];
+    assert_eq!(
+        ready(Check::new(&early, moment()).verify(&Fake, &chain)),
+        Err(ChainError::RootOutOfDate)
+    );
+    let mut draft = Draft::new("root", &root.key, "root").with(vec![authority(None)]);
+    draft.not_before = utc("260601000000Z");
+    draft.not_after = utc("260601000000Z");
+    let instant = [draft.certificate(&root.key)];
+    assert_eq!(
+        ready(Check::new(&instant, moment()).verify(&Fake, &chain)),
+        Ok(())
     );
 }
 
@@ -293,4 +381,58 @@ fn a_signature_that_does_not_hold_or_that_the_verifier_refuses_signs_nothing() {
         ready(check.verify(&Refusing, &chain)),
         Err(ChainError::Unsigned)
     );
+}
+
+/// A verifier that checks no Ed25519, as one built without a kind of key
+/// does not check that kind.
+struct Without;
+
+impl crate::Verifier for Without {
+    fn verify(
+        &self,
+        algorithm: Algorithm,
+        key: crate::VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        let unsupported = algorithm == Algorithm::Ed25519;
+        let checked = ready(Fake.verify(algorithm, key, message, signature));
+        now(if unsupported {
+            Err(CryptoError::Unsupported { algorithm })
+        } else {
+            checked
+        })
+    }
+}
+
+#[test]
+fn an_algorithm_nobody_checks_here_is_said_to_be_that() {
+    let ca = key(1);
+    let root = Draft::new("ca", &ca, "ca")
+        .with(vec![authority(None)])
+        .certificate(&ca);
+    let between = Draft::new("between", &key(2), "ca")
+        .with(vec![authority(None)])
+        .certificate(&ca);
+    let own = Draft::new("own", &key(3), "ca").certificate(&ca);
+    let below = Draft::new("own", &key(3), "between").certificate(&key(2));
+    // A root of the same name whose key signed nothing of it.
+    let other = Draft::new("ca", &key(4), "ca")
+        .with(vec![authority(None)])
+        .certificate(&key(4));
+    let unsupported = Err(ChainError::UnsupportedAlgorithm);
+    let roots = [other, root];
+    let check = Check::new(&roots, moment());
+    assert_eq!(
+        ready(check.verify(&Fake, std::slice::from_ref(&own))),
+        Ok(())
+    );
+    assert_eq!(ready(check.verify(&Without, &[own])), unsupported);
+    let chain = [below, between];
+    assert_eq!(ready(check.verify(&Fake, &chain)), Ok(()));
+    assert_eq!(ready(check.verify(&Without, &chain)), unsupported);
+    // A chain to no root given is that, whatever is checked.
+    let stranger = Draft::new("own", &key(3), "elsewhere").certificate(&key(5));
+    let refused = ready(check.verify(&Without, &[stranger]));
+    assert_eq!(refused, Err(ChainError::NoRoot));
 }

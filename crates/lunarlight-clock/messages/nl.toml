@@ -1,0 +1,14 @@
+[no_timeout]
+message = "een time-out duurt langer dan geen tijd"
+state = "reviewed"
+source = "817471dff40f37c0"
+
+[no_timeout_millis]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most :integer useGrouping=never} ms"
+state = "reviewed"
+source = "21c7a8330a69dc67"
+
+[no_timeout_lasting]
+message = "een time-out duurt langer dan geen tijd en hoogstens {$most}"
+state = "reviewed"
+source = "bc5d2f70cff657d5"

@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_lines::on_line;
+use lunarlight_lines::{Place, on_line};
 use lunarlight_said::Message;
 
 use crate::messages;
@@ -11,7 +11,7 @@ use crate::messages;
 ///
 /// None holds a part of the file: a value may be anything its author wrote,
 /// a credential included, and an error is the thing most often printed.
-/// [`Error::line`] says where to look instead.
+/// [`Error::place`] says where to look instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -80,6 +80,14 @@ pub enum Kind {
     /// A value to be written as it is holds a control character, which
     /// would end its line early.
     Control,
+    /// An event to be written has a rule but no start, or a rule, an
+    /// `RDATE`, an `EXDATE` or a `RECURRENCE-ID` that is not of its start's
+    /// kind, a day or a date-time: a calendar that reads it would guess, and
+    /// this crate's reader refuses it as a [`Value`](Self::Value).
+    Recurrence,
+    /// The calendar has more times than are worked out, so what is known of
+    /// when it is busy may not be all.
+    CutShort,
 }
 
 impl Kind {
@@ -108,6 +116,8 @@ impl Kind {
             Self::Year => "year",
             Self::Name => "name",
             Self::Control => "control",
+            Self::Recurrence => "recurrence",
+            Self::CutShort => "cut_short",
         }
     }
 }
@@ -115,9 +125,9 @@ impl Kind {
 impl Kind {
     /// What is wrong, without where or how much: `a line is longer than is
     /// read`.
-    const fn message(self) -> Message<'static> {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { .. } => messages::kind_too_large(),
+            Self::TooLarge { .. } => lunarlight_said::refused::file_too_large().into(),
             Self::LineTooLong { .. } => messages::kind_line_too_long(),
             Self::TooManyComponents { .. } => messages::kind_too_many_components(),
             Self::TooManyProperties { .. } => messages::kind_too_many_properties(),
@@ -137,6 +147,8 @@ impl Kind {
             Self::Year => messages::kind_year(),
             Self::Name => messages::kind_name(),
             Self::Control => messages::kind_control(),
+            Self::Recurrence => messages::kind_recurrence(),
+            Self::CutShort => messages::kind_cut_short(),
         }
     }
 
@@ -164,26 +176,25 @@ lunarlight_said::says!(Kind);
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
-    line: Option<usize>,
+    place: Option<Place>,
 }
 
 impl Error {
     /// The error of `kind`, about the whole file or the whole calendar.
     pub(crate) const fn whole(kind: Kind) -> Self {
-        Self { kind, line: None }
+        Self { kind, place: None }
     }
 
-    /// The error of `kind`, on the line `line`, or on none where it is
-    /// `None`.
-    pub(crate) const fn at(kind: Kind, line: Option<usize>) -> Self {
-        Self { kind, line }
+    /// The error of `kind`, at `place`, or at none where it is `None`.
+    pub(crate) const fn at(kind: Kind, place: Option<Place>) -> Self {
+        Self { kind, place }
     }
 
-    /// The error of `kind`, on the line `line`.
-    pub(crate) const fn on(kind: Kind, line: usize) -> Self {
+    /// The error of `kind`, at `place`.
+    pub(crate) const fn on(kind: Kind, place: Place) -> Self {
         Self {
             kind,
-            line: Some(line),
+            place: Some(place),
         }
     }
 
@@ -200,12 +211,26 @@ impl Error {
         self.kind.name()
     }
 
-    /// The line it is on, counted from one: the line the content line that
-    /// is refused starts on, before its folds are joined. `None` for what is
-    /// about the whole file, and for every refusal to write.
+    /// Where it is: the first byte of the content line that is refused,
+    /// counted from the start of the file, a byte order mark among them,
+    /// and the line that content line starts on, before its folds are
+    /// joined. A content line is the unit a refusal is about, and its folds
+    /// would make a byte within it a byte of one fold or another. `None` for
+    /// what is about the whole file, for a component or a property made
+    /// rather than read, and for every refusal to write.
+    #[must_use]
+    pub const fn place(&self) -> Option<Place> {
+        self.place
+    }
+
+    /// The line it is on, counted from one: the line of its
+    /// [`place`](Self::place).
     #[must_use]
     pub const fn line(&self) -> Option<usize> {
-        self.line
+        match self.place {
+            Some(place) => Some(place.line()),
+            None => None,
+        }
     }
 }
 
@@ -213,8 +238,8 @@ impl Error {
     /// `line 3: a line is longer than is read, which is 4096 bytes`.
     fn message(&self) -> Message<'static> {
         let what = self.kind.within();
-        match self.line {
-            Some(line) => on_line(line, &what).into_owned(),
+        match self.place {
+            Some(place) => on_line(place.line(), &what).into_owned(),
             None => what,
         }
     }
@@ -222,12 +247,14 @@ impl Error {
 
 lunarlight_said::says!(Error);
 
-/// The kind and the line, each a field of its own, as a log reads them.
+/// The kind, the byte and the line, each a field of its own, as a log reads
+/// them.
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")
             .field("kind", &self.kind)
-            .field("line", &self.line)
+            .field("at", &self.place.map(Place::offset))
+            .field("line", &self.line())
             .finish()
     }
 }
@@ -240,7 +267,7 @@ mod tests {
 
     #[test]
     fn an_error_says_its_line_its_kind_and_its_limit() {
-        let error = Error::on(Kind::LineTooLong { most: 4096 }, 3);
+        let error = Error::on(Kind::LineTooLong { most: 4096 }, Place::at(40, 3));
         assert_eq!(
             error.to_string(),
             "line 3: a line is longer than is read, which is 4096 bytes"
@@ -248,6 +275,9 @@ mod tests {
         assert_eq!(error.kind(), "line_too_long");
         assert_eq!(error.reason(), Kind::LineTooLong { most: 4096 });
         assert_eq!(error.line(), Some(3));
+        assert_eq!(error.place(), Some(Place::at(40, 3)));
+        assert_eq!(Error::whole(Kind::Name).place(), None);
+        assert_eq!(Error::whole(Kind::Name).line(), None);
         assert_eq!(
             Error::whole(Kind::Name).to_string(),
             "a name is not letters, digits and -"
@@ -257,8 +287,12 @@ mod tests {
             "components nest deeper than is read, which is 2 levels"
         );
         assert_eq!(
-            format!("{:?}", Error::on(Kind::Syntax, 1)),
-            "Error { kind: Syntax, line: Some(1) }"
+            format!("{:?}", Error::on(Kind::Syntax, Place::at(0, 1))),
+            "Error { kind: Syntax, at: Some(0), line: Some(1) }"
+        );
+        assert_eq!(
+            format!("{:?}", Error::whole(Kind::Empty)),
+            "Error { kind: Empty, at: None, line: None }"
         );
     }
 
@@ -295,7 +329,8 @@ mod tests {
             "a value cannot be read or written as its type"
         );
         assert_eq!(
-            lunarlight_said::Says::said(&Error::on(Kind::TooDeep { most: 6 }, 3)).json(),
+            lunarlight_said::Says::said(&Error::on(Kind::TooDeep { most: 6 }, Place::at(9, 3)))
+                .json(),
             r#"{"id":"lines.on_line","arguments":{"line":3,"fault":{"id":"ical.part.levels","arguments":{"what":{"id":"ical.kind.too_deep","arguments":{}},"most":6}}}}"#
         );
     }

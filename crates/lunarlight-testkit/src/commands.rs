@@ -53,20 +53,27 @@ impl FakeCommands {
         self.0.lock().answers.push_back(ran);
     }
 
-    /// Each call that was waited for since this was last asked, in order:
-    /// the program and its arguments, a space between them. An argument that
-    /// is empty or holds a space is between quotes, so what was handed over
-    /// as one word is not read as two.
+    /// Each call that was waited for and not taken, in order: the program and
+    /// its arguments, a space between them. An argument that is empty or holds
+    /// a space is between quotes, so what was handed over as one word is not
+    /// read as two.
     #[must_use]
     pub fn asked(&self) -> Vec<String> {
+        self.0.lock().asked.clone()
+    }
+
+    /// What [`asked`](Self::asked) answers, taken from what it keeps: the calls
+    /// of one step of a test, where the next asks for its own.
+    #[must_use]
+    pub fn take_asked(&self) -> Vec<String> {
         std::mem::take(&mut self.0.lock().asked)
     }
 
-    /// What each call since this was last asked was handed to read, in
-    /// order, those that were handed nothing left out.
+    /// What each call was handed to read, in order, those that were handed
+    /// nothing left out.
     #[must_use]
     pub fn given(&self) -> Vec<String> {
-        std::mem::take(&mut self.0.lock().given)
+        self.0.lock().given.clone()
     }
 
     /// How many answers no call was given.
@@ -145,10 +152,9 @@ mod tests {
         assert_eq!(commands.left(), 0);
         let none = CommandsError::new(Program::Schtasks, "the test has no answer left");
         assert_eq!(run(Program::Schtasks, "/Query"), Err(none));
-        assert_eq!(
-            commands.asked(),
-            ["systemctl show x", "launchctl print x", "schtasks /Query x"]
-        );
+        let asked = ["systemctl show x", "launchctl print x", "schtasks /Query x"];
+        assert_eq!(commands.asked(), asked);
+        assert_eq!(commands.take_asked(), asked);
         assert_eq!(commands.asked(), Vec::<String>::new());
         assert_eq!(commands.given(), Vec::<String>::new());
     }
@@ -160,7 +166,8 @@ mod tests {
         let arguments = ["stop", "two words", ""].map(str::to_owned).to_vec();
         assert!(finished(commands.run(Program::Systemctl, arguments, b"read".to_vec())).is_ok());
         assert_eq!(commands.asked(), [r#"systemctl stop "two words" """#]);
-        assert_eq!(commands.given(), ["read"]);
-        assert_eq!(commands.given(), Vec::<String>::new());
+        for _ in 0..2 {
+            assert_eq!(commands.given(), ["read"]);
+        }
     }
 }

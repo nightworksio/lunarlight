@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true
+keywords = ["static-analysis", "ast", "php", "typescript", "blade"]
+categories = ["development-tools", "parsing"]
 
 [features]
 # Every language, so that a plain build and a plain test cover them all. A
@@ -35,6 +37,9 @@ lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # What an error says: a message's id with its arguments.
 lunarlight-said.workspace = true
+# A parser's words, which may quote a source's password, held with what
+# reads as a credential withheld.
+lunarlight-withheld.workspace = true
 oxc_allocator = { workspace = true, optional = true }
 oxc_ast = { workspace = true, optional = true }
 oxc_ast_visit = { workspace = true, optional = true }
@@ -60,6 +65,11 @@ serde_json.workspace = true
 name = "vectors"
 required-features = ["blade", "php", "rust", "script"]
 
+# As are the sources that nest.
+[[test]]
+name = "stack"
+required-features = ["blade", "php", "rust", "script"]
+
 [[bench]]
 name = "full_pass"
 harness = false
@@ -67,3 +77,6 @@ required-features = ["blade", "php"]
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

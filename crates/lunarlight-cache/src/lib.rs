@@ -12,7 +12,7 @@
 //! use std::time::Duration;
 //!
 //! use lunarlight_cache::{Cache, Everyone, How, Kind, Lifetimes, Subject};
-//! use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, FakeTimer};
+//! use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, StoppedTimer};
 //!
 //! // What is kept is declared once: its name, whom it is for, its type and
 //! // how long it is good for.
@@ -21,8 +21,8 @@
 //! const PROFILE: Kind<Subject, String> =
 //!     Kind::new("profile", Lifetimes::new(Duration::from_mins(1)));
 //!
-//! # let clock = FakeClock::default();
-//! # let timer = FakeTimer::new(&clock);
+//! # let clock = StoppedClock::default();
+//! # let timer = StoppedTimer::new(&clock);
 //! # timer.ran(async {
 //! let cache = Cache::new(
 //!     FakeKv::default(),
@@ -47,7 +47,7 @@
 //! cache.get(&ada, async || Ok::<_, ()>("Ada".to_owned())).await.unwrap();
 //! let served = cache.get(&ben, async || Ok::<_, ()>("Ben".to_owned())).await;
 //! assert_eq!(served.unwrap().value, "Ben");
-//! # Ok::<_, lunarlight_cache::NoKey>(())
+//! # Ok::<_, lunarlight_cache::KeyError>(())
 //! # }).unwrap().unwrap();
 //! ```
 //!
@@ -130,7 +130,7 @@
 //! - a value past [`Limits::bytes`] is served and not kept.
 //!
 //! The one failure [`Cache::get`] answers with is that of the caller's work.
-//! A key alone is refused before anything is asked, with [`NoKey`]: one
+//! A key alone is refused before anything is asked, with [`KeyError`]: one
 //! longer than [`MOST_KEY_BYTES`], or for a subject that is empty.
 //!
 //! # Expiry, and what sweeps
@@ -159,7 +159,7 @@
 //! leaves the keys, so a subject is an id and never an address or a token.
 //! No `Debug` here shows a key, a subject or a value.
 //!
-//! With the `problem` feature, which is off by default, [`NoKey`] explains
+//! With the `problem` feature, which is off by default, [`KeyError`] explains
 //! itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
@@ -180,13 +180,16 @@ mod problem;
 mod served;
 
 pub use cache::Cache;
-pub use key::{Everyone, Key, Kind, MOST_KEY_BYTES, NoKey, Subject};
+pub use key::{Everyone, Key, KeyError, Kind, MOST_KEY_BYTES, Subject};
 pub use lifetimes::Lifetimes;
 pub use limits::Limits;
+pub use served::{How, Kept, Look, Refreshed, Served};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 /// What a page of [`Cache::sweep`] came to: the store's, as every sweep of
 /// a store answers, so a job that sweeps several reads each alike.
 pub use lunarlight_store::Swept;
-pub use served::{How, Kept, Look, Refreshed, Served};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

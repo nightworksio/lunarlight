@@ -1,9 +1,9 @@
 // A media type read from a `Content-Type` as RFC 9110 writes it (section 8.3.1), as the Rust crate's
 // `MediaType` reads it, and the ones a service and its client agree on, by name.
 
-import { longerThan, lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedEnd } from '@nightworksio/lunarlight-shared';
 
-import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
+import { blanksPast, isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
 
 /** The media type of a JSON body, asked for or answered. */
 export const JSON_TYPE = 'application/json';
@@ -73,7 +73,7 @@ export class MediaType {
         if (longerThan(text, MediaType.MOST_BYTES)) {
             return undefined;
         }
-        let at = space(text, 0);
+        let at = blanksPast(text, 0);
         const type = name(text, at);
         if (type === undefined || text[type[1]] !== '/') {
             return undefined;
@@ -85,14 +85,14 @@ export class MediaType {
         at = subtype[1];
         const parameters: (readonly [string, string])[] = [];
         for (;;) {
-            at = space(text, at);
+            at = blanksPast(text, at);
             if (at === text.length) {
                 return new MediaType(type[0], subtype[0], parameters);
             }
             if (text[at] !== ';') {
                 return undefined;
             }
-            at = space(text, at + 1);
+            at = blanksPast(text, at + 1);
             if (at === text.length || text[at] === ';') {
                 continue;
             }
@@ -178,14 +178,14 @@ function parameterAt(
     if (named === undefined) {
         return undefined;
     }
-    const after = lenient ? space(text, named[1]) : named[1];
+    const after = lenient ? blanksPast(text, named[1]) : named[1];
     if (lenient && (after === text.length || text[after] === ';')) {
         return after;
     }
     if (text[after] !== '=') {
         return undefined;
     }
-    const value = valueAt(text, lenient ? space(text, after + 1) : after + 1, lenient);
+    const value = valueAt(text, lenient ? blanksPast(text, after + 1) : after + 1, lenient);
     if (value === undefined) {
         return undefined;
     }
@@ -233,15 +233,6 @@ function loose(text: string, at: number): readonly [string, number] | undefined 
     const end = semicolon === -1 ? text.length : semicolon;
     const value = trimmedEnd(text.slice(at, end), ' \t');
     return /^[\t !#-~]*$/.test(value) ? [value, end] : undefined;
-}
-
-/** Where the space and tabs from `at` of `text` end. */
-function space(text: string, at: number): number {
-    let end = at;
-    while (text[end] === ' ' || text[end] === '\t') {
-        end++;
-    }
-    return end;
 }
 
 /** A type or a subtype at `at` of `text`, in lower case: a token of at most 127 bytes. */

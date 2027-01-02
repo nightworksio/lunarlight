@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "setting/after-three-backticks-what-is-glued-goes",
+  "input": {
+    "text": "api_key: ```}"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key: [REDACTED]",
+      "report": {
+        "key:api_key": 1
+      }
+    }
+  }
+}

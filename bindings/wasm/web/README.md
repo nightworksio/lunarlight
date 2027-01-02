@@ -1,10 +1,11 @@
 # @nightworksio/lunarlight-web
 
 What the web sends an application and what it pushes back, in one
-package: webhooks verified and signed for a catalogue of vendors, Web
-Push requests, IP addresses and their ranges, and URLs.
+package: webhooks verified and signed for a catalogue of vendors, ID
+tokens checked against their rules, Web Push requests, IP addresses and
+their ranges, and URLs.
 
-It holds the wasm module built with webhook whole and its glue, the four
+It holds the wasm module built with webhook whole and its glue, the five
 packages and everything they depend on, bundled, and their declarations,
 so it needs no Rust, no checkout of Lunarlight and no other package.
 
@@ -22,26 +23,29 @@ const sender = new webpush.Sender(clock.systemClock, key, crypto.Subject.of('htt
 const push = await sender.request(webpush.Subscription.fromJson(stored), webpush.Message.wake(3600));
 ```
 
-- `webhook`, `webpush`, `ip` and `url` are the packages
-  `@nightworksio/lunarlight-webhook`, `-webpush`, `-ip` and `-url`, each
+- `webhook`, `openid`, `webpush`, `ip` and `url` are the packages
+  `@nightworksio/lunarlight-webhook`, `-openid`, `-webpush`, `-ip` and
+  `-url`, each
   whole, under its own name. Their READMEs say what each does.
   `webhook.vendors` names the catalogue's vendors, which
   [webhook-vendors.md](https://github.com/nightworksio/lunarlight/blob/main/.docs/webhook-vendors.md)
   lists.
-- `bytes`, `clock`, `crypto`, `http` and `secret` are the packages the
-  values they take and give are made of: bytes, a clock, a key, a request
-  with its answer, and a secret. `signing` holds `sign`, `verify`,
+- `shared`, `encoding`, `clock`, `crypto`, `http` and `secret` are the
+  packages the values they take and give are made of: bytes and the texts
+  that write them, a clock, a key, a request with its answer, and a
+  secret. `signing` holds `sign`, `verify`,
   `sealPush`, `publicOf` and `drawn`, from
   `@nightworksio/lunarlight-crypto-rustcrypto`: what a `webpush.Sender`
   signs and seals with where it is handed nothing else, a private key's
   public half, and a key made of bytes the caller has.
-- webhook is the one of the four with an engine in the module.
-  `requireModule()` starts the module that ships beside the package and
-  requires it of webhook: from then on it verifies, checks an ID token and
-  signs with none of its own code, for as long as it is loaded, and a call
-  that finds no module in use throws a `ModuleRequired`. Later calls
-  answer the first. `whyNot()` says why webhook, or a part of it, has no
-  module, and nothing where all of it has one.
+- webhook and openid are the ones of the five with an engine in the
+  module. `requireModule()` starts the module that ships beside the
+  package and requires it of both: from then on they verify, check an ID
+  token and sign with none of their own code, for as long as they are
+  loaded, and a call that finds no module in use throws a
+  `ModuleRequired`. Later calls answer the first. `whyNot()` says why
+  webhook or openid, or a part of webhook, has no module, and nothing
+  where all of them have one.
 - webpush, ip and url are pure TypeScript, held to their crates' answers by
   the shared vectors. They answer before the module is started and
   whether or not it is; webpush signs and seals with WebCrypto.
@@ -74,25 +78,26 @@ below its order, make no key: `drawn` throws a `signing.DrawError` of
 `out_of_range`, and the application derives the next.
 
 `SHA256SUMS` holds the SHA-256 of every file the package ships, as
-`sha256sum -c` reads it. `bindings/wasm/web.sh` builds the package, and
-with `--commit <tag>` commits it, alone, as a commit of its own and tags
-it `web-v<version>`.
+`sha256sum -c` reads it. `bindings/wasm/web.sh` builds the package.
 
-`bindings/wasm/web-publish.sh` publishes such a tag's package, its bytes
-as the tag holds them, to GitHub Packages at that exact version
-(`web-publish.yml` runs it with an attestation of the tarball, from main
-alone, of a tag and a commit signed by a key `.github/allowed_signers`
-names).
+Each release carries it at the release's version, built from the
+release's tag by `release.yml` and attested by the run that built it, as
+`nightworksio-lunarlight-web-<version>.tgz`. An application installs that
+tarball by its address on the release, and its lockfile keeps the
+integrity:
 
-It is installed with the scope's registry set:
-`@nightworksio:registry=https://npm.pkg.github.com`, and a token that may
-read the packages of nightworksio in `NODE_AUTH_TOKEN`.
+```sh
+npm install https://github.com/nightworksio/lunarlight/releases/download/v<version>/nightworksio-lunarlight-web-<version>.tgz
+```
 
-The tarball's attestation is checked against the workflow that made it,
-as main has it:
+The tarball's attestation is checked against the workflow that built it,
+at the release's tag:
 
 ```sh
 gh attestation verify <tarball> --repo nightworksio/lunarlight \
-  --signer-workflow nightworksio/lunarlight/.github/workflows/web-publish.yml \
-  --source-ref refs/heads/main
+  --signer-workflow nightworksio/lunarlight/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
 ```
+
+The earlier tag `web-v0.1.0-pre.1` holds a package built outside CI,
+which nothing attests: install a release's tarball instead.

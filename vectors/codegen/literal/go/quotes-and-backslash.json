@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/go/quotes-and-backslash",
+  "input": {
+    "language": "go",
+    "text": "it's \"so\" a\\b"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's \\\"so\\\" a\\\\b\""
+    }
+  }
+}

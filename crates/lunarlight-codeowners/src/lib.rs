@@ -25,7 +25,7 @@
 //!   rules and owners.
 //! - [`places`] says where each forge looks for the file.
 //!
-//! A [`Forge`] is `lunarlight_gitconfig`'s, the one value every component
+//! A [`Forge`] is `lunarlight_forges`'s, the one value every component
 //! names a forge by, so a forge read for one is the forge of each.
 //!
 //! # As each forge reads it
@@ -37,9 +37,11 @@
 //!   otherwise it matches at any depth; `**` is any directories; a `/` last
 //!   takes everything within, a last segment `*` only the files directly
 //!   within, and any other pattern the path it names and everything within.
-//!   An inline `#` begins a comment. A line GitHub does not read is skipped
-//!   whole: a pattern starting with `!` or `\#`, one holding `[` or `\`, and
-//!   a line naming an owner that is no `@login`, `@org/team` or email.
+//!   An inline `#` begins a comment. A `\` takes a space, a tab, `\`, `#`,
+//!   `[` or `]` after it as itself, so `my\ docs/` is one pattern. A line
+//!   GitHub does not read is skipped whole: a pattern starting with `!` or
+//!   `\#`, one holding another `[` or `\`, and a line naming an owner that
+//!   is no `@login`, `@org/team` or email.
 //! - **GitLab**: a heading, `[Name]`, `^[Name]` (optional) or `[Name][2]`
 //!   (two approvals), opens a section, which may name default owners;
 //!   sections of one name, ignoring case, are one. In each section the last
@@ -128,9 +130,12 @@ pub use error::Error;
 pub use file::{Codeowners, Ownership, Rule, Section};
 pub use forge::places;
 pub use limits::Limits;
-pub use lunarlight_gitconfig::Forge;
 pub use owner::Owner;
 pub use skipped::{Reason, Skipped};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_forges::Forge;
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts

@@ -22,15 +22,17 @@
 //! `s3:ListBucket` on the bucket, so that a key that is not there is read
 //! as absent.
 
-use std::fmt;
-
 use jiff::Timestamp;
 use lunarlight_http::{Method, Request, Response, ServiceAnswer, TooLong, http_date, status};
+use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
-use lunarlight_secret::withheld::Quoted;
+use lunarlight_withheld::Quoted;
 
 use crate::canonical::encoded;
 use crate::endpoint::Endpoint;
+use crate::error::answered_with;
+use crate::messages;
+use crate::xml::element;
 
 mod listing;
 mod parts;
@@ -390,15 +392,6 @@ fn code(text: &str) -> Option<&str> {
         .filter(|code| code.bytes().all(|byte| byte.is_ascii_alphanumeric()))
 }
 
-/// The text between the first `<name>` of `text` and the `</name>` after
-/// it, as S3 writes each element of its error document: with no attribute,
-/// and nothing in it but text.
-fn element<'t>(text: &'t str, name: &str) -> Option<&'t str> {
-    let (_, after) = text.split_once(&format!("<{name}>"))?;
-    let (inside, _) = after.split_once(&format!("</{name}>"))?;
-    Some(inside)
-}
-
 /// Why a request to S3 was not made, or its answer not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -501,57 +494,25 @@ impl From<TooLong> for S3Error {
     }
 }
 
-impl fmt::Display for S3Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl S3Error {
+    fn message(&self) -> Message<'static> {
         match self.kind {
-            S3Kind::Bucket => f.write_str(
-                "the bucket's name is not one S3 gives a bucket: 3 to 63 lower-case letters, digits, `.` and `-`",
-            ),
-            S3Kind::Key => f.write_str(
-                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`, or a listing begins with or goes on after more than a key holds, or a key to upload to holds `${`",
-            ),
-            S3Kind::MediaType => f.write_str(
-                "the media type an upload is held to is not one in printable ASCII, such as `image/png`",
-            ),
-            S3Kind::Refused => {
-                f.write_str("S3 answered")?;
-                if let Some(status) = self.answered.status() {
-                    write!(f, " {status}")?;
-                }
-                if let Some(code) = self.answered.code() {
-                    write!(f, ", {code}")?;
-                }
-                if let Some(said) = self.answered.said() {
-                    write!(f, ": {said}")?;
-                }
-                Ok(())
-            }
-            S3Kind::TooLarge => write!(
-                f,
-                "the object holds more than the read takes{}",
-                self.answered.clause()
-            ),
-            S3Kind::Undated => {
-                f.write_str("S3 answered an object and not when it was last put")
-            }
-            S3Kind::Listing => {
-                f.write_str("S3 answered a listing of keys that is not one, or not whole")
-            }
-            S3Kind::Part => f.write_str(
-                "an upload has 1 to 10000 parts, and S3 names each upload and tags each part",
-            ),
-            S3Kind::Changed => {
-                f.write_str("another object, or none, is at the key than the one being read")
-            }
-            S3Kind::Unversioned => {
-                f.write_str("S3 answered an object with no length or no strong entity tag")
-            }
-            S3Kind::Piece => {
-                f.write_str("S3 answered other bytes of the object than those asked for")
-            }
+            S3Kind::Bucket => messages::s3_bad_bucket(),
+            S3Kind::Key => messages::s3_bad_key(),
+            S3Kind::MediaType => messages::s3_bad_media_type(),
+            S3Kind::Refused => answered_with(messages::s3_refused(), &self.answered),
+            S3Kind::TooLarge => self.answered.around(&messages::s3_too_large()),
+            S3Kind::Undated => messages::s3_undated(),
+            S3Kind::Listing => messages::s3_bad_listing(),
+            S3Kind::Part => messages::s3_bad_part(),
+            S3Kind::Changed => messages::s3_changed(),
+            S3Kind::Unversioned => messages::s3_unversioned(),
+            S3Kind::Piece => messages::s3_bad_piece(),
         }
     }
 }
+
+lunarlight_said::says!(S3Error);
 
 lunarlight_http::answers!(S3Error.answered:
     status,

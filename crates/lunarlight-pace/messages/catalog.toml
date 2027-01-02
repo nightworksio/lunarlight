@@ -13,4 +13,4 @@ file = "src/messages.rs"
 [[written]]
 language = "typescript"
 file = "../../packages/ts/pace/src/messages.ts"
-groups = ["allowance", "breaker", "budget", "explained.allowance", "explained.breaker", "explained.budget", "explained.open", "explained.store", "explained.trying", "explained.unkept"]
+groups = ["allowance", "breaker", "budget", "explained.allowance", "explained.breaker", "explained.budget", "explained.open", "explained.store", "explained.trying", "explained.unkept", "explained.work", "work"]

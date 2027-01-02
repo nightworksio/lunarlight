@@ -1,5 +1,6 @@
 lunarlight-slack
 lunarlight-redact
+lunarlight-openid
 lunarlight-webhook
 lunarlight-statement
 lunarlight-messageformat
@@ -42,5 +43,6 @@ lunarlight-parts
 lunarlight-dom
 lunarlight-leptos
 lunarlight-promql
+lunarlight-contract
 lunarlight-activitypub
 lunarlight-chat

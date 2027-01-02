@@ -24,9 +24,10 @@
  *   read: Google does not issue it, and it is refused as a format not read here.
  * - {@link Models}, the authenticator models a relying party takes: each {@link Model} with its own
  *   roots, found by the AAGUID the authenticator names, so that an attestation is held to the model
- *   it names and not to any root, and with each {@link ModelStatus} it was reported as, so that one
- *   revoked or compromised is refused. {@link MetadataService} reads them from the FIDO Metadata
- *   Service, version 3, with this package's own code whatever module is in use.
+ *   it names and not to any root, and with each {@link Report} of a {@link ModelStatus} and the day
+ *   it took effect, so that one revoked, or compromised and not certified again since, is refused.
+ *   {@link MetadataService} reads them from the FIDO Metadata Service, version 3, with this
+ *   package's own code whatever module is in use.
  * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
  *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
  *   `parseRequestOptionsFromJSON()` read, with the {@link Ceremony} the caller keeps until the
@@ -45,6 +46,9 @@
  *   an app's key in an Android phone's keystore: the chain the keystore answers, checked to
  *   {@link ANDROID_ATTESTATION_ROOTS} or the caller's, for a key made with the server's challenge
  *   for an app it takes, kept at the {@link SecurityLevel} it takes or above.
+ * - {@link unverifiedKeyDescription}, what an Android phone says of a key, read out of the key's
+ *   certificate by itself for a server that checks the chain its own way: a claim, and no proof,
+ *   until what {@link KeyDescription} lists has been checked. {@link AndroidAttest} checks all of it.
  * - {@link AuthenticatorData}, the authenticator's data read within bounds.
  * - Each refusal is a {@link WebAuthnError} whose kind is the same in every language. The kinds are
  *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
@@ -106,18 +110,37 @@ export {
     MOST_USER_BYTES,
 } from './bounds.ts';
 export { Begun, Ceremony, type User } from './ceremony.ts';
-export type { Random } from '@nightworksio/lunarlight-bytes';
+export type { Random } from '@nightworksio/lunarlight-shared';
 export type { Authenticated, Registered } from './check.ts';
 export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
-export { METADATA_ROOT, METADATA_SIGNER, METADATA_URL, MetadataService } from './metadata.ts';
+export {
+    type AndroidPackage,
+    KEY_ORIGINS,
+    type KeyDescription,
+    type KeyOrigin,
+    unverifiedKeyDescription,
+} from './keyDescription.ts';
+export {
+    type Anchor,
+    type Loosened,
+    METADATA_ROOT,
+    METADATA_SIGNER,
+    METADATA_URL,
+    MetadataService,
+} from './metadata.ts';
 export { METADATA_KINDS, MetadataError, type MetadataKind } from './metadataError.ts';
 export {
+    ATTACHMENTS,
+    type Attachment,
+    type Judging,
     MODEL_STATUSES,
     Model,
     type ModelMembers,
     type ModelStatus,
     Models,
+    type Overdue,
     REFUSED_STATUSES,
+    type Report,
 } from './models.ts';
 export { RelyingParty } from './party.ts';
 export { type Attestation, CredentialRecord } from './record.ts';
@@ -133,6 +156,7 @@ export type {
     Format,
     Keystore,
     Roots,
+    UnnamedTop,
     Unrooted,
     UserVerification,
 } from './settings.ts';

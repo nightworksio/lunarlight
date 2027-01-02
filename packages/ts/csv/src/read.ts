@@ -1,14 +1,15 @@
 // Cutting a file into rows of cells.
 
-import { longerThan, trimmedWhiteEnd, utf8, widthOf } from '@nightworksio/lunarlight-bytes';
 import {
-    type DecodeError,
-    type Decoded,
-    Decoding,
-    type Encoding,
-} from '@nightworksio/lunarlight-lines';
+    longerThan,
+    thrownAs,
+    trimmedWhiteEnd,
+    utf8,
+    widthOf,
+} from '@nightworksio/lunarlight-shared';
+import { DecodeError, type Decoded, Decoding, type Encoding } from '@nightworksio/lunarlight-lines';
 
-import { CsvError, decodeRefused } from './error.ts';
+import { CsvError, type Kind, decodeRefused } from './error.ts';
 import { Limits } from './limits.ts';
 import type { Delimiter } from './write.ts';
 
@@ -18,6 +19,18 @@ import type { Delimiter } from './write.ts';
  * pipe some exports use.
  */
 export const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', '|'];
+
+/**
+ * `delimiter`, where it is one of {@link DELIMITERS}.
+ *
+ * @throws {RangeError} where it is none of them
+ */
+export function checkedDelimiter(delimiter: Delimiter): Delimiter {
+    if (!DELIMITERS.includes(delimiter)) {
+        throw new RangeError('a delimiter is one of `,`, `;`, a tab and `|`');
+    }
+    return delimiter;
+}
 
 /** The byte order mark, as text. */
 const MARK = '\ufeff';
@@ -112,11 +125,8 @@ export class Reading {
      *     end cuts nothing a reader can tell from a cell
      */
     constructor(limits: Limits = new Limits(), delimiter?: Delimiter, windows1252 = false) {
-        if (delimiter !== undefined && !DELIMITERS.includes(delimiter)) {
-            throw new RangeError('a delimiter is one of `,`, `;`, a tab and `|`');
-        }
         this.#limits = limits;
-        this.#delimiter = delimiter;
+        this.#delimiter = delimiter === undefined ? undefined : checkedDelimiter(delimiter);
         this.#windows1252 = windows1252;
     }
 
@@ -143,11 +153,11 @@ export class Reading {
      * The rows of the file `bytes` hold.
      *
      * @throws {CsvError} for more bytes than are read, bytes that are not text, and what
-     *     {@link Reading.text} refuses
+     *     {@link Reading.text} refuses, each at the byte of `bytes` the row was read from
      */
     read(bytes: Uint8Array): Table {
         const decoded = this.#decoded(bytes);
-        const [rows, delimiter] = this.#cut(decoded.text());
+        const [rows, delimiter] = this.#cut(decoded.text(), (at) => decoded.sourceOffset(at));
         return new Table(rows, delimiter, decoded.encoding(), decoded.marked());
     }
 
@@ -174,38 +184,42 @@ export class Reading {
             return (this.#windows1252 ? decoding.windows1252() : decoding).decode(bytes);
         } catch (error) {
             // A decoding refuses bytes with a `DecodeError` and throws nothing else.
-            throw decodeRefused(error as DecodeError, most);
+            throw decodeRefused(thrownAs(error, DecodeError), bytes, most);
         }
     }
 
     /**
      * The rows of `text`, read already, its byte order mark left out.
      *
-     * @throws {CsvError} for a text of more bytes of UTF-8 than are read or that holds half of a
-     *     surrogate pair, a quoted cell that never closes, and each other limit the text passes
+     * @throws {CsvError} for a text of more bytes of UTF-8 than are read, at the limit, or that
+     *     holds half of a surrogate pair, at that half; a quoted cell that never closes; and each
+     *     other limit the text passes, at the start of the row that passes it, a byte one of the
+     *     text's UTF-8 with its byte order mark
      */
     text(text: string): Table {
         const most = this.#limits.mostBytes();
         if (longerThan(text, most)) {
-            throw new CsvError('too_large', { most });
+            throw new CsvError('too_large', utf8(text), most, most);
         }
         const half = LONE.exec(text);
         if (half !== null) {
             const before = text.slice(0, half.index);
-            throw new CsvError('not_text', {
-                line: before.split('\n').length,
-                at: utf8(before).length,
-            });
+            throw new CsvError('not_text', before.split('\n').length, utf8(before).length);
         }
         const marked = text.startsWith(MARK);
-        const [rows, delimiter] = this.#cut(marked ? text.slice(1) : text);
+        // The mark is three bytes of UTF-8, before every row.
+        const mark = marked ? 3 : 0;
+        const [rows, delimiter] = this.#cut(marked ? text.slice(1) : text, (at) => mark + at);
         return new Table(rows, delimiter, 'utf-8', marked);
     }
 
-    /** The rows of `text`, and the delimiter they were cut at. */
-    #cut(text: string): [Row[], Delimiter] {
+    /**
+     * The rows of `text`, and the delimiter they were cut at, a refusal at the byte of the file
+     * `placed` says the byte of the text's UTF-8 a row starts at was read from.
+     */
+    #cut(text: string, placed: (at: number) => number): [Row[], Delimiter] {
         const delimiter = this.#delimiter ?? this.#found(text);
-        return [cut(text, delimiter, this.#limits, false), delimiter];
+        return [cut(text, delimiter, this.#limits, false, placed), delimiter];
     }
 
     /**
@@ -220,7 +234,7 @@ export class Reading {
         for (const delimiter of DELIMITERS) {
             let count = 0;
             try {
-                count = cut(text, delimiter, first, true)[0]?.cells().length ?? 0;
+                count = cut(text, delimiter, first, true, (at) => at)[0]?.cells().length ?? 0;
             } catch {
                 // The first row is refused under this delimiter, so it is no row under it: the
                 // cutter throws nothing but a refusal.
@@ -240,10 +254,22 @@ export class Reading {
  * mark or a typing error, and is kept as written. A `\r` outside quotes that a `\n` follows is the
  * row's line end, so it is no character of the cell and counts toward no bound; until the `\n`
  * comes it is held aside, and a `\r` that no `\n` follows is a character of its cell after all.
+ * A refusal is at the byte of the file `placed` says the byte of the text's UTF-8 a row starts at
+ * was read from.
  */
-function cut(text: string, delimiter: string, limits: Limits, first: boolean): Row[] {
+function cut(
+    text: string,
+    delimiter: string,
+    limits: Limits,
+    first: boolean,
+    placed: (at: number) => number,
+): Row[] {
     const state: Cutting = {
         found: [],
+        last: [0, 1],
+        placed,
+        start: 0,
+        offset: 0,
         starts: 1,
         cells: [],
         cell: '',
@@ -261,6 +287,7 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
         const width = widthOf(point);
         at += glyph.length;
         state.length += width;
+        state.offset += width;
         if (glyph === '\n') {
             state.line += 1;
         }
@@ -288,6 +315,16 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
 interface Cutting {
     /** The rows found. */
     readonly found: Row[];
+    /**
+     * Where the last row found starts, the byte of the text's UTF-8 and its line: the row that
+     * passes the limit of rows, where one does.
+     */
+    last: readonly [number, number];
+    /** The byte of the file the byte of the text's UTF-8 a row starts at was read from. */
+    readonly placed: (at: number) => number;
+    /** The byte of the text's UTF-8 the row starts at, and the bytes read so far. */
+    start: number;
+    offset: number;
     /** The line the row starts on, and its cells so far. */
     starts: number;
     cells: string[];
@@ -307,24 +344,42 @@ interface Cutting {
     done: number;
 }
 
+/** Where the row `state` is in starts: the byte of the text's UTF-8, and its line. */
+function here(state: Cutting): readonly [number, number] {
+    return [state.start, state.starts];
+}
+
+/**
+ * The refusal of `kind`, `most` the limit passed, at the row that starts where `at` and `line` say:
+ * the byte of the text's UTF-8, and its line.
+ */
+function refusal(
+    state: Cutting,
+    kind: Kind,
+    most: number | undefined,
+    [at, line]: readonly [number, number],
+): CsvError {
+    return new CsvError(kind, line, state.placed(at), most);
+}
+
 /** Refuses what `state` read so far where it passes a limit, a `\r` held aside not counted. */
 function checked(state: Cutting, limits: Limits): void {
     const aside = state.ending ? 1 : 0;
-    const { starts: line, cells } = state;
+    const { cells } = state;
     if (state.found.length > limits.mostRows()) {
-        throw new CsvError('too_many_rows', { most: limits.mostRows() });
+        throw refusal(state, 'too_many_rows', limits.mostRows(), state.last);
     }
     if (state.length - aside > limits.mostRowBytes()) {
-        throw new CsvError('row_too_long', { line, most: limits.mostRowBytes() });
+        throw refusal(state, 'row_too_long', limits.mostRowBytes(), here(state));
     }
     if (state.held - aside > limits.mostCellBytes()) {
-        throw new CsvError('cell_too_long', { line, most: limits.mostCellBytes() });
+        throw refusal(state, 'cell_too_long', limits.mostCellBytes(), here(state));
     }
     if (cells.length > limits.mostCells()) {
-        throw new CsvError('too_many_cells', { line, most: limits.mostCells() });
+        throw refusal(state, 'too_many_cells', limits.mostCells(), here(state));
     }
     if (state.done + cells.length > limits.mostFileCells()) {
-        throw new CsvError('too_many_file_cells', { most: limits.mostFileCells() });
+        throw refusal(state, 'too_many_file_cells', limits.mostFileCells(), here(state));
     }
 }
 
@@ -344,8 +399,13 @@ function quotedTaken(
         return 0;
     }
     if (next === '"') {
-        // The second quote is taken with the first, and counts toward no row.
-        [state.cell, state.held] = [`${state.cell}"`, state.held + 1];
+        // The second quote is taken with the first, and counts toward no row, though it is a byte
+        // of the text.
+        [state.cell, state.held, state.offset] = [
+            `${state.cell}"`,
+            state.held + 1,
+            state.offset + 1,
+        ];
         return 1;
     }
     state.quoted = false;
@@ -367,15 +427,17 @@ function cellEnded(state: Cutting, glyph: string, limits: Limits): boolean {
     state.length = 0;
     checked(state, limits);
     state.done += state.cells.length;
+    state.last = here(state);
     state.found.push(new Row(state.starts, state.cells));
-    [state.starts, state.cells] = [state.line, []];
+    // The next row starts at the byte after the line end.
+    [state.starts, state.cells, state.start] = [state.line, [], state.offset];
     return true;
 }
 
 /** The rows `state` found, with the row the text ends in, which no line end ends. */
 function lastTaken(state: Cutting, limits: Limits): Row[] {
     if (state.quoted) {
-        throw new CsvError('unclosed', { line: state.starts });
+        throw refusal(state, 'unclosed', undefined, here(state));
     }
     // A `\r` that ends the text is a character of its cell.
     state.ending = false;
@@ -384,10 +446,11 @@ function lastTaken(state: Cutting, limits: Limits): Row[] {
         state.cells.push(state.cell);
         state.held = 0;
         checked(state, limits);
+        state.last = here(state);
         state.found.push(new Row(state.starts, state.cells));
     }
     if (state.found.length > limits.mostRows()) {
-        throw new CsvError('too_many_rows', { most: limits.mostRows() });
+        throw refusal(state, 'too_many_rows', limits.mostRows(), state.last);
     }
     return state.found;
 }

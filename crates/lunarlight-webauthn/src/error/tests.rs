@@ -160,7 +160,7 @@ fn each_kind_says_its_id_and_the_refusal_passed_on_is_private() {
     }
     assert_eq!(
         Error::chain(ChainError::Unsigned).said().json(),
-        r#"{"id":"webauthn.because","arguments":{"what":{"id":"webauthn.kind.chain","arguments":{}},"reason":null}}"#
+        r#"{"id":"said.joined.because_withheld","arguments":{"what":{"id":"webauthn.kind.chain","arguments":{}},"reason":null}}"#
     );
     let unread = KeyError::from(Reason::Invalid);
     let refused = CryptoError::Refused { name: None };
@@ -174,7 +174,7 @@ fn each_kind_says_its_id_and_the_refusal_passed_on_is_private() {
         (Error::unverifiable(refused), "crypto.failure.refused"),
     ] {
         let said = error.said();
-        assert_eq!(said.id(), "webauthn.because");
+        assert_eq!(said.id(), "said.joined.because_withheld");
         let within = said.arguments()[1].argument();
         assert!(
             matches!(within, Argument::Said(within) if within.id() == reason),

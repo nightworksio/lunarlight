@@ -28,8 +28,10 @@ enum Vectors {
         .deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The file that marks a directory of vectors the crate alone answers.
-    private static let crateOnly = "CRATE-ONLY.md"
+    /// The files that mark a directory of vectors a package here passes
+    /// over: one the crate alone answers, and one the bridge, which every
+    /// package here is a layer over, carries no form of.
+    private static let markers = ["CRATE-ONLY.md", "PASSED-OVER-BY-BRIDGE.md"]
 
     static func bytes(_ path: String) throws -> [UInt8] {
         [UInt8](try Data(contentsOf: root.appendingPathComponent(path)))
@@ -57,15 +59,18 @@ enum Vectors {
         }
     }
 
-    /// Every vector of a component a binding answers, in the order of their
-    /// cases, each held to say it is the case it is filed as.
+    /// Every vector of a component a package here answers, in the order of
+    /// their cases, each held to say it is the case it is filed as. What it
+    /// passes over is marked where the vectors are, so no test keeps a list
+    /// of its own.
     ///
     /// A text that may look like a credential has a seam in it, `<>`, in the
     /// components whose README says so, which is taken out.
     static func read(_ component: String, hasSeams: Bool = false) throws -> [Vector] {
         let files = try Vectors.files(component)
-        let alone = files.keys.filter { $0 == crateOnly || $0.hasSuffix("/\(crateOnly)") }
-            .map { String($0.dropLast(crateOnly.count)) }
+        let alone = files.keys.flatMap { path in
+            markers.filter { path == $0 || path.hasSuffix("/\($0)") }.map { String(path.dropLast($0.count)) }
+        }
         var vectors: [Vector] = []
         for path in files.keys.sorted() where path.hasSuffix(".json") {
             if alone.contains(where: { path.hasPrefix($0) }) { continue }
@@ -226,10 +231,4 @@ extension JSON {
     }
 
     static func headers(_ headers: [HeaderField]) -> JSON { .list(headers.map { [.text($0.name), .text($0.value)] }) }
-}
-
-/// The instant a vector writes.
-func moment(_ written: String) throws -> Date {
-    guard let read = Instant.read(written) else { throw Unanswerable("\(written) is no instant") }
-    return read
 }

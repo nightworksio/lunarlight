@@ -271,7 +271,7 @@ final class OAuthClassesTest extends TestCase
         $prefixed = self::introspector()->prefix('tok_');
         $refused = Printing::thrown(static fn(): mixed => $prefixed->check($client, Secret::of('opaque'), self::at(0)));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Malformed, false], [$refused->kind, $client->asked()]);
+        self::assertSame([RefusedKind::Malformed, false], [$refused->reason, $client->asked()]);
         $taken = self::introspector()->prefix('op')->check($client, Secret::of('opaque'), self::at(0));
         self::assertSame(['u1', true], [$taken->subject(), $client->asked()]);
     }
@@ -296,7 +296,7 @@ final class OAuthClassesTest extends TestCase
                 $clock = self::at($at);
                 $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), $clock));
                 self::assertInstanceOf(Refused::class, $refused);
-                self::assertSame(RefusedKind::Inactive, $refused->kind);
+                self::assertSame(RefusedKind::Inactive, $refused->reason);
 
                 return $client;
             };
@@ -319,7 +319,7 @@ final class OAuthClassesTest extends TestCase
             self::at(0),
         ));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Unchecked, null], [$refused->kind, $refused->fault]);
+        self::assertSame([RefusedKind::Unchecked, null], [$refused->reason, $refused->fault]);
         self::assertSame(Reason::Unanswered, $refused->unchecked?->reason);
         $why = $refused->getPrevious();
         self::assertInstanceOf(OAuthError::class, $why);
@@ -339,7 +339,7 @@ final class OAuthClassesTest extends TestCase
         self::assertInstanceOf(Refused::class, $refused);
         self::assertSame(
             [RefusedKind::InsufficientScope, BearerFault::InsufficientScope],
-            [$refused->kind, $refused->fault],
+            [$refused->reason, $refused->fault],
         );
         self::assertSame(403, new BearerChallenge()->refused($refused)->status);
         self::assertSame(['id' => 'oauth.refused.insufficient_scope', 'arguments' => []], $refused->said());
@@ -469,7 +469,8 @@ final class OAuthClassesTest extends TestCase
         $api = new Introspector(self::INTROSPECTED, $bound);
         $refused = Printing::thrown(static fn(): mixed => $api->check($client, Secret::of('opaque'), self::at(0)));
         self::assertInstanceOf(Refused::class, $refused);
-        self::assertSame([RefusedKind::Unchecked, Reason::Unanswered], [$refused->kind, $refused->unchecked?->reason]);
+        self::assertSame(RefusedKind::Unchecked, $refused->reason);
+        self::assertSame(Reason::Unanswered, $refused->unchecked?->reason);
         self::assertFalse($client->asked());
     }
 
@@ -498,23 +499,30 @@ final class OAuthClassesTest extends TestCase
      */
     public function testARefusalNamesItsCodeAndItsWait(): void
     {
-        $busy = new Response(429, Headers::received([['Retry-After', '2']]), '{"error":"slow_down"}');
-        $refused = Printing::thrown(static fn(): mixed => Token::read($busy));
+        $limited = new Response(429, Headers::received([['Retry-After', '2']]), '{"error":"slow_down"}');
+        $refused = Printing::thrown(static fn(): mixed => Token::read($limited));
         self::assertInstanceOf(OAuthError::class, $refused);
         self::assertSame(
-            [Reason::Busy, 'busy', 429, 2000, null],
+            [Reason::RateLimited, 'rate_limited', 429, 2000, null],
             [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter, $refused->fault],
         );
-        self::assertSame('the service asked to be asked again later, status 429, for 2s', $refused->getMessage());
+        self::assertSame("the service's rate limit was reached (429), for 2s", $refused->getMessage());
         $said = $refused->said();
-        self::assertSame(['oauth.part.wait', 'oauth.part.status', 'oauth.reason.busy'], Said::ids($said));
+        self::assertSame(['oauth.part.wait', 'http.answer.status', 'oauth.reason.rate_limited'], Said::ids($said));
         $written = json_encode($said, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('slow_down', $written, 'the code the service named it by is private');
         $code = Code::declare('ACME-2', 503, 'Busy', 'Ask again later.', 'https://acme.example/errors');
         $problem = $refused->explain($code);
         self::assertSame(
-            ['The OAuth service asked to be asked again later.', 'No token was given this time.', null],
+            ['The rate limit of the OAuth service was reached.', 'No token was given this time.', null],
             [$problem->what, $problem->means, $problem->detail()],
+        );
+        $busy = new Response(503, Headers::received([]), '');
+        $refused = Printing::thrown(static fn(): mixed => Token::read($busy));
+        self::assertInstanceOf(OAuthError::class, $refused);
+        self::assertSame(
+            [Reason::Busy, 'busy', 503, null],
+            [$refused->reason, $refused->kind(), $refused->status, $refused->retryAfter],
         );
     }
 

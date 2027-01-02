@@ -1,0 +1,14 @@
+{
+  "component": "idna",
+  "case": "to-ascii/punycode-of-what-the-mapping-changes",
+  "input": {
+    "name": "xn--wca",
+    "options": [
+      "check_bidi",
+      "check_joiners"
+    ]
+  },
+  "expect": {
+    "error": "disallowed"
+  }
+}

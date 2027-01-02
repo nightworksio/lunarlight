@@ -9,11 +9,12 @@ import { refused } from './error.ts';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import {
     type Json,
-    type JsonError,
+    JsonError,
     Limits as JsonLimits,
     NewValue,
     parseUnique,
 } from '@nightworksio/lunarlight-json';
+import { append, thrownAs } from '@nightworksio/lunarlight-shared';
 import {
     type Body,
     isObject,
@@ -281,7 +282,7 @@ function sorted(text: string): string {
         ).canonical();
     } catch (error) {
         // The JSON reader and writer refuse with a `JsonError`, and nothing else.
-        const { kind } = error as JsonError;
+        const { kind } = thrownAs(error, JsonError);
         if (kind === 'repeated') {
             throw refused('repeated');
         }
@@ -304,7 +305,7 @@ function protocolsOf(found: Json | undefined): readonly string[] {
     for (const side of ['inbound', 'outbound']) {
         const listed = member(found, side);
         if (listed !== undefined) {
-            both.push(...strings(listed));
+            append(both, strings(listed));
         }
     }
     // A protocol listed both ways, one right after the other, is one.

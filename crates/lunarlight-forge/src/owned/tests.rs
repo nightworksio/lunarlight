@@ -67,14 +67,14 @@ fn github_and_gitlab_ask_each_page_in_one_query() {
             "login": "group/sub", "first": 100, "after": null, "subgroups": false, "sort": null,
         }})
     );
-    let deep = shown(&first(group.repositories().with_subgroups())).1;
+    let deep = shown(&first(group.repositories().subgroups())).1;
     assert_eq!(deep["variables"]["subgroups"], true);
     // GitHub's owners hold no other owner, and its query names no subgroups.
-    let flat = shown(&first(organization.repositories().with_subgroups())).1;
+    let flat = shown(&first(organization.repositories().subgroups())).1;
     assert_eq!(flat["variables"].get("subgroups"), None);
     let forgejo = Api::codeberg().user("ana").unwrap();
     assert_eq!(
-        shown(&first(forgejo.repositories().with_subgroups())).0,
+        shown(&first(forgejo.repositories().subgroups())).0,
         "https://codeberg.org/api/v1/users/ana/repos?limit=50"
     );
 }
@@ -390,6 +390,27 @@ fn a_repository_says_whether_it_is_a_template_its_language_and_its_last_push() {
     assert!(app.template() && !b.template());
     assert_eq!((app.language(), b.language()), (Some("Go"), None));
     assert_eq!(app.pushed(), None);
+}
+
+#[test]
+fn a_repository_says_its_custom_properties_where_its_listing_does() {
+    let body = |more: &str| {
+        format!(r#"[{{"id": 1, "name": "app", "full_name": "acme/app", "html_url": "u"{more}}}]"#)
+    };
+    let read = |more| listed(Forge::GitHub, body(more).as_bytes()).unwrap().0;
+    let set =
+        read(r#", "custom_properties": {"team": "core", "langs": ["rust", "ts"], "unset": null}"#);
+    let expected = [
+        ("langs".to_owned(), vec!["rust".to_owned(), "ts".to_owned()]),
+        ("team".to_owned(), vec!["core".to_owned()]),
+    ];
+    assert_eq!(set[0].properties(), Some(&expected[..]));
+    let none = read(r#", "custom_properties": {}"#);
+    assert_eq!(none[0].properties(), Some(&[][..]));
+    assert_eq!(read("")[0].properties(), None);
+    let refused = body(r#", "custom_properties": {"team": 1}"#);
+    let error = listed(Forge::GitHub, refused.as_bytes()).unwrap_err();
+    assert_eq!(error.reason(), Kind::Malformed);
 }
 
 #[test]

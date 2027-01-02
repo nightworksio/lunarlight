@@ -177,6 +177,9 @@ class Workflow(unittest.TestCase):
         named: set[str] = set()
         while texts:
             text = texts.pop()
+            # What a pathspec leaves out of a comparison, as kit-ledger.sh's
+            # does a module only the tests read, is no script that is run.
+            text = re.sub(r'":\([a-z,]*\bexclude\b[^"]*"', "", text)
             found = set(re.findall(r"\b([\w-]+\.(?:sh|py))\b", text))
             found |= {f"{module}.py" for module in re.findall(r"^import (\w+)$", text, re.M)}
             for name in sorted(found - named):

@@ -1,12 +1,12 @@
 // Writing a message. There is always an answer: what could not be written has its source in the
 // place of it, in braces, and what was wrong is in the errors.
-import { byBytes, byteLength } from '@nightworksio/lunarlight-bytes';
+import { append, byBytes, byteLength } from '@nightworksio/lunarlight-shared';
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { MOST_CALLS } from './bounds.ts';
 import { item, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
-import { type ErrorKind, type FunctionErrorKind, MessageError } from './error.ts';
+import { type ErrorKind, type FunctionErrorKind, type MessageError, errorAt } from './error.ts';
 import {
     type Bridge,
     type Called,
@@ -17,10 +17,12 @@ import {
     type MessageFunction,
     type Resolved,
     type Taken,
-    listed,
     textOf,
 } from './function.ts';
+import { dated } from './dates.ts';
+import { listText } from './localize.ts';
 import { numeric, plain } from './numeric.ts';
+import type { Starts } from './place.ts';
 import { isCategory } from './plural.ts';
 import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
 
@@ -90,19 +92,22 @@ function builtin(
             return numeric(name, call);
         case 'icu:list':
             return list(call);
-        // How a locale writes a date is data that is not here.
         case 'date':
         case 'time':
         case 'datetime':
-            return 'unsupported_operation';
+            return dated(name, call);
         default:
             return others(name, call);
     }
 }
 
+/** `:icu:list`: a list as the locale writes one of its `style`, `and`, `or` or `unit`. */
 function list(call: Called): Resolved | FunctionErrorKind {
     const value = call.operand?.value;
-    return Array.isArray(value) ? { value, text: listed(value) } : 'bad_operand';
+    if (!Array.isArray(value)) {
+        return 'bad_operand';
+    }
+    return { value, text: listText(call.locale, value, textOf(call.options.get('style'))) };
 }
 
 function string(call: Called): Resolved | FunctionErrorKind {
@@ -177,17 +182,21 @@ export class Writing {
     readonly #arguments: ReadonlyMap<string, Held>;
     readonly #functions: Bridge;
     readonly #isolate: boolean;
+    /** Where the lines of the message start, for the place of an error. */
+    readonly #starts: Starts;
 
     private constructor(
         locale: Tag,
         values: ReadonlyMap<string, Held>,
         functions: Bridge,
         isolate: boolean,
+        starts: Starts,
     ) {
         this.#locale = locale;
         this.#arguments = values;
         this.#functions = functions;
         this.#isolate = isolate;
+        this.#starts = starts;
         this.#rtl = locale.direction() === 'rtl';
     }
 
@@ -203,7 +212,13 @@ export class Writing {
         isolate: boolean | undefined,
         functions: Bridge,
     ): Writing {
-        const writing = new Writing(locale, values, functions, isolate ?? message.mf2);
+        const writing = new Writing(
+            locale,
+            values,
+            functions,
+            isolate ?? message.mf2,
+            message.starts,
+        );
         for (const declaration of message.declarations) {
             writing.#declared.set(declaration.name, writing.#resolve(declaration.value));
         }
@@ -275,7 +290,7 @@ export class Writing {
         for (const option of markup.options) {
             const text = textOf(this.#option(option, marked));
             if (text === undefined) {
-                marked.errors.push(new MessageError('bad_option', option.start, option.end));
+                marked.errors.push(errorAt(this.#starts, 'bad_option', option.start, option.end));
             } else {
                 known.set(option.name, text);
             }
@@ -283,7 +298,7 @@ export class Writing {
         const options = new Map([...known].sort(([one], [other]) => byBytes(one, other)));
         if (options.has('u:dir')) {
             options.delete('u:dir');
-            this.errors.push(new MessageError('bad_option', markup.start, markup.end));
+            this.errors.push(errorAt(this.#starts, 'bad_option', markup.start, markup.end));
         }
         const id = options.get('u:id');
         options.delete('u:id');
@@ -357,7 +372,9 @@ export class Writing {
                 continue;
             }
             if (answer?.bad?.includes(key) === true) {
-                this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
+                this.errors.push(
+                    errorAt(this.#starts, 'bad_variant_key', variant.start, variant.end),
+                );
             }
             const rank = answer?.matches.indexOf(key) ?? -1;
             ranks.push(rank < 0 ? undefined : rank);
@@ -386,7 +403,7 @@ export class Writing {
 
     #variable(name: string, start: number, end: number): Found {
         if (this.#used > MOST_BYTES) {
-            return found(undefined, [new MessageError('too_long', start, end)]);
+            return found(undefined, [errorAt(this.#starts, 'too_long', start, end)]);
         }
         const declared = this.#declared.get(name);
         const given = this.#arguments.get(name);
@@ -397,7 +414,7 @@ export class Writing {
             const value = this.#given(given);
             resolved = { ...found(value), direction: value.direction };
         } else {
-            return found(undefined, [new MessageError('unresolved_variable', start, end)]);
+            return found(undefined, [errorAt(this.#starts, 'unresolved_variable', start, end)]);
         }
         if (resolved.value !== undefined && resolved.value.textError === undefined) {
             this.#used += byteLength(resolved.value.text);
@@ -446,7 +463,7 @@ export class Writing {
         if (value instanceof Decimal) {
             return plain(value, this.#locale);
         }
-        return { value, text: listed(value) };
+        return { value, text: listText(this.#locale, value) };
     }
 
     /** Makes of `resolved` what a function makes of it. */
@@ -476,7 +493,7 @@ export class Writing {
             errors.push(answer);
             resolved.value = undefined;
         } else {
-            errors.push(...(answer.errors ?? []));
+            append(errors, answer.errors ?? []);
             resolved.direction = answer.direction;
             resolved.value = answer;
         }
@@ -492,7 +509,7 @@ export class Writing {
             }
         }
         for (const kind of errors) {
-            resolved.errors.push(new MessageError(kind, expression.start, expression.end));
+            resolved.errors.push(errorAt(this.#starts, kind, expression.start, expression.end));
         }
     }
 
@@ -511,7 +528,7 @@ export class Writing {
             }
             const value = this.#option(option, resolved);
             if (value === undefined) {
-                resolved.errors.push(new MessageError('bad_option', option.start, option.end));
+                resolved.errors.push(errorAt(this.#starts, 'bad_option', option.start, option.end));
             } else {
                 known.set(option.name, value);
             }
@@ -532,7 +549,7 @@ export class Writing {
             return { value: value.value, options: new Map() };
         }
         const other = this.#variable(value.value, option.start, option.end);
-        resolved.errors.push(...other.errors);
+        append(resolved.errors, other.errors);
         for (const name of other.from) {
             resolved.from.add(name);
         }
@@ -544,20 +561,20 @@ export class Writing {
      * of. One that nothing uses may be as wrong as it likes.
      */
     #tell(resolved: Found): void {
-        this.errors.push(...resolved.errors);
+        append(this.errors, resolved.errors);
         const from = [...resolved.from];
         for (let name = from.pop(); name !== undefined; name = from.pop()) {
             const declared = this.#declared.get(name);
             if (declared !== undefined && !this.#told.has(name)) {
                 this.#told.add(name);
-                this.errors.push(...declared.errors);
-                from.push(...declared.from);
+                append(this.errors, declared.errors);
+                append(from, declared.from);
             }
         }
     }
 
     #error(kind: ErrorKind, expression: Expression): void {
-        this.errors.push(new MessageError(kind, expression.start, expression.end));
+        this.errors.push(errorAt(this.#starts, kind, expression.start, expression.end));
     }
 }
 

@@ -1,8 +1,15 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import { byteLength, holdsControl, lower, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
-import { base64 } from '@nightworksio/lunarlight-encoding';
+import {
+    byteLength,
+    holdsControl,
+    lower,
+    thrownAs,
+    trimmedEnd,
+    utf8,
+} from '@nightworksio/lunarlight-shared';
+import { base64, percentEncode } from '@nightworksio/lunarlight-encoding';
 import {
     Authorization,
     Base,
@@ -14,7 +21,6 @@ import {
     httpRequest,
     idempotent,
     isSegmentValue,
-    percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -22,7 +28,7 @@ import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret
 import type { Mailbox, MessageId } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
 import { isHostName } from '../characters.ts';
-import type { MailError } from '../error.ts';
+import { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
 import { MOST_ANSWER_BYTES, type Sent, keptId, read } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
@@ -598,7 +604,7 @@ function whole(settings: Settings, message: Message, parts: Parts): Written {
         return message.written(settings.most);
     } catch (error) {
         // Once its inline parts are shown, a message is refused for its length alone.
-        const { sizes } = (error as MailError).context;
+        const { sizes } = thrownAs(error, MailError).context;
         throw new VendorError('too_large', settings.provider, { sizes });
     }
 }

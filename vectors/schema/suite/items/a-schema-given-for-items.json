@@ -1,0 +1,34 @@
+{
+  "component": "schema",
+  "case": "suite/items/a-schema-given-for-items",
+  "input": {
+    "description": "a schema given for items",
+    "schema": "{\"items\": {\"type\": \"integer\"}}",
+    "tests": [
+      {
+        "description": "valid items",
+        "data": "[1, 2, 3]"
+      },
+      {
+        "description": "wrong type of items",
+        "data": "[1, \"x\"]"
+      },
+      {
+        "description": "ignores non-arrays",
+        "data": "{\"foo\": \"bar\"}"
+      },
+      {
+        "description": "JavaScript pseudo-array is valid",
+        "data": "{\"0\": \"invalid\", \"length\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      true,
+      true
+    ]
+  }
+}

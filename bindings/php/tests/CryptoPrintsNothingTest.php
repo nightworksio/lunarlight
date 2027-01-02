@@ -54,6 +54,10 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => new Crypto\SharedKey(self::SECRET, 'RECORD_KEY'),
                 self::SHOWN,
             ],
+            Crypto\SealingKey::class => [
+                static fn(): object => new Crypto\SealingKey(str_pad(self::SECRET, 32, '.'), 'RECORD_KEY'),
+                self::SHOWN,
+            ],
             Crypto\KeyError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Crypto\SharedKey::of(new Secret('', 'RECORD_KEY')),
@@ -144,7 +148,7 @@ final class CryptoPrintsNothingTest extends TestCase
                 self::k(),
                 self::SHOWN,
             ],
-            Crypto\Limits::class => [static fn(): object => new Crypto\Limits(), self::SHOWN],
+            Crypto\Limits::class => [static fn(): object => new Crypto\Limits()],
             // A token is a bearer's credential and claims may hold one: each shows what names it alone.
             Crypto\Compact::class => [
                 static fn(): object => Crypto\Compact::read(Crypto\Jws::compact(
@@ -177,7 +181,7 @@ final class CryptoPrintsNothingTest extends TestCase
             // DER may hold a private key: an element shows its tag and its length alone, and a reader
             // none of what it reads. A block of PEM is public, and a refusal names what is wrong,
             // never the text it read.
-            Crypto\Tag::class => [static fn(): object => Crypto\Tag::explicit(0), self::SHOWN],
+            Crypto\Tag::class => [static fn(): object => Crypto\Tag::explicit(0)],
             Crypto\DerElement::class => [
                 static fn(): object => new Crypto\DerReader(self::der())->any()
                     ?? throw new RuntimeException('an OCTET STRING is read'),
@@ -218,6 +222,14 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')]),
                 self::SHOWN,
             ],
+            Crypto\Network::class => [
+                static fn(): object => Crypto\Network::of("\xC0\xA8\x01\x00", 24),
+                self::SHOWN,
+            ],
+            Crypto\SelfSignedAuthority::class => [
+                static fn(): object => Crypto\SelfSignedAuthority::permitting('CA', ['db.internal']),
+                self::SHOWN,
+            ],
             Crypto\AlternativeName::class => [
                 static fn(): object => self::certificate()->alternativeNames()[0]
                     ?? throw new RuntimeException('a certificate made here has a name'),
@@ -247,8 +259,8 @@ final class CryptoPrintsNothingTest extends TestCase
             ],
             // A password's hash is made of a password and holds its salt and its hash, which its
             // written form writes; how it is made and the bounds it is read within are no secret.
-            Crypto\Hashing::class => [static fn(): object => Crypto\Hashing::bcrypt(4), self::SHOWN],
-            Crypto\PasswordLimits::class => [static fn(): object => new Crypto\PasswordLimits(), self::SHOWN],
+            Crypto\Hashing::class => [static fn(): object => Crypto\Hashing::bcrypt(4)],
+            Crypto\PasswordLimits::class => [static fn(): object => new Crypto\PasswordLimits()],
             Crypto\PasswordHash::class => [static fn(): object => self::passwordHash(), ...self::passwordHashParts()],
             Crypto\PasswordError::class => [
                 static fn(): object => Printing::thrown(

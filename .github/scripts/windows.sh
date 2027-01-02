@@ -12,6 +12,11 @@
 # itself answers: a link, a junction, a link that points at nothing, a name
 # that is a device's or a stream's.
 #
+# Its two ways of giving a name are proven there as well, by the tests of
+# looked/more.rs and looked/aside.rs: a hard link and the old name taken away,
+# and an empty file or directory that takes the name first and is renamed over.
+# Each runs over the runner's own disk, both ways, for files and directories.
+#
 # lunarlight-claim-std tells by a lock on a file whether a process lives, and
 # Windows' locks are other calls than Unix's. Its tests run processes that
 # take turns at one claim, and end one that holds it.
@@ -47,8 +52,8 @@ for crate in "${crates[@]}"; do
 done
 
 case "${1:-}" in
-  test) cargo test --locked "${named[@]}" --all-features ;;
-  clippy) cargo clippy --locked "${named[@]}" --all-features --all-targets -- -D warnings ;;
+  test) cargo test --locked "${named[@]}" --all-features --no-fail-fast ;;
+  clippy) cargo clippy --locked "${named[@]}" --all-features --keep-going --all-targets -- -D warnings ;;
   *)
     echo "usage: windows.sh test|clippy" >&2
     exit 2

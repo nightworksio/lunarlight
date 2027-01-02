@@ -1,4 +1,4 @@
-import { byteLength, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { byteLength, wellFormed } from '@nightworksio/lunarlight-shared';
 
 import { CHECKED, LEAD, ascii, named } from './marker.ts';
 
@@ -24,8 +24,9 @@ export interface Mark {
 
 /**
  * What is wrong with a marker, by the name it has in every language: `cut`, a part of it is missing;
- * `changed`, it begins and ends as a marker does, and what it holds is not what its check says; and
- * `unstarted`, it is the marker after a text, and the one before it is not there.
+ * `changed`, it begins and ends as a marker does, and what it holds is not what its check says, or
+ * names more than `MOST_NAME` bytes; and `unstarted`, it is the marker after a text, and the one
+ * before it is not there.
  */
 export type FaultKind = 'cut' | 'changed' | 'unstarted';
 
@@ -73,9 +74,10 @@ interface Open {
 /**
  * The names `text` holds, and where each is.
  *
- * An end closes the start nearest before it that has the same name and is not closed, whatever else
- * begins or ends between them. The tags of a flag are no marker, and any other tag character that is
- * in no marker is a part of one that was cut.
+ * An end closes the start nearest before it that has the same check and is not closed, whatever
+ * else begins or ends between them: an end carries its name's check alone, which two names share
+ * once in about sixteen million. The tags of a flag are no marker, and any other tag character that
+ * is in no marker is a part of one that was cut.
  */
 export function read(text: string): Reading {
     const reader = new Reader(wellFormed(text));

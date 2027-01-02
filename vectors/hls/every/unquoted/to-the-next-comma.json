@@ -1,0 +1,47 @@
+{
+  "component": "hls",
+  "case": "every/unquoted/to-the-next-comma",
+  "input": {
+    "playlist": "#EXT-X-KEY:METHOD=AES-128,URI=key?uri=1&b=2,IV=0x1\n#EXT-X-MAP: uri = init 1.mp4 ,BYTERANGE=1\n#EXT-X-NEW X-ASSET-URI=ad.m3u8\n",
+    "address": "https://origin.example/a/main.m3u8",
+    "replace": {
+      "key?uri=1&b=2": "https://proxy.example/fetch?u=k",
+      "init 1.mp4": "https://proxy.example/fetch?u=i",
+      "ad.m3u8": "https://proxy.example/fetch?u=a"
+    }
+  },
+  "expect": {
+    "ok": {
+      "addresses": [
+        {
+          "line": 1,
+          "role": "attribute",
+          "tag": "EXT-X-KEY",
+          "attribute": "URI",
+          "written": "key?uri=1&b=2",
+          "reference": "key?uri=1&b=2",
+          "resolved": "https://origin.example/a/key?uri=1&b=2"
+        },
+        {
+          "line": 2,
+          "role": "attribute",
+          "tag": "EXT-X-MAP",
+          "attribute": "URI",
+          "written": "init 1.mp4",
+          "reference": "init 1.mp4",
+          "resolved": "https://origin.example/a/init 1.mp4"
+        },
+        {
+          "line": 3,
+          "role": "attribute",
+          "tag": "EXT-X-NEW",
+          "attribute": "X-ASSET-URI",
+          "written": "ad.m3u8",
+          "reference": "ad.m3u8",
+          "resolved": "https://origin.example/a/ad.m3u8"
+        }
+      ],
+      "written": "#EXT-X-KEY:METHOD=AES-128,URI=\"https://proxy.example/fetch?u=k\",IV=0x1\n#EXT-X-MAP: uri = \"https://proxy.example/fetch?u=i\" ,BYTERANGE=1\n#EXT-X-NEW X-ASSET-URI=\"https://proxy.example/fetch?u=a\"\n"
+    }
+  }
+}

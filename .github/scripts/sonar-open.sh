@@ -14,7 +14,7 @@ set -euo pipefail
 : "${PROJECT:?PROJECT is the SonarCloud project}"
 : "${COMMIT:?COMMIT is the commit analysed}"
 
-known=$(curl --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output /dev/null --write-out '%{http_code}' \
+known=$(curl --proto '=https' --tlsv1.2 --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output /dev/null --write-out '%{http_code}' \
   "https://sonarcloud.io/api/components/show?component=${PROJECT}")
 if [[ "${known}" == 404 ]]; then
   echo "::error::SonarCloud has no project ${PROJECT}, so nothing was analysed and nothing was read. The project is the owner's to create, with automatic analysis on."
@@ -40,7 +40,7 @@ fi
 
 sha=""
 for ((try = 0; try < tries; try++)); do
-  sha=$(curl --fail --silent --show-error --max-time 30 "https://sonarcloud.io/${analysed}" \
+  sha=$(curl --proto '=https' --tlsv1.2 --fail --silent --show-error --max-time 30 "https://sonarcloud.io/${analysed}" \
     | jq -r "${latest}" || true)
   if [[ "${sha}" == "${COMMIT}" ]]; then
     break
@@ -56,7 +56,7 @@ here="$(mktemp -d)"
 trap 'rm -rf "$here"' EXIT
 
 # The quality gate as SonarCloud worked it out for the analysis of COMMIT.
-curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output "${here}/gate.json" \
+curl --proto '=https' --tlsv1.2 --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output "${here}/gate.json" \
   "https://sonarcloud.io/api/qualitygates/project_status?projectKey=${PROJECT}&${scope}"
 
 # Every issue SonarCloud holds as unresolved, a page of 500 at a time;
@@ -64,7 +64,7 @@ curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --o
 issues="${here}/issues.json"
 echo '[]' > "$issues"
 for ((page = 1; page <= 20; page++)); do
-  curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output "${here}/page.json" \
+  curl --proto '=https' --tlsv1.2 --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors --output "${here}/page.json" \
     "https://sonarcloud.io/api/issues/search?componentKeys=${PROJECT}&${scope}&resolved=false&ps=500&p=${page}"
   # An answer that is no page of issues was not read, and passes nothing.
   if ! jq --exit-status '(.issues | type == "array") and (.paging.total | type == "number")' \

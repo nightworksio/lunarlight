@@ -40,24 +40,12 @@ pub(crate) const fn kind_trailing() -> Sentence<'static> {
     Sentence::plain("json.kind.trailing", "something follows the value")
 }
 
-/// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
-pub(crate) fn kind_too_large(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
-        String::from("the text is longer than 1 byte")
-    } else {
-        format!("the text is longer than {limit} bytes")
-    };
-    Sentence::new("json.kind.too_large", english)
-        .public("limit", limit)
-}
-
-/// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
-pub(crate) fn kind_too_deep(limit: impl Into<Whole>) -> Sentence<'static> {
-    let limit: Whole = limit.into();
-    let english = format!("the text nests deeper than {limit}");
-    Sentence::new("json.kind.too_deep", english)
-        .public("limit", limit)
+/// An indent is the space before a line of JSON, once for each level the line is nested in. JSON is the name of a format and stays as it is.
+pub(crate) fn kind_too_wide(most: impl Into<Whole>) -> Sentence<'static> {
+    let most: Whole = most.into();
+    let english = format!("an indent is wider than {most} spaces");
+    Sentence::new("json.kind.too_wide", english)
+        .public("most", most)
 }
 
 /// The text is one that was sent as JSON. JSON is the name of a format and stays as it is.
@@ -175,15 +163,6 @@ pub(crate) const fn envelope_empty() -> Sentence<'static> {
     Sentence::plain("json.envelope.empty", "it is a batch of nothing")
 }
 
-/// What is wrong is one of the messages under `pointer`. The bytes are those of the pointer, counted from 0.
-pub(crate) fn placed_pointer(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
-    let at: Whole = at.into();
-    let english = format!("{fault}, at byte {at}");
-    Message::new("json.placed.pointer", english)
-        .public("fault", fault.said())
-        .public("at", at)
-}
-
 /// The flaw is one of the messages under `envelope`. JSON-RPC is the name of a way to call a program and stays as it is. The bytes are those of the text, counted from 0.
 pub(crate) fn placed_envelope(flaw: &dyn Says, at: impl Into<Whole>) -> Message<'_> {
     let at: Whole = at.into();
@@ -250,6 +229,12 @@ pub(crate) const fn explained_unchanged_todo_spelling() -> Sentence<'static> {
 #[cfg(feature = "problem")]
 pub(crate) const fn explained_unchanged_todo_range() -> Sentence<'static> {
     Sentence::plain("json.explained.unchanged.todo.range", "Apply the edits to the text they were planned on.")
+}
+
+/// An indent is the space before a line of JSON, once for each level the line is nested in. A tab is one character.
+#[cfg(feature = "problem")]
+pub(crate) const fn explained_unchanged_todo_too_wide() -> Sentence<'static> {
+    Sentence::plain("json.explained.unchanged.todo.too_wide", "Indent each level by 16 spaces or fewer, or by a tab.")
 }
 
 /// An object of JSON is values, each under a key. JSON is the name of a format and stays as it is.

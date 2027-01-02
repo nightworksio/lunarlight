@@ -3,9 +3,9 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use lunarlight_http::UnansweredKind;
 use lunarlight_http::base::without_login;
-use lunarlight_secret::withheld::without_credentials;
+use lunarlight_http::{UnansweredKind, UnconnectedKind};
+use lunarlight_withheld::without_credentials;
 
 use crate::body::Body;
 
@@ -15,6 +15,7 @@ use crate::body::Body;
 /// body by its length: a cassette is scrubbed when it was recorded here, and
 /// one that was written elsewhere may not be.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Cassette {
     /// When the recording was made, in whole seconds. A replay of what is
     /// valid for minutes sets its clock to it. Nothing where the file was
@@ -36,6 +37,7 @@ pub(crate) const FAILURES: [UnansweredKind; 4] = [
 
 /// One request, and what came of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Exchange {
     /// What was asked.
     pub request: Asked,
@@ -44,6 +46,11 @@ pub struct Exchange {
     /// is never sent, so it is no exchange, and a cassette that holds one
     /// as unsendable is not written.
     pub answer: Result<Answered, UnansweredKind>,
+    /// Why no connection was made, where the request went unanswered as
+    /// unconnected and the client that sent it told why. Nothing where it
+    /// did not: [`UnconnectedKind::Other`] says no more than that, so it is
+    /// not written, and a file that holds it is read as one that holds none.
+    pub unconnected: Option<UnconnectedKind>,
     /// How many milliseconds the answer took, where the recorder was told to
     /// keep that.
     pub latency_ms: Option<u32>,
@@ -51,6 +58,7 @@ pub struct Exchange {
 
 /// A request, as the code that called the client sent it.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Asked {
     /// The method, as HTTP spells it: also one that
     /// [`Method`](lunarlight_http::Method) does not have.
@@ -65,6 +73,7 @@ pub struct Asked {
 
 /// A response, as the client handed it to the code that called it.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Answered {
     /// The status code.
     pub status: u16,
@@ -96,6 +105,16 @@ impl Cassette {
         } else {
             self
         }
+    }
+}
+
+impl Exchange {
+    /// Why no connection was made, as the format says it: where no
+    /// connection was the failure, and for a reason that tells something.
+    pub(crate) fn why(&self) -> Option<UnconnectedKind> {
+        self.unconnected
+            .filter(|_| matches!(self.answer, Err(UnansweredKind::Unconnected)))
+            .filter(|why| *why != UnconnectedKind::Other)
     }
 }
 
@@ -154,6 +173,7 @@ mod tests {
         let exchange = |status, latency_ms| Exchange {
             request: asked("https://api.example/"),
             answer: Ok(answered(status, "")),
+            unconnected: None,
             latency_ms,
         };
         let written = Cassette {

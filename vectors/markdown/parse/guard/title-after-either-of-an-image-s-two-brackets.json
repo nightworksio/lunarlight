@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/title-after-either-of-an-image-s-two-brackets",
+  "input": {
+    "text": "![a](b (c \nd ](e (f))"
+  },
+  "expect": {
+    "error": "unclear_title"
+  }
+}

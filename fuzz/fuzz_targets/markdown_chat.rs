@@ -39,8 +39,11 @@ fuzz_target!(|data: &[u8]| {
                     error.reason(),
                     Kind::TooLarge { .. }
                         | Kind::TooDeep { .. }
+                        | Kind::TooManyLines { .. }
+                        | Kind::TooManyMarks
                         | Kind::OpenBlock
                         | Kind::LooseUnderline
+                        | Kind::UnclearTitle
                 ),
                 "{error:?}"
             );

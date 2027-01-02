@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "x509/authority/with-the-longest-path-length",
+  "input": {
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "common_name": "CA",
+    "permitted": null,
+    "path_length": 4294967295
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIHZoAMCAQICFFJNuBecxGX0ytFGHBWf9PGWnkJnMAUGAytlcDANMQswCQYDVQQDDAJDQTAgFw03MDAxMDEwMDAwMDBaGA85OTk5MTIzMTIzNTk1OVowDTELMAkGA1UEAwwCQ0EwKjAFBgMrZXADIQDXWpgBgrEKt9VL/tPJZAc6DuFy89qmIyWvAhpo9wdRGqNJMEcwFgYDVR0TAQH/BAwwCgEB/wIFAP////8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSw==",
+      "signature": "9YN+kfzDyE3Ma2GgJKX618bFCFMA9hzUJ4pnASedc/AH29WBTqiDHIG8qWSeNkuBKZxLNDuXzxAiCIJu+UfoCA=="
+    }
+  }
+}

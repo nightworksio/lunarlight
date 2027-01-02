@@ -15,9 +15,15 @@ crate::suite! {
     /// names the column it would not read, answers each statement as it was
     /// asked, names the columns of the rows it answers with, keeps all of a
     /// transaction or none of it, lets one of several
-    /// writers win, lets no statement end its transaction early, quotes no
+    /// writers win, holds a read that a write depends on in the write's own
+    /// statement, lets no statement end its transaction early, quotes no
     /// value in an error, and is migrated once by programs that start
     /// together.
+    ///
+    /// An integer is a `bigint` and a text a `text` to every one, so a
+    /// statement that casts a parameter to that, and then to the type it
+    /// needs, runs on each. One without the cast runs where the database
+    /// decides what a parameter is, and is refused where the host does.
     ///
     /// The suite makes the table `lunarlight_conformance`, drops it before each
     /// case, and leaves the last one behind. Run it over a [`Spread`] as well where
@@ -29,6 +35,7 @@ crate::suite! {
         a_value_is_read_back_as_it_was_bound,
         a_column_no_value_holds_is_refused_and_named,
         a_parameter_is_the_one_its_number_names,
+        a_value_cast_as_what_it_is_goes_where_another_type_is,
         a_statement_answers_what_it_was_asked,
         an_answer_names_its_columns_in_their_order,
         two_columns_of_one_name_are_named_as_the_database_gives_them,
@@ -42,10 +49,14 @@ crate::suite! {
         an_error_quotes_no_value,
         of_writers_replacing_one_version_one_wins,
         no_write_of_a_race_is_lost,
+        of_racers_taking_from_one_count_none_takes_what_is_not_there,
 }
 
 /// How many callers race for one row.
 const RACERS: usize = 4;
+
+/// What a count holds that each of them takes one from: fewer than they are.
+const TAKERS: i64 = 2;
 
 /// Text past ASCII, so a database that keeps another encoding fails, with what
 /// ends a statement whose values are part of it.
@@ -230,6 +241,33 @@ async fn a_parameter_is_the_one_its_number_names<S: Sql>(sql: &S) -> Result<(), 
     ensure(
         read == Some(bound.as_slice()),
         "a parameter took another value than the one at its number",
+    )
+}
+
+/// A host binds a value as the one type it has, and a database reads it as the
+/// one the statement needs: what both take is the value cast to its own type
+/// first.
+async fn a_value_cast_as_what_it_is_goes_where_another_type_is<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id INTEGER PRIMARY KEY, n INTEGER").await?;
+    let insert = format!(
+        "INSERT INTO lunarlight_conformance (id, n) \
+         VALUES (CAST(CAST({} AS BIGINT) AS INTEGER), CAST(CAST({} AS TEXT) AS INTEGER))",
+        sql.dialect().at(1),
+        sql.dialect().at(2)
+    );
+    let answers = sql
+        .transaction(vec![
+            Statement::change(insert, vec![7.into(), "41".into()]),
+            query("SELECT id, n FROM lunarlight_conformance"),
+        ])
+        .await?;
+    let read = answers.get(1).map(|answer| answer.rows.as_slice());
+    let bound: [Vec<Value>; 1] = [vec![7.into(), 41.into()]];
+    ensure(
+        read == Some(bound.as_slice()),
+        "a value cast to its own type and then to another was written as another",
     )
 }
 
@@ -507,6 +545,31 @@ async fn no_write_of_a_race_is_lost<S: Sql>(sql: &S) -> Result<(), Failure> {
     ensure(
         integer(sql, "SELECT n FROM lunarlight_conformance").await? == Some(expected),
         "a write was lost",
+    )
+}
+
+/// What [`Sql`] promises of a race: a read that a write depends on, in the
+/// write's own `WHERE`, is read again under the row's lock. So of racers that
+/// each take one from a count of fewer than them, as many win as the count
+/// held, and it ends at nought.
+async fn of_racers_taking_from_one_count_none_takes_what_is_not_there<S: Sql>(
+    sql: &S,
+) -> Result<(), Failure> {
+    made(sql, "id BIGINT PRIMARY KEY, n BIGINT").await?;
+    let first = format!("INSERT INTO lunarlight_conformance (id, n) VALUES (1, {TAKERS})");
+    sql.transaction(vec![change(&first)]).await?;
+    let taken = "UPDATE lunarlight_conformance SET n = n - 1 WHERE id = 1 AND n > 0";
+    let racers = (0..RACERS).map(|_| sql.transaction(vec![change(taken)]));
+    let answers = together(racers).await;
+    let answers = answers.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let won: u64 = answers.iter().flatten().map(|answer| answer.changed).sum();
+    ensure(
+        integer(sql, "SELECT n FROM lunarlight_conformance").await? == Some(0),
+        "the count was taken past nought",
+    )?;
+    ensure(
+        won == u64::try_from(TAKERS)?,
+        "other than the count's racers won",
     )
 }
 

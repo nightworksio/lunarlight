@@ -52,7 +52,8 @@ mod tests {
     use std::sync::Arc;
     use std::task::Poll;
 
-    use lunarlight_testkit::{poll_once, sendable};
+    use lunarlight_port::poll_once;
+    use lunarlight_testkit::sendable;
 
     use super::*;
     use crate::testing::Noted;

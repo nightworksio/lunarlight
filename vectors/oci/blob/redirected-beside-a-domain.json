@@ -1,0 +1,23 @@
+{
+  "component": "oci",
+  "case": "blob/redirected-beside-a-domain",
+  "input": {
+    "answers": [
+      {
+        "status": 307,
+        "headers": [
+          [
+            "Location",
+            "https://otherdata.example/b"
+          ]
+        ]
+      }
+    ],
+    "below": [
+      "https://data.example"
+    ]
+  },
+  "expect": {
+    "error": "redirected"
+  }
+}

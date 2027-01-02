@@ -71,14 +71,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
-use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
-use crate::source::{
-    Attribute, group, is_cfg_test, is_ident, is_punct, item_end, line, read, shipped, trees,
-};
-use crate::workspace::{Package, ReadError, Workspace, entries};
+use crate::source::{Angles, Attribute, all, group, is_ident, is_punct, line, trees};
+use crate::workspace::{ReadError, Workspace};
 pub use captures::FORMATS;
 use captures::{captures, format_string};
 use marks::{Marks, marks, resolved};
@@ -92,7 +89,7 @@ pub const FLOOR: usize = 20;
 /// How many calls down a callee's mark is read: the mark of a body that
 /// calls a function of its own file holds that function's body as it
 /// resolves, to this depth, which a recursive function stops at.
-const DEPTH: usize = 4;
+const MOST_DEPTH: usize = 4;
 
 /// The fewest tokens of a helper's body that are compared: a function of a
 /// module in what a crate ships. A one-line helper, as the host's source of
@@ -176,11 +173,16 @@ enum Level {
 /// `#[cfg(test)]`, where a function of a module is a helper.
 #[must_use]
 pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
-    let Ok(stream) = text.parse::<TokenStream>() else {
-        return Vec::new();
-    };
+    text.parse::<TokenStream>().map_or_else(
+        |_| Vec::new(),
+        |stream| functions_of(file, &trees(stream), shipped),
+    )
+}
+
+/// [`functions`], over the file's tokens.
+fn functions_of(file: &str, tokens: &[TokenTree], shipped: bool) -> Vec<Function> {
     let mut reading = Reading::default();
-    walk(&trees(stream), &[], Level::Module, false, &mut reading);
+    walk(tokens, &[], Level::Module, false, &mut reading);
     let kept: BTreeSet<&str> = reading
         .found
         .iter()
@@ -200,9 +202,9 @@ pub fn functions(file: &str, text: &str, shipped: bool) -> Vec<Function> {
     );
     // A callee's mark is that of its body as it resolves in turn, so that
     // two callers of copies that call helpers of their own are told apart
-    // as far as [`DEPTH`] calls down.
+    // as far as [`MOST_DEPTH`] calls down.
     let mut resolving = bodies.clone();
-    for _ in 0..DEPTH {
+    for _ in 0..MOST_DEPTH {
         let of_kind = |method: bool| {
             reading
                 .found
@@ -264,19 +266,8 @@ fn walk(tokens: &[TokenTree], within: &[String], level: Level, test: bool, readi
     while let Some(tree) = tokens.get(at) {
         if let Some(attribute) = Attribute::at(tokens, at) {
             at = attribute.next;
-            if is_cfg_test(&attribute.body) {
-                let end = if attribute.inner {
-                    tokens.len()
-                } else {
-                    item_end(tokens, at).unwrap_or(at)
-                };
-                walk(
-                    tokens.get(at..end).unwrap_or_default(),
-                    within,
-                    level,
-                    true,
-                    reading,
-                );
+            if let Some((code, end)) = attribute.tested(tokens) {
+                walk(code, within, level, true, reading);
                 at = end;
             }
             continue;
@@ -378,20 +369,9 @@ fn constant(tokens: &[TokenTree], from: usize) -> Option<(String, Vec<String>)> 
     }
     let end = rest.iter().position(|tree| is_punct(Some(tree), ';'))?;
     let mut item = rest.get(..end)?.iter();
-    let mut depth = 0_usize;
-    let mut previous = None;
-    while let Some(tree) = item.next() {
-        if depth == 0 && is_punct(Some(tree), '=') {
-            return Some((name.to_string(), item.map(ToString::to_string).collect()));
-        }
-        if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
-            depth = depth.saturating_sub(1);
-        }
-        previous = Some(tree);
-    }
-    None
+    let mut angles = Angles::default();
+    item.find(|&tree| angles.outside(tree) && is_punct(Some(tree), '='))?;
+    Some((name.to_string(), item.map(ToString::to_string).collect()))
 }
 
 /// `name` after what encloses it.
@@ -435,11 +415,11 @@ fn signature(tokens: &[TokenTree], from: usize) -> (Vec<TokenTree>, Option<Vec<T
 /// Trait` in a type.
 pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<TokenTree>, usize)> {
     let keyword = tokens.get(at)?;
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut bounds = false;
     let mut sides: Vec<Option<String>> = vec![None];
-    let mut previous: Option<&TokenTree> = None;
     for (offset, tree) in tokens.get(at + 1..)?.iter().enumerate() {
+        let outside = angles.outside(tree);
         match tree {
             TokenTree::Group(inner) if inner.delimiter() == Delimiter::Brace => {
                 let owner = match sides.as_slice() {
@@ -452,11 +432,7 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
                 return Some((owner, trees(inner.stream()), at + 2 + offset));
             }
             TokenTree::Punct(punct) if punct.as_char() == ';' => return None,
-            TokenTree::Punct(punct) if punct.as_char() == '<' => depth += 1,
-            TokenTree::Punct(punct) if punct.as_char() == '>' && !is_punct(previous, '-') => {
-                depth = depth.saturating_sub(1);
-            }
-            TokenTree::Ident(ident) if depth == 0 && !bounds => {
+            TokenTree::Ident(ident) if outside && !bounds => {
                 let word = ident.to_string();
                 if word == "for" {
                     sides.push(None);
@@ -473,7 +449,6 @@ pub(crate) fn owner_of(tokens: &[TokenTree], at: usize) -> Option<(String, Vec<T
             }
             _ => {}
         }
-        previous = Some(tree);
     }
     None
 }
@@ -627,11 +602,12 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
     let mut patterns = Vec::new();
     let mut start = None;
     let mut typed = false;
-    let mut depth = 0_usize;
+    let mut angles = Angles::default();
     let mut previous = tokens.get(at);
     for (here, tree) in tokens.iter().enumerate().skip(at + 1) {
         let first = *start.get_or_insert(here);
-        if depth == 0 && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
+        let outside = angles.outside(tree);
+        if outside && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
             if !typed {
                 patterns.push(first..here);
             }
@@ -645,10 +621,6 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
                 patterns.push(first..here);
             }
             typed = true;
-        } else if is_punct(Some(tree), '<') {
-            depth += 1;
-        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
-            depth = depth.saturating_sub(1);
         }
         previous = Some(tree);
     }
@@ -915,16 +887,11 @@ pub fn every(workspace: &Workspace) -> Result<Vec<Function>, ReadError> {
     let mut found = Vec::new();
     for package in &workspace.packages {
         let source = package.directory.join("src");
-        let shipped: Vec<PathBuf> = shipped(package)?
-            .into_iter()
-            .map(|(path, _)| path)
-            .filter(|path| path.starts_with(&source))
-            .collect();
-        for path in files(package)? {
-            found.extend(functions(
-                &workspace.label(&path),
-                &read(&path)?,
-                shipped.contains(&path),
+        for file in all(package)? {
+            found.extend(functions_of(
+                &workspace.label(&file.path),
+                &file.tokens,
+                file.shipped && file.path.starts_with(&source),
             ));
         }
     }
@@ -943,40 +910,6 @@ pub fn findings(workspace: &Workspace, list: &str) -> Result<Vec<String>, ReadEr
         Ok(known) => Ok(compare(&copies(&every(workspace)?), &known)),
         Err(wrong) => Ok(wrong),
     }
-}
-
-/// Every `.rs` file of a package, sorted: what lies under its directory,
-/// and a crate root outside it.
-pub(crate) fn files(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
-    let mut paths = Vec::new();
-    collect(&package.directory, &mut paths)?;
-    paths.extend(
-        package
-            .roots
-            .iter()
-            .filter(|root| !root.starts_with(&package.directory))
-            .cloned(),
-    );
-    paths.sort();
-    paths.dedup();
-    Ok(paths)
-}
-
-/// Every `.rs` file under `directory`, but in a `target/`, and in a
-/// directory with a manifest of its own, which is a package to itself.
-fn collect(directory: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    for path in entries(directory)? {
-        if path.is_dir() {
-            let apart = path.file_name().is_some_and(|name| name == "target")
-                || path.join("Cargo.toml").is_file();
-            if !apart {
-                collect(&path, files)?;
-            }
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 mod captures;

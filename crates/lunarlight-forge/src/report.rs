@@ -22,16 +22,16 @@ pub use run::{
 /// The most bytes of a status's description, and of the address of its
 /// page, that GitLab takes: it documents 255 characters of each, and a
 /// text of no more bytes than that has no more characters.
-pub const GITLAB_MOST_STATUS_TEXT: usize = 255;
+pub const MOST_GITLAB_STATUS_TEXT: usize = 255;
 
 /// The most bytes of a status's description, and of the address of its
-/// page, that are sent to `forge`: [`GITLAB_MOST_STATUS_TEXT`] on GitLab,
+/// page, that are sent to `forge`: [`MOST_GITLAB_STATUS_TEXT`] on GitLab,
 /// which documents its limit, and [`MOST_NAME`] on GitHub and Forgejo,
 /// which document none.
 #[must_use]
 pub const fn most_status_text(forge: Forge) -> usize {
     match forge {
-        Forge::GitLab => GITLAB_MOST_STATUS_TEXT,
+        Forge::GitLab => MOST_GITLAB_STATUS_TEXT,
         Forge::GitHub | Forge::Forgejo => MOST_NAME,
     }
 }

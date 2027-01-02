@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "known/escaped-as-json-writes-it",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [],
+      "known": [
+        {
+          "value": "pässwörd/1"
+        },
+        {
+          "value": "key😀\"1"
+        }
+      ]
+    },
+    "text": "{\"a\":\"p\\u00e4ssw\\u00F6rd\\/1\",\"b\":\"key\\ud83d\\ude00\\\"1\",\"c\":\"\\\\u00e4\"}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"a\":\"[REDACTED]\",\"b\":\"[REDACTED]\",\"c\":\"\\\\u00e4\"}",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

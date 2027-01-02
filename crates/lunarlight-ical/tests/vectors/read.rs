@@ -28,6 +28,8 @@ struct File {
     base64: Option<String>,
     #[serde(default)]
     limits: Bounds,
+    #[serde(default)]
+    strict: bool,
 }
 
 /// The bytes of a file, from its text or its base64.
@@ -313,15 +315,20 @@ pub(crate) fn read(input: Json) -> Json {
 
 pub(crate) fn events(input: Json) -> Json {
     let file: File = serde_json::from_value(input).unwrap();
-    let answer = Calendar::read_all(&bytes(&file), limits(&file.limits)).and_then(|calendars| {
-        let mut all = Vec::new();
-        for calendar in &calendars {
-            all.extend(calendar.events()?.iter().map(event_json));
+    let read = Calendar::read_all(&bytes(&file), limits(&file.limits)).and_then(|calendars| {
+        let (mut all, mut unread) = (Vec::new(), Vec::new());
+        for events in calendars.iter().map(Calendar::events) {
+            unread.extend(events.unread().iter().copied().map(refused));
+            all.extend(events.events().iter().map(event_json));
+            if file.strict {
+                events.strict()?;
+            }
         }
-        Ok(all)
+        Ok((all, unread))
     });
-    match answer {
-        Ok(all) => json!({ "ok": all }),
+    match read {
+        Ok((all, unread)) if unread.is_empty() => json!({ "ok": all }),
+        Ok((all, unread)) => json!({ "ok": { "events": all, "unread": unread } }),
         Err(error) => refused(error),
     }
 }

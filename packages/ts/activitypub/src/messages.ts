@@ -112,6 +112,11 @@ export function kindForged(): said.Message {
     return new said.Message('activitypub.kind.forged', "the delivery's signature is not the key's");
 }
 
+/** A delivery is a request that brings an activity to an inbox, signed by its sender. The key is what the sender signs with. */
+export function kindKeyless(): said.Message {
+    return new said.Message('activitypub.kind.keyless', "the delivery's signature names no key");
+}
+
 /** An activity is what an actor, somebody with an account, did. An origin is the scheme, host and port of an address. */
 export function kindImpersonated(): said.Message {
     return new said.Message('activitypub.kind.impersonated', 'the activity names an actor other than the owner of the key that signed it, or has its id on another origin');
@@ -135,34 +140,6 @@ export function kindNoActor(): said.Message {
 /** `NodeInfo` is the name of the standard a server says by what it is, and a schema a version of the form it says it in. */
 export function kindNoSchema(): said.Message {
     return new said.Message('activitypub.kind.no_schema', 'the NodeInfo discovery lists no schema that is read');
-}
-
-/** What is one of the messages under `kind`, and says that a document is longer than is read. */
-export function partLimit(what: said.Message, most: number | bigint): said.Message {
-    const given = [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('most', said.whole(most)),
-    ];
-    if (String(most) === '1') {
-        return new said.Message('activitypub.part.limit', `${what.english}, which is 1 byte`, given);
-    }
-    return new said.Message('activitypub.part.limit', `${what.english}, which is ${most} bytes`, given);
-}
-
-/** What is one of the messages under `kind`. The status is the number a server answers with. */
-export function partStatus(what: said.Message, status: number | bigint): said.Message {
-    return new said.Message('activitypub.part.status', `${what.english} (${status})`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('status', said.whole(status)),
-    ]);
-}
-
-/** What is one of the messages under `kind`, and says that a signature is refused. The reason is a message of its own. */
-export function partSignature(what: said.Message, reason: said.Message): said.Message {
-    return new said.Message('activitypub.part.signature', `${what.english}: ${reason.english}`, [
-        said.publicly('what', said.nested(what.said)),
-        said.publicly('reason', said.nested(reason.said)),
-    ]);
 }
 
 /** The implementation is the library that signs and checks. It ends a message that says a signature is refused. */

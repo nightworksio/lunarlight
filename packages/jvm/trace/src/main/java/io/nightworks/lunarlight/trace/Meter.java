@@ -1,8 +1,8 @@
 package io.nightworks.lunarlight.trace;
 
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
+import io.nightworks.lunarlight.internal.Moments;
 import io.nightworks.lunarlight.internal.Word;
 import io.nightworks.lunarlight.redact.Redactor;
 import java.io.IOException;
@@ -44,7 +44,7 @@ public final class Meter implements AutoCloseable {
         records =
                 new Records(
                         "meter",
-                        FullEngine.keep(
+                        PackageEngine.ENGINE.keep(
                                 frame ->
                                         frame.call("lunarlight_trace_meter_new")
                                                 .text(described)
@@ -54,7 +54,8 @@ public final class Meter implements AutoCloseable {
     }
 
     private Instant now() {
-        Instant now = options.clock().instant();
+        // One the engine does not hold is refused here, so that none is kept to start again at.
+        Instant now = Instant.ofEpochMilli(Moments.asked(options.clock().instant()));
         last = now;
         return now;
     }
@@ -70,7 +71,7 @@ public final class Meter implements AutoCloseable {
         Given.here(unit, "unit");
         return new Counter(
                 name,
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 records.call(frame, "counter")
                                         .text(name)
@@ -102,7 +103,7 @@ public final class Meter implements AutoCloseable {
                         .collect(Collectors.toList());
         return new Histogram(
                 name,
-                FullEngine.keep(
+                PackageEngine.ENGINE.keep(
                         frame ->
                                 records.call(frame, "histogram")
                                         .text(name)
@@ -130,7 +131,7 @@ public final class Meter implements AutoCloseable {
     public void settle(Export export, IOException failure) {
         Given.here(export, "export");
         Given.here(failure, "failure");
-        records.settle(export, failure);
+        throw records.lost(export, failure);
     }
 
     /** Sends every metric to {@code endpoint}, as {@link Tracer#flush} does. */
@@ -148,7 +149,8 @@ public final class Meter implements AutoCloseable {
     /** Every metric as the text Prometheus reads, counted from when this started. */
     public String prometheus() {
         Instant now = now();
-        return FullEngine.run(frame -> records.call(frame, "prometheus").moment(now).answered());
+        return PackageEngine.ENGINE.run(
+                frame -> records.call(frame, "prometheus").moment(now).answered());
     }
 
     /** Frees it, with what it counted. */

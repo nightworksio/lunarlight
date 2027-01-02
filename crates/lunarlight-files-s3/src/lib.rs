@@ -1,4 +1,4 @@
-//! Layer 3, edges, adapter: the files port over a bucket of S3's, or of
+//! Layer 3, edges, backend: the files port over a bucket of S3's, or of
 //! any service that speaks its API.
 //!
 //! [`S3Objects`] is `lunarlight-files`' [`Objects`] over a bucket, reached
@@ -12,14 +12,26 @@
 //!
 //! A bucket is reached in its region's partition, or at the endpoint the
 //! caller or the platform names: R2's, `https://<account>.r2.cloudflarestorage.com`
-//! in the region `auto`, or a local stand-in.
+//! in the region `auto`, or a local stand-in. An endpoint over plain HTTP is
+//! reached on this machine alone; [`S3Objects::in_private_network`] reaches
+//! one of a private network, such as `http://minio:9000`, as the caller's
+//! own choice.
+//!
+//! Each request is signed with what a `lunarlight_aws::Provide` answers as it
+//! is sent: long-lived [`Credentials`] as they are, or a role's temporary
+//! credentials, which the endpoint of an ECS task or an EKS pod or STS for a
+//! token of a web identity answers, held in a `lunarlight_aws::Kept` until they
+//! near their expiry.
+//!
+//! So a process that runs for days keeps one bucket as its keys rotate, on
+//! Lambda and anywhere else.
 //!
 //! ```
 //! use lunarlight_files::{Below, Files, Kept};
 //! use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 //! # use lunarlight_secret::Secret;
 //! # let http = lunarlight_testkit::ScriptedHttp::default();
-//! # let clock = lunarlight_testkit::FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
+//! # let clock = lunarlight_testkit::StoppedClock::at("2026-12-14T12:00:00Z".parse().unwrap());
 //!
 //! let bucket = Bucket {
 //!     name: "notes".to_owned(),
@@ -123,12 +135,18 @@
 //! a sweep `s3:ListBucketMultipartUploads` on the bucket.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 use std::fmt;
 use std::time::SystemTime;
 
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
-use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
+use lunarlight_aws::{
+    CredentialsError, CredentialsKind, Endpoint, Provide, Rules, Signer, configured,
+    configured_region, is_region, shown_endpoint,
+};
 use lunarlight_clock::Clock;
 use lunarlight_files::{
     FilesErrorKind, Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, RangedObjects,
@@ -140,10 +158,14 @@ use lunarlight_http::{Http, Request, Response};
 mod links;
 
 pub use links::{R2Links, S3Links};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
 pub use lunarlight_aws::Credentials;
 
-/// The files port kept in a bucket, through `H`, signed at `C`'s time.
-pub type S3Files<H, C> = ObjectFiles<S3Objects<H, C>>;
+/// The files port kept in a bucket, through `H`, signed at `C`'s time with
+/// what `P` provides.
+pub type S3Files<H, C, P = Credentials> = ObjectFiles<S3Objects<H, C, P>>;
 
 /// The files port kept in `bucket`, reached through `http` with
 /// `credentials`, each request signed at the time `clock` tells: what a host
@@ -191,8 +213,10 @@ impl fmt::Debug for Bucket {
 
 impl Bucket {
     /// The bucket `name`, in the region and at the endpoint the variables
-    /// `var` reads name, as the AWS SDKs read them: `AWS_REGION`, then
-    /// `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL` where either is set.
+    /// `var` reads name, as the AWS SDKs read them: the region as
+    /// [`configured_region`] reads it, `AWS_REGION` and then
+    /// `AWS_DEFAULT_REGION`, and the endpoint `AWS_ENDPOINT_URL_S3` or
+    /// `AWS_ENDPOINT_URL` names where either is set.
     ///
     /// `var` is handed in, so this reads no environment of its own: pass
     /// `|name| std::env::var(name).ok()` for the process's.
@@ -204,11 +228,9 @@ impl Bucket {
         name: impl Into<String>,
         var: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, ObjectsError> {
-        let region = var(REGION).filter(|region| !region.is_empty());
-        let unset = || ObjectsError::refused(format_args!("{REGION} is not set"));
         Ok(Self {
             name: name.into(),
-            region: region.ok_or_else(unset)?,
+            region: configured_region(&var).map_err(ObjectsError::refused)?,
             endpoint: configured(s3::SERVICE_ID, &var),
         })
     }
@@ -217,6 +239,13 @@ impl Bucket {
     fn reached(&self) -> Result<Endpoint, ObjectsError> {
         let given = self.endpoint.as_deref();
         Endpoint::resolved(s3::SERVICE, &self.region, given).map_err(ObjectsError::refused)
+    }
+
+    /// Where S3 is reached for it, its endpoint in a private network.
+    fn reached_privately(&self) -> Result<Endpoint, ObjectsError> {
+        let given = self.endpoint.as_deref();
+        let endpoint = Endpoint::resolved_private(s3::SERVICE, &self.region, given);
+        endpoint.map_err(ObjectsError::refused)
     }
 
     /// What signs its requests with `credentials`, under S3's rules.
@@ -228,39 +257,78 @@ impl Bucket {
 }
 
 /// A bucket's objects, reached through `H` with each request signed at
-/// `C`'s time.
+/// `C`'s time with the credentials `P` provides.
+///
+/// `P` is asked before each request, so credentials that expire are
+/// signed with until they do and the next ones after: long-lived keys are
+/// a provider of themselves, and temporary ones are held in a
+/// `lunarlight_aws::Kept` around the provider that answers them.
 #[derive(Clone)]
-pub struct S3Objects<H, C> {
+pub struct S3Objects<H, C, P = Credentials> {
     bucket: s3::Bucket,
     /// The URL of the bucket at its endpoint, which holds no login.
     place: String,
-    signer: Signer,
+    /// The region each request is signed for.
+    region: String,
+    provider: P,
     http: H,
     clock: C,
     /// Whether the service holds to `If-None-Match`.
     conditional: bool,
 }
 
-impl<H, C> S3Objects<H, C> {
-    /// The objects of `bucket`, reached through `http` with `credentials`,
-    /// each request signed under S3's rules at the time `clock` tells.
+impl<H, C, P> S3Objects<H, C, P> {
+    /// The objects of `bucket`, reached through `http` with the credentials
+    /// `provider` answers, each request signed under S3's rules at the time
+    /// `clock` tells. Long-lived [`Credentials`] are a provider.
+    ///
+    /// An endpoint the bucket names is reached over `https://`, or over
+    /// plain HTTP on this machine alone, as `lunarlight_aws::Endpoint`
+    /// reads a given one; one in a private network is
+    /// [`in_private_network`](Self::in_private_network).
     ///
     /// # Errors
     ///
-    /// When the region is not the name of one, the endpoint is not a base
-    /// URL of a host, the bucket's name is not one S3 gives, or the
-    /// credentials cannot be carried in a header.
-    pub fn new(
+    /// When the endpoint is not such a base URL of a host, the region is
+    /// not the name of one, or the bucket's name is not one S3 gives.
+    pub fn new(bucket: &Bucket, provider: P, http: H, clock: C) -> Result<Self, ObjectsError> {
+        Self::at(bucket, &bucket.reached()?, provider, http, clock)
+    }
+
+    /// The same, with the endpoint the bucket names in a private network,
+    /// which may be reached over plain HTTP at any host: a stand-in another
+    /// container names, as `http://minio:9000`. What a request carries, its
+    /// session token and the object's bytes, crosses that network in the
+    /// clear, so this is the caller's own choice, and no variable makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](Self::new)'s, but for plain HTTP to another host.
+    pub fn in_private_network(
         bucket: &Bucket,
-        credentials: Credentials,
+        provider: P,
         http: H,
         clock: C,
     ) -> Result<Self, ObjectsError> {
-        let endpoint = bucket.reached()?;
+        Self::at(bucket, &bucket.reached_privately()?, provider, http, clock)
+    }
+
+    /// The objects of `bucket`, reached at `endpoint`.
+    fn at(
+        bucket: &Bucket,
+        endpoint: &Endpoint,
+        provider: P,
+        http: H,
+        clock: C,
+    ) -> Result<Self, ObjectsError> {
+        if !is_region(&bucket.region) {
+            return Err(ObjectsError::refused(lunarlight_aws::Error::Name));
+        }
         Ok(Self {
             place: endpoint.at(&format!("/{}", bucket.name)),
-            signer: bucket.signer(credentials)?,
-            bucket: s3::Bucket::new(&bucket.name, &endpoint).map_err(ObjectsError::refused)?,
+            region: bucket.region.clone(),
+            bucket: s3::Bucket::new(&bucket.name, endpoint).map_err(ObjectsError::refused)?,
+            provider,
             http,
             clock,
             conditional: true,
@@ -287,35 +355,76 @@ impl<H, C> S3Objects<H, C> {
 }
 
 /// The bucket and the region alone; never the credentials, nor the client.
-impl<H, C> fmt::Debug for S3Objects<H, C> {
+impl<H, C, P> fmt::Debug for S3Objects<H, C, P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("S3Objects")
             .field("bucket", &self.bucket.name())
-            .field("region", &self.signer.region())
+            .field("region", &self.region)
             .finish_non_exhaustive()
     }
 }
 
-impl<H: Http, C: Clock> S3Objects<H, C> {
-    /// What S3 answers to `request`, signed now.
-    async fn sent(&self, request: Result<Request, S3Error>) -> Result<Response, ObjectsError> {
-        let request = request.map_err(ObjectsError::refused)?;
-        let signed = self.signer.sign(request, self.clock.now());
-        let signed = signed.map_err(ObjectsError::refused)?;
-        self.http.send(signed).await.map_err(ObjectsError::refused)
+/// Credentials that could not be had, as the store's error: unavailable
+/// where asking again later may pass, and refused otherwise.
+fn unprovided(error: CredentialsError) -> ObjectsError {
+    if error.reason() == CredentialsKind::Unavailable {
+        ObjectsError::unavailable(error)
+    } else {
+        ObjectsError::refused(error)
     }
 }
 
-/// `error` as the store's: an object larger than `most`, or a refusal in
-/// S3's words.
+impl<H: Http, C: Clock, P: Provide> S3Objects<H, C, P> {
+    /// What S3 answers to `request`, signed now with the credentials the
+    /// provider answers now.
+    async fn sent(&self, request: Result<Request, S3Error>) -> Result<Response, ObjectsError> {
+        let request = request.map_err(ObjectsError::refused)?;
+        let provided = self.provider.credentials().await.map_err(unprovided)?;
+        let signer = Signer::new(provided.into_credentials(), &self.region, s3::SERVICE);
+        let signer = signer.map_err(ObjectsError::refused)?.with_rules(Rules::S3);
+        let request = signer.sign(request, self.clock.now());
+        let request = request.map_err(ObjectsError::refused)?;
+        self.http.send(request).await.map_err(|error| {
+            // Neither a request the policy refused nor one no client sends
+            // is answered by asking again; any other may be.
+            if error.unanswered().refused_before_sending() {
+                ObjectsError::refused(error)
+            } else {
+                ObjectsError::unavailable(error)
+            }
+        })
+    }
+}
+
+/// S3's codes for a refusal that asking again later may pass, whatever its
+/// status: it was slowed down, or a request took too long.
+const AGAIN: [&str; 2] = ["SlowDown", "RequestTimeout"];
+
+/// `error` as the store's: an object larger than `most`, or what [`told`]
+/// makes of it.
 fn refused(error: &S3Error, most: u64) -> ObjectsError {
     match error.reason() {
         S3Kind::TooLarge => ObjectsError::too_large(most),
-        _ => ObjectsError::refused(error),
+        _ => told(error),
     }
 }
 
-impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
+/// `error` as the store's, in S3's words: unavailable where S3 answered
+/// that it could not now, with a status of 429 or of 500 or more or a code
+/// of [`AGAIN`], and otherwise refused.
+fn told(error: &S3Error) -> ObjectsError {
+    let status = error
+        .status()
+        .is_some_and(|status| status == 429 || status >= 500);
+    let code = error.code().is_some_and(|code| AGAIN.contains(&code));
+    if status || code {
+        ObjectsError::unavailable(error)
+    } else {
+        ObjectsError::refused(error)
+    }
+}
+
+impl<H: Http, C: Clock, P: Provide> Objects for S3Objects<H, C, P> {
     async fn get(&self, key: &str, most: u64) -> Result<Option<Vec<u8>>, ObjectsError> {
         let answer = self.sent(self.bucket.get(key, most)).await?;
         s3::object(answer, most).map_err(|error| refused(&error, most))
@@ -323,17 +432,17 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
 
     async fn exists(&self, key: &str) -> Result<bool, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        s3::found(&answer).map_err(ObjectsError::refused)
+        s3::found(&answer).map_err(|error| told(&error))
     }
 
     async fn put(&self, key: &str, contents: Vec<u8>) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.put(key, contents)).await?;
-        s3::done(&answer).map_err(ObjectsError::refused)
+        s3::done(&answer).map_err(|error| told(&error))
     }
 
     async fn delete(&self, key: &str) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.delete(key)).await?;
-        s3::done(&answer).map_err(ObjectsError::refused)
+        s3::done(&answer).map_err(|error| told(&error))
     }
 
     async fn put_absent(&self, key: &str, contents: Vec<u8>) -> Result<bool, ObjectsError> {
@@ -343,12 +452,12 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
             ));
         }
         let answer = self.sent(self.bucket.put_absent(key, contents)).await?;
-        s3::put_new(&answer).map_err(ObjectsError::refused)
+        s3::put_new(&answer).map_err(|error| told(&error))
     }
 
     async fn list(&self, prefix: &str, after: &str, deep: bool) -> Result<Keys, ObjectsError> {
         let answer = self.sent(self.bucket.list(prefix, after, deep)).await?;
-        let listed = s3::listed(&answer).map_err(ObjectsError::refused)?;
+        let listed = s3::listed(&answer).map_err(|error| told(&error))?;
         let (keys, prefixes, more) = listed.into_parts();
         Ok(Keys::new(keys, prefixes, more))
     }
@@ -361,7 +470,7 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
 
     async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        let put = s3::modified(&answer).map_err(ObjectsError::refused)?;
+        let put = s3::modified(&answer).map_err(|error| told(&error))?;
         // A time the platform's clock does not hold is no time to answer.
         put.map(SystemTime::try_from)
             .transpose()
@@ -375,14 +484,14 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
 const PART: usize = 8 << 20;
 
 /// S3's multipart upload, which R2's S3 API has as well.
-impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
+impl<H: Http, C: Clock, P: Provide> PartedObjects for S3Objects<H, C, P> {
     fn part_bytes(&self) -> usize {
         PART
     }
 
     async fn begin(&self, key: &str) -> Result<String, ObjectsError> {
         let answer = self.sent(self.bucket.begin(key)).await?;
-        s3::begun(&answer).map_err(ObjectsError::refused)
+        s3::begun(&answer).map_err(|error| told(&error))
     }
 
     async fn put_part(
@@ -394,17 +503,17 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
     ) -> Result<String, ObjectsError> {
         let part = self.bucket.put_part(key, upload, number, contents);
         let answer = self.sent(part).await?;
-        s3::part_tag(&answer).map_err(ObjectsError::refused)
+        s3::part_tag(&answer).map_err(|error| told(&error))
     }
 
     async fn join(&self, key: &str, upload: &str, tags: &[String]) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.join(key, upload, tags)).await?;
-        s3::joined(&answer).map_err(ObjectsError::refused)
+        s3::joined(&answer).map_err(|error| told(&error))
     }
 
     async fn let_go(&self, key: &str, upload: &str) -> Result<(), ObjectsError> {
         let answer = self.sent(self.bucket.let_go(key, upload)).await?;
-        s3::let_gone(&answer).map_err(ObjectsError::refused)
+        s3::let_gone(&answer).map_err(|error| told(&error))
     }
 
     async fn unfinished(
@@ -415,7 +524,7 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
         let after = after.as_ref();
         let after = after.map(|after| (after.key.as_str(), after.upload.as_str()));
         let answer = self.sent(self.bucket.uploads(prefix, after)).await?;
-        let uploads = s3::uploads(&answer).map_err(ObjectsError::refused)?;
+        let uploads = s3::uploads(&answer).map_err(|error| told(&error))?;
         let uploads = uploads.into_iter().map(|one| {
             // A time the platform's clock does not hold is no time to answer.
             Ok(Unfinished {
@@ -434,14 +543,14 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
 const PIECE: u64 = 1 << 20;
 
 /// S3's `GET` of a range, held to an `If-Match`, which R2's S3 API has as well.
-impl<H: Http, C: Clock> RangedObjects for S3Objects<H, C> {
+impl<H: Http, C: Clock, P: Provide> RangedObjects for S3Objects<H, C, P> {
     fn piece_bytes(&self) -> u64 {
         PIECE
     }
 
     async fn stored(&self, key: &str) -> Result<Option<Version>, ObjectsError> {
         let answer = self.sent(self.bucket.head(key)).await?;
-        let stored = s3::stored(&answer).map_err(ObjectsError::refused)?;
+        let stored = s3::stored(&answer).map_err(|error| told(&error))?;
         Ok(stored.map(|stored| Version {
             length: stored.length,
             tag: stored.tag,
@@ -463,7 +572,7 @@ impl<H: Http, C: Clock> RangedObjects for S3Objects<H, C> {
         let answer = self.sent(self.bucket.get_piece(key, tag, piece)).await?;
         s3::piece(answer, tag, piece).map_err(|error| match error.reason() {
             S3Kind::Changed => ObjectsError::new(FilesErrorKind::Changed, error),
-            _ => ObjectsError::refused(error),
+            _ => told(&error),
         })
     }
 }

@@ -217,7 +217,7 @@ class ClientsTest {
 
     @Test
     void anExportIsBoundAsItsEndpointIs() {
-        Secret key = Secret.of(VALUE).named("COLLECTOR_KEY").onlyTo("collector.example");
+        Secret key = Secret.named("COLLECTOR_KEY", VALUE).onlyTo("collector.example");
         Secret origin = Secret.of("https://collector.example:4317").onlyTo("collector.example");
         try (Redactor redactor = new Redactor(Rules.STANDARD);
                 Endpoint endpoint =
@@ -272,6 +272,8 @@ class ClientsTest {
                                             export -> {
                                                 throw broken;
                                             })));
+            // What the two records it had were lost to is told beside what broke.
+            assertEquals(1, broken.getSuppressed().length);
             Sent taken = new Sent(200, Collections.emptyMap(), new byte[0]);
             assertEquals(3, tracer.flush(export -> taken));
             assertEquals(4, tracer.counts().failed());

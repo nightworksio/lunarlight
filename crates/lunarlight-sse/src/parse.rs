@@ -4,6 +4,8 @@ use std::borrow::Cow;
 use std::fmt;
 use std::mem;
 
+use lunarlight_bytes::decimal;
+
 use crate::Error;
 use crate::reconnect::{MOST_RETRY, Reconnect};
 
@@ -288,7 +290,7 @@ impl Parser {
         match (too_long, too_much) {
             (true, true) if room < self.limits.line => Err(self.held_too_much()),
             (true, _) => Err(Error::LineTooLong {
-                limit: self.limits.line,
+                most: self.limits.line,
             }),
             (false, true) => Err(self.held_too_much()),
             (false, false) => Ok(()),
@@ -297,7 +299,7 @@ impl Parser {
 
     const fn held_too_much(&self) -> Error {
         Error::HeldTooMuch {
-            limit: self.limits.held,
+            most: self.limits.held,
         }
     }
 
@@ -325,15 +327,18 @@ impl Parser {
                 // this value after it.
                 if self.data.len().saturating_add(value.len()) > self.limits.event {
                     return Err(Error::EventTooLarge {
-                        limit: self.limits.event,
+                        most: self.limits.event,
                     });
                 }
                 self.data.extend_from_slice(value);
                 self.data.push(b'\n');
             }
             b"id" if !value.contains(&0) => value.clone_into(&mut self.id),
+            // A `retry` value is milliseconds, ASCII digits and nothing else,
+            // at least one, and no more than `MOST_RETRY`; anything else is
+            // ignored.
             b"retry" => {
-                if let Some(milliseconds) = milliseconds(value) {
+                if let Some(milliseconds) = decimal(value, MOST_RETRY) {
                     self.reconnect.asked(milliseconds);
                 }
             }
@@ -376,21 +381,6 @@ impl fmt::Debug for Parser {
             .field("refused", &self.refused)
             .finish_non_exhaustive()
     }
-}
-
-/// A `retry` value as milliseconds: ASCII digits and nothing else, at least
-/// one, and no more than [`MOST_RETRY`]. Anything else is ignored.
-fn milliseconds(value: &[u8]) -> Option<u64> {
-    if value.is_empty() {
-        return None;
-    }
-    value
-        .iter()
-        .try_fold(0_u64, |sum, byte| {
-            let digit = byte.is_ascii_digit().then(|| byte.saturating_sub(b'0'))?;
-            sum.checked_mul(10)?.checked_add(u64::from(digit))
-        })
-        .filter(|milliseconds| *milliseconds <= MOST_RETRY)
 }
 
 #[cfg(test)]

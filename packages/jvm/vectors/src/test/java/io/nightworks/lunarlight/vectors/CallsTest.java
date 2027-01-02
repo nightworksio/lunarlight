@@ -12,6 +12,7 @@ import io.nightworks.lunarlight.hls.Playlist;
 import io.nightworks.lunarlight.hls.ReadOptions;
 import io.nightworks.lunarlight.http.ByteRange;
 import io.nightworks.lunarlight.http.Ranges;
+import io.nightworks.lunarlight.redact.Spellings;
 import io.nightworks.lunarlight.schedule.Interval;
 import io.nightworks.lunarlight.schedule.Zone;
 import io.nightworks.lunarlight.secret.Login;
@@ -58,9 +59,26 @@ class CallsTest {
                     .getBytes(StandardCharsets.UTF_8);
 
     @Test
+    void aSpellingGoesWhereItsSecretMayForAsLongAsItMay() {
+        Secret held =
+                Secret.named("PIN", "a b")
+                        .onlyTo("api.example.com")
+                        .withExpires(Instant.parse("2027-01-01T00:00:00Z"));
+        List<Secret> spelled = new ArrayList<>(Spellings.of(held));
+        spelled.addAll(Spellings.inEitherCase(held));
+        assertFalse(spelled.isEmpty());
+        for (Secret spelling : spelled) {
+            assertEquals("PIN", spelling.name());
+            assertEquals(held.bound(), spelling.bound());
+            assertEquals(held.expires(), spelling.expires());
+        }
+        assertEquals("YSBi", Spellings.spelled("a b", "base64"));
+    }
+
+    @Test
     void nothingPrintsASecret() {
         Secret bare = Secret.of(VALUE);
-        Secret named = bare.named("cdn");
+        Secret named = bare.withName("cdn");
         assertEquals("[REDACTED]", bare.toString());
         assertEquals("[REDACTED:cdn]", String.valueOf(named));
         SecretText address = SecretText.of("https://media.example/a.m3u8?sig=").and(named);
@@ -72,6 +90,37 @@ class CallsTest {
         assertFalse(named.matches(named.toString().getBytes(StandardCharsets.UTF_8)));
         assertNotEquals(bare, Secret.of("hunter3"));
         assertEquals(bare.hashCode(), Secret.of("another").hashCode());
+    }
+
+    @Test
+    void aSecretIsEqualOnlyToOneThatExpiresAndGoesWhereItDoes() {
+        Secret bare = Secret.of(VALUE);
+        Instant at = Instant.parse("2027-01-15T08:00:00Z");
+        assertEquals(bare.withExpires(at), Secret.of(VALUE).withExpires(at));
+        assertNotEquals(bare, bare.withExpires(at));
+        assertNotEquals(bare.withExpires(at), bare);
+        assertNotEquals(bare.withExpires(at), bare.withExpires(at.plusSeconds(1)));
+        assertNotEquals(bare, bare.onlyTo("a.example"));
+        assertNotEquals(bare.onlyTo("a.example"), bare);
+    }
+
+    @Test
+    void aSecretIsNamedAndComparedByTheNamesEveryLanguageHas() {
+        Secret named = Secret.named("cdn", VALUE);
+        assertEquals("[REDACTED:cdn]", named.toString());
+        assertTrue(named.sameAs(Secret.of(VALUE).withName("cdn")));
+        assertTrue(named.sameAs(Secret.named("cdn", VALUE.getBytes(StandardCharsets.UTF_8))));
+        assertEquals("[REDACTED:cdn]", Secret.named("cdn", new byte[] {1}).toString());
+        assertFalse(named.sameAs(Secret.named("cdn", "hunter3")));
+        assertFalse(named.sameAs(Secret.named("other", VALUE)));
+        assertFalse(named.sameAs(Secret.named("cdn", VALUE).onlyTo("media.example")));
+        Instant at = Instant.parse("2026-01-01T00:00:00Z");
+        Secret expiring = named.withExpires(at);
+        assertEquals(at, expiring.expires());
+        assertFalse(named.sameAs(expiring));
+        assertTrue(expiring.sameAs(Secret.named("cdn", VALUE).withExpires(at)));
+        assertEquals(expiring, Secret.named("cdn", VALUE).withExpires(at));
+        assertNotEquals(named, VALUE);
     }
 
     @Test
@@ -171,6 +220,7 @@ class CallsTest {
         Zone zone = Zone.of(ZoneOffset.UTC);
         Instant noon = Instant.parse("2026-03-01T12:00:00Z");
         assertTrue(zone.isQuiet("11:00-13:00", noon));
+        assertFalse(zone.isQuiet("13:00-15:00", noon));
         zone.close();
         zone.close();
         LunarlightException refused =
@@ -179,6 +229,21 @@ class CallsTest {
                         () -> zone.quiet("11:00-13:00", Collections.singletonList(noon)));
         assertEquals(LunarlightException.REQUEST, refused.kind());
         assertThrows(LunarlightException.class, () -> Zone.ofFile(new byte[] {1}));
+    }
+
+    @Test
+    void aTimeOnAWallClockIsOfAYearOfFourDigits() {
+        try (Zone zone = Zone.of(ZoneOffset.UTC)) {
+            LocalDateTime first = LocalDateTime.of(1, 1, 1, 0, 0);
+            assertEquals(Instant.parse("0001-01-01T00:00:00Z"), zone.instant(first, Zone.Gap.JUMP));
+            for (int year : new int[] {-10000, -1, 10000}) {
+                LunarlightException refused =
+                        assertThrows(
+                                LunarlightException.class,
+                                () -> zone.instant(first.withYear(year), Zone.Gap.JUMP));
+                assertEquals(LunarlightException.REQUEST, refused.kind());
+            }
+        }
     }
 
     /**
@@ -258,6 +323,7 @@ class CallsTest {
         assertEquals(year, Interval.ofMinutes(Interval.MOST_MINUTES));
         assertEquals(year.hashCode(), Interval.ofMinutes(Interval.MOST_MINUTES).hashCode());
         assertNotEquals(year, Interval.ofMinutes(1));
+        assertNotEquals(year.hashCode(), Interval.ofMinutes(1).hashCode());
         assertNull(year.next(Instant.parse("9999-12-30T00:00:00Z")));
     }
 

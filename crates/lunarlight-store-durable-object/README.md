@@ -3,13 +3,15 @@
 Layer 3, edges, runtime adapter: the SQL port over the storage of a Cloudflare
 Durable Object, in the object and from a Worker.
 
-`DurableObject` is a `Sql` over the SQLite
+`DurableObjectSql` is a `Sql` over the SQLite
 database an object has to itself, for the code that runs in the object.
+It keeps a row of up to 2 MB, `MOST_ROW`, which `most_bytes` says, so a
+key-value store over it keeps a value of that less the rest of its row.
 
-`Reached` is one over the same database, for a Worker: each transaction
+`ReachedSql` is one over the same database, for a Worker: each transaction
 makes a stub of the object and calls a method of its class, `METHOD`
 unless the Worker names another, which hands what it was given to
-`DurableObject::answer`.
+`DurableObjectSql::answer`.
 
 The object runs the statements in its storage, all or none, and what it
 answers, or why it did not, crosses back as it would have been answered
@@ -42,6 +44,13 @@ and holds both sides to them.
 
 Each exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 has the storage and the binding: anywhere else this crate is empty.
+
+## Where its suites run
+
+The suites of every SQL database run over an object inside workerd, under
+Miniflare (`just workerd`), and in Node over storage made of Node's own
+SQLite (`just node`): in the object, from a Worker, and across two
+versions. So a build with no workerd holds the binding to the port too.
 
 ## Lunarlight
 

@@ -1,0 +1,161 @@
+# The mutants of the packages that no test can notice, which python.sh's
+# mutants step passes over (.github/scripts/python-mutants.py), each with why:
+#
+# [[skip]]
+# file = "secret/src/lunarlight/secret/_names.py"
+# operator = "core/ReplaceComparisonOperator_Eq_LtE"
+# line = "if len(names) == 0:"
+# reason = "a length is never below nought"
+#
+# The line is as it is written, without its indent. An entry whose file holds
+# no such line fails the step.
+
+[[skip]]
+file = "cassette/src/lunarlight/cassette/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "cloudevents/src/lunarlight/cloudevents/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "doctor/src/lunarlight/doctor/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "egress/src/lunarlight/egress/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "locale/src/lunarlight/locale/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "messageformat/src/lunarlight/messageformat/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "openid/src/lunarlight/openid/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "problem/src/lunarlight/problem/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "redact/src/lunarlight/redact/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "schedule/src/lunarlight/schedule/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "secret/src/lunarlight/secret/_bound.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "secret/src/lunarlight/secret/_headers.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "secret/src/lunarlight/secret/_lent.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "secret/src/lunarlight/secret/_secret.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "secret/src/lunarlight/secret/_withheld.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "statement/src/lunarlight/statement/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_context.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_endpoint.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_export.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_limits.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_logger.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_meter.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "trace/src/lunarlight/trace/_tracer.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "webhook/src/lunarlight/webhook/__init__.py"
+operator = "core/RemoveDecorator"
+line = "@final"
+reason = "it tells a type checker that the class has no subclass, and does nothing where the program runs"
+
+[[skip]]
+file = "token/src/lunarlight/token/__init__.py"
+operator = "core/NumberReplacer"
+line = "self.code(0)"
+reason = "the code of any step asks the engine to read the secret and the digits, and the code itself is let go of"

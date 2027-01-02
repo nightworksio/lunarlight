@@ -2,6 +2,7 @@
 //! for each of its environments.
 
 use std::ffi::OsStr;
+use std::fmt;
 use std::path::Path;
 
 use crate::error::WranglerError;
@@ -23,7 +24,7 @@ pub enum BindingKind {
     Queue,
     /// Another Worker, of `services`.
     Service,
-    /// A variable, a key of `vars`, its value left unread.
+    /// A variable, a key of `vars`, whose value [`Deployment::var`] reads.
     Var,
     /// Workers AI, of `ai`.
     Ai,
@@ -135,14 +136,25 @@ const SINGLE: [BindingKind; 4] = [
     BindingKind::Images,
 ];
 
-/// One binding: what it is to, and the name the Worker reaches it by.
+/// One binding: what it is to, the name the Worker reaches it by, and the
+/// class it runs, where it is to one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Binding {
     kind: BindingKind,
     name: String,
+    class: Option<String>,
 }
 
 impl Binding {
+    /// A binding of `kind` named `name`, which runs no class.
+    const fn new(kind: BindingKind, name: String) -> Self {
+        Self {
+            kind,
+            name,
+            class: None,
+        }
+    }
+
     /// What it is to.
     #[must_use]
     pub const fn kind(&self) -> BindingKind {
@@ -154,6 +166,36 @@ impl Binding {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// The class that runs behind it, the `class_name` of a Durable Object
+    /// or of a Workflow, which the Worker exports by that name; none for a
+    /// binding of any other kind.
+    ///
+    /// Where the binding has a `script_name`, the class is that other
+    /// Worker's.
+    #[must_use]
+    pub fn class(&self) -> Option<&str> {
+        self.class.as_deref()
+    }
+}
+
+/// Whether a binding of `kind` is to a class of a Worker's, which its
+/// `class_name` names.
+const fn is_classed(kind: BindingKind) -> bool {
+    matches!(kind, BindingKind::DurableObject | BindingKind::Workflow)
+}
+
+/// Each variable whose value is a text, by its name.
+///
+/// A file may hold a credential in its `vars`, so it shows the names alone.
+#[derive(Clone, PartialEq, Eq)]
+struct Vars(Vec<(String, String)>);
+
+impl fmt::Debug for Vars {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = self.0.iter().map(|(name, _)| name);
+        f.debug_list().entries(names).finish()
+    }
 }
 
 /// What one Worker is deployed with: the file's own keys, or those of one
@@ -163,6 +205,7 @@ pub struct Deployment {
     worker: Option<String>,
     crons: Option<Vec<String>>,
     bindings: Vec<Binding>,
+    vars: Vars,
     consumed: Vec<String>,
 }
 
@@ -197,6 +240,20 @@ impl Deployment {
     #[must_use]
     pub fn binding(&self, name: &str) -> Option<&Binding> {
         self.bindings.iter().find(|binding| binding.name == name)
+    }
+
+    /// The value of the variable `name`, a key of `vars`, where it is a
+    /// text: none where there is no such variable, which
+    /// [`binding`](Self::binding) tells from one that holds a number or a
+    /// table. An environment's variables are its own, as Wrangler inherits
+    /// none.
+    ///
+    /// A value is the caller's to keep: nothing else here shows one, as a
+    /// file may hold a credential there, which a secret is for.
+    #[must_use]
+    pub fn var(&self, name: &str) -> Option<&str> {
+        let found = self.vars.0.iter().find(|(named, _)| named == name);
+        found.map(|(_, value)| value.as_str())
     }
 
     /// The queues the Worker consumes, of `queues.consumers`.
@@ -341,6 +398,7 @@ fn inherited(own: Deployment, file: &Deployment, name: &str) -> Deployment {
         worker,
         crons,
         bindings,
+        vars: own.vars,
         consumed: own.consumed,
     }
 }
@@ -360,7 +418,12 @@ fn deployed(file: &impl Walk, at: &[String]) -> Result<Deployment, WranglerError
         for index in items(file, &listed)? {
             let named = path(&listed, &[index.as_str(), field]);
             let name = text(file, &named)?.ok_or_else(|| shape(&named))?;
-            bindings.push(Binding { kind, name });
+            let mut binding = Binding::new(kind, name);
+            if is_classed(kind) {
+                let classed = path(&listed, &[index.as_str(), "class_name"]);
+                binding.class = Some(text(file, &classed)?.ok_or_else(|| shape(&classed))?);
+            }
+            bindings.push(binding);
         }
     }
     for kind in SINGLE {
@@ -368,19 +431,22 @@ fn deployed(file: &impl Walk, at: &[String]) -> Result<Deployment, WranglerError
         if file.is_set(&table) {
             let named = path(&table, &["binding"]);
             let name = text(file, &named)?.ok_or_else(|| shape(&named))?;
-            bindings.push(Binding { kind, name });
+            bindings.push(Binding::new(kind, name));
         }
     }
     // A Worker's assets are served with no binding unless it names one.
     if let Some(name) = text(file, &path(at, &["assets", "binding"]))? {
-        let kind = BindingKind::Assets;
-        bindings.push(Binding { kind, name });
+        bindings.push(Binding::new(BindingKind::Assets, name));
     }
-    let vars = path(at, &["vars"]);
-    if file.is_set(&vars) {
-        let names = file.keys(&vars).ok_or_else(|| shape(&vars))?;
-        let kind = BindingKind::Var;
-        bindings.extend(names.into_iter().map(|name| Binding { kind, name }));
+    let listed = path(at, &["vars"]);
+    let mut vars = Vars(Vec::new());
+    if file.is_set(&listed) {
+        for name in file.keys(&listed).ok_or_else(|| shape(&listed))? {
+            if let Some(value) = file.text(&path(&listed, &[name.as_str()])) {
+                vars.0.push((name.clone(), value));
+            }
+            bindings.push(Binding::new(BindingKind::Var, name));
+        }
     }
     bindings.sort_by_key(|binding| binding.kind);
     let mut consumed = Vec::new();
@@ -393,6 +459,7 @@ fn deployed(file: &impl Walk, at: &[String]) -> Result<Deployment, WranglerError
         worker,
         crons,
         bindings,
+        vars,
         consumed,
     })
 }

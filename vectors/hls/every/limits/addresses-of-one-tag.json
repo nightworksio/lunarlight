@@ -1,0 +1,16 @@
+{
+  "component": "hls",
+  "case": "every/limits/addresses-of-one-tag",
+  "input": {
+    "playlist": "#EXT:URI=\"a\",URI=\"b\"\nc\n",
+    "limits": {
+      "bytes": 99,
+      "lines": 2,
+      "expanded": 9
+    },
+    "replace": {}
+  },
+  "expect": {
+    "error": "too_many_lines"
+  }
+}

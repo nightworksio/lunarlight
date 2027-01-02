@@ -10,8 +10,8 @@
 //! [`client`] is all most applications take: one value that is a
 //! `lunarlight_socket` `Dialer` and `WebSockets`, every connection it
 //! makes held to a [`Policy`]. The halves it is made of are here as well,
-//! for an application that looks names up its own way: [`Native`], which
-//! connects, and [`SystemResolver`]. [`Blocking`] is a WebSocket for a
+//! for an application that looks names up its own way: [`TokioDialer`], which
+//! connects, and [`System`]. [`Blocking`] is a WebSocket for a
 //! caller with no runtime of its own, each call blocking until it is done.
 //!
 //! [`TunnelProxy`] is the other side: a proxy whose clients ask for tunnels
@@ -55,7 +55,7 @@
 //!   payload and received
 //!   as a sign of life; a close is echoed. Each frame sent is masked with a
 //!   key drawn for it, from this machine's source of random bytes or the
-//!   one it is [told to draw from](Native::drawing). The handshake checks
+//!   one it is [told to draw from](TokioDialer::drawing). The handshake checks
 //!   the server's answer to its key, takes a sub-protocol only where one
 //!   offered is chosen and no extension, and refuses a redirect with its
 //!   status. A send or a receive given up on halfway leaves the rest of its
@@ -81,11 +81,14 @@
 //!   credentials in the clear: then it is told who asks in the clear.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
 //!   are within the policy's `connect`, together, and `client`'s holds
-//!   the lookup of the name within it as well, on [`SystemResolver`]'s
+//!   the lookup of the name within it as well, on [`System`]'s
 //!   timer. A read waits as long as its caller does: every read is
 //!   cancel-safe, and a protocol races it against its own clock.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 mod blocking;
 mod native;
@@ -98,10 +101,13 @@ mod wire;
 use lunarlight_egress::{Egress, Policy};
 
 pub use blocking::Blocking;
-pub use lunarlight_native::{BuildError, SystemResolver};
-pub use lunarlight_places::PerClient;
-pub use native::Native;
+pub use native::TokioDialer;
 pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_native::clients::PerClient;
+pub use lunarlight_native::{BuildError, System};
 
 /// Connections that are made where `policy` allows and nowhere else,
 /// looking names up as this machine does.
@@ -110,8 +116,8 @@ pub use tunnels::{TunnelBounds, TunnelEnd, TunnelHow, TunnelNote, TunnelProxy};
 ///
 /// When the policy contradicts itself, or its roots, its identity or its
 /// proxy cannot be read, as [`BuildError`] says.
-pub fn client(policy: Policy) -> Result<Egress<Native, SystemResolver>, BuildError> {
-    let native = Native::new(&policy)?;
-    let resolver = SystemResolver::within(policy.connect.get());
+pub fn client(policy: Policy) -> Result<Egress<TokioDialer, System>, BuildError> {
+    let native = TokioDialer::new(&policy)?;
+    let resolver = System::within(policy.connect.get());
     Ok(Egress::new(native, resolver, policy))
 }

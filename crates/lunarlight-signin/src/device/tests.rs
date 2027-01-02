@@ -25,8 +25,8 @@ pub(crate) fn codes() -> lunarlight_http::Response {
             "verification_uri_complete",
             New::String("https://id.example/activate?user_code=WDJB-MJHT"),
         ),
-        ("expires_in", New::Number("900")),
-        ("interval", New::Number("5")),
+        ("expires_in", New::from(900_u16)),
+        ("interval", New::from(5_u8)),
     ]);
     answer(200, &codes.compact())
 }
@@ -53,13 +53,13 @@ fn polled<H: Http>(
     provider: &Provider,
     http: &H,
     begun: &DeviceBegun,
-) -> Result<Polled, SignInRefusal> {
+) -> Result<Polled, SignInError> {
     let page = carrying(begun.cookie());
     let (verifier, keys) = (crypto(), published());
     run(provider.poll_device(&ports.kv, http, &verifier, &ports.clock, &page, &keys))
 }
 
-fn waits(polled: Result<Polled, SignInRefusal>) -> u64 {
+fn waits(polled: Result<Polled, SignInError>) -> u64 {
     match polled {
         Ok(Polled::Pending { interval }) => interval.as_secs(),
         other => panic!("not pending: {other:?}"),
@@ -150,7 +150,7 @@ fn a_device_is_signed_in_once_answered_and_asks_no_more_often_than_allowed() {
     assert!(body.contains("device_code=device-1"));
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     http.finish().unwrap();
 }
@@ -308,13 +308,13 @@ fn a_person_who_refuses_or_codes_that_run_out_end_the_sign_in() {
         ports.later(5);
         assert_eq!(
             polled(&ports, &provider, &http, &begun).unwrap_err(),
-            SignInRefusal::Denied {
+            SignInError::Denied {
                 code: Some(code.to_owned())
             }
         );
         assert_eq!(
             polled(&ports, &provider, &http, &begun).unwrap_err(),
-            SignInRefusal::NoFlow
+            SignInError::NoFlow
         );
         http.finish().unwrap();
     }
@@ -323,14 +323,14 @@ fn a_person_who_refuses_or_codes_that_run_out_end_the_sign_in() {
     ports.later(5);
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: oauth::Reason::Malformed,
             code: None,
         }
     );
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     http.finish().unwrap();
 }
@@ -344,7 +344,7 @@ fn a_token_endpoint_that_does_not_answer_is_asked_again() {
     ports.later(5);
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::Unreachable
+        SignInError::Unreachable
     );
     http.finish().unwrap();
     // The turn it took stands, so the provider is asked again once its
@@ -371,15 +371,15 @@ fn a_device_whose_codes_ran_out_or_another_page_finds_no_sign_in() {
     let other = HeaderMap::new();
     let elsewhere =
         run(provider.poll_device(&ports.kv, &http, &verifier, &ports.clock, &other, &keys));
-    assert_eq!(elsewhere.unwrap_err(), SignInRefusal::NoFlow);
+    assert_eq!(elsewhere.unwrap_err(), SignInError::NoFlow);
     ports.later(900);
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::FlowExpired
+        SignInError::FlowExpired
     );
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     http.finish().unwrap();
 }
@@ -393,11 +393,11 @@ fn an_id_token_a_device_is_granted_is_checked() {
     ports.later(5);
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::NoIdToken
+        SignInError::NoIdToken
     );
     assert_eq!(
         polled(&ports, &provider, &http, &begun).unwrap_err(),
-        SignInRefusal::NoFlow
+        SignInError::NoFlow
     );
     http.finish().unwrap();
 }
@@ -441,7 +441,7 @@ fn a_device_is_signed_in_with_keys_that_are_fetched_and_kept() {
     let page = carrying(begun.cookie());
     let refused =
         run(provider.poll_device_kept(&ports.kv, &http, &verifier, &ports.clock, &page, &kept()));
-    assert_eq!(refused.unwrap_err(), SignInRefusal::Unreachable);
+    assert_eq!(refused.unwrap_err(), SignInError::Unreachable);
     http.finish().unwrap();
 }
 
@@ -452,7 +452,7 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     let begin = |provider: &Provider, http: &ScriptedHttp, random: &FakeRandom| {
         run(provider.begin_device(&ports.kv, http, random, &ports.clock, None)).unwrap_err()
     };
-    let setting = SignInRefusal::Setting {
+    let setting = SignInError::Setting {
         what: "provider's device authorization endpoint",
     };
     assert_eq!(begin(&provider(), &none, &ports.random), setting);
@@ -466,7 +466,7 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     );
     assert_eq!(
         begin(&device(), &refused, &ports.random),
-        SignInRefusal::Exchange {
+        SignInError::Exchange {
             reason: oauth::Reason::Refused,
             code: Some("invalid_client".to_owned()),
         }
@@ -475,13 +475,13 @@ fn no_device_is_begun_without_an_endpoint_codes_or_random_bytes() {
     let silent = ScriptedHttp::default().failing(Method::Post, DEVICE, UnansweredKind::TimedOut);
     assert_eq!(
         begin(&device(), &silent, &ports.random),
-        SignInRefusal::Unreachable
+        SignInError::Unreachable
     );
     silent.finish().unwrap();
     let http = ScriptedHttp::default().answering(Method::Post, DEVICE, codes());
     assert_eq!(
         begin(&device(), &http, &FakeRandom::of(Vec::new())),
-        SignInRefusal::Unrandom
+        SignInError::Unrandom
     );
     http.finish().unwrap();
     assert_eq!(
@@ -499,7 +499,7 @@ fn a_device_sign_in_is_named_as_the_application_says() {
     assert_eq!(run(ports.kv.list(&["tv".to_owned()])).unwrap().len(), 1);
     assert_eq!(
         device().device_cookie("no good").unwrap_err(),
-        SignInRefusal::Setting {
+        SignInError::Setting {
             what: "flow's cookie"
         }
     );

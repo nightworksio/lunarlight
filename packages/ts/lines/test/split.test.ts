@@ -1,4 +1,4 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { expect, test } from 'vitest';
 
 import {
@@ -271,4 +271,49 @@ test('ranges are in bytes of UTF-8, and those that overlap are taken out as one'
             [3, 5],
         ]),
     ).toBe('af');
+});
+
+test('a range that names no part of the text is refused, and nothing is taken', () => {
+    // `é` is the bytes 1 and 2.
+    const text = 'a\u00e9\nb';
+    for (const [ranges, kind, message] of [
+        [[[2, 1]], 'out_of_order', 'byte 1 comes before byte 2, which it follows'],
+        [
+            [
+                [3, 5],
+                [0, 1],
+            ],
+            'out_of_order',
+            'byte 0 comes before byte 3, which it follows',
+        ],
+        [[[0, 6]], 'past_end', 'byte 6 is past the end of a text of 5 bytes'],
+        [
+            [
+                [0, 1],
+                [6, 7],
+            ],
+            'past_end',
+            'byte 7 is past the end of a text of 5 bytes',
+        ],
+        [[[2, 4]], 'inside_character', 'the place is inside the character at byte 1'],
+        [[[0, 2]], 'inside_character', 'the place is inside the character at byte 1'],
+    ] as const) {
+        expect(() => without(text, ranges), JSON.stringify(ranges)).toThrow(
+            expect.objectContaining({ name: 'LinesError', kind, message }),
+        );
+    }
+    expect(
+        without(text, [
+            [0, 1],
+            [1, 3],
+            [3, 5],
+        ]),
+    ).toBe('');
+    expect(without(text, [[5, 5]])).toBe(text);
+    expect(
+        without(text, [
+            [1, 3],
+            [1, 3],
+        ]),
+    ).toBe('a\nb');
 });

@@ -1,0 +1,11 @@
+{
+  "component": "hls",
+  "case": "every/refused/encoding",
+  "input": {
+    "playlist_base64": "Yf8=",
+    "replace": {}
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

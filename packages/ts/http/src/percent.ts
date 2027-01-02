@@ -1,19 +1,10 @@
 // Percent-encoding, as RFC 3986 writes it (section 2.1), as the Rust crate's `percent` module
-// writes and reads it: the encoding package's encoder and decoder over bytes, which every part of a
-// URL is written and read alike with, and beside them the decoder that answers a text or says
-// where it is none, and a form's fields. Neither decoder reads `+` as a space: that is a form's
-// rule, not a URL's.
+// reads it: beside the encoding package's encoder and decoder over bytes, which every part of a URL
+// is written and read alike with, the decoder that answers a text or says where it is none, and a
+// form's fields. Neither decoder reads `+` as a space: that is a form's rule, not a URL's.
 
-import { lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
+import { lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-shared';
 import { percentDecode } from '@nightworksio/lunarlight-encoding';
-
-export {
-    FORM_KEPT,
-    UNRESERVED,
-    percentDecode,
-    percentEncode,
-    percentForm,
-} from '@nightworksio/lunarlight-encoding';
 
 /** A `%` that starts no escape: no two hexadecimal digits, in either case, are after it. */
 const NO_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;

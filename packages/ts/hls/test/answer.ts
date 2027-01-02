@@ -1,16 +1,25 @@
 // What this package answers for a vector of `vectors/hls/`, whose shapes are written at the head of
 // `crates/lunarlight-hls/tests/vectors.rs`. The kind of a case is its first directory, `read`,
-// `rewrite` or `value`, which `cases.ts` hands over as `kind`, and a case of any other is refused
+// `rewrite`, `every` or `value`, which `cases.ts` hands over as `kind`, and a case of any other is refused
 // rather than answered as one it resembles.
 //
 // Every text a rewrite writes is read back, and its addresses are those the case replaced, in
 // their places, as the Rust runner holds them.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-shared';
 import { fromBase64, hex } from '@nightworksio/lunarlight-encoding';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
-import { Limits, Options, type Playlist, Value, Variables, read } from '../src/index.ts';
+import {
+    type Address,
+    Limits,
+    Options,
+    type Playlist,
+    Value,
+    Variables,
+    read,
+    readEvery,
+} from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -20,6 +29,8 @@ export function answer(input: Fields): unknown {
             return reading(rest);
         case 'rewrite':
             return rewriting(rest);
+        case 'every':
+            return everything(rest);
         case 'value':
             return typing(rest);
         default:
@@ -86,6 +97,19 @@ function limitsOf(value: unknown): Limits {
         .expanded(number(set['expanded']));
 }
 
+/** An address of the text `bytes` are, in the vectors' shape. */
+function found(address: Address, bytes: Uint8Array): unknown {
+    return {
+        line: address.line,
+        role: address.role,
+        tag: address.tag ?? null,
+        attribute: address.attribute ?? null,
+        written: lossy(bytes.subarray(...address.span)),
+        reference: address.reference,
+        resolved: address.resolved ?? null,
+    };
+}
+
 /** A playlist read, in the vectors' shape. */
 function shown(playlist: Playlist, bytes: Uint8Array): unknown {
     return {
@@ -100,15 +124,7 @@ function shown(playlist: Playlist, bytes: Uint8Array): unknown {
                 attribute.value.written(),
             ]),
         })),
-        addresses: playlist.addresses.map((address) => ({
-            line: address.line,
-            role: address.role,
-            tag: address.tag ?? null,
-            attribute: address.attribute ?? null,
-            written: lossy(bytes.subarray(...address.span)),
-            reference: address.reference,
-            resolved: address.resolved ?? null,
-        })),
+        addresses: playlist.addresses.map((address) => found(address, bytes)),
         skipped: playlist.skipped.map((skipped) => ({
             line: skipped.line,
             reason: skipped.reason,
@@ -123,7 +139,30 @@ function reading(rest: Fields): unknown {
     if (replace !== undefined) {
         throw new TypeError('`replace` is for rewrites');
     }
-    return shown(read(bytes, options), bytes);
+    const playlist = read(bytes, options);
+    const every = readEvery(bytes, options).addresses.map((one) =>
+        JSON.stringify(found(one, bytes)),
+    );
+    for (const address of playlist.addresses) {
+        if (!every.includes(JSON.stringify(found(address, bytes)))) {
+            throw new Error('an address of the playlist is not among every one of the text');
+        }
+    }
+    return shown(playlist, bytes);
+}
+
+/** What a case of `every/` answers. */
+function everything(rest: Fields): unknown {
+    const { bytes, options, replace } = readingOf(rest);
+    if (replace === undefined) {
+        throw new TypeError('every address is replaced by `replace`');
+    }
+    const replaced = new Map(Object.entries(replace).map(([from, to]) => [from, text(to)]));
+    const every = readEvery(bytes, options);
+    return {
+        addresses: every.addresses.map((address) => found(address, bytes)),
+        written: every.rewrite((address) => replaced.get(address.reference)),
+    };
 }
 
 /** What a case of `rewrite/` answers, once the text it writes is read back. */

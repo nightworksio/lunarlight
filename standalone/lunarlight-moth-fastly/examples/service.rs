@@ -26,18 +26,19 @@ mod service {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_doctor::{Check, Finding};
     use lunarlight_json::{New, Node};
-    use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
-    use lunarlight_moth_fastly::{Service as Served, Stores, SystemRandom, Unopened, serve};
+    use lunarlight_moth_fastly::{Service as Served, Stores, Unopened, serve};
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_port::poll_once;
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+        Consumer, Envelope, KvQueue, Message, MessageId, Queue, QueueName, Received, Unfit,
+        WorkError,
     };
-    use lunarlight_rand::Undrawn;
+    use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_secret::{Secret, Secrets as _};
     use lunarlight_settings::Reader;
     use lunarlight_signin::Bearers;
@@ -122,8 +123,8 @@ mod service {
     }
 
     /// The body it was handed.
-    async fn echo(Body(body): Body) -> Vec<u8> {
-        body
+    async fn echo(body: Body) -> Vec<u8> {
+        body.into_vec()
     }
 
     /// The name of the setting a path names.
@@ -180,17 +181,13 @@ mod service {
 
     /// The note at the key made or replaced with the body: `204`, or `409`
     /// where another writer came between the read and the write.
-    async fn write(
-        Param(key): Param<NoteKey>,
-        Body(note): Body,
-        service: Arc<Service>,
-    ) -> StatusCode {
+    async fn write(Param(key): Param<NoteKey>, note: Body, service: Arc<Service>) -> StatusCode {
         let key = [key];
         let expected = match service.notes.get(&key).await {
             Ok(found) => found.map(|stamped| stamped.versionstamp),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE,
         };
-        match service.notes.set_if(&key, note, expected).await {
+        match service.notes.set_if(&key, note.into_vec(), expected).await {
             Ok(Some(_)) => StatusCode::NO_CONTENT,
             Ok(None) => StatusCode::CONFLICT,
             Err(_) => StatusCode::SERVICE_UNAVAILABLE,
@@ -245,7 +242,7 @@ mod service {
             let (notes, key) = (Arc::clone(&kept), [received.into_message().0]);
             async move {
                 let written = notes.set_if(&key, b"written later".to_vec(), None).await;
-                written.map(drop).map_err(Failure::again)
+                written.map(drop).map_err(WorkError::again)
             }
         };
         let health = Health::new("moth fastly doctor").ready(Store(asked));
@@ -263,7 +260,7 @@ mod service {
             started,
         };
         let app = App::new(service)
-            .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)
+            .bearers_outliving_resets(bearers, RustCrypto::new(Undrawn), SystemClock)?
             .limits(Limits::new().body(told.most))
             .starting("mark", mark)
             .get("/started", has_started)?

@@ -30,8 +30,8 @@ struct Scripted {
     breaks: bool,
 }
 
-fn gone() -> HttpError {
-    HttpError::new(
+fn gone() -> SocketError {
+    SocketError::new(
         UnansweredKind::Broken,
         &SecretText::plain("ws://127.0.0.1:9222/"),
         "gone",
@@ -39,7 +39,7 @@ fn gone() -> HttpError {
 }
 
 impl Socket for Scripted {
-    fn send(&mut self, frame: Frame) -> Result<(), HttpError> {
+    fn send(&mut self, frame: Frame) -> Result<(), SocketError> {
         let mut sent = self.sent.0.lock().unwrap();
         if self.breaks && self.says.is_empty() {
             return Err(gone());
@@ -48,7 +48,7 @@ impl Socket for Scripted {
         Ok(())
     }
 
-    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, SocketError> {
         if let Some(received) = self.says.pop_front() {
             return Ok(Some(received));
         }
@@ -242,7 +242,7 @@ fn a_text_is_composed_and_written() {
         methods(&sent),
         ["Input.imeSetComposition", "Input.insertText"]
     );
-    let late = |tried: Result<(), Untried>| tried.unwrap_err().to_string();
+    let late = |tried: Result<(), TabError>| tried.unwrap_err().to_string();
     assert_eq!(
         late(tab.compose("に")),
         "the composition did not come in time"

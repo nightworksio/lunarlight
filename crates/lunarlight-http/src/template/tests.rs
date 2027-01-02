@@ -65,6 +65,9 @@ fn a_malformed_template_is_refused_with_its_reason() {
         ("/{a}-{a}", "repeated"),
         ("/{a}{b}", "adjacent"),
         ("/x{a}{b}y", "adjacent"),
+        ("/{+a}/b", "rest"),
+        ("/b{+a}", "rest"),
+        ("/{+}", "name"),
     ] {
         let refused = PathTemplate::new(bad).unwrap_err();
         assert_eq!(refused.kind(), kind, "{bad:?}: {refused}");
@@ -277,6 +280,24 @@ fn a_filled_path_is_matched_back_to_its_encoded_values() {
 }
 
 #[test]
+fn a_template_that_ends_in_the_rest_of_a_path_names_it_and_takes_it() {
+    let path = template("/files/{owner}/{+path}");
+    assert_eq!(path.rest(), Some("path"));
+    assert_eq!(template("/files/{owner}/{path}").rest(), None);
+    assert_eq!(template("/files").rest(), None);
+    let values = [("owner", "ada"), ("path", "a b/c%/d")];
+    let filled = path.fill(values).unwrap();
+    assert_eq!(filled, "/files/ada/a%20b/c%25/d");
+    assert_eq!(
+        path.matches(&filled),
+        Some(vec![("owner", "ada"), ("path", "a%20b/c%25/d")])
+    );
+    let climbing = path.fill([("owner", "ada"), ("path", "a/./b")]);
+    let refused = climbing.unwrap_err();
+    assert_eq!((refused.kind(), refused.parameter()), ("dot", Some("path")));
+}
+
+#[test]
 fn a_filled_template_stays_below_its_base() {
     let path = template("/notes/{id}");
     for base in ["https://api.example/v1", "https://api.example/v1/"] {
@@ -335,6 +356,7 @@ fn each_error_has_a_kind_and_says_what_is_wrong() {
         (TemplateError::Name, "name"),
         (TemplateError::Repeated, "repeated"),
         (TemplateError::Adjacent, "adjacent"),
+        (TemplateError::Rest, "rest"),
     ] {
         assert_eq!(error.kind(), kind);
         assert_ne!(error.to_string(), "");

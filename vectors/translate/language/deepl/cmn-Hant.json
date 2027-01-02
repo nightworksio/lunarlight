@@ -1,0 +1,14 @@
+{
+  "component": "translate",
+  "case": "language/deepl/cmn-Hant",
+  "input": {
+    "service": "deepl",
+    "tag": "cmn-Hant"
+  },
+  "expect": {
+    "ok": {
+      "to": "ZH-HANT",
+      "from": "ZH"
+    }
+  }
+}

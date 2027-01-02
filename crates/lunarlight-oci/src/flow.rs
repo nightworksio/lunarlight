@@ -12,8 +12,9 @@
 //! lists, as `egress` follows them, and to hand any other redirect back as
 //! the answer.
 
+use lunarlight_encoding::percent;
 use lunarlight_http::base::led;
-use lunarlight_http::{Request, Response, percent};
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::SecretText;
 use lunarlight_url::{Position, Url};
 

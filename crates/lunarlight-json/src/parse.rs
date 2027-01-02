@@ -31,7 +31,7 @@ pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error
     let limits = options.limits;
     if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.most_bytes(),
+            most: limits.most_bytes(),
         };
         return Err(Error::new(kind, text, limits.most_bytes()));
     }
@@ -129,7 +129,7 @@ pub fn parse_unique<'t>(text: &'t str, options: &Options) -> Result<Document<'t>
 pub fn parse_object<'b>(bytes: &'b [u8], options: &Options) -> Result<Document<'b>, Error> {
     let most = options.limits.most_bytes();
     if bytes.len() > most {
-        return Err(Error::in_bytes(Kind::TooLarge { limit: most }, bytes, most));
+        return Err(Error::in_bytes(Kind::TooLarge { most }, bytes, most));
     }
     let text = std::str::from_utf8(bytes)
         .map_err(|wrong| Error::in_bytes(Kind::Unexpected, bytes, wrong.valid_up_to()))?;
@@ -271,7 +271,7 @@ impl Reader<'_> {
         let what = match byte {
             Some(bracket @ (b'{' | b'[')) => {
                 if open.len() >= self.depth {
-                    return Err((Kind::TooDeep { limit: self.depth }, start));
+                    return Err((Kind::TooDeep { most: self.depth }, start));
                 }
                 let node = self.add(start..start, What::Null, open, pending);
                 self.at = self.at.saturating_add(1);

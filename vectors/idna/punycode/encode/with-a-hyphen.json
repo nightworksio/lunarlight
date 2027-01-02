@@ -1,0 +1,10 @@
+{
+  "component": "idna",
+  "case": "punycode/encode/with-a-hyphen",
+  "input": {
+    "text": "a-\u00fc"
+  },
+  "expect": {
+    "ok": "a--yka"
+  }
+}

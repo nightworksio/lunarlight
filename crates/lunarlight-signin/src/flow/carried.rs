@@ -12,7 +12,7 @@ use lunarlight_secret::Secret;
 use super::Flow;
 use crate::cookie::Presented;
 use crate::link::Link;
-use crate::refused::SignInRefusal;
+use crate::refused::SignInError;
 use crate::sealed::Seal;
 
 impl Flow {
@@ -29,7 +29,7 @@ impl Flow {
         clock: &C,
         members: Vec<(&str, New<'_>)>,
         lasts: Option<Duration>,
-    ) -> Result<SetCookie, SignInRefusal>
+    ) -> Result<SetCookie, SignInError>
     where
         S: Sealer + ?Sized,
         C: Clock + ?Sized,
@@ -46,7 +46,7 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// As [`Seal::cookie`] says, and [`SignInRefusal::NoFlow`] where
+    /// As [`Seal::cookie`] says, and [`SignInError::NoFlow`] where
     /// `before` holds no end.
     pub(crate) async fn reseal<S, C>(
         &self,
@@ -55,7 +55,7 @@ impl Flow {
         clock: &C,
         members: Vec<(&str, New<'_>)>,
         before: &Secret<String>,
-    ) -> Result<SetCookie, SignInRefusal>
+    ) -> Result<SetCookie, SignInError>
     where
         S: Sealer + ?Sized,
         C: Clock + ?Sized,
@@ -73,16 +73,16 @@ impl Flow {
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::NoFlow`] where the headers carry none, two, or one
+    /// [`SignInError::NoFlow`] where the headers carry none, two, or one
     /// that was not sealed as this one is; and
-    /// [`SignInRefusal::FlowExpired`] where its time is up.
+    /// [`SignInError::FlowExpired`] where its time is up.
     pub(crate) async fn unsealed<S, C>(
         &self,
         seal: &Seal<'_>,
         sealer: &S,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Secret<String>, SignInRefusal>
+    ) -> Result<Secret<String>, SignInError>
     where
         S: Sealer + ?Sized,
         C: Clock + ?Sized,

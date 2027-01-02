@@ -8,39 +8,39 @@ use lunarlight_said::{Message, Whole};
 use lunarlight_said::Sentence;
 
 /// The stream is one of events a server sends, in lines.
-pub(crate) fn stream_line_too_long(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn stream_line_too_long(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the stream has a line longer than 1 byte")
     } else {
-        format!("the stream has a line longer than {limit} bytes")
+        format!("the stream has a line longer than {most} bytes")
     };
     Message::new("sse.stream.line_too_long", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The stream is one of events a server sends.
-pub(crate) fn stream_event_too_large(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn stream_event_too_large(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the stream has an event larger than 1 byte")
     } else {
-        format!("the stream has an event larger than {limit} bytes")
+        format!("the stream has an event larger than {most} bytes")
     };
     Message::new("sse.stream.event_too_large", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The stream is one of events a server sends, and what is held of it is what waits for the end of an event.
-pub(crate) fn stream_held_too_much(limit: impl Into<Whole>) -> Message<'static> {
-    let limit: Whole = limit.into();
-    let english = if limit.get() == 1 {
+pub(crate) fn stream_held_too_much(most: impl Into<Whole>) -> Message<'static> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
         String::from("the stream asks to hold more than 1 byte")
     } else {
-        format!("the stream asks to hold more than {limit} bytes")
+        format!("the stream asks to hold more than {most} bytes")
     };
     Message::new("sse.stream.held_too_much", english)
-        .public("limit", limit)
+        .public("most", most)
 }
 
 /// The id is that of an event, by which a page says where in the stream it was.

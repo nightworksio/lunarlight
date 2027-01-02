@@ -29,9 +29,6 @@ final class ProblemVectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'problem';
 
-    /** The extension's problem takes texts, and says no message. */
-    protected const array PASSED_OVER = ['told/'];
-
     protected function answer(Input $input): array
     {
         $case = (string) $this->dataName();

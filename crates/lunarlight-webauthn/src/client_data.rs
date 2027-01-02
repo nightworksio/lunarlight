@@ -1,11 +1,11 @@
 //! The client data: what the browser says of the ceremony it ran, which
 //! the authenticator signs the hash of.
 
-use lunarlight_crypto::encode_base64url;
+use lunarlight_encoding::encode_base64url;
 use serde_json::Value;
 
 use crate::error::{Error, Kind};
-use crate::party::RelyingParty;
+use crate::party::{RelyingParty, UnnamedTop};
 
 /// The most bytes of client data read: a browser writes a few hundred.
 pub const MOST_CLIENT_DATA_BYTES: usize = 4096;
@@ -23,8 +23,11 @@ impl RelyingParty {
     /// `challenge` and `origin` are text, with a truth value for
     /// `crossOrigin` and a text for `topOrigin` where they are written;
     /// then the type, the challenge, the origin, and the frame the
-    /// ceremony ran in, in that order. Any other member is passed over, as
-    /// a browser may add one.
+    /// ceremony ran in, in that order: one in a frame of another origin is
+    /// taken where top origins are configured and the browser names the
+    /// page it ran on as one of them, or names none and the relying party
+    /// takes that ([`UnnamedTop`]). Any other member is passed over, as a
+    /// browser may add one.
     pub(crate) fn check_client_data(
         &self,
         bytes: &[u8],
@@ -34,8 +37,7 @@ impl RelyingParty {
         if bytes.len() > MOST_CLIENT_DATA_BYTES {
             return Err(Kind::ClientData.into());
         }
-        let value: Value =
-            serde_json::from_slice(bytes).map_err(|_| Error::new(Kind::ClientData))?;
+        let value: Value = crate::encoding::json(bytes).ok_or(Kind::ClientData)?;
         let members = value.as_object().ok_or(Kind::ClientData)?;
         let text = |name: &str| {
             members
@@ -62,11 +64,15 @@ impl RelyingParty {
             return Err(Kind::Origin.into());
         }
         // A ceremony in a frame of another origin is taken only by a
-        // relying party that names the pages it may be framed in; the page
-        // is checked where the browser names it, which an older one does
-        // not.
+        // relying party that names the pages it may be framed in, and only
+        // from a browser that names the page it ran on, unless the relying
+        // party takes one that does not: a browser before level 3 writes no
+        // `topOrigin`, and its ceremony may have been framed by any page.
         if cross_origin && self.top_origins.is_empty() {
             return Err(Kind::CrossOrigin.into());
+        }
+        if cross_origin && top_origin.is_none() && self.unnamed_top == UnnamedTop::Refused {
+            return Err(Kind::TopOrigin.into());
         }
         if let Some(top) = top_origin
             && !self.top_origins.iter().any(|configured| configured == top)

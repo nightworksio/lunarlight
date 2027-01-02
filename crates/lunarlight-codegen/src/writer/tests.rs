@@ -157,6 +157,47 @@ fn a_comment_is_written_line_by_line_in_its_language() {
 }
 
 #[test]
+fn go_and_swift_write_a_doc_line_by_line() {
+    let text = "First */.  \n\n\\u{202e}\u{202e}.";
+    for (language, expected) in [
+        (
+            Language::Go,
+            "// Of it.\n\t// First */.\n\t//\n\t// \\u{202e}\\U0000202e.\n\t// \\a\n",
+        ),
+        (
+            Language::Swift,
+            "/// Of it.\n    /// First */.\n    ///\n    /// \\u{202e}\\u{202e}.\n    // \\a\n",
+        ),
+    ] {
+        let said = written(language, |writer| {
+            writer
+                .module_doc("Of it.")
+                .indent()
+                .doc(text)
+                .comment("\\a");
+        });
+        assert_eq!(said, expected, "{language:?}");
+    }
+}
+
+/// Java reads `\u002a\u002f` as `*/` before it reads a comment, and a `\u`
+/// that no four digits follow is no Java at all.
+#[test]
+fn nothing_in_a_comment_of_java_begins_an_escape() {
+    let text = written(Language::Java, |writer| {
+        writer
+            .doc("\\u002a\\u002f */ <b>\t\u{202e}")
+            .doc("")
+            .module_doc("One.\n\nC:\\users  ")
+            .comment("C:\\users \\u000a\u{1f}");
+    });
+    assert_eq!(
+        text,
+        "/** &#x5c;u002a&#x5c;u002f *&#x2f; <b>\t&#x202e; */\n/** */\n/**\n * One.\n *\n * C:&#x5c;users\n */\n// C:\\\\users \\\\u000a\\u001f\n"
+    );
+}
+
+#[test]
 fn no_comment_in_the_first_two_lines_of_python_names_an_encoding() {
     let text = written(Language::Python, |writer| {
         writer
@@ -220,12 +261,7 @@ fn no_comment_holds_what_ends_it_or_hides() {
     let mut random = Random::new(0xc0de_c0de_c0de_c0de);
     for _ in 0..3_000 {
         let text = random.text(&pieces);
-        for language in [
-            Language::Rust,
-            Language::TypeScript,
-            Language::Php,
-            Language::Python,
-        ] {
+        for language in Language::ALL {
             let text = written(language, |writer| {
                 writer.comment(&text).doc(&text).module_doc(&text);
             });
@@ -239,8 +275,10 @@ fn no_comment_holds_what_ends_it_or_hides() {
                 if language == Language::Php && line.starts_with("//") {
                     assert!(!line.contains("?>"), "{line:?}");
                 }
-                if matches!(language, Language::TypeScript | Language::Php)
-                    && !line.starts_with("//")
+                if matches!(
+                    language,
+                    Language::TypeScript | Language::Php | Language::Java
+                ) && !line.starts_with("//")
                 {
                     let inside = line.strip_suffix("*/").unwrap_or(line);
                     assert!(!inside.contains("*/"), "{line:?}");

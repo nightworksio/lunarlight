@@ -97,7 +97,8 @@
 //!   redirect a blob to `https://blobs.example`, is read, and each request
 //!   is handed the next of `answers`, each `{ "status", "headers" }`, the
 //!   headers a list of `[name, value]`, with any `body`, a text. `input` is
-//!   `{ "answers" }`. `expect` is `{ "ok": { "blob", "asked" } }`: the
+//!   `{ "answers" }`, and may have `below`, the origins it may redirect a
+//!   blob to any host below. `expect` is `{ "ok": { "blob", "asked" } }`: the
 //!   blob's bytes as text, or `null` where there is no such blob, and each
 //!   request asked for as `{ "url", "authorization" }`, its
 //!   `Authorization` or `null`.
@@ -126,7 +127,7 @@ mod runner {
         Platform, Reference, Registry, Session, Step, media,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::FakeClock;
+    use lunarlight_testkit::StoppedClock;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -233,6 +234,8 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Blobbed {
         answers: Vec<Answered>,
+        #[serde(default)]
+        below: Vec<String>,
     }
 
     #[derive(Deserialize)]
@@ -615,8 +618,9 @@ mod runner {
 
     fn blob(input: Json) -> Answer {
         let input: Blobbed = serde_json::from_value(input).unwrap();
-        let registry =
-            Registry::at("https://registry.example")?.redirecting(["https://blobs.example"])?;
+        let registry = Registry::at("https://registry.example")?
+            .redirecting(["https://blobs.example"])?
+            .redirecting_below(&input.below)?;
         let mut session = Session::pull(&registry, "acme/app")?;
         let mut flow = session.blob(Artifact::config().digest(), None)?;
         let shown = |request: &Request| json!({ "url": request.url.expose().as_str(), "authorization": authorization(request) });
@@ -641,7 +645,7 @@ mod runner {
 
     fn renewal(input: Json) -> Answer {
         let input: Renewing = serde_json::from_value(input).unwrap();
-        let clock = FakeClock::default();
+        let clock = StoppedClock::default();
         let registry = Registry::at("https://registry.example")?.clock(clock.clone());
         let registry = match &input.only_to {
             Some(hosts) => {

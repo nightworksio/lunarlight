@@ -16,12 +16,12 @@ use ext_php_rs::builders::{ClassBuilder, ClassProperty, FunctionBuilder};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::{DataType, MethodFlags, PropertyFlags};
-use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
+use ext_php_rs::types::{ZendObject, Zval};
 use ext_php_rs::zend::ExecuteData;
 use lunarlight_said::Said;
 
 use super::Made;
-use crate::property;
+use crate::{calling, property};
 
 /// The property what was said is kept in. It is not named `said`, which
 /// several exceptions answer as a getter of their own: what a service or a
@@ -87,35 +87,15 @@ extern "C" fn said(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// None in practice: `json_decode()` is PHP's own, and the JSON is valid.
 fn array(said: &Said<'_>) -> Result<Zval, PhpException> {
-    let decode = ZendCallable::try_from_name("json_decode")?;
-    Ok(decode.try_call(vec![&said.json(), &true])?)
+    let decode = calling::named("json_decode")?;
+    Ok(calling::call(&decode, &[&said.json().as_str(), &true])?)
 }
 
 /// The exceptions that say what a crate's error said, by its message's id.
 impl<T: RegisteredClass> Made<T> {
     /// `fields`, saying what `error` says: a crate's refusal, in its own
     /// words and by the id of its message.
-    #[cfg(any(
-        feature = "cbor",
-        feature = "codeowners",
-        feature = "config",
-        feature = "crawl",
-        feature = "crypto",
-        feature = "csv",
-        feature = "glob",
-        feature = "ical",
-        feature = "ident",
-        feature = "ip",
-        feature = "json",
-        feature = "jsonld",
-        feature = "merge",
-        feature = "schedule",
-        feature = "secret",
-        feature = "sse",
-        feature = "toml",
-        feature = "units",
-        feature = "yaml"
-    ))]
+    #[cfg(thrown_said)]
     pub(crate) fn of(fields: T, error: &impl lunarlight_said::Says) -> Self {
         Self {
             said: Some(error.said().into_owned()),

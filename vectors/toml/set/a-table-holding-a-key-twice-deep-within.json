@@ -38,11 +38,8 @@
     }
   },
   "expect": {
-    "ok": {
-      "error": "duplicate_key",
-      "at": 7,
-      "line": 2,
-      "fix": "Keep one of the two, or move one into the table it belongs in."
-    }
+    "error": "duplicate_key",
+    "at": 7,
+    "line": 2
   }
 }

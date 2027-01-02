@@ -20,12 +20,13 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
 ```
 
 - `Message.parse` reads `mf2` or `mf1` and throws an `Unreadable` with every
-  error, each its kind and its place in bytes of UTF-8, as the Rust crate
-  counts them. A message has its `arguments`, by name in the order of their
-  bytes, what to `check` for a locale (a plural category without a variant,
-  one the language has not, markup that is not paired) and what to `compare`
-  with the source it translates (an argument or markup one has and the other
-  has not).
+  error, each its kind, its `Place` of `@nightworksio/lunarlight-lines` (its
+  first byte of UTF-8 and the line that byte is on) and the byte after its
+  last, as the Rust crate counts them. A message has its `arguments`, by name
+  in the order of their bytes, what to `check` for a locale (a plural category
+  without a variant, one the language has not, markup that is not paired) and
+  what to `compare` with the source it translates (an argument or markup one
+  has and the other has not).
 - A `Formatter` always answers: what could not be written is its source in
   braces, and the `Formatted` has its text, its parts and its errors. A
   `number`, a `bigint` or a `MessageNumber` is a number, a string is text, and
@@ -75,11 +76,16 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   `Pseudo.preset('expanded').writeKeeping('Hi &amp; {name}', [[3, 8]], 'mf1')`
   is `[Ĥí~ &amp; {name}]`.
 
-A number, a list and a date are written as no locale's data says:
-`Formatter.localizes()` is `false`. A number has plain digits, a list has
-commas between its items, and a date cannot be written
-(`unsupported_operation`).
-Text is put in NFC by the runtime's own `String.prototype.normalize`.
+A number and a list are written as the locale writes them, from the
+data of ICU4X that the Rust crate writes them with: `1,234.5` in
+`en`, `1.234,5` in `nl`, `a, b en c`. `Formatter.localizes()` is
+`true`.
+
+A date is written by the runtime's `Intl.DateTimeFormat`. Its release
+of CLDR is its own, so a date can be written otherwise than the crate
+writes it. V8 writes a space where CLDR has a narrow one, as before
+`PM`. A locale the runtime has no dates for is written in English,
+where the crate writes CLDR's root.
 
 What is wrong with a message is a `MessageError`, and a message or a header
 that cannot be read is an `Unreadable`, whose `kind` is its first error's; an
@@ -92,7 +98,8 @@ answer of a function that is not one and a syntax there is not are a
 
 The data is `crates/lunarlight-messageformat/data/locales.txt`, built into the
 package, and a test holds the copy to it. It is CLDR's, which Unicode releases
-under the Unicode License v3.
+under the Unicode License v3: plural rules, percentages, and how each locale
+writes a number and a list.
 
 ## Lunarlight
 
@@ -100,3 +107,15 @@ One of [Lunarlight](../../../README.md)'s independent components: take it
 alone. It is open source under the
 [MIT licence](../../../LICENSE-MIT) or the [Apache License 2.0](../../../LICENSE-APACHE),
 as you choose.
+
+## The runtime's Unicode
+
+Text is put in NFC by the runtime's own `String.prototype.normalize`, by the
+Unicode the engine was built with, where the Rust crate normalises by the
+data of `icu_normalizer`. The letters and digits of a Laravel name are
+`@nightworksio/lunarlight-unicode`'s, the crate's tables; normalisation
+is left to the runtime, which a table of its own would make large.
+
+A runtime whose Unicode is older than the unicode crate's, 17.0.0, can
+answer otherwise of a character a later version added.
+`tools/runtime.test.ts` fails on such a runtime.

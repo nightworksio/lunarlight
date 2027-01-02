@@ -131,7 +131,16 @@ enum At {
 /// comment and every comma before a closing bracket blanked, each byte of
 /// them a space but a line's end, so that what `json` refuses is at the
 /// line and the column it is at in the file.
-pub(crate) fn blanked(text: &str) -> String {
+///
+/// Other tools read their own files so, and a caller that reads one of those
+/// hands it over alike.
+///
+/// ```
+/// let plain = lunarlight_wrangler::blanked("{\"a\": 1, // one\n}");
+/// assert_eq!(plain, "{\"a\": 1        \n}");
+/// ```
+#[must_use]
+pub fn blanked(text: &str) -> String {
     trailed(&uncommented(text))
 }
 

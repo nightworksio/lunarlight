@@ -20,11 +20,10 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 
-pub use lunarlight_idna::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
-use lunarlight_idna::host::{Rules, check};
+// The grammar a name is held to is `lunarlight-idna`'s, read once for every
+// component: its bounds and the faults it names.
+use lunarlight_idna::host::{Fault, Rules, check};
 use lunarlight_said::Message;
-
-use crate::messages;
 
 /// What parts the labels of a name, and what one more at its end stands for
 /// the root.
@@ -45,10 +44,12 @@ const CUSTOMARY: [&str; 1] = ["customary"];
 ///
 /// It is the grammar of RFC 952 as RFC 1123 (section 2.1) relaxes it, as
 /// `lunarlight_idna`'s host check reads it with the root's dot taken. Each
-/// label is 1 to [`MOST_LABEL_BYTES`] bytes of letters, digits and hyphens,
-/// and neither begins nor ends with a hyphen; the name is at most
-/// [`MOST_BYTES`]. One label is a name, as `localhost` is: how many labels a
-/// name must have is the caller's rule, not the grammar's.
+/// label is 1 to
+/// [`MOST_LABEL_BYTES`](lunarlight_idna::host::MOST_LABEL_BYTES) bytes of
+/// letters, digits and hyphens, and neither begins nor ends with a hyphen;
+/// the name is at most [`MOST_BYTES`](lunarlight_idna::host::MOST_BYTES).
+/// One label is a name, as `localhost` is: how many labels a name must have
+/// is the caller's rule, not the grammar's.
 ///
 /// The last label is not a number: all digits, or `0x` and hexadecimal
 /// digits. RFC 1123 has a name never look like a dotted address so that the
@@ -328,7 +329,7 @@ impl HostNameError {
 
 impl HostNameError {
     fn message(&self) -> Message<'_> {
-        messages::host_at_byte(&self.fault, self.at)
+        lunarlight_said::joined::at_byte(&self.fault, self.at)
     }
 }
 

@@ -1,0 +1,13 @@
+{
+  "component": "chat",
+  "case": "whoami/slack/with-no-token",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "unplaced": true
+    }
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

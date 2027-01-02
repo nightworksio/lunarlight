@@ -1,7 +1,7 @@
 // TOTP (RFC 6238): the six digits an authenticator app shows, worked out from a secret the app and
 // the application share and the time.
 
-import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lower, type Random, secondsOf, utf8 } from '@nightworksio/lunarlight-shared';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -12,8 +12,8 @@ import {
     MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
-    TOTP_MOST_DIGITS,
-    TOTP_MOST_SECRET_BYTES,
+    MOST_TOTP_DIGITS,
+    MOST_TOTP_SECRET_BYTES,
     TOTP_SECRET_BYTES,
     TOTP_STEP,
     TOTP_WINDOW,
@@ -53,11 +53,11 @@ export class Totp {
 
     /**
      * The codes of the bytes `secret` holds, of `TOTP_DIGITS` digits; refused as `bad_secret` where
-     * they are fewer than `TOTP_FEWEST_SECRET_BYTES` or more than `TOTP_MOST_SECRET_BYTES`.
+     * they are fewer than `TOTP_FEWEST_SECRET_BYTES` or more than `MOST_TOTP_SECRET_BYTES`.
      */
     static of(secret: SecretBytes): Totp {
         const length = secret.expose().length;
-        if (length < TOTP_FEWEST_SECRET_BYTES || length > TOTP_MOST_SECRET_BYTES) {
+        if (length < TOTP_FEWEST_SECRET_BYTES || length > MOST_TOTP_SECRET_BYTES) {
             throw new TokenError('bad_secret');
         }
         return new Totp(SharedKey.of(secret), TOTP_DIGITS);
@@ -87,10 +87,10 @@ export class Totp {
 
     /**
      * The step `at` falls in: its whole seconds since 1970 divided by `TOTP_STEP`. Refused as
-     * `bad_time` before 1970, or where `at` is no time.
+     * `bad_time` before 1970, or where `at` is no time the Rust crate's timestamps hold.
      */
     static stepOf(at: Date): number {
-        const step = stepAt(at.getTime());
+        const step = stepAt(at);
         if (step === undefined) {
             throw new TokenError('bad_time');
         }
@@ -99,7 +99,7 @@ export class Totp {
 
     /** The same secret, its codes of `digits` digits; refused as `bad_digits` outside 6 to 8. */
     digits(digits: number): Totp {
-        if (!(Number.isInteger(digits) && digits >= TOTP_DIGITS && digits <= TOTP_MOST_DIGITS)) {
+        if (!(Number.isInteger(digits) && digits >= TOTP_DIGITS && digits <= MOST_TOTP_DIGITS)) {
             throw new TokenError('bad_digits');
         }
         return new Totp(this.#secret, digits);
@@ -146,7 +146,7 @@ export class Totp {
     /**
      * The code of `step`: the HMAC-SHA-1 of the step's eight big-endian bytes under the secret,
      * truncated as RFC 4226 says, written in decimal with its leading zeros. Refused as
-     * `bad_step` where `step` is no whole number from 0 to `TOTP_MOST_STEP`.
+     * `bad_step` where `step` is no whole number from 0 to `MOST_TOTP_STEP`.
      */
     async code(step: number): Promise<Code> {
         stepped(step);
@@ -166,7 +166,7 @@ export class Totp {
      * constant time. A presented code that is not as many ASCII digits as the codes have holds
      * nothing and is no error: it is what a person typed.
      *
-     * An `after` that is no whole number from 0 to `TOTP_MOST_STEP`, `null`, text, a fraction or
+     * An `after` that is no whole number from 0 to `MOST_TOTP_STEP`, `null`, text, a fraction or
      * one below zero among them, is refused as `bad_step` before any code is worked out, here and
      * through the module alike: a step taken is never read as none or as another step, so no code
      * is taken twice.
@@ -179,7 +179,7 @@ export class Totp {
         if (module !== undefined) {
             return totpChecked(module, this.base32(), this.#digits, clock, presented, after);
         }
-        const now = stepAt(clock.now().getTime());
+        const now = stepAt(clock.now());
         if (now === undefined) {
             return undefined;
         }
@@ -224,18 +224,18 @@ function labelled(name: string): string {
     return percentEncode(name);
 }
 
-/** Refuses `step` as `bad_step` where it is no whole number from 0 to `TOTP_MOST_STEP`. */
+/** Refuses `step` as `bad_step` where it is no whole number from 0 to `MOST_TOTP_STEP`. */
 function stepped(step: unknown): asserts step is number {
     if (typeof step !== 'number' || !Number.isSafeInteger(step) || step < 0) {
         throw new TokenError('bad_step');
     }
 }
 
-/** The step of the moment `millis` since 1970, or nothing before 1970 or where it is no time. */
-function stepAt(millis: number): number | undefined {
+/** The step of the moment `at`, or nothing before 1970 or where no timestamp of the crate holds it. */
+function stepAt(at: Date): number | undefined {
     // A second is read as the crate reads one: its milliseconds cut toward zero.
-    const seconds = Math.trunc(millis / 1000);
-    if (Number.isNaN(seconds) || seconds < 0) {
+    const seconds = secondsOf(at);
+    if (seconds === undefined || seconds < 0) {
         return undefined;
     }
     return Math.floor(seconds / TOTP_STEP) + 0;
@@ -243,7 +243,9 @@ function stepAt(millis: number): number | undefined {
 
 /** `bytes` in base32, upper case and without padding. */
 function base32(bytes: Bytes): string {
-    let written = '';
+    // The letters are gathered and joined once, so no text of a part of the secret is left behind
+    // for each letter added.
+    const written: string[] = [];
     let buffer = 0;
     let bits = 0;
     for (const byte of bytes) {
@@ -251,17 +253,21 @@ function base32(bytes: Bytes): string {
         bits += 8;
         while (bits > 4) {
             bits -= 5;
-            written += ALPHABET.charAt((buffer >> bits) & 0x1f);
+            written.push(ALPHABET.charAt((buffer >> bits) & 0x1f));
         }
         buffer &= (1 << bits) - 1;
     }
     if (bits > 0) {
-        written += ALPHABET.charAt((buffer << (5 - bits)) & 0x1f);
+        written.push(ALPHABET.charAt((buffer << (5 - bits)) & 0x1f));
     }
-    return written;
+    return written.join('');
 }
 
-/** The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. */
+/**
+ * The bytes `text` writes in base32, or nothing where it is no base32 of whole bytes. They are
+ * written straight into what is answered, which is as long as the letters make whole bytes of, and
+ * wiped where it is not answered: no plain list of them is left to the collector.
+ */
 function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
     const spaced = text.replaceAll(' ', '');
     // The padding at its end, `=` by `=`: a pattern of a run at the end reads it again from each.
@@ -270,22 +276,33 @@ function unbase32(text: string): Uint8Array<ArrayBuffer> | undefined {
         end--;
     }
     const letters = spaced.slice(0, end);
-    const bytes: number[] = [];
+    const bytes = new Uint8Array(Math.floor((letters.length * 5) / 8));
+    if (filled(bytes, letters)) {
+        return bytes;
+    }
+    bytes.fill(0);
+    return undefined;
+}
+
+/** Whether `letters` are base32 of `bytes`, which are written as far as they are read. */
+function filled(bytes: Uint8Array, letters: string): boolean {
+    let written = 0;
     let buffer = 0;
     let bits = 0;
     for (const letter of letters) {
         const value = EITHER_CASE.indexOf(letter) % ALPHABET.length;
         if (value < 0) {
-            return undefined;
+            return false;
         }
         buffer = (buffer << 5) | value;
         bits += 5;
         if (bits >= 8) {
             bits -= 8;
-            bytes.push((buffer >> bits) & 0xff);
+            bytes[written] = (buffer >> bits) & 0xff;
+            written += 1;
             buffer &= (1 << bits) - 1;
         }
     }
     // A last letter of whole bytes carries at most four bits past them, each of them zero.
-    return bits < 5 && buffer === 0 ? Uint8Array.from(bytes) : undefined;
+    return bits < 5 && buffer === 0;
 }

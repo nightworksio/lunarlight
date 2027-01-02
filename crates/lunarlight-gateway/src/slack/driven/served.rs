@@ -7,7 +7,7 @@ use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_socket::Received;
 use lunarlight_testkit::{
-    FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
+    FakeRandom, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets, StoppedClock, StoppedTimer,
 };
 
 use super::{Acknowledged, Driven, Envelope, Error, Flow, Handler, Link, Lost, Session};
@@ -25,8 +25,13 @@ fn text(frame: &str) -> Received {
     Received::Text(frame.to_owned())
 }
 
-type Under<'a> =
-    Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>;
+type Under<'a> = Driven<
+    FakeRandom,
+    &'a ScriptedWebSockets,
+    &'a ScriptedHttp,
+    &'a StoppedClock,
+    &'a StoppedTimer,
+>;
 
 fn carried<'a>(
     held: &'a Held,
@@ -151,6 +156,13 @@ fn a_session_that_stops_ends_the_serving() {
     // Served again, it answers the stop at once.
     assert_eq!(held.ran(driven.serve(&app)), Err(stopped));
     assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn an_acknowledgement_says_whether_the_session_is_served_on() {
+    let answered = Acknowledged::new().payload("1");
+    assert_eq!(answered.flow(), Flow::On);
+    assert_eq!(answered.then(Flow::Stop).flow(), Flow::Stop);
 }
 
 /// An app that minds its envelopes alone, and leaves the rest to what a

@@ -1,6 +1,8 @@
 //! A signature a message carries, found by its label or its tag, and what
 //! a receiver demands of it.
 
+use std::borrow::Cow;
+
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::Headers;
 use lunarlight_http::structured::{Bare, Item, Member, parse_dictionary};
@@ -40,7 +42,7 @@ impl Presented {
     /// dictionary, the signature's input names a component this crate does
     /// not derive or a parameter of the wrong type, or no bytes travel
     /// under its label.
-    pub fn find(headers: &Headers, pick: Pick<'_>, most: usize) -> Result<Self, Refused> {
+    pub fn find(headers: &Headers, pick: Pick<'_>, most: usize) -> Result<Self, CheckError> {
         let inputs = dictionary(headers, SIGNATURE_INPUT, most)?;
         let (label, list) = inputs
             .into_iter()
@@ -56,10 +58,10 @@ impl Presented {
                 }
                 Member::Item(_) => None,
             })
-            .ok_or(Refused::Unsigned)?;
-        let input = Input::from_inner_list(list).ok_or(Refused::Component)?;
+            .ok_or(CheckError::Unsigned)?;
+        let input = Input::from_inner_list(list).ok_or(CheckError::Component)?;
         if !input.typed() {
-            return Err(Refused::Parameter);
+            return Err(CheckError::Parameter);
         }
         let signature = dictionary(headers, SIGNATURE, most)?
             .into_iter()
@@ -70,7 +72,7 @@ impl Presented {
                 }) if held == label => Some(bytes),
                 _ => None,
             })
-            .ok_or(Refused::NoSignature)?;
+            .ok_or(CheckError::NoSignature)?;
         Ok(Self {
             label,
             input,
@@ -111,47 +113,52 @@ impl Presented {
         self.input.base(message)
     }
 
-    /// Whether it meets `demands` at `now`: it covers every component they
-    /// name, carries what they ask for, and is live now, within the skew,
-    /// for no longer than they allow.
+    /// The signature as it meets `demands` at `now`, which alone can be
+    /// [verified](Met::verify): it covers every component they name,
+    /// carries what they ask for, and is live now, within the skew, for no
+    /// longer than they allow.
+    ///
+    /// A signature checked before it meets what is demanded of it may hold
+    /// for a message it was never meant for, or for one long gone, so the
+    /// crate checks it through what this answers and no other way.
     ///
     /// # Errors
     ///
     /// The first demand it fails.
-    pub fn meets(&self, demands: &Demands<'_>, now: Timestamp) -> Result<(), Refused> {
+    pub fn meets(&self, demands: &Demands<'_>, now: Timestamp) -> Result<Met<'_>, CheckError> {
         let input = &self.input;
         if let Some(left_out) = demands
             .components
             .iter()
             .find(|component| !input.components().contains(component))
         {
-            return Err(Refused::Uncovered {
+            return Err(CheckError::Uncovered {
                 component: left_out.name().to_owned(),
             });
         }
         if let (Some(wanted), Some(named)) = (demands.alg, input.alg())
             && wanted != named
         {
-            return Err(Refused::Algorithm);
+            return Err(CheckError::Algorithm);
         }
         if demands.nonce && input.nonce().is_none() {
-            return Err(Refused::Unnonced);
+            return Err(CheckError::Unnonced);
         }
         let created = input.created();
         let expires = input.expires();
         if demands.created && created.is_none() {
-            return Err(Refused::Undated);
+            return Err(CheckError::Undated);
         }
         if demands.expires && expires.is_none() {
-            return Err(Refused::Unexpiring);
+            return Err(CheckError::Unexpiring);
         }
         if created.is_some_and(|created| created > now.saturating_add(demands.skew).unwrap_or(now))
         {
-            return Err(Refused::Early);
+            return Err(CheckError::Early);
         }
         if expires.is_some_and(|expires| expires < now.saturating_sub(demands.skew).unwrap_or(now))
         {
-            return Err(Refused::Expired);
+            return Err(CheckError::Expired);
         }
         if let (Some(longest), Some(created)) = (demands.longest, created) {
             // A lifetime is measured on the sender's clock alone; an age
@@ -161,10 +168,39 @@ impl Presented {
                 None => now.duration_since(created).saturating_sub(demands.skew),
             };
             if lived > longest {
-                return Err(Refused::Lasting);
+                return Err(CheckError::Lasting);
             }
         }
-        Ok(())
+        Ok(Met {
+            presented: Cow::Borrowed(self),
+        })
+    }
+}
+
+/// A signature that meets what its receiver demands of it, still to be
+/// [verified](Met::verify).
+///
+/// Only [`Presented::meets`] makes one, so a signature is checked only
+/// once it covers what its receiver demands and is live.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "a signature that meets its demands is verified before it is trusted"]
+pub struct Met<'a> {
+    presented: Cow<'a, Presented>,
+}
+
+impl Met<'_> {
+    /// The signature that meets the demands.
+    #[must_use]
+    pub fn presented(&self) -> &Presented {
+        &self.presented
+    }
+
+    /// The same, holding its own signature, for a receiver that verifies
+    /// it after the message it came with is gone.
+    pub fn into_owned(self) -> Met<'static> {
+        Met {
+            presented: Cow::Owned(self.presented.into_owned()),
+        }
     }
 }
 
@@ -174,7 +210,7 @@ fn dictionary(
     headers: &Headers,
     name: &'static str,
     most: usize,
-) -> Result<Vec<(String, Member)>, Refused> {
+) -> Result<Vec<(String, Member)>, CheckError> {
     let mut joined = String::new();
     for line in headers.all(name) {
         let line = line.expose();
@@ -185,15 +221,15 @@ fn dictionary(
             .saturating_add(line.len())
             > most
         {
-            return Err(Refused::TooLong { field: name, most });
+            return Err(CheckError::TooLong { field: name, most });
         }
         joined.push_str(separator);
         joined.push_str(&line);
     }
     if joined.is_empty() {
-        return Err(Refused::Unsigned);
+        return Err(CheckError::Unsigned);
     }
-    parse_dictionary(&joined).map_err(|_| Refused::Malformed { field: name })
+    parse_dictionary(&joined).map_err(|_| CheckError::Malformed { field: name })
 }
 
 /// What a receiver demands of a signature.
@@ -215,14 +251,18 @@ pub struct Demands<'a> {
     /// its creation may lie ahead of now, and its expiry behind.
     pub skew: SignedDuration,
     /// The longest it may live: from its creation to its expiry, or, where
-    /// it names no expiry, to now, less the skew.
+    /// it names no expiry, to now, less the skew. `None` lets a signature
+    /// live for ever, which a receiver names itself: a captured request
+    /// then replays at any later time.
     pub longest: Option<SignedDuration>,
 }
 
 impl<'a> Demands<'a> {
-    /// That it covers `components` and says when it was made, within a
-    /// minute of skew, and no more. A minute covers clocks kept by NTP and
-    /// the time a message takes on its way.
+    /// That it covers `components`, says when it was made, within a minute
+    /// of skew, and lives for five minutes at most. A minute covers clocks
+    /// kept by NTP and the time a message takes on its way; five minutes
+    /// is what `cavage` allows too, so a request caught on the way cannot
+    /// be sent again later.
     #[must_use]
     pub const fn new(components: &'a [Component]) -> Self {
         Self {
@@ -232,7 +272,7 @@ impl<'a> Demands<'a> {
             created: true,
             expires: false,
             skew: SignedDuration::from_mins(1),
-            longest: None,
+            longest: Some(SignedDuration::from_mins(5)),
         }
     }
 }
@@ -241,7 +281,7 @@ impl<'a> Demands<'a> {
 /// its bytes being checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Refused {
+pub enum CheckError {
     /// The message carries no signature the receiver picked.
     Unsigned,
     /// A signature field is longer than the receiver reads.
@@ -285,7 +325,7 @@ pub enum Refused {
     Lasting,
 }
 
-impl Refused {
+impl CheckError {
     /// The reason's kind, in `snake_case`, as a vector expects it.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -308,7 +348,7 @@ impl Refused {
     }
 }
 
-impl Refused {
+impl CheckError {
     fn message(&self) -> lunarlight_said::Message<'_> {
         match self {
             Self::Unsigned => messages::shown_unsigned(),
@@ -329,9 +369,9 @@ impl Refused {
     }
 }
 
-lunarlight_said::says!(Refused);
+lunarlight_said::says!(CheckError);
 
-impl std::error::Error for Refused {}
+impl std::error::Error for CheckError {}
 
 #[cfg(test)]
 mod tests;

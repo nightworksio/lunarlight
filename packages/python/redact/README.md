@@ -31,6 +31,11 @@ it. A name is shown where it is 1 to 64 ASCII letters, digits, `-`, `.` and
 `_`; any other, or none, is written as the marker, and so is one marker for
 values of different names.
 
+`replaced={"<user>": [name]}` writes a text of its own in place of the secrets
+listed under it. With `shortest_known=4`, no known value of fewer characters
+is looked for, as a short one stands in every text: it is shown, and
+`redactor.left_out` names each.
+
 With `references=Keys.none().named("secret")`, a secret's name under one
 of those keys (`secret = "API_TOKEN"`) is left, and so is a marker
 `[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and
@@ -55,14 +60,18 @@ Beside the redactor:
 - `Gate(secrets)` checks a text once more, for the secrets you hold,
   before it is written, and hands back a `Checked` text or raises `Leak`.
   It shares no code with the redactor.
-- `spellings(secret)` is a known value as a URL, a form, a JSON string and
-  Base64 write it, each a secret to hand a redactor.
+- `spellings(secret)` is a known value as written and as Base64 writes it,
+  each a secret to hand a redactor. A redactor finds a value a URL, a form
+  or JSON escaped by itself.
 - `Keys.holds(name)` answers whether a name alone says that what is under it
   is to be removed, before there is a value: `Keys.credentials().holds("DB_PASSWORD")`.
 - `is_reference(name)` answers whether a name is one a redactor leaves as a
   reference, such as `SERVER_TOKEN`, so a program can hold its names to it.
 - `Learned(shortest)` holds the values learned while the process runs,
-  each until it can no longer be valid by the clock `timed` gives it.
+  each until it can no longer be valid by the system's clock, or by the
+  clock `timed` gives it; `for_good()` turns the clock off, and every
+  value is held for as long as the process runs. Every language lets
+  values go by the system's clock by default.
 - `Alike` tells whether a recorded value holds what is taken again, where
   a service makes UUIDs, hexadecimal and moments afresh on every run.
 

@@ -2,7 +2,7 @@
 // in the message, never the key.
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { CryptoError, SharedKey, jwtHeader, signingInput } from '@nightworksio/lunarlight-crypto';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-shared';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 

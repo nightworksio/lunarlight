@@ -16,15 +16,15 @@
 // as a pointer only once a place is off, the bytes written spent as work. So a value that is deep or
 // wide and meets its schema costs no pointer.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { type JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
+import { thrownAs, utf8, itemAt } from '@nightworksio/lunarlight-shared';
+import { JsonError, Pointer, parse } from '@nightworksio/lunarlight-json';
 
 import type { Keywords, Schema } from './compile.ts';
 import { SchemaError } from './error.ts';
-import { held } from './found.ts';
+import type { Limits } from './limits.ts';
 import type { Decimal } from './number.ts';
 import type { Regex } from './regex.ts';
-import { equal, type Held, heldOf, type Member, type Said } from './value.ts';
+import { characters, equal, type Held, heldOf, type Member, type Said, textCost } from './value.ts';
 
 /**
  * Where a value is off its schema: the keyword it does not meet, the keyword's place in the schema,
@@ -160,13 +160,18 @@ interface Found {
     readonly span: readonly [number, number];
 }
 
+/** What a check that applies more schemas within each other than `limits` take is refused for. */
+function tooDeep(limits: Limits): SchemaError {
+    return new SchemaError('too_deep', {}, { what: 'nesting', most: limits.mostNesting() });
+}
+
 /** The value `text` is, read as JSON within the limits of `schema`. */
 function read(schema: Schema, text: string): Held {
     try {
         return heldOf(parse(text, schema.limits().json()).root());
     } catch (error) {
         // Reading a text throws nothing but why it is no JSON.
-        throw new SchemaError('json', { offset: (error as JsonError).at });
+        throw SchemaError.json(thrownAs(error, JsonError), undefined, schema.limits());
     }
 }
 
@@ -205,6 +210,12 @@ export function checkedEvery(schema: Schema, text: string, most: number): Every 
     return new Every(places, cut);
 }
 
+/**
+ * A bound a number is held to: its keyword, the number where the schema has one, and whether a
+ * value's order against it passes it.
+ */
+type Bound = readonly [string, Decimal | undefined, (order: number) => boolean];
+
 /** A schema, and the value or part of a value it is applied to. */
 type Applied = readonly [number, Held];
 
@@ -230,15 +241,6 @@ function typed(set: number, value: Held): boolean {
         case 'string':
             return (set & 32) !== 0;
     }
-}
-
-/**
- * How many characters `text` has, each a code point, as JSON Schema counts a length: its code
- * units, less the second of each surrogate pair. `json` reads no half of one alone.
- */
-function characters(text: string): number {
-    // The second half of a pair is the same character as the first.
-    return text.length - (text.match(/[\uDC00-\uDFFF]/g)?.length ?? 0);
 }
 
 /** One check, the work it has done, and the places a walk found off so far. */
@@ -283,7 +285,7 @@ class Run {
     gather(id: number, value: Held, place: Place | undefined, depth: number): void {
         this.#spend(1);
         if (depth > this.#schema.limits().mostNesting()) {
-            throw new SchemaError('too_deep');
+            throw tooDeep(this.#schema.limits());
         }
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
@@ -337,9 +339,9 @@ class Run {
         const said = value.said;
         switch (said.kind) {
             case 'number':
-                return numbered(id, keywords, said.number, value);
+                return this.#numbered(id, keywords, said.number, value);
             case 'string':
-                return this.#stringed(id, keywords, said.text, value);
+                return this.#stringed(id, keywords, said.text, said.characters, value);
             case 'array':
                 return (
                     this.#counted(id, keywords, said.items, value) ??
@@ -395,9 +397,13 @@ class Run {
         }
     }
 
-    /** The member `name` of an object whose members are `byKey`: a lookup is one work spent. */
+    /**
+     * The member `name` of an object whose members are `byKey`, the name's characters spent for
+     * looking it up, at least one. A name of the schema is counted here, and what counting it costs
+     * is no more than what is then spent.
+     */
     #member(byKey: ReadonlyMap<string, Held>, name: string): Held | undefined {
-        this.#spend(1);
+        this.#spend(textCost(characters(name)));
         return byKey.get(name);
     }
 
@@ -458,7 +464,7 @@ class Run {
         }
         for (const member of members) {
             for (const [pattern, schema] of keywords.patternProperties) {
-                if (this.#search(pattern, member.key)) {
+                if (this.#search(pattern, member.key, member.keyCharacters)) {
                     this.gather(schema, member.value, { within: place, step: member.key }, deeper);
                 }
             }
@@ -479,11 +485,11 @@ class Run {
         if (additional !== undefined) {
             for (const member of members) {
                 // Looked up among the names at once, and spent as a lookup.
-                this.#spend(1);
+                this.#spend(textCost(member.keyCharacters));
                 const named =
                     keywords.named.has(member.key) ||
                     keywords.patternProperties.some(([pattern]) =>
-                        this.#search(pattern, member.key),
+                        this.#search(pattern, member.key, member.keyCharacters),
                     );
                 if (!named) {
                     this.gather(
@@ -499,7 +505,7 @@ class Run {
         for (const [schema, key] of namesApplied(keywords, members)) {
             const found = this.apply(schema, key, deeper);
             if (found !== undefined) {
-                this.#note({ within: place, step: held(members, at).key }, found);
+                this.#note({ within: place, step: itemAt(members, at).key }, found);
             }
             at += 1;
         }
@@ -509,23 +515,26 @@ class Run {
     #spend(cost: number): void {
         this.#work += cost;
         if (this.#work > this.#schema.limits().mostWork()) {
-            throw new SchemaError('too_much');
+            throw new SchemaError('too_much', {}, { most: this.#schema.limits().mostWork() });
         }
     }
 
     /**
-     * Whether `regex` is found in `text`, its cost spent first: its cost for each character and
-     * one.
+     * Whether `regex` is found in `text`, which has `length` characters, its cost spent first: its
+     * cost for each character and one.
      */
-    #search(regex: Regex, text: string): boolean {
-        this.#spend((characters(text) + 1) * regex.cost());
+    #search(regex: Regex, text: string, length: number): boolean {
+        this.#spend((length + 1) * regex.cost());
         return regex.search(text);
     }
 
-    /** Whether `one` and `other` are equal, each pair of values compared spent as work. */
+    /**
+     * Whether `one` and `other` are equal, what comparing each pair of values and finding each
+     * member costs spent as work.
+     */
     #equal(one: Held, other: Held): boolean {
-        return equal(one, other, () => {
-            this.#spend(1);
+        return equal(one, other, (cost) => {
+            this.#spend(cost);
         });
     }
 
@@ -533,7 +542,7 @@ class Run {
     apply(id: number, value: Held, depth: number): Found | undefined {
         this.#spend(1);
         if (depth > this.#schema.limits().mostNesting()) {
-            throw new SchemaError('too_deep');
+            throw tooDeep(this.#schema.limits());
         }
         const keywords = this.#schema.compiled[id];
         if (keywords === false) {
@@ -571,7 +580,7 @@ class Run {
         if (formats === undefined || keywords.format === undefined || said.kind !== 'string') {
             return undefined;
         }
-        this.#spend(characters(said.text) + 1);
+        this.#spend(said.characters + 1);
         const pattern = this.#schema.limits().mostPattern();
         return formats(keywords.format, said.text, pattern) === false
             ? off(id, 'format', value)
@@ -583,9 +592,9 @@ class Run {
         const said = value.said;
         switch (said.kind) {
             case 'number':
-                return numbered(id, keywords, said.number, value);
+                return this.#numbered(id, keywords, said.number, value);
             case 'string':
-                return this.#stringed(id, keywords, said.text, value);
+                return this.#stringed(id, keywords, said.text, said.characters, value);
             case 'array':
                 return this.#listed(id, keywords, said.items, value, deeper);
             case 'object':
@@ -615,29 +624,37 @@ class Run {
 
     /**
      * Whether `value` is one of `values`, an `enum`'s, whose strings are `strings`. A string equals
-     * no value but a string, so it is looked up among the strings at once, as one pair compared: a
-     * value of many strings held to an `enum` of many is checked in time that does not grow with
-     * how many it lists.
+     * no value but a string, so it is looked up among the strings at once, as one pair compared, and
+     * spent as its characters: a value of many strings held to an `enum` of many is checked in time
+     * that does not grow with how many it lists.
      */
     #enumerates(values: readonly Held[], strings: ReadonlySet<string>, value: Held): boolean {
         const { said } = value;
         if (said.kind === 'string') {
-            this.#spend(1);
+            this.#spend(textCost(said.characters));
             return strings.has(said.text);
         }
         return values.some((one) => this.#equal(one, value));
     }
 
-    /** The keywords of a string: its length in characters, and `pattern`. */
-    #stringed(id: number, keywords: Keywords, text: string, value: Held): Found | undefined {
-        const length = characters(text);
+    /**
+     * The keywords of a string, which has `length` characters, counted as it was read: its length,
+     * and `pattern`.
+     */
+    #stringed(
+        id: number,
+        keywords: Keywords,
+        text: string,
+        length: number,
+        value: Held,
+    ): Found | undefined {
         if (keywords.maxLength !== undefined && length > keywords.maxLength) {
             return off(id, 'maxLength', value);
         }
         if (keywords.minLength !== undefined && length < keywords.minLength) {
             return off(id, 'minLength', value);
         }
-        if (keywords.pattern !== undefined && !this.#search(keywords.pattern, text)) {
+        if (keywords.pattern !== undefined && !this.#search(keywords.pattern, text, length)) {
             return off(id, 'pattern', value);
         }
         return undefined;
@@ -698,7 +715,7 @@ class Run {
     #repeats(items: readonly Held[]): boolean {
         for (const [at, one] of items.entries()) {
             for (let later = at + 1; later < items.length; later += 1) {
-                if (this.#equal(one, held(items, later))) {
+                if (this.#equal(one, itemAt(items, later))) {
                     return true;
                 }
             }
@@ -738,11 +755,7 @@ class Run {
         value: Held,
         deeper: number,
     ): Found | undefined {
-        // Each member looked up is one work spent.
-        const lookUp = (name: string): Held | undefined => {
-            this.#spend(1);
-            return byKey.get(name);
-        };
+        const lookUp = (name: string): Held | undefined => this.#member(byKey, name);
         const has = (name: string): boolean => lookUp(name) !== undefined;
         return (
             sized(id, keywords, members, value) ??
@@ -778,7 +791,7 @@ class Run {
     *#patternsApplied(keywords: Keywords, members: readonly Member[]): Generator<Applied> {
         for (const member of members) {
             for (const [pattern, schema] of keywords.patternProperties) {
-                if (this.#search(pattern, member.key)) {
+                if (this.#search(pattern, member.key, member.keyCharacters)) {
                     yield [schema, member.value];
                 }
             }
@@ -796,14 +809,45 @@ class Run {
         }
         for (const member of members) {
             // Looked up among the names at once, and spent as a lookup.
-            this.#spend(1);
+            this.#spend(textCost(member.keyCharacters));
             if (
                 !keywords.named.has(member.key) &&
-                !keywords.patternProperties.some(([pattern]) => this.#search(pattern, member.key))
+                !keywords.patternProperties.some(([pattern]) =>
+                    this.#search(pattern, member.key, member.keyCharacters),
+                )
             ) {
                 yield [additional, member.value];
             }
         }
+    }
+
+    /**
+     * The keywords of a number. Each one asked spends the number's significant digits, at least
+     * one, as dividing it or comparing it reads each of them.
+     */
+    #numbered(id: number, keywords: Keywords, number: Decimal, value: Held): Found | undefined {
+        const cost = number.cost();
+        if (keywords.multipleOf !== undefined) {
+            this.#spend(cost);
+            if (!number.isMultipleOf(keywords.multipleOf)) {
+                return off(id, 'multipleOf', value);
+            }
+        }
+        const bounds: readonly Bound[] = [
+            ['maximum', keywords.maximum, (order) => order > 0],
+            ['exclusiveMaximum', keywords.exclusiveMaximum, (order) => order >= 0],
+            ['minimum', keywords.minimum, (order) => order < 0],
+            ['exclusiveMinimum', keywords.exclusiveMinimum, (order) => order <= 0],
+        ];
+        for (const [keyword, bound, passes] of bounds) {
+            if (bound !== undefined) {
+                this.#spend(cost);
+                if (passes(number.compare(bound))) {
+                    return off(id, keyword, value);
+                }
+            }
+        }
+        return undefined;
     }
 
     /** `allOf`, `anyOf`, `oneOf`, `not`, and `if` with `then` and `else`. */
@@ -910,7 +954,13 @@ function* namesApplied(keywords: Keywords, members: readonly Member[]): Generato
         return;
     }
     for (const member of members) {
-        yield [names, { span: member.keySpan, said: { kind: 'string', text: member.key } }];
+        yield [
+            names,
+            {
+                span: member.keySpan,
+                said: { kind: 'string', text: member.key, characters: member.keyCharacters },
+            },
+        ];
     }
 }
 
@@ -940,27 +990,6 @@ function sized(
     }
     if (keywords.minProperties !== undefined && length < keywords.minProperties) {
         return off(id, 'minProperties', value);
-    }
-    return undefined;
-}
-
-/** The keywords of a number. */
-function numbered(id: number, keywords: Keywords, number: Decimal, value: Held): Found | undefined {
-    const { multipleOf, maximum, exclusiveMaximum, minimum, exclusiveMinimum } = keywords;
-    if (multipleOf !== undefined && !number.isMultipleOf(multipleOf)) {
-        return off(id, 'multipleOf', value);
-    }
-    if (maximum !== undefined && number.compare(maximum) > 0) {
-        return off(id, 'maximum', value);
-    }
-    if (exclusiveMaximum !== undefined && number.compare(exclusiveMaximum) >= 0) {
-        return off(id, 'exclusiveMaximum', value);
-    }
-    if (minimum !== undefined && number.compare(minimum) < 0) {
-        return off(id, 'minimum', value);
-    }
-    if (exclusiveMinimum !== undefined && number.compare(exclusiveMinimum) <= 0) {
-        return off(id, 'exclusiveMinimum', value);
     }
     return undefined;
 }

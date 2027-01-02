@@ -38,6 +38,12 @@ def refusal(found: Misdirected | None) -> Misdirected:
     return found
 
 
+@pytest.mark.parametrize("kind", list(MisdirectedKind))
+def test_a_refusal_is_read_as_the_engine_writes_one(kind: MisdirectedKind) -> None:
+    read = Misdirected.read({"reason": kind.value, "secret": "API_KEY", "host": "evil.example"})
+    assert read == Misdirected(kind, "API_KEY", "evil.example")
+
+
 def test_a_list_of_hosts_is_read_each_once_names_before_addresses() -> None:
     bound = Bound(["cdn.example.", "203.0.113.10", "API.example", "api.example", "[2001:db8:0::7]", "192.0.2.1"])
     assert bound.hosts == ("api.example", "cdn.example", "192.0.2.1", "203.0.113.10", "[2001:db8::7]")
@@ -88,9 +94,14 @@ def test_a_refused_entry_is_never_quoted() -> None:
 
 def test_the_hosts_are_a_list_of_texts() -> None:
     one: Any = "api.example"
-    wrongs: tuple[Any, ...] = (one, b"api.example", ["api.example", 7], [None])
-    for wrong in wrongs:
-        with pytest.raises(TypeError):
+    wrongs: tuple[tuple[Any, str], ...] = (
+        (one, "not one text"),
+        (b"api.example", "not one text"),
+        (["api.example", 7], "is a str"),
+        ([None], "is a str"),
+    )
+    for wrong, said in wrongs:
+        with pytest.raises(TypeError, match=said):
             Bound(wrong)
     free = Secret.of(VALUE)
     with pytest.raises(TypeError, match="not one text"):

@@ -4,12 +4,12 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use lunarlight_moth::{Level, Line};
+use lunarlight_log::{Level, Line};
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+use lunarlight_testkit::{FakeKv, FakeRandom, StoppedClock, answered};
 use lunarlight_workflow::{
-    Attempt, Failure, Flow, InstanceId, Instances, LIFETIME, Status, Steps, Stop, Tries, Workflow,
-    WorkflowName,
+    Attempt, Flow, InstanceId, Instances, LIFETIME, STANDARD_TRIES, Status, Steps, StopError,
+    WorkError, Workflow, WorkflowName,
 };
 
 use super::*;
@@ -18,10 +18,10 @@ fn orders() -> Workflows {
     let body = |steps: Steps, input: String| async move {
         let echo = move |_: Attempt| {
             let input = input.clone();
-            async move { Ok::<String, Failure>(input) }
+            async move { Ok::<String, WorkError>(input) }
         };
-        steps.run("echo", Tries::ONCE, echo).await?;
-        Ok::<(), Stop>(())
+        steps.run("echo", STANDARD_TRIES.once(), echo).await?;
+        Ok::<(), StopError>(())
     };
     let flow = Flow::new(WorkflowName::new("orders").unwrap());
     Workflows::new().with(Workflow::new(flow, body)).unwrap()
@@ -48,7 +48,7 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
     let kv = Arc::new(FakeKv::default());
     let engine = Engine::new(
         Arc::clone(&kv),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -79,7 +79,7 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
 fn an_instance_this_version_cannot_read_is_a_warning_of_the_job_s() {
     let engine = Engine::new(
         FakeKv::default(),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -114,7 +114,7 @@ fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
     let kv = Arc::new(FakeKv::default());
     let engine = Engine::new(
         Arc::clone(&kv),
-        FakeClock::default(),
+        StoppedClock::default(),
         FakeRandom::seeded(1),
         "a",
         LIFETIME,
@@ -124,11 +124,8 @@ fn a_firing_whose_store_does_not_answer_fails_and_a_second_job_is_refused() {
         .run_workflows(orders(), engine.clone(), utc("* * * * *").unwrap())
         .unwrap();
     kv.fail_next(lunarlight_store::StoreError::unavailable("down"));
-    assert!(
-        answered(app.fire(JOB, SystemTime::UNIX_EPOCH))
-            .unwrap()
-            .is_err()
-    );
+    let failed = answered(app.fire(JOB, SystemTime::UNIX_EPOCH)).unwrap();
+    assert_eq!(failed.unwrap_err().kind(), "failed");
     let again = app.run_workflows(orders(), engine, utc("* * * * *").unwrap());
     assert!(matches!(again, Err(JobError::Repeated { .. })));
 }

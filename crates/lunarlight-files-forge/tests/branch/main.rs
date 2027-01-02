@@ -9,10 +9,11 @@ use std::future::Future;
 use lunarlight_files::Below;
 use lunarlight_files_forge::BranchFiles;
 use lunarlight_forge::Forge;
-use lunarlight_testkit::FakeTimer;
+use lunarlight_testkit::StoppedTimer;
 
 use self::stand::{BRANCH, Stand};
 
+mod commit;
 mod guard;
 mod many;
 mod port;
@@ -29,7 +30,7 @@ const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
 /// so it is polled again at once, and one that waits for anything else
 /// fails the test in place of hanging it.
 fn driven<F: Future>(future: F) -> F::Output {
-    FakeTimer::default().ran(future).unwrap()
+    StoppedTimer::default().ran(future).unwrap()
 }
 
 fn below(path: &str) -> Below {

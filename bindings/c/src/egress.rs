@@ -15,14 +15,16 @@ use std::mem::MaybeUninit;
 use lunarlight_bridge::egress::{Egress, internal_ranges};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
-    secrets, text,
+    Broken, LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, boundary, handed,
+    handle,
 };
-use crate::secret::LunarlightSecrets;
+use crate::secret::LunarlightSecret;
 use crate::task::{self, LunarlightTask};
 
 /// A policy of where a connection may be made.
-pub struct LunarlightEgress(Egress);
+pub struct LunarlightEgress(Egress, Broken);
+
+handle!(LunarlightEgress(Egress));
 
 /// The policy the JSON at `policy` writes.
 ///
@@ -36,11 +38,8 @@ pub unsafe extern "C" fn lunarlight_egress_new(
     out: Option<&mut MaybeUninit<Option<Box<LunarlightEgress>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        // SAFETY: the caller lends `policy_len` bytes at `policy`.
-        let policy = unsafe { text(policy, policy_len) }?;
-        Ok(handed(out, LunarlightEgress(Egress::new(policy)?)))
+    boundary!(failure, place[out], read[text(policy, policy_len)] => {
+        Ok(handed(out, LunarlightEgress::of(Egress::new(policy)?)))
     })
 }
 
@@ -62,19 +61,13 @@ pub unsafe extern "C" fn lunarlight_egress_dialing(
     egress: Option<&LunarlightEgress>,
     dial: *const u8,
     dial_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let task = place(task)?;
-        let egress = held(egress, "the policy")?;
-        // SAFETY: the caller lends `dial_len` bytes at `dial`.
-        let dial = unsafe { text(dial, dial_len) }?;
-        // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out, task], held[egress "the policy"], read[text(dial, dial_len), secrets(secrets, secrets_len)] => {
         task::stepped(out, task, || egress.0.dialing(dial, &secrets))
     })
 }
@@ -96,19 +89,13 @@ pub unsafe extern "C" fn lunarlight_egress_opening(
     egress: Option<&LunarlightEgress>,
     handshake: *const u8,
     handshake_len: usize,
-    secrets: LunarlightSecrets,
+    secrets: *const *const LunarlightSecret,
+    secrets_len: usize,
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     task: Option<&mut MaybeUninit<Option<Box<LunarlightTask>>>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
-        let task = place(task)?;
-        let egress = held(egress, "the policy")?;
-        // SAFETY: the caller lends `handshake_len` bytes at `handshake`.
-        let handshake = unsafe { text(handshake, handshake_len) }?;
-        // SAFETY: the caller lends the handles of `secrets`.
-        let secrets = unsafe { self::secrets(secrets) }?;
+    boundary!(failure, place[out, task], held[egress "the policy"], read[text(handshake, handshake_len), secrets(secrets, secrets_len)] => {
         task::stepped(out, task, || egress.0.opening(handshake, &secrets))
     })
 }
@@ -122,14 +109,12 @@ pub extern "C" fn lunarlight_egress_ranges(
     out: Option<&mut MaybeUninit<LunarlightBuffer>>,
     failure: Option<&mut MaybeUninit<LunarlightFailure>>,
 ) -> LunarlightStatus {
-    called(failure, || {
-        let out = place(out)?;
+    boundary!(failure, place[out] => {
         Ok(answered(out, internal_ranges()))
     })
 }
 
-/// Frees `egress`. A null `egress` is nothing to free.
+/// Frees `_egress`. A null `_egress` is nothing to free.
+/// The handle is dropped as the call ends, which frees it.
 #[unsafe(no_mangle)]
-pub extern "C" fn lunarlight_egress_free(egress: Option<Box<LunarlightEgress>>) {
-    drop(egress);
-}
+pub extern "C" fn lunarlight_egress_free(_egress: Option<Box<LunarlightEgress>>) {}

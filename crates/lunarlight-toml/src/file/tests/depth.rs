@@ -50,7 +50,7 @@ fn a_value_far_past_the_depth_is_refused_before_anything_is_written() {
     let refused = |path: &str| {
         (
             Kind::TooDeep {
-                limit: crate::MOST_DEPTH,
+                most: crate::MOST_DEPTH,
             },
             None::<usize>,
             Some(path.to_owned()),
@@ -70,7 +70,7 @@ fn a_value_as_deep_as_the_bound_is_written_and_one_deeper_is_refused() {
     };
     let deep = (
         Kind::TooDeep {
-            limit: crate::MOST_DEPTH,
+            most: crate::MOST_DEPTH,
         },
         None,
         None,
@@ -120,6 +120,6 @@ fn tables_written_under_a_long_header_stop_at_the_bytes() {
     let limit = Limits::new().most_bytes();
     assert_eq!(
         (error.reason(), error.at()),
-        (Kind::TooLarge { limit }, Some(limit))
+        (Kind::TooLarge { most: limit }, Some(limit))
     );
 }

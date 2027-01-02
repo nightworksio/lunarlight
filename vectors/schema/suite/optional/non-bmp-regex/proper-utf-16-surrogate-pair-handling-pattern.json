@@ -1,0 +1,49 @@
+{
+  "component": "schema",
+  "case": "suite/optional/non-bmp-regex/proper-utf-16-surrogate-pair-handling-pattern",
+  "input": {
+    "description": "Proper UTF-16 surrogate pair handling: pattern",
+    "schema": "{\"pattern\": \"^\\ud83d\\udc32*$\"}",
+    "tests": [
+      {
+        "description": "matches empty",
+        "data": "\"\""
+      },
+      {
+        "description": "matches single",
+        "data": "\"\\ud83d\\udc32\""
+      },
+      {
+        "description": "matches two",
+        "data": "\"\\ud83d\\udc32\\ud83d\\udc32\""
+      },
+      {
+        "description": "doesn't match one",
+        "data": "\"\\ud83d\\udc09\""
+      },
+      {
+        "description": "doesn't match two",
+        "data": "\"\\ud83d\\udc09\\ud83d\\udc09\""
+      },
+      {
+        "description": "doesn't match one ASCII",
+        "data": "\"D\""
+      },
+      {
+        "description": "doesn't match two ASCII",
+        "data": "\"DD\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+}

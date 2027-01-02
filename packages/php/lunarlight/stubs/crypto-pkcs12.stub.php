@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto {
     use InvalidArgumentException;
+    use Lunarlight\Problem\Refusal;
     use Lunarlight\Secret\Secret;
     use Random\Randomizer;
     use SensitiveParameter;
@@ -292,7 +293,7 @@ namespace Lunarlight\Crypto {
      * A bundle that is not read: why. It names what is wrong and never the password or the key. Only
      * the extension makes one.
      */
-    final class UnbundleError extends InvalidArgumentException
+    final class UnbundleError extends InvalidArgumentException implements Refusal
     {
         /** Why the bundle is not read. */
         public readonly UnbundleReason $reason;
@@ -341,7 +342,7 @@ namespace Lunarlight\Crypto {
      * A bundle that is not written: why. It names what is wrong and never the password or the key.
      * Only the extension makes one.
      */
-    final class BundleError extends InvalidArgumentException
+    final class BundleError extends InvalidArgumentException implements Refusal
     {
         /** Why the bundle is not written. */
         public readonly BundleReason $reason;

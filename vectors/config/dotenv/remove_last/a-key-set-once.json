@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove_last/a-key-set-once",
+  "input": {
+    "text": "A=1\nB=2\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "B=2\n"
+  }
+}

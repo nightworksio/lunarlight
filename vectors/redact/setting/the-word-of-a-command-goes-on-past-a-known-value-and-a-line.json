@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "setting/the-word-of-a-command-goes-on-past-a-known-value-and-a-line",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "K",
+          "value": "two\nab"
+        }
+      ]
+    },
+    "text": "api_key=\"$(<<\"EOtwo\nab\n  \\\n\\"
+  },
+  "expect": {
+    "ok": {
+      "text": "api_key=[REDACTED]\n  [REDACTED]\n[REDACTED]",
+      "report": {
+        "key:api_key": 3
+      }
+    }
+  }
+}

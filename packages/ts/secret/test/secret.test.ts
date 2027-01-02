@@ -12,6 +12,7 @@ import {
     STAND_IN,
     Secret,
     SecretText,
+    type Secrets,
     WHOLE_WORDS,
     inspectedAs,
     redaction,
@@ -23,8 +24,11 @@ import {
     KEY_LENGTH,
     KEY_PIECES,
     KEY_PREFIXES,
+    either,
     isLongEnough,
     isMixed,
+    keyPattern,
+    literal,
 } from '../src/key.ts';
 import { SECRET_HEADERS } from '../src/login.ts';
 import { COMMIT_WORDS, KEY_NAMES, SEGMENT_WORDS } from '../src/names.ts';
@@ -143,7 +147,14 @@ test('the words a setting is withheld by, and what a login is read by, are the R
 test('the words that name a credential in a path are the Rust crate’s', () => {
     expect(SEGMENT_WORDS).toEqual(tables('secret')['SEGMENT_WORDS']);
     expect(KEY_PIECES).toEqual(tables('secret')['KEY_PIECES']);
-    expect(KEY_PREFIXES).toEqual(tables('secret')['KEY_PREFIXES']);
+    expect(
+        Object.fromEntries(
+            Object.entries(KEY_PREFIXES).map(([prefix, { joints, least }]) => [
+                prefix,
+                { joints, least },
+            ]),
+        ),
+    ).toEqual(tables('secret')['KEY_PREFIXES']);
     expect(KEY_KINDED).toEqual(tables('secret')['KEY_KINDED']);
     expect(KEY_NAMES).toEqual(tables('secret')['KEY_NAMES']);
     expect(COMMIT_WORDS).toEqual(tables('secret')['COMMIT_WORDS']);
@@ -180,6 +191,9 @@ test('a value presented is the one held by every byte, and not repeated or cut s
         ['abab', 'ab'],
         ['a', 'aaaa'],
         ['', 'aaaa'],
+        // An empty held value is read as one zero byte, which a zero presented is not.
+        ['', '\0'],
+        ['', '\0\0'],
     ] as const) {
         expect(same(bytes(held), bytes(presented))).toBe(false);
     }
@@ -269,19 +283,58 @@ test('a text says whether it holds a secret, and which', () => {
     expect(SecretText.of('a').secrets()).toEqual([]);
 });
 
-test('secrets are taken out of a text the longest first, counted in bytes', () => {
+test('a run of secrets is named by the longest, counted in bytes', () => {
     const [short, long] = [Secret.of('abc'), Secret.named('LONG', 'abcdef')];
     const said = 'abcdef and abc';
     expect(withoutSecrets(said, [short, long], () => REDACTED)).toBe('[REDACTED] and [REDACTED]');
     expect(withoutSecrets(said, [short, long], (secret) => secret.redacted())).toBe(
         '[REDACTED:LONG] and [REDACTED]',
     );
-    // `é` is one unit of UTF-16 and two bytes, so `é1` goes before `1x` as it does in Rust.
-    const [accented, plain] = [Secret.of('é1'), Secret.of('1x')];
-    expect(withoutSecrets('é1x', [plain, accented], () => '#')).toBe('#x');
-    const [one, other] = [Secret.of('ab'), Secret.of('bc')];
-    expect(withoutSecrets('abc', [one, other], () => '#')).toBe('#c');
-    expect(withoutSecrets('abc', [other, one], () => '#')).toBe('a#');
+    // `é` is one unit of UTF-16 and two bytes, so `é1` names the run it shares with `1x` as it
+    // does in Rust.
+    const [accented, plain] = [Secret.named('ACCENTED', 'é1'), Secret.named('PLAIN', '1x')];
+    const named = (secret: Secret): string => secret.redacted();
+    expect(withoutSecrets('é1x!', [plain, accented], named)).toBe('[REDACTED:ACCENTED]!');
+    const [one, other] = [Secret.named('ONE', 'ab'), Secret.named('OTHER', 'bc')];
+    expect(withoutSecrets('abc', [one, other], named)).toBe('[REDACTED:ONE]');
+    expect(withoutSecrets('abc', [other, one], named)).toBe('[REDACTED:OTHER]');
+});
+
+test('overlapping secrets are taken out as one run', () => {
+    let asked = 0;
+    const said = withoutSecrets('<abc>', [Secret.of('ab'), Secret.of('bc')], () => {
+        asked += 1;
+        return '#';
+    });
+    expect([said, asked]).toEqual(['<#>', 1]);
+    expect(withoutSecrets('aaa', [Secret.of('aa')], () => '#')).toBe('#');
+    const named = (secret: Secret): string => secret.redacted();
+    const [first, middle, short] = [
+        Secret.named('FIRST', 'abc'),
+        Secret.named('MIDDLE', 'cde'),
+        Secret.named('SHORT', 'ef'),
+    ];
+    expect(withoutSecrets('abcdefg', [short, middle, first], named)).toBe('[REDACTED:MIDDLE]g');
+    const [held, long] = [Secret.named('HELD', 'cd'), Secret.named('LONG', 'abcdef')];
+    expect(withoutSecrets('abcdef!', [held, long], named)).toBe('[REDACTED:LONG]!');
+});
+
+test('secrets that only touch are each taken out', () => {
+    const [one, other] = [Secret.named('ONE', 'ab'), Secret.named('OTHER', 'cd')];
+    expect(withoutSecrets('abcd', [one, other], (secret) => secret.redacted())).toBe(
+        '[REDACTED:ONE][REDACTED:OTHER]',
+    );
+    expect(withoutSecrets('abab', [one], () => '#')).toBe('##');
+});
+
+test('a stand-in is never read again', () => {
+    const [long, short] = [Secret.named('LONG', 'abcdef'), Secret.of('E')];
+    expect(withoutSecrets('abcdef E', [long, short], (secret) => secret.redacted())).toBe(
+        '[REDACTED:LONG] [REDACTED]',
+    );
+    expect(withoutSecrets('abx', [Secret.of('ab'), Secret.of('#x')], () => '#')).toBe('#x');
+    // A code point outside the first plane is two units of UTF-16 and read as one.
+    expect(withoutSecrets('😀ab😀', [Secret.of('ab')], () => '#')).toBe('😀#😀');
 });
 
 test('an empty secret is passed over, and what stands in is written as it is', () => {
@@ -387,4 +440,35 @@ test('a type of any package is inspected as its name and the view it gives of it
     expect(shown).toBe(`Held { kind: 'held', value: '${REDACTED}' }`);
     expect(inspect({ inner: new Held() })).toContain('Held {');
     expect(shown).not.toContain(VALUE);
+});
+
+test('a port of secrets is asked by name and answers the secret of the name', async () => {
+    const secrets: Secrets = {
+        get: (name) => Promise.resolve(Secret.named(name, 'hunter2')),
+    };
+    const token = await secrets.get('TOKEN');
+    expect(token.name).toBe('TOKEN');
+    expect(String(token)).toBe('[REDACTED:TOKEN]');
+});
+
+test('each vendor’s keys are written in the pattern of the Rust crate', () => {
+    const vendors = [...new Set(Object.values(KEY_PREFIXES).map(({ vendor }) => vendor))];
+    expect(Object.fromEntries(vendors.map((vendor) => [vendor, keyPattern(vendor)]))).toEqual(
+        tables('secret')['KEY_PATTERNS'],
+    );
+    expect(keyPattern('nobody')).toBeUndefined();
+    const prefixes = Object.keys(KEY_PREFIXES);
+    expect(prefixes).toEqual([...prefixes].sort((one, other) => (one < other ? -1 : 1)));
+});
+
+test('prefixes are read as one pattern whatever they open with', () => {
+    expect(either([])).toEqual(['', false]);
+    expect(either(['a.b'])).toEqual([String.raw`a\.b`, false]);
+    expect(either(['ab', 'ac'])).toEqual(['a(?:b|c)', false]);
+    expect(either(['a', 'ab'])).toEqual(['a(?:|b)', false]);
+    expect(either(['ab', 'b', 'c'])).toEqual(['ab|b|c', true]);
+    expect(either(['ab', 'b'])).toEqual(['ab|b', true]);
+    expect(literal(String.raw`\.+*?()|[]{}^$a-_`)).toBe(
+        String.raw`\\\.\+\*\?\(\)\|\[\]\{\}\^\$a-_`,
+    );
 });

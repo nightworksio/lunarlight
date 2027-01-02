@@ -1,0 +1,40 @@
+{
+  "component": "codegen",
+  "case": "opened/what-an-option-of-a-union-holds",
+  "input": {
+    "documents": [
+      [
+        "",
+        "{\"type\":\"object\",\"properties\":{\"reach\":{\"anyOf\":[{\"enum\":[\"all\"]},{\"type\":\"object\",\"properties\":{\"only\":{\"enum\":[\"a\",\"b\"]}},\"required\":[\"only\"]}]}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "open": [
+        [
+          "entry",
+          "field",
+          "reach",
+          "option",
+          "1",
+          "field",
+          "only"
+        ]
+      ],
+      "known": [
+        {
+          "at": [
+            "entry",
+            "field",
+            "reach"
+          ],
+          "known": [
+            "all",
+            "only"
+          ]
+        }
+      ]
+    }
+  }
+}

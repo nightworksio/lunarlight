@@ -6,9 +6,11 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
+use lunarlight_signin::{
+    AccountsError, Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox,
+};
 use lunarlight_testkit::{
-    FakeClock, FakeKv, FakeNotices, FakeRandom, FakeTransport, answered, sendable,
+    FakeKv, FakeNotices, FakeRandom, FakeTransport, StoppedClock, answered, sendable,
 };
 use lunarlight_token::{Keys, Signing, Token};
 
@@ -24,9 +26,9 @@ fn run<F: Future + Send>(future: F) -> F::Output {
 }
 
 /// The mailer of the tests' application, over `transport`.
-fn mailer(transport: FakeTransport) -> Mailer<FakeTransport, FakeClock, FakeRandom> {
+fn mailer(transport: FakeTransport) -> Mailer<FakeTransport, StoppedClock, FakeRandom> {
     let from = Mailbox::parse("hello@notes.example").unwrap();
-    let (clock, random) = (FakeClock::default(), FakeRandom::seeded(1));
+    let (clock, random) = (StoppedClock::default(), FakeRandom::seeded(1));
     Mailer::new(from, "notes.example", transport, clock, random).unwrap()
 }
 
@@ -73,17 +75,17 @@ fn wording() -> Wording {
 }
 
 /// What sends every notice, into a transport that keeps each.
-fn notifier() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn notifier() -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     Notifier::new(mailer(FakeTransport::default()), wording()).unwrap()
 }
 
 /// What sends sign-in links alone, into a transport that keeps each.
-fn lettering() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn lettering() -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     Notifier::lettering(mailer(FakeTransport::default()))
 }
 
 /// Each mail `notifier`'s transport was handed, as it was written.
-fn written(notifier: &Notifier<FakeTransport, FakeClock, FakeRandom>) -> Vec<String> {
+fn written(notifier: &Notifier<FakeTransport, StoppedClock, FakeRandom>) -> Vec<String> {
     let sent = notifier.mailer().transport().sent();
     let texts = sent.iter().map(|outgoing| outgoing.written().text());
     texts.map(str::to_owned).collect()
@@ -93,7 +95,10 @@ fn written(notifier: &Notifier<FakeTransport, FakeClock, FakeRandom>) -> Vec<Str
 struct Anybody;
 
 impl Addresses for Anybody {
-    fn subject(&self, _: &str) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    fn subject(
+        &self,
+        _: &str,
+    ) -> impl Future<Output = Result<Option<String>, AccountsError>> + Send {
         ready(Ok(Some("reader-3".to_owned())))
     }
 }
@@ -123,7 +128,7 @@ fn asked<M: Notices + Send + 'static>(links: &MagicLinks, sender: &Arc<M>) -> bo
         RustCrypto::new(FakeRandom::seeded(2)),
     );
     let random = FakeRandom::seeded(3);
-    let clock = FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let clock = StoppedClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let ports = LinkPorts {
         addresses: &who,
         kv: &kv,
@@ -141,7 +146,7 @@ fn asked<M: Notices + Send + 'static>(links: &MagicLinks, sender: &Arc<M>) -> bo
 fn sign_in(html: bool) -> Notice {
     let notices = Arc::new(FakeNotices::default());
     assert!(asked(&links(html), &notices));
-    notices.last().unwrap()
+    notices.take_last().unwrap()
 }
 
 /// What a notifier told of the notices it could not send.
@@ -155,7 +160,7 @@ impl Heard {
 }
 
 /// A notifier of every notice that tells `heard`.
-fn hearing(heard: &Arc<Heard>) -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+fn hearing(heard: &Arc<Heard>) -> Notifier<FakeTransport, StoppedClock, FakeRandom> {
     let heard = Arc::clone(heard);
     notifier().telling(move |kind, error| heard.0.lock().unwrap().push((kind, error.clone())))
 }
@@ -303,12 +308,12 @@ fn a_notice_that_was_not_sent_is_unsent_and_why_is_told_by_its_kind() {
     let telling = hearing(&heard);
     let away = MailError::undelivered(true);
     telling.mailer().transport().fail_next(away.clone());
-    assert_eq!(run(Notices::send(&telling, reset())), Err(Unsent));
+    assert_eq!(run(Notices::send(&telling, reset())), Err(NoticesError));
     assert_eq!(heard.all(), [("reset", away.clone())]);
     // The answer is the same with nothing to tell.
     let silent = notifier();
     silent.mailer().transport().fail_next(away);
-    assert_eq!(run(Notices::send(&silent, taken())), Err(Unsent));
+    assert_eq!(run(Notices::send(&silent, taken())), Err(NoticesError));
 }
 
 #[test]
@@ -318,7 +323,7 @@ fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
     let notice = Notice::Taken {
         to: "ada@example.test\r\nBcc: eve@example.test".into(),
     };
-    assert_eq!(run(Notices::send(&notifier, notice)), Err(Unsent));
+    assert_eq!(run(Notices::send(&notifier, notice)), Err(NoticesError));
     let told = heard.all();
     assert_eq!(told.len(), 1);
     assert_eq!((told[0].0, told[0].1.kind()), ("taken", "bad_mail"));

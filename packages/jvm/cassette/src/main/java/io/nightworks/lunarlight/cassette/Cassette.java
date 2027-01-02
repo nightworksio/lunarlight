@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.cassette;
 
 import io.nightworks.lunarlight.internal.Frame;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Handle;
 import io.nightworks.lunarlight.internal.Json;
@@ -19,7 +18,7 @@ public final class Cassette implements AutoCloseable {
 
     // Kept as it is and not made again: a recording is of an engine that broke off with it.
     Cassette(Handle handle) {
-        kept = FullEngine.held(handle);
+        kept = PackageEngine.ENGINE.held(handle);
     }
 
     /**
@@ -41,7 +40,7 @@ public final class Cassette implements AutoCloseable {
     }
 
     private static Cassette read(String text, Map<String, Object> limits) {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         new Cassette(
                                 frame.call("lunarlight_cassette_read")
@@ -58,12 +57,13 @@ public final class Cassette implements AutoCloseable {
      * What it holds: when it was {@code recorded_at}, and its {@code exchanges}, each a {@code
      * request} of a {@code method}, a {@code url}, {@code headers} and a {@code body}, with a
      * {@code response} of a {@code status}, {@code headers} and a {@code body}, or the {@code
-     * failure} it went unanswered by, and its {@code latency_ms}. A body is a {@code text}, bytes
-     * in {@code base64}, or why it was {@code omitted}.
+     * failure} it went unanswered by, and its {@code latency_ms}, with why no connection was made,
+     * {@code unconnected}, where the file says. A body is a {@code text}, bytes in {@code base64},
+     * or why it was {@code omitted}.
      */
     public Map<String, @Nullable Object> exchanges() {
         return Json.object(
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_cassette_exchanges")
                                         .handle(in(frame))
@@ -77,7 +77,7 @@ public final class Cassette implements AutoCloseable {
      *     request no client sends
      */
     public String written() {
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame -> frame.call("lunarlight_cassette_written").handle(in(frame)).answered());
     }
 
@@ -92,13 +92,13 @@ public final class Cassette implements AutoCloseable {
         Given.here(scrub, "scrub");
         Lent lent = new Lent();
         Map<String, Object> written = scrub.written(lent);
-        return FullEngine.run(
+        return PackageEngine.ENGINE.run(
                 frame ->
                         new Cassette(
                                 frame.call("lunarlight_cassette_scrubbed")
                                         .handle(in(frame))
                                         .json(written)
-                                        .pointers(lent.handles(frame))
+                                        .numbers(lent.handles(frame))
                                         .made(FREE)));
     }
 

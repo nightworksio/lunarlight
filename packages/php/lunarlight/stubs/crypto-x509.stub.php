@@ -1,13 +1,11 @@
 <?php
 
 // The classes ext-lunarlight registers for `crypto`, under `Lunarlight\Crypto\`, as PHP declares
-// them, for an analysis and for an editor: X.509 certificates read within bounds, a chain of them
-// checked to roots the caller gives, and a certificate made and signed by its own key or by an
-// authority the caller holds. The stubs of
-// `crypto` are a file for each part of it, `crypto-<part>.stub.php`. A plain value is a `readonly`
-// property, which the extension serves by a getter. It is never loaded: the extension defines these
-// classes. The extension's `tests/StubTest.php` holds each class, property and method here to the
-// extension's own.
+// them, for an analysis and for an editor: X.509 certificates read within bounds, and a chain of
+// them checked to roots the caller gives. The stubs of `crypto` are a file for each part of it,
+// `crypto-<part>.stub.php`. A plain value is a `readonly` property, which the extension serves by a
+// getter. It is never loaded: the extension defines these classes. The extension's
+// `tests/StubTest.php` holds each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 
@@ -17,10 +15,10 @@ namespace Lunarlight\Crypto {
     use Lunarlight\Problem\Code;
     use Lunarlight\Problem\Explain;
     use Lunarlight\Problem\Problem;
+    use Lunarlight\Problem\Refusal;
     use RuntimeException;
     use SensitiveParameter;
     use TypeError;
-    use ValueError;
 
     /**
      * How a certificate is read: leniently, as RFC 5280 asks of a reader, taking a negative serial
@@ -479,15 +477,16 @@ namespace Lunarlight\Crypto {
 
     /**
      * How a chain is checked: to which roots, at what moment, under which algorithms, whether the
-     * key's own certificate is held to its dates, and against which revocation lists. The roots are
-     * trust anchors the caller chose, held to no dates. A chain's signatures are checked with
-     * aws-lc, as a native process checks them.
+     * key's own certificate and the root are held to their dates, and against which revocation
+     * lists. The roots are trust anchors the caller chose, held to their dates unless the caller
+     * sets them aside. A chain's signatures are checked with aws-lc, as a native process checks them.
      */
     final class Check
     {
         /**
          * A check to `roots` at `now`, or at this moment where it is left out, under
-         * {@see Check::accepted()}, with every certificate held to its dates.
+         * {@see Check::accepted()}, with every certificate held to its dates, the root that ends the
+         * chain too.
          *
          * @param list<Certificate> $roots
          *
@@ -521,6 +520,19 @@ namespace Lunarlight\Crypto {
 
         /** The same check, with the dates of the key's own certificate set aside. */
         public function ignoringTheKeysDates(): self
+        {
+        }
+
+        /** The same check, with the dates of the roots set aside, for a caller that holds them to its own. */
+        public function ignoringTheRootsDates(): self
+        {
+        }
+
+        /**
+         * The same check, with the end of each certificate of the chain set aside, and the start of
+         * none, for an issuer that says its certificates hold past theirs.
+         */
+        public function ignoringExpiry(): self
         {
         }
 
@@ -560,146 +572,6 @@ namespace Lunarlight\Crypto {
         case Client = 'client';
     }
 
-    /** A name a certificate is made out to: a host's name in DNS, or an address. */
-    final class Named
-    {
-        private function __construct()
-        {
-        }
-
-        /**
-         * The host's name `name`: labels of letters, digits and hyphens joined by dots, the first of
-         * them `*` alone where another follows. A name in another script is written as its A-labels.
-         *
-         * @throws MadeError of `name` where it is not one
-         */
-        public static function dns(string $name): self
-        {
-        }
-
-        /**
-         * The address whose bytes are `octets`, as `inet_pton()` writes them.
-         *
-         * @throws ValueError where they are neither 4 nor 16 bytes
-         */
-        public static function address(string $octets): self
-        {
-        }
-    }
-
-    /**
-     * A certificate to be made, signed by its own key, written byte by byte as every language writes
-     * it. Each method answers a certificate asked anew.
-     */
-    final class SelfSigned
-    {
-        /** The first second a certificate's date is written for. */
-        public const int FIRST_SECOND = -62167219200;
-
-        /** The last second a certificate's date is written for, which RFC 5280 gives one with no end. */
-        public const int LAST_SECOND = 253402300799;
-
-        /** The most characters of a common name. */
-        public const int MOST_COMMON_NAME = 64;
-
-        private function __construct()
-        {
-        }
-
-        /**
-         * A certificate made out to `names`, in their order, for a server, holding from the Unix
-         * epoch to {@see SelfSigned::LAST_SECOND}.
-         *
-         * @param list<Named> $names
-         *
-         * @throws MadeError of `no_name` where there is none
-         * @throws TypeError where one of them is no Named
-         */
-        public static function of(array $names): self
-        {
-        }
-
-        /** @throws MadeError of `common_name` where it is empty, too long or holds a control character */
-        public function withCommonName(string $name): self
-        {
-        }
-
-        /**
-         * The same certificate, holding from the second `not_before` to the second `not_after`, both
-         * included, in seconds since the Unix epoch.
-         *
-         * @throws MadeError of `dates`
-         */
-        public function holding(int $not_before, int $not_after): self
-        {
-        }
-
-        /**
-         * The same certificate, its key for `purposes`, and for no purpose named where there is none.
-         *
-         * @param list<Purpose> $purposes
-         *
-         * @throws TypeError where one of them is no Purpose
-         */
-        public function forPurposes(array $purposes): self
-        {
-        }
-
-        /** The same certificate, signed under `algorithm`, which must fit the key. */
-        public function signedUnder(Algorithm $algorithm): self
-        {
-        }
-
-        /**
-         * The certificate, signed by `key`, which it is made for.
-         *
-         * @throws MadeError of `algorithm` where the algorithm does not fit the key
-         * @throws CryptoError where the key is refused
-         * @throws X509Error of `too_large` where it would be larger than a certificate is read from
-         */
-        public function sign(#[SensitiveParameter] PrivateKey $key): Certificate
-        {
-        }
-    }
-
-    /**
-     * An authority the caller holds, its certificate and its private key, which issues the
-     * certificates of the keys below it. It holds the key, so a dump shows its redaction, it has no
-     * string, and it cannot be serialised.
-     */
-    final class Authority
-    {
-        private function __construct()
-        {
-        }
-
-        /** @throws MadeError of `not_an_authority` or `unreadable_constraints` */
-        public static function of(Certificate $certificate, #[SensitiveParameter] PrivateKey $key): self
-        {
-        }
-
-        /**
-         * The certificate `asked` asks for, for whoever holds the private half of `key`, issued by
-         * this authority and signed with its key.
-         *
-         * @throws MadeError of `algorithm`, `unpaired` or `outside_constraints`
-         * @throws CryptoError where the authority's key is refused
-         * @throws X509Error of `too_large` where it would be larger than a certificate is read from
-         */
-        public function issue(SelfSigned $asked, PublicKey $key): Certificate
-        {
-        }
-
-        /**
-         * What a dump shows of it: the name of its key and the key's redaction.
-         *
-         * @return array{name: ?string, key: string}
-         */
-        public function __debugInfo(): array
-        {
-        }
-    }
-
     /** Why a certificate is not read, by the name each has in every language. */
     enum X509Reason: string
     {
@@ -732,7 +604,7 @@ namespace Lunarlight\Crypto {
      * A certificate that is not read: why. Only the extension makes one. Where the extension carries
      * `problem`, it explains itself as the problem its caller sees.
      */
-    final class X509Error extends InvalidArgumentException implements Explain
+    final class X509Error extends InvalidArgumentException implements Explain, Refusal
     {
         /** Why the certificate is not read. */
         public readonly X509Reason $reason;
@@ -793,11 +665,17 @@ namespace Lunarlight\Crypto {
         /** A certificate is signed under an algorithm that is not accepted or does not fit. */
         case UnacceptedAlgorithm = 'unaccepted_algorithm';
 
+        /** A certificate is signed under an algorithm that is not checked here. */
+        case UnsupportedAlgorithm = 'unsupported_algorithm';
+
         /** A certificate's signature is not its issuer's. */
         case Unsigned = 'unsigned';
 
         /** The last certificate is signed by none of the roots. */
         case NoRoot = 'no_root';
+
+        /** The root that signed the last certificate does not hold at the moment of checking. */
+        case RootOutOfDate = 'root_out_of_date';
 
         /** The name constraints of an authority cannot be read. */
         case UnreadableConstraints = 'unreadable_constraints';
@@ -820,7 +698,7 @@ namespace Lunarlight\Crypto {
      * makes one. Where the extension carries `problem`, it explains itself as the problem its caller
      * sees.
      */
-    final class ChainError extends RuntimeException implements Explain
+    final class ChainError extends RuntimeException implements Explain, Refusal
     {
         /** Why the chain does not vouch for its key. */
         public readonly ChainReason $reason;
@@ -830,76 +708,6 @@ namespace Lunarlight\Crypto {
         }
 
         public function reason(): ChainReason
-        {
-        }
-
-        /** Why, in `snake_case`: the name of the reason, the same in every language. */
-        public function kind(): string
-        {
-        }
-
-        /** This refusal, explained as the problem `code`, with its message as the detail. */
-        public function explain(Code $code): Problem
-        {
-        }
-
-        /**
-         * What it said in no language, by the id of its message in the crate's catalog and its
-         * arguments by name, each private one `null`; or `null` where it said it in words alone.
-         *
-         * @return array{id: string, arguments: array<string, mixed>}|null
-         */
-        public function said(): ?array
-        {
-        }
-    }
-
-    /** Why a certificate is not made, in the order they are asked. */
-    enum MadeReason: string
-    {
-        /** It is made out to no name and no address. */
-        case NoName = 'no_name';
-
-        /** A name is not one a certificate is made out to in DNS. */
-        case Name = 'name';
-
-        /** The common name is empty, too long, or holds a control character. */
-        case CommonName = 'common_name';
-
-        /** A date is outside the years a certificate is written for, or the first is after the last. */
-        case Dates = 'dates';
-
-        /** The algorithm is not one a certificate is signed under here, or does not fit the key. */
-        case Algorithm = 'algorithm';
-
-        /** Its issuer is no authority, may not sign certificates, or has an empty subject. */
-        case NotAnAuthority = 'not_an_authority';
-
-        /** The authority's name constraints cannot be read. */
-        case UnreadableConstraints = 'unreadable_constraints';
-
-        /** The authority's key is not the one its certificate is for. */
-        case Unpaired = 'unpaired';
-
-        /** It would bear a name its authority may not vouch for. */
-        case OutsideConstraints = 'outside_constraints';
-    }
-
-    /**
-     * A certificate that is not made: why. A certificate that would not be read is an
-     * {@see X509Error}, and a key the signer refuses a {@see CryptoError}. Only the extension makes
-     * one. Where the extension carries `problem`, it explains itself as the problem its caller sees.
-     */
-    final class MadeError extends InvalidArgumentException implements Explain
-    {
-        /** Why the certificate is not made. */
-        public readonly MadeReason $reason;
-
-        private function __construct()
-        {
-        }
-
-        public function reason(): MadeReason
         {
         }
 

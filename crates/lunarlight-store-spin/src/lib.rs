@@ -14,12 +14,12 @@
 //! value or delete it.
 //!
 //! A read there sees every write that was answered before it, so a [`SpinKv`]
-//! over it is [`Current`](lunarlight_store::Current). That is read in the source of Spin 4.3.1, whose
+//! over it is [`Current`](lunarlight_store::Current). That is read in the source of Spin 4.4.0, whose
 //! documentation promises nothing of it, and is to be read again for another
 //! version.
 //!
 //! `tests/component.rs` runs the suite of every key-value store in Spin
-//! 4.3.1 over that store, lets several requests at once do each of the
+//! 4.4.0 over that store, lets several requests at once do each of the
 //! four, and fails where one of those races has other than one winner.
 //!
 //! **Not the stores Spin has over Redis, Azure Cosmos DB and AWS
@@ -31,7 +31,7 @@
 //! [`FailedKind::Refused`](lunarlight_store::FailedKind::Refused), and
 //! nothing is written without protection.
 //!
-//! By the source of Spin 4.3.1 the one over Redis keeps a count as text.
+//! By the source of Spin 4.4.0 the one over Redis keeps a count as text.
 //! None of the three is run by the tests of this crate.
 //!
 //! ## How keys are paged
@@ -59,12 +59,12 @@
 //!   there by then. So no cell is written through a read of no row. The host's
 //!   `increment`, by zero, is its one call that makes a row only where there is
 //!   none, and the cell is swapped after it.
-//! - **A cell is eight bytes whenever it is there.** In Spin 4.3.1 the built-in
-//!   store stops where it is asked to count at a row of another length, and answers
-//!   no call of any component until Spin is started again. So a value is never under
-//!   the name of a key, and a row that something else wrote there is refused before
-//!   the host is asked to count. **Give this crate a store of its own**: what writes
-//!   rows under the names of its keys while it runs can still stop the host.
+//! - **A cell is eight bytes whenever it is there.** In Spin 4.4.0 the built-in
+//!   store fails a count at a row of another length, in words of its own. So a value
+//!   is never under the name of a key, and a row that something else wrote there is
+//!   refused, in the store's words, before the host is asked to count. **Give this
+//!   crate a store of its own**: what writes rows under the names of its keys while
+//!   it runs can still fail a write with the host's words.
 //!
 //! Spin starts a component for each request, and several run at once. Within one of
 //! them no call comes between two others.
@@ -94,7 +94,9 @@
 //!   what it deletes, and a cell is made once.
 //! - **A write is three to five calls of the host, and a read is two.** A component
 //!   that is stopped between the calls of a write may leave the row of a value that
-//!   nothing reads. What a key holds is not changed by it.
+//!   nothing reads. What a key holds is not changed by it, and [`sweep`](SpinKv::sweep), run
+//!   on the application's schedule, deletes such a row once two sweeps found no cell
+//!   names it. It keeps what it found in a row `=unnamed` between them.
 //! - **A list reads the whole store's names.** The host has no list under a prefix,
 //!   so [`list`](lunarlight_store::Kv::list) asks for every name, and then reads
 //!   each key under the prefix by itself, deleted keys among them.
@@ -112,11 +114,11 @@
 //! let sql = SpinSql::new(SpinSqlite::new("default"), Duration::from_secs(5));
 //! ```
 //!
-//! It asks the host through `spin:sqlite@3.1.0`, which Spin 4.3.1 has, and
+//! It asks the host through `spin:sqlite@3.1.0`, which Spin 4.4.0 has, and
 //! `wit/` describes the calls that are made. **Spin's own SQLite** is the one
 //! it is for, the database in a file that a component has as `default`, or
 //! that the runtime configuration names with `type = "spin"`. `tests/` runs
-//! the suite of every SQL database in Spin 4.3.1 over that one, and lets
+//! the suite of every SQL database in Spin 4.4.0 over that one, and lets
 //! several requests at once change one row.
 //!
 //! - **A transaction is a connection of its own.** It is opened as the
@@ -143,7 +145,7 @@
 //!   crate.
 //! - **A database in memory is one for each connection**, so the runtime
 //!   configuration gives this crate one in a file.
-//! - **Text a column holds is UTF-8**, as Spin 4.3.1 stops where it is not.
+//! - **Text a column holds is UTF-8**, as Spin 4.4.0 stops where it is not.
 //!
 //! # The SQL port over Postgres
 //!
@@ -158,9 +160,9 @@
 //! ```
 //!
 //! It asks the host through `spin:postgres@4.1.0`, one of the versions of
-//! the interface that Spin 4.3.1 has, and `wit/` describes the calls that
+//! the interface that Spin 4.4.0 has, and `wit/` describes the calls that
 //! are made. `tests/` runs the suites of every SQL database and of a
-//! key-value store kept in a table of one in Spin 4.3.1, over a Postgres
+//! key-value store kept in a table of one in Spin 4.4.0, over a Postgres
 //! server, and lets several requests at once change one row.
 //!
 //! - **A transaction is a connection of its own.** The host keeps its
@@ -212,6 +214,9 @@
 //!   how long an answer is waited for is the host's.
 
 #![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
 
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod address;
@@ -233,8 +238,7 @@ mod sqlite;
 
 pub use bucket::Bucket;
 pub use database::{Answered, Database, Stored, Unanswered};
-pub use kv::SpinKv;
-pub use lunarlight_store_postgres_dialect::Quoting;
+pub use kv::{SpinKv, Swept};
 pub use postgres::SpinPostgresSql;
 pub use server::{Field, Held, Returned, Server, Unserved};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
@@ -244,3 +248,7 @@ pub use spin_postgres::SpinPostgres;
 pub use sql::SpinSql;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use sqlite::SpinSqlite;
+
+// What this crate's own signatures name of the crates below it, handed on
+// so that a caller names it without a dependency of its own.
+pub use lunarlight_store_postgres_dialect::Quoting;

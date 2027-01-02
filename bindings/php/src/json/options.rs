@@ -7,6 +7,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use lunarlight_json::{Error, Indent, Kind, Options};
 
+use super::JsonError;
 use crate::failure;
 use crate::number::{count, limit, whole};
 
@@ -27,13 +28,13 @@ pub struct Limits(pub(crate) lunarlight_json::Limits);
 impl Limits {
     /// The most bytes of a text that are read, unless the limits say
     /// otherwise: 1 MiB.
-    const MOST_BYTES: i64 = 1_048_576;
+    const BYTES: i64 = 1_048_576;
 
     /// The most arrays and objects within each other, unless the limits
     /// say otherwise.
-    const MOST_DEPTH: i64 = 128;
+    const DEPTH: i64 = 128;
 
-    /// The reader's own limits, `MOST_BYTES` and `MOST_DEPTH`.
+    /// The reader's own limits, `BYTES` and `DEPTH`.
     pub fn __construct() -> Self {
         Self(lunarlight_json::Limits::new())
     }
@@ -90,15 +91,7 @@ pub enum LineEnd {
     CrLf,
 }
 
-impl LineEnd {
-    /// The crate's line end this case is.
-    pub(super) const fn read(self) -> lunarlight_json::LineEnd {
-        match self {
-            Self::Lf => lunarlight_json::LineEnd::Lf,
-            Self::CrLf => lunarlight_json::LineEnd::CrLf,
-        }
-    }
-}
+crate::mirrored::mirrored!(LineEnd, lunarlight_json::LineEnd, read, [Lf, CrLf]);
 
 /// How a canonical form takes an integer that no double holds.
 #[php_enum]
@@ -142,21 +135,27 @@ pub struct Layout {
 
 #[php_impl]
 impl Layout {
+    /// The most spaces an indent is: what a level of a file kept by hand
+    /// is indented by is two, four or eight, and an indent read from a
+    /// settings file or an editor's options is refused past it.
+    const MOST_INDENT: i64 = 16;
+
     /// Each level indented by `indent`, a number of spaces or `'tab'`, two
     /// spaces where it is left out, and each line ended by `lineEnd`, `\n`
     /// where it is left out.
     ///
     /// # Errors
     ///
-    /// A `ValueError` for a number below 0 or a text other than `'tab'`,
-    /// and a `TypeError` for a value that is neither.
+    /// A `JsonError` of `Reason::TooWide` for more than `MOST_INDENT`
+    /// spaces, a `ValueError` for a number below 0 or a text other than
+    /// `'tab'`, and a `TypeError` for a value that is neither.
     pub fn __construct(
         indent: Option<&Zval>,
-        line_end: Option<LineEnd>,
+        lineEnd: Option<LineEnd>,
     ) -> Result<Self, PhpException> {
         Ok(Self {
             indent: indented(indent)?,
-            line_end: line_end.unwrap_or_default(),
+            line_end: lineEnd.unwrap_or_default(),
         })
     }
 
@@ -164,9 +163,9 @@ impl Layout {
     #[php(getter)]
     pub fn get_indent(&self) -> Result<Zval, PhpException> {
         let mut indent = Zval::new();
-        match self.indent {
-            Indent::Spaces(spaces) => indent.set_long(whole(spaces)),
-            Indent::Tab => indent.set_string(TAB, false)?,
+        match self.indent.width() {
+            Some(spaces) => indent.set_long(whole(spaces)),
+            None => indent.set_string(TAB, false)?,
         }
         Ok(indent)
     }
@@ -186,17 +185,20 @@ const TAB: &str = "tab";
 ///
 /// # Errors
 ///
-/// A `ValueError` for a number below 0 or a text other than `'tab'`, and a
-/// `TypeError` for a value that is neither.
+/// A `JsonError` of `Reason::TooWide` for more than `MOST_INDENT` spaces,
+/// as the crate's `Indent::spaces` refuses them, a `ValueError` for a
+/// number below 0 or a text other than `'tab'`, and a `TypeError` for a
+/// value that is neither.
 pub(super) fn indented(given: Option<&Zval>) -> Result<Indent, PhpException> {
     let Some(given) = given.filter(|given| !given.is_null()) else {
         return Ok(Indent::default());
     };
     if let Some(spaces) = given.long() {
-        return count(spaces, "an indent in spaces").map(Indent::Spaces);
+        let spaces = count(spaces, "an indent in spaces")?;
+        return Indent::spaces(spaces).map_err(JsonError::thrown);
     }
     match given.str() {
-        Some(TAB) => Ok(Indent::Tab),
+        Some(TAB) => Ok(Indent::TAB),
         Some(_) => Err(failure::value_error("an indent written as a text is 'tab'")),
         None => Err(failure::type_error(
             "an indent is a number of spaces or 'tab'",
@@ -227,7 +229,7 @@ pub(super) fn text<'t>(
     std::str::from_utf8(bytes).map_err(|wrong| {
         let most = limits.most_bytes();
         if bytes.len() > most {
-            Error::in_bytes(Kind::TooLarge { limit: most }, bytes, most)
+            Error::in_bytes(Kind::TooLarge { most }, bytes, most)
         } else {
             Error::in_bytes(Kind::Unexpected, bytes, wrong.valid_up_to())
         }

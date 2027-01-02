@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tree/a-sequence-that-is-there-is-not-written-over",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a"
+    ],
+    "value": [
+      "x"
+    ]
+  },
+  "expect": {
+    "error": "not_scalar"
+  }
+}

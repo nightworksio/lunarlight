@@ -52,6 +52,12 @@ test('an end runs back no further than the key that was cut short before it', ()
     expect(standard.text(`${BEGIN}\n${FULL}\nx ${FULL}\nx ${FULL}\nx ${END}\n`)).toBe('[X]x [X]\n');
 });
 
+test('an end runs back over a line of a body however long it is', () => {
+    for (const long of ['QUJD'.repeat(129), 'QUJD'.repeat(1_000)]) {
+        expect(standard.text(`${FULL}\n${long}\n${FULL}\n${END}`)).toBe('[X]');
+    }
+});
+
 test('in a stream, an end runs back over no line too long to read', () => {
     const stream = (text: string) =>
         streamed(standard.stream({ longestLine: 40 }), [utf8(text)])[0];

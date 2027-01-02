@@ -8,12 +8,12 @@
 
 use lunarlight_http::{Request, Response};
 
-use crate::act::segment;
+use crate::act::escaped;
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, member, object};
 use crate::error::{Error, Kind};
 use crate::history::{Account, Found, text_at};
 use crate::mention::slack_id;
-use crate::target::{Target, Way};
+use crate::target::Target;
 use crate::vendor::Vendor;
 
 /// Whether `id` is written as a Slack app's id: `A`, then at least two
@@ -36,9 +36,8 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// [`Kind::Unsupported`] for an account of another vendor, whose
-    /// messages name no app; [`Kind::BadId`] where `app` is not written as
-    /// Slack writes an app's id: `A`, then at least two upper-case ASCII
+    /// [`Kind::Unsupported`] for an account of another vendor;
+    /// [`Kind::BadId`] where `app` is not written as Slack writes an app's id: `A`, then at least two upper-case ASCII
     /// letters or digits, at most [`MOST_ID_BYTES`].
     pub fn of_app(mut self, app: &str) -> Result<Self, Error> {
         let vendor = self.vendor();
@@ -55,7 +54,7 @@ impl Account {
 
 impl Found {
     /// The app that posted it, by its id, where the message names one: a
-    /// Slack message's `app_id`.
+    /// Slack message's `app_id`, a Gotify notice's `appid`.
     #[must_use]
     pub fn app(&self) -> Option<&str> {
         self.app.as_deref()
@@ -77,7 +76,7 @@ impl Target {
         let (base, bot) = self.app_of(account)?;
         let url = format!(
             "{base}/bots.info?bot={}{}",
-            segment(bot),
+            escaped(bot),
             self.team_query('&')
         );
         Ok(self.reading(url, MOST_ANSWER_BYTES))
@@ -116,7 +115,8 @@ impl Target {
     /// The base of Slack's Web API and the bot of `account`, where the
     /// target is one and the account has one.
     fn app_of<'a>(&'a self, account: &'a Account) -> Result<(&'a str, &'a str), Error> {
-        let (Way::Api { base, .. }, Vendor::Slack) = (&self.way, self.vendor) else {
+        self.tokened()?;
+        let (Some(base), Vendor::Slack) = (self.api_base(), self.vendor) else {
             return Err(Error::of(Kind::Unsupported, self.vendor));
         };
         Ok((base, self.owner(account)?))

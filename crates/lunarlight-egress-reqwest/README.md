@@ -11,7 +11,11 @@ working.
 `client` is all most applications take: an `Http`
 that checks every request against a `Policy` before it is sent. The two
 halves it is made of are here as well, for an application that looks names
-up its own way: `ReqwestHttp`, which sends, and `SystemResolver`.
+up its own way: `ReqwestHttp`, which sends, and `System`.
+
+Both clients are a `StreamedHttp` too: a body is read as it arrives under the
+same policy, and a whole body is a streamed one read to its end. A proxy
+the environment names without a scheme is an `http` one.
 
 Which certificates it accepts and shows, which proxy it reaches a host
 through, why it cannot be built, and how it looks names up, are
@@ -26,6 +30,13 @@ host's TLS runs inside, and hyper sends the request reqwest built.
 A proxy reached in the clear is reqwest's to reach, and is told who asks
 only where the policy sends proxy credentials in the clear: `native`
 refuses one whose URL carries a user otherwise.
+
+Under the standard policy each request is held to the addresses its
+host was checked to stand for, and is sent with a client whose resolver
+answers those alone, so no pool holds a connection elsewhere. The last
+sixteen such clients are kept, each by its set of addresses and the
+time its connection may take, so a crawl or a sender of many requests
+to one host keeps its connections rather than opening one each time.
 
 ## Filling the port
 

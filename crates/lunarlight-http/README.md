@@ -31,7 +31,10 @@ What is here:
   the secret its fault is in, where that has a name
   (`HeaderError::secret`), and never a value. What shows them
   withholds the credential of a header such as `Authorization`, by
-  `withheld`, given as plain text or not. A header received
+  `withheld`, given as plain text or not. The value of a header
+  received is shown only where its name is one of `ShownHeaders`,
+  a set an application makes its own, and never where the value reads
+  as a credential. A header received
   is held to RFC 9110 alone where it is read back, as
   `Headers::malformed` says, and one a client received as bytes is
   read a character for each byte, as Fetch reads one
@@ -40,7 +43,9 @@ What is here:
   runtime that holds text, and `isomorphic_bytes` reads them back.
 - An `IdempotencyKey`, the name of one attempt at a change, which
   `Request::idempotent` carries so that a service carries out a
-  request it receives twice once, and which a service reads.
+  request it receives twice once, and which a service reads; and
+  whether a route is `Keyed`, asking each request for one or letting
+  it name one.
 - What a response says of itself beside its body: when it was sent, how
   long to wait, whether it refuses for a rate limit, how many requests
   the limit has left and when it resets, when what it answers for is deprecated or ends, and the
@@ -78,24 +83,32 @@ What is here:
   as a user agent reads one and written as a server writes one, and the
   `cookies` of a request's `Cookie` header, written by
   `cookie_header`; each value held as a secret.
-- A cookie `Jar`, which keeps the cookies responses set, within
-  bounds and until they expire by a `Clock`, and offers them back to the
-  requests they belong to: by origin unless asked to keep them by host as
-  RFC 6265 does.
+- A cookie `Jar`, which keeps the cookies responses set, within bounds and
+  until they expire by a `Clock`, and offers them back to the requests they
+  belong to: by origin unless asked to keep them by host as RFC 6265 does.
+  It refuses a `Domain` the Public Suffix List names, read with its own
+  rules: `*.` wildcards, `!` exceptions and names in Unicode.
 - `structured` field values (RFC 9651), the grammar newer fields are
   written in, read and written: lists, dictionaries and items, with
   their parameters.
 - `reference`: a reference `resolve`d against a
   base exactly as RFC 3986 §5.2 resolves it, with nothing normalised,
   and any text `split` into the five parts of a URI
-  reference as its Appendix B splits one.
+  reference as its Appendix B splits one, and each part held to its
+  grammar: whether a text is a URI, an IRI, a reference to either or a
+  URI Template (`is_uri` and its kin).
+- `trace_context`: where a span stands in its trace,
+  a `SpanContext` read from a request's `traceparent` and `tracestate`
+  and written onto the requests it sends on, as W3C Trace Context has
+  it, for a tracer and for a message that carries a trace without
+  making one.
 - `PathTemplate`, a path such as `/notes/{id}`: checked, matched
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.
-- `percent`-encoding: one encoder that keeps the bytes a `Kept` set
-  names, and an escape already in the text where the set keeps `%`, a
-  lenient decoder for a text a service wrote, and a strict one for a
-  value that has to mean one thing.
+  One that ends in `{+path}` takes the rest of a path.
+- `percent`-encoding read strictly, for a value that has to mean one
+  thing, beside `lunarlight-encoding`'s encoder, the set of bytes it
+  keeps and its lenient decoder, which a caller names from that crate.
 - A `Form`'s fields, the body a form posts or a query written as one,
   read as the URL standard reads `application/x-www-form-urlencoded`
   within bounds (`form`), each value a secret, and one value refused
@@ -113,11 +126,13 @@ What is here:
   code, the wait it asked for as `retry_after()`, what it `said()`,
   withheld, and why nothing answered.
   `answers!` writes a client's error
-  those methods, and `fmt_after` and `around` the opening of its
-  message.
+  those methods, `fmt_after` and `around` the opening of its message,
+  and `quoted_after` its end. What every client explains alike, such as
+  that nothing answered, is its `explained_unanswered()`.
 - A request's `Target` held to the one normal form every reader of it
   agrees on, so a gate that checks a path and the service that serves
-  it read the same one.
+  it read the same one, its query held to that form too or, by a
+  `QueryReading`, left as its client wrote it.
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream, and
   not read at all where the length a response announces
@@ -152,19 +167,26 @@ What is here:
   has by the request's `Accept-Encoding` and its weights (RFC 9110
   §12.5.3), with the `Vary` that says so and the `ETag` made weak where
   the bytes are changed.
-- The client a request came from, as the `proxy`s a server trusts
-  name it in `Forwarded` or `X-Forwarded-For`, read from the right and
-  believed no further than they are trusted, and a message's headers
-  without those of one connection, which a proxy drops.
-- A guard for an API that listens on this machine: a request's `Host`
-  and `Origin` held to the names it answers to at its port, so a page
-  that rebinds a name to it is refused (`local`); and whether a URL is
-  this machine's own, which no network carries a request to.
+- The client a request came from, as the `proxy`s a server trusts name it
+  in `Forwarded` or `X-Forwarded-For`, read from the right and believed no
+  further than they are trusted, and a message's headers without those of
+  one connection, which a proxy drops, but never those the server behind it
+  decides by.
+- A guard for an API that listens on this machine: a request's `Host` and
+  `Origin`, or with no `Origin` its `Sec-Fetch-Site`, held to the names it
+  answers to at its port, so a page that rebinds a name to it, or links to
+  it from another site, is refused (`local`); and whether a URL is this
+  machine's own, which no network carries a request to.
 - The security headers of an answer, `SecurityHeaders`: a
   Content-Security-Policy written from typed parts (`csp`), with a
-  `Nonce` for one answer, `Strict-Transport-Security` over
-  TLS alone, `nosniff`, a `Referrer` policy and who may frame a page,
-  each on until it is left out by its name.
+  `Nonce` for one answer, `Strict-Transport-Security` over TLS alone,
+  `nosniff`, a `Referrer` policy and who may frame a page, each on until
+  it is left out by its name; and, where the caller says them, an
+  `OpenerPolicy`, a `ResourcePolicy`, `Permissions-Policy` and
+  `Reporting-Endpoints`.
+- A policy may also ask a page's `http://` addresses over TLS, require
+  Trusted Types, name the policies a page may make and report to a group,
+  and a source may be a SHA-256, SHA-384 or SHA-512 digest.
 - What a limit allows and what a client has left of one, written in the
   fields of the IETF draft that `quota::DRAFT` names (`quota`).
 - A `Retirement`: a route's `Deprecation`, its `Sunset`, and the links
@@ -178,16 +200,21 @@ What is here:
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.
-- A `Session` with a service, kept and carried on each request of a
-  flow it `signed`: the cookies a sign-in sets, a
-  token it answers with, or a session id the service hands in a header
-  of a `409`, opened again where a request is refused for it and the
-  request sent once more (`session`). A session signed in to again
-  is a new one: the cookies the sign-in before it set are let go
-  first, so the refused id is never carried again.
+- A `Session` with a service, kept and carried on each request of a flow
+  it `signed`: the cookies a sign-in sets, a token it
+  answers with, or a session id the service hands in a header of a `409`,
+  opened again where a request is refused for it and the request sent once
+  more (`session`). A session signed in to again is a new one: the cookies
+  the sign-in before it set are let go first, so the refused id is never
+  carried again. Its token goes to the host it was read from, or those
+  `Session::for_hosts` names, and no client sends it elsewhere.
 - `Http`, the port a request is sent through, with `DynHttp` for the
   caller that needs it as a trait object, and `HttpError` for why
-  nothing answered.
+  nothing answered, with an `UnconnectedKind` where no connection was
+  made.
+- `StreamedHttp`, the port beside it for a response whose body is read
+  as it arrives: a `Streamed` hands its body over a piece at a time,
+  and refuses the piece that passes the most bytes its request reads.
 
 With the `http` feature, which is off by default, a server built on the
 `http` crate hands its requests and answers through as this crate's.
@@ -202,6 +229,18 @@ a secret one marked sensitive.
 With the `problem` feature, which is off by default, every error of this
 crate, an `HttpError` among them, explains itself as a
 `lunarlight_problem::Problem`.
+
+With the `psl` feature, which is off by default, the crate carries the
+Public Suffix List (`jar::public_suffix_list`), and a jar takes it with
+`Jar::public_suffix_list`. A jar that keeps cookies by host needs a list:
+without one, a `Domain` of `co.uk` goes to every site under `co.uk`.
+
+The list is `data/public-suffix-list.txt`, under the MPL 2.0. Its first line
+records the day of the list's `VERSION`, and a comment beside it the commit
+it was made at. The weekly pins run (`.github/scripts/pins.py`) names it
+once the list's repository has changed it since. `python3 -I
+crates/lunarlight-http/data/regenerate.py` takes a newer one, as it takes
+IANA's special-use names; `data/README.md` says the rest.
 
 Nothing here opens a connection or resolves a name, and only the jar
 reads a clock, the one it is handed. What a request may reach, and for

@@ -1,7 +1,6 @@
 package io.nightworks.lunarlight.cloudevents;
 
 import io.nightworks.lunarlight.internal.Answer;
-import io.nightworks.lunarlight.internal.FullEngine;
 import io.nightworks.lunarlight.internal.Given;
 import io.nightworks.lunarlight.internal.Json;
 import io.nightworks.lunarlight.internal.Unshown;
@@ -58,7 +57,7 @@ public final class Message {
     private static Message of(Mode mode, List<Event> events) {
         List<Object> written = events.stream().map(Event::parts).collect(Collectors.toList());
         Object read =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_cloudevents_message")
                                         .text(Word.of(mode))
@@ -89,7 +88,7 @@ public final class Message {
         Given.here(limits, LIMITS);
         List<Object> own = own(headers);
         Object read =
-                FullEngine.run(
+                PackageEngine.ENGINE.run(
                         frame ->
                                 frame.call("lunarlight_cloudevents_received")
                                         .json(own)
@@ -127,19 +126,34 @@ public final class Message {
     /** The event a JSON document is, refused as {@link #read} refuses a message. */
     public static Event readEvent(byte[] document, Limits limits) {
         Given.here(document, "document");
-        Given.here(limits, LIMITS);
-        List<Event> events = document(EVENT_JSON, document, limits);
-        if (events.size() != 1) {
-            throw Json.unread();
-        }
-        return events.get(0);
+        return Json.sized(document(EVENT_JSON, document, limits), 1).get(0);
     }
 
     /** The events a JSON list is, refused as {@link #read} refuses a message. */
     public static List<Event> readBatch(byte[] document, Limits limits) {
         Given.here(document, "document");
-        Given.here(limits, LIMITS);
         return document(BATCH_JSON, document, limits);
+    }
+
+    /**
+     * What is answered for each event of a JSON list of them, in their order, so that one that is
+     * none costs no other.
+     *
+     * @throws io.nightworks.lunarlight.LunarlightException where there is no batch to read events
+     *     from, as the document is too large, no JSON around its events or no list, or has more
+     *     events than the limits allow
+     */
+    public static List<Judged> readEachOfBatch(byte[] document, Limits limits) {
+        Given.here(document, "document");
+        Given.here(limits, LIMITS);
+        Object read =
+                PackageEngine.ENGINE.run(
+                        frame ->
+                                frame.call("lunarlight_cloudevents_each")
+                                        .bytes(document)
+                                        .json(limits.written())
+                                        .read());
+        return Answer.of(read).read("events", Judged::read);
     }
 
     /** Each header, by its name in lower case. */

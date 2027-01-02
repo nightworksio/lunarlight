@@ -1,0 +1,26 @@
+{
+  "component": "version",
+  "case": "form/a-number-before-a-version",
+  "input": {
+    "form": "{build}.{version}",
+    "versions": ["1.2.3", "1.2.4", "2.0.0", "v1.2.3.0", "1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "earlier", "earlier", "same", "later"],
+        ["later", "same", "earlier", "later", "later"],
+        ["later", "later", "same", "later", "later"],
+        ["same", "earlier", "earlier", "same", "later"],
+        ["earlier", "earlier", "earlier", "earlier", "same"]
+      ],
+      "steps": [
+        ["same", "minor", "build", "same", "minor"],
+        ["minor", "same", "build", "minor", "minor"],
+        ["build", "build", "same", "build", "major"],
+        ["same", "minor", "build", "same", "minor"],
+        ["minor", "minor", "major", "minor", "same"]
+      ]
+    }
+  }
+}

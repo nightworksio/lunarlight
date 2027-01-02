@@ -30,9 +30,17 @@
 // type, the field of the generator's own that holds a struct's other members, and the type of a
 // value a union was not generated with, which yields to every type.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { append, lower } from '@nightworksio/lunarlight-shared';
 import { type Casing, cased } from '@nightworksio/lunarlight-named';
-import type { Constant, Model, Shape, Struct, Type } from '@nightworksio/lunarlight-schema';
+import {
+    type Constant,
+    type Model,
+    plain,
+    type Preset,
+    type Shape,
+    type Struct,
+    type Type,
+} from '@nightworksio/lunarlight-schema';
 
 import { blockless, inert } from '../doc.ts';
 import type { Language } from '../escape.ts';
@@ -44,16 +52,26 @@ import { unreserved } from './shapes.ts';
 import { type Width, widthOf } from './width.ts';
 
 /** The built-in names a Python dataclass the generator writes refers to. */
-const PYTHON_BUILT_INS = ['bool', 'dict', 'float', 'int', 'list', 'str', 'tuple'];
+export const PYTHON_BUILT_INS: readonly string[] = [
+    'bool',
+    'dict',
+    'float',
+    'int',
+    'list',
+    'str',
+    'tuple',
+];
 
 /** How the types are asked to be written. */
 export interface Asked {
     /** Each open where a value the schema does not say can be told apart. */
-    readonly open: boolean;
-    /** As phpstan's types of the arrays `json_decode` gives. */
-    readonly shapes: boolean;
+    readonly open?: boolean;
+    /** As what a JSON reader gives: phpstan's types of arrays, or Python's of dicts. */
+    readonly shapes?: boolean;
     /** Each description as the Markdown its schema has, and not as plain text. */
-    readonly live: boolean;
+    readonly live?: boolean;
+    /** A field that may be left out as what its schema's `default` says. */
+    readonly defaults?: boolean;
 }
 
 /** A type to write: its name, the stem of the file it is written to, its doc and what it is. */
@@ -64,6 +82,11 @@ export interface Item {
     readonly body: Body;
     /** Whether it holds a value the schema does not say, as a generator is asked for open types. */
     readonly open?: boolean;
+    /**
+     * Whether all it holds is a secret: where it is written in place in one, and where it is a value a
+     * union was not generated with and any type holds one, as nothing marks what that value holds.
+     */
+    readonly secret?: boolean;
 }
 
 /** What a type to write is. */
@@ -124,6 +147,8 @@ export interface Member {
     readonly type: Planned;
     readonly required: boolean;
     readonly doc: string | undefined;
+    /** What its schema's `default` says, where the types are asked for with their defaults. */
+    readonly preset?: Preset | undefined;
 }
 
 /** What members a struct may have beside its fields. */
@@ -145,26 +170,55 @@ export type Planned =
     | { readonly kind: 'tuple'; readonly items: readonly Planned[] }
     | { readonly kind: 'map'; readonly value: Planned }
     | { readonly kind: 'nullable'; readonly inner: Planned }
+    /** A value nothing prints. */
+    | { readonly kind: 'secret'; readonly inner: Planned }
     | { readonly kind: 'item'; readonly item: Item };
+
+/**
+ * Where a plan's closed sets of strings and its shapes are in the model, each beside its item: the
+ * part of the model itself, which is told apart from an equal one by what it is.
+ */
+export interface Sources {
+    readonly words: readonly (readonly [Item, Type])[];
+    readonly shapes: readonly (readonly [Item, Shape])[];
+}
+
+/** The sources of a plan that was made of none. */
+const NO_SOURCES: Sources = { words: [], shapes: [] };
 
 /** Every type to write, each by its place. */
 export class Plan {
     readonly items: readonly Item[];
     /** Each name that was taken when another wanted it, which has a number. */
     readonly collisions: readonly Collision[];
+    /** The item of each of the model's names. */
+    readonly named: ReadonlyMap<string, Item>;
+    /** Where each closed set of strings and each union of the items is in the model. */
+    readonly sources: Sources;
+    /** Whether any of the items holds a secret. */
+    readonly secret: boolean;
 
     /** The types `items` are, each by its place: as a planner makes them, or as a test builds them. */
-    constructor(items: readonly Item[], collisions: readonly Collision[] = []) {
+    constructor(
+        items: readonly Item[],
+        collisions: readonly Collision[] = [],
+        named: ReadonlyMap<string, Item> = new Map(),
+        sources: Sources = NO_SOURCES,
+        secret?: boolean,
+    ) {
         this.items = items;
         this.collisions = collisions;
+        this.named = named;
+        this.sources = sources;
+        this.secret = secret === true;
     }
 
     /**
-     * The types of `model` to write in `language`, the document's type named `root`, as they are
-     * `asked`.
+     * The types of `model` to write in `language`, the document's type named `root` and left out
+     * where that is nothing, as they are `asked`.
      */
-    static of(model: Model, language: Language, root: string, asked: Asked): Plan {
-        const planner = new Planner(language, asked.shapes, asked.live);
+    static of(model: Model, language: Language, root: string | undefined, asked: Asked = {}): Plan {
+        const planner = new Planner(language, asked);
         const defined = model
             .definitions()
             .map(
@@ -177,7 +231,9 @@ export class Plan {
         // A document of `$defs` alone says nothing of its own value, and is its named types.
         const entry = model.entry();
         const rooted =
-            entry.kind === 'named' || (entry.kind === 'any' && defined.length > 0)
+            root === undefined ||
+            entry.kind === 'named' ||
+            (entry.kind === 'any' && defined.length > 0)
                 ? undefined
                 : planner.take(root, undefined);
         for (const [definition, item] of defined) {
@@ -188,20 +244,21 @@ export class Plan {
                 entry.kind === 'inline' ? entry.shape : { kind: 'alias', type: entry };
             rooted.body = planner.shape(shape, rooted);
         }
-        if (asked.open) {
+        if (asked.open === true) {
             planner.open();
         }
         // A shape writes a field and a word as the JSON does, by no name.
         const { collisions } = planner;
-        const named = asked.shapes
-            ? collisions.filter(({ within }) => within === undefined)
-            : collisions;
-        return new Plan(planner.items, named);
+        const named =
+            asked.shapes === true
+                ? collisions.filter(({ within }) => within === undefined)
+                : collisions;
+        return new Plan(planner.items, named, planner.byName, planner.sources, planner.secret);
     }
 }
 
 /** What a union tells its values apart by, the values of its tag or its options' keys. */
-function toldApart(
+export function toldApart(
     body: Body,
 ): { readonly tag: string | undefined; readonly known: readonly string[] } | undefined {
     switch (body.kind) {
@@ -229,7 +286,10 @@ export function refers(body: Body, into: Item[]): void {
             }
             break;
         case 'tagged':
-            into.push(...body.variants.map((choice) => choice.item));
+            append(
+                into,
+                body.variants.map((choice) => choice.item),
+            );
             if (body.other !== undefined) {
                 into.push(body.other);
             }
@@ -253,6 +313,7 @@ export function names(planned: Planned, into: Item[]): void {
             into.push(planned.item);
             break;
         case 'nullable':
+        case 'secret':
             names(planned.inner, into);
             break;
         case 'list':
@@ -268,6 +329,26 @@ export function names(planned: Planned, into: Item[]): void {
             break;
         // Every other type is one no item is written for.
     }
+}
+
+/** Whether the alias `item` of `type` names itself through aliases alone. */
+export function namesItself(item: Item, type: Planned): boolean {
+    const seen = new Set<Item>();
+    const next: Item[] = [];
+    names(type, next);
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+        if (at === item) {
+            return true;
+        }
+        if (seen.has(at)) {
+            continue;
+        }
+        seen.add(at);
+        if (at.body.kind === 'alias') {
+            names(at.body.type, next);
+        }
+    }
+    return false;
 }
 
 /**
@@ -298,6 +379,7 @@ interface Taken {
     readonly doc: string | undefined;
     body: Body;
     open: boolean;
+    secret: boolean;
 }
 
 /**
@@ -314,14 +396,28 @@ class Planner {
     /** Whether a name is one of phpstan's types and not a class. */
     readonly #shapes: boolean;
     /** Whether a description is the Markdown its schema has. */
-    readonly #live: boolean;
+    readonly #live: boolean | undefined;
+    /** Whether a field holds what its schema's `default` says. */
+    readonly #defaults: boolean;
+    /** Whether a secret was planned. */
+    secret = false;
+    /** How many secrets what is being planned is written in place in. */
+    #within = 0;
     readonly #names = new Map<string, string>();
-    readonly #named = new Map<string, Taken>();
+    /** The item of each of the model's names. */
+    readonly byName = new Map<string, Taken>();
+    /** Where each closed set of strings and each shape is in the model. */
+    readonly sources: { words: [Item, Type][]; shapes: [Item, Shape][] } = {
+        words: [],
+        shapes: [],
+    };
 
-    constructor(language: Language, shapes: boolean, live: boolean) {
+    constructor(language: Language, { shapes, live, defaults }: Asked) {
         this.language = language;
-        this.#shapes = shapes;
+        this.#shapes = shapes === true && language === 'php';
         this.#live = live;
+        // A shape, whose field that is left out is not there, writes none of them.
+        this.#defaults = defaults === true;
     }
 
     /**
@@ -333,7 +429,7 @@ class Planner {
         if (doc === undefined) {
             return undefined;
         }
-        if (!this.#live) {
+        if (this.#live !== true) {
             return inert(doc);
         }
         return this.language === 'rust' ? blockless(doc) : doc;
@@ -344,12 +440,12 @@ class Planner {
      * name is taken before anything refers to one, so a reference finds the item of its name.
      */
     named(name: string, doc: string | undefined): Taken {
-        const known = this.#named.get(name);
+        const known = this.byName.get(name);
         if (known !== undefined) {
             return known;
         }
         const item = this.take(name, doc, kept(name));
-        this.#named.set(name, item);
+        this.byName.set(name, item);
         return item;
     }
 
@@ -361,7 +457,7 @@ class Planner {
         const [name, stem] = this.free(text, kept);
         this.#names.set(lower(name), text);
         const body: Body = { kind: 'alias', type: { kind: 'any' } };
-        const item: Taken = { name, stem, doc, body, open: false };
+        const item: Taken = { name, stem, doc, body, open: false, secret: this.#within > 0 };
         this.items.push(item);
         return item;
     }
@@ -389,6 +485,7 @@ class Planner {
                 `A \`${item.name}\` this type was not generated with, as it came.`,
             );
             this.collisions.length = found;
+            other.secret = this.secret;
             if (body.kind === 'tagged') {
                 item.body = { ...body, other };
             }
@@ -407,7 +504,7 @@ class Planner {
      * hide it. A text `kept` is the name itself, and its number is written after it.
      */
     free(text: string, kept: boolean): [string, string] {
-        const lettered = /^[^A-Za-z0-9]*[A-Za-z]/u.test(text) ? text : `type ${text}`;
+        const lettered = /^[^A-Za-z0-9]*[A-Za-z]/.test(text) ? text : `type ${text}`;
         const named = (number: number | undefined): [string, string] => {
             const after = number === undefined ? '' : ` ${String(number)}`;
             const said = kept ? text + after.trimStart() : cased(lettered + after, 'pascal');
@@ -444,6 +541,7 @@ class Planner {
     /** What `shape`, the type of `item`, is. */
     shape(shape: Shape, item: Item): Body {
         const name = item.name;
+        this.sources.shapes.push([item, shape]);
         switch (shape.kind) {
             case 'struct':
                 return { kind: 'struct', fields: this.fields(shape, name, this.members()) };
@@ -489,6 +587,7 @@ class Planner {
             case 'alias': {
                 const texts = shape.type.kind === 'enum' ? strings(shape.type.values) : undefined;
                 if (texts !== undefined) {
+                    this.sources.words.push([item, shape.type]);
                     return { kind: 'words', words: this.words(texts, name) };
                 }
                 return { kind: 'alias', type: this.planned(shape.type, within(shape.type, name)) };
@@ -514,6 +613,7 @@ class Planner {
                 type: this.planned(field.type, `${base} ${field.name}`),
                 required: field.required,
                 doc: this.said(field.doc),
+                ...(this.#defaults ? { preset: field.preset } : {}),
             };
         });
         return { fields: written, rest: this.remaining(fields, members, base) };
@@ -572,7 +672,7 @@ class Planner {
             case 'string':
                 return { kind: 'string' };
             case 'enum':
-                return this.constants(type.values, base);
+                return this.constants(type, type.values, base);
             case 'list':
                 return { kind: 'list', item: this.planned(type.item, `${base} item`) };
             case 'tuple':
@@ -586,6 +686,13 @@ class Planner {
                 return { kind: 'map', value: this.planned(type.value, `${base} value`) };
             case 'nullable':
                 return { kind: 'nullable', inner: this.planned(type.inner, base) };
+            case 'secret': {
+                this.secret = true;
+                this.#within++;
+                const inner = this.planned(type.inner, base);
+                this.#within--;
+                return { kind: 'secret', inner };
+            }
             case 'named':
                 return { kind: 'item', item: this.named(type.name, undefined) };
             case 'inline': {
@@ -597,25 +704,26 @@ class Planner {
     }
 
     /**
-     * A closed set of `values`: a type of its own where they are strings, that type or null where
-     * `null` is among them too, and otherwise the values themselves.
+     * A closed set of `values`, the type `type`: a type of its own where they are strings, that type
+     * or null where `null` is among them too, and otherwise the values themselves.
      */
-    constants(values: readonly Constant[], base: string): Planned {
+    constants(type: Type, values: readonly Constant[], base: string): Planned {
         const texts = strings(values);
         if (texts !== undefined) {
-            return this.wordItem(texts, base);
+            return this.wordItem(type, texts, base);
         }
         // Values that are not all strings are strings and null where they are strings without it.
         const others = strings(values.filter((value) => value.kind !== 'null'));
         if (others !== undefined) {
-            return { kind: 'nullable', inner: this.wordItem(others, base) };
+            return { kind: 'nullable', inner: this.wordItem(type, others, base) };
         }
         return { kind: 'constants', values };
     }
 
-    /** An item of the strings `texts`, named after `base`. */
-    wordItem(texts: readonly string[], base: string): Planned {
+    /** An item of the strings `texts` of `type`, named after `base`. */
+    wordItem(type: Type, texts: readonly string[], base: string): Planned {
         const item = this.take(base, undefined);
+        this.sources.words.push([item, type]);
         item.body = { kind: 'words', words: this.words(texts, item.name) };
         return { kind: 'item', item };
     }
@@ -629,8 +737,9 @@ class Planner {
  */
 export function keyed(options: readonly Type[]): (string | undefined)[] | undefined {
     const keys: (string | undefined)[] = [];
-    for (const option of options) {
-        if (option.kind === 'nullable' && option.inner.kind === 'inline') {
+    for (const given of options) {
+        const option = plain(given);
+        if (option.kind === 'nullable' && plain(option.inner).kind === 'inline') {
             return undefined;
         }
         if (option.kind !== 'inline') {
@@ -656,7 +765,7 @@ export function keyed(options: readonly Type[]): (string | undefined)[] | undefi
  * its value is where `type` is that type or null, which are two types and cannot both have it.
  */
 function within(type: Type, name: string): string {
-    const inner = type.kind === 'nullable' ? type.inner : type;
+    const inner = plain(type.kind === 'nullable' ? type.inner : type);
     return inner.kind === 'enum' || inner.kind === 'inline' ? `${name} value` : name;
 }
 
@@ -682,7 +791,7 @@ export function whole(written: string): boolean {
 
 /**
  * The stem of the file the type `name` is written to in `language`: the module in Rust and Python,
- * the file in TypeScript, the class in PHP.
+ * the file in TypeScript and Go, and the class in PHP, Java and Swift.
  */
 function stemOf(language: Language, name: string): string {
     switch (language) {
@@ -694,7 +803,11 @@ function stemOf(language: Language, name: string): string {
             return cased(name, 'kebab');
         case 'python':
             return spelled(language, cased(name, 'snake'), 'variable');
+        case 'go':
+            return cased(name, 'snake');
         case 'php':
+        case 'java':
+        case 'swift':
             return name;
     }
 }
@@ -709,9 +822,12 @@ export interface Name {
 
 /** The place a field's name stands in. */
 const FIELD: Readonly<Record<Language, Place>> = {
+    go: 'member',
+    java: 'member',
     php: 'variable',
     python: 'member',
     rust: 'member',
+    swift: 'member',
     typescript: 'member',
 };
 
@@ -743,7 +859,11 @@ export class Members {
         switch (this.#taken.language) {
             case 'typescript':
                 return { name: text, wanted: undefined };
+            case 'go':
+                return this.takeCased(text, 'pascal', fallback);
             case 'php':
+            case 'java':
+            case 'swift':
                 return this.takeCased(text, 'camel', fallback);
             default:
                 return this.takeCased(text, 'snake', fallback);

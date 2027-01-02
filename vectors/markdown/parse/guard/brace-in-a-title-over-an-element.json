@@ -1,0 +1,13 @@
+{
+  "component": "markdown",
+  "case": "parse/guard/brace-in-a-title-over-an-element",
+  "input": {
+    "text": "[a](b \"{\") <X>[c</X>} ](d)\n",
+    "syntax": [
+      "mdx"
+    ]
+  },
+  "expect": {
+    "error": "crossing"
+  }
+}

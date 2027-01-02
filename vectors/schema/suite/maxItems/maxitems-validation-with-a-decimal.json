@@ -1,0 +1,24 @@
+{
+  "component": "schema",
+  "case": "suite/maxItems/maxitems-validation-with-a-decimal",
+  "input": {
+    "description": "maxItems validation with a decimal",
+    "schema": "{\"maxItems\": 2.0}",
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": "[1]"
+      },
+      {
+        "description": "too long is invalid",
+        "data": "[1, 2, 3]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false
+    ]
+  }
+}

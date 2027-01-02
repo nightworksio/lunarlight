@@ -7,11 +7,11 @@ repository, the files on its branches, and what its checks came to; for
 the packages and the activity of its owner; and their webhook
 deliveries, read into one model.
 
-Nothing here sends a request. A `Flow` asks for each request it needs
-sent and reads each answer, so the same code runs on any client, in any
-runtime and against a recording: `run` sends each request through an
-`Http`, and a caller that sends in its own way
-answers the flow itself.
+Nothing here sends a request. A `Flow` asks for each request it needs sent
+and reads each answer, so the same code runs on any client, in any runtime
+and against a recording: `lunarlight-http`'s `run`
+sends each request through an `Http`, and a caller
+that sends in its own way answers the flow itself.
 
 ```rust
 use lunarlight_forge::{Api, Flow, Forge, Token, Which};
@@ -27,7 +27,7 @@ assert_eq!(
     "https://git.example/api/v4/projects/group%2Fsubgroup%2Fapp/issues\
      ?state=opened&order_by=updated_at&sort=desc&per_page=100"
 );
-// `lunarlight_forge::run(issues, &client).await` reads them, page by page.
+// `lunarlight_http::run(issues, &client).await` reads them, page by page.
 ```
 
 What is here:
@@ -38,7 +38,7 @@ What is here:
   from a `Tokens` source and asks for again before it ends, a
   `Fixed` one the simple case; and the `Limits` its answers are read within;
   and `Repository`, one repository on it, named by its path, or on
-  GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
+  GitLab by its number. A `Forge` is `lunarlight_forges`'s, the one
   value every component names a forge by; `public_api` and
   `page_of` say where each forge's public API is and how many items a
   page of it asks for, `api_at` where an instance's API is below the
@@ -161,7 +161,7 @@ What is here:
   GitHub documents, `MOST_CHECK_SUMMARY`, `MOST_CHECK_TEXT`,
   `MOST_ANNOTATION_MESSAGE`, `MOST_ANNOTATION_TITLE` and
   `MOST_ANNOTATION_DETAILS`, and a status's to `most_status_text`,
-  on GitLab `GITLAB_MOST_STATUS_TEXT`; a longer one is
+  on GitLab `MOST_GITLAB_STATUS_TEXT`; a longer one is
   `Kind::TooLong`.
 - A repository's contents and how it is kept: its `Details`, who may
   see it, its topics, its default branch and the `MergeMethods` it
@@ -173,7 +173,8 @@ What is here:
   path, whose time is when the path last changed; and a file at any
   reference with its `ETag`, or as its `Raw` bytes alone.
 - Administration: an app's installations and an app by its slug, an
-  `AppInfo`; a GitLab namespace's `NamespaceKind`; an account's
+  `AppInfo`; a GitLab namespace's `NamespaceKind` and a `Group` by
+  its path; an account's
   access as one `AccessLevel` of a `Permission`; a GitLab token's
   account and scopes in its `TokenInfo`, each `GranularScope` with
   what it reaches; GitHub's `WorkflowPermissions` and
@@ -198,7 +199,18 @@ What is here:
   list of more addresses than `MOST_EMAILS` is `Kind::TooLong`.
   `Api::login` reads the account alone in one request, a flow that is
   `ReadingLogin` a `Login`: its number, its login and its name, and
-  on GitLab with a job token the account whose job it is.
+  on GitLab with a job token the account whose job it is; on GitHub an
+  app installation's token is asked of the GraphQL API in a second.
+  `Api::account` and `Api::account_by_id` read any other account so, a
+  flow that is `ReadingAccount`, by its login or its number.
+- What a token may do: `Api::token_scopes`, a flow that is
+  `ReadingScopes`, reads its `TokenScopes`, and
+  `TokenScopes::of_github` those any answer of GitHub's names in a
+  header. A token of no scopes is told from one whose forge tells none,
+  as a GitHub App's.
+- A pull request's commits: `Repository::pull_commits` lists them, and a
+  list as long as GitHub's longest, `MOST_GITHUB_PULL_COMMITS`, is never
+  whole. Whom a commit names as its author is what its maker typed.
 - An answer that is not the JSON it should be is refused with the member
   that did not read, `Error::detail`, by the name this crate reads it by
   and never with what the answer holds, which may be a secret.
@@ -249,6 +261,11 @@ What is here:
   `Narrowing` it to some repositories and permissions, which
   `InstallationToken::within` holds GitHub's answer to; and
   `Revoking` revokes the token with itself once it is done with.
+- The same kept for a program: `Api::minting` and `Minting::through`
+  make the `InstallationTokens` a `Renewing` client asks for a token
+  each time the one it holds nears its end, or GitHub refuses it. The
+  private key, the JWT and each token are shown by nothing, and go to the
+  API's own host alone.
 - The answers, read into one shape whichever forge wrote them: an
   issue's or a pull request's `State`, its `Account`s, a commit's
   `Person`s. A forge that has no word for something says nothing of
@@ -282,7 +299,8 @@ says what went wrong by its `Kind`.
 
 Whether a delivery came from its forge is `lunarlight-webhook`'s to
 verify, and a delivery is read once it is: its headers name the forge,
-the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB` or
+the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB`, or
+`vendors::GITLAB_TOKEN` for a hook made with the older secret token, or
 `vendors::FORGEJO_GITEA`) and the key that `webhook::verify` checks the
 headers and the body with, and the body is read after.
 
@@ -300,6 +318,18 @@ let body = br#"{"ref": "refs/tags/v1.0.0", "before": "00000000000000000000000000
 let event = delivery.read(body)?;
 assert!(matches!(&event, Event::Push(push) if push.tag() == Some("v1.0.0") && push.created()));
 ```
+
+Each family of calls is a feature, named as the TypeScript twin's
+packages are, and every one is on by default. A caller that needs some
+leaves the default out and names them. The core, `Api`,
+`Repository`, `Owner` and the tokens among it, is always there.
+
+- `pulls`: pull requests past opening one, and the merge queue asked of.
+- `ci`: CI past a commit's checks.
+- `contents`: a repository's contents and how it is kept.
+- `admin`: administration and owners.
+- `graphql`: a caller's own GraphQL.
+- `events`: webhook deliveries.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

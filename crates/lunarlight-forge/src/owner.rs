@@ -50,13 +50,18 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
-    /// is read, or holds a `/`, or on GitLab where it holds a name that is
-    /// empty, `.` or `..`, or more names than a group's path.
+    /// is read, or holds a character no login of the forge has, as
+    /// [`user`](Self::user) says, or on GitLab where it holds a name that
+    /// is empty, `.` or `..`, or more names than a group's path.
     pub fn organization(&self, login: &str) -> Result<Owner, Error> {
         let url = match self.forge() {
             Forge::GitLab => format!("{}/groups/{}", self.base(), group_segment(login)?),
             Forge::GitHub | Forge::Forgejo => {
-                format!("{}/orgs/{}", self.base(), login_segment(login)?)
+                format!(
+                    "{}/orgs/{}",
+                    self.base(),
+                    login_segment(self.forge(), login)?
+                )
             }
         };
         Ok(self.owner(login, OwnerKind::Organization, url))
@@ -64,12 +69,24 @@ impl Api {
 
     /// The user `login` names.
     ///
+    /// A login is written into searches as well as paths, where a space or a
+    /// `:` would begin another term and ask for more than the owner's. So one
+    /// is taken only in the characters its forge names accounts by: ASCII
+    /// letters and digits, `-` and `_`, and on GitHub an app's `[bot]` at the
+    /// end; on GitLab `.` as well; and on Forgejo `.`, and the `@`, `:` and
+    /// letters past ASCII of an account federated from another server, such
+    /// as `@ana@example.com`.
+    ///
     /// # Errors
     ///
     /// [`Kind::BadName`] where `login` is empty, `.` or `..`, longer than
-    /// is read, or holds a `/`.
+    /// is read, or holds a character no login of the forge has.
     pub fn user(&self, login: &str) -> Result<Owner, Error> {
-        let url = format!("{}/users/{}", self.base(), login_segment(login)?);
+        let url = format!(
+            "{}/users/{}",
+            self.base(),
+            login_segment(self.forge(), login)?
+        );
         Ok(self.owner(login, OwnerKind::User, url))
     }
 
@@ -83,14 +100,41 @@ impl Api {
     }
 }
 
-/// `login` as one segment of a path.
+/// What ends the login of a GitHub app's own account, such as
+/// `dependabot[bot]`.
+const BOT: &str = "[bot]";
+
+/// Whether `login` holds only the characters `forge` names an account by.
+///
+/// GitHub's are letters, digits and dashes, and an `_` before the short code
+/// of a managed user's enterprise
+/// (<https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication>).
+/// GitLab's add a `.` (<https://docs.gitlab.com/user/reserved_names/>), and
+/// so do Forgejo's and Gitea's, and Forgejo names an account of another
+/// server by its handle, whose letters may be of any script: nothing it is
+/// asked by a login reads one of them as more than a letter.
+fn names_on(forge: Forge, login: &str) -> bool {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_');
+    match forge {
+        Forge::GitHub => {
+            let login = login.strip_suffix(BOT).unwrap_or(login);
+            !login.is_empty() && login.bytes().all(plain)
+        }
+        Forge::GitLab => login.bytes().all(|byte| plain(byte) || byte == b'.'),
+        Forge::Forgejo => login
+            .bytes()
+            .all(|byte| plain(byte) || matches!(byte, b'.' | b'@' | b':') || !byte.is_ascii()),
+    }
+}
+
+/// `login`, an account's on `forge`, as one segment of a path.
 ///
 /// # Errors
 ///
 /// [`Kind::BadName`] where it is empty, `.` or `..`, longer than is read,
-/// or holds a `/`.
-pub(crate) fn login_segment(login: &str) -> Result<String, Error> {
-    if login.contains('/') {
+/// or holds a character no login of the forge has, a `/` among them.
+pub(crate) fn login_segment(forge: Forge, login: &str) -> Result<String, Error> {
+    if !names_on(forge, login) {
         return Err(Error::new(Kind::BadName));
     }
     segment(login)
@@ -102,13 +146,16 @@ pub(crate) fn login_segment(login: &str) -> Result<String, Error> {
 /// # Errors
 ///
 /// [`Kind::BadName`] where it is longer than is read, or holds a name that
-/// is empty, `.` or `..`, or more names than a group's path.
+/// is empty, `.` or `..` or has a character no GitLab name has, or more
+/// names than a group's path.
 pub(crate) fn group_segment(path: &str) -> Result<String, Error> {
     // The length is held first, so a path of many `/` is never split into
     // as many names.
     let held = path.len() <= MOST_PATH
         && path.split('/').count() < MOST_GITLAB_NAMES
-        && path.split('/').all(is_segment_value);
+        && path
+            .split('/')
+            .all(|name| is_segment_value(name) && names_on(Forge::GitLab, name));
     if !held {
         return Err(Error::new(Kind::BadName));
     }
@@ -169,8 +216,20 @@ mod tests {
             (
                 Api::github(),
                 OwnerKind::User,
-                "octo cat",
-                "https://api.github.com/users/octo%20cat",
+                "octo-cat_acme",
+                "https://api.github.com/users/octo-cat_acme",
+            ),
+            (
+                Api::github(),
+                OwnerKind::User,
+                "dependabot[bot]",
+                "https://api.github.com/users/dependabot%5Bbot%5D",
+            ),
+            (
+                Api::codeberg(),
+                OwnerKind::User,
+                "@zoë.b-c_1@example.com:8443",
+                "https://codeberg.org/api/v1/users/%40zo%C3%AB.b-c_1%40example.com%3A8443",
             ),
             (
                 Api::codeberg(),
@@ -181,8 +240,8 @@ mod tests {
             (
                 Api::gitlab(),
                 OwnerKind::Organization,
-                "group/sub",
-                "https://gitlab.com/api/v4/groups/group%2Fsub",
+                "group/sub-a_b.c",
+                "https://gitlab.com/api/v4/groups/group%2Fsub-a_b.c",
             ),
             (
                 Api::gitlab(),
@@ -228,5 +287,33 @@ mod tests {
         ] {
             assert_eq!(refused.unwrap_err().reason(), Kind::BadName);
         }
+    }
+
+    #[test]
+    fn a_login_that_would_add_to_what_is_asked_is_refused() {
+        for (api, login) in [
+            (Api::github(), "acme user:victim"),
+            (Api::github(), "acme:victim"),
+            (Api::github(), "acme\"victim"),
+            (Api::github(), "acme.app"),
+            (Api::github(), "acmé"),
+            (Api::github(), "[bot]"),
+            (Api::github(), "a[bot]b"),
+            (Api::gitlab(), "acme victim"),
+            (Api::gitlab(), "@acme"),
+            (Api::gitlab(), "acme:victim"),
+            (Api::gitlab(), "acmé"),
+            (Api::gitlab(), "acme[bot]"),
+            (Api::codeberg(), "acme victim"),
+            (Api::codeberg(), "acme\tvictim"),
+            (Api::codeberg(), "acme&victim"),
+            (Api::codeberg(), "acme[bot]"),
+        ] {
+            for refused in [api.organization(login), api.user(login)] {
+                assert_eq!(refused.unwrap_err().reason(), Kind::BadName, "{login}");
+            }
+        }
+        let grouped = Api::gitlab().organization("group/sub group");
+        assert_eq!(grouped.unwrap_err().reason(), Kind::BadName);
     }
 }

@@ -39,20 +39,21 @@ A box is ticked once its batch passes.
     theirs, and so have `egress`, `glob` and `mail`, whose words some of
     them end an error in, and `tuf` and `typed`. So have `open`, `claim`,
     `daemon`, `daemon-std`, `aws-lambda`, `pace`, `socket`, `trace`,
-    `webhook-sender` and `browser`. Left are `ask`, `aws`, `chat`, `doctor`,
-    `files-forge`, `files-std`, `forge`, `gateway`, `llm`, `mcp-tokio`,
-    `moth-cli`, `moth-lambda`, `moth-workers`, `native`, `oci`, `registry`
-    and `translate`;
+    `webhook-sender`, `browser`, `chat`, `doctor`, `forge`, `moth-cli` and
+    `ledger`, and `ask`, `aws`, `gateway`, `llm`, `native`, `oci`, `registry`,
+    `translate`, `audit` and `contract`. Left are `files-forge`, `files-std`,
+    `log`, `mcp-tokio`, `moth-azure`, `moth-fastly`, `moth-fetch-handler`,
+    `moth-hyper`, `moth-lambda`, `moth-workers`, `prompt`, `store-forge` and
+    `wrangler`;
   - whoever builds it stays in English: `codegen`, `arch`, `check`,
     `bundle`, `shots`, `testkit`, `shortcuts`, `parts`, `spa`, `moth-spa`,
     `moth-queue`, `redact`, `clock`, `lock`, `bytes` and
     `crypto-rustcrypto`, whose errors a builder alone reads.
 
-## Translating with Reef
+## Translating with a tool
 
-Lunarlight and Reef build on each other: Reef reads and writes
-Lunarlight's catalogs in place, and Lunarlight's own Reef settings live
-here. Reef's side is a `lunarlight` format, in Reef.
+A translation tool reads and writes Lunarlight's catalogs in place, by a
+format of its own for them, and the settings it reads live here.
 
 - [ ] **P9.219 Every Dutch message reviewed.** (S) Each `messages/nl.toml`
       says `state = "reviewed"`, and its head no longer says no reader
@@ -60,15 +61,15 @@ here. Reef's side is a `lunarlight` format, in Reef.
 - [ ] **P9.220 The shape of a catalog is public.** (S) The TOML keys and
       the hash of the English are documented as a shape that changes only
       as a breaking change.
-- [ ] **P9.221 Reef's settings, in Lunarlight.** (S) `reef.toml`,
-      `glossary.toml` and a scheduled workflow running `reef check`, once
-      Reef reads the format. The workflow is never a required check, since
-      Reef is built on Lunarlight.
+- [ ] **P9.221 The tool's settings, in Lunarlight.** (S) Its settings
+      file, `glossary.toml` and a scheduled workflow running its check, once
+      it reads the format. The workflow is never a required check, since
+      the tool is built on Lunarlight.
 - [ ] **P9.222 The generator lists a crate's languages.** (M) Each crate's
       `MESSAGES` is written from the files present, not by hand. Before a
       second language.
 - [ ] **P9.223 A language behind a feature.** (M) Each language a crate
       speaks beyond English is a feature of its own. Before a second
       language.
-- [ ] **P9.224 Reef translates into one pull request.** (S) The scheduled
-      workflow runs `reef translate` once an engine is chosen, after 0.1.0.
+- [ ] **P9.224 The tool translates into one pull request.** (S) The
+      scheduled workflow runs it once an engine is chosen, after 0.1.0.

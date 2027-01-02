@@ -65,9 +65,11 @@ pub enum Reason {
     /// GitHub: the pattern starts with `\#`, which GitHub does not read as
     /// an escaped `#`.
     EscapedComment,
-    /// GitHub: the pattern holds `[`, and GitHub reads no class.
+    /// GitHub: the pattern holds a `[` with no `\` before it, and GitHub
+    /// reads no class.
     Class,
-    /// GitHub: the pattern holds `\`, and GitHub reads no escape.
+    /// GitHub: the pattern holds a `\` before something GitHub does not read
+    /// one before.
     Escape,
     /// GitHub: the pattern names no path, as `/` alone does, or holds an
     /// empty segment, `//`.

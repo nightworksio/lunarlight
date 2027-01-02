@@ -119,14 +119,14 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// use http::request::Parts;
 /// use lunarlight_moth::{Fails, Peer, RateLimits};
 /// use lunarlight_store::{Limit, Limiter, Rate};
-/// use lunarlight_testkit::{FakeClock, FakeKv};
+/// use lunarlight_testkit::{FakeKv, StoppedClock};
 ///
 /// /// The client a sign-in is sent from: the one route a guess is made at.
 /// fn signing_in(request: &Parts) -> Option<String> {
 ///     (request.uri.path() == "/sign-in").then(|| Peer::subject_of(request)).flatten()
 /// }
 ///
-/// let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), vec!["limits".to_owned()]);
+/// let limiter = Limiter::new(FakeKv::default(), StoppedClock::default(), vec!["limits".to_owned()]);
 /// let per_client = Limit::new("per-client", Rate::every(Duration::from_millis(100)).burst(50));
 /// let sign_in = Limit::new("sign-in", Rate::every(Duration::from_secs(60)).burst(5));
 /// let limits = RateLimits::new(limiter)

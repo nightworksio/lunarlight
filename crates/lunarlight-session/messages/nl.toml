@@ -18,21 +18,6 @@ message = "een origin is geen URL van https of http met een host"
 state = "reviewed"
 source = "a4590e70e5dcaf79"
 
-[unmade.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken"
-state = "reviewed"
-source = "b8ef58eaf4c1476e"
-
-[because.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "reviewed"
-source = "cc7e016934844df5"
-
-[thrown.unrandom]
-message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
-state = "reviewed"
-source = "cc7e016934844df5"
-
 [explained.refused]
 message = "Er is niets gedaan van wat het verzoek vroeg."
 state = "reviewed"
@@ -82,11 +67,6 @@ source = "8489d95bc3134581"
 message = "Noem elke origin zoals een browser dat doet, zoals `https://notes.example`."
 state = "reviewed"
 source = "c2780271784e2e81"
-
-[explained.unrandom.what]
-message = "Er konden geen willekeurige bytes worden getrokken."
-state = "reviewed"
-source = "309841df84b30683"
 
 [explained.unrandom.todo]
 message = "Controleer of de host een bron van willekeurige bytes heeft; van een zwakkere wordt geen id gemaakt."

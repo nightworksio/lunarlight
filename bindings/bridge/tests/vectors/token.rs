@@ -1,10 +1,9 @@
 //! `vectors/token/`, through the surface's `token` module: every key, token
 //! and code handed as a secret beside the request, as a binding hands
-//! them, and every instant crossing as its milliseconds or seconds.
+//! them.
 
 #![cfg(feature = "token")]
 
-use jiff::Timestamp;
 use lunarlight_testkit::vectors::{self, Vector};
 use lunarlight_token::Totp;
 use serde_json::{Value, json};
@@ -14,6 +13,7 @@ use crate::surface::secret::Secret;
 use crate::surface::token::{
     code_holds, code_kept, code_mint, hash, mint, random, read_token, totp_check, totp_code,
 };
+use crate::time;
 
 /// The directory of the vectors, read whole when the test runs.
 const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/token");
@@ -39,20 +39,26 @@ impl Lent {
     }
 }
 
-/// The milliseconds of an instant a vector writes in RFC 3339.
-fn milliseconds(value: &Value) -> i64 {
-    value
-        .as_str()
-        .unwrap()
-        .parse::<Timestamp>()
-        .unwrap()
-        .as_millisecond()
+/// The text of `value`, a secret's bytes.
+fn text(value: impl AsRef<[u8]>) -> String {
+    String::from_utf8(value.as_ref().to_vec()).unwrap()
 }
 
-/// An instant of whole seconds as a vector writes it: to the second, in UTC.
-fn instant(value: &Value) -> Value {
-    let at = Timestamp::from_second(value.as_i64().unwrap()).unwrap();
-    json!(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+/// The JSON `json` of an answer, each secret it names by its place among
+/// `secrets`, `{ "secret": n }`, written as its text: what the vectors
+/// expect, where a binding hands each over as a handle.
+fn shown(json: &str, secrets: &[Secret]) -> Value {
+    let mut answer: Value = serde_json::from_str(json).unwrap();
+    for field in ["token", "code"] {
+        if let Some(place) = answer
+            .get(field)
+            .map(|placed| placed["secret"].as_u64().unwrap())
+        {
+            let secret = &secrets[usize::try_from(place).unwrap()];
+            answer[field] = json!(text(secret.expose()));
+        }
+    }
+    answer
 }
 
 fn unhexed(value: &Value) -> Vec<u8> {
@@ -102,7 +108,7 @@ fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
     if case.starts_with("totp/check/") {
         let mut request = json!({
             "secret": lent.lend(input["secret"].as_str().unwrap()),
-            "now": milliseconds(&input["now"]),
+            "now": time::json(time::instant(&input["now"])),
             "presented": lent.lend(input["presented"].as_str().unwrap()),
         });
         for optional in ["digits", "after"] {
@@ -120,15 +126,16 @@ fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
     if let Some(digits) = input.get("digits") {
         request["digits"] = digits.clone();
     }
-    let code = totp_code(&request.to_string(), &lent.all())?;
+    let code = text(totp_code(&request.to_string(), &lent.all())?.expose());
     if !case.starts_with("totp/base32/") {
-        return Ok(serde_json::from_str(&code).unwrap());
+        return Ok(json!(code));
     }
     // The bridge carries no writing of a secret: a secret as it is
     // written works out the same code as the spelling that was read.
     let written = expected_base32(input["secret"].as_str().unwrap());
     let again = json!({ "secret": lent.lend(&written), "step": 0 });
-    assert_eq!(totp_code(&again.to_string(), &lent.all()).ok(), Some(code));
+    let again = totp_code(&again.to_string(), &lent.all()).unwrap();
+    assert_eq!(text(again.expose()), code);
     Ok(json!(written))
 }
 
@@ -143,20 +150,15 @@ fn answer(case: &str, input: &Value) -> Value {
                 "signing": lent.key(&input["signing"]),
                 "purpose": input["purpose"],
                 "lasts": input["lasts"],
-                "now": milliseconds(&input["now"]),
+                "now": time::json(time::instant(&input["now"])),
             });
             for optional in ["subject", "issuer", "audience"] {
                 if let Some(given) = input.get(optional) {
                     request[optional] = given.clone();
                 }
             }
-            mint(&request.to_string(), &unhexed(&input["nonce"]), &lent.all()).map(|written| {
-                let mut minted: Value = serde_json::from_str(&written).unwrap();
-                for at in ["issued", "expires"] {
-                    minted[at] = instant(&minted[at]);
-                }
-                minted
-            })
+            mint(&request.to_string(), &unhexed(&input["nonce"]), &lent.all())
+                .map(|answer| time::told(shown(answer.json(), answer.secrets())))
         }
         "read" | "once" => {
             let keys: Vec<Value> = input["keys"]
@@ -168,7 +170,7 @@ fn answer(case: &str, input: &Value) -> Value {
             let mut request = json!({
                 "keys": keys,
                 "purpose": input["purpose"],
-                "now": milliseconds(&input["now"]),
+                "now": time::json(time::instant(&input["now"])),
                 "token": lent.lend(input["token"].as_str().unwrap()),
             });
             for optional in ["leeway", "issuer", "audience", "written"] {
@@ -176,29 +178,27 @@ fn answer(case: &str, input: &Value) -> Value {
                     request[optional] = given.clone();
                 }
             }
-            read_token(&request.to_string(), &lent.all()).map(|written| {
-                let mut claims: Value = serde_json::from_str(&written).unwrap();
-                for at in ["issued", "expires", "until"] {
-                    claims[at] = instant(&claims[at]);
-                }
-                claims
-            })
+            read_token(&request.to_string(), &lent.all())
+                .map(|written| time::told(serde_json::from_str(&written).unwrap()))
         }
         "hash" => {
             let mut request = json!({ "token": lent.lend(input["token"].as_str().unwrap()) });
             if case.starts_with("hash/read/") {
                 request["written"] = input["written"].clone();
             }
+            if case.starts_with("hash/hex/") {
+                request["hex"] = input["hex"].clone();
+            }
             hash(&request.to_string(), &lent.all())
                 .map(|written| serde_json::from_str(&written).unwrap())
         }
         "random" => {
-            random(&unhexed(&input["drawn"])).map(|written| serde_json::from_str(&written).unwrap())
+            random(&unhexed(&input["drawn"])).map(|answer| shown(answer.json(), answer.secrets()))
         }
         "code" if case.starts_with("code/mint/") => {
             let request = coding(input, &mut lent);
-            code_mint(&request.to_string(), &unhexed(&input["drawn"]), &lent.all()).map(|written| {
-                let minted: Value = serde_json::from_str(&written).unwrap();
+            code_mint(&request.to_string(), &unhexed(&input["drawn"]), &lent.all()).map(|answer| {
+                let minted = shown(answer.json(), answer.secrets());
                 // The code minted is kept as the keeping of it writes it.
                 let mut again = coding(input, &mut lent);
                 again["code"] = lent.lend(minted["code"].as_str().unwrap());

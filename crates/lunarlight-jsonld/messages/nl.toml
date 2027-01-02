@@ -15,16 +15,16 @@ source = "23b21674442c73d7"
 
 [stop.too_large]
 message = """
-.input {$limit :integer useGrouping=never}
-.match $limit
-1 {{de pagina is groter dan {$limit :integer useGrouping=never} byte}}
-* {{de pagina is groter dan {$limit :integer useGrouping=never} bytes}}
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{de pagina is groter dan {$most :integer useGrouping=never} byte}}
+* {{de pagina is groter dan {$most :integer useGrouping=never} bytes}}
 """
 state = "reviewed"
 source = "ccc6a2e7bb6c00f9"
 
 [stop.too_deep]
-message = "de pagina nest haar elementen dieper dan {$limit :integer useGrouping=never}"
+message = "de pagina nest haar elementen dieper dan {$most :integer useGrouping=never}"
 state = "reviewed"
 source = "385bab3dba7e094d"
 
@@ -32,11 +32,6 @@ source = "385bab3dba7e094d"
 message = "de pagina eindigt midden in een tag"
 state = "reviewed"
 source = "5917391837aa2bcf"
-
-[at.byte]
-message = "{$what}, bij byte {$byte :integer useGrouping=never}"
-state = "reviewed"
-source = "85d46567efb831a5"
 
 [explained.duration.what]
 message = "De tijdsduur is niet geldig."

@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use lunarlight_lines::{Lines, Place};
@@ -14,6 +15,7 @@ use crate::drawn::MarkerKey;
 use crate::error::{RuleError, TooMany};
 use crate::keys::{Keys, is_count, means_otherwise};
 use crate::report::Report;
+use crate::rules::marked::Showing;
 use crate::rules::{OVERLONG, Rules};
 use crate::shape::Shape;
 use crate::sighting::Sighting;
@@ -35,6 +37,10 @@ pub struct Builder {
     keys: Keys,
     shapes: Option<Vec<Shape>>,
     known: Vec<Secret<String>>,
+    /// Known values that a text of their own replaces. The text may hold one,
+    /// until it is refused, so it is held as a secret too.
+    replaced: Vec<(Secret<String>, Vec<Secret<String>>)>,
+    shortest_known: NonZeroUsize,
     references: Option<Keys>,
     marker_key: Option<MarkerKey>,
 }
@@ -54,9 +60,10 @@ impl Builder {
     /// this is: the form a secret is shown in and a reference is read in.
     ///
     /// It is refused, as [`RuleError::Marker`], where it is not one line,
-    /// is blank, or ends the way it or another marker the redactor writes
-    /// begins, as `x[` does before `[REDACTED:NAME]`: what is before such a
-    /// one would be read as a marker of its own.
+    /// is blank, is shorter than 3 bytes, or ends the way it or another
+    /// marker the redactor writes begins, as `ab[` does before
+    /// `[REDACTED:NAME]`: what is before such a one would be read as a
+    /// marker of its own.
     #[must_use]
     pub fn marker(mut self, marker: &str) -> Self {
         marker.clone_into(&mut self.marker);
@@ -165,14 +172,64 @@ impl Builder {
         self
     }
 
-    /// Removes these exact values, and no others, wherever they are written.
+    /// Removes these exact values, and no others, wherever they are written:
+    /// as they are, and in each line as it reads with its escapes decoded, as
+    /// a URL (`%2f` or `%2F`), a form (`+` for a space) and a JSON string
+    /// (`\u00e9`, `\/`) write them. What an encoder chose to escape, and in
+    /// which case it wrote the digits, does not matter.
     ///
     /// Hand over credentials and nothing beside them. An account's provider or
     /// its address is not a secret, and looking for it takes an ordinary word
-    /// out of every line. A blank value is left out.
+    /// out of every line. A blank value is left out, and so is one shorter than
+    /// [`shortest_known`](Self::shortest_known) says, which
+    /// [`Redactor::left_out`] tells of.
     #[must_use]
     pub fn known(mut self, known: Vec<Secret<String>>) -> Self {
         self.known = known;
+        self
+    }
+
+    /// Also removes `known`, each written as `replacement` and not as the
+    /// marker, beside the values of [`known`](Self::known) and of every other
+    /// call: one fixed text for some values, in the same redactor.
+    ///
+    /// It is a marker as [`marker`](Self::marker) is: one already in a text is
+    /// left as it is, and no rule reads into it or across it, so redacting
+    /// twice is redacting once. It is written so whatever
+    /// [`named_known`](Self::named_known) and [`marker_key`](Self::marker_key)
+    /// say, and a report counts the value by its name.
+    ///
+    /// Where a marker stands for several matches, the replacement is written
+    /// where every known value among them has that one, also with what a key or
+    /// a shape took beside them. Where known values of two replacements, or of
+    /// one and none, overlap, the marker is written: neither text is true of
+    /// both. A value given here and to [`known`](Self::known) is one of these
+    /// alone. Under a key in a document, the value is written as the marker, as
+    /// the whole of it goes.
+    ///
+    /// [`build`](Self::build) refuses it, as [`RuleError::Replacement`], where
+    /// a marker would be refused, where it and another marker the redactor
+    /// writes begin or end as the other does, or where it holds a known value,
+    /// escaped or not, which it would show wherever it is written.
+    #[must_use]
+    pub fn known_as(mut self, replacement: &str, known: Vec<Secret<String>>) -> Self {
+        self.replaced.push((Secret::new(replacement), known));
+        self
+    }
+
+    /// Looks for no known value shorter than `shortest` characters: one letter
+    /// stands for every such letter of a text. One character, unless this is
+    /// called.
+    ///
+    /// Such a value is **shown**, so a caller is told of each:
+    /// [`Redactor::left_out`] names them. It bounds every known value, those of
+    /// [`known_as`](Self::known_as) and those a [`Learned`](crate::Learned)
+    /// adds too. A `Learned` leaves its own out by the length it was made
+    /// with, silently and before these rules see them, so the longer of the
+    /// two lengths holds for what is learned.
+    #[must_use]
+    pub fn shortest_known(mut self, shortest: NonZeroUsize) -> Self {
+        self.shortest_known = shortest;
         self
     }
 
@@ -185,15 +242,41 @@ impl Builder {
     ///
     /// # Errors
     ///
-    /// [`RuleError`] where the marker cannot stand for a credential, or the
-    /// known values are too many to look for.
+    /// [`RuleError`] where the marker or a replacement cannot stand for a
+    /// credential, or the known values are too many to look for.
     pub fn build(&self) -> Result<Redactor, RuleError> {
         let shapes = self.shapes.clone().map_or_else(Shape::standard, Ok)?;
+        let replaced = self.replaced.iter().flat_map(|(text, known)| {
+            let text = text.expose().as_str();
+            known.iter().map(move |secret| (secret, Some(text)))
+        });
+        let own: BTreeSet<&str> = self
+            .replaced
+            .iter()
+            .flat_map(|(_, known)| known)
+            .map(|secret| secret.expose().as_str())
+            .collect();
+        let (long, short): (Vec<_>, Vec<_>) = self
+            .known
+            .iter()
+            .filter(|secret| !own.contains(secret.expose().as_str()))
+            .map(|secret| (secret, None))
+            .chain(replaced)
+            .partition(|(secret, _)| secret.expose().chars().count() >= self.shortest_known.get());
+        // A blank one was never set, and is none to tell of.
+        let left_out = short
+            .into_iter()
+            .filter(|(secret, _)| !secret.expose().trim().is_empty())
+            .map(|(secret, _)| secret.name().map(str::to_owned))
+            .collect();
+        let known: Vec<Secret<String>> = long.iter().map(|(secret, _)| (*secret).clone()).collect();
+        let replaced = long.into_iter().map(|(_, text)| text).collect();
         Ok(Redactor {
+            left_out,
             rules: Arc::new(Rules::new(
                 &self.marker,
-                &self.known,
-                self.named_known,
+                &known,
+                Showing::by_name(self.named_known).replacing(replaced),
                 self.keys.clone(),
                 shapes,
                 self.references.clone(),
@@ -210,6 +293,7 @@ impl Builder {
 #[derive(Debug, Clone)]
 pub struct Redactor {
     rules: Arc<Rules>,
+    left_out: Arc<[Option<String>]>,
 }
 
 impl Redactor {
@@ -222,6 +306,8 @@ impl Redactor {
             keys: Keys::credentials().and(Keys::private_content()),
             shapes: None,
             known: Vec::new(),
+            replaced: Vec::new(),
+            shortest_known: NonZeroUsize::MIN,
             references: None,
             marker_key: None,
         }
@@ -253,7 +339,21 @@ impl Redactor {
     pub fn handing(&self, handed: &[Secret<String>]) -> Result<Self, RuleError> {
         Ok(Self {
             rules: Arc::new(self.rules.handing(handed)?),
+            left_out: Arc::clone(&self.left_out),
         })
+    }
+
+    /// The names of the known values this redactor does not look for, as each
+    /// is shorter than [`Builder::shortest_known`] says: nothing for one
+    /// without a name, and never a value. Each of them is shown wherever it is
+    /// written, so a caller that finds any here warns of it, or refuses to go
+    /// on. Those of [`Builder::known`] come first, in their order.
+    ///
+    /// A blank value is none of them: a credential that was never set. Nor is
+    /// one that a [`Learned`](crate::Learned) left out by its own length.
+    #[must_use]
+    pub fn left_out(&self) -> &[Option<String>] {
+        &self.left_out
     }
 
     /// `text` without what its rules match, borrowed where there is nothing to
@@ -325,7 +425,8 @@ impl Redactor {
     }
 
     /// Whether `text` is a marker and nothing else: the one this redactor
-    /// writes, or, where it draws its markers, a drawn one of any key. A host
+    /// writes, a text it replaces a known value by, or, where it draws its
+    /// markers, a drawn one of any key. A host
     /// that walks a value of its own tells by it that a field was removed. A
     /// marker that names a secret is none of these.
     #[must_use]
@@ -385,6 +486,32 @@ impl Redactor {
         Ok(())
     }
 
+    /// The field `name` of an object and `value` under it, as
+    /// [`Redactor::value`] reads one of an object, adding what fired to
+    /// `report`.
+    ///
+    /// For a host that walks a value of its own, which is more than JSON: one
+    /// question answers the name to show, whether a key removed what is under
+    /// it, and what is left of it. A list or an object of the host's is asked
+    /// about as an empty one, and is the host's to walk where it is left: a
+    /// key that removes the empty one removes any, as nothing in a list or an
+    /// object spares it.
+    ///
+    /// A `value` that holds more than [`MOST_VALUES`] goes whole, as what was
+    /// not read is not shown.
+    #[must_use]
+    pub fn field(&self, name: &str, value: Value, report: &mut Report) -> Field {
+        let (name, value) = self.judged(name, value, report);
+        let value = match value {
+            Ok(mut value) => match self.value_reported(&mut value, report) {
+                Ok(()) => Under::Left(value),
+                Err(TooMany) => Under::Removed(self.rules.marker().to_owned()),
+            },
+            Err(marker) => Under::Removed(marker),
+        };
+        Field { name, value }
+    }
+
     /// Whether `other` is this redactor, or a clone of it.
     #[cfg(test)]
     pub(crate) fn shares(&self, other: &Self) -> bool {
@@ -441,7 +568,7 @@ impl Redactor {
             Value::Object(fields) => {
                 let within = depth.saturating_add(1);
                 for (name, value) in fields {
-                    if let (_, Ok(value)) = self.field(&name, value, report) {
+                    if let (_, Ok(value)) = self.judged(&name, value, report) {
                         unread.push(Unread::Gone(value, within));
                     }
                 }
@@ -464,7 +591,7 @@ impl Redactor {
         // The names whose values are still to be read where they are.
         let mut kept = BTreeSet::new();
         for (name, value) in std::mem::take(fields) {
-            let (shown, value) = self.field(&name, value, report);
+            let (shown, value) = self.judged(&name, value, report);
             if fields.contains_key(&shown) {
                 let before = fields.insert(shown.clone(), Value::from(self.rules.marker()));
                 let before = before.filter(|_| kept.remove(&shown));
@@ -489,7 +616,7 @@ impl Redactor {
     /// The name a field is shown by, and its value where no key's rule
     /// removed it, or the marker that stands for it where one did, counted
     /// unless the value was a marker already.
-    fn field(
+    fn judged(
         &self,
         name: &str,
         value: Value,
@@ -538,6 +665,27 @@ impl Redactor {
         };
         (shown, Err(marker))
     }
+}
+
+/// A field of an object without what the rules match, as [`Redactor::field`]
+/// answers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Field {
+    /// The name it is shown by: a name is text like any other.
+    pub name: String,
+    /// What is under it.
+    pub value: Under,
+}
+
+/// What is under a field once the rules have read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Under {
+    /// A key removed it, and this stands for it. It was not read, and is none
+    /// of the [`MOST_VALUES`] a value may hold.
+    Removed(String),
+    /// No key did, and this is left of it.
+    Left(Value),
 }
 
 /// The most lists and objects a value is read through. A list or an object

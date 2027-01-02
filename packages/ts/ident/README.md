@@ -54,6 +54,10 @@ number are one value.
   unless `withTrunk` says otherwise, or none) and its exit prefix (`00`
   unless `withExit` says otherwise). `dialledFrom` gives the digits
   dialled for a number in a country.
+- `dotAtom`, `beyondAscii`, `hides`, `ATEXT` and `HIDDEN` are the
+  grammar of an email address's local part that `schema`, `mail` and
+  `prose` read an address by: no character that hides or reorders text
+  is part of one.
 - Without each country's numbering plan, nothing here tells where a
   phone number's calling code ends, whether the number is given out, or
   whether it reaches a mobile.

@@ -25,7 +25,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+use lunarlight_testkit::{FakeRandom, StoppedClock, answered};
 use lunarlight_token::{Expect, Hash, Keys, Mint, Signing};
 
 // RFC 8037's Ed25519 key of appendix A, which is no credential, is read from
@@ -87,7 +87,7 @@ fuzz_target!(|case: Case| {
     .expect("the key signs");
 
     let now = Timestamp::new(case.now, case.nanos).unwrap_or(Timestamp::UNIX_EPOCH);
-    let clock = FakeClock::at(now);
+    let clock = StoppedClock::at(now);
     let crypto = RustCrypto::new(FakeRandom::seeded(1));
     let expect = Expect::new(&case.expected).leeway(Duration::from_secs(case.leeway));
 

@@ -6,7 +6,7 @@ use crate::caller::nightworksio::lunarlight::statement as wit;
 refused!(wit::Failure);
 
 pub fn detect(bytes: &[u8]) -> Option<String> {
-    let format = serde_json::to_value(wit::detect(bytes)?).unwrap();
+    let format = serde_json::to_value(wit::detect(bytes).unwrap()?).unwrap();
     Some(format.as_str().unwrap().to_owned())
 }
 

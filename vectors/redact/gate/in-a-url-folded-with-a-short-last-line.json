@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/in-a-url-folded-with-a-short-last-line",
+  "input": {
+    "gate": [
+      "hunter2hunter2"
+    ],
+    "finds": "%68%75%6e%74%65%72%3\n2%68%75%6e%74%65%72%\n32"
+  },
+  "expect": {
+    "ok": true
+  }
+}

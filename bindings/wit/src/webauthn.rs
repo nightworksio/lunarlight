@@ -4,6 +4,7 @@ use lunarlight_bridge::webauthn;
 use serde_json::json;
 
 use crate::Component;
+use crate::bindings::exports::nightworksio::lunarlight::time::Instant;
 use crate::bindings::exports::nightworksio::lunarlight::webauthn::{
     Authenticated, Begun, Failure, Guest, Refusal, Registered, User,
 };
@@ -19,7 +20,7 @@ impl Guest for Component {
 
     fn begin_registration(
         configuration: String,
-        now: i64,
+        now: Instant,
         user: User,
         excluded: Vec<String>,
         random: Vec<u8>,
@@ -39,7 +40,7 @@ impl Guest for Component {
 
     fn begin_authentication(
         configuration: String,
-        now: i64,
+        now: Instant,
         allowed: Vec<String>,
         random: Vec<u8>,
     ) -> Result<Begun, Failure> {
@@ -55,7 +56,7 @@ impl Guest for Component {
         configuration: String,
         ceremony: String,
         response: String,
-        now: i64,
+        now: Instant,
     ) -> Result<Registered, Failure> {
         quiet();
         let request = json!({
@@ -74,7 +75,7 @@ impl Guest for Component {
         ceremony: String,
         response: String,
         record: String,
-        now: i64,
+        now: Instant,
     ) -> Result<Authenticated, Failure> {
         quiet();
         let request = json!({

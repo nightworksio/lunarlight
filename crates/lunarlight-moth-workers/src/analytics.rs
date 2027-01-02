@@ -29,6 +29,9 @@
 //! buckets, or a point without some of its attributes, counts what was not
 //! counted.
 
+#[cfg(feature = "problem")]
+mod problem;
+
 use std::fmt;
 
 use lunarlight_trace::{Attribute, Metric, Temporality};
@@ -83,7 +86,7 @@ impl DataPoint {
 /// never an attribute's value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Unwritable {
+pub enum PointsError {
     /// Its points are cumulative, which Analytics Engine would sum.
     Cumulative {
         /// The metric's name.
@@ -118,7 +121,7 @@ pub enum Unwritable {
     },
 }
 
-impl Unwritable {
+impl PointsError {
     /// The error's kind, in `snake_case`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -146,7 +149,7 @@ impl Unwritable {
     }
 }
 
-impl fmt::Display for Unwritable {
+impl fmt::Display for PointsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let why = match self {
             Self::Cumulative { .. } => {
@@ -168,7 +171,7 @@ impl fmt::Display for Unwritable {
     }
 }
 
-impl std::error::Error for Unwritable {}
+impl std::error::Error for PointsError {}
 
 /// The meter handed to `Analytics` counts cumulative points, which
 /// Analytics Engine would sum.
@@ -190,18 +193,18 @@ impl std::error::Error for Cumulative {}
 ///
 /// # Errors
 ///
-/// [`Unwritable`] where any of its points is not one Analytics Engine
+/// [`PointsError`] where any of its points is not one Analytics Engine
 /// keeps as it is: none is written then.
-pub fn data_points(metric: &Metric) -> Result<Vec<DataPoint>, Unwritable> {
+pub fn data_points(metric: &Metric) -> Result<Vec<DataPoint>, PointsError> {
     let name = metric.name();
-    let refused = |made: fn(String) -> Unwritable| made(name.to_owned());
+    let refused = |made: fn(String) -> PointsError| made(name.to_owned());
     if name.len() > MOST_INDEX {
-        return Err(refused(|metric| Unwritable::IndexTooLong { metric }));
+        return Err(refused(|metric| PointsError::IndexTooLong { metric }));
     }
-    let cumulative = || refused(|metric| Unwritable::Cumulative { metric });
-    let point = |attributes: &[Attribute], doubles: Vec<f64>| -> Result<DataPoint, Unwritable> {
+    let cumulative = || refused(|metric| PointsError::Cumulative { metric });
+    let point = |attributes: &[Attribute], doubles: Vec<f64>| -> Result<DataPoint, PointsError> {
         if doubles.len() > MOST_DOUBLES {
-            return Err(refused(|metric| Unwritable::TooManyDoubles { metric }));
+            return Err(refused(|metric| PointsError::TooManyDoubles { metric }));
         }
         Ok(DataPoint {
             index: name.to_owned(),
@@ -300,10 +303,10 @@ pub(crate) fn batch(metrics: &[Metric]) -> Batch {
 
 /// The blobs of a point of the metric `name` told by `attributes`: each
 /// `key=value`, sorted by its key.
-fn blobs(name: &str, attributes: &[Attribute]) -> Result<Vec<String>, Unwritable> {
-    let refused = |made: fn(String) -> Unwritable| made(name.to_owned());
+fn blobs(name: &str, attributes: &[Attribute]) -> Result<Vec<String>, PointsError> {
+    let refused = |made: fn(String) -> PointsError| made(name.to_owned());
     if attributes.len() > MOST_BLOBS {
-        return Err(refused(|metric| Unwritable::TooManyBlobs { metric }));
+        return Err(refused(|metric| PointsError::TooManyBlobs { metric }));
     }
     let mut sorted: Vec<&Attribute> = attributes.iter().collect();
     sorted.sort_by(|one, other| one.key().cmp(other.key()));
@@ -311,12 +314,12 @@ fn blobs(name: &str, attributes: &[Attribute]) -> Result<Vec<String>, Unwritable
     let mut bytes: usize = 0;
     for attribute in sorted {
         if attribute.key().contains('=') {
-            return Err(refused(|metric| Unwritable::Key { metric }));
+            return Err(refused(|metric| PointsError::Key { metric }));
         }
         let blob = format!("{}={}", attribute.key(), attribute.value().text());
         bytes = bytes.saturating_add(blob.len());
         if bytes > MOST_BLOB_BYTES {
-            return Err(refused(|metric| Unwritable::BlobsTooLong { metric }));
+            return Err(refused(|metric| PointsError::BlobsTooLong { metric }));
         }
         written.push(blob);
     }

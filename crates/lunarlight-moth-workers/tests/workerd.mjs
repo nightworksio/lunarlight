@@ -10,7 +10,8 @@
 // bearer token alone, a session kept in D1 until its lifetime is up; its health:
 // liveness, readiness over D1, and doctor's report to an operator's bearer
 // token alone; a counter written to an Analytics Engine dataset; the webhooks it
-// sends, signed under two keys and never to an address inside; and how its glue
+// sends, signed under two keys and never to an address inside; a change finished
+// where its client hangs up; and how its glue
 // shows itself, none of it with a binding.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
@@ -120,9 +121,15 @@ const member = (target, name) => {
   const value = Reflect.get(target, name, target);
   return typeof value === "function" ? value.bind(target) : value;
 };
-const message = (one) =>
+const message = (one, queue) =>
   new Proxy(one, {
     get(one, name) {
+      if (name === "ack") {
+        return () => {
+          said("ack", { queue, body: one.body });
+          return one.ack();
+        };
+      }
       if (name !== "retry") return member(one, name);
       return (options) => {
         said("retry", { body: one.body, attempts: one.attempts, options: delay(options) });
@@ -138,7 +145,7 @@ export class Flow extends Running {
     return super.run(event, step);
   }
 }
-const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map(message) : member(all, name)) });
+const batch = (all) => new Proxy(all, { get: (all, name) => (name === "messages" ? all.messages.map((one) => message(one, all.queue)) : member(all, name)) });
 
 export default {
   // A request that says so goes straight to an object, past the Worker's own
@@ -223,12 +230,14 @@ try {
             DEAD: { queueName: "dead" },
             MAILING: { queueName: "mailing" },
             COUNTING: { queueName: "counting" },
+            ONCE: { queueName: "once" },
           },
           queueConsumers: {
             work: { maxBatchTimeout: 1, maxRetries: 5 },
             dead: { maxBatchTimeout: 1 },
             mailing: { maxBatchTimeout: 1, maxRetries: 5 },
             counting: { maxBatchTimeout: 1, maxRetries: 5 },
+            once: { maxBatchTimeout: 1, maxRetries: 5 },
           },
           compatibilityDate: "2026-07-01",
           outboundService: outside,
@@ -486,6 +495,19 @@ try {
       `the message tried again is retried at its first try after the three seconds named, not ${retriedWith}`,
       retriedWith === JSON.stringify([1, { delaySeconds: 3 }]),
     );
+    // The same message delivered twice, the second time once the first was
+    // acknowledged: both are acknowledged, and its work is done once.
+    const twice = sentOf("done")[0]?.body;
+    const once = await worker.getQueueProducer("ONCE", "app");
+    const acknowledged = () => watchedOf("ack").filter(({ queue, body }) => queue === "once" && body === twice).length;
+    for (const delivered of [1, 2]) {
+      await once.send(twice);
+      await eventually(() => acknowledged() >= delivered, 15000);
+      check(`delivery ${delivered} of the message is acknowledged, not ${acknowledged()}`, acknowledged() === delivered);
+    }
+    queued = await (await ask("/queued")).text();
+    const doneOnce = queued.split(",").filter((said) => said.startsWith("once:")).join();
+    check(`a message delivered twice is done once, not ${JSON.stringify(doneOnce)}`, doneOnce === "once:done");
 
     // A workflow: an order whose charge is busy at its first try and done at
     // its second, a second later, and which cools off three seconds before it
@@ -493,6 +515,7 @@ try {
     // refused for good; one whose charge answers more than the platform
     // records, which the platform tries once and fails with its own error;
     // one whose charge is refused beside a sleep of a day, which it gives up;
+    // one whose body says nothing of a charge the platform does not record;
     // and the first started again under its id, once the platform holds it.
     const order = async (id, word, status) => {
       answer = await ask(`/flows/${id}`, { method: "POST", body: word });
@@ -504,6 +527,7 @@ try {
     await order("o-2", "never", 201);
     await order("o-4", "huge", 201);
     await order("o-6", "beside", 201);
+    await order("o-7", "hushed", 201);
     const settled = async (id, tries = 60) => {
       let status = "";
       for (let tried = 0; tried < tries && status !== "done" && !status.startsWith("failed"); tried += 1) {
@@ -522,6 +546,15 @@ try {
     check(`the order whose charge is refused beside a day's sleep fails as well, not ${JSON.stringify(beside)}`, beside === refused);
     const huge = await settled("o-4", 10);
     check(`the order whose charge the platform does not record fails at its first try, not ${JSON.stringify(huge)}`, huge === "failed: Step charge-1/1-1 output is too large. Maximum allowed size is 1MiB.");
+    // One whose body goes on past the charge the platform does not record has not
+    // come to its end for that, and a line says so.
+    const hushed = await settled("o-7", 10);
+    check(`an order whose body keeps to itself that its charge stopped ends as the charge does, not ${JSON.stringify(hushed)}`, hushed === huge);
+    const ended = "the body of `orders` ended its instance `o-7` in a run in which its step `charge` waits";
+    const endings = () => logged.filter(({ message }) => message.includes(ended)).length;
+    await eventually(() => endings() > 0);
+    const endedOf = endings();
+    check(`a line says once that the body ended before its step, not ${endedOf} times`, endedOf === 1);
     await order("o-1", "eggs", 200);
     answer = await ask("/flowed");
     const flowed = await answer.text();
@@ -726,6 +759,36 @@ try {
       admitted.webSocket.accept();
       admitted.webSocket.close(1000, "done");
     }
+
+    // A client that hangs up on a request with a key has its work done all the same,
+    // and is given its answer when it sends it again.
+    const slow = { method: "POST", headers: { "Idempotency-Key": "a" } };
+    const left = ask("/slow/plum", { ...slow, signal: AbortSignal.timeout(200) });
+    check("a client hangs up before it is answered", await left.then(() => false, () => true));
+    const written = async () => (await (await ask("/notes")).text()).split(",").filter((word) => word === "plum").length;
+    let times = 0;
+    for (let tries = 0; tries < 40 && times === 0; tries += 1) {
+      await sleep(250);
+      times = await written();
+    }
+    check(`what it asked for is done, not ${times} times`, times === 1);
+    answer = await ask("/slow/plum", slow);
+    check(`it is given the answer when it asks again, not ${answer.status}`, answer.status === 201);
+    await answer.arrayBuffer();
+    check("and it is done once", (await written()) === 1);
+
+    // A panic is a line on the console, with the password it says withheld. It traps, which is
+    // the end of the module's instance: the request may never be answered, and what comes
+    // after it may fail too. So it is asked last, its line alone is waited for and not its
+    // answer, and nothing is asked of the Worker again before it is ended.
+    const broke = () => logged.filter(({ message }) => message.includes("it broke, password="));
+    ask("/panics").catch(() => {});
+    await eventually(() => broke().length > 0, 60_000);
+    const lines = broke().map(({ level, message }) => `${level} ${message}`);
+    check(
+      `a panic is said at the console's error, its password withheld, not ${JSON.stringify(lines)}`,
+      lines.length > 0 && lines.every((line) => line.startsWith("error ") && !line.includes("hunter2")),
+    );
   } finally {
     await worker.dispose();
   }

@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "seal-under/bytes-that-are-no-text",
+  "input": {
+    "key": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+    "bound": "aW52aXRhdGlvbiA0Mg==",
+    "plain": "/wD+",
+    "drawn": "101112131415161718191a1b1c1d1e1f000102030405060708090a0b"
+  },
+  "expect": {
+    "ok": "ARAREhMUFRYXGBkaGxwdHh8AAQIDBAUGBwgJCgt6RVavJPiTMK0cLhkO+LHU6pIX"
+  }
+}

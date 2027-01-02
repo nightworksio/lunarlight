@@ -17,6 +17,7 @@
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
+use lunarlight_said::Message;
 
 use crate::messages;
 
@@ -32,7 +33,8 @@ use crate::messages;
 /// assert_eq!(retry.again(1, None), Some(Duration::from_millis(200)));
 /// assert_eq!(retry.again(2, None), Some(Duration::from_millis(400)));
 /// assert_eq!(retry.again(3, None), None);
-/// assert_eq!(retry.said(3).as_deref(), Some("still failing after 3 attempts"));
+/// let said = retry.still_failing(3).expect("its attempts are spent");
+/// assert_eq!(said.english(), "still failing after 3 attempts");
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Retry {
@@ -75,7 +77,7 @@ impl Retry {
     /// words it: nothing where it gave up before its attempts were spent, or
     /// was only ever tried once.
     #[must_use]
-    pub fn said(&self, attempts: u32) -> Option<String> {
+    pub fn still_failing(&self, attempts: u32) -> Option<Message<'static>> {
         (attempts >= self.attempts)
             .then_some(attempts)
             .and_then(still_failing)
@@ -89,7 +91,8 @@ impl Default for Retry {
 }
 
 /// How a failure reads that was still there after `attempts` in all, the
-/// first among them, so every surface says it the same way.
+/// first among them: a message, so every surface says it the same way, and
+/// each in its reader's language.
 ///
 /// Nothing where it was tried once: claiming persistence for something
 /// nobody tried again is an overstatement in the other direction.
@@ -98,11 +101,12 @@ impl Default for Retry {
 /// use lunarlight_problem::still_failing;
 ///
 /// assert_eq!(still_failing(1), None);
-/// assert_eq!(still_failing(3).as_deref(), Some("still failing after 3 attempts"));
+/// let said = still_failing(3).expect("it was tried again");
+/// assert_eq!(said.english(), "still failing after 3 attempts");
 /// ```
 #[must_use]
-pub fn still_failing(attempts: u32) -> Option<String> {
-    (attempts >= 2).then(|| messages::tried_still_failing(attempts).to_string())
+pub fn still_failing(attempts: u32) -> Option<Message<'static>> {
+    (attempts >= 2).then(|| messages::tried_still_failing(attempts))
 }
 
 #[cfg(test)]
@@ -140,7 +144,9 @@ mod tests {
     #[test]
     fn only_a_failure_that_survived_its_retries_is_said_to_persist() {
         let retry = Retry::default();
-        let said: Vec<_> = [1, 2, 3, 4].map(|attempts| retry.said(attempts)).into();
+        let said: Vec<_> = [1, 2, 3, 4]
+            .map(|attempts| retry.still_failing(attempts).map(|said| said.to_string()))
+            .into();
         assert_eq!(
             said,
             [
@@ -154,17 +160,21 @@ mod tests {
             attempts: 1,
             ..Retry::DEFAULT
         };
-        assert_eq!(once.said(1), None, "one attempt is never persistence");
         assert_eq!(
-            once.said(2).as_deref(),
-            Some("still failing after 2 attempts")
+            once.still_failing(1),
+            None,
+            "one attempt is never persistence"
+        );
+        assert_eq!(
+            once.still_failing(2),
+            Some(messages::tried_still_failing(2_u32))
         );
         assert_eq!(
             Retry {
                 attempts: 5,
                 ..Retry::DEFAULT
             }
-            .said(4),
+            .still_failing(4),
             None
         );
     }
@@ -173,12 +183,10 @@ mod tests {
     fn only_something_tried_again_is_called_persistent() {
         assert_eq!(still_failing(0), None, "nobody tried at all");
         assert_eq!(still_failing(1), None, "nobody tried twice");
+        let said = |attempts| still_failing(attempts).map(|said| said.to_string());
+        assert_eq!(said(2).as_deref(), Some("still failing after 2 attempts"));
         assert_eq!(
-            still_failing(2).as_deref(),
-            Some("still failing after 2 attempts")
-        );
-        assert_eq!(
-            still_failing(u32::MAX).as_deref(),
+            said(u32::MAX).as_deref(),
             Some("still failing after 4294967295 attempts")
         );
     }

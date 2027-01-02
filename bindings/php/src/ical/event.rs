@@ -27,27 +27,11 @@ pub enum Status {
     Cancelled,
 }
 
-impl Status {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::Status) -> Self {
-        match value {
-            lunarlight_ical::Status::Tentative => Self::Tentative,
-            lunarlight_ical::Status::Confirmed => Self::Confirmed,
-            lunarlight_ical::Status::Cancelled => Self::Cancelled,
-        }
-    }
-}
+crate::mirrored::mirrored!(Status, lunarlight_ical::Status, read and of, [
+    Tentative, Confirmed, Cancelled,
+]);
 
-impl Status {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::Status {
-        match self {
-            Self::Tentative => lunarlight_ical::Status::Tentative,
-            Self::Confirmed => lunarlight_ical::Status::Confirmed,
-            Self::Cancelled => lunarlight_ical::Status::Cancelled,
-        }
-    }
-}
+impl Status {}
 
 /// Whether an event takes the time it is at, by the word RFC 5545 writes.
 #[php_enum]
@@ -62,25 +46,11 @@ pub enum Transparency {
     Transparent,
 }
 
-impl Transparency {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::Transparency) -> Self {
-        match value {
-            lunarlight_ical::Transparency::Opaque => Self::Opaque,
-            lunarlight_ical::Transparency::Transparent => Self::Transparent,
-        }
-    }
-}
+crate::mirrored::mirrored!(Transparency, lunarlight_ical::Transparency, read and of, [
+    Opaque, Transparent,
+]);
 
-impl Transparency {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::Transparency {
-        match self {
-            Self::Opaque => lunarlight_ical::Transparency::Opaque,
-            Self::Transparent => lunarlight_ical::Transparency::Transparent,
-        }
-    }
-}
+impl Transparency {}
 
 /// Which times of a recurring event an override replaces, by the word RFC
 /// 5545 writes.
@@ -96,25 +66,9 @@ pub enum Range {
     ThisAndFuture,
 }
 
-impl Range {
-    /// The case the crate's value is.
-    pub(super) const fn of(value: lunarlight_ical::Range) -> Self {
-        match value {
-            lunarlight_ical::Range::This => Self::This,
-            lunarlight_ical::Range::ThisAndFuture => Self::ThisAndFuture,
-        }
-    }
-}
+crate::mirrored::mirrored!(Range, lunarlight_ical::Range, read and of, [This, ThisAndFuture]);
 
-impl Range {
-    /// The crate's value this case is.
-    pub(super) const fn read(self) -> lunarlight_ical::Range {
-        match self {
-            Self::This => lunarlight_ical::Range::This,
-            Self::ThisAndFuture => lunarlight_ical::Range::ThisAndFuture,
-        }
-    }
-}
+impl Range {}
 
 /// A time an event happens at beside those its rules name: a start, which
 /// lasts as long as the event does, or a period of its own.
@@ -291,8 +245,10 @@ impl Event {
     ///
     /// # Errors
     ///
-    /// An `IcalError` of `Reason::Year` where a time is outside the years 0
-    /// to 9999.
+    /// An `IcalError` of `Reason::Recurrence` where it has a rule but no
+    /// start, or a time it recurs at that is not of its start's kind, which
+    /// a reader refuses; and of `Reason::Year` where a time is outside the
+    /// years 0 to 9999.
     pub fn to_component(&self) -> Result<Component, PhpException> {
         written(self.0.to_component())
     }

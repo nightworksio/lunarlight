@@ -44,13 +44,17 @@ namespace Lunarlight\Http {
         /**
          * The headers of a message that came from elsewhere, as a client or a framework read them,
          * each a pair of a name and a text. Nobody here knows which values are credentials, so each
-         * is held as one, but for those of a header known to carry none, such as `Content-Type`.
+         * is held as one, but for those of `shown`, such as `Content-Type`, where the value reads as
+         * none: the set a new `ShownHeaders` is, where it is left out.
          *
          * @param list<array{string, string}> $headers
          * @throws TypeError where a member is not a pair of texts of UTF-8
          */
-        public static function received(#[SensitiveParameter] array $headers): Headers
-        {
+        public static function received(
+            #[SensitiveParameter]
+            array $headers,
+            ?ShownHeaders $shown = null,
+        ): Headers {
         }
 
         /**
@@ -61,15 +65,18 @@ namespace Lunarlight\Http {
          * @param list<array{string, string}> $headers
          * @throws TypeError where a member is not a pair of a text and a string
          */
-        public static function receivedBytes(#[SensitiveParameter] array $headers): Headers
-        {
+        public static function receivedBytes(
+            #[SensitiveParameter]
+            array $headers,
+            ?ShownHeaders $shown = null,
+        ): Headers {
         }
 
         /**
          * The same headers, with `name` after any of that name, where it can be written as one
-         * header. A text is held as `received()` holds one: a secret but in a header known to carry
-         * none, such as `Content-Type`. Where it cannot, it is not held, and `unsendable()` names
-         * the fault.
+         * header. A text is held as `received()` holds one: a secret but in a header that is shown,
+         * such as `Content-Type`. Where it cannot, it is not held, and `unsendable()` names the
+         * fault.
          *
          * @throws TypeError where `value` is neither a text, a `Secret` nor a `SecretText`
          */
@@ -174,6 +181,104 @@ namespace Lunarlight\Http {
         }
     }
 
+    /**
+     * The headers received from elsewhere whose values are shown where the message is dumped, each
+     * other redacted: those that say something of the message itself, such as `Content-Type`, and
+     * which format and language its sender asks for, unless a name is added or taken away. A value
+     * that reads as a credential is redacted under any name.
+     */
+    final class ShownHeaders
+    {
+        /**
+         * Their names, in lower case.
+         *
+         * @var list<string>
+         */
+        public readonly array $names;
+
+        /** The ones shown where nobody says which. */
+        public function __construct()
+        {
+        }
+
+        /** No header at all. */
+        public static function none(): ShownHeaders
+        {
+        }
+
+        /**
+         * The same, and the header `name`, read in any case.
+         *
+         * @throws ShownHeadersError of `name` where it is no token of RFC 9110, and of `credential`
+         *                           where a header of that name carries one
+         */
+        public function with(#[SensitiveParameter] string $name): ShownHeaders
+        {
+        }
+
+        /**
+         * The same, but the header `name`, where it was among them.
+         *
+         * @throws ShownHeadersError of `name` where it is no token of RFC 9110
+         */
+        public function without(#[SensitiveParameter] string $name): ShownHeaders
+        {
+        }
+
+        /** Whether the header `name` is one of them, in any case. */
+        public function shows(string $name): bool
+        {
+        }
+    }
+
+    /** Why a header is not added to those that are shown, or taken from them. */
+    enum ShownHeadersFault: string
+    {
+        /** The name is no token of RFC 9110. */
+        case Name = 'name';
+
+        /** A header of this name carries a credential. */
+        case Credential = 'credential';
+    }
+
+    /**
+     * A header that is not added to those that are shown, or taken from them: why, and never the
+     * name.
+     */
+    final class ShownHeadersError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
+    {
+        /** What is wrong. */
+        public readonly ShownHeadersFault $reason;
+
+        private function __construct()
+        {
+        }
+
+        /** What is wrong. */
+        public function reason(): ShownHeadersFault
+        {
+        }
+
+        /** What is wrong, in `snake_case`: the name of the reason, the same in every language. */
+        public function kind(): string
+        {
+        }
+
+        public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
+
+        /**
+         * What it said in no language, by the id of its message in the crate's catalog and its
+         * arguments by name, each private one `null`; or `null` where it said it in words alone.
+         *
+         * @return array{id: string, arguments: array<string, mixed>}|null
+         */
+        public function said(): ?array
+        {
+        }
+    }
+
     /** What part of a header cannot be written as one header. */
     enum HeaderKind: string
     {
@@ -189,7 +294,7 @@ namespace Lunarlight\Http {
      * the name of the secret the fault is in, where it is in one that has a name. It holds neither
      * the header's name nor its value, so it may be printed.
      */
-    final class HeaderError extends InvalidArgumentException implements Problem\Explain
+    final class HeaderError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly HeaderKind $reason;
@@ -334,7 +439,7 @@ namespace Lunarlight\Http {
     }
 
     /** A text that is no host name: its first fault and the byte it is at. */
-    final class HostNameError extends InvalidArgumentException implements Problem\Explain
+    final class HostNameError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly HostNameFault $reason;
@@ -571,7 +676,7 @@ namespace Lunarlight\Http {
      * A credential that cannot be written into a header as it is: why, and the byte of it the fault
      * is at.
      */
-    final class CredentialError extends InvalidArgumentException implements Problem\Explain
+    final class CredentialError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly CredentialKind $reason;
@@ -729,7 +834,7 @@ namespace Lunarlight\Http {
      * A percent-encoded text that does not mean one thing: why, and the byte of the text the fault
      * is at.
      */
-    final class PercentError extends InvalidArgumentException implements Problem\Explain
+    final class PercentError extends InvalidArgumentException implements Problem\Explain, Problem\Refusal
     {
         /** What is wrong. */
         public readonly PercentKind $reason;

@@ -1,10 +1,10 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::SeqCst;
 
-use lunarlight_testkit::poll_once;
+use lunarlight_port::poll_once;
 
 use super::*;
-use crate::notice::Unsent;
+use crate::notice::NoticesError;
 use crate::testing::run;
 
 /// What each notice of the tests is sent to, which nothing may tell.
@@ -29,13 +29,17 @@ struct Gate {
 }
 
 impl Notices for Gate {
-    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+    async fn send(&self, notice: Notice) -> Result<(), NoticesError> {
         let named = notice.address().to_owned();
         self.handed.lock().unwrap().push(named);
         if !self.open.load(SeqCst) {
             std::future::pending::<()>().await;
         }
-        if self.fails { Err(Unsent) } else { Ok(()) }
+        if self.fails {
+            Err(NoticesError)
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -162,7 +166,7 @@ fn a_notice_that_is_put_while_others_are_sent_is_taken_up_by_the_same_work() {
         handed: Mutex<Vec<Notice>>,
     }
     impl Notices for Again {
-        fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
+        fn send(&self, notice: Notice) -> impl Future<Output = Result<(), NoticesError>> + Send {
             self.handed.lock().unwrap().push(notice);
             if let Some(outbox) = self.outbox.lock().unwrap().take() {
                 outbox.put(taken(1));

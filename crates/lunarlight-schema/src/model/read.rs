@@ -1,11 +1,15 @@
 //! A schema read into its types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};
 use crate::compile::{Compiled, Keywords, Schema, TYPES};
 use crate::error::{Error, Kind};
-use crate::value::{Json, Value};
+use crate::value::{Json, Value, characters};
+
+mod weight;
+
+use weight::{Budget, preset_weight, weight};
 
 /// The keywords that have no place in a type, refused by name.
 const UNMODELLED: [&str; 11] = [
@@ -57,8 +61,9 @@ impl Schema {
     ///
     /// [`Error`] of the kind [`Kind::Unmodelled`] at a keyword or a shape
     /// that has no type, [`Kind::Duplicate`] where two types have one name,
-    /// and [`Kind::TooDeep`] where types are written in place deeper than
-    /// the limits' nesting.
+    /// [`Kind::TooDeep`] where types are written in place deeper than the
+    /// limits' nesting, and [`Kind::TooMuch`] where the types written are
+    /// more work than the limits take.
     pub fn model(&self) -> Result<Model, Error> {
         let mut names: BTreeMap<usize, String> = BTreeMap::new();
         let mut taken: BTreeMap<String, usize> = BTreeMap::new();
@@ -93,6 +98,15 @@ impl Schema {
             schema: self,
             names: &names,
             visiting: Vec::new(),
+            read: BTreeMap::new(),
+            deepest: 0,
+            budget: Budget {
+                work: 0,
+                most: self.limits.most_work(),
+            },
+            marks: (0..self.compiled.len())
+                .filter_map(|id| self.keywords(id))
+                .any(|keywords| keywords.secret),
         };
         let mut definitions = Vec::with_capacity(taken.len());
         for (called, id) in &taken {
@@ -126,12 +140,130 @@ struct Branch {
     /// The option's `description` or `title`, or else that of the schema
     /// it is a `$ref` to.
     doc: Option<String>,
-    properties: Vec<(String, usize)>,
+    properties: Vec<Joined>,
     required: Vec<String>,
     additional: Option<usize>,
+    /// Whether `additional` took the place of one that marks a secret.
+    hidden: bool,
     /// Whether the schema it stands for reads as an object and nothing
     /// else, which only a branch that may hold a tag is.
     object: bool,
+    /// Whether the option, or a schema it reaches by references alone, is
+    /// marked a secret.
+    secret: bool,
+}
+
+/// A property, as a struct is read of it.
+#[derive(Clone)]
+struct Joined {
+    name: String,
+    schema: usize,
+    /// Whether `schema` took the place of one that marks a secret, which the
+    /// property then is.
+    hidden: bool,
+}
+
+impl Joined {
+    /// Each of `properties`, in no other's place.
+    fn all(properties: &[(String, usize)]) -> Vec<Self> {
+        properties
+            .iter()
+            .map(|(name, schema)| Self {
+                name: name.clone(),
+                schema: *schema,
+                hidden: false,
+            })
+            .collect()
+    }
+}
+
+/// `ty` as a secret: where it may be null, what it is where it is not, as
+/// that it is null is no secret of its own, and `null` alone holds none.
+fn secret(ty: Type) -> Type {
+    match ty {
+        Type::Null | Type::Secret(_) => ty,
+        Type::Nullable(inner) => Type::Nullable(Box::new(secret(*inner))),
+        other => Type::Secret(Box::new(other)),
+    }
+}
+
+/// `own`, each of its fields a secret, which has no default, and every other
+/// member one.
+fn secret_struct(own: Struct) -> Struct {
+    Struct {
+        fields: own
+            .fields
+            .into_iter()
+            .map(|field| Field {
+                ty: secret(field.ty),
+                preset: None,
+                ..field
+            })
+            .collect(),
+        rest: secret_rest(own.rest),
+    }
+}
+
+/// What other members `rest` lets an object have, each a secret: of any
+/// value where any is let.
+fn secret_rest(rest: Rest) -> Rest {
+    match rest {
+        Rest::Closed => Rest::Closed,
+        Rest::Open => Rest::Typed(Box::new(secret(Type::Any))),
+        Rest::Typed(one) => Rest::Typed(Box::new(secret(*one))),
+    }
+}
+
+/// Each schema `keywords` holds within the value that its type is not read
+/// of: beside a union or a closed set, of a type it does not name, or of
+/// what a text holds. A mark in one of them is then on the whole value, as
+/// it is on no part of its type.
+fn unread(keywords: &Keywords) -> Vec<usize> {
+    let fields = keywords.properties.iter().map(|(_, schema)| *schema);
+    let fields = fields.collect::<Vec<_>>();
+    let rest = keywords.additional_properties;
+    let places = keywords.prefix_items.iter().copied().chain(keywords.items);
+    let mut unread: Vec<usize> = keywords.content.into_iter().collect();
+    if !(keywords.any_of.is_empty() && keywords.one_of.is_empty()) {
+        // Fields beside a union are each option's, and what other members it
+        // has with them.
+        unread.extend(places);
+        if fields.is_empty() {
+            unread.extend(rest);
+        }
+        return unread;
+    }
+    if keywords.enumeration.is_some() || keywords.constant.is_some() {
+        unread.extend(places.chain(fields).chain(rest));
+        return unread;
+    }
+    let (object, array) = if let Some(types) = keywords.types {
+        (types & 4 != 0, types & 8 != 0)
+    } else {
+        let object = !fields.is_empty() || rest.is_some();
+        (object, !object)
+    };
+    if !object {
+        unread.extend(fields.into_iter().chain(rest));
+    }
+    if !array {
+        unread.extend(places);
+    }
+    unread
+}
+
+/// Adds each schema `keywords` holds within the value it is of, or refers
+/// to, to `into`.
+fn within(keywords: &Keywords, into: &mut Vec<usize>) {
+    into.extend(keywords.reference);
+    into.extend(keywords.items);
+    into.extend(keywords.additional_properties);
+    into.extend(keywords.content);
+    into.extend(&keywords.prefix_items);
+    into.extend(keywords.properties.iter().map(|(_, schema)| *schema));
+    into.extend(&keywords.all_of);
+    into.extend(&keywords.any_of);
+    into.extend(&keywords.one_of);
 }
 
 /// A tagged union's tag, and each of its branches with the value it holds
@@ -139,6 +271,20 @@ struct Branch {
 struct Tagging<'b> {
     tag: String,
     variants: Vec<(&'b Branch, String)>,
+}
+
+impl Tagging<'_> {
+    /// The property each variant holds its tag in.
+    fn tags(&self) -> Vec<Joined> {
+        let variants = self.variants.iter();
+        variants
+            .filter_map(|(branch, _)| {
+                let mut properties = branch.properties.iter();
+                properties.find(|property| property.name == self.tag)
+            })
+            .cloned()
+            .collect()
+    }
 }
 
 /// Whether an option of a union is its null option: `"type": "null"` and
@@ -165,31 +311,108 @@ fn is_object(keywords: &Keywords) -> bool {
         && matches!(keywords.types, None | Some(4))
 }
 
+/// A schema read in place, kept to be written again wherever else it is
+/// reached.
+struct Read {
+    ty: Type,
+    /// What writing it again costs: [`weight`].
+    weight: u64,
+    /// How many schemas deeper than itself reading it reached in place.
+    height: usize,
+}
+
 /// What reads the types of one schema.
+///
+/// A schema is read in place where it is referred to and has no name, and
+/// one reached in many places is the same type in each: it is read once,
+/// kept, and written again wherever else it is reached. What is written
+/// is spent as work, by its weight, so schemas that refer each to the next
+/// twice, which would write a type for each of the ways down, are refused
+/// as too much rather than written past what the limits take.
 struct Reader<'s> {
     schema: &'s Schema,
     names: &'s BTreeMap<usize, String>,
     /// The schemas being read in place, which a reference back to is a
     /// type that holds itself with no name to hold it by.
     visiting: Vec<usize>,
+    /// Each schema read in place, by its id.
+    read: BTreeMap<usize, Read>,
+    /// How many schemas within each other the reading has reached, at
+    /// most, since the schema being read was begun.
+    deepest: usize,
+    budget: Budget,
+    /// Whether any schema is marked a secret, as most documents have none
+    /// to look for.
+    marks: bool,
 }
 
-impl Reader<'_> {
+impl<'s> Reader<'s> {
     fn refused(&self, id: usize, keyword: &str) -> Error {
         self.schema.error(Kind::Unmodelled, id, Some(keyword))
     }
 
-    /// The `description` of the schema `id`, or its `title`.
-    fn doc(&self, id: usize) -> Option<String> {
-        let keywords = self.schema.keywords(id)?;
+    /// Whether any of `ids`, or a schema within one of them or that one
+    /// refers to, is marked a secret. One work is spent for each it looks
+    /// at, as it may look at them all for each that asks.
+    fn hides(&mut self, mut ids: Vec<usize>) -> Result<bool, Error> {
+        if !self.marks {
+            return Ok(false);
+        }
+        let schema: &'s Schema = self.schema;
+        let mut seen = BTreeSet::new();
+        while let Some(id) = ids.pop() {
+            let unseen = schema.keywords(id).filter(|_| seen.insert(id));
+            let Some(keywords) = unseen else {
+                continue;
+            };
+            self.budget.spend(1)?;
+            if keywords.secret {
+                return Ok(true);
+            }
+            within(keywords, &mut ids);
+        }
+        Ok(false)
+    }
+
+    /// The properties of `joined` with those of `own` after them, one of
+    /// `own` in a name's place.
+    fn merged(
+        &mut self,
+        joined: &[(String, usize)],
+        own: &[(String, usize)],
+    ) -> Result<Vec<Joined>, Error> {
+        let mut merged = Joined::all(joined);
+        for property in &mut merged {
+            if let Some((_, other)) = own.iter().find(|(name, _)| *name == property.name) {
+                property.hidden = self.hides(vec![property.schema])?;
+                property.schema = *other;
+            }
+        }
+        let added = own
+            .iter()
+            .filter(|(name, _)| !joined.iter().any(|(known, _)| known == name));
+        merged.extend(Joined::all(&added.cloned().collect::<Vec<_>>()));
+        Ok(merged)
+    }
+
+    /// The `description` of the schema `id`, or its `title`, as written.
+    fn written(&self, id: usize) -> Option<&'s str> {
+        let schema: &'s Schema = self.schema;
+        let keywords = schema.keywords(id)?;
         keywords
             .description
-            .clone()
-            .or_else(|| keywords.title.clone())
+            .as_deref()
+            .or(keywords.title.as_deref())
+    }
+
+    /// The `description` of the schema `id`, or its `title`.
+    fn doc(&self, id: usize) -> Option<String> {
+        self.written(id).map(str::to_owned)
     }
 
     /// The type of the schema `id` where something refers to it: its name
-    /// where it has one, and otherwise its type read in place.
+    /// where it has one, and otherwise its type read in place, or written
+    /// again where it was read before.
     fn refer(&mut self, id: usize) -> Result<Type, Error> {
         if let Some(name) = self.names.get(&id) {
             return Ok(Type::Named(name.clone()));
@@ -199,17 +422,57 @@ impl Reader<'_> {
         if self.visiting.contains(&id) {
             return Err(self.schema.error(Kind::Unmodelled, id, None));
         }
-        if self.visiting.len() >= self.schema.limits.most_nesting() {
-            return Err(self.schema.error(Kind::TooDeep, id, None));
+        let start = self.visiting.len();
+        let most = self.schema.limits.most_nesting();
+        if start >= most {
+            return Err(self.schema.error(self.schema.limits.too_deep(), id, None));
         }
+        // What reads in place without a fault reads the same wherever it is
+        // reached, but for how deep it reaches: one reached where it would
+        // reach past the nesting is read again, and refused where reading
+        // it is.
+        if let Some(read) = self.read.get(&id)
+            && start.saturating_add(read.height) < most
+        {
+            self.budget.spend(read.weight)?;
+            self.deepest = self.deepest.max(start.saturating_add(read.height));
+            return Ok(read.ty.clone());
+        }
+        let outer = std::mem::replace(&mut self.deepest, start);
         self.visiting.push(id);
         let read = self.body(id);
         self.visiting.pop();
-        read
+        let height = self.deepest.saturating_sub(start);
+        self.deepest = self.deepest.max(outer);
+        let ty = read?;
+        let cost = weight(&ty);
+        self.budget.spend(cost)?;
+        self.read.insert(
+            id,
+            Read {
+                ty: ty.clone(),
+                weight: cost,
+                height,
+            },
+        );
+        Ok(ty)
     }
 
-    /// The type the schema `id` itself says.
+    /// The type the schema `id` itself says, one work spent for reading it,
+    /// a secret where the schema is marked as one.
     fn body(&mut self, id: usize) -> Result<Type, Error> {
+        let ty = self.said(id)?;
+        let schema: &'s Schema = self.schema;
+        let marked = match schema.keywords(id) {
+            Some(keywords) => keywords.secret || self.hides(unread(keywords))?,
+            None => false,
+        };
+        Ok(if marked { secret(ty) } else { ty })
+    }
+
+    /// The type the schema `id` itself says, whoever may see it.
+    fn said(&mut self, id: usize) -> Result<Type, Error> {
+        self.budget.spend(1)?;
         let keywords = match self.schema.compiled.get(id) {
             Some(Compiled::Keywords(keywords)) => keywords,
             Some(Compiled::Bool(false)) => {
@@ -322,7 +585,7 @@ impl Reader<'_> {
                 Value::Null => Ok(Constant::Null),
                 Value::Bool(one) => Ok(Constant::Bool(*one)),
                 Value::Number(_, written) => Ok(Constant::Number(written.clone())),
-                Value::String(text) => Ok(Constant::String(text.clone())),
+                Value::String(text) => Ok(Constant::String(text.as_str().to_owned())),
                 Value::Array(_) | Value::Object(_) => Err(self.refused(id, keyword)),
             })
             .collect::<Result<Vec<_>, _>>()
@@ -365,7 +628,8 @@ impl Reader<'_> {
                 None => Type::Map(Box::new(Type::Any)),
             });
         }
-        let fields = self.fields(&keywords.properties, &keywords.required, &[])?;
+        let own = Joined::all(&keywords.properties);
+        let fields = self.fields(&own, &keywords.required, &[])?;
         let rest = self.rest(keywords.additional_properties)?;
         Ok(Type::Inline(Box::new(Shape::Struct(Struct {
             fields,
@@ -373,23 +637,47 @@ impl Reader<'_> {
         }))))
     }
 
-    /// The fields of `properties`, but those named in `leaving`.
+    /// The fields of `properties`, but those named in `leaving`. Each is
+    /// spent before it is written, one and its name's and doc's
+    /// characters, as the fields beside a union are written for each of
+    /// its options.
     fn fields(
         &mut self,
-        properties: &[(String, usize)],
+        properties: &[Joined],
         required: &[String],
         leaving: &[&str],
     ) -> Result<Vec<Field>, Error> {
         let mut fields = Vec::with_capacity(properties.len());
-        for (name, id) in properties {
+        for Joined {
+            name,
+            schema: id,
+            hidden,
+        } in properties
+        {
             if leaving.contains(&name.as_str()) {
                 continue;
             }
+            let doc = self.written(*id);
+            let schema: &'s Schema = self.schema;
+            let own = schema.keywords(*id).and_then(|own| own.preset.as_ref());
+            // What a secret is where it is left out is as much of one.
+            let preset = match own {
+                Some(_) if *hidden || self.hides(vec![*id])? => None,
+                own => own,
+            };
+            self.budget.spend(
+                characters(name)
+                    .saturating_add(doc.map_or(0, characters))
+                    .saturating_add(preset_weight(preset))
+                    .saturating_add(1),
+            )?;
+            let ty = self.refer(*id)?;
             fields.push(Field {
                 name: name.clone(),
-                ty: self.refer(*id)?,
+                ty: if *hidden { secret(ty) } else { ty },
                 required: required.contains(name),
-                doc: self.doc(*id),
+                doc: doc.map(str::to_owned),
+                preset: preset.cloned(),
             });
         }
         Ok(fields)
@@ -408,6 +696,16 @@ impl Reader<'_> {
         })
     }
 
+    /// What members beside its fields `branch` may have.
+    fn rest_of(&mut self, branch: &Branch) -> Result<Rest, Error> {
+        let rest = self.rest(branch.additional)?;
+        Ok(if branch.hidden {
+            secret_rest(rest)
+        } else {
+            rest
+        })
+    }
+
     /// The union of `options`, the fields of `keywords` joined to each.
     fn union(
         &mut self,
@@ -419,6 +717,13 @@ impl Reader<'_> {
         let joined = !keywords.properties.is_empty();
         let null = |option: &usize| self.schema.keywords(*option).is_some_and(is_null);
         let nullable = options.iter().any(null);
+        // That a value is null is then the secret, and what it is otherwise
+        // with it.
+        let marks = |option: &usize| {
+            let own = self.schema.keywords(*option);
+            own.is_some_and(|own| own.secret && is_null(own))
+        };
+        let mut hidden = options.iter().any(marks);
         let present: Vec<usize> = options
             .iter()
             .copied()
@@ -436,9 +741,19 @@ impl Reader<'_> {
         }
         let branches = self.branches(id, keywords, &present, keyword)?;
         let one = match self.tag_of(&branches) {
-            Some(tagging) => Type::Inline(Box::new(self.tagged(tagging)?)),
+            Some(tagging) => {
+                // Which variant a value is, its tag says, so a tag that is a
+                // secret makes the union one.
+                let tags = tagging.tags();
+                let one = Type::Inline(Box::new(self.tagged(tagging)?));
+                for tag in tags {
+                    hidden = hidden || tag.hidden || self.hides(vec![tag.schema])?;
+                }
+                one
+            }
             None => self.untagged(alone, &branches, joined)?,
         };
+        let one = if hidden { secret(one) } else { one };
         Ok(if nullable {
             Type::Nullable(Box::new(one))
         } else {
@@ -450,7 +765,7 @@ impl Reader<'_> {
     /// a tag, the fields of `keywords` joined to each; none for an option
     /// that is no schema of keywords, nor reaches one.
     fn branches(
-        &self,
+        &mut self,
         id: usize,
         keywords: &Keywords,
         present: &[usize],
@@ -469,23 +784,22 @@ impl Reader<'_> {
             if joined && own.reference.is_some() {
                 return Err(self.refused(id, keyword));
             }
-            let target = self.through(*option);
+            let (target, marked) = self.through(*option);
             let Some(own) = self.schema.keywords(target) else {
                 branches.push(None);
                 continue;
             };
             let doc = self.doc(*option).or_else(|| self.doc(target));
-            let mut properties = if joined {
-                keywords.properties.clone()
+            let (beside, rest): (&[(String, usize)], _) = if joined {
+                (&keywords.properties, keywords.additional_properties)
             } else {
-                Vec::new()
+                (&[], None)
             };
-            for (name, schema) in &own.properties {
-                match properties.iter_mut().find(|(known, _)| known == name) {
-                    Some(slot) => slot.1 = *schema,
-                    None => properties.push((name.clone(), *schema)),
-                }
-            }
+            let properties = self.merged(beside, &own.properties)?;
+            let hidden = match (own.additional_properties, rest) {
+                (Some(_), Some(beside)) => self.hides(vec![beside])?,
+                _ => false,
+            };
             let mut required = if joined {
                 keywords.required.clone()
             } else {
@@ -496,12 +810,10 @@ impl Reader<'_> {
                 doc,
                 properties,
                 required,
-                additional: own.additional_properties.or(if joined {
-                    keywords.additional_properties
-                } else {
-                    None
-                }),
+                additional: own.additional_properties.or(rest),
+                hidden,
                 object: is_object(own),
+                secret: marked,
             }));
         }
         Ok(branches)
@@ -517,11 +829,16 @@ impl Reader<'_> {
         let mut variants = Vec::with_capacity(branches.len());
         for (branch, value) in branches {
             let fields = self.fields(&branch.properties, &branch.required, &[tag.as_str()])?;
-            let rest = self.rest(branch.additional)?;
+            let rest = self.rest_of(branch)?;
+            let own = Struct { fields, rest };
             variants.push(Variant {
                 value,
                 doc: branch.doc.clone(),
-                fields: Struct { fields, rest },
+                fields: if branch.secret {
+                    secret_struct(own)
+                } else {
+                    own
+                },
             });
         }
         Ok(Shape::Tagged(Tagged { tag, variants }))
@@ -541,8 +858,9 @@ impl Reader<'_> {
         for (one, branch) in alone.into_iter().zip(branches) {
             types.push(if joined && let Some(branch) = branch {
                 let fields = self.fields(&branch.properties, &branch.required, &[])?;
-                let rest = self.rest(branch.additional)?;
-                Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })))
+                let rest = self.rest_of(branch)?;
+                let own = Type::Inline(Box::new(Shape::Struct(Struct { fields, rest })));
+                if branch.secret { secret(own) } else { own }
             } else {
                 one
             });
@@ -579,19 +897,23 @@ impl Reader<'_> {
     /// the option's own reading or, where it has a name, in its turn.
     ///
     /// A schema that reaches itself through references alone is refused
-    /// as a cycle when it is read, so every chain ends.
-    fn through(&self, id: usize) -> usize {
+    /// as a cycle when it is read, so every chain ends. With it is said
+    /// whether one of them is marked a secret, which each before it then is.
+    fn through(&self, id: usize) -> (usize, bool) {
         let mut reached = id;
-        while let Some(keywords) = self.schema.keywords(reached)
-            && let Some(reference) = keywords.reference
-            && !keywords
+        let mut marked = false;
+        while let Some(keywords) = self.schema.keywords(reached) {
+            marked |= keywords.secret;
+            let beside = keywords
                 .present
                 .iter()
-                .any(|key| *key != "$ref" && SHAPING.contains(key))
-        {
-            reached = reference;
+                .any(|key| *key != "$ref" && SHAPING.contains(key));
+            match keywords.reference {
+                Some(reference) if !beside => reached = reference,
+                _ => break,
+            }
         }
-        reached
+        (reached, marked)
     }
 
     /// The string constant the schema `id` is, as `const` or a one-value
@@ -604,7 +926,7 @@ impl Reader<'_> {
             _ => return None,
         };
         match &value.value {
-            Value::String(text) => Some(text.clone()),
+            Value::String(text) => Some(text.as_str().to_owned()),
             _ => None,
         }
     }
@@ -616,10 +938,10 @@ impl Reader<'_> {
     /// an object, since a variant is one.
     fn tag_of<'b>(&self, branches: &'b [Option<Branch>]) -> Option<Tagging<'b>> {
         let first = branches.first()?.as_ref()?;
-        first.properties.iter().find_map(|(name, _)| {
-            let variants = self.tagged_by(name, branches)?;
+        first.properties.iter().find_map(|property| {
+            let variants = self.tagged_by(&property.name, branches)?;
             Some(Tagging {
-                tag: name.clone(),
+                tag: property.name.clone(),
                 variants,
             })
         })
@@ -641,8 +963,8 @@ impl Reader<'_> {
             let value = branch
                 .properties
                 .iter()
-                .find(|(known, _)| known == name)
-                .and_then(|(_, schema)| self.constant(*schema))?;
+                .find(|property| property.name == name)
+                .and_then(|property| self.constant(property.schema))?;
             if variants.iter().any(|(_, known)| *known == value) {
                 return None;
             }

@@ -5,15 +5,20 @@ use std::future::ready;
 
 use lunarlight_rand::Random;
 use lunarlight_store::{
-    Current, Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp, names,
+    Current, Cursor, Kv, MOST_KEY_BYTES, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    key_held, names,
 };
 
 use crate::bucket::Bucket;
 use crate::cell::{self, Stamp};
 
+mod swept;
+
+pub use swept::Swept;
+
 /// How often a value is read again because it was replaced between the read of its
 /// cell and the read of its row.
-const READS: usize = 8;
+const MOST_READS: usize = 8;
 
 /// The versionstamp in a cell, where its key has a value, and the hold on the cell.
 type Cell<H> = (Option<Stamp>, H);
@@ -77,7 +82,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     /// both are read again.
     fn value(&self, name: &str) -> Result<Option<Stamped>, StoreError> {
         let mut missed = None;
-        for _ in 0..READS {
+        for _ in 0..MOST_READS {
             let Some(there) = self.bucket.get(name)? else {
                 return Ok(None);
             };
@@ -112,6 +117,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
         value: &[u8],
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
+        key_held(key, MOST_KEY_BYTES)?;
         let name = names::name(key)?;
         let held = match expected {
             None => Some(self.begun(&name)?),

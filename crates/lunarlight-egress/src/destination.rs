@@ -5,7 +5,7 @@ use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};
 
 use crate::origins;
-use crate::outward::Inward;
+use crate::outward::InwardError;
 
 /// Where a request's URL leads.
 ///
@@ -29,20 +29,20 @@ impl Destination {
     /// is its root's. A URL parser lets one through, and `localhost.%2e` and
     /// `localhost。。` are read as `localhost..`, so it is refused here,
     /// before any check reads a name that is written past what it judges.
-    pub(crate) fn of(text: &SecretText) -> Result<Self, Inward> {
+    pub(crate) fn of(text: &SecretText) -> Result<Self, InwardError> {
         let written = text.expose();
-        let url = Url::parse(&written).map_err(|_| Inward::Nameless)?;
+        let url = Url::parse(&written).map_err(|_| InwardError::Nameless)?;
         let (Some(origin), Some(host)) = (origins::of(&url), url.host_str()) else {
-            return Err(Inward::Nameless);
+            return Err(InwardError::Nameless);
         };
         if let Some(Host::Domain(name)) = url.host()
             && has_empty_label(name)
         {
-            return Err(Inward::Nameless);
+            return Err(InwardError::Nameless);
         }
         // A login any reader of the text finds, the client's among them.
         if has_login(&written) {
-            return Err(Inward::Addressed);
+            return Err(InwardError::Addressed);
         }
         let host = host.to_owned();
         Ok(Self { url, host, origin })

@@ -11,7 +11,7 @@ from lunarlight.secret import Lent, Secret
 from lunarlight_native import _native as native
 from lunarlight_native import shown
 
-from ._refused import called
+from ._refused import refusing
 
 Encoding = Literal["json", "protobuf", "grpc"]
 """How what is sent is written."""
@@ -34,7 +34,7 @@ class Endpoint:
     alone.
 
     One bound to other hosts than the collector's is refused as it is made,
-    with a ``ValueError`` that names the secret and the host."""
+    with a :class:`MisdirectedError` that names the secret and the host."""
 
     __slots__ = ("_encoding", "_headers", "_native", "_signal", "_url")
 
@@ -53,9 +53,8 @@ class Endpoint:
         }
         if signal is not None:
             given["signal"] = signal
-        self._native = called(
-            lambda: native.TraceEndpoint(json.dumps(given), lent.expose(), lent.names(), lent.bounds())
-        )
+        with refusing:
+            self._native = native.TraceEndpoint(json.dumps(given), lent.expose(), lent.names(), lent.bounds())
 
     @staticmethod
     def json(url: Secret | str) -> Endpoint:
@@ -89,7 +88,8 @@ class Endpoint:
     @property
     def host(self) -> str:
         """The host its address names, without its port."""
-        return self._native.host()
+        with refusing:
+            return self._native.host()
 
     @shown
     def __repr__(self) -> str:

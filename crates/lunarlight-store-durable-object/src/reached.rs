@@ -5,7 +5,8 @@ use std::future::Future;
 
 use js_sys::{Array, Function, Promise, Reflect};
 use lunarlight_store::{Answer, Current, Dialect, Sql, Statement, StoreError};
-use lunarlight_store_js::{checked, failed, message};
+use lunarlight_store_js::{failed, message};
+use lunarlight_store_sqlite_dialect::checked;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -26,18 +27,18 @@ extern "C" {
     fn get(this: &Namespace, id: &Id) -> Result<JsValue, JsValue>;
 }
 
-/// The method of the object's class that a [`Reached`] calls, unless it is
-/// told another by [`Reached::calling`].
+/// The method of the object's class that a [`ReachedSql`] calls, unless it is
+/// told another by [`ReachedSql::calling`].
 pub const METHOD: &str = "transaction";
 
 /// The SQLite database of a Cloudflare Durable Object, from a Worker.
 ///
 /// Each transaction makes a stub of the object and calls a method of its
 /// class with the statements, and the object runs them in its storage with
-/// [`DurableObject::answer`](crate::DurableObject::answer), all or none, one
+/// [`DurableObjectSql::answer`](crate::DurableObjectSql::answer), all or none, one
 /// transaction at a time. A stub is made in each transaction, because a stub
 /// made in one request of a Worker cannot be used in another. So one
-/// `Reached`, which holds the binding alone, serves every request.
+/// `ReachedSql`, which holds the binding alone, serves every request.
 ///
 /// The object's class calls `answer` from the method:
 ///
@@ -50,7 +51,7 @@ pub const METHOD: &str = "transaction";
 /// ```
 ///
 /// where `answer` is the module's own export that calls
-/// `DurableObject::new(storage).answer(&asked)`.
+/// `DurableObjectSql::new(storage).answer(&asked)`.
 ///
 /// What differs from the database in the object is the call between them: a
 /// call that is not answered, or is answered with what is no answer, is a
@@ -58,13 +59,13 @@ pub const METHOD: &str = "transaction";
 /// transaction all the same. An object whose code is of a version that told
 /// no names of columns answers rows with none, so a caller that reads them by
 /// name finds none while a rollout lasts.
-pub struct Reached {
+pub struct ReachedSql {
     namespace: SendWrapper<Namespace>,
     name: String,
     method: String,
 }
 
-impl Reached {
+impl ReachedSql {
     /// The object named `name` of `namespace`, the binding the Worker's `env`
     /// holds to its class.
     ///
@@ -92,18 +93,23 @@ impl Reached {
 
 /// An object's name may name a user of the application, so it is not
 /// shown.
-impl fmt::Debug for Reached {
+impl fmt::Debug for ReachedSql {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reached").finish_non_exhaustive()
+        f.debug_struct("ReachedSql").finish_non_exhaustive()
     }
 }
 
 /// The object runs each transaction itself, in the storage that is its own.
-impl Current for Reached {}
+impl Current for ReachedSql {}
 
-impl Sql for Reached {
+impl Sql for ReachedSql {
     fn dialect(&self) -> Dialect {
         Dialect::Sqlite
+    }
+
+    /// The object's own storage's.
+    fn most_bytes(&self) -> usize {
+        crate::MOST_ROW
     }
 
     fn transaction(
